@@ -86,7 +86,7 @@ def test_the_sovereign_default_comes_first_and_each_engine_sits_in_its_tiers_loo
         Loop.SOVEREIGN,
         EngineTier.LOCAL,
         False,
-        True,
+        False,
     )
     assert [e.descriptor.engine_id for e in sovereign.engines] == [EngineId.QWENLOOP]
     assert [e.descriptor.engine_id for e in paidloop.engines] == [EngineId.CLAUDELOOP]

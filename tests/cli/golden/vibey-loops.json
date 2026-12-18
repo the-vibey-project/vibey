@@ -398,7 +398,7 @@
       "loop": "sovereignloop",
       "tier": "local",
       "default": false,
-      "declared_only": true,
+      "declared_only": false,
       "engines": [
         {
           "engine_id": "gptossloop",

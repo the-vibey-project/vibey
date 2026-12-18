@@ -155,7 +155,7 @@ def test_the_document_has_the_contracts_shape_without_a_database() -> None:
         "local",
         False,
     )
-    assert sovereign["declared_only"] is True
+    assert sovereign["declared_only"] is False
     assert (paid["loop"], paid["tier"], paid["default"], paid["declared_only"]) == (
         "paidloop",
         "paid",

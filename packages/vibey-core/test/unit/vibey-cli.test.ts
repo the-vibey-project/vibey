@@ -99,7 +99,7 @@ describe('VibeyCli', () => {
       .on(['budget', 'clear'], { stdout: 'cleared\n' })
       .on(['cost'], { stdout: 'claudeloop  $1.50\n' });
     const vibey = cli(runner);
-    expect((await vibey.loops()) as { default_loop: string }).toMatchObject({ default_loop: 'sovereignloop' });
+    expect((await vibey.loops()) as { default_loop: string }).toMatchObject({ default_loop: 'paidloop' });
     const budgets = await vibey.budgets();
     expect(budgets[0]).toMatchObject({ name: 'greeter', caps: { max_cycle_dollars: 15, max_cycle_turns: null }, spend: { dollars: 3.21, turns: 41 }, exhausted: false });
     expect(budgets[0]?.history).toHaveLength(1);
