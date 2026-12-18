@@ -135,7 +135,7 @@ describe('CatalogueParser', () => {
     );
     expect(older.loops[SOVEREIGN]?.engines.every((engine) => !engine.on_by_default)).toBe(true);
     expect(() => parse(variant((value) => (engineIn(value, 'gptossloop').on_by_default = 'yes')))).toThrow(
-      'loops[SOVEREIGN].engines[0].on_by_default: is not true or false',
+      'loops[1].engines[0].on_by_default: is not true or false',
     );
   });
 
@@ -216,6 +216,7 @@ describe('the #1131 review amendments', () => {
   it('never chooses a repealed engine in auto mode, even where by_effort lists it', () => {
     const catalogue = parse(
       variant((value) => {
+        engineIn(value, 'gptossloop').enabled = true;
         const repealed = value.loops[SOVEREIGN].engines.find((engine: Record<string, any>) => engine.engine_id === 'claudeloop-local');
         repealed.enabled = true;
         repealed.repealed = true;
@@ -405,6 +406,7 @@ describe('LoopSelector', () => {
   it('prefers the engine whose model Ollama already holds, and round-robins by weight otherwise', () => {
     const catalogue = parse(
       variant((value) => {
+        engineIn(value, 'gptossloop').enabled = true;
         const local = value.loops[SOVEREIGN];
         const claude = engineIn(value, 'claudeloop-local');
         claude.enabled = true;
@@ -442,6 +444,7 @@ describe('LoopSelector', () => {
   it('rotates away from the previous engine when auto effort rises', () => {
     const catalogue = parse(
       variant((value) => {
+        engineIn(value, 'gptossloop').enabled = true;
         const local = value.loops[SOVEREIGN];
         engineIn(value, 'claudeloop-local').enabled = true;
         local.by_effort.STANDARD = [
@@ -470,10 +473,9 @@ describe('LoopSelector', () => {
     const qwen = new LoopSelector(parse(variant((value) => (engineIn(value, 'qwenloop').enabled = true))));
     expect(qwen.select(request({ engine: 'qwenloop' })).model).toBeNull();
     expect(qwen.select(request({ engine: 'qwenloop/qwen3:14b' })).model).toBe('qwen3:14b');
-    // gptossloop is on by default, so off means something switched it off.
-    const gptossOff = new LoopSelector(parse(variant((value) => (engineIn(value, 'gptossloop').enabled = false))));
-    expect(() => gptossOff.select(request({ engine: 'gptossloop' }))).toThrow(
-      /^gptossloop is switched off; it is on by default, so VIBEY_FEATURE_GPTOSSLOOP or vibey's \[features\] table switched it off$/,
+    // gptossloop is off by default: named while off, it says which switch turns it on.
+    expect(() => new LoopSelector(parse()).select(request({ engine: 'gptossloop' }))).toThrow(
+      /^gptossloop is switched off; switch it on with VIBEY_FEATURE_GPTOSSLOOP$/,
     );
     // No paid engine vibey ships names a model per effort today, so one is given models here.
     const named = new LoopSelector(
@@ -521,15 +523,30 @@ describe('LoopSelector', () => {
   it('says when a loop is missing, and why, and when nothing can run an effort', () => {
     const degraded = new LoopSelector(DegradedCatalogue.sovereign('m', 'vibey is 2.0.0'));
     expect(() => degraded.select(request({ loop: 'paidloop', paidDeclared: true }))).toThrow('paidloop is not available: vibey is 2.0.0');
-    const trimmed = parse(variant((value) => value.loops.pop()));
+    const trimmed = parse(
+      variant((value) => {
+        // paidloop is listed first; without it the default must be the sovereign loop
+        value.default_loop = 'sovereignloop';
+        value.loops.shift();
+      }),
+    );
     expect(() => new LoopSelector(trimmed).select(request({ loop: 'paidloop', paidDeclared: true }))).toThrow(
       'paidloop is not one of the loops vibey lists',
     );
-    const empty = parse(variant((value) => (value.loops[SOVEREIGN].by_effort.LOW = [])));
+    const empty = parse(variant((value) => {
+      engineIn(value, 'gptossloop').enabled = true;
+      value.loops[SOVEREIGN].by_effort.LOW = [];
+    }));
     expect(() => new LoopSelector(empty).select(request())).toThrow(SelectionError);
-    const gap = parse(variant((value) => delete value.loops[SOVEREIGN].by_effort.LOW));
+    const gap = parse(variant((value) => {
+      engineIn(value, 'gptossloop').enabled = true;
+      delete value.loops[SOVEREIGN].by_effort.LOW;
+    }));
     expect(() => new LoopSelector(gap).select(request())).toThrow('can run at LOW');
-    const noEntry = parse(variant((value) => engineIn(value, 'gptossloop').efforts.splice(1, 1)));
+    const noEntry = parse(variant((value) => {
+      engineIn(value, 'gptossloop').enabled = true;
+      engineIn(value, 'gptossloop').efforts.splice(1, 1);
+    }));
     expect(() => new LoopSelector(noEntry).select(request())).toThrow('gptossloop lists no LOW effort');
   });
 });
