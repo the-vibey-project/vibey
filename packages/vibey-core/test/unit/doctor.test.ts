@@ -104,13 +104,15 @@ describe('Doctor', () => {
     expect(detail.vibey).toBe('vibey 3.0.0 at /opt/bin/vibey (from PATH)');
     expect(detail['vibey-skills']).toBe('vibey-skills 1.2.0 at /opt/bin/vibey-skills (from PATH)');
     expect(detail['vibey commands']).toBe('vibey has projects, gates, loops, budget');
-    expect(detail.loops).toBe('vibey loops: sovereignloop (gptossloop); paidloop (claudeloop, codexloop)');
+    expect(detail.loops).toBe('vibey loops: paidloop (claudeloop, codexloop); sovereignloop (none switched on)');
     expect(detail.Ollama).toBe(`Ollama 0.12.3 at ${ROOT} (from the default)`);
     expect(detail.model).toBe('gpt-oss:20b is downloaded (/v1/models; from the default)');
     expect(detail['context window']).toBe('gpt-oss:20b is loaded with 32,768 tokens; tasks plan for 32,768');
     expect(detail['model abilities']).toBe('completion, tools, thinking; no vision, so no image menu');
     expect(detail.environment).toBe('2 variable(s) never reach a model: PGPASSWORD, VIBEY_PG_URL');
-    expect(detail['paid loop']).toBe('Not declared: everything runs on your own computer (sovereignloop).');
+    expect(detail['paid loop']).toBe(
+      'Not declared: paidloop is the default loop, so it runs without a declaration; a paid loop that is not the default still needs one.',
+    );
     expect(Doctor.failed(checks)).toBe(false);
     expect(Doctor.render(checks.slice(0, 2))).toBe(`[ok  ] storm home: ${checks[0]?.detail}\n[ok  ] git: git version 2.47.0 at /opt/bin/git (from PATH)`);
   });
@@ -209,7 +211,7 @@ describe('Doctor', () => {
   it('lists a loop with every engine switched off as such', async () => {
     const off: Catalogue = { ...CATALOGUE, loops: CATALOGUE.loops.map((loop) => ({ ...loop, engines: loop.engines.map((engine) => ({ ...engine, enabled: false })) })) };
     const checks = await doctor({ catalogue: async () => off }, undefined, versions()).run();
-    expect(checks.find((check) => check.name === 'loops')?.detail).toBe('vibey loops: sovereignloop (none switched on); paidloop (none switched on)');
+    expect(checks.find((check) => check.name === 'loops')?.detail).toBe('vibey loops: paidloop (none switched on); sovereignloop (none switched on)');
   });
 });
 
