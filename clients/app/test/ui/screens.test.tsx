@@ -413,10 +413,10 @@ describe('screens', () => {
     await renderWith(<EffortScreen />, {
       'GET /api/v1/loops': {
         efforts: ['TRIVIAL', 'LOW', 'STANDARD', 'HIGH', 'MAX', 'ULTRA'],
-        default_loop: 'sovereignloop',
+        default_loop: 'paidloop',
         paid_default_engine: 'claudeloop',
         ladder: { phase_base: {}, build_attempts: [], exhausted_after: 3, rotates_when_effort_rises: true },
-        loops: [{ loop: 'sovereignloop', tier: 'local', default: true, declared_only: false, engines: [], by_effort: {} }],
+        loops: [{ loop: 'paidloop', tier: 'paid', default: true, declared_only: false, engines: [], by_effort: {} }],
       },
       'GET /api/v1/projects': [],
     });

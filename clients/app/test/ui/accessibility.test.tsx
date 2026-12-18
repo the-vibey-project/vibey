@@ -94,10 +94,10 @@ async function show(node: ReactNode, routes: Record<string, unknown> = {}, conne
 
 const loops = {
   efforts: ['TRIVIAL', 'LOW', 'STANDARD', 'HIGH', 'MAX', 'ULTRA'],
-  default_loop: 'sovereignloop',
+  default_loop: 'paidloop',
   paid_default_engine: 'claudeloop',
   ladder: { phase_base: {}, build_attempts: [], exhausted_after: 3, rotates_when_effort_rises: true },
-  loops: [{ loop: 'sovereignloop', tier: 'local', default: true, declared_only: false, engines: [], by_effort: {} }],
+  loops: [{ loop: 'paidloop', tier: 'paid', default: true, declared_only: false, engines: [], by_effort: {} }],
 };
 
 /** Each screen with the data that makes it show its controls, the text that says it has loaded, and the fewest controls it must have. */
