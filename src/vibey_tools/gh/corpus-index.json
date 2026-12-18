@@ -59,7 +59,7 @@
   {
    "anchor": "8 — Local authority",
    "document": "docs/doctrines.md",
-   "sha256": "6362d2efce272802befc0d9518b1187c453f01da205f94fcdf27552896cbeb62",
+   "sha256": "cc76c89c7b9506b71d1937e5aa9cd232d551135873f74098c3644450ee943ff0",
    "start_line": 136,
    "text_lines": 356
   },
@@ -232,7 +232,7 @@
    "text_lines": 4
   }
  ],
- "corpus_sha256": "f865ff5b34e7bcda29b89a5a2b9ac2c2ee441a7381bccf6fe09ceac9e33a92e7",
+ "corpus_sha256": "cb26aa8986385cc734ae5813a61eeb17a98449da6eb3899c9c544c54f27476de",
  "documents": [
   "docs/doctrines.md",
   "docs/constitution.md",

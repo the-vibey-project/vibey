@@ -41,7 +41,7 @@ full = '''
 `vibey`: a queue-based, six-phase conductor for autonomous software delivery.
 Built on PostgreSQL and three `*loop` autonomous session runners (claudeloop,
 codexloop, and the local runner that ships as two engines:
-`gptossloop`, the sovereign default on GPT-OSS 20B, and the opt-in `qwenloop` on
+`gptossloop`, the sovereign failover on GPT-OSS 20B, and the opt-in `qwenloop` on
 Qwen), which live in this
 repository under `src/vibey_runners/`. It orchestrates design → build → review with
 an optional visual-design interstitial, plus an opt-in deployment stage set
@@ -61,7 +61,7 @@ small identified slices, explicit links, measured budgets, and no silent truncat
 brief = '''
 `vibey`: a queue-based, six-phase conductor for autonomous software delivery.
 Orchestrates claudeloop and codexloop (plus the local
-runner's two engines: `gptossloop`, the sovereign default on GPT-OSS 20B, and opt-in
+runner's two engines: `gptossloop`, the sovereign failover on GPT-OSS 20B, and opt-in
 `qwenloop` on Qwen) via PostgreSQL queue with lossless handoff. All three runners live in
 this repository under `src/vibey_runners/`. One package, `vibey-engine` (the apps ship as
 `krypton-app`); Python 3.12+; version held below 1.0 by `[version] max_major = 0`.
@@ -441,29 +441,29 @@ id = "sovereign-default"
 # Was in AGENTS.md alone. A ratified rule (sub-doctrine 8.b, ADR-0042) binds every agent, so its
 # absence from the other two doors was drift, not a decision (#1688). The brief is new text.
 full = '''
-- **Sovereign self-hosted free is the only default on every surface; paid is
-  declared-only.** Each operational surface has one vibey-owned protocol and a
-  sovereign default adapter that is always on: engine `gptossloop`,
-  cloud self-hosted OpenStack, forge self-hosted Forgejo, ticketing self-hosted
-  free Plane, documentation self-hosted free BookStack, secrets self-hosted
-  free Bitwarden, files self-hosted free Nextcloud, email self-hosted free
-  Forward Email, SMS self-hosted free Fossify Messages, and messaging
-  self-hosted Matrix with the Element client. Paid platforms (engines
-  claudeloop/codexloop; cloud azure/aws/gcp; forge
-  github/gitlab/bitbucket; tickets jira/linear/asana (+ sibling sovereign
-  openproject); docs confluence/notion/gitbook; secrets lastpass/1password/
-  proton; files gdrive/icloud; email proton/gmail/apple; sms google-messages/
-  imessage; messaging signal/discord/slack/zoom/whatsapp/telegram/messenger/
-  facebook/instagram/tiktok) are declared-only relays through the sovereign
-  host and are never a default — sub-doctrine 8.b, ADR-0042.'''
+- **Sovereign self-hosted free is the default on every surface except the engine surface; paid is
+  declared-only elsewhere.** Each operational surface has one vibey-owned protocol and a
+  sovereign default adapter that is always on: cloud self-hosted OpenStack, forge self-hosted
+  Forgejo, ticketing self-hosted free Plane, documentation self-hosted free BookStack, secrets
+  self-hosted free Bitwarden, files self-hosted free Nextcloud, email self-hosted free Forward
+  Email, SMS self-hosted free Fossify Messages, and messaging self-hosted Matrix with the Element
+  client. Paid platforms (cloud azure/aws/gcp; forge github/gitlab/bitbucket; tickets
+  jira/linear/asana (+ sibling sovereign openproject); docs confluence/notion/gitbook; secrets
+  lastpass/1password/proton; files gdrive/icloud; email proton/gmail/apple; sms
+  google-messages/imessage; messaging signal/discord/slack/zoom/whatsapp/telegram/messenger/
+  facebook/instagram/tiktok) are declared-only relays through the sovereign host and are never a
+  default. The engine surface is the one ADR-0107 declares otherwise: its default is the paid
+  Claude Code CLI (`claudeloop`), and `gptossloop` is its sovereign failover — sub-doctrine 8.b,
+  ADR-0042, ADR-0107.'''
 brief = '''
-- Sovereign self-hosted free is the only default on every surface; paid is declared-only. Each
-  operational surface has one vibey-owned protocol and an always-on sovereign default adapter
-  (engine `gptossloop`, cloud OpenStack, forge Forgejo, tickets Plane, docs BookStack, secrets
+- Sovereign self-hosted free is the default on every surface except engines; paid is declared-only
+  elsewhere. Each operational surface has one vibey-owned protocol and an always-on sovereign
+  default adapter (cloud OpenStack, forge Forgejo, tickets Plane, docs BookStack, secrets
   Bitwarden, files Nextcloud, email Forward Email, SMS Fossify Messages, messaging Matrix with
-  Element). Paid platforms (claudeloop/codexloop, azure/aws/gcp, github/gitlab/bitbucket, and
-  the rest) are declared-only relays through the sovereign host and are never a default.
-  Sub-doctrine 8.b, ADR-0042.'''
+  Element). Paid platforms (azure/aws/gcp, github/gitlab/bitbucket, and the rest) are declared-only
+  relays through the sovereign host and are never a default. Engines default to the Claude Code
+  CLI (`claudeloop`), with `gptossloop` the sovereign failover (ADR-0107; sub-doctrine 8.b,
+  ADR-0042).'''
 
 [[section]]
 id = "layer-map"
@@ -560,36 +560,29 @@ brief = '''
 [[section.item]]
 id = "engines"
 full = '''
-- **Engines:** `claudeloop` and `codexloop` are the default paid-engine pool
-  (tier PAID); cursorloop and agyloop were retired by ADR-0078.
-  Three local engines (tier LOCAL) join them, each behind its own switch:
-  `gptossloop` — the sovereign default on GPT-OSS 20B, **on by default**, switched
-  off only by `VIBEY_FEATURE_GPTOSSLOOP=0` or `[features] gptossloop = false`;
-  `qwenloop` — the same runner on a Qwen model (`qwen3:14b`), off by default
-  (`VIBEY_FEATURE_QWENLOOP=1` or `[features] qwenloop = true`); and
-  `claudeloop-local` — the claudeloop binary on a local backend profile, off by
-  default (`VIBEY_FEATURE_CLAUDELOOP_LOCAL` or `[features] claudeloop_local`).
-  ADR-0064. Under sub-doctrine 8.a local engines are **preferred first**:
-  BUILD selection runs SWRR within the LOCAL tier and falls back to PAID only when
-  no local engine is eligible (ADR-0038, amending ADR-0015's standby). With no
-  `--provider`, DESIGN and DECOMPOSE run on the sovereign providers
-  (`GptossloopDesignProvider`, `GptossloopWorkPlanProducer`; ADR-0027, ADR-0038,
-  ADR-0064). `VIBEY_OLLAMA_URL` is the one local endpoint setting.'''
+- **Engines:** the default is **`paidloop`**, whose default adapter is **`claudeloop`**, the
+  Claude Code CLI (ADR-0107; `DEFAULT_ENGINES = ("claudeloop",)`). `codexloop` is the other paid
+  adapter. Local engines are **opt-in**, each behind its own switch: `gptossloop`, the sovereign
+  engine on GPT-OSS 20B, is the **failover** target (`[failover] target_engine`) and runs when its
+  switch is on (`VIBEY_FEATURE_GPTOSSLOOP=1` or `[features] gptossloop = true`); `qwenloop`, the
+  same runner on a Qwen model (`qwen3:14b`), is off by default (`VIBEY_FEATURE_QWENLOOP=1` or
+  `[features] qwenloop = true`); and `claudeloop-local`, the claudeloop binary on a local backend
+  profile, is off by default (`VIBEY_FEATURE_CLAUDELOOP_LOCAL` or `[features] claudeloop_local`).
+  ADR-0064. Under sub-doctrine 8.a a local engine that is switched on is **preferred first**: BUILD
+  selection runs SWRR within the LOCAL tier and falls back to PAID only when no local engine is
+  eligible (ADR-0038, amending ADR-0015's standby). With no `--provider`, DESIGN and DECOMPOSE run
+  on `claudeloop` (ADR-0107); `--provider gptossloop` selects the sovereign providers
+  (`GptossloopDesignProvider`, `GptossloopWorkPlanProducer`; ADR-0027, ADR-0038, ADR-0064).
+  `VIBEY_OLLAMA_URL` is the one local endpoint setting.'''
 brief = '''
-- **Engines:** claudeloop, codexloop — the paid pool (cursorloop and agyloop
-  were retired by ADR-0078),
-  rotated per BUILD job via smooth weighted round robin
-  (`SelectingEngineProvider` → `EngineSelector` → `domain/rotation.select()`,
-  ADR-0005). Three local engines — `gptossloop`, the sovereign default on GPT-OSS
-  20B, on unless `VIBEY_FEATURE_GPTOSSLOOP=0` or `[features] gptossloop = false`;
-  `qwenloop`, the same runner on `qwen3:14b`, off unless
-  `VIBEY_FEATURE_QWENLOOP=1` or `[features] qwenloop = true`; and
-  `claudeloop-local`, the claudeloop binary on a local backend profile, off unless
-  `VIBEY_FEATURE_CLAUDELOOP_LOCAL` or `[features] claudeloop_local` (ADR-0064) —
-  are **preferred first** under sub-doctrine 8.a: SWRR runs within the LOCAL tier,
-  and the paid pool is the fallback when no local engine is eligible (ADR-0038,
-  amending ADR-0015). With no `--provider`, DESIGN and DECOMPOSE run on the
-  sovereign gptossloop providers (ADR-0027, ADR-0038, ADR-0064). `VIBEY_OLLAMA_URL` is the one local endpoint setting.'''
+- **Engines:** the default is **`paidloop`**, default adapter **`claudeloop`** (the Claude Code CLI,
+  ADR-0107); `codexloop` is the other paid adapter. Local engines are **opt-in** by their switch:
+  `gptossloop` (GPT-OSS 20B, `VIBEY_FEATURE_GPTOSSLOOP=1`), the sovereign **failover** target;
+  `qwenloop` (`VIBEY_FEATURE_QWENLOOP=1`); `claudeloop-local` (`VIBEY_FEATURE_CLAUDELOOP_LOCAL=1`)
+  (ADR-0064). A switched-on local engine is preferred under sub-doctrine 8.a: SWRR runs within the
+  LOCAL tier and the paid pool is the fallback (ADR-0038; rotation via `SelectingEngineProvider` →
+  `EngineSelector` → `domain/rotation.select()`, ADR-0005). `VIBEY_OLLAMA_URL` is the one local
+  endpoint setting.'''
 
 [[section.item]]
 id = "sovereign-model"
@@ -609,15 +602,13 @@ brief = '''
 [[section.item]]
 id = "loops"
 full = '''
-- **Two loops** (sub-doctrine 8.c, `src/vibey/domain/engine.py`): `sovereignloop`
-  drives the LOCAL tier and is the default (`DEFAULT_LOOP`); `paidloop` drives the
-  PAID tier, whose default engine is `claudeloop`. `vibey loops` shows them and
-  their engines; their skills, plugins and MCP servers are one declared, locked
-  capability bundle (ADR-0103).'''
+- **Two loops** (sub-doctrine 8.c, `src/vibey/domain/engine.py`): `paidloop` drives the PAID tier
+  and is the default (`DEFAULT_LOOP`, ADR-0107), its default engine `claudeloop`; `sovereignloop`
+  drives the LOCAL tier and is opt-in. `vibey loops` shows them and their engines; their skills,
+  plugins and MCP servers are one declared, locked capability bundle (ADR-0103).'''
 brief = '''
-- **Two loops** (8.c): `sovereignloop` (LOCAL tier, the default) and `paidloop`
-  (PAID tier, default engine `claudeloop`); one locked capability bundle across
-  both (`vibey loops`, ADR-0103).'''
+- **Two loops** (8.c): `paidloop` (PAID tier, the default, engine `claudeloop`) and `sovereignloop`
+  (LOCAL tier, opt-in); one locked capability bundle across both (`vibey loops`, ADR-0103).'''
 
 [[section.item]]
 id = "rotation"
@@ -873,7 +864,7 @@ full = '''
 | Rotation & engines | `docs/plans/rotation-and-engines.md` |
 | Phase protocols | `docs/plans/phase-protocols.md` |
 | Implementation plan | `docs/plans/implementation-plan.md` |
-| System design and why each hard call was made | `docs/architecture/decisions/` (106 ADRs) |
+| System design and why each hard call was made | `docs/architecture/decisions/` (107 ADRs) |
 | User-facing docs | `README.md` Quickstart, `docs/guides/` |
 | Expansion workstreams (JIRA, clouds, k8s, clients, …) | `docs/runbooks/expansion/` (22 runbooks, `00-master-plan.md` first) |
 | Contribution workflow, hooks, branch flow, PR expectations | `CONTRIBUTING.md` |
@@ -901,7 +892,7 @@ brief = '''
 | Data model | `docs/plans/data-model.md` |
 | Phase protocols | `docs/plans/phase-protocols.md` |
 | Implementation plan | `docs/plans/implementation-plan.md` |
-| ADRs | `docs/architecture/decisions/` (106 ADRs: 0001–0106) |
+| ADRs | `docs/architecture/decisions/` (107 ADRs: 0001–0107) |
 | User-facing docs | `README.md` Quickstart, `docs/guides/` |
 | Expansion runbooks | `docs/runbooks/expansion/` (22 runbooks, `00-master-plan.md` first) |
 | Contribution workflow, hooks, branch flow, PR expectations | `CONTRIBUTING.md` |

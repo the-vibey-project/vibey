@@ -1,0 +1,1 @@
+Canon: the Claude Code CLI (`claudeloop`) is the default engine, and local engines are opt-in. `gptossloop` is the sovereign failover. Amends sub-doctrines 8.a and 8.b and records the decision in ADR-0107. Ratified by the operator's merge.

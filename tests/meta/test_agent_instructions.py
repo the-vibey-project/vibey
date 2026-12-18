@@ -56,7 +56,9 @@ def test_the_governing_rule_cites_the_article_the_operator_ruled_correct(door: s
 
 @pytest.mark.parametrize("door", DOORS)
 def test_the_sovereign_default_rule_is_in_every_door(door: str) -> None:
-    assert "Sovereign self-hosted free is the only default" in " ".join(_text(door).split())
+    text = " ".join(_text(door).split())
+    assert "Sovereign self-hosted free is the default on every surface except" in text
+    assert "ADR-0107" in text
 
 
 def test_the_standing_subdoctrine_is_carried_by_claude_md_alone_as_declared() -> None:

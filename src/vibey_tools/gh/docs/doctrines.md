@@ -140,10 +140,12 @@ remotes in near-realtime on both fronts, agents fail over to local seats, and
 recovery on refunding needs no human beyond the funding itself.
 
 **8.a — the sovereign path is the preference, not the fallback** *(ratified by the
-merge that carried this entry)*: the 100% purely sovereign path is **always the
-number one preferred way to run this code — always and forever**. Paid platforms are
-never prioritized. When in doubt, always opt for the freest and most sovereign
-option available, at all times, now and forever.
+merge that carried this entry)*: the 100% purely sovereign path is **the preferred way
+to run this code on every surface the operator has not declared otherwise**. Paid platforms are
+never prioritized by vibey itself. The one declared exception is the engine surface, whose default
+is the Claude Code CLI and whose sovereign failover is `gptossloop` (ADR-0107). When in doubt, opt
+for the freest and most sovereign option available, on every surface the operator has not declared
+otherwise.
 
 This inverts a burden of proof, and that is the whole point of stating it. Doctrine
 8 alone reads as an outage posture: local takes over *when the credits run out*.
@@ -171,11 +173,7 @@ the freest, most sovereign, self-hosted, free option — and never, ever, to a p
 platform. This is specific and enumerated, because a preference without a
 concrete default is a platitude:
 
-- **Engines** default to **`sovereignloop`** (8.c), which drives the models and
-  tools that run on the operator's own hardware and need no subscription — this
-  era's default model (8.d), and **VS Code** when its provider is local — always
-  on, never needing declaration, for every phase. **`paidloop`** and its adapters — `claudeloop`,
-  `codexloop`, and VS Code on a paid provider — are
+- **Engines** default to **`paidloop`**, whose default adapter is **`claudeloop`**, the Claude Code CLI (ADR-0107), the one declared exception to sub-doctrine 8.a's sovereign-first rule. **`sovereignloop`** (8.c), which drives the models and tools that run on the operator's own hardware and need no subscription — this era's default model (8.d), and **VS Code** when its provider is local — is **opt-in** by its switch, and **`gptossloop`** is the sovereign **failover** when the paid engine cannot carry the work (`[failover] target_engine`). **`codexloop`**, and VS Code on a paid provider, are
   declared-only. OpenCode is repealed as an engine of either loop; VS Code takes
   its place in both, and the runner that drove OpenCode is retired once the VS Code
   adapter carries its work.
@@ -220,7 +218,9 @@ platform's native dialect; the protocol is vibey's, everywhere. The sovereign,
 self-hosted, free implementation is the default adapter of every surface, always
 on, never needing declaration. A sovereign default is never turned off and never
 demoted to a fallback, no matter what a coincidental configuration, environment
-default or migration path says elsewhere in the file.
+default or migration path says elsewhere in the file. The one declared exception is the engine surface
+(ADR-0107): its default is `claudeloop`, and `gptossloop`, the sovereign engine, is its failover rather
+than its default.
 
 Reaching for a paid counterparty is the move that must be declared aloud — a human
 writes the declaration into the repository, in the merge that carries it — and it
@@ -298,9 +298,9 @@ Throughput is raised by giving the one instance more capacity — measured capac
 never by starting another.
 
 **Rotation has two layers, and both run on the bus.** The outer layer chooses the
-loop: `sovereignloop` by default, always (8.a), and `paidloop` only when the
-sovereign loop cannot carry the work or where a human has declared a paid relay
-(8.b). The inner layer is each loop's own weighted round robin across the adapters
+loop: `paidloop` by default, through its default adapter `claudeloop` (ADR-0107);
+`sovereignloop` when its switch is on, and as the failover when `paidloop` cannot carry the work, and
+where a human has declared a paid relay (8.b). The inner layer is each loop's own weighted round robin across the adapters
 and models it holds, mindful that a machine keeps one model resident. At both
 layers the work travels as messages on queues with **dead-letter queues** and
 **idempotency** — the outer layer from vibey to a loop, the inner from a loop to
