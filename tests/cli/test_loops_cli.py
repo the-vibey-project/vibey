@@ -544,6 +544,25 @@ def test_a_loop_without_engines_says_so() -> None:
     assert "  no engines" in lines
 
 
+def test_an_engine_that_ships_on_says_it_is_off_unless_its_switch_is_set() -> None:
+    """The wording for a local engine that is on by default (LOCAL_ENGINES_ON_BY_DEFAULT).
+    None ships on today, so the presenter's branch for it is only reached here."""
+    context = EngineContext(
+        descriptor=_unchecked(),
+        enabled=True,
+        run=(),
+        switch="VIBEY_FEATURE_QWENLOOP",
+        on_by_default=True,
+    )
+
+    lines = LoopsPresenter().lines(LoopCatalog().report([context]))
+
+    assert (
+        "  qwenloop is off unless switched on by VIBEY_FEATURE_QWENLOOP=1, or by its key under "
+        "[features] in vibey.toml"
+    ) in lines
+
+
 def test_the_command_asks_the_resolvers_it_is_given(capsys: pytest.CaptureFixture[str]) -> None:
     """Built from interfaces: with its resolvers handed in, it reads neither the process's
     environment nor `./vibey.toml`."""
