@@ -95,8 +95,8 @@ LOOP_BY_TIER: Final[Mapping[EngineTier, Loop]] = MappingProxyType(
 """The loop that drives an engine of each tier (8.c): the sovereign loop what runs on the
 operator's own hardware, the paid loop every paid engine."""
 
-DEFAULT_LOOP: Final = Loop.SOVEREIGN
-"""The canon's default loop (8.a, 8.b); every other loop is reached only by declaration. This
+DEFAULT_LOOP: Final = Loop.PAID
+"""The default loop: the Claude Code CLI (claudeloop), by the operator's direction; every other loop is reached only by declaration. This
 states the rule. The selector does not read a paid declaration yet: it prefers the local tier
 (`TIER_PREFERENCE`) and falls back to a paid engine whenever no local engine is eligible."""
 

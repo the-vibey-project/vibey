@@ -46,20 +46,20 @@ def test_there_is_one_switch_per_local_engine_named_after_its_feature_key() -> N
     assert [
         (s.engine_id, s.feature_key, s.env_var, s.on_by_default) for s in LOCAL_ENGINE_SWITCHES
     ] == [
-        (EngineId.GPTOSSLOOP, "gptossloop", GPTOSS_SWITCH, True),
+        (EngineId.GPTOSSLOOP, "gptossloop", GPTOSS_SWITCH, False),
         (EngineId.QWENLOOP, "qwenloop", QWEN_SWITCH, False),
         (EngineId.CLAUDELOOP_LOCAL, "claudeloop_local", CLAUDE_LOCAL_SWITCH, False),
     ]
     assert all(isinstance(s, LocalEngineSwitchInterface) for s in LOCAL_ENGINE_SWITCHES)
 
 
-def test_only_gptossloop_is_on_by_default() -> None:
-    """ADR-0064: the sovereign default engine ships on; every other local engine is opt-in."""
+def test_no_local_engine_is_on_by_default() -> None:
+    """The Claude Code CLI is the default engine; every local engine is opt-in."""
     settings = _settings()
 
-    assert settings.enabled_engines == (EngineId.GPTOSSLOOP,)
-    assert settings.any_enabled is True
-    assert settings.on_by_default(EngineId.GPTOSSLOOP) is True
+    assert settings.enabled_engines == ()
+    assert settings.any_enabled is False
+    assert settings.on_by_default(EngineId.GPTOSSLOOP) is False
     assert settings.on_by_default(EngineId.QWENLOOP) is False
     assert settings.on_by_default(EngineId.CLAUDELOOP) is False
 
@@ -78,7 +78,6 @@ def test_the_features_table_switches_each_engine_on() -> None:
     settings = _settings(features={"qwenloop": True, "claudeloop_local": True})
 
     assert settings.enabled_engines == (
-        EngineId.GPTOSSLOOP,
         EngineId.QWENLOOP,
         EngineId.CLAUDELOOP_LOCAL,
     )
@@ -87,11 +86,9 @@ def test_the_features_table_switches_each_engine_on() -> None:
 
 def test_only_a_real_boolean_counts_in_the_config() -> None:
     """A value that is not a boolean leaves each engine at its default, as no key does."""
-    assert _settings(features={"claudeloop_local": "true"}).enabled_engines == (
-        EngineId.GPTOSSLOOP,
-    )
-    assert _settings(features={"gptossloop": "false"}).enabled_engines == (EngineId.GPTOSSLOOP,)
-    assert _settings(features="qwenloop").enabled_engines == (EngineId.GPTOSSLOOP,)
+    assert _settings(features={"claudeloop_local": "true"}).enabled_engines == ()
+    assert _settings(features={"gptossloop": "false"}).enabled_engines == ()
+    assert _settings(features="qwenloop").enabled_engines == ()
 
 
 def test_a_qwenloop_switch_is_told_what_it_now_means() -> None:
@@ -142,7 +139,7 @@ def test_doctor_reads_vibey_toml_under_the_environment(tmp_path: Path) -> None:
     # A malformed file reads as "every switch at its default" rather than crashing a
     # health check, and the environment still decides.
     toml.write_text("this is not toml {{{", encoding="utf-8")
-    assert LocalEngineSettings.from_toml(toml, environ={}).enabled_engines == (EngineId.GPTOSSLOOP,)
+    assert LocalEngineSettings.from_toml(toml, environ={}).enabled_engines == ()
     assert LocalEngineSettings.from_toml(
         toml, environ={**none, QWEN_SWITCH: "1"}
     ).enabled_engines == (EngineId.QWENLOOP,)
@@ -212,10 +209,7 @@ def test_claudeloop_local_is_built_from_the_configured_profile_others_are_static
 def test_descriptors_are_only_the_enabled_local_engines() -> None:
     settings = _settings({CLAUDE_LOCAL_SWITCH: "1"})
 
-    assert [d.engine_id for d in settings.descriptors()] == [
-        EngineId.GPTOSSLOOP,
-        EngineId.CLAUDELOOP_LOCAL,
-    ]
+    assert [d.engine_id for d in settings.descriptors()] == [EngineId.CLAUDELOOP_LOCAL]
 
 
 class _Overlay:
@@ -228,7 +222,7 @@ def test_every_enabled_engine_gets_an_adapter_carrying_its_overlay() -> None:
 
     adapters = settings.adapters(_Overlay())
 
-    assert set(adapters) == {EngineId.GPTOSSLOOP, EngineId.QWENLOOP, EngineId.CLAUDELOOP_LOCAL}
+    assert set(adapters) == {EngineId.QWENLOOP, EngineId.CLAUDELOOP_LOCAL}
     qwen = adapters[EngineId.QWENLOOP]
     assert isinstance(qwen, LoopProcessAdapter)
     assert qwen.env_overlay == {"FOR": "qwenloop"}

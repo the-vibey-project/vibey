@@ -39,9 +39,9 @@ from vibey.domain.slicing import DEFAULT_MAX_CHILDREN
 
 VALID_ISOLATION_LEVELS = ("worktree", "container", "vm")
 VALID_EFFORTS = ("trivial", "low", "standard", "high", "max")
-# The sovereign default (on without declaration; ADR-0064 made it gptossloop, the local
-# runner on GPT-OSS)
-DEFAULT_ENGINES = ("gptossloop",)
+# The default engine pool when `[engines] enabled` is not declared: the Claude Code CLI
+# (claudeloop, a paid engine). The local runners are opt-in; see LOCAL_ENGINES_ON_BY_DEFAULT.
+DEFAULT_ENGINES = ("claudeloop",)
 # Local engines, each behind its own `[features]` switch (ADR-0015, ADR-0038). The
 # feature key is the engine id with the hyphen a TOML bare key cannot carry.
 LOCAL_ENGINE_FEATURES = {
@@ -49,10 +49,10 @@ LOCAL_ENGINE_FEATURES = {
     "qwenloop": "qwenloop",
     "claudeloop-local": "claudeloop_local",
 }
-# The local engines whose switch is on when nothing sets it (ADR-0064): the sovereign
-# default, which a project switches off only by saying so -- `[features] gptossloop =
-# false` or `VIBEY_FEATURE_GPTOSSLOOP=0`. Every other local engine is opt-in.
-LOCAL_ENGINES_ON_BY_DEFAULT = frozenset({"gptossloop"})
+# The local engines whose switch is on when nothing sets it. Empty: every local engine
+# (gptossloop, qwenloop, claudeloop-local) is switched on by declaration only, so the
+# Claude Code CLI is the default engine. Each switch still reads its env var or `[features]` key.
+LOCAL_ENGINES_ON_BY_DEFAULT: frozenset[str] = frozenset()
 KNOWN_ENGINES = (
     "claudeloop",
     "codexloop",
@@ -65,7 +65,7 @@ KNOWN_ENGINES = (
 _SWITCH_HINTS = {
     "qwenloop": (
         " -- qwenloop runs a Qwen model since ADR-0064; the gpt-oss engine it used to be is "
-        "gptossloop, on by default"
+        "gptossloop, switched on by its own feature"
     ),
 }
 DEFAULT_CLAUDELOOP_LOCAL_PROFILE = "local"
@@ -259,8 +259,8 @@ class TelemetryConfig:
 
 @dataclass(frozen=True, slots=True)
 class FeaturesConfig:
-    # On unless switched off: the sovereign default engine (ADR-0064).
-    gptossloop: bool = True
+    # Off unless declared: the sovereign local runner on GPT-OSS (ADR-0064).
+    gptossloop: bool = False
     # The same runner on a Qwen model; opt-in.
     qwenloop: bool = False
     claudeloop_local: bool = False
@@ -1037,12 +1037,13 @@ def _unknown_engine(engine: str) -> str:
 
 def _parse_engines(data: dict[str, Any], features: FeaturesConfig) -> EnginesConfig:
     table = _optional(data, "engines", "engines", dict, {})
-    # The sovereign default is on without declaration. The one way it leaves the pool is
-    # the declaration its own switch is for (gptossloop's `[features] gptossloop =
-    # false`); nothing else -- an `enabled` list that omits it included -- removes it.
-    sovereign = tuple(engine for engine in DEFAULT_ENGINES if features.enables(engine))
-    enabled = tuple(_optional(table, "enabled", "engines.enabled", list, list(sovereign)))
-    for default in sovereign:
+    # A local engine that is on by default stays in the pool unless its own switch is
+    # declared off. None are today; the loop keeps that rule for when one is.
+    on_by_default = tuple(
+        engine for engine in sorted(LOCAL_ENGINES_ON_BY_DEFAULT) if features.enables(engine)
+    )
+    enabled = tuple(_optional(table, "enabled", "engines.enabled", list, list(DEFAULT_ENGINES)))
+    for default in on_by_default:
         if default not in enabled:
             enabled = (*enabled, default)
     for engine in enabled:
@@ -1161,7 +1162,7 @@ def _parse_telemetry(data: dict[str, Any]) -> TelemetryConfig:
 def _parse_features(data: dict[str, Any]) -> FeaturesConfig:
     table = _optional(data, "features", "features", dict, {})
     return FeaturesConfig(
-        gptossloop=_optional(table, "gptossloop", "features.gptossloop", bool, True),
+        gptossloop=_optional(table, "gptossloop", "features.gptossloop", bool, False),
         qwenloop=_optional(table, "qwenloop", "features.qwenloop", bool, False),
         claudeloop_local=_optional(
             table, "claudeloop_local", "features.claudeloop_local", bool, False

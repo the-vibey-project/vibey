@@ -107,7 +107,7 @@ class LoopCatalog:
             loop=loop,
             tier=tier,
             default=loop is DEFAULT_LOOP,
-            # Canon 8.b: everything but the sovereign default is reached only by declaration.
+            # Everything but the default loop is reached only by declaration.
             # The selector does not read a declaration yet; this reports the canon.
             declared_only=loop is not DEFAULT_LOOP,
             engines=held,

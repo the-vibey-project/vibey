@@ -7,7 +7,7 @@
     "MAX",
     "ULTRA"
   ],
-  "default_loop": "sovereignloop",
+  "default_loop": "paidloop",
   "paid_default_engine": "claudeloop",
   "paid_default": "claudeloop",
   "ladder": {
@@ -34,18 +34,379 @@
   },
   "loops": [
     {
-      "loop": "sovereignloop",
-      "tier": "local",
+      "loop": "paidloop",
+      "tier": "paid",
       "default": true,
       "declared_only": false,
+      "engines": [
+        {
+          "engine_id": "claudeloop",
+          "binary": "claudeloop",
+          "state_dir": ".claudeloop",
+          "enabled": true,
+          "switch": null,
+          "on_by_default": false,
+          "repealed": false,
+          "cost_per_mtok_in": 3.0,
+          "cost_per_mtok_out": 15.0,
+          "default_model": null,
+          "efforts": [
+            {
+              "effort": "TRIVIAL",
+              "argv": [
+                "--preset",
+                "low",
+                "--effort",
+                "low"
+              ],
+              "achieved": "TRIVIAL",
+              "model": null,
+              "notes": "claudeloop preset low"
+            },
+            {
+              "effort": "LOW",
+              "argv": [
+                "--preset",
+                "low",
+                "--effort",
+                "medium"
+              ],
+              "achieved": "LOW",
+              "model": null,
+              "notes": "claudeloop preset low"
+            },
+            {
+              "effort": "STANDARD",
+              "argv": [
+                "--preset",
+                "medium",
+                "--effort",
+                "high"
+              ],
+              "achieved": "STANDARD",
+              "model": null,
+              "notes": "claudeloop preset medium"
+            },
+            {
+              "effort": "HIGH",
+              "argv": [
+                "--preset",
+                "high",
+                "--effort",
+                "high"
+              ],
+              "achieved": "HIGH",
+              "model": null,
+              "notes": "claudeloop preset high"
+            },
+            {
+              "effort": "MAX",
+              "argv": [
+                "--preset",
+                "high",
+                "--effort",
+                "max"
+              ],
+              "achieved": "MAX",
+              "model": null,
+              "notes": "claudeloop preset high"
+            },
+            {
+              "effort": "ULTRA",
+              "argv": [
+                "--preset",
+                "high",
+                "--effort",
+                "max"
+              ],
+              "achieved": "ULTRA",
+              "model": null,
+              "notes": "claudeloop preset high"
+            }
+          ],
+          "capabilities": {
+            "images": null,
+            "files": true,
+            "paste_text": true,
+            "paste_images": null,
+            "plugins": "claude-plugins",
+            "mcp": true,
+            "skills": true,
+            "web_search": true,
+            "evidence": {
+              "files": "it runs in the worktree (`run --cwd`); a BUILD run is started with `run --capabilities PATH`, the run's locked snapshot document (claudeloop cli/commands/run.py; unit-proven; real-run probe pending), whose folders become the session's `add_dirs`; and `--attach` copies reach the agent through the run's attachments folder, which `gateway_payload` adds to `add_dirs` and names in the prompt (claudeloop infrastructure/resources/adapter.py `attachments_dir`)",
+              "paste_text": "`prompt TEXT --now|--at-break` (claudeloop cli/commands/prompt.py); the plan itself is text",
+              "plugins": "a BUILD run is started with `run --capabilities PATH`, the run's locked snapshot document (claudeloop cli/commands/run.py; unit-proven; real-run probe pending); `CapabilityOptionsOverlay` sets `setting_sources=[]` and `strict_mcp_config=True`, so no user, project or local Claude setting loads (claudeloop infrastructure/agent/capability_overlay.py), and each of the snapshot's plugin folders becomes a local `plugins` entry, which Claude Code loads as `--plugin-dir`; `run --plugin` adds to them",
+              "mcp": "a BUILD run is started with `run --capabilities PATH`, the run's locked snapshot document (claudeloop cli/commands/run.py; unit-proven; real-run probe pending); `McpConfigTranslator` types each of its MCP servers: a local one is `\"type\": \"stdio\"`, started through the scrubbed launcher, and a remote one `\"type\": \"http\"`, never `sse` (claudeloop domain/mcp_config.py); `CapabilityOptionsOverlay` sets `setting_sources=[]` and `strict_mcp_config=True`, so no user, project or local Claude setting loads (claudeloop infrastructure/agent/capability_overlay.py); `run --connector` adds to them",
+              "skills": "a BUILD run is started with `run --capabilities PATH`, the run's locked snapshot document (claudeloop cli/commands/run.py; unit-proven; real-run probe pending); `CapabilityOptionsOverlay` enables exactly the catalog's skills by qualified name (`plugin:skill`) as the Claude Agent SDK's `skills` option (claudeloop infrastructure/agent/capability_overlay.py); `run --skill` adds to them",
+              "web_search": "when the worker finds a hub running, BUILD mints the run its own web-only grant and adds one MCP server to the run's snapshot, `vibey-web` (SP-LOOPS Phase 6, Task 6; vibey application/web_connector.py, application/loop_capabilities_service.py `grant_web`): local, so `\"type\": \"stdio\"`, started through the scrubbed launcher with only `VIBEY_HUB_URL` and `VIBEY_WEB_TOKEN_FILE` (claudeloop domain/mcp_config.py), running `vibey mcp --scope web --token-file <the run's token file>`, which serves exactly `vibey_search` and `vibey_fetch` through the hub with the run's own token (vibey cli/mcp.py). With no hub, or no grant, the snapshot carries no `vibey-web`, and the run's plan and `VIBEY_WEB_STATE` say search is off and why. Claude Code's own `WebSearch` and `WebFetch` stay disallowed, `CLAUDE_BUILTIN_WEB_TOOLS` (claudeloop domain/capabilities.py, infrastructure/capabilities/snapshot_applier.py) unless the person sets `[loops] builtin_web`, which is false by default; vibey passes neither `--web-search` nor `--deep-research`; unit-proven; real-run probe pending"
+            }
+          },
+          "done_marker": "CLAUDELOOP_TASK_FULLY_COMPLETE",
+          "plan_flag": null,
+          "supports_cwd_flag": true,
+          "base_weight": 3,
+          "run": [
+            "{binary}",
+            "run",
+            "{plan}",
+            "--run-id",
+            "{run_id}",
+            "{effort_argv...}",
+            "--cwd",
+            "{cwd}"
+          ],
+          "controls": {
+            "stop": [
+              "stop",
+              "--run-id",
+              "{run_id}",
+              "--cwd",
+              "{cwd}"
+            ],
+            "wind_down": [
+              "wind-down",
+              "--run-id",
+              "{run_id}",
+              "--cwd",
+              "{cwd}"
+            ],
+            "prompt": [
+              "prompt",
+              "{text}",
+              "--now",
+              "--run-id",
+              "{run_id}",
+              "--cwd",
+              "{cwd}"
+            ]
+          },
+          "events": {
+            "path": "{cwd}/{state_dir}/runs/{run_id}/events.jsonl",
+            "envelope": "event_type+payload"
+          },
+          "env": {
+            "auth": [
+              "ANTHROPIC_API_KEY"
+            ],
+            "passthrough": [
+              "CLAUDELOOP_*",
+              "CLAUDE_CODE_*",
+              "CLAUDE_CONFIG_DIR",
+              "ANTHROPIC_*"
+            ]
+          },
+          "notes": []
+        },
+        {
+          "engine_id": "codexloop",
+          "binary": "codexloop",
+          "state_dir": ".codexloop",
+          "enabled": true,
+          "switch": null,
+          "on_by_default": false,
+          "repealed": false,
+          "cost_per_mtok_in": 2.0,
+          "cost_per_mtok_out": 8.0,
+          "default_model": null,
+          "efforts": [
+            {
+              "effort": "TRIVIAL",
+              "argv": [],
+              "achieved": "STANDARD",
+              "model": null,
+              "notes": "codexloop's own configuration chooses the model"
+            },
+            {
+              "effort": "LOW",
+              "argv": [],
+              "achieved": "STANDARD",
+              "model": null,
+              "notes": "codexloop's own configuration chooses the model"
+            },
+            {
+              "effort": "STANDARD",
+              "argv": [],
+              "achieved": "STANDARD",
+              "model": null,
+              "notes": "codexloop's own configuration chooses the model"
+            },
+            {
+              "effort": "HIGH",
+              "argv": [],
+              "achieved": "STANDARD",
+              "model": null,
+              "notes": "codexloop's own configuration chooses the model"
+            },
+            {
+              "effort": "MAX",
+              "argv": [],
+              "achieved": "STANDARD",
+              "model": null,
+              "notes": "codexloop has no CLI-level effort control; codexloop's own configuration chooses the model"
+            },
+            {
+              "effort": "ULTRA",
+              "argv": [],
+              "achieved": "STANDARD",
+              "model": null,
+              "notes": "codexloop has no CLI-level effort control; codexloop's own configuration chooses the model"
+            }
+          ],
+          "capabilities": {
+            "images": null,
+            "files": true,
+            "paste_text": true,
+            "paste_images": null,
+            "plugins": "skills-context",
+            "mcp": null,
+            "skills": null,
+            "web_search": null,
+            "evidence": {
+              "mcp": "unknown: codexloop has no MCP code -- its exec argv carries only approval, sandbox, network, effort and `--add-dir` (codexloop infrastructure/agent/argv.py), and its doctor only lists the OAuth MCP servers a caller names (infrastructure/doctor_env.py); whether Codex's own configuration mounts any is not shown by this tree",
+              "files": "it runs in the worktree as its working directory, and its exec argv carries `--add-dir` (codexloop infrastructure/agent/argv.py)",
+              "paste_text": "`prompt TEXT --now|--next-turn` (codexloop cli/commands/prompt.py); the plan itself is text",
+              "plugins": "when the project sets skills_context.mode = inject, vibey appends the vibey-skills context packet to the plan's text before the run starts (vibey application/build_implement_handler.py), whichever engine runs it"
+            }
+          },
+          "done_marker": "CODEXLOOP_TASK_FULLY_COMPLETE",
+          "plan_flag": null,
+          "supports_cwd_flag": false,
+          "base_weight": 2,
+          "run": [
+            "{binary}",
+            "run",
+            "{plan}",
+            "--run-id",
+            "{run_id}",
+            "{effort_argv...}"
+          ],
+          "controls": {
+            "stop": [
+              "stop",
+              "--run-id",
+              "{run_id}"
+            ],
+            "wind_down": [
+              "wind-down",
+              "--run-id",
+              "{run_id}"
+            ],
+            "prompt": [
+              "prompt",
+              "{text}",
+              "--now",
+              "--run-id",
+              "{run_id}"
+            ]
+          },
+          "events": {
+            "path": "{cwd}/{state_dir}/runs/{run_id}/events.jsonl",
+            "envelope": "type"
+          },
+          "env": {
+            "auth": [
+              "OPENAI_API_KEY"
+            ],
+            "passthrough": [
+              "CODEXLOOP_*",
+              "CODEX_*",
+              "OPENAI_*",
+              "AZURE_OPENAI_API_KEY",
+              "AZURE_OPENAI_ENDPOINT"
+            ]
+          },
+          "notes": []
+        }
+      ],
+      "by_effort": {
+        "TRIVIAL": [
+          {
+            "engine_id": "claudeloop",
+            "model": null,
+            "achieved": "TRIVIAL"
+          },
+          {
+            "engine_id": "codexloop",
+            "model": null,
+            "achieved": "STANDARD"
+          }
+        ],
+        "LOW": [
+          {
+            "engine_id": "claudeloop",
+            "model": null,
+            "achieved": "LOW"
+          },
+          {
+            "engine_id": "codexloop",
+            "model": null,
+            "achieved": "STANDARD"
+          }
+        ],
+        "STANDARD": [
+          {
+            "engine_id": "codexloop",
+            "model": null,
+            "achieved": "STANDARD"
+          },
+          {
+            "engine_id": "claudeloop",
+            "model": null,
+            "achieved": "STANDARD"
+          }
+        ],
+        "HIGH": [
+          {
+            "engine_id": "claudeloop",
+            "model": null,
+            "achieved": "HIGH"
+          },
+          {
+            "engine_id": "codexloop",
+            "model": null,
+            "achieved": "STANDARD"
+          }
+        ],
+        "MAX": [
+          {
+            "engine_id": "claudeloop",
+            "model": null,
+            "achieved": "MAX"
+          },
+          {
+            "engine_id": "codexloop",
+            "model": null,
+            "achieved": "STANDARD"
+          }
+        ],
+        "ULTRA": [
+          {
+            "engine_id": "claudeloop",
+            "model": null,
+            "achieved": "ULTRA"
+          },
+          {
+            "engine_id": "codexloop",
+            "model": null,
+            "achieved": "STANDARD"
+          }
+        ]
+      }
+    },
+    {
+      "loop": "sovereignloop",
+      "tier": "local",
+      "default": false,
+      "declared_only": true,
       "engines": [
         {
           "engine_id": "gptossloop",
           "binary": "gptossloop",
           "state_dir": ".qwenloop",
-          "enabled": true,
+          "enabled": false,
           "switch": "VIBEY_FEATURE_GPTOSSLOOP",
-          "on_by_default": true,
+          "on_by_default": false,
           "repealed": false,
           "cost_per_mtok_in": 0.0,
           "cost_per_mtok_out": 0.0,
@@ -572,367 +933,6 @@
           },
           {
             "engine_id": "claudeloop-local",
-            "model": null,
-            "achieved": "STANDARD"
-          }
-        ]
-      }
-    },
-    {
-      "loop": "paidloop",
-      "tier": "paid",
-      "default": false,
-      "declared_only": true,
-      "engines": [
-        {
-          "engine_id": "claudeloop",
-          "binary": "claudeloop",
-          "state_dir": ".claudeloop",
-          "enabled": true,
-          "switch": null,
-          "on_by_default": false,
-          "repealed": false,
-          "cost_per_mtok_in": 3.0,
-          "cost_per_mtok_out": 15.0,
-          "default_model": null,
-          "efforts": [
-            {
-              "effort": "TRIVIAL",
-              "argv": [
-                "--preset",
-                "low",
-                "--effort",
-                "low"
-              ],
-              "achieved": "TRIVIAL",
-              "model": null,
-              "notes": "claudeloop preset low"
-            },
-            {
-              "effort": "LOW",
-              "argv": [
-                "--preset",
-                "low",
-                "--effort",
-                "medium"
-              ],
-              "achieved": "LOW",
-              "model": null,
-              "notes": "claudeloop preset low"
-            },
-            {
-              "effort": "STANDARD",
-              "argv": [
-                "--preset",
-                "medium",
-                "--effort",
-                "high"
-              ],
-              "achieved": "STANDARD",
-              "model": null,
-              "notes": "claudeloop preset medium"
-            },
-            {
-              "effort": "HIGH",
-              "argv": [
-                "--preset",
-                "high",
-                "--effort",
-                "high"
-              ],
-              "achieved": "HIGH",
-              "model": null,
-              "notes": "claudeloop preset high"
-            },
-            {
-              "effort": "MAX",
-              "argv": [
-                "--preset",
-                "high",
-                "--effort",
-                "max"
-              ],
-              "achieved": "MAX",
-              "model": null,
-              "notes": "claudeloop preset high"
-            },
-            {
-              "effort": "ULTRA",
-              "argv": [
-                "--preset",
-                "high",
-                "--effort",
-                "max"
-              ],
-              "achieved": "ULTRA",
-              "model": null,
-              "notes": "claudeloop preset high"
-            }
-          ],
-          "capabilities": {
-            "images": null,
-            "files": true,
-            "paste_text": true,
-            "paste_images": null,
-            "plugins": "claude-plugins",
-            "mcp": true,
-            "skills": true,
-            "web_search": true,
-            "evidence": {
-              "files": "it runs in the worktree (`run --cwd`); a BUILD run is started with `run --capabilities PATH`, the run's locked snapshot document (claudeloop cli/commands/run.py; unit-proven; real-run probe pending), whose folders become the session's `add_dirs`; and `--attach` copies reach the agent through the run's attachments folder, which `gateway_payload` adds to `add_dirs` and names in the prompt (claudeloop infrastructure/resources/adapter.py `attachments_dir`)",
-              "paste_text": "`prompt TEXT --now|--at-break` (claudeloop cli/commands/prompt.py); the plan itself is text",
-              "plugins": "a BUILD run is started with `run --capabilities PATH`, the run's locked snapshot document (claudeloop cli/commands/run.py; unit-proven; real-run probe pending); `CapabilityOptionsOverlay` sets `setting_sources=[]` and `strict_mcp_config=True`, so no user, project or local Claude setting loads (claudeloop infrastructure/agent/capability_overlay.py), and each of the snapshot's plugin folders becomes a local `plugins` entry, which Claude Code loads as `--plugin-dir`; `run --plugin` adds to them",
-              "mcp": "a BUILD run is started with `run --capabilities PATH`, the run's locked snapshot document (claudeloop cli/commands/run.py; unit-proven; real-run probe pending); `McpConfigTranslator` types each of its MCP servers: a local one is `\"type\": \"stdio\"`, started through the scrubbed launcher, and a remote one `\"type\": \"http\"`, never `sse` (claudeloop domain/mcp_config.py); `CapabilityOptionsOverlay` sets `setting_sources=[]` and `strict_mcp_config=True`, so no user, project or local Claude setting loads (claudeloop infrastructure/agent/capability_overlay.py); `run --connector` adds to them",
-              "skills": "a BUILD run is started with `run --capabilities PATH`, the run's locked snapshot document (claudeloop cli/commands/run.py; unit-proven; real-run probe pending); `CapabilityOptionsOverlay` enables exactly the catalog's skills by qualified name (`plugin:skill`) as the Claude Agent SDK's `skills` option (claudeloop infrastructure/agent/capability_overlay.py); `run --skill` adds to them",
-              "web_search": "when the worker finds a hub running, BUILD mints the run its own web-only grant and adds one MCP server to the run's snapshot, `vibey-web` (SP-LOOPS Phase 6, Task 6; vibey application/web_connector.py, application/loop_capabilities_service.py `grant_web`): local, so `\"type\": \"stdio\"`, started through the scrubbed launcher with only `VIBEY_HUB_URL` and `VIBEY_WEB_TOKEN_FILE` (claudeloop domain/mcp_config.py), running `vibey mcp --scope web --token-file <the run's token file>`, which serves exactly `vibey_search` and `vibey_fetch` through the hub with the run's own token (vibey cli/mcp.py). With no hub, or no grant, the snapshot carries no `vibey-web`, and the run's plan and `VIBEY_WEB_STATE` say search is off and why. Claude Code's own `WebSearch` and `WebFetch` stay disallowed, `CLAUDE_BUILTIN_WEB_TOOLS` (claudeloop domain/capabilities.py, infrastructure/capabilities/snapshot_applier.py) unless the person sets `[loops] builtin_web`, which is false by default; vibey passes neither `--web-search` nor `--deep-research`; unit-proven; real-run probe pending"
-            }
-          },
-          "done_marker": "CLAUDELOOP_TASK_FULLY_COMPLETE",
-          "plan_flag": null,
-          "supports_cwd_flag": true,
-          "base_weight": 3,
-          "run": [
-            "{binary}",
-            "run",
-            "{plan}",
-            "--run-id",
-            "{run_id}",
-            "{effort_argv...}",
-            "--cwd",
-            "{cwd}"
-          ],
-          "controls": {
-            "stop": [
-              "stop",
-              "--run-id",
-              "{run_id}",
-              "--cwd",
-              "{cwd}"
-            ],
-            "wind_down": [
-              "wind-down",
-              "--run-id",
-              "{run_id}",
-              "--cwd",
-              "{cwd}"
-            ],
-            "prompt": [
-              "prompt",
-              "{text}",
-              "--now",
-              "--run-id",
-              "{run_id}",
-              "--cwd",
-              "{cwd}"
-            ]
-          },
-          "events": {
-            "path": "{cwd}/{state_dir}/runs/{run_id}/events.jsonl",
-            "envelope": "event_type+payload"
-          },
-          "env": {
-            "auth": [
-              "ANTHROPIC_API_KEY"
-            ],
-            "passthrough": [
-              "CLAUDELOOP_*",
-              "CLAUDE_CODE_*",
-              "CLAUDE_CONFIG_DIR",
-              "ANTHROPIC_*"
-            ]
-          },
-          "notes": []
-        },
-        {
-          "engine_id": "codexloop",
-          "binary": "codexloop",
-          "state_dir": ".codexloop",
-          "enabled": true,
-          "switch": null,
-          "on_by_default": false,
-          "repealed": false,
-          "cost_per_mtok_in": 2.0,
-          "cost_per_mtok_out": 8.0,
-          "default_model": null,
-          "efforts": [
-            {
-              "effort": "TRIVIAL",
-              "argv": [],
-              "achieved": "STANDARD",
-              "model": null,
-              "notes": "codexloop's own configuration chooses the model"
-            },
-            {
-              "effort": "LOW",
-              "argv": [],
-              "achieved": "STANDARD",
-              "model": null,
-              "notes": "codexloop's own configuration chooses the model"
-            },
-            {
-              "effort": "STANDARD",
-              "argv": [],
-              "achieved": "STANDARD",
-              "model": null,
-              "notes": "codexloop's own configuration chooses the model"
-            },
-            {
-              "effort": "HIGH",
-              "argv": [],
-              "achieved": "STANDARD",
-              "model": null,
-              "notes": "codexloop's own configuration chooses the model"
-            },
-            {
-              "effort": "MAX",
-              "argv": [],
-              "achieved": "STANDARD",
-              "model": null,
-              "notes": "codexloop has no CLI-level effort control; codexloop's own configuration chooses the model"
-            },
-            {
-              "effort": "ULTRA",
-              "argv": [],
-              "achieved": "STANDARD",
-              "model": null,
-              "notes": "codexloop has no CLI-level effort control; codexloop's own configuration chooses the model"
-            }
-          ],
-          "capabilities": {
-            "images": null,
-            "files": true,
-            "paste_text": true,
-            "paste_images": null,
-            "plugins": "skills-context",
-            "mcp": null,
-            "skills": null,
-            "web_search": null,
-            "evidence": {
-              "mcp": "unknown: codexloop has no MCP code -- its exec argv carries only approval, sandbox, network, effort and `--add-dir` (codexloop infrastructure/agent/argv.py), and its doctor only lists the OAuth MCP servers a caller names (infrastructure/doctor_env.py); whether Codex's own configuration mounts any is not shown by this tree",
-              "files": "it runs in the worktree as its working directory, and its exec argv carries `--add-dir` (codexloop infrastructure/agent/argv.py)",
-              "paste_text": "`prompt TEXT --now|--next-turn` (codexloop cli/commands/prompt.py); the plan itself is text",
-              "plugins": "when the project sets skills_context.mode = inject, vibey appends the vibey-skills context packet to the plan's text before the run starts (vibey application/build_implement_handler.py), whichever engine runs it"
-            }
-          },
-          "done_marker": "CODEXLOOP_TASK_FULLY_COMPLETE",
-          "plan_flag": null,
-          "supports_cwd_flag": false,
-          "base_weight": 2,
-          "run": [
-            "{binary}",
-            "run",
-            "{plan}",
-            "--run-id",
-            "{run_id}",
-            "{effort_argv...}"
-          ],
-          "controls": {
-            "stop": [
-              "stop",
-              "--run-id",
-              "{run_id}"
-            ],
-            "wind_down": [
-              "wind-down",
-              "--run-id",
-              "{run_id}"
-            ],
-            "prompt": [
-              "prompt",
-              "{text}",
-              "--now",
-              "--run-id",
-              "{run_id}"
-            ]
-          },
-          "events": {
-            "path": "{cwd}/{state_dir}/runs/{run_id}/events.jsonl",
-            "envelope": "type"
-          },
-          "env": {
-            "auth": [
-              "OPENAI_API_KEY"
-            ],
-            "passthrough": [
-              "CODEXLOOP_*",
-              "CODEX_*",
-              "OPENAI_*",
-              "AZURE_OPENAI_API_KEY",
-              "AZURE_OPENAI_ENDPOINT"
-            ]
-          },
-          "notes": []
-        }
-      ],
-      "by_effort": {
-        "TRIVIAL": [
-          {
-            "engine_id": "claudeloop",
-            "model": null,
-            "achieved": "TRIVIAL"
-          },
-          {
-            "engine_id": "codexloop",
-            "model": null,
-            "achieved": "STANDARD"
-          }
-        ],
-        "LOW": [
-          {
-            "engine_id": "claudeloop",
-            "model": null,
-            "achieved": "LOW"
-          },
-          {
-            "engine_id": "codexloop",
-            "model": null,
-            "achieved": "STANDARD"
-          }
-        ],
-        "STANDARD": [
-          {
-            "engine_id": "codexloop",
-            "model": null,
-            "achieved": "STANDARD"
-          },
-          {
-            "engine_id": "claudeloop",
-            "model": null,
-            "achieved": "STANDARD"
-          }
-        ],
-        "HIGH": [
-          {
-            "engine_id": "claudeloop",
-            "model": null,
-            "achieved": "HIGH"
-          },
-          {
-            "engine_id": "codexloop",
-            "model": null,
-            "achieved": "STANDARD"
-          }
-        ],
-        "MAX": [
-          {
-            "engine_id": "claudeloop",
-            "model": null,
-            "achieved": "MAX"
-          },
-          {
-            "engine_id": "codexloop",
-            "model": null,
-            "achieved": "STANDARD"
-          }
-        ],
-        "ULTRA": [
-          {
-            "engine_id": "claudeloop",
-            "model": null,
-            "achieved": "ULTRA"
-          },
-          {
-            "engine_id": "codexloop",
             "model": null,
             "achieved": "STANDARD"
           }

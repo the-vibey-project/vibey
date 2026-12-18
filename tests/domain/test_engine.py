@@ -127,7 +127,7 @@ def test_the_family_runs_exactly_two_loops_one_per_tier() -> None:
 def test_sovereign_is_the_default_and_claude_the_paid_default() -> None:
     from vibey.domain.engine import DEFAULT_LOOP, PAID_DEFAULT_ENGINE, EngineId, Loop
 
-    assert DEFAULT_LOOP is Loop.SOVEREIGN
+    assert DEFAULT_LOOP is Loop.PAID
     assert PAID_DEFAULT_ENGINE is EngineId.CLAUDELOOP
 
 

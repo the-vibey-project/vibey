@@ -619,7 +619,7 @@ def test_the_writer_seam_is_the_trusted_table_writer() -> None:
 
 def test_the_loops_group_still_lists_the_loops(cli: Paths) -> None:
     code, out = _run("--json")
-    assert code == 0 and json.loads(out)["default_loop"] == "sovereignloop"
+    assert code == 0 and json.loads(out)["default_loop"] == "paidloop"
     assert isinstance(app, typer.Typer)
 
 

@@ -135,7 +135,7 @@ from the real Richard Feynman.*
 
 - **A crash loses no job.** Jobs are held under expiring leases and reclaimed when a worker dies. A [chaos test](tests/infrastructure/db/test_chaos.py) runs 8 workers through 500 jobs, abandoning each claim with probability 0.2, and passes only if no job is lost or committed twice — [the case study](docs/case-studies/how-vibey-survives-a-crashed-agent.md) tells how.
 - **The record cannot be quietly rewritten.** The database refuses every update and delete to the ledger ([ADR-0055](docs/architecture/decisions/0055-the-ledger-is-append-only-by-the-database.md)), and a SHA-256 hash chain over its events makes any edit visible ([`ledger_chain.py`](src/vibey/domain/ledger_chain.py)). **See one for yourself in the [ledger explorer](https://the-vibey-project.github.io/vibey/main/explorer/)**: a public, searchable view of a real project's ledger, where your browser checks each record's digest.
-- **Local first, paid by choice.** The default engine runs the Heretic v2 build of GPT-OSS 20B on your own machine through Ollama ([ADR-0064](docs/architecture/decisions/0064-gptossloop-is-the-sovereign-engine.md), [ADR-0099](docs/architecture/decisions/0099-heretic-v2-of-gpt-oss-20b-is-the-sovereign-default-model.md)); a paid engine runs only when no local one can ([ADR-0038](docs/architecture/decisions/0038-local-engines-are-preferred-first.md)).
+- **Paid by default, local by choice.** The default engine is the Claude Code CLI (`claudeloop`). A local engine runs the Heretic v2 build of GPT-OSS 20B on your own machine through Ollama when you switch it on ([ADR-0064](docs/architecture/decisions/0064-gptossloop-is-the-sovereign-engine.md), [ADR-0099](docs/architecture/decisions/0099-heretic-v2-of-gpt-oss-20b-is-the-sovereign-default-model.md)); a paid engine runs only when no local one can ([ADR-0038](docs/architecture/decisions/0038-local-engines-are-preferred-first.md)).
 - **You decide what matters.** Design, review and deployment wait for your recorded answer, and a waiting question parks its job instead of blocking a worker ([ADR-0009](docs/architecture/decisions/0009-human-gates-are-parked-jobs.md)).
 - **Held to gates it cannot talk its way past.** vibey's four code layers each need 100% branch coverage to merge ([ADR-0023](docs/architecture/decisions/0023-four-layers-four-floors.md)), every hard call is argued in a [decision record](docs/architecture/decisions/) (106 ADRs), and releases publish through PyPI trusted publishing with no stored token ([`vibey-engine.yml`](.github/workflows/vibey-engine.yml)).
 
@@ -314,7 +314,7 @@ use until then.
 
 ### Local engines, skills and plugins
 
-`gptossloop`, the sovereign default, is on unless `VIBEY_FEATURE_GPTOSSLOOP=0`; `qwenloop` and
+`gptossloop`, the sovereign local engine, is off unless `VIBEY_FEATURE_GPTOSSLOOP=1`; `qwenloop` and
 `claudeloop-local` are opt-in switches. A switched-on local engine is preferred first for BUILD,
 and a paid engine runs only when no local one is eligible:
 [switch the local engines on](docs/guides/local-models-ollama.md#4-switch-the-local-engines-on).
@@ -557,7 +557,7 @@ through the design, the chaos test behind it, and what it costs.
 
 ### Can vibey run without sending code to a cloud model?
 
-Yes. The default engine, `gptossloop`, runs the Heretic v2 build of GPT-OSS 20B on your own
+Yes. The local engine `gptossloop` runs the Heretic v2 build of GPT-OSS 20B on your own
 machine through [Ollama](docs/guides/local-models-ollama.md), and with no `--provider`, the
 design interview and the work plan run on local models too. To keep every job on your machine,
 allow only the local engine:
