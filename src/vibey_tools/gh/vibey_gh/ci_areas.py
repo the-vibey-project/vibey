@@ -183,15 +183,15 @@ class CiAreas(CiAreasInterface):
         keys = [spec["owner_key"], spec.get("name_key")] if "owner_key" in spec else []
         if keys and keys[1] is None:
             raise ValueError(f"{where} has an `owner_key` and needs a `name_key` to name its rows")
-        for label, key in zip(("owner_key", "name_key"), keys, strict=False):
-            cls._require_string(key, f"{where} `{label}`")
+        for label, field in zip(("owner_key", "name_key"), keys, strict=False):
+            cls._require_string(field, f"{where} `{label}`")
         for tier in ("full", "pr"):
             for row in spec[tier]:
                 cls._require_table(row, f"{where} a `{tier}` row")
-                for key in keys:
-                    if key not in row:
-                        raise ValueError(f"{where} a `{tier}` row lacks `{key}`")
-                    cls._require_string(row[key], f"{where} `{key}`")
+                for field in keys:
+                    if field not in row:
+                        raise ValueError(f"{where} a `{tier}` row lacks `{field}`")
+                    cls._require_string(row[field], f"{where} `{field}`")
         packages = {row[keys[1]] for row in spec["full"]} if keys else set()
         for area, chosen in select_on.items():
             malformed = not isinstance(chosen, list)
