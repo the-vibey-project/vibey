@@ -250,6 +250,13 @@ describe('the #1131 review amendments', () => {
 });
 
 describe('DegradedCatalogue', () => {
+  it('says an on-by-default engine that is switched off names the switch that turned it off', () => {
+    const selector = new LoopSelector(parse(variant((value) => { engineIn(value, 'gptossloop').on_by_default = true; })));
+    expect(() => selector.select(request({ engine: 'gptossloop' }))).toThrow(
+      /^gptossloop is switched off; it is on by default, so VIBEY_FEATURE_GPTOSSLOOP or vibey's \[features\] table switched it off$/,
+    );
+  });
+
   it('is sovereignloop with gptossloop, the default runner, on the configured model, a notice, and no ladder', () => {
     const catalogue = DegradedCatalogue.sovereign('gpt-oss:20b', 'vibey is too old');
     expect(catalogue.source).toBe('degraded');
