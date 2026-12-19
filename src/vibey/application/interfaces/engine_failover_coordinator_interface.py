@@ -9,6 +9,7 @@ Mirror `engine_failover_coordinator.py`, `engine_failover_guard.py` and
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
@@ -49,3 +50,12 @@ class EngineFailoverProberInterface(Protocol):
         """One cheap look at the project's active failover: probe the exhausted engine when
         a probe is due, and hand back on an ok probe. Never raises."""
         ...
+
+
+@dataclass(frozen=True, slots=True)
+class EngineFailoverWiring:
+    """What the composition root hands a worker: all None is failover switched off."""
+
+    guard: EngineFailoverGuardInterface | None
+    prober: EngineFailoverProberInterface | None
+    coordinator: EngineFailoverCoordinatorInterface | None

@@ -14,6 +14,7 @@ from tests.application.fakes import FakeHumanGateRepository, FakeJobRepository, 
 from vibey import bootstrap
 from vibey.application.design import DesignEvent
 from vibey.application.dto import ProjectRecord
+from vibey.application.interfaces.engine_failover_coordinator_interface import EngineFailoverWiring
 from vibey.application.loops_bundle_settings import LoopsBundleSettings
 from vibey.bootstrap import (
     _engine_run_deadline,
@@ -690,3 +691,107 @@ def test_the_loops_table_seams_are_the_toml_reader_and_writer() -> None:
     from vibey_runners.common.capabilities.sidecar_lock import SidecarLock
 
     assert isinstance(bootstrap.loops_config_lock(), SidecarLock)
+
+
+# -- engine failover composition (ADR-0070) ---------------------------------------------------
+
+
+class _FailoverLogger:
+    def __init__(self) -> None:
+        self.lines: list[tuple[str, dict[str, object]]] = []
+
+    def info(self, event: str, **fields: object) -> None:
+        self.lines.append((event, fields))
+
+    def warning(self, event: str, **fields: object) -> None:
+        self.lines.append((event, fields))
+
+
+def _compose_failover(
+    tmp_path: Path,
+    *,
+    toml: str | None = None,
+    pool: frozenset[EngineId] = frozenset(
+        {EngineId.CLAUDELOOP, EngineId.CODEXLOOP, EngineId.GPTOSSLOOP}
+    ),
+    store: object | None = object(),
+    log: _FailoverLogger | None = None,
+) -> EngineFailoverWiring:
+    if toml is not None:
+        (tmp_path / "vibey.toml").write_text(toml)
+    return bootstrap.ENGINE_FAILOVER_SEAMS.compose(
+        store=store,  # type: ignore[arg-type]
+        ledger=FakeLedger(),  # type: ignore[arg-type]
+        gates=FakeHumanGateRepository(),
+        clock=SimpleNamespace(now=lambda: datetime(2026, 12, 18, tzinfo=UTC)),  # type: ignore[arg-type]
+        repo_root=tmp_path,
+        pool=pool,
+        logger=log or _FailoverLogger(),  # type: ignore[arg-type]
+        gate_notices=None,
+        notification_config={},
+    )
+
+
+def test_the_engine_failover_seams_satisfy_their_interface() -> None:
+    from vibey.bootstrap_interface import EngineFailoverSeamsInterface
+
+    assert isinstance(bootstrap.ENGINE_FAILOVER_SEAMS, EngineFailoverSeamsInterface)
+
+
+def test_a_switched_on_target_composes_the_whole_failover(tmp_path: Path) -> None:
+    from vibey.application.engine_failover_coordinator import EngineFailoverCoordinator
+    from vibey.application.engine_failover_guard import EngineFailoverGuard
+    from vibey.application.engine_failover_prober import EngineFailoverProber
+
+    wiring = _compose_failover(tmp_path)
+
+    assert isinstance(wiring.coordinator, EngineFailoverCoordinator)
+    assert isinstance(wiring.guard, EngineFailoverGuard)
+    assert isinstance(wiring.prober, EngineFailoverProber)
+
+
+def test_a_switched_off_target_still_composes_but_says_it_cannot_fail_over(
+    tmp_path: Path,
+) -> None:
+    """ADR-0107: gptossloop is off by default, so a default worker records no failover and
+    starts no runner (12.d); the reason is a plain log line."""
+    log = _FailoverLogger()
+
+    wiring = _compose_failover(
+        tmp_path, pool=frozenset({EngineId.CLAUDELOOP, EngineId.CODEXLOOP}), log=log
+    )
+
+    assert wiring.coordinator is not None
+    ((event, fields),) = log.lines
+    assert event == "engine_failover.target_off" and fields["target"] == "gptossloop"
+
+
+def test_the_failover_switch_in_the_projects_own_vibey_toml_turns_it_all_off(
+    tmp_path: Path,
+) -> None:
+    wiring = _compose_failover(tmp_path, toml="[failover]\nenabled = false\n")
+
+    assert wiring == EngineFailoverWiring(None, None, None)
+
+
+def test_a_worker_built_without_a_database_composes_no_failover(tmp_path: Path) -> None:
+    assert _compose_failover(tmp_path, store=None) == EngineFailoverWiring(None, None, None)
+
+
+def test_the_target_comes_from_the_projects_failover_table(tmp_path: Path) -> None:
+    log = _FailoverLogger()
+
+    _compose_failover(
+        tmp_path,
+        toml='[failover]\ntarget_engine = "qwenloop"\n',
+        pool=frozenset({EngineId.CLAUDELOOP, EngineId.GPTOSSLOOP}),
+        log=log,
+    )
+
+    ((event, fields),) = log.lines
+    assert event == "engine_failover.target_off" and fields["target"] == "qwenloop"
+
+
+def test_a_malformed_failover_table_stops_the_worker_before_it_starts(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="failover"):
+        _compose_failover(tmp_path, toml='failover = "yes"\n')

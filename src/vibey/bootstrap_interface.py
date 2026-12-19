@@ -9,6 +9,7 @@ assembled graph around without taking a dependency on the composition root.
 from __future__ import annotations
 
 from collections.abc import Mapping
+from pathlib import Path
 from typing import Protocol, runtime_checkable
 
 from vibey.application.interfaces import (
@@ -19,6 +20,12 @@ from vibey.application.interfaces import (
     GateNoticeServiceInterface,
     Logger,
 )
+from vibey.application.interfaces.engine_failover_coordinator_interface import (
+    EngineFailoverWiring,
+)
+from vibey.application.interfaces.failover import FailoverEventStore
+from vibey.application.interfaces.gates import HumanGateRepository
+from vibey.application.interfaces.ledger import LedgerReader
 from vibey.domain.engine import EngineId
 
 
@@ -85,6 +92,30 @@ class AppResourcesInterface(Protocol):
 
     @property
     def integration_lock(self) -> object | None: ...
+
+
+@runtime_checkable
+class EngineFailoverSeamsInterface(Protocol):
+    """Composes the engine failover a worker runs with (ADR-0070)."""
+
+    def compose(
+        self,
+        *,
+        store: FailoverEventStore | None,
+        ledger: LedgerReader,
+        gates: HumanGateRepository,
+        clock: Clock,
+        repo_root: Path,
+        pool: frozenset[EngineId],
+        logger: Logger,
+        gate_notices: GateNoticeServiceInterface | None,
+        notification_config: Mapping[str, object],
+    ) -> EngineFailoverWiring:
+        """The guard, prober and coordinator for one project's worker, read from the
+        project's own `vibey.toml` `[failover]`; all None when failover is switched off or
+        the resources carry no store to record it in. A target that is not in `pool` still
+        composes (another worker may have failed the project over), and says so."""
+        ...
 
 
 @runtime_checkable

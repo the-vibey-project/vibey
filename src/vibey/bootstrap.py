@@ -87,6 +87,10 @@ from vibey.application.design_research_handler import DesignResearchHandler
 from vibey.application.design_synthesis_handler import DesignSpecHandler, DesignSynthesizeHandler
 from vibey.application.dto import JobRecord, ProjectRecord
 from vibey.application.engine_dispatch_service import EngineDispatchService
+from vibey.application.engine_failover import EngineFailoverService
+from vibey.application.engine_failover_coordinator import EngineFailoverCoordinator
+from vibey.application.engine_failover_guard import EngineFailoverGuard
+from vibey.application.engine_failover_prober import EngineFailoverProber
 from vibey.application.engine_health_service import EngineHealthService
 from vibey.application.engine_selection import (
     RotationRecordingHandler,
@@ -94,6 +98,7 @@ from vibey.application.engine_selection import (
     SpendMeteringLedger,
 )
 from vibey.application.engine_selector import EngineSelector
+from vibey.application.failover_handoff_gate import FailoverHandoffGate
 from vibey.application.gate_answer import GateAnswerService
 from vibey.application.gate_notices import GateNoticeService, GateReminder
 from vibey.application.gate_timeouts import GateTimeoutSweep
@@ -130,13 +135,19 @@ from vibey.application.interfaces.defect_triage import (
     DefectTriageInterface,
     JobFailureHistory,
 )
+from vibey.application.interfaces.engine_failover_coordinator_interface import (
+    EngineFailoverWiring,
+)
+from vibey.application.interfaces.failover import FailoverEventStore
 from vibey.application.interfaces.gate_notices import (
     GateNoticeServiceInterface,
     GateNoticeStore,
     GateReminderInterface,
 )
 from vibey.application.interfaces.gate_timeouts import GateTimeoutSweepInterface
+from vibey.application.interfaces.gates import HumanGateRepository
 from vibey.application.interfaces.input_store_interface import InputStoreInterface
+from vibey.application.interfaces.ledger import LedgerReader
 from vibey.application.interfaces.observability import Logger
 from vibey.application.interfaces.run_inputs_interface import RunInputsInterface
 from vibey.application.interfaces.sabbath import SabbathGateInterface
@@ -165,7 +176,7 @@ from vibey.application.visual_handler import VisualInventoryHandler, VisualPlanH
 from vibey.application.web_connector import WebConnector
 from vibey.application.wind_down import WindDownOrchestrator
 from vibey.application.worker import WorkerLoop
-from vibey.bootstrap_interface import WorkerGateSeamsInterface
+from vibey.bootstrap_interface import EngineFailoverSeamsInterface, WorkerGateSeamsInterface
 from vibey.domain.acp.gate_permission import GatePermissionMapper
 from vibey.domain.acp.modes import AcpModes
 from vibey.domain.acp.session_replay import SESSION_REPLAY
@@ -181,7 +192,7 @@ from vibey.domain.config import (
     TelemetryConfig,
     VibeyConfig,
 )
-from vibey.domain.engine import EngineId
+from vibey.domain.engine import ENGINE_ID_PARSER, PAID_DEFAULT_ENGINE, EngineId
 from vibey.domain.errors import VibeyError
 from vibey.domain.host_tools import HOST_TOOL_CATALOG
 from vibey.domain.hub_chat import HUB_CHAT
@@ -222,6 +233,7 @@ from vibey.infrastructure.db.design_ledger import PostgresDesignLedger
 from vibey.infrastructure.db.design_spec_repository import FileDesignSpecRepository
 from vibey.infrastructure.db.engine_dispatch_store import PostgresEngineDispatchStore
 from vibey.infrastructure.db.engine_health_repository import PostgresEngineHealthRepository
+from vibey.infrastructure.db.failover_store import PostgresFailoverStore
 from vibey.infrastructure.db.gate_notice_store import PostgresGateNoticeStore
 from vibey.infrastructure.db.handoff_repository import PostgresHandoffRepository
 from vibey.infrastructure.db.human_gate_repository import PostgresHumanGateRepository
@@ -248,6 +260,8 @@ from vibey.infrastructure.db.visual_inventory_repository import FileVisualInvent
 from vibey.infrastructure.deploy.state_repository import FileDeploymentStateRepository
 from vibey.infrastructure.docs.bookstack import BookStackDocsAdapter
 from vibey.infrastructure.docs.in_memory import InMemoryDocs
+from vibey.infrastructure.driver.processes import SubprocessPort
+from vibey.infrastructure.driver.settings_loader import FailoverSettingsLoader
 from vibey.infrastructure.driver.timer_units import TimerUnitRenderer
 from vibey.infrastructure.email.forward_email import ForwardEmailAdapter
 from vibey.infrastructure.email.in_memory import InMemoryEmail
@@ -403,6 +417,9 @@ class AppResources:
     # `auto`'s measurements, all from the queue and the ledger. None -- a resources object
     # built without a database -- is today's selection.
     engine_dispatch_store: EngineDispatchStorePort | None = None
+    # Engine failover (ADR-0070): the store that appends its three trusted kinds. None -- a
+    # resources object built without a database -- composes no failover.
+    failover_store: FailoverEventStore | None = None
 
 
 class SystemClock:
@@ -438,6 +455,75 @@ class WorkerGateSeams:
 
 WORKER_GATE_SEAMS: Final[WorkerGateSeamsInterface] = WorkerGateSeams()
 """What every worker builder composes its gate seams through. Stateless."""
+
+
+class EngineFailoverSeams:
+    """The engine failover one project's worker composes (ADR-0070).
+
+    Declared by `bootstrap_interface.EngineFailoverSeamsInterface`. `[failover]` is read
+    from the project's own `vibey.toml` -- the file the driver-level failover reads from
+    its working directory -- so the two levels of failover answer to one table. It is read
+    once, here, at worker build: a malformed table stops the worker before any job runs.
+    """
+
+    def compose(
+        self,
+        *,
+        store: FailoverEventStore | None,
+        ledger: LedgerReader,
+        gates: HumanGateRepository,
+        clock: Clock,
+        repo_root: Path,
+        pool: frozenset[EngineId],
+        logger: Logger,
+        gate_notices: GateNoticeServiceInterface | None,
+        notification_config: Mapping[str, object],
+    ) -> EngineFailoverWiring:
+        settings = FailoverSettingsLoader().load(repo_root / "vibey.toml")
+        if store is None or not settings.enabled:
+            return EngineFailoverWiring(None, None, None)
+        if ENGINE_ID_PARSER.known(settings.target_engine) not in pool:
+            # ADR-0107's default: the sovereign engine is not switched on. A rejection then
+            # records no failover and starts no runner nobody enabled (12.d); say so once.
+            logger.info(
+                "engine_failover.target_off",
+                target=settings.target_engine,
+                pool=sorted(engine.value for engine in pool),
+            )
+        service = EngineFailoverService(settings=settings, ledger=ledger, store=store, clock=clock)
+        gate = FailoverHandoffGate(ledger=ledger)
+        # The default probe is a Claude Code probe, so it is evidence only for claudeloop
+        # (10.f): another engine's exhaustion is left to rotation, never to a probe that
+        # says nothing about it.
+        probeable = frozenset({PAID_DEFAULT_ENGINE})
+        return EngineFailoverWiring(
+            guard=EngineFailoverGuard(service=service, settings=settings),
+            prober=EngineFailoverProber(
+                service=service,
+                settings=settings,
+                gate=gate,
+                gates=gates,
+                processes=SubprocessPort(),
+                clock=clock,
+                probeable=probeable,
+                cwd=str(repo_root),
+                notices=gate_notices,
+                notification_config=notification_config,
+                logger=logger,
+            ),
+            coordinator=EngineFailoverCoordinator(
+                service=service,
+                settings=settings,
+                gate=gate,
+                pool=pool,
+                probeable=probeable,
+                logger=logger,
+            ),
+        )
+
+
+ENGINE_FAILOVER_SEAMS: Final[EngineFailoverSeamsInterface] = EngineFailoverSeams()
+"""What every full worker composes its engine failover through. Stateless."""
 
 
 # Module-level rather than a method (ADR-0016's written reason): the two worker builders
@@ -763,6 +849,22 @@ def build_full_worker(
     deploy_state = FileDeploymentStateRepository(repo_root)
     deploy_design_ledger = PostgresReviewLedger(resources.ledger, phase=Phase.DEPLOY_DESIGN)
     deploy_execute_ledger = PostgresReviewLedger(resources.ledger, phase=Phase.DEPLOY_EXECUTE)
+    # Composed once: the gate notices a handback gate is announced through are the worker's
+    # own, so the failover and the loop share one service and one record of what was sent.
+    gate_notices, defects = WORKER_GATE_SEAMS.compose(resources, StructlogAppLogger(owner=owner))
+    # Engine failover (ADR-0070). The pool is what the provider will compute from the same two
+    # inputs: failover is decided against the engines this worker can actually run.
+    failover = ENGINE_FAILOVER_SEAMS.compose(
+        store=getattr(resources, "failover_store", None),
+        ledger=resources.ledger,
+        gates=resources.gates,
+        clock=clock,
+        repo_root=repo_root,
+        pool=frozenset(adapters) if allow_list is None else frozenset(adapters) & allow_list,
+        logger=StructlogAppLogger(owner=owner),
+        gate_notices=gate_notices,
+        notification_config=project.config,
+    )
     engine_provider = SelectingEngineProvider(
         selector=resources.engine_selector,
         health=resources.engine_health_service,
@@ -774,6 +876,8 @@ def build_full_worker(
         local_engines=local.enabled_engines,
         metrics=metrics,
         dispatch=_engine_dispatch(resources, project, local.enabled_engines, adapters, allow_list),
+        failover=failover.guard,
+        failover_prober=failover.prober,
     )
     # The runaway brake: caps come from the project's own config
     # (max_cycle_dollars / max_cycle_turns, set at `vibey new` and changed by
@@ -825,6 +929,7 @@ def build_full_worker(
             project_id=project.project_id,
             engine_id=adapter.descriptor.engine_id,
             meter=meter,
+            failover=failover.coordinator,
         )
 
     # One spend meter per job, around the ledger its handler writes through:
@@ -1061,7 +1166,6 @@ def build_full_worker(
             "build.integrate": _ClosureFactory(_integrate),
         },
     )
-    gate_notices, defects = WORKER_GATE_SEAMS.compose(resources, StructlogAppLogger(owner=owner))
     return WorkerLoop(
         jobs=resources.jobs,
         gates=resources.gates,
@@ -1565,6 +1669,7 @@ async def build_app(
             queue_defect=defect_settings,
             design_research=design_research_settings,
             engine_dispatch_store=PostgresEngineDispatchStore(pool),
+            failover_store=PostgresFailoverStore(pool),
         )
     finally:
         if bus_recomputer_task is not None:
