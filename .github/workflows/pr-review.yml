@@ -247,7 +247,7 @@ jobs:
         id: lane
         env:
           PAID_REVIEW: true
-          ENABLED: false
+          ENABLED: true
           TRUSTED_ONLY: true
           PR_AF_DEFAULT: true
           READY: ${{ steps.sovereign.outputs.ready }}
@@ -421,7 +421,7 @@ jobs:
     # With no paid review declared the lane answers the WHOLE review, and only for a head in
     # this repository whatever `trusted_only` says -- repeated here for the same reason.
     if: >-
-      false &&
+      true &&
       needs.evaluate.outputs.sovereign_lane == 'true' &&
       (needs.evaluate.outputs.state == 'ready' ||
        needs.evaluate.outputs.state == 'review') &&
@@ -431,7 +431,7 @@ jobs:
       (needs.evaluate.outputs.sovereign_whole != 'true' ||
        needs.evaluate.outputs.head_repo == github.repository)
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 325
+    timeout-minutes: 30
     # No secrets. The local lane never needs the API key, and it must never hold a token
     # that could merge or mutate the repository.
     permissions:

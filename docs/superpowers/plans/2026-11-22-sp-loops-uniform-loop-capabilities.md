@@ -170,7 +170,7 @@ Phase 2 ends with a PR. Acceptance: a fresh install lists the research skills wi
 
 **Phase 6, per-session web principal and hub-served search.** Tasks: the worker mints a `web`-only principal per engine session with its own budget; every loop reaches `vibey_search` and `vibey_fetch` through the hub; sessions stop receiving the SearXNG address and marker; a worker without a hub says so and runs without search. Acceptance: no session environment holds a SearXNG address or any Brave key (a test walks the child environment).
 
-**Phase 7, the research bundle by default.** Tasks: the default bundle names the research plugins; DESIGN and REVIEW list them as required skills; a meta-test keeps the list and the `currency-research` plugin in step. Acceptance: a new install's DESIGN prompt names the three research skills.
+**Phase 7, the research bundle by default.** Tasks: the default bundle names the research plugins; DESIGN and REVIEW list them as required skills; a meta-test keeps the list and the `currency-research` plugin in step. Acceptance: a new install's DESIGN prompt names the four research skills (`research-weekly-pull-request` joined the three on 2026-12-18).
 
 **Phase 8, `codexloop`.** Starts only after the operator runs a verification of what the real Codex supports for MCP and skills and records it. Tasks come from that result; until then `codexloop` keeps its declared gaps and rotation honours them (Decisions 7).
 

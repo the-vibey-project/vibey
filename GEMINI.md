@@ -130,7 +130,9 @@ domain → application → infrastructure → cli, tui
 
 Dependencies point inward. `import-linter` enforces. Four of the five layers
 (all but `tui/`) carry a 100% branch coverage floor — separate CI gates for
-domain, application, infrastructure, cli. ADR-0023.
+domain, application, infrastructure, cli. They are held at the full tier; a push and a
+narrowed pull request run the affected tests and `vibey-gh cover-changed` (changed lines
+and branches covered). ADR-0023, amended 2026-12-19.
 
 Map covers `src/vibey` only. The repo is a uv workspace (ADR-0021) whose other
 tenants keep their own pyproject, version, Python floor, tests and gates
@@ -210,8 +212,16 @@ uv run mypy --strict src/vibey
 uv run python scripts/static_gates.py
 uv run lint-imports
 
+# What `git push` runs (tier T1, scripts/prepush_tier.py): the tests the change can affect, with
+# branch coverage on the changed lines, then lint-imports and mypy where Python changed. Not the
+# four floors, bandit or pip-audit. `VIBEY_PREPUSH_FULL=1 git push` forces the full tier. The
+# affected-tests map it reads is built once with `uv run --extra dev vibey-gh test-impact build`;
+# without one the selection is the full suite. After editing a file under src/vibey/, run
+# `uv run --extra dev vibey-gh cover-changed --files <file>` and cover what it prints.
 # CI job `gates`: the test run, the per-layer 100% gates (Gate 4), bandit and pip-audit
-# (services: postgres:17 and rabbitmq; the broker tests skip without it)
+# (services: postgres:17 and rabbitmq; the broker tests skip without it). A pull request into
+# develop runs the selected tests and `vibey-gh cover-changed` instead of the next five lines when
+# the selection can narrow its change (any doubt runs them); everything else runs them.
 # Single test run with coverage, then per-layer 100% gates
 uv run pytest -q -p no:cacheprovider --cov=vibey --cov-branch --cov-report=
 uv run coverage report --include='src/vibey/domain/*' --fail-under=100

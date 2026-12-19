@@ -1,0 +1,1 @@
+The "Drive a project from anywhere" guide no longer sends readers to a desktop app that was retired (ADR-0108); it points to a chat assistant over ACP or MCP. The other stale-text items in the cleanup brief (README, the releasing skill in all four agent trees, `.vibey-gh.toml`, `release-binaries.yml`, `vibey loops`, `minimum_specs.toml`) were already correct on develop.

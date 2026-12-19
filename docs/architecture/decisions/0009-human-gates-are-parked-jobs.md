@@ -1,6 +1,6 @@
 # 0009 — Human gates park jobs; they never block workers
 
-**Status:** accepted · **Date:** 2026-08-14 · **Extended by:** ADR-0024
+**Status:** accepted · **Date:** 2026-08-14 · **Extended by:** ADR-0024 · **Amended by:** ADR-0044 §6 (how an answer re-readies a parked job; ADR-0044 is itself still proposed)
 
 **Canon:** sub-doctrine 12.n — *a person is never waited on*, filed under the operator's ratifying merge of the change that adds it (ADR-0020).
 
