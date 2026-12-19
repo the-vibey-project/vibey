@@ -45,13 +45,15 @@ description: "How vibey is built: one PostgreSQL queue, an append-only ledger, a
 >
 > **Not built:** the media-provider port, adapters and generation jobs of §14 (only
 > `visual.inventory` / `visual.plan` and `vibey visual accept|waive` exist); the `container`
-> and `vm` isolation levels of §11 (both are wired for loop-engine sessions and unit-tested against fakes, `container` also for their gate commands, and `vibey doctor` probes a real daemon; neither level has been run against a real Docker daemon or a real hypervisor); an OpenTelemetry exporter (§13);
+> and `vm` isolation levels of §11 (both are wired for loop-engine sessions and unit-tested against fakes, `container` also for their gate commands, and `vibey doctor` probes a real daemon; neither level has been run against a real Docker daemon or a real hypervisor); per-tool-invocation spans (§13);
 > `vibey up` (§4). Live Azure mutation exists but is off unless a worker is started with
 > `--azure az` (§15). The engine failover of
 > [ADR-0070](../architecture/decisions/0070-failover-to-the-sovereign-engine-and-handback-on-a-recorded-probe.md)
 > is wired into the worker (`bootstrap.py` composes its guard, prober and coordinator,
-> #2002). Two parts are not built: seeding the failover's gated brief into the next job's
-> session, and starting an ULTRA run (ULTRA is a selection-level effort only).
+> #2002). One part is not built: starting an ULTRA run (ULTRA is a selection-level effort
+> only). The engine that takes a retried BUILD job over from another one (a capacity
+> rejection, the failover, an engine failure) is seeded with the no-loss-gated brief, in
+> front of the item's prompt, by `application/rotation_seed.py`.
 >
 > **Since this was first written:** the runners and the `vibey-gh`, `vibey-skills` and
 > `vibey-bootstrap` tools moved into this repository as a uv workspace
@@ -1200,7 +1202,7 @@ isolation levels, selected per project:
 
 | Level | Mechanism (design) | Protects against | Status (2026-09-15) |
 |---|---|---|---|
-| `worktree` (default) | git worktree + destructive-command denies | concurrent-edit corruption | Implemented: worktree per item and engine state dirs excluded from git. The deny-list exists in `domain/command_guard.py` but nothing calls it yet. |
+| `worktree` (default) | git worktree + destructive-command denies | concurrent-edit corruption | Implemented: worktree per item and engine state dirs excluded from git. The classifier exists in `domain/command_guard.py` (`CommandClassifier`) but no engine seam calls it yet: the loop engines run their own shell tools, so the enforcement point is the runner (see `docs/plans/safety-net.md`). |
 | `container` | Docker/Podman, repo bind-mounted, network egress allow-listed to provider APIs | filesystem escape, exfiltration | Wired for loop-engine sessions. `infrastructure/container/` builds a hardened `docker`/`podman run` (read-only root, `--network=none` by default). `isolation.egress` is validated when read (`domain/egress.py`) and enforced by the runner's egress gate. Each loop-engine session and gate command runs in a container behind that gate when `level = "container"` (`infrastructure/container/isolation.py`); `vibey doctor`'s `isolation` section checks a real daemon, and none has been run against one in this repository's tests. |
 | `vm` | Lima VM (QEMU or Apple Virtualization), one per session | kernel-level escape | Wired for loop-engine sessions (`infrastructure/vm/`), same egress gate as `container`, with four in-guest probes (gate reachable, no direct egress, no DNS, no sudo) before the engine starts. Unit-tested against a fake `limactl`; **never booted against a real hypervisor** (its one real test is skipped unless Lima is installed and `VIBEY_VM_E2E=1`). Firecracker was not chosen: it is Linux/KVM only. |
 
@@ -1254,7 +1256,10 @@ and web search and fetch run through vibey's own policy and record every call on
   matching the `*loop` convention.
 - **Traces** — `infrastructure/otel.py` records spans and counters in-process;
   `bootstrap.py` constructs it and `WorkerLoop`, BUILD, and handoff orchestration
-  emit runtime spans. No external exporter is configured yet. The design:
+  emit runtime spans. With `[telemetry.otlp] enabled = true` (off by default,
+  `vibey-engine[otlp]`) the same spans and metrics are also exported over OTLP
+  (`infrastructure/otel_export.py`, built by `otlp_exporter_factory.py`, composed only in
+  `bootstrap.py`; the key table is in `docs/reference/configuration.md`). The design:
   OpenTelemetry spans,
   one per job, child spans per engine turn, per
   tool invocation, per handoff. `phase`, `cycle`, `engine_id`, `job_kind`, and
@@ -1643,7 +1648,7 @@ Detail, with test-first task breakdowns, in
 | **M5** | Phase ① DESIGN + optional visual-design interstitial | A real interview can either enter BUILD directly or produce a confirmed screen/media plan before BUILD | partial: DESIGN, inventory/plan, accept/waive; media generation not built (§14) |
 | **M6** | Phase ② BUILD end to end | Parallel worktrees, integration, escalation ladder, budget caps | done |
 | **M7** | Phase ③ REVIEW + loop-backs + deployment choice | Full delivery loop plus explicit local-complete versus deployment-opt-in routing | done |
-| **M8** | TUI, cost reporting, OTel, notifications | `vibey watch` usable for an overnight run | done for runtime recording; external telemetry export remains open |
+| **M8** | TUI, cost reporting, OTel, notifications | `vibey watch` usable for an overnight run | done: runtime recording and OTLP export (per-tool-invocation spans and media metrics remain open) |
 | **M9** | Isolation levels (container), security hardening, threat-model review | Container mode passes egress allow-list test | partial: `container` is wired for loop-engine sessions behind the egress gate, with a validated allow-list and fail-closed networks, all unit-tested; `vibey doctor` probes a real daemon but none has been run in CI, and not against a real Docker daemon. Gate commands run in the container too. Open: DESIGN/decompose sessions, `git diff HEAD` and the preflight probes still run on the host, CLI-login credentials do not cross into the container, and `vm` has a runtime that has only run against fakes |
 | **M10** | Optional Phases ④–⑥: Azure deployment stage set | An explicit opt-in can deploy durably in ⑤ and reach a verified demo or actionable human gate in ⑥; an opt-out finishes locally without cloud work | done; in-memory Azure client unless `--azure az` |
 

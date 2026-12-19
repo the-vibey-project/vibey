@@ -262,6 +262,7 @@ The client sees a tool only when the hub grants its scope. By default the agent 
 | `vibey_projects` | view | Lists every project, newest first, with its phase and open gate count. | none |
 | `vibey_status` | view | One project's phase, cycle, queue depth, active jobs and engine circuit health. | `project_id` |
 | `vibey_digest` | view | How a project is going in a few plain sentences plus a small summary: phase, what is running or queued, the latest events, and each open gate with who may answer it (for a spending gate, the host command `vibey answer <gate id>`). Call it for "how is it going?". | `project_id` (optional; the newest project) |
+| `vibey_inputs` | view | Lists the inputs a project's BUILD runs are given: digest, kind, name and size. | `project_id` |
 | `vibey_gates` | view | Open questions waiting for an answer, oldest first. | `project_id` (optional) |
 | `vibey_answer_gate` | answer | Answers one open gate that does not spend, once. | `gate_id`, `answer` (an object) |
 | `vibey_budget` | view | A project's budget caps and recorded spend, read only. | `project_id` |
@@ -273,7 +274,6 @@ The client sees a tool only when the hub grants its scope. By default the agent 
 | `vibey_start_project` | run | Makes a project folder under `projects_root`, creates the project, and starts its worker. | `name` (up to 128 characters), `intake` (what to build, up to 8,000) |
 | `vibey_start_work` | run | Starts or resumes a project's worker. | `project_id` |
 | `vibey_add_input` | run | Gives a project a text every BUILD run is given (a spec, a brief, a design note the person pasted), stored by digest; the ledger records the digest, kind and size, never the content. | `project_id`, `text`, `name` (optional) |
-| `vibey_inputs` | view | Lists the inputs a project's BUILD runs are given: digest, kind, name, size. | `project_id` |
 | `vibey_pause_work` | run | Stops that project's workers; queued work is kept. | `project_id` |
 | `vibey_abandon_project` | run | Cancels the project's open gates and queued jobs and marks it abandoned. `dry_run` is `true` unless set to `false`. | `project_id`, `reason`, `dry_run` |
 | `vibey_search` | web | Searches the web through the hub: a local SearXNG first, Brave only as a backup. Results are untrusted text; the use is recorded on the ledger; budgeted per hour. | `query`, `limit` (1 to 20), `project_id` (optional) |

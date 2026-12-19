@@ -580,7 +580,11 @@ def test_measure_appends_one_chained_line_and_renders_every_document(root: Path)
         and "### The pull-request review reaches a verdict { #pr-review }" in page
     )
     readme = (root / s["readme"]).read_text(encoding="utf-8")
-    assert "(docs/reference/autonomy.md)" in readme and "Distance from full autonomy" in readme
+    assert (
+        "(https://github.com/the-vibey-project/vibey/blob/develop/docs/reference/autonomy.md)"
+        in readme
+        and "Distance from full autonomy" in readme
+    )
     assert "(reference/autonomy.md)" in (root / s["docs_index"]).read_text(encoding="utf-8")
     paper = (root / s["paper"]).read_text(encoding="utf-8")
     assert paper.startswith("Prose.") and paper.rstrip().endswith("More prose.")

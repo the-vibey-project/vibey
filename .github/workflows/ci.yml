@@ -301,6 +301,14 @@ jobs:
       - name: Gate 0 - governance corpus index
         run: uv run vibey-gh corpus-index --check
 
+      # No tracked file holds a credential-shaped run. It reads the family's one credential
+      # catalogue (vibey-runners-common's SecretTextRedactor, the one the ledger and the
+      # runners redact with) and an allowlist in scripts/secret_scan.toml; it is not a
+      # third-party scanner because none shares that catalogue (10.e). A finding names the
+      # file and line and never the secret.
+      - name: Gate 0 - secret scan
+        run: uv run python scripts/secret_scan.py
+
       # The root marketplace and the wheel's packaged rendering of it are generated files:
       # either one out of step with the members' manifests -- a plugin's version, description
       # or source changed and nothing re-rendered -- fails here, not in a shipped install

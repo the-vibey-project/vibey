@@ -33,6 +33,7 @@ from vibey.application.dto import (
     HumanGateRequest,
     ProjectRecord,
 )
+from vibey.application.interfaces.observability import RepositoryTelemetry
 from vibey.domain.correlation import DELIVERY_CORRELATION
 from vibey.domain.defect import DEFECT_ANSWERS
 from vibey.domain.errors import GateAlreadyAnswered, UnknownGate, WrongPhase
@@ -173,8 +174,11 @@ class PostgresHumanGateRepository:
         appender: EventAppenderInterface = DEFAULT_EVENT_APPENDER,
         rows: ProjectRowMapperInterface = PROJECT_ROWS,
         defect_answers: DefectAnswerPolicyInterface = DEFECT_ANSWERS,
+        telemetry: RepositoryTelemetry | None = None,
     ) -> None:
         self._pool = pool
+        # Reports each gate raised and answered (`[telemetry.otlp]`); None reports nothing.
+        self._telemetry = telemetry
         self._drafts = drafts
         self._appender = appender
         self._rows = rows
@@ -201,7 +205,8 @@ class PostgresHumanGateRepository:
             )
             row = _require(row, context="raise_gate insert")
             await conn.execute(f"NOTIFY vibey_gate_raised, '{row['gate_id']}'")
-            return _row_to_record(row)
+        self._report(project_id, request.kind, "raised")
+        return _row_to_record(row)
 
     async def answer(
         self,
@@ -221,7 +226,31 @@ class PostgresHumanGateRepository:
         )
         return outcome.record
 
+    def _report(self, project_id: UUID, kind: str, outcome: str) -> None:
+        if self._telemetry is not None:
+            self._telemetry.record_gate(project_id, kind, outcome)
+
     async def answer_once(
+        self,
+        gate_id: UUID,
+        *,
+        answer: Mapping[str, object],
+        answered_by: str,
+        account: str | None,
+        request_id: str,
+    ) -> GateAnswerOutcome:
+        outcome = await self._answer_once(
+            gate_id, answer=answer, answered_by=answered_by, account=account, request_id=request_id
+        )
+        # Only an answer that returned is reported: a refused one raised above this line.
+        self._report(
+            outcome.record.project_id,
+            outcome.record.kind,
+            "replayed" if outcome.replayed else "answered",
+        )
+        return outcome
+
+    async def _answer_once(
         self,
         gate_id: UUID,
         *,
