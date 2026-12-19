@@ -1780,7 +1780,7 @@ def resolve_log_plan(*, verbose: int = 0, quiet: bool = False, log_level: str | 
 ```
 
 **The count flag is `-d`, not `-v`.** Since #1898, `vibey -v` / `--version` prints the
-versions of `vibey-engine` and `krypton-app` and exits, and the count is `-d` /
+the version of `vibey-engine` and exits (the second line for the retired `krypton-app` package is gone, ADR-0108, proposed), and the count is `-d` /
 `--verbose` (`-d`, `-dd`, `-ddd`; `src/vibey/cli/main.py`). The `verbose` parameter above
 is that `-d` count.
 

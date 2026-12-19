@@ -1,0 +1,1 @@
+`[pr_automation.fallback] job_timeout_minutes` (default 325, 10 to 350) now sets the `timeout-minutes` of the `review-sovereign` job, which the template had hard-coded; the default renders what shipped before. This repository turns the CPU sovereign review lane back on with `job_timeout_minutes = 30`, so a slow lane delays the paid review by at most half an hour instead of hours.

@@ -207,7 +207,7 @@ class HubService:
         gate = await self._gate_lookup.get(gate_id)
         if gate is None:
             raise UnknownGate(f"no gate {gate_id}")
-        self._authorise(principal, self._policy.action_for_gate(gate.kind))
+        self._authorise(principal, self._policy.action_for_gate(gate.kind, gate.options))
         outcome = await self._gate_answers.answer(
             gate_id, answer, by=principal.name, request_id=request_id
         )

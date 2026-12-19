@@ -4,7 +4,7 @@ Every release of the vibey engine, newest first. The engine publishes to PyPI as
 [`vibey-engine`](https://pypi.org/project/vibey-engine/) and the apps as `krypton-app`
 ([ADR-0069](docs/architecture/decisions/0069-two-packages-vibey-engine-and-krypton-app.md));
 earlier releases were published as `vibey`. Releases are tagged `vibey-v<version>`
-(`vibey-v0.1.0` through `vibey-v2.0.0` exist). Headings carry the release commit's date, and
+(`vibey-v0.1.0` through `vibey-v0.4.0` exist). Headings carry the release commit's date, and
 0.2.0 through 0.6.0 were reconstructed from the release commits on 2026-09-15 (ADR-0028).
 
 The design behind these releases is written up as a research paper —
@@ -15,9 +15,171 @@ published as a book — [PDF](https://the-vibey-project.github.io/vibey/main/boo
 
 ## [Unreleased]
 
-## [4.6.0] (2026-11-05)
+## [0.8.0] (2026-09-16)
 
 ### Features
+
+* **ci:** `develop` admits changes through a declared merge queue, and CI answers `merge_group` events so the queue can see its own checks. A pull request whose checks passed against an older base proves only that combination was green; nothing between that base and `develop`'s tip was ever built with it, and `strict_required_status_checks_policy` buys that proof by hand, one rebase at a time, with the base moving underneath. The queue is declared in `.vibey-gh.toml` rather than clicked, so it can be reviewed and restored like any other branch rule, and it is off by default for everyone else ([ADR-0036](docs/architecture/decisions/0036-the-merge-queue-is-declared-not-clicked.md))
+
+### Bug Fixes
+
+* **worker:** every composed worker logs through the structured logger, so a sensitive field is still redactable. `application.observability.StandardLibraryLogger` renders fields into the message as `key=value` before any sink sees them, and `configure_logging` redacts by **field name** — so a value sensitive only because of its key survives flattening (`{'event': 'job.deferred password=hunter2'}` passes through untouched, where `{'event': 'job.deferred', 'password': 'hunter2'}` becomes `[REDACTED]`). That logger exists as a last resort because `application/` may not import `infrastructure/`, and its own docstring says a composition root should inject the real one — but all three `WorkerLoop` builders in `bootstrap.py` constructed it without a logger, making the flattening default the production path for every worker, including the defer line that logs `reason=outcome.detail`, free text a handler controls. `bootstrap` now injects `StructlogAppLogger`, a test asserts every construction keeps doing so (verified to fail when one injection is removed), and the limitation is recorded at the default's definition rather than left to be rediscovered
+* **cli:** releasing the SIGTERM latch no longer destroys the worker's drain handler. `cli/main.py` installs the drain handler with `asyncio.add_signal_handler(SIGTERM, ...)` and then calls `SIGTERM_LATCH.release()`, which ran an unconditional `signal.signal(SIGTERM, SIG_DFL)` — overwriting the handler installed twelve lines earlier, so a worker pod sent SIGTERM died where it stood instead of draining: exactly the Kubernetes scale-in failure the latch exists to make survivable, caused by the line meant to clean up after it. The docstring carried the premise that hid it — *"the real handler replaces this one"* — when the ordering is the reverse. `release()` now restores the default only while the latch's own handler is still installed, compared against the object `arm()` actually handed to `signal.signal`; an identity check against `self._remember` cannot work, because a bound method is rebuilt on every attribute access. It read as a flake because `arm()` runs once per process at import, so in a full suite whichever worker test ran first spent the latch and `release()` became a no-op for every later one — `test_worker_drains_on_sigterm_rather_than_claiming_more` failed only in isolation or when xdist scheduled it first, and then as `worker 'gw0' crashed` rather than an assertion, because SIG_DFL terminates ([ADR-0026](docs/architecture/decisions/0026-tini-pid1-and-the-sigterm-latch.md))
+* **worker:** a deferring worker says why -- one `job.deferred` log line per deferral naming the job kind, the work item, the reason and the retry time, so a job that can never make progress no longer looks like an idle worker. The line is written after the queue transition, never before: a worker whose lease expired mid-handler has deferred nothing, and it says `job.defer_rejected` at warning instead of claiming a `retry_at` the job never took
+* **ci:** a commit made in the GitHub web UI is checked on push, not at merge. The pre-commit hook enforces the Conventional subject and the `Made-With:` trailer, but a web-UI commit never runs a hook, so those landed unchecked and only `Provenance` caught them — at merge time, when a history rewrite and a force-push were the only remedy. Four commits across #171–#174 arrived that way in a single day. The `Conventional Commits` workflow now runs on every pull request push and normalises a nonconforming subject while the branch is still the author's own; it refuses to rewrite a branch carrying merge commits and fails loudly there instead, because an automatic rewrite of somebody's merge is not a tidy-up. `"Conventional Commits"` joins `[pr_automation] scan_workflows` in the same change: that list renders into `pr-automation.yml`'s `workflow_run` trigger, and a gating workflow missing from it completes without announcing anything, which is how a pull request ends up blocked with every check green and nothing to rerun
+* **worker:** a job that burns its last attempt parks on an `attempts_exhausted` human gate carrying the grant to type, instead of dying as a `failed` row nobody was told about; answering `--raw '{"max_attempts": N}'` widens the bound on the job row so the granted retries survive the next nack (ADR-0024)
+* **gh:** the exported book opens: chapter markup is rewritten as well-formed XHTML with
+  mkdocs' `&para;` permalinks and other named entities resolved, site chrome dropped, and
+  SVG's camelCase names preserved — what counts as chrome and which names are
+  case-sensitive are constructor arguments, not policy ([#162](https://github.com/the-vibey-project/vibey/issues/162))
+* **worker:** `vibey worker --engines <list>` that matches none of the worker's engines — `--engines qwenloop` without `VIBEY_FEATURE_QWENLOOP`, say — is refused at startup with the reason and the switch that fixes it, instead of starting a worker with no engine adapters that deferred every engine-driven job forever, silently. With the feature on, `qwenloop` now joins the startup preflight sweep, so its conformance warning appears like every other engine's.
+* **codexloop:** adopt the OpenAI SDK 3.14.1 surface deliberately, and bound the dependency so it cannot drift again. `openai>=1.40` had no upper bound, so CI installed 3.14.1 while `api_baseline.json` was frozen at 3.0.0's 320 methods; the drift gate fired correctly on 374 and turned every open pull request in the repository red over 54 endpoints nobody here had touched. The floor was also already a fiction — an install at 1.40 could never have matched a 3.0.0 baseline. The dependency is now PINNED at `==3.14.1`, not merely bounded: the gate compares the exact method set and OpenAI adds endpoints within a major — 3.11.0 to 3.14.1 added 54 — so a range only moves the next unplanned breakage a few releases out. The pin and the baseline are one fact in two files and advance together. The added surface is purely additive (43 `beta.agents.*`, 10 `live.*`, 1 `safety.alerts.*`; nothing removed, local helpers unchanged), so no `codexloop api` command disappears. `tools/refresh_api_baseline.py` replaces the `pytest --update-baseline` flag the skills documented and which never existed: it prints the delta, refuses a no-op, and is named on all four agent surfaces
+* **build:** a one-engine pool (`vibey work --engines qwenloop`) can verify its own work instead of stalling BUILD forever. The `build.verify` independence rule excluded the implementer unconditionally, so a single-engine pool had nothing eligible left, `NoEligibleEngine` became a capacity defer, and the job retried with no park and nothing in the ledger. The exclusion is now waived only when honoring it would leave the configured pool with no reviewer at all, and the waiver is written to the ledger as a decision and to the job result as `independent_review: false` — a non-independent diff review is allowed there, never hidden. With two or more usable engines the rule is unchanged. The waiver decision is written only once the item really passed verification — the ledger is append-only, so a failing gate must not leave behind an entry saying the item was verified — and `verify.require_independent_review = true` in the project config restores the strict rule for projects that would rather stall than accept a self-review ([ADR-0035](docs/architecture/decisions/0035-independence-is-the-default-not-an-absolute.md)).
+* **design:** the ledger names the engine that actually did the DESIGN work. `design.interview` and
+  `design.research` events were attributed to claudeloop whatever `--provider` was in force, so a
+  sovereign run on qwenloop -- and a scripted run with no engine at all -- wrote a false actor into
+  an append-only record. Each `DesignProvider` now declares its own `engine_id` (`None` for the
+  scripted one) and the composition root reads it; the `design.synthesize` exclusion follows the
+  same derived value ([#115](https://github.com/the-vibey-project/vibey/issues/115))
+* **ledger:** every phase move now writes the `PhaseTransitioned` event the ledger always declared,
+  in the same transaction as the compare-and-set that moves the phase — so a project's path through
+  the six phases is reconstructable from its own history, and no move can commit without its event
+
+### Features
+
+* one correlation id per delivery: every ledger event of a project's DESIGN, BUILD and REVIEW phases now carries the same `correlation_id`, derived from the project alone so a REVIEW loop-back does not mint a second one, instead of a fresh `uuid4()` per write site. Per-run identity moves to the `causation_id` column, which already existed and was always empty, so individual engine runs stay distinguishable. The id is also bindable into the structured log context under a configurable key ([#89](https://github.com/the-vibey-project/vibey/issues/89))
+* **cli:** `vibey recover` reports how many jobs it actually put back — the status-string pattern carried a doubled backslash, so the count was always `0`
+* **cli:** the next-step hints after `EscalationExhausted`, `HandoffRejected` and `BudgetExceeded` name commands that exist — they pointed at a `vibey gates` command that has never existed, and at a `[budget]` table nothing reads
+* **review:** REVIEW no longer runs a hard-coded security scan. `bandit -q -r src` walked the
+  absorbed workspace members and failed every cycle, looping REVIEW back into BUILD forever; no
+  narrower path is right for anyone else either, because `bandit` exits 0 on a path that does not
+  exist, so a baked-in default would report a passing security check that examined zero files.
+  Both the security and code-review command lists are now project configuration
+  (`review.security_commands`, `review.code_review_commands`), and `security_commands` defaults to
+  empty — a project that wants the check configures it
+### Documentation
+* stop tracking the two built documentation sites (`site/` and `src/vibey_tools/gh/site/`): 5.8 MB of stale rendered HTML — a second, drifting copy of the docs, the ADRs and the runbooks — that `properdocs build` regenerates and that CI never reads ([#155](https://github.com/the-vibey-project/vibey/issues/155))
+
+* **rotation:** an engine that ran out of credits is probed again once its backoff elapses, instead of being excluded for the rest of the project until someone edited `engine_health` by hand; the selector now half-opens on `probe_next_at` as well as `resets_at`. An engine opened by `AuthenticationFailed` still gets no clock-based probe -- waiting cannot fix a credential -- but a preflight whose auth succeeds half-opens it, so re-authenticating is enough to bring it back.
+
+## [0.7.0] (2026-09-15)
+
+### Features
+
+* **gh:** the book and the research paper linked from every page's navigation and footer, the channel chooser and `llms.txt`, and attached to each GitHub Release; this repository adopts `github-release.yml` ([#147](https://github.com/the-vibey-project/vibey/issues/147)) ([c696374a](https://github.com/the-vibey-project/vibey/commit/c696374a51a2c08f82d7c53f1f1fe1ecda55b22b))
+* absorb vibey-gh, vibey-skills and vibey-bootstrap into `src/vibey_tools/` with history preserved ([#140](https://github.com/the-vibey-project/vibey/issues/140)) ([ef52670b](https://github.com/the-vibey-project/vibey/commit/ef52670b3da873e471806596dc7e9c5b92f89ef5)) — imports [ce6c2cce](https://github.com/the-vibey-project/vibey/commit/ce6c2cce571c7fc29c90a25d7bff56e52b9bab1c) (vibey-gh), [bc424175](https://github.com/the-vibey-project/vibey/commit/bc42417511a52d0c35af26808656ba25c5649a18) (vibey-skills), [b49108d5](https://github.com/the-vibey-project/vibey/commit/b49108d534946b7fd7c7d81303013514f0ddbdff) (vibey-bootstrap)
+* **workspace:** register `src/vibey_tools/*` as uv workspace members and resolve the tools from the tree ([4e55a60e](https://github.com/the-vibey-project/vibey/commit/4e55a60e9007c6b98f6f05777d838d9b0eac2d7c))
+* **build:** let the image build vibey-skills from the tree, and stop shipping the subtrees ([8cbdb7b4](https://github.com/the-vibey-project/vibey/commit/8cbdb7b44bbc96e9918dfd8bd8d40f768da8c22e))
+
+* **gh:** governance published on every docs page and in the book; LaTeX rendered on the site from a self-served, checksum-verified MathJax ([#158](https://github.com/the-vibey-project/vibey/issues/158)) ([df68a084](https://github.com/the-vibey-project/vibey/commit/df68a084d1c33a730268f4e947c5d76d7b0dd1d8))
+### Bug Fixes
+
+* **gh:** review, repair and conflict jobs load plugins from a configured marketplace (this repository's own `src/vibey_tools/skills`) instead of a deleted repository ([#149](https://github.com/the-vibey-project/vibey/issues/149)) ([7a5b3b9c](https://github.com/the-vibey-project/vibey/commit/7a5b3b9c4c4631023020668b1e62e7bec61e68f4))
+* **gh:** a manual GitHub Release must prove its commit is on the release branch with a successful release run, and never executes the target's code ([#147](https://github.com/the-vibey-project/vibey/issues/147)) ([98f1c81b](https://github.com/the-vibey-project/vibey/commit/98f1c81b3d076164c04c1f420bddb8aa7dab81ed))
+* **gh:** list the print HTML book in `llms.txt` ([#147](https://github.com/the-vibey-project/vibey/issues/147)) ([683e48d8](https://github.com/the-vibey-project/vibey/commit/683e48d869331993f3c4bc888a5e322df326c85b))
+* **worker:** register the SIGTERM handler before any I/O ([2e8e48ad](https://github.com/the-vibey-project/vibey/commit/2e8e48adc39a9c14741e906dd8a6a6e99fc228d2))
+* **worker:** a SIGTERM that arrives during startup is no longer thrown away ([44c1c21a](https://github.com/the-vibey-project/vibey/commit/44c1c21a3924ed3275eb0d5fb83f69c442515364))
+* **deploy:** tini is PID 1, because a Python process cannot win this race ([5ab84605](https://github.com/the-vibey-project/vibey/commit/5ab84605269a2d621df7e90abf81b7e3727d6ebe))
+* **security:** the tooling is a declared path, never a search — and gate the absorbed suites ([7be8227d](https://github.com/the-vibey-project/vibey/commit/7be8227db595375312ab402d4a61e55a728b5a4e))
+* **build:** my own .dockerignore excluded a package, and add the guard that catches it ([64ca4562](https://github.com/the-vibey-project/vibey/commit/64ca4562c849108cd0e1d3ad692a086bc45881df))
+* ship the `vibey_bootstrap.gh` compatibility shim, and settle on one formatter ([8d468d1d](https://github.com/the-vibey-project/vibey/commit/8d468d1d99b059b850c5c895ea9fe8879ede71e7))
+* regenerate uv.lock for the v0.6.0 version bump ([711181ae](https://github.com/the-vibey-project/vibey/commit/711181ae30cfcfd6a9ea634b86607a96cb852625))
+
+* **release:** install uv where the version is stamped, so develop and promotions publish ([#160](https://github.com/the-vibey-project/vibey/issues/160)) ([2f2185a4](https://github.com/the-vibey-project/vibey/commit/2f2185a49290e220ece4135442e47842c6db49be))
+### Documentation
+
+* ADR-0016 — code lives in classes, and every class has an interface beside it ([3468bb51](https://github.com/the-vibey-project/vibey/commit/3468bb51944d7840d266a1150846bb587040edc6))
+* ADR-0017 — if the family already does it, the family does it here ([15959d87](https://github.com/the-vibey-project/vibey/commit/15959d87dd750c9e2fc4e31d16bc1dc447332bef))
+* ADR-0018 — if it can be declared in the repository, it is declared there ([9a819524](https://github.com/the-vibey-project/vibey/commit/9a819524d0bd5f0534038dfb1c82da3c019d1990))
+* ADR-0019 — vibey is installable wherever its users already are ([#141](https://github.com/the-vibey-project/vibey/issues/141)) ([16d9adad](https://github.com/the-vibey-project/vibey/commit/16d9adad2ed506d840340820e03c2c6de072d292))
+* ADR-0020 — a governing rule belongs in the canon, ratified, or it is not a rule ([#142](https://github.com/the-vibey-project/vibey/issues/142)) ([718e8980](https://github.com/the-vibey-project/vibey/commit/718e8980da52092ce019bd11f59e8bb1da1cf6ab))
+* file 12.b, because ADR-0020 was exempting itself from its own rule ([573804b7](https://github.com/the-vibey-project/vibey/commit/573804b790afc646dcd6587421f2bfa275b06498))
+
+* build out every ADR: 0015 rebuilt, 0021–0033 recorded, 0001–0020 brought up to the code ([#159](https://github.com/the-vibey-project/vibey/issues/159)) ([7cf33920](https://github.com/the-vibey-project/vibey/commit/7cf339201597969facd0137fc66f2da30413d2e9))
+* the book and the paper everywhere a reader looks; changelog, contributor docs and paper brought up to date ([#156](https://github.com/the-vibey-project/vibey/issues/156)) ([04766b44](https://github.com/the-vibey-project/vibey/commit/04766b4473dc21100a779497c1be3fc400dfc7b1))
+* **canon:** sub-doctrines 9.b, 10.e, 12.c, 2.b and 7.b ratified; 12.b cites Article II.3 ([#150](https://github.com/the-vibey-project/vibey/issues/150)) ([b8038420](https://github.com/the-vibey-project/vibey/commit/b80384202adb61b8b92ae455080b7fb7a46c0f00)) ([#151](https://github.com/the-vibey-project/vibey/issues/151)) ([fbc4de65](https://github.com/the-vibey-project/vibey/commit/fbc4de655d9a53204d3940ce9dbcbc83fa697382)) ([#152](https://github.com/the-vibey-project/vibey/issues/152)) ([5a35d9ac](https://github.com/the-vibey-project/vibey/commit/5a35d9aca5a7321951a751b80bedf05a3f1cd348)) ([#153](https://github.com/the-vibey-project/vibey/issues/153)) ([3be10eb6](https://github.com/the-vibey-project/vibey/commit/3be10eb63f2ea77e4a7925624015a2b1a3d2204f)) ([#154](https://github.com/the-vibey-project/vibey/issues/154)) ([2bab0f9f](https://github.com/the-vibey-project/vibey/commit/2bab0f9f37c554c04e7f9d10343e573c760ad1a6)) ([#157](https://github.com/the-vibey-project/vibey/issues/157)) ([061adf5d](https://github.com/the-vibey-project/vibey/commit/061adf5dfb97e7951476be0a9d040a88bbe3224f))
+### Miscellaneous Chores
+
+* repoint provenance and every family URL at the-vibey-project ([8ac15815](https://github.com/the-vibey-project/vibey/commit/8ac15815a7a47042cd6872cc6fe3d84a5eb2b043)); repo_name and vibey-skills marketplace instructions updated to match ([1d38ff12](https://github.com/the-vibey-project/vibey/commit/1d38ff1238666e38e56ee75f425aa3469986037e) and siblings)
+* **deps:** bump astral-sh/setup-uv from 3 to 7 ([#129](https://github.com/the-vibey-project/vibey/issues/129)) ([0b406f46](https://github.com/the-vibey-project/vibey/commit/0b406f46b44addbb061428c99a400e5fb66ca898))
+* **deps:** bump azure/setup-helm from 4 to 5 ([#128](https://github.com/the-vibey-project/vibey/issues/128)) ([1f23cd52](https://github.com/the-vibey-project/vibey/commit/1f23cd52a0cfceb2e2076eb39b52ce19ce255702))
+* **deps:** bump docker/build-push-action from 6 to 7 ([#127](https://github.com/the-vibey-project/vibey/issues/127)) ([ad23bce0](https://github.com/the-vibey-project/vibey/commit/ad23bce03a84cb10e578abfa91b5a3dcc1345cce))
+* **deps:** bump docker/setup-buildx-action from 3 to 4 ([#126](https://github.com/the-vibey-project/vibey/issues/126)) ([2c532632](https://github.com/the-vibey-project/vibey/commit/2c5326321f3c0b107ef66064f17165ab16162414))
+* **deps:** bump docker/setup-qemu-action from 3 to 4 ([#125](https://github.com/the-vibey-project/vibey/issues/125)) ([cff3eed0](https://github.com/the-vibey-project/vibey/commit/cff3eed0d6f5a1bbe6ab64e0669df8914e040f2e))
+* develop -> main ([#130](https://github.com/the-vibey-project/vibey/issues/130)) ([23c7c301](https://github.com/the-vibey-project/vibey/commit/23c7c30130358b852f141fe17c231193855dff9b)), reverted by [#131](https://github.com/the-vibey-project/vibey/issues/131) ([b2093525](https://github.com/the-vibey-project/vibey/commit/b20935255aae6792df5905a4b5fed2242ffa57c6))
+
+## [0.6.0] (2026-09-14)
+
+Published to PyPI 2026-09-15 from the promotion PR [#124](https://github.com/the-vibey-project/vibey/issues/124) ([8c3f3a62](https://github.com/the-vibey-project/vibey/commit/8c3f3a62eea76bda175866d7fee20173f6391655)).
+
+### Features
+
+* **runners:** import claudeloop, codexloop, cursorloop, agyloop and qwenloop into `src/vibey_runners/*` with history preserved ([#123](https://github.com/the-vibey-project/vibey/issues/123)) ([cc7e4c02](https://github.com/the-vibey-project/vibey/commit/cc7e4c021735c826d1af7d85f3f7eae822712f23))
+* **runners:** add the shared `vibey_runners.common` application package ([1cd11ab8](https://github.com/the-vibey-project/vibey/commit/1cd11ab850f6056c128a98d042ede47661617e18))
+* **workspace:** register `src/vibey_runners/*` as a uv workspace at the root ([fa6fd69b](https://github.com/the-vibey-project/vibey/commit/fa6fd69b9b219402e5aa702d77065e9e413f7423))
+
+### Bug Fixes
+
+* **ci:** disable BuildKit for the minikube image build ([233774c0](https://github.com/the-vibey-project/vibey/commit/233774c0ea1e367b1656ff5236a7e84439fba12f))
+* **ci:** capture the SIGTERM-test pod's own logs before it's replaced ([14cf1702](https://github.com/the-vibey-project/vibey/commit/14cf1702172df77ccc59fafa2c149356e2b4c269))
+* regenerate uv.lock for the v0.5.0 version bump ([829d7b50](https://github.com/the-vibey-project/vibey/commit/829d7b506875977f3947158837ae4c1c642c9265))
+
+### Miscellaneous Chores
+
+* **claude:** move cross-runner interfaces to `vibey_runners.common` ([bae04b7e](https://github.com/the-vibey-project/vibey/commit/bae04b7ec08c3594b331541b51cc105a91b91817))
+* **codex:** rewire codexloop onto the shared common interfaces ([f2ebca3f](https://github.com/the-vibey-project/vibey/commit/f2ebca3f9c52dcff05ca9ed307b5355edfa46d8c))
+* update vibey-gh workflow templates and fingerprint headers ([0e11464b](https://github.com/the-vibey-project/vibey/commit/0e11464b257c6c3a2ce97224c48401e6a17ba693))
+* instrument the worker drain loop to find where SIGTERM stalls ([ac3b2f9d](https://github.com/the-vibey-project/vibey/commit/ac3b2f9d47d411ac361d56392fd4ffaed3f1c4f5))
+
+## [0.5.0] (2026-08-31)
+
+Published to PyPI 2026-09-14 from the promotion PR [#122](https://github.com/the-vibey-project/vibey/issues/122) ([b8cf03ed](https://github.com/the-vibey-project/vibey/commit/b8cf03ed4ce3f4181767b0ce10fa2b44b8a25431)).
+
+### Features
+
+* **design:** a sovereign DESIGN provider — phase one without paid credits ([#120](https://github.com/the-vibey-project/vibey/issues/120)) ([6f86ec1e](https://github.com/the-vibey-project/vibey/commit/6f86ec1e6247bd38f7bcbf02b2761b92dccca51c))
+
+### Bug Fixes
+
+* regenerate uv.lock for the 0.4.0 bump ([#119](https://github.com/the-vibey-project/vibey/issues/119)) ([2eaea251](https://github.com/the-vibey-project/vibey/commit/2eaea2517b6a3878d71dbb6b76612efb423c06f8))
+
+## [0.4.0] (2026-08-31)
+
+### Bug Fixes
+
+* **doctor:** show the sovereign engine ([#117](https://github.com/the-vibey-project/vibey/issues/117)) ([137bba2c](https://github.com/the-vibey-project/vibey/commit/137bba2c1e5b1dc904a73dad0e699dc013627fb8))
+* **docs:** repair the five links that abort the channel-site strict build ([#108](https://github.com/the-vibey-project/vibey/issues/108)) ([dd23c762](https://github.com/the-vibey-project/vibey/commit/dd23c762fbe1d7c9253b36a270b0da44ce359241))
+* repair PR #96 ([4a4f8c12](https://github.com/the-vibey-project/vibey/commit/4a4f8c12230d82947fee083f97fdb4cc38d44af1), [ec4a9c5b](https://github.com/the-vibey-project/vibey/commit/ec4a9c5bcc00d28e4ba7ec1b7100593fca2ecd13))
+
+### Documentation
+
+* the research paper — ledger-mediated orchestration ([#101](https://github.com/the-vibey-project/vibey/issues/101)) ([352d9cbf](https://github.com/the-vibey-project/vibey/commit/352d9cbf7cd7b7738e8f1a1ad89f557463cecf27))
+* BLUF opening and legible phase numbering ([#99](https://github.com/the-vibey-project/vibey/issues/99)) ([59016e52](https://github.com/the-vibey-project/vibey/commit/59016e52189d6ef6ad79334e32e7aadf63513e86))
+* embed standing subdoctrine SD-01 — counterparties, trust, and verification ([#110](https://github.com/the-vibey-project/vibey/issues/110)) ([b4614ba3](https://github.com/the-vibey-project/vibey/commit/b4614ba30676442d2ac582e51e050f671832e8da))
+
+### Miscellaneous Chores
+
+* pin vibey-gh 1.50.0 ([#102](https://github.com/the-vibey-project/vibey/issues/102)) ([f1068f85](https://github.com/the-vibey-project/vibey/commit/f1068f85e84391c07bc0f025ffd3f2dae51ae30a))
+* pin vibey-gh 1.56.0 ([#103](https://github.com/the-vibey-project/vibey/issues/103)) ([5f3c4eb3](https://github.com/the-vibey-project/vibey/commit/5f3c4eb3f849c8b4d8ca48e7ae4aae2667567daa))
+* render the managed workflows with the real 1.56.0 tool ([#105](https://github.com/the-vibey-project/vibey/issues/105)) ([5ee93b7a](https://github.com/the-vibey-project/vibey/commit/5ee93b7a0c0d6615a57a6cebae73abc267d5c6b2))
+* pin vibey-gh 1.58.0 ([#112](https://github.com/the-vibey-project/vibey/issues/112)) ([af596f78](https://github.com/the-vibey-project/vibey/commit/af596f78043257660bd1973051b0d9392ff08012))
+
+## [0.3.0] (2026-08-29)
+
+### Bug Fixes
+
+* replace the git source pin so the package can publish at all ([#92](https://github.com/the-vibey-project/vibey/issues/92)) ([643e78e4](https://github.com/the-vibey-project/vibey/commit/643e78e4da62b595f71aaf17f72e30ea5863629f))
+* publish the TestPyPI rehearsal as vibey-dev ([#93](https://github.com/the-vibey-project/vibey/issues/93)) ([a9acd42a](https://github.com/the-vibey-project/vibey/commit/a9acd42af81bd33ddd590919dba28db6ff3d6c42))
+
+### Miscellaneous Chores
+
+* adopt vibey-gh 1.39.0 — provenance, gated automation, ProperDocs ([#91](https://github.com/the-vibey-project/vibey/issues/91)) ([80264c2b](https://github.com/the-vibey-project/vibey/commit/80264c2be624e58060fa1f263759df634a194ef8))
+* migrate the provenance URL to vibewithadam.matthewsteinberger.com ([#95](https://github.com/the-vibey-project/vibey/issues/95)) ([49c94d06](https://github.com/the-vibey-project/vibey/commit/49c94d06064808f3324dad7abf3b85fe6cfab921))
+* pin vibey-gh 1.47.0 ([#100](https://github.com/the-vibey-project/vibey/issues/100)) ([1a96df91](https://github.com/the-vibey-project/vibey/commit/1a96df918388c99379d9d1418c037ecc851f297f))
+
+### From 4.6.0 (2026-11-05)
+
+#### Features
 
 * **The mobile and web app can start and steer a project, answer the design interview, and notify you:** a Start screen
   (name and a sentence of intake; the host chooses the folder), Resume, Pause and Unwind on each project card (Unwind
@@ -147,7 +309,7 @@ published as a book — [PDF](https://the-vibey-project.github.io/vibey/main/boo
   `gpt-oss:20b`); the method and numbers are in `docs/architecture/evidence/`. ADR-0093, #1662.
 * **Worked examples at the end of six commands' `--help`:** `new`, `answer`, `gates`, `projects`, `doctor` and `watch` now end `--help` with one or two runnable examples, kept in one table (`vibey.cli.command_examples`) and checked by a test that resolves each line against the real command tree with the command's own parser, so a renamed flag or removed command fails a test instead of rotting. `vibey new` now describes `NAME` (a label, not required to be unique) and `vibey answer` describes `GATE_ID` and the `QUESTION_ID=ANSWER` pairs, in place of the bare `{name}` and `{gate_id}`. Rarely used options are grouped under named panels (`new`: Spending and turn limits, Skills, Advanced; `doctor`: Recording, In-cluster preflight, Capacity probe; `answer`: Advanced; `gates`: Reminders), and the shared `--ignore-sabbath` option sits under Advanced in `new`, `work` and `worker`. No option was renamed, removed or given a new default. #1687.
 
-### Bug Fixes
+#### Bug Fixes
 
 * **The mobile and web app's empty state names a command that exists:** it told a newcomer to start a project with
   `vibey run`, which has never been a command. It now says where a project is started (`@krypton /new` in VS Code,
@@ -209,18 +371,18 @@ The OpenBao and Nextcloud adapters refuse a non-positive `timeout` with `ValueEr
   "Fold `/ministry` from /Users/x/y into this site" reached the search backend with runs of spaces and was never cut to
   its 160 characters. The pattern is `\s+` again. Found when `develop` went red, #1713.
 
-### Documentation
+#### Documentation
 
 **Every `vibey` command in the CLI reference has a copy-pasteable example** (#846). Each of the 34 `## \`vibey ...\`` sections of `docs/reference/cli.md` now carries a fenced `bash` block under its introduction, using flags and subcommands the section itself documents. The change only inserts lines: no existing prose or table row moved.
 **Every table in the configuration reference has a copy-pasteable `vibey.toml` snippet** (#847). The 25 `## \`[table]\`` sections of `docs/reference/configuration.md` that had none (`[project]` through `[siem]`, including `[failover]`, `[supervisor]` and `[hub]`) now carry a fenced `toml` block right under their field table, using only keys that table documents. The snippets are checked to be valid TOML and, for the tables `parse_config` reads, to load. Secrets are `REPLACE_ME` placeholders. Only lines were inserted.
 
-### Miscellaneous Chores
+#### Miscellaneous Chores
 
 The backlog killer is paused (`[backlog_killer] enabled = false` in `scripts/daily_lanes.toml`), so no CI workflow dispatches work to the operator's own machine: its `backlog` prompt was the one job on the `[run.sovereign]` self-hosted runner. Set the key back to `true` to resume.
 
-## [4.5.0] (2026-10-22)
+### From 4.5.0 (2026-10-22)
 
-### Features
+#### Features
 
 * **AI voice in reasoning:** every model prompt now states that the singular self-reference
   rule governs the model's hidden thinking and reasoning channel as much as its final
@@ -245,7 +407,7 @@ The backlog killer is paused (`[backlog_killer] enabled = false` in `scripts/dai
   Off by default and not enabled in this repository: a one-file bump took over 45 minutes on
   `gpt-oss:20b`. ADR-0090.
 
-### Bug Fixes
+#### Bug Fixes
 
 * **`vibey-gh advisory-check` can report an advisory-service outage as a warning:** a
   network timeout or 5xx from the npm advisory endpoint now says which service did not answer
@@ -259,9 +421,9 @@ The backlog killer is paused (`[backlog_killer] enabled = false` in `scripts/dai
   intermittent `test_prev_turn_replay` failure on the release commit. It now waits until the bar
   exists, like the live and replay ticks, and retries on the next interval.
 
-## [4.4.0] (2026-10-11)
+### From 4.4.0 (2026-10-11)
 
-### Features
+#### Features
 
 * **`vibey worker --auto-record-research-gaps` and `--autonomous`:** DESIGN research on a local
   model has no search backend and no evidence directory unless you set one, so it parked a
@@ -468,7 +630,7 @@ The backlog killer is paused (`[backlog_killer] enabled = false` in `scripts/dai
   `auto-answer`, and a replayed sweep is a no-op. Before, the only way through was a shell loop
   around `vibey answer`.
 
-### Bug Fixes
+#### Bug Fixes
 
 * **The in-memory AWS adapter and its test pass the lint and provenance gates:** two unused imports in
   `vibey.infrastructure.aws.adapter`, an unsorted import block and a deprecated
@@ -632,9 +794,9 @@ The backlog killer is paused (`[backlog_killer] enabled = false` in `scripts/dai
   gap". The loader now reads an optional `research_gaps` list of `{topic, reason}`, refusing a
   gap with no topic or no reason, and the documented shape says to keep them when editing.
 
-## [4.3.0] (2026-10-08)
+### From 4.3.0 (2026-10-08)
 
-### Features
+#### Features
 
 * **skills:** two new vibey-skills plugins built from research guides: `patents-trademarks-copyrights` (seven skills:
   filing and maintaining US trademarks, copyrights and patents for software, from clearance and the Registration Portal
@@ -642,7 +804,7 @@ The backlog killer is paused (`[backlog_killer] enabled = false` in `scripts/dai
   (six skills: consolidation tools and costs, South Carolina collection law and bankruptcy, Dave Ramsey's Baby Steps and
   EntreLeadership). General information, not legal or financial advice. vibey-skills 2.28.0; 147 plugins, 794 skills.
 
-### Bug Fixes
+#### Bug Fixes
 
 * **docs:** the analytics start-up no longer prints its own source at the top of every published page. A comment in
   `analytics.ts` spelled out a closing script tag, which ends an inline script early wherever it appears; the comment
@@ -651,7 +813,7 @@ The backlog killer is paused (`[backlog_killer] enabled = false` in `scripts/dai
   provenance this release has no member for (e.g. `agyloop`, retired by ADR-0078). The value is kept whole and
   written back unchanged, as vibey#287 already requires of every other reader of those columns.
 
-### Code Refactoring
+#### Code Refactoring
 
 * **javascript:** every JavaScript file is now TypeScript (sub-doctrine 9.f, ADR-0088). The site scripts
   (`channel`, `math`), the VS Code panel, the VS Code build and smoke scripts and the krypton app's Babel
@@ -660,7 +822,7 @@ The backlog killer is paused (`[backlog_killer] enabled = false` in `scripts/dai
   start-up that the release workflow wrote as JavaScript strings are now `analytics.ts` and `consent.ts`,
   inlined from compiled assets and configured by `data-` attributes.
 
-### Documentation
+#### Documentation
 
 * **docs:** the ledger explorer now lists every project's public, scrubbed ledger (`scripts/explorer_publish.py`,
   configured by `scripts/explorer_publish.toml`) with a searchable project library as its front door, and the
@@ -675,9 +837,9 @@ The backlog killer is paused (`[backlog_killer] enabled = false` in `scripts/dai
   worked walk-through of a small team building on a local model, under a spending cap, with a
   record a board can read, and what it does not yet show.
 
-## [4.2.0] (2026-10-07)
+### From 4.2.0 (2026-10-07)
 
-### Features
+#### Features
 
 * **skills:** three valuation reference packs, each shipping a tested numpy and pandas toolkit
   in the plugin's `scripts/`: `home-valuation` (seven skills: buying and selling a house),
@@ -753,7 +915,7 @@ The backlog killer is paused (`[backlog_killer] enabled = false` in `scripts/dai
   deny-by-default `workflows` scope, and refuses commands that reach what the hub never
   offers (ADR-0085).
 
-### Bug Fixes
+#### Bug Fixes
 
 * **docs:** the backlog and documentation continuation pages no longer print their
   `description:` front matter as text. Each unquoted description held a second colon, which
@@ -771,7 +933,7 @@ The backlog killer is paused (`[backlog_killer] enabled = false` in `scripts/dai
   other id gets the 404 an unknown run gets, and the forge is never asked. The host still
   reads any run (ADR-0085).
 
-### Documentation
+#### Documentation
 
 * **paper:** the convergence loop figure delivers converging work to "Deliver" rather than "to
   the nucleus", the last trace of the atom metaphor the paper otherwise removed.
@@ -795,11 +957,11 @@ The backlog killer is paused (`[backlog_killer] enabled = false` in `scripts/dai
   were a few points wider than the text block. The rendered paper now has no line running into
   the margin.
 
-## [4.1.0] (2026-10-05)
+### From 4.1.0 (2026-10-05)
 
-## [4.0.0] (2026-10-03)
+### From 4.0.0 (2026-10-03)
 
-### BREAKING CHANGES
+#### BREAKING CHANGES
 
 - **Engines:** `cursorloop` and `agyloop` are retired and deleted with their runners, console
   scripts and vendor SDK dependencies (ADR-0078, #1376); the paid loop is `claudeloop` and
@@ -808,28 +970,28 @@ The backlog killer is paused (`[backlog_killer] enabled = false` in `scripts/dai
   ADR-0078 -- remove the name. Ledger rows, health rows and rotation cursors that name them
   stay valid history and keep loading.
 
-### Features
+#### Features
 
 - **Hybrid engine dispatch (ADR-0079):** paid engines can now run in tandem with the sovereign ones. `[engines] mode` chooses `singleton` (today's selection, exactly), `hybrid` (local engines fill their declared `[engines.slots]` first; a paid engine takes a BUILD job only once every eligible local slot is occupied, the job has waited `overflow_after_seconds`, and the project's `paid_daily_cap` for the UTC day is not yet reached) or `auto`, the default, which picks between them from a measurement of local-slot contention recorded on the ledger and falls back to `singleton` when that measurement is missing, stale, invalid or failed. Every overflow is an append-only `EngineOverflowSelected` event saying why; every hold for a local slot is an `EngineSlotWaitStarted` event; every measurement is an `EngineDispatchMeasured` event. The cap is counted from the ledger under the project row's lock, so it holds across restarts and workers. `VIBEY_ENGINES_MODE`, `VIBEY_ENGINES_OVERFLOW_AFTER_SECONDS` and `VIBEY_ENGINES_PAID_DAILY_CAP` override the file. Sub-doctrine 8.a gains the narrow overflow clause this needs, drafted for the operator's ratifying merge.
 * **install:** `scripts/install.sh` installs vibey in one command, repairs it when run again, and copies the whole codebase with `--from-source`; `scripts/uninstall-krypton.sh` removes every krypton interface (the `krypton` command, the editor extension, krypton desktop's Flatpak, Ubuntu and macOS forms) after showing what it would remove, never escalates, and never touches vibey-engine's core, which is never uninstalled (sub-doctrine 10.m, ADR-0082).
 
-### Bug Fixes
+#### Bug Fixes
 
 - **Backlog loop:** the hourly cleanup compares an issue against the verdict it posted most
   recently, not the first one it ever posted. While a changed verdict waited for its
   expectations commit, the loop had re-posted the same status report every hour (#1204 got six
   identical copies between 2026-09-27 and 2026-09-29). The guard now has tests.
 
-## [3.4.0] (2026-10-02)
+### From 3.4.0 (2026-10-02)
 
-### Features
+#### Features
 
 - **krypton desktop:** pairs with a hub by its code, the half of ADR-0068's pairing the desktop lacked. On the Devices page, type the 6-digit code `vibey hub pair` shows (for a hub krypton found, whose advertised certificate it shows for you to compare) or paste the whole `vibey-pair://` address. krypton claims it from `POST /api/v1/pairing/claim`, pins the hub's certificate fingerprint (any other certificate is refused before the code is sent), keeps the device key owner-only (mode 0600) beside its settings, and from then on signs every request with it as the hub's `DeviceAuthenticator` checks. A wrong, spent or expired code, pairing not enabled, too many attempts, no hub answering and a certificate mismatch are each said plainly. The "cannot pair devices yet" message is gone.
 - **krypton app:** each identity names the Expo account that owns its EAS project (`owner`, from `easOwner` in `src/core/identities.json`), which `eas init` asks for and cannot write into a dynamic `app.config.ts` itself.
 - **krypton app:** the stable identity carries its EAS project id (`extra.eas.projectId`, from `src/core/identities.json`), which `eas init` cannot write into a dynamic `app.config.ts` itself. Nightly has its own slug (`krypton-nightly`) and carries none until it has its own EAS project, so its config omits the key rather than naming the wrong project.
 - **krypton desktop:** now built for macOS (Apple silicon). Every release attaches `krypton-desktop-<version>-macos-arm64.dmg`: a self-contained `krypton.app` that carries its own GTK 4 runtime and needs no Homebrew. It is made by `scripts/macos_app_bundle.py`, finds hubs on the network over Bonjour, and is ad-hoc signed until the Developer ID secrets are set. Once they are, the release signs and notarises it. CI's `desktop` job gains a macOS cell that builds, tests, bundles and launches it. Intel Macs are not supported: Homebrew no longer bottles the GTK 4 stack for them.
 
-### Bug Fixes
+#### Bug Fixes
 
 - **Documentation deep scan:** reads fenced code blocks the way CommonMark does instead of
   counting backticks, which had failed the scan every night since 2026-09-28 on a correct file.
@@ -847,13 +1009,13 @@ The backlog killer is paused (`[backlog_killer] enabled = false` in `scripts/dai
   job, as it did.
 - **Release:** a change to the client apps (`clients/`) now derives a patch release. Since every release attaches the clients' binaries (#1317), a client-only change is releasable; before, it derived "nothing to release", so no version, no Release run and no binaries.
 
-### Documentation
+#### Documentation
 
 - **Paper and documentation for 3.4.0:** the paper reads the 3.3.0 release as evidence (eighteen assets, eleven client files each matching its checksum and carrying a per-file provenance attestation, `vibey-engine` 3.3.0 with all twelve console scripts, and the first Open VSX listing of the VS Code extension) and states what 3.4.0 adds: the macOS desktop app, the iOS build signed for the App Store, and a release path a client-only change reaches. Its large-diff study section moves to the study's committed Stage 1 record (#1354): every unforced temperature-1 arm that reached all four screening diffs failed on #1282, by an empty answer or by an answer outside the response grammar, and only the arm that bounds its reasoning and then forces a verdict answered on all four; still mechanism and screening only, and production is unchanged. The autonomy scorecard is re-measured (1 of 11 stages, unchanged). The downloads page now lists the iOS package with its signing and says on what it depends instead of claiming it is not built (`scripts/release_binaries.py`, a new `apple-app-store` signing kind); the system requirements cover the macOS app and the iOS minimum; the README, the VS Code, app and desktop client docs, the expansion runbooks, `docs/project.mmd` and the releasing, quality-gates and engine-adapter skills (all four trees) drop claims 3.3.0 made stale; and the triaged-delivery runbook joins the navigation.
 
-## [3.3.0] (2026-10-02)
+### From 3.3.0 (2026-10-02)
 
-### Features
+#### Features
 
 * **gates:** a project can let chosen human gates resolve to their own default after
   waiting, and only those. `[human_gates] timeout_defaults` maps a gate kind to minutes;
@@ -992,7 +1154,7 @@ The backlog killer is paused (`[backlog_killer] enabled = false` in `scripts/dai
   measurement meets the declared floor (`[pr_automation.review_canary]`), for the approver
   that will read it. Nothing approves on it yet.
 
-### Bug Fixes
+#### Bug Fixes
 
 * **build:** a work item's worktree is removed once its branch integrates cleanly. Every work
   item kept a full checkout under the project for good -- `GitWorktreeManager.remove` existed
@@ -1067,7 +1229,7 @@ The backlog killer is paused (`[backlog_killer] enabled = false` in `scripts/dai
   not yet bring a large diff to a verdict: up to 2026-10-02 every verdict given under it
   was on a diff reviewed in one request (`docs/paper.md`, *Exact-head evaluation*).
 
-### Code Refactoring
+#### Code Refactoring
 
 * **clients:** krypton is spelled lowercase everywhere, the way vibey is: in every app's
   visible text (the desktop's window and messages, the mobile app's permission prompts and
@@ -1081,7 +1243,7 @@ The backlog killer is paused (`[backlog_killer] enabled = false` in `scripts/dai
   `scripts/design/generate.py --rasters`), and `openvsx.yml` creates the publisher's Open VSX
   namespace before the first publish, tolerating only "already exists".
 
-### Documentation
+#### Documentation
 
 * **docs:** outcome guides — six pages under `docs/guides/outcomes/`, each titled as the
   question a practitioner searches for, with a one-sentence answer that is also its meta
@@ -1137,13 +1299,13 @@ The backlog killer is paused (`[backlog_killer] enabled = false` in `scripts/dai
   blocked none of 14 controls (0.0–21.5%); 2 of 41 reviews timed out. A measurement whose
   reviews were resumed from a work file now says so, and when they ran.
 
-### Miscellaneous Chores
+#### Miscellaneous Chores
 
 - **Repository hygiene:** the krypton app's generated coverage report (`clients/app/coverage/`, committed by accident with 3.0.0) is no longer tracked, and `clients/*/coverage/` is ignored like `packages/*/coverage/`.
 
-## [3.2.0] (2026-09-30)
+### From 3.2.0 (2026-09-30)
 
-### Features
+#### Features
 
 * **skills:** two reference packs rendered from research documents, verbatim by line range with
   every source line and figure accounted for: `biblical-languages-texts-archaeology-and-history`
@@ -1159,7 +1321,7 @@ The backlog killer is paused (`[backlog_killer] enabled = false` in `scripts/dai
   hand-made `develop` and `main` rulesets so the operator can delete them without losing
   it.
 
-### Bug Fixes
+#### Bug Fixes
 
 * **deps:** virtualenv 21.14.1 for PYSEC-2026-4011, -4012, -4013 and -4014 (21.7.4 is affected;
   the last fix is 21.7.13). virtualenv reaches the lock only through `pre-commit` in the `dev`
@@ -1217,7 +1379,7 @@ The backlog killer is paused (`[backlog_killer] enabled = false` in `scripts/dai
   every `NOT EXISTS` of `JobRepository`'s claim condition word for word into both KEDA
   goldens, and checks that a scaler bound to an abandoned project counts nothing.
 
-### Documentation
+#### Documentation
 
 * **paper:** the research paper brought current for 3.2.0 after a claim-by-claim audit against
   the code (about 560 claims confirmed current, about 90 corrected). The history figures are
@@ -1246,9 +1408,9 @@ The backlog killer is paused (`[backlog_killer] enabled = false` in `scripts/dai
   constitution Article V.4 this ratification supersedes every earlier release of the code,
   which is to be yanked ([#1283](https://github.com/the-vibey-project/vibey/pull/1283)).
 
-## [3.1.0] (2026-09-30)
+### From 3.1.0 (2026-09-30)
 
-### Features
+#### Features
 
 * **specs:** rolling minimum system requirements, re-measured weekly.
   `scripts/minimum_specs.py` (configured in `scripts/minimum_specs.toml`) has four
@@ -1390,7 +1552,7 @@ The backlog killer is paused (`[backlog_killer] enabled = false` in `scripts/dai
   each service's state, and `vibey doctor` prints a `supervisor-*` line per service -- `WARN`
   when one is missing or stopped, `FAIL` with `[supervisor] required = true`.
 
-### Bug Fixes
+#### Bug Fixes
 
 * **worker:** with `-j 2` or more, a drive loop that raises now stops its sibling loops
   before the worker closes the job notifier and the database pool. A bare `asyncio.gather`
@@ -1576,9 +1738,9 @@ The backlog killer is paused (`[backlog_killer] enabled = false` in `scripts/dai
   lockfiles carry the same fields (`npm install --package-lock-only`), and the root one
   also picks up the extension's 0.2.0 version it had not recorded.
 
-## [3.0.0] (2026-09-29)
+### From 3.0.0 (2026-09-29)
 
-### Bug Fixes
+#### Bug Fixes
 
 * **bus:** the dispatch benchmark no longer leaves queues on the broker, and no longer fails
   `vibey queue reap`. Every run declared three durable `vibey.dispatch.benchmark.<uuid>`
@@ -1596,7 +1758,7 @@ The backlog killer is paused (`[backlog_killer] enabled = false` in `scripts/dai
   with it. The in-memory bus's `publish` now declares a queue only when it is missing, as the
   RabbitMQ adapter does, so a queue declared without a dead-letter queue no longer acquires one.
 
-### Features
+#### Features
 
 * **bus:** measured dispatch for every service-bus surface
   ([ADR-0074](docs/architecture/decisions/0074-measured-service-bus-dispatch.md), #1212).
@@ -1680,7 +1842,7 @@ The backlog killer is paused (`[backlog_killer] enabled = false` in `scripts/dai
   and the budget brake end it. `vibey budget no-cap` declares no cap through 8.b's warned, typed
   path, and `vibey budget cap` withdraws it in one command. `vibey loops --json` lists ULTRA.
 
-### BREAKING CHANGES
+#### BREAKING CHANGES
 
 * **packaging:** the engine's package is `vibey-engine`, and the apps' package is
   `krypton-app`; no `vibey` package is published any more
@@ -1881,7 +2043,7 @@ The backlog killer is paused (`[backlog_killer] enabled = false` in `scripts/dai
   --azure az` runs `az` through an executor of its own, with the system basics plus the Azure
   CLI's configuration variables (`AZURE_CONFIG_DIR`, `AZURE_CORE_*`, ...)
 
-### Added
+#### Added
 
 * **hub:** pairing and trust (ADR-0068). `vibey hub pair --scope …` shows a QR code and a
   6-digit code (two minutes, once); a device claims it for a per-device key and signs every
@@ -2161,7 +2323,7 @@ The backlog killer is paused (`[backlog_killer] enabled = false` in `scripts/dai
   checks in its title; the review gate certifies the exact-head review verdict; the merge
   train requires both.
 
-### Removed
+#### Removed
 
 * **engines:** **BREAKING:** the `opencode` engine and its runner `opencodeloop` are deleted.
   Sub-doctrine 8.b repealed OpenCode as an engine of either loop, and the operator ruled its
@@ -2178,7 +2340,7 @@ The backlog killer is paused (`[backlog_killer] enabled = false` in `scripts/dai
   no longer validates: remove it. Rows already stored with the engine id `opencode` stay in
   the append-only ledger and read back verbatim as an unrecognized engine id.
 
-### Fixed
+#### Fixed
 
 * **engines:** the sovereign DESIGN and DECOMPOSE client is bounded end to end. Its context
   window (`num_ctx`) is sized to the prompt between `4096` and `VIBEY_OLLAMA_CONTEXT`
@@ -2313,16 +2475,16 @@ The backlog killer is paused (`[backlog_killer] enabled = false` in `scripts/dai
   `max_turns` and every recording cap. `ChatChunk` gains a `ChatChunkInterface` seam, which
   the runner and the `InferenceServer` port now depend on (ADR-0016)
 
-### Documentation
+#### Documentation
 
 * **canon:** sub-doctrine 9.e, for the operator's ratification: the project and its engine are
   **vibey**, and every app and interface a person uses is **krypton**, with the krypton-84 atom
   as its emblem (ADR-0065). The canon names exactly four names: `vibey`, `vibey-engine`, `krypton` and
   `krypton-app`. Two packages publish, `vibey-engine` and `krypton-app`, each from its own workflow.
 
-## [2.0.0] (2026-09-21)
+### From 2.0.0 (2026-09-21)
 
-### Added
+#### Added
 
 * **qwenloop:** local Qwen storm execution now preserves tool context, emits explicit
   completion and verdict markers, and supports audible desktop notifications.
@@ -2332,7 +2494,7 @@ The backlog killer is paused (`[backlog_killer] enabled = false` in `scripts/dai
 * **paper:** the tracked Qwen storm record and reproducible evidence extractor now
   keep the paper's operational claims tied to repository data.
 
-### Fixed
+#### Fixed
 
 * **qwenloop:** unknown verdict-tool failures no longer terminate a run without a
   structured terminal record.
@@ -2341,9 +2503,9 @@ The backlog killer is paused (`[backlog_killer] enabled = false` in `scripts/dai
 * **notifications:** outbound webhooks reject private destinations and redirects, and
   failed configured deliveries are reported to the worker instead of being swallowed.
 
-## [1.5.0] (2026-09-19)
+### From 1.5.0 (2026-09-19)
 
-### BREAKING CHANGES
+#### BREAKING CHANGES
 
 * **packaging:** one distribution, one version — `pip install vibey` now delivers the whole
   family. The `vibey` wheel carries every workspace tenant (`claudeloop`, `codexloop`,
@@ -2361,7 +2523,7 @@ The backlog killer is paused (`[backlog_killer] enabled = false` in `scripts/dai
   publish cease to exist as shipped artifacts even though CI keeps testing them
   ([ADR-0037](docs/architecture/decisions/0037-one-distribution-one-version.md))
 
-### Bug Fixes
+#### Bug Fixes
 
 * **db:** replicas that start together no longer race to apply the same migration. Every
   `build_app()` — every worker start and every CLI command that opens the queue — applied
@@ -2545,7 +2707,7 @@ The backlog killer is paused (`[backlog_killer] enabled = false` in `scripts/dai
   of its own copy, and the shared rule no longer counts a `bool` as a dollar or a turn
   ([#209](https://github.com/the-vibey-project/vibey/issues/209))
 
-### Features
+#### Features
 
 * **gh:** the book is a paperback interior, not a printed web page (#162). `book-print.html`
   now mirrors its margins with the gutter on the binding side, prints a page number at the
@@ -2752,7 +2914,7 @@ The backlog killer is paused (`[backlog_killer] enabled = false` in `scripts/dai
   A window verifies alone from the link before it, which is what the storage tiers' chunk
   hashes will fold over (#114, #137)
 
-### Code Refactoring
+#### Code Refactoring
 
 * **gh:** one transport for every `gh` call vibey-gh makes, beginning with the shared
   marker-comment state. `vibey_gh.gh_transport.GhTransport`, declared by
@@ -2764,168 +2926,6 @@ The backlog killer is paused (`[backlog_killer] enabled = false` in `scripts/dai
   the old code and the new through the same fake `gh` on PATH show the same argv, working
   directory and outcome, so GitHub sees no difference. The first slice of the platform
   abstraction (#138), which the forge snapshot (#136) and capture (#145) build on
-
-## [0.8.0] (2026-09-16)
-
-### Features
-
-* **ci:** `develop` admits changes through a declared merge queue, and CI answers `merge_group` events so the queue can see its own checks. A pull request whose checks passed against an older base proves only that combination was green; nothing between that base and `develop`'s tip was ever built with it, and `strict_required_status_checks_policy` buys that proof by hand, one rebase at a time, with the base moving underneath. The queue is declared in `.vibey-gh.toml` rather than clicked, so it can be reviewed and restored like any other branch rule, and it is off by default for everyone else ([ADR-0036](docs/architecture/decisions/0036-the-merge-queue-is-declared-not-clicked.md))
-
-### Bug Fixes
-
-* **worker:** every composed worker logs through the structured logger, so a sensitive field is still redactable. `application.observability.StandardLibraryLogger` renders fields into the message as `key=value` before any sink sees them, and `configure_logging` redacts by **field name** — so a value sensitive only because of its key survives flattening (`{'event': 'job.deferred password=hunter2'}` passes through untouched, where `{'event': 'job.deferred', 'password': 'hunter2'}` becomes `[REDACTED]`). That logger exists as a last resort because `application/` may not import `infrastructure/`, and its own docstring says a composition root should inject the real one — but all three `WorkerLoop` builders in `bootstrap.py` constructed it without a logger, making the flattening default the production path for every worker, including the defer line that logs `reason=outcome.detail`, free text a handler controls. `bootstrap` now injects `StructlogAppLogger`, a test asserts every construction keeps doing so (verified to fail when one injection is removed), and the limitation is recorded at the default's definition rather than left to be rediscovered
-* **cli:** releasing the SIGTERM latch no longer destroys the worker's drain handler. `cli/main.py` installs the drain handler with `asyncio.add_signal_handler(SIGTERM, ...)` and then calls `SIGTERM_LATCH.release()`, which ran an unconditional `signal.signal(SIGTERM, SIG_DFL)` — overwriting the handler installed twelve lines earlier, so a worker pod sent SIGTERM died where it stood instead of draining: exactly the Kubernetes scale-in failure the latch exists to make survivable, caused by the line meant to clean up after it. The docstring carried the premise that hid it — *"the real handler replaces this one"* — when the ordering is the reverse. `release()` now restores the default only while the latch's own handler is still installed, compared against the object `arm()` actually handed to `signal.signal`; an identity check against `self._remember` cannot work, because a bound method is rebuilt on every attribute access. It read as a flake because `arm()` runs once per process at import, so in a full suite whichever worker test ran first spent the latch and `release()` became a no-op for every later one — `test_worker_drains_on_sigterm_rather_than_claiming_more` failed only in isolation or when xdist scheduled it first, and then as `worker 'gw0' crashed` rather than an assertion, because SIG_DFL terminates ([ADR-0026](docs/architecture/decisions/0026-tini-pid1-and-the-sigterm-latch.md))
-* **worker:** a deferring worker says why -- one `job.deferred` log line per deferral naming the job kind, the work item, the reason and the retry time, so a job that can never make progress no longer looks like an idle worker. The line is written after the queue transition, never before: a worker whose lease expired mid-handler has deferred nothing, and it says `job.defer_rejected` at warning instead of claiming a `retry_at` the job never took
-* **ci:** a commit made in the GitHub web UI is checked on push, not at merge. The pre-commit hook enforces the Conventional subject and the `Made-With:` trailer, but a web-UI commit never runs a hook, so those landed unchecked and only `Provenance` caught them — at merge time, when a history rewrite and a force-push were the only remedy. Four commits across #171–#174 arrived that way in a single day. The `Conventional Commits` workflow now runs on every pull request push and normalises a nonconforming subject while the branch is still the author's own; it refuses to rewrite a branch carrying merge commits and fails loudly there instead, because an automatic rewrite of somebody's merge is not a tidy-up. `"Conventional Commits"` joins `[pr_automation] scan_workflows` in the same change: that list renders into `pr-automation.yml`'s `workflow_run` trigger, and a gating workflow missing from it completes without announcing anything, which is how a pull request ends up blocked with every check green and nothing to rerun
-* **worker:** a job that burns its last attempt parks on an `attempts_exhausted` human gate carrying the grant to type, instead of dying as a `failed` row nobody was told about; answering `--raw '{"max_attempts": N}'` widens the bound on the job row so the granted retries survive the next nack (ADR-0024)
-* **gh:** the exported book opens: chapter markup is rewritten as well-formed XHTML with
-  mkdocs' `&para;` permalinks and other named entities resolved, site chrome dropped, and
-  SVG's camelCase names preserved — what counts as chrome and which names are
-  case-sensitive are constructor arguments, not policy ([#162](https://github.com/the-vibey-project/vibey/issues/162))
-* **worker:** `vibey worker --engines <list>` that matches none of the worker's engines — `--engines qwenloop` without `VIBEY_FEATURE_QWENLOOP`, say — is refused at startup with the reason and the switch that fixes it, instead of starting a worker with no engine adapters that deferred every engine-driven job forever, silently. With the feature on, `qwenloop` now joins the startup preflight sweep, so its conformance warning appears like every other engine's.
-* **codexloop:** adopt the OpenAI SDK 3.14.1 surface deliberately, and bound the dependency so it cannot drift again. `openai>=1.40` had no upper bound, so CI installed 3.14.1 while `api_baseline.json` was frozen at 3.0.0's 320 methods; the drift gate fired correctly on 374 and turned every open pull request in the repository red over 54 endpoints nobody here had touched. The floor was also already a fiction — an install at 1.40 could never have matched a 3.0.0 baseline. The dependency is now PINNED at `==3.14.1`, not merely bounded: the gate compares the exact method set and OpenAI adds endpoints within a major — 3.11.0 to 3.14.1 added 54 — so a range only moves the next unplanned breakage a few releases out. The pin and the baseline are one fact in two files and advance together. The added surface is purely additive (43 `beta.agents.*`, 10 `live.*`, 1 `safety.alerts.*`; nothing removed, local helpers unchanged), so no `codexloop api` command disappears. `tools/refresh_api_baseline.py` replaces the `pytest --update-baseline` flag the skills documented and which never existed: it prints the delta, refuses a no-op, and is named on all four agent surfaces
-* **build:** a one-engine pool (`vibey work --engines qwenloop`) can verify its own work instead of stalling BUILD forever. The `build.verify` independence rule excluded the implementer unconditionally, so a single-engine pool had nothing eligible left, `NoEligibleEngine` became a capacity defer, and the job retried with no park and nothing in the ledger. The exclusion is now waived only when honoring it would leave the configured pool with no reviewer at all, and the waiver is written to the ledger as a decision and to the job result as `independent_review: false` — a non-independent diff review is allowed there, never hidden. With two or more usable engines the rule is unchanged. The waiver decision is written only once the item really passed verification — the ledger is append-only, so a failing gate must not leave behind an entry saying the item was verified — and `verify.require_independent_review = true` in the project config restores the strict rule for projects that would rather stall than accept a self-review ([ADR-0035](docs/architecture/decisions/0035-independence-is-the-default-not-an-absolute.md)).
-* **design:** the ledger names the engine that actually did the DESIGN work. `design.interview` and
-  `design.research` events were attributed to claudeloop whatever `--provider` was in force, so a
-  sovereign run on qwenloop -- and a scripted run with no engine at all -- wrote a false actor into
-  an append-only record. Each `DesignProvider` now declares its own `engine_id` (`None` for the
-  scripted one) and the composition root reads it; the `design.synthesize` exclusion follows the
-  same derived value ([#115](https://github.com/the-vibey-project/vibey/issues/115))
-* **ledger:** every phase move now writes the `PhaseTransitioned` event the ledger always declared,
-  in the same transaction as the compare-and-set that moves the phase — so a project's path through
-  the six phases is reconstructable from its own history, and no move can commit without its event
-
-### Features
-
-* one correlation id per delivery: every ledger event of a project's DESIGN, BUILD and REVIEW phases now carries the same `correlation_id`, derived from the project alone so a REVIEW loop-back does not mint a second one, instead of a fresh `uuid4()` per write site. Per-run identity moves to the `causation_id` column, which already existed and was always empty, so individual engine runs stay distinguishable. The id is also bindable into the structured log context under a configurable key ([#89](https://github.com/the-vibey-project/vibey/issues/89))
-* **cli:** `vibey recover` reports how many jobs it actually put back — the status-string pattern carried a doubled backslash, so the count was always `0`
-* **cli:** the next-step hints after `EscalationExhausted`, `HandoffRejected` and `BudgetExceeded` name commands that exist — they pointed at a `vibey gates` command that has never existed, and at a `[budget]` table nothing reads
-* **review:** REVIEW no longer runs a hard-coded security scan. `bandit -q -r src` walked the
-  absorbed workspace members and failed every cycle, looping REVIEW back into BUILD forever; no
-  narrower path is right for anyone else either, because `bandit` exits 0 on a path that does not
-  exist, so a baked-in default would report a passing security check that examined zero files.
-  Both the security and code-review command lists are now project configuration
-  (`review.security_commands`, `review.code_review_commands`), and `security_commands` defaults to
-  empty — a project that wants the check configures it
-### Documentation
-* stop tracking the two built documentation sites (`site/` and `src/vibey_tools/gh/site/`): 5.8 MB of stale rendered HTML — a second, drifting copy of the docs, the ADRs and the runbooks — that `properdocs build` regenerates and that CI never reads ([#155](https://github.com/the-vibey-project/vibey/issues/155))
-
-* **rotation:** an engine that ran out of credits is probed again once its backoff elapses, instead of being excluded for the rest of the project until someone edited `engine_health` by hand; the selector now half-opens on `probe_next_at` as well as `resets_at`. An engine opened by `AuthenticationFailed` still gets no clock-based probe -- waiting cannot fix a credential -- but a preflight whose auth succeeds half-opens it, so re-authenticating is enough to bring it back.
-
-## [0.7.0] (2026-09-15)
-
-### Features
-
-* **gh:** the book and the research paper linked from every page's navigation and footer, the channel chooser and `llms.txt`, and attached to each GitHub Release; this repository adopts `github-release.yml` ([#147](https://github.com/the-vibey-project/vibey/issues/147)) ([c696374a](https://github.com/the-vibey-project/vibey/commit/c696374a51a2c08f82d7c53f1f1fe1ecda55b22b))
-* absorb vibey-gh, vibey-skills and vibey-bootstrap into `src/vibey_tools/` with history preserved ([#140](https://github.com/the-vibey-project/vibey/issues/140)) ([ef52670b](https://github.com/the-vibey-project/vibey/commit/ef52670b3da873e471806596dc7e9c5b92f89ef5)) — imports [ce6c2cce](https://github.com/the-vibey-project/vibey/commit/ce6c2cce571c7fc29c90a25d7bff56e52b9bab1c) (vibey-gh), [bc424175](https://github.com/the-vibey-project/vibey/commit/bc42417511a52d0c35af26808656ba25c5649a18) (vibey-skills), [b49108d5](https://github.com/the-vibey-project/vibey/commit/b49108d534946b7fd7c7d81303013514f0ddbdff) (vibey-bootstrap)
-* **workspace:** register `src/vibey_tools/*` as uv workspace members and resolve the tools from the tree ([4e55a60e](https://github.com/the-vibey-project/vibey/commit/4e55a60e9007c6b98f6f05777d838d9b0eac2d7c))
-* **build:** let the image build vibey-skills from the tree, and stop shipping the subtrees ([8cbdb7b4](https://github.com/the-vibey-project/vibey/commit/8cbdb7b44bbc96e9918dfd8bd8d40f768da8c22e))
-
-* **gh:** governance published on every docs page and in the book; LaTeX rendered on the site from a self-served, checksum-verified MathJax ([#158](https://github.com/the-vibey-project/vibey/issues/158)) ([df68a084](https://github.com/the-vibey-project/vibey/commit/df68a084d1c33a730268f4e947c5d76d7b0dd1d8))
-### Bug Fixes
-
-* **gh:** review, repair and conflict jobs load plugins from a configured marketplace (this repository's own `src/vibey_tools/skills`) instead of a deleted repository ([#149](https://github.com/the-vibey-project/vibey/issues/149)) ([7a5b3b9c](https://github.com/the-vibey-project/vibey/commit/7a5b3b9c4c4631023020668b1e62e7bec61e68f4))
-* **gh:** a manual GitHub Release must prove its commit is on the release branch with a successful release run, and never executes the target's code ([#147](https://github.com/the-vibey-project/vibey/issues/147)) ([98f1c81b](https://github.com/the-vibey-project/vibey/commit/98f1c81b3d076164c04c1f420bddb8aa7dab81ed))
-* **gh:** list the print HTML book in `llms.txt` ([#147](https://github.com/the-vibey-project/vibey/issues/147)) ([683e48d8](https://github.com/the-vibey-project/vibey/commit/683e48d869331993f3c4bc888a5e322df326c85b))
-* **worker:** register the SIGTERM handler before any I/O ([2e8e48ad](https://github.com/the-vibey-project/vibey/commit/2e8e48adc39a9c14741e906dd8a6a6e99fc228d2))
-* **worker:** a SIGTERM that arrives during startup is no longer thrown away ([44c1c21a](https://github.com/the-vibey-project/vibey/commit/44c1c21a3924ed3275eb0d5fb83f69c442515364))
-* **deploy:** tini is PID 1, because a Python process cannot win this race ([5ab84605](https://github.com/the-vibey-project/vibey/commit/5ab84605269a2d621df7e90abf81b7e3727d6ebe))
-* **security:** the tooling is a declared path, never a search — and gate the absorbed suites ([7be8227d](https://github.com/the-vibey-project/vibey/commit/7be8227db595375312ab402d4a61e55a728b5a4e))
-* **build:** my own .dockerignore excluded a package, and add the guard that catches it ([64ca4562](https://github.com/the-vibey-project/vibey/commit/64ca4562c849108cd0e1d3ad692a086bc45881df))
-* ship the `vibey_bootstrap.gh` compatibility shim, and settle on one formatter ([8d468d1d](https://github.com/the-vibey-project/vibey/commit/8d468d1d99b059b850c5c895ea9fe8879ede71e7))
-* regenerate uv.lock for the v0.6.0 version bump ([711181ae](https://github.com/the-vibey-project/vibey/commit/711181ae30cfcfd6a9ea634b86607a96cb852625))
-
-* **release:** install uv where the version is stamped, so develop and promotions publish ([#160](https://github.com/the-vibey-project/vibey/issues/160)) ([2f2185a4](https://github.com/the-vibey-project/vibey/commit/2f2185a49290e220ece4135442e47842c6db49be))
-### Documentation
-
-* ADR-0016 — code lives in classes, and every class has an interface beside it ([3468bb51](https://github.com/the-vibey-project/vibey/commit/3468bb51944d7840d266a1150846bb587040edc6))
-* ADR-0017 — if the family already does it, the family does it here ([15959d87](https://github.com/the-vibey-project/vibey/commit/15959d87dd750c9e2fc4e31d16bc1dc447332bef))
-* ADR-0018 — if it can be declared in the repository, it is declared there ([9a819524](https://github.com/the-vibey-project/vibey/commit/9a819524d0bd5f0534038dfb1c82da3c019d1990))
-* ADR-0019 — vibey is installable wherever its users already are ([#141](https://github.com/the-vibey-project/vibey/issues/141)) ([16d9adad](https://github.com/the-vibey-project/vibey/commit/16d9adad2ed506d840340820e03c2c6de072d292))
-* ADR-0020 — a governing rule belongs in the canon, ratified, or it is not a rule ([#142](https://github.com/the-vibey-project/vibey/issues/142)) ([718e8980](https://github.com/the-vibey-project/vibey/commit/718e8980da52092ce019bd11f59e8bb1da1cf6ab))
-* file 12.b, because ADR-0020 was exempting itself from its own rule ([573804b7](https://github.com/the-vibey-project/vibey/commit/573804b790afc646dcd6587421f2bfa275b06498))
-
-* build out every ADR: 0015 rebuilt, 0021–0033 recorded, 0001–0020 brought up to the code ([#159](https://github.com/the-vibey-project/vibey/issues/159)) ([7cf33920](https://github.com/the-vibey-project/vibey/commit/7cf339201597969facd0137fc66f2da30413d2e9))
-* the book and the paper everywhere a reader looks; changelog, contributor docs and paper brought up to date ([#156](https://github.com/the-vibey-project/vibey/issues/156)) ([04766b44](https://github.com/the-vibey-project/vibey/commit/04766b4473dc21100a779497c1be3fc400dfc7b1))
-* **canon:** sub-doctrines 9.b, 10.e, 12.c, 2.b and 7.b ratified; 12.b cites Article II.3 ([#150](https://github.com/the-vibey-project/vibey/issues/150)) ([b8038420](https://github.com/the-vibey-project/vibey/commit/b80384202adb61b8b92ae455080b7fb7a46c0f00)) ([#151](https://github.com/the-vibey-project/vibey/issues/151)) ([fbc4de65](https://github.com/the-vibey-project/vibey/commit/fbc4de655d9a53204d3940ce9dbcbc83fa697382)) ([#152](https://github.com/the-vibey-project/vibey/issues/152)) ([5a35d9ac](https://github.com/the-vibey-project/vibey/commit/5a35d9aca5a7321951a751b80bedf05a3f1cd348)) ([#153](https://github.com/the-vibey-project/vibey/issues/153)) ([3be10eb6](https://github.com/the-vibey-project/vibey/commit/3be10eb63f2ea77e4a7925624015a2b1a3d2204f)) ([#154](https://github.com/the-vibey-project/vibey/issues/154)) ([2bab0f9f](https://github.com/the-vibey-project/vibey/commit/2bab0f9f37c554c04e7f9d10343e573c760ad1a6)) ([#157](https://github.com/the-vibey-project/vibey/issues/157)) ([061adf5d](https://github.com/the-vibey-project/vibey/commit/061adf5dfb97e7951476be0a9d040a88bbe3224f))
-### Miscellaneous Chores
-
-* repoint provenance and every family URL at the-vibey-project ([8ac15815](https://github.com/the-vibey-project/vibey/commit/8ac15815a7a47042cd6872cc6fe3d84a5eb2b043)); repo_name and vibey-skills marketplace instructions updated to match ([1d38ff12](https://github.com/the-vibey-project/vibey/commit/1d38ff1238666e38e56ee75f425aa3469986037e) and siblings)
-* **deps:** bump astral-sh/setup-uv from 3 to 7 ([#129](https://github.com/the-vibey-project/vibey/issues/129)) ([0b406f46](https://github.com/the-vibey-project/vibey/commit/0b406f46b44addbb061428c99a400e5fb66ca898))
-* **deps:** bump azure/setup-helm from 4 to 5 ([#128](https://github.com/the-vibey-project/vibey/issues/128)) ([1f23cd52](https://github.com/the-vibey-project/vibey/commit/1f23cd52a0cfceb2e2076eb39b52ce19ce255702))
-* **deps:** bump docker/build-push-action from 6 to 7 ([#127](https://github.com/the-vibey-project/vibey/issues/127)) ([ad23bce0](https://github.com/the-vibey-project/vibey/commit/ad23bce03a84cb10e578abfa91b5a3dcc1345cce))
-* **deps:** bump docker/setup-buildx-action from 3 to 4 ([#126](https://github.com/the-vibey-project/vibey/issues/126)) ([2c532632](https://github.com/the-vibey-project/vibey/commit/2c5326321f3c0b107ef66064f17165ab16162414))
-* **deps:** bump docker/setup-qemu-action from 3 to 4 ([#125](https://github.com/the-vibey-project/vibey/issues/125)) ([cff3eed0](https://github.com/the-vibey-project/vibey/commit/cff3eed0d6f5a1bbe6ab64e0669df8914e040f2e))
-* develop -> main ([#130](https://github.com/the-vibey-project/vibey/issues/130)) ([23c7c301](https://github.com/the-vibey-project/vibey/commit/23c7c30130358b852f141fe17c231193855dff9b)), reverted by [#131](https://github.com/the-vibey-project/vibey/issues/131) ([b2093525](https://github.com/the-vibey-project/vibey/commit/b20935255aae6792df5905a4b5fed2242ffa57c6))
-
-## [0.6.0] (2026-09-14)
-
-Published to PyPI 2026-09-15 from the promotion PR [#124](https://github.com/the-vibey-project/vibey/issues/124) ([8c3f3a62](https://github.com/the-vibey-project/vibey/commit/8c3f3a62eea76bda175866d7fee20173f6391655)).
-
-### Features
-
-* **runners:** import claudeloop, codexloop, cursorloop, agyloop and qwenloop into `src/vibey_runners/*` with history preserved ([#123](https://github.com/the-vibey-project/vibey/issues/123)) ([cc7e4c02](https://github.com/the-vibey-project/vibey/commit/cc7e4c021735c826d1af7d85f3f7eae822712f23))
-* **runners:** add the shared `vibey_runners.common` application package ([1cd11ab8](https://github.com/the-vibey-project/vibey/commit/1cd11ab850f6056c128a98d042ede47661617e18))
-* **workspace:** register `src/vibey_runners/*` as a uv workspace at the root ([fa6fd69b](https://github.com/the-vibey-project/vibey/commit/fa6fd69b9b219402e5aa702d77065e9e413f7423))
-
-### Bug Fixes
-
-* **ci:** disable BuildKit for the minikube image build ([233774c0](https://github.com/the-vibey-project/vibey/commit/233774c0ea1e367b1656ff5236a7e84439fba12f))
-* **ci:** capture the SIGTERM-test pod's own logs before it's replaced ([14cf1702](https://github.com/the-vibey-project/vibey/commit/14cf1702172df77ccc59fafa2c149356e2b4c269))
-* regenerate uv.lock for the v0.5.0 version bump ([829d7b50](https://github.com/the-vibey-project/vibey/commit/829d7b506875977f3947158837ae4c1c642c9265))
-
-### Miscellaneous Chores
-
-* **claude:** move cross-runner interfaces to `vibey_runners.common` ([bae04b7e](https://github.com/the-vibey-project/vibey/commit/bae04b7ec08c3594b331541b51cc105a91b91817))
-* **codex:** rewire codexloop onto the shared common interfaces ([f2ebca3f](https://github.com/the-vibey-project/vibey/commit/f2ebca3f9c52dcff05ca9ed307b5355edfa46d8c))
-* update vibey-gh workflow templates and fingerprint headers ([0e11464b](https://github.com/the-vibey-project/vibey/commit/0e11464b257c6c3a2ce97224c48401e6a17ba693))
-* instrument the worker drain loop to find where SIGTERM stalls ([ac3b2f9d](https://github.com/the-vibey-project/vibey/commit/ac3b2f9d47d411ac361d56392fd4ffaed3f1c4f5))
-
-## [0.5.0] (2026-08-31)
-
-Published to PyPI 2026-09-14 from the promotion PR [#122](https://github.com/the-vibey-project/vibey/issues/122) ([b8cf03ed](https://github.com/the-vibey-project/vibey/commit/b8cf03ed4ce3f4181767b0ce10fa2b44b8a25431)).
-
-### Features
-
-* **design:** a sovereign DESIGN provider — phase one without paid credits ([#120](https://github.com/the-vibey-project/vibey/issues/120)) ([6f86ec1e](https://github.com/the-vibey-project/vibey/commit/6f86ec1e6247bd38f7bcbf02b2761b92dccca51c))
-
-### Bug Fixes
-
-* regenerate uv.lock for the 0.4.0 bump ([#119](https://github.com/the-vibey-project/vibey/issues/119)) ([2eaea251](https://github.com/the-vibey-project/vibey/commit/2eaea2517b6a3878d71dbb6b76612efb423c06f8))
-
-## [0.4.0] (2026-08-31)
-
-### Bug Fixes
-
-* **doctor:** show the sovereign engine ([#117](https://github.com/the-vibey-project/vibey/issues/117)) ([137bba2c](https://github.com/the-vibey-project/vibey/commit/137bba2c1e5b1dc904a73dad0e699dc013627fb8))
-* **docs:** repair the five links that abort the channel-site strict build ([#108](https://github.com/the-vibey-project/vibey/issues/108)) ([dd23c762](https://github.com/the-vibey-project/vibey/commit/dd23c762fbe1d7c9253b36a270b0da44ce359241))
-* repair PR #96 ([4a4f8c12](https://github.com/the-vibey-project/vibey/commit/4a4f8c12230d82947fee083f97fdb4cc38d44af1), [ec4a9c5b](https://github.com/the-vibey-project/vibey/commit/ec4a9c5bcc00d28e4ba7ec1b7100593fca2ecd13))
-
-### Documentation
-
-* the research paper — ledger-mediated orchestration ([#101](https://github.com/the-vibey-project/vibey/issues/101)) ([352d9cbf](https://github.com/the-vibey-project/vibey/commit/352d9cbf7cd7b7738e8f1a1ad89f557463cecf27))
-* BLUF opening and legible phase numbering ([#99](https://github.com/the-vibey-project/vibey/issues/99)) ([59016e52](https://github.com/the-vibey-project/vibey/commit/59016e52189d6ef6ad79334e32e7aadf63513e86))
-* embed standing subdoctrine SD-01 — counterparties, trust, and verification ([#110](https://github.com/the-vibey-project/vibey/issues/110)) ([b4614ba3](https://github.com/the-vibey-project/vibey/commit/b4614ba30676442d2ac582e51e050f671832e8da))
-
-### Miscellaneous Chores
-
-* pin vibey-gh 1.50.0 ([#102](https://github.com/the-vibey-project/vibey/issues/102)) ([f1068f85](https://github.com/the-vibey-project/vibey/commit/f1068f85e84391c07bc0f025ffd3f2dae51ae30a))
-* pin vibey-gh 1.56.0 ([#103](https://github.com/the-vibey-project/vibey/issues/103)) ([5f3c4eb3](https://github.com/the-vibey-project/vibey/commit/5f3c4eb3f849c8b4d8ca48e7ae4aae2667567daa))
-* render the managed workflows with the real 1.56.0 tool ([#105](https://github.com/the-vibey-project/vibey/issues/105)) ([5ee93b7a](https://github.com/the-vibey-project/vibey/commit/5ee93b7a0c0d6615a57a6cebae73abc267d5c6b2))
-* pin vibey-gh 1.58.0 ([#112](https://github.com/the-vibey-project/vibey/issues/112)) ([af596f78](https://github.com/the-vibey-project/vibey/commit/af596f78043257660bd1973051b0d9392ff08012))
-
-## [0.3.0] (2026-08-29)
-
-### Bug Fixes
-
-* replace the git source pin so the package can publish at all ([#92](https://github.com/the-vibey-project/vibey/issues/92)) ([643e78e4](https://github.com/the-vibey-project/vibey/commit/643e78e4da62b595f71aaf17f72e30ea5863629f))
-* publish the TestPyPI rehearsal as vibey-dev ([#93](https://github.com/the-vibey-project/vibey/issues/93)) ([a9acd42a](https://github.com/the-vibey-project/vibey/commit/a9acd42af81bd33ddd590919dba28db6ff3d6c42))
-
-### Miscellaneous Chores
-
-* adopt vibey-gh 1.39.0 — provenance, gated automation, ProperDocs ([#91](https://github.com/the-vibey-project/vibey/issues/91)) ([80264c2b](https://github.com/the-vibey-project/vibey/commit/80264c2be624e58060fa1f263759df634a194ef8))
-* migrate the provenance URL to vibewithadam.matthewsteinberger.com ([#95](https://github.com/the-vibey-project/vibey/issues/95)) ([49c94d06](https://github.com/the-vibey-project/vibey/commit/49c94d06064808f3324dad7abf3b85fe6cfab921))
-* pin vibey-gh 1.47.0 ([#100](https://github.com/the-vibey-project/vibey/issues/100)) ([1a96df91](https://github.com/the-vibey-project/vibey/commit/1a96df918388c99379d9d1418c037ecc851f297f))
 
 ## [0.2.0] (2026-08-24)
 

@@ -38,7 +38,8 @@ flowchart TB
         DCapacity["capacity.py<br/>CreditsExhausted vs RateLimited"]
         DConfig["config.py<br/>VibeyConfig schema + validation"]
         DGuards["command_guard.py · scope_guard.py ·<br/>prompt_shield.py — security primitives"]
-        DMore["and 17 more: job.py · engine.py · review.py ·<br/>plan.py · deployment.py · budget.py · briefing.py ·<br/>effort.py · circuit.py · media.py · verbosity.py ·<br/>worktree.py · errors.py · spec.py · projections.py ·<br/>provision.py · visual.py"]
+        DHub["hub_scope.py · hub_pairing.py · hub_binding.py · hub_target.py — the hub's authorization model<br/>HubScope + HubAction: every request is one action needing one scope, deny by default (HubScopePolicy, HubForbidden);<br/>the agent token holds view/answer/run/acp_sessions/web, never spend/bump/workflows (AGENT_DEFAULT_SCOPES);<br/>NEVER_FROM_THE_HUB: declaring paid use, caps, the DSN, migrations, the canon, state sync;<br/>pairing: 6-digit code, 120 s, per-device key (HubPairingPolicy);<br/>binding: loopback unless [hub] lan = true (HubBindingPolicy); credentials only go to a loopback literal (HubTargetPolicy)<br/>hub_digest.py · hub_chat.py — the progress digest and the chat turn the hub renders"]
+        DMore["representative, not exhaustive: domain/ holds about 90 modules (2026-12-19).<br/>Also here: job.py · engine.py · review.py · plan.py · deployment.py · budget.py · briefing.py ·<br/>effort.py · circuit.py · media.py · verbosity.py · worktree.py · errors.py · spec.py · projections.py ·<br/>provision.py · visual.py · gate_notice.py · gate_timeout.py · gate_answer.py · gate_auto_answer.py · sabbath.py"]
     end
 
     subgraph Application["application/ — use cases behind Protocol ports"]
@@ -114,6 +115,7 @@ flowchart TB
     end
     CLI -->|"vibey serve · vibey hub pair / devices / revoke"| Hub
     Hub --> AppResources
+    Hub -->|"every request: one action, one scope, deny by default"| DHub
 
     subgraph Agents["Agent, state, web and run-input surfaces — all reach the hub or the ports"]
         McpAcp["cli/mcp.py · cli/acp.py · cli/connect.py<br/>vibey mcp: stdio MCP server over the hub (ADR-0100);<br/>vibey acp: ACP agent for editors such as Zed, user-level services (ADR-0101);<br/>vibey connect: writes the registration into Claude Code, Claude Desktop, Codex,<br/>Cursor, VS Code, Gemini CLI and Zed. They present the agent token (agent_scopes)"]
@@ -216,10 +218,12 @@ flowchart TB
         Guard["CommandSecurityPolicy (dormant):<br/>blocks destructive git/fs/db/system commands<br/>IMPLEMENTED + TESTED, NOT called by any subprocess call site"]
         ScopeGuard["MutationScope (dormant):<br/>blocks path traversal, symlink escape,<br/>out-of-scope-file edits<br/>IMPLEMENTED + TESTED, NOT called by build_implement_handler.py"]
         Shield["PromptShield (dormant):<br/>nonced delimiters + injection heuristics<br/>on all untrusted text input<br/>IMPLEMENTED + TESTED, NOT called by any design/build handler"]
+        Egress["EgressPolicy (domain/egress.py, ACTIVE):<br/>the [isolation] egress allow-list a container-isolated project may name, validated when the config loads<br/>and handed to infrastructure/container/egress_gate_lifecycle.py, which starts the egress gate (ADR-0083)"]
     end
 
     Worktree -.->|dormant, not wired| Container
     IContainer -->|implements| Container
+    Egress -.->|"names the only reachable destinations"| Container
     Guard -.->|dormant, not wired| Worktree
     ScopeGuard -.->|dormant, not wired| Worktree
     Shield -.->|dormant, not wired| ADesign

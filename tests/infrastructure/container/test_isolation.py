@@ -206,7 +206,7 @@ def test_ordinary_image_references_are_accepted(image: str) -> None:
     ("record", "message"),
     [
         ("nope", "must be an object"),
-        ({"level": "vm"}, "has no runtime"),
+        ({"level": "chroot"}, "has no runtime"),
         ({"level": "container", "gate_image": "p"}, "isolation.image is required"),
         (
             {"level": "container", "image": "i", "gate_image": " "},
