@@ -11,6 +11,7 @@ from __future__ import annotations
 import pytest
 
 from vibey.domain.command_guard import (
+    CommandClassifier,
     CommandSecurityPolicy,
     DestructiveCommandBlocked,
     scan_command,
@@ -92,3 +93,73 @@ def _unmet(command: str, reason: str):
 )
 def test_known_evasions_should_be_blocked(command):
     assert scan_command(command) is not None
+
+
+_ROOT = "/work/tree"
+
+# What the worktree-scope classifier blocks today: a write that names a path outside the root, as
+# a redirect with a space, through a pipe into `tee`, behind any of the segment breaks, or as the
+# destination of `cp` and `mv` with `-t`.
+_SCOPE_BLOCKED = [
+    "echo x > /etc/passwd",
+    "echo x >/etc/passwd",
+    "ls | tee /etc/passwd",
+    "true && echo x > /etc/passwd",
+    "sleep 1 & echo x > /etc/passwd",
+    "cp a /etc/x",
+    "cp a -t /etc",
+    "mv a -t /etc",
+]
+
+
+@pytest.mark.parametrize("command", _SCOPE_BLOCKED)
+def test_classifier_blocks_a_write_outside_the_worktree(command):
+    verdict = CommandClassifier(worktree_root=_ROOT).classify(command)
+    assert not verdict.allowed
+    assert verdict.severity is not None and verdict.severity.value == "escapes_scope"
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "echo x > notes.txt",
+        "echo x >> /dev/null",
+        "cp a b",
+        "ls | tee out.log",
+    ],
+)
+def test_classifier_allows_a_write_inside_the_worktree(command):
+    assert CommandClassifier(worktree_root=_ROOT).classify(command).allowed
+
+
+# Evasions found by an automated security review of the push that carried this file (2026-12-19)
+# and confirmed against the classifier. Each is a write outside the worktree that is allowed
+# today. They are pinned as strict xfails (sub-doctrine 10.f), as the table above is: closing one
+# turns its test red until the mark is removed. The classifier is not wired into any engine seam
+# yet (docs/plans/architecture-and-roadmap.md, the `worktree` row), so none of these is reachable
+# from a running engine today.
+@pytest.mark.parametrize(
+    "command",
+    [
+        _unmet(
+            "ls |& tee /etc/passwd",
+            "`|&` pipes stderr too and is not a segment break, so `tee`'s target is not seen",
+        ),
+        _unmet(
+            "echo x>/etc/passwd",
+            "a redirect glued to the word before it is one token, and only a token that "
+            "starts with `>` is read as a redirect",
+        ),
+        _unmet(
+            "echo hi>>/etc/cron.d/x",
+            "the same glued form with `>>`",
+        ),
+        _unmet(
+            "cp a --target-directory=/etc",
+            "only `-t` is read as cp and mv's destination directory, not the long option",
+        ),
+    ],
+)
+def test_known_classifier_evasions_should_be_blocked(command):
+    verdict = CommandClassifier(worktree_root=_ROOT).classify(command)
+    assert not verdict.allowed
