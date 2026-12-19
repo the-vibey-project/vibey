@@ -202,13 +202,12 @@ enabled = true
 # This list also renders into automation-bootstrap.yml, so re-run `vibey-gh install`
 # after changing it.
 [rulesets.integration]
-# The two VS Code extension jobs joined once they had run green on develop (0823cdfd),
-# as ADR-0059 owed: a krypton client that breaks is a failed merge, not a later surprise.
+# The two VS Code extension jobs were required here from 0823cdfd until the extension was
+# retired (ADR-0108); a check that no job produces would block every merge, so they left first.
 # "No skip markers" is skip-markers.yml's job: a skip-ci marker in a commit, or in the title
 # or body a squash merge commits, never reaches a permanent branch unrefused.
 required_checks  = [
   "gates", "Lint and static gates", "No-loss property suite (10,000 examples)",
-  "VS Code extension (ubuntu-latest)", "VS Code extension (macos-latest)",
   "No skip markers", "CI result",
 ]
 required_approvals = 1
@@ -246,7 +245,6 @@ absent_rules = ["code_coverage"]
 [rulesets.release]
 required_checks  = [
   "gates", "Lint and static gates", "No-loss property suite (10,000 examples)", "uv.lock is in sync with pyproject.toml",
-  "VS Code extension (ubuntu-latest)", "VS Code extension (macos-latest)",
   "No skip markers",
 ]
 required_approvals = 1

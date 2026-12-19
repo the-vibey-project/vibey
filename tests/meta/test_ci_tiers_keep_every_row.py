@@ -13,7 +13,7 @@ the proof that the skips ci.yml now makes are the ones the diff asks for and no 
   language they use, with the plan's outputs absent and with its defaults: every dependant must
   run. The evaluator refuses any function or context outside that subset, so a later edit cannot
   slip a construct past it that these tests never ran;
-* `gates` always runs.
+* `gates` always runs, and the retired VS Code names are no longer required.
 
 The evaluator is a class and the checks are module-level functions: pytest collects functions
 (ADR-0016 permits it).
@@ -751,6 +751,20 @@ def _required_checks() -> dict[str, list[str]]:
         for name, spec in config["rulesets"].items()
         if isinstance(spec, dict)
     }
+
+
+def test_the_two_vscode_jobs_carry_the_required_names_byte_for_byte() -> None:
+    jobs = _jobs()
+    assert "vscode-extension" not in jobs, "the matrix job is replaced by two plain jobs"
+    for job, name in VSCODE_NAMES.items():
+        assert jobs[job]["name"] == name
+        assert "strategy" not in jobs[job], "a skipped matrix job reports its unexpanded name"
+        assert "${{" not in jobs[job]["name"]
+    # They are no longer required (ADR-0108): the extension is retired, and a required check
+    # no job produces would block every merge.
+    for ruleset, names in _required_checks().items():
+        for name in VSCODE_NAMES.values():
+            assert name not in names, f"{ruleset} still requires the retired {name!r}"
 
 
 def test_the_required_names_that_ci_produces_are_plain_job_names() -> None:
