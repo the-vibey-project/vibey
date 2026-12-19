@@ -99,7 +99,7 @@ async def test_ensure_is_idempotent_and_stop_forgets_the_endpoint(tmp_path: Path
     assert await gate.ensure() is first
     assert len(docker.calls) == count
     await gate.stop()
-    assert docker.calls[-1][:3] == ["docker", "rm", "-f"]
+    assert docker.calls[-1][:3] == ["docker", "network", "rm"]
     await gate.ensure()
     assert len(docker.calls) > count + 1
 
@@ -168,10 +168,12 @@ def test_container_isolation_builds_a_launcher_from_the_record() -> None:
     assert isinstance(isolation._launcher, EngineLauncherInterface)
 
 
-def test_different_policies_get_different_networks_and_gates(tmp_path: Path) -> None:
+def test_identical_policies_get_distinct_networks_and_gates(tmp_path: Path) -> None:
     a, b = _gate(FakeDocker(), tmp_path, "a.com"), _gate(FakeDocker(), tmp_path, "b.com")
-    assert a._network != b._network and a._name != b._name
-    assert a._name == _gate(FakeDocker(), tmp_path, "a.com")._name
+    assert a._network != b._network
+    same = _gate(FakeDocker(), tmp_path, "a.com")
+    assert a._network != same._network, "identical policies must not share a network"
+    assert a._name != same._name
 
 
 async def test_the_git_path_is_mounted_read_only_over_the_worktree(tmp_path: Path) -> None:
@@ -260,3 +262,95 @@ def test_the_classes_satisfy_their_interfaces(tmp_path: Path) -> None:
     assert isinstance(
         EngineContainerLauncher(gate, image="i", runner=FakeDocker()), EngineLauncherInterface
     )
+
+
+async def test_two_projects_with_one_policy_cannot_reach_each_other(tmp_path: Path) -> None:
+    """The same allow-list and image, different lifecycles: a run container is on its own
+    project's network only, and that network is not the other project's."""
+    docker = FakeDocker()
+    one = EngineContainerLauncher(_gate(docker, tmp_path, "a.com"), image="j", runner=docker)
+    two = EngineContainerLauncher(_gate(docker, tmp_path, "a.com"), image="j", runner=docker)
+    a = await one.wrap(["e"], run_id="r1", worktree=tmp_path, env={})
+    b = await two.wrap(["e"], run_id="r2", worktree=tmp_path, env={})
+    nets = [next(x for x in argv if x.startswith("--network=")) for argv in (a, b)]
+    assert nets[0] != nets[1]
+
+
+async def test_stop_removes_the_gate_then_its_network(tmp_path: Path) -> None:
+    docker = FakeDocker()
+    gate = _gate(docker, tmp_path)
+    await gate.ensure()
+    docker.calls.clear()
+    await gate.stop()
+    assert [c[1:3] for c in docker.calls] == [["rm", "-f"], ["network", "rm"]]
+    assert docker.calls[1][-1] == gate._network
+
+
+async def test_a_network_that_cannot_be_created_stops_the_gate_from_starting(
+    tmp_path: Path,
+) -> None:
+    docker = FakeDocker(exists=False)
+    docker.fail.add("network")
+    with pytest.raises(EgressGateError, match="network"):
+        await _gate(docker, tmp_path).ensure()
+
+
+async def test_podman_is_used_throughout_when_it_is_the_runtime(tmp_path: Path) -> None:
+    docker = FakeDocker()
+    gate = EgressGateLifecycle(
+        EgressPolicy(), image="p", runner=docker, runtime="podman", gate_dir=tmp_path,
+        sleep=_no_sleep, wait_seconds=2,
+    )  # fmt: skip
+    launcher = EngineContainerLauncher(gate, image="j", runner=docker, runtime="podman")
+    argv = await launcher.wrap(["e"], run_id="r", worktree=tmp_path, env={})
+    await launcher.kill("r")
+    assert argv[0] == "podman"
+    assert {call[0] for call in docker.calls} == {"podman"}
+
+
+async def test_close_removes_every_run_container_and_the_gate(tmp_path: Path) -> None:
+    docker = FakeDocker()
+    gate = _gate(docker, tmp_path)
+    launcher = EngineContainerLauncher(gate, image="j", runner=docker)
+    await launcher.wrap(["e"], run_id="a", worktree=tmp_path, env={})
+    await launcher.wrap(["e"], run_id="b", worktree=tmp_path, env={})
+    await launcher.kill("a")
+    docker.calls.clear()
+    await launcher.close()
+    removed = [c[-1] for c in docker.calls if c[1:3] == ["rm", "-f"]]
+    assert removed == ["vibey-run-b", gate._name]
+
+
+async def test_close_never_raises_even_when_docker_does(tmp_path: Path) -> None:
+    async def broken(argv: list[str]) -> tuple[int, str, str]:
+        raise OSError("docker is gone")
+
+    gate = EgressGateLifecycle(EgressPolicy(), image="p", runner=broken, gate_dir=tmp_path)
+    launcher = EngineContainerLauncher(gate, image="j", runner=broken)
+    launcher._runs.add("x")
+    await launcher.close()
+    assert launcher._runs == set(), "the run is forgotten even though docker failed"
+
+
+async def test_close_all_closes_every_launcher_in_the_process(tmp_path: Path) -> None:
+    from vibey.infrastructure.container import engine_launcher as module
+
+    module._launchers.clear()
+    docker = FakeDocker()
+    one = EngineContainerLauncher(_gate(docker, tmp_path), image="j", runner=docker)
+    two = EngineContainerLauncher(_gate(docker, tmp_path, "a.com"), image="j", runner=docker)
+    await one.wrap(["e"], run_id="a", worktree=tmp_path, env={})
+    assert await EngineContainerLauncher.close_all() == 2
+    assert module._launchers == []
+    assert await EngineContainerLauncher.close_all() == 0
+    assert two._runs == set()
+
+
+def test_the_runtime_is_the_one_on_path(monkeypatch: pytest.MonkeyPatch) -> None:
+    from vibey.infrastructure.container import runtime as module
+
+    for present, expected in (({"docker"}, "docker"), ({"podman"}, "podman"), (set(), "docker")):
+        monkeypatch.setattr(
+            module.shutil, "which", lambda name, present=present: name if name in present else None
+        )
+        assert module.OciContainerExecutor.detect_runtime() == expected

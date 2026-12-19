@@ -289,7 +289,7 @@ from vibey.infrastructure.inputs.lazy_input_store import LazyInputStore
 from vibey.infrastructure.inputs.no_follow_files import NoFollowFiles
 from vibey.infrastructure.inputs.run_input_ledger import PostgresRunInputLedger
 from vibey.infrastructure.inputs.seaweedfs_input_store import SeaweedFsInputStore
-from vibey.infrastructure.ledger.full_ledger_writer import write_full_ledger
+from vibey.infrastructure.ledger.guarded_ledger_writer import GuardedLedgerWriter
 from vibey.infrastructure.logging import StructlogAppLogger
 from vibey.infrastructure.loops.git_marketplace_fetcher import GitMarketplaceFetcher
 from vibey.infrastructure.loops.interfaces.marketplace_store_interface import (
@@ -913,7 +913,7 @@ def build_full_worker(
         handoffs=resources.handoffs,
         jobs=resources.jobs,
         clock=clock,
-        write_ledger=write_full_ledger,
+        write_ledger=GuardedLedgerWriter(),
         tracer=tracer,
         metrics=metrics,
     )

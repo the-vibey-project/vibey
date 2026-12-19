@@ -360,7 +360,7 @@ gate, if a container escape is demonstrated, or if the token's scope is widened.
 
 ### 10. The hub (`vibey serve`, ADR-0068) — implemented, tested, and active whenever a hub runs
 
-The hub is the one HTTP surface every krypton client, `vibey mcp` and `vibey acp` reach
+The hub is the one HTTP surface `vibey mcp`, `vibey acp` and every other hub client reach
 (`src/vibey/cli/serve.py`, `src/vibey/infrastructure/hub/`).
 
 - **Loopback unless two things say otherwise.** It binds `127.0.0.1` on port 8765 (`[hub]

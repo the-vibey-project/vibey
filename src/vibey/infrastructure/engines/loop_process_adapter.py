@@ -19,6 +19,7 @@ import re
 import shutil
 import signal
 import subprocess  # nosec B404 - fixed argv, never shell=True
+import time
 from collections.abc import AsyncIterator, Mapping
 from contextlib import suppress
 from dataclasses import dataclass, field
@@ -53,9 +54,17 @@ from vibey.infrastructure.engines.interfaces.engine_environment_interface import
     EngineEnvironmentPolicyInterface,
 )
 from vibey.infrastructure.engines.interfaces.session_log_interface import SessionLogInterface
+from vibey.infrastructure.engines.interfaces.worktree_files_interface import (
+    WorktreeFilesInterface,
+)
 from vibey.infrastructure.engines.loop_events import translate_event_type
 from vibey.infrastructure.engines.session_log import SessionLog
 from vibey.infrastructure.engines.session_web_overlay import SESSION_WEB_OVERLAY
+from vibey.infrastructure.engines.worktree_files import (
+    ContainedFiles,
+    PlainFiles,
+    RefusingReads,
+)
 from vibey.infrastructure.process import (
     DEFAULT_KILL_GRACE_SECONDS,
     ChildEnvironment,
@@ -186,6 +195,14 @@ class LoopProcessAdapter:
     reaped before the adapter gives up on it and logs `engine_process_not_reaped`
     (#283). The adapter is built without the project's config, so this is a
     constructor value, like `doctor_timeout`."""
+    events_wait_seconds: float = 10.0
+    """How long `tail` waits for a run's `events.jsonl` to appear before it gives up and
+    ends the stream. It was a hard-coded 10 seconds, which made every test of the
+    never-appears path wait the whole of it; a constructor value like `doctor_timeout`."""
+    stop_summary_wait_seconds: float = 30.0
+    """How long `stop` waits for the runner to write a non-empty `stop-summary.md` before it
+    reads whatever is there. It was a hard-coded 30 seconds, which made every test of the
+    never-written path wait the whole of it; a constructor value like `doctor_timeout`."""
     stop_grace_seconds: float = 2.0
     """How long `stop` waits for a runner to exit on its stop file before it ends the
     runner's whole process group (SIGTERM, then the reaper's SIGKILL). A constructor
@@ -229,6 +246,21 @@ class LoopProcessAdapter:
                 context={"engine": self.descriptor.engine_id.value},
             ),
         )
+
+    def _files(self, worktree: Path) -> WorktreeFilesInterface:
+        """How the host touches files a session can write. In a container the session can
+        replace any of them with a symlink to a host path, so no link is followed
+        (`ContainedFiles`); on the host it is the worker's own user and nothing is gained."""
+        return PlainFiles() if self.launcher is None else RefusingReads(ContainedFiles(worktree))
+
+    def _worktree_of(self, run_dir: Path) -> Path:
+        return run_dir.parents[len(Path(self.descriptor.state_dir).parts) + 1]
+
+    def _files_of(self, run_dir: Path) -> WorktreeFilesInterface:
+        """`_files` for a run directory, `<worktree>/<state_dir>/runs/<run id>`."""
+        if self.launcher is None:
+            return PlainFiles()
+        return self._files(self._worktree_of(run_dir))
 
     def _engine_environment(self, session: Mapping[str, str] | None = None) -> dict[str, str]:
         """The environment every process of this engine starts with: the probes and
@@ -413,16 +445,15 @@ class LoopProcessAdapter:
 
         # Write the plan file if this is a new run
         if spec.session_id is None:
-            plan_dir = spec.worktree_path / ".vibey" / "plans"
-            plan_dir.mkdir(parents=True, exist_ok=True)
-            plan_path = plan_dir / f"{spec.run_id}.md"
-            plan_path.write_text(
+            plan_path = spec.worktree_path / ".vibey" / "plans" / f"{spec.run_id}.md"
+            self._files(spec.worktree_path).write_text(
+                plan_path,
                 _render_plan(
                     self.descriptor,
                     spec.prompt,
                     web=spec.web,
                     vibey=self.environment.vibey_command(),
-                )
+                ),
             )
 
         # Build argv using existing argv.py
@@ -453,16 +484,18 @@ class LoopProcessAdapter:
         # DEVNULL throws away the only diagnostic that can distinguish a failed task
         # from a failed backend (PR #299).
         diagnostic_dir = spec.worktree_path / ".vibey" / "diagnostics"
-        diagnostic_dir.mkdir(parents=True, exist_ok=True)
-        stdout_file = (diagnostic_dir / f"{spec.run_id}.stdout").open("w", encoding="utf-8")
-        stderr_file = (diagnostic_dir / f"{spec.run_id}.stderr").open("w", encoding="utf-8")
+        files = self._files(spec.worktree_path)
+        stdout_path = diagnostic_dir / f"{spec.run_id}.stdout"
+        stderr_path = diagnostic_dir / f"{spec.run_id}.stderr"
+        stdout_file = files.open_write(stdout_path)
+        stderr_file = files.open_write(stderr_path)
         try:
             logger.debug(
                 "spawning_process",
                 engine=self.descriptor.engine_id.value,
                 argv=" ".join(argv),
-                stdout=str(stdout_file.name),
-                stderr=str(stderr_file.name),
+                stdout=str(stdout_path),
+                stderr=str(stderr_path),
             )
             # Its own process group, so `stop` -- and a worker shutting down -- can end
             # everything the runner started, not just the runner (a background test
@@ -524,13 +557,13 @@ class LoopProcessAdapter:
         as the kind field.
         """
         events_path = handle.run_dir / "events.jsonl"
+        files = self._files_of(handle.run_dir)
 
         # Wait for events.jsonl to exist
-        for _ in range(100):  # 10 seconds max
-            if events_path.exists():
-                break
-            await asyncio.sleep(0.1)
-        else:
+        events_deadline = time.monotonic() + self.events_wait_seconds
+        while files.size(events_path) is None and time.monotonic() < events_deadline:
+            await asyncio.sleep(min(0.1, self.events_wait_seconds))
+        if files.size(events_path) is None:
             logger.warning(
                 "events_file_missing",
                 run_id=str(handle.run_id),
@@ -538,7 +571,7 @@ class LoopProcessAdapter:
             )
             return
 
-        tail = EventsTail(events_path)
+        tail = EventsTail(events_path, opener=lambda: files.open_read(events_path))
         process_exited_without_status_since: float | None = None
         while True:
             try:
@@ -552,9 +585,9 @@ class LoopProcessAdapter:
                 # non-existent value meant this loop never broke on its own
                 # for any real engine and ran until the read raised (or, if
                 # nothing ever raised, forever).
-                meta_path = handle.run_dir / "meta.json"
-                if meta_path.exists():
-                    meta = json.loads(meta_path.read_text())
+                meta_text = files.read_text(handle.run_dir / "meta.json")
+                if meta_text is not None:
+                    meta = json.loads(meta_text)
                     if meta.get("status") in ("finished", "failed", "stopped"):
                         # The engine may have appended its last line (normally the
                         # verdict) and written the terminal status after the read at
@@ -728,19 +761,19 @@ class LoopProcessAdapter:
     async def send_prompt(self, handle: RunHandle, text: str, *, now: bool) -> None:
         """Write prompt to inbox/ directory for mid-run prompting."""
         inbox = handle.run_dir / "inbox"
-        inbox.mkdir(parents=True, exist_ok=True)
 
         ts = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%f")
         command = "prompt-now" if now else "prompt-at-break"
         prompt_file = inbox / f"{ts}-{command}.json"
 
-        prompt_file.write_text(
+        self._files_of(handle.run_dir).write_text(
+            prompt_file,
             json.dumps(
                 {
                     "command": command,
                     "text": text,
                 }
-            )
+            ),
         )
 
         logger.info(
@@ -771,11 +804,17 @@ class LoopProcessAdapter:
             if files is None:
                 continue
             file = files[index]
-            path = Path(file.name)
-            if path.exists():
-                text = path.read_text(encoding="utf-8", errors="replace").strip()
-                if text:
-                    parts.append(f"[{label}] {text}")
+            # A file opened by descriptor (`ContainedFiles`) has no path for a name: it is
+            # the one `start` made, under the worktree's `.vibey/diagnostics`.
+            path = (
+                Path(file.name)
+                if isinstance(file.name, str)
+                else self._worktree_of(handle.run_dir) / ".vibey" / "diagnostics"
+                / f"{handle.run_id}.{label}"
+            )  # fmt: skip
+            text = self._files_of(handle.run_dir).read_text(path, errors="replace")
+            if text and text.strip():
+                parts.append(f"[{label}] {text.strip()}")
         return "\n".join(parts)[-8_000:]
 
     def release_diagnostics(self, handle: RunHandle) -> None:
@@ -806,31 +845,31 @@ class LoopProcessAdapter:
             inbox = handle.run_dir / "inbox"
             suffix = ".cmd.json"
             payload = {"type": "stop"}
-        inbox.mkdir(parents=True, exist_ok=True)
+        files = self._files_of(handle.run_dir)
         stop_file = inbox / (f"{datetime.now(UTC).strftime('%Y%m%dT%H%M%S%f')}-stop{suffix}")
-        stop_file.write_text(json.dumps(payload) + "\n", encoding="utf-8")
+        files.write_text(stop_file, json.dumps(payload) + "\n")
 
         # Wait for stop-summary.md (with timeout)
         summary_path = handle.run_dir / "stop-summary.md"
-        for _ in range(60):  # 30 seconds max
-            if summary_path.exists() and summary_path.stat().st_size > 0:
-                break
-            await asyncio.sleep(0.5)
+        summary_deadline = time.monotonic() + self.stop_summary_wait_seconds
+        while time.monotonic() < summary_deadline and (files.size(summary_path) or 0) <= 0:
+            await asyncio.sleep(min(0.5, self.stop_summary_wait_seconds))
 
         summary = ""
         complete = False
         remaining_work: list[str] = []
 
-        if summary_path.exists():
-            summary = summary_path.read_text()
+        summary_text = files.read_text(summary_path)
+        if summary_text is not None:
+            summary = summary_text
             # Look for done marker in summary
             complete = self.descriptor.done_marker in summary
 
         # Try to get remaining work from final snapshot
         snapshot_ref = await self.snapshot(handle)
-        if snapshot_ref and snapshot_ref.path.exists():
+        if snapshot_ref is not None:
             try:
-                snapshot_data = json.loads(snapshot_ref.path.read_text())
+                snapshot_data = json.loads(files.read_text(snapshot_ref.path) or "")
                 remaining_work = snapshot_data.get("remaining_work", [])
             except Exception:  # noqa: BLE001  # nosec B110
                 logger.debug("snapshot_remaining_work_failed", run_id=str(handle.run_id))
@@ -914,11 +953,12 @@ class LoopProcessAdapter:
     async def snapshot(self, handle: RunHandle) -> SnapshotRef | None:
         """Read snapshots/latest.json."""
         snapshot_path = handle.run_dir / "snapshots" / "latest.json"
-        if not snapshot_path.exists():
+        text = self._files_of(handle.run_dir).read_text(snapshot_path)
+        if text is None:
             return None
 
         try:
-            data = json.loads(snapshot_path.read_text())
+            data = json.loads(text)
             return SnapshotRef(
                 path=snapshot_path,
                 schema_version=data.get("schema_version", 1),

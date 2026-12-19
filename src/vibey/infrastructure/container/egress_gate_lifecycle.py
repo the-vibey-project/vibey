@@ -14,6 +14,7 @@ name that exists and is not internal is refused, as the runner's supervisor refu
 import asyncio
 import hashlib
 import importlib.resources
+import uuid
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Final
@@ -40,6 +41,7 @@ class EgressGateLifecycle:
         *,
         image: str,
         runner: DockerRunner,
+        runtime: str = "docker",
         network: str | None = None,
         name: str | None = None,
         gate_dir: Path | None = None,
@@ -49,11 +51,17 @@ class EgressGateLifecycle:
         self._policy = policy
         self._image = image
         self._run = runner
-        # Named from the policy and the image: two workers with different allow-lists never
-        # share a network or remove each other's gate; the same policy converges on one.
+        # Named from the policy and the image (to read in `docker ps`) and from a token unique to
+        # this lifecycle. The network is the isolation boundary between projects: every run
+        # container on it can reach every other and the gate, so two projects (or two workers)
+        # that happened to declare the same policy must never share one. `--internal` blocks the
+        # way out, not the way across. One lifecycle is one project's worker, so its jobs share
+        # a segment and nothing else's do; `stop` removes the gate and then the network.
         digest = hashlib.sha256(f"{policy.allow_list}\n{image}".encode()).hexdigest()[:10]
-        self._network = network or f"vibey-job-egress-{digest}"
-        self._name = name or f"vibey-job-egress-gate-{digest}"
+        token = uuid.uuid4().hex[:8]
+        self._runtime = runtime
+        self._network = network or f"vibey-job-egress-{digest}-{token}"
+        self._name = name or f"vibey-job-egress-gate-{digest}-{token}"
         self._gate_dir = gate_dir or self._shipped_gate_dir()
         self._wait = wait_seconds
         self._sleep = sleep
@@ -70,7 +78,7 @@ class EgressGateLifecycle:
         await self._network_ready()
         await self._docker("rm", "-f", self._name, check=False)
         await self._docker(
-            "run", "-d", "--name", self._name, "--read-only", "--cap-drop", "ALL",
+            "run", "-d", "--name", self._name, "--label", "vibey-egress-gate=1", "--read-only", "--cap-drop", "ALL",
             "--security-opt", "no-new-privileges", "--pids-limit", "256", "--memory", "256m",
             "-v", f"{self._gate_dir}:/egress:ro",
             "-e", "PYTHONDONTWRITEBYTECODE=1",
@@ -86,13 +94,16 @@ class EgressGateLifecycle:
     async def stop(self) -> None:
         self._endpoint = None
         await self._docker("rm", "-f", self._name, check=False)
+        # Fails while a run container is still on it: `EngineContainerLauncher.close` removes
+        # those first, and a network that outlives a crash is found by its name and removed.
+        await self._docker("network", "rm", self._network, check=False)
 
     async def _network_ready(self) -> None:
-        code, _, _ = await self._run(["docker", "network", "inspect", self._network])
+        code, _, _ = await self._run([self._runtime, "network", "inspect", self._network])
         if code != 0:
             await self._docker("network", "create", "--internal", self._network)
         _, internal, _ = await self._run(
-            ["docker", "network", "inspect", "-f", "{{.Internal}}", self._network]
+            [self._runtime, "network", "inspect", "-f", "{{.Internal}}", self._network]
         )
         if internal.strip() != "true":
             raise ContainerNetworkError(
@@ -102,13 +113,13 @@ class EgressGateLifecycle:
 
     async def _until_up(self) -> None:
         for _ in range(self._wait):
-            _, out, err = await self._run(["docker", "logs", self._name])
+            _, out, err = await self._run([self._runtime, "logs", self._name])
             if _UP in out + err:
                 return
             await self._sleep(1)
         raise EgressGateError(f"the egress gate {self._name} did not come up")
 
     async def _docker(self, *args: str, check: bool = True) -> None:
-        code, _, err = await self._run(["docker", *args])
+        code, _, err = await self._run([self._runtime, *args])
         if check and code != 0:
             raise EgressGateError(f"docker {args[0]} failed: {err.strip()[:200]}")

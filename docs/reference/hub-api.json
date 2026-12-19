@@ -433,7 +433,7 @@
     }
   },
   "info": {
-    "summary": "The one HTTP surface every krypton client reaches (ADR-0067).",
+    "summary": "The one HTTP surface `vibey mcp`, `vibey acp` and every other hub client reach (ADR-0067).",
     "title": "vibey hub",
     "version": "1"
   },
