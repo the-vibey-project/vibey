@@ -1,3 +1,4 @@
+# Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """A container session shapes every file in its worktree, so the host must not follow a link
 it plants. Each test points a link at a host file holding SECRET and asserts SECRET never comes
 back, and that a file the host would have written is not written through the link."""
