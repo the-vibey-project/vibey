@@ -592,7 +592,7 @@ in `vibey doctor` terms. What the guest gets:
   a host argument list;
 - a worktree `.git` file that is restored if the session rewrote it, but only once the VM is
   **confirmed deleted** (`limactl list` no longer names it). If that cannot be confirmed, the
-  `.git` file is moved aside (host `git` then fails in that worktree rather than follow it), `stop`
+  `.git` file is removed (host `git` then fails in that worktree rather than follow it), `stop`
   raises, and the run stays recorded for the worker's exit to retry; a guest that is still alive
   could write a new `.git`, which is why this only narrows the window. A session whose process fails to spawn has its VM removed at once. Lima mounts directories, not
   files, so unlike `container` it cannot be read-only; the host puts it back after the VM is gone.

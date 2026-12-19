@@ -85,25 +85,33 @@ def test_a_gitlink_that_cannot_be_read_is_refused(tmp_path: Path) -> None:
 def test_a_quarantined_gitlink_is_gone_for_git_until_restored(tmp_path: Path) -> None:
     seal = GitlinkSeal.take(_worktree(tmp_path))
     seal.quarantine()
-    assert not (tmp_path / ".git").exists()
-    assert (tmp_path / ".git.vibey-quarantine").exists()
+    assert not os.path.lexists(tmp_path / ".git")
+    assert sorted(p.name for p in tmp_path.iterdir()) == []  # no sidecar for a guest to occupy
     assert seal.restore() is True
     assert (tmp_path / ".git").read_bytes() == LINK
-    assert not (tmp_path / ".git.vibey-quarantine").exists()
 
 
-def test_quarantine_moves_a_planted_link_aside_without_following_it(tmp_path: Path) -> None:
+def test_quarantine_removes_a_planted_link_without_following_it(tmp_path: Path) -> None:
+    seal = GitlinkSeal.take(_worktree(tmp_path))
+    target = tmp_path / "elsewhere"
+    target.write_text("keep")
+    (tmp_path / ".git").unlink()
+    os.symlink(target, tmp_path / ".git")
+    seal.quarantine()
+    assert not os.path.lexists(tmp_path / ".git") and target.read_text() == "keep"
+
+
+def test_quarantine_removes_a_planted_directory(tmp_path: Path) -> None:
     seal = GitlinkSeal.take(_worktree(tmp_path))
     (tmp_path / ".git").unlink()
-    os.symlink(tmp_path / "elsewhere", tmp_path / ".git")
+    (tmp_path / ".git").mkdir()
+    (tmp_path / ".git" / "hook").write_text("x")
     seal.quarantine()
     assert not os.path.lexists(tmp_path / ".git")
-    seal.restore()
-    assert (tmp_path / ".git").read_bytes() == LINK
 
 
 def test_quarantining_a_missing_gitlink_is_a_no_op(tmp_path: Path) -> None:
     seal = GitlinkSeal.take(_worktree(tmp_path))
     (tmp_path / ".git").unlink()
     seal.quarantine()
-    assert not os.path.lexists(tmp_path / ".git.vibey-quarantine")
+    assert not os.path.lexists(tmp_path / ".git")

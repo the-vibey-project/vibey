@@ -128,7 +128,7 @@ class VmEngineLauncher:
             # Host git then finds no repository here, whoever swallows the error below.
             seal.quarantine()
             raise VmRuntimeError(
-                f"{name} is not confirmed deleted: {seal.path} was moved aside, so git fails in "
+                f"{name} is not confirmed deleted: {seal.path} was removed, so git fails in "
                 f"that worktree until `limactl delete --force {name}` has succeeded and the run "
                 "is stopped again"
             )
