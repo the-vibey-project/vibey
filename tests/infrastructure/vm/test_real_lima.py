@@ -1,3 +1,4 @@
+# Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """The one test that needs a hypervisor. It is skipped unless Lima is installed *and* the
 operator opts in, so a green run of the suite says nothing about a real VM: see SECURITY.md."""
 
