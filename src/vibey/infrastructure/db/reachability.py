@@ -10,6 +10,7 @@ Declared by `interfaces/reachability_interface.py` (ADR-0016).
 """
 
 import asyncio
+from urllib.parse import parse_qsl, unquote, urlsplit
 
 import asyncpg
 
@@ -21,8 +22,35 @@ class PostgresReachability:
         try:
             asyncio.run(self._connect(dsn, timeout))
         except Exception as exc:  # noqa: BLE001 - any failure to connect is the answer
-            return f"{type(exc).__name__}: {str(exc).replace(dsn, '<dsn>')}".rstrip(": ")
+            return f"{type(exc).__name__}: {self._redact(str(exc), dsn)}".rstrip(": ")
         return None
+
+    @staticmethod
+    def _redact(message: str, dsn: str) -> str:
+        """`message` with the DSN, and each secret in it taken on its own, replaced.
+
+        A driver may quote just the password, or the password percent-decoded, rather than the
+        whole address, so each is replaced wherever it stands: the userinfo password, and the
+        value of any query parameter whose name mentions a password or a key."""
+        secrets: set[str] = set()
+        try:
+            parts = urlsplit(dsn)
+            candidates = [
+                parts.password or "",
+                *(
+                    value
+                    for name, value in parse_qsl(parts.query)
+                    if "pass" in name.lower() or "key" in name.lower()
+                ),
+            ]
+        except ValueError:  # an address that will not parse has no secrets to find in it
+            candidates = []
+        for candidate in candidates:
+            secrets.update({candidate, unquote(candidate)})
+        redacted = message.replace(dsn, "<dsn>")
+        for secret in sorted(filter(None, secrets), key=len, reverse=True):
+            redacted = redacted.replace(secret, "<secret>")
+        return redacted
 
     @staticmethod
     async def _connect(dsn: str, timeout: float) -> None:
