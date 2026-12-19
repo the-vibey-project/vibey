@@ -567,3 +567,30 @@ def test_environment_only_config_reads_switches_from_the_given_environ() -> None
 
 def test_resolver_satisfies_its_interface() -> None:
     assert isinstance(StartupConfigResolver(environ={}), StartupConfigResolverInterface)
+
+
+def test_isolation_is_a_runtime_table_the_worker_reads_off_the_record(tmp_path: Path) -> None:
+    """`vibey new` copies `[isolation]`, so the worker (`ContainerIsolation.from_config`) can
+    read it off the project record; without the key the table was dropped and container
+    isolation could never be on."""
+    from vibey.infrastructure.container.isolation import ContainerIsolation
+
+    config_path = tmp_path / "vibey.toml"
+    config_path.write_text(
+        '[isolation]\nlevel = "container"\nimage = "job:1"\ngate_image = "py:3"\n'
+        'egress = ["api.anthropic.com"]\n'
+    )
+
+    assert "isolation" in RUNTIME_CONFIG_KEYS
+    stored = load_runtime_config_from_path(config_path)
+    assert stored["isolation"]["image"] == "job:1"
+    assert ContainerIsolation.from_config(stored)._launcher is not None
+
+
+def test_a_container_level_without_its_images_is_refused_when_the_project_is_created(
+    tmp_path: Path,
+) -> None:
+    config_path = tmp_path / "vibey.toml"
+    config_path.write_text('[isolation]\nlevel = "container"\n')
+    with pytest.raises(ConfigError, match="isolation.image"):
+        load_runtime_config_from_path(config_path)

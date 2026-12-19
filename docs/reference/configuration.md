@@ -567,6 +567,12 @@ is read off the project record, which `vibey new` copies from `[isolation]`, so 
 for projects created after this change; `vm` is schema-valid and has no runtime, and the worker
 refuses to start a project that asks for it.
 
+The runtime is `docker`, or `podman` when that is the only one on `PATH`. On a clean exit or
+Ctrl-C the worker removes every run container it started and its own gate (each worker process
+has its own gate, on an `--internal` network shared by workers with the same allow-list). A
+worker that is killed outright cannot: its containers carry the labels `vibey-run` and
+`vibey-egress-gate`, so `docker ps --filter label=vibey-run` finds what was left.
+
 What it does **not** cover: the `--version` and `doctor` preflight probes still run on the host;
 an engine that authenticates from a file in `$HOME` (a CLI login) finds none in the container, so
 give it an API key through `[engine_environment]`; and a hub address on the host's loopback is not
