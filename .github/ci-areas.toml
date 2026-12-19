@@ -40,12 +40,6 @@ paths = ["src/vibey_tools/**", "src/vibey_runners/**"]
 # `pip install -e src/vibey_tools/gh && vibey-gh advisory-check`.
 paths = ["clients/vscode/**", "packages/vibey-core/**", "src/vibey_tools/gh/**"]
 
-[areas.app]
-paths = ["clients/app/**", "packages/vibey-core/**", "src/vibey_tools/gh/**"]
-
-[areas.krypton_app]
-paths = ["clients/krypton-app/**"]
-
 [areas.deploy]
 paths = ["deploy/**"]
 
@@ -136,8 +130,6 @@ docs = ["docs"]
 image = ["python", "tools", "deploy"]
 cluster-smoke = ["python", "tools", "deploy"]
 chart = ["python", "tools", "deploy"]
-krypton-app = ["krypton_app"]
-vibey-core = ["vscode", "app"]
-app = ["vscode", "app"]
+vibey-core = ["vscode"]
 vscode-extension-ubuntu = ["vscode"]
 vscode-extension-macos = ["vscode"]

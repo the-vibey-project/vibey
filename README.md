@@ -177,7 +177,7 @@ workspace members (ADR-0021).
 ## Contents
 
 - [What problem this solves](#what-problem-this-solves)
-- [Krypton client interfaces](#krypton-client-interfaces)
+- [How you drive vibey](#how-you-drive-vibey)
 - [Install](#install)
 - [Quickstart](#quickstart)
 - [Drive vibey from another LLM](#drive-vibey-from-another-llm)
@@ -226,20 +226,16 @@ in one vendor's chat session.
 | Env prefix | `VIBEY_` |
 | Done marker | Each loop's own marker: `CLAUDELOOP_TASK_FULLY_COMPLETE`, `CODEXLOOP_TASK_FULLY_COMPLETE`, and the local runner's `QWENLOOP_TASK_FULLY_COMPLETE` |
 
-## Krypton client interfaces
+## How you drive vibey
 
-Krypton is the client family for vibey: one interface across phones, the browser, desktop
-workstations and code editors. The apps reach vibey through the hub (`vibey serve`, on
-`http://127.0.0.1:8765/` by default); the VS Code extension can also drive vibey and a local
-model on your own computer.
-
-### Mobile & Web (`clients/app`)
-
-Built with React Native and Expo for iOS, Android, and Web:
-
-| Frontier Chat | Add to Session Modal | Usage & Limits | Settings & Themes |
-| :---: | :---: | :---: | :---: |
-| <img src="screenshots/01-mobile-chat.png" width="180" alt="Mobile Chat" /> | <img src="screenshots/02-mobile-add-session.png" width="180" alt="Add to session" /> | <img src="screenshots/03-mobile-usage.png" width="180" alt="Usage Telemetry" /> | <img src="screenshots/04-mobile-settings.png" width="180" alt="Settings Screen" /> |
+vibey is driven from the editor or chat assistant you already use. `vibey acp` is an ACP agent
+for editors such as Zed, and `vibey mcp` is an MCP server for Claude Code, Claude Desktop, Codex,
+Cursor, VS Code and Gemini CLI; `vibey connect` writes the registration for any of them
+([ADR-0100](docs/architecture/decisions/0100-host-driven-mcp-interface-and-chat-first-surfaces.md),
+[ADR-0101](docs/architecture/decisions/0101-the-acp-agent-and-self-installing-services.md),
+ADR-0108). The krypton desktop,
+phone and web apps are retired; the VS Code extension below is the last of them, and it is
+retired in a later change.
 
 ### VS Code Extension (`clients/vscode`)
 
@@ -261,21 +257,20 @@ and whether it is signed are on [the downloads page](docs/guides/downloads.md).
 
 | What you want | How |
 |---|---|
-| vibey, set up for a first project | The `--full` command at the top of this page. Add `--with-krypton` for the `krypton` browser launcher. |
+| vibey, set up for a first project | The `--full` command at the top of this page. |
 | Your AI chat or editor driving vibey | `vibey connect --client claude_code --yes` in the folder you work in ([Drive vibey from another LLM](#drive-vibey-from-another-llm)). |
-| krypton for VS Code, the phone and web apps | From [GitHub Releases](https://github.com/the-vibey-project/vibey/releases); see [the krypton apps, platform by platform](docs/guides/install.md#the-krypton-apps-platform-by-platform). |
-| Remove the krypton apps | `curl -fsSL https://raw.githubusercontent.com/the-vibey-project/vibey/main/scripts/uninstall-krypton.sh \| sh -s -- --yes` (it never touches `vibey-engine`). |
+| krypton for VS Code | From [GitHub Releases](https://github.com/the-vibey-project/vibey/releases) (retired in a later change; see ADR-0108). |
+| Remove an earlier krypton install | `curl -fsSL https://raw.githubusercontent.com/the-vibey-project/vibey/main/scripts/uninstall-krypton.sh \| sh -s -- --yes` (it never touches `vibey-engine`). |
 
 **What you need.** macOS or Linux (Windows is not supported) and **PostgreSQL 14 or newer**; the
 install script fetches `uv` and Python 3.12 itself. Every database-backed command reads its
 connection string from `VIBEY_PG_URL` and never guesses one. Memory, disk, GPU, network and each
-krypton client's needs are on the [system requirements](docs/reference/system-requirements.md)
+the VS Code extension's needs are on the [system requirements](docs/reference/system-requirements.md)
 page, re-measured every week; for a local model, memory is the binding constraint.
 
 **One install is the whole family.** The `vibey-engine` package puts `vibey`, the four runner
 commands and the family's tools on your `PATH` together
-([ADR-0037](docs/architecture/decisions/0037-one-distribution-one-version.md)); the apps ship separately as
-`krypton-app` ([ADR-0069](docs/architecture/decisions/0069-two-packages-vibey-engine-and-krypton-app.md)).
+([ADR-0037](docs/architecture/decisions/0037-one-distribution-one-version.md)).
 Each paid engine still needs its own vendor CLI and credentials, which `vibey doctor` checks.
 
 ### Set it up by hand
@@ -404,8 +399,8 @@ Every command, subcommand, flag and default is in the [CLI reference](docs/refer
 `vibey explain <code>` explains any error code. The ones you meet first: `vibey doctor` (what is
 missing), `vibey new` (start a project), `vibey worker` (do the work), `vibey gates` and
 `vibey answer` (what waits on you, and your answer to it), `vibey projects`, `vibey status` and
-`vibey watch` (where things stand), and `vibey hub start` (the hub every krypton app and connected
-LLM reaches). `vibey -v` prints the versions; verbose output is `-d`.
+`vibey watch` (where things stand), and `vibey hub start` (the hub every connected
+LLM and editor reaches). `vibey -v` prints the version; verbose output is `-d`.
 
 ## Configuration
 
@@ -478,7 +473,7 @@ defect back to the appropriate delivery phase.
 ## How it fits together
 
 ```
-  you ──► vibey CLI · krypton apps and the VS Code extension (through the hub)
+  you ──► vibey CLI · your editor or chat assistant over ACP/MCP (through the hub)
             │ answers to gates               ▲ questions, reviews, budget parks
             ▼                                │
   ┌─────────────────────── vibey conductor ───────────────────────┐
@@ -624,7 +619,7 @@ welcome on [Discord](https://discord.gg/Qvu8aYnVS) and in
 | [Local models on Ollama](docs/guides/local-models-ollama.md) | The local engines, the two sovereign model builds, research, and running unattended |
 | [CLI reference](docs/reference/cli.md) | Every command, subcommand, flag, and default |
 | [Configuration reference](docs/reference/configuration.md) | The full `vibey.toml` schema, with defaults and an example file |
-| [Hub API](docs/reference/hub-api.md) | The HTTP API every krypton client and agent reaches |
+| [Hub API](docs/reference/hub-api.md) | The HTTP API every editor, assistant and agent reaches |
 | [Error codes](docs/reference/errors.md) | Every error code, its cause and what to do; `vibey explain <code>` prints the same |
 | [System requirements](docs/reference/system-requirements.md) | Hardware, software, network and per-client requirements, re-measured weekly, with what is measured, derived or stale |
 | [How far vibey is from full autonomy](docs/reference/autonomy.md) | The delivery loop's stages, each measured weekly from the forge, the review canary, the code and the local queue, with what would close each gap |

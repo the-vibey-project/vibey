@@ -32,7 +32,6 @@ python_downloads = "automatic"
 footprint_python = "3.12"
 # The distributions built from this checkout and measured cold (fresh uv cache).
 engine_project = "."
-krypton_project = "clients/krypton-app"
 # Extras measured as their own install targets beside the base engine.
 engine_extras = ["hub"]
 install_timeout_s = 900
@@ -86,9 +85,8 @@ poll_s = 30
 busy_command = ""
 
 [minimum_specs.processes]
-# The hub and launcher are started on these loopback ports, idle for `idle_s`, and sampled.
+# The hub is started on these loopback ports, idle for `idle_s`, and sampled.
 serve_port = 18775
-krypton_port = 18776
 idle_s = 20
 startup_timeout_s = 90
 command_timeout_s = 300
@@ -96,7 +94,6 @@ command_timeout_s = 300
 [minimum_specs.declared]
 # Where the client floors are declared; the probe reads them, it never restates them.
 vscode_manifest = "clients/vscode/package.json"
-app_manifest = "clients/app/package.json"
 engine_pyproject = "pyproject.toml"
 # The Node version the repository pins for development: the clients' recommended Node.
 node_version_file = ".node-version"
@@ -166,7 +163,7 @@ package_timeout_s = 1800
 # Fetches uv into the container; the measurement then runs on the distribution's python3.
 uv_install = "curl -LsSf https://astral.sh/uv/install.sh | env UV_INSTALL_DIR=/usr/local/bin UV_NO_MODIFY_PATH=1 sh"
 # The install targets measured per cell (the hub extra adds little over the base engine).
-install_targets = ["vibey-engine", "krypton-app"]
+install_targets = ["vibey-engine"]
 # Ollama's Linux bundle is the same for every distribution on an architecture, so it is
 # measured once per architecture, by this distribution's cell, on the host (not in the
 # container): its download (HTTP Content-Length) and its unpacked size (bytes out of the

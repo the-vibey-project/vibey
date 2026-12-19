@@ -88,26 +88,6 @@ basis = "measured"
 timeout_minutes = 10
 basis = "measured"
 
-[jobs."krypton-app.yml.build"]
-# n=20 p90=0.35 max=0.38, "Build". 2 x p90 = 0.7; rule 15. Runs the test suite and builds the wheel and sdist: floor 15.
-timeout_minutes = 15
-basis = "measured"
-
-[jobs."krypton-app.yml.testpypi"]
-# n=8 p90=0.57 max=0.57, "Publish to TestPyPI". 2 x p90 = 1.1; rule 10.
-timeout_minutes = 10
-basis = "measured"
-
-[jobs."krypton-app.yml.verify-testpypi"]
-# n=8 p90=0.97 max=0.97, "Verify the TestPyPI artifact". 2 x p90 = 1.9; rule 10. Designed worst case: 20 polls x 30 s = 10 minutes waiting for the index, plus the install; the limit clears that, not just the sample.
-timeout_minutes = 20
-basis = "measured"
-
-[jobs."krypton-app.yml.pypi"]
-# n=3 p90=0.4 max=0.4, "Publish to PyPI". 2 x p90 = 0.8; rule 10.
-timeout_minutes = 10
-basis = "measured"
-
 [jobs."minimum-specs.yml.plan"]
 # n=5 p90=0.23 max=0.23, "Plan the measurement". 2 x p90 = 0.5; rule 10.
 timeout_minutes = 10

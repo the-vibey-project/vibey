@@ -18,11 +18,9 @@ ENGINE="${VIBEY_ENGINE_PACKAGE:-vibey-engine}"
 # The engine's extras, comma-separated; `hub` carries what `vibey serve`, `vibey hub` and the
 # hub `vibey mcp` starts need (FastAPI, uvicorn). Set it empty for the bare engine.
 EXTRAS="${VIBEY_ENGINE_EXTRAS-hub}"
-APPS="${VIBEY_APPS_PACKAGE:-krypton-app}"
 UV_INSTALLER="${VIBEY_UV_INSTALLER:-https://astral.sh/uv/install.sh}"
 # Ollama's own installer, for Linux (on macOS Ollama comes from Homebrew).
 OLLAMA_INSTALLER="${VIBEY_OLLAMA_INSTALLER:-https://ollama.com/install.sh}"
-UNINSTALLER="${VIBEY_KRYPTON_UNINSTALLER:-https://raw.githubusercontent.com/the-vibey-project/vibey/main/scripts/uninstall-krypton.sh}"
 # --full: each setup step has its own switch (0 skips it), so none is forced on anyone.
 FULL_POSTGRES="${VIBEY_FULL_POSTGRES:-1}"
 FULL_DATABASE="${VIBEY_FULL_DATABASE:-1}"
@@ -40,7 +38,6 @@ usage() {
 Install vibey, reinstall it, or copy the whole codebase. Safe to run again.
 
   sh scripts/install.sh                      # install or upgrade vibey-engine
-  sh scripts/install.sh --with-krypton       # ... and the krypton apps
   sh scripts/install.sh --from-source DIR    # copy the codebase into DIR and build it
   sh scripts/install.sh --full               # ... then run vibey's own setup commands
 
@@ -72,12 +69,13 @@ is safe to repeat too. It ends by running vibey doctor, which lists what still n
 USAGE
 }
 
-WITH_KRYPTON=0
 FULL=0
 SOURCE_DIR=""
 while [ $# -gt 0 ]; do
   case "$1" in
-    --with-krypton) WITH_KRYPTON=1 ;;
+    --with-krypton)
+      echo "install: --with-krypton is retired (ADR-0108): vibey is driven from your editor or chat assistant over ACP; run 'vibey connect' after installing." >&2
+      exit 2 ;;
     --full) FULL=1 ;;
     --from-source)
       [ $# -ge 2 ] || { echo "install: --from-source needs a directory" >&2; exit 2; }
@@ -159,14 +157,9 @@ if [ -n "$SOURCE_DIR" ]; then
   (cd "$SOURCE_DIR" && uv sync --extra dev)
   say "Installing the commands from that copy..."
   uv tool install --reinstall --editable "${SOURCE_DIR}${EXTRAS:+[${EXTRAS}]}"
-  [ "$WITH_KRYPTON" -eq 1 ] && uv tool install --reinstall --editable "${SOURCE_DIR}/clients/krypton-app"
 else
   say "Installing ${ENGINE_SPEC} (a reinstall if it is already here)..."
   uv tool install --reinstall "$ENGINE_SPEC"
-  if [ "$WITH_KRYPTON" -eq 1 ]; then
-    say "Installing ${APPS}..."
-    uv tool install --reinstall "$APPS"
-  fi
 fi
 
 # uv puts the commands in its tool bin directory, which is not on PATH when uv was already
@@ -276,7 +269,4 @@ if [ -n "$PATH_LINE" ]; then
 fi
 if [ -n "$LATER" ]; then
   say "Still yours to do:${LATER}"
-fi
-if [ "$WITH_KRYPTON" -eq 1 ]; then
-  say "To remove the krypton apps later: uv tool uninstall ${APPS} (or every krypton interface: curl -fsSL ${UNINSTALLER} | sh)"
 fi

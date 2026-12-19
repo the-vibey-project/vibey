@@ -3,16 +3,16 @@
 > [!IMPORTANT]
 > **Work in progress — not a final product:** `vibey` is an active work in progress and not yet a final product. Requirements and performance characteristics continue to evolve. Folks will be notified on the [Discord server](https://discord.gg/Qvu8aYnVS) once the product is finally done.
 >
-> **Bottom Line Up Front (BLUF) — Ready to install vibey and every krypton interface?**
+> **Bottom Line Up Front (BLUF) — Ready to install vibey?**
 >
-> - **One-line install (`vibey` engine + `krypton` browser launcher on macOS & Linux):**
+> - **One-line install (`vibey` engine, with the hub, on macOS & Linux):**
 >   ```bash
->   curl -fsSL https://raw.githubusercontent.com/the-vibey-project/vibey/main/scripts/install.sh | sh -s -- --with-krypton
+>   curl -fsSL https://raw.githubusercontent.com/the-vibey-project/vibey/main/scripts/install.sh | sh
 >   vibey connect --yes   # plug vibey into Claude Code, Codex, Cursor, VS Code, Claude Desktop & Gemini CLI
 >   ```
-> - **Every krypton client (Desktop `.dmg` for macOS Apple silicon, Flatpak & Ubuntu `.tar.gz` for Linux, VS Code `.vsix` & Open VSX extension, Web app bundle, and Android `.apk` & iOS `.ipa` mobile apps):** Follow the step-by-step beginner instructions in [Install, copy, reinstall, uninstall](../guides/install.md) and [Downloads](../guides/downloads.md).
+> - **The VS Code extension (`.vsix` & Open VSX):** Follow the step-by-step beginner instructions in [Install, copy, reinstall, uninstall](../guides/install.md) and [Downloads](../guides/downloads.md).
 
-What a machine needs to run vibey and its krypton clients, and how each figure is known.
+What a machine needs to run vibey and its VS Code extension, and how each figure is known.
 The tables on this page are **generated**: `scripts/minimum_specs.py` writes them from the
 committed evidence record,
 [`docs/architecture/evidence/minimum-specs.json`](https://github.com/the-vibey-project/vibey/blob/develop/docs/architecture/evidence/minimum-specs.json),
@@ -84,7 +84,7 @@ recommended size is sized for the model's maximum, plus room for other applicati
 | CPU only (no GPU) | DESIGN call 373 s (fits: yes); worst BUILD turn 4,814 s (fits: no) | use a GPU; CPU only measured 4.2 tok/s generation, 7.1 tok/s prompt | derived; measured |
 | Free disk | 20 GB (stale since 2026-09-30: derived from stale input(s): disk.minimum_need_gb) (needs 17.3 GB (stale since 2026-09-30: derived from stale input(s): disk.ollama_app_bytes)) | 50 GB (stale since 2026-09-30: derived from stale input(s): disk.recommended_need_gb) (needs 44.7 GB (stale since 2026-09-30: derived from stale input(s): disk.minimum_need_gb)) | derived, stale |
 | PostgreSQL memory | summed RSS peak 57.5 MiB (default shared_buffers suffices) | - | measured |
-| vibey processes | CLI 76.5 MiB; worker 76.6 MiB; hub idle 106 MiB | krypton launcher + hub idle 127 MiB | measured |
+| vibey processes | CLI 76.5 MiB; worker 76.6 MiB; hub idle 106 MiB | - | measured |
 <!-- END GENERATED specs:hardware -->
 
 What the rows mean in practice:
@@ -141,8 +141,8 @@ What the rows mean in practice:
 
 | Requirement | Minimum | Recommended | Basis |
 |---|---|---|---|
-| Install download, vibey-engine | 161.2 MB | with [hub] 162.8 MB; krypton-app 162.8 MB | measured |
-| Installed size, vibey-engine | 439.1 MB | krypton-app 446.6 MB | measured |
+| Install download, vibey-engine | 161.2 MB | with [hub] 162.8 MB | measured |
+| Installed size, vibey-engine | 439.1 MB | with [hub] 446.6 MB | measured |
 | Model download, gpt-oss:20b | 13.79 GB | qwen3:14b 9.28 GB (opt-in) | measured |
 | First install on the wire | 13.96 GB | - | derived |
 | Internet at runtime (sovereign path) | none | - | measured |
@@ -150,7 +150,7 @@ What the rows mean in practice:
 
 Bandwidth matters once, at install time, and the model is almost all of it. At runtime the
 sovereign path uses loopback only: PostgreSQL on 5432 and Ollama on 11434, plus the hub on
-8765 when a krypton client connects. No telemetry, analytics, update check or version check
+8765 when a client connects. No telemetry, analytics, update check or version check
 is made at runtime. The engine SDKs for the paid engines ship in the base package, so a
 sovereign-only install downloads them too.
 
@@ -163,14 +163,13 @@ From the network pass of 2026-09-29. *Observed* means seen on the wire or by the
 
 | Host | Port | Purpose | Needed for | Observed / code |
 |---|---|---|---|---|
-| `pypi.org` | 443 | Package index | Installing vibey-engine and krypton-app | observed |
+| `pypi.org` | 443 | Package index | Installing vibey-engine | observed |
 | `files.pythonhosted.org` | 443 | Wheels | Same | observed |
 | `releases.astral.sh` | 443 | uv-managed CPython | Only when no Python 3.12 or newer is present | observed |
 | `registry.ollama.ai` | 443 | Model manifests, redirects to the blob store | `ollama pull gpt-oss:20b` (and `qwen3:14b`) | observed |
 | Cloudflare R2 (`*.r2.cloudflarestorage.com`) | 443 | Model blob bytes | Same | observed |
-| `registry.npmjs.org` | 443 | npm tarballs | Building the VS Code extension or the React Native app from source | observed |
+| `registry.npmjs.org` | 443 | npm tarballs | Building the VS Code extension from source | observed |
 | `huggingface.co` | 443 | GGUF weights | Only `gptossloop/qwenloop model install` (llama-server backend) | code |
-| `gitlab.gnome.org`, Flathub | 443 | json-glib wrap, GNOME runtime | Building the GTK desktop client | code |
 
 **Runtime, sovereign default path**
 
@@ -178,7 +177,7 @@ From the network pass of 2026-09-29. *Observed* means seen on the wire or by the
 |---|---|---|---|---|
 | `localhost` or a unix socket | 5432 | PostgreSQL: queue, ledger, LISTEN/NOTIFY | Every database command | observed |
 | `127.0.0.1` | 11434 | Ollama `/api/chat` (conductor) and `/v1/*` (gptossloop) | Sovereign DESIGN, DECOMPOSE and BUILD | observed |
-| `127.0.0.1` | 8765 | The hub, `vibey serve` | krypton clients | observed |
+| `127.0.0.1` | 8765 | The hub, `vibey serve` | Hub clients (the VS Code extension, ACP, MCP) | observed |
 
 **Runtime, optional features**
 
@@ -197,50 +196,26 @@ From the network pass of 2026-09-29. *Observed* means seen on the wire or by the
 With every outbound connection dead and only local PostgreSQL and Ollama up, these all
 worked: `vibey --version`, `migrate`, `doctor`, `new`, `work` on the sovereign gptossloop
 provider (against a model-free stub), `answer`, `worker --once`, `status`, `projects`,
-`gates`, `engines`, `cost`, `budget`, `serve`, `hub pair`, and the `krypton` launcher.
+`gates`, `engines`, `cost`, `budget`, `serve`, and `hub pair`.
 What needs the internet: installing packages, pulling models, the paid engines, the
 triaged-delivery bridge, webhooks, `--azure az`, the operator and the opt-in integrations.
 
-## krypton clients
+## Clients
 
 <!-- BEGIN GENERATED specs:clients — regenerated by scripts/minimum_specs.py -->
 *Measured on GitHub-hosted ubuntu-24.04-arm; figures dated 2026-10-26 (UTC). Source: [`docs/architecture/evidence/minimum-specs.json`](https://github.com/the-vibey-project/vibey/blob/develop/docs/architecture/evidence/minimum-specs.json), regenerated by `scripts/minimum_specs.py`; do not edit inside these markers.*
 
 | Requirement | Minimum | Recommended | Basis |
 |---|---|---|---|
-| krypton-app (launcher) | Python 3.12; pulls vibey-engine[hub] | - | derived |
+| Hub (ACP, MCP and the VS Code extension connect to it) | vibey-engine[hub] on Python 3.12; `vibey serve` | hub idle 106 MiB | derived; measured |
 | VS Code extension | VS Code ^1.90.0; Node >=20 to build | Node 24 | declared |
-| React Native app (mobile, web) | Node >=20.19.4 | Node 24 | declared |
 <!-- END GENERATED specs:clients -->
 
-- **krypton-app** (the `krypton` launcher) starts `vibey serve`, so it has vibey's own
-  requirements and depends on `vibey-engine[hub]`. It needs PostgreSQL and `VIBEY_PG_URL`
-  like vibey does.
 - **The VS Code extension** runs inside VS Code 1.90 or newer. Building it from source needs
   Node and npm. It talks to the hub only when `vibey.hubUrl` is set; otherwise it polls
   Ollama on loopback every 30 s, about 0.8 KB per refresh. It is published to Open VSX as
   `the-vibey-project.krypton` (0.2.0, first published with 3.3.0), and every release attaches
   its `.vsix`.
-- **The React Native app** (mobile and web) needs Node to build. The release builds the
-  Android package with Gradle and Java 17 on Ubuntu, and the iOS package with EAS on a
-  macOS runner with Xcode (`scripts/release_binaries.toml`). The iOS package of the
-  release-binaries dry run 36976031188 (`krypton-ios-0.1.0.ipa`) declares iOS 16.4 as its
-  minimum (`MinimumOSVersion`) and is signed for the App Store, so it reaches a phone
-  through TestFlight or the App Store; no device install has been recorded.
-- **The desktop client** is C17 on GTK 4 and libadwaita, built with meson. The core builds
-  without the GUI libraries. `libsoup-3.0` (hub transport) and Avahi or `dns_sd` (discovery)
-  are optional. Without discovery, you pair by typing the address and code.
-  - **On Linux**, the release's tarball needs the distribution's GTK 4, libadwaita,
-    libsoup 3, json-glib and Avahi; the Flatpak needs only Flatpak and fetches the GNOME
-    runtime from Flathub, which carries no Avahi, so it cannot discover hubs by itself.
-  - **On macOS**, from 3.4.0, the release's `.dmg` holds a self-contained `krypton.app` for
-    Apple silicon that carries its own GTK 4 runtime, so it needs no Homebrew. It runs on
-    macOS 15 Sequoia or newer: the app built by the dry run 36976031188 declares
-    `LSMinimumSystemVersion` 15.0, the macOS of the runner it is built on. It discovers hubs
-    over Bonjour (`dns_sd`) and asks once for local-network permission. It is ad-hoc signed
-    and not notarised until the Developer ID secrets are set, so the first launch needs a
-    confirmation ([Downloads](../guides/downloads.md)). Intel Macs are not supported:
-    Homebrew no longer bottles the GTK 4 stack for them.
 
 ## Linux: Ubuntu, Arch and Fedora on x86_64 and arm64
 
@@ -249,24 +224,23 @@ is one cell, and each cell is measured inside that distribution's own container 
 `python scripts/minimum_specs.py cell --distro <d> --arch <a>`. The distributions, the
 architectures, the images, the package sets and where each distribution's support is
 claimed are all declared in `[minimum_specs.linux]` in `scripts/minimum_specs.toml`, not
-in this page or the workflow: today Ubuntu 24.04 LTS and Arch Linux (the CI `desktop`
-job builds on both), Ubuntu 26.04 LTS (planned, #1116) and Fedora (named by the
+in this page or the workflow: today Ubuntu 24.04 LTS and Arch Linux (declared; no CI job
+proves them since ADR-0108), Ubuntu 26.04 LTS (planned, #1116) and Fedora (named by the
 operator; a COPR channel is in ADR-0019), each on x86_64 and arm64.
 
 What a cell measures:
 
-- **The floors the distribution offers.** The repository version of the kernel, Python,
-  PostgreSQL and the desktop client's libraries, read from package metadata without
+- **The floors the distribution offers.** The repository version of the kernel, Python
+  and PostgreSQL, read from package metadata without
   installing them, and the glibc of the image. Each is compared with the floor vibey
   declares: PostgreSQL against the major version vibey checks on connect, Python against
   the oldest interpreter the engine runs on (if the distribution's is older, uv fetches
-  one), glibc against the newest glibc any installed wheel's `manylinux` tag requires,
-  and the libraries against `clients/desktop/meson.build`.
+  one), glibc against the newest glibc any installed wheel's `manylinux` tag requires.
 - **The closures.** What each package set adds to the pristine image, sized by the
   package manager's own installed-size records: the base vibey needs (Python, git,
-  certificates, and curl to fetch uv), PostgreSQL's server, and the desktop client's
-  GTK 4 runtime. Recommended and weak dependencies are left out.
-- **A cold install** of `vibey-engine` and `krypton-app` with uv, from wheels built once
+  certificates, and curl to fetch uv), and PostgreSQL's server.
+  Recommended and weak dependencies are left out.
+- **A cold install** of `vibey-engine` with uv, from wheels built once
   on the host, with its venv, cache and download sizes.
 
 In CI (`.github/workflows/minimum-specs.yml`) every cell runs on a native GitHub-hosted
@@ -423,18 +397,13 @@ Ledger growth: append-only, so the disk it needs is the integral of its rate
 | `linux.arch.aarch64.disk.minimum_gb` | skipped | - | missing input(s): linux.arch.aarch64.disk.minimum_need_gb |
 | `linux.arch.aarch64.disk.minimum_need_gb` | skipped | - | missing input(s): linux.arch.aarch64.pkg.base.bytes, linux.arch.aarch64.pkg.postgres.bytes, linux.arch.aarch64.install.vibey-engine.venv_bytes, linux.arch.aarch64.install.vibey-engine.uv_cache_bytes |
 | `linux.arch.aarch64.disk.recommended_gb` | skipped | - | missing input(s): linux.arch.aarch64.disk.recommended_need_gb |
-| `linux.arch.aarch64.disk.recommended_need_gb` | skipped | - | missing input(s): linux.arch.aarch64.disk.minimum_need_gb, linux.arch.aarch64.install.krypton-app.venv_bytes |
+| `linux.arch.aarch64.disk.recommended_need_gb` | skipped | - | missing input(s): linux.arch.aarch64.disk.minimum_need_gb |
 | `linux.arch.aarch64.disk.with_ledger_gb` | skipped | - | missing input(s): linux.arch.aarch64.disk.minimum_need_gb |
 | `linux.arch.aarch64.floor.glibc` | skipped | - | missing input(s): linux.arch.aarch64.glibc, linux.arch.aarch64.install.glibc_floor |
 | `linux.arch.aarch64.floor.postgres` | skipped | - | missing input(s): linux.arch.aarch64.packaged.postgres |
 | `linux.arch.aarch64.floor.python` | skipped | - | missing input(s): linux.arch.aarch64.packaged.python |
 | `linux.arch.aarch64.glibc` | skipped | - | no official Arch Linux image for arm64: archlinux:latest is amd64 only, and Arch Linux ARM is a separate project, not Arch |
 | `linux.arch.aarch64.install.glibc_floor` | skipped | - | no official Arch Linux image for arm64: archlinux:latest is amd64 only, and Arch Linux ARM is a separate project, not Arch |
-| `linux.arch.aarch64.install.krypton-app.cold_s` | skipped | - | no official Arch Linux image for arm64: archlinux:latest is amd64 only, and Arch Linux ARM is a separate project, not Arch |
-| `linux.arch.aarch64.install.krypton-app.download_bytes` | skipped | - | no official Arch Linux image for arm64: archlinux:latest is amd64 only, and Arch Linux ARM is a separate project, not Arch |
-| `linux.arch.aarch64.install.krypton-app.packages` | skipped | - | no official Arch Linux image for arm64: archlinux:latest is amd64 only, and Arch Linux ARM is a separate project, not Arch |
-| `linux.arch.aarch64.install.krypton-app.uv_cache_bytes` | skipped | - | no official Arch Linux image for arm64: archlinux:latest is amd64 only, and Arch Linux ARM is a separate project, not Arch |
-| `linux.arch.aarch64.install.krypton-app.venv_bytes` | skipped | - | no official Arch Linux image for arm64: archlinux:latest is amd64 only, and Arch Linux ARM is a separate project, not Arch |
 | `linux.arch.aarch64.install.vibey-engine.cold_s` | skipped | - | no official Arch Linux image for arm64: archlinux:latest is amd64 only, and Arch Linux ARM is a separate project, not Arch |
 | `linux.arch.aarch64.install.vibey-engine.download_bytes` | skipped | - | no official Arch Linux image for arm64: archlinux:latest is amd64 only, and Arch Linux ARM is a separate project, not Arch |
 | `linux.arch.aarch64.install.vibey-engine.packages` | skipped | - | no official Arch Linux image for arm64: archlinux:latest is amd64 only, and Arch Linux ARM is a separate project, not Arch |
@@ -489,8 +458,7 @@ Ledger growth: append-only, so the disk it needs is the integral of its rate
 - PostgreSQL 14-17 and git older than 2.54: only PostgreSQL 18.4 and git 2.54 ran; the floors are declared.
 - Python 3.12.0-3.12.12: only 3.12.13 ran. Python 3.15 does not install yet (no pydantic-core wheel).
 - pip and pipx install paths: only uv was used.
-- The krypton desktop GUI, the VS Code extension inside VS Code, and the React Native app at runtime; iOS and Android native builds.
-- The desktop client's minimum library versions: only the installed versions were built.
+- The VS Code extension inside VS Code.
 - Paid engines end to end, the RabbitMQ bus, and the opt-in integrations (Azure, the operator, webhooks, SMTP).
 - The LAN hub on a real network interface (mDNS multicast was not observed).
 <!-- END GENERATED specs:not-verified -->

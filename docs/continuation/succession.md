@@ -45,8 +45,8 @@ Produce a succession checklist, each line verified against the repository:
    automation's identity; the Apple and Expo secrets sign the macOS and iOS builds;
    OVSX_PAT publishes the editor extension.
 4. Publishing: PyPI and TestPyPI use trusted publishing (environments `pypi` and
-   `testpypi` in .github/workflows/vibey-engine.yml and krypton-app.yml) — the new steward
-   must be an owner of vibey-engine and krypton-app on both indexes.
+   `testpypi` in .github/workflows/vibey-engine.yml) — the new steward must be an owner of
+   vibey-engine on both indexes (and of the retired krypton-app, until it is yanked).
 5. The self-hosted sovereign runner (docs/runbooks/sovereign-review-runner.md): which lanes
    need it (`grep -lE 'runs-on:.*self-hosted' .github/workflows/*.yml`) and how to register a new one.
 6. The domains and the documentation site: https://the-vibey-project.github.io/vibey/.

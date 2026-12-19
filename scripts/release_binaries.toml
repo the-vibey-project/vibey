@@ -39,7 +39,7 @@ infrastructure_jobs = ["plan", "collect", "attach", "nightly"]
 # waits this long for the GitHub Release to exist before it fails, polling every `poll_s`.
 release_wait_s = 1800
 poll_s = 20
-# The Python distributions are the bytes PyPI serves. krypton-app publishes from its own
+# The Python distributions are the bytes PyPI serves. vibey-engine publishes from its own
 # workflow, which may finish after this one starts: wait this long for the version to show.
 pypi_wait_s = 1800
 pypi_json_url = "https://pypi.org/pypi/{project}/{version}/json"
@@ -57,7 +57,6 @@ paths = [
   "package.json",
   "package-lock.json",
   "scripts/release_binaries.",
-  "scripts/macos_app_bundle.",
 ]
 
 # --------------------------------------------------------------------------- interfaces
@@ -65,23 +64,11 @@ paths = [
 # the version), and what it is in one line. An asset's name carries its interface's own
 # version, so a file name never claims a version its contents do not have.
 
-[release_binaries.uis.app]
-name = "krypton app"
-summary = "The mobile and web app: one Expo / React Native app over the vibey hub (ADR-0068)."
-version_file = "clients/app/app.config.ts"
-version_pattern = "version:\\s*'([^']+)'"
-
 [release_binaries.uis.vscode]
 name = "krypton for VS Code"
 summary = "The VS Code extension (ADR-0059)."
 version_file = "clients/vscode/package.json"
 version_pattern = '"version":\s*"([^"]+)"'
-
-[release_binaries.uis.krypton-app]
-name = "krypton launcher"
-summary = "The `krypton` command (krypton-app): starts the local hub and opens it."
-version_file = "clients/krypton-app/pyproject.toml"
-version_pattern = '(?m)^version = "([^"]+)"$'
 
 [release_binaries.uis.vibey]
 name = "vibey CLI and TUI"
@@ -103,54 +90,6 @@ version_pattern = '(?m)^version = "([^"]+)"$'
 # credential the release says so and keeps one tracking issue open, as a `credential`
 # target does.
 
-# macOS: built on a runner of the architecture, against Homebrew's GTK 4, then bundled with
-# that runtime by scripts/macos_app_bundle.py (its TOML declares what goes in). The runner's
-# macOS sets the oldest macOS the app runs on, because Homebrew's bottles for it are built
-# for it: macos-15 makes it macOS 15, and the app's Info.plist states the exact minimum the
-# bundler read from the libraries. It is ad-hoc signed until the Developer ID credentials
-# exist; then it is signed, notarised and stapled (`signing_credentials`), and until then
-# the release keeps one tracking issue open.
-[[release_binaries.targets]]
-id = "app-web"
-ui = "app"
-builder = "app-web"
-status = "build"
-platform = "Web: any current browser, served as static files"
-runner = "ubuntu-24.04"
-assets = ["krypton-web-{version}.tar.gz"]
-signing = "unsigned"
-install = "mkdir krypton-web && tar -xzf krypton-web-{version}.tar.gz -C krypton-web && python3 -m http.server -d krypton-web"
-note = "The `expo export --platform web` bundle (react-native-web), the same build CI proves bundles: static files any web server can serve."
-
-[[release_binaries.targets]]
-id = "app-android"
-ui = "app"
-builder = "app-android"
-status = "build"
-platform = "Android"
-runner = "ubuntu-24.04"
-assets = ["krypton-android-{version}.apk"]
-signing = "debug-key"
-install = "adb install krypton-android-{version}.apk"
-note = "`expo prebuild` and Gradle `assembleRelease`, signed with the Android debug key because the repository holds no release keystore: for sideloading and testing, not a Play Store build. On the device itself, allow installs from unknown sources and open the file."
-with = { java = "17" }
-
-[[release_binaries.targets]]
-id = "app-ios"
-ui = "app"
-builder = "app-ios"
-status = "credential"
-platform = "iOS"
-runner = "macos-latest"
-assets = ["krypton-ios-{version}.ipa"]
-signing = "apple-app-store"
-credentials = ["EXPO_TOKEN"]
-tracking_key = "release-binaries-ios"
-note = "Built on the runner by EAS (`eas build --local`, the `stable` profile) and signed with the project's Apple Distribution certificate and an App Store provisioning profile, which EAS holds. It is the file App Store Connect takes for TestFlight and the App Store; it does not install on a phone by opening it, and the release workflow does not submit it anywhere."
-# The EAS CLI, pinned, and the eas.json profile a release builds (stable, from main).
-with = { eas_cli = "24.8.0", profile = "stable" }
-needs = "An iOS build that installs on a device must be signed by an Apple Developer Program member. It needs the `EXPO_TOKEN` repository secret, the project registered with EAS (its id is in clients/app/src/core/identities.json, owned by the Expo organisation `the-vibey-project`), and the Apple signing credentials stored in EAS (`npx eas-cli credentials`). EAS keeps the build number (`appVersionSource: \"remote\"` in clients/app/eas.json). An unsigned simulator build would run on nobody's phone, so none is produced."
-
 [[release_binaries.targets]]
 id = "vscode"
 ui = "vscode"
@@ -162,19 +101,6 @@ assets = ["krypton-vscode-{version}.vsix"]
 signing = "unsigned"
 install = "code --install-extension krypton-vscode-{version}.vsix"
 note = "The same `vsce package` CI builds and smoke-tests in a real VS Code."
-
-[[release_binaries.targets]]
-id = "krypton-app"
-ui = "krypton-app"
-builder = "python-dists"
-status = "build"
-platform = "Linux and macOS, any architecture (Python 3.12+)"
-runner = "ubuntu-24.04"
-assets = ["krypton_app-{version}-py3-none-any.whl", "krypton_app-{version}.tar.gz"]
-signing = "pypi"
-install = "uv tool install ./krypton_app-{version}-py3-none-any.whl"
-note = "The wheel and sdist PyPI serves, fetched and checked against PyPI's own SHA-256 digests. A pure-Python package: one wheel is every platform."
-with = { project = "krypton-app", source = "clients/krypton-app" }
 
 [[release_binaries.targets]]
 id = "vibey-engine"

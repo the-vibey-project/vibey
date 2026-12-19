@@ -4,6 +4,11 @@ description: Pictures of the krypton apps for phone, web, desktop and VS Code, w
 
 # See the krypton apps before you install them
 
+> [!WARNING]
+> **Retired.** The krypton desktop, phone and web apps are retired (ADR-0108) and the VS Code
+> extension follows; vibey is driven from your editor or chat assistant over ACP and MCP. These
+> pictures are kept as a record of what the apps looked like, not as something to install.
+
 > [!IMPORTANT]
 > **Bottom Line Up Front (BLUF):** These twelve pictures show krypton, vibey's apps for phone,
 > web, desktop and VS Code. They are **design mockups**: hand-written HTML rendered in headless

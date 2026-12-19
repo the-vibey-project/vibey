@@ -18,57 +18,20 @@ from vibey.domain.errors import InvalidAnswer
 runner = CliRunner(env={"_TYPER_FORCE_DISABLE_TERMINAL": "1"})
 
 
-def _krypton_app_version(monkeypatch: pytest.MonkeyPatch, version: str | None) -> None:
-    """Make `importlib.metadata.version("krypton-app")` answer `version`, or say it is absent."""
-    import importlib.metadata as metadata
-
-    real = metadata.version
-
-    def fake(name: str) -> str:
-        if name != "krypton-app":
-            return real(name)
-        if version is None:
-            raise metadata.PackageNotFoundError(name)
-        return version
-
-    monkeypatch.setattr(metadata, "version", fake)
-
-
 @pytest.mark.parametrize("flag", ["--version", "-v"])
-def test_version_and_dash_v_print_both_versions(flag: str, monkeypatch: pytest.MonkeyPatch) -> None:
-    _krypton_app_version(monkeypatch, "9.8.7")
-
+def test_version_and_dash_v_print_the_engine_version(flag: str) -> None:
     result = runner.invoke(app, [flag])
 
     assert result.exit_code == 0
-    assert result.stdout.splitlines() == [f"vibey-engine {__version__}", "krypton-app 9.8.7"]
+    assert result.stdout.splitlines() == [f"vibey-engine {__version__}"]
 
 
-def test_dash_v_with_a_subcommand_prints_the_version_and_stops(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_dash_v_with_a_subcommand_prints_the_version_and_stops() -> None:
     """`-v` is eager like `--version`: it answers before the subcommand is parsed or run."""
-    _krypton_app_version(monkeypatch, "1.2.3")
-
     result = runner.invoke(app, ["-v", "status", "--help"])
 
     assert result.exit_code == 0
-    assert result.stdout.splitlines() == [f"vibey-engine {__version__}", "krypton-app 1.2.3"]
-
-
-def test_krypton_app_not_installed_is_named_not_a_traceback(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    _krypton_app_version(monkeypatch, None)
-
-    result = runner.invoke(app, ["--version"])
-
-    assert result.exit_code == 0
-    assert result.stdout.splitlines() == [
-        f"vibey-engine {__version__}",
-        "krypton-app not installed",
-    ]
-    assert "Traceback" not in result.output
+    assert result.stdout.splitlines() == [f"vibey-engine {__version__}"]
 
 
 @pytest.mark.parametrize(

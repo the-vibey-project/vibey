@@ -27,7 +27,7 @@ import yaml
 
 REPO = Path(__file__).resolve().parents[2]
 WORKFLOWS = REPO / ".github" / "workflows"
-PUBLISHERS = ("vibey-engine.yml", "krypton-app.yml")
+PUBLISHERS = ("vibey-engine.yml",)
 
 
 def load(name: str) -> dict:

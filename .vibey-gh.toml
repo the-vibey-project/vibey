@@ -281,7 +281,7 @@ enabled = true
 exempt_authors = []
 
 # CI's dependency-advisory gate is `vibey-gh advisory-check`, run in place of
-# `npm audit --audit-level=high` for every npm lockfile (the root workspace, clients/app):
+# `npm audit --audit-level=high` for every npm lockfile (the root workspace):
 # it fails on every advisory at `audit_level` or worse, exactly as npm audit does, except one
 # declared in `exceptions_file`. An exception is a reviewed, expiring decision that the
 # vulnerable code is not reached -- never a silent skip. Every run prints each exception it

@@ -33,9 +33,9 @@ this repository publishes today are:
 
 - `vibey-engine` on PyPI (from `main`) and on TestPyPI (from `develop`) — `vibey-engine.yml`.
   It carries the whole engine family (ADR-0037, renamed by ADR-0069)
-- `krypton-app`, the apps and the `krypton` command, on the same two channels —
-  `krypton-app.yml`. Exactly these two packages publish (sub-doctrine 9.e, ADR-0069);
-  no `vibey` package does
+- Exactly this one package publishes (sub-doctrine 9.e, ADR-0069); no `vibey` package
+  does. `krypton-app` was retired (ADR-0108): its last release stays on PyPI, and nothing
+  new is published under that name
 - An OCI release bundle of the exact wheel and sdist at
   `ghcr.io/<owner>/<repo>/python` — `release-surfaces.yml`
 - The documentation site, book and paper — `release-surfaces.yml` (below)
@@ -162,8 +162,7 @@ derivation leaves it alone.
    project is named `vibey-engine` (pyproject.toml says so itself; nothing is renamed
    in the runner), publishes to TestPyPI via OIDC trusted publishing (environment
    `testpypi`), and `verify-testpypi` installs that exact version and runs
-   `vibey --version`. `krypton-app.yml` does the same for `clients/krypton-app`
-   whenever that tree changes, and its verify job runs `krypton --help`.
+   `vibey --version`.
 3. **Promotion is automatic.** `promote-to-main.yml` runs after the merge train
    completes (weekly Monday cron backstop; manual dispatch with `dry_run`). It runs
    `vibey-gh promote`, which:
@@ -181,8 +180,7 @@ derivation leaves it alone.
    its commits are rewritten copies with new SHAs.
 4. **Every push to `main` publishes to PyPI.** `vibey-engine.yml` builds the wheel
    and sdist and publishes `vibey-engine` to PyPI via OIDC trusted publishing
-   (environment `pypi`, `skip-existing: true`); `krypton-app.yml` publishes
-   `krypton-app` the same way.
+   (environment `pypi`, `skip-existing: true`).
 5. **`main` realigns `develop`.** The `realign` job runs `vibey-gh realign`, which
    converges `develop` onto `main` only when the two trees are identical. It skips
    with a notice when `AUTOMERGE_TOKEN` is not set — harmless, since promotion
@@ -309,7 +307,7 @@ After `main` builds:
 
 1. Check the `Release` run in GitHub Actions, then `GitHub Release`,
    `Release surfaces`, `Release binaries` and `Open VSX`.
-2. Verify PyPI: https://pypi.org/project/vibey-engine/ and https://pypi.org/project/krypton-app/
+2. Verify PyPI: https://pypi.org/project/vibey-engine/
 3. Install and test:
 
 ```bash
@@ -347,7 +345,7 @@ done
    Open VSX lists `the-vibey-project.krypton` at the extension's version.
 
 For a `develop` push, the `verify-testpypi` job already installs the dev build.
-On TestPyPI, read the release history of `vibey-engine` and `krypton-app`, not
+On TestPyPI, read the release history of `vibey-engine`, not
 their "latest" version: dev builds (`x.y.z.devN`) are pre-releases, so a project
 page shows the last final version uploaded there while dev builds keep landing.
 (`vibey-dev` is the retired TestPyPI name of the builds before ADR-0069.)
@@ -359,7 +357,7 @@ skip marker (a bracketed skip-ci spelling, or a skip-checks trailer) makes GitHu
 no push workflow for it -- no CI, no publish, no tag, no documentation, and nothing red.
 3.0.0 hit this when #1244 was squashed by hand and GitHub's default body concatenated
 old estimate subjects that quoted the marker. Recover by dispatching `vibey-engine.yml`
-and `krypton-app.yml` on `main` (every publishing job is gated on `github.ref`, so a
+on `main` (every publishing job is gated on `github.ref`, so a
 dispatch publishes exactly what the push would have). Three things now keep it from
 recurring: `main` accepts rebase merges only (`[rulesets.release]
 allowed_merge_methods`), a squash proposes the pull request's own title and body
@@ -418,8 +416,6 @@ the next version's section (see "The changelog").
 - `.github/workflows/promote-to-main.yml` — `vibey-gh promote`.
 - `.github/workflows/vibey-engine.yml` — `build` on every push to `develop`/`main`;
   `testpypi`/`verify-testpypi` on `develop`; `pypi` and `realign` on `main`.
-- `.github/workflows/krypton-app.yml` — `build` (tests and wheel) for
-  `clients/krypton-app`; `testpypi`/`verify-testpypi` on `develop`, `pypi` on `main`.
 - `.github/workflows/github-release.yml` — tag and GitHub Release after a
   successful `Release` on `main`.
 - `.github/workflows/release-surfaces.yml` — after a successful `Release` on
@@ -454,5 +450,5 @@ the next version's section (see "The changelog").
 
 All but `automation-bootstrap.yml` (manual dispatch only) are triggered by pushes,
 pull requests, workflow completions or schedules. Dispatch one by hand only to
-recover or debug -- `vibey-engine.yml` and `krypton-app.yml` accept a dispatch for
+recover or debug -- `vibey-engine.yml` accepts a dispatch for
 exactly that.

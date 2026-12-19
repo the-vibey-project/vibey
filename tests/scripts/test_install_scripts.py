@@ -239,10 +239,13 @@ def test_install_is_a_reinstall_of_the_engine_and_checks_itself(tmp_path: Path) 
     assert m.calls() == ["uv tool install --reinstall vibey-engine[hub]", "vibey doctor"]
 
 
-def test_install_with_krypton_adds_the_apps(tmp_path: Path) -> None:
+def test_install_with_krypton_is_retired_and_points_at_vibey_connect(tmp_path: Path) -> None:
+    """The apps are retired (ADR-0108): the flag fails fast, installs nothing, names the way in."""
     m = installer_machine(tmp_path)
-    m.run(INSTALL, "--with-krypton")
-    assert "uv tool install --reinstall krypton-app" in m.calls()
+    done = m.run(INSTALL, "--with-krypton")
+    assert done.returncode == 2
+    assert "vibey connect" in done.stderr and "ADR-0108" in done.stderr
+    assert m.calls() == []
 
 
 def test_from_source_clones_once_then_updates_the_same_copy(tmp_path: Path) -> None:
@@ -278,9 +281,6 @@ def test_the_closing_line_names_no_file_a_piped_install_lacks(tmp_path: Path) ->
     plain = m.run(INSTALL)
     assert "uninstall-krypton.sh" not in plain.stdout
     assert "krypton" not in plain.stdout  # nothing about apps that were not installed
-    with_apps = m.run(INSTALL, "--with-krypton")
-    assert "uv tool uninstall krypton-app" in with_apps.stdout
-    assert "sh scripts/uninstall-krypton.sh" not in with_apps.stdout
 
 
 # ------------------------------------------------------------------ help, piped or not
@@ -290,7 +290,7 @@ def test_help_works_when_the_script_is_piped(tmp_path: Path) -> None:
     m = installer_machine(tmp_path)
     for done in (m.piped(INSTALL, "--help"), m.run(INSTALL, "--help")):
         assert done.returncode == 0, done.stderr
-        assert "--with-krypton" in done.stdout and "--from-source" in done.stdout
+        assert "--with-krypton" not in done.stdout and "--from-source" in done.stdout
         assert "--full" in done.stdout
     assert m.calls() == []  # help installs nothing
 

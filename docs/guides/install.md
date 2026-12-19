@@ -30,8 +30,8 @@ description: Install vibey with one command on macOS or Linux, set up what it ne
 **Until the next release:** `--full` works from the release that follows pull request #1978. Until then the script refuses it as an unknown option; use [the manual path](#without-full-the-manual-path).
 <!-- remove-after-release:end -->
 
-This page is for anyone putting vibey on a Mac or a Linux computer, and for anyone adding one of
-the krypton apps: the desktop app, the editor extension, the phone app or the browser launcher.
+This page is for anyone putting vibey on a Mac or a Linux computer, and for anyone connecting
+it to an editor or chat assistant (`vibey connect`).
 vibey is at version 0.4.0 and held below 1.0, so commands can still change between releases.
 Windows is not supported.
 
@@ -151,19 +151,16 @@ ship in the same release as `--full`.
 | Option or variable | Default | What it does |
 |---|---|---|
 | `--full` | off | Runs the setup steps above after installing. |
-| `--with-krypton` | off | Also installs `krypton-app`, which gives you the `krypton` browser launcher. |
 | `--from-source DIR` | none | Clones the whole repository into `DIR` (or updates it with `git pull --ff-only`), builds it with `uv sync --extra dev`, and installs the commands from that copy. |
 | `--help` | | Prints the usage. Piped through `curl` it works from the release after #1978; before that, run it on a downloaded copy (`sh install.sh --help`). |
 | `VIBEY_ENGINE_EXTRAS` | `hub` | The engine's extras. `hub` carries what `vibey serve`, `vibey hub` and the hub `vibey mcp` starts need. Set it empty for the bare engine. From the release after #1978. |
 | `VIBEY_ENGINE_PACKAGE` | `vibey-engine` | The package to install. `VIBEY_ENGINE_PACKAGE='vibey-engine==0.4.0'` pins a version. |
-| `VIBEY_APPS_PACKAGE` | `krypton-app` | The apps package `--with-krypton` installs. |
 | `VIBEY_REPOSITORY` | `https://github.com/the-vibey-project/vibey.git` | What `--from-source` clones. |
 | `VIBEY_UV_INSTALLER` | `https://astral.sh/uv/install.sh` | Where `uv` comes from when it is missing. |
 | `VIBEY_OLLAMA_INSTALLER` | `https://ollama.com/install.sh` | Ollama's installer on Linux. |
 | `VIBEY_FULL_POSTGRES`, `_DATABASE`, `_MIGRATE`, `_OLLAMA`, `_MODEL`, `_CONNECT` | `1` each | `0` skips that step. |
 | `VIBEY_FULL_CONNECT_CLIENTS` | every client | Client ids for `vibey connect --client`, separated by spaces or commas. |
 | `VIBEY_TTY` | `/dev/tty` | Where a password prompt is read from, since a piped script's input is the script itself. |
-| `VIBEY_KRYPTON_UNINSTALLER` | the uninstaller's URL on `main` | The address the closing message names for removing the krypton apps. |
 
 The script needs no Python of its own: `uv` downloads Python 3.12 when none is on your `PATH`.
 It installs into `uv`'s tool folder (usually `~/.local/bin`). Every run is a reinstall
@@ -277,11 +274,9 @@ The same command without `--full` installs only vibey. Then do the rest yourself
 
 ```bash
 uv tool install 'vibey-engine[hub]'
-uv tool install krypton-app
 ```
 
-`krypton-app` already pulls in `vibey-engine[hub]` inside its own tool folder. `pip` and `pipx`
-can install the same packages but are not tested
+`pip` and `pipx` can install the same package but are not tested
 ([system requirements](../reference/system-requirements.md)); those need Python 3.12 or newer.
 
 ### Read what `vibey doctor` says { #read-what-vibey-doctor-says }
@@ -304,117 +299,28 @@ exit code. `vibey doctor --json` prints the same as one JSON document.
 | `WARN claude_code:mcp-server missing ...` (the `llm-tooling` section) | That client has no vibey entry in this folder. | Run the `vibey connect --client ...` command it names. |
 | A Sabbath line | From sundown Friday to sundown Saturday, where your machine is, vibey starts no new work by default. | See [The Sabbath](sabbath.md). |
 
-### The krypton apps, platform by platform { #the-krypton-apps-platform-by-platform }
+### The krypton apps are retired { #the-krypton-apps-platform-by-platform }
 
-Every ready-built file is attached to each release on
-[GitHub Releases](https://github.com/the-vibey-project/vibey/releases), and rebuilt nightly on
-[`krypton-nightly`](https://github.com/the-vibey-project/vibey/releases/tag/krypton-nightly).
-[Downloads](downloads.md) lists every file, its signing, and how to check it. Every app talks to
-the **hub** (`vibey serve`), so each one needs vibey with its hub, PostgreSQL and `VIBEY_PG_URL`
-on the computer that runs the hub.
+vibey is driven from the editor or chat assistant you already use, over ACP and MCP
+(ADR-0108); the krypton desktop
+app, the phone and web app and the `krypton` browser launcher no longer have sources in this
+repository and are not built or released any more. Versions already published stay where they
+are (PyPI keeps `krypton-app`, GitHub Releases keeps the files attached to earlier releases),
+but nothing new is built for them.
 
-| Platform | App | Install it |
-|---|---|---|
-| macOS 15 or newer, Apple silicon | krypton desktop | Download `krypton-desktop-<version>-macos-arm64.dmg`, open it, drag **krypton** to **Applications**. It is ad-hoc signed and not notarised, so clear the quarantine flag once with `xattr -dr com.apple.quarantine /Applications/krypton.app`, or open it once and choose **Open Anyway** in **System Settings → Privacy & Security**. It needs no Homebrew. |
-| Ubuntu 24.04 or newer | krypton desktop | Install the libraries, then unpack the tarball into `/`:<br>`sudo apt update && sudo apt install -y libgtk-4-1 libadwaita-1-0 libsoup-3.0-0 libjson-glib-1.0-0 libavahi-client3 libavahi-glib1 glib-networking`<br>`sudo tar -xzf ~/Downloads/krypton-desktop-<version>-linux-x86_64.tar.gz -C /` (or `aarch64`)<br>Launch with `krypton-desktop`. |
-| Any Linux with Flatpak (Ubuntu, Fedora, Arch and others) | krypton desktop | `flatpak remote-add --if-not-exists --user flathub https://dl.flathub.org/repo/flathub.flatpakrepo`<br>`flatpak install --user ~/Downloads/krypton-desktop-<version>-linux-x86_64.flatpak` (or `aarch64`)<br>Launch with `flatpak run io.github.the_vibey_project.krypton`. The Flatpak cannot find hubs on the network by itself; pair it by pasting the `vibey-pair://` address `vibey hub pair` prints. |
-| Fedora | krypton desktop | The Flatpak above, or build from `clients/desktop/packaging/fedora/krypton-desktop.spec` (needs `meson ninja-build gcc pkgconf-pkg-config gtk4-devel libadwaita-devel libsoup3-devel json-glib-devel avahi-devel avahi-glib-devel glib-networking`). |
-| Arch | krypton desktop | The Flatpak above, or build from `clients/desktop/packaging/arch/PKGBUILD`, or install `meson ninja gcc pkgconf gtk4 libadwaita libsoup3 json-glib avahi glib-networking` and run `meson setup build clients/desktop && meson compile -C build && ./build/src/app/krypton-desktop` from a copy of the repository. |
-| VS Code (macOS, Linux) | krypton for VS Code | Download `krypton-vscode-<version>.vsix`, then `code --install-extension ~/Downloads/krypton-vscode-<version>.vsix`, or **Extensions → `…` → Install from VSIX…**. |
-| VSCodium | krypton for VS Code | From Open VSX: `codium --install-extension the-vibey-project.krypton`. |
-| Cursor | krypton for VS Code | `cursor --install-extension ~/Downloads/krypton-vscode-<version>.vsix`, or **Install from VSIX…**. |
-| Android | krypton app | Open the release page on the phone, download `krypton-android-<version>.apk`, allow **Install unknown apps** for your browser or Files app, and install. Or from a computer: `adb install ~/Downloads/krypton-android-<version>.apk`. It is signed with Android's debug key: sideload only. |
-| iOS | krypton app | The release's `krypton-ios-<version>.ipa` (built only while the project's `EXPO_TOKEN` is set) is the file App Store Connect takes. It does not install by opening it, and the release workflow submits it nowhere, so there is no TestFlight or App Store listing to install from. To run it on an iPhone today you need a copy of the repository and Node: `cd clients/app && npm ci && npx expo start`, then scan the QR code with the Camera app to open it in **Expo Go**. |
-| Any browser | krypton web app | Not usable against a hub today: see [the web app](#the-web-app). |
-| macOS, Linux | `krypton` browser launcher | `--with-krypton` on the install command, or `uv tool install krypton-app`. See below. |
+- **To connect vibey to an assistant or editor:** run `vibey connect` (add `--dry-run` to see
+  what it would write). The [ACP guide](acp.md) covers Zed and the other ACP editors, and
+  [Drive vibey from an LLM](drive-from-an-llm.md) covers MCP hosts.
+- **To keep the hub running** without a launcher: `vibey hub start` starts it in the
+  background, does nothing if one already runs, and `vibey hub stop` stops it. `vibey acp`
+  installs user-level services that keep the hub and a worker running.
+- **To remove an earlier krypton install,** see [Remove the krypton interfaces](#remove-the-krypton-interfaces).
+- **The VS Code extension** is retired in a later change; until it is, its guide is
+  [VS Code extension](vscode-extension.md).
 
-The editor extension has its own guide: [VS Code extension](vscode-extension.md). The desktop
-app's full guide is its
-[README](https://github.com/the-vibey-project/vibey/blob/develop/clients/desktop/README.md).
-The desktop app and the VS Code extension start the hub on this computer for you
-(`vibey hub start`), using the `vibey` they find on this computer.
-
-### The `krypton` browser launcher
-
-```bash
-krypton
-```
-
-It runs `vibey serve` on `http://127.0.0.1:8765/`, waits until it answers, opens that address in
-your browser, and stays in the foreground: press **Ctrl+C** to stop the hub. The page it opens is
-the hub's front door. It says the hub is running and where to go next, and it holds no data and
-asks for no key. Options: `--host` (default `127.0.0.1`), `--port` (default `8765`),
-`--no-browser`, and `--vibey PATH` (default: the `vibey` installed beside `krypton`, else the one
-on your `PATH`). The hub needs `VIBEY_PG_URL` in the terminal you start it from.
-
-For a hub that keeps running after you close the terminal, use `vibey hub start` instead: it
-starts the hub in the background, does nothing if one already runs, and `vibey hub stop` stops
-it.
-
-### Phone and tablet { #phone-and-tablet }
-
-The hub keeps every device out until you pair it. Pairing is how a device proves it is yours:
-being on the same Wi-Fi proves nothing.
-
-What exists on the computer side:
-
-1. In your own `vibey.toml` (macOS `~/Library/Application Support/vibey/vibey.toml`, Linux
-   `~/.config/vibey/vibey.toml`), declare that the hub may leave this computer, and where
-   devices may start projects:
-
-   ```toml
-   [hub]
-   lan = true
-   projects_root = "~/vibey-projects"
-   ```
-
-2. Run the hub on your computer's network address, which serves its own certificate. `lan = true`
-   alone does not open the network; the address on the command line does. `vibey serve` reads the
-   `vibey.toml` of the folder it runs in, so run it from that folder (macOS shown; on Linux,
-   `cd ~/.config/vibey`), in a terminal where `VIBEY_PG_URL` is exported. It stays in the
-   foreground; stop any `vibey hub start` hub first with `vibey hub stop`.
-
-   ```bash
-   cd ~/Library/Application\ Support/vibey
-   vibey serve --host 192.168.1.20
-   ```
-
-   Replace `192.168.1.20` with your computer's address on your network.
-
-3. Offer a pairing, naming what the device may do (at least one scope; a pairing grants nothing
-   by default):
-
-   ```bash
-   vibey hub pair --host 192.168.1.20 --scope view --scope answer --scope run
-   ```
-
-   You should see a QR code, then `code:` with six digits (valid once, for two minutes),
-   `scopes:`, `uri:` and the certificate's fingerprint. The scopes are `view`, `answer`, `run`,
-   `spend` and `bump`.
-
-What happens on the phone: the app opens on its **Pair** screen ("Welcome to krypton"), with
-**Scan the QR code**, **Type the 6-digit code**, and **Connect with a host token**. In this
-version of the app, scanning and typing the code are refused with "This hub cannot pair devices
-yet: its pairing routes are still being built" (`clients/app/src/core/pairing.ts`). The hub's
-pairing routes do exist, and krypton desktop on another computer pairs with them; the phone app
-has not caught up. The only connection the app offers today is the host token, which vibey's own
-design keeps on the host computer (the device pairing section of
-[SECURITY.md](https://github.com/the-vibey-project/vibey/blob/develop/SECURITY.md), and
-[ADR-0071](../architecture/decisions/0071-hub-pairing-and-trust.md)).
-We do not recommend copying it to a phone, and we have not verified a phone reaching a LAN hub
-end to end. To drive vibey from another computer today, pair krypton desktop.
-
-`vibey hub devices` lists paired devices; `vibey hub revoke DEVICE_ID` refuses one from its next
-request.
-
-### The web app { #the-web-app }
-
-The release attaches `krypton-web-<version>.tar.gz`, the app built for a browser. Served from its
-own address (for example with `python3 -m http.server` on port 8000), it cannot read the hub's
-answers: the hub sends no cross-origin (CORS) headers, by design, so a page from any other
-address is refused by the browser (`src/vibey/infrastructure/hub/app.py`). The hub does not serve
-the web app from its own address either. We have not run it end to end; this is what the code
-says. On a computer, use krypton desktop or the VS Code extension instead.
+`vibey hub pair`, `vibey hub devices` and `vibey hub revoke` still exist, with the hub's pairing
+routes ([ADR-0071](../architecture/decisions/0071-hub-pairing-and-trust.md)); no client in this
+repository uses them now.
 
 ### Copy the whole codebase
 
@@ -423,9 +329,8 @@ curl -fsSL https://raw.githubusercontent.com/the-vibey-project/vibey/main/script
 ```
 
 That clones every commit into `~/vibey`, builds it with `uv sync --extra dev`, and installs the
-commands from that copy, so what you run is what you can read and change. Add `--with-krypton` to
-also install `krypton-app` from the same copy. Run it again and it updates the same copy instead
-of making a second one. If the repository's home is ever gone, the
+commands from that copy, so what you run is what you can read and change. Run it again and it
+updates the same copy instead of making a second one. If the repository's home is ever gone, the
 [Rebuild](../continuation/rebuild.md) prompt starts from any surviving copy.
 
 ### Reinstall or upgrade
@@ -440,8 +345,7 @@ change takes a minor version, not a major one. Before an upgrade:
    was the last) to 0.3.0, and 0.4.0 followed. 0.3.0 and 0.4.0 are newer than 4.6.0, so a tool
    that compares version numbers may not offer them as an upgrade. Run the install command
    again instead: it reinstalls from the newest release.
-2. **`vibey -v` changed meaning.** It now prints the versions (`vibey-engine <version>`, then
-   `krypton-app <version>` or `krypton-app not installed`). Verbose output moved to `-d`
+2. **`vibey -v` changed meaning.** It now prints the version (`vibey-engine <version>`). Verbose output moved to `-d`
    (`-dd`, `-ddd`) or `--verbose`, so anything that ran `vibey -v`, `-vv` or `-vvv` for logging
    must change.
 3. **Migrate the database.** A two-role install does not migrate itself: run
@@ -455,16 +359,17 @@ change takes a minor version, not a major one. Before an upgrade:
    target.
 
 Where releases come from: every push to `develop` publishes a uniquely versioned dev build
-(`X.Y.Z.devN`) to TestPyPI, and every push to `main` publishes to PyPI. Two packages publish,
-each by its own workflow
-([ADR-0069](../architecture/decisions/0069-two-packages-vibey-engine-and-krypton-app.md)):
-`vibey-engine`, the engine family (`vibey-engine.yml`), and `krypton-app`, the apps and the
-`krypton` command (`krypton-app.yml`). After a successful `main` release, `github-release.yml`
+(`X.Y.Z.devN`) to TestPyPI, and every push to `main` publishes to PyPI. One package publishes,
+`vibey-engine`, the engine family (`vibey-engine.yml`;
+[ADR-0069](../architecture/decisions/0069-two-packages-vibey-engine-and-krypton-app.md), and the
+apps it once published beside were retired by ADR-0108). After a successful `main` release, `github-release.yml`
 tags that exact commit (`vibey-v<version>`) and creates the matching GitHub Release. The in-tree
 `vibey-gh` owns versioning and release
 ([ADR-0028](../architecture/decisions/0028-vibey-gh-owns-release-and-provenance.md)).
 
 ### Remove the krypton interfaces
+
+For machines that installed the retired apps.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/the-vibey-project/vibey/main/scripts/uninstall-krypton.sh | sh
@@ -506,7 +411,6 @@ It is your machine: you can still remove anything with your own tools, such as
 | `install: the ollama step uses Homebrew on macOS, and brew is not here` | No Homebrew on this Mac. | Install the Ollama app from https://ollama.com/download, open it once, and run the installer again. |
 | `No module named 'fastapi'` from `vibey serve` or `vibey hub start` | The engine was installed without its `hub` extra (the current release's default). | `uv tool install --reinstall 'vibey-engine[hub]'` |
 | `DatabaseNotConfigured` | `VIBEY_PG_URL` is not set in this terminal. | Export the line from your profile, or open a new terminal. |
-| `vibey --version` says `krypton-app not installed` after `--with-krypton` | The two are installed in separate tool folders, so the engine cannot see the apps package. | Nothing is wrong. `krypton --version` prints the launcher's version. |
 | `vibey new` exits 75 | The Sabbath: sundown Friday to sundown Saturday, vibey starts no new work. | Wait, or add `--ignore-sabbath` to that one command ([The Sabbath](sabbath.md)). |
 | macOS says krypton "cannot be opened" | Gatekeeper's quarantine flag on an app that is not notarised. | `xattr -dr com.apple.quarantine /Applications/krypton.app` |
 
