@@ -1640,7 +1640,7 @@ max_children = 6
 ## `[media]` { #media }
 
 How the optional visual stage generates the images, audio and video its media manifest asks for
-(plan section 14, [ADR-0042](../architecture/decisions/0042-sovereign-default-adapters.md),
+(plan section 14, [ADR-0042](../architecture/decisions/0042-sovereign-self-hosted-defaults-and-declared-paid-relays.md),
 sub-doctrine 8.b). Copied into the project's stored config by `vibey new` and read by the
 `visual.media.generate` and `visual.media.poll` jobs, one generate job per manifest entry.
 
