@@ -431,7 +431,7 @@ jobs:
       (needs.evaluate.outputs.sovereign_whole != 'true' ||
        needs.evaluate.outputs.head_repo == github.repository)
     runs-on: __VIBEY_GH_FALLBACK_RUNS_ON__
-    timeout-minutes: 325
+    timeout-minutes: __VIBEY_GH_FALLBACK_JOB_TIMEOUT_MINUTES__
     # No secrets. The local lane never needs the API key, and it must never hold a token
     # that could merge or mutate the repository.
     permissions:
