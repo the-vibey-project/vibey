@@ -1,9 +1,8 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """The hub's chat command parser and turn renderer (ADR-0100).
 
-Every krypton chat surface -- the GTK4/libadwaita desktop app, the iOS/Android/web Expo app,
-and the VS Code chat participant -- speaks to the same `/api/v1/chat/messages` endpoint and
-renders the same structured turn:
+Every chat surface -- the ACP agent (`vibey acp`) and any other client of the hub -- speaks to
+the same `/api/v1/chat/messages` endpoint and renders the same structured turn:
 
 - `reply`: plain-text assistant summary of what ran and what needs attention;
 - `tool_calls`: the `vibey_*` tool invocations (`name`, `arguments`, `result`) that ran;

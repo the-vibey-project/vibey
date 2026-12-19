@@ -120,7 +120,7 @@ vibey gates        # in a second terminal: what is waiting for you
 
 `vibey gates` prints each question with the exact `vibey answer` command that answers it. These
 are your decisions: what the page must do, what it must never show. With the hub running
-(`vibey hub start`), a krypton app paired with `vibey hub pair --scope view --scope answer` can
+(`vibey hub start`), a device paired with `vibey hub pair --scope view --scope answer` can
 answer the same questions ([pairing](../../reference/hub-api.md#pairing)); a spending question
 also needs `--scope spend`. When the interview is finished, accept the
 design yourself:
