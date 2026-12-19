@@ -195,6 +195,8 @@ This index is generated from the documentation's navigation by `scripts/llms_txt
 - [0108 — ACP is the primary interface; the three krypton clients are retired](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0108-acp-is-the-primary-interface/)
 - [0109 — AWS deployments run OpenTofu through the command executor, behind CloudClientPort](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0109-aws-deployments-run-opentofu-through-the-command-executor-behind-cloudclientport/)
 - [0110 — Cloud-grade clearance is its own axis, judged along the feasibility stage path](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0110-cloud-grade-clearance-is-a-separate-axis-over-the-feasibility-stage-path/)
+- [0111 — A declared paid platform relays through its sovereign host, by one vocabulary and one lane](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0111-a-declared-paid-platform-relays-through-its-sovereign-host-by-one-vocabulary-and-one-lane/)
+- [0112 — The forge-state ledger: sealed forge records in their own append-only table, written once per seal](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0112-the-forge-state-ledger-sealed-forge-records-in-their-own-append-only-table/)
 
 ## Governance
 
