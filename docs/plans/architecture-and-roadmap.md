@@ -43,10 +43,11 @@ description: "How vibey is built: one PostgreSQL queue, an append-only ledger, a
 > `visual.inventory` / `visual.plan` and `vibey visual accept|waive` exist); the `container`
 > and `vm` isolation levels and the egress allow-list of §11; an OpenTelemetry exporter (§13);
 > `vibey up` (§4). Live Azure mutation exists but is off unless a worker is started with
-> `--azure az` (§15). The engine failover service of
+> `--azure az` (§15). The engine failover of
 > [ADR-0070](../architecture/decisions/0070-failover-to-the-sovereign-engine-and-handback-on-a-recorded-probe.md)
-> exists in `application/engine_failover.py` but is not constructed by the worker; only the
-> driver session's failover (`vibey driver`) is wired.
+> is wired into the worker (`bootstrap.py` composes its guard, prober and coordinator,
+> #2002). Two parts are not built: seeding the failover's gated brief into the next job's
+> session, and starting an ULTRA run (ULTRA is a selection-level effort only).
 >
 > **Since this was first written:** the runners and the `vibey-gh`, `vibey-skills` and
 > `vibey-bootstrap` tools moved into this repository as a uv workspace
@@ -1077,8 +1078,9 @@ measurement is a ledger event (`EngineSlotWaitStarted`, `EngineOverflowSelected`
 `domain/failover.py`, `application/engine_failover.py`). The design moves work from a paid
 engine whose credit is gone to the sovereign engine, through the same no-loss gate, and hands
 it back when a recorded probe passes (`EngineFailedOver`, `EngineProbed`, `EngineHandedBack`).
-The service is built and tested but no worker constructs it yet; only the driver session's
-failover (`vibey driver`) is wired.
+The worker composes it (`bootstrap.py`, `EngineFailoverSeams`; #2002): selection is confined
+to the failover's target while one is active, a capacity rejection records it, and a claim
+probes the exhausted engine. The driver session's failover (`vibey driver`) is wired too.
 
 ```mermaid
 stateDiagram-v2

@@ -7,14 +7,13 @@ description: The ready-built files attached to every vibey release, for each kry
 > [!IMPORTANT]
 > **Bottom Line Up Front (BLUF):** Every vibey release on
 > [GitHub Releases](https://github.com/the-vibey-project/vibey/releases) attaches a ready-built
-> file for each krypton app (desktop, editor extension, phone, browser) plus `SHA256SUMS` and a
+> file for the VS Code extension and the Python distributions plus `SHA256SUMS` and a
 > build-provenance attestation. Find your file in [the table](#what-each-release-carries),
 > download it, check it with one command, then install it. A few minutes, plus the download.
 > vibey itself installs with the one command on [Install](install.md).
 
-This page is for anyone choosing which file to download. The step-by-step install for each
-platform, and what each app needs on the computer that runs the hub, is on
-[Install](install.md#the-krypton-apps-platform-by-platform). Windows is not a supported platform,
+This page is for anyone choosing which file to download. The install steps are on
+[Install](install.md). Windows is not a supported platform,
 so nothing here is built for it.
 
 ## The lesson
@@ -77,7 +76,7 @@ download is intact, not that the page itself is honest. The attestation covers t
 
    You should see that the attestation verified against the `the-vibey-project/vibey` repository.
 
-5. **Install it** with the steps on [Install](install.md#the-krypton-apps-platform-by-platform),
+5. **Install it** with the steps on [Install](install.md),
    or the one-line install in the table's last column.
 
 ## Daniel's teach-back
@@ -99,7 +98,7 @@ Each file is built from the released commit by
 [`release-binaries.yml`](https://github.com/the-vibey-project/vibey/blob/develop/.github/workflows/release-binaries.yml)
 after the release has been published to PyPI.
 
-The Python files here (the `vibey-engine` and `krypton-app` wheels and source distributions) are
+The Python files here (the `vibey-engine` wheel and source distribution) are
 the same bytes PyPI serves, attached so that one release page has everything. The usual way to
 install vibey is the one command on [Install](install.md), which installs from PyPI.
 
@@ -119,43 +118,16 @@ one to trust if this paragraph ever disagrees with it.
 
 | Interface | Platform | Architecture | File | Signing |
 |---|---|---|---|---|
-| krypton app | Web: any current browser, served as static files | any | `krypton-web-<version>.tar.gz` | Unsigned |
-| krypton app | Android | any | `krypton-android-<version>.apk` | Android debug key: sideload only, not a store build |
-| krypton app | iOS | any | `krypton-ios-<version>.ipa` | Apple Distribution certificate and an App Store profile: it installs through TestFlight or the App Store, not by opening the file (built only while `EXPO_TOKEN` is set) |
 | krypton for VS Code | VS Code 1.90 or newer, on Linux and macOS | any | `krypton-vscode-<version>.vsix` | Unsigned |
-| krypton launcher | Linux and macOS, any architecture (Python 3.12+) | any | `krypton_app-<version>-py3-none-any.whl`<br>`krypton_app-<version>.tar.gz` | The bytes PyPI serves, SHA-256 checked against PyPI |
 | vibey CLI and TUI | Linux and macOS, any architecture (Python 3.12+) | any | `vibey_engine-<version>-py3-none-any.whl`<br>`vibey_engine-<version>.tar.gz` | The bytes PyPI serves, SHA-256 checked against PyPI |
 
 Every file is listed in `SHA256SUMS` beside it, with its SHA-256, and carries a GitHub build-provenance attestation.
 
 ### Installing each
 
-- **krypton app, Web: any current browser, served as static files**: The `expo export --platform web` bundle (react-native-web), the same build CI proves bundles: static files any web server can serve. `mkdir krypton-web && tar -xzf krypton-web-<version>.tar.gz -C krypton-web && python3 -m http.server -d krypton-web`
-- **krypton app, Android**: `expo prebuild` and Gradle `assembleRelease`, signed with the Android debug key because the repository holds no release keystore: for sideloading and testing, not a Play Store build. On the device itself, allow installs from unknown sources and open the file. `adb install krypton-android-<version>.apk`
-- **krypton app, iOS**: Built on the runner by EAS (`eas build --local`, the `stable` profile) and signed with the project's Apple Distribution certificate and an App Store provisioning profile, which EAS holds. It is the file App Store Connect takes for TestFlight and the App Store; it does not install on a phone by opening it, and the release workflow does not submit it anywhere.
 - **krypton for VS Code, VS Code 1.90 or newer, on Linux and macOS**: The same `vsce package` CI builds and smoke-tests in a real VS Code. `code --install-extension krypton-vscode-<version>.vsix`
-- **krypton launcher, Linux and macOS, any architecture (Python 3.12+)**: The wheel and sdist PyPI serves, fetched and checked against PyPI's own SHA-256 digests. A pure-Python package: one wheel is every platform. `uv tool install ./krypton_app-<version>-py3-none-any.whl`
 - **vibey CLI and TUI, Linux and macOS, any architecture (Python 3.12+)**: The wheel and sdist PyPI serves, fetched and checked against PyPI's own SHA-256 digests. `vibey` and its TUI, every engine and every tool are in this one wheel (ADR-0037). `uv tool install ./vibey_engine-<version>-py3-none-any.whl`
-
-### Built only while a credential is set
-
-- **krypton app, iOS**: built and attached by a release only while `EXPO_TOKEN` is set. An iOS build that installs on a device must be signed by an Apple Developer Program member. It needs the `EXPO_TOKEN` repository secret, the project registered with EAS (its id is in clients/app/src/core/identities.json, owned by the Expo organisation `the-vibey-project`), and the Apple signing credentials stored in EAS (`npx eas-cli credentials`). EAS keeps the build number (`appVersionSource: "remote"` in clients/app/eas.json). An unsigned simulator build would run on nobody's phone, so none is produced. Without it nothing is built for this target, the release says so and keeps one tracking issue open (`release-binaries-ios`), and the release itself is unaffected.
 <!-- END GENERATED release:downloads -->
-
-### Two notes on the generated table
-
-- **The web bundle cannot reach a hub as the table installs it.** Served by
-  `python3 -m http.server` on its own address, the page cannot read the hub's answers: the hub
-  sends no cross-origin (CORS) headers, by design (`src/vibey/infrastructure/hub/app.py`), and
-  it does not serve the web app from its own address. We have not run it end to end; this is
-  what the code says. Use krypton desktop or the VS Code extension instead
-  ([Install: the web app](install.md#the-web-app)). The install line above comes from
-  `scripts/release_binaries.toml`, which is where it will change.
-- **The iOS file cannot be installed from the release.** The release workflow submits it to no
-  store, so there is no TestFlight or App Store listing. Running the app on an iPhone today means
-  Expo Go from a copy of the repository ([Install](install.md#the-krypton-apps-platform-by-platform)).
-  The phone app also cannot pair with a code yet; see
-  [Install: phone and tablet](install.md#phone-and-tablet).
 
 ### The nightly
 
@@ -201,9 +173,6 @@ fails when the workflow, this page and the file disagree
 | `shasum` or `sha256sum` prints `FAILED` for your file | The download is damaged, incomplete, or not the release's file. | Delete it and download it again from the release page. |
 | `SHA256SUMS: No such file or directory` | `SHA256SUMS` is not in the folder you ran the command in. | Download `SHA256SUMS` from the same release into the same folder. |
 | `no file was verified`, or nothing at all about your file | Your file's name differs from the release's (a browser may add ` (1)`), so the list does not name it. | Rename it to the exact name in the release, or download it again into an empty folder. |
-| macOS says krypton "cannot be opened" or is damaged | Gatekeeper's quarantine flag on an app that is not notarised. | `xattr -dr com.apple.quarantine /Applications/krypton.app`, or **Open Anyway** in **System Settings → Privacy & Security**. |
-| The iOS file will not open on an iPhone | An `.ipa` is not installed by opening it, and this one is listed in no store. | Use Expo Go from a copy of the repository ([Install](install.md#the-krypton-apps-platform-by-platform)). |
-| The web app loads but never shows your projects | The hub refuses cross-origin pages. | Use krypton desktop or the VS Code extension ([Install: the web app](install.md#the-web-app)). |
 | A file for your platform is missing from a release | It needs a credential the repository did not hold, or the platform is not supported. | See the two lists under the table; the nightly may carry it. |
 
 ## Where next

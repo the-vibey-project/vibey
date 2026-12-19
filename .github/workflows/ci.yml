@@ -855,35 +855,6 @@ jobs:
       - name: Build the site, strictly
         run: properdocs build --strict --site-dir "$RUNNER_TEMP/docs-site"
 
-  krypton-app:
-    # krypton-app (clients/krypton-app, sub-doctrine 9.e, ADR-0069): the apps' package. It is
-    # outside the uv workspace and publishes from krypton-app.yml; this job runs its suite and
-    # static checks on every change, as every client and package here is run by CI.
-    name: krypton-app
-    needs: [plan]
-    # As the other jobs that read the plan: `!cancelled()` and an `!= 'false'` test, so only the diff skips it.
-    if: ${{ !cancelled() && (needs.plan.outputs.full != 'false' || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'krypton_app')) }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    defaults:
-      run:
-        working-directory: clients/krypton-app
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
-        with:
-          python-version: "3.12"
-      - name: Install the checkers
-        run: python -m pip install --quiet pytest ruff mypy
-      - name: Lint and format
-        run: |
-          ruff check .
-          ruff format --check .
-      - name: Type-check
-        run: mypy src
-      - name: Unit tests
-        run: PYTHONPATH=src python -m pytest -q tests
-
   vibey-core:
     # @vibey/core (packages/vibey-core, ADR-0067): the pure TypeScript every krypton client
     # shares. It is built with no platform types at all, and held to 100% of lines, branches,
@@ -891,7 +862,7 @@ jobs:
     name: "@vibey/core"
     needs: [plan]
     # As the other jobs that read the plan: `!cancelled()` and an `!= 'false'` test, so only the diff skips it.
-    if: ${{ !cancelled() && (needs.plan.outputs.full != 'false' || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'vscode') || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'app')) }}
+    if: ${{ !cancelled() && (needs.plan.outputs.full != 'false' || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'vscode')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -927,48 +898,6 @@ jobs:
           npm run typecheck
       - name: Unit tests, at 100% of lines, branches, functions and statements
         run: npm run coverage
-
-  app:
-    # krypton for iOS, Android and the web (clients/app, ADR-0068): one Expo app over the hub. It
-    # keeps its own lockfile, outside the npm workspace, so Expo's tree never enters the
-    # extension's or @vibey/core's install; it reads @vibey/core and the design tokens from
-    # source. Its core is held to 100%; the screens run under React Native Testing Library;
-    # the web build (react-native-web) is exported to prove it bundles. Native builds are EAS,
-    # declared only (eas.json).
-    name: krypton app (mobile and web)
-    needs: [plan]
-    # As the other jobs that read the plan: `!cancelled()` and an `!= 'false'` test, so only the diff skips it.
-    if: ${{ !cancelled() && (needs.plan.outputs.full != 'false' || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'vscode') || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'app')) }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    defaults:
-      run:
-        working-directory: clients/app
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .node-version
-          cache: npm
-          cache-dependency-path: clients/app/package-lock.json
-      - name: Install from the app's own lockfile
-        run: npm ci
-      # As in @vibey/core: npm audit at high, less the declared, expiring exceptions.
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
-        with: { python-version: "3.12" }
-      - name: No high-severity advisory in any dependency, but a declared, unexpired exception
-        working-directory: .
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          python -m pip install --quiet -e src/vibey_tools/gh
-          vibey-gh advisory-check --workspace clients/app
-      - name: Type-check, strict
-        run: npm run typecheck
-      - name: Unit and screen tests, with the core at 100% of lines, branches, functions and statements
-        run: npm run coverage
-      - name: The web build bundles
-        run: npm run export:web
 
   vscode-extension-ubuntu:
     # The VS Code extension (clients/vscode, ADR-0059): its own Node toolchain and checks. It
@@ -1127,19 +1056,12 @@ jobs:
       # them, so adding one cannot leave a stale number behind.
       - name: Image contract - entrypoint runs
         run: |
-          # Two lines: `vibey-engine <version>`, then `krypton-app <version>` or
-          # `krypton-app not installed` (the image ships the engine alone).
+          # One line: `vibey-engine <version>` (the apps are retired, ADR-0108).
           out=$(docker run --rm vibey:ci --version)
           echo "$out"
-          engine=$(printf '%s\n' "$out" | sed -n 1p)
-          app=$(printf '%s\n' "$out" | sed -n 2p)
-          case "$engine" in
+          case "$out" in
             "vibey-engine "*) ;;
-            *) echo "::error::unexpected first --version line: $engine"; exit 1 ;;
-          esac
-          case "$app" in
-            "krypton-app "*) ;;
-            *) echo "::error::unexpected second --version line: $app"; exit 1 ;;
+            *) echo "::error::unexpected --version output: $out"; exit 1 ;;
           esac
 
       - name: Image contract - runs as non-root uid 10001
@@ -1542,9 +1464,7 @@ jobs:
       - tools
       - tools-lint
       - docs
-      - krypton-app
       - vibey-core
-      - app
       - vscode-extension-ubuntu
       - vscode-extension-macos
       - image

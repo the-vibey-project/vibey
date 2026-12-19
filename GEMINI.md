@@ -6,8 +6,7 @@
 Orchestrates claudeloop and codexloop (plus the local
 runner's two engines: `gptossloop`, the sovereign failover on GPT-OSS 20B, and opt-in
 `qwenloop` on Qwen) via PostgreSQL queue with lossless handoff. All three runners live in
-this repository under `src/vibey_runners/`. One package, `vibey-engine` (the apps ship as
-`krypton-app`); Python 3.12+; version held below 1.0 by `[version] max_major = 0`.
+this repository under `src/vibey_runners/`. One package, `vibey-engine`; Python 3.12+; version held below 1.0 by `[version] max_major = 0`.
 Context-bearing material follows the microslice contract of ADR-0075
 (`docs/context-microslices.md`). Facts only — procedures live in `.agent/rules/`
 (mirrors of `.claude/skills/`, `.cursor/rules/` and `.agents/skills/`).
@@ -107,12 +106,10 @@ Context-bearing material follows the microslice contract of ADR-0075
 - Never implement on `main`. PRs squash into `develop` via the merge train
   (`vibey-gh merge-train`); `vibey-gh promote` rebase-merges `develop` into
   `main` (linear history). `develop` → TestPyPI, `main` → PyPI, for `vibey-engine`
-  (`vibey-engine.yml`, the `Release` workflow) and, on a push that changes
-  `clients/krypton-app/`, `krypton-app` (`krypton-app.yml`) (ADR-0069). A successful
+  (`vibey-engine.yml`, the `Release` workflow) (ADR-0069). A successful
   `Release` on `main` is followed by the `vibey-v<version>` tag and GitHub Release
   (`github-release.yml`), the client binaries `release-binaries.yml` attaches to it
-  (the krypton app for web,
-  Android and iOS; the `.vsix`), and the extension's publication to Open VSX
+  (the `.vsix`), and the extension's publication to Open VSX
   (`openvsx.yml`). `clients/` is in
   `[version] code_paths`, so a client-only change is releasable. ADR-0028.
 - Sovereign self-hosted free is the default on every surface except engines; paid is declared-only
@@ -144,7 +141,7 @@ tenants keep their own pyproject, version, Python floor, tests and gates
 package, two engines, ADR-0064 — and vibey-runners-common) and
 `src/vibey_tools/{gh,skills,bootstrap}` (vibey-gh, vibey-skills,
 vibey-bootstrap). Sibling GitHub repos are gone and so are the separate PyPI
-names — the tree ships as one `vibey-engine` package (ADR-0037, ADR-0069); the apps ship as `krypton-app`.
+names — the tree ships as one `vibey-engine` package (ADR-0037, ADR-0069).
 
 ## Phases
 
@@ -244,8 +241,7 @@ uv run pip-audit --skip-editable
 
 CI (`.github/workflows/ci.yml`) also runs `noloss` (the no-loss property suite
 at 10,000 examples), `postgres-compatibility` (the database suite on PostgreSQL
-14–18), `krypton-app`, `vibey-core` (`@vibey/core`), `app` (krypton mobile and
-web), the two `VS Code extension` jobs (Ubuntu and macOS), `image` (amd64 and arm64 builds; each `Image contract - …`
+14–18), `vibey-core` (`@vibey/core`), the two `VS Code extension` jobs (Ubuntu and macOS), `image` (amd64 and arm64 builds; each `Image contract - …`
 step asserts one claim the Dockerfile makes), `chart` (Helm lint and golden
 render of every profile) and `cluster-smoke` (Helm install on minikube; each
 `Contract - …` step asserts one cluster behaviour). `tools-lint` additionally

@@ -34,7 +34,7 @@ classifiers = [
     "Topic :: Software Development :: Quality Assurance",
 ]
 # One package ships the whole engine family: `vibey-engine` (ADR-0037, renamed by
-# ADR-0069; the apps publish separately as `krypton-app`), so this is the union of every
+# ADR-0069; the apps it once shipped beside were retired, ADR-0108), so this is the union of every
 # bundled package's runtime requirements -- not the conductor's alone. The engine SDKs
 # are here rather than behind an extra because `pip install vibey-engine` installs the
 # engine binaries themselves: `vibey doctor` resolves them with `shutil.which`, and an

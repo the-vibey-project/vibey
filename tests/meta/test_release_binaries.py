@@ -122,17 +122,6 @@ def test_a_dispatched_publish_must_prove_its_commit_first() -> None:
     assert "mode=skip" in mode, "a push that bumps no version attaches nothing"
 
 
-def test_a_missing_credential_is_said_and_tracked_never_a_failure() -> None:
-    job = _spec()["jobs"]["app-ios"]
-    assert job["permissions"] == {"contents": "read", "issues": "write"}
-    missing = next(step for step in job["steps"] if step.get("if") == "env.EXPO_TOKEN == ''")
-    assert "::warning::" in missing["run"] and "vibey-gh tracking-issue raise" in missing["run"]
-    assert "exit 1" not in missing["run"]
-    build = next(step for step in job["steps"] if "eas-cli" in str(step.get("run", "")))
-    assert build["if"] == "env.EXPO_TOKEN != ''"
-    assert "|| true" not in build["run"], "with the credential, a failed build stays loud"
-
-
 def test_the_nightly_writes_only_its_own_rolling_prerelease_and_runs_nothing_from_the_tree() -> (
     None
 ):

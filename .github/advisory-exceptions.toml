@@ -34,6 +34,6 @@
 # reports the exception as matching nothing. Deleted rather than renewed, as the check asks.
 
 # No exception is declared. GHSA-fc5q-39xc-vjpf (picomatch 4.0.7 and 2.3.2) was excepted from
-# 2026-11-17 in the root workspace and in clients/app; `npm audit` stopped reporting it at high
+# 2026-11-17 in the root workspace and in the krypton app (since retired); `npm audit` stopped reporting it at high
 # or worse, the check reported both entries as matching nothing, and they were deleted rather
 # than renewed, as the check asks.

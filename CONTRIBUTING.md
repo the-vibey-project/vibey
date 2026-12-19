@@ -13,16 +13,16 @@ description: "How to contribute to vibey: one command sets up a fresh clone, and
 
 > [!NOTE]
 > **Just want to use vibey?** You do not need to clone the repository. The one-line install
-> puts the `vibey` engine (and, with `--with-krypton`, the `krypton` launcher) on macOS or Linux:
+> puts the `vibey` engine on macOS or Linux:
 >
 > ```bash
-> curl -fsSL https://raw.githubusercontent.com/the-vibey-project/vibey/main/scripts/install.sh | sh -s -- --with-krypton
+> curl -fsSL https://raw.githubusercontent.com/the-vibey-project/vibey/main/scripts/install.sh | sh
 > ```
 >
 > To drive vibey from Claude Code, Claude Desktop, Codex, Cursor, VS Code, Gemini CLI or Zed,
 > run `vibey connect --client <id> --dry-run` and then `--yes` (with no `--client` it writes a
-> registration for all seven). Every krypton app (desktop, VS Code extension, web, Android
-> and iOS) is covered step by step in [docs/guides/install.md](docs/guides/install.md) and
+> registration for all seven). The install is covered step by step in
+> [docs/guides/install.md](docs/guides/install.md) and
 > [docs/guides/downloads.md](docs/guides/downloads.md).
 >
 > vibey is a work in progress, not a finished product. Contributors and early testers are
@@ -97,9 +97,8 @@ uv run vibey --version
 ```
 
 You should see `vibey-gh setup` report each step as `changed`, `unchanged` or `failed`, and
-then the version check print two lines: the vibey-engine version (for example
-`vibey-engine 0.4.0`) and `krypton-app not installed`, because the krypton apps are a
-separate package that a clone does not install.
+then the version check print one line: the vibey-engine version (for example
+`vibey-engine 0.4.0`).
 
 `vibey-gh setup` is the whole environment in one idempotent command: it checks that git, uv
 and Python 3.12+ are present, syncs the dependencies, installs the pre-commit framework's

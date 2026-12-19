@@ -34,7 +34,7 @@ EXEMPTIONS = Path(__file__).with_name("ungated_python.toml")
 MIN_REASON = 20
 """A reason shorter than this says nothing a reviewer can weigh."""
 
-CEILING = 44
+CEILING = 43
 """The most prefixes that may be recorded as ungated. Lower it in the same change that gates a
 tree; never raise it without a written reason in review."""
 
@@ -215,7 +215,9 @@ def test_the_census_sees_the_trees_it_is_meant_to() -> None:
     assert len(files) > 1500
     linted = ruff_files()
     assert "scripts/typescript_artifacts.py" in linted
-    assert "clients/krypton-app/src/krypton_app/launcher.py" in linted, "a tenant's own [tool.ruff]"
+    assert "src/vibey_runners/claude/src/claudeloop/__init__.py" in linted, (
+        "a tenant's own [tool.ruff]"
+    )
     assert not any(f.startswith("src/vibey_runners/claude/legacy/") for f in linted), (
         "extend-exclude"
     )

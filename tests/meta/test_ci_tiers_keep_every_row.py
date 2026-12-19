@@ -49,9 +49,7 @@ AREA_JOBS: dict[str, tuple[str, ...]] = {
     "docs": ("uv-lock", "lint"),
     "image": ("lint",),
     "cluster-smoke": ("lint",),
-    "krypton-app": (),
     "vibey-core": (),
-    "app": (),
     "vscode-extension-ubuntu": (),
     "vscode-extension-macos": (),
     "chart": (),
@@ -657,11 +655,11 @@ def test_the_union_of_two_areas_runs_the_union_of_their_jobs(pair: tuple[str, st
 
 
 def test_a_gh_tenant_change_selects_the_jobs_that_install_it() -> None:
-    # Both required VS Code jobs, `vibey-core` and `app` run `pip install -e src/vibey_tools/gh`
+    # Both required VS Code jobs and `vibey-core` run `pip install -e src/vibey_tools/gh`
     # and `vibey-gh advisory-check`, so a change to that source must select them.
     outputs = _outputs_for(["src/vibey_tools/gh/vibey_gh/advisories.py"])
     assert outputs["full"] == "false"
-    assert {"vscode-extension-ubuntu", "vscode-extension-macos", "vibey-core", "app"} <= _would_run(
+    assert {"vscode-extension-ubuntu", "vscode-extension-macos", "vibey-core"} <= _would_run(
         outputs
     )
 
@@ -726,7 +724,7 @@ def test_a_tools_only_diff_runs_the_tools_jobs_and_not_the_rest() -> None:
     assert outputs["full"] == "false"
     ran = _would_run(outputs)
     assert {"tools", "tools-lint", "image", "cluster-smoke", "chart"} <= ran
-    assert not ran & {"noloss", "postgres-compatibility", "app", "krypton-app"}
+    assert not ran & {"noloss", "postgres-compatibility"}
     assert [row["package"] for row in json.loads(outputs["tools_matrix"])["include"]] == [
         "qwenloop"
     ]
@@ -735,7 +733,7 @@ def test_a_tools_only_diff_runs_the_tools_jobs_and_not_the_rest() -> None:
 def test_a_gh_only_diff_adds_the_client_jobs_that_install_vibey_gh() -> None:
     outputs = _outputs_for(["src/vibey_tools/gh/vibey_gh/x.py"])
     ran = _would_run(outputs)
-    assert {"tools", "tools-lint", "vscode-extension-macos", "vibey-core", "app"} <= ran
+    assert {"tools", "tools-lint", "vscode-extension-macos", "vibey-core"} <= ran
     # vibey-bootstrap installs vibey-gh from the tree, so a vibey-gh change selects both.
     assert [row["package"] for row in json.loads(outputs["tools_matrix"])["include"]] == [
         "vibey-gh",
@@ -746,7 +744,7 @@ def test_a_gh_only_diff_adds_the_client_jobs_that_install_vibey_gh() -> None:
 def test_a_vscode_only_diff_runs_the_vscode_jobs_and_no_python() -> None:
     outputs = _outputs_for(["clients/vscode/src/extension/chat.ts"])
     ran = _would_run(outputs)
-    assert {"vscode-extension-ubuntu", "vscode-extension-macos", "vibey-core", "app"} <= ran
+    assert {"vscode-extension-ubuntu", "vscode-extension-macos", "vibey-core"} <= ran
     assert not ran & {"noloss", "postgres-compatibility", "tools", "image"}
 
 

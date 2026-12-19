@@ -231,7 +231,7 @@ def main(
         "-v",
         callback=_version_callback,
         is_eager=True,
-        help="Print the vibey-engine and krypton-app versions and exit (-v is this flag, "
+        help="Print the vibey-engine version and exit (-v is this flag, "
         "even before a subcommand; the verbose flag is -d).",
     ),
     verbose: int = typer.Option(

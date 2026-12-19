@@ -3761,7 +3761,7 @@ Python & 3.12 (declared $\geq$3.12) & works on 3.12, 3.13, 3.14 & derived; decla
 PostgreSQL & 14 (checked on connect) & measured on 14.24: 22 migrations applied & declared; measured\\
 Ollama with gpt-oss:20b (sovereign default) & required unless a paid engine is set up; measured on 0.40.11 & - & measured\\
 Model download, gpt-oss:20b & 13.79 GB & qwen3:14b 9.28 GB (opt-in) & measured\\
-Install download, vibey-engine & 161.2 MB & with {[}hub{]} 162.8 MB; krypton-app 162.8 MB & measured\\
+Install download, vibey-engine & 161.2 MB & with {[}hub{]} 162.8 MB & measured\\
 Internet at runtime (sovereign path) & none & - & measured\\
 \end{tabular}
 \caption{Minimum and recommended requirements for the sovereign default (vibey, gpt-oss:20b on Ollama and PostgreSQL on one host), as the weekly measurement last recorded them. Measured on GitHub-hosted ubuntu-24.04-arm, Mac17,2 $\cdot$ Apple M5 $\cdot$ 24 GiB $\cdot$ macOS 26.6.2 (25G83), aarch64 $\cdot$ unknown chip $\cdot$ 23 GiB $\cdot$ Ubuntu 24.04.4 LTS, figures dated 2026-09-29 to 2026-10-26 (UTC); record \texttt{docs/architecture/evidence/minimum-specs.json}. A stale figure is the last good value, marked with the date it was last measured.}

@@ -18,7 +18,7 @@ they happen to be in. To let Claude Code or another chat assistant do the drivin
 
 **Checked** against the vibey-engine 0.4.0 source on `develop` (2026-11-24): the command help of
 `vibey new`, `answer`, `gates`, `recover`, `retry`, `abandon`, `inputs`, `projects` and
-`hub pair`, the hub's lifecycle code, and the desktop, VS Code and phone app sources. The steps
+`hub pair`, the hub's lifecycle code, and the VS Code source. The steps
 were not run end to end on a fresh machine here.
 
 ## The lesson
@@ -142,16 +142,6 @@ In VS Code the chat stays with the project and tells you, in plain words, each p
 each job that fails, and the moment it needs you or is done; `@krypton /follow` picks the thread
 up again after a break. The desktop app and the VS Code extension start the hub for you when they
 open.
-
-### Phone and web
-
-The krypton phone app and web bundle carry the same screens (Chat, Gates, the project card with
-resume, pause and unwind), but neither can reach a hub today. The phone app's pairing by QR code
-or 6-digit code is refused by the app itself ("This hub cannot pair devices yet"), and the web
-bundle, served from its own address, cannot read a hub that sends no cross-origin headers. Both
-are explained on [Install](install.md#phone-and-tablet). When it does connect, unwinding on a
-phone asks for Face ID, Touch ID or your passcode first, as spending does
-(`clients/app/src/core/device-policy.ts`).
 
 ### Before a device or an LLM can start a project
 

@@ -78,7 +78,7 @@ gather = [
   "gh release list --limit 3",
 ]
 covers = [
-  "promote-to-main.yml", "vibey-engine.yml", "krypton-app.yml", "github-release.yml",
+  "promote-to-main.yml", "vibey-engine.yml", "github-release.yml",
   "release-binaries.yml", "release-surfaces.yml", "openvsx.yml", "vibey-releasing",
 ]
 

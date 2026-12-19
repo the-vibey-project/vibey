@@ -852,13 +852,6 @@ class DeclaredFloorsProbe(ProbeInterface):
                 r'"node":\s*"([^"]+)"',
             ),
             self._pattern(
-                "declared.app_node",
-                "Node for the React Native app",
-                "semver",
-                d["app_manifest"],
-                r'"node":\s*"([^"]+)"',
-            ),
-            self._pattern(
                 "declared.node_recommended",
                 "Node the repository pins for development",
                 "version",
@@ -908,7 +901,7 @@ class DirectorySize:
 
 
 class PackageBuilder:
-    """Builds the engine and launcher wheels from this checkout, once per session.
+    """Builds the engine wheel from this checkout, once per session.
 
     A Linux cell's container is handed wheels built once on its host (`$VIBEY_SPECS_WHEELS`),
     so every cell installs the same artifacts and the checkout is mounted read-only.
@@ -931,7 +924,7 @@ class PackageBuilder:
         self._environ = environ
 
     def _key(self, wheel: Path) -> str:
-        return "vibey-engine" if wheel.name.startswith("vibey_engine-") else "krypton-app"
+        return "vibey-engine"
 
     def build(self) -> tuple[dict[str, Path], str]:
         if self._ws.wheel_paths:
@@ -940,15 +933,12 @@ class PackageBuilder:
         if prebuilt:
             for wheel in sorted(Path(prebuilt).glob("*.whl")):
                 self._ws.wheel_paths[self._key(wheel)] = wheel
-            missing = {"vibey-engine", "krypton-app"} - set(self._ws.wheel_paths)
+            missing = {"vibey-engine"} - set(self._ws.wheel_paths)
             if missing:
                 return {}, f"no prebuilt wheel for {', '.join(sorted(missing))} in {prebuilt}"
             return self._ws.wheel_paths, ""
         timeout = float(self._settings.install["install_timeout_s"])
-        for name, project in (
-            ("vibey-engine", self._settings.install["engine_project"]),
-            ("krypton-app", self._settings.install["krypton_project"]),
-        ):
+        for name, project in (("vibey-engine", self._settings.install["engine_project"]),):
             result = self._runner.run(
                 [
                     "uv",
@@ -964,7 +954,7 @@ class PackageBuilder:
                 return {}, f"`uv build` of {name} failed: {result.tail()}"
         for wheel in sorted(self._ws.wheels.glob("*.whl")):
             self._ws.wheel_paths[self._key(wheel)] = wheel
-        missing = {"vibey-engine", "krypton-app"} - set(self._ws.wheel_paths)
+        missing = {"vibey-engine"} - set(self._ws.wheel_paths)
         if missing:
             return {}, f"no wheel produced for {', '.join(sorted(missing))}"
         return self._ws.wheel_paths, ""
@@ -1091,9 +1081,6 @@ class InstallFootprintProbe(ProbeInterface):
         out: dict[str, list[str]] = {"vibey-engine": [engine]}
         for extra in self._settings.install["engine_extras"]:
             out[f"vibey-engine[{extra}]"] = [f"{engine}[{extra}]"]
-        # krypton-app resolves vibey-engine[hub] from its own metadata; the local engine
-        # wheel is named beside it so the resolver takes this checkout's engine, not PyPI's.
-        out["krypton-app"] = [str(wheels.get("krypton-app", "krypton-app")), f"{engine}[hub]"]
         if self._only:
             out = {k: v for k, v in out.items() if k in self._only}
         return out
@@ -1910,8 +1897,8 @@ class ModelBench(ProbeInterface):
 
 
 class ProcessFootprintProbe(ProbeInterface):
-    """Peak RSS and wall time of the everyday CLI commands, and idle RSS of the hub and the
-    krypton launcher, on the scratch database."""
+    """Peak RSS and wall time of the everyday CLI commands, and idle RSS of the hub, on the
+    scratch database."""
 
     name = "processes"
 
@@ -2013,11 +2000,6 @@ class ProcessFootprintProbe(ProbeInterface):
             ["serve"],
             int(self._settings.processes["serve_port"]),
         )
-        krypton = self._ws.venvs.get("krypton-app")
-        port = int(self._settings.processes["krypton_port"])
-        out += self._server(
-            "krypton", krypton, ["--no-browser", "--port", str(port)], port, binary="krypton"
-        )
         return out
 
     def _after_one_job(self, ran: bool) -> Figure:
@@ -2046,7 +2028,7 @@ class ProcessFootprintProbe(ProbeInterface):
         self, name: str, venv: Path | None, args: list[str], port: int, binary: str = "vibey"
     ) -> list[Figure]:
         ids = (f"process.{name}.idle_rss_mib", f"process.{name}.startup_s")
-        label = "vibey serve (hub)" if name == "serve" else "krypton --no-browser (launcher + hub)"
+        label = "vibey serve (hub)"
         method = f"start, poll /health/live, then sum RSS over the process tree once a second for {self._settings.processes['idle_s']} s idle"
         database = self._postgres.database
         if venv is None or database is None:
@@ -3326,12 +3308,12 @@ class Derivations(DerivationsInterface):
             ),
             Derivation(
                 "download.first_install_bytes",
-                "First install on the wire: krypton + hub + the sovereign model",
+                "First install on the wire: vibey-engine[hub] + the sovereign model",
                 "bytes",
-                "krypton-app download + sovereign model download",
-                ("install.krypton-app.download_bytes", f"model.{m}.download_bytes"),
+                "vibey-engine[hub] download + sovereign model download",
+                ("install.vibey-engine[hub].download_bytes", f"model.{m}.download_bytes"),
                 lambda v: int(
-                    v["install.krypton-app.download_bytes"] + v[f"model.{m}.download_bytes"]
+                    v["install.vibey-engine[hub].download_bytes"] + v[f"model.{m}.download_bytes"]
                 ),
             ),
             Derivation(
@@ -3801,7 +3783,7 @@ class LinuxDerivations(DerivationSourceInterface):
         for cell in self._matrix.cells():
             p = cell.prefix
             b = self._matrix.bundle_prefix(cell.arch)
-            engine, krypton = f"{p}.install.vibey-engine", f"{p}.install.krypton-app"
+            engine = f"{p}.install.vibey-engine"
 
             # Any: the inputs are untyped measured figures (dict[str, Any]), so the result is too.
             def minimum_need(v: Mapping[str, Any], p: str = p, b: str = b, e: str = engine) -> Any:
@@ -3830,12 +3812,11 @@ class LinuxDerivations(DerivationSourceInterface):
                 return round(v[f"{p}.disk.minimum_need_gb"] + v["disk.ledger_growth_gb"], 1)
 
             # Any: the inputs are untyped measured figures (dict[str, Any]), so the result is too.
-            def recommended_need(v: Mapping[str, Any], p: str = p, kr: str = krypton) -> Any:
+            def recommended_need(v: Mapping[str, Any], p: str = p) -> Any:
                 return round(
                     v[f"{p}.disk.minimum_need_gb"]
                     + (
-                        v[f"{kr}.venv_bytes"]
-                        + sum(v[f"model.{o}.download_bytes"] for o in optional)
+                        sum(v[f"model.{o}.download_bytes"] for o in optional)
                         + v["disk.dev_venv_bytes"]
                         + (
                             v["assumption.recommended_worktrees"]
@@ -3903,10 +3884,9 @@ class LinuxDerivations(DerivationSourceInterface):
                     f"{p}.disk.recommended_need_gb",
                     f"{cell.name} ({cell.arch}): free disk recommended",
                     "GB",
-                    "minimum need + krypton-app venv + optional models + dev venv + further worktrees + room to re-pull the model",
+                    "minimum need + optional models + dev venv + further worktrees + room to re-pull the model",
                     (
                         f"{p}.disk.minimum_need_gb",
-                        f"{krypton}.venv_bytes",
                         *[f"model.{o}.download_bytes" for o in optional],
                         "disk.dev_venv_bytes",
                         "assumption.recommended_worktrees",
@@ -4170,12 +4150,11 @@ class RequirementTables:
                 "vibey processes",
                 f"CLI {self.c('process.cli.status.max_rss_mib')}; worker {self.c('process.cli.worker_once.max_rss_mib')}; "
                 f"hub idle {self.c('process.serve.idle_rss_mib')}",
-                f"krypton launcher + hub idle {self.c('process.krypton.idle_rss_mib')}",
+                "-",
                 [
                     "process.cli.status.max_rss_mib",
                     "process.cli.worker_once.max_rss_mib",
                     "process.serve.idle_rss_mib",
-                    "process.krypton.idle_rss_mib",
                 ],
             ),
         ]
@@ -4223,14 +4202,14 @@ class RequirementTables:
             self.row(
                 "Install download, vibey-engine",
                 self.c("install.vibey-engine.download_bytes"),
-                f"with [hub] {self.c('install.vibey-engine[hub].download_bytes')}; krypton-app {self.c('install.krypton-app.download_bytes')}",
-                ["install.vibey-engine.download_bytes", "install.krypton-app.download_bytes"],
+                f"with [hub] {self.c('install.vibey-engine[hub].download_bytes')}",
+                ["install.vibey-engine.download_bytes", "install.vibey-engine[hub].download_bytes"],
             ),
             self.row(
                 "Installed size, vibey-engine",
                 self.c("install.vibey-engine.venv_bytes"),
-                f"krypton-app {self.c('install.krypton-app.venv_bytes')}",
-                ["install.vibey-engine.venv_bytes", "install.krypton-app.venv_bytes"],
+                f"with [hub] {self.c('install.vibey-engine[hub].venv_bytes')}",
+                ["install.vibey-engine.venv_bytes", "install.vibey-engine[hub].venv_bytes"],
             ),
             self.row(
                 f"Model download, {m}",
@@ -4255,22 +4234,16 @@ class RequirementTables:
     def clients(self) -> list[Row]:
         return [
             self.row(
-                "krypton-app (launcher)",
-                f"Python {self.c('python.floor')}; pulls vibey-engine[hub]",
-                "-",
-                ["python.floor"],
+                "Hub (ACP, MCP and the VS Code extension connect to it)",
+                f"vibey-engine[hub] on Python {self.c('python.floor')}; `vibey serve`",
+                f"hub idle {self.c('process.serve.idle_rss_mib')}",
+                ["python.floor", "process.serve.idle_rss_mib"],
             ),
             self.row(
                 "VS Code extension",
                 f"VS Code {self.c('declared.vscode_engine')}; Node {self.c('declared.vscode_node')} to build",
                 f"Node {self.c('declared.node_recommended')}",
                 ["declared.vscode_engine", "declared.vscode_node", "declared.node_recommended"],
-            ),
-            self.row(
-                "React Native app (mobile, web)",
-                f"Node {self.c('declared.app_node')}",
-                f"Node {self.c('declared.node_recommended')}",
-                ["declared.app_node", "declared.node_recommended"],
             ),
         ]
 
