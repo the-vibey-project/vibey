@@ -123,7 +123,6 @@ def run_attempt(spec_path: Path) -> int:
                 spec["plan"],
                 config.max_turns,
                 startup_timeout_seconds=config.startup_timeout_seconds,
-                desktop_notifications=True,
                 tool_limits=config.tools,
                 max_empty_reply_retries=config.max_empty_reply_retries,
                 max_recorded_argument_chars=config.max_recorded_argument_chars,

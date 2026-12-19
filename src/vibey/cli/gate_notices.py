@@ -225,7 +225,7 @@ class GateNoticeDoctor:
         return (
             f"WARN {CHECK_NAME:<20} {count} gate{'' if count == 1 else 's'} waiting, "
             f"nobody will be told{rest}: {where}. Set [notifications] enabled = true with "
-            "desktop alerts or a webhook, or watch `vibey gates`"
+            "a webhook, messaging, email or SMS channel, or watch `vibey gates`"
         )
 
     def _silence(self, project: ProjectRecord) -> NoticeReason | None:

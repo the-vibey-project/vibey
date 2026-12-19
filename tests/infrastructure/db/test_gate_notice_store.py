@@ -52,7 +52,7 @@ def test_the_store_and_its_drafts_satisfy_their_declared_seams(
 async def test_each_notice_is_recorded_once(migrated_pool: asyncpg.Pool, project_id: UUID) -> None:
     store = PostgresGateNoticeStore(migrated_pool)
     gate_id = uuid4()
-    delivered = _notice(project_id, gate_id, 0, channels={"desktop": True})
+    delivered = _notice(project_id, gate_id, 0, channels={"webhooks": [True]})
     undeliverable = _notice(
         project_id, gate_id, 1, reason=NoticeReason.DISABLED, detail="nobody will be told"
     )

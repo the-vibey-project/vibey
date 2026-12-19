@@ -676,3 +676,43 @@ def test_a_flood_of_connections_cannot_make_an_endless_log() -> None:
     before = len(lines)
     log.deny("quiet.evil.example:443", "x")
     assert len(lines) == before + 1
+
+
+@sync
+async def test_the_model_listener_is_left_off_when_the_gate_is_told_to(capsys) -> None:
+    import socket
+
+    def free_port() -> int:
+        with socket.socket() as probe:
+            probe.bind(("127.0.0.1", 0))
+            return probe.getsockname()[1]
+
+    proxy_port, model_port = free_port(), free_port()
+    env = {
+        "EGRESS_ALLOW": "github.com",
+        "EGRESS_MODEL_GATE": "OFF",
+        "EGRESS_PROXY_PORT": str(proxy_port),
+        "EGRESS_MODEL_PORT": str(model_port),
+    }
+    task = asyncio.ensure_future(gate.Gate(env).serve())
+    try:
+        out = ""
+        for _ in range(50):
+            await asyncio.sleep(0.05)
+            out += capsys.readouterr().out
+            if "egress gate up" in out:
+                break
+        else:
+            raise AssertionError("the gate never said it was up")
+        assert "model=off" in out
+        _, writer = await asyncio.open_connection("127.0.0.1", proxy_port)
+        writer.close()
+        try:
+            await asyncio.open_connection("127.0.0.1", model_port)
+        except OSError:
+            pass
+        else:
+            raise AssertionError("the model listener is up although the gate was told it is off")
+    finally:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)

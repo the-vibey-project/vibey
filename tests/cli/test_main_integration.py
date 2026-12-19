@@ -465,7 +465,7 @@ def test_new_project_stores_cycle_budget_caps_in_config(tmp_path: Path) -> None:
 
 def test_new_project_stores_runtime_observability_tables(tmp_path: Path) -> None:
     (tmp_path / "vibey.toml").write_text(
-        "[notifications]\nenabled = true\ndesktop = false\n\n"
+        "[notifications]\nenabled = true\n\n"
         '[[notifications.webhooks]]\nurl = "https://example.test/hook"\nsecret = "secret"\n\n'
         "[telemetry]\nenabled = false\n"
     )
@@ -483,7 +483,6 @@ def test_new_project_stores_runtime_observability_tables(tmp_path: Path) -> None
     config = asyncio.run(load())
     assert config["notifications"] == {
         "enabled": True,
-        "desktop": False,
         "webhooks": [{"url": "https://example.test/hook", "secret": "secret"}],
     }
     assert config["telemetry"] == {"enabled": False}
