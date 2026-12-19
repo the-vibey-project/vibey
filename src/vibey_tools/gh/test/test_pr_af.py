@@ -251,6 +251,43 @@ def test_command_writes_outputs_and_summary(tmp_path: Path) -> None:
     assert fake.calls[0]["max_duration_seconds"] == 3600
 
 
+EMPTY_INTAKE = (
+    "pr-af ended 'failed' without a verdict: 400: 8 validation errors for IntakeResult\n"
+    "pr_type\n  Field required [type=missing, input_value={}, input_type=dict]"
+)
+
+
+def test_an_empty_intake_names_the_model_and_the_fallback(tmp_path: Path) -> None:
+    """A model that answers pr-af's intake step with `{}` can never produce a verdict. The
+    reason says so, names the model, and says the fallback reviewer decides the gate."""
+    output = tmp_path / "output"
+    command = pr_af.PrAfCommand(
+        cfg(tmp_path, enabled=True, ref=SHA),
+        client=FakeClient(pr_af.PrAfVerdict(None, reason=EMPTY_INTAKE)),
+        env={"PR_URL": "https://github.com/o/r/pull/1", "GITHUB_OUTPUT": str(output)},
+        out=io.StringIO(),
+    )
+    assert command.run() == 0
+    written = dict(line.split("=", 1) for line in output.read_text().splitlines())
+    assert written["passed"] == ""
+    assert written["model"] in written["reason"]
+    assert "empty answer" in written["reason"] and "fallback" in written["reason"]
+    assert "IntakeResult" not in written["reason"]
+
+
+def test_other_failures_keep_their_own_reason(tmp_path: Path) -> None:
+    output = tmp_path / "output"
+    command = pr_af.PrAfCommand(
+        cfg(tmp_path, enabled=True, ref=SHA),
+        client=FakeClient(pr_af.PrAfVerdict(None, reason="pr-af ended 'failed': boom")),
+        env={"PR_URL": "https://github.com/o/r/pull/1", "GITHUB_OUTPUT": str(output)},
+        out=io.StringIO(),
+    )
+    assert command.run() == 0
+    written = dict(line.split("=", 1) for line in output.read_text().splitlines())
+    assert written["reason"] == "pr-af ended 'failed': boom"
+
+
 def test_command_derives_the_url_from_the_workflow_context(tmp_path: Path) -> None:
     fake = FakeClient(pr_af.PrAfVerdict(True, 0, "APPROVE", "ok"))
     command = pr_af.PrAfCommand(
