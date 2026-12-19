@@ -111,8 +111,7 @@ Context-bearing material follows the microslice contract of ADR-0075
   `clients/krypton-app/`, `krypton-app` (`krypton-app.yml`) (ADR-0069). A successful
   `Release` on `main` is followed by the `vibey-v<version>` tag and GitHub Release
   (`github-release.yml`), the client binaries `release-binaries.yml` attaches to it
-  (krypton desktop for Linux, and for macOS as a `.dmg`, ad-hoc signed while the
-  Developer ID signing and notarisation secrets are absent; the krypton app for web,
+  (the krypton app for web,
   Android and iOS; the `.vsix`), and the extension's publication to Open VSX
   (`openvsx.yml`). `clients/` is in
   `[version] code_paths`, so a client-only change is releasable. ADR-0028.
@@ -246,9 +245,7 @@ uv run pip-audit --skip-editable
 CI (`.github/workflows/ci.yml`) also runs `noloss` (the no-loss property suite
 at 10,000 examples), `postgres-compatibility` (the database suite on PostgreSQL
 14–18), `krypton-app`, `vibey-core` (`@vibey/core`), `app` (krypton mobile and
-web), the two `VS Code extension` jobs (Ubuntu and macOS), `desktop` (krypton desktop on
-Ubuntu, Arch, Fedora and macOS; the macOS cell also bundles the app and images it in a `.dmg`,
-as `release-binaries.yml` does), `image` (amd64 and arm64 builds; each `Image contract - …`
+web), the two `VS Code extension` jobs (Ubuntu and macOS), `image` (amd64 and arm64 builds; each `Image contract - …`
 step asserts one claim the Dockerfile makes), `chart` (Helm lint and golden
 render of every profile) and `cluster-smoke` (Helm install on minikube; each
 `Contract - …` step asserts one cluster behaviour). `tools-lint` additionally

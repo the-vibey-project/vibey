@@ -865,41 +865,6 @@ class DeclaredFloorsProbe(ProbeInterface):
                 d["node_version_file"],
                 r"^\s*(\S+)\s*$",
             ),
-            self._pattern(
-                "declared.desktop_meson",
-                "meson for the desktop client",
-                "semver",
-                d["desktop_meson"],
-                r"meson_version:\s*'([^']+)'",
-            ),
-            self._pattern(
-                "declared.desktop_glib",
-                "glib-2.0 for the desktop client",
-                "semver",
-                d["desktop_meson"],
-                r"dependency\('glib-2\.0',\s*version:\s*'([^']+)'",
-            ),
-            self._pattern(
-                "declared.desktop_json_glib",
-                "json-glib-1.0 for the desktop client",
-                "semver",
-                d["desktop_meson"],
-                r"'json-glib-1\.0',\s*\n\s*version:\s*'([^']+)'",
-            ),
-            self._pattern(
-                "declared.desktop_gtk4",
-                "GTK 4 for the desktop GUI",
-                "semver",
-                d["desktop_meson"],
-                r"dependency\('gtk4',\s*version:\s*'([^']+)'",
-            ),
-            self._pattern(
-                "declared.desktop_libadwaita",
-                "libadwaita for the desktop GUI",
-                "semver",
-                d["desktop_meson"],
-                r"dependency\('libadwaita-1',\s*version:\s*'([^']+)'",
-            ),
         ]
 
 
@@ -2454,9 +2419,8 @@ class LinuxMatrix:
 class LinuxCellProbe(ProbeInterface):
     """Inside one distribution's container: what that distribution offers and what vibey
     costs on it. The OS release and glibc; the repository version of each floor's package
-    (kernel, Python, PostgreSQL, the desktop libraries), read from metadata, not installed;
-    the closure each package set adds (the bootstrap's base, PostgreSQL, the desktop
-    libraries), as the package manager's own installed sizes; and a cold install of the
+    (kernel, Python, PostgreSQL), read from metadata, not installed;
+    the closure each package set adds (the bootstrap's base and PostgreSQL), as the package manager's own installed sizes; and a cold install of the
     declared targets with uv. The container's kernel, cores and memory are its runner's, so
     they describe the host, not the distribution, and are recorded with the host instead.
     """
@@ -3870,8 +3834,7 @@ class LinuxDerivations(DerivationSourceInterface):
                 return round(
                     v[f"{p}.disk.minimum_need_gb"]
                     + (
-                        v[f"{p}.pkg.desktop.bytes"]
-                        + v[f"{kr}.venv_bytes"]
+                        v[f"{kr}.venv_bytes"]
                         + sum(v[f"model.{o}.download_bytes"] for o in optional)
                         + v["disk.dev_venv_bytes"]
                         + (
@@ -3899,12 +3862,6 @@ class LinuxDerivations(DerivationSourceInterface):
 
             def floor_glibc(v: Mapping[str, Any], p: str = p) -> bool:
                 return Versions.at_least(v[f"{p}.glibc"], v[f"{p}.install.glibc_floor"])
-
-            def floor_desktop(v: Mapping[str, Any], p: str = p) -> bool:
-                return all(
-                    Versions.at_least(v[f"{p}.packaged.{role}"], v[f"declared.desktop_{role}"])
-                    for role in ("glib", "json_glib", "gtk4", "libadwaita")
-                )
 
             specs += [
                 Derivation(
@@ -3946,10 +3903,9 @@ class LinuxDerivations(DerivationSourceInterface):
                     f"{p}.disk.recommended_need_gb",
                     f"{cell.name} ({cell.arch}): free disk recommended",
                     "GB",
-                    "minimum need + desktop closure + krypton-app venv + optional models + dev venv + further worktrees + room to re-pull the model",
+                    "minimum need + krypton-app venv + optional models + dev venv + further worktrees + room to re-pull the model",
                     (
                         f"{p}.disk.minimum_need_gb",
-                        f"{p}.pkg.desktop.bytes",
                         f"{krypton}.venv_bytes",
                         *[f"model.{o}.download_bytes" for o in optional],
                         "disk.dev_venv_bytes",
@@ -3991,23 +3947,6 @@ class LinuxDerivations(DerivationSourceInterface):
                     "glibc >= the newest glibc any installed wheel requires",
                     (f"{p}.glibc", f"{p}.install.glibc_floor"),
                     floor_glibc,
-                ),
-                Derivation(
-                    f"{p}.floor.desktop",
-                    f"{cell.name} ({cell.arch}): packaged desktop libraries meet the client's floors",
-                    "verdict",
-                    "glib, json-glib, gtk4 and libadwaita each >= the meson.build floor",
-                    (
-                        f"{p}.packaged.glib",
-                        "declared.desktop_glib",
-                        f"{p}.packaged.json_glib",
-                        "declared.desktop_json_glib",
-                        f"{p}.packaged.gtk4",
-                        "declared.desktop_gtk4",
-                        f"{p}.packaged.libadwaita",
-                        "declared.desktop_libadwaita",
-                    ),
-                    floor_desktop,
                 ),
             ]
         return specs
@@ -4333,13 +4272,6 @@ class RequirementTables:
                 f"Node {self.c('declared.node_recommended')}",
                 ["declared.app_node", "declared.node_recommended"],
             ),
-            self.row(
-                "Desktop (C, GTK 4)",
-                f"meson {self.c('declared.desktop_meson')}; glib {self.c('declared.desktop_glib')}; "
-                f"json-glib {self.c('declared.desktop_json_glib')}",
-                f"GUI: gtk4 {self.c('declared.desktop_gtk4')}, libadwaita {self.c('declared.desktop_libadwaita')}",
-                ["declared.desktop_meson", "declared.desktop_gtk4", "declared.desktop_libadwaita"],
-            ),
         ]
 
     def paper(self) -> list[Row]:
@@ -4444,7 +4376,7 @@ class LinuxTables:
         for cell in self._matrix.cells():
             p, mode = cell.prefix, self.mode(cell)
             if mode == "not run":
-                rows.append([cell.name, cell.arch, f"not run: {cell.reason}", *["-"] * 6])
+                rows.append([cell.name, cell.arch, f"not run: {cell.reason}", *["-"] * 5])
                 continue
             fids = [
                 f"{p}.os_release",
@@ -4456,9 +4388,6 @@ class LinuxTables:
                 f"{p}.floor.python",
                 f"{p}.packaged.postgres",
                 f"{p}.floor.postgres",
-                f"{p}.packaged.gtk4",
-                f"{p}.packaged.libadwaita",
-                f"{p}.floor.desktop",
             ]
             ids += fids
             rows.append(
@@ -4471,7 +4400,6 @@ class LinuxTables:
                     self.version(f"{p}.packaged.kernel"),
                     f"{self.version(f'{p}.packaged.python')} (>= {self.short('python.floor')}: {self.short(f'{p}.floor.python')})",
                     f"{self.version(f'{p}.packaged.postgres')} (>= {self.short('declared.postgres_min_major')}: {self.short(f'{p}.floor.postgres')})",
-                    f"gtk4 {self.version(f'{p}.packaged.gtk4')}, libadwaita {self.version(f'{p}.packaged.libadwaita')} (meet floors: {self.short(f'{p}.floor.desktop')})",
                 ]
             )
         return rows, ids
@@ -4684,7 +4612,6 @@ class DocsRenderer(RequirementsRendererInterface):
                     "Kernel (packaged)",
                     "Python (packaged)",
                     "PostgreSQL (packaged)",
-                    "Desktop libraries (packaged)",
                 ],
             ),
             "linux-requirements": self._matrix(

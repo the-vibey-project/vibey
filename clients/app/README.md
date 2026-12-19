@@ -152,7 +152,7 @@ refuses any key it does not know (a `"$comment"` key stopped `eas init`).
 
 - Pairing by QR or code. The hub's pairing routes exist (ADR-0071), but the app does not call
   them yet; the host token connects today. The app's QR reader also expects `krypton:` and
-  `krypton-nightly:` links, while the hub and the desktop app use `vibey-pair://`
+  `krypton-nightly:` links, while the hub uses `vibey-pair://`
   (`src/core/pairing.ts`), so the two do not match yet.
 - mDNS discovery of hubs on the network.
 - Lane stop, wind-down and prompt, and starting a run from Loops & Effort.
@@ -166,7 +166,6 @@ checks nobody has run yet are in [ACCESSIBILITY.md](ACCESSIBILITY.md).
 ## Where next
 
 - [The hub API](../../docs/reference/hub-api.md): every route the app calls.
-- [krypton desktop](../desktop/README.md): the desktop client, which already pairs by code.
 - [@vibey/core](../../packages/vibey-core/README.md): the shared TypeScript the app reads from
   source.
 

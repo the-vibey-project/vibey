@@ -109,12 +109,11 @@ flowchart TB
     K8sCRD -->|reconciled by| IOperatorHandlers
     IOperatorHandlers --> AppResources
 
-    subgraph Clients["krypton clients — every app and interface (sub-doctrine 9.e, ADR-0065 – ADR-0068, ADR-0073)"]
+    subgraph Clients["krypton clients — every app and interface (sub-doctrine 9.e, ADR-0065 – ADR-0068)"]
         kryptonApp["clients/krypton-app — krypton-app package<br/>the krypton launcher for the local hub (ADR-0069)"]
         VibeyCore["packages/vibey-core — @vibey/core<br/>pure TypeScript shared by every client, HubTransport (ADR-0067)"]
         VSCodeExt["clients/vscode — krypton VS Code extension (ADR-0059)"]
         MobileWeb["clients/app — krypton for iOS, Android and the web<br/>(Expo, react-native-web)"]
-        Desktop["clients/desktop — krypton desktop, C17 on GTK 4 + libadwaita<br/>libkryptondesktop core, _vibey._tcp discovery (ADR-0073)"]
     end
 
     subgraph HubLayer["The hub — vibey serve (ADR-0068, ADR-0071)"]
@@ -125,7 +124,6 @@ flowchart TB
     VibeyCore --> Hub
     VSCodeExt --> VibeyCore
     MobileWeb --> VibeyCore
-    Desktop --> Hub
     kryptonApp -->|starts vibey serve| Hub
 
     subgraph Operations["Operator controls — effort, failover, rest and dispatch"]

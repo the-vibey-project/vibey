@@ -281,7 +281,7 @@ the key and goes back to the local command line at once.
 
 ## The one hub on this computer
 
-There is one vibey hub per user, and every krypton interface (this editor, the desktop app, a
+There is one vibey hub per user, and every krypton interface (this editor, a
 terminal) starts and stops the same one. When the editor opens and no hub runs, krypton starts it
 (`vibey hub start`, in the background; switch it off with `vibey.hubAutostart`). **Closing the
 editor never stops it.** **krypton: Start the vibey hub on this computer** (`/hub start`),

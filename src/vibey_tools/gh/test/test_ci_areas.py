@@ -254,7 +254,6 @@ def test_a_core_change_yields_vscode_and_app() -> None:
         ("clients/vscode/src/x.ts", "vscode"),
         ("clients/app/src/x.ts", "app"),
         ("clients/krypton-app/x.py", "krypton_app"),
-        ("clients/desktop/src/main.c", "desktop"),
         ("deploy/helm/vibey/values.yaml", "deploy"),
         ("docs/a/b/c.md", "docs"),
         ("docs-src/explorer.ts", "docs"),
@@ -501,7 +500,6 @@ def test_the_full_decision_names_every_area_and_the_reasons_it_was_given() -> No
         "vscode",
         "app",
         "krypton_app",
-        "desktop",
         "deploy",
         "docs",
     }
@@ -517,7 +515,7 @@ def toml_rows(job: str, tier: str) -> list[dict[str, Any]]:
 def snapshot_rows() -> dict[str, list[dict[str, Any]]]:
     """The matrices ci.yml declared before the jobs read them from the plan job."""
     snapshot = json.loads(SNAPSHOT.read_text(encoding="utf-8"))
-    return {job: snapshot[job] for job in ("tools", "postgres-compatibility", "desktop")}
+    return {job: snapshot[job] for job in ("tools", "postgres-compatibility")}
 
 
 def canonical(rows: list[dict[str, Any]]) -> list[str]:
@@ -532,7 +530,6 @@ def test_the_toml_full_rows_equal_the_snapshot_of_the_old_ci_yml_matrices() -> N
     assert {job: len(rows) for job, rows in declared.items()} == {
         "tools": 24,
         "postgres-compatibility": 5,
-        "desktop": 4,
     }
     for job, rows in declared.items():
         assert canonical(toml_rows(job, "full")) == canonical(rows), job
@@ -551,7 +548,7 @@ def test_the_vscode_extension_is_not_a_matrix_job_here() -> None:
 
 
 def test_the_union_of_pr_and_full_rows_is_the_full_set_and_pr_rows_are_a_subset() -> None:
-    for job in ("tools", "postgres-compatibility", "desktop"):
+    for job in ("tools", "postgres-compatibility"):
         full, pr = toml_rows(job, "full"), toml_rows(job, "pr")
         assert pr, job
         assert all(row in full for row in pr), job
@@ -560,7 +557,6 @@ def test_the_union_of_pr_and_full_rows_is_the_full_set_and_pr_rows_are_a_subset(
     assert {row["package"] for row in toml_rows("tools", "pr")} == set(TOOLS_DIRS)
     assert all(row["python"] == "3.12" and "os" not in row for row in toml_rows("tools", "pr"))
     assert [row["postgres"] for row in toml_rows("postgres-compatibility", "pr")] == [14, 18]
-    assert [row["distro"] for row in toml_rows("desktop", "pr")] == ["ubuntu"]
 
 
 def test_the_pr_tier_matrices_follow_the_areas() -> None:
@@ -571,17 +567,14 @@ def test_the_pr_tier_matrices_follow_the_areas() -> None:
         14,
         18,
     ]
-    assert real().matrix("desktop", python)["include"] == []
-    desktop = classify("clients/desktop/src/x.c")
-    assert [row["distro"] for row in real().matrix("desktop", desktop)["include"]] == ["ubuntu"]
-    assert real().matrix("tools", desktop)["include"] == []
+    krypton = classify("clients/krypton-app/x.py")
+    assert real().matrix("tools", krypton)["include"] == []
 
 
 def test_a_full_decision_selects_every_full_row() -> None:
     decision = real().full_decision("x")
     assert len(real().matrix("tools", decision)["include"]) == 24
     assert len(real().matrix("postgres-compatibility", decision)["include"]) == 5
-    assert len(real().matrix("desktop", decision)["include"]) == 4
 
 
 def test_owners_that_select_no_row_never_empty_the_job() -> None:
@@ -602,7 +595,7 @@ def test_an_unknown_job_or_tier_is_refused() -> None:
 
 def test_an_empty_row_set_prints_the_any_output_false_and_no_matrix() -> None:
     outputs = real().outputs(classify("clients/krypton-app/package.json"))
-    assert outputs["tools_any"] == outputs["postgres_any"] == outputs["desktop_any"] == "false"
+    assert outputs["tools_any"] == outputs["postgres_any"] == "false"
     assert not [key for key in outputs if key.endswith("_matrix")]
     assert "include" not in "".join(outputs.values())
 
@@ -615,7 +608,6 @@ def test_outputs_are_the_plans_lines_in_order() -> None:
         "tier",
         "tools_any",
         "postgres_any",
-        "desktop_any",
         "postgres_matrix",
     ]
     assert outputs["areas"] == '["python"]'
@@ -628,7 +620,7 @@ def test_outputs_are_the_plans_lines_in_order() -> None:
     assert len(json.loads(both["tools_matrix"])["include"]) == 2
 
 
-ALL_AREAS = sorted({"python", "tools", "vscode", "app", "krypton_app", "desktop", "deploy", "docs"})
+ALL_AREAS = sorted({"python", "tools", "vscode", "app", "krypton_app", "deploy", "docs"})
 
 
 def test_a_full_decision_always_prints_every_declared_area() -> None:
@@ -750,12 +742,11 @@ def test_the_coverage_failure_names_up_to_ten_files() -> None:
 def defaults_for_everything(lines: dict[str, str]) -> None:
     assert lines["full"] == "true" and lines["tier"] == "full"
     assert json.loads(lines["areas"]) == sorted(
-        {"python", "tools", "vscode", "app", "krypton_app", "desktop", "deploy", "docs"}
+        {"python", "tools", "vscode", "app", "krypton_app", "deploy", "docs"}
     )
-    assert (lines["tools_any"], lines["postgres_any"], lines["desktop_any"]) == ("true",) * 3
+    assert (lines["tools_any"], lines["postgres_any"]) == ("true",) * 2
     assert len(json.loads(lines["tools_matrix"])["include"]) == 24
     assert len(json.loads(lines["postgres_matrix"])["include"]) == 5
-    assert len(json.loads(lines["desktop_matrix"])["include"]) == 4
 
 
 def test_the_cli_prints_github_output_lines_and_defaults_to_full_when_git_fails(capsys) -> None:
@@ -780,7 +771,7 @@ def test_a_clean_docs_diff_prints_the_pr_tier_and_only_the_gh_dependants(capsys)
     assert status == 0
     assert lines["areas"] == '["docs"]'
     assert (lines["full"], lines["tier"]) == ("false", "pr")
-    assert (lines["postgres_any"], lines["desktop_any"]) == ("false", "false")
+    assert lines["postgres_any"] == "false"
     assert lines["tools_any"] == "true"
     rows = json.loads(lines["tools_matrix"])["include"]
     assert sorted(row["package"] for row in rows) == [
@@ -788,13 +779,13 @@ def test_a_clean_docs_diff_prints_the_pr_tier_and_only_the_gh_dependants(capsys)
         "vibey-gh",
         "vibey-skills",
     ]
-    assert "postgres_matrix" not in lines and "desktop_matrix" not in lines
+    assert "postgres_matrix" not in lines
     assert err == ""
 
 
 def test_a_krypton_app_only_diff_prints_no_matrix_at_all(capsys) -> None:
     _, lines, err = run_areas(FakeRunner(stdout="clients/krypton-app/package.json\0"), capsys)
-    assert (lines["tools_any"], lines["postgres_any"], lines["desktop_any"]) == ("false",) * 3
+    assert (lines["tools_any"], lines["postgres_any"]) == ("false",) * 2
     assert not [key for key in lines if key.endswith("_matrix")]
     assert err == ""
 
@@ -804,7 +795,6 @@ def test_a_python_diff_prints_the_small_matrices(capsys) -> None:
     assert status == 0 and lines["tier"] == "pr"
     assert lines["postgres_any"] == "true"
     assert json.loads(lines["postgres_matrix"]) == {"include": [{"postgres": 14}, {"postgres": 18}]}
-    assert lines["desktop_any"] == "false" and "desktop_matrix" not in lines
 
 
 def test_a_full_event_never_runs_git(capsys) -> None:
@@ -883,7 +873,7 @@ def test_a_broken_map_widens_to_the_full_defaults_and_exits_zero(tmp_path, capsy
     ghost = tmp_path / "ghost.toml"
     ghost.write_text(
         MATRICES_TOML.read_text(encoding="utf-8").replace(
-            'areas = ["desktop"]', 'areas = ["desktop", "no_such_area"]'
+            'areas = ["python", "deploy"]', 'areas = ["python", "deploy", "no_such_area"]'
         )
     )
     no_full = tmp_path / "nofull.toml"
@@ -941,10 +931,10 @@ def test_both_subcommands_are_registered_and_find_the_maps_from_the_root(
     defaults_for_everything(
         dict(line.split("=", 1) for line in capsys.readouterr().out.splitlines())
     )
-    assert main(["ci-matrix", "--job", "desktop"]) == 0
-    assert len(json.loads(capsys.readouterr().out)["include"]) == 4
-    assert main(["ci-matrix", "--job", "desktop", "--tier", "pr"]) == 0
-    assert [row["distro"] for row in json.loads(capsys.readouterr().out)["include"]] == ["ubuntu"]
+    assert main(["ci-matrix", "--job", "postgres-compatibility"]) == 0
+    assert len(json.loads(capsys.readouterr().out)["include"]) == 5
+    assert main(["ci-matrix", "--job", "postgres-compatibility", "--tier", "pr"]) == 0
+    assert [row["postgres"] for row in json.loads(capsys.readouterr().out)["include"]] == [14, 18]
 
 
 def test_real_git_a_three_dot_diff_with_awkward_names_and_a_base_that_moved_on(
@@ -1035,10 +1025,8 @@ def test_real_git_a_path_with_a_newline_can_never_inject_an_output_line(tmp_path
         "tier",
         "tools_any",
         "postgres_any",
-        "desktop_any",
         "tools_matrix",
         "postgres_matrix",
-        "desktop_matrix",
     ]
     assert "full=true" in captured.out.splitlines()
     assert "full=false" not in captured.out.splitlines()
@@ -1088,16 +1076,16 @@ def test_the_skills_row_follows_docs_and_nothing_else_does() -> None:
     assert set(packages(decision)) == {"vibey-gh", "vibey-bootstrap", "vibey-skills"}
     assert len(packages(decision)) == 3
     others = real().outputs(decision)
-    assert (others["postgres_any"], others["desktop_any"]) == ("false", "false")
+    assert others["postgres_any"] == "false"
 
 
-def test_a_desktop_pr_list_of_strings_prints_the_all_full_fallback_and_exits_zero(
+def test_a_postgres_pr_list_of_strings_prints_the_all_full_fallback_and_exits_zero(
     tmp_path, capsys
 ) -> None:
     bad = tmp_path / "matrices.toml"
     bad.write_text(
-        '[desktop]\noutput = "desktop"\nareas = ["desktop"]\npr = ["ubuntu"]\n'
-        '[[desktop.full]]\ndistro = "ubuntu"\n'
+        '[postgres-compatibility]\noutput = "postgres"\nareas = ["python"]\npr = [14]\n'
+        "[[postgres-compatibility.full]]\npostgres = 17\n"
     )
     status, lines, err = run_areas(
         FakeRunner(stdout="docs/x.md\0"), capsys, paths=(ROOT, AREAS_TOML, bad)
@@ -1105,8 +1093,8 @@ def test_a_desktop_pr_list_of_strings_prints_the_all_full_fallback_and_exits_zer
     assert status == 0
     assert (lines["full"], lines["tier"]) == ("true", "full")
     assert json.loads(lines["areas"]) == ALL_AREAS
-    assert lines["desktop_any"] == "true"
-    assert json.loads(lines["desktop_matrix"]) == {"include": [{"distro": "ubuntu"}]}
+    assert lines["postgres_any"] == "true"
+    assert json.loads(lines["postgres_matrix"]) == {"include": [{"postgres": 17}]}
     assert "a `pr` row must be a table" in err
 
 
@@ -1219,14 +1207,14 @@ def test_an_empty_pr_list_through_the_cli_prints_the_fallback_and_exits_zero(
 ) -> None:
     bad = tmp_path / "matrices.toml"
     bad.write_text(
-        '[desktop]\noutput = "desktop"\nareas = ["desktop"]\npr = []\n'
-        '[[desktop.full]]\ndistro = "ubuntu"\n'
+        '[postgres-compatibility]\noutput = "postgres"\nareas = ["python"]\npr = []\n'
+        "[[postgres-compatibility.full]]\npostgres = 17\n"
     )
     status, lines, err = run_areas(
-        FakeRunner(stdout="clients/desktop/x.c\0"), capsys, paths=(ROOT, AREAS_TOML, bad)
+        FakeRunner(stdout="src/vibey/x.py\0"), capsys, paths=(ROOT, AREAS_TOML, bad)
     )
     assert status == 0
-    assert (lines["full"], lines["tier"], lines["desktop_any"]) == ("true", "full", "true")
+    assert (lines["full"], lines["tier"], lines["postgres_any"]) == ("true", "full", "true")
     assert "`pr` must not be empty" in err
 
 
@@ -1258,7 +1246,6 @@ def test_the_cli_reference_pins_the_consumer_contract() -> None:
 # ------------------------------------------------------------------ fix round 4
 
 AREA_LINES = {
-    "desktop": 'areas = ["desktop"]\n',
     "postgres-compatibility": 'areas = ["python", "deploy"]\n',
     "tools": 'areas = ["tools"]\n',
 }
@@ -1289,12 +1276,12 @@ def test_a_job_that_no_area_can_trigger_is_refused_at_load_and_falls_back(
     with pytest.raises(ValueError, match=rf"\[{job}\] `areas` .*select_on.*no area"):
         CiAreas(areas, tomllib.loads(path.read_text(encoding="utf-8")))
     status, lines, err = run_areas(
-        FakeRunner(stdout="clients/desktop/x.c\0"), capsys, paths=(ROOT, AREAS_TOML, path)
+        FakeRunner(stdout="src/vibey/x.py\0"), capsys, paths=(ROOT, AREAS_TOML, path)
     )
     assert status == 0
     assert (lines["full"], lines["tier"]) == ("true", "full")
     assert json.loads(lines["areas"]) == ALL_AREAS
-    assert lines["desktop_any"] == "true" and "no area" in err
+    assert lines["postgres_any"] == "true" and "no area" in err
 
 
 def test_select_on_alone_can_trigger_a_job_and_the_real_maps_load() -> None:
@@ -1302,7 +1289,8 @@ def test_select_on_alone_can_trigger_a_job_and_the_real_maps_load() -> None:
     text = MATRICES_TOML.read_text(encoding="utf-8").replace(AREA_LINES["tools"], "areas = []\n")
     areas = tomllib.loads(AREAS_TOML.read_text(encoding="utf-8"))
     CiAreas(areas, tomllib.loads(text))
-    assert real().rows("desktop", "pr") and real()._jobs["desktop"]["areas"] == ["desktop"]
+    assert real().rows("postgres-compatibility", "pr")
+    assert real()._jobs["postgres-compatibility"]["areas"] == ["python", "deploy"]
 
 
 # The plan job runs the PULL REQUEST's own classifier and maps, so a change to any of them must
@@ -1328,10 +1316,6 @@ def test_a_change_to_the_classifier_or_its_maps_runs_the_full_tier(path: str) ->
 def test_a_gh_tenant_source_change_selects_the_jobs_that_install_it() -> None:
     decision = classify("src/vibey_tools/gh/vibey_gh/advisories.py")
     assert {"tools", "vscode", "app"} <= decision.areas
-
-
-def test_a_desktop_test_input_in_the_python_tree_is_a_desktop_change() -> None:
-    assert {"python", "desktop"} <= classify("tests/cli/golden/vibey-loops.json").areas
 
 
 def test_a_deploy_change_selects_the_postgres_matrix() -> None:

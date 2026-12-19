@@ -58,9 +58,6 @@ the rest is reference.
 
 | App | Where | Install |
 |---|---|---|
-| krypton desktop, macOS 15+ on Apple silicon | `krypton-desktop-<version>-macos-arm64.dmg` from [GitHub Releases](https://github.com/the-vibey-project/vibey/releases) | Drag **krypton** to **Applications**, then `xattr -dr com.apple.quarantine /Applications/krypton.app` |
-| krypton desktop, Linux via Flatpak | `krypton-desktop-<version>-linux-<arch>.flatpak` | `flatpak install --user krypton-desktop-<version>-linux-<arch>.flatpak` |
-| krypton desktop, Ubuntu 24.04+ | `krypton-desktop-<version>-linux-<arch>.tar.gz` | `sudo tar -xzf krypton-desktop-<version>-linux-<arch>.tar.gz -C /` |
 | krypton for VS Code, VSCodium, Cursor | Open VSX, or `krypton-vscode-<version>.vsix` | `codium --install-extension the-vibey-project.krypton`, or `code --install-extension krypton-vscode-<version>.vsix` |
 | krypton web and mobile (browser, Android `.apk`, iOS) | GitHub Releases | See [docs/guides/install.md](../../docs/guides/install.md) and [docs/guides/downloads.md](../../docs/guides/downloads.md) |
 
