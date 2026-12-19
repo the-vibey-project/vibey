@@ -238,3 +238,25 @@ def test_every_infrastructure_backend_class_satisfies_its_interface(tmp_path: Pa
     assert isinstance(BackendProfileLoader(), BackendProfileLoaderInterface)
     assert isinstance(BackendEnvironmentResolver({}), BackendEnvironmentResolverInterface)
     assert isinstance(RunBackendHistory(tmp_path), RunBackendHistoryInterface)
+
+
+def test_the_default_profile_runs_on_the_subscription_by_default() -> None:
+    environment = (
+        BackendEnvironmentResolver({"ANTHROPIC_API_KEY": "sk-shell"})
+        .runtime(BackendProfile())
+        .environment()
+    )
+    assert environment["ANTHROPIC_API_KEY"] == ""
+    assert environment["ANTHROPIC_AUTH_TOKEN"] == ""
+
+
+def test_allow_api_key_leaves_the_inherited_key_to_the_cli() -> None:
+    resolver = BackendEnvironmentResolver({"ANTHROPIC_API_KEY": "sk-shell"}, allow_api_key=True)
+    assert "ANTHROPIC_API_KEY" not in resolver.runtime(BackendProfile()).environment()
+
+
+def test_a_gateway_keeps_its_credentials() -> None:
+    resolver = BackendEnvironmentResolver(
+        {"ANTHROPIC_BASE_URL": "https://proxy.corp/", "ANTHROPIC_API_KEY": "sk-gw"}
+    )
+    assert "ANTHROPIC_API_KEY" not in resolver.runtime(BackendProfile()).environment()

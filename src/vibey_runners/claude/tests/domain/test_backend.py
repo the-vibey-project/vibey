@@ -344,3 +344,19 @@ def test_every_backend_class_satisfies_its_declared_interface() -> None:
     assert isinstance(BackendIdentity(), BackendIdentityInterface)
     assert isinstance(BackendRuntime(), BackendRuntimeInterface)
     assert isinstance(BackendProfile(), BackendProfileInterface)
+
+
+def test_subscription_first_blanks_the_api_credentials() -> None:
+    plain = BackendProfile().runtime(auth_token="", subscription_first=True).environment()
+    assert plain["ANTHROPIC_API_KEY"] == ""
+    assert plain["ANTHROPIC_AUTH_TOKEN"] == ""
+
+
+def test_subscription_first_never_touches_a_local_profile() -> None:
+    local = _local().runtime(auth_token="ollama", subscription_first=True).environment()
+    assert local["ANTHROPIC_AUTH_TOKEN"] == "ollama"
+    assert local["ANTHROPIC_API_KEY"] == ""
+
+
+def test_without_subscription_first_the_runtime_is_unchanged() -> None:
+    assert BackendProfile().runtime(auth_token="").environment() == {}

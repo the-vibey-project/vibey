@@ -97,10 +97,11 @@ def build_runner(
     append_system_prompt: str | None = None,
     wind_down_at: datetime | None = None,
     capabilities: Path | None = None,
+    allow_api_key: bool = False,
 ) -> RunnerContext:
     # Resolve the backend before anything touches disk: a profile whose
     # auth_token_env is unset must fail as a usage error, not leave a run behind.
-    resolver = build_backend_resolver()
+    resolver = build_backend_resolver(allow_api_key=allow_api_key)
     backend_runtime = resolver.runtime(config.backend)
     backend_identity = resolver.identity(config.backend)
     # The run's capability snapshot, read (and checked against the flags) before anything
@@ -367,8 +368,8 @@ def build_doctor_environment() -> DoctorEnvironment:
     return RealDoctorEnvironment()
 
 
-def build_backend_resolver() -> BackendEnvironmentResolverInterface:
-    return BackendEnvironmentResolver()
+def build_backend_resolver(*, allow_api_key: bool = False) -> BackendEnvironmentResolverInterface:
+    return BackendEnvironmentResolver(allow_api_key=allow_api_key)
 
 
 def check_resume_backend(*, cwd: Path, session_id: str, config: RunnerConfig) -> None:
