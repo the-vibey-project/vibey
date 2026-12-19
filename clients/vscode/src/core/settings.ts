@@ -37,7 +37,7 @@ export class Defaults {
     ollamaUrl: '',
     ollamaAppPath: '/Applications/Ollama.app',
     model: '',
-    loop: 'sovereignloop',
+    loop: 'paidloop',
     effort: 'auto',
     baseEffort: 'LOW',
     engine: 'auto',
@@ -161,9 +161,9 @@ export class SettingsResolver implements SettingsResolverInterface {
     return [fallback, 'the default'];
   }
 
-  /** `paidloop` only when named; anything else is the sovereign default (8.b). */
+  /** `sovereignloop` only when named; anything else is the default, paidloop (8.b, ADR-0107). */
   private static loop(value: string): LoopName {
-    return value.trim() === 'paidloop' ? 'paidloop' : 'sovereignloop';
+    return value.trim() === 'sovereignloop' ? 'sovereignloop' : 'paidloop';
   }
 
   /** An effort level (any case) or `auto`; anything else is the fallback. */

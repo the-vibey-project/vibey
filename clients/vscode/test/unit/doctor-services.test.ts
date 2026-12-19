@@ -272,8 +272,8 @@ describe('CoreServices', () => {
     expect(bare.vibey).toBeUndefined();
     expect(bare.hubEngine).toBeUndefined();
     expect(bare.skills).toBeUndefined();
-    expect(core.loop()).toBe('sovereignloop');
-    expect(core.withSettings({ loop: 'paidloop' }).loop()).toBe('paidloop');
+    expect(core.loop()).toBe('paidloop');
+    expect(core.withSettings({ loop: 'sovereignloop' }).loop()).toBe('sovereignloop');
     const journal = core.journalFor(path.join(home, 'Docs Batch'), path.join(home, 'repo'));
     expect(journal).toMatch(new RegExp(`^${core.settings.stateDir}/batches/docs-batch-[0-9a-f]{10}\\.jsonl$`));
     expect(core.journalFor(path.join(home, 'Docs Batch'), path.join(home, 'repo'))).toBe(journal);
@@ -322,6 +322,26 @@ describe('CoreServices', () => {
     const degraded = await build({ present: ['git', 'gptossloop'] }).core.catalogue();
     expect(degraded.source).toBe('degraded');
     expect(degraded.notice).toContain('vibey was not found');
+  });
+
+  it('asks for a declaration only for a loop vibey lists as declared-only and nobody has declared', async () => {
+    // The default loop needs none (ADR-0107): vibey lists it with declared_only false.
+    const stock = build();
+    stock.processes.on(['loops', '--json'], { stdout: fixture('vibey-loops.json') });
+    expect(await stock.core.loopNeedsDeclaration('paidloop')).toBe(false);
+    // A loop vibey marks declared-only needs one until a budget declares it.
+    const strict = build();
+    const listing = JSON.parse(fixture('vibey-loops.json'));
+    for (const loop of listing.loops) {
+      loop.declared_only = loop.loop === 'paidloop';
+    }
+    strict.processes.on(['loops', '--json'], { stdout: JSON.stringify(listing) });
+    expect(await strict.core.loopNeedsDeclaration('paidloop')).toBe(true);
+    expect(await strict.core.loopNeedsDeclaration('sovereignloop')).toBe(false);
+    strict.core.budgets.declarePaid({ scope: 'day', dollars: 5 });
+    expect(await strict.core.loopNeedsDeclaration('paidloop')).toBe(false);
+    // With no vibey the loop is not listed at all, so there is nothing to declare.
+    expect(await build({ present: ['git', 'gptossloop'] }).core.loopNeedsDeclaration('paidloop')).toBe(false);
   });
 
   it("hands each run its services: the selector, a slot per machine or paid engine, what Ollama holds, and the person's config", async () => {
@@ -425,7 +445,7 @@ describe('CoreServices', () => {
   });
 
   it('checks before a batch that Ollama answers and has the model; a paid batch does not need it', async () => {
-    const batch = async (setup: (built: ReturnType<typeof build>) => void, raw: Partial<RawSettings> = {}) => {
+    const batch = async (setup: (built: ReturnType<typeof build>) => void, raw: Partial<RawSettings> = { loop: 'sovereignloop' }) => {
       const built = build({ raw });
       setup(built);
       const folder = path.join(built.home, 'tasks');
