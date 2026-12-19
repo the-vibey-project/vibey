@@ -86,7 +86,7 @@ test = "python -m pytest -q -p no:cacheprovider --cov=vibey_runners.common.infra
 package = "claudeloop"
 dir = "src/vibey_runners/claude"
 python = "3.12"
-install = "pip install -e ../common && pip install -e \".[dev]\" && pip install \"claude-agent-sdk==0.2.152\""
+install = "pip install -e ../common && pip install -e \".[dev]\" && pip install \"claude-agent-sdk==0.2.200\""
 static = "mypy --strict src/claudeloop && lint-imports && bandit -q -r src/claudeloop && python scripts/check_skill_frontmatter.py"
 test = "pytest tests/domain --cov=claudeloop.domain --cov-branch --cov-report=term-missing --cov-fail-under=100 && pytest tests/application --cov=claudeloop.application --cov-branch --cov-report=term-missing --cov-fail-under=100 && pytest tests/infrastructure -n auto --maxprocesses=8 --cov=claudeloop.infrastructure --cov-branch --cov-report=term-missing --cov-fail-under=100 && pytest tests/cli -n auto --maxprocesses=8 --cov=claudeloop.cli --cov-branch --cov-report=term-missing --cov-fail-under=100"
 
@@ -214,7 +214,7 @@ test = "python -m pytest -q -p no:cacheprovider --cov=vibey_runners.common.infra
 package = "claudeloop"
 dir = "src/vibey_runners/claude"
 python = "3.12"
-install = "pip install -e ../common && pip install -e \".[dev]\" && pip install \"claude-agent-sdk==0.2.152\""
+install = "pip install -e ../common && pip install -e \".[dev]\" && pip install \"claude-agent-sdk==0.2.200\""
 static = "mypy --strict src/claudeloop && lint-imports && bandit -q -r src/claudeloop && python scripts/check_skill_frontmatter.py"
 test = "pytest tests/domain --cov=claudeloop.domain --cov-branch --cov-report=term-missing --cov-fail-under=100 && pytest tests/application --cov=claudeloop.application --cov-branch --cov-report=term-missing --cov-fail-under=100 && pytest tests/infrastructure -n auto --maxprocesses=8 --cov=claudeloop.infrastructure --cov-branch --cov-report=term-missing --cov-fail-under=100 && pytest tests/cli -n auto --maxprocesses=8 --cov=claudeloop.cli --cov-branch --cov-report=term-missing --cov-fail-under=100"
 
@@ -222,14 +222,14 @@ test = "pytest tests/domain --cov=claudeloop.domain --cov-branch --cov-report=te
 package = "claudeloop"
 dir = "src/vibey_runners/claude"
 python = "3.13"
-install = "pip install -e ../common && pip install -e \".[dev]\" && pip install \"claude-agent-sdk==0.2.152\""
+install = "pip install -e ../common && pip install -e \".[dev]\" && pip install \"claude-agent-sdk==0.2.200\""
 test = "pytest tests/domain --cov=claudeloop.domain --cov-branch --cov-report=term-missing --cov-fail-under=100 && pytest tests/application --cov=claudeloop.application --cov-branch --cov-report=term-missing --cov-fail-under=100 && pytest tests/infrastructure -n auto --maxprocesses=8 --cov=claudeloop.infrastructure --cov-branch --cov-report=term-missing --cov-fail-under=100 && pytest tests/cli -n auto --maxprocesses=8 --cov=claudeloop.cli --cov-branch --cov-report=term-missing --cov-fail-under=100"
 
 [[tools.full]]
 package = "claudeloop"
 dir = "src/vibey_runners/claude"
 python = "3.14"
-install = "pip install -e ../common && pip install -e \".[dev]\" && pip install \"claude-agent-sdk==0.2.152\""
+install = "pip install -e ../common && pip install -e \".[dev]\" && pip install \"claude-agent-sdk==0.2.200\""
 test = "pytest tests/domain --cov=claudeloop.domain --cov-branch --cov-report=term-missing --cov-fail-under=100 && pytest tests/application --cov=claudeloop.application --cov-branch --cov-report=term-missing --cov-fail-under=100 && pytest tests/infrastructure -n auto --maxprocesses=8 --cov=claudeloop.infrastructure --cov-branch --cov-report=term-missing --cov-fail-under=100 && pytest tests/cli -n auto --maxprocesses=8 --cov=claudeloop.cli --cov-branch --cov-report=term-missing --cov-fail-under=100"
 
 [[tools.full]]

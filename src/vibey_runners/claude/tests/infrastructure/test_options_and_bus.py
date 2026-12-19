@@ -272,6 +272,18 @@ def _command(options: ClaudeAgentOptions) -> list[str]:
     return SubprocessCLITransport(prompt="", options=options)._build_command()
 
 
+def _flag_value(command: list[str], flag: str) -> str:
+    """The value a flag carries, in either argv form the SDK may emit: `--flag value` (two
+    tokens, the older SDK) or `--flag=value` (one token, SDK 0.2.200 and later). Fails loudly
+    when the flag is absent, so a rename or a dropped flag is not read as an empty value."""
+    for index, token in enumerate(command):
+        if token == flag:
+            return command[index + 1]
+        if token.startswith(f"{flag}="):
+            return token[len(flag) + 1 :]
+    raise AssertionError(f"{flag} is not in the command")
+
+
 def test_the_overlay_satisfies_its_interface() -> None:
     assert isinstance(CapabilityOptionsOverlay(), CapabilityOptionsOverlayInterface)
 
@@ -287,9 +299,12 @@ def test_the_cli_command_carries_empty_setting_sources_strict_mcp_and_the_disall
     command = _command(options)
     assert "--setting-sources=" in command
     assert "--strict-mcp-config" in command
-    flag = command.index("--disallowedTools")
-    assert command[flag + 1] == "WebSearch,WebFetch"
-    plugin_dirs = [command[i + 1] for i, token in enumerate(command) if token == "--plugin-dir"]
+    assert _flag_value(command, "--disallowedTools") == "WebSearch,WebFetch"
+    plugin_dirs = [
+        command[i + 1] if token == "--plugin-dir" else token.split("=", 1)[1]
+        for i, token in enumerate(command)
+        if token == "--plugin-dir" or token.startswith("--plugin-dir=")
+    ]
     assert plugin_dirs == list(_SNAPSHOT_PLUGINS)
 
 
@@ -297,13 +312,15 @@ def test_skills_are_the_catalog_qualified_names_and_an_empty_catalog_is_skills_o
     options = build_turn_options(cwd="/tmp", applied=_applied(), cli_path="/fake/claude")
     assert options.skills == ["alpha:review", "beta:ship"]
     command = _command(options)
-    allowed = command[command.index("--allowedTools") + 1]
+    allowed = _flag_value(command, "--allowedTools")
     assert allowed.split(",") == ["Skill(alpha:review)", "Skill(beta:ship)"]
 
     off = build_turn_options(cwd="/tmp", applied=_applied(skills=()), cli_path="/fake/claude")
     assert off.skills == []
     command = _command(off)
-    assert "--allowedTools" not in command
+    assert not any(
+        token == "--allowedTools" or token.startswith("--allowedTools=") for token in command
+    )
     assert "--setting-sources=" in command
 
 
@@ -317,7 +334,7 @@ def test_websearch_is_never_both_allowed_and_disallowed() -> None:
     assert options.allowed_tools == ["Bash"]
     assert options.disallowed_tools == ["WebSearch", "WebFetch"]
     command = _command(options)
-    assert command[command.index("--allowedTools") + 1] == "Bash"
+    assert _flag_value(command, "--allowedTools") == "Bash"
 
 
 def test_the_web_tools_stay_allowed_when_the_snapshot_leaves_them_on() -> None:

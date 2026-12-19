@@ -134,7 +134,7 @@
     },
     {
       "dir": "src/vibey_runners/claude",
-      "install": "pip install -e ../common && pip install -e \".[dev]\" && pip install \"claude-agent-sdk==0.2.152\"",
+      "install": "pip install -e ../common && pip install -e \".[dev]\" && pip install \"claude-agent-sdk==0.2.200\"",
       "package": "claudeloop",
       "python": "3.12",
       "static": "mypy --strict src/claudeloop && lint-imports && bandit -q -r src/claudeloop && python scripts/check_skill_frontmatter.py",
@@ -142,14 +142,14 @@
     },
     {
       "dir": "src/vibey_runners/claude",
-      "install": "pip install -e ../common && pip install -e \".[dev]\" && pip install \"claude-agent-sdk==0.2.152\"",
+      "install": "pip install -e ../common && pip install -e \".[dev]\" && pip install \"claude-agent-sdk==0.2.200\"",
       "package": "claudeloop",
       "python": "3.13",
       "test": "pytest tests/domain --cov=claudeloop.domain --cov-branch --cov-report=term-missing --cov-fail-under=100 && pytest tests/application --cov=claudeloop.application --cov-branch --cov-report=term-missing --cov-fail-under=100 && pytest tests/infrastructure -n auto --maxprocesses=8 --cov=claudeloop.infrastructure --cov-branch --cov-report=term-missing --cov-fail-under=100 && pytest tests/cli -n auto --maxprocesses=8 --cov=claudeloop.cli --cov-branch --cov-report=term-missing --cov-fail-under=100"
     },
     {
       "dir": "src/vibey_runners/claude",
-      "install": "pip install -e ../common && pip install -e \".[dev]\" && pip install \"claude-agent-sdk==0.2.152\"",
+      "install": "pip install -e ../common && pip install -e \".[dev]\" && pip install \"claude-agent-sdk==0.2.200\"",
       "package": "claudeloop",
       "python": "3.14",
       "test": "pytest tests/domain --cov=claudeloop.domain --cov-branch --cov-report=term-missing --cov-fail-under=100 && pytest tests/application --cov=claudeloop.application --cov-branch --cov-report=term-missing --cov-fail-under=100 && pytest tests/infrastructure -n auto --maxprocesses=8 --cov=claudeloop.infrastructure --cov-branch --cov-report=term-missing --cov-fail-under=100 && pytest tests/cli -n auto --maxprocesses=8 --cov=claudeloop.cli --cov-branch --cov-report=term-missing --cov-fail-under=100"
