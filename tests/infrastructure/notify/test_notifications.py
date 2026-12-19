@@ -7,7 +7,6 @@ from uuid import uuid4
 import pytest
 
 from vibey.infrastructure.notify import (
-    DesktopNotifier,
     NotificationEvent,
     NotificationKind,
     NotificationService,
@@ -54,86 +53,8 @@ def test_webhook_publisher_signature() -> None:
 
 
 @pytest.mark.asyncio
-async def test_desktop_notifier_command_construction() -> None:
-    calls: list[list[str]] = []
-
-    def fake_runner(cmd: list[str]) -> bool:
-        calls.append(cmd)
-        return True
-
-    notifier = DesktopNotifier(executor=fake_runner, platform_override="darwin")
-    project_id = uuid4()
-    event = NotificationEvent(
-        kind=NotificationKind.PHASE_TRANSITIONED,
-        project_id=project_id,
-        title="Phase Transitioned",
-        message="Moved to REVIEW phase",
-        payload={"from": "build", "to": "review"},
-    )
-
-    result = await notifier.notify(event)
-    assert result is True
-    assert len(calls) == 1
-    assert calls[0][0] == "osascript"
-    assert calls[0][-3:] == ["vibey: Phase Transitioned", "Moved to REVIEW phase", "Ping"]
-
-
-def test_desktop_notifier_uses_configured_icon_on_linux() -> None:
-    notifier = DesktopNotifier(
-        executor=lambda command: True,
-        platform_override="linux",
-        icon_path="/icons/krypton.png",
-    )
-    event = NotificationEvent(
-        kind=NotificationKind.PHASE_TRANSITIONED,
-        project_id=uuid4(),
-        title="Phase Transitioned",
-        message="Moved to REVIEW phase",
-        payload={},
-    )
-    assert notifier._build_command(event)[:3] == [
-        "notify-send",
-        "--icon",
-        "/icons/krypton.png",
-    ]
-
-
-def test_desktop_notifier_uses_terminal_notifier_for_macos_icon(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(
-        "vibey.infrastructure.notify.desktop.shutil.which", lambda _: "/bin/terminal-notifier"
-    )
-    notifier = DesktopNotifier(platform_override="darwin", icon_path="/icons/krypton.png")
-    event = NotificationEvent(
-        kind=NotificationKind.PHASE_TRANSITIONED,
-        project_id=uuid4(),
-        title="Phase Transitioned",
-        message="Moved to REVIEW phase",
-        payload={},
-    )
-    assert notifier._build_command(event) == [
-        "terminal-notifier",
-        "-title",
-        "vibey: Phase Transitioned",
-        "-message",
-        "Moved to REVIEW phase",
-        "-sound",
-        "Ping",
-        "-appIcon",
-        "/icons/krypton.png",
-    ]
-
-
-@pytest.mark.asyncio
 async def test_notification_service_composite_dispatch() -> None:
-    dispatched_desktop: list[NotificationEvent] = []
     dispatched_webhooks: list[tuple[str, str, dict[str, object]]] = []
-
-    class FakeDesktopNotifier:
-        async def notify(self, ev: NotificationEvent) -> bool:
-            dispatched_desktop.append(ev)
-            return True
 
     class FakeWebhookPublisher:
         async def publish(self, ev: NotificationEvent, url: str, secret: str | None = None) -> bool:
@@ -141,7 +62,6 @@ async def test_notification_service_composite_dispatch() -> None:
             return True
 
     service = NotificationService(
-        desktop_notifier=FakeDesktopNotifier(),  # type: ignore[arg-type]
         webhook_publisher=FakeWebhookPublisher(),  # type: ignore[arg-type]
         webhook_configs=[{"url": "https://example.com/webhook", "secret": "sec123"}],
     )
@@ -156,28 +76,18 @@ async def test_notification_service_composite_dispatch() -> None:
     )
 
     results = await service.dispatch(event)
-    assert results["desktop"] is True
-    assert results["webhooks"] == [True]
-    assert len(dispatched_desktop) == 1
+    assert results == {"webhooks": [True]}
+    assert "desktop" not in results
     assert len(dispatched_webhooks) == 1
     assert dispatched_webhooks[0][0] == "https://example.com/webhook"
     assert dispatched_webhooks[0][1] == "sec123"
 
 
 @pytest.mark.asyncio
-async def test_notification_service_desktop_disabled() -> None:
-    dispatched_desktop: list[NotificationEvent] = []
-
-    class FakeDesktopNotifier:
-        async def notify(self, ev: NotificationEvent) -> bool:
-            dispatched_desktop.append(ev)
-            return True
-
+async def test_notification_service_with_no_channel_reports_only_empty_webhooks() -> None:
     service = NotificationService(
-        desktop_notifier=FakeDesktopNotifier(),  # type: ignore[arg-type]
         webhook_publisher=WebhookPublisher(http_post_fn=lambda u, b, h: True),
         webhook_configs=[],
-        enable_desktop=False,
     )
 
     event = NotificationEvent(
@@ -187,9 +97,27 @@ async def test_notification_service_desktop_disabled() -> None:
         message="done",
     )
 
-    results = await service.dispatch(event)
-    assert results["desktop"] is False
-    assert len(dispatched_desktop) == 0
+    assert not service.has_channels()
+    assert await service.dispatch(event) == {"webhooks": []}
+
+
+@pytest.mark.asyncio
+async def test_a_retired_desktop_key_in_a_stored_project_config_is_ignored() -> None:
+    """Stored project config JSON written before the desktop channel was retired still
+    carries `"desktop"`: it must neither enable a channel nor break delivery."""
+    service = NotificationService(
+        webhook_publisher=WebhookPublisher(http_post_fn=lambda u, b, h: True),
+    )
+
+    result = await service.notify(
+        project_id=uuid4(),
+        kind=NotificationKind.RUN_COMPLETED.value,
+        title="Done",
+        message="done",
+        config={"notifications": {"enabled": True, "desktop": True}},
+    )
+
+    assert result == {"enabled": False, "webhooks": []}
 
 
 @pytest.mark.asyncio
@@ -202,7 +130,6 @@ async def test_notification_service_skips_empty_url_webhook() -> None:
             return True
 
     service = NotificationService(
-        desktop_notifier=DesktopNotifier(executor=lambda cmd: True, platform_override="linux"),
         webhook_publisher=FakeWebhookPublisher(),  # type: ignore[arg-type]
         webhook_configs=[{"url": "", "secret": "s"}, {"secret": "s2"}],
     )
@@ -223,11 +150,6 @@ async def test_notification_service_skips_empty_url_webhook() -> None:
 async def test_notification_service_uses_project_config_for_webhooks() -> None:
     delivered: list[tuple[str, NotificationEvent]] = []
 
-    class FakeDesktopNotifier:
-        async def notify(self, event: NotificationEvent) -> bool:
-            delivered.append(("desktop", event))
-            return True
-
     class FakeWebhookPublisher:
         async def publish(
             self, event: NotificationEvent, url: str, secret: str | None = None
@@ -236,7 +158,6 @@ async def test_notification_service_uses_project_config_for_webhooks() -> None:
             return True
 
     service = NotificationService(
-        desktop_notifier=FakeDesktopNotifier(),  # type: ignore[arg-type]
         webhook_publisher=FakeWebhookPublisher(),  # type: ignore[arg-type]
     )
     project_id = uuid4()
@@ -250,13 +171,12 @@ async def test_notification_service_uses_project_config_for_webhooks() -> None:
         config={
             "notifications": {
                 "enabled": True,
-                "desktop": False,
                 "webhooks": [{"url": " https://example.test/hook ", "secret": "s"}],
             }
         },
     )
 
-    assert result == {"desktop": False, "webhooks": [True]}
+    assert result == {"webhooks": [True]}
     assert [(key, event.kind) for key, event in delivered] == [
         ("https://example.test/hook:s", NotificationKind.HUMAN_GATE_RAISED)
     ]
@@ -265,9 +185,7 @@ async def test_notification_service_uses_project_config_for_webhooks() -> None:
 
 @pytest.mark.asyncio
 async def test_notification_service_is_opt_in_and_contains_delivery_failures() -> None:
-    service = NotificationService(
-        desktop_notifier=DesktopNotifier(executor=lambda command: True, platform_override="linux")
-    )
+    service = NotificationService()
 
     disabled = await service.notify(
         project_id=uuid4(),
@@ -281,19 +199,19 @@ async def test_notification_service_is_opt_in_and_contains_delivery_failures() -
         kind="not-a-kind",
         title="Bad",
         message="bad",
-        config={"notifications": {"enabled": True}},
+        config={
+            "notifications": {"enabled": True, "webhooks": [{"url": "https://example.test/hook"}]}
+        },
     )
 
-    assert disabled == {"enabled": False, "desktop": False, "webhooks": []}
+    assert disabled == {"enabled": False, "webhooks": []}
     assert invalid_kind["enabled"] is True
     assert invalid_kind["error"] == "ValueError"
 
 
 @pytest.mark.asyncio
 async def test_notification_service_ignores_non_sequence_webhook_config() -> None:
-    service = NotificationService(
-        desktop_notifier=DesktopNotifier(executor=lambda command: True, platform_override="linux")
-    )
+    service = NotificationService()
 
     result = await service.notify(
         project_id=uuid4(),
@@ -303,20 +221,17 @@ async def test_notification_service_ignores_non_sequence_webhook_config() -> Non
         config={
             "notifications": {
                 "enabled": True,
-                "desktop": False,
                 "webhooks": {"url": "https://example.test/hook"},
             }
         },
     )
 
-    assert result == {"enabled": False, "desktop": False, "webhooks": []}
+    assert result == {"enabled": False, "webhooks": []}
 
 
 @pytest.mark.asyncio
 async def test_notification_service_ignores_malformed_webhook_entries() -> None:
-    service = NotificationService(
-        desktop_notifier=DesktopNotifier(executor=lambda command: True, platform_override="linux")
-    )
+    service = NotificationService()
 
     result = await service.notify(
         project_id=uuid4(),
@@ -326,10 +241,9 @@ async def test_notification_service_ignores_malformed_webhook_entries() -> None:
         config={
             "notifications": {
                 "enabled": True,
-                "desktop": False,
                 "webhooks": [None, {"url": ""}, {"url": 17}],
             }
         },
     )
 
-    assert result == {"enabled": False, "desktop": False, "webhooks": []}
+    assert result == {"enabled": False, "webhooks": []}

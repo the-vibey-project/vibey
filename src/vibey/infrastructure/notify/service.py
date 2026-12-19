@@ -1,5 +1,6 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
-"""Composite notification service coordinating desktop alerts and signed webhooks."""
+"""Composite notification service coordinating signed webhooks and the sovereign
+messaging, email and SMS surfaces. There is no OS desktop channel (ADR-0101)."""
 
 import asyncio
 from collections.abc import Mapping, Sequence
@@ -7,7 +8,6 @@ from typing import Any
 from uuid import UUID
 
 from vibey.application.interfaces import EmailPort, MessagingPort, SmsPort
-from vibey.infrastructure.notify.desktop import DesktopNotifier
 from vibey.infrastructure.notify.events import NotificationEvent, NotificationKind
 from vibey.infrastructure.notify.webhook import WebhookPublisher
 
@@ -16,10 +16,8 @@ class NotificationService:
     def __init__(
         self,
         *,
-        desktop_notifier: DesktopNotifier | None = None,
         webhook_publisher: WebhookPublisher | None = None,
         webhook_configs: Sequence[dict[str, Any]] | None = None,
-        enable_desktop: bool = True,
         messaging: MessagingPort | None = None,
         messaging_room: str | None = None,
         email: EmailPort | None = None,
@@ -28,10 +26,8 @@ class NotificationService:
         email_to: Sequence[str] = (),
         sms_to: Sequence[str] = (),
     ) -> None:
-        self._desktop = desktop_notifier or DesktopNotifier()
         self._webhook = webhook_publisher or WebhookPublisher()
         self._webhook_configs = list(webhook_configs or [])
-        self._enable_desktop = enable_desktop
         self._messaging = messaging
         self._messaging_room = (
             messaging_room.strip() if messaging_room and messaging_room.strip() else None
@@ -61,7 +57,7 @@ class NotificationService:
         """
         raw = config.get("notifications") if isinstance(config, Mapping) else None
         if not isinstance(raw, Mapping) or raw.get("enabled") is not True:
-            return NotificationService(enable_desktop=False)
+            return NotificationService()
 
         raw_webhooks = raw.get("webhooks", ())
         webhooks: list[dict[str, Any]] = []
@@ -80,10 +76,8 @@ class NotificationService:
                     }
                 )
         return NotificationService(
-            desktop_notifier=self._desktop,
             webhook_publisher=self._webhook,
             webhook_configs=webhooks,
-            enable_desktop=raw.get("desktop", True) is True,
             messaging=self._messaging,
             messaging_room=self._messaging_room,
             email=self._email,
@@ -95,8 +89,6 @@ class NotificationService:
 
     def has_channels(self) -> bool:
         """Whether any notification channel is configured and enabled."""
-        if self._enable_desktop:
-            return True
         if bool(self._webhook_configs):
             return True
         if (
@@ -122,7 +114,7 @@ class NotificationService:
         """Deliver one application notification without becoming a failure path."""
         service = self.for_project_config(config)
         if not service.has_channels():
-            return {"enabled": False, "desktop": False, "webhooks": []}
+            return {"enabled": False, "webhooks": []}
         try:
             event = NotificationEvent(
                 kind=NotificationKind(kind),
@@ -133,7 +125,7 @@ class NotificationService:
             )
             return await service.dispatch(event)
         except Exception as exc:  # noqa: BLE001 - notifications are never queue semantics
-            return {"enabled": True, "desktop": False, "webhooks": [], "error": type(exc).__name__}
+            return {"enabled": True, "webhooks": [], "error": type(exc).__name__}
 
     def _surface_tasks(self, event: NotificationEvent) -> list[tuple[str, asyncio.Task[None]]]:
         tasks: list[tuple[str, asyncio.Task[None]]] = []
@@ -174,10 +166,6 @@ class NotificationService:
         return tasks
 
     async def dispatch(self, event: NotificationEvent) -> dict[str, Any]:
-        tasks: list[asyncio.Task[Any]] = []
-        if self._enable_desktop:
-            tasks.append(asyncio.create_task(self._desktop.notify(event)))
-
         webhook_tasks: list[asyncio.Task[bool]] = []
         for cfg in self._webhook_configs:
             url = str(cfg.get("url", ""))
@@ -189,19 +177,15 @@ class NotificationService:
 
         surface_tasks = self._surface_tasks(event)
         surface_task_objs: list[asyncio.Task[Any]] = [task for _, task in surface_tasks]
-        all_tasks = [*tasks, *webhook_tasks, *surface_task_objs]
+        all_tasks = [*webhook_tasks, *surface_task_objs]
         results = await asyncio.gather(*all_tasks, return_exceptions=True) if all_tasks else []
-        desktop_res = results[0] if tasks and isinstance(results[0], bool) else False
-        webhook_offset = len(tasks)
-        webhook_res = results[webhook_offset : webhook_offset + len(webhook_tasks)]
+        webhook_res = results[: len(webhook_tasks)]
 
         out: dict[str, Any] = {
-            "desktop": desktop_res,
             "webhooks": [result if isinstance(result, bool) else False for result in webhook_res],
         }
 
-        surface_offset = webhook_offset + len(webhook_tasks)
-        surface_res = results[surface_offset:]
+        surface_res = results[len(webhook_tasks) :]
 
         messaging_ran = False
         messaging_success = False

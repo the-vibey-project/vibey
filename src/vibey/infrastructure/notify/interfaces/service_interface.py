@@ -14,7 +14,7 @@ if TYPE_CHECKING:
 
 @runtime_checkable
 class NotificationServiceInterface(NotificationSink, Protocol):
-    """Coordinates operator notifications across desktop, webhooks, and sovereign surfaces."""
+    """Coordinates operator notifications across signed webhooks and the sovereign surfaces."""
 
     def for_project_config(
         self, config: Mapping[str, object] | None

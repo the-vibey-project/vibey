@@ -81,3 +81,31 @@ documentation site and the paper. OS notifications (`infrastructure/notify/deskt
   apps cease to be an interface.
 - **12.p** (proposed in 0100): "the conversation is the control plane" is the principle this ADR makes the
   primary rule; its clause on "krypton's own chat workspace" is struck.
+
+## Amendment, 2026-12-19: the OS desktop notification channel is retired
+
+Section 6 kept `infrastructure/notify/desktop.py` ("OS notifications are not krypton desktop"). The operator has since
+ruled that, with the conversation as the one interface, the OS channel goes as well: a gate or a phase change reaches a
+person in their agent's chat (the live feed `vibey acp` runs, ADR-0101) and in `vibey gates`, not as a pop-up the
+worker raises on a machine that may have no desktop (a pod, a launchd job). This amends section 6 only.
+
+**Removed.** `DesktopNotifier` and `DesktopNotifierInterface`, the `desktop` channel of `NotificationService` (and the
+`"desktop"` key it reported), `[notifications] desktop`, `VIBEY_NOTIFICATION_ICON`, and qwenloop's own desktop
+notifier. `has_channels()` is no longer true merely because a project enabled notifications; a project that is
+`enabled` with no webhook, messaging, email or SMS channel is `no_channel` (silent, recorded, and said by
+`vibey doctor`).
+
+**Kept.** Signed webhooks, messaging (Matrix), email and SMS are unchanged. `[notifications]` now also reads the keys
+the service already honoured in a project's stored config -- `messaging`, `email_to`, `sms_to` -- so the domain can tell
+a project with a channel from one with none, and read what those channels reported.
+
+**Compatibility.** A `desktop` key in a `vibey.toml` or in a project's stored config is read and ignored: the config
+layer does not reject unknown `[notifications]` keys, so nothing fails and no deprecation machinery is added. The ledger
+and the gate-notice store are append-only and untouched: old `GateNotified` rows whose `channels` carry
+`{"desktop": true}` still read, because `channels` is stored as opaque JSON and no reader looks at that key. `qwenloop
+run` still accepts `--desktop-notifications` / `--no-desktop-notifications` as a hidden, ignored option, so an older
+script or the VS Code extension (until it is removed) is not broken by an unknown flag.
+
+**Consequence.** A person with no agent connected is told by neither pop-up nor chat; they are told by a webhook,
+messaging, email or SMS if they declared one, and otherwise `vibey gates` is the place to look. That is the same
+position as before for every headless worker, now true everywhere.

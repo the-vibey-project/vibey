@@ -41,7 +41,7 @@ def test_a_delivered_notice_records_its_channels() -> None:
         gate_kind="approval",
         job_id=job_id,
         notice=RAISED_NOTICE,
-        channels={"desktop": True, "webhooks": []},
+        channels={"webhooks": [True]},
     )
     assert notice.delivered
     assert notice.event_kind is EventKind.GATE_NOTIFIED
@@ -50,7 +50,7 @@ def test_a_delivered_notice_records_its_channels() -> None:
         "gate_kind": "approval",
         "job_id": str(job_id),
         "notice": 0,
-        "channels": {"desktop": True, "webhooks": []},
+        "channels": {"webhooks": [True]},
     }
 
 
@@ -124,9 +124,11 @@ HOOK = NotificationWebhookConfig(url="https://example.test/hook")
     ("config", "reason"),
     [
         (_config(), NoticeReason.DISABLED),
-        (_config(enabled=True, desktop=False), NoticeReason.NO_CHANNEL),
+        (_config(enabled=True, messaging=False), NoticeReason.NO_CHANNEL),
         (_config(enabled=True), None),
-        (_config(enabled=True, desktop=False, webhooks=(HOOK,)), None),
+        (_config(enabled=True, messaging=False, webhooks=(HOOK,)), None),
+        (_config(enabled=True, messaging=False, email_to=("a@example.test",)), None),
+        (_config(enabled=True, messaging=False, sms_to=("+15550100",)), None),
     ],
 )
 def test_silence(config: NotificationsConfig, reason: NoticeReason | None) -> None:
@@ -135,13 +137,16 @@ def test_silence(config: NotificationsConfig, reason: NoticeReason | None) -> No
 
 def test_what_a_sink_reported_is_read_against_the_configured_channels() -> None:
     enabled = _config(enabled=True)
-    with_webhook = _config(enabled=True, desktop=False, webhooks=(HOOK,))
+    with_webhook = _config(enabled=True, messaging=False, webhooks=(HOOK,))
     undelivered = NOTICE_CHANNELS.undelivered
 
     assert undelivered({"error": "boom"}, enabled) == "boom"
     assert undelivered({"enabled": False}, enabled) == "notification service reported disabled"
-    assert undelivered({"enabled": True}, enabled) == "desktop delivery returned false"
-    assert undelivered({"desktop": True}, enabled) is None
+    assert undelivered({"enabled": True}, enabled) is None
+    assert undelivered({"messaging": True}, enabled) is None
+    assert undelivered({"messaging": False}, enabled) == "messaging delivery returned false"
+    # The retired desktop key in an old sink result or stored row is never read.
+    assert undelivered({"desktop": False}, enabled) is None
     assert undelivered({"enabled": True, "webhooks": "bad"}, with_webhook) == (
         "webhook delivery results were missing"
     )
@@ -152,3 +157,20 @@ def test_what_a_sink_reported_is_read_against_the_configured_channels() -> None:
         "webhook delivery returned false"
     )
     assert undelivered({"enabled": True, "webhooks": [True]}, with_webhook) is None
+
+
+def test_email_and_sms_deliveries_are_read_per_recipient() -> None:
+    both = _config(enabled=True, email_to=("a@example.test", "b@example.test"), sms_to=("+1",))
+    undelivered = NOTICE_CHANNELS.undelivered
+
+    assert undelivered({"email": [True, True], "sms": [True]}, both) is None
+    assert undelivered({"sms": [True]}, both) == "email delivery results were missing"
+    assert undelivered({"email": [True], "sms": [True]}, both) == (
+        "email delivery results did not match configured destinations"
+    )
+    assert undelivered({"email": [True, False], "sms": [True]}, both) == (
+        "email delivery returned false"
+    )
+    assert undelivered({"email": [True, True], "sms": [False]}, both) == (
+        "sms delivery returned false"
+    )

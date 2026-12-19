@@ -25,7 +25,7 @@ Both directions, fully comprehensive:
   — a Jira comment handler only has to call the same application service
   the CLI `vibey answer` uses. No queue changes needed.
 - `infrastructure/notify/service.py` already fans `NotificationEvent`s out
-  to a desktop notifier and an HMAC-SHA256-signed `WebhookPublisher`
+  to an HMAC-SHA256-signed `WebhookPublisher`
   (`infrastructure/notify/webhook.py`, header `X-Vibey-Signature`) — the
   outbound half slots in as one more publisher behind the same seam.
 
