@@ -204,12 +204,12 @@ class HubService:
         # (a replay) -- so the kind check can never be skipped. A gate's kind is fixed when
         # it is raised, so the kind read here is the kind the answer acts on. The deployment
         # opt-in is a plain `choice` gate, so it is told apart by its options too: an
-        # `answer`-only principal (the agent's default) cannot opt a project into deployment.
+        # `answer`-only principal (the agent's default) can decline deployment, never opt in.
         self._authorise(principal, HubAction.ANSWER_GATE)
         gate = await self._gate_lookup.get(gate_id)
         if gate is None:
             raise UnknownGate(f"no gate {gate_id}")
-        self._authorise(principal, self._policy.action_for_gate(gate.kind, gate.options))
+        self._authorise(principal, self._policy.action_for_gate(gate.kind, gate.options, answer))
         outcome = await self._gate_answers.answer(
             gate_id, answer, by=principal.name, request_id=request_id
         )

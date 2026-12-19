@@ -86,6 +86,29 @@ def test_the_deployment_opt_in_is_a_spend_gate_by_its_options(
     assert HUB_SCOPES.action_for_gate(kind, options) is expected
 
 
+@pytest.mark.parametrize(
+    ("answer", "action"),
+    [
+        ({"choice": "local_only"}, HubAction.ANSWER_GATE),
+        ({"choice": "deploy"}, HubAction.ANSWER_SPEND_GATE),
+        ({}, HubAction.ANSWER_SPEND_GATE),
+        (None, HubAction.ANSWER_SPEND_GATE),
+    ],
+)
+def test_declining_the_deployment_opt_in_is_not_a_spend(
+    answer: dict[str, object] | None, action: HubAction
+) -> None:
+    assert HUB_SCOPES.action_for_gate("choice", ("local_only", "deploy"), answer) is action
+
+
+def test_declining_does_not_unlock_any_other_spend_gate() -> None:
+    declined = {"choice": "local_only"}
+    assert (
+        HUB_SCOPES.action_for_gate("budget_exhausted", (), declined) is HubAction.ANSWER_SPEND_GATE
+    )
+    assert HUB_SCOPES.action_for_gate("choice", ("yes", "no"), declined) is HubAction.ANSWER_GATE
+
+
 def test_no_scope_and_no_action_can_reach_what_is_reserved() -> None:
     for name in NEVER_FROM_THE_HUB:
         assert HUB_SCOPES.reserved(name)

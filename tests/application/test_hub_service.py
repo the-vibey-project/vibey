@@ -424,21 +424,23 @@ def _deployment_opt_in(project: ProjectRecord) -> HumanGateRecord:
 async def test_the_deployment_opt_in_needs_spend_as_well_as_answer() -> None:
     """ADR-0067's gap, closed: the opt-in is a plain `choice` gate, so only its options tell it
     apart, and an `answer`-only principal (the agent's default scopes) must not be able to
-    opt a project into deployment, by the HTTP answer or by chat."""
+    opt a project into deployment, by the HTTP answer or by chat; declining it is free."""
     world = World()
     project = _project()
     gate = _deployment_opt_in(project)
     world.projects, world.gates = [project], [gate]
     service = _service(world)
     agent = HubPrincipal(name="agent", scopes=AGENT_DEFAULT_SCOPES)
-    for choice in DEPLOYMENT_OPT_IN_OPTIONS:
+    for answer in ({"choice": "deploy"}, {"choice": "anything"}, {}):
         with pytest.raises(HubForbidden):
-            await service.answer_gate(agent, gate.gate_id, {"choice": choice}, request_id=None)
-        with pytest.raises(HubForbidden):
-            await service.chat(
-                agent, f"/answer {gate.gate_id} {choice}", project_id=project.project_id
-            )
+            await service.answer_gate(agent, gate.gate_id, answer, request_id=None)
+    with pytest.raises(HubForbidden):
+        await service.chat(agent, f"/answer {gate.gate_id} deploy", project_id=project.project_id)
     assert not [entry for entry in world.asked if entry[0] == "answer"]
+    # Saying no spends nothing: the agent may keep the project local.
+    assert await service.answer_gate(
+        agent, gate.gate_id, {"choice": "local_only"}, request_id=None
+    ) == ("answered", gate.gate_id)
     spender = HubPrincipal(name="host", scopes=frozenset({HubScope.ANSWER, HubScope.SPEND}))
     assert await service.answer_gate(
         spender, gate.gate_id, {"choice": "deploy"}, request_id=None

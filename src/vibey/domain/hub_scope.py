@@ -17,7 +17,7 @@ that is asked for one refuses it by the same list the tests read.
 Pure: no I/O, no clock.
 """
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from enum import StrEnum
 from typing import Final
 
@@ -223,13 +223,26 @@ class HubScopePolicy:
         kind tells apart and its options do (`DEPLOYMENT_OPT_IN_OPTIONS`)."""
         return kind in SPEND_GATE_KINDS or set(options) == set(DEPLOYMENT_OPT_IN_OPTIONS)
 
-    def action_for_gate(self, kind: str, options: Sequence[str] = ()) -> HubAction:
+    def action_for_gate(
+        self,
+        kind: str,
+        options: Sequence[str] = (),
+        answer: Mapping[str, object] | None = None,
+    ) -> HubAction:
         """The action answering a gate is: a spending one for a spend gate (`is_spend_gate`),
-        a plain answer for every other."""
+        a plain answer for every other. One answer to a spend gate spends nothing: declining
+        deployment (`{"choice": "local_only"}`), which keeps the project local, so it needs
+        `answer` alone; a person's agent can still say no, and cannot say yes."""
+        if self.is_spend_gate(kind, options) and not self._declines_deployment(options, answer):
+            return HubAction.ANSWER_SPEND_GATE
+        return HubAction.ANSWER_GATE
+
+    @staticmethod
+    def _declines_deployment(options: Sequence[str], answer: Mapping[str, object] | None) -> bool:
         return (
-            HubAction.ANSWER_SPEND_GATE
-            if self.is_spend_gate(kind, options)
-            else HubAction.ANSWER_GATE
+            set(options) == set(DEPLOYMENT_OPT_IN_OPTIONS)
+            and answer is not None
+            and answer.get("choice") == DEPLOYMENT_OPT_IN_OPTIONS[0]
         )
 
     def reserved(self, capability: str) -> bool:

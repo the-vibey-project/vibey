@@ -86,7 +86,7 @@ phase's deployment opt-in is a plain `choice` gate (`options = (local_only, depl
 set, so an `answer`-only principal, which is exactly the agent's default (`AGENT_DEFAULT_SCOPES`),
 could answer it and opt a project into deployment. The ACP prompter and the digest already treated
 it as host-only; the hub did not enforce it. **Fixed:** `HubScopePolicy.is_spend_gate(kind,
-options)` recognises it by its options, and `answer_gate` passes the gate's options.
+options)` recognises it by its options, and `answer_gate` passes the gate's options and the answer. Saying no (`{"choice": "local_only"}`) spends nothing, so an `answer`-only principal may still decline; only opting in needs `spend`.
 
 Other answerers, classified in `tests/meta/test_gate_answer_entry_points.py`: `vibey answer` and
 `vibey retry` (the host's own process), gate timeouts and auto-answers (declared by the project,
