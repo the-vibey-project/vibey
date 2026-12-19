@@ -80,6 +80,7 @@ def test_the_editor_probes_run_in_doctors_order() -> None:
         "host-health",
         "run-inputs",
         "web-search",
+        "isolation",
         "llm-tooling",
     ]
 

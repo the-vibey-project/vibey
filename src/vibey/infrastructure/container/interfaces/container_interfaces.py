@@ -29,7 +29,7 @@ class EgressGateLifecycleInterface(Protocol):
         ...
 
     async def stop(self) -> None:
-        """Remove the gate container; the network is left for the next worker."""
+        """Remove the gate container, then the network it made."""
         ...
 
 
@@ -44,4 +44,11 @@ class EngineLauncherInterface(Protocol):
 
     async def kill(self, run_id: str) -> None:
         """Remove the container of one run, if it is still there."""
+        ...
+
+
+@runtime_checkable
+class OrphanReaperInterface(Protocol):
+    async def reap(self) -> int:
+        """Remove the containers and networks of workers that no longer exist; how many."""
         ...
