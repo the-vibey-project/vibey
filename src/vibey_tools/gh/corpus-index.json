@@ -66,7 +66,7 @@
   {
    "anchor": "9 — The vibe",
    "document": "docs/doctrines.md",
-   "sha256": "cbee0be89d5edb1d8cd69f719b174bc914af9ad1d827ab539b4bda6294a8022f",
+   "sha256": "21181bdd2544624fec697d4126c2b7e4ddff1370acfc293fc41c2ae70041d27f",
    "start_line": 492,
    "text_lines": 41
   },
@@ -87,9 +87,9 @@
   {
    "anchor": "12 — Humans first",
    "document": "docs/doctrines.md",
-   "sha256": "2bf4f258e23e220ab543554b952ea8112444e6ef29a3d244785e7a9d621921a1",
+   "sha256": "e718f38f06bf3a0067709f9a11c57aea0c10d6f581e0f5b747bea55ea7cea40d",
    "start_line": 621,
-   "text_lines": 270
+   "text_lines": 271
   },
   {
    "anchor": "The Constitution",
@@ -232,7 +232,7 @@
    "text_lines": 4
   }
  ],
- "corpus_sha256": "cb26aa8986385cc734ae5813a61eeb17a98449da6eb3899c9c544c54f27476de",
+ "corpus_sha256": "841437bebc84a78389f1ecf62efc510f073d5067e49fbedb3ff6e320c2d5141f",
  "documents": [
   "docs/doctrines.md",
   "docs/constitution.md",
