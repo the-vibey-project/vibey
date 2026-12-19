@@ -10,9 +10,9 @@ restarting the run when one vendor's credits give out at 2 a.m.
 
 **vibey is a free, open-source orchestrator for AI coding agents**: a program that runs a team
 of them for you, the way a project manager runs a team. It interviews you until the
-specification is precise, builds unattended on agents that run on your own machine first and on
+specification (the written description of what to build) is precise, builds unattended on agents that run on your own machine first and on
 paid ones only if you allow them, stops only for the decisions that are yours, and writes every
-step to a ledger in PostgreSQL that can only be added to, so a crashed or out-of-credit agent's
+step to a ledger (a log) in PostgreSQL (a database) that can only be added to, so a crashed or out-of-credit agent's
 work is picked up again rather than lost.
 
 **Start in one sentence.** Install vibey, run `vibey connect`, and tell the chat or editor agent you already use: "use vibey to build me a mobile app for ordering pizza online". vibey asks its design questions in that chat, builds on its own, and brings the result back for your review. [Say it in one sentence](guides/say-it-in-one-sentence.md) shows each step.
@@ -214,7 +214,7 @@ for editors such as Zed, and `vibey mcp` is an MCP server for Claude Code, Claud
 Cursor, VS Code and Gemini CLI; `vibey connect` writes the registration for any of them
 ([ADR-0100](architecture/decisions/0100-host-driven-mcp-interface-and-chat-first-surfaces.md),
 [ADR-0101](architecture/decisions/0101-the-acp-agent-and-self-installing-services.md),
-ADR-0108, proposed and awaiting ratification). The krypton desktop, phone and web apps and the VS Code extension are removed from the tree; VS Code remains a supported host
+ADR-0108, proposed and awaiting ratification). The krypton desktop, phone and web apps and the VS Code extension are removed from the tree (ADR-0108, proposed and awaiting ratification); VS Code remains a supported host
 that talks to vibey over MCP through `vibey connect`.
 
 ## Install
