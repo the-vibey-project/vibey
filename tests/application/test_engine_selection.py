@@ -4,7 +4,7 @@
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 
@@ -14,7 +14,14 @@ from tests.application.test_engine_selector import (
     FakeRotationCursorRepository,
     _healthy_record,
 )
-from vibey.application.dto import EngineEvent, JobRecord
+from vibey.application.dto import (
+    EngineEvent,
+    EngineFailoverReaction,
+    EngineProbeOutcome,
+    FailoverRestriction,
+    HumanGateRequest,
+    JobRecord,
+)
 from vibey.application.engine_health_service import EngineHealthService
 from vibey.application.engine_selection import (
     RotationRecordingHandler,
@@ -24,9 +31,10 @@ from vibey.application.engine_selection import (
 )
 from vibey.application.engine_selector import EngineSelector
 from vibey.application.interfaces import BuildLedger, SpendMeteringLedgerInterface
-from vibey.application.worker import CapacityDeferred, Defer, Failure, Outcome, Success
+from vibey.application.worker import CapacityDeferred, Defer, Failure, Outcome, Park, Success
+from vibey.domain.capacity import CapacityState, CreditsExhausted, WindowExhausted
 from vibey.domain.effort import Effort
-from vibey.domain.engine import EngineId
+from vibey.domain.engine import EngineId, JobRequirement
 from vibey.domain.job import FailureClass
 from vibey.domain.phase_timing import PhaseSpend
 from vibey.infrastructure.engines.descriptors import BY_ENGINE_ID
@@ -795,6 +803,274 @@ async def test_non_capacity_defer_never_opens_the_circuit() -> None:
     record = await health.get_or_create(project_id, EngineId.CLAUDELOOP)  # type: ignore[arg-type]
     assert record.circuit == "closed"
     assert record.resets_at is None
+
+
+class _SpySelector(EngineSelector):
+    """The real selector, recording what it was asked."""
+
+    def __init__(self, **kwargs: object) -> None:
+        super().__init__(**kwargs)  # type: ignore[arg-type]
+        self.asked: list[tuple[JobRequirement, frozenset[EngineId] | None]] = []
+
+    async def select_engine(  # type: ignore[no-untyped-def,override]
+        self, project_id, requirement, allow_list=None, **kwargs
+    ):
+        self.asked.append((requirement, allow_list))
+        return await super().select_engine(project_id, requirement, allow_list, **kwargs)
+
+
+class _Guard:
+    def __init__(self, restriction: FailoverRestriction | None) -> None:
+        self.restriction_ = restriction
+        self.asked: list[UUID] = []
+
+    async def restriction(self, project_id: UUID) -> FailoverRestriction | None:
+        self.asked.append(project_id)
+        return self.restriction_
+
+
+class _Prober:
+    def __init__(self) -> None:
+        self.ticks: list[UUID] = []
+
+    async def tick(self, project_id: UUID) -> EngineProbeOutcome:
+        self.ticks.append(project_id)
+        return EngineProbeOutcome("idle")
+
+
+async def _failover_provider(
+    engines: list[EngineId],
+    *,
+    restriction: FailoverRestriction | None,
+    pool: list[EngineId] | None = None,
+    open_circuit: EngineId | None = None,
+    prober: _Prober | None = None,
+) -> tuple[SelectingEngineProvider, _SpySelector, _Guard, FakeJobRepository, UUID]:
+    repo = FakeEngineHealthRepository()
+    project_id = uuid4()
+    for engine_id in engines:
+        await repo.upsert(_healthy_record(project_id, engine_id))
+    health = EngineHealthService(repo)
+    if open_circuit is not None:
+        await health.record_capacity_rejection(
+            # The health service reads the real clock, so the window must outlast it.
+            project_id,
+            open_circuit,
+            WindowExhausted(resets_at=datetime(2099, 1, 1, tzinfo=UTC)),
+        )
+    selector = _SpySelector(
+        health_service=health,
+        cursor_repository=FakeRotationCursorRepository(),
+        descriptors=BY_ENGINE_ID,
+    )
+    jobs = FakeJobRepository()
+    guard = _Guard(restriction)
+    provider = SelectingEngineProvider(
+        selector=selector,
+        health=health,
+        adapters={engine_id: _Adapter(engine_id) for engine_id in (pool or engines)},
+        jobs=jobs,
+        clock=FixedClock(),
+        owner="w1",
+        failover=guard,
+        failover_prober=prober,
+    )
+    return provider, selector, guard, jobs, project_id
+
+
+async def _select_job(
+    provider: SelectingEngineProvider,
+    jobs: FakeJobRepository,
+    project_id: UUID,
+    **overrides: object,
+) -> EngineId:
+    from vibey.domain.job import JobState
+
+    job = replace(
+        make_job(project_id, attempts=1),
+        project_id=project_id,
+        lease_owner="w1",
+        state=JobState.LEASED,
+        **overrides,  # type: ignore[arg-type]
+    )
+    jobs._jobs[job.id] = job
+    return (await provider.select_for(job)).descriptor.engine_id
+
+
+PAID_PAIR = [EngineId.CLAUDELOOP, EngineId.CODEXLOOP]
+
+
+async def test_an_active_failover_confines_selection_to_its_target_at_its_effort() -> None:
+    restriction = FailoverRestriction(EngineId.CODEXLOOP, Effort.ULTRA)
+    provider, selector, _, jobs, project_id = await _failover_provider(
+        PAID_PAIR, restriction=restriction
+    )
+
+    chosen = [await _select_job(provider, jobs, project_id) for _ in range(4)]
+
+    assert chosen == [EngineId.CODEXLOOP] * 4  # unconfined, SWRR alternates between the two
+    for requirement, allow_list in selector.asked:
+        assert requirement.effort is Effort.ULTRA
+        assert allow_list == frozenset({EngineId.CODEXLOOP})
+
+
+async def test_selection_is_untouched_while_no_failover_is_active() -> None:
+    provider, selector, guard, jobs, project_id = await _failover_provider(
+        PAID_PAIR, restriction=None
+    )
+
+    chosen = {await _select_job(provider, jobs, project_id) for _ in range(4)}
+
+    assert chosen == set(PAID_PAIR)
+    assert guard.asked == [project_id] * 4
+    for requirement, allow_list in selector.asked:
+        assert requirement.effort is Effort.LOW and allow_list == frozenset(PAID_PAIR)
+
+
+async def test_a_target_outside_the_pool_is_never_selected_for_a_failover() -> None:
+    restriction = FailoverRestriction(EngineId.GPTOSSLOOP, Effort.ULTRA)
+    provider, selector, _, jobs, project_id = await _failover_provider(
+        [*PAID_PAIR, EngineId.GPTOSSLOOP], restriction=restriction, pool=PAID_PAIR
+    )
+
+    chosen = await _select_job(provider, jobs, project_id)
+
+    assert chosen in PAID_PAIR
+    assert [allow for _, allow in selector.asked] == [frozenset(PAID_PAIR)]
+
+
+async def test_a_failover_never_strands_a_project_whose_target_cannot_take_the_job() -> None:
+    restriction = FailoverRestriction(EngineId.CODEXLOOP, Effort.ULTRA)
+    provider, selector, _, jobs, project_id = await _failover_provider(
+        PAID_PAIR, restriction=restriction, open_circuit=EngineId.CODEXLOOP
+    )
+
+    chosen = await _select_job(provider, jobs, project_id)
+
+    assert chosen is EngineId.CLAUDELOOP  # normal rotation, not "No engines meet requirements"
+    assert [allow for _, allow in selector.asked] == [
+        frozenset({EngineId.CODEXLOOP}),
+        frozenset(PAID_PAIR),
+    ]
+
+
+async def test_a_confined_selection_still_honours_the_jobs_own_exclusions() -> None:
+    """A diff review excludes the engine that implemented the item; a failover whose target
+    is that engine gives way to normal rotation rather than review the work by its author."""
+    restriction = FailoverRestriction(EngineId.CODEXLOOP, Effort.ULTRA)
+    provider, selector, _, jobs, project_id = await _failover_provider(
+        PAID_PAIR, restriction=restriction
+    )
+
+    chosen = await _select_job(
+        provider,
+        jobs,
+        project_id,
+        kind="build.verify",
+        requirement={"implementer_engine_id": "codexloop"},
+    )
+
+    assert chosen is EngineId.CLAUDELOOP
+    assert selector.asked[0][0].excluded == frozenset({EngineId.CODEXLOOP})
+
+
+async def test_the_failover_is_looked_at_before_each_selection() -> None:
+    prober = _Prober()
+    provider, _, _, jobs, project_id = await _failover_provider(
+        PAID_PAIR, restriction=None, prober=prober
+    )
+
+    await _select_job(provider, jobs, project_id)
+    await _select_job(provider, jobs, project_id)
+
+    assert prober.ticks == [project_id, project_id]
+
+
+class _Coordinator:
+    """An `EngineFailoverCoordinatorInterface` that answers as scripted and says what it saw."""
+
+    def __init__(self, reaction: EngineFailoverReaction) -> None:
+        self.reaction = reaction
+        self.seen: list[tuple[JobRecord, EngineId, CapacityState]] = []
+
+    async def on_capacity_rejection(
+        self, job: JobRecord, *, engine_id: EngineId, capacity: CapacityState
+    ) -> EngineFailoverReaction:
+        self.seen.append((job, engine_id, capacity))
+        return self.reaction
+
+
+async def _failing_over(
+    outcome: Outcome, reaction: EngineFailoverReaction
+) -> tuple[Outcome, _Coordinator, EngineHealthService, object]:
+    repo = FakeEngineHealthRepository()
+    project_id = uuid4()
+    await repo.upsert(_healthy_record(project_id, EngineId.CLAUDELOOP))
+    health = EngineHealthService(repo)
+    coordinator = _Coordinator(reaction)
+    handler = RotationRecordingHandler(
+        inner=_FixedInner(outcome),
+        health=health,
+        project_id=project_id,
+        engine_id=EngineId.CLAUDELOOP,
+        failover=coordinator,
+    )
+    job = make_job(project_id)
+    return await handle_leased(handler, job), coordinator, health, project_id
+
+
+async def test_a_capacity_defer_is_offered_to_the_failover_and_stays_a_defer_when_it_fails_over() -> (
+    None
+):
+    retry_at = NOW + timedelta(minutes=5)
+    defer = Defer(retry_at, "capacity", capacity=True, capacity_state="credits_exhausted")
+
+    outcome, coordinator, health, project_id = await _failing_over(
+        defer, EngineFailoverReaction("failed_over")
+    )
+
+    assert outcome == defer
+    ((job, engine_id, capacity),) = coordinator.seen
+    assert job.project_id == project_id and engine_id is EngineId.CLAUDELOOP
+    assert capacity == CreditsExhausted()
+    record = await health.get_or_create(project_id, EngineId.CLAUDELOOP)  # type: ignore[arg-type]
+    assert record.circuit == "open"  # the circuit opens first, whatever the failover says
+
+
+@pytest.mark.parametrize("result", ["none", "skipped", "already"])
+async def test_a_failover_that_has_nothing_to_add_leaves_the_defer_alone(result: str) -> None:
+    defer = Defer(NOW + timedelta(minutes=5), "capacity", capacity=True)
+
+    outcome, coordinator, _, _ = await _failing_over(defer, EngineFailoverReaction(result))
+
+    assert outcome == defer and len(coordinator.seen) == 1
+
+
+async def test_a_failover_whose_gate_needs_a_person_parks_the_job_instead_of_deferring() -> None:
+    request = HumanGateRequest(kind="failover_gate_failed", prompt="how should it proceed?")
+    defer = Defer(NOW + timedelta(minutes=5), "capacity", capacity=True)
+
+    outcome, _, health, project_id = await _failing_over(
+        defer, EngineFailoverReaction("parked", gate=request)
+    )
+
+    assert outcome == Park(request)
+    record = await health.get_or_create(project_id, EngineId.CLAUDELOOP)  # type: ignore[arg-type]
+    assert record.circuit == "open"
+
+
+@pytest.mark.parametrize(
+    "outcome",
+    [
+        Success(),
+        Defer(NOW + timedelta(minutes=10), "repair in flight"),
+        Failure(FailureClass.ENGINE, "boom"),
+    ],
+)
+async def test_only_a_capacity_defer_is_offered_to_the_failover(outcome: Outcome) -> None:
+    result, coordinator, _, _ = await _failing_over(outcome, EngineFailoverReaction("parked"))
+
+    assert result == outcome and coordinator.seen == []
 
 
 async def test_a_capacity_rejected_diff_review_opens_the_reviewers_circuit(

@@ -184,6 +184,11 @@ ANSWER_RULES: Final[Mapping[str, AnswerRuleInterface]] = MappingProxyType(
         # again unless something outside vibey changed, so the person writes the answer.
         "handoff_gate_failed": FREE_FORM,
         "too_many_wind_downs": FREE_FORM,
+        # engine_failover_coordinator / engine_failover_prober (ADR-0070): the no-loss gate
+        # ended in HUMAN on a failover or a handback. Nothing reads the answer; the person
+        # fixes what the gate named outside vibey, and answering lets the next claim retry.
+        "failover_gate_failed": FREE_FORM,
+        "handback_gate_failed": FREE_FORM,
         # build_implement_handler: a handed-off run cannot be given its predecessor's inputs.
         # The fix (add the input again, fix [inputs]) happens outside; answering retries.
         HANDOFF_INPUTS_GATE_KIND: FREE_FORM,

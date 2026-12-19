@@ -2,6 +2,7 @@
 """The handoff envelope: the record that a conversation moved from one
 engine to another, carrying proof it was verified (handoff-protocol.md)."""
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
@@ -9,6 +10,7 @@ from uuid import UUID
 
 from vibey.domain.budget import BudgetLedger as BudgetSnapshot
 from vibey.domain.engine import EngineId
+from vibey.domain.ledger import LedgerEvent, digest_range
 from vibey.domain.phase import Phase
 from vibey.domain.review import FindingRef
 
@@ -130,6 +132,22 @@ class LedgerRef:
     to_seq: int
     event_count: int
     digest: str
+
+    @classmethod
+    def covering(cls, events: Sequence[LedgerEvent], *, uri: str) -> "LedgerRef":
+        """The reference to exactly these events -- what rule R6 recomputes and compares:
+        the first and last sequence number, how many, and their digest. An empty range is
+        zeros over the empty digest."""
+        ordered = sorted(events, key=lambda event: event.seq)
+        if not ordered:
+            return cls(uri=uri, from_seq=0, to_seq=0, event_count=0, digest=digest_range(()))
+        return cls(
+            uri=uri,
+            from_seq=ordered[0].seq,
+            to_seq=ordered[-1].seq,
+            event_count=len(ordered),
+            digest=digest_range(ordered),
+        )
 
 
 @dataclass(frozen=True, slots=True)

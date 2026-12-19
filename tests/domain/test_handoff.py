@@ -121,6 +121,38 @@ def test_full_envelope_constructs_and_round_trips_via_replace() -> None:
     assert rotated.brief == envelope.brief  # unaffected fields survive the replace
 
 
+def test_a_ledger_ref_covers_exactly_the_events_it_is_given() -> None:
+    from uuid import uuid4
+
+    from vibey.domain.ledger import EventKind, LedgerEvent, Provenance, digest_range
+
+    def event(seq: int) -> LedgerEvent:
+        return LedgerEvent(
+            event_id=uuid4(),
+            project_id=uuid4(),
+            cycle=1,
+            phase=Phase.BUILD,
+            seq=seq,
+            kind=EventKind.BUDGET_SPENT,
+            engine_id=None,
+            job_id=None,
+            causation_id=None,
+            correlation_id=uuid4(),
+            provenance=Provenance.TRUSTED,
+            produced_at=NOW,
+            payload={},
+            digest=f"d{seq}",
+        )
+
+    events = [event(7), event(3), event(5)]
+    ref = LedgerRef.covering(events, uri="u")
+    assert (ref.uri, ref.from_seq, ref.to_seq, ref.event_count) == ("u", 3, 7, 3)
+    assert ref.digest == digest_range(events)
+    empty = LedgerRef.covering([], uri="u")
+    assert (empty.from_seq, empty.to_seq, empty.event_count) == (0, 0, 0)
+    assert empty.digest == digest_range(())
+
+
 def test_envelope_from_engine_none_when_synthesized() -> None:
     budget = BudgetSnapshot(turns_spent=0, dollars_spent=0.0, max_turns=None, max_dollars=None)
     envelope = HandoffEnvelope(

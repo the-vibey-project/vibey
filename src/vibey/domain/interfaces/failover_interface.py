@@ -18,6 +18,7 @@ if TYPE_CHECKING:
         FailoverRecord,
         FailoverSettings,
         FailoverStatus,
+        ProbeVerdict,
     )
 
 
@@ -49,3 +50,10 @@ class FailoverPolicyInterface(Protocol):
     def read_rows(self, rows: Sequence[Mapping[str, object]]) -> tuple[FailoverRecord, ...]:
         """Stored rows as records; unknown kinds are skipped."""
         ...
+
+
+@runtime_checkable
+class ProbeVerdictReaderInterface(Protocol):
+    """Reads a probe process's exit code and output into a verdict. Pure."""
+
+    def read(self, exit_code: int, stdout: str) -> ProbeVerdict: ...

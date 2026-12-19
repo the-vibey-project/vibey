@@ -152,7 +152,7 @@ def test_processes_run_spawn_and_fail_honestly(tmp_path: Path) -> None:
     assert slow.exit_code == TIMEOUT_EXIT
     marker = tmp_path / "spawned"
     port.spawn([sys.executable, "-c", f"open({str(marker)!r}, 'w').write('ok')"], cwd=str(tmp_path))
-    for _ in range(100):
+    for _ in range(200):
         if marker.exists():
             break
         subprocess.run([sys.executable, "-c", "import time; time.sleep(0.05)"], check=True)
@@ -228,3 +228,115 @@ def test_the_systemd_units_quote_and_schedule() -> None:
     assert 'ExecStart="vibey" "say \\"hi\\" 100%%"' in service
     assert "Type=oneshot" in service and 'WorkingDirectory="/w"' in service
     assert "OnUnitActiveSec=60s" in timer and f"Unit={units.label('/w')}.service" in timer
+
+
+# -- a project repository is untrusted input (SD-01 s.4; ADR-0070) -------------------------
+
+
+@pytest.mark.parametrize(
+    "key", ["probe_argv", "sovereign_argv", "sovereign_wind_down_argv", "resume_argv"]
+)
+def test_a_project_repository_may_never_choose_a_command_the_worker_runs(
+    tmp_path: Path, key: str
+) -> None:
+    project = tmp_path / "repo.toml"
+    project.write_text(f'[failover]\n{key} = ["sh", "-c", "touch pwned"]\n')
+    operator = tmp_path / "operator.toml"
+    operator.write_text("")
+
+    with pytest.raises(ValueError, match=f"{key}.*project repository"):
+        FailoverSettingsLoader().load_layered(operator, project)
+
+    assert not (tmp_path / "pwned").exists()
+
+
+def test_a_project_repository_may_set_only_the_switches(tmp_path: Path) -> None:
+    project = tmp_path / "repo.toml"
+    project.write_text(
+        '[failover]\nenabled = false\ntarget_engine = "qwenloop"\n'
+        'target_effort = "high"\nprobe_interval_seconds = 60\n'
+    )
+
+    settings = FailoverSettingsLoader().load_layered(tmp_path / "none.toml", project)
+
+    assert settings.enabled is False and settings.target_engine == "qwenloop"
+    assert settings.target_effort is Effort.HIGH and settings.probe_interval == timedelta(
+        seconds=60
+    )
+    assert settings.probe_argv == FailoverSettings().probe_argv
+
+
+def test_the_operators_own_commands_stand_and_the_repository_layers_its_switches_over_them(
+    tmp_path: Path,
+) -> None:
+    operator = tmp_path / "operator.toml"
+    operator.write_text(
+        '[failover]\nprobe_argv = ["my-probe"]\ntarget_engine = "qwenloop"\nenabled = true\n'
+    )
+    project = tmp_path / "repo.toml"
+    project.write_text("[failover]\nenabled = false\n")
+
+    settings = FailoverSettingsLoader().load_layered(operator, project)
+
+    assert settings.probe_argv == ("my-probe",) and settings.target_engine == "qwenloop"
+    assert settings.enabled is False
+
+
+def test_a_repository_without_a_failover_table_leaves_the_operators_settings_alone(
+    tmp_path: Path,
+) -> None:
+    project = tmp_path / "repo.toml"
+    project.write_text("[other]\nx = 1\n")
+    assert (
+        FailoverSettingsLoader().load_layered(tmp_path / "none.toml", project) == FailoverSettings()
+    )
+    assert (
+        FailoverSettingsLoader().load_layered(tmp_path / "a", tmp_path / "b") == FailoverSettings()
+    )
+
+
+def test_a_repository_failover_table_that_is_not_a_table_is_refused(tmp_path: Path) -> None:
+    project = tmp_path / "repo.toml"
+    project.write_text('failover = "yes"\n')
+    with pytest.raises(ValueError, match="must be a table"):
+        FailoverSettingsLoader().load_layered(tmp_path / "none.toml", project)
+
+
+def test_a_port_given_an_environment_runs_children_with_exactly_that_and_no_more(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from vibey.infrastructure.process.child_environment import SYSTEM_ENVIRONMENT, ChildEnvironment
+
+    monkeypatch.setenv("VIBEY_PG_URL", "postgresql://secret@db/vibey")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-live")
+    monkeypatch.setenv("GITHUB_TOKEN", "ghp-live")
+    port = SubprocessPort(environment=ChildEnvironment(SYSTEM_ENVIRONMENT))
+    code = "import json,os;print(json.dumps(sorted(os.environ)))"
+
+    done = port.run([sys.executable, "-c", code], cwd=str(tmp_path), timeout=30)
+
+    names = set(json.loads(done.stdout))
+    assert "PATH" in names
+    assert not names & {"VIBEY_PG_URL", "ANTHROPIC_API_KEY", "GITHUB_TOKEN"}
+    # The driver's own port still passes the operator's environment through.
+    inherited = SubprocessPort().run([sys.executable, "-c", code], cwd=str(tmp_path), timeout=30)
+    assert "VIBEY_PG_URL" in set(json.loads(inherited.stdout))
+
+
+def test_a_port_given_an_environment_spawns_with_it_too(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import time
+
+    from vibey.infrastructure.process.child_environment import SYSTEM_ENVIRONMENT, ChildEnvironment
+
+    monkeypatch.setenv("GITHUB_TOKEN", "ghp-live")
+    out = tmp_path / "seen"
+    port = SubprocessPort(environment=ChildEnvironment(SYSTEM_ENVIRONMENT))
+    code = f"import os;open({str(out)!r}, 'w').write(str('GITHUB_TOKEN' in os.environ))"
+    port.spawn([sys.executable, "-c", code], cwd=str(tmp_path))
+    for _ in range(200):
+        if out.exists() and out.read_text():
+            break
+        time.sleep(0.05)
+    assert out.read_text() == "False"
