@@ -175,6 +175,7 @@ from vibey.application.interfaces.messaging import MessagingPort
 from vibey.application.interfaces.observability import (
     Logger,
     NotificationSink,
+    RepositoryTelemetry,
     TelemetryMetrics,
     TelemetrySpan,
     TelemetryTracer,
@@ -320,6 +321,7 @@ __all__ = [
     "GateTimeoutSweepInterface",
     "Logger",
     "NotificationSink",
+    "RepositoryTelemetry",
     "TelemetryMetrics",
     "TelemetrySpan",
     "TelemetryTracer",

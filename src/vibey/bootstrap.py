@@ -4,6 +4,7 @@
 import asyncio
 import functools
 import importlib.metadata
+import logging
 import os
 import platform
 import sys
@@ -189,9 +190,11 @@ from vibey.domain.config import (
     ConfigError,
     DesignResearchConfig,
     NotificationsConfig,
+    OtlpConfig,
     QueueDefectConfig,
     TelemetryConfig,
     VibeyConfig,
+    parse_otlp_config,
 )
 from vibey.domain.engine import ENGINE_ID_PARSER, PAID_DEFAULT_ENGINE, EngineId
 from vibey.domain.errors import VibeyError
@@ -290,6 +293,7 @@ from vibey.infrastructure.inputs.lazy_input_store import LazyInputStore
 from vibey.infrastructure.inputs.no_follow_files import NoFollowFiles
 from vibey.infrastructure.inputs.run_input_ledger import PostgresRunInputLedger
 from vibey.infrastructure.inputs.seaweedfs_input_store import SeaweedFsInputStore
+from vibey.infrastructure.interfaces.otel_interface import TelemetryExporterInterface
 from vibey.infrastructure.ledger.guarded_ledger_writer import GuardedLedgerWriter
 from vibey.infrastructure.logging import StructlogAppLogger
 from vibey.infrastructure.loops.git_marketplace_fetcher import GitMarketplaceFetcher
@@ -307,6 +311,7 @@ from vibey.infrastructure.messaging.in_memory import InMemoryMessaging
 from vibey.infrastructure.messaging.matrix import MatrixMessagingAdapter
 from vibey.infrastructure.notify import NotificationService
 from vibey.infrastructure.otel import TelemetryMetrics, TelemetryTracer
+from vibey.infrastructure.otlp_exporter_factory import OtlpExporterFactory, OtlpUnavailableError
 from vibey.infrastructure.postgres import POSTGRES_MIN_MAJOR, parse_postgres_server_version
 from vibey.infrastructure.preflight_feasibility import VibeyGhFeasibilityAdapter
 from vibey.infrastructure.process.child_environment import SYSTEM_ENVIRONMENT, ChildEnvironment
@@ -337,6 +342,8 @@ from vibey.infrastructure.trusted_table_reader import TomlTrustedTableReader
 from vibey.infrastructure.trusted_table_writer import TomlTrustedTableWriter
 from vibey.infrastructure.user_config_folder import UserConfigFolder
 from vibey.infrastructure.user_state_folder import UserStateFolder
+
+_LOG = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True, slots=True)
@@ -424,6 +431,9 @@ class AppResources:
     # Engine failover (ADR-0070): the store that appends its three trusted kinds. None -- a
     # resources object built without a database -- composes no failover.
     failover_store: FailoverEventStore | None = None
+    # The OTLP exporter (`[telemetry.otlp]`): None unless the table and `[telemetry] enabled`
+    # are both on and its package is installed. `build_app` flushes it on exit.
+    telemetry_exporter: TelemetryExporterInterface | None = None
 
 
 class SystemClock:
@@ -798,6 +808,47 @@ def qwenloop_enabled(config: Mapping[str, object]) -> bool:
     precedence to that single resolver.
     """
     return LocalEngineSettings(environ=os.environ, config=config).enabled(EngineId.QWENLOOP)
+
+
+def _trusted_otlp_config(declared: TelemetryConfig) -> OtlpConfig:
+    """`[telemetry.otlp]` from the person's own `vibey.toml`, never from a project's.
+
+    Where telemetry goes, and which environment variable's value goes with it, decide where a
+    credential is sent, so a checkout (whose `vibey.toml` anyone may have written) is not heard
+    on it: the same trust rule as `[web]` and `[hub]` (ADR-0101). A project's file may only turn
+    telemetry off, with `[telemetry] enabled = false`, which `build_app` still honours."""
+    reader = TomlTrustedTableReader()
+    person = acp_user_config()
+    if declared.otlp != OtlpConfig() and not reader.same_file(Path("vibey.toml"), person):
+        _LOG.warning(
+            "ignoring [telemetry.otlp] in this project's vibey.toml: OTLP export is set in "
+            "your own %s",
+            person,
+        )
+    try:
+        table = reader.read_table(person, "telemetry")
+        return parse_otlp_config(dict(table)) if table else OtlpConfig()
+    except ConfigError as exc:
+        _LOG.warning("OTLP telemetry export is off: %s", exc)
+        return OtlpConfig()
+
+
+def _build_telemetry_exporter(config: TelemetryConfig) -> TelemetryExporterInterface | None:
+    """The OTLP exporter the person's `[telemetry.otlp]` declares, or None.
+
+    Fail-open by design: telemetry is a side channel, so an exporter that cannot be built
+    (the `vibey-engine[otlp]` extra is missing, a header is malformed) is logged and the
+    worker runs on with the in-process record alone."""
+    if not config.enabled:
+        return None
+    otlp = _trusted_otlp_config(config)
+    if not otlp.enabled:
+        return None
+    try:
+        return OtlpExporterFactory().create(otlp, os.environ)
+    except OtlpUnavailableError as exc:
+        _LOG.warning("OTLP telemetry export is off: %s", exc)
+        return None
 
 
 def _telemetry_enabled(config: Mapping[str, object]) -> bool:
@@ -1274,6 +1325,7 @@ async def build_app(
     if pool is None:
         raise RuntimeError("asyncpg did not create a pool")
     bus_recomputer_task: asyncio.Task[None] | None = None
+    telemetry_exporter: TelemetryExporterInterface | None = None
     try:
         async with pool.acquire() as conn:
             server_version_num = await conn.fetchval("SHOW server_version_num")
@@ -1310,8 +1362,13 @@ async def build_app(
         telemetry_config = (
             resolved_config.telemetry if resolved_config is not None else TelemetryConfig()
         )
-        telemetry_tracer = TelemetryTracer(max_spans=telemetry_config.max_spans)
-        telemetry_metrics = TelemetryMetrics(max_samples=telemetry_config.max_samples)
+        telemetry_exporter = _build_telemetry_exporter(telemetry_config)
+        telemetry_tracer = TelemetryTracer(
+            max_spans=telemetry_config.max_spans, exporter=telemetry_exporter
+        )
+        telemetry_metrics = TelemetryMetrics(
+            max_samples=telemetry_config.max_samples, exporter=telemetry_exporter
+        )
 
         adapter_timeout = (
             resolved_config.surfaces.adapter_timeout_seconds
@@ -1559,7 +1616,7 @@ async def build_app(
             pool,
             notifications=notifications,
         )
-        ledger = PostgresLedgerRepository(pool)
+        ledger = PostgresLedgerRepository(pool, telemetry=telemetry_metrics)
 
         # Build rotation infrastructure (Phase E1)
         engine_health_repo = PostgresEngineHealthRepository(pool)
@@ -1581,7 +1638,9 @@ async def build_app(
             desc.engine_id: LoopProcessAdapter(descriptor=desc) for desc in DEFAULT_DESCRIPTORS
         }
 
-        jobs = PostgresJobRepository(pool, reap_thresholds=reap_settings.thresholds())
+        jobs = PostgresJobRepository(
+            pool, reap_thresholds=reap_settings.thresholds(), telemetry=telemetry_metrics
+        )
         clock = SystemClock()
         queue_reaper = QueueReaper(
             store=PostgresQueueReapStore(pool, thresholds=reap_settings.thresholds()),
@@ -1590,7 +1649,7 @@ async def build_app(
             clock=clock,
             logger=StructlogAppLogger(owner="queue-reaper"),
         )
-        gates = PostgresHumanGateRepository(pool)
+        gates = PostgresHumanGateRepository(pool, telemetry=telemetry_metrics)
         gate_notice_store = PostgresGateNoticeStore(pool)
         notice_settings = (
             resolved_config.notifications if resolved_config is not None else NotificationsConfig()
@@ -1691,8 +1750,13 @@ async def build_app(
             design_research=design_research_settings,
             engine_dispatch_store=PostgresEngineDispatchStore(pool),
             failover_store=PostgresFailoverStore(pool),
+            telemetry_exporter=telemetry_exporter,
         )
     finally:
+        if telemetry_exporter is not None:
+            # Flush what the batching processor and periodic reader still hold: the last
+            # job's spans are exactly the ones an operator is looking for.
+            telemetry_exporter.shutdown()
         if bus_recomputer_task is not None:
             bus_recomputer_task.cancel()
             with suppress(asyncio.CancelledError):

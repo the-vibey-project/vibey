@@ -13,6 +13,7 @@ from uuid import UUID
 import asyncpg
 
 from vibey.application.dto import EnqueueRequest, JobRecord
+from vibey.application.interfaces.observability import RepositoryTelemetry
 from vibey.domain.engine import EngineId
 from vibey.domain.interfaces.queue_reap_interface import ReapThresholdsInterface
 from vibey.domain.interfaces.stored_value_interface import StoredValueParserInterface
@@ -114,15 +115,32 @@ class PostgresJobRepository:
         pool: asyncpg.Pool,
         *,
         reap_thresholds: ReapThresholdsInterface = DEFAULT_THRESHOLDS,
+        telemetry: RepositoryTelemetry | None = None,
     ) -> None:
         self._pool = pool
+        # Reports each committed transition (`[telemetry.otlp]`); None reports nothing.
+        self._telemetry = telemetry
         # `reap` is the queue reaper's lease reap (ADR-0056): bounded by each job's
         # attempts, and recorded on the ledger in the same transaction as each move.
         self._reaper = PostgresQueueReapStore(pool, thresholds=reap_thresholds)
 
+    def _transition(self, project_id: UUID, transition: str) -> None:
+        if self._telemetry is not None:
+            self._telemetry.record_job_transition(project_id, transition)
+
+    def _moved(self, project: UUID | None, transition: str) -> bool:
+        """A lease-guarded write returns the job's project when it matched a row and None
+        when it did not (a lost lease), and only a write that happened is reported."""
+        if project is None:
+            return False
+        self._transition(project, transition)
+        return True
+
     async def enqueue(self, request: EnqueueRequest) -> JobRecord:
         async with self._pool.acquire() as conn, conn.transaction():
-            return await self._enqueue_on(conn, request, {})
+            record = await self._enqueue_on(conn, request, {})
+        self._transition(record.project_id, "enqueued")
+        return record
 
     async def enqueue_batch(self, requests: Sequence[EnqueueRequest]) -> tuple[JobRecord, ...]:
         # One transaction for the lot: an exception part-way through -- a
@@ -135,7 +153,10 @@ class PostgresJobRepository:
                 record = await self._enqueue_on(conn, request, enqueued)
                 enqueued[(record.project_id, record.idempotency_key)] = record.id
                 records.append(record)
-            return tuple(records)
+        # After the commit: a rolled-back batch enqueued nothing.
+        for record in records:
+            self._transition(record.project_id, "enqueued")
+        return tuple(records)
 
     async def _enqueue_on(
         self,
@@ -272,7 +293,10 @@ class PostgresJobRepository:
                 lease,
                 project_id,
             )
-            return STRICT_JOB_ROWS.to_record(row) if row is not None else None
+        if row is None:
+            return None
+        self._transition(project_id, "claimed")
+        return STRICT_JOB_ROWS.to_record(row)
 
     async def claimable_projects(self) -> tuple[UUID, ...]:
         async with self._pool.acquire() as conn:
@@ -306,21 +330,22 @@ class PostgresJobRepository:
 
     async def ack(self, job_id: UUID, *, owner: str) -> bool:
         async with self._pool.acquire() as conn:
-            result = await conn.execute(
+            project = await conn.fetchval(
                 """
                 UPDATE job SET
                     state = 'succeeded', lease_owner = NULL,
                     lease_expires_at = NULL, updated_at = now()
                 WHERE id = $1 AND lease_owner = $2
+                RETURNING project_id
                 """,
                 job_id,
                 owner,
             )
-            return _rowcount(result) == 1
+        return self._moved(project, "acked")
 
     async def nack(self, job_id: UUID, *, owner: str, error: Mapping[str, object]) -> bool:
         async with self._pool.acquire() as conn:
-            result = await conn.execute(
+            project = await conn.fetchval(
                 """
                 UPDATE job SET
                     state = (CASE WHEN attempts >= max_attempts
@@ -332,16 +357,17 @@ class PostgresJobRepository:
                     last_error       = $3::jsonb,
                     updated_at       = now()
                 WHERE id = $1 AND lease_owner = $2
+                RETURNING project_id
                 """,
                 job_id,
                 owner,
                 json.dumps(dict(error)),
             )
-            return _rowcount(result) == 1
+        return self._moved(project, "nacked")
 
     async def park(self, job_id: UUID, *, owner: str) -> bool:
         async with self._pool.acquire() as conn:
-            result = await conn.execute(
+            project = await conn.fetchval(
                 """
                 UPDATE job SET
                     state = 'awaiting_human', lease_owner = NULL,
@@ -349,11 +375,12 @@ class PostgresJobRepository:
                     attempts = greatest(attempts - 1, 0),
                     updated_at = now()
                 WHERE id = $1 AND lease_owner = $2
+                RETURNING project_id
                 """,
                 job_id,
                 owner,
             )
-            return _rowcount(result) == 1
+        return self._moved(project, "parked")
 
     async def grant_attempts(self, job_id: UUID, *, owner: str, max_attempts: int) -> bool:
         async with self._pool.acquire() as conn:
@@ -377,26 +404,30 @@ class PostgresJobRepository:
         error: Mapping[str, object],
     ) -> bool:
         async with self._pool.acquire() as conn:
-            result = await conn.execute(
+            project = await conn.fetchval(
                 """
                 UPDATE job SET
                     state = 'ready', lease_owner = NULL, lease_expires_at = NULL,
                     attempts = greatest(attempts - 1, 0), run_after = $3,
                     last_error = $4::jsonb, updated_at = now()
                 WHERE id = $1 AND lease_owner = $2 AND state = 'leased'
+                RETURNING project_id
                 """,
                 job_id,
                 owner,
                 retry_at,
                 json.dumps(dict(error)),
             )
-            return _rowcount(result) == 1
+        return self._moved(project, "deferred")
 
     async def reap(self) -> int:
         """Every expired lease: requeued while attempts remain, parked with a
         `delivery_exhausted` gate once they are spent, each with its `QueueReaped` event.
         The count is of reaps that were written, never of rows that were merely seen."""
-        return len(await self._reaper.reap_leases())
+        reaped = len(await self._reaper.reap_leases())
+        if self._telemetry is not None:
+            self._telemetry.record_leases_reaped(reaped)
+        return reaped
 
     async def assign_engine(self, job_id: UUID, *, owner: str, engine_id: EngineId) -> bool:
         async with self._pool.acquire() as conn:
@@ -438,7 +469,11 @@ class PostgresJobRepository:
             counts: dict[StoredJobState, int] = {state: 0 for state in JobState}
             for row in rows:
                 counts[JOB_STATE_PARSER.parse(str(row["state"]))] = int(row["count"])
-            return counts
+        if self._telemetry is not None:
+            self._telemetry.record_queue_depth(
+                project_id, {str(getattr(state, "value", state)): n for state, n in counts.items()}
+            )
+        return counts
 
     async def get(self, job_id: UUID) -> JobRecord | None:
         async with self._pool.acquire() as conn:
