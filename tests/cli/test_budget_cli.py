@@ -4,7 +4,7 @@
 Every test starts from an empty schema, migrated and granted as `vibey migrate` leaves
 it, and runs the command as the restricted role production connects as (ADR-0055): a
 query the command needs that the role was not granted fails here as `permission
-denied`. The JSON is the contract the VS Code extension builds against, so its shape is
+denied`. The JSON is the contract a client builds against, so its shape is
 pinned key by key.
 """
 

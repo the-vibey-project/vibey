@@ -837,27 +837,6 @@ class DeclaredFloorsProbe(ProbeInterface):
                 r"^\s+context_window:\s*int\s*=\s*([\d_]+)",
                 lambda v: int(v.replace("_", "")),
             ),
-            self._pattern(
-                "declared.vscode_engine",
-                "VS Code the extension declares",
-                "semver",
-                d["vscode_manifest"],
-                r'"vscode":\s*"([^"]+)"',
-            ),
-            self._pattern(
-                "declared.vscode_node",
-                "Node to build the VS Code extension",
-                "semver",
-                d["vscode_manifest"],
-                r'"node":\s*"([^"]+)"',
-            ),
-            self._pattern(
-                "declared.node_recommended",
-                "Node the repository pins for development",
-                "version",
-                d["node_version_file"],
-                r"^\s*(\S+)\s*$",
-            ),
         ]
 
 
@@ -4234,16 +4213,10 @@ class RequirementTables:
     def clients(self) -> list[Row]:
         return [
             self.row(
-                "Hub (ACP, MCP and the VS Code extension connect to it)",
+                "Hub (ACP and MCP connect to it)",
                 f"vibey-engine[hub] on Python {self.c('python.floor')}; `vibey serve`",
                 f"hub idle {self.c('process.serve.idle_rss_mib')}",
                 ["python.floor", "process.serve.idle_rss_mib"],
-            ),
-            self.row(
-                "VS Code extension",
-                f"VS Code {self.c('declared.vscode_engine')}; Node {self.c('declared.vscode_node')} to build",
-                f"Node {self.c('declared.node_recommended')}",
-                ["declared.vscode_engine", "declared.vscode_node", "declared.node_recommended"],
             ),
         ]
 

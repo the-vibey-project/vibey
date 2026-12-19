@@ -13,7 +13,6 @@ pytest collects `test_*` functions, and the rule is about production code.
 
 from __future__ import annotations
 
-import json
 import re
 import tomllib
 from pathlib import Path
@@ -30,8 +29,9 @@ def default(name: str, text: str = UNINSTALL) -> str:
 
 
 def test_the_extension_and_package_names_are_the_shipped_ones() -> None:
-    vscode = json.loads((REPO / "clients/vscode/package.json").read_text())
-    assert default("EXTENSION_ID") == f"{vscode['publisher']}.{vscode['name']}"
+    # The uninstaller still removes the retired VS Code extension from machines that have it
+    # (ADR-0108); its sources are gone, so the id is pinned here, not read from a manifest.
+    assert default("EXTENSION_ID") == "the-vibey-project.krypton"
     # The uninstaller still removes the retired `krypton-app` package from machines that have it
     # (ADR-0108); its sources are gone, so the name is pinned here, not read from a pyproject.
     assert default("PYTHON_PACKAGE") == "krypton-app"

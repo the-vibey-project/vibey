@@ -201,9 +201,8 @@ derivation leaves it alone.
 8. **After a successful Release run on `main`**, `release-binaries.yml` builds every
    client target `scripts/release_binaries.toml` declares, writes `SHA256SUMS`,
    attests each file's build provenance and attaches them to that GitHub Release
-   (`docs/guides/downloads.md` lists them); `openvsx.yml` publishes the VS Code
-   extension to Open VSX. Both are workflows of their own, so neither can fail the
-   release.
+   (`docs/guides/downloads.md` lists them). It is a workflow of its own, so it
+   cannot fail the release.
 
 To preview what the next promotion will do, run
 `uv run vibey-gh version --since origin/main --explain`, or dispatch
@@ -310,7 +309,7 @@ can reproduce.
 After `main` builds:
 
 1. Check the `Release` run in GitHub Actions, then `GitHub Release`,
-   `Release surfaces`, `Release binaries` and `Open VSX`.
+   `Release surfaces` and `Release binaries`.
 2. Verify PyPI: https://pypi.org/project/vibey-engine/
 3. Install and test:
 
@@ -345,8 +344,7 @@ for f in $(awk '{print $2}' SHA256SUMS); do
 done
 ```
 
-   The attestation is per listed file, not on `SHA256SUMS` itself. Then check that
-   Open VSX lists `the-vibey-project.krypton` at the extension's version.
+   The attestation is per listed file, not on `SHA256SUMS` itself.
 
 For a `develop` push, the `verify-testpypi` job already installs the dev build.
 On TestPyPI, read the release history of `vibey-engine`, not
@@ -372,12 +370,8 @@ markers") refuses a marker in any commit, title or body on its way into `develop
 **The PyPI publish succeeded but there is no tag, GitHub Release or docs:**
 `github-release.yml` and `release-surfaces.yml` follow only a *successful* `Release`
 run, so any failing job of `vibey-engine.yml` withholds all three. Optional channels
-therefore live in workflows of their own: the Open VSX publish is `openvsx.yml`, run
-after a successful Release on `main`; without `OVSX_PAT` it warns and keeps one
-tracking issue open rather than failing anything. With the token it first creates the
-publisher's Open VSX namespace (`the-vibey-project`) when it is missing, treating only
-"already exists" as success, so the first publish of `the-vibey-project.krypton` needed no
-hand step (0.2.0, with 3.3.0).
+therefore live in workflows of their own (`release-binaries.yml` is one). The Open VSX
+publish of the retired VS Code extension was another; it is gone (ADR-0108).
 
 **`develop` is red:** `branch-health.yml` keeps one issue per permanent branch open
 while a CI push run fails one of its required checks, and closes it when the tip is
@@ -437,8 +431,6 @@ the next version's section (see "The changelog").
   push and PR.
 - `.github/workflows/automation-bootstrap.yml` — the admin-only recovery path for a
   PR that repairs a broken privileged gate.
-- `.github/workflows/openvsx.yml` — the VS Code extension to Open VSX, after a
-  successful `Release` on `main`; outside `Release` so it can never fail the tag.
 - `.github/workflows/release-binaries.yml` — every client's build for the release,
   after a successful `Release` on `main`: the targets in `scripts/release_binaries.toml`,
   `SHA256SUMS`, a provenance attestation per file, attached to the GitHub Release;

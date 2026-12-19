@@ -30,7 +30,7 @@ class BudgetPresenterInterface(Protocol):
         ...
 
     def document(self, budget: ProjectBudget) -> dict[str, object]:
-        """The JSON object the VS Code extension reads: `project_id`, `name`, `cycle`,
+        """The JSON object a client reads: `project_id`, `name`, `cycle`,
         `caps`, `spend`, `exhausted`, `history` -- a fixed contract."""
         ...
 

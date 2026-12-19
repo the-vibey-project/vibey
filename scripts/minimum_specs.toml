@@ -93,10 +93,7 @@ command_timeout_s = 300
 
 [minimum_specs.declared]
 # Where the client floors are declared; the probe reads them, it never restates them.
-vscode_manifest = "clients/vscode/package.json"
 engine_pyproject = "pyproject.toml"
-# The Node version the repository pins for development: the clients' recommended Node.
-node_version_file = ".node-version"
 # vibey's own limits the throughput thresholds are held against, read from the code.
 conductor_source = "src/vibey/infrastructure/engines/ollama_chat.py"
 runner_config_source = "src/vibey_runners/qwen/src/qwenloop/domain/config.py"

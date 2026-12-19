@@ -15,7 +15,7 @@ and `clear` change them after the project exists. This module is the pure half o
   event. A request that would leave a cap as it is changes nothing and records nothing,
   so replaying a `set` or a `clear` is a no-op.
 - **Who changed it is a label, not an authority.** `by` is the account that ran the
-  command unless the caller names itself (the VS Code extension says `vibey-vscode`);
+  command unless the caller names itself (a tool names itself);
   `account` is always the account, so the record says who ran it whatever the label.
 - **The history is the ledger's.** `BudgetCapHistory` reads `BudgetCapChanged` events back
   in the order they were appended, and only those vibey wrote as `trusted`: no engine

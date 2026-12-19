@@ -338,7 +338,8 @@ feature/*    ← your work
    code owner's approval for a [protected path](#protected-tests), and these checks:
    `gates`, `Lint and static gates`, `No-loss property suite (10,000 examples)`,
    `VS Code extension (ubuntu-latest)`, `VS Code extension (macos-latest)`, `No skip markers`
-   and `CI result`. The train also waits for the `PR evaluate / gate` and `PR review / gate`
+   and `CI result`. The two VS Code extension checks are retired with the extension (ADR-0108)
+   and stay listed only until the operator, who owns the ruleset, changes it. The train also waits for the `PR evaluate / gate` and `PR review / gate`
    checks (pr-evaluate.yml, pr-review.yml). Merges are direct: the train merges one pull request at a time with
    `gh pr merge` (squash), there is no merge queue, and nobody can bypass the ruleset
    (`bypass_actors = []`).

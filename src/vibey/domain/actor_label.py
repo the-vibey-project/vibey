@@ -2,9 +2,9 @@
 """Who a person-made record says made it: a label the caller chose, or its account.
 
 Two commands record who acted, and both the same way: `vibey budget set --by` and
-`vibey answer --by`. The label is the name the caller gave (the VS Code extension says
-`vibey-vscode`), or the operating system's account when it gave none; the account is
-always recorded beside it, so the record says who ran the command whatever the label.
+`vibey answer --by`. The label is the name the caller gave (a tool names itself), or the operating
+system's account when it gave none; the account is always recorded beside it, so
+the record says who ran the command whatever the label.
 A label is a name for the record, never an authority: nothing admits or refuses on it.
 
 It is printed and stored as given, so it must be one line of visible text: not empty,

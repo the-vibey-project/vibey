@@ -2,7 +2,7 @@
 """`vibey hub start | stop | status`: the one hub on this computer, from a command (#1186).
 
 Every krypton UI offers the same three actions -- start, stop, status -- and they all end
-up here, so the desktop app, the VS Code extension and a terminal agree on one rule:
+up here, so a client and a terminal agree on one rule:
 
 - **There is one hub per user.** `vibey serve` refuses to start a second (it holds
   `<state_dir>/serve.lock`), and `start` here is idempotent: a hub that already runs is

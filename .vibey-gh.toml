@@ -63,10 +63,9 @@ content_paths = [
   "src/vibey_tools/skills/packaged/",
   "src/vibey_tools/gh/plugins/",
 ]
-# clients/: since #1317 every release attaches the client apps' binaries (desktop, mobile, web,
-# VS Code), so a client change is releasable content. Without it a client-only change derived
-# "nothing to release" -- no bump, no Release run, no binaries (found preparing 3.4.0).
-code_paths    = ["src/vibey/", "pyproject.toml", "clients/"]
+# `clients/` was listed here while the krypton clients shipped binaries with every release; they
+# were retired (ADR-0108), so a change there is no longer releasable content.
+code_paths    = ["src/vibey/", "pyproject.toml"]
 # Files that embed the version and are re-derived in the release commit itself. The
 # continuation prompts' state blocks name the version they were rendered at, and 4.1.0's
 # release commit left them at 4.0.0: CI's meta-test failed on that commit and on every
@@ -929,10 +928,10 @@ max_files = 5
 paired_tests = ["tests/**", "src/vibey_tools/*/test/**", "src/vibey_tools/*/tests/**"]
 
 [[unattended_approval.lanes.tiers]]
-name = "scripts-and-clients"
-paths = ["scripts/**", "clients/**"]
+name = "scripts"
+paths = ["scripts/**"]
 max_files = 5
-paired_tests = ["tests/**", "clients/**/*test*", "clients/**/*spec*"]
+paired_tests = ["tests/**"]
 
 [[unattended_approval.lanes.tiers]]
 name = "tests"

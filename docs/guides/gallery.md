@@ -1,17 +1,17 @@
 ---
-description: Pictures of the krypton apps for phone, web, desktop and VS Code, with a plain note on which are design mockups and what each real screen does today.
+description: Pictures of the krypton apps for phone, web and desktop, with a plain note on which are design mockups and what each real screen does today.
 ---
 
 # See the krypton apps before you install them
 
 > [!WARNING]
-> **Retired.** The krypton desktop, phone and web apps are retired (ADR-0108) and the VS Code
-> extension follows; vibey is driven from your editor or chat assistant over ACP and MCP. These
+> **Retired.** The krypton desktop, phone and web apps and the VS Code extension are retired
+> (ADR-0108); vibey is driven from your editor or chat assistant over ACP and MCP. These
 > pictures are kept as a record of what the apps looked like, not as something to install.
 
 > [!IMPORTANT]
-> **Bottom Line Up Front (BLUF):** These twelve pictures show krypton, vibey's apps for phone,
-> web, desktop and VS Code. They are **design mockups**: hand-written HTML rendered in headless
+> **Bottom Line Up Front (BLUF):** These ten pictures show krypton, vibey's apps for phone,
+> web and desktop. They are **design mockups**: hand-written HTML rendered in headless
 > Chrome by `scripts/generate_screenshots.py`, not captures of the running apps. Use them to see
 > the intended look; read each caption for what the real screen does today. Regenerating them
 > takes one command and a Chrome install.
@@ -56,7 +56,7 @@ anywhere yet. That is the picture's limit, and the screen's.
    ```
 
    You should see one `✓ Generated NN-name.png (WIDTHxHEIGHT)` line per screen, then
-   `Successfully generated 12 screenshots in screenshots/ and docs/img/screenshots/`.
+   `Successfully generated 10 screenshots in screenshots/ and docs/img/screenshots/`.
 
 ## Daniel's teach-back
 
@@ -142,22 +142,13 @@ message. It does not show engine pools or queue depths.
 **Preferences.** Mockup: engine preferences, the sovereign GPT-OSS default, hub connection and
 auto-connect. Real app: `kr-settings-dialog.c`.
 
-### VS Code (`clients/vscode`)
-
-![Mockup of the krypton panel in VS Code](../img/screenshots/11-vscode-panel.png)
-
-**The krypton panel.** Mockup: krypton docked in the editor, with tool calls and a model picker.
-Real extension: the chat-first **krypton** view in the secondary sidebar, plus the task panel;
-see [VS Code extension](vscode-extension.md). The script also writes `12-vscode-composer.png`,
-which is the same HTML as this picture, so it is not shown.
-
 ## The details
 
 | Fact | Value |
 |---|---|
 | Generator | `scripts/generate_screenshots.py` (`ScreenshotGenerator`) |
 | How | One hand-written HTML page per screen, rendered by `--headless --screenshot` in Chrome or Chromium |
-| Screens | 12: seven mobile at 400x830, three desktop at 1240x780, two VS Code at 1320x820 |
+| Screens | 10: seven mobile at 400x830, three desktop at 1240x780 |
 | Output | `screenshots/` at the top of the checkout, copied into `docs/img/screenshots/` |
 | Chrome it looks for | `/Applications/Google Chrome.app`, `/Applications/Chromium.app`, then `google-chrome`, `chromium`, `chromium-browser` on PATH |
 | Not pictured | the hub's own front door at `http://127.0.0.1:8765/`, and Zed over ACP |
@@ -173,10 +164,8 @@ which is the same HTML as this picture, so it is not shown.
 ## Where next
 
 - [Install every krypton app](install.md): get the real apps on your devices.
-- [VS Code extension](vscode-extension.md): the one krypton surface you can use today without a
-  hub.
 - [Drive a project](drive-a-project.md): what each surface can do with a running project.
 
 ## Say it in one line
 
-The krypton gallery shows hand-made mockups of the phone, desktop and VS Code apps; the captions say what each real screen does today.
+The krypton gallery shows hand-made mockups of the phone and desktop apps; the captions say what each real screen does today.

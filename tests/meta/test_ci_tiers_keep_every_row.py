@@ -13,7 +13,7 @@ the proof that the skips ci.yml now makes are the ones the diff asks for and no 
   language they use, with the plan's outputs absent and with its defaults: every dependant must
   run. The evaluator refuses any function or context outside that subset, so a later edit cannot
   slip a construct past it that these tests never ran;
-* `gates` always runs, and the two VS Code names stay byte-identical to the required checks.
+* `gates` always runs.
 
 The evaluator is a class and the checks are module-level functions: pytest collects functions
 (ADR-0016 permits it).
@@ -49,18 +49,11 @@ AREA_JOBS: dict[str, tuple[str, ...]] = {
     "docs": ("uv-lock", "lint"),
     "image": ("lint",),
     "cluster-smoke": ("lint",),
-    "vibey-core": (),
-    "vscode-extension-ubuntu": (),
-    "vscode-extension-macos": (),
     "chart": (),
 }
 MATRIX_JOBS = {
     "tools": "tools",
     "postgres-compatibility": "postgres",
-}
-VSCODE_NAMES = {
-    "vscode-extension-ubuntu": "VS Code extension (ubuntu-latest)",
-    "vscode-extension-macos": "VS Code extension (macos-latest)",
 }
 # `ci-result` is the one job that must run after a failure: its `always()` is the point.
 ALWAYS_JOBS = {"ci-result"}
@@ -450,12 +443,6 @@ def test_the_job_reads_its_matrix_from_the_plan(job: str) -> None:
     assert strategy["fail-fast"] is False
 
 
-def test_the_vscode_snapshot_is_the_two_jobs() -> None:
-    wanted = [row["os"] for row in _snapshot()["vscode"]]
-    runs_on = [_jobs()[job]["runs-on"] for job in VSCODE_NAMES]
-    assert sorted(wanted) == sorted(runs_on) == ["macos-latest", "ubuntu-latest"]
-
-
 def test_the_default_matrices_are_the_full_tier_as_literals() -> None:
     defaults = _default_outputs()
     for job, output in MATRIX_JOBS.items():
@@ -645,7 +632,7 @@ def test_every_job_runs_when_and_only_when_a_declared_area_of_it_changed(path: s
     )
 
 
-@pytest.mark.parametrize("pair", [("python", "docs"), ("vscode", "deploy"), ("tools", "deploy")])
+@pytest.mark.parametrize("pair", [("python", "docs"), ("tools", "deploy")])
 def test_the_union_of_two_areas_runs_the_union_of_their_jobs(pair: tuple[str, str]) -> None:
     samples = {area: _declared()["areas"][area]["paths"][0].replace("**", "s.txt") for area in pair}
     outputs = _outputs_for(list(samples.values()))
@@ -654,14 +641,10 @@ def test_the_union_of_two_areas_runs_the_union_of_their_jobs(pair: tuple[str, st
     assert _would_run(outputs) == expected
 
 
-def test_a_gh_tenant_change_selects_the_jobs_that_install_it() -> None:
-    # Both required VS Code jobs and `vibey-core` run `pip install -e src/vibey_tools/gh`
-    # and `vibey-gh advisory-check`, so a change to that source must select them.
+def test_a_gh_tenant_change_selects_the_tools_jobs() -> None:
     outputs = _outputs_for(["src/vibey_tools/gh/vibey_gh/advisories.py"])
     assert outputs["full"] == "false"
-    assert {"vscode-extension-ubuntu", "vscode-extension-macos", "vibey-core"} <= _would_run(
-        outputs
-    )
+    assert {"tools", "tools-lint"} <= _would_run(outputs)
 
 
 def test_a_deploy_only_diff_runs_the_postgres_matrix() -> None:
@@ -733,19 +716,12 @@ def test_a_tools_only_diff_runs_the_tools_jobs_and_not_the_rest() -> None:
 def test_a_gh_only_diff_adds_the_client_jobs_that_install_vibey_gh() -> None:
     outputs = _outputs_for(["src/vibey_tools/gh/vibey_gh/x.py"])
     ran = _would_run(outputs)
-    assert {"tools", "tools-lint", "vscode-extension-macos", "vibey-core"} <= ran
+    assert {"tools", "tools-lint"} <= ran
     # vibey-bootstrap installs vibey-gh from the tree, so a vibey-gh change selects both.
     assert [row["package"] for row in json.loads(outputs["tools_matrix"])["include"]] == [
         "vibey-gh",
         "vibey-bootstrap",
     ]
-
-
-def test_a_vscode_only_diff_runs_the_vscode_jobs_and_no_python() -> None:
-    outputs = _outputs_for(["clients/vscode/src/extension/chat.ts"])
-    ran = _would_run(outputs)
-    assert {"vscode-extension-ubuntu", "vscode-extension-macos", "vibey-core"} <= ran
-    assert not ran & {"noloss", "postgres-compatibility", "tools", "image"}
 
 
 def test_a_ci_workflow_diff_runs_everything() -> None:
@@ -777,19 +753,6 @@ def _required_checks() -> dict[str, list[str]]:
     }
 
 
-def test_the_two_vscode_jobs_carry_the_required_names_byte_for_byte() -> None:
-    jobs = _jobs()
-    assert "vscode-extension" not in jobs, "the matrix job is replaced by two plain jobs"
-    for job, name in VSCODE_NAMES.items():
-        assert jobs[job]["name"] == name
-        assert "strategy" not in jobs[job], "a skipped matrix job reports its unexpanded name"
-        assert "${{" not in jobs[job]["name"]
-    required = _required_checks()
-    for ruleset, names in required.items():
-        for name in VSCODE_NAMES.values():
-            assert name in names, f"{ruleset} no longer requires {name!r}"
-
-
 def test_the_required_names_that_ci_produces_are_plain_job_names() -> None:
     jobs = _jobs()
     ci_names = {spec["name"]: job for job, spec in jobs.items() if "name" in spec}
@@ -803,57 +766,6 @@ def test_the_required_names_that_ci_produces_are_plain_job_names() -> None:
                     f"{ruleset}: {name!r} is produced by a matrix job, whose skipped name is "
                     "the unexpanded template"
                 )
-
-
-def test_the_vscode_jobs_are_the_old_matrix_cells_and_differ_only_where_they_must() -> None:
-    ubuntu = _jobs()["vscode-extension-ubuntu"]
-    macos = _jobs()["vscode-extension-macos"]
-    assert ubuntu["runs-on"] == "ubuntu-latest" and macos["runs-on"] == "macos-latest"
-    assert ubuntu["timeout-minutes"] == macos["timeout-minutes"] == 15
-    assert ubuntu["defaults"] == macos["defaults"]
-
-    def comparable(job: dict[str, Any], os_name: str) -> list[str]:
-        text = yaml.safe_dump(job["steps"])
-        return text.replace(os_name, "<os>").splitlines()
-
-    ubuntu_steps = [
-        s for s in ubuntu["steps"] if not str(s.get("name", "")).startswith("Smoke test")
-    ]
-    macos_steps = [s for s in macos["steps"] if not str(s.get("name", "")).startswith("Smoke test")]
-    assert comparable({"steps": ubuntu_steps}, "ubuntu-latest") == comparable(
-        {"steps": macos_steps}, "macos-latest"
-    )
-    smoke_u = [s["run"] for s in ubuntu["steps"] if str(s.get("name", "")).startswith("Smoke test")]
-    smoke_m = [s["run"] for s in macos["steps"] if str(s.get("name", "")).startswith("Smoke test")]
-    assert smoke_u == ["xvfb-run -a npm run smoke"]
-    assert smoke_m == ["npm run smoke"]
-
-
-def test_the_vscode_artifact_names_are_unchanged() -> None:
-    for job, os_name in (
-        ("vscode-extension-ubuntu", "ubuntu-latest"),
-        ("vscode-extension-macos", "macos-latest"),
-    ):
-        uploads = [
-            s
-            for s in _jobs()[job]["steps"]
-            if str(s.get("uses", "")).startswith("actions/upload-artifact")
-        ]
-        assert [u["with"]["name"] for u in uploads] == [f"krypton-vscode-{os_name}"]
-        assert uploads[0]["with"]["path"] == f"clients/vscode/krypton-{os_name}.vsix"
-
-
-def test_the_vscode_jobs_are_in_the_limits_the_result_and_the_lint_partition() -> None:
-    limits = tomllib.loads((REPO / "tests/meta/ci_job_limits.toml").read_text(encoding="utf-8"))[
-        "jobs"
-    ]
-    assert "vscode-extension" not in limits
-    for job in VSCODE_NAMES:
-        assert limits[job]["timeout_minutes"] == _jobs()[job]["timeout-minutes"]
-        assert job in _jobs()["ci-result"]["needs"]
-    assert "vscode-extension" not in _jobs()["ci-result"]["needs"]
-    assert "plan" in _needs("vscode-extension-ubuntu")
-    assert "lint" not in _needs("vscode-extension-ubuntu"), "the JS jobs stay ungated by lint"
 
 
 def test_the_repository_still_declares_a_plan_that_never_fails_a_dependant() -> None:

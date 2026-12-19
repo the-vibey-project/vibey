@@ -8,7 +8,7 @@ escalation ladder, and each engine's run, control and event facts and the enviro
 names it reads. All of it is data vibey already holds -- the descriptors, the effort
 vocabulary, and the local switches read as `vibey doctor` reads them (the environment
 first, then `./vibey.toml`) -- so it needs no database and no network. The human reading
-comes first; `--json` is the document the VS Code extension reads (doctrine 7).
+comes first; `--json` is the document a client reads (doctrine 7).
 """
 
 import json

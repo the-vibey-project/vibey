@@ -66,10 +66,3 @@ targets = [
 source = "docs-src/explorer.ts"
 module = "script"
 targets = ["docs/javascripts/explorer.js"]
-
-# The VS Code task panel's webview page, loaded from the extension's media folder.
-[[artifact]]
-source = "clients/vscode/webview/panel.ts"
-module = "script"
-targets = ["clients/vscode/media/panel.js"]
-

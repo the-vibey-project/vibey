@@ -108,7 +108,7 @@ uv run pip-audit
 ```
 
 The npm lockfiles (the root workspace) get the same gate from
-`vibey-gh advisory-check` in the `@vibey/core` and the two `VS Code extension` jobs:
+`vibey-gh advisory-check` in the `tools` job:
 `npm audit` at `[advisories] audit_level` (high), less the declared exceptions in
 `.github/advisory-exceptions.toml`. An exception is never a silent skip: it names one
 advisory, package and workspace, records why the vulnerable code is not reached, and
@@ -169,8 +169,7 @@ push went ahead but none of that stage's gates ran. Run them by hand before you 
 run, and on how big a matrix, is the `plan` job's call: see below the table). The seven
 below are the Python and deployment gates; the others are `noloss` (the no-loss
 property suite at 10,000 examples), `postgres-compatibility` (the database suite on
-PostgreSQL 14 to 18), `vibey-core` (`@vibey/core`) and the two `VS Code extension` jobs
-(Ubuntu and macOS):
+PostgreSQL 14 to 18) and the other jobs:
 
 | Job | What it checks |
 |---|---|

@@ -33,7 +33,7 @@ class GatesPresenterInterface(Protocol):
         ...
 
     def gates_json(self, gates: Sequence[HumanGateRecord], names: Mapping[UUID, str]) -> str:
-        """`{"gates": [...]}`: one object per gate, with the keys the VS Code extension reads."""
+        """`{"gates": [...]}`: one object per gate, with the keys a client reads."""
         ...
 
 

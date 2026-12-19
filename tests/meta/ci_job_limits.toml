@@ -78,24 +78,6 @@ basis = "measured"
 timeout_minutes = 20
 basis = "unmeasured"
 
-[jobs.vibey-core]
-# n=12 p90=0.4 max=0.5, slowest cell: "@vibey/core". Test-suite floor 15.
-timeout_minutes = 15
-basis = "measured"
-
-
-[jobs.vscode-extension-ubuntu]
-# Split out of the old two-cell `vscode-extension` matrix (SP1-B) so the required check names
-# survive a skip; the steps and the limit are unchanged. Measured as that matrix's cells:
-# n=12 p90=1.5 max=1.5, slowest cell "VS Code extension (macos-latest)". Test-suite floor 15.
-timeout_minutes = 15
-basis = "measured"
-
-[jobs.vscode-extension-macos]
-# The macOS cell of the old `vscode-extension` matrix, the slowest of the two (see above).
-timeout_minutes = 15
-basis = "measured"
-
 [jobs.image]
 # n=12 p90=9.6 max=10.0, slowest cell: "Container image (amd64 + arm64)". p90 is below 22: the
 # existing 45 is kept.

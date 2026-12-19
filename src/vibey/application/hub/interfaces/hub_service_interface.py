@@ -89,7 +89,7 @@ class HubProbesInterface(Protocol):
         ...
 
     def lanes(self) -> HubDocument:
-        """Every lane running on this computer, as the VS Code extension lists them."""
+        """Every lane running on this computer, as a client lists them."""
         ...
 
     async def doctor(self) -> HubDocument:

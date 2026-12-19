@@ -118,21 +118,19 @@ one to trust if this paragraph ever disagrees with it.
 
 | Interface | Platform | Architecture | File | Signing |
 |---|---|---|---|---|
-| krypton for VS Code | VS Code 1.90 or newer, on Linux and macOS | any | `krypton-vscode-<version>.vsix` | Unsigned |
 | vibey CLI and TUI | Linux and macOS, any architecture (Python 3.12+) | any | `vibey_engine-<version>-py3-none-any.whl`<br>`vibey_engine-<version>.tar.gz` | The bytes PyPI serves, SHA-256 checked against PyPI |
 
 Every file is listed in `SHA256SUMS` beside it, with its SHA-256, and carries a GitHub build-provenance attestation.
 
 ### Installing each
 
-- **krypton for VS Code, VS Code 1.90 or newer, on Linux and macOS**: The same `vsce package` CI builds and smoke-tests in a real VS Code. `code --install-extension krypton-vscode-<version>.vsix`
 - **vibey CLI and TUI, Linux and macOS, any architecture (Python 3.12+)**: The wheel and sdist PyPI serves, fetched and checked against PyPI's own SHA-256 digests. `vibey` and its TUI, every engine and every tool are in this one wheel (ADR-0037). `uv tool install ./vibey_engine-<version>-py3-none-any.whl`
 <!-- END GENERATED release:downloads -->
 
 ### The nightly
 
 Every night something the interfaces ship from has changed on `develop` (anything under
-`clients/`, `packages/vibey-core/` or the root npm manifests), the same builders run on the
+`scripts/release_binaries.`, the declaration of what is built), the same builders run on the
 integration branch and publish the files above to one rolling prerelease,
 [`krypton-nightly`](https://github.com/the-vibey-project/vibey/releases/tag/krypton-nightly).
 Its tag moves to the commit it was built from. It is a prerelease and never the latest release,
@@ -180,7 +178,6 @@ fails when the workflow, this page and the file disagree
 - [Install](install.md): the one command for vibey itself, and every app's install steps.
 - [Let another LLM drive vibey](drive-from-an-llm.md): use Claude Code or another chat tool
   instead of an app.
-- [VS Code extension](vscode-extension.md): what the editor extension does once installed.
 
 ## Say it in one line
 

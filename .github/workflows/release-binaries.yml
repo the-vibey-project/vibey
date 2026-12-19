@@ -1,11 +1,10 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 name: Release binaries
 
-# Binaries of every user interface, for every supported platform, attached to the GitHub
-# Release of each version: krypton desktop (Flatpak bundle and an Ubuntu build, x86_64 and
-# arm64; a macOS app in a .dmg, Apple silicon), the krypton app (web bundle, Android APK; iOS once its credential exists), krypton
-# for VS Code (.vsix), and the krypton launcher and vibey's CLI and TUI (the wheels and sdists
-# PyPI serves), with a SHA256SUMS file and a build-provenance attestation over all of them.
+# The distributions of vibey (the wheel and sdist PyPI serves), attached to the GitHub Release
+# of each version with a SHA256SUMS file and a build-provenance attestation over all of them.
+# The krypton desktop, phone, web and VS Code clients were retired (ADR-0108), so no client
+# binary is built any more.
 #
 # WHAT is built is not written here: `scripts/release_binaries.toml` declares every target,
 # and the `plan` job turns it into one matrix per builder at run time. Each builder below is
@@ -16,8 +15,8 @@ name: Release binaries
 # A stage of the release flow, not a second one: it runs after the same successful `Release`
 # run github-release.yml follows, creates no tag and no Release, and attaches to the one
 # github-release.yml creates, refusing a tag that names any commit but the one it built. It
-# is its own workflow for the reason openvsx.yml's header gives: an optional channel must
-# never decide whether the release happened. A build that fails fails THIS workflow, loudly;
+# is its own workflow so that an optional channel can never decide whether the release
+# happened. A build that fails fails THIS workflow, loudly;
 # the tag, the Release and the documentation are already out. A target that needs a
 # credential the repository lacks says so, keeps one tracking issue open, and succeeds.
 #
@@ -92,7 +91,6 @@ jobs:
       checksums: ${{ steps.plan.outputs.checksums }}
       release_wait_s: ${{ steps.plan.outputs.release_wait_s }}
       poll_s: ${{ steps.plan.outputs.poll_s }}
-      vscode: ${{ steps.plan.outputs.vscode }}
       python-dists: ${{ steps.plan.outputs.python-dists }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -214,45 +212,6 @@ jobs:
           TARGET: ${{ steps.mode.outputs.target }}
         run: python scripts/release_binaries.py plan --mode "$MODE" --target "$TARGET" --github-output "$GITHUB_OUTPUT"
 
-  vscode:
-    name: krypton for VS Code (${{ matrix.id }})
-    needs: plan
-    if: needs.plan.outputs.mode != 'skip'
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix: ${{ fromJSON(needs.plan.outputs.vscode) }}
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          ref: ${{ needs.plan.outputs.target }}
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .node-version
-          cache: npm
-          cache-dependency-path: package-lock.json
-      - name: Compile and package the .vsix
-        env:
-          ASSETS: ${{ matrix.assets }}
-        run: |
-          set -euo pipefail
-          npm ci
-          mkdir -p out
-          (cd clients/vscode && npm run compile && npx vsce package --no-dependencies --out "../../out/$ASSETS")
-          # The same two claims CI checks: it carries @vibey/core and the krypton icon. The
-          # listing is read whole first: `unzip -l | grep -q` under pipefail fails whenever
-          # grep exits before unzip has written everything (SIGPIPE, exit 141).
-          listing=$(unzip -l "out/$ASSETS")
-          grep -qF 'extension/out/node_modules/@vibey/core/dist/packages/vibey-core/src/index.js' <<<"$listing"
-          grep -qF 'extension/media/krypton.png' <<<"$listing"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: ${{ matrix.artifact }}
-          path: out/
-          if-no-files-found: error
-
   python-dists:
     name: ${{ matrix.project }} wheel and sdist
     needs: plan
@@ -307,7 +266,7 @@ jobs:
 
   collect:
     name: Gather, check and checksum
-    needs: [plan, vscode, python-dists]
+    needs: [plan, python-dists]
     if: needs.plan.outputs.mode != 'skip'
     runs-on: ubuntu-latest
     timeout-minutes: 10
