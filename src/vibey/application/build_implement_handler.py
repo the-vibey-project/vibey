@@ -72,6 +72,7 @@ from vibey.application.interfaces import (
 )
 from vibey.application.interfaces.design import DesignSpecRepository
 from vibey.application.interfaces.loop_capabilities_interface import LoopCapabilitiesInterface
+from vibey.application.interfaces.rotation_seed_interface import RotationSeedServiceInterface
 from vibey.application.interfaces.run_inputs_interface import RunInputsInterface
 from vibey.application.interfaces.run_web_grants_interface import RunWebGrantsInterface
 from vibey.application.ports import Clock, EngineAdapter, HumanGateRepository, JobRepository
@@ -146,7 +147,11 @@ class BuildImplementHandler:
         inputs: RunInputsInterface | None = None,
         capabilities: LoopCapabilitiesInterface | None = None,
         web: RunWebGrantsInterface | None = None,
+        rotation_seed: RotationSeedServiceInterface | None = None,
     ) -> None:
+        # Seeds the engine that takes a retried job over from another one (ADR-0070). None
+        # is today's handling: the item's own prompt alone.
+        self._rotation_seed = rotation_seed
         self._inputs = inputs
         self._capabilities = capabilities
         self._web = web
@@ -431,6 +436,37 @@ class BuildImplementHandler:
             )
             if context.should_inject:
                 prompt = f"{prompt.rstrip()}\n\n{context.markdown.lstrip()}"
+
+        # An engine taking a retried job over from another (a capacity rejection, a failover or
+        # an engine failure rotated it) cannot resume that session, so it is handed the gated
+        # no-loss brief in front of the item's own prompt; a gate that ends in HUMAN parks the
+        # job, never a silent partial. A wind-down follow-up carries its own seed.
+        if self._rotation_seed is not None and not (isinstance(seed, str) and seed):
+            takeover = await self._rotation_seed.seed(
+                job, worktree_path=worktree_path, engine_id=self._engine.descriptor.engine_id
+            )
+            if takeover is not None:
+                if takeover.gate is not None:
+                    return Park(takeover.gate)
+                await self._ledger.record(
+                    project_id=job.project_id,
+                    cycle=job.cycle,
+                    job_id=job.id,
+                    engine_id=None,
+                    correlation_id=self._correlation.for_project(job.project_id).value,
+                    event=EngineEvent(
+                        kind=EventKind.ARTIFACT_PRODUCED.value,
+                        at=self._clock.now(),
+                        payload={
+                            "artifact_type": "vibey_rotation_seed",
+                            "from_engine": takeover.previous_engine,
+                            "to_engine": self._engine.descriptor.engine_id.value,
+                            "gate_mode": takeover.gate_mode,
+                            "gate_attempts": takeover.gate_attempts,
+                        },
+                    ),
+                )
+                prompt = f"{takeover.prompt}\n\n{prompt}"
 
         # The run's inputs (SP-LOOPS Phase 3): the person's pastes and files, written into the
         # worktree and fenced into the prompt as data, the same for every engine. A wind-down
