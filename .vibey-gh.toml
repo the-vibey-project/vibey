@@ -382,6 +382,14 @@ enabled = true
 hold = []
 labels = []
 
+# The Claude Code CLI is the default engine (ADR-0107), and every AI step authenticates with
+# the operator's SUBSCRIPTION, not a per-token API key: `claude setup-token` makes the token,
+# stored as the repository secret named below. The secret must exist before the review jobs
+# can run; until it does they fail closed ("review incomplete"), never approve.
+[ai]
+auth = "oauth"
+auth_secret = "CLAUDE_CODE_OAUTH_TOKEN"
+
 [pr_automation]
 # The review, repair and conflict jobs load this tree's own vibey-skills marketplace, read
 # from the trusted default-branch checkout. It used to be cloned from
@@ -425,7 +433,7 @@ normalise_commit_subjects = true
 # an outside author, a fork, or one arriving while the sovereign runner has no fresh
 # heartbeat -- gets no automated pass and is told plainly that it needs a human review.
 # Setting it true is the declaration: the two-lane review returns exactly as it was.
-paid_review = false
+paid_review = true
 # Repair and conflict resolution call the paid model too, so they are declared the same way,
 # and by the same instruction are not: undeclared, neither job is scheduled, and a failing
 # scan or a merge conflict is reported as needing a human.

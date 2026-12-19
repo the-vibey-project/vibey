@@ -283,6 +283,21 @@ def render_workflow(source: Path, cfg: GhConfig, *, fallback_pin: FallbackPin | 
     # The secret's NAME, rendered inside `${{ secrets.… }}`. `AiConfig` has already refused
     # anything that is not a bare secret identifier, so this cannot close the expression.
     wanted = wanted.replace("__VIBEY_GH_AI_AUTH_SECRET__", cfg.ai.auth_secret)
+    # Which action input carries it: the API key, or a subscription OAuth token.
+    wanted = wanted.replace(
+        "__VIBEY_GH_AI_AUTH_INPUT__",
+        "claude_code_oauth_token" if cfg.ai.auth == "oauth" else "anthropic_api_key",
+    )
+    # A subscription token is the operator's own credential, so the paid review that holds
+    # it never runs for a fork or an untrusted author; an API key keeps the wider scope.
+    wanted = wanted.replace(
+        "__VIBEY_GH_PAID_REVIEW_SCOPE__",
+        (
+            "needs.evaluate.outputs.fork != 'true' && needs.evaluate.outputs.trusted == 'true' &&"
+            if cfg.ai.auth == "oauth"
+            else "true &&"
+        ),
+    )
     # An endpoint override is emitted as a whole `env:` block or not at all: an empty
     # `ANTHROPIC_BASE_URL` is not the same as an absent one, and would point Claude Code at
     # nothing rather than at its default. Both header conventions are filled from the one
