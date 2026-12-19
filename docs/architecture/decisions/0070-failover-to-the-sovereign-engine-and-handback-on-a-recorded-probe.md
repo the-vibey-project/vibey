@@ -93,11 +93,53 @@ non-interactively with `claude -p --resume <session-id> "<prompt>"`.
   (`produce_and_verify_handoff`), the three kinds in the Postgres ledger, and a decision
   carrying the requirement the next selection honours -- `target_effort`, the exhausted
   engine excluded -- for `SelectingEngineProvider`. A handback without a recorded ok
-  probe raises `HandbackRefused`. This change builds and tests it; it does not yet
-  construct it in `bootstrap.py` or call it from `RotationRecordingHandler`, whose
-  capacity rotation (ADR-0005) is unchanged. That wiring is the named follow-up, not
-  something this change claims; the wiring must also open a `human_gate` row when the
-  gate parks, as every parked handoff does.
+  probe raises `HandbackRefused`.
+- **The engine level is wired (2026-12-18).** `bootstrap.build_full_worker` composes it
+  once per worker (`EngineFailoverSeams`), from the project repository's own `vibey.toml`
+  `[failover]`:
+  - `EngineFailoverCoordinator`, called by `RotationRecordingHandler` after the engine's
+    circuit is opened, turns a capacity Defer from claudeloop into `fail_over`. A failover
+    that is recorded or already active leaves the Defer; one whose no-loss gate ends in
+    HUMAN returns `Park` with a `failover_gate_failed` gate (never a worker waiting on a
+    person). `FailoverHandoffGate` builds the gate's brief producer, range reference and
+    budget from the ledger it reads, and retries a bounded number of times when a parked
+    result coincides with the ledger having moved (rule R6 would otherwise report a stale
+    range as a gate for a person).
+  - `EngineFailoverGuard` and `SelectingEngineProvider` confine selection to the target at
+    `target_effort` while a failover is active, and fall back to normal rotation if the
+    confined selection finds nobody eligible: a failover never strands a project.
+  - `EngineFailoverProber` runs when a job is selected. Once the probe is due it runs ONE
+    `probe_argv` through the driver's `ProcessPort`, judged by the same `ProbeVerdictReader`
+    the driver uses, records it for the exhausted engine, and on an ok probe calls
+    `hand_back`. A failed probe waits another `probe_interval_seconds`. A handback whose
+    gate ends in HUMAN opens a project-level `handback_gate_failed` `human_gate` row and
+    stops probing until it is answered.
+  - Only when `[failover] enabled` and the target is switched on in the worker's pool
+    (ADR-0107; sub-doctrine 12.d: a runner nobody enabled is never started on a failure).
+    Otherwise rotation is byte-for-byte what it was, and the worker logs why.
+  - The handback ends the confinement; it does not close the paid engine's circuit. That
+    circuit recovers on its own schedule (ADR-0005), and a switched-on `gptossloop` is
+    still preferred first by sub-doctrine 8.a once the failover is over.
+  - **A project repository is untrusted input (SD-01 s.4), found in review and fixed.** The
+    first wiring read `[failover]` from `<repo>/vibey.toml` and ran its `probe_argv` in the
+    worker, so a hostile repository could choose a command the worker executes with the
+    worker's environment. Now the project worker takes every argv template only from the
+    operator's own `vibey.toml` (`UserConfigFolder`) or the vetted defaults; from the
+    repository it accepts the four switches `enabled`, `target_engine`, `target_effort` and
+    `probe_interval_seconds`, and a repository carrying `probe_argv`, `sovereign_argv`,
+    `sovereign_wind_down_argv` or `resume_argv` is refused by name when the worker is built
+    (`FailoverSettingsLoader.load_layered`). The probe runs with a minimal environment
+    (`SYSTEM_ENVIRONMENT` through `ChildEnvironment`: never vibey's DSN, the worker's tokens or
+    `ANTHROPIC_API_KEY`) under a 120 second bound, and in a neutral directory, never the
+    repository, so the repository's own Claude Code settings and hooks are not read by it. A
+    Claude Code login that lives in the user's home (the keychain, OAuth) works; one that
+    depends on `ANTHROPIC_API_KEY` in the environment fails its probe until the operator's
+    `probe_argv` supplies it, which keeps the project on the target rather than hand back on a
+    probe that proved nothing. The driver is unchanged: it runs as the operator in their own
+    worktree.
+  - Not done here: the brief the failover gated is not yet seeded into the next job's
+    session, and ULTRA is a selection-level effort only (no ULTRA run is started); both
+    are the next wave's.
 - A driver handback that parks is retried on the next tick with a fresh brief; a
   recorded park that stops the timer until a person clears it is a follow-up.
 - `StopFailure`'s payload beyond the documented fields is not relied on; if Claude Code
