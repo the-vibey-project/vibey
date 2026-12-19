@@ -386,7 +386,15 @@ def test_absolute_paths_are_kept_as_declared(tmp_path):
 
 
 def test_the_repository_s_own_plan_names_the_live_repository(tmp_path):
-    plan = _plan(_runner(tmp_path, load_config(REPO_ROOT)))
+    # The repository declares its CPU sovereign lane off (the paid review must not queue behind
+    # it), and a runner is refused while the lane is off; so the plan is rendered with the lane
+    # switched on, every other value being the repository's own.
+    declared = load_config(REPO_ROOT)
+    fallback = dataclasses.replace(declared.pr_automation.fallback, enabled=True)
+    cfg = dataclasses.replace(
+        declared, pr_automation=dataclasses.replace(declared.pr_automation, fallback=fallback)
+    )
+    plan = _plan(_runner(tmp_path, cfg))
     assert plan.label == "com.adammatthewsteinberger.vibey-runner-vibey"
     agent = plistlib.loads(plan.files[0].text.encode("utf-8"))
     env = agent["EnvironmentVariables"]

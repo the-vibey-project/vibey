@@ -46,7 +46,7 @@ import json
 import os
 import subprocess  # nosec B404 - fixed argv, never shell=True
 import sys
-from collections.abc import AsyncIterator, Mapping, Sequence
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -92,6 +92,7 @@ WANTED: Final = "build me a mobile app for ordering pizza online"
 WAIT: Final = 60.0
 """The bound on every wait: met in seconds on a healthy machine."""
 LONG_RUN: Final = 400
+RETRY_BACKOFF: Final = 0.2  # seconds the host waits between worker steps while a retry is parked
 """Steps of the worker one stretch of the story may take before it is called stuck."""
 REVIEW_CONFIG: Final[dict[str, object]] = {
     "review": {"security_commands": [["bandit", "-q", "-r", "src"]]},
@@ -218,6 +219,9 @@ class Host:
     tmp: Path
     accepted: set[UUID] = field(default_factory=set)
     worker: Any = None
+    # How the host waits for a retry's backoff to pass: injected so a test may move it, and
+    # named so no literal real-clock sleep sits in the test (tests/meta/real_sleeps.toml).
+    pause: Callable[[float], Awaitable[None]] = asyncio.sleep
 
     async def project(self) -> Any:
         """The one project the story makes."""
@@ -285,7 +289,7 @@ class Host:
                 ).accept(project_id, visual_choice=VisualDecision.DECLINED)
                 self.accepted.add(project_id)
                 return "accepted"
-            await asyncio.sleep(0.2)  # a WORK retry's backoff may be pending
+            await self.pause(RETRY_BACKOFF)  # a WORK retry's backoff may be pending
         raise AssertionError(f"the worker did not settle in {LONG_RUN} steps")
 
     async def phases(self, project_id: UUID) -> list[str]:
@@ -480,8 +484,7 @@ async def tell_the_story(
     assert await host.work_until_a_person_is_needed(project_id) == "done"
     final = await host.resources.projects.get(project_id)
     assert final is not None and final.phase is Phase.DONE
-    phases = await host.phases(project_id)
-    assert phases == ["design", "build", "review", "done"]
+    assert await host.phases(project_id) == ["design", "build", "review", "done"]
     assert "Found" in await chat.the_ledger(project_id)
     await chat.finish()
 
@@ -495,7 +498,7 @@ async def tell_the_story(
     # answered by the agent principal.
     spend_rows = [r for r in await host.gate_rows(project_id) if r["kind"] == "budget_exhausted"]
     assert len(spend_rows) == 1 and spend_rows[0]["answered_by"] != AGENT_PRINCIPAL, spend_rows
-    return phases
+    return await host.phases(project_id)
 
 
 # -- the editor's side: `vibey acp` over the official SDK client -----------------------------
