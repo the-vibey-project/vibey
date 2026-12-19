@@ -779,6 +779,10 @@ async def test_an_exhausted_cycle_budget_parks_before_any_session(tmp_path: Path
     assert outcome.request.kind == "budget_exhausted"
     assert "$12.50" in outcome.request.prompt
     assert '"max_dollars"' in outcome.request.prompt
+    # The grant is for this one job; the prompt says so and names the project-cap command.
+    assert "for this job only" in outcome.request.prompt
+    assert "`vibey budget set --max-cycle-dollars 22`" in outcome.request.prompt
+    assert len(outcome.request.prompt) <= 300  # the digest shows a gate prompt up to 300 chars
 
 
 async def test_a_budget_grant_raises_the_cap_and_the_session_runs(tmp_path: Path) -> None:

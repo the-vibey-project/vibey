@@ -136,7 +136,7 @@ client.
 
 | # | Gap | Evidence | Proposed fix |
 |---|---|---|---|
-| G1 | Natural-language entry: "use vibey to build me a pizza-ordering mobile app" must start intake | `_parse_natural` only fixed phrases; `/new` and `/ask` only | Add an `intake` intent: in ACP the agent *is* vibey, so any free text that is not a recognised command and no project is active becomes a `start_project` proposal (name derived, text as intake), confirmed once ("Start project `pizza-ordering`? yes/no") because starting a project queues paid work. For MCP hosts: rewrite the `vibey_start_project` description and `HOST_INSTRUCTIONS`/skill so "use vibey to ..." maps to it, plus a `vibey_intake` read-only helper if needed. |
+| G1 | Natural-language entry: "use vibey to build me a pizza-ordering mobile app" must start intake | `_parse_natural` only fixed phrases; `/new` and `/ask` only | Add an `intake` intent: in ACP the agent *is* vibey, so any free text that is not a recognised command and no project is active becomes a `start_project` proposal (name derived, text as intake), *(as written 2026-12-18: confirmed once, "Start project `pizza-ordering`? yes/no", because starting a project queues paid work; as built, and ruled in ADR-0108's amendment, it starts at once)*. For MCP hosts: rewrite the `vibey_start_project` description and `HOST_INSTRUCTIONS`/skill so "use vibey to ..." maps to it, plus a `vibey_intake` read-only helper if needed. |
 | G2 | `/input` hub route (operator decided 2026-12-18, hub route) | no route in `app.py`; inputs are CLI-only | New `POST/GET /api/v1/projects/{id}/inputs` (scope `run`/`view`) over the existing `RunInputsInterface` store (ADR-0104/0105), hash-addressed, size caps from `[inputs]`; MCP tool `vibey_add_input`; ACP attaches resources through it. Needs a decision on the exact route name (`/input` vs `/projects/{id}/inputs`). |
 | G3 | DESIGN/REVIEW are interactive: gates must be answerable in chat | answerable gates work in ACP; MCP has `vibey_gates` + `vibey_answer_gate` | Test the whole DESIGN -> gate -> BUILD -> REVIEW conversation end to end through `vibey acp` and `vibey mcp` (the #1953 ACP E2E is still on the operator checklist). |
 | G4 | Progress narration | `acp_live_feed.py` narrates ledger events in ACP; MCP has only polling `vibey_status/ledger` | Document and test; add a "what happened since I last asked" digest tool for MCP hosts. |
@@ -171,6 +171,7 @@ client.
 4. The human spend-answer surface after the apps go: CLI (`vibey answer`) and the TUI only?
 5. Hub landing page `/`: keep as a status page?
 6. Route name for the inputs endpoint (G2) and whether free-text intake requires a confirm step (G1).
+   *Answered 2026-12-19: no confirm step; a free-text start is immediate and reversible (ADR-0108, amendment).*
 7. `docs/runbooks/expansion/08-clients.md` and `07-store-submissions.md` (planned store work) become
    moot: mark as withdrawn or delete?
 8. Local CI cost/time numbers: not measured here.

@@ -296,6 +296,22 @@ infrastructure. Answer those on the host (`vibey answer <gate id> ...`, with the
 `vibey gates`). Do not let Zed auto-approve vibey's
 permission requests: a permission is your answer only if a person picks it.
 
+#### What the chat cannot finish alone, and the host command for each
+
+DESIGN asks one question per chat turn: the agent relays each gate, you answer it, and the next
+one arrives. Three steps then belong to you on the host. Each has an exact command, and
+`vibey_digest` (and `/gates` in Zed) names it when the step is waiting.
+
+| What is waiting | Why the chat does not do it | Run on the host |
+|---|---|---|
+| DESIGN is finished and the spec is ready to build | Accepting it is a host command, not a gate: there is no chat or MCP tool for it, and it queues the paid BUILD phase | `vibey design accept PROJECT_ID --no-visual` (`--visual` enters the visual-design stage first). It refuses while a DESIGN job is still running. |
+| A `budget_exhausted` gate | It spends money. An answer covers **one job only**: the next work item parks a new gate against the unchanged project cap | `vibey budget set PROJECT_ID --max-cycle-dollars N`, then `vibey answer GATE_ID --raw '{}'`. Answering `--raw '{"max_dollars": N}'` alone lifts the cap for the parked job only. |
+| REVIEW's deployment choice (`local_only` or `deploy`) | Choosing `deploy` opts the project into provisioning real infrastructure | `vibey answer GATE_ID --choice local_only` to stay local, or `--choice deploy` |
+
+Starting a project is not on this list: "use vibey to build me ..." starts it at once, with no
+confirmation turn. `/abandon` undoes it (a dry run first), and DESIGN's questions are where you
+say what is built.
+
 ### Cancel
 
 Zed's stop button sends `session/cancel`: the turn ends at once and a permission request still
@@ -322,6 +338,8 @@ the project a reply names. Live ledger events stream into the session between tu
 | The worker never starts | It waits for `VIBEY_PG_URL` in the environment file (`[supervisor] env_file`); the services step says so | Set it, then open a new session. |
 | Search goes to Brave, or fails | No local SearXNG answers | `vibey searxng status` says what is here: the runtime, the image, the unit and whether the SearXNG answers as vibey's own. The `searxng` line of `vibey doctor` says the same in one line. |
 | A spending gate never appears in Zed | By design: the agent holds no `spend` scope | Answer it on the host with `vibey answer`. |
+| After I raised a budget gate, the next step parked another | A gate answer covers one job; the project cap did not change | `vibey budget set PROJECT_ID --max-cycle-dollars N`, then answer the gate with `--raw '{}'`. |
+| Design is quiet, nothing is building and no gate is open | DESIGN is accepted on the host, not in the chat | `vibey design accept PROJECT_ID --no-visual` |
 | Something else looks wrong | | Run `vibey doctor` in a terminal: the same checks, printed. |
 
 **Where the logs are.** The units log to `[supervisor] log_dir`: `~/Library/Logs/vibey/hub.log`,

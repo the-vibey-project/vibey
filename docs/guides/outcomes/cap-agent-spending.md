@@ -65,6 +65,10 @@ vibey answer GATE_ID --raw '{"max_dollars": 25}'  # or raise it for this one job
 vibey answer GATE_ID --raw '{"max_turns": 300}'   # the same, for turns
 ```
 
+A grant covers the parked job only: the next work item parks a new gate against the stored cap.
+To raise the project's cap, run `vibey budget set PROJECT_ID --max-cycle-dollars 25` first and
+resume with `--raw '{}'`.
+
 **4. Decide who may answer it.** On the host, anyone who can run vibey against the database can.
 Through the hub, only a device paired with the `spend` scope can
 (`vibey hub pair --scope view --scope spend`), checked again on every action. An LLM driving

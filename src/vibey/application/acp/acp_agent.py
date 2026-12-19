@@ -18,7 +18,7 @@ session follows -- and which one a prompt's commands default to -- comes from tw
   principal) and the one whose repository holds the session's `cwd` is attached; when
   repositories nest, the deepest one wins.
 - **The hub, after every turn.** The project the hub's last reply named (a `/status <id>`, a
-  `/new`) replaces it, and the feed moves with it, as krypton's chat does.
+  `/new`) replaces it, and the feed moves with it, as the hub's own chat does.
 
 The hub's reply is the later and more explicit choice, so it wins: a folder lookup that ends
 after a turn already named a project changes nothing.

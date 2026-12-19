@@ -349,9 +349,12 @@ class BuildImplementHandler:
                         kind="budget_exhausted",
                         prompt=(
                             f"cycle budget exhausted: ${budget.dollars_spent:.2f} spent "
-                            f"of {cap} cap ({budget.turns_spent} turns). Raise the cap "
-                            'by answering --raw \'{"max_dollars": '
-                            f"{budget.dollars_spent + 10:.0f}}}', or stop here."
+                            f"of {cap} cap ({budget.turns_spent} turns). Answering "
+                            '--raw \'{"max_dollars": '
+                            f"{budget.dollars_spent + 10:.0f}}}' lifts the cap for this job "
+                            "only; raise the project cap with `vibey budget set "
+                            f"--max-cycle-dollars {budget.dollars_spent + 10:.0f}` on the "
+                            "host, then answer --raw '{}'. Or stop here."
                         ),
                     )
                 )

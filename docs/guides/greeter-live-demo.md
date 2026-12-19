@@ -340,8 +340,8 @@ prints; the figures depend on your run.
 
 - [Local models on Ollama](local-models-ollama.md): run the same demo on the sovereign path, at
   no cost per token.
-- [Drive a project](drive-a-project.md): answer the same gates from krypton or a chat client
-  instead of the terminal.
+- [Drive a project](drive-a-project.md): answer the same gates from your editor or a chat client
+  over ACP or MCP instead of the terminal.
 - [How vibey survives a crashed agent](../case-studies/how-vibey-survives-a-crashed-agent.md):
   the handoff, told as a case study.
 
