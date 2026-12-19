@@ -403,7 +403,7 @@ class Chat:
 
 async def tell_the_story(
     host: Host, chat: Chat, *, name_prefix: str, answers_deployment: bool
-) -> None:
+) -> list[str]:
     """The five beats, in the person's words. `answers_deployment`: whether the chat itself may
     answer REVIEW's local-or-deploy choice (an editor may not)."""
     # (1) The sentence, with no project active.
@@ -480,7 +480,8 @@ async def tell_the_story(
     assert await host.work_until_a_person_is_needed(project_id) == "done"
     final = await host.resources.projects.get(project_id)
     assert final is not None and final.phase is Phase.DONE
-    assert await host.phases(project_id) == ["design", "build", "review", "done"]
+    phases = await host.phases(project_id)
+    assert phases == ["design", "build", "review", "done"]
     assert "Found" in await chat.the_ledger(project_id)
     await chat.finish()
 
@@ -494,6 +495,7 @@ async def tell_the_story(
     # answered by the agent principal.
     spend_rows = [r for r in await host.gate_rows(project_id) if r["kind"] == "budget_exhausted"]
     assert len(spend_rows) == 1 and spend_rows[0]["answered_by"] != AGENT_PRINCIPAL, spend_rows
+    return phases
 
 
 # -- the editor's side: `vibey acp` over the official SDK client -----------------------------
@@ -608,7 +610,8 @@ class AcpChat(Chat):
 async def test_the_whole_story_through_the_acp_agent(host: Host) -> None:
     chat = AcpChat(host)
     await chat.start()
-    await tell_the_story(host, chat, name_prefix="mobile-app", answers_deployment=False)
+    phases = await tell_the_story(host, chat, name_prefix="mobile-app", answers_deployment=False)
+    assert phases == ["design", "build", "review", "done"]
 
 
 # -- the host LLM's side: `vibey mcp`, tool by tool ------------------------------------------
@@ -760,4 +763,5 @@ class McpChat(Chat):
 async def test_the_whole_story_through_the_mcp_server(host: Host) -> None:
     chat = McpChat(host)
     await chat.start()
-    await tell_the_story(host, chat, name_prefix="pizza-ordering", answers_deployment=True)
+    phases = await tell_the_story(host, chat, name_prefix="pizza-ordering", answers_deployment=True)
+    assert phases == ["design", "build", "review", "done"]
