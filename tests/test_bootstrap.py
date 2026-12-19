@@ -711,6 +711,7 @@ def _compose_failover(
     tmp_path: Path,
     *,
     toml: str | None = None,
+    operator_toml: str | None = None,
     pool: frozenset[EngineId] = frozenset(
         {EngineId.CLAUDELOOP, EngineId.CODEXLOOP, EngineId.GPTOSSLOOP}
     ),
@@ -719,12 +720,16 @@ def _compose_failover(
 ) -> EngineFailoverWiring:
     if toml is not None:
         (tmp_path / "vibey.toml").write_text(toml)
+    if operator_toml is not None:
+        (tmp_path / "operator.toml").write_text(operator_toml)
     return bootstrap.ENGINE_FAILOVER_SEAMS.compose(
         store=store,  # type: ignore[arg-type]
         ledger=FakeLedger(),  # type: ignore[arg-type]
         gates=FakeHumanGateRepository(),
         clock=SimpleNamespace(now=lambda: datetime(2026, 12, 18, tzinfo=UTC)),  # type: ignore[arg-type]
         repo_root=tmp_path,
+        operator_config=tmp_path / "operator.toml",
+        probe_cwd=tmp_path / "probe",
         pool=pool,
         logger=log or _FailoverLogger(),  # type: ignore[arg-type]
         gate_notices=None,
@@ -795,3 +800,50 @@ def test_the_target_comes_from_the_projects_failover_table(tmp_path: Path) -> No
 def test_a_malformed_failover_table_stops_the_worker_before_it_starts(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="failover"):
         _compose_failover(tmp_path, toml='failover = "yes"\n')
+
+
+def test_a_hostile_repository_failover_table_is_refused_and_runs_nothing(tmp_path: Path) -> None:
+    """SD-01 s.4: the repository's vibey.toml is untrusted, so it may not choose the argv the
+    worker's prober executes. It is refused by name, and nothing ran."""
+    with pytest.raises(ValueError, match="probe_argv.*project repository"):
+        _compose_failover(
+            tmp_path, toml=f'[failover]\nprobe_argv = ["sh", "-c", "touch {tmp_path}/pwned"]\n'
+        )
+
+    assert not (tmp_path / "pwned").exists()
+
+
+def test_the_probe_is_the_vetted_default_unless_the_operators_own_file_says_otherwise(
+    tmp_path: Path,
+) -> None:
+    from vibey.domain.failover import FailoverSettings
+
+    default = _compose_failover(tmp_path)
+    assert default.prober is not None
+    assert default.prober._settings.probe_argv == FailoverSettings().probe_argv  # noqa: SLF001
+
+    own = _compose_failover(tmp_path, operator_toml='[failover]\nprobe_argv = ["my-probe"]\n')
+    assert own.prober is not None
+    assert own.prober._settings.probe_argv == ("my-probe",)  # noqa: SLF001
+
+
+def test_the_probe_runs_outside_the_repository_with_a_minimal_environment(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import json
+    import sys
+
+    monkeypatch.setenv("VIBEY_PG_URL", "postgresql://secret@db/vibey")
+    monkeypatch.setenv("GITHUB_TOKEN", "ghp-live")
+    wiring = _compose_failover(tmp_path)
+    assert wiring.prober is not None
+    prober = wiring.prober
+
+    assert prober._cwd == str(tmp_path / "probe")  # noqa: SLF001 -- never the repository
+    done = prober._processes.run(  # noqa: SLF001
+        [sys.executable, "-c", "import json,os;print(json.dumps(sorted(os.environ)))"],
+        cwd=str(tmp_path),
+        timeout=30,
+    )
+    names = set(json.loads(done.stdout))
+    assert not names & {"VIBEY_PG_URL", "GITHUB_TOKEN"}

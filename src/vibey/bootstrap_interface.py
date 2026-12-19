@@ -106,14 +106,17 @@ class EngineFailoverSeamsInterface(Protocol):
         gates: HumanGateRepository,
         clock: Clock,
         repo_root: Path,
+        operator_config: Path,
+        probe_cwd: Path,
         pool: frozenset[EngineId],
         logger: Logger,
         gate_notices: GateNoticeServiceInterface | None,
         notification_config: Mapping[str, object],
     ) -> EngineFailoverWiring:
-        """The guard, prober and coordinator for one project's worker, read from the
-        project's own `vibey.toml` `[failover]`; all None when failover is switched off or
-        the resources carry no store to record it in. A target that is not in `pool` still
+        """The guard, prober and coordinator for one project's worker. `[failover]` is the
+        operator's own, with only the four switches of the repository's `vibey.toml` over it (an
+        argv key there is refused); the probe runs in `probe_cwd` with a minimal environment.
+        All None when failover is switched off or the resources carry no store to record it in. A target that is not in `pool` still
         composes (another worker may have failed the project over), and says so."""
         ...
 

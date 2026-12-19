@@ -101,14 +101,14 @@ def _probe_toml() -> str:
     python = sys.executable
     return (
         "[failover]\n"
-        "probe_interval_seconds = 60\n"
         f'probe_argv = ["{python}", "-c", '
         "\"import json; print(json.dumps({'is_error': False, 'subtype': 'success'}))\"]\n"
     )
 
 
 async def _rig(resources: AppResources, tmp_path: Path, engines: tuple[EngineId, ...]) -> Rig:
-    (tmp_path / "vibey.toml").write_text(_probe_toml())
+    (tmp_path / "vibey.toml").write_text("[failover]\nprobe_interval_seconds = 60\n")
+    (tmp_path / "operator.toml").write_text(_probe_toml())
     project = await resources.projects.create("failover", tmp_path, max_cycles=3, config={})
     clock = TestClock()
     adapters = {
@@ -133,6 +133,8 @@ async def _rig(resources: AppResources, tmp_path: Path, engines: tuple[EngineId,
         gates=resources.gates,
         clock=clock,
         repo_root=tmp_path,
+        operator_config=tmp_path / "operator.toml",
+        probe_cwd=tmp_path,
         pool=frozenset(adapters),
         logger=_Log(),  # type: ignore[arg-type]
         gate_notices=None,

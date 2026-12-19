@@ -7,6 +7,7 @@ import importlib.metadata
 import os
 import platform
 import sys
+import tempfile
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Mapping, Sequence
 from contextlib import asynccontextmanager, suppress
 from dataclasses import dataclass, field
@@ -306,6 +307,7 @@ from vibey.infrastructure.notify import NotificationService
 from vibey.infrastructure.otel import TelemetryMetrics, TelemetryTracer
 from vibey.infrastructure.postgres import POSTGRES_MIN_MAJOR, parse_postgres_server_version
 from vibey.infrastructure.preflight_feasibility import VibeyGhFeasibilityAdapter
+from vibey.infrastructure.process.child_environment import SYSTEM_ENVIRONMENT, ChildEnvironment
 from vibey.infrastructure.provision.agent_surface import AgentSurfaceProvisioner
 from vibey.infrastructure.publish.github import GitHubPublisher
 from vibey.infrastructure.queue_priority_grant import ProcessCaller, ProjectPriorityGrantReader
@@ -474,12 +476,14 @@ class EngineFailoverSeams:
         gates: HumanGateRepository,
         clock: Clock,
         repo_root: Path,
+        operator_config: Path,
+        probe_cwd: Path,
         pool: frozenset[EngineId],
         logger: Logger,
         gate_notices: GateNoticeServiceInterface | None,
         notification_config: Mapping[str, object],
     ) -> EngineFailoverWiring:
-        settings = FailoverSettingsLoader().load(repo_root / "vibey.toml")
+        settings = FailoverSettingsLoader().load_layered(operator_config, repo_root / "vibey.toml")
         if store is None or not settings.enabled:
             return EngineFailoverWiring(None, None, None)
         if ENGINE_ID_PARSER.known(settings.target_engine) not in pool:
@@ -503,10 +507,10 @@ class EngineFailoverSeams:
                 settings=settings,
                 gate=gate,
                 gates=gates,
-                processes=SubprocessPort(),
+                processes=SubprocessPort(environment=ChildEnvironment(SYSTEM_ENVIRONMENT)),
                 clock=clock,
                 probeable=probeable,
-                cwd=str(repo_root),
+                cwd=str(probe_cwd),
                 notices=gate_notices,
                 notification_config=notification_config,
                 logger=logger,
@@ -860,6 +864,8 @@ def build_full_worker(
         gates=resources.gates,
         clock=clock,
         repo_root=repo_root,
+        operator_config=UserConfigFolder().vibey_toml(),
+        probe_cwd=Path(tempfile.gettempdir()),
         pool=frozenset(adapters) if allow_list is None else frozenset(adapters) & allow_list,
         logger=StructlogAppLogger(owner=owner),
         gate_notices=gate_notices,
