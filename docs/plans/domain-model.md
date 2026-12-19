@@ -1821,6 +1821,19 @@ def scan_command(command: Sequence[str] | str) -> BlockedMatch | None:
     SYS_POWER, SYS_FORK_BOMB, SQL_DROP_DATABASE, SQL_DROP_TABLE. Returns the
     first match or None."""
 
+@dataclass(slots=True, frozen=True)
+class CommandVerdict:
+    command: str; allowed: bool
+    rule_id: str | None; severity: CommandSeverity | None; description: str | None
+
+class CommandClassifier:
+    """The same table, plus the checks that need a worktree root: a recursive rm, a redirect,
+    tee, cp or mv that lands outside it, and curl/wget piped into a shell. Returns a
+    CommandVerdict (severity: destructive, escapes_scope, untrusted_code). A tripwire for the
+    unambiguous, not a sandbox; no caller yet (docs/plans/safety-net.md)."""
+    def __init__(self, *, worktree_root: str | None = None, allowed_roots: Sequence[str] = ()) -> None: ...
+    def classify(self, command: Sequence[str] | str) -> CommandVerdict: ...
+
 class CommandSecurityPolicy:
     def is_allowed(self, command: Sequence[str] | str) -> bool: ...
     def check_command(self, command: Sequence[str] | str) -> None:
