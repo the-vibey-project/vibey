@@ -66,15 +66,24 @@ class CoverChangedCommand(CoverChangedCommandInterface):
 
     # ------------------------------------------------------------------ the command
 
-    def run(self, *, base: str, files: Sequence[str] | None, fmt: str) -> int:
+    def run(
+        self,
+        *,
+        base: str,
+        files: Sequence[str] | None,
+        fmt: str,
+        run_selection: bool = False,
+    ) -> int:
         wiring = self._wiring
         try:
             lines = self._changed(base, files)
         except GitError as exc:
             return self._finish(ImpactReport(False, message=str(exc)), fmt, 2)
-        if not lines:
-            return self._finish(ImpactReport(True, message="no changed source lines"), fmt, 0)
         selection = wiring.planner.plan(base=base, only=files, always=files is None)
+        if not lines:
+            if run_selection:
+                return self._run_only(selection, fmt)
+            return self._finish(ImpactReport(True, message="no changed source lines"), fmt, 0)
         work = wiring.root / WORK_DIR
         shutil.rmtree(work, ignore_errors=True)
         work.mkdir(parents=True)
@@ -82,6 +91,26 @@ class CoverChangedCommand(CoverChangedCommandInterface):
             return self._check(lines, selection, work, fmt)
         finally:
             shutil.rmtree(work, ignore_errors=True)
+
+    def _run_only(self, selection: Selection, fmt: str) -> int:
+        """No changed source line to judge, but a push or a pull request must still run what its
+        change selects: a test edited alone, a `pyproject.toml`, a workflow. A check that ran
+        nothing would pass, and a required check that passes without running is the failure the
+        tiers are built to prevent."""
+        work = self._wiring.root / WORK_DIR
+        shutil.rmtree(work, ignore_errors=True)
+        work.mkdir(parents=True)
+        try:
+            ran = self._pytest(selection, work / "coverage")
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
+        how = "the full suite" if selection.full else f"{len(selection.targets)} test files"
+        if ran.returncode:
+            print(self._wiring.tail(ran), file=sys.stderr)
+            message = f"the selected tests failed (pytest exit {ran.returncode}; {how})"
+            return self._finish(ImpactReport(False, selection=selection, message=message), fmt, 1)
+        message = f"no changed source lines; ran {how}"
+        return self._finish(ImpactReport(True, selection=selection, message=message), fmt, 0)
 
     def _check(
         self, lines: Mapping[str, frozenset[int]], selection: Selection, work: Path, fmt: str
@@ -254,6 +283,12 @@ class CoverChangedCommand(CoverChangedCommandInterface):
             metavar="FILE",
             help="only these files, only the tests mapped to them (the editor-hook form)",
         )
+        parser.add_argument(
+            "--run-selection",
+            action="store_true",
+            help="with no changed source line to judge, still run the selected tests (a hook or "
+            "a required check must never pass having run nothing)",
+        )
         parser.add_argument("--json", action="store_true", help="one JSON object")
         parser.add_argument("--checkout", type=Path, help="the repository root (default: here)")
         parser.add_argument("--config", type=Path, help="the policy file")
@@ -270,4 +305,9 @@ class CoverChangedCommand(CoverChangedCommandInterface):
             report = ImpactReport(False, message=f"the policy file is unusable: {exc}")
             return cls._finish(report, fmt, 2)
         command = cls(wiring, runner=runner)
-        return command.run(base=args.base or wiring.config.default_base, files=args.files, fmt=fmt)
+        return command.run(
+            base=args.base or wiring.config.default_base,
+            files=args.files,
+            fmt=fmt,
+            run_selection=args.run_selection,
+        )

@@ -473,3 +473,90 @@ def test_cover_changed_through_the_cli(project: Path, capsys: pytest.CaptureFixt
 def test_the_summary_without_a_selection_says_no_tests() -> None:
     line = CoverChangedCommand._summary(ImpactReport(False, uncovered=({"x": 1},)), 1)
     assert line.endswith("(no tests)") and "1 uncovered" in line
+
+
+# ------------------------------------------------------------------ the tier wiring
+
+
+def test_build_from_data_folds_an_existing_run_and_runs_nothing(
+    project: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    data = project / "recorded"
+    rows = [(str(project / "src" / "a.py"), "tests/test_a.py::test_x|run", "arc")]
+    coverage_db(data, rows)
+    runner = RoutingRunner()
+    status = ImpactCommand(wiring(project, runner), runner=runner).build(from_data=Path("recorded"))
+    assert status == 0 and runner.pytest_calls == []
+    assert "wrote .vibey/test-impact.json: 1 source files" in capsys.readouterr().out
+    loaded = ImpactMapStore().load(project / ".vibey" / "test-impact.json")
+    assert loaded.sources == {"src/a.py": ("tests/test_a.py",)}
+
+
+def test_build_from_data_that_is_missing_writes_no_map(
+    project: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    runner = RoutingRunner()
+    status = ImpactCommand(wiring(project, runner), runner=runner).build(
+        from_data=Path("not-there")
+    )
+    assert status == 1 and "left no coverage data" in capsys.readouterr().err
+    assert not (project / ".vibey" / "test-impact.json").exists()
+
+
+def test_build_from_data_through_the_cli(project: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    rows = [(str(project / "src" / "a.py"), "tests/test_a.py::t|run", "arc")]
+    coverage_db(project / "recorded", rows)
+    argv = ["test-impact", "build", "--checkout", str(project), "--from-data", "recorded"]
+    assert main(argv) == 0
+    assert "wrote .vibey/test-impact.json" in capsys.readouterr().out
+
+
+def test_run_selection_runs_the_selected_tests_when_no_source_line_changed(
+    project: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    write_map(project)
+    write(project, "tests/test_a.py", "import a\n\n\ndef test_new():\n    pass\n")
+    runner = RoutingRunner()
+    status = CoverChangedCommand(wiring(project, runner), runner=runner, python="py").run(
+        base="HEAD", files=None, fmt="plain", run_selection=True
+    )
+    assert status == 0
+    argv, _ = runner.pytest_calls[0]
+    assert argv[-1] == "tests/test_a.py" and "--collect-only" not in argv
+    assert "no changed source lines; ran 1 test files" in capsys.readouterr().out
+
+
+def test_run_selection_runs_the_whole_suite_when_the_selection_is_full(
+    project: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    write(project, "pyproject.toml", "[project]\nname = 'x'\n")  # no map: every doubt is full
+    runner = RoutingRunner()
+    status = CoverChangedCommand(wiring(project, runner), runner=runner, python="py").run(
+        base="HEAD", files=None, fmt="json", run_selection=True
+    )
+    assert status == 0 and runner.pytest_calls[0][0][-1] == "--cov-report="
+    report = json.loads(capsys.readouterr().out)
+    assert report["ok"] is True and report["selection"]["full"] is True
+
+
+def test_run_selection_fails_when_the_selected_tests_fail(
+    project: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    write(project, "pyproject.toml", "[project]\nname = 'x'\n")
+    runner = RoutingRunner(pytest=lambda argv, env: CommandResult(1, "FAILED tests/x\n"))
+    status = CoverChangedCommand(wiring(project, runner), runner=runner, python="py").run(
+        base="HEAD", files=None, fmt="plain", run_selection=True
+    )
+    captured = capsys.readouterr()
+    assert status == 1 and "FAILED tests/x" in captured.err
+    assert "the selected tests failed (pytest exit 1; the full suite)" in captured.out
+
+
+def test_run_selection_through_the_cli(project: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    write(project, ".github/test-impact.toml", '[select]\ndefault_base = "HEAD"\n')
+    write(project, "docs/x.md", "x\nmore\n")
+    # No map, so the doc change selects the full suite. The real pytest cannot even import the
+    # project's one test (exit 2): a run that did not pass must not pass the check.
+    assert main(["cover-changed", "--checkout", str(project), "--run-selection"]) == 1
+    out = capsys.readouterr().out
+    assert "the selected tests failed (pytest exit" in out and "the full suite)" in out
