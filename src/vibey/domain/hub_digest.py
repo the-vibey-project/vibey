@@ -91,6 +91,10 @@ _PHASE_WORDS: Final[Mapping[str, str]] = {
 }
 UNKNOWN_PHASE_WORDS: Final = "a phase this vibey does not know"
 
+_BUDGET_KIND: Final = "budget_exhausted"
+"""The spend gate whose answer covers one job, not the project (`BUDGET_GATE_KIND` in
+`application/project_budget.py`; the domain may not import it)."""
+
 _RUNNING: Final = "leased"
 _QUEUED: Final = "ready"
 _WAITING: Final = frozenset({"awaiting_human", "awaiting_capacity"})
@@ -182,6 +186,7 @@ class HubDigest(HubDigestInterface):
                 self._work_sentence(len(running), len(queued), len(waiting), running_kinds),
                 self._events_sentence(recent),
                 *self._gate_sentences(listed, len(gates)),
+                *self._design_sentences(project, name, len(gates)),
             )
         )
         return document
@@ -204,6 +209,19 @@ class HubDigest(HubDigestInterface):
         return f"Right now: {', '.join(parts)}."
 
     @staticmethod
+    def _design_sentences(project: DigestProject, name: str, open_gates: int) -> list[str]:
+        """DESIGN ends when someone accepts the finished spec, and that is no gate: it is a
+        host command, with no chat or MCP tool behind it (ADR-0108). With no question open the
+        person may be waiting on exactly that, so it is said."""
+        if project.phase != Phase.DESIGN.value or open_gates:
+            return []
+        return [
+            f"If {name}'s design questions are all answered, the person on the host moves it to "
+            f"build with `vibey design accept {HubDigest._clean(project.project_id, 36)} --no-visual`; no chat tool "
+            "does that, and it refuses while design work is still running."
+        ]
+
+    @staticmethod
     def _events_sentence(recent: Sequence[Mapping[str, object]]) -> str:
         if not recent:
             return "Nothing notable has been recorded yet."
@@ -219,7 +237,8 @@ class HubDigest(HubDigestInterface):
         sentences = [
             (
                 f"Open gate ({gate['kind']}): it spends money or opts into deployment, so only "
-                f"the person on the host can answer it, with `{gate['host_command']}`."
+                f"the person on the host can answer it, with `{gate['host_command']}`"
+                f"{HubDigest._host_note(gate)}."
                 if gate["host_command"]
                 else (
                     f"Open gate ({gate['kind']}): the person can answer it here, with "
@@ -232,6 +251,23 @@ class HubDigest(HubDigestInterface):
         if unsaid:
             sentences.append(f"{unsaid} more gate(s) are open; list them with the gates tool.")
         return sentences
+
+    @staticmethod
+    def _host_note(gate: Mapping[str, object]) -> str:
+        """What the host command alone does not say, for the two host-only gates whose answer
+        is easy to misread. Said inside the gate's own sentence, so the digest stays short."""
+        if gate["kind"] == _BUDGET_KIND:
+            return (
+                "; that answer covers the one parked job only, so the person also raises the "
+                "project's cap on the host with `vibey budget set --max-cycle-dollars <amount>`"
+            )
+        options = gate["options"]
+        if isinstance(options, list) and set(options) == set(DEPLOYMENT_OPT_IN_OPTIONS):
+            return (
+                " followed by `--choice local_only` to stay local or `--choice deploy` to "
+                "deploy; the choice is theirs"
+            )
+        return ""
 
     def _event(self, event: DigestEvent) -> dict[str, object]:
         known = self._event_kind(event.kind)

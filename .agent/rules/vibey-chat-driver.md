@@ -54,7 +54,7 @@ To say how a project is going, call `vibey_digest` (`project_id` is optional; it
 3. Call `vibey_status` with `project_id` for the active project to inspect cycle progress, queue depth, and engine circuit health (`gptossloop`, `claudeloop`, `codexloop`, `qwenloop`).
 
 ### Step 2: Start or Resume Work (`vibey_start_project`, `vibey_start_work`, `vibey_pause_work`)
-- When the person asks vibey to build something ("use vibey to build me a mobile app for ordering pizza online"), or you are asked to kick off a new project from a description: call `vibey_start_project(name="<slug>", intake="<requirements>")`, then `vibey_start_work(project_id="<uuid>")`.
+- When the person asks vibey to build something ("use vibey to build me a mobile app for ordering pizza online"), or you are asked to kick off a new project from a description: call `vibey_start_project(name="<slug>", intake="<requirements>")`, then `vibey_start_work(project_id="<uuid>")`. The project starts at once: do not ask "shall I start?" first. A start is reversible (`vibey_abandon_project`, dry run first), and DESIGN's questions are where the person confirms what is built.
 - To pause or resume a project's background worker: call `vibey_pause_work` or `vibey_start_work`.
 
 ### Step 3: Resolve Human Gates (`vibey_answer_gate`)
@@ -65,6 +65,11 @@ When a project parks on a human gate:
    - Design interview gate: `{"answers": {...}}` or `{"accept_defaults": true}`
    - Review verdict gate: `{"verdict": "accept"}` or `{"verdict": "changes", "feedback": "..."}`
    - Choice gate: `{"choice": "<option>"}`
+4. Four steps the chat cannot finish alone. Name the host command and let the person run it:
+   - A `budget_exhausted` gate spends money, and its answer covers that one job only: the next work item parks a new gate until the project cap is raised with `vibey budget set PROJECT_ID --max-cycle-dollars N`, after which `vibey answer GATE_ID --raw '{}'` resumes.
+   - DESIGN to BUILD is accepted on the host, with no chat tool: `vibey design accept PROJECT_ID --no-visual`. `vibey_digest` says so when a project is in DESIGN with no question open.
+   - DESIGN asks one question per turn; relay each gate and answer only from what the person says.
+   - REVIEW's deployment choice (`local_only` or `deploy`) is the person's decision: relay it, never pick for them, and name `vibey answer GATE_ID --choice local_only` or `--choice deploy`. ACP refuses it; over MCP only your instructions stop you.
 
 ### Step 4: Inspect the Queue, Ledger, and Health
 - `vibey_queue(project_id="<uuid>")` — see queued and leased jobs in claim order.
