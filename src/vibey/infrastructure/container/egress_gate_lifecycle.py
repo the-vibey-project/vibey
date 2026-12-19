@@ -14,6 +14,7 @@ name that exists and is not internal is refused, as the runner's supervisor refu
 import asyncio
 import hashlib
 import importlib.resources
+import os
 import uuid
 from collections.abc import Awaitable, Callable
 from pathlib import Path
@@ -78,7 +79,8 @@ class EgressGateLifecycle:
         await self._network_ready()
         await self._docker("rm", "-f", self._name, check=False)
         await self._docker(
-            "run", "-d", "--name", self._name, "--label", "vibey-egress-gate=1", "--read-only", "--cap-drop", "ALL",
+            "run", "-d", "--name", self._name, "--label", "vibey-egress-gate=1",
+            "--label", f"vibey-owner={os.getpid()}", "--read-only", "--cap-drop", "ALL",
             "--security-opt", "no-new-privileges", "--pids-limit", "256", "--memory", "256m",
             "-v", f"{self._gate_dir}:/egress:ro",
             "-e", "PYTHONDONTWRITEBYTECODE=1",
@@ -101,7 +103,14 @@ class EgressGateLifecycle:
     async def _network_ready(self) -> None:
         code, _, _ = await self._run([self._runtime, "network", "inspect", self._network])
         if code != 0:
-            await self._docker("network", "create", "--internal", self._network)
+            await self._docker(
+                "network",
+                "create",
+                "--internal",
+                "--label",
+                f"vibey-owner={os.getpid()}",
+                self._network,
+            )
         _, internal, _ = await self._run(
             [self._runtime, "network", "inspect", "-f", "{{.Internal}}", self._network]
         )

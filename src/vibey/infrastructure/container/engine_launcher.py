@@ -15,6 +15,7 @@ The container is named per run so `kill` can remove it: signalling the `docker r
 not stop the container once the client is killed outright.
 """
 
+import os
 from collections.abc import Mapping, Sequence
 from contextlib import suppress
 from pathlib import Path
@@ -24,6 +25,7 @@ from vibey.infrastructure.container.egress_gate_lifecycle import DockerRunner
 from vibey.infrastructure.container.interfaces.container_interfaces import (
     EgressGateLifecycleInterface,
 )
+from vibey.infrastructure.container.orphan_reaper import OrphanReaper
 from vibey.infrastructure.container.runtime import OciContainerExecutor
 
 _launchers: list["EngineContainerLauncher"] = []
@@ -75,7 +77,7 @@ class EngineContainerLauncher:
         # `-i` keeps stdin open for `send_prompt`; `--init` reaps what the engine starts.
         index = built.index("--rm") + 1
         built[index:index] = [
-            "-i", "--init", "--name", self.name(run_id), "--label", f"vibey-run={run_id}",
+            "-i", "--init", "--name", self.name(run_id), "--label", f"vibey-run={run_id}", "--label", f"vibey-owner={os.getpid()}",
         ]  # fmt: skip
         self._runs.add(run_id)
         return built
@@ -92,6 +94,21 @@ class EngineContainerLauncher:
                 await self.kill(run_id)
         with suppress(Exception):
             await self._gate.stop()
+
+    async def reap_orphans(self) -> int:
+        """Remove what workers that were killed outright left on this daemon."""
+        return await OrphanReaper(self._run, runtime=self._runtime).reap()
+
+    @classmethod
+    async def reap_all_orphans(cls) -> int:
+        """`reap_orphans` once per runtime in use; the worker calls it as it starts."""
+        seen: set[str] = set()
+        removed = 0
+        for launcher in list(_launchers):
+            if launcher._runtime not in seen:
+                seen.add(launcher._runtime)
+                removed += await launcher.reap_orphans()
+        return removed
 
     @classmethod
     async def close_all(cls) -> int:

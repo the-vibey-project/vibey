@@ -982,7 +982,11 @@ def build_full_worker(
     # build.integrate's gates, REVIEW's automated checks -- built from the
     # project's `gates` config (per-command timeout, kill grace, Python-env
     # isolation; ADR-0018). Unset keys keep the defaults.
-    gate_runner = SubprocessGateRunner.from_config(project.config)
+    # At `container` isolation the gate commands run in the same box as the sessions that wrote
+    # the code they check (SECURITY.md 1), not as the worker's user.
+    gate_runner = container_isolation.applied_to_gates(
+        SubprocessGateRunner.from_config(project.config)
+    )
     run_deadline = _engine_run_deadline(project.config)
     # The person's locked capability snapshot, given to each BUILD run whose loop takes one
     # (SP-LOOPS Phase 4): `[loops]` and the lock are read at each run, never at the worker's start.
