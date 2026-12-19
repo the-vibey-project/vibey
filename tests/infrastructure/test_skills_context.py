@@ -60,6 +60,12 @@ raise SystemExit(1)
     return sys.executable, str(script)
 
 
+def _worktree(tmp_path: Path, name: str) -> Path:
+    path = tmp_path / name
+    path.mkdir(exist_ok=True)
+    return path
+
+
 def _job():  # type: ignore[no-untyped-def]
     return replace(
         make_job(uuid4()),
@@ -83,7 +89,7 @@ async def test_compiler_runs_process_contract_and_returns_bounded_provenance(
         command=_fake_cli(tmp_path),
     )
 
-    result = await compiler.compile(job=_job(), worktree_path=tmp_path / "worktree")
+    result = await compiler.compile(job=_job(), worktree_path=_worktree(tmp_path, "worktree"))
 
     assert result.should_inject
     assert "isolated databases" in result.markdown
@@ -96,7 +102,7 @@ async def test_compiler_runs_process_contract_and_returns_bounded_provenance(
     assert request_data["languages"] == ["python"]
     assert request_data["maximum_context_tokens"] == 6000
 
-    second = await compiler.compile(job=_job(), worktree_path=tmp_path / "second")
+    second = await compiler.compile(job=_job(), worktree_path=_worktree(tmp_path, "second"))
     assert second.status == "ok"
 
 
@@ -107,7 +113,7 @@ async def test_missing_cli_falls_back_without_raising(tmp_path: Path) -> None:
         command=(str(tmp_path / "missing-vibey-skills"),),
     )
 
-    result = await compiler.compile(job=_job(), worktree_path=tmp_path / "worktree")
+    result = await compiler.compile(job=_job(), worktree_path=_worktree(tmp_path, "worktree"))
 
     assert result.status == "error"
     assert not result.should_inject
@@ -158,12 +164,12 @@ async def test_packet_failure_and_malformed_outputs_fall_back(tmp_path: Path) ->
     job = _job()
     (context / f"{job.id}.packet.json").write_text('{"status":"error"}')
 
-    failed = await compiler.compile(job=job, worktree_path=tmp_path / "worktree")
+    failed = await compiler.compile(job=job, worktree_path=_worktree(tmp_path, "worktree"))
     assert failed.status == "error"
     assert failed.provenance["detail"] == "packet failed"
 
     (context / f"{job.id}.packet.json").write_text("[]")
-    malformed = await compiler.compile(job=job, worktree_path=tmp_path / "worktree")
+    malformed = await compiler.compile(job=job, worktree_path=_worktree(tmp_path, "worktree"))
     assert malformed.provenance["fallback"] == "existing_prompt"
 
 
@@ -177,7 +183,7 @@ async def test_invalid_index_is_rebuilt_and_build_failure_falls_back(tmp_path: P
         side_effect=((1, "", "bad index"), (1, "", "build failed"))
     )
 
-    result = await compiler.compile(job=_job(), worktree_path=tmp_path / "worktree")
+    result = await compiler.compile(job=_job(), worktree_path=_worktree(tmp_path, "worktree"))
 
     assert result.status == "error"
     assert "build failed" in str(result.provenance["detail"])
@@ -284,10 +290,10 @@ def test_config_and_request_projection_variants(tmp_path: Path) -> None:
 
 
 def test_manifest_and_provenance_helpers(tmp_path: Path) -> None:
-    manifest = tmp_path / "manifest.json"
-    manifest.write_text("[]")
     with pytest.raises(ValueError, match="JSON object"):
-        _load_json_object(manifest)
+        _load_json_object("[]")
+    with pytest.raises(FileNotFoundError, match="no packet manifest"):
+        _load_json_object(None)
     provenance = _provenance(
         mode="inject",
         status="error",
@@ -298,3 +304,20 @@ def test_manifest_and_provenance_helpers(tmp_path: Path) -> None:
     assert provenance["selected_plugins"] == ["core"]
     assert provenance["detail"] == "details"
     assert "secret" not in provenance
+
+
+async def test_a_planted_link_under_the_worktree_never_redirects_the_context_files(
+    tmp_path: Path,
+) -> None:
+    """The previous session owned the worktree: a link at `.vibey` must not make the host write
+    the request outside it, and the compile falls back like any unusable directory."""
+    worktree = _worktree(tmp_path, "worktree")
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (worktree / ".vibey").symlink_to(outside)
+    compiler = VibeySkillsContextCompiler(
+        mode="inject", index_path=tmp_path / "index", command=_fake_cli(tmp_path)
+    )
+    result = await compiler.compile(job=_job(), worktree_path=worktree)
+    assert result.status == "error"
+    assert list(outside.iterdir()) == []

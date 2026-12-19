@@ -22,6 +22,7 @@ from typing import Any
 
 from vibey.application.dto import JobRecord
 from vibey.application.interfaces import SkillsContextResult
+from vibey.infrastructure.engines.worktree_files import ContainedFiles
 from vibey.infrastructure.process import (
     DEFAULT_KILL_GRACE_SECONDS,
     SYSTEM_ENVIRONMENT,
@@ -85,20 +86,23 @@ class VibeySkillsContextCompiler:
         if not isinstance(job, JobRecord):
             raise TypeError("skills context compiler requires a JobRecord")
         context_dir = worktree_path / ".vibey" / "context" / "skills"
-        context_dir.mkdir(parents=True, exist_ok=True)
         request_path = context_dir / f"{job.id}.request.json"
         packet_path = context_dir / f"{job.id}.packet.md"
         manifest_path = context_dir / f"{job.id}.packet.json"
-        request_path.write_text(
-            json.dumps(
-                _request_for(job, budget=self._budget),
-                sort_keys=True,
-                separators=(",", ":"),
-            )
-            + "\n",
-            encoding="utf-8",
-        )
+        # The worktree is the previous session's to shape (a container mounts it read-write),
+        # so a link planted at `.vibey` or below must not redirect these writes or reads; a
+        # refused path ends in the fallback below like any other unusable context directory.
+        files = ContainedFiles(worktree_path)
         try:
+            files.write_text(
+                request_path,
+                json.dumps(
+                    _request_for(job, budget=self._budget),
+                    sort_keys=True,
+                    separators=(",", ":"),
+                )
+                + "\n",
+            )
             await self._ensure_index()
             returncode, _stdout, stderr = await self._run(
                 *self._command,
@@ -114,9 +118,9 @@ class VibeySkillsContextCompiler:
                 "--manifest",
                 str(manifest_path),
             )
-            manifest = _load_json_object(manifest_path)
+            manifest = _load_json_object(files.read_text(manifest_path))
             status = str(manifest.get("status", "error"))
-            markdown = packet_path.read_text(encoding="utf-8") if packet_path.is_file() else ""
+            markdown = files.read_text(packet_path) or ""
             provenance = _provenance(
                 mode=self._mode,
                 status=status,
@@ -278,8 +282,10 @@ def _request_for(job: JobRecord, *, budget: int) -> dict[str, Any]:
     return request
 
 
-def _load_json_object(path: Path) -> dict[str, Any]:
-    value = json.loads(path.read_text(encoding="utf-8"))
+def _load_json_object(text: str | None) -> dict[str, Any]:
+    if text is None:
+        raise FileNotFoundError("vibey-skills wrote no packet manifest")
+    value = json.loads(text)
     if not isinstance(value, dict):
         raise ValueError("vibey-skills packet manifest is not a JSON object")
     return value
