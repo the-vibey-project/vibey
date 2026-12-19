@@ -28,11 +28,7 @@ REPO = Path(__file__).resolve().parents[2]
 WORKFLOWS = sorted((REPO / ".github" / "workflows").glob("*.yml"))
 
 #: (workflow, artifact) -> why its download deliberately lands somewhere other than its source.
-RELOCATIONS: dict[tuple[str, str], str] = {
-    ("krypton-app.yml", "krypton-app-dist"): (
-        "the publish jobs read `dist/`, the PyPI action's default, from a bare runner"
-    ),
-}
+RELOCATIONS: dict[tuple[str, str], str] = {}
 
 
 def upload_root(paths: list[str]) -> str:

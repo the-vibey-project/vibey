@@ -38,17 +38,17 @@ subcommands, one of them hidden), and every option's default was compared with t
 places less complete; those places are named where they occur (for example
 [`hub pair`](#vibey-hub)'s scopes and [`--ollama-model`](#vibey-work-project_id)'s default).
 
-The `vibey` and `krypton` command lines are in active development and are not a final product:
+The `vibey` command line is in active development and are not a final product:
 commands, subcommands and flags still change. People will be told on the
 [Discord server](https://discord.gg/Qvu8aYnVS) when the product is done.
 
 ## Install the commands
 
-One command installs `vibey` and every runner, fetching uv and Python 3.12 if they are missing;
-`--with-krypton` adds the `krypton` launcher. Running it again repairs or upgrades the install.
+One command installs `vibey` and every runner, fetching uv and Python 3.12 if they are missing.
+Running it again repairs or upgrades the install.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/the-vibey-project/vibey/main/scripts/install.sh | sh -s -- --with-krypton
+curl -fsSL https://raw.githubusercontent.com/the-vibey-project/vibey/main/scripts/install.sh | sh
 ```
 
 It ends by running `vibey doctor`, which lists what still needs you. It does not set up the
@@ -57,17 +57,15 @@ database or the local model: you still need PostgreSQL 14 or later
 [`vibey migrate`](#vibey-migrate), and Ollama with the default model (or a paid engine you are
 logged in to).
 
-The same with uv directly, as two separate tool environments:
+The same with uv directly:
 
 ```bash
 uv tool install vibey-engine
-uv tool install krypton-app
 ```
 
 The hub ([`vibey serve`](#vibey-serve), and so [`vibey hub start`](#vibey-hub)) needs the
 `hub` extra in the environment that runs it: `uv tool install 'vibey-engine[hub]'`. Neither form
-above adds it to the `vibey` command's own environment; `krypton-app` carries it in its own, and its
-`krypton` launcher starts the hub from there.
+above adds it to the `vibey` command's own environment, so install `vibey-engine[hub]` for a hub.
 
 To drive vibey from a chat or editor client, register it with [`vibey connect`](#vibey-connect).
 Run it in the folder you will open the client in: Claude Code and VS Code are project-scope
@@ -79,8 +77,7 @@ vibey connect --client claude_code --dry-run
 vibey connect --client claude_code --yes
 ```
 
-Click-by-click steps for krypton desktop, krypton for VS Code, VSCodium and Cursor, krypton web and
-krypton mobile are in [Install, copy, reinstall, uninstall](../guides/install.md) and
+Click-by-click steps are in [Install, copy, reinstall, uninstall](../guides/install.md) and
 [Downloads](../guides/downloads.md).
 
 ## How `vibey --help` groups the commands
@@ -116,7 +113,7 @@ These apply to every command; they must come before the subcommand name.
 
 | Option | Default | What it does |
 |---|---|---|
-| `--version` / `-v` | — | Print two lines, `vibey-engine <version>` then `krypton-app <version>` (`krypton-app not installed` when the app is absent), and exit 0. Eager: it answers before any subcommand is parsed, so `vibey -v status` prints the versions and does not run `status`. |
+| `--version` / `-v` | — | Print one line, `vibey-engine <version>`, and exit 0. Eager: it answers before any subcommand is parsed, so `vibey -v status` prints the versions and does not run `status`. |
 | `--verbose` / `-d` (repeatable) | `0` | `-d` debug, `-dd` also third-party libraries, `-ddd` full payloads. |
 | `--quiet` / `-q` | off | Warnings and errors only. |
 | `--log-level LEVEL` | unset | `DEBUG`, `INFO`, `WARNING`, `ERROR`, or `CRITICAL` (case-insensitive). Overrides the level `-d` or `-q` would pick. |
@@ -1151,12 +1148,11 @@ embedded resources): see ADR-0104.
 
 ## `vibey serve`
 
-The hub (ADR-0068): the HTTP API every krypton client reaches, built on
+The hub (ADR-0068): the HTTP API every editor, assistant and agent reaches, built on
 `vibey_bootstrap`. It needs the `hub` extra (FastAPI, Starlette, Uvicorn, zeroconf for the LAN
 announcement and segno for the pairing QR code) in the environment that runs it:
 `uv tool install 'vibey-engine[hub]'`, or `pip install 'vibey-engine[hub]'`. A plain
-`vibey-engine` install, the one-command installer's included, does not carry it; `krypton-app`
-does, in its own environment. It serves until stopped.
+`vibey-engine` install, the one-command installer's included, does not carry it. It serves until stopped.
 
 ```bash
 vibey serve --host 127.0.0.1 --port 8765
@@ -1201,7 +1197,7 @@ they exit 3.
 vibey hub start --timeout 30
 ```
 
-Every krypton UI offers the same start, stop and status actions, and they are these
+`vibey acp` and every client of the hub use the same start, stop and status actions, and they are these
 commands. **Closing a UI never stops the hub**: `start` launches it detached from the
 terminal and the session, its output in `<state_dir>/hub.log`, and only `stop` ends it.
 `stop` sends SIGTERM so the hub shuts down cleanly and clears its own record; it never sends
@@ -2984,8 +2980,7 @@ worker writes diagnostic lines to stderr (`sigterm handler registered`,
 ## Other commands in the `vibey-engine` package
 
 `vibey-engine` installs ten commands, not only `vibey` (`[project.scripts]` in
-`pyproject.toml`; ADR-0037). `krypton` is not one of them: it comes with the separate
-`krypton-app` package. This page documents `vibey` and three `vibey-gh` commands
+`pyproject.toml`; ADR-0037). The `krypton` command of the retired `krypton-app` package is not one of them. This page documents `vibey` and three `vibey-gh` commands
 ([`slots`](#vibey-gh-slots), [`pin-actions`](#vibey-gh-pin-actions),
 [`sabbath`](#vibey-gh-sabbath)); for the others, `<command> --help` is the reference, with the
 runners' own documentation under `src/vibey_runners/`. The subcommands below are what each

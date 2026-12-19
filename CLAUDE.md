@@ -11,7 +11,7 @@ repository under `src/vibey_runners/`. It orchestrates design → build → revi
 an optional visual-design interstitial, plus an opt-in deployment stage set
 (`[deploy] enabled = false` by default; default target `openstack`). One package —
 `pip install vibey-engine` delivers the whole engine family, engines and tools
-included (ADR-0037, ADR-0069); the apps are `krypton-app`. Python 3.12+. The version
+included (ADR-0037, ADR-0069); the apps it once shipped beside were retired (ADR-0108). Python 3.12+. The version
 is held below 1.0 by `[version] max_major = 0` in `.vibey-gh.toml`: a breaking change
 derives a minor release, never 1.0.0.
 
@@ -163,10 +163,9 @@ small identified slices, explicit links, measured budgets, and no silent truncat
   `vibey-gh promote` as a **rebase** merge, keeping history linear
   (`.vibey-gh.toml [branches]`). A push to `develop` publishes a `vibey-engine`
   dev build to TestPyPI and a push to `main` publishes it to PyPI (`vibey-engine.yml`,
-  the `Release` workflow); `krypton-app.yml` does the same for `krypton-app` on a push
-  that changes `clients/krypton-app/`. A successful `Release` on `main` is followed by
+  the `Release` workflow). A successful `Release` on `main` is followed by
   the `vibey-v<version>` tag and GitHub Release (`github-release.yml`), the client
-  binaries `release-binaries.yml` attaches to it (the krypton app for web, Android and iOS; the `.vsix`), and the
+  binaries `release-binaries.yml` attaches to it (the `.vsix`), and the
   extension's publication to Open VSX (`openvsx.yml`). `clients/` is in `[version] code_paths`, so a
   client-only change is releasable. ADR-0028, ADR-0069.
 - **Sovereign self-hosted free is the default on every surface except the engine surface; paid is
@@ -289,8 +288,8 @@ explicit opt-in; declining deployment records a successful local completion.
   user-level services that keep the hub and a worker running (ADR-0101).
   `vibey connect` writes the registration into Claude Code, Claude Desktop, Codex,
   Cursor, VS Code, Gemini CLI or Zed configuration (`--client`, `--dry-run`, `--yes`).
-- **Version and verbosity:** `vibey -v` / `vibey --version` print the vibey-engine and
-  krypton-app versions; verbose output is `-d` / `--verbose` (`-dd`, `-ddd`).
+- **Version and verbosity:** `vibey -v` / `vibey --version` print the vibey-engine
+  version; verbose output is `-d` / `--verbose` (`-dd`, `-ddd`).
 
 ## Commands worth memorizing
 
@@ -347,8 +346,7 @@ uv run pip-audit --skip-editable
 
 CI (`.github/workflows/ci.yml`) also runs `noloss` (the no-loss property suite
 at 10,000 examples), `postgres-compatibility` (the database suite on PostgreSQL
-14–18), `krypton-app`, `vibey-core` (`@vibey/core`), `app` (krypton mobile and
-web), the two `VS Code extension` jobs (Ubuntu and macOS), `image` (amd64 and arm64 builds; each `Image contract - …`
+14–18), `vibey-core` (`@vibey/core`), the two `VS Code extension` jobs (Ubuntu and macOS), `image` (amd64 and arm64 builds; each `Image contract - …`
 step asserts one claim the Dockerfile makes), `chart` (Helm lint and golden
 render of every profile) and `cluster-smoke` (Helm install on minikube; each
 `Contract - …` step asserts one cluster behaviour). `tools-lint` additionally

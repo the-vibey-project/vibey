@@ -59,9 +59,6 @@ on:
       - "scripts/release_binaries.py"
       - "scripts/release_binaries.toml"
       - "scripts/interfaces/release_binaries_interface.py"
-      - "scripts/macos_app_bundle.py"
-      - "scripts/macos_app_bundle.toml"
-      - "scripts/interfaces/macos_app_bundle_interface.py"
 
 # Read-only by default; only `attach`, after every build and the checks, may write.
 permissions:
@@ -95,9 +92,6 @@ jobs:
       checksums: ${{ steps.plan.outputs.checksums }}
       release_wait_s: ${{ steps.plan.outputs.release_wait_s }}
       poll_s: ${{ steps.plan.outputs.poll_s }}
-      app-web: ${{ steps.plan.outputs.app-web }}
-      app-android: ${{ steps.plan.outputs.app-android }}
-      app-ios: ${{ steps.plan.outputs.app-ios }}
       vscode: ${{ steps.plan.outputs.vscode }}
       python-dists: ${{ steps.plan.outputs.python-dists }}
     steps:
@@ -220,169 +214,6 @@ jobs:
           TARGET: ${{ steps.mode.outputs.target }}
         run: python scripts/release_binaries.py plan --mode "$MODE" --target "$TARGET" --github-output "$GITHUB_OUTPUT"
 
-  app-web:
-    name: krypton app, web (${{ matrix.id }})
-    needs: plan
-    if: needs.plan.outputs.mode != 'skip'
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix: ${{ fromJSON(needs.plan.outputs.app-web) }}
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          ref: ${{ needs.plan.outputs.target }}
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .node-version
-          cache: npm
-          cache-dependency-path: clients/app/package-lock.json
-      - name: Export the web bundle
-        working-directory: clients/app
-        env:
-          ASSETS: ${{ matrix.assets }}
-        run: |
-          set -euo pipefail
-          npm ci
-          npm run export:web
-          test -f dist/index.html
-          mkdir -p ../../out
-          tar -C dist --owner=0 --group=0 --numeric-owner -czf "../../out/$ASSETS" .
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: ${{ matrix.artifact }}
-          path: out/
-          if-no-files-found: error
-
-  app-android:
-    name: krypton app, Android (${{ matrix.id }})
-    needs: plan
-    if: needs.plan.outputs.mode != 'skip'
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix: ${{ fromJSON(needs.plan.outputs.app-android) }}
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          ref: ${{ needs.plan.outputs.target }}
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .node-version
-          cache: npm
-          cache-dependency-path: clients/app/package-lock.json
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: ${{ matrix.java }}
-      # Expo's native template signs `release` with the Android debug key when no keystore is
-      # configured, and the repository holds none: the APK installs by sideloading and is
-      # labelled so everywhere it is offered. It is never a Play Store build.
-      - name: Prebuild the native project and assemble the release APK
-        working-directory: clients/app
-        env:
-          ASSETS: ${{ matrix.assets }}
-        run: |
-          set -euo pipefail
-          npm ci
-          npx expo prebuild --platform android --no-install --clean
-          (cd android && ./gradlew assembleRelease --no-daemon --stacktrace)
-          apk=android/app/build/outputs/apk/release/app-release.apk
-          test -f "$apk"
-          signer=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)/apksigner
-          "$signer" verify --print-certs "$apk" | tee -a "$GITHUB_STEP_SUMMARY"
-          mkdir -p ../../out
-          cp "$apk" "../../out/$ASSETS"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: ${{ matrix.artifact }}
-          path: out/
-          if-no-files-found: error
-
-  app-ios:
-    name: krypton app, iOS (${{ matrix.id }})
-    needs: plan
-    if: needs.plan.outputs.mode != 'skip'
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 90
-    permissions:
-      contents: read
-      issues: write              # the one tracking issue for a missing credential
-    strategy:
-      fail-fast: false
-      matrix: ${{ fromJSON(needs.plan.outputs.app-ios) }}
-    env:
-      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
-      MODE: ${{ needs.plan.outputs.mode }}
-      TRACKING_KEY: ${{ matrix.tracking_key }}
-      NEEDS: ${{ matrix.needs }}
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          ref: ${{ needs.plan.outputs.target }}
-          persist-credentials: false
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
-        if: env.MODE == 'publish'
-        with:
-          python-version: "3.12"
-      - name: Install the tree's own vibey-gh
-        if: env.MODE == 'publish'
-        run: python -m pip install --quiet -e src/vibey_tools/gh
-      - name: Without the credential, say so and keep it tracked
-        if: env.EXPO_TOKEN == ''
-        run: |
-          set -euo pipefail
-          echo "::warning::EXPO_TOKEN is not set, so no iOS build of the krypton app was made. The release itself is unaffected."
-          echo "The krypton app for iOS was **not built**: \`EXPO_TOKEN\` is not set. $NEEDS" >> "$GITHUB_STEP_SUMMARY"
-          if [ "$MODE" = publish ]; then
-            vibey-gh tracking-issue raise \
-              --key "$TRACKING_KEY" \
-              --title "Release binaries: the krypton app for iOS is not being built (EXPO_TOKEN is not set)" \
-              --body "Every release on \`main\` skips the iOS build of the krypton app. $NEEDS This issue closes itself after the first iOS build attached to a release (release-binaries.yml)."
-          fi
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        if: env.EXPO_TOKEN != ''
-        with:
-          node-version-file: .node-version
-          cache: npm
-          cache-dependency-path: clients/app/package-lock.json
-      # With the credential, a failure is a failure: nothing below is allowed to pass quietly.
-      - name: Build the signed iOS app with EAS, on this runner
-        if: env.EXPO_TOKEN != ''
-        working-directory: clients/app
-        env:
-          ASSETS: ${{ matrix.assets }}
-          EAS_CLI: ${{ matrix.eas_cli }}
-          PROFILE: ${{ matrix.profile }}
-        run: |
-          set -euo pipefail
-          npm ci
-          mkdir -p ../../out
-          npx --yes "eas-cli@$EAS_CLI" build --platform ios --profile "$PROFILE" --local \
-            --non-interactive --output "../../out/$ASSETS"
-          test -s "../../out/$ASSETS"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: env.EXPO_TOKEN != ''
-        with:
-          name: ${{ matrix.artifact }}
-          path: out/
-          if-no-files-found: error
-      - name: Close the missing-credential issue, if one is open
-        if: env.EXPO_TOKEN != '' && env.MODE == 'publish'
-        env:
-          TARGET: ${{ needs.plan.outputs.target }}
-        run: |
-          set -euo pipefail
-          vibey-gh tracking-issue resolve \
-            --key "$TRACKING_KEY" \
-            --comment "Built for iOS from $TARGET; EXPO_TOKEN is set. Closing."
-
   vscode:
     name: krypton for VS Code (${{ matrix.id }})
     needs: plan
@@ -476,7 +307,7 @@ jobs:
 
   collect:
     name: Gather, check and checksum
-    needs: [plan, app-web, app-android, app-ios, vscode, python-dists]
+    needs: [plan, vscode, python-dists]
     if: needs.plan.outputs.mode != 'skip'
     runs-on: ubuntu-latest
     timeout-minutes: 10

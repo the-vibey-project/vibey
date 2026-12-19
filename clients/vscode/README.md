@@ -22,10 +22,9 @@ default and an example you can paste. The guide on the documentation site tells 
 ## Quick install
 
 1. **Install vibey** (one line in a terminal; it fetches uv and Python 3.12 if they are
-   missing). `--with-krypton` adds the `krypton` browser launcher; it is optional here.
-
+   missing).
    ```sh
-   curl -fsSL https://raw.githubusercontent.com/the-vibey-project/vibey/main/scripts/install.sh | sh -s -- --with-krypton
+   curl -fsSL https://raw.githubusercontent.com/the-vibey-project/vibey/main/scripts/install.sh | sh
    ```
 
    `vibey connect --yes` is a separate, optional step: it registers vibey's MCP server with
@@ -55,7 +54,7 @@ default and an example you can paste. The guide on the documentation site tells 
 3. **Open it:** click the **krypton atom** in the activity bar, or type `@krypton /chat` in the
    editor's chat.
 
-The other krypton apps (desktop for macOS and Linux, web, Android, iOS) are in
+The other krypton apps are retired (ADR-0108); the install guide is
 [docs/guides/install.md](../../docs/guides/install.md) and
 [docs/guides/downloads.md](../../docs/guides/downloads.md). vibey is pre-1.0; news is posted on
 the [Discord server](https://discord.gg/Qvu8aYnVS).

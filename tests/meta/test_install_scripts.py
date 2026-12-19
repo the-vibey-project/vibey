@@ -32,9 +32,9 @@ def default(name: str, text: str = UNINSTALL) -> str:
 def test_the_extension_and_package_names_are_the_shipped_ones() -> None:
     vscode = json.loads((REPO / "clients/vscode/package.json").read_text())
     assert default("EXTENSION_ID") == f"{vscode['publisher']}.{vscode['name']}"
-    apps = tomllib.loads((REPO / "clients/krypton-app/pyproject.toml").read_text())
-    assert default("PYTHON_PACKAGE") == apps["project"]["name"]
-    assert default("APPS", INSTALL) == apps["project"]["name"]
+    # The uninstaller still removes the retired `krypton-app` package from machines that have it
+    # (ADR-0108); its sources are gone, so the name is pinned here, not read from a pyproject.
+    assert default("PYTHON_PACKAGE") == "krypton-app"
     engine = tomllib.loads((REPO / "pyproject.toml").read_text())
     assert default("ENGINE", INSTALL) == engine["project"]["name"]
 
@@ -84,12 +84,10 @@ def test_the_line_full_reads_is_the_line_vibey_install_database_prints() -> None
 
 def test_the_engine_is_installed_with_the_extras_the_hub_needs() -> None:
     """`vibey serve`, `vibey hub` and the hub `vibey mcp` starts import FastAPI, which is only
-    in vibey-engine's `hub` extra; krypton-app asks for the same extra."""
+    in vibey-engine's `hub` extra, which the installer asks for."""
     engine = tomllib.loads((REPO / "pyproject.toml").read_text())
     assert "hub" in engine["project"]["optional-dependencies"]
     assert 'EXTRAS="${VIBEY_ENGINE_EXTRAS-hub}"' in INSTALL
-    apps = tomllib.loads((REPO / "clients/krypton-app/pyproject.toml").read_text())
-    assert f"{engine['project']['name']}[hub]" in apps["project"]["dependencies"]
 
 
 def test_full_reads_the_owner_dsn_vibey_migrate_reads() -> None:

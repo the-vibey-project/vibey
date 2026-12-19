@@ -78,20 +78,11 @@ basis = "measured"
 timeout_minutes = 20
 basis = "unmeasured"
 
-[jobs.krypton-app]
-# n=12 p90=0.3 max=0.3, slowest cell: "krypton-app". Test-suite floor 15.
-timeout_minutes = 15
-basis = "measured"
-
 [jobs.vibey-core]
 # n=12 p90=0.4 max=0.5, slowest cell: "@vibey/core". Test-suite floor 15.
 timeout_minutes = 15
 basis = "measured"
 
-[jobs.app]
-# n=12 p90=1.3 max=1.4, slowest cell: "krypton app (mobile and web)". Test-suite floor 15.
-timeout_minutes = 15
-basis = "measured"
 
 [jobs.vscode-extension-ubuntu]
 # Split out of the old two-cell `vscode-extension` matrix (SP1-B) so the required check names

@@ -383,8 +383,7 @@
     "PostgreSQL 14-17 and git older than 2.54: only PostgreSQL 18.4 and git 2.54 ran; the floors are declared.",
     "Python 3.12.0-3.12.12: only 3.12.13 ran. Python 3.15 does not install yet (no pydantic-core wheel).",
     "pip and pipx install paths: only uv was used.",
-    "The krypton desktop GUI, the VS Code extension inside VS Code, and the React Native app at runtime; iOS and Android native builds.",
-    "The desktop client's minimum library versions: only the installed versions were built.",
+    "The VS Code extension inside VS Code.",
     "Paid engines end to end, the RabbitMQ bus, and the opt-in integrations (Azure, the operator, webhooks, SMTP).",
     "The LAN hub on a real network interface (mDNS multicast was not observed)."
   ],
@@ -1405,17 +1404,6 @@
       }
     },
     {
-      "id": "declared.app_node",
-      "label": "Node for the React Native app",
-      "value": ">=20.19.4",
-      "unit": "semver",
-      "status": "declared",
-      "method": "read `\"node\":\\s*\"([^\"]+)\"` from clients/app/package.json",
-      "measured_at": "2026-10-26T14:26:13.838Z",
-      "source": "clients/app/package.json",
-      "cadence": "weekly"
-    },
-    {
       "id": "declared.conductor_context_max",
       "label": "Conductor context ceiling (DESIGN, DECOMPOSE)",
       "value": 8192,
@@ -1725,16 +1713,16 @@
     },
     {
       "id": "download.first_install_bytes",
-      "label": "First install on the wire: krypton + hub + the sovereign model",
-      "value": 13956232348,
+      "label": "First install on the wire: vibey-engine[hub] + the sovereign model",
+      "value": 13956225755,
       "unit": "bytes",
       "status": "derived",
       "method": "derived",
       "measured_at": "2026-10-26T14:27:40.402Z",
       "cadence": "weekly",
-      "formula": "krypton-app download + sovereign model download",
+      "formula": "vibey-engine[hub] download + sovereign model download",
       "inputs": {
-        "install.krypton-app.download_bytes": 162790782,
+        "install.vibey-engine[hub].download_bytes": 162784189,
         "model.gpt-oss:20b.download_bytes": 13793441566
       }
     },
@@ -2166,81 +2154,6 @@
       "cadence": "weekly"
     },
     {
-      "id": "install.krypton-app.cold_s",
-      "label": "krypton-app cold install",
-      "value": 1.7,
-      "unit": "s",
-      "status": "measured",
-      "method": "uv venv -p 3.12; UV_CACHE_DIR=<empty> uv pip install krypton-app (this checkout's wheels)",
-      "measured_at": "2026-10-26T14:26:43.038Z",
-      "host": "GitHub-hosted ubuntu-24.04-arm",
-      "conditions": {
-        "python": "3.12",
-        "cache": "empty"
-      },
-      "cadence": "weekly"
-    },
-    {
-      "id": "install.krypton-app.download_bytes",
-      "label": "krypton-app download",
-      "value": 162790782,
-      "unit": "bytes",
-      "status": "measured",
-      "method": "pip download --only-binary=:all: into an empty directory; sum of file sizes",
-      "measured_at": "2026-10-26T14:26:47.144Z",
-      "host": "GitHub-hosted ubuntu-24.04-arm",
-      "conditions": {
-        "files": 67
-      },
-      "cadence": "weekly",
-      "note": "includes this checkout's locally built wheel(s)"
-    },
-    {
-      "id": "install.krypton-app.packages",
-      "label": "krypton-app packages",
-      "value": 67,
-      "unit": "count",
-      "status": "measured",
-      "method": "uv venv -p 3.12; UV_CACHE_DIR=<empty> uv pip install krypton-app (this checkout's wheels)",
-      "measured_at": "2026-10-26T14:26:43.038Z",
-      "host": "GitHub-hosted ubuntu-24.04-arm",
-      "conditions": {
-        "python": "3.12",
-        "cache": "empty"
-      },
-      "cadence": "weekly"
-    },
-    {
-      "id": "install.krypton-app.uv_cache_bytes",
-      "label": "krypton-app uv cache",
-      "value": 468770816,
-      "unit": "bytes",
-      "status": "measured",
-      "method": "du -sk after the install above",
-      "measured_at": "2026-10-26T14:26:43.094Z",
-      "host": "GitHub-hosted ubuntu-24.04-arm",
-      "conditions": {
-        "python": "3.12",
-        "cache": "empty"
-      },
-      "cadence": "weekly"
-    },
-    {
-      "id": "install.krypton-app.venv_bytes",
-      "label": "krypton-app installed size",
-      "value": 446627840,
-      "unit": "bytes",
-      "status": "measured",
-      "method": "du -sk after the install above",
-      "measured_at": "2026-10-26T14:26:43.065Z",
-      "host": "GitHub-hosted ubuntu-24.04-arm",
-      "conditions": {
-        "python": "3.12",
-        "cache": "empty"
-      },
-      "cadence": "weekly"
-    },
-    {
       "id": "install.vibey-engine.cold_s",
       "label": "vibey-engine cold install",
       "value": 1.4,
@@ -2431,8 +2344,8 @@
       "status": "skipped",
       "method": "derived",
       "cadence": "weekly",
-      "formula": "minimum need + krypton-app venv + optional models + dev venv + further worktrees + room to re-pull the model",
-      "reason": "missing input(s): linux.arch.aarch64.disk.minimum_need_gb, linux.arch.aarch64.install.krypton-app.venv_bytes"
+      "formula": "minimum need + optional models + dev venv + further worktrees + room to re-pull the model",
+      "reason": "missing input(s): linux.arch.aarch64.disk.minimum_need_gb"
     },
     {
       "id": "linux.arch.aarch64.disk.with_ledger_gb",
@@ -2495,66 +2408,6 @@
       "label": "Newest glibc the installed wheels require",
       "value": null,
       "unit": "version",
-      "status": "skipped",
-      "method": "minimum_specs.py cell arch aarch64",
-      "measured_at": "2026-10-26T14:24:08.608Z",
-      "host": "Arch Linux (linux/arm64, not run) on GitHub-hosted ubuntu-24.04-arm",
-      "cadence": "weekly",
-      "reason": "no official Arch Linux image for arm64: archlinux:latest is amd64 only, and Arch Linux ARM is a separate project, not Arch"
-    },
-    {
-      "id": "linux.arch.aarch64.install.krypton-app.cold_s",
-      "label": "krypton-app cold_s",
-      "value": null,
-      "unit": "s",
-      "status": "skipped",
-      "method": "minimum_specs.py cell arch aarch64",
-      "measured_at": "2026-10-26T14:24:08.608Z",
-      "host": "Arch Linux (linux/arm64, not run) on GitHub-hosted ubuntu-24.04-arm",
-      "cadence": "weekly",
-      "reason": "no official Arch Linux image for arm64: archlinux:latest is amd64 only, and Arch Linux ARM is a separate project, not Arch"
-    },
-    {
-      "id": "linux.arch.aarch64.install.krypton-app.download_bytes",
-      "label": "krypton-app download_bytes",
-      "value": null,
-      "unit": "bytes",
-      "status": "skipped",
-      "method": "minimum_specs.py cell arch aarch64",
-      "measured_at": "2026-10-26T14:24:08.608Z",
-      "host": "Arch Linux (linux/arm64, not run) on GitHub-hosted ubuntu-24.04-arm",
-      "cadence": "weekly",
-      "reason": "no official Arch Linux image for arm64: archlinux:latest is amd64 only, and Arch Linux ARM is a separate project, not Arch"
-    },
-    {
-      "id": "linux.arch.aarch64.install.krypton-app.packages",
-      "label": "krypton-app packages",
-      "value": null,
-      "unit": "count",
-      "status": "skipped",
-      "method": "minimum_specs.py cell arch aarch64",
-      "measured_at": "2026-10-26T14:24:08.608Z",
-      "host": "Arch Linux (linux/arm64, not run) on GitHub-hosted ubuntu-24.04-arm",
-      "cadence": "weekly",
-      "reason": "no official Arch Linux image for arm64: archlinux:latest is amd64 only, and Arch Linux ARM is a separate project, not Arch"
-    },
-    {
-      "id": "linux.arch.aarch64.install.krypton-app.uv_cache_bytes",
-      "label": "krypton-app uv_cache_bytes",
-      "value": null,
-      "unit": "bytes",
-      "status": "skipped",
-      "method": "minimum_specs.py cell arch aarch64",
-      "measured_at": "2026-10-26T14:24:08.608Z",
-      "host": "Arch Linux (linux/arm64, not run) on GitHub-hosted ubuntu-24.04-arm",
-      "cadence": "weekly",
-      "reason": "no official Arch Linux image for arm64: archlinux:latest is amd64 only, and Arch Linux ARM is a separate project, not Arch"
-    },
-    {
-      "id": "linux.arch.aarch64.install.krypton-app.venv_bytes",
-      "label": "krypton-app venv_bytes",
-      "value": null,
-      "unit": "bytes",
       "status": "skipped",
       "method": "minimum_specs.py cell arch aarch64",
       "measured_at": "2026-10-26T14:24:08.608Z",
@@ -2766,22 +2619,21 @@
       "cadence": "weekly",
       "formula": "the recommended need rounded up to the next 10 GB",
       "inputs": {
-        "linux.arch.x86_64.disk.recommended_need_gb": 47.3
+        "linux.arch.x86_64.disk.recommended_need_gb": 46.9
       }
     },
     {
       "id": "linux.arch.x86_64.disk.recommended_need_gb",
       "label": "Arch Linux (x86_64): free disk recommended",
-      "value": 47.3,
+      "value": 46.9,
       "unit": "GB",
       "status": "derived",
       "method": "derived",
       "measured_at": "2026-10-26T17:15:50.611Z",
       "cadence": "weekly",
-      "formula": "minimum need + krypton-app venv + optional models + dev venv + further worktrees + room to re-pull the model",
+      "formula": "minimum need + optional models + dev venv + further worktrees + room to re-pull the model",
       "inputs": {
         "linux.arch.x86_64.disk.minimum_need_gb": 19.5,
-        "linux.arch.x86_64.install.krypton-app.venv_bytes": 443543552,
         "model.qwen3:14b.download_bytes": 9276198565,
         "disk.dev_venv_bytes": 834072576,
         "assumption.recommended_worktrees": 50,
@@ -2879,81 +2731,6 @@
         "python": "3.12",
         "cache": "empty",
         "manylinux_wheels": 13
-      },
-      "cadence": "weekly"
-    },
-    {
-      "id": "linux.arch.x86_64.install.krypton-app.cold_s",
-      "label": "krypton-app cold install",
-      "value": 2.1,
-      "unit": "s",
-      "status": "measured",
-      "method": "uv venv -p 3.12; UV_CACHE_DIR=<empty> uv pip install krypton-app (this checkout's wheels)",
-      "measured_at": "2026-10-26T14:25:01.008Z",
-      "host": "archlinux:latest (linux/amd64, native) on GitHub-hosted ubuntu-24.04",
-      "conditions": {
-        "python": "3.12",
-        "cache": "empty"
-      },
-      "cadence": "weekly"
-    },
-    {
-      "id": "linux.arch.x86_64.install.krypton-app.download_bytes",
-      "label": "krypton-app download",
-      "value": 163525690,
-      "unit": "bytes",
-      "status": "measured",
-      "method": "pip download --only-binary=:all: into an empty directory; sum of file sizes",
-      "measured_at": "2026-10-26T14:25:05.768Z",
-      "host": "archlinux:latest (linux/amd64, native) on GitHub-hosted ubuntu-24.04",
-      "conditions": {
-        "files": 67
-      },
-      "cadence": "weekly",
-      "note": "includes this checkout's locally built wheel(s)"
-    },
-    {
-      "id": "linux.arch.x86_64.install.krypton-app.packages",
-      "label": "krypton-app packages",
-      "value": 67,
-      "unit": "count",
-      "status": "measured",
-      "method": "uv venv -p 3.12; UV_CACHE_DIR=<empty> uv pip install krypton-app (this checkout's wheels)",
-      "measured_at": "2026-10-26T14:25:01.008Z",
-      "host": "archlinux:latest (linux/amd64, native) on GitHub-hosted ubuntu-24.04",
-      "conditions": {
-        "python": "3.12",
-        "cache": "empty"
-      },
-      "cadence": "weekly"
-    },
-    {
-      "id": "linux.arch.x86_64.install.krypton-app.uv_cache_bytes",
-      "label": "krypton-app uv cache",
-      "value": 465694720,
-      "unit": "bytes",
-      "status": "measured",
-      "method": "du -sk after the install above",
-      "measured_at": "2026-10-26T14:25:01.211Z",
-      "host": "archlinux:latest (linux/amd64, native) on GitHub-hosted ubuntu-24.04",
-      "conditions": {
-        "python": "3.12",
-        "cache": "empty"
-      },
-      "cadence": "weekly"
-    },
-    {
-      "id": "linux.arch.x86_64.install.krypton-app.venv_bytes",
-      "label": "krypton-app installed size",
-      "value": 443543552,
-      "unit": "bytes",
-      "status": "measured",
-      "method": "du -sk after the install above",
-      "measured_at": "2026-10-26T14:25:01.120Z",
-      "host": "archlinux:latest (linux/amd64, native) on GitHub-hosted ubuntu-24.04",
-      "conditions": {
-        "python": "3.12",
-        "cache": "empty"
       },
       "cadence": "weekly"
     },
@@ -3251,22 +3028,21 @@
       "cadence": "weekly",
       "formula": "the recommended need rounded up to the next 10 GB",
       "inputs": {
-        "linux.fedora.aarch64.disk.recommended_need_gb": 46.9
+        "linux.fedora.aarch64.disk.recommended_need_gb": 46.5
       }
     },
     {
       "id": "linux.fedora.aarch64.disk.recommended_need_gb",
       "label": "Fedora (current release) (aarch64): free disk recommended",
-      "value": 46.9,
+      "value": 46.5,
       "unit": "GB",
       "status": "derived",
       "method": "derived",
       "measured_at": "2026-10-26T17:15:50.611Z",
       "cadence": "weekly",
-      "formula": "minimum need + krypton-app venv + optional models + dev venv + further worktrees + room to re-pull the model",
+      "formula": "minimum need + optional models + dev venv + further worktrees + room to re-pull the model",
       "inputs": {
         "linux.fedora.aarch64.disk.minimum_need_gb": 19.1,
-        "linux.fedora.aarch64.install.krypton-app.venv_bytes": 446636032,
         "model.qwen3:14b.download_bytes": 9276198565,
         "disk.dev_venv_bytes": 834072576,
         "assumption.recommended_worktrees": 50,
@@ -3364,81 +3140,6 @@
         "python": "3.12",
         "cache": "empty",
         "manylinux_wheels": 13
-      },
-      "cadence": "weekly"
-    },
-    {
-      "id": "linux.fedora.aarch64.install.krypton-app.cold_s",
-      "label": "krypton-app cold install",
-      "value": 2.3,
-      "unit": "s",
-      "status": "measured",
-      "method": "uv venv -p 3.12; UV_CACHE_DIR=<empty> uv pip install krypton-app (this checkout's wheels)",
-      "measured_at": "2026-10-26T14:26:17.823Z",
-      "host": "fedora:latest (linux/arm64, native) on GitHub-hosted ubuntu-24.04-arm",
-      "conditions": {
-        "python": "3.12",
-        "cache": "empty"
-      },
-      "cadence": "weekly"
-    },
-    {
-      "id": "linux.fedora.aarch64.install.krypton-app.download_bytes",
-      "label": "krypton-app download",
-      "value": 162790782,
-      "unit": "bytes",
-      "status": "measured",
-      "method": "pip download --only-binary=:all: into an empty directory; sum of file sizes",
-      "measured_at": "2026-10-26T14:26:22.041Z",
-      "host": "fedora:latest (linux/arm64, native) on GitHub-hosted ubuntu-24.04-arm",
-      "conditions": {
-        "files": 67
-      },
-      "cadence": "weekly",
-      "note": "includes this checkout's locally built wheel(s)"
-    },
-    {
-      "id": "linux.fedora.aarch64.install.krypton-app.packages",
-      "label": "krypton-app packages",
-      "value": 67,
-      "unit": "count",
-      "status": "measured",
-      "method": "uv venv -p 3.12; UV_CACHE_DIR=<empty> uv pip install krypton-app (this checkout's wheels)",
-      "measured_at": "2026-10-26T14:26:17.823Z",
-      "host": "fedora:latest (linux/arm64, native) on GitHub-hosted ubuntu-24.04-arm",
-      "conditions": {
-        "python": "3.12",
-        "cache": "empty"
-      },
-      "cadence": "weekly"
-    },
-    {
-      "id": "linux.fedora.aarch64.install.krypton-app.uv_cache_bytes",
-      "label": "krypton-app uv cache",
-      "value": 468779008,
-      "unit": "bytes",
-      "status": "measured",
-      "method": "du -sk after the install above",
-      "measured_at": "2026-10-26T14:26:17.929Z",
-      "host": "fedora:latest (linux/arm64, native) on GitHub-hosted ubuntu-24.04-arm",
-      "conditions": {
-        "python": "3.12",
-        "cache": "empty"
-      },
-      "cadence": "weekly"
-    },
-    {
-      "id": "linux.fedora.aarch64.install.krypton-app.venv_bytes",
-      "label": "krypton-app installed size",
-      "value": 446636032,
-      "unit": "bytes",
-      "status": "measured",
-      "method": "du -sk after the install above",
-      "measured_at": "2026-10-26T14:26:17.881Z",
-      "host": "fedora:latest (linux/arm64, native) on GitHub-hosted ubuntu-24.04-arm",
-      "conditions": {
-        "python": "3.12",
-        "cache": "empty"
       },
       "cadence": "weekly"
     },
@@ -3750,22 +3451,21 @@
       "cadence": "weekly",
       "formula": "the recommended need rounded up to the next 10 GB",
       "inputs": {
-        "linux.fedora.x86_64.disk.recommended_need_gb": 47.1
+        "linux.fedora.x86_64.disk.recommended_need_gb": 46.7
       }
     },
     {
       "id": "linux.fedora.x86_64.disk.recommended_need_gb",
       "label": "Fedora (current release) (x86_64): free disk recommended",
-      "value": 47.1,
+      "value": 46.7,
       "unit": "GB",
       "status": "derived",
       "method": "derived",
       "measured_at": "2026-10-26T17:15:50.611Z",
       "cadence": "weekly",
-      "formula": "minimum need + krypton-app venv + optional models + dev venv + further worktrees + room to re-pull the model",
+      "formula": "minimum need + optional models + dev venv + further worktrees + room to re-pull the model",
       "inputs": {
         "linux.fedora.x86_64.disk.minimum_need_gb": 19.3,
-        "linux.fedora.x86_64.install.krypton-app.venv_bytes": 443543552,
         "model.qwen3:14b.download_bytes": 9276198565,
         "disk.dev_venv_bytes": 834072576,
         "assumption.recommended_worktrees": 50,
@@ -3863,81 +3563,6 @@
         "python": "3.12",
         "cache": "empty",
         "manylinux_wheels": 13
-      },
-      "cadence": "weekly"
-    },
-    {
-      "id": "linux.fedora.x86_64.install.krypton-app.cold_s",
-      "label": "krypton-app cold install",
-      "value": 2.0,
-      "unit": "s",
-      "status": "measured",
-      "method": "uv venv -p 3.12; UV_CACHE_DIR=<empty> uv pip install krypton-app (this checkout's wheels)",
-      "measured_at": "2026-10-26T14:24:59.357Z",
-      "host": "fedora:latest (linux/amd64, native) on GitHub-hosted ubuntu-24.04",
-      "conditions": {
-        "python": "3.12",
-        "cache": "empty"
-      },
-      "cadence": "weekly"
-    },
-    {
-      "id": "linux.fedora.x86_64.install.krypton-app.download_bytes",
-      "label": "krypton-app download",
-      "value": 163525690,
-      "unit": "bytes",
-      "status": "measured",
-      "method": "pip download --only-binary=:all: into an empty directory; sum of file sizes",
-      "measured_at": "2026-10-26T14:25:02.995Z",
-      "host": "fedora:latest (linux/amd64, native) on GitHub-hosted ubuntu-24.04",
-      "conditions": {
-        "files": 67
-      },
-      "cadence": "weekly",
-      "note": "includes this checkout's locally built wheel(s)"
-    },
-    {
-      "id": "linux.fedora.x86_64.install.krypton-app.packages",
-      "label": "krypton-app packages",
-      "value": 67,
-      "unit": "count",
-      "status": "measured",
-      "method": "uv venv -p 3.12; UV_CACHE_DIR=<empty> uv pip install krypton-app (this checkout's wheels)",
-      "measured_at": "2026-10-26T14:24:59.357Z",
-      "host": "fedora:latest (linux/amd64, native) on GitHub-hosted ubuntu-24.04",
-      "conditions": {
-        "python": "3.12",
-        "cache": "empty"
-      },
-      "cadence": "weekly"
-    },
-    {
-      "id": "linux.fedora.x86_64.install.krypton-app.uv_cache_bytes",
-      "label": "krypton-app uv cache",
-      "value": 465694720,
-      "unit": "bytes",
-      "status": "measured",
-      "method": "du -sk after the install above",
-      "measured_at": "2026-10-26T14:24:59.528Z",
-      "host": "fedora:latest (linux/amd64, native) on GitHub-hosted ubuntu-24.04",
-      "conditions": {
-        "python": "3.12",
-        "cache": "empty"
-      },
-      "cadence": "weekly"
-    },
-    {
-      "id": "linux.fedora.x86_64.install.krypton-app.venv_bytes",
-      "label": "krypton-app installed size",
-      "value": 443543552,
-      "unit": "bytes",
-      "status": "measured",
-      "method": "du -sk after the install above",
-      "measured_at": "2026-10-26T14:24:59.451Z",
-      "host": "fedora:latest (linux/amd64, native) on GitHub-hosted ubuntu-24.04",
-      "conditions": {
-        "python": "3.12",
-        "cache": "empty"
       },
       "cadence": "weekly"
     },
@@ -4413,22 +4038,21 @@
       "cadence": "weekly",
       "formula": "the recommended need rounded up to the next 10 GB",
       "inputs": {
-        "linux.ubuntu-24.04.aarch64.disk.recommended_need_gb": 47.0
+        "linux.ubuntu-24.04.aarch64.disk.recommended_need_gb": 46.6
       }
     },
     {
       "id": "linux.ubuntu-24.04.aarch64.disk.recommended_need_gb",
       "label": "Ubuntu 24.04 LTS (aarch64): free disk recommended",
-      "value": 47.0,
+      "value": 46.6,
       "unit": "GB",
       "status": "derived",
       "method": "derived",
       "measured_at": "2026-10-26T17:15:50.611Z",
       "cadence": "weekly",
-      "formula": "minimum need + krypton-app venv + optional models + dev venv + further worktrees + room to re-pull the model",
+      "formula": "minimum need + optional models + dev venv + further worktrees + room to re-pull the model",
       "inputs": {
         "linux.ubuntu-24.04.aarch64.disk.minimum_need_gb": 19.2,
-        "linux.ubuntu-24.04.aarch64.install.krypton-app.venv_bytes": 446636032,
         "model.qwen3:14b.download_bytes": 9276198565,
         "disk.dev_venv_bytes": 834072576,
         "assumption.recommended_worktrees": 50,
@@ -4526,81 +4150,6 @@
         "python": "3.12",
         "cache": "empty",
         "manylinux_wheels": 13
-      },
-      "cadence": "weekly"
-    },
-    {
-      "id": "linux.ubuntu-24.04.aarch64.install.krypton-app.cold_s",
-      "label": "krypton-app cold install",
-      "value": 1.3,
-      "unit": "s",
-      "status": "measured",
-      "method": "uv venv -p 3.12; UV_CACHE_DIR=<empty> uv pip install krypton-app (this checkout's wheels)",
-      "measured_at": "2026-10-26T14:25:05.487Z",
-      "host": "ubuntu:24.04 (linux/arm64, native) on GitHub-hosted ubuntu-24.04-arm",
-      "conditions": {
-        "python": "3.12",
-        "cache": "empty"
-      },
-      "cadence": "weekly"
-    },
-    {
-      "id": "linux.ubuntu-24.04.aarch64.install.krypton-app.download_bytes",
-      "label": "krypton-app download",
-      "value": 162790782,
-      "unit": "bytes",
-      "status": "measured",
-      "method": "pip download --only-binary=:all: into an empty directory; sum of file sizes",
-      "measured_at": "2026-10-26T14:25:10.281Z",
-      "host": "ubuntu:24.04 (linux/arm64, native) on GitHub-hosted ubuntu-24.04-arm",
-      "conditions": {
-        "files": 67
-      },
-      "cadence": "weekly",
-      "note": "includes this checkout's locally built wheel(s)"
-    },
-    {
-      "id": "linux.ubuntu-24.04.aarch64.install.krypton-app.packages",
-      "label": "krypton-app packages",
-      "value": 67,
-      "unit": "count",
-      "status": "measured",
-      "method": "uv venv -p 3.12; UV_CACHE_DIR=<empty> uv pip install krypton-app (this checkout's wheels)",
-      "measured_at": "2026-10-26T14:25:05.487Z",
-      "host": "ubuntu:24.04 (linux/arm64, native) on GitHub-hosted ubuntu-24.04-arm",
-      "conditions": {
-        "python": "3.12",
-        "cache": "empty"
-      },
-      "cadence": "weekly"
-    },
-    {
-      "id": "linux.ubuntu-24.04.aarch64.install.krypton-app.uv_cache_bytes",
-      "label": "krypton-app uv cache",
-      "value": 468779008,
-      "unit": "bytes",
-      "status": "measured",
-      "method": "du -sk after the install above",
-      "measured_at": "2026-10-26T14:25:05.595Z",
-      "host": "ubuntu:24.04 (linux/arm64, native) on GitHub-hosted ubuntu-24.04-arm",
-      "conditions": {
-        "python": "3.12",
-        "cache": "empty"
-      },
-      "cadence": "weekly"
-    },
-    {
-      "id": "linux.ubuntu-24.04.aarch64.install.krypton-app.venv_bytes",
-      "label": "krypton-app installed size",
-      "value": 446636032,
-      "unit": "bytes",
-      "status": "measured",
-      "method": "du -sk after the install above",
-      "measured_at": "2026-10-26T14:25:05.546Z",
-      "host": "ubuntu:24.04 (linux/arm64, native) on GitHub-hosted ubuntu-24.04-arm",
-      "conditions": {
-        "python": "3.12",
-        "cache": "empty"
       },
       "cadence": "weekly"
     },
@@ -4980,22 +4529,21 @@
       "cadence": "weekly",
       "formula": "the recommended need rounded up to the next 10 GB",
       "inputs": {
-        "linux.ubuntu-24.04.x86_64.disk.recommended_need_gb": 47.2
+        "linux.ubuntu-24.04.x86_64.disk.recommended_need_gb": 46.8
       }
     },
     {
       "id": "linux.ubuntu-24.04.x86_64.disk.recommended_need_gb",
       "label": "Ubuntu 24.04 LTS (x86_64): free disk recommended",
-      "value": 47.2,
+      "value": 46.8,
       "unit": "GB",
       "status": "derived",
       "method": "derived",
       "measured_at": "2026-10-26T17:15:50.611Z",
       "cadence": "weekly",
-      "formula": "minimum need + krypton-app venv + optional models + dev venv + further worktrees + room to re-pull the model",
+      "formula": "minimum need + optional models + dev venv + further worktrees + room to re-pull the model",
       "inputs": {
         "linux.ubuntu-24.04.x86_64.disk.minimum_need_gb": 19.4,
-        "linux.ubuntu-24.04.x86_64.install.krypton-app.venv_bytes": 443539456,
         "model.qwen3:14b.download_bytes": 9276198565,
         "disk.dev_venv_bytes": 834072576,
         "assumption.recommended_worktrees": 50,
@@ -5093,81 +4641,6 @@
         "python": "3.12",
         "cache": "empty",
         "manylinux_wheels": 13
-      },
-      "cadence": "weekly"
-    },
-    {
-      "id": "linux.ubuntu-24.04.x86_64.install.krypton-app.cold_s",
-      "label": "krypton-app cold install",
-      "value": 1.8,
-      "unit": "s",
-      "status": "measured",
-      "method": "uv venv -p 3.12; UV_CACHE_DIR=<empty> uv pip install krypton-app (this checkout's wheels)",
-      "measured_at": "2026-10-26T14:25:20.663Z",
-      "host": "ubuntu:24.04 (linux/amd64, native) on GitHub-hosted ubuntu-24.04",
-      "conditions": {
-        "python": "3.12",
-        "cache": "empty"
-      },
-      "cadence": "weekly"
-    },
-    {
-      "id": "linux.ubuntu-24.04.x86_64.install.krypton-app.download_bytes",
-      "label": "krypton-app download",
-      "value": 163525690,
-      "unit": "bytes",
-      "status": "measured",
-      "method": "pip download --only-binary=:all: into an empty directory; sum of file sizes",
-      "measured_at": "2026-10-26T14:25:25.622Z",
-      "host": "ubuntu:24.04 (linux/amd64, native) on GitHub-hosted ubuntu-24.04",
-      "conditions": {
-        "files": 67
-      },
-      "cadence": "weekly",
-      "note": "includes this checkout's locally built wheel(s)"
-    },
-    {
-      "id": "linux.ubuntu-24.04.x86_64.install.krypton-app.packages",
-      "label": "krypton-app packages",
-      "value": 67,
-      "unit": "count",
-      "status": "measured",
-      "method": "uv venv -p 3.12; UV_CACHE_DIR=<empty> uv pip install krypton-app (this checkout's wheels)",
-      "measured_at": "2026-10-26T14:25:20.663Z",
-      "host": "ubuntu:24.04 (linux/amd64, native) on GitHub-hosted ubuntu-24.04",
-      "conditions": {
-        "python": "3.12",
-        "cache": "empty"
-      },
-      "cadence": "weekly"
-    },
-    {
-      "id": "linux.ubuntu-24.04.x86_64.install.krypton-app.uv_cache_bytes",
-      "label": "krypton-app uv cache",
-      "value": 465690624,
-      "unit": "bytes",
-      "status": "measured",
-      "method": "du -sk after the install above",
-      "measured_at": "2026-10-26T14:25:20.888Z",
-      "host": "ubuntu:24.04 (linux/amd64, native) on GitHub-hosted ubuntu-24.04",
-      "conditions": {
-        "python": "3.12",
-        "cache": "empty"
-      },
-      "cadence": "weekly"
-    },
-    {
-      "id": "linux.ubuntu-24.04.x86_64.install.krypton-app.venv_bytes",
-      "label": "krypton-app installed size",
-      "value": 443539456,
-      "unit": "bytes",
-      "status": "measured",
-      "method": "du -sk after the install above",
-      "measured_at": "2026-10-26T14:25:20.786Z",
-      "host": "ubuntu:24.04 (linux/amd64, native) on GitHub-hosted ubuntu-24.04",
-      "conditions": {
-        "python": "3.12",
-        "cache": "empty"
       },
       "cadence": "weekly"
     },
@@ -5547,22 +5020,21 @@
       "cadence": "weekly",
       "formula": "the recommended need rounded up to the next 10 GB",
       "inputs": {
-        "linux.ubuntu-26.04.aarch64.disk.recommended_need_gb": 46.9
+        "linux.ubuntu-26.04.aarch64.disk.recommended_need_gb": 46.5
       }
     },
     {
       "id": "linux.ubuntu-26.04.aarch64.disk.recommended_need_gb",
       "label": "Ubuntu 26.04 LTS (aarch64): free disk recommended",
-      "value": 46.9,
+      "value": 46.5,
       "unit": "GB",
       "status": "derived",
       "method": "derived",
       "measured_at": "2026-10-26T17:15:50.611Z",
       "cadence": "weekly",
-      "formula": "minimum need + krypton-app venv + optional models + dev venv + further worktrees + room to re-pull the model",
+      "formula": "minimum need + optional models + dev venv + further worktrees + room to re-pull the model",
       "inputs": {
         "linux.ubuntu-26.04.aarch64.disk.minimum_need_gb": 19.1,
-        "linux.ubuntu-26.04.aarch64.install.krypton-app.venv_bytes": 446636032,
         "model.qwen3:14b.download_bytes": 9276198565,
         "disk.dev_venv_bytes": 834072576,
         "assumption.recommended_worktrees": 50,
@@ -5660,81 +5132,6 @@
         "python": "3.12",
         "cache": "empty",
         "manylinux_wheels": 13
-      },
-      "cadence": "weekly"
-    },
-    {
-      "id": "linux.ubuntu-26.04.aarch64.install.krypton-app.cold_s",
-      "label": "krypton-app cold install",
-      "value": 1.6,
-      "unit": "s",
-      "status": "measured",
-      "method": "uv venv -p 3.12; UV_CACHE_DIR=<empty> uv pip install krypton-app (this checkout's wheels)",
-      "measured_at": "2026-10-26T14:25:03.687Z",
-      "host": "ubuntu:26.04 (linux/arm64, native) on GitHub-hosted ubuntu-24.04-arm",
-      "conditions": {
-        "python": "3.12",
-        "cache": "empty"
-      },
-      "cadence": "weekly"
-    },
-    {
-      "id": "linux.ubuntu-26.04.aarch64.install.krypton-app.download_bytes",
-      "label": "krypton-app download",
-      "value": 162790782,
-      "unit": "bytes",
-      "status": "measured",
-      "method": "pip download --only-binary=:all: into an empty directory; sum of file sizes",
-      "measured_at": "2026-10-26T14:25:07.603Z",
-      "host": "ubuntu:26.04 (linux/arm64, native) on GitHub-hosted ubuntu-24.04-arm",
-      "conditions": {
-        "files": 67
-      },
-      "cadence": "weekly",
-      "note": "includes this checkout's locally built wheel(s)"
-    },
-    {
-      "id": "linux.ubuntu-26.04.aarch64.install.krypton-app.packages",
-      "label": "krypton-app packages",
-      "value": 67,
-      "unit": "count",
-      "status": "measured",
-      "method": "uv venv -p 3.12; UV_CACHE_DIR=<empty> uv pip install krypton-app (this checkout's wheels)",
-      "measured_at": "2026-10-26T14:25:03.687Z",
-      "host": "ubuntu:26.04 (linux/arm64, native) on GitHub-hosted ubuntu-24.04-arm",
-      "conditions": {
-        "python": "3.12",
-        "cache": "empty"
-      },
-      "cadence": "weekly"
-    },
-    {
-      "id": "linux.ubuntu-26.04.aarch64.install.krypton-app.uv_cache_bytes",
-      "label": "krypton-app uv cache",
-      "value": 468783104,
-      "unit": "bytes",
-      "status": "measured",
-      "method": "du -sk after the install above",
-      "measured_at": "2026-10-26T14:25:03.814Z",
-      "host": "ubuntu:26.04 (linux/arm64, native) on GitHub-hosted ubuntu-24.04-arm",
-      "conditions": {
-        "python": "3.12",
-        "cache": "empty"
-      },
-      "cadence": "weekly"
-    },
-    {
-      "id": "linux.ubuntu-26.04.aarch64.install.krypton-app.venv_bytes",
-      "label": "krypton-app installed size",
-      "value": 446636032,
-      "unit": "bytes",
-      "status": "measured",
-      "method": "du -sk after the install above",
-      "measured_at": "2026-10-26T14:25:03.756Z",
-      "host": "ubuntu:26.04 (linux/arm64, native) on GitHub-hosted ubuntu-24.04-arm",
-      "conditions": {
-        "python": "3.12",
-        "cache": "empty"
       },
       "cadence": "weekly"
     },
@@ -6134,22 +5531,21 @@
       "cadence": "weekly",
       "formula": "the recommended need rounded up to the next 10 GB",
       "inputs": {
-        "linux.ubuntu-26.04.x86_64.disk.recommended_need_gb": 47.1
+        "linux.ubuntu-26.04.x86_64.disk.recommended_need_gb": 46.7
       }
     },
     {
       "id": "linux.ubuntu-26.04.x86_64.disk.recommended_need_gb",
       "label": "Ubuntu 26.04 LTS (x86_64): free disk recommended",
-      "value": 47.1,
+      "value": 46.7,
       "unit": "GB",
       "status": "derived",
       "method": "derived",
       "measured_at": "2026-10-26T17:15:50.611Z",
       "cadence": "weekly",
-      "formula": "minimum need + krypton-app venv + optional models + dev venv + further worktrees + room to re-pull the model",
+      "formula": "minimum need + optional models + dev venv + further worktrees + room to re-pull the model",
       "inputs": {
         "linux.ubuntu-26.04.x86_64.disk.minimum_need_gb": 19.3,
-        "linux.ubuntu-26.04.x86_64.install.krypton-app.venv_bytes": 443543552,
         "model.qwen3:14b.download_bytes": 9276198565,
         "disk.dev_venv_bytes": 834072576,
         "assumption.recommended_worktrees": 50,
@@ -6247,81 +5643,6 @@
         "python": "3.12",
         "cache": "empty",
         "manylinux_wheels": 13
-      },
-      "cadence": "weekly"
-    },
-    {
-      "id": "linux.ubuntu-26.04.x86_64.install.krypton-app.cold_s",
-      "label": "krypton-app cold install",
-      "value": 2.1,
-      "unit": "s",
-      "status": "measured",
-      "method": "uv venv -p 3.12; UV_CACHE_DIR=<empty> uv pip install krypton-app (this checkout's wheels)",
-      "measured_at": "2026-10-26T14:25:12.122Z",
-      "host": "ubuntu:26.04 (linux/amd64, native) on GitHub-hosted ubuntu-24.04",
-      "conditions": {
-        "python": "3.12",
-        "cache": "empty"
-      },
-      "cadence": "weekly"
-    },
-    {
-      "id": "linux.ubuntu-26.04.x86_64.install.krypton-app.download_bytes",
-      "label": "krypton-app download",
-      "value": 163525690,
-      "unit": "bytes",
-      "status": "measured",
-      "method": "pip download --only-binary=:all: into an empty directory; sum of file sizes",
-      "measured_at": "2026-10-26T14:25:16.797Z",
-      "host": "ubuntu:26.04 (linux/amd64, native) on GitHub-hosted ubuntu-24.04",
-      "conditions": {
-        "files": 67
-      },
-      "cadence": "weekly",
-      "note": "includes this checkout's locally built wheel(s)"
-    },
-    {
-      "id": "linux.ubuntu-26.04.x86_64.install.krypton-app.packages",
-      "label": "krypton-app packages",
-      "value": 67,
-      "unit": "count",
-      "status": "measured",
-      "method": "uv venv -p 3.12; UV_CACHE_DIR=<empty> uv pip install krypton-app (this checkout's wheels)",
-      "measured_at": "2026-10-26T14:25:12.122Z",
-      "host": "ubuntu:26.04 (linux/amd64, native) on GitHub-hosted ubuntu-24.04",
-      "conditions": {
-        "python": "3.12",
-        "cache": "empty"
-      },
-      "cadence": "weekly"
-    },
-    {
-      "id": "linux.ubuntu-26.04.x86_64.install.krypton-app.uv_cache_bytes",
-      "label": "krypton-app uv cache",
-      "value": 465690624,
-      "unit": "bytes",
-      "status": "measured",
-      "method": "du -sk after the install above",
-      "measured_at": "2026-10-26T14:25:12.363Z",
-      "host": "ubuntu:26.04 (linux/amd64, native) on GitHub-hosted ubuntu-24.04",
-      "conditions": {
-        "python": "3.12",
-        "cache": "empty"
-      },
-      "cadence": "weekly"
-    },
-    {
-      "id": "linux.ubuntu-26.04.x86_64.install.krypton-app.venv_bytes",
-      "label": "krypton-app installed size",
-      "value": 443543552,
-      "unit": "bytes",
-      "status": "measured",
-      "method": "du -sk after the install above",
-      "measured_at": "2026-10-26T14:25:12.241Z",
-      "host": "ubuntu:26.04 (linux/amd64, native) on GitHub-hosted ubuntu-24.04",
-      "conditions": {
-        "python": "3.12",
-        "cache": "empty"
       },
       "cadence": "weekly"
     },
@@ -6888,28 +6209,6 @@
       "status": "measured",
       "method": "/usr/bin/time -v (peak RSS of the largest process in the tree)",
       "measured_at": "2026-10-26T14:26:53.274Z",
-      "host": "GitHub-hosted ubuntu-24.04-arm",
-      "cadence": "weekly"
-    },
-    {
-      "id": "process.krypton.idle_rss_mib",
-      "label": "krypton --no-browser (launcher + hub) idle RSS",
-      "value": 126.9,
-      "unit": "MiB",
-      "status": "measured",
-      "method": "start, poll /health/live, then sum RSS over the process tree once a second for 20 s idle",
-      "measured_at": "2026-10-26T14:27:40.051Z",
-      "host": "GitHub-hosted ubuntu-24.04-arm",
-      "cadence": "weekly"
-    },
-    {
-      "id": "process.krypton.startup_s",
-      "label": "krypton --no-browser (launcher + hub) start-up",
-      "value": 3.55,
-      "unit": "s",
-      "status": "measured",
-      "method": "start, poll /health/live, then sum RSS over the process tree once a second for 20 s idle",
-      "measured_at": "2026-10-26T14:27:40.051Z",
       "host": "GitHub-hosted ubuntu-24.04-arm",
       "cadence": "weekly"
     },

@@ -4,7 +4,7 @@
 The cap is the project's pre-1.0 rule. The release derivation honours it (a breaking change
 bumps the minor), and this test holds every *declared* number to it: each version in
 `[version] files`, plus every package and client the repository versions on its own: the
-four runners, vibey-gh, vibey-bootstrap, vibey-skills, krypton-app, the VS Code extension,
+four runners, vibey-gh, vibey-bootstrap, vibey-skills, the VS Code extension,
 the krypton mobile and web app, and `@vibey/core`, in the manifest, the
 module constant or the lock entry that carries each one. A file above the cap must be
 recorded in `EXEMPT` with a reason of at least `MIN_REASON` characters; an exemption whose
@@ -28,13 +28,8 @@ MIN_REASON = 20
 # the lock entries named `packages/vibey-core`), for the lock entries a package-lock.json keeps
 # beside the manifest.
 EXTRA_FILES = (
-    "clients/krypton-app/pyproject.toml",
     "clients/vscode/package.json",
     "packages/vibey-core/package.json",
-    "clients/app/package.json",
-    "clients/app/package-lock.json#version",
-    "clients/app/package-lock.json#packages>>version",
-    "clients/app/app.config.ts",
     "package-lock.json#packages>packages/vibey-core>version",
     "package-lock.json#packages>clients/vscode>version",
     "src/vibey_runners/claude/pyproject.toml",
@@ -156,10 +151,6 @@ def test_the_vscode_extension_pins_the_core_it_ships_with() -> None:
         (
             "src/vibey_tools/bootstrap/pyproject.toml",
             "src/vibey_tools/bootstrap/vibey_bootstrap/__init__.py",
-        ),
-        (
-            "clients/app/package.json",
-            "clients/app/app.config.ts",
         ),
         # The runners assert this themselves in their own suites (codexloop's
         # tests/test_packaging.py), but those run only in the tenant CI jobs, after a merge;

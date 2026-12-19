@@ -74,8 +74,8 @@ def suites() -> list[tuple[PurePosixPath, list[PurePosixPath], tuple[str, ...]]]
     projects = [ROOT]
     for pattern in root_config["tool"]["uv"]["workspace"]["members"]:
         projects += sorted(p for p in ROOT.glob(pattern) if (p / "pyproject.toml").is_file())
-    # The Python clients outside the workspace (clients/krypton-app, ADR-0069) run their own
-    # suite from their own workflow (krypton-app.yml), so they are suites too.
+    # A Python client outside the workspace that carries its own pyproject runs its own suite, so
+    # it is a suite too (none is left since the krypton apps were retired, ADR-0108).
     projects += sorted(p for p in ROOT.glob("clients/*") if (p / "pyproject.toml").is_file())
     out = []
     for project in projects:

@@ -42,11 +42,6 @@ name = "npm advisories (repository root workspace)"
 argv = ["npm", "audit", "fix", "--package-lock-only", "--ignore-scripts"]
 
 [[self_healer.repair]]
-name = "npm advisories (krypton app)"
-cwd = "clients/app"
-argv = ["npm", "audit", "fix", "--package-lock-only", "--ignore-scripts"]
-
-[[self_healer.repair]]
 name = "Python advisories"
 argv = ["python", "scripts/self_healer.py", "lock-advisories"]
 
@@ -55,7 +50,6 @@ argv = ["python", "scripts/self_healer.py", "lock-advisories"]
 [self_healer.guard]
 allowed_paths = [
   '^package-lock\.json$',
-  '^clients/app/package-lock\.json$',
   '^uv\.lock$',
 ]
 

@@ -73,13 +73,3 @@ source = "clients/vscode/webview/panel.ts"
 module = "script"
 targets = ["clients/vscode/media/panel.js"]
 
-# The krypton app's Babel and Metro configuration, which Expo reads as `.js`.
-[[artifact]]
-source = "clients/app/tooling/babel.config.ts"
-module = "commonjs"
-targets = ["clients/app/babel.config.js"]
-
-[[artifact]]
-source = "clients/app/tooling/metro.config.ts"
-module = "commonjs"
-targets = ["clients/app/metro.config.js"]

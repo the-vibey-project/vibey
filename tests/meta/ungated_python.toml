@@ -106,10 +106,6 @@ prefix = "tests/test_bootstrap_telemetry_caps.py"
 reason = "A top-level file of the repository's own suite: ruff-checked, not type-checked (`mypy --strict` covers `src/vibey`)."
 
 [[ungated]]
-prefix = "clients/krypton-app/"
-reason = "The krypton desktop launcher package and its tests: it has its own pyproject, its own [tool.ruff] and its own CI job (`krypton-app`, which runs ruff and `mypy src`); the root static gates do not reach it."
-
-[[ungated]]
 prefix = "research/model-quality/"
 reason = "The model-quality study's task corpus (hidden tests and reference solutions): data for the study harness, outside the ruff include and every mypy tree; not product code."
 

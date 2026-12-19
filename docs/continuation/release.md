@@ -21,7 +21,7 @@ below still holds and changes nothing.
 - **Mode when GitHub runs it weekly:** drill — verifies and reports; changes nothing.
 - **What it is for:** Derive the version, promote develop to main, and verify every channel and every asset.
 - **Decision records:** 108, the newest 0108 — ACP is the primary interface; the three krypton clients are retired.
-- **Lanes it keeps usable:** [Promote](https://github.com/the-vibey-project/vibey/actions/workflows/promote-to-main.yml), [Release](https://github.com/the-vibey-project/vibey/actions/workflows/vibey-engine.yml), [krypton-app](https://github.com/the-vibey-project/vibey/actions/workflows/krypton-app.yml), [GitHub Release](https://github.com/the-vibey-project/vibey/actions/workflows/github-release.yml), [Release binaries](https://github.com/the-vibey-project/vibey/actions/workflows/release-binaries.yml), [Release surfaces](https://github.com/the-vibey-project/vibey/actions/workflows/release-surfaces.yml), [Open VSX](https://github.com/the-vibey-project/vibey/actions/workflows/openvsx.yml).
+- **Lanes it keeps usable:** [Promote](https://github.com/the-vibey-project/vibey/actions/workflows/promote-to-main.yml), [Release](https://github.com/the-vibey-project/vibey/actions/workflows/vibey-engine.yml), [GitHub Release](https://github.com/the-vibey-project/vibey/actions/workflows/github-release.yml), [Release binaries](https://github.com/the-vibey-project/vibey/actions/workflows/release-binaries.yml), [Release surfaces](https://github.com/the-vibey-project/vibey/actions/workflows/release-surfaces.yml), [Open VSX](https://github.com/the-vibey-project/vibey/actions/workflows/openvsx.yml).
 - **Agent skills it relies on:** `.claude/skills/vibey-releasing/SKILL.md`.
 <!-- END GENERATED continuation:state -->
 
@@ -46,11 +46,8 @@ The version is derived, never chosen.
    `gh workflow run promote-to-main.yml --ref develop -f dry_run=false` opens the
    `chore(release): X` pull request into main; a person merges it (rebase only).
 4. After the merge, verify everything, by evidence:
-   - PyPI: `pip install vibey-engine==X` in a fresh venv; `vibey --version` prints two lines,
-     `vibey-engine X` and then krypton-app's version (`krypton-app not installed` until it
-     is), and every console script in pyproject.toml [project.scripts] is on PATH. Then
-     `pip install krypton-app==X` in the same venv; `vibey --version` now prints
-     `krypton-app X` too.
+   - PyPI: `pip install vibey-engine==X` in a fresh venv; `vibey --version` prints one line,
+     `vibey-engine X`, and every console script in pyproject.toml [project.scripts] is on PATH.
    - The GitHub Release vibey-vX: every declared file is attached (docs/guides/downloads.md),
      every file matches SHA256SUMS (`shasum -a 256 -c SHA256SUMS`), and every file verifies
      with `gh attestation verify <file> --repo the-vibey-project/vibey`.
