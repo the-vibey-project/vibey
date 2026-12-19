@@ -193,7 +193,12 @@ domain → application → infrastructure → cli, tui
 Dependencies point inward only, enforced by `import-linter` in CI. Four of the
 five layers carry a **100% branch coverage floor** enforced in CI as separate
 gates: `domain/`, `application/`, `infrastructure/`, `cli/` each fail the build
-under 100%. `tui/` is outside the floor, a recorded exemption. ADR-0023.
+under 100%. `tui/` is outside the floor, a recorded exemption. The floors are
+held at the full tier (a push to `develop` or `main`, the nightly, a dispatch, and
+any pull request the affected-tests selection cannot narrow); a push and a
+narrowed pull request into `develop` run the tests the change can affect and fail
+on any changed line or branch nothing covers (`vibey-gh cover-changed`, which an
+agent runs after editing a file under `src/vibey/`). ADR-0023, amended 2026-12-19.
 
 **Workspace tenants.** The map above covers `src/vibey` only. The repository is a
 uv workspace (`[tool.uv.workspace] members = ["src/vibey_runners/*",
@@ -315,8 +320,16 @@ uv run mypy --strict src/vibey
 uv run python scripts/static_gates.py
 uv run lint-imports
 
+# What `git push` runs (tier T1, scripts/prepush_tier.py): the tests the change can affect, with
+# branch coverage on the changed lines, then lint-imports and mypy where Python changed. Not the
+# four floors, bandit or pip-audit. `VIBEY_PREPUSH_FULL=1 git push` forces the full tier. The
+# affected-tests map it reads is built once with `uv run --extra dev vibey-gh test-impact build`;
+# without one the selection is the full suite. After editing a file under src/vibey/, run
+# `uv run --extra dev vibey-gh cover-changed --files <file>` and cover what it prints.
 # CI job `gates`: the test run, the per-layer 100% gates (Gate 4), bandit and pip-audit
-# (services: postgres:17 and rabbitmq; the broker tests skip without it)
+# (services: postgres:17 and rabbitmq; the broker tests skip without it). A pull request into
+# develop runs the selected tests and `vibey-gh cover-changed` instead of the next five lines when
+# the selection can narrow its change (any doubt runs them); everything else runs them.
 # Single test run with coverage, then per-layer 100% gates
 uv run pytest -q -p no:cacheprovider --cov=vibey --cov-branch --cov-report=
 uv run coverage report --include='src/vibey/domain/*' --fail-under=100

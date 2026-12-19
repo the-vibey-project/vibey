@@ -43,10 +43,12 @@ from vibey_gh.ci_areas import CiAreasCommand
 from vibey_gh.ci_nightly import CiNightly
 from vibey_gh.config import GhConfig, load_config
 from vibey_gh.contributor_setup import ContributorSetup
+from vibey_gh.cover_changed import CoverChangedCommand
 from vibey_gh.fallback_pin import FallbackPinResolver
 from vibey_gh.forge import ForgeKind
 from vibey_gh.gh_retry import GhRetry
 from vibey_gh.gh_transport import GhTransport
+from vibey_gh.impact_command import ImpactCommand
 from vibey_gh.interfaces.contributor_setup_interface import ContributorSetupInterface
 from vibey_gh.interfaces.fallback_pin_resolver_interface import FallbackPinResolverInterface
 from vibey_gh.interfaces.marketplace_renderer_interface import MarketplaceRendererInterface
@@ -3087,6 +3089,18 @@ def main(argv: list[str] | None = None) -> int:
         help="print the full or pull-request rows of one CI matrix job from the declared map",
     )
     CiAreasCommand.declare_matrix(cm).set_defaults(func=CiAreasCommand.dispatch_matrix)
+
+    ti = sub.add_parser(
+        "test-impact",
+        help="the affected-tests map: build it from a coverage run, select the tests a diff affects",
+    )
+    ImpactCommand.declare(ti).set_defaults(func=ImpactCommand.dispatch)
+
+    cc = sub.add_parser(
+        "cover-changed",
+        help="run the tests a diff affects and report its changed lines and branches nothing covers",
+    )
+    CoverChangedCommand.declare(cc).set_defaults(func=CoverChangedCommand.dispatch)
 
     cn = sub.add_parser(
         "ci-nightly",

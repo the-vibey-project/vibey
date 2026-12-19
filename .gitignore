@@ -13,6 +13,12 @@ htmlcov/
 .claudeloop/
 .playwright-mcp/
 .vibey/plans/
+# The affected-tests map is a cache (vibey-gh test-impact build) and the two scratch directories
+# the commands work in; all three are rebuilt on demand.
+.vibey/test-impact.json
+.vibey/test-impact.json.tmp
+.vibey/test-impact-build/
+.vibey/cover-changed/
 .agyloop/
 .codexloop/
 .cursorloop/

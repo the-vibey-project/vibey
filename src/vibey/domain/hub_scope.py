@@ -17,6 +17,7 @@ that is asked for one refuses it by the same list the tests read.
 Pure: no I/O, no clock.
 """
 
+from collections.abc import Sequence
 from enum import StrEnum
 from typing import Final
 
@@ -194,7 +195,8 @@ SPEND_GATE_KINDS: Final[frozenset[str]] = frozenset(
 """Gate kinds whose answer decides whether money is spent -- resuming past a cap, or a
 deployment stage that provisions cloud resources: answering one needs `spend`, and
 `answer` alone is not enough. The REVIEW phase's opt-in to deployment is a generic
-`choice` gate and cannot be told apart by kind; ADR-0067 records that gap."""
+`choice` gate and cannot be told apart by kind; `HubScopePolicy.action_for_gate` tells it apart
+by its options (`DEPLOYMENT_OPT_IN_OPTIONS`, below), closing the gap ADR-0067 recorded."""
 
 DEPLOYMENT_OPT_IN_PROMPT: Final = "Review accepted. Deploy to target infrastructure?"
 DEPLOYMENT_OPT_IN_OPTIONS: Final[tuple[str, str]] = ("local_only", "deploy")
@@ -214,10 +216,12 @@ class HubScopePolicy:
         """True only when `granted` holds the scope `action` needs."""
         return REQUIRED_SCOPE[action] in granted
 
-    def action_for_gate(self, kind: str) -> HubAction:
+    def action_for_gate(self, kind: str, options: Sequence[str] = ()) -> HubAction:
         """The action answering a gate of `kind` is: a spending one for the kinds in
-        `SPEND_GATE_KINDS`, a plain answer for every other."""
-        return HubAction.ANSWER_SPEND_GATE if kind in SPEND_GATE_KINDS else HubAction.ANSWER_GATE
+        `SPEND_GATE_KINDS` and for the deployment opt-in, which a generic `choice` gate
+        carries and only its `options` give away; a plain answer for every other."""
+        spends = kind in SPEND_GATE_KINDS or set(options) == set(DEPLOYMENT_OPT_IN_OPTIONS)
+        return HubAction.ANSWER_SPEND_GATE if spends else HubAction.ANSWER_GATE
 
     def reserved(self, capability: str) -> bool:
         """True when `capability` is one the hub never offers (`NEVER_FROM_THE_HUB`)."""
