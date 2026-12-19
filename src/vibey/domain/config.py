@@ -38,6 +38,7 @@ from vibey.domain.research_gap import (
     ResearchOnUnavailable,
 )
 from vibey.domain.slicing import DEFAULT_MAX_CHILDREN
+from vibey.domain.vm_template import VmTemplateReference
 
 VALID_ISOLATION_LEVELS = ("worktree", "container", "vm")
 VALID_EFFORTS = ("trivial", "low", "standard", "high", "max")
@@ -108,6 +109,13 @@ class IsolationConfig:
     egress: tuple[str, ...] = ()
     image: str = ""
     gate_image: str = ""
+    vm_template: str = ""
+    """The Lima template (a built-in name or a local YAML path) a `vm` job's VM boots from."""
+    vm_cpus: int = 2
+    vm_memory_gib: int = 4
+    vm_disk_gib: int = 20
+    vm_limactl: str = "limactl"
+    """The Lima command line (a name on PATH or an absolute path). Declared, never searched for."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -1040,12 +1048,34 @@ def _parse_isolation(data: dict[str, Any]) -> IsolationConfig:
                 ImageReference.check(value.strip())
             except ValueError as error:
                 raise ConfigError(f"isolation.{key}", str(error)) from error
+    vm_template = _optional(table, "vm_template", "isolation.vm_template", str, "").strip()
+    if level == "vm":
+        # No default template for the same reason as no default image: the guest's tools are
+        # the project's call, and Lima never fetches one the operator did not name.
+        if not vm_template:
+            raise ConfigError("isolation.vm_template", "is required when isolation.level is vm")
+        try:
+            VmTemplateReference.check(vm_template)
+        except ValueError as error:
+            raise ConfigError("isolation.vm_template", str(error)) from error
+    vm_limactl = _optional(table, "vm_limactl", "isolation.vm_limactl", str, "limactl").strip()
+    if not vm_limactl or vm_limactl.startswith("-") or "\x00" in vm_limactl:
+        raise ConfigError("isolation.vm_limactl", "must be a command name or path, not an option")
+    sizes = {}
+    for key, default in (("vm_cpus", 2), ("vm_memory_gib", 4), ("vm_disk_gib", 20)):
+        size = _optional(table, key, f"isolation.{key}", int, default)
+        if isinstance(size, bool) or size < 1:
+            raise ConfigError(f"isolation.{key}", "must be a whole number of at least 1")
+        sizes[key] = size
     return IsolationConfig(
         level=level,
         allow_push=_optional(table, "allow_push", "isolation.allow_push", bool, False),
         egress=tuple(egress),
         image=image.strip(),
         gate_image=gate_image.strip(),
+        vm_template=vm_template,
+        vm_limactl=vm_limactl,
+        **sizes,
     )
 
 
