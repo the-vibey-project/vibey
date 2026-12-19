@@ -16,7 +16,7 @@ from vibey.application.dto import StopSummary
 from vibey.application.engine_health_service import EngineHealthService
 from vibey.application.engine_selector import EngineSelector
 from vibey.application.rotation_handoff import RotationHandoffService
-from vibey.application.wind_down import WindDownOrchestrator, _budget_from_events
+from vibey.application.wind_down import WindDownOrchestrator, budget_from_events
 from vibey.application.worker import Park, Success
 from vibey.domain.effort import Effort
 from vibey.domain.engine import EngineId
@@ -344,7 +344,7 @@ def test_budget_from_events_ignores_non_numeric_payloads() -> None:
     events = _ledger_events(project_id, question_text="q") + (
         _event(project_id, 7, EventKind.BUDGET_SPENT, {"dollars": "bad", "turns": "bad"}),
     )
-    budget = _budget_from_events(events)
+    budget = budget_from_events(events)
     assert budget.dollars_spent == 0.25
     assert budget.turns_spent == 3
     assert budget.max_turns is None

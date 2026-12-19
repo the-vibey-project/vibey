@@ -65,7 +65,9 @@ LedgerWriter = Callable[[Sequence[LedgerEvent], Path], LedgerRef]
 infrastructure's ``write_full_ledger`` satisfies this shape."""
 
 
-def _budget_from_events(events: Sequence[LedgerEvent]) -> BudgetSnapshot:
+# Module-level rather than a class (ADR-0016): a pure fold over events with no state, shared by
+# the wind-down and the engine failover, whose gates must both agree with the ledger's sums.
+def budget_from_events(events: Sequence[LedgerEvent]) -> BudgetSnapshot:
     """R8 (budget carry) requires the envelope's snapshot to equal the
     ledger's own BUDGET_SPENT sums, so derive it from the same events the
     gate will check rather than trusting any separate counter."""
@@ -150,7 +152,7 @@ class WindDownOrchestrator:
                     ),
                 )
             )
-        budget = _budget_from_events(events)
+        budget = budget_from_events(events)
         ref = self._write_ledger(events, worktree_path / ".vibey" / "handoff" / "ledger.jsonl")
 
         producer = DeterministicBriefProducer(

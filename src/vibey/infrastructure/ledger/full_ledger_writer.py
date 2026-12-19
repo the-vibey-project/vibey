@@ -13,7 +13,7 @@ from typing import Final
 
 from vibey.domain.handoff import LedgerRef
 from vibey.domain.interfaces.ledger_record_interface import LedgerRecordCodecInterface
-from vibey.domain.ledger import LedgerEvent, digest_range
+from vibey.domain.ledger import LedgerEvent
 from vibey.domain.ledger_record import LEDGER_RECORDS, InvalidLedgerRecord
 from vibey.infrastructure.ledger.interfaces.full_ledger_writer_interface import (
     LedgerLinesInterface,
@@ -65,16 +65,7 @@ def write_full_ledger(
         for event in ordered:
             f.write(LEDGER_LINES.encode(event) + "\n")
 
-    if not ordered:
-        return LedgerRef(uri=uri, from_seq=0, to_seq=0, event_count=0, digest=digest_range(()))
-
-    return LedgerRef(
-        uri=uri,
-        from_seq=ordered[0].seq,
-        to_seq=ordered[-1].seq,
-        event_count=len(ordered),
-        digest=digest_range(ordered),
-    )
+    return LedgerRef.covering(ordered, uri=uri)
 
 
 def read_full_ledger_line_count(path: Path) -> int:
