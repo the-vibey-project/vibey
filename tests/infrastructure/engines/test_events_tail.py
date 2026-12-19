@@ -2,6 +2,7 @@
 """EventsTail reads an append-only JSONL file by byte offset, never losing a partial line."""
 
 from pathlib import Path
+from typing import BinaryIO
 
 from vibey.infrastructure.engines.events_tail import EventsTail
 
@@ -59,3 +60,19 @@ def test_blank_lines_are_returned_as_empty_strings(tmp_path: Path) -> None:
     tail = EventsTail(path)
     _append(path, b"a\n\nb\n")
     assert tail.read_new() == ["a", "", "b"]
+
+
+def test_an_opener_is_how_the_file_is_opened_and_none_means_not_there_yet(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "events.jsonl"
+    path.write_bytes(b"one\n")
+    present = {"now": False}
+
+    def opener() -> BinaryIO | None:
+        return path.open("rb") if present["now"] else None
+
+    tail = EventsTail(path, opener=opener)
+    assert tail.read_new() == []
+    present["now"] = True
+    assert tail.read_new() == ["one"]

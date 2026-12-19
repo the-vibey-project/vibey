@@ -99,7 +99,7 @@ async def test_ensure_is_idempotent_and_stop_forgets_the_endpoint(tmp_path: Path
     assert await gate.ensure() is first
     assert len(docker.calls) == count
     await gate.stop()
-    assert docker.calls[-1][:3] == ["docker", "rm", "-f"]
+    assert docker.calls[-1][:3] == ["docker", "network", "rm"]
     await gate.ensure()
     assert len(docker.calls) > count + 1
 
@@ -168,14 +168,12 @@ def test_container_isolation_builds_a_launcher_from_the_record() -> None:
     assert isinstance(isolation._launcher, EngineLauncherInterface)
 
 
-def test_networks_are_per_policy_and_gates_per_worker(tmp_path: Path) -> None:
+def test_identical_policies_get_distinct_networks_and_gates(tmp_path: Path) -> None:
     a, b = _gate(FakeDocker(), tmp_path, "a.com"), _gate(FakeDocker(), tmp_path, "b.com")
     assert a._network != b._network
     same = _gate(FakeDocker(), tmp_path, "a.com")
-    assert a._network == same._network, "one internal network per policy"
-    assert a._name != same._name, (
-        "each worker has its own gate, so one exiting removes only its own"
-    )
+    assert a._network != same._network, "identical policies must not share a network"
+    assert a._name != same._name
 
 
 async def test_the_git_path_is_mounted_read_only_over_the_worktree(tmp_path: Path) -> None:
@@ -266,23 +264,35 @@ def test_the_classes_satisfy_their_interfaces(tmp_path: Path) -> None:
     )
 
 
-async def test_a_network_another_worker_created_first_is_used_not_an_error(tmp_path: Path) -> None:
+async def test_two_projects_with_one_policy_cannot_reach_each_other(tmp_path: Path) -> None:
+    """The same allow-list and image, different lifecycles: a run container is on its own
+    project's network only, and that network is not the other project's."""
+    docker = FakeDocker()
+    one = EngineContainerLauncher(_gate(docker, tmp_path, "a.com"), image="j", runner=docker)
+    two = EngineContainerLauncher(_gate(docker, tmp_path, "a.com"), image="j", runner=docker)
+    a = await one.wrap(["e"], run_id="r1", worktree=tmp_path, env={})
+    b = await two.wrap(["e"], run_id="r2", worktree=tmp_path, env={})
+    nets = [next(x for x in argv if x.startswith("--network=")) for argv in (a, b)]
+    assert nets[0] != nets[1]
+
+
+async def test_stop_removes_the_gate_then_its_network(tmp_path: Path) -> None:
+    docker = FakeDocker()
+    gate = _gate(docker, tmp_path)
+    await gate.ensure()
+    docker.calls.clear()
+    await gate.stop()
+    assert [c[1:3] for c in docker.calls] == [["rm", "-f"], ["network", "rm"]]
+    assert docker.calls[1][-1] == gate._network
+
+
+async def test_a_network_that_cannot_be_created_stops_the_gate_from_starting(
+    tmp_path: Path,
+) -> None:
     docker = FakeDocker(exists=False)
-    docker.fail.add("network")  # `network create` loses the race; inspect then says internal
-    original = docker.__call__
-
-    async def racing(argv: list[str]) -> tuple[int, str, str]:
-        if argv[1:3] == ["network", "create"]:
-            return 1, "", "already exists"
-        if argv[1:3] == ["network", "inspect"] and "-f" in argv:
-            return 0, "true", ""
-        return await original(argv) if argv[1] != "network" else (0, "", "")
-
-    gate = EgressGateLifecycle(
-        EgressPolicy(), image="p", runner=racing, gate_dir=tmp_path, sleep=_no_sleep, wait_seconds=2
-    )
-    docker.fail.clear()
-    assert (await gate.ensure()).network == gate._network
+    docker.fail.add("network")
+    with pytest.raises(EgressGateError, match="network"):
+        await _gate(docker, tmp_path).ensure()
 
 
 async def test_podman_is_used_throughout_when_it_is_the_runtime(tmp_path: Path) -> None:
