@@ -567,6 +567,12 @@ is read off the project record, which `vibey new` copies from `[isolation]`, so 
 for projects created after this change; `vm` is schema-valid and has no runtime, and the worker
 refuses to start a project that asks for it.
 
+The host never follows a link inside the worktree at container level: the files it reads from and
+writes into a worktree the session can write (events, meta, stop summary, snapshot, plan, inbox)
+are opened one path component at a time without following symlinks, so a session cannot point
+one at a host path. Each project's worker has its own internal network and gate, so two projects
+with the same allow-list cannot reach each other's run containers.
+
 The runtime is `docker`, or `podman` when that is the only one on `PATH`. On a clean exit or
 Ctrl-C the worker removes every run container it started and its own gate (each worker process
 has its own gate, on an `--internal` network shared by workers with the same allow-list). A

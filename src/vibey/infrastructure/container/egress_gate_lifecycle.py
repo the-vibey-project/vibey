@@ -51,15 +51,17 @@ class EgressGateLifecycle:
         self._policy = policy
         self._image = image
         self._run = runner
-        # Named from the policy and the image: two workers with different allow-lists never
-        # share a network or remove each other's gate; the same policy converges on one.
+        # Named from the policy and the image (to read in `docker ps`) and from a token unique to
+        # this lifecycle. The network is the isolation boundary between projects: every run
+        # container on it can reach every other and the gate, so two projects (or two workers)
+        # that happened to declare the same policy must never share one. `--internal` blocks the
+        # way out, not the way across. One lifecycle is one project's worker, so its jobs share
+        # a segment and nothing else's do; `stop` removes the gate and then the network.
         digest = hashlib.sha256(f"{policy.allow_list}\n{image}".encode()).hexdigest()[:10]
-        # The network is shared by every worker with this policy (it holds only gates and the
-        # jobs behind them); the gate is this lifecycle's own, so one worker exiting removes
-        # its gate and never one another worker's sessions still depend on.
+        token = uuid.uuid4().hex[:8]
         self._runtime = runtime
-        self._network = network or f"vibey-job-egress-{digest}"
-        self._name = name or f"vibey-job-egress-gate-{digest}-{uuid.uuid4().hex[:8]}"
+        self._network = network or f"vibey-job-egress-{digest}-{token}"
+        self._name = name or f"vibey-job-egress-gate-{digest}-{token}"
         self._gate_dir = gate_dir or self._shipped_gate_dir()
         self._wait = wait_seconds
         self._sleep = sleep
@@ -92,12 +94,14 @@ class EgressGateLifecycle:
     async def stop(self) -> None:
         self._endpoint = None
         await self._docker("rm", "-f", self._name, check=False)
+        # Fails while a run container is still on it: `EngineContainerLauncher.close` removes
+        # those first, and a network that outlives a crash is found by its name and removed.
+        await self._docker("network", "rm", self._network, check=False)
 
     async def _network_ready(self) -> None:
         code, _, _ = await self._run([self._runtime, "network", "inspect", self._network])
         if code != 0:
-            # A worker starting at the same moment may have made it; the check below decides.
-            await self._docker("network", "create", "--internal", self._network, check=False)
+            await self._docker("network", "create", "--internal", self._network)
         _, internal, _ = await self._run(
             [self._runtime, "network", "inspect", "-f", "{{.Internal}}", self._network]
         )
