@@ -14,7 +14,6 @@ from qwenloop.application.interfaces.backend_selection_interface import (
 )
 from qwenloop.application.interfaces.class_contracts import AutonomousRunnerInterface
 from qwenloop.application.interfaces.clock_interface import ClockInterface
-from qwenloop.application.interfaces.desktop_notifier_interface import DesktopNotifierInterface
 from qwenloop.application.interfaces.host_platform_interface import HostPlatformInterface
 from qwenloop.application.interfaces.ollama_probe_interface import (
     OllamaModelProbeInterface,
@@ -28,7 +27,6 @@ __all__ = [
     "AutonomousRunnerInterface",
     "BackendSelectorInterface",
     "ClockInterface",
-    "DesktopNotifierInterface",
     "HostPlatformInterface",
     "InferenceServer",
     "OllamaModelProbeInterface",

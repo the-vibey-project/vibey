@@ -61,7 +61,6 @@ from qwenloop.domain.model import (
 )
 from qwenloop.infrastructure.capability_loader import CapabilityLoader, CapabilityRefused
 from qwenloop.infrastructure.clock import SystemClock
-from qwenloop.infrastructure.desktop_notifications import DesktopNotifier
 from qwenloop.infrastructure.dispatch_benchmark import DispatchBenchmark
 from qwenloop.infrastructure.github import (
     list_open_issues,
@@ -199,7 +198,9 @@ def run(
     desktop_notifications: bool = typer.Option(
         True,
         "--desktop-notifications/--no-desktop-notifications",
-        help="Send lifecycle desktop alerts; macOS alerts use the Ping sound.",
+        hidden=True,
+        help="Retired: the OS desktop channel is gone (ADR-0101). Accepted and ignored, so "
+        "an older script or editor integration that still passes it keeps working.",
     ),
     capabilities: Path | None = typer.Option(
         None,
@@ -225,7 +226,6 @@ def run(
             repos=list(repo),
             author=author,
             config=config,
-            desktop_notifications=desktop_notifications,
             max_attempts=max_attempts,
         )
         return
@@ -239,7 +239,6 @@ def run(
         run_id,
         cwd,
         config,
-        desktop_notifications=desktop_notifications,
         capabilities=capabilities,
     )
 
@@ -360,7 +359,6 @@ def _run_single(
     cwd: Path,
     config: QwenConfig,
     *,
-    desktop_notifications: bool,
     capabilities: Path | None = None,
 ) -> None:
     actual_id = run_id or str(uuid.uuid4())
@@ -378,7 +376,6 @@ def _run_single(
                 plan.read_text(encoding="utf-8"),
                 config.max_turns,
                 startup_timeout_seconds=config.startup_timeout_seconds,
-                desktop_notifications=desktop_notifications,
                 tool_limits=config.tools,
                 max_empty_reply_retries=config.max_empty_reply_retries,
                 max_recorded_argument_chars=config.max_recorded_argument_chars,
@@ -423,7 +420,6 @@ async def _run_plan(
     max_turns: int,
     *,
     startup_timeout_seconds: int,
-    desktop_notifications: bool = True,
     tool_limits: ToolLimits | None = None,
     max_empty_reply_retries: int = DEFAULT_MAX_EMPTY_REPLY_RETRIES,
     max_recorded_argument_chars: int = DEFAULT_MAX_RECORDED_ARGUMENT_CHARS,
@@ -484,7 +480,6 @@ async def _run_plan(
             server,
             FileRunStore(cwd),
             tools,
-            DesktopNotifier(enabled=desktop_notifications),
             clock=SystemClock(),
             dispatcher=dispatcher,  # type: ignore[arg-type]
             host=HostPlatform(),
@@ -597,7 +592,6 @@ def _run_storm(
     repos: list[str],
     author: str,
     config: QwenConfig,
-    desktop_notifications: bool,
     max_attempts: int,
 ) -> None:
     """Sweep each target repo one backlog item per bounded qwenloop run."""
@@ -652,7 +646,6 @@ def _run_storm(
                             attempt_plan,
                             config.max_turns,
                             startup_timeout_seconds=config.startup_timeout_seconds,
-                            desktop_notifications=desktop_notifications,
                             tool_limits=config.tools,
                             max_empty_reply_retries=config.max_empty_reply_retries,
                             max_recorded_argument_chars=config.max_recorded_argument_chars,
