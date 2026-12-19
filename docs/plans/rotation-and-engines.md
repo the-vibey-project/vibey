@@ -5,9 +5,11 @@ description: "How vibey chooses the engine for each job: five engines in two tie
 # Engine rotation: how vibey picks which AI does the next job
 
 > [!IMPORTANT]
-> **Bottom Line Up Front (BLUF):** vibey has five engines in two tiers. Local
-> (`gptossloop`, on by default; `qwenloop` and `claudeloop-local`, opt-in) is always tried
-> first; paid (`claudeloop`, `codexloop`) is chosen only when no local engine is eligible.
+> **Bottom Line Up Front (BLUF):** vibey has five engines in two tiers. The default
+> engine is `claudeloop`, the Claude Code CLI (ADR-0107). Local engines (`gptossloop`, the
+> sovereign failover, `qwenloop` and `claudeloop-local`) are opt-in; one that is switched on
+> is tried first, and paid (`claudeloop`, `codexloop`) is chosen when no local engine is
+> eligible.
 > Within a tier, smooth weighted round robin picks the engine, and circuit breakers keep a
 > rate-limited engine out until its window resets and an out-of-credit engine out until a
 > backoff probe. Run `vibey loops` to see the engines, their switches and what each effort
@@ -28,7 +30,7 @@ description: "How vibey chooses the engine for each job: five engines in two tie
 > - There are **five** engine ids over three runner packages (`src/vibey_runners/claude`,
 >   `codex`, `qwen`, plus the shared `common`). Two are paid: `claudeloop` and `codexloop`.
 >   Three are local, **preferred first** (ADR-0015, ADR-0038, ADR-0064): `gptossloop` (the
->   local runner on GPT-OSS 20B, the sovereign default and on unless switched off),
+>   local runner on GPT-OSS 20B, the sovereign failover, opt-in behind its switch),
 >   `qwenloop` (the same runner on a Qwen model, opt-in) and `claudeloop-local` (the
 >   claudeloop binary on a local backend profile, opt-in). gptossloop's model is also the
 >   sovereign DESIGN/DECOMPOSE provider (ADR-0027). `cursorloop` and `agyloop` were retired
@@ -130,7 +132,7 @@ comes from reading their sources under `src/vibey_runners/`, not their docs, and
 | Concern | `claudeloop` | `codexloop` | `gptossloop` / `qwenloop` (one runner) | `claudeloop-local` |
 |---|---|---|---|---|
 | Tier | paid | paid | local | local |
-| Switched on by default | yes | yes | `gptossloop` yes; `qwenloop` no | no |
+| In the default engine set | yes (`DEFAULT_ENGINES`) | no (declared in `[engines] enabled`) | no (opt-in; `gptossloop` is the failover target) | no |
 | Effort vocabulary | `Literal["low","medium","high","xhigh","max"]` | `StrEnum{LOW,MEDIUM,HIGH}`, no `run` flag | none (a `--max-turns` budget; `--preset`/`--effort` are accepted and ignored) | a profile's model tier, chosen by `--preset low/medium/high` (`--effort` is not forwarded on a local profile) |
 | Preset tiers | `low/medium/high` → model aliases | none | none | `low/medium/high` → the profile's `model_low/medium/high` |
 | Model ladder | sonnet → opus → fable | codex models | one model over an OpenAI-compatible endpoint. `gptossloop`: the Heretic v2 build of GPT-OSS 20B, `hf.co/mradermacher/gpt-oss-20b-heretic-v2-GGUF:MXFP4_MOE`, by default (ADR-0099); stock `gpt-oss:20b` is the alternative; `VIBEY_OLLAMA_MODEL` names any tag. `qwenloop`: `qwen3:14b` unless `QWENLOOP_MODEL`. Or the pinned qwen2.5-coder profiles (`[qwenloop] portable_profile` / `nvidia_profile`) | whatever the claudeloop profile names, served by Ollama |
@@ -167,9 +169,9 @@ mapped container and VM to `--safe`).
 
 `gptossloop` and `qwenloop` are one runner under two names (ADR-0064): the
 same verbs, run directory (`.qwenloop/runs/`), done marker and verdict fence,
-each with its own settings and default model. `gptossloop` is on unless
-`[features] gptossloop = false` or `VIBEY_FEATURE_GPTOSSLOOP=0`; `qwenloop`
-exists only when `[features] qwenloop = true` is set in `vibey.toml` or
+each with its own settings and default model. `gptossloop` exists only
+when `[features] gptossloop = true` is set in `vibey.toml` or `VIBEY_FEATURE_GPTOSSLOOP` is
+truthy (ADR-0107); `qwenloop` exists only when `[features] qwenloop = true` is set or
 `VIBEY_FEATURE_QWENLOOP` is truthy. Their descriptors claim every `Capability`
 **except** `ATTACHMENTS` and `WEB_SEARCH` (`frozenset(Capability) - {ATTACHMENTS,
 WEB_SEARCH}`), because the runner's `attach` and `web-search` verbs only echo. Several other
@@ -562,10 +564,10 @@ circuit half-opens; half-open is evaluated lazily at the next selection.
 *Was "the qwenloop standby tier"; amended 2026-09-18 by ADR-0038.*
 
 The local engines each sit behind their own switch: `gptossloop`
-(`[features] gptossloop` / `VIBEY_FEATURE_GPTOSSLOOP`), on when nothing sets it
-(ADR-0064); `qwenloop` (`[features] qwenloop` / `VIBEY_FEATURE_QWENLOOP`,
+(`[features] gptossloop` / `VIBEY_FEATURE_GPTOSSLOOP`, ADR-0064), `qwenloop` (`[features] qwenloop` / `VIBEY_FEATURE_QWENLOOP`,
 ADR-0015, ADR-0064) and `claudeloop-local` (`[features] claudeloop_local` /
-`VIBEY_FEATURE_CLAUDELOOP_LOCAL`, ADR-0038), off when nothing sets them. The
+`VIBEY_FEATURE_CLAUDELOOP_LOCAL`, ADR-0038), all off when nothing sets them
+(`LOCAL_ENGINES_ON_BY_DEFAULT` is empty, ADR-0107). The
 environment variable, when set, overrides the flag. One resolver,
 `infrastructure/engines/local_engines.py::LocalEngineSettings`, answers for
 bootstrap, `vibey worker`, `vibey work` and `vibey doctor`. Configuration
@@ -598,7 +600,7 @@ qwenloop` is read as gptossloop.
 **The two loops.** The tiers are also the family's two loops, exactly two
 (sub-doctrine 8.c; `domain/engine.py`): `Loop.SOVEREIGN = "sovereignloop"` drives every
 LOCAL engine and `Loop.PAID = "paidloop"` every PAID one (`LOOP_BY_TIER`).
-`DEFAULT_LOOP` is the sovereign loop, and `PAID_DEFAULT_ENGINE` is `claudeloop`, the paid
+`DEFAULT_LOOP` is the paid loop, whose default adapter is `claudeloop` (ADR-0107), and `PAID_DEFAULT_ENGINE` is `claudeloop`, the paid
 engine a paid declaration reaches unless it names another. Both constants state the canon;
 the selector does not read either yet. It prefers the local tier, falls back to a paid
 engine whenever no local one is eligible, and rotates paid engines by weight.

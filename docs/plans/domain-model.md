@@ -383,7 +383,7 @@ names one stays valid history and reads as an `UnrecognizedEngineId`."""
 
 class EngineId(StrEnum):
     CLAUDELOOP = "claudeloop"; CODEXLOOP = "codexloop"
-    GPTOSSLOOP = "gptossloop"   # the sovereign default: the local runner on GPT-OSS
+    GPTOSSLOOP = "gptossloop"   # the sovereign failover: the local runner on GPT-OSS, opt-in (ADR-0107)
     QWENLOOP = "qwenloop"       # the same runner on a Qwen model, opt-in (ADR-0064)
     CLAUDELOOP_LOCAL = "claudeloop-local"
 
@@ -401,7 +401,8 @@ class EngineTier(StrEnum):
 
 
 TIER_PREFERENCE: tuple[EngineTier, ...] = (EngineTier.LOCAL, EngineTier.PAID)
-# 8.a: the sovereign path is the preference, not the fallback (ADR-0038).
+# 8.a: a local engine that is switched on is preferred first (ADR-0038); none is on by
+# default (ADR-0107).
 
 
 class Loop(StrEnum):            # the family's two loops, exactly two (8.c)
@@ -410,7 +411,7 @@ class Loop(StrEnum):            # the family's two loops, exactly two (8.c)
 
 
 LOOP_BY_TIER: Mapping[EngineTier, Loop]   # LOCAL -> sovereignloop, PAID -> paidloop
-DEFAULT_LOOP = Loop.SOVEREIGN
+DEFAULT_LOOP = Loop.PAID   # the Claude Code CLI (claudeloop), ADR-0107
 # States the canon. The selector does not read a paid declaration yet: it prefers
 # the local tier and falls back to paid whenever no local engine is eligible.
 PAID_DEFAULT_ENGINE = EngineId.CLAUDELOOP
@@ -1509,13 +1510,13 @@ never touches the filesystem — reading the file is an infrastructure concern.
 VALID_ISOLATION_LEVELS = ("worktree", "container", "vm")
 VALID_EFFORTS = ("trivial", "low", "standard", "high", "max")
 # "ultra" is deliberately absent: ULTRA is chosen with `vibey ultra`, never configured
-DEFAULT_ENGINES = ("gptossloop",)   # the sovereign default, on without declaration
+DEFAULT_ENGINES = ("claudeloop",)   # the Claude Code CLI is the default engine (ADR-0107)
 KNOWN_ENGINES = ("claudeloop", "codexloop", "gptossloop", "qwenloop", "claudeloop-local")
 # "cursorloop" and "agyloop" are refused with ConfigError naming ADR-0078
 # (RETIRED_ENGINES in engine.py)
 LOCAL_ENGINE_FEATURES = {"gptossloop": "gptossloop", "qwenloop": "qwenloop",
                          "claudeloop-local": "claudeloop_local"}
-LOCAL_ENGINES_ON_BY_DEFAULT = frozenset({"gptossloop"})   # ADR-0064
+LOCAL_ENGINES_ON_BY_DEFAULT: frozenset[str] = frozenset()   # local engines are opt-in (ADR-0107)
 
 class ConfigError(VibeyError):
     def __init__(self, path: str, message: str) -> None: ...
@@ -1569,7 +1570,7 @@ class DeployConfig:
 
 @dataclass(frozen=True, slots=True)
 class FeaturesConfig:
-    gptossloop: bool = True        # on unless switched off (ADR-0064)
+    gptossloop: bool = False       # off unless declared: the sovereign failover (ADR-0064, ADR-0107)
     qwenloop: bool = False
     claudeloop_local: bool = False
 
@@ -1614,10 +1615,10 @@ def parse_toml_string(text: str) -> dict[str, Any]: ...   # stdlib tomllib.loads
 def parse_config(data: dict[str, Any]) -> VibeyConfig:
     """Raises ConfigError on the first violation found. A local engine may
     only be requested (in engines.enabled or any phase's engines list) while
-    its switch is on: `qwenloop` once features.qwenloop is true, `gptossloop`
-    unless features.gptossloop is false. The sovereign default is added to any
-    engines.enabled list; without an explicit list, every switched-on local
-    engine is added to the default engine set automatically."""
+    its switch is on: `gptossloop` once features.gptossloop is true, `qwenloop`
+    once features.qwenloop is true. A local engine that is on by default is added to any
+    engines.enabled list (none is today, ADR-0107); without an explicit list, the default
+    engine set is `claudeloop`."""
 
 def load_config_from_string(text: str) -> VibeyConfig: ...
     # = parse_config(parse_toml_string(text))

@@ -139,7 +139,7 @@ this documentation; they are not quotations from the real Richard Feynman.*
 
 - **A crash loses no job.** Jobs are held under expiring leases and reclaimed when a worker dies. A [chaos test](https://github.com/the-vibey-project/vibey/blob/develop/tests/infrastructure/db/test_chaos.py) runs 8 workers through 500 jobs, abandoning each claim with probability 0.2, and passes only if no job is lost or committed twice — [the case study](case-studies/how-vibey-survives-a-crashed-agent.md) tells how.
 - **The record cannot be quietly rewritten.** The database refuses every update and delete to the ledger ([ADR-0055](architecture/decisions/0055-the-ledger-is-append-only-by-the-database.md)), and a SHA-256 hash chain over its events makes any edit visible ([`ledger_chain.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/domain/ledger_chain.py)). **See one for yourself in the [ledger explorer](explorer/index.md)**: a public, searchable view of a real project's ledger, where your browser checks each record's digest.
-- **Local first, paid by choice.** The default engine runs the Heretic v2 build of GPT-OSS 20B on your own machine through Ollama ([ADR-0064](architecture/decisions/0064-gptossloop-is-the-sovereign-engine.md), [ADR-0099](architecture/decisions/0099-heretic-v2-of-gpt-oss-20b-is-the-sovereign-default-model.md)); a paid engine runs only when no local one can ([ADR-0038](architecture/decisions/0038-local-engines-are-preferred-first.md)).
+- **Paid by default, local by choice.** The default engine is the Claude Code CLI (`claudeloop`). A local engine runs the Heretic v2 build of GPT-OSS 20B on your own machine through Ollama when you switch it on ([ADR-0064](architecture/decisions/0064-gptossloop-is-the-sovereign-engine.md), [ADR-0099](architecture/decisions/0099-heretic-v2-of-gpt-oss-20b-is-the-sovereign-default-model.md)); a paid engine runs only when no local one can ([ADR-0038](architecture/decisions/0038-local-engines-are-preferred-first.md)).
 - **You decide what matters.** Design, review and deployment wait for your recorded answer, and a waiting question parks its job instead of blocking a worker ([ADR-0009](architecture/decisions/0009-human-gates-are-parked-jobs.md)).
 - **Held to gates it cannot talk its way past.** vibey's four code layers each need 100% branch coverage to merge ([ADR-0023](architecture/decisions/0023-four-layers-four-floors.md)), every hard call is argued in a [decision record](https://github.com/the-vibey-project/vibey/tree/develop/docs/architecture/decisions/) (107 ADRs), and releases publish through PyPI trusted publishing with no stored token ([`vibey-engine.yml`](https://github.com/the-vibey-project/vibey/blob/develop/.github/workflows/vibey-engine.yml)).
 
@@ -199,7 +199,7 @@ in one vendor's chat session.
 | Runs on | macOS / Linux, local. No cloud control plane required. Windows is not supported. |
 | Language | Python 3.12+ |
 | Queue | PostgreSQL 14 to 18 (`FOR UPDATE SKIP LOCKED`) |
-| Engines | Paid: [`claudeloop`](https://github.com/the-vibey-project/vibey/tree/develop/src/vibey_runners/claude) and [`codexloop`](https://github.com/the-vibey-project/vibey/tree/develop/src/vibey_runners/codex). Local, from the runner in [`src/vibey_runners/qwen`](https://github.com/the-vibey-project/vibey/tree/develop/src/vibey_runners/qwen): `gptossloop`, the sovereign default on the Heretic v2 build of GPT-OSS 20B (on by default, and the sovereign DESIGN provider), and the opt-in `qwenloop` on Qwen (`qwen3:14b`); plus `claudeloop-local`, the claudeloop binary on a local backend profile (opt-in, no command of its own). Local engines are preferred first when switched on (ADR-0027, ADR-0038, ADR-0064, ADR-0099). `cursorloop` and `agyloop` are retired ([ADR-0078](architecture/decisions/0078-retire-cursorloop-and-agyloop.md)). All three runners ship inside the `vibey-engine` package (ADR-0037). |
+| Engines | Paid: [`claudeloop`](https://github.com/the-vibey-project/vibey/tree/develop/src/vibey_runners/claude) and [`codexloop`](https://github.com/the-vibey-project/vibey/tree/develop/src/vibey_runners/codex). Local, from the runner in [`src/vibey_runners/qwen`](https://github.com/the-vibey-project/vibey/tree/develop/src/vibey_runners/qwen): `gptossloop`, the sovereign failover on the Heretic v2 build of GPT-OSS 20B (opt-in, and the sovereign DESIGN provider), and the opt-in `qwenloop` on Qwen (`qwen3:14b`); plus `claudeloop-local`, the claudeloop binary on a local backend profile (opt-in, no command of its own). The default engine is `claudeloop`; a local engine that is switched on is preferred first (ADR-0027, ADR-0038, ADR-0064, ADR-0099, ADR-0107). `cursorloop` and `agyloop` are retired ([ADR-0078](architecture/decisions/0078-retire-cursorloop-and-agyloop.md)). All three runners ship inside the `vibey-engine` package (ADR-0037). |
 | State dir | `.vibey/` |
 | Env prefix | `VIBEY_` |
 | Done marker | Each loop's own marker: `CLAUDELOOP_TASK_FULLY_COMPLETE`, `CODEXLOOP_TASK_FULLY_COMPLETE`, and the local runner's `QWENLOOP_TASK_FULLY_COMPLETE` |
@@ -292,8 +292,8 @@ use until then.
 
 ### Local engines, skills and plugins
 
-`gptossloop`, the sovereign default, is on unless `VIBEY_FEATURE_GPTOSSLOOP=0`; `qwenloop` and
-`claudeloop-local` are opt-in switches. A switched-on local engine is preferred first for BUILD,
+No local engine is on by default (ADR-0107): `gptossloop`, the sovereign failover, `qwenloop` and
+`claudeloop-local` are each opt-in behind a switch (`VIBEY_FEATURE_GPTOSSLOOP=1` and its siblings). A switched-on local engine is preferred first for BUILD,
 and a paid engine runs only when no local one is eligible:
 [switch the local engines on](guides/local-models-ollama.md#4-switch-the-local-engines-on).
 `vibey new --skills-context-mode shadow` adds budgeted context packets from `vibey-skills`,
@@ -320,7 +320,8 @@ Your first project on the local engine, after the `--full` install (or after
    vibey doctor
    ```
 
-   You should see `gptossloop` installed, the model found, and PostgreSQL ready. Paid engines
+   Switch the local engine on first (`export VIBEY_FEATURE_GPTOSSLOOP=1`, ADR-0107). You should
+   then see `gptossloop` installed, the model found, and PostgreSQL ready. Paid engines
    show `auth FAIL` until you log in to them; that does not stop a local run.
 
 2. Make a folder for the project. BUILD takes a git worktree from it, so it must be a git
@@ -344,11 +345,12 @@ Your first project on the local engine, after the `--full` install (or after
    vibey doctor --conformance --record --engine gptossloop
    ```
 
-5. Start a worker. It runs DESIGN and the work plan on the local model, then BUILD on
-   `gptossloop`, and keeps going until something needs you:
+5. Start a worker. With the local engine switched on it runs DESIGN and the work plan on the
+   local model (`--provider gptossloop`), then BUILD on `gptossloop`, and keeps going until
+   something needs you:
 
    ```bash
-   vibey worker
+   vibey worker --provider gptossloop
    ```
 
 6. In a second terminal, answer what waits on you. `vibey gates` prints each open gate's id,
@@ -535,13 +537,14 @@ through the design, the chaos test behind it, and what it costs.
 
 ### Can vibey run without sending code to a cloud model?
 
-Yes. The default engine, `gptossloop`, runs the Heretic v2 build of GPT-OSS 20B on your own
-machine through [Ollama](guides/local-models-ollama.md), and with no `--provider`, the
-design interview and the work plan run on local models too. To keep every job on your machine,
+Yes, by choice. The default engine is the Claude Code CLI, which sends code to a cloud model.
+Switch on `gptossloop`, which runs the Heretic v2 build of GPT-OSS 20B on your own
+machine through [Ollama](guides/local-models-ollama.md), and pass `--provider gptossloop` so the
+design interview and the work plan run on the local model too. To keep every job on your machine,
 allow only the local engine:
 
 ```bash
-vibey worker --provider gptossloop --engines gptossloop
+VIBEY_FEATURE_GPTOSSLOOP=1 vibey worker --provider gptossloop --engines gptossloop
 ```
 
 With that allow-list the only models vibey calls are the ones running on your machine
@@ -743,7 +746,7 @@ PyPI projects no longer exist.
 |---|---|---|
 | claudeloop | [`src/vibey_runners/claude`](https://github.com/the-vibey-project/vibey/tree/develop/src/vibey_runners/claude) | Autonomous Claude Code session runner — the design the family transplants |
 | codexloop | [`src/vibey_runners/codex`](https://github.com/the-vibey-project/vibey/tree/develop/src/vibey_runners/codex) | The same design retargeted onto OpenAI Codex |
-| qwenloop (the `gptossloop` and `qwenloop` commands) | [`src/vibey_runners/qwen`](https://github.com/the-vibey-project/vibey/tree/develop/src/vibey_runners/qwen) | The same design on a local model, as two engines over Ollama, llama.cpp or vLLM: `gptossloop` on the Heretic v2 build of GPT-OSS 20B — the sovereign default, on by default, and the sovereign DESIGN provider — and the opt-in `qwenloop` on Qwen (`qwen3:14b`); both preferred first when switched on (ADR-0064, ADR-0099) |
+| qwenloop (the `gptossloop` and `qwenloop` commands) | [`src/vibey_runners/qwen`](https://github.com/the-vibey-project/vibey/tree/develop/src/vibey_runners/qwen) | The same design on a local model, as two engines over Ollama, llama.cpp or vLLM: `gptossloop` on the Heretic v2 build of GPT-OSS 20B — the sovereign failover, opt-in, and the sovereign DESIGN provider — and the opt-in `qwenloop` on Qwen (`qwen3:14b`); both preferred first when switched on (ADR-0064, ADR-0099) |
 | vibey-runners-common | [`src/vibey_runners/common`](https://github.com/the-vibey-project/vibey/tree/develop/src/vibey_runners/common) | The code the runners share |
 | vibey-skills | [`src/vibey_tools/skills`](https://github.com/the-vibey-project/vibey/tree/develop/src/vibey_tools/skills) | The Agent Skills marketplace (a Claude Code plugin marketplace) and its context packets |
 | vibey-gh | [`src/vibey_tools/gh`](https://github.com/the-vibey-project/vibey/tree/develop/src/vibey_tools/gh) | Provenance fingerprints, derived version bumps, a merge train, and branch realignment; it owns vibey's own release (ADR-0028) |

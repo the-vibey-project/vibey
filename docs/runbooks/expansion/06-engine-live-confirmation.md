@@ -9,14 +9,14 @@
 > (`CURSOR_API_KEY`) were still blocked at the last recorded check
 > (2026-08-20). qwenloop, the fifth engine (ADR-0015), has no live row yet;
 > since ADR-0064 its runner ships as two engines, gptossloop (the sovereign
-> default, GPT-OSS 20B) and qwenloop (opt-in, Qwen), and neither has one.
+> failover, GPT-OSS 20B, opt-in since ADR-0107) and qwenloop (opt-in, Qwen), and neither has one.
 > All five runners are now in-tree under `src/vibey_runners/` (ADR-0021), so
 > runner fixes land in this repository.
 
 ## Goal
 
 All engines — claudeloop, codexloop, gptossloop (the
-sovereign local default) and qwenloop (opt-in, ADR-0064) — hold green 9/9 conformance and at least one paid live work
+sovereign failover, opt-in, ADR-0107) and qwenloop (opt-in, ADR-0064) — hold green 9/9 conformance and at least one paid live work
 item each, so rotation runs across the full pool instead of the one
 currently proven.
 
@@ -28,7 +28,7 @@ currently proven.
 | agyloop | Retired by ADR-0078; no longer applies. Was fully live-proven (implement + verify roles, cross-engine) |
 | codexloop | **Broken live**: a real `codexloop run` produced 0 `events.jsonl` lines in ~12 minutes; probe killed; no health row → honestly excluded. Its vocabulary in `LOOP_EVENT_MAP` was source-verified (#34) but never validated against captured runtime output. |
 | cursorloop | Retired by ADR-0078; no longer applies. Was blocked on auth: `doctor` failed wanting `CURSOR_API_KEY`. |
-| gptossloop | On by default (ADR-0064); the local runner on `gpt-oss:20b` via Ollama (or llama.cpp / vLLM), zero marginal dollars. Its model is the sovereign DESIGN provider (`vibey worker --provider gptossloop`, the default, ADR-0027). No live BUILD row recorded. |
+| gptossloop | Opt-in behind its switch since ADR-0107, and the failover target (ADR-0064); the local runner on `gpt-oss:20b` via Ollama (or llama.cpp / vLLM), zero marginal dollars. Its model is the sovereign DESIGN provider (`vibey worker --provider gptossloop`, ADR-0027; with no `--provider` DESIGN runs on `claudeloop`, ADR-0107). No live BUILD row recorded. |
 | qwenloop | Opt-in (`[features] qwenloop = true`); the same runner on `qwen3:14b`. No live BUILD row recorded. |
 
 ## Plan per engine
@@ -61,8 +61,8 @@ No longer applicable: cursorloop was retired by ADR-0078. The plan was:
 
 ### gptossloop and qwenloop
 
-1. Operator serves the model — `ollama pull gpt-oss:20b` for gptossloop (on
-   by default), `ollama pull qwen3:14b` for qwenloop plus
+1. Operator serves the model — `ollama pull gpt-oss:20b` for gptossloop (opt-in:
+   `[features] gptossloop = true`), `ollama pull qwen3:14b` for qwenloop plus
    `[features] qwenloop = true`; or installs local weights
    (`qwenloop model install --profile portable` for llama.cpp, or the vLLM
    BF16 profile on NVIDIA).

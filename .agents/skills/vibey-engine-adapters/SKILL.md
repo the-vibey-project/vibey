@@ -1,6 +1,6 @@
 ---
 name: vibey-engine-adapters
-description: How vibey drives claudeloop, codexloop, and the local engines — gptossloop (the sovereign default), and the opt-in qwenloop and claudeloop-local — the engine adapter pattern, tiers, argv building, and the conformance suite.
+description: How vibey drives claudeloop, codexloop, and the local engines — gptossloop (the sovereign failover), qwenloop and claudeloop-local, all three opt-in — the engine adapter pattern, tiers, argv building, and the conformance suite.
 allowed-tools: Read Grep
 ---
 
@@ -11,18 +11,20 @@ Vibey drives three autonomous session runners through five engine ids:
 `DEFAULT_DESCRIPTORS` (cursorloop and agyloop were retired by ADR-0078);
 three local engines (tier LOCAL,
 `LOCAL_DESCRIPTORS`) join them, each behind its own switch (ADR-0064):
-`gptossloop` — the local runner on GPT-OSS 20B, the sovereign default, **on**
-unless `VIBEY_FEATURE_GPTOSSLOOP=0` / `[features] gptossloop = false`; `qwenloop`
+`gptossloop` — the local runner on GPT-OSS 20B, the sovereign failover, opt-in by
+`VIBEY_FEATURE_GPTOSSLOOP=1` / `[features] gptossloop = true` (ADR-0064, ADR-0107); `qwenloop`
 — the same runner on a Qwen model (`qwen3:14b`), opt-in by
 `VIBEY_FEATURE_QWENLOOP=1` / `[features] qwenloop = true` (ADR-0015); and
 `claudeloop-local` — the claudeloop binary run with a local backend profile
 (`--profile NAME`), opt-in by
 `VIBEY_FEATURE_CLAUDELOOP_LOCAL` / `[features] claudeloop_local` (ADR-0038).
-Under sub-doctrine 8.a local engines are **preferred first**: selection runs
+The default engine is `claudeloop`, the Claude Code CLI (ADR-0107), and no local engine is on
+by default. Under sub-doctrine 8.a a local engine that is switched on is **preferred first**: selection runs
 SWRR within the LOCAL tier and falls back to PAID only when no local engine is
 eligible. gptossloop's model is also the sovereign DESIGN/DECOMPOSE provider
-(`gptossloop_design.py`, `gptossloop_decompose.py`, ADR-0027), the default
-`--provider` (`--provider qwenloop` is read as gptossloop). The runners' source lives in this
+(`gptossloop_design.py`, `gptossloop_decompose.py`, ADR-0027), selected by
+`--provider gptossloop` (`--provider qwenloop` is read as gptossloop); with no
+`--provider`, DESIGN and DECOMPOSE run on `claudeloop`. The runners' source lives in this
 repository under `src/vibey_runners/{claude,codex,qwen,common}`
 (ADR-0021); vibey drives the installed binaries, not those packages' Python
 APIs. Each has its own CLI surface, effort vocabulary,
