@@ -120,7 +120,7 @@ python3 scripts/design/generate.py --rasters  # ...and every PNG, in about a min
 | `docs/javascripts/channel.js` and every docs site's copy | Compiled from `design/web/channel.ts` by `scripts/typescript_artifacts.py` (sub-doctrine 9.f); the targets are in `scripts/typescript_artifacts.toml` |
 | `design/dist/tex/vibey-colours.tex`, `vibey_gh/paper_palette.py` | The research paper |
 | `design/identity/*.svg` | Mark, atom, both wordmarks and lockups, in dark and light, with animated versions; the app-icon tiers; Android adaptive layers; the social image |
-| `design/dist/icons/` | PNGs: freedesktop hicolor, a macOS `vibey.iconset` (`iconutil -c icns` makes the `.icns`), iOS 1024 opaque, Android, favicons, a 1200×630 social preview |
+| `design/dist/icons/` | PNGs for the web: favicons, the apple-touch and PWA icons, a 1200×630 social preview (the hicolor, macOS, iOS and Android app icons went with the retired apps, ADR-0108) |
 
 The PNGs are drawn by a signed-distance renderer written in the standard library, so no
 imaging dependency is needed and the output is the same to the byte on every machine.

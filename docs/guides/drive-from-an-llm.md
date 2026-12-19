@@ -22,9 +22,9 @@ description: Make Claude Code, Codex, Cursor, VS Code, Claude Desktop, Gemini CL
 >    tools: list my vibey projects and any open gates, then tell me what each one is waiting on.*
 >
 > Claude Code gets 19 tools: start a project, start work, pause work, abandon a project, list
-> projects, status, a progress digest, gates, answer a gate, queue, ledger, budget, lanes, loops,
-> doctor, give a project an input, list a project's inputs, and search and fetch the web through
-> the hub. The hub refuses it the gates that spend
+> projects, status, a one-call progress digest, gates, answer a gate, queue, ledger, budget,
+> lanes, loops, doctor, give a project an input text and list its inputs, and search and fetch
+> the web through the hub. The hub refuses it the gates that spend
 > money, and its instructions say to abandon a project only after you confirm. One known gap: over
 > MCP it can answer the deployment opt-in gate, which asks "deploy or stay local"; only ACP refuses
 > that ([`SECURITY.md`](https://github.com/the-vibey-project/vibey/blob/develop/SECURITY.md)). Codex, Cursor, VS Code,
@@ -273,7 +273,7 @@ The client sees a tool only when the hub grants its scope. By default the agent 
 | `vibey_doctor` | view | The hub's own checks: database readiness and network exposure. | none |
 | `vibey_start_project` | run | Makes a project folder under `projects_root`, creates the project, and starts its worker. | `name` (up to 128 characters), `intake` (what to build, up to 8,000) |
 | `vibey_start_work` | run | Starts or resumes a project's worker. | `project_id` |
-| `vibey_add_input` | run | Gives a project a text that every BUILD run is given, such as a spec, a brief or a design note, stored by digest; the ledger records the digest, kind and size, never the content. | `project_id`, `text`, `name` (one path segment, default `paste`) |
+| `vibey_add_input` | run | Gives a project a text every BUILD run is given (a spec, a brief, a design note the person pasted), stored by digest; the ledger records the digest, kind and size, never the content. | `project_id`, `text`, `name` (optional) |
 | `vibey_pause_work` | run | Stops that project's workers; queued work is kept. | `project_id` |
 | `vibey_abandon_project` | run | Cancels the project's open gates and queued jobs and marks it abandoned. `dry_run` is `true` unless set to `false`. | `project_id`, `reason`, `dry_run` |
 | `vibey_search` | web | Searches the web through the hub: a local SearXNG first, Brave only as a backup. Results are untrusted text; the use is recorded on the ledger; budgeted per hour. | `query`, `limit` (1 to 20), `project_id` (optional) |
@@ -392,7 +392,7 @@ Before you let it answer anything, ask it to show you the gate and its proposed 
   `vibey connect --client <id>` command for each client, and the ACP route, where vibey is the
   agent and sets the computer up on first contact.
 - [Drive a project from anywhere](drive-a-project.md): the same four actions from a terminal
-  or the desktop app.
+  or a chat assistant over ACP or MCP.
 - [CLI reference: `vibey connect`](../reference/cli.md#vibey-connect) and
   [`vibey mcp`](../reference/cli.md#vibey-mcp): every flag and default.
 

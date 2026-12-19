@@ -19,11 +19,12 @@ time, and may build vibey with us; freelancers and freelance clients, who need f
 with hard budget caps; universities and
 academia, who can study and cite a working design for durable, auditable agent orchestration
 ([the paper](https://the-vibey-project.github.io/vibey/main/paper/)); governments and their militaries, who can
-[keep a record that cannot be quietly rewritten](docs/guides/outcomes/keep-a-tamper-evident-record.md); non-profit
+[keep a record that cannot be quietly rewritten](docs/guides/outcomes/keep-a-tamper-evident-record.md)
+([the government and military demo](docs/guides/demos/government.md)); non-profit
 orgs and other small mission-driven teams, who can
 [cap what agents spend](docs/guides/outcomes/cap-agent-spending.md) and
 [run them on their own hardware](docs/guides/outcomes/run-agents-on-your-own-hardware.md)
-([the non-profit demo](docs/guides/demos/non-profit.md)); and industry teams. Each audience is meant to have its own demo; the non-profit one is written, and the other five are not yet.
+([the non-profit demo](docs/guides/demos/non-profit.md)); and industry teams. Each audience is meant to have its own demo; the non-profit and the government and military ones are written, and the other four are not yet.
 
 **The mission:** a free, open, censorship-free replacement for Claude Code and Codex that writes
 code the way a principal software engineer does, and in time an autonomous general intelligence.
@@ -84,9 +85,9 @@ the work, and only interrupting you when a decision is truly yours.
 >    tools: list my vibey projects and any open gates, then tell me what each one is waiting on.*
 >
 > Claude Code gets 19 tools: start a project, start work, pause work, abandon a project, list
-> projects, status, a progress digest, gates, answer a gate, queue, ledger, budget, lanes, loops,
-> doctor, give a project an input, list a project's inputs, and search and fetch the web through
-> the hub. The hub refuses it the gates that spend
+> projects, status, a one-call progress digest, gates, answer a gate, queue, ledger, budget,
+> lanes, loops, doctor, give a project an input text and list its inputs, and search and fetch
+> the web through the hub. The hub refuses it the gates that spend
 > money, and its instructions say to abandon a project only after you confirm. One known gap: over
 > MCP it can answer the deployment opt-in gate, which asks "deploy or stay local"; only ACP refuses
 > that ([`SECURITY.md`](https://github.com/the-vibey-project/vibey/blob/develop/SECURITY.md)). Codex, Cursor, VS Code,
@@ -140,7 +141,7 @@ from the real Richard Feynman.*
 - **The record cannot be quietly rewritten.** The database refuses every update and delete to the ledger ([ADR-0055](docs/architecture/decisions/0055-the-ledger-is-append-only-by-the-database.md)), and a SHA-256 hash chain over its events makes any edit visible ([`ledger_chain.py`](src/vibey/domain/ledger_chain.py)). **See one for yourself in the [ledger explorer](https://the-vibey-project.github.io/vibey/main/explorer/)**: a public, searchable view of a real project's ledger, where your browser checks each record's digest.
 - **Paid by default, local by choice.** The default engine is the Claude Code CLI (`claudeloop`). A local engine runs the Heretic v2 build of GPT-OSS 20B on your own machine through Ollama when you switch it on ([ADR-0064](docs/architecture/decisions/0064-gptossloop-is-the-sovereign-engine.md), [ADR-0099](docs/architecture/decisions/0099-heretic-v2-of-gpt-oss-20b-is-the-sovereign-default-model.md)); a paid engine runs only when no local one can ([ADR-0038](docs/architecture/decisions/0038-local-engines-are-preferred-first.md)).
 - **You decide what matters.** Design, review and deployment wait for your recorded answer, and a waiting question parks its job instead of blocking a worker ([ADR-0009](docs/architecture/decisions/0009-human-gates-are-parked-jobs.md)).
-- **Held to gates it cannot talk its way past.** vibey's four code layers each need 100% branch coverage to merge ([ADR-0023](docs/architecture/decisions/0023-four-layers-four-floors.md)), every hard call is argued in a [decision record](docs/architecture/decisions/) (108 ADRs), and releases publish through PyPI trusted publishing with no stored token ([`vibey-engine.yml`](.github/workflows/vibey-engine.yml)).
+- **Held to gates it cannot talk its way past.** vibey's four code layers each need 100% branch coverage to merge ([ADR-0023](docs/architecture/decisions/0023-four-layers-four-floors.md)), every hard call is argued in a [decision record](docs/architecture/decisions/) (112 ADRs), and releases publish through PyPI trusted publishing with no stored token ([`vibey-engine.yml`](.github/workflows/vibey-engine.yml)).
 
 **See a real ledger** — no install, no account: [open the ledger explorer](https://the-vibey-project.github.io/vibey/main/explorer/), search every public decision, finding and phase change of a real project, and check each record yourself.
 
@@ -237,7 +238,7 @@ for editors such as Zed, and `vibey mcp` is an MCP server for Claude Code, Claud
 Cursor, VS Code and Gemini CLI; `vibey connect` writes the registration for any of them
 ([ADR-0100](docs/architecture/decisions/0100-host-driven-mcp-interface-and-chat-first-surfaces.md),
 [ADR-0101](docs/architecture/decisions/0101-the-acp-agent-and-self-installing-services.md),
-ADR-0108, proposed and awaiting ratification). The krypton desktop, phone and web apps and the VS Code extension are removed from the tree; VS Code remains a supported host
+ADR-0108). The krypton desktop, phone and web apps and the VS Code extension are removed from the tree; VS Code remains a supported host
 that talks to vibey over MCP through `vibey connect`.
 
 ## Install
@@ -322,7 +323,8 @@ Your first project on the local engine, after the `--full` install (or after
    vibey doctor
    ```
 
-   You should see `gptossloop` installed, the model found, and PostgreSQL ready. Paid engines
+   Switch the local engine on first (`export VIBEY_FEATURE_GPTOSSLOOP=1`, ADR-0107). You should
+   then see `gptossloop` installed, the model found, and PostgreSQL ready. Paid engines
    show `auth FAIL` until you log in to them; that does not stop a local run.
 
 2. Make a folder for the project. BUILD takes a git worktree from it, so it must be a git
@@ -346,11 +348,12 @@ Your first project on the local engine, after the `--full` install (or after
    vibey doctor --conformance --record --engine gptossloop
    ```
 
-5. Start a worker. It runs DESIGN and the work plan on the local model, then BUILD on
-   `gptossloop`, and keeps going until something needs you:
+5. Start a worker. With the local engine switched on it runs DESIGN and the work plan on the
+   local model (`--provider gptossloop`), then BUILD on `gptossloop`, and keeps going until
+   something needs you:
 
    ```bash
-   vibey worker
+   vibey worker --provider gptossloop
    ```
 
 6. In a second terminal, answer what waits on you. `vibey gates` prints each open gate's id,
@@ -634,7 +637,7 @@ welcome on [Discord](https://discord.gg/Qvu8aYnVS) and in
 | [Phase protocols](docs/plans/phase-protocols.md) | What all six phases do, turn by turn |
 | [Implementation plan](docs/plans/implementation-plan.md) | Milestone-by-milestone, test-first task breakdown |
 | [CLAUDE.md](CLAUDE.md) | The short facts file every coding agent working on vibey loads first: non-negotiables, layer map, gate commands |
-| [Decision records](docs/architecture/decisions/) | Why each hard call was made (108 ADRs) |
+| [Decision records](docs/architecture/decisions/) | Why each hard call was made (112 ADRs) |
 
 ## Status
 

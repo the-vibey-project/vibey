@@ -65,5 +65,19 @@
         "/private/tmp/.s.PGSQL.5432"
       ]
     }
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/scripts/cover_hook.py\"",
+            "timeout": 120
+          }
+        ]
+      }
+    ]
   }
 }

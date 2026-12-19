@@ -180,9 +180,9 @@ the code changes, change them here first and then everywhere.
 >    tools: list my vibey projects and any open gates, then tell me what each one is waiting on.*
 >
 > Claude Code gets 19 tools: start a project, start work, pause work, abandon a project, list
-> projects, status, a progress digest, gates, answer a gate, queue, ledger, budget, lanes, loops,
-> doctor, give a project an input, list a project's inputs, and search and fetch the web through
-> the hub. The hub refuses it the gates that spend
+> projects, status, a one-call progress digest, gates, answer a gate, queue, ledger, budget,
+> lanes, loops, doctor, give a project an input text and list its inputs, and search and fetch
+> the web through the hub. The hub refuses it the gates that spend
 > money, and its instructions say to abandon a project only after you confirm. One known gap: over
 > MCP it can answer the deployment opt-in gate, which asks "deploy or stay local"; only ACP refuses
 > that ([`SECURITY.md`](https://github.com/the-vibey-project/vibey/blob/develop/SECURITY.md)). Codex, Cursor, VS Code,
