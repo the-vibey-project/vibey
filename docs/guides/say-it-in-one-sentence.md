@@ -8,8 +8,9 @@ description: Install vibey, connect it to the chat or editor agent you already u
 > **Bottom Line Up Front (BLUF):** Install vibey, run `vibey connect`, then tell the agent you
 > already use: "use vibey to build me a mobile app for ordering pizza online". vibey starts a
 > project, asks its design questions in your chat, builds on its own, and brings the result back
-> for your review. A question that spends money is answered on your own computer with
-> `vibey answer <gate id>`, never by the agent. About 15 minutes the first time, plus the model
+> for your review. A question that spends money, the choice to deploy, and accepting the design
+> are done on your own computer (`vibey answer <gate id>`, `vibey design accept`), never by the
+> agent. About 15 minutes the first time, plus the model
 > download of roughly 12 GB if you use the local engine.
 
 ## The lesson
@@ -83,15 +84,28 @@ Checked against vibey's source on `develop`; each client's own screens were not 
   agent picks a short folder name. A start is reversible: `/abandon` in the chat, or
   `vibey abandon PROJECT_ID --reason "..." --dry-run` in a terminal, shows what would be
   cancelled first.
-- **Design questions come to the chat.** vibey interviews you until the specification is
-  precise. The agent relays each question and answers it only from what you tell it.
+  There is no "shall I start?" turn: the sentence is the go-ahead, and the design questions
+  that follow are where you confirm what gets built.
+- **Design questions come to the chat, one per turn.** vibey interviews you until the
+  specification is precise. The agent relays each question and answers it only from what you
+  tell it.
+- **You accept the design on your own computer.** When the questions are answered and the spec
+  is ready, run `vibey design accept PROJECT_ID --no-visual`. This is a host command with no chat
+  tool behind it, because it starts the paid build; the agent can tell you when it is waiting
+  (ask "how is it going?").
 - **Building runs unattended.** Workers run the engines in the background. Nothing waits for
   you.
 - **You review at the end.** Review is a gate that is yours: you read the result and answer.
-  Nothing is deployed unless you say so.
+- **Whether to deploy is yours, on the host.** After review, vibey asks "deploy, or stay
+  local?". Answer `vibey answer GATE_ID --choice local_only` to stay local, or
+  `--choice deploy`. Nothing is deployed unless you say so.
 - **A question that spends money waits for you at the host.** The agent holds no `spend`
   permission, so a budget or deployment-spend question never reaches it. Run `vibey gates` to
   see it and `vibey answer GATE_ID ...` to answer it.
+- **A budget answer covers one job.** If the budget gate comes back after you answered it, the
+  project's cap did not change. Raise it with
+  `vibey budget set PROJECT_ID --max-cycle-dollars N`, then answer the gate with
+  `vibey answer GATE_ID --raw '{}'`.
 
 ## Check progress, or stop
 
@@ -109,8 +123,9 @@ Unwinding stops vibey's work and keeps the files already written.
 
 **Daniel:** I install vibey with one command, run `vibey connect` so my agent knows about it, make
 sure the hub is up, and say what I want. vibey asks me the design questions through my agent,
-builds without me, and stops at review. Anything that spends money I answer myself on my own
-computer with `vibey answer`.
+waits for me to accept the design with `vibey design accept`, builds without me, and stops at
+review. Anything that spends money, and the choice to deploy, I answer myself on my own computer
+with `vibey answer`.
 
 **Professor Feynman:** Yes. One addition: the hub and the folder for projects are the part people
 forget. If the agent says it cannot start a project, check those first.
@@ -132,6 +147,8 @@ forget. If the agent says it cannot start a project, check those first.
 | The agent says it cannot reach vibey | The hub is not running | `vibey hub start`, then `vibey hub status`. |
 | Starting a project is refused and names a setting | `[hub] projects_root` is not set | Add it as in step 3 and restart the hub. |
 | A question about spending never reaches the chat | By design | `vibey gates`, then `vibey answer GATE_ID ...` on the host. |
+| Design is quiet and nothing is building | The design is waiting for you to accept it on the host | `vibey design accept PROJECT_ID --no-visual` |
+| The budget question comes back after you answered it | A gate answer covers one job, not the project's cap | `vibey budget set PROJECT_ID --max-cycle-dollars N`, then `vibey answer GATE_ID --raw '{}'`. |
 | Anything else | | `vibey doctor` prints the same checks in a terminal. |
 
 ## Where next

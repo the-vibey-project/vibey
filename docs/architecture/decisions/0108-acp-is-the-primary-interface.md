@@ -35,8 +35,9 @@ registered by `vibey connect` in Claude Code, Claude Desktop, Codex, Cursor, VS 
 sentence: "use vibey to build me ...". The CLI and the hub's web landing stay as the operator's console.
 
 ### 2. The front door is part of the decision, and lands first
-No client is removed until the conversation can: start a project from free text (after one confirmation, since it
-queues paid work); attach inputs through a hub route (the operator's 2026-12-18 choice: the intake input is a hub
+No client is removed until the conversation can: start a project from free text (at once, with no confirmation turn:
+the start is reversible with `/abandon`, and DESIGN's questions are where the person confirms what is built; amended
+2026-12-19, see below); attach inputs through a hub route (the operator's 2026-12-18 choice: the intake input is a hub
 route, over the existing store of ADR-0104/0105, not a new transport); answer every non-spending gate; narrate
 progress; and, for a spend gate, hand the person the exact command to run on the host. Hand-rolled stdlib JSON-RPC
 stays (the operator's decision).
@@ -81,6 +82,34 @@ documentation site and the paper. OS notifications (`infrastructure/notify/deskt
   apps cease to be an interface.
 - **12.p** (proposed in 0100): "the conversation is the control plane" is the principle this ADR makes the
   primary rule; its clause on "krypton's own chat workspace" is struck.
+
+## Amendment, 2026-12-19: a free-text start is not confirmed first, and four steps stay on the host
+
+Section 2 first promised "one confirmation" before a free-text start. It was built the other way (`HubChat`
+`_parse_build_request`; `vibey_start_project`): "use vibey to build me ..." starts the project at once. A start is
+reversible (`vibey_abandon_project`, `/abandon`, dry run first) and the first thing vibey does is ask design
+questions, so no BUILD work runs before the person has answered them and accepted the design. No document, skill, instruction or tool
+description promises a confirmation turn.
+
+The end-to-end test of the front door (`tests/system/test_primary_interface_e2e.py`) found four places where the chat
+cannot finish a project alone. None changes a scope; each is now said where the person and the agent read:
+
+1. **A budget gate's answer covers one job.** Answering `budget_exhausted` with `{"max_dollars": N}` raises the cap
+   for the parked job (`BuildImplementHandler._run`, ADR-0024: "a grant"); the project's stored cap is unchanged, so
+   the next work item parks a new gate. The gate prompt, `vibey_digest`, the agent instructions and the guides now say
+   so and name `vibey budget set PROJECT_ID --max-cycle-dollars N` (a `NEVER_FROM_THE_HUB` capability, `change_caps`)
+   and `vibey answer GATE_ID --raw '{}'` to resume under it. The semantics are not changed: no ADR or test says a
+   grant should raise the project cap, and doing so would let a gate answer change a cap that no hub scope may.
+2. **DESIGN to BUILD acceptance is host-only.** `DesignAcceptanceService.accept` is a CLI command
+   (`vibey design accept PROJECT_ID --no-visual`), not a gate, and it has no hub route. A chat route would be a new
+   action that queues the paid BUILD phase and chooses the visual-design stage; whether the agent principal may hold
+   it, and under which scope, is a design decision that this amendment does not take. `vibey_digest` names the command
+   when a project is in DESIGN with no question open.
+3. **DESIGN takes one chat turn per question, and the deployment choice is host-only over ACP.** Both are as designed
+   and are now stated plainly with the exact command (`vibey answer GATE_ID --choice local_only` or `--choice deploy`).
+   Over MCP the hub cannot tell the choice gate from another (ADR-0067); the agent instructions tell the agent that the
+   choice is the person's.
+4. **No confirmation turn**, as above.
 
 ## Amendment, 2026-12-19: the OS desktop notification channel is retired
 
