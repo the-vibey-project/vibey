@@ -54,6 +54,10 @@ class EngineContainerLauncher:
             image=self._image,
             worktree_path=worktree,
             container_worktree_path=str(worktree.resolve()),
+            # `.git` is the one path host git trusts inside a worktree: a gitlink the session
+            # could rewrite would send the next host `git` call (hooks included) to a directory
+            # of its choosing. It is read-only in the container.
+            read_only_paths=(".git",),
             network_mode=endpoint.network,
             egress_proxy=endpoint.proxy,
             secret_env=tuple(env),

@@ -58,6 +58,10 @@ class OciContainerExecutor:
 
         resolved_worktree = config.worktree_path.resolve()
         argv.extend(["-v", f"{resolved_worktree}:{config.container_worktree_path}:rw"])
+        for relative in config.read_only_paths:
+            if (resolved_worktree / relative).exists():
+                target = f"{config.container_worktree_path}/{relative}"
+                argv.extend(["-v", f"{resolved_worktree / relative}:{target}:ro"])
         argv.extend(["-w", config.container_worktree_path])
 
         for k, v in self._environment(config).items():

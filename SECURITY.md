@@ -51,6 +51,8 @@ agent and its services) and ADR-0102 (local-first search), all under
   - **Ephemeral Storage**: `/tmp` is mounted as a restricted tmpfs (`rw,noexec,nosuid,size=512m`).
   - **Resource Capping**: Hard memory limits (`--memory=4g`) and CPU quotas (`--cpus=2.0`).
   - **Network Isolation**: a network other than `none` is refused unless it is the `--internal` network of the egress gate (§9), which tunnels HTTPS to the hosts in `[isolation] egress` only. The executor fails closed; the gate verifies the network is internal before it starts.
+  - **Git metadata**: the worktree's `.git` is mounted read-only over the writable worktree, so a session cannot rewrite the gitlink host `git` (and its hooks) would then follow. Other files in the worktree are writable by design; the host still runs its own git and gate commands on them.
+  - **Names**: image references are checked against an OCI grammar when the file is read (a leading `-` would be read by `docker run` as an option), and the gate's network and container names derive from the allow-list and image, so workers with different policies never share or remove each other's gate.
   - **Credentials**: the engine's allow-listed variables are passed by name, never as values in the `docker run` argument list.
 
 ### 2. Destructive-Command Prevention (Task 9.2) — implemented and unit-tested, not yet an active runtime path

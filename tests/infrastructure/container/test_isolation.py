@@ -65,19 +65,21 @@ def _gate(docker: FakeDocker, tmp_path: Path, *entries: str, wait: int = 3) -> E
 
 async def test_the_gate_starts_with_the_allow_list_and_no_model_server(tmp_path: Path) -> None:
     docker = FakeDocker()
-    endpoint = await _gate(docker, tmp_path, "api.anthropic.com", "*.pypi.org").ensure()
-    assert endpoint == GateEndpoint("vibey-job-egress", "vibey-job-egress-gate:3128")
+    gate = _gate(docker, tmp_path, "api.anthropic.com", "*.pypi.org")
+    endpoint = await gate.ensure()
+    assert endpoint == GateEndpoint(gate._network, f"{gate._name}:3128")
     run = next(c for c in docker.calls if c[1] == "run")
     assert "EGRESS_ALLOW=api.anthropic.com,*.pypi.org" in run
     assert "EGRESS_MODEL_GATE=off" in run
     assert f"{tmp_path}:/egress:ro" in run
-    assert docker.verbs()[-3:] == ["run -d", "network connect", "logs vibey-job-egress-gate"]
+    assert docker.verbs()[-3:] == ["run -d", "network connect", f"logs {gate._name}"]
 
 
 async def test_a_missing_network_is_created_internal(tmp_path: Path) -> None:
     docker = FakeDocker(exists=False)
-    await _gate(docker, tmp_path).ensure()
-    assert ["docker", "network", "create", "--internal", "vibey-job-egress"] in docker.calls
+    gate = _gate(docker, tmp_path)
+    await gate.ensure()
+    assert ["docker", "network", "create", "--internal", gate._network] in docker.calls
 
 
 async def test_a_network_that_is_not_internal_is_refused_before_any_gate_starts(
@@ -123,9 +125,8 @@ async def test_the_launcher_runs_the_engine_behind_the_gate_with_secrets_by_name
     tmp_path: Path,
 ) -> None:
     docker = FakeDocker()
-    launcher = EngineContainerLauncher(
-        _gate(docker, tmp_path, "api.anthropic.com"), image="job:1", runner=docker
-    )
+    gate = _gate(docker, tmp_path, "api.anthropic.com")
+    launcher = EngineContainerLauncher(gate, image="job:1", runner=docker)
     argv = await launcher.wrap(
         ["claudeloop", "run"],
         run_id="r1",
@@ -134,10 +135,10 @@ async def test_the_launcher_runs_the_engine_behind_the_gate_with_secrets_by_name
     )
     assert argv[:6] == ["docker", "run", "--rm", "-i", "--init", "--name"]
     assert argv[6] == "vibey-run-r1"
-    assert "--network=vibey-job-egress" in argv
+    assert f"--network={gate._network}" in argv
     assert "sk-secret" not in " ".join(argv)
     assert "ANTHROPIC_API_KEY" in argv and "PATH" in argv
-    assert "HTTPS_PROXY=http://vibey-job-egress-gate:3128" in argv
+    assert f"HTTPS_PROXY=http://{gate._name}:3128" in argv
     assert f"{tmp_path.resolve()}:{tmp_path.resolve()}:rw" in argv
     assert argv[-3:] == ["job:1", "claudeloop", "run"]
 
@@ -165,6 +166,38 @@ def test_container_isolation_builds_a_launcher_from_the_record() -> None:
     }
     isolation = ContainerIsolation.from_config(config, runner=FakeDocker())
     assert isinstance(isolation._launcher, EngineLauncherInterface)
+
+
+def test_different_policies_get_different_networks_and_gates(tmp_path: Path) -> None:
+    a, b = _gate(FakeDocker(), tmp_path, "a.com"), _gate(FakeDocker(), tmp_path, "b.com")
+    assert a._network != b._network and a._name != b._name
+    assert a._name == _gate(FakeDocker(), tmp_path, "a.com")._name
+
+
+async def test_the_git_path_is_mounted_read_only_over_the_worktree(tmp_path: Path) -> None:
+    (tmp_path / ".git").write_text("gitdir: /elsewhere")
+    docker = FakeDocker()
+    launcher = EngineContainerLauncher(_gate(docker, tmp_path), image="j:1", runner=docker)
+    argv = await launcher.wrap(["e"], run_id="r", worktree=tmp_path, env={})
+    root = tmp_path.resolve()
+    assert f"{root}/.git:{root}/.git:ro" in argv
+    assert argv.index(f"{root}/.git:{root}/.git:ro") > argv.index(f"{root}:{root}:rw")
+
+
+@pytest.mark.parametrize("image", ["--privileged", "-v /:/h", "a b", "UPPER", "a:", "x@sha256:12"])
+def test_an_image_that_could_be_read_as_an_option_is_refused(image: str) -> None:
+    config = {"isolation": {"level": "container", "image": image, "gate_image": "p:3"}}
+    with pytest.raises(ValueError, match="container image reference"):
+        ContainerIsolation.from_config(config)
+
+
+@pytest.mark.parametrize(
+    "image",
+    ["python:3.12-slim", "ghcr.io/org/job:1", "localhost:5000/a/b", "a/b@sha256:" + "0" * 64],
+)
+def test_ordinary_image_references_are_accepted(image: str) -> None:
+    config = {"isolation": {"level": "container", "image": image, "gate_image": "p:3"}}
+    assert ContainerIsolation.from_config(config, runner=FakeDocker())._launcher is not None
 
 
 @pytest.mark.parametrize(

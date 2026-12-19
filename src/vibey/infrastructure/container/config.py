@@ -26,6 +26,9 @@ class ContainerConfig:
 
     security_options: Sequence[str] = field(default_factory=lambda: ("no-new-privileges:true",))
     env_vars: Mapping[str, str] = field(default_factory=dict)
+    read_only_paths: Sequence[str] = ()
+    """Paths under the worktree mounted read-only over it, so the container cannot rewrite them.
+    Relative to the worktree; one that does not exist is skipped."""
     secret_env: Sequence[str] = ()
     """Variable names passed as `-e NAME`: the container runtime reads the value from its own
     environment, so a credential never appears in the `docker run` argument list (visible to

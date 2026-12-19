@@ -341,6 +341,16 @@ def test_wrong_type_for_optional_field_is_rejected() -> None:
         load_config_from_string(text)
 
 
+@pytest.mark.parametrize("key", ["image", "gate_image"])
+def test_an_image_that_could_be_read_as_a_docker_option_is_rejected(key: str) -> None:
+    keys = {"image": "a:1", "gate_image": "b:1", key: "--privileged"}
+    body = "\n".join(f'{k} = "{v}"' for k, v in keys.items())
+    text = f'[project]\nname = "x"\n\n[isolation]\nlevel = "container"\n{body}\n'
+    with pytest.raises(ConfigError) as caught:
+        load_config_from_string(text)
+    assert caught.value.path == f"isolation.{key}"
+
+
 @pytest.mark.parametrize("missing", ["image", "gate_image"])
 def test_container_isolation_needs_both_images_named(missing: str) -> None:
     keys = {"image": "a:1", "gate_image": "b:1"}

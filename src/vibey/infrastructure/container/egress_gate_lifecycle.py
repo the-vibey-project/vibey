@@ -12,6 +12,7 @@ name that exists and is not internal is refused, as the runner's supervisor refu
 """
 
 import asyncio
+import hashlib
 import importlib.resources
 from collections.abc import Awaitable, Callable
 from pathlib import Path
@@ -39,8 +40,8 @@ class EgressGateLifecycle:
         *,
         image: str,
         runner: DockerRunner,
-        network: str = "vibey-job-egress",
-        name: str = "vibey-job-egress-gate",
+        network: str | None = None,
+        name: str | None = None,
         gate_dir: Path | None = None,
         wait_seconds: int = 30,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
@@ -48,8 +49,11 @@ class EgressGateLifecycle:
         self._policy = policy
         self._image = image
         self._run = runner
-        self._network = network
-        self._name = name
+        # Named from the policy and the image: two workers with different allow-lists never
+        # share a network or remove each other's gate; the same policy converges on one.
+        digest = hashlib.sha256(f"{policy.allow_list}\n{image}".encode()).hexdigest()[:10]
+        self._network = network or f"vibey-job-egress-{digest}"
+        self._name = name or f"vibey-job-egress-gate-{digest}"
         self._gate_dir = gate_dir or self._shipped_gate_dir()
         self._wait = wait_seconds
         self._sleep = sleep

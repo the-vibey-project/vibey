@@ -24,6 +24,7 @@ from vibey.domain.gate_notice import (
     DEFAULT_SWEEP_INTERVAL_SECONDS,
     ReminderSchedule,
 )
+from vibey.domain.image_reference import ImageReference
 from vibey.domain.queue_priority import OPERATOR_SOURCE
 from vibey.domain.queue_reap import (
     DEFAULT_DEAD_LETTER_MIN_DEPTH,
@@ -1035,6 +1036,10 @@ def _parse_isolation(data: dict[str, Any]) -> IsolationConfig:
                 raise ConfigError(
                     f"isolation.{key}", "is required when isolation.level is container"
                 )
+            try:
+                ImageReference.check(value.strip())
+            except ValueError as error:
+                raise ConfigError(f"isolation.{key}", str(error)) from error
     return IsolationConfig(
         level=level,
         allow_push=_optional(table, "allow_push", "isolation.allow_push", bool, False),

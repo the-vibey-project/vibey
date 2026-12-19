@@ -11,6 +11,7 @@ from dataclasses import replace
 
 from vibey.application.interfaces.engines import EngineAdapter
 from vibey.domain.egress import EgressPolicy, EgressRuleError
+from vibey.domain.image_reference import ImageReference
 from vibey.infrastructure.container.docker_cli import DockerCli
 from vibey.infrastructure.container.egress_gate_lifecycle import (
     DockerRunner,
@@ -59,7 +60,7 @@ class ContainerIsolation:
         value = raw.get(key)
         if not isinstance(value, str) or not value.strip():
             raise ValueError(f"isolation.{key} is required when isolation.level is container")
-        return value.strip()
+        return ImageReference.check(value.strip())
 
     def applied_to(self, adapter: EngineAdapter) -> EngineAdapter:
         """`adapter` running its sessions in containers, when it spawns loop processes and
