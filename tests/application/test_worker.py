@@ -55,7 +55,7 @@ class _RecordingNotifications:
 
     async def notify(self, **kwargs: object) -> dict[str, object]:
         self.calls.append(kwargs)
-        return {"enabled": True, "desktop": True, "webhooks": []}
+        return {"enabled": True, "webhooks": []}
 
 
 def test_the_worker_loop_satisfies_its_declared_seam() -> None:
@@ -391,7 +391,7 @@ async def test_new_gates_are_sent_to_the_configured_notification_sink(
 async def test_notification_sink_failure_is_logged_without_losing_the_gate() -> None:
     class _FailingNotifications:
         async def notify(self, **kwargs: object) -> dict[str, object]:
-            raise RuntimeError("desktop unavailable")
+            raise RuntimeError("channel unavailable")
 
     job = make_job(PROJECT_ID)
     jobs = FakeJobRepository([job])
@@ -415,13 +415,13 @@ async def test_notification_sink_failure_is_logged_without_losing_the_gate() -> 
     ]
     assert logger.lines[0][2]["notification_kind"] == "human_gate_raised"
     assert logger.lines[0][2]["reason"] == "failed"
-    assert logger.lines[0][2]["error"] == "RuntimeError('desktop unavailable')"
+    assert logger.lines[0][2]["error"] == "RuntimeError('channel unavailable')"
 
 
 async def test_notification_sink_false_delivery_is_logged_without_losing_the_gate() -> None:
     class _FailedNotifications:
         async def notify(self, **kwargs: object) -> dict[str, object]:
-            return {"enabled": True, "desktop": False, "webhooks": []}
+            return {"enabled": True, "webhooks": [False]}
 
     job = make_job(PROJECT_ID)
     jobs = FakeJobRepository([job])
@@ -434,7 +434,9 @@ async def test_notification_sink_false_delivery_is_logged_without_losing_the_gat
         owner="w1",
         logger=logger,
         notifications=_FailedNotifications(),  # type: ignore[arg-type]
-        notification_config={"notifications": {"enabled": True}},
+        notification_config={
+            "notifications": {"enabled": True, "webhooks": [{"url": "https://example.test/hook"}]}
+        },
     )
 
     await loop.run_once(PROJECT_ID)
@@ -443,7 +445,7 @@ async def test_notification_sink_false_delivery_is_logged_without_losing_the_gat
     assert [(level, event) for level, event, _ in logger.lines] == [
         ("warning", "gate.notice_undeliverable")
     ]
-    assert logger.lines[0][2]["error"] == "desktop delivery returned false"
+    assert logger.lines[0][2]["error"] == "webhook delivery returned false"
 
 
 async def test_worker_records_queue_phase_and_job_telemetry() -> None:

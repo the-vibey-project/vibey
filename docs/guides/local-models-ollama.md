@@ -262,8 +262,8 @@ For the qwenloop storm profile used while developing this repository, see the co
 [qwenloop-storm.env.example](../examples/qwenloop-storm.env.example) examples. The checked-in
 storm profile uses `qwen3:14b`, a 32K context window, a 40-turn local budget, Ollama's
 OpenAI-compatible endpoint, and the single-model cache settings used for local agent work. Qwen
-lifecycle desktop notifications stay enabled and use macOS's `Ping` sound;
-`--desktop-notifications` is explicit in the example commands even though it is the default.
+no longer sends OS desktop notifications (that channel is retired; `--desktop-notifications` is
+accepted and ignored so older commands keep working).
 
 ### 3. The claudeloop profile
 

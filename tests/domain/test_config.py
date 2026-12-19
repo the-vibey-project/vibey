@@ -109,7 +109,10 @@ def test_minimal_config_applies_defaults() -> None:
     assert config.features.qwenloop is False
     assert config.qwenloop.backend == "auto"
     assert config.notifications.enabled is False
-    assert config.notifications.desktop is True
+    assert not hasattr(config.notifications, "desktop")
+    assert config.notifications.messaging is True
+    assert config.notifications.email_to == ()
+    assert config.notifications.sms_to == ()
     assert config.notifications.webhooks == ()
     assert config.telemetry.enabled is True
     assert config.telemetry.export_path is None
@@ -124,6 +127,31 @@ def test_telemetry_buffer_caps_load_from_toml() -> None:
 
     assert config.telemetry.max_spans == 50
     assert config.telemetry.max_samples == 7
+
+
+@pytest.mark.parametrize("value", ["true", "false"])
+def test_the_retired_desktop_key_is_tolerated_and_ignored(value: str) -> None:
+    """The OS desktop channel is retired (ADR-0101 amendment): a vibey.toml that still sets
+    `desktop` under `[notifications]` loads, and the key changes nothing."""
+    config = load_config_from_string(
+        f'[project]\nname = "old"\n\n[notifications]\nenabled = true\ndesktop = {value}\n'
+    )
+
+    assert config.notifications.enabled is True
+    assert not hasattr(config.notifications, "desktop")
+
+
+@pytest.mark.parametrize(
+    "fragment, match",
+    [
+        ('[notifications]\nemail_to = "ops@example.test"', "notifications.email_to"),
+        ("[notifications]\nsms_to = [1]", "notifications.sms_to"),
+        ('[notifications]\nmessaging = "yes"', "notifications.messaging"),
+    ],
+)
+def test_notification_channel_keys_are_typed(fragment: str, match: str) -> None:
+    with pytest.raises(ConfigError, match=match):
+        load_config_from_string(f'[project]\nname = "x"\n\n{fragment}\n')
 
 
 @pytest.mark.parametrize(
@@ -143,13 +171,16 @@ def test_telemetry_buffer_caps_must_be_at_least_one(fragment: str, match: str) -
 def test_notifications_and_telemetry_parse_from_toml() -> None:
     config = load_config_from_string(
         '[project]\nname = "observable"\n\n'
-        "[notifications]\nenabled = true\ndesktop = false\n\n"
+        '[notifications]\nenabled = true\nmessaging = false\nemail_to = [" ops@example.test ", "  "]\n'
+        'sms_to = ["+15550100"]\n\n'
         '[[notifications.webhooks]]\nurl = " https://example.test/hook "\nsecret = "s3cret"\n\n'
         '[telemetry]\nenabled = false\nexport_path = ".vibey/telemetry.json"\n'
     )
 
     assert config.notifications.enabled is True
-    assert config.notifications.desktop is False
+    assert config.notifications.messaging is False
+    assert config.notifications.email_to == ("ops@example.test",)
+    assert config.notifications.sms_to == ("+15550100",)
     assert config.notifications.webhooks[0].url == "https://example.test/hook"
     assert config.notifications.webhooks[0].secret == "s3cret"
     assert config.telemetry.enabled is False
@@ -306,6 +337,14 @@ def test_wrong_type_for_optional_field_is_rejected() -> None:
     text = '[project]\nname = "x"\n\n[isolation]\negress = "not-a-list"\n'
     with pytest.raises(ConfigError):
         load_config_from_string(text)
+
+
+@pytest.mark.parametrize("entry", ['"*"', '"10.0.0.1"', '"https://github.com"', "443"])
+def test_an_egress_entry_that_widens_the_allow_list_is_rejected(entry: str) -> None:
+    text = f'[project]\nname = "x"\n\n[isolation]\negress = [{entry}]\n'
+    with pytest.raises(ConfigError) as caught:
+        load_config_from_string(text)
+    assert caught.value.path == "isolation.egress"
 
 
 def test_require_reports_missing_field_by_path() -> None:

@@ -45,7 +45,7 @@ class NoticeReason(StrEnum):
     DISABLED = "disabled"
     """`[notifications] enabled` is false -- the default."""
     NO_CHANNEL = "no_channel"
-    """Enabled, but with desktop alerts off and no webhook: there is nowhere to send it."""
+    """Enabled, but with no webhook, messaging, email or SMS channel: there is nowhere to send it."""
     CONFIG_INVALID = "config_invalid"
     """The project's `[notifications]` table does not parse, so no channel can be trusted."""
     UNWIRED = "unwired"
@@ -139,7 +139,7 @@ class NoticeChannels:
         """Why no notice can reach anyone under `config`, or None when a channel exists."""
         if not config.enabled:
             return NoticeReason.DISABLED
-        if not config.desktop and not config.webhooks:
+        if not (config.webhooks or config.messaging or config.email_to or config.sms_to):
             return NoticeReason.NO_CHANNEL
         return None
 
@@ -153,17 +153,28 @@ class NoticeChannels:
             return str(result["error"])
         if result.get("enabled") is False:
             return "notification service reported disabled"
-        if config.desktop and result.get("desktop") is not True:
-            return "desktop delivery returned false"
+        if config.messaging and result.get("messaging") is False:
+            return "messaging delivery returned false"
+        for channel, recipients in (("email", config.email_to), ("sms", config.sms_to)):
+            if recipients and (reason := self._fan_out(result, channel, len(recipients))):
+                return reason
         if not config.webhooks:
             return None
-        deliveries = result.get("webhooks")
+        return self._fan_out(result, "webhook", len(config.webhooks), key="webhooks")
+
+    @staticmethod
+    def _fan_out(
+        result: Mapping[str, object], channel: str, expected: int, *, key: str | None = None
+    ) -> str | None:
+        """Why a channel that sends once per destination did not deliver to all of them,
+        or None when it reported `expected` deliveries and every one succeeded."""
+        deliveries = result.get(key or channel)
         if not isinstance(deliveries, Sequence) or isinstance(deliveries, str | bytes):
-            return "webhook delivery results were missing"
-        if len(deliveries) != len(config.webhooks):
-            return "webhook delivery results did not match configured destinations"
+            return f"{channel} delivery results were missing"
+        if len(deliveries) != expected:
+            return f"{channel} delivery results did not match configured destinations"
         if any(delivery is not True for delivery in deliveries):
-            return "webhook delivery returned false"
+            return f"{channel} delivery returned false"
         return None
 
 

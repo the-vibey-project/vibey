@@ -1,0 +1,1 @@
+Declare the ruleset bypass list as code: organization admin, repository admin, maintain and write on both the `develop` and `main` rulesets in `.vibey-gh.toml`, so `vibey-gh rulesets` keeps it instead of erasing a list set by hand in the settings page. Applying it stays a deliberate `uv run vibey-gh rulesets`.

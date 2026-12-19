@@ -51,7 +51,7 @@ class _Logger:
 
 class _Sink:
     def __init__(self, result: Mapping[str, object] | Exception | None = None) -> None:
-        self._result = result if result is not None else {"desktop": True, "webhooks": []}
+        self._result = result if result is not None else {"webhooks": []}
         self.calls: list[dict[str, object]] = []
 
     async def notify(self, **kwargs: object) -> Mapping[str, object]:
@@ -160,7 +160,7 @@ async def test_a_delivered_notice_is_recorded_and_said() -> None:
         gate, notice=0, config=ENABLED
     )
     assert notice.delivered
-    assert notice.channels == {"desktop": True, "webhooks": []}
+    assert notice.channels == {"webhooks": []}
     assert store.records == [notice]
     assert logger.events() == [("info", "gate.notified")]
     assert sink.calls[0]["payload"] == {
@@ -178,7 +178,7 @@ async def test_a_delivered_notice_is_recorded_and_said() -> None:
     [
         ({}, NoticeReason.DISABLED),
         ({"notifications": {"enabled": False}}, NoticeReason.DISABLED),
-        ({"notifications": {"enabled": True, "desktop": False}}, NoticeReason.NO_CHANNEL),
+        ({"notifications": {"enabled": True, "messaging": False}}, NoticeReason.NO_CHANNEL),
         ({"notifications": {"enabled": "yes"}}, NoticeReason.CONFIG_INVALID),
     ],
 )
@@ -214,20 +214,26 @@ async def test_a_process_with_no_sink_says_so() -> None:
 async def test_a_sink_that_raises_is_a_failed_notice_not_a_lost_gate() -> None:
     logger = _Logger()
     notice = await GateNoticeService(
-        sink=_Sink(RuntimeError("no desktop")), store=_Store(), logger=logger
+        sink=_Sink(RuntimeError("no channel")), store=_Store(), logger=logger
     ).deliver(_gate(uuid4()), notice=0, config=ENABLED)
     assert notice.reason is NoticeReason.FAILED
-    assert notice.detail == "RuntimeError('no desktop')"
-    assert logger.lines[0][2]["error"] == "RuntimeError('no desktop')"
+    assert notice.detail == "RuntimeError('no channel')"
+    assert logger.lines[0][2]["error"] == "RuntimeError('no channel')"
 
 
 async def test_a_channel_that_did_not_deliver_is_a_failed_notice() -> None:
     notice = await GateNoticeService(
-        sink=_Sink({"desktop": False, "webhooks": []}), store=_Store(), logger=_Logger()
-    ).deliver(_gate(uuid4()), notice=0, config=ENABLED)
+        sink=_Sink({"webhooks": [False]}), store=_Store(), logger=_Logger()
+    ).deliver(
+        _gate(uuid4()),
+        notice=0,
+        config={
+            "notifications": {"enabled": True, "webhooks": [{"url": "https://example.test/h"}]}
+        },
+    )
     assert notice.reason is NoticeReason.FAILED
-    assert notice.detail == "desktop delivery returned false"
-    assert notice.channels == {"desktop": False, "webhooks": []}
+    assert notice.detail == "webhook delivery returned false"
+    assert notice.channels == {"webhooks": [False]}
 
 
 async def test_a_store_that_fails_is_said_and_the_notice_stands() -> None:

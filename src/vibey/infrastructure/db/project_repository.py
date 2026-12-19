@@ -173,18 +173,10 @@ class PostgresProjectRepository:
         self._notifications = notifications
 
     @staticmethod
-    def _notification_failed(result: Mapping[str, object], config: Mapping[str, object]) -> bool:
+    def _notification_failed(result: Mapping[str, object]) -> bool:
         if result.get("enabled") is not True:
             return False
         if result.get("error"):
-            return True
-        raw_config = config.get("notifications")
-        desktop_enabled = (
-            isinstance(raw_config, Mapping)
-            and raw_config.get("enabled") is True
-            and raw_config.get("desktop", True) is True
-        )
-        if desktop_enabled and result.get("desktop") is False:
             return True
         webhooks = result.get("webhooks")
         return isinstance(webhooks, list) and any(delivery is False for delivery in webhooks)
@@ -375,7 +367,7 @@ class PostgresProjectRepository:
                 },
                 config=settled.config,
             )
-            if self._notification_failed(result, settled.config):
+            if self._notification_failed(result):
                 logger.warning(
                     "notification delivery failed for project %s: %s",
                     settled.project_id,

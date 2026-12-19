@@ -65,7 +65,7 @@ SILENCE_DETAIL: Final[Mapping[NoticeReason, str]] = {
         "enable a channel, or watch `vibey gates`"
     ),
     NoticeReason.NO_CHANNEL: (
-        "[notifications] is enabled with desktop alerts off and no webhook, so there is "
+        "[notifications] is enabled with no webhook, messaging, email or SMS channel, so there is "
         "nowhere to send a notice"
     ),
     NoticeReason.UNWIRED: "this process was composed without a notification sink",

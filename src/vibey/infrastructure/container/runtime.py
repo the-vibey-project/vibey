@@ -6,7 +6,11 @@ import shutil
 from collections.abc import Awaitable, Callable, Sequence
 from contextlib import suppress
 
-from vibey.infrastructure.container.config import ContainerConfig, ContainerResult
+from vibey.infrastructure.container.config import (
+    ContainerConfig,
+    ContainerNetworkError,
+    ContainerResult,
+)
 
 
 class OciContainerExecutor:
@@ -35,8 +39,7 @@ class OciContainerExecutor:
         if config.read_only_root:
             argv.append("--read-only")
 
-        if config.network_mode:
-            argv.append(f"--network={config.network_mode}")
+        argv.append(f"--network={self._network(config)}")
 
         if config.memory_limit:
             argv.append(f"--memory={config.memory_limit}")
@@ -57,12 +60,44 @@ class OciContainerExecutor:
         argv.extend(["-v", f"{resolved_worktree}:{config.container_worktree_path}:rw"])
         argv.extend(["-w", config.container_worktree_path])
 
-        for k, v in config.env_vars.items():
+        for k, v in self._environment(config).items():
             argv.extend(["-e", f"{k}={v}"])
 
         argv.append(config.image)
         argv.extend(inner_command)
         return argv
+
+    @staticmethod
+    def _network(config: ContainerConfig) -> str:
+        """Fail closed: the network is `none`, or it is a named network whose only route out
+        is the egress proxy. Anything else -- no setting, the runtime's default bridge, `host`
+        -- is egress no allow-list governs, and is refused rather than passed on."""
+        if config.egress_proxy is None:
+            if config.network_mode != "none":
+                raise ContainerNetworkError(
+                    f"network {config.network_mode!r} has no egress allow-list: "
+                    "use 'none', or give an egress_proxy and a network that only reaches it"
+                )
+            return "none"
+        if config.network_mode in ("", "none", "host", "bridge", "default"):
+            raise ContainerNetworkError(
+                f"network {config.network_mode!r} cannot be the allow-listed network: "
+                "name an internal network whose only route out is the egress proxy"
+            )
+        return config.network_mode
+
+    @staticmethod
+    def _environment(config: ContainerConfig) -> dict[str, str]:
+        """The caller's variables, plus the proxy for every client that honours one. The
+        proxy's variables win, so a job cannot be told to skip it by its own environment."""
+        env = dict(config.env_vars)
+        if config.egress_proxy is not None:
+            url = f"http://{config.egress_proxy}"
+            for name in ("HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy"):
+                env[name] = url
+            for name in ("NO_PROXY", "no_proxy"):
+                env[name] = ""
+        return env
 
     async def run(
         self,

@@ -17,7 +17,6 @@ from vibey.infrastructure.build.gate_runner import SubprocessGateRunner
 from vibey.infrastructure.engines.descriptors import BY_ENGINE_ID
 from vibey.infrastructure.engines.engine_environment import EngineEnvironmentPolicy
 from vibey.infrastructure.git.clean_env import CleanGitEnvSubprocessExecutor
-from vibey.infrastructure.notify.desktop import DesktopNotifier
 from vibey.infrastructure.skills_context import VibeySkillsContextCompiler
 from vibey.infrastructure.workflows.gh_workflows import GhCliSubprocessExecutor
 
@@ -36,7 +35,7 @@ def test_no_engine_session_receives_it(engine: object) -> None:
     assert _NAME not in env
 
 
-def test_no_gate_command_git_call_az_call_notifier_or_skills_cli_receives_it(
+def test_no_gate_command_git_call_az_call_or_skills_cli_receives_it(
     tmp_path: Path,
 ) -> None:
     builders = {
@@ -44,7 +43,6 @@ def test_no_gate_command_git_call_az_call_notifier_or_skills_cli_receives_it(
         "git": CleanGitEnvSubprocessExecutor()._environment,
         "az": AzCliSubprocessExecutor().environment,
         "gh": GhCliSubprocessExecutor().environment,
-        "notifier": DesktopNotifier()._environment,
         "skills": VibeySkillsContextCompiler(
             mode="shadow", index_path=tmp_path / "index"
         )._environment,

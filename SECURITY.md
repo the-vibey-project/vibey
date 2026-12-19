@@ -208,8 +208,8 @@ agent and its services) and ADR-0102 (local-first search), all under
   repository's config like any gate command. The scratch repository `vibey doctor
   --conformance` creates is driven by the application layer with the doctor's environment.
   The `az` CLI runs through its own executor with the system basics plus the Azure CLI's
-  configuration variables; the desktop notifier runs `osascript`/`notify-send` with the
-  system basics and passes the notification's text as arguments, never as script.
+  configuration variables. (The OS desktop notifier that once ran `osascript`/`notify-send`
+  is retired, so no notification path spawns a child process.)
 - All ledger and telemetry records run through redaction masks (`redact.py`) to prevent leakage of credentials, tokens, or private keys.
 
 ### 6. Webhook Payload Integrity — implemented, unit-tested, and active when configured
