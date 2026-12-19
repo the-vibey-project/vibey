@@ -133,7 +133,7 @@ def test_telemetry_buffer_caps_load_from_toml() -> None:
 
 @pytest.mark.parametrize("value", ["true", "false"])
 def test_the_retired_desktop_key_is_tolerated_and_ignored(value: str) -> None:
-    """The OS desktop channel is retired (ADR-0101 amendment): a vibey.toml that still sets
+    """The OS desktop channel is retired (ADR-0108 amendment): a vibey.toml that still sets
     `desktop` under `[notifications]` loads, and the key changes nothing."""
     config = load_config_from_string(
         f'[project]\nname = "old"\n\n[notifications]\nenabled = true\ndesktop = {value}\n'
