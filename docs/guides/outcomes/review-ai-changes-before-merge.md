@@ -89,7 +89,8 @@ is the one step no code can do.
 `.vibey-gh.toml` and apply them with `vibey-gh rulesets`. The managed workflows publish
 `PR evaluate / gate` and `PR review / gate` for one commit; a new push restarts them. This
 repository requires its own CI checks instead, one approval, code-owner review, and
-GitHub's merge queue on `develop` with no bypass
+direct merges through `vibey-gh merge-train` on `develop`, with the bypass list
+(organization admin, repository admin, maintain, write) declared in the same file
 ([`.vibey-gh.toml`](https://github.com/the-vibey-project/vibey/blob/develop/.vibey-gh.toml)).
 
 **6. Let the merge train merge.** `vibey-gh merge-train` merges only a pull request that is

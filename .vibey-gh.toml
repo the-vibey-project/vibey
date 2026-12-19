@@ -193,9 +193,9 @@ squash_merge_commit_message = "PR_BODY"
 enabled = true
 
 # `gates` is the whole 7-gate sweep in one job, which is why one check covers it. Bypass is
-# OrganizationAdmin plus RepositoryRole:5 (admin): the merge train needs a seat that can
-# land a green PR, and a ruleset the automation cannot satisfy is a ruleset somebody
-# switches off.
+# OrganizationAdmin plus the repository roles admin (5), maintain (2) and write (4), on both
+# rulesets: the merge train needs a seat that can land a green PR, and a ruleset the
+# automation cannot satisfy is a ruleset somebody switches off.
 #
 # The no-loss lane is the second check: ci.yml's job of that exact name runs the no-loss
 # property suite at the 10,000 examples the definition of done asks for (#213). `gates`
@@ -215,13 +215,16 @@ required_checks  = [
 required_approvals = 1
 # The owner in .github/CODEOWNERS must approve a change to a protected path.
 require_code_owner_review = true
-# No bypass on develop (2026-11-15, the operator's decision): everything lands through the
-# merge train, one squash merge at a time, after the required checks, so no seat may skip them.
-# The operator is still the required approver; what is gone is the seat that could merge past
-# a red or pending check. `main` keeps its bypass below: a promotion is one controlled rebase
-# and there is no queue there. "CI result" is the aggregate job in ci.yml, red when any job is
-# red, cancelled or never ran.
-bypass_actors    = []
+# The bypass list (2026-12-19, the operator's decision, reversing the 2026-11-15 "no bypass"
+# on develop): organization admin, repository admin, maintain and write, always allowed. It is
+# declared here, not set in the settings page, because `vibey-gh rulesets` writes the whole
+# ruleset every run and erases a bypass actor added by hand, so a list kept only in the UI
+# lasts until the next reconcile. The repository-role ids are GitHub's: 2 maintain, 4 write,
+# 5 admin. The standing rule for automation is unchanged and is not a ruleset matter: no
+# agent uses `--admin` or any other route around a gate (CLAUDE.md, SD-01 section 6); the
+# bypass is the operator's seat, not a licence. "CI result" is the aggregate job in ci.yml, red
+# when any job is red, cancelled or never ran.
+bypass_actors    = ["OrganizationAdmin", "RepositoryRole:5", "RepositoryRole:2", "RepositoryRole:4"]
 # No `minimum_coverage` here, on purpose (2026-11-12). GitHub's code-coverage rule is
 # evaluated on every push to the branch, and the merge queue (since removed, #1989) pushed a
 # commit, not a pull request: the rule suite for every queue push read "Code coverage checks
@@ -249,7 +252,7 @@ required_checks  = [
 ]
 required_approvals = 1
 require_code_owner_review = true
-bypass_actors    = ["OrganizationAdmin", "RepositoryRole:5"]
+bypass_actors    = ["OrganizationAdmin", "RepositoryRole:5", "RepositoryRole:2", "RepositoryRole:4"]
 # The same floor the hand-made "main" ruleset carries, moved into the declared one so that
 # ruleset can be deleted without losing it (see [rulesets.integration]).
 minimum_coverage = 100
