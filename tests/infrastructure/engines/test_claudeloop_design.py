@@ -174,3 +174,17 @@ async def test_object_list_rejects_non_dict_items() -> None:
 
     with pytest.raises(ValueError, match="must be an object"):
         as_object_list([1, 2], "items")
+
+
+async def test_the_provider_asks_its_process_for_the_isolation_it_was_given(
+    tmp_path: Path,
+) -> None:
+    from vibey.domain.engine import IsolationLevel
+
+    process = FakeProcess(["not json"])
+    provider = ClaudeLoopDesignProvider(
+        process=process, worktree_path=tmp_path, isolation=IsolationLevel.CONTAINER
+    )
+    with pytest.raises(ValueError):
+        await provider.batch(DesignStage.CONTEXT_FREE, ())
+    assert process.calls[0][0].isolation is IsolationLevel.CONTAINER

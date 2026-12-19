@@ -20,13 +20,15 @@ import re
 import shutil
 import signal
 import subprocess  # nosec B404 - fixed argv, never shell=True
+import tempfile
 import time
 from collections.abc import AsyncIterator, Mapping
 from contextlib import suppress
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import TextIO
+from uuid import uuid4
 
 import structlog
 
@@ -249,21 +251,18 @@ class LoopProcessAdapter:
         )
 
     def _with_effective_isolation(self, spec: RunSpec) -> RunSpec:
-        """`spec` saying what this adapter will actually do, or a refusal.
+        """`spec`, if it asks for the isolation this adapter gives; a refusal if not.
 
-        The BUILD handlers build every spec as `WORKTREE`: they do not know whether a launcher
-        was wired in. So a run is the isolation the adapter gives it, and the descriptor's
-        flags for that level apply. The other way round is a refusal, never a quiet
-        downgrade: a run that asks for `container` or `vm` and would get neither must not run
-        on the host as if it had them."""
-        if self.launcher is not None:
-            if spec.isolation is IsolationLevel.VM:
-                raise ValueError("isolation 'vm' has no runtime: use worktree or container")
-            return replace(spec, isolation=IsolationLevel.CONTAINER)
-        if spec.isolation is not IsolationLevel.WORKTREE:
+        The handlers ask for the project's configured level (`ContainerIsolation.level`); this
+        adapter gives its launcher's level, or `worktree` with none. A difference is a wiring
+        mistake, and it is never settled by quietly picking one: a run that asked for
+        `container` must not run on the host, and one that asked for the host must not be
+        reported as isolated."""
+        given = IsolationLevel.WORKTREE if self.launcher is None else self.launcher.level
+        if spec.isolation is not given:
             raise ValueError(
-                f"the run asks for {spec.isolation.value!r} isolation but this adapter has no "
-                "runtime for it: refusing to run it on the host"
+                f"the run asks for {spec.isolation.value!r} isolation but this adapter gives "
+                f"{given.value!r}: refusing to run it"
             )
         return spec
 
@@ -391,9 +390,61 @@ class LoopProcessAdapter:
         _help_text_cache[binary_path] = normalized
         return normalized
 
+    @property
+    def _probes_in_container(self) -> bool:
+        """Whether `--version` and `doctor` run in the image the sessions will run in. A VM
+        launcher is left out: it needs a linked git worktree, which a probe has no use for."""
+        return self.launcher is not None and self.launcher.level is IsolationLevel.CONTAINER
+
+    async def _probe(
+        self, binary_path: str, *args: str, timeout: float
+    ) -> tuple[int | None, bytes, bytes]:
+        """Run `<binary> <args>` and return its exit code and output, where the sessions run.
+
+        On the host that is the engine's binary as the worker's user. With a container
+        launcher it is the image's own binary, in a container with an empty scratch directory
+        as its worktree: a probe that ran the host's binary would say nothing about the one
+        that will run the session (and would find none at all on a host that has not got it)."""
+        if not self._probes_in_container or self.launcher is None:
+            proc = await self._spawn(
+                binary_path,
+                *args,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE,
+                start_new_session=True,
+            )
+            stdout, stderr = await self._communicate(proc, timeout=timeout)
+            return proc.returncode, stdout, stderr
+        run_id = f"preflight-{uuid4().hex[:12]}"
+        scratch = Path(tempfile.mkdtemp(prefix="vibey-preflight-"))
+        try:
+            wrapped = await self.launcher.wrap(
+                [self.descriptor.binary, *args],
+                run_id=run_id,
+                worktree=scratch,
+                env=self._engine_environment(),
+            )
+            proc = await self._spawn(
+                shutil.which(wrapped[0]) or wrapped[0],
+                *wrapped[1:],
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE,
+                cwd=scratch,
+                start_new_session=True,
+            )
+            stdout, stderr = await self._communicate(proc, timeout=timeout)
+            return proc.returncode, stdout, stderr
+        finally:
+            with contextlib.suppress(Exception):
+                await self.launcher.kill(run_id)
+            shutil.rmtree(scratch, ignore_errors=True)
+
     async def preflight(self) -> PreflightResult:
         """Check if binary exists and auth is OK (via `doctor`)."""
         binary_path = shutil.which(self.descriptor.binary)
+        if self._probes_in_container:
+            # The binary is in the image, not on this host.
+            binary_path = binary_path or self.descriptor.binary
         if not binary_path:
             return PreflightResult(
                 installed=False,
@@ -404,14 +455,9 @@ class LoopProcessAdapter:
 
         # Try to get version
         try:
-            proc = await self._spawn(
-                binary_path,
-                "--version",
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE,
-                start_new_session=True,
+            _, stdout, stderr = await self._probe(
+                binary_path, "--version", timeout=self.version_timeout
             )
-            stdout, stderr = await self._communicate(proc, timeout=self.version_timeout)
             version_output = (stdout or stderr).decode().strip()
             version = version_output.split()[-1] if version_output else None
         except (TimeoutError, Exception) as e:
@@ -426,16 +472,10 @@ class LoopProcessAdapter:
         auth_ok = False
         detail = ""
         try:
-            proc = await self._spawn(
-                binary_path,
-                "doctor",
-                *self.descriptor.doctor_args,
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE,
-                start_new_session=True,
+            returncode, stdout, stderr = await self._probe(
+                binary_path, "doctor", *self.descriptor.doctor_args, timeout=self.doctor_timeout
             )
-            stdout, stderr = await self._communicate(proc, timeout=self.doctor_timeout)
-            auth_ok = proc.returncode == 0
+            auth_ok = returncode == 0
             if not auth_ok:
                 detail = (stderr or stdout).decode().strip()[:500]
         except (TimeoutError, Exception) as e:

@@ -309,3 +309,17 @@ def test_the_shared_decoder_reports_an_empty_plan_rather_than_indexing_it() -> N
     assert WorkPlanDecoder().violations((), ["AC-1"], strict=True) == (
         "decomposition produced no work items",
     )
+
+
+async def test_the_decomposer_asks_its_process_for_the_isolation_it_was_given(
+    tmp_path: Path,
+) -> None:
+    from vibey.domain.engine import IsolationLevel
+
+    process = FakeProcess(["not json"])
+    producer = ClaudeLoopWorkPlanProducer(
+        process=process, worktree_path=tmp_path, isolation=IsolationLevel.CONTAINER
+    )
+    with pytest.raises(ValueError):
+        await producer.decompose(_spec())
+    assert process.calls[0][0].isolation is IsolationLevel.CONTAINER

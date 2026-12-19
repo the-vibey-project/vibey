@@ -177,6 +177,8 @@ async def run_conformance(
             worktree_path=Path(trivial_worktree),
             prompt="- [ ] Create a file at test.txt containing the text OK, then finish.",
             effort=Effort.TRIVIAL,
+            # Deliberately the host: conformance checks the engine's own contract on a scratch
+            # directory, not a project's isolation (a contained adapter would refuse this).
             isolation=IsolationLevel.WORKTREE,
         )
         handle = await adapter.start(spec)

@@ -1294,3 +1294,24 @@ def test_a_wind_down_seed_still_reaches_the_next_engine_verbatim_whatever_the_br
     from vibey.application.build_implement_handler import _render_prompt
 
     assert _render_prompt("i", {"seed_prompt": "the seed"}, brief="# Your task\n") == "the seed"
+
+
+async def test_the_session_asks_for_the_isolation_the_project_configured(tmp_path: Path) -> None:
+    from vibey.domain.engine import IsolationLevel
+
+    for level in (IsolationLevel.WORKTREE, IsolationLevel.CONTAINER):
+        engine = _PromptRecordingEngine(descriptor=CLAUDELOOP, base_dir=tmp_path / f"e-{level}")
+        jobs = FakeJobRepository()
+        handler = BuildImplementHandler(
+            worktrees=FakeWorktrees(tmp_path / f"w-{level}"),
+            provisioner=FakeProvisioner(),
+            engine=engine,
+            ledger=FakeLedger(),
+            jobs=jobs,
+            clock=FixedClock(),
+            isolation=level,
+        )
+        job = _job(payload={"title": "do the thing", "verification": {}})
+        jobs.seed_leased(job)
+        await handle_leased(handler, job)
+        assert [spec.isolation for spec in engine.started] == [level]  # type: ignore[attr-defined]
