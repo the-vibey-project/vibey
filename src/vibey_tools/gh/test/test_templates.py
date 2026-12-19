@@ -2488,6 +2488,45 @@ def test_a_gateway_endpoint_reaches_every_step_with_both_header_conventions(name
     assert "ANTHROPIC_API_KEY" not in rendered
 
 
+@pytest.mark.parametrize("name", AI_TEMPLATES)
+def test_subscription_auth_renders_the_oauth_token_input_in_every_step(name, tmp_path: Path):
+    rendered = render_workflow(
+        WORKFLOWS / name,
+        GhConfig(
+            root=tmp_path,
+            ai=AiConfig(auth="oauth", auth_secret="CLAUDE_CODE_OAUTH_TOKEN"),
+        ),
+    )
+    assert "__VIBEY_GH" not in rendered
+    assert yaml.safe_load(rendered)
+    calls = rendered.count("uses: anthropics/claude-code-action")
+    assert (
+        rendered.count("claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}") == calls
+    )
+    # The API-key input is gone, so no step can bill a key the operator did not declare.
+    assert "anthropic_api_key" not in rendered
+
+
+@pytest.mark.parametrize(
+    "kwargs,match",
+    [
+        ({"auth": "password"}, "ai.auth must be"),
+        ({"auth": "oauth", "base_url": "https://gateway.example.test"}, "cannot be combined"),
+    ],
+)
+def test_ai_auth_refuses_what_it_cannot_render(kwargs, match):
+    with pytest.raises(ValueError, match=match):
+        AiConfig(**kwargs)
+
+
+def test_ai_auth_is_read_from_the_toml(tmp_path: Path):
+    (tmp_path / ".vibey-gh.toml").write_text(
+        '[ai]\nauth = "oauth"\nauth_secret = "CLAUDE_CODE_OAUTH_TOKEN"\n'
+    )
+    cfg = load_config(tmp_path)
+    assert cfg.ai.auth == "oauth" and cfg.ai.auth_secret == "CLAUDE_CODE_OAUTH_TOKEN"
+
+
 @pytest.mark.parametrize(
     "kwargs,match",
     [

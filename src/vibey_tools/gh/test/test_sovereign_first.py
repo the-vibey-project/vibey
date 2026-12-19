@@ -1430,9 +1430,19 @@ def test_this_repository_declares_no_paid_pr_automation(root):
     if where is None:  # pragma: no cover - a standalone sdist has no workspace
         pytest.skip("no workspace configuration outside the tenant")
     text = (where / ".vibey-gh.toml").read_text(encoding="utf-8")
+    cfg = load_config(where)
     for key in PAID_DECLARATIONS:
+        if root == "workspace" and key == "paid_review":
+            # ADR-0107 supersedes the 2026-09-24 instruction for the REVIEW only: the Claude
+            # Code CLI is the default engine, so this repository declares a paid review. It
+            # must be declared aloud (8.b) and must authenticate with the operator's
+            # subscription token, never a per-token API key.
+            assert "paid_review = true" in text
+            assert cfg.pr_automation.paid_review is True
+            assert cfg.ai.auth == "oauth" and cfg.ai.auth_secret == "CLAUDE_CODE_OAUTH_TOKEN"
+            continue
         assert f"{key} = false" in text
-        assert getattr(load_config(where).pr_automation, key) is False
+        assert getattr(cfg.pr_automation, key) is False
 
 
 def test_a_paid_review_is_declared_only():
