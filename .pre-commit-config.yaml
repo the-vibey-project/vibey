@@ -8,6 +8,15 @@ repos:
 
   - repo: local
     hooks:
+      - id: secret-scan
+        # The credential-shaped-text scan CI runs as "Gate 0 - secret scan": the family's one
+        # catalogue of credential shapes (vibey-runners-common) over the files being committed,
+        # with scripts/secret_scan.toml as the allowlist. Fast, so it runs on every commit.
+        name: no credential-shaped text in the committed files
+        entry: uv run --extra dev python scripts/secret_scan.py
+        language: system
+        stages: [pre-commit]
+
       - id: prepush-tier
         # Tier T1 of docs/plans/test-tiers.md: a push runs what its own change can break, not
         # the whole repository. scripts/prepush_tier.py (read its docstring) runs lint-imports,
