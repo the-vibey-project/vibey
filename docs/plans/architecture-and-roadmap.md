@@ -316,9 +316,9 @@ workspace ([ADR-0021](../architecture/decisions/0021-one-tree-history-preserved.
 shared `common` package), and `src/vibey_tools/` (`gh`, `skills`, `bootstrap` — the
 packages `vibey_gh`, `vibey_skills`, `vibey_bootstrap`). The krypton clients that once lived under `clients/` (mobile and web, desktop in C on GTK 4,
 VS Code, and the `krypton-app` package that shipped them) and the TypeScript core they shared
-are retired and removed from the tree
-([ADR-0108](../architecture/decisions/0108-acp-is-the-primary-interface.md), which supersedes
-in part ADR-0065, ADR-0067, ADR-0069 and ADR-0073): a person reaches vibey through an agent
+are gone from the code tree; the decision to retire them is not yet ratified
+([ADR-0108](../architecture/decisions/0108-acp-is-the-primary-interface.md), which, once ratified,
+supersedes in part ADR-0065, ADR-0067, ADR-0069 and ADR-0073): a person reaches vibey through an agent
 they already use, over `vibey acp` or `vibey mcp`.
 Each Python tenant keeps its own test, lint and coverage gates in this repository's CI
 ([ADR-0022](../architecture/decisions/0022-absorbed-packages-keep-their-own-gates.md)), and
