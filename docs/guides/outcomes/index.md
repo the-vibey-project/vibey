@@ -15,7 +15,7 @@ Need vibey first? One command installs it and its runners on macOS or Linux, fet
 Python 3.12 if they are missing:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/the-vibey-project/vibey/main/scripts/install.sh | sh -s -- --with-krypton
+curl -fsSL https://raw.githubusercontent.com/the-vibey-project/vibey/main/scripts/install.sh | sh
 ```
 
 It does not set up PostgreSQL 14 or later, the database, Ollama or the model; `vibey doctor`,

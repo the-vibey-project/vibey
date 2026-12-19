@@ -21,6 +21,7 @@ from vibey.infrastructure.container.engine_launcher import EngineContainerLaunch
 from vibey.infrastructure.container.interfaces.container_interfaces import (
     EngineLauncherInterface,
 )
+from vibey.infrastructure.container.runtime import OciContainerExecutor
 
 
 class ContainerIsolation:
@@ -52,8 +53,9 @@ class ContainerIsolation:
         except EgressRuleError as error:
             raise ValueError(f"isolation.egress: {error}") from error
         docker = runner or DockerCli()
-        gate = EgressGateLifecycle(policy, image=gate_image, runner=docker)
-        return cls(EngineContainerLauncher(gate, image=image, runner=docker))
+        runtime = OciContainerExecutor.detect_runtime()
+        gate = EgressGateLifecycle(policy, image=gate_image, runner=docker, runtime=runtime)
+        return cls(EngineContainerLauncher(gate, image=image, runner=docker, runtime=runtime))
 
     @staticmethod
     def _named(raw: Mapping[str, object], key: str) -> str:

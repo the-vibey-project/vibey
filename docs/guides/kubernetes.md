@@ -154,8 +154,8 @@ and [ADR-0043](../architecture/decisions/0043-sovereign-surfaces-install.md).
   `CODEX_API_KEY`. Declare the engines you mean to use in `worker.engines`:
   `vibey doctor --cluster --engines <the same list>` then reports `engine-auth` as `FAIL` for any
   of them without a key (see [Preflight from inside a pod](#preflight-from-inside-a-pod)).
-- **No hub in the chart.** There is no `vibey serve` Deployment, so nothing outside the
-  cluster can reach an in-cluster install over HTTP. Create projects and answer gates with `vibey new` and
+- **No hub in the chart.** There is no `vibey serve` Deployment, so `vibey mcp` and `vibey acp`
+  cannot reach an in-cluster install. Create projects and answer gates with `vibey new` and
   `vibey answer` in a pod, or with the operator (below).
 - **The operator is implemented, but off by default.** See
   [The kopf operator](#7-the-kopf-operator-optional).

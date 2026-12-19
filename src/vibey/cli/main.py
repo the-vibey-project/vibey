@@ -136,6 +136,7 @@ from vibey.infrastructure.config_loader import (
     DESIGN_RESEARCH_ON_UNAVAILABLE_ENV,
     load_runtime_config_from_path,
 )
+from vibey.infrastructure.container.engine_launcher import EngineContainerLauncher
 from vibey.infrastructure.db.ledger_repository import PostgresLedgerRepository
 from vibey.infrastructure.engines.claudeloop_design import ClaudeLoopDesignProvider
 from vibey.infrastructure.engines.claudeloop_process import (
@@ -3067,6 +3068,8 @@ def worker(
                 # A session leads its own process group, so it would outlive a worker
                 # stopped by Ctrl-C; end every one still running before going.
                 await LoopProcessAdapter.end_active_sessions()
+                # ...and the containers they ran in, and the egress gate, which outlive it.
+                await EngineContainerLauncher.close_all()
                 await notifier.close()
 
     with guard():

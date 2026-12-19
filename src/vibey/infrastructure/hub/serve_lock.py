@@ -1,7 +1,7 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """One hub per user (#1186): the lock a running `vibey serve` holds.
 
-Every krypton UI reaches the hub on this computer, so two hubs would split the paired
+Every hub client reaches the hub on this computer, so two hubs would split the paired
 devices, the token's meaning and the port. The hub takes an exclusive `flock` on
 `<state_dir>/serve.lock` before it opens anything and keeps it until it exits. A lock held
 by a process that has died is released by the kernel, so a crash never leaves a stale lock

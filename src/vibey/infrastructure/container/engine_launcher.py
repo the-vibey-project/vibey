@@ -16,6 +16,7 @@ not stop the container once the client is killed outright.
 """
 
 from collections.abc import Mapping, Sequence
+from contextlib import suppress
 from pathlib import Path
 
 from vibey.infrastructure.container.config import ContainerConfig
@@ -24,6 +25,10 @@ from vibey.infrastructure.container.interfaces.container_interfaces import (
     EgressGateLifecycleInterface,
 )
 from vibey.infrastructure.container.runtime import OciContainerExecutor
+
+_launchers: list["EngineContainerLauncher"] = []
+"""Every launcher built in this process, for `close_all`. Module-level for the same reason as
+the adapter's session registry: the worker's shutdown has no handle on them."""
 
 
 class EngineContainerLauncher:
@@ -35,12 +40,16 @@ class EngineContainerLauncher:
         *,
         image: str,
         runner: DockerRunner,
+        runtime: str = "docker",
         executor: OciContainerExecutor | None = None,
     ) -> None:
         self._gate = gate
         self._image = image
         self._run = runner
-        self._executor = executor or OciContainerExecutor(runtime_binary="docker")
+        self._runtime = runtime
+        self._executor = executor or OciContainerExecutor(runtime_binary=runtime)
+        self._runs: set[str] = set()
+        _launchers.append(self)
 
     @staticmethod
     def name(run_id: str) -> str:
@@ -65,8 +74,32 @@ class EngineContainerLauncher:
         built = self._executor.build_argv(config, list(argv))
         # `-i` keeps stdin open for `send_prompt`; `--init` reaps what the engine starts.
         index = built.index("--rm") + 1
-        built[index:index] = ["-i", "--init", "--name", self.name(run_id)]
+        built[index:index] = [
+            "-i", "--init", "--name", self.name(run_id), "--label", f"vibey-run={run_id}",
+        ]  # fmt: skip
+        self._runs.add(run_id)
         return built
 
     async def kill(self, run_id: str) -> None:
-        await self._run(["docker", "rm", "-f", self.name(run_id)])
+        self._runs.discard(run_id)
+        await self._run([self._runtime, "rm", "-f", self.name(run_id)])
+
+    async def close(self) -> None:
+        """Remove every run container this launcher started and its gate. Never raises: it
+        runs in the worker's shutdown, where housekeeping that failed must not fail the exit."""
+        for run_id in sorted(self._runs):
+            with suppress(Exception):
+                await self.kill(run_id)
+        with suppress(Exception):
+            await self._gate.stop()
+
+    @classmethod
+    async def close_all(cls) -> int:
+        """Close every launcher in this process; return how many. The worker calls this on its
+        way out, beside `LoopProcessAdapter.end_active_sessions`: signalling the `docker run`
+        client does not stop a container once the client is killed outright."""
+        closing = list(_launchers)
+        _launchers.clear()
+        for launcher in closing:
+            await launcher.close()
+        return len(closing)

@@ -1,7 +1,7 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """`vibey hub start | stop | status`: the one hub on this computer, from a command (#1186).
 
-Every krypton UI offers the same three actions -- start, stop, status -- and they all end
+Every hub client offers the same three actions -- start, stop, status -- and they all end
 up here, so a client and a terminal agree on one rule:
 
 - **There is one hub per user.** `vibey serve` refuses to start a second (it holds
