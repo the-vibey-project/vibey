@@ -69,6 +69,7 @@ from vibey.cli.host_health import HOST_HEALTH
 from vibey.cli.hub_pair import hub_app
 from vibey.cli.inputs import inputs_app
 from vibey.cli.interfaces.doctor_output_interface import DoctorOutputInterface
+from vibey.cli.isolation_doctor import ISOLATION_DOCTOR
 from vibey.cli.ledger_publication import ledger_export, ledger_site
 from vibey.cli.ledger_search import PRESENTER, ledger_search
 from vibey.cli.llm import llm_app
@@ -2113,6 +2114,7 @@ def doctor(
                 ollama_enabled=lambda: local.any_enabled,
                 llm_tooling=LLM_TOOLING_SECTION.doctor_lines,
                 web_search=WEB_SEARCH_DOCTOR.doctor_lines,
+                isolation=ISOLATION_DOCTOR.doctor_lines,
                 run_inputs=RUN_INPUTS_DOCTOR.doctor_lines,
             )
         )
@@ -2970,6 +2972,11 @@ def worker(
                 f"worker started: {target} "
                 f"engines={engines_opt or 'all'} parallelism={count} provider={provider}"
             )
+            # A worker killed outright could not remove its containers and networks: remove
+            # those whose owner process is gone (a live worker's are never touched).
+            reaped = await EngineContainerLauncher.reap_all_orphans()
+            if reaped:
+                typer.echo(f"removed {reaped} container resource(s) of a worker that was killed")
 
             # TEMPORARY: pinning down why a scaled-in pod isn't draining within
             # the expected ~60s on minikube (observed: stuck well past 5m, the

@@ -79,7 +79,8 @@ async def test_a_missing_network_is_created_internal(tmp_path: Path) -> None:
     docker = FakeDocker(exists=False)
     gate = _gate(docker, tmp_path)
     await gate.ensure()
-    assert ["docker", "network", "create", "--internal", gate._network] in docker.calls
+    created = next(c for c in docker.calls if c[1:3] == ["network", "create"])
+    assert created[3] == "--internal" and created[-1] == gate._network
 
 
 async def test_a_network_that_is_not_internal_is_refused_before_any_gate_starts(
@@ -354,3 +355,143 @@ def test_the_runtime_is_the_one_on_path(monkeypatch: pytest.MonkeyPatch) -> None
             module.shutil, "which", lambda name, present=present: name if name in present else None
         )
         assert module.OciContainerExecutor.detect_runtime() == expected
+
+
+# --- orphans of a worker that was killed outright ---------------------------------------------
+
+
+class _Daemon:
+    """A daemon holding labelled containers and networks: `ps`/`network ls` list them and
+    `rm`/`network rm` remove them, recording what was removed."""
+
+    def __init__(self, containers: dict[str, str], networks: dict[str, str]) -> None:
+        self.containers, self.networks = dict(containers), dict(networks)
+        self.removed: list[str] = []
+        self.fail: set[str] = set()
+        self.raise_on: str | None = None
+
+    async def __call__(self, argv: list[str]) -> tuple[int, str, str]:
+        verb = argv[1]
+        if self.raise_on == verb:
+            raise OSError("socket gone")
+        if verb in self.fail:
+            return 1, "", "boom"
+        if verb == "ps":
+            return 0, "".join(f"{i} {o}\n" for i, o in self.containers.items()) + "\n", ""
+        if argv[1:3] == ["network", "ls"]:
+            return 0, "".join(f"{n} {o}\n" for n, o in self.networks.items()), ""
+        if argv[1:3] == ["network", "rm"]:
+            self.removed.append(f"network:{argv[-1]}")
+            self.networks.pop(argv[-1], None)
+            return 0, "", ""
+        if verb == "rm":
+            self.removed.append(f"container:{argv[-1]}")
+            self.containers.pop(argv[-1], None)
+            return 0, "", ""
+        return 0, "", ""
+
+
+def _reaper(daemon: _Daemon, alive: set[int]):  # type: ignore[no-untyped-def]
+    from vibey.infrastructure.container.orphan_reaper import OrphanReaper
+
+    return OrphanReaper(daemon, runtime="docker", alive=lambda pid: pid in alive)
+
+
+async def test_only_resources_of_dead_workers_are_removed_containers_before_networks() -> None:
+    daemon = _Daemon(
+        {"c-dead": "111", "c-live": "222", "c-odd": "not-a-pid", "c-none": ""},
+        {"net-dead": "111", "net-live": "222"},
+    )
+    assert await _reaper(daemon, {222}).reap() == 2
+    assert daemon.removed == ["container:c-dead", "network:net-dead"]
+
+
+async def test_a_failed_removal_is_reported_and_the_rest_still_go() -> None:
+    daemon = _Daemon({"a": "1", "b": "1"}, {})
+    original = daemon.__call__
+    seen: list[str] = []
+
+    async def flaky(argv: list[str]) -> tuple[int, str, str]:
+        if argv[1] == "rm" and argv[-1] == "a":
+            return 1, "", "in use"
+        if argv[1] == "rm" and argv[-1] == "b":
+            seen.append("b")
+        return await original(argv)
+
+    from vibey.infrastructure.container.orphan_reaper import OrphanReaper
+
+    assert await OrphanReaper(flaky, alive=lambda _: False).reap() == 1
+    assert seen == ["b"]
+
+
+async def test_a_listing_that_fails_or_raises_removes_nothing_and_never_raises() -> None:
+    failing = _Daemon({"a": "1"}, {"n": "1"})
+    failing.fail = {"ps", "network"}
+    assert await _reaper(failing, set()).reap() == 0
+    raising = _Daemon({"a": "1"}, {"n": "1"})
+    raising.raise_on = "ps"
+    assert await _reaper(raising, set()).reap() == 1  # the network listing still ran
+
+
+async def test_a_removal_that_raises_is_skipped() -> None:
+    daemon = _Daemon({"a": "1"}, {})
+
+    async def explodes(argv: list[str]) -> tuple[int, str, str]:
+        if argv[1] == "rm":
+            raise OSError("gone")
+        return await daemon(argv)
+
+    from vibey.infrastructure.container.orphan_reaper import OrphanReaper
+
+    assert await OrphanReaper(explodes, alive=lambda _: False).reap() == 0
+
+
+def test_a_process_that_exists_is_alive_and_one_that_does_not_is_not(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import os
+
+    from vibey.infrastructure.container.orphan_reaper import OrphanReaper
+
+    assert OrphanReaper._process_exists(os.getpid())
+
+    def kill(pid: int, sig: int) -> None:
+        raise {1: ProcessLookupError, 2: PermissionError}[pid]()
+
+    monkeypatch.setattr(os, "kill", kill)
+    assert OrphanReaper._process_exists(1) is False
+    assert OrphanReaper._process_exists(2) is True
+
+
+async def test_every_resource_a_worker_creates_is_labelled_with_its_owner(
+    tmp_path: Path,
+) -> None:
+    import os
+
+    docker = FakeDocker(exists=False)
+    gate = _gate(docker, tmp_path)
+    launcher = EngineContainerLauncher(gate, image="j", runner=docker)
+    argv = await launcher.wrap(["e"], run_id="r", worktree=tmp_path, env={})
+    owner = f"vibey-owner={os.getpid()}"
+    assert owner in argv
+    created = next(c for c in docker.calls if c[1:3] == ["network", "create"])
+    assert owner in created
+    gate_run = next(c for c in docker.calls if c[1] == "run" and "-d" in c)
+    assert owner in gate_run
+
+
+async def test_reap_all_orphans_asks_each_runtime_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    from vibey.infrastructure.container import engine_launcher as module
+
+    module._launchers.clear()
+    docker = _Daemon({"a": "1"}, {})
+    one = EngineContainerLauncher(_gate(FakeDocker(), Path("/tmp")), image="j", runner=docker)
+    EngineContainerLauncher(_gate(FakeDocker(), Path("/tmp")), image="j", runner=docker)
+    monkeypatch.setattr(
+        "vibey.infrastructure.container.orphan_reaper.OrphanReaper._process_exists",
+        staticmethod(lambda pid: False),
+    )
+    assert await EngineContainerLauncher.reap_all_orphans() == 1
+    assert docker.removed == ["container:a"]
+    assert await one.reap_orphans() == 0
+    module._launchers.clear()

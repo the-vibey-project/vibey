@@ -22,7 +22,7 @@ import subprocess  # nosec B404 - fixed argv, never shell=True
 import time
 from collections.abc import AsyncIterator, Mapping
 from contextlib import suppress
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import TextIO
@@ -39,7 +39,7 @@ from vibey.application.dto import (
     StopSummary,
 )
 from vibey.domain.capacity import CapacityState
-from vibey.domain.engine import EXIT_CODE_WIND_DOWN, EngineDescriptor, EngineId
+from vibey.domain.engine import EXIT_CODE_WIND_DOWN, EngineDescriptor, EngineId, IsolationLevel
 from vibey.domain.errors import VibeyError
 from vibey.domain.job import FailureClass
 from vibey.domain.ledger import EventKind
@@ -247,6 +247,25 @@ class LoopProcessAdapter:
             ),
         )
 
+    def _with_effective_isolation(self, spec: RunSpec) -> RunSpec:
+        """`spec` saying what this adapter will actually do, or a refusal.
+
+        The BUILD handlers build every spec as `WORKTREE`: they do not know whether a launcher
+        was wired in. So a run is the isolation the adapter gives it, and the descriptor's
+        flags for that level apply. The other way round is a refusal, never a quiet
+        downgrade: a run that asks for `container` or `vm` and would get neither must not run
+        on the host as if it had them."""
+        if self.launcher is not None:
+            if spec.isolation is IsolationLevel.VM:
+                raise ValueError("isolation 'vm' has no runtime: use worktree or container")
+            return replace(spec, isolation=IsolationLevel.CONTAINER)
+        if spec.isolation is not IsolationLevel.WORKTREE:
+            raise ValueError(
+                f"the run asks for {spec.isolation.value!r} isolation but this adapter has no "
+                "runtime for it: refusing to run it on the host"
+            )
+        return spec
+
     def _files(self, worktree: Path) -> WorktreeFilesInterface:
         """How the host touches files a session can write. In a container the session can
         replace any of them with a symlink to a host path, so no link is followed
@@ -439,6 +458,7 @@ class LoopProcessAdapter:
 
     async def start(self, spec: RunSpec) -> RunHandle:
         """Build argv, write plan, spawn process, return handle."""
+        spec = self._with_effective_isolation(spec)
         run_dir = spec.worktree_path / self.descriptor.state_dir / "runs" / str(spec.run_id)
         # Don't create run_dir here - let the engine create it (an engine may
         # create it with exist_ok=False and fail if it already exists)

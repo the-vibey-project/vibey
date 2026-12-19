@@ -191,3 +191,38 @@ async def test_diagnostic_tail_reads_the_files_the_guard_opened(tmp_path: Path) 
         out.close()
         err.close()
     assert "[stderr] boom" in tail and "[stdout] said" in tail
+
+
+def _spec(tmp_path: Path, isolation: IsolationLevel) -> RunSpec:
+    return RunSpec(
+        run_id=uuid4(),
+        worktree_path=tmp_path,
+        prompt="p",
+        effort=Effort.LOW,
+        isolation=isolation,
+    )
+
+
+def test_a_launcher_makes_every_run_a_container_run_whatever_the_handler_said(
+    tmp_path: Path,
+) -> None:
+    effective = _container_adapter()._with_effective_isolation(
+        _spec(tmp_path, IsolationLevel.WORKTREE)
+    )
+    assert effective.isolation is IsolationLevel.CONTAINER
+
+
+def test_a_run_that_asks_for_isolation_the_adapter_cannot_give_is_refused(
+    tmp_path: Path,
+) -> None:
+    plain = LoopProcessAdapter(descriptor=CLAUDELOOP)
+    for level in (IsolationLevel.CONTAINER, IsolationLevel.VM):
+        with pytest.raises(ValueError, match="refusing to run it on the host"):
+            plain._with_effective_isolation(_spec(tmp_path, level))
+    with pytest.raises(ValueError, match="vm"):
+        _container_adapter()._with_effective_isolation(_spec(tmp_path, IsolationLevel.VM))
+
+
+def test_an_ordinary_worktree_run_is_untouched(tmp_path: Path) -> None:
+    spec = _spec(tmp_path, IsolationLevel.WORKTREE)
+    assert LoopProcessAdapter(descriptor=CLAUDELOOP)._with_effective_isolation(spec) is spec

@@ -8,6 +8,7 @@ has no runtime, so it is refused here rather than quietly run unisolated.
 
 from collections.abc import Mapping
 from dataclasses import replace
+from typing import TYPE_CHECKING
 
 from vibey.application.interfaces.engines import EngineAdapter
 from vibey.domain.egress import EgressPolicy, EgressRuleError
@@ -22,6 +23,9 @@ from vibey.infrastructure.container.interfaces.container_interfaces import (
     EngineLauncherInterface,
 )
 from vibey.infrastructure.container.runtime import OciContainerExecutor
+
+if TYPE_CHECKING:
+    from vibey.infrastructure.build.gate_runner import SubprocessGateRunner
 
 
 class ContainerIsolation:
@@ -63,6 +67,11 @@ class ContainerIsolation:
         if not isinstance(value, str) or not value.strip():
             raise ValueError(f"isolation.{key} is required when isolation.level is container")
         return ImageReference.check(value.strip())
+
+    def applied_to_gates(self, runner: "SubprocessGateRunner") -> "SubprocessGateRunner":
+        """`runner` running every gate command in a container, when container isolation is
+        on; otherwise `runner` unchanged."""
+        return runner if self._launcher is None else runner.with_launcher(self._launcher)
 
     def applied_to(self, adapter: EngineAdapter) -> EngineAdapter:
         """`adapter` running its sessions in containers, when it spawns loop processes and

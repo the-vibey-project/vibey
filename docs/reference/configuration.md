@@ -571,18 +571,29 @@ The host never follows a link inside the worktree at container level: the files 
 writes into a worktree the session can write (events, meta, stop summary, snapshot, plan, inbox)
 are opened one path component at a time without following symlinks, so a session cannot point
 one at a host path. Each project's worker has its own internal network and gate, so two projects
-with the same allow-list cannot reach each other's run containers.
+with the same allow-list cannot reach each other's run containers. Gate commands (build.verify's
+and build.integrate's) run in the same box as the sessions; only vibey's own `git diff HEAD` stays
+on the host.
 
 The runtime is `docker`, or `podman` when that is the only one on `PATH`. On a clean exit or
-Ctrl-C the worker removes every run container it started and its own gate (each worker process
-has its own gate, on an `--internal` network shared by workers with the same allow-list). A
-worker that is killed outright cannot: its containers carry the labels `vibey-run` and
-`vibey-egress-gate`, so `docker ps --filter label=vibey-run` finds what was left.
+Ctrl-C the worker removes every run container it started, its own gate and the `--internal`
+network it made. A worker that is killed outright cannot: everything it started carries the label
+`vibey-owner=<its pid>`, and the next worker to start removes what belongs to a process that no
+longer exists (a live worker's are never touched). `docker ps -a --filter label=vibey-owner` shows
+what is there.
 
-What it does **not** cover: the `--version` and `doctor` preflight probes still run on the host;
-an engine that authenticates from a file in `$HOME` (a CLI login) finds none in the container, so
+`vibey doctor` has an `isolation` section for this table. At `worktree` it says so. At `container`
+it checks, against the real daemon, that the runtime answers, that both images are on this machine
+(and names the `pull` that fixes a missing one), that the engine binary is on the job image's
+`PATH`, that the gate comes up on an `--internal` network, and that a container on that network
+cannot reach a public address; it removes everything it starts. A route out is a `FAIL`.
+
+What it does **not** cover: the `--version` and `doctor` preflight probes, vibey's own `git diff
+HEAD`, and the DESIGN and decompose sessions still run on the host; an engine that authenticates from a file in `$HOME` (a CLI login) finds none in the container, so
 give it an API key through `[engine_environment]`; and a hub address on the host's loopback is not
-reachable from the job network.
+reachable from the job network. It needs a container runtime on the machine the worker runs on, so
+it does not apply to a worker inside a Kubernetes pod (the Helm chart has no daemon): there the pod
+is the boundary, and `vibey doctor` reports the runtime as not answering.
 
 ## `[budget]` { #budget }
 
