@@ -10,19 +10,17 @@ Mirror `engine_failover_coordinator.py`, `engine_failover_guard.py` and
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Protocol, runtime_checkable
+from typing import Protocol, runtime_checkable
+from uuid import UUID
 
-if TYPE_CHECKING:
-    from uuid import UUID
-
-    from vibey.application.dto import (
-        EngineFailoverReaction,
-        EngineProbeOutcome,
-        FailoverRestriction,
-        JobRecord,
-    )
-    from vibey.domain.capacity import CapacityState
-    from vibey.domain.engine import EngineId
+from vibey.application.dto import (
+    EngineFailoverReaction,
+    EngineProbeOutcome,
+    FailoverRestriction,
+    JobRecord,
+)
+from vibey.domain.capacity import CapacityState
+from vibey.domain.engine import EngineId
 
 
 @runtime_checkable

@@ -99,6 +99,12 @@ from vibey.application.interfaces.engine_dispatch import (
     EngineDispatchServiceInterface,
     EngineDispatchStorePort,
 )
+from vibey.application.interfaces.engine_failover_coordinator_interface import (
+    EngineFailoverCoordinatorInterface,
+    EngineFailoverGuardInterface,
+    EngineFailoverProberInterface,
+    EngineProbeWorkspaceInterface,
+)
 from vibey.application.interfaces.engines import (
     EngineAdapter,
     EngineHealthRepository,
@@ -110,6 +116,9 @@ from vibey.application.interfaces.engines import (
 from vibey.application.interfaces.failover import (
     EngineFailoverServiceInterface,
     FailoverEventStore,
+)
+from vibey.application.interfaces.failover_handoff_gate_interface import (
+    FailoverHandoffGateInterface,
 )
 from vibey.application.interfaces.files import FilesPort
 from vibey.application.interfaces.gate_answer import GateAnswerServiceInterface
@@ -349,6 +358,9 @@ __all__ = [
     "EngineAdapter",
     "EngineDispatchServiceInterface",
     "EngineDispatchStorePort",
+    "EngineFailoverCoordinatorInterface",
+    "EngineFailoverGuardInterface",
+    "EngineFailoverProberInterface",
     "EngineHealthRepository",
     "EngineHealthServiceInterface",
     "EngineHealthRecordInterface",
@@ -412,7 +424,9 @@ __all__ = [
     "DriverLedgerPort",
     "DriverWorkspacePort",
     "EngineFailoverServiceInterface",
+    "EngineProbeWorkspaceInterface",
     "FailoverEventStore",
+    "FailoverHandoffGateInterface",
     "ProcessPort",
     "UltraControlServiceInterface",
     "UltraControlStore",
