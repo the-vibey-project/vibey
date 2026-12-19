@@ -5,10 +5,11 @@ description: Run vibey on a model on your own computer with Ollama, from the ser
 # Run vibey on local models with Ollama
 
 > [!IMPORTANT]
-> **Bottom Line Up Front (BLUF):** vibey runs on a model on your own computer by default: the
-> `gptossloop` engine on Heretic v2 of GPT-OSS 20B, served by Ollama, at no cost per token. Install
-> Ollama, run `ollama pull hf.co/mradermacher/gpt-oss-20b-heretic-v2-GGUF:MXFP4_MOE` (about
-> 12.1 GB), start `vibey worker`. You need 24 GB of memory (32 GB recommended). Expect one agent at
+> **Bottom Line Up Front (BLUF):** vibey runs on a model on your own computer when you switch it
+> on: the `gptossloop` engine on Heretic v2 of GPT-OSS 20B, served by Ollama, at no cost per token.
+> The default engine is the Claude Code CLI (`claudeloop`, paid; ADR-0107). Install Ollama, run
+> `ollama pull hf.co/mradermacher/gpt-oss-20b-heretic-v2-GGUF:MXFP4_MOE` (about 12.1 GB), set
+> `VIBEY_FEATURE_GPTOSSLOOP=1`, start `vibey worker --provider gptossloop`. You need 24 GB of memory (32 GB recommended). Expect one agent at
 > a time, effort up to STANDARD, and slow first turns.
 
 ## The lesson
@@ -16,13 +17,14 @@ description: Run vibey on a model on your own computer with Ollama, from the ser
 It was raining, and Daniel had brought his laptop to the Professor's kitchen table to ask about
 money.
 
-**Daniel:** Professor, the paid engines are better. Why does vibey start with a model on my own
-computer?
+**Daniel:** Professor, the paid engines are better, and vibey starts with one. Why would I run a
+model on my own computer?
 
 **Professor Feynman:** Think of cooking at home against eating out. At home every meal costs you
 the groceries you already bought, nobody else sees your recipe, and you can cook at three in the
-morning. A restaurant cooks better food, faster, and sends a bill. vibey's rule, sub-doctrine
-8.a, is to cook at home first and go out only when the home kitchen cannot make the dish.
+morning. A restaurant cooks better food, faster, and sends a bill. vibey's default is the
+restaurant, the Claude Code CLI (ADR-0107). Once you switch the home kitchen on, sub-doctrine 8.a
+applies inside it: cook at home first and go out only when the home kitchen cannot make the dish.
 
 **Daniel:** And what is my kitchen, exactly?
 
@@ -89,8 +91,8 @@ describe what the code prints.
    vibey doctor
    ```
 
-   You should see a `gptossloop` line that no longer says the model is not served, and an
-   `ollama` line.
+   You should see an `ollama` line. Once `gptossloop` is switched on (step 7), its line no longer
+   says the model is not served.
 
 6. See what vibey will run, from any folder. It needs no database and no network.
 
@@ -99,10 +101,11 @@ describe what the code prints.
    ```
 
    You should see the two loops. The first block, as it printed on the computer this page was
-   checked on:
+   checked on, with `VIBEY_FEATURE_GPTOSSLOOP=1` set (with nothing set, every `switched on` cell
+   reads `no`):
 
    ```text
-   sovereignloop (tier local): the default loop by canon 8.b; a local engine runs only while its switch is on
+   sovereignloop (tier local): declared only by canon 8.b; the selector does not read a paid declaration yet, and picks a paid engine whenever no local engine is eligible
                         gptossloop    qwenloop      claudeloop-local
      switched on        yes           no            no
      $ per Mtok in/out  0.00/0.00     0.00/0.00     0.00/0.00
@@ -118,8 +121,9 @@ describe what the code prints.
 7. Record conformance for the local engine, then run.
 
    ```bash
+   export VIBEY_FEATURE_GPTOSSLOOP=1
    vibey doctor --conformance --record --engine gptossloop
-   vibey worker
+   vibey worker --provider gptossloop
    ```
 
    You should see the worker start with `gptossloop` as its DESIGN and DECOMPOSE provider. A
@@ -128,8 +132,9 @@ describe what the code prints.
 ## Daniel's teach-back
 
 **Daniel:** Ollama serves a model on my own machine, and vibey's default is Heretic v2 of GPT-OSS
-20B. `gptossloop` is on without a switch, so with no flags vibey runs DESIGN and DECOMPOSE on that
-model and tries local engines first for BUILD, paying nothing per token. If no local engine is
+20B. `gptossloop` is off until I switch it on. With `VIBEY_FEATURE_GPTOSSLOOP=1` and
+`--provider gptossloop`, vibey runs DESIGN and DECOMPOSE on that model and tries local engines
+first for BUILD, paying nothing per token. If no local engine is
 eligible, a paid one takes the job, so I pin `--engines` to local ones when that must never
 happen. The model is slower and weaker than a paid one: one agent at a time, effort up to
 STANDARD.
@@ -143,23 +148,24 @@ longer needs you to hand it files. It searches the web through your local SearXN
 
 There are three local engines
 ([ADR-0064](../architecture/decisions/0064-gptossloop-is-the-sovereign-engine.md)):
-`gptossloop`, the local runner on GPT-OSS 20B and the sovereign default, is on without any
-switch; `qwenloop` is the same runner on a Qwen model (`qwen3:14b`); and `claudeloop-local` is the
-claudeloop binary on a local backend profile. The last two are opt-in. With its local engines on,
-vibey:
+`gptossloop`, the local runner on GPT-OSS 20B and the sovereign failover, `qwenloop`, the same
+runner on a Qwen model (`qwen3:14b`), and `claudeloop-local`, the claudeloop binary on a local
+backend profile. All three are opt-in: the default engine is the Claude Code CLI (`claudeloop`,
+[ADR-0107](../architecture/decisions/0107-claude-code-cli-is-the-default-engine.md)). With its
+local engines on, vibey:
 
 - **prefers local engines first for BUILD.** Selection runs smooth weighted round-robin within
   the LOCAL tier (`gptossloop`, plus `qwenloop` and `claudeloop-local` when switched on) and falls
   back to the paid engines only when no local engine is eligible
   ([ADR-0038](../architecture/decisions/0038-local-engines-are-preferred-first.md));
-- **runs DESIGN and DECOMPOSE on the local model** when no `--provider` is given
-  (`GptossloopDesignProvider`, `GptossloopWorkPlanProducer`, recorded in the ledger as
+- **runs DESIGN and DECOMPOSE on the local model** when `--provider gptossloop` is given; with no
+  `--provider` they run on `claudeloop` (`GptossloopDesignProvider`, `GptossloopWorkPlanProducer`, recorded in the ledger as
   `gptossloop`);
 - **costs nothing per token**: every local engine is priced 0/0, and claudeloop records every
   local turn at $0.
 
-`vibey loops` shows the two loops (sovereignloop, the LOCAL tier and the default; paidloop, the
-PAID tier), each engine's switch, its price, what each effort becomes for it, and what it can do
+`vibey loops` shows the two loops (paidloop, the PAID tier and the default; sovereignloop, the
+LOCAL tier), each engine's switch, its price, what each effort becomes for it, and what it can do
 ([`vibey loops`](../reference/cli.md#vibey-loops),
 [ADR-0103](../architecture/decisions/0103-the-loop-capability-bundle.md)). On the computer this
 page was checked on it also printed:
@@ -297,12 +303,12 @@ otherwise `[features]` in the project's config decides; otherwise the engine's d
 
 | Engine | Default | Environment | `vibey.toml` |
 |---|---|---|---|
-| `gptossloop` | on | `VIBEY_FEATURE_GPTOSSLOOP=0` switches it off | `[features] gptossloop = false` |
+| `gptossloop` | off | `VIBEY_FEATURE_GPTOSSLOOP=1` | `[features] gptossloop = true` |
 | `qwenloop` | off | `VIBEY_FEATURE_QWENLOOP=1` | `[features] qwenloop = true` |
 | `claudeloop-local` | off | `VIBEY_FEATURE_CLAUDELOOP_LOCAL=1` | `[features] claudeloop_local = true` |
 
 Before ADR-0064 the qwenloop switch turned on the engine that ran GPT-OSS; that engine is now
-`gptossloop`, on by default. With the qwenloop switch on, `vibey worker` and `vibey doctor` print a
+`gptossloop`, off by default. With the qwenloop switch on, `vibey worker` and `vibey doctor` print a
 `note:` saying so; drop the switch unless you want Qwen as well.
 
 claudeloop-local's own settings:
@@ -536,11 +542,11 @@ install) and fails with `sovereign fit FAIL` from a wheel install.
 ### 6. Run
 
 ```bash
-vibey worker                                         # sovereign DESIGN/DECOMPOSE, local-first BUILD
-vibey worker --engines gptossloop,claudeloop-local   # never fall back to a paid engine
+vibey worker --provider gptossloop                   # sovereign DESIGN/DECOMPOSE, local-first BUILD
+vibey worker --provider gptossloop --engines gptossloop,claudeloop-local   # never fall back to a paid engine
 ```
 
-- An explicit `--provider` always wins; `claudeloop` (paid) is never a default.
+- An explicit `--provider` always wins; with none, DESIGN and DECOMPOSE run on `claudeloop` (ADR-0107).
 - Verification still rotates: gptossloop's work is reviewed by claudeloop-local (or qwenloop) and
   the other way round. With one local engine in the pool, the review goes to a paid engine if one
   is configured, or the engine reviews its own diff and the ledger says so
@@ -653,4 +659,4 @@ list, and why a template check is not enough, are in
 
 ## Say it in one line
 
-vibey runs on Heretic v2 of GPT-OSS 20B in Ollama by default, local engines first and free per token; one agent at a time, effort up to STANDARD.
+With `gptossloop` switched on, vibey runs on Heretic v2 of GPT-OSS 20B in Ollama, local engines first and free per token (the default engine is the Claude Code CLI); one agent at a time, effort up to STANDARD.

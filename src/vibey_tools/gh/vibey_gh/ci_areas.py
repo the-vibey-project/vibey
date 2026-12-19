@@ -2,7 +2,9 @@
 """Turn a diff into the CI areas it touches, a tier and ready-made matrices.
 
 A pull request into the integration branch should run only what its diff can affect, on a
-small matrix; the merge queue, promotion and a push to the release branch run everything.
+small matrix; promotion, a push to the release branch and the nightly run everything. The
+integration merge queue ran everything too until #1989 removed it; a `merge_group` event is
+still treated as full, though none arrives now.
 This module is the decision, and nothing else: it reads two declared maps
 (`.github/ci-areas.toml`, `.github/ci-matrices.toml`) and prints job outputs. It changes
 no workflow and skips nothing by itself.
