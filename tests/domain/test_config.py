@@ -798,3 +798,58 @@ def test_a_local_engine_on_by_default_joins_the_pool_unless_its_switch_is_off(
     assert kept.engines.enabled == ("gptossloop",)
     off = load_config_from_string(head + "[features]\ngptossloop = false\n")
     assert off.engines.enabled == ("claudeloop",)
+
+
+def _vm(body: str) -> str:
+    return f'[project]\nname = "x"\n\n[isolation]\nlevel = "vm"\n{body}\n'
+
+
+def test_vm_isolation_reads_its_template_and_sizes() -> None:
+    config = load_config_from_string(
+        _vm('vm_template = "ubuntu-lts"\nvm_cpus = 4\nvm_memory_gib = 8\nvm_disk_gib = 40')
+    )
+    assert config.isolation.level == "vm"
+    assert config.isolation.vm_template == "ubuntu-lts"
+    assert (config.isolation.vm_cpus, config.isolation.vm_memory_gib) == (4, 8)
+    assert config.isolation.vm_disk_gib == 40
+
+
+def test_vm_sizes_default_when_unset() -> None:
+    isolation = load_config_from_string(_vm('vm_template = "ubuntu-lts"')).isolation
+    assert (isolation.vm_cpus, isolation.vm_memory_gib, isolation.vm_disk_gib) == (2, 4, 20)
+
+
+@pytest.mark.parametrize("template", ["", "  "])
+def test_vm_isolation_needs_a_template_named(template: str) -> None:
+    with pytest.raises(ConfigError) as caught:
+        load_config_from_string(_vm(f'vm_template = "{template}"'))
+    assert caught.value.path == "isolation.vm_template"
+
+
+@pytest.mark.parametrize(
+    "template", ["--plain", "https://example.com/x.yaml", "a b", "../x.yaml", "x;y"]
+)
+def test_a_vm_template_that_could_be_an_option_or_a_download_is_rejected(template: str) -> None:
+    with pytest.raises(ConfigError) as caught:
+        load_config_from_string(_vm(f'vm_template = "{template}"'))
+    assert caught.value.path == "isolation.vm_template"
+
+
+@pytest.mark.parametrize("value", ["0", "-1", "true", '"2"'])
+def test_a_vm_size_must_be_a_positive_whole_number(value: str) -> None:
+    with pytest.raises(ConfigError) as caught:
+        load_config_from_string(_vm(f'vm_template = "ubuntu-lts"\nvm_cpus = {value}'))
+    assert caught.value.path == "isolation.vm_cpus"
+
+
+def test_vm_limactl_is_declared_and_defaults_to_the_name_on_path() -> None:
+    assert load_config_from_string(_vm('vm_template = "t"')).isolation.vm_limactl == "limactl"
+    declared = load_config_from_string(_vm('vm_template = "t"\nvm_limactl = "/opt/lima/limactl"'))
+    assert declared.isolation.vm_limactl == "/opt/lima/limactl"
+
+
+@pytest.mark.parametrize("value", ['""', '"--help"'])
+def test_vm_limactl_cannot_be_empty_or_an_option(value: str) -> None:
+    with pytest.raises(ConfigError) as caught:
+        load_config_from_string(_vm(f'vm_template = "t"\nvm_limactl = {value}'))
+    assert caught.value.path == "isolation.vm_limactl"

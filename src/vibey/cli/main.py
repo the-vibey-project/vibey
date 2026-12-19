@@ -163,6 +163,7 @@ from vibey.infrastructure.engines.wire_log import WIRE_LOG_ENV, default_wire_log
 from vibey.infrastructure.logging import StructlogAppLogger, configure_logging
 from vibey.infrastructure.ollama_pull import DEFAULT_WAIT_SECONDS
 from vibey.infrastructure.postgres import POSTGRES_MIN_MAJOR, PostgresLocalService, PostgresStatus
+from vibey.infrastructure.vm.engine_launcher import VmEngineLauncher
 from vibey.infrastructure.web.search import WebSearchSettings
 from vibey.infrastructure.worker_processes import DEFAULT_GRACE_SECONDS, WorkerStopper
 
@@ -3075,6 +3076,7 @@ def worker(
                 await LoopProcessAdapter.end_active_sessions()
                 # ...and the containers they ran in, and the egress gate, which outlive it.
                 await EngineContainerLauncher.close_all()
+                await VmEngineLauncher.close_all()
                 await notifier.close()
 
     with guard():

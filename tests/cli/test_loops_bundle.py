@@ -18,6 +18,7 @@ from pathlib import Path
 import pytest
 import typer
 from typer.testing import CliRunner
+from vibey_runners.common.capabilities.defaults import DEFAULT_RESEARCH_SKILLS
 from vibey_runners.common.capabilities.lock import CapabilityLock
 from vibey_runners.common.capabilities.resolver import CapabilityResolver
 from vibey_skills import marketplace_root
@@ -44,11 +45,7 @@ from vibey.infrastructure.trusted_table_writer import TomlTrustedTableWriter
 runner = CliRunner()
 SHIPPED_SOURCE = "vibey-engine 9.9.9"
 COMMIT = "c" * 40
-RESEARCH_SKILLS = {
-    "research-search-and-source-quality",
-    "research-currency-audit-method",
-    "research-editing-a-reference-skill",
-}
+RESEARCH_SKILLS = set(DEFAULT_RESEARCH_SKILLS)
 
 
 def _manifest(name: str, plugins: dict[str, str]) -> str:

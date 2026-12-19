@@ -2921,6 +2921,64 @@ async def test_a_launcher_runs_the_session_in_a_container_and_removes_it_on_stop
     assert launcher.killed == [str(spec.run_id)]
 
 
+async def test_a_spawn_that_fails_after_the_launcher_wrapped_removes_what_it_started(
+    monkeypatch, tmp_path
+) -> None:  # type: ignore[no-untyped-def]
+    from vibey.application.dto import RunSpec
+    from vibey.domain.effort import Effort
+    from vibey.domain.engine import IsolationLevel
+    from vibey.infrastructure.engines import loop_process_adapter as module
+    from vibey.infrastructure.engines.loop_process_adapter import ProcessError
+
+    async def refuses(*argv, **kwargs):  # type: ignore[no-untyped-def]
+        raise OSError("no such file")
+
+    monkeypatch.setattr(module.asyncio, "create_subprocess_exec", refuses)
+    monkeypatch.setattr(module.shutil, "which", lambda name: f"/bin/{name}")
+    launcher = _RecordingLauncher()
+    adapter = LoopProcessAdapter(descriptor=CLAUDELOOP, launcher=launcher)
+    spec = RunSpec(
+        run_id=uuid4(),
+        worktree_path=tmp_path,
+        prompt="p",
+        effort=Effort.LOW,
+        isolation=IsolationLevel.CONTAINER,
+    )
+    with pytest.raises(ProcessError, match="Failed to spawn"):
+        await adapter.start(spec)
+    assert launcher.killed == [str(spec.run_id)]
+
+
+async def test_a_launcher_that_cannot_kill_does_not_hide_the_spawn_failure(
+    monkeypatch, tmp_path
+) -> None:  # type: ignore[no-untyped-def]
+    from vibey.application.dto import RunSpec
+    from vibey.domain.effort import Effort
+    from vibey.domain.engine import IsolationLevel
+    from vibey.infrastructure.engines import loop_process_adapter as module
+    from vibey.infrastructure.engines.loop_process_adapter import ProcessError
+
+    async def refuses(*argv, **kwargs):  # type: ignore[no-untyped-def]
+        raise OSError("no such file")
+
+    class Broken(_RecordingLauncher):
+        async def kill(self, run_id: str) -> None:
+            raise RuntimeError("daemon down")
+
+    monkeypatch.setattr(module.asyncio, "create_subprocess_exec", refuses)
+    monkeypatch.setattr(module.shutil, "which", lambda name: f"/bin/{name}")
+    adapter = LoopProcessAdapter(descriptor=CLAUDELOOP, launcher=Broken())
+    spec = RunSpec(
+        run_id=uuid4(),
+        worktree_path=tmp_path,
+        prompt="p",
+        effort=Effort.LOW,
+        isolation=IsolationLevel.CONTAINER,
+    )
+    with pytest.raises(ProcessError, match="Failed to spawn"):
+        await adapter.start(spec)
+
+
 def test_the_waits_for_a_runs_files_default_to_their_documented_budgets() -> None:
     """Shortening them for a test must not have moved what production waits."""
     adapter = LoopProcessAdapter(descriptor=CLAUDELOOP)

@@ -27,6 +27,7 @@ from vibey_gh.config import (
     DocumentationConfig,
     GhConfig,
     PrAutomationConfig,
+    PrAutomationFallbackConfig,
     SocialSignalsConfig,
     load_config,
 )
@@ -3847,17 +3848,25 @@ def test_a_paper_gate_is_read_from_the_config_and_must_be_one_line(tmp_path: Pat
         DocumentationConfig(paper_gate="one\ntwo")
 
 
-def test_this_repositorys_paid_review_never_queues_behind_the_cpu_sovereign_lane():
+def test_this_repositorys_paid_review_never_waits_unbounded_behind_the_cpu_sovereign_lane():
     """The paid reviewer is declared `needs: review-sovereign`, so while that CPU lane runs
-    (it has timed out at ~9420 s) the paid verdict that would decide the gate waits behind it.
-    The repository declares the lane off and the paid review on, which renders the lane's
-    condition `false` -- it is skipped before scheduling -- and leaves the review running at
-    once under its `always()` guard. Re-enable the lane only with a bound on its runtime."""
+    (it once timed out at ~9420 s) the paid verdict that decides the gate waits behind it.
+    The lane may be on only with a declared cap on the whole job, which is then the most it
+    can delay the paid review, and the paid review keeps its `always()` guard so a lane that
+    hits the cap does not stop it."""
     root = Path(__file__).resolve().parents[4]
     cfg = load_config(root)
+    fallback = cfg.pr_automation.fallback
     assert cfg.pr_automation.paid_review is True
-    assert cfg.pr_automation.fallback.enabled is False
+    assert not fallback.enabled or fallback.job_timeout_minutes <= 60
     template = next(p for p in WORKFLOW_TEMPLATES if p.name == "pr-review.yml")
     parsed = yaml.safe_load(render_workflow(template, cfg))
-    assert parsed["jobs"]["review-sovereign"]["if"].lstrip().startswith("false &&")
+    assert parsed["jobs"]["review-sovereign"]["timeout-minutes"] == fallback.job_timeout_minutes
     assert "always()" in parsed["jobs"]["review"]["if"]
+
+
+def test_fallback_job_timeout_defaults_to_the_old_literal_and_is_bounded():
+    assert PrAutomationFallbackConfig().job_timeout_minutes == 325
+    for bad in (9, 351, 30.0, True):
+        with pytest.raises(ValueError, match="job_timeout_minutes"):
+            PrAutomationFallbackConfig(job_timeout_minutes=bad)

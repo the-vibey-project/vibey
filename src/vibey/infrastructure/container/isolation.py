@@ -2,8 +2,9 @@
 """Reads the project's `isolation` record and, at `container` level, builds the launcher.
 
 Read off the stored config record the way `engine_environment` is: unset or `worktree` means no
-launcher and the engines run on the host as they always have. `vm` is accepted by the schema and
-has no runtime, so it is refused here rather than quietly run unisolated.
+launcher and the engines run on the host as they always have. `vm` is built by
+`vm/isolation.py` (Lima, one VM per session) and refused here, with the doctor-style message, when
+its hypervisor tooling is absent rather than quietly run unisolated.
 """
 
 from collections.abc import Mapping
@@ -23,6 +24,7 @@ from vibey.infrastructure.container.interfaces.container_interfaces import (
     EngineLauncherInterface,
 )
 from vibey.infrastructure.container.runtime import OciContainerExecutor
+from vibey.infrastructure.vm.isolation import VmIsolation
 
 if TYPE_CHECKING:
     from vibey.infrastructure.build.gate_runner import SubprocessGateRunner
@@ -46,8 +48,12 @@ class ContainerIsolation:
         level = raw.get("level", "worktree")
         if level == "worktree":
             return cls(None)
+        if level == "vm":
+            return cls(VmIsolation.launcher_from(raw, runner=runner))
         if level != "container":
-            raise ValueError(f"isolation.level {level!r} has no runtime: use worktree or container")
+            raise ValueError(
+                f"isolation.level {level!r} has no runtime: use worktree, container or vm"
+            )
         image, gate_image = cls._named(raw, "image"), cls._named(raw, "gate_image")
         entries = raw.get("egress", [])
         if not isinstance(entries, list):

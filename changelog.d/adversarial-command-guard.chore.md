@@ -1,0 +1,1 @@
+Added `tests/domain/test_adversarial_command_guard.py`: an adversarial corpus stating exactly what the destructive-command guard blocks, allows and over-matches today, with the three known evasions (`git -C … reset --hard`, `rm -r -f /`, `rm -rf $HOME`) pinned as strict xfails. Tests only.

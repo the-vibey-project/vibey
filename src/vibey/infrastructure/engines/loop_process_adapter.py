@@ -12,6 +12,7 @@ engine.
 """
 
 import asyncio
+import contextlib
 import json
 import math
 import os
@@ -534,6 +535,11 @@ class LoopProcessAdapter:
         except Exception as e:
             stdout_file.close()
             stderr_file.close()
+            if self.launcher is not None:
+                # `wrap` already started the container or VM; nothing else would remove it
+                # before the worker exits.
+                with contextlib.suppress(Exception):
+                    await self.launcher.kill(str(spec.run_id))
             raise ProcessError(f"Failed to spawn {self.descriptor.binary}: {e}") from e
         _diagnostic_files[spec.run_id] = (stdout_file, stderr_file)
 
