@@ -12,7 +12,10 @@ description: "How vibey is built: one PostgreSQL queue, an append-only ledger, a
 > to understand why; read the code and `docs/reference/` to act. About 40 minutes end to end.
 
 > **How current this page is.** Checked section by section on 2026-11-24 against `develop`
-> at `d91a3791e` (vibey-engine 0.4.0). This page began as the planning-era design (2026-08)
+> at `d91a3791e` (vibey-engine 0.4.0), then corrected on 2026-12-19 for the retirement of the
+> krypton clients ([ADR-0108](../architecture/decisions/0108-acp-is-the-primary-interface.md),
+> proposed): the desktop, mobile, web and VS Code clients and `krypton-app` are gone from the
+> tree, so the conversation through `vibey acp` and `vibey mcp` is the primary interface. This page began as the planning-era design (2026-08)
 > and is kept as the rationale document. Where the plan was never built, or was built
 > differently, the section says so and names the code or decision record that is current.
 > Where this page and the code disagree, the code and [`docs/reference/`](../reference/cli.md)
@@ -25,7 +28,8 @@ description: "How vibey is built: one PostgreSQL queue, an append-only ledger, a
 > provisioning, a Kubernetes chart and operator
 > ([ADR-0025](../architecture/decisions/0025-kubernetes-operator-crd-keda.md)), the hub
 > (`vibey serve`, [ADR-0068](../architecture/decisions/0068-the-hub.md)) with device pairing
-> ([ADR-0071](../architecture/decisions/0071-hub-pairing-and-trust.md)), the krypton clients,
+> ([ADR-0071](../architecture/decisions/0071-hub-pairing-and-trust.md)) (the krypton clients that
+> used it are retired, [ADR-0108](../architecture/decisions/0108-acp-is-the-primary-interface.md)),
 > `vibey mcp` / `vibey connect` ([ADR-0100](../architecture/decisions/0100-host-driven-mcp-interface-and-chat-first-surfaces.md)),
 > `vibey acp` ([ADR-0101](../architecture/decisions/0101-the-acp-agent-and-self-installing-services.md)),
 > `vibey supervisor`, `vibey loops` and the loop capability bundle
@@ -250,7 +254,7 @@ graph TB
 
     subgraph Clients["Ways in"]
         Cli["vibey CLI / TUI"]
-        Krypton["krypton clients<br/>web, mobile, desktop, VS Code"]
+        Krypton["krypton clients<br/>(retired, ADR-0108)"]
         Hosts["host agents over MCP / ACP<br/>Claude Code, Codex, Zed, ..."]
     end
 
@@ -309,18 +313,17 @@ subprocesses, never as imported code. Their source lives in this repository, a u
 workspace ([ADR-0021](../architecture/decisions/0021-one-tree-history-preserved.md)):
 `src/vibey/` (the conductor), `src/vibey_runners/` (`claude`, `codex`, `qwen`, and the
 shared `common` package), and `src/vibey_tools/` (`gh`, `skills`, `bootstrap` — the
-packages `vibey_gh`, `vibey_skills`, `vibey_bootstrap`). The clients live under
-`clients/` (`app` for krypton mobile and web, `desktop` for krypton desktop in C on GTK 4
-per [ADR-0073](../architecture/decisions/0073-krypton-desktop-in-c-on-gtk.md), `vscode`,
-and `krypton-app`, the Python package that ships them) and share the TypeScript core in
-`packages/vibey-core`
-([ADR-0067](../architecture/decisions/0067-one-typescript-core-for-every-krypton-client.md)).
+packages `vibey_gh`, `vibey_skills`, `vibey_bootstrap`). The krypton clients that once lived under `clients/` (mobile and web, desktop in C on GTK 4,
+VS Code, and the `krypton-app` package that shipped them) and the TypeScript core they shared
+are retired and removed from the tree
+([ADR-0108](../architecture/decisions/0108-acp-is-the-primary-interface.md), which supersedes
+in part ADR-0065, ADR-0067, ADR-0069 and ADR-0073): a person reaches vibey through an agent
+they already use, over `vibey acp` or `vibey mcp`.
 Each Python tenant keeps its own test, lint and coverage gates in this repository's CI
 ([ADR-0022](../architecture/decisions/0022-absorbed-packages-keep-their-own-gates.md)), and
 all of them ship inside the one `vibey-engine` distribution rather than publishing under
-their own names; the apps ship as `krypton-app`
-([ADR-0037](../architecture/decisions/0037-one-distribution-one-version.md),
-[ADR-0069](../architecture/decisions/0069-two-packages-vibey-engine-and-krypton-app.md)). The
+their own names
+([ADR-0037](../architecture/decisions/0037-one-distribution-one-version.md)). The
 former sibling GitHub repositories, and the former PyPI projects, no longer exist.
 
 ---
@@ -395,8 +398,8 @@ graph TB
 database and every process) was not built. What runs instead:
 
 - **N stateless worker processes** (`vibey worker`), the only processes that execute jobs.
-- **The hub**, `vibey serve`, on `http://127.0.0.1:8765/` by default: one HTTP API for every
-  krypton client (web, mobile, desktop, VS Code), with paired devices, scoped tokens and a
+- **The hub**, `vibey serve`, on `http://127.0.0.1:8765/` by default: one HTTP API for the
+  agent surfaces and the operator's console (the krypton clients are retired, ADR-0108), with paired devices, scoped tokens and a
   live view fed by the `vibey_ledger_appended` notification
   ([ADR-0068](../architecture/decisions/0068-the-hub.md),
   [ADR-0071](../architecture/decisions/0071-hub-pairing-and-trust.md),
@@ -1649,7 +1652,7 @@ decision records (§20), in `docs/runbooks/expansion/` and in `docs/continuation
 absorption (ADR-0021), the sovereign DESIGN provider (ADR-0027), local-first tiers
 (ADR-0038), queue priority and reaping (ADR-0054, ADR-0056), the database-enforced
 append-only ledger (ADR-0055), ULTRA (ADR-0063), the hub, pairing and device control
-(ADR-0068, ADR-0071, ADR-0091), the krypton clients (ADR-0065, ADR-0067, ADR-0073), the
+(ADR-0068, ADR-0071, ADR-0091), the krypton clients (ADR-0065, ADR-0067, ADR-0073, later retired by ADR-0108), the
 Sabbath (ADR-0072), the retirement of cursorloop and agyloop (ADR-0078), hybrid dispatch
 (ADR-0079), `vibey state` (ADR-0086), slicing (ADR-0092), the Heretic v2 default model
 (ADR-0099), MCP, ACP and `vibey connect` (ADR-0100, ADR-0101), local-first search
@@ -1681,8 +1684,9 @@ Sabbath (ADR-0072), the retirement of cursorloop and agyloop (ADR-0078), hybrid 
   `openstack` (the sovereign cloud, sub-doctrine 8.b), and an AWS `CloudClientPort` adapter
   exists as a declared-only stub (`infrastructure/aws/`). The Azure adapter is still the only
   one that mutates a cloud.
-- ~~A web UI~~ — shipped: the hub (`vibey serve`, ADR-0068) serves the krypton clients for
-  web, mobile, desktop and VS Code, and `vibey status --json` shares its shape with the hub's
+- ~~A web UI~~ — shipped, then retired as a client: the hub (`vibey serve`, ADR-0068) serves the agent
+  surfaces and the operator's console (the krypton web, mobile, desktop and VS Code clients were
+  retired by ADR-0108), and `vibey status --json` shares its shape with the hub's
   status route.
 - Fine-tuning, model hosting, or any direct provider API use outside the engines. (The local
   engines reach a model the operator runs in Ollama; vibey does not host it.)
@@ -1798,6 +1802,7 @@ Sabbath (ADR-0072), the retirement of cursorloop and agyloop (ADR-0078), hybrid 
 | [0103](../architecture/decisions/0103-the-loop-capability-bundle.md) | The loop capability bundle: declared by the person, locked by content, fetched only on their word |
 | [0104](../architecture/decisions/0104-run-inputs-hash-addressed.md) | Run inputs: hash-addressed in the person's state, given to every BUILD run the same way |
 | [0105](../architecture/decisions/0105-run-input-store-backends.md) | Where run inputs are stored: your state folder by default, or a SeaweedFS bucket you name |
+| [0108](../architecture/decisions/0108-acp-is-the-primary-interface.md) | ACP is the primary interface; the three krypton clients are retired (proposed) |
 
 The index lists all 105 decision records as of 2026-11-24 (0001–0105). The directory
 `docs/architecture/decisions/` is the source; a record's own status line says whether a
