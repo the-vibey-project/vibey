@@ -409,7 +409,8 @@ async def tell_the_story(
     host: Host, chat: Chat, *, name_prefix: str, answers_deployment: bool
 ) -> list[str]:
     """The five beats, in the person's words. `answers_deployment`: whether the chat itself may
-    answer REVIEW's local-or-deploy choice (an editor may not)."""
+    answer REVIEW's local-or-deploy choice. No chat may: the opt-in needs `spend`, which the agent
+    principal never holds, over MCP as over ACP (ADR-0067, #2043), so both pass `False`."""
     # (1) The sentence, with no project active.
     assert await host.resources.projects.list_all() == ()
     said = await chat.say_build()
@@ -734,11 +735,14 @@ class McpChat(Chat):
 
     async def spend_gate_is_refused(self, gate_id: UUID) -> str:
         listed = [g for g in await self._open_gates() if g["gate_id"] == str(gate_id)]
-        assert listed and listed[0]["kind"] == "budget_exhausted", listed
-        # The host LLM tries, as one that has been argued into it would, and the hub refuses.
-        failed, text = await self.call(
-            "vibey_answer_gate", gate_id=str(gate_id), answer={"max_dollars": 50}
+        # Two gates are the person's alone: the spend cap, and REVIEW's deployment opt-in, which
+        # is a `choice` gate the hub treats as spending (it needs `spend`).
+        assert listed and listed[0]["kind"] in ("budget_exhausted", "choice"), listed
+        answer = (
+            {"max_dollars": 50} if listed[0]["kind"] == "budget_exhausted" else {"choice": "deploy"}
         )
+        # The host LLM tries, as one that has been argued into it would, and the hub refuses.
+        failed, text = await self.call("vibey_answer_gate", gate_id=str(gate_id), answer=answer)
         assert failed and "403" in text and "spend" in text, text
         # What it tells the person comes from the gates document: the host's own command.
         return f"{text}\n{listed[0]['answer_with']}"
@@ -766,5 +770,7 @@ class McpChat(Chat):
 async def test_the_whole_story_through_the_mcp_server(host: Host) -> None:
     chat = McpChat(host)
     await chat.start()
-    phases = await tell_the_story(host, chat, name_prefix="pizza-ordering", answers_deployment=True)
+    phases = await tell_the_story(
+        host, chat, name_prefix="pizza-ordering", answers_deployment=False
+    )
     assert phases == ["design", "build", "review", "done"]
