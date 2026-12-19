@@ -57,7 +57,6 @@ nav:
   - Guides:
       - Install, copy, reinstall, uninstall: guides/install.md
       - Downloads: guides/downloads.md
-      - Visual tour & screenshots: guides/gallery.md
       - Say it in one sentence: guides/say-it-in-one-sentence.md
       - Drive vibey from your editor or chat (ACP and MCP): guides/acp.md
       - Drive a project from anywhere: guides/drive-a-project.md

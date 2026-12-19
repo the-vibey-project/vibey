@@ -293,7 +293,7 @@ A gate that spends money (`budget_exhausted`, the `deploy_*` gates) and the depl
 after REVIEW are never offered in the editor. The agent principal holds no `spend` scope, so a
 model in the loop cannot approve spending, and one click in a panel must not provision real
 infrastructure. Answer those on the host (`vibey answer <gate id> ...`, with the id from
-`vibey gates`) or in the krypton desktop or mobile app. Do not let Zed auto-approve vibey's
+`vibey gates`). Do not let Zed auto-approve vibey's
 permission requests: a permission is your answer only if a person picks it.
 
 ### Cancel

@@ -347,8 +347,8 @@ class AcpLiveFeed:
         known = f", {kind}" if isinstance(kind, str) and kind in SPEND_GATE_KINDS else ""
         return (
             f"The ledger reports a gate that may spend money ({gate_id}{known}). If it is "
-            f"open, answer it on the host (`vibey answer {gate_id}`) or in the desktop or "
-            "mobile app; I cannot answer it from here."
+            f"open, answer it on the host by running `vibey answer {gate_id}` there; I cannot "
+            "answer it from here."
         )
 
     # -- output ---------------------------------------------------------------------------

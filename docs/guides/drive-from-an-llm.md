@@ -298,7 +298,7 @@ always dry-run first; and web results are untrusted, so never put secrets in a q
   `deploy_demo_review` or `deploy_failure_triage` needs `spend`. The refusal comes back as
   `hub refused (403): ...`. This is the hub's check, not the model's good behaviour: a model
   talked out of its instructions still cannot pass it. Answer those gates yourself:
-  `vibey answer GATE_ID ...` on the host, or in krypton desktop.
+  `vibey answer GATE_ID ...` on the host.
 - **The known gap: the deployment opt-in.** After REVIEW, vibey asks "Review accepted. Deploy to
   target infrastructure?" with the options `local_only` and `deploy`. It is a plain `choice`
   gate the hub cannot tell apart by kind, so over MCP the agent can answer it. Only ACP refuses
@@ -350,12 +350,6 @@ checklist.
 Without the plugin, you can copy the `vibey-chat-driver` skill folder into `~/.claude/skills/`
 or the project's `.claude/skills/`; `vibey doctor` looks in both.
 
-### Driving from vibey's own chat instead
-
-krypton desktop has its own chat, with no other LLM involved. It is covered on its own pages:
-[Drive a project from anywhere](drive-a-project.md) and the desktop app's
-[README](https://github.com/the-vibey-project/vibey/blob/develop/clients/desktop/README.md).
-
 ### Safe first prompts
 
 These only read, or do one reversible thing:
@@ -380,7 +374,7 @@ Before you let it answer anything, ask it to show you the gate and its proposed 
 | `DatabaseNotConfigured`, or the hub log says `VIBEY_PG_URL` is not set | The process that started the hub did not have the database address. | Export `VIBEY_PG_URL`, then `vibey hub stop && vibey hub start`. |
 | `this host has not allowed projects to be started from a device: set [hub] projects_root ...` | No `projects_root` in your own `vibey.toml`, or the hub started before you added it. | Add it ([step 3](#do-it)) and restart the hub. Or create the project in a terminal (`vibey new my-app --repo ~/src/my-app`) and drive it from chat from then on. |
 | `a folder named NAME already exists on the host; choose another name` | `projects_root` already has a folder with that name. | Ask for another name. |
-| `hub refused (403): ...` when answering a gate | It is a spending gate, which the agent may never answer. | Answer it yourself: `vibey gates`, then `vibey answer GATE_ID ...`, or in krypton desktop. |
+| `hub refused (403): ...` when answering a gate | It is a spending gate, which the agent may never answer. | Answer it yourself: `vibey gates`, then `vibey answer GATE_ID ...`. |
 | `agent access is disabled on this hub ([hub] agent_scopes = [] in vibey.toml)` | Your own `vibey.toml` turned the agent off. | Remove the line or list the scopes you want, then restart the hub. |
 | Claude Code shows no `vibey` tools | It was started in another folder, or you did not approve the project's server. | Run `claude` in the folder where you ran `vibey connect`, and approve `vibey`. Run `vibey doctor` there to see whether `.mcp.json` has the entry. |
 | Fewer tools than this page lists (14, with no `vibey_search` or `vibey_fetch`), or the server sends four rules instead of five | An older `vibey` is serving: usually the plugin route picking up an older `vibey` earlier on `PATH`. Missing web tools alone can also mean `web` is not in your `agent_scopes`. | Run `which -a vibey` to see every `vibey` on your `PATH`, and `vibey --version` for each. Two builds can both say 0.4.0, so remove or reinstall the older one (`uv tool install --reinstall 'vibey-engine[hub]'`), or use `vibey connect`, which pins the path. Restart the client. |

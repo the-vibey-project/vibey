@@ -551,8 +551,7 @@ a turn, each once per session, and only in a mode that may answer gates (`drive`
 - A spend gate (`budget_exhausted`, `deploy_*`, or any gate the hub flags as spending) is never
   offered, and neither is the deployment opt-in after REVIEW (a `choice` gate offering
   `local_only` or `deploy`: one click would opt the project into provisioning real
-  infrastructure). You are told to answer either on the host (`vibey answer <gate id>`) or in
-  the desktop or mobile app. A gate whose answer is a value (a new cap) is not offered either:
+  infrastructure). You are told to answer either on the host (`vibey answer <gate id>`). A gate whose answer is a value (a new cap) is not offered either:
   answer it with `/answer <gate id> <value>`. A gate of a kind vibey does not know is answered
   on the host too, and a gate whose id is not a UUID is not offered at all.
 

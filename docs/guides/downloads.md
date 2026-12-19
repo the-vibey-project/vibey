@@ -1,14 +1,14 @@
 ---
-description: The ready-built files attached to every vibey release, for each krypton app and platform, how to check a download, what is signed, and how to install each.
+description: The ready-built files attached to every vibey release (the Python wheel and source distribution), how to check a download, what is signed, and how to install it.
 ---
 
-# Download a krypton app and check it
+# Download a vibey release file and check it
 
 > [!IMPORTANT]
 > **Bottom Line Up Front (BLUF):** Every vibey release on
 > [GitHub Releases](https://github.com/the-vibey-project/vibey/releases) attaches a ready-built
-> file for the VS Code extension and the Python distributions plus `SHA256SUMS` and a
-> build-provenance attestation. Find your file in [the table](#what-each-release-carries),
+> file for the Python distributions (the `vibey-engine` wheel and source distribution) plus
+> `SHA256SUMS` and a build-provenance attestation. Find your file in [the table](#what-each-release-carries),
 > download it, check it with one command, then install it. A few minutes, plus the download.
 > vibey itself installs with the one command on [Install](install.md).
 
@@ -37,10 +37,8 @@ from. GitHub stamps it, so you can check it with GitHub's own tool.
 **Daniel:** Then a signature is the same as the delivery note?
 
 **Professor Feynman:** No, and that is the gap worth closing. A signature is the maker's own
-seal, which your computer itself checks before it opens the box: Apple's for a Mac app, Google's
-or a store's for a phone app. An attestation says where a file came from; it does not make your
-Mac trust it. That is why the macOS app, which carries only an ad-hoc seal today, still needs you
-to say "open anyway" once.
+seal, which your computer itself checks before it opens the box. An attestation says where a
+file came from; it does not make your computer trust it.
 
 **Daniel:** So the checksum says the file is unchanged, the attestation says which build made
 it, and the signature is what my computer checks before it runs it.
@@ -52,8 +50,8 @@ download is intact, not that the page itself is honest. The attestation covers t
 
 ## Do it
 
-1. **Find your file** in [the table below](#what-each-release-carries). `<version>` is that
-   app's own version (0.4.0 at the time of writing).
+1. **Find your file** in [the table below](#what-each-release-carries). `<version>` is the
+   release's version (0.4.0 at the time of writing).
 
 2. **Download it and `SHA256SUMS`** from the same release on
    [GitHub Releases](https://github.com/the-vibey-project/vibey/releases), into one folder.
@@ -71,7 +69,7 @@ download is intact, not that the page itself is honest. The attestation covers t
 4. **Optionally, check where it came from**, with the GitHub CLI:
 
    ```bash
-   gh attestation verify krypton-desktop-<version>-linux-x86_64.flatpak --repo the-vibey-project/vibey
+   gh attestation verify vibey_engine-<version>-py3-none-any.whl --repo the-vibey-project/vibey
    ```
 
    You should see that the attestation verified against the `the-vibey-project/vibey` repository.
@@ -81,18 +79,17 @@ download is intact, not that the page itself is honest. The attestation covers t
 
 ## Daniel's teach-back
 
-**Daniel:** Each release carries one file per app and platform, plus `SHA256SUMS`. I check my
-download against `SHA256SUMS` and look for `OK`. If I want to know which build made it, I verify
-its attestation with `gh attestation verify`. And the Signing column tells me whether my computer
-will trust the file by itself, or whether I have to confirm it once, as with the Mac app.
+**Daniel:** Each release carries the wheel and the source distribution, plus `SHA256SUMS`. I
+check my download against `SHA256SUMS` and look for `OK`. If I want to know which build made it,
+I verify its attestation with `gh attestation verify`. And the Signing column tells me what
+vouches for the file.
 
-**Professor Feynman:** Right. One more: the iOS file is in the table but cannot be installed by
-opening it, and the web bundle cannot reach a hub today. The notes under the table say why.
+**Professor Feynman:** Right. The files are the very bytes PyPI serves, so the usual
+`uv tool install vibey-engine` gets you the same thing.
 
 ## The details
 
-Every vibey release on GitHub carries ready-built files for each user interface, on each
-platform the project supports. They are attached to the release's page under
+Every vibey release on GitHub carries the ready-built Python distributions. They are attached to the release's page under
 [Releases](https://github.com/the-vibey-project/vibey/releases), beside the source archives.
 Each file is built from the released commit by
 [`release-binaries.yml`](https://github.com/the-vibey-project/vibey/blob/develop/.github/workflows/release-binaries.yml)
@@ -102,14 +99,12 @@ The Python files here (the `vibey-engine` wheel and source distribution) are
 the same bytes PyPI serves, attached so that one release page has everything. The usual way to
 install vibey is the one command on [Install](install.md), which installs from PyPI.
 
-A release carries thirteen files and `SHA256SUMS`: four Linux builds of the desktop client and
-its macOS `.dmg`, the web bundle, the Android and iOS packages, the VS Code extension, and the
-wheel and source distribution of each of the two Python packages. The iOS package is built only
-while its credential is set, so without it there are twelve. `vibey-v0.4.0`, the latest release,
-carries all thirteen. The version numbers were reset to 0.x in November 2026 (#1898); under the
-retired 3.x numbering, 3.3.0 was the first release to attach any files (eleven), and 3.4.0 added
-the macOS and iOS builds. The table below is the declaration, and it is generated, so it is the
-one to trust if this paragraph ever disagrees with it.
+A release carries two files and `SHA256SUMS`: the wheel and the source distribution of
+`vibey-engine`. Before ADR-0108 retired the krypton desktop, phone, web and VS Code clients, a
+release also carried their builds; the older releases keep the files they were published with.
+The version numbers were reset to 0.x in November 2026 (#1898). The table below is the
+declaration, and it is generated, so it is the one to trust if this paragraph ever disagrees
+with it.
 
 ## What each release carries
 
@@ -126,22 +121,6 @@ Every file is listed in `SHA256SUMS` beside it, with its SHA-256, and carries a 
 
 - **vibey CLI and TUI, Linux and macOS, any architecture (Python 3.12+)**: The wheel and sdist PyPI serves, fetched and checked against PyPI's own SHA-256 digests. `vibey` and its TUI, every engine and every tool are in this one wheel (ADR-0037). `uv tool install ./vibey_engine-<version>-py3-none-any.whl`
 <!-- END GENERATED release:downloads -->
-
-### The nightly
-
-Every night something the interfaces ship from has changed on `develop` (anything under
-`scripts/release_binaries.`, the declaration of what is built), the same builders run on the
-integration branch and publish the files above to one rolling prerelease,
-[`krypton-nightly`](https://github.com/the-vibey-project/vibey/releases/tag/krypton-nightly).
-Its tag moves to the commit it was built from. It is a prerelease and never the latest release,
-it reaches no store, PyPI or Open VSX, and it carries the same `SHA256SUMS` and
-build-provenance attestation as a versioned release, so it is checked the same way, and each
-file is signed exactly as a release's is, by whichever credentials the repository holds. A
-target that needs a credential the repository lacks is left out of the nightly without opening
-a tracking issue; the versioned release keeps that issue. A night when nothing changed builds
-nothing. To build one now, run **Release binaries** from the Actions tab on `develop` with
-*nightly* ticked
-([ADR-0084](../architecture/decisions/0084-krypton-nightly.md)).
 
 ### An attestation is not a signature
 
@@ -171,15 +150,15 @@ fails when the workflow, this page and the file disagree
 | `shasum` or `sha256sum` prints `FAILED` for your file | The download is damaged, incomplete, or not the release's file. | Delete it and download it again from the release page. |
 | `SHA256SUMS: No such file or directory` | `SHA256SUMS` is not in the folder you ran the command in. | Download `SHA256SUMS` from the same release into the same folder. |
 | `no file was verified`, or nothing at all about your file | Your file's name differs from the release's (a browser may add ` (1)`), so the list does not name it. | Rename it to the exact name in the release, or download it again into an empty folder. |
-| A file for your platform is missing from a release | It needs a credential the repository did not hold, or the platform is not supported. | See the two lists under the table; the nightly may carry it. |
+| A file for your platform is missing from a release | It needs a credential the repository did not hold, or the platform is not supported. | See the two lists under the table. |
 
 ## Where next
 
-- [Install](install.md): the one command for vibey itself, and every app's install steps.
+- [Install](install.md): the one command for vibey itself.
 - [Let another LLM drive vibey](drive-from-an-llm.md): use Claude Code or another chat tool
   instead of an app.
 
 ## Say it in one line
 
-Each vibey release attaches a file per krypton app plus SHA256SUMS; check your download for OK,
-and the Signing column tells you what your computer will trust by itself.
+Each vibey release attaches the Python wheel and source distribution plus SHA256SUMS; check your
+download for OK, and the Signing column tells you what vouches for the file.
