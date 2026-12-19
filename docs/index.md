@@ -10,10 +10,18 @@ restarting the run when one vendor's credits give out at 2 a.m.
 
 **vibey is a free, open-source orchestrator for AI coding agents**: a program that runs a team
 of them for you, the way a project manager runs a team. It interviews you until the
-specification is precise, builds unattended on agents that run on your own machine first and on
+specification (the written description of what to build) is precise, builds unattended on agents that run on your own machine first and on
 paid ones only if you allow them, stops only for the decisions that are yours, and writes every
-step to a ledger in PostgreSQL that can only be added to, so a crashed or out-of-credit agent's
+step to a ledger (a log) in PostgreSQL (a database) that can only be added to, so a crashed or out-of-credit agent's
 work is picked up again rather than lost.
+
+**Never written code?** You can still read this. *Code* is text files of
+instructions computers run; an *AI coding agent* is a program that writes and
+edits that code from plain-English requests; *deploying* means putting the
+finished software somewhere people can use it. vibey's job is to manage a
+team of those agents from your first description to deployed software, the
+way a project manager runs a team — asking you questions up front, checking
+the work, and only interrupting you when a decision is truly yours.
 
 **Start in one sentence.** Install vibey, run `vibey connect`, and tell the chat or editor agent you already use: "use vibey to build me a mobile app for ordering pizza online". vibey asks its design questions in that chat, builds on its own, and brings the result back for your review. [Say it in one sentence](guides/say-it-in-one-sentence.md) shows each step.
 
@@ -36,14 +44,6 @@ That is where the project is going, not what it does today: today vibey drives C
 Codex and a local model rather than replacing them
 ([why](#does-vibey-replace-claude-code-or-codex)), and its own scorecard measures how far it
 still is from running without a person ([Status](#status)).
-
-**Never written code?** You can still read this. *Code* is text files of
-instructions computers run; an *AI coding agent* is a program that writes and
-edits that code from plain-English requests; *deploying* means putting the
-finished software somewhere people can use it. vibey's job is to manage a
-team of those agents from your first description to deployed software, the
-way a project manager runs a team — asking you questions up front, checking
-the work, and only interrupting you when a decision is truly yours.
 
 <!-- standard-block:install:start -->
 > [!IMPORTANT]

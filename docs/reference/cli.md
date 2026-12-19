@@ -96,7 +96,7 @@ under *Start here*).
 - **Start here:** `connect`, `doctor`, `install`, `new`, `inputs`…, `projects`, `status`
 - **Decisions that are yours:** `gates`, `answer`, `design`…, `visual`…, `deploy`…
 - **Watch and steer:** `watch`, `queue`…, `engines`, `loops`…, `models`, `cost`, `budget`…, `ledger`…, `ultra`…, `retry`, `recover`, `abandon`
-- **Run the machinery:** `work`, `worker`, `serve`, `hub`…, `supervisor`…, `driver`…, `operator`
+- **Run the machinery:** `work`, `up`, `worker`, `serve`, `hub`…, `supervisor`…, `driver`…, `operator`
 - **Maintain:** `migrate`, `state`…, `sabbath`, `explain`
 - **Tools for agents:** `mcp`, `acp`, `search`, `searxng`…, `fetch`, `llm`…
 
@@ -181,7 +181,7 @@ function under `src/vibey/cli/` on 2026-11-24):
 |---|---|
 | Projects and gates | `new`, `projects`, `gates`, `answer`, `retry`, `abandon` |
 | DESIGN and VISUAL_DESIGN | `design resume`, `design accept`, `visual accept`, `visual waive` |
-| Running work | `work`, `worker` |
+| Running work | `work`, `worker`, `up` |
 | Engines and models | `loops` (the listing itself, not its subcommands), `models` |
 | The queue | `queue bump`, `queue unbump`, `queue list`, `queue reap` |
 | Budget and ULTRA | `budget` (bare, which is `budget show`), `budget show`, `budget set`, `budget clear`, `budget no-cap`, `budget cap`, `ultra start`, `ultra stop`, `ultra status` |
@@ -1188,6 +1188,42 @@ With `[hub] lan = true` the hub serves its own self-signed certificate (made on 
 in `<state_dir>`, owner-only), prints its SHA-256 fingerprint, and advertises itself on
 the LAN as `_vibey._tcp` (mDNS/DNS-SD) with that fingerprint. On loopback it serves plain
 HTTP and announces nothing.
+
+## `vibey up`
+
+One command that brings up what runs vibey on this computer. In order, stopping at the first
+step that cannot be done:
+
+1. **The database is reachable.** The address is `VIBEY_PG_URL` and nothing else: unset is a
+   refusal, never a guessed localhost database. Unreachable is reported with the reason (the
+   address itself is never printed). With `--install-postgres` it first does what
+   `vibey install --postgres` does, then checks again. It creates no role and applies no
+   migration: that is [`vibey migrate`](#vibey-migrate), which needs the owner's address, and
+   `vibey doctor` says when it is owed.
+2. **The hub runs**, as `vibey hub start` runs it: one that already runs is left alone.
+3. **One worker serves every project**: `vibey worker --all-projects`, detached, its output
+   appended to `$XDG_STATE_HOME/vibey/worker.log` (else under `~/.local/state`). A worker that
+   already serves every project is left alone; one started for a single project does not count.
+
+```bash
+vibey up
+vibey up --install-postgres --dry-run
+vibey up -- --engines claudeloop --auto-answer
+```
+
+| Option | Default | What it does |
+|---|---|---|
+| `--install-postgres` | off | If the database is not reachable, install and start a local PostgreSQL (Homebrew, `apt-get` or `dnf`), then check again. |
+| `--hub` / `--no-hub` | `--hub` | Start the hub, or skip that step. |
+| `--worker` / `--no-worker` | `--worker` | Start the all-projects worker, or skip that step. |
+| `--timeout SECONDS` | `20` | How long to wait for the hub to say where it listens. |
+| `--log PATH` | `$XDG_STATE_HOME/vibey/worker.log` | Where the started worker's output is appended. |
+| `--dry-run` | off | Install and start nothing: say what each step would do. It still opens one connection to the database to read its state. |
+
+Everything after `--` is passed to the worker. Exit 1 when the database cannot be reached (or the
+install fails) or the hub does not come up; `VIBEY_PG_URL` unset exits with the usual blocked
+code and the export line to use. There is no `vibey down`: `vibey hub stop` and
+`vibey recover --stop-workers` stop what `up` started, as they stop what anything else did.
 
 ## `vibey hub`
 

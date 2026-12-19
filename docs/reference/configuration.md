@@ -73,6 +73,7 @@ project.
 | [`[deploy]`](#deploy) | This folder's | Anyone | `parse_config` | Parsed only. The deployment opt-in is REVIEW's `choice` gate. |
 | [`[notifications]`](#notifications) | The project's; `sweep_interval_seconds` from this folder's | The repository | `vibey new` copies; `build_app` reads the sweep interval | Copied, and live. |
 | [`[telemetry]`](#telemetry) | `enabled`: the project's. `max_spans`, `max_samples`, `[telemetry.otlp]`: this folder's (the caps also the environment) | The repository; anyone for the caps | `vibey new` copies `enabled`; `build_app` reads the rest once per process | Live. `export_path` is parsed only. |
+| [`[media]`](#media) | The project's | The repository | `vibey new` copies; the `visual.media.*` handlers read | Copied, and live. |
 | [`[features]`](#features) | This folder's | Anyone | `vibey doctor`, `vibey loops` (`LocalEngineSettings`) | Live for those two. The worker reads the record, which nothing writes it to, so use `VIBEY_FEATURE_*`. |
 | [`[qwenloop]`](#qwenloop) | This folder's | Anyone | `parse_config` | Parsed only. The runner reads its own `config.toml`. |
 | [Surface tables](#operational-surfaces-sovereign-defaults-declared-only-paid-relays) and [`[surfaces]`](#surfaces) | This folder's, or the environment | Anyone | `build_app` (`StartupConfigResolver`) | Live. |
@@ -109,8 +110,8 @@ The project record is written once, at creation, by one of two paths:
   and `skills_context` (the last only when the mode is not `off`). When the checkout
   `--repo` names contains a `vibey.toml`, these tables are copied into that same JSON record
   (`RUNTIME_CONFIG_KEYS` in `infrastructure/config_loader.py`): `[notifications]`,
-  `[telemetry]`, `[gates]`, `[engine_environment]`, `[design]`, `[build]`, `[human_gates]` and
-  `[publish]`, plus `[engines]`'s [dispatch keys](#engine-dispatch) and nothing else of
+  `[telemetry]`, `[gates]`, `[engine_environment]`, `[design]`, `[build]`, `[human_gates]`,
+  `[publish]` and `[media]`, plus `[engines]`'s [dispatch keys](#engine-dispatch) and nothing else of
   `[engines]`. `--design-default-scope` then overrides `design.interview.default_scope`.
   `[verify]`, `[features]`, `[engines.claudeloop_local]` and `[engines] max_run_minutes` are
   **not** copied.
@@ -617,18 +618,29 @@ The host never follows a link inside the worktree at container level: the files 
 writes into a worktree the session can write (events, meta, stop summary, snapshot, plan, inbox)
 are opened one path component at a time without following symlinks, so a session cannot point
 one at a host path. Each project's worker has its own internal network and gate, so two projects
-with the same allow-list cannot reach each other's run containers.
+with the same allow-list cannot reach each other's run containers. Gate commands (build.verify's
+and build.integrate's) run in the same box as the sessions; only vibey's own `git diff HEAD` stays
+on the host.
 
 The runtime is `docker`, or `podman` when that is the only one on `PATH`. On a clean exit or
-Ctrl-C the worker removes every run container it started and its own gate (each worker process
-has its own gate, on an `--internal` network shared by workers with the same allow-list). A
-worker that is killed outright cannot: its containers carry the labels `vibey-run` and
-`vibey-egress-gate`, so `docker ps --filter label=vibey-run` finds what was left.
+Ctrl-C the worker removes every run container it started, its own gate and the `--internal`
+network it made. A worker that is killed outright cannot: everything it started carries the label
+`vibey-owner=<its pid>`, and the next worker to start removes what belongs to a process that no
+longer exists (a live worker's are never touched). `docker ps -a --filter label=vibey-owner` shows
+what is there.
 
-What it does **not** cover: the `--version` and `doctor` preflight probes still run on the host;
-an engine that authenticates from a file in `$HOME` (a CLI login) finds none in the container, so
+`vibey doctor` has an `isolation` section for this table. At `worktree` it says so. At `container`
+it checks, against the real daemon, that the runtime answers, that both images are on this machine
+(and names the `pull` that fixes a missing one), that the engine binary is on the job image's
+`PATH`, that the gate comes up on an `--internal` network, and that a container on that network
+cannot reach a public address; it removes everything it starts. A route out is a `FAIL`.
+
+What it does **not** cover: the `--version` and `doctor` preflight probes, vibey's own `git diff
+HEAD`, and the DESIGN and decompose sessions still run on the host; an engine that authenticates from a file in `$HOME` (a CLI login) finds none in the container, so
 give it an API key through `[engine_environment]`; and a hub address on the host's loopback is not
-reachable from the job network.
+reachable from the job network. It needs a container runtime on the machine the worker runs on, so
+it does not apply to a worker inside a Kubernetes pod (the Helm chart has no daemon): there the pod
+is the boundary, and `vibey doctor` reports the runtime as not answering.
 
 ## `[budget]` { #budget }
 
@@ -1749,6 +1761,64 @@ Copied into the project's stored config by `vibey new` and read when the plan is
 ```toml
 [build.slicing]
 max_children = 6
+```
+
+## `[media]` { #media }
+
+How the optional visual stage generates the images, audio and video its media manifest asks for
+(plan section 14, [ADR-0042](../architecture/decisions/0042-sovereign-self-hosted-defaults-and-declared-paid-relays.md),
+sub-doctrine 8.b). Copied into the project's stored config by `vibey new` and read by the
+`visual.media.generate` and `visual.media.poll` jobs, one generate job per manifest entry.
+
+The sovereign default is the built-in `placeholder` provider: a deterministic, labelled SVG drawn
+locally with no model and no network. It is always present, free, and needs no declaration; a
+project with no `[media]` table still has a provider. A self-hosted model server, or a paid host,
+is declared under `[media.providers.<id>]` and spoken to over the vibey media protocol v1
+(`GET /v1/health`, `POST /v1/generate` with an `Idempotency-Key` header,
+`GET /v1/operations/{id}`, `GET /v1/operations/{id}/artifact`). Paid providers are declared-only
+relays: never a default, never run without the declarations below, and every dollar one spends is
+reserved against the cycle cap before it is submitted.
+
+| Field | Type | Default | Notes |
+|---|---|---|---|
+| `mode` | string | `"local_first"` | The only mode. A free local provider is preferred; hosted ones are a fallback. |
+| `generate` | boolean | `true` | Turns the per-asset generation jobs on. The visual stage is itself an opt-in the person made. |
+| `allow_external` | boolean | `false` | The explicit external-media consent. A provider with `external = true` is ineligible without it. |
+| `max_cost_per_unit` | number or absent | absent | A ceiling: a provider that costs more per asset is ineligible. |
+| `poll_seconds` | integer | `30` | How long a poll job waits before asking a long-running operation again. |
+
+`[media.providers.placeholder]` takes `weight` and nothing else. Any other provider takes:
+
+| Field | Type | Default | Notes |
+|---|---|---|---|
+| `url` | string | required | An `http://` address on loopback or the LAN, or `https://` for a hosted one. Never followed through a redirect. |
+| `weight` | integer, at least 1 | `1` | Its share of the smooth weighted round robin within a modality. |
+| `modalities` | list of `image`, `audio`, `video` | `["image"]` | What it can generate. Each modality has its own persisted cursor. |
+| `output_formats` | list of strings | the provider's own | Eligible only when it can produce the format the asset asks for. |
+| `external` | boolean | `false` | `true` for a hosted provider: it needs `allow_external` and an `https://` url. |
+| `declared_paid` | boolean | `false` | A human's declaration that it costs money. Required whenever `cost_per_unit` is above zero. |
+| `cost_per_unit` | number, at least 0 | `0` | Dollars per generated asset: the amount reserved before submission. |
+| `region`, `retention_policy`, `safety_policy` | strings | empty | Recorded with the asset as evidence. |
+| `long_running` | boolean | `true` | Whether an operation may outlive one request. |
+| `reference_input_limit` | integer | `0` | How many reference images it accepts. |
+| `token_env` | string | none | The name of an environment variable holding the bearer token. It must be exactly `VIBEY_MEDIA_<ID>_TOKEN` (the provider id upper-cased, `-` as `_`), so a repository file cannot name any other variable of your environment and you opt in per provider by setting that one; it is only sent over `https://` or to a loopback address, and a url carrying credentials is refused. Read when a request is made; never stored, logged or written to the project. |
+
+Moderation is the vibey side of the boundary: every artifact is checked for being non-empty,
+within the size ceiling, what its format says it is (magic bytes), and, for SVG, well-formed XML
+with no doctype, entity, processing instruction, comment or CDATA, no script, event handler, foreign object, or reference outside itself
+(checked on the parsed tree, not the raw bytes), whatever the provider claims. A blocked asset is recorded and never written to disk.
+A paid provider with no cap set parks the job on the `budget_exhausted` gate; a hosted or paid
+provider that is the only candidate and is not declared parks it on `media_provider_needed`.
+Nothing blocks a worker on either.
+
+```toml
+[media]
+allow_external = false
+
+[media.providers.studio]          # a self-hosted model server on the LAN
+url = "http://192.168.1.20:9000"
+modalities = ["image", "audio"]
+output_formats = ["png", "mp3"]
 ```
 
 ## `[design.research]` { #designresearch }

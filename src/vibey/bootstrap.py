@@ -156,6 +156,18 @@ from vibey.application.interfaces.ultra_control import UltraControlServiceInterf
 from vibey.application.job_dispatcher import JobDispatcher
 from vibey.application.loop_capabilities_service import LoopCapabilitiesService
 from vibey.application.loops_bundle_settings import LoopsBundleSettings
+from vibey.application.media_handler import (
+    GENERATE_KIND as MEDIA_GENERATE_KIND,
+)
+from vibey.application.media_handler import (
+    POLL_KIND as MEDIA_POLL_KIND,
+)
+from vibey.application.media_handler import (
+    MediaGenerateHandler,
+    MediaPlanFanout,
+    MediaPollHandler,
+)
+from vibey.application.media_selection import MediaProviderSelector
 from vibey.application.preflight import ConductorPreflight
 from vibey.application.project_abandonment import ProjectAbandonment
 from vibey.application.project_budget import ProjectBudgetService
@@ -307,6 +319,10 @@ from vibey.infrastructure.mcp.host_installer import HostInstaller
 from vibey.infrastructure.mcp.hub_gateway import HubGateway, default_hub_starter
 from vibey.infrastructure.mcp.hub_start_policy import BoundedHubStarter
 from vibey.infrastructure.mcp.interfaces.hub_gateway_interface import HubGatewayInterface
+from vibey.infrastructure.media.catalog import ConfiguredMediaCatalog
+from vibey.infrastructure.media.http_provider import UrllibMediaTransport
+from vibey.infrastructure.media.spend import LedgerMediaSpendRecorder
+from vibey.infrastructure.media.stores import FileMediaAssetStore, FileMediaCursorStore
 from vibey.infrastructure.messaging.in_memory import InMemoryMessaging
 from vibey.infrastructure.messaging.matrix import MatrixMessagingAdapter
 from vibey.infrastructure.notify import NotificationService
@@ -608,6 +624,41 @@ def build_design_worker(
     )
 
 
+def _media_seams(resources: AppResources) -> tuple[MediaPlanFanout, Mapping[str, JobHandler]]:
+    """The media-generation seams for the visual stage (plan section 14, ADR-0042).
+
+    Composed from resources the worker already holds, so no second composition root
+    and no change to ``AppResources``. Nothing here contacts a provider: the catalog is
+    the always-on placeholder plus whatever a project declares under ``[media.providers]``,
+    asked for liveness only when an asset is selected. The bearer tokens named by
+    ``token_env`` are read from this process's environment at request time, never stored.
+    """
+    assets = FileMediaAssetStore(resources.projects)
+    catalog = ConfiguredMediaCatalog(transport=UrllibMediaTransport(), environ=os.environ.get)
+    clock = SystemClock()
+    generate = MediaGenerateHandler(
+        projects=resources.projects,
+        inventories=resources.visual_inventories,
+        assets=assets,
+        catalog=catalog,
+        selector=MediaProviderSelector(cursors=FileMediaCursorStore(resources.projects)),
+        spend=LedgerMediaSpendRecorder(resources.ledger),
+        budget=LedgerBudgetSource(resources.ledger, projects=resources.projects),
+        gates=resources.gates,
+        jobs=resources.jobs,
+        clock=clock,
+    )
+    poll = MediaPollHandler(
+        projects=resources.projects,
+        assets=assets,
+        catalog=catalog,
+        jobs=resources.jobs,
+        clock=clock,
+    )
+    fanout = MediaPlanFanout(projects=resources.projects, jobs=resources.jobs)
+    return fanout, {MEDIA_GENERATE_KIND: generate, MEDIA_POLL_KIND: poll}
+
+
 def build_visual_worker(
     *,
     resources: AppResources,
@@ -615,6 +666,7 @@ def build_visual_worker(
     owner: str,
     project: ProjectRecord | None = None,
 ) -> WorkerLoop:
+    media_fanout, media_handlers = _media_seams(resources)
     dispatcher = JobDispatcher(
         {
             "visual.inventory": VisualInventoryHandler(
@@ -623,7 +675,10 @@ def build_visual_worker(
                 inventories=resources.visual_inventories,
                 jobs=resources.jobs,
             ),
-            "visual.plan": VisualPlanHandler(inventories=resources.visual_inventories),
+            "visual.plan": VisualPlanHandler(
+                inventories=resources.visual_inventories, media=media_fanout
+            ),
+            **media_handlers,
         }
     )
     gate_notices, defects = WORKER_GATE_SEAMS.compose(resources, StructlogAppLogger(owner=owner))
@@ -982,7 +1037,11 @@ def build_full_worker(
     # build.integrate's gates, REVIEW's automated checks -- built from the
     # project's `gates` config (per-command timeout, kill grace, Python-env
     # isolation; ADR-0018). Unset keys keep the defaults.
-    gate_runner = SubprocessGateRunner.from_config(project.config)
+    # At `container` isolation the gate commands run in the same box as the sessions that wrote
+    # the code they check (SECURITY.md 1), not as the worker's user.
+    gate_runner = container_isolation.applied_to_gates(
+        SubprocessGateRunner.from_config(project.config)
+    )
     run_deadline = _engine_run_deadline(project.config)
     # The person's locked capability snapshot, given to each BUILD run whose loop takes one
     # (SP-LOOPS Phase 4): `[loops]` and the lock are read at each run, never at the worker's start.
@@ -1080,6 +1139,7 @@ def build_full_worker(
             ),
         )
 
+    media_fanout, media_handlers = _media_seams(resources)
     handlers: dict[str, JobHandler] = {
         "design.interview": DesignInterviewHandler(
             ledger=resources.design_ledger,
@@ -1109,7 +1169,10 @@ def build_full_worker(
             inventories=resources.visual_inventories,
             jobs=resources.jobs,
         ),
-        "visual.plan": VisualPlanHandler(inventories=resources.visual_inventories),
+        "visual.plan": VisualPlanHandler(
+            inventories=resources.visual_inventories, media=media_fanout
+        ),
+        **media_handlers,
         "build.decompose": BuildDecomposeHandler(
             specs=resources.design_specs,
             decomposer=decomposer,

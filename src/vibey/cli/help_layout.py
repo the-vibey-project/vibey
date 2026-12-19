@@ -86,6 +86,7 @@ PANELS: tuple[Panel, ...] = (
         "Run the machinery",
         (
             Entry("work", "Process one ready design job"),
+            Entry("up", "Check the database, start the hub and one worker"),
             Entry("worker", "Run a long-lived worker across every phase"),
             Entry("serve", "Serve the hub API that `vibey mcp` and `vibey acp` use"),
             Entry("hub", "Pair, list and revoke devices on the hub"),

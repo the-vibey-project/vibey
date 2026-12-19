@@ -139,10 +139,10 @@ def test_an_unset_or_blank_headers_variable_sends_no_headers() -> None:
 def test_a_malformed_header_is_refused_without_echoing_the_value() -> None:
     with pytest.raises(OtlpUnavailableError) as error:
         OtlpExporterFactory(loader=_Loader()).create(
-            OtlpConfig(enabled=True), {"OTEL_EXPORTER_OTLP_HEADERS": "Bearer s3cret-token"}
+            OtlpConfig(enabled=True), {"OTEL_EXPORTER_OTLP_HEADERS": "no-equals-sign-here"}
         )
     assert "OTEL_EXPORTER_OTLP_HEADERS" in str(error.value)
-    assert "s3cret-token" not in str(error.value)
+    assert "no-equals-sign-here" not in str(error.value)
 
 
 def test_a_missing_sdk_package_names_the_extra() -> None:
