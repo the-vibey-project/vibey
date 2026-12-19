@@ -83,15 +83,13 @@ async def test_a_timeout_removes_the_container_as_well_as_killing_the_client(
 
 
 async def test_cancellation_removes_the_container_and_reraises(tmp_path: Path) -> None:
-    launcher = Launcher([sys.executable, "-c", "import time; time.sleep(60)"])
+    started = tmp_path / "started"
+    launcher = Launcher(["/bin/sh", "-c", f"touch {started}; sleep 60"])
     task = asyncio.ensure_future(
         _runner(launcher, kill_grace_seconds=1).run(("slow",), cwd=tmp_path)
     )
-    for _ in range(100):
-        if launcher.wrapped:
-            break
-        await asyncio.sleep(0.05)
-    await asyncio.sleep(0.3)
+    while not started.exists():  # the shell is up and the runner is waiting on it
+        await asyncio.sleep(0.002)
     task.cancel()
     with contextlib.suppress(asyncio.CancelledError):
         await task
