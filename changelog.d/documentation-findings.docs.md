@@ -1,0 +1,1 @@
+The MCP tool count is 19 everywhere it is stated, with vibey_add_input and vibey_inputs added to the tool table in "Drive vibey from another LLM", and vibey-gh's package metadata, changelog and government page now point at this repository instead of the retired standalone vibey-gh repository, with the government page's four paper links going to the published paper.

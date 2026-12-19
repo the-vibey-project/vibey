@@ -1,0 +1,1 @@
+README.md's links are absolute, so they no longer 404 on PyPI, where the file is the project page; the README and the docs landing page also link the governing canon (`doctrines.md`, `constitution.md`), and `scripts/check_root_docs_links.py` (run by `tests/scripts/test_check_root_docs_links.py`) fails the build if a relative link comes back (#852).

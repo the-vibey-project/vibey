@@ -22,23 +22,23 @@ inspector can read it later.
 ## Mission assurance, claim by claim
 
 - **Chain of custody is total.** Every source file carries a provenance header and every
-  change a provenance trailer ([the fingerprint](https://github.com/the-vibey-project/vibey-gh/blob/main/README.md)),
+  change a provenance trailer ([the fingerprint](../README.md)),
   enforced by a required check — not by directive. An artifact of unknown origin cannot
   enter the chain.
 - **Decisions bind to evidence — configuration control by construction.** A review
   verdict applies only to the exact revision it examined
-  ([exact-head evaluation](paper.md)); a stale approval can never wave newer code
+  ([exact-head evaluation](https://the-vibey-project.github.io/vibey/main/paper/)); a stale approval can never wave newer code
   through. This is the property audit and accreditation regimes assume and rarely get.
 - **Continuity of operations under denial is first-class.** Loss of a paid service, a
   network, a vendor relationship, or a funding lane moves work to local lanes and back
-  automatically ([sovereign operation](paper.md)); the fallback ladder is ordered by
+  automatically ([sovereign operation](https://the-vibey-project.github.io/vibey/main/paper/)); the fallback ladder is ordered by
   refusability, so the last rung — local models on local hardware — answers to no one's
   permission. Contested and disconnected environments are the design case, not an
-  afterthought (doctrine [10.a](https://github.com/the-vibey-project/vibey-gh/issues/210)).
+  afterthought (doctrine [10.a](doctrines.md)).
 - **No captive dependencies, ever.** Zero runtime dependencies, keyless publishing via
   [OIDC Trusted Publishing](https://docs.pypi.org/trusted-publishers/), full rebuild
   from source on any machine — documentation, book, and
-  [research paper](paper.md) included. Exit is always possible; that is a design rule,
+  [research paper](https://the-vibey-project.github.io/vibey/main/paper/) included. Exit is always possible; that is a design rule,
   not a promise.
 - **The record exists before the inspector asks.** Evaluations, repairs, merges,
   releases, and yanks land in workflow logs, signed commits, and immutable release
@@ -59,7 +59,7 @@ install the pinned release, run `vibey-gh check --ci`, read the rulesets, replay
 release run's logs against its tag. [The configuration reference](configuration.md)
 names every policy knob; [the CLI reference](cli.md) names every operation; the formal
 statements — soundness, termination, monotone releases, the supersession invariant —
-are in [the research paper](paper.md) with proofs or proof sketches.
+are in [the research paper](https://the-vibey-project.github.io/vibey/main/paper/) with proofs or proof sketches.
 
 An institution that adopts this gets what the opening promised: attributable artifacts,
 reconstructible decisions, continuity under denial, and an exit that never closes. The

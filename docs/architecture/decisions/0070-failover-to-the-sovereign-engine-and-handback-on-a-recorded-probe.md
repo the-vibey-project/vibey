@@ -149,9 +149,12 @@ non-interactively with `claude -p --resume <session-id> "<prompt>"`.
     `probe_argv` supplies it, which keeps the project on the target rather than hand back on a
     probe that proved nothing. The driver is unchanged: it runs as the operator in their own
     worktree.
-  - Not done here: the brief the failover gated is not yet seeded into the next job's
-    session, and ULTRA is a selection-level effort only (no ULTRA run is started); both
-    are the next wave's.
+  - Not done here: ULTRA is a selection-level effort only (no ULTRA run is started); it is
+    the next wave's. The brief is seeded since the safety-net change: when the target engine
+    takes the retried job over from the one that ran out, `application/rotation_seed.py`
+    writes the cycle's BUILD ledger to the worktree, gates a brief over it (STRICT x3,
+    FULL_TRANSCRIPT, then a human gate) and puts it in front of the item's prompt, the way a
+    wind-down's follow-up is seeded. The same applies to any rotation, failover or not.
 - A driver handback that parks is retried on the next tick with a fresh brief; a
   recorded park that stops the timer until a person clears it is a follow-up.
 - `StopFailure`'s payload beyond the documented fields is not relied on; if Claude Code

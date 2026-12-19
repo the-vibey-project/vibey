@@ -43,7 +43,10 @@ def test_the_page_is_in_the_reference_nav_and_linked_from_the_readme_and_landing
     reference = nav.split("  - Reference:", 1)[1].split("\n  - ", 1)[0]
     assert f": {PAGE}" in reference
     assert (REPO / "docs" / PAGE).is_file()
-    for document, link in (("README.md", f"docs/{PAGE}"), ("docs/index.md", PAGE)):
+    for document, link in (
+        ("README.md", f"https://github.com/the-vibey-project/vibey/blob/develop/docs/{PAGE}"),
+        ("docs/index.md", PAGE),
+    ):
         text = (REPO / document).read_text(encoding="utf-8")
         status = text.split("## Status", 1)[1].split("\n## ", 1)[0]
         assert MARK.format("summary") in status, f"{document}'s Status section lacks the summary"
