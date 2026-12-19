@@ -278,15 +278,19 @@ def test_full_visual_design_flow_through_the_real_cli(tmp_path: Path) -> None:
     assert accepted.exit_code == 0, accepted.output
     assert "entered visual_design" in accepted.output
 
-    # visual.inventory, then visual.plan
-    for _ in range(2):
+    # visual.inventory, then visual.plan, then one visual.media.generate and one
+    # visual.media.poll per manifest entry, until the queue is idle.
+    processed = 0
+    for _ in range(20):
         worked = runner.invoke(app, ["work", str(project_id), "--provider", "scripted"])
         assert worked.exit_code == 0, worked.output
+        if "no ready job" in worked.output:
+            break
         assert "processed one job" in worked.output
-
-    idle = runner.invoke(app, ["work", str(project_id), "--provider", "scripted"])
-    assert idle.exit_code == 0, idle.output
-    assert "no ready job" in idle.output
+        processed += 1
+    else:
+        raise AssertionError("the visual stage never went idle")
+    assert processed >= 2
     assert (tmp_path / ".vibey/context/visual/screen-inventory.md").exists()
 
     settled = runner.invoke(app, ["visual", "accept", str(project_id)])

@@ -109,3 +109,21 @@ async def test_plan_handler_rejects_wrong_kind_and_missing_inventory() -> None:
     )
     missing = await handler.handle(replace(make_job(uuid4()), kind="visual.plan"))
     assert missing == Failure(FailureClass.WORK, "no visual inventory exists")
+
+
+async def test_plan_handler_queues_the_media_jobs_when_given_a_fanout() -> None:
+    from tests.application.media_fakes import FakeProjects
+    from vibey.application.media_handler import MediaPlanFanout
+
+    project = uuid4()
+    jobs = FakeJobRepository()
+    inventories = FakeInventories()
+    inventories.value = inventory()
+    handler = VisualPlanHandler(
+        inventories=inventories,
+        media=MediaPlanFanout(projects=FakeProjects(project), jobs=jobs),
+    )
+    outcome = await handler.handle(replace(make_job(project), kind="visual.plan"))
+    assert isinstance(outcome, Success)
+    assert outcome.result == {"surfaces": 1, "media_assets": 1}
+    assert [j.kind for j in jobs._jobs.values()] == ["visual.media.generate"]

@@ -52,6 +52,9 @@ RUNTIME_CONFIG_KEYS = (
     # worker can read it off the record (`ContainerIsolation.from_config`); validated by
     # `parse_config` below, so a container level without its images is refused at `vibey new`.
     "isolation",
+    # `[media]`: the visual stage's media providers and the external-media consent. Copied so
+    # the `visual.media.*` handlers read it off the record; validated by `parse_config`.
+    "media",
 )
 
 # Every operational surface's environment overlay: (table, key, variable,
