@@ -107,7 +107,7 @@ class EngineFailoverSeamsInterface(Protocol):
         clock: Clock,
         repo_root: Path,
         operator_config: Path,
-        probe_cwd: Path,
+        probe_directory: Path,
         pool: frozenset[EngineId],
         logger: Logger,
         gate_notices: GateNoticeServiceInterface | None,
@@ -115,7 +115,7 @@ class EngineFailoverSeamsInterface(Protocol):
     ) -> EngineFailoverWiring:
         """The guard, prober and coordinator for one project's worker. `[failover]` is the
         operator's own, with only the four switches of the repository's `vibey.toml` over it (an
-        argv key there is refused); the probe runs in `probe_cwd` with a minimal environment.
+        argv key there is refused); the probe runs in the private, emptied `probe_directory` with a minimal environment.
         All None when failover is switched off or the resources carry no store to record it in. A target that is not in `pool` still
         composes (another worker may have failed the project over), and says so."""
         ...

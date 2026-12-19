@@ -59,3 +59,11 @@ class EngineFailoverWiring:
     guard: EngineFailoverGuardInterface | None
     prober: EngineFailoverProberInterface | None
     coordinator: EngineFailoverCoordinatorInterface | None
+
+
+@runtime_checkable
+class EngineProbeWorkspaceInterface(Protocol):
+    def prepare(self) -> str:
+        """The private, empty directory the probe runs in, made ready now (called before
+        every probe: what was planted since the last one is not trusted)."""
+        ...

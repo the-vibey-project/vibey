@@ -134,7 +134,7 @@ async def _rig(resources: AppResources, tmp_path: Path, engines: tuple[EngineId,
         clock=clock,
         repo_root=tmp_path,
         operator_config=tmp_path / "operator.toml",
-        probe_cwd=tmp_path,
+        probe_directory=tmp_path,
         pool=frozenset(adapters),
         logger=_Log(),  # type: ignore[arg-type]
         gate_notices=None,

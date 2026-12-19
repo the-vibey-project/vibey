@@ -29,6 +29,9 @@ from uuid import UUID
 
 from vibey.application.dto import EngineProbeOutcome, HumanGateRequest
 from vibey.application.interfaces.driver import ProcessPort
+from vibey.application.interfaces.engine_failover_coordinator_interface import (
+    EngineProbeWorkspaceInterface,
+)
 from vibey.application.interfaces.failover import EngineFailoverServiceInterface
 from vibey.application.interfaces.failover_handoff_gate_interface import (
     FailoverHandoffGateInterface,
@@ -58,7 +61,7 @@ class EngineFailoverProber:
         processes: ProcessPort,
         clock: Clock,
         probeable: frozenset[EngineId],
-        cwd: str,
+        workspace: EngineProbeWorkspaceInterface,
         notices: GateNoticeServiceInterface | None = None,
         notification_config: Mapping[str, object] | None = None,
         logger: Logger | None = None,
@@ -71,7 +74,7 @@ class EngineFailoverProber:
         self._processes = processes
         self._clock = clock
         self._probeable = probeable
-        self._cwd = cwd
+        self._workspace = workspace
         self._notices = notices
         self._notification_config = notification_config
         self._logger = logger
@@ -152,10 +155,14 @@ class EngineFailoverProber:
 
     async def _probe(self) -> tuple[bool, str]:
         try:
+            # Made ready before EVERY probe: a planted `.claude/settings.json` or hook in the
+            # directory a `claude -p` runs in would be code the worker executes. A directory
+            # that cannot be made safe is a probe that does not run, never one that runs anyway.
+            cwd = await asyncio.to_thread(self._workspace.prepare)
             outcome = await asyncio.to_thread(
                 self._processes.run,
                 self._settings.probe_argv,
-                cwd=self._cwd,
+                cwd=cwd,
                 timeout=self._probe_timeout,
             )
         except Exception as exc:  # noqa: BLE001 -- a probe that cannot run is a failed probe

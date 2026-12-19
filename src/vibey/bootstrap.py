@@ -7,7 +7,6 @@ import importlib.metadata
 import os
 import platform
 import sys
-import tempfile
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Mapping, Sequence
 from contextlib import asynccontextmanager, suppress
 from dataclasses import dataclass, field
@@ -261,6 +260,7 @@ from vibey.infrastructure.db.visual_inventory_repository import FileVisualInvent
 from vibey.infrastructure.deploy.state_repository import FileDeploymentStateRepository
 from vibey.infrastructure.docs.bookstack import BookStackDocsAdapter
 from vibey.infrastructure.docs.in_memory import InMemoryDocs
+from vibey.infrastructure.driver.probe_directory import ProbeDirectory
 from vibey.infrastructure.driver.processes import SubprocessPort
 from vibey.infrastructure.driver.settings_loader import FailoverSettingsLoader
 from vibey.infrastructure.driver.timer_units import TimerUnitRenderer
@@ -477,7 +477,7 @@ class EngineFailoverSeams:
         clock: Clock,
         repo_root: Path,
         operator_config: Path,
-        probe_cwd: Path,
+        probe_directory: Path,
         pool: frozenset[EngineId],
         logger: Logger,
         gate_notices: GateNoticeServiceInterface | None,
@@ -510,7 +510,7 @@ class EngineFailoverSeams:
                 processes=SubprocessPort(environment=ChildEnvironment(SYSTEM_ENVIRONMENT)),
                 clock=clock,
                 probeable=probeable,
-                cwd=str(probe_cwd),
+                workspace=ProbeDirectory(probe_directory),
                 notices=gate_notices,
                 notification_config=notification_config,
                 logger=logger,
@@ -865,7 +865,7 @@ def build_full_worker(
         clock=clock,
         repo_root=repo_root,
         operator_config=UserConfigFolder().vibey_toml(),
-        probe_cwd=Path(tempfile.gettempdir()),
+        probe_directory=UserStateFolder().path() / "failover-probe",
         pool=frozenset(adapters) if allow_list is None else frozenset(adapters) & allow_list,
         logger=StructlogAppLogger(owner=owner),
         gate_notices=gate_notices,

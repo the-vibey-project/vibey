@@ -240,3 +240,11 @@ def test_a_probe_succeeds_only_on_exit_zero_and_an_error_free_json_result(
 
 def test_the_probe_verdict_reader_satisfies_its_interface() -> None:
     assert isinstance(PROBE_VERDICTS, ProbeVerdictReaderInterface)
+
+
+def test_the_default_probe_loads_no_project_or_local_settings_and_no_ambient_mcp_servers() -> None:
+    """The probe is `claude -p` in a directory the worker chose; whatever settings or MCP
+    configuration it finds there is code it would run (SD-01 s.4)."""
+    argv = FailoverSettings().probe_argv
+    assert argv[argv.index("--setting-sources") + 1] == "user"
+    assert "--strict-mcp-config" in argv

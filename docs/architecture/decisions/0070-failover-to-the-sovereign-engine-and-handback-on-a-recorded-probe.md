@@ -130,8 +130,20 @@ non-interactively with `claude -p --resume <session-id> "<prompt>"`.
     `sovereign_wind_down_argv` or `resume_argv` is refused by name when the worker is built
     (`FailoverSettingsLoader.load_layered`). The probe runs with a minimal environment
     (`SYSTEM_ENVIRONMENT` through `ChildEnvironment`: never vibey's DSN, the worker's tokens or
-    `ANTHROPIC_API_KEY`) under a 120 second bound, and in a neutral directory, never the
-    repository, so the repository's own Claude Code settings and hooks are not read by it. A
+    `ANTHROPIC_API_KEY`) under a 120 second bound.
+  - **The probe's working directory decides what it executes (second finding, fixed).**
+    `claude -p` loads `.claude/settings.json`, hooks and `CLAUDE.md` from where it runs, and
+    the first fix ran it in the shared system temporary directory, which any local user can
+    write. The probe now runs in `<state folder>/failover-probe/`, a directory the worker
+    makes itself (`ProbeDirectory`): mode 0700, owned by this user, not a symlink and empty,
+    checked and made so before every probe -- a planted file, a symlink or loose permissions
+    are removed (a link is removed, never followed), and a directory that belongs to someone
+    else refuses the probe rather than being adopted. The default `probe_argv` also carries
+    `--setting-sources user` and `--strict-mcp-config`; both appear in `claude --help` (Claude
+    Code 2.1.289). What was not verified: that they change a live probe's behaviour (no real
+    `claude -p` was run against a planted settings file), and that `--setting-sources user`
+    leaves every login method working; the directory, not the flags, is the control that
+    rests on code we test. A
     Claude Code login that lives in the user's home (the keychain, OAuth) works; one that
     depends on `ANTHROPIC_API_KEY` in the environment fails its probe until the operator's
     `probe_argv` supplies it, which keeps the project on the target rather than hand back on a

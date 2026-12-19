@@ -1041,7 +1041,7 @@ project worker's, read once when the worker is built: your own `vibey.toml` firs
 `enabled`, `target_engine`, `target_effort` and `probe_interval_seconds` from the project
 repository's. A repository is untrusted, so one that carries an argv key (`probe_argv` and the
 other three) is refused by name and the worker does not start; the commands come from your file
-or the defaults. The worker runs the probe outside the repository with a minimal environment.
+or the defaults. The worker runs the probe in a private directory it empties before every probe (under your state folder, `failover-probe/`, mode 0700), never in the repository or a shared temporary directory, with a minimal environment.
 Every key is optional. An unknown key or a wrong type is refused by name, and a malformed table
 stops the worker before it runs a job.
 
@@ -1063,7 +1063,7 @@ when a job is selected, at most once per `probe_interval_seconds` after a failed
 | `probe_interval_seconds` | integer | `1800` | How long after a failover the first probe may run, and the timer's period (the worker: the wait after a failed probe). A window's known reset time replaces the first; credits never have one. |
 | `sovereign_argv` | list of strings | `["gptossloop", "run", "{brief}", "--run-id", "{run_id}", "--cwd", "{cwd}"]` | Started detached on failover. |
 | `sovereign_wind_down_argv` | list of strings | `["gptossloop", "wind-down", "{run_id}", "--cwd", "{cwd}"]` | Run before handback. |
-| `probe_argv` | list of strings | `["claude", "-p", "Reply with the single word OK.", "--output-format", "json", "--max-turns", "1"]` | Success is exit 0 with a JSON result whose `is_error` is `false`. |
+| `probe_argv` | list of strings | `["claude", "-p", "Reply with the single word OK.", "--output-format", "json", "--max-turns", "1", "--setting-sources", "user", "--strict-mcp-config"]` | Success is exit 0 with a JSON result whose `is_error` is `false`. |
 | `resume_argv` | list of strings | `["claude", "-p", "--resume", "{session_id}", "{prompt}"]` | Started detached on handback. |
 
 ```toml

@@ -89,6 +89,12 @@ class FailoverSettings:
         "json",
         "--max-turns",
         "1",
+        # Only the person's own settings, and no MCP server but the ones named here (none):
+        # the probe runs somewhere the worker chose, and what it finds there is code it
+        # would run. Both flags are in `claude --help` (2.1.289).
+        "--setting-sources",
+        "user",
+        "--strict-mcp-config",
     )
     resume_argv: tuple[str, ...] = ("claude", "-p", "--resume", "{session_id}", "{prompt}")
 

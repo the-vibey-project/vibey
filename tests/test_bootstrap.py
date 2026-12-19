@@ -729,7 +729,7 @@ def _compose_failover(
         clock=SimpleNamespace(now=lambda: datetime(2026, 12, 18, tzinfo=UTC)),  # type: ignore[arg-type]
         repo_root=tmp_path,
         operator_config=tmp_path / "operator.toml",
-        probe_cwd=tmp_path / "probe",
+        probe_directory=tmp_path / "probe",
         pool=pool,
         logger=log or _FailoverLogger(),  # type: ignore[arg-type]
         gate_notices=None,
@@ -839,7 +839,7 @@ def test_the_probe_runs_outside_the_repository_with_a_minimal_environment(
     assert wiring.prober is not None
     prober = wiring.prober
 
-    assert prober._cwd == str(tmp_path / "probe")  # noqa: SLF001 -- never the repository
+    assert prober._workspace._root == tmp_path / "probe"  # noqa: SLF001 -- never the repository
     done = prober._processes.run(  # noqa: SLF001
         [sys.executable, "-c", "import json,os;print(json.dumps(sorted(os.environ)))"],
         cwd=str(tmp_path),

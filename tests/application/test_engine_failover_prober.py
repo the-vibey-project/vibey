@@ -153,6 +153,20 @@ class Notices:
         return object()
 
 
+class Workspace:
+    """The private probe directory: counts how often it was made ready, and may refuse."""
+
+    def __init__(self, error: Exception | None = None) -> None:
+        self.prepared = 0
+        self.error = error
+
+    def prepare(self) -> str:
+        self.prepared += 1
+        if self.error is not None:
+            raise self.error
+        return "/private/probe"
+
+
 class Log:
     def __init__(self) -> None:
         self.lines: list[tuple[str, str, dict[str, Any]]] = []
@@ -173,6 +187,7 @@ class Rig:
     clock: Clock
     notices: Notices | None
     log: Log
+    workspace: "Workspace"
 
 
 def _rig(
@@ -182,6 +197,7 @@ def _rig(
     settings: FailoverSettings = SETTINGS,
     notices: Notices | None = None,
     start: bool = True,
+    fail: Exception | None = None,
     **service_kwargs: Any,
 ) -> Rig:
     clock = Clock()
@@ -189,6 +205,7 @@ def _rig(
     if start:
         service.start()
     processes, gates, log = Processes(result), Gates(), Log()
+    workspace = Workspace(fail)
     prober = EngineFailoverProber(
         service=service,  # type: ignore[arg-type]
         settings=settings,
@@ -197,12 +214,12 @@ def _rig(
         processes=processes,
         clock=clock,
         probeable=probeable,
-        cwd="/work/repo",
+        workspace=workspace,
         notices=notices,  # type: ignore[arg-type]
         notification_config={"channel": "x"},
         logger=log,  # type: ignore[arg-type]
     )
-    return Rig(prober, service, processes, gates, clock, notices, log)
+    return Rig(prober, service, processes, gates, clock, notices, log, workspace)
 
 
 async def test_with_no_failover_active_nothing_is_probed() -> None:
@@ -218,7 +235,7 @@ async def test_a_due_probe_runs_once_through_the_process_port_and_a_good_one_han
 
     assert outcome.result == "handed_back"
     ((argv, cwd, timeout),) = rig.processes.runs
-    assert tuple(argv) == SETTINGS.probe_argv and cwd == "/work/repo" and timeout > 0
+    assert tuple(argv) == SETTINGS.probe_argv and cwd == "/private/probe" and timeout > 0
     kinds = [record.kind for record in rig.service.records]
     assert kinds == [FailoverKind.FAILED_OVER, FailoverKind.PROBED, FailoverKind.HANDED_BACK]
     assert rig.service.records[1].payload == {
@@ -369,3 +386,22 @@ async def test_an_error_without_a_logger_is_still_an_outcome() -> None:
 
 def test_the_prober_satisfies_its_interface() -> None:
     assert isinstance(_rig().prober, EngineFailoverProberInterface)
+
+
+async def test_the_probe_directory_is_made_ready_before_every_probe() -> None:
+    rig = _rig(result=ProcessResult(1, ""))
+
+    await rig.prober.tick(PROJECT)
+    rig.clock.at = NOW + timedelta(minutes=31)
+    await rig.prober.tick(PROJECT)
+
+    assert rig.workspace.prepared == 2 and len(rig.processes.runs) == 2
+
+
+async def test_a_probe_directory_that_cannot_be_made_safe_means_no_probe_runs() -> None:
+    rig = _rig(fail=PermissionError("not owned by this user"))
+
+    outcome = await rig.prober.tick(PROJECT)
+
+    assert outcome.result == "probe_failed" and "not owned" in outcome.detail
+    assert rig.processes.runs == [] and rig.service.handbacks == 0
