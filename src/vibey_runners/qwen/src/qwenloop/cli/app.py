@@ -199,7 +199,7 @@ def run(
         True,
         "--desktop-notifications/--no-desktop-notifications",
         hidden=True,
-        help="Retired: the OS desktop channel is gone (ADR-0101). Accepted and ignored, so "
+        help="Retired: the OS desktop channel is gone (ADR-0108). Accepted and ignored, so "
         "an older script or editor integration that still passes it keeps working.",
     ),
     capabilities: Path | None = typer.Option(

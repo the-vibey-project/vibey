@@ -1,6 +1,6 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """Composite notification service coordinating signed webhooks and the sovereign
-messaging, email and SMS surfaces. There is no OS desktop channel (ADR-0101)."""
+messaging, email and SMS surfaces. There is no OS desktop channel (ADR-0108)."""
 
 import asyncio
 from collections.abc import Mapping, Sequence

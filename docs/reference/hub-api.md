@@ -6,7 +6,7 @@ description: "Every route of the vibey hub's HTTP API, the scope each one needs,
 
 > [!IMPORTANT]
 > **Bottom Line Up Front (BLUF):** The hub, `vibey serve`, is one HTTP API on
-> `http://127.0.0.1:8765` that every krypton client (desktop, mobile, web, VS Code) uses. Each
+> `http://127.0.0.1:8765` that `vibey mcp`, `vibey acp` and every paired device use. Each
 > route needs a scope, and a caller holds only the scopes it was granted. Find your route in
 > [Every route and its scope](#every-route-and-its-scope); the machine-readable contract is
 > [`hub-api.json`](hub-api.json), which a test keeps equal to the code.
@@ -32,8 +32,8 @@ description: "Every route of the vibey hub's HTTP API, the scope each one needs,
 
 The hub needs a database: `VIBEY_PG_URL` must point at PostgreSQL 14 or later
 ([configuration](configuration.md#environment-variables)). Installing vibey is covered in
-[Install, copy, reinstall, uninstall](../guides/install.md), and the krypton clients in
-[Downloads](../guides/downloads.md).
+[Install, copy, reinstall, uninstall](../guides/install.md), and driving it from an editor or
+chat assistant in [Drive vibey from your editor or chat](../guides/acp.md).
 
 ```bash
 vibey serve
@@ -49,8 +49,6 @@ vibey serve
 
 Other ways to start the same hub:
 
-- `krypton` (from the `krypton-app` package, installed with `install.sh --with-krypton`)
-  starts `vibey serve` and opens it in your browser.
 - `vibey hub start` starts it in the background, in your configuration folder.
 - `vibey mcp` and `vibey acp` start it when they need it.
 
@@ -226,7 +224,7 @@ An unknown command is refused with a message that says to type `/help`.
 ## Front door
 
 `GET /` is the hub's front door: a plain page, with no data and no credential, that a person
-sees when `krypton` opens the hub in a browser. It says the hub is running and where to go
+sees when they open the hub's address in a browser. It says the hub is running and where to go
 next. It is not part of the API contract (it is absent from the OpenAPI document), it holds
 no script, and it is the one response whose `Content-Security-Policy` differs from the hub's:
 it adds the SHA-256 hash of its single style block, so the only style that runs is the one in

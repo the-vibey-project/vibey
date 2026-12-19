@@ -1,0 +1,1 @@
+The desktop-notification retirement is cited to ADR-0108 (its 2026-12-19 amendment) instead of ADR-0101 in `notify/service.py`, qwenloop's `--help` and its test; `docs/reference/hub-api.md` no longer presents the retired krypton clients and `install.sh --with-krypton` (which now exits 2) as the hub's users and a way to start it.
