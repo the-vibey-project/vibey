@@ -55,6 +55,9 @@ RUNTIME_CONFIG_KEYS = (
     # `[media]`: the visual stage's media providers and the external-media consent. Copied so
     # the `visual.media.*` handlers read it off the record; validated by `parse_config`.
     "media",
+    # `[visual]`: how the visual stage's review behaves (regeneration bound, the guard's asset
+    # evidence). Copied so the review handlers and `vibey visual accept` read it off the record.
+    "visual",
 )
 
 # Every operational surface's environment overlay: (table, key, variable,

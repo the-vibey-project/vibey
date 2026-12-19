@@ -174,8 +174,10 @@ from vibey.application.interfaces.loops_bundle_settings_interface import (
 from vibey.application.interfaces.media import (
     MediaAssetStore,
     MediaCursorStore,
+    MediaPromptStore,
     MediaProvider,
     MediaProviderCatalog,
+    MediaReviewStore,
     MediaSpendRecorder,
 )
 from vibey.application.interfaces.messaging import MessagingPort
@@ -507,6 +509,8 @@ __all__ = [
     "MediaAssetStore",
     "MediaCursorStore",
     "MediaProvider",
+    "MediaPromptStore",
+    "MediaReviewStore",
     "MediaProviderCatalog",
     "MediaSpendRecorder",
 ]

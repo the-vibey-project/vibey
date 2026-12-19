@@ -18,6 +18,7 @@ from uuid import UUID, uuid4
 import pytest
 
 from tests.application.fakes import FakeHumanGateRepository, FakeJobRepository
+from tests.application.media_fakes import asset_evidence
 from vibey.application.azure_port import (
     AzureDiscoveryResult,
     AzureExecutionResult,
@@ -548,7 +549,7 @@ async def test_delivery_stage_set_visual_opt_in_and_deploy_opt_in(tmp_path: Path
             phase=Phase.DESIGN,
             cycle=1,
             max_cycles=5,
-            config={},
+            config={"media": {"generate": False}},
             created_at=NOW,
             updated_at=NOW,
         )
@@ -595,6 +596,7 @@ async def test_delivery_stage_set_visual_opt_in_and_deploy_opt_in(tmp_path: Path
         projects=projects,
         ledger=ledger,
         inventories=inventories,
+        assets=asset_evidence(),
         jobs=jobs,
         clock=clock,
     )

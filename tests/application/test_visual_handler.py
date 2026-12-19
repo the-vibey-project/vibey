@@ -126,4 +126,4 @@ async def test_plan_handler_queues_the_media_jobs_when_given_a_fanout() -> None:
     outcome = await handler.handle(replace(make_job(project), kind="visual.plan"))
     assert isinstance(outcome, Success)
     assert outcome.result == {"surfaces": 1, "media_assets": 1}
-    assert [j.kind for j in jobs._jobs.values()] == ["visual.media.generate"]
+    assert [j.kind for j in jobs._jobs.values()] == ["visual.media.prompt"]

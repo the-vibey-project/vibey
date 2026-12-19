@@ -853,3 +853,37 @@ def test_vm_limactl_cannot_be_empty_or_an_option(value: str) -> None:
     with pytest.raises(ConfigError) as caught:
         load_config_from_string(_vm(f'vm_template = "t"\nvm_limactl = {value}'))
     assert caught.value.path == "isolation.vm_limactl"
+
+
+def test_visual_table_defaults_and_overrides() -> None:
+    from vibey.domain.config import VisualConfig  # noqa: PLC0415
+
+    assert VisualConfig.from_data({}) == VisualConfig(3, 2000, True)
+    custom = VisualConfig.from_data(
+        {
+            "visual": {
+                "max_regenerations": 0,
+                "max_feedback_chars": 5,
+                "require_assets_accepted": False,
+            }
+        }
+    )
+    assert custom == VisualConfig(0, 5, False)
+
+
+@pytest.mark.parametrize(
+    "table",
+    [
+        "nope",
+        {"surprise": 1},
+        {"max_regenerations": -1},
+        {"max_regenerations": True},
+        {"max_feedback_chars": 0},
+        {"require_assets_accepted": "yes"},
+    ],
+)
+def test_a_bad_visual_table_names_its_key(table: object) -> None:
+    from vibey.domain.config import VisualConfig  # noqa: PLC0415
+
+    with pytest.raises(ConfigError):
+        VisualConfig.from_data({"visual": table})

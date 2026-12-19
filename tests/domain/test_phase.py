@@ -583,3 +583,46 @@ def test_every_non_terminal_phase_has_an_edge_to_abandoned() -> None:
 
     assert missing == []
     assert Phase.ABANDONED not in _EDGES[Phase.DONE]
+
+
+def test_visual_design_to_build_denied_while_assets_are_unresolved() -> None:
+    request = TransitionRequest(
+        to=Phase.BUILD,
+        reason="visuals accepted",
+        evidence=TransitionEvidence(
+            visual_decision=VisualDecision.ACCEPTED,
+            visual_inventory_complete=True,
+            visual_assets_unresolved=("home.hero: not generated",),
+        ),
+    )
+    outcome = evaluate_transition(_state(Phase.VISUAL_DESIGN), request)
+    assert isinstance(outcome, Denied)
+    assert any("every asset accepted or waived: home.hero" in v for v in outcome.violations)
+
+
+def test_waiving_the_whole_stage_does_not_ask_for_assets() -> None:
+    request = TransitionRequest(
+        to=Phase.BUILD,
+        reason="visuals waived",
+        evidence=TransitionEvidence(
+            visual_decision=VisualDecision.WAIVED,
+            visual_inventory_complete=True,
+            visual_assets_unresolved=("home.hero: not generated",),
+        ),
+    )
+    assert evaluate_transition(_state(Phase.VISUAL_DESIGN), request) == ALLOWED
+
+
+def test_visual_design_may_route_back_to_design_only_on_a_rejected_direction() -> None:
+    allowed = TransitionRequest(
+        to=Phase.DESIGN,
+        reason="direction rejected",
+        evidence=TransitionEvidence(visual_direction_rejected=True),
+    )
+    assert evaluate_transition(_state(Phase.VISUAL_DESIGN), allowed) == ALLOWED
+    denied = evaluate_transition(
+        _state(Phase.VISUAL_DESIGN),
+        TransitionRequest(to=Phase.DESIGN, reason="because", evidence=TransitionEvidence()),
+    )
+    assert isinstance(denied, Denied)
+    assert any("visual direction" in v for v in denied.violations)

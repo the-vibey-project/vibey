@@ -44,6 +44,7 @@ from vibey.bootstrap import (
     build_design_worker,
     build_visual_worker,
     database_url,
+    visual_asset_evidence,
 )
 from vibey.cli.abandon import abandon as abandon_command
 from vibey.cli.acp import acp as acp_command
@@ -1021,6 +1022,7 @@ async def _settle_visual(project_id: UUID, decision: VisualDecision) -> StoredPh
             projects=resources.projects,
             ledger=resources.design_ledger,
             inventories=resources.visual_inventories,
+            assets=visual_asset_evidence(resources),
             jobs=resources.jobs,
             clock=SystemClock(),
         ).settle(project_id, decision=decision)

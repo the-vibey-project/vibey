@@ -827,6 +827,53 @@ class BuildConfig:
         return cls(slicing=BuildSlicingConfig.from_table(slicing, "build.slicing"))
 
 
+VISUAL_KEYS = ("max_regenerations", "max_feedback_chars", "require_assets_accepted")
+DEFAULT_VISUAL_MAX_REGENERATIONS = 3
+DEFAULT_VISUAL_MAX_FEEDBACK_CHARS = 2000
+
+
+@dataclass(frozen=True, slots=True)
+class VisualConfig:
+    """`[visual]` (plan section 14.4): how the visual stage's review behaves.
+
+    `max_regenerations` bounds how many times one asset may be regenerated (each is a new
+    revision, and each paid one is reserved against the cycle cap), so a review that never
+    settles cannot spend without end; `0` turns regeneration off. `max_feedback_chars`
+    bounds the feedback folded into a regenerated prompt. `require_assets_accepted` is the
+    visual-ready guard's evidence check: `vibey visual accept` needs every asset accepted
+    or waived; a person can still waive the whole stage explicitly.
+    """
+
+    max_regenerations: int = DEFAULT_VISUAL_MAX_REGENERATIONS
+    max_feedback_chars: int = DEFAULT_VISUAL_MAX_FEEDBACK_CHARS
+    require_assets_accepted: bool = True
+
+    @classmethod
+    def from_data(cls, data: Mapping[str, Any]) -> "VisualConfig":
+        raw = data.get("visual")
+        if raw is None:
+            return cls()
+        if not isinstance(raw, Mapping):
+            raise ConfigError("visual", "must be a table")
+        table = dict(raw)
+        unknown = sorted(set(table) - set(VISUAL_KEYS))
+        if unknown:
+            raise ConfigError(f"visual.{unknown[0]}", "is not a [visual] key")
+        regenerations = table.get("max_regenerations", DEFAULT_VISUAL_MAX_REGENERATIONS)
+        if type(regenerations) is not int or regenerations < 0:
+            raise ConfigError("visual.max_regenerations", "must be a non-negative integer")
+        feedback = table.get("max_feedback_chars", DEFAULT_VISUAL_MAX_FEEDBACK_CHARS)
+        if type(feedback) is not int or feedback < 1:
+            raise ConfigError("visual.max_feedback_chars", "must be an integer of at least 1")
+        return cls(
+            max_regenerations=regenerations,
+            max_feedback_chars=feedback,
+            require_assets_accepted=_optional(
+                table, "require_assets_accepted", "visual.require_assets_accepted", bool, True
+            ),
+        )
+
+
 MEDIA_MODES = ("local_first",)
 MEDIA_MODALITY_NAMES = ("image", "audio", "video")
 BUILTIN_MEDIA_PROVIDER = "placeholder"
@@ -1279,6 +1326,7 @@ class VibeyConfig:
     engine_dispatch: EngineDispatchConfig = field(default_factory=EngineDispatchConfig)
     publish: PublishConfig = field(default_factory=PublishConfig)
     media: MediaConfig = field(default_factory=MediaConfig)
+    visual: VisualConfig = field(default_factory=VisualConfig)
 
 
 def parse_toml_string(text: str) -> dict[str, Any]:
@@ -1831,6 +1879,7 @@ def parse_config(data: dict[str, Any]) -> VibeyConfig:
         engine_dispatch=EngineDispatchConfig.from_data(data),
         publish=PublishConfig.from_data(data),
         media=MediaConfig.from_data(data),
+        visual=VisualConfig.from_data(data),
     )
 
 

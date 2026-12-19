@@ -246,7 +246,12 @@ waiver are appended to the ledger as `VisualDesignAccepted` / `VisualDesignWaive
 (`application/visual_acceptance.py`). The DESIGN-side choice is appended as
 `VisualDesignOptedIn` / `VisualDesignDeclined` by `DesignAcceptanceService`
 (`application/design_acceptance.py`, from `vibey design accept --visual/--no-visual`)
-before the phase transitions.
+before the phase transitions. A review of the generated assets appends
+`VisualAssetDecided` (one per asset decision) and, when the visual direction is rejected,
+`VisualDirectionRejected` before the `VISUAL_DESIGN -> DESIGN` move. The decisions themselves
+and each revision's prompt are files, never rows: `.vibey/runs/<cycle>/visual/review/<asset-id>/<revision>.json`
+and `.vibey/runs/<cycle>/visual/prompts/<asset-id>/<revision>.txt`, published under
+`.vibey/context/visual/` (`prompts/`, `previews/`, `visual-review.md`).
 
 **Proposed, no migration.** The design calls for Postgres tables so generated
 assets are immutable revisions with provenance and cost:
