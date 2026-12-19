@@ -550,6 +550,12 @@ class PrAutomationFallbackConfig:
     # those two pages hold today; the window, not this, is what usually binds.
     max_document_chars: int = 120000
     timeout_seconds: int = 600
+    # The whole sovereign review job's wall-clock cap, in minutes: the rendered
+    # `timeout-minutes` of `review-sovereign`. The paid review is declared `needs:` that job,
+    # so this is also the most a slow lane can delay the paid verdict. 325 is what the
+    # template carried before it was a key; a job that hits the cap yields no verdict and
+    # the fallback decides, never a pass.
+    job_timeout_minutes: int = 325
     heartbeat_ref: str = "refs/vibey-gh/sovereign-heartbeat"
     heartbeat_max_age_minutes: int = 15
     # The documents the sovereign lane judges the documentation contract against when it
@@ -720,6 +726,10 @@ class PrAutomationFallbackConfig:
             )
         if not 30 <= self.timeout_seconds <= 3600:
             raise ValueError("pr_automation.fallback.timeout_seconds must be between 30 and 3600")
+        if type(self.job_timeout_minutes) is not int or not 10 <= self.job_timeout_minutes <= 350:
+            raise ValueError(
+                "pr_automation.fallback.job_timeout_minutes must be a whole number from 10 to 350"
+            )
         if not self.heartbeat_ref.startswith("refs/"):
             raise ValueError("pr_automation.fallback.heartbeat_ref must be a full refs/ path")
         if self.heartbeat_ref.startswith("refs/heads/"):
@@ -4122,6 +4132,7 @@ def load_config(root: Path | None = None, config: Path | None = None) -> GhConfi
             max_diff_chars=fallback.get("max_diff_chars", 60000),
             max_document_chars=fallback.get("max_document_chars", 120000),
             timeout_seconds=fallback.get("timeout_seconds", 600),
+            job_timeout_minutes=fallback.get("job_timeout_minutes", 325),
             heartbeat_ref=fallback.get("heartbeat_ref", "refs/vibey-gh/sovereign-heartbeat"),
             heartbeat_max_age_minutes=fallback.get("heartbeat_max_age_minutes", 15),
             context_paths=tuple(fallback.get("context_paths", ("README.md", "docs/index.md"))),
