@@ -72,9 +72,12 @@ def test_eligible_excludes_external_unless_allowed() -> None:
 
 
 def test_eligible_excludes_over_cost_providers() -> None:
-    runtimes = [_runtime("p1", descriptor=_descriptor("p1", cost_per_unit=5.0))]
-    requirement = MediaRequirement(modality=MediaModality.IMAGE, max_cost_per_unit=1.0)
-    assert eligible(runtimes, requirement=requirement) == ()
+    paid = _descriptor("p1", cost_per_unit=5.0, declared_paid=True)
+    runtimes = [_runtime("p1", descriptor=paid)]
+    over = MediaRequirement(modality=MediaModality.IMAGE, max_cost_per_unit=1.0)
+    assert eligible(runtimes, requirement=over) == ()
+    within = MediaRequirement(modality=MediaModality.IMAGE, max_cost_per_unit=5.0)
+    assert eligible(runtimes, requirement=within) == tuple(runtimes)
 
 
 def test_eligible_passes_a_fully_healthy_local_provider() -> None:

@@ -260,6 +260,8 @@ async def test_build_visual_worker_composes_an_executable_inventory_job(tmp_path
         gates=gates,
         design_ledger=FakeLedger(),
         visual_inventories=inventories,
+        projects=SimpleNamespace(),
+        ledger=SimpleNamespace(),
     )
     worker = build_visual_worker(
         resources=resources,  # type: ignore[arg-type]

@@ -32,6 +32,7 @@ from typing import Final
 from vibey.application.bus_dead_letter_handler import BUS_DEAD_LETTER_GATE_KIND
 from vibey.application.design_research_handler import RESEARCH_EVIDENCE_GATE_KIND
 from vibey.application.dto import HumanGateRecord
+from vibey.application.media_handler import NO_PROVIDER_GATE_KIND as MEDIA_NO_PROVIDER_GATE_KIND
 from vibey.application.worker import ATTEMPTS_GRANT_KEY
 from vibey.cli.interfaces.gate_answers_interface import (
     AnswerRuleInterface,
@@ -175,6 +176,10 @@ ANSWER_RULES: Final[Mapping[str, AnswerRuleInterface]] = MappingProxyType(
         RESEARCH_EVIDENCE_GATE_KIND: ANY_ANSWER,  # design_research_handler
         "engine_misconfigured": ANY_ANSWER,  # build_engine_run
         "ultra_needs_cap": ANY_ANSWER,  # build_implement_handler, after a cap or no-cap
+        # media_handler: a paid or hosted provider is the only candidate and the project has
+        # not declared it (or none is reachable). Declaring it in [media.providers] happens in
+        # the repository, not here; any answer says it was done and re-queues the asset.
+        MEDIA_NO_PROVIDER_GATE_KIND: ANY_ANSWER,
         # build_verify_handler and build_integrate_handler, when repairs stop changing the
         # failure: look at the environment, then any answer resumes with a fresh count.
         REPAIR_NOT_CONVERGING_GATE_KIND: ANY_ANSWER,

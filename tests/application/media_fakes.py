@@ -1,0 +1,266 @@
+# Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
+"""Hermetic fakes for the media-provider port: no network, no keys, no files."""
+
+from collections.abc import Mapping
+from dataclasses import dataclass, field, replace
+from datetime import UTC, datetime
+from pathlib import Path
+from uuid import UUID, uuid4
+
+from vibey.application.dto import ProjectRecord
+from vibey.application.interfaces.media import MediaProviderError, MediaProviderUnavailable
+from vibey.domain.budget import BudgetLedger
+from vibey.domain.config import MediaConfig
+from vibey.domain.media import (
+    CostEstimate,
+    MediaArtifact,
+    MediaAssetRecord,
+    MediaGenerationRequest,
+    MediaJob,
+    MediaJobState,
+    MediaProviderDescriptor,
+    ModerationResult,
+    ModerationVerdict,
+)
+from vibey.domain.phase import Phase
+from vibey.domain.visual import (
+    MediaManifestEntry,
+    MediaModality,
+    ScreenSurface,
+    SurfaceAction,
+    VisualInventory,
+)
+
+NOW = datetime.now(UTC)
+
+
+def inventory(*entries: MediaManifestEntry, screen: str = "home") -> VisualInventory:
+    return VisualInventory(
+        surfaces=(
+            ScreenSurface(
+                screen_id=screen,
+                name=screen,
+                action=SurfaceAction.CREATE,
+                responsive_states=("mobile",),
+                accessibility_requirements=("keyboard",),
+                media_manifest=entries
+                or (MediaManifestEntry("hero", MediaModality.IMAGE, "a red door"),),
+            ),
+        )
+    )
+
+
+def descriptor(provider_id: str = "fake", **overrides: object) -> MediaProviderDescriptor:
+    values: dict[str, object] = {
+        "provider_id": provider_id,
+        "modalities": frozenset({MediaModality.IMAGE}),
+        "reference_input_limit": 0,
+        "output_formats": frozenset({"png"}),
+        "region": "local",
+        "retention_policy": "none",
+        "safety_policy": "default",
+        "cost_per_unit": 0.0,
+        "long_running": False,
+        "external": False,
+    }
+    values.update(overrides)
+    return MediaProviderDescriptor(**values)  # type: ignore[arg-type]
+
+
+@dataclass
+class FakeProvider:
+    descriptor: MediaProviderDescriptor = field(default_factory=descriptor)
+    available: bool = True
+    probe_raises: bool = False
+    estimate: float = 0.0
+    estimate_error: Exception | None = None
+    generate_error: Exception | None = None
+    submitted_state: MediaJobState = MediaJobState.SUCCEEDED
+    poll_states: list[MediaJobState] = field(default_factory=list)
+    poll_detail: str = ""
+    poll_error: Exception | None = None
+    content: bytes = b"\x89PNG-fake"
+    verdict: ModerationVerdict = ModerationVerdict.ALLOWED
+    generated: list[tuple[MediaGenerationRequest, str]] = field(default_factory=list)
+
+    async def is_available(self) -> bool:
+        if self.probe_raises:
+            raise OSError("probe exploded")
+        return self.available
+
+    async def estimate_cost(self, request: MediaGenerationRequest) -> CostEstimate:
+        if self.estimate_error is not None:
+            raise self.estimate_error
+        return CostEstimate(self.estimate)
+
+    async def generate(self, request: MediaGenerationRequest, *, idempotency_key: str) -> MediaJob:
+        if self.generate_error is not None:
+            raise self.generate_error
+        self.generated.append((request, idempotency_key))
+        return MediaJob(
+            self.descriptor.provider_id,
+            f"op-{idempotency_key[:8]}",
+            self.submitted_state,
+            detail="submitted",
+            asset_id=request.asset_id,
+        )
+
+    async def poll_or_resume(self, job: MediaJob) -> MediaJob:
+        if self.poll_error is not None:
+            raise self.poll_error
+        state = self.poll_states.pop(0) if self.poll_states else MediaJobState.SUCCEEDED
+        return replace(job, state=state, detail=self.poll_detail)
+
+    async def download(self, job: MediaJob) -> MediaArtifact:
+        return MediaArtifact(job.asset_id, job.provider_id, "png", self.content)
+
+    async def moderate(self, artifact: MediaArtifact) -> ModerationResult:
+        return ModerationResult(self.verdict, "" if self.verdict.value == "allowed" else "nope")
+
+
+class FakeCatalog:
+    def __init__(self, *providers: FakeProvider) -> None:
+        self.providers = providers
+
+    def providers_for(self, config: MediaConfig) -> tuple[FakeProvider, ...]:
+        return self.providers
+
+
+class FakeAssets:
+    def __init__(self) -> None:
+        self.records: dict[tuple[UUID, int, str, int], MediaAssetRecord] = {}
+        self.files: dict[tuple[UUID, int, int, str], MediaArtifact] = {}
+        self.saves: list[MediaAssetRecord] = []
+        self.write_error: Exception | None = None
+
+    async def load(
+        self, project_id: UUID, cycle: int, asset_id: str, revision: int
+    ) -> MediaAssetRecord | None:
+        return self.records.get((project_id, cycle, asset_id, revision))
+
+    async def save(self, project_id: UUID, cycle: int, record: MediaAssetRecord) -> None:
+        self.saves.append(record)
+        self.records[(project_id, cycle, record.asset_id, record.revision)] = record
+
+    async def write_artifact(
+        self, project_id: UUID, cycle: int, revision: int, artifact: MediaArtifact
+    ) -> str:
+        if self.write_error is not None:
+            raise self.write_error
+        self.files[(project_id, cycle, revision, artifact.asset_id)] = artifact
+        return (
+            f".vibey/context/visual/assets/{artifact.asset_id}/{revision}/{artifact.asset_id}.png"
+        )
+
+
+class FakeCursors:
+    def __init__(self) -> None:
+        self.state: dict[tuple[UUID, int, MediaModality], dict[str, int]] = {}
+        self.saves = 0
+
+    async def load(
+        self, project_id: UUID, cycle: int, modality: MediaModality
+    ) -> Mapping[str, int]:
+        return dict(self.state.get((project_id, cycle, modality), {}))
+
+    async def save(
+        self, project_id: UUID, cycle: int, modality: MediaModality, state: Mapping[str, int]
+    ) -> None:
+        self.saves += 1
+        self.state[(project_id, cycle, modality)] = dict(state)
+
+
+class FakeSpend:
+    def __init__(self) -> None:
+        self.entries: dict[str, float] = {}
+        self.calls = 0
+
+    async def record(
+        self,
+        project_id: UUID,
+        cycle: int,
+        *,
+        key: str,
+        dollars: float,
+        asset_id: str,
+        provider_id: str,
+    ) -> None:
+        self.calls += 1
+        self.entries.setdefault(key, dollars)
+
+
+class FakeBudget:
+    def __init__(self, *, spent: float = 0.0, cap: float | None = None) -> None:
+        self.ledger = BudgetLedger(
+            turns_spent=0, dollars_spent=spent, max_turns=None, max_dollars=cap
+        )
+
+    async def current(self, project_id: UUID, cycle: int) -> BudgetLedger:
+        return self.ledger
+
+
+class FakeProjects:
+    def __init__(self, project_id: UUID, config: Mapping[str, object] | None = None) -> None:
+        self.project_id = project_id
+        self.config: Mapping[str, object] = config or {}
+        self.missing = False
+
+    async def get(self, project_id: UUID) -> ProjectRecord | None:
+        if self.missing or project_id != self.project_id:
+            return None
+        return ProjectRecord(
+            project_id=project_id,
+            name="demo",
+            repo_path=Path("/nonexistent"),
+            phase=Phase.VISUAL_DESIGN,
+            cycle=1,
+            max_cycles=3,
+            config=self.config,
+            created_at=NOW,
+            updated_at=NOW,
+        )
+
+
+class FakeInventories:
+    def __init__(self, value: VisualInventory | None) -> None:
+        self.value = value
+
+    async def load(self, project_id: UUID, cycle: int) -> VisualInventory | None:
+        return self.value
+
+
+class FakeClock:
+    def now(self) -> datetime:
+        return NOW
+
+
+class FakeGates:
+    """Just `latest_for_job`: a gate the job raised, answered or not."""
+
+    def __init__(self) -> None:
+        self.answer: Mapping[str, object] | None = None
+        self.exists = False
+
+    async def latest_for_job(self, job_id: UUID, *, include_queue_gates: bool = False):  # type: ignore[no-untyped-def]
+        if not self.exists:
+            return None
+        from vibey.application.dto import HumanGateRecord
+
+        return HumanGateRecord(
+            gate_id=uuid4(),
+            project_id=uuid4(),
+            job_id=job_id,
+            kind="budget_exhausted",
+            prompt="",
+            options=(),
+            default_answer=None,
+            answer=self.answer,
+            raised_at=NOW,
+            timeout_at=None,
+            answered_at=NOW if self.answer is not None else None,
+            answered_by="op" if self.answer is not None else None,
+        )
+
+
+UNAVAILABLE = MediaProviderUnavailable
+REFUSED = MediaProviderError

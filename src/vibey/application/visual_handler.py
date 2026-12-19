@@ -15,6 +15,7 @@ from vibey.application.interfaces import (
     VisualInventoryProducer,
     VisualInventoryRepository,
 )
+from vibey.application.media_handler import MediaPlanFanout
 from vibey.application.ports import JobRepository
 from vibey.application.worker import Failure, Outcome, Success
 from vibey.domain.effort import Effort
@@ -59,8 +60,16 @@ class VisualInventoryHandler:
 
 
 class VisualPlanHandler:
-    def __init__(self, *, inventories: VisualInventoryRepository) -> None:
+    def __init__(
+        self,
+        *,
+        inventories: VisualInventoryRepository,
+        media: MediaPlanFanout | None = None,
+    ) -> None:
+        """`media`, when given, queues one `visual.media.generate` job per manifest entry
+        once the plan is published; without it the plan is only published."""
         self._inventories = inventories
+        self._media = media
 
     async def handle(self, job: JobRecord) -> Outcome:
         if job.kind != "visual.plan":
@@ -69,7 +78,10 @@ class VisualPlanHandler:
         if inventory is None:
             return Failure(FailureClass.WORK, "no visual inventory exists")
         await self._inventories.publish(job.project_id, job.cycle, inventory)
-        return Success({"surfaces": len(inventory.surfaces)})
+        result: dict[str, object] = {"surfaces": len(inventory.surfaces)}
+        if self._media is not None:
+            result["media_assets"] = await self._media.enqueue(job.project_id, job.cycle, inventory)
+        return Success(result)
 
 
 # Re-exported for the same reason `application/ports.py` re-exports the

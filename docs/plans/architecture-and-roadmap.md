@@ -43,8 +43,9 @@ description: "How vibey is built: one PostgreSQL queue, an append-only ledger, a
 > `application/`, `infrastructure/` and `cli/` each hold a 100% branch-coverage CI gate
 > ([ADR-0023](../architecture/decisions/0023-four-layers-four-floors.md)).
 >
-> **Not built:** the media-provider port, adapters and generation jobs of §14 (only
-> `visual.inventory` / `visual.plan` and `vibey visual accept|waive` exist); the `container`
+> **Not built:** the preview, review and regenerate jobs of §14, the route back to ① and the
+> visual-ready guard's media evidence (the media-provider port, its adapters and the generate
+> and poll jobs are built, §14); the `container`
 > and `vm` isolation levels of §11 (the `container` level is wired for loop-engine sessions but untested on a real daemon); an OpenTelemetry exporter (§13);
 > `vibey up` (§4). Live Azure mutation exists but is off unless a worker is started with
 > `--azure az` (§15). The engine failover of
@@ -1281,17 +1282,24 @@ and web search and fetch run through vibey's own policy and record every call on
 
 ## 14. Optional pre-build visual design and media stage
 
-> **Implementation status (2026-09-15).** Built: the `visual.inventory` and
-> `visual.plan` jobs (inventory from the accepted spec, published as a reviewable
-> artifact), the domain types in `domain/visual.py`, a pure per-modality
-> provider selector in `domain/media.py`, `vibey visual accept|waive`, the
-> `VisualDesign*` ledger events, and the `VISUAL_DESIGN → BUILD` guard (plan
-> accepted or waived, inventory complete). Not built: the `MediaProvider` port,
-> `infrastructure/media/`, the prompt/generate/moderate/preview/review jobs,
-> persisted per-modality cursors (`rotation_cursor` has no modality column), the
-> route back to ① of §14.1, and the `[visual]` / `[media.providers]`
-> configuration. `domain/media.py` has no consumer outside `domain/`. The rest of
-> this section is design intent.
+> **Implementation status (2026-12-19).** Built: the `visual.inventory` and
+> `visual.plan` jobs, `vibey visual accept|waive`, the `VisualDesign*` ledger events, the
+> `VISUAL_DESIGN → BUILD` guard (plan accepted or waived, inventory complete), and the media
+> generation path: the `MediaProvider` port and its catalog, assets, cursor and spend ports
+> (`application/interfaces/media.py`), the per-modality selector with a persisted cursor
+> (`application/media_selection.py`), the `visual.media.generate` / `visual.media.poll` jobs
+> (`application/media_handler.py`, fanned out by `visual.plan`), and `infrastructure/media/`
+> (the always-on `placeholder` provider, the HTTP provider for a declared self-hosted or hosted
+> server, artifact moderation, file stores and the ledger spend recorder). Configuration is
+> `[media]` and `[media.providers.<id>]` ([reference](../reference/configuration.md#media)).
+> Not built: the prompt, preview, review and regenerate jobs, the route back to ① of §14.1,
+> the `[visual]` table, and the visual-ready guard's check that every asset is accepted. Design
+> choices taken conservatively where this section left them open: per-modality cursors are
+> files under the run folder, not a `rotation_cursor` column; a job is keyed by project, cycle,
+> revision and asset, with the provider pinned in the asset record and the provider-side
+> idempotency key carrying the provider; spend is reserved at the estimated cost once per key,
+> so a crash can only over-count; paid media never runs uncapped; a blocked asset is recorded
+> and never written. The rest of this section is design intent.
 
 This is an optional, unnumbered interstitial between Phase ① DESIGN and Phase ②
 BUILD. The user is asked after the accepted product specification is produced.

@@ -761,6 +761,214 @@ class BuildConfig:
         return cls(slicing=BuildSlicingConfig.from_table(slicing, "build.slicing"))
 
 
+MEDIA_MODES = ("local_first",)
+MEDIA_MODALITY_NAMES = ("image", "audio", "video")
+BUILTIN_MEDIA_PROVIDER = "placeholder"
+"""The sovereign default media provider: always present, never needing a declaration
+(sub-doctrine 8.b). Its table takes a `weight` and nothing else."""
+DEFAULT_MEDIA_POLL_SECONDS = 30
+MEDIA_PROVIDER_KEYS = (
+    "url",
+    "weight",
+    "modalities",
+    "output_formats",
+    "external",
+    "declared_paid",
+    "cost_per_unit",
+    "region",
+    "retention_policy",
+    "safety_policy",
+    "long_running",
+    "reference_input_limit",
+    "token_env",
+)
+MEDIA_KEYS = (
+    "mode",
+    "generate",
+    "allow_external",
+    "max_cost_per_unit",
+    "poll_seconds",
+    "providers",
+)
+_MEDIA_PROVIDER_ID = re.compile(r"[a-z0-9][a-z0-9_-]{0,62}")
+_ENV_NAME = re.compile(r"[A-Z_][A-Z0-9_]*")
+
+
+@dataclass(frozen=True, slots=True)
+class MediaProviderConfig:
+    """One `[media.providers.<id>]` table: a provider that speaks the vibey media
+    protocol over HTTP. `token_env` names an environment variable; a secret is never
+    written into the file (and never read from it)."""
+
+    provider_id: str
+    url: str
+    weight: int = 1
+    modalities: tuple[str, ...] = ("image",)
+    output_formats: tuple[str, ...] = ("png",)
+    external: bool = False
+    declared_paid: bool = False
+    cost_per_unit: float = 0.0
+    region: str = "local"
+    retention_policy: str = "unspecified"
+    safety_policy: str = "default"
+    long_running: bool = True
+    reference_input_limit: int = 0
+    token_env: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class MediaConfig:
+    """`[media]` (plan section 14.2): the visual stage's media generation.
+
+    `generate` turns the per-asset generation jobs on (the visual stage is itself an
+    opt-in the person made). Selection is `local_first`: a hosted provider is eligible
+    only with `allow_external` (the explicit external-media consent) **and** a human's
+    `declared_paid` on that provider whenever it costs anything, and every dollar it
+    spends is counted against the cycle's cap.
+    """
+
+    mode: str = "local_first"
+    generate: bool = True
+    allow_external: bool = False
+    max_cost_per_unit: float | None = None
+    poll_seconds: int = DEFAULT_MEDIA_POLL_SECONDS
+    providers: Mapping[str, MediaProviderConfig] = field(default_factory=dict)
+    builtin_weight: int = 1
+
+    def weight_of(self, provider_id: str) -> int:
+        """The declared weight of a provider; zero for one nobody declared."""
+        if provider_id == BUILTIN_MEDIA_PROVIDER:
+            return self.builtin_weight
+        declared = self.providers.get(provider_id)
+        return 0 if declared is None else declared.weight
+
+    @classmethod
+    def from_data(cls, data: Mapping[str, Any]) -> "MediaConfig":
+        raw = data.get("media")
+        if raw is None:
+            return cls()
+        if not isinstance(raw, Mapping):
+            raise ConfigError("media", "must be a table")
+        table = dict(raw)
+        unknown = sorted(set(table) - set(MEDIA_KEYS))
+        if unknown:
+            raise ConfigError(f"media.{unknown[0]}", "is not a [media] key")
+        mode = _optional(table, "mode", "media.mode", str, "local_first")
+        if mode not in MEDIA_MODES:
+            raise ConfigError("media.mode", f"must be one of {MEDIA_MODES}")
+        ceiling = table.get("max_cost_per_unit")
+        if ceiling is not None and (
+            isinstance(ceiling, bool) or not isinstance(ceiling, int | float) or ceiling < 0
+        ):
+            raise ConfigError("media.max_cost_per_unit", "must be a non-negative number")
+        poll = table.get("poll_seconds", DEFAULT_MEDIA_POLL_SECONDS)
+        if type(poll) is not int or poll < 1:
+            raise ConfigError("media.poll_seconds", "must be an integer of at least 1")
+        providers = _optional(table, "providers", "media.providers", dict, {})
+        parsed: dict[str, MediaProviderConfig] = {}
+        builtin_weight = 1
+        for provider_id, body in providers.items():
+            if not isinstance(provider_id, str) or not _MEDIA_PROVIDER_ID.fullmatch(provider_id):
+                raise ConfigError("media.providers", f"{provider_id!r} is not a provider id")
+            path = f"media.providers.{provider_id}"
+            if not isinstance(body, dict):
+                raise ConfigError(path, "must be a table")
+            if provider_id == BUILTIN_MEDIA_PROVIDER:
+                extra = sorted(set(body) - {"weight"})
+                if extra:
+                    raise ConfigError(
+                        f"{path}.{extra[0]}",
+                        "the built-in placeholder provider takes only a weight",
+                    )
+                builtin_weight = cls._weight(body, path)
+                continue
+            parsed[provider_id] = cls._provider(provider_id, body, path)
+        return cls(
+            mode=mode,
+            generate=_optional(table, "generate", "media.generate", bool, True),
+            allow_external=_optional(table, "allow_external", "media.allow_external", bool, False),
+            max_cost_per_unit=None if ceiling is None else float(ceiling),
+            poll_seconds=poll,
+            providers=parsed,
+            builtin_weight=builtin_weight,
+        )
+
+    @staticmethod
+    def _weight(body: dict[str, Any], path: str) -> int:
+        weight = body.get("weight", 1)
+        if type(weight) is not int or weight < 0:
+            raise ConfigError(f"{path}.weight", "must be a non-negative integer")
+        return weight
+
+    @classmethod
+    def _provider(cls, provider_id: str, body: dict[str, Any], path: str) -> MediaProviderConfig:
+        unknown = sorted(set(body) - set(MEDIA_PROVIDER_KEYS))
+        if unknown:
+            raise ConfigError(f"{path}.{unknown[0]}", "is not a media provider key")
+        url = body.get("url")
+        if not isinstance(url, str) or not url.startswith(("http://", "https://")):
+            raise ConfigError(f"{path}.url", "must be an http:// or https:// URL")
+        external = _optional(body, "external", path, bool, False)
+        if external and not url.startswith("https://"):
+            raise ConfigError(f"{path}.url", "a hosted (external) provider must use https")
+        cost = body.get("cost_per_unit", 0.0)
+        if isinstance(cost, bool) or not isinstance(cost, int | float) or cost < 0:
+            raise ConfigError(path, "'cost_per_unit' must be a non-negative number")
+        declared_paid = _optional(body, "declared_paid", path, bool, False)
+        if cost > 0 and not declared_paid:
+            raise ConfigError(
+                path,
+                "a provider with a cost_per_unit needs declared_paid = true (sub-doctrine 8.b)",
+            )
+        if declared_paid and cost == 0:
+            raise ConfigError(path, "declared_paid needs a cost_per_unit above zero to declare")
+        token_env = body.get("token_env")
+        if token_env is not None and (
+            not isinstance(token_env, str) or not _ENV_NAME.fullmatch(token_env)
+        ):
+            raise ConfigError(path, "'token_env' must be an environment variable name")
+        reference = body.get("reference_input_limit", 0)
+        if type(reference) is not int or reference < 0:
+            raise ConfigError(path, "'reference_input_limit' must be a non-negative integer")
+        return MediaProviderConfig(
+            provider_id=provider_id,
+            url=url.rstrip("/"),
+            weight=cls._weight(body, path),
+            modalities=cls._names(body, "modalities", path, ("image",), MEDIA_MODALITY_NAMES),
+            output_formats=cls._names(body, "output_formats", path, ("png",), None),
+            external=external,
+            declared_paid=declared_paid,
+            cost_per_unit=float(cost),
+            region=_optional(body, "region", f"{path}.region", str, "local"),
+            retention_policy=_optional(
+                body, "retention_policy", f"{path}.retention_policy", str, "unspecified"
+            ),
+            safety_policy=_optional(body, "safety_policy", f"{path}.safety_policy", str, "default"),
+            long_running=_optional(body, "long_running", path, bool, True),
+            reference_input_limit=reference,
+            token_env=token_env,
+        )
+
+    @staticmethod
+    def _names(
+        body: dict[str, Any],
+        key: str,
+        path: str,
+        default: tuple[str, ...],
+        allowed: tuple[str, ...] | None,
+    ) -> tuple[str, ...]:
+        value = body.get(key, list(default))
+        if (
+            not isinstance(value, list)
+            or not value
+            or not all(isinstance(item, str) and item for item in value)
+            or (allowed is not None and not set(value) <= set(allowed))
+        ):
+            expected = f" from {allowed}" if allowed else ""
+            raise ConfigError(path, f"{key!r} must be a non-empty list of names{expected}")
+        return tuple(value)
+
+
 ENGINE_DISPATCH_MODES = ("singleton", "hybrid", "auto")
 """`[engines] mode` (ADR-0079): today's tier-first selection, paid overflow onto a saturated
 local tier, or a choice between the two from a recorded measurement."""
@@ -978,6 +1186,7 @@ class VibeyConfig:
     build: BuildConfig = field(default_factory=BuildConfig)
     engine_dispatch: EngineDispatchConfig = field(default_factory=EngineDispatchConfig)
     publish: PublishConfig = field(default_factory=PublishConfig)
+    media: MediaConfig = field(default_factory=MediaConfig)
 
 
 def parse_toml_string(text: str) -> dict[str, Any]:
@@ -1447,6 +1656,7 @@ def parse_config(data: dict[str, Any]) -> VibeyConfig:
         build=BuildConfig.from_data(data),
         engine_dispatch=EngineDispatchConfig.from_data(data),
         publish=PublishConfig.from_data(data),
+        media=MediaConfig.from_data(data),
     )
 
 
