@@ -372,16 +372,24 @@ class Gate:
             "EGRESS_MODEL_UPSTREAM", "host.docker.internal:11434"
         ).rpartition(":")
         proxy = ConnectProxy(HostPolicy(patterns))
-        model = ModelGate((host, int(port)))
         servers = [
             await asyncio.start_server(
                 proxy.handle, "0.0.0.0", int(self._env.get("EGRESS_PROXY_PORT", "3128"))
-            ),
-            await asyncio.start_server(
-                model.handle, "0.0.0.0", int(self._env.get("EGRESS_MODEL_PORT", "11434"))
-            ),
+            )
         ]
-        print(f"egress gate up: allow={patterns} model={host}:{port}", flush=True)
+        # `EGRESS_MODEL_GATE=off` leaves the model server unreachable: a job that only needs
+        # the allow-listed hosts (a container job, `[isolation] egress`) must not also be handed
+        # the operator's model on the host. Anything else, or unset, keeps the runner's gate.
+        model_line = "off"
+        if self._env.get("EGRESS_MODEL_GATE", "on").lower() != "off":
+            model = ModelGate((host, int(port)))
+            servers.append(
+                await asyncio.start_server(
+                    model.handle, "0.0.0.0", int(self._env.get("EGRESS_MODEL_PORT", "11434"))
+                )
+            )
+            model_line = f"{host}:{port}"
+        print(f"egress gate up: allow={patterns} model={model_line}", flush=True)
         await asyncio.gather(*(s.serve_forever() for s in servers))
 
 

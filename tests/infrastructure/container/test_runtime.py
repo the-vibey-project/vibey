@@ -5,6 +5,7 @@ import pytest
 
 from vibey.infrastructure.container import (
     ContainerConfig,
+    ContainerNetworkError,
     ContainerResult,
     OciContainerExecutor,
 )
@@ -121,7 +122,6 @@ def test_build_argv_omits_flags_when_config_values_are_falsy() -> None:
         image="test:latest",
         worktree_path=Path("/tmp/w"),
         read_only_root=False,
-        network_mode="",
         memory_limit="",
         cpu_limit="",
         drop_capabilities=(),
@@ -132,7 +132,7 @@ def test_build_argv_omits_flags_when_config_values_are_falsy() -> None:
     argv = executor.build_argv(config, ["echo", "hi"])
 
     assert "--read-only" not in argv
-    assert not any(a.startswith("--network=") for a in argv)
+    assert "--network=none" in argv
     assert not any(a.startswith("--memory=") for a in argv)
     assert not any(a.startswith("--cpus=") for a in argv)
 
@@ -174,3 +174,46 @@ async def test_run_real_subprocess_error_fallback(monkeypatch: pytest.MonkeyPatc
     result = await executor.run(config, ["hi"])
     assert result.exit_code == 1
     assert result.stderr == "Container execution failed"
+
+
+# --- the egress allow-list: fail closed --------------------------------------
+
+
+def _argv(**overrides: object) -> list[str]:
+    config = ContainerConfig(image="img", worktree_path=Path("/tmp/w"), **overrides)  # type: ignore[arg-type]
+    return OciContainerExecutor(runtime_binary="docker").build_argv(config, ["true"])
+
+
+@pytest.mark.parametrize("network", ["", "bridge", "host", "default", "vibey-egress"])
+def test_a_network_without_an_egress_proxy_is_refused(network: str) -> None:
+    with pytest.raises(ContainerNetworkError, match="no egress allow-list"):
+        _argv(network_mode=network)
+
+
+@pytest.mark.parametrize("network", ["", "none", "bridge", "host", "default"])
+def test_an_egress_proxy_on_a_network_that_cannot_hold_it_is_refused(network: str) -> None:
+    with pytest.raises(ContainerNetworkError, match="cannot be the allow-listed network"):
+        _argv(network_mode=network, egress_proxy="10.9.0.2:3128")
+
+
+def test_an_egress_proxy_on_an_internal_network_points_every_client_at_it() -> None:
+    argv = _argv(
+        network_mode="vibey-egress",
+        egress_proxy="10.9.0.2:3128",
+        env_vars={"HTTPS_PROXY": "http://elsewhere:1", "NO_PROXY": "evil.example", "CI": "1"},
+    )
+    assert "--network=vibey-egress" in argv
+    env = {
+        argv[i + 1].split("=", 1)[0]: argv[i + 1].split("=", 1)[1]
+        for i, a in enumerate(argv)
+        if a == "-e"
+    }
+    for name in ("HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy"):
+        assert env[name] == "http://10.9.0.2:3128"
+    assert env["NO_PROXY"] == "" and env["no_proxy"] == ""
+    assert env["CI"] == "1"
+
+
+def test_without_an_egress_proxy_no_proxy_variable_is_added() -> None:
+    argv = _argv()
+    assert not any("PROXY" in a.upper() for a in argv)

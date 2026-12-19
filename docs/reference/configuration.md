@@ -478,7 +478,7 @@ checks most of it:
 
 - **Types.** Every key is type-checked except `[budget].*`, `[phases.*].engines` (not even
   checked to be a list: a bare string is split into single-character engine ids),
-  `[phases.*].parallelism`, the elements of `[isolation].egress` and `[provision].plugins`, and
+  `[phases.*].parallelism`, the elements of `[provision].plugins`, and
   the values of `[engines].weights`; those are stored as written.
 - **Ranges, and `true` refused where a number is meant.** These apply to `[notifications]`,
   `[telemetry]` (`max_spans`, `max_samples`), `[surfaces]`, `[queue.reap]`, `[queue.defect]`,
@@ -536,7 +536,7 @@ Parsed only.
 |---|---|---|---|
 | `level` | string | `"worktree"` | One of `worktree`, `container`, `vm`. |
 | `allow_push` | boolean | `false` | Whether a worktree may push to a remote. |
-| `egress` | array of strings | `[]` | Allowed egress destinations when network isolation is otherwise closed. Element types are not validated. |
+| `egress` | array of strings | `[]` | Hosts a `container` job may reach over HTTPS (port 443), and nothing else. Each element is a string; a bare host (`api.anthropic.com`) or `*.suffix` (every name below `suffix`, never `suffix` itself). An IP address, `*`, a wildcard on a top-level domain (`*.com`), a scheme, path, credential, comma or port is refused when the file is read. Empty means no network at all. |
 
 ```toml
 [isolation]
@@ -544,6 +544,17 @@ level = "worktree"
 allow_push = true
 egress = ["github.com"]
 ```
+
+The allow-list is enforced by the runner's egress gate (ADR-0083,
+`vibey_gh/templates/runner/egress/egress_gate.py`), which reads the list as
+`EGRESS_ALLOW`: a `CONNECT`-only HTTPS proxy that resolves each name itself and refuses one that
+points at a non-public address. Start it with `EGRESS_MODEL_GATE=off` so a job is not also handed
+the host's model server. `OciContainerExecutor` fails closed: a `ContainerConfig` whose network
+is anything but `none` and has no `egress_proxy` (`host:port` of that gate) raises
+`ContainerNetworkError`, as does an `egress_proxy` on `none`, `host` or `bridge`; the job gets
+the gate's address as `HTTPS_PROXY` and an empty `NO_PROXY`. The network named must be an
+`--internal` Docker network whose only other member is the gate. Vibey cannot check that from
+the argv; `docker network inspect -f '{{.Internal}}'` says whether it is.
 
 `worktree` isolation is the one active runtime behavior today: every job
 and phase runs in an isolated ephemeral git worktree. `container` and `vm`
