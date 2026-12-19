@@ -2864,3 +2864,58 @@ async def test_a_run_that_says_nothing_is_marked_none_and_its_plan_is_unchanged(
     _no_search_backend(env)
     plan = (tmp_path / ".vibey" / "plans" / f"{spec.run_id}.md").read_text()
     assert "Web access" not in plan
+
+
+class _RecordingLauncher:
+    def __init__(self) -> None:
+        self.wrapped: list[tuple[list[str], str, Path, dict[str, str]]] = []
+        self.killed: list[str] = []
+
+    async def wrap(self, argv, *, run_id, worktree, env):  # type: ignore[no-untyped-def]
+        self.wrapped.append((list(argv), run_id, worktree, dict(env)))
+        return ["docker", "run", "--rm", "img", *argv]
+
+    async def kill(self, run_id: str) -> None:
+        self.killed.append(run_id)
+
+
+async def test_a_launcher_runs_the_session_in_a_container_and_removes_it_on_stop(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from unittest.mock import AsyncMock
+
+    from vibey.application.dto import RunSpec
+    from vibey.domain.effort import Effort
+    from vibey.domain.engine import IsolationLevel
+    from vibey.infrastructure.engines import loop_process_adapter as module
+
+    captured: dict[str, object] = {}
+
+    async def fake_exec(*argv, **kwargs):  # type: ignore[no-untyped-def]
+        captured["argv"] = argv
+        process = AsyncMock()
+        process.pid = 77
+        process.returncode = None
+        return process
+
+    monkeypatch.setattr(module.asyncio, "create_subprocess_exec", fake_exec)
+    monkeypatch.setattr(module.shutil, "which", lambda name: f"/bin/{name}")
+    launcher = _RecordingLauncher()
+    adapter = LoopProcessAdapter(descriptor=CLAUDELOOP, launcher=launcher)
+    spec = RunSpec(
+        run_id=uuid4(),
+        worktree_path=tmp_path,
+        prompt="p",
+        effort=Effort.LOW,
+        isolation=IsolationLevel.CONTAINER,
+    )
+    handle = await adapter.start(spec)
+    argv, run_id, worktree, env = launcher.wrapped[0]
+    assert (run_id, worktree) == (str(spec.run_id), tmp_path)
+    assert argv[0] == "claudeloop" and "PATH" in env
+    assert captured["argv"][:2] == ("/bin/docker", "run")
+    (handle.run_dir).mkdir(parents=True, exist_ok=True)
+    (handle.run_dir / "stop-summary.md").write_text("done")
+    monkeypatch.setattr(LoopProcessAdapter, "_end_session", AsyncMock())
+    await adapter.stop(handle)
+    assert launcher.killed == [str(spec.run_id)]

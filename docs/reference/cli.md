@@ -375,10 +375,10 @@ with `VIBEY_PG_URL` set, and it needs the `hub` extra beside the
 `vibey retry <id> --keep-workers --start-worker`. `vibey_start_project` is refused unless the
 hub's own `vibey.toml` sets [`[hub] projects_root`](configuration.md#hub), the folder each new
 project gets a subfolder in; without it, create the project in a terminal with
-[`vibey new`](#vibey-new-name) and drive it from the client from then on. It exposes 16 tools (`vibey_projects`,
-`vibey_status`, `vibey_gates`, `vibey_answer_gate`, `vibey_budget`, `vibey_queue`,
+[`vibey new`](#vibey-new-name) and drive it from the client from then on. It exposes 19 tools (`vibey_projects`,
+`vibey_status`, `vibey_digest` (the whole progress in one call), `vibey_gates`, `vibey_answer_gate`, `vibey_budget`, `vibey_queue`,
 `vibey_ledger`, `vibey_loops`, `vibey_lanes`, `vibey_doctor`, `vibey_start_project`,
-`vibey_start_work`, `vibey_pause_work`, `vibey_abandon_project` where `dry_run` defaults to
+`vibey_start_work`, `vibey_add_input`, `vibey_inputs`, `vibey_pause_work`, `vibey_abandon_project` where `dry_run` defaults to
 `true`, and the two web tools below). `tools/list` shows a tool only when the agent's scopes
 include the one it needs. It reaches only a hub on this computer's loopback: a runtime record
 (`<state_dir>/serving.json`) must name exactly `localhost`, a canonical loopback literal or a
@@ -578,7 +578,7 @@ so you can find it in the ledger: `acp-<session id>-<turn id>` for a prompt,
 ### Commands, modes and the live ledger
 
 Right after `session/new` answers, the client is sent every `/` command the hub's chat offers
-(`available_commands_update`: `/projects`, `/status`, `/gates`, `/answer`, `/budget`,
+(`available_commands_update`: `/projects`, `/status`, `/digest`, `/gates`, `/answer`, `/budget`,
 `/queue`, `/ledger`, `/loops`, `/lanes`, `/doctor`, `/new`, `/start`, `/pause`, `/abandon`
 and `/help`), each with the rest of its usage as the input hint. `session/set_mode` switches a
 session between the [`[acp] modes`](configuration.md#acp) offered (a mode not offered is

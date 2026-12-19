@@ -535,6 +535,8 @@ Parsed only.
 |---|---|---|---|
 | `level` | string | `"worktree"` | One of `worktree`, `container`, `vm`. |
 | `allow_push` | boolean | `false` | Whether a worktree may push to a remote. |
+| `image` | string | `""` | The image every engine session runs in at `container` level. Required then, with no default: which tools a job needs is the project's call. It must hold the engine's binary. |
+| `gate_image` | string | `""` | The image the egress gate runs in (needs `python3`). Required at `container` level. |
 | `egress` | array of strings | `[]` | Hosts a `container` job may reach over HTTPS (port 443), and nothing else. Each element is a string; a bare host (`api.anthropic.com`) or `*.suffix` (every name below `suffix`, never `suffix` itself). An IP address, `*`, a wildcard on a top-level domain (`*.com`), a scheme, path, credential, comma or port is refused when the file is read. Empty means no network at all. |
 
 ```toml
@@ -555,17 +557,20 @@ the gate's address as `HTTPS_PROXY` and an empty `NO_PROXY`. The network named m
 `--internal` Docker network whose only other member is the gate. Vibey cannot check that from
 the argv; `docker network inspect -f '{{.Internal}}'` says whether it is.
 
-`worktree` isolation is the one active runtime behavior today: every job
-and phase runs in an isolated ephemeral git worktree. `container` and `vm`
-are schema-valid values, and the container hardening path
-(`infrastructure/container/config.py`'s `ContainerConfig`,
-`infrastructure/container/runtime.py`'s `OciContainerExecutor`) is
-implemented and unit-tested, but it is never constructed by `bootstrap.py`
-or anything else outside `infrastructure/container/` and its tests, and
-`[isolation]` itself is never read from a real `vibey.toml`. Setting
-`level = "container"` has no effect today; see
-[SECURITY.md](https://github.com/the-vibey-project/vibey/blob/main/SECURITY.md#1-worktree--container-isolation-runtime-adr-0008-task-91)
-for the same disclosure.
+`worktree` isolation is the default and changes nothing: every job and phase runs in an
+isolated ephemeral git worktree. `level = "container"` runs each **loop engine session** (the
+BUILD and REVIEW processes `LoopProcessAdapter` starts) in a hardened container instead:
+read-only root, all capabilities dropped, `no-new-privileges`, the worktree mounted at its own
+path, no network but the egress gate, and the engine's allow-listed environment passed by name
+(`-e NAME`) so a credential never appears in `ps`. The worker starts the gate on first use. This
+is read off the project record, which `vibey new` copies from `[isolation]`, so it takes effect
+for projects created after this change; `vm` is schema-valid and has no runtime, and the worker
+refuses to start a project that asks for it.
+
+What it does **not** cover: the `--version` and `doctor` preflight probes still run on the host;
+an engine that authenticates from a file in `$HOME` (a CLI login) finds none in the container, so
+give it an API key through `[engine_environment]`; and a hub address on the host's loopback is not
+reachable from the job network.
 
 ## `[budget]` { #budget }
 

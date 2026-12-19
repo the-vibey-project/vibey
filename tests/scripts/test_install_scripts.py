@@ -406,6 +406,36 @@ def test_full_takes_the_machine_to_a_first_project_in_order(tmp_path: Path) -> N
     never_touches_the_engine(m)
 
 
+SENTENCE_GUIDE = "guides/say-it-in-one-sentence/"
+SENTENCE = "use vibey to build me a mobile app for ordering pizza online"
+
+
+def test_the_closing_hint_names_vibey_connect_and_the_sentence_page(tmp_path: Path) -> None:
+    m = installer_machine(tmp_path)
+    done = m.run(INSTALL)
+    assert done.returncode == 0, done.stderr
+    closing = done.stdout.split("vibey is installed.")[1]
+    assert "Next: run vibey connect" in closing
+    assert SENTENCE in closing and SENTENCE_GUIDE in closing
+
+
+def test_the_full_closing_hint_says_vibey_connect_already_ran(tmp_path: Path) -> None:
+    m = full_machine(tmp_path)
+    done = m.run(INSTALL, "--full")
+    assert done.returncode == 0, done.stderr
+    closing = done.stdout.split("vibey is installed.")[1]
+    assert "vibey connect has plugged vibey into your chat and IDE clients" in closing
+    assert "Next: run vibey connect" not in closing
+    assert SENTENCE in closing and SENTENCE_GUIDE in closing
+
+
+def test_the_closing_hint_asks_to_connect_when_full_skips_the_connect_step(tmp_path: Path) -> None:
+    m = full_machine(tmp_path)
+    done = m.run(INSTALL, "--full", env={"VIBEY_FULL_CONNECT": "0"})
+    assert done.returncode == 0, done.stderr
+    assert "Next: run vibey connect" in done.stdout.split("vibey is installed.")[1]
+
+
 def test_a_failing_full_step_stops_the_run_and_names_it(tmp_path: Path) -> None:
     m = full_machine(tmp_path)
     m.stub("vibey", 'case "$*" in "install --database") echo "error: no" >&2; exit 1;; esac')

@@ -94,3 +94,13 @@ def test_full_reads_the_owner_dsn_vibey_migrate_reads() -> None:
     from vibey.infrastructure.db.ledger_guard import DatabaseEndpoints
 
     assert f"${{{DatabaseEndpoints.MIGRATE_ENV}:-}}" in INSTALL
+
+
+def test_the_closing_hint_points_at_a_guide_the_site_builds() -> None:
+    """The install script's last lines name `vibey connect` and the one-sentence page; the page
+    exists, is in the site's navigation, and is where the script says it is."""
+    page = REPO / "docs" / "guides" / "say-it-in-one-sentence.md"
+    assert page.is_file()
+    assert "guides/say-it-in-one-sentence.md" in (REPO / "properdocs.yml").read_text()
+    assert "guides/say-it-in-one-sentence/" in INSTALL
+    assert "vibey connect" in INSTALL

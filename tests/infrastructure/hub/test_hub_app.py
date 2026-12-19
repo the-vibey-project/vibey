@@ -74,6 +74,9 @@ class Service:
     async def status(self, principal: HubPrincipal, project_id: UUID) -> Any:
         return self._done("status", project_id)
 
+    async def digest(self, principal: HubPrincipal, project_id: UUID | None) -> Any:
+        return self._done("digest", project_id)
+
     async def gates(self, principal: HubPrincipal, project_id: UUID | None) -> Any:
         return self._done("gates", project_id)
 
@@ -200,6 +203,8 @@ def test_the_factory_meets_its_declared_seam() -> None:
     [
         ("GET", "/api/v1/projects", "projects", None),
         ("GET", f"/api/v1/projects/{PID}/status", "status", None),
+        ("GET", "/api/v1/digest", "digest", None),
+        ("GET", f"/api/v1/digest?project_id={PID}", "digest", None),
         ("GET", "/api/v1/gates", "gates", None),
         ("GET", f"/api/v1/gates?project_id={PID}", "gates", None),
         ("POST", f"/api/v1/gates/{GATE}/answer", "answer_gate", {"answer": {"verdict": "ok"}}),

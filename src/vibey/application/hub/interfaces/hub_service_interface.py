@@ -120,6 +120,14 @@ class HubServiceInterface(Protocol):
         """Open gates, every project's or one project's, oldest first. Needs `view`."""
         ...
 
+    async def digest(self, principal: HubPrincipal, project_id: UUID | None) -> HubDocument:
+        """One project's progress for an agent to narrate (ADR-0108): name and phase, what is
+        running or queued, the latest notable ledger events in words, and each open gate with
+        who may answer it. No `project_id` means the newest project; no project at all is said,
+        not raised. Needs `view`. Raises `HubForbidden`, or `UnknownProject` for a named project
+        that does not exist."""
+        ...
+
     async def answer_gate(
         self,
         principal: HubPrincipal,
