@@ -28,6 +28,7 @@ FULL_MIGRATE="${VIBEY_FULL_MIGRATE:-1}"
 FULL_OLLAMA="${VIBEY_FULL_OLLAMA:-1}"
 FULL_MODEL="${VIBEY_FULL_MODEL:-1}"
 FULL_CONNECT="${VIBEY_FULL_CONNECT:-1}"
+SENTENCE_GUIDE="https://the-vibey-project.github.io/vibey/main/guides/say-it-in-one-sentence/"
 # Client ids for `vibey connect --client` (space- or comma-separated); empty means every client.
 FULL_CONNECT_CLIENTS="${VIBEY_FULL_CONNECT_CLIENTS:-}"
 # The terminal a password prompt is read from. Under `curl ... | sh` stdin is the script itself.
@@ -264,6 +265,13 @@ say "Checking the result with vibey doctor:"
 vibey doctor || true
 say
 say "vibey is installed."
+if [ "$FULL" = 1 ] && [ "$FULL_CONNECT" = 1 ]; then
+  say "vibey connect has plugged vibey into your chat and IDE clients; run it again to connect one more."
+else
+  say "Next: run vibey connect to plug vibey into your chat or editor agent (it shows what it will write and asks first)."
+fi
+say "Then tell that agent: use vibey to build me a mobile app for ordering pizza online"
+say "Say it in one sentence: ${SENTENCE_GUIDE}"
 if [ -n "$PATH_LINE" ]; then
   say "Its directory is not on your PATH yet. Add this line to your shell profile: ${PATH_LINE}"
 fi

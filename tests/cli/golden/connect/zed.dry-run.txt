@@ -1,0 +1,2 @@
+ACP agent command: /opt/vibey/bin/vibey acp
+  [create   ] zed             (acp) <HOME>/.config/zed/settings.json

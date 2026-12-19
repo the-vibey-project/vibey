@@ -1,0 +1,2 @@
+MCP server command: /opt/vibey/bin/vibey mcp
+  [create   ] vscode          (mcp) <PROJECT>/.vscode/mcp.json

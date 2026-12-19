@@ -1,15 +1,18 @@
 ---
-description: Connect the Zed editor to vibey over the Agent Client Protocol, see what the first session sets up on your computer, and fix it when it does not appear.
+description: Connect Claude Code, Claude Desktop, Codex, Cursor, VS Code, Gemini CLI or Zed to vibey with one command each, say what you want built in one sentence, and fix it when vibey does not appear.
 ---
 
-# Drive vibey from Zed (ACP)
+# Drive vibey from your editor or chat (ACP and MCP)
 
 > [!IMPORTANT]
-> **Bottom Line Up Front (BLUF):** `vibey acp` makes vibey the coding agent in Zed's agent panel.
-> Run `vibey connect --client zed --yes`, open the panel and pick **vibey**. The first session
-> starts vibey's hub and worker as your own user services and offers to install PostgreSQL and a
-> local search engine. The commands take seconds; optional installs take as long as their
-> downloads. Then you type in Zed, vibey runs the work, and spending stays with you.
+> **Bottom Line Up Front (BLUF):** Say one sentence to the agent you already use, such as
+> "use vibey to build me a mobile app for ordering pizza online", and vibey builds it. One
+> command per client makes that work: `vibey connect --client <id> --yes`, with the ids in
+> [the table below](#connect-your-client). Zed gets vibey as its agent over ACP (`vibey acp`);
+> the other six clients get vibey as an MCP server (`vibey mcp`). The commands take seconds.
+> Zed's first session also sets up vibey's hub and worker as your own user services and offers
+> to install PostgreSQL and a local search engine; optional installs take as long as their
+> downloads. A question that spends money is answered on your own computer, never by the agent.
 
 ## The lesson
 
@@ -39,12 +42,45 @@ Daniel set his cup down and asked the question every careful person asks.
 
 **Professor Feynman:** No. A shop assistant may take in a delivery but cannot sign the cheque.
 The agent vibey runs as in Zed holds no `spend` permission, so a spending gate is never offered
-in the editor at all. You answer those on the host, or in a krypton app.
+in the editor at all. You answer those on the host with `vibey answer`.
 
 ## Do it
 
 Checked on macOS with vibey-engine 0.4.0. You need vibey installed
-([install guide](install.md)) and [Zed](https://zed.dev).
+([install guide](install.md)). For the worked example you also need [Zed](https://zed.dev).
+
+### Connect your client
+
+`vibey connect --client <id> --yes` writes vibey's entry into that client's own config. It keeps
+every other setting, copies the file it changed to `<file>.vibey.bak` first, and leaves a file
+that already holds the entry as it is. `vibey connect --list` prints the ids below, and
+`--dry-run` shows the plan without writing anything. The files are the ones in
+`src/vibey/domain/host_clients.py`.
+
+| Client | Command | What it writes | Speaks |
+|---|---|---|---|
+| Claude Code | `vibey connect --client claude_code --yes` | `.mcp.json` in the folder you run it from | MCP |
+| Claude Desktop | `vibey connect --client claude_desktop --yes` | `claude_desktop_config.json` (macOS `~/Library/Application Support/Claude/`, Linux `~/.config/Claude/`) | MCP |
+| Codex | `vibey connect --client codex --yes` | `config.toml` in `$CODEX_HOME`, else `~/.codex/` | MCP |
+| Cursor | `vibey connect --client cursor --yes` | `~/.cursor/mcp.json` | MCP |
+| VS Code | `vibey connect --client vscode --yes` | `.vscode/mcp.json` in the folder you run it from | MCP |
+| Gemini CLI | `vibey connect --client gemini_cli --yes` | `~/.gemini/settings.json` | MCP |
+| Zed | `vibey connect --client zed --yes` | `agent_servers` in Zed's `settings.json` (`~/.config/zed/`) | ACP |
+
+Claude Code and VS Code read a project file, so run their command from the folder you will work
+in. The others are user-level files. `vibey connect --yes` with no `--client` connects every
+client in the table. Add `--client` more than once to connect several.
+
+Then open the client and say what you want, in plain words:
+
+```text
+use vibey to build me a mobile app for ordering pizza online
+```
+
+vibey starts a project from that sentence and asks its design questions in the chat. The
+[one-sentence guide](say-it-in-one-sentence.md) follows what happens next.
+
+### Worked example: Zed
 
 1. Preview what will be written. This writes nothing.
 
@@ -279,12 +315,13 @@ the project a reply names. Live ledger events stream into the session between tu
 
 | What you see | What it means | What to do |
 |---|---|---|
+| vibey is missing from the client's list of tools or agents | The entry was never written, or the client was not restarted | `vibey connect --client <id> --dry-run` shows the plan, and `vibey doctor` shows each client's entry as present or missing. Restart the client. |
 | vibey is not in Zed's agent list | The entry was never written, often because the settings file has comments | `vibey connect --client zed --dry-run` prints the snippet to paste. `vibey doctor` shows `zed:acp-agent` as present or missing. |
 | `zed was not connected: ... not strict JSON` | Zed's file has `//` comments or trailing commas | Paste the printed snippet by hand, exactly as printed. |
 | The hub is away | The `dev.vibey.hub` unit is stopped | `launchctl print gui/$UID/dev.vibey.hub` (macOS) or `systemctl --user status dev.vibey.hub` (Linux). |
 | The worker never starts | It waits for `VIBEY_PG_URL` in the environment file (`[supervisor] env_file`); the services step says so | Set it, then open a new session. |
 | Search goes to Brave, or fails | No local SearXNG answers | `vibey searxng status` says what is here: the runtime, the image, the unit and whether the SearXNG answers as vibey's own. The `searxng` line of `vibey doctor` says the same in one line. |
-| A spending gate never appears in Zed | By design: the agent holds no `spend` scope | Answer it on the host with `vibey answer`, or in a krypton app. |
+| A spending gate never appears in Zed | By design: the agent holds no `spend` scope | Answer it on the host with `vibey answer`. |
 | Something else looks wrong | | Run `vibey doctor` in a terminal: the same checks, printed. |
 
 **Where the logs are.** The units log to `[supervisor] log_dir`: `~/Library/Logs/vibey/hub.log`,
@@ -294,6 +331,9 @@ everything else goes to standard error, which Zed shows in its ACP logs (`dev: o
 
 ## Where next
 
+- [Say it in one sentence](say-it-in-one-sentence.md): the shortest path, from install to a
+  running project.
+- [Let another LLM drive vibey](drive-from-an-llm.md): the MCP tools, scopes and refusals.
 - [Drive a project](drive-a-project.md): every surface that can talk to a vibey project, side
   by side.
 - [Local models on Ollama](local-models-ollama.md): set up the model the worker this page
@@ -301,4 +341,4 @@ everything else goes to standard error, which Zed shows in its ACP logs (`dev: o
 
 ## Say it in one line
 
-`vibey connect --client zed --yes` makes vibey Zed's coding agent; the first session sets up the hub and worker as your own services, and Zed can never approve spending.
+`vibey connect --client <id> --yes` plugs vibey into your editor or chat so one sentence starts a project; Zed gets it as its agent over ACP, the others over MCP, and none of them can approve spending.

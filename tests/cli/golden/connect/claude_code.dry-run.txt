@@ -1,0 +1,2 @@
+MCP server command: /opt/vibey/bin/vibey mcp
+  [create   ] claude_code     (mcp) <PROJECT>/.mcp.json
