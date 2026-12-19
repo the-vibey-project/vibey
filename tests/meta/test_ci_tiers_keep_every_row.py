@@ -753,18 +753,12 @@ def _required_checks() -> dict[str, list[str]]:
     }
 
 
-def test_the_two_vscode_jobs_carry_the_required_names_byte_for_byte() -> None:
-    jobs = _jobs()
-    assert "vscode-extension" not in jobs, "the matrix job is replaced by two plain jobs"
-    for job, name in VSCODE_NAMES.items():
-        assert jobs[job]["name"] == name
-        assert "strategy" not in jobs[job], "a skipped matrix job reports its unexpanded name"
-        assert "${{" not in jobs[job]["name"]
-    # They are no longer required (ADR-0108): the extension is retired, and a required check
-    # no job produces would block every merge.
+def test_no_ruleset_requires_a_retired_vscode_job() -> None:
+    # The extension is retired (ADR-0108): a required check no job produces would block every
+    # merge, so neither ruleset may name one and ci.yml must not carry the jobs.
+    assert not [name for name in _jobs() if name.startswith("vscode-extension")]
     for ruleset, names in _required_checks().items():
-        for name in VSCODE_NAMES.values():
-            assert name not in names, f"{ruleset} still requires the retired {name!r}"
+        assert not [n for n in names if n.startswith("VS Code extension")], ruleset
 
 
 def test_the_required_names_that_ci_produces_are_plain_job_names() -> None:
