@@ -722,7 +722,7 @@ async def test_tail_skips_blank_lines(tmp_path: Path) -> None:
 
 async def test_tail_returns_immediately_when_events_file_missing(tmp_path: Path) -> None:
     """tail() must return without blocking when events.jsonl never appears."""
-    adapter = LoopProcessAdapter(descriptor=CLAUDELOOP)
+    adapter = LoopProcessAdapter(descriptor=CLAUDELOOP, events_wait_seconds=0.05)
     run_dir = tmp_path / "test-run"
     run_dir.mkdir(parents=True)
     handle = _make_handle(run_dir)
@@ -821,7 +821,7 @@ async def test_stop_extracts_remaining_work_from_snapshot(tmp_path: Path) -> Non
 
 
 async def test_stop_handles_missing_summary(tmp_path: Path) -> None:
-    adapter = LoopProcessAdapter(descriptor=CLAUDELOOP)
+    adapter = LoopProcessAdapter(descriptor=CLAUDELOOP, stop_summary_wait_seconds=0.05)
     run_dir = tmp_path / "test-run"
     run_dir.mkdir(parents=True)
     handle = _make_handle(run_dir)
@@ -2919,3 +2919,10 @@ async def test_a_launcher_runs_the_session_in_a_container_and_removes_it_on_stop
     monkeypatch.setattr(LoopProcessAdapter, "_end_session", AsyncMock())
     await adapter.stop(handle)
     assert launcher.killed == [str(spec.run_id)]
+
+
+def test_the_waits_for_a_runs_files_default_to_their_documented_budgets() -> None:
+    """Shortening them for a test must not have moved what production waits."""
+    adapter = LoopProcessAdapter(descriptor=CLAUDELOOP)
+    assert adapter.events_wait_seconds == 10.0
+    assert adapter.stop_summary_wait_seconds == 30.0

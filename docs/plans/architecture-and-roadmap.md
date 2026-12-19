@@ -56,8 +56,9 @@ description: "How vibey is built: one PostgreSQL queue, an append-only ledger, a
 > **Since this was first written:** the runners and the `vibey-gh`, `vibey-skills` and
 > `vibey-bootstrap` tools moved into this repository as a uv workspace
 > ([ADR-0021](../architecture/decisions/0021-one-tree-history-preserved.md)) and ship as one
-> package, `vibey-engine`, beside the `krypton-app` package
-> ([ADR-0069](../architecture/decisions/0069-two-packages-vibey-engine-and-krypton-app.md)).
+> package, `vibey-engine`; a second package, `krypton-app`, once shipped the apps beside it
+> ([ADR-0069](../architecture/decisions/0069-two-packages-vibey-engine-and-krypton-app.md))
+> and is retired ([ADR-0108](../architecture/decisions/0108-acp-is-the-primary-interface.md), proposed).
 > The local runner joined as an opt-in standby
 > ([ADR-0015](../architecture/decisions/0015-qwenloop-standby.md)), became the sovereign
 > DESIGN provider ([ADR-0027](../architecture/decisions/0027-sovereign-design-provider.md)),

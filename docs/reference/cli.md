@@ -147,7 +147,7 @@ that needs either fails there as it would on a host without them. Its exit codes
 command's own: `2` for a command line that cannot be sent (a nested `-w`, a NUL, more than 4,000
 characters) or invalid `VIBEY_WORKFLOWS_*` settings; `1` when GitHub refused the dispatch or the
 run ended without a report; `124` when the wait ran out, with the run's address so it can be
-followed. Every krypton interface reaches the same path through the hub's
+followed. Every hub client reaches the same path through the hub's
 `/api/v1/workflows/runs` routes, which need the `workflows` scope and the scope of what the
 command does (`view` for `status`, `answer` and `spend` for `answer`, every scope for a command
 the policy does not name), and refuse `vibey migrate` and the `vibey budget` commands that change
@@ -510,7 +510,7 @@ Like [`vibey mcp`](#vibey-mcp), it reaches the local hub as the scoped `agent` p
 (`<state_dir>/agent.token`) and never as the host, so the hub's
 [`[hub] agent_scopes`](configuration.md#hub) bound everything it does, and it never holds
 `spend`. Each prompt goes to the hub's chat endpoint (`POST /api/v1/chat/messages`) as you
-would type it in the krypton app, `/` commands included, and shows on the client as one tool
+would type it in the hub's chat, `/` commands included, and shows on the client as one tool
 call (`pending`, `in_progress`, then `completed` or `failed`) followed by the hub's reply, shown
 as plain text (see below).
 A session starts in the [`[acp] default_mode`](configuration.md#acp): `observe` reads only;
@@ -602,7 +602,7 @@ A session follows one project's ledger:
   <name> (<id>) from <repository>"), because it is what a prompt's commands default to: a bare
   `/status`, `/gates`, `/start`, `/pause` or `/abandon` targets it.
 - **The hub, after every turn.** When the hub's reply names a project (`/status <id>`, `/new`),
-  the session moves to it and follows its ledger instead, as krypton's chat does. The hub's
+  the session moves to it and follows its ledger instead, as the hub's own chat does. The hub's
   reply is the later, explicit choice, so it wins over a folder lookup still in flight; a
   folder lookup that lands while a prompt is being sent never changes the project that prompt
   was read with.

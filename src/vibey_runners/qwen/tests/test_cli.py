@@ -287,7 +287,7 @@ def test_run_start_and_unavailable(monkeypatch: pytest.MonkeyPatch, tmp_path: Pa
 def test_run_still_accepts_the_retired_desktop_notifications_flag(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, flag: str
 ) -> None:
-    """The OS desktop channel is retired (ADR-0101); the flag is accepted and ignored so an
+    """The OS desktop channel is retired (ADR-0108 amendment); the flag is accepted and ignored so an
     older script or editor integration that passes it is not broken by an unknown option."""
     plan = tmp_path / "plan.md"
     plan.write_text("do it")

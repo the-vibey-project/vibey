@@ -1,0 +1,1 @@
+The loop process adapter's two fixed waits, ten seconds for a run's `events.jsonl` to appear and thirty for `stop-summary.md`, are now constructor values (`events_wait_seconds`, `stop_summary_wait_seconds`) with the same defaults.

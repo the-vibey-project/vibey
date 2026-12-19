@@ -3,7 +3,7 @@
 
 `vibey -w <command>` (or `--workflows`) does not run `<command>` on this machine: it dispatches
 `.github/workflows/vibey-remote.yml`, which runs the same command line with vibey on a GitHub
-runner and hands back what it printed and its exit code. Every krypton interface reaches the
+runner and hands back what it printed and its exit code. Every hub client reaches the
 same path, through the CLI or through the hub's `/api/v1/workflows/runs` routes.
 
 This module is the part with no I/O: which tokens of a command line are vibey's own global

@@ -87,7 +87,7 @@ PANELS: tuple[Panel, ...] = (
         (
             Entry("work", "Process one ready design job"),
             Entry("worker", "Run a long-lived worker across every phase"),
-            Entry("serve", "Serve the hub API every krypton client uses"),
+            Entry("serve", "Serve the hub API that `vibey mcp` and `vibey acp` use"),
             Entry("hub", "Pair, list and revoke devices on the hub"),
             Entry("supervisor", "Keep the worker and the delivery bridge running"),
             Entry("driver", "The driver session's failover and handback"),

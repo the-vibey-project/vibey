@@ -463,7 +463,16 @@ def test_new_project_stores_cycle_budget_caps_in_config(tmp_path: Path) -> None:
     assert config["skills_context"] == {"mode": "shadow", "budget": 4000}
 
 
-def test_new_project_stores_runtime_observability_tables(tmp_path: Path) -> None:
+def test_new_project_stores_runtime_observability_tables(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # `new` announces the project to the declared webhook, and the publisher resolves the
+    # host before it posts: `example.test` is a real DNS query, thirty seconds of it on a
+    # machine whose resolver does not answer for a reserved name. This test proves what is
+    # stored, not that anything was delivered, so the resolver says the host is not routable.
+    monkeypatch.setattr(
+        "vibey.infrastructure.notify.webhook._resolve_safe_target", lambda url: None
+    )
     (tmp_path / "vibey.toml").write_text(
         "[notifications]\nenabled = true\n\n"
         '[[notifications.webhooks]]\nurl = "https://example.test/hook"\nsecret = "secret"\n\n'
