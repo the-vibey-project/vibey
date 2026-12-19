@@ -19,7 +19,7 @@ name below still exists where it says, and changes nothing.
 
 - **Mode when GitHub runs it weekly:** drill — verifies and reports; changes nothing.
 - **What it is for:** Hand the project to a new steward: what they must hold, where it is declared, and how to verify it.
-- **Decision records:** 107, the newest 0107 — The Claude Code CLI is the default engine; local engines are opt-in and gptossloop is the failover.
+- **Decision records:** 108, the newest 0108 — ACP is the primary interface; the three krypton clients are retired.
 <!-- END GENERATED continuation:state -->
 
 ## The prompt

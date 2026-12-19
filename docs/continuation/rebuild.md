@@ -19,7 +19,7 @@ and proves the result passes its own gates, without publishing anything.
 
 - **Mode when GitHub runs it weekly:** drill — verifies and reports; changes nothing.
 - **What it is for:** Reconstitute the project from any surviving copy if the forge, the runner or the operator is gone.
-- **Decision records:** 107, the newest 0107 — The Claude Code CLI is the default engine; local engines are opt-in and gptossloop is the failover.
+- **Decision records:** 108, the newest 0108 — ACP is the primary interface; the three krypton clients are retired.
 <!-- END GENERATED continuation:state -->
 
 ## The prompt

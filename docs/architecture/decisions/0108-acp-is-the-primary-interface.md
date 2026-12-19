@@ -1,0 +1,83 @@
+# 0108 — ACP is the primary interface; the three krypton clients are retired
+
+**Status:** proposed (DRAFT, not ratified; ratification is the operator's merge, Article II.3) · **Date:** 2026-12-18 ·
+**Cites:** SD-01 v1.0; sub-doctrines 9.e, 12.c, 12.d, 12.e, 12.k, proposed 12.p/12.q · **Supersedes in part:**
+ADR-0059, ADR-0062 (the client half), ADR-0065, ADR-0066 (the client outputs), ADR-0067, ADR-0069 (the `krypton-app`
+half), ADR-0073, ADR-0084, ADR-0098; ADR-0071 and ADR-0100 section 4 as stated below ·
+**Related:** ADR-0068, ADR-0100, ADR-0101, ADR-0104, ADR-0107 · **Evidence:** `develop` @ `9b60994d2`, read 2026-12-18
+(`docs/architecture/evidence/acp-primary-inventory-2026-12-18.md`)
+
+**Owes:** the advertised ADR count (`CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `README.md`, `docs/index.md`;
+`tests/meta/test_adr_counts.py`), a `properdocs.yml` nav entry, a `changelog.d/` fragment, and the canon change
+(a separate PR that only the operator's merge ratifies).
+
+## Context
+
+ADR-0100 put the conversation in front of vibey two ways: a host LLM driving `vibey mcp`, and krypton's own chat
+workspace on desktop, mobile, web and VS Code. ADR-0101 added `vibey acp`, so an editor's agent panel can be vibey
+itself. The operator has now ruled that a person uses vibey **through an LLM chatbot or editor agent**, by saying
+things like "use vibey to build me a mobile app for ordering pizza online", and that the three clients -- krypton
+desktop (`clients/desktop`), krypton for VS Code (`clients/vscode`) and the krypton app (`clients/app`, with the
+`krypton-app` launcher) -- are killed.
+
+Three facts shape the change. (1) The clients are a second implementation of the chat the hosts already have: 276
+files, six CI jobs, three release channels, and a design-system pipeline that exists to keep four skins consistent.
+(2) The conversation cannot yet do what the clients did: a free-text request does not start a project (only `/new`
+or `/ask` do), there is no input route on the hub, and a spend gate points people to "the desktop or mobile app".
+(3) Two checks that gate every merge (`VS Code extension (ubuntu-latest|macos-latest)`) belong to a client that
+will no longer exist.
+
+## Decision
+
+### 1. ACP and MCP are the primary interface
+A person reaches vibey through an agent they already use: `vibey acp` in an ACP editor (Zed first) or `vibey mcp`
+registered by `vibey connect` in Claude Code, Claude Desktop, Codex, Cursor, VS Code, Gemini CLI. The way in is a
+sentence: "use vibey to build me ...". The CLI and the hub's web landing stay as the operator's console.
+
+### 2. The front door is part of the decision, and lands first
+No client is removed until the conversation can: start a project from free text (after one confirmation, since it
+queues paid work); attach inputs through a hub route (the operator's 2026-12-18 choice: the intake input is a hub
+route, over the existing store of ADR-0104/0105, not a new transport); answer every non-spending gate; narrate
+progress; and, for a spend gate, hand the person the exact command to run on the host. Hand-rolled stdlib JSON-RPC
+stays (the operator's decision).
+
+### 3. Spend stays with the person, and the answer surface is stated
+The agent principal never holds `spend` (ADR-0100, unchanged). Every message that names "the desktop or mobile app"
+names the host command (`vibey answer <gate-id>`) instead.
+
+### 4. The three clients, `krypton-app` and `@vibey/core` are retired, one reviewed PR each
+Order: front door; VS Code (the only required checks); desktop; mobile app + launcher; `@vibey/core` and the
+design outputs only they used; final sweep of `clients/` from `[version] code_paths`.
+`@vibey/core` is private and consumed only by the retired clients, so it goes with the last of them.
+
+### 5. Irreversible and outward-facing steps are the operator's, listed once
+(a) Removing the two VS Code names from the rulesets (`uv run vibey-gh rulesets`); (b) deprecating or yanking
+anything already published (Open VSX `the-vibey-project.krypton`, PyPI/TestPyPI `krypton-app`, the
+`krypton-nightly` release); (c) deleting the human-facing assets of GitHub Release `vibey-v0.4.0` (APK, IPA, DMG,
+Flatpaks, tarballs, `.vsix`); (d) ratifying the canon. Nothing here does any of them. History keeps the code
+(`git`), and the retired releases stay downloadable until (c) is answered.
+
+### 6. What is kept, on purpose
+Hub pairing, TLS, mDNS and QR (ADR-0071) stay until the operator decides otherwise: a remote chat client may need
+them, and removing them is not required to retire the clients. `design/` keeps its CSS/TeX/icon outputs for the
+documentation site and the paper. OS notifications (`infrastructure/notify/desktop.py`) are not krypton desktop.
+"VS Code" as the default IDE for paid loops (canon 8.x) is an engine and is unchanged.
+
+## Consequences
+
+- One interface to keep beautiful and correct: the conversation. The Beauty Bar's per-release gallery sign-off no
+  longer has a gallery of apps.
+- A person without a chat client (no GUI, no phone) cannot use vibey except through the CLI/TUI. Accepted by the
+  operator's ruling; flagged in the inventory as G7.
+- CI loses six jobs and two required checks; ruleset and workflow changes must land in the order of section 4.
+- 9.e and 12.k are rewritten in the canon PR; proposed 12.p and 12.q are folded in or withdrawn by the operator.
+
+## Proposed canon (for the operator's merge; not self-ratified)
+
+- **12.k** amended: "every surface vibey puts before a person" stays; "every client app, the VS Code extension"
+  becomes "the conversation vibey holds with a person in their agent, the documentation site, and every
+  notification". The per-release gallery sign-off becomes a per-release transcript walkthrough of the front door.
+- **9.e** amended: the people-facing interface is the person's own agent over ACP/MCP; `krypton-app` and the
+  apps cease to be an interface.
+- **12.p** (proposed in 0100): "the conversation is the control plane" is the principle this ADR makes the
+  primary rule; its clause on "krypton's own chat workspace" is struck.
