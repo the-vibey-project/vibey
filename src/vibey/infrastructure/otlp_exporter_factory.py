@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import importlib
 from collections.abc import Callable, Mapping
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from urllib.parse import unquote, urlsplit
 
 from vibey.domain.config import OtlpConfig
@@ -21,7 +21,9 @@ from vibey.infrastructure.interfaces.otlp_exporter_factory_interface import (
     OtlpExporterFactoryInterface,
     OtlpHeaderParserInterface,
 )
-from vibey.infrastructure.otel_export import OtlpTelemetryExporter
+
+if TYPE_CHECKING:
+    from vibey.infrastructure.otel_export import OtlpTelemetryExporter
 
 _HTTP = "http/protobuf"
 _PACKAGES = {
@@ -101,9 +103,13 @@ class OtlpExporterFactory(OtlpExporterFactoryInterface):
             )
 
     def _build(self, config: OtlpConfig, headers: Mapping[str, str]) -> OtlpTelemetryExporter:
-        # Imported here, not at module top: these are the optional packages.
+        # Imported here, not at module top: these are the optional packages, and so is
+        # `otel_export`, which imports the SDK. `bootstrap.py` imports this module on every
+        # start, so a base install (no `[otlp]` extra) must never reach the SDK from here.
         from opentelemetry.sdk.metrics.export import PeriodicExportingMetricReader
         from opentelemetry.sdk.trace.export import BatchSpanProcessor
+
+        from vibey.infrastructure.otel_export import OtlpTelemetryExporter
 
         package = _PACKAGES[config.protocol]
         span_class = self._load(f"{package}.trace_exporter", "OTLPSpanExporter")

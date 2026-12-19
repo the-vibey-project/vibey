@@ -215,3 +215,27 @@ async def test_an_exporter_that_cannot_be_built_never_stops_the_app(
                 pass
             assert [s.name for s in app.telemetry_tracer.get_finished_spans()] == ["still works"]
     assert any("the extra is not installed" in r.getMessage() for r in caplog.records)
+
+
+def test_importing_bootstrap_never_needs_the_otlp_extra() -> None:
+    """A base install has no OpenTelemetry SDK; `vibey --version` must still start.
+
+    Regression: `bootstrap` imported the exporter module, which imports the SDK at top level,
+    so the container image (no `[otlp]` extra) died on its first command."""
+    import subprocess
+    import sys
+
+    probe = (
+        "import sys\n"
+        "class _Block:\n"
+        "    def find_spec(self, name, path=None, target=None):\n"
+        "        if name == 'opentelemetry.sdk' or name.startswith('opentelemetry.sdk.'):\n"
+        "            raise ModuleNotFoundError(name)\n"
+        "sys.meta_path.insert(0, _Block())\n"
+        "import vibey.bootstrap\n"
+        "assert not any(m.startswith('opentelemetry.sdk') for m in sys.modules)\n"
+    )
+    done = subprocess.run(  # noqa: S603 - fixed argv, no shell
+        [sys.executable, "-I", "-c", probe], capture_output=True, text=True, check=False
+    )
+    assert done.returncode == 0, done.stderr
