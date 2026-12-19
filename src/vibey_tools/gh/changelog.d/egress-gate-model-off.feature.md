@@ -1,0 +1,1 @@
+The runner's egress gate takes `EGRESS_MODEL_GATE=off`, which starts only the allow-listed HTTPS proxy and leaves the host's model server unreachable; unset or any other value keeps the runner's behaviour. A container job's gate (`[isolation] egress`) is started this way.
