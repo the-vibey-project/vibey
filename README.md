@@ -236,7 +236,7 @@ for editors such as Zed, and `vibey mcp` is an MCP server for Claude Code, Claud
 Cursor, VS Code and Gemini CLI; `vibey connect` writes the registration for any of them
 ([ADR-0100](docs/architecture/decisions/0100-host-driven-mcp-interface-and-chat-first-surfaces.md),
 [ADR-0101](docs/architecture/decisions/0101-the-acp-agent-and-self-installing-services.md),
-ADR-0108, proposed and awaiting ratification). The krypton desktop, phone and web apps and the VS Code extension are removed from the tree; VS Code remains a supported host
+ADR-0108). The krypton desktop, phone and web apps and the VS Code extension are removed from the tree; VS Code remains a supported host
 that talks to vibey over MCP through `vibey connect`.
 
 ## Install
