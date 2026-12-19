@@ -7,6 +7,7 @@ import pytest
 
 from vibey.domain.hub_scope import (
     AGENT_DEFAULT_SCOPES,
+    DEPLOYMENT_OPT_IN_OPTIONS,
     HUB_SCOPES,
     NEVER_FROM_THE_HUB,
     REQUIRED_SCOPE,
@@ -63,6 +64,17 @@ def test_view_cannot_answer_and_answer_cannot_spend() -> None:
 )
 def test_a_gates_kind_decides_whether_answering_spends(kind: str, action: HubAction) -> None:
     assert HUB_SCOPES.action_for_gate(kind) is action
+
+
+def test_the_deployment_opt_in_spends_whatever_its_kind_because_its_options_say_so() -> None:
+    assert HUB_SCOPES.action_for_gate("choice", DEPLOYMENT_OPT_IN_OPTIONS) is (
+        HubAction.ANSWER_SPEND_GATE
+    )
+    assert HUB_SCOPES.action_for_gate("choice", ("deploy", "local_only")) is (
+        HubAction.ANSWER_SPEND_GATE
+    )
+    assert HUB_SCOPES.action_for_gate("choice", ("yes", "no")) is HubAction.ANSWER_GATE
+    assert HUB_SCOPES.action_for_gate("choice", ()) is HubAction.ANSWER_GATE
 
 
 def test_no_scope_and_no_action_can_reach_what_is_reserved() -> None:

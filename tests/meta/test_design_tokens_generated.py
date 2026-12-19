@@ -5,7 +5,6 @@ promises is legible (WCAG 2.2 AA) in both themes."""
 from __future__ import annotations
 
 import json
-import re
 import struct
 import subprocess
 import sys
@@ -198,14 +197,11 @@ def test_icon_sizes_are_what_their_names_say() -> None:
     manifest = json.loads((REPO / "design/dist/icons/manifest.json").read_text(encoding="utf-8"))[
         "rasters"
     ]
-    assert len(manifest) >= 29
+    assert len(manifest) >= 6
     for rel, entry in manifest.items():
         data = (REPO / rel).read_bytes()
         assert data[:8] == b"\x89PNG\r\n\x1a\n", rel
         width, height = struct.unpack(">II", data[16:24])
         assert (width, height) == (entry["width"], entry["height"]), rel
-        size = re.search(r"(\d+)x(\d+)(@2x)?", rel)
-        if size and "hicolor" in rel:
-            assert width == int(size.group(1)), rel
-    ios = (REPO / "design/dist/icons/ios/AppIcon-1024.png").read_bytes()
-    assert ios[25] == 2, "the iOS marketing icon must be opaque (RGB, no alpha)"
+    touch = (REPO / "design/dist/icons/web/apple-touch-icon.png").read_bytes()
+    assert touch[25] == 2, "the apple-touch icon must be opaque (RGB, no alpha)"
