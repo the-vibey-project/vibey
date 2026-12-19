@@ -129,7 +129,7 @@ def test_the_document_has_the_contracts_shape_without_a_database() -> None:
     ]
     assert document["efforts"] == EFFORTS
     assert (document["default_loop"], document["paid_default_engine"]) == (
-        "sovereignloop",
+        "paidloop",
         "claudeloop",
     )
     assert document["paid_default"] == "claudeloop"
@@ -148,19 +148,19 @@ def test_the_document_has_the_contracts_shape_without_a_database() -> None:
         "exhausted_after": 6,
         "rotates_when_effort_rises": True,
     }
-    sovereign, paid = document["loops"]
+    paid, sovereign = document["loops"]
     assert list(sovereign) == ["loop", "tier", "default", "declared_only", "engines", "by_effort"]
     assert (sovereign["loop"], sovereign["tier"], sovereign["default"]) == (
         "sovereignloop",
         "local",
-        True,
+        False,
     )
     assert sovereign["declared_only"] is False
     assert (paid["loop"], paid["tier"], paid["default"], paid["declared_only"]) == (
         "paidloop",
         "paid",
-        False,
         True,
+        False,
     )
     assert [e["engine_id"] for e in sovereign["engines"]] == [
         "gptossloop",
@@ -193,20 +193,20 @@ def test_the_document_has_the_contracts_shape_without_a_database() -> None:
             assert list(engine["env"]) == ["auth", "passthrough"]
 
 
-def test_gptossloop_is_on_by_default_and_switched_off_only_by_saying_so() -> None:
-    """ADR-0064: the sovereign default engine ships on."""
+def test_gptossloop_is_off_by_default_and_switched_on_only_by_saying_so() -> None:
+    """ADR-0064: every local engine is opt-in; the default engine is claudeloop."""
     gptossloop = _engine(_document(), "gptossloop")
 
     assert (gptossloop["binary"], gptossloop["state_dir"]) == ("gptossloop", ".qwenloop")
     assert (gptossloop["enabled"], gptossloop["switch"], gptossloop["on_by_default"]) == (
-        True,
+        False,
         "VIBEY_FEATURE_GPTOSSLOOP",
-        True,
+        False,
     )
     assert gptossloop["env"] == {"auth": [], "passthrough": ["GPTOSSLOOP_*"]}
     assert gptossloop["done_marker"] == "QWENLOOP_TASK_FULLY_COMPLETE"
     assert gptossloop["notes"] == []
-    assert _engine(_document(VIBEY_FEATURE_GPTOSSLOOP="0"), "gptossloop")["enabled"] is False
+    assert _engine(_document(VIBEY_FEATURE_GPTOSSLOOP="1"), "gptossloop")["enabled"] is True
 
 
 def test_qwenloop_reads_as_the_contract_shows_it() -> None:
@@ -357,7 +357,7 @@ def test_a_repealed_engine_is_reported_with_its_note_and_never_offered_by_effort
     note = "sub-doctrine 8.b repeals qwenloop from both loops; reported here as its "
     note += "descriptor says, tier local"
 
-    sovereign = json.loads(LoopsPresenter().json(report))["loops"][0]
+    sovereign = json.loads(LoopsPresenter().json(report))["loops"][1]
     (engine,) = sovereign["engines"]
 
     assert engine["repealed"] is True
@@ -367,7 +367,7 @@ def test_a_repealed_engine_is_reported_with_its_note_and_never_offered_by_effort
 
 
 def test_by_effort_lists_exact_matches_first() -> None:
-    sovereign = _document()["loops"][0]
+    sovereign = _document()["loops"][1]
 
     assert sovereign["by_effort"]["STANDARD"] == [
         {"engine_id": "claudeloop-local", "model": None, "achieved": "STANDARD"},
@@ -454,11 +454,11 @@ def test_the_table_says_what_each_effort_passes_and_how_to_switch_a_local_engine
     assert result.exit_code == 0, result.output
     lines = result.stdout.splitlines()
     assert lines[0] == (
-        "sovereignloop (tier local): the default loop by canon 8.b; a local engine runs only "
+        "paidloop (tier paid): the default loop: the Claude Code CLI; a local engine runs only "
         "while its switch is on"
     )
     assert (
-        "paidloop (tier paid): declared only by canon 8.b; the selector does not read a paid "
+        "sovereignloop (tier local): declared only by canon 8.b; the selector does not read a paid "
         "declaration yet, and picks a paid engine whenever no local engine is eligible"
     ) in lines
     assert any(line.split()[:1] == ["TRIVIAL"] and "max-turns 8" in line for line in lines)
@@ -468,8 +468,8 @@ def test_the_table_says_what_each_effort_passes_and_how_to_switch_a_local_engine
         "in vibey.toml"
     ) in lines
     assert (
-        "  gptossloop is on unless switched off by VIBEY_FEATURE_GPTOSSLOOP=0, or by its key "
-        "under [features] in vibey.toml"
+        "  gptossloop is switched on by VIBEY_FEATURE_GPTOSSLOOP=1, or by its key under "
+        "[features] in vibey.toml"
     ) in lines
     assert (
         "  claudeloop capabilities: yes files, paste_text, plugins (claude-plugins), mcp, "
@@ -518,7 +518,7 @@ def _unchecked() -> EngineDescriptor:
 def test_an_engine_that_declares_nothing_reports_every_fact_as_null() -> None:
     report = LoopCatalog().report([EngineContext(descriptor=_unchecked(), enabled=True, run=())])
 
-    (engine,) = json.loads(LoopsPresenter().json(report))["loops"][0]["engines"]
+    (engine,) = json.loads(LoopsPresenter().json(report))["loops"][1]["engines"]
 
     assert engine["capabilities"] == {
         "images": None,
@@ -540,8 +540,27 @@ def test_a_loop_without_engines_says_so() -> None:
 
     lines = LoopsPresenter().lines(report)
 
-    assert lines[1] == "  no engines"
-    assert lines[0].startswith("sovereignloop (tier local): the default loop by canon 8.b")
+    assert lines[0].startswith("paidloop (tier paid): the default loop: the Claude Code CLI")
+    assert "  no engines" in lines
+
+
+def test_an_engine_that_ships_on_says_it_is_off_unless_its_switch_is_set() -> None:
+    """The wording for a local engine that is on by default (LOCAL_ENGINES_ON_BY_DEFAULT).
+    None ships on today, so the presenter's branch for it is only reached here."""
+    context = EngineContext(
+        descriptor=_unchecked(),
+        enabled=True,
+        run=(),
+        switch="VIBEY_FEATURE_QWENLOOP",
+        on_by_default=True,
+    )
+
+    lines = LoopsPresenter().lines(LoopCatalog().report([context]))
+
+    assert (
+        "  qwenloop is off unless switched on by VIBEY_FEATURE_QWENLOOP=1, or by its key under "
+        "[features] in vibey.toml"
+    ) in lines
 
 
 def test_the_command_asks_the_resolvers_it_is_given(capsys: pytest.CaptureFixture[str]) -> None:

@@ -802,7 +802,7 @@ _UNKNOWN_PROVIDER = (
 # The same for --provider: its default is the one decision both commands must share.
 _PROVIDER_HELP = (
     "DESIGN/DECOMPOSE provider: scripted, claudeloop, or gptossloop (the sovereign one, on "
-    "Ollama). Default: gptossloop -- the sovereign default is always on (sub-doctrine 8.b). "
+    "Ollama). Default: claudeloop, the Claude Code CLI. "
     "An explicit value always wins; 'qwenloop' is read as gptossloop (ADR-0064)."
 )
 
@@ -811,14 +811,13 @@ def _resolve_provider(explicit: str | None) -> str:
     """The provider to run: the operator's explicit choice, else the sovereign default.
 
     Sub-doctrine 8.b keeps the sovereign default always on, never needing declaration, so
-    with no `--provider` DESIGN and DECOMPOSE run on gptossloop (#322; qwenloop until
-    ADR-0064). Before, they fell back to the scripted fake unless a local engine was
+    with no `--provider` DESIGN and DECOMPOSE run on claudeloop, the Claude Code CLI. Before, they fell back to the scripted fake unless a local engine was
     switched on. Paid (`claudeloop`) is always a stated choice. An old name is read as the
     provider it became, and said so on stderr. Module-level, like the typer commands that
     share it, so `work` and `worker` cannot disagree.
     """
     if explicit is None:
-        return "gptossloop"
+        return "claudeloop"
     renamed = _PROVIDER_ALIASES.get(explicit)
     if renamed is None:
         return explicit
@@ -2833,7 +2832,7 @@ def worker(
                         typer.echo(
                             f"--engines {engines_opt} matches none of this worker's engines "
                             f"({available}); a local engine joins them only with its switch "
-                            "on -- gptossloop unless VIBEY_FEATURE_GPTOSSLOOP=0, qwenloop "
+                            "on -- gptossloop with VIBEY_FEATURE_GPTOSSLOOP=1, qwenloop "
                             "with VIBEY_FEATURE_QWENLOOP=1, claudeloop-local with "
                             "VIBEY_FEATURE_CLAUDELOOP_LOCAL=1, or the same keys under "
                             "[features] in the project's config when that environment "

@@ -136,6 +136,14 @@ def run(
         "--wind-down-at",
         help="Wind down at this deadline (ISO8601 timestamp or +duration like +2h, +90m)",
     ),
+    allow_api_key: bool = typer.Option(
+        False,
+        "--allow-api-key",
+        help=(
+            "Let Claude Code use ANTHROPIC_API_KEY or ANTHROPIC_AUTH_TOKEN from the environment. "
+            "Off by default: the run uses your subscription, and an API key would bill API tokens"
+        ),
+    ),
     capabilities: Path | None = typer.Option(
         None,
         "--capabilities",
@@ -183,6 +191,7 @@ def run(
         max_buffer_size=max_buffer_size,
         wind_down_at_spec=wind_down_at_spec,
         capabilities=capabilities,
+        allow_api_key=allow_api_key,
     )
 
 
@@ -221,6 +230,7 @@ async def _run(
     max_buffer_size: int | None,
     wind_down_at_spec: str | None,
     capabilities: Path | None = None,
+    allow_api_key: bool = False,
 ) -> None:
     cwd = cwd_dir.resolve() if cwd_dir is not None else Path.cwd()
     wind_down_at: datetime | None = None
@@ -305,6 +315,7 @@ async def _run(
             append_system_prompt=combined_append,
             wind_down_at=wind_down_at,
             capabilities=capabilities,
+            allow_api_key=allow_api_key,
         )
     except CapabilitySnapshotRefused as exc:
         typer.echo(f"{exc}", err=True)

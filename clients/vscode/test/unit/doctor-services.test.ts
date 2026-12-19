@@ -23,6 +23,12 @@ import { RandomIds, SystemClock, TaskNaming } from '../../src/core/support';
 import { FakeClock, FakeHttp, FakeProcessRunner, SequentialIds, durable, fixture, json, scratch } from './helpers';
 
 const CATALOGUE = new CatalogueParser().parse(JSON.parse(fixture('vibey-loops.json')));
+// The fixture has gptossloop switched off; the runs below execute it, so they read the fixture with its switch on.
+const GPTOSSLOOP_ON = (() => {
+  const doc = JSON.parse(fixture('vibey-loops.json'));
+  for (const loop of doc.loops) for (const engine of loop.engines) if (engine.engine_id === 'gptossloop') engine.enabled = true;
+  return JSON.stringify(doc);
+})();
 const engineOf = (id: string): CatalogueEngine => CATALOGUE.loops.flatMap((loop) => loop.engines).find((engine) => engine.engine_id === id) as CatalogueEngine;
 const ROOT = 'http://127.0.0.1:11434';
 
@@ -113,13 +119,13 @@ describe('Doctor', () => {
     expect(detail.vibey).toBe('vibey 3.0.0 at /opt/bin/vibey (from PATH)');
     expect(detail['vibey-skills']).toBe('vibey-skills 1.2.0 at /opt/bin/vibey-skills (from PATH)');
     expect(detail['vibey commands']).toBe('vibey has projects, gates, loops, budget');
-    expect(detail.loops).toBe('vibey loops: sovereignloop (gptossloop); paidloop (claudeloop, codexloop)');
+    expect(detail.loops).toBe('vibey loops: paidloop (claudeloop, codexloop); sovereignloop (none switched on)');
     expect(detail.Ollama).toBe(`Ollama 0.12.3 at ${ROOT} (from the default)`);
     expect(detail.model).toBe('gpt-oss:20b is downloaded (/v1/models; from the default)');
     expect(detail['context window']).toBe('gpt-oss:20b is loaded with 32,768 tokens; tasks plan for 32,768');
     expect(detail['model abilities']).toBe('completion, tools, thinking; no vision, so no image menu');
     expect(detail.environment).toBe('2 variable(s) never reach a model: PGPASSWORD, VIBEY_PG_URL');
-    expect(detail['paid loop']).toBe('Not declared: everything runs on your own computer (sovereignloop).');
+    expect(detail['paid loop']).toBe('Not declared: paidloop is the default loop, so it runs without a declaration; a paid loop that is not the default still needs one.');
     expect(Doctor.failed(checks)).toBe(false);
     expect(Doctor.render(checks.slice(0, 2))).toBe(`[ok  ] storm home: ${checks[0]?.detail}\n[ok  ] git: git version 2.47.0 at /opt/bin/git (from PATH)`);
   });
@@ -218,7 +224,7 @@ describe('Doctor', () => {
   it('lists a loop with every engine switched off as such', async () => {
     const off: Catalogue = { ...CATALOGUE, loops: CATALOGUE.loops.map((loop) => ({ ...loop, engines: loop.engines.map((engine) => ({ ...engine, enabled: false })) })) };
     const checks = await doctor({ catalogue: async () => off }, undefined, versions()).run();
-    expect(checks.find((check) => check.name === 'loops')?.detail).toBe('vibey loops: sovereignloop (none switched on); paidloop (none switched on)');
+    expect(checks.find((check) => check.name === 'loops')?.detail).toBe('vibey loops: paidloop (none switched on); sovereignloop (none switched on)');
   });
 });
 
@@ -379,7 +385,7 @@ describe('CoreServices', () => {
     const { core, processes, http, bin, home } = build();
     const repository = path.join(home, 'repo');
     processes
-      .on(['loops', '--json'], { stdout: fixture('vibey-loops.json') })
+      .on(['loops', '--json'], { stdout: GPTOSSLOOP_ON })
       .on(['rev-parse', '--show-toplevel'], { stdout: `${repository}\n` })
       .on(['rev-parse', '--verify'], { stdout: `${'a'.repeat(40)}\n` });
     processes.onSpawn = (child) => child.exit({ code: 75, signal: null });
@@ -425,7 +431,7 @@ describe('CoreServices', () => {
       const folder = path.join(built.home, 'tasks');
       fs.mkdirSync(folder);
       fs.writeFileSync(path.join(folder, '01.md'), 'one');
-      built.processes.on(['loops', '--json'], { stdout: fixture('vibey-loops.json') });
+      built.processes.on(['loops', '--json'], { stdout: GPTOSSLOOP_ON });
       built.processes.onSpawn = (child) => child.exit({ code: 75, signal: null });
       return built.core.batch().run({
         directory: folder,
@@ -449,7 +455,8 @@ describe('CoreServices', () => {
       ).halted,
     ).toBe('gpt-oss:20b is not downloaded; run: ollama pull gpt-oss:20b');
     expect((await batch(({ http }) => ollama(http))).halted).toBe('the run was stopped');
-    expect((await batch(() => undefined, { loop: 'paidloop' })).halted).toMatch(/^an infrastructure error, not a task failure: paidloop is declared-only/);
+    // paidloop is the default, so it is not declared-only: it runs without a declaration.
+    expect((await batch(() => undefined, { loop: 'paidloop' })).halted).not.toMatch(/declared-only/);
   });
 
   it('checks the setup with the same settings and paths', async () => {

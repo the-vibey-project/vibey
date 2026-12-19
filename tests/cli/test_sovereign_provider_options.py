@@ -24,7 +24,7 @@ from vibey.application.build_kickoff import enqueue_build_decompose
 from vibey.application.dto import EnqueueRequest, PreflightResult
 from vibey.application.project_kickoff import enqueue_design_interview
 from vibey.bootstrap import build_app, database_url
-from vibey.cli.main import app
+from vibey.cli.main import _resolve_provider, app
 from vibey.domain.job import idempotency_key
 from vibey.domain.phase import Phase
 from vibey.domain.sovereign_model import DEFAULT_SOVEREIGN_TAG
@@ -330,23 +330,14 @@ def test_research_without_evidence_parks_a_research_evidence_gate(tmp_path: Path
     assert json.loads(recorded["payload"])["source"] == "https://example.test/greeters"
 
 
-@pytest.mark.usefixtures("_sovereign_env")
-def test_work_is_sovereign_by_default_once_a_local_engine_is_on(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+def test_work_defaults_to_claudeloop_once_a_local_engine_is_on(
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """#115 B5 (ADR-0038): with a local engine switched on and no --provider, `vibey
-    work` runs DESIGN on the sovereign provider -- visible here as the research floor's
-    park, which only the sovereign provider raises -- instead of the scripted fake."""
+    """With a local engine switched on and no --provider, DESIGN still runs on the Claude
+    Code CLI: the default is claudeloop, and a local engine never changes the default."""
     monkeypatch.setenv("VIBEY_FEATURE_CLAUDELOOP_LOCAL", "1")
-    project_id = asyncio.run(_seed_research(tmp_path))
 
-    res = runner.invoke(app, ["work", str(project_id)])
-
-    assert res.exit_code == 0, res.output
-    (job,) = asyncio.run(_rows("SELECT state FROM job WHERE project_id = $1", project_id))
-    assert job["state"] == "awaiting_human"
-    (gate,) = asyncio.run(_rows("SELECT kind FROM human_gate WHERE project_id = $1", project_id))
-    assert gate["kind"] == "research_evidence"
+    assert _resolve_provider(None) == "claudeloop"
 
 
 @pytest.mark.usefixtures("_sovereign_env")
@@ -448,20 +439,9 @@ def test_both_commands_document_the_model_option() -> None:
         assert "VIBEY_OLLAMA_MODEL" in res.output
 
 
-@pytest.mark.usefixtures("_sovereign_env")
-def test_work_is_sovereign_by_default_with_no_local_switch(tmp_path: Path) -> None:
-    """#322 (sub-doctrine 8.b): the sovereign pair is always on, so with no --provider and
-    no local engine switched on, `vibey work` still runs DESIGN on the sovereign provider --
-    visible as the research floor's park, which only the sovereign provider raises."""
-    project_id = asyncio.run(_seed_research(tmp_path))
-
-    res = runner.invoke(app, ["work", str(project_id)])
-
-    assert res.exit_code == 0, res.output
-    (job,) = asyncio.run(_rows("SELECT state FROM job WHERE project_id = $1", project_id))
-    assert job["state"] == "awaiting_human"
-    (gate,) = asyncio.run(_rows("SELECT kind FROM human_gate WHERE project_id = $1", project_id))
-    assert gate["kind"] == "research_evidence"
+def test_work_defaults_to_claudeloop_with_no_local_switch() -> None:
+    """The default provider is the Claude Code CLI; no local engine needs to be on."""
+    assert _resolve_provider(None) == "claudeloop"
 
 
 def test_the_unknown_provider_message_names_every_provider() -> None:

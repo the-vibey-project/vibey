@@ -167,15 +167,15 @@ test_loops_golden(void)
     g_assert_true(g_file_get_contents(KR_LOOPS_GOLDEN, &text, &length, &error));
     g_autoptr(KrLoops) loops = kr_loops_parse(text, (gssize) length, &error);
     g_assert_no_error(error);
-    g_assert_cmpstr(loops->default_loop, ==, "sovereignloop");
+    g_assert_cmpstr(loops->default_loop, ==, "paidloop");
     g_assert_true(g_strv_contains((const char *const *) loops->efforts, "ULTRA"));
     g_assert_cmpuint(loops->loops->len, >=, 2);
     const KrLoop *first = g_ptr_array_index(loops->loops, 0);
-    g_assert_cmpstr(first->loop, ==, "sovereignloop");
-    g_assert_cmpstr(first->tier, ==, "local");
+    g_assert_cmpstr(first->loop, ==, "paidloop");
+    g_assert_cmpstr(first->tier, ==, "paid");
     g_assert_true(first->is_default);
     g_assert_false(first->declared_only);
-    g_assert_true(g_strv_contains((const char *const *) first->engine_ids, "gptossloop"));
+    g_assert_true(g_strv_contains((const char *const *) first->engine_ids, "claudeloop"));
 }
 
 static void

@@ -2058,7 +2058,7 @@ def test_worker_sweeps_claudeloop_local_when_its_feature_is_on(
         res = runner.invoke(app, ["worker", "--once", "--engines", "claudeloop-local"])
     assert res.exit_code == 0, res.output
     assert "no recorded conformance for claudeloop-local" in res.output
-    assert "provider=gptossloop" in res.output
+    assert "provider=claudeloop" in res.output
 
 
 @pytest.mark.usefixtures("_fast_engine_preflight")
@@ -2084,7 +2084,7 @@ def test_worker_defaults_to_the_sovereign_providers_from_the_project_config(
         mock_notifier_cls.return_value = AsyncMock()
         res = runner.invoke(app, ["worker", "--once"])
     assert res.exit_code == 0, res.output
-    assert "provider=gptossloop" in res.output
+    assert "provider=claudeloop" in res.output
 
 
 @pytest.mark.usefixtures("_fast_engine_preflight")
@@ -2127,7 +2127,7 @@ def test_with_no_local_engine_the_default_provider_is_gptossloop(
         res = runner.invoke(app, ["worker", "--once"])
     # #322 (sub-doctrine 8.b): the sovereign pair is always on, so no switch is needed.
     assert res.exit_code == 0, res.output
-    assert "provider=gptossloop" in res.output
+    assert "provider=claudeloop" in res.output
 
 
 @pytest.mark.usefixtures("_fast_engine_preflight")

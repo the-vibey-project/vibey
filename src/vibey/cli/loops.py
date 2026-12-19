@@ -60,7 +60,7 @@ class LoopsPresenter:
 
     def _loop_lines(self, view: LoopView, report: LoopsReport) -> list[str]:
         standing = (
-            "the default loop by canon 8.b; a local engine runs only while its switch is on"
+            "the default loop: the Claude Code CLI; a local engine runs only while its switch is on"
             if view.default
             else "declared only by canon 8.b; the selector does not read a paid declaration "
             "yet, and picks a paid engine whenever no local engine is eligible"
@@ -94,7 +94,7 @@ class LoopsPresenter:
             name = engine.descriptor.engine_id.value
             if engine.switch is not None and engine.on_by_default:
                 lines.append(
-                    f"  {name} is on unless switched off by {engine.switch}=0, or by its key "
+                    f"  {name} is off unless switched on by {engine.switch}=1, or by its key "
                     "under [features] in vibey.toml"
                 )
             elif engine.switch is not None:

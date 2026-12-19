@@ -54,6 +54,10 @@ _MODEL_TIERS = ("model_low", "model_medium", "model_high")
 _LOCAL_MODEL_FIELDS = (*_MODEL_TIERS, "small_fast_model", "subagent_model")
 
 
+# Blanked on the subscription-first path (ADR-0107): an empty value overrides an inherited key.
+SUBSCRIPTION_FIRST_BLANKS: dict[str, str] = {"ANTHROPIC_API_KEY": "", "ANTHROPIC_AUTH_TOKEN": ""}
+
+
 @dataclass(frozen=True, slots=True)
 class BackendIdentity:
     """Where a run's transcript lives, recorded in run meta so a session is never
@@ -366,9 +370,14 @@ class BackendProfile:
         env.update(dict(self.extra_env))
         return env
 
-    def runtime(self, *, auth_token: str) -> BackendRuntime:
+    def runtime(self, *, auth_token: str, subscription_first: bool = False) -> BackendRuntime:
+        env = self.env_overlay(auth_token=auth_token)
+        if subscription_first and not self.is_local:
+            # The subscription is the default credential: an API key inherited from the shell would
+            # make Claude Code bill API tokens instead. Blanked first, so the profile's own overlay wins.
+            env = {**SUBSCRIPTION_FIRST_BLANKS, **env}
         return BackendRuntime(
-            env=tuple(self.env_overlay(auth_token=auth_token).items()),
+            env=tuple(env.items()),
             cli_path=self.cli_path.strip() or None,
             pass_effort=self.effective_pass_effort,
             cost_mode=self.effective_cost_mode,

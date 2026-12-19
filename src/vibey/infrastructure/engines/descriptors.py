@@ -567,8 +567,8 @@ DEFAULT_DESCRIPTORS: tuple[EngineDescriptor, ...] = (
     CLAUDELOOP,
     CODEXLOOP,
 )
-# The local engines, each behind its own feature switch (ADR-0015, ADR-0038): gptossloop
-# on unless switched off, the others opt-in (ADR-0064).
+# The local engines, each behind its own feature switch (ADR-0015, ADR-0038): all opt-in
+# (ADR-0064); the default engine is claudeloop.
 LOCAL_DESCRIPTORS: tuple[EngineDescriptor, ...] = (GPTOSSLOOP, QWENLOOP, CLAUDELOOP_LOCAL)
 ALL_DESCRIPTORS: tuple[EngineDescriptor, ...] = (*DEFAULT_DESCRIPTORS, *LOCAL_DESCRIPTORS)
 

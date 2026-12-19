@@ -124,8 +124,12 @@ class BackendEnvironmentResolver:
     """Resolves a profile against the process environment: the token a local
     profile sends, and the identity recorded for resume safety."""
 
-    def __init__(self, environ: Mapping[str, str] | None = None) -> None:
+    def __init__(
+        self, environ: Mapping[str, str] | None = None, *, allow_api_key: bool = False
+    ) -> None:
         self._environ: Mapping[str, str] = os.environ if environ is None else environ
+        # The paid API key is used only when the operator asks for it (--allow-api-key).
+        self._allow_api_key = allow_api_key
 
     def auth_token(self, profile: BackendProfileInterface) -> str:
         if not profile.is_local:
@@ -147,7 +151,10 @@ class BackendEnvironmentResolver:
             return None
 
     def runtime(self, profile: BackendProfileInterface) -> BackendRuntimeInterface:
-        return profile.runtime(auth_token=self.auth_token(profile))
+        subscription_first = not self._allow_api_key and self.identity(profile).kind == "anthropic"
+        return profile.runtime(
+            auth_token=self.auth_token(profile), subscription_first=subscription_first
+        )
 
     def identity(self, profile: BackendProfileInterface) -> BackendIdentityInterface:
         return profile.identity(ambient_base_url=self._environ.get("ANTHROPIC_BASE_URL", ""))

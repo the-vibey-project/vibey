@@ -73,7 +73,7 @@ def test_architecture_doc_example_parses_every_field() -> None:
     assert config.budget.max_dollars_total == 250.0
     assert config.budget.max_turns_per_item == 60
 
-    assert config.engines.enabled == ("claudeloop", "codexloop", "gptossloop")
+    assert config.engines.enabled == ("claudeloop", "codexloop")
     assert config.engines.weights == {"claudeloop": 3, "codexloop": 2}
 
     assert config.phases.design.effort == "high"
@@ -100,12 +100,12 @@ def test_minimal_config_applies_defaults() -> None:
     assert config.project.name == "tiny"
     assert config.project.max_cycles == 10
     assert config.isolation.level == "worktree"
-    assert config.engines.enabled == ("gptossloop",)
+    assert config.engines.enabled == ("claudeloop",)
     assert config.phases.design.effort == "high"
     assert config.phases.build.effort == "low"
     assert config.phases.review.effort == "high"
     assert config.deploy.enabled is False
-    assert config.features.gptossloop is True
+    assert config.features.gptossloop is False
     assert config.features.qwenloop is False
     assert config.qwenloop.backend == "auto"
     assert config.notifications.enabled is False
@@ -182,35 +182,37 @@ def test_qwenloop_feature_auto_includes_standby() -> None:
     assert config.qwenloop.backend == "llama.cpp"
 
 
-def test_gptossloop_request_is_always_allowed() -> None:
+def test_gptossloop_request_needs_its_feature() -> None:
+    """The local sovereign runner is off by default: a request for it needs its switch."""
+    with pytest.raises(ConfigError, match="features.gptossloop"):
+        load_config_from_string('[project]\nname = "x"\n\n[engines]\nenabled = ["gptossloop"]\n')
     config = load_config_from_string(
-        '[project]\nname = "x"\n\n[engines]\nenabled = ["gptossloop"]\n'
+        '[project]\nname = "x"\n\n[features]\ngptossloop = true\n\n'
+        '[engines]\nenabled = ["gptossloop"]\n'
     )
     assert config.engines.enabled == ("gptossloop",)
 
 
 def test_qwenloop_request_requires_its_feature_and_says_what_it_became() -> None:
     """ADR-0064: qwenloop is the opt-in Qwen engine now, and the gpt-oss one is gptossloop."""
-    with pytest.raises(ConfigError, match="features.qwenloop.*gptossloop, on by default"):
+    with pytest.raises(ConfigError, match="features.qwenloop.*gptossloop"):
         load_config_from_string('[project]\nname = "x"\n\n[engines]\nenabled = ["qwenloop"]\n')
     config = load_config_from_string(
         '[project]\nname = "x"\n\n[features]\nqwenloop = true\n\n'
         '[engines]\nenabled = ["qwenloop"]\n'
     )
-    assert config.engines.enabled == ("qwenloop", "gptossloop")
+    assert config.engines.enabled == ("qwenloop",)
 
 
-def test_gptossloop_is_switched_off_only_by_its_feature() -> None:
-    """The sovereign default leaves the pool only by the declaration its switch is for; a
-    request for it while it is switched off is refused like any local engine's."""
-    off = load_config_from_string('[project]\nname = "x"\n\n[features]\ngptossloop = false\n')
-    assert off.engines.enabled == ()
-    assert not off.features.enables("gptossloop")
-    with pytest.raises(ConfigError, match="features.gptossloop"):
-        load_config_from_string(
-            '[project]\nname = "x"\n\n[features]\ngptossloop = false\n\n'
-            '[engines]\nenabled = ["gptossloop"]\n'
-        )
+def test_gptossloop_is_off_until_its_feature_switches_it_on() -> None:
+    """Off by default: the pool is the Claude Code CLI, and gptossloop joins only when its
+    switch is declared on."""
+    default = load_config_from_string('[project]\nname = "x"\n')
+    assert default.engines.enabled == ("claudeloop",)
+    assert not default.features.enables("gptossloop")
+    on = load_config_from_string('[project]\nname = "x"\n\n[features]\ngptossloop = true\n')
+    assert on.features.enables("gptossloop")
+    assert on.engines.enabled == ("claudeloop", "gptossloop")
 
 
 def test_invalid_qwenloop_config_is_rejected() -> None:
@@ -351,7 +353,7 @@ def test_both_local_features_join_the_pool_in_order() -> None:
         '[project]\nname = "x"\n\n[features]\nqwenloop = true\nclaudeloop_local = true\n'
     )
 
-    assert config.engines.enabled == ("gptossloop", "qwenloop", "claudeloop-local")
+    assert config.engines.enabled == ("claudeloop", "qwenloop", "claudeloop-local")
 
 
 def test_claudeloop_local_request_requires_its_feature() -> None:
@@ -371,7 +373,7 @@ def test_an_explicit_pool_is_kept_as_written() -> None:
         '[engines]\nenabled = ["claudeloop-local"]\n'
     )
 
-    assert config.engines.enabled == ("claudeloop-local", "gptossloop")
+    assert config.engines.enabled == ("claudeloop-local",)
 
 
 @pytest.mark.parametrize(
@@ -715,3 +717,22 @@ def test_a_malformed_design_research_table_is_refused_at_load(fragment: str, mat
     nor silently into the default."""
     with pytest.raises(ConfigError, match=match):
         load_config_from_string(f'{fragment}\n[project]\nname = "demo"\n')
+
+
+def test_a_local_engine_on_by_default_joins_the_pool_unless_its_switch_is_off(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The mechanism for a local engine that ships on: it joins the pool when its switch is on,
+    and an explicit pool that already names it keeps it once. Nothing ships on today."""
+    import vibey.domain.config as config_module
+
+    monkeypatch.setattr(config_module, "LOCAL_ENGINES_ON_BY_DEFAULT", frozenset({"gptossloop"}))
+    head = '[project]\nname = "x"\n\n'
+    joined = load_config_from_string(head + "[features]\ngptossloop = true\n")
+    assert joined.engines.enabled == ("claudeloop", "gptossloop")
+    kept = load_config_from_string(
+        head + '[features]\ngptossloop = true\n\n[engines]\nenabled = ["gptossloop"]\n'
+    )
+    assert kept.engines.enabled == ("gptossloop",)
+    off = load_config_from_string(head + "[features]\ngptossloop = false\n")
+    assert off.engines.enabled == ("claudeloop",)

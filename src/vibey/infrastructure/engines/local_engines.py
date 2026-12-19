@@ -10,8 +10,8 @@ not see the engine the worker was running).
 
 - `LocalEngineSettings` answers from the environment first, then the project's
   config: `VIBEY_FEATURE_<KEY>` whenever it is set at all, else `[features] <key>`,
-  else the engine's own default -- on for gptossloop, the sovereign default, and off
-  for every other local engine (ADR-0064).
+  else the engine's own default -- off for every local engine (ADR-0064); the default
+  engine is claudeloop.
 - `LocalEndpointEnvironment` turns the one operator setting, `VIBEY_OLLAMA_URL`, into
   the variables each local engine's own process reads.
 """
@@ -127,7 +127,7 @@ LOCAL_ENGINE_SWITCHES: tuple[LocalEngineSwitch, ...] = tuple(
 QWENLOOP_SWITCH_NOTICE = (
     "qwenloop is switched on, and since ADR-0064 it runs a Qwen model (qwen3:14b unless "
     "QWENLOOP_MODEL names another). The gpt-oss engine qwenloop used to be is gptossloop, "
-    "on by default: drop VIBEY_FEATURE_QWENLOOP / [features] qwenloop unless you want "
+    "switched on by its own feature: drop VIBEY_FEATURE_QWENLOOP / [features] qwenloop unless you want "
     "Qwen as well."
 )
 

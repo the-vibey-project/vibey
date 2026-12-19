@@ -72,7 +72,7 @@ export class Doctor implements DoctorInterface {
     checks.push(
       this.deps.paidDeclared()
         ? Doctor.check('paid loop', 'info', 'Declared: paid engines may run when you choose paidloop, within your budgets.')
-        : Doctor.check('paid loop', 'info', 'Not declared: everything runs on your own computer (sovereignloop).'),
+        : Doctor.check('paid loop', 'info', 'Not declared: paidloop is the default loop, so it runs without a declaration; a paid loop that is not the default still needs one.'),
     );
     return checks;
   }
