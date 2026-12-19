@@ -3845,3 +3845,19 @@ def test_a_paper_gate_is_read_from_the_config_and_must_be_one_line(tmp_path: Pat
     assert load_config(tmp_path).documentation.paper_gate == ""
     with pytest.raises(ValueError, match="paper_gate must be one line"):
         DocumentationConfig(paper_gate="one\ntwo")
+
+
+def test_this_repositorys_paid_review_never_queues_behind_the_cpu_sovereign_lane():
+    """The paid reviewer is declared `needs: review-sovereign`, so while that CPU lane runs
+    (it has timed out at ~9420 s) the paid verdict that would decide the gate waits behind it.
+    The repository declares the lane off and the paid review on, which renders the lane's
+    condition `false` -- it is skipped before scheduling -- and leaves the review running at
+    once under its `always()` guard. Re-enable the lane only with a bound on its runtime."""
+    root = Path(__file__).resolve().parents[4]
+    cfg = load_config(root)
+    assert cfg.pr_automation.paid_review is True
+    assert cfg.pr_automation.fallback.enabled is False
+    template = next(p for p in WORKFLOW_TEMPLATES if p.name == "pr-review.yml")
+    parsed = yaml.safe_load(render_workflow(template, cfg))
+    assert parsed["jobs"]["review-sovereign"]["if"].lstrip().startswith("false &&")
+    assert "always()" in parsed["jobs"]["review"]["if"]

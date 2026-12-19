@@ -247,7 +247,7 @@ jobs:
         id: lane
         env:
           PAID_REVIEW: true
-          ENABLED: true
+          ENABLED: false
           TRUSTED_ONLY: true
           PR_AF_DEFAULT: true
           READY: ${{ steps.sovereign.outputs.ready }}
@@ -421,7 +421,7 @@ jobs:
     # With no paid review declared the lane answers the WHOLE review, and only for a head in
     # this repository whatever `trusted_only` says -- repeated here for the same reason.
     if: >-
-      true &&
+      false &&
       needs.evaluate.outputs.sovereign_lane == 'true' &&
       (needs.evaluate.outputs.state == 'ready' ||
        needs.evaluate.outputs.state == 'review') &&
