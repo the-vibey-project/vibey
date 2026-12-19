@@ -403,20 +403,109 @@ jobs:
       - name: Install the TypeScript compiler
         run: npm ci
 
+      # THE TEST TIERS (docs/plans/test-tiers.md, ADR-0023 amended 2026-12-19). `gates` always
+      # runs and always reports, so its name stays a valid required check; what narrows is the
+      # work behind it, and only for a pull request into develop:
+      #
+      #   T2  a pull request into develop whose change the affected-tests selection can narrow runs
+      #       the selected tests and the diff-coverage gate (every changed line and branch covered),
+      #       not the whole suite and the four layer floors;
+      #   T3  everything else runs the full suite and the four 100% floors: a push to develop or
+      #       main, the merge queue, the nightly, a dispatch, a pull request into main, and a pull
+      #       request whose selection answers FULL (a doubt is never a narrowing: a changed
+      #       pyproject, workflow, conftest, migration, lock file, or any file the map has never
+      #       seen). The full run on develop also builds the map the next pull request reads.
+      #
+      # Fail safe by construction: the T2 steps run only when `narrow` is exactly 'true', and the
+      # T3 steps run whenever it is anything else, including absent (a failed or skipped select).
+      - name: Decide the test tier
+        id: tier
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ "$EVENT_NAME" = "pull_request" ] && [ "$BASE_REF" = "develop" ]; then
+            echo "t2=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "t2=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      # The map is a cache of the last full run on develop (saved below). Its key never matches, so
+      # the newest `test-impact-` entry of the default branch is the one restored; with none, the
+      # selection is FULL and this job runs everything.
+      - name: Restore the affected-tests map
+        if: steps.tier.outputs.t2 == 'true'
+        uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+        with:
+          path: .vibey/test-impact.json
+          key: test-impact-never-an-exact-match
+          restore-keys: |
+            test-impact-
+
+      - name: Select the affected tests (T2)
+        id: select
+        if: steps.tier.outputs.t2 == 'true'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set +e
+          uv run vibey-gh test-impact select --base "$BASE_SHA" --json > "$RUNNER_TEMP/select.json" 2> "$RUNNER_TEMP/select.err"
+          cat "$RUNNER_TEMP/select.err"
+          full="$(python3 -c "import json,sys; print(str(json.load(open(sys.argv[1]))['full']).lower())" "$RUNNER_TEMP/select.json" 2>/dev/null)"
+          # Anything but a readable 'false' is a doubt, and a doubt is the full tier.
+          if [ "$full" = "false" ]; then echo "narrow=true" >> "$GITHUB_OUTPUT"; else echo "narrow=false" >> "$GITHUB_OUTPUT"; fi
+          {
+            echo "### Test tier"
+            echo
+            if [ "$full" = "false" ]; then echo "T2: the affected tests and the diff-coverage gate."; else echo "T3: the full suite and the four 100% floors."; fi
+            echo
+            echo '```'
+            cat "$RUNNER_TEMP/select.err"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Affected tests and diff coverage (T2)
+        if: steps.select.outputs.narrow == 'true'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: uv run vibey-gh cover-changed --base "$BASE_SHA" --run-selection
+
+      # A push to develop or the nightly records which test executed each line (`--cov-context=test`),
+      # so the run that proves the floors also feeds the map; the floors read the same data.
       - name: Run test suite with coverage
-        run: uv run pytest -q -p no:cacheprovider --cov=vibey --cov-branch --cov-report=
+        if: steps.select.outputs.narrow != 'true'
+        env:
+          COVERAGE_CONTEXT: ${{ (github.event_name == 'push' || github.event_name == 'schedule') && '--cov-context=test' || '' }}
+        run: uv run pytest -q -p no:cacheprovider --cov=vibey --cov-branch --cov-report= $COVERAGE_CONTEXT
 
       - name: Gate 4a - pytest domain layer (100% coverage)
+        if: steps.select.outputs.narrow != 'true'
         run: uv run coverage report --include='src/vibey/domain/*' --fail-under=100
 
       - name: Gate 4b - pytest application layer (100% coverage)
+        if: steps.select.outputs.narrow != 'true'
         run: uv run coverage report --include='src/vibey/application/*' --fail-under=100
 
       - name: Gate 4c - pytest infrastructure layer (100% coverage)
+        if: steps.select.outputs.narrow != 'true'
         run: uv run coverage report --include='src/vibey/infrastructure/*' --fail-under=100
 
       - name: Gate 4d - pytest CLI layer (100% coverage)
+        if: steps.select.outputs.narrow != 'true'
         run: uv run coverage report --include='src/vibey/cli/*' --fail-under=100
+
+      # The map of what the full run just proved, for the next pull request's T2. Develop's own
+      # push and the nightly only: a pull request's run is never the source of a map.
+      - name: Write the affected-tests map
+        if: ${{ (github.event_name == 'push' || github.event_name == 'schedule') && github.ref == 'refs/heads/develop' }}
+        run: uv run vibey-gh test-impact build --from-data .coverage
+
+      - name: Keep the affected-tests map
+        if: ${{ (github.event_name == 'push' || github.event_name == 'schedule') && github.ref == 'refs/heads/develop' }}
+        uses: actions/cache/save@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+        with:
+          path: .vibey/test-impact.json
+          key: test-impact-${{ github.sha }}
 
       - name: Gate 6 - bandit
         run: uv run bandit -q -r src/vibey

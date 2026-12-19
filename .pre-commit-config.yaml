@@ -8,13 +8,6 @@ repos:
 
   - repo: local
     hooks:
-      - id: mypy
-        name: mypy --strict
-        entry: uv run --extra dev mypy --strict src/vibey
-        language: system
-        pass_filenames: false
-        stages: [pre-push]
-
       - id: secret-scan
         # The credential-shaped-text scan CI runs as "Gate 0 - secret scan": the family's one
         # catalogue of credential shapes (vibey-runners-common) over the files being committed,
@@ -24,54 +17,28 @@ repos:
         language: system
         stages: [pre-commit]
 
-      - id: static-gates
-        # The trees `[[tool.vibey.static_gates]]` declares besides src/vibey: measured at
-        # 4.2 s cold, so it runs at the same stage as the mypy hook above (CI: Gate 3b).
-        name: mypy --strict on the other declared trees
-        entry: uv run --extra dev python scripts/static_gates.py
-        language: system
-        pass_filenames: false
-        stages: [pre-push]
-
-      - id: lint-imports
-        name: import-linter onion contract
-        entry: uv run --extra dev lint-imports
-        language: system
-        pass_filenames: false
-        stages: [pre-push]
-
-      - id: coverage-gates
-        # Runs the whole suite ONCE and gates the four layers on that run. `test-suite`
-        # used to run the same suite again beforehand without coverage: measured at 147s
-        # against 147s WITH coverage, so the instrumentation was free and the second run
-        # was pure duplication -- half the pre-push time, on every push of every branch,
-        # for a strictly smaller measurement (12.g).
+      - id: prepush-tier
+        # Tier T1 of docs/plans/test-tiers.md: a push runs what its own change can break, not
+        # the whole repository. scripts/prepush_tier.py (read its docstring) runs lint-imports,
+        # mypy --strict where Python changed, and `vibey-gh cover-changed --run-selection`: the
+        # tests the change can affect (the FULL suite for any doubt) with branch coverage, failing
+        # on any changed line or branch nothing covers. A push never passes having run nothing.
         #
-        # It was kept once so a plain test failure read as itself rather than as a
-        # coverage failure. That reason survives in the name rather than in a second run:
-        # `&&` short-circuits, so a failing test still prints FAILED and the coverage
-        # reports never run.
-        name: test suite, then per-layer 100% coverage gates
-        entry: bash -c 'uv run --extra dev pytest -q -p no:cacheprovider --cov=vibey --cov-branch --cov-report= && uv run --extra dev coverage report --include="src/vibey/domain/*" --fail-under=100 && uv run --extra dev coverage report --include="src/vibey/application/*" --fail-under=100 && uv run --extra dev coverage report --include="src/vibey/infrastructure/*" --fail-under=100 && uv run --extra dev coverage report --include="src/vibey/cli/*" --fail-under=100'
+        # Not here any more: the four whole-layer 100% floors, bandit and pip-audit. They are
+        # enforced by the `gates` job (the full suite on a push to develop or main, the nightly and
+        # a dispatch; the selected tests plus diff-coverage on a pull request into develop, widened
+        # to the full suite for any doubt). ADR-0023, amended 2026-12-19.
+        #
+        # VIBEY_PREPUSH_FULL=1 forces the old full pre-push locally: the whole suite, the four
+        # floors, bandit and pip-audit.
+        #
+        # `always_run`: the framework skips a pre-push hook it thinks has no files, and a push that
+        # ran nothing is the failure this hook exists to prevent.
+        name: pre-push tier (affected tests, changed-line coverage, import-linter, mypy)
+        entry: python3 scripts/prepush_tier.py
         language: system
         pass_filenames: false
-        stages: [pre-push]
-
-      - id: bandit
-        name: bandit
-        entry: uv run --extra dev bandit -q -r src/vibey
-        language: system
-        pass_filenames: false
-        stages: [pre-push]
-
-      - id: pip-audit
-        name: pip-audit
-        # The checkout installs vibey-engine editable; auditing that local project
-        # makes pip-audit query PyPI for a package that may not exist yet (or may
-        # transiently return 503). Audit the resolved third-party environment instead.
-        entry: uv run --extra dev pip-audit --skip-editable
-        language: system
-        pass_filenames: false
+        always_run: true
         stages: [pre-push]
 
   - repo: https://github.com/compilerla/conventional-pre-commit

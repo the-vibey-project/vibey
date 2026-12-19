@@ -216,6 +216,12 @@ class CiAreas(CiAreasInterface):
             raise ValueError(f"{where} needs `paths`, a list of glob strings")
         return tuple((pattern, CiAreas._regex(pattern)) for pattern in paths)
 
+    @classmethod
+    def glob(cls, pattern: str) -> re.Pattern[str]:
+        """The anchored regular expression for one declared glob, so the other maps that
+        speak this glob dialect (`vibey-gh test-impact`) share one implementation."""
+        return cls._regex(pattern)
+
     @staticmethod
     def _regex(pattern: str) -> re.Pattern[str]:
         out: list[str] = []
