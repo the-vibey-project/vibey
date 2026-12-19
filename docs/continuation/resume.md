@@ -18,7 +18,7 @@ prompt to reach for when nobody remembers where things were.
 
 - **Mode when GitHub runs it weekly:** act — may open a draft pull request; never merges, approves, releases or deletes.
 - **What it is for:** Orient in the repository as it stands and continue delivery where it left off.
-- **Decision records:** 112, the newest 0112 — The forge-state ledger: sealed forge records in their own append-only table, written once per seal.
+- **Decision records:** 113, the newest 0113 — vibey's own operations consume each sovereign surface through its port, behind one shared consumer shape.
 - **Lanes it keeps usable:** [Merge train](https://github.com/the-vibey-project/vibey/actions/workflows/merge-train.yml), [PR evaluate](https://github.com/the-vibey-project/vibey/actions/workflows/pr-evaluate.yml), [PR review](https://github.com/the-vibey-project/vibey/actions/workflows/pr-review.yml), [Provenance](https://github.com/the-vibey-project/vibey/actions/workflows/provenance.yml), [Conventional Commits](https://github.com/the-vibey-project/vibey/actions/workflows/conventional-commits.yml), [Changelog](https://github.com/the-vibey-project/vibey/actions/workflows/changelog.yml), [Skip markers](https://github.com/the-vibey-project/vibey/actions/workflows/skip-markers.yml), [Automation bootstrap](https://github.com/the-vibey-project/vibey/actions/workflows/automation-bootstrap.yml).
 - **Agent skills it relies on:** `.claude/skills/vibey-architecture/SKILL.md`, `.claude/skills/vibey-domain-model/SKILL.md`, `.claude/skills/vibey-engine-adapters/SKILL.md`, `.claude/skills/vibey-testing/SKILL.md`, `.claude/skills/typesafe-ai/SKILL.md`.
 <!-- END GENERATED continuation:state -->
