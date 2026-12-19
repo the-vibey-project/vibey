@@ -42,7 +42,7 @@ describe('SettingsResolver', () => {
     expect(resolved.stateDir).toBe('/home/me/git/vibey-storm/.vibey-vscode');
     expect(resolved.modelLockPath).toBe('/home/me/git/vibey-storm/.ollama-lock');
     expect(resolved.maxTurns).toBeUndefined();
-    expect(resolved.loop).toBe('sovereignloop');
+    expect(resolved.loop).toBe('paidloop');
     expect(resolved.effort).toBe('auto');
     expect(resolved.baseEffort).toBe('LOW');
     expect(resolved.engine).toBe('auto');
@@ -77,7 +77,8 @@ describe('SettingsResolver', () => {
   it('reads loops, efforts and engines generously, and falls back on nonsense', () => {
     const resolver = new SettingsResolver({ HOME: home }, new MacStorage());
     expect(resolver.resolve({ loop: ' paidloop ' }).loop).toBe('paidloop');
-    expect(resolver.resolve({ loop: 'cheaploop' }).loop).toBe('sovereignloop');
+    expect(resolver.resolve({ loop: 'cheaploop' }).loop).toBe('paidloop');
+    expect(resolver.resolve({ loop: ' sovereignloop ' }).loop).toBe('sovereignloop');
     expect(resolver.resolve({}).theme).toBe('system');
     expect(resolver.resolve({ theme: ' Light ' }).theme).toBe('light');
     expect(resolver.resolve({ theme: 'DARK' }).theme).toBe('dark');

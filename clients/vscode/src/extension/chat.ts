@@ -68,7 +68,7 @@ export class VibeyChat implements VibeyChatInterface {
       return;
     }
     const services = this.controller.services;
-    if (services.settings.loop === 'paidloop' && !services.paidDeclared()) {
+    if (await services.loopNeedsDeclaration(services.settings.loop)) {
       say('paidloop is not declared, so nothing was started. Declare it with a cap first: @krypton /loop paid');
       return;
     }

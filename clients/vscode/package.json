@@ -729,15 +729,15 @@
         "vibey.loop": {
           "type": "string",
           "enum": [
-            "sovereignloop",
-            "paidloop"
+            "paidloop",
+            "sovereignloop"
           ],
           "enumDescriptions": [
-            "Your own computer: free, private, always available (the default, sub-doctrine 8.b).",
-            "Paid vendors: they bill their own accounts, so this needs a one-time declaration with a budget."
+            "The Claude Code CLI (claudeloop) by default; vendors bill their own accounts, within your budgets (the default, sub-doctrine 8.b, ADR-0107).",
+            "Your own computer: free and private, running gptossloop on a local model. Opt in by choosing it."
           ],
-          "default": "sovereignloop",
-          "markdownDescription": "Which loop runs tasks. `paidloop` works only after you declare it once (**Choose the loop**), with a daily or monthly dollar budget."
+          "default": "paidloop",
+          "markdownDescription": "Which loop runs tasks. `paidloop` is the default and needs no declaration; `sovereignloop` runs on your own computer. A paid loop that vibey does not list as the default still needs a one-time declaration (**Choose the loop**), with a daily or monthly dollar budget."
         },
         "vibey.effort": {
           "type": "string",

@@ -160,7 +160,7 @@ export class CommandActions implements CommandActionsInterface {
       return;
     }
     if (!(await this.paidReady())) {
-      invocation.say('paidloop is not declared, so nothing was started. Choose sovereignloop, or declare paidloop with a cap.');
+      invocation.say('paidloop is not declared, so nothing was started. Choose another loop, or declare it with a cap.');
       return;
     }
     const run = await this.controller.ask(task.trim());
@@ -481,8 +481,8 @@ export class CommandActions implements CommandActionsInterface {
     } else {
       const picked = await vscode.window.showQuickPick(
         [
-          { label: 'sovereignloop', description: 'default', detail: 'Everything runs on this computer: gptossloop on your local model.', loop: 'sovereignloop' as const },
-          { label: 'paidloop', description: 'declared only', detail: "Claude and other vendors' engines; they bill your own accounts, within your budgets.", loop: 'paidloop' as const },
+          { label: 'paidloop', description: 'default', detail: "Claude Code CLI and other vendors' engines; they bill your own accounts, within your budgets.", loop: 'paidloop' as const },
+          { label: 'sovereignloop', description: 'opt-in', detail: 'Everything runs on this computer: gptossloop on your local model.', loop: 'sovereignloop' as const },
         ],
         { title: 'Choose the loop' },
       );
@@ -491,7 +491,7 @@ export class CommandActions implements CommandActionsInterface {
     if (loop === undefined) {
       return;
     }
-    if (loop === 'paidloop' && !this.controller.services.paidDeclared() && !(await this.declarePaid())) {
+    if ((await this.controller.services.loopNeedsDeclaration(loop)) && !(await this.declarePaid())) {
       invocation.say('paidloop was not declared, so the loop stays as it was.');
       return;
     }
@@ -1389,10 +1389,10 @@ export class CommandActions implements CommandActionsInterface {
     await vscode.commands.executeCommand(`${view}.focus`);
   }
 
-  /** paidloop runs only once declared, with a cap or a twice-confirmed "no cap". */
+  /** A loop vibey lists as declared-only runs only once declared, with a cap or a twice-confirmed "no cap". */
   private async paidReady(): Promise<boolean> {
     const services = this.controller.services;
-    return services.settings.loop !== 'paidloop' || services.paidDeclared() || this.declarePaid();
+    return !(await services.loopNeedsDeclaration(services.settings.loop)) || this.declarePaid();
   }
 
   private async declarePaid(): Promise<boolean> {
