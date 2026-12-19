@@ -1,0 +1,1 @@
+ADR-0108 (proposed) records the operator's direction that a person uses vibey through their own agent over ACP and MCP (`vibey acp`, `vibey mcp`), and that the krypton desktop, VS Code and mobile clients are retired in later, separately reviewed changes. The inventory behind it is `docs/architecture/evidence/acp-primary-inventory-2026-12-18.md`. Nothing is removed by this change.

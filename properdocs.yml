@@ -222,4 +222,5 @@ nav:
           - "0105 — Where run inputs are stored: your state folder by default, or a SeaweedFS bucket you name": architecture/decisions/0105-run-input-store-backends.md
           - "0106 — Engine sessions search through the hub, each as a principal that holds only `web`": architecture/decisions/0106-engine-sessions-search-through-the-hub-as-a-web-only-principal.md
           - "0107 — The Claude Code CLI is the default engine; local engines are opt-in and gptossloop is the failover": architecture/decisions/0107-claude-code-cli-is-the-default-engine.md
+          - "0108 — ACP is the primary interface; the three krypton clients are retired": architecture/decisions/0108-acp-is-the-primary-interface.md
   - Research paper: paper.md
