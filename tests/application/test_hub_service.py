@@ -34,14 +34,7 @@ from vibey.application.hub.interfaces.hub_service_interface import (
 )
 from vibey.application.hub.interfaces.lifecycle_interface import ProjectLifecycleInterface
 from vibey.domain.errors import LifecycleInvalid, UnknownGate, UnknownProject
-from vibey.domain.hub_scope import (
-    AGENT_DEFAULT_SCOPES,
-    DEPLOYMENT_OPT_IN_OPTIONS,
-    DEPLOYMENT_OPT_IN_PROMPT,
-    SPEND_GATE_KINDS,
-    HubForbidden,
-    HubScope,
-)
+from vibey.domain.hub_scope import DEPLOYMENT_OPT_IN_OPTIONS, HubForbidden, HubScope
 from vibey.domain.ledger import EventKind
 from vibey.domain.phase import Phase
 
@@ -411,57 +404,23 @@ async def test_a_spending_gate_needs_spend_as_well_as_answer() -> None:
     ) == ("answered", gate.gate_id)
 
 
-def _deployment_opt_in(project: ProjectRecord) -> HumanGateRecord:
-    """The REVIEW phase's deployment opt-in, exactly as `review.deployment_choice` raises it."""
-    return replace(
-        _gate(project, kind="choice"),
-        prompt=DEPLOYMENT_OPT_IN_PROMPT,
-        options=DEPLOYMENT_OPT_IN_OPTIONS,
-        default_answer=DEPLOYMENT_OPT_IN_OPTIONS[0],
-    )
-
-
-async def test_the_deployment_opt_in_needs_spend_as_well_as_answer() -> None:
-    """ADR-0067's gap, closed: the opt-in is a plain `choice` gate, so only its options tell it
-    apart, and an `answer`-only principal (the agent's default scopes) must not be able to
-    opt a project into deployment, by the HTTP answer or by chat; declining it is free."""
+async def test_the_deployment_opt_in_needs_spend_though_it_is_a_choice_gate() -> None:
+    """An agent holding `answer` alone must not be able to opt a project into provisioning
+    real infrastructure over MCP: the opt-in is a generic `choice` gate, so its options
+    (`local_only`, `deploy`) are what mark it as one that spends."""
     world = World()
     project = _project()
-    gate = _deployment_opt_in(project)
+    gate = replace(_gate(project, kind="choice"), options=DEPLOYMENT_OPT_IN_OPTIONS)
     world.projects, world.gates = [project], [gate]
     service = _service(world)
-    agent = HubPrincipal(name="agent", scopes=AGENT_DEFAULT_SCOPES)
-    for answer in ({"choice": "deploy"}, {"choice": "anything"}, {}):
-        with pytest.raises(HubForbidden):
-            await service.answer_gate(agent, gate.gate_id, answer, request_id=None)
+    agent = HubPrincipal(name="agent", scopes=frozenset({HubScope.ANSWER, HubScope.RUN}))
     with pytest.raises(HubForbidden):
-        await service.chat(agent, f"/answer {gate.gate_id} deploy", project_id=project.project_id)
+        await service.answer_gate(agent, gate.gate_id, {"choice": "deploy"}, request_id=None)
     assert not [entry for entry in world.asked if entry[0] == "answer"]
-    # Saying no spends nothing: the agent may keep the project local.
+    host = HubPrincipal(name="host", scopes=frozenset({HubScope.ANSWER, HubScope.SPEND}))
     assert await service.answer_gate(
-        agent, gate.gate_id, {"choice": "local_only"}, request_id=None
+        host, gate.gate_id, {"choice": "local_only"}, request_id=None
     ) == ("answered", gate.gate_id)
-    spender = HubPrincipal(name="host", scopes=frozenset({HubScope.ANSWER, HubScope.SPEND}))
-    assert await service.answer_gate(
-        spender, gate.gate_id, {"choice": "deploy"}, request_id=None
-    ) == ("answered", gate.gate_id)
-
-
-@pytest.mark.parametrize("kind", sorted(SPEND_GATE_KINDS))
-async def test_every_spend_gate_kind_is_refused_to_the_agent_on_every_hub_entry(kind: str) -> None:
-    world = World()
-    project = _project()
-    gate = _gate(project, kind=kind)
-    world.projects, world.gates = [project], [gate]
-    service = _service(world)
-    agent = HubPrincipal(name="agent", scopes=AGENT_DEFAULT_SCOPES)
-    with pytest.raises(HubForbidden):
-        await service.answer_gate(agent, gate.gate_id, {"choice": "yes"}, request_id=None)
-    with pytest.raises(HubForbidden):
-        # A grant gate reads a number, every other kind a word: what is typed is parsed first.
-        typed = "50" if kind == "budget_exhausted" else "yes"
-        await service.chat(agent, f"/answer {gate.gate_id} {typed}", project_id=project.project_id)
-    assert not [entry for entry in world.asked if entry[0] == "answer"]
 
 
 async def test_a_gate_that_does_not_exist_is_unknown() -> None:

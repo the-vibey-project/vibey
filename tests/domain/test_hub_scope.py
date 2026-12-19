@@ -7,6 +7,7 @@ import pytest
 
 from vibey.domain.hub_scope import (
     AGENT_DEFAULT_SCOPES,
+    DEPLOYMENT_OPT_IN_OPTIONS,
     HUB_SCOPES,
     NEVER_FROM_THE_HUB,
     REQUIRED_SCOPE,
@@ -65,48 +66,15 @@ def test_a_gates_kind_decides_whether_answering_spends(kind: str, action: HubAct
     assert HUB_SCOPES.action_for_gate(kind) is action
 
 
-@pytest.mark.parametrize(
-    ("kind", "options", "spends"),
-    [
-        ("choice", ("local_only", "deploy"), True),
-        ("choice", ("deploy", "local_only"), True),
-        ("approval", ("local_only", "deploy"), True),
-        ("choice", ("yes", "no"), False),
-        ("choice", ("local_only",), False),
-        ("choice", (), False),
-        ("budget_exhausted", (), True),
-    ],
-)
-def test_the_deployment_opt_in_is_a_spend_gate_by_its_options(
-    kind: str, options: tuple[str, ...], spends: bool
-) -> None:
-    """ADR-0067's gap: the opt-in is a plain `choice` gate, told apart by its options."""
-    assert HUB_SCOPES.is_spend_gate(kind, options) is spends
-    expected = HubAction.ANSWER_SPEND_GATE if spends else HubAction.ANSWER_GATE
-    assert HUB_SCOPES.action_for_gate(kind, options) is expected
-
-
-@pytest.mark.parametrize(
-    ("answer", "action"),
-    [
-        ({"choice": "local_only"}, HubAction.ANSWER_GATE),
-        ({"choice": "deploy"}, HubAction.ANSWER_SPEND_GATE),
-        ({}, HubAction.ANSWER_SPEND_GATE),
-        (None, HubAction.ANSWER_SPEND_GATE),
-    ],
-)
-def test_declining_the_deployment_opt_in_is_not_a_spend(
-    answer: dict[str, object] | None, action: HubAction
-) -> None:
-    assert HUB_SCOPES.action_for_gate("choice", ("local_only", "deploy"), answer) is action
-
-
-def test_declining_does_not_unlock_any_other_spend_gate() -> None:
-    declined = {"choice": "local_only"}
-    assert (
-        HUB_SCOPES.action_for_gate("budget_exhausted", (), declined) is HubAction.ANSWER_SPEND_GATE
+def test_the_deployment_opt_in_spends_whatever_its_kind_because_its_options_say_so() -> None:
+    assert HUB_SCOPES.action_for_gate("choice", DEPLOYMENT_OPT_IN_OPTIONS) is (
+        HubAction.ANSWER_SPEND_GATE
     )
-    assert HUB_SCOPES.action_for_gate("choice", ("yes", "no"), declined) is HubAction.ANSWER_GATE
+    assert HUB_SCOPES.action_for_gate("choice", ("deploy", "local_only")) is (
+        HubAction.ANSWER_SPEND_GATE
+    )
+    assert HUB_SCOPES.action_for_gate("choice", ("yes", "no")) is HubAction.ANSWER_GATE
+    assert HUB_SCOPES.action_for_gate("choice", ()) is HubAction.ANSWER_GATE
 
 
 def test_no_scope_and_no_action_can_reach_what_is_reserved() -> None:

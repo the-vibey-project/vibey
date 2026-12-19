@@ -13,3 +13,15 @@ marketplace may not take it, so a network source can never stand in for the ship
 
 DEFAULT_RESEARCH_PLUGINS: Final[tuple[str, ...]] = ("currency-research",)
 """The research-methodology plugins in the default bundle, all from the shipped marketplace."""
+
+DEFAULT_RESEARCH_SKILLS: Final[tuple[str, ...]] = (
+    "research-currency-audit-method",
+    "research-editing-a-reference-skill",
+    "research-search-and-source-quality",
+    "research-weekly-pull-request",
+)
+"""The skills the default research plugins ship, sorted by name. A plugin is the unit a bundle
+names, so this tuple does not select anything: it is the declared answer to "which research
+skills does a new install have", and `tests/meta/test_default_research_skills_match_the_plugin.py`
+fails when it and the shipped plugin's skill folders disagree (SP-LOOPS Phase 7, decided
+2026-12-18: `research-weekly-pull-request` is one of them)."""

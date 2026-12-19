@@ -282,7 +282,7 @@ jobs:
         if: steps.resolve.outputs.pr != ''
         id: lane
         env:
-          ENABLED: false
+          ENABLED: true
           TRUSTED_ONLY: true
           READY: ${{ steps.sovereign.outputs.ready }}
           TRUSTED: ${{ steps.evaluate.outputs.trusted }}

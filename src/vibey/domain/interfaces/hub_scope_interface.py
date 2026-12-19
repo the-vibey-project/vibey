@@ -6,10 +6,11 @@ Mirrors `vibey/domain/hub_scope.py` (ADR-0016). Interfaces declare; they never c
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     from vibey.domain.hub_scope import HubAction, HubScope
 
 
@@ -21,19 +22,9 @@ class HubScopePolicyInterface(Protocol):
         """True only when `granted` holds the one scope `action` needs."""
         ...
 
-    def is_spend_gate(self, kind: str, options: Sequence[str] = ()) -> bool:
-        """True when answering a gate of `kind` with these `options` decides whether money is
-        spent, by its kind or as the REVIEW phase's deployment opt-in."""
-        ...
-
-    def action_for_gate(
-        self,
-        kind: str,
-        options: Sequence[str] = (),
-        answer: Mapping[str, object] | None = None,
-    ) -> HubAction:
-        """The action answering a gate counts as: spending, or a plain answer (declining the
-        deployment opt-in spends nothing)."""
+    def action_for_gate(self, kind: str, options: Sequence[str] = ()) -> HubAction:
+        """The action answering a gate of `kind` with `options` counts as: spending (a spend
+        kind, or the deployment opt-in), or a plain answer."""
         ...
 
     def reserved(self, capability: str) -> bool:
