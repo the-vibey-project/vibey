@@ -171,6 +171,13 @@ from vibey.application.interfaces.loops import LoopCatalogInterface
 from vibey.application.interfaces.loops_bundle_settings_interface import (
     LoopsBundleSettingsInterface,
 )
+from vibey.application.interfaces.media import (
+    MediaAssetStore,
+    MediaCursorStore,
+    MediaProvider,
+    MediaProviderCatalog,
+    MediaSpendRecorder,
+)
 from vibey.application.interfaces.messaging import MessagingPort
 from vibey.application.interfaces.observability import (
     Logger,
@@ -497,4 +504,9 @@ __all__ = [
     "RotationSeedServiceInterface",
     "RunWebGrantsInterface",
     "WebConnectorInterface",
+    "MediaAssetStore",
+    "MediaCursorStore",
+    "MediaProvider",
+    "MediaProviderCatalog",
+    "MediaSpendRecorder",
 ]
