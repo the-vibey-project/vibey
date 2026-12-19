@@ -38,6 +38,7 @@ from vibey_runners.common.capabilities.bundle import BundleSpec
 from vibey_runners.common.capabilities.defaults import (
     DEFAULT_MARKETPLACE_NAME,
     DEFAULT_RESEARCH_PLUGINS,
+    DEFAULT_RESEARCH_SKILLS,
 )
 from vibey_runners.common.capabilities.lock import CapabilityLock
 from vibey_runners.common.capabilities.resolver import CapabilityResolver
@@ -50,11 +51,7 @@ PACKAGED = TENANT / "packaged" / "marketplace.json"
 ROOT_MANIFEST = REPO / ".claude-plugin" / "marketplace.json"
 ROOT = "vibey_skills/marketplace"
 MANIFEST = f"{ROOT}/.claude-plugin/marketplace.json"
-RESEARCH_SKILLS = {
-    "research-search-and-source-quality",
-    "research-currency-audit-method",
-    "research-editing-a-reference-skill",
-}
+RESEARCH_SKILLS = set(DEFAULT_RESEARCH_SKILLS)
 
 SHIPPED_SOURCE = "vibey-engine 0.0.0+meta-test"
 

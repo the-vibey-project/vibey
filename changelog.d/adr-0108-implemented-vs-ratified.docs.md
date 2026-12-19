@@ -1,0 +1,1 @@
+Separate what is implemented (the krypton clients are gone from the code tree) from what is not yet ratified (the ADR-0108 decision to retire them) in the README, docs index, plan and agent instructions.

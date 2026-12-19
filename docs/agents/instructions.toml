@@ -47,7 +47,7 @@ repository under `src/vibey_runners/`. It orchestrates design → build → revi
 an optional visual-design interstitial, plus an opt-in deployment stage set
 (`[deploy] enabled = false` by default; default target `openstack`). One package —
 `pip install vibey-engine` delivers the whole engine family, engines and tools
-included (ADR-0037, ADR-0069); the apps it once shipped beside are removed from the tree (ADR-0108, proposed and awaiting ratification). Python 3.12+. The version
+included (ADR-0037, ADR-0069); the apps it once shipped beside are removed from the tree (ADR-0108). Python 3.12+. The version
 is held below 1.0 by `[version] max_major = 0` in `.vibey-gh.toml`: a breaking change
 derives a minor release, never 1.0.0.
 
@@ -468,7 +468,12 @@ domain → application → infrastructure → cli, tui
 Dependencies point inward only, enforced by `import-linter` in CI. Four of the
 five layers carry a **100% branch coverage floor** enforced in CI as separate
 gates: `domain/`, `application/`, `infrastructure/`, `cli/` each fail the build
-under 100%. `tui/` is outside the floor, a recorded exemption. ADR-0023.
+under 100%. `tui/` is outside the floor, a recorded exemption. The floors are
+held at the full tier (a push to `develop` or `main`, the nightly, a dispatch, and
+any pull request the affected-tests selection cannot narrow); a push and a
+narrowed pull request into `develop` run the tests the change can affect and fail
+on any changed line or branch nothing covers (`vibey-gh cover-changed`, which an
+agent runs after editing a file under `src/vibey/`). ADR-0023, amended 2026-12-19.
 
 **Workspace tenants.** The map above covers `src/vibey` only. The repository is a
 uv workspace (`[tool.uv.workspace] members = ["src/vibey_runners/*",
@@ -496,7 +501,9 @@ domain → application → infrastructure → cli, tui
 
 Dependencies point inward. `import-linter` enforces. Four of the five layers
 (all but `tui/`) carry a 100% branch coverage floor — separate CI gates for
-domain, application, infrastructure, cli. ADR-0023.
+domain, application, infrastructure, cli. They are held at the full tier; a push and a
+narrowed pull request run the affected tests and `vibey-gh cover-changed` (changed lines
+and branches covered). ADR-0023, amended 2026-12-19.
 
 Map covers `src/vibey` only. The repo is a uv workspace (ADR-0021) whose other
 tenants keep their own pyproject, version, Python floor, tests and gates
@@ -707,8 +714,16 @@ uv run mypy --strict src/vibey
 uv run python scripts/static_gates.py
 uv run lint-imports
 
+# What `git push` runs (tier T1, scripts/prepush_tier.py): the tests the change can affect, with
+# branch coverage on the changed lines, then lint-imports and mypy where Python changed. Not the
+# four floors, bandit or pip-audit. `VIBEY_PREPUSH_FULL=1 git push` forces the full tier. The
+# affected-tests map it reads is built once with `uv run --extra dev vibey-gh test-impact build`;
+# without one the selection is the full suite. After editing a file under src/vibey/, run
+# `uv run --extra dev vibey-gh cover-changed --files <file>` and cover what it prints.
 # CI job `gates`: the test run, the per-layer 100% gates (Gate 4), bandit and pip-audit
-# (services: postgres:17 and rabbitmq; the broker tests skip without it)
+# (services: postgres:17 and rabbitmq; the broker tests skip without it). A pull request into
+# develop runs the selected tests and `vibey-gh cover-changed` instead of the next five lines when
+# the selection can narrow its change (any doubt runs them); everything else runs them.
 # Single test run with coverage, then per-layer 100% gates
 uv run pytest -q -p no:cacheprovider --cov=vibey --cov-branch --cov-report=
 uv run coverage report --include='src/vibey/domain/*' --fail-under=100
@@ -778,8 +793,16 @@ uv run mypy --strict src/vibey
 uv run python scripts/static_gates.py
 uv run lint-imports
 
+# What `git push` runs (tier T1, scripts/prepush_tier.py): the tests the change can affect, with
+# branch coverage on the changed lines, then lint-imports and mypy where Python changed. Not the
+# four floors, bandit or pip-audit. `VIBEY_PREPUSH_FULL=1 git push` forces the full tier. The
+# affected-tests map it reads is built once with `uv run --extra dev vibey-gh test-impact build`;
+# without one the selection is the full suite. After editing a file under src/vibey/, run
+# `uv run --extra dev vibey-gh cover-changed --files <file>` and cover what it prints.
 # CI job `gates`: the test run, the per-layer 100% gates (Gate 4), bandit and pip-audit
-# (services: postgres:17 and rabbitmq; the broker tests skip without it)
+# (services: postgres:17 and rabbitmq; the broker tests skip without it). A pull request into
+# develop runs the selected tests and `vibey-gh cover-changed` instead of the next five lines when
+# the selection can narrow its change (any doubt runs them); everything else runs them.
 # Single test run with coverage, then per-layer 100% gates
 uv run pytest -q -p no:cacheprovider --cov=vibey --cov-branch --cov-report=
 uv run coverage report --include='src/vibey/domain/*' --fail-under=100
@@ -849,7 +872,7 @@ full = '''
 | Rotation & engines | `docs/plans/rotation-and-engines.md` |
 | Phase protocols | `docs/plans/phase-protocols.md` |
 | Implementation plan | `docs/plans/implementation-plan.md` |
-| System design and why each hard call was made | `docs/architecture/decisions/` (108 ADRs) |
+| System design and why each hard call was made | `docs/architecture/decisions/` (110 ADRs) |
 | User-facing docs | `README.md` Quickstart, `docs/guides/` |
 | Expansion workstreams (JIRA, clouds, k8s, clients, …) | `docs/runbooks/expansion/` (22 runbooks, `00-master-plan.md` first) |
 | Contribution workflow, hooks, branch flow, PR expectations | `CONTRIBUTING.md` |
@@ -877,7 +900,7 @@ brief = '''
 | Data model | `docs/plans/data-model.md` |
 | Phase protocols | `docs/plans/phase-protocols.md` |
 | Implementation plan | `docs/plans/implementation-plan.md` |
-| ADRs | `docs/architecture/decisions/` (108 ADRs: 0001–0108) |
+| ADRs | `docs/architecture/decisions/` (110 ADRs: 0001–0110) |
 | User-facing docs | `README.md` Quickstart, `docs/guides/` |
 | Expansion runbooks | `docs/runbooks/expansion/` (22 runbooks, `00-master-plan.md` first) |
 | Contribution workflow, hooks, branch flow, PR expectations | `CONTRIBUTING.md` |
