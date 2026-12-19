@@ -8,6 +8,7 @@ This index is generated from the documentation's navigation by `scripts/llms_txt
 
 - [Home](https://the-vibey-project.github.io/vibey/main/): The documentation home: what vibey is, who it is for, the one-command install, how to let another LLM drive it, and where to go next.
 - [Ledger explorer](https://the-vibey-project.github.io/vibey/main/explorer/): Look inside a vibey project's ledger in your browser, block-explorer style. Search every public decision, question, finding and phase change, read it in plain words, check its digest yourself, and see exactly what was…
+- [Roadmap](https://the-vibey-project.github.io/vibey/main/roadmap/): Where vibey is going and what is already built: a short pointer to the architecture and roadmap document, the architecture decision records and the autonomy measurement.
 - [Current estimate](https://the-vibey-project.github.io/vibey/main/estimate/): The last published delivery forecast for this repository: a generated snapshot recorded 2026-10-30, with no billing and no graded track record.
 - [Research paper](https://the-vibey-project.github.io/vibey/main/paper/): A single autonomous coding session is not autonomous software delivery: it loses its state when it crashes, it dies when one vendor's quota is exhausted mid-task, and it has no place where a person is required to decide.
 
