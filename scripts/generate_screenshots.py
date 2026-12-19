@@ -4,7 +4,6 @@
 Generates pixel-perfect screenshots of:
 - Krypton Mobile & Web App (clients/app)
 - Krypton Desktop App (clients/desktop)
-- Krypton VS Code Extension (clients/vscode)
 
 Implemented per ADR-0016 and sub-doctrine 9.b (code lives in classes with interfaces).
 """
@@ -66,8 +65,6 @@ class ScreenshotGenerator(ScreenshotGeneratorInterface):
             ("desktop", "chat", 1240, 780, "08-desktop-chat.png"),
             ("desktop", "inspector", 1240, 780, "09-desktop-inspector.png"),
             ("desktop", "settings", 1240, 780, "10-desktop-settings.png"),
-            ("vscode", "panel", 1320, 820, "11-vscode-panel.png"),
-            ("vscode", "composer", 1320, 820, "12-vscode-composer.png"),
         ]
 
         for app_id, screen_id, width, height, filename in screens:
@@ -79,9 +76,7 @@ class ScreenshotGenerator(ScreenshotGeneratorInterface):
         return generated
 
     def generate_screen(self, app_id: str, screen_id: str, output_path: Path) -> Path:
-        dims = {"mobile": (400, 830), "desktop": (1240, 780), "vscode": (1320, 820)}.get(
-            app_id, (800, 600)
-        )
+        dims = {"mobile": (400, 830), "desktop": (1240, 780)}.get(app_id, (800, 600))
         self._render_screen(app_id, screen_id, dims[0], dims[1], output_path)
         return output_path
 
@@ -771,105 +766,6 @@ body {{
     </div>
 </div>
 """
-
-    def _html_vscode_panel(self) -> str:
-        return """
-<!-- VS Code Top Title Bar -->
-<div style="height: 35px; background: #181818; border-bottom: 1px solid #2b2b2b; display: flex; align-items: center; padding: 0 14px; justify-content: space-between; font-size: 12px; color: #cccccc;">
-    <div style="display: flex; gap: 14px;">
-        <span>File</span><span>Edit</span><span>Selection</span><span>View</span><span>Go</span><span>Run</span><span>Terminal</span><span>Help</span>
-    </div>
-    <div>vibey — krypton-desktop-chat [Workspace]</div>
-    <div>Layout ▾</div>
-</div>
-
-<div style="flex: 1; display: flex; overflow: hidden;">
-    <!-- VS Code Activity Bar -->
-    <div style="width: 48px; background: #181818; border-right: 1px solid #2b2b2b; display: flex; flex-direction: column; align-items: center; padding-top: 10px; gap: 18px; font-size: 18px; color: #858585;">
-        <span>📁</span>
-        <span>🔍</span>
-        <span>🔀</span>
-        <span>🐞</span>
-        <span>🧩</span>
-        <div style="margin-top: auto; margin-bottom: 10px;">⚙</div>
-    </div>
-
-    <!-- Left File Explorer -->
-    <div style="width: 220px; background: #1f1f1f; border-right: 1px solid #2b2b2b; padding: 12px; display: flex; flex-direction: column; gap: 6px; font-size: 13px;">
-        <div style="font-weight: 700; font-size: 11px; color: #bbbbbb; margin-bottom: 6px;">EXPLORER</div>
-        <div style="color: #cccccc;">▾ VIBEY</div>
-        <div style="padding-left: 14px; color: #cccccc;">▸ clients/app</div>
-        <div style="padding-left: 14px; color: #cccccc;">▸ clients/desktop</div>
-        <div style="padding-left: 14px; color: #ffffff; font-weight: 600;">▾ clients/vscode</div>
-        <div style="padding-left: 28px; color: #9cdcfe;">panel.ts</div>
-        <div style="padding-left: 28px; color: #9cdcfe;">extension.ts</div>
-        <div style="padding-left: 14px; color: #cccccc;">▸ src/vibey</div>
-    </div>
-
-    <!-- Center Code Editor -->
-    <div style="flex: 1; background: #1e1e1e; display: flex; flex-direction: column;">
-        <div style="height: 35px; background: #252526; display: flex; align-items: center; padding: 0 16px; border-bottom: 1px solid #181818; font-size: 13px; color: #fff;">
-            <span>extension.ts</span>
-        </div>
-        <div style="flex: 1; padding: 16px; font-family: Consolas, monospace; font-size: 13px; line-height: 1.5; color: #d4d4d4;">
-            <div><span style="color: #c586c0;">import</span> * <span style="color: #c586c0;">as</span> vscode <span style="color: #c586c0;">from</span> <span style="color: #ce9178;">'vscode'</span>;</div>
-            <div><span style="color: #c586c0;">import</span> { <span style="color: #9cdcfe;">ChatViewProvider</span> } <span style="color: #c586c0;">from</span> <span style="color: #ce9178;">'./chat-view-provider'</span>;</div>
-            <br>
-            <div><span style="color: #569cd6;">export</span> <span style="color: #569cd6;">function</span> <span style="color: #dcdcaa;">activate</span>(context: vscode.ExtensionContext) {</div>
-            <div style="padding-left: 20px;"><span style="color: #6a9955;">// Registers Krypton right-hand chat engine view</span></div>
-            <div style="padding-left: 20px;">context.subscriptions.push(</div>
-            <div style="padding-left: 40px;">vscode.window.registerWebviewViewProvider(<span style="color: #ce9178;">'krypton.chatView'</span>, provider)</div>
-            <div style="padding-left: 20px;">);</div>
-            <div>}</div>
-        </div>
-    </div>
-
-    <!-- Right Sidebar: Krypton Chat Engine Panel -->
-    <div style="width: 360px; background: #181818; border-left: 1px solid #2b2b2b; display: flex; flex-direction: column;">
-        <!-- Panel Header -->
-        <div style="height: 35px; border-bottom: 1px solid #2b2b2b; padding: 0 12px; display: flex; align-items: center; justify-content: space-between; font-size: 11px; font-weight: 700; color: #cccccc;">
-            <div style="display: flex; align-items: center; gap: 6px;">
-                <span>⚛</span>
-                <span>KRYPTON CHAT</span>
-            </div>
-            <div style="display: flex; gap: 8px;">
-                <span class="pill pill-success">Live</span>
-                <span>↻</span>
-            </div>
-        </div>
-
-        <!-- Panel Body -->
-        <div style="flex: 1; padding: 14px; display: flex; flex-direction: column; gap: 12px; overflow: hidden;">
-            <div style="background: #252526; border: 1px solid #333333; border-radius: 8px; padding: 10px;">
-                <div style="display: flex; gap: 6px; align-items: center; margin-bottom: 4px;">
-                    <span class="pill pill-accent">TOOL</span>
-                    <span style="font-weight: 600; font-size: 12px;">vibey_status</span>
-                </div>
-                <div style="font-size: 11px; color: #858585; font-family: monospace;">Phase: BUILD · SWRR rotation</div>
-            </div>
-
-            <div style="background: #1f1f1f; border: 1px solid #2d2d2d; border-radius: 8px; padding: 12px; font-size: 13px; line-height: 1.4;">
-                <div style="font-weight: 700; color: #f59e0b; margin-bottom: 4px;">KRYPTON ASSISTANT</div>
-                <p>Greeter autonomous queue is 100% clean. Ready to answer open gate for next phase.</p>
-            </div>
-        </div>
-
-        <!-- Panel Composer -->
-        <div style="padding: 12px; border-top: 1px solid #2b2b2b; background: #1f1f1f;">
-            <div style="background: #252526; border: 1px solid #3c3c3c; border-radius: 8px; padding: 8px; display: flex; flex-direction: column; gap: 6px;">
-                <input style="background: transparent; border: none; color: #fff; font-size: 12px; outline: none;" placeholder="Ask krypton or type / for commands..." readonly />
-                <div style="display: flex; justify-content: space-between; align-items: center;">
-                    <span class="pill pill-accent" style="font-size: 10px;">GPT-OSS 20B</span>
-                    <button class="btn btn-primary" style="padding: 4px 10px; font-size: 11px;">Send</button>
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
-"""
-
-    def _html_vscode_composer(self) -> str:
-        return self._html_vscode_panel()
 
     def _html_fallback(self) -> str:
         return """<div style="padding: 40px; text-align: center;"><h1>Krypton Screen</h1></div>"""

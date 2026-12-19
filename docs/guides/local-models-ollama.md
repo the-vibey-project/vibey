@@ -225,14 +225,13 @@ tool-calling or `--sovereign-fit` measurement there. Every measured latency, mem
 [System requirements](../reference/system-requirements.md) was recorded against stock
 `gpt-oss:20b`.
 
-**Not every surface uses this catalogue.** Two surfaces still default to stock `gpt-oss:20b`:
+**Not every surface uses this catalogue.** One surface still defaults to stock `gpt-oss:20b`:
 
 | Surface | Default | Make it match |
 |---|---|---|
-| The krypton VS Code extension's tasks | `vibey.model`, else `VIBEY_OLLAMA_MODEL`, else `gpt-oss:20b` (`packages/vibey-core/src/local-runner.ts`); it never reads `VIBEY_SOVEREIGN_MODEL` | Set `vibey.model` to the Heretic tag ([VS Code extension](vscode-extension.md)) |
 | The Helm chart's in-cluster Ollama | `ollama.model: gpt-oss:20b`, passed to the worker as `VIBEY_OLLAMA_MODEL` | `--set ollama.model=<the Heretic tag>` ([Kubernetes](kubernetes.md)) |
 
-Without that, a reader who follows this page and also uses the extension downloads and runs two
+Without that, a reader who follows this page and also uses the chart downloads and runs two
 different models.
 
 ### How the model reaches each engine
@@ -263,8 +262,8 @@ For the qwenloop storm profile used while developing this repository, see the co
 [qwenloop-storm.env.example](../examples/qwenloop-storm.env.example) examples. The checked-in
 storm profile uses `qwen3:14b`, a 32K context window, a 40-turn local budget, Ollama's
 OpenAI-compatible endpoint, and the single-model cache settings used for local agent work. Qwen
-lifecycle desktop notifications stay enabled and use macOS's `Ping` sound;
-`--desktop-notifications` is explicit in the example commands even though it is the default.
+no longer sends OS desktop notifications (that channel is retired; `--desktop-notifications` is
+accepted and ignored so older commands keep working).
 
 ### 3. The claudeloop profile
 
@@ -647,11 +646,10 @@ list, and why a template check is not enough, are in
 | A job ran on a paid engine | No local engine was eligible | `vibey engines`; pin `--engines` to local ones |
 | `sovereign fit FAIL` from a wheel install | The probe script is not in the wheel | Run `--sovereign-fit` from a source checkout |
 | The worker claims nothing on a Friday evening | The Sabbath window | Wait, or `--ignore-sabbath` for one command |
-| Two ~13 GB models on disk | The VS Code extension or the Helm chart runs stock | Set `vibey.model` or `ollama.model` to the Heretic tag |
+| Two ~13 GB models on disk | The Helm chart runs stock | Set `ollama.model` to the Heretic tag |
 
 ## Where next
 
-- [VS Code extension](vscode-extension.md): give the same local model a task from your editor.
 - [Run agents on your own hardware](outcomes/run-agents-on-your-own-hardware.md): the same path
   told as an outcome.
 - [Configuration reference](../reference/configuration.md): every `[features]`, `[engines]` and

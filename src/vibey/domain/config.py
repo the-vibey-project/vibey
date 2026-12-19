@@ -14,6 +14,7 @@ from typing import Any, ClassVar
 
 from vibey.domain.defect import DEFAULT_IDENTICAL_FAILURES, MIN_IDENTICAL_FAILURES
 from vibey.domain.design_default_scope import DEFAULT_SCOPE, DefaultScope
+from vibey.domain.egress import EgressPolicy, EgressRuleError
 from vibey.domain.engine import RETIRED_ENGINES
 from vibey.domain.errors import VibeyError
 from vibey.domain.gate_notice import (
@@ -199,10 +200,13 @@ class NotificationWebhookConfig:
 class NotificationsConfig:
     """Operator notifications for a project.
 
-    Notifications stay opt-in because desktop alerts and outbound webhooks are
-    side effects, and no channel reaches a person with zero configuration: a
-    worker in a pod or under launchd has no desktop to show an alert on. Once
-    enabled, desktop delivery defaults on and webhook destinations are explicit.
+    Notifications stay opt-in because outbound webhooks, messages, email and SMS are
+    side effects, and no channel reaches a person with zero configuration. Once
+    enabled, messaging defaults on (it still needs a room on the host) and webhook,
+    email and SMS destinations are explicit. There is no OS desktop channel: it was
+    retired when ACP became the primary interface, so gates and phase changes
+    surface in the chat and in `vibey gates`. A `desktop` key left in an older
+    `vibey.toml` is read and ignored, never an error (ADR-0101).
 
     Whether a gate's notices reached anyone is recorded either way (`GateNotified`
     / `GateNoticeUndeliverable`), and `vibey doctor` counts the gates nobody will
@@ -212,8 +216,10 @@ class NotificationsConfig:
     """
 
     enabled: bool = False
-    desktop: bool = True
     webhooks: tuple[NotificationWebhookConfig, ...] = ()
+    messaging: bool = True
+    email_to: tuple[str, ...] = ()
+    sms_to: tuple[str, ...] = ()
     remind_after_seconds: int = DEFAULT_REMIND_AFTER_SECONDS
     remind_every_seconds: int = DEFAULT_REMIND_EVERY_SECONDS
     max_reminders: int = DEFAULT_MAX_REMINDERS
@@ -1013,6 +1019,10 @@ def _parse_isolation(data: dict[str, Any]) -> IsolationConfig:
             "isolation.level", f"must be one of {VALID_ISOLATION_LEVELS}, got {level!r}"
         )
     egress = _optional(table, "egress", "isolation.egress", list, [])
+    try:
+        EgressPolicy.parse(egress)
+    except EgressRuleError as error:
+        raise ConfigError("isolation.egress", str(error)) from error
     return IsolationConfig(
         level=level,
         allow_push=_optional(table, "allow_push", "isolation.allow_push", bool, False),
@@ -1120,8 +1130,10 @@ def _parse_notifications(data: dict[str, Any]) -> NotificationsConfig:
         webhooks.append(NotificationWebhookConfig(url=url, secret=secret))
     return NotificationsConfig(
         enabled=_optional(table, "enabled", "notifications.enabled", bool, False),
-        desktop=_optional(table, "desktop", "notifications.desktop", bool, True),
         webhooks=tuple(webhooks),
+        messaging=_optional(table, "messaging", "notifications.messaging", bool, True),
+        email_to=_recipients(table, "email_to"),
+        sms_to=_recipients(table, "sms_to"),
         remind_after_seconds=_count(
             table, "remind_after_seconds", "notifications", DEFAULT_REMIND_AFTER_SECONDS
         ),
@@ -1133,6 +1145,19 @@ def _parse_notifications(data: dict[str, Any]) -> NotificationsConfig:
             table, "sweep_interval_seconds", "notifications", DEFAULT_SWEEP_INTERVAL_SECONDS
         ),
     )
+
+
+def _recipients(table: dict[str, Any], key: str) -> tuple[str, ...]:
+    """A `[notifications]` recipient list: strings only, blanks dropped, each stripped. A
+    module-level function beside the other `_parse_*` helpers it serves (see `_count`)."""
+    raw = _optional(table, key, f"notifications.{key}", list, [])
+    recipients: list[str] = []
+    for index, item in enumerate(raw):
+        if not isinstance(item, str):
+            raise ConfigError(f"notifications.{key}[{index}]", "must be a str")
+        if item.strip():
+            recipients.append(item.strip())
+    return tuple(recipients)
 
 
 def _count(table: dict[str, Any], key: str, section: str, default: int) -> int:

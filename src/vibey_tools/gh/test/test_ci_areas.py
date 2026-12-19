@@ -49,6 +49,15 @@ def real() -> CiAreas:
     return CiAreas.load(AREAS_TOML, MATRICES_TOML)
 
 
+def with_an_area_no_job_selects(tmp_path) -> CiAreas:
+    """The real map plus an area no job selects: the only way left to an empty row set."""
+    areas = tmp_path / "ci-areas.toml"
+    text = AREAS_TOML.read_text(encoding="utf-8")
+    inert = '[areas.inert]\npaths = ["inert/**"]\n\n[areas.deploy]'
+    areas.write_text(text.replace("[areas.deploy]", inert, 1), encoding="utf-8")
+    return CiAreas.load(areas, MATRICES_TOML)
+
+
 def classify(*paths: str, **kwargs: str) -> AreaDecision:
     return real().classify(list(paths), **({**PR, **kwargs}))
 
@@ -115,8 +124,7 @@ def test_python_source_yields_python() -> None:
 
 def test_a_tenant_path_yields_tools_and_selects_its_row_and_its_dependants() -> None:
     decision = classify("src/vibey_tools/gh/vibey_gh/x.py")
-    # The gh source is also a vscode input: that job installs it for `advisory-check`.
-    assert decision.areas == {"tools", "vscode"}
+    assert decision.areas == {"tools"}
     assert not decision.full
     assert sorted(packages(decision)) == ["vibey-bootstrap", "vibey-gh"]
     for row in real().matrix("tools", decision)["include"]:
@@ -242,16 +250,9 @@ def test_select_on_is_declared_in_the_toml() -> None:
     assert real()._jobs["tools"]["select_on"] == {"docs": ["vibey-gh", "vibey-skills"]}
 
 
-def test_a_core_change_yields_vscode() -> None:
-    decision = classify("packages/vibey-core/src/index.ts")
-    assert decision.areas == {"vscode"}
-    assert not decision.full
-
-
 @pytest.mark.parametrize(
     ("path", "area"),
     [
-        ("clients/vscode/src/x.ts", "vscode"),
         ("deploy/helm/vibey/values.yaml", "deploy"),
         ("docs/a/b/c.md", "docs"),
         ("docs-src/explorer.ts", "docs"),
@@ -286,9 +287,7 @@ def test_the_root_markdown_is_docs_by_exact_name(path: str) -> None:
 
 
 def test_a_nested_readme_is_not_a_root_markdown_file() -> None:
-    # `clients/vscode/README.md` is the extension's, not docs: a bare `*.md` must not cross `/`.
-    assert classify("clients/vscode/README.md").areas == {"vscode"}
-    # And a nested markdown file no area owns is unmapped, so full, not silently docs.
+    # A bare `*.md` must not cross `/`: a nested markdown file no area owns is unmapped, so full, not silently docs.
     decision = classify("somewhere/README.md")
     assert decision.full
     assert any("somewhere/README.md is in no area" in reason for reason in decision.reasons)
@@ -495,7 +494,6 @@ def test_the_full_decision_names_every_area_and_the_reasons_it_was_given() -> No
     assert decision.areas == {
         "python",
         "tools",
-        "vscode",
         "deploy",
         "docs",
     }
@@ -538,11 +536,6 @@ def test_the_toml_full_rows_equal_the_snapshot_of_the_old_ci_yml_matrices() -> N
     ]
 
 
-def test_the_vscode_extension_is_not_a_matrix_job_here() -> None:
-    assert "vscode" not in real()._jobs
-    assert "vscode-extension" not in real()._jobs
-
-
 def test_the_union_of_pr_and_full_rows_is_the_full_set_and_pr_rows_are_a_subset() -> None:
     for job in ("tools", "postgres-compatibility"):
         full, pr = toml_rows(job, "full"), toml_rows(job, "pr")
@@ -555,7 +548,7 @@ def test_the_union_of_pr_and_full_rows_is_the_full_set_and_pr_rows_are_a_subset(
     assert [row["postgres"] for row in toml_rows("postgres-compatibility", "pr")] == [14, 18]
 
 
-def test_the_pr_tier_matrices_follow_the_areas() -> None:
+def test_the_pr_tier_matrices_follow_the_areas(tmp_path) -> None:
     python = classify("src/vibey/x.py")
     assert [
         row["postgres"] for row in real().matrix("postgres-compatibility", python)["include"]
@@ -563,8 +556,8 @@ def test_the_pr_tier_matrices_follow_the_areas() -> None:
         14,
         18,
     ]
-    vscode = classify("clients/vscode/src/x.ts")
-    assert real().matrix("tools", vscode)["include"] == []
+    empty = with_an_area_no_job_selects(tmp_path)
+    assert empty.matrix("tools", empty.classify(["inert/x.txt"], **PR))["include"] == []
 
 
 def test_a_full_decision_selects_every_full_row() -> None:
@@ -589,8 +582,9 @@ def test_an_unknown_job_or_tier_is_refused() -> None:
         real().matrix("nope", classify("docs/x.md"))
 
 
-def test_an_empty_row_set_prints_the_any_output_false_and_no_matrix() -> None:
-    outputs = real().outputs(classify("clients/vscode/package.json"))
+def test_an_empty_row_set_prints_the_any_output_false_and_no_matrix(tmp_path) -> None:
+    empty = with_an_area_no_job_selects(tmp_path)
+    outputs = empty.outputs(empty.classify(["inert/x.txt"], **PR))
     assert outputs["tools_any"] == outputs["postgres_any"] == "false"
     assert not [key for key in outputs if key.endswith("_matrix")]
     assert "include" not in "".join(outputs.values())
@@ -616,7 +610,7 @@ def test_outputs_are_the_plans_lines_in_order() -> None:
     assert len(json.loads(both["tools_matrix"])["include"]) == 2
 
 
-ALL_AREAS = sorted({"python", "tools", "vscode", "deploy", "docs"})
+ALL_AREAS = sorted({"python", "tools", "deploy", "docs"})
 
 
 def test_a_full_decision_always_prints_every_declared_area() -> None:
@@ -737,7 +731,7 @@ def test_the_coverage_failure_names_up_to_ten_files() -> None:
 
 def defaults_for_everything(lines: dict[str, str]) -> None:
     assert lines["full"] == "true" and lines["tier"] == "full"
-    assert json.loads(lines["areas"]) == sorted({"python", "tools", "vscode", "deploy", "docs"})
+    assert json.loads(lines["areas"]) == sorted({"python", "tools", "deploy", "docs"})
     assert (lines["tools_any"], lines["postgres_any"]) == ("true",) * 2
     assert len(json.loads(lines["tools_matrix"])["include"]) == 24
     assert len(json.loads(lines["postgres_matrix"])["include"]) == 5
@@ -774,13 +768,6 @@ def test_a_clean_docs_diff_prints_the_pr_tier_and_only_the_gh_dependants(capsys)
         "vibey-skills",
     ]
     assert "postgres_matrix" not in lines
-    assert err == ""
-
-
-def test_a_vscode_only_diff_prints_no_matrix_at_all(capsys) -> None:
-    _, lines, err = run_areas(FakeRunner(stdout="clients/vscode/package.json\0"), capsys)
-    assert (lines["tools_any"], lines["postgres_any"]) == ("false",) * 2
-    assert not [key for key in lines if key.endswith("_matrix")]
     assert err == ""
 
 
@@ -1309,7 +1296,7 @@ def test_a_change_to_the_classifier_or_its_maps_runs_the_full_tier(path: str) ->
 
 def test_a_gh_tenant_source_change_selects_the_jobs_that_install_it() -> None:
     decision = classify("src/vibey_tools/gh/vibey_gh/advisories.py")
-    assert {"tools", "vscode"} <= decision.areas
+    assert "tools" in decision.areas
 
 
 def test_a_deploy_change_selects_the_postgres_matrix() -> None:

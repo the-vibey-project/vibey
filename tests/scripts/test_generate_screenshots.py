@@ -34,8 +34,6 @@ def test_build_html_generates_valid_markup() -> None:
         ("desktop", "chat"),
         ("desktop", "inspector"),
         ("desktop", "settings"),
-        ("vscode", "panel"),
-        ("vscode", "composer"),
         ("unknown", "fallback"),
     ]:
         html = generator._build_html(app_id, screen_id, 800, 600)
@@ -75,7 +73,7 @@ def test_generate_all(tmp_path: Path) -> None:
     with patch("subprocess.run") as mock_run:
         mock_run.return_value = MagicMock(returncode=0)
         generated = generator.generate_all(tmp_path)
-        assert len(generated) == 12
+        assert len(generated) == 10
         assert all(p.parent == tmp_path for p in generated)
 
 

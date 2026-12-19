@@ -30,7 +30,7 @@ class ProjectsPresenterInterface(Protocol):
     def projects_json(
         self, projects: Sequence[ProjectRecord], open_gates: Mapping[UUID, int]
     ) -> str:
-        """A JSON array, newest first, with the keys the VS Code extension reads."""
+        """A JSON array, newest first, with the keys a client reads."""
         ...
 
 

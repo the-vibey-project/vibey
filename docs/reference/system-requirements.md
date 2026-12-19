@@ -10,9 +10,9 @@
 >   curl -fsSL https://raw.githubusercontent.com/the-vibey-project/vibey/main/scripts/install.sh | sh
 >   vibey connect --yes   # plug vibey into Claude Code, Codex, Cursor, VS Code, Claude Desktop & Gemini CLI
 >   ```
-> - **The VS Code extension (`.vsix` & Open VSX):** Follow the step-by-step beginner instructions in [Install, copy, reinstall, uninstall](../guides/install.md) and [Downloads](../guides/downloads.md).
+> - **From an editor or another tool:** vibey is driven over ACP or MCP; follow the step-by-step beginner instructions in [Install, copy, reinstall, uninstall](../guides/install.md) and [Downloads](../guides/downloads.md).
 
-What a machine needs to run vibey and its VS Code extension, and how each figure is known.
+What a machine needs to run vibey, and how each figure is known.
 The tables on this page are **generated**: `scripts/minimum_specs.py` writes them from the
 committed evidence record,
 [`docs/architecture/evidence/minimum-specs.json`](https://github.com/the-vibey-project/vibey/blob/develop/docs/architecture/evidence/minimum-specs.json),
@@ -168,7 +168,6 @@ From the network pass of 2026-09-29. *Observed* means seen on the wire or by the
 | `releases.astral.sh` | 443 | uv-managed CPython | Only when no Python 3.12 or newer is present | observed |
 | `registry.ollama.ai` | 443 | Model manifests, redirects to the blob store | `ollama pull gpt-oss:20b` (and `qwen3:14b`) | observed |
 | Cloudflare R2 (`*.r2.cloudflarestorage.com`) | 443 | Model blob bytes | Same | observed |
-| `registry.npmjs.org` | 443 | npm tarballs | Building the VS Code extension from source | observed |
 | `huggingface.co` | 443 | GGUF weights | Only `gptossloop/qwenloop model install` (llama-server backend) | code |
 
 **Runtime, sovereign default path**
@@ -177,7 +176,7 @@ From the network pass of 2026-09-29. *Observed* means seen on the wire or by the
 |---|---|---|---|---|
 | `localhost` or a unix socket | 5432 | PostgreSQL: queue, ledger, LISTEN/NOTIFY | Every database command | observed |
 | `127.0.0.1` | 11434 | Ollama `/api/chat` (conductor) and `/v1/*` (gptossloop) | Sovereign DESIGN, DECOMPOSE and BUILD | observed |
-| `127.0.0.1` | 8765 | The hub, `vibey serve` | Hub clients (the VS Code extension, ACP, MCP) | observed |
+| `127.0.0.1` | 8765 | The hub, `vibey serve` | Hub clients (ACP, MCP) | observed |
 
 **Runtime, optional features**
 
@@ -207,15 +206,12 @@ triaged-delivery bridge, webhooks, `--azure az`, the operator and the opt-in int
 
 | Requirement | Minimum | Recommended | Basis |
 |---|---|---|---|
-| Hub (ACP, MCP and the VS Code extension connect to it) | vibey-engine[hub] on Python 3.12; `vibey serve` | hub idle 106 MiB | derived; measured |
-| VS Code extension | VS Code ^1.90.0; Node >=20 to build | Node 24 | declared |
+| Hub (ACP and MCP connect to it) | vibey-engine[hub] on Python 3.12; `vibey serve` | hub idle 106 MiB | derived; measured |
 <!-- END GENERATED specs:clients -->
 
-- **The VS Code extension** runs inside VS Code 1.90 or newer. Building it from source needs
-  Node and npm. It talks to the hub only when `vibey.hubUrl` is set; otherwise it polls
-  Ollama on loopback every 30 s, about 0.8 KB per refresh. It is published to Open VSX as
-  `the-vibey-project.krypton` (0.2.0, first published with 3.3.0), and every release attaches
-  its `.vsix`.
+- **Editors and other tools** (VS Code, Cursor, Zed, Claude Code, Codex, Claude Desktop, Gemini CLI)
+  need nothing beyond what they already run: they reach vibey over ACP or MCP through the hub, and
+  `vibey connect` writes the registration (ADR-0108).
 
 ## Linux: Ubuntu, Arch and Fedora on x86_64 and arm64
 
@@ -458,7 +454,6 @@ Ledger growth: append-only, so the disk it needs is the integral of its rate
 - PostgreSQL 14-17 and git older than 2.54: only PostgreSQL 18.4 and git 2.54 ran; the floors are declared.
 - Python 3.12.0-3.12.12: only 3.12.13 ran. Python 3.15 does not install yet (no pydantic-core wheel).
 - pip and pipx install paths: only uv was used.
-- The VS Code extension inside VS Code.
 - Paid engines end to end, the RabbitMQ bus, and the opt-in integrations (Azure, the operator, webhooks, SMTP).
 - The LAN hub on a real network interface (mDNS multicast was not observed).
 <!-- END GENERATED specs:not-verified -->

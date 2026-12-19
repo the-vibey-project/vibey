@@ -108,10 +108,8 @@ Context-bearing material follows the microslice contract of ADR-0075
   `main` (linear history). `develop` → TestPyPI, `main` → PyPI, for `vibey-engine`
   (`vibey-engine.yml`, the `Release` workflow) (ADR-0069). A successful
   `Release` on `main` is followed by the `vibey-v<version>` tag and GitHub Release
-  (`github-release.yml`), the client binaries `release-binaries.yml` attaches to it
-  (the `.vsix`), and the extension's publication to Open VSX
-  (`openvsx.yml`). `clients/` is in
-  `[version] code_paths`, so a client-only change is releasable. ADR-0028.
+  (`github-release.yml`) and the distributions `release-binaries.yml` attaches to it.
+  ADR-0028.
 - Sovereign self-hosted free is the default on every surface except engines; paid is declared-only
   elsewhere. Each operational surface has one vibey-owned protocol and an always-on sovereign
   default adapter (cloud OpenStack, forge Forgejo, tickets Plane, docs BookStack, secrets
@@ -241,7 +239,7 @@ uv run pip-audit --skip-editable
 
 CI (`.github/workflows/ci.yml`) also runs `noloss` (the no-loss property suite
 at 10,000 examples), `postgres-compatibility` (the database suite on PostgreSQL
-14–18), `vibey-core` (`@vibey/core`), the two `VS Code extension` jobs (Ubuntu and macOS), `image` (amd64 and arm64 builds; each `Image contract - …`
+14–18), `image` (amd64 and arm64 builds; each `Image contract - …`
 step asserts one claim the Dockerfile makes), `chart` (Helm lint and golden
 render of every profile) and `cluster-smoke` (Helm install on minikube; each
 `Contract - …` step asserts one cluster behaviour). `tools-lint` additionally

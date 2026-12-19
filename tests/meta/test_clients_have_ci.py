@@ -45,8 +45,9 @@ def _jobs() -> dict[str, Any]:
 
 
 def test_there_is_something_to_check() -> None:
-    assert "clients/vscode" in candidate_directories()
-    assert "packages/vibey-core" in candidate_directories()
+    # No client or package is left (ADR-0108), so the guard is shown to work on a synthetic one.
+    jobs = {"j": {"run": "cd clients/covered && npm test"}}
+    assert uncovered(jobs, ["clients/covered", "clients/missing"]) == ["clients/missing"]
 
 
 def test_every_client_and_package_has_a_ci_job() -> None:

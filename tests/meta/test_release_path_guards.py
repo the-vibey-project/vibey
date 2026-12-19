@@ -71,41 +71,6 @@ def test_realign_gives_the_reconciler_the_same_admin_token_as_the_push() -> None
     assert realign["env"]["GH_TOKEN"] == "${{ secrets.AUTOMERGE_TOKEN }}"
 
 
-def test_open_vsx_publishes_after_a_successful_release_and_says_so_without_a_token() -> None:
-    spec = load("openvsx.yml")
-    assert spec["on"]["workflow_run"] == {
-        "workflows": ["Release"],
-        "types": ["completed"],
-        "branches": ["main"],
-    }
-    assert load("vibey-engine.yml")["name"] == "Release"
-    job = spec["jobs"]["publish"]
-    assert "github.event.workflow_run.conclusion == 'success'" in job["if"]
-    assert job["permissions"] == {"contents": "read", "issues": "write"}
-    missing = next(step for step in job["steps"] if step.get("if") == "env.OVSX_PAT == ''")
-    assert "::warning::" in missing["run"] and "vibey-gh tracking-issue raise" in missing["run"]
-    assert "exit 1" not in missing["run"]
-    publish = next(step for step in job["steps"] if step.get("name") == "Publish, once per version")
-    # A real upload failure stays loud: no error is swallowed on the token path.
-    assert "|| true" not in publish["run"]
-
-
-def test_open_vsx_creates_its_namespace_first_tolerating_only_already_exists() -> None:
-    """Open VSX refuses a publish into a namespace nobody created, and nothing had created
-    `the-vibey-project`. The step creates it from the manifest's own `publisher`, treats
-    "already exists" as done, and fails on every other refusal -- never a blanket `|| true`."""
-    steps = load("openvsx.yml")["jobs"]["publish"]["steps"]
-    names = [step.get("name") for step in steps]
-    create = "Make sure the publisher's namespace exists"
-    assert names.index(create) < names.index("Publish, once per version")
-    step = steps[names.index(create)]
-    assert step["if"] == "env.OVSX_PAT != ''"
-    run = step["run"]
-    assert "ovsx create-namespace" in run and "require('./package.json').publisher" in run
-    assert "already exists" in run and "exit 1" in run
-    assert "|| true" not in run
-
-
 def test_main_is_rebase_only_and_squashes_propose_the_pull_requests_own_words() -> None:
     config = tomllib.loads((REPO / ".vibey-gh.toml").read_text(encoding="utf-8"))
     assert config["rulesets"]["release"]["allowed_merge_methods"] == ["rebase"]

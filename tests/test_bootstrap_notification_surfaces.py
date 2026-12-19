@@ -56,7 +56,6 @@ async def test_build_app_hands_the_sovereign_ports_to_notifications() -> None:
             project_config = {
                 "notifications": {
                     "enabled": True,
-                    "desktop": False,
                     "messaging": True,
                     "email_to": ["ops@example.org"],
                     "sms_to": ["+15551234567"],
@@ -70,7 +69,6 @@ async def test_build_app_hands_the_sovereign_ports_to_notifications() -> None:
                 config=project_config,
             )
             assert res == {
-                "desktop": False,
                 "webhooks": [],
                 "messaging": True,
                 "email": [True],
@@ -101,7 +99,6 @@ async def test_build_app_without_a_room_sends_no_matrix_message() -> None:
             project_config = {
                 "notifications": {
                     "enabled": True,
-                    "desktop": False,
                     "messaging": True,
                 }
             }
@@ -112,7 +109,7 @@ async def test_build_app_without_a_room_sends_no_matrix_message() -> None:
                 message="done",
                 config=project_config,
             )
-            assert res == {"enabled": False, "desktop": False, "webhooks": []}
+            assert res == {"enabled": False, "webhooks": []}
             assert resources.messaging.sent == []
 
 
@@ -133,7 +130,6 @@ async def test_the_room_is_declared_by_the_environment(
             project_config = {
                 "notifications": {
                     "enabled": True,
-                    "desktop": False,
                     "messaging": True,
                 }
             }
@@ -145,7 +141,6 @@ async def test_the_room_is_declared_by_the_environment(
                 config=project_config,
             )
             assert res == {
-                "desktop": False,
                 "webhooks": [],
                 "messaging": True,
             }

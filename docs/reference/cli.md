@@ -1471,7 +1471,7 @@ vibey answer 3f9c2a1e --raw '{"max_dollars": 25}'
 
 | Option | What it does |
 |---|---|
-| `--by NAME` | the name the answer is recorded under, for a tool that runs the command (the VS Code extension says `vibey-vscode`). Defaults to the account running the command. It is a label for the record, not a permission: the account is always recorded beside it. |
+| `--by NAME` | the name the answer is recorded under, for a tool that runs the command (it names itself). Defaults to the account running the command. It is a label for the record, not a permission: the account is always recorded beside it. |
 | `--request-id ID` | names this request so a retry is safe. The same id with the same answer is a no-op once it has landed. Without one, every run is a new request. |
 
 [`vibey gates`](#vibey-gates-project_id) prints, beside each open gate, the
@@ -2149,7 +2149,7 @@ vibey budget set --max-cycle-dollars 15 --max-cycle-turns 100
 | | `--all` | off | Every project, newest first (by creation time, then id). With `--json`, an array. Not together with `PROJECT_ID` (exit 2). |
 | `budget set [PROJECT_ID]` | `--max-cycle-dollars F` | unset | Set the dollar cap: a finite number above zero. |
 | | `--max-cycle-turns N` | unset | Set the turn cap: a whole number above zero. At least one of the two is required. |
-| | `--by NAME` | the account running it | The name the change is recorded under. A tool that runs the command names itself; the VS Code extension says `vibey-vscode`. |
+| | `--by NAME` | the account running it | The name the change is recorded under. A tool that runs the command names itself. |
 | `budget clear [PROJECT_ID]` | `--dollars`, `--turns`, `--all` | — | Remove the dollar cap, the turn cap, or both. At least one is required. The project is then uncapped for it, as if it had never been set. |
 | | `--by NAME` | the account running it | As for `set`. |
 
@@ -2724,8 +2724,8 @@ loaded within the ceiling or not loaded at all, `SKIP` when no server answered. 
 failure: the exit code is not changed.
 
 After the Sabbath lines, `gate-notices` counts the open gates in projects nobody will be
-told about -- `[notifications]` off (the default), on with desktop alerts off and no
-webhook, or a table that does not parse -- and prints them as `WARN gate-notices N gates
+told about -- `[notifications]` off (the default), on with no webhook, messaging,
+email or SMS channel, or a table that does not parse -- and prints them as `WARN gate-notices N gates
 waiting, nobody will be told: <project> <count> (<reason>), ...`, with how many more will
 be. `PASS` when there are none, or when every waiting gate's project has a channel;
 `UNKNOWN` when `VIBEY_PG_URL` is unset or the gates cannot be read. It is a report, never
@@ -3123,7 +3123,6 @@ running `vibey`). See [What engine sessions are told](#what-engine-sessions-are-
 | Variable | Read by | Default and effect |
 |---|---|---|
 | `VIBEY_SABBATH_ENABLED` | every command that keeps the Sabbath: `new`, `work`, `worker`, `doctor`, `sabbath` | Unset: [`[sabbath] enabled`](configuration.md#sabbath). `1`, `true`, `yes` or `on` turns the Sabbath on, `0`, `false`, `no` or `off` turns it off, for this process; any other value leaves the table's setting. The environment alternative to `--ignore-sabbath`. |
-| `VIBEY_NOTIFICATION_ICON` | desktop gate notices (`infrastructure/notify/desktop.py`) and qwenloop's own desktop notices | Unset: no icon. A path to the icon a desktop notification shows. |
 
 ### Queue and telemetry
 

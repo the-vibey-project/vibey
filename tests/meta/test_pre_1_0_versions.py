@@ -4,8 +4,7 @@
 The cap is the project's pre-1.0 rule. The release derivation honours it (a breaking change
 bumps the minor), and this test holds every *declared* number to it: each version in
 `[version] files`, plus every package and client the repository versions on its own: the
-four runners, vibey-gh, vibey-bootstrap, vibey-skills, the VS Code extension,
-the krypton mobile and web app, and `@vibey/core`, in the manifest, the
+four runners, vibey-gh, vibey-bootstrap and vibey-skills, in the manifest, the
 module constant or the lock entry that carries each one. A file above the cap must be
 recorded in `EXEMPT` with a reason of at least `MIN_REASON` characters; an exemption whose
 file is no longer above the cap is stale and fails. Lifting the cap (deleting `max_major`)
@@ -24,14 +23,8 @@ import pytest
 REPO = Path(__file__).resolve().parents[2]
 MIN_REASON = 20
 
-# A path may carry a `#a>b>c` suffix: the key path into a JSON file (`>` separates keys, for
-# the lock entries named `packages/vibey-core`), for the lock entries a package-lock.json keeps
-# beside the manifest.
+# A path may carry a `#a>b>c` suffix: the key path into a JSON file (`>` separates keys).
 EXTRA_FILES = (
-    "clients/vscode/package.json",
-    "packages/vibey-core/package.json",
-    "package-lock.json#packages>packages/vibey-core>version",
-    "package-lock.json#packages>clients/vscode>version",
     "src/vibey_runners/claude/pyproject.toml",
     "src/vibey_runners/claude/src/claudeloop/__init__.py",
     "src/vibey_runners/codex/pyproject.toml",
@@ -132,13 +125,6 @@ def test_a_stale_or_unexplained_exemption_fails(
 def test_max_major_lifted_means_no_check() -> None:
     assert violations({"a": "4.6.0"}, None, {}) == []
     assert violations({"a": "0.3.0"}, 0, {}) == []
-
-
-def test_the_vscode_extension_pins_the_core_it_ships_with() -> None:
-    """The extension depends on `@vibey/core` by exact version, so it must name this one."""
-    core = read_version(REPO / "packages/vibey-core/package.json")
-    pinned = json.loads((REPO / "clients/vscode/package.json").read_text(encoding="utf-8"))
-    assert pinned["devDependencies"]["@vibey/core"] == core
 
 
 @pytest.mark.parametrize(

@@ -294,8 +294,6 @@ everything else goes to standard error, which Zed shows in its ACP logs (`dev: o
 
 ## Where next
 
-- [VS Code extension](vscode-extension.md): the same hub from VS Code, with tasks that run on a
-  local model.
 - [Drive a project](drive-a-project.md): every surface that can talk to a vibey project, side
   by side.
 - [Local models on Ollama](local-models-ollama.md): set up the model the worker this page

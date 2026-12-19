@@ -52,10 +52,6 @@ pypi_json_url = "https://pypi.org/pypi/{project}/{version}/json"
 tag = "krypton-nightly"
 title = "krypton nightly"
 paths = [
-  "clients/",
-  "packages/vibey-core/",
-  "package.json",
-  "package-lock.json",
   "scripts/release_binaries.",
 ]
 
@@ -63,12 +59,6 @@ paths = [
 # Each user interface, where its version is read (a file and a pattern whose first group is
 # the version), and what it is in one line. An asset's name carries its interface's own
 # version, so a file name never claims a version its contents do not have.
-
-[release_binaries.uis.vscode]
-name = "krypton for VS Code"
-summary = "The VS Code extension (ADR-0059)."
-version_file = "clients/vscode/package.json"
-version_pattern = '"version":\s*"([^"]+)"'
 
 [release_binaries.uis.vibey]
 name = "vibey CLI and TUI"
@@ -89,18 +79,6 @@ version_pattern = '(?m)^version = "([^"]+)"$'
 # `signing_tracking_key` and `signing_needs`: it is built either way, and without the
 # credential the release says so and keeps one tracking issue open, as a `credential`
 # target does.
-
-[[release_binaries.targets]]
-id = "vscode"
-ui = "vscode"
-builder = "vscode"
-status = "build"
-platform = "VS Code 1.90 or newer, on Linux and macOS"
-runner = "ubuntu-24.04"
-assets = ["krypton-vscode-{version}.vsix"]
-signing = "unsigned"
-install = "code --install-extension krypton-vscode-{version}.vsix"
-note = "The same `vsce package` CI builds and smoke-tests in a real VS Code."
 
 [[release_binaries.targets]]
 id = "vibey-engine"

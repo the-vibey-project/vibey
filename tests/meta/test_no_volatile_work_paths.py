@@ -77,9 +77,6 @@ RULE_TEXTS = (
     "docs/plans/qwenstorm-3.0.0/README.md",
     "docs/plans/qwenstorm-3.0.0/STORM-CONTEXT.md",
     "docs/plans/qwenstorm-3.0.0/tools/storm_durability.py",
-    # The VS Code extension's port of storm_durability.py: the same volatile locations, each
-    # listed with the reason it is volatile, so the gate refuses what the storm refuses.
-    "clients/vscode/src/core/storage.ts",
     "docs/plans/qwenstorm-3.0.0/tools/storm_checkpoint.py",
     "docs/plans/qwenstorm-3.0.0/tools/storm-queue.sh",
     "docs/plans/qwenstorm-3.0.0/tools/storm-watch.py",

@@ -10,7 +10,6 @@ from pathlib import Path
 
 from qwenloop.application.interfaces import (
     ClockInterface,
-    DesktopNotifierInterface,
     HostPlatformInterface,
     InferenceServer,
     RunStore,
@@ -177,7 +176,6 @@ class AutonomousRunner:
         server: InferenceServer,
         store: RunStore,
         tools: ToolExecutor,
-        notifier: DesktopNotifierInterface | None = None,
         *,
         clock: ClockInterface,
         dispatcher: TurnDispatcherInterface | None = None,
@@ -186,7 +184,6 @@ class AutonomousRunner:
         self._server = server
         self._store = store
         self._tools = tools
-        self._notifier = notifier
         # Required, not defaulted: a run that cannot be timed is not a run qwenloop starts
         # (sub-doctrine 8.g). Every turn is measured against this clock (#382).
         self._clock = clock
@@ -275,14 +272,6 @@ class AutonomousRunner:
             return {"argv": list(info.argv), "log_path": info.log_path}
         return {"endpoint": info.endpoint}
 
-    async def _notify(self, title: str, message: str) -> None:
-        if self._notifier is None:
-            return
-        try:
-            await self._notifier.notify(title, message)
-        except Exception:  # noqa: BLE001 - notification delivery is never run semantics
-            return
-
     async def run(
         self,
         *,
@@ -355,12 +344,10 @@ class AutonomousRunner:
         # given), first in its events so a reader never has to search for it.
         for event in opening_events:
             self._store.append_event(run_id, dict(event))
-        await self._notify("Qwen run started", f"Run {run_id} started.")
         for turn in range(1, max_turns + 1):
             controls = self._store.read_control(run_id)
             if any(item.get("type") in {"stop", "wind_down"} for item in controls):
                 state.status = RunStatus.WINDING_DOWN
-                await self._notify("Qwen run winding down", f"Run {run_id} is winding down.")
                 self._store.write_snapshot(run_id, _snapshot(state))
                 return state
             # A person's follow-up (`qwenloop prompt`) joins the conversation here, at the turn
@@ -514,10 +501,6 @@ class AutonomousRunner:
             if server_timings is not None:
                 turn_event["server_timings"] = server_timings
             self._store.append_event(run_id, turn_event)
-            await self._notify(
-                f"Qwen turn {turn} complete",
-                f"Run {run_id} completed model turn {turn}.",
-            )
             answer = "".join(text_parts)
             empty = not tool_called and not answer
             if not empty:
@@ -542,7 +525,6 @@ class AutonomousRunner:
                 and (not storm_requires_cdd_evidence or _has_cdd_evidence(state.transcript))
             ):
                 state.status = RunStatus.COMPLETED
-                await self._notify("Qwen run completed", f"Run {run_id} completed successfully.")
                 self._store.append_event(run_id, {"type": "completed", "turn": turn})
                 self._store.write_snapshot(run_id, _snapshot(state))
                 return state
@@ -614,7 +596,6 @@ class AutonomousRunner:
                 **{key: value for key, value in failure.items() if key != "reason"},
             },
         )
-        await self._notify("Qwen run failed", f"Run {run_id} failed after {state.turns} turns.")
         self._store.write_snapshot(run_id, _snapshot(state))
         return state
 

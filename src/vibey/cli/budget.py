@@ -11,7 +11,7 @@ ledger as `BudgetCapChanged`, in the same transaction as the config it describes
 the history shown here is read back from those events.
 
 The human reading is one short block per project; `--json` is the same budget for a
-program -- the shape the VS Code extension reads, a fixed contract (doctrine 7).
+program -- the shape a client reads, a fixed contract (doctrine 7).
 """
 
 import asyncio
@@ -336,7 +336,7 @@ ByOption = Annotated[
     typer.Option(
         "--by",
         help="The name this change is recorded under, for a tool that runs the command "
-        "(the VS Code extension says vibey-vscode). Defaults to the account running it. A "
+        "(it names itself). Defaults to the account running it. A "
         "label for the record, not a permission: the account is recorded beside it.",
     ),
 ]

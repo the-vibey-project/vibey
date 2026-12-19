@@ -3,7 +3,7 @@
 
 The project id is what every other command takes, and until this there was no command that
 printed one after `vibey new` had. The human reading is a small table; `--json` is the same
-list for a program, an array of objects whose keys the VS Code extension reads (doctrine 7).
+list for a program, an array of objects whose keys a client reads (doctrine 7).
 An empty list is an answer, not a failure: both forms exit 0.
 """
 

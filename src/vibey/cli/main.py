@@ -716,7 +716,7 @@ def answer(
             "--by",
             rich_help_panel="Advanced",
             help="The name this answer is recorded under, for a tool that runs the command "
-            "(the VS Code extension says vibey-vscode). Defaults to the account running it. "
+            "(it names itself). Defaults to the account running it. "
             "A label for the record, not a permission: the account is recorded beside it.",
         ),
     ] = None,

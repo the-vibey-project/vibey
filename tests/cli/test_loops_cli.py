@@ -1,5 +1,5 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
-"""`vibey loops`: the document the VS Code extension reads, and the table a person reads.
+"""`vibey loops`: the document a client reads, and the table a person reads.
 
 Everything here runs with no database: `VIBEY_PG_URL` is removed for every call, and the
 command must not notice.
@@ -86,7 +86,7 @@ ENDPOINT = {"VIBEY_OLLAMA_URL": "http://127.0.0.1:11434"}
 
 # The golden: the document in one fixed environment -- every variable above cleared, then
 # pointed at a local endpoint, so gptossloop (on by default) runs vibey's model and
-# qwenloop (off) its own -- committed so the VS Code extension's parser is tested against
+# qwenloop (off) its own -- committed so a client's parser is tested against
 # exactly what this command prints (amendment 7).
 GOLDEN = Path(__file__).parent / "golden" / "vibey-loops.json"
 GOLDEN_ENVIRONMENT = {**ENDPOINT}
@@ -608,7 +608,7 @@ def test_a_malformed_setting_is_named_and_its_value_never_shown(
 
 
 def test_the_committed_golden_is_what_the_command_prints_in_its_fixed_environment() -> None:
-    """The VS Code extension's parser is tested against this file, so the producer and the
+    """A client's parser is tested against this file, so the producer and the
     consumer cannot drift apart (amendment 7, sub-doctrine 12.e). After an intended change,
     regenerate it and commit the diff with the change:
 

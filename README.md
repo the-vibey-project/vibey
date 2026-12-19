@@ -234,17 +234,8 @@ Cursor, VS Code and Gemini CLI; `vibey connect` writes the registration for any 
 ([ADR-0100](docs/architecture/decisions/0100-host-driven-mcp-interface-and-chat-first-surfaces.md),
 [ADR-0101](docs/architecture/decisions/0101-the-acp-agent-and-self-installing-services.md),
 ADR-0108). The krypton desktop,
-phone and web apps are retired; the VS Code extension below is the last of them, and it is
-retired in a later change.
-
-### VS Code Extension (`clients/vscode`)
-
-Right-hand docked chat participant for VS Code, VSCodium, and Cursor. In the chat, address it
-as `@krypton`:
-
-| VS Code Right-Hand Chat Participant |
-| :---: |
-| <img src="screenshots/11-vscode-panel.png" width="720" alt="VS Code Extension Panel" /> |
+phone and web apps and the VS Code extension are retired; VS Code remains a supported host
+that talks to vibey over MCP through `vibey connect`.
 
 *Explore all screens and details in the [Visual Tour & Screenshots Guide](https://the-vibey-project.github.io/vibey/main/guides/gallery/).*
 
@@ -259,13 +250,12 @@ and whether it is signed are on [the downloads page](docs/guides/downloads.md).
 |---|---|
 | vibey, set up for a first project | The `--full` command at the top of this page. |
 | Your AI chat or editor driving vibey | `vibey connect --client claude_code --yes` in the folder you work in ([Drive vibey from another LLM](#drive-vibey-from-another-llm)). |
-| krypton for VS Code | From [GitHub Releases](https://github.com/the-vibey-project/vibey/releases) (retired in a later change; see ADR-0108). |
 | Remove an earlier krypton install | `curl -fsSL https://raw.githubusercontent.com/the-vibey-project/vibey/main/scripts/uninstall-krypton.sh \| sh -s -- --yes` (it never touches `vibey-engine`). |
 
 **What you need.** macOS or Linux (Windows is not supported) and **PostgreSQL 14 or newer**; the
 install script fetches `uv` and Python 3.12 itself. Every database-backed command reads its
 connection string from `VIBEY_PG_URL` and never guesses one. Memory, disk, GPU, network and each
-the VS Code extension's needs are on the [system requirements](docs/reference/system-requirements.md)
+interface's needs are on the [system requirements](docs/reference/system-requirements.md)
 page, re-measured every week; for a local model, memory is the binding constraint.
 
 **One install is the whole family.** The `vibey-engine` package puts `vibey`, the four runner
@@ -417,8 +407,8 @@ full schema, with defaults and an example file, is the
 
 ## Notifications
 
-vibey can tell you when a gate opens and when a project changes phase, by desktop alert or by an
-HMAC-SHA256-signed webhook (`X-Vibey-Signature`, see
+vibey can tell you when a gate opens and when a project changes phase, in the ACP chat and `vibey gates`, and by an
+HMAC-SHA256-signed webhook, messaging, email or SMS (`X-Vibey-Signature`, see
 [SECURITY.md](SECURITY.md#6-webhook-payload-integrity--implemented-unit-tested-and-active-when-configured)).
 It is off by default: set `[notifications] enabled = true` in the repository's `vibey.toml`, and
 `vibey new` stores that table with the project. Whether anyone was told is recorded on the ledger;

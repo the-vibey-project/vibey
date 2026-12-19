@@ -209,8 +209,8 @@ and the run artifacts instead of acting: `resume`, `status`, `logs`, `watch`, `s
 | `--base-url` | `<PREFIX>_BASE_URL`, else config `base_url` | OpenAI-compatible base URL, `/v1` included. |
 | `--model` | `<PREFIX>_MODEL`, else config `model`, else the engine's default | Model name the endpoint serves. |
 | `--capabilities` | none | The capability document vibey wrote; refused documents exit 78. |
-| `--desktop-notifications` / `--no-desktop-notifications` | on | Lifecycle desktop alerts; macOS alerts use the Ping sound. |
 | `--storm` | off | Sweep every repository's open backlog instead of running a plan. |
+| `--desktop-notifications` / `--no-desktop-notifications` | ignored | Retired: qwenloop no longer sends OS desktop alerts. Accepted (and hidden from `--help`) so older scripts keep working. |
 | `--max-attempts` | `3` (1 to 10) | Storm: repair iterations per item before reporting a blocker. |
 | `--owner` | `adammatthewsteinberger` | Storm: the GitHub owner whose repositories are discovered (needs `gh`). |
 | `--repos-root` | `~/git` | Storm: where the cloned repositories are looked for. |
@@ -242,7 +242,7 @@ storm never advances to another item while the current one is unresolved.
 Configure the repair bound with `--max-attempts` (default `3`):
 
 ```bash
-qwenloop run --storm --max-attempts 3 --desktop-notifications
+qwenloop run --storm --max-attempts 3
 ```
 
 The local runner prepares verified, commit-ready work. It does not push or

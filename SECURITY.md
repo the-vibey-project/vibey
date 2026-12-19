@@ -208,8 +208,8 @@ agent and its services) and ADR-0102 (local-first search), all under
   repository's config like any gate command. The scratch repository `vibey doctor
   --conformance` creates is driven by the application layer with the doctor's environment.
   The `az` CLI runs through its own executor with the system basics plus the Azure CLI's
-  configuration variables; the desktop notifier runs `osascript`/`notify-send` with the
-  system basics and passes the notification's text as arguments, never as script.
+  configuration variables. (The OS desktop notifier that once ran `osascript`/`notify-send`
+  is retired, so no notification path spawns a child process.)
 - All ledger and telemetry records run through redaction masks (`redact.py`) to prevent leakage of credentials, tokens, or private keys.
 
 ### 6. Webhook Payload Integrity — implemented, unit-tested, and active when configured
@@ -301,7 +301,7 @@ agent and its services) and ADR-0102 (local-first search), all under
 
 Python dependencies are gated by `pip-audit --skip-editable` in CI's `gates` job and in the
 pre-push hook. The npm lockfile, the root workspace, is gated by
-`vibey-gh advisory-check` in the `@vibey/core` and `VS Code extension` jobs. The check
+`vibey-gh advisory-check` in the lint job. The check
 runs `npm audit --json` and fails on every advisory at `[advisories] audit_level` (`high`) or
 worse, as `npm audit --audit-level=high` does. The one difference is that an advisory may be
 excepted in `.github/advisory-exceptions.toml`.

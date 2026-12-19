@@ -1,10 +1,10 @@
 {
-  "name": "vibey-clients",
+  "name": "vibey-toolchain",
   "private": true,
-  "description": "The npm workspace of vibey's TypeScript: the shared @vibey/core package and the krypton clients built on it (ADR-0062). The Python tree does not use it.",
+  "description": "The repository's own TypeScript toolchain: the compiler that builds the checked-in JavaScript artifacts (ADR-0088). The Python tree does not use it.",
   "license": "MIT",
-  "workspaces": [
-    "packages/vibey-core",
-    "clients/vscode"
-  ]
+  "devDependencies": {
+    "@types/node": "22.20.4",
+    "typescript": "7.0.2"
+  }
 }
