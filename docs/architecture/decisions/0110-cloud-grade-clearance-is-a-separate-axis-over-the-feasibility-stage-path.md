@@ -17,7 +17,8 @@ What exists on `develop` (read 2026-12-19):
 - **Precedent for a notice that ends in exactly one record:** `src/vibey/domain/gate_notice.py` (`GateNotified` or `GateNoticeUndeliverable`, with reminders counted from notice 0).
 - **A forward-compatible ledger reader:** `EventKind` and `EventKindParser` (`src/vibey/domain/ledger.py:37`, `:212`) return an `UnrecognizedEventKind` carrying the raw text instead of raising.
 - **The cost of "the bill" is unknown today.** `vibey-gh estimate` (`operation_estimate.py`) states that paid-lane spend and local generation-seconds do not reach it yet, so its cost is `unknown`.
-- **Not on develop:** `StatusClaim`, `MeasurementPort`, and a messaging adapter other than an in-memory one (`src/vibey/infrastructure/messaging/` holds only `in_memory.py`). Each is named where this record depends on it, and none is assumed.
+- **Not on develop:** `StatusClaim` and `MeasurementPort`. Each is named where this record depends on it, and none is assumed.
+- **On develop:** a Matrix adapter for the instant-messenger port (`src/vibey/infrastructure/messaging/matrix.py`). Whether a clearance notice can use it as-is, and with what room and credentials, is for the notice's child lane to settle.
 
 ## Decision
 
@@ -79,7 +80,7 @@ The hook that re-verifies at each transition:
 
 ### 5. The notice
 
-**Where "every reachable agent" is:** the ledger (always); the forge, as a comment on the open pull request, through the adapter the PR automation already uses; the messaging surface, **when its adapter exists** (today `infrastructure/messaging/` holds only an in-memory one, so Matrix is the surface lane's to deliver, and this record does not assume it); and the next handoff briefing.
+**Where "every reachable agent" is:** the ledger (always); the forge, as a comment on the open pull request, through the adapter the PR automation already uses; the messaging surface, through the Matrix adapter that exists (`infrastructure/messaging/matrix.py`), by way of that surface's lane once it is declared (8.f), so the notice never reaches the homeserver by a side door; and the next handoff briefing.
 
 **Its fields:** criterion, transition, threshold with unit and direction, the current reading with its source and `measured_at`, whether the state is a declared override or an automatic lapse, what ends it (`lifts_when`), and the bill (decision 6).
 
@@ -138,7 +139,7 @@ None: nothing computes clearance today. On first enablement, eight criteria are 
 
 - Clearance is mostly an honesty mechanism for now: it states that eight of ten criteria are unmeasured, loudly and on every transition, which is what 10.f requires.
 - It adds a second vocabulary beside #134's, deliberately; the two share the stage path and the unknown rule.
-- The messaging channel waits on an adapter that does not exist, and the bill waits on a cost integral that does not exist; both are named gaps with a stated fallback.
+- The bill waits on a cost integral that does not exist, and readings wait on a `MeasurementPort` that does not exist; both are named gaps with a stated fallback.
 
 ## Alternatives rejected
 
