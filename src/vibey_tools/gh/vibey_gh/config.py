@@ -1919,10 +1919,19 @@ class AiConfig:
 
     base_url: str = ""
     auth_secret: str = "ANTHROPIC_API_KEY"
+    # How `auth_secret` authorises the claude-code-action step: "api_key" (the default, the
+    # `anthropic_api_key` input, billed per token) or "oauth" (the `claude_code_oauth_token`
+    # input, a subscription token from `claude setup-token`; ADR-0107's subscription-first
+    # default). A gateway authenticates with the secret as a bearer token, so it has no oauth.
+    auth: str = "api_key"
 
     def __post_init__(self) -> None:
         if not SECRET_NAME_PATTERN.match(self.auth_secret):
             raise ValueError(f"ai.auth_secret is not a valid secret name: {self.auth_secret!r}")
+        if self.auth not in ("api_key", "oauth"):
+            raise ValueError(f"ai.auth must be 'api_key' or 'oauth', not {self.auth!r}")
+        if self.auth == "oauth" and self.base_url:
+            raise ValueError("ai.auth = 'oauth' cannot be combined with ai.base_url (a gateway)")
         if self.base_url:
             if not self.base_url.startswith(("http://", "https://")):
                 raise ValueError(f"ai.base_url must be an http(s) URL: {self.base_url!r}")
@@ -4180,6 +4189,7 @@ def load_config(root: Path | None = None, config: Path | None = None) -> GhConfi
         ai=AiConfig(
             base_url=data.get("ai", {}).get("base_url", ""),
             auth_secret=data.get("ai", {}).get("auth_secret", AiConfig.auth_secret),
+            auth=data.get("ai", {}).get("auth", AiConfig.auth),
         ),
         pr_automation=automation,
         unattended_approval=UnattendedApprovalConfig(
