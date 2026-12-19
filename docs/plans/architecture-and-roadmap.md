@@ -50,8 +50,10 @@ description: "How vibey is built: one PostgreSQL queue, an append-only ledger, a
 > `--azure az` (§15). The engine failover of
 > [ADR-0070](../architecture/decisions/0070-failover-to-the-sovereign-engine-and-handback-on-a-recorded-probe.md)
 > is wired into the worker (`bootstrap.py` composes its guard, prober and coordinator,
-> #2002). Two parts are not built: seeding the failover's gated brief into the next job's
-> session, and starting an ULTRA run (ULTRA is a selection-level effort only).
+> #2002). One part is not built: starting an ULTRA run (ULTRA is a selection-level effort
+> only). The engine that takes a retried BUILD job over from another one (a capacity
+> rejection, the failover, an engine failure) is seeded with the no-loss-gated brief, in
+> front of the item's prompt, by `application/rotation_seed.py`.
 >
 > **Since this was first written:** the runners and the `vibey-gh`, `vibey-skills` and
 > `vibey-bootstrap` tools moved into this repository as a uv workspace
@@ -1200,7 +1202,7 @@ isolation levels, selected per project:
 
 | Level | Mechanism (design) | Protects against | Status (2026-09-15) |
 |---|---|---|---|
-| `worktree` (default) | git worktree + destructive-command denies | concurrent-edit corruption | Implemented: worktree per item and engine state dirs excluded from git. The deny-list exists in `domain/command_guard.py` but nothing calls it yet. |
+| `worktree` (default) | git worktree + destructive-command denies | concurrent-edit corruption | Implemented: worktree per item and engine state dirs excluded from git. The classifier exists in `domain/command_guard.py` (`CommandClassifier`) but no engine seam calls it yet: the loop engines run their own shell tools, so the enforcement point is the runner (see `docs/plans/safety-net.md`). |
 | `container` | Docker/Podman, repo bind-mounted, network egress allow-listed to provider APIs | filesystem escape, exfiltration | Wired for loop-engine sessions. `infrastructure/container/` builds a hardened `docker`/`podman run` (read-only root, `--network=none` by default). `isolation.egress` is validated when read (`domain/egress.py`) and enforced by the runner's egress gate. Each loop-engine session runs in a container behind that gate when `level = "container"` (`infrastructure/container/isolation.py`); not yet exercised against a real Docker daemon. |
 | `vm` | Firecracker/Lima microVM | kernel-level escape | Accepted by config only; no runtime. |
 

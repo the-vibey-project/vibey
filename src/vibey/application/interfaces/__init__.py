@@ -237,6 +237,10 @@ from vibey.application.interfaces.review import (
     AutomatedReviewRunner,
     ReviewArtifactWriter,
 )
+from vibey.application.interfaces.rotation_seed_interface import (
+    RotationSeed,
+    RotationSeedServiceInterface,
+)
 from vibey.application.interfaces.run_folder_writer_interface import RunFolderWriterInterface
 from vibey.application.interfaces.run_input_ledger_interface import RunInputLedgerInterface
 from vibey.application.interfaces.run_inputs_interface import RunInputsInterface
@@ -487,6 +491,8 @@ __all__ = [
     "SessionTokenSourceInterface",
     "SessionWebPrincipalsInterface",
     "HubLocatorInterface",
+    "RotationSeed",
+    "RotationSeedServiceInterface",
     "RunWebGrantsInterface",
     "WebConnectorInterface",
 ]

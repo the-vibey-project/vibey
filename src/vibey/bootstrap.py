@@ -166,6 +166,7 @@ from vibey.application.review_deployment_choice_handler import ReviewDeploymentC
 from vibey.application.review_publish_handler import ReviewPublishHandler
 from vibey.application.review_triage_handler import ReviewTriageHandler
 from vibey.application.rotation_handoff import RotationHandoffService
+from vibey.application.rotation_seed import RotationSeedService
 from vibey.application.run_inputs_service import RunInputsService
 from vibey.application.run_inputs_settings import RunInputsSettingsLoader
 from vibey.application.run_web_grants import RunWebGrants
@@ -917,6 +918,10 @@ def build_full_worker(
         tracer=tracer,
         metrics=metrics,
     )
+    # The engine that takes a retried job over from another one is handed the gated no-loss
+    # brief, written the way a wind-down's is (ADR-0070): rotation never drops the session's
+    # state silently.
+    rotation_seed = RotationSeedService(ledger=resources.ledger, write_ledger=GuardedLedgerWriter())
     skills_context = compiler_from_config(project.config, repo_path=repo_root)
     # The person's pastes and files, given to every BUILD run the same way (SP-LOOPS Phase 3).
     # The `[inputs]` limits are read from the person's own `vibey.toml` at each run that has
@@ -981,6 +986,7 @@ def build_full_worker(
             inputs=run_inputs,
             capabilities=loop_capabilities,
             web=web_grants,
+            rotation_seed=rotation_seed,
         )
         return _recording(handler, adapter, meter)
 
