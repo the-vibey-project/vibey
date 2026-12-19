@@ -194,3 +194,13 @@ def test_refusing_reads_answers_a_planted_link_as_absent_and_still_raises_on_wri
     assert files.size(worktree / "ok.txt") == 2
     with files.open_write(worktree / "w.txt") as out:
         out.write("w")
+
+
+def test_a_directory_removed_under_a_write_is_an_error_not_a_skipped_write(
+    host: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    worktree, _ = host
+    files = ContainedFiles(worktree)
+    monkeypatch.setattr(files, "_parent", lambda parts, *, create: None)
+    with pytest.raises(FileNotFoundError, match="vanished"):
+        files.write_text(worktree / "a" / "b.txt", "x")

@@ -124,7 +124,10 @@ class ContainedFiles:
 
     def _create(self, path: Path, flags: int) -> int:
         descriptor = self._open(path, os.O_WRONLY | os.O_CREAT | flags, create=True)
-        assert descriptor is not None  # `create` made every directory on the way
+        if descriptor is None:
+            # The session removed a directory between the `mkdir` and the open: a write the
+            # host was to make did not happen, which is an error, never a silent skip.
+            raise FileNotFoundError(f"{path} vanished while it was being created")
         return descriptor
 
     def write_text(self, path: Path, text: str, *, exclusive: bool = False) -> None:
