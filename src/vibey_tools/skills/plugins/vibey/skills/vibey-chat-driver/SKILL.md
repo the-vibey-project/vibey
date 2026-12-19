@@ -51,6 +51,7 @@ Consequences for your workflow:
 
 ### Step 1: Orient (`vibey_projects` and `vibey_gates`)
 At the start of a session or when the user asks "what is vibey doing?":
+To say how a project is going, call `vibey_digest` (`project_id` is optional; it reads the newest project): one call returns a few plain sentences in `text` and a small structured summary of what is running, the latest events and each open gate, so you need not stitch the calls below together. A gate it marks `answerable_here: false` spends money or opts into deployment: tell the person to run its `host_command` (`vibey answer <gate id>`) on the host; you cannot answer it.
 1. Call `vibey_projects` to list active projects, their current phase, and `open_gates` count.
 2. Call `vibey_gates` to see any parked human gates waiting for a decision.
 3. Call `vibey_status` with `project_id` for the active project to inspect cycle progress, queue depth, and engine circuit health (`gptossloop`, `claudeloop`, `codexloop`, `qwenloop`).

@@ -34,6 +34,7 @@ IntentKind = Literal[
     "help",
     "projects",
     "status",
+    "digest",
     "gates",
     "answer_gate",
     "budget",
@@ -92,6 +93,23 @@ BUILD_VERB_RE: Final = re.compile(
     re.IGNORECASE | re.DOTALL,
 )
 """`build me a pizza ordering app`: read as a new project only when no project is selected."""
+DIGEST_PHRASES: Final[frozenset[str]] = frozenset(
+    {
+        "digest",
+        "progress",
+        "how is it going",
+        "how's it going",
+        "how are we doing",
+        "what is happening",
+        "what's happening",
+        "what is going on",
+        "what's going on",
+        "catch me up",
+        "update",
+    }
+)
+"""Plain-words questions about progress, said bare: each is the digest (ADR-0108), which needs
+no selected project because it falls back to the newest one."""
 MIN_TASK_WORDS: Final = 3
 """A request shorter than this is a command, not something to build (`create gate`)."""
 LEADING_SLUG_FILLER: Final = frozenset(
@@ -165,6 +183,13 @@ CHAT_SLASH_COMMANDS: Final[tuple[ChatSlashSpec, ...]] = (
         title="Project status",
         description="Show a project's phase, cycle, queue depth and engine circuits.",
         tool_name="vibey_status",
+    ),
+    ChatSlashSpec(
+        slash="digest",
+        usage="/digest [project-id]",
+        title="Progress digest",
+        description="Say in plain words how a project is going: what runs, what happened, what waits.",
+        tool_name="vibey_digest",
     ),
     ChatSlashSpec(
         slash="gates",
@@ -386,6 +411,9 @@ class HubChat(HubChatInterface):
         if cmd == "gates":
             target = self._optional_uuid(rest, fallback=project_id)
             return ChatIntent(kind="gates", tool_name="vibey_gates", project_id=target)
+        if cmd == "digest":
+            target = self._optional_uuid(rest, fallback=project_id)
+            return ChatIntent(kind="digest", tool_name="vibey_digest", project_id=target)
         if cmd == "status":
             target = self._require_uuid(rest, fallback=project_id, command="/status")
             return ChatIntent(kind="status", tool_name="vibey_status", project_id=target)
@@ -575,7 +603,9 @@ class HubChat(HubChatInterface):
             return ChatIntent(kind="lanes", tool_name="vibey_lanes", project_id=project_id)
         if lower in ("doctor", "health", "check health"):
             return ChatIntent(kind="doctor", tool_name="vibey_doctor", project_id=project_id)
-        if lower in ("status", "project status", "how is it going", "how is it going?"):
+        if lower.rstrip("?!. ") in DIGEST_PHRASES:
+            return ChatIntent(kind="digest", tool_name="vibey_digest", project_id=project_id)
+        if lower in ("status", "project status"):
             if project_id is None:
                 return ChatIntent(kind="projects", tool_name="vibey_projects", project_id=None)
             return ChatIntent(kind="status", tool_name="vibey_status", project_id=project_id)
@@ -680,6 +710,8 @@ class HubChat(HubChatInterface):
                     gate_note = f" ({open_count} open gate(s))" if open_count else ""
                     lines.append(f"- {name} [{phase}]{gate_note}")
             return "\n".join(lines)
+        if intent.kind == "digest" and isinstance(result, Mapping):
+            return str(result.get("text") or "Nothing to report yet.")
         if intent.kind == "status" and isinstance(result, Mapping):
             project = result.get("project")
             proj_map = project if isinstance(project, Mapping) else result

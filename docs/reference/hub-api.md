@@ -125,6 +125,7 @@ scopes it holds.
 | `POST` | `/api/v1/projects/{project_id}/work/start` | `run` | [Projects](#projects) |
 | `POST` | `/api/v1/projects/{project_id}/work/pause` | `run` | [Projects](#projects) |
 | `POST` | `/api/v1/projects/{project_id}/abandon` | `run` | [Projects](#projects) |
+| `GET` | `/api/v1/digest` | `view` | [Routes with no single command](#routes-with-no-single-command) |
 | `GET` | `/api/v1/gates` | `view` | [One contract with the CLI](#one-contract-with-the-cli) |
 | `POST` | `/api/v1/gates/{gate_id}/answer` | `answer`; also `spend` for a spending gate | [Routes with no single command](#routes-with-no-single-command) |
 | `POST` | `/api/v1/chat/messages` | the scope of the command it runs (`/help` needs `view`) | [Routes with no single command](#routes-with-no-single-command) |
@@ -174,8 +175,18 @@ otherwise it is refused with 403.
 
 ## Routes with no single command
 
-Four routes have no single command behind them:
+Five routes have no single command behind them:
 
+- `GET /api/v1/digest[?project_id=…]` is a project's progress in a few plain sentences, for an
+  agent to narrate in one call (ADR-0108). It returns `{"project", "work", "recent",
+  "open_gates", "gates", "text"}`: the project's name, phase and cycle; how many jobs are
+  running, queued and waiting; the latest notable ledger events in vibey's own words (never a
+  payload); and each open gate (up to ten) with its `kind`, `prompt`, `options`,
+  `answerable_here` and, for a gate that spends money or opts into deployment,
+  `host_command` (`vibey answer <gate id>`), because the agent principal cannot answer it.
+  `text` is three to eight sentences. Without `project_id` it reads the newest project; with
+  no project at all it says so. It needs `view`, and every string that came from a repository,
+  a worker or the ledger is cleaned and capped.
 - `POST /api/v1/gates/{gate_id}/answer` takes `{"answer": {...}, "request_id": "…"}`,
   where `answer` is what `vibey answer --raw` takes. It answers through the same service as
   `vibey answer`: once, recorded under the caller's name. The same `request_id` with the
@@ -195,6 +206,7 @@ The chat commands (`src/vibey/domain/hub_chat.py`):
 |---|---|---|
 | `/projects` | | Lists every project. |
 | `/status [project-id]` | | One project's status. |
+| `/digest [project-id]` | | How a project is going, in plain sentences (also `how is it going?`, `progress`, `catch me up`). |
 | `/gates [project-id]` | | The open gates. |
 | `/answer <gate-id> <choice\|json>` | `/reply` | Answers a gate. |
 | `/budget [project-id]` | | A project's caps and spend. |

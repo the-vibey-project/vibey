@@ -512,3 +512,55 @@ def test_an_attached_resource_never_names_the_project() -> None:
     intent = HUB_CHAT.parse("use vibey to build me a parser app now\n\nATTACHED zebra stripes text")
     assert intent.name == "parser-app-now"
     assert intent.intake.endswith("ATTACHED zebra stripes text")
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "how is it going",
+        "How is it going?",
+        "how's it going?",
+        "progress",
+        "what's happening",
+        "What is going on?!",
+        "catch me up",
+        "digest",
+    ],
+)
+def test_a_plain_progress_question_is_the_digest_with_or_without_a_selected_project(
+    message: str,
+) -> None:
+    for selected in (None, PID):
+        intent = HUB_CHAT.parse(message, project_id=selected)
+        assert (intent.kind, intent.tool_name, intent.project_id) == (
+            "digest",
+            "vibey_digest",
+            selected,
+        )
+
+
+def test_the_digest_slash_command_takes_an_optional_project() -> None:
+    assert HUB_CHAT.parse("/digest").project_id is None
+    assert HUB_CHAT.parse("/digest", project_id=PID).project_id == PID
+    assert HUB_CHAT.parse(f"/digest {OTHER_PID}", project_id=PID).project_id == OTHER_PID
+    with pytest.raises(LifecycleInvalid, match="not a valid UUID"):
+        HUB_CHAT.parse("/digest nope")
+    assert "/digest" in HUB_CHAT.help_text()
+    assert {spec.slash: spec.tool_name for spec in CHAT_SLASH_COMMANDS}["digest"] == "vibey_digest"
+
+
+def test_a_digest_turn_replies_with_the_digests_text() -> None:
+    told = HUB_CHAT.summarize_turn(
+        intent=ChatIntent(kind="digest"),
+        tool_calls=[{"name": "vibey_digest", "result": {"text": "alpha is in build."}}],
+        gates=[],
+        project_id=PID,
+    )
+    assert told["reply"] == "alpha is in build."
+    empty = HUB_CHAT.summarize_turn(
+        intent=ChatIntent(kind="digest"),
+        tool_calls=[{"name": "vibey_digest", "result": {}}],
+        gates=[],
+        project_id=None,
+    )
+    assert empty["reply"] == "Nothing to report yet."
