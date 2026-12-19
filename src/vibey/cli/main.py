@@ -2974,9 +2974,7 @@ def worker(
             )
             # A worker killed outright could not remove its containers and networks: remove
             # those whose owner process is gone (a live worker's are never touched).
-            reaped = await EngineContainerLauncher.reap_all_orphans()
-            if reaped:
-                typer.echo(f"removed {reaped} container resource(s) of a worker that was killed")
+            await EngineContainerLauncher.reap_all_orphans()
 
             # TEMPORARY: pinning down why a scaled-in pod isn't draining within
             # the expected ~60s on minikube (observed: stuck well past 5m, the
