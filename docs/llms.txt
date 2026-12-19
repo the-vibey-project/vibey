@@ -36,6 +36,7 @@ This index is generated from the documentation's navigation by `scripts/llms_txt
 
 ## Demos, by audience
 
+- [For a government and its military](https://the-vibey-project.github.io/vibey/main/guides/demos/government/): A walk-through for a small software team in a government's armed forces or civil agency that builds an equipment-readiness log on a model it hosts itself, with the network shut, scopes it can read, and a record an…
 - [For a non-profit](https://the-vibey-project.github.io/vibey/main/guides/demos/non-profit/): A walk-through for a small non-profit team that builds a volunteer shift sign-up tool on a local model with a spending brake, answers the questions only people can, and ends with a record a board can read.
 
 ## What do you want to do?

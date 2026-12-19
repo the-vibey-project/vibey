@@ -1,0 +1,1 @@
+Adds the government and military demo, a worked walk-through for a small team in a government's armed forces or civil agency (sub-doctrine 2.a), and links it from the README, the docs index and the navigation. It states plainly that vibey holds no certification and which controls stay with the user.
