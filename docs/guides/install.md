@@ -315,8 +315,8 @@ but nothing new is built for them.
   background, does nothing if one already runs, and `vibey hub stop` stops it. `vibey acp`
   installs user-level services that keep the hub and a worker running.
 - **To remove an earlier krypton install,** see [Remove the krypton interfaces](#remove-the-krypton-interfaces).
-- **The VS Code extension** is retired in a later change; until it is, its guide is
-  [VS Code extension](vscode-extension.md).
+- **The VS Code extension** is retired (ADR-0108); VS Code is a host for vibey over MCP, set
+  up with `vibey connect --client vscode`.
 
 `vibey hub pair`, `vibey hub devices` and `vibey hub revoke` still exist, with the hub's pairing
 routes ([ADR-0071](../architecture/decisions/0071-hub-pairing-and-trust.md)); no client in this
@@ -419,7 +419,7 @@ It is your machine: you can still remove anything with your own tools, such as
 - [Let another LLM drive vibey](drive-from-an-llm.md): connect Claude Code, Codex, Cursor or Zed
   and run projects from chat.
 - [Drive a project from anywhere](drive-a-project.md): start, answer, pause and unwind a project
-  from a terminal, VS Code or the desktop app.
+  from a terminal or the desktop app.
 - [Local models on Ollama](local-models-ollama.md): the model, its settings, and how to run
   unattended.
 

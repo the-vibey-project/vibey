@@ -1471,7 +1471,7 @@ vibey answer 3f9c2a1e --raw '{"max_dollars": 25}'
 
 | Option | What it does |
 |---|---|
-| `--by NAME` | the name the answer is recorded under, for a tool that runs the command (the VS Code extension says `vibey-vscode`). Defaults to the account running the command. It is a label for the record, not a permission: the account is always recorded beside it. |
+| `--by NAME` | the name the answer is recorded under, for a tool that runs the command (it names itself). Defaults to the account running the command. It is a label for the record, not a permission: the account is always recorded beside it. |
 | `--request-id ID` | names this request so a retry is safe. The same id with the same answer is a no-op once it has landed. Without one, every run is a new request. |
 
 [`vibey gates`](#vibey-gates-project_id) prints, beside each open gate, the
@@ -2149,7 +2149,7 @@ vibey budget set --max-cycle-dollars 15 --max-cycle-turns 100
 | | `--all` | off | Every project, newest first (by creation time, then id). With `--json`, an array. Not together with `PROJECT_ID` (exit 2). |
 | `budget set [PROJECT_ID]` | `--max-cycle-dollars F` | unset | Set the dollar cap: a finite number above zero. |
 | | `--max-cycle-turns N` | unset | Set the turn cap: a whole number above zero. At least one of the two is required. |
-| | `--by NAME` | the account running it | The name the change is recorded under. A tool that runs the command names itself; the VS Code extension says `vibey-vscode`. |
+| | `--by NAME` | the account running it | The name the change is recorded under. A tool that runs the command names itself. |
 | `budget clear [PROJECT_ID]` | `--dollars`, `--turns`, `--all` | — | Remove the dollar cap, the turn cap, or both. At least one is required. The project is then uncapped for it, as if it had never been set. |
 | | `--by NAME` | the account running it | As for `set`. |
 

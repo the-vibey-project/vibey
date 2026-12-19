@@ -8,7 +8,7 @@ description: The continuation prompt that derives vibey's next version, promotes
 > is derived from what changed, never chosen, and vibey is held below 1.0
 > (`[version] max_major = 0`). Promotion from `develop` to `main` is a person's decision; the
 > agent stops before it unless a person says go, and afterwards verifies PyPI, the GitHub
-> Release and its files, Open VSX and the site. GitHub runs it weekly as a drill that changes
+> Release and its files and the site. GitHub runs it weekly as a drill that changes
 > nothing.
 
 Derive the version, promote `develop` to `main`, and verify every channel and every file a
@@ -21,7 +21,7 @@ below still holds and changes nothing.
 - **Mode when GitHub runs it weekly:** drill — verifies and reports; changes nothing.
 - **What it is for:** Derive the version, promote develop to main, and verify every channel and every asset.
 - **Decision records:** 108, the newest 0108 — ACP is the primary interface; the three krypton clients are retired.
-- **Lanes it keeps usable:** [Promote](https://github.com/the-vibey-project/vibey/actions/workflows/promote-to-main.yml), [Release](https://github.com/the-vibey-project/vibey/actions/workflows/vibey-engine.yml), [GitHub Release](https://github.com/the-vibey-project/vibey/actions/workflows/github-release.yml), [Release binaries](https://github.com/the-vibey-project/vibey/actions/workflows/release-binaries.yml), [Release surfaces](https://github.com/the-vibey-project/vibey/actions/workflows/release-surfaces.yml), [Open VSX](https://github.com/the-vibey-project/vibey/actions/workflows/openvsx.yml).
+- **Lanes it keeps usable:** [Promote](https://github.com/the-vibey-project/vibey/actions/workflows/promote-to-main.yml), [Release](https://github.com/the-vibey-project/vibey/actions/workflows/vibey-engine.yml), [GitHub Release](https://github.com/the-vibey-project/vibey/actions/workflows/github-release.yml), [Release binaries](https://github.com/the-vibey-project/vibey/actions/workflows/release-binaries.yml), [Release surfaces](https://github.com/the-vibey-project/vibey/actions/workflows/release-surfaces.yml).
 - **Agent skills it relies on:** `.claude/skills/vibey-releasing/SKILL.md`.
 <!-- END GENERATED continuation:state -->
 
@@ -51,7 +51,6 @@ The version is derived, never chosen.
    - The GitHub Release vibey-vX: every declared file is attached (docs/guides/downloads.md),
      every file matches SHA256SUMS (`shasum -a 256 -c SHA256SUMS`), and every file verifies
      with `gh attestation verify <file> --repo the-vibey-project/vibey`.
-   - Open VSX lists the-vibey-project.krypton at the extension's version.
    - The site, paper and book answer 200 under https://the-vibey-project.github.io/vibey/main/.
 5. Report each check with its result. A check you could not run is "not verified", never
    "passed". Never publish, tag, yank or delete anything by hand.

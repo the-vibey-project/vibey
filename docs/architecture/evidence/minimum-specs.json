@@ -383,7 +383,6 @@
     "PostgreSQL 14-17 and git older than 2.54: only PostgreSQL 18.4 and git 2.54 ran; the floors are declared.",
     "Python 3.12.0-3.12.12: only 3.12.13 ran. Python 3.15 does not install yet (no pydantic-core wheel).",
     "pip and pipx install paths: only uv was used.",
-    "The VS Code extension inside VS Code.",
     "Paid engines end to end, the RabbitMQ bus, and the opt-in integrations (Azure, the operator, webhooks, SMTP).",
     "The LAN hub on a real network interface (mDNS multicast was not observed)."
   ],
@@ -1437,17 +1436,6 @@
       "cadence": "once"
     },
     {
-      "id": "declared.node_recommended",
-      "label": "Node the repository pins for development",
-      "value": "24",
-      "unit": "version",
-      "status": "declared",
-      "method": "read `^\\s*(\\S+)\\s*$` from .node-version",
-      "measured_at": "2026-10-26T14:26:13.838Z",
-      "source": ".node-version",
-      "cadence": "weekly"
-    },
-    {
       "id": "declared.ollama_timeout_s",
       "label": "Per-request model timeout",
       "value": 900,
@@ -1489,28 +1477,6 @@
       "method": "read `^\\s+context_window:\\s*int\\s*=\\s*([\\d_]+)` from src/vibey_runners/qwen/src/qwenloop/domain/config.py",
       "measured_at": "2026-10-26T14:26:13.837Z",
       "source": "src/vibey_runners/qwen/src/qwenloop/domain/config.py",
-      "cadence": "weekly"
-    },
-    {
-      "id": "declared.vscode_engine",
-      "label": "VS Code the extension declares",
-      "value": "^1.90.0",
-      "unit": "semver",
-      "status": "declared",
-      "method": "read `\"vscode\":\\s*\"([^\"]+)\"` from clients/vscode/package.json",
-      "measured_at": "2026-10-26T14:26:13.837Z",
-      "source": "clients/vscode/package.json",
-      "cadence": "weekly"
-    },
-    {
-      "id": "declared.vscode_node",
-      "label": "Node to build the VS Code extension",
-      "value": ">=20",
-      "unit": "semver",
-      "status": "declared",
-      "method": "read `\"node\":\\s*\"([^\"]+)\"` from clients/vscode/package.json",
-      "measured_at": "2026-10-26T14:26:13.837Z",
-      "source": "clients/vscode/package.json",
       "cadence": "weekly"
     },
     {

@@ -19,7 +19,7 @@ CWD: Final = "{cwd}"
 
 class RunArgvTemplate:
     """`build_argv`'s `run` command line with its per-run values left as placeholders, for a
-    caller that starts a runner itself -- the VS Code extension, through `vibey loops`.
+    caller that starts a runner itself, through `vibey loops`.
 
     It makes `build_argv`'s per-engine choices, and carries the descriptor's `launch_flags`
     (the flags every new lane is given, #1666) as plain arguments: `{plan_flag?}` is there only when the

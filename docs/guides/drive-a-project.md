@@ -1,5 +1,5 @@
 ---
-description: Start a vibey project, answer its questions, give it files, pause, resume and unwind it, from a terminal, a chat LLM, VS Code, the desktop app or Zed.
+description: Start a vibey project, answer its questions, give it files, pause, resume and unwind it, from a terminal, a chat LLM, the desktop app or Zed.
 ---
 
 # Drive a project from anywhere
@@ -18,22 +18,22 @@ they happen to be in. To let Claude Code or another chat assistant do the drivin
 
 **Checked** against the vibey-engine 0.4.0 source on `develop` (2026-11-24): the command help of
 `vibey new`, `answer`, `gates`, `recover`, `retry`, `abandon`, `inputs`, `projects` and
-`hub pair`, the hub's lifecycle code, and the VS Code source. The steps
+`hub pair`, the hub's lifecycle code, and the MCP and ACP front doors. The steps
 were not run end to end on a fresh machine here.
 
 ## The lesson
 
 Daniel had started a project from his laptop's terminal before lunch, and now he was looking at
-it in VS Code and frowning.
+it in his chat assistant and frowning.
 
-**Daniel:** Professor, I started this in the terminal. If I pause it from VS Code, do the two of
+**Daniel:** Professor, I started this in the terminal. If I pause it from my chat assistant, do the two of
 them fight?
 
 **Professor Feynman:** Think of a busy restaurant. You can order at the counter, by phone, or on
 an app. Three ways in, one kitchen. Every order ends up as the same ticket on the same rail, and
 the cook does not care how it arrived.
 
-**Daniel:** So the terminal, VS Code and the desktop app are just different counters.
+**Daniel:** So the terminal, the chat assistant and the desktop app are just different counters.
 
 **Professor Feynman:** Yes. Each one turns your click or your sentence into the same few `vibey`
 commands: `vibey new` to start, `vibey answer` to reply, `vibey recover` to pause,
@@ -126,22 +126,18 @@ a pairing grants nothing unless you name it.
 
 ### The same four actions on every surface
 
-| | Terminal | Chat LLM over MCP | VS Code (`@krypton`) | krypton desktop | Zed (ACP) |
-|---|---|---|---|---|---|
-| **Start** | `vibey new NAME`, then `vibey retry ID --keep-workers --start-worker` | Ask; it calls `vibey_start_project` | `@krypton /new NAME [what to build]` | **Chat** `/new`, or **Start a project** (`Ctrl+N`) | `/new NAME WHAT TO BUILD` in the agent panel |
-| **Answer a question** | `vibey gates`, then `vibey answer GATE_ID ...` | Ask; `vibey_gates`, then `vibey_answer_gate` | `@krypton /next`, then `/reply 1`, or the inline card | **Chat** inline gate card, or **Gates** | A permission request: pick an option |
-| **Pause / resume** | `vibey recover --project ID --stop-workers` / `vibey retry ID --keep-workers --start-worker` | Ask; `vibey_pause_work` / `vibey_start_work` | `/pause`, `/resume` | **Chat** `/pause`, `/start`, or the row's menu | `/pause`, `/start` |
-| **Unwind** | `vibey abandon ID --reason "..." --dry-run`, then without `--dry-run` | Ask; `vibey_abandon_project`, dry run first | `/unwind [why]` | **Chat** `/abandon`, or the row's menu | `/abandon [ID] REASON`, then again with `--confirm` |
+| | Terminal | Chat LLM over MCP | krypton desktop | Zed (ACP) |
+|---|---|---|---|---|
+| **Start** | `vibey new NAME`, then `vibey retry ID --keep-workers --start-worker` | Ask; it calls `vibey_start_project` | **Chat** `/new`, or **Start a project** (`Ctrl+N`) | `/new NAME WHAT TO BUILD` in the agent panel |
+| **Answer a question** | `vibey gates`, then `vibey answer GATE_ID ...` | Ask; `vibey_gates`, then `vibey_answer_gate` | **Chat** inline gate card, or **Gates** | A permission request: pick an option |
+| **Pause / resume** | `vibey recover --project ID --stop-workers` / `vibey retry ID --keep-workers --start-worker` | Ask; `vibey_pause_work` / `vibey_start_work` | **Chat** `/pause`, `/start`, or the row's menu | `/pause`, `/start` |
+| **Unwind** | `vibey abandon ID --reason "..." --dry-run`, then without `--dry-run` | Ask; `vibey_abandon_project`, dry run first | **Chat** `/abandon`, or the row's menu | `/abandon [ID] REASON`, then again with `--confirm` |
 
 The surface-specific guides: [Let another LLM drive vibey](drive-from-an-llm.md) for Claude Code,
 Codex, Cursor, VS Code's own chat, Claude Desktop and Gemini CLI;
-[VS Code extension](vscode-extension.md) for `@krypton`; [Drive vibey from Zed (ACP)](acp.md);
-and the desktop app's
+[Drive vibey from Zed (ACP)](acp.md); and the desktop app's
 [README](https://github.com/the-vibey-project/vibey/blob/develop/clients/desktop/README.md).
-In VS Code the chat stays with the project and tells you, in plain words, each phase it enters,
-each job that fails, and the moment it needs you or is done; `@krypton /follow` picks the thread
-up again after a break. The desktop app and the VS Code extension start the hub for you when they
-open.
+The desktop app starts the hub for you when it opens.
 
 ### Before a device or an LLM can start a project
 
@@ -239,7 +235,6 @@ is on your disk. A project already abandoned is left as it is; a finished projec
 
 - [Let another LLM drive vibey](drive-from-an-llm.md): hand the driving to Claude Code, Codex or
   another chat assistant.
-- [VS Code extension](vscode-extension.md): everything `@krypton` can do inside the editor.
 - [CLI reference](../reference/cli.md): every flag of `vibey new`, `answer`, `retry`, `recover`
   and `abandon`.
 

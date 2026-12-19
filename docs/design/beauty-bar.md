@@ -11,7 +11,6 @@ The ruling, in the operator's words:
 **Where it applies.** Every surface a person touches:
 
 - every client app: the desktop app, the mobile apps and the web app;
-- the VS Code extension;
 - the documentation site;
 - notifications and sounds.
 
@@ -49,8 +48,7 @@ a value of its own.
 ## BB-2 — Dark and light themes, and three theme modes
 
 **Rule.** Every surface ships a dark theme and a light theme, both designed on purpose.
-Every GUI platform (the desktop app, the mobile apps, the web app, the VS Code extension's
-own views and the docs site) offers **three theme modes: Light, Dark and System.**
+Every GUI platform (the desktop app, the mobile apps, the web app and the docs site) offers **three theme modes: Light, Dark and System.**
 
 - **System is the default.** It follows the operating system's appearance and switches
   live when the operating system switches, with no restart and no reload.
@@ -139,19 +137,19 @@ jump.
 
 **Rule.** Every client offers the same features. The parity matrix:
 
-| Feature | Desktop | Mobile | Web | VS Code |
-|---|---|---|---|---|
-| Projects and phases | ✓ | ✓ | ✓ | ✓ |
-| Gates (answer) | ✓ | ✓ | ✓ | ✓ |
-| Lanes live (watch, stop, wind-down, prompt) | ✓ | ✓ | ✓ | ✓ |
-| Loop, engine and effort picker, including ULTRA | ✓ | ✓ | ✓ | ✓ |
-| Budgets and spend | ✓ | ✓ | ✓ | ✓ |
-| Doctor | ✓ | ✓ | ✓ | ✓ |
-| Command palette and slash commands | ✓ | ✓ | ✓ | ✓ |
-| Notifications | ✓ | ✓ | ✓ | ✓ |
-| Devices and pairing | ✓ | ✓ | ✓ | ✓ |
-| Themes | ✓ | ✓ | ✓ | ✓ |
-| Onboarding | ✓ | ✓ | ✓ | ✓ |
+| Feature | Desktop | Mobile | Web |
+|---|---|---|---|
+| Projects and phases | ✓ | ✓ | ✓ |
+| Gates (answer) | ✓ | ✓ | ✓ |
+| Lanes live (watch, stop, wind-down, prompt) | ✓ | ✓ | ✓ |
+| Loop, engine and effort picker, including ULTRA | ✓ | ✓ | ✓ |
+| Budgets and spend | ✓ | ✓ | ✓ |
+| Doctor | ✓ | ✓ | ✓ |
+| Command palette and slash commands | ✓ | ✓ | ✓ |
+| Notifications | ✓ | ✓ | ✓ |
+| Devices and pairing | ✓ | ✓ | ✓ |
+| Themes | ✓ | ✓ | ✓ |
+| Onboarding | ✓ | ✓ | ✓ |
 
 One exception is the law's, not the design's: the unlimited budget (no cap) can be
 switched **on** only from the host, never from a phone or the web app (sub-doctrine 8.b).
@@ -200,8 +198,7 @@ is installed:
 
 - **event classes:** a gate needs you; a run or an ULTRA pass finished; a run failed or was
   parked; a budget step; an unlimited-spend reminder; a device paired;
-- **delivery:** the desktop app on macOS and Linux, push on mobile, and VS Code's
-  notifications, with the platform's own path as the fallback;
+- **delivery:** the desktop app on macOS and Linux, and push on mobile, with the platform's own path as the fallback;
 - **manners:** bursts are coalesced; Focus and Do Not Disturb are respected; each class is
   opt-in; there is a volume control and a silent mode; nothing is sent per turn;
 - **actions:** each notification offers the next step (Open, Answer, Stop);
@@ -221,8 +218,8 @@ is installed:
 
 ## BB-11 — Stable and nightly channels, side by side
 
-**Rule.** Every GUI platform (the desktop app, the mobile apps, the web app and the VS Code
-extension) ships two channels:
+**Rule.** Every GUI platform (the desktop app, the mobile apps and the web app) ships two
+channels:
 
 - **stable,** built from `main`;
 - **nightly** (the dev channel), built from `develop`.

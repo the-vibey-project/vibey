@@ -301,7 +301,7 @@ agent and its services) and ADR-0102 (local-first search), all under
 
 Python dependencies are gated by `pip-audit --skip-editable` in CI's `gates` job and in the
 pre-push hook. The npm lockfile, the root workspace, is gated by
-`vibey-gh advisory-check` in the `@vibey/core` and `VS Code extension` jobs. The check
+`vibey-gh advisory-check` in the lint job. The check
 runs `npm audit --json` and fails on every advisory at `[advisories] audit_level` (`high`) or
 worse, as `npm audit --audit-level=high` does. The one difference is that an advisory may be
 excepted in `.github/advisory-exceptions.toml`.

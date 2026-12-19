@@ -109,18 +109,11 @@ flowchart TB
     K8sCRD -->|reconciled by| IOperatorHandlers
     IOperatorHandlers --> AppResources
 
-    subgraph Clients["krypton clients — every app and interface (sub-doctrine 9.e, ADR-0065 – ADR-0068)"]
-        VibeyCore["packages/vibey-core — @vibey/core<br/>pure TypeScript shared by every client, HubTransport (ADR-0067)"]
-        VSCodeExt["clients/vscode — krypton VS Code extension (ADR-0059)"]
-    end
-
     subgraph HubLayer["The hub — vibey serve (ADR-0068, ADR-0071)"]
         Hub["infrastructure/hub/ — HTTP API every krypton client reaches,<br/>loopback by default; WS live feed (migration 0019 NOTIFY);<br/>pairing: QR + 6-digit code, per-device HMAC keys, deny by default;<br/>declared LAN over self-signed TLS, mDNS _vibey._tcp ·<br/>application/hub/hub_service.py"]
     end
     CLI -->|"vibey serve · vibey hub pair / devices / revoke"| Hub
     Hub --> AppResources
-    VibeyCore --> Hub
-    VSCodeExt --> VibeyCore
 
     subgraph Agents["Agent, state, web and run-input surfaces — all reach the hub or the ports"]
         McpAcp["cli/mcp.py · cli/acp.py · cli/connect.py<br/>vibey mcp: stdio MCP server over the hub (ADR-0100);<br/>vibey acp: ACP agent for editors such as Zed, user-level services (ADR-0101);<br/>vibey connect: writes the registration into Claude Code, Claude Desktop, Codex,<br/>Cursor, VS Code, Gemini CLI and Zed. They present the agent token (agent_scopes)"]
@@ -261,7 +254,7 @@ flowchart TB
 
     subgraph Release["CI, release and docs channels — .github/workflows/ (ADR-0023, ADR-0028)"]
         NIGHTLY(["nightly schedule 06:17 UTC → develop tip (full matrix; skipped when the tip is the last green nightly's)"]) --> CIWF
-        PR(["pull request or push → develop / main"]) --> CIWF["CI (ci.yml)<br/>uv-lock · lint (Lint and static gates): Gate 0 corpus-index --check · ruff · format · mypy --strict · lint-imports ·<br/>gates (postgres:17 + rabbitmq): pytest+cov · 4× per-layer 100% branch gates ·<br/>bandit · pip-audit --skip-editable ·<br/>plan: the changed areas and tier, which the area jobs and the tools/PostgreSQL/desktop matrices read (a docs-only diff still runs <i>tools</i>: vibey-gh, vibey-skills, vibey-bootstrap rows) ·<br/>noloss: the no-loss suite at 10,000 examples ·<br/>PostgreSQL compatibility 14–18 · tools matrix, every tenant suite on<br/>Python 3.12/3.13/3.14 plus its static gates and strict docs builds ·<br/>tools-lint: vibey-gh linters + both rendered automation copies ·<br/>krypton-app · @vibey/core · app (mobile + web) · VS Code extension (Ubuntu + macOS, two plain jobs) ·<br/>desktop (Ubuntu + Arch + macOS: build, bundle, verify, smoke, .dmg) · image: amd64 + arm64, one Image contract step per<br/>Dockerfile claim, not pushed · chart: helm lint + golden render ·<br/>cluster-smoke: helm on minikube, KEDA + SIGTERM drain ·<br/>nightly-report (schedule only): one tracking issue while the nightly is red (vibey-gh ci-nightly)"]
+        PR(["pull request or push → develop / main"]) --> CIWF["CI (ci.yml)<br/>uv-lock · lint (Lint and static gates): Gate 0 corpus-index --check · ruff · format · mypy --strict · lint-imports ·<br/>gates (postgres:17 + rabbitmq): pytest+cov · 4× per-layer 100% branch gates ·<br/>bandit · pip-audit --skip-editable ·<br/>plan: the changed areas and tier, which the area jobs and the tools/PostgreSQL/desktop matrices read (a docs-only diff still runs <i>tools</i>: vibey-gh, vibey-skills, vibey-bootstrap rows) ·<br/>noloss: the no-loss suite at 10,000 examples ·<br/>PostgreSQL compatibility 14–18 · tools matrix, every tenant suite on<br/>Python 3.12/3.13/3.14 plus its static gates and strict docs builds ·<br/>tools-lint: vibey-gh linters + both rendered automation copies ·<br/>krypton-app · app (mobile + web) ·<br/>desktop (Ubuntu + Arch + macOS: build, bundle, verify, smoke, .dmg) · image: amd64 + arm64, one Image contract step per<br/>Dockerfile claim, not pushed · chart: helm lint + golden render ·<br/>cluster-smoke: helm on minikube, KEDA + SIGTERM drain ·<br/>nightly-report (schedule only): one tracking issue while the nightly is red (vibey-gh ci-nightly)"]
         AnyPush(["git push: any branch · every PR"]) --> Provenance["Provenance workflow (provenance.yml)<br/>vibey-gh check --ci on every push and PR"]
         PR --> Provenance
         CIWF --> PRAuto["PR evaluate (pr-evaluate.yml) / PR review (pr-review.yml)<br/>vibey-gh pr-automation evaluate · review · repair · mirror-fork"]
@@ -280,9 +273,8 @@ flowchart TB
         ReleaseWF -->|main only| Realign["realign job<br/>vibey-gh realign: develop := main"]
         ReleaseWF -.->|"workflow_run: completed, success, main only"| GhRelease["GitHub Release (github-release.yml)<br/>vibey-gh github-release: immutable tag + release"]
         ReleaseWF -.->|"workflow_run: completed, success"| ReleaseSurfaces["Release surfaces workflow<br/>(release-surfaces.yml)<br/>re-downloads the dist artifact by run id"]
-        ReleaseWF -.->|"workflow_run: completed, success, main only"| ReleaseBins["Release binaries (release-binaries.yml)<br/>targets declared in scripts/release_binaries.toml:<br/>desktop Flatpak + tarball (Linux x86_64, arm64), macOS .dmg (arm64),<br/>app web + Android APK + iOS .ipa (while EXPO_TOKEN is set),<br/>VS Code .vsix, both packages' wheels + sdists from PyPI ·<br/>SHA256SUMS + per-file build-provenance attestations"]
+        ReleaseWF -.->|"workflow_run: completed, success, main only"| ReleaseBins["Release binaries (release-binaries.yml)<br/>targets declared in scripts/release_binaries.toml:<br/>desktop Flatpak + tarball (Linux x86_64, arm64), macOS .dmg (arm64),<br/>app web + Android APK + iOS .ipa (while EXPO_TOKEN is set),<br/>both packages' wheels + sdists from PyPI ·<br/>SHA256SUMS + per-file build-provenance attestations"]
         ReleaseBins -->|"attaches to the tag's release"| GhRelease
-        ReleaseWF -.->|"workflow_run: completed, success, main only"| OpenVSX["Open VSX (openvsx.yml)<br/>the-vibey-project.krypton (first listed in 3.3.0)"]
         ReleaseSurfaces --> OCIPkg["GitHub Packages<br/>ghcr.io/.../python (oras: wheel + sdist)"]
         ReleaseSurfaces --> Pages["GitHub Pages — ProperDocs, one channel per branch<br/>the-vibey-project.github.io/vibey/ (channel chooser)<br/>…/main/ production · …/develop/ preview"]
         Pages --> Book["…/main/book.pdf · book.epub · book-print.html<br/>(vibey-gh book, KDP interior)"]
@@ -297,7 +289,6 @@ flowchart TB
     CIWF -->|tools matrix| ToolBootstrap
     CIWF -->|"tools matrix: the six runner suites and every runner's static gates"| Runners
     CIWF -->|image + cluster-smoke| DockerImg
-    CIWF -->|"vibey-core · vscode-extension"| Clients
     Provenance -->|vibey-gh check --ci| ToolGh
     ReleaseSurfaces -->|"vibey-gh book · paper"| ToolGh
     Bootstrap0 -.-> MergeTrain

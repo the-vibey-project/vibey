@@ -245,7 +245,7 @@ shape.
 its per-run values as placeholders: `{binary}`, `run`, `{plan_flag?}` (only with a
 `plan_flag`), `{plan}`, `--run-id`, `{run_id}`, `{effort_argv...}`, and `--cwd
 {cwd}` when `supports_cwd_flag`. It is what `vibey loops` publishes for a caller
-that starts a runner itself, such as the VS Code extension. Tests compare it with
+that starts a runner itself. Tests compare it with
 `build_argv` for every engine and effort, and read it, filled in at every effort
 and isolation level, against the runner's own `run` definition.
 

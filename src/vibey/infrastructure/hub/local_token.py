@@ -1,7 +1,7 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """The host's own key to the hub, and the file that says where a running hub listens.
 
-**The local token.** A process on the host -- the CLI, the VS Code extension, the desktop
+**The local token.** A process on the host -- the CLI, a client, the desktop
 app -- reaches the hub with `Authorization: Bearer <token>`, where the token is the
 content of `<state_dir>/token`. The file is created on first run with 32 random bytes,
 mode 0600 in a 0700 directory, so only the account that runs vibey can read it: holding

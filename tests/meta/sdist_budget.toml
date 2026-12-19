@@ -13,14 +13,12 @@ forbidden_prefixes = [
     "docs/explorer",     # generated ledger explorer pages; documentation, not source
     "docs/plans",        # planning documents; the wheel does not read them
     "research",          # measurement corpora and study output
-    "clients",           # krypton app and VS Code extension; separate artifacts
     "tests",             # the suites run from the repository, never from the sdist
     "deploy",            # Helm chart and manifests; shipped as the chart, not the package
     "design",            # design sources and assets
     "screenshots",       # README and docs images
     "docs-src",          # documentation site sources
     "docs-theme",        # documentation site theme
-    "packages",          # npm workspace packages (@vibey/core); a separate artifact
     "scripts",           # repository maintenance scripts
 ]
 

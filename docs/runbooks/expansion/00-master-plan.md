@@ -83,8 +83,8 @@ workstream was run.
 | 05 | Kubernetes | Landed on minikube (re-checked) | PRs #73, #74, #76 (2026-08-21); CI `cluster-smoke` job. The image carries every runner (ADR-0037). The chart also deploys the self-hosted surfaces (Plane, Synapse, Ollama, the edge, Wazuh, Kannel, monitoring, docs, backup). Open: a `vibey serve` Deployment (the chart has none), cloud presets, AKS/EKS/GKE runs |
 | 06 | Live engine confirmation | Open (not re-checked) | claudeloop live-proven (so was agyloop, before ADR-0078 retired it and cursorloop); codexloop, gptossloop, qwenloop and claudeloop-local not |
 | 07 | Store submissions | Partial (re-checked) | The app exists (`clients/app`). A release builds its iOS package for the App Store while `EXPO_TOKEN` is set (`scripts/release_binaries.toml`, target `app-ios`), but nothing submits it to any store |
-| 08 | Clients | Landed (re-checked) | `clients/app` (krypton mobile and web, React Native/Expo), `clients/desktop` (C on GTK 4, ADR-0073), `clients/vscode` (published to Open VSX), `clients/krypton-app` (the `krypton-app` package) and `packages/vibey-core` (the shared TypeScript core, ADR-0067), over the hub's API (ADR-0068) and device pairing (ADR-0071) |
-| 09 | Package managers | Partial (re-checked) | PyPI publishes `vibey-engine` (`vibey-engine.yml`) and `krypton-app` (`krypton-app.yml`); `openvsx.yml` publishes the extension; `release-binaries.yml` attaches the desktop Flatpak and tarball, the macOS `.dmg`, the web, Android and iOS builds and the `.vsix` to each GitHub Release. ADR-0019 governs the remaining channels |
+| 08 | Clients | Landed, then retired (ADR-0108) | `clients/app` (krypton mobile and web, React Native/Expo), `clients/desktop` (C on GTK 4, ADR-0073), `clients/krypton-app` (the `krypton-app` package) and the VS Code extension with `packages/vibey-core` landed over the hub's API (ADR-0068) and device pairing (ADR-0071); the VS Code extension and `packages/vibey-core` are retired, and ACP and MCP are the front door |
+| 09 | Package managers | Partial (re-checked) | PyPI publishes `vibey-engine` (`vibey-engine.yml`) and `krypton-app` (`krypton-app.yml`); `release-binaries.yml` attaches the desktop Flatpak and tarball, the macOS `.dmg` and the web, Android and iOS builds to each GitHub Release (the Open VSX channel and the `.vsix` are retired with the extension, ADR-0108). ADR-0019 governs the remaining channels |
 | 10 | Keep-awake | Not started (re-checked) | No `power` port or adapter |
 | 11 | OpenClaw / Moltbook | Not started (re-checked 2026-12-18) | No `integrations/` directory, no `infrastructure/moltbook/`, no `vibey moltbook` command. Constrained by sub-doctrine 4.a |
 | 12 | Integration surfaces | Largely landed (re-checked) | The conductor now ships the hub (`vibey serve`, ADR-0068), pairing (ADR-0071), devices that start, pause and unwind projects (ADR-0091), the MCP server (`vibey mcp`, ADR-0100), the ACP agent (`vibey acp`, ADR-0101), `vibey connect`, and `vibey -w` on GitHub's runners (ADR-0085), besides the signed outbound webhooks (`src/vibey/infrastructure/notify/webhook.py`). `vibey-gh` projects api/mcp/sdk/webhook (`vibey_gh/surfaces.py`). What is left is in runbook 12's own status line |
@@ -186,10 +186,10 @@ Phase E — products
   20-vibey-pr-reviewer         # partial inside vibey-gh (merge_train,
                                # pr_automation); cross-account + stop list open
   21-vibey-explorer            # daily open-source discovery, build, and ship
-  08-clients                   # LANDED: mobile + web, desktop, VS Code,
-                               # krypton-app, @vibey/core
+  08-clients                   # LANDED then retired (ADR-0108):
+                               # mobile + web, desktop, VS Code, krypton-app
   07-store-submissions         # App Store / Play Store; builds exist, none submitted
-  09-package-managers          # PyPI, Open VSX, Release binaries done;
+  09-package-managers          # PyPI, Release binaries done (Open VSX retired);
                                # remaining channels per ADR-0019
   10-keep-awake                # desktop no-sleep contract
   15-agent-surface-sync        # one customization set across every IDE/bot;

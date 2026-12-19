@@ -98,11 +98,6 @@ basis = "measured"
 timeout_minutes = 10
 basis = "measured"
 
-[jobs."openvsx.yml.publish"]
-# n=16 p90=0.57 max=1.25, "Publish the VS Code extension to Open VSX". 2 x p90 = 1.1; rule 10.
-timeout_minutes = 10
-basis = "measured"
-
 [jobs."release-binaries.yml.plan"]
 # n=20 p90=0.3 max=0.48, "Plan the release's binaries". 2 x p90 = 0.6; rule 10.
 timeout_minutes = 10

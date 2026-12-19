@@ -216,8 +216,8 @@ client afterwards.
 - **Codex** gets the MCP entry. The `vibey-chat-driver` skill is not delivered to Codex by a
   plugin; `vibey doctor` prints the exact `mkdir` and `cp` commands that copy it into
   `~/.codex/skills`. That folder has not been verified against a real Codex install.
-- **VS Code** here means VS Code's own chat using an MCP server. The krypton extension is a
-  separate thing with its own `@krypton` chat; see [VS Code extension](vscode-extension.md).
+- **VS Code** here means VS Code's own chat using an MCP server. The krypton VS Code extension
+  is retired (ADR-0108).
 - **Zed** speaks ACP, not MCP: vibey is the agent in Zed's agent panel rather than a tool server.
   Pick **vibey** there after connecting. Zed's settings file usually holds `//` comments, and
   vibey never rewrites a file that is not strict JSON: it prints the snippet to paste instead and
@@ -349,9 +349,8 @@ or the project's `.claude/skills/`; `vibey doctor` looks in both.
 
 ### Driving from vibey's own chat instead
 
-krypton desktop and the VS Code extension have their own chat, with no other LLM involved. They
-are covered on their own pages: [Drive a project from anywhere](drive-a-project.md), the
-[VS Code extension](vscode-extension.md), and the desktop app's
+krypton desktop has its own chat, with no other LLM involved. It is covered on its own pages:
+[Drive a project from anywhere](drive-a-project.md) and the desktop app's
 [README](https://github.com/the-vibey-project/vibey/blob/develop/clients/desktop/README.md).
 
 ### Safe first prompts
@@ -390,8 +389,8 @@ Before you let it answer anything, ask it to show you the gate and its proposed 
 
 - [Drive vibey from Zed (ACP)](acp.md): the ACP route, where vibey is the agent and sets the
   computer up on first contact.
-- [Drive a project from anywhere](drive-a-project.md): the same four actions from a terminal,
-  VS Code or the desktop app.
+- [Drive a project from anywhere](drive-a-project.md): the same four actions from a terminal
+  or the desktop app.
 - [CLI reference: `vibey connect`](../reference/cli.md#vibey-connect) and
   [`vibey mcp`](../reference/cli.md#vibey-mcp): every flag and default.
 

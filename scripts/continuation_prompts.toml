@@ -79,7 +79,7 @@ gather = [
 ]
 covers = [
   "promote-to-main.yml", "vibey-engine.yml", "github-release.yml",
-  "release-binaries.yml", "release-surfaces.yml", "openvsx.yml", "vibey-releasing",
+  "release-binaries.yml", "release-surfaces.yml", "vibey-releasing",
 ]
 
 [[prompt]]

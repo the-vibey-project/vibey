@@ -128,9 +128,6 @@ GATED_BY_LINT = {
 # pins its shape and tests/meta/test_ci_tiers_keep_every_row.py what reads it.
 REPORT_ONLY = {"plan"}
 UNGATED_BY_LINT = {
-    "vibey-core",
-    "vscode-extension-ubuntu",
-    "vscode-extension-macos",
     "chart",
 }
 # Moved verbatim from `gates` into `lint`, in this order.

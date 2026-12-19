@@ -227,13 +227,5 @@
       "python": "3.14",
       "test": "python -m pytest -q"
     }
-  ],
-  "vscode": [
-    {
-      "os": "ubuntu-latest"
-    },
-    {
-      "os": "macos-latest"
-    }
   ]
 }

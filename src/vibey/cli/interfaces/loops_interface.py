@@ -23,7 +23,7 @@ class LoopsPresenterInterface(Protocol):
         ...
 
     def json(self, report: LoopsReport) -> str:
-        """The whole report as the JSON document the VS Code extension reads."""
+        """The whole report as the JSON document a client reads."""
         ...
 
 

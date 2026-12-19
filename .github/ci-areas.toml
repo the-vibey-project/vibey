@@ -34,12 +34,6 @@ paths = ["src/vibey/**", "tests/**"]
 [areas.tools]
 paths = ["src/vibey_tools/**", "src/vibey_runners/**"]
 
-[areas.vscode]
-# A change to the shared core affects both of its consumers, the extension and the app. The
-# gh tenant source is here too: the extension and the app jobs (and `vibey-core`) run
-# `pip install -e src/vibey_tools/gh && vibey-gh advisory-check`.
-paths = ["clients/vscode/**", "packages/vibey-core/**", "src/vibey_tools/gh/**"]
-
 [areas.deploy]
 paths = ["deploy/**"]
 
@@ -130,6 +124,3 @@ docs = ["docs"]
 image = ["python", "tools", "deploy"]
 cluster-smoke = ["python", "tools", "deploy"]
 chart = ["python", "tools", "deploy"]
-vibey-core = ["vscode"]
-vscode-extension-ubuntu = ["vscode"]
-vscode-extension-macos = ["vscode"]

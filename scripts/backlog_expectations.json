@@ -273,9 +273,7 @@
             "paths": [
               "clients/app/src",
               "clients/app/app.config.ts",
-              "clients/desktop",
-              "clients/vscode/src",
-              "clients/vscode/package.json"
+              "clients/desktop"
             ],
             "pattern": "autostart|Autostart|login.item|LoginItem"
           }
@@ -371,8 +369,7 @@
           "grep_hit": {
             "paths": [
               "clients/app/src",
-              "clients/desktop/src",
-              "clients/vscode/src"
+              "clients/desktop/src"
             ],
             "pattern": "ensureEngine|engine.*spawn|spawn.*serve|autostart.*engine"
           }
@@ -970,9 +967,6 @@
       "last_verdict": "PARTIAL",
       "next": "operator confirms split; engine adapter #754-761",
       "probes": [
-        {
-          "path_exists": "clients/vscode/package.json"
-        },
         {
           "path_exists": "src/vibey_runners/vscode"
         }
