@@ -8,7 +8,7 @@ description: Every vibey command, subcommand, flag, default and exit code, and e
 > **Bottom Line Up Front (BLUF):** Every `vibey` command and subcommand, with each flag, its default and its exit codes, and every environment variable vibey reads.
 > It is for anyone who runs vibey by hand, from a script, or from another LLM.
 > Find your command in the contents or with your browser's search; `vibey <command> --help` prints the short form in a terminal.
-> Checked against the code at commit `9b60994d2` on 2026-12-18. The CLI is still changing before 1.0: where this page and the code disagree, the code wins.
+> Command tree last re-walked against the code at commit `6e4af1865` on 2026-12-19: unchanged since the full walk described in [About this page](#about-this-page). The CLI is still changing before 1.0: where this page and the code disagree, the code wins.
 
 Daniel was scrolling this page on his phone, looking like a man lost in a warehouse.
 
@@ -34,6 +34,10 @@ Nothing generates this page: it is written by hand against
 On 2026-11-24, at commit `d91a3791e`, the whole command tree was walked with
 `typer.main.get_command`: 108 command paths (the root, 41 top-level commands and groups, and their
 subcommands, one of them hidden), and every option's default was compared with the tables here.
+On 2026-12-19, at commit `6e4af1865`, the same walk found the same shape: 108 command paths, 41
+top-level, one hidden. That walk compared command paths only; option defaults were last compared in
+full on 2026-11-24, and the engine defaults were corrected afterwards by hand (#1995, checked
+against `9b60994d2` on 2026-12-18).
 `vibey <command> --help` prints the code's own help text. It is shorter than this page and in a few
 places less complete; those places are named where they occur (for example
 [`hub pair`](#vibey-hub)'s scopes and [`--ollama-model`](#vibey-work-project_id)'s default).
