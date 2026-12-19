@@ -48,6 +48,10 @@ RUNTIME_CONFIG_KEYS = (
     # What happens to a finished project's work after REVIEW (off unless declared). Without this
     # entry `[publish]` in vibey.toml is never copied into the project, and nothing publishes.
     "publish",
+    # `container` isolation: the image, the gate's image and the egress allow-list. Copied so the
+    # worker can read it off the record (`ContainerIsolation.from_config`); validated by
+    # `parse_config` below, so a container level without its images is refused at `vibey new`.
+    "isolation",
 )
 
 # Every operational surface's environment overlay: (table, key, variable,

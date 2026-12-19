@@ -42,6 +42,9 @@ from vibey.domain.engine import EXIT_CODE_WIND_DOWN, EngineDescriptor, EngineId
 from vibey.domain.errors import VibeyError
 from vibey.domain.job import FailureClass
 from vibey.domain.ledger import EventKind
+from vibey.infrastructure.container.interfaces.container_interfaces import (
+    EngineLauncherInterface,
+)
 from vibey.infrastructure.engines.argv import build_argv
 from vibey.infrastructure.engines.classify import attribute_failure, classify_capacity
 from vibey.infrastructure.engines.engine_environment import EngineEnvironmentPolicy
@@ -199,6 +202,9 @@ class LoopProcessAdapter:
     )
     """Tells the wire log where each session writes its events, so `vibey llm tail` follows
     BUILD and REVIEW as it follows DESIGN. Does nothing unless the wire log is on."""
+    launcher: EngineLauncherInterface | None = field(default=None, compare=False, repr=False)
+    """At `container` isolation, runs each session in a container (`EngineContainerLauncher`)
+    instead of on the host. None, the default, is worktree isolation: the process runs here."""
     _reaper: ProcessReaperInterface = field(init=False, compare=False, repr=False)
 
     def __post_init__(self) -> None:
@@ -421,6 +427,16 @@ class LoopProcessAdapter:
 
         # Build argv using existing argv.py
         argv = build_argv(self.descriptor, spec)
+        if self.launcher is not None:
+            # The engine's binary is resolved inside the image, never on this host.
+            argv = tuple(
+                await self.launcher.wrap(
+                    argv,
+                    run_id=str(spec.run_id),
+                    worktree=spec.worktree_path,
+                    env=self._engine_environment(SESSION_WEB_OVERLAY.environment(spec.web)),
+                )
+            )
         # The absorbed runner entrypoints are shipped in vibey's own venv. The
         # child must not inherit that venv on PATH (it could install into and
         # mutate the orchestrator environment), so resolve the executable
@@ -824,6 +840,8 @@ class LoopProcessAdapter:
         process = _active_processes.pop(handle.run_id, None)
         if process is not None:
             await self._end_session(process)
+        if self.launcher is not None:
+            await self.launcher.kill(str(handle.run_id))
 
         return StopSummary(
             run_id=handle.run_id,

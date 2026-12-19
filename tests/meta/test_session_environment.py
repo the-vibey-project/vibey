@@ -360,3 +360,24 @@ def test_the_check_itself_names_each_forbidden_name(name: str) -> None:
 
     with pytest.raises(AssertionError, match=name):
         _check({**clean, name: FORBIDDEN[name]}, access, "any")
+
+
+def test_a_project_asking_for_isolation_the_worker_cannot_give_gets_no_worker() -> None:
+    """`vm` isolation has no runtime and `container` needs its images: the worker refuses to
+    build, before any session starts, rather than run the project unisolated."""
+    from vibey import bootstrap
+
+    for isolation, message in (
+        ({"level": "vm"}, "has no runtime"),
+        ({"level": "container", "gate_image": "p:3"}, "isolation.image is required"),
+    ):
+        with pytest.raises(ValueError, match=message):
+            bootstrap.build_full_worker(
+                resources=cast(Any, SimpleNamespace(engine_adapters={})),
+                project=cast(Any, SimpleNamespace(config={"isolation": isolation})),
+                design_provider=cast(Any, None),
+                visual_provider=cast(Any, None),
+                decomposer=cast(Any, None),
+                owner="isolation-refused-worker",
+                engine_adapters={},
+            )

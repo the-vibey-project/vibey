@@ -1,0 +1,262 @@
+# Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
+import asyncio
+import sys
+from pathlib import Path
+
+import pytest
+
+from vibey.domain.egress import EgressPolicy
+from vibey.infrastructure.container import ContainerNetworkError
+from vibey.infrastructure.container.docker_cli import DockerCli
+from vibey.infrastructure.container.egress_gate_lifecycle import (
+    EgressGateError,
+    EgressGateLifecycle,
+)
+from vibey.infrastructure.container.engine_launcher import EngineContainerLauncher
+from vibey.infrastructure.container.interfaces.container_interfaces import (
+    EgressGateLifecycleInterface,
+    EngineLauncherInterface,
+    GateEndpoint,
+)
+from vibey.infrastructure.container.isolation import ContainerIsolation
+
+
+class FakeDocker:
+    """Answers docker calls from a table of (first words -> result), recording every call."""
+
+    def __init__(self, *, exists: bool = True, internal: str = "true", up: bool = True) -> None:
+        self.calls: list[list[str]] = []
+        self.exists = exists
+        self.internal = internal
+        self.up = up
+        self.fail: set[str] = set()
+
+    async def __call__(self, argv: list[str]) -> tuple[int, str, str]:
+        self.calls.append(argv)
+        verb = argv[1]
+        if verb in self.fail:
+            return 1, "", "boom"
+        if argv[1:3] == ["network", "inspect"]:
+            if "-f" in argv:
+                return 0, self.internal, ""
+            return (0 if self.exists else 1), "", ""
+        if verb == "logs":
+            return 0, "egress gate up: allow=[]" if self.up else "", ""
+        return 0, "", ""
+
+    def verbs(self) -> list[str]:
+        return [" ".join(c[1:3]) for c in self.calls]
+
+
+async def _no_sleep(_: float) -> None:
+    return None
+
+
+def _gate(docker: FakeDocker, tmp_path: Path, *entries: str, wait: int = 3) -> EgressGateLifecycle:
+    return EgressGateLifecycle(
+        EgressPolicy.parse(entries),
+        image="py:3",
+        runner=docker,
+        gate_dir=tmp_path,
+        wait_seconds=wait,
+        sleep=_no_sleep,
+    )
+
+
+async def test_the_gate_starts_with_the_allow_list_and_no_model_server(tmp_path: Path) -> None:
+    docker = FakeDocker()
+    gate = _gate(docker, tmp_path, "api.anthropic.com", "*.pypi.org")
+    endpoint = await gate.ensure()
+    assert endpoint == GateEndpoint(gate._network, f"{gate._name}:3128")
+    run = next(c for c in docker.calls if c[1] == "run")
+    assert "EGRESS_ALLOW=api.anthropic.com,*.pypi.org" in run
+    assert "EGRESS_MODEL_GATE=off" in run
+    assert f"{tmp_path}:/egress:ro" in run
+    assert docker.verbs()[-3:] == ["run -d", "network connect", f"logs {gate._name}"]
+
+
+async def test_a_missing_network_is_created_internal(tmp_path: Path) -> None:
+    docker = FakeDocker(exists=False)
+    gate = _gate(docker, tmp_path)
+    await gate.ensure()
+    assert ["docker", "network", "create", "--internal", gate._network] in docker.calls
+
+
+async def test_a_network_that_is_not_internal_is_refused_before_any_gate_starts(
+    tmp_path: Path,
+) -> None:
+    docker = FakeDocker(internal="false")
+    with pytest.raises(ContainerNetworkError, match="not --internal"):
+        await _gate(docker, tmp_path).ensure()
+    assert not any(c[1] == "run" for c in docker.calls)
+
+
+async def test_ensure_is_idempotent_and_stop_forgets_the_endpoint(tmp_path: Path) -> None:
+    docker = FakeDocker()
+    gate = _gate(docker, tmp_path)
+    first = await gate.ensure()
+    count = len(docker.calls)
+    assert await gate.ensure() is first
+    assert len(docker.calls) == count
+    await gate.stop()
+    assert docker.calls[-1][:3] == ["docker", "rm", "-f"]
+    await gate.ensure()
+    assert len(docker.calls) > count + 1
+
+
+async def test_a_gate_that_never_says_it_is_up_is_an_error(tmp_path: Path) -> None:
+    with pytest.raises(EgressGateError, match="did not come up"):
+        await _gate(FakeDocker(up=False), tmp_path).ensure()
+
+
+async def test_a_failing_docker_step_is_an_error(tmp_path: Path) -> None:
+    docker = FakeDocker()
+    docker.fail.add("run")
+    with pytest.raises(EgressGateError, match="docker run failed: boom"):
+        await _gate(docker, tmp_path).ensure()
+
+
+def test_the_shipped_gate_directory_holds_the_gate() -> None:
+    gate = EgressGateLifecycle(EgressPolicy(), image="i", runner=FakeDocker())
+    assert (gate._gate_dir / "egress_gate.py").is_file()
+
+
+async def test_the_launcher_runs_the_engine_behind_the_gate_with_secrets_by_name(
+    tmp_path: Path,
+) -> None:
+    docker = FakeDocker()
+    gate = _gate(docker, tmp_path, "api.anthropic.com")
+    launcher = EngineContainerLauncher(gate, image="job:1", runner=docker)
+    argv = await launcher.wrap(
+        ["claudeloop", "run"],
+        run_id="r1",
+        worktree=tmp_path,
+        env={"ANTHROPIC_API_KEY": "sk-secret", "PATH": "/usr/bin"},
+    )
+    assert argv[:6] == ["docker", "run", "--rm", "-i", "--init", "--name"]
+    assert argv[6] == "vibey-run-r1"
+    assert f"--network={gate._network}" in argv
+    assert "sk-secret" not in " ".join(argv)
+    assert "ANTHROPIC_API_KEY" in argv and "PATH" in argv
+    assert f"HTTPS_PROXY=http://{gate._name}:3128" in argv
+    assert f"{tmp_path.resolve()}:{tmp_path.resolve()}:rw" in argv
+    assert argv[-3:] == ["job:1", "claudeloop", "run"]
+
+
+async def test_kill_removes_the_run_container(tmp_path: Path) -> None:
+    docker = FakeDocker()
+    launcher = EngineContainerLauncher(_gate(docker, tmp_path), image="j", runner=docker)
+    await launcher.kill("r9")
+    assert docker.calls[-1] == ["docker", "rm", "-f", "vibey-run-r9"]
+
+
+def test_worktree_or_unset_isolation_builds_no_launcher() -> None:
+    for config in ({}, {"isolation": {"level": "worktree"}}, {"isolation": {}}):
+        assert ContainerIsolation.from_config(config)._launcher is None
+
+
+def test_container_isolation_builds_a_launcher_from_the_record() -> None:
+    config = {
+        "isolation": {
+            "level": "container",
+            "image": " j:1 ",
+            "gate_image": "p:3",
+            "egress": ["a.com"],
+        }
+    }
+    isolation = ContainerIsolation.from_config(config, runner=FakeDocker())
+    assert isinstance(isolation._launcher, EngineLauncherInterface)
+
+
+def test_different_policies_get_different_networks_and_gates(tmp_path: Path) -> None:
+    a, b = _gate(FakeDocker(), tmp_path, "a.com"), _gate(FakeDocker(), tmp_path, "b.com")
+    assert a._network != b._network and a._name != b._name
+    assert a._name == _gate(FakeDocker(), tmp_path, "a.com")._name
+
+
+async def test_the_git_path_is_mounted_read_only_over_the_worktree(tmp_path: Path) -> None:
+    (tmp_path / ".git").write_text("gitdir: /elsewhere")
+    docker = FakeDocker()
+    launcher = EngineContainerLauncher(_gate(docker, tmp_path), image="j:1", runner=docker)
+    argv = await launcher.wrap(["e"], run_id="r", worktree=tmp_path, env={})
+    root = tmp_path.resolve()
+    assert f"{root}/.git:{root}/.git:ro" in argv
+    assert argv.index(f"{root}/.git:{root}/.git:ro") > argv.index(f"{root}:{root}:rw")
+
+
+@pytest.mark.parametrize("image", ["--privileged", "-v /:/h", "a b", "UPPER", "a:", "x@sha256:12"])
+def test_an_image_that_could_be_read_as_an_option_is_refused(image: str) -> None:
+    config = {"isolation": {"level": "container", "image": image, "gate_image": "p:3"}}
+    with pytest.raises(ValueError, match="container image reference"):
+        ContainerIsolation.from_config(config)
+
+
+@pytest.mark.parametrize(
+    "image",
+    ["python:3.12-slim", "ghcr.io/org/job:1", "localhost:5000/a/b", "a/b@sha256:" + "0" * 64],
+)
+def test_ordinary_image_references_are_accepted(image: str) -> None:
+    config = {"isolation": {"level": "container", "image": image, "gate_image": "p:3"}}
+    assert ContainerIsolation.from_config(config, runner=FakeDocker())._launcher is not None
+
+
+@pytest.mark.parametrize(
+    ("record", "message"),
+    [
+        ("nope", "must be an object"),
+        ({"level": "vm"}, "has no runtime"),
+        ({"level": "container", "gate_image": "p"}, "isolation.image is required"),
+        (
+            {"level": "container", "image": "i", "gate_image": " "},
+            "isolation.gate_image is required",
+        ),
+        (
+            {"level": "container", "image": "i", "gate_image": "p", "egress": "a.com"},
+            "must be a list",
+        ),
+        (
+            {"level": "container", "image": "i", "gate_image": "p", "egress": ["*"]},
+            "isolation.egress",
+        ),
+    ],
+)
+def test_a_bad_isolation_record_stops_the_worker(record: object, message: str) -> None:
+    with pytest.raises(ValueError, match=message):
+        ContainerIsolation.from_config({"isolation": record})
+
+
+def test_only_loop_process_adapters_are_moved_into_a_container() -> None:
+    from vibey.infrastructure.engines.descriptors import CLAUDELOOP
+    from vibey.infrastructure.engines.loop_process_adapter import LoopProcessAdapter
+
+    config = {"isolation": {"level": "container", "image": "i", "gate_image": "p"}}
+    on = ContainerIsolation.from_config(config, runner=FakeDocker())
+    adapter = LoopProcessAdapter(descriptor=CLAUDELOOP)
+    assert on.applied_to(adapter).launcher is on._launcher  # type: ignore[attr-defined]
+    scripted = object()
+    assert on.applied_to(scripted) is scripted  # type: ignore[arg-type]
+    off = ContainerIsolation.from_config({})
+    assert off.applied_to(adapter) is adapter
+
+
+async def test_the_docker_cli_returns_code_and_streams() -> None:
+    code, out, err = await DockerCli()(
+        [sys.executable, "-c", "import sys; print('o'); print('e', file=sys.stderr); sys.exit(3)"]
+    )
+    assert (code, out.strip(), err.strip()) == (3, "o", "e")
+
+
+async def test_the_docker_cli_reports_a_signalled_process_as_failed() -> None:
+    code, _, _ = await DockerCli()(
+        [sys.executable, "-c", "import os, signal; os.kill(os.getpid(), signal.SIGKILL)"]
+    )
+    assert code != 0
+    await asyncio.sleep(0)
+
+
+def test_the_classes_satisfy_their_interfaces(tmp_path: Path) -> None:
+    gate = _gate(FakeDocker(), tmp_path)
+    assert isinstance(gate, EgressGateLifecycleInterface)
+    assert isinstance(
+        EngineContainerLauncher(gate, image="i", runner=FakeDocker()), EngineLauncherInterface
+    )
