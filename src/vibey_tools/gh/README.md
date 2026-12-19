@@ -454,6 +454,7 @@ rest, each with the one-line purpose its own `--help` gives:
 | `vibey-gh branch-health --run-id ID` | Open, update or close the tracking issue for a red permanent branch. |
 | `vibey-gh tracking-issue raise\|resolve` | Open, update or close the one issue that tracks a named condition. |
 | `vibey-gh approve-check PR [--head SHA] [--approve]` | Exit 0 only if every `[unattended_approval]` condition holds for a pull request. |
+| `vibey-gh approver-run [--dry-run]` | Judge every open pull request and start the delegated approver for each the grant admits. |
 | `vibey-gh announce --channel C --branch B --sha SHA [--dry-run]` | Post a published docs channel's concise changelog to the Discord webhook. |
 
 Run `vibey-gh --help`, or `vibey-gh <command> --help`, and read [docs/cli.md](docs/cli.md) for
