@@ -8,9 +8,11 @@ import pytest
 
 from tests.application.fakes import FakeJobRepository, handle_leased, make_job
 from vibey.application.build_implement_handler import BuildImplementHandler
-from vibey.application.dto import EngineEvent
+from vibey.application.dto import EngineEvent, HumanGateRequest
 from vibey.application.interfaces import SkillsContextResult
+from vibey.application.interfaces.rotation_seed_interface import RotationSeed
 from vibey.application.worker import Defer, Failure, Park, Success
+from vibey.domain.engine import EngineId
 from vibey.domain.errors import ForeignBranchRefused
 from vibey.domain.job import FOREIGN_BRANCH_GATE_KIND, FailureClass, JobState
 from vibey.domain.provision import ProvisionSpec
@@ -640,6 +642,103 @@ async def test_skills_context_never_mutates_a_wind_down_seed(tmp_path: Path) -> 
     assert isinstance(outcome, Success)
     assert engine.prompt == seed
     assert context.calls == 0
+
+
+class _FakeRotationSeed:
+    def __init__(self, seed: RotationSeed | None) -> None:
+        self.seed_to_give = seed
+        self.calls: list[tuple[str | None, EngineId]] = []
+
+    async def seed(self, job, *, worktree_path, engine_id):  # type: ignore[no-untyped-def]
+        del worktree_path
+        self.calls.append((job.assigned_engine, engine_id))
+        return self.seed_to_give
+
+
+def _rotating_handler(tmp_path: Path, engine, rotation, ledger=None):  # type: ignore[no-untyped-def]
+    return BuildImplementHandler(
+        worktrees=FakeWorktrees(tmp_path),
+        provisioner=FakeProvisioner(),
+        engine=engine,
+        ledger=ledger or FakeLedger(),
+        jobs=FakeJobRepository(),
+        clock=FixedClock(),
+        rotation_seed=rotation,
+    )
+
+
+async def test_an_engine_taking_a_job_over_is_handed_the_gated_brief_before_the_item(
+    tmp_path: Path,
+) -> None:
+    engine = _PromptCapturingEngine(descriptor=CLAUDELOOP, base_dir=tmp_path / "engine")
+    ledger = FakeLedger()
+    rotation = _FakeRotationSeed(
+        RotationSeed(
+            prompt="Objective: resume.\nNext action: close [q-77].",
+            previous_engine="codexloop",
+            gate_mode="strict",
+            gate_attempts=1,
+        )
+    )
+    handler = _rotating_handler(tmp_path, engine, rotation, ledger)
+
+    outcome = await handle_leased(
+        handler, _job(assigned_engine="codexloop", payload={"title": "do the thing"})
+    )
+
+    assert isinstance(outcome, Success)
+    assert rotation.calls == [("codexloop", EngineId.CLAUDELOOP)]
+    assert engine.prompt.startswith("Objective: resume.\nNext action: close [q-77].\n\n")
+    assert "Implement work item item-1: do the thing" in engine.prompt
+    [artifact] = [e for e in ledger.recorded if e.kind == "ArtifactProduced"]
+    assert artifact.payload == {
+        "artifact_type": "vibey_rotation_seed",
+        "from_engine": "codexloop",
+        "to_engine": "claudeloop",
+        "gate_mode": "strict",
+        "gate_attempts": 1,
+    }
+
+
+async def test_a_takeover_whose_gate_failed_parks_instead_of_running(tmp_path: Path) -> None:
+    engine = _PromptCapturingEngine(descriptor=CLAUDELOOP, base_dir=tmp_path / "engine")
+    gate = HumanGateRequest(kind="handoff_gate_failed", prompt="how should it proceed?")
+    rotation = _FakeRotationSeed(RotationSeed(previous_engine="codexloop", gate=gate))
+    handler = _rotating_handler(tmp_path, engine, rotation)
+
+    outcome = await handle_leased(
+        handler, _job(assigned_engine="codexloop", payload={"title": "t"})
+    )
+
+    assert isinstance(outcome, Park) and outcome.request == gate
+    assert engine.prompt == ""
+
+
+async def test_a_job_that_is_not_a_takeover_runs_on_its_own_prompt(tmp_path: Path) -> None:
+    engine = _PromptCapturingEngine(descriptor=CLAUDELOOP, base_dir=tmp_path / "engine")
+    rotation = _FakeRotationSeed(None)
+    handler = _rotating_handler(tmp_path, engine, rotation)
+
+    outcome = await handle_leased(handler, _job(payload={"title": "do the thing"}))
+
+    assert isinstance(outcome, Success)
+    assert rotation.calls == [(None, EngineId.CLAUDELOOP)]
+    assert engine.prompt.startswith("Implement work item item-1: do the thing")
+
+
+async def test_a_wind_down_seed_is_never_seeded_twice(tmp_path: Path) -> None:
+    engine = _PromptCapturingEngine(descriptor=CLAUDELOOP, base_dir=tmp_path / "engine")
+    rotation = _FakeRotationSeed(RotationSeed(prompt="ANOTHER SEED", previous_engine="codexloop"))
+    handler = _rotating_handler(tmp_path, engine, rotation)
+    seed = "Objective: resume without losing [q-77]."
+
+    outcome = await handle_leased(
+        handler, _job(assigned_engine="codexloop", payload={"seed_prompt": seed})
+    )
+
+    assert isinstance(outcome, Success)
+    assert engine.prompt == seed
+    assert rotation.calls == []
 
 
 def test_render_prompt_frames_a_repair_without_weakening_checks() -> None:

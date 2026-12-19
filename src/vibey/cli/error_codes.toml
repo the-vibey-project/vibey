@@ -800,3 +800,10 @@ class = "vibey.infrastructure.web.session_hub_client.SessionHubError"
 title = "An engine session's search or fetch through the hub did not complete"
 cause = "Inside an engine session, `vibey search` and `vibey fetch` ask the hub with the session's own web token (`VIBEY_HUB_URL`, `VIBEY_WEB_TOKEN_FILE`). The address is not a hub on this computer's loopback, or the token file is missing, empty or unreadable (exit 78); the query or URL is one the hub would refuse (exit 2); the hub no longer knows the token because the session ended or the token was revoked or expired (401, exit 67); the hub does not permit it (403, exit 77); a `[web]` budget is spent (429, exit 75, the budget named); no hub answered (exit 69); or the hub could not search or read the page (exit 1). The message never holds the token."
 fix = "Start a hub with `vibey serve` if none answers; a session whose access ended or whose budget is spent searches again in its next run, or after the hour for the agent's hourly bucket (`[web] searches_per_hour`, `fetches_per_hour`, `session_searches`, `session_fetches` in your own `vibey.toml`); for a missing or unreadable token file, let the job retry so the worker makes a new one."
+
+[[error]]
+code = "E0104"
+class = "vibey.infrastructure.otlp_exporter_factory.OtlpUnavailableError"
+title = "The OpenTelemetry exporter could not be built"
+cause = "`[telemetry.otlp] enabled = true` is set but the exporter packages are not installed, the headers in the environment variable `headers_env` names are not in `name=value,name2=value2` form, or they would be sent over plain http to a remote host. The message names which, and never holds a header value. vibey logs it once and carries on with the in-process telemetry alone."
+fix = "Install the extra with `pip install 'vibey-engine[otlp]'`, or correct the header variable (default `OTEL_EXPORTER_OTLP_HEADERS`), or use an https endpoint, or set `[telemetry.otlp] enabled = false`."
