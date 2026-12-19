@@ -699,6 +699,8 @@ proof sketch — is the research paper, *Ledger-Mediated Orchestration: Vendor-I
 | Getting help | [SUPPORT.md](https://github.com/the-vibey-project/vibey/blob/develop/SUPPORT.md) |
 | Code of Conduct | [CODE_OF_CONDUCT.md](https://github.com/the-vibey-project/vibey/blob/develop/CODE_OF_CONDUCT.md) |
 | Changelog | [CHANGELOG.md](https://github.com/the-vibey-project/vibey/blob/develop/CHANGELOG.md) |
+| Governing law | [Doctrines](https://github.com/the-vibey-project/vibey/blob/main/src/vibey_tools/gh/docs/doctrines.md) |
+| Constitution | [constitution.md](https://github.com/the-vibey-project/vibey/blob/main/src/vibey_tools/gh/docs/constitution.md) |
 | Community | [Discord](https://discord.gg/Qvu8aYnVS) · [Join me](https://vibewithadam.matthewsteinberger.com/join-me) |
 
 ## Join the community
