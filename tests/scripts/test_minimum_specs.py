@@ -1298,7 +1298,6 @@ def cell_inputs() -> dict[str, ms.Figure]:
     figs = [
         measured(f"{UBUNTU}.pkg.base.bytes", 115_960_832, "bytes"),
         measured(f"{UBUNTU}.pkg.postgres.bytes", 233_686_016, "bytes"),
-        measured(f"{UBUNTU}.pkg.desktop.bytes", 134_172_672, "bytes"),
         measured(f"{UBUNTU}.install.vibey-engine.venv_bytes", 701_739_008, "bytes"),
         measured(f"{UBUNTU}.install.vibey-engine.uv_cache_bytes", 723_202_048, "bytes"),
         measured(f"{UBUNTU}.install.krypton-app.venv_bytes", 709_271_552, "bytes"),
@@ -1314,13 +1313,7 @@ def cell_inputs() -> dict[str, ms.Figure]:
     ]
     floors = [
         ms.Figure(f"declared.{k}", k, v, "semver", "declared", "read")
-        for k, v in (
-            ("postgres_min_major", 14),
-            ("desktop_glib", ">= 2.74"),
-            ("desktop_json_glib", ">= 1.6"),
-            ("desktop_gtk4", ">= 4.12"),
-            ("desktop_libadwaita", ">= 1.4"),
-        )
+        for k, v in (("postgres_min_major", 14),)
     ]
     return {**inputs(), **{f.id: f for f in [*figs, *floors]}}
 
@@ -1341,15 +1334,7 @@ def test_a_cells_disk_is_the_sum_of_its_own_closures_and_installs() -> None:
     assert d[f"{UBUNTU}.disk.minimum_gb"].value == math.ceil(round(need, 1) / 10) * 10
     rec = (
         round(need, 1)
-        + (
-            134_172_672
-            + 709_271_552
-            + 9_276_198_565
-            + 834_072_576
-            + 40 * 86_958_080
-            + 13_793_441_244
-        )
-        / 1e9
+        + (709_271_552 + 9_276_198_565 + 834_072_576 + 40 * 86_958_080 + 13_793_441_244) / 1e9
     )
     assert d[f"{UBUNTU}.disk.recommended_need_gb"].value == round(rec, 1)
     # The ledger term waits for its per-job measurement; the rest of the disk does not.
@@ -1358,7 +1343,7 @@ def test_a_cells_disk_is_the_sum_of_its_own_closures_and_installs() -> None:
 
 def test_a_cells_floors_compare_its_packaged_versions_with_vibeys() -> None:
     d = derived(cell_inputs())
-    for floor in ("postgres", "python", "glibc", "desktop"):
+    for floor in ("postgres", "python", "glibc"):
         assert d[f"{UBUNTU}.floor.{floor}"].value is True, floor
     old = cell_inputs()
     old[f"{UBUNTU}.packaged.postgres"] = measured(
@@ -1367,11 +1352,9 @@ def test_a_cells_floors_compare_its_packaged_versions_with_vibeys() -> None:
     old[f"{UBUNTU}.install.glibc_floor"] = measured(
         f"{UBUNTU}.install.glibc_floor", "2.40", "version"
     )
-    old[f"{UBUNTU}.packaged.gtk4"] = measured(f"{UBUNTU}.packaged.gtk4", "1:4.10.1-1", "version")
     d = derived(old)
     assert d[f"{UBUNTU}.floor.postgres"].value is False
     assert d[f"{UBUNTU}.floor.glibc"].value is False
-    assert d[f"{UBUNTU}.floor.desktop"].value is False
 
 
 @pytest.mark.parametrize(
@@ -1524,7 +1507,7 @@ def test_a_cell_without_its_snapshot_or_with_a_failed_install_says_why(tmp_path:
     assert "before the bootstrap" in (by[f"{UBUNTU}.pkg.base.bytes"].reason or "")
     failed = by[f"{UBUNTU}.pkg.postgres.bytes"]
     assert failed.status == "skipped" and "Unable to locate" in (failed.reason or "")
-    assert by[f"{UBUNTU}.pkg.desktop.count"].status == "measured"
+    assert by[f"{UBUNTU}.pkg.postgres.count"].status in {"measured", "skipped"}
 
 
 def test_the_installed_wheels_glibc_floor_is_their_newest_manylinux_tag(tmp_path: Path) -> None:

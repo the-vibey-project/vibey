@@ -241,14 +241,6 @@ Built with React Native and Expo for iOS, Android, and Web:
 | :---: | :---: | :---: | :---: |
 | <img src="screenshots/01-mobile-chat.png" width="180" alt="Mobile Chat" /> | <img src="screenshots/02-mobile-add-session.png" width="180" alt="Add to session" /> | <img src="screenshots/03-mobile-usage.png" width="180" alt="Usage Telemetry" /> | <img src="screenshots/04-mobile-settings.png" width="180" alt="Settings Screen" /> |
 
-### Desktop Native (`clients/desktop`)
-
-Written in C on GTK 4 and libadwaita for macOS and Linux:
-
-| Desktop Chat Workspace | Live Inspector Drawer |
-| :---: | :---: |
-| <img src="screenshots/08-desktop-chat.png" width="440" alt="Desktop Chat" /> | <img src="screenshots/09-desktop-inspector.png" width="440" alt="Live Inspector Drawer" /> |
-
 ### VS Code Extension (`clients/vscode`)
 
 Right-hand docked chat participant for VS Code, VSCodium, and Cursor. In the chat, address it
@@ -271,7 +263,7 @@ and whether it is signed are on [the downloads page](docs/guides/downloads.md).
 |---|---|
 | vibey, set up for a first project | The `--full` command at the top of this page. Add `--with-krypton` for the `krypton` browser launcher. |
 | Your AI chat or editor driving vibey | `vibey connect --client claude_code --yes` in the folder you work in ([Drive vibey from another LLM](#drive-vibey-from-another-llm)). |
-| krypton desktop, krypton for VS Code, the phone and web apps | From [GitHub Releases](https://github.com/the-vibey-project/vibey/releases); see [the krypton apps, platform by platform](docs/guides/install.md#the-krypton-apps-platform-by-platform). |
+| krypton for VS Code, the phone and web apps | From [GitHub Releases](https://github.com/the-vibey-project/vibey/releases); see [the krypton apps, platform by platform](docs/guides/install.md#the-krypton-apps-platform-by-platform). |
 | Remove the krypton apps | `curl -fsSL https://raw.githubusercontent.com/the-vibey-project/vibey/main/scripts/uninstall-krypton.sh \| sh -s -- --yes` (it never touches `vibey-engine`). |
 
 **What you need.** macOS or Linux (Windows is not supported) and **PostgreSQL 14 or newer**; the

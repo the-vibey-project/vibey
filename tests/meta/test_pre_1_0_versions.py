@@ -5,7 +5,7 @@ The cap is the project's pre-1.0 rule. The release derivation honours it (a brea
 bumps the minor), and this test holds every *declared* number to it: each version in
 `[version] files`, plus every package and client the repository versions on its own: the
 four runners, vibey-gh, vibey-bootstrap, vibey-skills, krypton-app, the VS Code extension,
-the krypton mobile and web app, the desktop client and `@vibey/core`, in the manifest, the
+the krypton mobile and web app, and `@vibey/core`, in the manifest, the
 module constant or the lock entry that carries each one. A file above the cap must be
 recorded in `EXEMPT` with a reason of at least `MIN_REASON` characters; an exemption whose
 file is no longer above the cap is stale and fails. Lifting the cap (deleting `max_major`)
@@ -35,7 +35,6 @@ EXTRA_FILES = (
     "clients/app/package-lock.json#version",
     "clients/app/package-lock.json#packages>>version",
     "clients/app/app.config.ts",
-    "clients/desktop/meson.build",
     "package-lock.json#packages>packages/vibey-core>version",
     "package-lock.json#packages>clients/vscode>version",
     "src/vibey_runners/claude/pyproject.toml",

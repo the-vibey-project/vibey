@@ -29,15 +29,6 @@ def default(name: str, text: str = UNINSTALL) -> str:
     return found[1]
 
 
-def test_the_app_id_is_the_flatpak_and_desktop_id() -> None:
-    manifest = (REPO / "clients/desktop/packaging/flatpak").glob("*.yml")
-    ids = {re.search(r"^app-id:\s*(\S+)", p.read_text(), re.MULTILINE)[1] for p in manifest}  # type: ignore[index]
-    assert ids == {default("APP_ID")}
-    data = REPO / "clients/desktop/data"
-    assert (data / f"{default('APP_ID')}.desktop.in").is_file()
-    assert (data / f"{default('APP_ID')}.metainfo.xml.in").is_file()
-
-
 def test_the_extension_and_package_names_are_the_shipped_ones() -> None:
     vscode = json.loads((REPO / "clients/vscode/package.json").read_text())
     assert default("EXTENSION_ID") == f"{vscode['publisher']}.{vscode['name']}"
@@ -46,12 +37,6 @@ def test_the_extension_and_package_names_are_the_shipped_ones() -> None:
     assert default("APPS", INSTALL) == apps["project"]["name"]
     engine = tomllib.loads((REPO / "pyproject.toml").read_text())
     assert default("ENGINE", INSTALL) == engine["project"]["name"]
-
-
-def test_the_tarball_binary_is_the_one_the_release_checks() -> None:
-    release = (REPO / ".github/workflows/release-binaries.yml").read_text()
-    assert 'test -x "$stage/usr/bin/krypton-desktop"' in release
-    assert "/usr/bin/krypton-desktop" in UNINSTALL
 
 
 def test_nothing_ever_uninstalls_vibey_engine() -> None:

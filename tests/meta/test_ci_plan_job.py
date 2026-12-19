@@ -35,10 +35,8 @@ OUTPUTS = {
     "tier",
     "tools_any",
     "postgres_any",
-    "desktop_any",
     "tools_matrix",
     "postgres_matrix",
-    "desktop_matrix",
 }
 ZEROS = "0" * 40
 
@@ -93,7 +91,6 @@ def test_the_first_step_writes_the_all_full_defaults_before_anything_else() -> N
         "tier=full",
         "tools_any=true",
         "postgres_any=true",
-        "desktop_any=true",
     ):
         assert line in script, line
     assert "areas=[]" in script
@@ -126,7 +123,7 @@ def test_the_matrix_defaults_are_literals_written_by_the_first_step() -> None:
     ids = [s.get("id") for s in _steps()]
     assert "matrices" not in ids
     script = _step("defaults")["run"]
-    for key in ("tools_matrix=", "postgres_matrix=", "desktop_matrix="):
+    for key in ("tools_matrix=", "postgres_matrix="):
         assert key in script
     # (the literals themselves mention `pip install`: they are data, never run by this step)
     assert "vibey-gh ci-" not in script.replace("`vibey-gh ci-matrix", ""), (
@@ -173,7 +170,6 @@ def test_the_jobs_read_the_plans_outputs_and_never_its_result() -> None:
         "app",
         "vscode-extension-ubuntu",
         "vscode-extension-macos",
-        "desktop",
         "image",
         "chart",
         "cluster-smoke",

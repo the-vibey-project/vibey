@@ -110,7 +110,7 @@ def test_no_workflow_expression_is_interpolated_into_the_script() -> None:
 # --- `lint`: the cheap static gates run first, so a lint failure stops the fan-out ---------
 
 LINT = "lint"
-# Every job that runs Python or the container waits for `lint`. The JS and desktop jobs have
+# Every job that runs Python or the container waits for `lint`. The JS jobs have
 # their own typecheck and gain nothing from waiting on Python lint, and `chart` is a Helm
 # render; they stay ungated so they keep running in parallel.
 GATED_BY_LINT = {
@@ -133,7 +133,6 @@ UNGATED_BY_LINT = {
     "app",
     "vscode-extension-ubuntu",
     "vscode-extension-macos",
-    "desktop",
     "chart",
 }
 # Moved verbatim from `gates` into `lint`, in this order.

@@ -27,8 +27,6 @@ from typing import Any
 
 import yaml
 
-from .ci_matrix_rows import CiMatrixRows
-
 ROOT = Path(__file__).resolve().parents[2]
 RELEASE_SUFFIX = re.compile(r"-(\d+\.\d+)$")
 
@@ -93,10 +91,10 @@ class PlatformCiAudit:
 
 def _real() -> PlatformCiAudit:
     toml = tomllib.loads((ROOT / "scripts" / "minimum_specs.toml").read_text(encoding="utf-8"))
-    # The desktop matrix is read from the plan job at run time; the cells it can run are the
-    # FULL rows of ci-matrices.toml, so the audit holds the declared distros to those.
+    # No CI job runs a Linux distro matrix since the krypton desktop job was retired (ADR-0108),
+    # so every declared distro says `pending`; the audit still holds them to the workflow, and a
+    # distro that names a job again must find its cell there.
     workflow = yaml.safe_load((ROOT / ".github" / "workflows" / "ci.yml").read_text("utf-8"))
-    workflow["jobs"]["desktop"]["strategy"]["matrix"] = {"include": CiMatrixRows.full("desktop")}
     return PlatformCiAudit(toml["minimum_specs"]["linux"]["distros"], workflow)
 
 
@@ -113,8 +111,8 @@ def test_every_declared_distro_is_proven_by_ci_or_says_it_is_not() -> None:
 
 def test_the_real_declarations_are_not_vacuous() -> None:
     audit = _real()
-    assert {"ubuntu", "arch", "fedora"} <= set(audit.cells("desktop"))
     assert len(audit._distros) >= 4
+    assert all(d["ci"].get("pending") for d in audit._distros.values())
 
 
 def test_a_distro_with_no_ci_declaration_is_refused() -> None:
