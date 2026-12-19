@@ -272,6 +272,18 @@ def _command(options: ClaudeAgentOptions) -> list[str]:
     return SubprocessCLITransport(prompt="", options=options)._build_command()
 
 
+def _flag_values(command: list[str], flag: str) -> list[str]:
+    """The values a flag carries in the argv, in either form the SDK has emitted: the flag and its
+    value as two tokens (0.2.152), or ``flag=value`` as one token (0.2.200). The value is the same."""
+    values: list[str] = []
+    for index, token in enumerate(command):
+        if token == flag and index + 1 < len(command):
+            values.append(command[index + 1])
+        elif token.startswith(f"{flag}="):
+            values.append(token[len(flag) + 1 :])
+    return values
+
+
 def test_the_overlay_satisfies_its_interface() -> None:
     assert isinstance(CapabilityOptionsOverlay(), CapabilityOptionsOverlayInterface)
 
@@ -287,9 +299,8 @@ def test_the_cli_command_carries_empty_setting_sources_strict_mcp_and_the_disall
     command = _command(options)
     assert "--setting-sources=" in command
     assert "--strict-mcp-config" in command
-    flag = command.index("--disallowedTools")
-    assert command[flag + 1] == "WebSearch,WebFetch"
-    plugin_dirs = [command[i + 1] for i, token in enumerate(command) if token == "--plugin-dir"]
+    assert _flag_values(command, "--disallowedTools") == ["WebSearch,WebFetch"]
+    plugin_dirs = _flag_values(command, "--plugin-dir")
     assert plugin_dirs == list(_SNAPSHOT_PLUGINS)
 
 
@@ -297,7 +308,7 @@ def test_skills_are_the_catalog_qualified_names_and_an_empty_catalog_is_skills_o
     options = build_turn_options(cwd="/tmp", applied=_applied(), cli_path="/fake/claude")
     assert options.skills == ["alpha:review", "beta:ship"]
     command = _command(options)
-    allowed = command[command.index("--allowedTools") + 1]
+    allowed = _flag_values(command, "--allowedTools")[0]
     assert allowed.split(",") == ["Skill(alpha:review)", "Skill(beta:ship)"]
 
     off = build_turn_options(cwd="/tmp", applied=_applied(skills=()), cli_path="/fake/claude")
@@ -317,7 +328,7 @@ def test_websearch_is_never_both_allowed_and_disallowed() -> None:
     assert options.allowed_tools == ["Bash"]
     assert options.disallowed_tools == ["WebSearch", "WebFetch"]
     command = _command(options)
-    assert command[command.index("--allowedTools") + 1] == "Bash"
+    assert _flag_values(command, "--allowedTools") == ["Bash"]
 
 
 def test_the_web_tools_stay_allowed_when_the_snapshot_leaves_them_on() -> None:
