@@ -83,9 +83,10 @@ the work, and only interrupting you when a decision is truly yours.
 > 4. **Ask.** Run `claude` in that folder, approve the `vibey` server, and type: *Use the vibey
 >    tools: list my vibey projects and any open gates, then tell me what each one is waiting on.*
 >
-> Claude Code gets 16 tools: start a project, start work, pause work, abandon a project, list
-> projects, status, gates, answer a gate, queue, ledger, budget, lanes, loops, doctor, and search
-> and fetch the web through the hub. The hub refuses it the gates that spend
+> Claude Code gets 19 tools: start a project, start work, pause work, abandon a project, list
+> projects, status, a one-call progress digest, gates, answer a gate, queue, ledger, budget,
+> lanes, loops, doctor, give a project an input text and list its inputs, and search and fetch
+> the web through the hub. The hub refuses it the gates that spend
 > money, and its instructions say to abandon a project only after you confirm. One known gap: over
 > MCP it can answer the deployment opt-in gate, which asks "deploy or stay local"; only ACP refuses
 > that ([`SECURITY.md`](https://github.com/the-vibey-project/vibey/blob/develop/SECURITY.md)). Codex, Cursor, VS Code,
@@ -236,7 +237,7 @@ for editors such as Zed, and `vibey mcp` is an MCP server for Claude Code, Claud
 Cursor, VS Code and Gemini CLI; `vibey connect` writes the registration for any of them
 ([ADR-0100](docs/architecture/decisions/0100-host-driven-mcp-interface-and-chat-first-surfaces.md),
 [ADR-0101](docs/architecture/decisions/0101-the-acp-agent-and-self-installing-services.md),
-ADR-0108, proposed and awaiting ratification). The krypton desktop, phone and web apps and the VS Code extension are removed from the tree; VS Code remains a supported host
+ADR-0108, proposed and awaiting ratification). The krypton desktop, phone and web apps and the VS Code extension are gone from the code tree; the decision to retire them is not yet ratified; VS Code remains a supported host
 that talks to vibey over MCP through `vibey connect`.
 
 ## Install
@@ -321,7 +322,8 @@ Your first project on the local engine, after the `--full` install (or after
    vibey doctor
    ```
 
-   You should see `gptossloop` installed, the model found, and PostgreSQL ready. Paid engines
+   Switch the local engine on first (`export VIBEY_FEATURE_GPTOSSLOOP=1`, ADR-0107). You should
+   then see `gptossloop` installed, the model found, and PostgreSQL ready. Paid engines
    show `auth FAIL` until you log in to them; that does not stop a local run.
 
 2. Make a folder for the project. BUILD takes a git worktree from it, so it must be a git
@@ -345,11 +347,12 @@ Your first project on the local engine, after the `--full` install (or after
    vibey doctor --conformance --record --engine gptossloop
    ```
 
-5. Start a worker. It runs DESIGN and the work plan on the local model, then BUILD on
-   `gptossloop`, and keeps going until something needs you:
+5. Start a worker. With the local engine switched on it runs DESIGN and the work plan on the
+   local model (`--provider gptossloop`), then BUILD on `gptossloop`, and keeps going until
+   something needs you:
 
    ```bash
-   vibey worker
+   vibey worker --provider gptossloop
    ```
 
 6. In a second terminal, answer what waits on you. `vibey gates` prints each open gate's id,
@@ -382,7 +385,7 @@ Protocol editors over `vibey acp` ([ADR-0100](docs/architecture/decisions/0100-h
 [ADR-0101](docs/architecture/decisions/0101-the-acp-agent-and-self-installing-services.md)). Every call goes through the hub as a
 scoped `agent` principal that may view, answer and run, but never spend: the budget and
 deployment gates stay yours. [Drive vibey from another LLM](docs/guides/drive-from-an-llm.md)
-covers every client, the 16 tools, the plugin route, and what is refused and why
+covers every client, the 19 tools, the plugin route, and what is refused and why
 ([`SECURITY.md`](SECURITY.md), sections 10 to 13).
 
 ## Command reference
