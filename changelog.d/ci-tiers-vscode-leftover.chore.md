@@ -1,0 +1,1 @@
+The CI-tier meta test that asserted the two VS Code extension checks are required (and read a table the extension's removal deleted) now asserts the opposite: no ruleset requires a retired VS Code job and `ci.yml` carries none. This repairs `develop` after #2011 and #2014 landed together.
