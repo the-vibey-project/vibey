@@ -233,11 +233,11 @@ def _arm_stack_dump() -> None:
 # `-n auto` is one worker per core, and every worker owns a database cloned from the template and
 # connects to it. The old answer was a flat `--maxprocesses=8` in addopts: safe, and a cap that left
 # cores idle on any larger machine (a 10-core laptop ran 8). The real bound is the server's
-# `max_connections`, so that is what is read: each worker is budgeted CONNECTIONS_PER_WORKER
-# connections (a worker was seen holding two to five open at once on 2026-12-19; the budget is a
+# free connections (`max_connections` less what other sessions hold now), so that is what is
+# read: each worker is budgeted CONNECTIONS_PER_WORKER connections (a worker was seen holding two to five open at once on 2026-12-19; the budget is a
 # deliberate multiple of that, not a measured peak), RESERVE are left for everyone else on the
 # server (other sessions, the reaper, an admin), and the rest divides into workers. At the default
-# `max_connections = 100` that is 11 workers; on a server tuned higher it is the core count. When
+# `max_connections = 100` and an idle server that is 11 workers; on a server tuned higher it is the core count. When
 # the server cannot be asked, the old cap applies: fail toward fewer workers, never more.
 
 
@@ -254,21 +254,30 @@ class XdistWorkerBudget:
 
     def limit(self) -> int:
         try:
-            max_connections = asyncio.run(self._max_connections())
+            free = asyncio.run(self._free_connections())
         except Exception:  # an unreachable or unreadable server is the fallback, not an error
             return min(self._cores, self.FALLBACK_CAP)
-        return self.bound(max_connections, self._cores)
+        return self.bound(free, self._cores)
 
     @classmethod
-    def bound(cls, max_connections: int, cores: int) -> int:
+    def bound(cls, free_connections: int, cores: int) -> int:
         """At least one worker, at most one per core, and never more than the connections allow."""
-        affordable = (max_connections - cls.RESERVE) // cls.CONNECTIONS_PER_WORKER
+        affordable = (free_connections - cls.RESERVE) // cls.CONNECTIONS_PER_WORKER
         return max(1, min(max(1, cores), affordable))
 
-    async def _max_connections(self) -> int:
+    async def _free_connections(self) -> int:
+        """The server's limit less what every other session holds right now.
+
+        The server is shared (other worktrees, other agents run suites against it), so the limit
+        alone is not a budget: a push measured on 2026-12-19 failed 117 tests at setup with
+        `too many clients` when eleven workers were started against a server another session had
+        already filled to 83 of 100.
+        """
         connection = await asyncpg.connect(self._dsn, timeout=5)
         try:
-            return int(await connection.fetchval("SHOW max_connections"))
+            limit = int(await connection.fetchval("SHOW max_connections"))
+            in_use = int(await connection.fetchval("SELECT count(*) FROM pg_stat_activity"))
+            return limit - in_use
         finally:
             await connection.close()
 

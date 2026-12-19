@@ -41,3 +41,15 @@ def test_the_default_addopts_no_longer_carry_a_flat_process_cap() -> None:
     table = tomllib.loads((REPO / "pyproject.toml").read_text(encoding="utf-8"))
     addopts = table["tool"]["pytest"]["ini_options"]["addopts"]
     assert "-n auto" in addopts and "--maxprocesses" not in addopts
+
+
+def test_the_budget_counts_what_other_sessions_already_hold(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The server is shared: 83 of 100 in use leaves room for one worker, not eleven."""
+
+    class Busy(XdistWorkerBudget):
+        async def _free_connections(self) -> int:
+            return 100 - 83
+
+    assert Busy("postgresql://x@127.0.0.1:1/postgres", 10).limit() == 1

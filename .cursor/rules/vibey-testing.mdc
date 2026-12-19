@@ -55,7 +55,7 @@ suite, and the hook says so instead of running it.
 
 The default `addopts` are `-m 'not paid' -n auto --dist=loadgroup`: paid tests are
 excluded and everything runs under pytest-xdist, one worker per core, bounded by the
-database server's `max_connections` (`tests/conftest.py`, a budget of 8 connections
+database server's free connections (`max_connections` less what other sessions hold; `tests/conftest.py`, a budget of 8 connections
 per worker with 10 held back; it was a flat `--maxprocesses=8` that left cores idle).
 
 **Every session needs Postgres**, including a run of pure domain tests:
