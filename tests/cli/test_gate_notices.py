@@ -62,7 +62,7 @@ def test_the_presenter_says_what_was_sent_and_what_was_not() -> None:
         dry_run=False,
         waiting=3,
         sent=(
-            _notice(0, channels={"desktop": True}),
+            _notice(0, channels={"webhooks": [True]}),
             _notice(2, reason=NoticeReason.DISABLED, detail="nobody will be told"),
             _notice(1, reason=NoticeReason.FAILED),
         ),
@@ -256,7 +256,7 @@ def test_the_doctor_line_passes_when_every_project_has_a_channel() -> None:
 
 def test_the_doctor_line_counts_the_gates_nobody_will_be_told_about() -> None:
     off = _project("alpha", {})
-    mute = _project("beta", {"notifications": {"enabled": True, "desktop": False}})
+    mute = _project("beta", {"notifications": {"enabled": True, "messaging": False}})
     broken = _project("gamma", {"notifications": {"enabled": "yes"}})
     heard = _project("delta", {"notifications": {"enabled": True}})
     projects = _Projects({p.project_id: p for p in (off, mute, broken, heard)})

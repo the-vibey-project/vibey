@@ -217,7 +217,6 @@ variable wins. Engine sessions never inherit them: each engine starts from the a
 | `VIBEY_LOCAL_MAX_TURNS` | `LocalEngineSettings` (`infrastructure/engines/local_engines.py`), for every local runner session it starts | The turn limit each gptossloop or qwenloop session starts with, in place of its per-effort limit: a whole number of at least `1`, or `unlimited` (handed to the runner as `100000`, a count no session reaches). Anything else is refused with a `ConfigError` naming the variable. `vibey worker --local-max-turns` sets it for that worker. Paid engines keep their own limits. |
 | `VIBEY_OLLAMA_URL`, `VIBEY_OLLAMA_MODEL`, `VIBEY_SOVEREIGN_MODEL` | The sovereign DESIGN and DECOMPOSE client (`OllamaChatClient.from_environment`), and the endpoint and model the worker hands gptossloop | The local model server (default `http://127.0.0.1:11434`) and the model. The model is `VIBEY_OLLAMA_MODEL`, else the variant `VIBEY_SOVEREIGN_MODEL` names (`heretic` or `stock`), else `heretic`: `hf.co/mradermacher/gpt-oss-20b-heretic-v2-GGUF:MXFP4_MOE` (`domain/sovereign_model.py`, ADR-0099). `stock` is `gpt-oss:20b`. The other `VIBEY_OLLAMA_*` tuning variables (`_TIMEOUT`, `_CONTEXT`, `_OUTPUT`, `_THINK`, `_RETRY_THINK`, `_RETRY_CONTEXT`, `_TEMPERATURE`, `_FIT`) and `VIBEY_REVISION` are in the [CLI reference](cli.md#environment-variables). |
 | `VIBEY_SABBATH_ENABLED` | Every check of the Sabbath window (`infrastructure/sabbath.py`) | `false`, `0`, `no` or `off` declares the Sabbath off for this process; `true`, `1`, `yes` or `on` declares it on. It overrides [`[sabbath] enabled`](#sabbath) either way; unset, the table decides. |
-| `VIBEY_NOTIFICATION_ICON` | The desktop notifier (`infrastructure/notify/desktop.py`) | An optional path to an icon for desktop alerts: passed to `notify-send --icon` on Linux, and to `terminal-notifier -appIcon` on macOS when `terminal-notifier` is installed (without it, macOS alerts go through `osascript` and show no custom icon). Unset, no icon is named. |
 | `VIBEY_INPUTS_ACCESS_KEY`, `VIBEY_INPUTS_SECRET_KEY` | The SeaweedFS run-input store, when a run or `vibey inputs` needs it | The two credentials of a [`[inputs] store = "seaweedfs"`](#inputs) store. These are the default names; `[inputs] access_key_env` and `secret_key_env` name others. Never written to a log, an error or `vibey doctor` output. |
 | `VIBEY_LLM_WIRE_LOG` | `vibey` with `-ddd` sets it when unset; the sovereign DESIGN and DECOMPOSE client reads it (`OllamaChatClient.from_environment`); `vibey llm tail` reads it to find the file | Path of the wire log: every request to the local model and its reply as it streams, one JSON object per line (`request`, `chunk`, `response`, `error`), redacted by the ledger's redactor and created readable by its owner alone. Set, the client asks Ollama for a streamed reply (`stream: true`) and writes each piece as it arrives; unset, it makes the one blocking request it always made. `-ddd` sets it to `~/.local/state/vibey/llm-wire.jsonl` unless it is already set, so a path you chose is never overridden. Covers the sovereign providers' traffic to Ollama; a BUILD engine's own conversation is in its run directory's `events.jsonl`. The file is never rotated: remove it when it is large. |
 | `VIBEY_CONFORMANCE_POLL_SECONDS` | `vibey doctor --conformance` (`infrastructure/engines/conformance_window.py`) | How long conformance waits for an engine's run directory (`meta.json`, `events.jsonl`, `snapshots/latest.json`) to appear before failing `run_dir_shape`, and with it `snapshot_schema`, `done_marker` and `structured_verdict`. Seconds, fractions allowed; unset or blank keeps the default of `30`. A local model on ordinary hardware needs far longer than a hosted engine: raise it for the host, not for the engine. A value that is not a finite number above zero is refused with exit 2, naming the variable, before any engine is started. |
@@ -853,10 +852,13 @@ iac = "bicep"
 
 ## `[notifications]` { #notifications }
 
-Notifications are opt-in because desktop alerts and outbound webhooks are
-side effects, and no channel reaches a person with zero configuration: a worker
-in a pod or under launchd has no desktop to show an alert on, and a webhook
-needs a public destination. So `enabled` stays `false` by default. `vibey new`
+Notifications are opt-in because outbound webhooks, messages, email and SMS are
+side effects, and no channel reaches a person with zero configuration: a webhook
+needs a public destination and the other channels need a host-side connector.
+So `enabled` stays `false` by default. There is no OS desktop channel: it was
+retired when ACP became the primary interface, so a gate or a phase change
+surfaces in the ACP chat and in `vibey gates`. A `desktop` key left in an older
+`vibey.toml` or stored project config is read and ignored, never an error. `vibey new`
 copies this table into the project's stored config; `build_app()` constructs
 one service and applies the project policy when a worker raises a gate or a
 project changes phase.
@@ -865,7 +867,7 @@ project changes phase.
 gate -- notice `0` when it is raised, reminder `1`, `2`, ... while it waits --
 ends in exactly one ledger event: `GateNotified` when at least one channel took
 it (with what each channel reported), or `GateNoticeUndeliverable` with the
-reason -- `disabled`, `no_channel` (enabled with desktop off and no webhook),
+reason -- `disabled`, `no_channel` (enabled with no webhook, messaging, email or SMS channel),
 `config_invalid`, `unwired` (a process composed without a sink) or `failed` --
 and a `gate.notice_undeliverable` warning. A project nobody can hear is said
 once per gate, at its raise notice, and not reminded about. One event per gate
@@ -886,8 +888,10 @@ reports how many open gates are in projects nobody will be told about
 | Field | Type | Default | Notes |
 |---|---|---|---|
 | `enabled` | boolean | `false` | Enables delivery for this project. |
-| `desktop` | boolean | `true` | Sends desktop alerts when enabled. |
 | `webhooks` | array of tables | `[]` | Each table requires `url` and may include a `secret`; URLs must be public `http://` or `https://` destinations at publish time (loopback, private, link-local, reserved, local-name, credential-bearing, and redirecting endpoints are rejected). Secrets sign the JSON payload with `X-Vibey-Signature: sha256=...`. The payload names the gate, its kind, its job and the `notice` number -- never the gate's prompt. |
+| `messaging` | boolean | `true` | Sends the notice to the [`[messaging]`](#messaging) room, when the host has one. `false` leaves that channel off for this project. |
+| `email_to` | array of strings | `[]` | Addresses the notice is emailed to through the Email surface. Blank entries are dropped. |
+| `sms_to` | array of strings | `[]` | Numbers the notice is texted to through the SMS surface. Blank entries are dropped. |
 | `remind_after_seconds` | int ≥ 1 | `86400` | How long a gate waits before its first reminder: a day. |
 | `remind_every_seconds` | int ≥ 1 | `86400` | The time between reminders after the first. |
 | `max_reminders` | int ≥ 0 | `7` | The most reminders one gate gets -- a week of daily ones at the defaults. `0`: none; the raise notice is still sent and recorded. |
@@ -896,7 +900,7 @@ reports how many open gates are in projects nobody will be told about
 ```toml
 [notifications]
 enabled = true
-desktop = true
+messaging = true
 remind_after_seconds = 43200   # first reminder after 12 hours
 max_reminders = 4
 
@@ -2186,7 +2190,6 @@ gptossloop = 1
 
 [notifications]
 enabled = true
-desktop = false
 
 [[notifications.webhooks]]
 url = "https://ops.example/vibey"

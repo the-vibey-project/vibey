@@ -11,7 +11,7 @@ from vibey.application.interfaces.messaging import MessagingPort
 from vibey.infrastructure.email.in_memory import InMemoryEmail
 from vibey.infrastructure.messaging.in_memory import InMemoryMessaging
 from vibey.infrastructure.messaging.matrix import MatrixMessagingAdapter
-from vibey.infrastructure.notify import DesktopNotifier, NotificationService
+from vibey.infrastructure.notify import NotificationService
 from vibey.infrastructure.notify.interfaces import NotificationServiceInterface
 from vibey.infrastructure.sms.in_memory import InMemorySms
 
@@ -114,7 +114,6 @@ except ModuleNotFoundError:
 async def test_an_enabled_project_notifies_the_matrix_room() -> None:
     messaging = InMemoryMessaging()
     service = NotificationService(
-        desktop_notifier=DesktopNotifier(executor=lambda cmd: True, platform_override="linux"),
         messaging=messaging,
         messaging_room="!ops:matrix.test",
     )
@@ -123,9 +122,9 @@ async def test_an_enabled_project_notifies_the_matrix_room() -> None:
         kind="human_gate_raised",
         title="Human Gate Raised",
         message="answer the gate",
-        config={"notifications": {"enabled": True, "desktop": False}},
+        config={"notifications": {"enabled": True}},
     )
-    assert result == {"desktop": False, "webhooks": [], "messaging": True}
+    assert result == {"webhooks": [], "messaging": True}
     assert messaging.sent == [
         {"channel_id": "!ops:matrix.test", "message": "[vibey] Human Gate Raised\nanswer the gate"}
     ]
@@ -136,7 +135,6 @@ async def test_each_email_and_sms_recipient_gets_the_notification() -> None:
     email = InMemoryEmail()
     sms = InMemorySms()
     service = NotificationService(
-        desktop_notifier=DesktopNotifier(executor=lambda cmd: True, platform_override="linux"),
         email=email,
         sms=sms,
     )
@@ -148,13 +146,12 @@ async def test_each_email_and_sms_recipient_gets_the_notification() -> None:
         config={
             "notifications": {
                 "enabled": True,
-                "desktop": False,
                 "email_to": ["ops1@example.com", "ops2@example.com"],
                 "sms_to": ["+15551234567"],
             }
         },
     )
-    assert result == {"desktop": False, "webhooks": [], "email": [True, True], "sms": [True]}
+    assert result == {"webhooks": [], "email": [True, True], "sms": [True]}
     assert len(email.sent) == 2
     assert email.sent[0] == {
         "to": "ops1@example.com",
@@ -175,7 +172,6 @@ async def test_each_email_and_sms_recipient_gets_the_notification() -> None:
 async def test_messaging_can_be_switched_off_per_project() -> None:
     messaging = InMemoryMessaging()
     service = NotificationService(
-        desktop_notifier=DesktopNotifier(executor=lambda cmd: True, platform_override="linux"),
         messaging=messaging,
         messaging_room="!ops:matrix.test",
     )
@@ -184,9 +180,9 @@ async def test_messaging_can_be_switched_off_per_project() -> None:
         kind="human_gate_raised",
         title="Human Gate Raised",
         message="answer the gate",
-        config={"notifications": {"enabled": True, "desktop": False, "messaging": False}},
+        config={"notifications": {"enabled": True, "messaging": False}},
     )
-    assert result == {"enabled": False, "desktop": False, "webhooks": []}
+    assert result == {"enabled": False, "webhooks": []}
     assert messaging.sent == []
 
 
@@ -204,22 +200,19 @@ async def test_no_room_or_no_port_means_no_matrix_delivery(
     room: str | None, port: MessagingPort | None
 ) -> None:
     service = NotificationService(
-        desktop_notifier=DesktopNotifier(executor=lambda cmd: True, platform_override="linux"),
         messaging=port,
         messaging_room=room,
     )
-    proj_service = service.for_project_config(
-        {"notifications": {"enabled": True, "desktop": False}}
-    )
+    proj_service = service.for_project_config({"notifications": {"enabled": True}})
     assert not proj_service.has_channels()
     result = await service.notify(
         project_id=uuid4(),
         kind="human_gate_raised",
         title="Human Gate Raised",
         message="answer the gate",
-        config={"notifications": {"enabled": True, "desktop": False}},
+        config={"notifications": {"enabled": True}},
     )
-    assert result == {"enabled": False, "desktop": False, "webhooks": []}
+    assert result == {"enabled": False, "webhooks": []}
     if port is not None:
         assert isinstance(port, InMemoryMessaging)
         assert port.sent == []
@@ -228,7 +221,6 @@ async def test_no_room_or_no_port_means_no_matrix_delivery(
 @pytest.mark.asyncio
 async def test_recipients_without_their_port_are_not_delivered() -> None:
     service = NotificationService(
-        desktop_notifier=DesktopNotifier(executor=lambda cmd: True, platform_override="linux"),
         email=None,
         sms=None,
     )
@@ -240,13 +232,12 @@ async def test_recipients_without_their_port_are_not_delivered() -> None:
         config={
             "notifications": {
                 "enabled": True,
-                "desktop": False,
                 "email_to": ["ops@example.com"],
                 "sms_to": ["+15551234567"],
             }
         },
     )
-    assert result == {"enabled": False, "desktop": False, "webhooks": []}
+    assert result == {"enabled": False, "webhooks": []}
 
 
 @pytest.mark.asyncio
@@ -256,7 +247,6 @@ async def test_a_failing_sovereign_sink_is_reported_not_raised() -> None:
     matrix = MatrixMessagingAdapter(url="https://matrix.test", token="t", opener=server)
     email = InMemoryEmail()
     service = NotificationService(
-        desktop_notifier=DesktopNotifier(executor=lambda cmd: True, platform_override="linux"),
         messaging=matrix,
         messaging_room="!ops:matrix.test",
         email=email,
@@ -269,13 +259,11 @@ async def test_a_failing_sovereign_sink_is_reported_not_raised() -> None:
         config={
             "notifications": {
                 "enabled": True,
-                "desktop": False,
                 "email_to": ["ops@example.com"],
             }
         },
     )
     assert result == {
-        "desktop": False,
         "webhooks": [],
         "messaging": False,
         "email": [True],
@@ -288,7 +276,6 @@ async def test_malformed_recipient_lists_are_ignored() -> None:
     email = InMemoryEmail()
     sms = InMemorySms()
     service = NotificationService(
-        desktop_notifier=DesktopNotifier(executor=lambda cmd: True, platform_override="linux"),
         email=email,
         sms=sms,
     )
@@ -301,13 +288,12 @@ async def test_malformed_recipient_lists_are_ignored() -> None:
         config={
             "notifications": {
                 "enabled": True,
-                "desktop": False,
                 "email_to": "ops@example.com",
                 "sms_to": "+15551234567",
             }
         },
     )
-    assert res1 == {"enabled": False, "desktop": False, "webhooks": []}
+    assert res1 == {"enabled": False, "webhooks": []}
     assert email.sent == []
     assert sms.sent_sms == []
 
@@ -320,13 +306,12 @@ async def test_malformed_recipient_lists_are_ignored() -> None:
         config={
             "notifications": {
                 "enabled": True,
-                "desktop": False,
                 "email_to": [None, " ", 7],
                 "sms_to": [None, " ", 7],
             }
         },
     )
-    assert res2 == {"enabled": False, "desktop": False, "webhooks": []}
+    assert res2 == {"enabled": False, "webhooks": []}
     assert email.sent == []
     assert sms.sent_sms == []
 
@@ -337,7 +322,6 @@ async def test_a_disabled_project_uses_no_channel() -> None:
     email = InMemoryEmail()
     sms = InMemorySms()
     service = NotificationService(
-        desktop_notifier=DesktopNotifier(executor=lambda cmd: True, platform_override="linux"),
         messaging=messaging,
         messaging_room="!ops:matrix.test",
         email=email,
@@ -358,7 +342,7 @@ async def test_a_disabled_project_uses_no_channel() -> None:
             }
         },
     )
-    assert result == {"enabled": False, "desktop": False, "webhooks": []}
+    assert result == {"enabled": False, "webhooks": []}
     assert messaging.sent == []
     assert email.sent == []
     assert sms.sent_sms == []
@@ -370,7 +354,6 @@ async def test_results_never_carry_a_recipient() -> None:
     addr = "secret-person@example.com"
     number = "+15559876543"
     service = NotificationService(
-        desktop_notifier=DesktopNotifier(executor=lambda cmd: True, platform_override="linux"),
         messaging=InMemoryMessaging(),
         messaging_room=room,
         email=InMemoryEmail(),
@@ -384,7 +367,6 @@ async def test_results_never_carry_a_recipient() -> None:
         config={
             "notifications": {
                 "enabled": True,
-                "desktop": False,
                 "email_to": [addr],
                 "sms_to": [number],
             }
@@ -404,7 +386,6 @@ def test_the_service_satisfies_its_interface() -> None:
 def test_has_channels_with_only_sms() -> None:
     sms = InMemorySms()
     service = NotificationService(
-        enable_desktop=False,
         sms=sms,
         sms_to=["+15551234567"],
     )

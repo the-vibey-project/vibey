@@ -12,7 +12,6 @@ from uuid import UUID
 
 import pytest
 
-from vibey.infrastructure.notify.desktop import DesktopNotifier
 from vibey.infrastructure.notify.events import NotificationEvent, NotificationKind
 from vibey.infrastructure.notify.webhook import WebhookPublisher
 
@@ -279,62 +278,3 @@ def test_publish_without_an_injected_poster_uses_the_real_one(
     )
     assert asyncio.run(WebhookPublisher().publish(_event(), "https://example.test/hook"))
     assert calls == ["https://example.test/hook"]
-
-
-# --- desktop -----------------------------------------------------------------
-
-
-def test_macos_and_linux_get_their_own_command() -> None:
-    mac = DesktopNotifier(platform_override="darwin")._build_command(_event())
-    assert mac[0] == "osascript"
-    linux = DesktopNotifier(platform_override="linux")._build_command(_event())
-    assert linux[0] == "notify-send"
-
-
-def test_quotes_in_the_message_reach_applescript_as_data_not_source() -> None:
-    """The message used to be interpolated into an AppleScript string literal with only
-    its quotes escaped; it is an argument of a fixed script now, passed verbatim
-    (test_desktop_injection.py has the attack)."""
-    event = _event()
-    cmd = DesktopNotifier(platform_override="darwin")._build_command(event)
-    assert '"decision"' in event.message
-    assert cmd[cmd.index("--") + 2] == event.message
-    assert not any(event.message in part for part in cmd[: cmd.index("--")])
-
-
-def test_an_unsupported_platform_is_a_no_op_not_a_crash() -> None:
-    notifier = DesktopNotifier(platform_override="win32")
-    assert notifier._build_command(_event()) == []
-    assert asyncio.run(notifier.notify(_event())) is False
-
-
-def test_an_injected_executor_is_used_instead_of_spawning() -> None:
-    seen: list[list[str]] = []
-    notifier = DesktopNotifier(
-        executor=lambda cmd: bool(seen.append(cmd)) or True, platform_override="linux"
-    )
-    assert asyncio.run(notifier.notify(_event())) is True
-    assert seen and seen[0][0] == "notify-send"
-
-
-def test_desktop_notifier_real_subprocess_path(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Covers lines 35-36: the real subprocess path when no executor is injected."""
-
-    class FakeProcess:
-        returncode = 0
-
-        async def communicate(self) -> tuple[bytes, bytes]:
-            return b"", b""
-
-    async def fake_create(*args: object, **kwargs: object) -> FakeProcess:
-        return FakeProcess()
-
-    monkeypatch.setattr("asyncio.create_subprocess_exec", fake_create)
-    notifier = DesktopNotifier(platform_override="linux")
-    assert asyncio.run(notifier.notify(_event())) is True
-
-
-def test_a_failing_notifier_binary_does_not_take_the_run_with_it() -> None:
-    notifier = DesktopNotifier(platform_override="linux")
-    # notify-send is absent on macOS CI, and absent binaries raise on spawn.
-    assert asyncio.run(notifier.notify(_event())) in {True, False}

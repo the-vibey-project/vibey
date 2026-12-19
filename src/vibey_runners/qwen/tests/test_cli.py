@@ -283,6 +283,28 @@ def test_run_start_and_unavailable(monkeypatch: pytest.MonkeyPatch, tmp_path: Pa
     assert "unavailable" in result.stderr
 
 
+@pytest.mark.parametrize("flag", ["--desktop-notifications", "--no-desktop-notifications"])
+def test_run_still_accepts_the_retired_desktop_notifications_flag(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, flag: str
+) -> None:
+    """The OS desktop channel is retired (ADR-0101); the flag is accepted and ignored so an
+    older script or editor integration that passes it is not broken by an unknown option."""
+    plan = tmp_path / "plan.md"
+    plan.write_text("do it")
+
+    class Server:
+        def inspect(self, _profile):  # type: ignore[no-untyped-def]
+            return None
+
+        async def start(self, _profile):  # type: ignore[no-untyped-def]
+            raise OSError("missing")
+
+    monkeypatch.setattr("qwenloop.cli.app.LlamaCppServer", Server)
+    result = runner.invoke(app, ["run", str(plan), "--cwd", str(tmp_path), flag])
+    assert result.exit_code == 1, result.output
+    assert "unavailable" in result.stderr
+
+
 def test_run_waits_for_new_server(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     plan = tmp_path / "plan.md"
     plan.write_text("do it")
@@ -1493,7 +1515,6 @@ async def test_the_pool_is_closed_when_the_run_ends_however_it_ends(
             "do it",
             3,
             startup_timeout_seconds=1,
-            desktop_notifications=False,
             mcp_limits=limits,
         )
     )

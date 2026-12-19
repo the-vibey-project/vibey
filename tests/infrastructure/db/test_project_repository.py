@@ -129,7 +129,6 @@ async def test_phase_transitions_notify_the_configured_project_sink(
     config = {
         "notifications": {
             "enabled": True,
-            "desktop": False,
             "webhooks": [{"url": "https://example.test/hook"}],
         }
     }
@@ -149,7 +148,7 @@ async def test_failed_phase_notification_is_logged_without_rolling_back(
 ) -> None:
     class _Notifications:
         async def notify(self, **kwargs: object) -> dict[str, object]:
-            return {"enabled": True, "desktop": False, "webhooks": [False]}
+            return {"enabled": True, "webhooks": [False]}
 
     config = {"notifications": {"enabled": True}}
     repo = PostgresProjectRepository(migrated_pool, notifications=_Notifications())
@@ -164,7 +163,7 @@ async def test_failed_phase_notification_is_logged_without_rolling_back(
 
 def test_notification_failure_recognizes_reported_errors() -> None:
     assert PostgresProjectRepository._notification_failed(
-        {"enabled": True, "error": "webhook unavailable"}, {}
+        {"enabled": True, "error": "webhook unavailable"}
     )
 
 

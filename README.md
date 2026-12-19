@@ -417,8 +417,8 @@ full schema, with defaults and an example file, is the
 
 ## Notifications
 
-vibey can tell you when a gate opens and when a project changes phase, by desktop alert or by an
-HMAC-SHA256-signed webhook (`X-Vibey-Signature`, see
+vibey can tell you when a gate opens and when a project changes phase, in the ACP chat and `vibey gates`, and by an
+HMAC-SHA256-signed webhook, messaging, email or SMS (`X-Vibey-Signature`, see
 [SECURITY.md](SECURITY.md#6-webhook-payload-integrity--implemented-unit-tested-and-active-when-configured)).
 It is off by default: set `[notifications] enabled = true` in the repository's `vibey.toml`, and
 `vibey new` stores that table with the project. Whether anyone was told is recorded on the ledger;
