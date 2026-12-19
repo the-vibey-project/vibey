@@ -226,3 +226,207 @@ must be set: a surface without one would have no role but the owner to use.
 {{- end -}}
 {{- $password -}}
 {{- end -}}
+
+{{/*
+The surface environment of a vibey process: the URL and credential variables of every enabled
+surface (ADR-0047 §14, lane S29). Called as `include "vibey.surfaceEnv" (dict "root" $ "only" "")`.
+`only` is "" for every surface, which is what the worker renders, or one surface's name
+(tracker, docs, secrets, files, email, sms, messaging, configuration, cache, bus, blob, siem),
+which renders just that surface. Any other value fails the render. The queue reaper's variables
+belong to the worker, not to a surface, so only the all-surfaces render carries them.
+Moved here verbatim from worker.yaml; the goldens are byte-for-byte unchanged.
+*/}}
+{{- define "vibey.surfaceEnv" -}}
+{{- $root := .root -}}
+{{- $only := .only | default "" -}}
+{{- $fullName := include "vibey.fullname" $root -}}
+{{- if not (has $only (list "" "tracker" "docs" "secrets" "files" "email" "sms" "messaging" "configuration" "cache" "bus" "blob" "siem")) -}}
+{{- fail (printf "vibey.surfaceEnv: unknown surface %q" $only) -}}
+{{- end -}}
+            {{- if and $root.Values.surfaces $root.Values.surfaces.enabled }}
+            {{- if and (or (eq $only "") (eq $only "tracker")) $root.Values.surfaces.plane.enabled }}
+            - name: VIBEY_TRACKER_URL
+              value: {{ include "vibey.surfaceURL" (dict "root" $root "name" "plane-api" "port" 8000) | quote }}
+            - name: VIBEY_TRACKER_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $fullName }}-plane-token
+                  key: token
+                  optional: true
+            - name: VIBEY_TRACKER_WORKSPACE_SLUG
+              value: {{ $root.Values.surfaces.plane.workspaceSlug | quote }}
+            - name: VIBEY_TRACKER_PROJECT_ID
+              value: {{ $root.Values.surfaces.plane.projectId | quote }}
+            {{- end }}
+            {{- if and (or (eq $only "") (eq $only "docs")) $root.Values.surfaces.bookstack.enabled }}
+            - name: VIBEY_DOCS_URL
+              value: {{ include "vibey.surfaceURL" (dict "root" $root "name" "bookstack" "port" 80) | quote }}
+            - name: VIBEY_DOCS_TOKEN_ID
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $fullName }}-bookstack-token
+                  key: token-id
+                  optional: true
+            - name: VIBEY_DOCS_TOKEN_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $fullName }}-bookstack-token
+                  key: token-secret
+                  optional: true
+            - name: VIBEY_DOCS_BOOK_ID
+              value: {{ $root.Values.surfaces.bookstack.bookId | quote }}
+            {{- end }}
+            {{- if and (or (eq $only "") (eq $only "secrets")) $root.Values.surfaces.openbao.enabled }}
+            - name: VIBEY_SECRETS_URL
+              value: {{ include "vibey.surfaceURL" (dict "root" $root "name" "openbao" "port" 8200) | quote }}
+            - name: VIBEY_SECRETS_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $fullName }}-openbao
+                  key: root-token
+            {{- end }}
+            {{- if and (or (eq $only "") (eq $only "files")) $root.Values.surfaces.nextcloud.enabled }}
+            - name: VIBEY_FILES_URL
+              value: {{ include "vibey.surfaceURL" (dict "root" $root "name" "nextcloud" "port" 80) | quote }}
+            - name: VIBEY_FILES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $fullName }}-nextcloud
+                  key: username
+            - name: VIBEY_FILES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $fullName }}-nextcloud
+                  key: password
+            {{- end }}
+            {{- if and (or (eq $only "") (eq $only "email")) $root.Values.surfaces.postfix.enabled }}
+            - name: VIBEY_EMAIL_SMTP_HOST
+              value: {{ printf "%s-postfix.%s.svc.%s" $fullName $root.Release.Namespace $root.Values.clusterDomain | quote }}
+            - name: VIBEY_EMAIL_SMTP_PORT
+              value: "587"
+            - name: VIBEY_EMAIL_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $fullName }}-postfix
+                  key: username
+            - name: VIBEY_EMAIL_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $fullName }}-postfix
+                  key: password
+            - name: VIBEY_EMAIL_FROM
+              value: {{ printf "vibey@%s" $root.Values.surfaces.postfix.domain | quote }}
+            {{- end }}
+            {{- if and (or (eq $only "") (eq $only "sms")) $root.Values.surfaces.kannel.enabled }}
+            - name: VIBEY_SMS_URL
+              value: {{ printf "%s/cgi-bin/sendsms" (include "vibey.surfaceURL" (dict "root" $root "name" "kannel" "port" 13013)) | quote }}
+            - name: VIBEY_SMS_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $fullName }}-kannel
+                  key: username
+            - name: VIBEY_SMS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $fullName }}-kannel
+                  key: password
+            - name: VIBEY_SMS_SENDER
+              value: {{ $root.Values.surfaces.kannel.sender | quote }}
+            {{- end }}
+            {{- if and (or (eq $only "") (eq $only "messaging")) $root.Values.surfaces.synapse.enabled }}
+            - name: VIBEY_MESSAGING_URL
+              value: {{ include "vibey.surfaceURL" (dict "root" $root "name" "synapse" "port" 8008) | quote }}
+            - name: VIBEY_MESSAGING_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $fullName }}-synapse
+                  key: access-token
+            - name: VIBEY_MESSAGING_ROOM_ID
+              value: {{ $root.Values.surfaces.synapse.roomId | quote }}
+            {{- end }}
+            {{- if and (or (eq $only "") (eq $only "configuration")) $root.Values.surfaces.infisical.enabled }}
+            - name: VIBEY_CONFIG_STORE_URL
+              value: {{ include "vibey.surfaceURL" (dict "root" $root "name" "infisical" "port" 8080) | quote }}
+            - name: VIBEY_CONFIG_STORE_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $fullName }}-infisical-token
+                  key: machine-token
+                  optional: true
+            - name: VIBEY_CONFIG_STORE_PROJECT_ID
+              value: {{ $root.Values.surfaces.infisical.projectId | quote }}
+            - name: VIBEY_CONFIG_STORE_ENVIRONMENT
+              value: {{ $root.Values.surfaces.infisical.environment | quote }}
+            {{- end }}
+            {{- if and (or (eq $only "") (eq $only "cache")) $root.Values.surfaces.redis.enabled }}
+            - name: VIBEY_CACHE_URL
+              value: {{ printf "redis://%s-redis.%s.svc.%s:6379/0" $fullName $root.Release.Namespace $root.Values.clusterDomain | quote }}
+            {{- end }}
+            {{- if and (or (eq $only "") (eq $only "bus")) $root.Values.surfaces.rabbitmq.enabled }}
+            - name: VIBEY_BUS_URL
+              value: {{ include "vibey.surfaceURL" (dict "root" $root "name" "rabbitmq" "port" 15672) | quote }}
+            - name: VIBEY_BUS_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $fullName }}-rabbitmq
+                  key: username
+            - name: VIBEY_BUS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $fullName }}-rabbitmq
+                  key: password
+            {{- end }}
+            {{- if eq $only "" }}
+            {{- /* The queue reaper's thresholds, as code (ADR-0056). The same ones judge the
+                   PostgreSQL job queue, so they are set with or without a broker. */}}
+            {{- with $root.Values.worker.queueReap }}
+            - name: VIBEY_QUEUE_REAP_ENABLED
+              value: {{ .enabled | quote }}
+            - name: VIBEY_QUEUE_REAP_INTERVAL_SECONDS
+              value: {{ .intervalSeconds | int | quote }}
+            - name: VIBEY_QUEUE_REAP_LEASE_GRACE_SECONDS
+              value: {{ .leaseGraceSeconds | int | quote }}
+            - name: VIBEY_QUEUE_REAP_STALE_READY_SECONDS
+              value: {{ .staleReadySeconds | int | quote }}
+            - name: VIBEY_QUEUE_REAP_DEAD_LETTER_MIN_DEPTH
+              value: {{ .deadLetterMinDepth | int | quote }}
+            - name: VIBEY_QUEUE_REAP_DEAD_LETTER_PEEK_LIMIT
+              value: {{ .deadLetterPeekLimit | int | quote }}
+            - name: VIBEY_QUEUE_REAP_OWNED_QUEUE_PATTERN
+              value: {{ .ownedQueuePattern | quote }}
+            - name: VIBEY_QUEUE_REAP_DEAD_LETTER_QUEUE_PATTERN
+              value: {{ .deadLetterQueuePattern | quote }}
+            - name: VIBEY_QUEUE_REAP_POLICY_NAME
+              value: {{ .policyName | quote }}
+            - name: VIBEY_QUEUE_REAP_POLICY_PRIORITY
+              value: {{ .policyPriority | int | quote }}
+            - name: VIBEY_QUEUE_REAP_CONSUMER_TIMEOUT_SECONDS
+              value: {{ .consumerTimeoutSeconds | int | quote }}
+            - name: VIBEY_QUEUE_REAP_DELIVERY_LIMIT
+              value: {{ .deliveryLimit | int | quote }}
+            {{- end }}
+            {{- end }}
+            {{- if and (or (eq $only "") (eq $only "blob")) $root.Values.surfaces.garage.enabled }}
+            - name: VIBEY_BLOB_URL
+              value: {{ include "vibey.surfaceURL" (dict "root" $root "name" "garage" "port" 3900) | quote }}
+            - name: VIBEY_BLOB_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $fullName }}-garage
+                  key: access-key
+            - name: VIBEY_BLOB_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $fullName }}-garage
+                  key: secret-key
+            - name: VIBEY_BLOB_REGION
+              value: {{ $root.Values.surfaces.garage.region | quote }}
+            {{- end }}
+            {{- if and (or (eq $only "") (eq $only "siem")) $root.Values.surfaces.wazuh.enabled }}
+            - name: VIBEY_SIEM_URL
+              value: {{ include "vibey.surfaceURL" (dict "root" $root "name" "wazuh-indexer" "port" 9200) | quote }}
+            - name: VIBEY_SIEM_INDEX
+              value: "vibey-audit"
+            {{- end }}
+            {{- end }}
+{{- end -}}

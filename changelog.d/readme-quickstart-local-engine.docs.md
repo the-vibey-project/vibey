@@ -1,0 +1,1 @@
+Make the README Quickstart match the docs index: switch the local engine on with VIBEY_FEATURE_GPTOSSLOOP=1 and start the worker with --provider gptossloop, so the no-spend walkthrough does not dispatch to the paid default engine.

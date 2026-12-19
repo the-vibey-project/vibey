@@ -1,0 +1,50 @@
+# The selection policy of `vibey-gh test-impact` and `vibey-gh cover-changed`: which tests a
+# change can affect, decided from the affected-tests map (`.vibey/test-impact.json`, a gitignored
+# cache rebuilt by `vibey-gh test-impact build`). Tooling only: nothing reads this file in a hook,
+# a workflow or a required check yet.
+#
+# The rule is FAIL SAFE, the stance of ci-areas.toml: a doubt selects the FULL suite, never a
+# narrower one. Unknown tables and keys are refused, so a typo cannot weaken the policy.
+#
+# Globs: `*` is anything but `/`, `**` crosses `/`, anchored to the whole path.
+
+[map]
+path = ".vibey/test-impact.json"
+
+[sources]
+# A tracked `.py` under one of these that is not a test is a SOURCE file. The map covers what
+# the root suite's coverage configuration measures (`[tool.coverage.run] source` in pyproject);
+# a file outside it is absent from the map, so it selects the full suite.
+roots = ["src"]
+
+[tests]
+# The suite the map is built from. A `test_*.py` here selects itself when it changes; any other
+# file here (a conftest, helper, fake, fixture or golden file) is imported by tests the map cannot
+# see, so it selects everything.
+paths = ["tests/**"]
+file_globs = ["test_*.py", "*_test.py"]
+# In EVERY selection: the guards against drift. They are cheap (about 30 s for tests/meta) and a
+# selection that skipped them could pass a change the architecture rules forbid.
+always = ["tests/meta", "tests/domain/test_domain_purity.py"]
+
+[select]
+default_base = "origin/develop"
+# A NEW source file is unseen by definition. False: it selects the tests whose text names it (and
+# its own new tests, which select themselves). True: any new source file selects the full suite.
+new_source_is_full = false
+# A change to any of these can change what EVERY test does.
+full = [
+  "**/conftest.py",
+  "**/pyproject.toml",
+  "uv.lock",
+  ".coveragerc",
+  ".pre-commit-config.yaml",
+  ".github/**",
+  "src/vibey/infrastructure/db/migrations/**",
+]
+# Needs no test of its own: a document is read by the tests that name it, and by tests/meta.
+inert = ["docs/**", "**/*.md", "changelog.d/**"]
+
+[run]
+# Arguments of the instrumented pytest run, after the project's own addopts.
+args = ["-p", "no:cacheprovider"]

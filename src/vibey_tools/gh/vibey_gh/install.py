@@ -404,6 +404,7 @@ def render_workflow(source: Path, cfg: GhConfig, *, fallback_pin: FallbackPin | 
         ("__VIBEY_GH_PR_AF_MAX_COST_USD__", str(pr_af.max_cost_usd)),
         ("__VIBEY_GH_PR_AF_MAX_DURATION_SECONDS__", str(pr_af.max_duration_seconds)),
         ("__VIBEY_GH_PR_AF_TIMEOUT_MINUTES__", str(pr_af.timeout_minutes)),
+        ("__VIBEY_GH_FALLBACK_JOB_TIMEOUT_MINUTES__", str(fallback.job_timeout_minutes)),
         ("__VIBEY_GH_PR_AF_SECRET__", pr_af.openrouter_secret),
     ):
         wanted = wanted.replace(marker, value)

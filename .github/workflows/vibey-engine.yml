@@ -300,8 +300,8 @@ jobs:
           git config user.email "adam@matthewsteinberger.com"
           vibey-gh realign
 
-  # The Open VSX publish of the VS Code extension is NOT a job of this workflow any more;
-  # it is openvsx.yml, run after this one succeeds on main. As a job here, an optional
+  # No Open VSX publish is a job of this workflow. The VS Code extension it once published
+  # is retired (ADR-0108, proposed) and openvsx.yml is gone. As a job here, an optional
   # channel whose credential was absent concluded the whole `Release` run as a failure, and
   # github-release.yml and release-surfaces.yml -- which follow only a SUCCESSFUL Release --
   # never ran: 3.0.0 reached PyPI with no tag, no GitHub Release and no documentation.

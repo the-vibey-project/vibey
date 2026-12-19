@@ -1,15 +1,14 @@
 # 0108 — ACP is the primary interface; the three krypton clients are retired
 
-**Status:** proposed (DRAFT, not ratified; ratification is the operator's merge, Article II.3) · **Date:** 2026-12-18 ·
+**Status:** accepted (ratified by the operator's merge of the change that carries this line, Article II.3; the Proposed canon section below stays proposed) · **Date:** 2026-12-18 ·
 **Cites:** SD-01 v1.0; sub-doctrines 9.e, 12.c, 12.d, 12.e, 12.k, proposed 12.p/12.q · **Supersedes in part:**
 ADR-0059, ADR-0062 (the client half), ADR-0065, ADR-0066 (the client outputs), ADR-0067, ADR-0069 (the `krypton-app`
 half), ADR-0073, ADR-0084, ADR-0098; ADR-0071 and ADR-0100 section 4 as stated below ·
 **Related:** ADR-0068, ADR-0100, ADR-0101, ADR-0104, ADR-0107 · **Evidence:** `develop` @ `9b60994d2`, read 2026-12-18
 (`docs/architecture/evidence/acp-primary-inventory-2026-12-18.md`)
 
-**Owes:** the advertised ADR count (`CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `README.md`, `docs/index.md`;
-`tests/meta/test_adr_counts.py`), a `properdocs.yml` nav entry, a `changelog.d/` fragment, and the canon change
-(a separate PR that only the operator's merge ratifies).
+**Owes:** the canon change in the Proposed canon section below, a separate PR that only the operator's merge ratifies.
+The advertised ADR count, the `properdocs.yml` nav entry and the `changelog.d/` fragment this record once owed are done.
 
 ## Context
 

@@ -21,7 +21,7 @@ The Helm chart ships with all sovereign operational surfaces enabled by default 
 - **Secrets: OpenBao over Bitwarden/Vaultwarden.** Bitwarden Secrets Manager has no standalone single-container self-hosted distribution. Vaultwarden enforces client-side cryptographic decrypts via AES (which is not in Python stdlib, preventing an honest dependency-free standard-library adapter). OpenBao (MPL-licensed community fork of Vault) provides a clean, static-token REST KV-v2 API readily driven via `urllib.request`. In dev mode, OpenBao boots with an in-memory or file backend and static root token.
 - **SMS: Kannel over Fossify Server.** Fossify SMS remains the default client on physical mobile handsets, but does not provide an in-cluster server daemon. Kannel provides an established, multi-protocol SMS gateway speaking `GET /cgi-bin/sendsms`. The `cyrenity/kannel` image runs bearerbox and smsbox connected via localhost port 13001, holding STDIN open.
 - **Blob: Garage over MinIO.** MinIO's community edition was folded into commercial AIStor behind commercial licensing gates. Garage (`dxflrs/garage`) provides a lightweight, pure Rust, AGPL-licensed S3-compatible object store verified live with AWS Signature Version 4 (SigV4) against SQLite metadata storage and local data directories.
-- **Forge: Gitea.** Gitea provides verifiable, digest-pinned multi-arch OCI distribution images (`gitea/gitea`). Forgejo is supported as a 100% API-compatible, configuration-only image swap.
+- **Forge: Forgejo.** Sub-doctrine 8.b names self-hosted Forgejo as the forge default (ADR-0097). The chart still renders `gitea/gitea` today, whose digest-pinned multi-arch OCI images are verifiable; Forgejo is a 100% API-compatible, configuration-only image swap, and #327 makes it (`surfaces.gitea` becomes `surfaces.forgejo`).
 - **Tracker: Plane Work-Items API.** Plane backend exposes workspace-scoped work-items (`/api/v1/workspaces/{slug}/projects/{id}/work-items/`) where the item title field is `name`. Plane backend and frontend deploy alongside background beat/worker processes and an asynchronous schema migration job.
 
 ### 2. Full Surface Inventory
@@ -43,7 +43,7 @@ The surfaces deploy in three categories:
    - **SIEM:** Wazuh (`wazuh/wazuh-manager`, `wazuh-indexer`, `wazuh-dashboard` v4.14.2)
 
 2. **Chart-Managed Surfaces (Chart Deployment + VibeySurface CR, no vibey Port):**
-   - **Forge:** Gitea (`gitea/gitea`)
+   - **Forge:** Gitea (`gitea/gitea`) today; Forgejo is the decided default (8.b) and lands with #327
    - **Registry:** OCI Distribution Registry (`library/registry`)
    - **Identity:** Keycloak (`keycloak/keycloak`, `start-dev`)
    - **Logs:** Loki (`grafana/loki`, filesystem store)
