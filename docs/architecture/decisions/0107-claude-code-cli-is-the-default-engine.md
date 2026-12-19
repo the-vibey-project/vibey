@@ -22,7 +22,7 @@ On 2026-12-18 the operator directed the reverse for the engine surface: the Clau
 
 - **Default runs spend paid credits.** On a fresh install, DESIGN and DECOMPOSE call the paid CLI. The budget-cap rule (8.b, Constitution III.2) governs that spend; this record does not change any cap.
 - **A switched-on local engine is still preferred by the selector.** Turning `gptossloop` on sends BUILD work to it first (8.a within the LOCAL tier, ADR-0038). This record leaves that rule as it is. Whether an opted-in local engine should still outrank the paid default is an open question for the operator.
-- **Failover to a switched-off `gptossloop` is not verified.** `[failover] target_engine` is resolved by name, and the resolver checks only that the name is a known engine (`src/vibey/application/engine_failover.py`). Whether a switched-off `gptossloop` is eligible as a failover target has not been checked. It must be checked before the failover is relied on with the default off.
+- **Failover to a switched-off `gptossloop` does not happen (resolved 2026-12-18).** The service resolves `[failover] target_engine` by name only, so the wiring checks the pool: a worker fails a project over only when `[failover] enabled` and the target is switched on in its pool. With `gptossloop` off, the default, a paid capacity rejection records no failover and starts no runner nobody enabled (12.d); rotation continues as before and the worker logs why (ADR-0070).
 - **Alternatives.** Keeping sovereign-first with paid as an opt-in was the prior default, and the operator's direction replaces it. Making paid the default and deleting the local engines was rejected: they remain the failover and the opt-in.
 
 ## Verification

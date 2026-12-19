@@ -158,11 +158,10 @@ whenever an engine is updated.
 
 ### The worker's flags (step 3)
 
-- `--provider claudeloop` makes the DESIGN interview and the BUILD decomposition use live
-  claudeloop calls (`scripted` is for tests). This demo uses it because it exercises the paid
-  pool.
-- `--provider gptossloop`, the default when no `--provider` is given, is the sovereign
-  alternative (ADR-0027, ADR-0064). It runs the interview and the decomposition on a local model
+- `--provider claudeloop`, the default when no `--provider` is given (ADR-0107), makes the DESIGN
+  interview and the BUILD decomposition use live claudeloop calls (`scripted` is for tests). This
+  demo names it because it exercises the paid pool.
+- `--provider gptossloop` is the sovereign alternative (ADR-0027, ADR-0064). It runs the interview and the decomposition on a local model
   (`GptossloopDesignProvider` and `GptossloopWorkPlanProducer`, sharing one Ollama client). The
   server is `VIBEY_OLLAMA_URL` (default `http://127.0.0.1:11434`). The model is
   `--ollama-model`, else `VIBEY_OLLAMA_MODEL`, else the variant `VIBEY_SOVEREIGN_MODEL` names,
@@ -171,8 +170,10 @@ whenever an engine is updated.
   `--provider qwenloop` is still accepted and read as gptossloop.
 - `--engines claudeloop,codexloop` is the allow-list: BUILD jobs select between exactly these
   two by smooth-weighted round-robin, per job.
-- `gptossloop`, the sovereign local engine, is on by default but is not in this allow-list, so it
-  runs no BUILD job here; drop `--engines` to let it run first (ADR-0038, ADR-0064). To add
+- `gptossloop`, the sovereign local engine, is off by default (ADR-0107) and is not in this
+  allow-list either. To run it, export `VIBEY_FEATURE_GPTOSSLOOP=1` before both `vibey doctor` and
+  `vibey worker`, and drop `--engines` or name it there; it then runs first (ADR-0038, ADR-0064).
+  To add
   `qwenloop`, the same runner on a Qwen model, export `VIBEY_FEATURE_QWENLOOP=1` before both
   `vibey doctor` and `vibey worker`, and name it in `--engines`. `[features] qwenloop = true` in
   `vibey.toml` is honoured by `vibey doctor` but not by the worker, which reads the project's

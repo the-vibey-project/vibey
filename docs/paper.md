@@ -1396,7 +1396,7 @@ still names either is refused, and [Fig. 14](#fig:family-tree) is redrawn withou
 Since then three runner packages implement the family and the orchestrator declares
 five engine identities (`src/vibey/domain/engine.py`):
 `claudeloop` over Claude Code and `codexloop` over OpenAI Codex, the paid tier;
-`gptossloop`, the sovereign default on GPT-OSS 20B, and opt-in `qwenloop` on a Qwen
+`gptossloop`, the opt-in sovereign failover on GPT-OSS 20B, and opt-in `qwenloop` on a Qwen
 model, one runner package over Ollama; and `claudeloop-local`, the claudeloop binary on
 a local backend profile.
 
@@ -1579,8 +1579,8 @@ implemented but not wired in, and a separate low-privilege user is in no release
 ### The sovereign driver and measured fit
 
 The editor driver, a VS Code extension (ADR-0059), adds no agent loop of its own: a task
-is a run of a family runner, on `sovereignloop` by default and on `paidloop` only after
-paid use is declared.
+is a run of a family runner, on `paidloop` by default (ADR-0107) and on `sovereignloop`
+when the operator chooses it.
 
 The driver makes the local fit explicit ([Fig. 17](#fig:probe-lifecycle)). A
 probe runs a grid of context and output sizes against the local server and records the

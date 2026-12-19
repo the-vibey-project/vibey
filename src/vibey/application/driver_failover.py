@@ -17,7 +17,6 @@ is left in the worktree for a person. A gate is never skipped.
 """
 
 import hashlib
-import json
 from collections.abc import Sequence
 from dataclasses import replace
 from typing import Final
@@ -38,6 +37,7 @@ from vibey.domain.driver_brief import (
 from vibey.domain.failover import (
     CAPACITY_SIGNALS,
     FAILOVER_POLICY,
+    PROBE_VERDICTS,
     FailoverKind,
     FailoverSettings,
     FailoverStatus,
@@ -50,6 +50,7 @@ from vibey.domain.interfaces.driver_brief_interface import (
 from vibey.domain.interfaces.failover_interface import (
     CapacitySignalClassifierInterface,
     FailoverPolicyInterface,
+    ProbeVerdictReaderInterface,
 )
 
 MAX_STRICT_ATTEMPTS: Final = 3
@@ -82,7 +83,9 @@ class DriverFailoverService:
         signals: CapacitySignalClassifierInterface = CAPACITY_SIGNALS,
         gate: DriverGateInterface = DRIVER_GATE,
         renderer: DriverBriefRendererInterface = DRIVER_BRIEF_RENDERER,
+        verdicts: ProbeVerdictReaderInterface = PROBE_VERDICTS,
     ) -> None:
+        self._verdicts = verdicts
         self._settings = settings
         self._workspace = workspace
         self._ledger = ledger
@@ -176,14 +179,18 @@ class DriverFailoverService:
             outcome = self._processes.run(
                 self._settings.probe_argv, cwd=cwd, timeout=PROBE_TIMEOUT_SECONDS
             )
-            ok, detail = self._probe_ok(outcome.exit_code, outcome.stdout)
+            verdict = self._verdicts.read(outcome.exit_code, outcome.stdout)
             self._ledger.append(
                 FailoverKind.PROBED,
                 at=now,
-                payload={"ok": ok, "exit_code": outcome.exit_code, "detail": detail},
+                payload={
+                    "ok": verdict.ok,
+                    "exit_code": outcome.exit_code,
+                    "detail": verdict.detail,
+                },
             )
-            if not ok:
-                return DriverOutcome("probe_failed", detail, status=self.status())
+            if not verdict.ok:
+                return DriverOutcome("probe_failed", verdict.detail, status=self.status())
             status = self.status()
         return self._hand_back(status, cwd=cwd)
 
@@ -318,20 +325,6 @@ class DriverFailoverService:
     @staticmethod
     def _violations(result: GateResult) -> str:
         return "; ".join(f"{v.rule.value}: {v.detail}" for v in result.violations)
-
-    @staticmethod
-    def _probe_ok(exit_code: int, stdout: str) -> tuple[bool, str]:
-        """Only an exit of 0 with a JSON result saying `is_error: false` is a success;
-        anything else, a refusal included, is not (a status is evidence-bounded)."""
-        if exit_code != 0:
-            return False, f"exit {exit_code}"
-        try:
-            body = json.loads(stdout)
-        except ValueError:
-            return False, "the probe printed no JSON result"
-        if not isinstance(body, dict) or body.get("is_error") is not False:
-            return False, "the probe's result is an error"
-        return True, str(body.get("subtype", "success"))
 
     @staticmethod
     def _argv(template: Sequence[str], **values: str) -> tuple[str, ...]:

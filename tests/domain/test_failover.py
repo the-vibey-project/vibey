@@ -18,15 +18,18 @@ from vibey.domain.effort import Effort
 from vibey.domain.failover import (
     CAPACITY_SIGNALS,
     FAILOVER_POLICY,
+    PROBE_VERDICTS,
     FailoverCause,
     FailoverKind,
     FailoverRecord,
     FailoverSettings,
     FailoverStatus,
+    ProbeVerdict,
 )
 from vibey.domain.interfaces.failover_interface import (
     CapacitySignalClassifierInterface,
     FailoverPolicyInterface,
+    ProbeVerdictReaderInterface,
 )
 from vibey.domain.ledger import EventKind
 
@@ -194,3 +197,54 @@ def test_only_a_probe_of_the_exhausted_engine_counts() -> None:
     assert not FAILOVER_POLICY.status([failover, wrong]).may_hand_back
     right = _rec(FailoverKind.PROBED, 2, ok=True, engine="claudeloop")
     assert FAILOVER_POLICY.status([failover, wrong, right]).probe_ok == right
+
+
+def test_the_last_probe_is_the_latest_one_whether_or_not_it_succeeded() -> None:
+    failover = _rec(FailoverKind.FAILED_OVER, 0)
+    failed = _rec(FailoverKind.PROBED, 1, ok=False)
+    status = FAILOVER_POLICY.status([failover, failed])
+    assert status.last_probe == failed and status.probe_ok is None
+    later = _rec(FailoverKind.PROBED, 2, ok=True)
+    assert FAILOVER_POLICY.status([failover, failed, later]).last_probe == later
+    # A new failover forgets the earlier failover's probes.
+    renewed = FAILOVER_POLICY.status([failover, failed, _rec(FailoverKind.FAILED_OVER, 3)])
+    assert renewed.last_probe is None
+
+
+def test_a_probe_interval_postpones_the_next_probe_after_a_failed_one() -> None:
+    interval = timedelta(minutes=30)
+    failover = _rec(FailoverKind.FAILED_OVER, 0, probe_not_before=NOW.isoformat())
+    assert FAILOVER_POLICY.status([failover]).probe_due(NOW, interval=interval)
+    status = FAILOVER_POLICY.status([failover, _rec(FailoverKind.PROBED, 5, ok=False)])
+    assert status.probe_due(NOW + timedelta(minutes=10))  # no interval: the schedule only
+    assert not status.probe_due(NOW + timedelta(minutes=34), interval=interval)
+    assert status.probe_due(NOW + timedelta(minutes=35), interval=interval)
+
+
+@pytest.mark.parametrize(
+    ("exit_code", "stdout", "ok", "detail"),
+    [
+        (0, '{"is_error": false, "subtype": "success"}', True, "success"),
+        (0, '{"is_error": false}', True, "success"),
+        (1, "", False, "exit 1"),
+        (0, "not json", False, "the probe printed no JSON result"),
+        (0, '{"is_error": true}', False, "the probe's result is an error"),
+        (0, "[1]", False, "the probe's result is an error"),
+    ],
+)
+def test_a_probe_succeeds_only_on_exit_zero_and_an_error_free_json_result(
+    exit_code: int, stdout: str, ok: bool, detail: str
+) -> None:
+    assert PROBE_VERDICTS.read(exit_code, stdout) == ProbeVerdict(ok, detail)
+
+
+def test_the_probe_verdict_reader_satisfies_its_interface() -> None:
+    assert isinstance(PROBE_VERDICTS, ProbeVerdictReaderInterface)
+
+
+def test_the_default_probe_loads_no_project_or_local_settings_and_no_ambient_mcp_servers() -> None:
+    """The probe is `claude -p` in a directory the worker chose; whatever settings or MCP
+    configuration it finds there is code it would run (SD-01 s.4)."""
+    argv = FailoverSettings().probe_argv
+    assert argv[argv.index("--setting-sources") + 1] == "user"
+    assert "--strict-mcp-config" in argv

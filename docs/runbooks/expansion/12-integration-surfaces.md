@@ -12,7 +12,9 @@
 > `vibey-gh` (in-tree at `src/vibey_tools/gh`) still ships the five-surface projection
 > (`vibey_gh/surfaces.py`, with its parity test) as the in-family reference; the signed
 > outbound `WebhookPublisher` (`infrastructure/notify/webhook.py`) is unchanged. Not
-> started: `vibey-mcp`, the inbound webhook router, SDKs, runner MCPs.
+> started (not re-checked since 2026-09-25): the inbound webhook router, SDKs, runner MCPs.
+> `vibey-mcp` has since shipped as `vibey mcp`, a stdio MCP server over the hub (ADR-0100),
+> beside `vibey acp` (ADR-0101).
 
 ## Goal
 

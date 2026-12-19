@@ -97,6 +97,8 @@ EVERY_KIND: list[tuple[str, tuple[str, ...], str | None, str]] = [
     ("repair_not_converging", (), None, "--raw '{}'"),
     ("foreign_branch", (), None, "--raw '{}'"),
     ("handoff_gate_failed", (), None, "--raw '<json>'"),
+    ("failover_gate_failed", (), None, "--raw '<json>'"),
+    ("handback_gate_failed", (), None, "--raw '<json>'"),
     ("too_many_wind_downs", (), None, "--raw '<json>'"),
     ("handoff_inputs_missing", (), None, "--raw '<json>'"),
     ("loop_capabilities_unresolved", (), None, "--raw '<json>'"),

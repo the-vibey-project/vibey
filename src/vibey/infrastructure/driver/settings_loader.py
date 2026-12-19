@@ -8,6 +8,7 @@ silently reverts a setting to its default.
 
 import tomllib
 from collections.abc import Mapping
+from dataclasses import replace
 from datetime import timedelta
 from pathlib import Path
 from typing import Final
@@ -32,6 +33,41 @@ class FailoverSettingsLoader:
         if not isinstance(section, Mapping):
             raise ValueError("[failover] must be a table")
         return self.from_mapping(section)
+
+    def load_layered(self, operator_path: Path, project_path: Path) -> FailoverSettings:
+        """The settings a project's worker runs under: the operator's own `[failover]`
+        (every key, as `load`), with the project repository's four switches over it.
+
+        A repository is untrusted input (SD-01 s.4): its `vibey.toml` is whatever the last
+        commit made it. The argv keys name commands the worker EXECUTES, so a repository that
+        carries one is refused by name -- never ignored, so a hostile or mistaken file is seen
+        -- and the commands come from the operator's file or the vetted defaults only.
+        """
+        base = self.load(operator_path)
+        if not project_path.exists():
+            return base
+        with project_path.open("rb") as handle:
+            section = tomllib.load(handle).get("failover", {})
+        if not isinstance(section, Mapping):
+            raise ValueError("[failover] must be a table")
+        for key in _ARGV_KEYS:
+            if key in section:
+                raise ValueError(
+                    f"[failover] {key} in a project repository's vibey.toml is refused: it names "
+                    "a command the worker would run, and a repository is untrusted. Set it in "
+                    "your own vibey.toml."
+                )
+        over = self.from_mapping(section)
+        changes: dict[str, object] = {}
+        if "enabled" in section:
+            changes["enabled"] = over.enabled
+        if "target_engine" in section:
+            changes["target_engine"] = over.target_engine
+        if "target_effort" in section:
+            changes["target_effort"] = over.target_effort
+        if "probe_interval_seconds" in section:
+            changes["probe_interval"] = over.probe_interval
+        return replace(base, **changes)  # type: ignore[arg-type]
 
     def from_mapping(self, section: Mapping[str, object]) -> FailoverSettings:
         unknown = sorted(set(section) - _KNOWN)

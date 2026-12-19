@@ -68,9 +68,8 @@ def test_the_skip_decision_runs_nothing_and_says_so() -> None:
         "tier": "skip",
         "tools_any": "false",
         "postgres_any": "false",
-        "desktop_any": "false",
     }
-    for job in ("tools", "postgres-compatibility", "desktop"):
+    for job in ("tools", "postgres-compatibility"):
         assert ci.matrix(job, decision) == {"include": []}
 
 
@@ -137,7 +136,7 @@ def test_the_command_skips_an_unchanged_scheduled_tip_without_a_diff(capsys) -> 
     )
     assert status == 0
     assert (lines["tier"], lines["full"], lines["areas"]) == ("skip", "false", "[]")
-    assert lines["tools_any"] == lines["postgres_any"] == lines["desktop_any"] == "false"
+    assert lines["tools_any"] == lines["postgres_any"] == "false"
     assert not [key for key in lines if key.endswith("_matrix")]
     assert runner.calls == []
     assert "skip" in err

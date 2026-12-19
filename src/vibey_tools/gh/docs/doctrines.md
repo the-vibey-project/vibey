@@ -520,7 +520,7 @@ not an externally adjudicated worldwide priority claim. This terminology is
 included as a clarification of 9.d, and any ratification of this corpus remains
 subject to the human merge required by Article II.3.
 
-**9.e — vibey and krypton** *(ratified by the merge that carried this entry)*: the project and its engine are **vibey**. Every app and every interface a person uses is **krypton** — the desktop app, the mobile and web app, the VS Code extension as a person sees it, and every interface after them. krypton's emblem is the krypton atom, krypton-84: a nucleus of 36 protons and 48 neutrons, and 36 electrons in four shells of 2, 8, 18 and 8. The names are what a person reads. The canon knows exactly four names: **`vibey`**, the project and its engine; **`vibey-engine`**, the engine's package; **`krypton`**, every app and interface; and **`krypton-app`**, the apps' package. Only two packages are published, each stable from `main` to PyPI and nightly from `develop` to TestPyPI, by trusted publishing and each from its own workflow: `vibey-engine` by `vibey-engine.yml`, and `krypton-app` by `krypton-app.yml`. No `vibey` package is published. Commands keep the names they have; `vibey` also names the command. All four are always written in lowercase, exactly as above, never capitalised, at the start of a sentence as anywhere else. Anything more — whether release names or build labels carry either name — is the operator's to rule, and until the operator rules it stays unruled.
+**9.e — vibey and krypton** *(ratified by the merge that carried this entry; amended by ADR-0108, awaiting the operator's merge)*: the project and its engine are **vibey**. A person uses vibey through the agent they already have open — an editor or chat assistant over ACP (`vibey acp`) or MCP (`vibey mcp`) — by saying what they want; the operator's console is the command line. There is no app, desktop client or editor extension of vibey's own: the desktop app, the mobile and web app and the VS Code extension, once named **krypton**, are retired. krypton's emblem, the krypton atom, krypton-84 — a nucleus of 36 protons and 48 neutrons, and 36 electrons in four shells of 2, 8, 18 and 8 — remains the project's mark. The canon knows exactly two names: **`vibey`**, the project and its engine, and **`vibey-engine`**, the engine's package. **`krypton`** and **`krypton-app`** are retired names, written only where a released artifact already bears them. Only one package is published, stable from `main` to PyPI and nightly from `develop` to TestPyPI, by trusted publishing from `vibey-engine.yml`. No `vibey` package is published. Commands keep the names they have; `vibey` also names the command. The names are always written in lowercase, exactly as above, never capitalised, at the start of a sentence as anywhere else. Anything more — whether release names or build labels carry either name — is the operator's to rule, and until the operator rules it stays unruled.
 
 **9.f — TypeScript, never JavaScript** *(ratified by the merge that carried this entry)*: every line of JavaScript this project writes is written in TypeScript, and none is written in JavaScript. There is no exemption for configuration, build scripts, tests, a webview, a one-line helper or a file a tool insists on reading as `.js`; a file of that kind is written as `.ts`. Where a browser, a bundler or a tool can load only JavaScript, the `.js` is an **artifact**, never a source: compiled by the repository's own TypeScript compiler from a named `.ts` source, under the strict settings the rest of the family's TypeScript already uses (10.e), committed behind a banner that says it is generated and from what, declared in `scripts/typescript_artifacts.toml`, and recompiled in CI, so that a hand edit, a stale copy or a new hand-written `.js` fails the build rather than waiting to be noticed (12.e). A tracked JavaScript file that is none of these is a defect, not a style. The same holds for JavaScript embedded in another file's strings or markup, which moves into a TypeScript source and is served as the artifact it becomes. Code the project did not write is not its to rewrite; it is fetched pinned and checked, never copied in and edited. The existing tree converged in the change that carried this entry: every JavaScript file then tracked was converted, and so was the JavaScript embedded in the release workflow's strings (the cookie-consent banner and the analytics start-up), which the workflow now inlines from compiled assets and configures by attributes.
 
@@ -822,14 +822,15 @@ These three stand under humans first because each is a way the machine comes to 
 person who never spoke: a constant nobody chose, a record nobody corrected, a stranger nobody
 admitted.
 
-**12.k — beauty is the first measure** *(ratified by the merge that carried this entry)*:
+**12.k — beauty is the first measure** *(ratified by the merge that carried this entry; amended by ADR-0108, awaiting the operator's merge)*:
 the operator ruled, in their words, that every surface vibey puts before a person is
 "ALWAYS FULLY COMPREHENSIVE, FULLY UP TO DATE, INSANELY BEAUTIFUL, INSANELY
 SOPHISTICATED, INSANELY GORGEOUS, INSANELY WOW-FACTOR PRODUCING and INSANELY POWERFUL
 AND FUN FOREVER AMEN!" Beauty and user-friendliness come first: the intuitive surface,
 the one a person understands without being taught, is the first measure of anything a
-person touches — every client app, the VS Code extension, the documentation site, and
-every notification and sound. Nothing ships to a person that is not fully
+person touches — the conversation vibey holds with a person in their own agent (every reply, every
+gate prompt and every progress message), the documentation site, and every
+notification and sound. Nothing ships to a person that is not fully
 comprehensive, fully current, and a joy to use. A surface that is correct and ugly, or
 complete and confusing, is not finished; it is a defect, and it is repaired like any
 other.
@@ -845,8 +846,8 @@ The judgement of beauty stays with a human (12.e). A machine can measure contras
 rate, the seconds from install to first result, and the age of a dependency; it cannot
 say whether a thing is gorgeous, and a gate that declares so on its own authority is a
 decision nobody made. So automation surrounds the judgement — it runs the checks,
-gathers every screen into a gallery, and narrows the question — and a person answers it:
-the operator's sign-off of each release's gallery closes the gate, and nothing else
+gathers every conversation into a transcript, and narrows the question — and a person answers it:
+the operator's sign-off of each release's front-door transcript closes the gate, and nothing else
 does.
 
 This stands under humans first because a surface is where the machine meets a person. A

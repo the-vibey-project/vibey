@@ -216,17 +216,18 @@ required_approvals = 1
 # The owner in .github/CODEOWNERS must approve a change to a protected path.
 require_code_owner_review = true
 # No bypass on develop (2026-11-15, the operator's decision): everything lands through the
-# merge queue, which proves a merge green against the tip it joins, so no seat may skip it.
+# merge train, one squash merge at a time, after the required checks, so no seat may skip them.
 # The operator is still the required approver; what is gone is the seat that could merge past
 # a red or pending check. `main` keeps its bypass below: a promotion is one controlled rebase
-# and the queue is off there. "CI result" is the aggregate job in ci.yml, red when any job is
+# and there is no queue there. "CI result" is the aggregate job in ci.yml, red when any job is
 # red, cancelled or never ran.
 bypass_actors    = []
 # No `minimum_coverage` here, on purpose (2026-11-12). GitHub's code-coverage rule is
-# evaluated on every push to the branch, and the merge queue pushes a commit, not a pull
-# request: the rule suite for every queue push read "Code coverage checks require a pull
-# request." and failed, so the queue removed each entry (`branch_protection_failure`)
-# seconds after its last required check passed, and nothing ever landed through it. The
+# evaluated on every push to the branch, and the merge queue (since removed, #1989) pushed a
+# commit, not a pull request: the rule suite for every queue push read "Code coverage checks
+# require a pull request." and failed, so the queue removed each entry
+# (`branch_protection_failure`) seconds after its last required check passed, and nothing
+# ever landed through it. The
 # rule also measured nothing: this repository uploads no coverage data to GitHub. The 100%
 # floor is held where it is measured, by the `gates` job's four layer gates (ADR-0023), and
 # `gates` is a required check above.
@@ -236,7 +237,7 @@ bypass_actors    = []
 absent_rules = ["code_coverage"]
 
 # Merges are direct: `vibey-gh merge-train` merges one pull request at a time with `gh pr merge`.
-# There is no merge queue (the integration rule declared one until this change).
+# There is no merge queue (the integration rule declared one until #1989 removed it).
 
 # main additionally pins the lock: every other CI job `needs` the uv-lock job, so a release
 # branch that drifts there is a release branch whose gates never ran.
@@ -268,7 +269,7 @@ enabled = false
 # A GitHub skip marker (the bracketed skip-ci spellings, or a `skip-checks: true` trailer)
 # is refused in every commit of a pull request into develop or main and in its title and
 # body, by skip-markers.yml, which gates the PR automation ("Skip markers" in scan_workflows)
-# and the merge queue ("No skip markers" in required_checks).
+# and the required checks ("No skip markers" in required_checks).
 #
 # Nothing is exempt. The one automation that ever wrote the marker on purpose,
 # delivery-estimate.yml, stopped on 2026-09-24: its commits now go through a pull request
@@ -521,7 +522,11 @@ size_weights = { xs = 0.5, s = 1.0, m = 3.0, l = 6.0, xl = 12.0 }
 # Reviews with a local model when the paid path returns NO VERDICT AT ALL. It never
 # overrides a review that ran, `trusted_only` keeps fork PRs off the self-hosted runner,
 # and the verdict is labelled as the degraded path.
-enabled = true
+# Off (operator's decision, 2026-12-19): the paid review is declared `needs: review-sovereign`,
+# and this CPU lane has run ~9420 s to a timeout, so the paid verdict that decides the gate sat
+# behind it. With the lane off its job is skipped before scheduling and the paid review starts
+# at once. Turn it back on only with a bound on its runtime.
+enabled = false
 runner_label = "vibey-local-vibey"
 # Every CI job on a GitHub-hosted runner (the operator's decision, 2026-10-03): the review
 # pulls the model onto a hosted arm runner (4 vCPU, 16 GB; gpt-oss:20b is ~13 GB) instead of

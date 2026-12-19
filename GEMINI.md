@@ -111,8 +111,7 @@ Context-bearing material follows the microslice contract of ADR-0075
   `clients/krypton-app/`, `krypton-app` (`krypton-app.yml`) (ADR-0069). A successful
   `Release` on `main` is followed by the `vibey-v<version>` tag and GitHub Release
   (`github-release.yml`), the client binaries `release-binaries.yml` attaches to it
-  (krypton desktop for Linux, and for macOS as a `.dmg`, ad-hoc signed while the
-  Developer ID signing and notarisation secrets are absent; the krypton app for web,
+  (the krypton app for web,
   Android and iOS; the `.vsix`), and the extension's publication to Open VSX
   (`openvsx.yml`). `clients/` is in
   `[version] code_paths`, so a client-only change is releasable. ADR-0028.
@@ -246,9 +245,7 @@ uv run pip-audit --skip-editable
 CI (`.github/workflows/ci.yml`) also runs `noloss` (the no-loss property suite
 at 10,000 examples), `postgres-compatibility` (the database suite on PostgreSQL
 14–18), `krypton-app`, `vibey-core` (`@vibey/core`), `app` (krypton mobile and
-web), the two `VS Code extension` jobs (Ubuntu and macOS), `desktop` (krypton desktop on
-Ubuntu, Arch, Fedora and macOS; the macOS cell also bundles the app and images it in a `.dmg`,
-as `release-binaries.yml` does), `image` (amd64 and arm64 builds; each `Image contract - …`
+web), the two `VS Code extension` jobs (Ubuntu and macOS), `image` (amd64 and arm64 builds; each `Image contract - …`
 step asserts one claim the Dockerfile makes), `chart` (Helm lint and golden
 render of every profile) and `cluster-smoke` (Helm install on minikube; each
 `Contract - …` step asserts one cluster behaviour). `tools-lint` additionally
@@ -259,9 +256,10 @@ succeeded or was skipped. The develop ruleset requires `gates`, `Lint and static
 `No-loss property suite (10,000 examples)`, both `VS Code extension` jobs, `No skip markers`
 and `CI result` (`.vibey-gh.toml [rulesets.integration]`). Which of these run is decided by the
 `plan` job (`vibey-gh ci-areas` over `.github/ci-areas.toml`): a pull request into
-develop runs only the jobs its diff can affect, on a small matrix; the merge queue,
-anything aimed at main, and the nightly `schedule` (06:17 UTC, on develop's tip) run
-every job on the full matrix. The nightly is skipped when develop's tip is the head of
+develop runs only the jobs its diff can affect, on a small matrix; anything aimed at
+main, and the nightly `schedule` (06:17 UTC, on develop's tip) run every job on the full
+matrix (develop has no merge queue: `vibey-gh merge-train` merges one pull request at a
+time with `gh pr merge`, squash only, once the required checks and approval are in). The nightly is skipped when develop's tip is the head of
 the last green nightly, and a red one keeps one tracking issue open (`nightly-report`,
 `vibey-gh ci-nightly`).
 
@@ -286,7 +284,7 @@ the last green nightly, and a red one keeps one tracking issue open (`nightly-re
 | Data model | `docs/plans/data-model.md` |
 | Phase protocols | `docs/plans/phase-protocols.md` |
 | Implementation plan | `docs/plans/implementation-plan.md` |
-| ADRs | `docs/architecture/decisions/` (107 ADRs: 0001–0107) |
+| ADRs | `docs/architecture/decisions/` (108 ADRs: 0001–0108) |
 | User-facing docs | `README.md` Quickstart, `docs/guides/` |
 | Expansion runbooks | `docs/runbooks/expansion/` (22 runbooks, `00-master-plan.md` first) |
 | Contribution workflow, hooks, branch flow, PR expectations | `CONTRIBUTING.md` |

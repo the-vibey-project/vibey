@@ -70,9 +70,9 @@ description: "The milestone-by-milestone plan vibey was built from (M0 to M10), 
 >   recorded playbook review), M10
 >   (10.8 rollback, 10.12 CLI, and the real-Azure half of 10.13).
 > - **Drift since writing:** five engines, but not the plan's four plus one: two paid
->   (`claudeloop`, `codexloop`) and three local (`gptossloop`, the sovereign default and
->   DESIGN provider, on by default; `qwenloop` on Qwen and `claudeloop-local`, both
->   opt-in). `cursorloop` and `agyloop` were retired and deleted by ADR-0078 (#1376), and
+>   (`claudeloop`, `codexloop`) and three local (`gptossloop`, the sovereign failover and
+>   local DESIGN provider; `qwenloop` on Qwen and `claudeloop-local`; all three opt-in, with
+>   the Claude Code CLI the default engine, ADR-0107). `cursorloop` and `agyloop` were retired and deleted by ADR-0078 (#1376), and
 >   `qwenloop` became the Qwen twin of `gptossloop` by ADR-0064. 30 argv golden files
 >   (5 engines × 6 efforts, ULTRA included, ADR-0063); 23 migrations shipped as package
 >   data in `src/vibey/infrastructure/db/migrations/`; no `vibey up` and no
@@ -183,7 +183,7 @@ were retired by ADR-0078.)*
 |---|---|---|---|---|
 | 3.1 | `EngineAdapter` Protocol + `RunHandle` | — | — | **done** |
 | 3.2 | `ScriptedEngine` — a fake runner that writes a real run-directory shape | used by every later test | offline, deterministic, no network | **done** — `infrastructure/engines/scripted.py` |
-| 3.3 | Descriptors for all four (now five), with the verified effort projections | descriptor round-trip; `invoke()` covers all ~~5~~ 6 efforts | — | **done** — five descriptors in `infrastructure/engines/descriptors.py`: `DEFAULT_DESCRIPTORS = (CLAUDELOOP, CODEXLOOP)`, `LOCAL_DESCRIPTORS = (GPTOSSLOOP, QWENLOOP, CLAUDELOOP_LOCAL)`, `ALL_DESCRIPTORS = (*DEFAULT_DESCRIPTORS, *LOCAL_DESCRIPTORS)`; `gptossloop` is on unless `[features] gptossloop = false` or `VIBEY_FEATURE_GPTOSSLOOP=0`, the other two are opt-in |
+| 3.3 | Descriptors for all four (now five), with the verified effort projections | descriptor round-trip; `invoke()` covers all ~~5~~ 6 efforts | — | **done** — five descriptors in `infrastructure/engines/descriptors.py`: `DEFAULT_DESCRIPTORS = (CLAUDELOOP, CODEXLOOP)`, `LOCAL_DESCRIPTORS = (GPTOSSLOOP, QWENLOOP, CLAUDELOOP_LOCAL)`, `ALL_DESCRIPTORS = (*DEFAULT_DESCRIPTORS, *LOCAL_DESCRIPTORS)`; all three local engines are opt-in (`[features] gptossloop = true` or `VIBEY_FEATURE_GPTOSSLOOP=1`, ADR-0107) |
 | 3.4 | argv builder: descriptor + effort + isolation → command line | golden-file tests per engine per effort | ~~20 golden files (4 engines × 5 efforts)~~ 30 golden files (5 engines × 6 efforts) | **done** — `tests/infrastructure/engines/test_argv.py::test_one_golden_file_per_engine_and_effort_exists` asserts `len(ALL_DESCRIPTORS) * len(ALL_EFFORTS)` files in `tests/infrastructure/engines/golden/` |
 | 3.5 | Run-directory tailer: `events.jsonl` → vibey `LedgerEvent`s | replay a captured real run dir from each engine | — | **done** — `infrastructure/engines/tailer.py`, `loop_events.py` |
 | 3.6 | Capacity classifier per engine: vendor error → `CapacityState` | fixture corpus of real error payloads | credits vs window never confused | **done** — `infrastructure/engines/classify.py` |
@@ -422,7 +422,7 @@ each line names the decision record that carries its rationale and status.
 
 | Area | What landed | Decision records |
 |---|---|---|
-| Engines | `gptossloop` as the sovereign default, `qwenloop` as its opt-in Qwen twin; local engines preferred first; `cursorloop` and `agyloop` retired; the Heretic v2 default model | [0038](../architecture/decisions/0038-local-engines-are-preferred-first.md), [0064](../architecture/decisions/0064-gptossloop-is-the-sovereign-engine.md), [0078](../architecture/decisions/0078-retire-cursorloop-and-agyloop.md), [0099](../architecture/decisions/0099-heretic-v2-of-gpt-oss-20b-is-the-sovereign-default-model.md) |
+| Engines | `gptossloop` as the sovereign engine, `qwenloop` as its opt-in Qwen twin; local engines preferred first when switched on; the Claude Code CLI the default engine and `gptossloop` the failover (ADR-0107); `cursorloop` and `agyloop` retired; the Heretic v2 default model | [0038](../architecture/decisions/0038-local-engines-are-preferred-first.md), [0064](../architecture/decisions/0064-gptossloop-is-the-sovereign-engine.md), [0078](../architecture/decisions/0078-retire-cursorloop-and-agyloop.md), [0099](../architecture/decisions/0099-heretic-v2-of-gpt-oss-20b-is-the-sovereign-default-model.md), [0107](../architecture/decisions/0107-claude-code-cli-is-the-default-engine.md) |
 | Effort and dispatch | ULTRA effort (`vibey ultra`); hybrid dispatch with local slots and capped paid overflow; failover and handback (built, not wired into the worker) | [0063](../architecture/decisions/0063-ultra-effort-without-a-ceiling.md), [0079](../architecture/decisions/0079-hybrid-engine-dispatch.md), [0070](../architecture/decisions/0070-failover-to-the-sovereign-engine-and-handback-on-a-recorded-probe.md) |
 | Queue and ledger | Queue priority (`vibey queue`); reaping by measurement; the database-enforced append-only ledger | [0054](../architecture/decisions/0054-a-bumped-job-runs-next.md), [0056](../architecture/decisions/0056-everything-a-queue-guards-is-reaped-by-measurement.md), [0055](../architecture/decisions/0055-the-ledger-is-append-only-by-the-database.md) |
 | Surfaces | The hub (`vibey serve`), pairing, device start/pause/unwind; the krypton clients; `vibey mcp`, `vibey connect`, `vibey acp` | [0068](../architecture/decisions/0068-the-hub.md), [0071](../architecture/decisions/0071-hub-pairing-and-trust.md), [0091](../architecture/decisions/0091-devices-may-start-pause-and-unwind-projects.md), [0067](../architecture/decisions/0067-one-typescript-core-for-every-krypton-client.md), [0073](../architecture/decisions/0073-krypton-desktop-in-c-on-gtk.md), [0100](../architecture/decisions/0100-host-driven-mcp-interface-and-chat-first-surfaces.md), [0101](../architecture/decisions/0101-the-acp-agent-and-self-installing-services.md) |

@@ -15,13 +15,27 @@ from typing import Final
 
 from vibey.application.dto import ProcessResult
 from vibey.infrastructure.driver.workspace import DRIVER_DIR
+from vibey.infrastructure.process.interfaces.child_environment_interface import (
+    ChildEnvironmentInterface,
+)
 
 MISSING_BINARY_EXIT: Final = 127
 TIMEOUT_EXIT: Final = 124
 
 
 class SubprocessPort:
-    """Declared by `interfaces/processes_interface.py`; satisfies `ProcessPort`."""
+    """Declared by `interfaces/processes_interface.py`; satisfies `ProcessPort`.
+
+    With an `environment`, every child starts with exactly what it builds and nothing else of
+    this process's -- the project worker's probe, which must not carry vibey's DSN or the worker's
+    tokens. Without one (the driver, which runs as the operator in their own worktree) the child
+    inherits as before."""
+
+    def __init__(self, environment: ChildEnvironmentInterface | None = None) -> None:
+        self._environment = environment
+
+    def _env(self) -> dict[str, str] | None:
+        return None if self._environment is None else self._environment.build()
 
     def spawn(self, argv: Sequence[str], *, cwd: str) -> None:
         log_dir = Path(cwd) / DRIVER_DIR
@@ -34,6 +48,7 @@ class SubprocessPort:
                 stdout=log,
                 stderr=subprocess.STDOUT,
                 start_new_session=True,
+                env=self._env(),
             )
 
     def run(self, argv: Sequence[str], *, cwd: str, timeout: float) -> ProcessResult:
@@ -46,6 +61,7 @@ class SubprocessPort:
                 text=True,
                 timeout=timeout,
                 check=False,
+                env=self._env(),
             )
         except FileNotFoundError:
             return ProcessResult(exit_code=MISSING_BINARY_EXIT, stdout="")

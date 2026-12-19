@@ -6,7 +6,7 @@ description: "Reference for gptossloop and qwenloop, the local-model session run
 
 > [!IMPORTANT]
 > **Bottom Line Up Front (BLUF):** This package is vibey's local-model session runner. It installs
-> two commands: `gptossloop`, the sovereign default engine on GPT-OSS 20B (the Heretic v2 build,
+> two commands: `gptossloop`, the opt-in sovereign failover engine on GPT-OSS 20B (the Heretic v2 build,
 > ADR-0099), and `qwenloop`, the opt-in twin on Qwen3 14B. It ships inside `vibey-engine`. With
 > Ollama running, `ollama pull hf.co/mradermacher/gpt-oss-20b-heretic-v2-GGUF:MXFP4_MOE` (about
 > 12.1 GB) and `gptossloop doctor` are all it takes before `gptossloop run plan.md` runs a plan on
@@ -87,9 +87,9 @@ gptossloop --version
 
 You should see `gptossloop` followed by the version, for example `gptossloop 0.4.0`.
 
-In vibey, `gptossloop` is on by default (switched off by `VIBEY_FEATURE_GPTOSSLOOP=0` or
-`[features] gptossloop = false`); `qwenloop` is a separate opt-in (`VIBEY_FEATURE_QWENLOOP=1`, or
-`[features] qwenloop = true`).
+In vibey, every local engine is off by default (ADR-0107): `gptossloop`, the sovereign failover, is switched on by
+`VIBEY_FEATURE_GPTOSSLOOP=1` or `[features] gptossloop = true`, and `qwenloop` by `VIBEY_FEATURE_QWENLOOP=1` or
+`[features] qwenloop = true`.
 
 ## Quick start with Ollama
 

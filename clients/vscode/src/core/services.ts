@@ -149,6 +149,16 @@ export class CoreServices implements ServicesInterface {
     return this.budgets.paid() !== undefined;
   }
 
+  /**
+   * Whether running `loop` needs a declaration first: only a loop vibey lists as
+   * declared-only (the paid loop when it is not the default, ADR-0107) that nobody has
+   * declared. A loop vibey does not list (no vibey) has nothing to declare.
+   */
+  async loopNeedsDeclaration(loop: LoopName): Promise<boolean> {
+    const listed = (await this.catalogue()).loops.find((candidate) => candidate.loop === loop);
+    return listed?.declared_only === true && !this.paidDeclared();
+  }
+
   async runServices(): Promise<RunServices> {
     const catalogue = await this.catalogue();
     if (this.selector === undefined || this.selector.catalogue !== catalogue) {

@@ -22,6 +22,7 @@ again, the work goes back to it. This module is the pure half of both directions
   `resets_at` is not evidence that the paid engine answers.
 """
 
+import json
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
@@ -88,6 +89,12 @@ class FailoverSettings:
         "json",
         "--max-turns",
         "1",
+        # Only the person's own settings, and no MCP server but the ones named here (none):
+        # the probe runs somewhere the worker chose, and what it finds there is code it
+        # would run. Both flags are in `claude --help` (2.1.289).
+        "--setting-sources",
+        "user",
+        "--strict-mcp-config",
     )
     resume_argv: tuple[str, ...] = ("claude", "-p", "--resume", "{session_id}", "{prompt}")
 
@@ -122,11 +129,21 @@ class FailoverStatus:
     failover: FailoverRecord | None
     probe_ok: FailoverRecord | None
     """The first successful probe recorded after the latest failover, if any."""
+    last_probe: FailoverRecord | None = None
+    """The latest probe recorded after the latest failover, successful or not."""
 
-    def probe_due(self, now: datetime) -> bool:
-        """A probe may run: a failover is active and its scheduled time has come."""
+    def probe_due(self, now: datetime, *, interval: timedelta | None = None) -> bool:
+        """A probe may run: a failover is active and its scheduled time has come.
+
+        With an `interval`, a probe already recorded after the failover -- one that failed --
+        postpones the next by that long, so a caller that asks on every claim probes at most
+        once per interval. Without one, only the failover's own schedule counts (the driver's
+        timer is its own interval).
+        """
         if not self.active or self.failover is None:
             return False
+        if interval is not None and self.last_probe is not None:
+            return now >= self.last_probe.at + interval
         not_before = self.failover.payload.get("probe_not_before")
         if not isinstance(not_before, str):
             return True
@@ -135,6 +152,31 @@ class FailoverStatus:
     @property
     def may_hand_back(self) -> bool:
         return self.active and self.probe_ok is not None
+
+
+@dataclass(frozen=True, slots=True)
+class ProbeVerdict:
+    """What a probe of the paid engine showed: whether it answered, and why it says so."""
+
+    ok: bool
+    detail: str
+
+
+class ProbeVerdictReader:
+    """Reads a probe process's exit code and output into a verdict. Pure."""
+
+    def read(self, exit_code: int, stdout: str) -> ProbeVerdict:
+        """Only an exit of 0 with a JSON result saying `is_error: false` is a success;
+        anything else, a refusal included, is not (a status is evidence-bounded)."""
+        if exit_code != 0:
+            return ProbeVerdict(False, f"exit {exit_code}")
+        try:
+            body = json.loads(stdout)
+        except ValueError:
+            return ProbeVerdict(False, "the probe printed no JSON result")
+        if not isinstance(body, dict) or body.get("is_error") is not False:
+            return ProbeVerdict(False, "the probe's result is an error")
+        return ProbeVerdict(True, str(body.get("subtype", "success")))
 
 
 class CapacitySignalClassifier:
@@ -185,15 +227,17 @@ class FailoverPolicy:
     def status(self, records: Iterable[FailoverRecord]) -> FailoverStatus:
         failover: FailoverRecord | None = None
         probe_ok: FailoverRecord | None = None
+        last_probe: FailoverRecord | None = None
         handed_back = False
         for record in records:
             if not record.trusted:
                 continue
             if record.kind is FailoverKind.FAILED_OVER:
-                failover, probe_ok, handed_back = record, None, False
+                failover, probe_ok, last_probe, handed_back = record, None, None, False
             elif failover is None:
                 continue
             elif record.kind is FailoverKind.PROBED:
+                last_probe = record
                 if (
                     probe_ok is None
                     and record.payload.get("ok") is True
@@ -206,6 +250,7 @@ class FailoverPolicy:
             active=failover is not None and not handed_back,
             failover=failover,
             probe_ok=probe_ok,
+            last_probe=last_probe,
         )
 
     @staticmethod
@@ -243,4 +288,5 @@ class FailoverPolicy:
 
 
 FAILOVER_POLICY: Final = FailoverPolicy()
+PROBE_VERDICTS: Final = ProbeVerdictReader()
 CAPACITY_SIGNALS: Final = CapacitySignalClassifier()

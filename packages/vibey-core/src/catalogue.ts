@@ -4,8 +4,9 @@
  * choice of engine and model for a run.
  *
  * The two layers are vibey's own (canon 8.b, 8.c). The outer layer is the loop: the
- * person's `sovereignloop` by default, and `paidloop` only once they have declared it, and
- * a sovereign run never escalates to paid by itself. The inner layer picks within the loop:
+ * person's `paidloop` by default (the Claude Code CLI, ADR-0107), `sovereignloop` when they
+ * choose it, and a sovereign run never escalates to paid by itself. A loop vibey lists as
+ * declared-only still needs a declaration first. The inner layer picks within the loop:
  * an engine chosen by name, or, on auto, the enabled engines whose projection achieves the
  * effort. For a local loop that means a smooth weighted round robin by `base_weight` that
  * prefers a model Ollama already holds resident. For the paid loop it means Claude through

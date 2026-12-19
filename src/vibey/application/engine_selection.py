@@ -28,7 +28,7 @@ Three pieces:
 import math
 from collections.abc import Mapping
 from contextlib import suppress
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from uuid import UUID
 
@@ -48,8 +48,13 @@ from vibey.application.interfaces import (
     SpendMeteringLedgerInterface,
     TelemetryMetrics,
 )
+from vibey.application.interfaces.engine_failover_coordinator_interface import (
+    EngineFailoverCoordinatorInterface,
+    EngineFailoverGuardInterface,
+    EngineFailoverProberInterface,
+)
 from vibey.application.ports import JobRepository
-from vibey.application.worker import CapacityDeferred, Defer, Failure, Outcome, Success
+from vibey.application.worker import CapacityDeferred, Defer, Failure, Outcome, Park, Success
 from vibey.domain.capacity import (
     AuthenticationFailed,
     CapacityState,
@@ -200,8 +205,13 @@ class SelectingEngineProvider:
         auth_recheck_every: timedelta = timedelta(minutes=15),
         dispatch: EngineDispatchServiceInterface | None = None,
         preflight_timeout: float = DEFAULT_PREFLIGHT_TIMEOUT_SECONDS,
+        failover: EngineFailoverGuardInterface | None = None,
+        failover_prober: EngineFailoverProberInterface | None = None,
     ) -> None:
         self._preflight_timeout = preflight_timeout
+        # Engine failover (ADR-0070). None for both is today's selection, unconditionally.
+        self._failover = failover
+        self._failover_prober = failover_prober
         self._selector = selector
         # Hybrid engine dispatch (ADR-0079). None is today's selection, unconditionally.
         self._dispatch = dispatch
@@ -235,6 +245,11 @@ class SelectingEngineProvider:
         return self._pool
 
     async def select_for(self, job: JobRecord) -> EngineAdapter:
+        if self._failover_prober is not None:
+            # One cheap look at an active failover: probe the exhausted engine when a probe
+            # is due and hand back on an ok probe. It never raises, so a probe that cannot
+            # run never stops a job from being selected.
+            await self._failover_prober.tick(job.project_id)
         inputs = selection_inputs_for_job(job, pool=self._pool)
         for engine_id in self._local_engines:
             # A local engine's `doctor` is its readiness check: the server is up, the
@@ -284,15 +299,36 @@ class SelectingEngineProvider:
         exactly. Under `hybrid` (ADR-0079) the selection may instead hold the job for a
         local slot -- a capacity defer that burns no attempt -- or take a paid engine as
         overflow, which counts only once the reservation against the daily cap is written.
+
+        While an engine failover is active (ADR-0070) the choice is first confined to its
+        target at its effort. If the target cannot take the job -- its circuit is open, or
+        the job's own exclusions rule it out -- selection falls back to normal rotation: a
+        failover never strands a project on "No engines meet requirements".
         """
+        if self._failover is not None:
+            restriction = await self._failover.restriction(job.project_id)
+            if restriction is not None and restriction.target in self._pool:
+                confined = replace(
+                    inputs,
+                    requirement=replace(inputs.requirement, effort=restriction.effort),
+                )
+                try:
+                    return await self._choose(job, confined, frozenset({restriction.target}))
+                except NoEligibleEngine:
+                    pass
+        return await self._choose(job, inputs, self._pool)
+
+    async def _choose(
+        self, job: JobRecord, inputs: SelectionInputs, allow_list: frozenset[EngineId]
+    ) -> EngineId:
         if self._dispatch is not None:
             policy = await self._dispatch.policy(job.project_id)
             if policy.mode is DispatchMode.HYBRID:
-                return await self._select_hybrid(job, inputs, self._dispatch, policy)
+                return await self._select_hybrid(job, inputs, self._dispatch, policy, allow_list)
         engine_id, _selection = await self._selector.select_engine(
             job.project_id,
             inputs.requirement,
-            allow_list=self._pool,
+            allow_list=allow_list,
             affinity_engine=inputs.affinity,
         )
         return engine_id
@@ -303,6 +339,7 @@ class SelectingEngineProvider:
         inputs: SelectionInputs,
         dispatch: EngineDispatchServiceInterface,
         policy: EngineDispatchPolicy,
+        allow_list: frozenset[EngineId],
     ) -> EngineId:
         load = await dispatch.load(job)
         try:
@@ -311,7 +348,7 @@ class SelectingEngineProvider:
                 inputs.requirement,
                 policy=policy,
                 load=load,
-                allow_list=self._pool,
+                allow_list=allow_list,
                 affinity_engine=inputs.affinity,
             )
         except SlotHeld as held:
@@ -458,12 +495,15 @@ class RotationRecordingHandler:
         project_id: UUID,
         engine_id: EngineId,
         meter: SpendMeteringLedgerInterface | None = None,
+        failover: EngineFailoverCoordinatorInterface | None = None,
     ) -> None:
         self._inner = inner
         self._health = health
         self._project_id = project_id
         self._engine_id = engine_id
         self._meter = meter
+        # Engine failover (ADR-0070). None is today's handling, unconditionally.
+        self._failover = failover
 
     async def handle(self, job: JobRecord) -> Outcome:
         try:
@@ -486,11 +526,20 @@ class RotationRecordingHandler:
             # Forbidden loop. credits_exhausted maps to CreditsExhausted
             # (no resets_at — a credits balance has no clock); anything
             # else falls back to the pre-existing WindowExhausted(resets_at).
+            capacity = _capacity_state_from_defer(outcome)
             await self._health.record_capacity_rejection(
-                self._project_id,
-                self._engine_id,
-                _capacity_state_from_defer(outcome),
+                self._project_id, self._engine_id, capacity
             )
+            if self._failover is not None:
+                # After the circuit is open, so the project rotates whatever the failover
+                # says. A failover that is recorded (or already active) leaves the Defer:
+                # the next claim is confined to its target. One whose no-loss gate ended in
+                # HUMAN is a gate, never a worker waiting on a person (CLAUDE.md).
+                reaction = await self._failover.on_capacity_rejection(
+                    job, engine_id=self._engine_id, capacity=capacity
+                )
+                if reaction.gate is not None:
+                    return Park(reaction.gate)
         elif isinstance(outcome, Failure) and outcome.failure_class is FailureClass.ENGINE:
             await self._health.record_failure(self._project_id, self._engine_id)
         return outcome

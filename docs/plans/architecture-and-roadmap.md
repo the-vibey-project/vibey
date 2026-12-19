@@ -58,8 +58,9 @@ description: "How vibey is built: one PostgreSQL queue, an append-only ledger, a
 > DESIGN provider ([ADR-0027](../architecture/decisions/0027-sovereign-design-provider.md)),
 > was made preferred first ([ADR-0038](../architecture/decisions/0038-local-engines-are-preferred-first.md)),
 > and since [ADR-0064](../architecture/decisions/0064-gptossloop-is-the-sovereign-engine.md)
-> ships as two engines: `gptossloop`, the sovereign default and on without a switch, and
-> `qwenloop` on a Qwen model, opt-in. The default local model is the Heretic v2 build of
+> ships as two engines: `gptossloop`, the sovereign failover, and `qwenloop` on a Qwen
+> model, both opt-in behind their switches (the Claude Code CLI is the default engine,
+> [ADR-0107](../architecture/decisions/0107-claude-code-cli-is-the-default-engine.md)). The default local model is the Heretic v2 build of
 > GPT-OSS 20B ([ADR-0099](../architecture/decisions/0099-heretic-v2-of-gpt-oss-20b-is-the-sovereign-default-model.md)).
 > `cursorloop` and `agyloop` were retired and deleted
 > ([ADR-0078](../architecture/decisions/0078-retire-cursorloop-and-agyloop.md)); where this
@@ -146,8 +147,8 @@ and they give vibey five engines (`EngineId` in `src/vibey/domain/engine.py`):
 
 - **Paid tier:** `claudeloop` and `codexloop`.
 - **Local tier, zero dollars:** the runner in `src/vibey_runners/qwen` ships as two
-  engines, `gptossloop` (GPT-OSS 20B, the sovereign default, on unless
-  `[features] gptossloop = false` or `VIBEY_FEATURE_GPTOSSLOOP=0`) and `qwenloop`
+  engines, `gptossloop` (GPT-OSS 20B, the sovereign failover, opt-in via
+  `[features] gptossloop = true` or `VIBEY_FEATURE_GPTOSSLOOP=1`) and `qwenloop`
   (the same runner on `qwen3:14b`, opt-in via `[features] qwenloop = true` or
   `VIBEY_FEATURE_QWENLOOP=1`); and `claudeloop-local` is the claudeloop binary on a local
   backend profile, opt-in via `VIBEY_FEATURE_CLAUDELOOP_LOCAL=1`.
@@ -1052,18 +1053,17 @@ it.
 **Local tier, preferred first** ([ADR-0038](../architecture/decisions/0038-local-engines-are-preferred-first.md),
 amending [ADR-0015](../architecture/decisions/0015-qwenloop-standby.md)'s standby rule). `gptossloop`,
 `qwenloop` and `claudeloop-local` are local, zero-dollar engines, each behind its
-`[features]` key or `VIBEY_FEATURE_*` switch: `gptossloop` is on unless switched off,
-the other two are off unless switched on
+`[features]` key or `VIBEY_FEATURE_*` switch: all three are off unless switched on, and `gptossloop` is the failover target
 ([ADR-0064](../architecture/decisions/0064-gptossloop-is-the-sovereign-engine.md)). When enabled they are
 preferred: `EngineSelector` runs SWRR within the LOCAL tier and a paid engine is
 selected only when no local engine is eligible. In code: each descriptor carries a
 `tier: EngineTier` (`LOCAL` or `PAID`), `TIER_PREFERENCE = (LOCAL, PAID)` in
 `domain/engine.py` fixes the order, and `domain/rotation.py::preferred_tier()` picks the
 first tier with an eligible candidate. The two tiers are also the family's two loops,
-`sovereignloop` and `paidloop` (`Loop`, `LOOP_BY_TIER`, `DEFAULT_LOOP = sovereignloop`;
+`sovereignloop` and `paidloop` (`Loop`, `LOOP_BY_TIER`, `DEFAULT_LOOP = paidloop`;
 sub-doctrine 8.c), which `vibey loops` reports. Separately, DESIGN and DECOMPOSE run
-on a local model — `--provider gptossloop`, the default on `vibey work` and `vibey
-worker` — which talks to the local model directly rather than through rotation
+on `claudeloop` unless `--provider gptossloop` selects the local model (ADR-0107); the local provider
+talks to the local model directly rather than through rotation
 ([ADR-0027](../architecture/decisions/0027-sovereign-design-provider.md)).
 
 **Hybrid dispatch** ([ADR-0079](../architecture/decisions/0079-hybrid-engine-dispatch.md),
@@ -1573,8 +1573,8 @@ max_dollars_total     = 250.0
 max_turns_per_item    = 60
 
 [engines]
-enabled = ["claudeloop", "codexloop"]   # gptossloop (the sovereign default) is
-                                 # always added unless [features] gptossloop = false;
+enabled = ["claudeloop", "codexloop"]   # default: ["claudeloop"] (ADR-0107); a local
+                                 # engine needs its [features] switch on;
                                  # known ids: claudeloop, codexloop, gptossloop,
                                  # qwenloop, claudeloop-local
 
@@ -1604,7 +1604,7 @@ iac     = "bicep"
 # secret references are completed and accepted interactively in Phase ④.
 
 [features]
-gptossloop = true                # the default; VIBEY_FEATURE_GPTOSSLOOP overrides
+gptossloop = false               # opt-in (the failover target); VIBEY_FEATURE_GPTOSSLOOP overrides
 qwenloop = false                 # VIBEY_FEATURE_QWENLOOP overrides
 
 [qwenloop]

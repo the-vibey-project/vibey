@@ -46,10 +46,6 @@ paths = ["clients/app/**", "packages/vibey-core/**", "src/vibey_tools/gh/**"]
 [areas.krypton_app]
 paths = ["clients/krypton-app/**"]
 
-[areas.desktop]
-# tests/cli/golden/vibey-loops.json is a python-tree file that clients/desktop/tests/meson.build reads.
-paths = ["clients/desktop/**", "tests/cli/golden/vibey-loops.json"]
-
 [areas.deploy]
 paths = ["deploy/**"]
 
@@ -145,4 +141,3 @@ vibey-core = ["vscode", "app"]
 app = ["vscode", "app"]
 vscode-extension-ubuntu = ["vscode"]
 vscode-extension-macos = ["vscode"]
-desktop = ["desktop"]

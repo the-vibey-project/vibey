@@ -12,8 +12,9 @@
 > `vibey-engines` image this runbook designed is therefore moot. What is
 > left is **Phase 0**: proving each runner completes a session headless in
 > that image. No spike is recorded for any runner, and two gaps are already
-> known — codexloop drives an external `codex` binary the image does not
-> carry, and claudeloop runs through the Claude CLI bundled inside
+> known — the image ships a pinned `codex` binary for codexloop
+> (`deploy/docker/Dockerfile`, `CODEX_VERSION`, checked by the `image` job; the earlier
+> gap that it carried none is closed), and claudeloop runs through the Claude CLI bundled inside
 > `claude-agent-sdk` while `claudeloop doctor` checks `PATH` only, so it
 > reports the CLI missing in-image. The runners are workspace members under
 > `src/vibey_runners/` (ADR-0021); read "repo" below as "runner package in
@@ -100,8 +101,8 @@ What the vibey image holds for each, measured against the tree on
   reports `claude-cli` failed in the image. vibey's preflight takes an
   engine's auth verdict from that doctor.
 - **codexloop** — drives an external `codex` binary (`codex exec`,
-  `codex app-server --stdio`). It is not in any wheel, so the image does
-  not have it.
+  `codex app-server --stdio`). It is not in any wheel, so the image ships a
+  pinned, checksummed build of it (`CODEX_VERSION` in `deploy/docker/Dockerfile`).
 - **cursorloop, agyloop** — retired by ADR-0078; no longer in the image.
 
 gptossloop and qwenloop need no vendor binary or API key, but they need
@@ -175,8 +176,8 @@ multi-arch by the `image` job. So:
   - **Workspace.** A PVC for the repo under work, cloned via a deploy key
     mounted as a Secret. Reuse vibey's worktree PVC conventions.
 
-What Phase 0 finds may still put something into the image — `codex` most
-likely. That goes into
+What Phase 0 finds may still put something into the image (`codex` already
+ships, pinned). Anything further goes into
 `deploy/docker/Dockerfile`'s runtime stage, bound by the same contract as
 the rest of it (no compiler, no package manager, uid 10001), and only
 after the redistribution question below is answered.

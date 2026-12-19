@@ -97,7 +97,6 @@ command_timeout_s = 300
 # Where the client floors are declared; the probe reads them, it never restates them.
 vscode_manifest = "clients/vscode/package.json"
 app_manifest = "clients/app/package.json"
-desktop_meson = "clients/desktop/meson.build"
 engine_pyproject = "pyproject.toml"
 # The Node version the repository pins for development: the clients' recommended Node.
 node_version_file = ".node-version"
@@ -233,22 +232,22 @@ version_pattern = '(?m)^Version\s*:\s*(\S+)'
 # top; `versions` names the package whose repository version is each floor's evidence.
 [minimum_specs.linux.distros."ubuntu-24.04"]
 name = "Ubuntu 24.04 LTS"
-support = "CI `desktop` job (ci.yml, ubuntu-latest); .deb planned (clients/desktop/PACKAGING.md)"
+support = "declared; no CI job proves it since the krypton clients were retired (ADR-0108)"
 # What proves this distro in CI (tests/meta/test_supported_platforms_have_ci.py reads it): the job
 # and the matrix cell of .github/workflows/ci.yml. `pinned` says whether that cell names the
 # release; the test holds the claim to the workflow, so a floating `ubuntu-latest` cannot be
 # declared as a pinned Ubuntu 24.04. It is not pinned today (#1116 build plan, PR 2).
-ci = { job = "desktop", cell = "ubuntu", pinned = false }
+ci = { pending = "ADR-0108: the krypton desktop job was the only CI cell proving this distro and is retired; a Linux distro matrix for vibey itself is not built yet" }
 package_manager = "apt"
 images = { x86_64 = "ubuntu:24.04", aarch64 = "ubuntu:24.04" }
 unavailable = {}
 base = ["python3", "git", "ca-certificates", "curl"]
-sets = { postgres = ["postgresql"], desktop = ["libgtk-4-1", "libadwaita-1-0", "libjson-glib-1.0-0", "libsoup-3.0-0"] }
-versions = { kernel = "linux-image-generic", python = "python3", postgres = "postgresql", glib = "libglib2.0-0t64", json_glib = "libjson-glib-1.0-0", gtk4 = "libgtk-4-1", libadwaita = "libadwaita-1-0" }
+sets = { postgres = ["postgresql"] }
+versions = { kernel = "linux-image-generic", python = "python3", postgres = "postgresql" }
 
 [minimum_specs.linux.distros."ubuntu-26.04"]
 name = "Ubuntu 26.04 LTS"
-support = "planned (#1116; clients/desktop/PACKAGING.md builds the .deb for 24.04 and 26.04)"
+support = "planned (#1116)"
 # No CI cell proves this release yet; the pinned Ubuntu rows are PR 2 of the #1116 build plan.
 # A declared distro with neither a cell nor this marker fails tests/meta.
 ci = { pending = "#1116: pinned Ubuntu CI rows are not built yet" }
@@ -256,27 +255,27 @@ package_manager = "apt"
 images = { x86_64 = "ubuntu:26.04", aarch64 = "ubuntu:26.04" }
 unavailable = {}
 base = ["python3", "git", "ca-certificates", "curl"]
-sets = { postgres = ["postgresql"], desktop = ["libgtk-4-1", "libadwaita-1-0", "libjson-glib-1.0-0", "libsoup-3.0-0"] }
-versions = { kernel = "linux-image-generic", python = "python3", postgres = "postgresql", glib = "libglib2.0-0t64", json_glib = "libjson-glib-1.0-0", gtk4 = "libgtk-4-1", libadwaita = "libadwaita-1-0" }
+sets = { postgres = ["postgresql"] }
+versions = { kernel = "linux-image-generic", python = "python3", postgres = "postgresql" }
 
 [minimum_specs.linux.distros.arch]
 name = "Arch Linux"
-support = "CI `desktop` job (ci.yml, archlinux:latest); PKGBUILD (clients/desktop/packaging/arch)"
-ci = { job = "desktop", cell = "arch" }
+support = "declared; no CI job proves it since the krypton clients were retired (ADR-0108)"
+ci = { pending = "ADR-0108: the krypton desktop job was the only CI cell proving this distro and is retired; a Linux distro matrix for vibey itself is not built yet" }
 package_manager = "pacman"
 images = { x86_64 = "archlinux:latest", aarch64 = "" }
 unavailable = { aarch64 = "no official Arch Linux image for arm64: archlinux:latest is amd64 only, and Arch Linux ARM is a separate project, not Arch" }
 base = ["python", "git", "ca-certificates", "curl"]
-sets = { postgres = ["postgresql"], desktop = ["gtk4", "libadwaita", "json-glib", "libsoup3"] }
-versions = { kernel = "linux", python = "python", postgres = "postgresql", glib = "glib2", json_glib = "json-glib", gtk4 = "gtk4", libadwaita = "libadwaita" }
+sets = { postgres = ["postgresql"] }
+versions = { kernel = "linux", python = "python", postgres = "postgresql" }
 
 [minimum_specs.linux.distros.fedora]
 name = "Fedora (current release)"
-support = "CI `desktop` job (ci.yml, fedora:latest); RPM spec (clients/desktop/packaging/fedora); `vibey install` (dnf); a Fedora COPR channel is in ADR-0019"
-ci = { job = "desktop", cell = "fedora" }
+support = "declared; `vibey install` (dnf); no CI job proves it since the krypton clients were retired (ADR-0108)"
+ci = { pending = "ADR-0108: the krypton desktop job was the only CI cell proving this distro and is retired; a Linux distro matrix for vibey itself is not built yet" }
 package_manager = "dnf"
 images = { x86_64 = "fedora:latest", aarch64 = "fedora:latest" }
 unavailable = {}
 base = ["python3", "git-core", "ca-certificates", "curl"]
-sets = { postgres = ["postgresql-server"], desktop = ["gtk4", "libadwaita", "json-glib", "libsoup3"] }
-versions = { kernel = "kernel-core", python = "python3", postgres = "postgresql-server", glib = "glib2", json_glib = "json-glib", gtk4 = "gtk4", libadwaita = "libadwaita" }
+sets = { postgres = ["postgresql-server"] }
+versions = { kernel = "kernel-core", python = "python3", postgres = "postgresql-server" }
