@@ -28,8 +28,10 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
+import uuid
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -107,7 +109,14 @@ _PASSED = (
 )
 # Billing is the subscription's (ADR-0107): the API credentials are present and blank.
 _BLANKED = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")
-_OUTPUT_KEPT = 4000
+# Only the verdict block is kept (the agent's own format), never the whole transcript, and
+# anything shaped like a credential is redacted from it before it is printed or recorded.
+_OUTPUT_KEPT = 2000
+_VERDICT_LINE = re.compile(r"^\s*(VERDICT|AUTHORSHIP|CHECKED|NOT CHECKED|BASIS):", re.IGNORECASE)
+_SECRETS = re.compile(
+    r"(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9_-]{20,}"
+    r"|AKIA[0-9A-Z]{12,}|xox[abprs]-[A-Za-z0-9-]{10,}|eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_.-]+)"
+)
 
 
 class ClaudeReviewer(ReviewerLauncherInterface):
@@ -129,7 +138,7 @@ class ClaudeReviewer(ReviewerLauncherInterface):
         self._run = run
 
     @staticmethod
-    def prompt(number: int, head: str) -> str:
+    def prompt(number: int, head: str, marker: str) -> str:
         return (
             f"Review pull request #{number}, pinned to head {head}. Follow your agent "
             "definition exactly: run the approval check first, always as "
@@ -137,14 +146,20 @@ class ClaudeReviewer(ReviewerLauncherInterface):
             "are permitted), and obey its exit code, refuse "
             "if you wrote any of the diff, review only then, and approve only through "
             f"`python -m vibey_gh.approval_check {number} --head {head} --approve --body ...` "
-            "with a verdict block that names what you checked and what you could not."
+            "with a verdict block that names what you checked and what you could not. The "
+            f"approval body MUST begin with the line `{marker}`."
         )
 
-    def argv(self, number: int, head: str) -> list[str]:
+    def argv(self, number: int, head: str, marker: str = "approver-run:-") -> list[str]:
         return [
             self._command,
             "-p",
-            self.prompt(number, head),
+            self.prompt(number, head, marker),
+            # Anything not on the allowlist is refused, not asked about; no MCP server but
+            # none is loaded at all.
+            "--permission-mode",
+            "dontAsk",
+            "--strict-mcp-config",
             "--agent",
             "unattended-approver",
             "--allowedTools",
@@ -153,10 +168,10 @@ class ClaudeReviewer(ReviewerLauncherInterface):
             ",".join(DENIED_TOOLS),
         ]
 
-    def launch(self, number: int, head: str) -> tuple[int, str]:
+    def launch(self, number: int, head: str, marker: str) -> tuple[int, str]:
         try:
             done = self._run(
-                self.argv(number, head),
+                self.argv(number, head, marker),
                 cwd=self._root,
                 env=self._env,
                 capture_output=True,
@@ -262,10 +277,14 @@ class ApproverRun(ApproverRunInterface):
         if self._reviewer is None:
             self._say(pull, "failed", "no reviewer is configured")
             return 1
-        code, text = self._reviewer.launch(pull.number, pull.head)
-        approved = self._reviewed(cfg, pull, login)
+        marker = f"approver-run:{uuid.uuid4().hex}"
+        code, text = self._reviewer.launch(pull.number, pull.head, marker)
+        # Counted only when the approval carries this launch's marker: that is what an
+        # approval submitted through `approval_check --approve` with the prompt's body has,
+        # and what one made any other way would not.
+        approved = self._reviewed(cfg, pull, login, marker)
         outcome = "approved" if approved else "withheld"
-        self._say(pull, outcome, text[-_OUTPUT_KEPT:], record=True)
+        self._say(pull, outcome, self.verdict(text), record=True)
         # A reviewer that failed to run says so; one that ran and withheld is a result.
         return 1 if code != 0 and not approved else 0
 
@@ -284,9 +303,16 @@ class ApproverRun(ApproverRunInterface):
         answer, problem = self._transport.survey(["api", "user"], cwd=cfg.root)
         return "" if problem or not isinstance(answer, dict) else str(answer.get("login") or "")
 
-    def _reviewed(self, cfg: GhConfig, pull: _Pull, login: str) -> bool:
-        """True when this account holds an APPROVED review pinned to this head. Unreadable and
-        unknown account both read as "not reviewed": the check will refuse a stale approval."""
+    @staticmethod
+    def verdict(text: str) -> str:
+        """The verdict block of the reviewer's output, credential-shaped text redacted."""
+        lines = [ln for ln in text.splitlines() if _VERDICT_LINE.match(ln)]
+        return _SECRETS.sub("[redacted]", "\n".join(lines))[:_OUTPUT_KEPT] or "no verdict block"
+
+    def _reviewed(self, cfg: GhConfig, pull: _Pull, login: str, marker: str = "") -> bool:
+        """True when this account holds an APPROVED review pinned to this head -- and, with
+        `marker`, whose body carries it. Unreadable and unknown account both read as "not
+        reviewed": the check will refuse a stale approval."""
         if not login:
             return False
         answer, problem = self._transport.survey(
@@ -299,6 +325,7 @@ class ApproverRun(ApproverRunInterface):
             (r.get("author") or {}).get("login") == login
             and r.get("state") == "APPROVED"
             and (r.get("commit") or {}).get("oid") == pull.head
+            and marker in str(r.get("body") or "")
             for r in reviews
         )
 

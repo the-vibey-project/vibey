@@ -96,13 +96,19 @@ class Reviewer:
         self.transport = transport
         self.approve = approve
         self.code = code
+        self.marked = True
         self.launched: list[tuple[int, str]] = []
 
-    def launch(self, number: int, head: str) -> tuple[int, str]:
+    def launch(self, number: int, head: str, marker: str) -> tuple[int, str]:
         self.launched.append((number, head))
         if self.approve:
             self.transport.reviews[number] = [
-                {"author": {"login": APPROVER}, "state": "APPROVED", "commit": {"oid": head}}
+                {
+                    "author": {"login": APPROVER},
+                    "state": "APPROVED",
+                    "commit": {"oid": head},
+                    "body": f"{marker}\nVERDICT: approved" if self.marked else "VERDICT: approved",
+                }
             ]
         return self.code, "VERDICT: approved" if self.approve else "VERDICT: withheld"
 
@@ -267,7 +273,7 @@ def test_environment_is_an_allowlist_with_the_approvers_login_and_no_api_key() -
 
 
 def test_reviewer_argv_is_the_agent_with_a_subset_of_the_agents_tools(tmp_path: Path) -> None:
-    argv = ClaudeReviewer(root=tmp_path, env={}).argv(5, HEAD)
+    argv = ClaudeReviewer(root=tmp_path, env={}).argv(5, HEAD, "approver-run:m")
     assert argv[:2] == ["claude", "-p"]
     assert argv[argv.index("--agent") + 1] == "unattended-approver"
     assert f"--head {HEAD}" in argv[2] and "#5" in argv[2]
@@ -287,7 +293,7 @@ def test_reviewer_argv_is_the_agent_with_a_subset_of_the_agents_tools(tmp_path: 
 def test_the_check_is_granted_only_for_the_pull_request_the_reviewer_was_started_for(
     tmp_path: Path,
 ) -> None:
-    argv = ClaudeReviewer(root=tmp_path, env={}).argv(5, HEAD)
+    argv = ClaudeReviewer(root=tmp_path, env={}).argv(5, HEAD, "approver-run:m")
     granted = argv[argv.index("--allowedTools") + 1].split(",")
     checks = [t for t in granted if "approval_check" in t]
     assert checks == [
@@ -297,7 +303,7 @@ def test_the_check_is_granted_only_for_the_pull_request_the_reviewer_was_started
 
 
 def test_the_reviewer_is_denied_the_credential_stores(tmp_path: Path) -> None:
-    argv = ClaudeReviewer(root=tmp_path, env={}).argv(5, HEAD)
+    argv = ClaudeReviewer(root=tmp_path, env={}).argv(5, HEAD, "approver-run:m")
     denied = argv[argv.index("--disallowedTools") + 1].split(",")
     for store in ("~/.config/", "~/.claude/", "~/.ssh/", "~/.aws/"):
         assert any(store in d for d in denied)
@@ -311,7 +317,7 @@ def test_reviewer_launch_runs_in_the_root_with_the_given_environment(tmp_path: P
         return subprocess.CompletedProcess(argv, 3, stdout="out", stderr="err")
 
     reviewer = ClaudeReviewer(root=tmp_path, env={"A": "b"}, timeout=9, run=fake)
-    assert reviewer.launch(5, HEAD) == (3, "outerr")
+    assert reviewer.launch(5, HEAD, "m") == (3, "outerr")
     assert seen["cwd"] == tmp_path and seen["env"] == {"A": "b"} and seen["timeout"] == 9
 
 
@@ -322,7 +328,7 @@ def test_reviewer_that_cannot_run_is_a_failure_not_an_approval(
     def boom(*_: Any, **__: Any) -> Any:
         raise exc
 
-    code, text = ClaudeReviewer(root=tmp_path, env={}, run=boom).launch(5, HEAD)
+    code, text = ClaudeReviewer(root=tmp_path, env={}, run=boom).launch(5, HEAD, "m")
     assert code == 1 and "could not run" in text
 
 
@@ -348,3 +354,28 @@ def test_cli_registers_the_command_and_dispatch_wires_the_environment(
 
     assert "GH_TOKEN" not in os.environ and "GH_CONFIG_DIR" in os.environ
     assert cli.main is not None
+
+
+def test_an_approval_without_this_launchs_marker_is_not_counted(tmp_path: Path) -> None:
+    run, _, launcher, _ = make(tmp_path, PULLS)
+    launcher.marked = False
+    run.run()
+    assert json.loads((tmp_path / "ledger.jsonl").read_text())["outcome"] == "withheld"
+
+
+def test_the_ledger_keeps_only_the_redacted_verdict_block(tmp_path: Path) -> None:
+    text = (
+        "chatter ghp_" + "a" * 30 + "\nVERDICT: approved\nCHECKED: saw "
+        "github_pat_" + "b" * 30 + "\nNOT CHECKED: runtime\nmore chatter"
+    )
+    out = ApproverRun.verdict(text)
+    assert out.splitlines()[0] == "VERDICT: approved" and "chatter" not in out
+    assert "ghp_" not in out and "github_pat_" not in out and "[redacted]" in out
+    assert ApproverRun.verdict("nothing useful here") == "no verdict block"
+
+
+def test_the_prompt_demands_the_marker_and_flags_seal_the_reviewer(tmp_path: Path) -> None:
+    argv = ClaudeReviewer(root=tmp_path, env={}).argv(5, HEAD, "approver-run:m")
+    assert "begin with the line `approver-run:m`" in argv[2]
+    assert argv[argv.index("--permission-mode") + 1] == "dontAsk"
+    assert "--strict-mcp-config" in argv
