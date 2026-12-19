@@ -405,3 +405,12 @@ async def test_a_probe_directory_that_cannot_be_made_safe_means_no_probe_runs() 
 
     assert outcome.result == "probe_failed" and "not owned" in outcome.detail
     assert rig.processes.runs == [] and rig.service.handbacks == 0
+
+
+async def test_a_notice_that_cannot_be_sent_is_survived_without_a_logger() -> None:
+    rig = _rig(hand_back_result="parked", notices=Notices(error=RuntimeError("smtp down")))
+    rig.prober._logger = None  # noqa: SLF001 -- the logger is optional
+
+    outcome = await rig.prober.tick(PROJECT)
+
+    assert outcome.result == "parked" and len(rig.gates.raised) == 1

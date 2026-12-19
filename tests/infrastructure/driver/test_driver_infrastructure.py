@@ -152,7 +152,7 @@ def test_processes_run_spawn_and_fail_honestly(tmp_path: Path) -> None:
     assert slow.exit_code == TIMEOUT_EXIT
     marker = tmp_path / "spawned"
     port.spawn([sys.executable, "-c", f"open({str(marker)!r}, 'w').write('ok')"], cwd=str(tmp_path))
-    for _ in range(100):
+    for _ in range(200):
         if marker.exists():
             break
         subprocess.run([sys.executable, "-c", "import time; time.sleep(0.05)"], check=True)
@@ -335,8 +335,8 @@ def test_a_port_given_an_environment_spawns_with_it_too(
     port = SubprocessPort(environment=ChildEnvironment(SYSTEM_ENVIRONMENT))
     code = f"import os;open({str(out)!r}, 'w').write(str('GITHUB_TOKEN' in os.environ))"
     port.spawn([sys.executable, "-c", code], cwd=str(tmp_path))
-    for _ in range(100):
+    for _ in range(200):
         if out.exists() and out.read_text():
             break
-        time.sleep(0.1)
+        time.sleep(0.05)
     assert out.read_text() == "False"

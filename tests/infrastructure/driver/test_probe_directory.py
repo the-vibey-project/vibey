@@ -82,3 +82,11 @@ def test_a_directory_owned_by_someone_else_is_refused_not_adopted(
 
     with pytest.raises(PermissionError, match="not owned by this user"):
         ProbeDirectory(root).prepare()
+
+
+def test_a_directory_that_is_already_private_and_empty_is_kept_as_it_is(tmp_path: Path) -> None:
+    directory = ProbeDirectory(tmp_path / "probe")
+    first = directory.prepare()
+    inode = os.stat(first).st_ino
+
+    assert directory.prepare() == first and os.stat(first).st_ino == inode
