@@ -26,6 +26,7 @@ from vibey_gh.config import (
     AiConfig,
     DocumentationConfig,
     GhConfig,
+    PrAutomationConfig,
     SocialSignalsConfig,
     load_config,
 )
@@ -2505,6 +2506,24 @@ def test_subscription_auth_renders_the_oauth_token_input_in_every_step(name, tmp
     )
     # The API-key input is gone, so no step can bill a key the operator did not declare.
     assert "anthropic_api_key" not in rendered
+
+
+def test_the_subscription_token_never_reaches_a_fork_or_an_untrusted_author(tmp_path: Path):
+    """The OAuth token is the operator's own credential: the review job that holds it runs
+    only for a trusted author with a head in this repository. An API key keeps the wider scope."""
+    scope = "needs.evaluate.outputs.fork != 'true' && needs.evaluate.outputs.trusted == 'true' &&"
+
+    def review_if(auth: str) -> str:
+        cfg = GhConfig(
+            root=tmp_path,
+            pr_automation=PrAutomationConfig(paid_review=True),
+            ai=AiConfig(auth=auth),
+        )
+        doc = yaml.safe_load(render_workflow(WORKFLOWS / "pr-review.yml", cfg))
+        return " ".join(doc["jobs"]["review"]["if"].split())
+
+    assert scope in review_if("oauth")
+    assert scope not in review_if("api_key")
 
 
 @pytest.mark.parametrize(

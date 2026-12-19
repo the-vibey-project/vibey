@@ -1095,9 +1095,13 @@ jobs:
     # And only where a paid review is DECLARED (`[pr_automation] paid_review`, 8.b). The
     # declaration renders as a literal at the head of the condition: undeclared, this job
     # is skipped before it is ever scheduled, so nothing on that path reads the API secret.
+    # Under `[ai] auth = "oauth"` the job holds the operator's personal subscription token
+    # and reads the head, so the declaration is scoped further: it runs only for a trusted
+    # author whose head is in THIS repository, and any other pull request waits for a human.
     needs: [evaluate, review-sovereign]
     if: >-
       true &&
+      needs.evaluate.outputs.fork != 'true' && needs.evaluate.outputs.trusted == 'true' &&
       always() && !cancelled() && needs.evaluate.result == 'success' &&
       (needs.evaluate.outputs.state == 'ready' ||
        needs.evaluate.outputs.state == 'review') && inputs.dry_run != true
