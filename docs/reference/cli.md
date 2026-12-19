@@ -8,7 +8,7 @@ description: Every vibey command, subcommand, flag, default and exit code, and e
 > **Bottom Line Up Front (BLUF):** Every `vibey` command and subcommand, with each flag, its default and its exit codes, and every environment variable vibey reads.
 > It is for anyone who runs vibey by hand, from a script, or from another LLM.
 > Find your command in the contents or with your browser's search; `vibey <command> --help` prints the short form in a terminal.
-> Checked against the code at commit `d91a3791e` on 2026-11-24. The CLI is still changing before 1.0: where this page and the code disagree, the code wins.
+> Checked against the code at commit `9b60994d2` on 2026-12-18. The CLI is still changing before 1.0: where this page and the code disagree, the code wins.
 
 Daniel was scrolling this page on his phone, looking like a man lost in a warehouse.
 
@@ -1571,7 +1571,7 @@ vibey work 0b5c9a4e-1d4c-4c47-9a2a-3c1d2b8f9e10 --provider scripted --max-turns 
 
 | Option | Default | What it does |
 |---|---|---|
-| `--provider {scripted,claudeloop,gptossloop}` | `gptossloop` | `gptossloop` runs the sovereign local DESIGN provider on Ollama (ADR-0015, ADR-0027, ADR-0064); its research stage searches the web [local first](#local-first-search) and reads material from `$VIBEY_EVIDENCE_DIR`, and with no evidence at all it refuses rather than inventing a source: by default it parks a `research_evidence` gate (see `VIBEY_DESIGN_RESEARCH_ON_UNAVAILABLE`). `claudeloop` runs a real, paid session capped by `--max-turns` and `--max-dollars`; its spend is recorded as `budget_spent` ledger events so the budget brake counts it. `scripted` needs no live engine. `qwenloop` is still accepted: it is read as `gptossloop`, with `--provider qwenloop is now --provider gptossloop (ADR-0064) ...` on stderr. Any other value exits 3 with `Error: provider must be 'scripted', 'claudeloop', or 'gptossloop'`. |
+| `--provider {scripted,claudeloop,gptossloop}` | `claudeloop` | With no `--provider`, DESIGN runs on `claudeloop`, the Claude Code CLI (ADR-0107). `gptossloop` runs the sovereign local DESIGN provider on Ollama (ADR-0015, ADR-0027, ADR-0064); its research stage searches the web [local first](#local-first-search) and reads material from `$VIBEY_EVIDENCE_DIR`, and with no evidence at all it refuses rather than inventing a source: by default it parks a `research_evidence` gate (see `VIBEY_DESIGN_RESEARCH_ON_UNAVAILABLE`). `claudeloop` (the default) runs a real, paid session capped by `--max-turns` and `--max-dollars`; its spend is recorded as `budget_spent` ledger events so the budget brake counts it. `scripted` needs no live engine. `qwenloop` is still accepted: it is read as `gptossloop`, with `--provider qwenloop is now --provider gptossloop (ADR-0064) ...` on stderr. Any other value exits 3 with `Error: provider must be 'scripted', 'claudeloop', or 'gptossloop'`. |
 | `--max-turns N` | `1` | Turn cap for this one job (min 1). |
 | `--max-dollars F` | `0.25` | Dollar cap for this one job (0.01–10). |
 | `--ollama-model NAME` | `$VIBEY_OLLAMA_MODEL`, else `$VIBEY_SOVEREIGN_MODEL`, else `heretic` (`hf.co/mradermacher/gpt-oss-20b-heretic-v2-GGUF:MXFP4_MOE`) | Local model for `--provider gptossloop`; ignored by the other providers. Accepts `heretic`, `stock` (`gpt-oss:20b`), or any Ollama tag (ADR-0099). The server is `$VIBEY_OLLAMA_URL`. The command's own `--help` names the default as `$VIBEY_OLLAMA_MODEL`, else the heretic tag, and leaves out `$VIBEY_SOVEREIGN_MODEL`, which the code reads between them (`SovereignModels.from_environment` in `src/vibey/domain/sovereign_model.py`). |
@@ -1878,7 +1878,7 @@ vibey retry 0b5c9a4e-1d4c-4c47-9a2a-3c1d2b8f9e10 --max-attempts 10 --dry-run
 | `--dry-run` | off | Change nothing: list the workers that would be stopped, the gates that would be granted and the worker that would be started. |
 
 ```sh
-vibey retry 6b45e169-4653-4a8d-941c-7440249dc8ef --start-worker -- --engines gptossloop --auto-answer
+vibey retry 6b45e169-4653-4a8d-941c-7440249dc8ef --start-worker -- --engines claudeloop --auto-answer
 ```
 
 Workers are stopped exactly as `recover --stop-workers` stops them, and if one survives SIGKILL
@@ -1962,9 +1962,8 @@ see `default_model` below), and one row per effort. An effort's row shows the
 flags the engine is passed, without their dashes. It is followed by
 `-> STANDARD` (or the level it really reaches) when the engine runs at a
 different effort. After each table come the variable that switches each local
-engine — `gptossloop is on unless switched off by VIBEY_FEATURE_GPTOSSLOOP=0, or
-by its key under [features] in vibey.toml` for the on-by-default one, `<engine>
-is switched on by <VARIABLE>=1, ...` for the others — then each engine's capabilities
+engine — `<engine> is switched on by <VARIABLE>=1, or by its key under [features] in
+vibey.toml` (no local engine is on by default, ADR-0107) — then each engine's capabilities
 (`<engine> capabilities: yes ...; no ...; unknown ...`, in the `--json` key order, with
 `plugins` showing its system in parentheses and an empty group left out), and any notes.
 
@@ -1987,7 +1986,7 @@ Each engine object has these keys:
 | `engine_id`, `binary`, `state_dir`, `done_marker`, `plan_flag`, `supports_cwd_flag`, `base_weight`, `cost_per_mtok_in`, `cost_per_mtok_out` | The engine's descriptor, as declared. |
 | `enabled` | Whether the engine would run right now. A local engine follows its switch. An engine with no switch is `true`: the selector may pick it whenever it is eligible. Being listed is not being selected. |
 | `switch` | The variable that switches a local engine (`VIBEY_FEATURE_GPTOSSLOOP`, `VIBEY_FEATURE_QWENLOOP`, `VIBEY_FEATURE_CLAUDELOOP_LOCAL`), or `null`. |
-| `on_by_default` | `true` for a local engine that is on when neither its variable nor `[features]` sets its switch: gptossloop, the sovereign default (ADR-0064). `false` for every other engine. |
+| `on_by_default` | `true` for a local engine that is on when neither its variable nor `[features]` sets its switch: none is today (`LOCAL_ENGINES_ON_BY_DEFAULT` is empty, ADR-0107), so every engine reports `false`, `gptossloop` included. |
 | `repealed` | `true` for an engine canon 8.b repeals from both loops while vibey still carries its code; none today, since OpenCode's engine was deleted. Such an engine stays listed, and is left out of `by_effort`, so nothing that selects from `by_effort` picks it. `false` for every other engine. |
 | `default_model` | The model vibey hands the engine, or `null`. For gptossloop this follows how the model actually reaches it. It is `GPTOSSLOOP_MODEL` when set. Otherwise it is vibey's model (`VIBEY_OLLAMA_MODEL`, else `VIBEY_SOVEREIGN_MODEL`, else the heretic tag `hf.co/mradermacher/gpt-oss-20b-heretic-v2-GGUF:MXFP4_MOE`, as the committed golden file shows), but only while `VIBEY_OLLAMA_URL` is set, because that is the only path by which vibey's model reaches the session. A worker started with `--ollama-model` hands that model instead, which this command cannot see. Otherwise it is `null`, and gptossloop's own configuration chooses the model. For qwenloop it is `QWENLOOP_MODEL` when set, else `null`: vibey hands qwenloop only its endpoint, and qwenloop runs the Qwen model it names itself (`qwen3:14b` unless its configuration names another). |
 | `efforts` | All five levels, in order. Each has `effort`, `argv` (from the descriptor's projection), `achieved` (the level it really reaches), and `model`. `model` is the value of a `--model` the level passes, else `default_model`, else `null`. `notes` gives the descriptor's own note and, when `model` is `null`, what chooses the model instead (`claudeloop preset high`, `qwenloop's own configuration chooses the model`). qwenloop's `notes` also say what it became: `since ADR-0064 qwenloop runs a Qwen model (qwen3:14b unless QWENLOOP_MODEL names another); the gpt-oss engine it used to be is gptossloop`. |
@@ -2006,7 +2005,7 @@ Ties go to the lower output price, then to the engine id.
 The document for one fixed environment is committed as
 `tests/cli/golden/vibey-loops.json`. In that environment every variable the
 command reads is cleared, then `VIBEY_OLLAMA_URL=http://127.0.0.1:11434` is set,
-so gptossloop (on by default) runs vibey's model and qwenloop (off) reports its
+so gptossloop (off by default, reported here all the same) runs vibey's model and qwenloop (off) reports its
 own. The test suite produces the
 document and fails when the command's output drifts from the file, so a parser
 tested against the file reads what the command prints. After an intended change,
@@ -2296,7 +2295,7 @@ pass starts when the item's BUILD job is enqueued again.
 The driver's failover and handback ([ADR-0070](../architecture/decisions/0070-failover-to-the-sovereign-engine-and-handback-on-a-recorded-probe.md)).
 The driver is the Claude Code session steering the work. When it hits a usage
 limit or runs out of credit, the work continues on `[failover] target_engine`
-(gptossloop) at `target_effort` (ULTRA). When a probe of the paid model is
+(`gptossloop`, the sovereign failover, ADR-0107) at `target_effort` (ULTRA). When a probe of the paid model is
 recorded as successful, the work goes back to the same session.
 
 ```bash
@@ -2618,7 +2617,7 @@ vibey doctor --conformance --record
 | `--project ID` | latest | Project to record health for, with `--record`. |
 | `--cluster` | off | Run the in-cluster preflight instead of the engine checks — see [Kubernetes guide](../guides/kubernetes.md). |
 | `--engines LIST` | unset | With `--cluster`: the worker's own `--engines` allow-list (chart value `worker.engines`). `engine-auth` requires exactly these. Parsed as the worker parses it; empty means unset. |
-| `--provider NAME` | read as `scripted` (known defect: the worker's own default is `gptossloop`) | With `--cluster`: the worker's own `--provider` (`scripted`, `claudeloop`, `gptossloop`, or the old name `qwenloop`; chart value `worker.provider`). `claudeloop` adds claudeloop to what `engine-auth` requires; `scripted` and `gptossloop` add nothing. With the flag omitted, the preflight still models the worker's provider as `scripted` (`src/vibey/infrastructure/cluster_preflight.py`), while `vibey worker` with no `--provider` runs `gptossloop` (ADR-0064). The `engine-auth` result is the same either way today, because neither adds a requirement, but no cluster check asks whether the Ollama the default provider needs answers. |
+| `--provider NAME` | read as `scripted` (known defect: the worker's own default is `claudeloop`) | With `--cluster`: the worker's own `--provider` (`scripted`, `claudeloop`, `gptossloop`, or the old name `qwenloop`; chart value `worker.provider`). `claudeloop` adds claudeloop to what `engine-auth` requires; `scripted` and `gptossloop` add nothing. With the flag omitted, the preflight still models the worker's provider as `scripted` (`src/vibey/infrastructure/cluster_preflight.py`), while `vibey worker` with no `--provider` runs `claudeloop` (ADR-0107). The `engine-auth` result can differ: a worker on the default provider needs claudeloop's key, which the preflight's `scripted` model does not require. |
 | `--install-postgres` | off | Install and start local PostgreSQL when it is missing or stopped. This is explicit; the default doctor never changes the host. It cannot be combined with `--cluster`. |
 | `--sovereign-fit` | off | Run the GPT-OSS capacity probe (`scripts/sovereign_probe.py`) against `$VIBEY_OLLAMA_URL` (default `http://127.0.0.1:11434`) and the sovereign model (`$VIBEY_OLLAMA_MODEL`, else `$VIBEY_SOVEREIGN_MODEL`, else the heretic tag `hf.co/mradermacher/gpt-oss-20b-heretic-v2-GGUF:MXFP4_MOE`; doctor always passes it, so the script's own `--model` default is never used), and persist the measured fit; see [Local models](../guides/local-models-ollama.md#measuring-a-capacity-fit). Prints `sovereign fit PASS — recorded <path>`, or `sovereign fit FAIL — no measured capacity fit recorded`, which makes doctor exit 1. **Needs a source checkout** (known defect): doctor looks for the script three folders above the installed `vibey` package, and the `vibey-engine` wheel ships no `scripts/` folder, so from a `uv tool` or `pip` install the probe cannot be found and the fit fails. Not run for this page. |
 | `--fit-output PATH` | `~/.local/state/vibey/sovereign-fit.json` | Where `--sovereign-fit` writes the fit record. Its parent directory is created. |
@@ -2627,11 +2626,9 @@ vibey doctor --conformance --record
 With `--engine` unset, doctor checks the two paid engines (`claudeloop`,
 `codexloop`) whether or not they are installed —
 missing ones print `NOT INSTALLED` — and adds each local engine that is switched
-on: `gptossloop` unless `VIBEY_FEATURE_GPTOSSLOOP` is set to anything but a truthy
-value or, if that variable is unset, `./vibey.toml` in the current directory has
-`[features] gptossloop = false`; `qwenloop` and `claudeloop-local` when their
-variable is truthy or, if it is unset, `./vibey.toml` sets `[features] qwenloop`
-/ `claudeloop_local = true`. `--engine gptossloop` and `--engine qwenloop` work
+on: `gptossloop`, `qwenloop` and `claudeloop-local` when their
+variable is truthy or, if it is unset, `./vibey.toml` sets `[features] gptossloop`
+/ `qwenloop` / `claudeloop_local = true` (none is on by default, ADR-0107). `--engine gptossloop` and `--engine qwenloop` work
 regardless of the switch. When qwenloop is switched on, doctor first prints
 `note: qwenloop is switched on, and since ADR-0064 it runs a Qwen model ...`.
 
@@ -2870,10 +2867,10 @@ vibey worker --provider claudeloop --engines claudeloop,codexloop -j 2
 
 | Option | Default | What it does |
 |---|---|---|
-| `--engines LIST` | the two paid engines plus every local engine switched on (`gptossloop` by default) | Comma-separated allowlist of engine ids (`claudeloop`, `codexloop`, `gptossloop`, `qwenloop`, `claudeloop-local`) for engine-driven jobs. An unknown id prints `Invalid engine: ...` and exits 2; a retired one (cursorloop, agyloop) is refused the same way, the message naming ADR-0078. A local engine joins the pool only while its switch is on (see below): `gptossloop` unless switched off, `qwenloop` and `claudeloop-local` only when switched on. A list that matches none of the worker's engines — `--engines qwenloop` with its switch off, say — is refused at startup with `--engines <list> matches none of this worker's engines (...)` and exits 2, rather than starting a worker with no engine that would defer every engine-driven job forever. |
+| `--engines LIST` | the two paid engines plus every local engine switched on (none by default, ADR-0107) | Comma-separated allowlist of engine ids (`claudeloop`, `codexloop`, `gptossloop`, `qwenloop`, `claudeloop-local`) for engine-driven jobs. An unknown id prints `Invalid engine: ...` and exits 2; a retired one (cursorloop, agyloop) is refused the same way, the message naming ADR-0078. A local engine joins the pool only while its switch is on (see below): `gptossloop`, `qwenloop` and `claudeloop-local` only when switched on. A list that matches none of the worker's engines — `--engines qwenloop` with its switch off, say — is refused at startup with `--engines <list> matches none of this worker's engines (...)` and exits 2, rather than starting a worker with no engine that would defer every engine-driven job forever. |
 | `--parallelism N` / `-j N` | `1` | Concurrent job loops, 1–16. The effective count is clamped to twice the number of allowed engines and to the CPU count, and is never below 1. |
 | `--once` | off | Process one job and exit (`processed one job` or `no ready job`), instead of running forever. |
-| `--provider {scripted,claudeloop,gptossloop}` | `gptossloop` | DESIGN and decomposition providers. `gptossloop` uses the sovereign local DESIGN and decomposition providers on Ollama (`GptossloopDesignProvider`, `GptossloopWorkPlanProducer`; reads `$VIBEY_EVIDENCE_DIR`), recorded in the ledger as `gptossloop`. `claudeloop` uses a live session for both DESIGN and decomposition, capped by `--max-turns` / `--max-dollars`. `scripted` is fully offline. `qwenloop` is still accepted and read as `gptossloop`, with a notice on stderr (ADR-0064). Any other value exits 2. |
+| `--provider {scripted,claudeloop,gptossloop}` | `claudeloop` | DESIGN and decomposition providers. `claudeloop` is the default (ADR-0107). `gptossloop` uses the sovereign local DESIGN and decomposition providers on Ollama (`GptossloopDesignProvider`, `GptossloopWorkPlanProducer`; reads `$VIBEY_EVIDENCE_DIR`), recorded in the ledger as `gptossloop`. `claudeloop` uses a live session for both DESIGN and decomposition, capped by `--max-turns` / `--max-dollars`. `scripted` is fully offline. `qwenloop` is still accepted and read as `gptossloop`, with a notice on stderr (ADR-0064). Any other value exits 2. |
 | `--max-turns N` | `25` | Turn cap per claudeloop DESIGN or decomposition session (min 1). |
 | `--max-dollars F` | `2.0` | Dollar cap per claudeloop DESIGN or decomposition session (0.01–10). |
 | `--ollama-model NAME` | `$VIBEY_OLLAMA_MODEL`, else `$VIBEY_SOVEREIGN_MODEL`, else `heretic` (`hf.co/mradermacher/gpt-oss-20b-heretic-v2-GGUF:MXFP4_MOE`) | Local model for `--provider gptossloop`, and the model the worker hands gptossloop (below); accepts `heretic`, `stock` (`gpt-oss:20b`), or any Ollama tag (ADR-0099). Ignored by the other providers. |
@@ -2920,10 +2917,9 @@ you run by hand with a shorter age can still remove a running session's snapshot
 (`worker started: all projects ...` with `--all-projects`, which preflights each
 project when it is first served and prints `serving project=<name> (<id>)` then).
 
-Local engines (ADR-0015, ADR-0038, ADR-0064): the worker runs `gptossloop`
-unless `VIBEY_FEATURE_GPTOSSLOOP` is set to a value that is not truthy, and
-`qwenloop` or `claudeloop-local` only when `VIBEY_FEATURE_QWENLOOP` or
-`VIBEY_FEATURE_CLAUDELOOP_LOCAL` is truthy. Unlike `doctor`, the worker does not
+Local engines (ADR-0015, ADR-0038, ADR-0064, ADR-0107): the worker runs
+`gptossloop`, `qwenloop` or `claudeloop-local` only when `VIBEY_FEATURE_GPTOSSLOOP`,
+`VIBEY_FEATURE_QWENLOOP` or `VIBEY_FEATURE_CLAUDELOOP_LOCAL` is truthy. Unlike `doctor`, the worker does not
 read `[features]` from `vibey.toml`; it falls back to a `features` table in the
 project's stored config, which no creation path writes today, and then to each
 engine's default. In practice the environment variables are the only switches
@@ -2999,7 +2995,7 @@ runners' own documentation under `src/vibey_runners/`. The subcommands below are
 |---|---|---|
 | `claudeloop` | The Claude Code session runner (paid; also runs as `claudeloop-local` on a local backend profile). Its `-v` is its verbose flag, unlike `vibey`'s. | `run`, `resume`, `stop`, `prompt`, `permission-mode`, `cwd`, `slash`, `tool`, `attach`, `unattach`, `folder`, `skill`, `plugin`, `connector`, `github`, `memory`, `artifact`, `chat`, `response`, `research`, `web-search`, `voice`, `speak`, `logs`, `status`, `snapshot`, `runs`, `savepoints`, `unwind`, `reset`, `watch`, `sessions`, `doctor`, `api` |
 | `codexloop` | The Codex session runner (paid). | `run`, `resume`, `threads`, `status`, `logs`, `runs`, `prompt`, `stop`, `wind-down`, `capacity`, `doctor`, `watch`, `savepoints`, `unwind`, `reset`, `snapshot`, `model`, `effort`, `approval`, `sandbox`, `cwd`, `api` |
-| `gptossloop` | The local runner on GPT-OSS 20B, the sovereign default engine (ADR-0064). | `run`, `doctor`, `whoami`, `usage`, `stop`, `wind-down`, `prompt`, `resume`, `status`, `logs`, `watch`, `snapshot`, `reset`, `runs`, `sessions`, `threads`, `agents`, `savepoints`, `unwind`, `capacity`, `models`, `effort`, `preset`, `permission-mode`, `approval`, `sandbox`, `cwd`, `slash`, `hooks`, `config`, `attach`, `unattach`, `folder`, `skill`, `plugin`, `connector`, `memory`, `artifact`, `github`, `research`, `web-search`, `chat`, `response`, `voice`, `speak`, `cloud`, `api`, `model`, `server`, `tool` |
+| `gptossloop` | The local runner on GPT-OSS 20B, the sovereign failover engine; off in vibey unless switched on (ADR-0064, ADR-0107). | `run`, `doctor`, `whoami`, `usage`, `stop`, `wind-down`, `prompt`, `resume`, `status`, `logs`, `watch`, `snapshot`, `reset`, `runs`, `sessions`, `threads`, `agents`, `savepoints`, `unwind`, `capacity`, `models`, `effort`, `preset`, `permission-mode`, `approval`, `sandbox`, `cwd`, `slash`, `hooks`, `config`, `attach`, `unattach`, `folder`, `skill`, `plugin`, `connector`, `memory`, `artifact`, `github`, `research`, `web-search`, `chat`, `response`, `voice`, `speak`, `cloud`, `api`, `model`, `server`, `tool` |
 | `qwenloop` | The same runner on a Qwen model (`qwen3:14b` unless its configuration names another); off in vibey unless switched on. | the same as `gptossloop`; `server` holds `status`, `start`, `turn-worker`, `benchmark` and `stop` ([shared-turn worker](#qwenloop-shared-turn-worker)) |
 | `vibey-gh` | The repository tooling: hooks, provenance, the merge train, promotion, releases, CI helpers and the governance corpus. 62 subcommands. | `check`, `install`, `setup`, `version`, `trailer`, `trailer-key`, `conventional-message`, `provenance-message`, `conventional-check`, `provenance-check`, `sabbath`, `merge-train`, `pr-automation`, `issue-automation`, `issue-triage`, `github-release`, `promote`, `flatten`, `realign`, `report-superseded`, `local-review`, `review-canary`, `review-outcomes`, `review-timings`, `doctor`, `tidy`, `local-authority`, `failover`, `forge-snapshot`, `forge-state`, `corpus-index`, `marketplace`, `push-scope`, `sovereign`, `heartbeat`, `runner`, `fit`, `slots`, `estimate`, `forecast`, `paper`, `paper-figures`, `book`, `local-triage`, `conversation`, `reconcile-branches`, `rulesets`, `ci-areas`, `ci-matrix`, `ci-nightly`, `pin-actions`, `skip-marker-check`, `advisory-check`, `changelog`, `branch-health`, `tracking-issue`, `approve-check`, `announce`, `api`, `mcp`, `sdk`, `webhook` ([vibey-gh CLI reference](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey_tools/gh/docs/cli.md)) |
 | `vibey-skills` | The skills marketplace that ships in the wheel, and skills retrieval. | `list`, `install`, `path`, `marketplace`, `index`, `search`, `packet`, `evaluate` |
@@ -3024,7 +3020,7 @@ covers the same variables from the `vibey.toml` side.
 | `VIBEY_MIGRATION_LOCK_TIMEOUT_SECONDS` | every command that opens the queue (`PostgresMigrator`) | `300`. How long a start waits for another process's migration lock before failing with `MigrationLockTimeout`, which names the process holding it. Seconds, fractions allowed; `0` waits for ever. A value that is not a number from `0` to `2147483.647` fails the start with `InvalidMigrationLockTimeout`. |
 | `VIBEY_STATE_PG_URL`, `VIBEY_STATE_KEY` and the other `VIBEY_STATE_*` | `state` only | The database the state sync reads and writes (default `VIBEY_PG_URL`), the state key, and where the sealed state lives; every one in [State sync](configuration.md#state-sync). |
 | `VIBEY_EVIDENCE_DIR` | `work --provider gptossloop`, `worker --provider gptossloop` | Directory of reading material for the gptossloop DESIGN provider's research stage. Unset means research refuses and DESIGN stops there. |
-| `VIBEY_FEATURE_GPTOSSLOOP` | `doctor`, `worker`, `loops` | `1`, `true`, `yes`, or `on` (case-insensitive) enables gptossloop; any other set value, `0` included, disables it. When set it overrides config. When unset, `doctor` and `loops` fall back to `[features] gptossloop` in `./vibey.toml` and `worker` to the project's stored config; with neither, gptossloop is on (ADR-0064). |
+| `VIBEY_FEATURE_GPTOSSLOOP` | `doctor`, `worker`, `loops` | `1`, `true`, `yes`, or `on` (case-insensitive) enables gptossloop; any other set value, `0` included, disables it. When set it overrides config. When unset, `doctor` and `loops` fall back to `[features] gptossloop` in `./vibey.toml` and `worker` to the project's stored config; with neither, gptossloop is off (ADR-0107). |
 | `VIBEY_OLLAMA_URL` | `work` and `worker` with `--provider gptossloop`; `doctor --sovereign-fit`; `loops`; `install --model`; the worker's local engines | The Ollama server, default `http://127.0.0.1:11434`. Only an `http(s)` URL with a host is accepted. |
 | `VIBEY_OLLAMA_MODEL` | as `VIBEY_OLLAMA_URL` | The local model tag (or variant key `heretic` / `stock`); `--ollama-model` beats it, and it beats `VIBEY_SOVEREIGN_MODEL` (ADR-0099). |
 | `VIBEY_SOVEREIGN_MODEL` | as `VIBEY_OLLAMA_URL` | Sovereign model variant key: `heretic` (default, `hf.co/mradermacher/gpt-oss-20b-heretic-v2-GGUF:MXFP4_MOE`) or `stock` (`gpt-oss:20b`). Beaten by `--ollama-model` and `VIBEY_OLLAMA_MODEL`; an unknown value raises an error naming the valid keys (ADR-0099). |
@@ -3065,7 +3061,7 @@ Read by [`vibey -w`](#running-a-command-on-the-workflows) and by the hub's
 
 | Variable | Read by | Default and effect |
 |---|---|---|
-| `VIBEY_FEATURE_GPTOSSLOOP` | `doctor`, `worker`, `loops`, and every command that loads `./vibey.toml` whole | On when unset. `1`, `true`, `yes`, or `on` (case-insensitive) enables gptossloop; any other set value, `0` included, disables it for `doctor`, `worker` and `loops`. When set it overrides config. When unset, `doctor` and `loops` fall back to `[features] gptossloop` in `./vibey.toml` and `worker` to the project's stored config; with neither, gptossloop is on (ADR-0064). Where `./vibey.toml` is loaded whole (the start of every command that opens the queue), a value other than `1`, `0`, `true`, `false`, `yes`, `no`, `on` or `off` is refused: the file and the environment's surface settings are then skipped, each with a warning, so the operational surfaces stay in memory (the bus and the queue reaper still read their own settings, `bootstrap.build_app`). |
+| `VIBEY_FEATURE_GPTOSSLOOP` | `doctor`, `worker`, `loops`, and every command that loads `./vibey.toml` whole | Off when unset (ADR-0107). `1`, `true`, `yes`, or `on` (case-insensitive) enables gptossloop; any other set value, `0` included, disables it for `doctor`, `worker` and `loops`. When set it overrides config. When unset, `doctor` and `loops` fall back to `[features] gptossloop` in `./vibey.toml` and `worker` to the project's stored config; with neither, gptossloop is off (ADR-0107). Where `./vibey.toml` is loaded whole (the start of every command that opens the queue), a value other than `1`, `0`, `true`, `false`, `yes`, `no`, `on` or `off` is refused: the file and the environment's surface settings are then skipped, each with a warning, so the operational surfaces stay in memory (the bus and the queue reaper still read their own settings, `bootstrap.build_app`). |
 | `VIBEY_FEATURE_QWENLOOP` | as `VIBEY_FEATURE_GPTOSSLOOP` | Off when unset. The same values switch on qwenloop, the runner on a Qwen model. When unset, `doctor` and `loops` fall back to `[features] qwenloop` in `./vibey.toml` and `worker` to the project's stored config; with neither, qwenloop is off. When on, `doctor` and `worker` print `note: qwenloop is switched on, and since ADR-0064 it runs a Qwen model ...`. |
 | `VIBEY_FEATURE_CLAUDELOOP_LOCAL` | as `VIBEY_FEATURE_GPTOSSLOOP` | Off when unset. The same values switch on `claudeloop-local`, the claudeloop binary on a local backend profile; the fallback is `[features] claudeloop_local`. |
 | `VIBEY_CLAUDELOOP_LOCAL_PROFILE` | `worker`, `doctor`, `loops` (`LocalEngineSettings`) | Unset: `[engines.claudeloop_local] profile`, whose default is `local`. The backend profile claudeloop-local runs with ([`[engines.claudeloop_local]`](configuration.md#enginesclaudeloop_local)). |
@@ -3096,7 +3092,7 @@ Read by [`vibey -w`](#running-a-command-on-the-workflows) and by the hub's
 
 | Variable | Read by | Default and effect |
 |---|---|---|
-| `VIBEY_EVIDENCE_DIR` | `work --provider gptossloop`, `worker --provider gptossloop` (the default) | Unset. A directory of reading material for the gptossloop DESIGN provider's research stage ([ADR-0027](../architecture/decisions/0027-sovereign-design-provider.md)). With it unset and no search backend answering, research has no evidence, and what happens is `VIBEY_DESIGN_RESEARCH_ON_UNAVAILABLE` (below). |
+| `VIBEY_EVIDENCE_DIR` | `work --provider gptossloop`, `worker --provider gptossloop` | Unset. A directory of reading material for the gptossloop DESIGN provider's research stage ([ADR-0027](../architecture/decisions/0027-sovereign-design-provider.md)). With it unset and no search backend answering, research has no evidence, and what happens is `VIBEY_DESIGN_RESEARCH_ON_UNAVAILABLE` (below). |
 | `VIBEY_DESIGN_RESEARCH_ON_UNAVAILABLE` | every command that opens the queue (`build_app`, through the environment overlay) | Unset: [`[design.research] on_unavailable`](configuration.md#designresearch), default `gate`. `gate` parks a `research_evidence` gate for a person; `record_gap` records the topic as not researched and goes on. Any other value fails the start. `worker --auto-record-research-gaps` and `--autonomous` set it to `record_gap` for that worker. |
 
 ### Web search
