@@ -753,18 +753,15 @@ def _required_checks() -> dict[str, list[str]]:
     }
 
 
-def test_the_two_vscode_jobs_carry_the_required_names_byte_for_byte() -> None:
-    jobs = _jobs()
-    assert "vscode-extension" not in jobs, "the matrix job is replaced by two plain jobs"
-    for job, name in VSCODE_NAMES.items():
-        assert jobs[job]["name"] == name
-        assert "strategy" not in jobs[job], "a skipped matrix job reports its unexpanded name"
-        assert "${{" not in jobs[job]["name"]
-    # They are no longer required (ADR-0108): the extension is retired, and a required check
-    # no job produces would block every merge.
-    for ruleset, names in _required_checks().items():
-        for name in VSCODE_NAMES.values():
-            assert name not in names, f"{ruleset} still requires the retired {name!r}"
+def test_the_retired_vscode_extension_jobs_are_gone_and_no_longer_required() -> None:
+    """The extension is retired (ADR-0108): no job builds it, and a required check that no job
+    produces would block every merge."""
+    retired = ("VS Code extension (ubuntu-latest)", "VS Code extension (macos-latest)")
+    names = [str(job.get("name", "")) for job in _jobs().values()]
+    assert not [name for name in names if name.startswith("VS Code extension")]
+    for ruleset, required in _required_checks().items():
+        for name in retired:
+            assert name not in required, f"{ruleset} still requires the retired {name!r}"
 
 
 def test_the_required_names_that_ci_produces_are_plain_job_names() -> None:
