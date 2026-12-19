@@ -6,24 +6,33 @@ failed to parse it once, and never came back to it. This reads only the bytes ap
 since the last call and returns a line only once its newline has arrived.
 """
 
+from collections.abc import Callable
 from pathlib import Path
+from typing import BinaryIO
 
 
 class EventsTail:
-    """Complete lines of a growing file, each returned exactly once."""
+    """Complete lines of a growing file, each returned exactly once.
 
-    def __init__(self, path: Path) -> None:
+    `opener` is how the file is opened, for a caller that must not follow a link the writer
+    could have planted (`ContainedFiles.open_read`); it returns None while the file is absent."""
+
+    def __init__(self, path: Path, opener: Callable[[], BinaryIO | None] | None = None) -> None:
         self._path = path
+        self._opener = opener
         self._offset = 0
         self._pending = b""
 
     def read_new(self) -> list[str]:
         try:
-            with self._path.open("rb") as handle:
-                handle.seek(self._offset)
-                chunk = handle.read()
+            handle = self._opener() if self._opener is not None else self._path.open("rb")
         except FileNotFoundError:
             return []
+        if handle is None:
+            return []
+        with handle:
+            handle.seek(self._offset)
+            chunk = handle.read()
         self._offset += len(chunk)
         *complete, self._pending = (self._pending + chunk).split(b"\n")
         return [line.decode("utf-8", errors="replace") for line in complete]

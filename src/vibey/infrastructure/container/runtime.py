@@ -20,11 +20,12 @@ class OciContainerExecutor:
         runtime_binary: str | None = None,
         runner: Callable[[list[str]], Awaitable[tuple[int, str, str]]] | None = None,
     ) -> None:
-        self._runtime_binary = runtime_binary or self._detect_runtime()
+        self._runtime_binary = runtime_binary or self.detect_runtime()
         self._runner = runner
 
     @staticmethod
-    def _detect_runtime() -> str:
+    def detect_runtime() -> str:
+        """`docker` if it is on PATH, else `podman`, else `docker` (so the error names it)."""
         for candidate in ("docker", "podman"):
             if shutil.which(candidate) is not None:
                 return candidate
