@@ -354,7 +354,7 @@ checks that both rendered copies of vibey-gh's managed automation — vibey-gh's
 own and the repository root's — have no drift. `docs` builds the site with
 `properdocs build --strict`, and `ci-result` ("CI result") fails unless every job
 succeeded or was skipped. The develop ruleset requires `gates`, `Lint and static gates`,
-`No-loss property suite (10,000 examples)`, both `VS Code extension` jobs, `No skip markers`
+`No-loss property suite (10,000 examples)`, `No skip markers`
 and `CI result` (`.vibey-gh.toml [rulesets.integration]`). Which of these run is decided by the
 `plan` job (`vibey-gh ci-areas` over `.github/ci-areas.toml`): a pull request into
 develop runs only the jobs its diff can affect, on a small matrix; anything aimed at

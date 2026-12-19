@@ -336,8 +336,7 @@ feature/*    ← your work
    what is ready: not a draft, no conflicts, checks green, and nobody has asked for changes.
    The develop ruleset (`.vibey-gh.toml [rulesets.integration]`) requires one approval, the
    code owner's approval for a [protected path](#protected-tests), and these checks:
-   `gates`, `Lint and static gates`, `No-loss property suite (10,000 examples)`,
-   `VS Code extension (ubuntu-latest)`, `VS Code extension (macos-latest)`, `No skip markers`
+   `gates`, `Lint and static gates`, `No-loss property suite (10,000 examples)`, `No skip markers`
    and `CI result`. The train also waits for the `PR evaluate / gate` and `PR review / gate`
    checks (pr-evaluate.yml, pr-review.yml). Merges are direct: the train merges one pull request at a time with
    `gh pr merge` (squash), there is no merge queue, and nobody can bypass the ruleset
