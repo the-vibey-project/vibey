@@ -2,14 +2,12 @@
 """One emitter per platform. Each turns the token set into the exact bytes a surface reads.
 
 Theme modes are the same everywhere: Light, Dark and System, System the default. The CSS
-follows `prefers-color-scheme` unless `data-theme` on the root says otherwise; the TypeScript
-module exports the mode type and a resolver; GTK maps the mode onto AdwStyleManager's
-colour scheme; the C header carries the mapping as an enum.
+follows `prefers-color-scheme` unless `data-theme` on the root says otherwise. (The TypeScript,
+GTK and C emitters went with the retired krypton clients, ADR-0108.)
 """
 
 from __future__ import annotations
 
-import json
 import re
 import urllib.parse
 from pathlib import Path
@@ -18,12 +16,12 @@ from typing import TYPE_CHECKING, Any
 if TYPE_CHECKING:
     # The checker sees these under the names the repository root resolves; at run time the script
     # directory is on `sys.path`, so the same files are imported as `interfaces.*` and `design.*`.
-    from scripts.design.tokens import THEMES, Colour
+    from scripts.design.tokens import Colour
     from scripts.interfaces.design_interface import EmitterInterface, Token, TokenSetInterface
 else:
     from interfaces.design_interface import EmitterInterface, Token, TokenSetInterface
 
-    from design.tokens import THEMES, Colour
+    from design.tokens import Colour
 
 SOURCE = "design/tokens/*.tokens.json"
 
@@ -223,236 +221,6 @@ class SharedStylesheet(EmitterInterface):
     def outputs_for(self, repo: Path) -> dict[Path, bytes]:
         data = self.text(repo).encode()
         return {Path(target): data for target in self._config["targets"]}
-
-
-class TypeScriptTokens(EmitterInterface):
-    """`design/dist/ts/tokens.ts`: typed, framework-free, for @vibey/core, React Native and webviews."""
-
-    PATH = Path("design/dist/ts/tokens.ts")
-
-    def __init__(self, tokens: TokenSetInterface) -> None:
-        self._t = tokens
-
-    def _tree(self, prefix: str, convert: Any) -> dict[str, Any]:
-        tree: dict[str, Any] = {}
-        for t in self._t.group(prefix):
-            node = tree
-            parts = t.path[len(prefix) + 1 :].split(".")
-            for part in parts[:-1]:
-                node = node.setdefault(part, {})
-            node[parts[-1]] = convert(t)
-        return tree
-
-    def outputs(self) -> dict[Path, bytes]:
-        def colour(t: Token) -> str:
-            return Colour.hex_of(t.value)
-
-        def plain(t: Token) -> Any:
-            v = t.value
-            if t.type in ("dimension", "duration"):
-                return v["value"]
-            if t.type == "color":
-                return Colour.hex_of(v)
-            if t.type == "shadow":
-                return [
-                    {
-                        k: (Colour.hex_of(s[k]) if k == "color" else s[k]["value"])
-                        for k in ("color", "offsetX", "offsetY", "blur", "spread")
-                    }
-                    for s in v
-                ]
-            if t.type == "typography":
-                return {k: (x["value"] if isinstance(x, dict) else x) for k, x in v.items()}
-            if t.type == "transition":
-                return {
-                    "duration": v["duration"]["value"],
-                    "delay": v["delay"]["value"],
-                    "easing": v["timingFunction"],
-                }
-            return v
-
-        themes = {theme: self._tree(f"theme.{theme}", colour) for theme in THEMES}
-        data = {
-            "palette": self._tree("color", colour),
-            "print": self._tree("print", colour),
-            "font": self._tree("font", plain),
-            "typography": self._tree("typography", plain),
-            "space": self._tree("space", plain),
-            "radius": self._tree("radius", plain),
-            "borderWidth": self._tree("border-width", plain),
-            "elevation": self._tree("elevation", plain),
-            "motion": self._tree("motion", plain),
-            "sound": {
-                t.path.removeprefix("sound."): {
-                    "maxMs": t.value["value"],
-                    "description": t.description,
-                }
-                for t in self._t.group("sound")
-            },
-        }
-        body = [
-            Header.line("//"),
-            "/** Colour, type, space, radius, elevation, motion and sound for every vibey client. Units: px and ms. */",
-            "",
-            "/** The three theme modes every GUI offers. `system` is the default and follows the OS live. */",
-            'export type ThemeMode = "light" | "dark" | "system";',
-            'export type ResolvedTheme = "light" | "dark";',
-            'export const THEME_MODES: readonly ThemeMode[] = ["light", "dark", "system"] as const;',
-            'export const DEFAULT_THEME_MODE: ThemeMode = "system";',
-            "",
-            "/** Resolve a mode against the OS preference (e.g. `matchMedia` or `Appearance.getColorScheme()`). */",
-            "export function resolveTheme(mode: ThemeMode, systemPrefersDark: boolean): ResolvedTheme {",
-            '  return mode === "system" ? (systemPrefersDark ? "dark" : "light") : mode;',
-            "}",
-            "",
-            f"export const themes = {json.dumps(themes, indent=2)} as const;",
-            "",
-            "export type ThemeColours = (typeof themes)[ResolvedTheme];",
-            "",
-            f"export const tokens = {json.dumps(data, indent=2, ensure_ascii=False)} as const;",
-            "",
-            "/** The colours for a mode, resolved. */",
-            "export function coloursFor(mode: ThemeMode, systemPrefersDark: boolean): ThemeColours {",
-            "  return themes[resolveTheme(mode, systemPrefersDark)];",
-            "}",
-            "",
-            "/** Motion for the platform's reduced-motion setting. */",
-            "export function motionFor(reduced: boolean) {",
-            "  return reduced ? tokens.motion.reduced : tokens.motion;",
-            "}",
-            "",
-        ]
-        return {self.PATH: "\n".join(body).encode()}
-
-
-class GtkCss(EmitterInterface):
-    """GTK 4 / libadwaita: named colours for light (`vibey.css`) and dark (`vibey-dark.css`).
-
-    libadwaita loads `style.css` and `style-dark.css` from the app's resources and switches
-    between them itself; the app maps vibey's ThemeMode onto AdwStyleManager:
-    light -> ADW_COLOR_SCHEME_FORCE_LIGHT, dark -> ADW_COLOR_SCHEME_FORCE_DARK,
-    system -> ADW_COLOR_SCHEME_DEFAULT (follows the desktop, live).
-    """
-
-    DIR = Path("design/dist/gtk")
-
-    def __init__(self, tokens: TokenSetInterface) -> None:
-        self._t = tokens
-
-    def _sheet(self, theme: str) -> str:
-        t = self._t.hex
-        lines = [
-            Header.block(),
-            f"/* vibey {theme} theme. {self.__doc__.splitlines()[2].strip() if self.__doc__ else ''} */",
-            "",
-            "/* libadwaita's own named colours, so every stock widget wears vibey. */",
-        ]
-        mapping = {
-            "accent_bg_color": "accent.default",
-            "accent_fg_color": "text.on-accent",
-            "accent_color": "text.link",
-            "window_bg_color": "bg.canvas",
-            "window_fg_color": "text.primary",
-            "view_bg_color": "bg.surface",
-            "view_fg_color": "text.primary",
-            "headerbar_bg_color": "bg.surface",
-            "headerbar_fg_color": "text.primary",
-            "card_bg_color": "bg.raised",
-            "card_fg_color": "text.primary",
-            "popover_bg_color": "bg.overlay",
-            "popover_fg_color": "text.primary",
-            "dialog_bg_color": "bg.overlay",
-            "dialog_fg_color": "text.primary",
-            "sidebar_bg_color": "bg.surface",
-            "sidebar_fg_color": "text.primary",
-            "success_color": "status.success",
-            "warning_color": "status.warning",
-            "error_color": "status.danger",
-            "destructive_color": "status.danger",
-        }
-        lines += [
-            f"@define-color {name} {t(f'theme.{theme}.{path}')};" for name, path in mapping.items()
-        ]
-        lines += ["", "/* Every vibey semantic colour, as vibey_<group>_<name>. */"]
-        for token in self._t.group(f"theme.{theme}"):
-            name = "vibey_" + token.path.split(".", 2)[2].replace(".", "_").replace("-", "_")
-            lines.append(f"@define-color {name} {CssValue.colour(Colour.hex_of(token.value))};")
-        lines += [
-            "",
-            "window, .vibey { font-family: " + CssValue.of(self._t.get("font.family.ui")) + "; }",
-            ".vibey-mono, .monospace { font-family: "
-            + CssValue.of(self._t.get("font.family.mono"))
-            + "; }",
-            ".vibey-ultra { color: @vibey_status_ultra; }",
-            "",
-        ]
-        return "\n".join(lines)
-
-    def outputs(self) -> dict[Path, bytes]:
-        return {
-            self.DIR / "vibey.css": self._sheet("light").encode(),
-            self.DIR / "vibey-dark.css": self._sheet("dark").encode(),
-        }
-
-
-class CHeader(EmitterInterface):
-    """`design/dist/c/vibey_tokens.h`: C17 constants for libvibeydesktop."""
-
-    PATH = Path("design/dist/c/vibey_tokens.h")
-
-    def __init__(self, tokens: TokenSetInterface) -> None:
-        self._t = tokens
-
-    @staticmethod
-    def _macro(path: str) -> str:
-        parts = path.split(".")
-        if parts[0] == "theme":
-            parts = [parts[1], *parts[2:]]
-        return "VIBEY_" + "_".join(parts).replace("-", "_").upper()
-
-    def outputs(self) -> dict[Path, bytes]:
-        lines = [
-            Header.block(),
-            "#ifndef VIBEY_TOKENS_H",
-            "#define VIBEY_TOKENS_H",
-            "",
-            "/* Colours are 0xRRGGBBAA; *_HEX is the CSS/GTK string. Dimensions are px, durations ms. */",
-            "",
-            "/* The three theme modes. Map onto AdwStyleManager's AdwColorScheme:",
-            " * LIGHT -> ADW_COLOR_SCHEME_FORCE_LIGHT, DARK -> ADW_COLOR_SCHEME_FORCE_DARK,",
-            " * SYSTEM -> ADW_COLOR_SCHEME_DEFAULT (the default; follows the desktop live). */",
-            "typedef enum {",
-            "    VIBEY_THEME_MODE_SYSTEM = 0,",
-            "    VIBEY_THEME_MODE_LIGHT = 1,",
-            "    VIBEY_THEME_MODE_DARK = 2",
-            "} VibeyThemeMode;",
-            "",
-            "#define VIBEY_THEME_MODE_DEFAULT VIBEY_THEME_MODE_SYSTEM",
-            "",
-        ]
-        for token in self._t.tokens():
-            if token.path.startswith(("print.", "color.")):
-                continue
-            name = self._macro(token.path)
-            v = token.value
-            if token.type == "color":
-                hx = Colour.hex_of(v)
-                rgba = hx[1:] + ("" if len(hx) == 9 else "ff")
-                lines.append(f"#define {name} 0x{rgba.upper()}u")
-                lines.append(f'#define {name}_HEX "{hx}"')
-            elif token.type in ("dimension", "duration"):
-                lines.append(f"#define {name} {_n(v['value'])}")
-            elif token.type == "cubicBezier":
-                lines.append(
-                    f"#define {name} {{ {', '.join(_n(x) + ('' if '.' in _n(x) else '.0') for x in v)} }}"
-                )
-            elif token.type in ("fontWeight", "number"):
-                lines.append(f"#define {name} {_n(v)}")
-            elif token.type == "fontFamily":
-                names = v if isinstance(v, list) else [v]
-                lines.append(f'#define {name} "{", ".join(names)}"')
-        lines += ["", "#endif /* VIBEY_TOKENS_H */", ""]
-        return {self.PATH: "\n".join(lines).encode()}
 
 
 class PaperPalette(EmitterInterface):

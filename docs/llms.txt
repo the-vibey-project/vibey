@@ -14,11 +14,10 @@ This index is generated from the documentation's navigation by `scripts/llms_txt
 
 ## Guides
 
-- [Install, copy, reinstall, uninstall](https://the-vibey-project.github.io/vibey/main/guides/install/): Install vibey with one command on macOS or Linux, set up what it needs by hand if you prefer, add any krypton app, read what vibey doctor reports, and reinstall, copy or remove it.
-- [Downloads](https://the-vibey-project.github.io/vibey/main/guides/downloads/): The ready-built files attached to every vibey release, for each krypton app and platform, how to check a download, what is signed, and how to install each.
-- [Visual tour & screenshots](https://the-vibey-project.github.io/vibey/main/guides/gallery/): Pictures of the krypton apps for phone, web and desktop, with a plain note on which are design mockups and what each real screen does today.
+- [Install, copy, reinstall, uninstall](https://the-vibey-project.github.io/vibey/main/guides/install/): Install vibey with one command on macOS or Linux, set up what it needs by hand if you prefer, read what vibey doctor reports, and reinstall, copy or remove it, including an earlier krypton install.
+- [Downloads](https://the-vibey-project.github.io/vibey/main/guides/downloads/): The ready-built files attached to every vibey release (the Python wheel and source distribution), how to check a download, what is signed, and how to install it.
 - [Drive vibey from Zed (ACP)](https://the-vibey-project.github.io/vibey/main/guides/acp/): Connect the Zed editor to vibey over the Agent Client Protocol, see what the first session sets up on your computer, and fix it when it does not appear.
-- [Drive a project from anywhere](https://the-vibey-project.github.io/vibey/main/guides/drive-a-project/): Start a vibey project, answer its questions, give it files, pause, resume and unwind it, from a terminal, a chat LLM, the desktop app or Zed.
+- [Drive a project from anywhere](https://the-vibey-project.github.io/vibey/main/guides/drive-a-project/): Start a vibey project, answer its questions, give it files, pause, resume and unwind it, from a terminal, a chat LLM or Zed.
 - [Let another LLM drive vibey](https://the-vibey-project.github.io/vibey/main/guides/drive-from-an-llm/): Make Claude Code, Codex, Cursor, VS Code, Claude Desktop, Gemini CLI or Zed the main driver of vibey, see exactly what it may and may not do, and fix it when the tools do not appear.
 - [Kubernetes](https://the-vibey-project.github.io/vibey/main/guides/kubernetes/): Install vibey's worker on Kubernetes with the Helm chart, decide whether to bring the eighteen sovereign surfaces along, create a project, and autoscale on claimable work with KEDA.
 - [Greeter live demo](https://the-vibey-project.github.io/vibey/main/guides/greeter-live-demo/): Drive one small project, a command-line greeter, through DESIGN, BUILD, REVIEW and a local finish on real engines, and force one engine to hand its work to another without losing anything.

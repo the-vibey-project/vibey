@@ -42,8 +42,8 @@ Produce a succession checklist, each line verified against the repository:
 3. Secrets, by name only — list every `secrets.NAME` the workflows use
    (`grep -ohE 'secrets\.[A-Z0-9_]+' .github/workflows/*.yml | sort -u`) and, for each, what
    it unlocks and which workflow fails or skips without it. AUTOMERGE_TOKEN carries the
-   automation's identity; the Apple and Expo secrets sign the macOS and iOS builds;
-   OVSX_PAT publishes the editor extension.
+   automation's identity; the Apple, Expo and OVSX_PAT secrets belonged to the retired krypton
+   client builds and the editor extension (ADR-0108), and no workflow reads them any more.
 4. Publishing: PyPI and TestPyPI use trusted publishing (environments `pypi` and
    `testpypi` in .github/workflows/vibey-engine.yml) — the new steward must be an owner of
    vibey-engine on both indexes (and of the retired krypton-app, until it is yanked).
