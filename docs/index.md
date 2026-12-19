@@ -15,6 +15,8 @@ paid ones only if you allow them, stops only for the decisions that are yours, a
 step to a ledger in PostgreSQL that can only be added to, so a crashed or out-of-credit agent's
 work is picked up again rather than lost.
 
+**Start in one sentence.** Install vibey, run `vibey connect`, and tell the chat or editor agent you already use: "use vibey to build me a mobile app for ordering pizza online". vibey asks its design questions in that chat, builds on its own, and brings the result back for your review. [Say it in one sentence](guides/say-it-in-one-sentence.md) shows each step.
+
 **Who it is for**, in this order ([ADR-0087](architecture/decisions/0087-the-six-audiences-in-order.md)): FOSS developers who already use
 Claude Code, Codex or a local model, want finished, reviewed work rather than one session at a
 time, and may build vibey with us; freelancers and freelance clients, who need fixed-scope delivery
@@ -96,7 +98,7 @@ the work, and only interrupting you when a decision is truly yours.
 <!-- standard-block:llm-driver:end -->
 
 Each of those, step by step and with what to do when a step fails:
-[the install guide](guides/install.md), and
+[say it in one sentence](guides/say-it-in-one-sentence.md), [the install guide](guides/install.md), and
 [drive vibey from another LLM](guides/drive-from-an-llm.md).
 
 > It was raining, and Daniel came in shaking his umbrella and holding a question.
@@ -578,6 +580,7 @@ welcome on [Discord](https://discord.gg/Qvu8aYnVS) and in
 | Document | What's in it |
 |---|---|
 | [Install guide](guides/install.md) | Install, reinstall, copy the codebase and remove an earlier krypton install, platform by platform |
+| [Say it in one sentence](guides/say-it-in-one-sentence.md) | Install vibey, run `vibey connect`, and tell your chat or editor agent "use vibey to build me ...": what happens next, and how to check or stop it |
 | [Drive vibey from another LLM](guides/drive-from-an-llm.md) | Claude Code and the other MCP and ACP clients as vibey's driver: setup, the tools, and what they are refused |
 | [Architecture map](project.mmd) | Comprehensive Mermaid diagram: every layer, the six phases, the ledger/handoff data flow, the security boundary, and the release channels |
 | [Research paper](https://the-vibey-project.github.io/vibey/main/paper/) · [PDF](https://the-vibey-project.github.io/vibey/main/paper.pdf) | *Ledger-Mediated Orchestration: Vendor-Independent Autonomous Software Delivery over a Pool of Coding Agents* — the ledger invariant and what the database enforces, the no-loss handoff gate, the capacity taxonomy, the exact-head release calculus with its production counterexample, and a single-slot saturation curve measured on one machine, with what the records do not show: the family's one paper |

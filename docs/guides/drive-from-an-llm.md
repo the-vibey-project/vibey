@@ -35,6 +35,9 @@ description: Make Claude Code, Codex, Cursor, VS Code, Claude Desktop, Gemini CL
 **Until the next release:** the published 0.4.0 installs vibey without its hub, so run `uv tool install --reinstall 'vibey-engine[hub]'` once first; the release that follows pull request #1978 does this for you.
 <!-- remove-after-release:end -->
 
+**Shortest path:** [Say it in one sentence](say-it-in-one-sentence.md) takes you from the
+install to "use vibey to build me ..." in four steps. This page is the MCP deep-dive behind it.
+
 This page is for anyone who already talks to a coding assistant and wants that assistant to run
 vibey for them: start projects, answer the questions vibey asks, pause and resume the work. vibey
 must already be installed ([Install](install.md)). Driving vibey from its own apps instead is on
@@ -222,7 +225,7 @@ client afterwards.
   Pick **vibey** there after connecting. Zed's settings file usually holds `//` comments, and
   vibey never rewrites a file that is not strict JSON: it prints the snippet to paste instead and
   exits 1. The first session sets the computer up. Everything is in
-  [Drive vibey from Zed (ACP)](acp.md).
+  [Drive vibey from your editor or chat (ACP and MCP)](acp.md).
 - **Any other ACP client:** `vibey connect` knows only Zed. Configure the client by hand to run
   `<absolute path to vibey> acp` over stdio (add `--no-bootstrap` to skip the first-session
   setup). Which other clients accept this has not been verified.
@@ -381,8 +384,9 @@ Before you let it answer anything, ask it to show you the gate and its proposed 
 
 ## Where next
 
-- [Drive vibey from Zed (ACP)](acp.md): the ACP route, where vibey is the agent and sets the
-  computer up on first contact.
+- [Drive vibey from your editor or chat (ACP and MCP)](acp.md): the one-line
+  `vibey connect --client <id>` command for each client, and the ACP route, where vibey is the
+  agent and sets the computer up on first contact.
 - [Drive a project from anywhere](drive-a-project.md): the same four actions from a terminal
   or the desktop app.
 - [CLI reference: `vibey connect`](../reference/cli.md#vibey-connect) and
