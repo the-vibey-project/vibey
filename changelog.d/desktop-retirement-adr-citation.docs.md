@@ -1,0 +1,1 @@
+The ADR citation on the retired OS desktop notification channel now names ADR-0108 (its 2026-12-19 amendment), not ADR-0101, in the notify service docstring, qwenloop help text and two test docstrings. No behaviour change.
