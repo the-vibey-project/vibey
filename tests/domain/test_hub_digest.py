@@ -243,3 +243,45 @@ def test_the_document_is_small_and_json_able_at_its_largest() -> None:
     encoded = json.dumps(document)
     assert len(encoded) < 16_000
     assert _sentences(document["text"]) <= 8
+
+
+def test_a_budget_gate_says_its_answer_covers_one_job_and_how_to_raise_the_project_cap() -> None:
+    document = HUB_DIGEST.compose(_project(), (), (), [_gate("budget_exhausted", options=())])
+    text = str(document["text"])
+    assert f"`vibey answer {GATE}`" in text
+    assert "covers the one parked job only" in text
+    assert "`vibey budget set --max-cycle-dollars <amount>`" in text
+    # The note rides inside the gate's own sentence: the digest stays short.
+    assert _sentences(text) <= 8
+
+
+def test_the_deployment_opt_in_names_both_answers_and_leaves_the_choice_to_the_person() -> None:
+    document = HUB_DIGEST.compose(
+        _project(), (), (), [_gate("choice", options=("local_only", "deploy"))]
+    )
+    text = str(document["text"])
+    assert f"`vibey answer {GATE}` followed by `--choice local_only`" in text
+    assert "`--choice deploy` to deploy; the choice is theirs" in text
+    assert "budget set" not in text
+
+
+def test_a_spend_gate_with_no_special_note_says_only_the_host_command() -> None:
+    document = HUB_DIGEST.compose(_project(), (), (), [_gate("deploy_interview", options=())])
+    text = str(document["text"])
+    assert text.endswith(f"with `vibey answer {GATE}`.")
+
+
+def test_design_with_no_open_question_names_the_host_step_that_ends_it() -> None:
+    document = HUB_DIGEST.compose(_project(phase="design"), (), (), ())
+    project_id = "11111111-1111-4111-8111-111111111111"
+    text = str(document["text"])
+    assert f"`vibey design accept {project_id} --no-visual`" in text
+    assert "no chat tool does that" in text
+    assert _sentences(text) <= 8
+
+
+def test_design_with_an_open_question_or_any_other_phase_says_nothing_of_accepting() -> None:
+    asking = HUB_DIGEST.compose(_project(phase="design"), (), (), [_gate()])
+    building = HUB_DIGEST.compose(_project(phase="build"), (), (), ())
+    assert "design accept" not in str(asking["text"])
+    assert "design accept" not in str(building["text"])

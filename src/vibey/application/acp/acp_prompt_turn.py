@@ -2,7 +2,7 @@
 """One ACP prompt turn over the hub chat (SP-ACP).
 
 The prompt's text goes to `POST /api/v1/chat/messages` exactly as an operator would type it in
-krypton, so the hub's own parser, scope check and tool catalogue decide what runs. The turn
+the hub chat, so the hub's own parser, scope check and tool catalogue decide what runs. The turn
 parses the text locally only to learn which tool that is, so the session's mode can refuse it
 before anything reaches the hub: the hub enforces the agent principal's scopes, but only this
 process knows the mode. The hub call is one tool call on the client's screen: `pending`, then

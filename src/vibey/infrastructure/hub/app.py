@@ -450,7 +450,7 @@ class HubAppFactory:
         app = FastAPI(
             title="vibey hub",
             version=HUB_API_VERSION,
-            summary="The one HTTP surface every krypton client reaches (ADR-0067).",
+            summary="The one HTTP surface `vibey mcp`, `vibey acp` and every other hub client reach (ADR-0067).",
             openapi_url=f"/api/v{HUB_API_VERSION}/openapi.json",
             docs_url=None,
             redoc_url=None,
@@ -497,7 +497,7 @@ class HubAppFactory:
 
         @app.get("/", include_in_schema=False)
         async def front_door() -> HTMLResponse:
-            # No data and no credential: what a browser reads when `krypton` opens the hub.
+            # No data and no credential: what a browser reads when it opens the hub.
             return HTMLResponse(
                 HUB_LANDING_PAGE.render(),
                 headers={"content-security-policy": HUB_LANDING_PAGE.content_security_policy()},

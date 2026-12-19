@@ -411,3 +411,18 @@ def test_add_input_is_a_run_scoped_post_with_the_text_in_the_body() -> None:
     assert call.body == {"text": "make it pink", "name": "brief"}
     tool = next(t for t in HOST_TOOLS if t.name == "vibey_add_input")
     assert tool.scope == HubScope.RUN and tool.read_only is False
+
+
+def test_the_instructions_and_tools_name_what_a_chat_cannot_finish_and_the_host_command() -> None:
+    """The four places the chat flow cannot finish alone (ADR-0108), said where the agent reads."""
+    assert "covers that one job only" in HOST_INSTRUCTIONS
+    assert "vibey budget set --max-cycle-dollars" in HOST_INSTRUCTIONS
+    assert "--choice local_only" in HOST_INSTRUCTIONS and "--choice deploy" in HOST_INSTRUCTIONS
+    assert "vibey design accept <project id> --no-visual" in HOST_INSTRUCTIONS
+    by_name = {tool.name: tool for tool in HOST_TOOL_CATALOG.all()}
+    start = by_name["vibey_start_project"].description
+    # No confirmation turn is promised: the start is reversible and DESIGN asks next.
+    assert "starts at once" in start and "no confirmation turn" in start
+    assert "vibey_abandon_project" in start
+    digest = by_name["vibey_digest"].description
+    assert "vibey budget set" in digest and "vibey design accept" in digest
