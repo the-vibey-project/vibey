@@ -108,6 +108,8 @@ def test_build_runs_the_suite_once_with_contexts_and_writes_the_map(
         "--cov", "--cov-branch", "--cov-context=test", "--cov-report=", "-x",
     ]  # fmt: skip
     assert env["COVERAGE_FILE"].endswith(".vibey/test-impact-build/coverage")
+    # coverage's sys.monitoring core records a shared line under the first test only
+    assert env["COVERAGE_CORE"] == "ctrace"
     loaded = ImpactMapStore().load(project / ".vibey" / "test-impact.json")
     assert loaded.sources == {"src/a.py": ("tests/test_a.py",)}
     assert loaded.commit == head(project) and not loaded.dirty
