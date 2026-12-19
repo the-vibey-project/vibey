@@ -95,7 +95,23 @@ def test_the_builtin_provider_takes_only_a_weight() -> None:
         ({"providers": {"p": {"url": "http://x", "token_env": "lower"}}}, "media.providers.p"),
         ({"providers": {"p": {"url": "https://x", "token_env": "HOME"}}}, "media.providers.p"),
         (
-            {"providers": {"p": {"url": "http://192.168.1.2", "token_env": "VIBEY_MEDIA_T"}}},
+            {"providers": {"p": {"url": "https://x", "token_env": "VIBEY_MEDIA_OTHER_TOKEN"}}},
+            "media.providers.p",
+        ),
+        (
+            {"providers": {"p": {"url": "https://u:pw@x", "token_env": "VIBEY_MEDIA_P_TOKEN"}}},
+            "media.providers.p",
+        ),
+        (
+            {
+                "providers": {
+                    "p": {"url": "http://127.0.0.1@evil.test", "token_env": "VIBEY_MEDIA_P_TOKEN"}
+                }
+            },
+            "media.providers.p",
+        ),
+        (
+            {"providers": {"p": {"url": "http://192.168.1.2", "token_env": "VIBEY_MEDIA_P_TOKEN"}}},
             "media.providers.p",
         ),
         ({"providers": {"p": {"url": "http://x", "region": 5}}}, "media.providers.p.region"),
@@ -154,5 +170,5 @@ def test_parse_config_validates_media() -> None:
     ],
 )
 def test_a_token_is_allowed_over_https_or_to_loopback(url: str) -> None:
-    config = _media(providers={"p": {"url": url, "token_env": "VIBEY_MEDIA_T"}})
-    assert config.providers["p"].token_env == "VIBEY_MEDIA_T"
+    config = _media(providers={"p": {"url": url, "token_env": "VIBEY_MEDIA_P_TOKEN"}})
+    assert config.providers["p"].token_env == "VIBEY_MEDIA_P_TOKEN"

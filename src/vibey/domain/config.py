@@ -11,6 +11,7 @@ import tomllib
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any, ClassVar
+from urllib.parse import urlsplit
 
 from vibey.domain.defect import DEFAULT_IDENTICAL_FAILURES, MIN_IDENTICAL_FAILURES
 from vibey.domain.design_default_scope import DEFAULT_SCOPE, DefaultScope
@@ -797,9 +798,14 @@ MEDIA_SECRET_VARIABLE_PREFIX = "VIBEY_MEDIA_"  # nosec B105 - a name prefix, not
 
 
 def _is_loopback_url(url: str) -> bool:
-    host = url.split("://", 1)[1].split("/", 1)[0].rsplit("@", 1)[-1]
-    host = host[1:].split("]", 1)[0] if host.startswith("[") else host.rsplit(":", 1)[0]
-    return host in ("localhost", "127.0.0.1", "::1")
+    parts = urlsplit(url)
+    return parts.scheme == "http" and parts.hostname in ("localhost", "127.0.0.1", "::1")
+
+
+def _media_token_variable(provider_id: str) -> str:
+    """The one environment variable a provider's token may come from: derived from its id,
+    so a provider cannot be pointed at another provider's secret."""
+    return f"{MEDIA_SECRET_VARIABLE_PREFIX}{provider_id.upper().replace('-', '_')}_TOKEN"
 
 
 @dataclass(frozen=True, slots=True)
@@ -934,13 +940,17 @@ class MediaConfig:
         if token_env is not None:
             if not isinstance(token_env, str) or not _ENV_NAME.fullmatch(token_env):
                 raise ConfigError(path, "'token_env' must be an environment variable name")
-            if not token_env.startswith(MEDIA_SECRET_VARIABLE_PREFIX):
+            expected = _media_token_variable(provider_id)
+            if token_env != expected:
                 # A repository file must not be able to name an arbitrary variable of the
-                # operator's environment and have it sent to a host it also names.
+                # operator's environment and have it sent to a host it also names: the
+                # operator opts in per provider by setting exactly this one.
+                raise ConfigError(path, f"'token_env' must be {expected!r} for this provider")
+            if urlsplit(url).username is not None or urlsplit(url).password is not None:
                 raise ConfigError(
-                    path, f"'token_env' must start with {MEDIA_SECRET_VARIABLE_PREFIX!r}"
+                    path, "'token_env' cannot be combined with credentials in the url"
                 )
-            if not (url.startswith("https://") or _is_loopback_url(url)):
+            if not (urlsplit(url).scheme == "https" or _is_loopback_url(url)):
                 raise ConfigError(
                     path, "'token_env' is only sent over https, or to a loopback address"
                 )

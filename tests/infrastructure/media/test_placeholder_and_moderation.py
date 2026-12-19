@@ -35,6 +35,7 @@ def _inspect(fmt: str, content: bytes, **kwargs: int) -> tuple[ModerationVerdict
         ("mp4", b"\x00\x00\x00\x18ftypisom"),
         ("webm", b"\x1a\x45\xdf\xa3" + b"0" * 10),
         ("PNG", PNG),
+        ("svg", b'<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg"></svg>'),
         ("svg", b'<svg xmlns="http://www.w3.org/2000/svg"></svg>'),
         (
             "svg",
@@ -77,6 +78,13 @@ def test_a_file_that_is_what_it_says_is_allowed(fmt: str, content: bytes) -> Non
         ("svg", b'<svg><rect style="fill:url(http://e.test/x)"/></svg>', "unsafe style"),
         ("svg", b'<svg><rect style="behavior:url(#x)"/></svg>', "unsafe style"),
         ("svg", b'<svg><rect fill="url(https://e.test/x)"/></svg>', "outside itself"),
+        ("svg", b'<?xml-stylesheet href="http://e.test/x.css"?><svg/>', "processing instruction"),
+        ("svg", b"<svg><!-- c --></svg>", "comment"),
+        ("svg", b"<svg><![CDATA[x]]></svg>", "CDATA"),
+        ("svg", b"<svg><style>.a{background:u\\72l(http://e.test)}</style></svg>", "stylesheet"),
+        ("svg", b"<svg><style>.a{b:url(http://e.test)}</style></svg>", "stylesheet"),
+        ("svg", b'<svg><a href="#x" title="java\tscript:x()"/></svg>', "script URL"),
+        ("svg", b'<svg><rect style="b:u\\72l(x)"/></svg>', "unsafe style"),
     ],
 )
 def test_a_file_that_is_not_is_blocked_with_a_reason(fmt: str, content: bytes, reason: str) -> None:

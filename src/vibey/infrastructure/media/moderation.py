@@ -34,6 +34,8 @@ _SIGNATURES: dict[str, tuple[tuple[int, bytes], ...]] = {
 _DANGEROUS_ELEMENTS = frozenset(
     {"script", "foreignobject", "iframe", "embed", "object", "audio", "video", "canvas", "handler"}
 )
+_PROCESSING = re.compile(rb"<\?(?!xml\s)|<!--|<!\[CDATA\[", re.IGNORECASE)
+_NOISE = re.compile(r"[\s\x00-\x1f\x7f]+")
 _DOCTYPE = re.compile(rb"<!\s*(doctype|entity|element|attlist)", re.IGNORECASE)
 _EXTERNAL_URL = re.compile(r"url\(\s*['\"]?\s*(?!#)", re.IGNORECASE)
 _BAD_STYLE = re.compile(r"@import|javascript:|expression\(|behavior:|-moz-binding", re.IGNORECASE)
@@ -70,6 +72,11 @@ class ArtifactInspector:
     def _svg(self, content: bytes) -> ModerationResult:
         if b"\x00" in content or _DOCTYPE.search(content):
             return self._blocked("the svg carries a doctype or entity declaration")
+        if _PROCESSING.search(content):
+            # The parser below drops processing instructions, comments and CDATA markers
+            # from the tree it hands back, a renderer may not: what is not in the tree is
+            # not checked, so none of it is accepted.
+            return self._blocked("the svg carries a processing instruction, comment or CDATA")
         try:
             # No DOCTYPE or ENTITY reaches the parser (rejected above), so nothing is
             # expanded and nothing is fetched.
@@ -82,19 +89,22 @@ class ArtifactInspector:
             tag = _local(element.tag)
             if tag in _DANGEROUS_ELEMENTS:
                 return self._blocked(f"the svg carries active content (<{tag}>)")
-            if tag == "style" and _BAD_STYLE.search(element.text or ""):
-                return self._blocked("the svg carries an unsafe stylesheet")
-            for name, value in element.attrib.items():
+            if tag == "style":
+                sheet = _NOISE.sub("", "".join(element.itertext()))
+                if "\\" in sheet or _BAD_STYLE.search(sheet) or _EXTERNAL_URL.search(sheet):
+                    return self._blocked("the svg carries an unsafe stylesheet")
+            for name, raw in element.attrib.items():
                 attribute = _local(name)
+                value = _NOISE.sub("", raw)
                 if attribute.startswith("on"):
                     return self._blocked(f"the svg carries an event handler ({attribute})")
                 if attribute == "href" and not value.strip().startswith("#"):
                     return self._blocked("the svg references something outside itself")
                 if attribute == "style" and (
-                    _BAD_STYLE.search(value) or _EXTERNAL_URL.search(value)
+                    "\\" in value or _BAD_STYLE.search(value) or _EXTERNAL_URL.search(value)
                 ):
                     return self._blocked("the svg carries an unsafe style")
-                if "javascript:" in value.lower().replace(" ", "").replace("\t", ""):
+                if "javascript:" in value.lower():
                     return self._blocked("the svg carries a script URL")
                 if _EXTERNAL_URL.search(value) and attribute in {
                     "fill",

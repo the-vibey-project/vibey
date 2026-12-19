@@ -1675,11 +1675,11 @@ reserved against the cycle cap before it is submitted.
 | `region`, `retention_policy`, `safety_policy` | strings | empty | Recorded with the asset as evidence. |
 | `long_running` | boolean | `true` | Whether an operation may outlive one request. |
 | `reference_input_limit` | integer | `0` | How many reference images it accepts. |
-| `token_env` | string | none | The name of an environment variable holding the bearer token. It must start with `VIBEY_MEDIA_` (a repository file cannot name any other variable of your environment), and is only sent over `https://` or to a loopback address. Read when a request is made; never stored, logged or written to the project. |
+| `token_env` | string | none | The name of an environment variable holding the bearer token. It must be exactly `VIBEY_MEDIA_<ID>_TOKEN` (the provider id upper-cased, `-` as `_`), so a repository file cannot name any other variable of your environment and you opt in per provider by setting that one; it is only sent over `https://` or to a loopback address, and a url carrying credentials is refused. Read when a request is made; never stored, logged or written to the project. |
 
 Moderation is the vibey side of the boundary: every artifact is checked for being non-empty,
 within the size ceiling, what its format says it is (magic bytes), and, for SVG, well-formed XML
-with no doctype or entity, no script, event handler, foreign object, or reference outside itself
+with no doctype, entity, processing instruction, comment or CDATA, no script, event handler, foreign object, or reference outside itself
 (checked on the parsed tree, not the raw bytes), whatever the provider claims. A blocked asset is recorded and never written to disk.
 A paid provider with no cap set parks the job on the `budget_exhausted` gate; a hosted or paid
 provider that is the only candidate and is not declared parks it on `media_provider_needed`.
