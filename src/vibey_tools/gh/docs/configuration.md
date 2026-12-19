@@ -76,6 +76,7 @@ exactly as before this existed.
 |---|---|---|
 | `base_url` | URL / empty | Endpoint override. Empty uses the Anthropic default. Must be `http(s)` and contain no whitespace. |
 | `auth_secret` | secret name / `ANTHROPIC_API_KEY` | The repository secret authorising those requests. A name only — never a token; this file is committed. |
+| `auth` | `"api_key"` or `"oauth"` / `"api_key"` | Which `claude-code-action` input carries `auth_secret`: `anthropic_api_key` (billed per token) or `claude_code_oauth_token` (a subscription token from `claude setup-token`). `"oauth"` cannot be combined with `base_url`. |
 
 ### Running the automation somewhere other than Anthropic
 
