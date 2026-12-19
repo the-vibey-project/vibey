@@ -97,9 +97,7 @@ _ONE_SCRIPT: Final[Mapping[str, str]] = {
 }
 """Scripts written together within one word, read as one: Japanese mixes all of these."""
 _OPT_IN: Final = frozenset(option.casefold() for option in DEPLOYMENT_OPT_IN_OPTIONS)
-_ON_THE_HOST: Final = (
-    "Answer it on the host (`vibey answer {gate_id}`) or in the desktop or mobile app."
-)
+_ON_THE_HOST: Final = "Answer it on the host by running `vibey answer {gate_id}` there."
 _KIND_SHAPE: Final = re.compile(r"[a-z][a-z0-9_]{0,63}")
 """What a gate kind looks like (`budget_exhausted`, `publish_interview`): only a kind of this
 shape is repeated back. Anything else could carry a line break, a bidi control or a sentence

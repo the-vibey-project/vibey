@@ -521,8 +521,8 @@ async def test_a_spend_gate_event_says_where_to_answer_it_once() -> None:
     notices = [t for t in channel.said if "may spend money" in t]
     assert notices == [
         f"The ledger reports a gate that may spend money ({SPEND_GATE}, budget_exhausted). If "
-        f"it is open, answer it on the host (`vibey answer {SPEND_GATE}`) or in the desktop or "
-        "mobile app; I cannot answer it from here."
+        f"it is open, answer it on the host by running `vibey answer {SPEND_GATE}` there; I cannot "
+        "answer it from here."
     ]
     # The prompter's record of gates is never touched: ledger data cannot mark a gate offered.
     assert session.offered_gates == set()
