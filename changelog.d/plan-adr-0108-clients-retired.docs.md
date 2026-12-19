@@ -1,0 +1,1 @@
+Correct the architecture and roadmap plan for the retirement of the krypton clients (ADR-0108): the Built list, the diagrams, the clients paragraph, the hub description and the ADR table no longer present them as shipped.
