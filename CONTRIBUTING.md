@@ -52,8 +52,8 @@ several hands before the van takes it. Each hand checks one thing.
 **Professor Feynman:** The first are on your own machine. `vibey-gh setup` installs hooks.
 When you commit, one checks that your subject reads like `docs: fix the CLI example`, and
 another stamps a `Made-With:` line on the message so the change says where it came from.
-When you push, the pre-push hook runs the whole gate suite: the tests, the type checks, the
-coverage floors.
+When you push, the pre-push hook runs the tests your change can affect, with coverage on the lines
+you changed, and the import and type checks. The whole-repository floors run in CI.
 
 **Daniel:** And after the push?
 
@@ -463,11 +463,34 @@ Which jobs run is decided by the `plan` job (`vibey-gh ci-areas` over
 affect, on a small matrix; anything aimed at `main`, and the nightly run
 every job on the full matrix.
 
+## The test tiers
+
+The earlier a step runs, the less it tests (`docs/plans/test-tiers.md`; ADR-0023, amended
+2026-12-19). The 100% branch floor does not move; where it is checked does.
+
+| Tier | When | Runs |
+|---|---|---|
+| T0 | `git commit` | ruff on the staged files, the commit-message check |
+| T1 | `git push` | `vibey-gh cover-changed --run-selection` (the tests the change can affect, branch coverage on the changed lines), `lint-imports`, `mypy --strict` where Python changed |
+| T2 | pull request into `develop` | the `gates` job: the selected tests and a diff-coverage gate; the full suite and the four floors for any doubt |
+| T3 | `develop` or `main` push, pull request into `main`, merge queue, nightly, dispatch | the full suite, the four 100% floors, bandit, pip-audit |
+
+- `VIBEY_PREPUSH_FULL=1 git push` forces the old full pre-push locally (the whole suite, the four
+  floors, bandit, pip-audit).
+- Which tests a change affects comes from the affected-tests map, `.vibey/test-impact.json`, a
+  gitignored cache. Build it once on a clean tree with `uv run --extra dev vibey-gh test-impact build`
+  (a full instrumented run, a few minutes). Without one, or with a stale one, the push runs the whole suite
+  and says how to build it. The hook never builds one inside a push.
+- While you write the code, run `uv run --extra dev vibey-gh cover-changed --files <file under src/vibey/>`
+  after each edit and cover what it prints. Claude Code does this itself after every `Edit` or `Write`
+  (`PostToolUse`, `scripts/cover_hook.py`); Cursor, Codex and Antigravity have no such hook, so run it as a
+  step. Skipping it is not a bypass: the push and the pull request run the same command.
+
 ## Pushing in this repository
 
 Every push goes through the push gate. Parallel lanes, agents and people share one
-machine-wide push lock, so only one pre-push gate run (the whole suite, the coverage floors,
-bandit, pip-audit) happens at a time, and a hung gate run is reaped by rule rather than
+machine-wide push lock, so only one pre-push gate run (the affected tests, or the whole suite
+when the selection says so) happens at a time, and a hung gate run is reaped by rule rather than
 waited on. There is one recipe:
 
 ```bash
@@ -653,7 +676,7 @@ copies of everything are published under `/develop/`.
 - [ ] Commits (or the squash-merge title) follow Conventional Commits
 - [ ] `uv run vibey-gh check` passes (file headers and `Made-With:` trailers)
 - [ ] `uv run pre-commit run --all-files --hook-stage pre-push` passes
-- [ ] All four 100% branch-coverage gates pass
+- [ ] Every line and branch you added or changed is covered (`uv run --extra dev vibey-gh cover-changed`); CI holds the four 100% branch-coverage floors at the full tier
 - [ ] If a tenant under `src/vibey_runners/` or `src/vibey_tools/` changed, its own checks pass
 - [ ] New or changed classes have an interface beside them (ADR-0016)
 - [ ] A new `VibeyError` subclass has an entry in `src/vibey/cli/error_codes.toml` (a permanent code, its cause and fix), and `python scripts/error_catalog.py render` has been run; CI fails otherwise
