@@ -226,6 +226,7 @@ from vibey.infrastructure.config_loader import (
     ENVIRONMENT_CONFIG,
     QUEUE_CONFIG,
 )
+from vibey.infrastructure.container.isolation import ContainerIsolation
 from vibey.infrastructure.db.advisory_lock import PostgresAdvisoryLock
 from vibey.infrastructure.db.build_ledger import PostgresBuildLedger
 from vibey.infrastructure.db.database_setup import SchemaPreparer
@@ -842,6 +843,14 @@ def build_full_worker(
     engine_environment = EngineEnvironmentPolicy.from_config(project.config)
     adapters = {
         engine_id: engine_environment.applied_to(adapter) for engine_id, adapter in adapters.items()
+    }
+    # `container` isolation runs each loop session in a container behind the egress gate
+    # (SECURITY.md 1, ADR-0008); `worktree`, the default, changes nothing. Read from the same
+    # record, so a project that asks for isolation it cannot get stops the worker here.
+    container_isolation = ContainerIsolation.from_config(project.config)
+    adapters = {
+        engine_id: container_isolation.applied_to(adapter)
+        for engine_id, adapter in adapters.items()
     }
     azure = azure_client if azure_client is not None else InMemoryAzureClientAdapter()
     clock = resources.clock

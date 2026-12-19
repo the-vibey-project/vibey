@@ -1,0 +1,72 @@
+# Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
+"""Reads the project's `isolation` record and, at `container` level, builds the launcher.
+
+Read off the stored config record the way `engine_environment` is: unset or `worktree` means no
+launcher and the engines run on the host as they always have. `vm` is accepted by the schema and
+has no runtime, so it is refused here rather than quietly run unisolated.
+"""
+
+from collections.abc import Mapping
+from dataclasses import replace
+
+from vibey.application.interfaces.engines import EngineAdapter
+from vibey.domain.egress import EgressPolicy, EgressRuleError
+from vibey.infrastructure.container.docker_cli import DockerCli
+from vibey.infrastructure.container.egress_gate_lifecycle import (
+    DockerRunner,
+    EgressGateLifecycle,
+)
+from vibey.infrastructure.container.engine_launcher import EngineContainerLauncher
+from vibey.infrastructure.container.interfaces.container_interfaces import (
+    EngineLauncherInterface,
+)
+
+
+class ContainerIsolation:
+    """Declared by nothing: it is a reader, not a seam."""
+
+    def __init__(self, launcher: EngineLauncherInterface | None) -> None:
+        self._launcher = launcher
+
+    @classmethod
+    def from_config(
+        cls, config: Mapping[str, object], *, runner: DockerRunner | None = None
+    ) -> "ContainerIsolation":
+        raw = config.get("isolation")
+        if raw is None:
+            return cls(None)
+        if not isinstance(raw, Mapping):
+            raise ValueError("isolation project config must be an object")
+        level = raw.get("level", "worktree")
+        if level == "worktree":
+            return cls(None)
+        if level != "container":
+            raise ValueError(f"isolation.level {level!r} has no runtime: use worktree or container")
+        image, gate_image = cls._named(raw, "image"), cls._named(raw, "gate_image")
+        entries = raw.get("egress", [])
+        if not isinstance(entries, list):
+            raise ValueError("isolation.egress must be a list")
+        try:
+            policy = EgressPolicy.parse(entries)
+        except EgressRuleError as error:
+            raise ValueError(f"isolation.egress: {error}") from error
+        docker = runner or DockerCli()
+        gate = EgressGateLifecycle(policy, image=gate_image, runner=docker)
+        return cls(EngineContainerLauncher(gate, image=image, runner=docker))
+
+    @staticmethod
+    def _named(raw: Mapping[str, object], key: str) -> str:
+        value = raw.get(key)
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError(f"isolation.{key} is required when isolation.level is container")
+        return value.strip()
+
+    def applied_to(self, adapter: EngineAdapter) -> EngineAdapter:
+        """`adapter` running its sessions in containers, when it spawns loop processes and
+        container isolation is on; any other adapter is returned unchanged."""
+        # Imported here: the adapter module imports the container package's interfaces.
+        from vibey.infrastructure.engines.loop_process_adapter import LoopProcessAdapter
+
+        if self._launcher is not None and isinstance(adapter, LoopProcessAdapter):
+            return replace(adapter, launcher=self._launcher)
+        return adapter

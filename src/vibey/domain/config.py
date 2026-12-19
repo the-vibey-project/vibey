@@ -105,6 +105,8 @@ class IsolationConfig:
     level: str = "worktree"
     allow_push: bool = False
     egress: tuple[str, ...] = ()
+    image: str = ""
+    gate_image: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -1023,10 +1025,22 @@ def _parse_isolation(data: dict[str, Any]) -> IsolationConfig:
         EgressPolicy.parse(egress)
     except EgressRuleError as error:
         raise ConfigError("isolation.egress", str(error)) from error
+    image = _optional(table, "image", "isolation.image", str, "")
+    gate_image = _optional(table, "gate_image", "isolation.gate_image", str, "")
+    if level == "container":
+        # No default image: which tools a job needs is the project's call, and a guessed one
+        # would run engine code from an image nobody chose.
+        for key, value in (("image", image), ("gate_image", gate_image)):
+            if not value.strip():
+                raise ConfigError(
+                    f"isolation.{key}", "is required when isolation.level is container"
+                )
     return IsolationConfig(
         level=level,
         allow_push=_optional(table, "allow_push", "isolation.allow_push", bool, False),
         egress=tuple(egress),
+        image=image.strip(),
+        gate_image=gate_image.strip(),
     )
 
 

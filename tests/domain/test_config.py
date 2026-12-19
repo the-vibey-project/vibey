@@ -12,6 +12,8 @@ strict_loopback = false          # true forces REVIEW -> DESIGN always
 
 [isolation]
 level         = "container"      # worktree | container | vm
+image         = "ghcr.io/example/vibey-job:1"
+gate_image    = "python:3.12-slim"
 allow_push    = false
 egress        = [
     "api.anthropic.com", "api.openai.com", "api.cursor.sh", "generativelanguage.googleapis.com"
@@ -337,6 +339,17 @@ def test_wrong_type_for_optional_field_is_rejected() -> None:
     text = '[project]\nname = "x"\n\n[isolation]\negress = "not-a-list"\n'
     with pytest.raises(ConfigError):
         load_config_from_string(text)
+
+
+@pytest.mark.parametrize("missing", ["image", "gate_image"])
+def test_container_isolation_needs_both_images_named(missing: str) -> None:
+    keys = {"image": "a:1", "gate_image": "b:1"}
+    keys[missing] = "  "
+    body = "\n".join(f'{k} = "{v}"' for k, v in keys.items())
+    text = f'[project]\nname = "x"\n\n[isolation]\nlevel = "container"\n{body}\n'
+    with pytest.raises(ConfigError) as caught:
+        load_config_from_string(text)
+    assert caught.value.path == f"isolation.{missing}"
 
 
 @pytest.mark.parametrize("entry", ['"*"', '"10.0.0.1"', '"https://github.com"', "443"])

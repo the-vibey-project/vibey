@@ -41,7 +41,7 @@ description: "How vibey is built: one PostgreSQL queue, an append-only ledger, a
 >
 > **Not built:** the media-provider port, adapters and generation jobs of §14 (only
 > `visual.inventory` / `visual.plan` and `vibey visual accept|waive` exist); the `container`
-> and `vm` isolation levels of §11 (the egress allow-list's grammar and the gate that enforces it exist, but no job starts one); an OpenTelemetry exporter (§13);
+> and `vm` isolation levels of §11 (the `container` level is wired for loop-engine sessions but untested on a real daemon); an OpenTelemetry exporter (§13);
 > `vibey up` (§4). Live Azure mutation exists but is off unless a worker is started with
 > `--azure az` (§15). The engine failover of
 > [ADR-0070](../architecture/decisions/0070-failover-to-the-sovereign-engine-and-handback-on-a-recorded-probe.md)
@@ -1197,7 +1197,7 @@ isolation levels, selected per project:
 | Level | Mechanism (design) | Protects against | Status (2026-09-15) |
 |---|---|---|---|
 | `worktree` (default) | git worktree + destructive-command denies | concurrent-edit corruption | Implemented: worktree per item and engine state dirs excluded from git. The deny-list exists in `domain/command_guard.py` but nothing calls it yet. |
-| `container` | Docker/Podman, repo bind-mounted, network egress allow-listed to provider APIs | filesystem escape, exfiltration | Accepted by config only. `infrastructure/container/` builds a hardened `docker`/`podman run` (read-only root, `--network=none` by default) but the worker never uses it. `isolation.egress` is validated when read (`domain/egress.py`) and enforced by the runner's egress gate, which `OciContainerExecutor` refuses to run without; starting that gate per job is not built. |
+| `container` | Docker/Podman, repo bind-mounted, network egress allow-listed to provider APIs | filesystem escape, exfiltration | Wired for loop-engine sessions. `infrastructure/container/` builds a hardened `docker`/`podman run` (read-only root, `--network=none` by default). `isolation.egress` is validated when read (`domain/egress.py`) and enforced by the runner's egress gate. Each loop-engine session runs in a container behind that gate when `level = "container"` (`infrastructure/container/isolation.py`); not yet exercised against a real Docker daemon. |
 | `vm` | Firecracker/Lima microVM | kernel-level escape | Accepted by config only; no runtime. |
 
 Until container mode is wired, every level behaves as `worktree`. The planned

@@ -43,25 +43,15 @@ agent and its services) and ADR-0102 (local-first search), all under
 
 ### 1. Worktree & Container Isolation Runtime (ADR-0008, Task 9.1)
 - **Worktree Sandboxing**: Every job and phase executes inside an isolated ephemeral git worktree branched from base or integration heads. This is the only isolation boundary active today, and it is a boundary for git history, not for the operating system: every engine session, gate command and hook runs as the worker's OS user, with that user's files, sockets and processes within reach (see §5).
-- **OCI Container Hardening — implemented and unit-tested, not yet an active runtime path**: `ContainerConfig` and `OciContainerExecutor`
-  (`src/vibey/infrastructure/container/config.py`, `runtime.py`) implement the
-  hardening described below, but nothing outside their own test file
-  (`tests/infrastructure/container/test_runtime.py`) ever constructs them —
-  `bootstrap.py` does not import `vibey.infrastructure.container`, and no CLI
-  flag or `vibey.toml` key (`[isolation] level = "container"` included; see
-  [the configuration reference](docs/reference/configuration.md#isolation))
-  reaches this code. Every job runs in a plain worktree regardless of what
-  `[isolation]` says. Do not rely on the controls below until this adapter is
-  wired into the composition root. In particular, **§5's same-user exposure is not
-  addressed by anything here today**: an unwired container runs nothing, so a model-driven
-  process shares the worker's OS user in every deployment that exists.
-  What the adapter would provide, once wired:
+- **OCI Container Hardening — wired for loop-engine sessions, opt-in, not yet run against a real daemon**: with `[isolation] level = "container"` (copied into the project record by `vibey new`), `LoopProcessAdapter` runs each BUILD and REVIEW engine session through `EngineContainerLauncher` and `OciContainerExecutor`
+  (`src/vibey/infrastructure/container/`). The default, `worktree`, is unchanged, so **§5's same-user exposure remains the case for every project that does not opt in**. It covers engine sessions only: the preflight probes and the gate runner's commands still run as the worker's user. What a container session gets:
   - **Read-Only Root Filesystem**: Containers run with `--read-only`.
   - **Dropped Capabilities**: All Linux kernel capabilities are dropped (`--cap-drop=ALL`).
   - **Privilege Escalation Prevention**: Containers run with `--security-opt=no-new-privileges:true`.
   - **Ephemeral Storage**: `/tmp` is mounted as a restricted tmpfs (`rw,noexec,nosuid,size=512m`).
   - **Resource Capping**: Hard memory limits (`--memory=4g`) and CPU quotas (`--cpus=2.0`).
-  - **Network Isolation**: Defaults to `--network=none` unless explicitly configured for network-dependent build phases.
+  - **Network Isolation**: a network other than `none` is refused unless it is the `--internal` network of the egress gate (§9), which tunnels HTTPS to the hosts in `[isolation] egress` only. The executor fails closed; the gate verifies the network is internal before it starts.
+  - **Credentials**: the engine's allow-listed variables are passed by name, never as values in the `docker run` argument list.
 
 ### 2. Destructive-Command Prevention (Task 9.2) — implemented and unit-tested, not yet an active runtime path
 - `CommandSecurityPolicy` (`src/vibey/domain/command_guard.py`) implements the

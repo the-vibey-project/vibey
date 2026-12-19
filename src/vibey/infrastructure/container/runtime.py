@@ -63,6 +63,9 @@ class OciContainerExecutor:
         for k, v in self._environment(config).items():
             argv.extend(["-e", f"{k}={v}"])
 
+        for name in config.secret_env:
+            argv.extend(["-e", name])
+
         argv.append(config.image)
         argv.extend(inner_command)
         return argv

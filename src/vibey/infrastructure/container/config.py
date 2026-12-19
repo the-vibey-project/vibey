@@ -15,7 +15,7 @@ class ContainerConfig:
     cpu_limit: str = "2.0"
     network_mode: str = "none"
     egress_proxy: str | None = None
-    """`host:port` of the egress allow-list proxy (`egress_proxy.py`). With it, `network_mode`
+    """`host:port` of the runner's egress gate (`EgressGateLifecycle`). With it, `network_mode`
     names the network whose only route out is that proxy (an `--internal` network); without
     it, `network_mode` must be `none`."""
     read_only_root: bool = True
@@ -26,6 +26,10 @@ class ContainerConfig:
 
     security_options: Sequence[str] = field(default_factory=lambda: ("no-new-privileges:true",))
     env_vars: Mapping[str, str] = field(default_factory=dict)
+    secret_env: Sequence[str] = ()
+    """Variable names passed as `-e NAME`: the container runtime reads the value from its own
+    environment, so a credential never appears in the `docker run` argument list (visible to
+    every local user in `ps`). `env_vars` is for values that are not secret."""
 
 
 class ContainerNetworkError(ValueError):
