@@ -5,12 +5,14 @@ inside the same transaction as the insert -- the property rule R6 of the
 no-loss gate depends on."""
 
 import json
+import time
 from collections.abc import Sequence
 from typing import Final
 from uuid import UUID
 
 import asyncpg
 
+from vibey.application.interfaces.observability import RepositoryTelemetry
 from vibey.domain.engine import ENGINE_ID_PARSER, EngineId, UnrecognizedEngineId
 from vibey.domain.interfaces.ledger_interface import EventKindParserInterface
 from vibey.domain.interfaces.stored_value_interface import StoredValueParserInterface
@@ -153,13 +155,23 @@ class PostgresLedgerRepository:
         pool: asyncpg.Pool,
         *,
         appender: EventAppenderInterface = DEFAULT_EVENT_APPENDER,
+        telemetry: RepositoryTelemetry | None = None,
     ) -> None:
         self._pool = pool
         self._appender = appender
+        # Reports each committed append (`[telemetry.otlp]`); None reports nothing.
+        self._telemetry = telemetry
 
     async def append(self, draft: LedgerEventDraft) -> LedgerEvent:
+        started = time.perf_counter()
         async with self._pool.acquire() as conn, conn.transaction():
-            return await self._appender.append(conn, draft)
+            event = await self._appender.append(conn, draft)
+        # After the commit, so only an event that is on the ledger is counted.
+        if self._telemetry is not None:
+            self._telemetry.record_ledger_append(
+                draft.project_id, draft.kind.value, time.perf_counter() - started
+            )
+        return event
 
     async def range(
         self, project_id: UUID, *, from_seq: int, to_seq: int

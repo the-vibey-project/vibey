@@ -1706,7 +1706,8 @@ class Scorecard:
         index_dir = str(Path(s["docs_index"]).parent)
         return {
             page: DocsPageRenderer(self.settings),
-            s["readme"]: SummaryRenderer(self.settings, page),
+            # README.md is PyPI's project page, where a relative link 404s (#852): its link is absolute.
+            s["readme"]: SummaryRenderer(self.settings, f"{REPO_URL}/{page}"),
             s["docs_index"]: SummaryRenderer(self.settings, os.path.relpath(page, index_dir)),
             s["paper"]: PaperRenderer(self.settings),
         }

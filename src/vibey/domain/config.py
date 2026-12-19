@@ -84,6 +84,12 @@ DEFAULT_SURFACE_ADAPTER_TIMEOUT_SECONDS = 10
 DEFAULT_TELEMETRY_MAX_SPANS = 10_000
 DEFAULT_TELEMETRY_MAX_SAMPLES = 1_000
 SURFACE_ADAPTER_TIMEOUT_BOUNDS = (1, 600)
+# `[telemetry.otlp]`: the OTLP exporter's defaults, and the wire protocols it can speak.
+OTLP_PROTOCOLS = ("http/protobuf", "grpc")
+DEFAULT_OTLP_HEADERS_ENV = "OTEL_EXPORTER_OTLP_HEADERS"
+DEFAULT_OTLP_SERVICE_NAME = "vibey"
+DEFAULT_OTLP_METRIC_INTERVAL_SECONDS = 60
+DEFAULT_OTLP_TIMEOUT_SECONDS = 10
 
 
 class ConfigError(VibeyError):
@@ -259,11 +265,62 @@ class NotificationsConfig:
 
 
 @dataclass(frozen=True, slots=True)
+class OtlpConfig:
+    """`[telemetry.otlp]`: the OpenTelemetry (OTLP) exporter, off unless `enabled`.
+
+    No key holds a secret. Request headers (usually a bearer token) are read from the
+    environment variable named by `headers_env`, as `k=v,k2=v2`; the file only ever names
+    that variable. The endpoint may not carry userinfo for the same reason.
+    """
+
+    enabled: bool = False
+    # None leaves the endpoint to the SDK's own rules (`OTEL_EXPORTER_OTLP_ENDPOINT`, else
+    # the protocol's localhost default).
+    endpoint: str | None = None
+    protocol: str = "http/protobuf"
+    headers_env: str = DEFAULT_OTLP_HEADERS_ENV
+    service_name: str = DEFAULT_OTLP_SERVICE_NAME
+    metric_interval_seconds: int = DEFAULT_OTLP_METRIC_INTERVAL_SECONDS
+    timeout_seconds: int = DEFAULT_OTLP_TIMEOUT_SECONDS
+
+    def __post_init__(self) -> None:
+        if self.protocol not in OTLP_PROTOCOLS:
+            raise ConfigError(
+                "telemetry.otlp.protocol", f"must be one of {', '.join(OTLP_PROTOCOLS)}"
+            )
+        if self.endpoint is not None:
+            parsed = urlsplit(self.endpoint)
+            if parsed.scheme not in ("http", "https") or not parsed.hostname:
+                raise ConfigError("telemetry.otlp.endpoint", "must be an http(s) URL")
+            if parsed.username is not None or parsed.password is not None:
+                raise ConfigError(
+                    "telemetry.otlp.endpoint",
+                    "must not carry credentials; put request headers in the environment "
+                    "variable named by headers_env",
+                )
+        # Only an OpenTelemetry headers variable may be named: the file chooses where the
+        # headers go, so it must not also be able to choose any secret in the environment to
+        # send there (`GITHUB_TOKEN`, a DSN).
+        if not re.fullmatch(r"OTEL_[A-Z0-9_]*HEADERS", self.headers_env):
+            raise ConfigError(
+                "telemetry.otlp.headers_env",
+                "must be an OpenTelemetry headers variable, such as OTEL_EXPORTER_OTLP_HEADERS",
+            )
+        if not self.service_name.strip():
+            raise ConfigError("telemetry.otlp.service_name", "must not be empty")
+        for name in ("metric_interval_seconds", "timeout_seconds"):
+            if getattr(self, name) < 1:
+                raise ConfigError(f"telemetry.otlp.{name}", "must be at least 1")
+
+
+@dataclass(frozen=True, slots=True)
 class TelemetryConfig:
-    """Whether in-process spans and production rotation metrics are recorded."""
+    """Whether in-process spans and production rotation metrics are recorded, and whether
+    they are also exported over OTLP (`otlp`, off by default)."""
 
     enabled: bool = True
     export_path: str | None = None
+    otlp: OtlpConfig = field(default_factory=OtlpConfig)
     # Newest-N caps on the in-process buffers, so a long-running worker cannot grow them
     # without bound. Both must be at least 1.
     max_spans: int = DEFAULT_TELEMETRY_MAX_SPANS
@@ -1456,6 +1513,65 @@ def _count(table: dict[str, Any], key: str, section: str, default: int) -> int:
     return value
 
 
+def _parse_otlp(telemetry: dict[str, Any]) -> OtlpConfig:
+    table = _optional(telemetry, "otlp", "telemetry.otlp", dict, {})
+    unknown = set(table) - _OTLP_KEYS
+    if unknown:
+        # `headers` is the one a reader will try: say why it is not a key.
+        raise ConfigError(
+            f"telemetry.otlp.{sorted(unknown)[0]}",
+            "is not a key; request headers come from the environment variable named by "
+            "headers_env, never from the file"
+            if "headers" in unknown
+            else "is not a key",
+        )
+    endpoint = table.get("endpoint")
+    if endpoint is not None and not isinstance(endpoint, str):
+        raise ConfigError("telemetry.otlp.endpoint", "must be a str or omitted")
+    return OtlpConfig(
+        enabled=_optional(table, "enabled", "telemetry.otlp", bool, False),
+        endpoint=endpoint,
+        protocol=_otlp_str(table, "protocol", "http/protobuf"),
+        headers_env=_otlp_str(table, "headers_env", DEFAULT_OTLP_HEADERS_ENV),
+        service_name=_otlp_str(table, "service_name", DEFAULT_OTLP_SERVICE_NAME),
+        metric_interval_seconds=_count(
+            table,
+            "metric_interval_seconds",
+            "telemetry.otlp",
+            DEFAULT_OTLP_METRIC_INTERVAL_SECONDS,
+        ),
+        timeout_seconds=_count(
+            table, "timeout_seconds", "telemetry.otlp", DEFAULT_OTLP_TIMEOUT_SECONDS
+        ),
+    )
+
+
+def parse_otlp_config(telemetry: dict[str, Any]) -> OtlpConfig:
+    """`[telemetry.otlp]` out of a `[telemetry]` table (the person's own file reads it this way,
+    because a project's file is not trusted with it; see `vibey.bootstrap`)."""
+    return _parse_otlp(telemetry)
+
+
+_OTLP_KEYS = frozenset(
+    {
+        "enabled",
+        "endpoint",
+        "protocol",
+        "headers_env",
+        "service_name",
+        "metric_interval_seconds",
+        "timeout_seconds",
+    }
+)
+
+
+def _otlp_str(table: dict[str, Any], key: str, default: str) -> str:
+    value = table.get(key, default)
+    if not isinstance(value, str):
+        raise ConfigError(f"telemetry.otlp.{key}", f"must be a str, got {type(value).__name__}")
+    return value
+
+
 def _parse_telemetry(data: dict[str, Any]) -> TelemetryConfig:
     table = _optional(data, "telemetry", "telemetry", dict, {})
     export_path = table.get("export_path")
@@ -1464,6 +1580,7 @@ def _parse_telemetry(data: dict[str, Any]) -> TelemetryConfig:
     return TelemetryConfig(
         enabled=_optional(table, "enabled", "telemetry.enabled", bool, True),
         export_path=export_path,
+        otlp=_parse_otlp(table),
         max_spans=_count(table, "max_spans", "telemetry", DEFAULT_TELEMETRY_MAX_SPANS),
         max_samples=_count(table, "max_samples", "telemetry", DEFAULT_TELEMETRY_MAX_SAMPLES),
     )

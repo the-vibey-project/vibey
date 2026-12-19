@@ -42,9 +42,9 @@ dev = [
 vibey-gh = "vibey_gh.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/the-vibey-project/vibey-gh"
-Repository = "https://github.com/the-vibey-project/vibey-gh"
-Issues = "https://github.com/the-vibey-project/vibey-gh/issues"
+Homepage = "https://github.com/the-vibey-project/vibey/tree/develop/src/vibey_tools/gh"
+Repository = "https://github.com/the-vibey-project/vibey"
+Issues = "https://github.com/the-vibey-project/vibey/issues"
 
 [tool.hatch.build.targets.wheel]
 packages = ["vibey_gh"]

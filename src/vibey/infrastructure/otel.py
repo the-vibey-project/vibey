@@ -1,6 +1,7 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """OpenTelemetry tracing and metrics instrumentation (Milestone 8 task 8.3)."""
 
+import logging
 from collections import defaultdict, deque
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
@@ -14,9 +15,44 @@ from vibey.domain.effort import Effort
 from vibey.domain.engine import EngineId
 from vibey.domain.phase import Phase
 from vibey.infrastructure.interfaces.otel_interface import (
+    ExporterRelayInterface,
+    TelemetryExporterInterface,
     TelemetryMetricsInterface,
     TelemetryTracerInterface,
 )
+
+_LOG = logging.getLogger(__name__)
+
+
+class ExporterRelay(ExporterRelayInterface):
+    """Calls one hook on the optional exporter, and never lets it fail the caller.
+
+    Telemetry is a side channel: a collector that is down, slow or misconfigured must
+    cost a job nothing. A failure is logged -- once per hook, so an outage that fails
+    every span says so once rather than flooding the log -- and swallowed. With no
+    exporter (the default) every call is a no-op.
+    """
+
+    def __init__(self, exporter: TelemetryExporterInterface | None) -> None:
+        self._exporter = exporter
+        self._warned: set[str] = set()
+
+    def call(self, hook: str, *args: object) -> None:
+        if self._exporter is None:
+            return
+        try:
+            getattr(self._exporter, hook)(*args)
+        except Exception as exc:  # nothing here may raise: that is the point of the relay
+            if hook not in self._warned:
+                self._warned.add(hook)
+                _LOG.warning(
+                    "OpenTelemetry export failed in %s (%s: %s); further %s failures are "
+                    "not logged",
+                    hook,
+                    type(exc).__name__,
+                    exc,
+                    hook,
+                )
 
 
 @dataclass(slots=True)
@@ -54,7 +90,15 @@ class Span:
 
 
 class TelemetryTracer(TelemetryTracerInterface):
-    def __init__(self, max_spans: int = DEFAULT_TELEMETRY_MAX_SPANS) -> None:
+    def __init__(
+        self,
+        max_spans: int = DEFAULT_TELEMETRY_MAX_SPANS,
+        *,
+        exporter: TelemetryExporterInterface | None = None,
+    ) -> None:
+        # The OTLP exporter, when `[telemetry.otlp]` is on (bootstrap.py is the only caller
+        # that passes one). Every span is also sent to it as it starts and as it ends.
+        self._relay = ExporterRelay(exporter)
         # Newest `max_spans` finished spans: a deque drops from the left, so the most
         # recent span is never the one discarded. Declared as `[telemetry] max_spans`.
         self._spans: deque[Span] = deque(maxlen=max_spans)
@@ -83,6 +127,7 @@ class TelemetryTracer(TelemetryTracerInterface):
             attributes=dict(attributes or {}),
         )
         token = self._active_stack.set((*stack, span))
+        self._relay.call("span_started", span)
         try:
             yield span
             span.finish("OK")
@@ -94,6 +139,7 @@ class TelemetryTracer(TelemetryTracerInterface):
         finally:
             self._active_stack.reset(token)
             self._spans.append(span)
+            self._relay.call("span_ended", span)
 
     @contextmanager
     def trace_job(
@@ -175,7 +221,13 @@ class TelemetryTracer(TelemetryTracerInterface):
 
 
 class TelemetryMetrics(TelemetryMetricsInterface):
-    def __init__(self, max_samples: int = DEFAULT_TELEMETRY_MAX_SAMPLES) -> None:
+    def __init__(
+        self,
+        max_samples: int = DEFAULT_TELEMETRY_MAX_SAMPLES,
+        *,
+        exporter: TelemetryExporterInterface | None = None,
+    ) -> None:
+        self._relay = ExporterRelay(exporter)
         # Each latency or duration series keeps its newest `max_samples` values
         # (`[telemetry] max_samples`). The counters below are bounded by distinct keys.
         self._selections: dict[UUID, dict[str, int]] = defaultdict(lambda: defaultdict(int))
@@ -187,24 +239,35 @@ class TelemetryMetrics(TelemetryMetricsInterface):
         )
         self._handoff_failures: dict[UUID, dict[str, int]] = defaultdict(lambda: defaultdict(int))
         self._cost_spend: dict[UUID, dict[str, float]] = defaultdict(lambda: defaultdict(float))
+        # Queue, gate and ledger counters the repositories report (RepositoryTelemetry):
+        # bounded by distinct transition / "kind:outcome" / event-kind keys.
+        self._job_transitions: dict[UUID, dict[str, int]] = defaultdict(lambda: defaultdict(int))
+        self._queue_depth: dict[UUID, dict[str, int]] = {}
+        self._gates: dict[UUID, dict[str, int]] = defaultdict(lambda: defaultdict(int))
+        self._ledger_appends: dict[UUID, dict[str, int]] = defaultdict(lambda: defaultdict(int))
+        self.leases_reaped = 0
 
     def record_engine_selection(self, project_id: UUID, engine_id: EngineId | str) -> None:
         key = engine_id.value if isinstance(engine_id, EngineId) else str(engine_id)
         self._selections[project_id][key] += 1
+        self._relay.call("record_engine_selection", project_id, engine_id)
 
     def record_queue_latency(
         self, project_id: UUID, phase: Phase | str, job_kind: str, latency_seconds: float
     ) -> None:
         self._queue_latencies[project_id][job_kind].append(latency_seconds)
+        self._relay.call("record_queue_latency", project_id, phase, job_kind, latency_seconds)
 
     def record_phase_duration(
         self, project_id: UUID, cycle: int, phase: Phase | str, duration_seconds: float
     ) -> None:
         p_str = phase.value if isinstance(phase, Phase) else str(phase)
         self._phase_durations[project_id][p_str].append(duration_seconds)
+        self._relay.call("record_phase_duration", project_id, cycle, phase, duration_seconds)
 
     def record_handoff_gate_failure(self, project_id: UUID, rule_id: str) -> None:
         self._handoff_failures[project_id][rule_id] += 1
+        self._relay.call("record_handoff_gate_failure", project_id, rule_id)
 
     def record_cost_spend(
         self,
@@ -216,6 +279,28 @@ class TelemetryMetrics(TelemetryMetricsInterface):
     ) -> None:
         eng_str = engine_id.value if isinstance(engine_id, EngineId) else str(engine_id)
         self._cost_spend[project_id][eng_str] += cost_usd
+        self._relay.call("record_cost_spend", project_id, cycle, phase, engine_id, cost_usd)
+
+    def record_job_transition(self, project_id: UUID, transition: str) -> None:
+        self._job_transitions[project_id][transition] += 1
+        self._relay.call("record_job_transition", project_id, transition)
+
+    def record_leases_reaped(self, count: int) -> None:
+        self.leases_reaped += count
+        self._relay.call("record_leases_reaped", count)
+
+    def record_queue_depth(self, project_id: UUID, depth_by_state: Mapping[str, int]) -> None:
+        # The latest reading, not a running total: depth is a level, not a count of events.
+        self._queue_depth[project_id] = dict(depth_by_state)
+        self._relay.call("record_queue_depth", project_id, depth_by_state)
+
+    def record_gate(self, project_id: UUID, kind: str, outcome: str) -> None:
+        self._gates[project_id][f"{kind}:{outcome}"] += 1
+        self._relay.call("record_gate", project_id, kind, outcome)
+
+    def record_ledger_append(self, project_id: UUID, kind: str, duration_seconds: float) -> None:
+        self._ledger_appends[project_id][kind] += 1
+        self._relay.call("record_ledger_append", project_id, kind, duration_seconds)
 
     def export_metrics(self, project_id: UUID) -> dict[str, object]:
         return {
@@ -230,6 +315,10 @@ class TelemetryMetrics(TelemetryMetricsInterface):
             },
             "handoff_gate_failures": dict(self._handoff_failures.get(project_id, {})),
             "cost_spend": dict(self._cost_spend.get(project_id, {})),
+            "job_transitions": dict(self._job_transitions.get(project_id, {})),
+            "queue_depth": dict(self._queue_depth.get(project_id, {})),
+            "gates": dict(self._gates.get(project_id, {})),
+            "ledger_appends": dict(self._ledger_appends.get(project_id, {})),
         }
 
 

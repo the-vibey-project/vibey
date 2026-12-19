@@ -42,7 +42,10 @@ def test_the_page_is_in_the_reference_nav_and_linked_from_the_install_sections()
     reference = nav.split("  - Reference:", 1)[1].split("\n  - ", 1)[0]
     assert f"System requirements: {PAGE}" in reference
     assert (REPO / "docs" / PAGE).is_file()
-    for document, link in (("README.md", f"docs/{PAGE}"), ("docs/index.md", PAGE)):
+    for document, link in (
+        ("README.md", f"https://github.com/the-vibey-project/vibey/blob/develop/docs/{PAGE}"),
+        ("docs/index.md", PAGE),
+    ):
         text = (REPO / document).read_text(encoding="utf-8")
         install = text.split("## Install", 1)[1].split("\n## ", 1)[0]
         assert f"]({link})" in install, f"{document}'s install section does not link {link}"

@@ -182,6 +182,7 @@ from vibey.application.interfaces.messaging import MessagingPort
 from vibey.application.interfaces.observability import (
     Logger,
     NotificationSink,
+    RepositoryTelemetry,
     TelemetryMetrics,
     TelemetrySpan,
     TelemetryTracer,
@@ -243,6 +244,10 @@ from vibey.application.interfaces.review import (
     AutomatedFinding,
     AutomatedReviewRunner,
     ReviewArtifactWriter,
+)
+from vibey.application.interfaces.rotation_seed_interface import (
+    RotationSeed,
+    RotationSeedServiceInterface,
 )
 from vibey.application.interfaces.run_folder_writer_interface import RunFolderWriterInterface
 from vibey.application.interfaces.run_input_ledger_interface import RunInputLedgerInterface
@@ -323,6 +328,7 @@ __all__ = [
     "GateTimeoutSweepInterface",
     "Logger",
     "NotificationSink",
+    "RepositoryTelemetry",
     "TelemetryMetrics",
     "TelemetrySpan",
     "TelemetryTracer",
@@ -494,6 +500,8 @@ __all__ = [
     "SessionTokenSourceInterface",
     "SessionWebPrincipalsInterface",
     "HubLocatorInterface",
+    "RotationSeed",
+    "RotationSeedServiceInterface",
     "RunWebGrantsInterface",
     "WebConnectorInterface",
     "MediaAssetStore",

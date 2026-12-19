@@ -72,7 +72,7 @@ project.
 | [`[provision]`](#provision) | This folder's | Anyone | `parse_config` | Parsed only. |
 | [`[deploy]`](#deploy) | This folder's | Anyone | `parse_config` | Parsed only. The deployment opt-in is REVIEW's `choice` gate. |
 | [`[notifications]`](#notifications) | The project's; `sweep_interval_seconds` from this folder's | The repository | `vibey new` copies; `build_app` reads the sweep interval | Copied, and live. |
-| [`[telemetry]`](#telemetry) | `enabled`: the project's. `max_spans`, `max_samples`: this folder's or the environment | The repository; anyone for the caps | `vibey new` copies `enabled`; `build_app` reads the caps once per process | Live. `export_path` is parsed only. |
+| [`[telemetry]`](#telemetry) | `enabled`: the project's. `max_spans`, `max_samples`, `[telemetry.otlp]`: this folder's (the caps also the environment) | The repository; anyone for the caps | `vibey new` copies `enabled`; `build_app` reads the rest once per process | Live. `export_path` is parsed only. |
 | [`[media]`](#media) | The project's | The repository | `vibey new` copies; the `visual.media.*` handlers read | Copied, and live. |
 | [`[features]`](#features) | This folder's | Anyone | `vibey doctor`, `vibey loops` (`LocalEngineSettings`) | Live for those two. The worker reads the record, which nothing writes it to, so use `VIBEY_FEATURE_*`. |
 | [`[qwenloop]`](#qwenloop) | This folder's | Anyone | `parse_config` | Parsed only. The runner reads its own `config.toml`. |
@@ -977,8 +977,11 @@ secret = "replace-me"
 
 `build_app()` constructs the in-process tracer and metrics recorder. Workers
 record job spans, queue latency, phase duration, engine selections, engine
-turns, handoff-gate failures, and cost spend. The recorder is available to
-the running application but has no external exporter yet.
+turns, handoff-gate failures, and cost spend; the queue, gate and ledger
+repositories add job transitions, expired leases reclaimed, queue depth by
+state, gates raised and answered, and ledger appends. The recorder is available to
+the running application, and with [`[telemetry.otlp]`](#telemetry-otlp) switched on the same
+spans and metrics are also exported over OTLP to a collector.
 
 The keys are read from two places. `enabled` is copied by `vibey new` into the project's record
 and read per project. `max_spans` and `max_samples` size the process's buffers, so `build_app`
@@ -997,6 +1000,72 @@ enabled = true
 export_path = "~/.local/state/vibey/telemetry.jsonl"
 max_spans = 10000
 max_samples = 1000
+```
+
+### `[telemetry.otlp]` { #telemetry-otlp }
+
+The OpenTelemetry (OTLP) exporter. **Off by default**: with the table absent or `enabled = false`
+nothing is built, no OpenTelemetry package is imported, and no data leaves the process. It is
+also off for a project whose `[telemetry] enabled` is `false`.
+
+**Set it in your own `vibey.toml`** (in your configuration folder, `~/Library/Application
+Support/vibey` on macOS, `$XDG_CONFIG_HOME/vibey` elsewhere), never in a project's. Where
+telemetry goes, and which variable's value is sent with it, decide where a credential ends up, so
+a checkout's `vibey.toml` is not heard on this table: vibey ignores it there and logs a warning
+that says so (ADR-0101, the rule `[web]` and `[hub]` follow). A project's file can still turn
+telemetry off with `[telemetry] enabled = false`.
+
+Switching it on needs the exporter packages, which are an extra:
+`pip install 'vibey-engine[otlp]'`. If they are missing, or a header is malformed, vibey logs one
+warning and carries on with the in-process record alone: telemetry is a side channel and never
+stops a worker. A collector that is down is handled the same way, with one warning per failing
+hook.
+
+| Field | Type | Default | Notes |
+|---|---|---|---|
+| `enabled` | boolean | `false` | Switches the exporter on. |
+| `endpoint` | string or unset | unset | The collector's **base** URL, `http://` or `https://`, never with credentials in it. For `http/protobuf`, `/v1/traces` and `/v1/metrics` are appended. For `grpc` it is used as given, and plain `http://` means an unencrypted channel. Unset leaves the choice to the SDK: `OTEL_EXPORTER_OTLP_ENDPOINT`, else the protocol's localhost default. |
+| `protocol` | string | `"http/protobuf"` | `"http/protobuf"` or `"grpc"`. |
+| `headers_env` | string | `"OTEL_EXPORTER_OTLP_HEADERS"` | The **name** of the environment variable that holds the request headers, as `name=value,name2=value2` (values percent-decoded). It must be an OpenTelemetry headers variable (`OTEL_…HEADERS`): no other variable can be named. There is deliberately no key for the headers themselves: a header is usually a bearer token. A `headers = ...` key is refused. Headers are not sent over plain `http://` to a host other than `localhost`, `127.0.0.1` or `::1`; use `https://`. |
+| `service_name` | string | `"vibey"` | The `service.name` resource attribute. Must not be empty. |
+| `metric_interval_seconds` | integer | `60` | How often metrics are pushed. At least 1. |
+| `timeout_seconds` | integer | `10` | The bound on each export request. At least 1. |
+
+What is exported, under the instrumentation scope `vibey`:
+
+| Signal | Name | Attributes |
+|---|---|---|
+| Span | `job:<kind>`, with child spans `turn` and `handoff` | `project_id`, `cycle`, `phase`, `job_kind`, `engine_id`, `effort` |
+| Counter | `vibey.engine.selections` | `project_id`, `engine_id` |
+| Histogram (s) | `vibey.queue.latency` | `project_id`, `phase`, `job_kind` |
+| Histogram (s) | `vibey.phase.duration` | `project_id`, `phase` |
+| Counter | `vibey.handoff.gate_failures` | `project_id`, `rule_id` |
+| Counter (USD) | `vibey.cost.spend` | `project_id`, `engine_id`, `phase` |
+| Counter | `vibey.queue.jobs` | `project_id`, `transition`: `enqueued` (every enqueue call, an idempotent replay included), `claimed`, `acked`, `nacked`, `parked`, `deferred` |
+| Counter | `vibey.queue.leases_reaped` | none |
+| Gauge | `vibey.queue.depth` | `project_id`, `state`; the latest reading, taken whenever the depth is read |
+| Counter | `vibey.gates` | `project_id`, `kind`, `outcome`: `raised`, `answered`, `replayed` |
+| Counter | `vibey.ledger.appends` | `project_id`, `kind` |
+| Histogram (s) | `vibey.ledger.append.duration` | `project_id`, `kind` |
+
+An exception's text (`error.message`) is never exported; a failed span carries the exception's type
+only. Not exported yet: per-tool-invocation spans, and the media-provider metrics (there is no media
+provider to measure). The exporter uses its own SDK providers and does not touch the global
+OpenTelemetry providers, so it coexists with the Application Insights path of
+`vibey-engine[azure]`.
+
+```toml
+# In your own vibey.toml, not a project's.
+[telemetry.otlp]
+enabled = true
+endpoint = "https://collector.internal.example:4318"
+protocol = "http/protobuf"
+# The token itself is never written here. Export it where the worker runs:
+#   export OTEL_EXPORTER_OTLP_HEADERS="authorization=Bearer ..."
+headers_env = "OTEL_EXPORTER_OTLP_HEADERS"
+service_name = "vibey"
+metric_interval_seconds = 60
+timeout_seconds = 10
 ```
 
 ## `[features]` { #features }
