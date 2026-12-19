@@ -1,0 +1,1 @@
+The chart's worker surface environment moved from `templates/worker.yaml` into a `vibey.surfaceEnv` helper in `_helpers.tpl` that renders every enabled surface, or one by name (`tracker`, `docs`, `secrets`, `files`, `email`, `sms`, `messaging`, `configuration`, `cache`, `bus`, `blob`, `siem`); an unknown name fails the render. Every golden is byte-for-byte unchanged.
