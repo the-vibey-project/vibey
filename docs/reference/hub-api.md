@@ -105,6 +105,8 @@ scopes it holds.
 | `GET` | `/api/v1/acp/sessions/{session_id}` | `view` | [ACP sessions](#acp-sessions) |
 | `GET` | `/api/v1/acp/sessions/{session_id}/events` | `view` | [ACP sessions](#acp-sessions) |
 | `POST` | `/api/v1/acp/sessions/{session_id}/events` | `acp_sessions` | [ACP sessions](#acp-sessions) |
+| `POST` | `/api/v1/projects/{project_id}/inputs` | `run` | [Run inputs](#run-inputs) |
+| `GET` | `/api/v1/projects/{project_id}/inputs` | `view` | [Run inputs](#run-inputs) |
 | `POST` | `/api/v1/web/search` | `web` | [Web](#web) |
 | `POST` | `/api/v1/web/fetch` | `web` | [Web](#web) |
 | `POST` | `/api/v1/workflows/runs` | `workflows`, plus the scopes of the command | [Workflows](#workflows) |
@@ -114,8 +116,8 @@ scopes it holds.
 | `GET` | `/api/v1/devices` | host only | [Pairing](#pairing) |
 | `DELETE` | `/api/v1/devices/{device_id}` | host only | [Pairing](#pairing) |
 
-The ACP and web routes exist only on a hub built with them, and the workflows and pairing routes
-answer 503 when they are not enabled. `vibey serve` builds the ACP and web routes always.
+The ACP, web and run-input routes exist only on a hub built with them, and the workflows and pairing routes
+answer 503 when they are not enabled. `vibey serve` builds the ACP, web and run-input routes always.
 
 ## One contract with the CLI
 
@@ -407,6 +409,24 @@ id it mints to the principal that asked (a nonce and an HMAC tag under a key in
 unknown run does, and GitHub is never asked. The host reads any run. Where the runs go is set by
 the `VIBEY_WORKFLOWS_*` variables in the hub's environment
 ([configuration](configuration.md#environment-variables)).
+
+## Run inputs
+
+A chat client has no terminal, so what `vibey inputs add --paste-stdin` does for a person at a
+shell, their agent does here ([ADR-0108](../architecture/decisions/0108-acp-is-the-primary-interface.md)):
+give a project a pasted text every BUILD run is given. The MCP tools `vibey_add_input` and
+`vibey_inputs` call these routes.
+
+| Route | Body | Does |
+|---|---|---|
+| `POST /api/v1/projects/{project_id}/inputs` | `{"text", "name"?}` | Stores `text` as the project's next run input (kind `paste`, named `name`, default `paste`) under its digest and answers `{"digest", "kind", "name", "size"}`. Needs `run`. `text` is 1 to 60,000 characters. |
+| `GET /api/v1/projects/{project_id}/inputs` | | The project's inputs in the order added, each `{"digest", "kind", "name", "size"}`, and `skipped`, how many index lines could not be read. Needs `view`. |
+
+The person's own `[inputs]` limits and store apply (`max_item_bytes`, `max_items`,
+`max_project_bytes`; [ADR-0104](../architecture/decisions/0104-run-inputs-hash-addressed.md), ADR-0105), and no
+answer carries the content. A name that is not one path segment or a size over a limit is a 422; an
+unknown project is a 404; a store that did not answer is a 503 (retry), one that could not be
+written a 502.
 
 ## Pairing
 

@@ -63,6 +63,9 @@ from vibey.application.acp.interfaces.acp_session_service_interface import (
     AcpSessionServiceInterface,
 )
 from vibey.application.dto import HubPrincipal
+from vibey.application.hub.interfaces.hub_inputs_service_interface import (
+    HubInputsServiceInterface,
+)
 from vibey.application.hub.interfaces.hub_service_interface import HubServiceInterface
 from vibey.application.hub.interfaces.web_tools_service_interface import (
     WebToolsServiceInterface,
@@ -79,6 +82,8 @@ from vibey.domain.acp.session_log import (
 )
 from vibey.domain.errors import (
     GateAlreadyAnswered,
+    InputStoreError,
+    InputStoreUnavailable,
     InvalidActorLabel,
     InvalidAnswer,
     LifecycleConflict,
@@ -87,6 +92,7 @@ from vibey.domain.errors import (
     LifecycleUnavailable,
     PriorityRefused,
     ReorderRefused,
+    RunInputRefused,
     UnknownGate,
     UnknownLane,
     UnknownProject,
@@ -184,6 +190,9 @@ ERROR_STATUS: Final[tuple[tuple[type[VibeyError], int], ...]] = (
     (WebBudgetExhausted, 429),
     (WebToolFailed, 502),
     (WebToolUnavailable, 503),
+    (RunInputRefused, 422),
+    (InputStoreUnavailable, 503),
+    (InputStoreError, 502),
 )
 """How each refusal the service raises reads over HTTP. The first match wins, so a
 subclass comes before its base: `PriorityRefused` (the host's queue grant does not admit
@@ -334,6 +343,29 @@ route refuses it 403 before the route runs, whatever the route itself would chec
 feed ever opens for it."""
 
 
+INPUT_TEXT_MAX_CHARS: Final = 60_000
+"""The most characters one pasted run input may carry over the hub, kept inside
+`MAX_BODY_BYTES`; the person's `[inputs] max_item_bytes` may refuse it sooner."""
+
+
+class InputBody(BaseModel):
+    """The body of `POST /api/v1/projects/{project_id}/inputs`: one pasted text and its name."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(
+        default="paste",
+        min_length=1,
+        max_length=255,
+        description="What a run sees it as: one path segment, `paste` when left out.",
+    )
+    text: str = Field(
+        min_length=1,
+        max_length=INPUT_TEXT_MAX_CHARS,
+        description="The text every BUILD run of the project is given.",
+    )
+
+
 class WebSearchBody(BaseModel):
     """The body of `POST /api/v1/web/search`: the query, and nothing the caller could use to
     send anything else (no header, no backend, no URL)."""
@@ -403,6 +435,7 @@ class HubAppFactory:
         runs: RunOwnershipInterface | None = None,
         acp_sessions: AcpSessionServiceInterface | None = None,
         web: WebToolsServiceInterface | None = None,
+        inputs: HubInputsServiceInterface | None = None,
     ) -> FastAPI:
         buckets: dict[str, TokenBucket] = {}
 
@@ -769,6 +802,8 @@ class HubAppFactory:
             self._acp_routes(app, acp_sessions, who)
         if web is not None:
             self._web_routes(app, web, who)
+        if inputs is not None:
+            self._input_routes(app, inputs, who)
 
         def paired() -> HubPairingInterface:
             if pairing is None:
@@ -1039,6 +1074,42 @@ class HubAppFactory:
                     "last_seq": events[-1].seq if events else None,
                 }
             )
+
+    @staticmethod
+    def _input_routes(app: FastAPI, inputs: HubInputsServiceInterface, who: Any) -> None:
+        """A project's run inputs over the hub (ADR-0108), offered only when the hub was built
+        with them. Adding needs `run`, listing `view`; the answer never carries the content."""
+        v1 = f"/api/v{HUB_API_VERSION}"
+        refused: dict[int | str, dict[str, Any]] = {
+            **REFUSED,
+            404: {"description": "No such project."},
+            422: {"description": "The name or size is refused, or the body is out of bounds."},
+            502: {"description": "The run input store could not be read or written."},
+            503: {"description": "The run input store did not answer; retry later."},
+        }
+
+        @app.post(
+            f"{v1}/projects/{{project_id}}/inputs",
+            tags=["inputs"],
+            summary="Give a project a pasted text every BUILD run is given.",
+            description=(
+                "Stored under its digest in the person's own state folder (or the store "
+                "`[inputs]` names), never in the checkout. The ledger records the digest, kind "
+                "and size, never the content."
+            ),
+            responses=refused,
+        )
+        async def add_input(caller: who, project_id: UUID, body: InputBody) -> JSONResponse:
+            return JSONResponse(await inputs.add(caller, project_id, body.name, body.text))
+
+        @app.get(
+            f"{v1}/projects/{{project_id}}/inputs",
+            tags=["inputs"],
+            summary="A project's run inputs in the order added: digest, kind, name, size.",
+            responses=refused,
+        )
+        async def list_inputs(caller: who, project_id: UUID) -> JSONResponse:
+            return JSONResponse(await inputs.listed(caller, project_id))
 
     @staticmethod
     def _web_routes(app: FastAPI, web: WebToolsServiceInterface, who: Any) -> None:

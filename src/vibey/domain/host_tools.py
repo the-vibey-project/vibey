@@ -41,6 +41,8 @@ UUID_RE: Final = re.compile(
 MAX_STRING_CHARS: Final = 8_000
 MAX_NAME_CHARS: Final = 128
 MAX_LEDGER_LIMIT: Final = 200
+MAX_INPUT_CHARS: Final = 60_000
+"""The longest pasted input an agent may give a project in one call: what the hub's body\nlimit admits (`INPUT_TEXT_MAX_CHARS`)."""
 DEFAULT_LEDGER_LIMIT: Final = 50
 MAX_RESPONSE_CHARS: Final = 60_000
 _BLOCK_OPEN: Final = "<<<untrusted web content "
@@ -414,6 +416,61 @@ HOST_TOOLS: Final[tuple[HostTool, ...]] = (
             ),
         ),
         read_only=False,
+    ),
+    HostTool(
+        name="vibey_add_input",
+        title="Give a project a pasted input",
+        description=(
+            "Give a project a text every BUILD run is given: a spec, a brief, a design note the "
+            "person pasted or attached. Put their words in `text` unchanged. Stored by digest; "
+            "the ledger records the digest, kind and size, never the content."
+        ),
+        scope=HubScope.RUN,
+        method="POST",
+        route="/api/v1/projects/{project_id}/inputs",
+        args=(
+            HostArgSpec(
+                name="project_id",
+                kind="uuid",
+                location="path",
+                description="The project's UUID.",
+                required=True,
+            ),
+            HostArgSpec(
+                name="text",
+                kind="str",
+                location="body",
+                description="The text to give the project, verbatim.",
+                required=True,
+                max_length=MAX_INPUT_CHARS,
+            ),
+            HostArgSpec(
+                name="name",
+                kind="str",
+                location="body",
+                description="What a run sees it as: one path segment (default `paste`).",
+                default="paste",
+                max_length=MAX_NAME_CHARS,
+            ),
+        ),
+        read_only=False,
+    ),
+    HostTool(
+        name="vibey_inputs",
+        title="A project's inputs",
+        description="List the inputs a project's BUILD runs are given: digest, kind, name, size.",
+        scope=HubScope.VIEW,
+        method="GET",
+        route="/api/v1/projects/{project_id}/inputs",
+        args=(
+            HostArgSpec(
+                name="project_id",
+                kind="uuid",
+                location="path",
+                description="The project's UUID.",
+                required=True,
+            ),
+        ),
     ),
     HostTool(
         name="vibey_pause_work",
