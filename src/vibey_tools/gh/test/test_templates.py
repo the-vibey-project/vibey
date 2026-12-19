@@ -26,6 +26,7 @@ from vibey_gh.config import (
     AiConfig,
     DocumentationConfig,
     GhConfig,
+    PrAutomationConfig,
     SocialSignalsConfig,
     load_config,
 )
@@ -2486,6 +2487,63 @@ def test_a_gateway_endpoint_reaches_every_step_with_both_header_conventions(name
     # both, so a gateway works without the repository having to know which it wants.
     assert rendered.count("ANTHROPIC_AUTH_TOKEN: ${{ secrets.LITELLM_KEY }}") == calls
     assert "ANTHROPIC_API_KEY" not in rendered
+
+
+@pytest.mark.parametrize("name", AI_TEMPLATES)
+def test_subscription_auth_renders_the_oauth_token_input_in_every_step(name, tmp_path: Path):
+    rendered = render_workflow(
+        WORKFLOWS / name,
+        GhConfig(
+            root=tmp_path,
+            ai=AiConfig(auth="oauth", auth_secret="CLAUDE_CODE_OAUTH_TOKEN"),
+        ),
+    )
+    assert "__VIBEY_GH" not in rendered
+    assert yaml.safe_load(rendered)
+    calls = rendered.count("uses: anthropics/claude-code-action")
+    assert (
+        rendered.count("claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}") == calls
+    )
+    # The API-key input is gone, so no step can bill a key the operator did not declare.
+    assert "anthropic_api_key" not in rendered
+
+
+def test_the_subscription_token_never_reaches_a_fork_or_an_untrusted_author(tmp_path: Path):
+    """The OAuth token is the operator's own credential: the review job that holds it runs
+    only for a trusted author with a head in this repository. An API key keeps the wider scope."""
+    scope = "needs.evaluate.outputs.fork != 'true' && needs.evaluate.outputs.trusted == 'true' &&"
+
+    def review_if(auth: str) -> str:
+        cfg = GhConfig(
+            root=tmp_path,
+            pr_automation=PrAutomationConfig(paid_review=True),
+            ai=AiConfig(auth=auth),
+        )
+        doc = yaml.safe_load(render_workflow(WORKFLOWS / "pr-review.yml", cfg))
+        return " ".join(doc["jobs"]["review"]["if"].split())
+
+    assert scope in review_if("oauth")
+    assert scope not in review_if("api_key")
+
+
+@pytest.mark.parametrize(
+    "kwargs,match",
+    [
+        ({"auth": "password"}, "ai.auth must be"),
+        ({"auth": "oauth", "base_url": "https://gateway.example.test"}, "cannot be combined"),
+    ],
+)
+def test_ai_auth_refuses_what_it_cannot_render(kwargs, match):
+    with pytest.raises(ValueError, match=match):
+        AiConfig(**kwargs)
+
+
+def test_ai_auth_is_read_from_the_toml(tmp_path: Path):
+    (tmp_path / ".vibey-gh.toml").write_text(
+        '[ai]\nauth = "oauth"\nauth_secret = "CLAUDE_CODE_OAUTH_TOKEN"\n'
+    )
+    cfg = load_config(tmp_path)
+    assert cfg.ai.auth == "oauth" and cfg.ai.auth_secret == "CLAUDE_CODE_OAUTH_TOKEN"
 
 
 @pytest.mark.parametrize(
