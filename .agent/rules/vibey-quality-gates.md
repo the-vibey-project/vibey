@@ -186,8 +186,8 @@ images the app):
 
 Which jobs run is decided by the `plan` job (`vibey-gh ci-areas` over `.github/ci-areas.toml`
 and `.github/ci-matrices.toml`). A pull request into `develop`, or a push to it, runs `uv-lock`,
-`plan`, `lint`, `gates` and only the jobs its diff can affect, on the pull-request rows. The
-merge queue, a pull request into or a push to `main`, and the nightly `schedule` (06:17 UTC on
+`plan`, `lint`, `gates` and only the jobs its diff can affect, on the pull-request rows.
+Develop has no merge queue. A pull request into or a push to `main`, and the nightly `schedule` (06:17 UTC on
 develop's tip; GitHub runs a cron on the default branch only) run every job on the full matrix.
 The nightly is skipped when develop's tip is the head of the last green scheduled run
 (`vibey-gh ci-nightly last-green`; a skipped nightly reads green in `ci-result`), and a red one

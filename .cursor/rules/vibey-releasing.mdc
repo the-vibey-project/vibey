@@ -449,8 +449,8 @@ the next version's section (see "The changelog").
   `SHA256SUMS`, a provenance attestation per file, attached to the GitHub Release;
   `python scripts/release_binaries.py check` holds the workflow and the downloads page
   to that file.
-- `.github/workflows/skip-markers.yml` — `No skip markers`, on every pull request and
-  merge-queue group into `develop` or `main`.
+- `.github/workflows/skip-markers.yml` — `No skip markers`, on every pull request into
+  `develop` or `main` (develop has no merge queue; the workflow's `merge_group` trigger is inert).
 - `.github/workflows/changelog.yml` — `Changelog fragment`, `vibey-gh changelog check`
   on every pull request into `develop`.
 - `.github/workflows/branch-health.yml` — one tracking issue per red permanent branch.

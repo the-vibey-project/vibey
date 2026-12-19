@@ -808,13 +808,13 @@ _PROVIDER_HELP = (
 
 
 def _resolve_provider(explicit: str | None) -> str:
-    """The provider to run: the operator's explicit choice, else the sovereign default.
+    """The provider to run: the operator's explicit choice, else `claudeloop`.
 
-    Sub-doctrine 8.b keeps the sovereign default always on, never needing declaration, so
-    with no `--provider` DESIGN and DECOMPOSE run on claudeloop, the Claude Code CLI. Before, they fell back to the scripted fake unless a local engine was
-    switched on. Paid (`claudeloop`) is always a stated choice. An old name is read as the
-    provider it became, and said so on stderr. Module-level, like the typer commands that
-    share it, so `work` and `worker` cannot disagree.
+    The Claude Code CLI is the default engine (ADR-0107), so with no `--provider` DESIGN and
+    DECOMPOSE run on claudeloop. `gptossloop`, the sovereign failover, is always a stated
+    choice (`--provider gptossloop`). An old name is read as the provider it became, and said
+    so on stderr. Module-level, like the typer commands that share it, so `work` and `worker`
+    cannot disagree.
     """
     if explicit is None:
         return "claudeloop"
@@ -845,7 +845,7 @@ async def _work_once(
         owner = f"cli-{os.getpid()}"
         if project.phase is Phase.VISUAL_DESIGN:
             visual_provider: VisualInventoryProducer
-            # No sovereign visual producer exists, so the sovereign default stops at
+            # No live visual producer exists, so the default provider stops at
             # DESIGN and DECOMPOSE: an unstated provider here is still the scripted one.
             if provider_opt in (None, "scripted"):
                 visual_provider = ScriptedVisualProvider()

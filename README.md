@@ -549,13 +549,15 @@ through the design, the chaos test behind it, and what it costs.
 
 ### Can vibey run without sending code to a cloud model?
 
-Yes. The local engine `gptossloop` runs the Heretic v2 build of GPT-OSS 20B on your own
-machine through [Ollama](docs/guides/local-models-ollama.md), and with no `--provider`, the
-design interview and the work plan run on local models too. To keep every job on your machine,
-allow only the local engine:
+Yes, by choice. The default engine is the Claude Code CLI (`claudeloop`), which sends code to a
+cloud model, and with no `--provider` the design interview and the work plan run on it too
+([ADR-0107](docs/architecture/decisions/0107-claude-code-cli-is-the-default-engine.md)). The local
+engine `gptossloop` runs the Heretic v2 build of GPT-OSS 20B on your own machine through
+[Ollama](docs/guides/local-models-ollama.md), but it is off until you switch it on. To keep every
+job on your machine, switch it on and allow only the local engine:
 
 ```bash
-vibey worker --provider gptossloop --engines gptossloop
+VIBEY_FEATURE_GPTOSSLOOP=1 vibey worker --provider gptossloop --engines gptossloop
 ```
 
 With that allow-list the only models vibey calls are the ones running on your machine

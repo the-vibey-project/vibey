@@ -59,16 +59,16 @@ coverage floors.
 
 **Professor Feynman:** You open a pull request into `develop`. CI runs the same gates again on
 a clean machine, and a reviewer approves it. Then the merge train, a robot clerk, looks at
-every open pull request. If yours is green, approved and not a draft, it hands it to the
-merge queue, which squashes it onto `develop` only after proving it green against the newest
-`develop`, not the one you started from.
+every open pull request. If yours is green, approved and not a draft, it merges it
+directly, one pull request at a time, as a squash onto `develop`, once the required checks and
+the required approval are in.
 
 **Daniel:** So nobody presses Merge.
 
 **Professor Feynman:** Nobody presses Merge. Later, `vibey-gh promote` carries `develop` to
 `main`, and a push to `main` publishes the release. Here the picture stops working: a post
-office delivers each letter as it comes, but the queue re-checks your letter against every
-letter that went before it.
+office delivers each letter as it comes, but the train merges one pull request at a time,
+so each letter lands on top of the ones that went before it.
 
 ## Your first hour
 
@@ -176,8 +176,8 @@ say what you could not — a reviewer helps with the rest.
 
 **Daniel:** So: I clone, run `vibey-gh setup` once, and from then on the hooks check every
 commit and push on my own machine. My pull request goes into `develop`, never `main`. CI runs
-the gates again, someone approves, and the merge train hands it to the merge queue, which
-squashes it in only if it is still green on the newest `develop`. Releases are a separate
+the gates again, someone approves, and the merge train merges it directly, one
+pull request at a time, as a squash. Releases are a separate
 step: `develop` is promoted to `main`.
 
 **Professor Feynman:** Exactly right, with one addition: the train merges unattended only for
@@ -325,7 +325,7 @@ main         ← always releasable; every push publishes to PyPI (vibey-engine.y
   │ opened by `vibey-gh promote` (promote-to-main.yml); after a release,
   │ develop is realigned to main's tree.
 develop      ← integration branch; every push publishes dev builds to TestPyPI
-  ▲ squash merge through the merge queue — develop's ruleset permits only squash
+  ▲ squash merge by the merge train (`gh pr merge`) — develop's ruleset permits only squash
 feature/*    ← your work
 ```
 
@@ -340,8 +340,8 @@ feature/*    ← your work
    `gates`, `Lint and static gates`, `No-loss property suite (10,000 examples)`,
    `VS Code extension (ubuntu-latest)`, `VS Code extension (macos-latest)`, `No skip markers`
    and `CI result`. The train also waits for the `PR evaluate / gate` and `PR review / gate`
-   checks (pr-evaluate.yml, pr-review.yml). Merges land through the merge queue, which proves
-   each merge green against the tip of `develop` it joins; nobody can bypass it
+   checks (pr-evaluate.yml, pr-review.yml). Merges are direct: the train merges one pull request at a time with
+   `gh pr merge` (squash), there is no merge queue, and nobody can bypass the ruleset
    (`bypass_actors = []`).
 5. Who may merge unattended is limited. A PR from the owner or the project's own bots
    (`[merge_train] trusted_authors`) merges on a green build. From anyone else it never
@@ -462,7 +462,7 @@ CI also runs, among others:
 
 Which jobs run is decided by the `plan` job (`vibey-gh ci-areas` over
 `.github/ci-areas.toml`): a pull request into `develop` runs only the jobs its diff can
-affect, on a small matrix; the merge queue, anything aimed at `main`, and the nightly run
+affect, on a small matrix; anything aimed at `main`, and the nightly run
 every job on the full matrix.
 
 ## Pushing in this repository

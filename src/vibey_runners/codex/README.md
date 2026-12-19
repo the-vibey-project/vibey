@@ -277,7 +277,7 @@ Around them:
 - [vibey](https://github.com/the-vibey-project/vibey) — the queue-based conductor: INTAKE, DESIGN,
   an optional VISUAL_DESIGN stage, BUILD and REVIEW, then three opt-in deployment stages. It
   drives five engines: `claudeloop` and `codexloop` (paid), and three local ones: `gptossloop`,
-  the sovereign default on GPT-OSS, and the opt-in `qwenloop` on Qwen (both from the local runner
+  the opt-in sovereign failover on GPT-OSS, and the opt-in `qwenloop` on Qwen (both from the local runner
   in [`src/vibey_runners/qwen`](https://github.com/the-vibey-project/vibey/tree/develop/src/vibey_runners/qwen)),
   and `claudeloop-local`, claudeloop on a local profile (vibey ADR-0064). Local engines are
   preferred first. `cursorloop` and `agyloop` were retired by vibey ADR-0078. PostgreSQL-backed.

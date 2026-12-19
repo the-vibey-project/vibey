@@ -756,9 +756,10 @@ succeeded or was skipped. The develop ruleset requires `gates`, `Lint and static
 `No-loss property suite (10,000 examples)`, both `VS Code extension` jobs, `No skip markers`
 and `CI result` (`.vibey-gh.toml [rulesets.integration]`). Which of these run is decided by the
 `plan` job (`vibey-gh ci-areas` over `.github/ci-areas.toml`): a pull request into
-develop runs only the jobs its diff can affect, on a small matrix; the merge queue,
-anything aimed at main, and the nightly `schedule` (06:17 UTC, on develop's tip) run
-every job on the full matrix. The nightly is skipped when develop's tip is the head of
+develop runs only the jobs its diff can affect, on a small matrix; anything aimed at
+main, and the nightly `schedule` (06:17 UTC, on develop's tip) run every job on the full
+matrix (develop has no merge queue: `vibey-gh merge-train` merges one pull request at a
+time with `gh pr merge`, squash only, once the required checks and approval are in). The nightly is skipped when develop's tip is the head of
 the last green nightly, and a red one keeps one tracking issue open (`nightly-report`,
 `vibey-gh ci-nightly`).'''
 brief = '''
@@ -827,9 +828,10 @@ succeeded or was skipped. The develop ruleset requires `gates`, `Lint and static
 `No-loss property suite (10,000 examples)`, both `VS Code extension` jobs, `No skip markers`
 and `CI result` (`.vibey-gh.toml [rulesets.integration]`). Which of these run is decided by the
 `plan` job (`vibey-gh ci-areas` over `.github/ci-areas.toml`): a pull request into
-develop runs only the jobs its diff can affect, on a small matrix; the merge queue,
-anything aimed at main, and the nightly `schedule` (06:17 UTC, on develop's tip) run
-every job on the full matrix. The nightly is skipped when develop's tip is the head of
+develop runs only the jobs its diff can affect, on a small matrix; anything aimed at
+main, and the nightly `schedule` (06:17 UTC, on develop's tip) run every job on the full
+matrix (develop has no merge queue: `vibey-gh merge-train` merges one pull request at a
+time with `gh pr merge`, squash only, once the required checks and approval are in). The nightly is skipped when develop's tip is the head of
 the last green nightly, and a red one keeps one tracking issue open (`nightly-report`,
 `vibey-gh ci-nightly`).'''
 

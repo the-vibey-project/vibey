@@ -56,8 +56,8 @@ DESIGN-phase seed.
 vibey today conducts five engines over three runner packages: `claudeloop` and `codexloop`
 (the PAID tier), and `gptossloop`, `qwenloop` and `claudeloop-local` (the LOCAL tier). The
 local runner (`src/vibey_runners/qwen`) ships as two engines: `gptossloop`, the sovereign
-default on the Heretic v2 build of GPT-OSS 20B (ADR-0064, ADR-0099), and the opt-in
-`qwenloop` on Qwen. cursorloop and agyloop were retired and their runners removed (ADR-0078).
+failover on the Heretic v2 build of GPT-OSS 20B (ADR-0064, ADR-0099, ADR-0107), and `qwenloop`
+on Qwen, both opt-in; the Claude Code CLI is the default engine (ADR-0107). cursorloop and agyloop were retired and their runners removed (ADR-0078).
 
 The runbooks were committed on 2026-08-20 and 2026-08-21, when the runners, `vibey-gh`,
 `vibey-skills` and `vibey-bootstrap` were separate GitHub repositories. They are now members
@@ -77,7 +77,7 @@ workstream was run.
 | # | Workstream | Status | Evidence |
 |---|---|---|---|
 | 01 | Jira integration | Not started (re-checked) | No Jira code under `src/vibey`. Ticketing's sovereign default is Plane (`src/vibey/infrastructure/tracker/plane.py`, the chart's `plane.yaml`); under sub-doctrine 8.b, Jira is a declared-only relay, never the default |
-| 02 | copilotloop | Superseded (re-checked) | No copilotloop exists. The engine set is claudeloop, codexloop, gptossloop, qwenloop and claudeloop-local (`src/vibey/domain/engine.py`); since ADR-0064 gptossloop is the sovereign default and qwenloop its opt-in Qwen twin |
+| 02 | copilotloop | Superseded (re-checked) | No copilotloop exists. The engine set is claudeloop, codexloop, gptossloop, qwenloop and claudeloop-local (`src/vibey/domain/engine.py`); since ADR-0064 gptossloop is the sovereign engine (the failover, opt-in, ADR-0107) and qwenloop its opt-in Qwen twin |
 | 03 | AWS + GCP | Partial: a stub (re-checked) | `src/vibey/infrastructure/aws/adapter.py` holds `InMemoryAWSClientAdapter`, a declared-only stub; there is no `infrastructure/gcp`. The deploy target's default is `openstack` (`DeployConfig.target` in `src/vibey/domain/config.py`). `vibey worker --azure {memory,az}` remains |
 | 04 | Docs scraper | Not started (re-checked) | No `docwatch` module, job kind or migration |
 | 05 | Kubernetes | Landed on minikube (re-checked) | PRs #73, #74, #76 (2026-08-21); CI `cluster-smoke` job. The image carries every runner (ADR-0037). The chart also deploys the self-hosted surfaces (Plane, Synapse, Ollama, the edge, Wazuh, Kannel, monitoring, docs, backup). Open: a `vibey serve` Deployment (the chart has none), cloud presets, AKS/EKS/GKE runs |
@@ -86,7 +86,7 @@ workstream was run.
 | 08 | Clients | Landed (re-checked) | `clients/app` (krypton mobile and web, React Native/Expo), `clients/desktop` (C on GTK 4, ADR-0073), `clients/vscode` (published to Open VSX), `clients/krypton-app` (the `krypton-app` package) and `packages/vibey-core` (the shared TypeScript core, ADR-0067), over the hub's API (ADR-0068) and device pairing (ADR-0071) |
 | 09 | Package managers | Partial (re-checked) | PyPI publishes `vibey-engine` (`vibey-engine.yml`) and `krypton-app` (`krypton-app.yml`); `openvsx.yml` publishes the extension; `release-binaries.yml` attaches the desktop Flatpak and tarball, the macOS `.dmg`, the web, Android and iOS builds and the `.vsix` to each GitHub Release. ADR-0019 governs the remaining channels |
 | 10 | Keep-awake | Not started (re-checked) | No `power` port or adapter |
-| 11 | OpenClaw / Moltbook | Not started (not re-checked) | Constrained by sub-doctrine 4.a |
+| 11 | OpenClaw / Moltbook | Not started (re-checked 2026-12-18) | No `integrations/` directory, no `infrastructure/moltbook/`, no `vibey moltbook` command. Constrained by sub-doctrine 4.a |
 | 12 | Integration surfaces | Largely landed (re-checked) | The conductor now ships the hub (`vibey serve`, ADR-0068), pairing (ADR-0071), devices that start, pause and unwind projects (ADR-0091), the MCP server (`vibey mcp`, ADR-0100), the ACP agent (`vibey acp`, ADR-0101), `vibey connect`, and `vibey -w` on GitHub's runners (ADR-0085), besides the signed outbound webhooks (`src/vibey/infrastructure/notify/webhook.py`). `vibey-gh` projects api/mcp/sdk/webhook (`vibey_gh/surfaces.py`). What is left is in runbook 12's own status line |
 | 13 | Cost & performance | Front 1 landed (not re-checked) | PR #70 (2026-08-21); Front 1 items 5–6 and Front 2 open |
 | 14 | Social engagement | Partial (not re-checked) | Community files, badges, ProperDocs site, social-signals surface |
@@ -108,11 +108,12 @@ line is 0.x.
 
 ## The rule every workstream starts from
 
-Sovereign self-hosted free is the only default on every surface, and paid is declared-only
-(sub-doctrine 8.b, ADR-0042). Each surface has one vibey-owned protocol and an always-on
-sovereign default: engine `gptossloop`, cloud OpenStack, forge Forgejo, tickets Plane, docs
+Sovereign self-hosted free is the default on every surface except the engine surface, and
+paid is declared-only elsewhere (sub-doctrine 8.b, ADR-0042, ADR-0107). Each surface has one
+vibey-owned protocol and an always-on sovereign default: cloud OpenStack, forge Forgejo, tickets Plane, docs
 BookStack, secrets Bitwarden, files Nextcloud, email Forward Email, SMS Fossify Messages,
-messaging Matrix with Element. A paid platform (Jira, Azure, AWS, GCP, GitHub, and the rest)
+messaging Matrix with Element. The engine surface is the declared exception: its default is the
+Claude Code CLI (`claudeloop`) and `gptossloop` is its sovereign failover. A paid platform (Jira, Azure, AWS, GCP, GitHub, and the rest)
 is a declared-only relay through the sovereign host. Local engines are preferred first
 (sub-doctrine 8.a). So 01 builds on Plane first, 03 on OpenStack first, and 07, 09 and 14 never
 make a paid channel the default.
@@ -153,7 +154,7 @@ gets `resets_at`, never block a worker on a human, and the sovereign default fir
 ```
 Phase A — foundation (unblocks everything else)
   13-cost-performance          # Front 1 LANDED (#70); items 5-6 + Front 2 open
-  06-engine-live-confirmation  # open; gptossloop (sovereign default, ADR-0064),
+  06-engine-live-confirmation  # open; gptossloop (sovereign failover, ADR-0064, ADR-0107),
                                # qwenloop, codexloop, claudeloop-local unconfirmed
 Phase B — scale-out
   05-server-mode-kubernetes    # LANDED on minikube (#73/#74/#76, ADR-0025):
@@ -206,7 +207,7 @@ parallel vibey projects when engine capacity allows.
 
 | Workstream | Needs before live verification |
 |---|---|
-| 06 engines | A codexloop session to capture real `events.jsonl` output; for gptossloop (on by default), a local Ollama serving the sovereign default model, the Heretic v2 build of GPT-OSS 20B (Ollama tag `hf.co/mradermacher/gpt-oss-20b-heretic-v2-GGUF:MXFP4_MOE`, ADR-0099; `VIBEY_SOVEREIGN_MODEL=stock` selects stock `gpt-oss:20b`); for qwenloop, `qwen3:14b` (or llama.cpp / vLLM weights) and `[features] qwenloop = true` |
+| 06 engines | A codexloop session to capture real `events.jsonl` output; for gptossloop (opt-in, `[features] gptossloop = true`), a local Ollama serving the sovereign default model, the Heretic v2 build of GPT-OSS 20B (Ollama tag `hf.co/mradermacher/gpt-oss-20b-heretic-v2-GGUF:MXFP4_MOE`, ADR-0099; `VIBEY_SOVEREIGN_MODEL=stock` selects stock `gpt-oss:20b`); for qwenloop, `qwen3:14b` (or llama.cpp / vLLM weights) and `[features] qwenloop = true` |
 | 03 clouds | An OpenStack tenant for the sovereign default; for the declared-only relays, `az login` + subscription, an AWS free-tier account + access key, a GCP free-tier project + service-account JSON |
 | 05 k8s | The minikube path already runs in CI (`cluster-smoke`). Remaining: 03's cloud tenants for AKS/EKS/GKE; LLM API keys for API-key engine mode |
 | 16 runner containers | A registry namespace + `packages:write` token; the same LLM API keys as 05; deploy keys for private target repos |
