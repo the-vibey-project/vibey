@@ -25,7 +25,7 @@ runs it daily" in the block below means exactly that: a daily lane names it.
 
 - **Mode when GitHub runs it daily:** act — may open a draft pull request; never merges, approves, releases or deletes.
 - **What it is for:** Find every failing workflow on the integration branch, fix its cause, and land the fix.
-- **Decision records:** 110, the newest 0110 — Cloud-grade clearance is its own axis, judged along the feasibility stage path.
+- **Decision records:** 111, the newest 0111 — A declared paid platform relays through its sovereign host, by one vocabulary and one lane.
 - **Lanes it keeps usable:** [CI](https://github.com/the-vibey-project/vibey/actions/workflows/ci.yml), [Branch health](https://github.com/the-vibey-project/vibey/actions/workflows/branch-health.yml), [Ruleset drift](https://github.com/the-vibey-project/vibey/actions/workflows/ruleset-drift.yml), [Repository profile](https://github.com/the-vibey-project/vibey/actions/workflows/repository-profile.yml), [Documentation deep scan](https://github.com/the-vibey-project/vibey/actions/workflows/documentation-deep-scan.yml), [Self-healer](https://github.com/the-vibey-project/vibey/actions/workflows/self-healer.yml), [Pin freshness](https://github.com/the-vibey-project/vibey/actions/workflows/pin-freshness.yml).
 - **Agent skills it relies on:** `.claude/skills/vibey-quality-gates/SKILL.md`.
 <!-- END GENERATED continuation:state -->

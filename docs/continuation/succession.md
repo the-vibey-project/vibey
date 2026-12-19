@@ -19,7 +19,7 @@ name below still exists where it says, and changes nothing.
 
 - **Mode when GitHub runs it weekly:** drill — verifies and reports; changes nothing.
 - **What it is for:** Hand the project to a new steward: what they must hold, where it is declared, and how to verify it.
-- **Decision records:** 110, the newest 0110 — Cloud-grade clearance is its own axis, judged along the feasibility stage path.
+- **Decision records:** 111, the newest 0111 — A declared paid platform relays through its sovereign host, by one vocabulary and one lane.
 <!-- END GENERATED continuation:state -->
 
 ## The prompt
