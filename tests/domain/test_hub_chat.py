@@ -455,3 +455,60 @@ def test_format_gate_prompt_and_summarize_turn() -> None:
         project_id=PID,
     )
     assert abandon_real["reply"] == "Project unwound."
+
+
+@pytest.mark.parametrize(
+    ("message", "name", "intake"),
+    [
+        (
+            "use vibey to build me a mobile app for ordering pizza online",
+            "mobile-app-for-ordering",
+            "build me a mobile app for ordering pizza online",
+        ),
+        (
+            "Please ask vibey to make a markdown parser with tables",
+            "markdown-parser-with-tables",
+            "make a markdown parser with tables",
+        ),
+        ("vibey, build a clean parser", "clean-parser", "build a clean parser"),
+        (
+            "vibey: create the weekly report service",
+            "weekly-report-service",
+            "create the weekly report service",
+        ),
+        ("build me a pizza ordering app", "pizza-ordering-app", "build me a pizza ordering app"),
+        (
+            "Make us a small invoicing tool",
+            "small-invoicing-tool",
+            "Make us a small invoicing tool",
+        ),
+    ],
+)
+def test_a_plain_words_build_request_starts_a_project(message: str, name: str, intake: str) -> None:
+    intent = HUB_CHAT.parse(message)
+    assert intent.kind == "start_project"
+    assert intent.tool_name == "vibey_start_project"
+    assert intent.name == name
+    assert intent.intake == intake
+
+
+def test_naming_vibey_starts_a_project_even_beside_a_selected_one() -> None:
+    intent = HUB_CHAT.parse("use vibey to build me a second app for tracking bees", project_id=PID)
+    assert intent.kind == "start_project"
+
+
+def test_a_bare_building_verb_inside_a_project_is_not_a_new_project() -> None:
+    assert HUB_CHAT.parse("make it blue and add a footer", project_id=PID).kind == "status"
+
+
+@pytest.mark.parametrize(
+    "message", ["create gate", "use vibey to go", "vibey, status please", "build it"]
+)
+def test_a_short_or_unaddressed_request_is_not_a_project(message: str) -> None:
+    assert HUB_CHAT.parse(message).kind == "projects"
+
+
+def test_an_attached_resource_never_names_the_project() -> None:
+    intent = HUB_CHAT.parse("use vibey to build me a parser app now\n\nATTACHED zebra stripes text")
+    assert intent.name == "parser-app-now"
+    assert intent.intake.endswith("ATTACHED zebra stripes text")
