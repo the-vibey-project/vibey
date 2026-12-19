@@ -1,10 +1,11 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 import subprocess
 from pathlib import Path
+from typing import Any
 
 import pytest
 
-from vibey.application.conformance import run_conformance
+from vibey.application.conformance import ConformanceReport, run_conformance
 from vibey.domain.capacity import CreditsExhausted
 from vibey.domain.engine import EngineId
 from vibey.infrastructure.engines.classify import CREDITS_FIXTURES
@@ -17,6 +18,16 @@ from vibey.infrastructure.engines.descriptors import (
 from vibey.infrastructure.engines.scripted import ScriptedEngine
 
 
+async def _conformance(adapter: Any, **kwargs: Any) -> ConformanceReport:
+    """`run_conformance` with its two bounded waits cut down: the re-tail for a late verdict (default
+    10 s) to a tenth of a second, and the poll for the run directory to fill (default 30 s) to one.
+    Those defaults are what a real engine gets; against a scripted one that never writes the
+    file they are ten and thirty seconds of nothing, per test. A test of a window passes its own."""
+    kwargs.setdefault("verdict_poll_seconds", 0.1)
+    kwargs.setdefault("run_dir_poll_seconds", 1.0)
+    return await run_conformance(adapter, **kwargs)
+
+
 def _fixtures_for(engine_id: EngineId) -> list[tuple[str, dict[str, object], type]]:
     return [("credits", CREDITS_FIXTURES[engine_id], CreditsExhausted)]
 
@@ -24,7 +35,7 @@ def _fixtures_for(engine_id: EngineId) -> list[tuple[str, dict[str, object], typ
 async def test_scripted_engine_passes_full_conformance(tmp_path: Path) -> None:
     engine = ScriptedEngine(descriptor=CLAUDELOOP, base_dir=tmp_path)
 
-    report = await run_conformance(engine, capacity_fixtures=_fixtures_for(CLAUDELOOP.engine_id))
+    report = await _conformance(engine, capacity_fixtures=_fixtures_for(CLAUDELOOP.engine_id))
 
     assert report.ok, [c for c in report.checks if not c.ok]
     assert {c.name for c in report.checks} == {
@@ -44,7 +55,7 @@ async def test_scripted_engine_passes_full_conformance(tmp_path: Path) -> None:
 async def test_all_four_scripted_descriptors_pass_conformance(descriptor, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
     engine = ScriptedEngine(descriptor=descriptor, base_dir=tmp_path)
 
-    report = await run_conformance(engine, capacity_fixtures=_fixtures_for(descriptor.engine_id))
+    report = await _conformance(engine, capacity_fixtures=_fixtures_for(descriptor.engine_id))
 
     assert report.ok, [c for c in report.checks if not c.ok]
 
@@ -54,7 +65,7 @@ async def test_explicit_trivial_worktree_is_used(tmp_path: Path) -> None:
     engine = ScriptedEngine(descriptor=CLAUDELOOP, base_dir=tmp_path)
     custom_worktree = str(tmp_path / "custom-conformance")
 
-    report = await run_conformance(
+    report = await _conformance(
         engine,
         capacity_fixtures=_fixtures_for(CLAUDELOOP.engine_id),
         trivial_worktree=custom_worktree,
@@ -77,7 +88,7 @@ async def test_existing_trivial_worktree_refreshes_local_git_identity(tmp_path: 
         check=True,
     )
 
-    report = await run_conformance(
+    report = await _conformance(
         engine,
         capacity_fixtures=_fixtures_for(CLAUDELOOP.engine_id),
         trivial_worktree=str(existing_worktree),
@@ -107,7 +118,7 @@ async def test_existing_trivial_worktree_refreshes_local_git_identity(tmp_path: 
 async def test_not_installed_fails_binary_check_without_crashing(tmp_path: Path) -> None:
     engine = ScriptedEngine(descriptor=CLAUDELOOP, base_dir=tmp_path, installed=False)
 
-    report = await run_conformance(engine)
+    report = await _conformance(engine)
 
     assert report.ok is False
     binary_check = next(c for c in report.checks if c.name == "binary")
@@ -125,7 +136,7 @@ async def test_a_deliberately_broken_descriptor_is_detected_not_crashed_on(
         help_text="--preset low",  # missing most of the claimed flags
     )
 
-    report = await run_conformance(engine)
+    report = await _conformance(engine)
 
     assert report.ok is False
     flags_check = next(c for c in report.checks if c.name == "flags")
@@ -141,7 +152,7 @@ async def test_a_plan_flag_is_a_claimed_flag_the_help_must_show(tmp_path: Path) 
 
     flagged = replace(CLAUDELOOP, plan_flag="--plan")
 
-    shown = await run_conformance(ScriptedEngine(descriptor=flagged, base_dir=tmp_path / "a"))
+    shown = await _conformance(ScriptedEngine(descriptor=flagged, base_dir=tmp_path / "a"))
     assert next(c for c in shown.checks if c.name == "flags").ok is True
 
     without = ScriptedEngine(
@@ -149,7 +160,7 @@ async def test_a_plan_flag_is_a_claimed_flag_the_help_must_show(tmp_path: Path) 
         base_dir=tmp_path / "b",
         help_text=ScriptedEngine(descriptor=CLAUDELOOP, base_dir=tmp_path / "c").help_text,
     )
-    flags = next(c for c in (await run_conformance(without)).checks if c.name == "flags")
+    flags = next(c for c in (await _conformance(without)).checks if c.name == "flags")
     assert flags.ok is False
     assert "--plan" in flags.detail
 
@@ -166,7 +177,7 @@ async def test_capabilities_flag_is_checked_against_help(descriptor, tmp_path: P
 
     assert descriptor.capabilities_flag == "--capabilities"
 
-    shown = await run_conformance(ScriptedEngine(descriptor=descriptor, base_dir=tmp_path / "a"))
+    shown = await _conformance(ScriptedEngine(descriptor=descriptor, base_dir=tmp_path / "a"))
     assert next(c for c in shown.checks if c.name == "flags").ok is True
 
     unflagged = ScriptedEngine(
@@ -175,7 +186,7 @@ async def test_capabilities_flag_is_checked_against_help(descriptor, tmp_path: P
     without = ScriptedEngine(
         descriptor=descriptor, base_dir=tmp_path / "c", help_text=unflagged.help_text
     )
-    flags = next(c for c in (await run_conformance(without)).checks if c.name == "flags")
+    flags = next(c for c in (await _conformance(without)).checks if c.name == "flags")
     assert flags.ok is False
     assert "--capabilities" in flags.detail
 
@@ -187,7 +198,7 @@ async def test_wrong_capacity_mapping_is_caught_by_capacity_map_check(tmp_path: 
 
     bad_fixtures = [("credits", CREDITS_FIXTURES[EngineId.CLAUDELOOP], WindowExhausted)]
 
-    report = await run_conformance(engine, capacity_fixtures=bad_fixtures)
+    report = await _conformance(engine, capacity_fixtures=bad_fixtures)
 
     capacity_check = next(c for c in report.checks if c.name == "capacity_map")
     assert capacity_check.ok is False
@@ -202,7 +213,7 @@ async def test_missing_done_marker_fails_that_check_only(tmp_path: Path) -> None
         ],
     )
 
-    report = await run_conformance(engine)
+    report = await _conformance(engine)
 
     done_marker_check = next(c for c in report.checks if c.name == "done_marker")
     assert done_marker_check.ok is False
@@ -218,7 +229,7 @@ async def test_adapter_without_help_text_fails_the_flags_check(tmp_path: Path) -
     engine = _NoHelpTextAdapter(descriptor=CLAUDELOOP, base_dir=tmp_path)
     del engine.help_text  # slotted dataclass: remove the attribute entirely
 
-    report = await run_conformance(engine)
+    report = await _conformance(engine)
 
     flags_check = next(c for c in report.checks if c.name == "flags")
     assert flags_check.ok is False
@@ -234,7 +245,7 @@ async def test_version_below_minimum_fails_the_binary_check(tmp_path: Path) -> N
 
     engine = _OldVersionAdapter(descriptor=CLAUDELOOP, base_dir=tmp_path)
 
-    report = await run_conformance(engine)
+    report = await _conformance(engine)
 
     binary_check = next(c for c in report.checks if c.name == "binary")
     assert binary_check.ok is False
@@ -250,7 +261,7 @@ async def test_adapter_start_raising_fails_downstream_checks_without_crashing(
 
     engine = _BrokenStartAdapter(descriptor=CLAUDELOOP, base_dir=tmp_path)
 
-    report = await run_conformance(engine)
+    report = await _conformance(engine)
 
     assert report.ok is False
     for name in ("state_dir", "run_dir_shape", "snapshot_schema", "done_marker"):
@@ -293,7 +304,7 @@ async def test_run_dir_shape_waits_for_a_slow_real_engine_instead_of_racing_it(
 
     engine = _SlowToWriteAdapter(descriptor=CLAUDELOOP, base_dir=tmp_path)
 
-    report = await run_conformance(engine)
+    report = await _conformance(engine)
 
     check = next(c for c in report.checks if c.name == "run_dir_shape")
     assert check.ok is True, check.detail
@@ -306,7 +317,7 @@ async def test_missing_snapshot_fails_snapshot_schema_check(tmp_path: Path) -> N
 
     engine = _NoSnapshotAdapter(descriptor=CLAUDELOOP, base_dir=tmp_path)
 
-    report = await run_conformance(engine)
+    report = await _conformance(engine)
 
     check = next(c for c in report.checks if c.name == "snapshot_schema")
     assert check.ok is False
@@ -326,7 +337,7 @@ async def test_structured_verdict_claimed_but_missing_fails_that_check(tmp_path:
         ],
     )
 
-    report = await run_conformance(engine, verdict_poll_seconds=0.1)
+    report = await _conformance(engine, verdict_poll_seconds=0.1)
 
     check = next(c for c in report.checks if c.name == "structured_verdict")
     assert check.ok is False
@@ -340,7 +351,7 @@ async def test_structured_verdict_not_claimed_is_ok(tmp_path: Path) -> None:
     # for the configured local model (§1: "partial").
     engine = ScriptedEngine(descriptor=CLAUDELOOP_LOCAL, base_dir=tmp_path)
 
-    report = await run_conformance(engine)
+    report = await _conformance(engine)
 
     check = next(c for c in report.checks if c.name == "structured_verdict")
     assert check.ok is True
@@ -364,7 +375,7 @@ async def test_a_missing_snapshot_fails_the_run_dir_shape_check(tmp_path: Path) 
         script=[{"kind": "SessionSeeded", "at": "2026-01-01T00:00:00+00:00", "payload": {}}],
     )
 
-    report = await run_conformance(engine, run_dir_poll_seconds=0.05)
+    report = await _conformance(engine, run_dir_poll_seconds=0.05)
 
     shape = next(c for c in report.checks if c.name == "run_dir_shape")
     assert shape.ok is False
@@ -387,7 +398,7 @@ async def test_an_adapter_that_raises_fails_the_control_plane_check_rather_than_
         script=[{"kind": "SessionSeeded", "at": "2026-01-01T00:00:00+00:00", "payload": {}}],
     )
 
-    report = await run_conformance(engine)
+    report = await _conformance(engine)
 
     control = next(c for c in report.checks if c.name == "control_plane")
     assert control.ok is False
@@ -444,7 +455,7 @@ async def test_late_verdict_is_found_by_the_bounded_re_tail(tmp_path: Path) -> N
                 yield event
 
     adapter = _LateVerdict()
-    report = await run_conformance(adapter, verdict_poll_seconds=5.0)  # type: ignore[arg-type]
+    report = await _conformance(adapter, verdict_poll_seconds=5.0)  # type: ignore[arg-type]
 
     verdict = next(c for c in report.checks if c.name == "structured_verdict")
     assert verdict.ok is True
@@ -467,7 +478,7 @@ async def test_terminal_meta_status_is_accepted_as_completion_evidence(tmp_path:
         meta_status="finished",
     )
 
-    report = await run_conformance(engine)
+    report = await _conformance(engine)
 
     done_marker_check = next(c for c in report.checks if c.name == "done_marker")
     assert done_marker_check.ok is True
@@ -485,7 +496,7 @@ async def test_a_non_finished_meta_status_is_not_completion_evidence(tmp_path: P
         meta_status="failed",
     )
 
-    report = await run_conformance(engine)
+    report = await _conformance(engine)
 
     done_marker_check = next(c for c in report.checks if c.name == "done_marker")
     assert done_marker_check.ok is False
@@ -515,7 +526,7 @@ async def test_absent_meta_json_leaves_the_done_marker_check_failing(tmp_path: P
     )
     engine.mode = "missing"
 
-    report = await run_conformance(engine)
+    report = await _conformance(engine)
 
     assert next(c for c in report.checks if c.name == "done_marker").ok is False
 
@@ -529,6 +540,6 @@ async def test_unreadable_meta_json_is_treated_as_no_evidence_not_a_crash(tmp_pa
     )
     engine.mode = "corrupt"
 
-    report = await run_conformance(engine)
+    report = await _conformance(engine)
 
     assert next(c for c in report.checks if c.name == "done_marker").ok is False

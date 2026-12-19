@@ -336,6 +336,27 @@ def _hermetic_host_health(
 
 
 @pytest.fixture(autouse=True)
+def _hermetic_claude_config(
+    request: pytest.FixtureRequest,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path_factory: pytest.TempPathFactory,
+) -> None:
+    """`vibey doctor` runs the real `claudeloop doctor`, which asks the Claude Code CLI for
+    `mcp list`, and that health-checks every MCP server the developer's own account has
+    configured (50 s on a machine with 118 of them, 0.5 s with none). No test may depend on
+    that: every test sees a Claude Code config folder with no servers and no login, so the
+    answer and its cost no longer depend on whose machine runs it. A test that needs the real
+    CLI against the real account is marked `live` or `paid` and keeps the ambient folder."""
+    if request.node.get_closest_marker("live") or request.node.get_closest_marker("paid"):
+        return
+    if "/tests/live/" in str(request.node.fspath):
+        return
+    empty = tmp_path_factory.getbasetemp() / "claude-config-empty"
+    empty.mkdir(exist_ok=True)
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(empty))
+
+
+@pytest.fixture(autouse=True)
 def _hermetic_web_search(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> None:
     """Web search is local-first: with nothing set, vibey asks a SearXNG on loopback, and with a
     Brave key it falls back to Brave. No test may reach either for real, nor read a real key

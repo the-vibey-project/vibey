@@ -19,6 +19,7 @@ import re
 import shutil
 import signal
 import subprocess  # nosec B404 - fixed argv, never shell=True
+import time
 from collections.abc import AsyncIterator, Mapping
 from contextlib import suppress
 from dataclasses import dataclass, field
@@ -194,6 +195,14 @@ class LoopProcessAdapter:
     reaped before the adapter gives up on it and logs `engine_process_not_reaped`
     (#283). The adapter is built without the project's config, so this is a
     constructor value, like `doctor_timeout`."""
+    events_wait_seconds: float = 10.0
+    """How long `tail` waits for a run's `events.jsonl` to appear before it gives up and
+    ends the stream. It was a hard-coded 10 seconds, which made every test of the
+    never-appears path wait the whole of it; a constructor value like `doctor_timeout`."""
+    stop_summary_wait_seconds: float = 30.0
+    """How long `stop` waits for the runner to write a non-empty `stop-summary.md` before it
+    reads whatever is there. It was a hard-coded 30 seconds, which made every test of the
+    never-written path wait the whole of it; a constructor value like `doctor_timeout`."""
     stop_grace_seconds: float = 2.0
     """How long `stop` waits for a runner to exit on its stop file before it ends the
     runner's whole process group (SIGTERM, then the reaper's SIGKILL). A constructor
@@ -551,11 +560,10 @@ class LoopProcessAdapter:
         files = self._files_of(handle.run_dir)
 
         # Wait for events.jsonl to exist
-        for _ in range(100):  # 10 seconds max
-            if files.size(events_path) is not None:
-                break
-            await asyncio.sleep(0.1)
-        else:
+        events_deadline = time.monotonic() + self.events_wait_seconds
+        while files.size(events_path) is None and time.monotonic() < events_deadline:
+            await asyncio.sleep(min(0.1, self.events_wait_seconds))
+        if files.size(events_path) is None:
             logger.warning(
                 "events_file_missing",
                 run_id=str(handle.run_id),
@@ -843,10 +851,9 @@ class LoopProcessAdapter:
 
         # Wait for stop-summary.md (with timeout)
         summary_path = handle.run_dir / "stop-summary.md"
-        for _ in range(60):  # 30 seconds max
-            if (files.size(summary_path) or 0) > 0:
-                break
-            await asyncio.sleep(0.5)
+        summary_deadline = time.monotonic() + self.stop_summary_wait_seconds
+        while time.monotonic() < summary_deadline and (files.size(summary_path) or 0) <= 0:
+            await asyncio.sleep(min(0.5, self.stop_summary_wait_seconds))
 
         summary = ""
         complete = False
