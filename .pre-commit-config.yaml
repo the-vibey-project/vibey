@@ -15,6 +15,15 @@ repos:
         pass_filenames: false
         stages: [pre-push]
 
+      - id: secret-scan
+        # The credential-shaped-text scan CI runs as "Gate 0 - secret scan": the family's one
+        # catalogue of credential shapes (vibey-runners-common) over the files being committed,
+        # with scripts/secret_scan.toml as the allowlist. Fast, so it runs on every commit.
+        name: no credential-shaped text in the committed files
+        entry: uv run --extra dev python scripts/secret_scan.py
+        language: system
+        stages: [pre-commit]
+
       - id: static-gates
         # The trees `[[tool.vibey.static_gates]]` declares besides src/vibey: measured at
         # 4.2 s cold, so it runs at the same stage as the mypy hook above (CI: Gate 3b).
