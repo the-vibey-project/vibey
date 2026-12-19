@@ -392,7 +392,7 @@ Before you let it answer anything, ask it to show you the gate and its proposed 
   `vibey connect --client <id>` command for each client, and the ACP route, where vibey is the
   agent and sets the computer up on first contact.
 - [Drive a project from anywhere](drive-a-project.md): the same four actions from a terminal
-  or the desktop app.
+  or a chat assistant over ACP or MCP.
 - [CLI reference: `vibey connect`](../reference/cli.md#vibey-connect) and
   [`vibey mcp`](../reference/cli.md#vibey-mcp): every flag and default.
 
