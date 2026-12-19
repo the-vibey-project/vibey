@@ -11,7 +11,7 @@ repository under `src/vibey_runners/`. It orchestrates design → build → revi
 an optional visual-design interstitial, plus an opt-in deployment stage set
 (`[deploy] enabled = false` by default; default target `openstack`). One package —
 `pip install vibey-engine` delivers the whole engine family, engines and tools
-included (ADR-0037, ADR-0069); the apps it once shipped beside were retired (ADR-0108). Python 3.12+. The version
+included (ADR-0037, ADR-0069); the apps it once shipped beside are removed from the tree (ADR-0108, proposed and awaiting ratification). Python 3.12+. The version
 is held below 1.0 by `[version] max_major = 0` in `.vibey-gh.toml`: a breaking change
 derives a minor release, never 1.0.0.
 
