@@ -87,6 +87,7 @@ nav:
       - Use vibey in a regulated environment: guides/outcomes/take-vibey-into-a-regulated-environment.md
   - Case studies:
       - How vibey survives a crashed agent: case-studies/how-vibey-survives-a-crashed-agent.md
+  - Roadmap: roadmap.md
   - Current estimate: estimate.md
   - Continuation prompts:
       - continuation/index.md

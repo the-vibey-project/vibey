@@ -59,6 +59,39 @@ installed: Claude Code, Claude Desktop, Codex, Cursor, VS Code and Gemini CLI ov
 over ACP (`vibey connect --list` names the seven). Those clients reach the hub through
 `vibey mcp` or `vibey acp`, with the agent principal's scopes ([`[hub] agent_scopes`](configuration.md#hub)).
 
+## A first request
+
+With the hub running, read the host token from the state directory and list your projects. The
+state directory is `[hub] state_dir`, else the platform state directory plus `/hub`:
+`~/Library/Application Support/vibey/hub` on macOS and `~/.local/state/vibey/hub` on Linux.
+
+```bash
+STATE="$HOME/Library/Application Support/vibey/hub"   # Linux: "$HOME/.local/state/vibey/hub"
+curl -H "Authorization: Bearer $(cat "$STATE/token")" http://127.0.0.1:8765/api/v1/projects
+```
+
+The host token holds every scope, so the call is allowed. The answer is a JSON array, newest
+project first, the same document `vibey projects --json` prints
+(`ProjectsPresenter._record` in `src/vibey/cli/projects.py`); `[]` means no project exists yet:
+
+```json
+[
+  {
+    "project_id": "3f2b8c1e-5a47-4d9e-8b2a-1c6d7e9f0a12",
+    "name": "greeter",
+    "phase": "BUILD",
+    "cycle": 1,
+    "max_cycles": 3,
+    "repo_path": "/home/you/git/greeter",
+    "created_at": "2026-12-19T11:04:22.518301+00:00",
+    "open_gates": 0
+  }
+]
+```
+
+A missing or wrong token is refused with 401, and a principal that lacks the route's scope with
+403; see [Who may do what](#who-may-do-what).
+
 ## The contract
 
 The hub is `vibey serve` ([ADR-0068](../architecture/decisions/0068-the-hub.md)), API version

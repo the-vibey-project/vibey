@@ -1,5 +1,5 @@
 %%{init: {"flowchart": {"htmlLabels": true}} }%%
-%% Vibey — comprehensive architecture map. Status as of 2026-09-29.
+%% Vibey — comprehensive architecture map. Status as of 2026-12-19.
 %% Layers: source modules & onion boundaries, public interfaces, the six-phase
 %% workflow, the ledger/handoff data flow, the isolation/security boundary, the
 %% uv-workspace monorepo tenants, the governance canon, and the CI/release/docs
@@ -11,7 +11,7 @@ flowchart TB
     User(("Developer"))
 
     subgraph Interfaces["Public interfaces — cli/, tui/ are the outermost onion ring"]
-        CLI["cli/main.py (+ budget · driver · gates · hub_pair · ledger_search ·<br/>ledger_publication · loops · projects · queue · sabbath · serve · status · ultra)<br/>vibey new (--intake) · serve · sabbath · projects · gates · answer · work ·<br/>watch · recover · status · engines · loops · cost · install ·<br/>doctor (--sovereign-fit) · migrate · operator · worker ·<br/>design · visual · deploy · ledger (search · export · site · show) ·<br/>queue · budget (no-cap · cap) · ultra · driver · hub<br/>(+ cli/early_signals.py SIGTERM latch, ADR-0026)"]
+        CLI["cli/main.py (+ budget · driver · gates · hub_pair · ledger_search ·<br/>ledger_publication · loops · projects · queue · sabbath · serve · status · ultra)<br/>vibey new (--intake) · serve · sabbath · projects · gates · answer · work ·<br/>watch · recover · status · engines · loops · cost · install ·<br/>doctor (--sovereign-fit) · migrate · operator · worker ·<br/>design · visual · deploy · ledger (search · export · site · show) ·<br/>queue · budget (no-cap · cap) · ultra · driver · hub<br/>mcp · acp · connect · inputs · state (sync · status · export · import) ·<br/>search · fetch · searxng · supervisor · -w (run on the workflows)<br/>(+ cli/early_signals.py SIGTERM latch, ADR-0026)"]
         TUI["tui/dashboard.py<br/>live dashboard + ledger replay"]
         TomlCfg["vibey.toml<br/>domain/config.py schema + infrastructure/config_loader.py<br/>[features] local engines read by doctor/worker; [notifications] + [telemetry]<br/>copied into project config by vibey new<br/>(see docs/reference/configuration.md)"]
         K8sCRD["VibeyProject CRD (vibey.dev/v1alpha1)<br/>reconciled by infrastructure/operator/<br/>(pip install 'vibey-engine[operator]')"]
@@ -125,6 +125,27 @@ flowchart TB
     VSCodeExt --> VibeyCore
     MobileWeb --> VibeyCore
     kryptonApp -->|starts vibey serve| Hub
+
+    subgraph Agents["Agent, state, web and run-input surfaces — all reach the hub or the ports"]
+        McpAcp["cli/mcp.py · cli/acp.py · cli/connect.py<br/>vibey mcp: stdio MCP server over the hub (ADR-0100);<br/>vibey acp: ACP agent for editors such as Zed, user-level services (ADR-0101);<br/>vibey connect: writes the registration into Claude Code, Claude Desktop, Codex,<br/>Cursor, VS Code, Gemini CLI and Zed. They present the agent token (agent_scopes)"]
+        WorkflowsRun["cli/workflows.py · infrastructure/workflows/<br/>vibey -w: run a command on vibey-remote.yml, GitHub-hosted runner (ADR-0085);<br/>hub routes /api/v1/workflows/runs need the workflows scope"]
+        StateSync["cli/state.py · infrastructure/state/<br/>vibey state: sealed copy of the database on the vibey-state branch,<br/>AES-256-GCM, three-way merge against the last synced commit (ADR-0086)"]
+        WebSearch["cli/web.py · cli/searxng.py · infrastructure/web/ · infrastructure/searxng/<br/>vibey search / fetch: local-first search on SearXNG, Brave only as a backup;<br/>hub routes /api/v1/web/* need the web scope"]
+        RunInputs["cli/inputs.py · infrastructure/inputs/<br/>vibey inputs add / list: hash-addressed run inputs given to every BUILD run<br/>in its worktree and prompt, any loop; the ledger holds digests, never content (ADR-0104)"]
+        SovereignSurfaces["Sovereign forge and infrastructure surfaces<br/>Forgejo is the self-hosted forge: vibey-gh forge adapters map branch rules<br/>where Forgejo can express them and waive them loudly where not (ADR-0096, ADR-0097);<br/>OpenTofu is the infrastructure-as-code tool for AWS deployments (ADR-0095)"]
+    end
+    McpAcp -->|agent token, agent_scopes| Hub
+    WorkflowsRun -->|dispatch| ToolGh
+    McpAcp -.->|web scope| WebSearch
+    Hub --> WebSearch
+    Hub --> WorkflowsRun
+    CLI --> StateSync
+    CLI --> RunInputs
+    CLI --> McpAcp
+    CLI --> WorkflowsRun
+    RunInputs -.->|"every BUILD run"| AppResources
+    StateSync -.->|"vibey-state branch"| AppResources
+    ToolGh -.->|forge adapters| SovereignSurfaces
 
     subgraph Operations["Operator controls — effort, failover, rest and dispatch"]
         Ultra["ULTRA (ADR-0063) — cli/ultra.py · application/ultra_control.py ·<br/>db/ultra_control_store.py; budget no-cap / cap (sub-doctrine 8.b)"]
