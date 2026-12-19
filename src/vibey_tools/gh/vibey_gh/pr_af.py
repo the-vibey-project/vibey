@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 import time
 import urllib.error
@@ -43,6 +44,9 @@ _SUCCEEDED = frozenset({"succeeded", "success", "completed"})
 _FAILED = frozenset({"failed", "cancelled", "canceled", "error", "timed_out", "timeout"})
 # A node that is still registering with a fresh control plane answers 404/503 for a
 # moment. Retry those while the dispatch window is open, rather than calling it a failure.
+# The failure pr-af reports when a model answers the intake step with `{}`: every required
+# field of `IntakeResult` missing at once.
+_EMPTY_INTAKE = re.compile(r"validation errors? for IntakeResult.*input_value=\{\}", re.DOTALL)
 _RETRYABLE = frozenset({404, 409, 425, 429, 500, 502, 503, 504})
 
 
@@ -396,27 +400,44 @@ class PrAfCommand:
             return f"{server}/{repository}/pull/{number}"
         return ""
 
+    def _reason(self, verdict: PrAfVerdictInterface, venue: str) -> str:
+        """The reason the gate and the summary publish, in words a person can act on.
+
+        pr-af's intake step asks the model for a structured `IntakeResult`. A model that
+        answers with an empty object fails that step with a wall of "Field required" lines
+        that never names the model and reads like a pr-af bug. It is a model that cannot
+        drive pr-af, so say that, name it, and say who decides the gate instead.
+        """
+        if verdict.passed is None and _EMPTY_INTAKE.search(verdict.reason):
+            return (
+                f"pr-af's intake step got an empty answer from its model `{self._model(venue)}`, "
+                "so there is no review to read; a different `[pr_automation.pr_af] model` is "
+                "the fix, and until then the fallback reviewer decides the gate"
+            )
+        return verdict.reason
+
     def _finish(self, verdict: PrAfVerdictInterface, venue: str) -> int:
+        reason = self._reason(verdict, venue)
         self._write_outputs(
             {
                 "passed": "" if verdict.passed is None else ("true" if verdict.passed else "false"),
                 "findings": str(verdict.findings),
                 "event": verdict.event,
-                "reason": verdict.reason,
+                "reason": reason,
                 "model": self._model(venue),
                 "venue": venue,
                 "cost_usd": f"{verdict.cost_usd:.4f}",
                 "duration_seconds": f"{verdict.duration_seconds:.1f}",
             }
         )
-        self._write_summary(verdict, venue)
+        self._write_summary(verdict, venue, reason)
         print(
             json.dumps(
                 {
                     "passed": verdict.passed,
                     "findings": verdict.findings,
                     "event": verdict.event,
-                    "reason": verdict.reason,
+                    "reason": reason,
                     "budget_exhausted": verdict.budget_exhausted,
                 }
             ),
@@ -430,7 +451,9 @@ class PrAfCommand:
             with open(target, "a", encoding="utf-8") as handle:
                 handle.writelines(f"{name}={value}\n" for name, value in values.items())
 
-    def _write_summary(self, verdict: PrAfVerdictInterface, venue: str) -> None:
+    def _write_summary(
+        self, verdict: PrAfVerdictInterface, venue: str, reason: str | None = None
+    ) -> None:
         target = self._env.get("GITHUB_STEP_SUMMARY")
         if not target:
             return
@@ -447,7 +470,7 @@ class PrAfCommand:
             f"- Model: `{self._model(venue)}`",
             f"- Outcome: **{outcome}**",
             f"- Review event: `{verdict.event or 'none'}`",
-            f"- Reason: {verdict.reason}",
+            f"- Reason: {verdict.reason if reason is None else reason}",
         ]
         if verdict.cost_usd:
             lines.append(f"- Cost: ${verdict.cost_usd:.2f}")
