@@ -1640,7 +1640,7 @@ Detail, with test-first task breakdowns, in
 | **M6** | Phase ② BUILD end to end | Parallel worktrees, integration, escalation ladder, budget caps | done |
 | **M7** | Phase ③ REVIEW + loop-backs + deployment choice | Full delivery loop plus explicit local-complete versus deployment-opt-in routing | done |
 | **M8** | TUI, cost reporting, OTel, notifications | `vibey watch` usable for an overnight run | done for runtime recording; external telemetry export remains open |
-| **M9** | Isolation levels (container), security hardening, threat-model review | Container mode passes egress allow-list test | partial: container runtime written but not wired; no egress allow-list or `vm` |
+| **M9** | Isolation levels (container), security hardening, threat-model review | Container mode passes egress allow-list test | partial: `container` is wired for loop-engine sessions behind the egress gate, with a validated allow-list and fail-closed networks, all unit-tested; not run against a real Docker daemon. Open: DESIGN/decompose sessions and preflight probes still run on the host, CLI-login credentials do not cross into the container, and `vm` has no runtime |
 | **M10** | Optional Phases ④–⑥: Azure deployment stage set | An explicit opt-in can deploy durably in ⑤ and reach a verified demo or actionable human gate in ⑥; an opt-out finishes locally without cloud work | done; in-memory Azure client unless `--azure az` |
 
 The table stops at M10, where the original plan stopped. Work beyond it is tracked in the
