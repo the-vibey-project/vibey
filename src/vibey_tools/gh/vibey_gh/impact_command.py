@@ -92,7 +92,7 @@ class ImpactCommand(ImpactCommandInterface):
 
     # ------------------------------------------------------------------ build
 
-    def build(self, *, extra_args: Sequence[str] = ()) -> int:
+    def build(self, *, extra_args: Sequence[str] = (), from_data: Path | None = None) -> int:
         wiring = self._wiring
         try:
             commit = wiring.view.head()
@@ -100,6 +100,15 @@ class ImpactCommand(ImpactCommandInterface):
         except GitError as exc:
             print(f"vibey-gh: test-impact: {exc}", file=sys.stderr)
             return 1
+        if from_data is not None:
+            # The suite already ran, under `--cov-context=test`, in a step that judged its
+            # result (CI's full tier, which also applies the floors to the same data): fold that
+            # data into the map and run nothing. A run is never repeated just to be mapped.
+            try:
+                return self._write(CommandResult(0), wiring.root / from_data, commit, dirty)
+            except ImpactMapError as exc:
+                print(f"vibey-gh: test-impact: {exc}", file=sys.stderr)
+                return 1
         work = wiring.root / WORK_DIR
         shutil.rmtree(work, ignore_errors=True)
         work.mkdir(parents=True)
@@ -178,6 +187,13 @@ class ImpactCommand(ImpactCommandInterface):
         select = actions.add_parser(
             "select", help="print the test files a change can affect, or FULL for any doubt"
         )
+        build.add_argument(
+            "--from-data",
+            type=Path,
+            metavar="FILE",
+            help="fold this coverage data file, recorded with `--cov-context=test`, into the "
+            "map instead of running the suite",
+        )
         select.add_argument("--base", help="the base revision (default: `[select] default_base`)")
         select.add_argument("--json", action="store_true", help="one JSON object, not paths")
         for each in (build, select):
@@ -206,7 +222,7 @@ class ImpactCommand(ImpactCommandInterface):
         command = cls(wiring, runner=runner)
         if args.impact_action == "build":
             extra = args.pytest_args[1:] if args.pytest_args[:1] == ["--"] else args.pytest_args
-            return command.build(extra_args=extra)
+            return command.build(extra_args=extra, from_data=args.from_data)
         return command.select(
             base=args.base or wiring.config.default_base, fmt="json" if args.json else "plain"
         )

@@ -22,10 +22,40 @@ uv run coverage report --include='src/vibey/cli/*' --fail-under=100
 The build **fails** if any layer drops below 100%. This is not aspirational
 (ADR-0023). `tui/` has tests under `tests/tui/` but no floor of its own.
 
+### Where the floors are checked: the test tiers
+
+The floor does not move; the step that checks it does (ADR-0023, amended 2026-12-19;
+`docs/plans/test-tiers.md`). The earlier a step runs, the less it tests:
+
+| Tier | When | Runs |
+|---|---|---|
+| T0 | `git commit` | ruff, the commit-message check |
+| T1 | `git push` | the tests the change can affect, with branch coverage on the changed lines (`vibey-gh cover-changed --run-selection`); `lint-imports`; `mypy --strict` where Python changed. No whole-layer floors, bandit or pip-audit. `VIBEY_PREPUSH_FULL=1 git push` forces the full tier locally |
+| T2 | pull request into `develop` | the `gates` job runs the selected tests and the diff-coverage gate instead of the whole suite and the four floors, when the selection can narrow the change; any doubt (no map, changed `pyproject.toml`, workflow, `conftest.py`, migration, lock file, a file the map never saw) runs the full tier |
+| T3 | push to `develop` or `main`, pull request into `main`, merge queue, nightly, dispatch | the full suite, the four 100% floors, bandit and pip-audit, unchanged |
+
+**While you write the code,** after editing a file under `src/vibey/`, run
+
+```bash
+uv run --extra dev vibey-gh cover-changed --files src/vibey/domain/rotation.py
+```
+
+It runs only the tests mapped to that file, with branch coverage, and prints each uncovered line and
+branch of your changes (`path:line  uncovered (...)`); exit 1 means write the test that covers them.
+Claude Code runs it for you after every `Edit` or `Write` of such a file (the `PostToolUse` hook in
+`.claude/settings.json`, `scripts/cover_hook.py`, never blocking). Cursor, Codex and Antigravity have no
+such hook: run the command yourself as a step after each source edit. Skipping it is not a bypass, because the
+push and the pull request run the same command. It needs the affected-tests map (`.vibey/test-impact.json`,
+a gitignored cache): build it once with `uv run --extra dev vibey-gh test-impact build` on a clean tree
+(a full instrumented run, a few minutes). Without a map, or with a stale one, the selection is the whole
+suite, and the hook says so instead of running it.
+
 ## Running locally
 
-The default `addopts` are `-m 'not paid' -n auto --maxprocesses=8`: paid tests are
-excluded and everything runs under pytest-xdist.
+The default `addopts` are `-m 'not paid' -n auto --dist=loadgroup`: paid tests are
+excluded and everything runs under pytest-xdist, one worker per core, bounded by the
+database server's `max_connections` (`tests/conftest.py`, a budget of 8 connections
+per worker with 10 held back; it was a flat `--maxprocesses=8` that left cores idle).
 
 **Every session needs Postgres**, including a run of pure domain tests:
 `tests/conftest.py` connects at `pytest_configure`, migrates a

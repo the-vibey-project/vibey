@@ -230,8 +230,9 @@ class ImpactPlannerInterface(Protocol):
 class ImpactCommandInterface(Protocol):
     """`test-impact build` and `test-impact select`."""
 
-    def build(self, *, extra_args: Sequence[str] = ()) -> int:
-        """Run the suite once with contexts and write the map; 0 on success."""
+    def build(self, *, extra_args: Sequence[str] = (), from_data: Path | None = None) -> int:
+        """Run the suite once with contexts and write the map; 0 on success. With `from_data`,
+        fold an existing coverage data file into the map and run nothing."""
         ...
 
     def select(self, *, base: str, fmt: str) -> int:
@@ -243,7 +244,15 @@ class ImpactCommandInterface(Protocol):
 class CoverChangedCommandInterface(Protocol):
     """`cover-changed`: run the affected tests and report changed lines nothing covers."""
 
-    def run(self, *, base: str, files: Sequence[str] | None, fmt: str) -> int:
+    def run(
+        self,
+        *,
+        base: str,
+        files: Sequence[str] | None,
+        fmt: str,
+        run_selection: bool = False,
+    ) -> int:
         """0 when every changed executable line and branch is covered, 1 when not, 2 when
-        the check itself could not be made."""
+        the check itself could not be made. `run_selection`: with no changed source line to
+        judge, still run the selected tests and fail when they fail."""
         ...

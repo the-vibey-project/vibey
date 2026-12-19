@@ -228,6 +228,60 @@ def _arm_stack_dump() -> None:
         faulthandler.register(signal.SIGUSR1, all_threads=True)
 
 
+# How many xdist workers the suite may start: the cores, bounded by the database's connections.
+#
+# `-n auto` is one worker per core, and every worker owns a database cloned from the template and
+# connects to it. The old answer was a flat `--maxprocesses=8` in addopts: safe, and a cap that left
+# cores idle on any larger machine (a 10-core laptop ran 8). The real bound is the server's
+# `max_connections`, so that is what is read: each worker is budgeted CONNECTIONS_PER_WORKER
+# connections (a worker was seen holding two to five open at once on 2026-12-19; the budget is a
+# deliberate multiple of that, not a measured peak), RESERVE are left for everyone else on the
+# server (other sessions, the reaper, an admin), and the rest divides into workers. At the default
+# `max_connections = 100` that is 11 workers; on a server tuned higher it is the core count. When
+# the server cannot be asked, the old cap applies: fail toward fewer workers, never more.
+
+
+class XdistWorkerBudget:
+    """The worker count the suite may use against one database server."""
+
+    CONNECTIONS_PER_WORKER = 8
+    RESERVE = 10
+    FALLBACK_CAP = 8
+
+    def __init__(self, admin_dsn: str, cores: int) -> None:
+        self._dsn = admin_dsn
+        self._cores = max(1, cores)
+
+    def limit(self) -> int:
+        try:
+            max_connections = asyncio.run(self._max_connections())
+        except Exception:  # an unreachable or unreadable server is the fallback, not an error
+            return min(self._cores, self.FALLBACK_CAP)
+        return self.bound(max_connections, self._cores)
+
+    @classmethod
+    def bound(cls, max_connections: int, cores: int) -> int:
+        """At least one worker, at most one per core, and never more than the connections allow."""
+        affordable = (max_connections - cls.RESERVE) // cls.CONNECTIONS_PER_WORKER
+        return max(1, min(max(1, cores), affordable))
+
+    async def _max_connections(self) -> int:
+        connection = await asyncpg.connect(self._dsn, timeout=5)
+        try:
+            return int(await connection.fetchval("SHOW max_connections"))
+        finally:
+            await connection.close()
+
+
+def pytest_xdist_auto_num_workers(config: pytest.Config) -> int:
+    """`-n auto`: one worker per core (xdist's own count), bounded by what the database server
+    can connect (`XdistWorkerBudget`, above). Replaces the flat `--maxprocesses=8` addopts cap."""
+    from xdist.plugin import pytest_xdist_auto_num_workers as cores
+
+    admin = _replace_dbname(_resolve_base_dsn(), "postgres")
+    return XdistWorkerBudget(admin, cores(config)).limit()
+
+
 def pytest_configure(config: pytest.Config) -> None:
     global _BASE_DSN
     # First, so a hang in the database setup below is as legible as one in a test.
