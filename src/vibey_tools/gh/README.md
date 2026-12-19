@@ -416,7 +416,7 @@ access of its own. See [Threat model](docs/threat-model.md) for the full boundar
 | `vibey-gh rulesets [--dry-run] [--check]` | Reconcile the integration and release branch rulesets from `[rulesets]`; `--check` is read-only and exits 1 when any live ruleset differs from the declaration. |
 | `vibey-gh sdk|api|mcp|webhook CAPABILITY` | Invoke the same canonical capability through each supported public surface. |
 
-`vibey-gh --help` lists 62 subcommands. The table above covers the delivery path; these are the
+`vibey-gh --help` lists 64 subcommands. The table above covers the delivery path; these are the
 rest, each with the one-line purpose its own `--help` gives:
 
 | Command | Purpose |
@@ -444,6 +444,8 @@ rest, each with the one-line purpose its own `--help` gives:
 | `vibey-gh estimate --operation OP [--json]` | Before a run: feasibility along the pipeline, duration, cost, and distance from peak; unknown where unmeasured. |
 | `vibey-gh forecast [--limit N] [--json] [--strict]` | Continuously estimate remaining delivery time and all billing-system usage. |
 | `vibey-gh paper-figures (--emit DIR \| --inline FILE)` | Emit the paper's figures as standalone TeX, or inline their SVG renderings. |
+| `vibey-gh test-impact build\|select [--base B] [--json]` | Build the affected-tests map from one instrumented run (`.vibey/test-impact.json`, a gitignored cache), or print the pytest selection for a diff; any doubt selects `FULL`, and the reasons are named. |
+| `vibey-gh cover-changed [--base B] [--files F…] [--json]` | Run the selected tests with branch coverage and report only the changed lines and branches nothing covers; exit 1 if any. |
 | `vibey-gh ci-areas [--base B] [--head H]` | Turn a diff into the CI areas it touches, a tier and the matrices to run. |
 | `vibey-gh ci-matrix --job JOB [--tier pr\|full]` | Print the rows of one CI matrix job from the declared map. |
 | `vibey-gh ci-nightly last-green\|report` | The nightly full CI run: its last-green watermark and its red tracking issue. |
