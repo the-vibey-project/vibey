@@ -20,7 +20,7 @@ curl -fsSL https://raw.githubusercontent.com/the-vibey-project/vibey/main/script
 
 It does not set up PostgreSQL 14 or later, the database, Ollama or the model; `vibey doctor`,
 which it runs last, lists what is still missing. [Install](../install.md) walks through the
-rest and every krypton app, and [Downloads](../downloads.md) has the files. To drive vibey from
+rest, and [Downloads](../downloads.md) has the files. To drive vibey from
 Claude Code, Codex, Cursor, VS Code, Claude Desktop, Gemini CLI (over MCP) or Zed (over ACP),
 see `vibey connect` in the [ACP guide](../acp.md).
 

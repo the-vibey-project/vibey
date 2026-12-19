@@ -49,8 +49,6 @@ vibey serve
 
 Other ways to start the same hub:
 
-- `krypton` (from the `krypton-app` package, installed with `install.sh --with-krypton`)
-  starts `vibey serve` and opens it in your browser.
 - `vibey hub start` starts it in the background, in your configuration folder.
 - `vibey mcp` and `vibey acp` start it when they need it.
 

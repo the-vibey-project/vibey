@@ -510,7 +510,7 @@ Like [`vibey mcp`](#vibey-mcp), it reaches the local hub as the scoped `agent` p
 (`<state_dir>/agent.token`) and never as the host, so the hub's
 [`[hub] agent_scopes`](configuration.md#hub) bound everything it does, and it never holds
 `spend`. Each prompt goes to the hub's chat endpoint (`POST /api/v1/chat/messages`) as you
-would type it in the krypton app, `/` commands included, and shows on the client as one tool
+would type it in the chat, `/` commands included, and shows on the client as one tool
 call (`pending`, `in_progress`, then `completed` or `failed`) followed by the hub's reply, shown
 as plain text (see below).
 A session starts in the [`[acp] default_mode`](configuration.md#acp): `observe` reads only;

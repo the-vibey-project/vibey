@@ -157,9 +157,10 @@ Every client can show it and switch it **off**.
 
 **Check.**
 
-- *Machine:* a meta test reads the shared command table in `@vibey/core` and fails when a
-  client lacks a command, or has one the table does not list.
-- *Reviewer:* the release gallery shows each feature on each client.
+- *Machine:* none now. The shared command table and the clients it checked are retired
+  ([ADR-0108](../architecture/decisions/0108-acp-is-the-primary-interface.md), proposed).
+- *Reviewer:* a per-release transcript walkthrough of the front door replaces the gallery
+  (proposed in ADR-0108, awaiting ratification).
 
 ## BB-8 — The release gallery, signed off by the operator
 
