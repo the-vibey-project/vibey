@@ -69,7 +69,23 @@ class GitlinkSeal:
         with handle:
             return handle.read()
 
+    @property
+    def quarantined(self) -> Path:
+        return self._path.with_name(".git.vibey-quarantine")
+
+    def quarantine(self) -> None:
+        """Move the `.git` file aside, so host `git` finds no repository in this worktree and
+        fails instead of following what a guest that is not confirmed gone may have written. A
+        guest still alive can write a new file there: this closes the common case, and only
+        `restore`, after the guest is confirmed deleted, makes the worktree usable again."""
+        if os.path.lexists(self._path):
+            os.rename(self._path, self.quarantined)
+
     def restore(self) -> bool:
+        """Put `.git` back as it was taken (and drop the quarantined copy); True when it had to
+        be written, whether the session rewrote it or `quarantine` had moved it."""
+        if os.path.lexists(self.quarantined):
+            os.unlink(self.quarantined)
         if self._read(self._path) == self._content:
             return False
         logger.warning("vm_gitlink_rewritten", path=str(self._path))

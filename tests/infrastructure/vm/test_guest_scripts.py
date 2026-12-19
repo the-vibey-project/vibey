@@ -15,6 +15,8 @@ def test_provision_names_the_gate_and_rejects_everything_else() -> None:
     assert "meta skuid $uid reject" in script
     # DNS is refused before loopback is allowed, so a stub resolver is no way out.
     assert script.index("dport { 53, 853 } reject") < script.index('oifname "lo" accept')
+    assert "systemctl disable --now systemd-resolved" in script
+    assert ": > /etc/resolv.conf" in script
     assert "gpasswd -d" in script and "/etc/sudoers.d/" in script
     assert "@HOST@" not in script and "@PORT@" not in script
 

@@ -69,11 +69,15 @@ class FakeSeal:
     path = Path("/wt/.git")
     taken: list[Path] = []
     restored = 0
+    quarantined = 0
 
     @classmethod
     def take(cls, worktree: Path) -> "FakeSeal":
         cls.taken.append(worktree)
         return cls()
+
+    def quarantine(self) -> None:
+        FakeSeal.quarantined += 1
 
     def restore(self) -> bool:
         FakeSeal.restored += 1
@@ -82,7 +86,7 @@ class FakeSeal:
 
 @pytest.fixture(autouse=True)
 def _reset() -> None:
-    FakeSeal.taken, FakeSeal.restored = [], 0
+    FakeSeal.taken, FakeSeal.restored, FakeSeal.quarantined = [], 0, 0
 
 
 def _launcher(runtime: FakeRuntime, gate: FakeGate | None = None) -> VmEngineLauncher:
@@ -220,9 +224,9 @@ async def test_a_vm_not_confirmed_deleted_is_not_followed_by_a_restore(tmp_path:
     launcher = _launcher(runtime)
     await launcher.wrap(["x"], run_id="r1", worktree=tmp_path, env={})
     runtime.gone = False
-    with pytest.raises(VmRuntimeError, match="not confirmed deleted.*do not run git"):
+    with pytest.raises(VmRuntimeError, match="not confirmed deleted.*git fails"):
         await launcher.kill("r1")
-    assert FakeSeal.restored == 0
+    assert (FakeSeal.restored, FakeSeal.quarantined) == (0, 1)
     runtime.gone = True  # the retry, from `close` or the caller, finds it gone
     await launcher.kill("r1")
     assert FakeSeal.restored == 1

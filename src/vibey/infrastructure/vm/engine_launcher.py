@@ -125,9 +125,12 @@ class VmEngineLauncher:
         # does not go on to run host git or a gate command there.
         if not await self._runtime.destroy(name):
             self._runs[run_id] = entry
+            # Host git then finds no repository here, whoever swallows the error below.
+            seal.quarantine()
             raise VmRuntimeError(
-                f"{name} is not confirmed deleted: do not run git or a gate command in "
-                f"{seal.path} until `limactl delete --force {name}` has succeeded"
+                f"{name} is not confirmed deleted: {seal.path} was moved aside, so git fails in "
+                f"that worktree until `limactl delete --force {name}` has succeeded and the run "
+                "is stopped again"
             )
         seal.restore()
 

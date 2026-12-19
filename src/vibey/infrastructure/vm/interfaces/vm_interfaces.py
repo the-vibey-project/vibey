@@ -58,6 +58,10 @@ class GitlinkSealInterface(Protocol):
         """The `.git` file it keeps."""
         ...
 
+    def quarantine(self) -> None:
+        """Move the `.git` file aside so host `git` fails in this worktree until `restore`."""
+        ...
+
     def restore(self) -> bool:
         """Put the worktree's `.git` file back as it was taken; True when it had been changed."""
         ...

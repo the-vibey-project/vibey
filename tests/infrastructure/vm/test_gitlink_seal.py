@@ -80,3 +80,30 @@ def test_a_gitlink_that_cannot_be_read_is_refused(tmp_path: Path) -> None:
             GitlinkSeal.take(tmp_path)
     finally:
         path.chmod(0o644)
+
+
+def test_a_quarantined_gitlink_is_gone_for_git_until_restored(tmp_path: Path) -> None:
+    seal = GitlinkSeal.take(_worktree(tmp_path))
+    seal.quarantine()
+    assert not (tmp_path / ".git").exists()
+    assert (tmp_path / ".git.vibey-quarantine").exists()
+    assert seal.restore() is True
+    assert (tmp_path / ".git").read_bytes() == LINK
+    assert not (tmp_path / ".git.vibey-quarantine").exists()
+
+
+def test_quarantine_moves_a_planted_link_aside_without_following_it(tmp_path: Path) -> None:
+    seal = GitlinkSeal.take(_worktree(tmp_path))
+    (tmp_path / ".git").unlink()
+    os.symlink(tmp_path / "elsewhere", tmp_path / ".git")
+    seal.quarantine()
+    assert not os.path.lexists(tmp_path / ".git")
+    seal.restore()
+    assert (tmp_path / ".git").read_bytes() == LINK
+
+
+def test_quarantining_a_missing_gitlink_is_a_no_op(tmp_path: Path) -> None:
+    seal = GitlinkSeal.take(_worktree(tmp_path))
+    (tmp_path / ".git").unlink()
+    seal.quarantine()
+    assert not os.path.lexists(tmp_path / ".git.vibey-quarantine")

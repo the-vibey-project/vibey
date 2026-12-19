@@ -15,6 +15,8 @@ The provision script runs once, as root, at first boot (Lima's `provision`, mode
   rejects everything else, IPv6 included;
 - it refuses the user's DNS and DNS-over-TLS even to loopback, where the distribution's stub
   resolver would forward the query upstream as another user (the proxy resolves names itself);
+- it stops the guest's local resolver and empties `resolv.conf`, so no name is resolved in the
+  guest at all (a probe proves it);
 - it removes that user's `sudo` rights, so the rules cannot be taken down from inside the
   session. Lima grants the user passwordless `sudo`, which would otherwise make every rule
   above advisory.
@@ -47,6 +49,11 @@ table inet vibey_job {
   }
 }
 RULES
+# No local resolver at all: the distribution's one (systemd-resolved) answers a query for any
+# user, over its socket as well as its stub address, and forwards it upstream as itself.
+systemctl disable --now systemd-resolved >/dev/null 2>&1 || true
+rm -f /etc/resolv.conf
+: > /etc/resolv.conf
 for file in /etc/sudoers.d/*; do
   if [ -f "$file" ] && grep -q "$user" "$file"; then rm -f "$file"; fi
 done
