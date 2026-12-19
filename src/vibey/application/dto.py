@@ -716,6 +716,36 @@ class EngineFailoverDecision:
 
 
 @dataclass(frozen=True, slots=True)
+class FailoverRestriction:
+    """What an active engine failover requires of selection (ADR-0070): the engine the
+    project's jobs run on, at the effort the failover names."""
+
+    target: EngineId
+    effort: Effort
+
+
+@dataclass(frozen=True, slots=True)
+class EngineFailoverReaction:
+    """What a paid engine's capacity rejection led to, as the job's handler sees it."""
+
+    result: str
+    """`none` (not a failover's business), `skipped` (a failover is configured but cannot
+    run -- `detail` says why), `failed_over`, `already` or `parked`."""
+    detail: str = ""
+    gate: HumanGateRequest | None = None
+    """The gate that replaces the job's Defer when the no-loss gate ended in HUMAN."""
+
+
+@dataclass(frozen=True, slots=True)
+class EngineProbeOutcome:
+    """What one claim-time look at an active failover did."""
+
+    result: str
+    """`idle`, `gated`, `not_due`, `probe_failed`, `handed_back`, `parked` or `error`."""
+    detail: str = ""
+
+
+@dataclass(frozen=True, slots=True)
 class PlannedNotice:
     """A notice a dry-run reminder sweep would have sent."""
 
