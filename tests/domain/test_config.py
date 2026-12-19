@@ -308,6 +308,14 @@ def test_wrong_type_for_optional_field_is_rejected() -> None:
         load_config_from_string(text)
 
 
+@pytest.mark.parametrize("entry", ['"*"', '"10.0.0.1"', '"https://github.com"', "443"])
+def test_an_egress_entry_that_widens_the_allow_list_is_rejected(entry: str) -> None:
+    text = f'[project]\nname = "x"\n\n[isolation]\negress = [{entry}]\n'
+    with pytest.raises(ConfigError) as caught:
+        load_config_from_string(text)
+    assert caught.value.path == "isolation.egress"
+
+
 def test_require_reports_missing_field_by_path() -> None:
     from vibey.domain.config import _require
 

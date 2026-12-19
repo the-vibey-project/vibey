@@ -14,6 +14,7 @@ from typing import Any, ClassVar
 
 from vibey.domain.defect import DEFAULT_IDENTICAL_FAILURES, MIN_IDENTICAL_FAILURES
 from vibey.domain.design_default_scope import DEFAULT_SCOPE, DefaultScope
+from vibey.domain.egress import EgressPolicy, EgressRuleError
 from vibey.domain.engine import RETIRED_ENGINES
 from vibey.domain.errors import VibeyError
 from vibey.domain.gate_notice import (
@@ -1013,6 +1014,10 @@ def _parse_isolation(data: dict[str, Any]) -> IsolationConfig:
             "isolation.level", f"must be one of {VALID_ISOLATION_LEVELS}, got {level!r}"
         )
     egress = _optional(table, "egress", "isolation.egress", list, [])
+    try:
+        EgressPolicy.parse(egress)
+    except EgressRuleError as error:
+        raise ConfigError("isolation.egress", str(error)) from error
     return IsolationConfig(
         level=level,
         allow_push=_optional(table, "allow_push", "isolation.allow_push", bool, False),
