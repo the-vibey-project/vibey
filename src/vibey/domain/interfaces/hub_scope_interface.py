@@ -9,6 +9,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     from vibey.domain.hub_scope import HubAction, HubScope
 
 
@@ -20,8 +22,9 @@ class HubScopePolicyInterface(Protocol):
         """True only when `granted` holds the one scope `action` needs."""
         ...
 
-    def action_for_gate(self, kind: str) -> HubAction:
-        """The action answering a gate of `kind` counts as: spending, or a plain answer."""
+    def action_for_gate(self, kind: str, options: Sequence[str] = ()) -> HubAction:
+        """The action answering a gate of `kind` with `options` counts as: spending (a spend
+        kind, or the deployment opt-in), or a plain answer."""
         ...
 
     def reserved(self, capability: str) -> bool:
