@@ -191,7 +191,7 @@ async def test_a_failing_restore_does_not_fail_close(tmp_path: Path) -> None:
 
     launcher = VmEngineLauncher(FakeRuntime(), FakeGate(), worker="w", seal=Broken)  # type: ignore[arg-type]
     await launcher.wrap(["x"], run_id="r1", worktree=tmp_path, env={})
-    await launcher.close()
+    assert await launcher.close() is None
 
 
 async def test_orphans_are_the_prefixed_instances_this_launcher_did_not_start(

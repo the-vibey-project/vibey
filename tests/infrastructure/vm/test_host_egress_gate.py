@@ -58,7 +58,8 @@ async def test_the_environment_is_exactly_the_gates(
 async def test_lines_before_the_ready_line_are_skipped(tmp_path: Path) -> None:
     body = "print('starting', flush=True)\n" + UP
     gate = HostEgressGate(EgressPolicy.parse([]), gate_script=_script(tmp_path, body))
-    await gate.ensure()
+    endpoint = await gate.ensure()
+    assert endpoint.proxy.startswith("host.lima.internal:")
     await gate.stop()
 
 
@@ -98,6 +99,7 @@ def test_a_free_port_is_one_that_can_be_bound() -> None:
     port = HostEgressGate.free_port()
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", port))
+        assert probe.getsockname()[1] == port
 
 
 async def test_the_shipped_gate_script_is_found_and_serves(tmp_path: Path) -> None:

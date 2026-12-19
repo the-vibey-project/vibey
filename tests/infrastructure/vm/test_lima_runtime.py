@@ -24,7 +24,7 @@ class FakeLima:
         if self.raises:
             raise OSError("boom")
         if self.hang:
-            await asyncio.sleep(5)
+            await asyncio.Event().wait()  # never set: cut off by the timeout
         return self.results.get(argv[1], (0, "", ""))
 
 
