@@ -322,7 +322,8 @@ Your first project on the local engine, after the `--full` install (or after
    vibey doctor
    ```
 
-   You should see `gptossloop` installed, the model found, and PostgreSQL ready. Paid engines
+   Switch the local engine on first (`export VIBEY_FEATURE_GPTOSSLOOP=1`, ADR-0107). You should
+   then see `gptossloop` installed, the model found, and PostgreSQL ready. Paid engines
    show `auth FAIL` until you log in to them; that does not stop a local run.
 
 2. Make a folder for the project. BUILD takes a git worktree from it, so it must be a git
@@ -346,11 +347,12 @@ Your first project on the local engine, after the `--full` install (or after
    vibey doctor --conformance --record --engine gptossloop
    ```
 
-5. Start a worker. It runs DESIGN and the work plan on the local model, then BUILD on
-   `gptossloop`, and keeps going until something needs you:
+5. Start a worker. With the local engine switched on it runs DESIGN and the work plan on the
+   local model (`--provider gptossloop`), then BUILD on `gptossloop`, and keeps going until
+   something needs you:
 
    ```bash
-   vibey worker
+   vibey worker --provider gptossloop
    ```
 
 6. In a second terminal, answer what waits on you. `vibey gates` prints each open gate's id,
