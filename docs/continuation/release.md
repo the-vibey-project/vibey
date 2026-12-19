@@ -20,7 +20,7 @@ below still holds and changes nothing.
 
 - **Mode when GitHub runs it weekly:** drill — verifies and reports; changes nothing.
 - **What it is for:** Derive the version, promote develop to main, and verify every channel and every asset.
-- **Decision records:** 109, the newest 0109 — AWS deployments run OpenTofu through the command executor, behind `CloudClientPort`.
+- **Decision records:** 110, the newest 0110 — Cloud-grade clearance is its own axis, judged along the feasibility stage path.
 - **Lanes it keeps usable:** [Promote](https://github.com/the-vibey-project/vibey/actions/workflows/promote-to-main.yml), [Release](https://github.com/the-vibey-project/vibey/actions/workflows/vibey-engine.yml), [GitHub Release](https://github.com/the-vibey-project/vibey/actions/workflows/github-release.yml), [Release binaries](https://github.com/the-vibey-project/vibey/actions/workflows/release-binaries.yml), [Release surfaces](https://github.com/the-vibey-project/vibey/actions/workflows/release-surfaces.yml).
 - **Agent skills it relies on:** `.claude/skills/vibey-releasing/SKILL.md`.
 <!-- END GENERATED continuation:state -->
