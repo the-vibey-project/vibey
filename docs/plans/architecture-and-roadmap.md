@@ -45,7 +45,7 @@ description: "How vibey is built: one PostgreSQL queue, an append-only ledger, a
 >
 > **Not built:** the media-provider port, adapters and generation jobs of §14 (only
 > `visual.inventory` / `visual.plan` and `vibey visual accept|waive` exist); the `container`
-> and `vm` isolation levels of §11 (the `container` level is wired for loop-engine sessions but untested on a real daemon); per-tool-invocation spans (§13);
+> and `vm` isolation levels of §11 (both are wired for loop-engine sessions and unit-tested against fakes; neither has been run against a real Docker daemon or a real hypervisor); per-tool-invocation spans (§13);
 > `vibey up` (§4). Live Azure mutation exists but is off unless a worker is started with
 > `--azure az` (§15). The engine failover of
 > [ADR-0070](../architecture/decisions/0070-failover-to-the-sovereign-engine-and-handback-on-a-recorded-probe.md)
@@ -316,9 +316,9 @@ workspace ([ADR-0021](../architecture/decisions/0021-one-tree-history-preserved.
 shared `common` package), and `src/vibey_tools/` (`gh`, `skills`, `bootstrap` — the
 packages `vibey_gh`, `vibey_skills`, `vibey_bootstrap`). The krypton clients that once lived under `clients/` (mobile and web, desktop in C on GTK 4,
 VS Code, and the `krypton-app` package that shipped them) and the TypeScript core they shared
-are retired and removed from the tree
-([ADR-0108](../architecture/decisions/0108-acp-is-the-primary-interface.md), which supersedes
-in part ADR-0065, ADR-0067, ADR-0069 and ADR-0073): a person reaches vibey through an agent
+are gone from the code tree; the decision to retire them is not yet ratified
+([ADR-0108](../architecture/decisions/0108-acp-is-the-primary-interface.md), which, once ratified,
+supersedes in part ADR-0065, ADR-0067, ADR-0069 and ADR-0073): a person reaches vibey through an agent
 they already use, over `vibey acp` or `vibey mcp`.
 Each Python tenant keeps its own test, lint and coverage gates in this repository's CI
 ([ADR-0022](../architecture/decisions/0022-absorbed-packages-keep-their-own-gates.md)), and
@@ -1202,7 +1202,7 @@ isolation levels, selected per project:
 |---|---|---|---|
 | `worktree` (default) | git worktree + destructive-command denies | concurrent-edit corruption | Implemented: worktree per item and engine state dirs excluded from git. The deny-list exists in `domain/command_guard.py` but nothing calls it yet. |
 | `container` | Docker/Podman, repo bind-mounted, network egress allow-listed to provider APIs | filesystem escape, exfiltration | Wired for loop-engine sessions. `infrastructure/container/` builds a hardened `docker`/`podman run` (read-only root, `--network=none` by default). `isolation.egress` is validated when read (`domain/egress.py`) and enforced by the runner's egress gate. Each loop-engine session runs in a container behind that gate when `level = "container"` (`infrastructure/container/isolation.py`); not yet exercised against a real Docker daemon. |
-| `vm` | Firecracker/Lima microVM | kernel-level escape | Accepted by config only; no runtime. |
+| `vm` | Lima VM (QEMU or Apple Virtualization), one per session | kernel-level escape | Wired for loop-engine sessions (`infrastructure/vm/`), same egress gate as `container`, with four in-guest probes (gate reachable, no direct egress, no DNS, no sudo) before the engine starts. Unit-tested against a fake `limactl`; **never booted against a real hypervisor** (its one real test is skipped unless Lima is installed and `VIBEY_VM_E2E=1`). Firecracker was not chosen: it is Linux/KVM only. |
 
 Until container mode is wired, every level behaves as `worktree`. The planned
 `vibey doctor` nudge and an `autonomous` config key were not built. (The vibey
@@ -1572,7 +1572,7 @@ max_cycles    = 10
 strict_loopback = false          # true forces REVIEW → DESIGN always
 
 [isolation]
-level         = "worktree"       # worktree | container | vm (only worktree has a runtime)
+level         = "worktree"       # worktree | container | vm
 allow_push    = false
 egress        = ["api.anthropic.com", "api.openai.com"]  # validated; enforced by the egress gate in a container run
 
@@ -1647,7 +1647,7 @@ Detail, with test-first task breakdowns, in
 | **M6** | Phase ② BUILD end to end | Parallel worktrees, integration, escalation ladder, budget caps | done |
 | **M7** | Phase ③ REVIEW + loop-backs + deployment choice | Full delivery loop plus explicit local-complete versus deployment-opt-in routing | done |
 | **M8** | TUI, cost reporting, OTel, notifications | `vibey watch` usable for an overnight run | done: runtime recording and OTLP export (per-tool-invocation spans and media metrics remain open) |
-| **M9** | Isolation levels (container), security hardening, threat-model review | Container mode passes egress allow-list test | partial: `container` is wired for loop-engine sessions behind the egress gate, with a validated allow-list and fail-closed networks, all unit-tested; not run against a real Docker daemon. Open: DESIGN/decompose sessions and preflight probes still run on the host, CLI-login credentials do not cross into the container, and `vm` has no runtime |
+| **M9** | Isolation levels (container), security hardening, threat-model review | Container mode passes egress allow-list test | partial: `container` is wired for loop-engine sessions behind the egress gate, with a validated allow-list and fail-closed networks, all unit-tested; not run against a real Docker daemon. Open: DESIGN/decompose sessions and preflight probes still run on the host, CLI-login credentials do not cross into the container, and `vm` has a runtime that has only run against fakes |
 | **M10** | Optional Phases ④–⑥: Azure deployment stage set | An explicit opt-in can deploy durably in ⑤ and reach a verified demo or actionable human gate in ⑥; an opt-out finishes locally without cloud work | done; in-memory Azure client unless `--azure az` |
 
 The table stops at M10, where the original plan stopped. Work beyond it is tracked in the

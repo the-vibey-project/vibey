@@ -7,7 +7,7 @@ service the CLI uses -- never a query of its own.
 """
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -34,7 +34,7 @@ from vibey.application.hub.interfaces.hub_service_interface import (
 )
 from vibey.application.hub.interfaces.lifecycle_interface import ProjectLifecycleInterface
 from vibey.domain.errors import LifecycleInvalid, UnknownGate, UnknownProject
-from vibey.domain.hub_scope import HubForbidden, HubScope
+from vibey.domain.hub_scope import DEPLOYMENT_OPT_IN_OPTIONS, HubForbidden, HubScope
 from vibey.domain.ledger import EventKind
 from vibey.domain.phase import Phase
 
@@ -401,6 +401,25 @@ async def test_a_spending_gate_needs_spend_as_well_as_answer() -> None:
     spender = HubPrincipal(name="device:phone", scopes=frozenset({HubScope.ANSWER, HubScope.SPEND}))
     assert await service.answer_gate(
         spender, gate.gate_id, {"choice": "resume"}, request_id=None
+    ) == ("answered", gate.gate_id)
+
+
+async def test_the_deployment_opt_in_needs_spend_though_it_is_a_choice_gate() -> None:
+    """An agent holding `answer` alone must not be able to opt a project into provisioning
+    real infrastructure over MCP: the opt-in is a generic `choice` gate, so its options
+    (`local_only`, `deploy`) are what mark it as one that spends."""
+    world = World()
+    project = _project()
+    gate = replace(_gate(project, kind="choice"), options=DEPLOYMENT_OPT_IN_OPTIONS)
+    world.projects, world.gates = [project], [gate]
+    service = _service(world)
+    agent = HubPrincipal(name="agent", scopes=frozenset({HubScope.ANSWER, HubScope.RUN}))
+    with pytest.raises(HubForbidden):
+        await service.answer_gate(agent, gate.gate_id, {"choice": "deploy"}, request_id=None)
+    assert not [entry for entry in world.asked if entry[0] == "answer"]
+    host = HubPrincipal(name="host", scopes=frozenset({HubScope.ANSWER, HubScope.SPEND}))
+    assert await service.answer_gate(
+        host, gate.gate_id, {"choice": "local_only"}, request_id=None
     ) == ("answered", gate.gate_id)
 
 

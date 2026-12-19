@@ -351,7 +351,10 @@ members = ["src/vibey_runners/*", "src/vibey_tools/*"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"
-addopts = "-m 'not paid' -n auto --maxprocesses=8 --dist=loadgroup"
+# `-n auto` is one worker per core, bounded by the database server's connection limit in
+# tests/conftest.py (`pytest_xdist_auto_num_workers`, `XdistWorkerBudget`). It was a flat
+# `--maxprocesses=8`, which left cores idle on a larger machine.
+addopts = "-m 'not paid' -n auto --dist=loadgroup"
 # No single test may hang the suite (tests/meta/test_a_hung_test_names_itself.py). A test
 # still running at `faulthandler_timeout` has every thread's stack dumped, and at `timeout`
 # it FAILS, named, and the suite carries on. Generous on purpose: the slowest honest test is

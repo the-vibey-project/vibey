@@ -816,22 +816,6 @@ def _clip_glows(tile: list[Shape], size: float, radius: float) -> list[Shape]:
     return out
 
 
-#: Raster targets: output path -> (scene name, pixel width, pixel height, opaque).
-ICON_SIZES_HICOLOR = (16, 22, 24, 32, 48, 64, 128, 256, 512)
-ICONSET = (
-    (16, 1),
-    (16, 2),
-    (32, 1),
-    (32, 2),
-    (128, 1),
-    (128, 2),
-    (256, 1),
-    (256, 2),
-    (512, 1),
-    (512, 2),
-)
-
-
 def _icon_for(pixels: int) -> str:
     """Which level of atom detail an icon of this size carries. A module function: a lookup."""
     if pixels <= 16:
@@ -912,22 +896,6 @@ class IdentityEmitter(EmitterInterface):
         """Every PNG this design ships, and the scene and size it is drawn from."""
         out: dict[Path, tuple[str, int, int, bool]] = {}
         base = Path("design/dist/icons")
-        for n in ICON_SIZES_HICOLOR:
-            scene = _icon_for(n)
-            out[base / f"hicolor/{n}x{n}/apps/vibey.png"] = (scene, n, n, False)
-        for n, scale in ICONSET:
-            px = n * scale
-            name = f"icon_{n}x{n}{'@2x' if scale == 2 else ''}.png"
-            out[base / f"macos/vibey.iconset/{name}"] = (
-                _icon_for(px),
-                px,
-                px,
-                False,
-            )
-        out[base / "ios/AppIcon-1024.png"] = ("icon", 1024, 1024, True)
-        out[base / "android/ic_launcher_foreground.png"] = ("android-foreground", 432, 432, False)
-        out[base / "android/ic_launcher_background.png"] = ("android-background", 432, 432, True)
-        out[base / "android/ic_launcher_legacy-512.png"] = ("icon", 512, 512, False)
         out[base / "web/favicon-16.png"] = ("icon-tiny", 16, 16, False)
         out[base / "web/favicon-32.png"] = (_icon_for(32), 32, 32, False)
         out[base / "web/apple-touch-icon.png"] = ("icon", 180, 180, True)

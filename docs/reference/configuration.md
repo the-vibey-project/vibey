@@ -537,7 +537,10 @@ Parsed only.
 | `allow_push` | boolean | `false` | Whether a worktree may push to a remote. |
 | `image` | string | `""` | The image every engine session runs in at `container` level. Required then, with no default: which tools a job needs is the project's call. It must hold the engine's binary. |
 | `gate_image` | string | `""` | The image the egress gate runs in (needs `python3`). Required at `container` level. |
-| `egress` | array of strings | `[]` | Hosts a `container` job may reach over HTTPS (port 443), and nothing else. Each element is a string; a bare host (`api.anthropic.com`) or `*.suffix` (every name below `suffix`, never `suffix` itself). An IP address, `*`, a wildcard on a top-level domain (`*.com`), a scheme, path, credential, comma or port is refused when the file is read. Empty means no network at all. |
+| `vm_template` | string | `""` | The Lima template a `vm` job boots from: a built-in name (`ubuntu-lts`, `template:debian`) or a local `.yaml` path. Required at `vm` level, no default; a URL, an option-like value or `..` is refused when the file is read. It must provide the engine's binary. |
+| `vm_limactl` | string | `"limactl"` | The Lima command (a name on `PATH` or an absolute path). Declared, never searched for or installed. |
+| `vm_cpus`, `vm_memory_gib`, `vm_disk_gib` | integer | `2`, `4`, `20` | Size of each job's VM (whole numbers of at least 1). |
+| `egress` | array of strings | `[]` | Hosts a `container` or `vm` job may reach over HTTPS (port 443), and nothing else. Each element is a string; a bare host (`api.anthropic.com`) or `*.suffix` (every name below `suffix`, never `suffix` itself). An IP address, `*`, a wildcard on a top-level domain (`*.com`), a scheme, path, credential, comma or port is refused when the file is read. Empty means no network at all. |
 
 ```toml
 [isolation]
@@ -564,8 +567,51 @@ read-only root, all capabilities dropped, `no-new-privileges`, the worktree moun
 path, no network but the egress gate, and the engine's allow-listed environment passed by name
 (`-e NAME`) so a credential never appears in `ps`. The worker starts the gate on first use. This
 is read off the project record, which `vibey new` copies from `[isolation]`, so it takes effect
-for projects created after this change; `vm` is schema-valid and has no runtime, and the worker
-refuses to start a project that asks for it.
+for projects created after this change.
+
+### `level = "vm"` { #isolation-vm }
+
+Each loop-engine session runs in its own [Lima](https://lima-vm.io) virtual machine (QEMU or
+Apple's Virtualization framework underneath: the same commands on macOS and Linux), named
+`vibey-vm-<worker>-<run id>`, with its own kernel. vibey never installs or downloads a
+hypervisor: the worker refuses to start a `vm` project when `vm_limactl` is not on `PATH`, saying so
+in `vibey doctor` terms. What the guest gets:
+
+- the worktree, mounted read-write at its own path, and **no other host file** (the instance's
+  `mounts` are replaced, so Lima's default read-only `$HOME` mount is gone);
+- no network but the egress gate: the same gate and the same `egress` list as `container`, run as a
+  host process that the guest reaches at `host.lima.internal`. A first-boot `nftables` rule lets the
+  session's user reach only loopback and that gate, and its `sudo` rights are removed so the rule
+  cannot be lifted from inside; the user's DNS is refused even to loopback, and the guest's local
+  resolver is stopped with an empty `resolv.conf`, since a stub resolver would forward queries
+  upstream as another user. **Before the engine starts, four probes run in the
+  guest** and the run does not start (the VM is destroyed) unless all hold: the gate answers, a
+  direct connection to a public address is refused, a public name does not resolve, and the user
+  cannot `sudo`;
+- the engine's allow-listed environment forwarded by name (`LIMA_SHELLENV_ALLOW`), so no value is in
+  a host argument list;
+- a worktree `.git` file that is restored if the session rewrote it, but only once the VM is
+  **confirmed deleted** (`limactl list` no longer names it). If that cannot be confirmed, the
+  `.git` file is removed (host `git` then fails in that worktree rather than follow it), `stop`
+  raises, and the run stays recorded for the worker's exit to retry; a guest that is still alive
+  could write a new `.git`, which is why this only narrows the window. A session whose process fails to spawn has its VM removed at once. Lima mounts directories, not
+  files, so unlike `container` it cannot be read-only; the host puts it back after the VM is gone.
+  The git directory it points at is not mounted at all, so `git` does not work inside the guest.
+  A full clone (a `.git` directory) is refused.
+
+The host reads and writes the files in the worktree through the same symlink-refusing access as
+`container`. Each worker's VMs and gate are removed on a clean exit or Ctrl-C. A worker killed
+outright leaves instances whose names start with `vibey-vm-`: `limactl list` finds them, and
+`VmEngineLauncher.reap_orphans()` removes every one that is not its own (do not call it while
+another worker runs on the host).
+
+**Not verified.** The suite exercises all of this against a fake `limactl`, the real egress gate on
+loopback, and a real `sh -n` parse of the guest script. Nothing has been run against a real
+hypervisor: the one test that boots a VM (`tests/infrastructure/vm/test_real_lima.py`) is skipped
+unless `limactl` is installed and `VIBEY_VM_E2E=1`. The assumptions it would settle: the `--set`
+expressions and `--tty=false` flags of the installed Lima version, `LIMA_SHELLENV_ALLOW` forwarding,
+`host.lima.internal` resolving to the host's loopback, and the provision script running to
+completion on the chosen template (it needs `nftables`, `getent`, `gpasswd` and `timeout`).
 
 The host never follows a link inside the worktree at container level: the files it reads from and
 writes into a worktree the session can write (events, meta, stop summary, snapshot, plan, inbox)

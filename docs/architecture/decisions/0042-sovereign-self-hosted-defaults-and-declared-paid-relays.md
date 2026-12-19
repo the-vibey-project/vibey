@@ -37,16 +37,23 @@ sovereign host rather than replacing it.
 
 | Surface | Protocol | Sovereign default | Declared-only |
 |---|---|---|---|
-| Engines | `EngineDescriptor`/`EngineProvider` (ADR-0005) | `qwenloop`, `opencode` | `claudeloop`, `codexloop`, `cursorloop`, `agyloop` |
-| Cloud | `CloudClientPort` | self-hosted `openstack` | `azure`, `aws`, `gcp` |
-| Forge | `ForgeAdapterInterface` (vibey-gh #138) | self-hosted `forgejo` | `github`, `gitlab` |
+| Engines | `EngineDescriptor`/`EngineProvider` (ADR-0005) | `sovereignloop`, opt-in (8.c): this era's default model (8.d), and VS Code on a local provider; `gptossloop` is the failover | `paidloop`: `claudeloop` (the paid default, ADR-0107), `codexloop`, VS Code on a paid provider |
+| Cloud | `CloudClientPort` | self-hosted `openstack` | `aws` (the paid default), `azure`, `gcp` |
+| Forge | `ForgeAdapterInterface` (vibey-gh #138) | self-hosted `forgejo` | `github` (the paid default), `gitlab` |
 | Ticketing | `IssueTrackerPort` | self-hosted free `plane` | `jira`, `linear`, `asana` (+ sibling sovereign `openproject`) |
 | Documentation | `DocsPort` | self-hosted free `bookstack` | `confluence`, `notion`, `gitbook` |
-| Secrets | `SecretsPort` | self-hosted free `bitwarden` | `lastpass`, `1password`, `proton` |
+| Secrets | `SecretsPort` | self-hosted free `openbao` | `lastpass`, `1password`, `proton` |
 | Files | `FilesPort` | self-hosted free `nextcloud` | `gdrive`, `icloud` |
-| Email | `EmailPort` | self-hosted free `forward-email` | `proton`, `gmail`, `apple` |
-| SMS | `SmsPort` | self-hosted free `fossify` | `google-messages`, `imessage` |
+| Email | `EmailPort` | self-hosted free SMTP: Postfix in the cluster, or a self-hosted Forward Email | `proton`, `gmail`, `apple` |
+| SMS | `SmsPort` | self-hosted free `kannel` gateway; Fossify Messages on the operator's handsets | `google-messages`, `imessage` |
 | Messaging | `MessagingPort` | self-hosted free Matrix (`matrix`/`element`) | `signal`, `discord`, `slack`, `zoom`, `whatsapp`, `telegram`, `messenger`, `facebook`, `instagram`, `tiktok` |
+| Configuration | `ConfigStorePort` | self-hosted `infisical` | hosted equivalents |
+| Cache | `CachePort` | self-hosted Redis (the canon's word) | hosted equivalents |
+| Bus | `BusPort` | self-hosted `rabbitmq` | hosted equivalents |
+| Blob storage | `BlobPort` | self-hosted `garage` (the S3 protocol) | hosted equivalents |
+| Security events | `SiemPort` | self-hosted `wazuh` | hosted equivalents |
+
+The table restates sub-doctrine 8.b as the canon now reads. Engines are the one surface whose default is not the sovereign one: `paidloop`, whose default adapter is `claudeloop`, is the default (ADR-0107), and `sovereignloop` is opt-in (8.c; the sovereign runner is ADR-0064), with `gptossloop` as the failover. OpenCode is repealed as an engine of either loop and VS Code takes its place in both; ADR-0078 retired `cursorloop` and `agyloop`. Bitwarden stays a person's own password vault; it has no self-hostable server for a machine's secrets. The cache row uses the canon's word, Redis. The "Mechanically" list below records how this ADR's own change first did it, so it still names the engines of that day.
 
 Mechanically:
 

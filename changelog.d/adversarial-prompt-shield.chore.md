@@ -1,0 +1,1 @@
+An adversarial test module pins what `PromptShield` catches and strips, and five documented guarantees it does not yet meet (8-bit CSI, C1 controls, the bidi override, two common injection paraphrases) as strict xfails, so a later fix has to flip them deliberately (#827).

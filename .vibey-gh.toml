@@ -522,11 +522,13 @@ size_weights = { xs = 0.5, s = 1.0, m = 3.0, l = 6.0, xl = 12.0 }
 # Reviews with a local model when the paid path returns NO VERDICT AT ALL. It never
 # overrides a review that ran, `trusted_only` keeps fork PRs off the self-hosted runner,
 # and the verdict is labelled as the degraded path.
-# Off (operator's decision, 2026-12-19): the paid review is declared `needs: review-sovereign`,
-# and this CPU lane has run ~9420 s to a timeout, so the paid verdict that decides the gate sat
-# behind it. With the lane off its job is skipped before scheduling and the paid review starts
-# at once. Turn it back on only with a bound on its runtime.
-enabled = false
+# Back on, bounded (operator's decision, 2026-12-19, for testing). The paid review is declared
+# `needs: review-sovereign`, and this CPU lane once ran ~9420 s to a timeout, so the paid
+# verdict that decides the gate sat behind it. `job_timeout_minutes` below caps the whole job,
+# which caps that wait: a job that hits it yields no verdict and the paid review runs anyway
+# under its `always()` guard. Raise it only with a measured reason.
+enabled = true
+job_timeout_minutes = 30
 runner_label = "vibey-local-vibey"
 # Every CI job on a GitHub-hosted runner (the operator's decision, 2026-10-03): the review
 # pulls the model onto a hosted arm runner (4 vCPU, 16 GB; gpt-oss:20b is ~13 GB) instead of

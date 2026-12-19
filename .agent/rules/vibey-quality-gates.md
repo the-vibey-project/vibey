@@ -129,14 +129,19 @@ The seven gates are split across git hook stages so commits stay fast
 **Pre-commit stage** (runs on every `git commit`):
 - ruff (`--fix`) + ruff format, on changed files
 
-**Pre-push stage** (runs on every `git push`):
-- The plain parallel test suite (`uv run pytest -q -p no:cacheprovider`) — kept
-  so a test failure reports as itself rather than as a coverage-gate failure
-- mypy --strict
+**Pre-push stage** (runs on every `git push`; tier T1, `scripts/prepush_tier.py`):
+- `vibey-gh cover-changed --run-selection`: the tests the change can affect (the whole suite for any
+  doubt, or when no affected-tests map exists) with branch coverage; a changed line or branch nothing
+  covers fails the push, and a push never passes having run nothing
 - lint-imports
-- Per-layer 100% coverage gates (pytest --cov + four reports)
-- bandit
-- pip-audit
+- mypy --strict `src/vibey` when a file under it changed, and `scripts/static_gates.py` when other
+  Python changed
+- Not in the push any more: the four per-layer 100% reports, bandit and pip-audit. The `gates` job
+  enforces them on a push to `develop` or `main`, a pull request into `main`, the merge queue, the nightly
+  and a dispatch, and on a pull request into `develop` whose selection cannot narrow its change
+  (ADR-0023, amended 2026-12-19). `VIBEY_PREPUSH_FULL=1 git push` runs them locally, as the hook used to.
+- With no affected-tests map the hook says so and prints the one command that builds it
+  (`uv run --extra dev vibey-gh test-impact build`); it does not build one inside a push.
 
 **Commit-msg stage**: Conventional Commits enforcement.
 
