@@ -1,5 +1,10 @@
 # Runbook: App Store & Play Store submissions
 
+> [!WARNING]
+> **Retired (ADR-0108).** vibey has no app of its own to submit: the krypton mobile and web app
+> is retired, and with it the `app-ios` release target. This runbook is kept as a record, and
+> for the day a conducted project's mobile app needs the same store pipeline.
+
 > **Status (2026-10-02):** an app to submit now exists (`clients/app`, workstream 08), and
 > a release builds its iOS package with EAS, signed with an Apple Distribution certificate
 > and an App Store profile, while `EXPO_TOKEN` is set (`scripts/release_binaries.toml`,

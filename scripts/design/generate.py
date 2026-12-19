@@ -28,12 +28,9 @@ if TYPE_CHECKING:
     # The checker sees these under the names the repository root resolves; the `sys.path` line above
     # is what makes them `interfaces.*` and `design.*` at run time.
     from scripts.design.emitters import (
-        CHeader,
         CssTokens,
-        GtkCss,
         PaperPalette,
         SharedStylesheet,
-        TypeScriptTokens,
     )
     from scripts.design.identity import IdentityEmitter
     from scripts.design.tokens import ContrastAudit, TokenSet
@@ -42,12 +39,9 @@ else:
     from interfaces.design_interface import DesignGeneratorInterface  # noqa: E402
 
     from design.emitters import (  # noqa: E402
-        CHeader,
         CssTokens,
-        GtkCss,
         PaperPalette,
         SharedStylesheet,
-        TypeScriptTokens,
     )
     from design.identity import IdentityEmitter  # noqa: E402
     from design.tokens import ContrastAudit, TokenSet  # noqa: E402
@@ -78,9 +72,6 @@ class DesignGenerator(DesignGeneratorInterface):
         )
         for emitter in (
             CssTokens(self.tokens),
-            TypeScriptTokens(self.tokens),
-            GtkCss(self.tokens),
-            CHeader(self.tokens),
             PaperPalette(self.tokens),
         ):
             out.update(emitter.outputs())

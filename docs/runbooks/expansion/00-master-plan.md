@@ -4,9 +4,9 @@ description: "The expansion master plan: 21 workstreams that grow vibey beyond o
 
 # Expansion master plan: the 21 workstreams, their order, and where each stands
 
-> **Status (2026-11-24):** 21 workstreams. Landed: 05 on minikube, 08 (the clients exist),
+> **Status (2026-11-24):** 21 workstreams. Landed: 05 on minikube, 08 (the clients existed; retired, ADR-0108),
 > 12 in large part (the hub, pairing, MCP, ACP), 13 Front 1, 19 (as a merged monorepo, not
-> submodules). Partial: 03 (an AWS stub only), 07, 09, 14, 15, 20. Open: 06, 16. Superseded:
+> submodules). Partial: 03 (an AWS stub only), 09, 14, 15, 20. Retired: 07. Open: 06, 16. Superseded:
 > 02. Not started: 01, 04, 10, 11, 17, 18, 21. The rows below say which were re-checked
 > against the code on this date and which were not.
 
@@ -21,8 +21,8 @@ description: "The expansion master plan: 21 workstreams that grow vibey beyond o
 
 Daniel had the folder of 22 runbooks open and a question about the first one.
 
-**Daniel:** Professor, this plan says the clients have not started. But I can install the
-krypton app today.
+**Daniel:** Professor, this plan says the clients have not started. But I remember installing the
+krypton app once.
 
 **Professor Feynman:** Then the plan is older than the app. A plan like this is a map drawn
 before the journey, with notes pencilled in along the way. The map is still useful: it shows
@@ -82,9 +82,9 @@ workstream was run.
 | 04 | Docs scraper | Not started (re-checked) | No `docwatch` module, job kind or migration |
 | 05 | Kubernetes | Landed on minikube (re-checked) | PRs #73, #74, #76 (2026-08-21); CI `cluster-smoke` job. The image carries every runner (ADR-0037). The chart also deploys the self-hosted surfaces (Plane, Synapse, Ollama, the edge, Wazuh, Kannel, monitoring, docs, backup). Open: a `vibey serve` Deployment (the chart has none), cloud presets, AKS/EKS/GKE runs |
 | 06 | Live engine confirmation | Open (not re-checked) | claudeloop live-proven (so was agyloop, before ADR-0078 retired it and cursorloop); codexloop, gptossloop, qwenloop and claudeloop-local not |
-| 07 | Store submissions | Partial (re-checked) | The app exists (`clients/app`). A release builds its iOS package for the App Store while `EXPO_TOKEN` is set (`scripts/release_binaries.toml`, target `app-ios`), but nothing submits it to any store |
+| 07 | Store submissions | Retired (ADR-0108) | There is no app of vibey's own to submit: the krypton mobile app is retired, so the `app-ios` build target and its store lane are gone. The runbook stays as a record, for a conducted project's mobile app |
 | 08 | Clients | Landed, then retired (ADR-0108) | `clients/app` (krypton mobile and web, React Native/Expo), `clients/desktop` (C on GTK 4, ADR-0073), `clients/krypton-app` (the `krypton-app` package) and the VS Code extension with `packages/vibey-core` landed over the hub's API (ADR-0068) and device pairing (ADR-0071); the VS Code extension and `packages/vibey-core` are retired, and ACP and MCP are the front door |
-| 09 | Package managers | Partial (re-checked) | PyPI publishes `vibey-engine` (`vibey-engine.yml`) and `krypton-app` (`krypton-app.yml`); `release-binaries.yml` attaches the desktop Flatpak and tarball, the macOS `.dmg` and the web, Android and iOS builds to each GitHub Release (the Open VSX channel and the `.vsix` are retired with the extension, ADR-0108). ADR-0019 governs the remaining channels |
+| 09 | Package managers | Partial (re-checked) | PyPI publishes `vibey-engine` (`vibey-engine.yml`); `release-binaries.yml` attaches only the `vibey-engine` wheel and sdist to each GitHub Release. The `krypton-app` package, the client builds, the rolling `krypton-nightly` prerelease, the Open VSX channel and the `.vsix` are retired (ADR-0108). ADR-0019 governs the remaining channels |
 | 10 | Keep-awake | Not started (re-checked) | No `power` port or adapter |
 | 11 | OpenClaw / Moltbook | Not started (re-checked 2026-12-18) | No `integrations/` directory, no `infrastructure/moltbook/`, no `vibey moltbook` command. Constrained by sub-doctrine 4.a |
 | 12 | Integration surfaces | Largely landed (re-checked) | The conductor now ships the hub (`vibey serve`, ADR-0068), pairing (ADR-0071), devices that start, pause and unwind projects (ADR-0091), the MCP server (`vibey mcp`, ADR-0100), the ACP agent (`vibey acp`, ADR-0101), `vibey connect`, and `vibey -w` on GitHub's runners (ADR-0085), besides the signed outbound webhooks (`src/vibey/infrastructure/notify/webhook.py`). `vibey-gh` projects api/mcp/sdk/webhook (`vibey_gh/surfaces.py`). What is left is in runbook 12's own status line |

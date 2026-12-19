@@ -57,7 +57,6 @@ nav:
   - Guides:
       - Install, copy, reinstall, uninstall: guides/install.md
       - Downloads: guides/downloads.md
-      - Visual tour & screenshots: guides/gallery.md
       - Drive vibey from Zed (ACP): guides/acp.md
       - Drive a project from anywhere: guides/drive-a-project.md
       - Let another LLM drive vibey: guides/drive-from-an-llm.md

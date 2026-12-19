@@ -43,7 +43,7 @@ GENERATOR = DesignGenerator(REPO)
 
 
 def test_no_generated_file_has_drifted_from_the_tokens() -> None:
-    """Every stylesheet copy, the TS/GTK/C/TeX outputs, the paper palette, the SVG masters and
+    """Every stylesheet copy, the CSS/TeX outputs, the paper palette, the SVG masters and
     the PNG set match a fresh generation. Fix: `python3 scripts/design/generate.py [--rasters]`."""
     problems = GENERATOR.check()
     assert not problems, "\n".join(problems)
@@ -184,18 +184,6 @@ def test_every_docs_site_reads_one_stylesheet_and_offers_three_themes() -> None:
     script = (REPO / "docs/javascripts/channel.js").read_text(encoding="utf-8")
     assert 'THEME_MODES = ["light", "dark", "system"]' in script
     assert "localStorage" in script and 'addEventListener("change"' in script
-
-
-def test_every_platform_output_carries_the_three_theme_modes() -> None:
-    ts = (REPO / "design/dist/ts/tokens.ts").read_text(encoding="utf-8")
-    assert 'export type ThemeMode = "light" | "dark" | "system";' in ts
-    assert 'DEFAULT_THEME_MODE: ThemeMode = "system"' in ts
-    header = (REPO / "design/dist/c/vibey_tokens.h").read_text(encoding="utf-8")
-    assert "VIBEY_THEME_MODE_DEFAULT VIBEY_THEME_MODE_SYSTEM" in header
-    assert "ADW_COLOR_SCHEME_DEFAULT" in header
-    for name in ("vibey.css", "vibey-dark.css"):
-        gtk = (REPO / "design/dist/gtk" / name).read_text(encoding="utf-8")
-        assert "@define-color accent_bg_color" in gtk
 
 
 def test_every_generated_text_file_says_it_is_generated() -> None:
