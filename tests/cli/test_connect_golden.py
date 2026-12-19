@@ -48,7 +48,7 @@ def _normalised(text: str, home: Path, project: Path) -> str:
     return text.replace(str(project), "<PROJECT>").replace(str(home), "<HOME>")
 
 
-def _matches_golden(name: str, actual: str) -> bool:
+def _matches_golden(name: str, actual: str) -> None:
     golden = GOLDEN_DIR / name
     if os.environ.get(UPDATE_GOLDENS) == "1":
         GOLDEN_DIR.mkdir(parents=True, exist_ok=True)
@@ -58,7 +58,6 @@ def _matches_golden(name: str, actual: str) -> bool:
         f"`vibey connect` no longer produces {name}. If that is intended, regenerate it with "
         f"{UPDATE_GOLDENS}=1 and commit it with the change."
     )
-    return True
 
 
 @pytest.mark.parametrize("client_id", CLIENT_IDS)
@@ -88,15 +87,16 @@ def test_the_config_written_for_each_client_matches_its_golden(
 
     written = Path(item.target_path)
     suffix = written.suffix
-    assert _matches_golden(
-        f"{client_id}.config{suffix}", _normalised(written.read_text(), home, project)
-    )
+    _matches_golden(f"{client_id}.config{suffix}", _normalised(written.read_text(), home, project))
+    assert written.is_file() and "vibey" in written.read_text()  # the client now names vibey
 
 
 def test_the_client_listing_matches_its_golden(capsys: pytest.CaptureFixture[str]) -> None:
     ConnectCommand().run(clients=None, yes=False, dry_run=False, list_clients=True)
 
-    assert _matches_golden("list.txt", capsys.readouterr().out)
+    listing = capsys.readouterr().out
+    _matches_golden("list.txt", listing)
+    assert all(client_id in listing for client_id in CLIENT_IDS)  # every client is listed
 
 
 def test_every_golden_belongs_to_a_client_the_catalogue_knows() -> None:
