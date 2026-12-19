@@ -36,6 +36,7 @@ from vibey_gh import (
 from vibey_gh.advisories import AdvisoryGate
 from vibey_gh.announce import Announcer
 from vibey_gh.approval_check import ApprovalCheck
+from vibey_gh.approver_run import ApproverRun
 from vibey_gh.branch_health import BranchHealth
 from vibey_gh.changelog import Changelog
 from vibey_gh.ci_areas import CiAreasCommand
@@ -3136,6 +3137,14 @@ def main(argv: list[str] | None = None) -> int:
         help="exit 0 only if every [unattended_approval] condition holds for a pull request",
     )
     ApprovalCheck.declare(ac).set_defaults(func=ApprovalCheck.dispatch)
+
+    # The trigger the delegated approver never had: judge every open pull request and wake one
+    # independent reviewer for each the grant admits.
+    ar = sub.add_parser(
+        "approver-run",
+        help="start the delegated approver for every open pull request the grant admits",
+    )
+    ApproverRun.declare(ar).set_defaults(func=ApproverRun.dispatch)
 
     # The release-surfaces workflow's announcement after a docs deploy: a concise changelog
     # since the previous accepted announcement, grouped and capped, then the surface links.
