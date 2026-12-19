@@ -43,6 +43,7 @@ from vibey.bootstrap import (
     build_app,
     build_design_worker,
     build_visual_worker,
+    database_url,
 )
 from vibey.cli.abandon import abandon as abandon_command
 from vibey.cli.acp import acp as acp_command
@@ -66,9 +67,11 @@ from vibey.cli.gate_notices import GATE_NOTICE_DOCTOR, GATE_REMINDERS
 from vibey.cli.gates import GATES
 from vibey.cli.help_layout import HelpLayout
 from vibey.cli.host_health import HOST_HEALTH
+from vibey.cli.hub_engine import HUB_ENGINE
 from vibey.cli.hub_pair import hub_app
 from vibey.cli.inputs import inputs_app
 from vibey.cli.interfaces.doctor_output_interface import DoctorOutputInterface
+from vibey.cli.interfaces.up_interface import UpCommandInterface
 from vibey.cli.isolation_doctor import ISOLATION_DOCTOR
 from vibey.cli.ledger_publication import ledger_export, ledger_site
 from vibey.cli.ledger_search import PRESENTER, ledger_search
@@ -103,6 +106,7 @@ from vibey.cli.state import state_app
 from vibey.cli.status import STATUS_PRESENTER
 from vibey.cli.supervisor import SUPERVISOR, supervisor_app
 from vibey.cli.ultra import ultra_app
+from vibey.cli.up import UpCommand
 from vibey.cli.version_report import VERSION_REPORT
 from vibey.cli.web import fetch_command, search_command, vibey_command, web_search_line
 from vibey.cli.web_search_doctor import WEB_SEARCH_DOCTOR
@@ -139,6 +143,7 @@ from vibey.infrastructure.config_loader import (
 )
 from vibey.infrastructure.container.engine_launcher import EngineContainerLauncher
 from vibey.infrastructure.db.ledger_repository import PostgresLedgerRepository
+from vibey.infrastructure.db.reachability import PostgresReachability
 from vibey.infrastructure.engines.claudeloop_design import ClaudeLoopDesignProvider
 from vibey.infrastructure.engines.claudeloop_process import (
     AsyncSubprocessExecutor,
@@ -165,6 +170,11 @@ from vibey.infrastructure.ollama_pull import DEFAULT_WAIT_SECONDS
 from vibey.infrastructure.postgres import POSTGRES_MIN_MAJOR, PostgresLocalService, PostgresStatus
 from vibey.infrastructure.vm.engine_launcher import VmEngineLauncher
 from vibey.infrastructure.web.search import WebSearchSettings
+from vibey.infrastructure.worker_launcher import (
+    WorkerLauncher,
+    default_executable,
+    default_shared_log,
+)
 from vibey.infrastructure.worker_processes import DEFAULT_GRACE_SECONDS, WorkerStopper
 
 app = typer.Typer(name="vibey", no_args_is_help=True)
@@ -1230,6 +1240,67 @@ def recover(
             await conn.close()
 
     asyncio.run(run_recover())
+
+
+UP: UpCommandInterface = UpCommand(
+    database_url=database_url,
+    probe=PostgresReachability(),
+    postgres=PostgresLocalService(),
+    hub=HUB_ENGINE,
+    stopper=WorkerStopper(),
+    launcher=WorkerLauncher(executable=default_executable()),
+    default_log=default_shared_log,
+)
+"""The command `vibey up` runs."""
+
+
+@app.command("up", context_settings={"allow_extra_args": True, "ignore_unknown_options": True})
+def up(
+    ctx: typer.Context,
+    timeout: Annotated[
+        float, typer.Option("--timeout", help="Seconds to wait for the hub to come up.")
+    ] = 20.0,
+    install_postgres: Annotated[
+        bool,
+        typer.Option(
+            "--install-postgres",
+            help="If the database is not reachable, install and start a local PostgreSQL first "
+            "(what `vibey install --postgres` does), then check again.",
+        ),
+    ] = False,
+    hub: Annotated[bool, typer.Option("--hub/--no-hub", help="Start the hub.")] = True,
+    worker: Annotated[
+        bool,
+        typer.Option("--worker/--no-worker", help="Start one worker that serves every project."),
+    ] = True,
+    log: Annotated[
+        Path | None,
+        typer.Option(
+            "--log",
+            help="Where the started worker's output is appended. Default: "
+            "$XDG_STATE_HOME/vibey/worker.log.",
+        ),
+    ] = None,
+    dry_run: Annotated[
+        bool, typer.Option("--dry-run", help="Start and install nothing: say what would be done.")
+    ] = False,
+) -> None:
+    """Bring vibey up: check the database, start the hub and one worker for every project.
+
+    Each step is skipped when it is already done: a hub that runs and a worker serving every
+    project are left alone. The database is `VIBEY_PG_URL` and is never guessed. Everything
+    after `--` is passed to the worker (for example `-- --engines claudeloop`).
+    """
+    with guard():
+        UP.run(
+            timeout=timeout,
+            install_postgres=install_postgres,
+            hub=hub,
+            worker=worker,
+            worker_args=tuple(ctx.args),
+            log=log,
+            dry_run=dry_run,
+        )
 
 
 @app.command(

@@ -82,3 +82,19 @@ def test_the_executable_is_the_one_on_path_else_the_one_that_was_started(
     monkeypatch.setattr(worker_launcher.shutil, "which", lambda name: None)
     monkeypatch.setattr(worker_launcher.sys, "argv", ["/started/vibey"])
     assert default_executable() == "/started/vibey"
+
+
+def test_the_shared_worker_log_is_one_file_under_the_state_dir() -> None:
+    from vibey.infrastructure.worker_launcher import default_shared_log
+
+    assert default_shared_log(environ={"XDG_STATE_HOME": "/state"}) == Path(
+        "/state/vibey/worker.log"
+    )
+    assert default_shared_log(environ={}) == Path.home() / ".local/state/vibey/worker.log"
+
+
+def test_the_shared_worker_log_reads_the_real_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+    from vibey.infrastructure.worker_launcher import default_shared_log
+
+    monkeypatch.setenv("XDG_STATE_HOME", "/xdg")
+    assert default_shared_log() == Path("/xdg/vibey/worker.log")

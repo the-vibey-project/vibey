@@ -31,6 +31,14 @@ def default_log(project_id: UUID, *, environ: dict[str, str] | None = None) -> P
     return Path(state) / "vibey" / f"worker-{str(project_id)[:_LOG_ID_CHARS]}.log"
 
 
+def default_shared_log(*, environ: dict[str, str] | None = None) -> Path:
+    """`$XDG_STATE_HOME/vibey/worker.log`, else under `~/.local/state`: the log of the one
+    worker that serves every project (`vibey up`)."""
+    env = os.environ if environ is None else environ
+    state = env.get("XDG_STATE_HOME") or str(Path.home() / ".local" / "state")
+    return Path(state) / "vibey" / "worker.log"
+
+
 class WorkerLauncher:
     """Starts `vibey ARGS...` detached, its output appended to a log."""
 

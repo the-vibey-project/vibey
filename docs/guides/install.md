@@ -228,17 +228,26 @@ The same command without `--full` installs only vibey. Then do the rest yourself
    your choosing. You should see `ledger guard in force`.
    <!-- remove-after-release:end -->
 
-4. **Keep `VIBEY_PG_URL`** in your shell profile, and require `scram-sha-256` in `pg_hba.conf`
+4. **Bring it up.** Once the database is migrated and `VIBEY_PG_URL` is set,
+   [`vibey up`](../reference/cli.md#vibey-up) checks the database and starts the hub and one
+   worker for every project, skipping whatever already runs; `vibey doctor` then checks the whole
+   install.
+
+   ```bash
+   vibey up
+   ```
+
+5. **Keep `VIBEY_PG_URL`** in your shell profile, and require `scram-sha-256` in `pg_hba.conf`
    ([SECURITY.md, section 7](https://github.com/the-vibey-project/vibey/blob/develop/SECURITY.md)).
 
-5. **Ollama.** On macOS, install the app from https://ollama.com/download and open it once, or
+6. **Ollama.** On macOS, install the app from https://ollama.com/download and open it once, or
    run `brew install ollama` and `brew services start ollama`. On Linux, run Ollama's installer:
 
    ```bash
    curl -fsSL https://ollama.com/install.sh | sh
    ```
 
-6. **The model.**
+7. **The model.**
 
    ```bash
    vibey install --model
@@ -255,7 +264,7 @@ The same command without `--full` installs only vibey. Then do the rest yourself
    The stock `gpt-oss:20b` is the opt-in alternative (`VIBEY_SOVEREIGN_MODEL=stock`); see
    [Local models on Ollama](local-models-ollama.md).
 
-7. **Connect your chat and editor clients** (optional), from the folder you will work in:
+8. **Connect your chat and editor clients** (optional), from the folder you will work in:
 
    ```bash
    vibey connect --yes
@@ -263,7 +272,7 @@ The same command without `--full` installs only vibey. Then do the rest yourself
 
    [Let another LLM drive vibey](drive-from-an-llm.md) explains what this writes and where.
 
-8. **Optional extras.** `vibey searxng install` runs a local search engine so the local model's
+9. **Optional extras.** `vibey searxng install` runs a local search engine so the local model's
    research can search the web ([ADR-0102](../architecture/decisions/0102-local-first-search-and-a-provisioned-searxng.md)).
    `vibey supervisor install` writes service files that keep the worker running across reboots
    and prints the command that loads them; it never loads them itself. Paid engines are

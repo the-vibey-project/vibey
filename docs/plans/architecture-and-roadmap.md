@@ -32,7 +32,8 @@ description: "How vibey is built: one PostgreSQL queue, an append-only ledger, a
 > used it are retired, [ADR-0108](../architecture/decisions/0108-acp-is-the-primary-interface.md)),
 > `vibey mcp` / `vibey connect` ([ADR-0100](../architecture/decisions/0100-host-driven-mcp-interface-and-chat-first-surfaces.md)),
 > `vibey acp` ([ADR-0101](../architecture/decisions/0101-the-acp-agent-and-self-installing-services.md)),
-> `vibey supervisor`, `vibey loops` and the loop capability bundle
+> `vibey supervisor`, `vibey up` (database check, hub and one all-projects worker),
+> `vibey loops` and the loop capability bundle
 > ([ADR-0103](../architecture/decisions/0103-the-loop-capability-bundle.md)), run inputs
 > ([ADR-0104](../architecture/decisions/0104-run-inputs-hash-addressed.md),
 > [ADR-0105](../architecture/decisions/0105-run-input-store-backends.md)), local-first web
@@ -46,8 +47,8 @@ description: "How vibey is built: one PostgreSQL queue, an append-only ledger, a
 > **Not built:** the preview, review and regenerate jobs of §14, the route back to ① and the
 > visual-ready guard's media evidence (the media-provider port, its adapters and the generate
 > and poll jobs are built, §14); the `container`
-> and `vm` isolation levels of §11 (both are wired for loop-engine sessions and unit-tested against fakes, `container` also for their gate commands, and `vibey doctor` probes a real daemon; neither level has been run against a real Docker daemon or a real hypervisor); per-tool-invocation spans (§13);
-> `vibey up` (§4). Live Azure mutation exists but is off unless a worker is started with
+> and `vm` isolation levels of §11 (both are wired for loop-engine sessions and unit-tested against fakes, `container` also for their gate commands, and `vibey doctor` probes a real daemon; neither level has been run against a real Docker daemon or a real hypervisor); per-tool-invocation spans (§13).
+> Live Azure mutation exists but is off unless a worker is started with
 > `--azure az` (§15). The engine failover of
 > [ADR-0070](../architecture/decisions/0070-failover-to-the-sovereign-engine-and-handback-on-a-recorded-probe.md)
 > is wired into the worker (`bootstrap.py` composes its guard, prober and coordinator,
@@ -398,8 +399,12 @@ graph TB
 
 ### Process model
 
-*Corrected 2026-11-24.* The planned `vibey up` command (one command that brings up the
-database and every process) was not built. What runs instead:
+*Corrected 2026-12-19.* `vibey up` is built (`src/vibey/cli/up.py`): it checks that the
+database `VIBEY_PG_URL` names is reachable (with `--install-postgres`, it first installs and
+starts a local PostgreSQL, as `vibey install --postgres` does), then starts the hub and one
+`vibey worker --all-projects` detached, leaving alone whatever already runs. It is not a
+supervisor: it keeps nothing running (that is `vibey supervisor`), it applies no migration
+(`vibey migrate`) and there is no `vibey down`. The processes it starts are these:
 
 - **N stateless worker processes** (`vibey worker`), the only processes that execute jobs.
 - **The hub**, `vibey serve`, on `http://127.0.0.1:8765/` by default: one HTTP API for the
@@ -689,8 +694,9 @@ indices for the ledger, and advisory locks for phase transitions. It is also
 already the storage substrate in the sibling `apg-*` projects, so the operational
 knowledge is not new.
 
-*Corrected 2026-09-20.* The planned `vibey up` supervisor with Compose and
-`pg_ctl` fallbacks was not built. The DSN is still read from `VIBEY_PG_URL` and
+*Corrected 2026-12-19.* The planned `vibey up` supervisor with Compose and `pg_ctl`
+fallbacks was not built as planned; `vibey up` exists as a plain bring-up command (see §4,
+Process model) with no Compose and no managed cluster. The DSN is still read from `VIBEY_PG_URL` and
 nothing else; a missing value is a hard error (`DatabaseNotConfigured`), never a
 guessed localhost database — an earlier silent fallback once wrote 78 test
 projects into a production database. `vibey install --postgres` now installs
@@ -1686,7 +1692,7 @@ Sabbath (ADR-0072), the retirement of cursorloop and agyloop (ADR-0078), hybrid 
 | **Generated visuals look plausible but fail UX/accessibility or rights review** | high | Screen/state inventory, token contract, independent accessibility checks, moderation/provenance evidence, and user confirmation before BUILD |
 | **Media generation cost or retention surprises** | medium | Estimate before opt-in, hard media budgets, local-first mode, per-provider cost/retention records, and asynchronous cancellation/cleanup |
 | **Cost is unpredictable across providers** | medium | Hard caps per cycle and per project; `cost_factor` in rotation weights is designed to bias toward cheaper engines at equal capability (defined in `domain/rotation.py`; `EngineSelector` passes 1.0 today) |
-| **Postgres is a dependency a "local tool" shouldn't need** | low | `VIBEY_PG_URL` is the single explicit dependency (the planned `vibey up` was not built); the Helm chart ships an in-cluster Postgres; the alternative (SQLite) is disqualified on `SKIP LOCKED` grounds |
+| **Postgres is a dependency a "local tool" shouldn't need** | low | `VIBEY_PG_URL` is the single explicit dependency (`vibey up` checks it and can install a local PostgreSQL, but never guesses a DSN); the Helm chart ships an in-cluster Postgres; the alternative (SQLite) is disqualified on `SKIP LOCKED` grounds |
 | **Effort saturation makes "MAX" meaningless on some engines** | low | `fidelity_penalty` lowers weight rather than hiding the fact; `vibey status` reports the effort actually achieved, not the one requested |
 
 ### Explicitly out of scope for v1
