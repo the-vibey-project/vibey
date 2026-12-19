@@ -1,8 +1,8 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """The hub's front door: what a browser shows at `http://127.0.0.1:8765/`.
 
-`krypton` starts the hub and opens that address, and a person who is not a developer
-reads whatever is there. Before this page it was `{"detail":"Not Found"}`. The page says
+A person who opens the hub's address in a browser reads whatever is there. Before this page it
+was `{"detail":"Not Found"}`. The page says
 what the hub is, that nothing is broken, and where to go next. It carries no data and asks
 for no credential, so it can be served to anyone the hub already answers; every route that
 holds anything still needs the host's token or a paired device's key (ADR-0067).
@@ -37,18 +37,18 @@ footer{color:var(--muted);font-size:.875rem;margin-top:2rem}
 BODY: Final = """<main>
 <h1><span class="ok"></span>The vibey hub is running</h1>
 <p class="lede">Nothing is broken, and there is nothing to click here. This is where your
-krypton apps connect.</p>
+editor or chat assistant connects to vibey.</p>
 <section>
-<h2>Use it from an app</h2>
-<p><strong>On this computer:</strong> open the krypton desktop app, or the Chat panel in VS Code
-and type <code>@krypton /new</code>. They find this hub by themselves.</p>
-<p><strong>On your phone or another computer:</strong> run <code>vibey hub pair</code> here, then
-type the six digits it shows into the app.</p>
+<h2>Drive it from your editor or chat assistant</h2>
+<p><strong>On this computer:</strong> run <code>vibey connect</code> in the folder you work in.
+It registers vibey with Claude Code, Claude Desktop, Codex, Cursor, VS Code, Gemini CLI or Zed,
+which then reach this hub by themselves over MCP (<code>vibey mcp</code>) or ACP
+(<code>vibey acp</code>).</p>
 </section>
 <section>
 <h2>Start a project</h2>
-<p>From a terminal: <code>vibey new my-project</code>. From an app: press Start a project
-(a device can do this once this computer's <code>vibey.toml</code> sets
+<p>From a terminal: <code>vibey new my-project</code>. From your assistant: ask it to start a
+project (a project is created from here once this computer's <code>vibey.toml</code> sets
 <code>[hub] projects_root</code>).</p>
 </section>
 <section>

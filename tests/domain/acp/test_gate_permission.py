@@ -75,7 +75,7 @@ def test_a_spend_kind_is_refused_even_when_its_flags_say_otherwise(kind: str) ->
     assert MAPPER.options_for(gate) == ()
     assert MAPPER.refusal_text(gate) == (
         f"Gate {G} ({_shown(kind)}) spends money, so I cannot answer it. Answer it on the host "
-        f"(`vibey answer {G}`) or in the desktop or mobile app."
+        f"by running `vibey answer {G}` there."
     )
 
 
@@ -108,7 +108,7 @@ def test_the_deployment_opt_in_is_never_offered() -> None:
     assert MAPPER.refusal_text(gate) == (
         f"Gate {G} (choice) opts the project into deployment, which can provision real "
         "infrastructure, so I cannot answer it. Answer it on the host "
-        f"(`vibey answer {G}`) or in the desktop or mobile app."
+        f"by running `vibey answer {G}` there."
     )
 
 
@@ -134,7 +134,7 @@ def test_an_unknown_kind_is_not_offered_and_says_so() -> None:
     assert MAPPER.options_for(gate) == ()
     assert MAPPER.refusal_text(gate) == (
         f"Gate {G} (publish\\_interview) is not a kind I can answer from here. Answer it on the "
-        f"host (`vibey answer {G}`) or in the desktop or mobile app."
+        f"host by running `vibey answer {G}` there."
     )
 
 
@@ -249,8 +249,7 @@ def test_a_gate_with_an_option_that_hides_what_it_sends_is_refused_whole(label: 
 
     assert MAPPER.options_for(gate) == ()
     assert MAPPER.refusal_text(gate) == (
-        f"Gate {G} (choice) {AMBIGUOUS} Answer it on the host (`vibey answer {G}`) or in the "
-        "desktop or mobile app."
+        f"Gate {G} (choice) {AMBIGUOUS} Answer it on the host by running `vibey answer {G}` there."
     )
 
 

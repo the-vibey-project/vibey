@@ -139,8 +139,8 @@ cover every prefix whose content reaches an installed user: `src/vibey/`, each
 runner's and tool's package root, and the skills marketplace tree. It deliberately
 does *not* cover a tenant's `docs/` or `tests/`, which change nothing a user
 installs. `code_paths` must include `pyproject.toml`, because the root manifest now
-decides what ships, and `clients/`, because every release attaches the clients'
-builds, so a change to the clients alone derives a patch (#1348). Left narrower than that, a release that touches only tenants
+decides what ships (`clients/` was listed while the krypton clients shipped binaries with
+every release; they are retired, ADR-0108). Left narrower than that, a release that touches only tenants
 classifies as "nothing to release" and republishes the current version into
 `skip-existing` — a green run that publishes nothing. The literal prefixes are in
 `.vibey-gh.toml`; read them there rather than from memory, because `startswith`
@@ -200,7 +200,7 @@ derivation leaves it alone.
    `release-surfaces.yml` publishes the documentation surfaces and the OCI bundle
    (see "The workflows").
 8. **After a successful Release run on `main`**, `release-binaries.yml` builds every
-   client target `scripts/release_binaries.toml` declares, writes `SHA256SUMS`,
+   target `scripts/release_binaries.toml` declares (today the `vibey-engine` wheel and sdist), writes `SHA256SUMS`,
    attests each file's build provenance and attaches them to that GitHub Release
    (`docs/guides/downloads.md` lists them). It is a workflow of its own, so it
    cannot fail the release.
@@ -432,7 +432,7 @@ the next version's section (see "The changelog").
   push and PR.
 - `.github/workflows/automation-bootstrap.yml` — the admin-only recovery path for a
   PR that repairs a broken privileged gate.
-- `.github/workflows/release-binaries.yml` — every client's build for the release,
+- `.github/workflows/release-binaries.yml` — the release's distributions (the wheel and sdist),
   after a successful `Release` on `main`: the targets in `scripts/release_binaries.toml`,
   `SHA256SUMS`, a provenance attestation per file, attached to the GitHub Release;
   `python scripts/release_binaries.py check` holds the workflow and the downloads page
