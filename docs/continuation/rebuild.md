@@ -19,7 +19,7 @@ and proves the result passes its own gates, without publishing anything.
 
 - **Mode when GitHub runs it weekly:** drill — verifies and reports; changes nothing.
 - **What it is for:** Reconstitute the project from any surviving copy if the forge, the runner or the operator is gone.
-- **Decision records:** 111, the newest 0111 — A declared paid platform relays through its sovereign host, by one vocabulary and one lane.
+- **Decision records:** 112, the newest 0112 — The forge-state ledger: sealed forge records in their own append-only table, written once per seal.
 <!-- END GENERATED continuation:state -->
 
 ## The prompt
