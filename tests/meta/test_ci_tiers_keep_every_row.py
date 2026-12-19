@@ -54,13 +54,11 @@ AREA_JOBS: dict[str, tuple[str, ...]] = {
     "app": (),
     "vscode-extension-ubuntu": (),
     "vscode-extension-macos": (),
-    "desktop": (),
     "chart": (),
 }
 MATRIX_JOBS = {
     "tools": "tools",
     "postgres-compatibility": "postgres",
-    "desktop": "desktop",
 }
 VSCODE_NAMES = {
     "vscode-extension-ubuntu": "VS Code extension (ubuntu-latest)",
@@ -78,10 +76,8 @@ PLAN_OUTPUTS = (
     "tier",
     "tools_any",
     "postgres_any",
-    "desktop_any",
     "tools_matrix",
     "postgres_matrix",
-    "desktop_matrix",
 )
 
 
@@ -651,7 +647,7 @@ def test_every_job_runs_when_and_only_when_a_declared_area_of_it_changed(path: s
     )
 
 
-@pytest.mark.parametrize("pair", [("python", "docs"), ("vscode", "desktop"), ("tools", "deploy")])
+@pytest.mark.parametrize("pair", [("python", "docs"), ("vscode", "deploy"), ("tools", "deploy")])
 def test_the_union_of_two_areas_runs_the_union_of_their_jobs(pair: tuple[str, str]) -> None:
     samples = {area: _declared()["areas"][area]["paths"][0].replace("**", "s.txt") for area in pair}
     outputs = _outputs_for(list(samples.values()))
@@ -668,13 +664,6 @@ def test_a_gh_tenant_change_selects_the_jobs_that_install_it() -> None:
     assert {"vscode-extension-ubuntu", "vscode-extension-macos", "vibey-core", "app"} <= _would_run(
         outputs
     )
-
-
-def test_a_desktop_test_input_in_the_python_tree_selects_desktop() -> None:
-    # clients/desktop/tests/meson.build reads tests/cli/golden/vibey-loops.json.
-    outputs = _outputs_for(["tests/cli/golden/vibey-loops.json"])
-    assert "desktop" in _would_run(outputs)
-    assert "noloss" in _would_run(outputs)
 
 
 def test_a_deploy_only_diff_runs_the_postgres_matrix() -> None:
@@ -737,7 +726,7 @@ def test_a_tools_only_diff_runs_the_tools_jobs_and_not_the_rest() -> None:
     assert outputs["full"] == "false"
     ran = _would_run(outputs)
     assert {"tools", "tools-lint", "image", "cluster-smoke", "chart"} <= ran
-    assert not ran & {"noloss", "postgres-compatibility", "desktop", "app", "krypton-app"}
+    assert not ran & {"noloss", "postgres-compatibility", "app", "krypton-app"}
     assert [row["package"] for row in json.loads(outputs["tools_matrix"])["include"]] == [
         "qwenloop"
     ]
@@ -754,11 +743,11 @@ def test_a_gh_only_diff_adds_the_client_jobs_that_install_vibey_gh() -> None:
     ]
 
 
-def test_a_vscode_only_diff_runs_the_vscode_jobs_and_no_desktop_or_python() -> None:
+def test_a_vscode_only_diff_runs_the_vscode_jobs_and_no_python() -> None:
     outputs = _outputs_for(["clients/vscode/src/extension/chat.ts"])
     ran = _would_run(outputs)
     assert {"vscode-extension-ubuntu", "vscode-extension-macos", "vibey-core", "app"} <= ran
-    assert not ran & {"desktop", "noloss", "postgres-compatibility", "tools", "image"}
+    assert not ran & {"noloss", "postgres-compatibility", "tools", "image"}
 
 
 def test_a_ci_workflow_diff_runs_everything() -> None:

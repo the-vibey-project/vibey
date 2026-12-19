@@ -332,34 +332,3 @@ postgres = 17
 
 [[postgres-compatibility.full]]
 postgres = 18
-
-[desktop]
-output = "desktop"
-areas = ["desktop"]
-
-# PR tier: ubuntu only.
-[[desktop.pr]]
-distro = "ubuntu"
-runner = "ubuntu-latest"
-container = ""
-
-# Full tier: every distro ci.yml runs today (4).
-[[desktop.full]]
-distro = "ubuntu"
-runner = "ubuntu-latest"
-container = ""
-
-[[desktop.full]]
-distro = "arch"
-runner = "ubuntu-latest"
-container = "archlinux:latest"
-
-[[desktop.full]]
-distro = "fedora"
-runner = "ubuntu-latest"
-container = "fedora:latest"
-
-[[desktop.full]]
-distro = "macos"
-runner = "macos-15"
-container = ""

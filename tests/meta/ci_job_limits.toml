@@ -105,11 +105,6 @@ basis = "measured"
 timeout_minutes = 15
 basis = "measured"
 
-[jobs.desktop]
-# n=12 p90=3.0 max=3.7, slowest cell: "krypton desktop (ubuntu)" (4 cells; macos p90 2.8). Test-suite floor 15.
-timeout_minutes = 15
-basis = "measured"
-
 [jobs.image]
 # n=12 p90=9.6 max=10.0, slowest cell: "Container image (amd64 + arm64)". p90 is below 22: the
 # existing 45 is kept.
