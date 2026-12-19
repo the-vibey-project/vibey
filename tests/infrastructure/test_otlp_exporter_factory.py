@@ -122,8 +122,8 @@ def test_no_endpoint_leaves_the_sdks_own_resolution_alone() -> None:
 
 def test_headers_come_from_the_named_environment_variable_only() -> None:
     loader = _make(
-        OtlpConfig(enabled=True, headers_env="MY_HEADERS"),
-        {"MY_HEADERS": "authorization=Bearer%20abc, x-team = vibey ,", "OTHER": "no=thanks"},
+        OtlpConfig(enabled=True, headers_env="OTEL_MY_HEADERS"),
+        {"OTEL_MY_HEADERS": "authorization=Bearer%20abc, x-team = vibey ,", "OTHER": "no=thanks"},
     )
     expected = {"authorization": "Bearer abc", "x-team": "vibey"}
     assert loader.made["OTLPSpanExporter"].kwargs["headers"] == expected
@@ -182,3 +182,25 @@ def test_header_parsing(raw: str | None, expected: dict[str, str]) -> None:
 def test_header_parsing_refuses_a_pair_without_a_name_or_equals(raw: str) -> None:
     with pytest.raises(OtlpUnavailableError, match="VAR"):
         OtlpHeaderParser().parse(raw, source="VAR")
+
+
+def test_headers_are_refused_over_plain_http_beyond_this_machine() -> None:
+    headers = {"OTEL_EXPORTER_OTLP_HEADERS": "authorization=Bearer abc"}
+    with pytest.raises(OtlpUnavailableError) as error:
+        OtlpExporterFactory(loader=_Loader()).create(
+            OtlpConfig(enabled=True, endpoint="http://collector.example:4318"), headers
+        )
+    assert "collector.example" in str(error.value)
+    assert "abc" not in str(error.value)
+
+
+def test_headers_may_travel_over_https_or_to_loopback() -> None:
+    headers = {"OTEL_EXPORTER_OTLP_HEADERS": "authorization=Bearer abc"}
+    for endpoint in ("https://collector.example:4318", "http://localhost:4318", "http://127.0.0.1"):
+        loader = _make(OtlpConfig(enabled=True, endpoint=endpoint), headers)
+        assert loader.made["OTLPSpanExporter"].kwargs["headers"] == {"authorization": "Bearer abc"}
+
+
+def test_plain_http_to_a_remote_host_is_fine_when_no_headers_are_sent() -> None:
+    loader = _make(OtlpConfig(enabled=True, endpoint="http://collector.example:4318"), {})
+    assert "headers" not in loader.made["OTLPSpanExporter"].kwargs

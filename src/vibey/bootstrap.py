@@ -189,9 +189,11 @@ from vibey.domain.config import (
     ConfigError,
     DesignResearchConfig,
     NotificationsConfig,
+    OtlpConfig,
     QueueDefectConfig,
     TelemetryConfig,
     VibeyConfig,
+    parse_otlp_config,
 )
 from vibey.domain.engine import ENGINE_ID_PARSER, PAID_DEFAULT_ENGINE, EngineId
 from vibey.domain.errors import VibeyError
@@ -807,16 +809,42 @@ def qwenloop_enabled(config: Mapping[str, object]) -> bool:
     return LocalEngineSettings(environ=os.environ, config=config).enabled(EngineId.QWENLOOP)
 
 
+def _trusted_otlp_config(declared: TelemetryConfig) -> OtlpConfig:
+    """`[telemetry.otlp]` from the person's own `vibey.toml`, never from a project's.
+
+    Where telemetry goes, and which environment variable's value goes with it, decide where a
+    credential is sent, so a checkout (whose `vibey.toml` anyone may have written) is not heard
+    on it: the same trust rule as `[web]` and `[hub]` (ADR-0101). A project's file may only turn
+    telemetry off, with `[telemetry] enabled = false`, which `build_app` still honours."""
+    reader = TomlTrustedTableReader()
+    person = acp_user_config()
+    if declared.otlp != OtlpConfig() and not reader.same_file(Path("vibey.toml"), person):
+        _LOG.warning(
+            "ignoring [telemetry.otlp] in this project's vibey.toml: OTLP export is set in "
+            "your own %s",
+            person,
+        )
+    try:
+        table = reader.read_table(person, "telemetry")
+        return parse_otlp_config(dict(table)) if table else OtlpConfig()
+    except ConfigError as exc:
+        _LOG.warning("OTLP telemetry export is off: %s", exc)
+        return OtlpConfig()
+
+
 def _build_telemetry_exporter(config: TelemetryConfig) -> TelemetryExporterInterface | None:
-    """The OTLP exporter `[telemetry.otlp]` declares, or None.
+    """The OTLP exporter the person's `[telemetry.otlp]` declares, or None.
 
     Fail-open by design: telemetry is a side channel, so an exporter that cannot be built
     (the `vibey-engine[otlp]` extra is missing, a header is malformed) is logged and the
     worker runs on with the in-process record alone."""
-    if not config.enabled or not config.otlp.enabled:
+    if not config.enabled:
+        return None
+    otlp = _trusted_otlp_config(config)
+    if not otlp.enabled:
         return None
     try:
-        return OtlpExporterFactory().create(config.otlp, os.environ)
+        return OtlpExporterFactory().create(otlp, os.environ)
     except OtlpUnavailableError as exc:
         _LOG.warning("OTLP telemetry export is off: %s", exc)
         return None

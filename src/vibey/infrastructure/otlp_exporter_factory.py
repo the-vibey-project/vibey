@@ -57,6 +57,9 @@ def _import(module: str, name: str) -> type:
     return cls
 
 
+_LOOPBACK = frozenset({"localhost", "127.0.0.1", "::1"})
+
+
 class OtlpExporterFactory(OtlpExporterFactoryInterface):
     def __init__(
         self,
@@ -75,6 +78,7 @@ class OtlpExporterFactory(OtlpExporterFactoryInterface):
         if not config.enabled:
             return None
         headers = self._headers.parse(environ.get(config.headers_env), source=config.headers_env)
+        self._refuse_cleartext(config, headers)
         try:
             return self._build(config, headers)
         except ImportError as exc:
@@ -83,6 +87,18 @@ class OtlpExporterFactory(OtlpExporterFactoryInterface):
                 f"{config.protocol} is not installed ({exc}); "
                 "install it with: pip install 'vibey-engine[otlp]'"
             ) from exc
+
+    @staticmethod
+    def _refuse_cleartext(config: OtlpConfig, headers: Mapping[str, str]) -> None:
+        """Headers are credentials: they do not travel over plain http beyond this machine."""
+        if not headers or config.endpoint is None:
+            return
+        parsed = urlsplit(config.endpoint)
+        if parsed.scheme == "http" and parsed.hostname not in _LOOPBACK:
+            raise OtlpUnavailableError(
+                "[telemetry.otlp] would send request headers over plain http to "
+                f"{parsed.hostname}; use an https endpoint, or unset {config.headers_env}"
+            )
 
     def _build(self, config: OtlpConfig, headers: Mapping[str, str]) -> OtlpTelemetryExporter:
         # Imported here, not at module top: these are the optional packages.

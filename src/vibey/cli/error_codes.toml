@@ -805,5 +805,5 @@ fix = "Start a hub with `vibey serve` if none answers; a session whose access en
 code = "E0104"
 class = "vibey.infrastructure.otlp_exporter_factory.OtlpUnavailableError"
 title = "The OpenTelemetry exporter could not be built"
-cause = "`[telemetry.otlp] enabled = true` is set but the exporter packages are not installed, or the headers in the environment variable `headers_env` names are not in `name=value,name2=value2` form. The message names which, and never holds a header value. vibey logs it once and carries on with the in-process telemetry alone."
-fix = "Install the extra with `pip install 'vibey-engine[otlp]'`, or correct the header variable (default `OTEL_EXPORTER_OTLP_HEADERS`), or set `[telemetry.otlp] enabled = false`."
+cause = "`[telemetry.otlp] enabled = true` is set but the exporter packages are not installed, the headers in the environment variable `headers_env` names are not in `name=value,name2=value2` form, or they would be sent over plain http to a remote host. The message names which, and never holds a header value. vibey logs it once and carries on with the in-process telemetry alone."
+fix = "Install the extra with `pip install 'vibey-engine[otlp]'`, or correct the header variable (default `OTEL_EXPORTER_OTLP_HEADERS`), or use an https endpoint, or set `[telemetry.otlp] enabled = false`."

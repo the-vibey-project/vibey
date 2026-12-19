@@ -290,8 +290,14 @@ class OtlpConfig:
                     "must not carry credentials; put request headers in the environment "
                     "variable named by headers_env",
                 )
-        if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", self.headers_env):
-            raise ConfigError("telemetry.otlp.headers_env", "must be an environment variable name")
+        # Only an OpenTelemetry headers variable may be named: the file chooses where the
+        # headers go, so it must not also be able to choose any secret in the environment to
+        # send there (`GITHUB_TOKEN`, a DSN).
+        if not re.fullmatch(r"OTEL_[A-Z0-9_]*HEADERS", self.headers_env):
+            raise ConfigError(
+                "telemetry.otlp.headers_env",
+                "must be an OpenTelemetry headers variable, such as OTEL_EXPORTER_OTLP_HEADERS",
+            )
         if not self.service_name.strip():
             raise ConfigError("telemetry.otlp.service_name", "must not be empty")
         for name in ("metric_interval_seconds", "timeout_seconds"):
@@ -1273,6 +1279,12 @@ def _parse_otlp(telemetry: dict[str, Any]) -> OtlpConfig:
             table, "timeout_seconds", "telemetry.otlp", DEFAULT_OTLP_TIMEOUT_SECONDS
         ),
     )
+
+
+def parse_otlp_config(telemetry: dict[str, Any]) -> OtlpConfig:
+    """`[telemetry.otlp]` out of a `[telemetry]` table (the person's own file reads it this way,
+    because a project's file is not trusted with it; see `vibey.bootstrap`)."""
+    return _parse_otlp(telemetry)
 
 
 _OTLP_KEYS = frozenset(

@@ -30,7 +30,7 @@ def test_every_key_loads_from_toml() -> None:
         "enabled = true\n"
         'endpoint = "https://collector.example:4318"\n'
         'protocol = "grpc"\n'
-        'headers_env = "MY_OTLP_HEADERS"\n'
+        'headers_env = "OTEL_MY_HEADERS"\n'
         'service_name = "vibey-worker"\n'
         "metric_interval_seconds = 15\n"
         "timeout_seconds = 3\n"
@@ -39,7 +39,7 @@ def test_every_key_loads_from_toml() -> None:
     assert otlp.enabled is True
     assert otlp.endpoint == "https://collector.example:4318"
     assert otlp.protocol == "grpc"
-    assert otlp.headers_env == "MY_OTLP_HEADERS"
+    assert otlp.headers_env == "OTEL_MY_HEADERS"
     assert otlp.service_name == "vibey-worker"
     assert otlp.metric_interval_seconds == 15
     assert otlp.timeout_seconds == 3
@@ -54,6 +54,8 @@ def test_every_key_loads_from_toml() -> None:
         ("endpoint = 4318", "telemetry.otlp.endpoint"),
         ("enabled = 1", "telemetry.otlp"),
         ('headers_env = "NOT A NAME"', "telemetry.otlp.headers_env"),
+        ('headers_env = "GITHUB_TOKEN"', "telemetry.otlp.headers_env"),
+        ('headers_env = "VIBEY_PG_URL"', "telemetry.otlp.headers_env"),
         ('headers_env = ""', "telemetry.otlp.headers_env"),
         ("headers_env = 7", "telemetry.otlp.headers_env"),
         ('service_name = ""', "telemetry.otlp.service_name"),

@@ -120,7 +120,9 @@ def test_a_failing_span_is_exported_with_an_error_status(rig: Rig) -> None:
     assert exported.status.status_code is StatusCode.ERROR
     assert exported.attributes is not None
     assert exported.attributes["error.type"] == "RuntimeError"
-    assert exported.attributes["error.message"] == "no engine"
+    # The exception's text stays in the process: it can hold a path or a secret.
+    assert "error.message" not in exported.attributes
+    assert exported.status.description == "RuntimeError"
 
 
 def test_events_and_late_attributes_reach_the_exported_span(rig: Rig) -> None:

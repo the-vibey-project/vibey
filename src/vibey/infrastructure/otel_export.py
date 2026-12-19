@@ -60,8 +60,13 @@ def _attribute(value: object) -> _Primitive:
     return str(value)
 
 
+_NEVER_EXPORTED = frozenset({"error.message"})
+"""Free text stays in the process. An exception message can carry a path, a command line or a
+secret the engine printed; the exported record names the exception's type and nothing more."""
+
+
 def _attributes(values: Mapping[str, object]) -> dict[str, _Primitive]:
-    return {key: _attribute(value) for key, value in values.items()}
+    return {key: _attribute(value) for key, value in values.items() if key not in _NEVER_EXPORTED}
 
 
 class OtlpTelemetryExporter(TelemetryExporterInterface):
@@ -161,7 +166,7 @@ class OtlpTelemetryExporter(TelemetryExporterInterface):
                 timestamp=_nanoseconds(datetime.fromisoformat(str(event["timestamp"]))),
             )
         if span.status == "ERROR":
-            live.set_status(Status(StatusCode.ERROR, str(span.attributes.get("error.message"))))
+            live.set_status(Status(StatusCode.ERROR, str(span.attributes.get("error.type"))))
         end = span.end_time
         live.end(end_time=_nanoseconds(end) if end is not None else None)
 
