@@ -96,7 +96,7 @@ can build ([`vibey worker`](../../reference/cli.md#vibey-worker)). Answer what i
 
 ## What leaves the machine, and how to stop it
 
-Always local: PostgreSQL on 5432, Ollama on 11434, and the hub on 8765 for krypton apps. No
+Always local: PostgreSQL on 5432, Ollama on 11434, and the hub on 8765 for `vibey mcp` and `vibey acp`. No
 telemetry or update check is made. Since
 [ADR-0102](../../architecture/decisions/0102-local-first-search-and-a-provisioned-searxng.md),
 three things can reach out:

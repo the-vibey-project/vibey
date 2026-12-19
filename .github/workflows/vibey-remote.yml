@@ -2,7 +2,7 @@
 name: vibey (remote command)
 run-name: vibey ${{ inputs.request }}
 
-# `vibey -w <command>` (ADR-0085): every krypton interface, through the CLI or the hub, can run a
+# `vibey -w <command>` (ADR-0085): every interface, through the CLI or the hub, can run a
 # vibey command here, on a GitHub-hosted runner, instead of on the machine it runs on. The
 # caller dispatches this workflow with the command line and a request id; the run carries the
 # id in its name, so the caller finds it again from the id alone; the command's exit code and

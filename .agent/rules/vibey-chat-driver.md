@@ -82,7 +82,7 @@ When a project parks on a human gate:
 
 ## 4. Driving vibey over ACP (Zed and other ACP clients)
 
-In Zed (or any Agent Client Protocol client) vibey is the agent itself, not a tool server: the editor launches `vibey acp` over stdio, and each prompt goes to the hub's chat as you would type it in the krypton app, `/` commands included.
+In Zed (or any Agent Client Protocol client) vibey is the agent itself, not a tool server: the editor launches `vibey acp` over stdio, and each prompt goes to the hub's chat as you would type it in the hub's chat, `/` commands included.
 
 ### Connecting
 - `vibey connect --client zed --yes` writes `"agent_servers": {"vibey": {"type": "custom", "command": "<absolute vibey>", "args": ["acp"], "env": {}}}` into `~/.config/zed/settings.json` (on Linux `$XDG_CONFIG_HOME/zed/settings.json` when that is absolute), keeping every other setting and anything the person added to the entry (`env`, flags after `acp` such as `--no-bootstrap`).
