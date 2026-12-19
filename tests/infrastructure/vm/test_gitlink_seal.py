@@ -20,6 +20,7 @@ def test_an_untouched_gitlink_is_left_alone(tmp_path: Path) -> None:
     seal = GitlinkSeal.take(_worktree(tmp_path))
     assert isinstance(seal, GitlinkSealInterface)
     assert seal.restore() is False
+    assert seal.path == tmp_path / ".git"
 
 
 def test_a_rewritten_gitlink_is_put_back(tmp_path: Path) -> None:

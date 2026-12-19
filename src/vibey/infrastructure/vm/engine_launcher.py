@@ -7,7 +7,7 @@ cannot tell the two apart and applies the same symlink-safe reads and writes to 
 
 - its own kernel: a VM of its own per run, named `vibey-vm-<worker>-<run id>` (the label);
 - the worktree, mounted at the same path and nothing else of the host (`LimaRuntime`);
-- no network but the egress gate, **proved before the engine starts** (the three probes in
+- no network but the egress gate, **proved before the engine starts** (the four probes in
   `_verify`): the gate answers, a direct connection to a public address is refused, and the
   session's user cannot `sudo`. A guest that fails any of them is destroyed and the run does not
   start;
@@ -21,6 +21,8 @@ import uuid
 from collections.abc import Mapping, Sequence
 from contextlib import suppress
 from pathlib import Path
+
+import structlog
 
 from vibey.infrastructure.container.interfaces.container_interfaces import (
     EgressGateLifecycleInterface,
@@ -37,6 +39,8 @@ from vibey.infrastructure.vm.interfaces.vm_interfaces import (
     GitlinkSealInterface,
     VmRuntimeInterface,
 )
+
+logger = structlog.get_logger(__name__)
 
 _launchers: list["VmEngineLauncher"] = []
 """Every launcher built in this process, for `close_all`; module-level for the same reason as the
@@ -79,7 +83,9 @@ class VmEngineLauncher:
             await self._runtime.start(name)
             await self._verify(name, host, int(port))
         except BaseException:
-            await self._runtime.destroy(name)
+            if not await self._runtime.destroy(name):
+                # Nothing was run, so the gitlink is untouched; the instance is what is left.
+                logger.warning("vm_instance_not_confirmed_deleted", name=name)
             raise
         self._runs[run_id] = (name, seal)
         url = f"http://{endpoint.proxy}"
@@ -101,6 +107,7 @@ class VmEngineLauncher:
         proofs = (
             ("the egress gate is unreachable from the guest", GuestScripts.proxy_reachable(host, port)),
             ("the guest can reach a public address directly", GuestScripts.no_direct_egress()),
+            ("the guest can resolve a public name on its own", GuestScripts.no_name_resolution()),
             ("the session's user can become root in the guest", GuestScripts.cannot_sudo()),
         )  # fmt: skip
         for failure, script in proofs:
@@ -112,8 +119,16 @@ class VmEngineLauncher:
         if entry is None:
             return
         name, seal = entry
-        # The guest is gone before the file is restored: nothing can rewrite it again.
-        await self._runtime.destroy(name)
+        # The guest is confirmed gone before the file is restored, so nothing can rewrite it
+        # again. When it is not confirmed, the run stays recorded (`close` and a later `kill`
+        # retry) and the worktree is left as the guest may have left it: raise, so the caller
+        # does not go on to run host git or a gate command there.
+        if not await self._runtime.destroy(name):
+            self._runs[run_id] = entry
+            raise VmRuntimeError(
+                f"{name} is not confirmed deleted: do not run git or a gate command in "
+                f"{seal.path} until `limactl delete --force {name}` has succeeded"
+            )
         seal.restore()
 
     async def orphans(self) -> list[str]:
@@ -123,11 +138,11 @@ class VmEngineLauncher:
         return [name for name in await self._runtime.owned() if name not in mine]
 
     async def reap_orphans(self) -> list[str]:
-        """Destroy `orphans()`. Only when no other worker is running on this host."""
+        """Destroy `orphans()`; the names confirmed gone. Never called by the worker itself: at its
+        start it cannot tell a dead worker's instance from a live sibling's. Only when no other
+        worker is running on this host."""
         found = await self.orphans()
-        for name in found:
-            await self._runtime.destroy(name)
-        return found
+        return [name for name in found if await self._runtime.destroy(name)]
 
     async def close(self) -> None:
         """Destroy every run's VM and stop the gate. Never raises: it runs in the worker's

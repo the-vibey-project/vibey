@@ -132,15 +132,29 @@ class LimaRuntime:
             name, "--", "env", *(f"{key}={value}" for key, value in fixed_env.items()), *argv,
         ]  # fmt: skip
 
-    async def destroy(self, name: str) -> None:
+    async def destroy(self, name: str) -> bool:
+        """Stop and delete the instance, and say whether it is **confirmed gone**: the listing
+        answered and no longer names it. A delete that reported success but whose listing cannot
+        be read is not confirmed, because what follows (putting the worktree's `.git` back) is
+        only safe once nothing in the guest can write to it."""
         for verb in (["stop", "--force"], ["delete", "--force"]):
             with suppress(Exception):
                 await self._run([self._config.limactl, *verb, name])
+        with suppress(Exception):
+            listed = await self._listed()
+            return listed is not None and name not in listed
+        return False
 
     async def owned(self) -> list[str]:
+        return await self._listed() or []
+
+    async def _listed(self) -> list[str] | None:
+        """The prefixed instances, or None when `limactl list` did not answer."""
         code, out, _ = await self._run([self._config.limactl, "list", "--format", "json"])
+        if code != 0:
+            return None
         names: list[str] = []
-        for line in out.splitlines() if code == 0 else []:
+        for line in out.splitlines():
             try:
                 record = json.loads(line)
             except ValueError:

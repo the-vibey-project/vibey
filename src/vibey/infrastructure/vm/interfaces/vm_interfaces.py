@@ -41,8 +41,9 @@ class VmRuntimeInterface(Protocol):
         """The host command that runs `argv` in the guest with stdin and stdout attached."""
         ...
 
-    async def destroy(self, name: str) -> None:
-        """Stop and delete the instance, whatever state it is in. Never raises."""
+    async def destroy(self, name: str) -> bool:
+        """Stop and delete the instance, whatever state it is in. Never raises; True only when
+        the instance is confirmed gone."""
         ...
 
     async def owned(self) -> list[str]:
@@ -52,6 +53,11 @@ class VmRuntimeInterface(Protocol):
 
 @runtime_checkable
 class GitlinkSealInterface(Protocol):
+    @property
+    def path(self) -> Path:
+        """The `.git` file it keeps."""
+        ...
+
     def restore(self) -> bool:
         """Put the worktree's `.git` file back as it was taken; True when it had been changed."""
         ...

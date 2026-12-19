@@ -15,7 +15,8 @@ class FakeRuntime:
     def __init__(self) -> None:
         self.events: list[str] = []
         self.problem: str | None = None
-        self.probe_codes: list[int] = [0, 0, 0]
+        self.probe_codes: list[int] = [0, 0, 0, 0]
+        self.gone = True
         self.fail_on: str | None = None
         self.instances: list[str] = []
         self.specs: list[VmSpec] = []
@@ -42,8 +43,9 @@ class FakeRuntime:
     def shell_argv(self, name, argv, *, worktree, forward, fixed_env):  # type: ignore[no-untyped-def]
         return ["shell", name, ",".join(forward), repr(dict(fixed_env)), *argv]
 
-    async def destroy(self, name: str) -> None:
+    async def destroy(self, name: str) -> bool:
         self.events.append(f"destroy:{name}")
+        return self.gone
 
     async def owned(self) -> list[str]:
         return self.instances
@@ -64,6 +66,7 @@ class FakeGate:
 
 
 class FakeSeal:
+    path = Path("/wt/.git")
     taken: list[Path] = []
     restored = 0
 
@@ -94,7 +97,7 @@ async def test_a_run_is_a_labelled_vm_proved_closed_before_the_engine_starts(
     assert isinstance(launcher, EngineLauncherInterface)
     argv = await launcher.wrap(["claude", "-p"], run_id="r1", worktree=tmp_path, env={"KEY": "v"})
     assert runtime.events == [
-        "diagnose", "create", "start", "probe:timeout", "probe:!", "probe:!",
+        "diagnose", "create", "start", "probe:timeout", "probe:!", "probe:!", "probe:!",
     ]  # fmt: skip
     assert runtime.specs[0].name == "vibey-vm-w1-r1"
     assert (runtime.specs[0].proxy_host, runtime.specs[0].proxy_port) == (
@@ -109,12 +112,12 @@ async def test_a_run_is_a_labelled_vm_proved_closed_before_the_engine_starts(
     assert "v" not in argv  # the value of the variable never reaches the command
 
 
-@pytest.mark.parametrize("failing", [0, 1, 2])
+@pytest.mark.parametrize("failing", [0, 1, 2, 3])
 async def test_a_guest_that_fails_any_proof_is_destroyed_and_never_used(
     tmp_path: Path, failing: int
 ) -> None:
     runtime = FakeRuntime()
-    runtime.probe_codes = [1 if i == failing else 0 for i in range(3)]
+    runtime.probe_codes = [1 if i == failing else 0 for i in range(4)]
     launcher = _launcher(runtime)
     with pytest.raises(VmRuntimeError, match="vm isolation not established"):
         await launcher.wrap(["x"], run_id="r1", worktree=tmp_path, env={})
@@ -143,7 +146,7 @@ async def test_absent_tooling_fails_closed_with_the_doctor_message(tmp_path: Pat
 
 async def test_tooling_is_checked_once_after_it_answers(tmp_path: Path) -> None:
     runtime = FakeRuntime()
-    runtime.probe_codes = [0] * 6
+    runtime.probe_codes = [0] * 8
     launcher = _launcher(runtime)
     await launcher.wrap(["x"], run_id="r1", worktree=tmp_path, env={})
     await launcher.wrap(["x"], run_id="r2", worktree=tmp_path, env={})
@@ -164,7 +167,7 @@ async def test_kill_destroys_the_vm_then_restores_the_gitlink(tmp_path: Path) ->
 async def test_close_destroys_every_run_and_the_gate_and_never_raises(tmp_path: Path) -> None:
     runtime, gate = FakeRuntime(), FakeGate()
     gate.fail = True
-    runtime.probe_codes = [0] * 6
+    runtime.probe_codes = [0] * 8
     launcher = _launcher(runtime, gate)
     await launcher.wrap(["x"], run_id="r1", worktree=tmp_path, env={})
     await launcher.wrap(["x"], run_id="r2", worktree=tmp_path, env={})
@@ -179,6 +182,8 @@ async def test_a_failing_restore_does_not_fail_close(tmp_path: Path) -> None:
     class Broken(FakeSeal):
         def restore(self) -> bool:
             raise OSError("read-only")
+
+        path = Path("x")
 
     launcher = VmEngineLauncher(FakeRuntime(), FakeGate(), worker="w", seal=Broken)  # type: ignore[arg-type]
     await launcher.wrap(["x"], run_id="r1", worktree=tmp_path, env={})
@@ -208,3 +213,34 @@ async def test_close_all_closes_every_launcher_once() -> None:
 def test_a_launcher_names_itself_when_not_told_to() -> None:
     launcher = VmEngineLauncher(FakeRuntime(), FakeGate())  # type: ignore[arg-type]
     assert launcher.name("r1").startswith("vibey-vm-") and launcher.name("r1").endswith("-r1")
+
+
+async def test_a_vm_not_confirmed_deleted_is_not_followed_by_a_restore(tmp_path: Path) -> None:
+    runtime = FakeRuntime()
+    launcher = _launcher(runtime)
+    await launcher.wrap(["x"], run_id="r1", worktree=tmp_path, env={})
+    runtime.gone = False
+    with pytest.raises(VmRuntimeError, match="not confirmed deleted.*do not run git"):
+        await launcher.kill("r1")
+    assert FakeSeal.restored == 0
+    runtime.gone = True  # the retry, from `close` or the caller, finds it gone
+    await launcher.kill("r1")
+    assert FakeSeal.restored == 1
+
+
+async def test_a_vm_that_will_not_delete_after_a_failed_start_is_logged_not_hidden(
+    tmp_path: Path,
+) -> None:
+    runtime = FakeRuntime()
+    runtime.fail_on = "start"
+    runtime.gone = False
+    with pytest.raises(VmRuntimeError, match="^no$"):
+        await _launcher(runtime).wrap(["x"], run_id="r1", worktree=tmp_path, env={})
+
+
+async def test_reaping_reports_only_what_is_confirmed_gone(tmp_path: Path) -> None:
+    runtime = FakeRuntime()
+    runtime.instances = ["vibey-vm-old-r9"]
+    runtime.gone = False
+    launcher = _launcher(runtime)
+    assert await launcher.reap_orphans() == []

@@ -582,12 +582,17 @@ in `vibey doctor` terms. What the guest gets:
 - no network but the egress gate: the same gate and the same `egress` list as `container`, run as a
   host process that the guest reaches at `host.lima.internal`. A first-boot `nftables` rule lets the
   session's user reach only loopback and that gate, and its `sudo` rights are removed so the rule
-  cannot be lifted from inside. **Before the engine starts, three probes run in the guest** and the
-  run does not start (the VM is destroyed) unless all hold: the gate answers, a direct connection to
-  a public address is refused, and the user cannot `sudo`;
+  cannot be lifted from inside; the user's DNS is refused even to loopback, where a distribution's
+  stub resolver would forward queries upstream. **Before the engine starts, four probes run in the
+  guest** and the run does not start (the VM is destroyed) unless all hold: the gate answers, a
+  direct connection to a public address is refused, a public name does not resolve, and the user
+  cannot `sudo`;
 - the engine's allow-listed environment forwarded by name (`LIMA_SHELLENV_ALLOW`), so no value is in
   a host argument list;
-- a worktree `.git` file that is restored if the session rewrote it. Lima mounts directories, not
+- a worktree `.git` file that is restored if the session rewrote it, but only once the VM is
+  **confirmed deleted** (`limactl list` no longer names it). If that cannot be confirmed, `stop`
+  raises, saying not to run `git` or a gate command in that worktree, and the run stays recorded
+  for the worker's exit to retry. A session whose process fails to spawn has its VM removed at once. Lima mounts directories, not
   files, so unlike `container` it cannot be read-only; the host puts it back after the VM is gone.
   The git directory it points at is not mounted at all, so `git` does not work inside the guest.
   A full clone (a `.git` directory) is refused.

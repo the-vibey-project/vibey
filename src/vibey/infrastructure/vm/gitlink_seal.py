@@ -32,6 +32,10 @@ class GitlinkSeal:
         self._path = path
         self._content = content
 
+    @property
+    def path(self) -> Path:
+        return self._path
+
     @classmethod
     def take(cls, worktree: Path) -> "GitlinkSeal":
         path = worktree / ".git"

@@ -125,11 +125,33 @@ def test_the_shell_command_forwards_names_and_never_values(tmp_path: Path) -> No
     ]  # fmt: skip
 
 
-async def test_destroy_stops_then_deletes_and_never_raises() -> None:
+async def test_destroy_stops_deletes_and_confirms_the_instance_is_gone() -> None:
+    fake = FakeLima()
+    fake.results["list"] = (0, json.dumps({"name": "vibey-vm-other"}), "")
+    assert await _runtime(fake).destroy("vibey-vm-w-r1") is True
+    assert [c[1:3] for c in fake.calls] == [
+        ["stop", "--force"],
+        ["delete", "--force"],
+        ["list", "--format"],
+    ]
+
+
+async def test_destroy_does_not_confirm_an_instance_that_is_still_listed() -> None:
+    fake = FakeLima()
+    fake.results["list"] = (0, json.dumps({"name": "vibey-vm-w-r1"}), "")
+    assert await _runtime(fake).destroy("vibey-vm-w-r1") is False
+
+
+async def test_destroy_does_not_confirm_when_the_listing_does_not_answer() -> None:
+    fake = FakeLima()
+    fake.results["list"] = (1, "", "daemon")
+    assert await _runtime(fake).destroy("vibey-vm-w-r1") is False
+
+
+async def test_destroy_never_raises_and_confirms_nothing_then() -> None:
     fake = FakeLima()
     fake.raises = True
-    await _runtime(fake).destroy("n")
-    assert [c[1:] for c in fake.calls] == [["stop", "--force", "n"], ["delete", "--force", "n"]]
+    assert await _runtime(fake).destroy("n") is False
 
 
 async def test_owned_lists_only_instances_with_the_prefix() -> None:

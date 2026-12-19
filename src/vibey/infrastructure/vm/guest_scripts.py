@@ -13,6 +13,8 @@ The provision script runs once, as root, at first boot (Lima's `provision`, mode
 - it loads an `nftables` output chain that lets the session's user (the guest account Lima
   created, the one `limactl shell` logs in as) reach loopback and the host's egress gate and
   rejects everything else, IPv6 included;
+- it refuses the user's DNS and DNS-over-TLS even to loopback, where the distribution's stub
+  resolver would forward the query upstream as another user (the proxy resolves names itself);
 - it removes that user's `sudo` rights, so the rules cannot be taken down from inside the
   session. Lima grants the user passwordless `sudo`, which would otherwise make every rule
   above advisory.
@@ -38,6 +40,7 @@ nft -f - <<RULES
 table inet vibey_job {
   chain out {
     type filter hook output priority 0; policy accept;
+    meta skuid $uid th dport { 53, 853 } reject
     meta skuid $uid oifname "lo" accept
     meta skuid $uid ip daddr $proxy_ip tcp dport @PORT@ accept
     meta skuid $uid reject
@@ -71,6 +74,13 @@ class GuestScripts:
         """Exit 0 when a direct connection to a public address is refused."""
         target = f"/dev/tcp/{DIRECT_EGRESS_TARGET}/443"
         return f"! timeout 10 bash -c 'exec 3<>{target}' 2>/dev/null"
+
+    @staticmethod
+    def no_name_resolution() -> str:
+        """Exit 0 when the guest cannot resolve a public name: a resolver on loopback (the
+        distribution's stub) would forward a query upstream as another user, which is a way out
+        that carries data in the names."""
+        return "! timeout 10 getent hosts example.com >/dev/null 2>&1"
 
     @staticmethod
     def cannot_sudo() -> str:
