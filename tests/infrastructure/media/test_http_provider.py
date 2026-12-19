@@ -159,15 +159,17 @@ async def test_download_falls_back_to_a_declared_format() -> None:
 async def test_the_token_comes_from_the_environment_and_only_the_header() -> None:
     transport = ScriptedTransport()
     transport.responses = [TransportResponse(200, b"{}")]
-    provider = _provider(transport, env={"MEDIA_TOKEN": "s3cret"}, token_env="MEDIA_TOKEN")
+    provider = _provider(
+        transport, env={"VIBEY_MEDIA_TOKEN": "s3cret"}, token_env="VIBEY_MEDIA_TOKEN"
+    )
     assert await provider.is_available()
     assert transport.calls[0]["headers"]["Authorization"] == "Bearer s3cret"  # type: ignore[index]
 
 
 async def test_an_unset_token_is_a_refusal_that_does_not_echo_anything() -> None:
     transport = ScriptedTransport()
-    provider = _provider(transport, token_env="MEDIA_TOKEN")
-    with pytest.raises(MediaProviderError, match="MEDIA_TOKEN is not set"):
+    provider = _provider(transport, token_env="VIBEY_MEDIA_TOKEN")
+    with pytest.raises(MediaProviderError, match="VIBEY_MEDIA_TOKEN is not set"):
         await provider.generate(REQUEST, idempotency_key="k")
     assert transport.calls == []
 

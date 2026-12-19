@@ -15,6 +15,7 @@ import stat
 import tempfile
 from collections.abc import Mapping
 from pathlib import Path
+from typing import cast
 from uuid import UUID
 
 from vibey.application.interfaces.projects import ProjectStore
@@ -63,8 +64,7 @@ class _Tree:
             return handle.read()
 
     def write(self, data: bytes, *parts: str) -> None:
-        path = self._locate(parts, create=True)
-        assert path is not None  # create=True always yields a path
+        path = cast(Path, self._locate(parts, create=True))  # create=True always yields a path
         descriptor, temp = tempfile.mkstemp(dir=path.parent, prefix=".media-")
         try:
             with os.fdopen(descriptor, "wb") as handle:

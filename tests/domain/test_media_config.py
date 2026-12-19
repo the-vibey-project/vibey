@@ -44,7 +44,7 @@ def test_a_provider_table_is_read_whole() -> None:
                 "external": True,
                 "declared_paid": True,
                 "cost_per_unit": 0.2,
-                "token_env": "MEDIA_HOSTED_TOKEN",
+                "token_env": "VIBEY_MEDIA_HOSTED_TOKEN",
             },
         },
     )
@@ -56,7 +56,7 @@ def test_a_provider_table_is_read_whole() -> None:
     )
     hosted = config.providers["hosted"]
     assert hosted.external and hosted.declared_paid and hosted.cost_per_unit == 0.2
-    assert hosted.token_env == "MEDIA_HOSTED_TOKEN"
+    assert hosted.token_env == "VIBEY_MEDIA_HOSTED_TOKEN"
     assert config.weight_of("comfy") == 3
     assert config.weight_of("unknown") == 0
     assert config.allow_external and config.max_cost_per_unit == 0.5
@@ -93,6 +93,11 @@ def test_the_builtin_provider_takes_only_a_weight() -> None:
         ({"providers": {"p": {"url": "http://x", "external": "no"}}}, "media.providers.p"),
         ({"providers": {"p": {"url": "http://x", "cost_per_unit": -1}}}, "media.providers.p"),
         ({"providers": {"p": {"url": "http://x", "token_env": "lower"}}}, "media.providers.p"),
+        ({"providers": {"p": {"url": "https://x", "token_env": "HOME"}}}, "media.providers.p"),
+        (
+            {"providers": {"p": {"url": "http://192.168.1.2", "token_env": "VIBEY_MEDIA_T"}}},
+            "media.providers.p",
+        ),
         ({"providers": {"p": {"url": "http://x", "region": 5}}}, "media.providers.p.region"),
         (
             {"providers": {"p": {"url": "http://x", "reference_input_limit": -1}}},
@@ -137,3 +142,17 @@ def test_parse_config_validates_media() -> None:
     assert parsed.media.poll_seconds == 7
     with pytest.raises(ConfigError, match="media.poll_seconds"):
         parse_config({"project": {"name": "x"}, "media": {"poll_seconds": 0}})
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://localhost:9000",
+        "http://127.0.0.1:9000/x",
+        "http://[::1]:9000",
+        "https://h.example.test",
+    ],
+)
+def test_a_token_is_allowed_over_https_or_to_loopback(url: str) -> None:
+    config = _media(providers={"p": {"url": url, "token_env": "VIBEY_MEDIA_T"}})
+    assert config.providers["p"].token_env == "VIBEY_MEDIA_T"

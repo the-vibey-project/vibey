@@ -36,6 +36,10 @@ def _inspect(fmt: str, content: bytes, **kwargs: int) -> tuple[ModerationVerdict
         ("webm", b"\x1a\x45\xdf\xa3" + b"0" * 10),
         ("PNG", PNG),
         ("svg", b'<svg xmlns="http://www.w3.org/2000/svg"></svg>'),
+        (
+            "svg",
+            b'<svg xmlns:x="http://www.w3.org/1999/xlink"><use x:href="#a"/><rect fill="url(#g)" style="fill:red"/><style>.a{fill:red}</style></svg>',
+        ),
     ],
 )
 def test_a_file_that_is_what_it_says_is_allowed(fmt: str, content: bytes) -> None:
@@ -50,8 +54,29 @@ def test_a_file_that_is_what_it_says_is_allowed(fmt: str, content: bytes) -> Non
         ("exe", b"MZ", "not a format"),
         ("svg", b"<html></html>", "not an svg"),
         ("svg", b"<svg><script>alert(1)</script></svg>", "active content"),
-        ("svg", b'<svg onload="x()"></svg>', "active content"),
-        ("svg", b'<svg><a href="javascript:x()"/></svg>', "active content"),
+        ("svg", b'<svg onload="x()"></svg>', "event handler"),
+        ("svg", b'<svg><a href="javascript:x()"/></svg>', "outside itself"),
+        (
+            "svg",
+            b'<svg xmlns:x="http://www.w3.org/1999/xlink"><a x:href="https://e.test"/></svg>',
+            "outside itself",
+        ),
+        ("svg", b'<svg><a href="#ok" title="javascript :x()"/></svg>', "script URL"),
+        (
+            "svg",
+            b'<svg xmlns="http://www.w3.org/2000/svg"><SCRIPT>1</SCRIPT></svg>',
+            "active content",
+        ),
+        ("svg", b'<svg ONLOAD="x()"/>', "event handler"),
+        ("svg", b"<svg><foreignObject/></svg>", "active content"),
+        ("svg", b'<!DOCTYPE svg [<!ENTITY a "b">]><svg>&a;</svg>', "doctype"),
+        ("svg", b"<svg><!ENTITY x></svg>", "doctype"),
+        ("svg", b"<svg>\x00</svg>", "doctype"),
+        ("svg", b"<svg><unclosed></svg>", "well-formed"),
+        ("svg", b"<svg><style>@import url(http://e.test/x.css);</style></svg>", "stylesheet"),
+        ("svg", b'<svg><rect style="fill:url(http://e.test/x)"/></svg>', "unsafe style"),
+        ("svg", b'<svg><rect style="behavior:url(#x)"/></svg>', "unsafe style"),
+        ("svg", b'<svg><rect fill="url(https://e.test/x)"/></svg>', "outside itself"),
     ],
 )
 def test_a_file_that_is_not_is_blocked_with_a_reason(fmt: str, content: bytes, reason: str) -> None:

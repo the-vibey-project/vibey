@@ -792,6 +792,14 @@ MEDIA_KEYS = (
 )
 _MEDIA_PROVIDER_ID = re.compile(r"[a-z0-9][a-z0-9_-]{0,62}")
 _ENV_NAME = re.compile(r"[A-Z_][A-Z0-9_]*")
+MEDIA_SECRET_VARIABLE_PREFIX = "VIBEY_MEDIA_"  # nosec B105 - a name prefix, not a secret
+"""The only environment variables a provider's ``token_env`` may name."""
+
+
+def _is_loopback_url(url: str) -> bool:
+    host = url.split("://", 1)[1].split("/", 1)[0].rsplit("@", 1)[-1]
+    host = host[1:].split("]", 1)[0] if host.startswith("[") else host.rsplit(":", 1)[0]
+    return host in ("localhost", "127.0.0.1", "::1")
 
 
 @dataclass(frozen=True, slots=True)
@@ -923,10 +931,19 @@ class MediaConfig:
         if declared_paid and cost == 0:
             raise ConfigError(path, "declared_paid needs a cost_per_unit above zero to declare")
         token_env = body.get("token_env")
-        if token_env is not None and (
-            not isinstance(token_env, str) or not _ENV_NAME.fullmatch(token_env)
-        ):
-            raise ConfigError(path, "'token_env' must be an environment variable name")
+        if token_env is not None:
+            if not isinstance(token_env, str) or not _ENV_NAME.fullmatch(token_env):
+                raise ConfigError(path, "'token_env' must be an environment variable name")
+            if not token_env.startswith(MEDIA_SECRET_VARIABLE_PREFIX):
+                # A repository file must not be able to name an arbitrary variable of the
+                # operator's environment and have it sent to a host it also names.
+                raise ConfigError(
+                    path, f"'token_env' must start with {MEDIA_SECRET_VARIABLE_PREFIX!r}"
+                )
+            if not (url.startswith("https://") or _is_loopback_url(url)):
+                raise ConfigError(
+                    path, "'token_env' is only sent over https, or to a loopback address"
+                )
         reference = body.get("reference_input_limit", 0)
         if type(reference) is not int or reference < 0:
             raise ConfigError(path, "'reference_input_limit' must be a non-negative integer")

@@ -8,6 +8,9 @@ that can carry script, so one that does is blocked. A provider that wants more (
 safety service) adds to this; it never replaces it.
 """
 
+import re
+from xml.etree import ElementTree  # nosec B405 - doctype/entity never reach the parser
+
 from vibey.domain.media import MediaArtifact, ModerationResult, ModerationVerdict
 
 MAX_ARTIFACT_BYTES = 256 * 1024 * 1024
@@ -24,7 +27,20 @@ _SIGNATURES: dict[str, tuple[tuple[int, bytes], ...]] = {
     "mp4": ((4, b"ftyp"),),
     "webm": ((0, b"\x1a\x45\xdf\xa3"),),
 }
-_ACTIVE_SVG = (b"<script", b"javascript:", b"<foreignobject", b"onload=", b"onerror=", b"<!entity")
+# An SVG is a document that can run script. It is accepted only when it is well-formed XML
+# whose parsed tree carries none of the things below; a denylist over the raw bytes is not
+# enough, because the bytes a scanner sees and the tree a renderer builds can differ
+# (case, entities, namespaces, whitespace inside a name).
+_DANGEROUS_ELEMENTS = frozenset(
+    {"script", "foreignobject", "iframe", "embed", "object", "audio", "video", "canvas", "handler"}
+)
+_DOCTYPE = re.compile(rb"<!\s*(doctype|entity|element|attlist)", re.IGNORECASE)
+_EXTERNAL_URL = re.compile(r"url\(\s*['\"]?\s*(?!#)", re.IGNORECASE)
+_BAD_STYLE = re.compile(r"@import|javascript:|expression\(|behavior:|-moz-binding", re.IGNORECASE)
+
+
+def _local(name: str) -> str:
+    return name.rsplit("}", 1)[-1].lower()
 
 
 class ArtifactInspector:
@@ -52,12 +68,42 @@ class ArtifactInspector:
         return ModerationResult(ModerationVerdict.ALLOWED)
 
     def _svg(self, content: bytes) -> ModerationResult:
-        lowered = content.lower()
-        if b"<svg" not in lowered[:4096]:
+        if b"\x00" in content or _DOCTYPE.search(content):
+            return self._blocked("the svg carries a doctype or entity declaration")
+        try:
+            # No DOCTYPE or ENTITY reaches the parser (rejected above), so nothing is
+            # expanded and nothing is fetched.
+            root = ElementTree.fromstring(content)  # noqa: S314  # nosec B314
+        except (ElementTree.ParseError, ValueError):
+            return self._blocked("the bytes are not a well-formed svg document")
+        if _local(root.tag) != "svg":
             return self._blocked("the bytes are not an svg document")
-        for marker in _ACTIVE_SVG:
-            if marker in lowered:
-                return self._blocked(f"the svg carries active content ({marker.decode()})")
+        for element in root.iter():
+            tag = _local(element.tag)
+            if tag in _DANGEROUS_ELEMENTS:
+                return self._blocked(f"the svg carries active content (<{tag}>)")
+            if tag == "style" and _BAD_STYLE.search(element.text or ""):
+                return self._blocked("the svg carries an unsafe stylesheet")
+            for name, value in element.attrib.items():
+                attribute = _local(name)
+                if attribute.startswith("on"):
+                    return self._blocked(f"the svg carries an event handler ({attribute})")
+                if attribute == "href" and not value.strip().startswith("#"):
+                    return self._blocked("the svg references something outside itself")
+                if attribute == "style" and (
+                    _BAD_STYLE.search(value) or _EXTERNAL_URL.search(value)
+                ):
+                    return self._blocked("the svg carries an unsafe style")
+                if "javascript:" in value.lower().replace(" ", "").replace("\t", ""):
+                    return self._blocked("the svg carries a script URL")
+                if _EXTERNAL_URL.search(value) and attribute in {
+                    "fill",
+                    "stroke",
+                    "filter",
+                    "mask",
+                    "clip-path",
+                }:
+                    return self._blocked("the svg references something outside itself")
         return ModerationResult(ModerationVerdict.ALLOWED)
 
     @staticmethod
