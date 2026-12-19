@@ -548,6 +548,20 @@ class HubAppFactory:
             return JSONResponse(await service.status(caller, project_id))
 
         @app.get(
+            f"{v1}/digest",
+            tags=["projects"],
+            summary="A project's progress in plain sentences, for an agent to narrate.",
+            description=(
+                "The project's name and phase, what is running or queued, the latest notable "
+                "ledger events and each open gate with who may answer it. Without project_id "
+                "it is the newest project."
+            ),
+            responses=REFUSED,
+        )
+        async def digest(caller: who, project_id: UUID | None = None) -> JSONResponse:
+            return JSONResponse(await service.digest(caller, project_id))
+
+        @app.get(
             f"{v1}/gates",
             tags=["gates"],
             summary="Open gates, oldest first; one project's with project_id.",

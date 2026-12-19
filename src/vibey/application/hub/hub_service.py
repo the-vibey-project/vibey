@@ -41,13 +41,24 @@ from vibey.application.interfaces.queue_priority import QueuePriorityServiceInte
 from vibey.domain.errors import LifecycleInvalid, UnknownGate, UnknownProject
 from vibey.domain.host_tools import UUID_RE
 from vibey.domain.hub_chat import HUB_CHAT, ChatIntent
+from vibey.domain.hub_digest import (
+    DIGEST_EVENT_LIMIT,
+    HUB_DIGEST,
+    NOTABLE_EVENTS,
+    DigestEvent,
+    DigestGate,
+    DigestJob,
+    DigestProject,
+)
 from vibey.domain.hub_scope import HUB_SCOPES, HubAction, HubForbidden
 from vibey.domain.interfaces.hub_chat_interface import HubChatInterface
+from vibey.domain.interfaces.hub_digest_interface import HubDigestInterface
 from vibey.domain.interfaces.hub_scope_interface import HubScopePolicyInterface
 from vibey.domain.interfaces.ledger_query_interface import (
     ActorResolverInterface,
     EventKindResolverInterface,
 )
+from vibey.domain.ledger import EventKind, LedgerEvent
 from vibey.domain.ledger_query import ACTORS, DEFAULT_SEARCH_LIMIT, EVENT_KINDS, LedgerQuery
 
 PROJECT_NAME: Final = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
@@ -86,6 +97,7 @@ class HubService:
         kinds: EventKindResolverInterface = EVENT_KINDS,
         actors: ActorResolverInterface = ACTORS,
         chat: HubChatInterface = HUB_CHAT,
+        digests: HubDigestInterface = HUB_DIGEST,
     ) -> None:
         self._projects = projects
         self._gates = gates
@@ -102,6 +114,7 @@ class HubService:
         self._kinds = kinds
         self._actors = actors
         self._chat = chat
+        self._digests = digests
 
     async def projects(self, principal: HubPrincipal) -> HubDocument:
         self._authorise(principal, HubAction.READ)
@@ -128,6 +141,55 @@ class HubService:
         names = {project.project_id: project.name for project in projects}
         listed = tuple(gate for gate in gates if gate.project_id in names)
         return self._documents.gates(listed, names)
+
+    async def digest(self, principal: HubPrincipal, project_id: UUID | None) -> HubDocument:
+        """One project's progress in a few plain sentences (ADR-0108), composed from the same
+        reads the CLI makes: the project, its queue, its open gates and its latest notable
+        ledger events. With no `project_id` it is the newest project, as a CLI command given
+        no PROJECT_ID acts on; with no project at all it says so rather than failing."""
+        self._authorise(principal, HubAction.READ)
+        project = (
+            await self._project(project_id)
+            if project_id is not None
+            else await self._projects.get_latest()
+        )
+        if project is None:
+            return self._digests.compose(None, (), (), ())
+        entries = await self._queue.queue(project.project_id)
+        gates = await self._gates.open_for_project(project.project_id)
+        found = await self._ledger.search(
+            project.project_id,
+            LedgerQuery(kinds=frozenset(NOTABLE_EVENTS), limit=DIGEST_EVENT_LIMIT),
+        )
+        return self._digests.compose(
+            DigestProject(
+                project_id=str(project.project_id),
+                name=project.name,
+                phase=project.phase.value,
+                cycle=project.cycle,
+                max_cycles=project.max_cycles,
+            ),
+            [DigestJob(kind=entry.job.kind, state=entry.job.state.value) for entry in entries],
+            [self._digest_event(event) for event in found.events],
+            [
+                DigestGate(
+                    gate_id=str(gate.gate_id),
+                    kind=gate.kind,
+                    prompt=gate.prompt,
+                    options=gate.options,
+                )
+                for gate in gates
+            ],
+        )
+
+    @staticmethod
+    def _digest_event(event: LedgerEvent) -> DigestEvent:
+        moved_to = event.payload.get("to") if event.kind == EventKind.PHASE_TRANSITIONED else None
+        return DigestEvent(
+            kind=event.kind.value,
+            at=event.produced_at.isoformat(),
+            detail=moved_to if isinstance(moved_to, str) else None,
+        )
 
     async def answer_gate(
         self,
@@ -311,6 +373,18 @@ class HubService:
                     "result": await self.status(principal, project_id_val),
                 },
                 project_id_val,
+            )
+        if kind == "digest":
+            digest_args = (
+                {"project_id": str(intent.project_id)} if intent.project_id is not None else {}
+            )
+            return (
+                {
+                    "name": "vibey_digest",
+                    "arguments": digest_args,
+                    "result": await self.digest(principal, intent.project_id),
+                },
+                intent.project_id,
             )
         if kind == "gates":
             args = {"project_id": str(intent.project_id)} if intent.project_id is not None else {}

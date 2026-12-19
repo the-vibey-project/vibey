@@ -36,6 +36,7 @@ def test_every_tool_stays_inside_the_agent_default_ceiling_and_never_bumps_or_sp
     assert names == [
         "vibey_projects",
         "vibey_status",
+        "vibey_digest",
         "vibey_gates",
         "vibey_answer_gate",
         "vibey_budget",
@@ -64,6 +65,7 @@ def test_tools_filter_by_granted_scopes_and_render_mcp_annotations() -> None:
     assert {tool.name for tool in view_only} == {
         "vibey_projects",
         "vibey_status",
+        "vibey_digest",
         "vibey_gates",
         "vibey_budget",
         "vibey_queue",
