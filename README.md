@@ -19,11 +19,12 @@ time, and may build vibey with us; freelancers and freelance clients, who need f
 with hard budget caps; universities and
 academia, who can study and cite a working design for durable, auditable agent orchestration
 ([the paper](https://the-vibey-project.github.io/vibey/main/paper/)); governments and their militaries, who can
-[keep a record that cannot be quietly rewritten](docs/guides/outcomes/keep-a-tamper-evident-record.md); non-profit
+[keep a record that cannot be quietly rewritten](docs/guides/outcomes/keep-a-tamper-evident-record.md)
+([the government and military demo](docs/guides/demos/government.md)); non-profit
 orgs and other small mission-driven teams, who can
 [cap what agents spend](docs/guides/outcomes/cap-agent-spending.md) and
 [run them on their own hardware](docs/guides/outcomes/run-agents-on-your-own-hardware.md)
-([the non-profit demo](docs/guides/demos/non-profit.md)); and industry teams. Each audience is meant to have its own demo; the non-profit one is written, and the other five are not yet.
+([the non-profit demo](docs/guides/demos/non-profit.md)); and industry teams. Each audience is meant to have its own demo; the non-profit and the government and military ones are written, and the other four are not yet.
 
 **The mission:** a free, open, censorship-free replacement for Claude Code and Codex that writes
 code the way a principal software engineer does, and in time an autonomous general intelligence.

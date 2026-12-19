@@ -75,6 +75,7 @@ nav:
       - Host optimization: runbooks/host-optimization.md
       - Triaged delivery bridge: runbooks/triaged-delivery.md
   - "Demos, by audience":
+      - For a government and its military: guides/demos/government.md
       - For a non-profit: guides/demos/non-profit.md
   - "What do you want to do?":
       - Overview: guides/outcomes/index.md
