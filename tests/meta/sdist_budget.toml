@@ -16,7 +16,6 @@ forbidden_prefixes = [
     "tests",             # the suites run from the repository, never from the sdist
     "deploy",            # Helm chart and manifests; shipped as the chart, not the package
     "design",            # design sources and assets
-    "screenshots",       # README and docs images
     "docs-src",          # documentation site sources
     "docs-theme",        # documentation site theme
     "scripts",           # repository maintenance scripts

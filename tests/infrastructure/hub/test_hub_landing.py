@@ -1,5 +1,5 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
-"""The hub's front door: what `krypton` opens in a browser.
+"""The hub's front door: what a browser shows at the hub's address.
 
 A person who is not a developer lands on this page, so it is tested as a page (it says what
 the hub is and where to go, it has no script and no data) and as part of the hub's hardening
@@ -22,9 +22,16 @@ def test_the_page_says_what_the_hub_is_and_where_to_go() -> None:
     page = HubLandingPage().render()
     assert "The vibey hub is running" in page
     assert "Nothing is broken" in page
-    for next_step in ("vibey hub pair", "@krypton /new", "vibey new", "[hub] projects_root"):
+    for next_step in (
+        "vibey connect",
+        "vibey mcp",
+        "vibey acp",
+        "vibey new",
+        "[hub] projects_root",
+    ):
         assert next_step in page
     assert "/health/ready" in page
+    assert "krypton" not in page.lower(), "the retired apps are not pointed to"
 
 
 def test_the_page_carries_no_script_and_loads_nothing() -> None:

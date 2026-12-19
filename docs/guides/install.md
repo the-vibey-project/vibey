@@ -1,8 +1,8 @@
 ---
-description: Install vibey with one command on macOS or Linux, set up what it needs by hand if you prefer, add any krypton app, read what vibey doctor reports, and reinstall, copy or remove it.
+description: Install vibey with one command on macOS or Linux, set up what it needs by hand if you prefer, read what vibey doctor reports, and reinstall, copy or remove it, including an earlier krypton install.
 ---
 
-# Install vibey, reinstall it, copy it, or remove the apps
+# Install vibey, reinstall it, copy it, or remove an earlier krypton install
 
 <!-- standard-block:install:start -->
 > [!IMPORTANT]
@@ -419,7 +419,7 @@ It is your machine: you can still remove anything with your own tools, such as
 - [Let another LLM drive vibey](drive-from-an-llm.md): connect Claude Code, Codex, Cursor or Zed
   and run projects from chat.
 - [Drive a project from anywhere](drive-a-project.md): start, answer, pause and unwind a project
-  from a terminal or the desktop app.
+  from a terminal, a chat assistant or Zed.
 - [Local models on Ollama](local-models-ollama.md): the model, its settings, and how to run
   unattended.
 

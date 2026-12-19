@@ -1,5 +1,5 @@
 ---
-description: Start a vibey project, answer its questions, give it files, pause, resume and unwind it, from a terminal, a chat LLM, the desktop app or Zed.
+description: Start a vibey project, answer its questions, give it files, pause, resume and unwind it, from a terminal, a chat LLM or Zed.
 ---
 
 # Drive a project from anywhere
@@ -33,7 +33,7 @@ them fight?
 an app. Three ways in, one kitchen. Every order ends up as the same ticket on the same rail, and
 the cook does not care how it arrived.
 
-**Daniel:** So the terminal, the chat assistant and the desktop app are just different counters.
+**Daniel:** So the terminal, the chat assistant and the editor are just different counters.
 
 **Professor Feynman:** Yes. Each one turns your click or your sentence into the same few `vibey`
 commands: `vibey new` to start, `vibey answer` to reply, `vibey recover` to pause,
@@ -80,8 +80,8 @@ The terminal path, from nothing to a project you have paused and resumed. Each c
    vibey retry PROJECT_ID --keep-workers --start-worker
    ```
 
-   Replace `PROJECT_ID` with the id from step 2. This is exactly what the hub runs when an app or
-   an LLM presses **Start**: it starts `vibey worker --project PROJECT_ID` in the background.
+   Replace `PROJECT_ID` with the id from step 2. This is exactly what the hub runs when an
+   LLM starts a project: it starts `vibey worker --project PROJECT_ID` in the background.
    (To watch the worker in this terminal instead, run `vibey worker --project PROJECT_ID`.)
 
 4. **Answer its questions.** vibey interviews you before it designs anything.
@@ -126,18 +126,16 @@ a pairing grants nothing unless you name it.
 
 ### The same four actions on every surface
 
-| | Terminal | Chat LLM over MCP | krypton desktop | Zed (ACP) |
-|---|---|---|---|---|
-| **Start** | `vibey new NAME`, then `vibey retry ID --keep-workers --start-worker` | Ask; it calls `vibey_start_project` | **Chat** `/new`, or **Start a project** (`Ctrl+N`) | `/new NAME WHAT TO BUILD` in the agent panel |
-| **Answer a question** | `vibey gates`, then `vibey answer GATE_ID ...` | Ask; `vibey_gates`, then `vibey_answer_gate` | **Chat** inline gate card, or **Gates** | A permission request: pick an option |
-| **Pause / resume** | `vibey recover --project ID --stop-workers` / `vibey retry ID --keep-workers --start-worker` | Ask; `vibey_pause_work` / `vibey_start_work` | **Chat** `/pause`, `/start`, or the row's menu | `/pause`, `/start` |
-| **Unwind** | `vibey abandon ID --reason "..." --dry-run`, then without `--dry-run` | Ask; `vibey_abandon_project`, dry run first | **Chat** `/abandon`, or the row's menu | `/abandon [ID] REASON`, then again with `--confirm` |
+| | Terminal | Chat LLM over MCP | Zed (ACP) |
+|---|---|---|---|
+| **Start** | `vibey new NAME`, then `vibey retry ID --keep-workers --start-worker` | Ask; it calls `vibey_start_project` | `/new NAME WHAT TO BUILD` in the agent panel |
+| **Answer a question** | `vibey gates`, then `vibey answer GATE_ID ...` | Ask; `vibey_gates`, then `vibey_answer_gate` | A permission request: pick an option |
+| **Pause / resume** | `vibey recover --project ID --stop-workers` / `vibey retry ID --keep-workers --start-worker` | Ask; `vibey_pause_work` / `vibey_start_work` | `/pause`, `/start` |
+| **Unwind** | `vibey abandon ID --reason "..." --dry-run`, then without `--dry-run` | Ask; `vibey_abandon_project`, dry run first | `/abandon [ID] REASON`, then again with `--confirm` |
 
 The surface-specific guides: [Let another LLM drive vibey](drive-from-an-llm.md) for Claude Code,
 Codex, Cursor, VS Code's own chat, Claude Desktop and Gemini CLI;
-[Drive vibey from Zed (ACP)](acp.md); and the desktop app's
-[README](https://github.com/the-vibey-project/vibey/blob/develop/clients/desktop/README.md).
-The desktop app starts the hub for you when it opens.
+and [Drive vibey from Zed (ACP)](acp.md).
 
 ### Before a device or an LLM can start a project
 
@@ -161,7 +159,7 @@ scope. A pairing grants nothing by default, so name the scopes when you pair it:
 `vibey hub pair --scope view --scope answer --scope run` ([hub API](../reference/hub-api.md),
 [ADR-0091](../architecture/decisions/0091-devices-may-start-pause-and-unwind-projects.md)).
 A device on another computer also needs `[hub] lan = true` and a hub started with
-`vibey serve --host <your address>`; see [Install](install.md#phone-and-tablet). An LLM over MCP
+`vibey serve --host <your address>`. An LLM over MCP
 or ACP holds `run` by default.
 
 ### Starting, and talking to it
@@ -222,7 +220,7 @@ is on your disk. A project already abandoned is left as it is; a finished projec
 | `checkout PATH is held by live project ID (phase ...); two live projects never share a checkout` | One folder holds one live project, and a finished (`done`) project still holds its folder. Devices make a new folder each time, so you meet this from a terminal. | Unwind the old project with `vibey abandon` if it is not finished, or start in another folder. |
 | "this host has not allowed projects to be started from a device: set [hub] projects_root ..." | No `projects_root` in your own `vibey.toml`, or the hub started before you added it. | Set it as above and restart the hub. |
 | "a folder named NAME already exists on the host; choose another name" | `projects_root` already has that folder. | Pick another name. |
-| "No hub answers." | No hub is running on the computer that hosts vibey. | `vibey hub start` (it does nothing if one already runs), or `krypton`, which starts one in the foreground and opens its front door in your browser. |
+| "No hub answers." | No hub is running on the computer that hosts vibey. | `vibey hub start` (it does nothing if one already runs). |
 | `vibey new` exits 75 | The Sabbath: from sundown Friday to sundown Saturday, vibey starts no new work by default. | Wait, or add `--ignore-sabbath` to that one command ([The Sabbath](sabbath.md)). |
 | The project sits in one phase | No worker is running, the model is not pulled, or a gate is waiting. | `vibey gates`; `vibey retry PROJECT_ID --keep-workers --start-worker`; `vibey doctor`. |
 | `vibey answer` exits 3 | The gate was already answered; the first answer stands. | `vibey gates` shows what is still open. |
