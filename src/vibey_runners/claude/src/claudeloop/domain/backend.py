@@ -55,7 +55,10 @@ _LOCAL_MODEL_FIELDS = (*_MODEL_TIERS, "small_fast_model", "subagent_model")
 
 
 # Blanked on the subscription-first path (ADR-0107): an empty value overrides an inherited key.
-SUBSCRIPTION_FIRST_BLANKS: dict[str, str] = {"ANTHROPIC_API_KEY": "", "ANTHROPIC_AUTH_TOKEN": ""}
+SUBSCRIPTION_FIRST_BLANKS: dict[str, str] = {
+    "ANTHROPIC_API_KEY": "",
+    "ANTHROPIC_AUTH_TOKEN": "",  # nosec B105 -- an empty override that clears a key, not a password
+}
 
 
 @dataclass(frozen=True, slots=True)
