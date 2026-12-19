@@ -17,6 +17,9 @@ if TYPE_CHECKING:
     from vibey.application.acp.interfaces.acp_session_service_interface import (
         AcpSessionServiceInterface,
     )
+    from vibey.application.hub.interfaces.hub_inputs_service_interface import (
+        HubInputsServiceInterface,
+    )
     from vibey.application.hub.interfaces.hub_service_interface import HubServiceInterface
     from vibey.application.hub.interfaces.web_tools_service_interface import (
         WebToolsServiceInterface,
@@ -49,9 +52,10 @@ class HubAppFactoryInterface(Protocol):
         runs: RunOwnershipInterface | None = None,
         acp_sessions: AcpSessionServiceInterface | None = None,
         web: WebToolsServiceInterface | None = None,
+        inputs: HubInputsServiceInterface | None = None,
     ) -> FastAPI:
         """The app: Host allowlist, security headers, no CORS, principal before route. The
         workflows routes are offered only with both `workflows` and `runs`, the key their
         request ids are bound to their starters under; the ACP session routes only with
-        `acp_sessions`; the web search and fetch routes only with `web` (ADR-0102)."""
+        `acp_sessions`; the web search and fetch routes only with `web` (ADR-0102); the run-input routes only with `inputs` (ADR-0108)."""
         ...

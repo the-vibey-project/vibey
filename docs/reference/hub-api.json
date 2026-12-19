@@ -181,6 +181,32 @@
         "title": "HubScope",
         "type": "string"
       },
+      "InputBody": {
+        "additionalProperties": false,
+        "description": "The body of `POST /api/v1/projects/{project_id}/inputs`: one pasted text and its name.",
+        "properties": {
+          "name": {
+            "default": "paste",
+            "description": "What a run sees it as: one path segment, `paste` when left out.",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "text": {
+            "description": "The text every BUILD run of the project is given.",
+            "maxLength": 60000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "InputBody",
+        "type": "object"
+      },
       "OfferBody": {
         "additionalProperties": false,
         "description": "The body of `POST /api/v1/pairing/offers` (the host only).",
@@ -1760,6 +1786,147 @@
         "summary": "A project's caps and spend (read only).",
         "tags": [
           "budget"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/inputs": {
+      "get": {
+        "operationId": "list_inputs_api_v1_projects__project_id__inputs_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "The request proves no principal."
+          },
+          "403": {
+            "description": "The principal's scopes do not permit this."
+          },
+          "404": {
+            "description": "No such project."
+          },
+          "411": {
+            "description": "A body was sent without a Content-Length."
+          },
+          "413": {
+            "description": "The body is larger than the hub reads."
+          },
+          "421": {
+            "description": "The Host header is not one this hub answers."
+          },
+          "422": {
+            "description": "The name or size is refused, or the body is out of bounds."
+          },
+          "429": {
+            "description": "Too many requests."
+          },
+          "502": {
+            "description": "The run input store could not be read or written."
+          },
+          "503": {
+            "description": "The run input store did not answer; retry later."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "A project's run inputs in the order added: digest, kind, name, size.",
+        "tags": [
+          "inputs"
+        ]
+      },
+      "post": {
+        "description": "Stored under its digest in the person's own state folder (or the store `[inputs]` names), never in the checkout. The ledger records the digest, kind and size, never the content.",
+        "operationId": "add_input_api_v1_projects__project_id__inputs_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "The request proves no principal."
+          },
+          "403": {
+            "description": "The principal's scopes do not permit this."
+          },
+          "404": {
+            "description": "No such project."
+          },
+          "411": {
+            "description": "A body was sent without a Content-Length."
+          },
+          "413": {
+            "description": "The body is larger than the hub reads."
+          },
+          "421": {
+            "description": "The Host header is not one this hub answers."
+          },
+          "422": {
+            "description": "The name or size is refused, or the body is out of bounds."
+          },
+          "429": {
+            "description": "Too many requests."
+          },
+          "502": {
+            "description": "The run input store could not be read or written."
+          },
+          "503": {
+            "description": "The run input store did not answer; retry later."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Give a project a pasted text every BUILD run is given.",
+        "tags": [
+          "inputs"
         ]
       }
     },

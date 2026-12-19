@@ -830,3 +830,25 @@ def test_the_hub_admits_an_engine_sessions_token_to_web_search_and_nothing_else(
     assert "no project ledger" in got["search"].json()["detail"]
     assert got["projects"].status_code == 403
     assert got["unknown"].status_code == 401
+
+
+def test_the_hub_composes_the_persons_run_inputs_over_its_open_app(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The hub's run-input routes (ADR-0108) read the person's own `[inputs]` limits, each time
+    an input is added, and the store the same table names: `run_inputs_limits` is handed over as
+    the limits callable, not called when the hub starts."""
+    import vibey.cli.serve as serve_module
+    from vibey.application.hub.hub_inputs_service import HubInputsService
+
+    seen: dict[str, object] = {}
+    resources = AppResources.__new__(AppResources)
+
+    def fake_service(given: object, limits: object) -> object:
+        seen["resources"], seen["limits"] = given, limits
+        return object()
+
+    monkeypatch.setattr(serve_module, "run_inputs_service", fake_service)
+    service = ServeCommand._person_inputs(resources)  # type: ignore[arg-type]
+    assert isinstance(service, HubInputsService)
+    assert seen == {"resources": resources, "limits": serve_module.run_inputs_limits}

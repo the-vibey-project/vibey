@@ -47,7 +47,11 @@ from vibey.application.dto import (
     ProjectRecord,
     QueueEntry,
 )
+from vibey.application.hub.hub_inputs_service import HubInputsService
 from vibey.application.hub.hub_service import HubService
+from vibey.application.hub.interfaces.hub_inputs_service_interface import (
+    HubInputsServiceInterface,
+)
 from vibey.application.hub.interfaces.hub_service_interface import (
     HubDocument,
     HubServiceInterface,
@@ -60,8 +64,16 @@ from vibey.application.hub.interfaces.web_tools_service_interface import (
 )
 from vibey.application.hub.web_tools_service import WebToolsService
 from vibey.application.interfaces.remote_command import RemoteCommandServiceInterface
+from vibey.application.interfaces.run_inputs_interface import RunInputsInterface
 from vibey.application.session_token_lookup import SessionTokenLookup
-from vibey.bootstrap import AppResources, acp_user_config, build_app, database_url
+from vibey.bootstrap import (
+    AppResources,
+    acp_user_config,
+    build_app,
+    database_url,
+    run_inputs_limits,
+    run_inputs_service,
+)
 from vibey.cli.budget import BUDGET_PRESENTER
 from vibey.cli.errors import EXIT_USAGE
 from vibey.cli.gates import GATES_PRESENTER
@@ -310,6 +322,7 @@ class DeferredHubAppFactory:
         runs: RunOwnershipInterface | None = None,
         acp_sessions: AcpSessionServiceInterface | None = None,
         web: WebToolsServiceInterface | None = None,
+        inputs: HubInputsServiceInterface | None = None,
     ) -> "FastAPI":
         from vibey.infrastructure.hub.app import HUB_APP
 
@@ -324,6 +337,7 @@ class DeferredHubAppFactory:
             runs=runs,
             acp_sessions=acp_sessions,
             web=web,
+            inputs=inputs,
         )
 
 
@@ -366,6 +380,7 @@ class ServeCommand:
         acp_settings: AcpSettingsLoaderInterface = ACP_SETTINGS,
         web_settings: WebToolSettingsLoaderInterface = WEB_SETTINGS,
         user_config: Callable[[], Path] | None = None,
+        hub_inputs: Callable[[AppResources], HubInputsServiceInterface] | None = None,
         web_tools: Callable[[asyncpg.Pool, WebToolSettings, Path], WebToolsServiceInterface] = (
             # The hub's state folder holds the session registry the worker writes: the hub
             # forgets an ended session's counters by it (SP-LOOPS Phase 6, Task 7).
@@ -383,6 +398,9 @@ class ServeCommand:
         # Read when the hub starts, so a test may stand in for the person's own file.
         self._user_config = user_config or (lambda: acp_user_config())
         self._web_tools = web_tools
+        # The run inputs the person's own `[inputs]` names, composed over the hub's open app
+        # (ADR-0108); a test may stand in for them.
+        self._hub_inputs = hub_inputs or self._person_inputs
         self._lock = lock
         self._acp_sessions = acp_sessions
         self._devices = devices
@@ -417,6 +435,7 @@ class ServeCommand:
                 audit=cast(WebAuditPortInterface, None),
                 settings=WebToolSettings(),
             ),
+            inputs=HubInputsService(cast(RunInputsInterface, None)),
         )
         return json.dumps(app.openapi(), indent=2, sort_keys=True) + "\n"
 
@@ -566,6 +585,7 @@ class ServeCommand:
                 runs=runs,
                 acp_sessions=self._acp_sessions(resources.ledger._pool, acp),
                 web=self._web_tools(resources.ledger._pool, web, settings.state_dir),
+                inputs=self._hub_inputs(resources),
             )
             scheme = "https" if tls is not None else "http"
             typer.echo(f"vibey hub on {scheme}://{self._shown(bound)}:{listen}/api/v1")
@@ -636,6 +656,12 @@ class ServeCommand:
             return [f"FAIL {'hub-exposure':<20} {exc}"], False
         finding = self._exposure.run(settings, LocalTokenStore(settings.state_dir))
         return [f"{finding.mark} {'hub-exposure':<20} {finding.detail}"], finding.ok
+
+    @staticmethod
+    def _person_inputs(resources: AppResources) -> HubInputsServiceInterface:
+        """The run inputs over the hub's open app: the person's `[inputs]` limits and store,
+        read on first use, as the worker reads them (ADR-0104, ADR-0105, ADR-0108)."""
+        return HubInputsService(run_inputs_service(resources, run_inputs_limits))
 
     @staticmethod
     def _shown(host: str) -> str:

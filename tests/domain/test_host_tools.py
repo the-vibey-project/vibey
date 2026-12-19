@@ -46,6 +46,8 @@ def test_every_tool_stays_inside_the_agent_default_ceiling_and_never_bumps_or_sp
         "vibey_doctor",
         "vibey_start_project",
         "vibey_start_work",
+        "vibey_add_input",
+        "vibey_inputs",
         "vibey_pause_work",
         "vibey_abandon_project",
         "vibey_search",
@@ -65,6 +67,7 @@ def test_tools_filter_by_granted_scopes_and_render_mcp_annotations() -> None:
         "vibey_gates",
         "vibey_budget",
         "vibey_queue",
+        "vibey_inputs",
         "vibey_ledger",
         "vibey_loops",
         "vibey_lanes",
@@ -393,3 +396,16 @@ def test_a_search_is_a_read_to_a_session_mode_and_a_fetch_is_not() -> None:
     for tool in HOST_TOOL_CATALOG.all():
         if tool.name not in {"vibey_search", "vibey_fetch"}:
             assert tool.session_scope == tool.scope
+
+
+def test_add_input_is_a_run_scoped_post_with_the_text_in_the_body() -> None:
+    call = HOST_TOOL_CATALOG.build_call(
+        "vibey_add_input",
+        {"project_id": SAMPLE_UUID, "text": "make it pink", "name": "brief"},
+        request_id="req-1",
+    )
+    assert call.method == "POST"
+    assert call.route == f"/api/v1/projects/{SAMPLE_UUID}/inputs"
+    assert call.body == {"text": "make it pink", "name": "brief"}
+    tool = next(t for t in HOST_TOOLS if t.name == "vibey_add_input")
+    assert tool.scope == HubScope.RUN and tool.read_only is False
