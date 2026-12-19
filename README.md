@@ -165,8 +165,9 @@ to your pull request. The project governs itself by written law — start with
 **Prefer to read first?** The design is a research paper — [PDF](https://the-vibey-project.github.io/vibey/main/paper.pdf) · [HTML](https://the-vibey-project.github.io/vibey/main/paper/) —
 and the whole documentation is a book — [PDF](https://the-vibey-project.github.io/vibey/main/book.pdf) · [EPUB](https://the-vibey-project.github.io/vibey/main/book.epub) · [print](https://the-vibey-project.github.io/vibey/main/book-print.html).
 
-The project and its engine are **vibey**; every app and interface a person uses is
-**krypton** (sub-doctrine 9.e), whose emblem is the krypton atom: krypton-84, four shells.
+The project and its engine are **vibey** (sub-doctrine 9.e); a person uses it through the
+agent they already have open, over ACP and MCP. Its emblem is the krypton atom: krypton-84,
+four shells. `krypton` was the name of the retired apps.
 
 For the precise version: a queue-based, six-phase conductor for autonomous
 software delivery — with an optional visual-design interstitial and opt-in
@@ -233,11 +234,8 @@ for editors such as Zed, and `vibey mcp` is an MCP server for Claude Code, Claud
 Cursor, VS Code and Gemini CLI; `vibey connect` writes the registration for any of them
 ([ADR-0100](docs/architecture/decisions/0100-host-driven-mcp-interface-and-chat-first-surfaces.md),
 [ADR-0101](docs/architecture/decisions/0101-the-acp-agent-and-self-installing-services.md),
-ADR-0108). The krypton desktop,
-phone and web apps and the VS Code extension are retired; VS Code remains a supported host
+ADR-0108). The krypton desktop, phone and web apps and the VS Code extension are retired; VS Code remains a supported host
 that talks to vibey over MCP through `vibey connect`.
-
-*Explore all screens and details in the [Visual Tour & Screenshots Guide](https://the-vibey-project.github.io/vibey/main/guides/gallery/).*
 
 ## Install
 
@@ -482,8 +480,8 @@ defect back to the appropriate delivery phase.
    one git worktree per work item ──► your repository
 ```
 
-The same picture in words: you talk to vibey through its command line, the krypton
-apps, or another LLM connected over MCP or ACP. The conductor runs the six phases, parks a job
+The same picture in words: you talk to vibey through the editor or chat assistant you already use,
+connected over MCP or ACP, or through its command line. The conductor runs the six phases, parks a job
 whenever it needs your answer, and
 enforces your budget. Workers claim jobs from a PostgreSQL queue under leases that expire
 if a worker dies. Every decision, question, answer and handoff is appended to a ledger
@@ -600,7 +598,7 @@ welcome on [Discord](https://discord.gg/Qvu8aYnVS) and in
 
 | Document | What's in it |
 |---|---|
-| [Install guide](docs/guides/install.md) | Install, reinstall, copy the codebase and remove the krypton interfaces, platform by platform |
+| [Install guide](docs/guides/install.md) | Install, reinstall, copy the codebase and remove an earlier krypton install, platform by platform |
 | [Drive vibey from another LLM](docs/guides/drive-from-an-llm.md) | Claude Code and the other MCP and ACP clients as vibey's driver: setup, the tools, and what they are refused |
 | [Architecture map](docs/project.mmd) | Comprehensive Mermaid diagram: every layer, the six phases, the ledger/handoff data flow, the security boundary, and the release channels |
 | [Research paper](https://the-vibey-project.github.io/vibey/main/paper/) · [PDF](https://the-vibey-project.github.io/vibey/main/paper.pdf) | *Ledger-Mediated Orchestration: Vendor-Independent Autonomous Software Delivery over a Pool of Coding Agents* — the ledger invariant and what the database enforces, the no-loss handoff gate, the capacity taxonomy, the exact-head release calculus with its production counterexample, and a single-slot saturation curve measured on one machine, with what the records do not show: the family's one paper |

@@ -300,7 +300,7 @@ async def test_spend_gate_in_a_turn_sends_no_permission_request(kind: str) -> No
     assert channel.permission_requests == [] and "on the host" in channel.texts[-1]
     assert channel.texts[-1] == (
         f"Gate {G} ({_shown(kind)}) spends money, so I cannot answer it. Answer it on the host "
-        f"(`vibey answer {G}`) or in the desktop or mobile app."
+        f"by running `vibey answer {G}` there."
     )
     assert hub.tool_calls == []
     assert session.offered_gates == {G}
@@ -787,8 +787,8 @@ async def test_the_deployment_opt_in_is_never_asked_and_is_answered_on_the_host(
     assert hub.tool_calls == []
     assert channel.texts[-1] == (
         f"Gate {G} (choice) opts the project into deployment, which can provision real "
-        f"infrastructure, so I cannot answer it. Answer it on the host (`vibey answer {G}`) "
-        "or in the desktop or mobile app."
+        f"infrastructure, so I cannot answer it. Answer it on the host by running "
+        f"`vibey answer {G}` there."
     )
     assert session.offered_gates == {G}
 
@@ -846,7 +846,7 @@ async def test_a_gate_whose_options_hide_what_they_send_is_refused_to_the_host_o
     assert refusals == [
         f"Gate {G} (choice) has options I cannot show unambiguously (unusual or hidden "
         "characters, irregular spacing, mixed scripts, or labels that read alike), so I cannot "
-        f"offer it. Answer it on the host (`vibey answer {G}`) or in the desktop or mobile app."
+        f"offer it. Answer it on the host by running `vibey answer {G}` there."
     ]
     assert session.offered_gates == {G}
 
