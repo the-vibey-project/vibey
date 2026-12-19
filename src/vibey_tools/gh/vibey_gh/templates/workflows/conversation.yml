@@ -205,7 +205,7 @@ jobs:
         uses: anthropics/claude-code-action@a874e9ecd7bb36efdad65429c6b35815f5a08f10 # v1.0.210
         # __VIBEY_GH_AI_ENV__
         with:
-          anthropic_api_key: ${{ secrets.__VIBEY_GH_AI_AUTH_SECRET__ }}
+          __VIBEY_GH_AI_AUTH_INPUT__: ${{ secrets.__VIBEY_GH_AI_AUTH_SECRET__ }}
           allowed_non_write_users: "__vibey_gh_no_nonwrite_users__"
           # Our own event chains are bot-initiated: a workflow_run fired by CI
           # completing arrives as github-actions, and the action refuses bot
