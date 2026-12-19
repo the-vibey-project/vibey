@@ -194,7 +194,7 @@ The budget brake's caps. They are top-level keys of the project's stored
 
 Neither `vibey new` nor the Kubernetes operator writes a `features` key into the project's
 record, so for projects created today the worker finds no stored switch and each local engine
-sits at its default — every local engine off, `gptossloop`, `qwenloop` and `claudeloop-local` alike (ADR-0064):
+sits at its default — every local engine off, `gptossloop`, `qwenloop` and `claudeloop-local` alike (ADR-0064, ADR-0107):
 **the `VIBEY_FEATURE_*` variables are the switches that reach the worker.** A `[features]`
 table in `vibey.toml` is read only by `vibey doctor` and `vibey loops`.
 
@@ -210,7 +210,7 @@ variable wins. Engine sessions never inherit them: each engine starts from the a
 | `VIBEY_PG_URL` | `bootstrap.database_url()` (every command that opens the queue) | The application role's PostgreSQL DSN ([database roles](#database-roles)). Required; there is no default — `vibey` exits with `DatabaseNotConfigured` if it is unset. |
 | `VIBEY_PG_MIGRATE_URL` | `vibey migrate` only | The owner's DSN: migrations run on it, and the application role's grants are reconciled from it ([database roles](#database-roles)). Give it to that one command (`VIBEY_PG_MIGRATE_URL=… vibey migrate`); never export it, and nothing else reads it. |
 | `VIBEY_MIGRATION_LOCK_TIMEOUT_SECONDS` | `bootstrap.build_app()` via `PostgresMigrator.from_environ` (every command that opens the queue) | How long a start waits for another process's migration before failing with `MigrationLockTimeout`, which names the backend pid holding the lock. Seconds, fractions allowed and rounded up to the next millisecond; default `300`; `0` waits indefinitely. Unset or blank means the default; anything that is not a number from `0` to `2147483.647` fails the start with `InvalidMigrationLockTimeout` before the pool opens, rather than falling back. See [the migration lock](../plans/data-model.md#71-the-migration-lock). |
-| `VIBEY_FEATURE_GPTOSSLOOP` | `vibey worker`, `vibey doctor` and `vibey loops`, through `LocalEngineSettings` (`infrastructure/engines/local_engines.py`); also `build_app`'s whole-file parse | Overrides `features.gptossloop`. `1`, `true`, `yes`, `on` (case-insensitive, surrounding whitespace ignored) enable; for `LocalEngineSettings` any other set value — `0` included — disables. `build_app` is stricter: a value outside `1`, `0`, `true`, `false`, `yes`, `no`, `on`, `off` makes it skip `./vibey.toml` and the environment's surface settings both, so every surface stays in memory with only a warning ([how the whole file is parsed](#how-the-whole-file-is-parsed)). When set it wins over both the stored project record and `./vibey.toml`; when neither sets the switch, gptossloop is on (ADR-0064). For the worker, gptossloop on means a gptossloop adapter in the LOCAL tier, preferred first for BUILD ([ADR-0038](../architecture/decisions/0038-local-engines-are-preferred-first.md)). |
+| `VIBEY_FEATURE_GPTOSSLOOP` | `vibey worker`, `vibey doctor` and `vibey loops`, through `LocalEngineSettings` (`infrastructure/engines/local_engines.py`); also `build_app`'s whole-file parse | Overrides `features.gptossloop`. `1`, `true`, `yes`, `on` (case-insensitive, surrounding whitespace ignored) enable; for `LocalEngineSettings` any other set value — `0` included — disables. `build_app` is stricter: a value outside `1`, `0`, `true`, `false`, `yes`, `no`, `on`, `off` makes it skip `./vibey.toml` and the environment's surface settings both, so every surface stays in memory with only a warning ([how the whole file is parsed](#how-the-whole-file-is-parsed)). When set it wins over both the stored project record and `./vibey.toml`; when neither sets the switch, gptossloop is off (ADR-0107). For the worker, gptossloop on means a gptossloop adapter in the LOCAL tier, preferred first for BUILD ([ADR-0038](../architecture/decisions/0038-local-engines-are-preferred-first.md)). |
 | `VIBEY_FEATURE_QWENLOOP` | as `VIBEY_FEATURE_GPTOSSLOOP` | Overrides `features.qwenloop`, with the same values. Off when nothing sets it. Enabling it adds a qwenloop adapter — the same runner on a Qwen model (`qwen3:14b` unless `QWENLOOP_MODEL` names another) — to the LOCAL tier beside gptossloop, and makes the worker and `vibey doctor` print a `note:` that qwenloop runs a Qwen model since ADR-0064. |
 | `VIBEY_FEATURE_CLAUDELOOP_LOCAL` | as `VIBEY_FEATURE_GPTOSSLOOP` | Overrides `features.claudeloop_local`, with the same values. Off when nothing sets it. Enabling it adds the `claudeloop-local` engine (the claudeloop binary on the backend profile [`[engines.claudeloop_local]`](#enginesclaudeloop_local) names) to the LOCAL tier. |
 | `VIBEY_CLAUDELOOP_LOCAL_PROFILE` | `LocalEngineSettings` (`infrastructure/engines/local_engines.py`) | Overrides [`[engines.claudeloop_local] profile`](#enginesclaudeloop_local) when set and not empty. For the worker it is the only way to name a profile other than `local`. |
@@ -646,7 +646,7 @@ the engine descriptors (`bootstrap.py`). The dispatch keys are copied by `vibey 
 
 | Field | Type | Default | Notes |
 |---|---|---|---|
-| `enabled` | array of strings | `["gptossloop"]`, plus every other local engine whose switch is on | Accepted and currently without effect; still validated, so a retired or unknown engine here is refused. Must be a subset of the known engines below. `gptossloop`, the sovereign default (sub-doctrine 8.b, `DEFAULT_ENGINES`), is on without declaration: an explicit list that leaves it out is extended with it. It leaves the pool only by `features.gptossloop = false` (ADR-0064). If the list is omitted, each switched-on local engine (`qwenloop`, `claudeloop-local`) is appended too. |
+| `enabled` | array of strings | `["claudeloop"]`, plus every local engine whose switch is on | Accepted and currently without effect; still validated, so a retired or unknown engine here is refused. Must be a subset of the known engines below. `claudeloop`, the Claude Code CLI, is the default engine (sub-doctrine 8.b, `DEFAULT_ENGINES`, ADR-0107). No local engine is on without declaration (`LOCAL_ENGINES_ON_BY_DEFAULT` is empty). If the list is omitted, each switched-on local engine (`gptossloop`, `qwenloop`, `claudeloop-local`) is appended too. A local engine named here while its switch is off is refused. |
 | `max_run_minutes` | positive integer | `240` | The wall-clock limit on one BUILD engine session (`build.implement` or `build.verify`). Past it the session is stopped and the job fails as `ENGINE`: three in a row open that engine's circuit so the retry rotates away, and the job's bounded attempts still end in a park, never a loop. A hung session used to keep its job's lease alive forever. There is no "off": a value that is not a positive whole number is ignored. Read by the worker from the project's stored config, into which `vibey new` copies only `[engines]`'s [dispatch keys](#engine-dispatch), so in `vibey.toml` it is accepted and currently without effect: set it with `VIBEY_ENGINE_MAX_RUN_MINUTES`. `parse_config` does not check this key. |
 | `weights` | table of string→int | `{}` | Accepted and currently without effect. Meant as the per-engine weight for smooth weighted round robin ([ADR-0005](../architecture/decisions/0005-smooth-weighted-round-robin.md)). Keys must be known engines; values are not validated. |
 | `mode` | `"singleton"`, `"hybrid"` or `"auto"` | `"auto"` | How BUILD jobs are dispatched across the tiers ([hybrid engine dispatch](#engine-dispatch), [ADR-0079](../architecture/decisions/0079-hybrid-engine-dispatch.md)). `VIBEY_ENGINES_MODE` overrides it. |
@@ -671,7 +671,7 @@ codexloop = 1
 ```
 
 Known engine ids: `claudeloop`, `codexloop`,
-`gptossloop` (valid unless `features.gptossloop = false`), `qwenloop` (valid in
+`gptossloop` (valid in `enabled` and `[phases.*].engines` only once `features.gptossloop = true`), `qwenloop` (valid in
 `enabled` and `[phases.*].engines` only once `features.qwenloop = true`), and
 `claudeloop-local` (only once `features.claudeloop_local = true`). `opencode` is no
 longer an engine: its engine and runner were deleted, and a `vibey.toml` that names
@@ -924,8 +924,8 @@ max_samples = 1000
 
 | Field | Type | Default | Notes |
 |---|---|---|---|
-| `gptossloop` | boolean | `true` | The sovereign default engine: the local runner on GPT-OSS 20B (ADR-0064), by default the Heretic v2 build `hf.co/mradermacher/gpt-oss-20b-heretic-v2-GGUF:MXFP4_MOE` (ADR-0099; see `VIBEY_OLLAMA_MODEL` under [Environment variables](#environment-variables)). On unless set `false`; `false` removes it from the default pool and refuses it in `[engines].enabled` and `[phases.*].engines`. |
-| `qwenloop` | boolean | `false` | The same runner on a Qwen model (`qwen3:14b` unless `QWENLOOP_MODEL` or its own config names another). Must be `true` before `qwenloop` can appear in `[engines].enabled` or any `[phases.*].engines` list. Before ADR-0064 this switch turned on the engine that ran `gpt-oss:20b`; that engine is now `gptossloop`, on by default. |
+| `gptossloop` | boolean | `false` | The sovereign failover engine: the local runner on GPT-OSS 20B (ADR-0064, ADR-0107), by default the Heretic v2 build `hf.co/mradermacher/gpt-oss-20b-heretic-v2-GGUF:MXFP4_MOE` (ADR-0099; see `VIBEY_OLLAMA_MODEL` under [Environment variables](#environment-variables)). Off unless set `true`; while it is off it is not in the pool and is refused in `[engines].enabled` and `[phases.*].engines`. |
+| `qwenloop` | boolean | `false` | The same runner on a Qwen model (`qwen3:14b` unless `QWENLOOP_MODEL` or its own config names another). Must be `true` before `qwenloop` can appear in `[engines].enabled` or any `[phases.*].engines` list. Before ADR-0064 this switch turned on the engine that ran `gpt-oss:20b`; that engine is now `gptossloop`, off by default (ADR-0107). |
 | `claudeloop_local` | boolean | `false` | The claudeloop binary on a local backend profile (`[engines.claudeloop_local]`). Must be `true` before `claudeloop-local` can be requested. |
 
 ```toml
@@ -939,8 +939,8 @@ Runtime: `vibey doctor` and `vibey loops` read these keys from `./vibey.toml`.
 `vibey new` and the operator never write, so for the worker the
 `VIBEY_FEATURE_GPTOSSLOOP`, `VIBEY_FEATURE_QWENLOOP` and
 `VIBEY_FEATURE_CLAUDELOOP_LOCAL` variables are currently the only switches; each
-overrides both. With none set, the worker runs gptossloop and no other local
-engine.
+overrides both. With none set, the worker runs no local engine: the default engine is
+claudeloop (ADR-0107).
 
 ## `[qwenloop]` { #qwenloop }
 
@@ -954,10 +954,10 @@ In engine-driven BUILD rotation the local engines form the LOCAL tier, preferred
 ([ADR-0038](../architecture/decisions/0038-local-engines-are-preferred-first.md),
 amending the standby of
 [ADR-0015](../architecture/decisions/0015-qwenloop-standby.md)). The sovereign
-DESIGN and DECOMPOSE providers are gptossloop's, the default for
-`vibey work` and `vibey worker`
-([ADR-0027](../architecture/decisions/0027-sovereign-design-provider.md),
-ADR-0064).
+DESIGN and DECOMPOSE providers are gptossloop's, selected with `--provider gptossloop`
+on `vibey work` and `vibey worker` (with no `--provider` they run on claudeloop;
+[ADR-0027](../architecture/decisions/0027-sovereign-design-provider.md),
+ADR-0064, ADR-0107).
 
 | Field | Type | Default | Notes |
 |---|---|---|---|
@@ -2199,7 +2199,7 @@ sources = ["storm"]
 
 # Read by vibey doctor and vibey loops in this folder:
 [features]
-gptossloop = true          # the default; false switches the sovereign engine off
+gptossloop = true          # opt in to the sovereign failover engine; off by default
 qwenloop = true            # opt in to the same runner on a Qwen model
 ```
 
