@@ -45,7 +45,7 @@ description: "How vibey is built: one PostgreSQL queue, an append-only ledger, a
 >
 > **Not built:** the media-provider port, adapters and generation jobs of §14 (only
 > `visual.inventory` / `visual.plan` and `vibey visual accept|waive` exist); the `container`
-> and `vm` isolation levels of §11 (the `container` level is wired for loop-engine sessions but untested on a real daemon); an OpenTelemetry exporter (§13);
+> and `vm` isolation levels of §11 (the `container` level is wired for loop-engine sessions but untested on a real daemon); per-tool-invocation spans (§13);
 > `vibey up` (§4). Live Azure mutation exists but is off unless a worker is started with
 > `--azure az` (§15). The engine failover of
 > [ADR-0070](../architecture/decisions/0070-failover-to-the-sovereign-engine-and-handback-on-a-recorded-probe.md)
@@ -1254,7 +1254,10 @@ and web search and fetch run through vibey's own policy and record every call on
   matching the `*loop` convention.
 - **Traces** — `infrastructure/otel.py` records spans and counters in-process;
   `bootstrap.py` constructs it and `WorkerLoop`, BUILD, and handoff orchestration
-  emit runtime spans. No external exporter is configured yet. The design:
+  emit runtime spans. With `[telemetry.otlp] enabled = true` (off by default,
+  `vibey-engine[otlp]`) the same spans and metrics are also exported over OTLP
+  (`infrastructure/otel_export.py`, built by `otlp_exporter_factory.py`, composed only in
+  `bootstrap.py`; the key table is in `docs/reference/configuration.md`). The design:
   OpenTelemetry spans,
   one per job, child spans per engine turn, per
   tool invocation, per handoff. `phase`, `cycle`, `engine_id`, `job_kind`, and
@@ -1643,7 +1646,7 @@ Detail, with test-first task breakdowns, in
 | **M5** | Phase ① DESIGN + optional visual-design interstitial | A real interview can either enter BUILD directly or produce a confirmed screen/media plan before BUILD | partial: DESIGN, inventory/plan, accept/waive; media generation not built (§14) |
 | **M6** | Phase ② BUILD end to end | Parallel worktrees, integration, escalation ladder, budget caps | done |
 | **M7** | Phase ③ REVIEW + loop-backs + deployment choice | Full delivery loop plus explicit local-complete versus deployment-opt-in routing | done |
-| **M8** | TUI, cost reporting, OTel, notifications | `vibey watch` usable for an overnight run | done for runtime recording; external telemetry export remains open |
+| **M8** | TUI, cost reporting, OTel, notifications | `vibey watch` usable for an overnight run | done: runtime recording and OTLP export (per-tool-invocation spans and media metrics remain open) |
 | **M9** | Isolation levels (container), security hardening, threat-model review | Container mode passes egress allow-list test | partial: `container` is wired for loop-engine sessions behind the egress gate, with a validated allow-list and fail-closed networks, all unit-tested; not run against a real Docker daemon. Open: DESIGN/decompose sessions and preflight probes still run on the host, CLI-login credentials do not cross into the container, and `vm` has no runtime |
 | **M10** | Optional Phases ④–⑥: Azure deployment stage set | An explicit opt-in can deploy durably in ⑤ and reach a verified demo or actionable human gate in ⑥; an opt-out finishes locally without cloud work | done; in-memory Azure client unless `--azure az` |
 

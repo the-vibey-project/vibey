@@ -293,7 +293,7 @@ work end to end.
 |---|---|---|---|
 | 8.1 | Textual TUI: phase, cycle, circuits, queue depth, worktrees, ledger tail | usable for an overnight run | **done** — `tui/dashboard.py`; `vibey watch` |
 | 8.2 | `vibey status --json`, `vibey engines`, `vibey cost`, `vibey ledger show` | — | **done** — `vibey status`, `vibey engines`, `vibey cost`, `vibey ledger show`; later also `vibey projects`, `vibey gates`, `vibey loops`, `vibey models` (each with `--json`) and `vibey ledger search\|export\|site` |
-| 8.3 | OpenTelemetry spans + the metric set from architecture §13 | rotation fairness is *measurable in production* | **done** — `bootstrap.build_app` constructs the in-process tracer/metrics recorder; workers record job, queue, phase, selection, turn, handoff, and spend telemetry. External export remains future work. |
+| 8.3 | OpenTelemetry spans + the metric set from architecture §13 | rotation fairness is *measurable in production* | **done** — `bootstrap.build_app` constructs the in-process tracer/metrics recorder; workers record job, queue, phase, selection, turn, handoff, and spend telemetry. External export is the opt-in OTLP exporter of `[telemetry.otlp]` (`infrastructure/otel_export.py`). |
 | 8.4 | Notifications: desktop + webhook, on gate raised / phase change / budget | — | **done** — `build_app` wires `NotificationService`; `vibey new` copies `[notifications]` from `vibey.toml`, and workers/project transitions dispatch configured events. |
 | 8.5 | `vibey watch --replay` over a finished run | — | **done** — `vibey watch --replay` |
 

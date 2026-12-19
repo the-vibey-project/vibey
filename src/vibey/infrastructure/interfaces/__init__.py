@@ -53,6 +53,8 @@ from vibey.infrastructure.interfaces.cluster_preflight_interface import (
 )
 from vibey.infrastructure.interfaces.logging_interface import CorrelationLogContextInterface
 from vibey.infrastructure.interfaces.otel_interface import (
+    ExporterRelayInterface,
+    TelemetryExporterInterface,
     TelemetryMetricsInterface,
     TelemetryTracerInterface,
 )
@@ -111,6 +113,8 @@ __all__ = [
     "StaticSiteWriterInterface",
     "SubprocessAutomatedReviewRunnerInterface",
     "SubprocessGateRunnerInterface",
+    "ExporterRelayInterface",
+    "TelemetryExporterInterface",
     "TelemetryMetricsInterface",
     "TelemetryTracerInterface",
     "TierManagerInterface",

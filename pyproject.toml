@@ -126,6 +126,14 @@ operator = [
 # (sub-doctrine 12.c) and because `uv sync --extra skills` errors on an extra that is not
 # declared, where `pip install 'vibey-engine[skills]'` would only warn.
 skills = []
+# The OTLP exporter for `[telemetry.otlp]` (off by default). An extra for the same reason
+# `azure` is one: nobody who leaves the exporter off needs the OpenTelemetry SDK. Both
+# wire protocols are here so the `protocol` key is a real choice, not a hard-coded one.
+otlp = [
+    "opentelemetry-sdk>=1.22.0",
+    "opentelemetry-exporter-otlp-proto-http>=1.22.0",
+    "opentelemetry-exporter-otlp-proto-grpc>=1.22.0",
+]
 # vibey-bootstrap's Azure stack. An extra for the same reason `operator` is one: nobody
 # running `vibey worker` on a laptop needs the Azure SDK, App Insights and OpenTelemetry,
 # and folding them into `dependencies` would make this package's CVE-minimum pins
@@ -236,6 +244,11 @@ dev = [
     # The official ACP SDK validates vibey's hand-rolled ACP messages in tests only (SP-ACP);
     # it is never a runtime dependency, and nothing under src/ imports it.
     "agent-client-protocol==1.0.0",
+    # The OTLP exporter carries the same floors as every layer, so the SDK and both
+    # exporters are here too, not only behind the `otlp` extra.
+    "opentelemetry-sdk>=1.22.0",
+    "opentelemetry-exporter-otlp-proto-http>=1.22.0",
+    "opentelemetry-exporter-otlp-proto-grpc>=1.22.0",
 ]
 
 # The source distribution carries what a source build needs and nothing else (budget and
