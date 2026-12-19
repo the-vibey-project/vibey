@@ -76,6 +76,47 @@ ANY_ANSWER_GATE_KINDS: Final[frozenset[str]] = frozenset(
 
 SLUG_WORDS_RE: Final = re.compile(r"[a-z0-9]+")
 
+ASK_VIBEY_RE: Final = re.compile(
+    r"^(?:please\s+)?(?:use|have|ask|let|get)\s+vibey(?:\s+to)?\s+(?P<task>\S.*)$",
+    re.IGNORECASE | re.DOTALL,
+)
+"""`use vibey to build me ...`: the person names vibey, so the rest is the thing to build."""
+VIBEY_COLON_RE: Final = re.compile(
+    r"^vibey\s*[,:]\s*(?P<task>(?:build|make|create|develop|design|implement|write|generate)\s.*)$",
+    re.IGNORECASE | re.DOTALL,
+)
+"""`vibey, build me ...`: the address alone is not enough, a building verb must follow."""
+BUILD_VERB_RE: Final = re.compile(
+    r"^(?:please\s+)?(?:build|make|create|develop|design|implement|write|generate)\s+"
+    r"(?:me\s+|us\s+)?(?P<task>\S.*)$",
+    re.IGNORECASE | re.DOTALL,
+)
+"""`build me a pizza ordering app`: read as a new project only when no project is selected."""
+MIN_TASK_WORDS: Final = 3
+"""A request shorter than this is a command, not something to build (`create gate`)."""
+LEADING_SLUG_FILLER: Final = frozenset(
+    {
+        "a",
+        "an",
+        "the",
+        "some",
+        "new",
+        "me",
+        "us",
+        "to",
+        "please",
+        "build",
+        "make",
+        "create",
+        "develop",
+        "design",
+        "implement",
+        "write",
+        "generate",
+    }
+)
+"""Words that would only crowd the project's name (`a mobile app` -> `mobile-app-...`)."""
+
 
 @dataclass(frozen=True, slots=True)
 class ChatSlashSpec:
@@ -231,6 +272,9 @@ class HubChat(HubChatInterface):
         lines = [
             "Commands you can type in chat (or ask in plain words):",
             *(f"  {spec.usage:<40} {spec.description}" for spec in CHAT_SLASH_COMMANDS),
+            "",
+            "To start something, say it in plain words: `use vibey to build me a mobile app for "
+            "ordering pizza online` (or `/new <name> <what to build>`).",
             "",
             "Tip: Select a project in the sidebar so commands like `/status`, `/gates`, `/budget` "
             "and `/queue` use it automatically, or type a bare option number (`1`, `2`, ...) to "
@@ -503,6 +547,9 @@ class HubChat(HubChatInterface):
         lower = cleaned.lower()
         if lower in ("help", "?", "commands", "what can you do", "what can you do?"):
             return ChatIntent(kind="help", project_id=project_id)
+        request = self._parse_build_request(cleaned, project_id=project_id)
+        if request is not None:
+            return request
         if open_gates and cleaned.isdigit():
             only = open_gates[0]
             options = list(only.get("options") or ())
@@ -548,6 +595,37 @@ class HubChat(HubChatInterface):
             return ChatIntent(kind="status", tool_name="vibey_status", project_id=project_id)
         return ChatIntent(kind="projects", tool_name="vibey_projects", project_id=None)
 
+    def _parse_build_request(self, cleaned: str, *, project_id: UUID | None) -> ChatIntent | None:
+        """A plain-words request to build something, as `/ask` would read it (ADR-0108).
+
+        Naming vibey (`use vibey to ...`, `vibey, build ...`) is explicit enough to start a new
+        project even beside a selected one. A bare building verb (`build me ...`) is read only
+        when no project is selected, so `make it blue` inside a project is never a new project.
+        Whatever follows a blank line (an attached resource) stays in the intake but never
+        names the project, as with `/ask`. Starting is reversible (`/abandon`) and DESIGN
+        asks before anything is built, so no confirmation turn is added.
+        """
+        explicit = ASK_VIBEY_RE.match(cleaned) or VIBEY_COLON_RE.match(cleaned)
+        match = explicit or (BUILD_VERB_RE.match(cleaned) if project_id is None else None)
+        if match is None:
+            return None
+        task = match.group("task").strip()
+        if len(SLUG_WORDS_RE.findall(task.split("\n\n", 1)[0].lower())) < MIN_TASK_WORDS:
+            return None
+        return ChatIntent(
+            kind="start_project",
+            tool_name="vibey_start_project",
+            name=self._derive_slug(self._without_filler(task.split("\n\n", 1)[0])),
+            intake=task if explicit else cleaned,
+        )
+
+    @staticmethod
+    def _without_filler(text: str) -> str:
+        words = SLUG_WORDS_RE.findall(text.lower())
+        while words and words[0] in LEADING_SLUG_FILLER:
+            words.pop(0)
+        return " ".join(words)
+
     @staticmethod
     def _optional_uuid(token: str, *, fallback: UUID | None) -> UUID | None:
         stripped = token.strip()
@@ -590,7 +668,9 @@ class HubChat(HubChatInterface):
         result = first.get("result")
         if intent.kind == "projects" and isinstance(result, Sequence):
             if not result:
-                return "No projects yet. Type `/new <name> <what to build>` to start one."
+                return (
+                    "No projects yet. Say what to build (`use vibey to build me ...`) to start one."
+                )
             lines = [f"{len(result)} project(s):"]
             for item in result:
                 if isinstance(item, Mapping):
@@ -650,7 +730,11 @@ class HubChat(HubChatInterface):
                 )
                 return f"Hub checks — {summary}."
         if intent.kind == "start_project" and isinstance(result, Mapping):
-            return f"Started project `{result.get('name', intent.name)}` ({result.get('outcome', 'queued')})."
+            return (
+                f"Started project `{result.get('name', intent.name)}` "
+                f"({result.get('outcome', 'queued')}). Design questions arrive here as gates; "
+                "`/abandon` undoes it."
+            )
         if intent.kind in ("start_work", "pause_work") and isinstance(result, Mapping):
             return str(result.get("message") or "Updated project worker.")
         if intent.kind == "abandon_project" and isinstance(result, Mapping):
