@@ -1,0 +1,1 @@
+Say plainly that ADR-0108 (the retirement of the krypton clients) is proposed and awaiting ratification, in README.md, docs/index.md, CLAUDE.md and AGENTS.md, which had called the retirement settled while the record is still a draft.
