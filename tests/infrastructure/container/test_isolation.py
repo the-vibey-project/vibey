@@ -319,6 +319,7 @@ async def test_close_never_raises_even_when_docker_does(tmp_path: Path) -> None:
     launcher = EngineContainerLauncher(gate, image="j", runner=broken)
     launcher._runs.add("x")
     await launcher.close()
+    assert launcher._runs == set(), "the run is forgotten even though docker failed"
 
 
 async def test_close_all_closes_every_launcher_in_the_process(tmp_path: Path) -> None:
