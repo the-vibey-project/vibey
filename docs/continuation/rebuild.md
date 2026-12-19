@@ -19,7 +19,7 @@ and proves the result passes its own gates, without publishing anything.
 
 - **Mode when GitHub runs it weekly:** drill — verifies and reports; changes nothing.
 - **What it is for:** Reconstitute the project from any surviving copy if the forge, the runner or the operator is gone.
-- **Decision records:** 108, the newest 0108 — ACP is the primary interface; the three krypton clients are retired.
+- **Decision records:** 109, the newest 0109 — AWS deployments run OpenTofu through the command executor, behind `CloudClientPort`.
 <!-- END GENERATED continuation:state -->
 
 ## The prompt

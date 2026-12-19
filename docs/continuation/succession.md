@@ -19,7 +19,7 @@ name below still exists where it says, and changes nothing.
 
 - **Mode when GitHub runs it weekly:** drill — verifies and reports; changes nothing.
 - **What it is for:** Hand the project to a new steward: what they must hold, where it is declared, and how to verify it.
-- **Decision records:** 108, the newest 0108 — ACP is the primary interface; the three krypton clients are retired.
+- **Decision records:** 109, the newest 0109 — AWS deployments run OpenTofu through the command executor, behind `CloudClientPort`.
 <!-- END GENERATED continuation:state -->
 
 ## The prompt

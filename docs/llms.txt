@@ -192,6 +192,7 @@ This index is generated from the documentation's navigation by `scripts/llms_txt
 - [0106 — Engine sessions search through the hub, each as a principal that holds only web](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0106-engine-sessions-search-through-the-hub-as-a-web-only-principal/)
 - [0107 — The Claude Code CLI is the default engine; local engines are opt-in and gptossloop is the failover](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0107-claude-code-cli-is-the-default-engine/)
 - [0108 — ACP is the primary interface; the three krypton clients are retired](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0108-acp-is-the-primary-interface/)
+- [0109 — AWS deployments run OpenTofu through the command executor, behind CloudClientPort](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0109-aws-deployments-run-opentofu-through-the-command-executor-behind-cloudclientport/)
 
 ## Governance
 
