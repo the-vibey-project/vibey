@@ -17,6 +17,7 @@ that is asked for one refuses it by the same list the tests read.
 Pure: no I/O, no clock.
 """
 
+from collections.abc import Sequence
 from enum import StrEnum
 from typing import Final
 
@@ -194,7 +195,9 @@ SPEND_GATE_KINDS: Final[frozenset[str]] = frozenset(
 """Gate kinds whose answer decides whether money is spent -- resuming past a cap, or a
 deployment stage that provisions cloud resources: answering one needs `spend`, and
 `answer` alone is not enough. The REVIEW phase's opt-in to deployment is a generic
-`choice` gate and cannot be told apart by kind; ADR-0067 records that gap."""
+`choice` gate and cannot be told apart by kind, so it is recognised by its options
+(`DEPLOYMENT_OPT_IN_OPTIONS`): `HubScopePolicy.is_spend_gate` closes the ADR-0067 gap the
+hub's answer route used to leave open."""
 
 DEPLOYMENT_OPT_IN_PROMPT: Final = "Review accepted. Deploy to target infrastructure?"
 DEPLOYMENT_OPT_IN_OPTIONS: Final[tuple[str, str]] = ("local_only", "deploy")
@@ -214,10 +217,20 @@ class HubScopePolicy:
         """True only when `granted` holds the scope `action` needs."""
         return REQUIRED_SCOPE[action] in granted
 
-    def action_for_gate(self, kind: str) -> HubAction:
-        """The action answering a gate of `kind` is: a spending one for the kinds in
-        `SPEND_GATE_KINDS`, a plain answer for every other."""
-        return HubAction.ANSWER_SPEND_GATE if kind in SPEND_GATE_KINDS else HubAction.ANSWER_GATE
+    def is_spend_gate(self, kind: str, options: Sequence[str] = ()) -> bool:
+        """True when answering a gate decides whether money is spent: its kind is one of
+        `SPEND_GATE_KINDS`, or it is the REVIEW phase's deployment opt-in, a `choice` gate no
+        kind tells apart and its options do (`DEPLOYMENT_OPT_IN_OPTIONS`)."""
+        return kind in SPEND_GATE_KINDS or set(options) == set(DEPLOYMENT_OPT_IN_OPTIONS)
+
+    def action_for_gate(self, kind: str, options: Sequence[str] = ()) -> HubAction:
+        """The action answering a gate is: a spending one for a spend gate (`is_spend_gate`),
+        a plain answer for every other."""
+        return (
+            HubAction.ANSWER_SPEND_GATE
+            if self.is_spend_gate(kind, options)
+            else HubAction.ANSWER_GATE
+        )
 
     def reserved(self, capability: str) -> bool:
         """True when `capability` is one the hub never offers (`NEVER_FROM_THE_HUB`)."""

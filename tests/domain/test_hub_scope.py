@@ -65,6 +65,27 @@ def test_a_gates_kind_decides_whether_answering_spends(kind: str, action: HubAct
     assert HUB_SCOPES.action_for_gate(kind) is action
 
 
+@pytest.mark.parametrize(
+    ("kind", "options", "spends"),
+    [
+        ("choice", ("local_only", "deploy"), True),
+        ("choice", ("deploy", "local_only"), True),
+        ("approval", ("local_only", "deploy"), True),
+        ("choice", ("yes", "no"), False),
+        ("choice", ("local_only",), False),
+        ("choice", (), False),
+        ("budget_exhausted", (), True),
+    ],
+)
+def test_the_deployment_opt_in_is_a_spend_gate_by_its_options(
+    kind: str, options: tuple[str, ...], spends: bool
+) -> None:
+    """ADR-0067's gap: the opt-in is a plain `choice` gate, told apart by its options."""
+    assert HUB_SCOPES.is_spend_gate(kind, options) is spends
+    expected = HubAction.ANSWER_SPEND_GATE if spends else HubAction.ANSWER_GATE
+    assert HUB_SCOPES.action_for_gate(kind, options) is expected
+
+
 def test_no_scope_and_no_action_can_reach_what_is_reserved() -> None:
     for name in NEVER_FROM_THE_HUB:
         assert HUB_SCOPES.reserved(name)
