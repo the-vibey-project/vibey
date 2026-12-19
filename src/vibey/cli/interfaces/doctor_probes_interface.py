@@ -50,6 +50,7 @@ class LocalDoctorProbesInterface(Protocol):
         llm_tooling: Callable[[], tuple[list[str], bool]] | None = None,
         web_search: Callable[[], tuple[list[str], bool]] | None = None,
         run_inputs: Callable[[], tuple[list[str], bool]] | None = None,
+        isolation: Callable[[], tuple[list[str], bool]] | None = None,
     ) -> tuple[LocalDoctorProbeInterface, ...]:
         """The sections `vibey doctor` runs, from the printing helpers it names; the run-inputs
         section after host health when `run_inputs` is given, the web-search section after it

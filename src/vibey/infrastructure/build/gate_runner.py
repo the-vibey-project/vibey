@@ -38,12 +38,19 @@ a command that prompts reads end-of-file instead of waiting on the worker's
 stdin."""
 
 import asyncio
+import copy
 import math
 import shlex
+import shutil
 from collections.abc import Iterable, Mapping
+from contextlib import suppress
 from pathlib import Path
+from uuid import uuid4
 
 from vibey.application.build_verify_handler import GateResult
+from vibey.infrastructure.container.interfaces.container_interfaces import (
+    EngineLauncherInterface,
+)
 from vibey.infrastructure.process import (
     DEFAULT_KILL_GRACE_SECONDS,
     GATE_FORBIDDEN,
@@ -60,6 +67,9 @@ failing gate. What matters is that there is a bound at all."""
 
 _EXIT_TIMED_OUT = 124
 _EXIT_COULD_NOT_START = 127
+_HOST_COMMANDS: frozenset[tuple[str, ...]] = frozenset({("git", "diff", "HEAD")})
+"""vibey's own commands, never engine-written: they need the host's git and the repository's
+real gitdir, which a container does not have. Exact argv, so a gate cannot pass as one."""
 
 
 class SubprocessGateRunner:
@@ -70,7 +80,9 @@ class SubprocessGateRunner:
         kill_grace_seconds: float = DEFAULT_KILL_GRACE_SECONDS,
         isolate_python_env: bool = True,
         env_allow: Iterable[str] = (),
+        launcher: EngineLauncherInterface | None = None,
     ) -> None:
+        self._launcher = launcher
         self._timeout_seconds = self._positive("timeout_seconds", timeout_seconds)
         self._kill_grace_seconds = self._positive("kill_grace_seconds", kill_grace_seconds)
         self._isolate_python_env = isolate_python_env
@@ -81,6 +93,17 @@ class SubprocessGateRunner:
             env_allow, forbidden=GATE_FORBIDDEN, where="gates.env_allow"
         )
         self._environment = ChildEnvironment(self._allow, isolate_python_env=isolate_python_env)
+
+    def with_launcher(self, launcher: EngineLauncherInterface) -> "SubprocessGateRunner":
+        """This runner, running every gate command in a container through `launcher`.
+
+        A gate is a decomposer-written command running engine-written code (tests, builds,
+        install scripts): at `container` isolation it gets the same box, network and
+        environment allow-list as the session that wrote the code, not the worker's user
+        account. Only vibey's own `git diff HEAD` stays on the host (`_HOST_COMMANDS`)."""
+        contained = copy.copy(self)
+        contained._launcher = launcher
+        return contained
 
     @classmethod
     def from_config(cls, config: Mapping[str, object]) -> "SubprocessGateRunner":
@@ -132,15 +155,34 @@ class SubprocessGateRunner:
             raise ValueError(f"{name} must be a finite number of seconds greater than zero")
         return float(value)
 
+    async def _remove_container(self, run_id: str, contained: bool) -> None:
+        """Killing the runtime client does not stop its container: remove it by name."""
+        if contained and self._launcher is not None:
+            with suppress(Exception):
+                await self._launcher.kill(run_id)
+
     async def run(self, argv: tuple[str, ...], *, cwd: Path) -> GateResult:
+        run_id = f"gate-{uuid4().hex[:12]}"
+        env = self._environment.build()
+        launcher = None if argv in _HOST_COMMANDS else self._launcher
+        contained = launcher is not None
         try:
+            if launcher is not None:
+                wrapped = await launcher.wrap(argv, run_id=run_id, worktree=cwd, env=env)
+                # The runtime client is found on the host, never inside the image.
+                argv_to_run: tuple[str, ...] = (
+                    shutil.which(wrapped[0]) or wrapped[0],
+                    *wrapped[1:],
+                )
+            else:
+                argv_to_run = argv
             process = await asyncio.create_subprocess_exec(
-                *argv,
+                *argv_to_run,
                 cwd=str(cwd),
                 stdin=asyncio.subprocess.DEVNULL,
                 stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.PIPE,
-                env=self._environment.build(),
+                env=env,
                 start_new_session=True,
             )
         except (FileNotFoundError, NotADirectoryError, PermissionError) as exc:
@@ -156,6 +198,7 @@ class SubprocessGateRunner:
             )
         except TimeoutError:
             await self._reaper.kill_and_reap(process)
+            await self._remove_container(run_id, contained)
             return GateResult(
                 _EXIT_TIMED_OUT,
                 "",
@@ -167,6 +210,7 @@ class SubprocessGateRunner:
             # that cancels the handler) or anything else: a gate never outlives
             # the task that ran it.
             await self._reaper.kill_and_reap(process)
+            await self._remove_container(run_id, contained)
             raise
         return GateResult(
             process.returncode or 0,
