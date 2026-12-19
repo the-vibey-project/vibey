@@ -113,11 +113,6 @@ basis = "measured"
 timeout_minutes = 45
 basis = "measured"
 
-[jobs."release-binaries.yml.nightly"]
-# n=6 p90=0.5 max=0.5, "Publish the rolling nightly prerelease". 2 x p90 = 1.0; rule 10.
-timeout_minutes = 10
-basis = "measured"
-
 [jobs."review-canary.yml.publish"]
 # n=4 p90=0.37 max=0.37, "Open the measurement pull request". 2 x p90 = 0.7; rule 10.
 timeout_minutes = 10

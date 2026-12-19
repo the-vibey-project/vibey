@@ -389,7 +389,7 @@ async def test_a_turn_streams_and_offers_only_the_answerable_gate(
 
     # The two spend gates and the deployment opt-in: refused, each with where to answer it.
     texts = client.texts(sid)
-    host = "Answer it on the host (`vibey answer {}`) or in the desktop or mobile app."
+    host = "Answer it on the host by running `vibey answer {}` there."
     for gate_id, kind in ((G_SPEND, "budget\\_exhausted"), (G_DEPLOY_SPEND, "deploy\\_interview")):
         refusal = f"Gate {gate_id} ({kind}) spends money, so I cannot answer it. "
         assert sum(refusal + host.format(gate_id) in t for t in texts) == 1, texts

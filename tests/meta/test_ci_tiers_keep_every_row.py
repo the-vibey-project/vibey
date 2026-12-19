@@ -753,15 +753,12 @@ def _required_checks() -> dict[str, list[str]]:
     }
 
 
-def test_the_retired_vscode_extension_jobs_are_gone_and_no_longer_required() -> None:
-    """The extension is retired (ADR-0108): no job builds it, and a required check that no job
-    produces would block every merge."""
-    retired = ("VS Code extension (ubuntu-latest)", "VS Code extension (macos-latest)")
-    names = [str(job.get("name", "")) for job in _jobs().values()]
-    assert not [name for name in names if name.startswith("VS Code extension")]
-    for ruleset, required in _required_checks().items():
-        for name in retired:
-            assert name not in required, f"{ruleset} still requires the retired {name!r}"
+def test_no_ruleset_requires_a_retired_vscode_job() -> None:
+    # The extension is retired (ADR-0108): a required check no job produces would block every
+    # merge, so neither ruleset may name one and ci.yml must not carry the jobs.
+    assert not [name for name in _jobs() if name.startswith("vscode-extension")]
+    for ruleset, names in _required_checks().items():
+        assert not [n for n in names if n.startswith("VS Code extension")], ruleset
 
 
 def test_the_required_names_that_ci_produces_are_plain_job_names() -> None:

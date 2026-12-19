@@ -268,8 +268,8 @@ explicit opt-in; declining deployment records a successful local completion.
 
 ## The hub, MCP and ACP
 
-- **The hub** is `vibey serve` (ADR-0068): one HTTP API under `/api/v1` for every
-  krypton client, on loopback `127.0.0.1:8765` by default. A LAN address needs both
+- **The hub** is `vibey serve` (ADR-0068): one HTTP API under `/api/v1` for
+  `vibey mcp` and `vibey acp` and any paired device, on loopback `127.0.0.1:8765` by default. A LAN address needs both
   `--host` on the command line and `[hub] lan = true` in `vibey.toml`.
   `vibey hub start|stop|status` runs it detached; `vibey hub pair|devices|revoke`
   manages paired devices (a 6-digit code good for 120 seconds, a pinned certificate
