@@ -88,12 +88,15 @@ def test_the_config_written_for_each_client_matches_its_golden(
     written = Path(item.target_path)
     suffix = written.suffix
     _matches_golden(f"{client_id}.config{suffix}", _normalised(written.read_text(), home, project))
+    assert written.is_file() and "vibey" in written.read_text()  # the client now names vibey
 
 
 def test_the_client_listing_matches_its_golden(capsys: pytest.CaptureFixture[str]) -> None:
     ConnectCommand().run(clients=None, yes=False, dry_run=False, list_clients=True)
 
-    _matches_golden("list.txt", capsys.readouterr().out)
+    listing = capsys.readouterr().out
+    _matches_golden("list.txt", listing)
+    assert all(client_id in listing for client_id in CLIENT_IDS)  # every client is listed
 
 
 def test_every_golden_belongs_to_a_client_the_catalogue_knows() -> None:
