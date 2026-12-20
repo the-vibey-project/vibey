@@ -14,7 +14,7 @@ import re
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from vibey_gh.forge import ChangeRequest, CheckResult
+from vibey_gh.forge import SUBJECT_FACT_KEYS, ChangeRequest, CheckResult
 from vibey_gh.interfaces.forge_forgejo_facts_interface import ForgejoFactsInterface
 
 # Forgejo Actions appends the event to a status context: `PR evaluate / gate (pull_request)`.
@@ -87,6 +87,33 @@ class ForgejoFacts(ForgejoFactsInterface):
             "author": {"login": self._login(raw.get("user"))},
             "createdAt": str(raw.get("created_at") or ""),
         }
+
+    def issue(self, raw: dict[str, Any], comments: list[dict[str, Any]]) -> dict[str, Any]:
+        facts = {
+            "number": int(raw["number"]),
+            "title": str(raw.get("title") or ""),
+            "body": str(raw.get("body") or ""),
+            "state": "OPEN" if raw.get("state") == "open" else "CLOSED",
+            "author": {"login": self._login(raw.get("user"))},
+            "labels": [
+                {"name": str(label.get("name") or "")}
+                for label in raw.get("labels") or []
+                if isinstance(label, dict)
+            ],
+            "comments": [self.comment(item) for item in comments],
+            "createdAt": str(raw.get("created_at") or ""),
+            "url": str(raw.get("html_url") or ""),
+        }
+        if raw.get("pull_request") is not None:
+            # issue automation skips anything that carries this key (a pull request).
+            facts["pull_request"] = raw["pull_request"]
+        return facts
+
+    def subject(self, raw: dict[str, Any], comments: list[dict[str, Any]]) -> dict[str, Any]:
+        issue = self.issue(raw, comments)
+        facts = {key: issue[key] for key in SUBJECT_FACT_KEYS if key in issue}
+        facts["isPullRequest"] = raw.get("pull_request") is not None
+        return facts
 
     def change_request(
         self,

@@ -21,7 +21,7 @@ import subprocess
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlparse
 
 from vibey_gh.forge import (
     ChangeRequest,
@@ -72,6 +72,8 @@ _CHANGE_REQUEST_FACT_FIELD_NAMES = (
     "body",
     "changedFiles",
 )
+ISSUE_FACT_FIELDS = "number,title,body,state,author,labels,comments,createdAt,url"
+SUBJECT_FACT_FIELDS = "number,title,body,state,author,labels,comments,url"
 CHANGE_REQUEST_FACT_FIELDS = ",".join(_CHANGE_REQUEST_FACT_FIELD_NAMES)
 # The fields PR automation asks for (`pr_automation.py:480-482`), in its order.
 _THREADED_CHANGE_REQUEST_FIELD_NAMES = (
@@ -713,3 +715,40 @@ class GitHubForge(ForgeAdapterInterface):
                 f"body={body}",
             ]
         return self._acted(args, "gh api")
+
+    def issue_facts(self, number: int) -> tuple[dict[str, Any] | None, str]:
+        value, problem = self._read(
+            self._scoped(["issue", "view", str(number)], ["--json", ISSUE_FACT_FIELDS])
+        )
+        if problem:
+            return None, problem
+        if not isinstance(value, dict):
+            return None, "`gh issue view` returned JSON that is not an object"
+        return value, ""
+
+    def subject_facts(self, number: int) -> tuple[dict[str, Any] | None, str]:
+        value, problem = self._read(
+            self._scoped(["issue", "view", str(number)], ["--json", SUBJECT_FACT_FIELDS])
+        )
+        if problem:
+            return None, problem
+        if not isinstance(value, dict):
+            return None, "`gh issue view` returned JSON that is not an object"
+        segments = [part for part in urlparse(str(value.get("url") or "")).path.split("/") if part]
+        is_pull = len(segments) >= 2 and segments[-2] == "pull"
+        return {**value, "isPullRequest": is_pull}, ""
+
+    def open_issues(self, *, limit: int) -> tuple[tuple[dict[str, Any], ...], str]:
+        value, problem = self._read(
+            self._scoped(
+                ["issue", "list"],
+                ["--state", "open", "--limit", str(limit), "--json", ISSUE_FACT_FIELDS],
+            )
+        )
+        if problem:
+            return (), problem
+        if value is None:
+            return (), ""
+        if not isinstance(value, list):
+            return (), "`gh issue list` returned JSON that is not a list"
+        return tuple(item for item in value if isinstance(item, dict)), ""

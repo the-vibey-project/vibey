@@ -64,3 +64,7 @@ class GitLabFactsInterface(Protocol):
     def branch_request(self, raw: dict[str, Any]) -> ChangeRequest:
         """One open change request's number, branches, head commit, text and fork flag."""
         ...
+
+    def issue(self, raw: dict[str, Any], notes: list[dict[str, Any]]) -> dict[str, Any]:
+        """The facts for `ISSUE_FACT_KEYS`; system notes are dropped."""
+        ...

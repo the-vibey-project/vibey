@@ -373,3 +373,11 @@ def test_bitbucket_does_not_write_issue_comments():
     forge = _forge(ScriptedTransport())
     for done, problem in (forge.comment_on_issue(7, "B"), forge.update_comment({"id": "1"}, "B")):
         assert done is False and "issue comments" in problem
+
+
+def test_bitbucket_does_not_read_issues():
+    forge = _forge(ScriptedTransport())
+    assert forge.issue_facts(7)[0] is None
+    assert forge.subject_facts(7)[0] is None
+    assert forge.open_issues(limit=3)[0] == ()
+    assert "reader for issues" in forge.issue_facts(7)[1]

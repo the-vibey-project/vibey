@@ -24,6 +24,8 @@ from enum import StrEnum
 
 __all__ = [
     "CHANGE_REQUEST_FACT_KEYS",
+    "ISSUE_FACT_KEYS",
+    "SUBJECT_FACT_KEYS",
     "THREADED_CHANGE_REQUEST_FACT_KEYS",
     "ChangeRequest",
     "CheckResult",
@@ -81,6 +83,34 @@ THREADED_CHANGE_REQUEST_FACT_KEYS = (
     "comments",
     "headRepository",
     "headRepositoryOwner",
+)
+
+# An issue's facts, in the `gh issue view --json` spellings issue automation reads: `author` is
+# `{"login": str}`, `labels` a list of `{"name": str}`, `comments` the mappings the facts
+# classes' `comment()` builds, and `state` is `"OPEN"` or `"CLOSED"`.
+ISSUE_FACT_KEYS = (
+    "number",
+    "title",
+    "body",
+    "state",
+    "author",
+    "labels",
+    "comments",
+    "createdAt",
+    "url",
+)
+
+# A conversation subject (an issue or a change request, told apart by `isPullRequest`).
+SUBJECT_FACT_KEYS = (
+    "number",
+    "title",
+    "body",
+    "state",
+    "author",
+    "labels",
+    "comments",
+    "url",
+    "isPullRequest",
 )
 
 

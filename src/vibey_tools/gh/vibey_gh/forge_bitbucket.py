@@ -65,6 +65,7 @@ _NO_FACTS = "no Bitbucket translator for the change-request facts exists yet"
 _NO_LISTING = "no Bitbucket reader for filtered pull request listings exists yet"
 # Why a pull request's state changes are not answered: none of those routes is verified.
 # Why an issue comment is not written: no Bitbucket issue-comment route is verified.
+_NO_ISSUE_READS = "no Bitbucket reader for issues exists yet"
 _NO_ISSUES = "no verified Bitbucket route for issue comments exists yet"
 _NO_ACTIONS = "no verified Bitbucket route for this pull request action exists yet"
 # Why waiting for checks is not answered: no poller for Bitbucket's build statuses is built.
@@ -348,6 +349,15 @@ class BitbucketForge(ForgeAdapterInterface):
         self, name: str, *, colour: str, description: str, update_existing: bool
     ) -> tuple[bool, str]:
         return False, self._unsupported("creating a label", _NO_OBJECT["label"])
+
+    def issue_facts(self, number: int) -> tuple[dict[str, Any] | None, str]:
+        return None, self._unsupported("issue facts", _NO_ISSUE_READS)
+
+    def subject_facts(self, number: int) -> tuple[dict[str, Any] | None, str]:
+        return None, self._unsupported("subject facts", _NO_ISSUE_READS)
+
+    def open_issues(self, *, limit: int) -> tuple[tuple[dict[str, Any], ...], str]:
+        return (), self._unsupported("open issues", _NO_ISSUE_READS)
 
     def comment_on_issue(self, number: int, body: str) -> tuple[bool, str]:
         return False, self._unsupported("commenting on an issue", _NO_ISSUES)

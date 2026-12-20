@@ -230,3 +230,15 @@ class ForgeAdapterInterface(Protocol):
     def update_comment(self, comment: Mapping[str, Any], body: str) -> tuple[bool, str]:
         """Replace the body of a comment this adapter read, and a problem."""
         ...
+
+    def issue_facts(self, number: int) -> tuple[dict[str, Any] | None, str]:
+        """An issue's facts, keyed by `ISSUE_FACT_KEYS`, and a problem."""
+        ...
+
+    def subject_facts(self, number: int) -> tuple[dict[str, Any] | None, str]:
+        """An issue or change request by its number, keyed by `SUBJECT_FACT_KEYS`, and a problem."""
+        ...
+
+    def open_issues(self, *, limit: int) -> tuple[tuple[dict[str, Any], ...], str]:
+        """Up to `limit` open issues, each keyed by `ISSUE_FACT_KEYS`, and a problem."""
+        ...

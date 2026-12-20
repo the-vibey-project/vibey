@@ -61,6 +61,20 @@ class GitLabFacts(GitLabFactsInterface):
         approved = approvals.get("approved") and bool(approvals.get("approved_by"))
         return "APPROVED" if approved else ""
 
+    def issue(self, raw: dict[str, Any], notes: list[dict[str, Any]]) -> dict[str, Any]:
+        author = raw.get("author") or {}
+        return {
+            "number": int(raw["iid"]),
+            "title": str(raw.get("title") or ""),
+            "body": str(raw.get("description") or ""),
+            "state": "OPEN" if raw.get("state") == "opened" else "CLOSED",
+            "author": {"login": str(author.get("username") or "")},
+            "labels": [{"name": str(label)} for label in raw.get("labels") or []],
+            "comments": [self.comment(note) for note in notes if not note.get("system")],
+            "createdAt": str(raw.get("created_at") or ""),
+            "url": str(raw.get("web_url") or ""),
+        }
+
     def comment(self, note: Mapping[str, Any]) -> dict[str, Any]:
         author = note.get("author") or {}
         return {

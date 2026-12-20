@@ -544,3 +544,50 @@ class ForgejoForge(ForgeAdapterInterface):
             return False, "comment has no ID"
         path = f"repos/{self._repository()}/issues/comments/{comment_id}"
         return self._sent(path, "PATCH", {"body": body})
+
+    def _issue_inputs(self, number: int) -> tuple[dict[str, Any], list[dict[str, Any]], str]:
+        path = f"repos/{self._repository()}/issues/{number}"
+        raw, problem = self.transport.survey([path], cwd=self.root)
+        if problem:
+            return {}, [], problem
+        if not isinstance(raw, dict):
+            return {}, [], f"Forgejo answered {path} with something other than an object"
+        comments, problem = self._issue_comments(number)
+        return raw, comments, problem
+
+    def _issue_comments(self, number: int) -> tuple[list[dict[str, Any]], str]:
+        # The issue-comments endpoint takes no page or limit and answers every comment at once,
+        # so it is read with one call: `_pages` would re-read it until its page cap.
+        path = f"repos/{self._repository()}/issues/{number}/comments"
+        listing, problem = self.transport.survey([path], cwd=self.root)
+        if problem:
+            return [], problem
+        if not isinstance(listing, list):
+            return [], f"Forgejo answered {path} with something other than a list"
+        return [item for item in listing if isinstance(item, dict)], ""
+
+    def issue_facts(self, number: int) -> tuple[dict[str, Any] | None, str]:
+        raw, comments, problem = self._issue_inputs(number)
+        if problem:
+            return None, problem
+        return ForgejoFacts().issue(raw, comments), ""
+
+    def subject_facts(self, number: int) -> tuple[dict[str, Any] | None, str]:
+        raw, comments, problem = self._issue_inputs(number)
+        if problem:
+            return None, problem
+        return ForgejoFacts().subject(raw, comments), ""
+
+    def open_issues(self, *, limit: int) -> tuple[tuple[dict[str, Any], ...], str]:
+        issues, problem = self._pages(
+            f"repos/{self._repository()}/issues?state=open&type=issues", most=limit
+        )
+        if problem:
+            return (), problem
+        facts = []
+        for raw in issues:
+            comments, problem = self._issue_comments(int(raw["number"]))
+            if problem:
+                return (), problem
+            facts.append(ForgejoFacts().issue(raw, comments))
+        return tuple(facts), ""

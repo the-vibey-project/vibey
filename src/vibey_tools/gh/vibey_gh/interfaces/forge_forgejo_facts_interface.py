@@ -67,3 +67,11 @@ class ForgejoFactsInterface(Protocol):
     def branch_request(self, raw: dict[str, Any]) -> ChangeRequest:
         """One open change request's number, branches, head commit, text and fork flag."""
         ...
+
+    def issue(self, raw: dict[str, Any], comments: list[dict[str, Any]]) -> dict[str, Any]:
+        """The facts for `ISSUE_FACT_KEYS`, plus `pull_request` when the issue is one."""
+        ...
+
+    def subject(self, raw: dict[str, Any], comments: list[dict[str, Any]]) -> dict[str, Any]:
+        """The facts for `SUBJECT_FACT_KEYS`."""
+        ...
