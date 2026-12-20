@@ -369,22 +369,25 @@ async def test_capacity_deferred_skips_non_rejected_rate_limit(tmp_path: Path) -
 
 async def test_last_response_returns_empty_when_events_file_missing(tmp_path: Path) -> None:
     from vibey.infrastructure.engines.claudeloop_process import _last_response
+    from vibey.infrastructure.engines.worktree_files import PlainFiles
 
-    assert _last_response(tmp_path / "nonexistent.jsonl") == ""
+    assert _last_response(tmp_path / "nonexistent.jsonl", PlainFiles()) == ""
 
 
 async def test_last_response_skips_non_dict_payloads(tmp_path: Path) -> None:
     from vibey.infrastructure.engines.claudeloop_process import _last_response
+    from vibey.infrastructure.engines.worktree_files import PlainFiles
 
     events_file = tmp_path / "events.jsonl"
     events_file.write_text(
         json.dumps({"event_type": "chatter.assistant", "payload": "string-not-dict"}) + "\n"
     )
-    assert _last_response(events_file) == ""
+    assert _last_response(events_file, PlainFiles()) == ""
 
 
 async def test_last_response_returns_result_message(tmp_path: Path) -> None:
     from vibey.infrastructure.engines.claudeloop_process import _last_response
+    from vibey.infrastructure.engines.worktree_files import PlainFiles
 
     events_file = tmp_path / "events.jsonl"
     events_file.write_text(
@@ -395,7 +398,7 @@ async def test_last_response_returns_result_message(tmp_path: Path) -> None:
             }
         )
     )
-    assert _last_response(events_file) == "answer"
+    assert _last_response(events_file, PlainFiles()) == "answer"
 
 
 # --- _find_reusable_result edge cases ----------------------------------------

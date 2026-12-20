@@ -37,9 +37,16 @@ class ClaudeLoopDesignProvider:
     #: This provider drives the claudeloop binary, so claudeloop is the actor.
     engine_id: EngineId | None = EngineId.CLAUDELOOP
 
-    def __init__(self, *, process: BoundedClaudeLoop, worktree_path: Path) -> None:
+    def __init__(
+        self,
+        *,
+        process: BoundedClaudeLoop,
+        worktree_path: Path,
+        isolation: IsolationLevel = IsolationLevel.WORKTREE,
+    ) -> None:
         self._process = process
         self._worktree_path = worktree_path
+        self._isolation = isolation
 
     async def batch(self, stage: DesignStage, prior_events: Sequence[DesignEvent]) -> QuestionBatch:
         prompt = (
@@ -153,7 +160,7 @@ class ClaudeLoopDesignProvider:
                 worktree_path=self._worktree_path,
                 prompt=prompt,
                 effort=effort,
-                isolation=IsolationLevel.WORKTREE,
+                isolation=self._isolation,
             ),
             web_search=web_search,
         )

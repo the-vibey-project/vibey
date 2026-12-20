@@ -147,11 +147,9 @@ from vibey.infrastructure.db.ledger_repository import PostgresLedgerRepository
 from vibey.infrastructure.db.reachability import PostgresReachability
 from vibey.infrastructure.engines.claudeloop_design import ClaudeLoopDesignProvider
 from vibey.infrastructure.engines.claudeloop_process import (
-    AsyncSubprocessExecutor,
-    ClaudeLoopProcess,
     SpendRecorder,
 )
-from vibey.infrastructure.engines.descriptors import CLAUDELOOP
+from vibey.infrastructure.engines.claudeloop_process_factory import ClaudeLoopProcessFactory
 from vibey.infrastructure.engines.engine_environment import EngineEnvironmentPolicy
 from vibey.infrastructure.engines.gptossloop_design import GptossloopDesignProvider
 from vibey.infrastructure.engines.local_engines import LocalEngineSettings, apply_local_max_turns
@@ -164,7 +162,6 @@ from vibey.infrastructure.engines.ollama_chat import (
 )
 from vibey.infrastructure.engines.scripted_design import ScriptedDesignProvider
 from vibey.infrastructure.engines.scripted_visual import ScriptedVisualProvider
-from vibey.infrastructure.engines.session_web_overlay import SESSION_WEB_OVERLAY
 from vibey.infrastructure.engines.wire_log import WIRE_LOG_ENV, default_wire_log_path
 from vibey.infrastructure.logging import StructlogAppLogger, configure_logging
 from vibey.infrastructure.ollama_pull import DEFAULT_WAIT_SECONDS
@@ -882,12 +879,8 @@ async def _work_once(
         elif provider == "claudeloop":
             # Given no web grant, the session is told so (`none:not-given`), as the worker's own
             # DESIGN session is: its `vibey search` then refuses rather than search as a person's.
-            claude_process = ClaudeLoopProcess(
-                executor=AsyncSubprocessExecutor(
-                    EngineEnvironmentPolicy.from_config(project.config)
-                    .with_overlay(SESSION_WEB_OVERLAY.environment(None))
-                    .environment(CLAUDELOOP)
-                ),
+            claude_process, session_isolation = ClaudeLoopProcessFactory().build(
+                project.config,
                 max_turns=max_turns,
                 max_dollars=max_dollars,
                 spend_recorder=_build_spend_recorder(
@@ -897,6 +890,7 @@ async def _work_once(
             design_provider = ClaudeLoopDesignProvider(
                 process=claude_process,
                 worktree_path=project.repo_path,
+                isolation=session_isolation,
             )
         elif provider == "gptossloop":
             # Doctrine 8.a: the sovereign path is the preferred way to run, so it has to
@@ -935,9 +929,16 @@ def work_once(
     """Process one ready DESIGN job; live ClaudeLoop use is explicit and capped."""
     SABBATH.decline_if_resting("work", ignore=ignore_sabbath)
     with guard():
-        processed = asyncio.run(
-            _work_once(project_id, provider, max_turns, max_dollars, ollama_model)
-        )
+
+        async def _run() -> bool:
+            try:
+                return await _work_once(project_id, provider, max_turns, max_dollars, ollama_model)
+            finally:
+                # A DESIGN session in a container leaves its gate behind otherwise.
+                await EngineContainerLauncher.close_all()
+                await VmEngineLauncher.close_all()
+
+        processed = asyncio.run(_run())
     typer.echo("processed one job" if processed else "no ready job")
 
 
@@ -2831,12 +2832,8 @@ def worker(
                 design_provider: DesignProvider
                 decomposer: WorkPlanProducer
                 if provider == "claudeloop":
-                    claude_process = ClaudeLoopProcess(
-                        executor=AsyncSubprocessExecutor(
-                            EngineEnvironmentPolicy.from_config(project.config)
-                            .with_overlay(SESSION_WEB_OVERLAY.environment(None))
-                            .environment(CLAUDELOOP)
-                        ),
+                    claude_process, session_isolation = ClaudeLoopProcessFactory().build(
+                        project.config,
                         max_turns=max_turns,
                         max_dollars=max_dollars,
                         spend_recorder=_build_spend_recorder(
@@ -2846,10 +2843,12 @@ def worker(
                     design_provider = ClaudeLoopDesignProvider(
                         process=claude_process,
                         worktree_path=project.repo_path,
+                        isolation=session_isolation,
                     )
                     decomposer = ClaudeLoopWorkPlanProducer(
                         process=claude_process,
                         worktree_path=project.repo_path,
+                        isolation=session_isolation,
                     )
                 elif provider == "gptossloop":
                     # Doctrine 8.a: the sovereign path is the preferred way to run, so the

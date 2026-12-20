@@ -181,6 +181,7 @@ class BuildVerifyHandler:
         correlation: DeliveryCorrelationInterface = DELIVERY_CORRELATION,
         independence: VerifyIndependencePolicy | None = None,
         tracer: TelemetryTracer | None = None,
+        isolation: IsolationLevel = IsolationLevel.WORKTREE,
         run_deadline: timedelta | None = None,
     ) -> None:
         self._correlation = correlation
@@ -197,6 +198,7 @@ class BuildVerifyHandler:
         self._repair = repair
         self._independence = independence
         self._tracer = tracer
+        self._isolation = isolation
         self._run_deadline = run_deadline
 
     async def handle(self, job: JobRecord) -> Outcome:
@@ -259,7 +261,7 @@ class BuildVerifyHandler:
                 worktree_path=worktree,
                 prompt=_render_review_prompt(job.work_item_id, criteria_checked, diff.stdout),
                 effort=Effort.LOW,
-                isolation=IsolationLevel.WORKTREE,
+                isolation=self._isolation,
             )
         )
         run_outcome = await run_and_record(

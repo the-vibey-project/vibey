@@ -1014,3 +1014,32 @@ async def test_findings_with_no_recorded_text_never_count_as_unchanged(tmp_path:
     outcome = await handle_leased(_handler_for(tmp_path, history, stderr=""), job)
 
     assert not (isinstance(outcome, Park) and outcome.request.kind == "repair_not_converging")
+
+
+async def test_the_review_session_asks_for_the_isolation_the_project_configured(
+    tmp_path: Path,
+) -> None:
+    from vibey.domain.engine import IsolationLevel
+
+    class Recording(ScriptedEngine):
+        seen: list[IsolationLevel] = []  # noqa: RUF012
+
+        async def start(self, spec):  # type: ignore[no-untyped-def]
+            self.seen.append(spec.isolation)
+            return await super().start(spec)
+
+    reviewer = Recording(descriptor=CLAUDELOOP, base_dir=tmp_path / "engine")
+    jobs = FakeJobRepository()
+    handler = BuildVerifyHandler(
+        worktrees=FakeWorktrees(tmp_path),
+        gates=FakeGateRunner(),
+        reviewer=reviewer,
+        ledger=FakeLedger(),
+        jobs=jobs,
+        clock=FixedClock(),
+        isolation=IsolationLevel.CONTAINER,
+    )
+    job = _job()
+    jobs.seed_leased(job)
+    await handle_leased(handler, job)
+    assert Recording.seen == [IsolationLevel.CONTAINER]

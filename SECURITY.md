@@ -44,7 +44,7 @@ agent and its services) and ADR-0102 (local-first search), all under
 ### 1. Worktree & Container Isolation Runtime (ADR-0008, Task 9.1)
 - **Worktree Sandboxing**: Every job and phase executes inside an isolated ephemeral git worktree branched from base or integration heads. This is the only isolation boundary active today, and it is a boundary for git history, not for the operating system: every engine session, gate command and hook runs as the worker's OS user, with that user's files, sockets and processes within reach (see §5).
 - **OCI Container Hardening — wired for loop-engine sessions, opt-in, not yet run against a real daemon**: with `[isolation] level = "container"` (copied into the project record by `vibey new`), `LoopProcessAdapter` runs each BUILD and REVIEW engine session through `EngineContainerLauncher` and `OciContainerExecutor`
-  (`src/vibey/infrastructure/container/`). The default, `worktree`, is unchanged, so **§5's same-user exposure remains the case for every project that does not opt in**. It covers the BUILD and REVIEW engine sessions and the gate commands they are judged by (build.verify's and build.integrate's gates run through the same launcher); vibey's own `git diff HEAD`, the `--version`/`doctor` preflight probes and the DESIGN and decompose sessions still run as the worker's user (DESIGN and decompose run in your own checkout while you are present, and containerizing them is a separate decision). `vibey doctor` has an `isolation` section that checks a real daemon: the runtime answers, both images are present, the engine binary is on the job image's `PATH`, the gate comes up on an `--internal` network and a job container cannot reach a public address. What a container session gets:
+  (`src/vibey/infrastructure/container/`). The default, `worktree`, is unchanged, so **§5's same-user exposure remains the case for every project that does not opt in**. It covers the BUILD and REVIEW engine sessions and the gate commands they are judged by (build.verify's and build.integrate's gates run through the same launcher); the DESIGN and decompose sessions and the engine's `--version`/`doctor` preflight probes (run in the job image, in a throwaway empty directory); only vibey's own `git diff HEAD` stays as the worker's user. At `vm` level the sessions run in the VM but DESIGN, decompose and the preflight probes stay as the worker's user: a VM needs a linked git worktree, and those run in your own checkout or none. DESIGN and decompose mount your checkout writable, as the host did; what changes is that a link a session plants in it is never followed on the way back. `vibey doctor` has an `isolation` section that checks a real daemon: the runtime answers, both images are present, the engine binary is on the job image's `PATH`, the gate comes up on an `--internal` network and a job container cannot reach a public address. What a container session gets:
   - **Read-Only Root Filesystem**: Containers run with `--read-only`.
   - **Dropped Capabilities**: All Linux kernel capabilities are dropped (`--cap-drop=ALL`).
   - **Privilege Escalation Prevention**: Containers run with `--security-opt=no-new-privileges:true`.
@@ -166,9 +166,10 @@ agent and its services) and ADR-0102 (local-first search), all under
     and home directory.
   - **(b) The container boundary in §1 addresses this only for a project that opts in.** With
     `[isolation] level = "container"` the BUILD and REVIEW sessions and the gate commands run in
-    a container, away from the worker's user and the database's socket; nothing else does, and
-    the default, `worktree`, runs everything as the worker's user. The DESIGN and decompose
-    sessions, the preflight probes and `git diff HEAD` run as the worker's user either way.
+    a container, away from the worker's user and the database's socket, and so do the DESIGN
+    and decompose sessions and the preflight probes; the default, `worktree`, runs everything
+    as the worker's user. `git diff HEAD` runs as the worker's user either way, and at
+    `vm` level so do DESIGN, decompose and the probes.
   - **The ledger's append-only guard is in the database, and it has a known edge.**
     Migration 0016 dropped the old `DO INSTEAD NOTHING` rules, which bound only a query
     addressed to `event` itself and turned a stray write into a silent no-op. It replaced

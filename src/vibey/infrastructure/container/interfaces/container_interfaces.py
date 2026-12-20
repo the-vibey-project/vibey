@@ -12,6 +12,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol, runtime_checkable
 
+from vibey.domain.engine import IsolationLevel
+
 
 @dataclass(frozen=True, slots=True)
 class GateEndpoint:
@@ -35,6 +37,11 @@ class EgressGateLifecycleInterface(Protocol):
 
 @runtime_checkable
 class EngineLauncherInterface(Protocol):
+    @property
+    def level(self) -> IsolationLevel:
+        """The isolation this launcher gives a run: `container` or `vm`, never `worktree`."""
+        ...
+
     async def wrap(
         self, argv: Sequence[str], *, run_id: str, worktree: Path, env: Mapping[str, str]
     ) -> list[str]:

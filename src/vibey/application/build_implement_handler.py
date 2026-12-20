@@ -148,10 +148,14 @@ class BuildImplementHandler:
         capabilities: LoopCapabilitiesInterface | None = None,
         web: RunWebGrantsInterface | None = None,
         rotation_seed: RotationSeedServiceInterface | None = None,
+        isolation: IsolationLevel = IsolationLevel.WORKTREE,
     ) -> None:
         # Seeds the engine that takes a retried job over from another one (ADR-0070). None
         # is today's handling: the item's own prompt alone.
         self._rotation_seed = rotation_seed
+        # The project's configured level (`[isolation] level`): what each session asks the
+        # engine adapter for, and the adapter refuses a session it cannot give.
+        self._isolation = isolation
         self._inputs = inputs
         self._capabilities = capabilities
         self._web = web
@@ -585,7 +589,7 @@ class BuildImplementHandler:
                     worktree_path=worktree_path,
                     prompt=prompt,
                     effort=effort,
-                    isolation=IsolationLevel.WORKTREE,
+                    isolation=self._isolation,
                     capabilities_file=prepared.document if prepared is not None else None,
                     web=web,
                 ),

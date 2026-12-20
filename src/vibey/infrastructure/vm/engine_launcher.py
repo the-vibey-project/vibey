@@ -24,6 +24,7 @@ from pathlib import Path
 
 import structlog
 
+from vibey.domain.engine import IsolationLevel
 from vibey.infrastructure.container.interfaces.container_interfaces import (
     EgressGateLifecycleInterface,
 )
@@ -49,6 +50,8 @@ container launcher's: the worker's shutdown has no handle on them."""
 
 class VmEngineLauncher:
     """Declared by the container package's `EngineLauncherInterface`."""
+
+    level = IsolationLevel.VM
 
     def __init__(
         self,

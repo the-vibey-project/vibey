@@ -20,6 +20,7 @@ from collections.abc import Mapping, Sequence
 from contextlib import suppress
 from pathlib import Path
 
+from vibey.domain.engine import IsolationLevel
 from vibey.infrastructure.container.config import ContainerConfig
 from vibey.infrastructure.container.egress_gate_lifecycle import DockerRunner
 from vibey.infrastructure.container.interfaces.container_interfaces import (
@@ -35,6 +36,8 @@ the adapter's session registry: the worker's shutdown has no handle on them."""
 
 class EngineContainerLauncher:
     """Declared by `interfaces/container_interfaces.py::EngineLauncherInterface`."""
+
+    level = IsolationLevel.CONTAINER
 
     def __init__(
         self,

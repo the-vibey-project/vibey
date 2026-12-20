@@ -1181,6 +1181,7 @@ def build_full_worker(
             capabilities=loop_capabilities,
             web=web_grants,
             rotation_seed=rotation_seed,
+            isolation=container_isolation.level,
         )
         return _recording(handler, adapter, meter)
 
@@ -1202,6 +1203,7 @@ def build_full_worker(
             independence=_independence_policy(project.config, engine_provider.pool, clock),
             run_deadline=run_deadline,
             tracer=tracer,
+            isolation=container_isolation.level,
         )
         return _recording(handler, adapter, meter)
 

@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING
 
 from vibey.application.interfaces.engines import EngineAdapter
 from vibey.domain.egress import EgressPolicy, EgressRuleError
+from vibey.domain.engine import IsolationLevel
 from vibey.domain.image_reference import ImageReference
 from vibey.infrastructure.container.docker_cli import DockerCli
 from vibey.infrastructure.container.egress_gate_lifecycle import (
@@ -35,6 +36,15 @@ class ContainerIsolation:
 
     def __init__(self, launcher: EngineLauncherInterface | None) -> None:
         self._launcher = launcher
+
+    @property
+    def level(self) -> IsolationLevel:
+        """What every run of this project is: its launcher's level, or `worktree` with none."""
+        return IsolationLevel.WORKTREE if self._launcher is None else self._launcher.level
+
+    @property
+    def launcher(self) -> EngineLauncherInterface | None:
+        return self._launcher
 
     @classmethod
     def from_config(

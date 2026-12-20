@@ -636,8 +636,14 @@ it checks, against the real daemon, that the runtime answers, that both images a
 `PATH`, that the gate comes up on an `--internal` network, and that a container on that network
 cannot reach a public address; it removes everything it starts. A route out is a `FAIL`.
 
-What it does **not** cover: the `--version` and `doctor` preflight probes, vibey's own `git diff
-HEAD`, and the DESIGN and decompose sessions still run on the host; an engine that authenticates from a file in `$HOME` (a CLI login) finds none in the container, so
+The sessions the project's phases start ask for the configured level (`[isolation] level`): BUILD
+and REVIEW sessions, the gate commands, the DESIGN and decompose sessions and the engine's
+`--version`/`doctor` probes (in a throwaway empty directory) all run in the job image at
+`container`, and a session that asks for a level its process cannot give is refused, never run on
+the host.
+
+What it does **not** cover: vibey's own `git diff HEAD` still runs on the host, and at `vm` level
+DESIGN, decompose and the probes do too (a VM needs a linked git worktree); an engine that authenticates from a file in `$HOME` (a CLI login) finds none in the container, so
 give it an API key through `[engine_environment]`; and a hub address on the host's loopback is not
 reachable from the job network. It needs a container runtime on the machine the worker runs on, so
 it does not apply to a worker inside a Kubernetes pod (the Helm chart has no daemon): there the pod

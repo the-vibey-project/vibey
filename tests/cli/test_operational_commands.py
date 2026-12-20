@@ -695,7 +695,6 @@ def test_work_once_claudeloop_session_is_told_it_has_no_web_and_its_search_refus
     no web grant, so, like the worker's own DESIGN session, it is told so in exactly one name,
     `VIBEY_WEB_STATE=none:not-given`. A `vibey search` or `vibey fetch` it runs then says why and
     exits 78, rather than searching the local SearXNG in its own process as a person's would."""
-    import vibey.cli.main as main_module
     from vibey.cli.web import run_fetch, run_search
     from vibey.domain.session_web_state import NOT_GIVEN
 
@@ -708,13 +707,15 @@ def test_work_once_claudeloop_session_is_told_it_has_no_web_and_its_search_refus
             return p.project_id
 
     environments: list[object] = []
-    real = main_module.AsyncSubprocessExecutor
+    from vibey.infrastructure.engines import claudeloop_process_factory as factory_module
 
-    def recording(environment: object) -> object:
+    real = factory_module.AsyncSubprocessExecutor
+
+    def recording(environment: object, **kwargs: object) -> object:
         environments.append(environment)
-        return real(environment)  # type: ignore[arg-type]
+        return real(environment, **kwargs)  # type: ignore[arg-type]
 
-    monkeypatch.setattr(main_module, "AsyncSubprocessExecutor", recording)
+    monkeypatch.setattr(factory_module, "AsyncSubprocessExecutor", recording)
     monkeypatch.setenv("WEBSEARCH_SEARXNG_URL", "http://127.0.0.1:18081/fake-searxng")
     monkeypatch.setenv("VIBEY_SEARXNG_URL", "http://127.0.0.1:18080/fake-searxng")
     pid = asyncio.run(seed())
