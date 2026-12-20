@@ -1,0 +1,1 @@
+Every tenant's floor row now also runs on macOS (sub-doctrine 8.h): `.github/ci-matrices.toml` gains a 3.12 `os = "macos-latest"` row for vibey-gh, vibey-skills, vibey-bootstrap, vibey-runners-common, claudeloop and qwenloop, copied from each tenant's Ubuntu 3.12 row without `network_test` or `docs`, and a meta-test fails when any tenant lacks one (#504).

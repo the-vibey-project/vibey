@@ -107,7 +107,7 @@ install = "pip install -e ../common && pip install -e \".[dev]\""
 static = "mypy --strict src/qwenloop && lint-imports && bandit -q -r src/qwenloop"
 test = "python -m pytest -q"
 
-# Full tier: every row ci.yml runs today (24).
+# Full tier: every row ci.yml runs today (24), plus one macOS floor row per tenant (8.h, #504).
 [[tools.full]]
 package = "vibey-gh"
 dir = "src/vibey_tools/gh"
@@ -129,6 +129,15 @@ package = "vibey-gh"
 dir = "src/vibey_tools/gh"
 python = "3.14"
 install = "pip install -e ../../vibey_runners/common && pip install -e \".[dev]\""
+test = "python -m pytest -q"
+
+[[tools.full]]
+package = "vibey-gh"
+dir = "src/vibey_tools/gh"
+python = "3.12"
+os = "macos-latest"
+install = "pip install -e ../../vibey_runners/common && pip install -e \".[dev]\""
+static = "python -m mypy vibey_gh"
 test = "python -m pytest -q"
 
 [[tools.full]]
@@ -165,6 +174,15 @@ install = "pip install -e \".[dev]\""
 test = "python3 tools/sync_catalogue_surfaces.py --check && python3 tools/validate_manifests.py && python3 tools/check_links.py && PYTHONPATH=src python3 -m unittest discover -s tests"
 
 [[tools.full]]
+package = "vibey-skills"
+dir = "src/vibey_tools/skills"
+python = "3.12"
+os = "macos-latest"
+install = "pip install -e \".[dev]\""
+static = "python -m mypy --strict --explicit-package-bases src"
+test = "python3 tools/sync_catalogue_surfaces.py --check && python3 tools/validate_manifests.py && python3 tools/check_links.py && PYTHONPATH=src python3 -m unittest discover -s tests"
+
+[[tools.full]]
 package = "vibey-bootstrap"
 dir = "src/vibey_tools/bootstrap"
 python = "3.12"
@@ -187,6 +205,15 @@ install = "pip install -e ../gh && pip install -e \".[test,all]\""
 test = "pytest test/ -m \"not integration\" --cov=vibey_bootstrap --cov-report=term"
 
 [[tools.full]]
+package = "vibey-bootstrap"
+dir = "src/vibey_tools/bootstrap"
+python = "3.12"
+os = "macos-latest"
+install = "pip install -e ../gh && pip install -e \".[test,all,dev]\""
+static = "python -m mypy vibey_bootstrap/ && python -m bandit -r vibey_bootstrap/ -ll -q"
+test = "pytest test/ -m \"not integration\" --cov=vibey_bootstrap --cov-report=term"
+
+[[tools.full]]
 package = "vibey-runners-common"
 dir = "src/vibey_runners/common"
 python = "3.12"
@@ -206,6 +233,15 @@ test = "python -m pytest -q -p no:cacheprovider --cov=vibey_runners.common.infra
 package = "vibey-runners-common"
 dir = "src/vibey_runners/common"
 python = "3.14"
+install = "pip install -e \".[dev]\""
+static = "mypy --strict src/vibey_runners/common && lint-imports"
+test = "python -m pytest -q -p no:cacheprovider --cov=vibey_runners.common.infrastructure --cov=vibey_runners.common.capabilities --cov=vibey_runners.common.jsonrpc --cov=vibey_runners.common.mcp --cov-branch --cov-report=term-missing --cov-fail-under=100"
+
+[[tools.full]]
+package = "vibey-runners-common"
+dir = "src/vibey_runners/common"
+python = "3.12"
+os = "macos-latest"
 install = "pip install -e \".[dev]\""
 static = "mypy --strict src/vibey_runners/common && lint-imports"
 test = "python -m pytest -q -p no:cacheprovider --cov=vibey_runners.common.infrastructure --cov=vibey_runners.common.capabilities --cov=vibey_runners.common.jsonrpc --cov=vibey_runners.common.mcp --cov-branch --cov-report=term-missing --cov-fail-under=100"
@@ -230,6 +266,15 @@ package = "claudeloop"
 dir = "src/vibey_runners/claude"
 python = "3.14"
 install = "pip install -e ../common && pip install -e \".[dev]\""
+test = "pytest tests/domain --cov=claudeloop.domain --cov-branch --cov-report=term-missing --cov-fail-under=100 && pytest tests/application --cov=claudeloop.application --cov-branch --cov-report=term-missing --cov-fail-under=100 && pytest tests/infrastructure -n auto --maxprocesses=8 --cov=claudeloop.infrastructure --cov-branch --cov-report=term-missing --cov-fail-under=100 && pytest tests/cli -n auto --maxprocesses=8 --cov=claudeloop.cli --cov-branch --cov-report=term-missing --cov-fail-under=100"
+
+[[tools.full]]
+package = "claudeloop"
+dir = "src/vibey_runners/claude"
+python = "3.12"
+os = "macos-latest"
+install = "pip install -e ../common && pip install -e \".[dev]\""
+static = "mypy --strict src/claudeloop && lint-imports && bandit -q -r src/claudeloop && python scripts/check_skill_frontmatter.py"
 test = "pytest tests/domain --cov=claudeloop.domain --cov-branch --cov-report=term-missing --cov-fail-under=100 && pytest tests/application --cov=claudeloop.application --cov-branch --cov-report=term-missing --cov-fail-under=100 && pytest tests/infrastructure -n auto --maxprocesses=8 --cov=claudeloop.infrastructure --cov-branch --cov-report=term-missing --cov-fail-under=100 && pytest tests/cli -n auto --maxprocesses=8 --cov=claudeloop.cli --cov-branch --cov-report=term-missing --cov-fail-under=100"
 
 [[tools.full]]
@@ -303,6 +348,15 @@ package = "qwenloop"
 dir = "src/vibey_runners/qwen"
 python = "3.14"
 install = "pip install -e ../common && pip install -e \".[dev]\""
+test = "python -m pytest -q"
+
+[[tools.full]]
+package = "qwenloop"
+dir = "src/vibey_runners/qwen"
+python = "3.12"
+os = "macos-latest"
+install = "pip install -e ../common && pip install -e \".[dev]\""
+static = "mypy --strict src/qwenloop && lint-imports && bandit -q -r src/qwenloop"
 test = "python -m pytest -q"
 
 [postgres-compatibility]
