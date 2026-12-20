@@ -1,0 +1,1 @@
+Adds `LocalServiceInstaller`, one adapter that lets a local-service class (`PostgresLocalService` today, RabbitMQ next) join the install stack as a `DependencyInstaller`: `status()` maps to ready, missing or stopped and `install()` to ready or failed, each non-ready report carrying `vibey install --only <key>` (#679).
