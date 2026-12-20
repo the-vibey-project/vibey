@@ -1,0 +1,1 @@
+Adds `vibey.domain.job_dispatch`: the `vibey.job.dispatch/1` envelope that points at a `job` row (`JobDispatch`, `JobDispatchCodec`, `MalformedDispatch`), `QueueNames` for the job exchanges and queues under a configurable prefix, and `WaitTierPlan`, which picks a delay tier, each with an interface (#353).
