@@ -242,3 +242,7 @@ class ForgeAdapterInterface(Protocol):
     def open_issues(self, *, limit: int) -> tuple[tuple[dict[str, Any], ...], str]:
         """Up to `limit` open issues, each keyed by `ISSUE_FACT_KEYS`, and a problem."""
         ...
+
+    def review_comment(self, number: int, comment_id: str) -> tuple[dict[str, Any] | None, str]:
+        """One review comment on a change request, keyed by `REVIEW_COMMENT_KEYS`, and a problem."""
+        ...

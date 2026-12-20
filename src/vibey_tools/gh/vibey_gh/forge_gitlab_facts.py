@@ -149,3 +149,17 @@ class GitLabFacts(GitLabFactsInterface):
             state="OPEN",
             cross_repository=bool(raw.get("source_project_id") != raw.get("target_project_id")),
         )
+
+    def review_comment(self, note: dict[str, Any], pull_request_url: str) -> dict[str, Any]:
+        author = note.get("author") or {}
+        position = note.get("position") or {}
+        return {
+            "id": note.get("id"),
+            "body": str(note.get("body") or ""),
+            "user": {"login": str(author.get("username") or "")},
+            "path": str(position.get("new_path") or ""),
+            "line": position.get("new_line"),
+            "original_line": position.get("old_line"),
+            "diff_hunk": "",
+            "pull_request_url": pull_request_url,
+        }

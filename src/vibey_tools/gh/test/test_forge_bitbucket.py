@@ -381,3 +381,8 @@ def test_bitbucket_does_not_read_issues():
     assert forge.subject_facts(7)[0] is None
     assert forge.open_issues(limit=3)[0] == ()
     assert "reader for issues" in forge.issue_facts(7)[1]
+
+
+def test_bitbucket_does_not_read_a_review_comment():
+    value, problem = _forge(ScriptedTransport()).review_comment(7, "31")
+    assert value is None and "review comment" in problem

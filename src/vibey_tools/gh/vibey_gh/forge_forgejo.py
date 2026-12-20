@@ -591,3 +591,30 @@ class ForgejoForge(ForgeAdapterInterface):
                 return (), problem
             facts.append(ForgejoFacts().issue(raw, comments))
         return tuple(facts), ""
+
+    def _review_comments(self, number: int) -> tuple[list[dict[str, Any]], str]:
+        # A review's comments endpoint takes no page or limit and answers every comment at once,
+        # so each review is read with one call: `_pages` would re-read it until its page cap.
+        base = f"repos/{self._repository()}/pulls/{number}/reviews"
+        reviews, problem = self._pages(base)
+        if problem:
+            return [], problem
+        found: list[dict[str, Any]] = []
+        for review in reviews:
+            path = f"{base}/{review.get('id')}/comments"
+            listing, problem = self.transport.survey([path], cwd=self.root)
+            if problem:
+                return [], problem
+            if not isinstance(listing, list):
+                return [], f"Forgejo answered {path} with something other than a list"
+            found.extend(item for item in listing if isinstance(item, dict))
+        return found, ""
+
+    def review_comment(self, number: int, comment_id: str) -> tuple[dict[str, Any] | None, str]:
+        comments, problem = self._review_comments(number)
+        if problem:
+            return None, problem
+        for comment in comments:
+            if str(comment.get("id")) == comment_id:
+                return ForgejoFacts().review_comment(comment), ""
+        return None, f"review comment {comment_id} is not on #{number}"

@@ -196,3 +196,16 @@ class ForgejoFacts(ForgejoFactsInterface):
         if isinstance(head_id, int) and isinstance(base_id, int):
             return head_id != base_id
         return False
+
+    def review_comment(self, raw: dict[str, Any]) -> dict[str, Any]:
+        user = raw.get("user") or {}
+        return {
+            "id": raw.get("id"),
+            "body": str(raw.get("body") or ""),
+            "user": {"login": str(user.get("login") or user.get("username") or "")},
+            "path": str(raw.get("path") or ""),
+            "line": raw.get("position"),
+            "original_line": raw.get("original_position"),
+            "diff_hunk": str(raw.get("diff_hunk") or ""),
+            "pull_request_url": str(raw.get("pull_request_url") or ""),
+        }

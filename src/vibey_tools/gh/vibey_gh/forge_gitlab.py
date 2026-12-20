@@ -591,3 +591,13 @@ class GitLabForge(ForgeAdapterInterface):
                 return (), problem
             facts.append(GitLabFacts().issue(raw, notes))
         return tuple(facts), ""
+
+    def review_comment(self, number: int, comment_id: str) -> tuple[dict[str, Any] | None, str]:
+        path = f"projects/{self._project()}/merge_requests/{number}/notes/{comment_id}"
+        note, problem = self.transport.survey([path], cwd=self.root)
+        if problem:
+            return None, problem
+        if not isinstance(note, dict):
+            return None, f"GitLab answered {path} with something other than an object"
+        url = f"https://{self.host}/{self.repository}/-/merge_requests/{number}"
+        return GitLabFacts().review_comment(note, url), ""

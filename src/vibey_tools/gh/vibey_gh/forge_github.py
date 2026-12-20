@@ -752,3 +752,16 @@ class GitHubForge(ForgeAdapterInterface):
         if not isinstance(value, list):
             return (), "`gh issue list` returned JSON that is not a list"
         return tuple(item for item in value if isinstance(item, dict)), ""
+
+    def review_comment(self, number: int, comment_id: str) -> tuple[dict[str, Any] | None, str]:
+        # The endpoint is repository-wide, so `number` is unused: the caller checks the
+        # comment's `pull_request_url` against the change request it expects.
+        name, problem = self.repository_name()
+        if problem:
+            return None, problem
+        value, problem = self._read(["api", f"repos/{name}/pulls/comments/{comment_id}"])
+        if problem:
+            return None, problem
+        if not isinstance(value, dict):
+            return None, "`gh api` returned a review comment that is not an object"
+        return value, ""
