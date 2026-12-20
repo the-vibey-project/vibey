@@ -19,7 +19,7 @@ name below still exists where it says, and changes nothing.
 
 - **Mode when GitHub runs it weekly:** drill — verifies and reports; changes nothing.
 - **What it is for:** Hand the project to a new steward: what they must hold, where it is declared, and how to verify it.
-- **Decision records:** 113, the newest 0113 — vibey's own operations consume each sovereign surface through its port, behind one shared consumer shape.
+- **Decision records:** 114, the newest 0114 — One paper and one book, each from one tracked source.
 <!-- END GENERATED continuation:state -->
 
 ## The prompt

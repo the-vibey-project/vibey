@@ -229,4 +229,5 @@ nav:
           - "0111 — A declared paid platform relays through its sovereign host, by one vocabulary and one lane": architecture/decisions/0111-a-declared-paid-platform-relays-through-its-sovereign-host-by-one-vocabulary-and-one-lane.md
           - "0112 — The forge-state ledger: sealed forge records in their own append-only table, written once per seal": architecture/decisions/0112-the-forge-state-ledger-sealed-forge-records-in-their-own-append-only-table.md
           - "0113 — vibey's own operations consume each sovereign surface through its port, behind one shared consumer shape": architecture/decisions/0113-vibeys-own-operations-consume-each-sovereign-surface-through-its-port-behind-one-shared-consumer-shape.md
+          - "0114 — One paper and one book, each from one tracked source": architecture/decisions/0114-one-paper-and-one-book-each-from-one-tracked-source.md
   - Research paper: paper.md
