@@ -108,6 +108,7 @@ paths = [
   ".claude-plugin/**",         # the plugin marketplace manifest, copied into the image and checked in CI
   "googleebf918639d02415d.html",  # the search-console verification file, published by release-surfaces.yml
   "CODE_OF_CONDUCT.md",        # a root markdown that is not on the docs list; linked from the PR template
+  "packaging/**",              # the declared release channels; tests/meta/test_packaging_channels.py (root suite, every diff) reads them
 ]
 
 # Which areas select which area-skippable job of ci.yml. The workflow's `if:` expressions are
