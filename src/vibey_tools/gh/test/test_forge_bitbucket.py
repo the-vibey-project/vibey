@@ -191,16 +191,36 @@ def test_bitbucket_refuses_the_pull_request_actions_it_has_no_verified_route_for
     assert url == "" and "Bitbucket" in problem
 
 
-def test_updating_and_merging_a_change_request():
-    edit = ScriptedTransport(({}, ""), (PULL, ""))
-    updated = _forge(edit).update_change_request(7, "New", "Text")[0]
-    assert updated is not None and updated.title == "Title"
+def test_creating_updating_and_merging_a_change_request():
+    create = ScriptedTransport(({"id": 12}, ""))
+    forge = _forge(create)
+    assert forge.create_change_request(base="main", head="topic", title="T", body="B") == (12, "")
+    created = {
+        "title": "T",
+        "description": "B",
+        "source": {"branch": {"name": "topic"}},
+        "destination": {"branch": {"name": "main"}},
+    }
+    assert create.calls[0] == (
+        "repositories/ws/repo/pullrequests",
+        "POST",
+        json.dumps(created),
+    )
+    no_id = _forge(ScriptedTransport(({}, "")))
+    unnumbered = no_id.create_change_request(base="main", head="topic", title="T", body="B")
+    assert unnumbered == (None, "Bitbucket opened a pull request but did not answer its number")
+    failing = _forge(ScriptedTransport(([], "down")))
+    assert failing.create_change_request(base="m", head="t", title="T", body="B") == (None, "down")
+
+    edit = ScriptedTransport(({}, ""))
+    assert _forge(edit).update_change_request(7, title="New", body="Text") == (True, "")
     assert edit.calls[0] == (
         "repositories/ws/repo/pullrequests/7",
         "PUT",
         json.dumps({"title": "New", "description": "Text"}),
     )
-    assert _forge(ScriptedTransport(([], "denied"))).update_change_request(7) == (None, "denied")
+    denied = _forge(ScriptedTransport(([], "denied")))
+    assert denied.update_change_request(7, title="T", body="B") == (False, "denied")
 
     for method, strategy in (
         ("squash", "squash"),
@@ -208,14 +228,20 @@ def test_updating_and_merging_a_change_request():
         ("rebase", "fast_forward"),
     ):
         merge = ScriptedTransport(({}, ""))
-        assert _forge(merge).merge_change_request(7, method) == (True, "")
+        assert _forge(merge).merge_change_request(7, method=method) == (True, "")
         assert merge.calls[0] == (
             "repositories/ws/repo/pullrequests/7/merge",
             "POST",
             json.dumps({"merge_strategy": strategy}),
         )
-    assert _forge(ScriptedTransport(([], "denied"))).merge_change_request(7) == (False, "denied")
-    unknown, problem = _forge(ScriptedTransport()).merge_change_request(7, "octopus")
+    with_body = ScriptedTransport(({}, ""))
+    assert _forge(with_body).merge_change_request(7, method="squash", commit_body="C")[0]
+    assert json.loads(with_body.calls[0][2]) == {"merge_strategy": "squash", "message": "C"}
+    assert _forge(ScriptedTransport(([], "denied"))).merge_change_request(7, method="squash") == (
+        False,
+        "denied",
+    )
+    unknown, problem = _forge(ScriptedTransport()).merge_change_request(7, method="octopus")
     assert not unknown and "no merge method 'octopus'" in problem
 
 
@@ -270,7 +296,10 @@ def test_branch_protection_is_a_pair_of_rewrite_restrictions():
         (lambda f: f.create_release("v1", "One", "Body")[1], "creating a release"),
         (lambda f: f.list_artifacts("release")[1], "release listing"),
         (lambda f: f.list_artifacts("label")[1], "label listing"),
-        (lambda f: f.merge_change_request(7, admin=True)[1], "an administrator merge"),
+        (
+            lambda f: f.merge_change_request(7, method="squash", bypass_rules=True)[1],
+            "an administrator merge",
+        ),
     ],
 )
 def test_every_verb_bitbucket_cannot_express_names_itself_and_never_calls_out(call, verb):
@@ -285,7 +314,7 @@ def test_unsupported_verbs_return_no_value():
     assert forge.releases(limit=3)[0] == ()
     assert forge.create_release("v1", "One", "Body")[0] is None
     assert forge.list_artifacts("label")[0] == []
-    assert forge.merge_change_request(7, admin=True)[0] is False
+    assert forge.merge_change_request(7, method="squash", bypass_rules=True)[0] is False
 
 
 def test_the_change_request_facts_are_not_answered_for_bitbucket():

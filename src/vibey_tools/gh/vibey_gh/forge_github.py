@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
@@ -38,6 +39,11 @@ from vibey_gh.protected_paths import ProtectedPathsGuard
 # The host `gh` talks to when nothing names another. Naming it changes nothing, so a
 # `[platform] host` equal to it is not exported to the client (see `GhTransport.host`).
 GH_DEFAULT_HOST = "github.com"
+
+# `gh pr edit` reads the pull request over GraphQL first, and a gh old enough to still ask
+# for `projectCards` is refused outright now that Projects (classic) is sunset. The REST
+# endpoint asks for no such field. Part 2 of the wave deletes promote's copy.
+_PROJECTS_CLASSIC = re.compile(r"projects \(classic\)|projectcards", re.IGNORECASE)
 
 # `gh pr view --json` fields in the order the merge train asks for them
 # (`merge_train.py:237-246`), so the argv stays byte for byte what it runs today.
@@ -272,30 +278,6 @@ class GitHubForge(ForgeAdapterInterface):
             conclusion = str(entry.get("conclusion") or "") if finished else ""
             results.append(CheckResult(str(entry.get("name") or ""), head_sha, conclusion))
         return tuple(results), ""
-
-    def update_change_request(
-        self, number: int, title: str | None = None, body: str | None = None
-    ) -> tuple[ChangeRequest | None, str]:
-        args = ["pr", "edit", str(number)]
-        if title:
-            args += ["-t", title]
-        if body:
-            args += ["-b", body]
-        _, problem = self.transport.survey(args, cwd=self.root)
-        if problem:
-            return None, problem
-        return self.get_change_request(number)
-
-    def merge_change_request(
-        self, number: int, method: str = "squash", admin: bool = False
-    ) -> tuple[bool, str]:
-        args = ["pr", "merge", str(number), f"--{method}"]
-        if admin:
-            args += ["--admin"]
-        _, problem = self.transport.survey(args, cwd=self.root)
-        if problem:
-            return False, problem
-        return True, ""
 
     def create_release(
         self, tag: str, name: str, body: str, draft: bool = False
@@ -605,3 +587,77 @@ class GitHubForge(ForgeAdapterInterface):
         if not owner or not name:
             return "", "the change request names no fork repository"
         return f"https://{GH_DEFAULT_HOST}/{owner}/{name}.git", ""
+
+    def update_change_request(self, number: int, *, title: str, body: str) -> tuple[bool, str]:
+        run, problem = self._run(
+            self._scoped(["pr", "edit", str(number)], ["--title", title, "--body", body])
+        )
+        if run is None:
+            return False, problem
+        if run.returncode == 0:
+            return True, ""
+        detail = self._collapsed(run, "gh pr edit")
+        if not _PROJECTS_CLASSIC.search(detail):
+            return False, detail
+        # `{owner}` and `{repo}` are gh's own placeholders, filled from the clone at `root`
+        # exactly as `gh pr edit` resolved it; no `--repo` here, as today.
+        patch, problem = self._run(
+            [
+                "api",
+                f"repos/{{owner}}/{{repo}}/pulls/{number}",
+                "--method",
+                "PATCH",
+                "-f",
+                f"title={title}",
+                "-f",
+                f"body={body}",
+            ]
+        )
+        if patch is not None and patch.returncode == 0:
+            return True, ""
+        fallback = self._collapsed(patch, "gh api") if patch is not None else problem
+        return False, f"{detail}; the REST fallback failed too \u2014 {fallback}"
+
+    @staticmethod
+    def _collapsed(run: subprocess.CompletedProcess[str], label: str) -> str:
+        text = " ".join(((run.stderr or run.stdout) or "").split())[:300]
+        return text or f"{label} exited {run.returncode}"
+
+    def merge_change_request(
+        self,
+        number: int,
+        *,
+        method: str,
+        commit_body: str | None = None,
+        bypass_rules: bool = False,
+    ) -> tuple[bool, str]:
+        args = self._scoped(["pr", "merge", str(number)], [f"--{method}"])
+        if commit_body is not None:
+            args += ["--body", commit_body]
+        if bypass_rules:
+            args += ["--admin"]
+        run, problem = self._run(args)
+        if run is None:
+            return False, problem
+        if run.returncode == 0:
+            return True, ""
+        return False, self._failed(run, "gh pr merge", with_stdout=True)
+
+    def create_change_request(
+        self, *, base: str, head: str, title: str, body: str
+    ) -> tuple[int | None, str]:
+        run, problem = self._run(
+            self._scoped(
+                ["pr", "create"],
+                ["--base", base, "--head", head, "--title", title, "--body", body],
+            )
+        )
+        if run is None:
+            return None, problem
+        if run.returncode != 0:
+            return None, self._failed(run, "gh pr create")
+        tail = (run.stdout or "").strip().rsplit("/", 1)[-1]
+        digits = "".join(c for c in tail if c.isdigit())
+        if not digits:
+            return None, "`gh pr create` printed no pull request number"
+        return int(digits), ""
