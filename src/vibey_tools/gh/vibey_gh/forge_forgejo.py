@@ -338,3 +338,32 @@ class ForgejoForge(ForgeAdapterInterface):
         if problem:
             return {}, [], [], problem
         return pull, statuses, reviews, ""
+
+    def change_request_text(self, number: int) -> tuple[tuple[str, str] | None, str]:
+        pull, problem = self._object(f"repos/{self._repository()}/pulls/{number}")
+        if pull is None:
+            return None, problem
+        return (str(pull.get("title") or ""), str(pull.get("body") or "")), ""
+
+    def change_request_comment_bodies(self, number: int) -> tuple[tuple[str, ...], str]:
+        # ONE request, never _pages: Forgejo's issues/{index}/comments takes no page or limit
+        # and answers every comment at once.
+        comments, problem = self._comments(number)
+        if problem:
+            return (), problem
+        return tuple(str(comment.get("body") or "") for comment in comments), ""
+
+    def changed_paths(self, number: int) -> tuple[tuple[tuple[str, ...], int] | None, str]:
+        files, problem = self._pages(f"repos/{self._repository()}/pulls/{number}/files")
+        if problem:
+            return None, problem
+        paths: list[str] = []
+        for entry in files:
+            name = entry.get("filename")
+            if not isinstance(name, str) or not name:
+                return None, "Forgejo listed a changed file without a filename"
+            paths.append(name)
+            previous = entry.get("previous_filename")
+            if isinstance(previous, str) and previous:
+                paths.append(previous)
+        return (tuple(paths), len(files)), ""

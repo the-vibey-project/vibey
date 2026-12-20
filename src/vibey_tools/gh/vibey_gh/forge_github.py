@@ -14,6 +14,7 @@ the clone's own remote rather than from anything this process tells it.
 
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 from collections.abc import Sequence
@@ -32,6 +33,7 @@ from vibey_gh.forge import (
 from vibey_gh.gh_transport import GhTransport
 from vibey_gh.interfaces.forge_adapter_interface import ForgeAdapterInterface
 from vibey_gh.interfaces.gh_transport_interface import GhTransportInterface, WorkingDirectory
+from vibey_gh.protected_paths import ProtectedPathsGuard
 
 # The host `gh` talks to when nothing names another. Naming it changes nothing, so a
 # `[platform] host` equal to it is not exported to the client (see `GhTransport.host`).
@@ -428,3 +430,45 @@ class GitHubForge(ForgeAdapterInterface):
         if not isinstance(value, dict):
             return None, "`gh pr view` returned JSON that is not an object"
         return value, ""
+
+    def change_request_text(self, number: int) -> tuple[tuple[str, str] | None, str]:
+        args = self._scoped(["pr", "view", str(number)], ["--json", "title,body"])
+        run, problem = self._run(args)
+        if run is None:
+            return None, problem
+        if run.returncode:
+            detail = " ".join((run.stderr or run.stdout or "").split())[:300]
+            return None, detail or f"gh pr view exited {run.returncode}"
+        try:
+            data = json.loads(run.stdout or "null")
+        except json.JSONDecodeError:
+            data = None
+        if not isinstance(data, dict):
+            return None, f"gh pr view {number} did not return a title and body"
+        return (str(data.get("title") or ""), str(data.get("body") or "")), ""
+
+    def change_request_comment_bodies(self, number: int) -> tuple[tuple[str, ...], str]:
+        args = self._scoped(
+            ["pr", "view", str(number)],
+            ["--json", "comments", "-q", ".comments[].body"],
+        )
+        run, problem = self._run(args)
+        if run is None:
+            return (), problem
+        if run.returncode:
+            return (), self._failed(run, "gh pr view")
+        return ((run.stdout or "") + (run.stderr or ""),), ""
+
+    def changed_paths(self, number: int) -> tuple[tuple[tuple[str, ...], int] | None, str]:
+        listing = f"repos/{{owner}}/{{repo}}/pulls/{number}/files?per_page=100"
+        run, problem = self._run(["api", "--paginate", listing])
+        if run is None:
+            return None, problem
+        if run.returncode:
+            return None, self._failed(run, "gh api")
+        try:
+            paths, listed = ProtectedPathsGuard().parse_listing(run.stdout or "")
+        except (TypeError, ValueError) as error:
+            unreadable = "`gh api` returned a file listing that could not be read"
+            return None, f"{unreadable}: {error}"
+        return (paths, listed), ""

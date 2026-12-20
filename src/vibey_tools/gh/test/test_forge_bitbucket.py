@@ -292,3 +292,14 @@ def test_the_change_request_facts_are_not_answered_for_bitbucket():
         value, problem = verb(7)
         assert value is None
         assert "Bitbucket" in problem and "facts" in problem
+
+
+def test_bitbucket_reads_a_pull_requests_text_and_refuses_what_it_cannot_read():
+    pull = {"id": 7, "title": "T", "description": "D"}
+    assert _forge(ScriptedTransport((pull, ""))).change_request_text(7) == (("T", "D"), "")
+    assert _forge(ScriptedTransport(([], "down"))).change_request_text(7) == (None, "down")
+    forge = _forge(ScriptedTransport())
+    bodies, problem = forge.change_request_comment_bodies(7)
+    assert bodies == () and "Bitbucket" in problem and "comments" in problem
+    paths, problem = forge.changed_paths(7)
+    assert paths is None and "Bitbucket" in problem and "changed paths" in problem

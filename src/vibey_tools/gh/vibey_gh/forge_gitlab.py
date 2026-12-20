@@ -363,3 +363,37 @@ class GitLabForge(ForgeAdapterInterface):
         if approvals is None:
             return {}, [], {}, problem
         return mr, statuses, approvals, ""
+
+    def change_request_text(self, number: int) -> tuple[tuple[str, str] | None, str]:
+        path = f"projects/{self._project()}/merge_requests/{number}"
+        mr, problem = self._object(path)
+        if mr is None:
+            return None, problem
+        return (str(mr.get("title") or ""), str(mr.get("description") or "")), ""
+
+    def change_request_comment_bodies(self, number: int) -> tuple[tuple[str, ...], str]:
+        notes_path = f"projects/{self._project()}/merge_requests/{number}/notes?sort=asc"
+        notes, problem = self._pages(notes_path)
+        if problem:
+            return (), problem
+        bodies = tuple(
+            str(note.get("body") or "") for note in notes if note.get("system") is not True
+        )
+        return bodies, ""
+
+    def changed_paths(self, number: int) -> tuple[tuple[tuple[str, ...], int] | None, str]:
+        diffs_path = f"projects/{self._project()}/merge_requests/{number}/diffs"
+        diffs, problem = self._pages(diffs_path)
+        if problem:
+            return None, problem
+        paths: list[str] = []
+        for entry in diffs:
+            new_path = entry.get("new_path")
+            if not isinstance(new_path, str) or not new_path:
+                return None, "GitLab listed a changed file without a path"
+            paths.append(new_path)
+            old_path = entry.get("old_path")
+            renamed = bool(entry.get("renamed_file"))
+            if renamed and isinstance(old_path, str) and old_path and old_path != new_path:
+                paths.append(old_path)
+        return (tuple(paths), len(diffs)), ""
