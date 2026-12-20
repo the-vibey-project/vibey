@@ -1,0 +1,1 @@
+Adds the two-loop run protocol to the domain (ADR-0046 §3): the seven schema constants, `RunPurpose`, `RunStatus`, `RouteStatus` and `RunControlCommand`, the nine validated message dataclasses (none carries a capacity or completion field) and `RunQueueNames` for the exchanges, queues and keys, with an interface for each class (#545).
