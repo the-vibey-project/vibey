@@ -1,0 +1,1 @@
+Release publication (`vibey-gh github-release`) now tags and publishes through the forge adapter selected by `[platform]` instead of raw `gh`; a missing client or unreadable output now raises `RuntimeError`, and the messages no longer name GitHub.

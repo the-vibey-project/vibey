@@ -371,8 +371,17 @@ class BitbucketForge(ForgeAdapterInterface):
     def update_comment(self, comment: Mapping[str, Any], body: str) -> tuple[bool, str]:
         return False, self._unsupported("editing a comment", _NO_ISSUES)
 
+    def tag_target(self, tag: str) -> tuple[str | None, str]:
+        return None, self._unsupported("reading a tag", _NO_OBJECT["release"])
+
+    def create_tag(self, tag: str, sha: str) -> tuple[bool, str]:
+        return False, self._unsupported("creating a tag", _NO_OBJECT["release"])
+
+    def release_by_tag(self, tag: str) -> tuple[ForgeRelease | None, str]:
+        return None, self._unsupported("reading a release", _NO_OBJECT["release"])
+
     def create_release(
-        self, tag: str, name: str, body: str, draft: bool = False
+        self, tag: str, *, target: str, title: str, generate_notes: bool
     ) -> tuple[ForgeRelease | None, str]:
         return None, self._unsupported("creating a release", _NO_OBJECT["release"])
 

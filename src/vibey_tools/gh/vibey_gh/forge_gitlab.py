@@ -194,16 +194,41 @@ class GitLabForge(ForgeAdapterInterface):
         facts = GitLabFacts()
         return tuple(facts.check_result(status, head_sha) for status in statuses), ""
 
-    def create_release(
-        self, tag: str, name: str, body: str, draft: bool = False
-    ) -> tuple[ForgeRelease | None, str]:
-        payload = {"tag_name": tag, "name": name, "description": body}
-        _, problem = self.transport.survey(
-            [f"projects/{self._project()}/releases", "POST", json.dumps(payload)], cwd=self.root
-        )
+    def tag_target(self, tag: str) -> tuple[str | None, str]:
+        path = f"projects/{self._project()}/repository/tags/{quote(tag, safe='')}"
+        raw, problem = self.transport.survey([path], cwd=self.root)
         if problem:
+            return None, "" if self._absent(problem) else problem
+        commit = (raw.get("commit") if isinstance(raw, dict) else None) or {}
+        return str(commit.get("id") or "") or None, ""
+
+    def create_tag(self, tag: str, sha: str) -> tuple[bool, str]:
+        path = f"projects/{self._project()}/repository/tags"
+        return self._sent(path, "POST", {"tag_name": tag, "ref": sha})
+
+    def release_by_tag(self, tag: str) -> tuple[ForgeRelease | None, str]:
+        path = f"projects/{self._project()}/releases/{quote(tag, safe='')}"
+        raw, problem = self.transport.survey([path], cwd=self.root)
+        if problem:
+            return None, "" if self._absent(problem) else problem
+        if not isinstance(raw, dict):
+            return None, f"GitLab answered {path} with something other than an object"
+        return (
+            ForgeRelease(tag=str(raw.get("tag_name") or tag), name=str(raw.get("name") or "")),
+            "",
+        )
+
+    def create_release(
+        self, tag: str, *, target: str, title: str, generate_notes: bool
+    ) -> tuple[ForgeRelease | None, str]:
+        if generate_notes:
+            reason = "GitLab has no release-notes generator; ask for a release without them"
+            return None, NotSupported(ForgeKind.GITLAB, "generate_notes", reason).problem
+        payload = {"tag_name": tag, "ref": target, "name": title}
+        done, problem = self._sent(f"projects/{self._project()}/releases", "POST", payload)
+        if not done:
             return None, problem
-        return ForgeRelease(tag=tag, name=name, draft=draft), ""
+        return ForgeRelease(tag=tag, name=title), ""
 
     def set_protected_ref(self, ref: str, protected: bool) -> tuple[bool, str]:
         # GitLab: /projects/:id/protected_branches

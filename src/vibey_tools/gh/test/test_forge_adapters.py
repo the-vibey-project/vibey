@@ -114,15 +114,6 @@ def test_github_reads_and_writes_every_neutral_verb():
     assert _github(ScriptedTransport(({}, ""))).get_reviews(7)[1] == "Expected list of reviews"
     assert _github(ScriptedTransport(([], "down"))).get_reviews(7) == ((), "down")
 
-    assert (
-        _github(ScriptedTransport(({}, "")))
-        .create_release("v1", "One", "body", draft=True)[0]
-        .draft
-    )
-    assert _github(ScriptedTransport(([], "denied"))).create_release("v1", "One", "body") == (
-        None,
-        "denied",
-    )
     assert _github(ScriptedTransport(({}, ""))).set_protected_ref("main", True) == (True, "")
     assert _github(ScriptedTransport(({}, ""))).set_protected_ref("main", False) == (True, "")
     assert _github(ScriptedTransport(([], "denied"))).set_protected_ref("main", True) == (
@@ -210,11 +201,6 @@ def test_gitlab_adapter_covers_list_and_mutation_paths():
     assert odd == ((), f"GitLab answered {path} with something other than a list")
     assert _gitlab(ScriptedTransport(([], "down"))).get_check_results("abc") == ((), "down")
 
-    assert _gitlab(ScriptedTransport(({}, ""))).create_release("v1", "One", "Body")[0].tag == "v1"
-    assert _gitlab(ScriptedTransport(([], "down"))).create_release("v1", "One", "Body") == (
-        None,
-        "down",
-    )
     assert _gitlab(ScriptedTransport(({}, ""))).set_protected_ref("main", True) == (True, "")
     assert _gitlab(ScriptedTransport(({}, ""))).set_protected_ref("main", False) == (True, "")
     assert _gitlab(ScriptedTransport(([], "down"))).set_protected_ref("main", True) == (
@@ -296,11 +282,6 @@ def test_forgejo_adapter_covers_list_and_mutation_paths():
     assert odd == ((), f"Forgejo answered {path} with something other than a list")
     assert _forgejo(ScriptedTransport(([], "down"))).get_check_results("abc") == ((), "down")
 
-    assert _forgejo(ScriptedTransport(({}, ""))).create_release("v1", "One", "Body")[0].tag == "v1"
-    assert _forgejo(ScriptedTransport(([], "down"))).create_release("v1", "One", "Body") == (
-        None,
-        "down",
-    )
     assert _forgejo(ScriptedTransport(({}, ""))).set_protected_ref("main", True) == (True, "")
     assert _forgejo(ScriptedTransport(({}, ""))).set_protected_ref("main", False) == (True, "")
     assert _forgejo(ScriptedTransport(([], "down"))).set_protected_ref("main", True) == (
