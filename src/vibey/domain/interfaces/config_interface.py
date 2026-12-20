@@ -117,6 +117,44 @@ class QueueDefectConfigInterface(Protocol):
 
 
 @runtime_checkable
+class QueueRabbitMqConfigInterface(Protocol):
+    """`[queue.rabbitmq]`."""
+
+    @property
+    def delivery_limit(self) -> int: ...
+
+    @property
+    def consumer_timeout_seconds(self) -> int: ...
+
+    @property
+    def wait_tiers_seconds(self) -> tuple[int, ...]: ...
+
+    @property
+    def reconcile_interval_seconds(self) -> int: ...
+
+    @property
+    def redispatch_after_seconds(self) -> int: ...
+
+    @property
+    def first_claim_wait_seconds(self) -> float: ...
+
+    @property
+    def relay_reclaim_seconds(self) -> int: ...
+
+    @property
+    def relay_batch(self) -> int: ...
+
+    @property
+    def relay_flush_batch(self) -> int: ...
+
+    @property
+    def sweep_batch(self) -> int: ...
+
+    @property
+    def dead_drain_batch(self) -> int: ...
+
+
+@runtime_checkable
 class QueueConfigInterface(Protocol):
     """`[queue]`."""
 
@@ -128,6 +166,14 @@ class QueueConfigInterface(Protocol):
 
     @property
     def defect(self) -> QueueDefectConfigInterface: ...
+
+    @property
+    def backend(self) -> str:
+        """`postgres` or `rabbitmq`."""
+        ...
+
+    @property
+    def rabbitmq(self) -> QueueRabbitMqConfigInterface: ...
 
 
 @runtime_checkable

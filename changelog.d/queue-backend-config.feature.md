@@ -1,0 +1,1 @@
+Declares, without yet reading them, the keys the RabbitMQ job queue and loop services will use: `[queue] backend`, `[queue.rabbitmq]` (delivery limit, consumer timeout, wait tiers, relay and sweep batches), `[bus] amqp_url` and `prefix`, and `[engines] invocation`. Each is validated, defaults to today's behaviour, and has an environment override (#348).

@@ -594,3 +594,49 @@ def test_a_container_level_without_its_images_is_refused_when_the_project_is_cre
     config_path.write_text('[isolation]\nlevel = "container"\n')
     with pytest.raises(ConfigError, match="isolation.image"):
         load_runtime_config_from_path(config_path)
+
+
+# -- [bus] amqp_url/prefix, [queue] backend, [engines] invocation (#348) ------------------
+
+
+def test_amqp_and_queue_env_overrides_win() -> None:
+    import tomllib
+
+    from vibey.domain.config import load_config_from_string
+    from vibey.infrastructure.config_loader import apply_env_overrides
+
+    data = tomllib.loads(
+        '[project]\nname = "x"\n[bus]\namqp_url = "amqp://file/"\nprefix = "fromfile"\n'
+        '[queue]\nbackend = "postgres"\n[engines]\ninvocation = "subprocess"\n'
+    )
+    apply_env_overrides(
+        data,
+        {
+            "VIBEY_QUEUE_BACKEND": "rabbitmq",
+            "VIBEY_BUS_AMQP_URL": "amqp://u:p@h:5672/",
+            "VIBEY_BUS_PREFIX": "acme",
+            "VIBEY_ENGINE_INVOCATION": "service",
+        },
+    )
+    assert data["queue"]["backend"] == "rabbitmq"
+    assert data["bus"] == {"amqp_url": "amqp://u:p@h:5672/", "prefix": "acme"}
+    assert data["engines"]["invocation"] == "service"
+    assert (
+        load_config_from_string(
+            '[project]\nname = "x"\n[queue]\nbackend = "rabbitmq"\n'
+        ).queue.backend
+        == "rabbitmq"
+    )
+
+
+def test_empty_amqp_env_value_is_unset() -> None:
+    import tomllib
+
+    from vibey.infrastructure.config_loader import apply_env_overrides
+
+    data = tomllib.loads('[bus]\namqp_url = "amqp://file/"\n[queue]\nbackend = "rabbitmq"\n')
+    apply_env_overrides(
+        data,
+        {"VIBEY_BUS_AMQP_URL": "", "VIBEY_QUEUE_BACKEND": "  ", "VIBEY_BUS_PREFIX": ""},
+    )
+    assert data == {"bus": {"amqp_url": "amqp://file/"}, "queue": {"backend": "rabbitmq"}}

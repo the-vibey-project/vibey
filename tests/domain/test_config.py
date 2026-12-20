@@ -887,3 +887,177 @@ def test_a_bad_visual_table_names_its_key(table: object) -> None:
 
     with pytest.raises(ConfigError):
         VisualConfig.from_data({"visual": table})
+
+
+# -- [queue] backend, [queue.rabbitmq], [bus] amqp_url/prefix, [engines] invocation (#348) --
+
+_MIN = '[project]\nname = "demo"\n'
+
+
+def test_queue_defaults_to_postgres_and_subprocess() -> None:
+    config = load_config_from_string(_MIN)
+    assert config.queue.backend == "postgres"
+    assert config.engines.invocation == "subprocess"
+    assert (config.bus.amqp_url, config.bus.vhost, config.bus.prefix) == (None, "/", "vibey")
+    rabbit = config.queue.rabbitmq
+    assert rabbit.delivery_limit == 20
+    assert rabbit.consumer_timeout_seconds == 21600
+    assert rabbit.wait_tiers_seconds == (1, 5, 30, 120, 600, 3600)
+    assert rabbit.reconcile_interval_seconds == 30
+    assert rabbit.redispatch_after_seconds == 900
+    assert rabbit.first_claim_wait_seconds == 2.0
+    assert rabbit.relay_reclaim_seconds == 60
+    assert rabbit.relay_batch == 100
+    assert rabbit.relay_flush_batch == 20
+    assert rabbit.sweep_batch == 500
+    assert rabbit.dead_drain_batch == 100
+
+
+def test_queue_backend_reads_both_values_and_rejects_unknown() -> None:
+    assert load_config_from_string(f'{_MIN}[queue]\nbackend = "rabbitmq"\n').queue.backend == (
+        "rabbitmq"
+    )
+    with pytest.raises(ConfigError, match=r"queue\.backend"):
+        load_config_from_string(f'{_MIN}[queue]\nbackend = "sqlite"\n')
+    with pytest.raises(ConfigError, match=r"queue\.backend"):
+        load_config_from_string(f"{_MIN}[queue]\nbackend = 1\n")
+
+
+@pytest.mark.parametrize("tiers", ["[1, 5, 5]", "[30, 5]"])
+def test_wait_tiers_must_ascend(tiers: str) -> None:
+    with pytest.raises(ConfigError, match=r"queue\.rabbitmq\.wait_tiers_seconds"):
+        load_config_from_string(f"{_MIN}[queue.rabbitmq]\nwait_tiers_seconds = {tiers}\n")
+
+
+@pytest.mark.parametrize("tiers", ["[]", "[0, 5]", "[-1]", '["a"]', "[true]", "5"])
+def test_wait_tiers_must_be_non_empty_and_positive(tiers: str) -> None:
+    with pytest.raises(ConfigError, match=r"queue\.rabbitmq\.wait_tiers_seconds"):
+        load_config_from_string(f"{_MIN}[queue.rabbitmq]\nwait_tiers_seconds = {tiers}\n")
+
+
+def test_wait_tiers_are_stored_as_a_tuple() -> None:
+    config = load_config_from_string(f"{_MIN}[queue.rabbitmq]\nwait_tiers_seconds = [2, 9]\n")
+    assert config.queue.rabbitmq.wait_tiers_seconds == (2, 9)
+
+
+@pytest.mark.parametrize("value", [0, 1001])
+def test_delivery_limit_bounds(value: int) -> None:
+    with pytest.raises(ConfigError, match=r"queue\.rabbitmq\.delivery_limit"):
+        load_config_from_string(f"{_MIN}[queue.rabbitmq]\ndelivery_limit = {value}\n")
+    for ok in (1, 1000):
+        config = load_config_from_string(f"{_MIN}[queue.rabbitmq]\ndelivery_limit = {ok}\n")
+        assert config.queue.rabbitmq.delivery_limit == ok
+
+
+def test_consumer_timeout_floor() -> None:
+    with pytest.raises(ConfigError, match=r"queue\.rabbitmq\.consumer_timeout_seconds"):
+        load_config_from_string(f"{_MIN}[queue.rabbitmq]\nconsumer_timeout_seconds = 59\n")
+    config = load_config_from_string(f"{_MIN}[queue.rabbitmq]\nconsumer_timeout_seconds = 60\n")
+    assert config.queue.rabbitmq.consumer_timeout_seconds == 60
+
+
+@pytest.mark.parametrize(
+    ("key", "low", "high"),
+    [
+        ("relay_reclaim_seconds", 0, None),
+        ("relay_batch", 0, 10_001),
+        ("relay_flush_batch", 0, 10_001),
+        ("sweep_batch", 0, 100_001),
+        ("dead_drain_batch", 0, 10_001),
+    ],
+)
+def test_relay_and_sweep_batches_are_bounded(key: str, low: int, high: int | None) -> None:
+    for bad in (low, high):
+        if bad is None:
+            continue
+        with pytest.raises(ConfigError, match=rf"queue\.rabbitmq\.{key}"):
+            load_config_from_string(f"{_MIN}[queue.rabbitmq]\n{key} = {bad}\n")
+    config = load_config_from_string(f"{_MIN}[queue.rabbitmq]\n{key} = 1\n")
+    assert getattr(config.queue.rabbitmq, key) == 1
+
+
+@pytest.mark.parametrize(
+    ("key", "bad", "good"),
+    [
+        ("reconcile_interval_seconds", -1, 0),
+        ("redispatch_after_seconds", 59, 60),
+        ("first_claim_wait_seconds", -0.5, 0),
+    ],
+)
+def test_the_remaining_rabbitmq_floors(key: str, bad: float, good: float) -> None:
+    with pytest.raises(ConfigError, match=rf"queue\.rabbitmq\.{key}"):
+        load_config_from_string(f"{_MIN}[queue.rabbitmq]\n{key} = {bad}\n")
+    config = load_config_from_string(f"{_MIN}[queue.rabbitmq]\n{key} = {good}\n")
+    assert getattr(config.queue.rabbitmq, key) == good
+
+
+def test_rabbitmq_values_have_the_right_types_and_no_unknown_keys() -> None:
+    for fragment in ('delivery_limit = "20"', "delivery_limit = true", "delivery_limit = 2.5"):
+        with pytest.raises(ConfigError, match=r"queue\.rabbitmq\.delivery_limit"):
+            load_config_from_string(f"{_MIN}[queue.rabbitmq]\n{fragment}\n")
+    for fragment in ('first_claim_wait_seconds = "2"', "first_claim_wait_seconds = true"):
+        with pytest.raises(ConfigError, match=r"queue\.rabbitmq\.first_claim_wait_seconds"):
+            load_config_from_string(f"{_MIN}[queue.rabbitmq]\n{fragment}\n")
+    with pytest.raises(ConfigError, match=r"queue\.rabbitmq\.surprise"):
+        load_config_from_string(f"{_MIN}[queue.rabbitmq]\nsurprise = 1\n")
+    config = load_config_from_string(f"{_MIN}[queue.rabbitmq]\nfirst_claim_wait_seconds = 3\n")
+    assert config.queue.rabbitmq.first_claim_wait_seconds == 3.0
+
+
+def test_a_directly_built_rabbitmq_config_is_validated_too() -> None:
+    from vibey.domain.config import QueueRabbitMqConfig
+
+    with pytest.raises(ConfigError, match=r"queue\.rabbitmq\.relay_batch"):
+        QueueRabbitMqConfig(relay_batch=0)
+    with pytest.raises(ConfigError, match=r"queue\.rabbitmq\.wait_tiers_seconds"):
+        QueueRabbitMqConfig(wait_tiers_seconds=())
+
+
+@pytest.mark.parametrize("prefix", ["a", "vibey", "acme-1_x", "a" * 32])
+def test_bus_prefix_accepts_the_pattern(prefix: str) -> None:
+    config = load_config_from_string(f'{_MIN}[bus]\nprefix = "{prefix}"\n')
+    assert config.bus.prefix == prefix
+
+
+@pytest.mark.parametrize("prefix", ["", "Vibey", "1abc", "-a", "a b", "a.b", "a" * 33])
+def test_bus_prefix_pattern(prefix: str) -> None:
+    with pytest.raises(ConfigError, match=r"bus\.prefix"):
+        load_config_from_string(f'{_MIN}[bus]\nprefix = "{prefix}"\n')
+
+
+def test_bus_amqp_url_is_read_and_must_be_text() -> None:
+    config = load_config_from_string(f'{_MIN}[bus]\namqp_url = "amqp://u:p@h:5672/"\n')
+    assert config.bus.amqp_url == "amqp://u:p@h:5672/"
+    with pytest.raises(ConfigError, match=r"bus\.amqp_url"):
+        load_config_from_string(f"{_MIN}[bus]\namqp_url = 5\n")
+
+
+def test_engines_invocation_values() -> None:
+    for value in ("subprocess", "service"):
+        config = load_config_from_string(f'{_MIN}[engines]\ninvocation = "{value}"\n')
+        assert config.engines.invocation == value
+    with pytest.raises(ConfigError, match=r"engines\.invocation"):
+        load_config_from_string(f'{_MIN}[engines]\ninvocation = "thread"\n')
+
+
+def test_invocation_survives_the_default_pool_rebuild() -> None:
+    # No `enabled` key: parse_config rebuilds EnginesConfig, and must carry the new field.
+    config = load_config_from_string(f'{_MIN}[engines]\ninvocation = "service"\n')
+    assert config.engines.invocation == "service"
+    # With a local engine switched on the rebuild really changes `enabled`.
+    switched = load_config_from_string(
+        f'{_MIN}[features]\nqwenloop = true\n[engines]\ninvocation = "service"\n'
+    )
+    assert switched.engines.invocation == "service"
+    assert "qwenloop" in switched.engines.enabled
+
+
+def test_new_config_values_satisfy_their_interfaces() -> None:
+    from vibey.domain.interfaces.config_interface import (
+        QueueConfigInterface,
+        QueueRabbitMqConfigInterface,
+    )
+
+    config = load_config_from_string(_MIN)
+    assert isinstance(config.queue, QueueConfigInterface)
+    assert isinstance(config.queue.rabbitmq, QueueRabbitMqConfigInterface)

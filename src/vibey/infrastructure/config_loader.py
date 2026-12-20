@@ -99,6 +99,8 @@ _SURFACE_ENV_VARS: tuple[tuple[str, str, str, type], ...] = (
     ("bus", "url", "VIBEY_BUS_URL", str),
     ("bus", "username", "VIBEY_BUS_USERNAME", str),
     ("bus", "password", "VIBEY_BUS_PASSWORD", str),
+    ("bus", "amqp_url", "VIBEY_BUS_AMQP_URL", str),
+    ("bus", "prefix", "VIBEY_BUS_PREFIX", str),
     ("blob", "url", "VIBEY_BLOB_URL", str),
     ("blob", "access_key", "VIBEY_BLOB_ACCESS_KEY", str),
     ("blob", "secret_key", "VIBEY_BLOB_SECRET_KEY", str),
@@ -109,6 +111,8 @@ _SURFACE_ENV_VARS: tuple[tuple[str, str, str, type], ...] = (
     ("siem", "index", "VIBEY_SIEM_INDEX", str),
     ("surfaces", "adapter_timeout_seconds", "VIBEY_SURFACES_ADAPTER_TIMEOUT_SECONDS", int),
     ("bus", "vhost", "VIBEY_BUS_VHOST", str),
+    ("queue", "backend", "VIBEY_QUEUE_BACKEND", str),
+    ("engines", "invocation", "VIBEY_ENGINE_INVOCATION", str),
 )
 
 # `[queue.reap]` (ADR-0056): the reaper's thresholds and the broker policy they declare.
