@@ -207,8 +207,8 @@ class ForgeAdapterInterface(Protocol):
     def create_release(
         self, tag: str, *, target: str, title: str, generate_notes: bool
     ) -> tuple[ForgeRelease | None, str]:
-        """A release for `tag`, and a problem. A forge with no notes generator ignores
-        `generate_notes`."""
+        """A release for `tag`, and a problem. A forge with no notes generator answers
+        `NotSupported` when `generate_notes` is asked for, rather than leaving the body empty."""
         ...
 
     def set_protected_ref(self, ref: str, protected: bool) -> tuple[bool, str]:

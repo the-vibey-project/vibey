@@ -16,6 +16,14 @@ from vibey_gh.gh_transport import GhTransport
 
 F_404 = "Forgejo API error 404: not found"
 G_404 = "GitLab API error 404: not found"
+NOT_FORGEJO = (
+    "forgejo does not support generate_notes: "
+    "Forgejo has no release-notes generator; ask for a release without them"
+)
+NOT_GITLAB = (
+    "gitlab does not support generate_notes: "
+    "GitLab has no release-notes generator; ask for a release without them"
+)
 F_REFS = "repos/o/r/git/refs/tags/v1"
 G_TAG = "projects/o%2Fr/repository/tags/v1"
 
@@ -63,8 +71,10 @@ def test_forgejo_tag_and_release_routes(tmp_path):
         "Forgejo answered repos/o/r/releases/tags/odd with something other than an object",
     )
 
-    made = forge.create_release("v1", target="abc", title="One", generate_notes=True)
+    made = forge.create_release("v1", target="abc", title="One", generate_notes=False)
     assert made == (ForgeRelease(tag="v1", name="One"), "")
+    refused = forge.create_release("v1", target="abc", title="One", generate_notes=True)
+    assert refused == (None, NOT_FORGEJO)
     bodies = {args[0]: args[2] for args in forge.transport.calls if len(args) == 3}
     assert json.loads(bodies["repos/o/r/tags"]) == {"tag_name": "v1", "target": "abc"}
     sent = {
@@ -104,8 +114,10 @@ def test_gitlab_tag_and_release_routes(tmp_path):
         None,
         "GitLab answered projects/o%2Fr/releases/odd with something other than an object",
     )
-    made = forge.create_release("v1", target="abc", title="One", generate_notes=True)
+    made = forge.create_release("v1", target="abc", title="One", generate_notes=False)
     assert made == (ForgeRelease(tag="v1", name="One"), "")
+    refused = forge.create_release("v1", target="abc", title="One", generate_notes=True)
+    assert refused == (None, NOT_GITLAB)
     bodies = {args[0]: args[2] for args in forge.transport.calls if len(args) == 3}
     assert json.loads(bodies["projects/o%2Fr/repository/tags"]) == {
         "tag_name": "v1",
@@ -188,7 +200,7 @@ def _verbs(forge):
         "create_tag": lambda: forge.create_tag("v1", "abc"),
         "release_by_tag": lambda: forge.release_by_tag("v1"),
         "create_release": lambda: forge.create_release(
-            "v1", target="abc", title="One", generate_notes=True
+            "v1", target="abc", title="One", generate_notes=False
         ),
     }
 

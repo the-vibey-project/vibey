@@ -19,8 +19,10 @@ from vibey_gh.forge import (
     CheckResult,
     ForgeComment,
     ForgeIssue,
+    ForgeKind,
     ForgeRelease,
     ForgeReview,
+    NotSupported,
 )
 from vibey_gh.forge_forgejo_facts import ForgejoFacts
 from vibey_gh.forgejo_transport import ForgejoTransport
@@ -202,7 +204,9 @@ class ForgejoForge(ForgeAdapterInterface):
     def create_release(
         self, tag: str, *, target: str, title: str, generate_notes: bool
     ) -> tuple[ForgeRelease | None, str]:
-        # Forgejo has no notes generator, so `generate_notes` is ignored.
+        if generate_notes:
+            reason = "Forgejo has no release-notes generator; ask for a release without them"
+            return None, NotSupported(ForgeKind.FORGEJO, "generate_notes", reason).problem
         payload = {
             "tag_name": tag,
             "target_commitish": target,

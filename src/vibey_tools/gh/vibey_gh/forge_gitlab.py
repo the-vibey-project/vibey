@@ -221,7 +221,9 @@ class GitLabForge(ForgeAdapterInterface):
     def create_release(
         self, tag: str, *, target: str, title: str, generate_notes: bool
     ) -> tuple[ForgeRelease | None, str]:
-        # GitLab has no notes generator, so `generate_notes` is ignored.
+        if generate_notes:
+            reason = "GitLab has no release-notes generator; ask for a release without them"
+            return None, NotSupported(ForgeKind.GITLAB, "generate_notes", reason).problem
         payload = {"tag_name": tag, "ref": target, "name": title}
         done, problem = self._sent(f"projects/{self._project()}/releases", "POST", payload)
         if not done:
