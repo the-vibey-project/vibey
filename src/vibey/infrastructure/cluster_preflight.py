@@ -20,9 +20,11 @@ from urllib.parse import urlsplit
 import asyncpg
 
 from vibey.domain.engine import EngineDescriptor, EngineId
+from vibey.infrastructure.db.connector import ASYNCPG_CONNECTOR
 from vibey.infrastructure.db.interfaces import (
     LedgerGuardInspectorInterface,
     LocalAuthProbeInterface,
+    PostgresConnectorInterface,
 )
 from vibey.infrastructure.db.ledger_guard import LedgerGuardInspector
 from vibey.infrastructure.db.local_auth import AuthVerdict, LocalAuthProbe
@@ -255,9 +257,11 @@ class EngineAuthCheck:
         )
 
 
-async def check_database(dsn: str) -> tuple[ClusterCheck, asyncpg.Connection | None]:
+async def check_database(
+    dsn: str, *, connector: PostgresConnectorInterface = ASYNCPG_CONNECTOR
+) -> tuple[ClusterCheck, asyncpg.Connection | None]:
     try:
-        conn: asyncpg.Connection = await asyncpg.connect(dsn)
+        conn: asyncpg.Connection = await connector.connect(dsn)
     except (OSError, asyncpg.PostgresError) as exc:
         return ClusterCheck("database", False, f"cannot connect: {exc}"), None
     try:
@@ -341,8 +345,10 @@ class ClusterPreflight:
         *,
         engine_auth: EngineAuthCheckInterface,
         database_security: DatabaseSecurityChecksInterface | None = None,
+        connector: PostgresConnectorInterface = ASYNCPG_CONNECTOR,
     ) -> None:
         self._engine_auth = engine_auth
+        self._connector = connector
         self._database_security = (
             database_security if database_security is not None else DatabaseSecurityChecks()
         )
@@ -362,7 +368,7 @@ class ClusterPreflight:
             check_workspace_writable(workspace),
             self._engine_auth.check(environ),
         ]
-        db_check, conn = await check_database(dsn)
+        db_check, conn = await check_database(dsn, connector=self._connector)
         checks.append(db_check)
         if conn is not None:
             try:

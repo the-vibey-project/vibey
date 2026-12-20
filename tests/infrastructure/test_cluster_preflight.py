@@ -1,9 +1,11 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """Cluster preflight checks.
 
-The database arms run against real Postgres, never a mock: a check whose
-whole job is to notice a misconfigured connection is worthless if the
-connection is faked.
+The database arms run in two tiers. The default tier gives the checks an in-memory
+probe server through the declared `PostgresConnectorInterface` seam, which answers the
+few statements the preflight asks and refuses any other. The `integration` tier keeps one
+real-database test of each kind (connect, migrations after a bootstrap, the whole sweep),
+because a check whose job is to notice a misconfigured connection is only proven by one.
 """
 
 import os
@@ -13,6 +15,7 @@ import asyncpg
 import pytest
 
 from tests.db_roles import TestDatabaseRoles
+from tests.fakes.postgres_probe import InMemoryPostgresServer
 from vibey.bootstrap import build_app, migrations_dir
 from vibey.domain.engine import EngineId
 from vibey.infrastructure.cluster_preflight import (
@@ -27,9 +30,8 @@ from vibey.infrastructure.cluster_preflight import (
     check_not_root,
     check_workspace_writable,
 )
+from vibey.infrastructure.db.migrator import discover_migrations
 from vibey.infrastructure.interfaces import ClusterPreflightInterface, EngineAuthCheckInterface
-
-pytestmark = pytest.mark.integration
 
 
 def _test_dsn() -> str:
@@ -39,8 +41,7 @@ def _test_dsn() -> str:
     )
 
 
-# An unroutable port on loopback: refused immediately rather than hanging.
-_DEAD_DSN = "postgresql://nobody@127.0.0.1:1/nothing"
+_PROBE_DSN = "postgresql://probe@db.ns.svc.cluster.local:5432/vibey"
 
 
 def _every_binary(binary: str) -> str:
@@ -266,6 +267,7 @@ def test_the_classes_satisfy_their_declared_interfaces() -> None:
     assert isinstance(ClusterPreflight(engine_auth=engine_auth), ClusterPreflightInterface)
 
 
+@pytest.mark.integration
 async def test_database_check_connects_and_hands_back_the_connection() -> None:
     check, conn = await check_database(_test_dsn())
     assert check.ok
@@ -273,82 +275,48 @@ async def test_database_check_connects_and_hands_back_the_connection() -> None:
     await conn.close()
 
 
+async def test_database_check_connects_to_the_probe_and_hands_back_the_connection() -> None:
+    server = InMemoryPostgresServer()
+    check, conn = await check_database(_PROBE_DSN, connector=server.connector())
+    assert check.ok and "PostgreSQL 17" in check.detail
+    assert server.dsns == [_PROBE_DSN]
+    assert conn is server.connections[0] and not server.connections[0].closed
+
+
 async def test_database_check_reports_an_unreachable_host() -> None:
-    check, conn = await check_database(_DEAD_DSN)
+    server = InMemoryPostgresServer(reachable=False)
+    check, conn = await check_database(_PROBE_DSN, connector=server.connector())
     assert not check.ok
     assert conn is None
-    assert "cannot connect" in check.detail
+    assert "cannot connect: connection refused" in check.detail
 
 
-async def test_database_check_reports_an_unsupported_server(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    class OldServer:
-        async def fetchval(self, _query: str) -> str:
-            return "130023"
-
-        async def close(self) -> None:
-            pass
-
-    async def connect(_dsn: str) -> OldServer:
-        return OldServer()
-
-    monkeypatch.setattr("vibey.infrastructure.cluster_preflight.asyncpg.connect", connect)
-
-    check, conn = await check_database("postgresql://old/db")
-
+async def test_database_check_reports_an_unsupported_server() -> None:
+    server = InMemoryPostgresServer(server_version_num="130023")
+    check, conn = await check_database(_PROBE_DSN, connector=server.connector())
     assert not check.ok
     assert conn is not None
     assert "below" in check.detail
 
 
-async def test_database_check_reports_an_unreadable_server_version(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    class UnreadableServer:
-        async def fetchval(self, _query: str) -> str:
-            return "unknown"
-
-        async def close(self) -> None:
-            pass
-
-    async def connect(_dsn: str) -> UnreadableServer:
-        return UnreadableServer()
-
-    monkeypatch.setattr("vibey.infrastructure.cluster_preflight.asyncpg.connect", connect)
-
-    check, conn = await check_database("postgresql://unknown/db")
-
+async def test_database_check_reports_an_unreadable_server_version() -> None:
+    server = InMemoryPostgresServer(server_version_num="unknown")
+    check, conn = await check_database(_PROBE_DSN, connector=server.connector())
     assert not check.ok
     assert conn is not None
     assert "unreadable" in check.detail
 
 
-async def test_database_check_closes_when_version_query_fails(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    class BrokenServer:
-        async def fetchval(self, _query: str) -> str:
-            raise asyncpg.PostgresError("version query failed")
-
-        async def close(self) -> None:
-            self.closed = True
-
-    broken = BrokenServer()
-
-    async def connect(_dsn: str) -> BrokenServer:
-        return broken
-
-    monkeypatch.setattr("vibey.infrastructure.cluster_preflight.asyncpg.connect", connect)
-
-    check, conn = await check_database("postgresql://broken/db")
-
+async def test_database_check_closes_when_version_query_fails() -> None:
+    server = InMemoryPostgresServer(version_error=asyncpg.PostgresError("version query failed"))
+    check, conn = await check_database(_PROBE_DSN, connector=server.connector())
     assert not check.ok
     assert conn is None
     assert "version check failed" in check.detail
-    assert broken.closed is True
+    assert server.connections[0].closed is True
 
 
+@pytest.mark.integration
 async def test_migrations_report_applied_versions_after_bootstrap() -> None:
     # Explicit url: build_app() otherwise reads VIBEY_PG_URL, which this
     # module does not set, and the fallback silently targets a database
@@ -365,6 +333,15 @@ async def test_migrations_report_applied_versions_after_bootstrap() -> None:
     assert "applied" in check.detail
 
 
+async def test_migrations_report_applied_versions_on_the_probe_server() -> None:
+    versions = {m.version for m in discover_migrations(migrations_dir())}
+    conn = await InMemoryPostgresServer(applied=versions).connector().connect(_PROBE_DSN)
+    check = await check_migrations(conn, migrations_dir())
+    assert check.ok, check.detail
+    assert check.detail == f"{len(versions)} applied"
+
+
+@pytest.mark.integration
 async def test_migrations_flag_a_version_the_database_has_not_seen(tmp_path: Path) -> None:
     """An image newer than its database is a real deployment state: the
     worker applies migrations at startup, so a pending one means startup
@@ -388,39 +365,34 @@ async def test_migrations_flag_a_version_the_database_has_not_seen(tmp_path: Pat
     assert "9999_from_a_newer_image" in check.detail
 
 
+async def test_migrations_flag_a_version_the_probe_server_has_not_seen(tmp_path: Path) -> None:
+    versions = {m.version for m in discover_migrations(migrations_dir())}
+    for sql in sorted(migrations_dir().glob("*.sql")):
+        (tmp_path / sql.name).write_text(sql.read_text())
+    (tmp_path / "9999_from_a_newer_image.sql").write_text("SELECT 1;")
+    conn = await InMemoryPostgresServer(applied=versions).connector().connect(_PROBE_DSN)
+    check = await check_migrations(conn, tmp_path)
+    assert not check.ok
+    assert check.detail == "pending: 9999_from_a_newer_image"
+
+
 async def test_migrations_without_any_files_is_a_failure(tmp_path: Path) -> None:
-    conn = await asyncpg.connect(_test_dsn())
-    try:
-        check = await check_migrations(conn, tmp_path)
-    finally:
-        await conn.close()
+    conn = await InMemoryPostgresServer().connector().connect(_PROBE_DSN)
+    check = await check_migrations(conn, tmp_path)
     assert not check.ok
     assert "no migrations found" in check.detail
 
 
 async def test_migrations_on_a_database_with_no_schema_migration_table() -> None:
-    """The state a database is in before anything has ever migrated it.
-
-    Staged inside a transaction that is always rolled back: this suite runs
-    under xdist against a per-worker database, and dropping the table for
-    real would leave every test scheduled after this one on the same worker
-    looking at a half-migrated schema.
-    """
-    conn = await asyncpg.connect(_test_dsn())
-    try:
-        tx = conn.transaction()
-        await tx.start()
-        try:
-            await conn.execute("DROP TABLE IF EXISTS schema_migration")
-            check = await check_migrations(conn, migrations_dir())
-        finally:
-            await tx.rollback()
-    finally:
-        await conn.close()
+    """The state a database is in before anything has ever migrated it."""
+    missing = asyncpg.UndefinedTableError('relation "schema_migration" does not exist')
+    conn = await InMemoryPostgresServer(migrations_error=missing).connector().connect(_PROBE_DSN)
+    check = await check_migrations(conn, migrations_dir())
     assert not check.ok
     assert "unreadable" in check.detail
 
 
+@pytest.mark.integration
 async def test_full_preflight_against_a_live_database(tmp_path: Path) -> None:
     # Explicit url: build_app() otherwise reads VIBEY_PG_URL, which this
     # module does not set, and the fallback silently targets a database
@@ -478,9 +450,12 @@ async def test_preflight_skips_the_migration_check_when_the_database_is_unreacha
 ) -> None:
     """No connection means no migration verdict -- reporting one anyway
     would be inventing a fact about a database nobody reached."""
-    preflight = ClusterPreflight(engine_auth=EngineAuthCheck(which=_no_binary))
+    server = InMemoryPostgresServer(reachable=False)
+    preflight = ClusterPreflight(
+        engine_auth=EngineAuthCheck(which=_no_binary), connector=server.connector()
+    )
     checks = await preflight.run(
-        dsn=_DEAD_DSN,
+        dsn=_PROBE_DSN,
         workspace=tmp_path,
         migrations_dir=migrations_dir(),
         environ={},
@@ -488,6 +463,46 @@ async def test_preflight_skips_the_migration_check_when_the_database_is_unreacha
     )
     assert not all_ok(checks)
     assert "migrations" not in {c.name for c in checks}
+
+
+class _PassingDatabaseSecurity:
+    """The ledger-guard and local-auth checks read pg_catalog; the probe server does not
+    answer those, so the sweep is given a double that reports both as passing."""
+
+    async def run(self, conn: object, dsn: str) -> tuple[ClusterCheck, ...]:
+        return (
+            ClusterCheck("ledger-guard", True, "in force"),
+            ClusterCheck("local-auth", True, "ok"),
+        )
+
+
+async def test_full_preflight_against_the_probe_server(tmp_path: Path) -> None:
+    versions = {m.version for m in discover_migrations(migrations_dir())}
+    server = InMemoryPostgresServer(applied=versions)
+    preflight = ClusterPreflight(
+        engine_auth=EngineAuthCheck(which=_every_binary),
+        database_security=_PassingDatabaseSecurity(),
+        connector=server.connector(),
+    )
+    checks = await preflight.run(
+        dsn=_PROBE_DSN,
+        workspace=tmp_path,
+        migrations_dir=migrations_dir(),
+        environ={},
+        uid=10001,
+    )
+    assert all_ok(checks), [c for c in checks if not c.ok]
+    assert [c.name for c in checks] == [
+        "dsn-host",
+        "non-root",
+        "workspace-writable",
+        "engine-auth",
+        "database",
+        "migrations",
+        "ledger-guard",
+        "local-auth",
+    ]
+    assert server.connections[0].closed is True
 
 
 def test_all_ok_is_false_when_any_check_failed() -> None:
