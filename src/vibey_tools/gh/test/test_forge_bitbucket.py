@@ -297,6 +297,7 @@ def test_branch_protection_is_a_pair_of_rewrite_restrictions():
             lambda f: f.create_release("v1", target="a", title="One", generate_notes=True)[1],
             "creating a release",
         ),
+        (lambda f: f.secret_names()[1], "listing secrets"),
         (lambda f: f.tag_target("v1")[1], "reading a tag"),
         (lambda f: f.create_tag("v1", "abc")[1], "creating a tag"),
         (lambda f: f.release_by_tag("v1")[1], "reading a release"),
@@ -321,6 +322,7 @@ def test_unsupported_verbs_return_no_value():
     assert forge.create_release("v1", target="a", title="One", generate_notes=False)[0] is None
     assert forge.tag_target("v1")[0] is None and forge.release_by_tag("v1")[0] is None
     assert forge.create_tag("v1", "abc")[0] is False
+    assert forge.secret_names()[0] == frozenset()
     assert forge.list_artifacts("label")[0] == []
     assert forge.merge_change_request(7, method="squash", bypass_rules=True)[0] is False
 

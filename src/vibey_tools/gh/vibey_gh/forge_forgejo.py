@@ -168,6 +168,15 @@ class ForgejoForge(ForgeAdapterInterface):
         facts = ForgejoFacts()
         return tuple(facts.check_result(status, head_sha) for status in statuses), ""
 
+    def secret_names(self) -> tuple[frozenset[str], str]:
+        items, problem = self._pages(f"repos/{self._repository()}/actions/secrets")
+        if problem:
+            return frozenset(), problem
+        return (
+            frozenset(str(item["name"]) for item in items if isinstance(item.get("name"), str)),
+            "",
+        )
+
     def tag_target(self, tag: str) -> tuple[str | None, str]:
         wanted = f"refs/tags/{tag}"
         raw, problem = self.transport.survey(
