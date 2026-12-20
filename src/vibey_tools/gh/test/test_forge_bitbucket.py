@@ -303,3 +303,13 @@ def test_bitbucket_reads_a_pull_requests_text_and_refuses_what_it_cannot_read():
     assert bodies == () and "Bitbucket" in problem and "comments" in problem
     paths, problem = forge.changed_paths(7)
     assert paths is None and "Bitbucket" in problem and "changed paths" in problem
+
+
+def test_bitbucket_refuses_the_filtered_listings_it_cannot_read():
+    forge = _forge(ScriptedTransport())
+    numbers, problem = forge.open_change_request_numbers(base="main")
+    assert numbers == () and "Bitbucket" in problem and "listing" in problem
+    between, problem = forge.open_change_request_between(base="main", head="dev")
+    assert between is None and "Bitbucket" in problem
+    labelled, problem = forge.labelled_open_change_request_numbers(label="L")
+    assert labelled == () and "Bitbucket" in problem

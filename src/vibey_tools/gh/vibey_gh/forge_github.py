@@ -472,3 +472,58 @@ class GitHubForge(ForgeAdapterInterface):
             unreadable = "`gh api` returned a file listing that could not be read"
             return None, f"{unreadable}: {error}"
         return (paths, listed), ""
+
+    def open_change_request_numbers(self, *, base: str) -> tuple[tuple[int, ...], str]:
+        args = self._scoped(
+            ["pr", "list"],
+            ["--base", base, "--state", "open", "--json", "number", "--jq", "sort_by(.number)"],
+        )
+        value, problem = self._read(args)
+        return self._listed_numbers(value, problem)
+
+    def open_change_request_between(self, *, base: str, head: str) -> tuple[int | None, str]:
+        run, problem = self._run(
+            self._scoped(
+                ["pr", "list"],
+                [
+                    "--base",
+                    base,
+                    "--head",
+                    head,
+                    "--state",
+                    "open",
+                    "--json",
+                    "number",
+                    "--jq",
+                    '.[0].number // ""',
+                ],
+            )
+        )
+        if run is None:
+            return None, problem
+        if run.returncode != 0:
+            return None, self._failed(run, "gh pr list")
+        out = (run.stdout or "").strip()
+        return (int(out), "") if out.isdigit() else (None, "")
+
+    def labelled_open_change_request_numbers(self, *, label: str) -> tuple[tuple[int, ...], str]:
+        args = self._scoped(
+            ["pr", "list"], ["--state", "open", "--label", label, "--json", "number"]
+        )
+        value, problem = self._read(args)
+        return self._listed_numbers(value, problem)
+
+    @staticmethod
+    def _listed_numbers(value: Any, problem: str) -> tuple[tuple[int, ...], str]:
+        if problem:
+            return (), problem
+        if value is None:
+            return (), ""
+        if not isinstance(value, list):
+            return (), "`gh pr list` returned JSON that is not a list"
+        numbers = tuple(
+            item["number"]
+            for item in value
+            if isinstance(item, dict) and isinstance(item.get("number"), int)
+        )
+        return numbers, ""
