@@ -79,3 +79,9 @@ class ForgejoFactsInterface(Protocol):
     def review_comment(self, raw: dict[str, Any]) -> dict[str, Any]:
         """The facts for `REVIEW_COMMENT_KEYS`."""
         ...
+
+    def thread_page(
+        self, numbers: tuple[int, ...], comments: list[dict[str, Any]]
+    ) -> dict[str, Any]:
+        """The review threads of the first of `numbers`, as one GraphQL envelope page."""
+        ...

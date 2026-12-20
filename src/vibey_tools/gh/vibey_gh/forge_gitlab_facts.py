@@ -163,3 +163,43 @@ class GitLabFacts(GitLabFactsInterface):
             "diff_hunk": "",
             "pull_request_url": pull_request_url,
         }
+
+    def thread_page(
+        self, numbers: tuple[int, ...], discussions: list[dict[str, Any]]
+    ) -> dict[str, Any]:
+        threads = []
+        for discussion in discussions:
+            notes = discussion.get("notes") or []
+            resolvable = [note for note in notes if note.get("resolvable")]
+            if not resolvable:
+                continue
+            first = notes[0]
+            position = first.get("position") or {}
+            author = first.get("author") or {}
+            node = {
+                "path": str(position.get("new_path") or position.get("old_path") or ""),
+                "line": position.get("new_line"),
+                "originalLine": position.get("old_line"),
+                "body": str(first.get("body") or ""),
+                "author": {"login": str(author.get("username") or "")},
+            }
+            resolved = all(note.get("resolved") for note in resolvable)
+            threads.append({"isResolved": resolved, "comments": {"nodes": [node]}})
+        return self._thread_envelope(numbers, threads)
+
+    @staticmethod
+    def _thread_envelope(numbers: tuple[int, ...], threads: list[dict[str, Any]]) -> dict[str, Any]:
+        """GitHub's GraphQL envelope: one page, the first number holding every thread and a
+        second number (a sibling on the same head) holding none."""
+        nodes: list[dict[str, Any]] = []
+        for index, number in enumerate(numbers[:2]):
+            nodes.append(
+                {
+                    "number": number,
+                    "reviewThreads": {
+                        "pageInfo": {"hasNextPage": False, "endCursor": None},
+                        "nodes": threads if index == 0 else [],
+                    },
+                }
+            )
+        return {"data": {"repository": {"pullRequests": {"nodes": nodes}}}}

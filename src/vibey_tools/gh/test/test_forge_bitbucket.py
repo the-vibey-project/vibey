@@ -386,3 +386,8 @@ def test_bitbucket_does_not_read_issues():
 def test_bitbucket_does_not_read_a_review_comment():
     value, problem = _forge(ScriptedTransport()).review_comment(7, "31")
     assert value is None and "review comment" in problem
+
+
+def test_bitbucket_does_not_page_review_threads():
+    value, problem = _forge(ScriptedTransport()).review_thread_page("feat/thing", "")
+    assert value == {} and "review threads" in problem

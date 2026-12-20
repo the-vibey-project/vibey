@@ -362,6 +362,9 @@ class BitbucketForge(ForgeAdapterInterface):
     def review_comment(self, number: int, comment_id: str) -> tuple[dict[str, Any] | None, str]:
         return None, self._unsupported("a review comment", _NO_ISSUE_READS)
 
+    def review_thread_page(self, head_ref: str, cursor: str) -> tuple[dict[str, Any], str]:
+        return {}, self._unsupported("review threads", _NO_ISSUE_READS)
+
     def comment_on_issue(self, number: int, body: str) -> tuple[bool, str]:
         return False, self._unsupported("commenting on an issue", _NO_ISSUES)
 

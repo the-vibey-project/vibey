@@ -601,3 +601,22 @@ class GitLabForge(ForgeAdapterInterface):
             return None, f"GitLab answered {path} with something other than an object"
         url = f"https://{self.host}/{self.repository}/-/merge_requests/{number}"
         return GitLabFacts().review_comment(note, url), ""
+
+    def review_thread_page(self, head_ref: str, cursor: str) -> tuple[dict[str, Any], str]:
+        # GitLab answers every discussion at once, so `cursor` is ignored.
+        project = self._project()
+        branch = quote(head_ref, safe="")
+        requests, problem = self._pages(
+            f"projects/{project}/merge_requests?state=opened&source_branch={branch}"
+        )
+        if problem:
+            return {}, problem
+        numbers = tuple(sorted(int(request["iid"]) for request in requests))[:2]
+        if not numbers:
+            return GitLabFacts().thread_page((), []), ""
+        discussions, problem = self._pages(
+            f"projects/{project}/merge_requests/{numbers[0]}/discussions"
+        )
+        if problem:
+            return {}, problem
+        return GitLabFacts().thread_page(numbers, discussions), ""
