@@ -1,0 +1,1 @@
+Adds `vibey.domain.ollama_variant`: the pure rule that picks the Arch Ollama package from the GPUs found (`ollama-cuda`, `ollama-rocm`, `ollama-vulkan`, else the CPU `ollama`), with a validated override and a one-line reason for the installer's report (#615).
