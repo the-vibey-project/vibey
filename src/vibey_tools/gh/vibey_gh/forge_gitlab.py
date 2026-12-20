@@ -7,6 +7,8 @@ Implements `vibey_gh.interfaces.forge_adapter_interface` on the `GitLabTransport
 from __future__ import annotations
 
 import json
+import time
+from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from typing import Any
 from urllib.parse import quote
@@ -35,6 +37,7 @@ class GitLabForge(ForgeAdapterInterface):
     page_size: int = 100
     max_pages: int = 100
     host: str = "gitlab.com"
+    sleep: Callable[[float], None] = field(default=time.sleep, repr=False, compare=False)
 
     def for_repository(self, repository: str) -> GitLabForge:
         return replace(self, repository=repository)
@@ -438,3 +441,27 @@ class GitLabForge(ForgeAdapterInterface):
             facts.branch_request(row) for row in rows if isinstance(row.get("iid"), int)
         )
         return requests, ""
+
+    def wait_for_checks(
+        self, number: int, *, interval_seconds: int, timeout_seconds: int
+    ) -> tuple[bool, str]:
+        if interval_seconds < 1:
+            return False, f"checks cannot be polled every {interval_seconds} seconds"
+        rounds = max(1, timeout_seconds // interval_seconds)
+        for round_number in range(rounds):
+            if round_number:
+                self.sleep(interval_seconds)
+            request, problem = self.transport.survey(
+                [f"projects/{self._project()}/merge_requests/{number}"], cwd=self.root
+            )
+            if problem:
+                return False, problem
+            pipeline = request.get("head_pipeline") if isinstance(request, dict) else None
+            if not isinstance(pipeline, dict):
+                return False, "no pipeline ran on the merge request's head"
+            status = pipeline.get("status")
+            if status == "success":
+                return True, ""
+            if status in {"failed", "canceled", "skipped"}:
+                return False, f"the head pipeline ended {status}"
+        return False, f"checks did not settle within {timeout_seconds} seconds"
