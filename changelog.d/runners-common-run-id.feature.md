@@ -1,0 +1,1 @@
+`vibey_runners.common.domain.RunId`, the run-id validator every session runner copies, now lives in `vibey-runners-common` with its interface, and the tenant's suite and CI coverage floor include the new `domain` package (#752).
