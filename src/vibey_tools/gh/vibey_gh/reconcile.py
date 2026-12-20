@@ -33,8 +33,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from vibey_gh import github_state
 from vibey_gh.config import GhConfig
+from vibey_gh.forge_selector import ForgeSelector
+from vibey_gh.interfaces.forge_adapter_interface import ForgeAdapterInterface
 
 REBASE = "rebase"
 UPDATE = "update"
@@ -235,51 +236,48 @@ def merge_forward(cfg: GhConfig, branch: str) -> tuple[bool, str]:
         shutil.rmtree(work, ignore_errors=True)
 
 
-def update_branch(cfg: GhConfig, number: int) -> tuple[bool, str]:
-    """Merge the base forward using GitHub's own update-branch endpoint.
+# Module-level (ADR-0016): realign.py and cli.py call this module's functions by name;
+# the module converges on a class in its own lane.
+def update_branch(
+    cfg: GhConfig, number: int, *, forge: ForgeAdapterInterface | None = None
+) -> tuple[bool, str]:
+    """Merge the base forward using the forge's own update-branch operation.
 
     This is the "Update branch" button. It merges rather than rewrites and needs no local
     checkout, which is what makes it safe for a branch this automation does not own.
     Forks stay excluded anyway: `decide` refuses them before reaching here.
     """
-    run = subprocess.run(
-        [
-            "gh",
-            "api",
-            f"repos/{github_state.repository()}/pulls/{number}/update-branch",
-            "--method",
-            "PUT",
-        ],
-        cwd=cfg.root,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    if run.returncode == 0:
-        return True, "GitHub merged the base forward"
-    return False, (run.stderr or "").strip().splitlines()[-1] if run.stderr else "refused"
+    forge = ForgeSelector().resolve(forge, cfg)
+    name, problem = forge.repository_name()
+    if problem:
+        return False, problem
+    bound = forge.for_repository(name)
+    ok, problem = bound.update_change_request_branch(number)
+    if ok:
+        return True, "the forge merged the base forward"
+    return False, problem
 
 
-def open_pull_requests(cfg: GhConfig) -> list[BranchFacts]:
-    payload = github_state.gh_json(
-        "pr",
-        "list",
-        "--repo",
-        github_state.repository(),
-        "--state",
-        "open",
-        "--limit",
-        "100",
-        "--json",
-        "number,headRefName,isCrossRepository",
-    )
+# Module-level (ADR-0016): realign.py and cli.py call this module's functions by name;
+# the module converges on a class in its own lane.
+def open_pull_requests(
+    cfg: GhConfig, *, forge: ForgeAdapterInterface | None = None
+) -> list[BranchFacts]:
+    forge = ForgeSelector().resolve(forge, cfg)
+    name, problem = forge.repository_name()
+    if problem:
+        raise RuntimeError(problem)
+    bound = forge.for_repository(name)
+    requests, problem = bound.open_change_request_branches(limit=100)
+    if problem:
+        raise RuntimeError(problem)
     facts = []
-    for item in payload or []:
-        branch = str(item.get("headRefName") or "")
-        fork = bool(item.get("isCrossRepository"))
+    for request in requests:
+        branch = request.head_ref
+        fork = request.cross_repository
         facts.append(
             BranchFacts(
-                number=int(item["number"]),
+                number=request.number,
                 branch=branch,
                 fork=fork,
                 unique_commits=0 if not fork and not _unsafe(branch) else 1,
@@ -336,8 +334,16 @@ def rebase_branch(cfg: GhConfig, branch: str) -> tuple[bool, str]:
     return True, f"rebased {before[:7]} onto the new tip as {after[:7]}"
 
 
-def close_pull_request(cfg: GhConfig, decision: Decision) -> None:
-    repository = github_state.repository()
+# Module-level (ADR-0016): realign.py and cli.py call this module's functions by name;
+# the module converges on a class in its own lane.
+def close_pull_request(
+    cfg: GhConfig, decision: Decision, *, forge: ForgeAdapterInterface | None = None
+) -> None:
+    forge = ForgeSelector().resolve(forge, cfg)
+    name, problem = forge.repository_name()
+    if problem:
+        raise RuntimeError(problem)
+    bound = forge.for_repository(name)
     body = (
         "Closing automatically: every commit on this branch is already on "
         f"`{cfg.integration_branch}` by patch identity.\n\n"
@@ -346,71 +352,64 @@ def close_pull_request(cfg: GhConfig, decision: Decision) -> None:
         "copies, so Git reported a conflict for work that had in fact already landed. "
         "Nothing here would be merged, and nothing is lost by closing it."
     )
-    subprocess.run(
-        ["gh", "pr", "comment", str(decision.number), "--repo", repository, "--body", body],
-        cwd=cfg.root,
-        capture_output=True,
-        check=False,
-    )
-    subprocess.run(
-        ["gh", "pr", "close", str(decision.number), "--repo", repository],
-        cwd=cfg.root,
-        capture_output=True,
-        check=False,
-    )
+    bound.comment_on_change_request(decision.number, body)
+    bound.close_change_request(decision.number)
 
 
-def notify(cfg: GhConfig, decision: Decision) -> None:
+# Module-level (ADR-0016): realign.py and cli.py call this module's functions by name;
+# the module converges on a class in its own lane.
+def notify(
+    cfg: GhConfig, decision: Decision, *, forge: ForgeAdapterInterface | None = None
+) -> None:
     """Tell a contributor why their branch suddenly conflicts, without touching it."""
-    subprocess.run(
-        [
-            "gh",
-            "pr",
-            "comment",
-            str(decision.number),
-            "--repo",
-            github_state.repository(),
-            "--body",
-            (
-                f"`{cfg.integration_branch}` was realigned onto `{cfg.release_branch}`, "
-                "which replaced its commits with rewritten copies. If this branch now "
-                "reports a conflict covering changes it did not make, rebase it onto the "
-                "new tip:\n\n```bash\ngit fetch origin\n"
-                f"git rebase origin/{cfg.integration_branch}\n```\n\n"
-                "Automation left the branch untouched because it carries your own work."
-            ),
-        ],
-        cwd=cfg.root,
-        capture_output=True,
-        check=False,
+    forge = ForgeSelector().resolve(forge, cfg)
+    name, problem = forge.repository_name()
+    if problem:
+        raise RuntimeError(problem)
+    bound = forge.for_repository(name)
+    text = (
+        f"`{cfg.integration_branch}` was realigned onto `{cfg.release_branch}`, "
+        "which replaced its commits with rewritten copies. If this branch now "
+        "reports a conflict covering changes it did not make, rebase it onto the "
+        "new tip:\n\n```bash\ngit fetch origin\n"
+        f"git rebase origin/{cfg.integration_branch}\n```\n\n"
+        "Automation left the branch untouched because it carries your own work."
     )
+    bound.comment_on_change_request(decision.number, text)
 
 
-def delete_branch(cfg: GhConfig, branch: str, *, fork: bool = False) -> bool:
+# Module-level (ADR-0016): realign.py and cli.py call this module's functions by name;
+# the module converges on a class in its own lane.
+def delete_branch(
+    cfg: GhConfig,
+    branch: str,
+    *,
+    fork: bool = False,
+    forge: ForgeAdapterInterface | None = None,
+) -> bool:
     """Delete one topic branch. Refuses every permanent, fork, or unsafe ref by name."""
     if not deletable(branch, cfg, fork=fork):
         raise ValueError(f"refusing to delete protected or unsafe branch {branch!r}")
-    run = subprocess.run(
-        [
-            "gh",
-            "api",
-            f"repos/{github_state.repository()}/git/refs/heads/{branch}",
-            "--method",
-            "DELETE",
-        ],
-        cwd=cfg.root,
-        capture_output=True,
-        check=False,
-    )
-    return run.returncode == 0
+    forge = ForgeSelector().resolve(forge, cfg)
+    name, problem = forge.repository_name()
+    if problem:
+        raise RuntimeError(problem)
+    bound = forge.for_repository(name)
+    ok, _ = bound.delete_branch(branch)
+    return ok
 
 
-def reconcile(cfg: GhConfig, *, dry_run: bool = False) -> list[dict[str, Any]]:
+# Module-level (ADR-0016): realign.py and cli.py call this module's functions by name;
+# the module converges on a class in its own lane.
+def reconcile(
+    cfg: GhConfig, *, dry_run: bool = False, forge: ForgeAdapterInterface | None = None
+) -> list[dict[str, Any]]:
     """Decide and, unless `dry_run`, apply an action for every open pull request."""
     outcomes: list[dict[str, Any]] = []
     if not cfg.realign.reconcile_branches:
         return outcomes
-    for raw in open_pull_requests(cfg):
+    forge = ForgeSelector().resolve(forge, cfg)
+    for raw in open_pull_requests(cfg, forge=forge):
         decision = decide(measure(cfg, raw), cfg)
         outcome: dict[str, Any] = {
             "pr": decision.number,
@@ -425,21 +424,22 @@ def reconcile(cfg: GhConfig, *, dry_run: bool = False) -> list[dict[str, Any]]:
                 outcome["applied"] = changed
                 outcome["detail"] = detail
             elif decision.action == CLOSE:
-                close_pull_request(cfg, decision)
+                close_pull_request(cfg, decision, forge=forge)
                 outcome["applied"] = True
                 if decision.delete_branch:
-                    outcome["deleted"] = delete_branch(cfg, decision.branch)
+                    outcome["deleted"] = delete_branch(cfg, decision.branch, forge=forge)
             elif decision.action == UPDATE:
-                applied, detail = update_branch(cfg, decision.number)
+                applied, detail = update_branch(cfg, decision.number, forge=forge)
                 if not applied and not decision.fork:
-                    # GitHub refuses a branch it calls conflicting, and computes that
-                    # without this repository's merge drivers. The same merge often
-                    # succeeds here, so try it rather than leaving the branch stuck.
+                    # The forge refuses a branch it calls conflicting (or cannot update one
+                    # server-side at all), and decides that without this repository's merge
+                    # drivers. The same merge often succeeds here, so try it rather than
+                    # leaving the branch stuck.
                     applied, detail = merge_forward(cfg, decision.branch)
                 outcome["applied"] = applied
                 outcome["detail"] = detail
             elif decision.notify:
-                notify(cfg, decision)
+                notify(cfg, decision, forge=forge)
                 outcome["notified"] = True
         outcomes.append(outcome)
     return outcomes

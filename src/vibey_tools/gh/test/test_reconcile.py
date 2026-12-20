@@ -9,13 +9,17 @@ matter how inconvenient its conflict is.
 
 from __future__ import annotations
 
+import json
 import subprocess
 from pathlib import Path
 
 import pytest
+from forge_doubles import RecordingForge
 
 from vibey_gh import reconcile as rc
 from vibey_gh.config import BranchSyncConfig, GhConfig, RealignConfig
+from vibey_gh.forge import ChangeRequest
+from vibey_gh.forge_github import GitHubForge
 
 
 def cfg(tmp_path: Path, **realign) -> GhConfig:
@@ -309,20 +313,21 @@ def test_behind_is_ancestry_of_the_integration_tip(tmp_path, monkeypatch):
     assert rc.is_behind(config, "topic") is True
 
 
-def test_update_branch_uses_githubs_own_endpoint_and_reports_refusals(tmp_path, monkeypatch):
+def test_update_branch_uses_githubs_own_endpoint_and_reports_refusals(
+    tmp_path, monkeypatch, fake_gh
+):
     monkeypatch.setenv("GH_REPO", "o/r")
-    calls = []
-    monkeypatch.setattr(subprocess, "run", lambda args, **k: calls.append(args) or completed())
-    applied, detail = rc.update_branch(cfg(tmp_path), 12)
+    forge = GitHubForge(root=tmp_path)
+    update = "api repos/o/r/pulls/12/update-branch --method PUT"
+    fake_gh.script({update: {}})
+    applied, detail = rc.update_branch(cfg(tmp_path), 12, forge=forge)
     assert applied and "merged the base forward" in detail
-    assert "repos/o/r/pulls/12/update-branch" in calls[0]
-    assert "PUT" in calls[0]
+    expected = [{"argv": update.split(), "cwd": str(tmp_path.resolve()), "stdin": None}]
+    assert fake_gh.invocations() == expected
 
     # A refusal must say why: "not applied, no detail" is how two branches sat stuck.
-    monkeypatch.setattr(
-        subprocess, "run", lambda args, **k: completed(1, err="gh: merge conflict (HTTP 422)")
-    )
-    applied, detail = rc.update_branch(cfg(tmp_path), 12)
+    fake_gh.script({update: {"err": "gh: merge conflict (HTTP 422)\n", "code": 1}})
+    applied, detail = rc.update_branch(cfg(tmp_path), 12, forge=forge)
     assert not applied and "422" in detail
 
 
@@ -426,49 +431,59 @@ def test_merging_forward_refuses_a_protected_or_unsafe_branch(tmp_path, branch):
 # ------------------------------------------------------------------- gh adapters
 
 
-def test_open_pull_requests_reads_branch_ownership(monkeypatch, tmp_path):
+def test_open_pull_requests_reads_branch_ownership(monkeypatch, tmp_path, fake_gh):
     monkeypatch.setenv("GH_REPO", "o/r")
-    monkeypatch.setattr(
-        rc.github_state,
-        "gh_json",
-        lambda *a: [
-            {"number": 1, "headRefName": "vibey-gh/issue/1", "isCrossRepository": False},
-            {"number": 2, "headRefName": "theirs", "isCrossRepository": True},
-        ],
-    )
-    listed = rc.open_pull_requests(cfg(tmp_path))
+    forge = GitHubForge(root=tmp_path)
+    fields = "number,headRefName,isCrossRepository"
+    listing = f"pr list --repo o/r --state open --limit 100 --json {fields}"
+    rows = [
+        {"number": 1, "headRefName": "vibey-gh/issue/1", "isCrossRepository": False},
+        {"number": 2, "headRefName": "theirs", "isCrossRepository": True},
+    ]
+    fake_gh.script({listing: {"out": json.dumps(rows)}})
+    listed = rc.open_pull_requests(cfg(tmp_path), forge=forge)
     assert [(f.number, f.fork) for f in listed] == [(1, False), (2, True)]
+    expected = [{"argv": listing.split(), "cwd": str(tmp_path.resolve()), "stdin": None}]
+    assert fake_gh.invocations() == expected
 
-    monkeypatch.setattr(rc.github_state, "gh_json", lambda *a: None)
-    assert rc.open_pull_requests(cfg(tmp_path)) == []
+    fake_gh.script({listing: {"out": "null"}})
+    assert rc.open_pull_requests(cfg(tmp_path), forge=forge) == []
 
 
-def test_closing_explains_itself_before_it_closes(monkeypatch, tmp_path):
+def test_closing_explains_itself_before_it_closes(monkeypatch, tmp_path, fake_gh):
     monkeypatch.setenv("GH_REPO", "o/r")
-    calls = []
-    monkeypatch.setattr(subprocess, "run", lambda args, **k: calls.append(args) or completed())
-    rc.close_pull_request(cfg(tmp_path), rc.Decision(3, "b", rc.CLOSE, "why"))
-    assert calls[0][:3] == ["gh", "pr", "comment"]
-    assert "already on" in calls[0][-1] and "nothing is lost" in calls[0][-1]
-    assert calls[1][:3] == ["gh", "pr", "close"]
+    # Neither call is scripted. `close_pull_request` ignores both results, as it always
+    # has, so the fake's refusal changes nothing, and the fake still records each argv.
+    decision = rc.Decision(3, "b", rc.CLOSE, "why")
+    rc.close_pull_request(cfg(tmp_path), decision, forge=GitHubForge(root=tmp_path))
+    comment, close = fake_gh.invocations()
+    assert comment["argv"][:6] == ["pr", "comment", "3", "--repo", "o/r", "--body"]
+    body = comment["argv"][6]
+    assert "already on" in body and "nothing is lost" in body
+    assert close["argv"] == ["pr", "close", "3", "--repo", "o/r"]
+    assert comment["cwd"] == close["cwd"] == str(tmp_path.resolve())
 
 
-def test_a_contributor_is_told_how_to_recover_their_own_branch(monkeypatch, tmp_path):
+def test_a_contributor_is_told_how_to_recover_their_own_branch(monkeypatch, tmp_path, fake_gh):
     monkeypatch.setenv("GH_REPO", "o/r")
-    calls = []
-    monkeypatch.setattr(subprocess, "run", lambda args, **k: calls.append(args) or completed())
-    rc.notify(cfg(tmp_path), rc.Decision(4, "feature/x", rc.LEAVE, "why", notify=True))
-    body = calls[0][-1]
+    decision = rc.Decision(4, "feature/x", rc.LEAVE, "why", notify=True)
+    rc.notify(cfg(tmp_path), decision, forge=GitHubForge(root=tmp_path))
+    (comment,) = fake_gh.invocations()
+    assert comment["argv"][:6] == ["pr", "comment", "4", "--repo", "o/r", "--body"]
+    body = comment["argv"][6]
     assert "git rebase origin/develop" in body
     assert "left the branch untouched" in body
 
 
-def test_delete_branch_reports_whether_github_accepted_it(monkeypatch, tmp_path):
+def test_delete_branch_reports_whether_github_accepted_it(monkeypatch, tmp_path, fake_gh):
     monkeypatch.setenv("GH_REPO", "o/r")
-    monkeypatch.setattr(subprocess, "run", lambda args, **k: completed())
-    assert rc.delete_branch(cfg(tmp_path), "vibey-gh/issue/1") is True
-    monkeypatch.setattr(subprocess, "run", lambda args, **k: completed(1))
-    assert rc.delete_branch(cfg(tmp_path), "vibey-gh/issue/1") is False
+    forge = GitHubForge(root=tmp_path)
+    delete = "api repos/o/r/git/refs/heads/vibey-gh/issue/1 --method DELETE"
+    fake_gh.script({delete: {}})
+    assert rc.delete_branch(cfg(tmp_path), "vibey-gh/issue/1", forge=forge) is True
+    assert fake_gh.calls() == [delete]
+    fake_gh.script({})
+    assert rc.delete_branch(cfg(tmp_path), "vibey-gh/issue/1", forge=forge) is False
 
 
 # ----------------------------------------------------------------- orchestration
@@ -476,17 +491,6 @@ def test_delete_branch_reports_whether_github_accepted_it(monkeypatch, tmp_path)
 
 def test_reconcile_applies_one_action_per_pull_request(monkeypatch, tmp_path):
     config = cfg(tmp_path)
-    monkeypatch.setattr(
-        rc,
-        "open_pull_requests",
-        lambda c: [
-            rc.BranchFacts(1, "vibey-gh/issue/dup"),
-            rc.BranchFacts(2, "vibey-gh/issue/work"),
-            rc.BranchFacts(3, "feature/theirs"),
-            rc.BranchFacts(4, "theirs", fork=True),
-            rc.BranchFacts(5, "vibey-gh/issue/current"),
-        ],
-    )
     counts = {
         "vibey-gh/issue/dup": 0,
         "vibey-gh/issue/work": 2,
@@ -496,18 +500,26 @@ def test_reconcile_applies_one_action_per_pull_request(monkeypatch, tmp_path):
     }
     monkeypatch.setattr(rc, "unique_commits", lambda c, b: counts[b])
     monkeypatch.setattr(rc, "is_behind", lambda c, b: b != "vibey-gh/issue/current")
-    monkeypatch.setattr(
-        rc, "update_branch", lambda c, n: (done.append(f"update #{n}") or True, "ok")
-    )
     done: list[str] = []
     monkeypatch.setattr(
         rc, "rebase_branch", lambda c, b: done.append(f"rebase {b}") or (True, "ok")
     )
-    monkeypatch.setattr(rc, "close_pull_request", lambda c, d: done.append(f"close {d.branch}"))
-    monkeypatch.setattr(rc, "delete_branch", lambda c, b: done.append(f"delete {b}") or True)
-    monkeypatch.setattr(rc, "notify", lambda c, d: done.append(f"notify {d.branch}"))
+    requests = (
+        ChangeRequest(1, "vibey-gh/issue/dup", "", ""),
+        ChangeRequest(2, "vibey-gh/issue/work", "", ""),
+        ChangeRequest(3, "feature/theirs", "", ""),
+        ChangeRequest(4, "theirs", "", "", cross_repository=True),
+        ChangeRequest(5, "vibey-gh/issue/current", "", ""),
+    )
+    forge = RecordingForge(
+        open_change_request_branches=(requests, ""),
+        update_change_request_branch=lambda n: (done.append(f"update #{n}") or True, ""),
+        comment_on_change_request=(True, ""),
+        close_change_request=lambda n: (done.append(f"close #{n}") or True, ""),
+        delete_branch=lambda b: (done.append(f"delete {b}") or True, ""),
+    )
 
-    outcomes = rc.reconcile(config)
+    outcomes = rc.reconcile(config, forge=forge)
     assert [o["action"] for o in outcomes] == [
         rc.CLOSE,
         rc.REBASE,
@@ -516,7 +528,7 @@ def test_reconcile_applies_one_action_per_pull_request(monkeypatch, tmp_path):
         rc.LEAVE,
     ]
     assert done == [
-        "close vibey-gh/issue/dup",
+        "close #1",
         "delete vibey-gh/issue/dup",
         "rebase vibey-gh/issue/work",
         "update #3",
@@ -533,13 +545,13 @@ def test_reconcile_applies_one_action_per_pull_request(monkeypatch, tmp_path):
 
 
 def test_a_closed_duplicate_keeps_its_branch_when_deletion_is_disabled(monkeypatch, tmp_path):
-    monkeypatch.setattr(rc, "open_pull_requests", lambda c: [rc.BranchFacts(1, "vibey-gh/a")])
     monkeypatch.setattr(rc, "unique_commits", lambda c, b: 0)
-    monkeypatch.setattr(rc, "close_pull_request", lambda c, d: None)
-    monkeypatch.setattr(
-        rc, "delete_branch", lambda c, b: pytest.fail("deletion is disabled by configuration")
+    forge = RecordingForge(
+        open_change_request_branches=((ChangeRequest(1, "vibey-gh/a", "", ""),), ""),
+        comment_on_change_request=(True, ""),
+        close_change_request=(True, ""),
     )
-    outcome = rc.reconcile(cfg(tmp_path, delete_duplicate_branches=False))[0]
+    outcome = rc.reconcile(cfg(tmp_path, delete_duplicate_branches=False), forge=forge)[0]
     assert outcome["action"] == rc.CLOSE and outcome["applied"] is True
     assert "deleted" not in outcome
 
@@ -548,29 +560,33 @@ def test_a_contributor_is_notified_when_updating_their_branch_is_disabled(monkey
     config = GhConfig(
         root=tmp_path, branch_sync=BranchSyncConfig(update_contributor_branches=False)
     )
-    monkeypatch.setattr(rc, "open_pull_requests", lambda c: [rc.BranchFacts(3, "feature/theirs")])
     monkeypatch.setattr(rc, "unique_commits", lambda c, b: 1)
     monkeypatch.setattr(rc, "is_behind", lambda c, b: True)
     told: list = []
-    monkeypatch.setattr(rc, "notify", lambda c, d: told.append(d.branch))
-    outcome = rc.reconcile(config)[0]
+    forge = RecordingForge(
+        open_change_request_branches=((ChangeRequest(3, "feature/theirs", "", ""),), ""),
+        comment_on_change_request=lambda n, body: (told.append(n) or True, ""),
+    )
+    outcome = rc.reconcile(config, forge=forge)[0]
     assert outcome["action"] == rc.LEAVE and outcome["notified"] is True
-    assert told == ["feature/theirs"]
+    assert told == [3]
 
 
 def test_a_branch_github_refuses_falls_back_to_a_local_merge(monkeypatch, tmp_path):
     """The refusal is the normal case for the branches that most need updating."""
-    monkeypatch.setattr(rc, "open_pull_requests", lambda c: [rc.BranchFacts(3, "feature/theirs")])
     monkeypatch.setattr(rc, "unique_commits", lambda c, b: 1)
     monkeypatch.setattr(rc, "is_behind", lambda c, b: True)
-    monkeypatch.setattr(rc, "update_branch", lambda c, n: (False, "merge conflict (HTTP 422)"))
+    forge = RecordingForge(
+        open_change_request_branches=((ChangeRequest(3, "feature/theirs", "", ""),), ""),
+        update_change_request_branch=(False, "merge conflict (HTTP 422)"),
+    )
     done: list = []
     monkeypatch.setattr(
         rc,
         "merge_forward",
         lambda c, b: (done.append(b) or True, "merged develop forward as abc1234"),
     )
-    outcome = rc.reconcile(cfg(tmp_path))[0]
+    outcome = rc.reconcile(cfg(tmp_path), forge=forge)[0]
     assert done == ["feature/theirs"], "the local merge must be attempted"
     assert outcome["applied"] is True
     assert "merged develop forward" in outcome["detail"]
@@ -578,28 +594,29 @@ def test_a_branch_github_refuses_falls_back_to_a_local_merge(monkeypatch, tmp_pa
 
 def test_a_fork_github_refuses_is_never_merged_locally(monkeypatch, tmp_path):
     """A fork's branch is not this repository's to write to, whatever GitHub answered."""
-    monkeypatch.setattr(
-        rc, "open_pull_requests", lambda c: [rc.BranchFacts(4, "theirs", fork=True)]
+    fork = ChangeRequest(4, "theirs", "", "", cross_repository=True)
+    forge = RecordingForge(
+        open_change_request_branches=((fork,), ""),
+        update_change_request_branch=(False, "refused"),
     )
-    monkeypatch.setattr(rc, "update_branch", lambda c, n: (False, "refused"))
     monkeypatch.setattr(
         rc, "merge_forward", lambda c, b: pytest.fail("a fork is never written to locally")
     )
-    outcome = rc.reconcile(cfg(tmp_path))[0]
+    outcome = rc.reconcile(cfg(tmp_path), forge=forge)[0]
     assert outcome["applied"] is False and outcome["detail"] == "refused"
 
 
 def test_a_dry_run_decides_without_touching_anything(monkeypatch, tmp_path):
-    monkeypatch.setattr(rc, "open_pull_requests", lambda c: [rc.BranchFacts(1, "vibey-gh/a")])
     monkeypatch.setattr(rc, "unique_commits", lambda c, b: 0)
 
     def exploded(*a, **k):
         pytest.fail("dry run must not mutate")
 
-    monkeypatch.setattr(rc, "close_pull_request", exploded)
-    monkeypatch.setattr(rc, "delete_branch", exploded)
     monkeypatch.setattr(rc, "rebase_branch", exploded)
-    outcomes = rc.reconcile(cfg(tmp_path), dry_run=True)
+    forge = RecordingForge(
+        open_change_request_branches=((ChangeRequest(1, "vibey-gh/a", "", ""),), ""),
+    )
+    outcomes = rc.reconcile(cfg(tmp_path), dry_run=True, forge=forge)
     assert outcomes[0]["action"] == rc.CLOSE and "applied" not in outcomes[0]
 
 
@@ -647,3 +664,70 @@ def test_realign_reconciles_the_branches_its_rewrite_stranded(monkeypatch, tmp_p
     assert changed
     assert "realigned to main" in message
     assert "9 (vibey-gh/issue/x): close" in message
+
+
+def test_reconcile_binds_once_per_call_and_speaks_neutral_verbs(tmp_path):
+    config = cfg(tmp_path)
+    forge = RecordingForge(
+        open_change_request_branches=((ChangeRequest(1, "vibey-gh/issue/dup", "", ""),), ""),
+        update_change_request_branch=(True, ""),
+        comment_on_change_request=(True, ""),
+        close_change_request=(True, ""),
+        delete_branch=(True, ""),
+    )
+    closing = rc.Decision(1, "vibey-gh/issue/dup", rc.CLOSE, "why")
+    telling = rc.Decision(4, "feature/x", rc.LEAVE, "why", notify=True)
+    rc.open_pull_requests(config, forge=forge)
+    rc.update_branch(config, 3, forge=forge)
+    rc.close_pull_request(config, closing, forge=forge)
+    rc.notify(config, telling, forge=forge)
+    assert rc.delete_branch(config, "vibey-gh/issue/dup", forge=forge) is True
+    seen = [call[:2] for call in forge.calls if call[0] != "repository_name"]
+    bind = ("for_repository", "o/r")
+    expected = [
+        bind,
+        ("open_change_request_branches", ("limit", 100)),
+        bind,
+        ("update_change_request_branch", 3),
+        bind,
+        ("comment_on_change_request", 1),
+        ("close_change_request", 1),
+        bind,
+        ("comment_on_change_request", 4),
+        bind,
+        ("delete_branch", "vibey-gh/issue/dup"),
+    ]
+    assert seen == expected
+
+
+def test_a_forge_that_cannot_name_the_repository_is_an_error(tmp_path):
+    config = cfg(tmp_path)
+    forge = RecordingForge(repository_name=("", "no repository"))
+    assert rc.update_branch(config, 3, forge=forge) == (False, "no repository")
+    closing = rc.Decision(1, "vibey-gh/a", rc.CLOSE, "why")
+    telling = rc.Decision(4, "feature/x", rc.LEAVE, "why", notify=True)
+    for attempt in (
+        lambda: rc.open_pull_requests(config, forge=forge),
+        lambda: rc.close_pull_request(config, closing, forge=forge),
+        lambda: rc.notify(config, telling, forge=forge),
+        lambda: rc.delete_branch(config, "vibey-gh/a", forge=forge),
+    ):
+        with pytest.raises(RuntimeError, match="no repository"):
+            attempt()
+    assert not any(call[0] == "for_repository" for call in forge.calls)
+
+    refused = RecordingForge(open_change_request_branches=((), "the forge is down"))
+    with pytest.raises(RuntimeError, match="the forge is down"):
+        rc.open_pull_requests(config, forge=refused)
+
+
+def test_update_branch_says_the_forge_merged_it(tmp_path):
+    merged = RecordingForge(update_change_request_branch=(True, ""))
+    wanted = (True, "the forge merged the base forward")
+    assert rc.update_branch(cfg(tmp_path), 12, forge=merged) == wanted
+    problem = (
+        "gitlab does not support update_change_request_branch: GitLab can only rebase a "
+        "merge request's source branch server-side, which rewrites it"
+    )
+    refused = RecordingForge(update_change_request_branch=(False, problem))
+    assert rc.update_branch(cfg(tmp_path), 12, forge=refused) == (False, problem)
