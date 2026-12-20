@@ -1,0 +1,1 @@
+Adds `vibey_gh.channels`: a declared release-channel registry (`ChannelRegistryLoader`, six publishers, exact validation messages) and a `ChannelRenderer` that turns a channel's packaging templates into published files for one version (`@VERSION@`, `@GOVERNANCE_URL@`, `@EXCLUDES@`, `@RELEASE_URL@`, `@RELEASE_TAG@`, `@SHA256:<artifact>@`), each with an interface (#541).
