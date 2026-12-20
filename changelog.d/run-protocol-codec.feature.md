@@ -1,0 +1,1 @@
+A strict codec for run-protocol messages (`vibey.domain.run_codec`): it encodes and decodes the seven `vibey.run.*/1` messages, refuses every key a message does not declare (so `resets_at`, `capacity`, `capacity_state`, `credits`, `complete` and `success` never cross the wire), and raises `MalformedRunMessage` (E0106). Pure domain code, beside the messages of ADR-0046.

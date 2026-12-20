@@ -452,3 +452,10 @@ class LifecycleUnavailable(LifecycleRefused):
 
 class LifecycleFailed(LifecycleRefused):
     """The host tried and the command it ran failed for a reason of its own."""
+
+
+class MalformedRunMessage(VibeyError):
+    """A run-protocol message that is not one (ADR-0046 §3): an unknown schema, a missing or
+    unknown key -- every capacity or completion key among them -- a wrong type, or a time with
+    no zone. The message names the key at fault. An exception type, so it has no interface
+    beside it: a `Protocol` cannot be raised or caught."""
