@@ -309,16 +309,62 @@ class GitHubForge(ForgeAdapterInterface):
             results.append(CheckResult(str(entry.get("name") or ""), head_sha, conclusion))
         return tuple(results), ""
 
-    def create_release(
-        self, tag: str, name: str, body: str, draft: bool = False
-    ) -> tuple[ForgeRelease | None, str]:
-        args = ["release", "create", tag, "-t", name, "-b", body]
-        if draft:
-            args += ["--draft"]
-        _, problem = self.transport.survey(args, cwd=self.root)
+    def tag_target(self, tag: str) -> tuple[str | None, str]:
+        name, problem = self.repository_name()
         if problem:
             return None, problem
-        return ForgeRelease(tag=tag, name=name, draft=draft), ""
+        run, problem = self._run(["api", f"repos/{name}/git/ref/tags/{tag}"])
+        if run is None:
+            return None, problem
+        if run.returncode:
+            if "(HTTP 404)" in (run.stderr or ""):
+                return None, ""
+            return None, self._failed(run, "gh api")
+        unreadable = "`gh api` returned a tag reference that could not be read"
+        try:
+            data = json.loads(run.stdout)
+        except ValueError:
+            return None, unreadable
+        sha = (data.get("object") or {}).get("sha") if isinstance(data, dict) else None
+        if not isinstance(sha, str):
+            return None, unreadable
+        return sha, ""
+
+    def create_tag(self, tag: str, sha: str) -> tuple[bool, str]:
+        name, problem = self.repository_name()
+        if problem:
+            return False, problem
+        args = ["api", f"repos/{name}/git/refs", "--method", "POST"]
+        args += ["--field", f"ref=refs/tags/{tag}", "--field", f"sha={sha}"]
+        run, problem = self._run(args)
+        if run is None:
+            return False, problem
+        if run.returncode:
+            return False, self._failed(run, "gh api")
+        return True, ""
+
+    def release_by_tag(self, tag: str) -> tuple[ForgeRelease | None, str]:
+        run, problem = self._run(self._scoped(["release", "view", tag], []))
+        if run is None:
+            return None, problem
+        if run.returncode == 0:
+            return ForgeRelease(tag=tag), ""
+        if "release not found" in (run.stderr or "").lower():
+            return None, ""
+        return None, self._failed(run, "gh release view")
+
+    def create_release(
+        self, tag: str, *, target: str, title: str, generate_notes: bool
+    ) -> tuple[ForgeRelease | None, str]:
+        args = self._scoped(["release", "create", tag], ["--target", target, "--title", title])
+        if generate_notes:
+            args.append("--generate-notes")
+        run, problem = self._run(args)
+        if run is None:
+            return None, problem
+        if run.returncode:
+            return None, self._failed(run, "gh release create")
+        return ForgeRelease(tag=tag, name=title), ""
 
     def set_protected_ref(self, ref: str, protected: bool) -> tuple[bool, str]:
         name, problem = self.repository_name()

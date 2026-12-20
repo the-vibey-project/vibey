@@ -293,7 +293,13 @@ def test_branch_protection_is_a_pair_of_rewrite_restrictions():
     ("call", "verb"),
     [
         (lambda f: f.releases(limit=3)[1], "releases"),
-        (lambda f: f.create_release("v1", "One", "Body")[1], "creating a release"),
+        (
+            lambda f: f.create_release("v1", target="a", title="One", generate_notes=True)[1],
+            "creating a release",
+        ),
+        (lambda f: f.tag_target("v1")[1], "reading a tag"),
+        (lambda f: f.create_tag("v1", "abc")[1], "creating a tag"),
+        (lambda f: f.release_by_tag("v1")[1], "reading a release"),
         (lambda f: f.list_artifacts("release")[1], "release listing"),
         (lambda f: f.list_artifacts("label")[1], "label listing"),
         (
@@ -312,7 +318,9 @@ def test_every_verb_bitbucket_cannot_express_names_itself_and_never_calls_out(ca
 def test_unsupported_verbs_return_no_value():
     forge = _forge(ScriptedTransport())
     assert forge.releases(limit=3)[0] == ()
-    assert forge.create_release("v1", "One", "Body")[0] is None
+    assert forge.create_release("v1", target="a", title="One", generate_notes=False)[0] is None
+    assert forge.tag_target("v1")[0] is None and forge.release_by_tag("v1")[0] is None
+    assert forge.create_tag("v1", "abc")[0] is False
     assert forge.list_artifacts("label")[0] == []
     assert forge.merge_change_request(7, method="squash", bypass_rules=True)[0] is False
 

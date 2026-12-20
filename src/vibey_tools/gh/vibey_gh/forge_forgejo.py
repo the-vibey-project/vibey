@@ -166,16 +166,55 @@ class ForgejoForge(ForgeAdapterInterface):
         facts = ForgejoFacts()
         return tuple(facts.check_result(status, head_sha) for status in statuses), ""
 
-    def create_release(
-        self, tag: str, name: str, body: str, draft: bool = False
-    ) -> tuple[ForgeRelease | None, str]:
-        payload = {"tag_name": tag, "name": name, "note": body}
-        _, problem = self.transport.survey(
-            [f"repos/{self._repository()}/releases", "POST", json.dumps(payload)], cwd=self.root
+    def tag_target(self, tag: str) -> tuple[str | None, str]:
+        wanted = f"refs/tags/{tag}"
+        raw, problem = self.transport.survey(
+            [f"repos/{self._repository()}/git/refs/tags/{tag}"], cwd=self.root
         )
         if problem:
+            return None, "" if self._absent(problem) else problem
+        # Forgejo prefix-matches the ref, so `v1` also answers `v10`: only an exact ref counts.
+        for entry in raw if isinstance(raw, list) else [raw]:
+            if isinstance(entry, dict) and entry.get("ref") == wanted:
+                sha = str((entry.get("object") or {}).get("sha") or "")
+                return sha or None, ""
+        return None, ""
+
+    def create_tag(self, tag: str, sha: str) -> tuple[bool, str]:
+        return self._sent(
+            f"repos/{self._repository()}/tags", "POST", {"tag_name": tag, "target": sha}
+        )
+
+    def release_by_tag(self, tag: str) -> tuple[ForgeRelease | None, str]:
+        path = f"repos/{self._repository()}/releases/tags/{quote(tag, safe='')}"
+        raw, problem = self.transport.survey([path], cwd=self.root)
+        if problem:
+            return None, "" if self._absent(problem) else problem
+        if not isinstance(raw, dict):
+            return None, f"Forgejo answered {path} with something other than an object"
+        found = ForgeRelease(
+            tag=str(raw.get("tag_name") or tag),
+            name=str(raw.get("name") or ""),
+            draft=bool(raw.get("draft")),
+        )
+        return found, ""
+
+    def create_release(
+        self, tag: str, *, target: str, title: str, generate_notes: bool
+    ) -> tuple[ForgeRelease | None, str]:
+        # Forgejo has no notes generator, so `generate_notes` is ignored.
+        payload = {
+            "tag_name": tag,
+            "target_commitish": target,
+            "name": title,
+            "body": "",
+            "draft": False,
+            "prerelease": False,
+        }
+        done, problem = self._sent(f"repos/{self._repository()}/releases", "POST", payload)
+        if not done:
             return None, problem
-        return ForgeRelease(tag=tag, name=name, draft=draft), ""
+        return ForgeRelease(tag=tag, name=title), ""
 
     def set_protected_ref(self, ref: str, protected: bool) -> tuple[bool, str]:
         if protected:

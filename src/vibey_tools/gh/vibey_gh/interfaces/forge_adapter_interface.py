@@ -191,10 +191,24 @@ class ForgeAdapterInterface(Protocol):
         """Merge a change request by `method`, bypassing rules only when asked, and a problem."""
         ...
 
+    def tag_target(self, tag: str) -> tuple[str | None, str]:
+        """The commit a tag points at: `(sha, "")` it exists, `(None, "")` the forge says it
+        does not, `(None, problem)` the adapter could not ask."""
+        ...
+
+    def create_tag(self, tag: str, sha: str) -> tuple[bool, str]:
+        """Create the tag `tag` at the commit `sha`, and a problem."""
+        ...
+
+    def release_by_tag(self, tag: str) -> tuple[ForgeRelease | None, str]:
+        """The release made for `tag`: `(None, "")` when the forge says there is none."""
+        ...
+
     def create_release(
-        self, tag: str, name: str, body: str, draft: bool = False
+        self, tag: str, *, target: str, title: str, generate_notes: bool
     ) -> tuple[ForgeRelease | None, str]:
-        """A new release, and a problem."""
+        """A release for `tag`, and a problem. A forge with no notes generator ignores
+        `generate_notes`."""
         ...
 
     def set_protected_ref(self, ref: str, protected: bool) -> tuple[bool, str]:
