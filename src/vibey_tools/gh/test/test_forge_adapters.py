@@ -114,9 +114,6 @@ def test_github_reads_and_writes_every_neutral_verb():
     assert _github(ScriptedTransport(({}, ""))).get_reviews(7)[1] == "Expected list of reviews"
     assert _github(ScriptedTransport(([], "down"))).get_reviews(7) == ((), "down")
 
-    assert _github(ScriptedTransport(({}, ""))).create_comment(7, "body")[0].body == "body"
-    assert _github(ScriptedTransport(([], "down"))).create_comment(7, "body") == (None, "down")
-
     update_transport = ScriptedTransport(({}, ""), (change, ""))
     updated, problem = _github(update_transport).update_change_request(7, "New", "Text")
     assert updated is not None and not problem
@@ -223,15 +220,6 @@ def test_gitlab_adapter_covers_list_and_mutation_paths():
     assert odd == ((), f"GitLab answered {path} with something other than a list")
     assert _gitlab(ScriptedTransport(([], "down"))).get_check_results("abc") == ((), "down")
 
-    assert _gitlab(ScriptedTransport(({}, ""))).create_comment(7, "body")[0].body == "body"
-    assert (
-        _gitlab(ScriptedTransport(([], "first"), ({}, ""))).create_comment(7, "body")[0].body
-        == "body"
-    )
-    assert _gitlab(ScriptedTransport(([], "first"), ([], "second"))).create_comment(7, "body") == (
-        None,
-        "second",
-    )
     edit = ScriptedTransport(({}, ""), (mr, ""))
     assert _gitlab(edit).update_change_request(7, "Title", "Body")[0].title == "MR"
     assert _gitlab(ScriptedTransport(([], "down"))).update_change_request(7) == (None, "down")
@@ -323,15 +311,6 @@ def test_forgejo_adapter_covers_list_and_mutation_paths():
     assert odd == ((), f"Forgejo answered {path} with something other than a list")
     assert _forgejo(ScriptedTransport(([], "down"))).get_check_results("abc") == ((), "down")
 
-    assert _forgejo(ScriptedTransport(({}, ""))).create_comment(7, "body")[0].body == "body"
-    assert (
-        _forgejo(ScriptedTransport(([], "first"), ({}, ""))).create_comment(7, "body")[0].body
-        == "body"
-    )
-    assert _forgejo(ScriptedTransport(([], "first"), ([], "second"))).create_comment(7, "body") == (
-        None,
-        "second",
-    )
     edit = ScriptedTransport(({}, ""), (pr, ""))
     assert _forgejo(edit).update_change_request(7, "Title", "Body")[0].title == "PR"
     assert _forgejo(ScriptedTransport(([], "down"))).update_change_request(7) == (None, "down")

@@ -52,6 +52,10 @@ class ForgeAdapterInterface(Protocol):
         """Deletes a branch on the forge, and a problem."""
         ...
 
+    def fork_clone_url(self, owner: str, name: str) -> tuple[str, str]:
+        """The HTTPS clone URL of the repository `owner/name` on this forge, and a problem."""
+        ...
+
     # --- Generic Walk (for snapshots) ---
 
     def list_artifacts(
@@ -149,8 +153,20 @@ class ForgeAdapterInterface(Protocol):
 
     # --- Mutations ---
 
-    def create_comment(self, number: int, body: str) -> tuple[ForgeComment | None, str]:
-        """A new comment on an issue or change request, and a problem."""
+    def comment_on_change_request(self, number: int, body: str) -> tuple[bool, str]:
+        """Post a comment on a change request's conversation, and a problem."""
+        ...
+
+    def mark_ready(self, number: int) -> tuple[bool, str]:
+        """Take a change request out of draft, and a problem."""
+        ...
+
+    def close_change_request(self, number: int) -> tuple[bool, str]:
+        """Close a change request without merging it, and a problem."""
+        ...
+
+    def update_change_request_branch(self, number: int) -> tuple[bool, str]:
+        """Merge the base forward into a change request's head branch, and a problem."""
         ...
 
     def update_change_request(

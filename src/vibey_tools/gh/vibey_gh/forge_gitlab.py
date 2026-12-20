@@ -7,6 +7,7 @@ Implements `vibey_gh.interfaces.forge_adapter_interface` on the `GitLabTransport
 from __future__ import annotations
 
 import json
+import re
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
@@ -18,13 +19,18 @@ from vibey_gh.forge import (
     CheckResult,
     ForgeComment,
     ForgeIssue,
+    ForgeKind,
     ForgeRelease,
     ForgeReview,
+    NotSupported,
 )
 from vibey_gh.forge_gitlab_facts import GitLabFacts
 from vibey_gh.gitlab_transport import GitLabTransport
 from vibey_gh.interfaces.forge_adapter_interface import ForgeAdapterInterface
 from vibey_gh.interfaces.forge_transport_interface import ForgeTransportInterface, WorkingDirectory
+
+# GitLab marks a merge request as a draft by exactly these title prefixes.
+_DRAFT_PREFIX = re.compile(r"^\s*(?:Draft:|\[Draft\]|\(Draft\))\s*", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -187,20 +193,6 @@ class GitLabForge(ForgeAdapterInterface):
             return (), problem
         facts = GitLabFacts()
         return tuple(facts.check_result(status, head_sha) for status in statuses), ""
-
-    def create_comment(self, number: int, body: str) -> tuple[ForgeComment | None, str]:
-        # We'll try creating on issue, then MR
-        _, problem = self.transport.survey(
-            [f"projects/{self._project()}/issues/{number}/notes", "POST", body], cwd=self.root
-        )
-        if problem:
-            _, problem = self.transport.survey(
-                [f"projects/{self._project()}/merge_requests/{number}/notes", "POST", body],
-                cwd=self.root,
-            )
-        if problem:
-            return None, problem
-        return ForgeComment(id="unknown", author="system", body=body), ""
 
     def update_change_request(
         self, number: int, title: str | None = None, body: str | None = None
@@ -465,3 +457,41 @@ class GitLabForge(ForgeAdapterInterface):
             if status in {"failed", "canceled", "skipped"}:
                 return False, f"the head pipeline ended {status}"
         return False, f"checks did not settle within {timeout_seconds} seconds"
+
+    def _sent(self, path: str, method: str, payload: dict[str, Any] | None) -> tuple[bool, str]:
+        body = "" if payload is None else json.dumps(payload)
+        _, problem = self.transport.survey([path, method, body], cwd=self.root)
+        return (False, problem) if problem else (True, "")
+
+    def mark_ready(self, number: int) -> tuple[bool, str]:
+        path = f"projects/{self._project()}/merge_requests/{number}"
+        request, problem = self.transport.survey([path], cwd=self.root)
+        if problem:
+            return False, problem
+        if not isinstance(request, dict):
+            return False, f"GitLab did not answer merge request {number} as an object"
+        title = str(request.get("title") or "")
+        stripped = _DRAFT_PREFIX.sub("", title, count=1)
+        if stripped == title and not request.get("draft"):
+            return True, ""
+        return self._sent(path, "PUT", {"title": stripped})
+
+    def close_change_request(self, number: int) -> tuple[bool, str]:
+        path = f"projects/{self._project()}/merge_requests/{number}"
+        return self._sent(path, "PUT", {"state_event": "close"})
+
+    def comment_on_change_request(self, number: int, body: str) -> tuple[bool, str]:
+        path = f"projects/{self._project()}/merge_requests/{number}/notes"
+        return self._sent(path, "POST", {"body": body})
+
+    def update_change_request_branch(self, number: int) -> tuple[bool, str]:
+        reason = (
+            "GitLab can only rebase a merge request's source branch server-side, which rewrites it"
+        )
+        verb = "update_change_request_branch"
+        return False, NotSupported(ForgeKind.GITLAB, verb, reason).problem
+
+    def fork_clone_url(self, owner: str, name: str) -> tuple[str, str]:
+        if not owner or not name:
+            return "", "the change request names no fork repository"
+        return f"https://{self.host}/{owner}/{name}.git", ""

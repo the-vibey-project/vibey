@@ -273,14 +273,6 @@ class GitHubForge(ForgeAdapterInterface):
             results.append(CheckResult(str(entry.get("name") or ""), head_sha, conclusion))
         return tuple(results), ""
 
-    def create_comment(self, number: int, body: str) -> tuple[ForgeComment | None, str]:
-        _, problem = self.transport.survey(
-            ["issue", "comment", str(number), "--body", body], cwd=self.root
-        )
-        if problem:
-            return None, problem
-        return ForgeComment(id="unknown", author="system", body=body), ""
-
     def update_change_request(
         self, number: int, title: str | None = None, body: str | None = None
     ) -> tuple[ChangeRequest | None, str]:
@@ -576,3 +568,40 @@ class GitHubForge(ForgeAdapterInterface):
         if run.returncode == 0:
             return True, ""
         return False, self._failed(run, "gh pr checks", with_stdout=True)
+
+    def _acted(self, args: list[str], label: str) -> tuple[bool, str]:
+        run, problem = self._run(args)
+        if run is None:
+            return False, problem
+        if run.returncode == 0:
+            return True, ""
+        return False, self._failed(run, label)
+
+    def mark_ready(self, number: int) -> tuple[bool, str]:
+        return self._acted(self._scoped(["pr", "ready", str(number)], []), "gh pr ready")
+
+    def close_change_request(self, number: int) -> tuple[bool, str]:
+        return self._acted(self._scoped(["pr", "close", str(number)], []), "gh pr close")
+
+    def comment_on_change_request(self, number: int, body: str) -> tuple[bool, str]:
+        args = self._scoped(["pr", "comment", str(number)], ["--body", body])
+        return self._acted(args, "gh pr comment")
+
+    def update_change_request_branch(self, number: int) -> tuple[bool, str]:
+        name, problem = self.repository_name()
+        if problem:
+            return False, problem
+        run, problem = self._run(
+            ["api", f"repos/{name}/pulls/{number}/update-branch", "--method", "PUT"]
+        )
+        if run is None:
+            return False, problem
+        if run.returncode == 0:
+            return True, ""
+        lines = (run.stderr or "").strip().splitlines()
+        return False, lines[-1] if lines else "refused"
+
+    def fork_clone_url(self, owner: str, name: str) -> tuple[str, str]:
+        if not owner or not name:
+            return "", "the change request names no fork repository"
+        return f"https://{GH_DEFAULT_HOST}/{owner}/{name}.git", ""
