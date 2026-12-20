@@ -1,0 +1,1 @@
+vibey-gh PR review treats a degenerate reviewer answer (a failure with no finding, or an empty or placeholder summary, as in run 50537472049) as an incomplete review that is retried within the repair-attempt bound and reported as "review incomplete", never as a failed review of the code.
