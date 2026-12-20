@@ -17,6 +17,7 @@ import pytest
 
 from vibey_gh import issue_automation as ia
 from vibey_gh.config import GhConfig, IssueAutomationConfig, load_config
+from vibey_gh.forge_github import GitHubForge
 from vibey_gh.install import WORKFLOWS, render_workflow
 
 
@@ -287,12 +288,14 @@ def test_recording_an_attempt_folds_into_durable_state():
     assert ia.updated_state(edited, {}).attempts == 1
 
 
-def test_state_is_persisted_against_the_issue_subject(monkeypatch):
-    calls = []
+def test_state_is_persisted_against_the_issue_subject(monkeypatch, tmp_path, fake_gh):
     monkeypatch.setenv("GH_REPO", "o/r")
-    monkeypatch.setattr(subprocess, "run", lambda args, **kw: calls.append(args) or completed())
-    ia.upsert_state(55, ia.IssueState(issue=55, fingerprint="abc"), "x", [])
-    assert calls[0][:3] == ["gh", "issue", "comment"]
+    state = ia.IssueState(issue=55, fingerprint="abc")
+    body = ia.state_body(state, "x")
+    fake_gh.script({f"issue comment 55 --repo o/r --body {body}": {}})
+    ia.upsert_state(55, state, "x", [], forge=GitHubForge(root=tmp_path))
+    first = fake_gh.invocations()[0]
+    assert first["argv"][:5] == ["issue", "comment", "55", "--repo", "o/r"]
 
 
 def test_record_fetches_summarizes_and_persists(monkeypatch):

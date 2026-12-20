@@ -1,5 +1,5 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
-"""Durable automation state carried in exactly one GitHub comment.
+"""Durable automation state carried in exactly one forge comment.
 
 Both pull-request and issue automation need the same three awkward things: a JSON payload
 hidden in an HTML comment so a human reads prose instead of a blob, a way to find the one
@@ -11,9 +11,10 @@ response to a real 404 and is not worth getting subtly different twice.
 Pull requests and issues are the same object to this API: `gh pr comment` and
 `gh issue comment` create, and `repos/{repo}/issues/comments/{id}` edits either one.
 
-Every `gh` call made here rides on `vibey_gh.gh_transport`, and so does every call made
-through `gh_json`, `repository` and `upsert_comment` from the modules that share this state.
-The argv and working directory are the ones this module built before the transport existed.
+The state comment is written through the forge adapter (`ForgeAdapterInterface`), so it
+lands on whichever forge `[platform]` names. `gh_json` and `repository` remain the GitHub
+CLI facade, kept for the commands that are still GitHub-only (`forge-snapshot`,
+`forecast`) and for the modules that have not yet moved onto the adapter.
 """
 
 from __future__ import annotations
@@ -24,7 +25,9 @@ import re
 from collections.abc import Sequence
 from typing import Any, cast
 
+from vibey_gh.forge_selector import ForgeSelector
 from vibey_gh.gh_transport import GhTransport
+from vibey_gh.interfaces.forge_adapter_interface import ForgeAdapterInterface
 from vibey_gh.interfaces.gh_transport_interface import GhTransportInterface
 
 _transport: GhTransportInterface = GhTransport()
@@ -84,51 +87,24 @@ def upsert_comment(
     *,
     subject: str = "pr",
     error: str = "could not persist automation state",
+    forge: ForgeAdapterInterface | None = None,
 ) -> None:
     """Create the state comment, or edit the existing one in place."""
-    repository_name = repository()
+    forge = ForgeSelector().resolve(forge)
+    name, problem = forge.repository_name()
+    if problem:
+        raise RuntimeError(problem)
+    bound = forge.for_repository(name)
     existing: dict[str, Any] | None = None
     for comment in reversed(comments):
         if pattern.search(str(comment.get("body", ""))):
             existing = comment
             break
-    if existing is None:
-        run = _transport.run(
-            [subject, "comment", str(number), "--repo", repository_name, "--body", body]
-        )
-    elif existing.get("databaseId") is not None:
-        comment_id = existing["databaseId"]
-        run = _transport.run(
-            [
-                "api",
-                f"repos/{repository_name}/issues/comments/{comment_id}",
-                "--method",
-                "PATCH",
-                "--field",
-                f"body={body}",
-            ]
-        )
+    if existing is not None:
+        ok, problem = bound.update_comment(existing, body)
+    elif subject == "pr":
+        ok, problem = bound.comment_on_change_request(number, body)
     else:
-        # GraphQL comments sometimes expose only an opaque `IC_...` node ID. Passing
-        # that value to the REST issues/comments endpoint produces a misleading 404.
-        comment_id = existing.get("id")
-        if not comment_id:
-            raise RuntimeError(f"{error}: comment has no ID")
-        mutation = (
-            "mutation($id:ID!,$body:String!){updateIssueComment(input:{id:$id,body:$body})"
-            "{issueComment{id}}}"
-        )
-        run = _transport.run(
-            [
-                "api",
-                "graphql",
-                "--field",
-                f"query={mutation}",
-                "--field",
-                f"id={comment_id}",
-                "--field",
-                f"body={body}",
-            ]
-        )
-    if run.returncode:
-        raise RuntimeError(f"{error}: {run.stderr.strip()}")
+        ok, problem = bound.comment_on_issue(number, body)
+    if not ok:
+        raise RuntimeError(f"{error}: {problem}")
