@@ -19,7 +19,7 @@ name below still exists where it says, and changes nothing.
 
 - **Mode when GitHub runs it weekly:** drill — verifies and reports; changes nothing.
 - **What it is for:** Hand the project to a new steward: what they must hold, where it is declared, and how to verify it.
-- **Decision records:** 112, the newest 0112 — The forge-state ledger: sealed forge records in their own append-only table, written once per seal.
+- **Decision records:** 113, the newest 0113 — vibey's own operations consume each sovereign surface through its port, behind one shared consumer shape.
 <!-- END GENERATED continuation:state -->
 
 ## The prompt
