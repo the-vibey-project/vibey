@@ -25,6 +25,7 @@ from urllib.parse import quote
 from vibey_gh.bitbucket_transport import BitbucketTransport
 from vibey_gh.forge import (
     ChangeRequest,
+    CheckResult,
     ForgeComment,
     ForgeIssue,
     ForgeKind,
@@ -55,6 +56,10 @@ _NO_OBJECT = {
     "release": "Bitbucket has no release object; a tag is the nearest thing",
     "label": "Bitbucket has no labels on issues or pull requests",
 }
+
+# Why a change request's facts are not answered: no translator turns Bitbucket's pull request,
+# its build statuses and its participants into the mapping the merge train reads yet.
+_NO_FACTS = "no Bitbucket translator for the change-request facts exists yet"
 
 
 @dataclass(frozen=True)
@@ -195,7 +200,7 @@ class BitbucketForge(ForgeAdapterInterface):
                 )
         return tuple(reviews), ""
 
-    def get_check_results(self, head_sha: str) -> tuple[tuple[Any, ...], str]:
+    def get_check_results(self, head_sha: str) -> tuple[tuple[CheckResult, ...], str]:
         value, problem = self.transport.survey(
             [f"{self._base()}/commit/{quote(head_sha, safe='')}/statuses"], cwd=self.root
         )
@@ -205,16 +210,22 @@ class BitbucketForge(ForgeAdapterInterface):
             return (), "Check results are not a list"
         return (
             tuple(
-                {
-                    "name": str(row.get("name") or row.get("key", "")),
-                    "head_sha": head_sha,
-                    "conclusion": CHECK_CONCLUSIONS.get(str(row.get("state", "")), ""),
-                }
+                CheckResult(
+                    str(row.get("name") or row.get("key", "")),
+                    head_sha,
+                    CHECK_CONCLUSIONS.get(str(row.get("state", "")), ""),
+                )
                 for row in value
                 if isinstance(row, dict)
             ),
             "",
         )
+
+    def change_request_facts(self, number: int) -> tuple[dict[str, Any] | None, str]:
+        return None, self._unsupported("change request facts", _NO_FACTS)
+
+    def change_request_with_thread(self, number: int) -> tuple[dict[str, Any] | None, str]:
+        return None, self._unsupported("change request facts with the conversation", _NO_FACTS)
 
     def create_comment(self, number: int, body: str) -> tuple[ForgeComment | None, str]:
         payload = json.dumps({"content": {"raw": body}})

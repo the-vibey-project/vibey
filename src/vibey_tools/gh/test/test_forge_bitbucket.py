@@ -157,7 +157,7 @@ def test_check_results_map_states_and_leave_unfinished_checks_unfinished():
     transport = ScriptedTransport((statuses, ""))
     results, problem = _forge(transport).get_check_results("abc")
     assert not problem
-    assert [(r["name"], r["conclusion"]) for r in results] == [
+    assert [(r.name, r.conclusion) for r in results] == [
         ("CI", "success"),
         ("lint", "failure"),
         ("build", "cancelled"),
@@ -284,3 +284,11 @@ def test_unsupported_verbs_return_no_value():
     assert forge.create_release("v1", "One", "Body")[0] is None
     assert forge.list_artifacts("label")[0] == []
     assert forge.merge_change_request(7, admin=True)[0] is False
+
+
+def test_the_change_request_facts_are_not_answered_for_bitbucket():
+    forge = _forge(ScriptedTransport())
+    for verb in (forge.change_request_facts, forge.change_request_with_thread):
+        value, problem = verb(7)
+        assert value is None
+        assert "Bitbucket" in problem and "facts" in problem

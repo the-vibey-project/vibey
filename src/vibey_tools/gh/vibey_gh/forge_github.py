@@ -23,6 +23,7 @@ from urllib.parse import urlencode
 
 from vibey_gh.forge import (
     ChangeRequest,
+    CheckResult,
     ForgeComment,
     ForgeIssue,
     ForgeRelease,
@@ -35,6 +36,50 @@ from vibey_gh.interfaces.gh_transport_interface import GhTransportInterface, Wor
 # The host `gh` talks to when nothing names another. Naming it changes nothing, so a
 # `[platform] host` equal to it is not exported to the client (see `GhTransport.host`).
 GH_DEFAULT_HOST = "github.com"
+
+# `gh pr view --json` fields in the order the merge train asks for them
+# (`merge_train.py:237-246`), so the argv stays byte for byte what it runs today.
+_CHANGE_REQUEST_FACT_FIELD_NAMES = (
+    "number",
+    "title",
+    "state",
+    "isDraft",
+    "mergeable",
+    "mergeStateStatus",
+    "reviewDecision",
+    "statusCheckRollup",
+    "author",
+    "labels",
+    "headRefOid",
+    "headRefName",
+    "baseRefName",
+    "isCrossRepository",
+    "body",
+    "changedFiles",
+)
+CHANGE_REQUEST_FACT_FIELDS = ",".join(_CHANGE_REQUEST_FACT_FIELD_NAMES)
+# The fields PR automation asks for (`pr_automation.py:480-482`), in its order.
+_THREADED_CHANGE_REQUEST_FIELD_NAMES = (
+    "number",
+    "title",
+    "state",
+    "isDraft",
+    "mergeable",
+    "mergeStateStatus",
+    "reviewDecision",
+    "statusCheckRollup",
+    "author",
+    "labels",
+    "comments",
+    "headRefOid",
+    "headRefName",
+    "headRepository",
+    "headRepositoryOwner",
+    "isCrossRepository",
+    "baseRefName",
+    "body",
+)
+THREADED_CHANGE_REQUEST_FIELDS = ",".join(_THREADED_CHANGE_REQUEST_FIELD_NAMES)
 
 
 @dataclass(frozen=True)
@@ -205,13 +250,11 @@ class GitHubForge(ForgeAdapterInterface):
             "",
         )
 
-    def get_check_results(self, head_sha: str) -> tuple[tuple[Any, ...], str]:
+    def get_check_results(self, head_sha: str) -> tuple[tuple[CheckResult, ...], str]:
         name, problem = self.repository_name()
         if problem:
             return (), problem
-        val, problem = self.transport.survey(
-            ["api", f"repos/{name}/commits/{head_sha}/check-runs"], cwd=self.root
-        )
+        val, problem = self._read(["api", f"repos/{name}/commits/{head_sha}/check-runs"])
         if problem:
             return (), problem
         if not isinstance(val, dict):
@@ -219,18 +262,14 @@ class GitHubForge(ForgeAdapterInterface):
         runs = val.get("check_runs", [])
         if not isinstance(runs, list):
             return (), "check_runs field is not a list"
-        return (
-            tuple(
-                {
-                    "name": r.get("name", ""),
-                    "head_sha": head_sha,
-                    "conclusion": r.get("conclusion", ""),
-                }
-                for r in runs
-                if isinstance(r, dict)
-            ),
-            "",
-        )
+        results: list[CheckResult] = []
+        for entry in runs:
+            if not isinstance(entry, dict):
+                continue
+            finished = entry.get("status") == "completed"
+            conclusion = str(entry.get("conclusion") or "") if finished else ""
+            results.append(CheckResult(str(entry.get("name") or ""), head_sha, conclusion))
+        return tuple(results), ""
 
     def create_comment(self, number: int, body: str) -> tuple[ForgeComment | None, str]:
         _, problem = self.transport.survey(
@@ -373,3 +412,19 @@ class GitHubForge(ForgeAdapterInterface):
         """What a failed `gh` said, or which command exited with what."""
         detail = (run.stderr or (run.stdout if with_stdout else "") or "").strip()
         return detail or f"`{label}` exited {run.returncode}"
+
+    def change_request_facts(self, number: int) -> tuple[dict[str, Any] | None, str]:
+        return self._change_request(number, CHANGE_REQUEST_FACT_FIELDS)
+
+    def change_request_with_thread(self, number: int) -> tuple[dict[str, Any] | None, str]:
+        return self._change_request(number, THREADED_CHANGE_REQUEST_FIELDS)
+
+    def _change_request(self, number: int, fields: str) -> tuple[dict[str, Any] | None, str]:
+        """`gh pr view <n> [--repo R] --json <fields>` as an object, and a problem."""
+        args = self._scoped(["pr", "view", str(number)], ["--json", fields])
+        value, problem = self._read(args)
+        if problem:
+            return None, problem
+        if not isinstance(value, dict):
+            return None, "`gh pr view` returned JSON that is not an object"
+        return value, ""
