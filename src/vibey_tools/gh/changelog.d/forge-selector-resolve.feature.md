@@ -1,0 +1,1 @@
+`ForgeSelector` gains `current()` and `resolve(forge, cfg)` so a function can take an injected forge, else its configuration's, else the working directory's, and the GitHub adapter is bound only to an explicit `[platform] repository` so `gh` keeps finding the repository itself.

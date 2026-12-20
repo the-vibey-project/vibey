@@ -8,7 +8,7 @@ import subprocess
 import urllib.request
 
 import pytest
-from forge_doubles import RoutedTransport
+from forge_doubles import RecordingForge, RoutedTransport
 
 from vibey_gh.config import GhConfig, PlatformConfig
 from vibey_gh.forge import ForgeKind, ForgeRelease, NotSupported
@@ -428,3 +428,64 @@ def test_bitbucket_repository_name_and_delete_branch_route(tmp_path):
     remedy = "set [platform] repository, or give the clone an origin remote"
     unnamed = f"no Bitbucket repository is named: {remedy}"
     assert BitbucketForge(root=tmp_path).repository_name() == ("", unnamed)
+
+
+def test_recording_forge_answers_only_what_it_was_scripted():
+    facts = {"number": 7}
+    forge = RecordingForge(
+        change_request_facts=(facts, ""),
+        delete_branch=lambda branch: (branch == "topic", ""),
+    )
+    assert forge.repository_name() == ("o/r", "")
+    assert forge.for_repository("a/b") is forge
+    assert forge.change_request_facts(7) == (facts, "")
+    assert forge.delete_branch("topic") == (True, "")
+    assert forge.delete_branch(branch="other") == (False, "")
+    expected = [
+        ("repository_name",),
+        ("for_repository", "a/b"),
+        ("change_request_facts", 7),
+        ("delete_branch", "topic"),
+        ("delete_branch", ("branch", "other")),
+    ]
+    assert forge.calls == expected
+    with pytest.raises(AttributeError):
+        forge.get_issue(8)
+    assert RecordingForge(repository_name=("x/y", "")).repository_name() == ("x/y", "")
+
+
+def test_selector_binds_github_only_to_an_explicit_repository(tmp_path):
+    repo = tmp_path / "repo"
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    origin = "https://github.example/group/tool.git"
+    subprocess.run(["git", "remote", "add", "origin", origin], cwd=repo, check=True)
+    assert ForgeSelector._github(GhConfig(root=repo)).repository == ""
+    assert ForgeSelector._forgejo(GhConfig(root=repo)).repository == "group/tool"
+    platform = PlatformConfig(kind="github", repository="o/r")
+    bound = ForgeSelector().select(GhConfig(root=repo, platform=platform))
+    assert bound == GitHubForge(root=repo, repository="o/r", transport=GhTransport(host=None))
+
+
+def test_selector_current_loads_the_configuration(tmp_path, monkeypatch):
+    config = '[platform]\nkind = "gitlab"\nrepository = "group/tool"\n'
+    (tmp_path / ".vibey-gh.toml").write_text(config, encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    forge = ForgeSelector().current()
+    assert isinstance(forge, GitLabForge)
+    assert forge.repository == "group/tool"
+    assert forge.root == tmp_path.resolve()
+
+
+def test_resolve_prefers_injection_then_cfg(tmp_path, monkeypatch):
+    injected = RecordingForge()
+    selector = ForgeSelector()
+    assert selector.resolve(injected) is injected
+    assert selector.resolve(injected, GhConfig(root=tmp_path)) is injected
+    assert injected.calls == []
+    transport = ForgejoTransport(host="forgejo.local", token="")
+    expected = ForgejoForge(root=tmp_path, transport=transport)
+    assert selector.resolve(None, GhConfig(root=tmp_path)) == expected
+    config = '[platform]\nkind = "gitlab"\n'
+    (tmp_path / ".vibey-gh.toml").write_text(config, encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    assert isinstance(selector.resolve(None), GitLabForge)
