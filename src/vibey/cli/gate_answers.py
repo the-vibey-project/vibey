@@ -33,6 +33,7 @@ from vibey.application.bus_dead_letter_handler import BUS_DEAD_LETTER_GATE_KIND
 from vibey.application.design_research_handler import RESEARCH_EVIDENCE_GATE_KIND
 from vibey.application.dto import HumanGateRecord
 from vibey.application.media_handler import NO_PROVIDER_GATE_KIND as MEDIA_NO_PROVIDER_GATE_KIND
+from vibey.application.media_review_handler import REVIEW_GATE_KIND as VISUAL_REVIEW_GATE_KIND
 from vibey.application.worker import ATTEMPTS_GRANT_KEY
 from vibey.cli.interfaces.gate_answers_interface import (
     AnswerRuleInterface,
@@ -180,6 +181,10 @@ ANSWER_RULES: Final[Mapping[str, AnswerRuleInterface]] = MappingProxyType(
         # not declared it (or none is reachable). Declaring it in [media.providers] happens in
         # the repository, not here; any answer says it was done and re-queues the asset.
         MEDIA_NO_PROVIDER_GATE_KIND: ANY_ANSWER,
+        # media_review_handler: a person decides each generated asset (accept, waive or
+        # regenerate with feedback) or rejects the visual direction. What to decide is their
+        # judgement, so the answer is free-form; the prompt shows the shape.
+        VISUAL_REVIEW_GATE_KIND: FREE_FORM,
         # build_verify_handler and build_integrate_handler, when repairs stop changing the
         # failure: look at the environment, then any answer resumes with a fresh count.
         REPAIR_NOT_CONVERGING_GATE_KIND: ANY_ANSWER,

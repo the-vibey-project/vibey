@@ -5,6 +5,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import TYPE_CHECKING
 from uuid import UUID, uuid4
 
 from vibey.application.dto import ProjectRecord
@@ -30,6 +31,10 @@ from vibey.domain.visual import (
     SurfaceAction,
     VisualInventory,
 )
+from vibey.domain.visual_review import MediaDecisionRecord
+
+if TYPE_CHECKING:
+    from vibey.application.visual_asset_evidence import VisualAssetEvidence
 
 NOW = datetime.now(UTC)
 
@@ -138,6 +143,14 @@ class FakeAssets:
     ) -> MediaAssetRecord | None:
         return self.records.get((project_id, cycle, asset_id, revision))
 
+    async def latest(self, project_id: UUID, cycle: int, asset_id: str) -> MediaAssetRecord | None:
+        found = [
+            record
+            for (pid, cyc, aid, _), record in self.records.items()
+            if (pid, cyc, aid) == (project_id, cycle, asset_id)
+        ]
+        return max(found, key=lambda record: record.revision, default=None)
+
     async def save(self, project_id: UUID, cycle: int, record: MediaAssetRecord) -> None:
         self.saves.append(record)
         self.records[(project_id, cycle, record.asset_id, record.revision)] = record
@@ -151,6 +164,54 @@ class FakeAssets:
         return (
             f".vibey/context/visual/assets/{artifact.asset_id}/{revision}/{artifact.asset_id}.png"
         )
+
+
+class FakePrompts:
+    def __init__(self) -> None:
+        self.texts: dict[tuple[UUID, int, str, int], str] = {}
+
+    async def load(self, project_id: UUID, cycle: int, asset_id: str, revision: int) -> str | None:
+        return self.texts.get((project_id, cycle, asset_id, revision))
+
+    async def save(
+        self, project_id: UUID, cycle: int, asset_id: str, revision: int, prompt: str
+    ) -> str:
+        key = (project_id, cycle, asset_id, revision)
+        if self.texts.setdefault(key, prompt) != prompt:
+            raise ValueError(f"{asset_id} r{revision} already has a different prompt")
+        return f".vibey/context/visual/prompts/{asset_id}.md"
+
+
+class FakeReviews:
+    def __init__(self) -> None:
+        self.decisions: dict[tuple[UUID, int, str, int], MediaDecisionRecord] = {}
+        self.previews: dict[str, str] = {}
+        self.review: str | None = None
+
+    async def load_decision(
+        self, project_id: UUID, cycle: int, asset_id: str, revision: int
+    ) -> MediaDecisionRecord | None:
+        return self.decisions.get((project_id, cycle, asset_id, revision))
+
+    async def save_decision(
+        self, project_id: UUID, cycle: int, decision: MediaDecisionRecord
+    ) -> bool:
+        key = (project_id, cycle, decision.asset_id, decision.revision)
+        existing = self.decisions.get(key)
+        if existing is None:
+            self.decisions[key] = decision
+            return True
+        if existing != decision:
+            raise ValueError(f"{decision.asset_id} r{decision.revision} is already decided")
+        return False
+
+    async def write_preview(self, project_id: UUID, cycle: int, name: str, text: str) -> str:
+        self.previews[name] = text
+        return f".vibey/context/visual/previews/{name}.md"
+
+    async def write_review(self, project_id: UUID, cycle: int, text: str) -> str:
+        self.review = text
+        return ".vibey/context/visual/visual-review.md"
 
 
 class FakeCursors:
@@ -264,3 +325,15 @@ class FakeGates:
 
 UNAVAILABLE = MediaProviderUnavailable
 REFUSED = MediaProviderError
+
+
+def asset_evidence(
+    assets: FakeAssets | None = None, reviews: FakeReviews | None = None
+) -> "VisualAssetEvidence":
+    """The visual-ready guard's asset evidence over in-memory stores."""
+    from vibey.application.media_review_handler import MediaReviewState
+    from vibey.application.visual_asset_evidence import VisualAssetEvidence
+
+    return VisualAssetEvidence(
+        state=MediaReviewState(assets=assets or FakeAssets(), reviews=reviews or FakeReviews())
+    )

@@ -7,6 +7,7 @@ from uuid import UUID, uuid4
 import pytest
 
 from tests.application.fakes import FakeJobRepository
+from tests.application.media_fakes import asset_evidence
 from vibey.application.design import DesignEvent
 from vibey.application.dto import ProjectRecord
 from vibey.application.visual_acceptance import VisualAcceptanceService
@@ -82,7 +83,17 @@ class FixedClock:
 
 def project() -> ProjectRecord:
     now = datetime.now(UTC)
-    return ProjectRecord(uuid4(), "demo", Path("."), Phase.VISUAL_DESIGN, 1, 10, {}, now, now)
+    return ProjectRecord(
+        uuid4(),
+        "demo",
+        Path("."),
+        Phase.VISUAL_DESIGN,
+        1,
+        10,
+        {"media": {"generate": False}},
+        now,
+        now,
+    )
 
 
 def _service(
@@ -96,6 +107,7 @@ def _service(
         projects=projects,
         ledger=ledger,
         inventories=inventories,
+        assets=asset_evidence(),
         jobs=jobs or FakeJobRepository(),
         clock=FixedClock(),
     )

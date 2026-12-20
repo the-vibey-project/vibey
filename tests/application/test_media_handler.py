@@ -20,6 +20,7 @@ from tests.application.media_fakes import (
     FakeGates,
     FakeInventories,
     FakeProjects,
+    FakePrompts,
     FakeProvider,
     FakeSpend,
     descriptor,
@@ -30,6 +31,7 @@ from vibey.application.media_handler import (
     GENERATE_KIND,
     NO_PROVIDER_GATE_KIND,
     POLL_KIND,
+    PROMPT_KIND,
     SPEND_GATE_KIND,
     MediaGenerateHandler,
     MediaPlanFanout,
@@ -63,12 +65,14 @@ class World:
     jobs: FakeJobRepository
     inventories: FakeInventories
     catalog: FakeCatalog
+    prompts: FakePrompts
 
     def generate(self) -> MediaGenerateHandler:
         return MediaGenerateHandler(
             projects=self.projects,
             inventories=self.inventories,
             assets=self.assets,
+            prompts=self.prompts,
             catalog=self.catalog,
             selector=MediaProviderSelector(cursors=self.cursors),
             spend=self.spend,
@@ -110,6 +114,7 @@ def world(
         jobs=FakeJobRepository(),
         inventories=FakeInventories(inventory()),
         catalog=FakeCatalog(*providers),
+        prompts=FakePrompts(),
     )
 
 
@@ -132,6 +137,17 @@ async def test_a_free_local_asset_is_selected_submitted_and_a_poll_is_queued() -
         seconds=29
     )  # not a long-running provider
     assert provider.generated[0][1]  # a provider-side idempotency key was sent
+
+
+async def test_a_later_revision_is_generated_from_its_recorded_prompt_or_not_at_all() -> None:
+    provider = FakeProvider()
+    w = world(provider)
+    missing = await w.generate().handle(w.job(revision=2))
+    assert isinstance(missing, Failure) and missing.failure_class is FailureClass.WORK
+    assert "no recorded prompt" in missing.detail and provider.generated == []
+    w.prompts.texts[(w.project, 1, ASSET, 2)] = "a redder door"
+    assert isinstance(await w.generate().handle(w.job(revision=2)), Success)
+    assert provider.generated[0][0].prompt == "a redder door"
 
 
 async def test_a_long_running_provider_polls_later_not_now() -> None:
@@ -452,9 +468,9 @@ async def test_fanout_enqueues_one_idempotent_job_per_manifest_entry() -> None:
     assert await fanout.enqueue(project, 1, plan) == 2
     queued = list(jobs._jobs.values())
     assert sorted(j.work_item_id or "" for j in queued) == ["home.chime", "home.hero"]
-    assert {j.kind for j in queued} == {GENERATE_KIND}
+    assert {j.kind for j in queued} == {PROMPT_KIND}
     assert queued[0].idempotency_key == media_job_key(
-        project, 1, GENERATE_KIND, revision=1, asset_id=queued[0].work_item_id or ""
+        project, 1, PROMPT_KIND, revision=1, asset_id=queued[0].work_item_id or ""
     )
 
 

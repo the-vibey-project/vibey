@@ -19,6 +19,7 @@ from vibey.application.interfaces import (
     ProjectStore,
 )
 from vibey.application.ports import Clock, JobRepository
+from vibey.application.visual_asset_evidence import VisualAssetEvidence
 from vibey.application.visual_handler import VisualInventoryRepository
 from vibey.domain.ledger import EventKind, Provenance
 from vibey.domain.phase import (
@@ -39,12 +40,14 @@ class VisualAcceptanceService:
         projects: ProjectStore,
         ledger: DesignLedger,
         inventories: VisualInventoryRepository,
+        assets: VisualAssetEvidence,
         jobs: JobRepository,
         clock: Clock,
     ) -> None:
         self._projects = projects
         self._ledger = ledger
         self._inventories = inventories
+        self._assets = assets
         self._jobs = jobs
         self._clock = clock
 
@@ -61,7 +64,9 @@ class VisualAcceptanceService:
 
         state = PhaseState(project.phase, project.cycle, project.max_cycles, project.updated_at)
         evidence = TransitionEvidence(
-            visual_decision=decision, visual_inventory_complete=not violations
+            visual_decision=decision,
+            visual_inventory_complete=not violations,
+            visual_assets_unresolved=await self._assets.unresolved(project, inventory),
         )
         outcome = evaluate_transition(
             state, TransitionRequest(Phase.BUILD, "visual design settled", evidence)

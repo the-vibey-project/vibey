@@ -23,6 +23,7 @@ from vibey.domain.media import (
     ModerationResult,
 )
 from vibey.domain.visual import MediaModality
+from vibey.domain.visual_review import MediaDecisionRecord
 
 
 class MediaProviderError(RuntimeError):
@@ -73,6 +74,10 @@ class MediaAssetStore(Protocol):
 
     async def save(self, project_id: UUID, cycle: int, record: MediaAssetRecord) -> None: ...
 
+    async def latest(self, project_id: UUID, cycle: int, asset_id: str) -> MediaAssetRecord | None:
+        """The asset's newest revision, or `None` before any exists."""
+        ...
+
     async def write_artifact(
         self, project_id: UUID, cycle: int, revision: int, artifact: MediaArtifact
     ) -> str:
@@ -106,4 +111,40 @@ class MediaSpendRecorder(Protocol):
         provider_id: str,
     ) -> None:
         """Count a reservation against the cycle's cap, once per `key`."""
+        ...
+
+
+@runtime_checkable
+class MediaPromptStore(Protocol):
+    async def load(self, project_id: UUID, cycle: int, asset_id: str, revision: int) -> str | None:
+        """The prompt a revision was (or will be) generated from, once its prompt job ran."""
+        ...
+
+    async def save(
+        self, project_id: UUID, cycle: int, asset_id: str, revision: int, prompt: str
+    ) -> str:
+        """Record a revision's prompt and publish it as `prompts/<asset-id>.md`; returns the
+        published path. The same prompt again is a no-op, a different one is refused."""
+        ...
+
+
+@runtime_checkable
+class MediaReviewStore(Protocol):
+    async def load_decision(
+        self, project_id: UUID, cycle: int, asset_id: str, revision: int
+    ) -> MediaDecisionRecord | None: ...
+
+    async def save_decision(
+        self, project_id: UUID, cycle: int, record: MediaDecisionRecord
+    ) -> bool:
+        """A decision is immutable: the same one again is a no-op (`False`), a different one
+        for the same revision is refused (`ValueError`); `True` when it was written."""
+        ...
+
+    async def write_preview(self, project_id: UUID, cycle: int, name: str, text: str) -> str:
+        """Write `previews/<name>.md` under the visual context; returns its path."""
+        ...
+
+    async def write_review(self, project_id: UUID, cycle: int, text: str) -> str:
+        """Write `visual-review.md` under the visual context; returns its path."""
         ...
