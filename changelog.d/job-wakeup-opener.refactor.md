@@ -1,0 +1,1 @@
+The job-ready wakeup `vibey worker` waits on is now built by the composition root: `AppResources` carries a `wakeup` opener (`JobWakeupOpener`, declared by `JobWakeupOpenerInterface`) and `AppResources.jobs` is typed as the `JobRepository` Protocol, so the CLI no longer names `PostgresJobReadyNotifier` (#349).

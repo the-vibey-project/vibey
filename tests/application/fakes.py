@@ -15,11 +15,28 @@ from vibey.application.dto import (
     HumanGateRequest,
     JobRecord,
 )
-from vibey.application.interfaces.queue import JobHandler, Outcome
+from vibey.application.interfaces.queue import JobHandler, JobReadyNotifier, Outcome
 from vibey.domain.engine import EngineId
 from vibey.domain.errors import GateAlreadyAnswered, UnknownGate
 from vibey.domain.job import QUEUE_GATE_KINDS, JobState, StoredJobState
 from vibey.domain.phase import Phase
+
+
+class InMemoryJobWakeupOpener:
+    """The job-ready wakeup with no connection: hands back the notifier it was given and
+    counts how often it was opened and closed (implements `JobWakeupOpenerInterface`)."""
+
+    def __init__(self, notifier: JobReadyNotifier) -> None:
+        self._notifier = notifier
+        self.opened = 0
+        self.closed = 0
+
+    async def open(self) -> JobReadyNotifier:
+        self.opened += 1
+        return self._notifier
+
+    async def close(self, notifier: JobReadyNotifier) -> None:
+        self.closed += 1
 
 
 class FakeJobRepository:
