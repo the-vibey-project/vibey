@@ -1,0 +1,125 @@
+# Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
+"""GitLab REST objects, translated into the facts the merge train and PR automation read.
+
+Those decision functions read a mapping keyed by the historical `gh pr view --json` field
+names (`vibey_gh.forge.CHANGE_REQUEST_FACT_KEYS`). This class produces that mapping from a
+GitLab merge request, its commit statuses and its approvals. Pure: no I/O, no clock, no
+state. Every read uses `.get` with a default, so a missing field is the empty value of its
+type and never an exception.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from typing import Any
+
+from vibey_gh.forge import CheckResult
+from vibey_gh.interfaces.forge_gitlab_facts_interface import GitLabFactsInterface
+
+_STATES = {"opened": "OPEN", "merged": "MERGED"}
+_ROLLUP_CONCLUSIONS = {
+    "success": "SUCCESS",
+    "failed": "FAILURE",
+    "canceled": "CANCELLED",
+    "skipped": "SKIPPED",
+}
+_RESULT_CONCLUSIONS = {
+    "success": "success",
+    "failed": "failure",
+    "canceled": "cancelled",
+    "skipped": "skipped",
+}
+
+
+class GitLabFacts(GitLabFactsInterface):
+    """Translates GitLab merge requests and their statuses, approvals and notes."""
+
+    def state(self, mr: Mapping[str, Any]) -> str:
+        return _STATES.get(str(mr.get("state")), "CLOSED")
+
+    def draft(self, mr: Mapping[str, Any]) -> bool:
+        return bool(mr.get("draft") or mr.get("work_in_progress"))
+
+    def rollup_entry(self, status: Mapping[str, Any]) -> dict[str, Any]:
+        conclusion = _ROLLUP_CONCLUSIONS.get(str(status.get("status")))
+        return {
+            "name": str(status.get("name") or ""),
+            "status": "COMPLETED" if conclusion else "IN_PROGRESS",
+            "conclusion": conclusion,
+            "startedAt": str(status.get("started_at") or status.get("created_at") or ""),
+            "completedAt": str(status.get("finished_at") or ""),
+            "detailsUrl": str(status.get("target_url") or ""),
+        }
+
+    def check_result(self, status: Mapping[str, Any], sha: str) -> CheckResult:
+        conclusion = _RESULT_CONCLUSIONS.get(str(status.get("status")), "")
+        return CheckResult(str(status.get("name") or ""), sha, conclusion)
+
+    def review_decision(self, approvals: Mapping[str, Any]) -> str:
+        # GitLab answers `approved: true` when no approval is required at all, so a named
+        # approver must stand behind it: no approver never reads as a human's approval.
+        approved = approvals.get("approved") and bool(approvals.get("approved_by"))
+        return "APPROVED" if approved else ""
+
+    def comment(self, note: Mapping[str, Any]) -> dict[str, Any]:
+        author = note.get("author") or {}
+        return {
+            "id": str(note.get("id") or ""),
+            "url": "",  # GitLab notes carry no web URL
+            "body": str(note.get("body") or ""),
+            "author": {"login": str(author.get("username") or "")},
+            "createdAt": str(note.get("created_at") or ""),
+            "noteable_type": str(note.get("noteable_type") or ""),
+            "noteable_iid": note.get("noteable_iid"),
+        }
+
+    def change_request(
+        self,
+        mr: Mapping[str, Any],
+        statuses: Sequence[Mapping[str, Any]],
+        approvals: Mapping[str, Any],
+    ) -> dict[str, Any]:
+        author = mr.get("author") or {}
+        merge_status = mr.get("detailed_merge_status")
+        behind = merge_status == "need_rebase"
+        # A reviewer's requested changes block the merge on GitLab and outrank an approval.
+        decision = self.review_decision(approvals)
+        if merge_status == "requested_changes":
+            decision = "CHANGES_REQUESTED"
+        facts: dict[str, Any] = {
+            "number": int(mr.get("iid") or 0),
+            "title": str(mr.get("title") or ""),
+            "body": str(mr.get("description") or ""),
+            "state": self.state(mr),
+            "isDraft": self.draft(mr),
+            "mergeable": "CONFLICTING" if mr.get("has_conflicts") else "MERGEABLE",
+            "mergeStateStatus": "BEHIND" if behind else "UNKNOWN",
+            "reviewDecision": decision,
+            "statusCheckRollup": [self.rollup_entry(status) for status in statuses],
+            "author": {"login": str(author.get("username") or "")},
+            "labels": [{"name": str(label)} for label in mr.get("labels") or []],
+            "headRefOid": str(mr.get("sha") or ""),
+            "headRefName": str(mr.get("source_branch") or ""),
+            "baseRefName": str(mr.get("target_branch") or ""),
+            "isCrossRepository": mr.get("source_project_id") != mr.get("target_project_id"),
+        }
+        count = mr.get("changes_count")
+        if isinstance(count, str) and count.isdigit():  # GitLab may send "1000+"
+            facts["changedFiles"] = int(count)
+        return facts
+
+    def threaded(
+        self,
+        mr: Mapping[str, Any],
+        statuses: Sequence[Mapping[str, Any]],
+        approvals: Mapping[str, Any],
+        notes: Sequence[Mapping[str, Any]],
+        source_project: Mapping[str, Any],
+    ) -> dict[str, Any]:
+        facts = self.change_request(mr, statuses, approvals)
+        facts.pop("changedFiles", None)
+        facts["comments"] = [self.comment(note) for note in notes if note.get("system") is not True]
+        facts["headRepository"] = {"name": str(source_project.get("path") or "")}
+        namespace = source_project.get("namespace") or {}
+        facts["headRepositoryOwner"] = {"login": str(namespace.get("full_path") or "")}
+        return facts

@@ -23,6 +23,8 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 __all__ = [
+    "CHANGE_REQUEST_FACT_KEYS",
+    "THREADED_CHANGE_REQUEST_FACT_KEYS",
     "ChangeRequest",
     "CheckResult",
     "ForgeComment",
@@ -36,6 +38,50 @@ __all__ = [
     "NotSupported",
     "ProtectedRef",
 ]
+
+# The keys of the mapping the merge train and PR automation read, which are the historical
+# `gh pr view --json` spellings. The adapters make the values forge-neutral; keeping the keys
+# lets those decision functions stay unchanged for now (a recorded, transitional deviation).
+CHANGE_REQUEST_FACT_KEYS = (
+    "number",
+    "title",
+    "body",
+    "state",
+    "isDraft",
+    "mergeable",
+    "mergeStateStatus",
+    "reviewDecision",
+    "statusCheckRollup",
+    "author",
+    "labels",
+    "headRefOid",
+    "headRefName",
+    "baseRefName",
+    "isCrossRepository",
+    "changedFiles",
+)
+
+# The same facts without the changed-file count, plus the conversation and the head repository.
+THREADED_CHANGE_REQUEST_FACT_KEYS = (
+    "number",
+    "title",
+    "body",
+    "state",
+    "isDraft",
+    "mergeable",
+    "mergeStateStatus",
+    "reviewDecision",
+    "statusCheckRollup",
+    "author",
+    "labels",
+    "headRefOid",
+    "headRefName",
+    "baseRefName",
+    "isCrossRepository",
+    "comments",
+    "headRepository",
+    "headRepositoryOwner",
+)
 
 
 class ForgeKind(StrEnum):
