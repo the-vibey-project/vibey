@@ -562,3 +562,32 @@ class GitLabForge(ForgeAdapterInterface):
         collection = "merge_requests" if kind == "MergeRequest" else "issues"
         path = f"projects/{self._project()}/{collection}/{iid}/notes/{note_id}"
         return self._sent(path, "PUT", {"body": body})
+
+    def issue_facts(self, number: int) -> tuple[dict[str, Any] | None, str]:
+        path = f"projects/{self._project()}/issues/{number}"
+        raw, problem = self.transport.survey([path], cwd=self.root)
+        if problem:
+            return None, problem
+        if not isinstance(raw, dict):
+            return None, f"GitLab answered {path} with something other than an object"
+        notes, problem = self._pages(f"{path}/notes?sort=asc")
+        if problem:
+            return None, problem
+        return GitLabFacts().issue(raw, notes), ""
+
+    def subject_facts(self, number: int) -> tuple[dict[str, Any] | None, str]:
+        reason = "GitLab numbers issues and merge requests separately, so a bare number names no single thread"
+        return None, NotSupported(ForgeKind.GITLAB, "subject_facts", reason).problem
+
+    def open_issues(self, *, limit: int) -> tuple[tuple[dict[str, Any], ...], str]:
+        project = self._project()
+        issues, problem = self._pages(f"projects/{project}/issues?state=opened", most=limit)
+        if problem:
+            return (), problem
+        facts = []
+        for raw in issues:
+            notes, problem = self._pages(f"projects/{project}/issues/{raw['iid']}/notes?sort=asc")
+            if problem:
+                return (), problem
+            facts.append(GitLabFacts().issue(raw, notes))
+        return tuple(facts), ""
