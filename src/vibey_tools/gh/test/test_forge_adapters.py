@@ -37,7 +37,7 @@ class ScriptedTransport:
 
 
 def _github(transport: ScriptedTransport) -> GitHubForge:
-    return GitHubForge(root=Path("/repo"), transport=transport)
+    return GitHubForge(root=Path("/repo"), repository="o/r", transport=transport)
 
 
 def _gitlab(transport: ScriptedTransport) -> GitLabForge:

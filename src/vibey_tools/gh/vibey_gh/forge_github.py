@@ -14,6 +14,9 @@ the clone's own remote rather than from anything this process tells it.
 
 from __future__ import annotations
 
+import os
+import subprocess
+from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any
 from urllib.parse import urlencode
@@ -52,16 +55,19 @@ class GitHubForge(ForgeAdapterInterface):
         page: int = 1,
         limit: int = 100,
     ) -> tuple[list[dict[str, Any]], str]:
+        name, problem = self.repository_name()
+        if problem:
+            return [], problem
         # Map neutral class name to gh endpoint
         mapping = {
-            "issue": f"repos/{self._repository()}/issues?state=all&sort=updated&direction=asc",
-            "comment": f"repos/{self._repository()}/issues/comments?sort=updated&direction=asc",
-            "change-request": f"repos/{self._repository()}/pulls?state=all&sort=updated&direction=desc",
-            "review-comment": f"repos/{self._repository()}/pulls/comments?sort=updated&direction=asc",
-            "label": f"repos/{self._repository()}/labels",
-            "milestone": f"repos/{self._repository()}/milestones?state=all",
-            "release": f"repos/{self._repository()}/releases",
-            "tag": f"repos/{self._repository()}/tags",
+            "issue": f"repos/{name}/issues?state=all&sort=updated&direction=asc",
+            "comment": f"repos/{name}/issues/comments?sort=updated&direction=asc",
+            "change-request": f"repos/{name}/pulls?state=all&sort=updated&direction=desc",
+            "review-comment": f"repos/{name}/pulls/comments?sort=updated&direction=asc",
+            "label": f"repos/{name}/labels",
+            "milestone": f"repos/{name}/milestones?state=all",
+            "release": f"repos/{name}/releases",
+            "tag": f"repos/{name}/tags",
         }
         path = mapping.get(forge_class)
         if not path:
@@ -175,8 +181,11 @@ class GitHubForge(ForgeAdapterInterface):
         )
 
     def get_reviews(self, number: int) -> tuple[tuple[ForgeReview, ...], str]:
+        name, problem = self.repository_name()
+        if problem:
+            return (), problem
         val, problem = self.transport.survey(
-            ["api", f"repos/{self._repository()}/pulls/{number}/reviews"], cwd=self.root
+            ["api", f"repos/{name}/pulls/{number}/reviews"], cwd=self.root
         )
         if problem:
             return (), problem
@@ -197,8 +206,11 @@ class GitHubForge(ForgeAdapterInterface):
         )
 
     def get_check_results(self, head_sha: str) -> tuple[tuple[Any, ...], str]:
+        name, problem = self.repository_name()
+        if problem:
+            return (), problem
         val, problem = self.transport.survey(
-            ["api", f"repos/{self._repository()}/commits/{head_sha}/check-runs"], cwd=self.root
+            ["api", f"repos/{name}/commits/{head_sha}/check-runs"], cwd=self.root
         )
         if problem:
             return (), problem
@@ -264,9 +276,12 @@ class GitHubForge(ForgeAdapterInterface):
         return ForgeRelease(tag=tag, name=name, draft=draft), ""
 
     def set_protected_ref(self, ref: str, protected: bool) -> tuple[bool, str]:
+        name, problem = self.repository_name()
+        if problem:
+            return False, problem
         method = "PUT" if protected else "DELETE"
         _, problem = self.transport.survey(
-            ["api", f"repos/{self._repository()}/branches/{ref}/protection", "--method", method],
+            ["api", f"repos/{name}/branches/{ref}/protection", "--method", method],
             cwd=self.root,
         )
         if problem:
@@ -274,9 +289,10 @@ class GitHubForge(ForgeAdapterInterface):
         return True, ""
 
     def get_protected_refs(self) -> tuple[frozenset[str], str]:
-        val, problem = self.transport.survey(
-            ["api", f"repos/{self._repository()}/branches"], cwd=self.root
-        )
+        name, problem = self.repository_name()
+        if problem:
+            return frozenset(), problem
+        val, problem = self.transport.survey(["api", f"repos/{name}/branches"], cwd=self.root)
         if problem:
             return frozenset(), problem
         if not isinstance(val, list):
@@ -295,5 +311,65 @@ class GitHubForge(ForgeAdapterInterface):
             return [], f"`{label}` returned a JSON object where a listing was expected"
         return value, ""
 
-    def _repository(self) -> str:
-        return self.repository
+    def repository_name(self) -> tuple[str, str]:
+        if self.repository:
+            return self.repository, ""
+        exported = os.environ.get("GH_REPO", "")
+        if exported:
+            return exported, ""
+        value, problem = self._read(["repo", "view", "--json", "nameWithOwner"])
+        if problem:
+            return "", problem
+        name = value.get("nameWithOwner") if isinstance(value, dict) else None
+        if isinstance(name, str) and name:
+            return name, ""
+        return "", "`gh repo view` did not name the repository"
+
+    def delete_branch(self, branch: str) -> tuple[bool, str]:
+        name, problem = self.repository_name()
+        if problem:
+            return False, problem
+        run, problem = self._run(
+            ["api", f"repos/{name}/git/refs/heads/{branch}", "--method", "DELETE"]
+        )
+        if run is None:
+            return False, problem
+        if run.returncode == 0:
+            return True, ""
+        return False, self._failed(run, "gh api", with_stdout=True)
+
+    def _scoped(self, head: list[str], tail: list[str]) -> list[str]:
+        """`head`, then `--repo <name>` only when this adapter is bound, then `tail`."""
+        return head + (["--repo", self.repository] if self.repository else []) + tail
+
+    def _read(self, args: Sequence[str], *, stdin: str | None = None) -> tuple[Any, str]:
+        """The JSON `gh` printed, and a problem. Never raises (vibey-gh ADR 0001)."""
+        try:
+            return self.transport.json(args, cwd=self.root, stdin=stdin), ""
+        except FileNotFoundError:
+            return None, self._not_installed()
+        except RuntimeError as error:
+            return None, str(error)
+        except ValueError:
+            label = " ".join((self.transport.executable, *args[:2]))
+            return None, f"`{label}` returned output that is not JSON"
+
+    def _run(
+        self, args: Sequence[str], *, stdin: str | None = None
+    ) -> tuple[subprocess.CompletedProcess[str] | None, str]:
+        """The finished `gh` process, whatever it exited with, and a problem."""
+        try:
+            return self.transport.run(args, cwd=self.root, stdin=stdin), ""
+        except FileNotFoundError:
+            return None, self._not_installed()
+
+    def _not_installed(self) -> str:
+        return f"the GitHub CLI (`{self.transport.executable}`) is not installed"
+
+    @staticmethod
+    def _failed(
+        run: subprocess.CompletedProcess[str], label: str, *, with_stdout: bool = False
+    ) -> str:
+        """What a failed `gh` said, or which command exited with what."""
+        detail = (run.stderr or (run.stdout if with_stdout else "") or "").strip()
+        return detail or f"`{label}` exited {run.returncode}"

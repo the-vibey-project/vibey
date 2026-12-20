@@ -277,6 +277,20 @@ class GitLabForge(ForgeAdapterInterface):
             return frozenset(), "Expected list of protected branches"
         return frozenset(str(b.get("name", "")) for b in val if isinstance(b, dict)), ""
 
+    def repository_name(self) -> tuple[str, str]:
+        if self.repository:
+            return self.repository, ""
+        remedy = "set [platform] repository, or give the clone an origin remote"
+        return "", f"no GitLab repository is named: {remedy}"
+
+    def delete_branch(self, branch: str) -> tuple[bool, str]:
+        branch_path = quote(branch, safe="")
+        path = f"projects/{self._project()}/repository/branches/{branch_path}"
+        _, problem = self.transport.survey([path, "DELETE", ""], cwd=self.root)
+        if problem:
+            return False, problem
+        return True, ""
+
     def _project(self) -> str:
         return quote(self.repository, safe="")
 

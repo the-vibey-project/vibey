@@ -252,6 +252,20 @@ class ForgejoForge(ForgeAdapterInterface):
             return frozenset(), "Expected list of protected branches"
         return frozenset(str(b.get("branch", "")) for b in val if isinstance(b, dict)), ""
 
+    def repository_name(self) -> tuple[str, str]:
+        if self.repository:
+            return self.repository, ""
+        remedy = "set [platform] repository, or give the clone an origin remote"
+        return "", f"no Forgejo repository is named: {remedy}"
+
+    def delete_branch(self, branch: str) -> tuple[bool, str]:
+        branch_path = quote(branch, safe="/")
+        path = f"repos/{self._repository()}/branches/{branch_path}"
+        _, problem = self.transport.survey([path, "DELETE", ""], cwd=self.root)
+        if problem:
+            return False, problem
+        return True, ""
+
     def _repository(self) -> str:
         return quote(self.repository, safe="/")
 

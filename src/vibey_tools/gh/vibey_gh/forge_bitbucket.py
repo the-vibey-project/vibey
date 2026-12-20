@@ -319,6 +319,20 @@ class BitbucketForge(ForgeAdapterInterface):
             "",
         )
 
+    def repository_name(self) -> tuple[str, str]:
+        if self.repository:
+            return self.repository, ""
+        remedy = "set [platform] repository, or give the clone an origin remote"
+        return "", f"no Bitbucket repository is named: {remedy}"
+
+    def delete_branch(self, branch: str) -> tuple[bool, str]:
+        branch_path = quote(branch, safe="/")
+        path = f"{self._base()}/refs/branches/{branch_path}"
+        _, problem = self.transport.survey([path, "DELETE", ""], cwd=self.root)
+        if problem:
+            return False, problem
+        return True, ""
+
     def _base(self) -> str:
         return f"repositories/{quote(self.repository, safe='/')}"
 
