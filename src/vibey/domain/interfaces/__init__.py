@@ -72,6 +72,7 @@ from vibey.domain.interfaces.ledger_tier_interface import (
     TierConfigInterface,
 )
 from vibey.domain.interfaces.model_families_interface import ModelFamiliesInterface
+from vibey.domain.interfaces.ollama_variant_interface import OllamaVariantPolicyInterface
 from vibey.domain.interfaces.paid_defaults_interface import (
     PaidDefaultInterface,
     PaidDefaultsInterface,
@@ -269,6 +270,7 @@ __all__ = [
     "RepeatedFailurePolicyInterface",
     "NoticeChannelsInterface",
     "ReminderScheduleInterface",
+    "OllamaVariantPolicyInterface",
     "PaidDefaultInterface",
     "PaidDefaultsInterface",
     "PhaseSpendInterface",
