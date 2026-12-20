@@ -25,6 +25,7 @@ from typing import Any
 import pytest
 
 from vibey_gh import github_state
+from vibey_gh.forge_github import GitHubForge
 from vibey_gh.gh_transport import GhTransport
 from vibey_gh.interfaces.gh_transport_interface import GhTransportInterface
 
@@ -483,10 +484,13 @@ def test_upsert_comment_builds_the_same_command(
     witness, workdir, monkeypatch, comments, subject, argv
 ):
     monkeypatch.setenv("GH_REPO", "o/r")
+    forge = GitHubForge(root=workdir)
     witness.fake.script({key(*argv): {"out": "{}"}})
     seen = witness.compare(
         lambda: Before.upsert_comment(7, BODY, comments, PATTERN, subject=subject),
-        lambda: github_state.upsert_comment(7, BODY, comments, PATTERN, subject=subject),
+        lambda: github_state.upsert_comment(
+            7, BODY, comments, PATTERN, subject=subject, forge=forge
+        ),
     )
     assert seen["outcome"] == ("returned", None)
     assert seen["invocations"] == [{"argv": argv, "cwd": str(workdir), "stdin": None}]
@@ -496,29 +500,33 @@ def test_upsert_comment_resolves_the_repository_through_the_same_call(
     witness, workdir, monkeypatch
 ):
     monkeypatch.delenv("GH_REPO", raising=False)
+    forge = GitHubForge(root=workdir)
     view = ["repo", "view", "--json", "nameWithOwner"]
     witness.fake.script({key(*view): {"out": '{"nameWithOwner": "o/r"}'}, key(*CREATE): {}})
     seen = witness.compare(
         lambda: Before.upsert_comment(7, BODY, [], PATTERN),
-        lambda: github_state.upsert_comment(7, BODY, [], PATTERN),
+        lambda: github_state.upsert_comment(7, BODY, [], PATTERN, forge=forge),
     )
     assert [call["argv"] for call in seen["invocations"]] == [view, CREATE]
 
 
 def test_upsert_comment_fails_the_same_way(witness, workdir, monkeypatch):
     monkeypatch.setenv("GH_REPO", "o/r")
+    forge = GitHubForge(root=workdir)
     witness.fake.script({key(*REST_EDIT): {"err": "HTTP 422\n", "code": 1}})
     comments = [{**STATE, "databaseId": 9}]
     seen = witness.compare(
         lambda: Before.upsert_comment(7, BODY, comments, PATTERN, error="could not save"),
-        lambda: github_state.upsert_comment(7, BODY, comments, PATTERN, error="could not save"),
+        lambda: github_state.upsert_comment(
+            7, BODY, comments, PATTERN, error="could not save", forge=forge
+        ),
     )
     assert seen["outcome"] == ("raised", "RuntimeError", "could not save: HTTP 422")
 
     nameless = [STATE]
     seen = witness.compare(
         lambda: Before.upsert_comment(7, BODY, nameless, PATTERN),
-        lambda: github_state.upsert_comment(7, BODY, nameless, PATTERN),
+        lambda: github_state.upsert_comment(7, BODY, nameless, PATTERN, forge=forge),
     )
     assert seen == {
         "outcome": (

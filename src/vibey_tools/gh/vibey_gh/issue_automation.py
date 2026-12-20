@@ -40,6 +40,7 @@ from vibey_gh.config import (
     GhConfig,
     normalise_actor,
 )
+from vibey_gh.interfaces.forge_adapter_interface import ForgeAdapterInterface
 
 STATE_MARKER = "vibey-gh-issue-automation"
 AUTOMATION_LABELS = (
@@ -358,7 +359,12 @@ def updated_state(issue: dict[str, Any], payload: dict[str, Any]) -> IssueState:
 
 
 def upsert_state(
-    number: int, state: IssueState, summary: str, comments: list[dict[str, Any]]
+    number: int,
+    state: IssueState,
+    summary: str,
+    comments: list[dict[str, Any]],
+    *,
+    forge: ForgeAdapterInterface | None = None,
 ) -> None:
     github_state.upsert_comment(
         number,
@@ -367,6 +373,7 @@ def upsert_state(
         _STATE_RE,
         subject="issue",
         error="could not persist issue automation state",
+        forge=forge,
     )
 
 

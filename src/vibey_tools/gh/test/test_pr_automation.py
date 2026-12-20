@@ -16,6 +16,7 @@ from vibey_gh.config import (
     PrAutomationObservabilityConfig,
     load_config,
 )
+from vibey_gh.forge_github import GitHubForge
 from vibey_gh.install import WORKFLOWS, installation_notices, render_workflow
 
 
@@ -555,43 +556,52 @@ def completed(code=0, out="", err=""):
     return subprocess.CompletedProcess([], code, out, err)
 
 
-def test_github_helpers_and_state_persistence(monkeypatch, tmp_path):
-    calls = []
-
-    def run(args, **kwargs):
-        calls.append(args)
-        if args[:3] == ["gh", "repo", "view"]:
-            return completed(out='{"nameWithOwner":"o/r"}')
-        return completed(out="{}")
-
-    monkeypatch.setattr(subprocess, "run", run)
-    assert pa._gh_json("repo", "view") == {"nameWithOwner": "o/r"}
+def test_github_helpers_and_state_persistence(monkeypatch, tmp_path, fake_gh):
+    monkeypatch.delenv("GH_REPO", raising=False)
+    forge = GitHubForge(root=tmp_path)
     state = pa.AutomationState("a", "a")
-    pa.upsert_state(1, state, "new", [])
-    pa.upsert_state(1, state, "new after ordinary comment", [{"body": "hello"}])
-    pa.upsert_state(1, state, "edit", [{"body": pa.state_body(state, "x"), "databaseId": 9}])
-    pa.upsert_state(
-        1,
-        state,
-        "graphql edit",
-        [{"body": pa.state_body(state, "x"), "databaseId": None, "id": "IC_node"}],
+    body = pa.state_body(state, "s")
+    stored = pa.state_body(state, "x")
+    mutation = (
+        "mutation($id:ID!,$body:String!){updateIssueComment(input:{id:$id,body:$body})"
+        "{issueComment{id}}}"
     )
-    assert any(command[:3] == ["gh", "pr", "comment"] for command in calls)
-    assert any("issues/comments/9" in " ".join(command) for command in calls)
-    assert any(command[:3] == ["gh", "api", "graphql"] for command in calls)
+    named = {"out": '{"nameWithOwner":"o/r"}'}
+    fake_gh.script(
+        {
+            "repo view": named,
+            "repo view --json nameWithOwner": named,
+            f"pr comment 1 --repo o/r --body {body}": {},
+            f"api repos/o/r/issues/comments/9 --method PATCH --field body={body}": {},
+            f"api graphql --field query={mutation} --field id=IC_node --field body={body}": {},
+            f"pr comment 2 --repo explicit/repository --body {body}": {},
+        }
+    )
+    assert pa._gh_json("repo", "view") == {"nameWithOwner": "o/r"}
+    pa.upsert_state(1, state, "s", [], forge=forge)
+    pa.upsert_state(1, state, "s", [{"body": "hello"}], forge=forge)
+    pa.upsert_state(1, state, "s", [{"body": stored, "databaseId": 9}], forge=forge)
+    node = {"body": stored, "databaseId": None, "id": "IC_node"}
+    pa.upsert_state(1, state, "s", [node], forge=forge)
+    argvs = [call["argv"] for call in fake_gh.invocations()]
+    assert any(argv[:2] == ["pr", "comment"] for argv in argvs)
+    assert any("issues/comments/9" in " ".join(argv) for argv in argvs)
+    assert any(argv[:2] == ["api", "graphql"] for argv in argvs)
     with pytest.raises(RuntimeError, match="comment has no ID"):
-        pa.upsert_state(1, state, "bad", [{"body": pa.state_body(state, "x")}])
+        pa.upsert_state(1, state, "s", [{"body": stored}], forge=forge)
 
     monkeypatch.setenv("GH_REPO", "explicit/repository")
-    calls.clear()
-    pa.upsert_state(2, state, "explicit", [])
-    assert "explicit/repository" in calls[0]
+    fake_gh.forget()
+    pa.upsert_state(2, state, "s", [], forge=forge)
+    (explicit,) = fake_gh.invocations()
+    assert "explicit/repository" in explicit["argv"]
+    assert explicit["cwd"] == str(tmp_path.resolve())
 
-    monkeypatch.setattr(subprocess, "run", lambda *a, **k: completed(1, err="boom"))
+    fake_gh.script({"api x": {"err": "boom", "code": 1}})
     with pytest.raises(RuntimeError, match="gh api"):
         pa._gh_json("api", "x")
     with pytest.raises(RuntimeError, match="persist"):
-        pa.upsert_state(1, state, "x", [])
+        pa.upsert_state(1, state, "s", [], forge=forge)
 
 
 def test_trust_without_an_owner(tmp_path):

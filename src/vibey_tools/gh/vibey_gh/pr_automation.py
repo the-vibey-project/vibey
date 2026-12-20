@@ -18,6 +18,7 @@ from typing import Any, cast
 
 from vibey_gh import github_state
 from vibey_gh.config import GhConfig, normalise_actor
+from vibey_gh.interfaces.forge_adapter_interface import ForgeAdapterInterface
 from vibey_gh.issue_automation import sanitize
 from vibey_gh.review_contract import REVIEW_CONTRACT
 
@@ -586,7 +587,12 @@ def updated_state(
 
 
 def upsert_state(
-    number: int, state: AutomationState, summary: str, comments: list[dict[str, Any]]
+    number: int,
+    state: AutomationState,
+    summary: str,
+    comments: list[dict[str, Any]],
+    *,
+    forge: ForgeAdapterInterface | None = None,
 ) -> None:
     github_state.upsert_comment(
         number,
@@ -595,6 +601,7 @@ def upsert_state(
         _STATE_RE,
         subject="pr",
         error="could not persist PR automation state",
+        forge=forge,
     )
 
 
