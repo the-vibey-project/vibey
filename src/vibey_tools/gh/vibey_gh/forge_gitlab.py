@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 import re
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
 from typing import Any
 from urllib.parse import quote
@@ -548,3 +548,17 @@ class GitLabForge(ForgeAdapterInterface):
             path = f"projects/{self._project()}/labels/{quote(name, safe='')}"
             return self._sent(path, "PUT", fields)
         return False, problem
+
+    def comment_on_issue(self, number: int, body: str) -> tuple[bool, str]:
+        path = f"projects/{self._project()}/issues/{number}/notes"
+        return self._sent(path, "POST", {"body": body})
+
+    def update_comment(self, comment: Mapping[str, Any], body: str) -> tuple[bool, str]:
+        note_id = str(comment.get("id") or "")
+        kind = str(comment.get("noteable_type") or "")
+        iid = str(comment.get("noteable_iid") or "")
+        if not (note_id and kind and iid):
+            return False, "comment has no ID"
+        collection = "merge_requests" if kind == "MergeRequest" else "issues"
+        path = f"projects/{self._project()}/{collection}/{iid}/notes/{note_id}"
+        return self._sent(path, "PUT", {"body": body})

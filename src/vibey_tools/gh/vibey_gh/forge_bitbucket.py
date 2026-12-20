@@ -18,6 +18,7 @@ rows takes the first `limit` of what came back; it never reports a truncated lis
 from __future__ import annotations
 
 import json
+from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from typing import Any
 from urllib.parse import quote
@@ -63,6 +64,8 @@ _NO_FACTS = "no Bitbucket translator for the change-request facts exists yet"
 # Why a filtered listing of open pull requests is not answered: no reader for it is built.
 _NO_LISTING = "no Bitbucket reader for filtered pull request listings exists yet"
 # Why a pull request's state changes are not answered: none of those routes is verified.
+# Why an issue comment is not written: no Bitbucket issue-comment route is verified.
+_NO_ISSUES = "no verified Bitbucket route for issue comments exists yet"
 _NO_ACTIONS = "no verified Bitbucket route for this pull request action exists yet"
 # Why waiting for checks is not answered: no poller for Bitbucket's build statuses is built.
 _NO_CHECK_WAIT = "no Bitbucket poller for a pull request's build statuses exists yet"
@@ -345,6 +348,12 @@ class BitbucketForge(ForgeAdapterInterface):
         self, name: str, *, colour: str, description: str, update_existing: bool
     ) -> tuple[bool, str]:
         return False, self._unsupported("creating a label", _NO_OBJECT["label"])
+
+    def comment_on_issue(self, number: int, body: str) -> tuple[bool, str]:
+        return False, self._unsupported("commenting on an issue", _NO_ISSUES)
+
+    def update_comment(self, comment: Mapping[str, Any], body: str) -> tuple[bool, str]:
+        return False, self._unsupported("editing a comment", _NO_ISSUES)
 
     def create_release(
         self, tag: str, name: str, body: str, draft: bool = False

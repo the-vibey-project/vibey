@@ -18,7 +18,7 @@ import json
 import os
 import re
 import subprocess
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any
 from urllib.parse import urlencode
@@ -39,6 +39,13 @@ from vibey_gh.protected_paths import ProtectedPathsGuard
 # The host `gh` talks to when nothing names another. Naming it changes nothing, so a
 # `[platform] host` equal to it is not exported to the client (see `GhTransport.host`).
 GH_DEFAULT_HOST = "github.com"
+
+# The GraphQL mutation that edits an issue comment by node id, for comments that carry no
+# database id (the REST route needs one).
+UPDATE_COMMENT_MUTATION = (
+    "mutation($id:ID!,$body:String!){updateIssueComment(input:{id:$id,body:$body})"
+    "{issueComment{id}}}"
+)
 
 # `gh pr edit` reads the pull request over GraphQL first, and a gh old enough to still ask
 # for `projectCards` is refused outright now that Projects (classic) is sunset. The REST
@@ -679,3 +686,30 @@ class GitHubForge(ForgeAdapterInterface):
         if update_existing:
             args += ["--force"]
         return self._acted(args, "gh label create")
+
+    def comment_on_issue(self, number: int, body: str) -> tuple[bool, str]:
+        args = self._scoped(["issue", "comment", str(number)], ["--body", body])
+        return self._acted(args, "gh issue comment")
+
+    def update_comment(self, comment: Mapping[str, Any], body: str) -> tuple[bool, str]:
+        if comment.get("databaseId") is not None:
+            name, problem = self.repository_name()
+            if problem:
+                return False, problem
+            route = f"repos/{name}/issues/comments/{comment['databaseId']}"
+            args = ["api", route, "--method", "PATCH", "--field", f"body={body}"]
+        else:
+            node = comment.get("id")
+            if not node:
+                return False, "comment has no ID"
+            args = [
+                "api",
+                "graphql",
+                "--field",
+                f"query={UPDATE_COMMENT_MUTATION}",
+                "--field",
+                f"id={node}",
+                "--field",
+                f"body={body}",
+            ]
+        return self._acted(args, "gh api")
