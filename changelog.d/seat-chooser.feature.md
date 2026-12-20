@@ -1,0 +1,1 @@
+Adds `SeatChooser`, the loop's own smooth weighted round robin over the plain-weight candidates a caller sends: `default_adapter` claims order 0 and wins first ties, a zero-weight candidate keeps its place but never wins, a `pin` bypasses weight and leaves the cursors as stored, and the seat is the model slug (sovereign) or the engine id (paid) (#557).
