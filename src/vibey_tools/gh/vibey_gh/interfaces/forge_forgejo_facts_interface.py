@@ -10,7 +10,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from typing import Any, Protocol, runtime_checkable
 
-from vibey_gh.forge import CheckResult
+from vibey_gh.forge import ChangeRequest, CheckResult
 
 
 @runtime_checkable
@@ -62,4 +62,8 @@ class ForgejoFactsInterface(Protocol):
         comments: Sequence[Mapping[str, Any]],
     ) -> dict[str, Any]:
         """The facts for `THREADED_CHANGE_REQUEST_FACT_KEYS`."""
+        ...
+
+    def branch_request(self, raw: dict[str, Any]) -> ChangeRequest:
+        """One open change request's number, branches, head commit, text and fork flag."""
         ...

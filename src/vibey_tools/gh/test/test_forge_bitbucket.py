@@ -313,3 +313,15 @@ def test_bitbucket_refuses_the_filtered_listings_it_cannot_read():
     assert between is None and "Bitbucket" in problem
     labelled, problem = forge.labelled_open_change_request_numbers(label="L")
     assert labelled == () and "Bitbucket" in problem
+
+
+def test_bitbucket_refuses_to_list_open_change_request_branches():
+    requests, problem = _forge(ScriptedTransport()).open_change_request_branches(limit=100)
+    assert requests == () and "Bitbucket" in problem and "branches" in problem
+
+
+def test_bitbucket_refuses_to_wait_for_checks():
+    done, problem = _forge(ScriptedTransport()).wait_for_checks(
+        5, interval_seconds=30, timeout_seconds=600
+    )
+    assert done is False and "Bitbucket" in problem and "checks" in problem

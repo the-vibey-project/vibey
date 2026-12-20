@@ -7,6 +7,8 @@ Implements `vibey_gh.interfaces.forge_adapter_interface` on the `ForgejoTranspor
 from __future__ import annotations
 
 import json
+import time
+from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from typing import Any
 from urllib.parse import quote
@@ -35,6 +37,7 @@ class ForgejoForge(ForgeAdapterInterface):
     page_size: int = 50
     max_pages: int = 100
     host: str = "forgejo.local"
+    sleep: Callable[[float], None] = field(default=time.sleep, repr=False, compare=False)
 
     def for_repository(self, repository: str) -> ForgejoForge:
         return replace(self, repository=repository)
@@ -408,3 +411,47 @@ class ForgejoForge(ForgeAdapterInterface):
             )
         ]
         return tuple(sorted(numbers)), ""
+
+    def open_change_request_branches(self, *, limit: int) -> tuple[tuple[ChangeRequest, ...], str]:
+        path = f"repos/{self._repository()}/pulls?state=open"
+        pulls, problem = self._pages(path, most=limit)
+        if problem:
+            return (), problem
+        facts = ForgejoFacts()
+        requests = tuple(
+            facts.branch_request(pull) for pull in pulls if isinstance(pull.get("number"), int)
+        )
+        return requests, ""
+
+    def wait_for_checks(
+        self, number: int, *, interval_seconds: int, timeout_seconds: int
+    ) -> tuple[bool, str]:
+        if interval_seconds < 1:
+            return False, f"checks cannot be polled every {interval_seconds} seconds"
+        rounds = max(1, timeout_seconds // interval_seconds)
+        for round_number in range(rounds):
+            if round_number:
+                self.sleep(interval_seconds)
+            pull, problem = self.transport.survey(
+                [f"repos/{self._repository()}/pulls/{number}"], cwd=self.root
+            )
+            if problem:
+                return False, problem
+            head = pull.get("head") if isinstance(pull, dict) else None
+            sha = head.get("sha") if isinstance(head, dict) else None
+            if not isinstance(sha, str) or not sha:
+                return False, f"Forgejo did not answer the head of pull request {number}"
+            status, problem = self.transport.survey(
+                [f"repos/{self._repository()}/commits/{sha}/status"], cwd=self.root
+            )
+            if problem:
+                return False, problem
+            combined: dict[str, Any] = status if isinstance(status, dict) else {}
+            state = combined.get("state")
+            if state == "success":
+                return True, ""
+            if state in {"failure", "error"}:
+                return False, f"checks on {sha[:12]} ended {state}"
+            if combined.get("total_count") == 0:
+                return False, "no checks are reported on the change request's head"
+        return False, f"checks did not settle within {timeout_seconds} seconds"
