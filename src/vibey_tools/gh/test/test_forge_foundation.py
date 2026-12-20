@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import dataclasses
+import subprocess
 import urllib.request
 
 import pytest
@@ -11,10 +12,13 @@ from forge_doubles import RoutedTransport
 
 from vibey_gh.config import GhConfig, PlatformConfig
 from vibey_gh.forge import ForgeKind, ForgeRelease, NotSupported
+from vibey_gh.forge_bitbucket import BitbucketForge
 from vibey_gh.forge_forgejo import ForgejoForge
+from vibey_gh.forge_github import GitHubForge
 from vibey_gh.forge_gitlab import GitLabForge
 from vibey_gh.forge_selector import ForgeSelector
 from vibey_gh.forgejo_transport import ForgejoTransport
+from vibey_gh.gh_transport import GhTransport
 from vibey_gh.gitlab_transport import GitLabTransport
 from vibey_gh.interfaces import (
     ForgejoTransportInterface,
@@ -276,3 +280,151 @@ def test_selector_hands_the_host_to_the_adapter(tmp_path):
     assert forgejo.transport.host == "git.example.org"
     assert ForgeSelector._forgejo(GhConfig(root=tmp_path)).host == "forgejo.local"
     assert ForgeSelector._gitlab(GhConfig(root=tmp_path)).host == "gitlab.com"
+
+
+def test_github_scope_is_empty_until_bound(tmp_path):
+    forge = GitHubForge(root=tmp_path)
+    unbound = ["pr", "view", "7", "--json", "x"]
+    assert forge._scoped(["pr", "view", "7"], ["--json", "x"]) == unbound
+    bound = ["pr", "view", "7", "--repo", "o/r", "--json", "x"]
+    assert forge.for_repository("o/r")._scoped(["pr", "view", "7"], ["--json", "x"]) == bound
+
+
+def test_github_repository_name_prefers_binding_then_gh_repo_then_gh(
+    fake_gh, tmp_path, monkeypatch
+):
+    forge = GitHubForge(root=tmp_path)
+    assert forge.for_repository("o/r").repository_name() == ("o/r", "")
+    monkeypatch.setenv("GH_REPO", "a/b")
+    assert forge.repository_name() == ("a/b", "")
+    assert fake_gh.invocations() == []
+    monkeypatch.setenv("GH_REPO", "")
+    key = "repo view --json nameWithOwner"
+    fake_gh.script({key: {"out": '{"nameWithOwner": "c/d"}'}})
+    assert forge.repository_name() == ("c/d", "")
+    argv = ["repo", "view", "--json", "nameWithOwner"]
+    expected = [{"argv": argv, "cwd": str(tmp_path.resolve()), "stdin": None}]
+    assert fake_gh.invocations() == expected
+    fake_gh.script({key: {"err": "boom\n", "code": 1}})
+    assert forge.repository_name() == ("", "gh repo view --json nameWithOwner: boom")
+    unnamed = "`gh repo view` did not name the repository"
+    fake_gh.script({key: {"out": "{}"}})
+    assert forge.repository_name() == ("", unnamed)
+    fake_gh.script({key: {"out": "[]"}})
+    assert forge.repository_name() == ("", unnamed)
+    absent = GhTransport(executable="gh-not-installed")
+    missing = GitHubForge(root=tmp_path, transport=absent)
+    not_installed = "the GitHub CLI (`gh-not-installed`) is not installed"
+    assert missing.repository_name() == ("", not_installed)
+
+
+def test_github_read_and_run_turn_every_failure_into_a_problem(fake_gh, tmp_path):
+    fake_gh.script(
+        {
+            "pr view 7": {"out": '{"a": 1}'},
+            "pr view 8": {"err": "nope\n", "code": 1},
+            "pr view 9": {"out": "not json"},
+        }
+    )
+    forge = GitHubForge(root=tmp_path)
+    assert forge._read(["pr", "view", "7"]) == ({"a": 1}, "")
+    assert forge._read(["pr", "view", "8"]) == (None, "gh pr view 8: nope")
+    not_json = "`gh pr view` returned output that is not JSON"
+    assert forge._read(["pr", "view", "9"]) == (None, not_json)
+    run, problem = forge._run(["pr", "view", "8"])
+    assert problem == "" and run is not None and run.returncode == 1
+    absent = GhTransport(executable="gh-not-installed")
+    missing = GitHubForge(root=tmp_path, transport=absent)
+    not_installed = "the GitHub CLI (`gh-not-installed`) is not installed"
+    assert missing._read(["pr", "view", "7"]) == (None, not_installed)
+    assert missing._run(["pr", "view", "7"]) == (None, not_installed)
+
+
+def test_github_failed_prefers_stderr_then_stdout_then_the_exit_code():
+    both = subprocess.CompletedProcess(["gh"], 1, stdout="out\n", stderr="err\n")
+    only_out = subprocess.CompletedProcess(["gh"], 2, stdout="out\n", stderr="")
+    silent = subprocess.CompletedProcess(["gh"], 3, stdout=None, stderr=None)
+    assert GitHubForge._failed(both, "gh api") == "err"
+    assert GitHubForge._failed(only_out, "gh api") == "`gh api` exited 2"
+    assert GitHubForge._failed(only_out, "gh api", with_stdout=True) == "out"
+    assert GitHubForge._failed(silent, "gh api", with_stdout=True) == "`gh api` exited 3"
+
+
+def test_github_delete_branch_runs_todays_argv(fake_gh, tmp_path, monkeypatch):
+    monkeypatch.setenv("GH_REPO", "o/r")
+    key = "api repos/o/r/git/refs/heads/fix/thing --method DELETE"
+    fake_gh.script({key: {"out": ""}})
+    forge = GitHubForge(root=tmp_path)
+    assert forge.delete_branch("fix/thing") == (True, "")
+    argv = ["api", "repos/o/r/git/refs/heads/fix/thing", "--method", "DELETE"]
+    expected = [{"argv": argv, "cwd": str(tmp_path.resolve()), "stdin": None}]
+    assert fake_gh.invocations() == expected
+    fake_gh.script({key: {"err": "Reference does not exist\n", "code": 1}})
+    assert forge.delete_branch("fix/thing") == (False, "Reference does not exist")
+    fake_gh.script({key: {"out": '{"message": "Not Found"}\n', "code": 1}})
+    assert forge.delete_branch("fix/thing") == (False, '{"message": "Not Found"}')
+    monkeypatch.delenv("GH_REPO")
+    unnamed = "gh repo view --json nameWithOwner: no scripted answer"
+    assert forge.delete_branch("fix/thing") == (False, unnamed)
+    absent = GhTransport(executable="gh-not-installed")
+    missing = GitHubForge(root=tmp_path, repository="o/r", transport=absent)
+    not_installed = "the GitHub CLI (`gh-not-installed`) is not installed"
+    assert missing.delete_branch("fix/thing") == (False, not_installed)
+
+
+def test_github_verbs_take_the_repository_from_repository_name(fake_gh, tmp_path, monkeypatch):
+    monkeypatch.delenv("GH_REPO", raising=False)
+    forge = GitHubForge(root=tmp_path)
+    problem = "gh repo view --json nameWithOwner: no scripted answer"
+    assert forge.list_artifacts("issue") == ([], problem)
+    assert forge.get_reviews(7) == ((), problem)
+    assert forge.get_check_results("abc") == ((), problem)
+    assert forge.set_protected_ref("main", True) == (False, problem)
+    assert forge.get_protected_refs() == (frozenset(), problem)
+    monkeypatch.setenv("GH_REPO", "o/r")
+    fake_gh.forget()
+    fake_gh.script({"api repos/o/r/pulls/7/reviews": {"out": "[]"}})
+    assert forge.get_reviews(7) == ((), "")
+    argv = ["api", "repos/o/r/pulls/7/reviews"]
+    expected = [{"argv": argv, "cwd": str(tmp_path.resolve()), "stdin": None}]
+    assert fake_gh.invocations() == expected
+
+
+def test_forgejo_and_gitlab_repository_name_and_delete_branch_routes(tmp_path):
+    forgejo_transport = RoutedTransport({"repos/o/r/branches/fix/thing DELETE": ({}, "")})
+    forgejo = ForgejoForge(root=tmp_path, repository="o/r", transport=forgejo_transport)
+    assert forgejo.repository_name() == ("o/r", "")
+    assert forgejo.delete_branch("fix/thing") == (True, "")
+    assert forgejo_transport.calls == [("repos/o/r/branches/fix/thing", "DELETE", "")]
+    gitlab_route = "projects/o%2Fr/repository/branches/fix%2Fthing DELETE"
+    gitlab_transport = RoutedTransport({gitlab_route: ({}, "")})
+    gitlab = GitLabForge(root=tmp_path, repository="o/r", transport=gitlab_transport)
+    assert gitlab.repository_name() == ("o/r", "")
+    assert gitlab.delete_branch("fix/thing") == (True, "")
+    deleted = ("projects/o%2Fr/repository/branches/fix%2Fthing", "DELETE", "")
+    assert gitlab_transport.calls == [deleted]
+    refused = ForgejoForge(root=tmp_path, repository="o/r", transport=RoutedTransport())
+    assert refused.delete_branch("x") == (False, "no route for repos/o/r/branches/x DELETE")
+    refused_gitlab = GitLabForge(root=tmp_path, repository="o/r", transport=RoutedTransport())
+    gitlab_refusal = "no route for projects/o%2Fr/repository/branches/x DELETE"
+    assert refused_gitlab.delete_branch("x") == (False, gitlab_refusal)
+    remedy = "set [platform] repository, or give the clone an origin remote"
+    forgejo_unnamed = f"no Forgejo repository is named: {remedy}"
+    assert ForgejoForge(root=tmp_path).repository_name() == ("", forgejo_unnamed)
+    gitlab_unnamed = f"no GitLab repository is named: {remedy}"
+    assert GitLabForge(root=tmp_path).repository_name() == ("", gitlab_unnamed)
+
+
+def test_bitbucket_repository_name_and_delete_branch_route(tmp_path):
+    route = "repositories/o/r/refs/branches/fix/thing DELETE"
+    transport = RoutedTransport({route: ({}, "")})
+    forge = BitbucketForge(root=tmp_path, repository="o/r", transport=transport)
+    assert forge.repository_name() == ("o/r", "")
+    assert forge.delete_branch("fix/thing") == (True, "")
+    assert transport.calls == [("repositories/o/r/refs/branches/fix/thing", "DELETE", "")]
+    refused = BitbucketForge(root=tmp_path, repository="o/r", transport=RoutedTransport())
+    expected = "no route for repositories/o/r/refs/branches/x DELETE"
+    assert refused.delete_branch("x") == (False, expected)
+    remedy = "set [platform] repository, or give the clone an origin remote"
+    unnamed = f"no Bitbucket repository is named: {remedy}"
+    assert BitbucketForge(root=tmp_path).repository_name() == ("", unnamed)

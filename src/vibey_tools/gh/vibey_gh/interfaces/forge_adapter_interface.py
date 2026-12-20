@@ -41,6 +41,16 @@ class ForgeAdapterInterface(Protocol):
         """Return the same adapter bound to the repository namespace it will call."""
         ...
 
+    # --- Repository ---
+
+    def repository_name(self) -> tuple[str, str]:
+        """The `owner/name` this adapter calls, and a problem."""
+        ...
+
+    def delete_branch(self, branch: str) -> tuple[bool, str]:
+        """Deletes a branch on the forge, and a problem."""
+        ...
+
     # --- Generic Walk (for snapshots) ---
 
     def list_artifacts(

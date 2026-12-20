@@ -1,0 +1,1 @@
+Every forge adapter answers `repository_name()` and `delete_branch()`, and the GitHub adapter resolves the repository (bound name, `$GH_REPO`, then `gh repo view`) before each `repos/{name}/…` call instead of building `repos//…` paths.
