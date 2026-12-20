@@ -139,6 +139,14 @@ class ForgeAdapterInterface(Protocol):
         """Up to `limit` open change requests, each with its head branch and fork flag."""
         ...
 
+    # --- Change-request checks ---
+
+    def wait_for_checks(
+        self, number: int, *, interval_seconds: int, timeout_seconds: int
+    ) -> tuple[bool, str]:
+        """Wait until a change request's checks settle; True when they all passed."""
+        ...
+
     # --- Mutations ---
 
     def create_comment(self, number: int, body: str) -> tuple[ForgeComment | None, str]:

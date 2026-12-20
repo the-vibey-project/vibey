@@ -62,6 +62,8 @@ _NO_OBJECT = {
 _NO_FACTS = "no Bitbucket translator for the change-request facts exists yet"
 # Why a filtered listing of open pull requests is not answered: no reader for it is built.
 _NO_LISTING = "no Bitbucket reader for filtered pull request listings exists yet"
+# Why waiting for checks is not answered: no poller for Bitbucket's build statuses is built.
+_NO_CHECK_WAIT = "no Bitbucket poller for a pull request's build statuses exists yet"
 # Why a pull request's comments and changed files are not answered: no reader for them is built.
 _NO_PULL_REQUEST_READS = "no Bitbucket reader for a pull request's comments or diffstat exists yet"
 
@@ -256,6 +258,11 @@ class BitbucketForge(ForgeAdapterInterface):
 
     def open_change_request_branches(self, *, limit: int) -> tuple[tuple[ChangeRequest, ...], str]:
         return (), self._unsupported("listing open change request branches", _NO_LISTING)
+
+    def wait_for_checks(
+        self, number: int, *, interval_seconds: int, timeout_seconds: int
+    ) -> tuple[bool, str]:
+        return False, self._unsupported("waiting for checks", _NO_CHECK_WAIT)
 
     def create_comment(self, number: int, body: str) -> tuple[ForgeComment | None, str]:
         payload = json.dumps({"content": {"raw": body}})

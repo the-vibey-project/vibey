@@ -560,3 +560,19 @@ class GitHubForge(ForgeAdapterInterface):
             if isinstance(item, dict) and isinstance(item.get("number"), int)
         )
         return requests, ""
+
+    def wait_for_checks(
+        self, number: int, *, interval_seconds: int, timeout_seconds: int
+    ) -> tuple[bool, str]:
+        # `gh pr checks --watch` has no timeout flag, and promotion never set one.
+        run, problem = self._run(
+            self._scoped(
+                ["pr", "checks", str(number)],
+                ["--watch", "--interval", str(interval_seconds)],
+            )
+        )
+        if run is None:
+            return False, problem
+        if run.returncode == 0:
+            return True, ""
+        return False, self._failed(run, "gh pr checks", with_stdout=True)
