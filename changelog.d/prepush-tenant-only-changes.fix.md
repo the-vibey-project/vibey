@@ -1,0 +1,1 @@
+The pre-push tier runs a workspace tenant's own suite (and its 100% floor) for each tenant a push touches, and skips `cover-changed` when every changed file lives in a tenant, instead of failing with "none of the changed files is measured by this suite".
