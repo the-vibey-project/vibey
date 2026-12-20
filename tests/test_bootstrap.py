@@ -10,7 +10,12 @@ from uuid import uuid4
 import pytest
 import structlog
 
-from tests.application.fakes import FakeHumanGateRepository, FakeJobRepository, make_job
+from tests.application.fakes import (
+    FakeHumanGateRepository,
+    FakeJobRepository,
+    InMemoryJobWakeupOpener,
+    make_job,
+)
 from vibey import bootstrap
 from vibey.application.design import DesignEvent
 from vibey.application.dto import ProjectRecord
@@ -849,3 +854,82 @@ def test_the_probe_runs_outside_the_repository_with_a_minimal_environment(
     )
     names = set(json.loads(done.stdout))
     assert not names & {"VIBEY_PG_URL", "GITHUB_TOKEN"}
+
+
+class _RecordingNotifier:
+    """A connecting job-ready notifier that only records what was asked of it."""
+
+    def __init__(self) -> None:
+        self.connected = 0
+        self.closed = 0
+
+    async def connect(self) -> None:
+        self.connected += 1
+
+    async def close(self) -> None:
+        self.closed += 1
+
+    async def wait_for_job_ready(self, project_id, *, timeout) -> bool:
+        return False
+
+
+class _RecordingFactory:
+    def __init__(self) -> None:
+        self.dsns: list[str] = []
+        self.notifier = _RecordingNotifier()
+
+    def __call__(self, dsn: str) -> _RecordingNotifier:
+        self.dsns.append(dsn)
+        return self.notifier
+
+
+class _WaitOnlyNotifier:
+    async def wait_for_job_ready(self, project_id, *, timeout) -> bool:
+        return False
+
+
+async def test_the_wakeup_opener_builds_its_notifier_through_the_injected_factory() -> None:
+    factory = _RecordingFactory()
+    opener = bootstrap.JobWakeupOpener("postgresql://u@h/db", notifier_factory=factory)
+    opened = await opener.open()
+    assert factory.dsns == ["postgresql://u@h/db"]
+    assert factory.notifier.connected == 1
+    assert opened is factory.notifier
+
+
+async def test_the_wakeup_opener_closes_what_it_opened() -> None:
+    factory = _RecordingFactory()
+    opener = bootstrap.JobWakeupOpener("postgresql://u@h/db", notifier_factory=factory)
+    await opener.close(await opener.open())
+    assert factory.notifier.closed == 1
+
+
+async def test_closing_a_wakeup_notifier_without_close_is_a_no_op() -> None:
+    opener = bootstrap.JobWakeupOpener("postgresql://u@h/db")
+    notifier = _WaitOnlyNotifier()
+    assert not hasattr(notifier, "close")
+    assert await opener.close(notifier) is None
+
+
+def test_the_wakeup_opener_is_its_declared_seam() -> None:
+    from vibey.bootstrap_interface import JobWakeupOpenerInterface
+
+    assert isinstance(bootstrap.JobWakeupOpener("postgresql://u@h/db"), JobWakeupOpenerInterface)
+    assert isinstance(InMemoryJobWakeupOpener(_WaitOnlyNotifier()), JobWakeupOpenerInterface)
+
+
+async def test_the_in_memory_wakeup_opener_counts_opens_and_closes() -> None:
+    notifier = _WaitOnlyNotifier()
+    opener = InMemoryJobWakeupOpener(notifier)
+    assert await opener.open() is notifier
+    await opener.close(notifier)
+    assert (opener.opened, opener.closed) == (1, 1)
+
+
+def test_the_default_notifier_is_the_postgres_one() -> None:
+    from vibey.infrastructure.db.notifier import PostgresJobReadyNotifier
+
+    dsn = "postgresql://u@h/db"
+    assert isinstance(
+        bootstrap.JobWakeupOpener(dsn)._default_notifier(dsn), PostgresJobReadyNotifier
+    )

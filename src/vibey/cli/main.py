@@ -2605,9 +2605,8 @@ def worker(
 
     from vibey.application.multi_project_worker import MultiProjectWorker
     from vibey.application.worker import WorkerLoop
-    from vibey.bootstrap import build_full_worker, database_url
+    from vibey.bootstrap import build_full_worker
     from vibey.domain.engine import EngineId
-    from vibey.infrastructure.db.notifier import PostgresJobReadyNotifier
     from vibey.infrastructure.engines.local_engines import LocalEndpointEnvironment
     from vibey.infrastructure.engines.scripted_decompose import ScriptedWorkPlanProducer
 
@@ -3038,8 +3037,7 @@ def worker(
                 count = len(loops)
                 target = f"project={project.name}"
 
-            notifier = PostgresJobReadyNotifier(database_url())
-            await notifier.connect()
+            notifier = await resources.wakeup.open()
 
             typer.echo(
                 f"worker started: {target} "
@@ -3149,7 +3147,7 @@ def worker(
                 # ...and the containers they ran in, and the egress gate, which outlive it.
                 await EngineContainerLauncher.close_all()
                 await VmEngineLauncher.close_all()
-                await notifier.close()
+                await resources.wakeup.close(notifier)
 
     with guard():
         asyncio.run(run_worker())

@@ -18,6 +18,7 @@ from vibey.application.interfaces import (
     DefectTriageInterface,
     EngineAdapter,
     GateNoticeServiceInterface,
+    JobReadyNotifier,
     Logger,
 )
 from vibey.application.interfaces.engine_failover_coordinator_interface import (
@@ -30,6 +31,28 @@ from vibey.domain.engine import EngineId
 
 
 @runtime_checkable
+class ConnectingJobReadyNotifierInterface(JobReadyNotifier, Protocol):
+    """A job-ready notifier that holds a connection the composition root opens and closes."""
+
+    async def connect(self) -> None: ...
+
+    async def close(self) -> None: ...
+
+
+@runtime_checkable
+class JobWakeupOpenerInterface(Protocol):
+    """Opens and closes the job-ready wakeup, so the CLI never names a queue backend."""
+
+    async def open(self) -> JobReadyNotifier:
+        """A connected notifier for this process to wait on."""
+        ...
+
+    async def close(self, notifier: JobReadyNotifier) -> None:
+        """Release what `open` returned; a notifier with nothing to release is left as it is."""
+        ...
+
+
+@runtime_checkable
 class AppResourcesInterface(Protocol):
     """The named services assembled once by the application bootstrap."""
 
@@ -38,6 +61,9 @@ class AppResourcesInterface(Protocol):
 
     @property
     def jobs(self) -> object: ...
+
+    @property
+    def wakeup(self) -> JobWakeupOpenerInterface: ...
 
     @property
     def gates(self) -> object: ...

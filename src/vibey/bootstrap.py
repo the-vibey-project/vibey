@@ -150,6 +150,7 @@ from vibey.application.interfaces.gates import HumanGateRepository
 from vibey.application.interfaces.input_store_interface import InputStoreInterface
 from vibey.application.interfaces.ledger import LedgerReader
 from vibey.application.interfaces.observability import Logger
+from vibey.application.interfaces.queue import JobReadyNotifier, JobRepository
 from vibey.application.interfaces.run_inputs_interface import RunInputsInterface
 from vibey.application.interfaces.sabbath import SabbathGateInterface
 from vibey.application.interfaces.ultra_control import UltraControlServiceInterface
@@ -212,7 +213,12 @@ from vibey.application.visual_route_back import VisualRouteBack
 from vibey.application.web_connector import WebConnector
 from vibey.application.wind_down import WindDownOrchestrator
 from vibey.application.worker import WorkerLoop
-from vibey.bootstrap_interface import EngineFailoverSeamsInterface, WorkerGateSeamsInterface
+from vibey.bootstrap_interface import (
+    ConnectingJobReadyNotifierInterface,
+    EngineFailoverSeamsInterface,
+    JobWakeupOpenerInterface,
+    WorkerGateSeamsInterface,
+)
 from vibey.domain.acp.gate_permission import GatePermissionMapper
 from vibey.domain.acp.modes import AcpModes
 from vibey.domain.acp.session_replay import SESSION_REPLAY
@@ -389,10 +395,44 @@ from vibey.infrastructure.user_state_folder import UserStateFolder
 _LOG = logging.getLogger(__name__)
 
 
+# The worker's job-ready wakeup, built here so the composition root is the only place that
+# knows which queue backend runs (ADR-0044).
+class JobWakeupOpener:
+    def __init__(
+        self,
+        dsn: str,
+        *,
+        notifier_factory: Callable[[str], ConnectingJobReadyNotifierInterface] | None = None,
+    ) -> None:
+        self._dsn = dsn
+        self._notifier_factory = notifier_factory
+
+    async def open(self) -> JobReadyNotifier:
+        if self._notifier_factory is not None:
+            notifier = self._notifier_factory(self._dsn)
+        else:
+            notifier = self._default_notifier(self._dsn)
+        await notifier.connect()
+        return notifier
+
+    async def close(self, notifier: JobReadyNotifier) -> None:
+        close = getattr(notifier, "close", None)
+        if callable(close):
+            await close()
+
+    def _default_notifier(self, dsn: str) -> ConnectingJobReadyNotifierInterface:
+        """Transitional: resolved at call time only so the CLI tests that still patch this
+        class keep working until `fakes-job-wakeup` removes them. New code and tests pass
+        `notifier_factory`."""
+        from vibey.infrastructure.db import notifier as db_notifier
+
+        return db_notifier.PostgresJobReadyNotifier(dsn)
+
+
 @dataclass(frozen=True, slots=True)
 class AppResources:
     projects: PostgresProjectRepository
-    jobs: PostgresJobRepository
+    jobs: JobRepository
     gates: PostgresHumanGateRepository
     ledger: PostgresLedgerRepository
     design_ledger: PostgresDesignLedger
@@ -459,6 +499,8 @@ class AppResources:
     # `[queue.defect]` as resolved, like `[queue.reap]`: from ./vibey.toml, or the
     # environment alone in a pod with none.
     queue_defect: QueueDefectConfigInterface
+    # Opens and closes the job-ready wakeup `vibey worker` waits on, so the CLI names no backend.
+    wakeup: JobWakeupOpenerInterface
     integration_lock: PostgresAdvisoryLock | None = None
     # Whether the role this process connects as could rewrite the ledger (ADR-0055).
     # `vibey worker` logs it at every start when it could; `vibey doctor` fails on it.
@@ -1880,6 +1922,7 @@ async def build_app(
                 device=platform.node() or "unknown host",
             ),
             gate_answers=GateAnswerService(gates=gates, caller=ProcessCaller()),
+            wakeup=JobWakeupOpener(endpoints.app_url),
             integration_lock=PostgresAdvisoryLock(pool),
             ledger_guard=guard,
             queue_reaper=queue_reaper,
