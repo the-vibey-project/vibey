@@ -1,0 +1,1 @@
+Branch reconciliation (`vibey-gh reconcile-branches` and the post-realign pass) now lists, comments on, closes, updates and deletes through the forge adapter selected by `[platform]` instead of raw `gh`; a missing client or unreadable output now raises `RuntimeError` instead of an uncaught error.
