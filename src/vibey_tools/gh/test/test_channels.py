@@ -513,6 +513,29 @@ def test_render_channel_names_a_missing_template(tmp_path: Path) -> None:
     assert str(raised.value) == "tmpl/absent: template not found"
 
 
+@pytest.mark.parametrize("template", ["../outside", "/etc/hosts"])
+def test_render_channel_refuses_a_template_outside_root(tmp_path: Path, template: str) -> None:
+    channels = _channel(
+        name='"brew"',
+        publisher='"git-push"',
+        remote='"r"',
+        files=f'{{ "a" = "{template}" }}',
+    )
+    registry = _load(tmp_path, channels)
+    root = tmp_path / "root"
+    root.mkdir()
+    with pytest.raises(ChannelError) as raised:
+        CHANNEL_RENDERER.render_channel(
+            registry,
+            registry.named("brew"),
+            version="1",
+            artifacts=tmp_path,
+            root=root,
+            out=tmp_path / "out",
+        )
+    assert str(raised.value) == f"{template}: template escapes the root directory"
+
+
 @pytest.mark.parametrize("destination", ["../escape", "/abs/escape"])
 def test_render_channel_refuses_a_destination_outside_out(tmp_path: Path, destination: str) -> None:
     channels = _channel(
