@@ -1,0 +1,1 @@
+The Forgejo and GitLab adapters page every listing they read, and the Forgejo adapter reads the real field names (`head.ref`, `number`, `draft`) and a pull request's conversation from `issues/{n}/comments`.

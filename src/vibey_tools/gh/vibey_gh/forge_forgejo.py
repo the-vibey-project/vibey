@@ -30,6 +30,9 @@ class ForgejoForge(ForgeAdapterInterface):
     root: WorkingDirectory
     repository: str = ""
     transport: ForgeTransportInterface = field(default_factory=ForgejoTransport)
+    page_size: int = 50
+    max_pages: int = 100
+    host: str = "forgejo.local"
 
     def for_repository(self, repository: str) -> ForgejoForge:
         return replace(self, repository=repository)
@@ -62,30 +65,22 @@ class ForgejoForge(ForgeAdapterInterface):
 
     def open_change_request_heads(self, *, limit: int) -> tuple[frozenset[str], str]:
         # Forgejo/Gitea: /repos/{owner}/{repo}/pulls
-        pulls, problem = self.transport.survey(
-            [f"repos/{self._repository()}/pulls?state=open&limit={limit}"], cwd=self.root
-        )
+        pulls, problem = self._pages(f"repos/{self._repository()}/pulls?state=open", most=limit)
         heads = frozenset(
-            head
-            for pull in pulls
-            if isinstance(pull, dict)
-            and isinstance(head := pull.get("head", {}).get("branch", ""), str)
+            head for pull in pulls if isinstance(head := pull.get("head", {}).get("ref", ""), str)
         )
         return heads, problem
 
     def releases(self, *, limit: int) -> tuple[tuple[ForgeRelease, ...], str]:
         # Forgejo/Gitea: /repos/{owner}/{repo}/releases
-        rows, problem = self.transport.survey(
-            [f"repos/{self._repository()}/releases?limit={limit}"], cwd=self.root
-        )
+        rows, problem = self._pages(f"repos/{self._repository()}/releases", most=limit)
         releases = tuple(
             ForgeRelease(
                 tag=str(row.get("tag_name", "")),
                 name=str(row.get("name", "")),
-                draft=False,
+                draft=bool(row.get("draft")),
             )
             for row in rows
-            if isinstance(row, dict)
         )
         return releases, problem
 
@@ -99,8 +94,8 @@ class ForgejoForge(ForgeAdapterInterface):
             return None, f"Expected object for PR {number}"
         return (
             ChangeRequest(
-                number=int(val.get("id", 0)),
-                head_ref=str(val.get("head", {}).get("branch", "")),
+                number=int(val.get("number", 0)),
+                head_ref=str(val.get("head", {}).get("ref", "")),
                 head_sha=str(val.get("head", {}).get("sha", "")),
                 base_ref=str(val.get("base", {}).get("ref", "")),
                 title=str(val.get("title", "")),
@@ -120,7 +115,7 @@ class ForgejoForge(ForgeAdapterInterface):
             return None, f"Expected object for issue {number}"
         return (
             ForgeIssue(
-                number=int(val.get("id", 0)),
+                number=int(val.get("number", 0)),
                 title=str(val.get("title", "")),
                 body=str(val.get("body", "")),
                 state=str(val.get("state", "")),
@@ -129,31 +124,22 @@ class ForgejoForge(ForgeAdapterInterface):
         )
 
     def get_issue_thread(self, number: int) -> tuple[tuple[ForgeComment, ...], str]:
-        # Forgejo: /repos/{owner}/{repo}/issues/{id}/comments
-        val, problem = self.transport.survey(
-            [f"repos/{self._repository()}/issues/{number}/comments"], cwd=self.root
-        )
-        if problem:
-            val, problem = self.transport.survey(
-                [f"repos/{self._repository()}/pulls/{number}/comments"], cwd=self.root
-            )
-
+        # Forgejo keeps a pull request's conversation under issues/{index}/comments too.
+        comments, problem = self._comments(number)
         if problem:
             return (), problem
-        if not isinstance(val, list):
-            return (), "Comments field is not a list"
-        return (
-            tuple(
+        thread: list[ForgeComment] = []
+        for comment in comments:
+            user = comment.get("user") or {}
+            author = str(user.get("login") or user.get("username") or "")
+            thread.append(
                 ForgeComment(
-                    id=str(c.get("id", "")),
-                    author=str(c.get("user", {}).get("username", "")),
-                    body=str(c.get("body", "")),
+                    id=str(comment.get("id", "")),
+                    author=author,
+                    body=str(comment.get("body", "")),
                 )
-                for c in val
-                if isinstance(c, dict)
-            ),
-            "",
-        )
+            )
+        return tuple(thread), ""
 
     def get_reviews(self, number: int) -> tuple[tuple[ForgeReview, ...], str]:
         # Forgejo reviews are simpler; we can check for approval status
@@ -268,3 +254,41 @@ class ForgejoForge(ForgeAdapterInterface):
 
     def _repository(self) -> str:
         return quote(self.repository, safe="/")
+
+    def _pages(self, path: str, *, most: int | None = None) -> tuple[list[dict[str, Any]], str]:
+        """Every object of a paged listing (the first `most` of them), and a problem.
+
+        Forgejo caps `limit` at its own `[api] MAX_RESPONSE_ITEMS`, so a page shorter than
+        `page_size` may not be the last one: only an empty page ends the listing.
+        """
+        separator = "&" if "?" in path else "?"
+        items: list[dict[str, Any]] = []
+        for page in range(1, self.max_pages + 1):
+            paged = f"{path}{separator}page={page}&limit={self.page_size}"
+            value, problem = self.transport.survey([paged], cwd=self.root)
+            if problem:
+                return [], problem
+            if not isinstance(value, list):
+                return [], f"Forgejo answered {path} with something other than a list"
+            if not value:
+                return items, ""
+            items.extend(item for item in value if isinstance(item, dict))
+            if most is not None and len(items) >= most:
+                return items[:most], ""
+        incomplete = f"Forgejo listed more than {self.max_pages} pages of {path}"
+        return [], f"{incomplete}; the listing is incomplete"
+
+    def _comments(self, number: int) -> tuple[list[dict[str, Any]], str]:
+        """An issue's comments, in ONE request: Forgejo's issues/{index}/comments takes no
+        page or limit and answers every comment at once (see get_issue_thread)."""
+        path = f"repos/{self._repository()}/issues/{number}/comments"
+        value, problem = self.transport.survey([path], cwd=self.root)
+        if problem:
+            return [], problem
+        if not isinstance(value, list):
+            return [], f"Forgejo answered {path} with something other than a list"
+        return [item for item in value if isinstance(item, dict)], ""
+
+    def _absent(self, problem: str) -> bool:
+        """Whether `problem` is the transport's 404 sentence: the forge says it is not there."""
+        return problem.startswith("Forgejo API error 404:")
