@@ -125,6 +125,10 @@ from vibey.domain.interfaces.remote_command_interface import (
 )
 from vibey.domain.interfaces.research_gap_interface import ResearchGapInterface
 from vibey.domain.interfaces.slicing_interface import AutoSlicerInterface
+from vibey.domain.interfaces.status_claim_interface import (
+    StatusClaimInterface,
+    StatusPolicyInterface,
+)
 from vibey.domain.interfaces.stored_value_interface import (
     StoredValueParserInterface,
     UnrecognizedValueInterface,
@@ -273,6 +277,8 @@ __all__ = [
     "PublicationPolicyInterface",
     "PublicationRulesInterface",
     "SovereignResearchUnavailableInterface",
+    "StatusClaimInterface",
+    "StatusPolicyInterface",
     "StoredValueParserInterface",
     "StringValueInterface",
     "TelemetryConfigInterface",

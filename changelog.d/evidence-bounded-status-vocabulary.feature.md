@@ -1,0 +1,1 @@
+Adds the evidence-bounded status vocabulary to the domain (ADR-0040, sub-doctrine 10.f): `EvidenceStatus`, `EvidenceSource`, `StatusClaim` (names its subject, source, scope and cutoff) and `StatusPolicy` (job and project mapping, narrowest-supported-status, and staleness), with `StatusClaimInterface` and `StatusPolicyInterface` beside them (#652).
