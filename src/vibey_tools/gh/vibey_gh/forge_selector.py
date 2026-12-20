@@ -18,7 +18,7 @@ from types import MappingProxyType
 from urllib.parse import urlsplit
 
 from vibey_gh.bitbucket_transport import BitbucketTransport
-from vibey_gh.config import ADAPTED_PLATFORM_KINDS, GhConfig, PlatformConfig
+from vibey_gh.config import ADAPTED_PLATFORM_KINDS, GhConfig, PlatformConfig, load_config
 from vibey_gh.forge import ForgeKind
 from vibey_gh.forge_bitbucket import BitbucketForge
 from vibey_gh.forge_forgejo import ForgejoForge
@@ -67,11 +67,27 @@ class ForgeSelector(ForgeSelectorInterface):
             raise ValueError(PlatformConfig.not_adapted(cfg.platform.kind))
         return factory(cfg)
 
+    def current(self) -> ForgeAdapterInterface:
+        return self.select(load_config())
+
+    def resolve(
+        self, forge: ForgeAdapterInterface | None, cfg: GhConfig | None = None
+    ) -> ForgeAdapterInterface:
+        if forge is not None:
+            return forge
+        if cfg is not None:
+            return self.select(cfg)
+        return self.current()
+
     @staticmethod
     def _github(cfg: GhConfig) -> ForgeAdapterInterface:
         host = cfg.platform.host
         transport = GhTransport(host=None if not host or host == GH_DEFAULT_HOST else host)
-        return GitHubForge(root=cfg.root, repository=_repository(cfg), transport=transport)
+        return GitHubForge(
+            root=cfg.root,
+            repository=cfg.platform.repository,
+            transport=transport,
+        )
 
     @staticmethod
     def _gitlab(cfg: GhConfig) -> ForgeAdapterInterface:

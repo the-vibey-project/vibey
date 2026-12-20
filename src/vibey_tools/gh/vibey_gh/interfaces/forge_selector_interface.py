@@ -32,3 +32,15 @@ class ForgeSelectorInterface(Protocol):
         for, rather than handing back one that would drive the wrong forge.
         """
         ...
+
+    def current(self) -> ForgeAdapterInterface:
+        """The adapter for the configuration `load_config()` finds from the working
+        directory. Builds it and asks the forge nothing, like `select`."""
+        ...
+
+    def resolve(
+        self, forge: ForgeAdapterInterface | None, cfg: GhConfig | None = None
+    ) -> ForgeAdapterInterface:
+        """`forge` when a caller injected one, else `select(cfg)` when `cfg` is given, else
+        `current()`. Every function that reaches the forge starts with this call."""
+        ...
