@@ -37,9 +37,11 @@ class ClaudeLoopWorkPlanProducer:
         process: BoundedClaudeLoop,
         worktree_path: Path,
         decoder: WorkPlanDecoderInterface | None = None,
+        isolation: IsolationLevel = IsolationLevel.WORKTREE,
     ) -> None:
         self._process = process
         self._worktree_path = worktree_path
+        self._isolation = isolation
         self._decoder = decoder if decoder is not None else WorkPlanDecoder()
 
     async def decompose(
@@ -80,7 +82,7 @@ class ClaudeLoopWorkPlanProducer:
                 worktree_path=self._worktree_path,
                 prompt=prompt,
                 effort=Effort.STANDARD,
-                isolation=IsolationLevel.WORKTREE,
+                isolation=self._isolation,
             )
         )
         items = self._decoder.items(_object(result.response).get("items"))

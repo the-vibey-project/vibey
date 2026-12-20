@@ -1,5 +1,6 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
-"""Durable ``visual.media.generate`` / ``visual.media.poll`` handlers (plan 14.2, 14.3).
+"""Durable ``visual.media.generate`` / ``visual.media.poll`` handlers (plan 14.2, 14.3); the
+prompt, preview, review and regenerate jobs around them are in ``media_review_handler``.
 
 ``generate`` picks a provider for one asset, pins the choice in the asset record, passes
 the spend gate, reserves the estimated cost against the cycle's cap and submits;
@@ -23,6 +24,7 @@ from vibey.application.dto import EnqueueRequest, HumanGateRequest, JobRecord
 from vibey.application.interfaces.build import BudgetSource
 from vibey.application.interfaces.media import (
     MediaAssetStore,
+    MediaPromptStore,
     MediaProvider,
     MediaProviderCatalog,
     MediaProviderError,
@@ -51,8 +53,12 @@ from vibey.domain.media import (
 from vibey.domain.phase import Phase
 from vibey.domain.visual import MediaManifestEntry, VisualInventory
 
+PROMPT_KIND = "visual.media.prompt"
 GENERATE_KIND = "visual.media.generate"
 POLL_KIND = "visual.media.poll"
+PREVIEW_KIND = "visual.media.preview"
+REVIEW_KIND = "visual.media.review"
+REGENERATE_KIND = "visual.media.regenerate"
 NO_PROVIDER_GATE_KIND = "media_provider_needed"
 SPEND_GATE_KIND = "budget_exhausted"
 """Spend parks on the one gate kind every cap already uses, so `vibey gates answer` with
@@ -84,7 +90,8 @@ def _settled(asset_id: str, record: MediaAssetRecord) -> Success:
 
 
 class MediaPlanFanout:
-    """After the plan is published, one generation job per manifest entry."""
+    """After the plan is published, one prompt job per manifest entry; each queues its own
+    generation (plan section 14.3: inventory, plan, prompt, generate, moderate, preview)."""
 
     def __init__(self, *, projects: ProjectStore, jobs: JobRepository, revision: int = 1) -> None:
         self._projects = projects
@@ -102,9 +109,9 @@ class MediaPlanFanout:
                     project_id=project_id,
                     cycle=cycle,
                     phase=Phase.VISUAL_DESIGN,
-                    kind=GENERATE_KIND,
+                    kind=PROMPT_KIND,
                     idempotency_key=media_job_key(
-                        project_id, cycle, GENERATE_KIND, revision=self._revision, asset_id=asset_id
+                        project_id, cycle, PROMPT_KIND, revision=self._revision, asset_id=asset_id
                     ),
                     payload={"asset_id": asset_id, "revision": self._revision},
                     work_item_id=asset_id,
@@ -151,6 +158,22 @@ class _MediaHandlerBase:
             retry_at=self._clock.now() + timedelta(seconds=config.poll_seconds), detail=detail
         )
 
+    async def _enqueue_preview(self, job: JobRecord, asset_id: str, revision: int) -> None:
+        """Once per asset revision, however many times the poll that settled it runs."""
+        await self._jobs.enqueue(
+            EnqueueRequest(
+                project_id=job.project_id,
+                cycle=job.cycle,
+                phase=Phase.VISUAL_DESIGN,
+                kind=PREVIEW_KIND,
+                idempotency_key=media_job_key(
+                    job.project_id, job.cycle, PREVIEW_KIND, revision=revision, asset_id=asset_id
+                ),
+                payload={"asset_id": asset_id, "revision": revision},
+                work_item_id=asset_id,
+            )
+        )
+
     async def _enqueue_poll(
         self, job: JobRecord, record: MediaAssetRecord, config: MediaConfig, *, wait: bool
     ) -> None:
@@ -182,6 +205,7 @@ class MediaGenerateHandler(_MediaHandlerBase):
         projects: ProjectStore,
         inventories: VisualInventoryRepository,
         assets: MediaAssetStore,
+        prompts: MediaPromptStore,
         catalog: MediaProviderCatalog,
         selector: MediaProviderSelector,
         spend: MediaSpendRecorder,
@@ -192,6 +216,7 @@ class MediaGenerateHandler(_MediaHandlerBase):
     ) -> None:
         super().__init__(projects=projects, assets=assets, catalog=catalog, jobs=jobs, clock=clock)
         self._inventories = inventories
+        self._prompts = prompts
         self._selector = selector
         self._spend = spend
         self._budget = budget
@@ -213,7 +238,14 @@ class MediaGenerateHandler(_MediaHandlerBase):
         entry = None if inventory is None else media_manifest(inventory).get(asset_id)
         if entry is None:
             return Failure(FailureClass.WORK, f"no media manifest entry for {asset_id!r}")
-        request = MediaGenerationRequest(asset_id, entry.modality, entry.prompt)
+        prompt = await self._prompts.load(job.project_id, job.cycle, asset_id, revision)
+        if prompt is None:
+            if revision != 1:
+                return Failure(
+                    FailureClass.WORK, f"revision {revision} of {asset_id!r} has no recorded prompt"
+                )
+            prompt = entry.prompt  # a job queued before the prompt job existed
+        request = MediaGenerationRequest(asset_id, entry.modality, prompt)
 
         record = await self._assets.load(job.project_id, job.cycle, asset_id, revision)
         providers = {p.descriptor.provider_id: p for p in self._catalog.providers_for(config)}
@@ -385,6 +417,7 @@ class MediaPollHandler(_MediaHandlerBase):
         if record is None or record.state in (MediaAssetState.SELECTED, MediaAssetState.SUBMITTING):
             return Failure(FailureClass.WORK, f"{asset_id!r} has no submitted operation to poll")
         if record.state in (MediaAssetState.READY, MediaAssetState.BLOCKED):
+            await self._enqueue_preview(job, asset_id, revision)
             return _settled(asset_id, record)
         provider = next(
             (
@@ -414,6 +447,7 @@ class MediaPollHandler(_MediaHandlerBase):
                     job.cycle,
                     replace(record, state=MediaAssetState.FAILED, detail=polled.detail),
                 )
+                await self._enqueue_preview(job, asset_id, revision)  # a person decides what next
                 return Failure(
                     FailureClass.WORK, f"{record.provider_id} failed {asset_id!r}: {polled.detail}"
                 )
@@ -436,6 +470,7 @@ class MediaPollHandler(_MediaHandlerBase):
                     artifact_digest=artifact.digest,
                 ),
             )
+            await self._enqueue_preview(job, asset_id, revision)
             return Success({"asset_id": asset_id, "state": "blocked", "reason": moderation.reason})
         try:
             path = await self._assets.write_artifact(job.project_id, job.cycle, revision, artifact)
@@ -452,6 +487,7 @@ class MediaPollHandler(_MediaHandlerBase):
                 artifact_path=path,
             ),
         )
+        await self._enqueue_preview(job, asset_id, revision)
         return Success({"asset_id": asset_id, "state": "ready", "path": path})
 
 
@@ -459,6 +495,10 @@ __all__ = [
     "GENERATE_KIND",
     "NO_PROVIDER_GATE_KIND",
     "POLL_KIND",
+    "PREVIEW_KIND",
+    "PROMPT_KIND",
+    "REGENERATE_KIND",
+    "REVIEW_KIND",
     "SPEND_GATE_KIND",
     "MediaGenerateHandler",
     "MediaPlanFanout",

@@ -48,6 +48,13 @@ async def _use_test_database(monkeypatch: pytest.MonkeyPatch) -> None:
     await conn.close()
 
 
+async def _open_gate_id(project_id: UUID, kind: str) -> UUID:
+    async with build_app() as resources:
+        gates = [g for g in await resources.gates.open_for_project(project_id) if g.kind == kind]
+        assert len(gates) == 1, [g.kind for g in await resources.gates.open_for_project(project_id)]
+        return gates[0].gate_id
+
+
 async def _latest_gate_id(job_id: UUID) -> UUID:
     async with build_app() as resources:
         gate = await resources.gates.latest_for_job(job_id)
@@ -292,6 +299,23 @@ def test_full_visual_design_flow_through_the_real_cli(tmp_path: Path) -> None:
         raise AssertionError("the visual stage never went idle")
     assert processed >= 2
     assert (tmp_path / ".vibey/context/visual/screen-inventory.md").exists()
+    assert (tmp_path / ".vibey/context/visual/previews/index.md").exists()
+
+    # The generated asset is not yet accepted, so the visual-ready guard refuses the stage.
+    refused = runner.invoke(app, ["visual", "accept", str(project_id)])
+    assert refused.exit_code != 0
+    assert "awaits a decision" in str(refused.exception or refused.output)
+
+    # The review is a parked job and a gate; a person accepts the gallery, and the stage settles.
+    review_gate = asyncio.run(_open_gate_id(project_id, "visual_asset_review"))
+    decided = runner.invoke(app, ["answer", str(review_gate), "--raw", '{"accept_all": true}'])
+    assert decided.exit_code == 0, decided.output
+    for _ in range(5):
+        worked = runner.invoke(app, ["work", str(project_id), "--provider", "scripted"])
+        assert worked.exit_code == 0, worked.output
+        if "no ready job" in worked.output:
+            break
+    assert (tmp_path / ".vibey/context/visual/visual-review.md").exists()
 
     settled = runner.invoke(app, ["visual", "accept", str(project_id)])
     assert settled.exit_code == 0, settled.output

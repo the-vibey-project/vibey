@@ -163,9 +163,29 @@ from vibey.application.media_handler import (
     POLL_KIND as MEDIA_POLL_KIND,
 )
 from vibey.application.media_handler import (
+    PREVIEW_KIND as MEDIA_PREVIEW_KIND,
+)
+from vibey.application.media_handler import (
+    PROMPT_KIND as MEDIA_PROMPT_KIND,
+)
+from vibey.application.media_handler import (
+    REGENERATE_KIND as MEDIA_REGENERATE_KIND,
+)
+from vibey.application.media_handler import (
+    REVIEW_KIND as MEDIA_REVIEW_KIND,
+)
+from vibey.application.media_handler import (
     MediaGenerateHandler,
     MediaPlanFanout,
     MediaPollHandler,
+)
+from vibey.application.media_review_handler import (
+    MediaPreviewHandler,
+    MediaPromptHandler,
+    MediaRegenerateHandler,
+    MediaReviewHandler,
+    MediaReviewState,
+    VisualSettings,
 )
 from vibey.application.media_selection import MediaProviderSelector
 from vibey.application.preflight import ConductorPreflight
@@ -186,7 +206,9 @@ from vibey.application.run_web_grants import RunWebGrants
 from vibey.application.session_registry_sweep import SessionRegistrySweep
 from vibey.application.session_web_principals import SessionWebPrincipals
 from vibey.application.ultra_control import UltraControlService
+from vibey.application.visual_asset_evidence import VisualAssetEvidence
 from vibey.application.visual_handler import VisualInventoryHandler, VisualPlanHandler
+from vibey.application.visual_route_back import VisualRouteBack
 from vibey.application.web_connector import WebConnector
 from vibey.application.wind_down import WindDownOrchestrator
 from vibey.application.worker import WorkerLoop
@@ -322,7 +344,12 @@ from vibey.infrastructure.mcp.interfaces.hub_gateway_interface import HubGateway
 from vibey.infrastructure.media.catalog import ConfiguredMediaCatalog
 from vibey.infrastructure.media.http_provider import UrllibMediaTransport
 from vibey.infrastructure.media.spend import LedgerMediaSpendRecorder
-from vibey.infrastructure.media.stores import FileMediaAssetStore, FileMediaCursorStore
+from vibey.infrastructure.media.stores import (
+    FileMediaAssetStore,
+    FileMediaCursorStore,
+    FileMediaPromptStore,
+    FileMediaReviewStore,
+)
 from vibey.infrastructure.messaging.in_memory import InMemoryMessaging
 from vibey.infrastructure.messaging.matrix import MatrixMessagingAdapter
 from vibey.infrastructure.notify import NotificationService
@@ -634,12 +661,17 @@ def _media_seams(resources: AppResources) -> tuple[MediaPlanFanout, Mapping[str,
     ``token_env`` are read from this process's environment at request time, never stored.
     """
     assets = FileMediaAssetStore(resources.projects)
+    prompts = FileMediaPromptStore(resources.projects)
+    reviews = FileMediaReviewStore(resources.projects)
     catalog = ConfiguredMediaCatalog(transport=UrllibMediaTransport(), environ=os.environ.get)
     clock = SystemClock()
+    settings = VisualSettings(resources.projects)
+    state = MediaReviewState(assets=assets, reviews=reviews)
     generate = MediaGenerateHandler(
         projects=resources.projects,
         inventories=resources.visual_inventories,
         assets=assets,
+        prompts=prompts,
         catalog=catalog,
         selector=MediaProviderSelector(cursors=FileMediaCursorStore(resources.projects)),
         spend=LedgerMediaSpendRecorder(resources.ledger),
@@ -655,8 +687,60 @@ def _media_seams(resources: AppResources) -> tuple[MediaPlanFanout, Mapping[str,
         jobs=resources.jobs,
         clock=clock,
     )
+    prompt = MediaPromptHandler(
+        settings=settings,
+        inventories=resources.visual_inventories,
+        prompts=prompts,
+        reviews=reviews,
+        jobs=resources.jobs,
+    )
+    preview = MediaPreviewHandler(
+        settings=settings,
+        inventories=resources.visual_inventories,
+        assets=assets,
+        reviews=reviews,
+        state=state,
+        jobs=resources.jobs,
+    )
+    review = MediaReviewHandler(
+        settings=settings,
+        inventories=resources.visual_inventories,
+        reviews=reviews,
+        state=state,
+        gates=resources.gates,
+        jobs=resources.jobs,
+        route_back=VisualRouteBack(
+            projects=resources.projects,
+            transitions=resources.projects,
+            ledger=resources.design_ledger,
+            jobs=resources.jobs,
+            clock=clock,
+        ),
+        ledger=resources.design_ledger,
+        clock=clock,
+    )
+    regenerate = MediaRegenerateHandler(
+        settings=settings, assets=assets, reviews=reviews, jobs=resources.jobs
+    )
     fanout = MediaPlanFanout(projects=resources.projects, jobs=resources.jobs)
-    return fanout, {MEDIA_GENERATE_KIND: generate, MEDIA_POLL_KIND: poll}
+    return fanout, {
+        MEDIA_PROMPT_KIND: prompt,
+        MEDIA_GENERATE_KIND: generate,
+        MEDIA_POLL_KIND: poll,
+        MEDIA_PREVIEW_KIND: preview,
+        MEDIA_REVIEW_KIND: review,
+        MEDIA_REGENERATE_KIND: regenerate,
+    }
+
+
+def visual_asset_evidence(resources: AppResources) -> VisualAssetEvidence:
+    """The visual-ready guard's asset evidence: the same stores the review jobs write."""
+    return VisualAssetEvidence(
+        state=MediaReviewState(
+            assets=FileMediaAssetStore(resources.projects),
+            reviews=FileMediaReviewStore(resources.projects),
+        )
+    )
 
 
 def build_visual_worker(
@@ -1097,6 +1181,7 @@ def build_full_worker(
             capabilities=loop_capabilities,
             web=web_grants,
             rotation_seed=rotation_seed,
+            isolation=container_isolation.level,
         )
         return _recording(handler, adapter, meter)
 
@@ -1118,6 +1203,7 @@ def build_full_worker(
             independence=_independence_policy(project.config, engine_provider.pool, clock),
             run_deadline=run_deadline,
             tracer=tracer,
+            isolation=container_isolation.level,
         )
         return _recording(handler, adapter, meter)
 

@@ -16,7 +16,7 @@ import pytest
 
 from vibey.application.dto import EngineEvent, RunHandle
 from vibey.domain.capacity import CreditsExhausted
-from vibey.domain.engine import EngineDescriptor, EngineId
+from vibey.domain.engine import EngineDescriptor, EngineId, IsolationLevel
 from vibey.domain.job import FailureClass
 from vibey.infrastructure.engines.classify import CREDITS_FIXTURES
 from vibey.infrastructure.engines.descriptors import CLAUDELOOP, CODEXLOOP, QWENLOOP
@@ -2867,6 +2867,8 @@ async def test_a_run_that_says_nothing_is_marked_none_and_its_plan_is_unchanged(
 
 
 class _RecordingLauncher:
+    level = IsolationLevel.CONTAINER
+
     def __init__(self) -> None:
         self.wrapped: list[tuple[list[str], str, Path, dict[str, str]]] = []
         self.killed: list[str] = []

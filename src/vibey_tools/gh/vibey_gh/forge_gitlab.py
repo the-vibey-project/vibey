@@ -30,6 +30,9 @@ class GitLabForge(ForgeAdapterInterface):
     root: WorkingDirectory
     repository: str = ""
     transport: ForgeTransportInterface = field(default_factory=GitLabTransport)
+    page_size: int = 100
+    max_pages: int = 100
+    host: str = "gitlab.com"
 
     def for_repository(self, repository: str) -> GitLabForge:
         return replace(self, repository=repository)
@@ -62,22 +65,16 @@ class GitLabForge(ForgeAdapterInterface):
 
     def open_change_request_heads(self, *, limit: int) -> tuple[frozenset[str], str]:
         # GitLab: /projects/:id/merge_requests
-        pulls, problem = self.transport.survey(
-            [f"projects/{self._project()}/merge_requests?state=opened&per_page={limit}"],
-            cwd=self.root,
-        )
+        project = self._project()
+        pulls, problem = self._pages(f"projects/{project}/merge_requests?state=opened", most=limit)
         heads = frozenset(
-            head
-            for pull in pulls
-            if isinstance(pull, dict) and isinstance(head := pull.get("source_branch"), str)
+            head for pull in pulls if isinstance(head := pull.get("source_branch"), str)
         )
         return heads, problem
 
     def releases(self, *, limit: int) -> tuple[tuple[ForgeRelease, ...], str]:
         # GitLab: /projects/:id/releases
-        rows, problem = self.transport.survey(
-            [f"projects/{self._project()}/releases?per_page={limit}"], cwd=self.root
-        )
+        rows, problem = self._pages(f"projects/{self._project()}/releases", most=limit)
         releases = tuple(
             ForgeRelease(
                 tag=str(row.get("tag_name", "")),
@@ -85,7 +82,6 @@ class GitLabForge(ForgeAdapterInterface):
                 draft=False,  # GitLab releases don't have a simple 'draft' flag like GH
             )
             for row in rows
-            if isinstance(row, dict)
         )
         return releases, problem
 
@@ -283,3 +279,30 @@ class GitLabForge(ForgeAdapterInterface):
 
     def _project(self) -> str:
         return quote(self.repository, safe="")
+
+    def _pages(self, path: str, *, most: int | None = None) -> tuple[list[dict[str, Any]], str]:
+        """Every object of a paged listing (the first `most` of them), and a problem.
+
+        GitLab caps `per_page` at 100, and a page shorter than `page_size` raw items is the
+        last one.
+        """
+        separator = "&" if "?" in path else "?"
+        items: list[dict[str, Any]] = []
+        for page in range(1, self.max_pages + 1):
+            paged = f"{path}{separator}page={page}&per_page={self.page_size}"
+            value, problem = self.transport.survey([paged], cwd=self.root)
+            if problem:
+                return [], problem
+            if not isinstance(value, list):
+                return [], f"GitLab answered {path} with something other than a list"
+            items.extend(item for item in value if isinstance(item, dict))
+            if most is not None and len(items) >= most:
+                return items[:most], ""
+            if len(value) < self.page_size:
+                return items, ""
+        incomplete = f"GitLab listed more than {self.max_pages} pages of {path}"
+        return [], f"{incomplete}; the listing is incomplete"
+
+    def _absent(self, problem: str) -> bool:
+        """Whether `problem` is the transport's 404 sentence: the forge says it is not there."""
+        return problem.startswith("GitLab API error 404:")

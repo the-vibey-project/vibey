@@ -88,7 +88,7 @@ _EDGES: dict[Phase, frozenset[Phase]] = {
     # an edge to ABANDONED.
     Phase.INTAKE: frozenset({Phase.DESIGN, Phase.ABANDONED}),
     Phase.DESIGN: frozenset({Phase.BUILD, Phase.VISUAL_DESIGN, Phase.ABANDONED}),
-    Phase.VISUAL_DESIGN: frozenset({Phase.BUILD, Phase.ABANDONED}),
+    Phase.VISUAL_DESIGN: frozenset({Phase.BUILD, Phase.DESIGN, Phase.ABANDONED}),
     Phase.BUILD: frozenset({Phase.REVIEW, Phase.DESIGN, Phase.ABANDONED}),
     Phase.REVIEW: frozenset(
         {
@@ -155,6 +155,8 @@ class TransitionEvidence:
     blocked_on_ambiguity: int = 0
     visual_decision: VisualDecision | None = None
     visual_inventory_complete: bool = False
+    visual_assets_unresolved: tuple[str, ...] = ()
+    visual_direction_rejected: bool = False
     deployment_decision: DeploymentDecision | None = None
     completion_mode: CompletionMode | None = None
     deployment_spec_accepted: bool = False
@@ -233,7 +235,20 @@ def _guard_visual_design_to_build(evidence: TransitionEvidence) -> tuple[str, ..
             "visual_design -> build requires a complete screen/state inventory "
             "(build cannot consume an incomplete or unreviewed visual plan)"
         )
+    # An explicit waiver covers every asset: the person chose to go on without them. Only an
+    # acceptance claims the assets were reviewed, so only it needs them all accepted or waived.
+    if evidence.visual_decision is VisualDecision.ACCEPTED and evidence.visual_assets_unresolved:
+        violations.append(
+            f"visual_design -> build requires every asset accepted or waived: "
+            f"{'; '.join(evidence.visual_assets_unresolved)}"
+        )
     return tuple(violations)
+
+
+def _guard_visual_design_to_design(evidence: TransitionEvidence) -> tuple[str, ...]:
+    if not evidence.visual_direction_rejected:
+        return ("visual_design -> design requires the visual direction to have been rejected",)
+    return ()
 
 
 def _guard_build_to_review(evidence: TransitionEvidence) -> tuple[str, ...]:
@@ -313,6 +328,7 @@ _GUARDS = {
     (Phase.DESIGN, Phase.BUILD): _guard_design_to_build,
     (Phase.DESIGN, Phase.VISUAL_DESIGN): _guard_design_to_visual_design,
     (Phase.VISUAL_DESIGN, Phase.BUILD): _guard_visual_design_to_build,
+    (Phase.VISUAL_DESIGN, Phase.DESIGN): _guard_visual_design_to_design,
     (Phase.BUILD, Phase.REVIEW): _guard_build_to_review,
     (Phase.BUILD, Phase.DESIGN): _guard_build_to_design,
     (Phase.REVIEW, Phase.DONE): _guard_review_to_done,

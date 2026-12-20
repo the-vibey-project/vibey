@@ -27,6 +27,8 @@ SECRET = "TOP-SECRET-HOST-FILE"
 
 
 class _Launcher:
+    level = IsolationLevel.CONTAINER
+
     async def wrap(self, argv, *, run_id, worktree, env):  # type: ignore[no-untyped-def]
         return list(argv)
 
@@ -203,26 +205,64 @@ def _spec(tmp_path: Path, isolation: IsolationLevel) -> RunSpec:
     )
 
 
-def test_a_launcher_makes_every_run_a_container_run_whatever_the_handler_said(
-    tmp_path: Path,
-) -> None:
-    effective = _container_adapter()._with_effective_isolation(
-        _spec(tmp_path, IsolationLevel.WORKTREE)
-    )
-    assert effective.isolation is IsolationLevel.CONTAINER
+def test_a_run_for_the_level_the_launcher_gives_is_accepted(tmp_path: Path) -> None:
+    spec = _spec(tmp_path, IsolationLevel.CONTAINER)
+    assert _container_adapter()._with_effective_isolation(spec) is spec
 
 
-def test_a_run_that_asks_for_isolation_the_adapter_cannot_give_is_refused(
-    tmp_path: Path,
-) -> None:
+def test_a_run_for_any_other_level_is_refused_never_quietly_changed(tmp_path: Path) -> None:
+    for level in (IsolationLevel.WORKTREE, IsolationLevel.VM):
+        with pytest.raises(ValueError, match="refusing to run it"):
+            _container_adapter()._with_effective_isolation(_spec(tmp_path, level))
     plain = LoopProcessAdapter(descriptor=CLAUDELOOP)
     for level in (IsolationLevel.CONTAINER, IsolationLevel.VM):
-        with pytest.raises(ValueError, match="refusing to run it on the host"):
+        with pytest.raises(ValueError, match="gives 'worktree'"):
             plain._with_effective_isolation(_spec(tmp_path, level))
-    with pytest.raises(ValueError, match="vm"):
-        _container_adapter()._with_effective_isolation(_spec(tmp_path, IsolationLevel.VM))
 
 
 def test_an_ordinary_worktree_run_is_untouched(tmp_path: Path) -> None:
     spec = _spec(tmp_path, IsolationLevel.WORKTREE)
     assert LoopProcessAdapter(descriptor=CLAUDELOOP)._with_effective_isolation(spec) is spec
+
+
+class _ProbeLauncher:
+    """Wraps a probe into a real command that answers like the engine would."""
+
+    level = IsolationLevel.CONTAINER
+
+    def __init__(self, exit_code: int = 0) -> None:
+        self.exit_code = exit_code
+        self.wrapped: list[tuple[list[str], str, Path]] = []
+        self.killed: list[str] = []
+
+    async def wrap(self, argv, *, run_id, worktree, env):  # type: ignore[no-untyped-def]
+        import sys
+
+        self.wrapped.append((list(argv), run_id, worktree))
+        code = f"import sys; print('claudeloop 9.9.9'); sys.exit({self.exit_code})"
+        return [sys.executable, "-c", code]
+
+    async def kill(self, run_id: str) -> None:
+        self.killed.append(run_id)
+
+
+async def test_the_probes_run_in_the_image_so_a_host_without_the_binary_is_not_a_failure() -> None:
+    launcher = _ProbeLauncher()
+    adapter = LoopProcessAdapter(descriptor=CLAUDELOOP, launcher=launcher)
+    result = await adapter.preflight()
+    assert result.installed and result.version == "9.9.9" and result.auth_ok
+    commands = [call[0] for call in launcher.wrapped]
+    assert commands[0] == ["claudeloop", "--version"] and commands[1][:2] == [
+        "claudeloop",
+        "doctor",
+    ]
+    scratch = launcher.wrapped[0][2]
+    assert not scratch.exists()  # the empty scratch worktree is removed
+    assert launcher.killed == [call[1] for call in launcher.wrapped]
+    assert all(call[1].startswith("preflight-") for call in launcher.wrapped)
+
+
+async def test_a_failing_doctor_in_the_image_is_reported_not_raised() -> None:
+    adapter = LoopProcessAdapter(descriptor=CLAUDELOOP, launcher=_ProbeLauncher(exit_code=1))
+    result = await adapter.preflight()
+    assert result.installed and not result.auth_ok

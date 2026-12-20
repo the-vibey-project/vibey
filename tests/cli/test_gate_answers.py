@@ -95,6 +95,7 @@ EVERY_KIND: list[tuple[str, tuple[str, ...], str | None, str]] = [
     ("engine_misconfigured", (), None, "--raw '{}'"),
     ("ultra_needs_cap", (), None, "--raw '{}'"),
     ("media_provider_needed", (), None, "--raw '{}'"),
+    ("visual_asset_review", (), None, "--raw '<json>'"),
     ("repair_not_converging", (), None, "--raw '{}'"),
     ("foreign_branch", (), None, "--raw '{}'"),
     ("handoff_gate_failed", (), None, "--raw '<json>'"),

@@ -44,9 +44,9 @@ description: "How vibey is built: one PostgreSQL queue, an append-only ledger, a
 > `application/`, `infrastructure/` and `cli/` each hold a 100% branch-coverage CI gate
 > ([ADR-0023](../architecture/decisions/0023-four-layers-four-floors.md)).
 >
-> **Not built:** the preview, review and regenerate jobs of §14, the route back to ① and the
-> visual-ready guard's media evidence (the media-provider port, its adapters and the generate
-> and poll jobs are built, §14); the `container`
+> **Not built:** a person's own replacement file for a generated asset (§14; the media-provider
+> port, its adapters, the prompt, generate, poll, preview, review and regenerate jobs, the route
+> back to ① and the visual-ready guard's media evidence are built); the `container`
 > and `vm` isolation levels of §11 (both are wired for loop-engine sessions and unit-tested against fakes, `container` also for their gate commands, and `vibey doctor` probes a real daemon; neither level has been run against a real Docker daemon or a real hypervisor); per-tool-invocation spans (§13).
 > Live Azure mutation exists but is off unless a worker is started with
 > `--azure az` (§15). The engine failover of
@@ -320,8 +320,8 @@ workspace ([ADR-0021](../architecture/decisions/0021-one-tree-history-preserved.
 shared `common` package), and `src/vibey_tools/` (`gh`, `skills`, `bootstrap` — the
 packages `vibey_gh`, `vibey_skills`, `vibey_bootstrap`). The krypton clients that once lived under `clients/` (mobile and web, desktop in C on GTK 4,
 VS Code, and the `krypton-app` package that shipped them) and the TypeScript core they shared
-are gone from the code tree; the decision to retire them is not yet ratified
-([ADR-0108](../architecture/decisions/0108-acp-is-the-primary-interface.md), which, once ratified,
+were retired and are gone from the code tree
+([ADR-0108](../architecture/decisions/0108-acp-is-the-primary-interface.md), accepted, which
 supersedes in part ADR-0065, ADR-0067, ADR-0069 and ADR-0073): a person reaches vibey through an agent
 they already use, over `vibey acp` or `vibey mcp`.
 Each Python tenant keeps its own test, lint and coverage gates in this repository's CI
@@ -1303,9 +1303,18 @@ and web search and fetch run through vibey's own policy and record every call on
 > (the always-on `placeholder` provider, the HTTP provider for a declared self-hosted or hosted
 > server, artifact moderation, file stores and the ledger spend recorder). Configuration is
 > `[media]` and `[media.providers.<id>]` ([reference](../reference/configuration.md#media)).
-> Not built: the prompt, preview, review and regenerate jobs, the route back to ① of §14.1,
-> the `[visual]` table, and the visual-ready guard's check that every asset is accepted. Design
-> choices taken conservatively where this section left them open: per-modality cursors are
+> Also built: the `visual.media.prompt`, `preview`, `review` and `regenerate` jobs
+> (`application/media_review_handler.py`), the route back to ① DESIGN
+> (`application/visual_route_back.py`, the guarded `VISUAL_DESIGN → DESIGN` edge and the
+> `VisualDirectionRejected` ledger event), the `[visual]` table
+> ([reference](../reference/configuration.md#visual)) and the visual-ready guard's check that
+> every asset is accepted or waived (`application/visual_asset_evidence.py`, the
+> `VisualAssetDecided` ledger event). Not built: a person's own replacement file for an asset.
+> Design choices taken conservatively where this section left them open: one gallery gate per
+> round, not one per asset; a review job is pinned to the revisions it was queued for; a
+> rejected direction ignores per-asset answers; regeneration is bounded (`max_regenerations`,
+> default 3) and each revision re-passes the spend gate; waiving the whole stage skips the asset
+> check; per-modality cursors are
 > files under the run folder, not a `rotation_cursor` column; a job is keyed by project, cycle,
 > revision and asset, with the provider pinned in the asset record and the provider-side
 > idempotency key carrying the provider; spend is reserved at the estimated cost once per key,
@@ -1663,7 +1672,7 @@ Detail, with test-first task breakdowns, in
 | **M6** | Phase ② BUILD end to end | Parallel worktrees, integration, escalation ladder, budget caps | done |
 | **M7** | Phase ③ REVIEW + loop-backs + deployment choice | Full delivery loop plus explicit local-complete versus deployment-opt-in routing | done |
 | **M8** | TUI, cost reporting, OTel, notifications | `vibey watch` usable for an overnight run | done: runtime recording and OTLP export (per-tool-invocation spans and media metrics remain open) |
-| **M9** | Isolation levels (container), security hardening, threat-model review | Container mode passes egress allow-list test | partial: `container` is wired for loop-engine sessions behind the egress gate, with a validated allow-list and fail-closed networks, all unit-tested; `vibey doctor` probes a real daemon but none has been run in CI, and not against a real Docker daemon. Gate commands run in the container too. Open: DESIGN/decompose sessions, `git diff HEAD` and the preflight probes still run on the host, CLI-login credentials do not cross into the container, and `vm` has a runtime that has only run against fakes |
+| **M9** | Isolation levels (container), security hardening, threat-model review | Container mode passes egress allow-list test | partial: `container` is wired for loop-engine sessions behind the egress gate, with a validated allow-list and fail-closed networks, all unit-tested; `vibey doctor` probes a real daemon but none has been run in CI, and not against a real Docker daemon. Gate commands run in the container too. DESIGN/decompose sessions and the preflight probes run in the container too (not at `vm`). Open: `git diff HEAD` still runs on the host, CLI-login credentials do not cross into the container, and `vm` has a runtime that has only run against fakes |
 | **M10** | Optional Phases ④–⑥: Azure deployment stage set | An explicit opt-in can deploy durably in ⑤ and reach a verified demo or actionable human gate in ⑥; an opt-out finishes locally without cloud work | done; in-memory Azure client unless `--azure az` |
 
 The table stops at M10, where the original plan stopped. Work beyond it is tracked in the

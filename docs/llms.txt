@@ -197,6 +197,7 @@ This index is generated from the documentation's navigation by `scripts/llms_txt
 - [0110 — Cloud-grade clearance is its own axis, judged along the feasibility stage path](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0110-cloud-grade-clearance-is-a-separate-axis-over-the-feasibility-stage-path/)
 - [0111 — A declared paid platform relays through its sovereign host, by one vocabulary and one lane](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0111-a-declared-paid-platform-relays-through-its-sovereign-host-by-one-vocabulary-and-one-lane/)
 - [0112 — The forge-state ledger: sealed forge records in their own append-only table, written once per seal](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0112-the-forge-state-ledger-sealed-forge-records-in-their-own-append-only-table/)
+- [0113 — vibey's own operations consume each sovereign surface through its port, behind one shared consumer shape](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0113-vibeys-own-operations-consume-each-sovereign-surface-through-its-port-behind-one-shared-consumer-shape/)
 
 ## Governance
 

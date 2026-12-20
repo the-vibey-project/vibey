@@ -74,6 +74,7 @@ project.
 | [`[notifications]`](#notifications) | The project's; `sweep_interval_seconds` from this folder's | The repository | `vibey new` copies; `build_app` reads the sweep interval | Copied, and live. |
 | [`[telemetry]`](#telemetry) | `enabled`: the project's. `max_spans`, `max_samples`, `[telemetry.otlp]`: this folder's (the caps also the environment) | The repository; anyone for the caps | `vibey new` copies `enabled`; `build_app` reads the rest once per process | Live. `export_path` is parsed only. |
 | [`[media]`](#media) | The project's | The repository | `vibey new` copies; the `visual.media.*` handlers read | Copied, and live. |
+| [`[visual]`](#visual) | The project's | The repository | `vibey new` copies; the review and regenerate handlers and `vibey visual accept` read | Copied, and live. |
 | [`[features]`](#features) | This folder's | Anyone | `vibey doctor`, `vibey loops` (`LocalEngineSettings`) | Live for those two. The worker reads the record, which nothing writes it to, so use `VIBEY_FEATURE_*`. |
 | [`[qwenloop]`](#qwenloop) | This folder's | Anyone | `parse_config` | Parsed only. The runner reads its own `config.toml`. |
 | [Surface tables](#operational-surfaces-sovereign-defaults-declared-only-paid-relays) and [`[surfaces]`](#surfaces) | This folder's, or the environment | Anyone | `build_app` (`StartupConfigResolver`) | Live. |
@@ -111,7 +112,7 @@ The project record is written once, at creation, by one of two paths:
   `--repo` names contains a `vibey.toml`, these tables are copied into that same JSON record
   (`RUNTIME_CONFIG_KEYS` in `infrastructure/config_loader.py`): `[notifications]`,
   `[telemetry]`, `[gates]`, `[engine_environment]`, `[design]`, `[build]`, `[human_gates]`,
-  `[publish]` and `[media]`, plus `[engines]`'s [dispatch keys](#engine-dispatch) and nothing else of
+  `[publish]`, `[media]` and `[visual]`, plus `[engines]`'s [dispatch keys](#engine-dispatch) and nothing else of
   `[engines]`. `--design-default-scope` then overrides `design.interview.default_scope`.
   `[verify]`, `[features]`, `[engines.claudeloop_local]` and `[engines] max_run_minutes` are
   **not** copied.
@@ -635,8 +636,14 @@ it checks, against the real daemon, that the runtime answers, that both images a
 `PATH`, that the gate comes up on an `--internal` network, and that a container on that network
 cannot reach a public address; it removes everything it starts. A route out is a `FAIL`.
 
-What it does **not** cover: the `--version` and `doctor` preflight probes, vibey's own `git diff
-HEAD`, and the DESIGN and decompose sessions still run on the host; an engine that authenticates from a file in `$HOME` (a CLI login) finds none in the container, so
+The sessions the project's phases start ask for the configured level (`[isolation] level`): BUILD
+and REVIEW sessions, the gate commands, the DESIGN and decompose sessions and the engine's
+`--version`/`doctor` probes (in a throwaway empty directory) all run in the job image at
+`container`, and a session that asks for a level its process cannot give is refused, never run on
+the host.
+
+What it does **not** cover: vibey's own `git diff HEAD` still runs on the host, and at `vm` level
+DESIGN, decompose and the probes do too (a VM needs a linked git worktree); an engine that authenticates from a file in `$HOME` (a CLI login) finds none in the container, so
 give it an API key through `[engine_environment]`; and a hub address on the host's loopback is not
 reachable from the job network. It needs a container runtime on the machine the worker runs on, so
 it does not apply to a worker inside a Kubernetes pod (the Helm chart has no daemon): there the pod
@@ -1768,7 +1775,7 @@ max_children = 6
 How the optional visual stage generates the images, audio and video its media manifest asks for
 (plan section 14, [ADR-0042](../architecture/decisions/0042-sovereign-self-hosted-defaults-and-declared-paid-relays.md),
 sub-doctrine 8.b). Copied into the project's stored config by `vibey new` and read by the
-`visual.media.generate` and `visual.media.poll` jobs, one generate job per manifest entry.
+`visual.media.*` jobs: one `prompt` job per manifest entry, then `generate`, `poll` and `preview`, and once every asset has settled one `review` job for the gallery (see [`[visual]`](#visual)).
 
 The sovereign default is the built-in `placeholder` provider: a deterministic, labelled SVG drawn
 locally with no model and no network. It is always present, free, and needs no declaration; a
@@ -1819,6 +1826,42 @@ allow_external = false
 url = "http://192.168.1.20:9000"
 modalities = ["image", "audio"]
 output_formats = ["png", "mp3"]
+```
+
+## `[visual]` { #visual }
+
+How a person reviews the assets the visual stage generated (plan section 14.4). Copied into the
+project's stored config by `vibey new` and read by the `visual.media.review` and
+`visual.media.regenerate` jobs and by the visual-ready guard. A review is a parked job and a
+`visual_asset_review` gate, never a worker waiting: the gate lists every asset of the round and
+the answer decides them.
+
+```bash
+vibey gates answer <gate-id> --raw '{"assets": {"home.hero": {"decision": "accept"}}}'
+vibey gates answer <gate-id> --raw '{"accept_all": true}'
+vibey gates answer <gate-id> --raw '{"assets": {"home.hero": {"decision": "regenerate", "feedback": "warmer light"}}}'
+vibey gates answer <gate-id> --raw '{"direction": "reject", "feedback": "this is not the brand"}'
+```
+
+`accept`, `waive` and `regenerate` are the per-asset decisions; a regeneration needs feedback. An
+asset the answer leaves out is asked about again on a new gate that lists only what is left, and
+an answer with an unknown asset or word is refused whole. Rejecting the direction ignores any
+per-asset decision, records `VisualDirectionRejected` on the ledger and takes the guarded
+`VISUAL_DESIGN -> DESIGN` edge into the next cycle, where the design interview runs again.
+A decision is an immutable file beside the revision it is about
+(`.vibey/runs/<cycle>/visual/review/<asset-id>/<revision>.json`); a regeneration is a new revision,
+its prompt is the manifest's prompt plus the feedback on every earlier revision, and it passes the
+same spend gate and cap as the first.
+
+| Field | Type | Default | Notes |
+|---|---|---|---|
+| `max_regenerations` | integer, at least 0 | `3` | How many times one asset may be regenerated. `0` turns regeneration off. A review asking for more is asked again. |
+| `max_feedback_chars` | integer, at least 1 | `2000` | The most feedback text kept per decision and folded into a regenerated prompt; the newest feedback wins. |
+| `require_assets_accepted` | boolean | `true` | `vibey visual accept` needs every manifest asset accepted or waived at its newest revision. It never applies when `[media] generate` is `false`, and `vibey visual waive` never asks for it. |
+
+```toml
+[visual]
+max_regenerations = 2
 ```
 
 ## `[design.research]` { #designresearch }

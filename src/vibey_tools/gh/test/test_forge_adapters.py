@@ -284,7 +284,7 @@ def test_forgejo_adapter_covers_list_and_mutation_paths():
     )
     assert _forgejo(ScriptedTransport(([], "down"))).list_artifacts("issue") == ([], "down")
     assert _forgejo(
-        ScriptedTransport(([{"head": {"branch": "topic"}}, "ignored"], ""))
+        ScriptedTransport(([{"head": {"ref": "topic"}}, "ignored"], ""))
     ).open_change_request_heads(limit=3) == (
         frozenset({"topic"}),
         "",
@@ -302,8 +302,8 @@ def test_forgejo_adapter_covers_list_and_mutation_paths():
     assert _forgejo(ScriptedTransport(([], "down"))).releases(limit=3) == ((), "down")
 
     pr = {
-        "id": 7,
-        "head": {"branch": "topic", "sha": "abc"},
+        "number": 7,
+        "head": {"ref": "topic", "sha": "abc"},
         "base": {"ref": "main"},
         "title": "PR",
         "body": "Body",
@@ -314,23 +314,18 @@ def test_forgejo_adapter_covers_list_and_mutation_paths():
         _forgejo(ScriptedTransport(([], ""))).get_change_request(7)[1] == "Expected object for PR 7"
     )
     assert _forgejo(ScriptedTransport(([], "down"))).get_change_request(7) == (None, "down")
-    issue = {"id": 8, "title": "Bug", "body": "Body", "state": "open"}
+    issue = {"number": 8, "title": "Bug", "body": "Body", "state": "open"}
     assert _forgejo(ScriptedTransport((issue, ""))).get_issue(8)[0].number == 8
     assert _forgejo(ScriptedTransport(([], ""))).get_issue(8)[1] == "Expected object for issue 8"
     assert _forgejo(ScriptedTransport(([], "down"))).get_issue(8) == (None, "down")
 
     comments = [{"id": 1, "user": {"username": "ada"}, "body": "hi"}]
     assert _forgejo(ScriptedTransport((comments, ""))).get_issue_thread(8)[0][0].author == "ada"
-    fallback = ScriptedTransport(([], "not issue"), (comments, ""))
-    assert _forgejo(fallback).get_issue_thread(8)[0][0].body == "hi"
-    assert _forgejo(ScriptedTransport(([], "first"), ([], "second"))).get_issue_thread(8) == (
-        (),
-        "second",
-    )
-    assert (
-        _forgejo(ScriptedTransport(({}, ""))).get_issue_thread(8)[1]
-        == "Comments field is not a list"
-    )
+    down = _forgejo(ScriptedTransport(([], "not issue"))).get_issue_thread(8)
+    assert down == ((), "not issue")
+    odd = _forgejo(ScriptedTransport(({}, ""))).get_issue_thread(8)
+    expected = "Forgejo answered repos//issues/8/comments with something other than a list"
+    assert odd == ((), expected)
     assert _forgejo(ScriptedTransport(([], "down"))).get_reviews(7) == ((), "down")
     assert _forgejo(ScriptedTransport(({}, ""))).get_reviews(7) == ((), "")
     statuses = [{"context": "CI", "state": "success"}]

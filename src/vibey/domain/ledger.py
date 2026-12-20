@@ -67,6 +67,11 @@ class EventKind(StrEnum):
     VISUAL_DESIGN_DECLINED = "VisualDesignDeclined"
     VISUAL_DESIGN_ACCEPTED = "VisualDesignAccepted"
     VISUAL_DESIGN_WAIVED = "VisualDesignWaived"
+    # A person decided one revision of a generated asset (accept, waive or regenerate), and the
+    # visual direction was rejected (the stage routes back to DESIGN). Trusted: only a gate
+    # answer writes them, and they are the evidence the visual-ready guard reads.
+    VISUAL_ASSET_DECIDED = "VisualAssetDecided"
+    VISUAL_DIRECTION_REJECTED = "VisualDirectionRejected"
     DEPLOYMENT_OPTED_IN = "DeploymentOptedIn"
     DEPLOYMENT_DECLINED = "DeploymentDeclined"
     # The last step of a delivered project: its work was pushed (a pull request opened, or a new

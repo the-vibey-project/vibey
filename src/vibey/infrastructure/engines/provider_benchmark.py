@@ -37,6 +37,7 @@ class ProviderBenchmarkExecutor:
                 worktree_path=worktree,
                 prompt="Reply with exactly: benchmark-ready",
                 effort=Effort.TRIVIAL,
+                # Deliberately the host: a benchmark probes the provider, not a project.
                 isolation=IsolationLevel.WORKTREE,
             )
         )
