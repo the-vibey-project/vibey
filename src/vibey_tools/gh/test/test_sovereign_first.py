@@ -127,8 +127,12 @@ def test_a_full_review_persists_exactly_what_the_old_jq_did(case):
     including the cases where the model's own `pass` disagreed with its booleans."""
     envelope = REVIEW_COMPOSER.compose(case["structured"], half=FULL, head_sha=case["head_sha"])
 
-    assert envelope["verdict"] == case["payload"]
-    assert list(envelope["verdict"]) == list(case["payload"])
+    # The one thing added since the capture: an answer that is not a verdict (a failure with
+    # no finding, or a placeholder summary) is marked `incomplete` and retried. Everything
+    # else the old `jq` produced is byte-for-byte what it was.
+    verdict = {k: v for k, v in envelope["verdict"].items() if k != "incomplete"}
+    assert verdict == case["payload"]
+    assert [k for k in envelope["verdict"] if k != "incomplete"] == list(case["payload"])
 
 
 def test_a_full_review_hands_repair_the_raw_answer_and_says_the_paid_lane_carried_it():
@@ -194,7 +198,7 @@ def test_the_sovereign_placeholders_never_stand_in_for_the_paid_judgments():
     """The local verdict writes `true` for every judgment it did NOT evaluate. In a split
     review those names are the paid lane's, and its answer is the only one that counts."""
     envelope = REVIEW_COMPOSER.compose(
-        _paid_wider(links_valid=False),
+        _paid_wider(links_valid=False, wider_findings=[FINDING]),
         half=REQUIRES_WIDER_CONTEXT,
         sovereign=_sovereign(),
         head_sha="abc",
@@ -234,10 +238,10 @@ def test_the_sovereign_placeholders_never_stand_in_for_the_paid_judgments():
         ),
         pytest.param(
             _sovereign(**{"pass": False}, findings=[FINDING]),
-            _paid_wider(audience_order=False),
+            _paid_wider(audience_order=False, wider_findings=[FINDING]),
             False,
             True,
-            (False, 1, False, 0),
+            (False, 1, False, 1),
             id="both lanes failed",
         ),
         pytest.param(
@@ -1112,7 +1116,7 @@ def test_fresh_heartbeat_and_credits_the_sovereign_lane_carries_the_diff_half(wo
         ),
         pytest.param(
             _local(**{"pass": False}, findings=[FINDING]),
-            _paid_wider(links_valid=False),
+            _paid_wider(links_valid=False, wider_findings=[FINDING]),
             "PR review: review findings (both halves)",
             "success",
             "reported a BLOCKING finding",
@@ -1144,7 +1148,9 @@ def test_a_split_failure_names_the_half_and_the_lane(workflow, local, paid, titl
     [
         pytest.param(_paid_full(), "true", id="clean"),
         pytest.param(_paid_full(findings=[FINDING]), "false", id="a finding"),
-        pytest.param(_paid_full(audience_order=False), "false", id="a judgment fails"),
+        pytest.param(
+            _paid_full(audience_order=False, findings=[FINDING]), "false", id="a judgment fails"
+        ),
         pytest.param(_paid_full(**{"pass": False}), "true", id="the model's own pass is ignored"),
     ],
 )
@@ -1896,6 +1902,25 @@ def test_a_refusal_beside_a_passing_fallback_still_names_the_refusal(workflow):
         "returned no verdict (the paid review was refused by the API: Credit balance is too"
         " low), so a LOCAL FALLBACK model"
     ) in run.gate["summary"]
+
+
+@needs_bash_and_jq
+def test_an_incomplete_paid_answer_never_passes_on_a_local_fallback(workflow):
+    """Run 50537472049's answer (a failure, no finding, summary "test") is not a verdict. A
+    passing sovereign diff verdict must not stand in for it and merge the pull request: the
+    gate fails closed as "review incomplete", and nothing is recorded as the head's review."""
+    run = workflow.run(
+        heartbeat=True,
+        credits=True,
+        local=_local(),
+        paid=_paid_wider(complete=False, wider_summary="test"),
+    )
+
+    assert run.jobs["review"]["outputs"]["passed"] == ""
+    assert run.jobs["review"]["outputs"]["incomplete"]
+    assert run.gate["conclusion"] == "failure"
+    assert run.gate["title"] == "PR review: review incomplete"
+    assert "not a verdict" in run.gate["summary"]
 
 
 def _refused_record(tmp_path: Path, text: str) -> Path:

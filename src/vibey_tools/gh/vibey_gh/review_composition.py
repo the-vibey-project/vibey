@@ -71,6 +71,14 @@ NO_PAID = "none"
 PAID_HALVES = (FULL, REQUIRES_WIDER_CONTEXT, NO_PAID)
 
 
+# Summaries a reviewer writes when it has said nothing. Compared lower-cased and stripped.
+PLACEHOLDER_SUMMARIES = frozenset(
+    {"test", "testing", "ok", "okay", "n/a", "na", "none", "todo", "tbd", "summary", "lgtm", "..."}
+)
+# Shorter than this is not a summary of a review, whatever the words.
+MIN_SUMMARY_CHARS = 8
+
+
 def _count(value: object) -> int:
     """How many findings a field holds, for the job output and the gate's wording.
 
@@ -193,6 +201,24 @@ class ReviewComposer:
         judged = all(answer.get(name) is True for name in self.contract.requires_wider_context)
         return judged and not (answer.get(findings_field) or [])
 
+    def _incomplete(
+        self, answer: Mapping[str, Any], *, passed: bool, summary_field: str, findings_field: str
+    ) -> str:
+        """Why an answer is not a verdict at all, or "" when it is one.
+
+        A verdict that fails with no finding, or that says nothing in its summary, carries
+        no repair direction and is not evidence about the change (run 50537472049 answered
+        `pass=false`, `complete=false`, summary "test", no findings, and was published as a
+        failed review of the code). It is a retry within the existing attempt bound.
+        """
+        summary = answer.get(summary_field)
+        text = summary.strip() if isinstance(summary, str) else ""
+        if len(text) < MIN_SUMMARY_CHARS or text.lower() in PLACEHOLDER_SUMMARIES:
+            return f"its {summary_field!r} is empty or a placeholder"
+        if not passed and not _count(answer.get(findings_field)):
+            return "it failed the review but reported no finding to act on"
+        return ""
+
     def _full(self, paid: Mapping[str, Any], head_sha: str) -> dict[str, Any]:
         # The review exactly as it was before the lanes split. `verdict` is what the old
         # `jq` produced: the answer, the head appended, and `pass` RECOMPUTED from the
@@ -204,6 +230,14 @@ class ReviewComposer:
         verdict["head_sha"] = head_sha
         verdict[self.verdict_field] = passed
         findings = _count(paid.get(self.findings_field))
+        incomplete = self._incomplete(
+            paid,
+            passed=passed,
+            summary_field=self.summary_field,
+            findings_field=self.findings_field,
+        )
+        if incomplete:
+            verdict["incomplete"] = incomplete
         return {
             "half": FULL,
             "verdict": verdict,
@@ -211,7 +245,8 @@ class ReviewComposer:
             "carried": {name: PAID_LANE for name in self.contract.fields},
             "halves": {FULL: {"lane": PAID_LANE, "passed": passed, "findings": findings}},
             "findings": findings,
-            "repairable": not passed,
+            "repairable": not passed and not incomplete,
+            "incomplete": incomplete,
         }
 
     def _split(
@@ -242,7 +277,15 @@ class ReviewComposer:
         # Persisted with the verdict, so a later evaluation of this head can tell a local
         # finding (re-review) from a paid one (repair) without re-deriving the split.
         verdict["carried"] = carried
-        verdict["repairable"] = not wider_passed
+        incomplete = self._incomplete(
+            paid,
+            passed=wider_passed,
+            summary_field=self.contract.wider_summary_field,
+            findings_field=self.contract.wider_findings_field,
+        )
+        if incomplete:
+            verdict["incomplete"] = incomplete
+        verdict["repairable"] = not wider_passed and not incomplete
         return {
             "half": REQUIRES_WIDER_CONTEXT,
             "verdict": verdict,
@@ -261,7 +304,8 @@ class ReviewComposer:
                 },
             },
             "findings": diff_findings + wider_findings,
-            "repairable": not wider_passed,
+            "repairable": not wider_passed and not incomplete,
+            "incomplete": incomplete,
         }
 
     def _sovereign_whole(self, sovereign: Mapping[str, Any], head_sha: str) -> dict[str, Any]:
@@ -304,6 +348,7 @@ class ReviewComposer:
             "halves": {FULL: {"lane": SOVEREIGN_LANE, "passed": passed, "findings": findings}},
             "findings": findings,
             "repairable": verdict["repairable"],
+            "incomplete": "",
         }
 
 

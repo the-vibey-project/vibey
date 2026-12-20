@@ -1131,6 +1131,9 @@ jobs:
       # The API's own refusal, when it refused: "the paid review was refused by the API:
       # <what it said>". The gate reports it instead of a bare job result.
       refusal: ${{ steps.why.outputs.refusal }}
+      # Why the answer was not a verdict (a failure with no finding, or a placeholder
+      # summary), empty for a real one. Such an answer is retried, never judged.
+      incomplete: ${{ steps.result.outputs.incomplete }}
     steps:
       # Decided before the model runs, because it chooses the schema the model is held
       # to, and decided ONCE, so the schema, the prompt and the composition cannot disagree.
@@ -1404,7 +1407,11 @@ jobs:
             --sovereign "$SOVEREIGN" --head-sha "$HEAD_SHA")
           vibey-gh pr-automation record-review --pr "$PR" --input "$(jq -c .verdict <<<"$envelope")"
           {
-            echo "passed=$(jq -r .verdict.pass <<<"$envelope")"
+            # An answer that is not a verdict (a failure with no finding, or a placeholder
+            # summary) publishes NO `passed`, so the gate reads "no verdict from the paid
+            # path" -- review incomplete -- rather than a failed review of the code.
+            echo "incomplete=$(jq -r .incomplete <<<"$envelope")"
+            echo "passed=$(jq -r 'if .incomplete != "" then "" else .verdict.pass end' <<<"$envelope")"
             echo "findings=$(jq -r .findings <<<"$envelope")"
             echo "structured=$(jq -c .structured <<<"$envelope")"
             echo "carried=$(jq -c .carried <<<"$envelope")"
@@ -2639,6 +2646,7 @@ jobs:
           SOVEREIGN_RESULT: ${{ needs.review-sovereign.result }}
           SOVEREIGN_REASON: ${{ needs.review-sovereign.outputs.reason }}
           REVIEW_REFUSAL: ${{ needs.review.outputs.refusal }}
+          REVIEW_INCOMPLETE: ${{ needs.review.outputs.incomplete }}
           REPAIR_REFUSAL: ${{ needs.repair.outputs.refusal }}
           PAID_REVIEW: false
           PAID_REPAIR: false
@@ -2685,6 +2693,7 @@ jobs:
           # A paid call the API refused says so, in its own words, wherever it is read.
           review_said="review job: ${REVIEW_RESULT}"
           [ -z "$REVIEW_REFUSAL" ] || review_said="$REVIEW_REFUSAL"
+          [ -z "$REVIEW_INCOMPLETE" ] || review_said="not a verdict (${REVIEW_INCOMPLETE}); reviewed again, within the attempt bound"
           if [ "$STATE" = repair ] && [ -n "$REPAIR_REFUSAL" ]; then
             summary="${summary} ${REPAIR_REFUSAL}."
           fi
@@ -2809,29 +2818,23 @@ jobs:
                 # found nothing blocking, admit it — but never present a degraded verdict
                 # as a full one. The title names the reviewer so someone reading this check
                 # months from now can tell the two apart without digging through logs.
-                if [ "$SOVEREIGN_PASSED" = true ]; then
+                if [ "$SOVEREIGN_PASSED" = true ] && [ -z "$REVIEW_INCOMPLETE" ]; then
                   conclusion=success
                   code=reviewed
                   verdict=pass
                   title="PR review: gate (local fallback)"
                   summary="Scans passed for this exact head. The primary exact-head review returned no verdict (${review_said}), so a LOCAL FALLBACK model (${SOVEREIGN_MODEL}) reviewed the diff and found no blocking defect. It reviewed the DIFF ONLY — the documentation-contract fields were not evaluated, and this is a weaker signal than the primary review."
                 elif [ -n "$SOVEREIGN_PASSED" ] && [ "${SOVEREIGN_FINDINGS:-0}" -gt 0 ] 2>/dev/null; then
-                  # The local lane ran and returned a NEGATIVE verdict. This is a third
-                  # state, and collapsing it into the one below actively misleads: it told
-                  # an operator "not a defect in the pull request, go check your credits"
-                  # while a reported finding sat unmentioned in the job log. Observed live
-                  # on a release promotion, where the finding turned out to be a false
-                  # positive — which is exactly why the reader must be pointed AT it rather
-                  # than away from it.
+                  # A NEGATIVE local verdict is a third state: collapsing it into the one
+                  # below told an operator to check credits while a finding sat unmentioned
+                  # in the job log. Point the reader AT it, even when it is a false positive.
                   code=reviewed
                   verdict=fail
                   title="PR review: local fallback found a blocking defect"
                   summary="Scans passed for this exact head. The primary exact-head review returned no verdict (${review_said}), so a LOCAL FALLBACK model (${SOVEREIGN_MODEL}) reviewed the diff and reported a BLOCKING finding — see the 'Sovereign diff review' job log and its archived verdict. Treat this as a lead, not a ruling: it is a narrower reviewer, it saw the DIFF ONLY, and on a large pull request the diff it saw was TRUNCATED, so verify the finding against the file before acting on it."
-                elif [ -n "$SOVEREIGN_PASSED" ]; then
-                  # Declined with nothing to point at: the reviewer is reporting that it
-                  # could not see enough to judge, not that the change is defective. Saying
-                  # "found a blocking defect" here would send someone hunting for a finding
-                  # that does not exist.
+                elif [ -n "$SOVEREIGN_PASSED" ] && [ -z "$REVIEW_INCOMPLETE" ]; then
+                  # Declined with no finding: it could not see enough to judge, which is
+                  # not a defect claim.
                   code=reviewed
                   verdict=fail
                   title="PR review: local fallback could not complete the review"

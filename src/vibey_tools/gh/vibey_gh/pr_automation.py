@@ -99,6 +99,11 @@ class AutomationState:
     # again rather than repaired. None -- every review recorded before the lanes split,
     # and every review the paid lane answered alone -- keeps the old reading.
     review_repairable: bool | None = None
+    # Reviews of `review_incomplete_sha` whose answer was not a verdict (no finding behind a
+    # failure, or a placeholder summary). They are retried, never judged, and bounded by the
+    # same attempt budget as repairs; the count belongs to one head and resets on a new one.
+    review_incomplete: int = 0
+    review_incomplete_sha: str | None = None
     replacement_pr: int | None = None
     heals: int = 0
     history: list[dict[str, Any]] = field(default_factory=list)
@@ -264,6 +269,8 @@ def parse_state(comments: Sequence[dict[str, Any] | str]) -> AutomationState | N
             review_sha=data.get("review_sha"),
             review_passed=data.get("review_passed"),
             review_repairable=data.get("review_repairable"),
+            review_incomplete=int(data.get("review_incomplete", 0)),
+            review_incomplete_sha=data.get("review_incomplete_sha"),
             replacement_pr=data.get("replacement_pr"),
             heals=int(data.get("heals", 0)),
             history=list(data.get("history", [])),
@@ -447,6 +454,16 @@ def evaluate(
     reviewable = trusted or cfg.pr_automation.review_untrusted_authors
     if reviewable:
         if state.review_sha != head:
+            if (
+                state.review_incomplete_sha == head
+                and state.review_incomplete >= cfg.pr_automation.max_repair_attempts
+            ):
+                return result(
+                    "blocked",
+                    f"automated review returned no usable verdict {state.review_incomplete} "
+                    "times for this head; a human review is needed",
+                    repair_attempt=state.attempts,
+                )
             return result("review", "current head requires automated review")
         if state.review_passed is not True:
             if state.review_repairable is False:
@@ -541,10 +558,19 @@ def updated_state(
         # advances `current_sha` to its own new head as it is recorded, leaving them
         # equal. Applying the reset here is what finally persists a new lineage.
         state = lineage_for(current, head)
-        state.review_sha = head
-        state.review_passed = bool(payload.get("pass"))
-        repairable = payload.get("repairable")
-        state.review_repairable = repairable if isinstance(repairable, bool) else None
+        if payload.get("incomplete"):
+            # Not a verdict: nothing is recorded as this head's review, so the head is
+            # reviewed again, and the retry is counted against the attempt bound.
+            state.review_incomplete = (
+                state.review_incomplete + 1 if state.review_incomplete_sha == head else 1
+            )
+            state.review_incomplete_sha = head
+        else:
+            state.review_incomplete = 0
+            state.review_sha = head
+            state.review_passed = bool(payload.get("pass"))
+            repairable = payload.get("repairable")
+            state.review_repairable = repairable if isinstance(repairable, bool) else None
     elif kind == "repair":
         state = current or AutomationState(lineage_sha=head, current_sha=head)
         if payload.get("fixable") is not False:
