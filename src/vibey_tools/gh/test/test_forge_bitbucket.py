@@ -367,3 +367,9 @@ def test_bitbucket_has_no_labels_to_add_remove_or_create():
     )
     for done, problem in results:
         assert done is False and "Bitbucket has no labels" in problem
+
+
+def test_bitbucket_does_not_write_issue_comments():
+    forge = _forge(ScriptedTransport())
+    for done, problem in (forge.comment_on_issue(7, "B"), forge.update_comment({"id": "1"}, "B")):
+        assert done is False and "issue comments" in problem

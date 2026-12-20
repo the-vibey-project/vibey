@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 import re
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
 from typing import Any
 from urllib.parse import quote
@@ -533,3 +533,14 @@ class ForgejoForge(ForgeAdapterInterface):
             if row.get("name") == name and isinstance(row.get("id"), int):
                 return row["id"], ""
         return None, ""
+
+    def comment_on_issue(self, number: int, body: str) -> tuple[bool, str]:
+        path = f"repos/{self._repository()}/issues/{number}/comments"
+        return self._sent(path, "POST", {"body": body})
+
+    def update_comment(self, comment: Mapping[str, Any], body: str) -> tuple[bool, str]:
+        comment_id = str(comment.get("id") or "")
+        if not comment_id.isdigit():
+            return False, "comment has no ID"
+        path = f"repos/{self._repository()}/issues/comments/{comment_id}"
+        return self._sent(path, "PATCH", {"body": body})

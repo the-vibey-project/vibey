@@ -22,6 +22,7 @@ new forge never has to implement a promise nobody has tested.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Any, Protocol, runtime_checkable
 
 from vibey_gh.forge import (
@@ -218,4 +219,14 @@ class ForgeAdapterInterface(Protocol):
         self, name: str, *, colour: str, description: str, update_existing: bool
     ) -> tuple[bool, str]:
         """Create a label, or update an existing one only when asked, and a problem."""
+        ...
+
+    # --- Issues ---
+
+    def comment_on_issue(self, number: int, body: str) -> tuple[bool, str]:
+        """Add a comment to an issue, and a problem."""
+        ...
+
+    def update_comment(self, comment: Mapping[str, Any], body: str) -> tuple[bool, str]:
+        """Replace the body of a comment this adapter read, and a problem."""
         ...
