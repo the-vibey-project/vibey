@@ -226,7 +226,13 @@ def test_gitlab_facts_translate_a_merge_request():
     )
     behind = facts.change_request({**MR, "detailed_merge_status": "need_rebase"}, [], {})
     assert behind["mergeStateStatus"] == "BEHIND"
-    assert facts.change_request(MR, [], {"approved": True})["reviewDecision"] == "APPROVED"
+    approved = {"approved": True, "approved_by": [{"user": {"username": "bo"}}]}
+    assert facts.change_request(MR, [], approved)["reviewDecision"] == "APPROVED"
+    assert facts.review_decision({"approved": True}) == ""
+    assert facts.review_decision({"approved": True, "approved_by": []}) == ""
+    assert facts.review_decision({"approved": False, "approved_by": [{"user": {}}]}) == ""
+    requested = {**MR, "detailed_merge_status": "requested_changes"}
+    assert facts.change_request(requested, [], approved)["reviewDecision"] == "CHANGES_REQUESTED"
     done = {
         "name": "CI",
         "status": "success",
@@ -320,5 +326,6 @@ def test_the_facts_feed_the_unchanged_merge_judge(tmp_path):
     assert judge(ForgejoFacts().change_request(pull, statuses, reviews), cfg).ready
     mr = {**MR, "source_project_id": 1, "target_project_id": 1}
     gitlab_statuses = [{"name": gate, "status": "success"} for gate in gates]
-    facts = GitLabFacts().change_request(mr, gitlab_statuses, {"approved": True})
+    approvals = {"approved": True, "approved_by": [{"user": {"username": "bo"}}]}
+    facts = GitLabFacts().change_request(mr, gitlab_statuses, approvals)
     assert judge(facts, cfg).ready

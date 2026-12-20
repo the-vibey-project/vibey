@@ -56,7 +56,10 @@ class GitLabFacts(GitLabFactsInterface):
         return CheckResult(str(status.get("name") or ""), sha, conclusion)
 
     def review_decision(self, approvals: Mapping[str, Any]) -> str:
-        return "APPROVED" if approvals.get("approved") else ""
+        # GitLab answers `approved: true` when no approval is required at all, so a named
+        # approver must stand behind it: no approver never reads as a human's approval.
+        approved = approvals.get("approved") and bool(approvals.get("approved_by"))
+        return "APPROVED" if approved else ""
 
     def comment(self, note: Mapping[str, Any]) -> dict[str, Any]:
         author = note.get("author") or {}
@@ -77,7 +80,12 @@ class GitLabFacts(GitLabFactsInterface):
         approvals: Mapping[str, Any],
     ) -> dict[str, Any]:
         author = mr.get("author") or {}
-        behind = mr.get("detailed_merge_status") == "need_rebase"
+        merge_status = mr.get("detailed_merge_status")
+        behind = merge_status == "need_rebase"
+        # A reviewer's requested changes block the merge on GitLab and outrank an approval.
+        decision = self.review_decision(approvals)
+        if merge_status == "requested_changes":
+            decision = "CHANGES_REQUESTED"
         facts: dict[str, Any] = {
             "number": int(mr.get("iid") or 0),
             "title": str(mr.get("title") or ""),
@@ -86,7 +94,7 @@ class GitLabFacts(GitLabFactsInterface):
             "isDraft": self.draft(mr),
             "mergeable": "CONFLICTING" if mr.get("has_conflicts") else "MERGEABLE",
             "mergeStateStatus": "BEHIND" if behind else "UNKNOWN",
-            "reviewDecision": self.review_decision(approvals),
+            "reviewDecision": decision,
             "statusCheckRollup": [self.rollup_entry(status) for status in statuses],
             "author": {"login": str(author.get("username") or "")},
             "labels": [{"name": str(label)} for label in mr.get("labels") or []],

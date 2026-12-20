@@ -34,7 +34,7 @@ class GitLabFactsInterface(Protocol):
         ...
 
     def review_decision(self, approvals: Mapping[str, Any]) -> str:
-        """`APPROVED` when the merge request is approved, else empty."""
+        """`APPROVED` when the merge request is approved by a named approver, else empty."""
         ...
 
     def comment(self, note: Mapping[str, Any]) -> dict[str, Any]:
