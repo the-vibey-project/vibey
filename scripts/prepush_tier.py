@@ -9,6 +9,10 @@ A push asks for what its own change can break, not for the whole repository:
 - `lint-imports`, always (seconds);
 - `mypy --strict src/vibey` when a file under it (or a config) changed, `scripts/static_gates.py`
   when any other Python changed: mypy's incremental cache keeps both to seconds on a warm tree;
+- for each workspace tenant the push touches (`src/vibey_tools/<x>`, `src/vibey_runners/<x>`), that
+  tenant's own suite, whose own 100% floor gates it (ADR-0022): the root coverage configuration
+  measures `src/vibey` alone, so a push whose every change lives in a tenant has nothing for
+  `cover-changed` to measure and skips it;
 - `vibey-gh cover-changed --run-selection`: the tests the change can affect (`vibey-gh test-impact
   select`, the FULL suite for any doubt) run with branch coverage, and every changed line or branch
   nothing covers fails the push. `--run-selection` means a push whose diff holds no changed source
@@ -57,6 +61,7 @@ MAP_PATH = ".vibey/test-impact.json"
 BUILD_COMMAND = "uv run --extra dev vibey-gh test-impact build"
 UV = ["uv", "run", "--extra", "dev"]
 LAYERS = ("domain", "application", "infrastructure", "cli")
+TENANT_PARENTS = ("vibey_tools", "vibey_runners")
 
 
 class SubprocessTierRunner(TierRunnerInterface):
@@ -148,13 +153,56 @@ class PrePushTier(PrePushTierInterface):
                     [*UV, "python", "scripts/static_gates.py"],
                 )
             )
-        planned.append(
+        tenants = self._tenants(changed)
+        planned.extend(
             (
-                "affected tests and changed-line coverage",
-                [*UV, "vibey-gh", "cover-changed", "--base", base, "--run-selection"],
+                f"tenant {tenant}: its own suite and coverage floor",
+                [
+                    *UV,
+                    "--directory",
+                    tenant,
+                    "python",
+                    "-m",
+                    "pytest",
+                    "-q",
+                    "-p",
+                    "no:cacheprovider",
+                ],
             )
+            for tenant in tenants
         )
+        # The root coverage configuration measures `src/vibey` alone, so `cover-changed`
+        # fails a push whose every change lives in a tenant (it has nothing to measure). The
+        # tenant's own suite above is that push's gate.
+        if changed is None or not tenants or any(not self._in_tenant(path) for path in changed):
+            planned.append(
+                (
+                    "affected tests and changed-line coverage",
+                    [*UV, "vibey-gh", "cover-changed", "--base", base, "--run-selection"],
+                )
+            )
         return planned
+
+    @staticmethod
+    def _tenant_of(path: str) -> str | None:
+        """The workspace tenant a path lives in (`src/vibey_tools/<x>`, `src/vibey_runners/<x>`).
+
+        Tenants keep their own suite and 100% floor (ADR-0022); the member globs are those of
+        `[tool.uv.workspace]`. A file directly under the parent directory is no tenant's.
+        """
+        parts = path.split("/")
+        if len(parts) > 3 and parts[0] == "src" and parts[1] in TENANT_PARENTS:
+            return "/".join(parts[:3])
+        return None
+
+    @classmethod
+    def _in_tenant(cls, path: str) -> bool:
+        return cls._tenant_of(path) is not None
+
+    @classmethod
+    def _tenants(cls, changed: Sequence[str] | None) -> list[str]:
+        found = {cls._tenant_of(path) for path in changed or ()}
+        return sorted(tenant for tenant in found if tenant)
 
     def _full_steps(self) -> list[tuple[str, list[str]]]:
         floors = [
