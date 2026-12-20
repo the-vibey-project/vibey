@@ -9,7 +9,7 @@ touches the filesystem — reading the file is an infrastructure concern.
 import re
 import tomllib
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, ClassVar
 from urllib.parse import urlsplit
 
@@ -178,6 +178,8 @@ class EnginesConfig:
     enabled: tuple[str, ...] = DEFAULT_ENGINES
     weights: dict[str, int] = field(default_factory=dict)
     claudeloop_local: ClaudeloopLocalConfig = field(default_factory=ClaudeloopLocalConfig)
+    invocation: str = "subprocess"
+    """How vibey invokes a loop engine: `subprocess` (today) or `service` (ADR-0044 §14)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -462,6 +464,12 @@ class BusConfig:
     mode: str = "auto"
     hybrid_concurrency: int = 4
     """The vhost vibey's queues, and the reaper's reads, are scoped to (ADR-0056)."""
+    amqp_url: str | None = None
+    """The AMQP endpoint, as distinct from `url` (the management HTTP API). Empty means the
+    in-cluster RabbitMQ (ADR-0044 §1)."""
+    prefix: str = "vibey"
+    """Prefixes every exchange and queue vibey declares, so they stay apart from another
+    application's (Plane's Celery) on a shared broker (12.c, ADR-0044 §7)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -683,6 +691,90 @@ class QueueDefectConfig:
         return cls(identical_failures=value)
 
 
+QUEUE_BACKENDS: tuple[str, ...] = ("postgres", "rabbitmq")
+ENGINE_INVOCATIONS: tuple[str, ...] = ("subprocess", "service")
+_BUS_PREFIX = re.compile(r"[a-z][a-z0-9_-]{0,31}")
+
+
+@dataclass(frozen=True, slots=True)
+class QueueRabbitMqConfig:
+    """`[queue.rabbitmq]`: how the RabbitMQ job queue paces itself (ADR-0044).
+
+    Declared and validated only; nothing reads it until the RabbitMQ backend lands. Every
+    number a downstream lane would otherwise hard-code is a key (12.c).
+    """
+
+    delivery_limit: int = 20
+    consumer_timeout_seconds: int = 21600
+    wait_tiers_seconds: tuple[int, ...] = (1, 5, 30, 120, 600, 3600)
+    reconcile_interval_seconds: int = 30
+    """0 means every call."""
+    redispatch_after_seconds: int = 900
+    first_claim_wait_seconds: float = 2.0
+    relay_reclaim_seconds: int = 60
+    """A relay's `sending` row older than this is reclaimed."""
+    relay_batch: int = 100
+    """Rows one relay drain publishes."""
+    relay_flush_batch: int = 20
+    """Rows the after-commit fast path publishes."""
+    sweep_batch: int = 500
+    """Rows one lost-dispatch sweep examines."""
+    dead_drain_batch: int = 100
+    """Dead pointers one reconcile parks."""
+
+    # name -> (lowest allowed, highest allowed or None for no ceiling)
+    _BOUNDS: ClassVar[dict[str, tuple[float, float | None]]] = {
+        "delivery_limit": (1, 1000),
+        "consumer_timeout_seconds": (60, None),
+        "reconcile_interval_seconds": (0, None),
+        "redispatch_after_seconds": (60, None),
+        "first_claim_wait_seconds": (0, None),
+        "relay_reclaim_seconds": (1, None),
+        "relay_batch": (1, 10_000),
+        "relay_flush_batch": (1, 10_000),
+        "sweep_batch": (1, 100_000),
+        "dead_drain_batch": (1, 10_000),
+    }
+
+    def __post_init__(self) -> None:
+        for name, (low, high) in self._BOUNDS.items():
+            value = getattr(self, name)
+            if value < low or (high is not None and value > high):
+                span = f"at least {low}" if high is None else f"from {low} to {high}"
+                raise ConfigError(f"queue.rabbitmq.{name}", f"must be {span}")
+        path = "queue.rabbitmq.wait_tiers_seconds"
+        tiers = self.wait_tiers_seconds
+        if not tiers:
+            raise ConfigError(path, "must not be empty")
+        if any(tier < 1 for tier in tiers):
+            raise ConfigError(path, "every tier must be at least 1 second")
+        if any(later <= earlier for earlier, later in zip(tiers, tiers[1:], strict=False)):
+            raise ConfigError(path, "must be strictly ascending")
+
+    @classmethod
+    def from_table(cls, table: dict[str, Any], path: str) -> "QueueRabbitMqConfig":
+        unknown = sorted(set(table) - set(cls.__dataclass_fields__))
+        if unknown:
+            raise ConfigError(f"{path}.{unknown[0]}", "is not a [queue.rabbitmq] key")
+        values: dict[str, Any] = {}
+        for key, value in table.items():
+            where = f"{path}.{key}"
+            if key == "wait_tiers_seconds":
+                # bool is an int to isinstance; a tier written `true` is a mistake.
+                if not isinstance(value, list) or any(type(tier) is not int for tier in value):
+                    raise ConfigError(where, "must be a list of integers")
+                values[key] = tuple(value)
+            elif key == "first_claim_wait_seconds":
+                if type(value) not in (int, float):
+                    raise ConfigError(where, f"must be a number, got {type(value).__name__}")
+                values[key] = float(value)
+            else:
+                if type(value) is not int:
+                    raise ConfigError(where, f"must be a int, got {type(value).__name__}")
+                values[key] = value
+        return cls(**values)
+
+
 @dataclass(frozen=True, slots=True)
 class QueueConfig:
     """`[queue]`: the job queue's declared policy."""
@@ -690,6 +782,15 @@ class QueueConfig:
     priority: QueuePriorityConfig = field(default_factory=QueuePriorityConfig)
     reap: QueueReapConfig = field(default_factory=QueueReapConfig)
     defect: QueueDefectConfig = field(default_factory=QueueDefectConfig)
+    backend: str = "postgres"
+    """`postgres` (today) or `rabbitmq`; read by the queue port's selection (ADR-0044 §1)."""
+    rabbitmq: QueueRabbitMqConfig = field(default_factory=QueueRabbitMqConfig)
+
+    def __post_init__(self) -> None:
+        if self.backend not in QUEUE_BACKENDS:
+            raise ConfigError(
+                "queue.backend", f"must be one of {QUEUE_BACKENDS}, got {self.backend!r}"
+            )
 
     @classmethod
     def from_data(cls, data: dict[str, Any]) -> "QueueConfig":
@@ -699,10 +800,13 @@ class QueueConfig:
         priority = _optional(table, "priority", "queue.priority", dict, {})
         reap = _optional(table, "reap", "queue.reap", dict, {})
         defect = _optional(table, "defect", "queue.defect", dict, {})
+        rabbitmq = _optional(table, "rabbitmq", "queue.rabbitmq", dict, {})
         return cls(
             priority=QueuePriorityConfig.from_table(priority, "queue.priority"),
             reap=QueueReapConfig.from_table(reap, "queue.reap"),
             defect=QueueDefectConfig.from_table(defect, "queue.defect"),
+            backend=_optional(table, "backend", "queue.backend", str, "postgres"),
+            rabbitmq=QueueRabbitMqConfig.from_table(rabbitmq, "queue.rabbitmq"),
         )
 
 
@@ -1454,10 +1558,16 @@ def _parse_engines(data: dict[str, Any], features: FeaturesConfig) -> EnginesCon
         if engine not in KNOWN_ENGINES:
             raise ConfigError("engines.weights", _unknown_engine(engine))
     local = _optional(table, "claudeloop_local", "engines.claudeloop_local", dict, {})
+    invocation = _optional(table, "invocation", "engines.invocation", str, "subprocess")
+    if invocation not in ENGINE_INVOCATIONS:
+        raise ConfigError(
+            "engines.invocation", f"must be one of {ENGINE_INVOCATIONS}, got {invocation!r}"
+        )
     return EnginesConfig(
         enabled=enabled,
         weights=dict(weights),
         claudeloop_local=ClaudeloopLocalConfig.from_table(local, "engines.claudeloop_local"),
+        invocation=invocation,
     )
 
 
@@ -1771,7 +1881,14 @@ def _parse_bus(data: dict[str, Any]) -> BusConfig:
     concurrency = _optional(table, "hybrid_concurrency", "bus.hybrid_concurrency", int, 4)
     if isinstance(concurrency, bool) or concurrency <= 0:
         raise ConfigError("bus.hybrid_concurrency", "must be a positive integer")
+    prefix = _optional(table, "prefix", "bus.prefix", str, "vibey")
+    if _BUS_PREFIX.fullmatch(prefix) is None:
+        raise ConfigError(
+            "bus.prefix", "must start with a lowercase letter, then at most 31 of a-z 0-9 _ -"
+        )
     return BusConfig(
+        amqp_url=_optional(table, "amqp_url", "bus.amqp_url", str, None),
+        prefix=prefix,
         url=_optional(table, "url", "bus.url", str, None),
         username=_optional(table, "username", "bus.username", str, None),
         password=_optional(table, "password", "bus.password", str, None),
@@ -1841,11 +1958,7 @@ def parse_config(data: dict[str, Any]) -> VibeyConfig:
         for e in (*engines.enabled, *switched_on):
             if e not in unique_enabled:
                 unique_enabled.append(e)
-        engines = EnginesConfig(
-            enabled=tuple(unique_enabled),
-            weights=engines.weights,
-            claudeloop_local=engines.claudeloop_local,
-        )
+        engines = replace(engines, enabled=tuple(unique_enabled))
     return VibeyConfig(
         project=_parse_project(data),
         isolation=_parse_isolation(data),
