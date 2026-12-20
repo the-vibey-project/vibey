@@ -160,7 +160,7 @@ Every client can show it and switch it **off**.
 - *Machine:* none now. The shared command table and the clients it checked are retired
   ([ADR-0108](../architecture/decisions/0108-acp-is-the-primary-interface.md), accepted).
 - *Reviewer:* a per-release transcript walkthrough of the front door replaces the gallery
-  (proposed in ADR-0108, awaiting ratification).
+  (decided in ADR-0108, accepted).
 
 ## BB-8 — The release gallery, signed off by the operator
 
