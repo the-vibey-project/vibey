@@ -209,3 +209,48 @@ class ForgejoFacts(ForgejoFactsInterface):
             "diff_hunk": str(raw.get("diff_hunk") or ""),
             "pull_request_url": str(raw.get("pull_request_url") or ""),
         }
+
+    def thread_page(
+        self, numbers: tuple[int, ...], comments: list[dict[str, Any]]
+    ) -> dict[str, Any]:
+        ordered = sorted(
+            comments, key=lambda c: (str(c.get("created_at") or ""), int(c.get("id") or 0))
+        )
+        groups: dict[tuple[str, Any], list[dict[str, Any]]] = {}
+        for comment in ordered:
+            key = (
+                str(comment.get("path") or ""),
+                comment.get("position") or comment.get("original_position"),
+            )
+            groups.setdefault(key, []).append(comment)
+        threads = []
+        for group in groups.values():
+            first = group[0]
+            user = first.get("user") or {}
+            node = {
+                "path": str(first.get("path") or ""),
+                "line": first.get("position"),
+                "originalLine": first.get("original_position"),
+                "body": str(first.get("body") or ""),
+                "author": {"login": str(user.get("login") or user.get("username") or "")},
+            }
+            resolved = any(c.get("resolver") is not None for c in group)
+            threads.append({"isResolved": resolved, "comments": {"nodes": [node]}})
+        return self._thread_envelope(numbers, threads)
+
+    @staticmethod
+    def _thread_envelope(numbers: tuple[int, ...], threads: list[dict[str, Any]]) -> dict[str, Any]:
+        """GitHub's GraphQL envelope: one page, the first number holding every thread and a
+        second number (a sibling on the same head) holding none."""
+        nodes: list[dict[str, Any]] = []
+        for index, number in enumerate(numbers[:2]):
+            nodes.append(
+                {
+                    "number": number,
+                    "reviewThreads": {
+                        "pageInfo": {"hasNextPage": False, "endCursor": None},
+                        "nodes": threads if index == 0 else [],
+                    },
+                }
+            )
+        return {"data": {"repository": {"pullRequests": {"nodes": nodes}}}}

@@ -72,3 +72,9 @@ class GitLabFactsInterface(Protocol):
     def review_comment(self, note: dict[str, Any], pull_request_url: str) -> dict[str, Any]:
         """The facts for `REVIEW_COMMENT_KEYS`; a note carries no diff hunk."""
         ...
+
+    def thread_page(
+        self, numbers: tuple[int, ...], discussions: list[dict[str, Any]]
+    ) -> dict[str, Any]:
+        """The resolvable discussions of the first of `numbers`, as one GraphQL envelope page."""
+        ...

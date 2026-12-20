@@ -72,6 +72,27 @@ _CHANGE_REQUEST_FACT_FIELD_NAMES = (
     "body",
     "changedFiles",
 )
+# `pullRequests(first:2)` is how a second open change request on the same head is detected, and
+# `pageInfo` is what lets the caller walk every page of threads.
+REVIEW_THREADS_PER_PAGE = 100
+REVIEW_THREADS_QUERY = """
+query($owner:String!,$name:String!,$branch:String!,$after:String){
+  repository(owner:$owner,name:$name){
+    pullRequests(headRefName:$branch,states:OPEN,first:2){
+      nodes{
+        number
+        reviewThreads(first:PER_PAGE,after:$after){
+          pageInfo{hasNextPage endCursor}
+          nodes{
+            isResolved
+            comments(first:1){nodes{path line originalLine body author{login}}}
+          }
+        }
+      }
+    }
+  }
+}
+""".replace("PER_PAGE", str(REVIEW_THREADS_PER_PAGE))
 ISSUE_FACT_FIELDS = "number,title,body,state,author,labels,comments,createdAt,url"
 SUBJECT_FACT_FIELDS = "number,title,body,state,author,labels,comments,url"
 CHANGE_REQUEST_FACT_FIELDS = ",".join(_CHANGE_REQUEST_FACT_FIELD_NAMES)
@@ -764,4 +785,30 @@ class GitHubForge(ForgeAdapterInterface):
             return None, problem
         if not isinstance(value, dict):
             return None, "`gh api` returned a review comment that is not an object"
+        return value, ""
+
+    def review_thread_page(self, head_ref: str, cursor: str) -> tuple[dict[str, Any], str]:
+        name, problem = self.repository_name()
+        if problem:
+            return {}, problem
+        owner, _, repo = name.partition("/")
+        args = [
+            "api",
+            "graphql",
+            "--raw-field",
+            f"query={REVIEW_THREADS_QUERY}",
+            "--raw-field",
+            f"owner={owner}",
+            "--raw-field",
+            f"name={repo}",
+            "--raw-field",
+            f"branch={head_ref}",
+        ]
+        if cursor:
+            args += ["--raw-field", f"after={cursor}"]
+        value, problem = self.transport.survey(args, cwd=self.root)
+        if problem:
+            return {}, problem
+        if not isinstance(value, dict):
+            return {}, "`gh api graphql` returned a JSON list where an object was expected"
         return value, ""

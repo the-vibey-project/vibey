@@ -618,3 +618,19 @@ class ForgejoForge(ForgeAdapterInterface):
             if str(comment.get("id")) == comment_id:
                 return ForgejoFacts().review_comment(comment), ""
         return None, f"review comment {comment_id} is not on #{number}"
+
+    def review_thread_page(self, head_ref: str, cursor: str) -> tuple[dict[str, Any], str]:
+        # Forgejo answers every thread at once, so `cursor` is ignored.
+        pulls, problem = self._pages(f"repos/{self._repository()}/pulls?state=open")
+        if problem:
+            return {}, problem
+        on_head = (
+            int(pull["number"]) for pull in pulls if (pull.get("head") or {}).get("ref") == head_ref
+        )
+        numbers = tuple(sorted(on_head))[:2]
+        if not numbers:
+            return ForgejoFacts().thread_page((), []), ""
+        comments, problem = self._review_comments(numbers[0])
+        if problem:
+            return {}, problem
+        return ForgejoFacts().thread_page(numbers, comments), ""

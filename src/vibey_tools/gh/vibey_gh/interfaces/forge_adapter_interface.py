@@ -246,3 +246,8 @@ class ForgeAdapterInterface(Protocol):
     def review_comment(self, number: int, comment_id: str) -> tuple[dict[str, Any] | None, str]:
         """One review comment on a change request, keyed by `REVIEW_COMMENT_KEYS`, and a problem."""
         ...
+
+    def review_thread_page(self, head_ref: str, cursor: str) -> tuple[dict[str, Any], str]:
+        """One page of the review threads on the open change requests whose head is `head_ref`,
+        as the GitHub GraphQL envelope, and a problem."""
+        ...
