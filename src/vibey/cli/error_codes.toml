@@ -819,3 +819,15 @@ what published the message: a different vibey version, or another
 application using the same broker prefix, and correct it or give vibey its
 own prefix. `vibey doctor` reports what it can see of the broker.
 '''
+
+[[error]]
+code = "E0106"
+class = "vibey.domain.errors.MalformedRunMessage"
+title = "A run-protocol message is malformed"
+cause = "A message on a run queue did not match its `vibey.run.*/1` schema: an unknown schema, a missing or extra key (a capacity or completion key among them), a wrong type, or a time without a zone."
+fix = '''
+Capacity and completion never cross the run protocol, so a message that
+carries them came from something that is not a vibey loop process. Find
+what published it: a different vibey version, or another application using
+the same broker prefix, and correct it or give vibey its own prefix.
+'''
