@@ -285,37 +285,52 @@ class BitbucketForge(ForgeAdapterInterface):
     def fork_clone_url(self, owner: str, name: str) -> tuple[str, str]:
         return "", self._unsupported("naming a fork's clone URL", _NO_ACTIONS)
 
-    def update_change_request(
-        self, number: int, title: str | None = None, body: str | None = None
-    ) -> tuple[ChangeRequest | None, str]:
-        payload: dict[str, str] = {}
-        if title:
-            payload["title"] = title
-        if body:
-            payload["description"] = body
-        _, problem = self.transport.survey(
-            [f"{self._base()}/pullrequests/{number}", "PUT", json.dumps(payload)], cwd=self.root
+    def create_change_request(
+        self, *, base: str, head: str, title: str, body: str
+    ) -> tuple[int | None, str]:
+        payload = {
+            "title": title,
+            "description": body,
+            "source": {"branch": {"name": head}},
+            "destination": {"branch": {"name": base}},
+        }
+        value, problem = self.transport.survey(
+            [f"{self._base()}/pullrequests", "POST", json.dumps(payload)], cwd=self.root
         )
         if problem:
             return None, problem
-        return self.get_change_request(number)
+        number = value.get("id") if isinstance(value, dict) else None
+        if not isinstance(number, int):
+            return None, "Bitbucket opened a pull request but did not answer its number"
+        return number, ""
+
+    def update_change_request(self, number: int, *, title: str, body: str) -> tuple[bool, str]:
+        payload = {"title": title, "description": body}
+        _, problem = self.transport.survey(
+            [f"{self._base()}/pullrequests/{number}", "PUT", json.dumps(payload)], cwd=self.root
+        )
+        return (False, problem) if problem else (True, "")
 
     def merge_change_request(
-        self, number: int, method: str = "squash", admin: bool = False
+        self,
+        number: int,
+        *,
+        method: str,
+        commit_body: str | None = None,
+        bypass_rules: bool = False,
     ) -> tuple[bool, str]:
-        if admin:
+        if bypass_rules:
             return False, self._unsupported(
                 "an administrator merge", "Bitbucket cannot merge past a failing branch restriction"
             )
         strategy = MERGE_STRATEGIES.get(method)
         if strategy is None:
             return False, f"Bitbucket has no merge method {method!r}"
+        payload: dict[str, Any] = {"merge_strategy": strategy}
+        if commit_body is not None:
+            payload["message"] = commit_body
         _, problem = self.transport.survey(
-            [
-                f"{self._base()}/pullrequests/{number}/merge",
-                "POST",
-                json.dumps({"merge_strategy": strategy}),
-            ],
+            [f"{self._base()}/pullrequests/{number}/merge", "POST", json.dumps(payload)],
             cwd=self.root,
         )
         return (False, problem) if problem else (True, "")

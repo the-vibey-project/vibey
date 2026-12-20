@@ -169,19 +169,25 @@ class ForgeAdapterInterface(Protocol):
         """Merge the base forward into a change request's head branch, and a problem."""
         ...
 
-    def update_change_request(
-        self,
-        number: int,
-        title: str | None = None,
-        body: str | None = None,
-    ) -> tuple[ChangeRequest | None, str]:
-        """Updates to a change request, and a problem."""
+    def create_change_request(
+        self, *, base: str, head: str, title: str, body: str
+    ) -> tuple[int | None, str]:
+        """Open a change request from `head` into `base`; its number, and a problem."""
+        ...
+
+    def update_change_request(self, number: int, *, title: str, body: str) -> tuple[bool, str]:
+        """Replace a change request's title and body, and a problem."""
         ...
 
     def merge_change_request(
-        self, number: int, method: str = "squash", admin: bool = False
+        self,
+        number: int,
+        *,
+        method: str,
+        commit_body: str | None = None,
+        bypass_rules: bool = False,
     ) -> tuple[bool, str]:
-        """Merges a change request, and a problem."""
+        """Merge a change request by `method`, bypassing rules only when asked, and a problem."""
         ...
 
     def create_release(

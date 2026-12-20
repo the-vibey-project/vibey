@@ -194,35 +194,6 @@ class GitLabForge(ForgeAdapterInterface):
         facts = GitLabFacts()
         return tuple(facts.check_result(status, head_sha) for status in statuses), ""
 
-    def update_change_request(
-        self, number: int, title: str | None = None, body: str | None = None
-    ) -> tuple[ChangeRequest | None, str]:
-        payload = {}
-        if title:
-            payload["title"] = title
-        if body:
-            payload["description"] = body
-        _, problem = self.transport.survey(
-            [f"projects/{self._project()}/merge_requests/{number}", "PUT", json.dumps(payload)],
-            cwd=self.root,
-        )
-        if problem:
-            return None, problem
-        return self.get_change_request(number)
-
-    def merge_change_request(
-        self, number: int, method: str = "squash", admin: bool = False
-    ) -> tuple[bool, str]:
-        # GitLab: POST /projects/:id/merge_requests/:iid/merge
-        # method: squash is handled via a different API or project setting
-        _, problem = self.transport.survey(
-            [f"projects/{self._project()}/merge_requests/{number}/merge", "POST", ""],
-            cwd=self.root,
-        )
-        if problem:
-            return False, problem
-        return True, ""
-
     def create_release(
         self, tag: str, name: str, body: str, draft: bool = False
     ) -> tuple[ForgeRelease | None, str]:
@@ -495,3 +466,63 @@ class GitLabForge(ForgeAdapterInterface):
         if not owner or not name:
             return "", "the change request names no fork repository"
         return f"https://{self.host}/{owner}/{name}.git", ""
+
+    def update_change_request(self, number: int, *, title: str, body: str) -> tuple[bool, str]:
+        payload = {"title": title, "description": body}
+        _, problem = self.transport.survey(
+            [f"projects/{self._project()}/merge_requests/{number}", "PUT", json.dumps(payload)],
+            cwd=self.root,
+        )
+        return (False, problem) if problem else (True, "")
+
+    def merge_change_request(
+        self,
+        number: int,
+        *,
+        method: str,
+        commit_body: str | None = None,
+        bypass_rules: bool = False,
+    ) -> tuple[bool, str]:
+        if method == "rebase":
+            refusal = NotSupported(
+                ForgeKind.GITLAB,
+                "merge_change_request(method='rebase')",
+                "GitLab sets the merge method per project, not per merge",
+            )
+            return False, refusal.problem
+        if bypass_rules:
+            refusal = NotSupported(
+                ForgeKind.GITLAB,
+                "merge_change_request(bypass_rules=True)",
+                "GitLab has no per-merge override of approval rules",
+            )
+            return False, refusal.problem
+        if method not in {"squash", "merge"}:
+            return False, f"GitLab cannot merge with method {method!r}"
+        payload: dict[str, Any] = {"squash": method == "squash"}
+        if commit_body is not None:
+            message = "squash_commit_message" if method == "squash" else "merge_commit_message"
+            payload[message] = commit_body
+        path = f"projects/{self._project()}/merge_requests/{number}/merge"
+        _, problem = self.transport.survey([path, "PUT", json.dumps(payload)], cwd=self.root)
+        return (False, problem) if problem else (True, "")
+
+    def create_change_request(
+        self, *, base: str, head: str, title: str, body: str
+    ) -> tuple[int | None, str]:
+        payload = {
+            "source_branch": head,
+            "target_branch": base,
+            "title": title,
+            "description": body,
+        }
+        value, problem = self.transport.survey(
+            [f"projects/{self._project()}/merge_requests", "POST", json.dumps(payload)],
+            cwd=self.root,
+        )
+        if problem:
+            return None, problem
+        number = value.get("iid") if isinstance(value, dict) else None
+        if not isinstance(number, int):
+            return None, "GitLab opened a merge request but did not answer its number"
+        return number, ""

@@ -166,33 +166,6 @@ class ForgejoForge(ForgeAdapterInterface):
         facts = ForgejoFacts()
         return tuple(facts.check_result(status, head_sha) for status in statuses), ""
 
-    def update_change_request(
-        self, number: int, title: str | None = None, body: str | None = None
-    ) -> tuple[ChangeRequest | None, str]:
-        payload = {}
-        if title:
-            payload["title"] = title
-        if body:
-            payload["body"] = body
-        _, problem = self.transport.survey(
-            [f"repos/{self._repository()}/pulls/{number}", "PATCH", json.dumps(payload)],
-            cwd=self.root,
-        )
-        if problem:
-            return None, problem
-        return self.get_change_request(number)
-
-    def merge_change_request(
-        self, number: int, method: str = "squash", admin: bool = False
-    ) -> tuple[bool, str]:
-        # Forgejo: POST /repos/{owner}/{repo}/pulls/{id}/merge
-        _, problem = self.transport.survey(
-            [f"repos/{self._repository()}/pulls/{number}/merge", "POST", ""], cwd=self.root
-        )
-        if problem:
-            return False, problem
-        return True, ""
-
     def create_release(
         self, tag: str, name: str, body: str, draft: bool = False
     ) -> tuple[ForgeRelease | None, str]:
@@ -481,3 +454,44 @@ class ForgejoForge(ForgeAdapterInterface):
         if not owner or not name:
             return "", "the change request names no fork repository"
         return f"https://{self.host}/{owner}/{name}.git", ""
+
+    def update_change_request(self, number: int, *, title: str, body: str) -> tuple[bool, str]:
+        payload = {"title": title, "body": body}
+        _, problem = self.transport.survey(
+            [f"repos/{self._repository()}/pulls/{number}", "PATCH", json.dumps(payload)],
+            cwd=self.root,
+        )
+        return (False, problem) if problem else (True, "")
+
+    def merge_change_request(
+        self,
+        number: int,
+        *,
+        method: str,
+        commit_body: str | None = None,
+        bypass_rules: bool = False,
+    ) -> tuple[bool, str]:
+        if method not in {"squash", "rebase", "merge"}:
+            return False, f"Forgejo cannot merge with method {method!r}"
+        payload: dict[str, Any] = {"Do": method, "force_merge": bypass_rules}
+        if commit_body is not None:
+            payload["MergeMessageField"] = commit_body
+        _, problem = self.transport.survey(
+            [f"repos/{self._repository()}/pulls/{number}/merge", "POST", json.dumps(payload)],
+            cwd=self.root,
+        )
+        return (False, problem) if problem else (True, "")
+
+    def create_change_request(
+        self, *, base: str, head: str, title: str, body: str
+    ) -> tuple[int | None, str]:
+        payload = {"base": base, "head": head, "title": title, "body": body}
+        value, problem = self.transport.survey(
+            [f"repos/{self._repository()}/pulls", "POST", json.dumps(payload)], cwd=self.root
+        )
+        if problem:
+            return None, problem
+        number = value.get("number") if isinstance(value, dict) else None
+        if not isinstance(number, int):
+            return None, "Forgejo opened a pull request but did not answer its number"
+        return number, ""

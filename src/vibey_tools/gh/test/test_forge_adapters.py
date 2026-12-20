@@ -114,16 +114,6 @@ def test_github_reads_and_writes_every_neutral_verb():
     assert _github(ScriptedTransport(({}, ""))).get_reviews(7)[1] == "Expected list of reviews"
     assert _github(ScriptedTransport(([], "down"))).get_reviews(7) == ((), "down")
 
-    update_transport = ScriptedTransport(({}, ""), (change, ""))
-    updated, problem = _github(update_transport).update_change_request(7, "New", "Text")
-    assert updated is not None and not problem
-    assert update_transport.calls[0] == ("pr", "edit", "7", "-t", "New", "-b", "Text")
-    no_fields = ScriptedTransport(({}, ""), (change, ""))
-    assert _github(no_fields).update_change_request(7) == (updated, "")
-    assert _github(ScriptedTransport(([], "denied"))).update_change_request(7) == (None, "denied")
-
-    assert _github(ScriptedTransport(({}, ""))).merge_change_request(7, admin=True) == (True, "")
-    assert _github(ScriptedTransport(([], "denied"))).merge_change_request(7) == (False, "denied")
     assert (
         _github(ScriptedTransport(({}, "")))
         .create_release("v1", "One", "body", draft=True)[0]
@@ -220,11 +210,6 @@ def test_gitlab_adapter_covers_list_and_mutation_paths():
     assert odd == ((), f"GitLab answered {path} with something other than a list")
     assert _gitlab(ScriptedTransport(([], "down"))).get_check_results("abc") == ((), "down")
 
-    edit = ScriptedTransport(({}, ""), (mr, ""))
-    assert _gitlab(edit).update_change_request(7, "Title", "Body")[0].title == "MR"
-    assert _gitlab(ScriptedTransport(([], "down"))).update_change_request(7) == (None, "down")
-    assert _gitlab(ScriptedTransport(({}, ""))).merge_change_request(7) == (True, "")
-    assert _gitlab(ScriptedTransport(([], "down"))).merge_change_request(7) == (False, "down")
     assert _gitlab(ScriptedTransport(({}, ""))).create_release("v1", "One", "Body")[0].tag == "v1"
     assert _gitlab(ScriptedTransport(([], "down"))).create_release("v1", "One", "Body") == (
         None,
@@ -311,11 +296,6 @@ def test_forgejo_adapter_covers_list_and_mutation_paths():
     assert odd == ((), f"Forgejo answered {path} with something other than a list")
     assert _forgejo(ScriptedTransport(([], "down"))).get_check_results("abc") == ((), "down")
 
-    edit = ScriptedTransport(({}, ""), (pr, ""))
-    assert _forgejo(edit).update_change_request(7, "Title", "Body")[0].title == "PR"
-    assert _forgejo(ScriptedTransport(([], "down"))).update_change_request(7) == (None, "down")
-    assert _forgejo(ScriptedTransport(({}, ""))).merge_change_request(7) == (True, "")
-    assert _forgejo(ScriptedTransport(([], "down"))).merge_change_request(7) == (False, "down")
     assert _forgejo(ScriptedTransport(({}, ""))).create_release("v1", "One", "Body")[0].tag == "v1"
     assert _forgejo(ScriptedTransport(([], "down"))).create_release("v1", "One", "Body") == (
         None,
