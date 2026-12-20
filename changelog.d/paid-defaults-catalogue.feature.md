@@ -1,0 +1,1 @@
+Adds `vibey.domain.paid_defaults`: one pure catalogue of sub-doctrine 8.b's four paid defaults (Claude through `claudeloop`, VS Code as `vscode-paid`, AWS, GitHub). A bare `paid` declaration resolves to the surface's fixed default, any named value passes through unchanged, and the catalogue is configurable and checked to name every surface exactly once (#516).

@@ -72,6 +72,10 @@ from vibey.domain.interfaces.ledger_tier_interface import (
     TierConfigInterface,
 )
 from vibey.domain.interfaces.model_families_interface import ModelFamiliesInterface
+from vibey.domain.interfaces.paid_defaults_interface import (
+    PaidDefaultInterface,
+    PaidDefaultsInterface,
+)
 from vibey.domain.interfaces.phase_timing_interface import (
     LedgerSpendRuleInterface,
     PhaseSpendInterface,
@@ -264,6 +268,8 @@ __all__ = [
     "RepeatedFailurePolicyInterface",
     "NoticeChannelsInterface",
     "ReminderScheduleInterface",
+    "PaidDefaultInterface",
+    "PaidDefaultsInterface",
     "PhaseSpendInterface",
     "PhaseTimelineInterface",
     "PhaseTimingProjectionInterface",
