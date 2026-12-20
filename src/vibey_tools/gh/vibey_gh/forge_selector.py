@@ -80,7 +80,12 @@ class ForgeSelector(ForgeSelectorInterface):
             host=host,
             token=os.environ.get(cfg.platform.token_env, "") if cfg.platform.token_env else "",
         )
-        return GitLabForge(root=cfg.root, repository=_repository(cfg), transport=transport)
+        return GitLabForge(
+            root=cfg.root,
+            repository=_repository(cfg),
+            transport=transport,
+            host=host,
+        )
 
     @staticmethod
     def _forgejo(cfg: GhConfig) -> ForgeAdapterInterface:
@@ -89,7 +94,12 @@ class ForgeSelector(ForgeSelectorInterface):
             host=host,
             token=os.environ.get(cfg.platform.token_env, "") if cfg.platform.token_env else "",
         )
-        return ForgejoForge(root=cfg.root, repository=_repository(cfg), transport=transport)
+        return ForgejoForge(
+            root=cfg.root,
+            repository=_repository(cfg),
+            transport=transport,
+            host=host,
+        )
 
     @staticmethod
     def _bitbucket(cfg: GhConfig) -> ForgeAdapterInterface:
