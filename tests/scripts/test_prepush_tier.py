@@ -234,3 +234,60 @@ def test_the_default_runner_runs_a_real_command(tmp_path: Path) -> None:
     runner = pt.SubprocessTierRunner(tmp_path)
     assert runner.run(["python3", "-c", "print('hi')"], capture=True) == TierResult(0, "hi\n")
     assert runner.run(["python3", "-c", "raise SystemExit(4)"]).returncode == 4
+
+
+def test_a_tenant_only_push_runs_that_tenants_own_suite_not_the_root_coverage_gate(
+    tmp_path: Path,
+) -> None:
+    """The root coverage configuration measures `src/vibey` only, so `cover-changed` fails a
+    push whose every changed file lives in a workspace tenant ("none of the changed files is
+    measured"). A tenant keeps its own suite and its own 100% floor (ADR-0022): the push runs
+    that, and only for the tenants it touched."""
+    plan = tier(tmp_path, Scripted()).steps(
+        "origin/develop",
+        selection(["src/vibey_tools/gh/vibey_gh/pr_automation.py", "src/vibey_tools/gh/README.md"]),
+    )
+    assert names(plan) == [
+        "import-linter onion contract",
+        "mypy --strict on the other declared trees",
+        "tenant src/vibey_tools/gh: its own suite and coverage floor",
+    ]
+    argv = plan[-1][1]
+    assert argv[argv.index("pytest") - 2 : argv.index("pytest") + 1] == ["python", "-m", "pytest"]
+    assert argv[argv.index("--directory") + 1] == "src/vibey_tools/gh"
+    assert not any("cover-changed" in " ".join(a) for _, a in plan)
+
+
+def test_each_touched_tenant_runs_once_in_a_stable_order(tmp_path: Path) -> None:
+    plan = tier(tmp_path, Scripted()).steps(
+        "origin/develop",
+        selection(
+            [
+                "src/vibey_tools/skills/a.md",
+                "src/vibey_runners/claude/src/claudeloop/x.py",
+                "src/vibey_tools/skills/b.md",
+            ]
+        ),
+    )
+    tenants = [n for n in names(plan) if n.startswith("tenant ")]
+    assert tenants == [
+        "tenant src/vibey_runners/claude: its own suite and coverage floor",
+        "tenant src/vibey_tools/skills: its own suite and coverage floor",
+    ]
+
+
+def test_a_push_touching_a_tenant_and_the_root_runs_both(tmp_path: Path) -> None:
+    plan = tier(tmp_path, Scripted()).steps(
+        "origin/develop",
+        selection(["src/vibey_tools/gh/vibey_gh/cli.py", "src/vibey/domain/x.py"]),
+    )
+    assert "tenant src/vibey_tools/gh: its own suite and coverage floor" in names(plan)
+    assert "affected tests and changed-line coverage" in names(plan)
+
+
+def test_a_file_directly_under_a_tenants_parent_is_not_a_tenant(tmp_path: Path) -> None:
+    plan = tier(tmp_path, Scripted()).steps(
+        "origin/develop", selection(["src/vibey_tools/README.md"])
+    )
+    assert not any(n.startswith("tenant ") for n in names(plan))
+    assert "affected tests and changed-line coverage" in names(plan)
