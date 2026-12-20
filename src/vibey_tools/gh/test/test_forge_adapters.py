@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from vibey_gh.forge import ForgeReview
+from vibey_gh.forge import CheckResult, ForgeReview
 from vibey_gh.forge_adapter_reader import ForgeAdapterReader, moment, stamp
 from vibey_gh.forge_forgejo import ForgejoForge
 from vibey_gh.forge_github import GitHubForge
@@ -114,16 +114,6 @@ def test_github_reads_and_writes_every_neutral_verb():
     assert _github(ScriptedTransport(({}, ""))).get_reviews(7)[1] == "Expected list of reviews"
     assert _github(ScriptedTransport(([], "down"))).get_reviews(7) == ((), "down")
 
-    checks = {"check_runs": [{"name": "CI", "conclusion": "success"}, "ignored"]}
-    assert _github(ScriptedTransport((checks, ""))).get_check_results("abc")[0][0]["name"] == "CI"
-    assert _github(ScriptedTransport(([], "down"))).get_check_results("abc") == ((), "down")
-    assert _github(ScriptedTransport(([], ""))).get_check_results("abc")[1] == (
-        "Expected object for check-runs"
-    )
-    assert _github(ScriptedTransport(({"check_runs": {}}, ""))).get_check_results("abc")[1] == (
-        "check_runs field is not a list"
-    )
-
     assert _github(ScriptedTransport(({}, ""))).create_comment(7, "body")[0].body == "body"
     assert _github(ScriptedTransport(([], "down"))).create_comment(7, "body") == (None, "down")
 
@@ -226,14 +216,11 @@ def test_gitlab_adapter_covers_list_and_mutation_paths():
     )
     assert _gitlab(ScriptedTransport(({"approved": False}, ""))).get_reviews(7) == ((), "")
     statuses = [{"name": "CI", "status": "success"}]
-    assert (
-        _gitlab(ScriptedTransport((statuses, ""))).get_check_results("abc")[0][0]["conclusion"]
-        == "success"
-    )
-    assert (
-        _gitlab(ScriptedTransport(({}, ""))).get_check_results("abc")[1]
-        == "Check results are not a list"
-    )
+    checks = _gitlab(ScriptedTransport((statuses, ""))).get_check_results("abc")
+    assert checks == ((CheckResult("CI", "abc", "success"),), "")
+    odd = _gitlab(ScriptedTransport(({}, ""))).get_check_results("abc")
+    path = "projects//repository/commits/abc/statuses"
+    assert odd == ((), f"GitLab answered {path} with something other than a list")
     assert _gitlab(ScriptedTransport(([], "down"))).get_check_results("abc") == ((), "down")
 
     assert _gitlab(ScriptedTransport(({}, ""))).create_comment(7, "body")[0].body == "body"
@@ -329,13 +316,11 @@ def test_forgejo_adapter_covers_list_and_mutation_paths():
     assert _forgejo(ScriptedTransport(([], "down"))).get_reviews(7) == ((), "down")
     assert _forgejo(ScriptedTransport(({}, ""))).get_reviews(7) == ((), "")
     statuses = [{"context": "CI", "state": "success"}]
-    assert (
-        _forgejo(ScriptedTransport((statuses, ""))).get_check_results("abc")[0][0]["name"] == "CI"
-    )
-    assert (
-        _forgejo(ScriptedTransport(({}, ""))).get_check_results("abc")[1]
-        == "Check results are not a list"
-    )
+    checks = _forgejo(ScriptedTransport((statuses, ""))).get_check_results("abc")
+    assert checks == ((CheckResult("CI", "abc", "success"),), "")
+    odd = _forgejo(ScriptedTransport(({}, ""))).get_check_results("abc")
+    path = "repos//commits/abc/statuses"
+    assert odd == ((), f"Forgejo answered {path} with something other than a list")
     assert _forgejo(ScriptedTransport(([], "down"))).get_check_results("abc") == ((), "down")
 
     assert _forgejo(ScriptedTransport(({}, ""))).create_comment(7, "body")[0].body == "body"

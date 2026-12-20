@@ -13,11 +13,13 @@ from urllib.parse import quote
 
 from vibey_gh.forge import (
     ChangeRequest,
+    CheckResult,
     ForgeComment,
     ForgeIssue,
     ForgeRelease,
     ForgeReview,
 )
+from vibey_gh.forge_gitlab_facts import GitLabFacts
 from vibey_gh.gitlab_transport import GitLabTransport
 from vibey_gh.interfaces.forge_adapter_interface import ForgeAdapterInterface
 from vibey_gh.interfaces.forge_transport_interface import ForgeTransportInterface, WorkingDirectory
@@ -175,23 +177,13 @@ class GitLabForge(ForgeAdapterInterface):
             else ()
         ), ""
 
-    def get_check_results(self, head_sha: str) -> tuple[tuple[Any, ...], str]:
-        # GitLab: /projects/:id/commits/:sha/statuses
-        val, problem = self.transport.survey(
-            [f"projects/{self._project()}/commits/{head_sha}/statuses"], cwd=self.root
-        )
+    def get_check_results(self, head_sha: str) -> tuple[tuple[CheckResult, ...], str]:
+        path = f"projects/{self._project()}/repository/commits/{head_sha}/statuses"
+        statuses, problem = self._pages(path)
         if problem:
             return (), problem
-        if not isinstance(val, list):
-            return (), "Check results are not a list"
-        return (
-            tuple(
-                {"name": r.get("name", ""), "head_sha": head_sha, "conclusion": r.get("status", "")}
-                for r in val
-                if isinstance(r, dict)
-            ),
-            "",
-        )
+        facts = GitLabFacts()
+        return tuple(facts.check_result(status, head_sha) for status in statuses), ""
 
     def create_comment(self, number: int, body: str) -> tuple[ForgeComment | None, str]:
         # We'll try creating on issue, then MR
@@ -320,3 +312,54 @@ class GitLabForge(ForgeAdapterInterface):
     def _absent(self, problem: str) -> bool:
         """Whether `problem` is the transport's 404 sentence: the forge says it is not there."""
         return problem.startswith("GitLab API error 404:")
+
+    def change_request_facts(self, number: int) -> tuple[dict[str, Any] | None, str]:
+        mr, statuses, approvals, problem = self._merge_request_reads(number)
+        if problem:
+            return None, problem
+        return GitLabFacts().change_request(mr, statuses, approvals), ""
+
+    def change_request_with_thread(self, number: int) -> tuple[dict[str, Any] | None, str]:
+        mr, statuses, approvals, problem = self._merge_request_reads(number)
+        if problem:
+            return None, problem
+        notes_path = f"projects/{self._project()}/merge_requests/{number}/notes?sort=asc"
+        notes, problem = self._pages(notes_path)
+        if problem:
+            return None, problem
+        source: dict[str, Any] = {}
+        source_id = mr.get("source_project_id")
+        if source_id != mr.get("target_project_id"):
+            found, problem = self._object(f"projects/{source_id}")
+            if found is None:
+                return None, problem
+            source = found
+        return GitLabFacts().threaded(mr, statuses, approvals, notes, source), ""
+
+    def _object(self, path: str) -> tuple[dict[str, Any] | None, str]:
+        """The one JSON object the forge answers `path` with, and a problem."""
+        value, problem = self.transport.survey([path], cwd=self.root)
+        if problem:
+            return None, problem
+        if not isinstance(value, dict):
+            return None, f"GitLab answered {path} with something other than an object"
+        return value, ""
+
+    def _merge_request_reads(
+        self, number: int
+    ) -> tuple[dict[str, Any], list[dict[str, Any]], dict[str, Any], str]:
+        """A merge request, its head's commit statuses and its approvals, and a problem."""
+        project = self._project()
+        mr, problem = self._object(f"projects/{project}/merge_requests/{number}")
+        if mr is None:
+            return {}, [], {}, problem
+        sha = str(mr.get("sha") or "")
+        statuses_path = f"projects/{project}/repository/commits/{sha}/statuses"
+        statuses, problem = self._pages(statuses_path)
+        if problem:
+            return {}, [], {}, problem
+        approvals_path = f"projects/{project}/merge_requests/{number}/approvals"
+        approvals, problem = self._object(approvals_path)
+        if approvals is None:
+            return {}, [], {}, problem
+        return mr, statuses, approvals, ""

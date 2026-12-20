@@ -1,0 +1,1 @@
+The forge adapters read a change request's facts, its facts with the conversation, and per-check results (`CheckResult`, counting only finished GitHub runs), and GitLab's commit-status route is corrected.

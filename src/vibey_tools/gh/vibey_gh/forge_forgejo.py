@@ -13,11 +13,13 @@ from urllib.parse import quote
 
 from vibey_gh.forge import (
     ChangeRequest,
+    CheckResult,
     ForgeComment,
     ForgeIssue,
     ForgeRelease,
     ForgeReview,
 )
+from vibey_gh.forge_forgejo_facts import ForgejoFacts
 from vibey_gh.forgejo_transport import ForgejoTransport
 from vibey_gh.interfaces.forge_adapter_interface import ForgeAdapterInterface
 from vibey_gh.interfaces.forge_transport_interface import ForgeTransportInterface, WorkingDirectory
@@ -151,26 +153,13 @@ class ForgejoForge(ForgeAdapterInterface):
         # Simplification: use the PR state or specific approval fields if available
         return (), ""
 
-    def get_check_results(self, head_sha: str) -> tuple[tuple[Any, ...], str]:
-        val, problem = self.transport.survey(
-            [f"repos/{self._repository()}/commits/{head_sha}/statuses"], cwd=self.root
-        )
+    def get_check_results(self, head_sha: str) -> tuple[tuple[CheckResult, ...], str]:
+        path = f"repos/{self._repository()}/commits/{head_sha}/statuses"
+        statuses, problem = self._pages(path)
         if problem:
             return (), problem
-        if not isinstance(val, list):
-            return (), "Check results are not a list"
-        return (
-            tuple(
-                {
-                    "name": r.get("context", ""),
-                    "head_sha": head_sha,
-                    "conclusion": r.get("state", ""),
-                }
-                for r in val
-                if isinstance(r, dict)
-            ),
-            "",
-        )
+        facts = ForgejoFacts()
+        return tuple(facts.check_result(status, head_sha) for status in statuses), ""
 
     def create_comment(self, number: int, body: str) -> tuple[ForgeComment | None, str]:
         # Try issues then PRs
@@ -306,3 +295,46 @@ class ForgejoForge(ForgeAdapterInterface):
     def _absent(self, problem: str) -> bool:
         """Whether `problem` is the transport's 404 sentence: the forge says it is not there."""
         return problem.startswith("Forgejo API error 404:")
+
+    def change_request_facts(self, number: int) -> tuple[dict[str, Any] | None, str]:
+        pull, statuses, reviews, problem = self._pull_reads(number)
+        if problem:
+            return None, problem
+        return ForgejoFacts().change_request(pull, statuses, reviews), ""
+
+    def change_request_with_thread(self, number: int) -> tuple[dict[str, Any] | None, str]:
+        pull, statuses, reviews, problem = self._pull_reads(number)
+        if problem:
+            return None, problem
+        # ONE request, never _pages: Forgejo's issues/{index}/comments takes no page or limit
+        # and answers every comment at once.
+        comments, problem = self._comments(number)
+        if problem:
+            return None, problem
+        return ForgejoFacts().threaded(pull, statuses, reviews, comments), ""
+
+    def _object(self, path: str) -> tuple[dict[str, Any] | None, str]:
+        """The one JSON object the forge answers `path` with, and a problem."""
+        value, problem = self.transport.survey([path], cwd=self.root)
+        if problem:
+            return None, problem
+        if not isinstance(value, dict):
+            return None, f"Forgejo answered {path} with something other than an object"
+        return value, ""
+
+    def _pull_reads(
+        self, number: int
+    ) -> tuple[dict[str, Any], list[dict[str, Any]], list[dict[str, Any]], str]:
+        """A pull request, its head's commit statuses and its reviews, and a problem."""
+        repository = self._repository()
+        pull, problem = self._object(f"repos/{repository}/pulls/{number}")
+        if pull is None:
+            return {}, [], [], problem
+        sha = str((pull.get("head") or {}).get("sha") or "")
+        statuses, problem = self._pages(f"repos/{repository}/commits/{sha}/statuses")
+        if problem:
+            return {}, [], [], problem
+        reviews, problem = self._pages(f"repos/{repository}/pulls/{number}/reviews")
+        if problem:
+            return {}, [], [], problem
+        return pull, statuses, reviews, ""

@@ -26,6 +26,7 @@ from typing import Any, Protocol, runtime_checkable
 
 from vibey_gh.forge import (
     ChangeRequest,
+    CheckResult,
     ForgeComment,
     ForgeIssue,
     ForgeRelease,
@@ -93,8 +94,18 @@ class ForgeAdapterInterface(Protocol):
         """The reviews of a change request, and a problem."""
         ...
 
-    def get_check_results(self, head_sha: str) -> tuple[tuple[Any, ...], str]:
-        """The check results for a commit, and a problem."""
+    def get_check_results(self, head_sha: str) -> tuple[tuple[CheckResult, ...], str]:
+        """One `CheckResult` per check on the commit, and a problem."""
+        ...
+
+    # --- Change-request reads ---
+
+    def change_request_facts(self, number: int) -> tuple[dict[str, Any] | None, str]:
+        """A change request's facts, keyed as `forge.CHANGE_REQUEST_FACT_KEYS`."""
+        ...
+
+    def change_request_with_thread(self, number: int) -> tuple[dict[str, Any] | None, str]:
+        """Its facts and conversation, keyed as `THREADED_CHANGE_REQUEST_FACT_KEYS`."""
         ...
 
     # --- Mutations ---
