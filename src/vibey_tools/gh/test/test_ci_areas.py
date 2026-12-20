@@ -522,7 +522,7 @@ def test_the_toml_full_rows_equal_the_snapshot_of_the_old_ci_yml_matrices() -> N
     # before ci.yml moved them, is what keeps a dropped row from going unnoticed.
     declared = snapshot_rows()
     assert {job: len(rows) for job, rows in declared.items()} == {
-        "tools": 24,
+        "tools": 30,
         "postgres-compatibility": 5,
     }
     for job, rows in declared.items():
@@ -562,7 +562,7 @@ def test_the_pr_tier_matrices_follow_the_areas(tmp_path) -> None:
 
 def test_a_full_decision_selects_every_full_row() -> None:
     decision = real().full_decision("x")
-    assert len(real().matrix("tools", decision)["include"]) == 24
+    assert len(real().matrix("tools", decision)["include"]) == 30
     assert len(real().matrix("postgres-compatibility", decision)["include"]) == 5
 
 
@@ -733,7 +733,7 @@ def defaults_for_everything(lines: dict[str, str]) -> None:
     assert lines["full"] == "true" and lines["tier"] == "full"
     assert json.loads(lines["areas"]) == sorted({"python", "tools", "deploy", "docs"})
     assert (lines["tools_any"], lines["postgres_any"]) == ("true",) * 2
-    assert len(json.loads(lines["tools_matrix"])["include"]) == 24
+    assert len(json.loads(lines["tools_matrix"])["include"]) == 30
     assert len(json.loads(lines["postgres_matrix"])["include"]) == 5
 
 
@@ -878,7 +878,7 @@ def test_a_broken_map_widens_to_the_full_defaults_and_exits_zero(tmp_path, capsy
         assert json.loads(lines["areas"]) == names
         assert (lines["tools_any"], len(json.loads(lines["tools_matrix"])["include"])) == (
             "true",
-            24,
+            30,
         )
         assert "vibey-gh: ci-areas:" in err
     assert runner.calls == []
@@ -889,7 +889,7 @@ def test_ci_matrix_prints_one_tier_of_one_job(capsys) -> None:
     assert command.matrix(job="postgres-compatibility", tier="pr", paths=PATHS) == 0
     assert capsys.readouterr().out.strip() == '{"include":[{"postgres":14},{"postgres":18}]}'
     assert command.matrix(job="tools", tier="full", paths=PATHS) == 0
-    assert len(json.loads(capsys.readouterr().out)["include"]) == 24
+    assert len(json.loads(capsys.readouterr().out)["include"]) == 30
 
 
 def test_ci_matrix_refuses_an_unknown_job_and_a_broken_map(tmp_path, capsys) -> None:

@@ -226,3 +226,30 @@ def test_every_tenant_compatibility_range_has_a_check(package: Path) -> None:
         f"{where} promises {sorted(expected)} but CI checks {sorted(interpreters)}. "
         "A static-only tenant must still be checked across its supported Python range."
     )
+
+
+@pytest.mark.parametrize("package", _gateable_packages(), ids=_relative)
+def test_every_gateable_package_has_a_macos_floor_row(package: Path) -> None:
+    """macOS is the default paid OS (sub-doctrine 8.h), so every tenant's floor row also runs
+    there, not only codexloop's.
+
+    A tenant with no suite directory ships nothing to run, so `_gateable_packages()` leaves it
+    out by rule, not by name. `vibey-runners-common` has a suite and a 100% floor, so it is
+    held to a macOS row like every other tenant.
+    """
+    where = _relative(package)
+    rows = [
+        row
+        for row in _matrix_rows()
+        if str(row["dir"]) == where
+        and row.get("os") == "macos-latest"
+        and str(row["python"]) == "3.12"
+        and row.get("test")
+    ]
+    assert rows, (
+        f"{where} has no `tools` row on macos-latest at Python 3.12 that runs its suite. "
+        "Sub-doctrine 8.h makes macOS the default paid OS, with the same standing as Arch "
+        "Linux: a change that works on one but not the other is not done. Add a row to "
+        ".github/ci-matrices.toml [[tools.full]] that copies the tenant's 3.12 Ubuntu row, "
+        'with `os = "macos-latest"` and without `network_test` or `docs`.'
+    )
