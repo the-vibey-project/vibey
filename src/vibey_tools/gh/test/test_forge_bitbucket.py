@@ -356,3 +356,14 @@ def test_bitbucket_refuses_to_wait_for_checks():
         5, interval_seconds=30, timeout_seconds=600
     )
     assert done is False and "Bitbucket" in problem and "checks" in problem
+
+
+def test_bitbucket_has_no_labels_to_add_remove_or_create():
+    forge = _forge(ScriptedTransport())
+    results = (
+        forge.add_label(7, "L"),
+        forge.remove_label(7, "L"),
+        forge.create_label("L", colour="D93F0B", description="D", update_existing=False),
+    )
+    for done, problem in results:
+        assert done is False and "Bitbucket has no labels" in problem

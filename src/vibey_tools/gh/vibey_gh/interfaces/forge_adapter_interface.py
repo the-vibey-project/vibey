@@ -203,3 +203,19 @@ class ForgeAdapterInterface(Protocol):
     def get_protected_refs(self) -> tuple[frozenset[str], str]:
         """The set of protected ref names, and a problem."""
         ...
+
+    # --- Labels ---
+
+    def add_label(self, number: int, label: str) -> tuple[bool, str]:
+        """Attach the label `label` to a change request, and a problem."""
+        ...
+
+    def remove_label(self, number: int, label: str) -> tuple[bool, str]:
+        """Detach the label `label` from a change request, and a problem."""
+        ...
+
+    def create_label(
+        self, name: str, *, colour: str, description: str, update_existing: bool
+    ) -> tuple[bool, str]:
+        """Create a label, or update an existing one only when asked, and a problem."""
+        ...
