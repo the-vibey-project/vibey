@@ -2830,7 +2830,7 @@ jobs:
                 # found nothing blocking, admit it — but never present a degraded verdict
                 # as a full one. The title names the reviewer so someone reading this check
                 # months from now can tell the two apart without digging through logs.
-                if [ "$SOVEREIGN_PASSED" = true ]; then
+                if [ "$SOVEREIGN_PASSED" = true ] && [ -z "$REVIEW_INCOMPLETE" ]; then
                   conclusion=success
                   code=reviewed
                   verdict=pass
@@ -2844,7 +2844,7 @@ jobs:
                   verdict=fail
                   title="PR review: local fallback found a blocking defect"
                   summary="Scans passed for this exact head. The primary exact-head review returned no verdict (${review_said}), so a LOCAL FALLBACK model (${SOVEREIGN_MODEL}) reviewed the diff and reported a BLOCKING finding — see the 'Sovereign diff review' job log and its archived verdict. Treat this as a lead, not a ruling: it is a narrower reviewer, it saw the DIFF ONLY, and on a large pull request the diff it saw was TRUNCATED, so verify the finding against the file before acting on it."
-                elif [ -n "$SOVEREIGN_PASSED" ]; then
+                elif [ -n "$SOVEREIGN_PASSED" ] && [ -z "$REVIEW_INCOMPLETE" ]; then
                   # Declined with no finding: it could not see enough to judge, which is
                   # not a defect claim.
                   code=reviewed

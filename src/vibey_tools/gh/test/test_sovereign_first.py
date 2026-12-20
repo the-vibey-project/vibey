@@ -1904,6 +1904,25 @@ def test_a_refusal_beside_a_passing_fallback_still_names_the_refusal(workflow):
     ) in run.gate["summary"]
 
 
+@needs_bash_and_jq
+def test_an_incomplete_paid_answer_never_passes_on_a_local_fallback(workflow):
+    """Run 50537472049's answer (a failure, no finding, summary "test") is not a verdict. A
+    passing sovereign diff verdict must not stand in for it and merge the pull request: the
+    gate fails closed as "review incomplete", and nothing is recorded as the head's review."""
+    run = workflow.run(
+        heartbeat=True,
+        credits=True,
+        local=_local(),
+        paid=_paid_wider(complete=False, wider_summary="test"),
+    )
+
+    assert run.jobs["review"]["outputs"]["passed"] == ""
+    assert run.jobs["review"]["outputs"]["incomplete"]
+    assert run.gate["conclusion"] == "failure"
+    assert run.gate["title"] == "PR review: review incomplete"
+    assert "not a verdict" in run.gate["summary"]
+
+
 def _refused_record(tmp_path: Path, text: str) -> Path:
     record = tmp_path / "claude-execution-output.json"
     record.write_text(
