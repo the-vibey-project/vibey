@@ -1,0 +1,1 @@
+Per-phase duration and dollar distributions (`PHASE_DISTRIBUTIONS` in `vibey.domain.phase_timing`): many projects' phase timelines fold into one count, minimum, median, p90 and maximum per phase, sampled only from measured totals, with a count of what could not be measured and an empty phase reported as unknown rather than zero. Pure domain code; nothing consumes it yet.

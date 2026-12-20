@@ -192,3 +192,56 @@ class PhaseTimingProjectionInterface(Protocol):
     def project(self, events: Sequence[LedgerEvent]) -> PhaseTimelineInterface:
         """The timeline, with ``seq`` -- never ``produced_at`` -- as the order."""
         ...
+
+
+@runtime_checkable
+class DistributionInterface(Protocol):
+    """One sample's count and nearest-rank order statistics. An empty sample is
+    unknown (count 0, every statistic None), never zero."""
+
+    @property
+    def count(self) -> int: ...
+
+    @property
+    def minimum(self) -> float | None: ...
+
+    @property
+    def median(self) -> float | None: ...
+
+    @property
+    def p90(self) -> float | None: ...
+
+    @property
+    def maximum(self) -> float | None: ...
+
+
+@runtime_checkable
+class PhaseDistributionInterface(Protocol):
+    """One phase's duration and dollar distributions across many timelines."""
+
+    @property
+    def phase(self) -> StoredPhase: ...
+
+    @property
+    def seconds(self) -> DistributionInterface: ...
+
+    @property
+    def dollars(self) -> DistributionInterface: ...
+
+    @property
+    def unmeasured(self) -> int:
+        """Totals that were never sampled: open, entry-unobserved or clock-skewed."""
+        ...
+
+
+@runtime_checkable
+class PhaseDistributionProjectionInterface(Protocol):
+    """Folds many timelines, or many projects' ledgers, into one distribution per phase."""
+
+    def distribute(
+        self, timelines: Sequence[PhaseTimelineInterface]
+    ) -> tuple[PhaseDistributionInterface, ...]: ...
+
+    def of_ledgers(
+        self, ledgers: Sequence[Sequence[LedgerEvent]]
+    ) -> tuple[PhaseDistributionInterface, ...]: ...

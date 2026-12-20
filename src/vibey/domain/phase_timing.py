@@ -68,6 +68,12 @@ engine event to ``TurnCompleted``, so the number of ``TurnCompleted`` events is
 an engine-dependent multiple of the number of turns. It is reported under the
 name of what it is -- ``turn_completed_events`` -- with ``turn_caveat`` beside
 it, and never as ``turns``.
+
+**Distributions** fold many timelines into one ``PhaseDistribution`` per
+phase: one sample per measured ``(project, cycle, phase)`` total, nearest-rank
+order statistics, and a count of the totals that could not be measured. A phase
+with no measured total has an empty distribution (count 0, every statistic
+None), never a zero.
 """
 
 from collections.abc import Mapping, Sequence
@@ -77,11 +83,13 @@ from typing import Final
 
 from vibey.domain.interfaces.phase_timing_interface import (
     LedgerSpendRuleInterface,
+    PhaseDistributionProjectionInterface,
     PhaseSpendInterface,
+    PhaseTimelineInterface,
     PhaseTimingProjectionInterface,
 )
 from vibey.domain.ledger import EventKind, LedgerEvent
-from vibey.domain.phase import StoredPhase
+from vibey.domain.phase import Phase, StoredPhase
 
 TURN_EVENT_CAVEAT: Final = (
     "turn_completed_events counts TurnCompleted ledger events, not turns. "
@@ -346,3 +354,96 @@ PHASE_TIMING: Final[PhaseTimingProjectionInterface] = PhaseTimingProjection()
 assignment is what makes ``mypy --strict`` verify that the projection -- and,
 through its return types, every value object above -- satisfies the declared
 seam."""
+
+
+@dataclass(frozen=True, slots=True)
+class Distribution:
+    """One sample's count and nearest-rank order statistics. An empty sample is
+    unknown -- count 0, every statistic None -- never zero (sub-doctrine 10.f)."""
+
+    count: int
+    minimum: float | None
+    median: float | None
+    p90: float | None
+    maximum: float | None
+
+    @classmethod
+    def of(cls, values: Sequence[float]) -> "Distribution":
+        ordered = sorted(values)
+        if not ordered:
+            return cls(0, None, None, None, None)
+        return cls(
+            len(ordered),
+            ordered[0],
+            cls._nearest_rank(ordered, 50),
+            cls._nearest_rank(ordered, 90),
+            ordered[-1],
+        )
+
+    @staticmethod
+    def _nearest_rank(ordered: Sequence[float], percent: int) -> float:
+        # The nearest-rank rule of lane `gap-measure-domain`'s `LatencySummary`, stated here in
+        # integer arithmetic because that class emits latency readings, not a dollar
+        # distribution; one shared order-statistics helper replaces both when it exists (10.e).
+        rank = max(1, -(-len(ordered) * percent // 100))
+        return ordered[rank - 1]
+
+
+@dataclass(frozen=True, slots=True)
+class PhaseDistribution:
+    """One phase's duration and dollar distributions, and how many of its totals could
+    not be sampled."""
+
+    phase: StoredPhase
+    seconds: Distribution
+    dollars: Distribution
+    unmeasured: int
+
+
+class PhaseDistributionProjection:
+    """Folds many timelines into one `PhaseDistribution` per phase. Pure."""
+
+    def __init__(self, *, timing: PhaseTimingProjectionInterface = PHASE_TIMING) -> None:
+        self._timing = timing
+
+    def distribute(
+        self, timelines: Sequence[PhaseTimelineInterface]
+    ) -> tuple[PhaseDistribution, ...]:
+        seconds: dict[StoredPhase, list[float]] = {}
+        dollars: dict[StoredPhase, list[float]] = {}
+        unmeasured: dict[StoredPhase, int] = {}
+        for timeline in timelines:
+            for total in timeline.totals:
+                seconds.setdefault(total.phase, [])
+                dollars.setdefault(total.phase, [])
+                unmeasured.setdefault(total.phase, 0)
+                if total.measured and total.duration is not None:
+                    seconds[total.phase].append(total.duration.total_seconds())
+                    dollars[total.phase].append(total.spend.dollars)
+                else:
+                    unmeasured[total.phase] += 1
+        return tuple(
+            PhaseDistribution(
+                phase=phase,
+                seconds=Distribution.of(seconds[phase]),
+                dollars=Distribution.of(dollars[phase]),
+                unmeasured=unmeasured[phase],
+            )
+            for phase in sorted(seconds, key=self._order)
+        )
+
+    def of_ledgers(self, ledgers: Sequence[Sequence[LedgerEvent]]) -> tuple[PhaseDistribution, ...]:
+        return self.distribute(tuple(self._timing.project(events) for events in ledgers))
+
+    @staticmethod
+    def _order(phase: StoredPhase) -> tuple[int, int, str]:
+        if isinstance(phase, Phase):
+            return (0, _PHASE_INDEX[phase], "")
+        return (1, 0, phase.value)
+
+
+_PHASE_INDEX: Final = {phase: index for index, phase in enumerate(Phase)}
+
+PHASE_DISTRIBUTIONS: Final[PhaseDistributionProjectionInterface] = PhaseDistributionProjection()
+"""The published default. The annotation is load-bearing, as `PHASE_TIMING`'s is: it is what
+makes `mypy --strict` verify the projection against its declared seam."""
