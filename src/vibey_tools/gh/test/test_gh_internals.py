@@ -18,7 +18,7 @@ import pytest
 
 import vibey_gh.pr_automation as pa
 from vibey_gh import fingerprints, install, merge_train, realign, versioning
-from vibey_gh.config import GhConfig, PrAutomationConfig, load_config
+from vibey_gh.config import GhConfig, PrAutomationConfig, RealignConfig, load_config
 
 
 def git(cwd: Path, *a: str) -> str:
@@ -545,7 +545,16 @@ def test_realign_converges_identical_trees_onto_one_history(pair):
     git(work, "fetch", "-q", "origin")
     assert git(work, "rev-parse", "origin/develop") != git(work, "rev-parse", "origin/main")
 
-    changed, message = realign.realign(gh_cfg(work))
+    # This test is about the history converging. Reconciling the open branches reaches the
+    # forge, and `realign` has no seam for one, so it is switched off here rather than left
+    # to open a connection from a test (test_reconcile.py covers the reconcile step itself).
+    config = GhConfig(
+        root=work,
+        integration_branch="develop",
+        release_branch="main",
+        realign=RealignConfig(reconcile_branches=False),
+    )
+    changed, message = realign.realign(config)
     assert changed is True
     assert "histories converged" in message
     git(work, "fetch", "-q", "origin")
