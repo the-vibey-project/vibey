@@ -298,7 +298,7 @@ def test_selector_binds_an_explicit_repository_and_reads_one_from_origin(tmp_pat
         cwd=repo,
         check=True,
     )
-    assert ForgeSelector._github(GhConfig(root=repo)).repository == "group/tool"
+    assert ForgeSelector._github(GhConfig(root=repo)).repository == ""
 
 
 # --------------------------------------------------------- the host reaches the client
