@@ -170,23 +170,25 @@ def test_check_results_map_states_and_leave_unfinished_checks_unfinished():
     )
 
 
-def test_comments_are_posted_to_the_pull_request_then_the_issue():
-    reply = {"id": 9, "user": {"nickname": "me"}, "content": {"raw": "body"}}
-    transport = ScriptedTransport((reply, ""))
-    comment = _forge(transport).create_comment(7, "body")[0]
-    assert comment is not None and (comment.id, comment.author) == ("9", "me")
+def test_a_comment_is_posted_to_the_pull_request():
+    transport = ScriptedTransport(({"id": 9}, ""))
+    assert _forge(transport).comment_on_change_request(7, "body") == (True, "")
     assert transport.calls[0] == (
         "repositories/ws/repo/pullrequests/7/comments",
         "POST",
         json.dumps({"content": {"raw": "body"}}),
     )
-    fallback = ScriptedTransport(([], "not a pull request"), ({}, ""))
-    assert _forge(fallback).create_comment(7, "body")[0].body == "body"
-    assert fallback.calls[1][0] == "repositories/ws/repo/issues/7/comments"
-    assert _forge(ScriptedTransport(([], "first"), ([], "second"))).create_comment(7, "b") == (
-        None,
-        "second",
-    )
+    failing = ScriptedTransport(([], "down"))
+    assert _forge(failing).comment_on_change_request(7, "b") == (False, "down")
+
+
+def test_bitbucket_refuses_the_pull_request_actions_it_has_no_verified_route_for():
+    forge = _forge(ScriptedTransport())
+    for verb in (forge.mark_ready, forge.close_change_request, forge.update_change_request_branch):
+        done, problem = verb(7)
+        assert done is False and "Bitbucket" in problem
+    url, problem = forge.fork_clone_url("alice", "fork")
+    assert url == "" and "Bitbucket" in problem
 
 
 def test_updating_and_merging_a_change_request():

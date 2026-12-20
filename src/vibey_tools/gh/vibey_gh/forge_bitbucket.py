@@ -62,6 +62,8 @@ _NO_OBJECT = {
 _NO_FACTS = "no Bitbucket translator for the change-request facts exists yet"
 # Why a filtered listing of open pull requests is not answered: no reader for it is built.
 _NO_LISTING = "no Bitbucket reader for filtered pull request listings exists yet"
+# Why a pull request's state changes are not answered: none of those routes is verified.
+_NO_ACTIONS = "no verified Bitbucket route for this pull request action exists yet"
 # Why waiting for checks is not answered: no poller for Bitbucket's build statuses is built.
 _NO_CHECK_WAIT = "no Bitbucket poller for a pull request's build statuses exists yet"
 # Why a pull request's comments and changed files are not answered: no reader for them is built.
@@ -264,20 +266,24 @@ class BitbucketForge(ForgeAdapterInterface):
     ) -> tuple[bool, str]:
         return False, self._unsupported("waiting for checks", _NO_CHECK_WAIT)
 
-    def create_comment(self, number: int, body: str) -> tuple[ForgeComment | None, str]:
+    def comment_on_change_request(self, number: int, body: str) -> tuple[bool, str]:
         payload = json.dumps({"content": {"raw": body}})
-        value, problem = self.transport.survey(
+        _, problem = self.transport.survey(
             [f"{self._base()}/pullrequests/{number}/comments", "POST", payload], cwd=self.root
         )
-        if problem:
-            value, problem = self.transport.survey(
-                [f"{self._base()}/issues/{number}/comments", "POST", payload], cwd=self.root
-            )
-        if problem:
-            return None, problem
-        if isinstance(value, dict) and value.get("id") is not None:
-            return BitbucketForge._comment(value), ""
-        return ForgeComment(id="unknown", author="system", body=body), ""
+        return (False, problem) if problem else (True, "")
+
+    def mark_ready(self, number: int) -> tuple[bool, str]:
+        return False, self._unsupported("marking a pull request ready", _NO_ACTIONS)
+
+    def close_change_request(self, number: int) -> tuple[bool, str]:
+        return False, self._unsupported("closing a pull request", _NO_ACTIONS)
+
+    def update_change_request_branch(self, number: int) -> tuple[bool, str]:
+        return False, self._unsupported("updating a pull request's branch", _NO_ACTIONS)
+
+    def fork_clone_url(self, owner: str, name: str) -> tuple[str, str]:
+        return "", self._unsupported("naming a fork's clone URL", _NO_ACTIONS)
 
     def update_change_request(
         self, number: int, title: str | None = None, body: str | None = None

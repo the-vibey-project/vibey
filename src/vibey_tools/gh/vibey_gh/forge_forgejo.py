@@ -7,6 +7,7 @@ Implements `vibey_gh.interfaces.forge_adapter_interface` on the `ForgejoTranspor
 from __future__ import annotations
 
 import json
+import re
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
@@ -38,6 +39,7 @@ class ForgejoForge(ForgeAdapterInterface):
     max_pages: int = 100
     host: str = "forgejo.local"
     sleep: Callable[[float], None] = field(default=time.sleep, repr=False, compare=False)
+    wip_prefixes: tuple[str, ...] = ("WIP:", "[WIP]")
 
     def for_repository(self, repository: str) -> ForgejoForge:
         return replace(self, repository=repository)
@@ -163,19 +165,6 @@ class ForgejoForge(ForgeAdapterInterface):
             return (), problem
         facts = ForgejoFacts()
         return tuple(facts.check_result(status, head_sha) for status in statuses), ""
-
-    def create_comment(self, number: int, body: str) -> tuple[ForgeComment | None, str]:
-        # Try issues then PRs
-        _, problem = self.transport.survey(
-            [f"repos/{self._repository()}/issues/{number}/comments", "POST", body], cwd=self.root
-        )
-        if problem:
-            _, problem = self.transport.survey(
-                [f"repos/{self._repository()}/pulls/{number}/comments", "POST", body], cwd=self.root
-            )
-        if problem:
-            return None, problem
-        return ForgeComment(id="unknown", author="system", body=body), ""
 
     def update_change_request(
         self, number: int, title: str | None = None, body: str | None = None
@@ -455,3 +444,40 @@ class ForgejoForge(ForgeAdapterInterface):
             if combined.get("total_count") == 0:
                 return False, "no checks are reported on the change request's head"
         return False, f"checks did not settle within {timeout_seconds} seconds"
+
+    def _sent(self, path: str, method: str, payload: dict[str, Any] | None) -> tuple[bool, str]:
+        body = "" if payload is None else json.dumps(payload)
+        _, problem = self.transport.survey([path, method, body], cwd=self.root)
+        return (False, problem) if problem else (True, "")
+
+    def mark_ready(self, number: int) -> tuple[bool, str]:
+        path = f"repos/{self._repository()}/pulls/{number}"
+        pull, problem = self.transport.survey([path], cwd=self.root)
+        if problem:
+            return False, problem
+        if not isinstance(pull, dict):
+            return False, f"Forgejo did not answer pull request {number} as an object"
+        title = str(pull.get("title") or "")
+        prefixes = "|".join(re.escape(prefix) for prefix in self.wip_prefixes)
+        stripped = re.sub(rf"^\s*(?:{prefixes})\s*", "", title, count=1, flags=re.IGNORECASE)
+        if stripped == title and not pull.get("draft"):
+            return True, ""
+        return self._sent(path, "PATCH", {"title": stripped})
+
+    def close_change_request(self, number: int) -> tuple[bool, str]:
+        path = f"repos/{self._repository()}/pulls/{number}"
+        return self._sent(path, "PATCH", {"state": "closed"})
+
+    def comment_on_change_request(self, number: int, body: str) -> tuple[bool, str]:
+        # A pull request's conversation lives on its issue.
+        path = f"repos/{self._repository()}/issues/{number}/comments"
+        return self._sent(path, "POST", {"body": body})
+
+    def update_change_request_branch(self, number: int) -> tuple[bool, str]:
+        path = f"repos/{self._repository()}/pulls/{number}/update?style=merge"
+        return self._sent(path, "POST", None)
+
+    def fork_clone_url(self, owner: str, name: str) -> tuple[str, str]:
+        if not owner or not name:
+            return "", "the change request names no fork repository"
+        return f"https://{self.host}/{owner}/{name}.git", ""
