@@ -75,3 +75,7 @@ class ForgejoFactsInterface(Protocol):
     def subject(self, raw: dict[str, Any], comments: list[dict[str, Any]]) -> dict[str, Any]:
         """The facts for `SUBJECT_FACT_KEYS`."""
         ...
+
+    def review_comment(self, raw: dict[str, Any]) -> dict[str, Any]:
+        """The facts for `REVIEW_COMMENT_KEYS`."""
+        ...

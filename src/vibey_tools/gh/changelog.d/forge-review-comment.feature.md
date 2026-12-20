@@ -1,0 +1,1 @@
+The forge adapter reads one review comment on a change request, keyed by `REVIEW_COMMENT_KEYS` (id, body, user, path, line, original_line, diff_hunk, pull_request_url), on Forgejo, GitLab and GitHub; Bitbucket refuses with `NotSupported`.

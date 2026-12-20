@@ -25,6 +25,7 @@ from enum import StrEnum
 __all__ = [
     "CHANGE_REQUEST_FACT_KEYS",
     "ISSUE_FACT_KEYS",
+    "REVIEW_COMMENT_KEYS",
     "SUBJECT_FACT_KEYS",
     "THREADED_CHANGE_REQUEST_FACT_KEYS",
     "ChangeRequest",
@@ -111,6 +112,21 @@ SUBJECT_FACT_KEYS = (
     "comments",
     "url",
     "isPullRequest",
+)
+
+# One review comment on a change request: `id` as the forge gives it, `body`, `path`,
+# `diff_hunk` and `pull_request_url` strings (empty when absent), `user` is `{"login": str}`,
+# and `line` and `original_line` are ints or `None`. The last path segment of
+# `pull_request_url` is the change-request number, which the caller checks.
+REVIEW_COMMENT_KEYS = (
+    "id",
+    "body",
+    "user",
+    "path",
+    "line",
+    "original_line",
+    "diff_hunk",
+    "pull_request_url",
 )
 
 

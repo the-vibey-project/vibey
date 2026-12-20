@@ -68,3 +68,7 @@ class GitLabFactsInterface(Protocol):
     def issue(self, raw: dict[str, Any], notes: list[dict[str, Any]]) -> dict[str, Any]:
         """The facts for `ISSUE_FACT_KEYS`; system notes are dropped."""
         ...
+
+    def review_comment(self, note: dict[str, Any], pull_request_url: str) -> dict[str, Any]:
+        """The facts for `REVIEW_COMMENT_KEYS`; a note carries no diff hunk."""
+        ...
