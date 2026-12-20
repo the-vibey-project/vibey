@@ -367,3 +367,44 @@ class ForgejoForge(ForgeAdapterInterface):
             if isinstance(previous, str) and previous:
                 paths.append(previous)
         return (tuple(paths), len(files)), ""
+
+    def _open_pulls(self) -> tuple[list[dict[str, Any]], str]:
+        pulls, problem = self._pages(f"repos/{self._repository()}/pulls?state=open")
+        if problem:
+            return [], problem
+        return [pull for pull in pulls if isinstance(pull.get("number"), int)], ""
+
+    def open_change_request_numbers(self, *, base: str) -> tuple[tuple[int, ...], str]:
+        pulls, problem = self._open_pulls()
+        if problem:
+            return (), problem
+        numbers = [p["number"] for p in pulls if (p.get("base") or {}).get("ref") == base]
+        return tuple(sorted(numbers)), ""
+
+    def open_change_request_between(self, *, base: str, head: str) -> tuple[int | None, str]:
+        pulls, problem = self._open_pulls()
+        if problem:
+            return None, problem
+        numbers: list[int] = []
+        for pull in pulls:
+            into = pull.get("base") or {}
+            source = pull.get("head") or {}
+            if into.get("ref") != base or source.get("ref") != head:
+                continue
+            if source.get("repo_id") == into.get("repo_id"):
+                numbers.append(pull["number"])
+        return (min(numbers), "") if numbers else (None, "")
+
+    def labelled_open_change_request_numbers(self, *, label: str) -> tuple[tuple[int, ...], str]:
+        pulls, problem = self._open_pulls()
+        if problem:
+            return (), problem
+        numbers = [
+            pull["number"]
+            for pull in pulls
+            if any(
+                isinstance(tag, dict) and tag.get("name") == label
+                for tag in pull.get("labels") or []
+            )
+        ]
+        return tuple(sorted(numbers)), ""

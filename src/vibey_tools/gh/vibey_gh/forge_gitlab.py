@@ -397,3 +397,33 @@ class GitLabForge(ForgeAdapterInterface):
             if renamed and isinstance(old_path, str) and old_path and old_path != new_path:
                 paths.append(old_path)
         return (tuple(paths), len(diffs)), ""
+
+    def open_change_request_numbers(self, *, base: str) -> tuple[tuple[int, ...], str]:
+        target = quote(base, safe="")
+        path = f"projects/{self._project()}/merge_requests?state=opened&target_branch={target}"
+        rows, problem = self._pages(path)
+        if problem:
+            return (), problem
+        return tuple(sorted(row["iid"] for row in rows if isinstance(row.get("iid"), int))), ""
+
+    def open_change_request_between(self, *, base: str, head: str) -> tuple[int | None, str]:
+        target, source = quote(base, safe=""), quote(head, safe="")
+        query = f"state=opened&target_branch={target}&source_branch={source}"
+        rows, problem = self._pages(f"projects/{self._project()}/merge_requests?{query}")
+        if problem:
+            return None, problem
+        iids = [
+            row["iid"]
+            for row in rows
+            if isinstance(row.get("iid"), int)
+            and row.get("source_project_id") == row.get("target_project_id")
+        ]
+        return (min(iids), "") if iids else (None, "")
+
+    def labelled_open_change_request_numbers(self, *, label: str) -> tuple[tuple[int, ...], str]:
+        wanted = quote(label, safe="")
+        path = f"projects/{self._project()}/merge_requests?state=opened&labels={wanted}"
+        rows, problem = self._pages(path)
+        if problem:
+            return (), problem
+        return tuple(sorted(row["iid"] for row in rows if isinstance(row.get("iid"), int))), ""

@@ -60,6 +60,8 @@ _NO_OBJECT = {
 # Why a change request's facts are not answered: no translator turns Bitbucket's pull request,
 # its build statuses and its participants into the mapping the merge train reads yet.
 _NO_FACTS = "no Bitbucket translator for the change-request facts exists yet"
+# Why a filtered listing of open pull requests is not answered: no reader for it is built.
+_NO_LISTING = "no Bitbucket reader for filtered pull request listings exists yet"
 # Why a pull request's comments and changed files are not answered: no reader for them is built.
 _NO_PULL_REQUEST_READS = "no Bitbucket reader for a pull request's comments or diffstat exists yet"
 
@@ -240,6 +242,17 @@ class BitbucketForge(ForgeAdapterInterface):
 
     def changed_paths(self, number: int) -> tuple[tuple[tuple[str, ...], int] | None, str]:
         return None, self._unsupported("changed paths", _NO_PULL_REQUEST_READS)
+
+    def open_change_request_numbers(self, *, base: str) -> tuple[tuple[int, ...], str]:
+        return (), self._unsupported("listing open change requests", _NO_LISTING)
+
+    def open_change_request_between(self, *, base: str, head: str) -> tuple[int | None, str]:
+        return None, self._unsupported(
+            "finding the open change request between branches", _NO_LISTING
+        )
+
+    def labelled_open_change_request_numbers(self, *, label: str) -> tuple[tuple[int, ...], str]:
+        return (), self._unsupported("listing labelled change requests", _NO_LISTING)
 
     def create_comment(self, number: int, body: str) -> tuple[ForgeComment | None, str]:
         payload = json.dumps({"content": {"raw": body}})
