@@ -254,6 +254,9 @@ class BitbucketForge(ForgeAdapterInterface):
     def labelled_open_change_request_numbers(self, *, label: str) -> tuple[tuple[int, ...], str]:
         return (), self._unsupported("listing labelled change requests", _NO_LISTING)
 
+    def open_change_request_branches(self, *, limit: int) -> tuple[tuple[ChangeRequest, ...], str]:
+        return (), self._unsupported("listing open change request branches", _NO_LISTING)
+
     def create_comment(self, number: int, body: str) -> tuple[ForgeComment | None, str]:
         payload = json.dumps({"content": {"raw": body}})
         value, problem = self.transport.survey(

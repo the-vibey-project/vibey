@@ -14,7 +14,7 @@ import re
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from vibey_gh.forge import CheckResult
+from vibey_gh.forge import ChangeRequest, CheckResult
 from vibey_gh.interfaces.forge_forgejo_facts_interface import ForgejoFactsInterface
 
 # Forgejo Actions appends the event to a status context: `PR evaluate / gate (pull_request)`.
@@ -142,6 +142,20 @@ class ForgejoFacts(ForgejoFactsInterface):
     def _login(user: Any) -> str:
         user = user or {}
         return str(user.get("login") or user.get("username") or "")
+
+    def branch_request(self, raw: dict[str, Any]) -> ChangeRequest:
+        head = raw.get("head") or {}
+        base = raw.get("base") or {}
+        return ChangeRequest(
+            number=int(raw["number"]),
+            head_ref=str(head.get("ref") or ""),
+            head_sha=str(head.get("sha") or ""),
+            base_ref=str(base.get("ref") or ""),
+            title=str(raw.get("title") or ""),
+            body=str(raw.get("body") or ""),
+            state="OPEN",
+            cross_repository=self._cross_repository(head, base),
+        )
 
     @staticmethod
     def _mergeable(value: Any) -> str:

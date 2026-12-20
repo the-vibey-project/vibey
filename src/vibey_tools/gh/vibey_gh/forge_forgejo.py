@@ -408,3 +408,14 @@ class ForgejoForge(ForgeAdapterInterface):
             )
         ]
         return tuple(sorted(numbers)), ""
+
+    def open_change_request_branches(self, *, limit: int) -> tuple[tuple[ChangeRequest, ...], str]:
+        path = f"repos/{self._repository()}/pulls?state=open"
+        pulls, problem = self._pages(path, most=limit)
+        if problem:
+            return (), problem
+        facts = ForgejoFacts()
+        requests = tuple(
+            facts.branch_request(pull) for pull in pulls if isinstance(pull.get("number"), int)
+        )
+        return requests, ""

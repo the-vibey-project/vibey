@@ -125,6 +125,7 @@ class ChangeRequest:
     title: str = ""
     body: str = ""
     state: str = ""
+    cross_repository: bool = False
 
 
 @dataclass(frozen=True)

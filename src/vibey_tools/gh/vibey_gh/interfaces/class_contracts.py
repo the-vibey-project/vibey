@@ -79,6 +79,9 @@ class ChangeRequestInterface(Protocol):
     @property
     def state(self) -> str: ...
 
+    @property
+    def cross_repository(self) -> bool: ...
+
 
 @runtime_checkable
 class ForgeIssueInterface(Protocol):

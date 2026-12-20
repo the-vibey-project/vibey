@@ -13,7 +13,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from vibey_gh.forge import CheckResult
+from vibey_gh.forge import ChangeRequest, CheckResult
 from vibey_gh.interfaces.forge_gitlab_facts_interface import GitLabFactsInterface
 
 _STATES = {"opened": "OPEN", "merged": "MERGED"}
@@ -123,3 +123,15 @@ class GitLabFacts(GitLabFactsInterface):
         namespace = source_project.get("namespace") or {}
         facts["headRepositoryOwner"] = {"login": str(namespace.get("full_path") or "")}
         return facts
+
+    def branch_request(self, raw: dict[str, Any]) -> ChangeRequest:
+        return ChangeRequest(
+            number=int(raw["iid"]),
+            head_ref=str(raw.get("source_branch") or ""),
+            head_sha=str(raw.get("sha") or ""),
+            base_ref=str(raw.get("target_branch") or ""),
+            title=str(raw.get("title") or ""),
+            body=str(raw.get("description") or ""),
+            state="OPEN",
+            cross_repository=bool(raw.get("source_project_id") != raw.get("target_project_id")),
+        )

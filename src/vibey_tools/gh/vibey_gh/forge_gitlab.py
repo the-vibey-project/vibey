@@ -427,3 +427,14 @@ class GitLabForge(ForgeAdapterInterface):
         if problem:
             return (), problem
         return tuple(sorted(row["iid"] for row in rows if isinstance(row.get("iid"), int))), ""
+
+    def open_change_request_branches(self, *, limit: int) -> tuple[tuple[ChangeRequest, ...], str]:
+        path = f"projects/{self._project()}/merge_requests?state=opened"
+        rows, problem = self._pages(path, most=limit)
+        if problem:
+            return (), problem
+        facts = GitLabFacts()
+        requests = tuple(
+            facts.branch_request(row) for row in rows if isinstance(row.get("iid"), int)
+        )
+        return requests, ""

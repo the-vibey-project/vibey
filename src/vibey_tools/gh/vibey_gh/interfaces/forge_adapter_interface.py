@@ -135,6 +135,10 @@ class ForgeAdapterInterface(Protocol):
         """The numbers of the open change requests that carry `label`, and a problem."""
         ...
 
+    def open_change_request_branches(self, *, limit: int) -> tuple[tuple[ChangeRequest, ...], str]:
+        """Up to `limit` open change requests, each with its head branch and fork flag."""
+        ...
+
     # --- Mutations ---
 
     def create_comment(self, number: int, body: str) -> tuple[ForgeComment | None, str]:

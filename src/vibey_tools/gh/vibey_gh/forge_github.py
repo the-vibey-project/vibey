@@ -527,3 +527,36 @@ class GitHubForge(ForgeAdapterInterface):
             if isinstance(item, dict) and isinstance(item.get("number"), int)
         )
         return numbers, ""
+
+    def open_change_request_branches(self, *, limit: int) -> tuple[tuple[ChangeRequest, ...], str]:
+        value, problem = self._read(
+            self._scoped(
+                ["pr", "list"],
+                [
+                    "--state",
+                    "open",
+                    "--limit",
+                    str(limit),
+                    "--json",
+                    "number,headRefName,isCrossRepository",
+                ],
+            )
+        )
+        if problem:
+            return (), problem
+        if value is None:
+            return (), ""
+        if not isinstance(value, list):
+            return (), "`gh pr list` returned JSON that is not a list"
+        requests = tuple(
+            ChangeRequest(
+                number=item["number"],
+                head_ref=str(item.get("headRefName") or ""),
+                head_sha="",
+                base_ref="",
+                cross_repository=bool(item.get("isCrossRepository")),
+            )
+            for item in value
+            if isinstance(item, dict) and isinstance(item.get("number"), int)
+        )
+        return requests, ""
