@@ -335,6 +335,17 @@ class BitbucketForge(ForgeAdapterInterface):
         )
         return (False, problem) if problem else (True, "")
 
+    def add_label(self, number: int, label: str) -> tuple[bool, str]:
+        return False, self._unsupported("adding a label", _NO_OBJECT["label"])
+
+    def remove_label(self, number: int, label: str) -> tuple[bool, str]:
+        return False, self._unsupported("removing a label", _NO_OBJECT["label"])
+
+    def create_label(
+        self, name: str, *, colour: str, description: str, update_existing: bool
+    ) -> tuple[bool, str]:
+        return False, self._unsupported("creating a label", _NO_OBJECT["label"])
+
     def create_release(
         self, tag: str, name: str, body: str, draft: bool = False
     ) -> tuple[ForgeRelease | None, str]:

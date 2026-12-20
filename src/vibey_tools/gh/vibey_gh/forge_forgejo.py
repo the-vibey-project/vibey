@@ -495,3 +495,41 @@ class ForgejoForge(ForgeAdapterInterface):
         if not isinstance(number, int):
             return None, "Forgejo opened a pull request but did not answer its number"
         return number, ""
+
+    def add_label(self, number: int, label: str) -> tuple[bool, str]:
+        path = f"repos/{self._repository()}/issues/{number}/labels"
+        return self._sent(path, "POST", {"labels": [label]})
+
+    def remove_label(self, number: int, label: str) -> tuple[bool, str]:
+        label_id, problem = self._label_id(label)
+        if problem:
+            return False, problem
+        if label_id is None:
+            # A label the repository does not have is already absent from the change request.
+            return True, ""
+        path = f"repos/{self._repository()}/issues/{number}/labels/{label_id}"
+        return self._sent(path, "DELETE", None)
+
+    def create_label(
+        self, name: str, *, colour: str, description: str, update_existing: bool
+    ) -> tuple[bool, str]:
+        label_id, problem = self._label_id(name)
+        if problem:
+            return False, problem
+        fields = {"color": f"#{colour}", "description": description}
+        if label_id is None:
+            return self._sent(
+                f"repos/{self._repository()}/labels", "POST", {"name": name, **fields}
+            )
+        if not update_existing:
+            return False, f"label {name!r} already exists"
+        return self._sent(f"repos/{self._repository()}/labels/{label_id}", "PATCH", fields)
+
+    def _label_id(self, name: str) -> tuple[int | None, str]:
+        rows, problem = self._pages(f"repos/{self._repository()}/labels")
+        if problem:
+            return None, problem
+        for row in rows:
+            if row.get("name") == name and isinstance(row.get("id"), int):
+                return row["id"], ""
+        return None, ""

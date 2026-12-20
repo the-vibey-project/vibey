@@ -526,3 +526,25 @@ class GitLabForge(ForgeAdapterInterface):
         if not isinstance(number, int):
             return None, "GitLab opened a merge request but did not answer its number"
         return number, ""
+
+    def add_label(self, number: int, label: str) -> tuple[bool, str]:
+        path = f"projects/{self._project()}/merge_requests/{number}"
+        return self._sent(path, "PUT", {"add_labels": label})
+
+    def remove_label(self, number: int, label: str) -> tuple[bool, str]:
+        path = f"projects/{self._project()}/merge_requests/{number}"
+        return self._sent(path, "PUT", {"remove_labels": label})
+
+    def create_label(
+        self, name: str, *, colour: str, description: str, update_existing: bool
+    ) -> tuple[bool, str]:
+        fields = {"color": f"#{colour}", "description": description}
+        created, problem = self._sent(
+            f"projects/{self._project()}/labels", "POST", {"name": name, **fields}
+        )
+        if created:
+            return True, ""
+        if update_existing and problem.startswith("GitLab API error 409"):
+            path = f"projects/{self._project()}/labels/{quote(name, safe='')}"
+            return self._sent(path, "PUT", fields)
+        return False, problem

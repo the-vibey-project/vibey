@@ -661,3 +661,21 @@ class GitHubForge(ForgeAdapterInterface):
         if not digits:
             return None, "`gh pr create` printed no pull request number"
         return int(digits), ""
+
+    def add_label(self, number: int, label: str) -> tuple[bool, str]:
+        args = self._scoped(["pr", "edit", str(number)], ["--add-label", label])
+        return self._acted(args, "gh pr edit")
+
+    def remove_label(self, number: int, label: str) -> tuple[bool, str]:
+        args = self._scoped(["pr", "edit", str(number)], ["--remove-label", label])
+        return self._acted(args, "gh pr edit")
+
+    def create_label(
+        self, name: str, *, colour: str, description: str, update_existing: bool
+    ) -> tuple[bool, str]:
+        args = self._scoped(
+            ["label", "create", name], ["--color", colour, "--description", description]
+        )
+        if update_existing:
+            args += ["--force"]
+        return self._acted(args, "gh label create")
