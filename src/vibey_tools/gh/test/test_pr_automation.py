@@ -8,6 +8,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from forge_doubles import RecordingForge
 
 from vibey_gh import pr_automation as pa
 from vibey_gh.config import (
@@ -373,65 +374,65 @@ def test_an_outside_author_with_review_disabled_still_reaches_ready(tmp_path):
     assert pa.evaluate(green, config, expected_sha="abc", stored=None).state == "ready"
 
 
-def test_a_spent_repair_budget_can_be_refilled_a_bounded_number_of_times(monkeypatch, tmp_path):
+def test_a_spent_repair_budget_can_be_refilled_a_bounded_number_of_times(tmp_path):
     """A budget that never refills turns a transient outage into a permanent stop; one
     that refills forever is no budget. So the refill is itself budgeted."""
     from vibey_gh.config import BranchSyncConfig
 
     config = GhConfig(root=tmp_path, owner="owner", branch_sync=BranchSyncConfig(max_self_heals=2))
     state = pa.AutomationState("abc", "abc", attempts=3)
-    current = pr(labels=[{"name": pa.EXHAUSTED_LABEL}], comments=[pa.state_body(state, "x")])
-    monkeypatch.setattr(pa, "fetch_pr", lambda number: current)
-    monkeypatch.setenv("GH_REPO", "o/r")
+    exhausted = [{"name": pa.EXHAUSTED_LABEL}]
+    current = pr(labels=exhausted, comments=[{"body": pa.state_body(state, "x")}])
     saved: list = []
-    monkeypatch.setattr(pa, "upsert_state", lambda *a: saved.append(a))
-    calls: list = []
-    monkeypatch.setattr(subprocess, "run", lambda args, **k: calls.append(args) or completed())
+    forge = RecordingForge(
+        change_request_with_thread=(current, ""),
+        update_comment=lambda comment, body: (saved.append(body) or True, ""),
+        remove_label=(True, ""),
+    )
 
-    first = pa.self_heal(12, config)
+    first = pa.self_heal(12, config, forge=forge)
     assert first["healed"] and first["heal"] == 1
-    healed = saved[0][1]
+    healed = pa.parse_state([saved[0]])
+    assert healed is not None
     assert healed.attempts == 0 and healed.heals == 1
     assert healed.review_sha is None and healed.review_passed is None
     assert [h["kind"] for h in healed.history][-1] == "self-heal"
-    assert any("--remove-label" in c for c in calls)
+    assert ("remove_label", 12, pa.EXHAUSTED_LABEL) in forge.calls
 
     # The refill count rides in the same durable state, so it survives to bound the next.
     spent = pa.AutomationState("abc", "abc", attempts=3, heals=2)
-    monkeypatch.setattr(
-        pa,
-        "fetch_pr",
-        lambda number: pr(
-            labels=[{"name": pa.EXHAUSTED_LABEL}], comments=[pa.state_body(spent, "x")]
-        ),
-    )
-    refused = pa.self_heal(12, config)
+    spent_pr = pr(labels=exhausted, comments=[{"body": pa.state_body(spent, "x")}])
+    spent_forge = RecordingForge(change_request_with_thread=(spent_pr, ""))
+    refused = pa.self_heal(12, config, forge=spent_forge)
     assert not refused["healed"] and "budget of 2 is spent" in refused["reason"]
 
-    monkeypatch.setattr(pa, "fetch_pr", lambda number: pr())
-    assert pa.self_heal(12, config) == {"pr": 12, "healed": False, "reason": "not exhausted"}
+    idle = RecordingForge(change_request_with_thread=(pr(), ""))
+    expected = {"pr": 12, "healed": False, "reason": "not exhausted"}
+    assert pa.self_heal(12, config, forge=idle) == expected
 
 
-def test_self_heal_starts_a_lineage_when_no_state_exists(monkeypatch, tmp_path):
-    monkeypatch.setenv("GH_REPO", "o/r")
-    monkeypatch.setattr(pa, "fetch_pr", lambda n: pr(labels=[{"name": pa.EXHAUSTED_LABEL}]))
-    saved: list = []
-    monkeypatch.setattr(pa, "upsert_state", lambda *a: saved.append(a))
-    monkeypatch.setattr(subprocess, "run", lambda args, **k: completed())
-    assert pa.self_heal(12, GhConfig(root=tmp_path))["healed"]
-    assert saved[0][1].lineage_sha == "abc"
-
-
-def test_exhausted_pull_requests_are_listed_by_label(monkeypatch, tmp_path):
-    monkeypatch.setenv("GH_REPO", "o/r")
-    captured: list = []
-    monkeypatch.setattr(
-        pa.github_state, "gh_json", lambda *a: captured.append(a) or [{"number": 4}, {"number": 9}]
+def test_self_heal_starts_a_lineage_when_no_state_exists(tmp_path):
+    written: list = []
+    forge = RecordingForge(
+        change_request_with_thread=(pr(labels=[{"name": pa.EXHAUSTED_LABEL}]), ""),
+        comment_on_change_request=lambda number, body: (written.append(body) or True, ""),
+        remove_label=(True, ""),
     )
-    assert pa.exhausted_pull_requests(GhConfig(root=tmp_path)) == [4, 9]
-    assert pa.EXHAUSTED_LABEL in captured[0]
-    monkeypatch.setattr(pa.github_state, "gh_json", lambda *a: None)
-    assert pa.exhausted_pull_requests(GhConfig(root=tmp_path)) == []
+    assert pa.self_heal(12, GhConfig(root=tmp_path), forge=forge)["healed"]
+    started = pa.parse_state([written[0]])
+    assert started is not None and started.lineage_sha == "abc"
+
+
+def test_exhausted_pull_requests_are_listed_by_label(monkeypatch, tmp_path, fake_gh):
+    monkeypatch.setenv("GH_REPO", "o/r")
+    forge = GitHubForge(root=tmp_path)
+    listing = f"pr list --repo o/r --state open --label {pa.EXHAUSTED_LABEL} --json number"
+    fake_gh.script({listing: {"out": '[{"number": 4}, {"number": 9}]'}})
+    assert pa.exhausted_pull_requests(GhConfig(root=tmp_path), forge=forge) == [4, 9]
+    expected = [{"argv": listing.split(), "cwd": str(tmp_path.resolve()), "stdin": None}]
+    assert fake_gh.invocations() == expected
+    fake_gh.script({listing: {"out": "null"}})
+    assert pa.exhausted_pull_requests(GhConfig(root=tmp_path), forge=forge) == []
 
 
 def test_a_human_push_persists_a_fresh_attempt_budget():
@@ -569,7 +570,6 @@ def test_github_helpers_and_state_persistence(monkeypatch, tmp_path, fake_gh):
     named = {"out": '{"nameWithOwner":"o/r"}'}
     fake_gh.script(
         {
-            "repo view": named,
             "repo view --json nameWithOwner": named,
             f"pr comment 1 --repo o/r --body {body}": {},
             f"api repos/o/r/issues/comments/9 --method PATCH --field body={body}": {},
@@ -577,7 +577,6 @@ def test_github_helpers_and_state_persistence(monkeypatch, tmp_path, fake_gh):
             f"pr comment 2 --repo explicit/repository --body {body}": {},
         }
     )
-    assert pa._gh_json("repo", "view") == {"nameWithOwner": "o/r"}
     pa.upsert_state(1, state, "s", [], forge=forge)
     pa.upsert_state(1, state, "s", [{"body": "hello"}], forge=forge)
     pa.upsert_state(1, state, "s", [{"body": stored, "databaseId": 9}], forge=forge)
@@ -597,9 +596,6 @@ def test_github_helpers_and_state_persistence(monkeypatch, tmp_path, fake_gh):
     assert "explicit/repository" in explicit["argv"]
     assert explicit["cwd"] == str(tmp_path.resolve())
 
-    fake_gh.script({"api x": {"err": "boom", "code": 1}})
-    with pytest.raises(RuntimeError, match="gh api"):
-        pa._gh_json("api", "x")
     with pytest.raises(RuntimeError, match="persist"):
         pa.upsert_state(1, state, "s", [], forge=forge)
 
@@ -609,18 +605,21 @@ def test_trust_without_an_owner(tmp_path):
     assert pa._trusted(pr(author={"login": "trusted"}), config)
 
 
-def test_fetch_evaluate_record_and_labels(monkeypatch, tmp_path):
-    monkeypatch.setattr(pa, "_gh_json", lambda *a: pr())
-    assert pa.fetch_pr(12)["number"] == 12
-    assert pa.evaluate_pr(12, "abc", cfg(tmp_path)).state == "pending"
-    captured = []
-    monkeypatch.setattr(pa, "upsert_state", lambda *a: captured.append(a))
-    state = pa.record(12, {"head_sha": "abc", "pass": True, "summary": "ok"}, "review")
-    assert state.review_passed and captured
-    calls = []
-    monkeypatch.setattr(subprocess, "run", lambda args, **kw: calls.append(args) or completed())
-    pa.ensure_labels()
-    assert len(calls) == 4 and all(call[:3] == ["gh", "label", "create"] for call in calls)
+def test_fetch_evaluate_record_and_labels(tmp_path):
+    written: list = []
+    forge = RecordingForge(
+        change_request_with_thread=(pr(), ""),
+        comment_on_change_request=lambda number, body: (written.append(body) or True, ""),
+        create_label=(True, ""),
+    )
+    assert pa.fetch_pr(12, forge=forge)["number"] == 12
+    assert pa.evaluate_pr(12, "abc", cfg(tmp_path), forge=forge).state == "pending"
+    payload = {"head_sha": "abc", "pass": True, "summary": "ok"}
+    state = pa.record(12, payload, "review", forge=forge)
+    assert state.review_passed and written
+    pa.ensure_labels(forge=forge)
+    labels = [call for call in forge.calls if call[0] == "create_label"]
+    assert len(labels) == 4 and all(call[-1] == ("update_existing", True) for call in labels)
 
 
 @pytest.mark.parametrize(
@@ -633,37 +632,32 @@ def test_fetch_evaluate_record_and_labels(monkeypatch, tmp_path):
         ({"isDraft": True}, "no current-head"),
     ],
 )
-def test_ready_draft_unstable_states_are_noops(monkeypatch, tmp_path, changes, reason):
-    monkeypatch.setattr(pa, "fetch_pr", lambda number: pr(**changes))
-    result = pa.ready_draft(12, "abc", cfg(tmp_path))
+def test_ready_draft_unstable_states_are_noops(tmp_path, changes, reason):
+    forge = RecordingForge(change_request_with_thread=(pr(**changes), ""))
+    result = pa.ready_draft(12, "abc", cfg(tmp_path), forge=forge)
     assert result["promoted"] is False
     assert reason in result["reason"]
+    assert not any(call[0] == "mark_ready" for call in forge.calls)
 
 
 @pytest.mark.parametrize("author", ("owner", "outsider"))
-def test_ready_draft_promotes_green_trusted_or_reviewable_head(monkeypatch, tmp_path, author):
+def test_ready_draft_promotes_green_trusted_or_reviewable_head(tmp_path, author):
     draft = pr(
         isDraft=True,
         isCrossRepository=False,
         author={"login": author},
         statusCheckRollup=[check()],
     )
-    monkeypatch.setattr(pa, "fetch_pr", lambda number: draft)
-    calls = []
-    monkeypatch.setattr(subprocess, "run", lambda args, **kwargs: calls.append(args) or completed())
-    assert pa.ready_draft(12, "abc", cfg(tmp_path))["promoted"] is True
-    assert calls == [["gh", "pr", "ready", "12"]]
+    forge = RecordingForge(change_request_with_thread=(draft, ""), mark_ready=(True, ""))
+    assert pa.ready_draft(12, "abc", cfg(tmp_path), forge=forge)["promoted"] is True
+    assert ("mark_ready", 12) in forge.calls
 
 
-def test_ready_draft_reports_github_failure(monkeypatch, tmp_path):
-    monkeypatch.setattr(
-        pa,
-        "fetch_pr",
-        lambda number: pr(isDraft=True, isCrossRepository=False, statusCheckRollup=[check()]),
-    )
-    monkeypatch.setattr(subprocess, "run", lambda *args, **kwargs: completed(1, err="denied"))
-    with pytest.raises(RuntimeError, match="could not mark PR ready"):
-        pa.ready_draft(12, "abc", cfg(tmp_path))
+def test_ready_draft_reports_github_failure(tmp_path):
+    draft = pr(isDraft=True, isCrossRepository=False, statusCheckRollup=[check()])
+    forge = RecordingForge(change_request_with_thread=(draft, ""), mark_ready=(False, "denied"))
+    with pytest.raises(RuntimeError, match="could not mark PR ready: denied"):
+        pa.ready_draft(12, "abc", cfg(tmp_path), forge=forge)
 
 
 def test_mirror_fork_success_and_failures(monkeypatch, tmp_path):
@@ -961,36 +955,38 @@ def test_a_review_records_whether_its_failure_is_repairable():
     assert repaired.review_repairable is None
 
 
-def test_a_self_heal_clears_the_recorded_repairability(monkeypatch, tmp_path):
+def test_a_self_heal_clears_the_recorded_repairability(tmp_path):
     state = pa.AutomationState(
         "abc", "abc", attempts=3, review_sha="abc", review_passed=False, review_repairable=False
     )
-    current = pr(labels=[{"name": pa.EXHAUSTED_LABEL}], comments=[pa.state_body(state, "x")])
-    monkeypatch.setattr(pa, "fetch_pr", lambda number: current)
-    monkeypatch.setenv("GH_REPO", "o/r")
+    exhausted = [{"name": pa.EXHAUSTED_LABEL}]
+    current = pr(labels=exhausted, comments=[{"body": pa.state_body(state, "x")}])
     saved: list = []
-    monkeypatch.setattr(pa, "upsert_state", lambda *a: saved.append(a))
-    monkeypatch.setattr(subprocess, "run", lambda args, **k: completed())
+    forge = RecordingForge(
+        change_request_with_thread=(current, ""),
+        update_comment=lambda comment, body: (saved.append(body) or True, ""),
+        remove_label=(True, ""),
+    )
+    assert pa.self_heal(12, GhConfig(root=tmp_path, owner="owner"), forge=forge)["healed"]
+    cleared = pa.parse_state([saved[0]])
+    assert cleared is not None and cleared.review_repairable is None
 
-    assert pa.self_heal(12, GhConfig(root=tmp_path, owner="owner"))["healed"]
-    assert saved[0][1].review_repairable is None
 
-
-def test_a_split_review_headlines_both_lanes_summaries(monkeypatch, tmp_path):
+def test_a_split_review_headlines_both_lanes_summaries():
     """The diff half's `summary` is the sovereign lane's words and `wider_summary` the paid
     lane's; the state comment's headline carries both. A review answered whole reads as it
     always did."""
-    monkeypatch.setattr(pa, "fetch_pr", lambda number: pr())
-    captured: list = []
-    monkeypatch.setattr(pa, "upsert_state", lambda *a: captured.append(a))
-
-    pa.record(
-        12, {"head_sha": "abc", "summary": "Diff fine.", "wider_summary": "Docs fine."}, "review"
+    written: list = []
+    forge = RecordingForge(
+        change_request_with_thread=(pr(), ""),
+        comment_on_change_request=lambda number, body: (written.append(body) or True, ""),
     )
-    pa.record(12, {"head_sha": "abc", "summary": "Whole review."}, "review")
-    pa.record(12, {"head_sha": "abc"}, "review")
+    split = {"head_sha": "abc", "summary": "Diff fine.", "wider_summary": "Docs fine."}
+    pa.record(12, split, "review", forge=forge)
+    pa.record(12, {"head_sha": "abc", "summary": "Whole review."}, "review", forge=forge)
+    pa.record(12, {"head_sha": "abc"}, "review", forge=forge)
 
-    assert [call[2] for call in captured] == [
+    assert [body.splitlines()[-1] for body in written] == [
         "Diff fine. Docs fine.",
         "Whole review.",
         "Recorded review for `abc`.",
@@ -1027,3 +1023,93 @@ def test_the_cli_composes_the_full_review_envelope(capsys):
     )
     assert code == 0
     assert json.loads(capsys.readouterr().out)["verdict"]["head_sha"] == "abc"
+
+
+def test_ready_draft_raises_the_forges_problem(tmp_path):
+    missing = "the GitHub CLI (`gh`) is not installed"
+    unread = RecordingForge(change_request_with_thread=(None, missing))
+    with pytest.raises(RuntimeError) as raised:
+        pa.ready_draft(12, "abc", cfg(tmp_path), forge=unread)
+    assert str(raised.value) == missing
+    assert not any(call[0] == "mark_ready" for call in unread.calls)
+
+    draft = pr(isDraft=True, isCrossRepository=False, statusCheckRollup=[check()])
+    refused = RecordingForge(
+        change_request_with_thread=(draft, ""),
+        mark_ready=(False, "HTTP 403"),
+    )
+    with pytest.raises(RuntimeError) as raised:
+        pa.ready_draft(12, "abc", cfg(tmp_path), forge=refused)
+    assert str(raised.value) == "could not mark PR ready: HTTP 403"
+
+
+def test_self_heal_binds_before_removing_the_label(tmp_path):
+    exhausted = pr(labels=[{"name": pa.EXHAUSTED_LABEL}])
+    forge = RecordingForge(
+        change_request_with_thread=(exhausted, ""),
+        comment_on_change_request=(True, ""),
+        remove_label=(True, ""),
+    )
+    assert pa.self_heal(12, GhConfig(root=tmp_path), forge=forge)["healed"]
+    tail = [call for call in forge.calls if call[0] in {"for_repository", "remove_label"}]
+    assert tail[-2:] == [("for_repository", "o/r"), ("remove_label", 12, pa.EXHAUSTED_LABEL)]
+
+    # The state is persisted first (one binding inside `upsert_state`); the label removal
+    # then binds on its own, and a forge that cannot name the repository by then stops it.
+    names = iter([("o/r", ""), ("", "no repository")])
+    nameless = RecordingForge(
+        change_request_with_thread=(exhausted, ""),
+        comment_on_change_request=(True, ""),
+        repository_name=lambda: next(names),
+    )
+    with pytest.raises(RuntimeError, match="no repository"):
+        pa.self_heal(12, GhConfig(root=tmp_path), forge=nameless)
+    assert not any(call[0] == "remove_label" for call in nameless.calls)
+
+
+def test_exhausted_listing_raises_when_the_forge_cannot_list(tmp_path):
+    config = GhConfig(root=tmp_path)
+    down = RecordingForge(labelled_open_change_request_numbers=((), "the forge is down"))
+    with pytest.raises(RuntimeError, match="the forge is down"):
+        pa.exhausted_pull_requests(config, forge=down)
+    nameless = RecordingForge(repository_name=("", "no repository"))
+    with pytest.raises(RuntimeError, match="no repository"):
+        pa.exhausted_pull_requests(config, forge=nameless)
+    assert not any(call[0] == "labelled_open_change_request_numbers" for call in nameless.calls)
+
+
+def test_ensure_labels_updates_existing_definitions():
+    forge = RecordingForge(create_label=(True, ""))
+    pa.ensure_labels(forge=forge)
+    definitions = [
+        (pa.EXTERNAL_REPAIR_LABEL, "5319E7", "Repository-owned continuation of a fork PR"),
+        (pa.REPAIRING_LABEL, "FBCA04", "Automated scan repair is in progress"),
+        (pa.EXHAUSTED_LABEL, "D93F0B", "Automated repair budget is exhausted"),
+        (pa.BLOCKED_LABEL, "B60205", "Automation requires repository-operator action"),
+    ]
+    forced = ("update_existing", True)
+    expected = [
+        ("create_label", name, ("colour", colour), ("description", text), forced)
+        for name, colour, text in definitions
+    ]
+    assert [call for call in forge.calls if call[0] == "create_label"] == expected
+    assert not any(call[0] == "for_repository" for call in forge.calls)
+
+
+def test_ready_draft_on_github_is_todays_argv(tmp_path, fake_gh):
+    fields = (
+        "number,title,state,isDraft,mergeable,mergeStateStatus,reviewDecision,"
+        "statusCheckRollup,author,labels,comments,headRefOid,headRefName,headRepository,"
+        "headRepositoryOwner,isCrossRepository,baseRefName,body"
+    )
+    draft = pr(isDraft=True, isCrossRepository=False, statusCheckRollup=[check()])
+    view = ["pr", "view", "12", "--json", fields]
+    fake_gh.script({" ".join(view): {"out": json.dumps(draft)}, "pr ready 12": {}})
+    result = pa.ready_draft(12, "abc", cfg(tmp_path), forge=GitHubForge(root=tmp_path))
+    assert result["promoted"] is True
+    cwd = str(tmp_path.resolve())
+    expected = [
+        {"argv": view, "cwd": cwd, "stdin": None},
+        {"argv": ["pr", "ready", "12"], "cwd": cwd, "stdin": None},
+    ]
+    assert fake_gh.invocations() == expected

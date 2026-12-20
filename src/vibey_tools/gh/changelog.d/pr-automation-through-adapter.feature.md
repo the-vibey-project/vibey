@@ -1,0 +1,1 @@
+PR automation reads, readies, labels and records through the forge adapter: `fetch_pr`, `ready_draft`, `record`, `self_heal`, `exhausted_pull_requests` and `ensure_labels` take a keyword-only `forge=` and resolve it from `[platform]`, so they no longer shell out to `gh` on a Forgejo or GitLab repository. On GitHub the argv is unchanged (#876).

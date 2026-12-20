@@ -14,10 +14,11 @@ import subprocess
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any, cast
+from typing import Any
 
 from vibey_gh import github_state
 from vibey_gh.config import GhConfig, normalise_actor
+from vibey_gh.forge_selector import ForgeSelector
 from vibey_gh.interfaces.forge_adapter_interface import ForgeAdapterInterface
 from vibey_gh.issue_automation import sanitize
 from vibey_gh.review_contract import REVIEW_CONTRACT
@@ -493,32 +494,34 @@ def evaluate(
     return result("ready", "all scans and applicable reviews passed")
 
 
-_gh_json = github_state.gh_json
+# Module-level (ADR-0016): cli.py calls this module's functions by name; the module
+# converges on a class in its own lane.
+def fetch_pr(number: int, *, forge: ForgeAdapterInterface | None = None) -> dict[str, Any]:
+    forge = ForgeSelector().resolve(forge)
+    facts, problem = forge.change_request_with_thread(number)
+    if problem or facts is None:
+        raise RuntimeError(problem)
+    return facts
 
 
-def fetch_pr(number: int) -> dict[str, Any]:
-    return cast(
-        dict[str, Any],
-        _gh_json(
-            "pr",
-            "view",
-            str(number),
-            "--json",
-            "number,title,state,isDraft,mergeable,mergeStateStatus,reviewDecision,"
-            "statusCheckRollup,author,labels,comments,headRefOid,headRefName,headRepository,"
-            "headRepositoryOwner,isCrossRepository,baseRefName,body",
-        ),
-    )
-
-
-def evaluate_pr(number: int, head_sha: str, cfg: GhConfig) -> Evaluation:
-    pr = fetch_pr(number)
+# Module-level (ADR-0016): cli.py calls this module's functions by name; the module
+# converges on a class in its own lane.
+def evaluate_pr(
+    number: int, head_sha: str, cfg: GhConfig, *, forge: ForgeAdapterInterface | None = None
+) -> Evaluation:
+    forge = ForgeSelector().resolve(forge, cfg)
+    pr = fetch_pr(number, forge=forge)
     return evaluate(pr, cfg, expected_sha=head_sha, stored=parse_state(pr.get("comments") or []))
 
 
-def ready_draft(number: int, head_sha: str, cfg: GhConfig) -> dict[str, Any]:
+# Module-level (ADR-0016): cli.py calls this module's functions by name; the module
+# converges on a class in its own lane.
+def ready_draft(
+    number: int, head_sha: str, cfg: GhConfig, *, forge: ForgeAdapterInterface | None = None
+) -> dict[str, Any]:
     """Promote one exact, green draft head; every unstable condition is a no-op."""
-    pr = fetch_pr(number)
+    forge = ForgeSelector().resolve(forge, cfg)
+    pr = fetch_pr(number, forge=forge)
     if str(pr.get("headRefOid") or "") != head_sha:
         return {"promoted": False, "reason": "stale head"}
     if pr.get("state", "OPEN") != "OPEN" or not pr.get("isDraft"):
@@ -537,11 +540,9 @@ def ready_draft(number: int, head_sha: str, cfg: GhConfig) -> dict[str, Any]:
     if decision.state not in {"ready", "review"}:
         return {"promoted": False, "reason": decision.reason}
 
-    run = subprocess.run(
-        ["gh", "pr", "ready", str(number)], capture_output=True, text=True, check=False
-    )
-    if run.returncode:
-        raise RuntimeError(f"could not mark PR ready: {run.stderr.strip()}")
+    ok, problem = forge.mark_ready(number)
+    if not ok:
+        raise RuntimeError(f"could not mark PR ready: {problem}")
     return {"promoted": True, "reason": "current head is stable"}
 
 
@@ -605,8 +606,13 @@ def upsert_state(
     )
 
 
-def record(number: int, payload: dict[str, Any], kind: str) -> AutomationState:
-    pr = fetch_pr(number)
+# Module-level (ADR-0016): cli.py calls this module's functions by name; the module
+# converges on a class in its own lane.
+def record(
+    number: int, payload: dict[str, Any], kind: str, *, forge: ForgeAdapterInterface | None = None
+) -> AutomationState:
+    forge = ForgeSelector().resolve(forge)
+    pr = fetch_pr(number, forge=forge)
     state = updated_state(pr, payload, kind=kind)
     # A review split across lanes speaks twice: the diff half's `summary` from the
     # sovereign lane and the wider half's own summary from the paid lane. Both belong in
@@ -617,7 +623,7 @@ def record(number: int, payload: dict[str, Any], kind: str) -> AutomationState:
         if payload.get(key)
     ]
     summary = " ".join(said) or f"Recorded {kind} for `{state.current_sha}`."
-    upsert_state(number, state, summary, list(pr.get("comments") or []))
+    upsert_state(number, state, summary, list(pr.get("comments") or []), forge=forge)
     return state
 
 
@@ -634,24 +640,28 @@ def repair_budget(number: int, cfg: GhConfig) -> dict[str, Any]:
     return {"pr": number, "attempts": attempts, "max": limit, "remaining": max(0, limit - attempts)}
 
 
-def exhausted_pull_requests(cfg: GhConfig) -> list[int]:
+# Module-level (ADR-0016): cli.py calls this module's functions by name; the module
+# converges on a class in its own lane.
+def exhausted_pull_requests(
+    cfg: GhConfig, *, forge: ForgeAdapterInterface | None = None
+) -> list[int]:
     """Every open pull request whose repair budget is spent."""
-    listed = github_state.gh_json(
-        "pr",
-        "list",
-        "--repo",
-        github_state.repository(),
-        "--state",
-        "open",
-        "--label",
-        EXHAUSTED_LABEL,
-        "--json",
-        "number",
-    )
-    return [int(item["number"]) for item in listed or []]
+    forge = ForgeSelector().resolve(forge, cfg)
+    name, problem = forge.repository_name()
+    if problem:
+        raise RuntimeError(problem)
+    bound = forge.for_repository(name)
+    numbers, problem = bound.labelled_open_change_request_numbers(label=EXHAUSTED_LABEL)
+    if problem:
+        raise RuntimeError(problem)
+    return list(numbers)
 
 
-def self_heal(number: int, cfg: GhConfig) -> dict[str, Any]:
+# Module-level (ADR-0016): cli.py calls this module's functions by name; the module
+# converges on a class in its own lane.
+def self_heal(
+    number: int, cfg: GhConfig, *, forge: ForgeAdapterInterface | None = None
+) -> dict[str, Any]:
     """Give an exhausted pull request one more bounded round of repair.
 
     A budget that can never be refilled turns a transient failure — an outage, an
@@ -661,7 +671,8 @@ def self_heal(number: int, cfg: GhConfig) -> dict[str, Any]:
     lineage may be revived, the count rides in the same durable state as the attempts, and
     once it is spent the pull request stays exhausted until a human intervenes.
     """
-    pr = fetch_pr(number)
+    forge = ForgeSelector().resolve(forge, cfg)
+    pr = fetch_pr(number, forge=forge)
     if EXHAUSTED_LABEL not in _labels(pr):
         return {"pr": number, "healed": False, "reason": "not exhausted"}
     head = str(pr.get("headRefOid") or "")
@@ -685,25 +696,18 @@ def self_heal(number: int, cfg: GhConfig) -> dict[str, Any]:
         f"{cfg.branch_sync.max_self_heals}). The previous attempts are retained above; "
         "if this round exhausts the budget again the pull request stays blocked for a human."
     )
-    upsert_state(number, state, summary, list(pr.get("comments") or []))
-    subprocess.run(
-        [
-            "gh",
-            "pr",
-            "edit",
-            str(number),
-            "--repo",
-            github_state.repository(),
-            "--remove-label",
-            EXHAUSTED_LABEL,
-        ],
-        capture_output=True,
-        check=False,
-    )
+    upsert_state(number, state, summary, list(pr.get("comments") or []), forge=forge)
+    name, problem = forge.repository_name()
+    if problem:
+        raise RuntimeError(problem)
+    forge.for_repository(name).remove_label(number, EXHAUSTED_LABEL)
     return {"pr": number, "healed": True, "heal": state.heals, "head_sha": head}
 
 
-def ensure_labels() -> None:
+# Module-level (ADR-0016): cli.py calls this module's functions by name; the module
+# converges on a class in its own lane.
+def ensure_labels(*, forge: ForgeAdapterInterface | None = None) -> None:
+    forge = ForgeSelector().resolve(forge)
     definitions = {
         EXTERNAL_REPAIR_LABEL: ("5319E7", "Repository-owned continuation of a fork PR"),
         REPAIRING_LABEL: ("FBCA04", "Automated scan repair is in progress"),
@@ -711,21 +715,7 @@ def ensure_labels() -> None:
         BLOCKED_LABEL: ("B60205", "Automation requires repository-operator action"),
     }
     for name, (colour, description) in definitions.items():
-        subprocess.run(
-            [
-                "gh",
-                "label",
-                "create",
-                name,
-                "--color",
-                colour,
-                "--description",
-                description,
-                "--force",
-            ],
-            capture_output=True,
-            check=False,
-        )
+        forge.create_label(name, colour=colour, description=description, update_existing=True)
 
 
 def mirror_fork(number: int, cfg: GhConfig) -> dict[str, Any]:
