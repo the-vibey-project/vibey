@@ -309,6 +309,15 @@ class GitHubForge(ForgeAdapterInterface):
             results.append(CheckResult(str(entry.get("name") or ""), head_sha, conclusion))
         return tuple(results), ""
 
+    def secret_names(self) -> tuple[frozenset[str], str]:
+        value, problem = self._read(self._scoped(["secret", "list"], ["--json", "name"]))
+        if problem:
+            return frozenset(), problem
+        if not isinstance(value, list):
+            return frozenset(), "`gh secret list` returned JSON that is not a list"
+        names = (item.get("name") for item in value if isinstance(item, dict))
+        return frozenset(name for name in names if isinstance(name, str)), ""
+
     def tag_target(self, tag: str) -> tuple[str | None, str]:
         name, problem = self.repository_name()
         if problem:

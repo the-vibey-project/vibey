@@ -65,6 +65,8 @@ _NO_FACTS = "no Bitbucket translator for the change-request facts exists yet"
 _NO_LISTING = "no Bitbucket reader for filtered pull request listings exists yet"
 # Why a pull request's state changes are not answered: none of those routes is verified.
 # Why an issue comment is not written: no Bitbucket issue-comment route is verified.
+# Why a repository's secrets are not listed: no Bitbucket route for pipeline variables is verified.
+_NO_SECRET_LIST = "no verified Bitbucket route for listing repository secrets exists yet"
 _NO_ISSUE_READS = "no Bitbucket reader for issues exists yet"
 _NO_ISSUES = "no verified Bitbucket route for issue comments exists yet"
 _NO_ACTIONS = "no verified Bitbucket route for this pull request action exists yet"
@@ -370,6 +372,9 @@ class BitbucketForge(ForgeAdapterInterface):
 
     def update_comment(self, comment: Mapping[str, Any], body: str) -> tuple[bool, str]:
         return False, self._unsupported("editing a comment", _NO_ISSUES)
+
+    def secret_names(self) -> tuple[frozenset[str], str]:
+        return frozenset(), self._unsupported("listing secrets", _NO_SECRET_LIST)
 
     def tag_target(self, tag: str) -> tuple[str | None, str]:
         return None, self._unsupported("reading a tag", _NO_OBJECT["release"])

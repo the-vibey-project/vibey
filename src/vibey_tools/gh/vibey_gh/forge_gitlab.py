@@ -194,6 +194,12 @@ class GitLabForge(ForgeAdapterInterface):
         facts = GitLabFacts()
         return tuple(facts.check_result(status, head_sha) for status in statuses), ""
 
+    def secret_names(self) -> tuple[frozenset[str], str]:
+        items, problem = self._pages(f"projects/{self._project()}/variables")
+        if problem:
+            return frozenset(), problem
+        return frozenset(str(item["key"]) for item in items if isinstance(item.get("key"), str)), ""
+
     def tag_target(self, tag: str) -> tuple[str | None, str]:
         path = f"projects/{self._project()}/repository/tags/{quote(tag, safe='')}"
         raw, problem = self.transport.survey([path], cwd=self.root)

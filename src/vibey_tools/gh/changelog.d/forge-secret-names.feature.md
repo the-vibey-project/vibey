@@ -1,0 +1,1 @@
+The forge adapter lists a repository's secret names (never their values) through `secret_names()`: GitHub via `gh secret list`, Forgejo from its Actions secrets and GitLab from its CI variables; Bitbucket refuses. This completes the secrets, tags and releases verbs of #337 (the install-time caller is a separate step).

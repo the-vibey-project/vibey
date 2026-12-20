@@ -226,3 +226,58 @@ def test_github_tag_verbs_report_a_missing_client_after_the_repository_is_named(
     missing = "the GitHub CLI (`gh-not-installed`) is not installed"
     assert forge.tag_target("v1") == (None, missing)
     assert forge.create_tag("v1", "abc") == (False, missing)
+
+
+def test_forgejo_secret_names_page_through_the_listing(tmp_path):
+    first = [{"name": "TOKEN"}, {"name": 7}, "junk", {"created": "x"}]
+    routes = {
+        "repos/o/r/actions/secrets?page=1&limit=50": (first, ""),
+        "repos/o/r/actions/secrets?page=2&limit=50": ([{"name": "DEPLOY"}], ""),
+        "repos/o/r/actions/secrets?page=3&limit=50": ([], ""),
+    }
+    forge = _forgejo(tmp_path, routes)
+    assert forge.secret_names() == (frozenset({"TOKEN", "DEPLOY"}), "")
+
+
+def test_forgejo_secret_names_pass_a_problem_through(tmp_path):
+    forge = _forgejo(tmp_path, {"repos/o/r/actions/secrets?page=1&limit=50": ([], F_404)})
+    assert forge.secret_names() == (frozenset(), F_404)
+
+
+def test_gitlab_secret_names_are_the_variable_keys(tmp_path):
+    items = [{"key": "TOKEN", "value": "never read"}, {"key": 3}, {"id": 1}]
+    routes = {"projects/o%2Fr/variables?page=1&per_page=100": (items, "")}
+    forge = _gitlab(tmp_path, routes)
+    assert forge.secret_names() == (frozenset({"TOKEN"}), "")
+    down = _gitlab(tmp_path, {"projects/o%2Fr/variables?page=1&per_page=100": ([], "boom")})
+    assert down.secret_names() == (frozenset(), "boom")
+
+
+def test_github_secret_names(fake_gh, tmp_path, monkeypatch):
+    monkeypatch.delenv("GH_REPO", raising=False)
+    cases = [
+        (False, json.dumps([{"name": "TOKEN"}, {"name": 4}, {"other": 1}, "x"]), {"TOKEN"}),
+        (True, json.dumps([]), set()),
+    ]
+    for bound, out, expected in cases:
+        forge = GitHubForge(root=tmp_path, repository="o/r" if bound else "")
+        scope = ["--repo", "o/r"] if bound else []
+        argv = ["secret", "list", *scope, "--json", "name"]
+        fake_gh.script({" ".join(argv): {"out": out}})
+        assert forge.secret_names() == (frozenset(expected), "")
+        assert fake_gh.invocations()[-1]["argv"] == argv
+    unbound = GitHubForge(root=tmp_path)
+    fake_gh.script({"secret list --json name": {"out": json.dumps({"name": "TOKEN"})}})
+    assert unbound.secret_names() == (
+        frozenset(),
+        "`gh secret list` returned JSON that is not a list",
+    )
+    fake_gh.script({"secret list --json name": {"err": "no access\n", "code": 1}})
+    assert unbound.secret_names() == (frozenset(), "gh secret list --json name: no access")
+
+
+def test_github_secret_names_report_a_missing_client(tmp_path):
+    absent = GhTransport(executable="gh-not-installed")
+    forge = GitHubForge(root=tmp_path, repository="o/r", transport=absent)
+    missing = "the GitHub CLI (`gh-not-installed`) is not installed"
+    assert forge.secret_names() == (frozenset(), missing)

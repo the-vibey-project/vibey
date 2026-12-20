@@ -191,6 +191,10 @@ class ForgeAdapterInterface(Protocol):
         """Merge a change request by `method`, bypassing rules only when asked, and a problem."""
         ...
 
+    def secret_names(self) -> tuple[frozenset[str], str]:
+        """The names of the repository's secrets (never their values), and a problem."""
+        ...
+
     def tag_target(self, tag: str) -> tuple[str | None, str]:
         """The commit a tag points at: `(sha, "")` it exists, `(None, "")` the forge says it
         does not, `(None, problem)` the adapter could not ask."""
