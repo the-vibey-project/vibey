@@ -153,6 +153,7 @@ source_modules =
     vibey.infrastructure.siem.interfaces
     vibey.infrastructure.sms.interfaces
     vibey.infrastructure.tracker.interfaces
+    vibey.infrastructure.openstack.interfaces
     vibey.infrastructure.hub.interfaces
     vibey.infrastructure.mcp.interfaces
     vibey.infrastructure.acp.interfaces
