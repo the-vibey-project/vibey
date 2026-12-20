@@ -1,0 +1,1 @@
+`ChannelRenderer.render_channel` refuses a template path that resolves outside the template root, as it already does for a destination outside the output directory, so a registry entry cannot read a file outside `root` (#541).
