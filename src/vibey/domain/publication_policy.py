@@ -64,6 +64,7 @@ from vibey.domain.interfaces.publication_policy_interface import (
     TrimCountsInterface,
 )
 from vibey.domain.ledger import EventKind, LedgerEvent, Provenance, canonical_bytes, digest_event
+from vibey.domain.private_details import EMAIL_PATTERN
 
 PUBLICATION_SCHEME: Final = "vibey-publication-policy/v1"
 """The policy family a rule set belongs to. Folded into the rules' fingerprint."""
@@ -250,7 +251,7 @@ _PATH: Final = re.compile(
 )
 # local@domain with a dotted domain ending in letters, so `vibey@1.1.0` and
 # `name@localhost` survive and `adam@example.com` does not.
-_EMAIL: Final = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}")
+_EMAIL: Final = EMAIL_PATTERN
 
 
 class WithheldReason(StrEnum):

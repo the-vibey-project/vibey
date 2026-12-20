@@ -89,6 +89,7 @@ from vibey.domain.interfaces.plan_interface import (
     DecompositionPlannerInterface,
     PlannedItemInterface,
 )
+from vibey.domain.interfaces.private_details_interface import PrivateDetailPatternsInterface
 from vibey.domain.interfaces.publication_policy_interface import (
     CredentialRedactorInterface,
     PublicationDecisionInterface,
@@ -278,6 +279,7 @@ __all__ = [
     "PhaseStateInterface",
     "PlannedItemInterface",
     "PluginSystemInterface",
+    "PrivateDetailPatternsInterface",
     "PublicationDecisionInterface",
     "PublicationOutcomeInterface",
     "PublicationPolicyInterface",

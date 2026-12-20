@@ -1,0 +1,1 @@
+Adds `vibey.domain.private_details`, one pure catalogue of people's private details (emails, phone numbers, street addresses, and the key names that hold them), with `PrivateDetailPatternsInterface`. The publication policy now imports its email pattern from it instead of keeping a copy (#635).
