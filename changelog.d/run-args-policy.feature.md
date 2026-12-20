@@ -1,0 +1,1 @@
+A run-args policy (`vibey.domain.run_args_policy`): whether a run request is safe to run on this loop. It requires an absolute `cwd` inside the loop root (a `..` segment never counts as inside), a `run_dir` that cannot leave `cwd`, and non-empty arguments, and names the first reason it refuses. Pure domain code, beside the run-protocol messages of ADR-0046.
