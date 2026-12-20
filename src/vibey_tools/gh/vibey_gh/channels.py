@@ -413,6 +413,8 @@ class ChannelRenderer:
         written: list[Path] = []
         for destination, template in channel.files:
             source = root / template
+            if not source.resolve().is_relative_to(root.resolve()):
+                raise ChannelError(f"{template}: template escapes the root directory")
             if not source.is_file():
                 raise ChannelError(f"{template}: template not found")
             target = out / destination.replace("{version}", version)
