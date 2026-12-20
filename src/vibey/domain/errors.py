@@ -32,6 +32,10 @@ class EscalationExhausted(VibeyError):
         super().__init__(f"escalation ladder exhausted at attempt {attempt}")
 
 
+class MalformedDispatch(VibeyError):
+    """A job-dispatch message is not a well-formed `vibey.job.dispatch/1` object."""
+
+
 class HandoffRejected(VibeyError):
     """The no-loss gate denied a handoff after exhausting its escalation path."""
 

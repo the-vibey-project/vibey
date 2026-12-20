@@ -807,3 +807,15 @@ class = "vibey.infrastructure.otlp_exporter_factory.OtlpUnavailableError"
 title = "The OpenTelemetry exporter could not be built"
 cause = "`[telemetry.otlp] enabled = true` is set but the exporter packages are not installed, the headers in the environment variable `headers_env` names are not in `name=value,name2=value2` form, or they would be sent over plain http to a remote host. The message names which, and never holds a header value. vibey logs it once and carries on with the in-process telemetry alone."
 fix = "Install the extra with `pip install 'vibey-engine[otlp]'`, or correct the header variable (default `OTEL_EXPORTER_OTLP_HEADERS`), or use an https endpoint, or set `[telemetry.otlp] enabled = false`."
+
+[[error]]
+code = "E0105"
+class = "vibey.domain.errors.MalformedDispatch"
+title = "A job-dispatch message is malformed"
+cause = "A message on the job queue did not match the `vibey.job.dispatch/1` schema: a wrong or missing schema, a missing or extra key, a wrong type, a time without a zone, or a sequence below 1."
+fix = '''
+The message only points at a job row; the row itself is not in it. Find
+what published the message: a different vibey version, or another
+application using the same broker prefix, and correct it or give vibey its
+own prefix. `vibey doctor` reports what it can see of the broker.
+'''
