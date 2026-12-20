@@ -108,6 +108,33 @@ class ForgeAdapterInterface(Protocol):
         """Its facts and conversation, keyed as `THREADED_CHANGE_REQUEST_FACT_KEYS`."""
         ...
 
+    def change_request_text(self, number: int) -> tuple[tuple[str, str] | None, str]:
+        """A change request's `(title, body)`, and a problem."""
+        ...
+
+    def change_request_comment_bodies(self, number: int) -> tuple[tuple[str, ...], str]:
+        """The bodies of a change request's comments, and a problem."""
+        ...
+
+    def changed_paths(self, number: int) -> tuple[tuple[tuple[str, ...], int] | None, str]:
+        """Every path a change request touches, renames' old paths included, and how many
+        files the forge listed; and a problem."""
+        ...
+
+    # --- Change-request listings ---
+
+    def open_change_request_numbers(self, *, base: str) -> tuple[tuple[int, ...], str]:
+        """The numbers of the open change requests into `base`, ascending, and a problem."""
+        ...
+
+    def open_change_request_between(self, *, base: str, head: str) -> tuple[int | None, str]:
+        """The open change request from `head` into `base`, not from a fork, and a problem."""
+        ...
+
+    def labelled_open_change_request_numbers(self, *, label: str) -> tuple[tuple[int, ...], str]:
+        """The numbers of the open change requests that carry `label`, and a problem."""
+        ...
+
     # --- Mutations ---
 
     def create_comment(self, number: int, body: str) -> tuple[ForgeComment | None, str]:

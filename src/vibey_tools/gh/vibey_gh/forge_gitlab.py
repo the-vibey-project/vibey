@@ -363,3 +363,67 @@ class GitLabForge(ForgeAdapterInterface):
         if approvals is None:
             return {}, [], {}, problem
         return mr, statuses, approvals, ""
+
+    def change_request_text(self, number: int) -> tuple[tuple[str, str] | None, str]:
+        path = f"projects/{self._project()}/merge_requests/{number}"
+        mr, problem = self._object(path)
+        if mr is None:
+            return None, problem
+        return (str(mr.get("title") or ""), str(mr.get("description") or "")), ""
+
+    def change_request_comment_bodies(self, number: int) -> tuple[tuple[str, ...], str]:
+        notes_path = f"projects/{self._project()}/merge_requests/{number}/notes?sort=asc"
+        notes, problem = self._pages(notes_path)
+        if problem:
+            return (), problem
+        bodies = tuple(
+            str(note.get("body") or "") for note in notes if note.get("system") is not True
+        )
+        return bodies, ""
+
+    def changed_paths(self, number: int) -> tuple[tuple[tuple[str, ...], int] | None, str]:
+        diffs_path = f"projects/{self._project()}/merge_requests/{number}/diffs"
+        diffs, problem = self._pages(diffs_path)
+        if problem:
+            return None, problem
+        paths: list[str] = []
+        for entry in diffs:
+            new_path = entry.get("new_path")
+            if not isinstance(new_path, str) or not new_path:
+                return None, "GitLab listed a changed file without a path"
+            paths.append(new_path)
+            old_path = entry.get("old_path")
+            renamed = bool(entry.get("renamed_file"))
+            if renamed and isinstance(old_path, str) and old_path and old_path != new_path:
+                paths.append(old_path)
+        return (tuple(paths), len(diffs)), ""
+
+    def open_change_request_numbers(self, *, base: str) -> tuple[tuple[int, ...], str]:
+        target = quote(base, safe="")
+        path = f"projects/{self._project()}/merge_requests?state=opened&target_branch={target}"
+        rows, problem = self._pages(path)
+        if problem:
+            return (), problem
+        return tuple(sorted(row["iid"] for row in rows if isinstance(row.get("iid"), int))), ""
+
+    def open_change_request_between(self, *, base: str, head: str) -> tuple[int | None, str]:
+        target, source = quote(base, safe=""), quote(head, safe="")
+        query = f"state=opened&target_branch={target}&source_branch={source}"
+        rows, problem = self._pages(f"projects/{self._project()}/merge_requests?{query}")
+        if problem:
+            return None, problem
+        iids = [
+            row["iid"]
+            for row in rows
+            if isinstance(row.get("iid"), int)
+            and row.get("source_project_id") == row.get("target_project_id")
+        ]
+        return (min(iids), "") if iids else (None, "")
+
+    def labelled_open_change_request_numbers(self, *, label: str) -> tuple[tuple[int, ...], str]:
+        wanted = quote(label, safe="")
+        path = f"projects/{self._project()}/merge_requests?state=opened&labels={wanted}"
+        rows, problem = self._pages(path)
+        if problem:
+            return (), problem
+        return tuple(sorted(row["iid"] for row in rows if isinstance(row.get("iid"), int))), ""

@@ -338,3 +338,73 @@ class ForgejoForge(ForgeAdapterInterface):
         if problem:
             return {}, [], [], problem
         return pull, statuses, reviews, ""
+
+    def change_request_text(self, number: int) -> tuple[tuple[str, str] | None, str]:
+        pull, problem = self._object(f"repos/{self._repository()}/pulls/{number}")
+        if pull is None:
+            return None, problem
+        return (str(pull.get("title") or ""), str(pull.get("body") or "")), ""
+
+    def change_request_comment_bodies(self, number: int) -> tuple[tuple[str, ...], str]:
+        # ONE request, never _pages: Forgejo's issues/{index}/comments takes no page or limit
+        # and answers every comment at once.
+        comments, problem = self._comments(number)
+        if problem:
+            return (), problem
+        return tuple(str(comment.get("body") or "") for comment in comments), ""
+
+    def changed_paths(self, number: int) -> tuple[tuple[tuple[str, ...], int] | None, str]:
+        files, problem = self._pages(f"repos/{self._repository()}/pulls/{number}/files")
+        if problem:
+            return None, problem
+        paths: list[str] = []
+        for entry in files:
+            name = entry.get("filename")
+            if not isinstance(name, str) or not name:
+                return None, "Forgejo listed a changed file without a filename"
+            paths.append(name)
+            previous = entry.get("previous_filename")
+            if isinstance(previous, str) and previous:
+                paths.append(previous)
+        return (tuple(paths), len(files)), ""
+
+    def _open_pulls(self) -> tuple[list[dict[str, Any]], str]:
+        pulls, problem = self._pages(f"repos/{self._repository()}/pulls?state=open")
+        if problem:
+            return [], problem
+        return [pull for pull in pulls if isinstance(pull.get("number"), int)], ""
+
+    def open_change_request_numbers(self, *, base: str) -> tuple[tuple[int, ...], str]:
+        pulls, problem = self._open_pulls()
+        if problem:
+            return (), problem
+        numbers = [p["number"] for p in pulls if (p.get("base") or {}).get("ref") == base]
+        return tuple(sorted(numbers)), ""
+
+    def open_change_request_between(self, *, base: str, head: str) -> tuple[int | None, str]:
+        pulls, problem = self._open_pulls()
+        if problem:
+            return None, problem
+        numbers: list[int] = []
+        for pull in pulls:
+            into = pull.get("base") or {}
+            source = pull.get("head") or {}
+            if into.get("ref") != base or source.get("ref") != head:
+                continue
+            if source.get("repo_id") == into.get("repo_id"):
+                numbers.append(pull["number"])
+        return (min(numbers), "") if numbers else (None, "")
+
+    def labelled_open_change_request_numbers(self, *, label: str) -> tuple[tuple[int, ...], str]:
+        pulls, problem = self._open_pulls()
+        if problem:
+            return (), problem
+        numbers = [
+            pull["number"]
+            for pull in pulls
+            if any(
+                isinstance(tag, dict) and tag.get("name") == label
+                for tag in pull.get("labels") or []
+            )
+        ]
+        return tuple(sorted(numbers)), ""
