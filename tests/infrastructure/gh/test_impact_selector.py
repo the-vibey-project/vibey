@@ -42,7 +42,7 @@ CONFIG = ImpactConfig(
         ".coveragerc",
         ".pre-commit-config.yaml",
         ".github/**",
-        "src/vibey/infrastructure/db/migrations/**",
+        "src/vibey/infrastructure/engine/db/migrations/**",
     ),
 )
 MAP = ImpactMap(
@@ -196,7 +196,7 @@ def test_a_source_file_only_tests_import_is_known_through_the_static_imports() -
         ".pre-commit-config.yaml",
         ".github/workflows/ci.yml",
         ".github/test-impact.toml",
-        "src/vibey/infrastructure/db/migrations/0042_x.sql",
+        "src/vibey/infrastructure/engine/db/migrations/0042_x.sql",
     ],
 )
 def test_a_file_that_can_change_what_every_test_does_selects_full(path: str) -> None:

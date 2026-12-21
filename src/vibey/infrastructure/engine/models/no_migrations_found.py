@@ -1,7 +1,7 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """Where the schema's migrations live, and the refusal to migrate from none of them.
 
-The SQL is package data: it ships in `vibey/infrastructure/db/migrations/`, beside the
+The SQL is package data: it ships in `vibey/infrastructure/engine/db/migrations/`, beside the
 code that applies it, so a source checkout, the container image and a wheel installed
 from PyPI all read the same files from the same place. It used to live at the repository
 root and be found by walking up from `bootstrap.py`. That worked from a checkout and from

@@ -71,8 +71,6 @@ vibey_gh() {
     ./venv/bin/vibey-gh "$@"
   elif PYTHONSAFEPATH=1 python3 -c "import vibey.cli.gh.services.cli" >/dev/null 2>&1; then
     PYTHONSAFEPATH=1 python3 -c "from vibey.cli.gh.services.cli import Cli; raise SystemExit(Cli.main())" "$@"
-  elif PYTHONSAFEPATH=1 python3 -c "import vibey_bootstrap.gh.cli" >/dev/null 2>&1; then
-    PYTHONSAFEPATH=1 python3 -m vibey_bootstrap.gh.cli "$@"   # pre-split layout
   else
     return 127
   fi

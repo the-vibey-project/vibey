@@ -2110,9 +2110,9 @@ def test_every_python3_the_hook_runs_ignores_the_working_directory(hook, tmp_pat
     commands = _python3_commands(
         Action.render_hook(Action.TEMPLATES / hook, GhConfig(root=tmp_path))
     )
-    # Three import probes and the three runs they guard: self-hosted, installed, and the
-    # pre-split layout. A count that drops means the parse stopped seeing them.
-    assert len(commands) == 6, commands
+    # Two import probes and the two runs they guard: self-hosted and installed. A count that
+    # drops means the parse stopped seeing them.
+    assert len(commands) == 4, commands
     for command in commands:
         match = _PYTHON3_COMMAND.match(command)
         assert match, f"python3 is not the command here: {command}"

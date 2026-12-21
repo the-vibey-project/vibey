@@ -197,7 +197,7 @@ class BootstrapSupportInterface(Protocol):
 
     @staticmethod
     def migrations_dir() -> Path:
-        """The directory the schema's migrations ship in: package data under `vibey/infrastructure/db/migrations/`, so a source checkout, the image and an installed wheel read the same files. Derived in one place, `MigrationCatalog`, because two copies of this answer would drift silently -- and one did: while it was `parents[2] / "migrations"` from this file, the wheel shipped no migrations at all."""
+        """The directory the schema's migrations ship in: package data under `vibey/infrastructure/engine/db/migrations/`, so a source checkout, the image and an installed wheel read the same files. Derived in one place, `MigrationCatalog`, because two copies of this answer would drift silently -- and one did: while it was `parents[2] / "migrations"` from this file, the wheel shipped no migrations at all."""
         ...
 
     @staticmethod

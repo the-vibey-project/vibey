@@ -15,7 +15,7 @@
 #
 # Migrations ship in the image because the worker applies them at startup,
 # so a chart install never depends on someone running SQL by hand first.
-# They are package data of `vibey` (src/vibey/infrastructure/db/migrations/),
+# They are package data of `vibey` (src/vibey/infrastructure/engine/db/migrations/),
 # so the `COPY src/vibey/` below carries them and the worker reads them
 # there, exactly as an installed wheel does. /app/migrations is a symlink to
 # that directory, kept so the path the image has always offered still lists
@@ -179,7 +179,10 @@ WORKDIR /app
 COPY --from=build /app/.venv /app/.venv
 COPY --from=build /app/src /app/src
 COPY --from=build /app/.claude-plugin /app/.claude-plugin
-RUN ln -s /app/src/vibey/infrastructure/db/migrations /app/migrations
+# The shipped marketplace's plugin folders sit at the repository root beside its manifest, so the
+# runtime image carries them as the repository does (the Image contract step checks every one).
+COPY --from=build /app/plugins /app/plugins
+RUN ln -s /app/src/vibey/infrastructure/engine/db/migrations /app/migrations
 
 # The codex executable alone, plus the license and notice it ships under.
 # Nothing it was fetched with -- curl, the tarball -- follows it here.
