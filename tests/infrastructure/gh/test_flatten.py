@@ -1789,6 +1789,10 @@ def signer(tmp_path: Path) -> Path:
     path = tmp_path / "fake-gpg.sh"
     path.write_text(
         "#!/bin/sh\n"
+        # Git writes the commit body to the signer's stdin. A signer that exits without reading it
+        # races that write: if the exit wins, git gets EPIPE and reports "gpg failed to sign the
+        # data" although the status line was there (seen on a loaded CI runner).
+        "cat >/dev/null\n"
         'echo "[GNUPG:] SIG_CREATED " >&2\n'
         'echo "-----BEGIN PGP SIGNATURE-----"\n'
         'echo ""\n'
