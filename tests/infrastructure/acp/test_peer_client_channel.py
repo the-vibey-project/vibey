@@ -14,11 +14,15 @@ import pytest
 from acp.schema import RequestPermissionRequest, SessionNotification
 
 from tests.domain.acp.acp_wire import assert_wire_exact
-from vibey.application.engine.acp.interfaces.client_channel_interface import ClientChannelInterface
-from vibey.infrastructure.engine.acp.peer_client_channel import PeerClientChannel
-from vibey.jsonrpc.runners.codec import CODEC
-from vibey.jsonrpc.runners.errors import PeerCancelled, PeerClosed, RpcError
-from vibey.jsonrpc.runners.peer import JsonRpcPeer
+from vibey.application.engine.services.interfaces.client_channel_interface import (
+    ClientChannelInterface,
+)
+from vibey.infrastructure.engine.services.peer_client_channel import PeerClientChannel
+from vibey.jsonrpc.runners.models.peer_cancelled import PeerCancelled
+from vibey.jsonrpc.runners.models.peer_closed import PeerClosed
+from vibey.jsonrpc.runners.models.rpc_error import RpcError
+from vibey.jsonrpc.runners.services.json_rpc_codec import JsonRpcCodec
+from vibey.jsonrpc.runners.services.json_rpc_peer import JsonRpcPeer
 
 TOOL_CALL = {"toolCallId": "t1-1", "title": "Answer a gate", "kind": "other", "status": "pending"}
 OPTIONS = [
@@ -71,7 +75,7 @@ def test_the_channel_satisfies_the_application_port() -> None:
 def test_attach_is_declared_by_the_channels_own_interface() -> None:
     """SP-ACP Task 3 review B-9: `attach`, which the CLI calls, is declared beside the class
     by an interface that extends the application port, not only on the concrete class."""
-    from vibey.infrastructure.engine.acp.interfaces.peer_client_channel_interface import (
+    from vibey.infrastructure.engine.services.interfaces.peer_client_channel_interface import (
         PeerClientChannelInterface,
     )
 
@@ -147,7 +151,9 @@ async def test_cancel_permissions_resolves_only_that_sessions_requests_over_a_re
     async def ignore(method: str, params: Mapping[str, Any]) -> Any:
         return {}
 
-    peer = JsonRpcPeer(reader, write, on_request=ignore, on_notification=ignore, codec=CODEC)
+    peer = JsonRpcPeer(
+        reader, write, on_request=ignore, on_notification=ignore, codec=JsonRpcCodec.codec()
+    )
     serving = asyncio.create_task(peer.run())
     channel = _attached(peer)  # type: ignore[arg-type]
     ours = asyncio.create_task(channel.request_permission("s", TOOL_CALL, OPTIONS, timeout=30))

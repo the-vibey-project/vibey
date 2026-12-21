@@ -24,11 +24,7 @@ from pathlib import Path
 
 os.environ.setdefault("USE_MOCK_BOOTSTRAP", "true")
 
-from vibey.infrastructure.bootstrap.bootstrap import (
-    bootstrap_initialized,
-    ensure_bootstrap,
-    load_local_settings,
-)
+from vibey.infrastructure.bootstrap.services.bootstrap_bootstrap import BootstrapBootstrap
 
 
 def main() -> None:
@@ -55,11 +51,11 @@ def main() -> None:
         os.environ.pop("EXAMPLE_FEATURE_FLAG", None)
         os.environ.pop("_COMMENT_FOO", None)
 
-        loaded = load_local_settings(path)
+        loaded = BootstrapBootstrap.load_local_settings(path)
 
     # ── 2. Bootstrap with mock mode — no Azure connections ─────────────
-    ensure_bootstrap()
-    ensure_bootstrap()  # idempotent
+    BootstrapBootstrap.ensure_bootstrap()
+    BootstrapBootstrap.ensure_bootstrap()  # idempotent
 
     # ── Verified summary ───────────────────────────────────────────────
     print()
@@ -69,8 +65,10 @@ def main() -> None:
     print(f"  EXAMPLE_FEATURE_FLAG         : {os.environ.get('EXAMPLE_FEATURE_FLAG')!r}")
     print(f"  EXAMPLE_PRESERVED (real wins): {os.environ.get('EXAMPLE_PRESERVED')!r}")
     print(f"  _COMMENT_FOO skipped         : {'_COMMENT_FOO' not in os.environ}")
-    print(f"  bootstrap_initialized()      : {bootstrap_initialized()}")
-    print(f"  load missing file (silent)   : {load_local_settings('/tmp/nonexistent.json')}")
+    print(f"  bootstrap_initialized()      : {BootstrapBootstrap.bootstrap_initialized()}")
+    print(
+        f"  load missing file (silent)   : {BootstrapBootstrap.load_local_settings('/tmp/nonexistent.json')}"
+    )
 
 
 if __name__ == "__main__":

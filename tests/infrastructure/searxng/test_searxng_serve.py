@@ -13,13 +13,15 @@ from pathlib import Path
 
 import pytest
 
-from vibey.domain.engine.searxng import SEARXNG_IMAGE, SearxngPlan
-from vibey.infrastructure.engine.searxng.container_runtime import ContainerRuntime, RuntimeOutcome
-from vibey.infrastructure.engine.searxng.interfaces.searxng_serve_interface import (
+from vibey.domain.engine.services.searxng import Searxng
+from vibey.domain.engine.services.searxng_plan import SearxngPlan
+from vibey.infrastructure.engine.models.runtime_outcome import RuntimeOutcome
+from vibey.infrastructure.engine.services.container_runtime import ContainerRuntime
+from vibey.infrastructure.engine.services.interfaces.searxng_serve_interface import (
     SearxngServeInterface,
 )
-from vibey.infrastructure.engine.searxng.searxng_files import SearxngFiles
-from vibey.infrastructure.engine.searxng.searxng_serve import EXIT_CONFIG, SearxngServe
+from vibey.infrastructure.engine.services.searxng_files import SearxngFiles
+from vibey.infrastructure.engine.services.searxng_serve import SearxngServe
 
 LABEL = "dev.vibey.searxng"
 _REAL_LOOKUP = ContainerRuntime.__dict__["_lookup"]
@@ -98,7 +100,7 @@ class World:
 
     def install(self, runtime: str | None = None) -> None:
         self.files.ensure(
-            image=SEARXNG_IMAGE,
+            image=Searxng.SEARXNG_IMAGE,
             port=28180,
             label=LABEL,
             runtime=runtime or str(self.runtime_path),
@@ -143,7 +145,7 @@ def test_serve_execs_the_one_command_line_with_a_minimal_environment(tmp_path: P
 
     ((path, argv, env),) = world.execs
     assert path == str(world.runtime_path) == argv[0]
-    assert argv[1:3] == ["run", "--rm"] and argv[-1] == SEARXNG_IMAGE
+    assert argv[1:3] == ["run", "--rm"] and argv[-1] == Searxng.SEARXNG_IMAGE
     assert "--pull=never" in argv and "127.0.0.1:28180:8080" in argv
     assert "vibey-searxng-501" in argv and "vibey.searxng.owner=501" in argv
     assert f"{world.files.settings_path}:/etc/searxng/settings.yml:ro" in argv
@@ -157,7 +159,7 @@ def test_serve_execs_the_one_command_line_with_a_minimal_environment(tmp_path: P
 
 def test_nothing_installed_is_a_configuration_refusal(tmp_path: Path) -> None:
     world = World(tmp_path)
-    assert world.serve() == EXIT_CONFIG
+    assert world.serve() == SearxngServe.EXIT_CONFIG
     assert world.execs == [] and "vibey searxng install" in world.said[0]
 
 
@@ -165,7 +167,7 @@ def test_a_searxng_stopped_for_good_never_runs(tmp_path: Path) -> None:
     world = World(tmp_path)
     world.install()
     world.files.disable()
-    assert world.serve() == EXIT_CONFIG
+    assert world.serve() == SearxngServe.EXIT_CONFIG
     assert world.execs == [] and world.runtime.calls == [] and "for good" in world.said[0]
 
 
@@ -174,7 +176,7 @@ def test_a_missing_image_is_a_refusal_and_never_a_download(tmp_path: Path) -> No
     world.install()
     world.runtime.present = False
 
-    assert world.serve() == EXIT_CONFIG
+    assert world.serve() == SearxngServe.EXIT_CONFIG
     assert world.execs == [] and "pull" not in world.runtime.calls
     assert "never downloads" in world.said[0]
 
@@ -194,7 +196,7 @@ def test_a_record_vibey_would_not_write_runs_nothing(
     world = World(tmp_path)
     world.install()
     world.edit_record(**changes)
-    assert world.serve() == EXIT_CONFIG
+    assert world.serve() == SearxngServe.EXIT_CONFIG
     assert world.execs == [] and world.runtime.calls == []
 
 
@@ -202,7 +204,7 @@ def test_a_record_naming_another_label_runs_nothing(tmp_path: Path) -> None:
     world = World(tmp_path)
     world.install()
     world.edit_record(label="dev.vibey.hub")
-    assert world.serve() == EXIT_CONFIG
+    assert world.serve() == SearxngServe.EXIT_CONFIG
     assert world.execs == [] and world.runtime.calls == [] and "label" in world.said[0]
 
 
@@ -210,7 +212,7 @@ def test_a_recorded_runtime_that_fails_its_vetting_runs_nothing(tmp_path: Path) 
     world = World(tmp_path)
     world.install()
     world.runtime_path.chmod(0o777)  # writable by anyone now
-    assert world.serve() == EXIT_CONFIG
+    assert world.serve() == SearxngServe.EXIT_CONFIG
     assert world.execs == [] and world.runtime.calls == []
     assert "writable by anyone" in world.said[0]
 
@@ -232,14 +234,14 @@ def test_a_settings_file_swapped_for_a_link_runs_nothing(tmp_path: Path) -> None
     world.install()
     world.files.settings_path.unlink()
     world.files.settings_path.symlink_to(tmp_path / "anything")
-    assert world.serve() == EXIT_CONFIG and world.execs == []
+    assert world.serve() == SearxngServe.EXIT_CONFIG and world.execs == []
 
 
 def test_a_runtime_that_is_gone_runs_nothing(tmp_path: Path) -> None:
     world = World(tmp_path)
     world.install()
     world.runtime_path.unlink()
-    assert world.serve() == EXIT_CONFIG and world.execs == []
+    assert world.serve() == SearxngServe.EXIT_CONFIG and world.execs == []
     assert "is not there" in world.said[0]
 
 
@@ -255,14 +257,14 @@ def test_a_container_vibey_did_not_start_is_a_refusal(tmp_path: Path) -> None:
     world = World(tmp_path)
     world.install()
     world.runtime.removed = RuntimeOutcome(ok=False, detail="... that vibey did not start ...")
-    assert world.serve() == EXIT_CONFIG and world.execs == []
+    assert world.serve() == SearxngServe.EXIT_CONFIG and world.execs == []
 
 
 def test_serve_as_root_refuses_without_a_traceback(tmp_path: Path) -> None:
     world = World(tmp_path)
     world.install()
     world.uid = 0
-    assert world.serve() == EXIT_CONFIG
+    assert world.serve() == SearxngServe.EXIT_CONFIG
     assert world.execs == [] and "never root" in world.said[-1]
 
 
@@ -271,7 +273,7 @@ def test_a_refusal_goes_to_standard_error(
 ) -> None:
     world = World(tmp_path)
     serve = SearxngServe(SearxngFiles(tmp_path / "none"), world.runtime, label=lambda: LABEL)
-    assert serve.run() == EXIT_CONFIG
+    assert serve.run() == SearxngServe.EXIT_CONFIG
     assert "vibey searxng install" in capsys.readouterr().err
 
 
@@ -280,7 +282,7 @@ def test_a_record_of_an_earlier_pin_is_refused_with_the_update_path(tmp_path: Pa
     world = World(tmp_path)
     world.install()
     world.edit_record(image="docker.io/searxng/searxng@sha256:" + "ab" * 32)
-    assert world.serve() == EXIT_CONFIG
+    assert world.serve() == SearxngServe.EXIT_CONFIG
     assert world.execs == [] and world.runtime.calls == []
     assert "earlier pinned image (abababababab)" in world.said[0]
     assert "vibey searxng install" in world.said[0]
@@ -294,7 +296,7 @@ def test_a_unit_left_from_an_earlier_label_prefix_runs_nothing(tmp_path: Path) -
     world = World(tmp_path)
     world.install()
     world.unit = "old.prefix.searxng"
-    assert world.serve() == EXIT_CONFIG
+    assert world.serve() == SearxngServe.EXIT_CONFIG
     assert world.execs == [] and world.runtime.calls == []
     assert world.said == [
         "vibey searxng serve: this unit is old.prefix.searxng, but your [supervisor] "
@@ -321,7 +323,7 @@ def test_a_docker_context_moved_off_this_computer_since_install_runs_nothing(
     world = World(tmp_path)
     world.install()
     world.runtime.where = where
-    assert world.serve() == EXIT_CONFIG
+    assert world.serve() == SearxngServe.EXIT_CONFIG
     assert world.execs == [] and world.runtime.calls == ["context"]
     assert "not this computer's own daemon" in world.said[0]
 
@@ -352,6 +354,6 @@ def test_the_unload_hint_quotes_the_units_label(tmp_path: Path) -> None:
     world = World(tmp_path)
     world.install()
     world.unit = "old prefix;touch x.searxng"
-    assert world.serve() == EXIT_CONFIG
+    assert world.serve() == SearxngServe.EXIT_CONFIG
     assert "`launchctl bootout gui/$(id -u)/'old prefix;touch x.searxng'`" in world.said[0]
     assert "`systemctl --user disable --now 'old prefix;touch x.searxng'`" in world.said[0]

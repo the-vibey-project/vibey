@@ -5,15 +5,11 @@ import base64
 
 import pytest
 
-from vibey.application.engine.interfaces.state_sync import StateCipher
-from vibey.domain.engine.state_sync import SnapshotUnreadable
-from vibey.infrastructure.engine.state.aes_gcm_cipher import (
-    KEY_BYTES,
-    MAGIC,
-    NONCE_BYTES,
-    AesGcmStateCipher,
-    StateKey,
-)
+from vibey.application.engine.services.interfaces.state_cipher_interface import StateCipherInterface
+from vibey.domain.engine.models.snapshot_unreadable import SnapshotUnreadable
+from vibey.infrastructure.engine.models.aes_gcm_cipher import AesGcmCipher
+from vibey.infrastructure.engine.services.aes_gcm_state_cipher import AesGcmStateCipher
+from vibey.infrastructure.engine.services.state_key import StateKey
 
 DOCUMENT = b'{"schema": 1, "tables": {"project": []}}' * 20
 
@@ -23,13 +19,13 @@ def cipher() -> AesGcmStateCipher:
 
 
 def test_the_cipher_satisfies_its_interface() -> None:
-    assert isinstance(cipher(), StateCipher)
+    assert isinstance(cipher(), StateCipherInterface)
 
 
 def test_a_sealed_document_opens_back_to_itself() -> None:
     sealer = cipher()
     sealed = sealer.seal(DOCUMENT)
-    assert sealed.startswith(MAGIC)
+    assert sealed.startswith(AesGcmCipher.MAGIC)
     assert DOCUMENT not in sealed
     assert sealer.open(sealed) == DOCUMENT
 
@@ -39,8 +35,8 @@ def test_two_seals_of_the_same_document_differ_but_open_the_same() -> None:
     first, second = sealer.seal(DOCUMENT), sealer.seal(DOCUMENT)
     assert first != second
     assert (
-        first[len(MAGIC) : len(MAGIC) + NONCE_BYTES]
-        != second[len(MAGIC) : len(MAGIC) + NONCE_BYTES]
+        first[len(AesGcmCipher.MAGIC) : len(AesGcmCipher.MAGIC) + AesGcmCipher.NONCE_BYTES]
+        != second[len(AesGcmCipher.MAGIC) : len(AesGcmCipher.MAGIC) + AesGcmCipher.NONCE_BYTES]
     )
     assert sealer.open(first) == sealer.open(second) == DOCUMENT
 
@@ -51,7 +47,9 @@ def test_a_snapshot_sealed_under_another_key_does_not_open() -> None:
         cipher().open(sealed)
 
 
-@pytest.mark.parametrize("position", [len(MAGIC), len(MAGIC) + NONCE_BYTES, -1])
+@pytest.mark.parametrize(
+    "position", [len(AesGcmCipher.MAGIC), len(AesGcmCipher.MAGIC) + AesGcmCipher.NONCE_BYTES, -1]
+)
 def test_one_flipped_bit_does_not_open(position: int) -> None:
     sealer = cipher()
     sealed = bytearray(sealer.seal(DOCUMENT))
@@ -66,8 +64,8 @@ def test_one_flipped_bit_does_not_open(position: int) -> None:
         b"",
         b"not a vibey state at all, just bytes",
         b"VBYSTAT2" + bytes(64),
-        MAGIC,
-        MAGIC + bytes(NONCE_BYTES),
+        AesGcmCipher.MAGIC,
+        AesGcmCipher.MAGIC + bytes(AesGcmCipher.NONCE_BYTES),
     ],
 )
 def test_bytes_that_are_not_a_sealed_state_are_unreadable(sealed: bytes) -> None:
@@ -75,22 +73,22 @@ def test_bytes_that_are_not_a_sealed_state_are_unreadable(sealed: bytes) -> None
         cipher().open(sealed)
 
 
-@pytest.mark.parametrize("length", [0, 16, KEY_BYTES - 1, KEY_BYTES + 1])
+@pytest.mark.parametrize("length", [0, 16, AesGcmCipher.KEY_BYTES - 1, AesGcmCipher.KEY_BYTES + 1])
 def test_the_cipher_takes_a_32_byte_key_only(length: int) -> None:
-    with pytest.raises(ValueError, match=f"must be {KEY_BYTES} bytes"):
+    with pytest.raises(ValueError, match=f"must be {AesGcmCipher.KEY_BYTES} bytes"):
         AesGcmStateCipher(bytes(length))
 
 
 def test_a_new_key_is_unpadded_base64url_of_32_random_bytes() -> None:
     text = StateKey.new()
     assert "=" not in text and "+" not in text and "/" not in text
-    assert len(StateKey.parse(text)) == KEY_BYTES
+    assert len(StateKey.parse(text)) == AesGcmCipher.KEY_BYTES
     assert StateKey.parse(f"  {text}\n") == StateKey.parse(text)
     assert StateKey.new() != text
 
 
 def test_a_padded_key_parses_too() -> None:
-    raw = bytes(range(KEY_BYTES))
+    raw = bytes(range(AesGcmCipher.KEY_BYTES))
     assert StateKey.parse(base64.urlsafe_b64encode(raw).decode()) == raw
 
 
@@ -101,7 +99,7 @@ def test_a_padded_key_parses_too() -> None:
         "abcde",  # not base64 at all: one character past a whole group
         "ключ",  # not ASCII
         base64.urlsafe_b64encode(bytes(16)).decode(),  # base64, but 16 bytes
-        base64.urlsafe_b64encode(bytes(KEY_BYTES + 1)).decode(),
+        base64.urlsafe_b64encode(bytes(AesGcmCipher.KEY_BYTES + 1)).decode(),
     ],
 )
 def test_a_key_that_is_not_32_bytes_of_base64url_is_refused(text: str) -> None:

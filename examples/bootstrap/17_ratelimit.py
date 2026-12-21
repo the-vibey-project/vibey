@@ -24,17 +24,13 @@ import time
 os.environ.setdefault("USE_MOCK_BOOTSTRAP", "true")
 os.environ.setdefault("AZURE_BOOTSTRAP_ALLOW_RESET", "1")
 
-from vibey.infrastructure.bootstrap.counters import _reset_counters, counter_snapshot
-from vibey.infrastructure.bootstrap.ratelimit import (
-    TokenBucket,
-    admin_bucket,
-    fastapi_rate_limit,
-    webhook_bucket,
-)
+from vibey.infrastructure.bootstrap.services.counters import Counters
+from vibey.infrastructure.bootstrap.services.ratelimit import Ratelimit
+from vibey.infrastructure.bootstrap.services.token_bucket import TokenBucket
 
 
 def main() -> None:
-    _reset_counters()
+    Counters._reset_counters()
 
     # ── 1. Sequential drain + refill ────────────────────────────────────
     bucket = TokenBucket(budget=5, refill_per_second=10, name="example")
@@ -74,7 +70,9 @@ def main() -> None:
         app = FastAPI()
         ratelimit_bucket = TokenBucket(budget=2, refill_per_second=0, name="api")
 
-        @app.get("/api/ping", dependencies=[Depends(fastapi_rate_limit(ratelimit_bucket))])
+        @app.get(
+            "/api/ping", dependencies=[Depends(Ratelimit.fastapi_rate_limit(ratelimit_bucket))]
+        )
         def ping() -> dict:
             return {"ok": True}
 
@@ -83,12 +81,12 @@ def main() -> None:
         print(f"\n4 sequential FastAPI calls (budget=2): {codes}")
 
     # ── 4. Webhook / admin presets ─────────────────────────────────────
-    wb = webhook_bucket()
-    ab = admin_bucket()
+    wb = Ratelimit.webhook_bucket()
+    ab = Ratelimit.admin_bucket()
     print(f"\nwebhook_bucket: budget={wb.budget}, refill_per_second=(see source) — 240 / 4")
     print(f"admin_bucket:   budget={ab.budget}, refill_per_second=(see source) — 30 / 0.5")
 
-    counters = counter_snapshot()
+    counters = Counters.counter_snapshot()
 
     # ── Verified summary ──────────────────────────────────────────────
     print()

@@ -12,14 +12,9 @@ from unittest.mock import patch
 import pytest
 
 from tests.application.claudeloop.fakes import FakeClock
-from vibey.infrastructure.claudeloop.rundir import RunDirectory, runs_root_for
-from vibey.infrastructure.claudeloop.snapshot import (
-    RunSnapshotBuilder,
-    _load_savepoints,
-    _safe_json,
-    locate_claude_transcript,
-    sanitize_cwd_for_project_dir,
-)
+from vibey.infrastructure.claudeloop.services.run_directory import RunDirectory
+from vibey.infrastructure.claudeloop.services.run_snapshot_builder import RunSnapshotBuilder
+from vibey.infrastructure.claudeloop.services.rundir import Rundir
 
 
 class RecordingBus:
@@ -31,7 +26,7 @@ class RecordingBus:
 
 
 def _builder(tmp_path: Path) -> tuple[RunSnapshotBuilder, RunDirectory, RecordingBus]:
-    run_dir = RunDirectory.create(runs_root_for(tmp_path), cwd=tmp_path)
+    run_dir = RunDirectory.create(Rundir.runs_root_for(tmp_path), cwd=tmp_path)
     bus = RecordingBus()
     clock = FakeClock(start=datetime(2026, 8, 12, 16, 0, tzinfo=UTC))
     builder = RunSnapshotBuilder(run_dir, state_bus=bus, home=tmp_path / "home", clock=clock)
@@ -39,7 +34,7 @@ def _builder(tmp_path: Path) -> tuple[RunSnapshotBuilder, RunDirectory, Recordin
 
 
 def test_sanitize_cwd() -> None:
-    assert sanitize_cwd_for_project_dir("/Users/a/git/x") == "-Users-a-git-x"
+    assert RunSnapshotBuilder.sanitize_cwd_for_project_dir("/Users/a/git/x") == "-Users-a-git-x"
 
 
 def test_builder_writes_latest_and_immutable(tmp_path: Path) -> None:
@@ -84,13 +79,13 @@ def test_bundle_and_missing_transcript(tmp_path: Path) -> None:
 def test_transcript_present_copied(tmp_path: Path) -> None:
     home = tmp_path / "home"
     cwd = str(tmp_path / "proj")
-    slug = sanitize_cwd_for_project_dir(cwd)
+    slug = RunSnapshotBuilder.sanitize_cwd_for_project_dir(cwd)
     project = home / ".claude" / "projects" / slug
     project.mkdir(parents=True)
     transcript = project / "abc123.jsonl"
     transcript.write_text('{"type":"user"}\n', encoding="utf-8")
 
-    run_dir = RunDirectory.create(runs_root_for(tmp_path), cwd=tmp_path)
+    run_dir = RunDirectory.create(Rundir.runs_root_for(tmp_path), cwd=tmp_path)
     bus = RecordingBus()
     builder = RunSnapshotBuilder(run_dir, state_bus=bus, home=home)
     ref = builder.emit(
@@ -106,9 +101,11 @@ def test_transcript_present_copied(tmp_path: Path) -> None:
 
 
 def test_locate_claude_transcript_helpers(tmp_path: Path) -> None:
-    assert locate_claude_transcript(session_id=None, cwd="/x")["found"] is False
-    assert locate_claude_transcript(session_id="s", cwd=None)["found"] is False
-    missing = locate_claude_transcript(session_id="s", cwd="/nope", home=tmp_path)
+    assert RunSnapshotBuilder.locate_claude_transcript(session_id=None, cwd="/x")["found"] is False
+    assert RunSnapshotBuilder.locate_claude_transcript(session_id="s", cwd=None)["found"] is False
+    missing = RunSnapshotBuilder.locate_claude_transcript(
+        session_id="s", cwd="/nope", home=tmp_path
+    )
     assert missing["found"] is False
 
 
@@ -119,14 +116,14 @@ def test_locate_transcript_fallback_glob(tmp_path: Path) -> None:
     """When the exact file doesn't exist, fall back to glob matching."""
     home = tmp_path / "home"
     cwd = str(tmp_path / "proj")
-    slug = sanitize_cwd_for_project_dir(cwd)
+    slug = RunSnapshotBuilder.sanitize_cwd_for_project_dir(cwd)
     project = home / ".claude" / "projects" / slug
     project.mkdir(parents=True)
     # Create a file whose stem contains the session_id but doesn't match exactly
     transcript = project / "prefix-abc123-suffix.jsonl"
     transcript.write_text('{"x":1}\n', encoding="utf-8")
 
-    result = locate_claude_transcript(session_id="abc123", cwd=cwd, home=home)
+    result = RunSnapshotBuilder.locate_claude_transcript(session_id="abc123", cwd=cwd, home=home)
     assert result["found"] is True
     assert "abc123" in result["transcript_path"]
 
@@ -135,13 +132,13 @@ def test_locate_transcript_no_match(tmp_path: Path) -> None:
     """Project dir exists but no matching transcript."""
     home = tmp_path / "home"
     cwd = str(tmp_path / "proj")
-    slug = sanitize_cwd_for_project_dir(cwd)
+    slug = RunSnapshotBuilder.sanitize_cwd_for_project_dir(cwd)
     project = home / ".claude" / "projects" / slug
     project.mkdir(parents=True)
     # Create an unrelated file
     (project / "other.jsonl").write_text("{}\n", encoding="utf-8")
 
-    result = locate_claude_transcript(session_id="abc123", cwd=cwd, home=home)
+    result = RunSnapshotBuilder.locate_claude_transcript(session_id="abc123", cwd=cwd, home=home)
     assert result["found"] is False
     assert result["reason"] == "transcript_missing"
 
@@ -156,7 +153,7 @@ def test_clock_type_error(tmp_path: Path) -> None:
         def now(self) -> str:
             return "not-a-datetime"
 
-    run_dir = RunDirectory.create(runs_root_for(tmp_path), cwd=tmp_path)
+    run_dir = RunDirectory.create(Rundir.runs_root_for(tmp_path), cwd=tmp_path)
     bus = RecordingBus()
     builder = RunSnapshotBuilder(run_dir, state_bus=bus, home=tmp_path / "home", clock=BadClock())
     with pytest.raises(TypeError, match="clock.now\\(\\) must return datetime"):
@@ -168,7 +165,7 @@ def test_clock_type_error(tmp_path: Path) -> None:
 
 def test_read_latest_digest_corrupt_json(tmp_path: Path) -> None:
     """Corrupt JSON in latest.json returns None for digest."""
-    run_dir = RunDirectory.create(runs_root_for(tmp_path), cwd=tmp_path)
+    run_dir = RunDirectory.create(Rundir.runs_root_for(tmp_path), cwd=tmp_path)
     bus = RecordingBus()
     clock = FakeClock(start=datetime(2026, 8, 12, 16, 0, tzinfo=UTC))
     snapshots = run_dir.snapshots_root
@@ -182,7 +179,7 @@ def test_read_latest_digest_corrupt_json(tmp_path: Path) -> None:
 
 def test_read_latest_digest_non_dict(tmp_path: Path) -> None:
     """latest.json containing a list (not dict) returns None digest."""
-    run_dir = RunDirectory.create(runs_root_for(tmp_path), cwd=tmp_path)
+    run_dir = RunDirectory.create(Rundir.runs_root_for(tmp_path), cwd=tmp_path)
     bus = RecordingBus()
     clock = FakeClock(start=datetime(2026, 8, 12, 16, 0, tzinfo=UTC))
     snapshots = run_dir.snapshots_root
@@ -200,13 +197,13 @@ def test_copy_transcript_oserror(tmp_path: Path) -> None:
     """When shutil.copy2 fails, _copy_claude_transcript returns None."""
     home = tmp_path / "home"
     cwd = str(tmp_path / "proj")
-    slug = sanitize_cwd_for_project_dir(cwd)
+    slug = RunSnapshotBuilder.sanitize_cwd_for_project_dir(cwd)
     project = home / ".claude" / "projects" / slug
     project.mkdir(parents=True)
     transcript = project / "sess1.jsonl"
     transcript.write_text("{}\n", encoding="utf-8")
 
-    run_dir = RunDirectory.create(runs_root_for(tmp_path), cwd=tmp_path)
+    run_dir = RunDirectory.create(Rundir.runs_root_for(tmp_path), cwd=tmp_path)
     bus = RecordingBus()
     clock = FakeClock(start=datetime(2026, 8, 12, 16, 0, tzinfo=UTC))
     builder = RunSnapshotBuilder(run_dir, state_bus=bus, home=home, clock=clock)
@@ -223,7 +220,7 @@ def test_copy_transcript_oserror(tmp_path: Path) -> None:
 
 def test_bundle_copies_attachments_and_memories(tmp_path: Path) -> None:
     """Bundle copies attachments, memories, artifacts directories."""
-    run_dir = RunDirectory.create(runs_root_for(tmp_path), cwd=tmp_path)
+    run_dir = RunDirectory.create(Rundir.runs_root_for(tmp_path), cwd=tmp_path)
     bus = RecordingBus()
     clock = FakeClock(start=datetime(2026, 8, 12, 16, 0, tzinfo=UTC))
     builder = RunSnapshotBuilder(run_dir, state_bus=bus, home=tmp_path / "home", clock=clock)
@@ -255,7 +252,7 @@ def test_bundle_copies_attachments_and_memories(tmp_path: Path) -> None:
 
 def test_bundle_with_dest_exists(tmp_path: Path) -> None:
     """Bundle replaces existing destination dirs (lines 297-298, 304-305)."""
-    run_dir = RunDirectory.create(runs_root_for(tmp_path), cwd=tmp_path)
+    run_dir = RunDirectory.create(Rundir.runs_root_for(tmp_path), cwd=tmp_path)
     bus = RecordingBus()
     clock = FakeClock(start=datetime(2026, 8, 12, 16, 0, tzinfo=UTC))
     builder = RunSnapshotBuilder(run_dir, state_bus=bus, home=tmp_path / "home", clock=clock)
@@ -282,13 +279,13 @@ def test_bundle_copies_transcript_via_copied_path(tmp_path: Path) -> None:
     """Bundle copies transcript when claude_session has transcript_copied."""
     home = tmp_path / "home"
     cwd = str(tmp_path / "proj")
-    slug = sanitize_cwd_for_project_dir(cwd)
+    slug = RunSnapshotBuilder.sanitize_cwd_for_project_dir(cwd)
     project = home / ".claude" / "projects" / slug
     project.mkdir(parents=True)
     transcript = project / "sess2.jsonl"
     transcript.write_text('{"turn":1}\n', encoding="utf-8")
 
-    run_dir = RunDirectory.create(runs_root_for(tmp_path), cwd=tmp_path)
+    run_dir = RunDirectory.create(Rundir.runs_root_for(tmp_path), cwd=tmp_path)
     bus = RecordingBus()
     clock = FakeClock(start=datetime(2026, 8, 12, 16, 0, tzinfo=UTC))
     builder = RunSnapshotBuilder(run_dir, state_bus=bus, home=home, clock=clock)
@@ -306,7 +303,7 @@ def test_bundle_copies_transcript_via_copied_path(tmp_path: Path) -> None:
 
 def test_bundle_copies_transcript_via_src_path(tmp_path: Path) -> None:
     """Bundle copies transcript from src_path when transcript_copied is absent (line 316-319)."""
-    run_dir = RunDirectory.create(runs_root_for(tmp_path), cwd=tmp_path)
+    run_dir = RunDirectory.create(Rundir.runs_root_for(tmp_path), cwd=tmp_path)
     bus = RecordingBus()
     clock = FakeClock(start=datetime(2026, 8, 12, 16, 0, tzinfo=UTC))
     builder = RunSnapshotBuilder(run_dir, state_bus=bus, home=tmp_path / "home", clock=clock)
@@ -337,7 +334,7 @@ def test_bundle_copies_transcript_via_src_path(tmp_path: Path) -> None:
 
 def test_bundle_oserror_returns_none(tmp_path: Path) -> None:
     """OSError during bundle creation returns None (line 320-321)."""
-    run_dir = RunDirectory.create(runs_root_for(tmp_path), cwd=tmp_path)
+    run_dir = RunDirectory.create(Rundir.runs_root_for(tmp_path), cwd=tmp_path)
     bus = RecordingBus()
     clock = FakeClock(start=datetime(2026, 8, 12, 16, 0, tzinfo=UTC))
     builder = RunSnapshotBuilder(run_dir, state_bus=bus, home=tmp_path / "home", clock=clock)
@@ -349,7 +346,8 @@ def test_bundle_oserror_returns_none(tmp_path: Path) -> None:
 
     # Better approach: patch shutil.copytree to fail only when writing bundle
     with patch(
-        "vibey.infrastructure.claudeloop.snapshot.shutil.copytree", side_effect=OSError("fail")
+        "vibey.infrastructure.claudeloop.services.run_snapshot_builder.shutil.copytree",
+        side_effect=OSError("fail"),
     ):
         # Create an attachments dir so copytree is attempted
         att = run_dir.resources_root / "attachments"
@@ -366,17 +364,17 @@ def test_bundle_oserror_returns_none(tmp_path: Path) -> None:
 def test_safe_json_success(tmp_path: Path) -> None:
     path = tmp_path / "data.json"
     path.write_text('{"items": [1]}', encoding="utf-8")
-    assert _safe_json(path) == {"items": [1]}
+    assert RunSnapshotBuilder._safe_json(path) == {"items": [1]}
 
 
 def test_safe_json_missing_file(tmp_path: Path) -> None:
-    assert _safe_json(tmp_path / "nope.json") == {"items": []}
+    assert RunSnapshotBuilder._safe_json(tmp_path / "nope.json") == {"items": []}
 
 
 def test_safe_json_corrupt(tmp_path: Path) -> None:
     path = tmp_path / "bad.json"
     path.write_text("not json{", encoding="utf-8")
-    result = _safe_json(path)
+    result = RunSnapshotBuilder._safe_json(path)
     assert result == {"items": [], "error": "unreadable"}
 
 
@@ -384,14 +382,14 @@ def test_safe_json_corrupt(tmp_path: Path) -> None:
 
 
 def test_load_savepoints_missing(tmp_path: Path) -> None:
-    assert _load_savepoints(tmp_path / "nope.jsonl") == []
+    assert RunSnapshotBuilder._load_savepoints(tmp_path / "nope.jsonl") == []
 
 
 def test_load_savepoints_valid(tmp_path: Path) -> None:
     path = tmp_path / "sp.jsonl"
     lines = [json.dumps({"id": i}) for i in range(3)]
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    result = _load_savepoints(path)
+    result = RunSnapshotBuilder._load_savepoints(path)
     assert len(result) == 3
 
 
@@ -399,7 +397,7 @@ def test_load_savepoints_with_blank_lines(tmp_path: Path) -> None:
     """Blank lines are skipped (line 342)."""
     path = tmp_path / "sp.jsonl"
     path.write_text('{"a":1}\n\n{"b":2}\n', encoding="utf-8")
-    result = _load_savepoints(path)
+    result = RunSnapshotBuilder._load_savepoints(path)
     assert len(result) == 2
 
 
@@ -407,7 +405,7 @@ def test_load_savepoints_truncates_to_20(tmp_path: Path) -> None:
     path = tmp_path / "sp.jsonl"
     lines = [json.dumps({"id": i}) for i in range(30)]
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    result = _load_savepoints(path)
+    result = RunSnapshotBuilder._load_savepoints(path)
     assert len(result) == 20
     assert result[0]["id"] == 10  # last 20
 
@@ -416,14 +414,14 @@ def test_load_savepoints_partial_corrupt(tmp_path: Path) -> None:
     """JSONDecodeError mid-stream returns rows parsed so far (line 345)."""
     path = tmp_path / "sp.jsonl"
     path.write_text('{"ok":1}\nnot-json\n', encoding="utf-8")
-    result = _load_savepoints(path)
+    result = RunSnapshotBuilder._load_savepoints(path)
     assert len(result) == 1
     assert result[0]["ok"] == 1
 
 
 def test_read_latest_digest_valid_dict(tmp_path: Path) -> None:
     """_read_latest_digest returns digest when latest.json is a valid dict (line 172)."""
-    run_dir = RunDirectory.create(runs_root_for(tmp_path), cwd=tmp_path)
+    run_dir = RunDirectory.create(Rundir.runs_root_for(tmp_path), cwd=tmp_path)
     bus = RecordingBus()
     clock = FakeClock(start=datetime(2026, 8, 12, 16, 0, tzinfo=UTC))
     snapshots = run_dir.snapshots_root
@@ -436,7 +434,7 @@ def test_read_latest_digest_valid_dict(tmp_path: Path) -> None:
 
 def test_bundle_rmtree_existing_dirs(tmp_path: Path) -> None:
     """Two bundles at the same timestamp force rmtree on existing dirs (lines 298, 305)."""
-    run_dir = RunDirectory.create(runs_root_for(tmp_path), cwd=tmp_path)
+    run_dir = RunDirectory.create(Rundir.runs_root_for(tmp_path), cwd=tmp_path)
     bus = RecordingBus()
     clock = FakeClock(start=datetime(2026, 8, 12, 16, 0, tzinfo=UTC))
     builder = RunSnapshotBuilder(run_dir, state_bus=bus, home=tmp_path / "home", clock=clock)
@@ -459,7 +457,7 @@ def test_bundle_rmtree_existing_dirs(tmp_path: Path) -> None:
 
 def test_bundle_no_attachments_dir(tmp_path: Path) -> None:
     """Bundle with no attachments dir skips copytree (branch 295->293)."""
-    run_dir = RunDirectory.create(runs_root_for(tmp_path), cwd=tmp_path)
+    run_dir = RunDirectory.create(Rundir.runs_root_for(tmp_path), cwd=tmp_path)
     bus = RecordingBus()
     clock = FakeClock(start=datetime(2026, 8, 12, 16, 0, tzinfo=UTC))
     builder = RunSnapshotBuilder(run_dir, state_bus=bus, home=tmp_path / "home", clock=clock)
@@ -488,7 +486,7 @@ def test_bundle_no_attachments_dir(tmp_path: Path) -> None:
 
 def test_bundle_copied_file_missing(tmp_path: Path) -> None:
     """Bundle with transcript_copied pointing to missing file (branch 312->322)."""
-    run_dir = RunDirectory.create(runs_root_for(tmp_path), cwd=tmp_path)
+    run_dir = RunDirectory.create(Rundir.runs_root_for(tmp_path), cwd=tmp_path)
     bus = RecordingBus()
     clock = FakeClock(start=datetime(2026, 8, 12, 16, 0, tzinfo=UTC))
     builder = RunSnapshotBuilder(run_dir, state_bus=bus, home=tmp_path / "home", clock=clock)

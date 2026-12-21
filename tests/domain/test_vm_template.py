@@ -1,7 +1,7 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 import pytest
 
-from vibey.domain.engine.vm_template import VmTemplateReference
+from vibey.domain.engine.services.vm_template_reference import VmTemplateReference
 
 
 @pytest.mark.parametrize(

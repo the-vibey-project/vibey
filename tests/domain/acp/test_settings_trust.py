@@ -9,9 +9,11 @@ from dataclasses import fields, replace
 
 import pytest
 
-from vibey.domain.engine.acp.interfaces.settings_trust_interface import AcpSettingsTrustInterface
-from vibey.domain.engine.acp.settings import AcpSettings
-from vibey.domain.engine.acp.settings_trust import CLASSIFIED, AcpSettingsTrust
+from vibey.domain.engine.services.acp_settings import AcpSettings
+from vibey.domain.engine.services.acp_settings_trust import AcpSettingsTrust
+from vibey.domain.engine.services.interfaces.acp_settings_trust_interface import (
+    AcpSettingsTrustInterface,
+)
 
 TRUST = AcpSettingsTrust()
 ALL = frozenset(item.name for item in fields(AcpSettings))
@@ -97,7 +99,7 @@ def test_rates_only_slow_down_and_bounds_only_shorten() -> None:
 
 
 def test_every_key_is_classified_so_none_is_the_projects_to_widen() -> None:
-    assert ALL == CLASSIFIED
+    assert ALL == AcpSettingsTrust.CLASSIFIED
 
 
 def test_a_project_cannot_widen_observe_only_to_drive() -> None:

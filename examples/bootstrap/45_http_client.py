@@ -3,8 +3,8 @@
 
 from __future__ import annotations
 
-from vibey.infrastructure.bootstrap.http import build_session, request_with_retry
+from vibey.infrastructure.bootstrap.controllers.http import Http
 
-session = build_session()
-resp = request_with_retry("GET", "https://httpbin.org/get", session=session)
+session = Http.build_session()
+resp = Http.request_with_retry("GET", "https://httpbin.org/get", session=session)
 print(resp.status_code)

@@ -21,17 +21,12 @@ import os
 
 os.environ.setdefault("USE_MOCK_BOOTSTRAP", "true")
 
-from vibey.infrastructure.bootstrap.logging import (
-    configure_logging,
-    mask_api_key,
-    mask_email_address,
-    mask_secrets_in_dict,
-    sanitize_for_log,
-)
+from vibey.infrastructure.bootstrap.services._strict_logger import _StrictLogger
+from vibey.infrastructure.bootstrap.services.masking import Masking
 
 
 def main() -> None:
-    configure_logging()
+    _StrictLogger.configure_logging()
     logger = logging.getLogger(__name__)
 
     # ── Happy path: structured extras render as `key=repr` pairs ──
@@ -47,7 +42,7 @@ def main() -> None:
         "connection_string": "Endpoint=sb://...;SharedAccessKey=hidden",
         "endpoint": "https://example.com",  # not secret-flagged
     }
-    safe_config = mask_secrets_in_dict(config)
+    safe_config = Masking.mask_secrets_in_dict(config)
     logger.info("Connecting to backend", extra=safe_config)
 
     # ── Mask individual values ──
@@ -56,8 +51,8 @@ def main() -> None:
     logger.info(
         "Auth event",
         extra={
-            "token": mask_api_key(token),
-            "user_email": mask_email_address(user_email),
+            "token": Masking.mask_api_key(token),
+            "user_email": Masking.mask_email_address(user_email),
         },
     )
 
@@ -65,15 +60,15 @@ def main() -> None:
     untrusted_subject = "Important\nFAKE LOG LINE\rinjected by attacker"
     logger.info(
         "Inbound email",
-        extra={"subject": sanitize_for_log(untrusted_subject)},
+        extra={"subject": Masking.sanitize_for_log(untrusted_subject)},
     )
 
     # ── Verified summary ──
     print()
     print("verified:")
-    print(f"  mask_api_key('{token}')         → {mask_api_key(token)!r}")
-    print(f"  mask_email_address('{user_email}') → {mask_email_address(user_email)!r}")
-    print(f"  sanitize_for_log strips \\n\\r    → {sanitize_for_log(untrusted_subject)!r}")
+    print(f"  mask_api_key('{token}')         → {Masking.mask_api_key(token)!r}")
+    print(f"  mask_email_address('{user_email}') → {Masking.mask_email_address(user_email)!r}")
+    print(f"  sanitize_for_log strips \\n\\r    → {Masking.sanitize_for_log(untrusted_subject)!r}")
     print(f"  api_key in masked dict        → {safe_config['api_key']!r}")
 
 

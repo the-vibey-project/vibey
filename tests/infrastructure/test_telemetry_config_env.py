@@ -6,16 +6,9 @@ from __future__ import annotations
 
 import pytest
 
-from vibey.domain.engine.config import (
-    DEFAULT_TELEMETRY_MAX_SAMPLES,
-    DEFAULT_TELEMETRY_MAX_SPANS,
-    ConfigError,
-    load_config_from_string,
-)
-from vibey.infrastructure.engine.config_loader import (
-    apply_env_overrides,
-    load_config_from_environment,
-)
+from vibey.domain.engine.models.config_error import ConfigError
+from vibey.domain.engine.services.config import Config
+from vibey.infrastructure.engine.services.config_loader import ConfigLoader
 
 _PROJECT = '[project]\nname = "x"\n'
 _CASES = [
@@ -26,20 +19,20 @@ _CASES = [
 
 @pytest.mark.parametrize(("variable", "key"), _CASES)
 def test_the_environment_alone_sets_the_cap(variable: str, key: str) -> None:
-    config = load_config_from_environment({variable: "42"})
+    config = ConfigLoader.load_config_from_environment({variable: "42"})
     assert getattr(config.telemetry, key) == 42
 
 
 def test_an_environment_with_neither_variable_keeps_the_defaults() -> None:
-    config = load_config_from_environment({})
-    assert config.telemetry.max_spans == DEFAULT_TELEMETRY_MAX_SPANS
-    assert config.telemetry.max_samples == DEFAULT_TELEMETRY_MAX_SAMPLES
+    config = ConfigLoader.load_config_from_environment({})
+    assert config.telemetry.max_spans == Config.DEFAULT_TELEMETRY_MAX_SPANS
+    assert config.telemetry.max_samples == Config.DEFAULT_TELEMETRY_MAX_SAMPLES
 
 
 @pytest.mark.parametrize(("variable", "key"), _CASES)
 def test_the_environment_beats_the_file(variable: str, key: str) -> None:
     data = {"project": {"name": "x"}, "telemetry": {key: 7}}
-    apply_env_overrides(data, {variable: "30"})
+    ConfigLoader.apply_env_overrides(data, {variable: "30"})
     assert data["telemetry"] == {key: 30}
 
 
@@ -47,7 +40,7 @@ def test_the_environment_beats_the_file(variable: str, key: str) -> None:
 @pytest.mark.parametrize("value", ["abc", "true", "1.5"])
 def test_a_non_integer_environment_value_is_refused(variable: str, key: str, value: str) -> None:
     with pytest.raises(ValueError, match=f"{variable} must be an integer"):
-        apply_env_overrides({}, {variable: value})
+        ConfigLoader.apply_env_overrides({}, {variable: value})
 
 
 @pytest.mark.parametrize(("variable", "key"), _CASES)
@@ -56,13 +49,16 @@ def test_a_non_positive_environment_value_is_refused_by_the_config(
     variable: str, key: str, value: str
 ) -> None:
     with pytest.raises(ConfigError) as error:
-        load_config_from_environment({variable: value})
+        ConfigLoader.load_config_from_environment({variable: value})
     assert f"telemetry.{key}" in str(error.value)
 
 
 @pytest.mark.parametrize(("variable", "key"), _CASES)
 def test_an_empty_environment_value_is_ignored(variable: str, key: str) -> None:
     data: dict[str, object] = {}
-    apply_env_overrides(data, {variable: "  "})
+    ConfigLoader.apply_env_overrides(data, {variable: "  "})
     assert "telemetry" not in data
-    assert load_config_from_string(_PROJECT).telemetry.max_spans == DEFAULT_TELEMETRY_MAX_SPANS
+    assert (
+        Config.load_config_from_string(_PROJECT).telemetry.max_spans
+        == Config.DEFAULT_TELEMETRY_MAX_SPANS
+    )

@@ -3,27 +3,23 @@
 
 from __future__ import annotations
 
-from vibey.infrastructure.claudeloop.api.registry import (
-    REGISTERED_COMMAND_PATHS,
-    clear_registry,
-    register_command_path,
-)
+from vibey.infrastructure.claudeloop.controllers.registry import Registry
 
 
 def test_register_and_clear() -> None:
-    clear_registry()
-    assert len(REGISTERED_COMMAND_PATHS) == 0
-    register_command_path("messages.create")
-    register_command_path("models.list")
-    assert "messages.create" in REGISTERED_COMMAND_PATHS
-    assert len(REGISTERED_COMMAND_PATHS) == 2
-    clear_registry()
-    assert len(REGISTERED_COMMAND_PATHS) == 0
+    Registry.clear_registry()
+    assert len(Registry.REGISTERED_COMMAND_PATHS) == 0
+    Registry.register_command_path("messages.create")
+    Registry.register_command_path("models.list")
+    assert "messages.create" in Registry.REGISTERED_COMMAND_PATHS
+    assert len(Registry.REGISTERED_COMMAND_PATHS) == 2
+    Registry.clear_registry()
+    assert len(Registry.REGISTERED_COMMAND_PATHS) == 0
 
 
 def test_register_idempotent() -> None:
-    clear_registry()
-    register_command_path("messages.create")
-    register_command_path("messages.create")
-    assert len(REGISTERED_COMMAND_PATHS) == 1
-    clear_registry()
+    Registry.clear_registry()
+    Registry.register_command_path("messages.create")
+    Registry.register_command_path("messages.create")
+    assert len(Registry.REGISTERED_COMMAND_PATHS) == 1
+    Registry.clear_registry()

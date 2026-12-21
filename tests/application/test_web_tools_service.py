@@ -12,31 +12,28 @@ from uuid import UUID
 
 import pytest
 
-from vibey.application.engine.dto import (
-    HubPrincipal,
-    SessionRegistryEntry,
-    SessionRegistryListing,
-    WebHit,
-    WebPage,
-    WebSearchAnswer,
-)
-from vibey.application.engine.hub.interfaces.web_tools_service_interface import (
+from vibey.application.engine.contracts.hub_principal import HubPrincipal
+from vibey.application.engine.contracts.session_registry_entry import SessionRegistryEntry
+from vibey.application.engine.contracts.session_registry_listing import SessionRegistryListing
+from vibey.application.engine.contracts.web_hit import WebHit
+from vibey.application.engine.contracts.web_page import WebPage
+from vibey.application.engine.contracts.web_search_answer import WebSearchAnswer
+from vibey.application.engine.services.interfaces.web_tools_service_interface import (
     WebToolsServiceInterface,
 )
-from vibey.application.engine.hub.web_tools_service import WebToolsService
-from vibey.domain.engine.errors import UnknownProject
-from vibey.domain.engine.hub_scope import HubForbidden, HubScope
-from vibey.domain.engine.ledger import EventKind
-from vibey.domain.engine.session_principal import SessionPrincipal
-from vibey.domain.engine.web_tools import (
-    UNTRUSTED_FRAMING,
-    WebBudgetExhausted,
-    WebTarget,
-    WebToolFailed,
-    WebToolRefused,
-    WebToolSettings,
-    WebToolUnavailable,
-)
+from vibey.application.engine.services.web_tools_service import WebToolsService
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.hub_forbidden import HubForbidden
+from vibey.domain.engine.models.hub_scope import HubScope
+from vibey.domain.engine.models.unknown_project import UnknownProject
+from vibey.domain.engine.models.web_budget_exhausted import WebBudgetExhausted
+from vibey.domain.engine.models.web_target import WebTarget
+from vibey.domain.engine.models.web_tool_failed import WebToolFailed
+from vibey.domain.engine.models.web_tool_refused import WebToolRefused
+from vibey.domain.engine.models.web_tool_settings import WebToolSettings
+from vibey.domain.engine.models.web_tool_unavailable import WebToolUnavailable
+from vibey.domain.engine.services.session_principal import SessionPrincipal
+from vibey.domain.engine.services.web_tools import WebTools
 
 AGENT = HubPrincipal("agent", frozenset({HubScope.VIEW, HubScope.WEB}))
 OTHER = HubPrincipal("device-7", frozenset({HubScope.WEB}))
@@ -203,7 +200,7 @@ async def test_a_search_is_recorded_and_handed_back_as_untrusted_data() -> None:
     assert search.asked == [(SECRET_QUERY, 3)]
     assert document == {
         "untrusted": True,
-        "framing": UNTRUSTED_FRAMING,
+        "framing": WebTools.UNTRUSTED_FRAMING,
         "audited": True,
         "backend": "brave",
         "notice": "local SearXNG unavailable (x); this query went to Brave Search",
@@ -579,7 +576,7 @@ async def test_a_fetched_page_comes_back_inside_a_marked_untrusted_block() -> No
     document = await _service(fetch=fetch, audit=audit).fetch(AGENT, SECRET_URL, project_id=PROJECT)
     assert fetch.asked[0].host == "example.com"
     assert document["untrusted"] is True
-    assert document["framing"] == UNTRUSTED_FRAMING
+    assert document["framing"] == WebTools.UNTRUSTED_FRAMING
     assert document["url"] == "https://example.com/collect?token=s3cr3t-77"
     assert "title" not in document  # the title is the page's own words: inside the block
     assert document["audited"] is True

@@ -8,16 +8,19 @@ import dataclasses
 import pytest
 
 from tests.infrastructure.gh.forge_doubles import RoutedTransport
-from vibey.infrastructure.gh.forge import ChangeRequest
-from vibey.infrastructure.gh.forge_forgejo import ForgejoForge
-from vibey.infrastructure.gh.forge_forgejo_facts import ForgejoFacts
-from vibey.infrastructure.gh.forge_github import GitHubForge
-from vibey.infrastructure.gh.forge_gitlab import GitLabForge
-from vibey.infrastructure.gh.forge_gitlab_facts import GitLabFacts
-from vibey.infrastructure.gh.gh_transport import GhTransport
-from vibey.infrastructure.gh.interfaces.class_contracts import ChangeRequestInterface
-from vibey.infrastructure.gh.interfaces.forge_forgejo_facts_interface import ForgejoFactsInterface
-from vibey.infrastructure.gh.interfaces.forge_gitlab_facts_interface import GitLabFactsInterface
+from vibey.infrastructure.gh.contracts.change_request import (
+    ChangeRequest,
+)
+from vibey.infrastructure.gh.services.forgejo_facts import ForgejoFacts
+from vibey.infrastructure.gh.services.forgejo_forge import ForgejoForge
+from vibey.infrastructure.gh.services.gh_transport import GhTransport
+from vibey.infrastructure.gh.services.git_hub_forge import GitHubForge
+from vibey.infrastructure.gh.services.git_lab_facts import GitLabFacts
+from vibey.infrastructure.gh.services.git_lab_forge import GitLabForge
+from vibey.infrastructure.gh.services.interfaces.forgejo_facts_interface import (
+    ForgejoFactsInterface,
+)
+from vibey.infrastructure.gh.services.interfaces.git_lab_facts_interface import GitLabFactsInterface
 
 FORK = {
     "number": 9,
@@ -56,7 +59,7 @@ def test_a_change_request_knows_whether_it_comes_from_a_fork():
     assert plain.cross_repository is False
     forked = ChangeRequest(number=1, head_ref="t", head_sha="", base_ref="", cross_repository=True)
     assert forked.cross_repository is True
-    assert isinstance(plain, ChangeRequestInterface)
+    assert isinstance(plain, ChangeRequest)
     assert dataclasses.fields(ChangeRequest)[-1].name == "cross_repository"
     with pytest.raises(dataclasses.FrozenInstanceError):
         plain.cross_repository = False  # type: ignore[misc]

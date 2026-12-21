@@ -12,8 +12,8 @@ from pathlib import Path
 import pytest
 
 from tests.capabilities.runners.fakes import symlink_loop
-from vibey.capabilities.runners.interfaces.path_probe_interface import PathProbeInterface
-from vibey.capabilities.runners.path_probe import DIR, FILE, OTHER, PathProbe
+from vibey.capabilities.runners.services.interfaces.path_probe_interface import PathProbeInterface
+from vibey.capabilities.runners.services.path_probe import PathProbe
 
 
 def _raising(code: int) -> object:
@@ -27,9 +27,9 @@ def test_files_folders_and_other_entries_are_told_apart(tmp_path: Path) -> None:
     (tmp_path / "file").write_text("x")
     os.mkfifo(tmp_path / "fifo")
     probe = PathProbe()
-    assert probe.kind(tmp_path) == DIR
-    assert probe.kind(tmp_path / "file") == FILE
-    assert probe.kind(tmp_path / "fifo") == OTHER
+    assert probe.kind(tmp_path) == PathProbe.DIR
+    assert probe.kind(tmp_path / "file") == PathProbe.FILE
+    assert probe.kind(tmp_path / "fifo") == PathProbe.OTHER
     assert probe.kind(tmp_path / "missing") is None
     assert probe.is_dir(tmp_path) and not probe.is_dir(tmp_path / "file")
     assert probe.is_file(tmp_path / "file") and not probe.is_file(tmp_path)
@@ -41,10 +41,10 @@ def test_a_symlink_is_followed_unless_asked_not_to(tmp_path: Path) -> None:
     (tmp_path / "link").symlink_to("file")
     (tmp_path / "dangling").symlink_to("nowhere")
     probe = PathProbe()
-    assert probe.kind(tmp_path / "link") == FILE
-    assert probe.kind(tmp_path / "link", follow=False) == OTHER
+    assert probe.kind(tmp_path / "link") == PathProbe.FILE
+    assert probe.kind(tmp_path / "link", follow=False) == PathProbe.OTHER
     assert probe.kind(tmp_path / "dangling") is None
-    assert probe.kind(tmp_path / "dangling", follow=False) == OTHER
+    assert probe.kind(tmp_path / "dangling", follow=False) == PathProbe.OTHER
 
 
 @pytest.mark.parametrize("code", [errno.ENOENT, errno.ENOTDIR, errno.EBADF, errno.ELOOP])

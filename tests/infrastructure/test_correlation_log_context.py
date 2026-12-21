@@ -7,8 +7,9 @@ from uuid import uuid4
 import pytest
 import structlog
 
-from vibey.domain.engine.correlation import DeliveryCorrelation
-from vibey.infrastructure.engine.logging import CORRELATION_LOG_FIELD, CorrelationLogContext
+from vibey.domain.engine.services.delivery_correlation import DeliveryCorrelation
+from vibey.infrastructure.engine.services.correlation_log_context import CorrelationLogContext
+from vibey.infrastructure.engine.services.engine_logging import EngineLogging
 
 
 @pytest.fixture(autouse=True)
@@ -27,7 +28,7 @@ def test_binding_puts_the_id_in_the_merged_context() -> None:
 
     context.bind(correlation_id)
 
-    assert structlog.contextvars.get_contextvars()[CORRELATION_LOG_FIELD] == str(
+    assert structlog.contextvars.get_contextvars()[EngineLogging.CORRELATION_LOG_FIELD] == str(
         correlation_id.value
     )
 
@@ -38,13 +39,13 @@ def test_clearing_removes_it() -> None:
 
     context.clear()
 
-    assert CORRELATION_LOG_FIELD not in structlog.contextvars.get_contextvars()
+    assert EngineLogging.CORRELATION_LOG_FIELD not in structlog.contextvars.get_contextvars()
 
 
 def test_clearing_when_nothing_is_bound_is_not_an_error() -> None:
     CorrelationLogContext().clear()
 
-    assert CORRELATION_LOG_FIELD not in structlog.contextvars.get_contextvars()
+    assert EngineLogging.CORRELATION_LOG_FIELD not in structlog.contextvars.get_contextvars()
 
 
 def test_the_field_is_configurable() -> None:
@@ -57,11 +58,11 @@ def test_the_field_is_configurable() -> None:
 
     bound = structlog.contextvars.get_contextvars()
     assert bound["delivery_correlation_id"] == str(correlation_id.value)
-    assert CORRELATION_LOG_FIELD not in bound
+    assert EngineLogging.CORRELATION_LOG_FIELD not in bound
 
 
 def test_the_default_field_is_the_ledger_column_name() -> None:
-    assert CorrelationLogContext().field == CORRELATION_LOG_FIELD == "correlation_id"
+    assert CorrelationLogContext().field == EngineLogging.CORRELATION_LOG_FIELD == "correlation_id"
 
 
 def test_the_scope_binds_and_unbinds() -> None:
@@ -70,9 +71,9 @@ def test_the_scope_binds_and_unbinds() -> None:
 
     with context.bound(correlation_id) as value:
         assert value == str(correlation_id.value)
-        assert structlog.contextvars.get_contextvars()[CORRELATION_LOG_FIELD] == value
+        assert structlog.contextvars.get_contextvars()[EngineLogging.CORRELATION_LOG_FIELD] == value
 
-    assert CORRELATION_LOG_FIELD not in structlog.contextvars.get_contextvars()
+    assert EngineLogging.CORRELATION_LOG_FIELD not in structlog.contextvars.get_contextvars()
 
 
 def test_the_scope_unbinds_when_the_block_raises() -> None:
@@ -81,7 +82,7 @@ def test_the_scope_unbinds_when_the_block_raises() -> None:
     with pytest.raises(RuntimeError), context.bound(DeliveryCorrelation().for_project(uuid4())):
         raise RuntimeError("the delivery failed")
 
-    assert CORRELATION_LOG_FIELD not in structlog.contextvars.get_contextvars()
+    assert EngineLogging.CORRELATION_LOG_FIELD not in structlog.contextvars.get_contextvars()
 
 
 def test_leaving_an_inner_scope_restores_the_outer_binding() -> None:
@@ -94,12 +95,14 @@ def test_leaving_an_inner_scope_restores_the_outer_binding() -> None:
 
     with context.bound(outer):
         with context.bound(inner):
-            assert structlog.contextvars.get_contextvars()[CORRELATION_LOG_FIELD] == str(
-                inner.value
-            )
-        assert structlog.contextvars.get_contextvars()[CORRELATION_LOG_FIELD] == str(outer.value)
+            assert structlog.contextvars.get_contextvars()[
+                EngineLogging.CORRELATION_LOG_FIELD
+            ] == str(inner.value)
+        assert structlog.contextvars.get_contextvars()[EngineLogging.CORRELATION_LOG_FIELD] == str(
+            outer.value
+        )
 
-    assert CORRELATION_LOG_FIELD not in structlog.contextvars.get_contextvars()
+    assert EngineLogging.CORRELATION_LOG_FIELD not in structlog.contextvars.get_contextvars()
 
 
 def test_a_scope_inside_a_plain_bind_restores_it_too() -> None:
@@ -112,4 +115,6 @@ def test_a_scope_inside_a_plain_bind_restores_it_too() -> None:
     with context.bound(inner):
         pass
 
-    assert structlog.contextvars.get_contextvars()[CORRELATION_LOG_FIELD] == str(outer.value)
+    assert structlog.contextvars.get_contextvars()[EngineLogging.CORRELATION_LOG_FIELD] == str(
+        outer.value
+    )

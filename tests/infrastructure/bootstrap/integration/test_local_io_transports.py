@@ -19,7 +19,7 @@ def test_sql_handler_sqlite_roundtrip(sqlite_dsn: str) -> None:
     pytest.importorskip("sqlalchemy")
     from sqlalchemy import create_engine, text
 
-    from vibey.infrastructure.bootstrap.transports.sql import SqlHandler
+    from vibey.infrastructure.bootstrap.controllers.sql_handler import SqlHandler
 
     h = SqlHandler(
         dsn=sqlite_dsn,
@@ -47,12 +47,12 @@ def test_nosql_handler_mongomock_roundtrip() -> None:
 
     import mongomock
 
-    from vibey.infrastructure.bootstrap.transports.nosql import NoSqlHandler
+    from vibey.infrastructure.bootstrap.controllers.no_sql_handler import NoSqlHandler
 
     client = mongomock.MongoClient()
     collection = client["testdb"]["app_logs"]
     with patch(
-        "vibey.infrastructure.bootstrap.transports.nosql._connect",
+        "vibey.infrastructure.bootstrap.controllers.no_sql_handler.NoSqlHandler._connect",
         return_value=(client, collection),
     ):
         h = NoSqlHandler(
@@ -78,7 +78,7 @@ def test_nosql_handler_mongomock_roundtrip() -> None:
 
 
 def test_blob_handler_azurite_append(azurite_container) -> None:
-    from vibey.infrastructure.bootstrap.transports.blob import BlobHandler
+    from vibey.infrastructure.bootstrap.controllers.blob_handler import BlobHandler
 
     h = BlobHandler(
         container_client=azurite_container,

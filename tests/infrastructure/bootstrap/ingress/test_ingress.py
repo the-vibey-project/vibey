@@ -8,21 +8,22 @@ import zipfile
 
 import pytest
 
-from vibey.infrastructure.bootstrap.counters import _reset_counters, counter_snapshot
-from vibey.infrastructure.bootstrap.exceptions import OversizedAttachmentError, ZipBombError
-from vibey.infrastructure.bootstrap.ingress import (
-    AttachmentClassifier,
-    ExtensionAllowlist,
-    MimeAllowlist,
-    classify_bytes,
-    enforce_size_cap,
-    enforce_zip_safety_limits,
+from vibey.infrastructure.bootstrap.models.oversized_attachment_error import (
+    OversizedAttachmentError,
 )
+from vibey.infrastructure.bootstrap.models.zip_bomb_error import ZipBombError
+from vibey.infrastructure.bootstrap.services.attachment_classifier import AttachmentClassifier
+from vibey.infrastructure.bootstrap.services.counters import Counters
+from vibey.infrastructure.bootstrap.services.extension_allowlist import ExtensionAllowlist
+from vibey.infrastructure.bootstrap.services.magic_bytes import MagicBytes
+from vibey.infrastructure.bootstrap.services.mime_allowlist import MimeAllowlist
+from vibey.infrastructure.bootstrap.services.size import Size
+from vibey.infrastructure.bootstrap.services.zip_safety import ZipSafety
 
 
 @pytest.fixture(autouse=True)
 def _reset() -> None:
-    _reset_counters()
+    Counters._reset_counters()
 
 
 class TestExtensionAllowlist:
@@ -58,41 +59,41 @@ class TestMimeAllowlist:
 
 class TestClassifyBytes:
     def test_pdf(self) -> None:
-        assert classify_bytes(b"%PDF-1.7\nxxx") == "pdf"
+        assert MagicBytes.classify_bytes(b"%PDF-1.7\nxxx") == "pdf"
 
     def test_zip(self) -> None:
-        assert classify_bytes(b"PK\x03\x04rest") == "zip"
+        assert MagicBytes.classify_bytes(b"PK\x03\x04rest") == "zip"
 
     def test_gzip_rejected_when_not_allowed(self) -> None:
-        assert classify_bytes(b"\x1f\x8b...", allowed=("pdf", "zip")) == "reject"
+        assert MagicBytes.classify_bytes(b"\x1f\x8b...", allowed=("pdf", "zip")) == "reject"
 
     def test_png_rejected_when_not_allowed(self) -> None:
-        assert classify_bytes(b"\x89PNG\r\n\x1a\n", allowed=("pdf", "zip")) == "reject"
+        assert MagicBytes.classify_bytes(b"\x89PNG\r\n\x1a\n", allowed=("pdf", "zip")) == "reject"
 
     def test_unknown_rejected(self) -> None:
-        assert classify_bytes(b"abc") == "reject"
+        assert MagicBytes.classify_bytes(b"abc") == "reject"
 
     def test_non_bytes_rejected(self) -> None:
-        assert classify_bytes("not bytes") == "reject"  # type: ignore[arg-type]
+        assert MagicBytes.classify_bytes("not bytes") == "reject"  # type: ignore[arg-type]
 
 
 class TestSizeCap:
     def test_raises_oversized(self) -> None:
         with pytest.raises(OversizedAttachmentError):
-            enforce_size_cap(size_bytes=200_000_000, cap_bytes=150_000_000, filename="x.pdf")
+            Size.enforce_size_cap(size_bytes=200_000_000, cap_bytes=150_000_000, filename="x.pdf")
 
     def test_under_cap_passes(self) -> None:
-        assert enforce_size_cap(size_bytes=100, cap_bytes=200, filename="x.pdf") is None
+        assert Size.enforce_size_cap(size_bytes=100, cap_bytes=200, filename="x.pdf") is None
 
     def test_bumps_counter(self) -> None:
         with pytest.raises(OversizedAttachmentError):
-            enforce_size_cap(
+            Size.enforce_size_cap(
                 size_bytes=200,
                 cap_bytes=100,
                 filename="x.pdf",
                 counter_name="attachment.rejected.size_cap",
             )
-        assert counter_snapshot().get("attachment.rejected.size_cap", 0) == 1
+        assert Counters.counter_snapshot().get("attachment.rejected.size_cap", 0) == 1
 
 
 class TestZipSafety:
@@ -107,13 +108,13 @@ class TestZipSafety:
     def test_rejects_excessive_entries(self) -> None:
         zf = self._zip_with_entries(15)
         with pytest.raises(ZipBombError):
-            enforce_zip_safety_limits(zf, filename="big.zip", max_entries=10)
+            ZipSafety.enforce_zip_safety_limits(zf, filename="big.zip", max_entries=10)
 
     def test_rejects_excessive_uncompressed_size(self) -> None:
         zf = self._zip_with_entries(3)
         # max_entries large enough; pin uncompressed cap below the actual size.
         with pytest.raises(ZipBombError):
-            enforce_zip_safety_limits(
+            ZipSafety.enforce_zip_safety_limits(
                 zf,
                 filename="x.zip",
                 max_entries=100,
@@ -122,7 +123,7 @@ class TestZipSafety:
 
     def test_under_limits_passes(self) -> None:
         zf = self._zip_with_entries(3)
-        assert enforce_zip_safety_limits(zf, filename="x.zip") is None
+        assert ZipSafety.enforce_zip_safety_limits(zf, filename="x.zip") is None
 
 
 class TestClassifierPipeline:
@@ -137,7 +138,7 @@ class TestClassifierPipeline:
         )
         assert result.allowed is False
         assert "unsupported_extension" in (result.reject_reason or "")
-        assert counter_snapshot().get("attachment.rejected.unsupported_type", 0) == 1
+        assert Counters.counter_snapshot().get("attachment.rejected.unsupported_type", 0) == 1
 
     def test_mime_rejects_when_extension_passes(self) -> None:
         c = AttachmentClassifier()
@@ -173,7 +174,7 @@ class TestClassifierPipeline:
         assert result.allowed is True
         assert result.kind == "pdf"
         assert result.extension_mismatch is True
-        assert counter_snapshot().get("attachment.mismatched_extension", 0) == 1
+        assert Counters.counter_snapshot().get("attachment.mismatched_extension", 0) == 1
 
     def test_size_cap_applied_per_kind(self) -> None:
         c = AttachmentClassifier(size_caps={"pdf": 5})

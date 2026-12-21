@@ -8,34 +8,38 @@ from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
-from vibey.application.engine.dto import (
-    EnqueueRequest,
-    GateAnswerOutcome,
-    HumanGateRecord,
-    HumanGateRequest,
-    JobRecord,
+from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
+from vibey.application.engine.contracts.gate_answer_outcome import GateAnswerOutcome
+from vibey.application.engine.contracts.human_gate_record import HumanGateRecord
+from vibey.application.engine.contracts.human_gate_request import HumanGateRequest
+from vibey.application.engine.contracts.job_record import JobRecord
+from vibey.application.engine.models.queue import Queue
+from vibey.application.engine.services.interfaces.job_handler_interface import JobHandlerInterface
+from vibey.application.engine.services.interfaces.job_ready_notifier_interface import (
+    JobReadyNotifierInterface,
 )
-from vibey.application.engine.interfaces.queue import JobHandler, JobReadyNotifier, Outcome
-from vibey.domain.engine.engine import EngineId
-from vibey.domain.engine.errors import GateAlreadyAnswered, UnknownGate
-from vibey.domain.engine.job import QUEUE_GATE_KINDS, JobState, StoredJobState
-from vibey.domain.engine.phase import Phase
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.gate_already_answered import GateAlreadyAnswered
+from vibey.domain.engine.models.job_state import JobState
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.unknown_gate import UnknownGate
+from vibey.domain.engine.services.job import Job, StoredJobState
 
 
 class InMemoryJobWakeupOpener:
     """The job-ready wakeup with no connection: hands back the notifier it was given and
     counts how often it was opened and closed (implements `JobWakeupOpenerInterface`)."""
 
-    def __init__(self, notifier: JobReadyNotifier) -> None:
+    def __init__(self, notifier: JobReadyNotifierInterface) -> None:
         self._notifier = notifier
         self.opened = 0
         self.closed = 0
 
-    async def open(self) -> JobReadyNotifier:
+    async def open(self) -> JobReadyNotifierInterface:
         self.opened += 1
         return self._notifier
 
-    async def close(self, notifier: JobReadyNotifier) -> None:
+    async def close(self, notifier: JobReadyNotifierInterface) -> None:
         self.closed += 1
 
 
@@ -458,7 +462,7 @@ class FakeHumanGateRepository:
             record
             for record in self.raised
             if record.job_id == job_id
-            and (include_queue_gates or record.kind not in QUEUE_GATE_KINDS)
+            and (include_queue_gates or record.kind not in Job.QUEUE_GATE_KINDS)
         ]
         return matching[-1] if matching else None
 
@@ -478,7 +482,7 @@ class FakeHumanGateRepository:
         )
 
 
-async def handle_leased(handler: JobHandler, job: JobRecord) -> Outcome:
+async def handle_leased(handler: JobHandlerInterface, job: JobRecord) -> Queue.Outcome:
     """Runs `handler` on `job` as a worker would: the job exists for the handler's repository. Handlers enqueue follow-ups that depend on their own job, and a dependency on a
     job that does not exist is refused (as Postgres refuses it)."""
     jobs = getattr(handler, "_jobs", None)

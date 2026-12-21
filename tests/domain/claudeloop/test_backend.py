@@ -7,20 +7,18 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from vibey.domain.claudeloop.backend import (
-    BACKEND_MISCONFIGURED_PREFIX,
-    DEFAULT_LOCAL_AUTH_TOKEN,
-    DEFAULT_PROFILE_NAME,
-    EXIT_BACKEND_MISCONFIGURED,
-    PROFILE_OWNED_ENV_KEYS,
-    BackendIdentity,
-    BackendProfile,
-    BackendRuntime,
-)
-from vibey.domain.claudeloop.errors import BackendProfileError
-from vibey.domain.claudeloop.interfaces import (
+from vibey.domain.claudeloop.models.backend_profile_error import BackendProfileError
+from vibey.domain.claudeloop.models.backend_support import BackendSupport
+from vibey.domain.claudeloop.services.backend_identity import BackendIdentity
+from vibey.domain.claudeloop.services.backend_profile import BackendProfile
+from vibey.domain.claudeloop.services.backend_runtime import BackendRuntime
+from vibey.domain.claudeloop.services.interfaces.backend_identity_interface import (
     BackendIdentityInterface,
+)
+from vibey.domain.claudeloop.services.interfaces.backend_profile_interface import (
     BackendProfileInterface,
+)
+from vibey.domain.claudeloop.services.interfaces.backend_runtime_interface import (
     BackendRuntimeInterface,
 )
 
@@ -44,7 +42,7 @@ def _local(**overrides: object) -> BackendProfile:
 
 def test_default_profile_is_anthropic_and_adds_no_environment() -> None:
     profile = BackendProfile()
-    assert profile.name == DEFAULT_PROFILE_NAME
+    assert profile.name == BackendSupport.DEFAULT_PROFILE_NAME
     assert profile.is_local is False
     assert profile.effective_cost_mode == "reported"
     assert profile.effective_pass_effort is True
@@ -64,14 +62,14 @@ def test_default_profile_accepts_any_model() -> None:
 
 
 def test_constants_are_what_the_cli_and_docs_promise() -> None:
-    assert EXIT_BACKEND_MISCONFIGURED == 78
-    assert BACKEND_MISCONFIGURED_PREFIX == "backend misconfigured"
-    assert DEFAULT_LOCAL_AUTH_TOKEN == "ollama"
+    assert BackendSupport.EXIT_BACKEND_MISCONFIGURED == 78
+    assert BackendSupport.BACKEND_MISCONFIGURED_PREFIX == "backend misconfigured"
+    assert BackendSupport.DEFAULT_LOCAL_AUTH_TOKEN == "ollama"
     assert {
         "ANTHROPIC_BASE_URL",
         "ANTHROPIC_AUTH_TOKEN",
         "ANTHROPIC_API_KEY",
-    } == PROFILE_OWNED_ENV_KEYS
+    } == BackendSupport.PROFILE_OWNED_ENV_KEYS
 
 
 # --- a local profile ---

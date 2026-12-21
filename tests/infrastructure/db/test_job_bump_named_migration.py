@@ -7,10 +7,10 @@ from uuid import UUID
 
 import asyncpg
 
-from vibey.infrastructure.engine.db.migration_catalog import MigrationCatalog
-from vibey.infrastructure.engine.db.migrator import apply_migrations, discover_migrations
+from vibey.infrastructure.engine.repositories.migration_catalog import MigrationCatalog
+from vibey.infrastructure.engine.repositories.migrator import Migrator
 
-MIGRATIONS = discover_migrations(MigrationCatalog.packaged().directory)
+MIGRATIONS = Migrator.discover_migrations(MigrationCatalog.packaged().directory)
 
 
 async def _job(conn: asyncpg.Connection, pid: UUID, key: str, state: str = "ready") -> UUID:
@@ -36,7 +36,7 @@ async def test_the_named_set_survives_and_an_orphan_leaves_the_lane(
     pg_conn: asyncpg.Connection,
 ) -> None:
     before = [m for m in MIGRATIONS if m.version <= "0014_job_bump"]
-    await apply_migrations(pg_conn, before)
+    await Migrator.apply_migrations(pg_conn, before)
     pid = await pg_conn.fetchval(
         "INSERT INTO project (name, repo_path, config) VALUES ('m', '/tmp/m', '{}') RETURNING id"
     )
@@ -48,7 +48,7 @@ async def test_the_named_set_survives_and_an_orphan_leaves_the_lane(
     await _bump(pg_conn, b, b)  # b, by name
     await _bump(pg_conn, orphan, UUID(int=1))  # pulled for a job since un-bumped
 
-    await apply_migrations(pg_conn, MIGRATIONS)
+    await Migrator.apply_migrations(pg_conn, MIGRATIONS)
 
     rows = {
         r["id"]: (r["bump_seq"] is not None, r["bump_named"])

@@ -7,11 +7,14 @@ from uuid import UUID
 
 from tests.application.test_design_acceptance import Projects, Specs, project, spec
 from tests.application.test_gate_notices import _Logger
-from vibey.application.engine.design_auto_accept import DESIGN_AUTO_ACCEPT_ACTOR, DesignAutoAccept
-from vibey.application.engine.dto import ProjectRecord
-from vibey.application.engine.interfaces import DesignAutoAcceptInterface
-from vibey.domain.engine.phase import Phase, VisualDecision
-from vibey.domain.engine.spec import DesignSpec
+from vibey.application.engine.contracts.project_record import ProjectRecord
+from vibey.application.engine.services.design_auto_accept import DesignAutoAccept
+from vibey.application.engine.services.interfaces.design_auto_accept_interface import (
+    DesignAutoAcceptInterface,
+)
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.visual_decision import VisualDecision
+from vibey.domain.engine.services.design_spec import DesignSpec
 
 
 class _Jobs:
@@ -84,7 +87,9 @@ async def test_a_settled_design_is_accepted_once_declining_the_visual_stage_and_
     again = await sweep.run(pid)
 
     assert first.accepted and first.message == "accepted the design; entered build"
-    assert acceptor.calls == [(pid, VisualDecision.DECLINED, DESIGN_AUTO_ACCEPT_ACTOR)]
+    assert acceptor.calls == [
+        (pid, VisualDecision.DECLINED, DesignAutoAccept.DESIGN_AUTO_ACCEPT_ACTOR)
+    ]
     assert jobs.asked == [(pid, 1, Phase.DESIGN)]
     assert not again.accepted and again.message is None
     assert ("info", "design.auto_accepted") in logger.events()

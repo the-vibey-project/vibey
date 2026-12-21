@@ -11,8 +11,8 @@ from pathlib import Path
 import pytest
 
 from tests.application.codexloop.fakes import FakeClock
-from vibey.domain.codexloop.capacity import PlanWindows
-from vibey.infrastructure.codexloop.rollout import read_rollout_rate_limits
+from vibey.domain.codexloop.models.plan_windows import PlanWindows
+from vibey.infrastructure.codexloop.services.rollout import Rollout
 
 NOW = datetime(2026, 8, 13, 12, 0, tzinfo=UTC)
 MAX_AGE = timedelta(minutes=10)
@@ -93,7 +93,7 @@ def _write_jsonl(path: Path, lines: list[str], *, mtime: datetime = NOW) -> Path
 
 
 def _read(codex_home: Path, *, max_age: timedelta = MAX_AGE) -> PlanWindows | None:
-    return read_rollout_rate_limits(codex_home=codex_home, now=NOW, max_age=max_age)
+    return Rollout.read_rollout_rate_limits(codex_home=codex_home, now=NOW, max_age=max_age)
 
 
 # --- Step 1: newest token_count.rate_limits wins; forgiving parse ---------------
@@ -221,7 +221,7 @@ def test_default_codex_home_is_dot_codex_under_home(
 ) -> None:
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
     _write_jsonl(tmp_path / ".codex" / "rollout.jsonl", [_token_count_line(used_primary=7.0)])
-    windows = read_rollout_rate_limits(now=NOW)
+    windows = Rollout.read_rollout_rate_limits(now=NOW)
     assert windows is not None
     assert windows.primary is not None
     assert windows.primary.used_percent == 7.0
@@ -238,7 +238,9 @@ def test_snapshot_older_than_max_age_is_discarded(tmp_path: Path) -> None:
         [_token_count_line(used_primary=99.0)],
         mtime=NOW - timedelta(minutes=11),
     )
-    assert read_rollout_rate_limits(codex_home=home, now=clock.now(), max_age=MAX_AGE) is None
+    assert (
+        Rollout.read_rollout_rate_limits(codex_home=home, now=clock.now(), max_age=MAX_AGE) is None
+    )
 
 
 def test_snapshot_within_max_age_is_trusted(tmp_path: Path) -> None:
@@ -249,7 +251,7 @@ def test_snapshot_within_max_age_is_trusted(tmp_path: Path) -> None:
         [_token_count_line(used_primary=12.0)],
         mtime=NOW - timedelta(minutes=9),
     )
-    windows = read_rollout_rate_limits(codex_home=home, now=clock.now(), max_age=MAX_AGE)
+    windows = Rollout.read_rollout_rate_limits(codex_home=home, now=clock.now(), max_age=MAX_AGE)
     assert windows is not None
     assert windows.primary is not None
     assert windows.primary.used_percent == 12.0
@@ -339,10 +341,10 @@ def test_directory_named_jsonl_does_not_raise(tmp_path: Path) -> None:
 def test_contained_non_file_jsonl_name_is_skipped(tmp_path: Path) -> None:
     import os
 
-    from vibey.infrastructure.codexloop import rollout as rollout_mod
+    from vibey.infrastructure.codexloop.services.rollout import Rollout
 
     home = tmp_path / "codex"
     home.mkdir()
     fifo = home / "pipe.jsonl"
     os.mkfifo(fifo)
-    assert rollout_mod._newest_contained_jsonl(home) is None
+    assert Rollout._newest_contained_jsonl(home) is None

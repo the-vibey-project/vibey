@@ -26,25 +26,23 @@ from tests.application.claudeloop.fakes import (
     ScriptedTurn,
     available_signals,
 )
-from vibey.application.claudeloop.dto import TurnOutcome
-from vibey.application.claudeloop.runner import AutonomousRunner
-from vibey.application.claudeloop.usecases import run_control as run_control_uc
-from vibey.application.claudeloop.usecases.run_plan import parse_plan_file
-from vibey.domain.claudeloop.budget import Budget
-from vibey.domain.claudeloop.classify import TurnSignals
-from vibey.domain.claudeloop.completion import StructuredVerdict
-from vibey.domain.claudeloop.control import (
-    PromptDeferredCommand,
-    PromptNowCommand,
-    ResponseRetryCommand,
-    SetEffortCommand,
-    SetModelCommand,
-    SetPermissionModeCommand,
-    StopCommand,
-)
-from vibey.domain.claudeloop.plan import WorkPlan
-from vibey.domain.claudeloop.savepoint import SavePointRef
-from vibey.domain.claudeloop.waiting import WaitPolicyConfig
+from vibey.application.claudeloop.contracts.turn_outcome import TurnOutcome
+from vibey.application.claudeloop.services.autonomous_runner import AutonomousRunner
+from vibey.application.claudeloop.services.enqueue_result import EnqueueResult
+from vibey.application.claudeloop.services.run_plan import RunPlan
+from vibey.domain.claudeloop.models.budget import Budget
+from vibey.domain.claudeloop.models.prompt_deferred_command import PromptDeferredCommand
+from vibey.domain.claudeloop.models.prompt_now_command import PromptNowCommand
+from vibey.domain.claudeloop.models.response_retry_command import ResponseRetryCommand
+from vibey.domain.claudeloop.models.save_point_ref import SavePointRef
+from vibey.domain.claudeloop.models.set_effort_command import SetEffortCommand
+from vibey.domain.claudeloop.models.set_model_command import SetModelCommand
+from vibey.domain.claudeloop.models.set_permission_mode_command import SetPermissionModeCommand
+from vibey.domain.claudeloop.models.stop_command import StopCommand
+from vibey.domain.claudeloop.models.structured_verdict import StructuredVerdict
+from vibey.domain.claudeloop.models.wait_policy_config import WaitPolicyConfig
+from vibey.domain.claudeloop.services.turn_signals import TurnSignals
+from vibey.domain.claudeloop.services.work_plan import WorkPlan
 
 NOW = datetime(2026, 8, 9, 12, 0, tzinfo=UTC)
 
@@ -299,7 +297,7 @@ async def test_blocked_verdict_remembers_reason_in_stop_summary_fields() -> None
 
 
 async def test_null_savepoint_store_unwind_raises() -> None:
-    from vibey.application.claudeloop.runner import _NullSavePointStore
+    from vibey.application.claudeloop.services._null_save_point_store import _NullSavePointStore
 
     store = _NullSavePointStore()
     assert store.create(run_id="r", label="l", message="m") is None
@@ -310,13 +308,11 @@ async def test_null_savepoint_store_unwind_raises() -> None:
 
 
 async def test_null_notifier_control_events_lock() -> None:
-    from vibey.application.claudeloop.runner import (
-        _NullEventSink,
-        _NullNotifier,
-        _NullRunControl,
-        _NullSessionLock,
-        _NullStateStore,
-    )
+    from vibey.application.claudeloop.services._null_event_sink import _NullEventSink
+    from vibey.application.claudeloop.services._null_notifier import _NullNotifier
+    from vibey.application.claudeloop.services._null_run_control import _NullRunControl
+    from vibey.application.claudeloop.services._null_session_lock import _NullSessionLock
+    from vibey.application.claudeloop.services._null_state_store import _NullStateStore
 
     _NullNotifier().notify("x")
     assert _NullRunControl().poll() == []
@@ -340,18 +336,18 @@ def test_run_control_usecase_enqueue() -> None:
             self.cmds.append(command)
 
     inbox = Inbox()
-    assert run_control_uc.request_stop(inbox, run_id="r1").command_type == "stop"
+    assert EnqueueResult.request_stop(inbox, run_id="r1").command_type == "stop"
     assert isinstance(inbox.cmds[0], StopCommand)
-    result = run_control_uc.request_prompt(inbox, "hi", immediate=True, run_id="r1")
+    result = EnqueueResult.request_prompt(inbox, "hi", immediate=True, run_id="r1")
     assert result.command_type == "prompt_now"
-    result = run_control_uc.request_prompt(inbox, "later", immediate=False, run_id="r1")
+    result = EnqueueResult.request_prompt(inbox, "later", immediate=False, run_id="r1")
     assert result.command_type == "prompt_deferred"
 
 
 def test_parse_plan_file(tmp_path: Path) -> None:
     path = tmp_path / "plan.md"
     path.write_text("# Plan\n\n- [ ] do it\n", encoding="utf-8")
-    plan = parse_plan_file(path)
+    plan = RunPlan.parse_plan_file(path)
     assert plan.items[0].text == "do it"
 
 
@@ -521,7 +517,7 @@ async def test_plan_reconcile_noop_when_all_remaining() -> None:
 
 
 async def test_null_state_bus_and_publish_via_runner() -> None:
-    from vibey.application.claudeloop.runner import _NullStateBus
+    from vibey.application.claudeloop.services._null_state_bus import _NullStateBus
 
     _NullStateBus().publish("x", {"a": 1})
 
@@ -637,8 +633,8 @@ async def test_budget_uses_max_attempts() -> None:
 
 
 async def test_set_preset_applied_before_next_turn() -> None:
-    from vibey.domain.claudeloop.control import SetPresetCommand
-    from vibey.domain.claudeloop.model_profile import DEFAULT_MODEL_HIGH
+    from vibey.domain.claudeloop.models.set_preset_command import SetPresetCommand
+    from vibey.domain.claudeloop.services.model_profile_support import ModelProfileSupport
 
     control = FakeRunControl(
         script=[
@@ -672,17 +668,14 @@ async def test_set_preset_applied_before_next_turn() -> None:
     result = await runner.run(initial_prompt="start", continue_prompt="keep")
     assert result.success is True
     assert gateway.profiles
-    assert gateway.profiles[0].model == DEFAULT_MODEL_HIGH
+    assert gateway.profiles[0].model == ModelProfileSupport.DEFAULT_MODEL_HIGH
     assert any(e[0] == "chatter.prompt" for e in events.events)
     assert any(e[0] == "model.profile_changed" for e in events.events)
 
 
 async def test_auto_escalate_after_two_no_progress_continues() -> None:
-    from vibey.domain.claudeloop.model_profile import (
-        DEFAULT_MODEL_MEDIUM,
-        ModelAliases,
-        profile_for_preset,
-    )
+    from vibey.domain.claudeloop.services.model_aliases import ModelAliases
+    from vibey.domain.claudeloop.services.model_profile_support import ModelProfileSupport
 
     plan = WorkPlan.parse("- [ ] alpha\n- [ ] beta\n")
     clock = FakeClock(start=NOW)
@@ -708,14 +701,14 @@ async def test_auto_escalate_after_two_no_progress_continues() -> None:
         save_points=FakeSavePointStore(),
         plan=plan,
         run_id="r",
-        profile=profile_for_preset("low", ModelAliases()),
+        profile=ModelProfileSupport.profile_for_preset("low", ModelAliases()),
         auto_model=True,
     )
     result = await runner.run(initial_prompt="start", continue_prompt="keep")
     assert result.success is True
     assert any(e[0] == "model.auto_policy" for e in events.events)
     assert gateway.profiles
-    assert gateway.profiles[0].model == DEFAULT_MODEL_MEDIUM
+    assert gateway.profiles[0].model == ModelProfileSupport.DEFAULT_MODEL_MEDIUM
 
 
 async def test_set_model_and_effort_commands() -> None:
@@ -764,7 +757,7 @@ async def test_set_model_and_effort_commands() -> None:
 
 
 async def test_null_savepoint_store_list_and_changes() -> None:
-    from vibey.application.claudeloop.runner import _NullSavePointStore
+    from vibey.application.claudeloop.services._null_save_point_store import _NullSavePointStore
 
     store = _NullSavePointStore()
     assert store.list_points("r") == []
@@ -775,7 +768,8 @@ async def test_null_savepoint_store_list_and_changes() -> None:
 
 
 async def test_auto_downgrade_budget_queues_low() -> None:
-    from vibey.domain.claudeloop.model_profile import ModelAliases, profile_for_preset
+    from vibey.domain.claudeloop.services.model_aliases import ModelAliases
+    from vibey.domain.claudeloop.services.model_profile_support import ModelProfileSupport
 
     clock = FakeClock(start=NOW)
     gateway = FakeAgentGateway(
@@ -801,7 +795,7 @@ async def test_auto_downgrade_budget_queues_low() -> None:
         session_lock=FakeSessionLock(),
         save_points=FakeSavePointStore(),
         run_id="r",
-        profile=profile_for_preset("high", ModelAliases()),
+        profile=ModelProfileSupport.profile_for_preset("high", ModelAliases()),
         max_dollars=10.0,
         auto_model=True,
     )
@@ -820,36 +814,36 @@ async def test_request_set_profile_usecases() -> None:
             self.items.append(command)
 
     inbox = Inbox()
-    assert run_control_uc.request_set_model(inbox, "high", run_id="r").command_type == "set_model"
-    assert run_control_uc.request_set_effort(inbox, "max", run_id="r").command_type == "set_effort"
-    assert run_control_uc.request_set_preset(inbox, "low", run_id="r").command_type == "set_preset"
+    assert EnqueueResult.request_set_model(inbox, "high", run_id="r").command_type == "set_model"
+    assert EnqueueResult.request_set_effort(inbox, "max", run_id="r").command_type == "set_effort"
+    assert EnqueueResult.request_set_preset(inbox, "low", run_id="r").command_type == "set_preset"
     assert (
-        run_control_uc.request_set_permission_mode(inbox, "plan", run_id="r").command_type
+        EnqueueResult.request_set_permission_mode(inbox, "plan", run_id="r").command_type
         == "set_permission_mode"
     )
-    assert run_control_uc.request_set_cwd(inbox, "/tmp", run_id="r").command_type == "set_cwd"
-    assert run_control_uc.request_slash(inbox, "/status", run_id="r").command_type == "slash"
+    assert EnqueueResult.request_set_cwd(inbox, "/tmp", run_id="r").command_type == "set_cwd"
+    assert EnqueueResult.request_slash(inbox, "/status", run_id="r").command_type == "slash"
     assert (
-        run_control_uc.request_tool_decision(inbox, "rid", allow=True, run_id="r").command_type
+        EnqueueResult.request_tool_decision(inbox, "rid", allow=True, run_id="r").command_type
         == "approve_tool"
     )
     assert (
-        run_control_uc.request_tool_decision(
+        EnqueueResult.request_tool_decision(
             inbox, "rid2", allow=False, reason="no", run_id="r"
         ).command_type
         == "deny_tool"
     )
     assert (
-        run_control_uc.request_resource_mutate(
+        EnqueueResult.request_resource_mutate(
             inbox, action="add", kind="skill", value="s", run_id="r"
         ).command_type
         == "resource_mutate"
     )
     assert (
-        run_control_uc.request_response_feedback(inbox, "bad", note="x", run_id="r").command_type
+        EnqueueResult.request_response_feedback(inbox, "bad", note="x", run_id="r").command_type
         == "response_feedback"
     )
-    assert run_control_uc.request_response_retry(inbox, run_id="r").command_type == "response_retry"
+    assert EnqueueResult.request_response_retry(inbox, run_id="r").command_type == "response_retry"
     assert len(inbox.items) == 11
 
 
@@ -892,7 +886,7 @@ async def test_permission_mode_and_retry_applied() -> None:
 
 
 async def test_null_stream_ui_methods() -> None:
-    from vibey.application.claudeloop.runner import _NullStreamUi
+    from vibey.application.claudeloop.services._null_stream_ui import _NullStreamUi
 
     ui = _NullStreamUi()
     ui.on_delta("x", turn_id="t", seq=1)

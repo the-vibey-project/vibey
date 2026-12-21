@@ -7,7 +7,9 @@ import io
 import sys
 from datetime import UTC, datetime
 
-from vibey.infrastructure.claudeloop.progress import ConsoleProgressReporter
+from vibey.infrastructure.claudeloop.services.console_progress_reporter import (
+    ConsoleProgressReporter,
+)
 
 
 def test_turn_sent_prints_attempt_number(monkeypatch) -> None:

@@ -15,14 +15,14 @@ from pathlib import Path
 
 import pytest
 
-from vibey.capabilities.runners.interfaces.scrubbed_launch_interface import (
+from vibey.capabilities.runners.models.mcp_server_spec import McpServerSpec
+from vibey.capabilities.runners.services.interfaces.scrubbed_launch_interface import (
     ScrubbedLaunchInterface,
 )
-from vibey.capabilities.runners.mcp_server_spec import McpServerSpec
-from vibey.capabilities.runners.scrubbed_exec import LAUNCHER_ARGS, LAUNCHER_MODULE
-from vibey.capabilities.runners.scrubbed_launch import ScrubbedLaunch
-from vibey.mcp.runners.mcp_session import McpSession
-from vibey.mcp.runners.stdio_transport import StdioTransport
+from vibey.capabilities.runners.services.scrubbed_exec import ScrubbedExec
+from vibey.capabilities.runners.services.scrubbed_launch import ScrubbedLaunch
+from vibey.mcp.runners.services.mcp_session import McpSession
+from vibey.mcp.runners.services.stdio_transport import StdioTransport
 
 SERVER = Path(__file__).parents[2] / "mcp" / "runners" / "fake_stdio_server.py"
 SENTINEL = "s3ntinel-0b5e55ed"
@@ -37,13 +37,13 @@ def _local(
 
 
 def test_the_argv_is_the_launcher_then_one_allow_per_name_then_the_command() -> None:
-    launch = ScrubbedLaunch(["/usr/bin/python3", "-I", "-m", LAUNCHER_MODULE])
+    launch = ScrubbedLaunch(["/usr/bin/python3", "-I", "-m", ScrubbedExec.LAUNCHER_MODULE])
     assert isinstance(launch, ScrubbedLaunchInterface)
     assert launch.argv(_local("A", "B")) == (
         "/usr/bin/python3",
         "-I",
         "-m",
-        LAUNCHER_MODULE,
+        ScrubbedExec.LAUNCHER_MODULE,
         "--allow",
         "A",
         "--allow",
@@ -64,7 +64,7 @@ def test_the_argv_is_the_launcher_then_one_allow_per_name_then_the_command() -> 
 
 async def test_a_local_server_starts_only_through_the_scrubbed_launcher(tmp_path: Path) -> None:
     server = _local("SENTINEL_ROOT", command=(sys.executable, str(SERVER), "echo-env"))
-    argv = ScrubbedLaunch((sys.executable, *LAUNCHER_ARGS)).argv(server)
+    argv = ScrubbedLaunch((sys.executable, *ScrubbedExec.LAUNCHER_ARGS)).argv(server)
     environ = {
         **os.environ,
         "SENTINEL_ROOT": SENTINEL,

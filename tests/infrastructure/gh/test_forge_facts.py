@@ -5,17 +5,16 @@ from __future__ import annotations
 
 import pytest
 
-from vibey.infrastructure.gh.config import GhConfig
-from vibey.infrastructure.gh.forge import (
-    CHANGE_REQUEST_FACT_KEYS,
-    THREADED_CHANGE_REQUEST_FACT_KEYS,
-    CheckResult,
+from vibey.infrastructure.gh.models.check_result import CheckResult
+from vibey.infrastructure.gh.models.forge import Forge
+from vibey.infrastructure.gh.models.gh_config import GhConfig
+from vibey.infrastructure.gh.services.forgejo_facts import ForgejoFacts
+from vibey.infrastructure.gh.services.git_lab_facts import GitLabFacts
+from vibey.infrastructure.gh.services.interfaces.forgejo_facts_interface import (
+    ForgejoFactsInterface,
 )
-from vibey.infrastructure.gh.forge_forgejo_facts import ForgejoFacts
-from vibey.infrastructure.gh.forge_gitlab_facts import GitLabFacts
-from vibey.infrastructure.gh.interfaces.forge_forgejo_facts_interface import ForgejoFactsInterface
-from vibey.infrastructure.gh.interfaces.forge_gitlab_facts_interface import GitLabFactsInterface
-from vibey.infrastructure.gh.merge_train import judge
+from vibey.infrastructure.gh.services.interfaces.git_lab_facts_interface import GitLabFactsInterface
+from vibey.infrastructure.gh.services.verdict import Verdict
 
 PULL = {
     "number": 7,
@@ -297,11 +296,11 @@ def test_gitlab_facts_translate_a_merge_request():
 def test_fact_keys_are_exactly_the_schema(threaded):
     forgejo, gitlab = ForgejoFacts(), GitLabFacts()
     if threaded:
-        keys = set(THREADED_CHANGE_REQUEST_FACT_KEYS)
+        keys = set(Forge.THREADED_CHANGE_REQUEST_FACT_KEYS)
         assert set(forgejo.threaded(PULL, [], [], [])) == keys
         assert set(gitlab.threaded(MR, [], {}, [], {})) == keys
         return
-    keys = set(CHANGE_REQUEST_FACT_KEYS)
+    keys = set(Forge.CHANGE_REQUEST_FACT_KEYS)
     assert set(forgejo.change_request(PULL, [], [])) == keys
     assert set(gitlab.change_request(MR, [], {})) == keys
     without = keys - {"changedFiles"}
@@ -323,9 +322,9 @@ def test_the_facts_feed_the_unchanged_merge_judge(tmp_path):
     }
     statuses = [{"context": f"{gate} (pull_request)", "state": "success"} for gate in gates]
     reviews = [{"user": {"login": "bo"}, "state": "APPROVED"}]
-    assert judge(ForgejoFacts().change_request(pull, statuses, reviews), cfg).ready
+    assert Verdict.judge(ForgejoFacts().change_request(pull, statuses, reviews), cfg).ready
     mr = {**MR, "source_project_id": 1, "target_project_id": 1}
     gitlab_statuses = [{"name": gate, "status": "success"} for gate in gates]
     approvals = {"approved": True, "approved_by": [{"user": {"username": "bo"}}]}
     facts = GitLabFacts().change_request(mr, gitlab_statuses, approvals)
-    assert judge(facts, cfg).ready
+    assert Verdict.judge(facts, cfg).ready

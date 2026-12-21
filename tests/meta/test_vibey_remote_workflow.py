@@ -16,8 +16,8 @@ from typing import Any
 
 import yaml
 
-from vibey.domain.engine.remote_command import RemoteCommand
-from vibey.infrastructure.engine.workflows.gh_workflows import RESULT_ARTIFACT, RESULT_FILE
+from vibey.domain.engine.services.remote_command import RemoteCommand
+from vibey.infrastructure.engine.models.gh_workflows import GhWorkflows
 
 WORKFLOW = Path(__file__).resolve().parents[2] / ".github" / "workflows" / "vibey-remote.yml"
 
@@ -44,10 +44,10 @@ def test_the_report_is_the_artifact_the_adapter_downloads() -> None:
     upload = next(
         s for s in job["steps"] if str(s.get("uses", "")).startswith("actions/upload-artifact")
     )
-    assert upload["with"]["name"] == RESULT_ARTIFACT
+    assert upload["with"]["name"] == GhWorkflows.RESULT_ARTIFACT
     assert upload["if"] == "always()"
     runner = (Path(__file__).resolve().parents[2] / "scripts" / "vibey_remote.py").read_text()
-    assert f'"{RESULT_FILE}"' in runner
+    assert f'"{GhWorkflows.RESULT_FILE}"' in runner
 
 
 def test_the_command_line_arrives_through_env_and_nothing_can_write() -> None:

@@ -7,20 +7,20 @@ import json
 import uuid
 from pathlib import Path
 
-from vibey.infrastructure.codexloop.events import JsonlRunEventSink
-from vibey.infrastructure.codexloop.redact import REDACTED_VALUE
-from vibey.infrastructure.codexloop.rundir import RunDirectory, runs_root_for
-from vibey.infrastructure.codexloop.state import FileRunStateStore
+from vibey.infrastructure.codexloop.repositories.file_run_state_store import FileRunStateStore
+from vibey.infrastructure.codexloop.services.jsonl_run_event_sink import JsonlRunEventSink
+from vibey.infrastructure.codexloop.services.redact_support import RedactSupport
+from vibey.infrastructure.codexloop.services.run_directory import RunDirectory
 
 _SK_TOKEN = "sk-abcdefghijklmnopqrstuvwxyz0123"
 
 
 def test_runs_root_is_under_codexloop(tmp_path: Path) -> None:
-    assert runs_root_for(tmp_path) == tmp_path / ".codexloop" / "runs"
+    assert RunDirectory.runs_root_for(tmp_path) == tmp_path / ".codexloop" / "runs"
 
 
 def test_run_directory_layout(tmp_path: Path) -> None:
-    directory = RunDirectory.create(runs_root_for(tmp_path))
+    directory = RunDirectory.create(RunDirectory.runs_root_for(tmp_path))
     assert directory.meta_path.is_file()
     assert directory.state_path.is_file()
     assert directory.events_path.is_file()
@@ -31,9 +31,9 @@ def test_run_directory_layout(tmp_path: Path) -> None:
 
 
 def test_create_is_idempotent(tmp_path: Path) -> None:
-    first = RunDirectory.create(runs_root_for(tmp_path))
+    first = RunDirectory.create(RunDirectory.runs_root_for(tmp_path))
     first.inbox.joinpath("keep.me").write_text("ok", encoding="utf-8")
-    second = RunDirectory.create(runs_root_for(tmp_path), run_id=first.run_id)
+    second = RunDirectory.create(RunDirectory.runs_root_for(tmp_path), run_id=first.run_id)
     assert second.root == first.root
     assert second.inbox.joinpath("keep.me").read_text(encoding="utf-8") == "ok"
     assert second.meta_path.is_file()
@@ -42,7 +42,7 @@ def test_create_is_idempotent(tmp_path: Path) -> None:
 
 
 def test_update_meta_merges_effective_settings(tmp_path: Path) -> None:
-    directory = RunDirectory.create(runs_root_for(tmp_path))
+    directory = RunDirectory.create(RunDirectory.runs_root_for(tmp_path))
     directory.update_meta({"sandbox_mode": "workspace-write", "network_access": True})
     meta = json.loads(directory.meta_path.read_text(encoding="utf-8"))
     assert meta["run_id"] == directory.run_id
@@ -51,15 +51,15 @@ def test_update_meta_merges_effective_settings(tmp_path: Path) -> None:
 
 
 def test_update_meta_recovers_from_non_object_json(tmp_path: Path) -> None:
-    directory = RunDirectory.create(runs_root_for(tmp_path))
+    directory = RunDirectory.create(RunDirectory.runs_root_for(tmp_path))
     directory.meta_path.write_text("[]\n", encoding="utf-8")
     directory.update_meta({"network_access": False})
     assert json.loads(directory.meta_path.read_text(encoding="utf-8")) == {"network_access": False}
 
 
 def test_run_id_is_uuid_and_never_reused(tmp_path: Path) -> None:
-    first = RunDirectory.create(runs_root_for(tmp_path))
-    second = RunDirectory.create(runs_root_for(tmp_path))
+    first = RunDirectory.create(RunDirectory.runs_root_for(tmp_path))
+    second = RunDirectory.create(RunDirectory.runs_root_for(tmp_path))
     assert first.run_id != second.run_id
     uuid.UUID(first.run_id)
     uuid.UUID(second.run_id)
@@ -69,7 +69,7 @@ def test_run_id_is_uuid_and_never_reused(tmp_path: Path) -> None:
 
 
 def test_file_run_state_store_roundtrip(tmp_path: Path) -> None:
-    runs_root = runs_root_for(tmp_path)
+    runs_root = RunDirectory.runs_root_for(tmp_path)
     directory = RunDirectory.create(runs_root)
     store = FileRunStateStore(runs_root)
     assert store.load("missing") is None
@@ -82,7 +82,7 @@ def test_file_run_state_store_roundtrip(tmp_path: Path) -> None:
 
 
 def test_file_run_state_store_redacts_secrets(tmp_path: Path) -> None:
-    runs_root = runs_root_for(tmp_path)
+    runs_root = RunDirectory.runs_root_for(tmp_path)
     directory = RunDirectory.create(runs_root)
     store = FileRunStateStore(runs_root)
     store.save(
@@ -90,9 +90,9 @@ def test_file_run_state_store_redacts_secrets(tmp_path: Path) -> None:
         {"phase": "turn", "secret_value": "super-secret", "note": _SK_TOKEN},
     )
     raw = json.loads(directory.state_path.read_text(encoding="utf-8"))
-    assert raw["secret_value"] == REDACTED_VALUE
+    assert raw["secret_value"] == RedactSupport.REDACTED_VALUE
     assert _SK_TOKEN not in raw["note"]
-    assert REDACTED_VALUE in raw["note"]
+    assert RedactSupport.REDACTED_VALUE in raw["note"]
 
 
 def test_state_store_non_object_json_is_none(tmp_path: Path) -> None:
@@ -112,7 +112,7 @@ def test_event_sink_creates_missing_file(tmp_path: Path) -> None:
 
 
 def test_event_sink_appends_redacted_jsonl(tmp_path: Path) -> None:
-    directory = RunDirectory.create(runs_root_for(tmp_path))
+    directory = RunDirectory.create(RunDirectory.runs_root_for(tmp_path))
     sink = JsonlRunEventSink(directory.events_path)
     sink.emit({"event_type": "turn.started", "note": _SK_TOKEN, "ok": True})
     sink.emit({"event_type": "turn.completed"})
@@ -122,5 +122,5 @@ def test_event_sink_appends_redacted_jsonl(tmp_path: Path) -> None:
     assert lines[0]["event_type"] == "turn.started"
     assert lines[0]["ok"] is True
     assert _SK_TOKEN not in json.dumps(lines[0])
-    assert lines[0]["note"] == REDACTED_VALUE
+    assert lines[0]["note"] == RedactSupport.REDACTED_VALUE
     assert lines[1]["event_type"] == "turn.completed"

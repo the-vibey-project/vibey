@@ -9,33 +9,39 @@ from uuid import UUID, uuid4
 import pytest
 
 from tests.application.fakes import FakeJobRepository
-from vibey.application.engine.dto import EnqueueRequest, ProjectRecord, QueueEntry
-from vibey.application.engine.interfaces import (
-    CallerIdentity,
-    JobPriorityStore,
-    PriorityGrantReader,
+from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
+from vibey.application.engine.contracts.project_record import ProjectRecord
+from vibey.application.engine.contracts.queue_entry import QueueEntry
+from vibey.application.engine.services.interfaces.caller_identity_interface import (
+    CallerIdentityInterface,
+)
+from vibey.application.engine.services.interfaces.job_priority_store_interface import (
+    JobPriorityStoreInterface,
+)
+from vibey.application.engine.services.interfaces.priority_grant_reader_interface import (
+    PriorityGrantReaderInterface,
+)
+from vibey.application.engine.services.interfaces.queue_priority_service_interface import (
     QueuePriorityServiceInterface,
 )
-from vibey.application.engine.queue_priority import QueuePriorityService
-from vibey.domain.engine.config import ConfigError
-from vibey.domain.engine.errors import (
-    DependencyCannotFinish,
-    PriorityRefused,
-    ReorderRefused,
-    UnknownJob,
-    UnknownProject,
-    WrongPhase,
-)
-from vibey.domain.engine.phase import Phase, StoredPhase, UnrecognizedPhase
-from vibey.domain.engine.queue_priority import (
-    Caller,
-    MovedJob,
-    PriorityAction,
-    PriorityChange,
-    PriorityContext,
-    PriorityGrant,
-    PriorityRefusal,
-)
+from vibey.application.engine.services.queue_priority_service import QueuePriorityService
+from vibey.domain.engine.models.caller import Caller
+from vibey.domain.engine.models.config_error import ConfigError
+from vibey.domain.engine.models.dependency_cannot_finish import DependencyCannotFinish
+from vibey.domain.engine.models.moved_job import MovedJob
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.priority_action import PriorityAction
+from vibey.domain.engine.models.priority_change import PriorityChange
+from vibey.domain.engine.models.priority_context import PriorityContext
+from vibey.domain.engine.models.priority_refusal import PriorityRefusal
+from vibey.domain.engine.models.priority_refused import PriorityRefused
+from vibey.domain.engine.models.reorder_refused import ReorderRefused
+from vibey.domain.engine.models.unknown_job import UnknownJob
+from vibey.domain.engine.models.unknown_project import UnknownProject
+from vibey.domain.engine.models.unrecognized_phase import UnrecognizedPhase
+from vibey.domain.engine.models.wrong_phase import WrongPhase
+from vibey.domain.engine.services.phase_support import StoredPhase
+from vibey.domain.engine.services.priority_grant import PriorityGrant
 
 NOW = datetime(2026, 9, 24, 12, 0, tzinfo=UTC)
 PROJECT = UUID(int=77)
@@ -169,9 +175,9 @@ def _service(
 
 def test_the_fakes_and_the_service_satisfy_their_seams() -> None:
     store = FakePriorityStore()
-    assert isinstance(store, JobPriorityStore)
-    assert isinstance(FakeGrants(), PriorityGrantReader)
-    assert isinstance(FakeCaller(), CallerIdentity)
+    assert isinstance(store, JobPriorityStoreInterface)
+    assert isinstance(FakeGrants(), PriorityGrantReaderInterface)
+    assert isinstance(FakeCaller(), CallerIdentityInterface)
     assert isinstance(_service(store), QueuePriorityServiceInterface)
 
 

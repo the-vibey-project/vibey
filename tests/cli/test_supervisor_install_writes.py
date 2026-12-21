@@ -12,8 +12,8 @@ from pathlib import Path
 
 import pytest
 
-from vibey.cli.engine.supervisor import EXIT_CONFIG, SupervisorCommand
-from vibey.infrastructure.engine.supervisor import SupervisorHost
+from vibey.cli.engine.services.supervisor_command import SupervisorCommand
+from vibey.infrastructure.engine.services.supervisor_host import SupervisorHost
 
 
 def _no_manager(argv: Sequence[str]) -> tuple[int, str]:
@@ -74,7 +74,7 @@ def test_a_value_no_unit_can_carry_writes_nothing_and_exits_78(
         platform="systemd", repo=repo, out=None, config=None
     )
 
-    assert code == EXIT_CONFIG
+    assert code == SupervisorCommand.EXIT_CONFIG
     assert "control character" in capsys.readouterr().err
     assert not (tmp_path / "home" / ".config" / "systemd" / "user").exists() or not any(
         (tmp_path / "home" / ".config" / "systemd" / "user").iterdir()

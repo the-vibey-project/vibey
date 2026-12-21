@@ -15,8 +15,8 @@ from pathlib import Path
 
 import pytest
 
-from vibey.domain.codexloop.savepoint import SavePointRef
-from vibey.infrastructure.codexloop.git_savepoints import GitSavePointStore
+from vibey.domain.codexloop.models.save_point_ref import SavePointRef
+from vibey.infrastructure.codexloop.repositories.git_save_point_store import GitSavePointStore
 
 
 def _store(tmp_path: Path) -> GitSavePointStore:

@@ -108,7 +108,7 @@ def test_new_package_directories_get_empty_inits(applied: tuple[Path, list[str]]
 def test_dotted_names_are_renamed_in_code_and_strings(applied: tuple[Path, list[str]]) -> None:
     root, _ = applied
     run = (root / "src/vibey/application/engine/run.py").read_text()
-    assert "from vibey.domain.engine.plan import Plan" in run
+    assert "from vibey.domain.engine.services.engine_plan import Plan" in run
     assert "'vibey.domain.engine.plan.Plan'" in run
     test = (root / "tests/test_x.py").read_text()
     assert "import vibey.domain.loop.plan as p" in test

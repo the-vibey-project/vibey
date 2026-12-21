@@ -33,10 +33,10 @@ from uuid import UUID
 import asyncpg
 import pytest
 
-from vibey.application.engine.dto import EnqueueRequest
-from vibey.domain.engine.job import JobState
-from vibey.domain.engine.phase import Phase
-from vibey.infrastructure.engine.db.job_repository import PostgresJobRepository
+from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
+from vibey.domain.engine.models.job_state import JobState
+from vibey.domain.engine.models.phase import Phase
+from vibey.infrastructure.engine.repositories.postgres_job_repository import PostgresJobRepository
 
 JOB_COUNT = 500
 WORKER_COUNT = 8

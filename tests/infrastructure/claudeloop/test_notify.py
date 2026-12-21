@@ -7,7 +7,7 @@ import io
 import sys
 from contextlib import redirect_stderr
 
-from vibey.infrastructure.claudeloop.notify import StderrNotifier
+from vibey.infrastructure.claudeloop.services.stderr_notifier import StderrNotifier
 
 
 def test_notify_prints_banner_message_to_stderr() -> None:

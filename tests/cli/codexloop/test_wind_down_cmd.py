@@ -9,20 +9,20 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-from vibey.cli.codexloop.app import app
-from vibey.domain.codexloop.errors import ConfigurationError
-from vibey.infrastructure.codexloop.rundir import RunDirectory, runs_root_for
+from vibey.cli.codexloop.controllers.app_support import AppSupport
+from vibey.domain.codexloop.models.configuration_error import ConfigurationError
+from vibey.infrastructure.codexloop.services.run_directory import RunDirectory
 
 _RUNNER = CliRunner()
 
 
 def _invoke(*args: str) -> object:
-    return _RUNNER.invoke(app, list(args))
+    return _RUNNER.invoke(AppSupport.app, list(args))
 
 
 def _seed_run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> RunDirectory:
     monkeypatch.chdir(tmp_path)
-    return RunDirectory.create(runs_root_for(tmp_path))
+    return RunDirectory.create(RunDirectory.runs_root_for(tmp_path))
 
 
 def test_wind_down_with_default_reason(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -54,7 +54,9 @@ def test_wind_down_configuration_error_exits_2(monkeypatch: pytest.MonkeyPatch) 
     def boom(*_a: object, **_k: object) -> object:
         raise ConfigurationError("no run directory")
 
-    monkeypatch.setattr("vibey.cli.codexloop.commands.wind_down_cmd.enqueue_run_control", boom)
+    monkeypatch.setattr(
+        "vibey.bootstrap.codexloop.services.bootstrap.Bootstrap.enqueue_run_control", boom
+    )
     result = _invoke("wind-down")
     assert result.exit_code == 2
     assert "no run directory" in result.output
@@ -66,7 +68,9 @@ def test_wind_down_value_error_exits_2(monkeypatch: pytest.MonkeyPatch) -> None:
     def boom(*_a: object, **_k: object) -> object:
         raise ValueError("invalid run_id format")
 
-    monkeypatch.setattr("vibey.cli.codexloop.commands.wind_down_cmd.enqueue_run_control", boom)
+    monkeypatch.setattr(
+        "vibey.bootstrap.codexloop.services.bootstrap.Bootstrap.enqueue_run_control", boom
+    )
     result = _invoke("wind-down", "--run-id", "bad-id")
     assert result.exit_code == 2
     assert "invalid run_id format" in result.output

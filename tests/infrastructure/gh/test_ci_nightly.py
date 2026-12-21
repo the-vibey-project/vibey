@@ -17,13 +17,11 @@ import json
 import pytest
 
 from tests.infrastructure.gh.test_tracking_issue import REPO, FakeForge
-from vibey.cli.gh import cli
-from vibey.infrastructure.gh.ci_nightly import CiNightly
-from vibey.infrastructure.gh.interfaces.ci_nightly_interface import (
-    CiNightlyInterface,
-    NightlyVerdict,
-)
-from vibey.infrastructure.gh.tracking_issue import TrackingIssue
+from vibey.cli.gh.services.cli import Cli
+from vibey.infrastructure.gh.models.nightly_verdict import NightlyVerdict
+from vibey.infrastructure.gh.services.ci_nightly import CiNightly
+from vibey.infrastructure.gh.services.interfaces.ci_nightly_interface import CiNightlyInterface
+from vibey.infrastructure.gh.services.tracking_issue import TrackingIssue
 
 TIP = "c" * 40
 RUN = 41
@@ -281,14 +279,14 @@ def test_the_run_is_read_for_its_branch_and_commit() -> None:
 
 
 def wire(monkeypatch, forge: FakeForge) -> None:
-    monkeypatch.setattr("vibey.infrastructure.gh.ci_nightly.GhTransport", lambda: forge)
+    monkeypatch.setattr("vibey.infrastructure.gh.services.gh_transport.GhTransport", lambda: forge)
     monkeypatch.setenv("GH_REPO", REPO)
 
 
 def test_the_cli_reports(monkeypatch, capsys) -> None:
     forge = red_forge([job("gates", "failure")])
     wire(monkeypatch, forge)
-    status = cli.main(
+    status = Cli.main(
         [
             "ci-nightly",
             "report",
@@ -310,7 +308,7 @@ def test_the_cli_reports(monkeypatch, capsys) -> None:
 def test_the_cli_reports_an_unknown_result_without_an_issue_number(monkeypatch, capsys) -> None:
     forge = red_forge([])
     wire(monkeypatch, forge)
-    assert cli.main(["ci-nightly", "report", "--run-id", str(RUN), "--result", "cancelled"]) == 0
+    assert Cli.main(["ci-nightly", "report", "--run-id", str(RUN), "--result", "cancelled"]) == 0
     out = capsys.readouterr().out
     assert out.startswith("vibey-gh: unknown") and "#" not in out
 
@@ -319,7 +317,7 @@ def test_the_cli_fails_loudly_when_the_run_cannot_be_read(monkeypatch, capsys) -
     forge = FakeForge()
     forge.fail = "actions/runs"
     wire(monkeypatch, forge)
-    assert cli.main(["ci-nightly", "report", "--run-id", str(RUN), "--result", "failure"]) == 1
+    assert Cli.main(["ci-nightly", "report", "--run-id", str(RUN), "--result", "failure"]) == 1
     assert "HTTP 502" in capsys.readouterr().out
 
 
@@ -327,6 +325,6 @@ def test_the_cli_prints_the_watermark(monkeypatch, capsys) -> None:
     forge = FakeForge()
     forge.extra[RUNS] = green_run()
     wire(monkeypatch, forge)
-    status = cli.main(["ci-nightly", "last-green", "--workflow-ref", REF, "--branch", "develop"])
+    status = Cli.main(["ci-nightly", "last-green", "--workflow-ref", REF, "--branch", "develop"])
     assert status == 0
     assert capsys.readouterr().out == f"last_green={TIP}\n"

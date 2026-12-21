@@ -11,16 +11,19 @@ from uuid import uuid4
 import pytest
 
 from tests.application.fakes import make_job
-from vibey.application.engine.build_engine_run import run_and_record
-from vibey.application.engine.dto import EngineEvent, RunHandle
-from vibey.infrastructure.engine.engines.descriptors import CLAUDELOOP
-from vibey.infrastructure.engine.otel import TelemetryTracer
+from vibey.application.engine.contracts.engine_event import EngineEvent
+from vibey.application.engine.contracts.run_handle import RunHandle
+from vibey.application.engine.services.run_outcome import RunOutcome
+from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
+    ClaudeloopLocalDescriptors,
+)
+from vibey.infrastructure.engine.services.telemetry_tracer import TelemetryTracer
 
 
 class _NoExitCodeEngine:
     """An adapter without the optional run_exit_code capability."""
 
-    descriptor = CLAUDELOOP
+    descriptor = ClaudeloopLocalDescriptors.CLAUDELOOP
 
     async def tail(self, handle: RunHandle) -> AsyncIterator[EngineEvent]:
         return
@@ -76,7 +79,7 @@ class _TurnEngine(_NoExitCodeEngine):
 def _handle() -> RunHandle:
     return RunHandle(
         run_id=uuid4(),
-        engine_id=CLAUDELOOP.engine_id,
+        engine_id=ClaudeloopLocalDescriptors.CLAUDELOOP.engine_id,
         run_dir=Path("/tmp/unused"),
         pid=None,
     )
@@ -85,7 +88,7 @@ def _handle() -> RunHandle:
 async def test_adapter_without_the_capability_reports_no_exit_code() -> None:
     job = replace(make_job(uuid4()), kind="build.implement")
 
-    outcome = await run_and_record(
+    outcome = await RunOutcome.run_and_record(
         _NoExitCodeEngine(),  # type: ignore[arg-type]
         _NullLedger(),
         job=job,
@@ -100,7 +103,7 @@ async def test_adapter_without_the_capability_reports_no_exit_code() -> None:
 async def test_exit_code_outcome_keeps_diagnostics_for_failure_attribution() -> None:
     job = replace(make_job(uuid4()), kind="build.implement")
 
-    outcome = await run_and_record(
+    outcome = await RunOutcome.run_and_record(
         _DiagnosticEngine(),  # type: ignore[arg-type]
         _NullLedger(),
         job=job,
@@ -115,7 +118,7 @@ async def test_event_and_optional_diagnostics_are_retained_and_released() -> Non
     job = replace(make_job(uuid4()), kind="build.implement")
     engine = _EventDiagnosticEngine()
 
-    outcome = await run_and_record(
+    outcome = await RunOutcome.run_and_record(
         engine,  # type: ignore[arg-type]
         _RecordingLedger(),
         job=job,
@@ -131,7 +134,7 @@ async def test_turn_events_create_child_telemetry_spans() -> None:
     tracer = TelemetryTracer()
     job = replace(make_job(uuid4()), kind="build.implement")
 
-    await run_and_record(
+    await RunOutcome.run_and_record(
         _TurnEngine(),
         _RecordingLedger(),
         job=job,
@@ -147,21 +150,21 @@ async def test_turn_events_create_child_telemetry_spans() -> None:
 
 async def test_misconfiguration_gate_returns_none_for_non_78_exit() -> None:
     """misconfiguration_gate returns None for any exit except 78."""
-    from vibey.domain.engine.engine import EXIT_CODE_BACKEND_MISCONFIGURED
+    from vibey.domain.engine.services.engine import Engine
 
     class _Exit77Engine(_NoExitCodeEngine):
         def run_exit_code(self, handle: RunHandle) -> int | None:
-            return EXIT_CODE_BACKEND_MISCONFIGURED - 1
+            return Engine.EXIT_CODE_BACKEND_MISCONFIGURED - 1
 
     job = replace(make_job(uuid4()), kind="build.implement")
-    outcome = await run_and_record(
+    outcome = await RunOutcome.run_and_record(
         _Exit77Engine(),  # type: ignore[arg-type]
         _NullLedger(),
         job=job,
         handle=_handle(),
     )
 
-    assert outcome.misconfiguration_gate(CLAUDELOOP, "item") is None
+    assert outcome.misconfiguration_gate(ClaudeloopLocalDescriptors.CLAUDELOOP, "item") is None
 
 
 class _CapacityNoStateEngine(_NoExitCodeEngine):
@@ -180,7 +183,7 @@ async def test_capacity_rejected_without_state_defaults_to_none() -> None:
     """CAPACITY_REJECTED with missing/empty capacity_state leaves capacity_state None."""
     job = replace(make_job(uuid4()), kind="build.implement")
 
-    outcome = await run_and_record(
+    outcome = await RunOutcome.run_and_record(
         _CapacityNoStateEngine(),  # type: ignore[arg-type]
         _RecordingLedger(),
         job=job,
@@ -222,7 +225,7 @@ async def test_a_run_past_its_deadline_is_stopped_and_reported() -> None:
     engine = _HangingEngine()
     job = replace(make_job(uuid4()), kind="build.implement")
 
-    outcome = await run_and_record(
+    outcome = await RunOutcome.run_and_record(
         engine,  # type: ignore[arg-type]
         _RecordingLedger(),
         job=job,
@@ -239,7 +242,7 @@ async def test_a_failing_stop_is_reported_not_swallowed() -> None:
     engine = _HangingEngine(stop_raises=True)
     job = replace(make_job(uuid4()), kind="build.implement")
 
-    outcome = await run_and_record(
+    outcome = await RunOutcome.run_and_record(
         engine,  # type: ignore[arg-type]
         _RecordingLedger(),
         job=job,
@@ -255,7 +258,7 @@ async def test_a_failing_stop_is_reported_not_swallowed() -> None:
 async def test_a_run_inside_its_deadline_is_untouched() -> None:
     job = replace(make_job(uuid4()), kind="build.implement")
 
-    outcome = await run_and_record(
+    outcome = await RunOutcome.run_and_record(
         _TurnEngine(),  # type: ignore[arg-type]
         _RecordingLedger(),
         job=job,
@@ -277,7 +280,7 @@ async def test_an_engines_own_timeout_is_never_mistaken_for_the_deadline() -> No
     job = replace(make_job(uuid4()), kind="build.implement")
 
     with pytest.raises(TimeoutError, match="own socket"):
-        await run_and_record(
+        await RunOutcome.run_and_record(
             _OwnTimeoutEngine(),  # type: ignore[arg-type]
             _RecordingLedger(),
             job=job,
@@ -287,10 +290,15 @@ async def test_an_engines_own_timeout_is_never_mistaken_for_the_deadline() -> No
 
 
 def test_the_deadline_detail_names_the_engine_and_the_limit() -> None:
-    from vibey.application.engine.build_engine_run import RunOutcome
+    from vibey.application.engine.services.run_outcome import RunOutcome
 
-    assert RunOutcome(complete=False, capacity_rejected=False).deadline_detail(CLAUDELOOP) is None
+    assert (
+        RunOutcome(complete=False, capacity_rejected=False).deadline_detail(
+            ClaudeloopLocalDescriptors.CLAUDELOOP
+        )
+        is None
+    )
     detail = RunOutcome(
         complete=True, capacity_rejected=False, timed_out_after=timedelta(minutes=240)
-    ).deadline_detail(CLAUDELOOP)
+    ).deadline_detail(ClaudeloopLocalDescriptors.CLAUDELOOP)
     assert detail == ("engine claudeloop ran past its 240-minute wall-clock limit and was stopped")

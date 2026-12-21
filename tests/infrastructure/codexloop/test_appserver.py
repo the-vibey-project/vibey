@@ -10,8 +10,9 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from tests.application.codexloop.fakes import FakeLogger
-from vibey.domain.codexloop.capacity import PlanWindows
-from vibey.infrastructure.codexloop.appserver.client import DEFAULT_ARGV, AppServerClient
+from vibey.domain.codexloop.models.plan_windows import PlanWindows
+from vibey.infrastructure.codexloop.services.app_server_client import AppServerClient
+from vibey.infrastructure.codexloop.services.client import Client
 
 SHIM = Path(__file__).resolve().parents[2] / "system" / "codexloop" / "shim" / "fake_appserver.py"
 CONSUME = "account/rateLimitResetCredit/consume"
@@ -68,7 +69,7 @@ def _methods(messages: list[dict[str, object]]) -> list[str]:
 
 
 def test_default_argv_is_codex_app_server_stdio() -> None:
-    assert DEFAULT_ARGV == ["codex", "app-server", "--stdio"]
+    assert Client.DEFAULT_ARGV == ["codex", "app-server", "--stdio"]
 
 
 async def test_handshake_sends_initialize_initialized_then_rate_limits_read(

@@ -28,20 +28,17 @@ import os
 os.environ.setdefault("USE_MOCK_BOOTSTRAP", "true")
 os.environ.setdefault("AZURE_BOOTSTRAP_ALLOW_RESET", "1")
 
-from vibey.bootstrap.bootstrap.package_facade import (
-    configure_transports,
-    list_transports,
-    register_transport,
-)
-from vibey.infrastructure.bootstrap.logging import JsonLogFormatter, correlation_scope
+from vibey.infrastructure.bootstrap.services.correlation_filter import CorrelationFilter
+from vibey.infrastructure.bootstrap.services.json_log_formatter import JsonLogFormatter
+from vibey.infrastructure.bootstrap.services.transports import Transports
 
 
 def main() -> None:
     logger = logging.getLogger("example.transports")
 
     # Console on, App Insights + Sumo off (no connection string / collector URL here).
-    configure_transports(console=True, app_insights=False, sumo_logic=False)
-    with correlation_scope(request_id="req-42"):
+    Transports.configure_transports(console=True, app_insights=False, sumo_logic=False)
+    with CorrelationFilter.correlation_scope(request_id="req-42"):
         logger.info("console transport active", extra={"user_id": "u1"})
 
     # Register a custom in-memory transport that captures JSON lines.
@@ -55,13 +52,13 @@ def main() -> None:
         def emit(self, record: logging.LogRecord) -> None:
             captured.append(self.format(record))
 
-    register_transport("capture", _CaptureHandler, replace=True)
-    from vibey.bootstrap.bootstrap.package_facade import enable_transport
+    Transports.register_transport("capture", _CaptureHandler, replace=True)
+    from vibey.infrastructure.bootstrap.services.transports import Transports
 
-    enable_transport("capture")
+    Transports.enable_transport("capture")
     logger.warning("shipped as JSON", extra={"api_key": "supersecret", "order_id": 7})
 
-    snapshot = list_transports()
+    snapshot = Transports.list_transports()
     masked = '"api_key": "***"' in captured[-1]
 
     # ── Verified summary ───────────────────────────────────────────────
@@ -72,9 +69,9 @@ def main() -> None:
     print(f"  custom captured lines: {len(captured)}")
     print(f"  api_key masked in JSON: {masked}")
 
-    from vibey.infrastructure.bootstrap.transports import _reset_transports
+    from vibey.infrastructure.bootstrap.services.transports import Transports
 
-    _reset_transports()  # closes handlers / joins Sumo thread
+    Transports._reset_transports()  # closes handlers / joins Sumo thread
 
 
 if __name__ == "__main__":

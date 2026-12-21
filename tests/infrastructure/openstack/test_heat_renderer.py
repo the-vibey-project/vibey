@@ -6,21 +6,19 @@ from typing import Any
 
 import pytest
 
-from vibey.domain.engine.deployment import (
-    AzureTargetScope,
-    CostBoundary,
-    DeploymentSpec,
-    IdentityAuthority,
-    RecoveryPolicy,
-    TopologyConfig,
-    VerificationContract,
+from vibey.domain.engine.models.cost_boundary import CostBoundary
+from vibey.domain.engine.models.identity_authority import IdentityAuthority
+from vibey.domain.engine.models.recovery_policy import RecoveryPolicy
+from vibey.domain.engine.models.topology_config import TopologyConfig
+from vibey.domain.engine.models.verification_contract import VerificationContract
+from vibey.domain.engine.services.azure_target_scope import AzureTargetScope
+from vibey.domain.engine.services.deployment_spec import DeploymentSpec
+from vibey.infrastructure.engine.models.heat import Heat
+from vibey.infrastructure.engine.models.unsupported_heat_topology import UnsupportedHeatTopology
+from vibey.infrastructure.engine.services.heat_template_renderer import HeatTemplateRenderer
+from vibey.infrastructure.engine.services.interfaces.heat_template_renderer_interface import (
+    HeatTemplateRendererInterface,
 )
-from vibey.infrastructure.engine.openstack import (
-    DEFAULT_IMAGE,
-    HeatTemplateRenderer,
-    UnsupportedHeatTopology,
-)
-from vibey.infrastructure.engine.openstack.interfaces import HeatTemplateRendererInterface
 
 
 def _spec(**topology_changes: Any) -> DeploymentSpec:
@@ -138,7 +136,7 @@ def test_custom_image_is_the_parameter_default():
     template = renderer.render(_spec())
     assert template["parameters"]["image"]["default"] == "registry.local/app:1"
     assert renderer.image == "registry.local/app:1"
-    assert HeatTemplateRenderer().image == DEFAULT_IMAGE == "docker.io/library/nginx:stable"
+    assert HeatTemplateRenderer().image == Heat.DEFAULT_IMAGE == "docker.io/library/nginx:stable"
 
 
 @pytest.mark.parametrize(

@@ -8,16 +8,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from vibey.bootstrap.skills import package_facade
-from vibey.bootstrap.skills.package_facade import (
-    Skill,
-    _parse_frontmatter,
-    iter_skills,
-    marketplace_manifest,
-    marketplace_manifest_path,
-    marketplace_root,
-    plugins_root,
-)
+from vibey.bootstrap.skills.services.skill import Skill
 
 
 def make_marketplace(root: Path) -> Path:
@@ -60,27 +51,29 @@ class MarketplaceRootTests(unittest.TestCase):
         self.temp.cleanup()
 
     def test_source_checkout_resolves_to_the_repository_root(self) -> None:
-        root = marketplace_root()
+        root = Skill.marketplace_root()
         self.assertTrue((root / ".claude-plugin" / "marketplace.json").is_file())
-        self.assertEqual(plugins_root(), root / "plugins")
-        self.assertEqual(marketplace_manifest_path(), root / ".claude-plugin" / "marketplace.json")
-        self.assertIn("plugins", marketplace_manifest())
+        self.assertEqual(Skill.plugins_root(), root / "plugins")
+        self.assertEqual(
+            Skill.marketplace_manifest_path(), root / ".claude-plugin" / "marketplace.json"
+        )
+        self.assertIn("plugins", Skill.marketplace_manifest())
 
     def test_packaged_copy_wins_over_the_checkout(self) -> None:
         packaged_dir = self.base / "pkg"
         packaged = make_marketplace(packaged_dir / "marketplace")
-        with patch.object(package_facade, "_PACKAGE_DIR", packaged_dir):
-            self.assertEqual(marketplace_root(), packaged)
+        with patch.object(Skill, "_PACKAGE_DIR", packaged_dir):
+            self.assertEqual(Skill.marketplace_root(), packaged)
 
     def test_incomplete_installation_raises(self) -> None:
         empty = self.base / "empty"
         empty.mkdir()
         with (
-            patch.object(package_facade, "_PACKAGE_DIR", empty),
-            patch.object(package_facade, "_REPO_ROOT", empty),
+            patch.object(Skill, "_PACKAGE_DIR", empty),
+            patch.object(Skill, "_REPO_ROOT", empty),
             self.assertRaisesRegex(FileNotFoundError, "could not locate the marketplace"),
         ):
-            marketplace_root()
+            Skill.marketplace_root()
 
 
 class IterSkillsTests(unittest.TestCase):
@@ -88,17 +81,17 @@ class IterSkillsTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.root = make_marketplace(Path(self.temp.name) / "repo")
         patcher = patch.multiple(
-            package_facade, _PACKAGE_DIR=Path(self.temp.name) / "none", _REPO_ROOT=self.root
+            Skill, _PACKAGE_DIR=Path(self.temp.name) / "none", _REPO_ROOT=self.root
         )
         patcher.start()
         self.addCleanup(patcher.stop)
         self.addCleanup(self.temp.cleanup)
 
     def test_manifest_is_parsed(self) -> None:
-        self.assertEqual(marketplace_manifest()["metadata"]["version"], "9.9.9")
+        self.assertEqual(Skill.marketplace_manifest()["metadata"]["version"], "9.9.9")
 
     def test_all_skills_are_sorted_and_described(self) -> None:
-        skills = list(iter_skills())
+        skills = list(Skill.iter_skills())
         self.assertEqual(
             [(s.plugin, s.name) for s in skills],
             [("alpha", "one"), ("alpha", "two"), ("beta", "three")],
@@ -109,11 +102,11 @@ class IterSkillsTests(unittest.TestCase):
         self.assertEqual(by_name["three"].description, "Third wrapped")
 
     def test_plugin_filter(self) -> None:
-        self.assertEqual([s.name for s in iter_skills("beta")], ["three"])
-        self.assertEqual(list(iter_skills("missing")), [])
+        self.assertEqual([s.name for s in Skill.iter_skills("beta")], ["three"])
+        self.assertEqual(list(Skill.iter_skills("missing")), [])
 
     def test_skill_directory_is_the_parent_of_skill_md(self) -> None:
-        skill = next(iter_skills("beta"))
+        skill = next(Skill.iter_skills("beta"))
         self.assertIsInstance(skill, Skill)
         self.assertEqual(skill.directory, skill.path.parent)
         self.assertEqual(skill.directory.name, "three")
@@ -121,24 +114,26 @@ class IterSkillsTests(unittest.TestCase):
 
 class ParseFrontmatterTests(unittest.TestCase):
     def test_no_frontmatter(self) -> None:
-        self.assertEqual(_parse_frontmatter(""), {})
-        self.assertEqual(_parse_frontmatter("# title\n"), {})
+        self.assertEqual(Skill._parse_frontmatter(""), {})
+        self.assertEqual(Skill._parse_frontmatter("# title\n"), {})
 
     def test_unterminated_frontmatter(self) -> None:
-        self.assertEqual(_parse_frontmatter("---\nname: x\n"), {})
+        self.assertEqual(Skill._parse_frontmatter("---\nname: x\n"), {})
 
     def test_scalars_blank_lines_and_wrapping(self) -> None:
         text = "---\nname: x\n\ndescription: one\n  two\nbad key: y\n---\nbody\n"
         self.assertEqual(
-            _parse_frontmatter(text), {"name": "x", "description": "one two bad key: y"}
+            Skill._parse_frontmatter(text), {"name": "x", "description": "one two bad key: y"}
         )
 
     def test_quotes_are_stripped_only_when_they_match(self) -> None:
         text = '---\na: "q"\nb: \'s\'\nc: "mixed\'\nd: "\n---\n'
-        self.assertEqual(_parse_frontmatter(text), {"a": "q", "b": "s", "c": "\"mixed'", "d": '"'})
+        self.assertEqual(
+            Skill._parse_frontmatter(text), {"a": "q", "b": "s", "c": "\"mixed'", "d": '"'}
+        )
 
     def test_leading_continuation_without_a_key_is_ignored(self) -> None:
-        self.assertEqual(_parse_frontmatter("---\n  orphan\nname: x\n---\n"), {"name": "x"})
+        self.assertEqual(Skill._parse_frontmatter("---\n  orphan\nname: x\n---\n"), {"name": "x"})
 
 
 if __name__ == "__main__":

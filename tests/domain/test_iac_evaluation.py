@@ -1,10 +1,8 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
-from vibey.domain.engine.deployment import (
-    ChangeAction,
-    CostBoundary,
-    NormalizedResourceChange,
-    evaluate_iac_plan,
-)
+from vibey.domain.engine.models.change_action import ChangeAction
+from vibey.domain.engine.models.cost_boundary import CostBoundary
+from vibey.domain.engine.models.normalized_resource_change import NormalizedResourceChange
+from vibey.domain.engine.services.deployment import Deployment
 
 
 def test_safe_iac_plan_evaluation() -> None:
@@ -23,7 +21,7 @@ def test_safe_iac_plan_evaluation() -> None:
         ),
     )
     cost_boundary = CostBoundary(max_monthly_budget_usd=100.0, max_deployment_cost_usd=10.0)
-    eval_result = evaluate_iac_plan(changes, cost_boundary)
+    eval_result = Deployment.evaluate_iac_plan(changes, cost_boundary)
 
     assert eval_result.is_safe_for_automated_apply is True
     assert eval_result.has_destructive_deletions is False
@@ -42,7 +40,7 @@ def test_destructive_deletion_blocks_automated_apply() -> None:
         ),
     )
     cost_boundary = CostBoundary(max_monthly_budget_usd=100.0, max_deployment_cost_usd=10.0)
-    eval_result = evaluate_iac_plan(changes, cost_boundary)
+    eval_result = Deployment.evaluate_iac_plan(changes, cost_boundary)
 
     assert eval_result.is_safe_for_automated_apply is False
     assert eval_result.has_destructive_deletions is True
@@ -59,7 +57,7 @@ def test_cost_budget_overrun_blocks_automated_apply() -> None:
         ),
     )
     cost_boundary = CostBoundary(max_monthly_budget_usd=100.0, max_deployment_cost_usd=10.0)
-    eval_result = evaluate_iac_plan(changes, cost_boundary)
+    eval_result = Deployment.evaluate_iac_plan(changes, cost_boundary)
 
     assert eval_result.is_safe_for_automated_apply is False
     assert eval_result.exceeds_budget is True

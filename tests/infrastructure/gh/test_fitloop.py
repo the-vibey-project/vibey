@@ -4,14 +4,20 @@
 from __future__ import annotations
 
 import json
+import shutil
 from pathlib import Path
 
 import pytest
 
-from vibey.infrastructure.gh import fit, fitloop
-from vibey.infrastructure.gh.fit import ADMIT, DEFER, FLOOR, Machine, Model, OllamaModelSampler
-from vibey.infrastructure.gh.fitloop import DEFAULT_JOURNAL, JOURNAL_ENV, FitLoop
-from vibey.infrastructure.gh.interfaces.model_sampler_interface import ModelSamplerInterface
+from vibey.infrastructure.gh.models.machine import Machine
+from vibey.infrastructure.gh.models.model import Model
+from vibey.infrastructure.gh.services.fit_loop import FitLoop
+from vibey.infrastructure.gh.services.fit_support import FitSupport
+from vibey.infrastructure.gh.services.fitloop import Fitloop
+from vibey.infrastructure.gh.services.interfaces.model_sampler_interface import (
+    ModelSamplerInterface,
+)
+from vibey.infrastructure.gh.services.ollama_model_sampler import OllamaModelSampler
 
 # The live machine the stress run measured: 24 GB, qwen2.5-coder:14b resident.
 MACHINE = Machine(total_gb=25.77, free_gb=10.6, swap_used_gb=7.79, swap_total_gb=9.22)
@@ -22,7 +28,7 @@ MODEL = Model(name="qwen2.5-coder:14b", size_gb=10.52, context_length=9390)
 @pytest.fixture(autouse=True)
 def _journal_stays_in_the_test(monkeypatch, tmp_path):
     """The CLI journals by default, to a file in the user's home. No test may reach it."""
-    monkeypatch.setenv(JOURNAL_ENV, str(tmp_path / "default-journal.jsonl"))
+    monkeypatch.setenv(Fitloop.JOURNAL_ENV, str(tmp_path / "default-journal.jsonl"))
 
 
 class _Sampler:
@@ -50,7 +56,7 @@ def _loop(tmp_path: Path, **kw) -> FitLoop:
 def test_an_unmeasured_loop_admits_but_says_its_projection_is_a_floor(tmp_path: Path):
     loop = _loop(tmp_path)
     verdict = loop.admit(payload_bytes=4096, deadline_s=900, machine=MACHINE, model=MODEL)
-    assert verdict.verdict == ADMIT
+    assert verdict.verdict == FitSupport.ADMIT
     assert any("τ is unmeasured" in n for n in verdict.notes)
     assert loop.estimate.samples == 0
 
@@ -97,18 +103,18 @@ def test_a_synthetic_overload_degrades_gracefully_instead_of_timing_out_en_masse
         ).verdict
         for q in (0, 2, 4, 8, 16, 32)
     ]
-    assert verdicts[0] == ADMIT, verdicts
-    assert verdicts[-1] == DEFER, verdicts
+    assert verdicts[0] == FitSupport.ADMIT, verdicts
+    assert verdicts[-1] == FitSupport.DEFER, verdicts
     # Monotone: once it starts deferring it never flips back to admitting at a deeper
     # queue, which is what makes the boundary meaningful to a caller.
-    assert verdicts == sorted(verdicts, key=lambda v: v == DEFER)
+    assert verdicts == sorted(verdicts, key=lambda v: v == FitSupport.DEFER)
 
 
 def test_the_floor_fails_loudly_with_the_numbers_that_prove_it(tmp_path: Path):
     loop = _loop(tmp_path)
     huge = Model(name="giant:400b", size_gb=400.0, context_length=128000)
     verdict = loop.admit(payload_bytes=1024, deadline_s=900, machine=TIGHT, model=huge)
-    assert verdict.verdict == FLOOR
+    assert verdict.verdict == FitSupport.FLOOR
     assert "400.0 GB" in verdict.reason and "absolute ceiling" in verdict.reason
     assert loop.recommendation().startswith("FLOOR — ")
 
@@ -120,10 +126,10 @@ def test_an_unreadable_model_is_the_floor_and_the_loop_samples_it_itself(
     three points inside a single stress rung, and a confident answer from a stale reading
     is the failure this module exists to avoid."""
     calls: list[str] = []
-    monkeypatch.setattr(fitloop, "sample_machine", lambda: (calls.append("machine"), MACHINE)[1])
+    monkeypatch.setattr(FitSupport, "sample_machine", lambda: (calls.append("machine"), MACHINE)[1])
     loop = _loop(tmp_path, model_sampler=_Sampler(None, calls))
     verdict = loop.admit(payload_bytes=1024, deadline_s=900)
-    assert verdict.verdict == FLOOR
+    assert verdict.verdict == FitSupport.FLOOR
     assert "forbids proceeding on an assumed model" in verdict.reason
     assert calls == ["machine", "qwen2.5-coder:14b"]
 
@@ -160,10 +166,10 @@ def test_every_decision_is_reconstructible_from_the_journal(tmp_path: Path):
         "model",
     ):
         assert key in entry, key
-    assert entry["verdict"] == DEFER and entry["queue_depth"] == 32
+    assert entry["verdict"] == FitSupport.DEFER and entry["queue_depth"] == 32
     assert entry["samples"] == 6 and entry["model"] == "qwen2.5-coder:14b"
     # In-memory decisions mirror the journal, so a caller need not read the file back.
-    assert loop.decisions[-1].verdict == DEFER
+    assert loop.decisions[-1].verdict == FitSupport.DEFER
 
 
 def test_the_journal_appends_across_decisions_and_orders_by_the_clock(tmp_path: Path):
@@ -184,8 +190,8 @@ def test_an_unwritable_journal_never_takes_the_admission_down_with_it(tmp_path: 
     blocked.write_text("not a directory", encoding="utf-8")
     loop = FitLoop("qwen2.5-coder:14b", journal=blocked / "journal.jsonl")
     verdict = loop.admit(payload_bytes=1024, deadline_s=900, machine=MACHINE, model=MODEL)
-    assert verdict.verdict == ADMIT
-    assert loop.decisions[-1].verdict == ADMIT
+    assert verdict.verdict == FitSupport.ADMIT
+    assert loop.decisions[-1].verdict == FitSupport.ADMIT
 
 
 def test_a_loop_with_no_journal_still_keeps_its_decisions(tmp_path: Path):
@@ -216,7 +222,7 @@ def test_only_measurements_are_replayed_never_projections(tmp_path: Path):
     """The circularity this guards against: a decision's `projected_service_s` is the
     loop's own guess. Reading it back as an observation would let the estimate confirm
     itself and drift from the machine while growing more confident with every cycle."""
-    from vibey.infrastructure.gh.fitloop import recorded_observations
+    from vibey.infrastructure.gh.services.fitloop import Fitloop
 
     journal = tmp_path / "fit" / "journal.jsonl"
     loop = _loop(tmp_path)
@@ -226,14 +232,14 @@ def test_only_measurements_are_replayed_never_projections(tmp_path: Path):
     kinds = [json.loads(line)["kind"] for line in journal.read_text(encoding="utf-8").splitlines()]
     assert kinds == ["observation", "decision"]
 
-    replayed = recorded_observations(journal)
+    replayed = Fitloop.recorded_observations(journal)
     assert len(replayed) == 1
     assert replayed[0].elapsed_s == 70.0 and replayed[0].payload_bytes == 2048
 
 
 def test_a_replayed_journal_carries_the_constants_across_invocations(tmp_path: Path):
     """What makes repeated calls a loop rather than a series of unrelated guesses."""
-    from vibey.infrastructure.gh.fitloop import recorded_observations
+    from vibey.infrastructure.gh.services.fitloop import Fitloop
 
     journal = tmp_path / "fit" / "journal.jsonl"
     first = _loop(tmp_path)
@@ -241,14 +247,14 @@ def test_a_replayed_journal_carries_the_constants_across_invocations(tmp_path: P
     first.observe(payload_bytes=20480, elapsed_s=240.0, concurrent=1)
 
     second = FitLoop("qwen2.5-coder:14b", journal=journal)
-    second._observations.extend(recorded_observations(journal))
+    second._observations.extend(Fitloop.recorded_observations(journal))
     assert second.estimate.samples == 2
     # Interpolated from measurement: a 10 KB payload sits between the two observed sizes.
     assert 70.0 < second.estimate.service_s(10240) < 240.0
 
 
 def test_a_damaged_journal_yields_what_it_can_rather_than_raising(tmp_path: Path):
-    from vibey.infrastructure.gh.fitloop import recorded_observations
+    from vibey.infrastructure.gh.services.fitloop import Fitloop
 
     journal = tmp_path / "j.jsonl"
     journal.write_text(
@@ -260,30 +266,34 @@ def test_a_damaged_journal_yields_what_it_can_rather_than_raising(tmp_path: Path
         "[1, 2, 3]\n",
         encoding="utf-8",
     )
-    replayed = recorded_observations(journal)
+    replayed = Fitloop.recorded_observations(journal)
     assert len(replayed) == 1 and replayed[0].elapsed_s == 50.0
-    assert recorded_observations(tmp_path / "absent.jsonl") == []
+    assert Fitloop.recorded_observations(tmp_path / "absent.jsonl") == []
 
 
 def test_the_fit_cli_records_a_measurement_and_reads_it_back(monkeypatch, capsys, tmp_path):
-    from vibey.cli.gh.cli import main
+    from vibey.cli.gh.services.cli import Cli
 
     monkeypatch.chdir(tmp_path)
     (tmp_path / ".vibey-gh.toml").write_text("", encoding="utf-8")
-    monkeypatch.setattr(fit, "sample_machine", lambda: MACHINE)
-    monkeypatch.setattr(fit, "sample_model", lambda name, base_url=None: MODEL)
+    monkeypatch.setattr(FitSupport, "sample_machine", lambda: MACHINE)
+    monkeypatch.setattr(FitSupport, "sample_model", lambda name, base_url=None: MODEL)
 
     journal = str(tmp_path / "j.jsonl")
     assert (
-        main(["fit", "--journal", journal, "--payload-bytes", "2048", "--observed-seconds", "70"])
+        Cli.main(
+            ["fit", "--journal", journal, "--payload-bytes", "2048", "--observed-seconds", "70"]
+        )
         == 0
     )
     assert (
-        main(["fit", "--journal", journal, "--payload-bytes", "20480", "--observed-seconds", "240"])
+        Cli.main(
+            ["fit", "--journal", journal, "--payload-bytes", "20480", "--observed-seconds", "240"]
+        )
         == 0
     )
     capsys.readouterr()
-    assert main(["fit", "--journal", journal, "--payload-bytes", "10240"]) == 0
+    assert Cli.main(["fit", "--journal", journal, "--payload-bytes", "10240"]) == 0
     out = capsys.readouterr().out
     # Measured, so the projection is a forecast rather than the unmeasured floor.
     assert "τ is unmeasured" not in out
@@ -293,15 +303,15 @@ def test_the_fit_cli_records_a_measurement_and_reads_it_back(monkeypatch, capsys
 def test_the_fit_cli_runs_without_a_journal(monkeypatch, capsys, tmp_path):
     """`--no-journal` is the old journal-free behaviour, kept reachable now that the
     journal is on by default: nothing is written, and nothing is read back."""
-    from vibey.cli.gh.cli import main
+    from vibey.cli.gh.services.cli import Cli
 
     monkeypatch.chdir(tmp_path)
     (tmp_path / ".vibey-gh.toml").write_text("", encoding="utf-8")
     default = tmp_path / "state" / "fit.jsonl"
-    monkeypatch.setenv(JOURNAL_ENV, str(default))
-    monkeypatch.setattr(fit, "sample_machine", lambda: MACHINE)
-    monkeypatch.setattr(fit, "sample_model", lambda name, base_url=None: MODEL)
-    assert main(["fit", "--no-journal"]) == 0
+    monkeypatch.setenv(Fitloop.JOURNAL_ENV, str(default))
+    monkeypatch.setattr(FitSupport, "sample_machine", lambda: MACHINE)
+    monkeypatch.setattr(FitSupport, "sample_model", lambda name, base_url=None: MODEL)
+    assert Cli.main(["fit", "--no-journal"]) == 0
     out = capsys.readouterr().out
     assert "ADMIT" in out and "journal" not in out
     assert not default.exists()
@@ -310,29 +320,29 @@ def test_the_fit_cli_runs_without_a_journal(monkeypatch, capsys, tmp_path):
 def test_the_fit_cli_journals_by_default_where_the_environment_says(monkeypatch, capsys, tmp_path):
     """Every invocation on the machine lands in one journal unless told otherwise, so
     separate calls form one loop: a measurement from the first informs the second."""
-    from vibey.cli.gh.cli import main
+    from vibey.cli.gh.services.cli import Cli
 
     monkeypatch.chdir(tmp_path)
     (tmp_path / ".vibey-gh.toml").write_text("", encoding="utf-8")
     default = tmp_path / "state" / "fit.jsonl"
-    monkeypatch.setenv(JOURNAL_ENV, str(default))
-    monkeypatch.setattr(fit, "sample_machine", lambda: MACHINE)
-    monkeypatch.setattr(fit, "sample_model", lambda name, base_url=None: MODEL)
+    monkeypatch.setenv(Fitloop.JOURNAL_ENV, str(default))
+    monkeypatch.setattr(FitSupport, "sample_machine", lambda: MACHINE)
+    monkeypatch.setattr(FitSupport, "sample_model", lambda name, base_url=None: MODEL)
 
-    assert main(["fit", "--payload-bytes", "2048", "--observed-seconds", "70"]) == 0
+    assert Cli.main(["fit", "--payload-bytes", "2048", "--observed-seconds", "70"]) == 0
     assert f"journal {default}" in capsys.readouterr().out
-    assert main(["fit"]) == 0
+    assert Cli.main(["fit"]) == 0
     assert "τ is unmeasured" not in capsys.readouterr().out
     kinds = [json.loads(line)["kind"] for line in default.read_text().splitlines()]
     assert kinds == ["observation", "decision", "decision"]
 
 
 def test_the_fit_cli_refuses_a_journal_and_no_journal_together(monkeypatch, tmp_path):
-    from vibey.cli.gh.cli import main
+    from vibey.cli.gh.services.cli import Cli
 
     monkeypatch.chdir(tmp_path)
     with pytest.raises(SystemExit):
-        main(["fit", "--journal", str(tmp_path / "j.jsonl"), "--no-journal"])
+        Cli.main(["fit", "--journal", str(tmp_path / "j.jsonl"), "--no-journal"])
 
 
 @pytest.mark.parametrize(
@@ -350,33 +360,35 @@ def test_the_fit_cli_reads_the_runner_the_review_would_call(
     """--base-url, else VIBEY_OLLAMA_URL — the variable the fallback workflows already
     export — else the configured fallback runner. Before, `fit` read 127.0.0.1 whatever
     any of them said, so it could measure a runner the review never used."""
-    from vibey.cli.gh.cli import main
+    from vibey.cli.gh.services.cli import Cli
 
     monkeypatch.chdir(tmp_path)
     (tmp_path / ".vibey-gh.toml").write_text(
         f"[pr_automation.fallback]\n{config}\n", encoding="utf-8"
     )
     if env is None:
-        monkeypatch.delenv(fit.OLLAMA_URL_ENV, raising=False)
+        monkeypatch.delenv(FitSupport.OLLAMA_URL_ENV, raising=False)
     else:
-        monkeypatch.setenv(fit.OLLAMA_URL_ENV, env)
+        monkeypatch.setenv(FitSupport.OLLAMA_URL_ENV, env)
     asked: list[str | None] = []
-    monkeypatch.setattr(fit, "sample_machine", lambda: MACHINE)
-    monkeypatch.setattr(fit, "sample_model", lambda name, base_url=None: asked.append(base_url))
-    assert main(["fit", "--no-journal", *argv]) == 1
+    monkeypatch.setattr(FitSupport, "sample_machine", lambda: MACHINE)
+    monkeypatch.setattr(
+        FitSupport, "sample_model", lambda name, base_url=None: asked.append(base_url)
+    )
+    assert Cli.main(["fit", "--no-journal", *argv]) == 1
     assert asked == [expected]
     assert f"could not be read from the runner at {expected}" in capsys.readouterr().out
 
 
 def test_the_fit_cli_says_when_a_model_is_not_loaded(monkeypatch, capsys, tmp_path):
-    from vibey.cli.gh.cli import main
+    from vibey.cli.gh.services.cli import Cli
 
     monkeypatch.chdir(tmp_path)
     (tmp_path / ".vibey-gh.toml").write_text("", encoding="utf-8")
     cold = Model(name=MODEL.name, size_gb=9.0, context_length=32768, resident=False)
-    monkeypatch.setattr(fit, "sample_machine", lambda: MACHINE)
-    monkeypatch.setattr(fit, "sample_model", lambda name, base_url=None: cold)
-    assert main(["fit", "--no-journal"]) == 0
+    monkeypatch.setattr(FitSupport, "sample_machine", lambda: MACHINE)
+    monkeypatch.setattr(FitSupport, "sample_model", lambda name, base_url=None: cold)
+    assert Cli.main(["fit", "--no-journal"]) == 0
     out = capsys.readouterr().out
     assert "not loaded; size is its weights on disk" in out
     assert "a lower bound on what loading it will occupy" in out
@@ -386,8 +398,8 @@ def test_the_loop_reads_the_model_from_the_runner_it_is_given(tmp_path: Path, mo
     """An explicit base URL wins, and the default sampler is pointed at it: the loop asks
     the runner the work would go to, not whatever listens on 127.0.0.1."""
     urls: list[str] = []
-    monkeypatch.setattr(fit.shutil, "which", lambda _: "/usr/bin/curl")
-    monkeypatch.setattr(fit, "_run", lambda *cmd: urls.append(cmd[-1]) or "")
+    monkeypatch.setattr(shutil, "which", lambda _: "/usr/bin/curl")
+    monkeypatch.setattr(FitSupport, "_run", lambda *cmd: urls.append(cmd[-1]) or "")
     loop = _loop(tmp_path, base_url="http://gpu-box:11434/")
     assert loop.base_url == "http://gpu-box:11434"
     loop.admit(payload_bytes=1024, deadline_s=900, machine=MACHINE)
@@ -411,7 +423,9 @@ def test_the_loops_runner_defaults_to_the_environment_then_the_local_default(
 def test_an_injected_sampler_replaces_the_runner_outright(tmp_path: Path):
     sampler = _Sampler(MODEL)
     loop = _loop(tmp_path, model_sampler=sampler, environ={})
-    assert loop.admit(payload_bytes=1024, deadline_s=900, machine=MACHINE).verdict == ADMIT
+    assert (
+        loop.admit(payload_bytes=1024, deadline_s=900, machine=MACHINE).verdict == FitSupport.ADMIT
+    )
     assert sampler.calls == ["qwen2.5-coder:14b"]
     assert isinstance(OllamaModelSampler(), ModelSamplerInterface)
 
@@ -419,20 +433,20 @@ def test_an_injected_sampler_replaces_the_runner_outright(tmp_path: Path):
 @pytest.mark.parametrize(
     "environ, expected",
     [
-        ({JOURNAL_ENV: "/elsewhere/fit.jsonl"}, Path("/elsewhere/fit.jsonl")),
-        ({JOURNAL_ENV: ""}, DEFAULT_JOURNAL.expanduser()),
-        ({}, DEFAULT_JOURNAL.expanduser()),
+        ({Fitloop.JOURNAL_ENV: "/elsewhere/fit.jsonl"}, Path("/elsewhere/fit.jsonl")),
+        ({Fitloop.JOURNAL_ENV: ""}, Fitloop.DEFAULT_JOURNAL.expanduser()),
+        ({}, Fitloop.DEFAULT_JOURNAL.expanduser()),
     ],
 )
 def test_the_default_journal_is_machine_wide_and_movable(environ, expected):
     """Beside failover's seat state, because it describes this machine's runner rather
     than a repository; `VIBEY_GH_FIT_JOURNAL` moves it, and an empty value is unset."""
     assert FitLoop.default_journal(environ) == expected
-    assert Path("~/.local/state/vibey-gh/fit.jsonl") == DEFAULT_JOURNAL
+    assert Path("~/.local/state/vibey-gh/fit.jsonl") == Fitloop.DEFAULT_JOURNAL
 
 
 def test_the_default_journal_reads_the_process_environment(monkeypatch, tmp_path):
-    monkeypatch.setenv(JOURNAL_ENV, str(tmp_path / "j.jsonl"))
+    monkeypatch.setenv(Fitloop.JOURNAL_ENV, str(tmp_path / "j.jsonl"))
     assert FitLoop.default_journal() == tmp_path / "j.jsonl"
 
 
@@ -462,4 +476,4 @@ def test_replay_never_mixes_one_models_timings_into_anothers(tmp_path: Path):
     again = _loop(tmp_path)
     assert again.replay() == 1
     assert again.estimate.base_s == 60.0
-    assert len(fitloop.recorded_observations(journal)) == 2
+    assert len(Fitloop.recorded_observations(journal)) == 2

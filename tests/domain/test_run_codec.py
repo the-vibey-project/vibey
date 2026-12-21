@@ -13,25 +13,26 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from vibey.domain.engine.engine import Loop
-from vibey.domain.engine.errors import MalformedRunMessage, VibeyError
-from vibey.domain.engine.interfaces.run_codec_interface import RunProtocolCodecInterface
-from vibey.domain.engine.run_codec import FORBIDDEN_KEYS, RUN_CODEC, RunProtocolCodec
-from vibey.domain.engine.run_protocol import (
-    RouteCandidate,
-    RouteRequest,
-    RouteStatus,
-    RunAccepted,
-    RunControl,
-    RunControlCommand,
-    RunProgress,
-    RunPurpose,
-    RunRequest,
-    RunResult,
-    RunRouted,
-    RunStatus,
-    RunSupersede,
+from vibey.domain.engine.contracts.malformed_run_message import MalformedRunMessage
+from vibey.domain.engine.contracts.route_request import RouteRequest
+from vibey.domain.engine.contracts.run_request import RunRequest
+from vibey.domain.engine.models.loop import Loop
+from vibey.domain.engine.models.route_candidate import RouteCandidate
+from vibey.domain.engine.models.route_status import RouteStatus
+from vibey.domain.engine.models.run_accepted import RunAccepted
+from vibey.domain.engine.models.run_control import RunControl
+from vibey.domain.engine.models.run_control_command import RunControlCommand
+from vibey.domain.engine.models.run_progress import RunProgress
+from vibey.domain.engine.models.run_purpose import RunPurpose
+from vibey.domain.engine.models.run_result import RunResult
+from vibey.domain.engine.models.run_routed import RunRouted
+from vibey.domain.engine.models.run_status import RunStatus
+from vibey.domain.engine.models.run_supersede import RunSupersede
+from vibey.domain.engine.models.vibey_error import VibeyError
+from vibey.domain.engine.services.interfaces.run_protocol_codec_interface import (
+    RunProtocolCodecInterface,
 )
+from vibey.domain.engine.services.run_protocol_codec import RunProtocolCodec
 
 NOW = datetime(2026, 9, 22, 10, 0, tzinfo=UTC)
 RUN_ID = UUID(int=1)
@@ -232,17 +233,24 @@ def _keys_of(value: object) -> set[str]:
 
 @given(messages)
 def test_every_message_round_trips(message: object) -> None:
-    assert RUN_CODEC.decode(RUN_CODEC.encode(message)) == message  # type: ignore[arg-type]
-    assert RUN_CODEC.from_bytes(RUN_CODEC.to_bytes(message)) == message  # type: ignore[arg-type]
+    assert (
+        RunProtocolCodec.run_codec().decode(RunProtocolCodec.run_codec().encode(message)) == message
+    )  # type: ignore[arg-type]
+    assert (
+        RunProtocolCodec.run_codec().from_bytes(RunProtocolCodec.run_codec().to_bytes(message))
+        == message
+    )  # type: ignore[arg-type]
 
 
 @given(messages)
 def test_no_encoded_message_carries_a_forbidden_key(message: object) -> None:
-    assert not _keys_of(RUN_CODEC.encode(message)) & FORBIDDEN_KEYS  # type: ignore[arg-type]
+    assert (
+        not _keys_of(RunProtocolCodec.run_codec().encode(message)) & RunProtocolCodec.FORBIDDEN_KEYS
+    )  # type: ignore[arg-type]
 
 
 def test_encode_writes_json_types() -> None:
-    raw = RUN_CODEC.encode(_result())
+    raw = RunProtocolCodec.run_codec().encode(_result())
     assert raw["schema"] == "vibey.run.result/1"
     assert raw["run_id"] == "00000000-0000-0000-0000-000000000001"
     assert raw["status"] == "exited"
@@ -259,23 +267,27 @@ def test_encode_writes_json_types() -> None:
         requested_at=NOW,
         caller="test",
     )
-    assert RUN_CODEC.encode(route)["candidates"] == [{"engine_id": "claudeloop", "weight": 1}]
-    request = RUN_CODEC.encode(_request())
+    assert RunProtocolCodec.run_codec().encode(route)["candidates"] == [
+        {"engine_id": "claudeloop", "weight": 1}
+    ]
+    request = RunProtocolCodec.run_codec().encode(_request())
     assert request["supersedes"] == {"key": "job", "attempt": 2}
     assert request["args"] == ["run", "p.md"]
 
 
-@pytest.mark.parametrize("key", sorted(FORBIDDEN_KEYS))
+@pytest.mark.parametrize("key", sorted(RunProtocolCodec.FORBIDDEN_KEYS))
 def test_decode_refuses_each_forbidden_key(key: str) -> None:
     with pytest.raises(MalformedRunMessage, match=rf"unknown key\(s\): {key}"):
-        RUN_CODEC.decode({**RUN_CODEC.encode(_result()), key: None})
+        RunProtocolCodec.run_codec().decode(
+            {**RunProtocolCodec.run_codec().encode(_result()), key: None}
+        )
 
 
 def test_decode_refuses_a_forbidden_key_inside_a_nested_object() -> None:
-    raw = RUN_CODEC.encode(_request())
+    raw = RunProtocolCodec.run_codec().encode(_request())
     raw["supersedes"] = {"key": "job", "attempt": 2, "resets_at": None}
     with pytest.raises(MalformedRunMessage, match=r"supersedes: unknown key\(s\): resets_at"):
-        RUN_CODEC.decode(raw)
+        RunProtocolCodec.run_codec().decode(raw)
     route = {
         "schema": "vibey.run.route/1",
         "route_id": str(RUN_ID),
@@ -289,7 +301,7 @@ def test_decode_refuses_a_forbidden_key_inside_a_nested_object() -> None:
         "caller": "test",
     }
     with pytest.raises(MalformedRunMessage, match=r"candidates\[0\]: unknown key\(s\): capacity"):
-        RUN_CODEC.decode(route)
+        RunProtocolCodec.run_codec().decode(route)
 
 
 @pytest.mark.parametrize(
@@ -307,17 +319,19 @@ def test_decode_refuses_a_forbidden_key_inside_a_nested_object() -> None:
 )
 def test_decode_refuses_each_malformation(change: dict[str, object], message: str) -> None:
     with pytest.raises(MalformedRunMessage, match=message):
-        RUN_CODEC.decode({**RUN_CODEC.encode(_result()), **change})
+        RunProtocolCodec.run_codec().decode(
+            {**RunProtocolCodec.run_codec().encode(_result()), **change}
+        )
 
 
 def test_decode_refuses_missing_keys_and_bad_shapes() -> None:
-    raw = dict(RUN_CODEC.encode(_result()))
+    raw = dict(RunProtocolCodec.run_codec().encode(_result()))
     del raw["detail"]
     with pytest.raises(MalformedRunMessage, match=r"missing key\(s\): detail"):
-        RUN_CODEC.decode(raw)
+        RunProtocolCodec.run_codec().decode(raw)
     with pytest.raises(MalformedRunMessage, match="unknown schema None"):
-        RUN_CODEC.decode({})
-    request = RUN_CODEC.encode(_request())
+        RunProtocolCodec.run_codec().decode({})
+    request = RunProtocolCodec.run_codec().encode(_request())
     cases: list[tuple[dict[str, object], str]] = [
         ({"cwd": "relative"}, "vibey.run.request/1: RunRequest.cwd must be absolute"),
         ({"args": ["run", 5]}, "'args' must be a list of strings"),
@@ -327,7 +341,7 @@ def test_decode_refuses_missing_keys_and_bad_shapes() -> None:
     ]
     for change, message in cases:
         with pytest.raises(MalformedRunMessage, match=message):
-            RUN_CODEC.decode({**request, **change})
+            RunProtocolCodec.run_codec().decode({**request, **change})
     route = {
         "schema": "vibey.run.route/1",
         "route_id": str(RUN_ID),
@@ -340,24 +354,30 @@ def test_decode_refuses_missing_keys_and_bad_shapes() -> None:
         "caller": "test",
     }
     with pytest.raises(MalformedRunMessage, match=r"'candidates' must be a list"):
-        RUN_CODEC.decode({**route, "candidates": {}})
+        RunProtocolCodec.run_codec().decode({**route, "candidates": {}})
     with pytest.raises(MalformedRunMessage, match=r"candidates\[0\] must be an object"):
-        RUN_CODEC.decode({**route, "candidates": [1]})
+        RunProtocolCodec.run_codec().decode({**route, "candidates": [1]})
     with pytest.raises(MalformedRunMessage, match="'queued_seconds' must be a number"):
-        RUN_CODEC.decode({**RUN_CODEC.encode(_accepted()), "queued_seconds": "1"})
+        RunProtocolCodec.run_codec().decode(
+            {**RunProtocolCodec.run_codec().encode(_accepted()), "queued_seconds": "1"}
+        )
 
 
 def test_from_bytes_refuses_non_messages() -> None:
     for body in (b"\xff", b"{", b"[]", b"null"):
         with pytest.raises(MalformedRunMessage):
-            RUN_CODEC.from_bytes(body)
-    body = RUN_CODEC.to_bytes(_accepted()).replace(b'"queued_seconds":1.0', b'"queued_seconds":NaN')
+            RunProtocolCodec.run_codec().from_bytes(body)
+    body = (
+        RunProtocolCodec.run_codec()
+        .to_bytes(_accepted())
+        .replace(b'"queued_seconds":1.0', b'"queued_seconds":NaN')
+    )
     with pytest.raises(MalformedRunMessage, match="must be a finite number"):
-        RUN_CODEC.from_bytes(body)
+        RunProtocolCodec.run_codec().from_bytes(body)
 
 
 def test_to_bytes_is_canonical() -> None:
-    body = RUN_CODEC.to_bytes(_result())
+    body = RunProtocolCodec.run_codec().to_bytes(_result())
     assert body.startswith(b'{"cached_at":null,"detail":""')
     assert b'": "' not in body
     assert b", " not in body
@@ -368,9 +388,11 @@ def test_malformed_run_message_is_a_vibey_error() -> None:
 
 
 def test_the_codec_satisfies_its_interface() -> None:
-    assert isinstance(RUN_CODEC, RunProtocolCodecInterface)
+    assert isinstance(RunProtocolCodec.run_codec(), RunProtocolCodecInterface)
     assert isinstance(RunProtocolCodec(), RunProtocolCodecInterface)
-    assert re.fullmatch(r"vibey\.run\.[a-z]+/1", RUN_CODEC.encode(_result())["schema"])  # type: ignore[arg-type]
+    assert re.fullmatch(
+        r"vibey\.run\.[a-z]+/1", RunProtocolCodec.run_codec().encode(_result())["schema"]
+    )  # type: ignore[arg-type]
 
 
 def test_a_route_request_with_candidates_round_trips_without_hypothesis() -> None:
@@ -387,5 +409,8 @@ def test_a_route_request_with_candidates_round_trips_without_hypothesis() -> Non
         requested_at=NOW,
         caller="test",
     )
-    assert RUN_CODEC.decode(RUN_CODEC.encode(route)) == route
-    assert RUN_CODEC.from_bytes(RUN_CODEC.to_bytes(route)) == route
+    assert RunProtocolCodec.run_codec().decode(RunProtocolCodec.run_codec().encode(route)) == route
+    assert (
+        RunProtocolCodec.run_codec().from_bytes(RunProtocolCodec.run_codec().to_bytes(route))
+        == route
+    )

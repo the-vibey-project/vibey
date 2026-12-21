@@ -11,12 +11,8 @@ from uuid import uuid4
 import pytest
 
 from tests.application.fakes import make_job
-from vibey.infrastructure.engine.skills_context import (
+from vibey.infrastructure.engine.services.vibey_skills_context_compiler import (
     VibeySkillsContextCompiler,
-    _load_json_object,
-    _provenance,
-    _request_for,
-    compiler_from_config,
 )
 
 
@@ -121,16 +117,23 @@ async def test_missing_cli_falls_back_without_raising(tmp_path: Path) -> None:
 
 
 def test_project_config_is_off_by_default_and_validated(tmp_path: Path) -> None:
-    assert compiler_from_config({}, repo_path=tmp_path) is None
-    assert compiler_from_config({"skills_context": {"mode": "off"}}, repo_path=tmp_path) is None
-    compiler = compiler_from_config(
+    assert VibeySkillsContextCompiler.compiler_from_config({}, repo_path=tmp_path) is None
+    assert (
+        VibeySkillsContextCompiler.compiler_from_config(
+            {"skills_context": {"mode": "off"}}, repo_path=tmp_path
+        )
+        is None
+    )
+    compiler = VibeySkillsContextCompiler.compiler_from_config(
         {"skills_context": {"mode": "shadow", "budget": 2_000}}, repo_path=tmp_path
     )
     assert isinstance(compiler, VibeySkillsContextCompiler)
     with pytest.raises(ValueError, match="off, shadow, or inject"):
-        compiler_from_config({"skills_context": {"mode": "surprise"}}, repo_path=tmp_path)
+        VibeySkillsContextCompiler.compiler_from_config(
+            {"skills_context": {"mode": "surprise"}}, repo_path=tmp_path
+        )
     with pytest.raises(ValueError, match="budget"):
-        compiler_from_config(
+        VibeySkillsContextCompiler.compiler_from_config(
             {"skills_context": {"mode": "inject", "budget": True}}, repo_path=tmp_path
         )
 
@@ -247,19 +250,21 @@ async def test_run_abandons_the_reap_after_the_grace_when_an_escaped_child_holds
 
 def test_config_and_request_projection_variants(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="must be an object"):
-        compiler_from_config({"skills_context": "yes"}, repo_path=tmp_path)
+        VibeySkillsContextCompiler.compiler_from_config(
+            {"skills_context": "yes"}, repo_path=tmp_path
+        )
     with pytest.raises(ValueError, match="timeout"):
-        compiler_from_config(
+        VibeySkillsContextCompiler.compiler_from_config(
             {"skills_context": {"mode": "inject", "timeout_seconds": True}},
             repo_path=tmp_path,
         )
     for command in ("binary", ["binary", ""]):
         with pytest.raises(ValueError, match="command"):
-            compiler_from_config(
+            VibeySkillsContextCompiler.compiler_from_config(
                 {"skills_context": {"mode": "inject", "command": command}},
                 repo_path=tmp_path,
             )
-    compiler = compiler_from_config(
+    compiler = VibeySkillsContextCompiler.compiler_from_config(
         {
             "skills_context": {
                 "mode": "inject",
@@ -279,22 +284,26 @@ def test_config_and_request_projection_variants(tmp_path: Path) -> None:
         "verification": {"commands": "not-a-list"},
         "repair_detail": " failure " + "x" * 1_100,
     }
-    request = _request_for(replace(_job(), payload=payload), budget=2_000)
+    request = VibeySkillsContextCompiler._request_for(
+        replace(_job(), payload=payload), budget=2_000
+    )
     assert request["commands"] == []
     assert request["requirements"] == ["safe"]
     assert request["prior_failure_class"] == "verification"
     assert len(str(request["error_summary"])) == 1_000
 
-    no_verification = _request_for(replace(_job(), payload={}), budget=1_000)
+    no_verification = VibeySkillsContextCompiler._request_for(
+        replace(_job(), payload={}), budget=1_000
+    )
     assert no_verification["commands"] == []
 
 
 def test_manifest_and_provenance_helpers(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="JSON object"):
-        _load_json_object("[]")
+        VibeySkillsContextCompiler._load_json_object("[]")
     with pytest.raises(FileNotFoundError, match="no packet manifest"):
-        _load_json_object(None)
-    provenance = _provenance(
+        VibeySkillsContextCompiler._load_json_object(None)
+    provenance = VibeySkillsContextCompiler._provenance(
         mode="inject",
         status="error",
         manifest={"selected_plugins": ["core"], "secret": "excluded"},

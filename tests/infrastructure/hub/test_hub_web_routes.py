@@ -21,22 +21,27 @@ import pytest
 from fastapi import FastAPI
 
 from tests.infrastructure.web.searxng_fakes import SEARXNG_CONFIG, FakeResponse, is_config
-from vibey.application.engine.dto import HubPrincipal, WebPage
-from vibey.application.engine.hub.web_tools_service import WebToolsService
-from vibey.domain.engine.errors import UnknownProject
-from vibey.domain.engine.hub_binding import HUB_BINDING
-from vibey.domain.engine.hub_scope import AGENT_DEFAULT_SCOPES, HubScope
-from vibey.domain.engine.ledger import EventKind
-from vibey.domain.engine.web_tools import WebTarget, WebToolSettings
-from vibey.infrastructure.engine.hub.app import HubAppFactory
-from vibey.infrastructure.engine.hub.authenticator import (
+from vibey.application.engine.contracts.hub_principal import HubPrincipal
+from vibey.application.engine.contracts.web_page import WebPage
+from vibey.application.engine.services.web_tools_service import WebToolsService
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.hub_scope import HubScope
+from vibey.domain.engine.models.unknown_project import UnknownProject
+from vibey.domain.engine.models.web_target import WebTarget
+from vibey.domain.engine.models.web_tool_settings import WebToolSettings
+from vibey.domain.engine.services.hub_binding import HubBinding
+from vibey.domain.engine.services.hub_scope_support import HubScopeSupport
+from vibey.infrastructure.engine.contracts.hub_request import HubRequest
+from vibey.infrastructure.engine.controllers.agent_token_authenticator import (
     AgentTokenAuthenticator,
-    FirstOf,
-    HubRequest,
+)
+from vibey.infrastructure.engine.controllers.first_of import FirstOf
+from vibey.infrastructure.engine.controllers.hub_app_factory import HubAppFactory
+from vibey.infrastructure.engine.controllers.local_token_authenticator import (
     LocalTokenAuthenticator,
 )
-from vibey.infrastructure.engine.web.backup_notice import BackupNotice
-from vibey.infrastructure.engine.web.hub_search import HubWebSearch
+from vibey.infrastructure.engine.services.backup_notice import BackupNotice
+from vibey.infrastructure.engine.services.hub_web_search import HubWebSearch
 
 TOKEN = "t0ken"
 AGENT_TOKEN = "ag3nt"
@@ -86,7 +91,7 @@ class Audit:
         if project_id is not None and str(project_id) != PROJECT:
             raise UnknownProject(f"no project {project_id}")
         if not self.projects:
-            from vibey.domain.engine.web_tools import WebToolUnavailable
+            from vibey.domain.engine.models.web_tool_unavailable import WebToolUnavailable
 
             raise WebToolUnavailable("the hub has no project ledger to record this use in")
 
@@ -168,11 +173,11 @@ def _app(
         authenticator=FirstOf(
             [
                 LocalTokenAuthenticator(TOKEN),
-                AgentTokenAuthenticator(AGENT_TOKEN, AGENT_DEFAULT_SCOPES),
+                AgentTokenAuthenticator(AGENT_TOKEN, HubScopeSupport.AGENT_DEFAULT_SCOPES),
                 Device(),
             ]
         ),
-        allowed_hosts=HUB_BINDING.allowed_hosts(8765, frozenset()),
+        allowed_hosts=HubBinding.hub_binding().allowed_hosts(8765, frozenset()),
         ready=ready,
         live=Quiet(),  # type: ignore[arg-type]
         web=service if web else None,

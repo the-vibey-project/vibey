@@ -8,27 +8,19 @@ from urllib.parse import urlparse
 
 import pytest
 
-from vibey.infrastructure.codexloop.api.gateway import OpenAIApiGateway, _serialize
-from vibey.infrastructure.codexloop.api.introspect import (
-    EndpointSpec,
-    method_by_path,
-    resolve_callable,
-)
-from vibey.infrastructure.codexloop.api.providers import (
-    build_client,
-    client_class_for_provider,
-    surface_roots_for_provider,
-)
+from vibey.infrastructure.codexloop.controllers.endpoint_spec import EndpointSpec
+from vibey.infrastructure.codexloop.controllers.open_ai_api_gateway import OpenAIApiGateway
+from vibey.infrastructure.codexloop.controllers.providers_support import ProvidersSupport
 
 
 def test_serialize_nested() -> None:
-    assert _serialize({"a": [1, {"b": 2}]}) == {"a": [1, {"b": 2}]}
+    assert OpenAIApiGateway._serialize({"a": [1, {"b": 2}]}) == {"a": [1, {"b": 2}]}
 
     class _Stream:
         def read(self) -> bytes:
             return b"hi"
 
-    assert _serialize(_Stream()) == {"stream": "<streaming response>"}
+    assert OpenAIApiGateway._serialize(_Stream()) == {"stream": "<streaming response>"}
 
 
 def test_azure_and_custom_clients(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -36,26 +28,26 @@ def test_azure_and_custom_clients(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("AZURE_OPENAI_API_KEY", raising=False)
     monkeypatch.delenv("AZURE_OPENAI_ENDPOINT", raising=False)
     monkeypatch.setenv("OPENAI_API_VERSION", "2024-06-01")
-    azure = build_client("azure")
+    azure = ProvidersSupport.build_client("azure")
     assert "azure" in type(azure).__name__.lower() or hasattr(azure, "api_version")
 
     monkeypatch.setenv("OPENAI_BASE_URL", "https://example.test/v1")
-    custom = build_client("custom")
+    custom = ProvidersSupport.build_client("custom")
     assert urlparse(str(custom.base_url)).hostname == "example.test"
 
-    with_url = build_client("openai", base_url="https://override.test/v1")
+    with_url = ProvidersSupport.build_client("openai", base_url="https://override.test/v1")
     assert "override.test" in str(with_url.base_url)
 
 
 def test_unknown_provider_roots() -> None:
     with pytest.raises(ValueError, match="unknown provider"):
-        surface_roots_for_provider("nope")
+        ProvidersSupport.surface_roots_for_provider("nope")
     with pytest.raises(ValueError, match="unknown provider"):
-        client_class_for_provider("nope")
+        ProvidersSupport.client_class_for_provider("nope")
 
 
 def test_method_by_path_and_resolve_errors() -> None:
-    methods = method_by_path(
+    methods = EndpointSpec.method_by_path(
         (
             EndpointSpec(
                 resource_path=("models",),
@@ -68,7 +60,7 @@ def test_method_by_path_and_resolve_errors() -> None:
     )
     assert "models.list" in methods
     with pytest.raises(RuntimeError, match="empty resource path"):
-        resolve_callable(
+        EndpointSpec.resolve_callable(
             EndpointSpec(
                 resource_path=(),
                 method_name="x",
@@ -78,7 +70,7 @@ def test_method_by_path_and_resolve_errors() -> None:
             )
         )
     with pytest.raises(RuntimeError, match="unknown root"):
-        resolve_callable(
+        EndpointSpec.resolve_callable(
             EndpointSpec(
                 resource_path=("not_a_root",),
                 method_name="x",
@@ -122,7 +114,7 @@ def test_gateway_raw_and_stream_flags(monkeypatch: pytest.MonkeyPatch) -> None:
             self.models = _Models()
 
     monkeypatch.setattr(
-        "vibey.infrastructure.codexloop.api.gateway.build_client",
+        "vibey.infrastructure.codexloop.controllers.providers_support.ProvidersSupport.build_client",
         lambda *a, **k: _Client(),
     )
     gw = OpenAIApiGateway()
@@ -153,7 +145,7 @@ def test_invoke_and_print_bytes(monkeypatch: pytest.MonkeyPatch) -> None:
             self.models = _Models()
 
     monkeypatch.setattr(
-        "vibey.infrastructure.codexloop.api.gateway.build_client",
+        "vibey.infrastructure.codexloop.controllers.providers_support.ProvidersSupport.build_client",
         lambda *a, **k: _Client(),
     )
     text = OpenAIApiGateway().invoke_and_print(

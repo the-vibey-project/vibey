@@ -3,15 +3,8 @@
 
 import json
 
-from vibey.domain.qwenloop.model import ChatMessage
-from vibey.domain.qwenloop.session_health import (
-    KEEP_RECENT_MESSAGES,
-    RENEWAL_NOTE_PREFIX,
-    StallDetector,
-    call_signature,
-    renew_transcript,
-    work_summary,
-)
+from vibey.domain.qwenloop.contracts.chat_message import ChatMessage
+from vibey.domain.qwenloop.services.stall_detector import StallDetector
 
 
 def _call(call_id: str, name: str, **arguments: object) -> ChatMessage:
@@ -33,9 +26,15 @@ def _result(call_id: str, text: str) -> ChatMessage:
 
 
 def test_a_call_signature_is_the_tool_and_exactly_its_arguments() -> None:
-    assert call_signature("shell", {"b": 1, "a": 2}) == call_signature("shell", {"a": 2, "b": 1})
-    assert call_signature("shell", {"a": 1}) != call_signature("read_file", {"a": 1})
-    assert call_signature("shell", {"a": 1}) != call_signature("shell", {"a": 2})
+    assert StallDetector.call_signature("shell", {"b": 1, "a": 2}) == StallDetector.call_signature(
+        "shell", {"a": 2, "b": 1}
+    )
+    assert StallDetector.call_signature("shell", {"a": 1}) != StallDetector.call_signature(
+        "read_file", {"a": 1}
+    )
+    assert StallDetector.call_signature("shell", {"a": 1}) != StallDetector.call_signature(
+        "shell", {"a": 2}
+    )
 
 
 def test_the_summary_lists_what_was_written_edited_and_read_and_how_commands_ended() -> None:
@@ -53,9 +52,9 @@ def test_the_summary_lists_what_was_written_edited_and_read_and_how_commands_end
         ChatMessage("assistant", "thinking"),
     ]
 
-    summary = work_summary(dropped)
+    summary = StallDetector.work_summary(dropped)
 
-    assert summary.startswith(RENEWAL_NOTE_PREFIX)
+    assert summary.startswith(StallDetector.RENEWAL_NOTE_PREFIX)
     assert "Files you wrote: src/a.ts" in summary
     assert "Files you edited: src/b.ts" in summary
     assert "Files you read: src/c.ts" in summary
@@ -75,9 +74,9 @@ def test_a_call_with_unreadable_arguments_is_skipped_not_fatal() -> None:
         ),
     )
 
-    summary = work_summary([broken])
+    summary = StallDetector.work_summary([broken])
 
-    assert summary.startswith(RENEWAL_NOTE_PREFIX)
+    assert summary.startswith(StallDetector.RENEWAL_NOTE_PREFIX)
     assert "Files you wrote" not in summary
 
 
@@ -87,16 +86,18 @@ def test_the_summary_names_each_file_once_and_keeps_the_newest_commands() -> Non
         dropped.append(_call(f"c{n}", "shell", argv=[f"cmd{n}"]))
     dropped += [_call("w1", "write_file", path="a"), _call("w2", "write_file", path="a")]
 
-    summary = work_summary(dropped)
+    summary = StallDetector.work_summary(dropped)
 
     assert "Files you wrote: a\n" in summary + "\n"
     assert "cmd11" in summary and "cmd4" in summary and "cmd3" not in summary
 
 
 def test_an_earlier_summary_is_carried_into_the_next() -> None:
-    first = work_summary([_call("1", "write_file", path="old.ts")])
+    first = StallDetector.work_summary([_call("1", "write_file", path="old.ts")])
 
-    second = work_summary([ChatMessage("user", first), _call("2", "write_file", path="new.ts")])
+    second = StallDetector.work_summary(
+        [ChatMessage("user", first), _call("2", "write_file", path="new.ts")]
+    )
 
     assert "Files you wrote: new.ts" in second
     assert "Before that: Files you wrote: old.ts" in second
@@ -112,30 +113,32 @@ def _transcript(extra: int) -> list[ChatMessage]:
 def test_a_transcript_under_the_threshold_is_untouched() -> None:
     transcript = _transcript(3)
 
-    assert renew_transcript(transcript, 100_000) == (transcript, 0)
+    assert StallDetector.renew_transcript(transcript, 100_000) == (transcript, 0)
 
 
 def test_renewal_off_leaves_any_transcript_alone() -> None:
     transcript = _transcript(30)
 
-    assert renew_transcript(transcript, 0) == (transcript, 0)
+    assert StallDetector.renew_transcript(transcript, 0) == (transcript, 0)
 
 
 def test_a_transcript_too_short_to_split_is_untouched() -> None:
     transcript = _transcript(2)  # 6 messages after the head: nothing older to replace
 
-    assert renew_transcript(transcript, 1) == (transcript, 0)
+    assert StallDetector.renew_transcript(transcript, 1) == (transcript, 0)
 
 
 def test_renewal_keeps_the_head_and_newest_messages_and_replaces_the_rest() -> None:
     transcript = _transcript(10)  # 2 + 20 messages
 
-    renewed, replaced = renew_transcript(transcript, 100)
+    renewed, replaced = StallDetector.renew_transcript(transcript, 100)
 
     assert renewed[:2] == transcript[:2]
-    assert renewed[2].role == "user" and renewed[2].content.startswith(RENEWAL_NOTE_PREFIX)
-    assert renewed[3:] == transcript[-KEEP_RECENT_MESSAGES:]
-    assert replaced == len(transcript) - 2 - KEEP_RECENT_MESSAGES
+    assert renewed[2].role == "user" and renewed[2].content.startswith(
+        StallDetector.RENEWAL_NOTE_PREFIX
+    )
+    assert renewed[3:] == transcript[-StallDetector.KEEP_RECENT_MESSAGES :]
+    assert replaced == len(transcript) - 2 - StallDetector.KEEP_RECENT_MESSAGES
     assert "f0" in renewed[2].content
 
 
@@ -143,16 +146,16 @@ def test_the_kept_tail_never_starts_on_a_tool_result_whose_call_was_dropped() ->
     transcript = _transcript(10)
     transcript.insert(-5, _result("x", "orphan-candidate"))  # the cut would land on a tool
 
-    renewed, _ = renew_transcript(transcript, 100)
+    renewed, _ = StallDetector.renew_transcript(transcript, 100)
 
     assert renewed[3].role != "tool"
 
 
 def test_a_cut_that_would_leave_nothing_to_replace_changes_nothing() -> None:
     transcript = [ChatMessage("system", "s"), ChatMessage("user", "p")]
-    transcript += [ChatMessage("tool", "y" * 4000)] * (KEEP_RECENT_MESSAGES + 1)
+    transcript += [ChatMessage("tool", "y" * 4000)] * (StallDetector.KEEP_RECENT_MESSAGES + 1)
 
-    assert renew_transcript(transcript, 1) == (transcript, 0)
+    assert StallDetector.renew_transcript(transcript, 1) == (transcript, 0)
 
 
 def test_new_calls_never_stall() -> None:

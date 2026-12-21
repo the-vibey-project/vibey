@@ -4,16 +4,16 @@ from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 from tests.application.fakes import make_job
-from vibey.application.engine.design import DesignEvent
-from vibey.application.engine.design_synthesis_handler import (
-    DesignSpecHandler,
-    DesignSynthesizeHandler,
-)
-from vibey.application.engine.research_gaps import RESEARCH_GAP_RECORDS
-from vibey.application.engine.worker import Failure, Success
-from vibey.domain.engine.job import FailureClass
-from vibey.domain.engine.research_gap import ResearchGap
-from vibey.domain.engine.spec import AcceptanceCriterion, DesignSpec
+from vibey.application.engine.models.design_event import DesignEvent
+from vibey.application.engine.models.failure import Failure
+from vibey.application.engine.models.success import Success
+from vibey.application.engine.services.design_spec_handler import DesignSpecHandler
+from vibey.application.engine.services.design_synthesize_handler import DesignSynthesizeHandler
+from vibey.application.engine.services.research_gap_records import ResearchGapRecords
+from vibey.domain.engine.models.acceptance_criterion import AcceptanceCriterion
+from vibey.domain.engine.models.failure_class import FailureClass
+from vibey.domain.engine.services.design_spec import DesignSpec
+from vibey.domain.engine.services.research_gap import ResearchGap
 
 
 def spec() -> DesignSpec:
@@ -83,8 +83,10 @@ async def test_synthesize_states_every_gap_the_ledger_recorded_whatever_the_mode
     gap = ResearchGap("prior-art", "a local model has no web access.")
     ledger = GapLedger(
         (
-            RESEARCH_GAP_RECORDS.event(gap, now=now, cycle=1),
-            RESEARCH_GAP_RECORDS.event(ResearchGap("libraries", "cycle two"), now=now, cycle=2),
+            ResearchGapRecords.research_gap_records().event(gap, now=now, cycle=1),
+            ResearchGapRecords.research_gap_records().event(
+                ResearchGap("libraries", "cycle two"), now=now, cycle=2
+            ),
         )
     )
     specs = FakeSpecs()

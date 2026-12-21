@@ -9,12 +9,12 @@ from types import SimpleNamespace
 from typing import Any
 from uuid import uuid4
 
-from vibey import __version__
-from vibey.application.engine.dto import ProjectRecord
-from vibey.application.engine.engine_dispatch_service import EngineDispatchService
-from vibey.bootstrap.engine.bootstrap import _engine_dispatch
-from vibey.domain.engine.engine import EngineId
-from vibey.domain.engine.phase import Phase
+from vibey.application.engine.contracts.project_record import ProjectRecord
+from vibey.application.engine.services.engine_dispatch_service import EngineDispatchService
+from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.vibey_version import VibeyVersion
 
 NOW = datetime(2026, 10, 3, tzinfo=UTC)
 
@@ -39,12 +39,15 @@ def _adapters(*engines: EngineId) -> dict[EngineId, Any]:
 
 def test_resources_without_a_store_keep_todays_selection() -> None:
     resources: Any = SimpleNamespace(clock=object())
-    assert _engine_dispatch(resources, _project({}), (EngineId.GPTOSSLOOP,), {}, None) is None
+    assert (
+        BootstrapSupport._engine_dispatch(resources, _project({}), (EngineId.GPTOSSLOOP,), {}, None)
+        is None
+    )
 
 
 def test_a_store_wires_the_projects_dispatch_over_the_workers_pool() -> None:
     resources: Any = SimpleNamespace(clock=object(), engine_dispatch_store=object())
-    service = _engine_dispatch(
+    service = BootstrapSupport._engine_dispatch(
         resources,
         _project({"engines": {"mode": "hybrid", "paid_daily_cap": 2}}),
         (EngineId.GPTOSSLOOP, EngineId.QWENLOOP),
@@ -55,12 +58,12 @@ def test_a_store_wires_the_projects_dispatch_over_the_workers_pool() -> None:
     assert isinstance(service, EngineDispatchService)
     assert service._local_engines == (EngineId.GPTOSSLOOP,)
     assert service._config.mode == "hybrid" and service._config.paid_daily_cap == 1
-    assert service._implementation == f"vibey-engine {__version__}"
+    assert service._implementation == f"vibey-engine {VibeyVersion.CURRENT}"
 
 
 def test_with_no_allow_list_every_configured_local_engine_is_in_the_pool() -> None:
     resources: Any = SimpleNamespace(clock=object(), engine_dispatch_store=object())
-    service = _engine_dispatch(
+    service = BootstrapSupport._engine_dispatch(
         resources,
         _project({}),
         (EngineId.GPTOSSLOOP, EngineId.QWENLOOP),

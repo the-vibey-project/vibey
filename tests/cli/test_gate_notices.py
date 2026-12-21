@@ -15,39 +15,41 @@ from uuid import UUID, uuid4
 import pytest
 import typer
 
-from vibey.application.engine.dto import (
-    GateReminderReport,
-    HumanGateRecord,
-    PlannedNotice,
-    ProjectRecord,
-)
-from vibey.cli.engine.gate_notices import (
-    GATE_NOTICE_DOCTOR,
-    GATE_READERS,
-    GATE_REMINDERS,
-    GATE_REMINDERS_PRESENTER,
-    GateNoticeDoctor,
-    GateReaders,
-    GateRemindersCommand,
-)
-from vibey.cli.engine.interfaces import (
+from vibey.application.engine.contracts.gate_reminder_report import GateReminderReport
+from vibey.application.engine.contracts.human_gate_record import HumanGateRecord
+from vibey.application.engine.contracts.planned_notice import PlannedNotice
+from vibey.application.engine.contracts.project_record import ProjectRecord
+from vibey.cli.engine.models.gate_readers import GateReaders
+from vibey.cli.engine.services.gate_notice_doctor import GateNoticeDoctor
+from vibey.cli.engine.services.gate_notices_support import GateNoticesSupport
+from vibey.cli.engine.services.gate_reminders_command import GateRemindersCommand
+from vibey.cli.engine.services.interfaces.gate_notice_doctor_interface import (
     GateNoticeDoctorInterface,
+)
+from vibey.cli.engine.services.interfaces.gate_readers_opener_interface import (
     GateReadersOpenerInterface,
+)
+from vibey.cli.engine.services.interfaces.gate_reminders_command_interface import (
     GateRemindersCommandInterface,
+)
+from vibey.cli.engine.services.interfaces.gate_reminders_presenter_interface import (
     GateRemindersPresenterInterface,
 )
-from vibey.domain.engine.gate_notice import GateNotice, NoticeReason
-from vibey.domain.engine.phase import Phase
+from vibey.domain.engine.models.notice_reason import NoticeReason
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.services.gate_notice import GateNotice
 
 AT = datetime(2026, 9, 29, 12, 0, tzinfo=UTC)
 PROJECT = uuid4()
 
 
 def test_the_shared_instances_satisfy_their_declared_seams() -> None:
-    assert isinstance(GATE_REMINDERS, GateRemindersCommandInterface)
-    assert isinstance(GATE_REMINDERS_PRESENTER, GateRemindersPresenterInterface)
-    assert isinstance(GATE_NOTICE_DOCTOR, GateNoticeDoctorInterface)
-    assert isinstance(GATE_READERS, GateReadersOpenerInterface)
+    assert isinstance(GateNoticesSupport.gate_reminders(), GateRemindersCommandInterface)
+    assert isinstance(
+        GateNoticesSupport.gate_reminders_presenter(), GateRemindersPresenterInterface
+    )
+    assert isinstance(GateNoticesSupport.gate_notice_doctor(), GateNoticeDoctorInterface)
+    assert isinstance(GateNoticesSupport.gate_readers(), GateReadersOpenerInterface)
 
 
 def _notice(number: int, **values: object) -> GateNotice:
@@ -73,7 +75,7 @@ def test_the_presenter_says_what_was_sent_and_what_was_not() -> None:
         ),
         unreadable=("project x: notices on record: down",),
     )
-    assert GATE_REMINDERS_PRESENTER.lines(report) == [
+    assert GateNoticesSupport.gate_reminders_presenter().lines(report) == [
         "3 open gates; 3 notices sent",
         f"  told    raise notice gate {UUID(int=1)} (approval)",
         f"  UNDELIVERABLE (disabled) reminder 2 gate {UUID(int=3)} (approval)",
@@ -81,7 +83,7 @@ def test_the_presenter_says_what_was_sent_and_what_was_not() -> None:
         f"  UNDELIVERABLE (failed) reminder 1 gate {UUID(int=2)} (approval)",
         "  UNREADABLE project x: notices on record: down: nothing was sent for it",
     ]
-    document = json.loads(GATE_REMINDERS_PRESENTER.json(report))
+    document = json.loads(GateNoticesSupport.gate_reminders_presenter().json(report))
     assert document["project_id"] is None
     assert document["ok"] is False
     assert [entry["delivered"] for entry in document["sent"]] == [True, False, False]
@@ -93,11 +95,11 @@ def test_the_presenter_lists_a_dry_run_as_due() -> None:
         project_id=PROJECT, gate_id=UUID(int=9), gate_kind="defect", notice=1, waited_seconds=90_000
     )
     report = GateReminderReport(project_id=PROJECT, dry_run=True, waiting=1, planned=(planned,))
-    assert GATE_REMINDERS_PRESENTER.lines(report) == [
+    assert GateNoticesSupport.gate_reminders_presenter().lines(report) == [
         "1 open gate; 1 notice due",
         f"  due     reminder 1 gate {UUID(int=9)} (defect), waiting 25h",
     ]
-    document = json.loads(GATE_REMINDERS_PRESENTER.json(report))
+    document = json.loads(GateNoticesSupport.gate_reminders_presenter().json(report))
     assert document["project_id"] == str(PROJECT)
     assert document["planned"] == [
         {
@@ -292,4 +294,6 @@ def test_the_doctor_line_counts_the_gates_nobody_will_be_told_about() -> None:
 
 def test_the_shared_doctor_reads_the_process_environment(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("VIBEY_PG_URL", raising=False)
-    assert asyncio.run(GATE_NOTICE_DOCTOR.line()).startswith("UNKNOWN gate-notices")
+    assert asyncio.run(GateNoticesSupport.gate_notice_doctor().line()).startswith(
+        "UNKNOWN gate-notices"
+    )

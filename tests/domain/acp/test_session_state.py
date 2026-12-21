@@ -9,17 +9,17 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from vibey.domain.engine.acp.interfaces.session_state_interface import AcpSessionStateInterface
-from vibey.domain.engine.acp.protocol import StopReason
-from vibey.domain.engine.acp.session_state import (
-    AcpSessionState,
-    NoActiveTurn,
-    PermissionsStillPending,
-    SessionClosed,
-    TurnAlreadyRunning,
-    TurnCancelled,
+from vibey.domain.engine.models.no_active_turn import NoActiveTurn
+from vibey.domain.engine.models.permissions_still_pending import PermissionsStillPending
+from vibey.domain.engine.models.session_closed import SessionClosed
+from vibey.domain.engine.models.stop_reason import StopReason
+from vibey.domain.engine.models.turn_already_running import TurnAlreadyRunning
+from vibey.domain.engine.models.turn_cancelled import TurnCancelled
+from vibey.domain.engine.models.vibey_error import VibeyError
+from vibey.domain.engine.services.acp_session_state import AcpSessionState
+from vibey.domain.engine.services.interfaces.acp_session_state_interface import (
+    AcpSessionStateInterface,
 )
-from vibey.domain.engine.errors import VibeyError
 
 EVENTS = st.lists(
     st.sampled_from(["begin", "perm", "resolve", "cancel", "finish", "close"]), max_size=40

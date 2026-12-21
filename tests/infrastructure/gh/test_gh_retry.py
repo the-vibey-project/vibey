@@ -15,12 +15,13 @@ from unittest.mock import patch
 
 import pytest
 
-from vibey.cli.gh import cli
-from vibey.infrastructure.gh import issue_triage
-from vibey.infrastructure.gh.config import ForgeRetryConfig, load_config
-from vibey.infrastructure.gh.gh_retry import GhRetry
-from vibey.infrastructure.gh.gh_transport import GhTransport
-from vibey.infrastructure.gh.interfaces.gh_retry_interface import GhRetryInterface
+from vibey.cli.gh.services.cli import Cli
+from vibey.infrastructure.gh.models.forge_retry_config import ForgeRetryConfig
+from vibey.infrastructure.gh.services.gh_retry import GhRetry
+from vibey.infrastructure.gh.services.gh_transport import GhTransport
+from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
+from vibey.infrastructure.gh.services.interfaces.gh_retry_interface import GhRetryInterface
+from vibey.infrastructure.gh.services.issue_triage import IssueTriage
 
 URL = "https://github.com/the-vibey-project/vibey/issues"
 GATEWAY_TIMEOUT = (
@@ -139,7 +140,7 @@ def test_success_is_never_retried():
 
 def test_the_default_seams_sleep_for_real_and_announce_on_stderr(capsys):
     call = Script(answer(1, err=GATEWAY_TIMEOUT), answer(0))
-    with patch("vibey.infrastructure.gh.gh_retry.time.sleep") as sleep:
+    with patch("vibey.infrastructure.gh.services.gh_retry.time.sleep") as sleep:
         GhRetry(ForgeRetryConfig(backoff_seconds=0.5)).run(call, "gh issue edit")
     sleep.assert_called_once_with(0.5)
     assert "`gh issue edit` failed transiently (HTTP 504)" in capsys.readouterr().err
@@ -154,7 +155,7 @@ def test_the_transport_retries_a_real_gh_and_its_caller_sees_the_success(fake_gh
         fake_gh.script({key: {"out": f"{URL}/344\n"}})
 
     transport = GhTransport(retry=GhRetry(sleep=recover, report=lambda _line: None))
-    issue_triage._run(*key.split(), transport=transport)
+    IssueTriage._run(*key.split(), transport=transport)
     assert fake_gh.calls() == [key, key]
 
 
@@ -163,7 +164,7 @@ def test_through_the_transport_a_permanent_failure_raises_exactly_as_before(fake
     fake_gh.script({key: {"code": 1, "err": "GraphQL: Could not resolve to an Issue\n"}})
     transport = GhTransport(retry=GhRetry(sleep=lambda _s: None))
     with pytest.raises(RuntimeError) as raised:
-        issue_triage._run(*key.split(), transport=transport)
+        IssueTriage._run(*key.split(), transport=transport)
     assert str(raised.value) == "GraphQL: Could not resolve to an Issue"
     assert fake_gh.calls() == [key]
 
@@ -173,7 +174,7 @@ def test_through_the_transport_a_failure_that_stays_transient_still_fails(fake_g
     fake_gh.script({key: {"code": 1, "err": GRAPHQL_WRONG}})
     transport = GhTransport(retry=GhRetry(sleep=lambda _s: None, report=lambda _line: None))
     with pytest.raises(RuntimeError, match="gave up after 4 attempts") as raised:
-        issue_triage._run(*key.split(), transport=transport)
+        IssueTriage._run(*key.split(), transport=transport)
     assert str(raised.value).startswith(GRAPHQL_WRONG.strip())
     assert fake_gh.calls() == [key] * 4
 
@@ -185,11 +186,11 @@ def test_without_a_retry_the_transport_runs_each_call_once(fake_gh):
 
 
 def test_the_triage_command_retries_with_the_repository_policy():
-    with patch.object(issue_triage, "ensure_labels") as ensure_labels:
-        assert cli._issue_triage(Namespace(action="ensure-labels", issue=None)) == 0
+    with patch.object(IssueTriage, "ensure_labels") as ensure_labels:
+        assert Cli._issue_triage(Namespace(action="ensure-labels", issue=None)) == 0
     transport = ensure_labels.call_args.args[0]
     assert isinstance(transport, GhTransport) and isinstance(transport.retry, GhRetry)
-    assert transport.retry.policy == load_config().forge_retry
+    assert transport.retry.policy == InfrastructureGhConfig.load_config().forge_retry
 
 
 # --- `[forge_retry]` -------------------------------------------------------------------
@@ -207,7 +208,7 @@ def test_forge_retry_is_read_from_the_repository_configuration(tmp_path: Path):
         "[forge_retry]\nretries = 1\nbackoff_seconds = 2.5\ntransient_statuses = [503]\n"
         'transient_messages = ["try again"]\nrate_limit_messages = ["abuse detection"]\n'
     )
-    policy = load_config(tmp_path).forge_retry
+    policy = InfrastructureGhConfig.load_config(tmp_path).forge_retry
     assert (policy.retries, policy.backoff_seconds, policy.transient_statuses) == (1, 2.5, (503,))
     assert policy.transient_messages == ("try again",)
     assert policy.rate_limit_messages == ("abuse detection",)

@@ -100,16 +100,16 @@ Discord = "https://discord.gg/Qvu8aYnVS"
 # smuggled in beside the first one. `gptossloop` is the one script no tenant published
 # before: the qwenloop tenant's second entry point, the same runner on GPT-OSS (ADR-0064).
 [project.scripts]
-vibey = "vibey.cli.engine.main:run"
-claudeloop = "vibey.cli.claudeloop.app:main"
-codexloop = "vibey.cli.codexloop.app:main"
-gptossloop = "vibey.cli.qwenloop.app:gptoss_main"
-qwenloop = "vibey.cli.qwenloop.app:main"
-vibey-gh = "vibey.cli.gh.cli:main"
-vibey-skills = "vibey.cli.skills.cli:main"
-vibe-skills = "vibey.cli.skills.cli:deprecated_alias_main"
-vibey-bootstrap = "vibey.infrastructure.bootstrap.contrib.scaffold:main"
-azbootstrap = "vibey.infrastructure.bootstrap.contrib.scaffold:main_azbootstrap"
+vibey = "vibey.cli.engine.controllers.main:Main.run"
+claudeloop = "vibey.cli.claudeloop.controllers.app:App.main"
+codexloop = "vibey.cli.codexloop.controllers.app_support:AppSupport.main"
+gptossloop = "vibey.cli.qwenloop.controllers.qwenloop_app:QwenloopApp.gptoss_main"
+qwenloop = "vibey.cli.qwenloop.controllers.qwenloop_app:QwenloopApp.main"
+vibey-gh = "vibey.cli.gh.services.cli:Cli.main"
+vibey-skills = "vibey.cli.skills.services.cli_support:CliSupport.main"
+vibe-skills = "vibey.cli.skills.services.cli_support:CliSupport.deprecated_alias_main"
+vibey-bootstrap = "vibey.infrastructure.bootstrap.services.scaffold:Scaffold.main"
+azbootstrap = "vibey.infrastructure.bootstrap.services.scaffold:Scaffold.main_azbootstrap"
 
 [project.optional-dependencies]
 # kopf pulls the whole Kubernetes client stack. Nobody running `vibey
@@ -121,7 +121,7 @@ operator = [
 ]
 # Empty, and deliberately kept rather than deleted. `vibey_skills` now ships inside this
 # wheel -- infrastructure/skills_context.py spawns it as `sys.executable -m
-# vibey.cli.skills.cli`, the same interpreter -- so the extra has nothing left to install. It
+# vibey.cli.skills.services.cli_support`, the same interpreter -- so the extra has nothing left to install. It
 # stays as a compatibility alias because removing a key is a less-configurable state
 # (sub-doctrine 12.c) and because `uv sync --extra skills` errors on an extra that is not
 # declared, where `pip install 'vibey-engine[skills]'` would only warn.
@@ -400,6 +400,15 @@ extend-immutable-calls = ["typer.Option", "typer.Argument"]
 # thrown away. The placement IS the fix; moving those imports up would undo it.
 "src/vibey/cli/engine/main.py" = ["E402"]
 
+# B008 (a call in an argument default) under `src/vibey`: a module-level constant that built a
+# sibling class moved into its class as a cached accessor (`@classmethod @functools.cache`,
+# ADR-0117), and the argument defaults that named the constant now call the accessor. The call
+# returns the one cached object on every use, so it is the constant it replaces, not a mutable
+# default evaluated once by mistake. The two test files whose helpers default to an accessor say so.
+"src/vibey/**" = ["B008"]
+"tests/application/acp/acp_fakes.py" = ["B008"]
+"tests/domain/test_publication_policy.py" = ["B008"]
+
 # The absorbed vibey-bootstrap tenant's tests were never linted for these three style rules (its own
 # ruff configuration selected a narrower set), and its examples are runnable demos, not library code.
 # This keeps that status quo rather than lowering a rule the root enforced: nothing under
@@ -458,10 +467,10 @@ skills = []
 # `build_app`. The class conversion dissolves the facades (ADR-0117); the list only shrinks.
 [tool.vibey.layout.composition_root_debt]
 imports = [
-    "vibey.application.skills.context_engine -> vibey.bootstrap.skills.package_facade",
-    "vibey.infrastructure.bootstrap.config_refresh -> vibey.bootstrap.bootstrap.package_facade",
-    "vibey.infrastructure.bootstrap.contrib.scaffold -> vibey.bootstrap.bootstrap.package_facade",
-    "vibey.infrastructure.engine.operator.handlers -> vibey.bootstrap.engine.bootstrap",
+    "vibey.application.skills.services.context_engine_error -> vibey.bootstrap.skills.package_facade",
+    "vibey.infrastructure.bootstrap.services.config_refresh -> vibey.bootstrap.bootstrap.package_facade",
+    "vibey.infrastructure.bootstrap.services.scaffold -> vibey.bootstrap.bootstrap.package_facade",
+    "vibey.infrastructure.engine.controllers.handlers -> vibey.bootstrap.engine.services.bootstrap_support",
 ]
 
 [tool.vibey.layout.domain]

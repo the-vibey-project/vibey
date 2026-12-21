@@ -1,5 +1,6 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
-from vibey.domain.engine.prompt_shield import PromptShield, ShieldedPrompt
+from vibey.domain.engine.models.shielded_prompt import ShieldedPrompt
+from vibey.domain.engine.services.prompt_shield import PromptShield
 
 
 def test_prompt_shield_strips_control_characters() -> None:

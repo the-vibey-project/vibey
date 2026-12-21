@@ -8,30 +8,26 @@ from unittest.mock import MagicMock, patch
 import click
 from click.testing import CliRunner
 
-from vibey.infrastructure.claudeloop.api.binder import (
-    _ensure_group,
-    _make_click_command,
-    build_api_click_group,
-)
+from vibey.infrastructure.claudeloop.controllers.binder import Binder
 
 
 class TestEnsureGroup:
     def test_creates_new_group(self) -> None:
         parent = click.Group("root")
-        child = _ensure_group(parent, "child")
+        child = Binder._ensure_group(parent, "child")
         assert isinstance(child, click.Group)
         assert parent.commands["child"] is child
 
     def test_reuses_existing_group(self) -> None:
         parent = click.Group("root")
-        first = _ensure_group(parent, "child")
-        second = _ensure_group(parent, "child")
+        first = Binder._ensure_group(parent, "child")
+        second = Binder._ensure_group(parent, "child")
         assert first is second
 
     def test_replaces_non_group_command(self) -> None:
         parent = click.Group("root")
         parent.add_command(click.Command("child", callback=lambda: None), "child")
-        group = _ensure_group(parent, "child")
+        group = Binder._ensure_group(parent, "child")
         assert isinstance(group, click.Group)
 
 
@@ -48,14 +44,14 @@ class TestMakeClickCommand:
         # (avoids a module-level import cycle), so the patch target is where
         # it's defined, not where binder.py happens to call it.
         with patch(
-            "vibey.infrastructure.claudeloop.api.introspect.resolve_callable"
+            "vibey.infrastructure.claudeloop.controllers.discovered_method.DiscoveredMethod.resolve_callable"
         ) as mock_resolve:
 
             def dummy_fn(*, model: str = "claude-sonnet") -> None:
                 pass
 
             mock_resolve.return_value = dummy_fn
-            cmd = _make_click_command(method, gateway)
+            cmd = Binder._make_click_command(method, gateway)
 
         assert isinstance(cmd, click.Command)
         assert cmd.name == "create"
@@ -70,12 +66,12 @@ class TestMakeClickCommand:
 class TestBuildApiClickGroup:
     def test_builds_group_with_commands(self) -> None:
         gateway = MagicMock()
-        group = build_api_click_group(gateway=gateway)
+        group = Binder.build_api_click_group(gateway=gateway)
         assert isinstance(group, click.Group)
 
     def test_help_output(self) -> None:
         gateway = MagicMock()
-        group = build_api_click_group(gateway=gateway)
+        group = Binder.build_api_click_group(gateway=gateway)
         runner = CliRunner()
         result = runner.invoke(group, ["--help"])
         assert result.exit_code == 0
@@ -83,7 +79,7 @@ class TestBuildApiClickGroup:
 
     def test_unknown_provider_raises(self) -> None:
         gateway = MagicMock()
-        group = build_api_click_group(gateway=gateway)
+        group = Binder.build_api_click_group(gateway=gateway)
         runner = CliRunner()
         result = runner.invoke(group, ["--provider", "nonexistent", "messages"])
         assert result.exit_code != 0
@@ -100,14 +96,14 @@ class TestCallbackDirect:
         method.method_name = "create"
         method.chain = ["messages"]
         with patch(
-            "vibey.infrastructure.claudeloop.api.introspect.resolve_callable"
+            "vibey.infrastructure.claudeloop.controllers.discovered_method.DiscoveredMethod.resolve_callable"
         ) as mock_resolve:
 
             def dummy_fn() -> None:
                 pass
 
             mock_resolve.return_value = dummy_fn
-            return _make_click_command(method, gateway)
+            return Binder._make_click_command(method, gateway)
 
     def test_missing_root_obj_defaults_to_first_party(self) -> None:
         gateway = MagicMock()
@@ -129,7 +125,7 @@ class TestCallbackViaFullGroup:
     @staticmethod
     def _build_group() -> tuple[click.Group, MagicMock]:
         gateway = MagicMock()
-        group = build_api_click_group(gateway=gateway)
+        group = Binder.build_api_click_group(gateway=gateway)
         return group, gateway
 
     def test_success_prints_result_with_default_provider(self) -> None:

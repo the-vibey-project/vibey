@@ -1,7 +1,7 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 import pytest
 
-from vibey.domain.engine.model_families import MODEL_FAMILIES, MODEL_FAMILY_CATALOG, ModelFamilies
+from vibey.domain.engine.services.model_families import ModelFamilies
 
 ISSUE_1662 = (
     "qwen-coder",
@@ -16,13 +16,13 @@ ISSUE_1662 = (
 
 
 def test_every_family_the_issue_names_is_known() -> None:
-    assert tuple(f.key for f in MODEL_FAMILIES) == ISSUE_1662
-    assert MODEL_FAMILY_CATALOG.all() == MODEL_FAMILIES
+    assert tuple(f.key for f in ModelFamilies.MODEL_FAMILIES) == ISSUE_1662
+    assert ModelFamilies.model_family_catalog().all() == ModelFamilies.MODEL_FAMILIES
 
 
-@pytest.mark.parametrize("family", MODEL_FAMILIES, ids=lambda f: f.key)
+@pytest.mark.parametrize("family", ModelFamilies.MODEL_FAMILIES, ids=lambda f: f.key)
 def test_each_suggested_tag_belongs_to_its_own_family(family) -> None:  # type: ignore[no-untyped-def]
-    assert MODEL_FAMILY_CATALOG.family_of(family.suggested_tag) == family
+    assert ModelFamilies.model_family_catalog().family_of(family.suggested_tag) == family
 
 
 @pytest.mark.parametrize(
@@ -47,31 +47,31 @@ def test_each_suggested_tag_belongs_to_its_own_family(family) -> None:  # type: 
     ],
 )
 def test_a_tag_finds_its_family(tag: str, key: str) -> None:
-    family = MODEL_FAMILY_CATALOG.family_of(tag)
+    family = ModelFamilies.model_family_catalog().family_of(tag)
     assert family is not None and family.key == key
 
 
 @pytest.mark.parametrize("tag", ["gpt-oss:20b", "qwen3:14b", "llamafile:1b", "mistral:7b", ""])
 def test_a_tag_outside_every_family_has_none(tag: str) -> None:
-    assert MODEL_FAMILY_CATALOG.family_of(tag) is None
+    assert ModelFamilies.model_family_catalog().family_of(tag) is None
 
 
 def test_a_longer_stem_wins_over_a_shorter_one() -> None:
     """`codellama` is not `llama`, and `codegemma` is not `gemma`."""
-    assert MODEL_FAMILY_CATALOG.family_of("codellama:7b").key == "codellama"  # type: ignore[union-attr]
-    assert MODEL_FAMILY_CATALOG.family_of("codegemma:2b").key == "codegemma"  # type: ignore[union-attr]
-    narrow = ModelFamilies(MODEL_FAMILIES[:5])
+    assert ModelFamilies.model_family_catalog().family_of("codellama:7b").key == "codellama"  # type: ignore[union-attr]
+    assert ModelFamilies.model_family_catalog().family_of("codegemma:2b").key == "codegemma"  # type: ignore[union-attr]
+    narrow = ModelFamilies(ModelFamilies.MODEL_FAMILIES[:5])
     assert narrow.family_of("codellama:7b") is None
 
 
 def test_a_family_key_resolves_to_its_suggested_tag_and_a_tag_is_left_alone() -> None:
-    assert MODEL_FAMILY_CATALOG.resolve("Codestral") == "codestral:22b"
-    assert MODEL_FAMILY_CATALOG.resolve("gemma3:1b") == "gemma3:1b"
-    assert MODEL_FAMILY_CATALOG.resolve("gpt-oss:20b") == "gpt-oss:20b"
+    assert ModelFamilies.model_family_catalog().resolve("Codestral") == "codestral:22b"
+    assert ModelFamilies.model_family_catalog().resolve("gemma3:1b") == "gemma3:1b"
+    assert ModelFamilies.model_family_catalog().resolve("gpt-oss:20b") == "gpt-oss:20b"
 
 
 def test_jobs_follow_only_what_the_model_reports() -> None:
-    jobs = MODEL_FAMILY_CATALOG.jobs
+    jobs = ModelFamilies.model_family_catalog().jobs
     assert jobs(frozenset()) == ()
     assert [j.split(" ")[0] for j in jobs(frozenset({"completion", "tools", "insert"}))] == [
         "BUILD",
@@ -86,6 +86,8 @@ def test_jobs_follow_only_what_the_model_reports() -> None:
 
 
 def test_the_catalogue_satisfies_its_interface() -> None:
-    from vibey.domain.engine.interfaces import ModelFamiliesInterface
+    from vibey.domain.engine.services.interfaces.model_families_interface import (
+        ModelFamiliesInterface,
+    )
 
-    assert isinstance(MODEL_FAMILY_CATALOG, ModelFamiliesInterface)
+    assert isinstance(ModelFamilies.model_family_catalog(), ModelFamiliesInterface)

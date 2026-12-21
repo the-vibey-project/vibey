@@ -5,12 +5,19 @@ from uuid import UUID, uuid4
 import asyncpg
 import pytest
 
-from vibey.application.engine.dto import HumanGateRequest, JobRecord
-from vibey.application.engine.interfaces.gates import HumanGateRepository
-from vibey.application.engine.worker import Outcome, Park, WorkerLoop
-from vibey.domain.engine.job import JobState
-from vibey.infrastructure.engine.db.human_gate_repository import PostgresHumanGateRepository
-from vibey.infrastructure.engine.db.job_repository import PostgresJobRepository
+from vibey.application.engine.contracts.human_gate_request import HumanGateRequest
+from vibey.application.engine.contracts.job_record import JobRecord
+from vibey.application.engine.models.park import Park
+from vibey.application.engine.models.queue import Queue
+from vibey.application.engine.services.interfaces.human_gate_repository_interface import (
+    HumanGateRepositoryInterface,
+)
+from vibey.application.engine.services.worker_loop import WorkerLoop
+from vibey.domain.engine.models.job_state import JobState
+from vibey.infrastructure.engine.repositories.postgres_human_gate_repository import (
+    PostgresHumanGateRepository,
+)
+from vibey.infrastructure.engine.repositories.postgres_job_repository import PostgresJobRepository
 
 from .test_job_repository import LEASE, _request
 
@@ -55,7 +62,7 @@ async def _gate_row(
 
 
 class _ParkingHandler:
-    async def handle(self, job: JobRecord) -> Outcome:
+    async def handle(self, job: JobRecord) -> Queue.Outcome:
         return Park(HumanGateRequest(kind="approval", prompt="proceed with deploy?"))
 
 
@@ -143,7 +150,7 @@ async def test_parked_job_releases_lease_immediately_and_worker_is_free(
 
 
 async def test_the_repository_satisfies_its_port(migrated_pool: asyncpg.Pool) -> None:
-    assert isinstance(PostgresHumanGateRepository(migrated_pool), HumanGateRepository)
+    assert isinstance(PostgresHumanGateRepository(migrated_pool), HumanGateRepositoryInterface)
 
 
 async def test_open_all_is_empty_when_nothing_waits(

@@ -15,13 +15,15 @@ from acp.schema import AvailableCommandsUpdate, CurrentModeUpdate, SetSessionMod
 from acp_fakes import FakeChannel, FakeHub, build_agent, event, text, until
 
 from tests.domain.acp.acp_wire import assert_wire_exact
-from vibey.application.engine.acp.acp_agent import AcpAgent
-from vibey.application.engine.acp.dto import HubToolResult, HubTurn
-from vibey.domain.engine.acp.protocol import RESOURCE_NOT_FOUND
-from vibey.domain.engine.acp.settings import AcpSettings
-from vibey.domain.engine.hub_chat import CHAT_SLASH_COMMANDS
-from vibey.infrastructure.engine.mcp.hub_gateway import HubGatewayError
-from vibey.jsonrpc.runners.errors import INVALID_PARAMS, RpcError
+from vibey.application.engine.contracts.hub_tool_result import HubToolResult
+from vibey.application.engine.contracts.hub_turn import HubTurn
+from vibey.application.engine.services.acp_agent import AcpAgent
+from vibey.domain.engine.models.protocol import Protocol
+from vibey.domain.engine.services.acp_settings import AcpSettings
+from vibey.domain.engine.services.hub_chat import HubChat
+from vibey.infrastructure.engine.models.hub_gateway_error import HubGatewayError
+from vibey.jsonrpc.runners.models.errors_support import ErrorsSupport
+from vibey.jsonrpc.runners.models.rpc_error import RpcError
 
 PID = UUID("11111111-1111-4111-8111-111111111111")
 NESTED = UUID("22222222-2222-4222-8222-222222222222")
@@ -63,7 +65,9 @@ async def test_available_commands_follow_session_new() -> None:
     first = channel.updates[0]
     assert channel.sessions[0] == "s"
     assert first["sessionUpdate"] == "available_commands_update"
-    assert {c["name"] for c in first["availableCommands"]} == {s.slash for s in CHAT_SLASH_COMMANDS}
+    assert {c["name"] for c in first["availableCommands"]} == {
+        s.slash for s in HubChat.CHAT_SLASH_COMMANDS
+    }
     assert_wire_exact(AvailableCommandsUpdate, first)
     await agent.close()
 
@@ -77,7 +81,7 @@ async def test_set_mode_rejects_unknown_mode() -> None:
             await agent.handle_request(
                 "session/set_mode", {"sessionId": session_id, "modeId": mode}
             )
-        assert caught.value.code == INVALID_PARAMS
+        assert caught.value.code == ErrorsSupport.INVALID_PARAMS
     assert agent._contexts["s"].mode_id == "drive"  # noqa: SLF001
     await agent.close()
 
@@ -88,7 +92,7 @@ async def test_set_mode_on_an_unknown_session_is_resource_not_found() -> None:
     with pytest.raises(RpcError) as caught:
         await agent.handle_request("session/set_mode", {"sessionId": "zz", "modeId": "observe"})
 
-    assert caught.value.code == RESOURCE_NOT_FOUND
+    assert caught.value.code == Protocol.RESOURCE_NOT_FOUND
 
 
 async def test_set_mode_sends_current_mode_update_and_changes_scopes() -> None:

@@ -14,9 +14,9 @@ import json
 from collections.abc import Callable, Mapping
 from typing import Any
 
-from vibey.mcp.runners.mcp_call_result import McpCallResult
-from vibey.mcp.runners.mcp_errors import McpUnavailable
-from vibey.mcp.runners.mcp_tool import McpTool
+from vibey.mcp.runners.models.mcp_call_result import McpCallResult
+from vibey.mcp.runners.models.mcp_tool import McpTool
+from vibey.mcp.runners.models.mcp_unavailable import McpUnavailable
 
 Handler = Callable[[dict[str, Any], "MemoryTransport"], None]
 

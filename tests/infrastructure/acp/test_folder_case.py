@@ -8,8 +8,10 @@ import os
 
 import pytest
 
-from vibey.infrastructure.engine.acp.folder_case import PC_CASE_SENSITIVE, FolderCase
-from vibey.infrastructure.engine.acp.interfaces.folder_case_interface import FolderCaseInterface
+from vibey.infrastructure.engine.services.folder_case import FolderCase
+from vibey.infrastructure.engine.services.interfaces.folder_case_interface import (
+    FolderCaseInterface,
+)
 
 
 def test_it_is_its_interface() -> None:
@@ -26,7 +28,7 @@ def test_macos_asks_the_volume(monkeypatch: pytest.MonkeyPatch, answer: int, fol
 
     monkeypatch.setattr(os, "pathconf", pathconf)
     assert FolderCase(platform="darwin").folds("/Users/me/app") is folds
-    assert asked == [("/Users/me/app", PC_CASE_SENSITIVE)]
+    assert asked == [("/Users/me/app", FolderCase.PC_CASE_SENSITIVE)]
 
 
 def test_a_folder_the_volume_cannot_be_asked_about_does_not_fold(

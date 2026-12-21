@@ -11,11 +11,9 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from vibey.domain.claudeloop.capabilities import CLAUDE_BUILTIN_WEB_TOOLS, AppliedCapabilities
-from vibey.infrastructure.claudeloop.agent.gateway import (
-    ClaudeAgentGateway,
-    ClaudeCapacityProbe,
-)
+from vibey.domain.claudeloop.services.applied_capabilities import AppliedCapabilities
+from vibey.infrastructure.claudeloop.services.claude_agent_gateway import ClaudeAgentGateway
+from vibey.infrastructure.claudeloop.services.claude_capacity_probe import ClaudeCapacityProbe
 
 
 def _make_gateway(**kwargs):
@@ -99,7 +97,7 @@ class TestSetProfile:
     @pytest.mark.asyncio
     async def test_no_op_when_same(self) -> None:
         gw = _make_gateway(model="claude-sonnet", effort="high")
-        from vibey.domain.claudeloop.model_profile import ModelEffortProfile
+        from vibey.domain.claudeloop.models.model_effort_profile import ModelEffortProfile
 
         profile = ModelEffortProfile(model="claude-sonnet", effort="high")
         gw._client = MagicMock()
@@ -110,7 +108,7 @@ class TestSetProfile:
     @pytest.mark.asyncio
     async def test_reconnects_when_changed(self) -> None:
         gw = _make_gateway(model="claude-sonnet", effort="high")
-        from vibey.domain.claudeloop.model_profile import ModelEffortProfile
+        from vibey.domain.claudeloop.models.model_effort_profile import ModelEffortProfile
 
         profile = ModelEffortProfile(model="claude-opus", effort="max")
         mock_client = AsyncMock()
@@ -232,7 +230,7 @@ class TestSetSessionResources:
             plugin_dirs=("/runs/r1/plugins/alpha",),
             skills=("alpha:review",),
             mcp_servers={"docs": {"type": "http", "url": "https://example.invalid/mcp"}},
-            disallowed_tools=CLAUDE_BUILTIN_WEB_TOOLS,
+            disallowed_tools=AppliedCapabilities.CLAUDE_BUILTIN_WEB_TOOLS,
             add_dirs=("/inputs/one",),
             system_prompt_append="",
             notices=(),
@@ -333,7 +331,7 @@ class TestSendTurn:
         mock_client.connect = AsyncMock()
 
         with patch(
-            "vibey.infrastructure.claudeloop.agent.gateway.ClaudeSDKClient",
+            "vibey.infrastructure.claudeloop.services.gateway.ClaudeSDKClient",
             return_value=mock_client,
         ):
             await gw.send_turn("hello")
@@ -386,7 +384,7 @@ class TestSendTurn:
         mock_client.connect = AsyncMock()
 
         with patch(
-            "vibey.infrastructure.claudeloop.agent.gateway.ClaudeSDKClient",
+            "vibey.infrastructure.claudeloop.services.gateway.ClaudeSDKClient",
             return_value=mock_client,
         ):
             await gw.send_turn("hello")
@@ -428,7 +426,7 @@ class TestSendTurn:
         mock_client.connect = AsyncMock()
 
         with patch(
-            "vibey.infrastructure.claudeloop.agent.gateway.ClaudeSDKClient",
+            "vibey.infrastructure.claudeloop.services.gateway.ClaudeSDKClient",
             return_value=mock_client,
         ):
             await gw.send_turn("hello")
@@ -468,7 +466,7 @@ class TestSendTurn:
         mock_client.connect = AsyncMock()
 
         with patch(
-            "vibey.infrastructure.claudeloop.agent.gateway.ClaudeSDKClient",
+            "vibey.infrastructure.claudeloop.services.gateway.ClaudeSDKClient",
             return_value=mock_client,
         ):
             await gw.send_turn("hello")
@@ -536,7 +534,7 @@ class TestEnsureConnected:
         mock_client = AsyncMock()
         mock_client.connect = AsyncMock()
         with patch(
-            "vibey.infrastructure.claudeloop.agent.gateway.ClaudeSDKClient",
+            "vibey.infrastructure.claudeloop.services.gateway.ClaudeSDKClient",
             return_value=mock_client,
         ):
             client = await gw._ensure_connected()
@@ -573,7 +571,7 @@ class TestEnsureConnected:
         mock_client = AsyncMock()
         mock_client.connect = AsyncMock()
         with patch(
-            "vibey.infrastructure.claudeloop.agent.gateway.ClaudeSDKClient",
+            "vibey.infrastructure.claudeloop.services.gateway.ClaudeSDKClient",
             return_value=mock_client,
         ):
             await gw._ensure_connected()
@@ -596,7 +594,7 @@ class TestGatewayOnEventNonePartialBranches:
         mock_client = AsyncMock()
         mock_client.connect = AsyncMock()
         with patch(
-            "vibey.infrastructure.claudeloop.agent.gateway.ClaudeSDKClient",
+            "vibey.infrastructure.claudeloop.services.gateway.ClaudeSDKClient",
             return_value=mock_client,
         ):
             await gw._ensure_connected()
@@ -715,7 +713,7 @@ class TestClaudeCapacityProbe:
         mock_client.disconnect = AsyncMock()
 
         with patch(
-            "vibey.infrastructure.claudeloop.agent.gateway.ClaudeSDKClient",
+            "vibey.infrastructure.claudeloop.services.gateway.ClaudeSDKClient",
             return_value=mock_client,
         ):
             await probe.probe()
@@ -730,7 +728,7 @@ class TestBackendRuntime:
 
     @staticmethod
     def _local_runtime():
-        from vibey.domain.claudeloop.backend import BackendProfile
+        from vibey.domain.claudeloop.services.backend_profile import BackendProfile
 
         return BackendProfile(
             name="local",
@@ -795,7 +793,7 @@ class TestBackendRuntime:
 
         mock_client.receive_response = fake_receive
         with patch(
-            "vibey.infrastructure.claudeloop.agent.gateway.ClaudeSDKClient",
+            "vibey.infrastructure.claudeloop.services.gateway.ClaudeSDKClient",
             return_value=mock_client,
         ):
             outcome = await gw.send_turn("hi")
@@ -817,7 +815,7 @@ class TestBackendRuntime:
 
         mock_client.receive_response = fake_receive
         with patch(
-            "vibey.infrastructure.claudeloop.agent.gateway.ClaudeSDKClient",
+            "vibey.infrastructure.claudeloop.services.gateway.ClaudeSDKClient",
             return_value=mock_client,
         ) as client_cls:
             outcome = await probe.probe()
@@ -833,11 +831,10 @@ class TestAttachmentsReachTheGateway:
     async def test_a_mid_run_attach_reaches_the_gateway(self, tmp_path) -> None:
         from pathlib import Path
 
-        from vibey.infrastructure.claudeloop.resources.adapter import (
-            ATTACHMENTS_HEADING,
+        from vibey.infrastructure.claudeloop.repositories.run_resource_store import RunResourceStore
+        from vibey.infrastructure.claudeloop.services.resource_port_adapter import (
             ResourcePortAdapter,
         )
-        from vibey.infrastructure.claudeloop.resources.store import RunResourceStore
 
         store = RunResourceStore(tmp_path / "run" / "resources")
         adapter = ResourcePortAdapter(store)
@@ -848,4 +845,4 @@ class TestAttachmentsReachTheGateway:
         adapter.apply_mutate(action="add", kind="attachment", value=str(source))
         await gw.set_session_resources(**adapter.gateway_payload())
         assert Path(store.attachments_dir) in gw._options().add_dirs
-        assert ATTACHMENTS_HEADING in gw._system_prompt_append
+        assert ResourcePortAdapter.ATTACHMENTS_HEADING in gw._system_prompt_append

@@ -17,9 +17,9 @@ import asyncpg
 import kopf
 import pytest
 
-from vibey.application.engine.dto import HumanGateRequest
-from vibey.bootstrap.engine.bootstrap import build_app, database_url
-from vibey.infrastructure.engine.operator import handlers
+from vibey.application.engine.contracts.human_gate_request import HumanGateRequest
+from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
+from vibey.infrastructure.engine.controllers.handlers import Handlers
 
 pytestmark = pytest.mark.integration
 
@@ -31,7 +31,7 @@ async def _use_test_database(monkeypatch: pytest.MonkeyPatch) -> None:
         f"postgresql://{os.environ.get('USER', 'postgres')}@localhost:5432/vibey_test",
     )
     monkeypatch.setenv("VIBEY_PG_URL", url)
-    conn = await asyncpg.connect(database_url())
+    conn = await asyncpg.connect(BootstrapSupport.database_url())
     await conn.execute("DROP SCHEMA IF EXISTS public CASCADE")
     await conn.execute("CREATE SCHEMA IF NOT EXISTS public")
     await conn.close()
@@ -40,12 +40,12 @@ async def _use_test_database(monkeypatch: pytest.MonkeyPatch) -> None:
 async def test_ensure_project_creates_once_and_is_a_no_op_thereafter(tmp_path: Path) -> None:
     """A reconcile loop calls this every interval. Without the status guard
     each pass would start another project against the same repository."""
-    async with build_app() as resources:
+    async with BootstrapSupport.build_app() as resources:
         spec = {"repo": str(tmp_path), "maxCycles": 2}
-        first = await handlers.ensure_project(
+        first = await Handlers.ensure_project(
             resources, name="demo", spec=spec, known_project_id=None
         )
-        second = await handlers.ensure_project(
+        second = await Handlers.ensure_project(
             resources, name="demo", spec=spec, known_project_id=str(first.project_id)
         )
     assert second.project_id == first.project_id
@@ -56,8 +56,8 @@ async def test_ensure_project_recreates_when_status_names_a_missing_project(
 ) -> None:
     """A stale id -- a database restored from before the project existed --
     must not wedge the operator into never creating anything again."""
-    async with build_app() as resources:
-        project = await handlers.ensure_project(
+    async with BootstrapSupport.build_app() as resources:
+        project = await Handlers.ensure_project(
             resources,
             name="demo",
             spec={"repo": str(tmp_path)},
@@ -67,8 +67,8 @@ async def test_ensure_project_recreates_when_status_names_a_missing_project(
 
 
 async def test_creating_a_project_enqueues_its_design_interview(tmp_path: Path) -> None:
-    async with build_app() as resources:
-        project = await handlers.ensure_project(
+    async with BootstrapSupport.build_app() as resources:
+        project = await Handlers.ensure_project(
             resources, name="demo", spec={"repo": str(tmp_path)}, known_project_id=None
         )
         depth = await resources.jobs.queue_depth(project.project_id)
@@ -76,8 +76,8 @@ async def test_creating_a_project_enqueues_its_design_interview(tmp_path: Path) 
 
 
 async def test_spec_carries_budget_caps_into_project_config(tmp_path: Path) -> None:
-    async with build_app() as resources:
-        project = await handlers.ensure_project(
+    async with BootstrapSupport.build_app() as resources:
+        project = await Handlers.ensure_project(
             resources,
             name="demo",
             spec={
@@ -96,14 +96,14 @@ async def test_spec_carries_budget_caps_into_project_config(tmp_path: Path) -> N
     assert stored.config["engines"] == ["claudeloop"]
     assert stored.config["skills_context"] == {"mode": "shadow", "budget": 4000}
     with pytest.raises(ValueError, match="skillsContext must be an object"):
-        handlers._project_config("demo", {"skillsContext": "shadow"})
+        Handlers._project_config("demo", {"skillsContext": "shadow"})
 
 
 async def test_spec_carries_the_declared_gate_and_engine_environments(tmp_path: Path) -> None:
     """The CR declares what `vibey new` reads from vibey.toml: `spec.gates` and
     `spec.engineEnvironment` reach the record as `gates` and `engine_environment`."""
-    async with build_app() as resources:
-        project = await handlers.ensure_project(
+    async with BootstrapSupport.build_app() as resources:
+        project = await Handlers.ensure_project(
             resources,
             name="demo",
             spec={
@@ -134,15 +134,15 @@ def test_a_malformed_or_forbidden_environment_in_the_spec_is_refused(
     spec: dict[str, object], message: str
 ) -> None:
     with pytest.raises(ValueError, match=re.escape(message)):
-        handlers._project_config("demo", spec)
+        Handlers._project_config("demo", spec)
 
 
 async def test_answers_from_the_cr_go_through_the_shared_gate_service(tmp_path: Path) -> None:
     """The CR is a second entry point and must never become a second code
     path: the gate is answered by the same service `vibey answer` calls,
     and the answer is attributed to the operator."""
-    async with build_app() as resources:
-        project = await handlers.ensure_project(
+    async with BootstrapSupport.build_app() as resources:
+        project = await Handlers.ensure_project(
             resources, name="demo", spec={"repo": str(tmp_path)}, known_project_id=None
         )
         gate = await resources.gates.raise_gate(
@@ -150,7 +150,7 @@ async def test_answers_from_the_cr_go_through_the_shared_gate_service(tmp_path: 
             None,
             HumanGateRequest(kind="question", prompt="which shape?", options=("a", "b")),
         )
-        plan = await handlers.apply_answers(
+        plan = await Handlers.apply_answers(
             resources,
             project_id=project.project_id,
             spec_answers={str(gate.gate_id): {"choice": "a"}},
@@ -164,8 +164,8 @@ async def test_answers_from_the_cr_go_through_the_shared_gate_service(tmp_path: 
 
 
 async def test_reapplying_an_unchanged_cr_answers_nothing_twice(tmp_path: Path) -> None:
-    async with build_app() as resources:
-        project = await handlers.ensure_project(
+    async with BootstrapSupport.build_app() as resources:
+        project = await Handlers.ensure_project(
             resources, name="demo", spec={"repo": str(tmp_path)}, known_project_id=None
         )
         gate = await resources.gates.raise_gate(
@@ -174,8 +174,8 @@ async def test_reapplying_an_unchanged_cr_answers_nothing_twice(tmp_path: Path) 
             HumanGateRequest(kind="question", prompt="q", options=()),
         )
         answers = {str(gate.gate_id): {"choice": "a"}}
-        await handlers.apply_answers(resources, project_id=project.project_id, spec_answers=answers)
-        second = await handlers.apply_answers(
+        await Handlers.apply_answers(resources, project_id=project.project_id, spec_answers=answers)
+        second = await Handlers.apply_answers(
             resources, project_id=project.project_id, spec_answers=answers
         )
 
@@ -184,8 +184,8 @@ async def test_reapplying_an_unchanged_cr_answers_nothing_twice(tmp_path: Path) 
 
 
 async def test_open_gates_are_listed_oldest_first_and_exclude_answered(tmp_path: Path) -> None:
-    async with build_app() as resources:
-        project = await handlers.ensure_project(
+    async with BootstrapSupport.build_app() as resources:
+        project = await Handlers.ensure_project(
             resources, name="demo", spec={"repo": str(tmp_path)}, known_project_id=None
         )
         first = await resources.gates.raise_gate(
@@ -201,8 +201,8 @@ async def test_open_gates_are_listed_oldest_first_and_exclude_answered(tmp_path:
 
 
 async def test_status_reports_the_park_a_human_has_to_answer(tmp_path: Path) -> None:
-    async with build_app() as resources:
-        project = await handlers.ensure_project(
+    async with BootstrapSupport.build_app() as resources:
+        project = await Handlers.ensure_project(
             resources, name="demo", spec={"repo": str(tmp_path)}, known_project_id=None
         )
         await resources.gates.raise_gate(
@@ -210,7 +210,7 @@ async def test_status_reports_the_park_a_human_has_to_answer(tmp_path: Path) -> 
             None,
             HumanGateRequest(kind="budget_exhausted", prompt="grant more?", options=()),
         )
-        status = await handlers.build_status(resources, project_id=project.project_id)
+        status = await Handlers.build_status(resources, project_id=project.project_id)
 
     parked = next(c for c in status["conditions"] if c["type"] == "Parked")  # type: ignore[index,union-attr]
     assert parked["status"] == "True"
@@ -220,15 +220,15 @@ async def test_status_reports_the_park_a_human_has_to_answer(tmp_path: Path) -> 
 async def test_status_for_a_vanished_project_is_unknown_not_a_crash() -> None:
     """The operator must keep reconciling other resources when one CR's
     project has been deleted out from under it."""
-    async with build_app() as resources:
-        status = await handlers.build_status(resources, project_id=uuid4())
+    async with BootstrapSupport.build_app() as resources:
+        status = await Handlers.build_status(resources, project_id=uuid4())
     assert status["phase"] == "unknown"
     assert status["conditions"][0]["status"] == "Unknown"  # type: ignore[index]
 
 
 async def test_on_create_patches_status_with_the_new_project(tmp_path: Path) -> None:
     patch_obj = kopf.Patch()
-    await handlers.on_create(spec={"repo": str(tmp_path)}, name="demo", patch=patch_obj)
+    await Handlers.on_create(spec={"repo": str(tmp_path)}, name="demo", patch=patch_obj)
     assert patch_obj["status"]["phase"] == "design"
     assert patch_obj["status"]["projectId"]
 
@@ -237,10 +237,10 @@ async def test_reconcile_applies_answers_and_reports_the_ones_it_ignored(
     tmp_path: Path,
 ) -> None:
     create_patch = kopf.Patch()
-    await handlers.on_create(spec={"repo": str(tmp_path)}, name="demo", patch=create_patch)
+    await Handlers.on_create(spec={"repo": str(tmp_path)}, name="demo", patch=create_patch)
     project_id = create_patch["status"]["projectId"]
 
-    async with build_app() as resources:
+    async with BootstrapSupport.build_app() as resources:
         from uuid import UUID
 
         gate = await resources.gates.raise_gate(
@@ -250,7 +250,7 @@ async def test_reconcile_applies_answers_and_reports_the_ones_it_ignored(
         )
 
     patch_obj = kopf.Patch()
-    await handlers.reconcile(
+    await Handlers.reconcile(
         spec={
             "repo": str(tmp_path),
             "answers": {str(gate.gate_id): {"choice": "a"}, "bogus": {}},
@@ -267,10 +267,10 @@ async def test_reconcile_applies_answers_and_reports_the_ones_it_ignored(
 
 async def test_reconcile_without_answers_leaves_no_ignored_key(tmp_path: Path) -> None:
     create_patch = kopf.Patch()
-    await handlers.on_create(spec={"repo": str(tmp_path)}, name="demo", patch=create_patch)
+    await Handlers.on_create(spec={"repo": str(tmp_path)}, name="demo", patch=create_patch)
 
     patch_obj = kopf.Patch()
-    await handlers.reconcile(
+    await Handlers.reconcile(
         spec={"repo": str(tmp_path)},
         status={"projectId": create_patch["status"]["projectId"]},
         name="demo",
@@ -281,13 +281,13 @@ async def test_reconcile_without_answers_leaves_no_ignored_key(tmp_path: Path) -
 
 def test_run_delegates_to_kopf_cluster_wide_by_default() -> None:
     with patch.object(kopf, "run") as kopf_run:
-        handlers.run()
+        Handlers.run()
     kopf_run.assert_called_once_with(namespace=None, clusterwide=True)
 
 
 def test_run_scoped_to_one_namespace_is_not_cluster_wide() -> None:
     with patch.object(kopf, "run") as kopf_run:
-        handlers.run(namespace="vibey")
+        Handlers.run(namespace="vibey")
     kopf_run.assert_called_once_with(namespace="vibey", clusterwide=False)
 
 
@@ -297,8 +297,8 @@ async def test_a_gate_answered_elsewhere_mid_reconcile_is_reported_not_overwritt
     """The compare-and-set, seen from the operator: it lists a gate as open, someone
     answers it first, and the operator's answer is refused and reported as ignored --
     the first answer stands."""
-    async with build_app() as resources:
-        project = await handlers.ensure_project(
+    async with BootstrapSupport.build_app() as resources:
+        project = await Handlers.ensure_project(
             resources, name="demo", spec={"repo": str(tmp_path)}, known_project_id=None
         )
         gate = await resources.gates.raise_gate(
@@ -311,7 +311,7 @@ async def test_a_gate_answered_elsewhere_mid_reconcile_is_reported_not_overwritt
             return stale
 
         monkeypatch.setattr(resources.gates, "open_for_project", _stale_listing)
-        plan = await handlers.apply_answers(
+        plan = await Handlers.apply_answers(
             resources,
             project_id=project.project_id,
             spec_answers={str(gate.gate_id): {"choice": "operator"}},
@@ -329,8 +329,8 @@ async def test_the_operator_s_replay_of_an_answer_that_landed_is_a_no_op(
 ) -> None:
     """Its request id is derived from the gate and the answer, so a reconcile that saw
     the gate open while its own earlier pass was landing replays, and is not refused."""
-    async with build_app() as resources:
-        project = await handlers.ensure_project(
+    async with BootstrapSupport.build_app() as resources:
+        project = await Handlers.ensure_project(
             resources, name="demo", spec={"repo": str(tmp_path)}, known_project_id=None
         )
         gate = await resources.gates.raise_gate(
@@ -338,13 +338,13 @@ async def test_the_operator_s_replay_of_an_answer_that_landed_is_a_no_op(
         )
         stale = await resources.gates.open_for_project(project.project_id)
         answers = {str(gate.gate_id): {"choice": "a"}}
-        await handlers.apply_answers(resources, project_id=project.project_id, spec_answers=answers)
+        await Handlers.apply_answers(resources, project_id=project.project_id, spec_answers=answers)
 
         async def _stale_listing(_project_id: object) -> object:
             return stale
 
         monkeypatch.setattr(resources.gates, "open_for_project", _stale_listing)
-        again = await handlers.apply_answers(
+        again = await Handlers.apply_answers(
             resources, project_id=project.project_id, spec_answers=answers
         )
 
@@ -355,10 +355,10 @@ async def test_the_operator_s_replay_of_an_answer_that_landed_is_a_no_op(
 async def test_a_gate_that_cannot_be_answered_is_reported_and_the_rest_still_apply(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from vibey.domain.engine.errors import WrongPhase
+    from vibey.domain.engine.models.wrong_phase import WrongPhase
 
-    async with build_app() as resources:
-        project = await handlers.ensure_project(
+    async with BootstrapSupport.build_app() as resources:
+        project = await Handlers.ensure_project(
             resources, name="demo", spec={"repo": str(tmp_path)}, known_project_id=None
         )
         bad = await resources.gates.raise_gate(
@@ -375,7 +375,7 @@ async def test_a_gate_that_cannot_be_answered_is_reported_and_the_rest_still_app
             return await real(gate_id, answer, **kwargs)
 
         monkeypatch.setattr(resources.gate_answers, "answer", _refusing)
-        plan = await handlers.apply_answers(
+        plan = await Handlers.apply_answers(
             resources,
             project_id=project.project_id,
             spec_answers={str(bad.gate_id): {"choice": "a"}, str(good.gate_id): {"choice": "b"}},

@@ -17,18 +17,25 @@ import asyncpg
 import pytest
 
 from tests.db_roles import TestDatabaseRoles
-from vibey.application.engine.dto import EnqueueRequest
-from vibey.bootstrap.engine.bootstrap import build_app, build_full_worker, migrations_dir
-from vibey.domain.engine.engine import EngineId
-from vibey.domain.engine.job import JobState, idempotency_key
-from vibey.domain.engine.ledger import EventKind, Provenance, digest_event
-from vibey.domain.engine.phase import Phase
-from vibey.infrastructure.engine.engines.descriptors import BY_ENGINE_ID
-from vibey.infrastructure.engine.engines.scripted import ScriptedEngine
-from vibey.infrastructure.engine.engines.scripted_decompose import ScriptedWorkPlanProducer
-from vibey.infrastructure.engine.engines.scripted_design import ScriptedDesignProvider
-from vibey.infrastructure.engine.engines.scripted_visual import ScriptedVisualProvider
-from vibey.infrastructure.engine.engines.tailer import LedgerEventDraft
+from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
+from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.job_state import JobState
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.services.job import Job
+from vibey.domain.engine.services.ledger import Ledger
+from vibey.infrastructure.engine.models.ledger_event_draft import LedgerEventDraft
+from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
+    ClaudeloopLocalDescriptors,
+)
+from vibey.infrastructure.engine.services.scripted_design_provider import ScriptedDesignProvider
+from vibey.infrastructure.engine.services.scripted_engine import ScriptedEngine
+from vibey.infrastructure.engine.services.scripted_visual_provider import ScriptedVisualProvider
+from vibey.infrastructure.engine.services.scripted_work_plan_producer import (
+    ScriptedWorkPlanProducer,
+)
 
 pytestmark = pytest.mark.system
 ROLES = TestDatabaseRoles.from_environ(os.environ)
@@ -45,7 +52,7 @@ def _an_empty_schema_the_application_role_runs_on(monkeypatch: pytest.MonkeyPatc
             await conn.execute("CREATE SCHEMA public")
         finally:
             await conn.close()
-        await ROLES.restore(owner, migrations_dir())
+        await ROLES.restore(owner, BootstrapSupport.migrations_dir())
 
     asyncio.run(fresh())
     monkeypatch.setenv("VIBEY_PG_URL", ROLES.app_dsn(owner))
@@ -54,7 +61,7 @@ def _an_empty_schema_the_application_role_runs_on(monkeypatch: pytest.MonkeyPatc
 async def test_a_worker_started_uncapped_parks_its_next_session_once_a_cap_is_set(
     tmp_path: Path,
 ) -> None:
-    async with build_app() as resources:
+    async with BootstrapSupport.build_app() as resources:
         project = await resources.projects.create("brake", tmp_path, max_cycles=3, config={})
         pid = project.project_id
         payload: dict[str, object] = {"cost_usd": 3.21}
@@ -71,19 +78,19 @@ async def test_a_worker_started_uncapped_parks_its_next_session_once_a_cap_is_se
                 provenance=Provenance.AGENT,
                 produced_at=datetime.now(UTC),
                 payload=payload,
-                digest=digest_event(payload),
+                digest=Ledger.digest_event(payload),
             )
         )
         adapters = {
             engine_id: ScriptedEngine(descriptor=descriptor, base_dir=tmp_path / engine_id.value)
-            for engine_id, descriptor in BY_ENGINE_ID.items()
+            for engine_id, descriptor in ClaudeloopLocalDescriptors.by_engine_id().items()
         }
         for engine_id, adapter in adapters.items():
             await resources.engine_health_service.update_from_preflight(
                 pid, engine_id, await adapter.preflight(), conformance_ok=True
             )
         # Built as `vibey worker` builds it, while the project has no cap at all.
-        worker = build_full_worker(
+        worker = BootstrapSupport.build_full_worker(
             resources=resources,
             project=project,
             design_provider=ScriptedDesignProvider(),
@@ -100,7 +107,9 @@ async def test_a_worker_started_uncapped_parks_its_next_session_once_a_cap_is_se
                 cycle=project.cycle,
                 phase=Phase.BUILD,
                 kind="build.implement",
-                idempotency_key=idempotency_key(pid, project.cycle, "build.implement", "item-1"),
+                idempotency_key=Job.idempotency_key(
+                    pid, project.cycle, "build.implement", "item-1"
+                ),
                 work_item_id="item-1",
                 payload={"title": "greet", "base_ref": "HEAD"},
                 requirement={"effort": "medium"},

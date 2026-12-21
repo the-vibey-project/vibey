@@ -3,7 +3,9 @@
 
 from __future__ import annotations
 
-from vibey.infrastructure.bootstrap.audit import AuditChain, ChainedAuditRecord, verify_chain
+from vibey.infrastructure.bootstrap.models.chained_audit_record import ChainedAuditRecord
+from vibey.infrastructure.bootstrap.services.audit import Audit
+from vibey.infrastructure.bootstrap.services.audit_chain import AuditChain
 
 
 def test_verify_chain_detects_tamper() -> None:
@@ -15,7 +17,7 @@ def test_verify_chain_detects_tamper() -> None:
     chain = AuditChain(storage_fn=store)
     r1 = chain.append_chained("LOGIN", actor="alice", resource="/portal")
     r2 = chain.append_chained("EXPORT", actor="alice", resource="/report/42")
-    assert verify_chain([r1, r2]) is True
+    assert Audit.verify_chain([r1, r2]) is True
 
     tampered = ChainedAuditRecord(
         id=r2.id,
@@ -27,4 +29,4 @@ def test_verify_chain_detects_tamper() -> None:
         prev_hash=r2.prev_hash,
         record_hash="deadbeef",
     )
-    assert verify_chain([r1, tampered]) is False
+    assert Audit.verify_chain([r1, tampered]) is False

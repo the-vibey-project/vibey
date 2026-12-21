@@ -7,6 +7,7 @@ from datetime import UTC, datetime, timedelta
 from time import monotonic
 
 import pytest
+from vibey.application.runners.services.interfaces.api_gateway_interface import ApiGatewayInterface
 
 from tests.application.codexloop.fakes import (
     FakeAgentGateway,
@@ -28,48 +29,65 @@ from tests.application.codexloop.fakes import (
     FakeStateBus,
     FakeThreadCatalog,
 )
-from vibey.application.codexloop.ports import (
-    AgentGateway,
-    ApiGateway,
-    AuditLog,
-    CapacityProbe,
-    Clock,
-    Logger,
-    Notifier,
-    ProgressReporter,
-    RunControl,
-    RunEventSink,
-    RunResources,
-    RunSnapshotSink,
-    RunStateStore,
-    SavePointStore,
-    SessionLock,
-    Sleeper,
-    StateBus,
-    ThreadCatalog,
+from vibey.application.codexloop.services.interfaces.agent_gateway_interface import (
+    AgentGatewayInterface,
 )
+from vibey.application.codexloop.services.interfaces.audit_log_interface import AuditLogInterface
+from vibey.application.codexloop.services.interfaces.capacity_probe_interface import (
+    CapacityProbeInterface,
+)
+from vibey.application.codexloop.services.interfaces.notifier_interface import NotifierInterface
+from vibey.application.codexloop.services.interfaces.progress_reporter_interface import (
+    ProgressReporterInterface,
+)
+from vibey.application.codexloop.services.interfaces.run_event_sink_interface import (
+    RunEventSinkInterface,
+)
+from vibey.application.codexloop.services.interfaces.run_resources_interface import (
+    RunResourcesInterface,
+)
+from vibey.application.codexloop.services.interfaces.run_snapshot_sink_interface import (
+    RunSnapshotSinkInterface,
+)
+from vibey.application.codexloop.services.interfaces.save_point_store_interface import (
+    SavePointStoreInterface,
+)
+from vibey.application.codexloop.services.interfaces.state_bus_interface import StateBusInterface
+from vibey.application.codexloop.services.interfaces.thread_catalog_interface import (
+    ThreadCatalogInterface,
+)
+from vibey.application.runners.services.interfaces.clock_interface import ClockInterface
+from vibey.application.runners.services.interfaces.logger_interface import LoggerInterface
+from vibey.application.runners.services.interfaces.run_control_interface import RunControlInterface
+from vibey.application.runners.services.interfaces.run_state_store_interface import (
+    RunStateStoreInterface,
+)
+from vibey.application.runners.services.interfaces.session_lock_interface import (
+    SessionLockInterface,
+)
+from vibey.application.runners.services.interfaces.sleeper_interface import SleeperInterface
 
 NOW = datetime(2026, 8, 13, 12, 0, tzinfo=UTC)
 
 _PROTOCOL_CASES: list[tuple[str, object, type[object]]] = [
-    ("Clock", FakeClock(NOW), Clock),
-    ("Sleeper", FakeSleeper(FakeClock(NOW)), Sleeper),
-    ("AgentGateway", FakeAgentGateway(), AgentGateway),
-    ("CapacityProbe", FakeCapacityProbe(), CapacityProbe),
-    ("ThreadCatalog", FakeThreadCatalog(), ThreadCatalog),
-    ("ProgressReporter", FakeProgressReporter(), ProgressReporter),
-    ("AuditLog", FakeAuditLog(), AuditLog),
-    ("Notifier", FakeNotifier(), Notifier),
-    ("Logger", FakeLogger(), Logger),
-    ("RunStateStore", FakeRunStateStore(), RunStateStore),
-    ("SessionLock", FakeSessionLock(), SessionLock),
-    ("RunControl", FakeRunControl(), RunControl),
-    ("RunEventSink", FakeRunEventSink(), RunEventSink),
-    ("StateBus", FakeStateBus(), StateBus),
-    ("SavePointStore", FakeSavePointStore(), SavePointStore),
-    ("RunSnapshotSink", FakeRunSnapshotSink(), RunSnapshotSink),
-    ("ApiGateway", FakeApiGateway(), ApiGateway),
-    ("RunResources", FakeRunResources(), RunResources),
+    ("Clock", FakeClock(NOW), ClockInterface),
+    ("Sleeper", FakeSleeper(FakeClock(NOW)), SleeperInterface),
+    ("AgentGateway", FakeAgentGateway(), AgentGatewayInterface),
+    ("CapacityProbe", FakeCapacityProbe(), CapacityProbeInterface),
+    ("ThreadCatalog", FakeThreadCatalog(), ThreadCatalogInterface),
+    ("ProgressReporter", FakeProgressReporter(), ProgressReporterInterface),
+    ("AuditLog", FakeAuditLog(), AuditLogInterface),
+    ("Notifier", FakeNotifier(), NotifierInterface),
+    ("Logger", FakeLogger(), LoggerInterface),
+    ("RunStateStore", FakeRunStateStore(), RunStateStoreInterface),
+    ("SessionLock", FakeSessionLock(), SessionLockInterface),
+    ("RunControl", FakeRunControl(), RunControlInterface),
+    ("RunEventSink", FakeRunEventSink(), RunEventSinkInterface),
+    ("StateBus", FakeStateBus(), StateBusInterface),
+    ("SavePointStore", FakeSavePointStore(), SavePointStoreInterface),
+    ("RunSnapshotSink", FakeRunSnapshotSink(), RunSnapshotSinkInterface),
+    ("ApiGateway", FakeApiGateway(), ApiGatewayInterface),
+    ("RunResources", FakeRunResources(), RunResourcesInterface),
 ]
 
 

@@ -5,19 +5,20 @@ from dataclasses import replace
 
 import pytest
 
-from vibey.domain.engine.effort import Effort
-from vibey.domain.engine.interfaces.plan_references_interface import (
+from vibey.domain.engine.models.effort import Effort
+from vibey.domain.engine.models.file_reference import FileReference
+from vibey.domain.engine.models.reference_use import ReferenceUse
+from vibey.domain.engine.models.unresolved_reference import UnresolvedReference
+from vibey.domain.engine.models.verification_spec import VerificationSpec
+from vibey.domain.engine.models.work_item import WorkItem
+from vibey.domain.engine.services.interfaces.plan_reference_checker_interface import (
     PlanReferenceCheckerInterface,
+)
+from vibey.domain.engine.services.interfaces.referencing_item_interface import (
     ReferencingItemInterface,
 )
-from vibey.domain.engine.plan import VerificationSpec, WorkItem
-from vibey.domain.engine.plan_references import (
-    PLAN_REFERENCE_CHECKER,
-    FileReference,
-    PlanReferenceChecker,
-    ReferenceUse,
-    UnresolvedReference,
-)
+from vibey.domain.engine.services.plan_reference_checker import PlanReferenceChecker
+from vibey.domain.engine.services.plan_references import PlanReferences
 
 EXECUTES, READS, CREATES = ReferenceUse.EXECUTES, ReferenceUse.READS, ReferenceUse.CREATES
 
@@ -58,20 +59,20 @@ def _item(
 
 
 def test_the_checker_satisfies_its_interface() -> None:
-    assert isinstance(PLAN_REFERENCE_CHECKER, PlanReferenceCheckerInterface)
+    assert isinstance(PlanReferences.plan_reference_checker(), PlanReferenceCheckerInterface)
     assert isinstance(_item("ws"), ReferencingItemInterface)
 
 
 def test_the_live_963_plan_is_refused_naming_both_missing_scripts() -> None:
     item = _item("ws", *LIVE_963_COMMANDS, hint=("README.md",))
 
-    unresolved = PLAN_REFERENCE_CHECKER.unresolved([item], exists=_exists)
+    unresolved = PlanReferences.plan_reference_checker().unresolved([item], exists=_exists)
 
     assert unresolved == (
         UnresolvedReference("ws", "generate_toc.py", EXECUTES, LIVE_963_COMMANDS[0]),
         UnresolvedReference("ws", "anchor_verify.py", EXECUTES, LIVE_963_COMMANDS[4]),
     )
-    (violation,) = PLAN_REFERENCE_CHECKER.violations([item], exists=_exists)
+    (violation,) = PlanReferences.plan_reference_checker().violations([item], exists=_exists)
     assert violation.startswith(
         "item 'ws' verification needs files nothing provides: generate_toc.py (the "
         "command 'python generate_toc.py > toc.txt' executes it); anchor_verify.py ("
@@ -97,13 +98,18 @@ def test_the_live_963_plan_is_refused_naming_both_missing_scripts() -> None:
     ],
 )
 def test_commands_over_existing_files_pass(command: str) -> None:
-    assert PLAN_REFERENCE_CHECKER.violations([_item("ws", command)], exists=_exists) == ()
+    assert (
+        PlanReferences.plan_reference_checker().violations([_item("ws", command)], exists=_exists)
+        == ()
+    )
 
 
 def test_a_file_the_item_itself_declares_is_provided() -> None:
     """The walking skeleton writes the suite it is verified by; that is the plan."""
     item = _item("ws", "uv run pytest tests/test_toc.py -q", hint=("tests/test_toc.py",))
-    assert PLAN_REFERENCE_CHECKER.violations([item], exists=lambda path: False) == ()
+    assert (
+        PlanReferences.plan_reference_checker().violations([item], exists=lambda path: False) == ()
+    )
 
 
 def test_a_file_a_dependency_creates_is_provided_transitively() -> None:
@@ -112,7 +118,9 @@ def test_a_file_a_dependency_creates_is_provided_transitively() -> None:
         _item("mid", "true", depends_on=("ws",)),
         _item("leaf", "python tools/gen.py", depends_on=("mid",)),
     ]
-    assert PLAN_REFERENCE_CHECKER.violations(items, exists=lambda path: False) == ()
+    assert (
+        PlanReferences.plan_reference_checker().violations(items, exists=lambda path: False) == ()
+    )
 
 
 def test_a_file_only_an_unrelated_earlier_item_creates_is_not_provided() -> None:
@@ -121,7 +129,9 @@ def test_a_file_only_an_unrelated_earlier_item_creates_is_not_provided() -> None
         _item("ws", "true", hint=("gen.py",)),
         _item("other", "python gen.py"),
     ]
-    unresolved = PLAN_REFERENCE_CHECKER.unresolved(items, exists=lambda path: False)
+    unresolved = PlanReferences.plan_reference_checker().unresolved(
+        items, exists=lambda path: False
+    )
     assert [(ref.item_id, ref.path) for ref in unresolved] == [("other", "gen.py")]
 
 
@@ -130,7 +140,9 @@ def test_a_dependency_on_an_unknown_or_repeated_item_does_not_break_the_walk() -
         _item("a", "true", depends_on=("b", "ghost"), hint=("a.py",)),
         _item("b", "python a.py", depends_on=("a",)),
     ]
-    assert PLAN_REFERENCE_CHECKER.violations(items, exists=lambda path: False) == ()
+    assert (
+        PlanReferences.plan_reference_checker().violations(items, exists=lambda path: False) == ()
+    )
 
 
 @pytest.mark.parametrize(
@@ -175,7 +187,9 @@ def test_references_are_recognised_narrowly(
 
 def test_a_file_created_by_an_earlier_command_of_the_same_item_is_provided() -> None:
     item = _item("ws", "echo x > made.txt", "cat made.txt", "cat never.txt")
-    unresolved = PLAN_REFERENCE_CHECKER.unresolved([item], exists=lambda path: False)
+    unresolved = PlanReferences.plan_reference_checker().unresolved(
+        [item], exists=lambda path: False
+    )
     assert [(ref.path, ref.use) for ref in unresolved] == [("never.txt", READS)]
 
 
@@ -189,7 +203,7 @@ def test_a_file_created_by_an_earlier_command_of_the_same_item_is_provided() -> 
     ],
 )
 def test_pytest_pointed_at_a_typescript_or_javascript_file_is_rejected(command: str) -> None:
-    (message,) = PLAN_REFERENCE_CHECKER.violations(
+    (message,) = PlanReferences.plan_reference_checker().violations(
         [_item("ws", command, hint=("src/a.mjs",))], exists=lambda path: True
     )
 
@@ -205,13 +219,13 @@ def test_pytest_on_python_files_and_other_runners_on_typescript_are_left_alone()
         _item("c", "python -m unittest", "echo pytest src/x.ts", "pytest"),
     ]
 
-    assert PLAN_REFERENCE_CHECKER.violations(items, exists=lambda path: True) == ()
+    assert PlanReferences.plan_reference_checker().violations(items, exists=lambda path: True) == ()
 
 
 def test_the_wrong_files_are_listed_once_per_item_next_to_any_missing_files() -> None:
     item = _item("ws", "pytest src/a.test.ts", "pytest src/a.test.ts src/b.test.ts", "node gone.js")
 
-    missing, wrong = PLAN_REFERENCE_CHECKER.violations(
+    missing, wrong = PlanReferences.plan_reference_checker().violations(
         [item], exists=lambda path: path != "gone.js"
     )
 
@@ -222,7 +236,9 @@ def test_the_wrong_files_are_listed_once_per_item_next_to_any_missing_files() ->
 def test_empty_segments_between_separators_are_skipped_by_the_pytest_check() -> None:
     item = _item("ws", "; pytest tests/test_a.py ;; && echo done")
 
-    assert PLAN_REFERENCE_CHECKER.violations([item], exists=lambda path: True) == ()
+    assert (
+        PlanReferences.plan_reference_checker().violations([item], exists=lambda path: True) == ()
+    )
 
 
 def _paths(count: int) -> tuple[str, ...]:
@@ -233,7 +249,7 @@ def test_how_many_paths_an_item_lists_is_not_limited() -> None:
     """Plan size follows the spec. A large item is the planner's call, so it is not re-asked."""
     big = _item("ws", "npm run build", hint=_paths(40))
 
-    assert PLAN_REFERENCE_CHECKER.violations([big], exists=lambda path: True) == ()
+    assert PlanReferences.plan_reference_checker().violations([big], exists=lambda path: True) == ()
 
 
 def _claiming(item_id: str, *ids: str, hint: tuple[str, ...] = ()) -> WorkItem:
@@ -245,7 +261,9 @@ def test_how_many_criteria_an_item_claims_is_not_limited() -> None:
     section's plans were re-asked for it, and the re-ask dictated a chain of pieces."""
     wide = _claiming("ws", *(f"C{n}" for n in range(1, 12)), hint=_paths(3))
 
-    assert PLAN_REFERENCE_CHECKER.violations([wide], exists=lambda path: True) == ()
+    assert (
+        PlanReferences.plan_reference_checker().violations([wide], exists=lambda path: True) == ()
+    )
 
 
 def test_a_chain_that_spreads_the_criteria_is_accepted() -> None:
@@ -255,4 +273,4 @@ def test_a_chain_that_spreads_the_criteria_is_accepted() -> None:
         replace(_claiming("polish", "C7", "C8", "C9", "C10", "C11"), depends_on=("pages",)),
     ]
 
-    assert PLAN_REFERENCE_CHECKER.violations(items, exists=lambda path: True) == ()
+    assert PlanReferences.plan_reference_checker().violations(items, exists=lambda path: True) == ()

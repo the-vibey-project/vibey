@@ -11,8 +11,8 @@ import pytest
 import pytest_asyncio
 
 from tests.db_roles import TestDatabaseRoles
-from vibey.infrastructure.engine.db.migration_catalog import MigrationCatalog
-from vibey.infrastructure.engine.db.migrator import apply_migrations, discover_migrations
+from vibey.infrastructure.engine.repositories.migration_catalog import MigrationCatalog
+from vibey.infrastructure.engine.repositories.migrator import Migrator
 
 MIGRATIONS_DIR = MigrationCatalog.packaged().directory
 
@@ -45,7 +45,7 @@ async def migrated_pool(database_url: str) -> AsyncIterator[asyncpg.Pool]:
     try:
         await owner.execute("DROP SCHEMA public CASCADE")
         await owner.execute("CREATE SCHEMA public")
-        await apply_migrations(owner, discover_migrations(MIGRATIONS_DIR))
+        await Migrator.apply_migrations(owner, Migrator.discover_migrations(MIGRATIONS_DIR))
         await roles.grant(owner)
     finally:
         await owner.close()

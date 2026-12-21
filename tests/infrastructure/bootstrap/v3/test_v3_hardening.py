@@ -11,18 +11,12 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from vibey.infrastructure.bootstrap.aks.leader_election import LeaderElection, leader_election
-from vibey.infrastructure.bootstrap.servicebus.async_ext import (
-    MultiQueueRouter,
-    ReplayGuard,
-    run_async_consumer,
-    service_bus_transport_type,
-)
-from vibey.infrastructure.bootstrap.transports.adx import AdxHandler, make_adx_handler
-from vibey.infrastructure.bootstrap.transports.event_hubs import (
-    EventHubsHandler,
-    make_event_hubs_handler,
-)
+from vibey.infrastructure.bootstrap.controllers.adx_handler import AdxHandler
+from vibey.infrastructure.bootstrap.controllers.event_hubs_handler import EventHubsHandler
+from vibey.infrastructure.bootstrap.controllers.multi_queue_router import MultiQueueRouter
+from vibey.infrastructure.bootstrap.services.async_ext import AsyncExt
+from vibey.infrastructure.bootstrap.services.leader_election import LeaderElection
+from vibey.infrastructure.bootstrap.services.replay_guard import ReplayGuard
 
 # --- Event Hubs factory + lifecycle ---
 
@@ -32,7 +26,7 @@ def test_make_event_hubs_handler_from_env(monkeypatch) -> None:
     monkeypatch.setenv("EVENTHUB_FQNS", "ns.servicebus.windows.net")
     monkeypatch.setenv("EVENTHUB_NAME", "logs")
     monkeypatch.setenv("EVENTHUB_BATCH_SIZE", "50")
-    handler = make_event_hubs_handler()
+    handler = EventHubsHandler.make_event_hubs_handler()
     assert handler is not None
     handler.close()
 
@@ -56,7 +50,7 @@ def test_make_adx_handler_from_env(monkeypatch) -> None:
     monkeypatch.setenv("ADX_CLUSTER_URI", "https://cluster")
     monkeypatch.setenv("ADX_DATABASE", "db")
     monkeypatch.setenv("ADX_TABLE", "CustomLogs")
-    handler = make_adx_handler()
+    handler = AdxHandler.make_adx_handler()
     assert handler is not None
     handler.close()
 
@@ -81,7 +75,7 @@ def test_acs_email_send_with_plain_text(monkeypatch) -> None:
     pytest.importorskip("azure.communication.email")
     monkeypatch.setenv("ACS_CONNECTION_STRING", "endpoint=https://x/;accesskey=y")
     monkeypatch.setenv("ACS_SENDER_ADDRESS", "sender@test.com")
-    from vibey.infrastructure.bootstrap.email import AcsEmailSender
+    from vibey.infrastructure.bootstrap.services.acs_email_sender import AcsEmailSender
 
     poller = MagicMock()
     poller.result.return_value = MagicMock(id="msg-42")
@@ -108,18 +102,18 @@ def test_migrations_stamp_and_current(tmp_path: Path) -> None:
     ini = tmp_path / "alembic.ini"
     ini.write_text("[alembic]\nscript_location = .\n", encoding="utf-8")
     with patch("alembic.command.stamp") as stamp_cmd, patch("alembic.command.current"):
-        from vibey.infrastructure.bootstrap.db.migrations import current, stamp
+        from vibey.infrastructure.bootstrap.repositories.migrations import Migrations
 
-        stamp("head", alembic_ini=ini)
+        Migrations.stamp("head", alembic_ini=ini)
         stamp_cmd.assert_called_once()
         # current() returns None when alembic prints nothing to stdout
-        assert current(alembic_ini=ini) is None
+        assert Migrations.current(alembic_ini=ini) is None
 
 
 def test_migrations_write_env_py(tmp_path: Path) -> None:
-    from vibey.infrastructure.bootstrap.db.migrations import write_env_py
+    from vibey.infrastructure.bootstrap.repositories.migrations import Migrations
 
-    path = write_env_py(tmp_path)
+    path = Migrations.write_env_py(tmp_path)
     assert path.exists()
     assert "DATABASE_URL" in path.read_text()
 
@@ -141,7 +135,7 @@ def test_leader_election_acquires_when_unheld(monkeypatch) -> None:
 
 def test_leader_election_factory(monkeypatch) -> None:
     monkeypatch.delenv("LEADER_ELECTION_CONFIGMAP", raising=False)
-    le = leader_election()
+    le = LeaderElection.leader_election()
     assert le.is_leader is True
     le.stop()
 
@@ -158,7 +152,7 @@ def test_replay_guard_max_size_eviction() -> None:
 
 def test_service_bus_transport_type_amqp(monkeypatch) -> None:
     monkeypatch.setenv("SERVICE_BUS_TRANSPORT_TYPE", "amqp")
-    assert service_bus_transport_type() == "amqp"
+    assert AsyncExt.service_bus_transport_type() == "amqp"
 
 
 @pytest.mark.asyncio
@@ -197,7 +191,7 @@ async def test_run_async_consumer_completes_messages() -> None:
         stop.set()
 
     stop = asyncio.Event()
-    await run_async_consumer(client, "q", handler, stop_event=stop, max_wait=0.01)
+    await AsyncExt.run_async_consumer(client, "q", handler, stop_event=stop, max_wait=0.01)
     assert handled == [msg]
 
 

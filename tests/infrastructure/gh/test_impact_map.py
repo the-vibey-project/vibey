@@ -15,11 +15,13 @@ from pathlib import Path
 import pytest
 
 from tests.infrastructure.gh.test_impact_selector import CONFIG, FakeView
-from vibey.infrastructure.gh.impact_map import CONFIG_FILE, ImpactConfigLoader, ImpactMapStore
-from vibey.infrastructure.gh.interfaces.impact_interface import (
-    ImpactConfig,
-    ImpactMap,
-    ImpactMapError,
+from vibey.infrastructure.gh.models.impact_config import ImpactConfig
+from vibey.infrastructure.gh.models.impact_map_error import ImpactMapError
+from vibey.infrastructure.gh.models.impact_map_support import ImpactMapSupport
+from vibey.infrastructure.gh.repositories.impact_map_store import ImpactMapStore
+from vibey.infrastructure.gh.services.impact_config_loader import ImpactConfigLoader
+from vibey.infrastructure.gh.services.impact_map import ImpactMap
+from vibey.infrastructure.gh.services.interfaces.impact_map_store_interface import (
     ImpactMapStoreInterface,
 )
 
@@ -85,9 +87,11 @@ def test_a_malformed_policy_is_refused_not_weakened(declared: dict, message: str
         ImpactConfigLoader.parse(declared)
 
 
-@pytest.mark.skipif(not (ROOT / CONFIG_FILE).is_file(), reason="the repository policy is absent")
+@pytest.mark.skipif(
+    not (ROOT / ImpactMapSupport.CONFIG_FILE).is_file(), reason="the repository policy is absent"
+)
 def test_the_repositorys_own_policy_parses_and_its_always_paths_exist() -> None:
-    config = ImpactConfigLoader.load(ROOT / CONFIG_FILE)
+    config = ImpactConfigLoader.load(ROOT / ImpactMapSupport.CONFIG_FILE)
     assert config.always_paths and all((ROOT / path).exists() for path in config.always_paths)
     assert ".github/**" in config.full_paths and "**/conftest.py" in config.full_paths
     assert config.map_path == ".vibey/test-impact.json"

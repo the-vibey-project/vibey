@@ -18,15 +18,15 @@ from uuid import UUID
 
 import pytest
 
-from vibey.application.engine.dto import SessionGrant
-from vibey.application.engine.interfaces.session_web_principals_interface import (
+from vibey.application.engine.contracts.session_grant import SessionGrant
+from vibey.application.engine.services.interfaces.session_web_principals_interface import (
     SessionWebPrincipalsInterface,
 )
-from vibey.application.engine.loop_capabilities_service import DEADLINE_MARGIN
-from vibey.application.engine.session_web_principals import SessionWebPrincipals
-from vibey.domain.engine.errors import SessionGrantRefused
-from vibey.domain.engine.hub_scope import HubScope
-from vibey.domain.engine.session_principal import SessionPrincipal
+from vibey.application.engine.services.loop_capabilities_service import LoopCapabilitiesService
+from vibey.application.engine.services.session_web_principals import SessionWebPrincipals
+from vibey.domain.engine.models.hub_scope import HubScope
+from vibey.domain.engine.models.session_grant_refused import SessionGrantRefused
+from vibey.domain.engine.services.session_principal import SessionPrincipal
 
 RUN = UUID("00000000-0000-4000-8000-000000000001")
 OTHER_RUN = UUID("00000000-0000-4000-8000-000000000002")
@@ -34,7 +34,7 @@ TOKEN = "tok-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
 SECOND = "tok-BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"
 DEADLINE = timedelta(hours=2)
 NOW = 1_800_000_000.0
-EXPIRES = NOW + (DEADLINE + DEADLINE_MARGIN).total_seconds()
+EXPIRES = NOW + (DEADLINE + LoopCapabilitiesService.DEADLINE_MARGIN).total_seconds()
 
 
 class _Tokens:

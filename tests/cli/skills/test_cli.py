@@ -17,14 +17,9 @@ from tests.application.skills.test_context_engine import _skill
 from tests.infrastructure.bootstrap.composition_roots.skills.test_package_facade import (
     make_marketplace,
 )
-from vibey.bootstrap.skills import package_facade
-from vibey.cli.skills import cli
-from vibey.cli.skills.cli import (
-    DEPRECATED_ALIAS_WARNING,
-    _resolve_within,
-    deprecated_alias_main,
-    main,
-)
+from vibey.bootstrap.skills.services.skill import Skill
+from vibey.cli.skills.services.cli_support import CliSupport
+from vibey.domain.engine.models.vibey_version import VibeyVersion
 
 
 class CliTestCase(unittest.TestCase):
@@ -33,9 +28,7 @@ class CliTestCase(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.base = Path(self.temp.name)
         self.repo = make_marketplace(self.base / "repo")
-        patcher = patch.multiple(
-            package_facade, _PACKAGE_DIR=self.base / "none", _REPO_ROOT=self.repo
-        )
+        patcher = patch.multiple(Skill, _PACKAGE_DIR=self.base / "none", _REPO_ROOT=self.repo)
         patcher.start()
         self.addCleanup(patcher.stop)
         self.dest = self.base / "dest"
@@ -43,7 +36,7 @@ class CliTestCase(unittest.TestCase):
     def run_cli(self, args: list[str]) -> tuple[int, str, str]:
         out, err = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-            code = main(args)
+            code = CliSupport.main(args)
         return code, out.getvalue(), err.getvalue()
 
 
@@ -85,7 +78,7 @@ class ListTests(CliTestCase):
         manifest.write_text(json.dumps({"plugins": []}), encoding="utf-8")
         code, out, _ = self.run_cli(["list", "--json"])
         self.assertEqual(code, 0)
-        self.assertEqual(json.loads(out), {"version": package_facade.__version__, "plugins": []})
+        self.assertEqual(json.loads(out), {"version": VibeyVersion.CURRENT, "plugins": []})
 
 
 class InstallTests(CliTestCase):
@@ -174,18 +167,18 @@ class InstallTests(CliTestCase):
         self.assertIn("1 skill(s) would be linked, 0 skipped", out)
 
     def test_refuses_to_write_outside_the_destination(self) -> None:
-        escaping = package_facade.Skill("alpha", "../evil", "d", self.repo / "x" / "SKILL.md")
-        with patch.object(cli, "iter_skills", return_value=iter([escaping])):
+        escaping = Skill("alpha", "../evil", "d", self.repo / "x" / "SKILL.md")
+        with patch.object(Skill, "iter_skills", return_value=iter([escaping])):
             code, _, err = self.run_cli(["install", "alpha", "--dest", str(self.dest)])
         self.assertEqual(code, 1)
         self.assertIn("refusing to write outside", err)
 
     def test_resolve_within_accepts_the_base_itself_and_children(self) -> None:
         self.dest.mkdir()
-        self.assertEqual(_resolve_within(self.dest, "."), self.dest.resolve())
-        self.assertEqual(_resolve_within(self.dest, "kid"), self.dest.resolve() / "kid")
+        self.assertEqual(CliSupport._resolve_within(self.dest, "."), self.dest.resolve())
+        self.assertEqual(CliSupport._resolve_within(self.dest, "kid"), self.dest.resolve() / "kid")
         with self.assertRaises(ValueError):
-            _resolve_within(self.dest, "..")
+            CliSupport._resolve_within(self.dest, "..")
 
 
 class PathAndParserTests(CliTestCase):
@@ -203,29 +196,29 @@ class PathAndParserTests(CliTestCase):
     def test_version_flag(self) -> None:
         out = io.StringIO()
         with contextlib.redirect_stdout(out), self.assertRaises(SystemExit) as exit_:
-            main(["--version"])
+            CliSupport.main(["--version"])
         self.assertEqual(exit_.exception.code, 0)
-        self.assertIn(package_facade.__version__, out.getvalue())
+        self.assertIn(VibeyVersion.CURRENT, out.getvalue())
 
     def test_missing_marketplace_is_a_clean_error(self) -> None:
         empty = self.base / "empty"
         empty.mkdir()
-        with patch.multiple(package_facade, _PACKAGE_DIR=empty, _REPO_ROOT=empty):
+        with patch.multiple(Skill, _PACKAGE_DIR=empty, _REPO_ROOT=empty):
             code, out, err = self.run_cli(["path"])
         self.assertEqual((code, out), (1, ""))
         self.assertIn("vibey-skills: vibey-skills: could not locate the marketplace", err)
 
     def test_broken_pipe_exits_quietly(self) -> None:
-        with patch.object(cli, "plugins_root", side_effect=BrokenPipeError):
+        with patch.object(Skill, "plugins_root", side_effect=BrokenPipeError):
             code, out, err = self.run_cli(["path"])
         self.assertEqual((code, out, err), (0, "", ""))
 
     def test_deprecated_alias_warns_then_delegates(self) -> None:
         out, err = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-            code = deprecated_alias_main(["path"])
+            code = CliSupport.deprecated_alias_main(["path"])
         self.assertEqual(code, 0)
-        self.assertEqual(err.getvalue().strip(), DEPRECATED_ALIAS_WARNING)
+        self.assertEqual(err.getvalue().strip(), CliSupport.DEPRECATED_ALIAS_WARNING)
         self.assertEqual(out.getvalue().strip(), str(self.repo / "plugins"))
 
 
@@ -250,12 +243,13 @@ class IndexCommandTests(unittest.TestCase):
         out, err = io.StringIO(), io.StringIO()
         with (
             patch(
-                "vibey.application.skills.context_engine.plugins_root", return_value=self.plugins
+                "vibey.bootstrap.skills.services.skill.Skill.plugins_root",
+                return_value=self.plugins,
             ),
             contextlib.redirect_stdout(out),
             contextlib.redirect_stderr(err),
         ):
-            code = main(args)
+            code = CliSupport.main(args)
         return code, out.getvalue(), err.getvalue()
 
     def test_inspect_plain_and_json(self) -> None:
@@ -341,7 +335,7 @@ class IndexCommandTests(unittest.TestCase):
 
 class MainModuleTests(unittest.TestCase):
     def test_python_m_entry_points_exit_with_main_status(self) -> None:
-        for module in ("vibey.cli.skills.__main__", "vibey.cli.skills.cli"):
+        for module in ("vibey.cli.skills.__main__", "vibey.cli.skills.services.cli_support"):
             with self.subTest(module=module):
                 out = io.StringIO()
                 with (
@@ -359,7 +353,7 @@ class MainModuleTests(unittest.TestCase):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             module = importlib.reload(importlib.import_module("vibey.cli.skills.__main__"))
-        self.assertIs(module.main, main)
+        self.assertIs(module.main, CliSupport.main)
         self.assertEqual(out.getvalue(), "")
 
 

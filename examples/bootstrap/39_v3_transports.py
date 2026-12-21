@@ -6,11 +6,11 @@ from __future__ import annotations
 import logging
 import os
 
-from vibey.bootstrap.bootstrap.package_facade import configure_transports
+from vibey.infrastructure.bootstrap.services.transports import Transports
 
 # Enable transports via env flags or explicit kwargs.
 # Each transport soft no-ops when unconfigured or missing its pip extra.
-configure_transports(
+Transports.configure_transports(
     console=True,
     panther=os.getenv("PANTHER_LOGGING_ENABLED") == "1",
     file=os.getenv("FILE_LOGGING_ENABLED") == "1",

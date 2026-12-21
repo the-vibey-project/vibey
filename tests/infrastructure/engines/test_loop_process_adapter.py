@@ -14,20 +14,19 @@ from uuid import uuid4
 
 import pytest
 
-from vibey.application.engine.dto import EngineEvent, RunHandle
-from vibey.domain.engine.capacity import CreditsExhausted
-from vibey.domain.engine.engine import EngineDescriptor, EngineId, IsolationLevel
-from vibey.domain.engine.job import FailureClass
-from vibey.infrastructure.engine.engines.classify import CREDITS_FIXTURES
-from vibey.infrastructure.engine.engines.descriptors import CLAUDELOOP, CODEXLOOP, QWENLOOP
-from vibey.infrastructure.engine.engines.loop_process_adapter import (
-    EXIT_CODE_WIND_DOWN,
-    MODEL_VOICE_CONTRACT,
-    LoopProcessAdapter,
-    _active_processes,
-    _diagnostic_files,
-    _render_plan,
+from vibey.application.engine.contracts.engine_event import EngineEvent
+from vibey.application.engine.contracts.run_handle import RunHandle
+from vibey.domain.engine.models.credits_exhausted import CreditsExhausted
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.failure_class import FailureClass
+from vibey.domain.engine.models.isolation_level import IsolationLevel
+from vibey.domain.engine.services.engine import Engine
+from vibey.domain.engine.services.engine_descriptor import EngineDescriptor
+from vibey.infrastructure.engine.services.classify_support import ClassifySupport
+from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
+    ClaudeloopLocalDescriptors,
 )
+from vibey.infrastructure.engine.services.loop_process_adapter import LoopProcessAdapter
 
 
 @pytest.fixture(autouse=True)
@@ -36,9 +35,9 @@ def _isolated_session_registry():  # type: ignore[no-untyped-def]
     that leaves a process in it hands that process to whatever runs next -- in CI, a worker
     shutdown then awaited another test's process from a different event loop and exited 1.
     Each test here starts and ends with it empty."""
-    _active_processes.clear()
+    LoopProcessAdapter._active_processes.clear()
     yield
-    _active_processes.clear()
+    LoopProcessAdapter._active_processes.clear()
 
 
 def _make_handle(run_dir: Path) -> RunHandle:
@@ -51,41 +50,41 @@ def _make_handle(run_dir: Path) -> RunHandle:
 
 
 def test_exit_code_wind_down_is_75() -> None:
-    assert EXIT_CODE_WIND_DOWN == 75
+    assert Engine.EXIT_CODE_WIND_DOWN == 75
 
 
 def test_descriptor_property() -> None:
-    adapter = LoopProcessAdapter(descriptor=CLAUDELOOP)
-    assert adapter.descriptor is CLAUDELOOP
+    adapter = LoopProcessAdapter(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP)
+    assert adapter.descriptor is ClaudeloopLocalDescriptors.CLAUDELOOP
 
 
 def test_classify_credits_exhausted() -> None:
-    adapter = LoopProcessAdapter(descriptor=CLAUDELOOP)
-    result = adapter.classify(CREDITS_FIXTURES[EngineId.CLAUDELOOP])
+    adapter = LoopProcessAdapter(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP)
+    result = adapter.classify(ClassifySupport.CREDITS_FIXTURES[EngineId.CLAUDELOOP])
     assert isinstance(result, CreditsExhausted)
 
 
 def test_attribute_normal_exit() -> None:
-    adapter = LoopProcessAdapter(descriptor=CLAUDELOOP)
+    adapter = LoopProcessAdapter(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP)
     result = adapter.attribute(0, "")
     assert result == FailureClass.WORK
 
 
 def test_attribute_wind_down() -> None:
-    adapter = LoopProcessAdapter(descriptor=CLAUDELOOP)
+    adapter = LoopProcessAdapter(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP)
     result = adapter.attribute(75, "")
     assert isinstance(result, FailureClass)
 
 
 def test_diagnostic_tail_reads_and_releases_child_output(tmp_path: Path) -> None:
-    adapter = LoopProcessAdapter(descriptor=CLAUDELOOP)
+    adapter = LoopProcessAdapter(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP)
     handle = _make_handle(tmp_path)
 
     assert adapter.diagnostic_tail(handle) == ""
     missing_stdout = (tmp_path / "missing-stdout").open("w", encoding="utf-8")
     empty_stderr = (tmp_path / "empty-stderr").open("w", encoding="utf-8")
     Path(missing_stdout.name).unlink()
-    _diagnostic_files[handle.run_id] = (missing_stdout, empty_stderr)
+    LoopProcessAdapter._diagnostic_files[handle.run_id] = (missing_stdout, empty_stderr)
     assert adapter.diagnostic_tail(handle) == ""
     adapter.release_diagnostics(handle)
 
@@ -97,16 +96,16 @@ def test_diagnostic_tail_reads_and_releases_child_output(tmp_path: Path) -> None
     stderr_file.write("engine traceback\n")
     stdout_file.flush()
     stderr_file.flush()
-    _diagnostic_files[handle.run_id] = (stdout_file, stderr_file)
+    LoopProcessAdapter._diagnostic_files[handle.run_id] = (stdout_file, stderr_file)
 
     assert adapter.diagnostic_tail(handle) == "[stderr] engine traceback\n[stdout] work output"
     adapter.release_diagnostics(handle)
-    assert handle.run_id not in _diagnostic_files
+    assert handle.run_id not in LoopProcessAdapter._diagnostic_files
     adapter.release_diagnostics(handle)
 
 
 async def test_send_prompt_writes_inbox_file(tmp_path: Path) -> None:
-    adapter = LoopProcessAdapter(descriptor=CLAUDELOOP)
+    adapter = LoopProcessAdapter(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP)
     run_dir = tmp_path / ".claudeloop" / "runs" / "test-run"
     run_dir.mkdir(parents=True)
     handle = _make_handle(run_dir)
@@ -123,7 +122,7 @@ async def test_send_prompt_writes_inbox_file(tmp_path: Path) -> None:
 
 
 async def test_send_prompt_at_break(tmp_path: Path) -> None:
-    adapter = LoopProcessAdapter(descriptor=CLAUDELOOP)
+    adapter = LoopProcessAdapter(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP)
     run_dir = tmp_path / ".claudeloop" / "runs" / "test-run"
     run_dir.mkdir(parents=True)
     handle = _make_handle(run_dir)
@@ -137,7 +136,7 @@ async def test_send_prompt_at_break(tmp_path: Path) -> None:
 
 
 async def test_snapshot_returns_ref_when_file_exists(tmp_path: Path) -> None:
-    adapter = LoopProcessAdapter(descriptor=CLAUDELOOP)
+    adapter = LoopProcessAdapter(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP)
     run_dir = tmp_path / "test-run"
     run_dir.mkdir(parents=True)
     handle = _make_handle(run_dir)
@@ -162,7 +161,7 @@ async def test_snapshot_returns_ref_when_file_exists(tmp_path: Path) -> None:
 
 
 async def test_snapshot_returns_none_when_missing(tmp_path: Path) -> None:
-    adapter = LoopProcessAdapter(descriptor=CLAUDELOOP)
+    adapter = LoopProcessAdapter(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP)
     run_dir = tmp_path / "test-run"
     run_dir.mkdir(parents=True)
     handle = _make_handle(run_dir)
@@ -172,7 +171,7 @@ async def test_snapshot_returns_none_when_missing(tmp_path: Path) -> None:
 
 
 async def test_snapshot_returns_none_on_invalid_json(tmp_path: Path) -> None:
-    adapter = LoopProcessAdapter(descriptor=CLAUDELOOP)
+    adapter = LoopProcessAdapter(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP)
     run_dir = tmp_path / "test-run"
     run_dir.mkdir(parents=True)
     handle = _make_handle(run_dir)
@@ -186,7 +185,7 @@ async def test_snapshot_returns_none_on_invalid_json(tmp_path: Path) -> None:
 
 
 async def test_stop_writes_stop_signal(tmp_path: Path) -> None:
-    adapter = LoopProcessAdapter(descriptor=CLAUDELOOP)
+    adapter = LoopProcessAdapter(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP)
     run_dir = tmp_path / "test-run"
     run_dir.mkdir(parents=True)
     handle = _make_handle(run_dir)
@@ -203,20 +202,21 @@ async def test_stop_writes_stop_signal(tmp_path: Path) -> None:
 
 
 async def test_stop_detects_done_marker(tmp_path: Path) -> None:
-    adapter = LoopProcessAdapter(descriptor=CLAUDELOOP)
+    adapter = LoopProcessAdapter(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP)
     run_dir = tmp_path / "test-run"
     run_dir.mkdir(parents=True)
     handle = _make_handle(run_dir)
 
     summary_path = run_dir / "stop-summary.md"
-    summary_path.write_text(f"All done! {CLAUDELOOP.done_marker}")
+    summary_path.write_text(f"All done! {ClaudeloopLocalDescriptors.CLAUDELOOP.done_marker}")
 
     summary = await adapter.stop(handle)
     assert summary.complete is True
 
 
 async def test_preflight_not_installed(tmp_path: Path) -> None:
-    from vibey.infrastructure.engine.engines.descriptors import EngineDescriptor, EngineId
+    from vibey.domain.engine.models.engine_id import EngineId
+    from vibey.domain.engine.services.engine_descriptor import EngineDescriptor
 
     fake_desc = EngineDescriptor(
         engine_id=EngineId.CLAUDELOOP,
@@ -226,9 +226,9 @@ async def test_preflight_not_installed(tmp_path: Path) -> None:
         done_marker="TEST_DONE",
         auth_env=("TEST_KEY",),
         capabilities=frozenset(),
-        effort_projection=CLAUDELOOP.effort_projection,
+        effort_projection=ClaudeloopLocalDescriptors.CLAUDELOOP.effort_projection,
         session_verb="sessions",
-        isolation_flags=CLAUDELOOP.isolation_flags,
+        isolation_flags=ClaudeloopLocalDescriptors.CLAUDELOOP.isolation_flags,
         cost_per_mtok_in=1.0,
         cost_per_mtok_out=5.0,
         context_window=100_000,
@@ -242,14 +242,14 @@ async def test_preflight_not_installed(tmp_path: Path) -> None:
 
 
 def test_adapter_works_with_any_descriptor() -> None:
-    adapter = LoopProcessAdapter(descriptor=CODEXLOOP)
+    adapter = LoopProcessAdapter(descriptor=ClaudeloopLocalDescriptors.CODEXLOOP)
     assert adapter.descriptor.engine_id == EngineId.CODEXLOOP
 
 
 def test_render_plan_adds_codexloop_checkbox_without_losing_prompt() -> None:
     prompt = "Implement work item ws\n\nRun every verification gate."
 
-    rendered = _render_plan(CODEXLOOP, prompt)
+    rendered = LoopProcessAdapter._render_plan(ClaudeloopLocalDescriptors.CODEXLOOP, prompt)
 
     assert rendered.startswith("# Work Plan\n\n- [ ] Implement work item ws\n")
     assert "## Instructions\n\nVoice contract (mandatory, with no exceptions)" in rendered
@@ -257,13 +257,17 @@ def test_render_plan_adds_codexloop_checkbox_without_losing_prompt() -> None:
 
 
 def test_render_plan_preserves_other_engine_prompts() -> None:
-    rendered = _render_plan(CLAUDELOOP, "plain prompt")
+    rendered = LoopProcessAdapter._render_plan(
+        ClaudeloopLocalDescriptors.CLAUDELOOP, "plain prompt"
+    )
     assert "Voice contract (mandatory, with no exceptions)" in rendered
     assert rendered.endswith("plain prompt")
 
 
 def test_render_plan_handles_an_empty_codexloop_prompt() -> None:
-    assert "- [ ] Complete task" in _render_plan(CODEXLOOP, "")
+    assert "- [ ] Complete task" in LoopProcessAdapter._render_plan(
+        ClaudeloopLocalDescriptors.CODEXLOOP, ""
+    )
 
 
 def _make_fake_binary(tmp_path: Path, name: str, script: str) -> Path:
@@ -277,7 +281,7 @@ def _make_fake_binary(tmp_path: Path, name: str, script: str) -> Path:
 
 
 def test_help_text_returns_none_when_binary_not_found() -> None:
-    fake_desc = CLAUDELOOP.__class__(
+    fake_desc = ClaudeloopLocalDescriptors.CLAUDELOOP.__class__(
         engine_id=EngineId.CLAUDELOOP,
         binary="vibey_test_nonexistent_binary_for_help_text",
         min_version="0.1.0",
@@ -285,9 +289,9 @@ def test_help_text_returns_none_when_binary_not_found() -> None:
         done_marker="TEST_DONE",
         auth_env=("TEST_KEY",),
         capabilities=frozenset(),
-        effort_projection=CLAUDELOOP.effort_projection,
+        effort_projection=ClaudeloopLocalDescriptors.CLAUDELOOP.effort_projection,
         session_verb="sessions",
-        isolation_flags=CLAUDELOOP.isolation_flags,
+        isolation_flags=ClaudeloopLocalDescriptors.CLAUDELOOP.isolation_flags,
         cost_per_mtok_in=1.0,
         cost_per_mtok_out=5.0,
         context_window=100_000,
@@ -307,7 +311,7 @@ def test_help_text_fetches_and_caches_real_output(tmp_path: Path) -> None:
     old_path = os.environ.get("PATH", "")
     os.environ["PATH"] = f"{bin_dir}:{old_path}"
     try:
-        desc = CLAUDELOOP.__class__(
+        desc = ClaudeloopLocalDescriptors.CLAUDELOOP.__class__(
             engine_id=EngineId.CLAUDELOOP,
             binary="fakecli_help1",
             min_version="0.1.0",
@@ -315,9 +319,9 @@ def test_help_text_fetches_and_caches_real_output(tmp_path: Path) -> None:
             done_marker="TEST_DONE",
             auth_env=("TEST_KEY",),
             capabilities=frozenset(),
-            effort_projection=CLAUDELOOP.effort_projection,
+            effort_projection=ClaudeloopLocalDescriptors.CLAUDELOOP.effort_projection,
             session_verb="sessions",
-            isolation_flags=CLAUDELOOP.isolation_flags,
+            isolation_flags=ClaudeloopLocalDescriptors.CLAUDELOOP.isolation_flags,
             cost_per_mtok_in=1.0,
             cost_per_mtok_out=5.0,
             context_window=100_000,
@@ -346,7 +350,7 @@ def test_help_text_is_cached_after_first_fetch(tmp_path: Path) -> None:
     old_path = os.environ.get("PATH", "")
     os.environ["PATH"] = f"{bin_dir}:{old_path}"
     try:
-        desc = CLAUDELOOP.__class__(
+        desc = ClaudeloopLocalDescriptors.CLAUDELOOP.__class__(
             engine_id=EngineId.CLAUDELOOP,
             binary="fakecli_help2",
             min_version="0.1.0",
@@ -354,9 +358,9 @@ def test_help_text_is_cached_after_first_fetch(tmp_path: Path) -> None:
             done_marker="TEST_DONE",
             auth_env=("TEST_KEY",),
             capabilities=frozenset(),
-            effort_projection=CLAUDELOOP.effort_projection,
+            effort_projection=ClaudeloopLocalDescriptors.CLAUDELOOP.effort_projection,
             session_verb="sessions",
-            isolation_flags=CLAUDELOOP.isolation_flags,
+            isolation_flags=ClaudeloopLocalDescriptors.CLAUDELOOP.isolation_flags,
             cost_per_mtok_in=1.0,
             cost_per_mtok_out=5.0,
             context_window=100_000,
@@ -380,7 +384,7 @@ def test_help_text_returns_none_on_subprocess_error(tmp_path: Path) -> None:
     old_path = os.environ.get("PATH", "")
     os.environ["PATH"] = f"{bin_dir}:{old_path}"
     try:
-        desc = CLAUDELOOP.__class__(
+        desc = ClaudeloopLocalDescriptors.CLAUDELOOP.__class__(
             engine_id=EngineId.CLAUDELOOP,
             binary="fakecli_help3",
             min_version="0.1.0",
@@ -388,9 +392,9 @@ def test_help_text_returns_none_on_subprocess_error(tmp_path: Path) -> None:
             done_marker="TEST_DONE",
             auth_env=("TEST_KEY",),
             capabilities=frozenset(),
-            effort_projection=CLAUDELOOP.effort_projection,
+            effort_projection=ClaudeloopLocalDescriptors.CLAUDELOOP.effort_projection,
             session_verb="sessions",
-            isolation_flags=CLAUDELOOP.isolation_flags,
+            isolation_flags=ClaudeloopLocalDescriptors.CLAUDELOOP.isolation_flags,
             cost_per_mtok_in=1.0,
             cost_per_mtok_out=5.0,
             context_window=100_000,
@@ -404,7 +408,7 @@ def test_help_text_returns_none_on_subprocess_error(tmp_path: Path) -> None:
 
 
 def _help_descriptor(binary: str) -> EngineDescriptor:
-    return CLAUDELOOP.__class__(
+    return ClaudeloopLocalDescriptors.CLAUDELOOP.__class__(
         engine_id=EngineId.CLAUDELOOP,
         binary=binary,
         min_version="0.1.0",
@@ -412,9 +416,9 @@ def _help_descriptor(binary: str) -> EngineDescriptor:
         done_marker="TEST_DONE",
         auth_env=("TEST_KEY",),
         capabilities=frozenset(),
-        effort_projection=CLAUDELOOP.effort_projection,
+        effort_projection=ClaudeloopLocalDescriptors.CLAUDELOOP.effort_projection,
         session_verb="sessions",
-        isolation_flags=CLAUDELOOP.isolation_flags,
+        isolation_flags=ClaudeloopLocalDescriptors.CLAUDELOOP.isolation_flags,
         cost_per_mtok_in=1.0,
         cost_per_mtok_out=5.0,
         context_window=100_000,
@@ -456,7 +460,7 @@ def test_help_text_uses_the_isolated_engine_environment(
     monkeypatch.setenv("PATH", f"{bin_dir}:{os.environ.get('PATH', '')}")
     monkeypatch.setenv("VIRTUAL_ENV", "/orchestrator/.venv")
     monkeypatch.setenv("PYTHONPATH", "/orchestrator/src")
-    desc = CLAUDELOOP.__class__(
+    desc = ClaudeloopLocalDescriptors.CLAUDELOOP.__class__(
         engine_id=EngineId.CLAUDELOOP,
         binary="fakecli_help_env",
         min_version="0.1.0",
@@ -464,9 +468,9 @@ def test_help_text_uses_the_isolated_engine_environment(
         done_marker="TEST_DONE",
         auth_env=("TEST_KEY",),
         capabilities=frozenset(),
-        effort_projection=CLAUDELOOP.effort_projection,
+        effort_projection=ClaudeloopLocalDescriptors.CLAUDELOOP.effort_projection,
         session_verb="sessions",
-        isolation_flags=CLAUDELOOP.isolation_flags,
+        isolation_flags=ClaudeloopLocalDescriptors.CLAUDELOOP.isolation_flags,
         cost_per_mtok_in=1.0,
         cost_per_mtok_out=5.0,
         context_window=100_000,
@@ -489,7 +493,7 @@ def test_help_text_uses_the_isolated_engine_environment(
 
 
 async def test_tail_yields_translated_events(tmp_path: Path) -> None:
-    adapter = LoopProcessAdapter(descriptor=CLAUDELOOP)
+    adapter = LoopProcessAdapter(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP)
     run_dir = tmp_path / "test-run"
     run_dir.mkdir(parents=True)
     handle = _make_handle(run_dir)
@@ -514,7 +518,7 @@ async def test_tail_yields_translated_events(tmp_path: Path) -> None:
 
 
 async def test_tail_skips_unknown_event_types(tmp_path: Path) -> None:
-    adapter = LoopProcessAdapter(descriptor=CLAUDELOOP)
+    adapter = LoopProcessAdapter(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP)
     run_dir = tmp_path / "test-run"
     run_dir.mkdir(parents=True)
     handle = _make_handle(run_dir)
@@ -537,7 +541,7 @@ async def test_tail_skips_unknown_event_types(tmp_path: Path) -> None:
 
 
 async def test_tail_skips_events_missing_type(tmp_path: Path) -> None:
-    adapter = LoopProcessAdapter(descriptor=CLAUDELOOP)
+    adapter = LoopProcessAdapter(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP)
     run_dir = tmp_path / "test-run"
     run_dir.mkdir(parents=True)
     handle = _make_handle(run_dir)
@@ -559,7 +563,7 @@ async def test_tail_skips_events_missing_type(tmp_path: Path) -> None:
 
 
 async def test_tail_skips_invalid_json_lines(tmp_path: Path) -> None:
-    adapter = LoopProcessAdapter(descriptor=CLAUDELOOP)
+    adapter = LoopProcessAdapter(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP)
     run_dir = tmp_path / "test-run"
     run_dir.mkdir(parents=True)
     handle = _make_handle(run_dir)
@@ -588,7 +592,7 @@ async def _collect_events(adapter: LoopProcessAdapter, handle: RunHandle) -> lis
 
 
 async def test_tail_delivers_a_line_flushed_in_two_pieces(tmp_path: Path) -> None:
-    adapter = LoopProcessAdapter(descriptor=CLAUDELOOP)
+    adapter = LoopProcessAdapter(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP)
     run_dir = tmp_path / "test-run"
     run_dir.mkdir(parents=True)
     handle = _make_handle(run_dir)
@@ -610,7 +614,7 @@ async def test_tail_delivers_a_line_flushed_in_two_pieces(tmp_path: Path) -> Non
 async def test_tail_delivers_a_final_line_with_no_newline_after_terminal_status(
     tmp_path: Path,
 ) -> None:
-    adapter = LoopProcessAdapter(descriptor=CLAUDELOOP)
+    adapter = LoopProcessAdapter(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP)
     run_dir = tmp_path / "test-run"
     run_dir.mkdir(parents=True)
     handle = _make_handle(run_dir)
@@ -626,7 +630,7 @@ async def test_tail_delivers_a_final_line_with_no_newline_after_terminal_status(
 async def test_tail_still_skips_a_complete_invalid_line_once(tmp_path: Path) -> None:
     from structlog.testing import capture_logs
 
-    adapter = LoopProcessAdapter(descriptor=CLAUDELOOP)
+    adapter = LoopProcessAdapter(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP)
     run_dir = tmp_path / "test-run"
     run_dir.mkdir(parents=True)
     handle = _make_handle(run_dir)
@@ -653,9 +657,9 @@ async def test_tail_reads_once_more_at_terminal_status_so_a_final_line_is_not_lo
     Deterministic form of the race: the first read_new returns nothing, but by the time
     it returns the engine has appended a complete line and written the terminal status.
     """
-    from vibey.infrastructure.engine.engines.events_tail import EventsTail
+    from vibey.infrastructure.engine.services.events_tail import EventsTail
 
-    adapter = LoopProcessAdapter(descriptor=CLAUDELOOP)
+    adapter = LoopProcessAdapter(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP)
     run_dir = tmp_path / "test-run"
     run_dir.mkdir(parents=True)
     handle = _make_handle(run_dir)
@@ -684,7 +688,7 @@ async def test_tail_reads_once_more_at_terminal_status_so_a_final_line_is_not_lo
 async def test_tail_skips_a_valid_json_line_that_is_not_an_object(tmp_path: Path) -> None:
     from structlog.testing import capture_logs
 
-    adapter = LoopProcessAdapter(descriptor=CLAUDELOOP)
+    adapter = LoopProcessAdapter(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP)
     run_dir = tmp_path / "test-run"
     run_dir.mkdir(parents=True)
     handle = _make_handle(run_dir)
@@ -700,7 +704,7 @@ async def test_tail_skips_a_valid_json_line_that_is_not_an_object(tmp_path: Path
 
 
 async def test_tail_skips_blank_lines(tmp_path: Path) -> None:
-    adapter = LoopProcessAdapter(descriptor=CLAUDELOOP)
+    adapter = LoopProcessAdapter(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP)
     run_dir = tmp_path / "test-run"
     run_dir.mkdir(parents=True)
     handle = _make_handle(run_dir)
@@ -722,7 +726,9 @@ async def test_tail_skips_blank_lines(tmp_path: Path) -> None:
 
 async def test_tail_returns_immediately_when_events_file_missing(tmp_path: Path) -> None:
     """tail() must return without blocking when events.jsonl never appears."""
-    adapter = LoopProcessAdapter(descriptor=CLAUDELOOP, events_wait_seconds=0.05)
+    adapter = LoopProcessAdapter(
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, events_wait_seconds=0.05
+    )
     run_dir = tmp_path / "test-run"
     run_dir.mkdir(parents=True)
     handle = _make_handle(run_dir)
@@ -735,7 +741,7 @@ async def test_tail_returns_immediately_when_events_file_missing(tmp_path: Path)
 
 
 async def test_tail_uses_kind_field_fallback(tmp_path: Path) -> None:
-    adapter = LoopProcessAdapter(descriptor=CLAUDELOOP)
+    adapter = LoopProcessAdapter(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP)
     run_dir = tmp_path / "test-run"
     run_dir.mkdir(parents=True)
     handle = _make_handle(run_dir)
@@ -755,7 +761,7 @@ async def test_tail_uses_kind_field_fallback(tmp_path: Path) -> None:
 
 
 async def test_tail_uses_timestamp_field_fallback(tmp_path: Path) -> None:
-    adapter = LoopProcessAdapter(descriptor=CLAUDELOOP)
+    adapter = LoopProcessAdapter(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP)
     run_dir = tmp_path / "test-run"
     run_dir.mkdir(parents=True)
     handle = _make_handle(run_dir)
@@ -777,7 +783,7 @@ async def test_tail_uses_timestamp_field_fallback(tmp_path: Path) -> None:
 
 
 async def test_tail_defaults_timestamp_to_now(tmp_path: Path) -> None:
-    adapter = LoopProcessAdapter(descriptor=CLAUDELOOP)
+    adapter = LoopProcessAdapter(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP)
     run_dir = tmp_path / "test-run"
     run_dir.mkdir(parents=True)
     handle = _make_handle(run_dir)
@@ -797,7 +803,7 @@ async def test_tail_defaults_timestamp_to_now(tmp_path: Path) -> None:
 
 
 async def test_stop_extracts_remaining_work_from_snapshot(tmp_path: Path) -> None:
-    adapter = LoopProcessAdapter(descriptor=CLAUDELOOP)
+    adapter = LoopProcessAdapter(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP)
     run_dir = tmp_path / "test-run"
     run_dir.mkdir(parents=True)
     handle = _make_handle(run_dir)
@@ -821,7 +827,9 @@ async def test_stop_extracts_remaining_work_from_snapshot(tmp_path: Path) -> Non
 
 
 async def test_stop_handles_missing_summary(tmp_path: Path) -> None:
-    adapter = LoopProcessAdapter(descriptor=CLAUDELOOP, stop_summary_wait_seconds=0.05)
+    adapter = LoopProcessAdapter(
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, stop_summary_wait_seconds=0.05
+    )
     run_dir = tmp_path / "test-run"
     run_dir.mkdir(parents=True)
     handle = _make_handle(run_dir)
@@ -832,7 +840,7 @@ async def test_stop_handles_missing_summary(tmp_path: Path) -> None:
 
 
 async def test_stop_handles_invalid_snapshot_json(tmp_path: Path) -> None:
-    adapter = LoopProcessAdapter(descriptor=CLAUDELOOP)
+    adapter = LoopProcessAdapter(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP)
     run_dir = tmp_path / "test-run"
     run_dir.mkdir(parents=True)
     handle = _make_handle(run_dir)
@@ -855,7 +863,7 @@ async def test_communicate_reaps_an_already_exited_process_on_error() -> None:
 
     from structlog.testing import capture_logs
 
-    adapter = LoopProcessAdapter(descriptor=CLAUDELOOP)
+    adapter = LoopProcessAdapter(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP)
     process = await adapter._spawn(
         "/bin/sh",
         "-c",
@@ -935,25 +943,29 @@ async def test_stop_ends_a_session_that_ignores_the_stop_file_and_its_whole_grou
 ) -> None:
     """stop() used to terminate only the runner itself: anything the runner started
     -- a test server, a background shell -- kept running, and a paid one kept spending."""
-    adapter = LoopProcessAdapter(descriptor=CLAUDELOOP, stop_grace_seconds=0.2)
+    adapter = LoopProcessAdapter(
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, stop_grace_seconds=0.2
+    )
     handle = _stopped_handle(tmp_path)
     process, child = await _session(adapter, tmp_path, "wait")
-    _active_processes[handle.run_id] = process
+    LoopProcessAdapter._active_processes[handle.run_id] = process
 
     await adapter.stop(handle)
 
     assert process.returncode is not None
     assert await _gone(child)
-    assert handle.run_id not in _active_processes
+    assert handle.run_id not in LoopProcessAdapter._active_processes
 
 
 async def test_stop_ends_what_a_runner_that_exited_left_behind(tmp_path: Path) -> None:
-    adapter = LoopProcessAdapter(descriptor=CLAUDELOOP, stop_grace_seconds=0.2)
+    adapter = LoopProcessAdapter(
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, stop_grace_seconds=0.2
+    )
     handle = _stopped_handle(tmp_path)
     process, child = await _session(adapter, tmp_path, "exit 0")
     await process.wait()
     assert _alive(child)  # the runner is gone; its background child is not
-    _active_processes[handle.run_id] = process
+    LoopProcessAdapter._active_processes[handle.run_id] = process
 
     await adapter.stop(handle)
 
@@ -963,10 +975,12 @@ async def test_stop_ends_what_a_runner_that_exited_left_behind(tmp_path: Path) -
 async def test_stop_waits_out_the_grace_for_a_runner_that_exits_on_its_own(
     tmp_path: Path,
 ) -> None:
-    adapter = LoopProcessAdapter(descriptor=CLAUDELOOP, stop_grace_seconds=5.0)
+    adapter = LoopProcessAdapter(
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, stop_grace_seconds=5.0
+    )
     handle = _stopped_handle(tmp_path)
     process, child = await _session(adapter, tmp_path, "sleep 0.1; exit 3")
-    _active_processes[handle.run_id] = process
+    LoopProcessAdapter._active_processes[handle.run_id] = process
 
     await adapter.stop(handle)
 
@@ -977,34 +991,39 @@ async def test_stop_waits_out_the_grace_for_a_runner_that_exits_on_its_own(
 async def test_worker_shutdown_ends_every_session_still_running(tmp_path: Path) -> None:
     """A session runs in its own group, so a Ctrl-C of the worker no longer reaches it;
     the worker ends every live session on its way out instead."""
-    adapter = LoopProcessAdapter(descriptor=CLAUDELOOP)
+    adapter = LoopProcessAdapter(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP)
     first, first_child = await _session(adapter, tmp_path / "a", "wait")
     second, second_child = await _session(adapter, tmp_path / "b", "wait")
     first_id, second_id = uuid4(), uuid4()
-    _active_processes[first_id] = first
-    _active_processes[second_id] = second
+    LoopProcessAdapter._active_processes[first_id] = first
+    LoopProcessAdapter._active_processes[second_id] = second
 
     ended = await LoopProcessAdapter.end_active_sessions()
 
     assert ended == 2
     assert first.returncode is not None and second.returncode is not None
     assert await _gone(first_child) and await _gone(second_child)
-    assert first_id not in _active_processes and second_id not in _active_processes
+    assert (
+        first_id not in LoopProcessAdapter._active_processes
+        and second_id not in LoopProcessAdapter._active_processes
+    )
 
 
 def test_stop_grace_must_be_a_real_bound() -> None:
     for bad in (0.0, -1.0, float("nan"), float("inf")):
         with pytest.raises(ValueError, match="stop grace"):
-            LoopProcessAdapter(descriptor=CLAUDELOOP, stop_grace_seconds=bad)
+            LoopProcessAdapter(
+                descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, stop_grace_seconds=bad
+            )
 
 
 async def test_start_raises_process_error_on_spawn_failure(tmp_path: Path) -> None:
-    from vibey.application.engine.dto import RunSpec
-    from vibey.domain.engine.effort import Effort
-    from vibey.domain.engine.engine import IsolationLevel
-    from vibey.infrastructure.engine.engines.loop_process_adapter import ProcessError
+    from vibey.application.engine.contracts.run_spec import RunSpec
+    from vibey.domain.engine.models.effort import Effort
+    from vibey.domain.engine.models.isolation_level import IsolationLevel
+    from vibey.infrastructure.engine.models.process_error import ProcessError
 
-    fake_desc = CLAUDELOOP.__class__(
+    fake_desc = ClaudeloopLocalDescriptors.CLAUDELOOP.__class__(
         engine_id=EngineId.CLAUDELOOP,
         binary="vibey_test_nonexistent_binary_12345",
         min_version="0.1.0",
@@ -1012,9 +1031,9 @@ async def test_start_raises_process_error_on_spawn_failure(tmp_path: Path) -> No
         done_marker="TEST_DONE",
         auth_env=("TEST_KEY",),
         capabilities=frozenset(),
-        effort_projection=CLAUDELOOP.effort_projection,
+        effort_projection=ClaudeloopLocalDescriptors.CLAUDELOOP.effort_projection,
         session_verb="sessions",
-        isolation_flags=CLAUDELOOP.isolation_flags,
+        isolation_flags=ClaudeloopLocalDescriptors.CLAUDELOOP.isolation_flags,
         cost_per_mtok_in=1.0,
         cost_per_mtok_out=5.0,
         context_window=100_000,
@@ -1050,7 +1069,7 @@ async def test_preflight_installed_with_doctor_ok(tmp_path: Path, monkeypatch: o
     old_path = os.environ.get("PATH", "")
     os.environ["PATH"] = f"{bin_dir}:{old_path}"
     try:
-        desc = CLAUDELOOP.__class__(
+        desc = ClaudeloopLocalDescriptors.CLAUDELOOP.__class__(
             engine_id=EngineId.CLAUDELOOP,
             binary="fakecli",
             min_version="0.1.0",
@@ -1058,9 +1077,9 @@ async def test_preflight_installed_with_doctor_ok(tmp_path: Path, monkeypatch: o
             done_marker="TEST_DONE",
             auth_env=("TEST_KEY",),
             capabilities=frozenset(),
-            effort_projection=CLAUDELOOP.effort_projection,
+            effort_projection=ClaudeloopLocalDescriptors.CLAUDELOOP.effort_projection,
             session_verb="sessions",
-            isolation_flags=CLAUDELOOP.isolation_flags,
+            isolation_flags=ClaudeloopLocalDescriptors.CLAUDELOOP.isolation_flags,
             cost_per_mtok_in=1.0,
             cost_per_mtok_out=5.0,
             context_window=100_000,
@@ -1092,7 +1111,7 @@ async def test_preflight_installed_doctor_fails_reports_detail(
     old_path = os.environ.get("PATH", "")
     os.environ["PATH"] = f"{bin_dir}:{old_path}"
     try:
-        desc = CLAUDELOOP.__class__(
+        desc = ClaudeloopLocalDescriptors.CLAUDELOOP.__class__(
             engine_id=EngineId.CLAUDELOOP,
             binary="fakecli2",
             min_version="0.1.0",
@@ -1100,9 +1119,9 @@ async def test_preflight_installed_doctor_fails_reports_detail(
             done_marker="TEST_DONE",
             auth_env=("ENGINE_TEST_FAKE_AUTH_KEY",),
             capabilities=frozenset(),
-            effort_projection=CLAUDELOOP.effort_projection,
+            effort_projection=ClaudeloopLocalDescriptors.CLAUDELOOP.effort_projection,
             session_verb="sessions",
-            isolation_flags=CLAUDELOOP.isolation_flags,
+            isolation_flags=ClaudeloopLocalDescriptors.CLAUDELOOP.isolation_flags,
             cost_per_mtok_in=1.0,
             cost_per_mtok_out=5.0,
             context_window=100_000,
@@ -1136,7 +1155,7 @@ async def test_preflight_version_timeout_still_checks_auth(tmp_path: Path) -> No
         import asyncio
         from unittest.mock import patch
 
-        desc = CLAUDELOOP.__class__(
+        desc = ClaudeloopLocalDescriptors.CLAUDELOOP.__class__(
             engine_id=EngineId.CLAUDELOOP,
             binary="fakecli5",
             min_version="0.1.0",
@@ -1144,9 +1163,9 @@ async def test_preflight_version_timeout_still_checks_auth(tmp_path: Path) -> No
             done_marker="TEST_DONE",
             auth_env=("TEST_KEY",),
             capabilities=frozenset(),
-            effort_projection=CLAUDELOOP.effort_projection,
+            effort_projection=ClaudeloopLocalDescriptors.CLAUDELOOP.effort_projection,
             session_verb="sessions",
-            isolation_flags=CLAUDELOOP.isolation_flags,
+            isolation_flags=ClaudeloopLocalDescriptors.CLAUDELOOP.isolation_flags,
             cost_per_mtok_in=1.0,
             cost_per_mtok_out=5.0,
             context_window=100_000,
@@ -1185,7 +1204,7 @@ async def _slow_version_adapter(
     )
     (bin_dir / "fakeslowver").chmod(0o755)
     monkeypatch.setenv("PATH", f"{bin_dir}:{os.environ.get('PATH', '')}")
-    desc = dataclasses.replace(CLAUDELOOP, binary="fakeslowver")
+    desc = dataclasses.replace(ClaudeloopLocalDescriptors.CLAUDELOOP, binary="fakeslowver")
     return LoopProcessAdapter(descriptor=desc, **adapter_kwargs)
 
 
@@ -1203,7 +1222,9 @@ async def test_version_probe_budget_is_a_constructor_value(
 
 
 def test_version_probe_default_budget_is_unchanged() -> None:
-    assert LoopProcessAdapter(descriptor=CLAUDELOOP).version_timeout == 10.0
+    assert (
+        LoopProcessAdapter(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP).version_timeout == 10.0
+    )
 
 
 async def test_preflight_doctor_exception_falls_back_to_env(tmp_path: Path) -> None:
@@ -1226,7 +1247,7 @@ async def test_preflight_doctor_exception_falls_back_to_env(tmp_path: Path) -> N
         import asyncio
         from unittest.mock import patch
 
-        desc = CLAUDELOOP.__class__(
+        desc = ClaudeloopLocalDescriptors.CLAUDELOOP.__class__(
             engine_id=EngineId.CLAUDELOOP,
             binary="fakecli6",
             min_version="0.1.0",
@@ -1234,9 +1255,9 @@ async def test_preflight_doctor_exception_falls_back_to_env(tmp_path: Path) -> N
             done_marker="TEST_DONE",
             auth_env=("ENGINE_TEST_FAKE_AUTH",),
             capabilities=frozenset(),
-            effort_projection=CLAUDELOOP.effort_projection,
+            effort_projection=ClaudeloopLocalDescriptors.CLAUDELOOP.effort_projection,
             session_verb="sessions",
-            isolation_flags=CLAUDELOOP.isolation_flags,
+            isolation_flags=ClaudeloopLocalDescriptors.CLAUDELOOP.isolation_flags,
             cost_per_mtok_in=1.0,
             cost_per_mtok_out=5.0,
             context_window=100_000,
@@ -1270,15 +1291,15 @@ async def test_preflight_doctor_exception_falls_back_to_env(tmp_path: Path) -> N
 async def test_start_writes_plan_and_returns_handle(tmp_path: Path) -> None:
     import os
 
-    from vibey.application.engine.dto import RunSpec
-    from vibey.domain.engine.effort import Effort
-    from vibey.domain.engine.engine import IsolationLevel
+    from vibey.application.engine.contracts.run_spec import RunSpec
+    from vibey.domain.engine.models.effort import Effort
+    from vibey.domain.engine.models.isolation_level import IsolationLevel
 
     bin_dir = _make_fake_binary(tmp_path, "fakecli3", "sleep 60")
     old_path = os.environ.get("PATH", "")
     os.environ["PATH"] = f"{bin_dir}:{old_path}"
     try:
-        desc = CLAUDELOOP.__class__(
+        desc = ClaudeloopLocalDescriptors.CLAUDELOOP.__class__(
             engine_id=EngineId.CLAUDELOOP,
             binary="fakecli3",
             min_version="0.1.0",
@@ -1286,9 +1307,9 @@ async def test_start_writes_plan_and_returns_handle(tmp_path: Path) -> None:
             done_marker="TEST_DONE",
             auth_env=("TEST_KEY",),
             capabilities=frozenset(),
-            effort_projection=CLAUDELOOP.effort_projection,
+            effort_projection=ClaudeloopLocalDescriptors.CLAUDELOOP.effort_projection,
             session_verb="sessions",
-            isolation_flags=CLAUDELOOP.isolation_flags,
+            isolation_flags=ClaudeloopLocalDescriptors.CLAUDELOOP.isolation_flags,
             cost_per_mtok_in=1.0,
             cost_per_mtok_out=5.0,
             context_window=100_000,
@@ -1321,7 +1342,10 @@ async def test_start_writes_plan_and_returns_handle(tmp_path: Path) -> None:
 
         plan_file = worktree_path / ".vibey" / "plans" / f"{spec.run_id}.md"
         assert plan_file.exists()
-        assert plan_file.read_text() == f"{MODEL_VOICE_CONTRACT}\n\ntest prompt here"
+        assert (
+            plan_file.read_text()
+            == f"{LoopProcessAdapter.MODEL_VOICE_CONTRACT}\n\ntest prompt here"
+        )
 
         import signal
 
@@ -1334,15 +1358,15 @@ async def test_start_writes_plan_and_returns_handle(tmp_path: Path) -> None:
 async def test_start_skips_plan_for_resume(tmp_path: Path) -> None:
     import os
 
-    from vibey.application.engine.dto import RunSpec
-    from vibey.domain.engine.effort import Effort
-    from vibey.domain.engine.engine import IsolationLevel
+    from vibey.application.engine.contracts.run_spec import RunSpec
+    from vibey.domain.engine.models.effort import Effort
+    from vibey.domain.engine.models.isolation_level import IsolationLevel
 
     bin_dir = _make_fake_binary(tmp_path, "fakecli4", "sleep 60")
     old_path = os.environ.get("PATH", "")
     os.environ["PATH"] = f"{bin_dir}:{old_path}"
     try:
-        desc = CLAUDELOOP.__class__(
+        desc = ClaudeloopLocalDescriptors.CLAUDELOOP.__class__(
             engine_id=EngineId.CLAUDELOOP,
             binary="fakecli4",
             min_version="0.1.0",
@@ -1350,9 +1374,9 @@ async def test_start_skips_plan_for_resume(tmp_path: Path) -> None:
             done_marker="TEST_DONE",
             auth_env=("TEST_KEY",),
             capabilities=frozenset(),
-            effort_projection=CLAUDELOOP.effort_projection,
+            effort_projection=ClaudeloopLocalDescriptors.CLAUDELOOP.effort_projection,
             session_verb="sessions",
-            isolation_flags=CLAUDELOOP.isolation_flags,
+            isolation_flags=ClaudeloopLocalDescriptors.CLAUDELOOP.isolation_flags,
             cost_per_mtok_in=1.0,
             cost_per_mtok_out=5.0,
             context_window=100_000,
@@ -1402,7 +1426,7 @@ async def test_preflight_doctor_exception_no_env_reports_detail(tmp_path: Path) 
         import asyncio
         from unittest.mock import patch
 
-        desc = CLAUDELOOP.__class__(
+        desc = ClaudeloopLocalDescriptors.CLAUDELOOP.__class__(
             engine_id=EngineId.CLAUDELOOP,
             binary="fakecli7",
             min_version="0.1.0",
@@ -1410,9 +1434,9 @@ async def test_preflight_doctor_exception_no_env_reports_detail(tmp_path: Path) 
             done_marker="TEST_DONE",
             auth_env=("ENGINE_TEST_MISSING_KEY_XYZ",),
             capabilities=frozenset(),
-            effort_projection=CLAUDELOOP.effort_projection,
+            effort_projection=ClaudeloopLocalDescriptors.CLAUDELOOP.effort_projection,
             session_verb="sessions",
-            isolation_flags=CLAUDELOOP.isolation_flags,
+            isolation_flags=ClaudeloopLocalDescriptors.CLAUDELOOP.isolation_flags,
             cost_per_mtok_in=1.0,
             cost_per_mtok_out=5.0,
             context_window=100_000,
@@ -1443,7 +1467,7 @@ async def test_tail_polls_until_complete(tmp_path: Path) -> None:
     """When meta.json isn't present initially, tail sleeps and retries."""
     import asyncio
 
-    adapter = LoopProcessAdapter(descriptor=CLAUDELOOP)
+    adapter = LoopProcessAdapter(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP)
     run_dir = tmp_path / "test-run"
     run_dir.mkdir(parents=True)
     handle = _make_handle(run_dir)
@@ -1472,7 +1496,7 @@ async def test_tail_polls_until_complete(tmp_path: Path) -> None:
 
 async def test_tail_outer_exception_breaks_loop(tmp_path: Path) -> None:
     """When an unexpected error occurs in tail's outer loop, it breaks cleanly."""
-    adapter = LoopProcessAdapter(descriptor=CLAUDELOOP)
+    adapter = LoopProcessAdapter(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP)
     run_dir = tmp_path / "test-run"
     run_dir.mkdir(parents=True)
     handle = _make_handle(run_dir)
@@ -1503,7 +1527,7 @@ async def test_tail_gives_up_when_process_exits_without_terminal_status(
     import asyncio
     from types import SimpleNamespace
 
-    adapter = LoopProcessAdapter(descriptor=CLAUDELOOP)
+    adapter = LoopProcessAdapter(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP)
     run_dir = tmp_path / "test-run"
     run_dir.mkdir(parents=True)
     handle = _make_handle(run_dir)
@@ -1514,7 +1538,7 @@ async def test_tail_gives_up_when_process_exits_without_terminal_status(
     # exactly what codexloop's own meta.json looks like today.
     (run_dir / "meta.json").write_text('{"run_id": "x", "pid": 1}')
 
-    _active_processes[handle.run_id] = SimpleNamespace(returncode=0)  # type: ignore[assignment]
+    LoopProcessAdapter._active_processes[handle.run_id] = SimpleNamespace(returncode=0)  # type: ignore[assignment]
     try:
         events2: list[object] = []
         async with asyncio.timeout(5.0):
@@ -1522,7 +1546,7 @@ async def test_tail_gives_up_when_process_exits_without_terminal_status(
                 events2.append(event)
         assert events2 == []
     finally:
-        _active_processes.pop(handle.run_id, None)
+        LoopProcessAdapter._active_processes.pop(handle.run_id, None)
 
 
 async def test_tail_delivers_a_final_unterminated_line_when_the_process_exits_without_status(
@@ -1530,18 +1554,18 @@ async def test_tail_delivers_a_final_unterminated_line_when_the_process_exits_wi
 ) -> None:
     from types import SimpleNamespace
 
-    adapter = LoopProcessAdapter(descriptor=CLAUDELOOP)
+    adapter = LoopProcessAdapter(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP)
     run_dir = tmp_path / "test-run"
     run_dir.mkdir(parents=True)
     handle = _make_handle(run_dir)
     (run_dir / "events.jsonl").write_text(_STARTED_LINE)
 
-    _active_processes[handle.run_id] = SimpleNamespace(returncode=0)  # type: ignore[assignment]
+    LoopProcessAdapter._active_processes[handle.run_id] = SimpleNamespace(returncode=0)  # type: ignore[assignment]
     try:
         async with asyncio.timeout(5.0):
             events = await _collect_events(adapter, handle)
     finally:
-        _active_processes.pop(handle.run_id, None)
+        LoopProcessAdapter._active_processes.pop(handle.run_id, None)
 
     assert len(events) == 1
     assert events[0].kind == "SessionSeeded"
@@ -1552,18 +1576,18 @@ async def test_tail_drops_an_unterminated_invalid_final_line_when_the_process_ex
 ) -> None:
     from types import SimpleNamespace
 
-    adapter = LoopProcessAdapter(descriptor=CLAUDELOOP)
+    adapter = LoopProcessAdapter(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP)
     run_dir = tmp_path / "test-run"
     run_dir.mkdir(parents=True)
     handle = _make_handle(run_dir)
     (run_dir / "events.jsonl").write_text(_STARTED_LINE + '\n{"event_type":')
 
-    _active_processes[handle.run_id] = SimpleNamespace(returncode=0)  # type: ignore[assignment]
+    LoopProcessAdapter._active_processes[handle.run_id] = SimpleNamespace(returncode=0)  # type: ignore[assignment]
     try:
         async with asyncio.timeout(5.0):
             events = await _collect_events(adapter, handle)
     finally:
-        _active_processes.pop(handle.run_id, None)
+        LoopProcessAdapter._active_processes.pop(handle.run_id, None)
 
     assert len(events) == 1
 
@@ -1571,7 +1595,7 @@ async def test_tail_drops_an_unterminated_invalid_final_line_when_the_process_ex
 async def test_tail_drops_an_unterminated_invalid_final_line_at_terminal_status(
     tmp_path: Path,
 ) -> None:
-    adapter = LoopProcessAdapter(descriptor=CLAUDELOOP)
+    adapter = LoopProcessAdapter(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP)
     run_dir = tmp_path / "test-run"
     run_dir.mkdir(parents=True)
     handle = _make_handle(run_dir)
@@ -1585,7 +1609,7 @@ async def test_tail_drops_an_unterminated_invalid_final_line_at_terminal_status(
 
 async def test_stop_remaining_work_round_trips_through_snapshot(tmp_path: Path) -> None:
     """stop() extracts remaining_work list from the snapshot file."""
-    adapter = LoopProcessAdapter(descriptor=CLAUDELOOP)
+    adapter = LoopProcessAdapter(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP)
     run_dir = tmp_path / "test-run"
     run_dir.mkdir(parents=True)
     handle = _make_handle(run_dir)
@@ -1612,9 +1636,9 @@ async def test_stop_remaining_work_round_trips_through_snapshot(tmp_path: Path) 
 @pytest.mark.parametrize(
     ("descriptor", "relative_inbox", "suffix", "payload"),
     [
-        (CLAUDELOOP, Path("inbox"), ".cmd.json", {"type": "stop"}),
-        (CODEXLOOP, Path("inbox"), ".json", {"kind": "stop"}),
-        (QWENLOOP, Path("control/inbox"), ".json", {"type": "stop"}),
+        (ClaudeloopLocalDescriptors.CLAUDELOOP, Path("inbox"), ".cmd.json", {"type": "stop"}),
+        (ClaudeloopLocalDescriptors.CODEXLOOP, Path("inbox"), ".json", {"kind": "stop"}),
+        (ClaudeloopLocalDescriptors.QWENLOOP, Path("control/inbox"), ".json", {"type": "stop"}),
     ],
 )
 async def test_stop_writes_the_runner_control_contract(
@@ -1637,7 +1661,7 @@ async def test_stop_writes_the_runner_control_contract(
 
 async def test_stop_handles_corrupt_snapshot_gracefully(tmp_path: Path) -> None:
     """When snapshot exists but re-read fails, stop() still returns."""
-    from vibey.application.engine.dto import SnapshotRef
+    from vibey.application.engine.contracts.snapshot_ref import SnapshotRef
 
     run_dir = tmp_path / "test-run"
     run_dir.mkdir(parents=True)
@@ -1652,7 +1676,7 @@ async def test_stop_handles_corrupt_snapshot_gracefully(tmp_path: Path) -> None:
         async def snapshot(self, handle: RunHandle) -> SnapshotRef | None:
             return fake_ref
 
-    adapter = _CorruptSnapshotAdapter(descriptor=CLAUDELOOP)
+    adapter = _CorruptSnapshotAdapter(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP)
     handle = _make_handle(run_dir)
 
     summary_path = run_dir / "stop-summary.md"
@@ -1666,7 +1690,7 @@ async def test_stop_handles_corrupt_snapshot_gracefully(tmp_path: Path) -> None:
 
 async def test_tail_enriches_verdict_with_done_marker(tmp_path: Path) -> None:
     """VerdictRendered events get done_marker injected into payload when missing."""
-    adapter = LoopProcessAdapter(descriptor=CLAUDELOOP)
+    adapter = LoopProcessAdapter(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP)
     run_dir = tmp_path / "test-run"
     run_dir.mkdir(parents=True)
     handle = _make_handle(run_dir)
@@ -1695,7 +1719,7 @@ async def test_tail_does_not_enrich_failed_verdict_with_done_marker(tmp_path: Pa
     distinguished only by payload["success"] -- a failed run must never get
     a done_marker injected, or conformance/production code would read a
     failed run as having completed successfully."""
-    adapter = LoopProcessAdapter(descriptor=CLAUDELOOP)
+    adapter = LoopProcessAdapter(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP)
     run_dir = tmp_path / "test-run"
     run_dir.mkdir(parents=True)
     handle = _make_handle(run_dir)
@@ -1725,7 +1749,7 @@ async def test_tail_does_not_enrich_verdict_missing_success_key(tmp_path: Path) 
     positive confirmation of success to enrich from, and defaulting to True
     when the key is merely absent would incorrectly treat "we don't know"
     as "it succeeded"."""
-    adapter = LoopProcessAdapter(descriptor=CLAUDELOOP)
+    adapter = LoopProcessAdapter(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP)
     run_dir = tmp_path / "test-run"
     run_dir.mkdir(parents=True)
     handle = _make_handle(run_dir)
@@ -1750,7 +1774,7 @@ async def test_tail_does_not_enrich_verdict_missing_success_key(tmp_path: Path) 
 
 async def test_tail_preserves_existing_done_marker(tmp_path: Path) -> None:
     """If an event already has done_marker in payload, don't overwrite it."""
-    adapter = LoopProcessAdapter(descriptor=CLAUDELOOP)
+    adapter = LoopProcessAdapter(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP)
     run_dir = tmp_path / "test-run"
     run_dir.mkdir(parents=True)
     handle = _make_handle(run_dir)
@@ -1777,7 +1801,7 @@ async def test_tail_preserves_existing_done_marker(tmp_path: Path) -> None:
 async def test_run_exit_code_reads_the_live_process_registry(tmp_path: Path) -> None:
     from types import SimpleNamespace
 
-    adapter = LoopProcessAdapter(descriptor=CLAUDELOOP)
+    adapter = LoopProcessAdapter(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP)
     run_dir = tmp_path / "test-run"
     run_dir.mkdir(parents=True)
     handle = _make_handle(run_dir)
@@ -1785,13 +1809,13 @@ async def test_run_exit_code_reads_the_live_process_registry(tmp_path: Path) -> 
     # No registered process (never started, or stop() already released it).
     assert adapter.run_exit_code(handle) is None
 
-    _active_processes[handle.run_id] = SimpleNamespace(returncode=None)  # type: ignore[assignment]
+    LoopProcessAdapter._active_processes[handle.run_id] = SimpleNamespace(returncode=None)  # type: ignore[assignment]
     try:
         assert adapter.run_exit_code(handle) is None  # still running
-        _active_processes[handle.run_id] = SimpleNamespace(returncode=75)  # type: ignore[assignment]
+        LoopProcessAdapter._active_processes[handle.run_id] = SimpleNamespace(returncode=75)  # type: ignore[assignment]
         assert adapter.run_exit_code(handle) == 75
     finally:
-        _active_processes.pop(handle.run_id, None)
+        LoopProcessAdapter._active_processes.pop(handle.run_id, None)
 
 
 async def test_tail_normalizes_vendor_success_into_vibey_complete(tmp_path: Path) -> None:
@@ -1799,7 +1823,7 @@ async def test_tail_normalizes_vendor_success_into_vibey_complete(tmp_path: Path
     consumer reads {"complete": bool}. Caught live: a real claudeloop run
     finished its item, rendered success=true, and the implement handler
     still failed it as "did not report completion"."""
-    adapter = LoopProcessAdapter(descriptor=CLAUDELOOP)
+    adapter = LoopProcessAdapter(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP)
     run_dir = tmp_path / "test-run"
     run_dir.mkdir(parents=True)
     handle = _make_handle(run_dir)
@@ -1822,9 +1846,11 @@ async def test_tail_reads_sovereign_completed_and_failed_as_the_verdict(tmp_path
     or {"type": "failed"}: the event's name is the verdict. Caught live by
     the ULTRA proof run -- every sovereign BUILD session read as "did not
     report completion"."""
-    from vibey.infrastructure.engine.engines.descriptors import QWENLOOP
+    from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
+        ClaudeloopLocalDescriptors,
+    )
 
-    adapter = LoopProcessAdapter(descriptor=QWENLOOP)
+    adapter = LoopProcessAdapter(descriptor=ClaudeloopLocalDescriptors.QWENLOOP)
     run_dir = tmp_path / "test-run"
     run_dir.mkdir(parents=True)
     handle = _make_handle(run_dir)
@@ -1839,14 +1865,14 @@ async def test_tail_reads_sovereign_completed_and_failed_as_the_verdict(tmp_path
     events = [event async for event in adapter.tail(handle)]
 
     assert [e.payload.get("complete") for e in events] == [True, False, False]
-    assert events[0].payload["done_marker"] == QWENLOOP.done_marker
+    assert events[0].payload["done_marker"] == ClaudeloopLocalDescriptors.QWENLOOP.done_marker
     assert "done_marker" not in events[1].payload
     # An explicit completion key is never overwritten by the event's name.
     assert "done_marker" not in events[2].payload
 
 
 async def test_tail_never_overwrites_an_explicit_complete_key(tmp_path: Path) -> None:
-    adapter = LoopProcessAdapter(descriptor=CLAUDELOOP)
+    adapter = LoopProcessAdapter(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP)
     run_dir = tmp_path / "test-run"
     run_dir.mkdir(parents=True)
     handle = _make_handle(run_dir)
@@ -1868,7 +1894,7 @@ async def test_tail_never_overwrites_an_explicit_complete_key(tmp_path: Path) ->
 def test_isolate_python_env_strips_the_orchestrator_venv() -> None:
     """Engine sessions inheriting vibey's env pip-installed INTO vibey's
     own venv, twice, live -- shadowing modules for every later gate run."""
-    from vibey.infrastructure.engine.engines.loop_process_adapter import isolate_python_env
+    from vibey.infrastructure.engine.services.loop_process_adapter import LoopProcessAdapter
 
     env = {
         "VIRTUAL_ENV": "/repo/.venv",
@@ -1880,7 +1906,7 @@ def test_isolate_python_env_strips_the_orchestrator_venv() -> None:
         "ANTHROPIC_API_KEY": "sk-test",
     }
 
-    isolated = isolate_python_env(env, venv_prefixes=("/repo/.venv", None))
+    isolated = LoopProcessAdapter.isolate_python_env(env, venv_prefixes=("/repo/.venv", None))
 
     for stripped in ("VIRTUAL_ENV", "VIRTUAL_ENV_PROMPT", "PYTHONPATH", "PYTHONHOME"):
         assert stripped not in isolated
@@ -1893,17 +1919,19 @@ def test_isolate_python_env_strips_the_orchestrator_venv() -> None:
 
 
 def test_isolate_python_env_handles_missing_path_and_no_prefixes() -> None:
-    from vibey.infrastructure.engine.engines.loop_process_adapter import isolate_python_env
+    from vibey.infrastructure.engine.services.loop_process_adapter import LoopProcessAdapter
 
-    no_path = isolate_python_env({"VIRTUAL_ENV": "/v"}, venv_prefixes=("/v",))
+    no_path = LoopProcessAdapter.isolate_python_env({"VIRTUAL_ENV": "/v"}, venv_prefixes=("/v",))
     assert "PATH" not in no_path
 
-    no_prefixes = isolate_python_env({"PATH": "/v/bin:/usr/bin"}, venv_prefixes=(None,))
+    no_prefixes = LoopProcessAdapter.isolate_python_env(
+        {"PATH": "/v/bin:/usr/bin"}, venv_prefixes=(None,)
+    )
     assert no_prefixes["PATH"] == "/v/bin:/usr/bin"
 
     # A PATH entry that merely shares the prefix STRING is not under the
     # venv directory and must survive.
-    lookalike = isolate_python_env(
+    lookalike = LoopProcessAdapter.isolate_python_env(
         {"PATH": "/repo/.venv-tools/bin:/repo/.venv/bin"}, venv_prefixes=("/repo/.venv",)
     )
     assert lookalike["PATH"] == "/repo/.venv-tools/bin"
@@ -1912,12 +1940,13 @@ def test_isolate_python_env_handles_missing_path_and_no_prefixes() -> None:
 async def test_start_spawns_the_engine_with_an_isolated_env(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    import asyncio
+    import shutil
     from unittest.mock import AsyncMock
 
-    from vibey.application.engine.dto import RunSpec
-    from vibey.domain.engine.effort import Effort
-    from vibey.domain.engine.engine import IsolationLevel
-    from vibey.infrastructure.engine.engines import loop_process_adapter as module
+    from vibey.application.engine.contracts.run_spec import RunSpec
+    from vibey.domain.engine.models.effort import Effort
+    from vibey.domain.engine.models.isolation_level import IsolationLevel
 
     captured: dict[str, object] = {}
 
@@ -1929,11 +1958,11 @@ async def test_start_spawns_the_engine_with_an_isolated_env(
         process.returncode = None
         return process
 
-    monkeypatch.setattr(module.asyncio, "create_subprocess_exec", fake_exec)
-    monkeypatch.setattr(module.shutil, "which", lambda _: "/orchestrator/.venv/bin/claudeloop")
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", fake_exec)
+    monkeypatch.setattr(shutil, "which", lambda _: "/orchestrator/.venv/bin/claudeloop")
     monkeypatch.setenv("VIRTUAL_ENV", "/orchestrator/.venv")
 
-    adapter = LoopProcessAdapter(descriptor=CLAUDELOOP)
+    adapter = LoopProcessAdapter(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP)
     spec = RunSpec(
         run_id=uuid4(),
         worktree_path=tmp_path,
@@ -1942,7 +1971,7 @@ async def test_start_spawns_the_engine_with_an_isolated_env(
         isolation=IsolationLevel.WORKTREE,
     )
     handle = await adapter.start(spec)
-    _active_processes.pop(handle.run_id, None)
+    LoopProcessAdapter._active_processes.pop(handle.run_id, None)
 
     env = captured["env"]
     assert isinstance(env, dict)
@@ -1954,12 +1983,13 @@ async def test_start_spawns_the_engine_with_an_isolated_env(
 async def test_start_keeps_the_binary_name_when_it_is_not_on_path(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    import asyncio
+    import shutil
     from unittest.mock import AsyncMock
 
-    from vibey.application.engine.dto import RunSpec
-    from vibey.domain.engine.effort import Effort
-    from vibey.domain.engine.engine import IsolationLevel
-    from vibey.infrastructure.engine.engines import loop_process_adapter as module
+    from vibey.application.engine.contracts.run_spec import RunSpec
+    from vibey.domain.engine.models.effort import Effort
+    from vibey.domain.engine.models.isolation_level import IsolationLevel
 
     captured: dict[str, object] = {}
 
@@ -1971,10 +2001,10 @@ async def test_start_keeps_the_binary_name_when_it_is_not_on_path(
         process.returncode = None
         return process
 
-    monkeypatch.setattr(module.asyncio, "create_subprocess_exec", fake_exec)
-    monkeypatch.setattr(module.shutil, "which", lambda _: None)
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", fake_exec)
+    monkeypatch.setattr(shutil, "which", lambda _: None)
 
-    adapter = LoopProcessAdapter(descriptor=CLAUDELOOP)
+    adapter = LoopProcessAdapter(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP)
     handle = await adapter.start(
         RunSpec(
             run_id=uuid4(),
@@ -1984,9 +2014,9 @@ async def test_start_keeps_the_binary_name_when_it_is_not_on_path(
             isolation=IsolationLevel.WORKTREE,
         )
     )
-    _active_processes.pop(handle.run_id, None)
+    LoopProcessAdapter._active_processes.pop(handle.run_id, None)
 
-    assert captured["argv"][0] == CLAUDELOOP.binary
+    assert captured["argv"][0] == ClaudeloopLocalDescriptors.CLAUDELOOP.binary
 
 
 async def test_tail_reads_codexloop_flat_events_keyed_by_type(tmp_path: Path) -> None:
@@ -1995,7 +2025,7 @@ async def test_tail_reads_codexloop_flat_events_keyed_by_type(tmp_path: Path) ->
     top level with no payload envelope. Accepting only event_type/kind
     dropped every codexloop event as "event_missing_type", which made its
     whole LOOP_EVENT_MAP entry unreachable."""
-    adapter = LoopProcessAdapter(descriptor=CODEXLOOP)
+    adapter = LoopProcessAdapter(descriptor=ClaudeloopLocalDescriptors.CODEXLOOP)
     run_dir = tmp_path / "cx-run"
     run_dir.mkdir(parents=True)
     handle = _make_handle(run_dir)
@@ -2026,13 +2056,15 @@ async def test_start_layers_the_env_overlay_over_the_isolated_environment(
     """The overlay is how qwenloop learns the one local endpoint. It lands after the
     orchestrator's venv is stripped, so it cannot bring that venv back, and it wins over
     an inherited value of the same name."""
+    import asyncio
     from unittest.mock import AsyncMock
 
-    from vibey.application.engine.dto import RunSpec
-    from vibey.domain.engine.effort import Effort
-    from vibey.domain.engine.engine import IsolationLevel
-    from vibey.infrastructure.engine.engines import loop_process_adapter as module
-    from vibey.infrastructure.engine.engines.descriptors import QWENLOOP
+    from vibey.application.engine.contracts.run_spec import RunSpec
+    from vibey.domain.engine.models.effort import Effort
+    from vibey.domain.engine.models.isolation_level import IsolationLevel
+    from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
+        ClaudeloopLocalDescriptors,
+    )
 
     captured: dict[str, object] = {}
 
@@ -2043,12 +2075,12 @@ async def test_start_layers_the_env_overlay_over_the_isolated_environment(
         process.returncode = None
         return process
 
-    monkeypatch.setattr(module.asyncio, "create_subprocess_exec", fake_exec)
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", fake_exec)
     monkeypatch.setenv("VIRTUAL_ENV", "/orchestrator/.venv")
     monkeypatch.setenv("QWENLOOP_MODEL", "inherited")
 
     adapter = LoopProcessAdapter(
-        descriptor=QWENLOOP,
+        descriptor=ClaudeloopLocalDescriptors.QWENLOOP,
         env_overlay={"QWENLOOP_BASE_URL": "http://127.0.0.1:11434/v1", "QWENLOOP_MODEL": "q"},
     )
     handle = await adapter.start(
@@ -2060,7 +2092,7 @@ async def test_start_layers_the_env_overlay_over_the_isolated_environment(
             isolation=IsolationLevel.WORKTREE,
         )
     )
-    _active_processes.pop(handle.run_id, None)
+    LoopProcessAdapter._active_processes.pop(handle.run_id, None)
 
     env = captured["env"]
     assert isinstance(env, dict)
@@ -2091,7 +2123,9 @@ async def test_preflight_passes_the_descriptors_doctor_args_and_the_overlay(
 
     bin_dir, record = _recording_binary(tmp_path, "fakeloop")
     monkeypatch.setenv("PATH", f"{bin_dir}:{__import__('os').environ['PATH']}")
-    descriptor = replace(CLAUDELOOP, binary="fakeloop", doctor_args=("--profile", "local"))
+    descriptor = replace(
+        ClaudeloopLocalDescriptors.CLAUDELOOP, binary="fakeloop", doctor_args=("--profile", "local")
+    )
 
     result = await LoopProcessAdapter(
         descriptor=descriptor, env_overlay={"QWENLOOP_BASE_URL": "http://h:1/v1"}
@@ -2110,7 +2144,9 @@ async def test_preflight_without_an_overlay_adds_nothing_to_the_environment(
     monkeypatch.setenv("PATH", f"{bin_dir}:{__import__('os').environ['PATH']}")
     monkeypatch.delenv("QWENLOOP_BASE_URL", raising=False)
 
-    await LoopProcessAdapter(descriptor=replace(CLAUDELOOP, binary="plainloop")).preflight()
+    await LoopProcessAdapter(
+        descriptor=replace(ClaudeloopLocalDescriptors.CLAUDELOOP, binary="plainloop")
+    ).preflight()
 
     assert record.read_text().strip() == "doctor|unset"
 
@@ -2136,7 +2172,7 @@ async def test_preflight_uses_the_resolved_binary_and_isolated_environment(
     monkeypatch.setenv("ENGINE_BACKEND", "inherited")
 
     result = await LoopProcessAdapter(
-        descriptor=CLAUDELOOP.__class__(
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP.__class__(
             engine_id=EngineId.CLAUDELOOP,
             binary="isolatedloop",
             min_version="0.1.0",
@@ -2144,9 +2180,9 @@ async def test_preflight_uses_the_resolved_binary_and_isolated_environment(
             done_marker="TEST_DONE",
             auth_env=("TEST_KEY",),
             capabilities=frozenset(),
-            effort_projection=CLAUDELOOP.effort_projection,
+            effort_projection=ClaudeloopLocalDescriptors.CLAUDELOOP.effort_projection,
             session_verb="sessions",
-            isolation_flags=CLAUDELOOP.isolation_flags,
+            isolation_flags=ClaudeloopLocalDescriptors.CLAUDELOOP.isolation_flags,
             cost_per_mtok_in=1.0,
             cost_per_mtok_out=5.0,
             context_window=100_000,
@@ -2163,10 +2199,12 @@ async def test_preflight_uses_the_resolved_binary_and_isolated_environment(
 
 
 def test_claudeloop_local_classifies_through_claudeloops_own_vocabulary() -> None:
-    from vibey.domain.engine.capacity import AuthenticationFailed
-    from vibey.infrastructure.engine.engines.descriptors import CLAUDELOOP_LOCAL
+    from vibey.domain.engine.models.authentication_failed import AuthenticationFailed
+    from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
+        ClaudeloopLocalDescriptors,
+    )
 
-    adapter = LoopProcessAdapter(descriptor=CLAUDELOOP_LOCAL)
+    adapter = LoopProcessAdapter(descriptor=ClaudeloopLocalDescriptors.claudeloop_local())
 
     assert isinstance(adapter.classify({"capacity": "BackendMisconfigured"}), AuthenticationFailed)
     assert adapter.attribute(78, "") is FailureClass.ENGINE
@@ -2178,7 +2216,11 @@ def test_claudeloop_local_classifies_through_claudeloops_own_vocabulary() -> Non
 def _loop_descriptor(binary: str):  # type: ignore[no-untyped-def]
     from dataclasses import replace
 
-    return replace(CLAUDELOOP, binary=binary, auth_env=("ENGINE_TEST_REAP_MISSING_KEY",))
+    return replace(
+        ClaudeloopLocalDescriptors.CLAUDELOOP,
+        binary=binary,
+        auth_env=("ENGINE_TEST_REAP_MISSING_KEY",),
+    )
 
 
 async def test_a_timed_out_doctor_dies_with_its_whole_group(
@@ -2270,12 +2312,12 @@ _SYSTEM_PATH = "/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 async def _captured_start_kwargs(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> dict[str, object]:
+    import asyncio
     from unittest.mock import AsyncMock
 
-    from vibey.application.engine.dto import RunSpec
-    from vibey.domain.engine.effort import Effort
-    from vibey.domain.engine.engine import IsolationLevel
-    from vibey.infrastructure.engine.engines import loop_process_adapter as module
+    from vibey.application.engine.contracts.run_spec import RunSpec
+    from vibey.domain.engine.models.effort import Effort
+    from vibey.domain.engine.models.isolation_level import IsolationLevel
 
     captured: dict[str, object] = {}
 
@@ -2286,8 +2328,8 @@ async def _captured_start_kwargs(
         process.returncode = None
         return process
 
-    monkeypatch.setattr(module.asyncio, "create_subprocess_exec", fake_exec)
-    handle = await LoopProcessAdapter(descriptor=CLAUDELOOP).start(
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", fake_exec)
+    handle = await LoopProcessAdapter(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP).start(
         RunSpec(
             run_id=uuid4(),
             worktree_path=tmp_path,
@@ -2296,7 +2338,7 @@ async def _captured_start_kwargs(
             isolation=IsolationLevel.WORKTREE,
         )
     )
-    _active_processes.pop(handle.run_id, None)
+    LoopProcessAdapter._active_processes.pop(handle.run_id, None)
     return captured
 
 
@@ -2366,7 +2408,9 @@ def _worker_with_secrets(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.mark.parametrize(
     "descriptor",
-    __import__("vibey.infrastructure.engine.engines.descriptors", fromlist=["x"]).ALL_DESCRIPTORS,
+    __import__(
+        "vibey.infrastructure.engine.services.claudeloop_local_descriptors", fromlist=["x"]
+    ).ALL_DESCRIPTORS,
     ids=lambda d: d.engine_id.value,
 )
 async def test_every_spawn_of_every_engine_goes_through_the_one_builder(
@@ -2374,13 +2418,16 @@ async def test_every_spawn_of_every_engine_goes_through_the_one_builder(
 ) -> None:
     """The run, the `--version` probe, the `doctor` probe and the `--help` fetch each get
     exactly what the engine's environment policy builds -- never the worker's copy."""
+    import asyncio
+    import shutil
     import subprocess
     from unittest.mock import AsyncMock, patch
 
-    from vibey.application.engine.dto import RunSpec
-    from vibey.domain.engine.effort import Effort
-    from vibey.domain.engine.engine import EngineDescriptor, IsolationLevel
-    from vibey.infrastructure.engine.engines import loop_process_adapter as module
+    from vibey.application.engine.contracts.run_spec import RunSpec
+    from vibey.domain.engine.models.effort import Effort
+    from vibey.domain.engine.models.isolation_level import IsolationLevel
+    from vibey.domain.engine.services.engine_descriptor import EngineDescriptor
+    from vibey.infrastructure.engine.services.loop_process_adapter import LoopProcessAdapter
 
     assert isinstance(descriptor, EngineDescriptor)
     _worker_with_secrets(monkeypatch)
@@ -2395,9 +2442,9 @@ async def test_every_spawn_of_every_engine_goes_through_the_one_builder(
         return process
 
     fake_binary = str(tmp_path / f"{descriptor.binary}-{descriptor.engine_id.value}")
-    monkeypatch.setattr(module.asyncio, "create_subprocess_exec", fake_exec)
-    monkeypatch.setattr(module.shutil, "which", lambda _: fake_binary)
-    module._help_text_cache.pop(fake_binary, None)
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", fake_exec)
+    monkeypatch.setattr(shutil, "which", lambda _: fake_binary)
+    LoopProcessAdapter._help_text_cache.pop(fake_binary, None)
     adapter = LoopProcessAdapter(descriptor=descriptor, env_overlay={"QWENLOOP_MODEL": "q"})
 
     handle = await adapter.start(
@@ -2409,15 +2456,15 @@ async def test_every_spawn_of_every_engine_goes_through_the_one_builder(
             isolation=IsolationLevel.WORKTREE,
         )
     )
-    _active_processes.pop(handle.run_id, None)
-    files = _diagnostic_files.pop(handle.run_id)
+    LoopProcessAdapter._active_processes.pop(handle.run_id, None)
+    files = LoopProcessAdapter._diagnostic_files.pop(handle.run_id)
     for f in files:
         f.close()
     await adapter.preflight()
     completed = subprocess.CompletedProcess(args=[], returncode=0, stdout="usage", stderr="")
     with patch("subprocess.run", return_value=completed) as run:
         assert adapter.help_text == "usage"
-    module._help_text_cache.pop(fake_binary, None)
+    LoopProcessAdapter._help_text_cache.pop(fake_binary, None)
 
     expected = adapter.environment.environment(
         descriptor, overlay={"QWENLOOP_MODEL": "q"}, python_env=adapter.python_env
@@ -2443,9 +2490,9 @@ async def test_a_real_engine_process_never_sees_the_queue_dsn(
     import os
     from dataclasses import replace
 
-    from vibey.application.engine.dto import RunSpec
-    from vibey.domain.engine.effort import Effort
-    from vibey.domain.engine.engine import IsolationLevel
+    from vibey.application.engine.contracts.run_spec import RunSpec
+    from vibey.domain.engine.models.effort import Effort
+    from vibey.domain.engine.models.isolation_level import IsolationLevel
 
     record = tmp_path / "env.names"
     bin_dir = _make_fake_binary(
@@ -2457,7 +2504,9 @@ async def test_a_real_engine_process_never_sees_the_queue_dsn(
     _worker_with_secrets(monkeypatch)
     monkeypatch.setenv("ANTHROPIC_API_KEY", "the engine's own credential")
 
-    adapter = LoopProcessAdapter(descriptor=replace(CLAUDELOOP, binary="envprobeloop"))
+    adapter = LoopProcessAdapter(
+        descriptor=replace(ClaudeloopLocalDescriptors.CLAUDELOOP, binary="envprobeloop")
+    )
     worktree = tmp_path / "worktree"
     worktree.mkdir()
     handle = await adapter.start(
@@ -2469,9 +2518,9 @@ async def test_a_real_engine_process_never_sees_the_queue_dsn(
             isolation=IsolationLevel.WORKTREE,
         )
     )
-    process = _active_processes.pop(handle.run_id)
+    process = LoopProcessAdapter._active_processes.pop(handle.run_id)
     await asyncio.wait_for(process.wait(), timeout=10.0)
-    for f in _diagnostic_files.pop(handle.run_id):
+    for f in LoopProcessAdapter._diagnostic_files.pop(handle.run_id):
         f.close()
 
     names = set(record.read_text().split())
@@ -2497,7 +2546,10 @@ def test_a_descriptor_that_passes_through_a_forbidden_name_is_refused_when_built
 ) -> None:
     from dataclasses import replace
 
-    descriptor = replace(CLAUDELOOP, env_passthrough=(*CLAUDELOOP.env_passthrough, entry))
+    descriptor = replace(
+        ClaudeloopLocalDescriptors.CLAUDELOOP,
+        env_passthrough=(*ClaudeloopLocalDescriptors.CLAUDELOOP.env_passthrough, entry),
+    )
 
     with pytest.raises(ValueError, match="can never be passed"):
         LoopProcessAdapter(descriptor=descriptor)
@@ -2505,20 +2557,27 @@ def test_a_descriptor_that_passes_through_a_forbidden_name_is_refused_when_built
 
 def test_an_overlay_carrying_a_forbidden_name_is_refused_when_built() -> None:
     with pytest.raises(ValueError, match="VIBEY_OLLAMA_URL can never be passed"):
-        LoopProcessAdapter(descriptor=CLAUDELOOP, env_overlay={"VIBEY_OLLAMA_URL": "x"})
+        LoopProcessAdapter(
+            descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, env_overlay={"VIBEY_OLLAMA_URL": "x"}
+        )
 
 
 def test_applying_a_project_policy_rechecks_the_descriptor() -> None:
     from dataclasses import replace
 
-    from vibey.infrastructure.engine.engines.engine_environment import EngineEnvironmentPolicy
+    from vibey.infrastructure.engine.services.engine_environment_policy import (
+        EngineEnvironmentPolicy,
+    )
 
-    adapter = LoopProcessAdapter(descriptor=CLAUDELOOP)
+    adapter = LoopProcessAdapter(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP)
     applied = EngineEnvironmentPolicy(allow=("JAVA_HOME",)).applied_to(adapter)
     assert isinstance(applied, LoopProcessAdapter)
-    assert applied.environment.allow_list(CLAUDELOOP).admits("JAVA_HOME")
+    assert applied.environment.allow_list(ClaudeloopLocalDescriptors.CLAUDELOOP).admits("JAVA_HOME")
     with pytest.raises(ValueError, match="can never be passed"):
-        replace(applied, descriptor=replace(CLAUDELOOP, env_passthrough=("VIBEY_*",)))
+        replace(
+            applied,
+            descriptor=replace(ClaudeloopLocalDescriptors.CLAUDELOOP, env_passthrough=("VIBEY_*",)),
+        )
 
 
 async def test_shutdown_ends_a_session_from_another_event_loop_without_crashing(
@@ -2552,12 +2611,12 @@ async def test_shutdown_ends_a_session_from_another_event_loop_without_crashing(
     thread.join()
     process = started["process"]
     run_id = uuid4()
-    _active_processes[run_id] = process  # type: ignore[assignment]
+    LoopProcessAdapter._active_processes[run_id] = process  # type: ignore[assignment]
 
     ended = await LoopProcessAdapter.end_active_sessions()
 
     assert ended == 1
-    assert run_id not in _active_processes
+    assert run_id not in LoopProcessAdapter._active_processes
     # Its loop is closed, so nothing reaps it (on Linux the child watcher went with the
     # loop): it may linger as a zombie, which `kill(pid, 0)` still finds. This test process
     # is its parent, so reap it here; being reapable at all proves the group was killed.
@@ -2581,13 +2640,13 @@ async def test_shutdown_skips_an_entry_with_no_process_and_reports_it() -> None:
     from structlog.testing import capture_logs
 
     run_id = uuid4()
-    _active_processes[run_id] = SimpleNamespace(returncode=None)  # type: ignore[assignment]
+    LoopProcessAdapter._active_processes[run_id] = SimpleNamespace(returncode=None)  # type: ignore[assignment]
 
     with capture_logs() as logs:
         ended = await LoopProcessAdapter.end_active_sessions()
 
     assert ended == 0
-    assert run_id not in _active_processes
+    assert run_id not in LoopProcessAdapter._active_processes
     assert [log["event"] for log in logs] == ["engine_session_unreapable"]
 
 
@@ -2596,11 +2655,11 @@ async def test_a_reap_that_fails_is_reported_and_the_others_still_end(
 ) -> None:
     from structlog.testing import capture_logs
 
-    from vibey.infrastructure.engine.process import ProcessReaper
+    from vibey.infrastructure.engine.services.process_reaper import ProcessReaper
 
-    adapter = LoopProcessAdapter(descriptor=CLAUDELOOP)
+    adapter = LoopProcessAdapter(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP)
     process, _child = await _session(adapter, tmp_path, "wait")
-    _active_processes[uuid4()] = process
+    LoopProcessAdapter._active_processes[uuid4()] = process
 
     async def refuse(self, process):  # type: ignore[no-untyped-def]
         raise OSError("the reap refused")
@@ -2625,9 +2684,9 @@ async def test_a_reap_that_fails_is_reported_and_the_others_still_end(
 
 
 def _fake_spawn(monkeypatch: pytest.MonkeyPatch) -> None:
+    import asyncio
+    import shutil
     from unittest.mock import AsyncMock
-
-    from vibey.infrastructure.engine.engines import loop_process_adapter as module
 
     async def fake_exec(*argv, **kwargs):  # type: ignore[no-untyped-def]
         process = AsyncMock()
@@ -2635,8 +2694,8 @@ def _fake_spawn(monkeypatch: pytest.MonkeyPatch) -> None:
         process.returncode = None
         return process
 
-    monkeypatch.setattr(module.asyncio, "create_subprocess_exec", fake_exec)
-    monkeypatch.setattr(module.shutil, "which", lambda _: "/bin/claudeloop")
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", fake_exec)
+    monkeypatch.setattr(shutil, "which", lambda _: "/bin/claudeloop")
 
 
 class _RecordingSessionLog:
@@ -2650,15 +2709,17 @@ class _RecordingSessionLog:
 async def test_start_tells_the_session_log_where_the_run_writes_its_events(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from vibey.application.engine.dto import RunSpec
-    from vibey.domain.engine.effort import Effort
-    from vibey.domain.engine.engine import IsolationLevel
+    from vibey.application.engine.contracts.run_spec import RunSpec
+    from vibey.domain.engine.models.effort import Effort
+    from vibey.domain.engine.models.isolation_level import IsolationLevel
 
     _fake_spawn(monkeypatch)
     sessions = _RecordingSessionLog()
     worktree = tmp_path / "ws"
     worktree.mkdir()
-    adapter = LoopProcessAdapter(descriptor=CLAUDELOOP, session_log=sessions)
+    adapter = LoopProcessAdapter(
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, session_log=sessions
+    )
     spec = RunSpec(
         run_id=uuid4(),
         worktree_path=worktree,
@@ -2668,14 +2729,14 @@ async def test_start_tells_the_session_log_where_the_run_writes_its_events(
     )
 
     handle = await adapter.start(spec)
-    _active_processes.pop(handle.run_id, None)
+    LoopProcessAdapter._active_processes.pop(handle.run_id, None)
 
     assert sessions.calls == [
         {
             "engine": "claudeloop",
             "run_id": str(spec.run_id),
             "events_path": worktree
-            / CLAUDELOOP.state_dir
+            / ClaudeloopLocalDescriptors.CLAUDELOOP.state_dir
             / "runs"
             / str(spec.run_id)
             / "events.jsonl",
@@ -2689,10 +2750,10 @@ async def test_the_default_session_log_writes_to_the_wire_log_only_when_it_is_on
 ) -> None:
     import json
 
-    from vibey.application.engine.dto import RunSpec
-    from vibey.domain.engine.effort import Effort
-    from vibey.domain.engine.engine import IsolationLevel
-    from vibey.infrastructure.engine.engines.wire_log import WIRE_LOG_ENV
+    from vibey.application.engine.contracts.run_spec import RunSpec
+    from vibey.domain.engine.models.effort import Effort
+    from vibey.domain.engine.models.isolation_level import IsolationLevel
+    from vibey.infrastructure.engine.services.wire_log import WireLog
 
     _fake_spawn(monkeypatch)
     wire = tmp_path / "wire.jsonl"
@@ -2708,14 +2769,18 @@ async def test_the_default_session_log_writes_to_the_wire_log_only_when_it_is_on
             isolation=IsolationLevel.WORKTREE,
         )
 
-    monkeypatch.delenv(WIRE_LOG_ENV, raising=False)
-    off = await LoopProcessAdapter(descriptor=CLAUDELOOP).start(spec_for("off"))
+    monkeypatch.delenv(WireLog.WIRE_LOG_ENV, raising=False)
+    off = await LoopProcessAdapter(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP).start(
+        spec_for("off")
+    )
     assert not wire.exists()
 
-    monkeypatch.setenv(WIRE_LOG_ENV, str(wire))
-    on = await LoopProcessAdapter(descriptor=CLAUDELOOP).start(spec_for("on"))
+    monkeypatch.setenv(WireLog.WIRE_LOG_ENV, str(wire))
+    on = await LoopProcessAdapter(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP).start(
+        spec_for("on")
+    )
     for handle in (off, on):
-        _active_processes.pop(handle.run_id, None)
+        LoopProcessAdapter._active_processes.pop(handle.run_id, None)
 
     (line,) = wire.read_text().splitlines()
     record = json.loads(line)
@@ -2739,9 +2804,9 @@ _SEARCH_WORKER = {
 
 
 def _capturing_spawn(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, object]]:
+    import asyncio
+    import shutil
     from unittest.mock import AsyncMock
-
-    from vibey.infrastructure.engine.engines import loop_process_adapter as module
 
     spawns: list[dict[str, object]] = []
 
@@ -2753,17 +2818,17 @@ def _capturing_spawn(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, object]]
         process.communicate.return_value = (b"claudeloop 9.9.9", b"")
         return process
 
-    monkeypatch.setattr(module.asyncio, "create_subprocess_exec", fake_exec)
-    monkeypatch.setattr(module.shutil, "which", lambda _: "/bin/claudeloop")
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", fake_exec)
+    monkeypatch.setattr(shutil, "which", lambda _: "/bin/claudeloop")
     for name, value in _SEARCH_WORKER.items():
         monkeypatch.setenv(name, value)
     return spawns
 
 
 def _web_spec(tmp_path: Path, web: object):  # type: ignore[no-untyped-def]
-    from vibey.application.engine.dto import RunSpec
-    from vibey.domain.engine.effort import Effort
-    from vibey.domain.engine.engine import IsolationLevel
+    from vibey.application.engine.contracts.run_spec import RunSpec
+    from vibey.domain.engine.models.effort import Effort
+    from vibey.domain.engine.models.isolation_level import IsolationLevel
 
     return RunSpec(
         run_id=uuid4(),
@@ -2784,13 +2849,20 @@ def _no_search_backend(env: dict[str, str]) -> None:
     assert not [value for value in env.values() if value.startswith("fake-brave")]
 
 
-@pytest.mark.parametrize("descriptor", [CLAUDELOOP, QWENLOOP], ids=lambda d: d.binary)
+@pytest.mark.parametrize(
+    "descriptor",
+    [ClaudeloopLocalDescriptors.CLAUDELOOP, ClaudeloopLocalDescriptors.QWENLOOP],
+    ids=lambda d: d.binary,
+)
 async def test_a_run_with_its_own_grant_gets_the_hub_and_its_token_file_and_nothing_else(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, descriptor: EngineDescriptor
 ) -> None:
-    from vibey.application.engine.dto import RunWebAccess, SessionGrant
-    from vibey.domain.engine.session_principal import SessionPrincipal
-    from vibey.infrastructure.engine.engines.engine_environment import EngineEnvironmentPolicy
+    from vibey.application.engine.contracts.run_web_access import RunWebAccess
+    from vibey.application.engine.contracts.session_grant import SessionGrant
+    from vibey.domain.engine.services.session_principal import SessionPrincipal
+    from vibey.infrastructure.engine.services.engine_environment_policy import (
+        EngineEnvironmentPolicy,
+    )
 
     spawns = _capturing_spawn(monkeypatch)
     run = uuid4()
@@ -2807,7 +2879,7 @@ async def test_a_run_with_its_own_grant_gets_the_hub_and_its_token_file_and_noth
     spec = _web_spec(tmp_path, web)
 
     handle = await adapter.start(spec)
-    _active_processes.pop(handle.run_id, None)
+    LoopProcessAdapter._active_processes.pop(handle.run_id, None)
 
     env = spawns[-1]["env"]
     assert isinstance(env, dict)
@@ -2830,14 +2902,14 @@ async def test_a_run_with_its_own_grant_gets_the_hub_and_its_token_file_and_noth
 async def test_a_run_with_no_hub_is_marked_none_and_its_plan_says_why(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from vibey.application.engine.dto import RunWebAccess
-    from vibey.domain.engine.session_web_state import NO_HUB
+    from vibey.application.engine.contracts.run_web_access import RunWebAccess
+    from vibey.domain.engine.models.session_web_state import SessionWebState
 
     spawns = _capturing_spawn(monkeypatch)
-    spec = _web_spec(tmp_path, RunWebAccess("none", reason=NO_HUB))
+    spec = _web_spec(tmp_path, RunWebAccess("none", reason=SessionWebState.NO_HUB))
 
-    handle = await LoopProcessAdapter(descriptor=QWENLOOP).start(spec)
-    _active_processes.pop(handle.run_id, None)
+    handle = await LoopProcessAdapter(descriptor=ClaudeloopLocalDescriptors.QWENLOOP).start(spec)
+    LoopProcessAdapter._active_processes.pop(handle.run_id, None)
 
     env = spawns[-1]["env"]
     assert isinstance(env, dict)
@@ -2855,8 +2927,8 @@ async def test_a_run_that_says_nothing_is_marked_none_and_its_plan_is_unchanged(
     spawns = _capturing_spawn(monkeypatch)
     spec = _web_spec(tmp_path, None)
 
-    handle = await LoopProcessAdapter(descriptor=CODEXLOOP).start(spec)
-    _active_processes.pop(handle.run_id, None)
+    handle = await LoopProcessAdapter(descriptor=ClaudeloopLocalDescriptors.CODEXLOOP).start(spec)
+    LoopProcessAdapter._active_processes.pop(handle.run_id, None)
 
     env = spawns[-1]["env"]
     assert isinstance(env, dict)
@@ -2884,12 +2956,13 @@ class _RecordingLauncher:
 async def test_a_launcher_runs_the_session_in_a_container_and_removes_it_on_stop(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    import asyncio
+    import shutil
     from unittest.mock import AsyncMock
 
-    from vibey.application.engine.dto import RunSpec
-    from vibey.domain.engine.effort import Effort
-    from vibey.domain.engine.engine import IsolationLevel
-    from vibey.infrastructure.engine.engines import loop_process_adapter as module
+    from vibey.application.engine.contracts.run_spec import RunSpec
+    from vibey.domain.engine.models.effort import Effort
+    from vibey.domain.engine.models.isolation_level import IsolationLevel
 
     captured: dict[str, object] = {}
 
@@ -2900,10 +2973,12 @@ async def test_a_launcher_runs_the_session_in_a_container_and_removes_it_on_stop
         process.returncode = None
         return process
 
-    monkeypatch.setattr(module.asyncio, "create_subprocess_exec", fake_exec)
-    monkeypatch.setattr(module.shutil, "which", lambda name: f"/bin/{name}")
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", fake_exec)
+    monkeypatch.setattr(shutil, "which", lambda name: f"/bin/{name}")
     launcher = _RecordingLauncher()
-    adapter = LoopProcessAdapter(descriptor=CLAUDELOOP, launcher=launcher)
+    adapter = LoopProcessAdapter(
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, launcher=launcher
+    )
     spec = RunSpec(
         run_id=uuid4(),
         worktree_path=tmp_path,
@@ -2926,19 +3001,23 @@ async def test_a_launcher_runs_the_session_in_a_container_and_removes_it_on_stop
 async def test_a_spawn_that_fails_after_the_launcher_wrapped_removes_what_it_started(
     monkeypatch, tmp_path
 ) -> None:  # type: ignore[no-untyped-def]
-    from vibey.application.engine.dto import RunSpec
-    from vibey.domain.engine.effort import Effort
-    from vibey.domain.engine.engine import IsolationLevel
-    from vibey.infrastructure.engine.engines import loop_process_adapter as module
-    from vibey.infrastructure.engine.engines.loop_process_adapter import ProcessError
+    import asyncio
+    import shutil
+
+    from vibey.application.engine.contracts.run_spec import RunSpec
+    from vibey.domain.engine.models.effort import Effort
+    from vibey.domain.engine.models.isolation_level import IsolationLevel
+    from vibey.infrastructure.engine.models.process_error import ProcessError
 
     async def refuses(*argv, **kwargs):  # type: ignore[no-untyped-def]
         raise OSError("no such file")
 
-    monkeypatch.setattr(module.asyncio, "create_subprocess_exec", refuses)
-    monkeypatch.setattr(module.shutil, "which", lambda name: f"/bin/{name}")
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", refuses)
+    monkeypatch.setattr(shutil, "which", lambda name: f"/bin/{name}")
     launcher = _RecordingLauncher()
-    adapter = LoopProcessAdapter(descriptor=CLAUDELOOP, launcher=launcher)
+    adapter = LoopProcessAdapter(
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, launcher=launcher
+    )
     spec = RunSpec(
         run_id=uuid4(),
         worktree_path=tmp_path,
@@ -2954,11 +3033,13 @@ async def test_a_spawn_that_fails_after_the_launcher_wrapped_removes_what_it_sta
 async def test_a_launcher_that_cannot_kill_does_not_hide_the_spawn_failure(
     monkeypatch, tmp_path
 ) -> None:  # type: ignore[no-untyped-def]
-    from vibey.application.engine.dto import RunSpec
-    from vibey.domain.engine.effort import Effort
-    from vibey.domain.engine.engine import IsolationLevel
-    from vibey.infrastructure.engine.engines import loop_process_adapter as module
-    from vibey.infrastructure.engine.engines.loop_process_adapter import ProcessError
+    import asyncio
+    import shutil
+
+    from vibey.application.engine.contracts.run_spec import RunSpec
+    from vibey.domain.engine.models.effort import Effort
+    from vibey.domain.engine.models.isolation_level import IsolationLevel
+    from vibey.infrastructure.engine.models.process_error import ProcessError
 
     async def refuses(*argv, **kwargs):  # type: ignore[no-untyped-def]
         raise OSError("no such file")
@@ -2967,9 +3048,11 @@ async def test_a_launcher_that_cannot_kill_does_not_hide_the_spawn_failure(
         async def kill(self, run_id: str) -> None:
             raise RuntimeError("daemon down")
 
-    monkeypatch.setattr(module.asyncio, "create_subprocess_exec", refuses)
-    monkeypatch.setattr(module.shutil, "which", lambda name: f"/bin/{name}")
-    adapter = LoopProcessAdapter(descriptor=CLAUDELOOP, launcher=Broken())
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", refuses)
+    monkeypatch.setattr(shutil, "which", lambda name: f"/bin/{name}")
+    adapter = LoopProcessAdapter(
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, launcher=Broken()
+    )
     spec = RunSpec(
         run_id=uuid4(),
         worktree_path=tmp_path,
@@ -2983,6 +3066,6 @@ async def test_a_launcher_that_cannot_kill_does_not_hide_the_spawn_failure(
 
 def test_the_waits_for_a_runs_files_default_to_their_documented_budgets() -> None:
     """Shortening them for a test must not have moved what production waits."""
-    adapter = LoopProcessAdapter(descriptor=CLAUDELOOP)
+    adapter = LoopProcessAdapter(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP)
     assert adapter.events_wait_seconds == 10.0
     assert adapter.stop_summary_wait_seconds == 30.0

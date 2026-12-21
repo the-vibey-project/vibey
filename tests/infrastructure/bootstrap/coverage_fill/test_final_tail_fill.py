@@ -14,32 +14,36 @@ from unittest.mock import MagicMock
 
 import pytest
 
-import vibey.infrastructure.bootstrap.alerts as alerts
-from vibey.infrastructure.bootstrap import config_refresh as config_refresh_mod
-from vibey.infrastructure.bootstrap import governance as governance_mod
-from vibey.infrastructure.bootstrap import health as health_mod
-from vibey.infrastructure.bootstrap import phases as phases_mod
-from vibey.infrastructure.bootstrap import scheduler as scheduler_mod
-from vibey.infrastructure.bootstrap import softfail as softfail_mod
-from vibey.infrastructure.bootstrap import subscription as subscription_mod
-from vibey.infrastructure.bootstrap.counters import _reset_counters, counter_snapshot
-from vibey.infrastructure.bootstrap.servicebus import dlq_alarm as dlq_alarm_mod
-from vibey.infrastructure.bootstrap.servicebus import dlq_digest as dlq_digest_mod
+import vibey.infrastructure.bootstrap.services.config_refresh as config_refresh_mod
+from vibey.infrastructure.bootstrap.models.alert_severity import AlertSeverity
+from vibey.infrastructure.bootstrap.services._strict_logger import _StrictLogger
+from vibey.infrastructure.bootstrap.services.budget_guard import BudgetGuard
+from vibey.infrastructure.bootstrap.services.config_refresh import ConfigRefresh
+from vibey.infrastructure.bootstrap.services.counters import Counters
+from vibey.infrastructure.bootstrap.services.dispatcher import Dispatcher
+from vibey.infrastructure.bootstrap.services.dlq_alarm import DlqAlarm
+from vibey.infrastructure.bootstrap.services.dlq_digest import DlqDigest
+from vibey.infrastructure.bootstrap.services.governance import Governance
+from vibey.infrastructure.bootstrap.services.health import Health
+from vibey.infrastructure.bootstrap.services.phase_result import PhaseResult
+from vibey.infrastructure.bootstrap.services.scheduler import Scheduler
+from vibey.infrastructure.bootstrap.services.soft_fail_result import SoftFailResult
+from vibey.infrastructure.bootstrap.services.subscription import Subscription
 
 
 @pytest.fixture(autouse=True)
 def reset():
-    _reset_counters()
-    alerts.reset_state()
-    alerts.register_dispatcher(lambda *a: None, recipients=["ops@example.com"])
+    Counters._reset_counters()
+    Dispatcher.reset_state()
+    Dispatcher.register_dispatcher(lambda *a: None, recipients=["ops@example.com"])
     yield
-    alerts.reset_state()
+    Dispatcher.reset_state()
 
 
 @pytest.fixture
 def broken_alerting(monkeypatch):
     monkeypatch.setattr(
-        alerts, "alert_dev_team", MagicMock(side_effect=RuntimeError("alerting is down"))
+        Dispatcher, "alert_dev_team", MagicMock(side_effect=RuntimeError("alerting is down"))
     )
 
 
@@ -47,53 +51,55 @@ def broken_alerting(monkeypatch):
 
 
 def test_a_soft_fail_still_records_when_alerting_is_broken(broken_alerting):
-    with softfail_mod.soft_fail(operation="ai.summary", counter_name="ai.summary.failed") as ctx:
+    with SoftFailResult.soft_fail(operation="ai.summary", counter_name="ai.summary.failed") as ctx:
         raise ValueError("model returned nothing")
     assert ctx["degraded"] is True
     assert ctx["reason"] == "ValueError"
-    assert counter_snapshot()["ai.summary.failed"] == 1
+    assert Counters.counter_snapshot()["ai.summary.failed"] == 1
 
 
 def test_a_phase_failure_is_recorded_even_when_alerting_is_broken(broken_alerting):
     def boom():
         raise RuntimeError("config store unreachable")
 
-    result = phases_mod.run_phase("load-config", boom, namespace="svc")
+    result = PhaseResult.run_phase("load-config", boom, namespace="svc")
     assert result.ok is False
-    assert counter_snapshot()["svc.load-config.failed"] == 1
+    assert Counters.counter_snapshot()["svc.load-config.failed"] == 1
 
 
 def test_a_subscription_alert_that_fails_does_not_propagate(broken_alerting):
     assert (
-        subscription_mod._fire_critical_alert("sub.renew", RuntimeError("gone"), "resource gone")
+        Subscription._fire_critical_alert("sub.renew", RuntimeError("gone"), "resource gone")
         is None
     )
 
 
 def test_a_watchdog_alert_that_fails_still_stamps_the_last_alert_time(monkeypatch, broken_alerting):
-    import vibey.infrastructure.bootstrap.heartbeat as hb
+    from vibey.infrastructure.bootstrap.services.heartbeat import Heartbeat
 
-    monkeypatch.setattr(hb, "_last_iteration_age_seconds", lambda: 9999.0)
-    hb._last_watchdog_alert_at = 0.0
+    monkeypatch.setattr(Heartbeat, "_last_iteration_age_seconds", lambda: 9999.0)
+    Heartbeat._last_watchdog_alert_at = 0.0
     stop = threading.Event()
-    thread = hb.start_consumer_watchdog(stop, interval_seconds=0.05, silence_threshold_seconds=1.0)
+    thread = Heartbeat.start_consumer_watchdog(
+        stop, interval_seconds=0.05, silence_threshold_seconds=1.0
+    )
     deadline = __import__("time").monotonic() + 3.0
-    while hb._last_watchdog_alert_at == 0.0 and __import__("time").monotonic() < deadline:
+    while Heartbeat._last_watchdog_alert_at == 0.0 and __import__("time").monotonic() < deadline:
         __import__("time").sleep(0.02)
     stop.set()
     thread.join(timeout=2.0)
-    assert hb._last_watchdog_alert_at != 0.0
-    hb._last_watchdog_alert_at = 0.0
+    assert Heartbeat._last_watchdog_alert_at != 0.0
+    Heartbeat._last_watchdog_alert_at = 0.0
 
 
 def test_an_http_crash_is_re_raised_even_when_alerting_is_broken(broken_alerting):
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
 
-    from vibey.infrastructure.bootstrap.fastapi_middleware import install_middleware
+    from vibey.infrastructure.bootstrap.services.fastapi_middleware import FastapiMiddleware
 
     app = FastAPI()
-    install_middleware(app)
+    FastapiMiddleware.install_middleware(app)
 
     @app.get("/boom")
     def boom():
@@ -111,7 +117,7 @@ def test_an_http_crash_is_re_raised_even_when_alerting_is_broken(broken_alerting
 
 
 def test_a_scheduler_alert_that_fails_still_yields_the_default_trigger(broken_alerting):
-    trigger = scheduler_mod.parse_cron_trigger("not a cron expression")
+    trigger = Scheduler.parse_cron_trigger("not a cron expression")
     assert trigger is not None
 
 
@@ -121,7 +127,7 @@ def test_a_scheduler_alert_that_fails_still_yields_the_default_trigger(broken_al
 def test_the_default_trigger_is_a_cron_trigger():
     from apscheduler.triggers.cron import CronTrigger
 
-    assert isinstance(scheduler_mod._default_trigger(), CronTrigger)
+    assert isinstance(Scheduler._default_trigger(), CronTrigger)
 
 
 def test_without_apscheduler_parsing_a_cron_expression_is_an_import_error(monkeypatch):
@@ -139,7 +145,7 @@ def test_without_apscheduler_parsing_a_cron_expression_is_an_import_error(monkey
     # that can actually succeed. It read "scheduler.* extra" when the guard named the
     # retired `vibey-bootstrap[scheduler]`; the extra is gone, the distribution is not.
     with pytest.raises(ImportError, match=r"scheduler dependencies.*vibey\[bootstrap-all\]"):
-        scheduler_mod.parse_cron_trigger("0 * * * *")
+        Scheduler.parse_cron_trigger("0 * * * *")
 
 
 # ═══════════════════════════════════════════════════════ config refresh
@@ -158,35 +164,35 @@ def test_a_build_without_the_bootstrap_package_logs_and_moves_on(monkeypatch, ca
     monkeypatch.setenv("USE_MOCK_BOOTSTRAP", "0")
     monkeypatch.setattr(py_builtins, "__import__", refuse)
     with caplog.at_level(logging.DEBUG, logger=config_refresh_mod.__name__):
-        config_refresh_mod.refresh_log_flags()
+        ConfigRefresh.refresh_log_flags()
     assert "no bootstrap importable" in caplog.text
 
 
 def test_a_remote_read_failure_is_counted_even_when_alerting_is_broken(
     monkeypatch, broken_alerting
 ):
-    from vibey.bootstrap.bootstrap import package_facade as vibey_bootstrap
+    from vibey.bootstrap.bootstrap.services.package_facade import PackageFacade
 
     monkeypatch.setenv("USE_MOCK_BOOTSTRAP", "0")
     monkeypatch.setattr(
-        vibey_bootstrap,
+        PackageFacade,
         "refresh_setting",
         MagicMock(side_effect=RuntimeError("App Config unreachable")),
     )
-    config_refresh_mod.refresh_log_flags()
-    assert counter_snapshot()["log_flag_refresh.remote_read_failed"] == 1
+    ConfigRefresh.refresh_log_flags()
+    assert Counters.counter_snapshot()["log_flag_refresh.remote_read_failed"] == 1
 
 
 def test_a_refresh_that_crashes_outright_is_counted_not_raised(monkeypatch, caplog):
     monkeypatch.setenv("USE_MOCK_BOOTSTRAP", "0")
     monkeypatch.setattr(
-        config_refresh_mod,
+        _StrictLogger,
         "effective_log_level",
         MagicMock(side_effect=RuntimeError("level resolver is broken")),
     )
     with caplog.at_level(logging.ERROR, logger=config_refresh_mod.__name__):
-        config_refresh_mod.refresh_log_flags()
-    assert counter_snapshot()["log_flag_refresh.crashed"] == 1
+        ConfigRefresh.refresh_log_flags()
+    assert Counters.counter_snapshot()["log_flag_refresh.crashed"] == 1
     assert "crashed" in caplog.text
 
 
@@ -194,15 +200,13 @@ def test_a_refresh_that_crashes_outright_is_counted_not_raised(monkeypatch, capl
 
 
 def test_a_gone_resource_with_no_recreate_handler_gives_up_loudly(caplog):
-    from vibey.infrastructure.bootstrap.subscription import (
-        RenewableResource,
-        SubscriptionGone,
-        renewal_loop,
-    )
+    from vibey.infrastructure.bootstrap.models.renewable_resource import RenewableResource
+    from vibey.infrastructure.bootstrap.models.subscription_gone import SubscriptionGone
+    from vibey.infrastructure.bootstrap.services.subscription import Subscription
 
     stop = threading.Event()
     with caplog.at_level(logging.ERROR):
-        renewal_loop(
+        Subscription.renewal_loop(
             RenewableResource(id="s1", handle=object(), expires_at=None),
             stop_event=stop,
             renew_fn=MagicMock(side_effect=SubscriptionGone("404")),
@@ -214,15 +218,13 @@ def test_a_gone_resource_with_no_recreate_handler_gives_up_loudly(caplog):
 
 
 def test_a_recreate_handler_that_also_fails_ends_the_loop(caplog):
-    from vibey.infrastructure.bootstrap.subscription import (
-        RenewableResource,
-        SubscriptionGone,
-        renewal_loop,
-    )
+    from vibey.infrastructure.bootstrap.models.renewable_resource import RenewableResource
+    from vibey.infrastructure.bootstrap.models.subscription_gone import SubscriptionGone
+    from vibey.infrastructure.bootstrap.services.subscription import Subscription
 
     stop = threading.Event()
     with caplog.at_level(logging.ERROR):
-        renewal_loop(
+        Subscription.renewal_loop(
             RenewableResource(id="s1", handle=object(), expires_at=None),
             stop_event=stop,
             renew_fn=MagicMock(side_effect=SubscriptionGone("404")),
@@ -239,43 +241,40 @@ def test_a_recreate_handler_that_also_fails_ends_the_loop(caplog):
 def test_the_dlq_alarm_reset_is_test_only(monkeypatch):
     monkeypatch.delenv("AZURE_BOOTSTRAP_ALLOW_RESET", raising=False)
     with pytest.raises(RuntimeError, match="test-only"):
-        dlq_alarm_mod.reset_state()
+        DlqAlarm.reset_state()
 
 
 def test_a_dlq_peek_that_fails_reports_zeros(caplog):
     repo = MagicMock()
     repo.peek_dead_letter_messages.side_effect = RuntimeError("namespace unreachable")
     with caplog.at_level(logging.ERROR):
-        assert dlq_alarm_mod.check_dlq_growth_rate(repo) == {"current": 0, "delta": 0, "alerted": 0}
+        assert DlqAlarm.check_dlq_growth_rate(repo) == {"current": 0, "delta": 0, "alerted": 0}
     assert "peek failed" in caplog.text
 
 
 def test_dlq_growth_is_reported_even_when_alerting_is_broken(broken_alerting):
-    dlq_alarm_mod.reset_state()
+    DlqAlarm.reset_state()
     repo = MagicMock()
     repo.peek_dead_letter_messages.return_value = [{}] * 2
-    dlq_alarm_mod.check_dlq_growth_rate(repo, alert_threshold=1)
+    DlqAlarm.check_dlq_growth_rate(repo, alert_threshold=1)
     repo.peek_dead_letter_messages.return_value = [{}] * 20
-    result = dlq_alarm_mod.check_dlq_growth_rate(repo, alert_threshold=1)
+    result = DlqAlarm.check_dlq_growth_rate(repo, alert_threshold=1)
     assert result["delta"] == 18 and result["alerted"] == 0  # the alert itself failed
 
 
 def test_a_resubmit_token_that_is_not_ours_is_rejected():
-    from vibey.infrastructure.bootstrap.servicebus.dlq_digest import (
-        InvalidResubmitToken,
-        issue_resubmit_token,
-        verify_resubmit_token,
-    )
-    from vibey.infrastructure.bootstrap.tokens import issue_action_token
+    from vibey.infrastructure.bootstrap.models.invalid_resubmit_token import InvalidResubmitToken
+    from vibey.infrastructure.bootstrap.services.dlq_digest import DlqDigest
+    from vibey.infrastructure.bootstrap.services.invalid_action_token import InvalidActionToken
 
-    verify_resubmit_token("secret", issue_resubmit_token("secret"))
-    other = issue_action_token("secret", action="something-else", ttl_seconds=60)
+    DlqDigest.verify_resubmit_token("secret", DlqDigest.issue_resubmit_token("secret"))
+    other = InvalidActionToken.issue_action_token("secret", action="something-else", ttl_seconds=60)
     with pytest.raises(InvalidResubmitToken):
-        verify_resubmit_token("secret", other)
+        DlqDigest.verify_resubmit_token("secret", other)
 
 
 def test_a_digest_without_a_resubmit_url_says_how_to_resubmit():
-    body = dlq_digest_mod.build_dlq_digest_body(entries=[], resubmit_url=None)
+    body = DlqDigest.build_dlq_digest_body(entries=[], resubmit_url=None)
     assert "resubmit CLI" in body
 
 
@@ -283,10 +282,10 @@ def test_a_digest_peek_that_fails_still_mails_the_pending_alerts(caplog):
     repo = MagicMock()
     repo.peek_dead_letter_messages.side_effect = RuntimeError("namespace unreachable")
     email = MagicMock()
-    alerts.alert_dev_team(alerts.AlertSeverity.ERROR, "something was already wrong")
+    Dispatcher.alert_dev_team(AlertSeverity.ERROR, "something was already wrong")
 
     with caplog.at_level(logging.ERROR):
-        result = dlq_digest_mod.run_dlq_digest(
+        result = DlqDigest.run_dlq_digest(
             repo,
             email,
             dev_recipients=["ops@example.com"],
@@ -308,13 +307,13 @@ def test_a_digest_peek_that_fails_still_mails_the_pending_alerts(caplog):
 
 
 def test_committing_against_a_project_with_no_budget_records_the_spend():
-    guard = governance_mod.BudgetGuard()
+    guard = BudgetGuard()
     guard.commit("unbudgeted", "monthly", 12.5)
     assert guard.check("unbudgeted", "monthly", 1.0).allowed is True
 
 
 def test_the_module_level_budget_check_uses_the_default_guard():
-    assert governance_mod.budget_guard("p", "monthly", 1.0).allowed is True
+    assert Governance.budget_guard("p", "monthly", 1.0).allowed is True
 
 
 # ═══════════════════════════════════════════════════════ health
@@ -333,18 +332,18 @@ def test_app_config_health_needs_the_appconfiguration_extra(monkeypatch):
     monkeypatch.setenv("USE_MOCK_BOOTSTRAP", "0")
     monkeypatch.setenv("AZURE_APP_CONFIGURATION_CONNECTION_STRING", "Endpoint=https://x")
     monkeypatch.setattr(py_builtins, "__import__", refuse)
-    assert health_mod.check_app_config_health()["status"] == "error"
+    assert Health.check_app_config_health()["status"] == "error"
 
 
 def test_app_insights_health_is_ok_once_a_connection_string_is_present(monkeypatch):
     monkeypatch.setenv("USE_MOCK_BOOTSTRAP", "0")
     monkeypatch.setenv("APPLICATIONINSIGHTS_CONNECTION_STRING", "InstrumentationKey=k")
-    assert health_mod.check_app_insights_health() == {"status": "ok"}
+    assert Health.check_app_insights_health() == {"status": "ok"}
 
 
 def test_app_insights_logging_short_circuits_in_mock_mode(monkeypatch):
     monkeypatch.setenv("USE_MOCK_BOOTSTRAP", "1")
-    assert health_mod.check_app_insights_logging() == {"status": "ok", "mock": True}
+    assert Health.check_app_insights_logging() == {"status": "ok", "mock": True}
 
 
 def test_app_insights_logging_finds_an_attached_azure_handler(monkeypatch):
@@ -358,6 +357,6 @@ def test_app_insights_logging_finds_an_attached_azure_handler(monkeypatch):
     handler = AzureMonitorLogExporterHandler()
     root.addHandler(handler)
     try:
-        assert health_mod.check_app_insights_logging()["status"] == "ok"
+        assert Health.check_app_insights_logging()["status"] == "ok"
     finally:
         root.removeHandler(handler)

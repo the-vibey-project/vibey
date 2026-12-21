@@ -7,13 +7,17 @@ from uuid import uuid4
 
 import pytest
 
-from vibey.application.engine.interfaces.messaging import MessagingPort
-from vibey.infrastructure.engine.email.in_memory import InMemoryEmail
-from vibey.infrastructure.engine.messaging.in_memory import InMemoryMessaging
-from vibey.infrastructure.engine.messaging.matrix import MatrixMessagingAdapter
-from vibey.infrastructure.engine.notify import NotificationService
-from vibey.infrastructure.engine.notify.interfaces import NotificationServiceInterface
-from vibey.infrastructure.engine.sms.in_memory import InMemorySms
+from vibey.application.engine.services.interfaces.messaging_port_interface import (
+    MessagingPortInterface,
+)
+from vibey.infrastructure.engine.services.in_memory_email import InMemoryEmail
+from vibey.infrastructure.engine.services.in_memory_messaging import InMemoryMessaging
+from vibey.infrastructure.engine.services.in_memory_sms import InMemorySms
+from vibey.infrastructure.engine.services.interfaces.notification_service_interface import (
+    NotificationServiceInterface,
+)
+from vibey.infrastructure.engine.services.matrix_messaging_adapter import MatrixMessagingAdapter
+from vibey.infrastructure.engine.services.notification_service import NotificationService
 
 try:
     from tests.fakes.http import InMemoryHttpServer
@@ -197,7 +201,7 @@ async def test_messaging_can_be_switched_off_per_project() -> None:
     ],
 )
 async def test_no_room_or_no_port_means_no_matrix_delivery(
-    room: str | None, port: MessagingPort | None
+    room: str | None, port: MessagingPortInterface | None
 ) -> None:
     service = NotificationService(
         messaging=port,

@@ -9,8 +9,8 @@ import logging
 import sys
 from pathlib import Path
 
-from vibey.infrastructure.claudeloop.logging import configure_logging, get_logger
-from vibey.infrastructure.claudeloop.redact import REDACTED_VALUE
+from vibey.infrastructure.claudeloop.services.logging import Logging
+from vibey.infrastructure.claudeloop.services.redact import Redact
 
 
 def _capture_configure(*, log_file: Path | None, level: str = "INFO") -> str:
@@ -18,8 +18,8 @@ def _capture_configure(*, log_file: Path | None, level: str = "INFO") -> str:
     old = sys.stderr
     sys.stderr = buf
     try:
-        configure_logging(log_file=log_file, level=level)
-        get_logger(component="unit").info(
+        Logging.configure_logging(log_file=log_file, level=level)
+        Logging.get_logger(component="unit").info(
             "sample.event",
             api_key="sk-ant-abcdefghijklmnopqrstuvwxyz012345",
             ok=True,
@@ -37,7 +37,7 @@ def test_dual_console_emits_human_and_json() -> None:
     payload = json_lines[0]
     assert payload["event"] == "sample.event"
     assert payload["transport"] == "console_json"
-    assert payload["api_key"] == REDACTED_VALUE
+    assert payload["api_key"] == Redact.REDACTED_VALUE
     assert "sk-ant-" not in text
 
 
@@ -50,7 +50,7 @@ def test_file_transport_independent(tmp_path: Path) -> None:
     ]
     assert file_lines
     assert file_lines[0]["transport"] == "file"
-    assert file_lines[0]["api_key"] == REDACTED_VALUE
+    assert file_lines[0]["api_key"] == Redact.REDACTED_VALUE
     # console still dual
     assert any(line.startswith("{") for line in text.splitlines())
 
@@ -60,8 +60,8 @@ def test_level_filtering_drops_debug_at_info() -> None:
     old = sys.stderr
     sys.stderr = buf
     try:
-        configure_logging(log_file=None, level="INFO")
-        log = get_logger(component="unit")
+        Logging.configure_logging(log_file=None, level="INFO")
+        log = Logging.get_logger(component="unit")
         log.debug("should.not.appear")
         log.info("should.appear")
     finally:
@@ -72,7 +72,7 @@ def test_level_filtering_drops_debug_at_info() -> None:
 
 
 def test_root_handler_count_with_and_without_file(tmp_path: Path) -> None:
-    configure_logging(log_file=None, level="INFO")
+    Logging.configure_logging(log_file=None, level="INFO")
     assert len(logging.getLogger().handlers) == 2
-    configure_logging(log_file=tmp_path / "x.jsonl", level="INFO")
+    Logging.configure_logging(log_file=tmp_path / "x.jsonl", level="INFO")
     assert len(logging.getLogger().handlers) == 3

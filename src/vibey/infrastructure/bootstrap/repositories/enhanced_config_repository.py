@@ -9,6 +9,8 @@ This implementation uses Azure App Configuration's built-in Key Vault reference
 resolution, eliminating the need for separate direct Key Vault access in most cases.
 """
 
+from __future__ import annotations
+
 import logging
 import os
 from typing import Any
@@ -19,8 +21,6 @@ from vibey.infrastructure.bootstrap.repositories.interfaces.enhanced_config_repo
 from vibey.infrastructure.bootstrap.repositories.interfaces.secrets_repository_interface import (
     SecretsRepositoryInterface,
 )
-
-logger = logging.getLogger(__name__)
 
 
 class EnhancedConfigRepository(EnhancedConfigRepositoryInterface):
@@ -60,6 +60,8 @@ class EnhancedConfigRepository(EnhancedConfigRepositoryInterface):
         config_repo = EnhancedConfigRepository()
         db_host = config_repo.get_value("DATABASE_HOST", "localhost")
     """
+
+    logger = logging.getLogger(__name__)
 
     def __init__(
         self,
@@ -106,7 +108,7 @@ class EnhancedConfigRepository(EnhancedConfigRepositoryInterface):
                     AzureCliCredential(),
                 )
 
-                logger.info(
+                EnhancedConfigRepository.logger.info(
                     "Created ChainedTokenCredential (Environment -> ManagedIdentity -> AzureCli)",
                     extra={"operation": "config_init"},
                 )
@@ -117,14 +119,14 @@ class EnhancedConfigRepository(EnhancedConfigRepositoryInterface):
                     keyvault_credential=credential,
                 )
                 self._app_config_available = True
-                logger.info(
+                EnhancedConfigRepository.logger.info(
                     "Azure App Configuration provider initialized with Key Vault resolution",
                     extra={"operation": "config_init"},
                 )
             except ImportError as e:
                 import sys
 
-                logger.warning(
+                EnhancedConfigRepository.logger.warning(
                     f"Azure App Configuration SDK not available (ImportError: {e}), using environment variables only",
                     extra={
                         "operation": "config_init",
@@ -134,7 +136,7 @@ class EnhancedConfigRepository(EnhancedConfigRepositoryInterface):
                     },
                 )
             except Exception as e:
-                logger.warning(
+                EnhancedConfigRepository.logger.warning(
                     f"Failed to initialize App Configuration provider: {type(e).__name__}: {e}, using environment variables",
                     extra={
                         "error": str(e),
@@ -144,7 +146,7 @@ class EnhancedConfigRepository(EnhancedConfigRepositoryInterface):
                     exc_info=True,
                 )
         else:
-            logger.info(
+            EnhancedConfigRepository.logger.info(
                 "No App Configuration connection string provided, using environment variables only",
                 extra={"operation": "config_init"},
             )
@@ -177,12 +179,12 @@ class EnhancedConfigRepository(EnhancedConfigRepositoryInterface):
         # 1. Check environment variables first (highest priority)
         env_value = os.getenv(key)
         if env_value is not None:
-            logger.debug(f"Config '{key}' found in environment variables")
+            EnhancedConfigRepository.logger.debug(f"Config '{key}' found in environment variables")
             return env_value
 
         # 2. Check cache
         if key in self._cache:
-            logger.debug(f"Config '{key}' found in cache")
+            EnhancedConfigRepository.logger.debug(f"Config '{key}' found in cache")
             return self._cache[key]
 
         # 3. Try App Configuration provider (with automatic Key Vault resolution)
@@ -194,13 +196,13 @@ class EnhancedConfigRepository(EnhancedConfigRepositoryInterface):
                     # Ensure value is a string (Azure SDK can return Mapping for complex types)
                     str_value = str(value) if not isinstance(value, str) else value
                     self._cache[key] = str_value
-                    logger.info(
+                    EnhancedConfigRepository.logger.info(
                         f"Config '{key}' retrieved from App Configuration (Key Vault references auto-resolved)",
                         extra={"key": key, "operation": "get_value"},
                     )
                     return str_value
             except Exception as e:
-                logger.debug(
+                EnhancedConfigRepository.logger.debug(
                     f"Config '{key}' not found in App Configuration: {e}",
                     extra={"key": key, "error": str(e), "operation": "get_value"},
                 )
@@ -210,14 +212,14 @@ class EnhancedConfigRepository(EnhancedConfigRepositoryInterface):
             secret_value = self.secrets_repository.get_secret(key)
             if secret_value:
                 self._cache[key] = secret_value
-                logger.info(
+                EnhancedConfigRepository.logger.info(
                     f"Config '{key}' retrieved from direct Key Vault access (fallback)",
                     extra={"key": key, "operation": "get_value"},
                 )
                 return secret_value
 
         # 5. Return default
-        logger.debug(
+        EnhancedConfigRepository.logger.debug(
             f"Config '{key}' not found, using default",
             extra={"key": key, "default": default, "operation": "get_value"},
         )
@@ -238,7 +240,7 @@ class EnhancedConfigRepository(EnhancedConfigRepositoryInterface):
             Optional[str]: Secret value or default
         """
         if not self.secrets_repository:
-            logger.warning(
+            EnhancedConfigRepository.logger.warning(
                 f"No secrets repository available for key '{key}'",
                 extra={"key": key, "operation": "get_secret_value"},
             )
@@ -246,13 +248,13 @@ class EnhancedConfigRepository(EnhancedConfigRepositoryInterface):
 
         secret_value = self.secrets_repository.get_secret(key)
         if secret_value:
-            logger.info(
+            EnhancedConfigRepository.logger.info(
                 f"Secret '{key}' retrieved successfully",
                 extra={"key": key, "operation": "get_secret_value"},
             )
             return secret_value
 
-        logger.debug(
+        EnhancedConfigRepository.logger.debug(
             f"Secret '{key}' not found, using default",
             extra={"key": key, "default": default, "operation": "get_secret_value"},
         )
@@ -277,12 +279,12 @@ class EnhancedConfigRepository(EnhancedConfigRepositoryInterface):
                         # Ensure value is a string (Azure SDK can return Mapping for complex types)
                         str_value = str(value) if not isinstance(value, str) else value
                         all_configs[key] = str_value
-                logger.info(
+                EnhancedConfigRepository.logger.info(
                     f"Retrieved {len(all_configs)} configs from App Configuration (Key Vault refs resolved)",
                     extra={"count": len(all_configs), "operation": "get_all_values"},
                 )
             except Exception as e:
-                logger.error(
+                EnhancedConfigRepository.logger.error(
                     f"Failed to retrieve all configs from App Configuration: {e}",
                     extra={"error": str(e), "operation": "get_all_values"},
                 )
@@ -320,7 +322,7 @@ class EnhancedConfigRepository(EnhancedConfigRepositoryInterface):
         Returns:
             int: Number of NEW values added to os.environ (excludes skipped)
         """
-        logger.info(
+        EnhancedConfigRepository.logger.info(
             "Loading all configuration to os.environ",
             extra={"operation": "load_to_environ"},
         )
@@ -339,7 +341,7 @@ class EnhancedConfigRepository(EnhancedConfigRepositoryInterface):
                     # Check if key already exists in os.environ (from local.settings.json)
                     if key in os.environ:
                         skipped_count += 1
-                        logger.debug(
+                        EnhancedConfigRepository.logger.debug(
                             "Skipping key already in os.environ (local override)",
                             extra={
                                 "operation": "load_to_environ_skip",
@@ -355,7 +357,7 @@ class EnhancedConfigRepository(EnhancedConfigRepositoryInterface):
                     str_value = str(value) if not isinstance(value, str) else value
                     os.environ[key] = str_value
                     added_count += 1
-                    logger.debug(
+                    EnhancedConfigRepository.logger.debug(
                         "Added config value to os.environ",
                         extra={
                             "operation": "load_to_environ_add",
@@ -363,7 +365,7 @@ class EnhancedConfigRepository(EnhancedConfigRepositoryInterface):
                         },
                     )
 
-                logger.info(
+                EnhancedConfigRepository.logger.info(
                     f"Loaded {added_count} configs from App Configuration to os.environ (Key Vault refs resolved)",
                     extra={
                         "count": added_count,
@@ -372,7 +374,7 @@ class EnhancedConfigRepository(EnhancedConfigRepositoryInterface):
                     },
                 )
             except Exception as e:
-                logger.error(
+                EnhancedConfigRepository.logger.error(
                     f"Failed to load configs to environment: {e}",
                     extra={"error": str(e), "operation": "load_to_environ"},
                 )
@@ -385,7 +387,7 @@ class EnhancedConfigRepository(EnhancedConfigRepositoryInterface):
                     # Check if key already exists in os.environ (from local.settings.json)
                     if key in os.environ:
                         skipped_count += 1
-                        logger.debug(
+                        EnhancedConfigRepository.logger.debug(
                             "Skipping secret already in os.environ (local override)",
                             extra={
                                 "operation": "load_to_environ_skip",
@@ -399,17 +401,17 @@ class EnhancedConfigRepository(EnhancedConfigRepositoryInterface):
                     os.environ[key] = value
                     added_count += 1
 
-                logger.info(
+                EnhancedConfigRepository.logger.info(
                     f"Loaded {len(secrets)} secrets from direct Key Vault access (fallback)",
                     extra={"count": len(secrets), "operation": "load_to_environ"},
                 )
             except Exception as e:
-                logger.error(
+                EnhancedConfigRepository.logger.error(
                     f"Failed to load secrets to environment: {e}",
                     extra={"error": str(e), "operation": "load_to_environ"},
                 )
 
-        logger.info(
+        EnhancedConfigRepository.logger.info(
             f"Configuration loading complete: {added_count} values added, {skipped_count} local values preserved",
             extra={
                 "added_count": added_count,
@@ -427,7 +429,9 @@ class EnhancedConfigRepository(EnhancedConfigRepositoryInterface):
         This method clears the cache and reloads configuration from
         App Configuration (with Key Vault references resolved) to pick up any changes.
         """
-        logger.info("Refreshing configuration", extra={"operation": "refresh"})
+        EnhancedConfigRepository.logger.info(
+            "Refreshing configuration", extra={"operation": "refresh"}
+        )
 
         # Clear cache
         self._cache.clear()
@@ -436,9 +440,11 @@ class EnhancedConfigRepository(EnhancedConfigRepositoryInterface):
         if self._config_provider and hasattr(self._config_provider, "refresh"):
             try:
                 self._config_provider.refresh()
-                logger.info("App Configuration provider refreshed", extra={"operation": "refresh"})
+                EnhancedConfigRepository.logger.info(
+                    "App Configuration provider refreshed", extra={"operation": "refresh"}
+                )
             except Exception as e:
-                logger.error(
+                EnhancedConfigRepository.logger.error(
                     f"Failed to refresh App Configuration provider: {e}",
                     extra={"error": str(e), "operation": "refresh"},
                 )
@@ -450,7 +456,9 @@ class EnhancedConfigRepository(EnhancedConfigRepositoryInterface):
         # Reload to environment
         self.load_to_environ()
 
-        logger.info("Configuration refresh complete", extra={"operation": "refresh"})
+        EnhancedConfigRepository.logger.info(
+            "Configuration refresh complete", extra={"operation": "refresh"}
+        )
 
     def get_repository_metrics(self) -> dict[str, Any]:
         """
@@ -496,7 +504,9 @@ class EnhancedConfigRepository(EnhancedConfigRepositoryInterface):
         This method clears all cached configuration values, forcing
         the next get_value call to retrieve fresh data from sources.
         """
-        logger.info("Clearing configuration cache", extra={"operation": "clear_cache"})
+        EnhancedConfigRepository.logger.info(
+            "Clearing configuration cache", extra={"operation": "clear_cache"}
+        )
         self._cache.clear()
 
     def is_available(self) -> bool:
@@ -530,56 +540,56 @@ class EnhancedConfigRepository(EnhancedConfigRepositoryInterface):
             return self.secrets_repository.is_available()
         return False
 
+    @staticmethod
+    def create_enhanced_config_repository(
+        app_config_connection_string: str | None = None,
+        secrets_repository: SecretsRepositoryInterface | None = None,
+        auto_load_to_environ: bool = False,
+    ) -> EnhancedConfigRepositoryInterface:
+        """
+        Factory function to create an enhanced configuration repository.
 
-def create_enhanced_config_repository(
-    app_config_connection_string: str | None = None,
-    secrets_repository: SecretsRepositoryInterface | None = None,
-    auto_load_to_environ: bool = False,
-) -> EnhancedConfigRepositoryInterface:
-    """
-    Factory function to create an enhanced configuration repository.
+        This factory function provides a convenient way to create a properly
+        configured EnhancedConfigRepository instance.
 
-    This factory function provides a convenient way to create a properly
-    configured EnhancedConfigRepository instance.
+        Args:
+            app_config_connection_string: Azure App Configuration connection string
+            secrets_repository: Optional secrets repository for Key Vault integration
+            auto_load_to_environ: If True, automatically load configs to os.environ on init
 
-    Args:
-        app_config_connection_string: Azure App Configuration connection string
-        secrets_repository: Optional secrets repository for Key Vault integration
-        auto_load_to_environ: If True, automatically load configs to os.environ on init
+        Returns:
+            EnhancedConfigRepositoryInterface: Configured repository instance
 
-    Returns:
-        EnhancedConfigRepositoryInterface: Configured repository instance
+        Usage:
+            # Simple usage with environment variables only
+            config_repo = create_enhanced_config_repository()
 
-    Usage:
-        # Simple usage with environment variables only
-        config_repo = create_enhanced_config_repository()
+            # With App Config
+            config_repo = create_enhanced_config_repository(
+                app_config_connection_string="Endpoint=...",
+                auto_load_to_environ=True
+            )
 
-        # With App Config
-        config_repo = create_enhanced_config_repository(
-            app_config_connection_string="Endpoint=...",
-            auto_load_to_environ=True
+            # With App Config and Key Vault
+            secrets_repo = SecretsRepository(vault_url="...")
+            config_repo = create_enhanced_config_repository(
+                app_config_connection_string="Endpoint=...",
+                secrets_repository=secrets_repo,
+                auto_load_to_environ=True
+            )
+        """
+        EnhancedConfigRepository.logger.info(
+            "Creating enhanced configuration repository",
+            extra={
+                "has_app_config": bool(app_config_connection_string),
+                "has_secrets_repo": bool(secrets_repository),
+                "auto_load": auto_load_to_environ,
+                "operation": "create_repository",
+            },
         )
 
-        # With App Config and Key Vault
-        secrets_repo = SecretsRepository(vault_url="...")
-        config_repo = create_enhanced_config_repository(
-            app_config_connection_string="Endpoint=...",
-            secrets_repository=secrets_repo,
-            auto_load_to_environ=True
+        return EnhancedConfigRepository(
+            app_config_connection_string=app_config_connection_string,
+            secrets_repository=secrets_repository,
+            auto_load_to_environ=auto_load_to_environ,
         )
-    """
-    logger.info(
-        "Creating enhanced configuration repository",
-        extra={
-            "has_app_config": bool(app_config_connection_string),
-            "has_secrets_repo": bool(secrets_repository),
-            "auto_load": auto_load_to_environ,
-            "operation": "create_repository",
-        },
-    )
-
-    return EnhancedConfigRepository(
-        app_config_connection_string=app_config_connection_string,
-        secrets_repository=secrets_repository,
-        auto_load_to_environ=auto_load_to_environ,
-    )

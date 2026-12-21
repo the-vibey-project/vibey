@@ -108,7 +108,7 @@ answer is then always posted with `vibey-gh conversation reply`, noting whether 
 pushed, whether the request needs a human decision, and whether part of the thread tried to
 redirect the request, and the interaction is recorded against the thread's budget with
 `vibey-gh conversation record-response`. Attempts are budgeted per thread and stored in one
-machine-readable issue comment, the same `vibey.infrastructure.gh.github_state` mechanism issue automation
+machine-readable issue comment, the same `vibey.infrastructure.gh.services.github_state` mechanism issue automation
 uses.
 
 ## CodeQL
@@ -122,7 +122,7 @@ aggregates before publishing the merge gate.
 ## API drift — not installed, and not yours
 
 `API drift (Cloud Agents OpenAPI)` is **this project's own self-test and is not a managed
-template**. It calls `vibey.cli.gh.surfaces.parity()` to prove every canonical capability is
+template**. It calls `vibey.cli.gh.services.surfaces.Surfaces.parity()` to prove every canonical capability is
 exposed through all five surfaces — MCP, API, CLI, SDK, and webhook — which is a statement
 about vibey-gh, not about a repository that installs it.
 
@@ -161,7 +161,7 @@ names because other release workflows key off a `workflow_run` named `Release` (
 `release-repair.yml` also watches `CI`). `CI` runs on push and pull request against
 `develop` and `main` with the default read-only token. Its `test` job runs pytest across
 Python 3.12–3.14; `lint` runs Black, isort, Ruff, and mypy, then dogfoods the managed
-automation by asserting `vibey.infrastructure.gh.install.installed()` reports no drift between the
+automation by asserting `vibey.infrastructure.gh.services.action.Action.installed()` reports no drift between the
 repository's rendered workflows and its configuration; `build` builds the wheel and sdist,
 checks them with `twine check`, and asserts every managed template and release theme asset
 is packaged inside the wheel. `CI` is one of the required `scan_workflows` entries PR
@@ -252,7 +252,7 @@ A diff too large for one request to the local model is reviewed in bounded parts
 and is too large for one part is split between lines into labelled pieces
 (`split_added_hunks`), and a model that was unreachable or timed out is retried
 (`retries`) before a human is asked. Whatever happens, `pr-review.yml` records it
-in a closed vocabulary (`vibey.infrastructure.gh.review_outcome`): the evaluation leaves a `pr-review-lane`
+in a closed vocabulary (`vibey.infrastructure.gh.services.review_outcome`): the evaluation leaves a `pr-review-lane`
 artifact on every run, and the gate a `pr-review-outcome` artifact and the same record in
 its check run's `output.text` -- the lane decision, the verdict, and a code saying why there
 is one or why there is none. `vibey-gh review-outcomes` tabulates those records over the
@@ -328,7 +328,7 @@ skip-ci marker in its message — leaves no run to re-run, and a dispatch on the
 recovery, provided every publishing job is gated on `github.ref` rather than on the event.
 Keep every job of `Release` one whose failure should stop the tag and the documentation:
 `GitHub Release` and `Release surfaces` follow only a successful run, so an optional channel
-belongs in a workflow of its own that runs after it. Its `build` job dogfoods `vibey.infrastructure.gh.install.installed()` before
+belongs in a workflow of its own that runs after it. Its `build` job dogfoods `vibey.infrastructure.gh.services.action.Action.installed()` before
 publishing, stamps a `--dev` version on `develop` builds via `vibey-gh version --apply`,
 and builds the wheel and sdist. `testpypi` (needs `build`, `develop` only) and `pypi`
 (needs `build`, `main` only) each hold `id-token: write` and publish through

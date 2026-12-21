@@ -7,12 +7,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from vibey.domain.codexloop.handoff_marker import (
-    EXIT_WIND_DOWN,
-    HANDOFF_SCHEMA_VERSION,
-    HandoffMarker,
-    parse_marker,
-)
+from vibey.domain.codexloop.services.handoff_marker import HandoffMarker
 
 NOW = datetime(2026, 8, 15, 12, 0, tzinfo=UTC)
 
@@ -41,14 +36,14 @@ def _marker(**overrides: object) -> HandoffMarker:
 
 def test_a_marker_round_trips() -> None:
     original = _marker()
-    assert parse_marker(original.to_json()) == original
+    assert HandoffMarker.parse_marker(original.to_json()) == original
 
 
 def test_the_exit_code_is_distinguishable_from_stop_and_failure() -> None:
     """A supervisor has to tell "handed off, resume me elsewhere" from
     "failed" and from "the operator stopped me" (130)."""
-    assert EXIT_WIND_DOWN == 75
-    assert EXIT_WIND_DOWN not in {0, 1, 2, 130}
+    assert HandoffMarker.EXIT_WIND_DOWN == 75
+    assert HandoffMarker.EXIT_WIND_DOWN not in {0, 1, 2, 130}
 
 
 def test_named_artifacts_lists_only_paths_the_marker_claims() -> None:
@@ -70,15 +65,17 @@ def test_a_marker_from_a_future_schema_is_refused_not_guessed() -> None:
     payload = (
         _marker()
         .to_json()
-        .replace(f'"schema_version": {HANDOFF_SCHEMA_VERSION}', '"schema_version": 99')
+        .replace(
+            f'"schema_version": {HandoffMarker.HANDOFF_SCHEMA_VERSION}', '"schema_version": 99'
+        )
     )
     with pytest.raises(ValueError, match="unsupported handoff schema"):
-        parse_marker(payload)
+        HandoffMarker.parse_marker(payload)
 
 
 def test_optional_fields_survive_being_absent() -> None:
     sparse = HandoffMarker(run_id="r", reason="turn_reserve", produced_at=NOW)
-    restored = parse_marker(sparse.to_json())
+    restored = HandoffMarker.parse_marker(sparse.to_json())
     assert restored == sparse
     assert restored.named_artifacts() == ()
     assert restored.headroom is None

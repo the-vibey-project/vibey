@@ -8,13 +8,13 @@ import json
 import pytest
 
 from tests.infrastructure.gh.forge_doubles import RoutedTransport
-from vibey.infrastructure.gh.forge import REVIEW_COMMENT_KEYS
-from vibey.infrastructure.gh.forge_forgejo import ForgejoForge
-from vibey.infrastructure.gh.forge_forgejo_facts import ForgejoFacts
-from vibey.infrastructure.gh.forge_github import GitHubForge
-from vibey.infrastructure.gh.forge_gitlab import GitLabForge
-from vibey.infrastructure.gh.forge_gitlab_facts import GitLabFacts
-from vibey.infrastructure.gh.gh_transport import GhTransport
+from vibey.infrastructure.gh.models.forge import Forge
+from vibey.infrastructure.gh.services.forgejo_facts import ForgejoFacts
+from vibey.infrastructure.gh.services.forgejo_forge import ForgejoForge
+from vibey.infrastructure.gh.services.gh_transport import GhTransport
+from vibey.infrastructure.gh.services.git_hub_forge import GitHubForge
+from vibey.infrastructure.gh.services.git_lab_facts import GitLabFacts
+from vibey.infrastructure.gh.services.git_lab_forge import GitLabForge
 
 PULL_URL = "https://forgejo.example/o/r/pulls/7"
 REVIEWS = "repos/o/r/pulls/7/reviews"
@@ -64,7 +64,7 @@ def _gitlab(tmp_path, routes: dict) -> GitLabForge:
 def test_review_comment_mappings_have_exactly_the_schema():
     forgejo = ForgejoFacts().review_comment(_raw(31))
     assert forgejo == _mapped(31)
-    assert set(forgejo) == set(REVIEW_COMMENT_KEYS)
+    assert set(forgejo) == set(Forge.REVIEW_COMMENT_KEYS)
 
     spare = ForgejoFacts().review_comment({"id": 5, "user": {"username": "bob"}})
     assert spare["user"] == {"login": "bob"} and spare["line"] is None and spare["path"] == ""
@@ -77,13 +77,13 @@ def test_review_comment_mappings_have_exactly_the_schema():
     }
     url = "https://gitlab.example/o/r/-/merge_requests/7"
     gitlab = GitLabFacts().review_comment(note, url)
-    assert set(gitlab) == set(REVIEW_COMMENT_KEYS)
+    assert set(gitlab) == set(Forge.REVIEW_COMMENT_KEYS)
     assert gitlab["path"] == "a.py" and gitlab["line"] == 4 and gitlab["original_line"] == 3
     assert gitlab["user"] == {"login": "carol"} and gitlab["diff_hunk"] == ""
     assert gitlab["pull_request_url"] == url
 
     bare = GitLabFacts().review_comment({"id": 9}, url)
-    assert set(bare) == set(REVIEW_COMMENT_KEYS)
+    assert set(bare) == set(Forge.REVIEW_COMMENT_KEYS)
     assert bare["path"] == "" and bare["line"] is None and bare["original_line"] is None
 
 

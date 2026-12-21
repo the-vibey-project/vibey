@@ -14,19 +14,16 @@ from pathlib import Path
 
 import pytest
 
-from vibey.domain.engine.marketplace_source import MARKETPLACE_SOURCE_RULE, MarketplaceSource
-from vibey.infrastructure.engine.loops.git_marketplace_fetcher import (
-    ALLOWED_PROTOCOLS,
-    GitMarketplaceFetcher,
-)
-from vibey.infrastructure.engine.loops.interfaces.marketplace_fetcher_interface import (
+from vibey.domain.engine.services.marketplace_source import MarketplaceSource
+from vibey.infrastructure.engine.models.fetch_result import FetchResult
+from vibey.infrastructure.engine.models.marketplace_fetch_error import MarketplaceFetchError
+from vibey.infrastructure.engine.services.git_marketplace_fetcher import GitMarketplaceFetcher
+from vibey.infrastructure.engine.services.interfaces.marketplace_fetcher_interface import (
     MarketplaceFetcherInterface,
 )
-from vibey.infrastructure.engine.loops.marketplace_fetch_error import MarketplaceFetchError
-from vibey.infrastructure.engine.loops.records import FetchResult
 
 COMMIT = "0123456789abcdef0123456789abcdef01234567"
-HTTPS = MARKETPLACE_SOURCE_RULE.classify("https://example.test/acme.git")
+HTTPS = MarketplaceSource.marketplace_source_rule().classify("https://example.test/acme.git")
 
 
 class FakeGit:
@@ -121,12 +118,14 @@ def test_every_git_call_runs_with_only_the_allowed_protocols_and_no_hooks(tmp_pa
     for argv, env, _, _ in git.calls:
         pairs = {argv[i + 1] for i, arg in enumerate(argv) if arg == "-c"}
         assert "protocol.allow=never" in pairs
-        assert {f"protocol.{name}.allow=always" for name in ALLOWED_PROTOCOLS} <= pairs
+        assert {
+            f"protocol.{name}.allow=always" for name in GitMarketplaceFetcher.ALLOWED_PROTOCOLS
+        } <= pairs
         assert f"core.hooksPath={os.devnull}" in pairs
         assert {"submodule.recurse=false", "fetch.recurseSubmodules=false"} <= pairs
         assert "core.fsmonitor=false" in pairs
         assert env["GIT_ALLOW_PROTOCOL"] == "https:ssh"
-    assert ALLOWED_PROTOCOLS == ("https", "ssh")
+    assert GitMarketplaceFetcher.ALLOWED_PROTOCOLS == ("https", "ssh")
 
 
 ENVIRON = {
@@ -156,7 +155,9 @@ FIXED = {
 
 def test_an_ssh_fetch_sees_a_scrubbed_environment_with_the_persons_ssh(tmp_path: Path) -> None:
     git = FakeGit()
-    source = MARKETPLACE_SOURCE_RULE.classify("git@example.test:acme/marketplace.git")
+    source = MarketplaceSource.marketplace_source_rule().classify(
+        "git@example.test:acme/marketplace.git"
+    )
     _fetcher(git, environ=ENVIRON).fetch(source, None, tmp_path / "tree")
     assert git.calls[0][1] == {
         "PATH": "/usr/bin",
@@ -197,7 +198,7 @@ def test_the_https_home_is_removed_when_the_fetch_fails(tmp_path: Path) -> None:
 
 def test_a_missing_path_or_home_is_not_invented(tmp_path: Path) -> None:
     git = FakeGit()
-    source = MARKETPLACE_SOURCE_RULE.classify("ssh://example.test/acme.git")
+    source = MarketplaceSource.marketplace_source_rule().classify("ssh://example.test/acme.git")
     _fetcher(git, environ={}).fetch(source, None, tmp_path / "tree")
     env = git.calls[0][1]
     assert env["PATH"] == os.defpath
@@ -285,7 +286,7 @@ def test_a_staging_folder_that_already_exists_is_refused(tmp_path: Path) -> None
 
 
 def test_the_default_runner_is_the_bounded_one() -> None:
-    from vibey.infrastructure.engine.loops.bounded_process_runner import BoundedProcessRunner
+    from vibey.infrastructure.engine.services.bounded_process_runner import BoundedProcessRunner
 
     runner = GitMarketplaceFetcher()._runner  # noqa: SLF001
     assert isinstance(getattr(runner, "__self__", None), BoundedProcessRunner)

@@ -7,14 +7,20 @@ from uuid import uuid4
 
 import pytest
 
-from vibey.application.engine.dto import EngineHealthRecord, RotationCursor
-from vibey.application.engine.engine_health_service import EngineHealthService
-from vibey.application.engine.engine_selector import EngineSelector
-from vibey.application.engine.interfaces.engines import EngineSelectorInterface
-from vibey.domain.engine.effort import Effort
-from vibey.domain.engine.engine import EngineId, JobRequirement
-from vibey.domain.engine.errors import NoEligibleEngine
-from vibey.infrastructure.engine.engines.descriptors import BY_ENGINE_ID
+from vibey.application.engine.contracts.engine_health_record import EngineHealthRecord
+from vibey.application.engine.contracts.rotation_cursor import RotationCursor
+from vibey.application.engine.services.engine_health_service import EngineHealthService
+from vibey.application.engine.services.engine_selector import EngineSelector
+from vibey.application.engine.services.interfaces.engine_selector_interface import (
+    EngineSelectorInterface,
+)
+from vibey.domain.engine.models.effort import Effort
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.job_requirement import JobRequirement
+from vibey.domain.engine.models.no_eligible_engine import NoEligibleEngine
+from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
+    ClaudeloopLocalDescriptors,
+)
 
 
 class FakeEngineHealthRepository:
@@ -112,7 +118,7 @@ async def _setup(
     selector = EngineSelector(
         health_service=svc,
         cursor_repository=cursor_repo,
-        descriptors=BY_ENGINE_ID,
+        descriptors=ClaudeloopLocalDescriptors.by_engine_id(),
     )
     return selector, project_id
 
@@ -152,7 +158,7 @@ async def test_select_engine_raises_when_no_eligible() -> None:
     selector = EngineSelector(
         health_service=svc,
         cursor_repository=cursor_repo,
-        descriptors=BY_ENGINE_ID,
+        descriptors=ClaudeloopLocalDescriptors.by_engine_id(),
     )
 
     with pytest.raises(NoEligibleEngine):
@@ -213,7 +219,7 @@ async def test_select_engine_updates_cursors() -> None:
     selector = EngineSelector(
         health_service=svc,
         cursor_repository=cursor_repo,
-        descriptors=BY_ENGINE_ID,
+        descriptors=ClaudeloopLocalDescriptors.by_engine_id(),
     )
 
     await selector.select_engine(project_id, JobRequirement(effort=Effort.STANDARD))
@@ -231,7 +237,7 @@ async def test_select_engine_with_no_health_records_raises() -> None:
     selector = EngineSelector(
         health_service=svc,
         cursor_repository=cursor_repo,
-        descriptors=BY_ENGINE_ID,
+        descriptors=ClaudeloopLocalDescriptors.by_engine_id(),
     )
 
     with pytest.raises(NoEligibleEngine):
@@ -250,7 +256,7 @@ async def test_select_engine_skips_uninstalled_engines() -> None:
     selector = EngineSelector(
         health_service=svc,
         cursor_repository=cursor_repo,
-        descriptors=BY_ENGINE_ID,
+        descriptors=ClaudeloopLocalDescriptors.by_engine_id(),
     )
 
     eid, _ = await selector.select_engine(project_id, JobRequirement(effort=Effort.STANDARD))
@@ -270,7 +276,9 @@ async def test_select_engine_skips_unknown_descriptors() -> None:
     selector = EngineSelector(
         health_service=svc,
         cursor_repository=cursor_repo,
-        descriptors={EngineId.CODEXLOOP: BY_ENGINE_ID[EngineId.CODEXLOOP]},
+        descriptors={
+            EngineId.CODEXLOOP: ClaudeloopLocalDescriptors.by_engine_id()[EngineId.CODEXLOOP]
+        },
     )
 
     eid, _ = await selector.select_engine(project_id, JobRequirement(effort=Effort.STANDARD))
@@ -297,7 +305,7 @@ async def test_select_engine_handles_missing_cursor_gracefully() -> None:
     selector = EngineSelector(
         health_service=svc,
         cursor_repository=_BrokenCursorRepo(),
-        descriptors=BY_ENGINE_ID,
+        descriptors=ClaudeloopLocalDescriptors.by_engine_id(),
     )
 
     eid, _ = await selector.select_engine(project_id, JobRequirement(effort=Effort.STANDARD))
@@ -317,7 +325,7 @@ async def test_select_engine_skips_auth_expired_engines() -> None:
     selector = EngineSelector(
         health_service=svc,
         cursor_repository=cursor_repo,
-        descriptors=BY_ENGINE_ID,
+        descriptors=ClaudeloopLocalDescriptors.by_engine_id(),
     )
 
     eid, _ = await selector.select_engine(project_id, JobRequirement(effort=Effort.STANDARD))
@@ -344,7 +352,7 @@ async def test_an_expired_open_circuit_half_opens_and_probes() -> None:
     selector = EngineSelector(
         health_service=EngineHealthService(repo),
         cursor_repository=FakeRotationCursorRepository(),
-        descriptors=BY_ENGINE_ID,
+        descriptors=ClaudeloopLocalDescriptors.by_engine_id(),
     )
 
     engine_id, _ = await selector.select_engine(project_id, JobRequirement(effort=Effort.LOW))
@@ -358,7 +366,7 @@ async def test_an_open_circuit_before_its_deadline_stays_excluded() -> None:
 
     import pytest as _pytest
 
-    from vibey.domain.engine.errors import NoEligibleEngine
+    from vibey.domain.engine.models.no_eligible_engine import NoEligibleEngine
 
     repo = FakeEngineHealthRepository()
     project_id = uuid4()
@@ -373,7 +381,7 @@ async def test_an_open_circuit_before_its_deadline_stays_excluded() -> None:
         selector = EngineSelector(
             health_service=EngineHealthService(repo),
             cursor_repository=FakeRotationCursorRepository(),
-            descriptors=BY_ENGINE_ID,
+            descriptors=ClaudeloopLocalDescriptors.by_engine_id(),
         )
         with _pytest.raises(NoEligibleEngine):
             await selector.select_engine(project_id, JobRequirement(effort=Effort.LOW))
@@ -402,7 +410,7 @@ async def test_a_credit_exhausted_circuit_half_opens_once_its_probe_time_passes(
     selector = EngineSelector(
         health_service=EngineHealthService(repo),
         cursor_repository=FakeRotationCursorRepository(),
-        descriptors=BY_ENGINE_ID,
+        descriptors=ClaudeloopLocalDescriptors.by_engine_id(),
     )
 
     engine_id, _ = await selector.select_engine(project_id, JobRequirement(effort=Effort.LOW))
@@ -427,7 +435,7 @@ async def test_a_credit_exhausted_circuit_before_its_probe_time_stays_excluded()
     selector = EngineSelector(
         health_service=EngineHealthService(repo),
         cursor_repository=FakeRotationCursorRepository(),
-        descriptors=BY_ENGINE_ID,
+        descriptors=ClaudeloopLocalDescriptors.by_engine_id(),
     )
 
     with pytest.raises(NoEligibleEngine):
@@ -454,7 +462,7 @@ async def test_the_earliest_of_the_two_probe_times_decides() -> None:
     selector = EngineSelector(
         health_service=EngineHealthService(repo),
         cursor_repository=FakeRotationCursorRepository(),
-        descriptors=BY_ENGINE_ID,
+        descriptors=ClaudeloopLocalDescriptors.by_engine_id(),
     )
 
     engine_id, _ = await selector.select_engine(project_id, JobRequirement(effort=Effort.LOW))
@@ -482,7 +490,7 @@ async def test_an_authentication_opened_circuit_has_no_probe_time_and_stays_excl
     selector = EngineSelector(
         health_service=EngineHealthService(repo),
         cursor_repository=FakeRotationCursorRepository(),
-        descriptors=BY_ENGINE_ID,
+        descriptors=ClaudeloopLocalDescriptors.by_engine_id(),
     )
 
     with pytest.raises(NoEligibleEngine):
@@ -495,7 +503,7 @@ async def test_a_recorded_credit_exhaustion_is_probed_again_without_a_hand_edit(
     from dataclasses import replace as _replace
     from datetime import UTC, datetime, timedelta
 
-    from vibey.domain.engine.capacity import CreditsExhausted
+    from vibey.domain.engine.models.credits_exhausted import CreditsExhausted
 
     repo = FakeEngineHealthRepository()
     project_id = uuid4()
@@ -504,7 +512,7 @@ async def test_a_recorded_credit_exhaustion_is_probed_again_without_a_hand_edit(
     selector = EngineSelector(
         health_service=service,
         cursor_repository=FakeRotationCursorRepository(),
-        descriptors=BY_ENGINE_ID,
+        descriptors=ClaudeloopLocalDescriptors.by_engine_id(),
     )
 
     rejected = await service.record_capacity_rejection(
@@ -531,7 +539,7 @@ def test_the_selector_satisfies_its_declared_seam() -> None:
     selector = EngineSelector(
         health_service=EngineHealthService(FakeEngineHealthRepository()),
         cursor_repository=FakeRotationCursorRepository(),
-        descriptors=BY_ENGINE_ID,
+        descriptors=ClaudeloopLocalDescriptors.by_engine_id(),
     )
     assert isinstance(selector, EngineSelectorInterface)
 
@@ -596,7 +604,7 @@ async def test_an_open_local_circuit_hands_the_job_to_a_paid_engine() -> None:
     selector = EngineSelector(
         health_service=EngineHealthService(repo),
         cursor_repository=FakeRotationCursorRepository(),
-        descriptors=BY_ENGINE_ID,
+        descriptors=ClaudeloopLocalDescriptors.by_engine_id(),
     )
 
     engine_id, _ = await selector.select_engine(project_id, JobRequirement(effort=Effort.LOW))
@@ -615,7 +623,7 @@ async def test_a_local_tier_decayed_to_zero_weight_does_not_strand_the_job() -> 
     selector = EngineSelector(
         health_service=EngineHealthService(repo),
         cursor_repository=FakeRotationCursorRepository(),
-        descriptors=BY_ENGINE_ID,
+        descriptors=ClaudeloopLocalDescriptors.by_engine_id(),
     )
 
     engine_id, _ = await selector.select_engine(project_id, JobRequirement(effort=Effort.LOW))
@@ -636,7 +644,7 @@ async def _why_none_fits(
     selector = EngineSelector(
         health_service=EngineHealthService(repo),
         cursor_repository=FakeRotationCursorRepository(),
-        descriptors=BY_ENGINE_ID,
+        descriptors=ClaudeloopLocalDescriptors.by_engine_id(),
     )
     with pytest.raises(NoEligibleEngine) as caught:
         await selector.select_engine(
@@ -701,12 +709,14 @@ async def test_a_circuit_state_this_vibey_cannot_read_is_named_not_swallowed(
 
 
 def test_an_engine_that_lacks_a_capability_the_job_needs_is_said_to() -> None:
-    from vibey.domain.engine.capacity import Available
-    from vibey.domain.engine.circuit import Circuit, CircuitState
-    from vibey.domain.engine.engine import Capability
-    from vibey.domain.engine.rotation import EngineRuntime, rejections
+    from vibey.domain.engine.models.available import Available
+    from vibey.domain.engine.models.capability import Capability
+    from vibey.domain.engine.models.circuit_state import CircuitState
+    from vibey.domain.engine.models.engine_runtime import EngineRuntime
+    from vibey.domain.engine.services.circuit import Circuit
+    from vibey.domain.engine.services.rotation import Rotation
 
-    descriptor = BY_ENGINE_ID[EngineId.GPTOSSLOOP]
+    descriptor = ClaudeloopLocalDescriptors.by_engine_id()[EngineId.GPTOSSLOOP]
     runtime = EngineRuntime(
         engine_id=EngineId.GPTOSSLOOP,
         descriptor=descriptor,
@@ -725,7 +735,7 @@ def test_an_engine_that_lacks_a_capability_the_job_needs_is_said_to() -> None:
         effort=Effort.LOW, capabilities=frozenset(set(Capability) - set(descriptor.capabilities))
     )
 
-    assert rejections([runtime], requirement=needs) == (
+    assert Rotation.rejections([runtime], requirement=needs) == (
         "gptossloop: lacks a capability the job needs",
     )
-    assert rejections([runtime], requirement=JobRequirement(effort=Effort.LOW)) == ()
+    assert Rotation.rejections([runtime], requirement=JobRequirement(effort=Effort.LOW)) == ()

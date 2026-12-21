@@ -17,14 +17,13 @@ from pathlib import Path
 
 import pytest
 
-import vibey.bootstrap.engine.bootstrap as bootstrap
-from vibey.application.engine.dto import PruneReport
-from vibey.application.engine.interfaces.loop_capabilities_interface import (
+from vibey.application.engine.contracts.prune_report import PruneReport
+from vibey.application.engine.services.interfaces.loop_capabilities_interface import (
     LoopCapabilitiesInterface,
 )
-from vibey.application.engine.loop_capabilities_service import LoopCapabilitiesService
-from vibey.bootstrap.engine.bootstrap import loop_capabilities_service
-from vibey.capabilities.runners.snapshot_document_store import SnapshotDocumentStore
+from vibey.application.engine.services.loop_capabilities_service import LoopCapabilitiesService
+from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
+from vibey.capabilities.runners.services.snapshot_document_store import SnapshotDocumentStore
 
 
 def _shipped(tmp_path: Path) -> Path:
@@ -50,16 +49,16 @@ def test_the_service_resolves_from_the_persons_store_and_writes_its_document_the
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     shipped = _shipped(tmp_path)
-    monkeypatch.setattr(bootstrap, "loops_shipped_root", lambda: shipped)
+    monkeypatch.setattr(BootstrapSupport, "loops_shipped_root", lambda: shipped)
     person = tmp_path / "config" / "vibey.toml"
     person.parent.mkdir()
 
-    service = loop_capabilities_service(timedelta(hours=2), user_config=person)
+    service = BootstrapSupport.loop_capabilities_service(timedelta(hours=2), user_config=person)
 
     assert isinstance(service, LoopCapabilitiesService)
     assert isinstance(service, LoopCapabilitiesInterface)
     prepared = service.prepare(project_config=None, folders=())
-    snapshots = person.parent / bootstrap.LOOPS_STORE / "snapshots"
+    snapshots = person.parent / BootstrapSupport.LOOPS_STORE / "snapshots"
     assert prepared.folder.parent == snapshots
     assert SnapshotDocumentStore().read(prepared.document).skills == ("currency-research:audit",)
     service.release(prepared)
@@ -72,22 +71,22 @@ def test_by_default_the_person_is_acp_user_config_and_the_deadline_the_engines(
     person = tmp_path / "config" / "vibey.toml"
     person.parent.mkdir()
     person.write_text("[loops]\nsnapshot_max_age_days = 1\n", encoding="utf-8")
-    monkeypatch.setattr(bootstrap, "acp_user_config", lambda: person)
-    monkeypatch.setenv(bootstrap.ENGINE_RUN_MINUTES_ENV, str(3 * 24 * 60))  # three days
+    monkeypatch.setattr(BootstrapSupport, "acp_user_config", lambda: person)
+    monkeypatch.setenv(BootstrapSupport.ENGINE_RUN_MINUTES_ENV, str(3 * 24 * 60))  # three days
     ages: list[float] = []
 
     class _Pruner:
         def prune(self, snapshots: Path, *, older_than_seconds: float) -> object:
             ages.append(older_than_seconds)
-            assert snapshots == person.parent / bootstrap.LOOPS_STORE / "snapshots"
+            assert snapshots == person.parent / BootstrapSupport.LOOPS_STORE / "snapshots"
             return PruneReport((), ())
 
         def remove(self, folder: Path, snapshots: Path) -> bool:
             raise AssertionError("not here")
 
-    monkeypatch.setattr(bootstrap, "loops_snapshot_pruner", _Pruner)
+    monkeypatch.setattr(BootstrapSupport, "loops_snapshot_pruner", _Pruner)
 
-    loop_capabilities_service().sweep()
+    BootstrapSupport.loop_capabilities_service().sweep()
 
     # The person's one day is shorter than a three-day session: the deadline and an hour win.
     assert ages == [(timedelta(days=3) + timedelta(hours=1)).total_seconds()]
@@ -98,8 +97,10 @@ def test_the_suite_never_reaches_the_developers_own_loops(
 ) -> None:
     """The hermetic fixture in `tests/conftest.py` wraps the module's copy: what the worker
     composes in a test resolves from a person in pytest's own folder."""
-    assert bootstrap.loop_capabilities_service is not loop_capabilities_service
-    service = bootstrap.loop_capabilities_service(timedelta(hours=1))
+    assert (
+        BootstrapSupport.loop_capabilities_service is not BootstrapSupport.loop_capabilities_service
+    )
+    service = BootstrapSupport.loop_capabilities_service(timedelta(hours=1))
     person = service._user_config  # noqa: SLF001
     assert person.is_relative_to(tmp_path_factory.getbasetemp())
-    assert person != bootstrap.acp_user_config()
+    assert person != BootstrapSupport.acp_user_config()

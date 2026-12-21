@@ -6,9 +6,9 @@ from __future__ import annotations
 import logging
 from unittest.mock import MagicMock, patch
 
-from vibey.infrastructure.bootstrap.transports._base import ShipResult
-from vibey.infrastructure.bootstrap.transports.adx import AdxHandler, make_adx_handler
-from vibey.infrastructure.bootstrap.transports.event_hubs import make_event_hubs_handler
+from vibey.infrastructure.bootstrap.controllers.adx_handler import AdxHandler
+from vibey.infrastructure.bootstrap.controllers.event_hubs_handler import EventHubsHandler
+from vibey.infrastructure.bootstrap.models.ship_result import ShipResult
 
 
 def _record(msg: str = "hi") -> logging.LogRecord:
@@ -29,5 +29,5 @@ def test_adx_ship_calls_ingest() -> None:
 
 
 def test_event_hubs_make_returns_none() -> None:
-    assert make_event_hubs_handler() is None
-    assert make_adx_handler() is None
+    assert EventHubsHandler.make_event_hubs_handler() is None
+    assert AdxHandler.make_adx_handler() is None

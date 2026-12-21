@@ -8,14 +8,14 @@ import re
 
 import pytest
 
-from vibey.domain.engine.acp.interfaces.untrusted_text_interface import UntrustedTextInterface
-from vibey.domain.engine.acp.untrusted_text import UNTRUSTED_TEXT, UntrustedText
+from vibey.domain.engine.services.interfaces.untrusted_text_interface import UntrustedTextInterface
+from vibey.domain.engine.services.untrusted_text import UntrustedText
 
 TEXT = UntrustedText()
 
 
 def test_the_helper_satisfies_its_interface() -> None:
-    assert isinstance(UNTRUSTED_TEXT, UntrustedTextInterface)
+    assert isinstance(UntrustedText.untrusted_text(), UntrustedTextInterface)
 
 
 @pytest.mark.parametrize(

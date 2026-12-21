@@ -12,20 +12,21 @@ from pathlib import Path
 import pytest
 
 from tests.application.codexloop.fakes import FakeClock, FakeLogger
-from vibey.domain.codexloop.errors import ConfigurationError
-from vibey.domain.codexloop.savepoint import SavePointRef
-from vibey.infrastructure.codexloop.agent import events as events_mod
-from vibey.infrastructure.codexloop.agent.process import _StdoutCollector
-from vibey.infrastructure.codexloop.clock import AnyioSleeper, SystemClock
-from vibey.infrastructure.codexloop.config import _coerce_field
-from vibey.infrastructure.codexloop.control import FileRunControl
-from vibey.infrastructure.codexloop.git_savepoints import GitSavePointStore
-from vibey.infrastructure.codexloop.snapshot import create_snapshot, restore_snapshot
+from vibey.domain.codexloop.models.configuration_error import ConfigurationError
+from vibey.domain.codexloop.models.save_point_ref import SavePointRef
+from vibey.infrastructure.codexloop.repositories.git_save_point_store import GitSavePointStore
+from vibey.infrastructure.codexloop.services._stdout_collector import _StdoutCollector
+from vibey.infrastructure.codexloop.services.anyio_sleeper import AnyioSleeper
+from vibey.infrastructure.codexloop.services.codexloop_snapshot import CodexloopSnapshot
+from vibey.infrastructure.codexloop.services.events import Events
+from vibey.infrastructure.codexloop.services.file_run_control import FileRunControl
+from vibey.infrastructure.codexloop.services.runner_config import RunnerConfig
+from vibey.infrastructure.codexloop.services.system_clock import SystemClock
 
 
 def test_opt_int_rejects_bool() -> None:
-    assert events_mod._opt_int(True) is None
-    assert events_mod._opt_int(3.0) == 3
+    assert Events._opt_int(True) is None
+    assert Events._opt_int(3.0) == 3
 
 
 @pytest.mark.anyio
@@ -44,7 +45,7 @@ async def test_sleeper_sleeps_when_future(monkeypatch: pytest.MonkeyPatch) -> No
 
 
 def test_coerce_field_fallback() -> None:
-    assert _coerce_field("mystery", 9) == 9
+    assert RunnerConfig._coerce_field("mystery", 9) == 9
 
 
 def test_control_rejects_non_object_payload(tmp_path: Path) -> None:
@@ -93,12 +94,12 @@ def test_snapshot_skips_and_restores(tmp_path: Path) -> None:
     (src / ".codexloop").mkdir()
     (src / ".codexloop" / "x").write_text("skip\n", encoding="utf-8")
     dest = tmp_path / "snap"
-    create_snapshot(cwd=src, dest=dest)
+    CodexloopSnapshot.create_snapshot(cwd=src, dest=dest)
     assert not (dest / ".codexloop").exists()
     assert (dest / "dir" / "nested.txt").is_file()
 
     (src / "dir" / "nested.txt").write_text("changed\n", encoding="utf-8")
-    restore_snapshot(snapshot=dest, cwd=src)
+    CodexloopSnapshot.restore_snapshot(snapshot=dest, cwd=src)
     assert (src / "dir" / "nested.txt").read_text(encoding="utf-8") == "b\n"
     assert (src / "file.txt").read_text(encoding="utf-8") == "a\n"
 
@@ -210,13 +211,13 @@ def test_git_savepoints_missing_index_file(tmp_path: Path) -> None:
 
 
 def test_rollout_error_and_stale_paths(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from vibey.infrastructure.codexloop import rollout as rollout_mod
+    from vibey.infrastructure.codexloop.services.rollout import Rollout
 
-    assert rollout_mod.read_rollout_rate_limits(codex_home=tmp_path / "missing") is None
+    assert Rollout.read_rollout_rate_limits(codex_home=tmp_path / "missing") is None
 
     home = tmp_path / "codex"
     home.mkdir()
-    assert rollout_mod.read_rollout_rate_limits(codex_home=home) is None
+    assert Rollout.read_rollout_rate_limits(codex_home=home) is None
 
     nested = home / "sessions"
     nested.mkdir()
@@ -226,7 +227,7 @@ def test_rollout_error_and_stale_paths(tmp_path: Path, monkeypatch: pytest.Monke
 
     os.utime(old, (0, 0))
     assert (
-        rollout_mod.read_rollout_rate_limits(
+        Rollout.read_rollout_rate_limits(
             codex_home=home,
             now=datetime(2026, 1, 1, tzinfo=UTC),
             max_age=timedelta(minutes=1),
@@ -238,19 +239,18 @@ def test_rollout_error_and_stale_paths(tmp_path: Path, monkeypatch: pytest.Monke
         raise OSError("walk")
 
     monkeypatch.setattr(os, "walk", boom_walk)
-    assert rollout_mod._newest_contained_jsonl(home) is None
+    assert Rollout._newest_contained_jsonl(home) is None
     monkeypatch.undo()
 
-    assert rollout_mod._contained(Path("/tmp/outside"), home) is False
+    assert Rollout._contained(Path("/tmp/outside"), home) is False
 
     def bad_resolve(self: Path) -> Path:
         raise OSError("x")
 
     monkeypatch.setattr(Path, "resolve", bad_resolve)
-    assert rollout_mod._contained(old, home) is False
+    assert Rollout._contained(old, home) is False
     assert (
-        rollout_mod._read(codex_home=home, max_age=timedelta(minutes=1), now=datetime.now(UTC))
-        is None
+        Rollout._read(codex_home=home, max_age=timedelta(minutes=1), now=datetime.now(UTC)) is None
     )
     monkeypatch.undo()
 
@@ -258,48 +258,50 @@ def test_rollout_error_and_stale_paths(tmp_path: Path, monkeypatch: pytest.Monke
         raise OSError("stat")
 
     monkeypatch.setattr(Path, "stat", bad_stat)
-    assert rollout_mod._is_stale(old, now=datetime.now(UTC), max_age=timedelta(minutes=1)) is True
+    assert Rollout._is_stale(old, now=datetime.now(UTC), max_age=timedelta(minutes=1)) is True
     monkeypatch.undo()
 
     bad_file = home / "bad.jsonl"
     bad_file.write_bytes(b"\xff\xfe")
-    assert rollout_mod._parse_file(bad_file, now=datetime.now(UTC)) is None
+    assert Rollout._parse_file(bad_file, now=datetime.now(UTC)) is None
 
     def boom_read(*_a: object, **_k: object) -> object:
         raise RuntimeError("explode")
 
-    monkeypatch.setattr(rollout_mod, "_read", boom_read)
-    assert rollout_mod.read_rollout_rate_limits(codex_home=home) is None
+    monkeypatch.setattr(Rollout, "_read", boom_read)
+    assert Rollout.read_rollout_rate_limits(codex_home=home) is None
 
 
 def test_ratelimits_helpers() -> None:
-    from vibey.infrastructure.codexloop.appserver import ratelimits as rl
+    from vibey.infrastructure.codexloop.services.ratelimits import Ratelimits
 
     now = datetime(2026, 1, 1, tzinfo=UTC)
-    assert rl.plan_windows_from_rpc([], now=now) is None
-    assert rl.plan_windows_from_rpc({"payload": {}}, now=now) is None
-    assert rl._rate_limits_blob({"rate_limits": {"primary": {}}}) is not None
-    assert rl._rate_limits_blob({"payload": {"rate_limits": {"primary": {}}}}) is not None
-    assert rl._rate_limits_blob({"primary": {}}) is not None
-    assert rl._window("x", now=now) is None
-    assert rl._window({"window_minutes": True}, now=now) is None
-    assert rl._window({"window_minutes": 5, "used_percent": 1.5}, now=now) is not None
-    assert rl._resets_at({"resets_at": True}, now=now) is None
-    assert rl._resets_at({"resets_at": 1_700_000_000}, now=now) is not None
-    assert rl._resets_at({"resets_in_seconds": True}, now=now) is None
-    assert rl._resets_at({"resets_in_seconds": 30}, now=now) is not None
-    assert rl._opt_str(1) is None
-    assert rl._opt_int(True) is None
-    assert rl._opt_int(3.0) == 3
-    assert rl._opt_int("x") is None
-    assert rl._opt_float(True) is None
-    assert rl._opt_float(1.5) == 1.5
-    win = rl._window({"window_minutes": 5, "resets_at": 1e400}, now=now)
+    assert Ratelimits.plan_windows_from_rpc([], now=now) is None
+    assert Ratelimits.plan_windows_from_rpc({"payload": {}}, now=now) is None
+    assert Ratelimits._rate_limits_blob({"rate_limits": {"primary": {}}}) is not None
+    assert Ratelimits._rate_limits_blob({"payload": {"rate_limits": {"primary": {}}}}) is not None
+    assert Ratelimits._rate_limits_blob({"primary": {}}) is not None
+    assert Ratelimits._window("x", now=now) is None
+    assert Ratelimits._window({"window_minutes": True}, now=now) is None
+    assert Ratelimits._window({"window_minutes": 5, "used_percent": 1.5}, now=now) is not None
+    assert Ratelimits._resets_at({"resets_at": True}, now=now) is None
+    assert Ratelimits._resets_at({"resets_at": 1_700_000_000}, now=now) is not None
+    assert Ratelimits._resets_at({"resets_in_seconds": True}, now=now) is None
+    assert Ratelimits._resets_at({"resets_in_seconds": 30}, now=now) is not None
+    assert Ratelimits._opt_str(1) is None
+    assert Ratelimits._opt_int(True) is None
+    assert Ratelimits._opt_int(3.0) == 3
+    assert Ratelimits._opt_int("x") is None
+    assert Ratelimits._opt_float(True) is None
+    assert Ratelimits._opt_float(1.5) == 1.5
+    win = Ratelimits._window({"window_minutes": 5, "resets_at": 1e400}, now=now)
     assert win is None or win.resets_at is None
 
 
 def test_doctor_private_failure_paths() -> None:
-    from vibey.infrastructure.codexloop.doctor_env import CodexDoctorEnvironment, _default_run
+    from vibey.infrastructure.codexloop.services.codex_doctor_environment import (
+        CodexDoctorEnvironment,
+    )
 
     env = CodexDoctorEnvironment(run=lambda *_a, **_k: (_ for _ in ()).throw(OSError("x")))
     assert env._codex_version("codex") is None
@@ -328,5 +330,5 @@ def test_doctor_private_failure_paths() -> None:
     )
     assert env3._probe_app_server_live() is False
 
-    result = _default_run([sys.executable, "-c", "print('ok')"], timeout=5)
+    result = CodexDoctorEnvironment._default_run([sys.executable, "-c", "print('ok')"], timeout=5)
     assert result.returncode == 0

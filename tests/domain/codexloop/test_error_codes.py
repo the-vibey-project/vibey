@@ -5,26 +5,16 @@ from __future__ import annotations
 
 import pytest
 
-from vibey.domain.codexloop.error_codes import (
-    AUTH_CODES,
-    FATAL_CODES,
-    QUOTA_CODES,
-    THROTTLE_CODES,
-    TRANSIENT_CODES,
-    WINDOW_CODES,
-    ErrorClass,
-    classify_code,
-)
-from vibey.domain.codexloop.errors import (
-    AuthError,
-    BudgetExceeded,
-    CapacityError,
-    CodexBinaryError,
-    CodexloopError,
-    CodexProtocolError,
-    ConfigurationError,
-    WaitDeadlineExceeded,
-)
+from vibey.domain.codexloop.models.auth_error import AuthError
+from vibey.domain.codexloop.models.budget_exceeded import BudgetExceeded
+from vibey.domain.codexloop.models.capacity_error import CapacityError
+from vibey.domain.codexloop.models.codex_binary_error import CodexBinaryError
+from vibey.domain.codexloop.models.codex_protocol_error import CodexProtocolError
+from vibey.domain.codexloop.models.codexloop_error import CodexloopError
+from vibey.domain.codexloop.models.configuration_error import ConfigurationError
+from vibey.domain.codexloop.models.error_class import ErrorClass
+from vibey.domain.codexloop.models.wait_deadline_exceeded import WaitDeadlineExceeded
+from vibey.domain.codexloop.services.error_codes import ErrorCodes
 
 CODE_TABLE: list[tuple[str, ErrorClass]] = [
     ("insufficient_quota", ErrorClass.QUOTA),
@@ -43,44 +33,46 @@ CODE_TABLE: list[tuple[str, ErrorClass]] = [
     ("invalid_prompt", ErrorClass.FATAL),
 ]
 
-RETRYABLE_SETS = (WINDOW_CODES, THROTTLE_CODES, TRANSIENT_CODES)
+RETRYABLE_SETS = (ErrorCodes.WINDOW_CODES, ErrorCodes.THROTTLE_CODES, ErrorCodes.TRANSIENT_CODES)
 
 
 @pytest.mark.parametrize(("code", "expected"), CODE_TABLE)
 def test_classify_code_maps_known_codes(code: str, expected: ErrorClass) -> None:
-    assert classify_code(code, None) == expected
+    assert ErrorCodes.classify_code(code, None) == expected
 
 
 @pytest.mark.parametrize(("type_", "expected"), CODE_TABLE)
 def test_classify_code_consults_type_when_code_absent(type_: str, expected: ErrorClass) -> None:
-    assert classify_code(None, type_) == expected
+    assert ErrorCodes.classify_code(None, type_) == expected
 
 
 def test_classify_code_unknown_falls_through() -> None:
-    assert classify_code("totally_unknown_code", None) == ErrorClass.UNKNOWN
-    assert classify_code(None, "totally_unknown_type") == ErrorClass.UNKNOWN
-    assert classify_code(None, None) == ErrorClass.UNKNOWN
+    assert ErrorCodes.classify_code("totally_unknown_code", None) == ErrorClass.UNKNOWN
+    assert ErrorCodes.classify_code(None, "totally_unknown_type") == ErrorClass.UNKNOWN
+    assert ErrorCodes.classify_code(None, None) == ErrorClass.UNKNOWN
 
 
 def test_classify_code_prefers_code_over_type() -> None:
-    assert classify_code("insufficient_quota", "usage_limit_reached") == ErrorClass.QUOTA
-    assert classify_code("rate_limit_exceeded", "insufficient_quota") == ErrorClass.THROTTLE
+    assert ErrorCodes.classify_code("insufficient_quota", "usage_limit_reached") == ErrorClass.QUOTA
+    assert (
+        ErrorCodes.classify_code("rate_limit_exceeded", "insufficient_quota") == ErrorClass.THROTTLE
+    )
 
 
 def test_quota_and_auth_disjoint_from_every_retryable_set() -> None:
-    for non_retryable in (QUOTA_CODES, AUTH_CODES):
+    for non_retryable in (ErrorCodes.QUOTA_CODES, ErrorCodes.AUTH_CODES):
         for retryable in RETRYABLE_SETS:
             assert non_retryable.isdisjoint(retryable)
 
 
 def test_taxonomy_sets_are_frozen() -> None:
     for codes in (
-        QUOTA_CODES,
-        AUTH_CODES,
-        WINDOW_CODES,
-        THROTTLE_CODES,
-        TRANSIENT_CODES,
-        FATAL_CODES,
+        ErrorCodes.QUOTA_CODES,
+        ErrorCodes.AUTH_CODES,
+        ErrorCodes.WINDOW_CODES,
+        ErrorCodes.THROTTLE_CODES,
+        ErrorCodes.TRANSIENT_CODES,
+        ErrorCodes.FATAL_CODES,
     ):
         assert isinstance(codes, frozenset)
 

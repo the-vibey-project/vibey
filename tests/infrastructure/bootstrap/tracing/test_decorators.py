@@ -1,5 +1,5 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
-"""Tests for ``vibey.infrastructure.bootstrap.tracing.decorators``."""
+"""Tests for ``vibey.infrastructure.bootstrap.services.decorators``."""
 
 from __future__ import annotations
 
@@ -9,51 +9,48 @@ import time
 
 import pytest
 
-from vibey.infrastructure.bootstrap.alerts import (
-    register_dispatcher,
-    reset_state,
-)
-from vibey.infrastructure.bootstrap.counters import _reset_counters, counter_snapshot
-from vibey.infrastructure.bootstrap.tracing.decorators import traced
-from vibey.infrastructure.bootstrap.tracing.latency import latency_snapshot, reset_latency_state
+from vibey.infrastructure.bootstrap.services._latency_samples import _LatencySamples
+from vibey.infrastructure.bootstrap.services.counters import Counters
+from vibey.infrastructure.bootstrap.services.decorators import Decorators
+from vibey.infrastructure.bootstrap.services.dispatcher import Dispatcher
 
 
 @pytest.fixture(autouse=True)
 def _reset() -> None:
-    reset_latency_state()
-    reset_state()
-    _reset_counters()
+    _LatencySamples.reset_latency_state()
+    Dispatcher.reset_state()
+    Counters._reset_counters()
 
 
 def test_sync_records_latency() -> None:
-    @traced(operation="t.sync_records")
+    @Decorators.traced(operation="t.sync_records")
     def f() -> int:
         return 1
 
     f()
-    snap = latency_snapshot()
+    snap = _LatencySamples.latency_snapshot()
     assert snap["t.sync_records"]["count"] == 1
     assert snap["t.sync_records"]["errors"] == 0
 
 
 def test_async_records_latency() -> None:
-    @traced(operation="t.async_records")
+    @Decorators.traced(operation="t.async_records")
     async def f() -> int:
         return 1
 
     asyncio.run(f())
-    snap = latency_snapshot()
+    snap = _LatencySamples.latency_snapshot()
     assert snap["t.async_records"]["count"] == 1
 
 
 def test_records_error_path() -> None:
-    @traced(operation="t.error_path")
+    @Decorators.traced(operation="t.error_path")
     def f() -> None:
         raise ValueError("boom")
 
     with pytest.raises(ValueError):
         f()
-    snap = latency_snapshot()
+    snap = _LatencySamples.latency_snapshot()
     assert snap["t.error_path"]["count"] == 1
     assert snap["t.error_path"]["errors"] == 1
 
@@ -67,7 +64,7 @@ def test_skips_arg_serialization_when_debug_off(caplog: pytest.LogCaptureFixture
             seen_repr_calls.append("touched")
             return "<heavy>"
 
-    @traced(operation="t.no_arg_render")
+    @Decorators.traced(operation="t.no_arg_render")
     def f(obj: Heavy) -> int:
         return 1
 
@@ -78,7 +75,7 @@ def test_skips_arg_serialization_when_debug_off(caplog: pytest.LogCaptureFixture
 
 
 def test_sensitive_args_masked(caplog: pytest.LogCaptureFixture) -> None:
-    @traced(operation="t.masking", sensitive_args=("password",))
+    @Decorators.traced(operation="t.masking", sensitive_args=("password",))
     def f(user: str, password: str) -> int:
         return 1
 
@@ -95,9 +92,9 @@ def test_alert_on_error_fires() -> None:
     def sender(recipients: list[str], subject: str, body: str) -> None:
         received.append((recipients, subject, body))
 
-    register_dispatcher(sender, recipients=["ops@example.com"])
+    Dispatcher.register_dispatcher(sender, recipients=["ops@example.com"])
 
-    @traced(operation="t.alert_on_err", alert_on_error="critical")
+    @Decorators.traced(operation="t.alert_on_err", alert_on_error="critical")
     def f() -> None:
         raise RuntimeError("nope")
 
@@ -110,28 +107,28 @@ def test_alert_on_error_fires() -> None:
 def test_slow_threshold_fires_warn(caplog: pytest.LogCaptureFixture) -> None:
     """WARN-severity alerts are log-only by spec; verify via counter + log."""
 
-    @traced(operation="t.slow_warn", slow_threshold_seconds=0.001)
+    @Decorators.traced(operation="t.slow_warn", slow_threshold_seconds=0.001)
     def f() -> None:
         time.sleep(0.02)
 
     with caplog.at_level(
-        logging.WARNING, logger="vibey.infrastructure.bootstrap.alerts.dispatcher"
+        logging.WARNING, logger="vibey.infrastructure.bootstrap.services.dispatcher"
     ):
         f()
     # Latency was still recorded with slow=True
-    snap = latency_snapshot()
+    snap = _LatencySamples.latency_snapshot()
     assert snap["t.slow_warn"]["slow"] == 1
     # WARN counter ticked
-    assert counter_snapshot().get("alerts.warn", 0) >= 1
+    assert Counters.counter_snapshot().get("alerts.warn", 0) >= 1
     # The slow-budget log line fired
     assert any("slow:" in r.message or "slow: " in r.message for r in caplog.records)
 
 
 def test_entry_extra_carries_call_args_only_when_there_are_some() -> None:
-    from vibey.infrastructure.bootstrap.tracing.decorators import _build_entry_extra
+    from vibey.infrastructure.bootstrap.services.decorators import Decorators
 
-    assert _build_entry_extra("op", "t1", None) == {"operation": "op", "trace_id": "t1"}
-    assert _build_entry_extra("op", "t1", {"a": "1"}) == {
+    assert Decorators._build_entry_extra("op", "t1", None) == {"operation": "op", "trace_id": "t1"}
+    assert Decorators._build_entry_extra("op", "t1", {"a": "1"}) == {
         "operation": "op",
         "trace_id": "t1",
         "call_args": {"a": "1"},
@@ -141,7 +138,7 @@ def test_entry_extra_carries_call_args_only_when_there_are_some() -> None:
 def test_async_exit_log_leaves_the_result_out_unless_asked(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    @traced(operation="t.async_quiet_result")
+    @Decorators.traced(operation="t.async_quiet_result")
     async def f() -> str:
         return "secret-result"
 

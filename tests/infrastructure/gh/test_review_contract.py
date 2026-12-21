@@ -12,20 +12,17 @@ import json
 import re
 import shlex
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 
-from vibey.infrastructure.gh import install, local_review
-from vibey.infrastructure.gh.config import GhConfig
-from vibey.infrastructure.gh.install import WORKFLOWS, render_workflow
-from vibey.infrastructure.gh.interfaces import ReviewContractPort
-from vibey.infrastructure.gh.review_contract import (
-    DEFAULT_FIELD_SCHEMAS,
-    DIFF_GROUNDABLE,
-    REQUIRES_WIDER_CONTEXT,
-    REVIEW_CONTRACT,
-    ReviewContract,
+from vibey.infrastructure.gh.models.gh_config import GhConfig
+from vibey.infrastructure.gh.services.action import Action
+from vibey.infrastructure.gh.services.interfaces.review_contract_port_interface import (
+    ReviewContractPortInterface,
 )
+from vibey.infrastructure.gh.services.local_review import LocalReview
+from vibey.infrastructure.gh.services.review_contract import ReviewContract
 
 # The `--json-schema` the paid exact-head reviewer was held to while it was a hand-written
 # literal in `templates/workflows/pr-review.yml` (as of 4e9adf18), verbatim. The template
@@ -96,7 +93,7 @@ def _schema_argument(text: str, marker: str = "links_valid") -> str:
 def _rendered_pr_review() -> str:
     """`pr-review.yml` as `vibey-gh install` writes it. The template alone holds only a
     placeholder where the schema goes; what the reviewer is held to exists only rendered."""
-    return render_workflow(WORKFLOWS / "pr-review.yml", GhConfig(root=Path(".")))
+    return Action.render_workflow(Action.WORKFLOWS / "pr-review.yml", GhConfig(root=Path(".")))
 
 
 def _primary_review_schema() -> dict:
@@ -110,22 +107,26 @@ def test_the_contract_covers_the_primary_review_schema_exactly():
     — and the local fallback would silently neither ask for it nor placeholder it."""
     schema = _primary_review_schema()
 
-    assert set(REVIEW_CONTRACT.fields) == set(schema["required"])
-    assert set(REVIEW_CONTRACT.fields) == set(schema["properties"])
+    assert set(ReviewContract.review_contract().fields) == set(schema["required"])
+    assert set(ReviewContract.review_contract().fields) == set(schema["properties"])
 
 
 def test_the_local_fallback_asks_for_exactly_the_diff_groundable_half():
-    assert REVIEW_CONTRACT.diff_groundable == ("pass", "summary", "findings")
-    assert set(local_review.REVIEW_SCHEMA["properties"]) == set(REVIEW_CONTRACT.diff_groundable)
-    assert local_review.REVIEW_SCHEMA["required"] == list(REVIEW_CONTRACT.diff_groundable)
-    assert REVIEW_CONTRACT.requires_wider_context == local_review.UNEVALUATED_FIELDS
+    assert ReviewContract.review_contract().diff_groundable == ("pass", "summary", "findings")
+    assert set(LocalReview.REVIEW_SCHEMA["properties"]) == set(
+        ReviewContract.review_contract().diff_groundable
+    )
+    assert LocalReview.REVIEW_SCHEMA["required"] == list(
+        ReviewContract.review_contract().diff_groundable
+    )
+    assert ReviewContract.review_contract().requires_wider_context == LocalReview.UNEVALUATED_FIELDS
 
 
 def test_the_documentation_contract_is_the_half_a_diff_cannot_carry():
     """Named individually rather than by count: each one is a statement about documents
     the diff does not contain, and a reader should be able to check that claim field by
     field."""
-    assert REVIEW_CONTRACT.requires_wider_context == (
+    assert ReviewContract.review_contract().requires_wider_context == (
         "complete",
         "accurate",
         "human_readable",
@@ -156,10 +157,10 @@ def test_fields_is_the_two_halves_in_order_and_not_the_yaml_key_order():
     """
     schema = _primary_review_schema()
 
-    assert REVIEW_CONTRACT.fields == (
-        tuple(local_review.REVIEW_SCHEMA["required"]) + local_review.UNEVALUATED_FIELDS
+    assert ReviewContract.review_contract().fields == (
+        tuple(LocalReview.REVIEW_SCHEMA["required"]) + LocalReview.UNEVALUATED_FIELDS
     )
-    assert REVIEW_CONTRACT.fields[:3] == ("pass", "summary", "findings")
+    assert ReviewContract.review_contract().fields[:3] == ("pass", "summary", "findings")
     # The concrete fact the "not schema order" claim rests on. Reorder the YAML to match
     # and this fails, which is the moment to change the docstring rather than ignore it.
     assert list(schema["properties"])[1] == "complete"
@@ -169,24 +170,26 @@ def test_fields_is_the_two_halves_in_order_and_not_the_yaml_key_order():
 @pytest.mark.parametrize(
     ("field", "half"),
     [
-        ("pass", DIFF_GROUNDABLE),
-        ("findings", DIFF_GROUNDABLE),
-        ("audience_order", REQUIRES_WIDER_CONTEXT),
-        ("links_valid", REQUIRES_WIDER_CONTEXT),
+        ("pass", ReviewContract.DIFF_GROUNDABLE),
+        ("findings", ReviewContract.DIFF_GROUNDABLE),
+        ("audience_order", ReviewContract.REQUIRES_WIDER_CONTEXT),
+        ("links_valid", ReviewContract.REQUIRES_WIDER_CONTEXT),
     ],
 )
 def test_classify_names_the_half(field, half):
-    assert REVIEW_CONTRACT.classify(field) == half
-    assert REVIEW_CONTRACT.is_diff_groundable(field) is (half == DIFF_GROUNDABLE)
+    assert ReviewContract.review_contract().classify(field) == half
+    assert ReviewContract.review_contract().is_diff_groundable(field) is (
+        half == ReviewContract.DIFF_GROUNDABLE
+    )
 
 
 def test_an_unknown_field_raises_rather_than_defaulting_to_either_answer():
     """Defaulting to "diff-groundable" would licence a local model to certify something
     nobody decided it could; defaulting the other way would silently drop a judgment."""
     with pytest.raises(KeyError, match="not a review field"):
-        REVIEW_CONTRACT.classify("verdict")
+        ReviewContract.review_contract().classify("verdict")
     with pytest.raises(KeyError):
-        REVIEW_CONTRACT.is_diff_groundable("verdict")
+        ReviewContract.review_contract().is_diff_groundable("verdict")
 
 
 def test_a_field_cannot_sit_in_both_halves():
@@ -218,7 +221,11 @@ def test_a_half_cannot_name_the_same_field_twice(half: str, other: str):
     Both halves are exercised because the guard is a loop over the two, and a loop only
     ever entered once would leave the other half unguarded.
     """
-    label = DIFF_GROUNDABLE if half == "diff_groundable" else REQUIRES_WIDER_CONTEXT
+    label = (
+        ReviewContract.DIFF_GROUNDABLE
+        if half == "diff_groundable"
+        else ReviewContract.REQUIRES_WIDER_CONTEXT
+    )
     kwargs = {half: ("pass", "summary", "summary"), other: ()}
     with pytest.raises(ValueError, match=f"{label} review fields must be unique"):
         ReviewContract(**kwargs)  # type: ignore[arg-type]
@@ -228,14 +235,14 @@ def test_the_placeholders_are_shape_compatibility_and_say_so():
     """`audience_order` is unevaluated AND emitted as `true`. Both are true at once, and
     the reconciliation has to be readable from the code rather than inferred from a
     boolean that looks like an answer."""
-    placeholders = REVIEW_CONTRACT.placeholders()
+    placeholders = ReviewContract.review_contract().placeholders()
 
-    assert set(placeholders) == set(REVIEW_CONTRACT.requires_wider_context)
+    assert set(placeholders) == set(ReviewContract.review_contract().requires_wider_context)
     assert placeholders["audience_order"] is True
     assert all(value is True for value in placeholders.values())
     # The value alone is a lie; the notice is what makes the pair honest, so it travels
     # in the same verdict.
-    assert "NOT evaluated" in REVIEW_CONTRACT.unevaluated_notice
+    assert "NOT evaluated" in ReviewContract.review_contract().unevaluated_notice
 
 
 def test_a_repository_can_declare_its_own_split():
@@ -254,13 +261,13 @@ def test_a_repository_can_declare_its_own_split():
 
 
 def test_the_contract_satisfies_the_declared_seam():
-    assert isinstance(REVIEW_CONTRACT, ReviewContractPort)
-    assert ReviewContract.default() == REVIEW_CONTRACT
+    assert isinstance(ReviewContract.review_contract(), ReviewContractPortInterface)
+    assert ReviewContract.default() == ReviewContract.review_contract()
 
     # Including the placeholder value itself: it decides what `placeholders()` writes into
     # every verdict, so a caller holding only the seam has to be able to read it, and a
     # substitute implementation must not be able to satisfy the Protocol without it.
-    port: ReviewContractPort = REVIEW_CONTRACT
+    port: ReviewContractPortInterface = ReviewContract.review_contract()
     assert port.unevaluated_placeholder is True
     assert set(port.placeholders().values()) == {port.unevaluated_placeholder}
     # The schema is read through the same seam, so a substitute contract has to render one.
@@ -278,12 +285,15 @@ def test_the_rendered_schema_is_the_hand_written_one_it_replaced():
 
     assert json.loads(rendered) == json.loads(LEGACY_REVIEW_SCHEMA)
     assert rendered == LEGACY_REVIEW_SCHEMA
-    assert json.dumps(REVIEW_CONTRACT.json_schema(), separators=(",", ":")) == rendered
+    assert (
+        json.dumps(ReviewContract.review_contract().json_schema(), separators=(",", ":"))
+        == rendered
+    )
 
 
 def test_the_template_carries_placeholders_and_never_a_hand_written_schema():
     """A literal beside the placeholders is how a second copy creeps back in."""
-    raw = (WORKFLOWS / "pr-review.yml").read_text(encoding="utf-8")
+    raw = (Action.WORKFLOWS / "pr-review.yml").read_text(encoding="utf-8")
 
     assert (
         "--json-schema '${{ steps.half.outputs.half == 'requires-wider-context' && "
@@ -309,21 +319,27 @@ def _deployed_copies() -> list:
 def test_every_deployed_copy_asks_what_the_contract_says(path: Path):
     deployed = _schema_arguments(path.read_text(encoding="utf-8"))
 
-    assert json.loads(deployed["full"]) == REVIEW_CONTRACT.json_schema()
-    assert json.loads(deployed["wider"]) == REVIEW_CONTRACT.json_schema([REQUIRES_WIDER_CONTEXT])
+    assert json.loads(deployed["full"]) == ReviewContract.review_contract().json_schema()
+    assert json.loads(deployed["wider"]) == ReviewContract.review_contract().json_schema(
+        [ReviewContract.REQUIRES_WIDER_CONTEXT]
+    )
 
 
 def test_the_full_schema_requires_every_field_in_schema_order():
-    schema = REVIEW_CONTRACT.json_schema()
+    schema = ReviewContract.review_contract().json_schema()
     judged = [
-        name for name in DEFAULT_FIELD_SCHEMAS if name not in ("wider_summary", "wider_findings")
+        name
+        for name in ReviewContract.DEFAULT_FIELD_SCHEMAS
+        if name not in ("wider_summary", "wider_findings")
     ]
 
     assert schema["type"] == "object"
     assert list(schema["properties"]) == judged
     assert schema["required"] == judged
-    assert set(schema["required"]) == set(REVIEW_CONTRACT.fields)
-    assert schema == REVIEW_CONTRACT.json_schema((DIFF_GROUNDABLE, REQUIRES_WIDER_CONTEXT))
+    assert set(schema["required"]) == set(ReviewContract.review_contract().fields)
+    assert schema == ReviewContract.review_contract().json_schema(
+        (ReviewContract.DIFF_GROUNDABLE, ReviewContract.REQUIRES_WIDER_CONTEXT)
+    )
 
 
 def test_one_half_is_exactly_that_half():
@@ -331,9 +347,9 @@ def test_one_half_is_exactly_that_half():
     fields, all of them, and nothing from the other half. The wider half asked ALONE also
     asks where to write its own prose and findings -- `summary` and `findings` are the
     other lane's -- and asks them after its judgments, verdict before words."""
-    diff = REVIEW_CONTRACT.json_schema([DIFF_GROUNDABLE])
-    wider = REVIEW_CONTRACT.json_schema([REQUIRES_WIDER_CONTEXT])
-    judgments = list(REVIEW_CONTRACT.requires_wider_context)
+    diff = ReviewContract.review_contract().json_schema([ReviewContract.DIFF_GROUNDABLE])
+    wider = ReviewContract.review_contract().json_schema([ReviewContract.REQUIRES_WIDER_CONTEXT])
+    judgments = list(ReviewContract.review_contract().requires_wider_context)
 
     assert diff["required"] == ["pass", "summary", "findings"]
     assert list(diff["properties"]) == diff["required"]
@@ -351,11 +367,13 @@ def test_one_half_is_exactly_that_half():
     ]
 
 
-@pytest.mark.parametrize("halves", [[], ["everything"], [DIFF_GROUNDABLE, "diff-only"]])
+@pytest.mark.parametrize(
+    "halves", [[], ["everything"], [ReviewContract.DIFF_GROUNDABLE, "diff-only"]]
+)
 def test_a_half_that_does_not_exist_is_refused(halves):
     """An empty or misspelt selection would otherwise render a schema that asks nothing."""
     with pytest.raises(ValueError, match="halves must name"):
-        REVIEW_CONTRACT.json_schema(halves)
+        ReviewContract.review_contract().json_schema(halves)
 
 
 def test_a_field_with_no_declared_type_raises_rather_than_being_guessed():
@@ -363,7 +381,7 @@ def test_a_field_with_no_declared_type_raises_rather_than_being_guessed():
     question than the one the gate reads."""
     contract = ReviewContract(diff_groundable=("pass",), requires_wider_context=("house_style",))
 
-    assert contract.json_schema([DIFF_GROUNDABLE])["required"] == ["pass"]
+    assert contract.json_schema([ReviewContract.DIFF_GROUNDABLE])["required"] == ["pass"]
     with pytest.raises(KeyError, match="no JSON type declared for review field.s.: house_style"):
         contract.json_schema()
 
@@ -388,11 +406,11 @@ def test_a_repository_can_declare_its_own_types():
 
 
 def test_the_rendered_schema_cannot_reach_back_into_the_contract():
-    schema = REVIEW_CONTRACT.json_schema()
+    schema = ReviewContract.review_contract().json_schema()
     schema["properties"]["findings"]["items"]["required"].append("mutated")
     schema["properties"]["pass"]["type"] = "string"
 
-    fresh = REVIEW_CONTRACT.json_schema()
+    fresh = ReviewContract.review_contract().json_schema()
     assert "mutated" not in fresh["properties"]["findings"]["items"]["required"]
     assert fresh["properties"]["pass"] == {"type": "boolean"}
 
@@ -411,7 +429,7 @@ def test_an_apostrophe_in_a_schema_cannot_break_the_single_quoted_argument(monke
             "wider_findings": {"type": "array"},
         },
     )
-    monkeypatch.setattr(install, "REVIEW_CONTRACT", contract)
+    monkeypatch.setattr(ReviewContract, "review_contract", Mock(return_value=contract))
 
     arguments = _schema_arguments(_rendered_pr_review(), marker="house_style")
 
@@ -428,23 +446,30 @@ def test_the_full_schema_never_asks_for_the_wider_report_fields():
     """The report fields exist for a reviewer answering the wider half ALONE. One reviewer
     answering both halves writes `summary` and `findings`; handing it two more names to
     write the same things into would change the review it has always been asked for."""
-    full = REVIEW_CONTRACT.json_schema()
-    both = REVIEW_CONTRACT.json_schema([DIFF_GROUNDABLE, REQUIRES_WIDER_CONTEXT])
-    diff = REVIEW_CONTRACT.json_schema([DIFF_GROUNDABLE])
+    full = ReviewContract.review_contract().json_schema()
+    both = ReviewContract.review_contract().json_schema(
+        [ReviewContract.DIFF_GROUNDABLE, ReviewContract.REQUIRES_WIDER_CONTEXT]
+    )
+    diff = ReviewContract.review_contract().json_schema([ReviewContract.DIFF_GROUNDABLE])
 
     for schema in (full, both, diff):
-        assert not set(REVIEW_CONTRACT.wider_report_fields) & set(schema["properties"])
-    assert REVIEW_CONTRACT.wider_report_fields == ("wider_summary", "wider_findings")
+        assert not set(ReviewContract.review_contract().wider_report_fields) & set(
+            schema["properties"]
+        )
+    assert ReviewContract.review_contract().wider_report_fields == (
+        "wider_summary",
+        "wider_findings",
+    )
 
 
 def test_the_report_fields_are_neither_half():
     """They are where one lane says what it found, not judgments: nothing classifies them,
     and nothing placeholders them."""
-    for name in REVIEW_CONTRACT.wider_report_fields:
-        assert name not in REVIEW_CONTRACT.fields
-        assert name not in REVIEW_CONTRACT.placeholders()
+    for name in ReviewContract.review_contract().wider_report_fields:
+        assert name not in ReviewContract.review_contract().fields
+        assert name not in ReviewContract.review_contract().placeholders()
         with pytest.raises(KeyError, match="not a review field"):
-            REVIEW_CONTRACT.classify(name)
+            ReviewContract.review_contract().classify(name)
 
 
 def test_a_report_field_cannot_also_be_a_judgment():
@@ -482,7 +507,7 @@ def test_a_repository_can_name_its_own_report_fields():
         wider_findings_field="house_issues",
     )
 
-    wider = contract.json_schema([REQUIRES_WIDER_CONTEXT])
+    wider = contract.json_schema([ReviewContract.REQUIRES_WIDER_CONTEXT])
 
     assert wider["required"] == ["house_style", "house_notes", "house_issues"]
 
@@ -497,7 +522,7 @@ def test_an_untyped_report_field_raises_like_any_other():
 
     assert contract.json_schema()["required"] == ["pass", "house_style"]
     with pytest.raises(KeyError, match="wider_summary, wider_findings"):
-        contract.json_schema([REQUIRES_WIDER_CONTEXT])
+        contract.json_schema([ReviewContract.REQUIRES_WIDER_CONTEXT])
 
 
 # --------------------------------------------------------------------------------------
@@ -510,13 +535,17 @@ def test_every_documentation_judgment_carries_the_question_a_reviewer_is_asked()
     too, and a local model asked for sixteen bare field names guesses at what each means.
     Each judgment's question lives beside its type, in the one table, so the prompt a
     reviewer is handed cannot list a judgment the schema lacks or skip one it has."""
-    asked = REVIEW_CONTRACT.questions()
+    asked = ReviewContract.review_contract().questions()
 
-    assert [name for name, _ in asked] == list(REVIEW_CONTRACT.requires_wider_context)
+    assert [name for name, _ in asked] == list(
+        ReviewContract.review_contract().requires_wider_context
+    )
     for name, question in asked:
-        assert question.strip() and question == REVIEW_CONTRACT.field_questions[name]
+        assert (
+            question.strip() and question == ReviewContract.review_contract().field_questions[name]
+        )
     # A seam reader gets the same table.
-    port: ReviewContractPort = REVIEW_CONTRACT
+    port: ReviewContractPortInterface = ReviewContract.review_contract()
     assert port.questions() == asked
 
 
@@ -538,10 +567,15 @@ def test_a_verdict_names_the_halves_it_actually_answered():
     its shape. Read as a whole review, those placeholders would pass sixteen judgments
     nobody made -- so every local verdict says which halves it answered, under a key that
     is neither a judgment nor a report field."""
-    assert REVIEW_CONTRACT.scope_field == "scope"
-    assert REVIEW_CONTRACT.scope_field not in REVIEW_CONTRACT.fields
-    assert REVIEW_CONTRACT.scope_field not in REVIEW_CONTRACT.wider_report_fields
-    port: ReviewContractPort = REVIEW_CONTRACT
+    assert ReviewContract.review_contract().scope_field == "scope"
+    assert (
+        ReviewContract.review_contract().scope_field not in ReviewContract.review_contract().fields
+    )
+    assert (
+        ReviewContract.review_contract().scope_field
+        not in ReviewContract.review_contract().wider_report_fields
+    )
+    port: ReviewContractPortInterface = ReviewContract.review_contract()
     assert port.scope_field == "scope"
 
 

@@ -20,21 +20,24 @@ from tests.infrastructure.gh.test_impact_git import (  # noqa: F401 - `clone` is
     write,
 )
 from tests.infrastructure.gh.test_impact_map import coverage_db
-from vibey.cli.gh.cli import main
-from vibey.infrastructure.gh.contributor_setup import SubprocessRunner
-from vibey.infrastructure.gh.cover_changed import CoverChangedCommand
-from vibey.infrastructure.gh.impact_command import ImpactCommand, ImpactWiring
-from vibey.infrastructure.gh.impact_map import ImpactMapStore
-from vibey.infrastructure.gh.interfaces.command_runner_interface import (
-    CommandResult,
+from vibey.cli.gh.services.cli import Cli
+from vibey.infrastructure.gh.models.command_result import CommandResult
+from vibey.infrastructure.gh.models.impact_report import ImpactReport
+from vibey.infrastructure.gh.repositories.impact_map_store import ImpactMapStore
+from vibey.infrastructure.gh.services.cover_changed_command import CoverChangedCommand
+from vibey.infrastructure.gh.services.impact_command import ImpactCommand
+from vibey.infrastructure.gh.services.impact_map import ImpactMap
+from vibey.infrastructure.gh.services.impact_wiring import ImpactWiring
+from vibey.infrastructure.gh.services.interfaces.command_runner_interface import (
     CommandRunnerInterface,
 )
-from vibey.infrastructure.gh.interfaces.impact_interface import (
+from vibey.infrastructure.gh.services.interfaces.cover_changed_command_interface import (
     CoverChangedCommandInterface,
-    ImpactCommandInterface,
-    ImpactMap,
-    ImpactReport,
 )
+from vibey.infrastructure.gh.services.interfaces.impact_command_interface import (
+    ImpactCommandInterface,
+)
+from vibey.infrastructure.gh.services.subprocess_runner import SubprocessRunner
 
 Handler = Callable[[Sequence[str], Mapping[str, str]], CommandResult]
 
@@ -238,7 +241,7 @@ def test_select_through_the_cli_uses_the_default_base_and_json(
     git(project, "commit", "-q", "-m", "policy")
     write_map(project)
     write(project, "src/a.py", "edited\n")
-    assert main(["test-impact", "select", "--checkout", str(project), "--json"]) == 0
+    assert Cli.main(["test-impact", "select", "--checkout", str(project), "--json"]) == 0
     assert json.loads(capsys.readouterr().out)["tests"] == ["tests/test_a.py"]
 
 
@@ -246,12 +249,12 @@ def test_a_broken_policy_file_selects_full_and_fails_a_build(
     project: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     write(project, ".github/test-impact.toml", "[select]\nfull = 3\n")
-    assert main(["test-impact", "select", "--checkout", str(project)]) == 0
+    assert Cli.main(["test-impact", "select", "--checkout", str(project)]) == 0
     captured = capsys.readouterr()
     assert captured.out == "FULL\n" and "the policy file is unusable" in captured.err
-    assert main(["test-impact", "select", "--checkout", str(project), "--json"]) == 0
+    assert Cli.main(["test-impact", "select", "--checkout", str(project), "--json"]) == 0
     assert json.loads(capsys.readouterr().out)["full"] is True
-    assert main(["test-impact", "build", "--checkout", str(project)]) == 2
+    assert Cli.main(["test-impact", "build", "--checkout", str(project)]) == 2
     assert "the policy file is unusable" in capsys.readouterr().err
 
 
@@ -259,7 +262,7 @@ def test_build_through_the_cli_hands_extra_arguments_to_pytest(
     project: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     # A real pytest in an empty project: nothing is collected (exit 5), so no map is written.
-    assert main(["test-impact", "build", "--checkout", str(project), "--", "-q", "empty"]) == 1
+    assert Cli.main(["test-impact", "build", "--checkout", str(project), "--", "-q", "empty"]) == 1
     assert "no map was written" in capsys.readouterr().err
 
 
@@ -470,10 +473,10 @@ def test_a_base_that_does_not_exist_is_exit_two(
 def test_cover_changed_through_the_cli(project: Path, capsys: pytest.CaptureFixture[str]) -> None:
     write(project, ".github/test-impact.toml", '[select]\ndefault_base = "HEAD"\n')
     write(project, "docs/x.md", "x\nmore\n")
-    assert main(["cover-changed", "--checkout", str(project), "--json"]) == 0
+    assert Cli.main(["cover-changed", "--checkout", str(project), "--json"]) == 0
     assert json.loads(capsys.readouterr().out)["message"] == "no changed source lines"
     write(project, ".github/test-impact.toml", "[map]\nnope = 1\n")
-    assert main(["cover-changed", "--checkout", str(project)]) == 2
+    assert Cli.main(["cover-changed", "--checkout", str(project)]) == 2
     assert "the policy file is unusable" in capsys.readouterr().out
 
 
@@ -514,7 +517,7 @@ def test_build_from_data_through_the_cli(project: Path, capsys: pytest.CaptureFi
     rows = [(str(project / "src" / "a.py"), "tests/test_a.py::t|run", "arc")]
     coverage_db(project / "recorded", rows)
     argv = ["test-impact", "build", "--checkout", str(project), "--from-data", "recorded"]
-    assert main(argv) == 0
+    assert Cli.main(argv) == 0
     assert "wrote .vibey/test-impact.json" in capsys.readouterr().out
 
 
@@ -564,6 +567,6 @@ def test_run_selection_through_the_cli(project: Path, capsys: pytest.CaptureFixt
     write(project, "docs/x.md", "x\nmore\n")
     # No map, so the doc change selects the full suite. The real pytest cannot even import the
     # project's one test (exit 2): a run that did not pass must not pass the check.
-    assert main(["cover-changed", "--checkout", str(project), "--run-selection"]) == 1
+    assert Cli.main(["cover-changed", "--checkout", str(project), "--run-selection"]) == 1
     out = capsys.readouterr().out
     assert "the selected tests failed (pytest exit" in out and "the full suite)" in out

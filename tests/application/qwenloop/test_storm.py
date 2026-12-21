@@ -1,10 +1,10 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
-from vibey.application.qwenloop.storm import build_item_plans, build_plan
-from vibey.domain.qwenloop.model import RepoItem
+from vibey.application.qwenloop.services.storm import Storm
+from vibey.domain.qwenloop.models.repo_item import RepoItem
 
 
 def test_build_plan_reports_unavailable_backlog_sections() -> None:
-    plan = build_plan(repo="widgets", issues=None, pull_requests=None, author="A Author")
+    plan = Storm.build_plan(repo="widgets", issues=None, pull_requests=None, author="A Author")
     assert "# qwenstorm plan for widgets" in plan
     assert "### Open issues\n(none, or issues disabled)\n" in plan
     assert "### Open PRs\n(none)\n" in plan
@@ -18,7 +18,7 @@ def test_build_plan_reports_unavailable_backlog_sections() -> None:
 
 
 def test_build_plan_renders_empty_backlog_as_blank() -> None:
-    plan = build_plan(repo="widgets", issues=[], pull_requests=[], author="A Author")
+    plan = Storm.build_plan(repo="widgets", issues=[], pull_requests=[], author="A Author")
     assert "### Open issues\n\n### Open PRs\n" in plan
     assert "Work every open issue and PR below locally" in plan
     assert "never push, create a pull request, mutate GitHub" in plan
@@ -36,19 +36,21 @@ def test_build_plan_renders_items_with_indented_multiline_bodies() -> None:
         RepoItem(number=1, title="fix it", body="line one\nline two"),
     ]
     pull_requests = [RepoItem(number=7, title="a pr", body="")]
-    plan = build_plan(repo="widgets", issues=issues, pull_requests=pull_requests, author="Author")
+    plan = Storm.build_plan(
+        repo="widgets", issues=issues, pull_requests=pull_requests, author="Author"
+    )
     assert "- #1 fix it\n\n  line one\n  line two\n" in plan
     assert plan.index("- #1 fix it") < plan.index("- #7 later")
     assert "- #7 a pr\n\n  \n" in plan
 
 
 def test_build_item_plans_keeps_fetch_failures_in_one_diagnostic_plan() -> None:
-    plans = build_item_plans(repo="widgets", issues=None, pull_requests=[], author="Author")
+    plans = Storm.build_item_plans(repo="widgets", issues=None, pull_requests=[], author="Author")
     assert [label for label, _plan in plans] == ["backlog"]
 
 
 def test_build_item_plans_splits_sorted_issues_and_pull_requests() -> None:
-    plans = build_item_plans(
+    plans = Storm.build_item_plans(
         repo="widgets",
         issues=[
             RepoItem(number=7, title="later", body=""),
@@ -62,11 +64,13 @@ def test_build_item_plans_splits_sorted_issues_and_pull_requests() -> None:
 
 
 def test_build_item_plans_returns_no_plans_for_empty_successful_fetch() -> None:
-    assert build_item_plans(repo="widgets", issues=[], pull_requests=[], author="Author") == []
+    assert (
+        Storm.build_item_plans(repo="widgets", issues=[], pull_requests=[], author="Author") == []
+    )
 
 
 def test_build_plan_includes_tracked_repository_context() -> None:
-    plan = build_plan(
+    plan = Storm.build_plan(
         repo="widgets",
         issues=[],
         pull_requests=[],

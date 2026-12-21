@@ -8,9 +8,9 @@ import pytest
 from typer.testing import CliRunner
 
 from tests.db_roles import TestDatabaseRoles
-from vibey.bootstrap.engine.bootstrap import build_app, migrations_dir
-from vibey.cli.engine.main import _work_once, app
-from vibey.domain.engine.errors import WrongPhase
+from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
+from vibey.cli.engine.controllers.main import Main
+from vibey.domain.engine.models.wrong_phase import WrongPhase
 
 runner = CliRunner()
 
@@ -19,14 +19,14 @@ runner = CliRunner()
 def _migrated_and_granted() -> None:
     asyncio.run(
         TestDatabaseRoles.from_environ(os.environ).restore(
-            os.environ["VIBEY_TEST_DATABASE_URL"], migrations_dir()
+            os.environ["VIBEY_TEST_DATABASE_URL"], BootstrapSupport.migrations_dir()
         )
     )
 
 
 @pytest.mark.asyncio
 async def test_work_once_raises_wrong_phase_on_unrecognized_phase(tmp_path: Path) -> None:
-    async with build_app() as resources:
+    async with BootstrapSupport.build_app() as resources:
         project = await resources.projects.create(
             "test-proj-work-once", tmp_path, max_cycles=3, config={}
         )
@@ -42,12 +42,12 @@ async def test_work_once_raises_wrong_phase_on_unrecognized_phase(tmp_path: Path
             await conn.close()
 
     with pytest.raises(WrongPhase, match="is unknown; upgrade vibey"):
-        await _work_once(project.project_id, "scripted", 10, 10.0)
+        await Main._work_once(project.project_id, "scripted", 10, 10.0)
 
 
 def test_worker_refuses_project_with_unrecognized_phase(tmp_path: Path) -> None:
     async def seed():
-        async with build_app() as resources:
+        async with BootstrapSupport.build_app() as resources:
             project = await resources.projects.create(
                 "test-proj-worker", tmp_path, max_cycles=3, config={}
             )
@@ -64,6 +64,6 @@ def test_worker_refuses_project_with_unrecognized_phase(tmp_path: Path) -> None:
 
     asyncio.run(seed())
 
-    res = runner.invoke(app, ["worker", "--once"])
+    res = runner.invoke(Main.app, ["worker", "--once"])
     assert res.exit_code == 1
     assert "refusing to dispatch; upgrade vibey" in res.output

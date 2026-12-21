@@ -11,8 +11,13 @@ import urllib.request
 
 import pytest
 
-from vibey.infrastructure.gh.bitbucket_transport import MAX_PAGES, BitbucketTransport
-from vibey.infrastructure.gh.interfaces import BitbucketTransportInterface, ForgeTransportInterface
+from vibey.infrastructure.gh.services.bitbucket_transport import BitbucketTransport
+from vibey.infrastructure.gh.services.interfaces.bitbucket_transport_interface import (
+    BitbucketTransportInterface,
+)
+from vibey.infrastructure.gh.services.interfaces.forge_transport_interface import (
+    ForgeTransportInterface,
+)
 
 HOST = "api.bitbucket.org"
 BASE = f"https://{HOST}/2.0"
@@ -201,19 +206,24 @@ def test_a_later_page_that_is_not_a_listing_is_a_problem(page):
 
 
 def test_a_listing_of_exactly_the_page_cap_is_whole():
-    pages = [listing([n], f"{BASE}/x?page={n + 1}") for n in range(MAX_PAGES - 1)]
-    pages.append(listing([MAX_PAGES - 1]))
+    pages = [
+        listing([n], f"{BASE}/x?page={n + 1}") for n in range(BitbucketTransport.MAX_PAGES - 1)
+    ]
+    pages.append(listing([BitbucketTransport.MAX_PAGES - 1]))
     opener = Opener(*pages)
     answer = BitbucketTransport(opener=opener).survey(["x"])
-    assert answer == (list(range(MAX_PAGES)), "")
-    assert len(opener.requests) == MAX_PAGES
+    assert answer == (list(range(BitbucketTransport.MAX_PAGES)), "")
+    assert len(opener.requests) == BitbucketTransport.MAX_PAGES
 
 
 def test_a_listing_that_never_ends_stops_at_the_cap_with_a_problem_not_a_partial_list():
     opener = Opener(listing([0], f"{BASE}/x?page=2"))
     answer = BitbucketTransport(opener=opener).survey(["x"])
-    assert answer == ([], f"Bitbucket listing runs past {MAX_PAGES} pages; stopped")
-    assert len(opener.requests) == MAX_PAGES
+    assert answer == (
+        [],
+        f"Bitbucket listing runs past {BitbucketTransport.MAX_PAGES} pages; stopped",
+    )
+    assert len(opener.requests) == BitbucketTransport.MAX_PAGES
 
 
 def test_json_that_is_neither_a_list_nor_an_object_is_a_problem():

@@ -5,16 +5,15 @@ from __future__ import annotations
 
 from unittest.mock import patch
 
-import vibey.infrastructure.bootstrap.transports as transports
-from vibey.infrastructure.bootstrap.transports import configure_transports, list_transports
+from vibey.infrastructure.bootstrap.services.transports import Transports
 
 
 def _reset() -> None:
-    transports._reset_transports()
+    Transports._reset_transports()
 
 
 def test_configure_all_v3_transports_explicit_off() -> None:
-    configure_transports(
+    Transports.configure_transports(
         console=False,
         app_insights=False,
         sumo_logic=False,
@@ -26,7 +25,7 @@ def test_configure_all_v3_transports_explicit_off() -> None:
         adx=False,
         event_hubs=False,
     )
-    status = list_transports()
+    status = Transports.list_transports()
     assert all(not v["enabled"] for v in status.values())
 
 
@@ -35,11 +34,11 @@ def test_configure_panther_env(monkeypatch) -> None:
     monkeypatch.setenv("PANTHER_LOG_SOURCE_ID", "1")
     monkeypatch.setenv("PANTHER_LOG_SOURCE_TOKEN", "tok")
     monkeypatch.setenv("PANTHER_LOGGING_ENABLED", "1")
-    configure_transports()
+    Transports.configure_transports()
     try:
-        assert list_transports()["panther"]["enabled"] is True
+        assert Transports.list_transports()["panther"]["enabled"] is True
     finally:
-        configure_transports(panther=False)
+        Transports.configure_transports(panther=False)
 
 
 def test_configure_sql_env(monkeypatch) -> None:
@@ -47,11 +46,11 @@ def test_configure_sql_env(monkeypatch) -> None:
     pytest.importorskip("sqlalchemy")
     monkeypatch.setenv("SQL_LOG_DSN", "sqlite:///:memory:")
     monkeypatch.setenv("SQL_LOGGING_ENABLED", "1")
-    configure_transports()
+    Transports.configure_transports()
     try:
-        assert list_transports()["sql"]["enabled"] is True
+        assert Transports.list_transports()["sql"]["enabled"] is True
     finally:
-        configure_transports(sql=False)
+        Transports.configure_transports(sql=False)
 
 
 def test_configure_adx_env(monkeypatch) -> None:
@@ -59,8 +58,8 @@ def test_configure_adx_env(monkeypatch) -> None:
     monkeypatch.setenv("ADX_DATABASE", "db")
     monkeypatch.setenv("ADX_LOGGING_ENABLED", "1")
     with patch("vibey.infrastructure.bootstrap.transports.adx.StreamingIngestClient", create=True):
-        configure_transports()
+        Transports.configure_transports()
     try:
-        assert list_transports()["adx"]["enabled"] is True
+        assert Transports.list_transports()["adx"]["enabled"] is True
     finally:
-        configure_transports(adx=False)
+        Transports.configure_transports(adx=False)

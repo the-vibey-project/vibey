@@ -13,18 +13,18 @@ from typing import Any, ClassVar
 
 import pytest
 
-from vibey.cli.gh.cli import main
-from vibey.infrastructure.gh import slot_commands
-from vibey.infrastructure.gh.config import LocalModelsConfig, load_config
-from vibey.infrastructure.gh.doctor import _check_unknown_keys
-from vibey.infrastructure.gh.interfaces.slot_commands_interface import SlotCommandsInterface
-from vibey.infrastructure.gh.slot_commands import SlotCommands
-from vibey.infrastructure.gh.slots import (
-    EVIDENCE_SCHEMA,
-    POOL_SCHEMA,
-    DeviceFingerprint,
-    HostSample,
+import vibey.infrastructure.gh.services.slot_commands as slot_commands
+from vibey.cli.gh.services.cli import Cli
+from vibey.infrastructure.gh.models.host_sample import HostSample
+from vibey.infrastructure.gh.models.local_models_config import LocalModelsConfig
+from vibey.infrastructure.gh.services.device_fingerprint import DeviceFingerprint
+from vibey.infrastructure.gh.services.finding import Finding
+from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
+from vibey.infrastructure.gh.services.interfaces.slot_commands_interface import (
+    SlotCommandsInterface,
 )
+from vibey.infrastructure.gh.services.slot_commands import SlotCommands
+from vibey.infrastructure.gh.services.slots import Slots
 
 GIB = 2**30
 NOW = datetime(2026, 9, 24, 12, 0, tzinfo=UTC)
@@ -179,7 +179,7 @@ def test_arguments_for_extras_and_settings_are_parsed_or_refused() -> None:
 def test_corpus_draws_and_writes_a_corpus(tmp_path: Path) -> None:
     pool = tmp_path / "pool.jsonl"
     turns = [{"recorded_input_tokens": 10}, {"recorded_input_tokens": 40000}]
-    line = {"schema": POOL_SCHEMA, "run": "r", "preamble": [], "tools": [], "turns": turns}
+    line = {"schema": Slots.POOL_SCHEMA, "run": "r", "preamble": [], "tools": [], "turns": turns}
     pool.write_text(json.dumps(line) + "\n", encoding="utf-8")
     made, _, err = commands(tmp_path)
     args = Namespace(
@@ -216,7 +216,7 @@ def good_evidence(result: DeviceFingerprint) -> dict[str, Any]:
         }
 
     return {
-        "schema": EVIDENCE_SCHEMA,
+        "schema": Slots.EVIDENCE_SCHEMA,
         "fingerprint": result.as_dict(),
         "fingerprint_key": result.key(),
         "cutoff": {"ended": NOW.isoformat()},
@@ -356,7 +356,7 @@ def test_calibrate_sweeps_records_evidence_and_publishes_after_every_step(tmp_pa
     )
     assert made.calibrate(args) == 0
     evidence = json.loads(out_file.read_text())
-    assert evidence["fingerprint_key"] == fp().key() and evidence["schema"] == EVIDENCE_SCHEMA
+    assert evidence["fingerprint_key"] == fp().key() and evidence["schema"] == Slots.EVIDENCE_SCHEMA
     assert evidence["source"]["corpus_sha256"] == "c0ffee" and "partial" not in evidence
     assert "storm-shaped" in evidence["not_measured"]
     assert "differed in throughput by " in evidence["confidence"]
@@ -467,7 +467,7 @@ def test_the_cli_dispatches_to_the_slot_commands(
             return 0
 
     monkeypatch.setattr(slot_commands, "SlotCommands", Recorder)
-    assert main(["slots", "allowed", "--json"]) == 0
+    assert Cli.main(["slots", "allowed", "--json"]) == 0
     assert seen[0][1]["fallback_model"] == "gpt-oss:20b" and seen[1] == "allowed"
 
 
@@ -477,13 +477,13 @@ def test_local_models_is_declared_validated_and_known_to_the_doctor(tmp_path: Pa
         "wired_ceiling_fraction = 0.75\n",
         encoding="utf-8",
     )
-    cfg = load_config(tmp_path).local_models
+    cfg = InfrastructureGhConfig.load_config(tmp_path).local_models
     assert (cfg.concurrent_runs, cfg.model, cfg.wired_ceiling_fraction) == (
         "measured",
         "gpt-oss:20b",
         0.75,
     )
-    assert _check_unknown_keys(tmp_path) == []
+    assert Finding._check_unknown_keys(tmp_path) == []
     assert LocalModelsConfig.from_table({"concurrent_runs": 2, "stray": 1}).concurrent_runs == 2
     for bad, words in (
         ({"concurrent_runs": 0}, "whole number"),

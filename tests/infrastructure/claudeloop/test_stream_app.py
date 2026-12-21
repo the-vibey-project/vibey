@@ -9,12 +9,11 @@ from pathlib import Path
 import pytest
 from textual.css.query import NoMatches
 
-from vibey.infrastructure.claudeloop.stream_ui import BufferingStreamUi, StreamUiState
-from vibey.infrastructure.claudeloop.stream_ui.app import (
-    ChatUpdate,
-    StreamApp,
-    chat_update_for_record,
-)
+from vibey.infrastructure.claudeloop.models.chat_update import ChatUpdate
+from vibey.infrastructure.claudeloop.models.stream_ui_state import StreamUiState
+from vibey.infrastructure.claudeloop.services.buffering_stream_ui import BufferingStreamUi
+from vibey.infrastructure.claudeloop.services.claudeloop_app import ClaudeloopApp
+from vibey.infrastructure.claudeloop.services.stream_app import StreamApp
 
 
 def _write_events(path: Path, events: list[dict]) -> Path:
@@ -604,7 +603,7 @@ class TestStreamAppPartialBranches:
     @pytest.mark.asyncio
     async def test_chat_update_assistant_empty_body(self, tmp_path: Path) -> None:
         """chatter.assistant with empty text+preview → body is empty (74->78)."""
-        update = chat_update_for_record(
+        update = ClaudeloopApp.chat_update_for_record(
             {"event_type": "chatter.assistant", "payload": {}},
             saw_delta=False,
         )
@@ -723,7 +722,7 @@ class TestStreamAppApplyChatUpdate:
         f = _write_events(tmp_path, [])
         app = _make_app(f, follow=False)
         async with app.run_test(size=(120, 40)):
-            from vibey.infrastructure.claudeloop.stream_ui.app import ChatUpdate
+            from vibey.infrastructure.claudeloop.models.chat_update import ChatUpdate
 
             update = ChatUpdate(
                 clear=True,
@@ -740,7 +739,7 @@ class TestStreamAppApplyChatUpdate:
         f = _write_events(tmp_path, [])
         app = _make_app(f, follow=False)
         async with app.run_test(size=(120, 40)):
-            from vibey.infrastructure.claudeloop.stream_ui.app import ChatUpdate
+            from vibey.infrastructure.claudeloop.models.chat_update import ChatUpdate
 
             update = ChatUpdate(
                 assistant_lines=["prompt text"],

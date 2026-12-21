@@ -8,7 +8,7 @@ from datetime import timedelta
 from hypothesis import given
 from hypothesis import strategies as st
 
-from vibey.domain.codexloop.backoff import backoff
+from vibey.domain.codexloop.services.backoff import Backoff
 
 POSITIVE_SECONDS = st.floats(
     min_value=0.0, max_value=3_600.0, allow_nan=False, allow_infinity=False
@@ -32,7 +32,7 @@ def _td(seconds: float) -> timedelta:
 def _delay(
     attempt: int, base_s: float, ceiling_s: float, jitter_ratio: float, r: float
 ) -> timedelta:
-    return backoff(
+    return Backoff.backoff(
         attempt,
         base=_td(base_s),
         ceiling=_td(ceiling_s),
@@ -74,7 +74,7 @@ def test_backoff_deterministic_for_a_fixed_rand(
 
 
 def test_backoff_attempt_zero_without_jitter_equals_base() -> None:
-    delay = backoff(
+    delay = Backoff.backoff(
         0,
         base=_td(1.5),
         ceiling=_td(60.0),
@@ -93,7 +93,7 @@ def test_backoff_doubles_each_attempt_until_ceiling() -> None:
 
 
 def test_backoff_jitter_maps_rand_zero_to_low_factor() -> None:
-    delay = backoff(
+    delay = Backoff.backoff(
         0,
         base=_td(10.0),
         ceiling=_td(60.0),
@@ -104,7 +104,7 @@ def test_backoff_jitter_maps_rand_zero_to_low_factor() -> None:
 
 
 def test_backoff_jitter_maps_rand_one_to_high_factor_then_clamps_to_ceiling() -> None:
-    delay = backoff(
+    delay = Backoff.backoff(
         0,
         base=_td(10.0),
         ceiling=_td(10.0),
@@ -115,7 +115,7 @@ def test_backoff_jitter_maps_rand_one_to_high_factor_then_clamps_to_ceiling() ->
 
 
 def test_backoff_clamps_negative_jitter_to_zero() -> None:
-    delay = backoff(
+    delay = Backoff.backoff(
         0,
         base=_td(10.0),
         ceiling=_td(60.0),
@@ -126,7 +126,7 @@ def test_backoff_clamps_negative_jitter_to_zero() -> None:
 
 
 def test_backoff_huge_attempt_still_respects_ceiling() -> None:
-    delay = backoff(
+    delay = Backoff.backoff(
         10_000,
         base=_td(1.0),
         ceiling=_td(60.0),

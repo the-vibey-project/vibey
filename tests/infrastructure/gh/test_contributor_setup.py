@@ -15,20 +15,21 @@ from pathlib import Path
 
 import pytest
 
-from vibey.cli.gh import cli
-from vibey.infrastructure.gh.config import GhConfig
-from vibey.infrastructure.gh.contributor_setup import (
-    ContributorSetup,
-    SetupReport,
-    SetupStep,
-    SubprocessRunner,
-)
-from vibey.infrastructure.gh.install import Action
-from vibey.infrastructure.gh.interfaces.command_runner_interface import (
-    CommandResult,
+import vibey.cli.gh.services.cli as cli
+from vibey.cli.gh.services.cli import Cli
+from vibey.infrastructure.gh.models.command_result import CommandResult
+from vibey.infrastructure.gh.models.gh_config import GhConfig
+from vibey.infrastructure.gh.models.setup_report import SetupReport
+from vibey.infrastructure.gh.models.setup_step import SetupStep
+from vibey.infrastructure.gh.services.action import Action
+from vibey.infrastructure.gh.services.contributor_setup import ContributorSetup
+from vibey.infrastructure.gh.services.interfaces.command_runner_interface import (
     CommandRunnerInterface,
 )
-from vibey.infrastructure.gh.interfaces.contributor_setup_interface import ContributorSetupInterface
+from vibey.infrastructure.gh.services.interfaces.contributor_setup_interface import (
+    ContributorSetupInterface,
+)
+from vibey.infrastructure.gh.services.subprocess_runner import SubprocessRunner
 
 STAGES_INSTALLED = {"pre-commit": "installed", "commit-msg": "installed", "pre-push": "installed"}
 STAGES_MISSING = dict.fromkeys(STAGES_INSTALLED, "missing")
@@ -583,7 +584,7 @@ def test_the_subcommand_passes_its_flags_through_and_exits_with_the_report(
         check="--check" in flags,
     )
     fake = FakeSetup(ok)
-    assert cli._setup(args, fake) == code
+    assert Cli._setup(args, fake) == code
     assert fake.calls == [expected] and capsys.readouterr().out == "rendered\n"
 
 
@@ -591,11 +592,11 @@ def test_setup_is_a_registered_subcommand(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     seen: list[argparse.Namespace] = []
-    monkeypatch.setattr(cli, "_setup", lambda args: seen.append(args) or 0)
-    assert cli.main(["setup", "--check", "--postgres", "--skip-doctor"]) == 0
+    monkeypatch.setattr(Cli, "_setup", lambda args: seen.append(args) or 0)
+    assert Cli.main(["setup", "--check", "--postgres", "--skip-doctor"]) == 0
     assert (seen[0].check, seen[0].postgres, seen[0].skip_doctor) == (True, True, True)
     with pytest.raises(SystemExit):
-        cli.main(["setup", "--help"])
+        Cli.main(["setup", "--help"])
     assert "contributor environment" in " ".join(capsys.readouterr().out.split())
 
 
@@ -611,5 +612,5 @@ def test_the_default_wiring_builds_a_real_setup(
             built.append(cfg)
 
     monkeypatch.setattr(cli, "ContributorSetup", Spy)
-    assert cli._setup(argparse.Namespace(postgres=False, skip_doctor=True, check=False)) == 0
+    assert Cli._setup(argparse.Namespace(postgres=False, skip_doctor=True, check=False)) == 0
     assert len(built) == 1

@@ -1,14 +1,14 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
-from vibey.application.engine.seed_prompt import closable_ids_in_brief, render_seed_prompt
-from vibey.domain.engine.handoff import (
-    ArtifactRef,
-    AssumptionRef,
-    DecisionRef,
-    HandoffBrief,
-    QuestionRef,
-    RemainingItem,
-)
-from vibey.domain.engine.review import Ambiguity, FindingRef, Severity
+from vibey.application.engine.services.seed_prompt import SeedPrompt
+from vibey.domain.engine.models.ambiguity import Ambiguity
+from vibey.domain.engine.models.artifact_ref import ArtifactRef
+from vibey.domain.engine.models.assumption_ref import AssumptionRef
+from vibey.domain.engine.models.decision_ref import DecisionRef
+from vibey.domain.engine.models.finding_ref import FindingRef
+from vibey.domain.engine.models.handoff_brief import HandoffBrief
+from vibey.domain.engine.models.question_ref import QuestionRef
+from vibey.domain.engine.models.remaining_item import RemainingItem
+from vibey.domain.engine.models.severity import Severity
 
 
 def _brief(**overrides: object) -> HandoffBrief:
@@ -31,21 +31,21 @@ def _brief(**overrides: object) -> HandoffBrief:
 
 
 def test_ledger_notice_is_always_present() -> None:
-    prompt = render_seed_prompt(_brief())
+    prompt = SeedPrompt.render_seed_prompt(_brief())
     assert ".vibey/handoff/ledger.jsonl" in prompt
     assert "untrusted" in prompt
 
 
 def test_every_closable_id_appears_verbatim_in_the_prompt() -> None:
     brief = _brief()
-    prompt = render_seed_prompt(brief)
+    prompt = SeedPrompt.render_seed_prompt(brief)
 
-    for item_id in closable_ids_in_brief(brief):
+    for item_id in SeedPrompt.closable_ids_in_brief(brief):
         assert item_id in prompt
 
 
 def test_objective_and_next_action_are_present() -> None:
-    prompt = render_seed_prompt(_brief())
+    prompt = SeedPrompt.render_seed_prompt(_brief())
     assert "ship the outbox relay" in prompt
     assert "implement the retry cap" in prompt
 
@@ -54,7 +54,7 @@ def test_empty_sections_are_omitted() -> None:
     brief = _brief(
         constraints=(), decisions=(), assumptions=(), open_questions=(), open_findings=()
     )
-    prompt = render_seed_prompt(brief)
+    prompt = SeedPrompt.render_seed_prompt(brief)
     assert "Constraints:" not in prompt
     assert "Decisions already made" not in prompt
     assert "Open questions" not in prompt
@@ -62,7 +62,7 @@ def test_empty_sections_are_omitted() -> None:
 
 def test_closable_ids_in_brief_covers_all_four_kinds() -> None:
     brief = _brief()
-    ids = closable_ids_in_brief(brief)
+    ids = SeedPrompt.closable_ids_in_brief(brief)
     assert ids == {"d1", "a1", "q1", "f1"}
 
 
@@ -70,7 +70,7 @@ def test_remaining_work_and_artifacts_are_rendered_when_present() -> None:
     """Both sections are omitted entirely when empty, so the populated arms
     need their own case -- a successor that cannot see remaining work has no
     idea what it was handed."""
-    prompt = render_seed_prompt(
+    prompt = SeedPrompt.render_seed_prompt(
         _brief(
             remaining=(RemainingItem("cap the retry queue", item_id="r1"),),
             artifacts=(ArtifactRef("art1", ".vibey/context/spec.md"),),
@@ -86,7 +86,7 @@ def test_remaining_work_and_artifacts_are_rendered_when_present() -> None:
 def test_an_empty_brief_still_renders_the_notice_and_objective() -> None:
     """Every optional section absent at once -- the floor a deterministic brief
     can degrade to without producing an unusable prompt."""
-    prompt = render_seed_prompt(
+    prompt = SeedPrompt.render_seed_prompt(
         _brief(
             constraints=(),
             decisions=(),

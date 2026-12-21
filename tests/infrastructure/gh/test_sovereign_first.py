@@ -34,24 +34,13 @@ from typing import Any
 import pytest
 import yaml
 
-from vibey.infrastructure.gh.config import GhConfig
-from vibey.infrastructure.gh.install import WORKFLOWS, render_workflow
-from vibey.infrastructure.gh.interfaces import ReviewComposerPort
-from vibey.infrastructure.gh.review_composition import (
-    FULL,
-    NO_PAID,
-    PAID_HALVES,
-    PAID_LANE,
-    REVIEW_COMPOSER,
-    SOVEREIGN_LANE,
-    ReviewComposer,
+from vibey.infrastructure.gh.models.gh_config import GhConfig
+from vibey.infrastructure.gh.services.action import Action
+from vibey.infrastructure.gh.services.interfaces.review_composer_port_interface import (
+    ReviewComposerPortInterface,
 )
-from vibey.infrastructure.gh.review_contract import (
-    DIFF_GROUNDABLE,
-    REQUIRES_WIDER_CONTEXT,
-    REVIEW_CONTRACT,
-    ReviewContract,
-)
+from vibey.infrastructure.gh.services.review_composer import ReviewComposer
+from vibey.infrastructure.gh.services.review_contract import ReviewContract
 
 GOLDEN = json.loads(
     (
@@ -61,7 +50,7 @@ GOLDEN = json.loads(
         / "pr-automation-before-sovereign-first.json"
     ).read_text(encoding="utf-8")
 )
-JUDGMENTS = REVIEW_CONTRACT.requires_wider_context
+JUDGMENTS = ReviewContract.review_contract().requires_wider_context
 FINDING = {
     "severity": "major",
     "path": "README.md",
@@ -94,8 +83,8 @@ def _sovereign(**changes: Any) -> dict:
     """The sovereign lane's verdict as `local-review` publishes it: placeholders included."""
     return (
         _local(**changes)
-        | REVIEW_CONTRACT.placeholders()
-        | {REVIEW_CONTRACT.scope_field: [DIFF_GROUNDABLE]}
+        | ReviewContract.review_contract().placeholders()
+        | {ReviewContract.review_contract().scope_field: [ReviewContract.DIFF_GROUNDABLE]}
     )
 
 
@@ -107,7 +96,10 @@ def _whole(**changes: Any) -> dict:
 def _sovereign_whole(**changes: Any) -> dict:
     """A whole-review verdict as `local-review --scope full` publishes it."""
     return _whole(**changes) | {
-        REVIEW_CONTRACT.scope_field: [DIFF_GROUNDABLE, REQUIRES_WIDER_CONTEXT]
+        ReviewContract.review_contract().scope_field: [
+            ReviewContract.DIFF_GROUNDABLE,
+            ReviewContract.REQUIRES_WIDER_CONTEXT,
+        ]
     }
 
 
@@ -117,9 +109,13 @@ def _sovereign_whole(**changes: Any) -> dict:
 
 
 def test_the_composer_satisfies_its_declared_seam():
-    assert isinstance(REVIEW_COMPOSER, ReviewComposerPort)
-    assert ReviewComposer() == REVIEW_COMPOSER
-    assert PAID_HALVES == (FULL, REQUIRES_WIDER_CONTEXT, NO_PAID)
+    assert isinstance(ReviewComposer.review_composer(), ReviewComposerPortInterface)
+    assert ReviewComposer() == ReviewComposer.review_composer()
+    assert ReviewComposer.PAID_HALVES == (
+        ReviewComposer.FULL,
+        ReviewContract.REQUIRES_WIDER_CONTEXT,
+        ReviewComposer.NO_PAID,
+    )
 
 
 @pytest.mark.parametrize("case", GOLDEN["paid_verdicts"], ids=lambda case: case["name"])
@@ -128,7 +124,9 @@ def test_a_full_review_persists_exactly_what_the_old_jq_did(case):
     program listing the sixteen judgments by name; it is now computed from the contract,
     and must agree with that program on every captured answer -- values AND key order,
     including the cases where the model's own `pass` disagreed with its booleans."""
-    envelope = REVIEW_COMPOSER.compose(case["structured"], half=FULL, head_sha=case["head_sha"])
+    envelope = ReviewComposer.review_composer().compose(
+        case["structured"], half=ReviewComposer.FULL, head_sha=case["head_sha"]
+    )
 
     # The one thing added since the capture: an answer that is not a verdict (a failure with
     # no finding, or a placeholder summary) is marked `incomplete` and retried. Everything
@@ -141,13 +139,19 @@ def test_a_full_review_persists_exactly_what_the_old_jq_did(case):
 def test_a_full_review_hands_repair_the_raw_answer_and_says_the_paid_lane_carried_it():
     answer = _paid_full(**{"pass": False}, findings=[FINDING])
 
-    envelope = REVIEW_COMPOSER.compose(answer, half=FULL, head_sha="abc")
+    envelope = ReviewComposer.review_composer().compose(
+        answer, half=ReviewComposer.FULL, head_sha="abc"
+    )
 
-    assert envelope["half"] == FULL
+    assert envelope["half"] == ReviewComposer.FULL
     assert envelope["structured"] == answer
     assert "head_sha" not in envelope["structured"]
-    assert envelope["carried"] == {name: PAID_LANE for name in REVIEW_CONTRACT.fields}
-    assert envelope["halves"] == {FULL: {"lane": PAID_LANE, "passed": False, "findings": 1}}
+    assert envelope["carried"] == {
+        name: ReviewComposer.PAID_LANE for name in ReviewContract.review_contract().fields
+    }
+    assert envelope["halves"] == {
+        ReviewComposer.FULL: {"lane": ReviewComposer.PAID_LANE, "passed": False, "findings": 1}
+    }
     assert envelope["findings"] == 1
     assert envelope["repairable"] is True
     # Golden: the full verdict carries nothing the old one did not.
@@ -155,7 +159,9 @@ def test_a_full_review_hands_repair_the_raw_answer_and_says_the_paid_lane_carrie
 
 
 def test_a_passing_full_review_is_not_repairable():
-    envelope = REVIEW_COMPOSER.compose(_paid_full(), half=FULL, head_sha="abc")
+    envelope = ReviewComposer.review_composer().compose(
+        _paid_full(), half=ReviewComposer.FULL, head_sha="abc"
+    )
 
     assert envelope["verdict"]["pass"] is True
     assert envelope["repairable"] is False
@@ -163,18 +169,21 @@ def test_a_passing_full_review_is_not_repairable():
 
 
 def test_a_split_review_names_the_lane_behind_every_field():
-    envelope = REVIEW_COMPOSER.compose(
-        _paid_wider(), half=REQUIRES_WIDER_CONTEXT, sovereign=_sovereign(), head_sha="abc"
+    envelope = ReviewComposer.review_composer().compose(
+        _paid_wider(),
+        half=ReviewContract.REQUIRES_WIDER_CONTEXT,
+        sovereign=_sovereign(),
+        head_sha="abc",
     )
     verdict = envelope["verdict"]
 
     assert verdict["pass"] is True
     assert envelope["repairable"] is False and verdict["repairable"] is False
     assert envelope["structured"] == verdict
-    for name in REVIEW_CONTRACT.diff_groundable:
-        assert envelope["carried"][name] == SOVEREIGN_LANE
-    for name in (*JUDGMENTS, *REVIEW_CONTRACT.wider_report_fields):
-        assert envelope["carried"][name] == PAID_LANE
+    for name in ReviewContract.review_contract().diff_groundable:
+        assert envelope["carried"][name] == ReviewComposer.SOVEREIGN_LANE
+    for name in (*JUDGMENTS, *ReviewContract.review_contract().wider_report_fields):
+        assert envelope["carried"][name] == ReviewComposer.PAID_LANE
     assert verdict["carried"] == envelope["carried"]
     # The schema's own key order: verdict, judgments, prose, then the paid lane's report.
     expected = [
@@ -192,17 +201,25 @@ def test_a_split_review_names_the_lane_behind_every_field():
     assert verdict["summary"] == "Adds a flag."
     assert verdict["wider_summary"] == "Documentation is complete."
     assert envelope["halves"] == {
-        DIFF_GROUNDABLE: {"lane": SOVEREIGN_LANE, "passed": True, "findings": 0},
-        REQUIRES_WIDER_CONTEXT: {"lane": PAID_LANE, "passed": True, "findings": 0},
+        ReviewContract.DIFF_GROUNDABLE: {
+            "lane": ReviewComposer.SOVEREIGN_LANE,
+            "passed": True,
+            "findings": 0,
+        },
+        ReviewContract.REQUIRES_WIDER_CONTEXT: {
+            "lane": ReviewComposer.PAID_LANE,
+            "passed": True,
+            "findings": 0,
+        },
     }
 
 
 def test_the_sovereign_placeholders_never_stand_in_for_the_paid_judgments():
     """The local verdict writes `true` for every judgment it did NOT evaluate. In a split
     review those names are the paid lane's, and its answer is the only one that counts."""
-    envelope = REVIEW_COMPOSER.compose(
+    envelope = ReviewComposer.review_composer().compose(
         _paid_wider(links_valid=False, wider_findings=[FINDING]),
-        half=REQUIRES_WIDER_CONTEXT,
+        half=ReviewContract.REQUIRES_WIDER_CONTEXT,
         sovereign=_sovereign(),
         head_sha="abc",
     )
@@ -260,11 +277,11 @@ def test_the_sovereign_placeholders_never_stand_in_for_the_paid_judgments():
 def test_each_half_passes_or_fails_on_its_own_lane(sovereign, paid, passed, repairable, halves):
     """The combined verdict is both halves passing, and automated repair acts on the paid
     lane's half only: a local model's finding is a lead for a human, never a repair."""
-    envelope = REVIEW_COMPOSER.compose(
-        paid, half=REQUIRES_WIDER_CONTEXT, sovereign=sovereign, head_sha="abc"
+    envelope = ReviewComposer.review_composer().compose(
+        paid, half=ReviewContract.REQUIRES_WIDER_CONTEXT, sovereign=sovereign, head_sha="abc"
     )
-    diff = envelope["halves"][DIFF_GROUNDABLE]
-    wider = envelope["halves"][REQUIRES_WIDER_CONTEXT]
+    diff = envelope["halves"][ReviewContract.DIFF_GROUNDABLE]
+    wider = envelope["halves"][ReviewContract.REQUIRES_WIDER_CONTEXT]
 
     assert envelope["verdict"]["pass"] is passed
     assert envelope["repairable"] is repairable
@@ -277,25 +294,25 @@ def test_a_field_a_lane_left_out_stays_out_of_the_verdict():
     paid = _paid_wider()
     del paid["examples_sufficient"]
 
-    envelope = REVIEW_COMPOSER.compose(
-        paid, half=REQUIRES_WIDER_CONTEXT, sovereign=_sovereign(), head_sha="abc"
+    envelope = ReviewComposer.review_composer().compose(
+        paid, half=ReviewContract.REQUIRES_WIDER_CONTEXT, sovereign=_sovereign(), head_sha="abc"
     )
 
     assert "examples_sufficient" not in envelope["verdict"]
-    assert envelope["carried"]["examples_sufficient"] == PAID_LANE
+    assert envelope["carried"]["examples_sufficient"] == ReviewComposer.PAID_LANE
     assert envelope["verdict"]["pass"] is False
 
 
 def test_a_malformed_findings_field_fails_the_half_and_counts_nothing():
-    envelope = REVIEW_COMPOSER.compose(
+    envelope = ReviewComposer.review_composer().compose(
         _paid_wider(wider_findings={"path": "README.md"}),
-        half=REQUIRES_WIDER_CONTEXT,
+        half=ReviewContract.REQUIRES_WIDER_CONTEXT,
         sovereign=_sovereign(),
         head_sha="abc",
     )
 
-    assert envelope["halves"][REQUIRES_WIDER_CONTEXT] == {
-        "lane": PAID_LANE,
+    assert envelope["halves"][ReviewContract.REQUIRES_WIDER_CONTEXT] == {
+        "lane": ReviewComposer.PAID_LANE,
         "passed": False,
         "findings": 0,
     }
@@ -304,33 +321,37 @@ def test_a_malformed_findings_field_fails_the_half_and_counts_nothing():
 def test_the_wider_half_alone_needs_the_sovereign_verdict():
     """A review whose diff half nobody carried must never compose into a pass."""
     with pytest.raises(ValueError, match="sovereign lane's verdict is needed"):
-        REVIEW_COMPOSER.compose(_paid_wider(), half=REQUIRES_WIDER_CONTEXT, head_sha="abc")
+        ReviewComposer.review_composer().compose(
+            _paid_wider(), half=ReviewContract.REQUIRES_WIDER_CONTEXT, head_sha="abc"
+        )
 
 
-@pytest.mark.parametrize("half", [DIFF_GROUNDABLE, "both", ""])
+@pytest.mark.parametrize("half", [ReviewContract.DIFF_GROUNDABLE, "both", ""])
 def test_a_paid_half_that_is_not_one_is_refused(half):
     with pytest.raises(
         ValueError, match="paid half must be one of full, requires-wider-context, none"
     ):
-        REVIEW_COMPOSER.compose(_paid_full(), half=half, head_sha="abc")
+        ReviewComposer.review_composer().compose(_paid_full(), half=half, head_sha="abc")
 
 
-@pytest.mark.parametrize("half", [FULL, REQUIRES_WIDER_CONTEXT])
+@pytest.mark.parametrize("half", [ReviewComposer.FULL, ReviewContract.REQUIRES_WIDER_CONTEXT])
 def test_a_paid_half_with_no_paid_answer_says_so(half):
     """The workflow hands `combine` an empty answer when the paid call failed. That is
     "the paid lane returned nothing", and it is said in those words rather than as a
     complaint about the type of nothing."""
     with pytest.raises(ValueError, match="the paid lane returned no answer to compose"):
-        REVIEW_COMPOSER.compose(None, half=half, sovereign=_sovereign(), head_sha="abc")
+        ReviewComposer.review_composer().compose(
+            None, half=half, sovereign=_sovereign(), head_sha="abc"
+        )
 
 
 def test_answers_that_are_not_objects_are_refused():
     with pytest.raises(TypeError, match="paid answer must be a JSON object, not list"):
-        REVIEW_COMPOSER.compose([], half=FULL, head_sha="abc")  # type: ignore[arg-type]
+        ReviewComposer.review_composer().compose([], half=ReviewComposer.FULL, head_sha="abc")  # type: ignore[arg-type]
     with pytest.raises(TypeError, match="sovereign verdict must be a JSON object, not str"):
-        REVIEW_COMPOSER.compose(
+        ReviewComposer.review_composer().compose(
             _paid_wider(),
-            half=REQUIRES_WIDER_CONTEXT,
+            half=ReviewContract.REQUIRES_WIDER_CONTEXT,
             sovereign="pass",  # type: ignore[arg-type]
             head_sha="abc",
         )
@@ -365,11 +386,13 @@ def test_a_repository_composes_its_own_contract():
 
     envelope = composer.compose(
         {"house_style": True, "house_notes": "fine", "house_issues": []},
-        half=REQUIRES_WIDER_CONTEXT,
+        half=ReviewContract.REQUIRES_WIDER_CONTEXT,
         sovereign={"ok": True, "notes": "fine", "issues": []},
         head_sha="abc",
     )
-    full = composer.compose({"ok": False, "house_style": True, "issues": []}, half=FULL)
+    full = composer.compose(
+        {"ok": False, "house_style": True, "issues": []}, half=ReviewComposer.FULL
+    )
 
     assert envelope["verdict"]["ok"] is True
     assert list(envelope["carried"]) == [
@@ -663,7 +686,10 @@ class _Workflow:
         paid_conflict_resolution: bool | None = None,
         enabled: bool = True,
     ) -> None:
-        from vibey.infrastructure.gh.config import PrAutomationConfig, PrAutomationFallbackConfig
+        from vibey.infrastructure.gh.models.pr_automation_config import PrAutomationConfig
+        from vibey.infrastructure.gh.models.pr_automation_fallback_config import (
+            PrAutomationFallbackConfig,
+        )
 
         # Unless a scenario says otherwise, every paid use is declared together or not at
         # all: declared is the world the golden gate was captured in.
@@ -678,7 +704,7 @@ class _Workflow:
                 fallback=PrAutomationFallbackConfig(enabled=enabled),
             ),
         )
-        self.text = render_workflow(WORKFLOWS / "pr-review.yml", cfg)
+        self.text = Action.render_workflow(Action.WORKFLOWS / "pr-review.yml", cfg)
         self.jobs = yaml.safe_load(self.text)["jobs"]
         self.tmp = tmp_path
         bin_dir = tmp_path / "bin"
@@ -1057,21 +1083,23 @@ def test_fresh_heartbeat_and_credits_the_sovereign_lane_carries_the_diff_half(wo
     assert sovereign_verdict["summary"].startswith("[SOVEREIGN LANE — ")
 
     # The paid call: the wider half, and nothing the sovereign lane already answered.
-    full = REVIEW_CONTRACT.json_schema()
-    assert run.schema == REVIEW_CONTRACT.json_schema([REQUIRES_WIDER_CONTEXT])
+    full = ReviewContract.review_contract().json_schema()
+    assert run.schema == ReviewContract.review_contract().json_schema(
+        [ReviewContract.REQUIRES_WIDER_CONTEXT]
+    )
     assert not {"pass", "summary", "findings"} & set(run.schema["properties"])
     assert len(run.schema["required"]) < len(full["required"])
     assert len(json.dumps(run.schema, separators=(",", ":"))) < len(
         json.dumps(full, separators=(",", ":"))
     )
     assert "already been reviewed for this exact head by the sovereign lane" in run.prompt
-    assert run.jobs["review"]["outputs"]["half"] == REQUIRES_WIDER_CONTEXT
+    assert run.jobs["review"]["outputs"]["half"] == ReviewContract.REQUIRES_WIDER_CONTEXT
 
     # One verdict, persisted, saying which lane carried which field.
     (verdict,) = run.recorded
     assert verdict["pass"] is True
-    assert verdict["carried"]["pass"] == SOVEREIGN_LANE
-    assert verdict["carried"]["links_valid"] == PAID_LANE
+    assert verdict["carried"]["pass"] == ReviewComposer.SOVEREIGN_LANE
+    assert verdict["carried"]["links_valid"] == ReviewComposer.PAID_LANE
     assert json.loads(run.jobs["review"]["outputs"]["carried"]) == verdict["carried"]
 
     assert run.jobs["repair"]["result"] == "skipped"
@@ -1166,12 +1194,14 @@ def test_no_heartbeat_is_exactly_todays_behaviour(workflow, state, paid, review_
     assert run.lanes == {"sovereign_lane": "false", "sovereign_carries": "false"}
     assert run.jobs["review-sovereign"]["result"] == "skipped"
     assert run.local_calls == []
-    assert run.schema == REVIEW_CONTRACT.json_schema()
+    assert run.schema == ReviewContract.review_contract().json_schema()
     assert "sovereign lane" not in run.prompt
-    assert run.jobs["review"]["outputs"]["half"] == FULL
+    assert run.jobs["review"]["outputs"]["half"] == ReviewComposer.FULL
     # The persisted verdict is what the old jq wrote for the same answer.
     (verdict,) = run.recorded
-    old = REVIEW_COMPOSER.compose(paid, half=FULL, head_sha="abc123")["verdict"]
+    old = ReviewComposer.review_composer().compose(
+        paid, half=ReviewComposer.FULL, head_sha="abc123"
+    )["verdict"]
     assert verdict == old
     assert "carried" not in verdict and "repairable" not in verdict
     assert run.jobs["review"]["outputs"]["passed"] == review_passed
@@ -1236,7 +1266,7 @@ def test_a_local_model_that_fails_hands_the_whole_review_to_the_paid_lane(workfl
     run = workflow.run(heartbeat=True, credits=True, local=None, paid=_paid_full())
 
     assert run.jobs["review-sovereign"]["result"] == "failure"
-    assert run.schema == REVIEW_CONTRACT.json_schema()
+    assert run.schema == ReviewContract.review_contract().json_schema()
     _assert_gate_is_golden(run.gate, _golden("review", "true", "success"))
 
 
@@ -1258,7 +1288,7 @@ def test_an_outside_authors_diff_is_still_reviewed_in_full_by_the_paid_lane(
 
     assert run.lanes == {"sovereign_lane": "true", "sovereign_carries": "false"}
     assert run.jobs["review-sovereign"]["result"] == "success"
-    assert run.schema == REVIEW_CONTRACT.json_schema()
+    assert run.schema == ReviewContract.review_contract().json_schema()
     assert "sovereign lane" not in run.prompt
     _assert_gate_is_golden(run.gate, _golden("review", review_passed, "success"))
 
@@ -1272,19 +1302,22 @@ def test_a_fork_never_reaches_the_self_hosted_runner(workflow):
     assert run.lanes == {"sovereign_lane": "false", "sovereign_carries": "false"}
     assert run.jobs["review-sovereign"]["result"] == "skipped"
     assert run.local_calls == []
-    assert run.schema == REVIEW_CONTRACT.json_schema()
+    assert run.schema == ReviewContract.review_contract().json_schema()
 
 
 def test_a_repository_that_opts_out_never_offers_the_lane(tmp_path):
     """`enabled = false` renders a literal `false` into the job's condition, so GitHub
     skips the job without ever looking for a runner nobody registered."""
-    from vibey.infrastructure.gh.config import PrAutomationConfig, PrAutomationFallbackConfig
+    from vibey.infrastructure.gh.models.pr_automation_config import PrAutomationConfig
+    from vibey.infrastructure.gh.models.pr_automation_fallback_config import (
+        PrAutomationFallbackConfig,
+    )
 
     cfg = GhConfig(
         root=tmp_path,
         pr_automation=PrAutomationConfig(fallback=PrAutomationFallbackConfig(enabled=False)),
     )
-    jobs = yaml.safe_load(render_workflow(WORKFLOWS / "pr-review.yml", cfg))["jobs"]
+    jobs = yaml.safe_load(Action.render_workflow(Action.WORKFLOWS / "pr-review.yml", cfg))["jobs"]
 
     assert jobs["review-sovereign"]["if"].startswith("false &&")
     lane = next(step for step in jobs["evaluate"]["steps"] if step.get("id") == "lane")
@@ -1297,15 +1330,17 @@ def test_a_repository_that_opts_out_never_offers_the_lane(tmp_path):
 
 
 def test_with_no_paid_lane_the_sovereign_verdict_is_the_whole_review():
-    envelope = REVIEW_COMPOSER.compose(
-        None, half=NO_PAID, sovereign=_sovereign_whole(), head_sha="abc"
+    envelope = ReviewComposer.review_composer().compose(
+        None, half=ReviewComposer.NO_PAID, sovereign=_sovereign_whole(), head_sha="abc"
     )
     verdict = envelope["verdict"]
 
-    assert envelope["half"] == NO_PAID
+    assert envelope["half"] == ReviewComposer.NO_PAID
     assert verdict["pass"] is True
     assert verdict["head_sha"] == "abc"
-    assert envelope["carried"] == {name: SOVEREIGN_LANE for name in REVIEW_CONTRACT.fields}
+    assert envelope["carried"] == {
+        name: ReviewComposer.SOVEREIGN_LANE for name in ReviewContract.review_contract().fields
+    }
     assert verdict["carried"] == envelope["carried"]
     # The schema's own key order, then what the composer adds. The scope was checked, not
     # persisted: it is a fact about how the reviewer was run, not part of its answer.
@@ -1319,7 +1354,9 @@ def test_with_no_paid_lane_the_sovereign_verdict_is_the_whole_review():
         "repairable",
     ]
     assert envelope["structured"] == verdict
-    assert envelope["halves"] == {FULL: {"lane": SOVEREIGN_LANE, "passed": True, "findings": 0}}
+    assert envelope["halves"] == {
+        ReviewComposer.FULL: {"lane": ReviewComposer.SOVEREIGN_LANE, "passed": True, "findings": 0}
+    }
     assert envelope["findings"] == 0
     # Repair is a paid agent; with no paid lane declared nothing may reach for it.
     assert envelope["repairable"] is False and verdict["repairable"] is False
@@ -1337,17 +1374,25 @@ def test_with_no_paid_lane_the_sovereign_verdict_is_the_whole_review():
 def test_a_whole_sovereign_review_passes_only_on_every_count(answer, findings):
     """Its own `pass` (a local decline is a decline), every judgment exactly true, and no
     findings: the strictest reading of both halves, because nothing else looks."""
-    envelope = REVIEW_COMPOSER.compose(None, half=NO_PAID, sovereign=answer, head_sha="abc")
+    envelope = ReviewComposer.review_composer().compose(
+        None, half=ReviewComposer.NO_PAID, sovereign=answer, head_sha="abc"
+    )
 
     assert envelope["verdict"]["pass"] is False
-    assert envelope["halves"][FULL]["passed"] is False
+    assert envelope["halves"][ReviewComposer.FULL]["passed"] is False
     assert envelope["findings"] == findings
     assert envelope["repairable"] is False
 
 
 @pytest.mark.parametrize(
     "scope",
-    [None, [DIFF_GROUNDABLE], [REQUIRES_WIDER_CONTEXT], "full", [DIFF_GROUNDABLE, "both"]],
+    [
+        None,
+        [ReviewContract.DIFF_GROUNDABLE],
+        [ReviewContract.REQUIRES_WIDER_CONTEXT],
+        "full",
+        [ReviewContract.DIFF_GROUNDABLE, "both"],
+    ],
     ids=["unstated", "diff only", "wider only", "not a list", "an unknown half"],
 )
 def test_a_verdict_that_did_not_answer_both_halves_never_stands_for_the_whole_review(scope):
@@ -1356,34 +1401,38 @@ def test_a_verdict_that_did_not_answer_both_halves_never_stands_for_the_whole_re
     placeholders are documented not to tell."""
     answer = _sovereign(**{"pass": True})
     if scope is None:
-        del answer[REVIEW_CONTRACT.scope_field]
+        del answer[ReviewContract.review_contract().scope_field]
     else:
-        answer[REVIEW_CONTRACT.scope_field] = scope
+        answer[ReviewContract.review_contract().scope_field] = scope
 
     with pytest.raises(ValueError, match="did not answer both halves"):
-        REVIEW_COMPOSER.compose(None, half=NO_PAID, sovereign=answer, head_sha="abc")
+        ReviewComposer.review_composer().compose(
+            None, half=ReviewComposer.NO_PAID, sovereign=answer, head_sha="abc"
+        )
 
 
 def test_with_no_paid_lane_there_is_no_paid_answer_to_compose():
     with pytest.raises(ValueError, match="no paid review is declared"):
-        REVIEW_COMPOSER.compose(_paid_full(), half=NO_PAID, sovereign=_sovereign_whole())
+        ReviewComposer.review_composer().compose(
+            _paid_full(), half=ReviewComposer.NO_PAID, sovereign=_sovereign_whole()
+        )
     with pytest.raises(ValueError, match="the sovereign lane's whole-review verdict is needed"):
-        REVIEW_COMPOSER.compose({}, half=NO_PAID, head_sha="abc")
+        ReviewComposer.review_composer().compose({}, half=ReviewComposer.NO_PAID, head_sha="abc")
     with pytest.raises(TypeError, match="sovereign verdict must be a JSON object, not list"):
-        REVIEW_COMPOSER.compose(None, half=NO_PAID, sovereign=[])  # type: ignore[arg-type]
+        ReviewComposer.review_composer().compose(None, half=ReviewComposer.NO_PAID, sovereign=[])  # type: ignore[arg-type]
 
 
 def test_combine_composes_a_sovereign_only_review_from_the_command_line(capsys):
     """`vibey-gh pr-automation combine --half none` is how the workflow records it: no
     `--paid` at all, because nothing paid was asked."""
-    from vibey.cli.gh.cli import main
+    from vibey.cli.gh.services.cli import Cli
 
-    code = main(
+    code = Cli.main(
         [
             "pr-automation",
             "combine",
             "--half",
-            NO_PAID,
+            ReviewComposer.NO_PAID,
             "--sovereign",
             json.dumps(_sovereign_whole()),
             "--head-sha",
@@ -1394,9 +1443,12 @@ def test_combine_composes_a_sovereign_only_review_from_the_command_line(capsys):
     assert code == 0
     envelope = json.loads(capsys.readouterr().out)
     assert envelope["verdict"]["pass"] is True
-    assert envelope["carried"]["links_valid"] == SOVEREIGN_LANE
+    assert envelope["carried"]["links_valid"] == ReviewComposer.SOVEREIGN_LANE
 
-    assert main(["pr-automation", "combine", "--half", FULL, "--head-sha", "abc"]) == 1
+    assert (
+        Cli.main(["pr-automation", "combine", "--half", ReviewComposer.FULL, "--head-sha", "abc"])
+        == 1
+    )
     assert "the paid lane returned no answer to compose" in capsys.readouterr().err
 
 
@@ -1412,24 +1464,25 @@ PAID_DECLARATIONS = ("paid_review", "paid_repair", "paid_conflict_resolution")
 def test_every_paid_call_in_pr_automation_is_declared_only(tmp_path, key):
     """8.b, applied to every job that reaches the paid model -- review, repair, conflict
     resolution -- one key per use, each false unless a human writes it true."""
-    from vibey.infrastructure.gh.config import PrAutomationConfig, load_config
+    from vibey.infrastructure.gh.models.pr_automation_config import PrAutomationConfig
+    from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 
     assert getattr(PrAutomationConfig(), key) is False
-    assert getattr(load_config(tmp_path).pr_automation, key) is False
+    assert getattr(InfrastructureGhConfig.load_config(tmp_path).pr_automation, key) is False
     (tmp_path / ".vibey-gh.toml").write_text(f"[pr_automation]\n{key} = true\n", "utf-8")
-    assert getattr(load_config(tmp_path).pr_automation, key) is True
+    assert getattr(InfrastructureGhConfig.load_config(tmp_path).pr_automation, key) is True
     (tmp_path / ".vibey-gh.toml").write_text(f'[pr_automation]\n{key} = "true"\n', "utf-8")
     with pytest.raises(ValueError, match=f"pr_automation.{key} must be true or false"):
-        load_config(tmp_path)
+        InfrastructureGhConfig.load_config(tmp_path)
 
 
 def test_this_repository_declares_no_paid_pr_automation():
     """The operator's instruction: the sovereign lanes INSTEAD OF ANTHROPIC_API_KEY."""
-    from vibey.infrastructure.gh.config import load_config
+    from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 
     where = Path(__file__).resolve().parents[3]
     text = (where / ".vibey-gh.toml").read_text(encoding="utf-8")
-    cfg = load_config(where)
+    cfg = InfrastructureGhConfig.load_config(where)
     for key in PAID_DECLARATIONS:
         if key == "paid_review":
             # ADR-0107 supersedes the 2026-09-24 instruction for the REVIEW only: the Claude
@@ -1448,18 +1501,19 @@ def test_a_paid_review_is_declared_only(tmp_path):
     """8.b: reaching for a paid counterparty is the move that must be declared aloud, in
     the repository. Undeclared -- an absent key, a fresh configuration -- means sovereign
     only, so the default is `false` in the dataclass and the loader alike."""
-    from vibey.infrastructure.gh.config import PrAutomationConfig, load_config
+    from vibey.infrastructure.gh.models.pr_automation_config import PrAutomationConfig
+    from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 
     assert PrAutomationConfig().paid_review is False
-    assert load_config(tmp_path).pr_automation.paid_review is False
+    assert InfrastructureGhConfig.load_config(tmp_path).pr_automation.paid_review is False
 
 
 def test_the_declaration_is_read_from_pr_automation(tmp_path):
-    from vibey.infrastructure.gh.config import load_config
+    from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 
     (tmp_path / ".vibey-gh.toml").write_text("[pr_automation]\npaid_review = true\n", "utf-8")
 
-    assert load_config(tmp_path).pr_automation.paid_review is True
+    assert InfrastructureGhConfig.load_config(tmp_path).pr_automation.paid_review is True
 
 
 @pytest.mark.parametrize("value", ['"true"', "1", '"yes"', "[]"])
@@ -1467,25 +1521,28 @@ def test_a_declaration_that_is_not_a_boolean_is_refused_at_load(tmp_path, value)
     """A declaration is a human writing `true` into the repository. A quoted string or a
     number is not that, and reading one as truthy would reach for a paid counterparty on
     a typo -- so it is refused, loudly, before anything renders."""
-    from vibey.infrastructure.gh.config import load_config
+    from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 
     (tmp_path / ".vibey-gh.toml").write_text(f"[pr_automation]\npaid_review = {value}\n", "utf-8")
 
     with pytest.raises(ValueError, match="pr_automation.paid_review must be true or false"):
-        load_config(tmp_path)
+        InfrastructureGhConfig.load_config(tmp_path)
 
 
 def test_the_whole_review_reads_the_documents_the_repository_declares(tmp_path):
     """Which documents the sovereign lane judges the documentation contract against is a
     key, not a list compiled into the workflow (12.h)."""
-    from vibey.infrastructure.gh.config import PrAutomationFallbackConfig, load_config
+    from vibey.infrastructure.gh.models.pr_automation_fallback_config import (
+        PrAutomationFallbackConfig,
+    )
+    from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 
     assert PrAutomationFallbackConfig().context_paths == ("README.md", "docs/index.md")
     (tmp_path / ".vibey-gh.toml").write_text(
         '[pr_automation.fallback]\ncontext_paths = ["README.md", "docs/guide.md"]\n', "utf-8"
     )
 
-    assert load_config(tmp_path).pr_automation.fallback.context_paths == (
+    assert InfrastructureGhConfig.load_config(tmp_path).pr_automation.fallback.context_paths == (
         "README.md",
         "docs/guide.md",
     )
@@ -1507,14 +1564,18 @@ def test_the_whole_review_reads_the_documents_the_repository_declares(tmp_path):
 def test_a_context_path_is_a_plain_repository_path(path):
     """Each entry is fetched from the exact head through the contents API and word-split in
     a shell loop, so it may be neither absolute, nor climbing, nor spaced, nor a glob."""
-    from vibey.infrastructure.gh.config import PrAutomationFallbackConfig
+    from vibey.infrastructure.gh.models.pr_automation_fallback_config import (
+        PrAutomationFallbackConfig,
+    )
 
     with pytest.raises(ValueError, match="context_paths"):
         PrAutomationFallbackConfig(context_paths=(path,))
 
 
 def test_context_paths_are_unique():
-    from vibey.infrastructure.gh.config import PrAutomationFallbackConfig
+    from vibey.infrastructure.gh.models.pr_automation_fallback_config import (
+        PrAutomationFallbackConfig,
+    )
 
     with pytest.raises(ValueError, match="context_paths entries must be unique"):
         PrAutomationFallbackConfig(context_paths=("README.md", "README.md"))
@@ -1562,7 +1623,7 @@ def test_undeclared_a_trusted_head_gets_the_whole_review_from_the_sovereign_lane
 
     (verdict,) = run.recorded
     assert verdict["pass"] is True
-    assert set(verdict["carried"].values()) == {SOVEREIGN_LANE}
+    assert set(verdict["carried"].values()) == {ReviewComposer.SOVEREIGN_LANE}
     assert verdict["summary"].startswith("[SOVEREIGN LANE — gpt-oss:20b — whole review]")
     assert run.jobs["record-sovereign"]["result"] == "success"
     assert run.gate["conclusion"] == "success"
@@ -1759,10 +1820,10 @@ def test_with_nothing_paid_declared_no_job_can_run_with_the_api_key(tmp_path):
     with every paid declaration false, every job that references the paid model or its
     secret carries a literal `false` at the head of its condition, so GitHub can never
     schedule it, whatever the event, the state or the author."""
-    from vibey.infrastructure.gh.config import PrAutomationConfig
+    from vibey.infrastructure.gh.models.pr_automation_config import PrAutomationConfig
 
     cfg = GhConfig(root=tmp_path, pr_automation=PrAutomationConfig())
-    jobs = yaml.safe_load(render_workflow(WORKFLOWS / "pr-review.yml", cfg))["jobs"]
+    jobs = yaml.safe_load(Action.render_workflow(Action.WORKFLOWS / "pr-review.yml", cfg))["jobs"]
 
     paid = _paid_jobs(jobs)
     assert set(paid) == {"review", "repair", "resolve-conflict"}
@@ -1777,7 +1838,7 @@ def test_with_nothing_paid_declared_no_job_can_run_with_the_api_key(tmp_path):
 
 @pytest.mark.parametrize("key", PAID_DECLARATIONS)
 def test_each_declaration_opens_exactly_its_own_job(tmp_path, key):
-    from vibey.infrastructure.gh.config import PrAutomationConfig
+    from vibey.infrastructure.gh.models.pr_automation_config import PrAutomationConfig
 
     owner = {
         "paid_review": "review",
@@ -1785,7 +1846,7 @@ def test_each_declaration_opens_exactly_its_own_job(tmp_path, key):
         "paid_conflict_resolution": "resolve-conflict",
     }
     cfg = GhConfig(root=tmp_path, pr_automation=PrAutomationConfig(**{key: True}))
-    jobs = yaml.safe_load(render_workflow(WORKFLOWS / "pr-review.yml", cfg))["jobs"]
+    jobs = yaml.safe_load(Action.render_workflow(Action.WORKFLOWS / "pr-review.yml", cfg))["jobs"]
 
     for name, job in _paid_jobs(jobs).items():
         assert job["if"].startswith("true &&" if name == owner[key] else "false &&"), name
@@ -1820,11 +1881,13 @@ def test_undeclared_the_rendered_workflow_never_schedules_the_paid_review(tmp_pa
     """The declaration renders as a literal at the head of the paid job's condition, so an
     undeclared repository's workflow skips it before GitHub schedules anything -- the
     API secret is never read on that path."""
-    from vibey.infrastructure.gh.config import PrAutomationConfig
+    from vibey.infrastructure.gh.models.pr_automation_config import PrAutomationConfig
 
     def jobs(paid: bool) -> dict:
         cfg = GhConfig(root=tmp_path, pr_automation=PrAutomationConfig(paid_review=paid))
-        return yaml.safe_load(render_workflow(WORKFLOWS / "pr-review.yml", cfg))["jobs"]
+        return yaml.safe_load(Action.render_workflow(Action.WORKFLOWS / "pr-review.yml", cfg))[
+            "jobs"
+        ]
 
     undeclared, declared = jobs(False), jobs(True)
     assert undeclared["review"]["if"].startswith("false &&")
@@ -1832,9 +1895,9 @@ def test_undeclared_the_rendered_workflow_never_schedules_the_paid_review(tmp_pa
     assert undeclared["record-sovereign"]["if"].startswith("false == false &&")
     assert declared["record-sovereign"]["if"].startswith("true == false &&")
     # The default configuration is the undeclared one.
-    default = yaml.safe_load(render_workflow(WORKFLOWS / "pr-review.yml", GhConfig(root=tmp_path)))[
-        "jobs"
-    ]
+    default = yaml.safe_load(
+        Action.render_workflow(Action.WORKFLOWS / "pr-review.yml", GhConfig(root=tmp_path))
+    )["jobs"]
     assert default["review"]["if"].startswith("false &&")
 
 
@@ -1979,24 +2042,27 @@ def test_a_refused_repair_is_named_in_the_gate(workflow, tmp_path):
 
 
 def test_the_sovereign_models_window_is_declared_not_compiled_in(tmp_path):
-    from vibey.infrastructure.gh import fit
-    from vibey.infrastructure.gh.config import PrAutomationFallbackConfig, load_config
+    from vibey.infrastructure.gh.models.pr_automation_fallback_config import (
+        PrAutomationFallbackConfig,
+    )
+    from vibey.infrastructure.gh.services.fit_support import FitSupport
+    from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 
     default = PrAutomationFallbackConfig()
-    assert default.context_window == fit.DEFAULT_CONTEXT_CEILING_TOKENS == 65536
-    assert default.reasoning_reserve_tokens == fit.DEFAULT_CONTEXT_RESERVE_TOKENS == 16384
-    assert default.chars_per_token == fit.DEFAULT_CHARS_PER_TOKEN == 3
+    assert default.context_window == FitSupport.DEFAULT_CONTEXT_CEILING_TOKENS == 65536
+    assert default.reasoning_reserve_tokens == FitSupport.DEFAULT_CONTEXT_RESERVE_TOKENS == 16384
+    assert default.chars_per_token == FitSupport.DEFAULT_CHARS_PER_TOKEN == 3
     # The configuration's bound on it is the sizer's own.
-    PrAutomationFallbackConfig(chars_per_token=fit.MAX_CHARS_PER_TOKEN)
+    PrAutomationFallbackConfig(chars_per_token=FitSupport.MAX_CHARS_PER_TOKEN)
     with pytest.raises(ValueError, match="chars_per_token"):
-        PrAutomationFallbackConfig(chars_per_token=fit.MAX_CHARS_PER_TOKEN + 1)
+        PrAutomationFallbackConfig(chars_per_token=FitSupport.MAX_CHARS_PER_TOKEN + 1)
     assert default.think == ""  # the model's own default: fidelity is not traded blind
     (tmp_path / ".vibey-gh.toml").write_text(
         "[pr_automation.fallback]\ncontext_window = 131072\nreasoning_reserve_tokens = 4096\n"
         'chars_per_token = 4\nthink = "low"\n',
         "utf-8",
     )
-    loaded = load_config(tmp_path).pr_automation.fallback
+    loaded = InfrastructureGhConfig.load_config(tmp_path).pr_automation.fallback
     assert (loaded.context_window, loaded.reasoning_reserve_tokens) == (131072, 4096)
     assert (loaded.chars_per_token, loaded.think) == (4, "low")
 
@@ -2017,7 +2083,9 @@ def test_the_sovereign_models_window_is_declared_not_compiled_in(tmp_path):
     ],
 )
 def test_a_window_that_could_not_hold_a_review_is_refused(changes, message):
-    from vibey.infrastructure.gh.config import PrAutomationFallbackConfig
+    from vibey.infrastructure.gh.models.pr_automation_fallback_config import (
+        PrAutomationFallbackConfig,
+    )
 
     with pytest.raises(ValueError, match=message):
         PrAutomationFallbackConfig(**changes)
@@ -2027,13 +2095,16 @@ def test_a_window_that_could_not_hold_a_review_is_refused(changes, message):
 def test_every_local_model_call_is_handed_the_declared_window(tmp_path, name):
     """The runner's working directory holds no .vibey-gh.toml, so a window left to the
     command's defaults would be the package's, not the host's own measurement."""
-    from vibey.infrastructure.gh.config import PrAutomationConfig, PrAutomationFallbackConfig
+    from vibey.infrastructure.gh.models.pr_automation_config import PrAutomationConfig
+    from vibey.infrastructure.gh.models.pr_automation_fallback_config import (
+        PrAutomationFallbackConfig,
+    )
 
     fallback = PrAutomationFallbackConfig(
         context_window=131072, reasoning_reserve_tokens=6000, chars_per_token=4, think="low"
     )
     cfg = GhConfig(root=tmp_path, pr_automation=PrAutomationConfig(fallback=fallback))
-    text = render_workflow(WORKFLOWS / name, cfg)
+    text = Action.render_workflow(Action.WORKFLOWS / name, cfg)
 
     assert "--context-window 131072" in text
     assert "--reasoning-reserve 6000" in text
@@ -2045,21 +2116,24 @@ def test_the_documents_have_a_limit_of_their_own_not_the_diffs(tmp_path):
     """`max_document_chars` bounds the whole review's documents; `max_diff_chars` bounds the
     diff. Tied together, this repository's own two pages reached the diff's 60,000 and a
     small README edit turned every gate red. Declared, loaded, and handed to the review."""
-    from vibey.infrastructure.gh.config import (
-        PrAutomationConfig,
+    from vibey.infrastructure.gh.models.pr_automation_config import PrAutomationConfig
+    from vibey.infrastructure.gh.models.pr_automation_fallback_config import (
         PrAutomationFallbackConfig,
-        load_config,
     )
+    from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 
     assert PrAutomationFallbackConfig().max_document_chars == 120000
     (tmp_path / ".vibey-gh.toml").write_text(
         "[pr_automation.fallback]\nmax_document_chars = 250000\n", "utf-8"
     )
-    assert load_config(tmp_path).pr_automation.fallback.max_document_chars == 250000
+    assert (
+        InfrastructureGhConfig.load_config(tmp_path).pr_automation.fallback.max_document_chars
+        == 250000
+    )
 
     fallback = PrAutomationFallbackConfig(max_diff_chars=50000, max_document_chars=250000)
     cfg = GhConfig(root=tmp_path, pr_automation=PrAutomationConfig(fallback=fallback))
-    text = render_workflow(WORKFLOWS / "pr-review.yml", cfg)
+    text = Action.render_workflow(Action.WORKFLOWS / "pr-review.yml", cfg)
     assert "--max-chars 50000 \\\n                --max-document-chars 250000" in text
 
 
@@ -2070,10 +2144,10 @@ def test_the_documents_have_a_limit_of_their_own_not_the_diffs(tmp_path):
 
 
 def _record_is_well_formed(record: dict | None) -> dict:
-    from vibey.infrastructure.gh.review_outcome import REVIEW_OUTCOMES
+    from vibey.infrastructure.gh.services.review_outcome import ReviewOutcome
 
     assert record is not None, "the gate wrote no record"
-    assert REVIEW_OUTCOMES.problems(record) == []
+    assert ReviewOutcome.review_outcomes().problems(record) == []
     assert record["schema"] == "vibey-gh.review-outcome/1" and record["source"] == "gate"
     assert (record["pr"], record["head_sha"], record["run_id"]) == ("12", "abc123", "99")
     return record
@@ -2278,11 +2352,11 @@ def _lane_record(tmp_path: Path, *, paid_conflict: bool, pr: str = "12", state: 
 def test_the_evaluation_records_why_the_gate_may_never_run(tmp_path, outputs, paid_conflict, code):
     """75 of 150 audited runs skipped the gate, and nothing said why. The evaluation now
     leaves a record of its own on every run, which the gate's record supersedes."""
-    from vibey.infrastructure.gh.review_outcome import REVIEW_OUTCOMES
+    from vibey.infrastructure.gh.services.review_outcome import ReviewOutcome
 
     record = _lane_record(tmp_path, paid_conflict=paid_conflict, **outputs)
 
-    assert REVIEW_OUTCOMES.problems(record) == []
+    assert ReviewOutcome.review_outcomes().problems(record) == []
     assert (record["schema"], record["source"]) == ("vibey-gh.review-lane/1", "evaluate")
     assert (record["code"], record["verdict"]) == (code, "none")
 
@@ -2290,9 +2364,9 @@ def test_the_evaluation_records_why_the_gate_may_never_run(tmp_path, outputs, pa
 def test_every_code_the_workflow_can_write_is_in_the_closed_vocabulary(tmp_path):
     """The workflow's shell writes codes as literals; the vocabulary lives in Python. This
     is what keeps the two from drifting: every literal a branch can record is defined."""
-    from vibey.infrastructure.gh.review_outcome import CODES, LANES
+    from vibey.infrastructure.gh.services.review_outcome import ReviewOutcome
 
-    text = render_workflow(WORKFLOWS / "pr-review.yml", GhConfig(root=tmp_path))
+    text = Action.render_workflow(Action.WORKFLOWS / "pr-review.yml", GhConfig(root=tmp_path))
     codes = set(re.findall(r"\bcode=([a-z_]+)\b", text))
     codes |= set(re.findall(r"CODE:-([a-z_]+)\}", text))
     codes |= set(re.findall(r"code:-([a-z_]+)\}", text))
@@ -2300,18 +2374,21 @@ def test_every_code_the_workflow_can_write_is_in_the_closed_vocabulary(tmp_path)
     decisions = set(re.findall(r"\bdecision=([a-z_]+)\b", text))
 
     assert {"reviewed", "unknown", "job_failed", "head_moved"} <= codes
-    assert codes <= set(CODES), codes - set(CODES)
-    assert decisions == set(LANES)
+    assert codes <= set(ReviewOutcome.CODES), codes - set(ReviewOutcome.CODES)
+    assert decisions == set(ReviewOutcome.LANES)
 
 
 def test_the_review_is_bounded_by_what_the_repository_declares(tmp_path):
     """Chunking and retrying are the repository's declaration (sub-doctrine 12.c), handed
     to the reviewer explicitly: its runner holds no .vibey-gh.toml of its own."""
-    from vibey.infrastructure.gh.config import PrAutomationConfig, PrAutomationFallbackConfig
+    from vibey.infrastructure.gh.models.pr_automation_config import PrAutomationConfig
+    from vibey.infrastructure.gh.models.pr_automation_fallback_config import (
+        PrAutomationFallbackConfig,
+    )
 
     fallback = PrAutomationFallbackConfig(max_chunks=3, retries=2, retry_backoff_seconds=5)
     cfg = GhConfig(root=tmp_path, pr_automation=PrAutomationConfig(fallback=fallback))
-    text = render_workflow(WORKFLOWS / "pr-review.yml", cfg)
+    text = Action.render_workflow(Action.WORKFLOWS / "pr-review.yml", cfg)
 
     assert (
         "--max-chunks 3 \\\n                --split-added-hunks \\\n                --retries 2 \\\n"
@@ -2322,7 +2399,7 @@ def test_the_review_is_bounded_by_what_the_repository_declares(tmp_path):
     # The switch renders as whichever spelling the repository declares, never a bare value.
     off = PrAutomationFallbackConfig(split_added_hunks=False)
     cfg = GhConfig(root=tmp_path, pr_automation=PrAutomationConfig(fallback=off))
-    rendered = render_workflow(WORKFLOWS / "pr-review.yml", cfg)
+    rendered = Action.render_workflow(Action.WORKFLOWS / "pr-review.yml", cfg)
     assert "                --no-split-added-hunks \\\n" in rendered
     assert "__VIBEY_GH_FALLBACK_SPLIT_ADDED_HUNKS__" not in rendered
 
@@ -2331,7 +2408,7 @@ def test_the_diff_reviewed_is_the_evaluated_heads(tmp_path):
     """A pass must be a pass on the exact head being gated: a head that moved while the
     diff was fetched gives no verdict, coded `head_moved`, and a diff rebuilt locally is
     built from the evaluated head -- never from whatever the head is by then."""
-    text = render_workflow(WORKFLOWS / "pr-review.yml", GhConfig(root=tmp_path))
+    text = Action.render_workflow(Action.WORKFLOWS / "pr-review.yml", GhConfig(root=tmp_path))
     fetch = next(
         step
         for step in yaml.safe_load(text)["jobs"]["review-sovereign"]["steps"]
@@ -2375,15 +2452,22 @@ def test_every_step_that_can_stop_the_lane_names_its_code(workflow, steps, diff_
 def test_a_sovereign_verdict_is_composed_only_for_the_head_it_reviewed():
     whole = _sovereign_whole() | {"reviewed_head_sha": "abc123"}
 
-    composed = REVIEW_COMPOSER.compose(None, half=NO_PAID, sovereign=whole, head_sha="abc123")
+    composed = ReviewComposer.review_composer().compose(
+        None, half=ReviewComposer.NO_PAID, sovereign=whole, head_sha="abc123"
+    )
     assert composed["verdict"]["pass"] is True
     assert "reviewed_head_sha" not in composed["verdict"]
     with pytest.raises(ValueError, match="reviewed 'abc123', not the exact head 'def456'"):
-        REVIEW_COMPOSER.compose(None, half=NO_PAID, sovereign=whole, head_sha="def456")
+        ReviewComposer.review_composer().compose(
+            None, half=ReviewComposer.NO_PAID, sovereign=whole, head_sha="def456"
+        )
     split = _sovereign() | {"reviewed_head_sha": "abc123"}
     with pytest.raises(ValueError, match="not the exact head"):
-        REVIEW_COMPOSER.compose(
-            _paid_wider(), half=REQUIRES_WIDER_CONTEXT, sovereign=split, head_sha="zzz"
+        ReviewComposer.review_composer().compose(
+            _paid_wider(),
+            half=ReviewContract.REQUIRES_WIDER_CONTEXT,
+            sovereign=split,
+            head_sha="zzz",
         )
 
 
@@ -2391,6 +2475,10 @@ def test_a_verdict_reviewed_in_parts_must_name_its_head():
     parts = _sovereign_whole() | {"review_parts": [{"part": 1, "of": 2}, {"part": 2, "of": 2}]}
 
     with pytest.raises(ValueError, match="reviewed in parts but names no head"):
-        REVIEW_COMPOSER.compose(None, half=NO_PAID, sovereign=parts, head_sha="abc123")
+        ReviewComposer.review_composer().compose(
+            None, half=ReviewComposer.NO_PAID, sovereign=parts, head_sha="abc123"
+        )
     named = parts | {"reviewed_head_sha": "abc123"}
-    assert REVIEW_COMPOSER.compose(None, half=NO_PAID, sovereign=named, head_sha="abc123")
+    assert ReviewComposer.review_composer().compose(
+        None, half=ReviewComposer.NO_PAID, sovereign=named, head_sha="abc123"
+    )

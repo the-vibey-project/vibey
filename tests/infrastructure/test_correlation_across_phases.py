@@ -17,17 +17,21 @@ from typing import Any
 from uuid import UUID, uuid4
 
 from tests.application.fakes import make_job
-from vibey.application.engine.build_engine_run import run_and_record
-from vibey.application.engine.design import DesignEvent
-from vibey.application.engine.dto import EngineEvent, RunHandle
-from vibey.domain.engine.correlation import DeliveryCorrelation
-from vibey.domain.engine.ledger import EventKind, Provenance
-from vibey.domain.engine.phase import Phase
-from vibey.infrastructure.engine.db.build_ledger import PostgresBuildLedger
-from vibey.infrastructure.engine.db.design_ledger import PostgresDesignLedger
-from vibey.infrastructure.engine.db.review_ledger import PostgresReviewLedger
-from vibey.infrastructure.engine.engines.descriptors import CLAUDELOOP
-from vibey.infrastructure.engine.engines.tailer import LedgerEventDraft
+from vibey.application.engine.contracts.engine_event import EngineEvent
+from vibey.application.engine.contracts.run_handle import RunHandle
+from vibey.application.engine.models.design_event import DesignEvent
+from vibey.application.engine.services.run_outcome import RunOutcome
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.services.delivery_correlation import DeliveryCorrelation
+from vibey.infrastructure.engine.models.ledger_event_draft import LedgerEventDraft
+from vibey.infrastructure.engine.repositories.postgres_build_ledger import PostgresBuildLedger
+from vibey.infrastructure.engine.repositories.postgres_design_ledger import PostgresDesignLedger
+from vibey.infrastructure.engine.repositories.postgres_review_ledger import PostgresReviewLedger
+from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
+    ClaudeloopLocalDescriptors,
+)
 
 NOW = datetime(2026, 9, 15, tzinfo=UTC)
 
@@ -44,7 +48,7 @@ class _CollectingRepository:
 
 
 class _ScriptedEngine:
-    descriptor = CLAUDELOOP
+    descriptor = ClaudeloopLocalDescriptors.CLAUDELOOP
 
     async def tail(self, handle: RunHandle) -> AsyncIterator[EngineEvent]:
         yield EngineEvent(
@@ -57,7 +61,7 @@ class _ScriptedEngine:
 def _handle(run_id: UUID) -> RunHandle:
     return RunHandle(
         run_id=run_id,
-        engine_id=CLAUDELOOP.engine_id,
+        engine_id=ClaudeloopLocalDescriptors.CLAUDELOOP.engine_id,
         run_dir=Path("/tmp/unused"),
         pid=None,
     )
@@ -79,7 +83,7 @@ async def _write_one_delivery(repository: Any, project_id: UUID, run_id: UUID) -
 
     # BUILD, cycle 1 -- through the shared run driver, exactly as the
     # implement and verify handlers reach it.
-    await run_and_record(
+    await RunOutcome.run_and_record(
         _ScriptedEngine(),  # type: ignore[arg-type]
         PostgresBuildLedger(repository),
         job=make_job(project_id),

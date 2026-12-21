@@ -3,8 +3,10 @@
 
 import pytest
 
-from vibey.cli.engine.recover import stop_workers
-from vibey.infrastructure.engine.worker_processes import ProcessInfo, StopPlan, StopReport
+from vibey.cli.engine.services.recover import Recover
+from vibey.infrastructure.engine.models.process_info import ProcessInfo
+from vibey.infrastructure.engine.models.stop_plan import StopPlan
+from vibey.infrastructure.engine.models.stop_report import StopReport
 
 
 def _row(pid: int, command: str) -> ProcessInfo:
@@ -31,7 +33,7 @@ def test_with_no_workers_it_says_so_and_there_is_nothing_to_wait_for(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     stopper = FakeStopper(StopPlan((), ()))
-    assert stop_workers(stopper, grace_seconds=5, dry_run=False) is True
+    assert Recover.stop_workers(stopper, grace_seconds=5, dry_run=False) is True
     assert "no vibey worker processes are running" in capsys.readouterr().out
     assert stopper.stopped_with is None
 
@@ -42,7 +44,7 @@ def test_a_dry_run_lists_the_processes_and_signals_none_of_them(
     plan = StopPlan((_row(200, "vibey worker"),), (_row(203, "gptossloop run"),))
     stopper = FakeStopper(plan)
 
-    assert stop_workers(stopper, grace_seconds=5, dry_run=True) is True
+    assert Recover.stop_workers(stopper, grace_seconds=5, dry_run=True) is True
 
     out = capsys.readouterr().out
     assert "would stop these processes:" in out
@@ -56,7 +58,7 @@ def test_it_stops_what_it_listed_with_the_grace_it_was_given_and_reports_the_out
     plan = StopPlan((_row(200, "vibey worker"),), ())
     stopper = FakeStopper(plan, StopReport(terminated=(200,), killed=(), survivors=()))
 
-    assert stop_workers(stopper, grace_seconds=7.5, dry_run=False) is True
+    assert Recover.stop_workers(stopper, grace_seconds=7.5, dry_run=False) is True
 
     out = capsys.readouterr().out
     assert "stopping these processes:" in out
@@ -70,7 +72,7 @@ def test_a_survivor_is_named_and_the_recovery_is_refused(
     plan = StopPlan((_row(200, "vibey worker"),), ())
     stopper = FakeStopper(plan, StopReport(terminated=(), killed=(), survivors=(200, 202)))
 
-    assert stop_workers(stopper, grace_seconds=1, dry_run=False) is False
+    assert Recover.stop_workers(stopper, grace_seconds=1, dry_run=False) is False
 
     out = capsys.readouterr().out
     assert "still running after SIGKILL: 200, 202" in out
@@ -81,7 +83,7 @@ def test_a_very_long_command_line_is_cut_for_the_terminal(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     plan = StopPlan((_row(200, "vibey worker " + "x" * 400),), ())
-    stop_workers(FakeStopper(plan), grace_seconds=1, dry_run=True)
+    Recover.stop_workers(FakeStopper(plan), grace_seconds=1, dry_run=True)
     line = next(line for line in capsys.readouterr().out.splitlines() if "worker 200" in line)
     assert line.endswith("…") and len(line) < 200
 
@@ -90,7 +92,7 @@ def test_a_project_scoped_stop_asks_for_that_project_and_says_when_none_is_runni
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     stopper = FakeStopper(StopPlan((), ()))
-    assert stop_workers(stopper, grace_seconds=5, dry_run=False, project_id="p1") is True
+    assert Recover.stop_workers(stopper, grace_seconds=5, dry_run=False, project_id="p1") is True
     assert stopper.asked == ("p1", False)
     assert "no vibey worker is running for project p1" in capsys.readouterr().out
 
@@ -104,7 +106,9 @@ def test_a_shared_worker_that_is_left_running_blocks_a_recovery_that_resets_leas
     stopper = FakeStopper(plan, StopReport(terminated=(200,), killed=(), survivors=()))
 
     assert (
-        stop_workers(stopper, grace_seconds=5, dry_run=False, project_id="p1", shared_blocks=True)
+        Recover.stop_workers(
+            stopper, grace_seconds=5, dry_run=False, project_id="p1", shared_blocks=True
+        )
         is False
     )
 
@@ -120,9 +124,12 @@ def test_a_shared_worker_left_running_does_not_fail_a_retry_or_a_dry_run(
 ) -> None:
     plan = StopPlan((_row(200, "vibey worker --project p1"),), (), (_row(220, "vibey worker"),))
 
-    assert stop_workers(FakeStopper(plan), grace_seconds=5, dry_run=False, project_id="p1") is True
     assert (
-        stop_workers(
+        Recover.stop_workers(FakeStopper(plan), grace_seconds=5, dry_run=False, project_id="p1")
+        is True
+    )
+    assert (
+        Recover.stop_workers(
             FakeStopper(plan), grace_seconds=5, dry_run=True, project_id="p1", shared_blocks=True
         )
         is True
@@ -135,7 +142,7 @@ def test_including_the_shared_workers_is_passed_on_and_nothing_is_then_left() ->
         StopPlan((_row(200, "vibey worker --all-projects"),), ()), StopReport((200,), (), ())
     )
     assert (
-        stop_workers(
+        Recover.stop_workers(
             stopper,
             grace_seconds=5,
             dry_run=False,

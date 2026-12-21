@@ -14,17 +14,13 @@ from __future__ import annotations
 
 import pytest
 
-from vibey.capabilities.runners.bundle import BundleSpec
-from vibey.infrastructure.engine.build.gate_runner import SubprocessGateRunner
-from vibey.infrastructure.engine.engines.engine_environment import EngineEnvironmentPolicy
-from vibey.infrastructure.engine.process import (
-    GATE_FORBIDDEN,
-    MODEL_SESSION_FORBIDDEN,
-    ChildEnvironment,
-    EnvironmentAllowList,
-)
-from vibey.infrastructure.engine.searxng.searxng_provisioner import OWN_URL_NAMES
-from vibey.infrastructure.engine.web.search import WebSearchSettings
+from vibey.capabilities.runners.services.bundle_spec import BundleSpec
+from vibey.infrastructure.engine.models.web_search_settings import WebSearchSettings
+from vibey.infrastructure.engine.services.child_environment import ChildEnvironment
+from vibey.infrastructure.engine.services.engine_environment_policy import EngineEnvironmentPolicy
+from vibey.infrastructure.engine.services.environment_allow_list import EnvironmentAllowList
+from vibey.infrastructure.engine.services.searxng_provisioner import SearxngProvisioner
+from vibey.infrastructure.engine.services.subprocess_gate_runner import SubprocessGateRunner
 
 WEB_SEARCH_NAMES = (
     "WEBSEARCH_SEARXNG_URL",
@@ -71,7 +67,9 @@ def test_a_projects_gate_allow_list_naming_one_is_refused(entry: str) -> None:
         SubprocessGateRunner(env_allow=[entry])
 
 
-@pytest.mark.parametrize("forbidden", [MODEL_SESSION_FORBIDDEN, GATE_FORBIDDEN])
+@pytest.mark.parametrize(
+    "forbidden", [ChildEnvironment.model_session_forbidden(), ChildEnvironment.gate_forbidden()]
+)
 @pytest.mark.parametrize("name", WEB_SEARCH_NAMES)
 def test_no_rule_admits_one_and_no_overlay_may_set_one(forbidden: object, name: str) -> None:
     allow = EnvironmentAllowList(["PATH"], ["WEB_", "WEBS_"], forbidden=forbidden)  # type: ignore[arg-type]
@@ -82,14 +80,18 @@ def test_no_rule_admits_one_and_no_overlay_may_set_one(forbidden: object, name: 
         ChildEnvironment(allow, overlay={name: "http://127.0.0.1:9/fake"})
 
 
-@pytest.mark.parametrize("forbidden", [MODEL_SESSION_FORBIDDEN, GATE_FORBIDDEN])
+@pytest.mark.parametrize(
+    "forbidden", [ChildEnvironment.model_session_forbidden(), ChildEnvironment.gate_forbidden()]
+)
 def test_a_prefix_that_covers_them_is_refused(forbidden: object) -> None:
     for prefix in ("WEB", "WEBSEARCH", "W"):
         with pytest.raises(ValueError, match=f"{prefix}\\* can never be passed"):
             EnvironmentAllowList([], [prefix], forbidden=forbidden)  # type: ignore[arg-type]
 
 
-@pytest.mark.parametrize("forbidden", [MODEL_SESSION_FORBIDDEN, GATE_FORBIDDEN])
+@pytest.mark.parametrize(
+    "forbidden", [ChildEnvironment.model_session_forbidden(), ChildEnvironment.gate_forbidden()]
+)
 def test_the_brave_aliases_say_the_same_and_other_refusals_do_not(forbidden: object) -> None:
     with pytest.raises(ValueError, match=ADVICE):
         EnvironmentAllowList(["BRAVE_SEARCH_API_KEY"], forbidden=forbidden)  # type: ignore[arg-type]
@@ -121,4 +123,4 @@ def test_vibey_still_reads_the_websearch_forms_as_the_persons_own_settings() -> 
     )
     assert settings.searxng_url == "http://127.0.0.1:18089"
     assert settings.searxng_url_env == "WEBSEARCH_SEARXNG_URL"
-    assert "WEBSEARCH_SEARXNG_URL" in OWN_URL_NAMES
+    assert "WEBSEARCH_SEARXNG_URL" in SearxngProvisioner.OWN_URL_NAMES

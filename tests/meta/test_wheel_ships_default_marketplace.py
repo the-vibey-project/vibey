@@ -36,21 +36,17 @@ from pathlib import Path
 import pytest
 
 from tests.meta.wheel_artifact import build_wheel, unpack
-from vibey.capabilities.runners.bundle import BundleSpec
-from vibey.capabilities.runners.defaults import (
-    DEFAULT_MARKETPLACE_NAME,
-    DEFAULT_RESEARCH_PLUGINS,
-    DEFAULT_RESEARCH_SKILLS,
-)
-from vibey.capabilities.runners.lock import CapabilityLock
-from vibey.capabilities.runners.resolver import CapabilityResolver
+from vibey.capabilities.runners.models.defaults import Defaults
+from vibey.capabilities.runners.services.bundle_spec import BundleSpec
+from vibey.capabilities.runners.services.capability_lock import CapabilityLock
+from vibey.capabilities.runners.services.capability_resolver import CapabilityResolver
 
 REPO = Path(__file__).resolve().parents[2]
 PACKAGED = REPO / "packaging" / "marketplace.packaged.json"
 ROOT_MANIFEST = REPO / ".claude-plugin" / "marketplace.json"
 ROOT = "vibey/infrastructure/skills/marketplace"
 MANIFEST = f"{ROOT}/.claude-plugin/marketplace.json"
-RESEARCH_SKILLS = set(DEFAULT_RESEARCH_SKILLS)
+RESEARCH_SKILLS = set(Defaults.DEFAULT_RESEARCH_SKILLS)
 
 SHIPPED_SOURCE = "vibey-engine 0.0.0+meta-test"
 
@@ -108,7 +104,7 @@ def test_the_wheel_carries_every_root_plugin_with_its_plugin_json(names: list[st
         assert f"{ROOT}/plugins/{folder}/.claude-plugin/plugin.json" in present, plugin["name"]
 
 
-@pytest.mark.parametrize("plugin", DEFAULT_RESEARCH_PLUGINS)
+@pytest.mark.parametrize("plugin", Defaults.DEFAULT_RESEARCH_PLUGINS)
 def test_the_wheel_carries_every_file_of_the_default_research_plugins(
     names: list[str], plugin: str
 ) -> None:
@@ -138,7 +134,7 @@ def test_the_default_bundle_resolves_from_the_unpacked_wheel(
         tmp_path / "loops.lock", tmp_path / "snapshots", shipped_source=SHIPPED_SOURCE
     )
     snapshot = resolver.resolve(
-        BundleSpec.default(), (), {DEFAULT_MARKETPLACE_NAME: unpacked / ROOT}
+        BundleSpec.default(), (), {Defaults.DEFAULT_MARKETPLACE_NAME: unpacked / ROOT}
     )
     assert {skill.name for skill in snapshot.skills.skills} >= RESEARCH_SKILLS
     assert all(not path.is_relative_to(unpacked) for path in snapshot.plugin_dirs)
@@ -198,14 +194,16 @@ def test_the_wheel_locks_the_same_plugin_files_a_checkout_locks(
     )
     checkout = {
         r.path: r
-        for r in locker.tree_records(REPO, resolver._shipped_scope(DEFAULT_MARKETPLACE_NAME, REPO))  # noqa: SLF001
+        for r in locker.tree_records(
+            REPO, resolver._shipped_scope(Defaults.DEFAULT_MARKETPLACE_NAME, REPO)
+        )  # noqa: SLF001
     }
     wheel_root = unpacked / ROOT
     wheel = {
         r.path: r
         for r in locker.tree_records(
             wheel_root,
-            resolver._shipped_scope(DEFAULT_MARKETPLACE_NAME, wheel_root),  # noqa: SLF001
+            resolver._shipped_scope(Defaults.DEFAULT_MARKETPLACE_NAME, wheel_root),  # noqa: SLF001
         )
     }
     root = json.loads(ROOT_MANIFEST.read_text(encoding="utf-8"))

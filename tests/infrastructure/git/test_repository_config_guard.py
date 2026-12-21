@@ -8,14 +8,14 @@ from pathlib import Path
 
 import pytest
 
-from vibey.infrastructure.engine.engines.claudeloop_process import CommandResult
-from vibey.infrastructure.engine.git.interfaces import RepositoryConfigGuardInterface
-from vibey.infrastructure.engine.git.repository_config_guard import (
-    REFUSED_KEYS,
-    REPOSITORY_SCOPES,
-    RepositoryConfigGuard,
+from vibey.infrastructure.engine.models.command_result import CommandResult
+from vibey.infrastructure.engine.models.repository_execution_refused import (
     RepositoryExecutionRefused,
 )
+from vibey.infrastructure.engine.services.interfaces.repository_config_guard_interface import (
+    RepositoryConfigGuardInterface,
+)
+from vibey.infrastructure.engine.services.repository_config_guard import RepositoryConfigGuard
 
 
 class Listing:
@@ -37,8 +37,8 @@ def _guard() -> RepositoryConfigGuard:
 
 
 def test_the_rule_is_exactly_filter_and_merge_drivers_in_the_repositorys_own_scopes() -> None:
-    assert frozenset({"local", "worktree"}) == REPOSITORY_SCOPES
-    assert [p.pattern for p in REFUSED_KEYS] == [
+    assert frozenset({"local", "worktree"}) == RepositoryConfigGuard.REPOSITORY_SCOPES
+    assert [p.pattern for p in RepositoryConfigGuard.REFUSED_KEYS] == [
         r"filter\..+\.(clean|smudge|process)",
         r"merge\..+\.driver",
     ]

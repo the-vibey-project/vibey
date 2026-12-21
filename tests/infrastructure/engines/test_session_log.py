@@ -9,9 +9,11 @@ from pathlib import Path
 
 import pytest
 
-from vibey.infrastructure.engine.engines.interfaces import SessionLogInterface
-from vibey.infrastructure.engine.engines.session_log import SessionLog
-from vibey.infrastructure.engine.engines.wire_log import WIRE_LOG_ENV
+from vibey.infrastructure.engine.services.interfaces.session_log_interface import (
+    SessionLogInterface,
+)
+from vibey.infrastructure.engine.services.session_log import SessionLog
+from vibey.infrastructure.engine.services.wire_log import WireLog
 
 NOW = datetime(2026, 10, 11, 2, 35, tzinfo=UTC)
 
@@ -62,13 +64,15 @@ def test_nothing_is_written_when_the_wire_log_is_not_on(tmp_path: Path) -> None:
     assert list(tmp_path.iterdir()) == []
 
 
-@pytest.mark.parametrize(("environ", "expected"), [({}, None), ({WIRE_LOG_ENV: "  "}, None)])
+@pytest.mark.parametrize(
+    ("environ", "expected"), [({}, None), ({WireLog.WIRE_LOG_ENV: "  "}, None)]
+)
 def test_it_is_off_without_a_wire_log_path(environ: dict[str, str], expected: None) -> None:
     assert SessionLog.from_environment(environ)._path is expected
 
 
 def test_it_is_on_where_the_environment_says_and_expands_the_home_directory() -> None:
-    log = SessionLog.from_environment({WIRE_LOG_ENV: "~/state/wire.jsonl"})
+    log = SessionLog.from_environment({WireLog.WIRE_LOG_ENV: "~/state/wire.jsonl"})
 
     assert log._path == Path("~/state/wire.jsonl").expanduser()
 

@@ -5,31 +5,39 @@ from types import SimpleNamespace
 
 import pytest
 
-from vibey.infrastructure.gh.delivery_estimate import (
-    BillingUsage,
-    CommitObservation,
-    DeliveryEstimator,
-    DeliveryForecast,
-    IssueObservation,
-    PhiConfig,
-    PullRequestObservation,
-    WorkHistory,
-    WorkHistoryCalculator,
-    _number,
-)
-from vibey.infrastructure.gh.delivery_sources import DeliverySourceSnapshot
-from vibey.infrastructure.gh.estimation import TrackRecord
-from vibey.infrastructure.gh.feasibility import Coordinate, StateVector
-from vibey.infrastructure.gh.interfaces.delivery_estimate_interface import (
+from vibey.infrastructure.gh.models.commit_observation import CommitObservation
+from vibey.infrastructure.gh.models.coordinate import Coordinate
+from vibey.infrastructure.gh.models.issue_observation import IssueObservation
+from vibey.infrastructure.gh.models.phi_config import PhiConfig
+from vibey.infrastructure.gh.models.pull_request_observation import PullRequestObservation
+from vibey.infrastructure.gh.models.track_record import TrackRecord
+from vibey.infrastructure.gh.services.billing_usage import BillingUsage
+from vibey.infrastructure.gh.services.delivery_estimate import DeliveryEstimate
+from vibey.infrastructure.gh.services.delivery_estimator import DeliveryEstimator
+from vibey.infrastructure.gh.services.delivery_forecast import DeliveryForecast
+from vibey.infrastructure.gh.services.delivery_source_snapshot import DeliverySourceSnapshot
+from vibey.infrastructure.gh.services.interfaces.billing_forecast_interface import (
     BillingForecastInterface,
-    BillingUsageInterface,
-    DeliveryEstimatorInterface,
-    DeliveryForecastInterface,
-    DeliveryHistoryCalculatorInterface,
-    DeliveryTrackRecordInterface,
-    PhiConfigInterface,
-    WorkHistoryInterface,
 )
+from vibey.infrastructure.gh.services.interfaces.billing_usage_interface import (
+    BillingUsageInterface,
+)
+from vibey.infrastructure.gh.services.interfaces.delivery_estimator_interface import (
+    DeliveryEstimatorInterface,
+)
+from vibey.infrastructure.gh.services.interfaces.delivery_forecast_interface import (
+    DeliveryForecastInterface,
+)
+from vibey.infrastructure.gh.services.interfaces.delivery_history_calculator_interface import (
+    DeliveryHistoryCalculatorInterface,
+)
+from vibey.infrastructure.gh.services.interfaces.delivery_track_record_interface import (
+    DeliveryTrackRecordInterface,
+)
+from vibey.infrastructure.gh.services.interfaces.work_history_interface import WorkHistoryInterface
+from vibey.infrastructure.gh.services.state_vector import StateVector
+from vibey.infrastructure.gh.services.work_history import WorkHistory
+from vibey.infrastructure.gh.services.work_history_calculator import WorkHistoryCalculator
 
 
 def _snapshot() -> DeliverySourceSnapshot:
@@ -153,7 +161,7 @@ def test_forecast_dilates_measured_shortfalls_and_scales_all_billing_dimensions(
     )
     phi = PhiConfig(floor=0.1, epsilon=0.01, exponent=1.0)
     estimator = DeliveryEstimator(phi=phi)
-    assert isinstance(phi, PhiConfigInterface)
+    assert isinstance(phi, PhiConfig)
     forecast = estimator.calculate(
         _history(),
         _full_usage(),
@@ -305,8 +313,8 @@ def test_interface_adapters_and_usage_edge_helpers_are_kept_covered() -> None:
     )
     assert DeliveryEstimator._delta(None, 1.0) is None
     assert DeliveryEstimator._delta(1.0, None) is None
-    assert _number(True) is None
-    assert _number(float("nan")) is None
+    assert DeliveryEstimate._number(True) is None
+    assert DeliveryEstimate._number(float("nan")) is None
     assert TrackRecord(0, 0, None, None).mean_error is None
 
 

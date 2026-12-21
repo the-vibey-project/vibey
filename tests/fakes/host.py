@@ -10,7 +10,9 @@ from __future__ import annotations
 from collections.abc import Iterable
 from dataclasses import dataclass
 
-from vibey.infrastructure.engine.host_packages import CommandResult
+from vibey.infrastructure.engine.models.host_packages_command_result import (
+    HostPackagesCommandResult,
+)
 
 
 @dataclass
@@ -29,8 +31,10 @@ class FakeCommandExecutor:
     """
 
     on_path: Iterable[str]
-    responses: dict[tuple[str, ...], CommandResult | list[CommandResult]] | None = None
-    default: CommandResult = CommandResult(0)
+    responses: (
+        dict[tuple[str, ...], HostPackagesCommandResult | list[HostPackagesCommandResult]] | None
+    ) = None
+    default: HostPackagesCommandResult = HostPackagesCommandResult(0)
 
     calls: list[tuple[str, ...]] = None
 
@@ -47,10 +51,10 @@ class FakeCommandExecutor:
     def which(self, name: str) -> str | None:
         return f"/usr/bin/{name}" if name in self.on_path else None
 
-    def run(self, argv: tuple[str, ...], *, timeout: float = 600.0) -> CommandResult:
+    def run(self, argv: tuple[str, ...], *, timeout: float = 600.0) -> HostPackagesCommandResult:
         self.calls.append(argv)
         # find longest matching prefix
-        best: list[CommandResult] | None = None
+        best: list[HostPackagesCommandResult] | None = None
         for prefix, res in self._responses.items():
             if argv[: len(prefix)] == prefix and (best is None or len(prefix) > len(best)):
                 best = res

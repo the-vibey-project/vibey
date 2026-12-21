@@ -192,9 +192,9 @@ def main() -> int:
     # headings fail in the same command contributors and CI already run.
     try:
         sys.path.insert(0, str(ROOT / "src"))
-        from vibey.application.skills.context_engine import ContextEngineError, build_manifest
+        from vibey.application.skills.services.context_engine_error import ContextEngineError
 
-        build_manifest(ROOT / "plugins")
+        ContextEngineError.build_manifest(ROOT / "plugins")
     except (ContextEngineError, OSError, ValueError) as exc:
         report.fail(f"retrieval metadata/corpus validation failed: {exc}")
 

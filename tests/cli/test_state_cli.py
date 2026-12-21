@@ -12,19 +12,23 @@ import stat
 from collections.abc import Mapping
 from datetime import UTC, datetime
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 from typer.testing import CliRunner
 
-import vibey.cli.engine.state as state_module
-from vibey.application.engine.state_sync import StateSyncService
-from vibey.cli.engine import main as cli_main
-from vibey.cli.engine.interfaces.state_interface import StateCommandInterface
-from vibey.cli.engine.state import STATE, StateCommand, default_key_store, default_service
-from vibey.domain.engine.errors import VibeyError
-from vibey.domain.engine.state_sync import Conflict, StateSyncRefused, SyncReport, SyncState
-from vibey.infrastructure.engine.state.aes_gcm_cipher import StateKey
-from vibey.infrastructure.engine.state.state_key import StateKeyMissing, StateKeyStore
+from vibey.application.engine.services.state_sync_service import StateSyncService
+from vibey.cli.engine.controllers.main import Main
+from vibey.cli.engine.services.interfaces.state_command_interface import StateCommandInterface
+from vibey.cli.engine.services.state_command import StateCommand
+from vibey.domain.engine.models.state_sync_refused import StateSyncRefused
+from vibey.domain.engine.models.sync_state import SyncState
+from vibey.domain.engine.models.vibey_error import VibeyError
+from vibey.domain.engine.services.conflict import Conflict
+from vibey.domain.engine.services.sync_report import SyncReport
+from vibey.infrastructure.engine.models.state_key_missing import StateKeyMissing
+from vibey.infrastructure.engine.repositories.state_key_store import StateKeyStore
+from vibey.infrastructure.engine.services.state_key import StateKey
 
 REMOTE = "o/r@vibey-state"
 COMMIT = "0123456789abcdef0123"
@@ -155,7 +159,7 @@ class Harness:
 
 
 def test_the_command_is_its_interface() -> None:
-    assert isinstance(STATE, StateCommandInterface)
+    assert isinstance(StateCommand.state(), StateCommandInterface)
     assert isinstance(StateCommand(), StateCommandInterface)
 
 
@@ -457,17 +461,17 @@ def test_the_default_service_is_built_from_the_environment_without_a_network() -
         "VIBEY_STATE_PG_URL": "postgresql://x",
         "VIBEY_STATE_ATTEMPTS": "3",
     }
-    service = asyncio.run(default_service(environ))
+    service = asyncio.run(StateCommand.default_service(environ))
     assert isinstance(service, StateSyncService)
 
 
 def test_the_default_service_refuses_a_setting_it_cannot_use() -> None:
     with pytest.raises(ValueError, match="VIBEY_STATE_ATTEMPTS"):
-        asyncio.run(default_service({"VIBEY_STATE_ATTEMPTS": "0"}))
+        asyncio.run(StateCommand.default_service({"VIBEY_STATE_ATTEMPTS": "0"}))
 
 
 def test_the_default_key_store_is_this_machines(tmp_path: Path) -> None:
-    store = default_key_store(
+    store = StateCommand.default_key_store(
         {"VIBEY_STATE_KEY": "", "VIBEY_STATE_KEY_FILE": str(tmp_path / "state.key")}
     )
     assert isinstance(store, StateKeyStore)
@@ -511,7 +515,7 @@ class Recording:
 @pytest.fixture()
 def recorder(monkeypatch: pytest.MonkeyPatch) -> Recording:
     recording = Recording(code=3)
-    monkeypatch.setattr(state_module, "STATE", recording)
+    monkeypatch.setattr(StateCommand, "state", Mock(return_value=recording))
     return recording
 
 
@@ -533,22 +537,22 @@ def recorder(monkeypatch: pytest.MonkeyPatch) -> Recording:
 def test_each_subcommand_reaches_the_command_and_exits_with_its_code(
     recorder: Recording, argv: list[str], call: tuple[str, object]
 ) -> None:
-    result = CliRunner().invoke(cli_main.app, argv)
+    result = CliRunner().invoke(Main.app, argv)
     assert result.exit_code == 3, result.output
     assert recorder.calls == [call]
 
 
 def test_state_alone_shows_its_help(recorder: Recording) -> None:
-    result = CliRunner().invoke(cli_main.app, ["state"])
+    result = CliRunner().invoke(Main.app, ["state"])
     assert "sync" in result.output and "forget" in result.output
     assert recorder.calls == []
 
 
 def test_the_hub_never_runs_state_on_the_workflows() -> None:
     """`vibey -w state sync` would sync whatever database the runner declares: reserved."""
-    from vibey.domain.engine.hub_scope import HUB_SCOPES, RESERVED_COMMANDS
+    from vibey.domain.engine.services.hub_scope_support import HubScopeSupport
 
-    assert RESERVED_COMMANDS[("state",)] == "state_sync"
+    assert HubScopeSupport.RESERVED_COMMANDS[("state",)] == "state_sync"
     for argv in (("state", "sync"), ("-d", "state", "key", "--show"), ("state",)):
-        assert HUB_SCOPES.reserved_command(argv) == "state_sync"
-    assert HUB_SCOPES.reserved("state_sync")
+        assert HubScopeSupport.hub_scopes().reserved_command(argv) == "state_sync"
+    assert HubScopeSupport.hub_scopes().reserved("state_sync")

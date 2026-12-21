@@ -14,21 +14,22 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from vibey.infrastructure.bootstrap import db as db_mod
-from vibey.infrastructure.bootstrap.counters import _reset_counters, counter_snapshot
-from vibey.infrastructure.bootstrap.db import outbox as outbox_mod
-from vibey.infrastructure.bootstrap.logging import correlation
-from vibey.infrastructure.bootstrap.notify import templates
-from vibey.infrastructure.bootstrap.services import bootstrap_logging
-from vibey.infrastructure.bootstrap.services.bootstrap_logging import (
-    BootstrapLogger,
-    ExtraFieldsFormatter,
+import vibey.infrastructure.bootstrap.repositories.outbox as outbox_mod
+from vibey.infrastructure.bootstrap.repositories.db import Db
+from vibey.infrastructure.bootstrap.repositories.outbox import Outbox
+from vibey.infrastructure.bootstrap.services.bootstrap_logger import BootstrapLogger
+from vibey.infrastructure.bootstrap.services.bootstrap_logging import BootstrapLogging
+from vibey.infrastructure.bootstrap.services.correlation_filter import CorrelationFilter
+from vibey.infrastructure.bootstrap.services.counters import Counters
+from vibey.infrastructure.bootstrap.services.services_extra_fields_formatter import (
+    ServicesExtraFieldsFormatter,
 )
+from vibey.infrastructure.bootstrap.services.templates import Templates
 
 
 @pytest.fixture(autouse=True)
 def counters():
-    _reset_counters()
+    Counters._reset_counters()
 
 
 # ═══════════════════════════════════════════════════ bootstrap logging
@@ -37,8 +38,8 @@ def counters():
 def test_extra_fields_that_will_not_serialise_are_still_rendered():
     record = logging.LogRecord("svc", logging.INFO, __file__, 1, "hello", None, None)
     record.tenant = "acme"  # type: ignore[attr-defined]
-    formatter = ExtraFieldsFormatter("%(message)s")
-    with patch.object(bootstrap_logging.json, "dumps", side_effect=TypeError("not encodable")):
+    formatter = ServicesExtraFieldsFormatter("%(message)s")
+    with patch.object(json, "dumps", side_effect=TypeError("not encodable")):
         rendered = formatter.format(record)
     assert rendered.startswith("hello | ")
     assert "acme" in rendered
@@ -54,14 +55,14 @@ def test_bootstrap_logging_installs_a_handler_when_root_has_none(monkeypatch):
     try:
         BootstrapLogger.configure_bootstrap_logging()
         assert root.handlers
-        assert isinstance(root.handlers[0].formatter, ExtraFieldsFormatter)
+        assert isinstance(root.handlers[0].formatter, ServicesExtraFieldsFormatter)
     finally:
         root.handlers[:] = saved
 
 
 def test_the_convenience_wrapper_configures_bootstrap_logging():
     with patch.object(BootstrapLogger, "configure_bootstrap_logging") as configure:
-        bootstrap_logging.ensure_bootstrap_logging()
+        BootstrapLogging.ensure_bootstrap_logging()
     configure.assert_called_once()
 
 
@@ -125,8 +126,8 @@ def test_the_correlation_filter_survives_a_record_it_cannot_inspect():
         def __dict__(self):
             raise RuntimeError("record internals are unreadable")
 
-    with correlation.correlation_scope("cid"):
-        assert correlation.CorrelationFilter().filter(Hostile()) is True
+    with CorrelationFilter.correlation_scope("cid"):
+        assert CorrelationFilter().filter(Hostile()) is True
 
 
 # ═══════════════════════════════════════════════════════════════ db
@@ -138,16 +139,14 @@ def test_a_server_dsn_gets_a_bounded_pool(monkeypatch):
     monkeypatch.setenv("DATABASE_URL", "postgresql://host/db")
     created = MagicMock()
     monkeypatch.setattr(sqlalchemy, "create_engine", created)
-    db_mod.create_engine_from_env()
+    Db.create_engine_from_env()
     assert created.call_args.kwargs["pool_size"] == 5
     assert created.call_args.kwargs["max_overflow"] == 10
 
 
 def test_db_health_reports_a_database_it_cannot_reach(monkeypatch):
-    monkeypatch.setattr(
-        db_mod, "get_engine", MagicMock(side_effect=RuntimeError("connection refused"))
-    )
-    result = db_mod.db_health()
+    monkeypatch.setattr(Db, "get_engine", MagicMock(side_effect=RuntimeError("connection refused")))
+    result = Db.db_health()
     assert result["status"] == "error"
     assert result["latency_ms"] is None
     assert "connection refused" in result["error"]
@@ -156,15 +155,15 @@ def test_db_health_reports_a_database_it_cannot_reach(monkeypatch):
 def test_the_db_reset_is_test_only(monkeypatch):
     monkeypatch.delenv("AZURE_BOOTSTRAP_ALLOW_RESET", raising=False)
     with pytest.raises(RuntimeError, match="test-only"):
-        db_mod._reset_db()
+        Db._reset_db()
 
 
 def test_resetting_the_db_survives_an_engine_that_will_not_dispose(monkeypatch):
     engine = MagicMock()
     engine.dispose.side_effect = RuntimeError("pool already gone")
-    monkeypatch.setattr(db_mod, "_engine", engine)
-    db_mod._reset_db()
-    assert db_mod._engine is None
+    monkeypatch.setattr(Db, "_engine", engine)
+    Db._reset_db()
+    assert Db._engine is None
 
 
 # ═══════════════════════════════════════════════════════════ outbox
@@ -172,7 +171,7 @@ def test_resetting_the_db_survives_an_engine_that_will_not_dispose(monkeypatch):
 
 def test_an_outbox_table_name_that_is_not_an_identifier_is_refused():
     with pytest.raises(ValueError, match="Invalid SQL identifier"):
-        outbox_mod._validate_identifier("outbox; DROP TABLE users")
+        Outbox._validate_identifier("outbox; DROP TABLE users")
 
 
 def test_a_send_that_fails_marks_the_row_failed_and_drains_on(caplog):
@@ -187,7 +186,7 @@ def test_a_send_that_fails_marks_the_row_failed_and_drains_on(caplog):
         outbox.claim.return_value = True
         sender = MagicMock(side_effect=[RuntimeError("broker refused"), None])
         with caplog.at_level(logging.WARNING):
-            assert outbox_mod.drain_outbox(session, sender) == 1
+            assert Outbox.drain_outbox(session, sender) == 1
 
     outbox.mark_failed.assert_called_once()
     assert outbox.mark_failed.call_args.args[0] == "id-1"
@@ -199,7 +198,7 @@ def test_a_send_that_fails_marks_the_row_failed_and_drains_on(caplog):
 
 async def test_a_message_received_after_the_stop_signal_is_abandoned_not_processed():
     """Shutdown mid-batch: the remaining messages go back to the broker untouched."""
-    from vibey.infrastructure.bootstrap.servicebus.async_ext import run_async_consumer
+    from vibey.infrastructure.bootstrap.services.async_ext import AsyncExt
 
     stop = asyncio.Event()
     first, second = object(), object()
@@ -230,14 +229,14 @@ async def test_a_message_received_after_the_stop_signal_is_abandoned_not_process
     client = MagicMock()
     client.get_queue_receiver.return_value = receiver
 
-    await run_async_consumer(client, "q", handler, stop_event=stop)
+    await AsyncExt.run_async_consumer(client, "q", handler, stop_event=stop)
 
     assert handled == [first] and completed == [first]
     assert abandoned == [second]
 
 
 async def test_a_handler_that_raises_abandons_rather_than_completes():
-    from vibey.infrastructure.bootstrap.servicebus.async_ext import run_async_consumer
+    from vibey.infrastructure.bootstrap.services.async_ext import AsyncExt
 
     stop = asyncio.Event()
     message = object()
@@ -266,7 +265,7 @@ async def test_a_handler_that_raises_abandons_rather_than_completes():
     client = MagicMock()
     client.get_queue_receiver.return_value = receiver
 
-    await run_async_consumer(client, "q", handler, stop_event=stop)
+    await AsyncExt.run_async_consumer(client, "q", handler, stop_event=stop)
     assert abandoned == [message]
 
 
@@ -287,7 +286,7 @@ def _completed(value):
 
 
 def test_the_acs_client_is_built_once_on_first_send(monkeypatch):
-    from vibey.infrastructure.bootstrap.email import AcsEmailSender
+    from vibey.infrastructure.bootstrap.services.acs_email_sender import AcsEmailSender
 
     monkeypatch.setenv("ACS_CONNECTION_STRING", "endpoint=https://acs;accesskey=k")
     monkeypatch.setenv("ACS_SENDER_ADDRESS", "noreply@example.com")
@@ -307,7 +306,7 @@ def test_the_acs_client_is_built_once_on_first_send(monkeypatch):
 
 
 def test_an_extension_allowlist_ignores_blank_entries():
-    from vibey.infrastructure.bootstrap.ingress.extensions import ExtensionAllowlist
+    from vibey.infrastructure.bootstrap.services.extension_allowlist import ExtensionAllowlist
 
     allowlist = ExtensionAllowlist([".pdf", "", "PNG"])
     assert allowlist.allowed == frozenset({".pdf", ".png"})
@@ -316,7 +315,7 @@ def test_an_extension_allowlist_ignores_blank_entries():
 
 
 def test_a_mime_allowlist_reports_its_set_and_rejects_a_missing_type():
-    from vibey.infrastructure.bootstrap.ingress.mime import MimeAllowlist
+    from vibey.infrastructure.bootstrap.services.mime_allowlist import MimeAllowlist
 
     allowlist = MimeAllowlist(["application/pdf"])
     assert allowlist.allowed == frozenset({"application/pdf"})
@@ -324,10 +323,10 @@ def test_a_mime_allowlist_reports_its_set_and_rejects_a_missing_type():
 
 
 def test_a_rejected_classification_never_matches_an_extension():
-    from vibey.infrastructure.bootstrap.ingress.magic_bytes import extension_matches_kind
+    from vibey.infrastructure.bootstrap.services.magic_bytes import MagicBytes
 
-    assert extension_matches_kind("doc.pdf", "reject") is False
-    assert extension_matches_kind("", "pdf") is False
+    assert MagicBytes.extension_matches_kind("doc.pdf", "reject") is False
+    assert MagicBytes.extension_matches_kind("", "pdf") is False
 
 
 @pytest.mark.parametrize(
@@ -338,35 +337,35 @@ def test_a_rejected_classification_never_matches_an_extension():
     ],
 )
 def test_zip_bomb_limits_bump_the_counter_they_were_given(kwargs, counter):
-    from vibey.infrastructure.bootstrap.ingress.zip_safety import (
-        ZipBombError,
-        enforce_zip_safety_limits,
-    )
+    from vibey.infrastructure.bootstrap.models.zip_bomb_error import ZipBombError
+    from vibey.infrastructure.bootstrap.services.zip_safety import ZipSafety
 
     archive = MagicMock()
     archive.infolist.return_value = [MagicMock(file_size=1000), MagicMock(file_size=1000)]
     with pytest.raises(ZipBombError):
-        enforce_zip_safety_limits(archive, filename="a.zip", counter_name=counter, **kwargs)
-    assert counter_snapshot()[counter] == 1
+        ZipSafety.enforce_zip_safety_limits(
+            archive, filename="a.zip", counter_name=counter, **kwargs
+        )
+    assert Counters.counter_snapshot()[counter] == 1
 
 
 def test_the_sender_notification_throttle_reset_is_test_only(monkeypatch):
-    from vibey.infrastructure.bootstrap.notify.throttle import reset_sender_notification_throttle
+    from vibey.infrastructure.bootstrap.services.throttle import Throttle
 
     monkeypatch.delenv("AZURE_BOOTSTRAP_ALLOW_RESET", raising=False)
     with pytest.raises(RuntimeError, match="test-only"):
-        reset_sender_notification_throttle()
+        Throttle.reset_sender_notification_throttle()
 
 
 # ═══════════════════════════════════════════════════════════ templates
 
 
 def test_an_empty_table_renders_as_nothing():
-    assert templates._table([]) == ""
+    assert Templates._table([]) == ""
 
 
 def test_the_dev_validation_notice_carries_the_triage_context():
-    body = templates.build_validation_notice_body(
+    body = Templates.build_validation_notice_body(
         attachment_name="scan.pdf",
         correlation_id="cid-1",
         sender="a@example.com",
@@ -381,9 +380,9 @@ def test_the_dev_validation_notice_carries_the_triage_context():
 
 
 def test_the_dev_unprocessable_notice_includes_the_email_identifiers():
-    from vibey.infrastructure.bootstrap.notify.templates import UnprocessableReason
+    from vibey.infrastructure.bootstrap.models.unprocessable_reason import UnprocessableReason
 
-    _, _, _, dev_body = templates.build_unprocessable_notification(
+    _, _, _, dev_body = Templates.build_unprocessable_notification(
         failure_reason=list(UnprocessableReason)[0],
         sender="a@example.com",
         attachment_summary=[
@@ -407,7 +406,7 @@ def test_the_dev_unprocessable_notice_includes_the_email_identifiers():
 
 
 def test_an_azure_handler_on_a_named_logger_is_found_too(monkeypatch):
-    from vibey.infrastructure.bootstrap import health as health_mod
+    from vibey.infrastructure.bootstrap.services.health import Health
 
     monkeypatch.setenv("USE_MOCK_BOOTSTRAP", "0")
     monkeypatch.setenv("APPLICATIONINSIGHTS_CONNECTION_STRING", "InstrumentationKey=k")
@@ -422,7 +421,7 @@ def test_an_azure_handler_on_a_named_logger_is_found_too(monkeypatch):
     saved = list(root.handlers)
     root.handlers.clear()
     try:
-        assert health_mod.check_app_insights_logging()["status"] == "ok"
+        assert Health.check_app_insights_logging()["status"] == "ok"
     finally:
         logger.removeHandler(handler)
         root.handlers[:] = saved
@@ -432,10 +431,10 @@ def test_an_azure_handler_on_a_named_logger_is_found_too(monkeypatch):
 
 
 def test_a_rate_limit_callback_that_raises_does_not_mask_the_original_error():
-    from vibey.infrastructure.bootstrap.exceptions import RateLimitError
-    from vibey.infrastructure.bootstrap.retry import build_retry
+    from vibey.infrastructure.bootstrap.models.rate_limit_error import RateLimitError
+    from vibey.infrastructure.bootstrap.services.retry import Retry
 
-    decorate = build_retry(
+    decorate = Retry.build_retry(
         operation="ai.call",
         retry_on=RateLimitError,
         max_attempts=1,
@@ -451,14 +450,14 @@ def test_a_rate_limit_callback_that_raises_does_not_mask_the_original_error():
 
     with pytest.raises(RateLimitError):
         call()
-    assert counter_snapshot()["ai.calls.rate_limit_or_http_error"] == 1
+    assert Counters.counter_snapshot()["ai.calls.rate_limit_or_http_error"] == 1
 
 
 def test_an_exhausted_retry_is_labelled_by_what_finally_failed():
-    from vibey.infrastructure.bootstrap.exceptions import RateLimitError
-    from vibey.infrastructure.bootstrap.retry import build_retry
+    from vibey.infrastructure.bootstrap.models.rate_limit_error import RateLimitError
+    from vibey.infrastructure.bootstrap.services.retry import Retry
 
-    decorate = build_retry(
+    decorate = Retry.build_retry(
         operation="ai.call",
         retry_on=RateLimitError,
         max_attempts=2,
@@ -476,7 +475,7 @@ def test_an_exhausted_retry_is_labelled_by_what_finally_failed():
 
     with pytest.raises(RetryError):
         call()
-    assert counter_snapshot()["ai.calls.rate_limit_or_http_error"] == 1
+    assert Counters.counter_snapshot()["ai.calls.rate_limit_or_http_error"] == 1
 
 
 # ═══════════════════════════════════════════════════ correlation filter
@@ -487,47 +486,47 @@ def test_the_correlation_filter_survives_a_broken_context_var(monkeypatch):
         def get(self):
             raise RuntimeError("context var is unreadable")
 
-    monkeypatch.setitem(correlation._VARS, "correlation_id", Exploding())
+    monkeypatch.setitem(CorrelationFilter._VARS, "correlation_id", Exploding())
     record = logging.LogRecord("svc", logging.INFO, __file__, 1, "m", None, None)
-    assert correlation.CorrelationFilter().filter(record) is True
+    assert CorrelationFilter().filter(record) is True
 
 
 # ═══════════════════════════════════════════════════════════ pdf_safety
 
 
 def test_a_scrubber_that_raises_on_one_field_still_does_the_others(monkeypatch):
-    from vibey.infrastructure.bootstrap import pdf_safety
+    from vibey.infrastructure.bootstrap.services.pdf_safety import PdfSafety
 
     bad, good = {"/A": 1}, {"/A": 2}
-    real_strip = pdf_safety._strip_keys
+    real_strip = PdfSafety._strip_keys
 
     def strip(obj, keys):
         if obj is bad:
             raise RuntimeError("field object exploded")
         return real_strip(obj, keys)
 
-    monkeypatch.setattr(pdf_safety, "_strip_keys", strip)
+    monkeypatch.setattr(PdfSafety, "_strip_keys", strip)
     reader = MagicMock()
     reader.trailer = {"/Root": {"/AcroForm": {"/Fields": [bad, good]}}}
     reader.pages = []
-    pdf_safety.sanitize_pdf_for_passthrough(reader)
+    PdfSafety.sanitize_pdf_for_passthrough(reader)
     assert good == {}
 
 
 def test_a_scrubber_that_raises_on_one_annotation_still_does_the_others(monkeypatch):
-    from vibey.infrastructure.bootstrap import pdf_safety
+    from vibey.infrastructure.bootstrap.services.pdf_safety import PdfSafety
 
     bad, good = {"/A": 1}, {"/A": 2}
-    real_strip = pdf_safety._strip_keys
+    real_strip = PdfSafety._strip_keys
 
     def strip(obj, keys):
         if obj is bad:
             raise RuntimeError("annotation object exploded")
         return real_strip(obj, keys)
 
-    monkeypatch.setattr(pdf_safety, "_strip_keys", strip)
+    monkeypatch.setattr(PdfSafety, "_strip_keys", strip)
     reader = MagicMock()
     reader.trailer = {"/Root": {}}
     reader.pages = [{"/Annots": [bad, good]}]
-    pdf_safety.sanitize_pdf_for_passthrough(reader)
+    PdfSafety.sanitize_pdf_for_passthrough(reader)
     assert good == {}

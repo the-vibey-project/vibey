@@ -1,5 +1,5 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
-"""Local slot calibration (`vibey.infrastructure.gh.slots`): the logic, exactly, with every machine faked.
+"""Local slot calibration (`vibey.infrastructure.gh.services.slots`): the logic, exactly, with every machine faked.
 
 The measurement itself is evidence, not a test (ADR-0058). What is tested here is that the
 evidence is read, judged and gated the way the ADR says: the bounds, the stop rule, the
@@ -20,55 +20,64 @@ from typing import Any, Self
 
 import pytest
 
-from vibey.infrastructure.gh import slots
-from vibey.infrastructure.gh.interfaces.slots_interface import (
+from vibey.infrastructure.gh.controllers.spawned_ollama_server import SpawnedOllamaServer
+from vibey.infrastructure.gh.models.directory_lock import DirectoryLock
+from vibey.infrastructure.gh.models.host_sample import HostSample
+from vibey.infrastructure.gh.repositories.slot_evidence_store import SlotEvidenceStore
+from vibey.infrastructure.gh.services.answer_shape import AnswerShape
+from vibey.infrastructure.gh.services.corpus_sampler import CorpusSampler
+from vibey.infrastructure.gh.services.darwin_device_probe import DarwinDeviceProbe
+from vibey.infrastructure.gh.services.darwin_host_sampler import DarwinHostSampler
+from vibey.infrastructure.gh.services.device_fingerprint import DeviceFingerprint
+from vibey.infrastructure.gh.services.device_fingerprinter import DeviceFingerprinter
+from vibey.infrastructure.gh.services.interfaces.corpus_sampler_interface import (
     CorpusSamplerInterface,
+)
+from vibey.infrastructure.gh.services.interfaces.device_fingerprinter_interface import (
     DeviceFingerprinterInterface,
-    DeviceProbeInterface,
+)
+from vibey.infrastructure.gh.services.interfaces.device_probe_interface import DeviceProbeInterface
+from vibey.infrastructure.gh.services.interfaces.host_memory_sampler_interface import (
     HostMemorySamplerInterface,
+)
+from vibey.infrastructure.gh.services.interfaces.ollama_client_interface import (
     OllamaClientInterface,
+)
+from vibey.infrastructure.gh.services.interfaces.runner_parallelism_interface import (
     RunnerParallelismInterface,
+)
+from vibey.infrastructure.gh.services.interfaces.slot_evidence_store_interface import (
     SlotEvidenceStoreInterface,
-    SlotGateInterface,
-    SlotServerInterface,
-    SlotVerdictInterface,
+)
+from vibey.infrastructure.gh.services.interfaces.slot_gate_interface import SlotGateInterface
+from vibey.infrastructure.gh.services.interfaces.slot_server_interface import SlotServerInterface
+from vibey.infrastructure.gh.services.interfaces.slot_verdict_interface import SlotVerdictInterface
+from vibey.infrastructure.gh.services.interfaces.sweep_checkpoint_interface import (
     SweepCheckpointInterface,
+)
+from vibey.infrastructure.gh.services.interfaces.turn_replayer_interface import (
     TurnReplayerInterface,
 )
-from vibey.infrastructure.gh.slots import (
-    EVIDENCE_SCHEMA,
-    MEASURED,
-    POOL_SCHEMA,
-    AnswerShape,
-    CorpusSampler,
-    DarwinDeviceProbe,
-    DarwinHostSampler,
-    DeviceFingerprint,
-    DeviceFingerprinter,
-    DirectoryLock,
-    HostSample,
-    LinuxDeviceProbe,
-    LinuxHostSampler,
-    MacOSAppParallelism,
-    MemoryWatch,
-    OllamaClient,
-    PlatformProbes,
-    PoolRun,
-    SlotBounds,
-    SlotDecision,
-    SlotEvidenceStore,
-    SlotGate,
-    SlotReport,
-    SlotSweep,
-    SlotVerdict,
-    SpawnedOllamaServer,
-    StepSummary,
-    SweepCheckpoint,
-    SystemdParallelism,
-    TurnOutcome,
-    TurnPool,
-    TurnReplayer,
-)
+from vibey.infrastructure.gh.services.linux_device_probe import LinuxDeviceProbe
+from vibey.infrastructure.gh.services.linux_host_sampler import LinuxHostSampler
+from vibey.infrastructure.gh.services.mac_os_app_parallelism import MacOSAppParallelism
+from vibey.infrastructure.gh.services.memory_watch import MemoryWatch
+from vibey.infrastructure.gh.services.ollama_client import OllamaClient
+from vibey.infrastructure.gh.services.platform_probes import PlatformProbes
+from vibey.infrastructure.gh.services.pool_run import PoolRun
+from vibey.infrastructure.gh.services.slot_bounds import SlotBounds
+from vibey.infrastructure.gh.services.slot_decision import SlotDecision
+from vibey.infrastructure.gh.services.slot_gate import SlotGate
+from vibey.infrastructure.gh.services.slot_report import SlotReport
+from vibey.infrastructure.gh.services.slot_sweep import SlotSweep
+from vibey.infrastructure.gh.services.slot_verdict import SlotVerdict
+from vibey.infrastructure.gh.services.slots import Slots
+from vibey.infrastructure.gh.services.step_summary import StepSummary
+from vibey.infrastructure.gh.services.sweep_checkpoint import SweepCheckpoint
+from vibey.infrastructure.gh.services.systemd_parallelism import SystemdParallelism
+from vibey.infrastructure.gh.services.turn_outcome import TurnOutcome
+from vibey.infrastructure.gh.services.turn_pool import TurnPool
+from vibey.infrastructure.gh.services.turn_replayer import TurnReplayer
 
 GIB = 2**30
 
@@ -252,15 +261,15 @@ def test_every_class_honours_its_declared_seam(tmp_path: Path) -> None:
 
 
 def test_run_returns_stdout_or_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
-    assert slots._run(["echo", "hello"]).strip() == "hello"
-    assert slots._run(["false"]) == ""
-    assert slots._run(["/nonexistent/binary-for-this-test"]) == ""
+    assert Slots._run(["echo", "hello"]).strip() == "hello"
+    assert Slots._run(["false"]) == ""
+    assert Slots._run(["/nonexistent/binary-for-this-test"]) == ""
 
     def slow(*args: Any, **kwargs: Any) -> Any:
         raise subprocess.TimeoutExpired("x", 1)
 
-    monkeypatch.setattr(slots.subprocess, "run", slow)
-    assert slots._run(["anything"]) == ""
+    monkeypatch.setattr(subprocess, "run", slow)
+    assert Slots._run(["anything"]) == ""
 
 
 # ---------------------------------------------------------------------------------------
@@ -825,7 +834,7 @@ def test_a_payload_is_the_preamble_plus_every_earlier_appendix() -> None:
 
 
 def test_a_turn_pool_is_read_line_by_line_and_refuses_another_schema(tmp_path: Path) -> None:
-    good = {"schema": POOL_SCHEMA, "run": "r", "preamble": [], "turns": [], "notes": ["n"]}
+    good = {"schema": Slots.POOL_SCHEMA, "run": "r", "preamble": [], "turns": [], "notes": ["n"]}
     path = tmp_path / "pool.jsonl"
     path.write_text(json.dumps(good) + "\n\n", encoding="utf-8")
     runs, sha = TurnPool.load(path)
@@ -1307,7 +1316,7 @@ def evidence_for(
     fp: DeviceFingerprint, *steps_: dict[str, Any], ended: datetime = NOW
 ) -> dict[str, Any]:
     return {
-        "schema": EVIDENCE_SCHEMA,
+        "schema": Slots.EVIDENCE_SCHEMA,
         "fingerprint": fp.as_dict(),
         "fingerprint_key": fp.key(),
         "cutoff": {"started": ended.isoformat(), "ended": ended.isoformat()},
@@ -1328,9 +1337,9 @@ def test_one_is_always_allowed_and_needs_no_evidence() -> None:
 
 
 def test_an_unfingerprinted_device_runs_one_and_refuses_a_number() -> None:
-    assert gate().decide(MEASURED, None, None).runs == 1
+    assert gate().decide(Slots.MEASURED, None, None).runs == 1
     half = fingerprint(runtime="")
-    measured = gate().decide(MEASURED, half, None)
+    measured = gate().decide(Slots.MEASURED, half, None)
     assert measured.runs == 1 and not measured.refused and "runtime unread" in measured.reason
     assert gate().decide(2, half, None).refused
 
@@ -1347,7 +1356,7 @@ def test_missing_stale_or_unclean_evidence_means_one_and_asks_for_a_calibration(
         (evidence_for(fp, ended=NOW - timedelta(days=45)), "measured 45 days ago, beyond 30"),
     ]
     for evidence, words in problems:
-        measured = gate().decide(MEASURED, fp, evidence)
+        measured = gate().decide(Slots.MEASURED, fp, evidence)
         assert (measured.runs, measured.recalibrate, measured.refused) == (1, True, False)
         assert words in measured.reason and "unmeasured or stale means one" in measured.reason
         declared = gate().decide(3, fp, evidence)
@@ -1357,7 +1366,7 @@ def test_missing_stale_or_unclean_evidence_means_one_and_asks_for_a_calibration(
 
 def test_measured_takes_the_ideal_the_evidence_supports_today() -> None:
     fp = fingerprint()
-    decision = gate().decide(MEASURED, fp, evidence_for(fp, step(1, 100.0), step(2, 200.0)))
+    decision = gate().decide(Slots.MEASURED, fp, evidence_for(fp, step(1, 100.0), step(2, 200.0)))
     assert decision.runs == 2 and "measured on this device on 2026-09-24" in decision.reason
 
 

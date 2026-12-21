@@ -6,7 +6,7 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path
 
-from vibey.infrastructure.codexloop.doctor_env import CodexDoctorEnvironment
+from vibey.infrastructure.codexloop.services.codex_doctor_environment import CodexDoctorEnvironment
 
 
 class _Proc:

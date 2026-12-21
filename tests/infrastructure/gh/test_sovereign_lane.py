@@ -7,14 +7,15 @@ from pathlib import Path
 
 import pytest
 
-from vibey.infrastructure.gh.config import PrAutomationFallbackConfig
-from vibey.infrastructure.gh.fit import Model
-from vibey.infrastructure.gh.interfaces.sovereign_lane_interface import (
+from vibey.infrastructure.gh.models.lane_state import LaneState
+from vibey.infrastructure.gh.models.model import Model
+from vibey.infrastructure.gh.models.pr_automation_fallback_config import PrAutomationFallbackConfig
+from vibey.infrastructure.gh.models.registered_runner import RegisteredRunner
+from vibey.infrastructure.gh.models.runner_plan import RunnerPlan
+from vibey.infrastructure.gh.services.interfaces.lane_readiness_interface import (
     LaneReadinessInterface,
-    LaneStateInterface,
 )
-from vibey.infrastructure.gh.sovereign_lane import LaneState, SovereignLaneReadiness
-from vibey.infrastructure.gh.sovereign_runner import RegisteredRunner, RunnerPlan
+from vibey.infrastructure.gh.services.sovereign_lane_readiness import SovereignLaneReadiness
 
 FALLBACK = PrAutomationFallbackConfig(runner_label="vibey-local-r", model="m:1")
 PLAN = RunnerPlan("org.vibey.runner-r", "o/r", "https://github.com/o/r", Path("p"), ())
@@ -59,7 +60,7 @@ def _assess(runner: _Runner, model: _Model | None = None) -> LaneState:
 def test_the_readiness_and_its_state_honour_their_interfaces():
     readiness = SovereignLaneReadiness(FALLBACK, runner=_Runner([_online()]), model=_Model())
     assert isinstance(readiness, LaneReadinessInterface)
-    assert isinstance(readiness.assess(), LaneStateInterface)
+    assert isinstance(readiness.assess(), LaneState)
 
 
 def test_an_online_runner_and_an_answering_model_serve():

@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from vibey.infrastructure.codexloop.appserver.ratelimits import plan_windows_from_rpc
+from vibey.infrastructure.codexloop.services.ratelimits import Ratelimits
 
 
 def test_plan_windows_from_nested_and_flat() -> None:
@@ -28,7 +28,7 @@ def test_plan_windows_from_nested_and_flat() -> None:
             }
         }
     }
-    windows = plan_windows_from_rpc(nested, now=now)
+    windows = Ratelimits.plan_windows_from_rpc(nested, now=now)
     assert windows is not None
     assert windows.plan_type == "plus"
     assert windows.primary is not None
@@ -39,7 +39,7 @@ def test_plan_windows_from_nested_and_flat() -> None:
         "plan_type": "free",
         "primary": {"window_minutes": 5, "used_percent": 0},
     }
-    assert plan_windows_from_rpc(flat, now=now) is not None
-    assert plan_windows_from_rpc("nope", now=now) is None
-    assert plan_windows_from_rpc({"other": 1}, now=now) is None
-    assert plan_windows_from_rpc({"primary": "bad"}, now=now) is not None
+    assert Ratelimits.plan_windows_from_rpc(flat, now=now) is not None
+    assert Ratelimits.plan_windows_from_rpc("nope", now=now) is None
+    assert Ratelimits.plan_windows_from_rpc({"other": 1}, now=now) is None
+    assert Ratelimits.plan_windows_from_rpc({"primary": "bad"}, now=now) is not None

@@ -6,15 +6,22 @@ from __future__ import annotations
 import io
 import json
 import subprocess
+import urllib
 import urllib.error
 from pathlib import Path
 from typing import Any, Self
 
 import pytest
 
-from vibey.infrastructure.gh import pr_af
-from vibey.infrastructure.gh.config import GhConfig, PrAfConfig, PrAutomationConfig, load_config
-from vibey.infrastructure.gh.install import WORKFLOWS, installation_notices, render_workflow
+from vibey.infrastructure.gh.models.gh_config import GhConfig
+from vibey.infrastructure.gh.models.pr_af_config import PrAfConfig
+from vibey.infrastructure.gh.models.pr_af_verdict import PrAfVerdict
+from vibey.infrastructure.gh.models.pr_automation_config import PrAutomationConfig
+from vibey.infrastructure.gh.services.action import Action
+from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
+from vibey.infrastructure.gh.services.pr_af import PrAf
+from vibey.infrastructure.gh.services.pr_af_client import PrAfClient
+from vibey.infrastructure.gh.services.pr_af_command import PrAfCommand
 
 SHA = "421fbd23bf1c5a2c3916d7046c97b5273958e1f4"
 
@@ -68,7 +75,7 @@ class Transport:
         return Response(self.details)
 
 
-def client(details: object, **kwargs: Any) -> tuple[pr_af.PrAfClient, Transport]:
+def client(details: object, **kwargs: Any) -> tuple[PrAfClient, Transport]:
     transport = Transport(details)
     now = [0.0]
 
@@ -76,7 +83,7 @@ def client(details: object, **kwargs: Any) -> tuple[pr_af.PrAfClient, Transport]
         now[0] += seconds
 
     return (
-        pr_af.PrAfClient(
+        PrAfClient(
             "http://cp",
             transport=transport,
             poll_seconds=1,
@@ -133,7 +140,7 @@ host_enabled = true
 """,
         encoding="utf-8",
     )
-    value = load_config(tmp_path).pr_automation.pr_af
+    value = InfrastructureGhConfig.load_config(tmp_path).pr_automation.pr_af
     assert value.enabled and not value.default
     assert value.ref == SHA
     assert value.model == "vendor/model:tag"
@@ -146,7 +153,7 @@ def test_config_refuses_an_unknown_key(tmp_path: Path) -> None:
         '[pr_automation.pr_af]\nenabled = true\nmodle = "typo"\n', encoding="utf-8"
     )
     with pytest.raises(ValueError, match="does not know modle"):
-        load_config(tmp_path)
+        InfrastructureGhConfig.load_config(tmp_path)
 
 
 @pytest.mark.parametrize(
@@ -163,17 +170,17 @@ def test_config_refuses_an_unknown_key(tmp_path: Path) -> None:
     ],
 )
 def test_verdict_reads_the_merge_gate(payload: dict, passed: bool | None, event: str) -> None:
-    verdict = pr_af.PrAfVerdict.from_result(payload)
+    verdict = PrAfVerdict.from_result(payload)
     assert verdict.passed is passed
     assert verdict.event == event
 
 
 def test_find_result_searches_strings_and_lists() -> None:
     payload = {"data": [{"x": json.dumps(result(event="APPROVE", blocking=0))}]}
-    found = pr_af._find_result(payload)
+    found = PrAf._find_result(payload)
     assert found is not None and found["review"]["event"] == "APPROVE"
-    assert pr_af._find_result("not json") is None
-    assert pr_af._find_result({"other": 1}) is None
+    assert PrAf._find_result("not json") is None
+    assert PrAf._find_result({"other": 1}) is None
 
 
 def test_client_dispatches_polls_and_reads_the_result() -> None:
@@ -219,11 +226,11 @@ def test_client_reports_a_missing_result() -> None:
 
 
 class FakeClient:
-    def __init__(self, verdict: pr_af.PrAfVerdict) -> None:
+    def __init__(self, verdict: PrAfVerdict) -> None:
         self.verdict = verdict
         self.calls: list[dict[str, Any]] = []
 
-    def review(self, pr_url: str, **kwargs: Any) -> pr_af.PrAfVerdict:
+    def review(self, pr_url: str, **kwargs: Any) -> PrAfVerdict:
         self.calls.append({"pr_url": pr_url, **kwargs})
         return self.verdict
 
@@ -231,8 +238,8 @@ class FakeClient:
 def test_command_writes_outputs_and_summary(tmp_path: Path) -> None:
     output = tmp_path / "output"
     summary = tmp_path / "summary"
-    fake = FakeClient(pr_af.PrAfVerdict(False, 2, "REQUEST_CHANGES", "blocked"))
-    command = pr_af.PrAfCommand(
+    fake = FakeClient(PrAfVerdict(False, 2, "REQUEST_CHANGES", "blocked"))
+    command = PrAfCommand(
         cfg(tmp_path, enabled=True, ref=SHA),
         client=fake,
         env={
@@ -261,9 +268,9 @@ def test_an_empty_intake_names_the_model_and_the_fallback(tmp_path: Path) -> Non
     """A model that answers pr-af's intake step with `{}` can never produce a verdict. The
     reason says so, names the model, and says the fallback reviewer decides the gate."""
     output = tmp_path / "output"
-    command = pr_af.PrAfCommand(
+    command = PrAfCommand(
         cfg(tmp_path, enabled=True, ref=SHA),
-        client=FakeClient(pr_af.PrAfVerdict(None, reason=EMPTY_INTAKE)),
+        client=FakeClient(PrAfVerdict(None, reason=EMPTY_INTAKE)),
         env={"PR_URL": "https://github.com/o/r/pull/1", "GITHUB_OUTPUT": str(output)},
         out=io.StringIO(),
     )
@@ -277,9 +284,9 @@ def test_an_empty_intake_names_the_model_and_the_fallback(tmp_path: Path) -> Non
 
 def test_other_failures_keep_their_own_reason(tmp_path: Path) -> None:
     output = tmp_path / "output"
-    command = pr_af.PrAfCommand(
+    command = PrAfCommand(
         cfg(tmp_path, enabled=True, ref=SHA),
-        client=FakeClient(pr_af.PrAfVerdict(None, reason="pr-af ended 'failed': boom")),
+        client=FakeClient(PrAfVerdict(None, reason="pr-af ended 'failed': boom")),
         env={"PR_URL": "https://github.com/o/r/pull/1", "GITHUB_OUTPUT": str(output)},
         out=io.StringIO(),
     )
@@ -289,8 +296,8 @@ def test_other_failures_keep_their_own_reason(tmp_path: Path) -> None:
 
 
 def test_command_derives_the_url_from_the_workflow_context(tmp_path: Path) -> None:
-    fake = FakeClient(pr_af.PrAfVerdict(True, 0, "APPROVE", "ok"))
-    command = pr_af.PrAfCommand(
+    fake = FakeClient(PrAfVerdict(True, 0, "APPROVE", "ok"))
+    command = PrAfCommand(
         cfg(tmp_path, enabled=True, ref=SHA),
         client=fake,
         env={"PR": "7", "GITHUB_REPOSITORY": "o/r", "GITHUB_SERVER_URL": "https://github.com"},
@@ -302,9 +309,9 @@ def test_command_derives_the_url_from_the_workflow_context(tmp_path: Path) -> No
 
 def test_command_skips_when_not_declared(tmp_path: Path) -> None:
     output = tmp_path / "output"
-    command = pr_af.PrAfCommand(
+    command = PrAfCommand(
         cfg(tmp_path),
-        client=FakeClient(pr_af.PrAfVerdict(True)),
+        client=FakeClient(PrAfVerdict(True)),
         env={"PR_URL": "https://github.com/o/r/pull/1", "GITHUB_OUTPUT": str(output)},
         out=io.StringIO(),
     )
@@ -314,7 +321,7 @@ def test_command_skips_when_not_declared(tmp_path: Path) -> None:
 
 def test_command_refuses_without_a_url(tmp_path: Path) -> None:
     output = tmp_path / "output"
-    command = pr_af.PrAfCommand(
+    command = PrAfCommand(
         cfg(tmp_path, enabled=True, ref=SHA),
         env={"GITHUB_OUTPUT": str(output)},
         out=io.StringIO(),
@@ -324,8 +331,8 @@ def test_command_refuses_without_a_url(tmp_path: Path) -> None:
 
 
 def test_rendered_review_workflow_declares_pr_af(tmp_path: Path) -> None:
-    text = render_workflow(
-        WORKFLOWS / "pr-review.yml", cfg(tmp_path, enabled=True, ref=SHA, host_enabled=True)
+    text = Action.render_workflow(
+        Action.WORKFLOWS / "pr-review.yml", cfg(tmp_path, enabled=True, ref=SHA, host_enabled=True)
     )
     assert "review-pr-af:" in text and "review-pr-af-host:" in text
     assert "pr-af review (hosted)" in text and "pr-af review (host)" in text
@@ -335,28 +342,28 @@ def test_rendered_review_workflow_declares_pr_af(tmp_path: Path) -> None:
 
 
 def test_small_parsers_accept_the_shapes_the_control_plane_sends() -> None:
-    assert pr_af._as_int(True, 7) == 7
-    assert pr_af._as_int(3.9) == 3
-    assert pr_af._as_int("4") == 4
-    assert pr_af._as_int(object(), 5) == 5
-    assert pr_af._as_float(True, 1.5) == 1.5
-    assert pr_af._as_float("2.5") == 2.5
-    assert pr_af._as_float(object(), 3.5) == 3.5
+    assert PrAf._as_int(True, 7) == 7
+    assert PrAf._as_int(3.9) == 3
+    assert PrAf._as_int("4") == 4
+    assert PrAf._as_int(object(), 5) == 5
+    assert PrAf._as_float(True, 1.5) == 1.5
+    assert PrAf._as_float("2.5") == 2.5
+    assert PrAf._as_float(object(), 3.5) == 3.5
 
 
 def test_status_reads_a_nested_execution_and_ignores_everything_else() -> None:
-    assert pr_af._status({"status": "RUNNING"}) == "running"
-    assert pr_af._status({"execution": {"status": "succeeded"}}) == "succeeded"
-    assert pr_af._status({"execution": "not a mapping"}) == ""
-    assert pr_af._status("not a mapping") == ""
+    assert PrAf._status({"status": "RUNNING"}) == "running"
+    assert PrAf._status({"execution": {"status": "succeeded"}}) == "succeeded"
+    assert PrAf._status({"execution": "not a mapping"}) == ""
+    assert PrAf._status("not a mapping") == ""
 
 
 def test_find_result_ignores_bad_json_and_lists_without_a_result() -> None:
-    assert pr_af._find_result("{not json") is None
-    assert pr_af._find_result("") is None
-    assert pr_af._find_result("7") is None
-    assert pr_af._find_result([{"unrelated": 1}]) is None
-    assert pr_af._find_result({"data": [{"unrelated": 1}]}) is None
+    assert PrAf._find_result("{not json") is None
+    assert PrAf._find_result("") is None
+    assert PrAf._find_result("7") is None
+    assert PrAf._find_result([{"unrelated": 1}]) is None
+    assert PrAf._find_result({"data": [{"unrelated": 1}]}) is None
 
 
 def test_urlopen_is_the_real_transport(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -366,8 +373,8 @@ def test_urlopen_is_the_real_transport(monkeypatch: pytest.MonkeyPatch) -> None:
         seen.append((request, timeout))
         return Response({"ok": True})
 
-    monkeypatch.setattr(pr_af.urllib.request, "urlopen", fake)
-    response = pr_af._urlopen(pr_af.urllib.request.Request("http://cp"), 9.0)
+    monkeypatch.setattr(urllib.request, "urlopen", fake)
+    response = PrAf._urlopen(urllib.request.Request("http://cp"), 9.0)
     assert response.read() == b'{"ok": true}'
     assert seen[0][1] == 9.0
 
@@ -382,8 +389,8 @@ class Raising:
         raise self.error
 
 
-def review_with(transport: object, **kwargs: Any) -> pr_af.PrAfVerdict:
-    value = pr_af.PrAfClient("http://cp", transport=transport, poll_seconds=1, **kwargs)
+def review_with(transport: object, **kwargs: Any) -> PrAfVerdict:
+    value = PrAfClient("http://cp", transport=transport, poll_seconds=1, **kwargs)
     return value.review(
         "https://github.com/o/r/pull/1",
         depth="standard",
@@ -467,16 +474,16 @@ def test_wait_names_the_failure_error_message() -> None:
 
 def test_summary_renders_every_outcome_and_the_counters(tmp_path: Path) -> None:
     summary = tmp_path / "summary"
-    command = pr_af.PrAfCommand(
+    command = PrAfCommand(
         cfg(tmp_path, enabled=True, ref=SHA),
         env={"GITHUB_STEP_SUMMARY": str(summary)},
         out=io.StringIO(),
     )
-    command._write_summary(pr_af.PrAfVerdict(None, reason="nothing"), "hosted")
-    command._write_summary(pr_af.PrAfVerdict(True, reason="clean"), "hosted")
-    command._write_summary(pr_af.PrAfVerdict(False, 3, reason="blocked"), "host")
+    command._write_summary(PrAfVerdict(None, reason="nothing"), "hosted")
+    command._write_summary(PrAfVerdict(True, reason="clean"), "hosted")
+    command._write_summary(PrAfVerdict(False, 3, reason="blocked"), "host")
     command._write_summary(
-        pr_af.PrAfVerdict(True, reason="clean", cost_usd=0.5, duration_seconds=60),
+        PrAfVerdict(True, reason="clean", cost_usd=0.5, duration_seconds=60),
         "hosted",
     )
     text = summary.read_text()
@@ -487,8 +494,8 @@ def test_summary_renders_every_outcome_and_the_counters(tmp_path: Path) -> None:
 
 
 def test_command_passes_the_dry_run_switch(tmp_path: Path) -> None:
-    fake = FakeClient(pr_af.PrAfVerdict(True, reason="clean"))
-    command = pr_af.PrAfCommand(
+    fake = FakeClient(PrAfVerdict(True, reason="clean"))
+    command = PrAfCommand(
         cfg(tmp_path, enabled=True, ref=SHA),
         client=fake,
         env={"PR_URL": "https://github.com/o/r/pull/1", "PR_AF_DRY_RUN": "yes"},
@@ -506,16 +513,18 @@ def test_installation_notices_include_the_declared_router_secret(
         "run",
         lambda *a, **k: subprocess.CompletedProcess([], 0, "[]", ""),
     )
-    notices = installation_notices(cfg(tmp_path, enabled=True, ref=SHA))
+    notices = Action.installation_notices(cfg(tmp_path, enabled=True, ref=SHA))
     assert any("OPENROUTER_API_KEY" in item for item in notices)
-    assert not any("OPENROUTER_API_KEY" in item for item in installation_notices(cfg(tmp_path)))
+    assert not any(
+        "OPENROUTER_API_KEY" in item for item in Action.installation_notices(cfg(tmp_path))
+    )
 
 
 def test_rendered_review_workflow_honours_a_second_opinion_and_the_host_venue(
     tmp_path: Path,
 ) -> None:
-    text = render_workflow(
-        WORKFLOWS / "pr-review.yml",
+    text = Action.render_workflow(
+        Action.WORKFLOWS / "pr-review.yml",
         cfg(
             tmp_path,
             enabled=True,

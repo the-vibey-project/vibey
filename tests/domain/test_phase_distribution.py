@@ -7,19 +7,23 @@ from uuid import UUID, uuid4
 
 import pytest
 
-from vibey.domain.engine.interfaces.phase_timing_interface import (
-    DistributionInterface,
-    PhaseDistributionInterface,
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.ledger_event import LedgerEvent
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.phase_distribution import (
+    PhaseDistribution,
+)
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.models.unrecognized_phase import UnrecognizedPhase
+from vibey.domain.engine.services.distribution import Distribution
+from vibey.domain.engine.services.interfaces.distribution_interface import DistributionInterface
+from vibey.domain.engine.services.interfaces.phase_distribution_projection_interface import (
     PhaseDistributionProjectionInterface,
 )
-from vibey.domain.engine.ledger import EventKind, LedgerEvent, Provenance, digest_event
-from vibey.domain.engine.phase import Phase, StoredPhase, UnrecognizedPhase
-from vibey.domain.engine.phase_timing import (
-    PHASE_DISTRIBUTIONS,
-    PHASE_TIMING,
-    Distribution,
-    PhaseDistributionProjection,
-)
+from vibey.domain.engine.services.ledger import Ledger
+from vibey.domain.engine.services.phase_distribution_projection import PhaseDistributionProjection
+from vibey.domain.engine.services.phase_support import StoredPhase
+from vibey.domain.engine.services.phase_timing import PhaseTiming
 
 PROJECT_A = uuid4()
 PROJECT_B = uuid4()
@@ -51,7 +55,7 @@ def _event(
         provenance=Provenance.TRUSTED,
         produced_at=at,
         payload=body,
-        digest=digest_event(body),
+        digest=Ledger.digest_event(body),
     )
 
 
@@ -112,9 +116,7 @@ def _project_b() -> list[LedgerEvent]:
     ]
 
 
-def _row(
-    rows: Sequence[PhaseDistributionInterface], phase: StoredPhase
-) -> PhaseDistributionInterface:
+def _row(rows: Sequence[PhaseDistribution], phase: StoredPhase) -> PhaseDistribution:
     return next(row for row in rows if row.phase == phase)
 
 
@@ -141,7 +143,7 @@ def test_the_median_of_an_even_count_is_the_lower_middle() -> None:
 
 
 def test_each_measured_cycle_is_one_sample_per_phase() -> None:
-    rows = PHASE_DISTRIBUTIONS.of_ledgers([_project_a(), _project_b()])
+    rows = PhaseTiming.phase_distributions().of_ledgers([_project_a(), _project_b()])
     assert [row.phase for row in rows] == [Phase.DESIGN, Phase.BUILD, Phase.REVIEW, Phase.DONE]
     design, build, review, done = rows
     assert _stats(design.seconds) == (2, 60, 60, 120, 120)
@@ -160,7 +162,9 @@ def test_each_measured_cycle_is_one_sample_per_phase() -> None:
 
 def test_the_order_of_the_timelines_changes_nothing() -> None:
     a, b = _project_a(), _project_b()
-    assert PHASE_DISTRIBUTIONS.of_ledgers([b, a]) == PHASE_DISTRIBUTIONS.of_ledgers([a, b])
+    assert PhaseTiming.phase_distributions().of_ledgers(
+        [b, a]
+    ) == PhaseTiming.phase_distributions().of_ledgers([a, b])
 
 
 def test_an_unobserved_entry_is_counted_not_sampled() -> None:
@@ -169,7 +173,7 @@ def test_an_unobserved_entry_is_counted_not_sampled() -> None:
         _moved(2, Phase.REVIEW, at=_after(50)),
         _moved(3, Phase.DONE, at=_after(60)),
     ]
-    rows = PHASE_DISTRIBUTIONS.of_ledgers([ledger])
+    rows = PhaseTiming.phase_distributions().of_ledgers([ledger])
     build, review = _row(rows, Phase.BUILD), _row(rows, Phase.REVIEW)
     assert build.seconds.count == 0
     assert build.unmeasured == 1
@@ -179,7 +183,7 @@ def test_an_unobserved_entry_is_counted_not_sampled() -> None:
 
 def test_a_clock_skewed_total_is_counted_not_sampled() -> None:
     ledger = [_moved(1, Phase.DESIGN, at=_after(100)), _moved(2, Phase.BUILD, at=T0)]
-    design = _row(PHASE_DISTRIBUTIONS.of_ledgers([ledger]), Phase.DESIGN)
+    design = _row(PhaseTiming.phase_distributions().of_ledgers([ledger]), Phase.DESIGN)
     assert design.seconds.count == 0
     assert design.unmeasured == 1
 
@@ -191,7 +195,7 @@ def test_unrecognized_phases_follow_known_ones_sorted_by_value() -> None:
         _moved(3, Phase.DESIGN, at=_after(20)),
         _moved(4, Phase.DONE, at=_after(30)),
     ]
-    rows = PHASE_DISTRIBUTIONS.of_ledgers([ledger])
+    rows = PhaseTiming.phase_distributions().of_ledgers([ledger])
     assert [row.phase for row in rows] == [
         Phase.DESIGN,
         Phase.DONE,
@@ -202,18 +206,18 @@ def test_unrecognized_phases_follow_known_ones_sorted_by_value() -> None:
 
 def test_a_mixed_project_ledger_is_refused() -> None:
     with pytest.raises(ValueError, match="per project"):
-        PHASE_DISTRIBUTIONS.of_ledgers([_project_a() + _project_b()])
+        PhaseTiming.phase_distributions().of_ledgers([_project_a() + _project_b()])
 
 
 def test_distribute_takes_the_existing_projection() -> None:
     a = _project_a()
     assert PhaseDistributionProjection().distribute(
-        [PHASE_TIMING.project(a)]
-    ) == PHASE_DISTRIBUTIONS.of_ledgers([a])
+        [PhaseTiming.phase_timing().project(a)]
+    ) == PhaseTiming.phase_distributions().of_ledgers([a])
 
 
 def test_every_new_object_satisfies_its_declared_seam() -> None:
-    rows = PHASE_DISTRIBUTIONS.of_ledgers([_project_a()])
-    assert isinstance(PHASE_DISTRIBUTIONS, PhaseDistributionProjectionInterface)
-    assert isinstance(rows[0], PhaseDistributionInterface)
+    rows = PhaseTiming.phase_distributions().of_ledgers([_project_a()])
+    assert isinstance(PhaseTiming.phase_distributions(), PhaseDistributionProjectionInterface)
+    assert isinstance(rows[0], PhaseDistribution)
     assert isinstance(rows[0].seconds, DistributionInterface)

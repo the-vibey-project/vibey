@@ -20,20 +20,16 @@ import pytest
 from typer.testing import CliRunner
 
 import vibey
-from vibey.application.engine.dto import HumanGateRecord
-from vibey.cli.engine.gate_answers import (
-    ANSWER_RULES,
-    FREE_FORM,
-    GATE_ANSWERS,
-    GateAnswerCommands,
-    GrantAnswer,
-    OptionAnswer,
-)
-from vibey.cli.engine.interfaces.gate_answers_interface import (
-    AnswerRuleInterface,
+from vibey.application.engine.contracts.human_gate_record import HumanGateRecord
+from vibey.cli.engine.controllers.main import Main
+from vibey.cli.engine.services.gate_answer_commands import GateAnswerCommands
+from vibey.cli.engine.services.gate_answers import GateAnswers
+from vibey.cli.engine.services.grant_answer import GrantAnswer
+from vibey.cli.engine.services.interfaces.answer_rule_interface import AnswerRuleInterface
+from vibey.cli.engine.services.interfaces.gate_answer_commands_interface import (
     GateAnswerCommandsInterface,
 )
-from vibey.cli.engine.main import app
+from vibey.cli.engine.services.option_answer import OptionAnswer
 
 runner = CliRunner(env={"_TYPER_FORCE_DISABLE_TERMINAL": "1"})
 GATE_ID = UUID("0b5c9a4e-1d4c-4c47-9a2a-3c1d2b8f9e10")
@@ -111,22 +107,22 @@ def test_loop_capabilities_unresolved_takes_a_free_form_answer() -> None:
     """A BUILD run whose capability snapshot cannot be resolved parks (SP-LOOPS Phase 4, R9).
     The fix -- `vibey loops marketplace update NAME`, or the person's `[loops]` -- happens
     outside vibey; nothing reads the answer, which retries the job."""
-    from vibey.domain.engine.job import LOOP_CAPABILITIES_GATE_KIND
+    from vibey.domain.engine.services.job import Job
 
-    assert LOOP_CAPABILITIES_GATE_KIND == "loop_capabilities_unresolved"
-    assert ANSWER_RULES[LOOP_CAPABILITIES_GATE_KIND] is FREE_FORM
-    gate = _gate(LOOP_CAPABILITIES_GATE_KIND)
-    assert GATE_ANSWERS.command(gate) == f"vibey answer {GATE_ID} --raw '<json>'"
+    assert Job.LOOP_CAPABILITIES_GATE_KIND == "loop_capabilities_unresolved"
+    assert GateAnswers.answer_rules()[Job.LOOP_CAPABILITIES_GATE_KIND] is GateAnswers.free_form()
+    gate = _gate(Job.LOOP_CAPABILITIES_GATE_KIND)
+    assert GateAnswers.gate_answers().command(gate) == f"vibey answer {GATE_ID} --raw '<json>'"
 
 
 def test_the_shared_renderer_and_every_rule_satisfy_their_interfaces() -> None:
-    assert isinstance(GATE_ANSWERS, GateAnswerCommandsInterface)
-    for rule in ANSWER_RULES.values():
+    assert isinstance(GateAnswers.gate_answers(), GateAnswerCommandsInterface)
+    for rule in GateAnswers.answer_rules().values():
         assert isinstance(rule, AnswerRuleInterface)
 
 
 def test_every_rule_in_the_table_is_exercised_below() -> None:
-    assert {kind for kind, *_ in EVERY_KIND} == set(ANSWER_RULES)
+    assert {kind for kind, *_ in EVERY_KIND} == set(GateAnswers.answer_rules())
 
 
 @pytest.mark.parametrize(
@@ -137,7 +133,7 @@ def test_every_rule_in_the_table_is_exercised_below() -> None:
 def test_every_kind_is_answered_with_its_exact_command(
     kind: str, options: tuple[str, ...], default_answer: str | None, arguments: str
 ) -> None:
-    command = GATE_ANSWERS.command(_gate(kind, options, default_answer))
+    command = GateAnswers.gate_answers().command(_gate(kind, options, default_answer))
     assert command == f"vibey answer {GATE_ID} {arguments}"
 
 
@@ -150,43 +146,43 @@ def test_every_command_is_one_line_a_shell_splits_back_into_its_words(
     kind: str, options: tuple[str, ...], default_answer: str | None, arguments: str
 ) -> None:
     gate = _gate(kind, options, default_answer)
-    words = shlex.split(GATE_ANSWERS.command(gate))
-    rule = GATE_ANSWERS.rule(kind)
+    words = shlex.split(GateAnswers.gate_answers().command(gate))
+    rule = GateAnswers.gate_answers().rule(kind)
     assert words == ["vibey", "answer", str(GATE_ID), *rule.arguments(gate)]
 
 
 def test_a_kind_with_no_rule_is_answered_free_form() -> None:
     gate = _gate("a_kind_a_newer_vibey_raises", ("yes", "no"), "yes")
-    assert GATE_ANSWERS.rule(gate.kind) is FREE_FORM
-    assert GATE_ANSWERS.command(gate) == f"vibey answer {GATE_ID} --raw '<json>'"
-    assert GATE_ANSWERS.rule(gate.kind).fill_in(gate) == (
+    assert GateAnswers.gate_answers().rule(gate.kind) is GateAnswers.free_form()
+    assert GateAnswers.gate_answers().command(gate) == f"vibey answer {GATE_ID} --raw '<json>'"
+    assert GateAnswers.gate_answers().rule(gate.kind).fill_in(gate) == (
         "<json> with a JSON object that answers the prompt"
     )
 
 
 def test_an_option_gate_that_offers_nothing_falls_back_rather_than_inventing_a_value() -> None:
     gate = _gate("approval")
-    rule = GATE_ANSWERS.rule("approval")
-    assert GATE_ANSWERS.command(gate) == f"vibey answer {GATE_ID} --raw '<json>'"
+    rule = GateAnswers.gate_answers().rule("approval")
+    assert GateAnswers.gate_answers().command(gate) == f"vibey answer {GATE_ID} --raw '<json>'"
     assert rule.fill_in(gate) == "<json> with a JSON object that answers the prompt"
 
 
 def test_an_option_gate_prefers_its_declared_default_to_its_first_option() -> None:
     gate = _gate("choice", ("deploy", "local_only"), "local_only")
-    assert GATE_ANSWERS.command(gate).endswith("--choice local_only")
-    assert GATE_ANSWERS.rule("choice").fill_in(gate) is None
+    assert GateAnswers.gate_answers().command(gate).endswith("--choice local_only")
+    assert GateAnswers.gate_answers().rule("choice").fill_in(gate) is None
 
 
 def test_an_option_the_shell_would_split_is_quoted() -> None:
     gate = _gate("choice", ("local only; date",), None)
-    command = GATE_ANSWERS.command(gate)
+    command = GateAnswers.gate_answers().command(gate)
     assert command == f"vibey answer {GATE_ID} --choice 'local only; date'"
     assert shlex.split(command)[-1] == "local only; date"
 
 
 def test_a_grant_names_the_key_its_handler_reads_and_says_what_to_fill_in() -> None:
     gate = _gate("budget_exhausted")
-    rule = GATE_ANSWERS.rule("budget_exhausted")
+    rule = GateAnswers.gate_answers().rule("budget_exhausted")
     assert rule.arguments(gate) == ("--raw", '{"max_dollars": N}')
     assert rule.fill_in(gate) == "N with the new max_dollars"
 
@@ -194,13 +190,13 @@ def test_a_grant_names_the_key_its_handler_reads_and_says_what_to_fill_in() -> N
 def test_answers_that_run_as_printed_ask_nothing_to_be_filled_in() -> None:
     for kind in ("question", "approval", "delivery_exhausted"):
         gate = _gate(kind, ("accept",), None)
-        assert GATE_ANSWERS.rule(kind).fill_in(gate) is None, kind
+        assert GateAnswers.gate_answers().rule(kind).fill_in(gate) is None, kind
 
 
 def test_the_renderer_is_configurable() -> None:
     commands = GateAnswerCommands(
         {"approval": GrantAnswer("max_turns", placeholder="TURNS")},
-        fallback=OptionAnswer("--choice", fallback=FREE_FORM),
+        fallback=OptionAnswer("--choice", fallback=GateAnswers.free_form()),
         program=("uv", "run", "vibey", "answer"),
     )
     assert commands.command(_gate("approval")) == (
@@ -212,7 +208,7 @@ def test_the_renderer_is_configurable() -> None:
 @pytest.mark.parametrize("placeholder", ['{"max_dollars": N}', "<json>"])
 def test_a_placeholder_pasted_unfilled_is_refused_not_sent(placeholder: str) -> None:
     """A placeholder is not JSON, so `vibey answer` refuses it before touching a gate."""
-    result = runner.invoke(app, ["answer", str(uuid4()), "--raw", placeholder])
+    result = runner.invoke(Main.app, ["answer", str(uuid4()), "--raw", placeholder])
     assert result.exit_code == 2
     assert "--raw must be valid JSON" in result.output
 
@@ -264,9 +260,11 @@ def _raised_gate_kinds() -> set[str]:
 def test_every_gate_kind_vibey_raises_has_exactly_one_rule() -> None:
     raised = _raised_gate_kinds()
     assert {"question", "approval", "budget_exhausted"} <= raised, "the scan found nothing"
-    missing = sorted(raised - set(ANSWER_RULES))
-    stale = sorted(set(ANSWER_RULES) - raised)
-    assert missing == [], f"raised with no answer rule in vibey.cli.engine.gate_answers: {missing}"
+    missing = sorted(raised - set(GateAnswers.answer_rules()))
+    stale = sorted(set(GateAnswers.answer_rules()) - raised)
+    assert missing == [], (
+        f"raised with no answer rule in vibey.cli.engine.services.gate_answers: {missing}"
+    )
     assert stale == [], f"rules for kinds nothing raises any more: {stale}"
 
 
@@ -274,8 +272,10 @@ def test_a_timed_out_gate_is_answered_the_way_vibey_answer_answers_it() -> None:
     """`domain/gate_timeout.py` turns a default into an answer for the sweep; it must use
     the same key `vibey answer` sends for that kind, or a timeout would send an answer the
     gate's handler does not read."""
-    from vibey.cli.engine.gate_answers import ANSWER_RULES, CHOICE, VERDICT
-    from vibey.domain.engine.gate_timeout import DEFAULT_ANSWER_KEYS
+    from vibey.cli.engine.services.gate_answers import GateAnswers
+    from vibey.domain.engine.services.gate_timeout_policy import GateTimeoutPolicy
 
-    for kind, key in DEFAULT_ANSWER_KEYS.items():
-        assert ANSWER_RULES[kind] is (VERDICT if key == "verdict" else CHOICE), kind
+    for kind, key in GateTimeoutPolicy.DEFAULT_ANSWER_KEYS.items():
+        assert GateAnswers.answer_rules()[kind] is (
+            GateAnswers.verdict() if key == "verdict" else GateAnswers.choice()
+        ), kind

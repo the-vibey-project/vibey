@@ -6,24 +6,24 @@ from pathlib import Path
 
 import pytest
 
-from vibey.infrastructure.gh.delivery_estimate import (
-    BillingUsage,
-    DeliveryEstimator,
-    IssueObservation,
-    WorkHistoryCalculator,
+from vibey.infrastructure.gh.models.billing_ledger_snapshot import (
+    BillingLedgerSnapshot,
 )
-from vibey.infrastructure.gh.delivery_sources import DeliverySourceSnapshot
-from vibey.infrastructure.gh.estimate_ledger import (
-    BillingLedgerReader,
-    DeliveryEstimateLedger,
-    _digest,
-)
-from vibey.infrastructure.gh.feasibility import StateVector
-from vibey.infrastructure.gh.interfaces.delivery_estimate_interface import (
+from vibey.infrastructure.gh.models.issue_observation import IssueObservation
+from vibey.infrastructure.gh.repositories.delivery_estimate_ledger import DeliveryEstimateLedger
+from vibey.infrastructure.gh.repositories.estimate_ledger import EstimateLedger
+from vibey.infrastructure.gh.services.billing_ledger_reader import BillingLedgerReader
+from vibey.infrastructure.gh.services.billing_usage import BillingUsage
+from vibey.infrastructure.gh.services.delivery_estimator import DeliveryEstimator
+from vibey.infrastructure.gh.services.delivery_source_snapshot import DeliverySourceSnapshot
+from vibey.infrastructure.gh.services.interfaces.billing_ledger_reader_interface import (
     BillingLedgerReaderInterface,
-    BillingLedgerSnapshotInterface,
+)
+from vibey.infrastructure.gh.services.interfaces.delivery_estimate_ledger_interface import (
     DeliveryEstimateLedgerInterface,
 )
+from vibey.infrastructure.gh.services.state_vector import StateVector
+from vibey.infrastructure.gh.services.work_history_calculator import WorkHistoryCalculator
 
 
 def _forecast(fingerprint: str = "fingerprint", dollars: float = 2.0):
@@ -81,7 +81,7 @@ def test_billing_reader_uses_the_budget_brake_vocabulary(tmp_path: Path) -> None
     reader = BillingLedgerReader()
     result = reader.read(source)
     assert isinstance(reader, BillingLedgerReaderInterface)
-    assert isinstance(result, BillingLedgerSnapshotInterface)
+    assert isinstance(result, BillingLedgerSnapshot)
     assert result.usage.dollars == 3.5
     assert result.usage.turn_completed_events == 1
     assert result.usage.budget_turns == 3
@@ -179,7 +179,9 @@ def test_estimate_ledger_skips_blank_lines_and_checks_payload_and_seq_types(tmp_
     assert len(ledger.read(path)) == 1
     legacy = json.loads(original)
     legacy.pop("input_digest")
-    legacy["digest"] = _digest({key: value for key, value in legacy.items() if key != "digest"})
+    legacy["digest"] = EstimateLedger._digest(
+        {key: value for key, value in legacy.items() if key != "digest"}
+    )
     path.write_text(json.dumps(legacy) + "\n", encoding="utf-8")
     assert not ledger.record(_forecast(), path)
 

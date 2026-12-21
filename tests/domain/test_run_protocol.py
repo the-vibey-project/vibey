@@ -9,45 +9,27 @@ from typing import Any
 from uuid import UUID
 
 import pytest
+from vibey.domain.engine.services.interfaces.string_value_interface import StringValueInterface
 
-from vibey.domain.engine.engine import Loop
-from vibey.domain.engine.interfaces.run_protocol_interface import (
-    RouteCandidateInterface,
-    RouteRequestInterface,
-    RunAcceptedInterface,
-    RunControlInterface,
-    RunProgressInterface,
-    RunQueueNamesInterface,
-    RunRequestInterface,
-    RunResultInterface,
-    RunRoutedInterface,
-    RunSupersedeInterface,
-)
-from vibey.domain.engine.interfaces.value_objects_interface import StringValueInterface
-from vibey.domain.engine.run_protocol import (
-    RUN_QUEUE_NAMES,
-    SCHEMA_ACCEPTED,
-    SCHEMA_CONTROL,
-    SCHEMA_PROGRESS,
-    SCHEMA_REQUEST,
-    SCHEMA_RESULT,
-    SCHEMA_ROUTE,
-    SCHEMA_ROUTED,
+from vibey.domain.engine.contracts.route_request import RouteRequest
+from vibey.domain.engine.contracts.run_request import RunRequest
+from vibey.domain.engine.models.loop import Loop
+from vibey.domain.engine.models.route_candidate import (
     RouteCandidate,
-    RouteRequest,
-    RouteStatus,
-    RunAccepted,
-    RunControl,
-    RunControlCommand,
-    RunProgress,
-    RunPurpose,
-    RunQueueNames,
-    RunRequest,
-    RunResult,
-    RunRouted,
-    RunStatus,
-    RunSupersede,
 )
+from vibey.domain.engine.models.route_status import RouteStatus
+from vibey.domain.engine.models.run_accepted import RunAccepted
+from vibey.domain.engine.models.run_control import RunControl
+from vibey.domain.engine.models.run_control_command import RunControlCommand
+from vibey.domain.engine.models.run_progress import RunProgress
+from vibey.domain.engine.models.run_purpose import RunPurpose
+from vibey.domain.engine.models.run_result import RunResult
+from vibey.domain.engine.models.run_routed import RunRouted
+from vibey.domain.engine.models.run_status import RunStatus
+from vibey.domain.engine.models.run_supersede import RunSupersede
+from vibey.domain.engine.services.interfaces.run_queue_names_interface import RunQueueNamesInterface
+from vibey.domain.engine.services.run_protocol import RunProtocol
+from vibey.domain.engine.services.run_queue_names import RunQueueNames
 
 NOW = datetime(2026, 9, 22, 10, 0, tzinfo=UTC)
 NAIVE = datetime(2026, 9, 22)
@@ -155,13 +137,13 @@ FACTORIES: list[Callable[[], Any]] = [
 
 def test_schema_constants() -> None:
     assert (
-        SCHEMA_ROUTE,
-        SCHEMA_ROUTED,
-        SCHEMA_REQUEST,
-        SCHEMA_ACCEPTED,
-        SCHEMA_PROGRESS,
-        SCHEMA_RESULT,
-        SCHEMA_CONTROL,
+        RunProtocol.SCHEMA_ROUTE,
+        RunProtocol.SCHEMA_ROUTED,
+        RunProtocol.SCHEMA_REQUEST,
+        RunProtocol.SCHEMA_ACCEPTED,
+        RunProtocol.SCHEMA_PROGRESS,
+        RunProtocol.SCHEMA_RESULT,
+        RunProtocol.SCHEMA_CONTROL,
     ) == (
         "vibey.run.route/1",
         "vibey.run.routed/1",
@@ -379,14 +361,14 @@ def test_queue_arguments_are_the_quorum_set() -> None:
 
 
 def test_classes_satisfy_their_interfaces() -> None:
-    assert isinstance(RUN_QUEUE_NAMES, RunQueueNamesInterface)
-    assert isinstance(_route(), RouteRequestInterface)
-    assert isinstance(_routed(), RunRoutedInterface)
-    assert isinstance(_request(), RunRequestInterface)
-    assert isinstance(_accepted(), RunAcceptedInterface)
-    assert isinstance(_progress(), RunProgressInterface)
-    assert isinstance(_result(), RunResultInterface)
-    assert isinstance(_control(), RunControlInterface)
-    assert isinstance(RunSupersede("k", 0), RunSupersedeInterface)
-    assert isinstance(RouteCandidate("claudeloop", 1), RouteCandidateInterface)
+    assert isinstance(RunProtocol.run_queue_names(), RunQueueNamesInterface)
+    assert isinstance(_route(), RouteRequest)
+    assert isinstance(_routed(), RunRouted)
+    assert isinstance(_request(), RunRequest)
+    assert isinstance(_accepted(), RunAccepted)
+    assert isinstance(_progress(), RunProgress)
+    assert isinstance(_result(), RunResult)
+    assert isinstance(_control(), RunControl)
+    assert isinstance(RunSupersede("k", 0), RunSupersede)
+    assert isinstance(RouteCandidate("claudeloop", 1), RouteCandidate)
     assert isinstance(RunStatus.EXITED, StringValueInterface)

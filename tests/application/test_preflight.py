@@ -4,18 +4,17 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 from uuid import uuid4
 
-from vibey.application.engine.dto import (
-    EngineHealthRecord,
+from vibey.application.engine.contracts.engine_health_record import EngineHealthRecord
+from vibey.application.engine.contracts.feasibility_assessment import (
     FeasibilityAssessment,
-    PreflightResult,
 )
-from vibey.application.engine.interfaces.preflight_interface import (
-    FeasibilityAssessmentInterface,
-    StartupPreflightReportInterface,
+from vibey.application.engine.contracts.preflight_result import PreflightResult
+from vibey.application.engine.contracts.startup_preflight_report import (
+    StartupPreflightReport,
 )
-from vibey.application.engine.preflight import ConductorPreflight
-from vibey.domain.engine.circuit import CircuitState
-from vibey.domain.engine.engine import EngineId
+from vibey.application.engine.services.conductor_preflight import ConductorPreflight
+from vibey.domain.engine.models.circuit_state import CircuitState
+from vibey.domain.engine.models.engine_id import EngineId
 
 
 def _health(engine_id: EngineId, *, conformant: bool) -> EngineHealthRecord:
@@ -85,5 +84,5 @@ async def test_conductor_preflight_refreshes_health_then_evaluates_the_same_evid
     )
     assert report.ineligible_engines == (EngineId.CODEXLOOP,)
     assert report.feasibility is assessment
-    assert isinstance(assessment, FeasibilityAssessmentInterface)
-    assert isinstance(report, StartupPreflightReportInterface)
+    assert isinstance(assessment, FeasibilityAssessment)
+    assert isinstance(report, StartupPreflightReport)

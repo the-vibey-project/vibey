@@ -7,27 +7,22 @@ import re
 
 import pytest
 
-from vibey.domain.qwenloop.catalogue import (
-    CATALOGUE,
-    ModelCatalogue,
-    ModelEntry,
-    OllamaArtifact,
+from vibey.domain.qwenloop.models.backend import Backend
+from vibey.domain.qwenloop.models.model_entry import ModelEntry
+from vibey.domain.qwenloop.models.model_profile import ModelProfile
+from vibey.domain.qwenloop.models.ollama_artifact import OllamaArtifact
+from vibey.domain.qwenloop.services.catalogue import Catalogue
+from vibey.domain.qwenloop.services.interfaces.model_catalogue_interface import (
+    ModelCatalogueInterface,
 )
-from vibey.domain.qwenloop.interfaces import ModelCatalogueInterface
-from vibey.domain.qwenloop.model import Backend, ModelProfile
-from vibey.infrastructure.qwenloop.profiles import (
-    CATALOGUE_PROFILES,
-    NVIDIA_BF16,
-    PORTABLE,
-    PROFILES,
-    QWEN_GGUF_REVISION,
-)
+from vibey.domain.qwenloop.services.model_catalogue import ModelCatalogue
+from vibey.infrastructure.qwenloop.models.profiles import Profiles
 
 
 def test_every_entry_is_complete_and_dated() -> None:
     expected_names = {"qwen2.5-coder-14b", "gpt-oss-20b"}
-    assert expected_names <= {e.name for e in CATALOGUE}
-    for entry in CATALOGUE:
+    assert expected_names <= {e.name for e in Catalogue.catalogue()}
+    for entry in Catalogue.catalogue():
         assert entry.license_spdx
         assert re.fullmatch(r"^\d{4}-\d{2}-\d{2}$", entry.recorded)
         assert entry.min_ram_gib > 0
@@ -36,7 +31,7 @@ def test_every_entry_is_complete_and_dated() -> None:
 
 
 def test_pinned_ggufs_carry_a_sha256_and_size() -> None:
-    for entry in CATALOGUE:
+    for entry in Catalogue.catalogue():
         if entry.gguf is not None:
             gguf = entry.gguf
             assert gguf.sha256 is not None
@@ -128,7 +123,7 @@ def test_lookup_by_name_and_ollama_tag() -> None:
     assert cat.by_ollama_tag("nope:1b") is None
     with pytest.raises(KeyError, match=r"unknown catalogue entry 'nope'; known: .*gpt-oss-20b"):
         cat.get("nope")
-    assert cat.entries() == CATALOGUE
+    assert cat.entries() == Catalogue.catalogue()
 
 
 def test_the_endpoint_default_is_a_catalogued_ollama_tag() -> None:
@@ -140,7 +135,7 @@ def test_the_endpoint_default_is_a_catalogued_ollama_tag() -> None:
 
 
 def test_existing_profiles_are_unchanged() -> None:
-    assert set(PROFILES) == {"qwen2.5-coder-14b-q5-k-m", "qwen2.5-coder-14b-bf16"}
+    assert set(Profiles.PROFILES) == {"qwen2.5-coder-14b-q5-k-m", "qwen2.5-coder-14b-bf16"}
     expected_portable = ModelProfile(
         name="qwen2.5-coder-14b-q5-k-m",
         backend=Backend.LLAMA_CPP,
@@ -151,11 +146,11 @@ def test_existing_profiles_are_unchanged() -> None:
         size=10_508_873_152,
         quantization="Q5_K_M",
     )
-    assert expected_portable == PORTABLE
-    assert QWEN_GGUF_REVISION == "d0a692ef765eefbf2fabb130b3cb2e8917e3d225"
-    assert ModelCatalogue().get("qwen2.5-coder-14b").gguf is PORTABLE
-    assert CATALOGUE_PROFILES[PORTABLE.name] is PORTABLE
-    assert NVIDIA_BF16.name not in CATALOGUE_PROFILES
+    assert expected_portable == Profiles.PORTABLE
+    assert Profiles.QWEN_GGUF_REVISION == "d0a692ef765eefbf2fabb130b3cb2e8917e3d225"
+    assert ModelCatalogue().get("qwen2.5-coder-14b").gguf is Profiles.PORTABLE
+    assert Profiles.CATALOGUE_PROFILES[Profiles.PORTABLE.name] is Profiles.PORTABLE
+    assert Profiles.NVIDIA_BF16.name not in Profiles.CATALOGUE_PROFILES
 
 
 def test_catalogue_satisfies_its_interface() -> None:
@@ -180,7 +175,7 @@ def test_the_new_qwen_entries_follow_the_pinning_rules() -> None:
             assert not entry.gguf.filename.startswith("mmproj")
             expected_gguf_name = f"{name}-{entry.gguf.quantization.lower().replace('_', '-')}"
             assert entry.gguf.name == expected_gguf_name
-            assert CATALOGUE_PROFILES[entry.gguf.name] is entry.gguf
+            assert Profiles.CATALOGUE_PROFILES[entry.gguf.name] is entry.gguf
         if entry.ollama:
             assert entry.ollama.tag.startswith(entry.family + ":")
         assert entry.total_params_b >= entry.active_params_b > 0

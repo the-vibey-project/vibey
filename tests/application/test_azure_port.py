@@ -3,23 +3,19 @@ from datetime import UTC, datetime
 
 import pytest
 
-from vibey.application.engine.azure_port import (
-    AzureClientPort,
-    AzureDiscoveryResult,
-    AzureExecutionResult,
-    AzureResourceStatus,
-    MutationNotAuthorizedError,
-)
-from vibey.domain.engine.deployment import (
-    AzureTargetScope,
-    CostBoundary,
-    DeploymentConsent,
-    DeploymentSpec,
-    IdentityAuthority,
-    RecoveryPolicy,
-    TopologyConfig,
-    VerificationContract,
-)
+from vibey.application.engine.models.azure import Azure
+from vibey.application.engine.models.azure_discovery_result import AzureDiscoveryResult
+from vibey.application.engine.models.azure_execution_result import AzureExecutionResult
+from vibey.application.engine.models.azure_resource_status import AzureResourceStatus
+from vibey.application.engine.models.mutation_not_authorized_error import MutationNotAuthorizedError
+from vibey.domain.engine.models.cost_boundary import CostBoundary
+from vibey.domain.engine.models.identity_authority import IdentityAuthority
+from vibey.domain.engine.models.recovery_policy import RecoveryPolicy
+from vibey.domain.engine.models.topology_config import TopologyConfig
+from vibey.domain.engine.models.verification_contract import VerificationContract
+from vibey.domain.engine.services.azure_target_scope import AzureTargetScope
+from vibey.domain.engine.services.deployment_consent import DeploymentConsent
+from vibey.domain.engine.services.deployment_spec import DeploymentSpec
 
 NOW = datetime(2026, 8, 15, tzinfo=UTC)
 
@@ -83,8 +79,8 @@ class DummyAzureClient:
 
 
 def test_azure_client_port_implements_protocol() -> None:
-    client: AzureClientPort = DummyAzureClient()
-    assert isinstance(client, AzureClientPort)
+    client: Azure.AzureClientPort = DummyAzureClient()
+    assert isinstance(client, Azure.AzureClientPort)
 
 
 @pytest.mark.asyncio

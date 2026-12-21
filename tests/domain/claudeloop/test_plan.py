@@ -1,8 +1,9 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 import pytest
 
-from vibey.domain.claudeloop.errors import InvalidPlanError
-from vibey.domain.claudeloop.plan import PlanItem, WorkPlan
+from vibey.domain.claudeloop.models.invalid_plan_error import InvalidPlanError
+from vibey.domain.claudeloop.models.plan_item import PlanItem
+from vibey.domain.claudeloop.services.work_plan import WorkPlan
 
 
 def test_plan_item_rejects_blank_text():

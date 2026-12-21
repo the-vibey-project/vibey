@@ -17,18 +17,12 @@ from typing import Any
 
 import pytest
 
-from vibey.infrastructure.gh import review_outcome
-from vibey.infrastructure.gh.review_outcome import (
-    CODES,
-    LANE_ARTIFACT,
-    LANES,
-    OUTCOME_ARTIFACT,
-    REVIEW_OUTCOMES,
-    OutcomeTable,
-    OutcomeVocabulary,
-    ReviewOutcomeReader,
-    RunRecord,
-)
+import vibey.infrastructure.gh.services.review_outcome as review_outcome
+from vibey.infrastructure.gh.services.outcome_table import OutcomeTable
+from vibey.infrastructure.gh.services.outcome_vocabulary import OutcomeVocabulary
+from vibey.infrastructure.gh.services.review_outcome import ReviewOutcome
+from vibey.infrastructure.gh.services.review_outcome_reader import ReviewOutcomeReader
+from vibey.infrastructure.gh.services.run_record import RunRecord
 
 
 def _gate(code: str = "reviewed", **fields: Any) -> dict:
@@ -88,7 +82,7 @@ class _Forge:
         if body is None:
             return subprocess.CompletedProcess(args, 1, "", "no artifact matches\nnot found")
         if body != "<nothing>":
-            (directory / review_outcome.RECORD_FILE).write_text(body, encoding="utf-8")
+            (directory / ReviewOutcome.RECORD_FILE).write_text(body, encoding="utf-8")
         return subprocess.CompletedProcess(args, 0, "", "")
 
 
@@ -106,27 +100,31 @@ def _reader(forge: _Forge, repository: str = "owner/repo") -> ReviewOutcomeReade
 
 
 def test_the_vocabulary_is_closed_and_describes_every_code():
-    assert REVIEW_OUTCOMES.problems(_gate()) == []
-    assert REVIEW_OUTCOMES.problems(_lane()) == []
-    assert all(CODES.values()) and all(LANES.values())
+    assert ReviewOutcome.review_outcomes().problems(_gate()) == []
+    assert ReviewOutcome.review_outcomes().problems(_lane()) == []
+    assert all(ReviewOutcome.CODES.values()) and all(ReviewOutcome.LANES.values())
     for code in ("diff_exceeds_window", "model_unreachable", "model_timeout"):
-        assert code in CODES
+        assert code in ReviewOutcome.CODES
     for code in ("untrusted_author", "paid_lane_declared_off", "chunk_budget_exceeded"):
-        assert code in CODES
-    assert REVIEW_OUTCOMES.describe("model_timeout").startswith("the local model did not")
-    assert REVIEW_OUTCOMES.describe("tired") == "not in the vocabulary: 'tired'"
+        assert code in ReviewOutcome.CODES
+    assert (
+        ReviewOutcome.review_outcomes()
+        .describe("model_timeout")
+        .startswith("the local model did not")
+    )
+    assert ReviewOutcome.review_outcomes().describe("tired") == "not in the vocabulary: 'tired'"
 
 
 def test_a_record_outside_the_vocabulary_is_malformed_never_a_new_category():
     bad = _gate(code="tired", lane="somewhere", verdict="maybe") | {"schema": "other/1"}
 
-    assert REVIEW_OUTCOMES.problems(bad) == [
+    assert ReviewOutcome.review_outcomes().problems(bad) == [
         "schema 'other/1' is not a review record",
         "lane 'somewhere' is not in the vocabulary",
         "code 'tired' is not in the vocabulary",
         "verdict 'maybe' is not in the vocabulary",
     ]
-    assert REVIEW_OUTCOMES.problems({}) == [
+    assert ReviewOutcome.review_outcomes().problems({}) == [
         "missing 'schema'",
         "missing 'lane'",
         "missing 'code'",
@@ -135,30 +133,32 @@ def test_a_record_outside_the_vocabulary_is_malformed_never_a_new_category():
 
 
 def test_an_adopter_constructs_its_own_vocabulary():
-    wider = OutcomeVocabulary(codes={**CODES, "sabbath": "the gate rests"})
+    wider = OutcomeVocabulary(codes={**ReviewOutcome.CODES, "sabbath": "the gate rests"})
 
     assert wider.problems(_gate(code="sabbath")) == []
-    assert REVIEW_OUTCOMES.problems(_gate(code="sabbath")) != []
+    assert ReviewOutcome.review_outcomes().problems(_gate(code="sabbath")) != []
 
 
 def test_every_run_is_answered_by_the_best_record_it_left(tmp_path):
     runs = [_run(9, status="in_progress", conclusion=None)] + [_run(n) for n in range(8, 0, -1)]
     artifacts: dict[int, list[dict] | Exception] = {
-        8: [{"name": OUTCOME_ARTIFACT}, {"name": LANE_ARTIFACT}],
-        7: [{"name": LANE_ARTIFACT}],
+        8: [{"name": ReviewOutcome.OUTCOME_ARTIFACT}, {"name": ReviewOutcome.LANE_ARTIFACT}],
+        7: [{"name": ReviewOutcome.LANE_ARTIFACT}],
         6: [{"name": "pr-review-sovereign-12-6"}],
-        5: [{"name": OUTCOME_ARTIFACT, "expired": True}],
-        4: [{"name": OUTCOME_ARTIFACT}],
+        5: [{"name": ReviewOutcome.OUTCOME_ARTIFACT, "expired": True}],
+        4: [{"name": ReviewOutcome.OUTCOME_ARTIFACT}],
         3: RuntimeError("gh api: HTTP 502"),
-        2: [{"name": OUTCOME_ARTIFACT}],
-        1: [{"name": OUTCOME_ARTIFACT}],
+        2: [{"name": ReviewOutcome.OUTCOME_ARTIFACT}],
+        1: [{"name": ReviewOutcome.OUTCOME_ARTIFACT}],
     }
     records: dict[tuple[int, str], str | None] = {
-        (8, OUTCOME_ARTIFACT): json.dumps(_gate(code="diff_exceeds_window", verdict="none")),
-        (7, LANE_ARTIFACT): json.dumps(_lane()),
-        (4, OUTCOME_ARTIFACT): None,
-        (2, OUTCOME_ARTIFACT): json.dumps(_gate(code="made_up")),
-        (1, OUTCOME_ARTIFACT): "<nothing>",
+        (8, ReviewOutcome.OUTCOME_ARTIFACT): json.dumps(
+            _gate(code="diff_exceeds_window", verdict="none")
+        ),
+        (7, ReviewOutcome.LANE_ARTIFACT): json.dumps(_lane()),
+        (4, ReviewOutcome.OUTCOME_ARTIFACT): None,
+        (2, ReviewOutcome.OUTCOME_ARTIFACT): json.dumps(_gate(code="made_up")),
+        (1, ReviewOutcome.OUTCOME_ARTIFACT): "<nothing>",
     }
     forge = _Forge(runs, artifacts, records)
 
@@ -201,8 +201,8 @@ def test_every_run_is_answered_by_the_best_record_it_left(tmp_path):
 def test_a_record_in_the_wrong_artifact_is_not_trusted():
     forge = _Forge(
         [_run(1)],
-        {1: [{"name": OUTCOME_ARTIFACT}]},
-        {(1, OUTCOME_ARTIFACT): json.dumps(_lane())},
+        {1: [{"name": ReviewOutcome.OUTCOME_ARTIFACT}]},
+        {(1, ReviewOutcome.OUTCOME_ARTIFACT): json.dumps(_lane())},
     )
 
     (run,) = _reader(forge).tabulate(1).runs
@@ -211,7 +211,11 @@ def test_a_record_in_the_wrong_artifact_is_not_trusted():
 
 
 def test_a_record_that_is_not_an_object_is_unreadable():
-    forge = _Forge([_run(1)], {1: [{"name": OUTCOME_ARTIFACT}]}, {(1, OUTCOME_ARTIFACT): "[1]"})
+    forge = _Forge(
+        [_run(1)],
+        {1: [{"name": ReviewOutcome.OUTCOME_ARTIFACT}]},
+        {(1, ReviewOutcome.OUTCOME_ARTIFACT): "[1]"},
+    )
 
     (run,) = _reader(forge).tabulate(1).runs
     assert (run.source, run.problem) == ("unreadable", "pr-review-outcome is not a JSON object")
@@ -237,12 +241,20 @@ def test_runs_are_read_a_page_at_a_time_until_the_limit(tmp_path):
 
 
 def test_the_repository_is_named_or_left_to_the_forge_client():
-    named = _Forge([_run(1)], {1: [{"name": OUTCOME_ARTIFACT}]}, {(1, OUTCOME_ARTIFACT): None})
+    named = _Forge(
+        [_run(1)],
+        {1: [{"name": ReviewOutcome.OUTCOME_ARTIFACT}]},
+        {(1, ReviewOutcome.OUTCOME_ARTIFACT): None},
+    )
     _reader(named, "owner/repo").tabulate(1)
     assert named.calls[0][1].startswith("repos/owner/repo/actions/workflows/pr-review.yml/runs")
     assert named.calls[-1][-2:] == ["--repo", "owner/repo"]
 
-    inferred = _Forge([_run(1)], {1: [{"name": OUTCOME_ARTIFACT}]}, {(1, OUTCOME_ARTIFACT): None})
+    inferred = _Forge(
+        [_run(1)],
+        {1: [{"name": ReviewOutcome.OUTCOME_ARTIFACT}]},
+        {(1, ReviewOutcome.OUTCOME_ARTIFACT): None},
+    )
     table = _reader(inferred, "").tabulate(1)
     assert inferred.calls[0][1].startswith("repos/{owner}/{repo}/")
     assert "--repo" not in inferred.calls[-1]
@@ -252,8 +264,12 @@ def test_the_repository_is_named_or_left_to_the_forge_client():
 def test_the_table_states_its_object_source_span_and_cutoff():
     forge = _Forge(
         [_run(2), _run(1)],
-        {2: [{"name": OUTCOME_ARTIFACT}], 1: []},
-        {(2, OUTCOME_ARTIFACT): json.dumps(_gate(code="model_timeout", verdict="none"))},
+        {2: [{"name": ReviewOutcome.OUTCOME_ARTIFACT}], 1: []},
+        {
+            (2, ReviewOutcome.OUTCOME_ARTIFACT): json.dumps(
+                _gate(code="model_timeout", verdict="none")
+            )
+        },
     )
 
     text = _reader(forge).tabulate(5).render()
@@ -297,7 +313,9 @@ def test_a_record_carrying_a_code_an_older_vocabulary_lacked_is_named_not_hidden
 
 def test_the_table_is_json_for_a_program():
     forge = _Forge(
-        [_run(1)], {1: [{"name": LANE_ARTIFACT}]}, {(1, LANE_ARTIFACT): json.dumps(_lane())}
+        [_run(1)],
+        {1: [{"name": ReviewOutcome.LANE_ARTIFACT}]},
+        {(1, ReviewOutcome.LANE_ARTIFACT): json.dumps(_lane())},
     )
 
     data = _reader(forge).tabulate(1).as_json()
@@ -317,12 +335,12 @@ def test_a_limit_below_one_is_refused():
 
 
 def test_the_cli_prints_the_table_and_its_json(monkeypatch, capsys):
-    from vibey.cli.gh import cli
+    from vibey.cli.gh.services.cli import Cli
 
     forge = _Forge(
         [_run(1)],
-        {1: [{"name": OUTCOME_ARTIFACT}]},
-        {(1, OUTCOME_ARTIFACT): json.dumps(_gate())},
+        {1: [{"name": ReviewOutcome.OUTCOME_ARTIFACT}]},
+        {(1, ReviewOutcome.OUTCOME_ARTIFACT): json.dumps(_gate())},
     )
     built: list[tuple[str, str]] = []
 
@@ -333,15 +351,15 @@ def test_the_cli_prints_the_table_and_its_json(monkeypatch, capsys):
 
     monkeypatch.setattr(review_outcome, "ReviewOutcomeReader", _Reader)
 
-    assert cli.main(["review-outcomes", "--runs", "1", "--repo", "o/r"]) == 0
+    assert Cli.main(["review-outcomes", "--runs", "1", "--repo", "o/r"]) == 0
     assert "Outcome code:" in capsys.readouterr().out
-    assert cli.main(["review-outcomes", "--runs", "1", "--json", "--workflow", "w.yml"]) == 0
+    assert Cli.main(["review-outcomes", "--runs", "1", "--json", "--workflow", "w.yml"]) == 0
     assert json.loads(capsys.readouterr().out)["codes"] == {"reviewed": 1}
     assert built == [("o/r", "pr-review.yml"), ("", "w.yml")]
 
 
 def test_the_cli_says_why_it_could_not_read(monkeypatch, capsys):
-    from vibey.cli.gh import cli
+    from vibey.cli.gh.services.cli import Cli
 
     class _Broken(ReviewOutcomeReader):
         def tabulate(self, limit: int) -> OutcomeTable:
@@ -349,19 +367,23 @@ def test_the_cli_says_why_it_could_not_read(monkeypatch, capsys):
 
     monkeypatch.setattr(review_outcome, "ReviewOutcomeReader", _Broken)
 
-    assert cli.main(["review-outcomes"]) == 1
+    assert Cli.main(["review-outcomes"]) == 1
     assert "vibey-gh review-outcomes: gh api: HTTP 401" in capsys.readouterr().err
 
 
 def test_the_seams_are_satisfied():
-    from vibey.infrastructure.gh.interfaces import (
+    from vibey.infrastructure.gh.services.interfaces.outcome_table_interface import (
         OutcomeTableInterface,
-        OutcomeVocabularyInterface,
-        ReviewOutcomeReaderInterface,
-        RunRecordInterface,
     )
+    from vibey.infrastructure.gh.services.interfaces.outcome_vocabulary_interface import (
+        OutcomeVocabularyInterface,
+    )
+    from vibey.infrastructure.gh.services.interfaces.review_outcome_reader_interface import (
+        ReviewOutcomeReaderInterface,
+    )
+    from vibey.infrastructure.gh.services.interfaces.run_record_interface import RunRecordInterface
 
-    assert isinstance(REVIEW_OUTCOMES, OutcomeVocabularyInterface)
+    assert isinstance(ReviewOutcome.review_outcomes(), OutcomeVocabularyInterface)
     assert isinstance(ReviewOutcomeReader(), ReviewOutcomeReaderInterface)
     table = OutcomeTable("o/r", "w", 1, "now", (RunRecord(1, "t", "c", "none"),))
     assert isinstance(table, OutcomeTableInterface)
@@ -369,7 +391,7 @@ def test_the_seams_are_satisfied():
 
 
 def test_the_real_transport_is_the_default(monkeypatch):
-    from vibey.infrastructure.gh.gh_transport import GhTransport
+    from vibey.infrastructure.gh.services.gh_transport import GhTransport
 
     reader = ReviewOutcomeReader()
     assert isinstance(reader._gh, GhTransport)  # the default seam

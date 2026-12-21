@@ -13,7 +13,7 @@ Codifies the contract every Vizius app should follow:
   accessible — comment the threat consequence at every call site).
 
 The ``ConfigurationError`` raised by ``require_env`` is identity-equal
-to the v1 ``vibey.infrastructure.bootstrap.models.exceptions.ConfigurationError`` —
+to the v1 ``vibey.infrastructure.bootstrap.models.configuration_error.ConfigurationError`` —
 both import paths resolve to the same class object.
 """
 
@@ -23,13 +23,11 @@ import os
 
 os.environ.setdefault("USE_MOCK_BOOTSTRAP", "true")
 
-from vibey.infrastructure.bootstrap.failclose import (
-    ConfigurationError,
-    fail_open_env,
-    optional_env,
-    require_env,
+from vibey.infrastructure.bootstrap.models.configuration_error import ConfigurationError
+from vibey.infrastructure.bootstrap.models.configuration_error import (
+    ConfigurationError as V1ConfigError,
 )
-from vibey.infrastructure.bootstrap.models.exceptions import ConfigurationError as V1ConfigError
+from vibey.infrastructure.bootstrap.services.failclose import Failclose
 
 
 def main() -> None:
@@ -47,36 +45,36 @@ def main() -> None:
 
         # ── 1. require_env raises on missing ───────────────────────────
         try:
-            require_env("EXAMPLE_SECRET")
+            Failclose.require_env("EXAMPLE_SECRET")
         except ConfigurationError as exc:
             print(f"require_env missing  → ConfigurationError: {exc}")
 
         # ── 2. require_env raises on empty / whitespace ────────────────
         os.environ["EXAMPLE_SECRET"] = "   "
         try:
-            require_env("EXAMPLE_SECRET")
+            Failclose.require_env("EXAMPLE_SECRET")
         except ConfigurationError:
             print("require_env empty    → ConfigurationError")
 
         # ── 3. require_env strips whitespace + returns value ───────────
         os.environ["EXAMPLE_SECRET"] = "  live-secret  "
-        value = require_env("EXAMPLE_SECRET")
+        value = Failclose.require_env("EXAMPLE_SECRET")
         print(f"require_env value    → {value!r}")
 
         # ── 4. optional_env returns default ────────────────────────────
-        endpoint = optional_env("EXAMPLE_ENDPOINT", default="https://default.example.com")
+        endpoint = Failclose.optional_env("EXAMPLE_ENDPOINT", default="https://default.example.com")
         print(f"\noptional_env default → {endpoint!r}")
         os.environ["EXAMPLE_ENDPOINT"] = "https://prod.example.com"
-        endpoint = optional_env("EXAMPLE_ENDPOINT", default="https://default.example.com")
+        endpoint = Failclose.optional_env("EXAMPLE_ENDPOINT", default="https://default.example.com")
         print(f"optional_env set     → {endpoint!r}")
 
         # ── 5. fail_open_env returns None for "feature disabled" ───────
         # API_KEY unset = endpoint is publicly accessible.
         # This is dev-friendly but document the threat consequence!
-        api_key = fail_open_env("EXAMPLE_API_KEY")
+        api_key = Failclose.fail_open_env("EXAMPLE_API_KEY")
         print(f"\nfail_open_env unset  → {api_key!r}  (feature 'auth' disabled)")
         os.environ["EXAMPLE_API_KEY"] = "live-api-key"
-        api_key = fail_open_env("EXAMPLE_API_KEY")
+        api_key = Failclose.fail_open_env("EXAMPLE_API_KEY")
         print(f"fail_open_env set    → {api_key!r}  (feature 'auth' enforced)")
 
         # ── 6. ConfigurationError is the SAME class across import paths

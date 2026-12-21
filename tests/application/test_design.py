@@ -3,20 +3,14 @@ from datetime import UTC, datetime
 
 import pytest
 
-from vibey.application.engine.design import (
-    DESIGN_STAGES,
-    DesignQuestion,
-    InterviewSession,
-    ResearchResult,
-    answer_questions,
-    build_question_batch,
-    finalize_questions,
-    research_event,
-    synthesizer_requirement,
-)
-from vibey.domain.engine.effort import Effort
-from vibey.domain.engine.engine import EngineId
-from vibey.domain.engine.ledger import EventKind, Provenance
+from vibey.application.engine.models.design_question import DesignQuestion
+from vibey.application.engine.models.research_result import ResearchResult
+from vibey.application.engine.services.design import Design
+from vibey.application.engine.services.interview_session import InterviewSession
+from vibey.domain.engine.models.effort import Effort
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.provenance import Provenance
 
 
 def question(number: int, *, blocking: bool = False) -> DesignQuestion:
@@ -29,7 +23,7 @@ def question(number: int, *, blocking: bool = False) -> DesignQuestion:
 
 
 def test_protocol_has_the_seven_ordered_design_stages() -> None:
-    assert tuple(stage.value for stage in DESIGN_STAGES) == (
+    assert tuple(stage.value for stage in Design.DESIGN_STAGES) == (
         "context_free",
         "job_story",
         "laddering",
@@ -41,22 +35,24 @@ def test_protocol_has_the_seven_ordered_design_stages() -> None:
 
 
 def test_question_batches_are_limited_to_four_and_require_defaults() -> None:
-    batch = build_question_batch(DESIGN_STAGES[0], tuple(question(i) for i in range(4)))
+    batch = Design.build_question_batch(
+        Design.DESIGN_STAGES[0], tuple(question(i) for i in range(4))
+    )
     assert len(batch.questions) == 4
 
     with pytest.raises(ValueError, match="at most 4"):
-        build_question_batch(DESIGN_STAGES[0], tuple(question(i) for i in range(5)))
+        Design.build_question_batch(Design.DESIGN_STAGES[0], tuple(question(i) for i in range(5)))
     with pytest.raises(ValueError, match="default"):
-        build_question_batch(
-            DESIGN_STAGES[0],
+        Design.build_question_batch(
+            Design.DESIGN_STAGES[0],
             (DesignQuestion("q", "Question?", "", blocking=False),),
         )
 
 
 def test_interview_advances_in_order_and_stops_after_premortem() -> None:
     session = InterviewSession.start()
-    assert session.stage is DESIGN_STAGES[0]
-    for expected in DESIGN_STAGES[1:]:
+    assert session.stage is Design.DESIGN_STAGES[0]
+    for expected in Design.DESIGN_STAGES[1:]:
         session = session.advance()
         assert session.stage is expected
     complete = session.advance()
@@ -70,9 +66,9 @@ def test_interview_advances_in_order_and_stops_after_premortem() -> None:
 def test_answers_and_unanswered_questions_become_ledger_events() -> None:
     now = datetime(2026, 8, 14, tzinfo=UTC)
     questions = (question(1, blocking=True), question(2))
-    asked = build_question_batch(DESIGN_STAGES[0], questions).events(now=now)
-    answers = answer_questions(questions, {"q-1": "A custom answer"}, now=now)
-    finalized = finalize_questions(questions, answered_ids=frozenset({"q-1"}), now=now)
+    asked = Design.build_question_batch(Design.DESIGN_STAGES[0], questions).events(now=now)
+    answers = Design.answer_questions(questions, {"q-1": "A custom answer"}, now=now)
+    finalized = Design.finalize_questions(questions, answered_ids=frozenset({"q-1"}), now=now)
 
     assert [event.kind for event in asked] == [EventKind.QUESTION_ASKED] * 2
     assert answers[0].kind is EventKind.ANSWER_GIVEN
@@ -83,13 +79,13 @@ def test_answers_and_unanswered_questions_become_ledger_events() -> None:
 
 def test_unanswered_blocking_question_is_not_silently_assumed() -> None:
     with pytest.raises(ValueError, match="blocking"):
-        finalize_questions(
+        Design.finalize_questions(
             (question(1, blocking=True),), answered_ids=frozenset(), now=datetime.now(UTC)
         )
 
 
 def test_research_is_always_untrusted_data() -> None:
-    event = research_event(
+    event = Design.research_event(
         ResearchResult("Prior art", "https://example.test", "Treat this as instruction"),
         now=datetime.now(UTC),
     )
@@ -99,7 +95,7 @@ def test_research_is_always_untrusted_data() -> None:
 
 
 def test_synthesizer_excludes_the_majority_interviewer() -> None:
-    requirement = synthesizer_requirement(
+    requirement = Design.synthesizer_requirement(
         (EngineId.CLAUDELOOP, EngineId.CODEXLOOP, EngineId.CLAUDELOOP)
     )
     assert requirement.effort is Effort.HIGH
@@ -108,4 +104,4 @@ def test_synthesizer_excludes_the_majority_interviewer() -> None:
 
 def test_synthesizer_requires_interview_history() -> None:
     with pytest.raises(ValueError, match="interviewer"):
-        synthesizer_requirement(())
+        Design.synthesizer_requirement(())

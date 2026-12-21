@@ -3,18 +3,16 @@ from dataclasses import replace
 
 import pytest
 
-from vibey.domain.engine.effort import Effort
-from vibey.domain.engine.interfaces import AutoSlicerInterface
-from vibey.domain.engine.plan import DECOMPOSITION_PLANNER, VerificationSpec, WorkItem
-from vibey.domain.engine.slicing import (
-    AUTO_SLICER,
-    DEFAULT_MAX_CHILDREN,
-    LAYERS_OUTER_TO_INNER,
-    AutoSlicer,
-    SliceLayer,
-    SliceNode,
-    SlicePlan,
-)
+from vibey.domain.engine.models.effort import Effort
+from vibey.domain.engine.models.slice_layer import SliceLayer
+from vibey.domain.engine.models.slice_node import SliceNode
+from vibey.domain.engine.models.verification_spec import VerificationSpec
+from vibey.domain.engine.models.work_item import WorkItem
+from vibey.domain.engine.services.auto_slicer import AutoSlicer
+from vibey.domain.engine.services.engine_plan import EnginePlan
+from vibey.domain.engine.services.interfaces.auto_slicer_interface import AutoSlicerInterface
+from vibey.domain.engine.services.slice_plan import SlicePlan
+from vibey.domain.engine.services.slicing import Slicing
 
 
 def _item(item_id: str, *depends_on: str) -> WorkItem:
@@ -38,7 +36,7 @@ def _layers(plan: SlicePlan) -> tuple[SliceLayer, ...]:
 
 
 def test_the_layers_are_the_four_cdd_scopes_outermost_first() -> None:
-    assert LAYERS_OUTER_TO_INNER == (
+    assert Slicing.LAYERS_OUTER_TO_INNER == (
         SliceLayer.PROJECT,
         SliceLayer.PHASE,
         SliceLayer.EPIC,
@@ -47,8 +45,8 @@ def test_the_layers_are_the_four_cdd_scopes_outermost_first() -> None:
 
 
 def test_the_default_slicer_satisfies_its_interface() -> None:
-    assert isinstance(AUTO_SLICER, AutoSlicerInterface)
-    assert AUTO_SLICER.max_children == DEFAULT_MAX_CHILDREN
+    assert isinstance(Slicing.auto_slicer(), AutoSlicerInterface)
+    assert Slicing.auto_slicer().max_children == Slicing.DEFAULT_MAX_CHILDREN
 
 
 @pytest.mark.parametrize("bad", [-1, 0, 1])
@@ -58,7 +56,7 @@ def test_a_slicer_that_could_never_group_is_refused(bad: int) -> None:
 
 
 def test_an_empty_plan_has_no_slices_and_no_violations() -> None:
-    plan = AUTO_SLICER.slice(())
+    plan = Slicing.auto_slicer().slice(())
     assert plan.nodes == ()
     assert plan.layers_used() == ()
     assert plan.violations(()) == ()
@@ -92,14 +90,14 @@ def test_a_plan_over_the_cap_squared_gains_phases() -> None:
 
 def test_a_plan_over_the_cap_cubed_gains_a_project_layer() -> None:
     plan = AutoSlicer(max_children=8).slice(_items(600))
-    assert _layers(plan) == LAYERS_OUTER_TO_INNER
+    assert _layers(plan) == Slicing.LAYERS_OUTER_TO_INNER
     assert plan.path_of("i0001")[0] == "project-1"
     assert plan.violations([item.item_id for item in _items(600)]) == ()
 
 
 def test_depth_stops_at_four_layers_however_large_the_plan() -> None:
     plan = AutoSlicer(max_children=2).slice(_items(40))
-    assert _layers(plan) == LAYERS_OUTER_TO_INNER
+    assert _layers(plan) == Slicing.LAYERS_OUTER_TO_INNER
     projects = [node for node in plan.nodes if node.layer is SliceLayer.PROJECT]
     assert len(projects) > 2
     assert plan.violations([item.item_id for item in _items(40)]) == ()
@@ -186,14 +184,14 @@ def test_path_of_an_unknown_item_is_empty() -> None:
 
 def test_sequencing_a_plan_without_groups_changes_nothing() -> None:
     items = (_item("a"), _item("b", "a"))
-    plan = AUTO_SLICER.slice(items)
-    assert AUTO_SLICER.sequence(items, plan) == items
+    plan = Slicing.auto_slicer().slice(items)
+    assert Slicing.auto_slicer().sequence(items, plan) == items
 
 
 def test_each_group_waits_for_the_terminal_stories_of_the_group_before_it() -> None:
     items = _items(9)
     plan = AutoSlicer(max_children=8).slice(items)
-    sequenced = {item.item_id: item for item in AUTO_SLICER.sequence(items, plan)}
+    sequenced = {item.item_id: item for item in Slicing.auto_slicer().sequence(items, plan)}
     first_epic = [f"i000{n}" for n in range(1, 6)]
     for item_id in first_epic:
         assert sequenced[item_id].depends_on == ()
@@ -206,7 +204,7 @@ def test_only_a_groups_entry_stories_take_the_barrier() -> None:
     items = (*_items(5), _item("i0006"), _item("i0007", "i0006"))
     plan = AutoSlicer(max_children=4).slice(items)
     assert [len(n.item_ids) for n in plan.nodes if n.layer is SliceLayer.EPIC] == [4, 3]
-    sequenced = {item.item_id: item for item in AUTO_SLICER.sequence(items, plan)}
+    sequenced = {item.item_id: item for item in Slicing.auto_slicer().sequence(items, plan)}
     # The epics are i0001..i0004 and i0005..i0007; i0006 is not an entry (it is beside i0005).
     assert sequenced["i0007"].depends_on == ("i0006",)
 
@@ -214,7 +212,7 @@ def test_only_a_groups_entry_stories_take_the_barrier() -> None:
 def test_a_barrier_does_not_repeat_a_dependency_the_story_already_has() -> None:
     items = (*_items(4), _item("i0005", "i0004"))
     plan = AutoSlicer(max_children=4).slice(items)
-    sequenced = {item.item_id: item for item in AUTO_SLICER.sequence(items, plan)}
+    sequenced = {item.item_id: item for item in Slicing.auto_slicer().sequence(items, plan)}
     assert sequenced["i0005"].depends_on.count("i0004") == 1
 
 
@@ -226,13 +224,14 @@ def test_a_deeply_sliced_plan_stays_sound_and_runs_group_by_group() -> None:
 
     ids = [i.item_id for i in sequenced]
     assert (
-        DECOMPOSITION_PLANNER.violations(
+        EnginePlan.decomposition_planner().violations(
             sequenced, criteria_ids=(), walking_skeleton_item_id=ids[0]
         )
         == ()
     )
     order = {
-        i.item_id: n for n, i in enumerate(DECOMPOSITION_PLANNER.in_dependency_order(sequenced))
+        i.item_id: n
+        for n, i in enumerate(EnginePlan.decomposition_planner().in_dependency_order(sequenced))
     }
     by_parent: dict[str | None, list[SliceNode]] = {}
     for node in plan.nodes:
@@ -279,9 +278,9 @@ def test_named_epics_still_gain_phases_when_there_are_many() -> None:
     items = _named(30, {n: f"E{n}" for n in range(1, 31)})
     plan = AutoSlicer(max_children=8).slice(items)
     assert _layers(plan) == (SliceLayer.PHASE, SliceLayer.EPIC, SliceLayer.STORY)
-    sequenced = AUTO_SLICER.sequence(items, plan)
+    sequenced = Slicing.auto_slicer().sequence(items, plan)
     assert (
-        DECOMPOSITION_PLANNER.violations(
+        EnginePlan.decomposition_planner().violations(
             sequenced, criteria_ids=(), walking_skeleton_item_id="i0001"
         )
         == ()

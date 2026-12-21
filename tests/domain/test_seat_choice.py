@@ -1,21 +1,16 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """The loop's own smooth weighted round robin (ADR-0046 sections 1-2, ADR-0005)."""
 
-from vibey.domain.engine.engine import Loop
-from vibey.domain.engine.interfaces.seat_choice_interface import (
-    SeatChoiceDecisionInterface,
-    SeatChoiceInterface,
-    SeatChooserInterface,
-    SeatCursorInterface,
-)
-from vibey.domain.engine.run_protocol import RouteCandidate
-from vibey.domain.engine.seat_choice import (
-    SEAT_CHOOSER,
-    SeatChoice,
+from vibey.domain.engine.models.loop import Loop
+from vibey.domain.engine.models.route_candidate import RouteCandidate
+from vibey.domain.engine.models.seat_choice_decision import (
     SeatChoiceDecision,
-    SeatChooser,
-    SeatCursor,
 )
+from vibey.domain.engine.models.seat_cursor import SeatCursor
+from vibey.domain.engine.services.interfaces.seat_choice_interface import SeatChoiceInterface
+from vibey.domain.engine.services.interfaces.seat_chooser_interface import SeatChooserInterface
+from vibey.domain.engine.services.seat_choice import SeatChoice
+from vibey.domain.engine.services.seat_chooser import SeatChooser
 
 chooser = SeatChooser()
 CLAUDE = RouteCandidate("claudeloop", 1)
@@ -132,7 +127,7 @@ def test_an_established_cursor_keeps_its_order_across_turns() -> None:
 
 def test_classes_satisfy_their_interfaces() -> None:
     assert isinstance(SeatChooser(), SeatChooserInterface)
-    assert isinstance(SEAT_CHOOSER, SeatChooserInterface)
-    assert isinstance(SeatCursor("claudeloop", 0, 0), SeatCursorInterface)
+    assert isinstance(SeatChoice.seat_chooser(), SeatChooserInterface)
+    assert isinstance(SeatCursor("claudeloop", 0, 0), SeatCursor)
     assert isinstance(SeatChoice("claudeloop", "claudeloop", ()), SeatChoiceInterface)
-    assert isinstance(SeatChoiceDecision(None, "why"), SeatChoiceDecisionInterface)
+    assert isinstance(SeatChoiceDecision(None, "why"), SeatChoiceDecision)

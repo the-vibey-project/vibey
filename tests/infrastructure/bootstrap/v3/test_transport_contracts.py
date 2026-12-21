@@ -11,15 +11,16 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from tests.infrastructure.bootstrap.v3.conftest import PostRecorder, log_record, patch_session_post
-from vibey.infrastructure.bootstrap.counters import counter_snapshot
-from vibey.infrastructure.bootstrap.transports._base import ShipResult, _BufferedShipper
-from vibey.infrastructure.bootstrap.transports.adx import AdxHandler
-from vibey.infrastructure.bootstrap.transports.blob import BlobHandler
-from vibey.infrastructure.bootstrap.transports.event_hubs import EventHubsHandler
-from vibey.infrastructure.bootstrap.transports.nosql import NoSqlHandler
-from vibey.infrastructure.bootstrap.transports.panther import PantherHandler
-from vibey.infrastructure.bootstrap.transports.sql import SqlHandler
-from vibey.infrastructure.bootstrap.transports.sumologic import SumoLogicHandler
+from vibey.infrastructure.bootstrap.controllers.adx_handler import AdxHandler
+from vibey.infrastructure.bootstrap.controllers.blob_handler import BlobHandler
+from vibey.infrastructure.bootstrap.controllers.event_hubs_handler import EventHubsHandler
+from vibey.infrastructure.bootstrap.controllers.no_sql_handler import NoSqlHandler
+from vibey.infrastructure.bootstrap.controllers.panther_handler import PantherHandler
+from vibey.infrastructure.bootstrap.controllers.sql_handler import SqlHandler
+from vibey.infrastructure.bootstrap.controllers.sumo_logic_handler import SumoLogicHandler
+from vibey.infrastructure.bootstrap.models.ship_result import ShipResult
+from vibey.infrastructure.bootstrap.services._buffered_shipper import _BufferedShipper
+from vibey.infrastructure.bootstrap.services.counters import Counters
 
 # ---------------------------------------------------------------------------
 # HTTP-based handlers (Sumo + Panther)
@@ -59,20 +60,20 @@ def test_http_emit_buffers_without_post(http_handler) -> None:
 def test_http_flush_never_raises_on_network_error(http_handler) -> None:
     h, rec, prefix = http_handler
     rec.raise_exc = ConnectionError("down")
-    before = counter_snapshot().get(f"{prefix}.transport.error", 0)
+    before = Counters.counter_snapshot().get(f"{prefix}.transport.error", 0)
     h.emit(log_record())
     h.flush()
-    assert counter_snapshot().get(f"{prefix}.transport.error", 0) >= before + 1
+    assert Counters.counter_snapshot().get(f"{prefix}.transport.error", 0) >= before + 1
 
 
 def test_http_429_bumps_throttled(http_handler) -> None:
     h, rec, prefix = http_handler
     rec.status_code = 429
-    before_thr = counter_snapshot().get(f"{prefix}.transport.throttled", 0)
+    before_thr = Counters.counter_snapshot().get(f"{prefix}.transport.throttled", 0)
     h.emit(log_record())
     h.flush()
     if prefix == "panther":
-        assert counter_snapshot().get(f"{prefix}.transport.throttled", 0) == before_thr + 1
+        assert Counters.counter_snapshot().get(f"{prefix}.transport.throttled", 0) == before_thr + 1
 
 
 def test_http_close_idempotent(http_handler) -> None:
@@ -106,7 +107,7 @@ def test_http_overflow_drops(http_handler) -> None:
         for _ in range(5):
             h.emit(log_record())
         h.close()
-        assert counter_snapshot().get(f"{prefix}.transport.dropped", 0) >= 1
+        assert Counters.counter_snapshot().get(f"{prefix}.transport.dropped", 0) >= 1
     finally:
         if h._closed is False:  # type: ignore[attr-defined]
             h.close()
@@ -114,9 +115,9 @@ def test_http_overflow_drops(http_handler) -> None:
 
 def test_panther_injects_correlation_id(monkeypatch) -> None:
     monkeypatch.setenv("CORRELATION_ID", "corr-123")
-    from vibey.infrastructure.bootstrap.logging.correlation import set_correlation_id
+    from vibey.infrastructure.bootstrap.services.correlation_filter import CorrelationFilter
 
-    set_correlation_id("corr-123")
+    CorrelationFilter.set_correlation_id("corr-123")
     h = PantherHandler(
         api_host="https://p.test",
         log_source_id="1",
@@ -185,13 +186,13 @@ def test_blob_ship_failure_bumps_error() -> None:
     blob.append_block.side_effect = RuntimeError("storage down")
     container.get_blob_client.return_value = blob
     h = BlobHandler(container_client=container, flush_interval=3600.0)
-    before = counter_snapshot().get("blob.transport.error", 0)
+    before = Counters.counter_snapshot().get("blob.transport.error", 0)
     try:
         h.emit(log_record())
         h.flush()
     finally:
         h.close()
-    assert counter_snapshot().get("blob.transport.error", 0) >= before + 1
+    assert Counters.counter_snapshot().get("blob.transport.error", 0) >= before + 1
 
 
 # ---------------------------------------------------------------------------
@@ -208,7 +209,7 @@ def sql_handler():
 
 
 def test_sql_ship_failure_bumps_error(sql_handler) -> None:
-    before = counter_snapshot().get("sql.transport.error", 0)
+    before = Counters.counter_snapshot().get("sql.transport.error", 0)
     with patch.object(
         sql_handler,
         "_ship",
@@ -218,7 +219,7 @@ def test_sql_ship_failure_bumps_error(sql_handler) -> None:
     ):
         sql_handler.emit(log_record())
         sql_handler.flush()
-    assert counter_snapshot().get("sql.transport.error", 0) >= before + 1
+    assert Counters.counter_snapshot().get("sql.transport.error", 0) >= before + 1
 
 
 def test_sql_ensure_table(sql_handler) -> None:
@@ -236,7 +237,7 @@ def nosql_handler():
     collection = MagicMock()
     client = MagicMock()
     with patch(
-        "vibey.infrastructure.bootstrap.transports.nosql._connect",
+        "vibey.infrastructure.bootstrap.controllers.no_sql_handler.NoSqlHandler._connect",
         return_value=(client, collection),
     ):
         h = NoSqlHandler(
@@ -261,10 +262,10 @@ def test_nosql_insert_many_on_flush(nosql_handler) -> None:
 def test_nosql_ship_failure_bumps_error(nosql_handler) -> None:
     h, collection, _ = nosql_handler
     collection.insert_many.side_effect = RuntimeError("mongo down")
-    before = counter_snapshot().get("nosql.transport.error", 0)
+    before = Counters.counter_snapshot().get("nosql.transport.error", 0)
     h.emit(log_record())
     h.flush()
-    assert counter_snapshot().get("nosql.transport.error", 0) >= before + 1
+    assert Counters.counter_snapshot().get("nosql.transport.error", 0) >= before + 1
 
 
 # ---------------------------------------------------------------------------
@@ -346,10 +347,10 @@ def test_buffered_shipper_ship_exception_bumps_error() -> None:
             raise RuntimeError("boom")
 
     h = _Boom(counter_prefix="boomship", flush_interval=3600.0)
-    before = counter_snapshot().get("boomship.transport.error", 0)
+    before = Counters.counter_snapshot().get("boomship.transport.error", 0)
     try:
         h.emit(log_record())
         h.flush()
     finally:
         h.close()
-    assert counter_snapshot().get("boomship.transport.error", 0) >= before + 1
+    assert Counters.counter_snapshot().get("boomship.transport.error", 0) >= before + 1

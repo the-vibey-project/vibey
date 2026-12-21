@@ -12,7 +12,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from tests.application.skills.test_context_engine import _skill
-from vibey.cli.skills.cli import main
+from vibey.cli.skills.services.cli_support import CliSupport
 
 
 class ContextCliTests(unittest.TestCase):
@@ -39,12 +39,13 @@ class ContextCliTests(unittest.TestCase):
         stdout, stderr = io.StringIO(), io.StringIO()
         with (
             patch(
-                "vibey.application.skills.context_engine.plugins_root", return_value=self.plugins
+                "vibey.bootstrap.skills.services.skill.Skill.plugins_root",
+                return_value=self.plugins,
             ),
             contextlib.redirect_stdout(stdout),
             contextlib.redirect_stderr(stderr),
         ):
-            code = main(args)
+            code = CliSupport.main(args)
         return code, stdout.getvalue(), stderr.getvalue()
 
     def test_json_cli_and_packet_process_contract(self) -> None:

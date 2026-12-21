@@ -5,6 +5,8 @@ Secrets Repository implementation for Azure Key Vault integration.
 Provides access to secrets from Azure Key Vault with fallback to environment variables.
 """
 
+from __future__ import annotations
+
 import logging
 import os
 from typing import Any
@@ -12,8 +14,6 @@ from typing import Any
 from vibey.infrastructure.bootstrap.repositories.interfaces.secrets_repository_interface import (
     SecretsRepositoryInterface,
 )
-
-logger = logging.getLogger(__name__)
 
 
 class SecretsRepository(SecretsRepositoryInterface):
@@ -39,6 +39,8 @@ class SecretsRepository(SecretsRepositoryInterface):
         db_password = secrets_repo.get_secret("DATABASE_PASSWORD")
     """
 
+    logger = logging.getLogger(__name__)
+
     def __init__(self, vault_url: str | None = None) -> None:
         """
         Initialize the secrets repository.
@@ -62,24 +64,24 @@ class SecretsRepository(SecretsRepositoryInterface):
                     vault_url=self.vault_url, credential=DefaultAzureCredential()
                 )
                 self._key_vault_available = True
-                logger.info(
+                SecretsRepository.logger.info(
                     "Azure Key Vault client initialized successfully",
                     extra={"vault_url": self.vault_url, "operation": "secrets_init"},
                 )
             except ImportError:
-                logger.warning(
+                SecretsRepository.logger.warning(
                     "Azure Key Vault SDK not available, using environment variables only",
                     extra={"operation": "secrets_init"},
                 )
                 self._secret_client = None
             except Exception as e:
-                logger.warning(
+                SecretsRepository.logger.warning(
                     f"Failed to initialize Key Vault client: {e}, using environment variables",
                     extra={"error": str(e), "operation": "secrets_init"},
                 )
                 self._secret_client = None
         else:
-            logger.info(
+            SecretsRepository.logger.info(
                 "No Key Vault URL provided, using environment variables only",
                 extra={"operation": "secrets_init"},
             )
@@ -102,7 +104,7 @@ class SecretsRepository(SecretsRepositoryInterface):
         """
         # Check cache first
         if secret_name in self._cache:
-            logger.debug(f"Secret '{secret_name}' found in cache")
+            SecretsRepository.logger.debug(f"Secret '{secret_name}' found in cache")
             return self._cache[secret_name]
 
         # Try Key Vault if available
@@ -111,13 +113,13 @@ class SecretsRepository(SecretsRepositoryInterface):
                 secret = self._secret_client.get_secret(secret_name)
                 secret_value: str = secret.value
                 self._cache[secret_name] = secret_value
-                logger.info(
+                SecretsRepository.logger.info(
                     f"Secret '{secret_name}' retrieved from Key Vault",
                     extra={"secret_name": secret_name, "operation": "get_secret"},
                 )
                 return secret_value
             except Exception as e:
-                logger.warning(
+                SecretsRepository.logger.warning(
                     f"Failed to retrieve secret '{secret_name}' from Key Vault: {e}",
                     extra={"secret_name": secret_name, "error": str(e), "operation": "get_secret"},
                 )
@@ -127,13 +129,13 @@ class SecretsRepository(SecretsRepositoryInterface):
         env_value = os.getenv(secret_name) or os.getenv(secret_name.replace("-", "_"))
         if env_value:
             self._cache[secret_name] = env_value
-            logger.debug(
+            SecretsRepository.logger.debug(
                 f"Secret '{secret_name}' retrieved from environment variables",
                 extra={"secret_name": secret_name, "operation": "get_secret"},
             )
             return env_value
 
-        logger.warning(
+        SecretsRepository.logger.warning(
             f"Secret '{secret_name}' not found in Key Vault or environment",
             extra={"secret_name": secret_name, "operation": "get_secret"},
         )
@@ -151,7 +153,7 @@ class SecretsRepository(SecretsRepositoryInterface):
             bool: True if successful, False otherwise
         """
         if not self._secret_client:
-            logger.warning(
+            SecretsRepository.logger.warning(
                 "Cannot set secret without Key Vault client",
                 extra={"secret_name": secret_name, "operation": "set_secret"},
             )
@@ -160,13 +162,13 @@ class SecretsRepository(SecretsRepositoryInterface):
         try:
             self._secret_client.set_secret(secret_name, secret_value)
             self._cache[secret_name] = secret_value  # Update cache
-            logger.info(
+            SecretsRepository.logger.info(
                 f"Secret '{secret_name}' stored in Key Vault",
                 extra={"secret_name": secret_name, "operation": "set_secret"},
             )
             return True
         except Exception as e:
-            logger.error(
+            SecretsRepository.logger.error(
                 f"Failed to set secret '{secret_name}': {e}",
                 extra={"secret_name": secret_name, "error": str(e), "operation": "set_secret"},
             )
@@ -183,7 +185,7 @@ class SecretsRepository(SecretsRepositoryInterface):
             bool: True if successful, False otherwise
         """
         if not self._secret_client:
-            logger.warning(
+            SecretsRepository.logger.warning(
                 "Cannot delete secret without Key Vault client",
                 extra={"secret_name": secret_name, "operation": "delete_secret"},
             )
@@ -192,13 +194,13 @@ class SecretsRepository(SecretsRepositoryInterface):
         try:
             self._secret_client.begin_delete_secret(secret_name).wait()
             self._cache.pop(secret_name, None)  # Remove from cache
-            logger.info(
+            SecretsRepository.logger.info(
                 f"Secret '{secret_name}' deleted from Key Vault",
                 extra={"secret_name": secret_name, "operation": "delete_secret"},
             )
             return True
         except Exception as e:
-            logger.error(
+            SecretsRepository.logger.error(
                 f"Failed to delete secret '{secret_name}': {e}",
                 extra={"secret_name": secret_name, "error": str(e), "operation": "delete_secret"},
             )
@@ -219,12 +221,12 @@ class SecretsRepository(SecretsRepositoryInterface):
                 for prop in properties:
                     if prop.name is not None:
                         secrets_metadata[prop.name] = f"Key Vault (enabled: {prop.enabled})"
-                logger.info(
+                SecretsRepository.logger.info(
                     f"Listed {len(secrets_metadata)} secrets from Key Vault",
                     extra={"count": len(secrets_metadata), "operation": "list_secrets"},
                 )
             except Exception as e:
-                logger.error(
+                SecretsRepository.logger.error(
                     f"Failed to list secrets from Key Vault: {e}",
                     extra={"error": str(e), "operation": "list_secrets"},
                 )
@@ -243,4 +245,4 @@ class SecretsRepository(SecretsRepositoryInterface):
     def clear_cache(self) -> None:
         """Clear the secrets cache."""
         self._cache.clear()
-        logger.debug("Secrets cache cleared", extra={"operation": "clear_cache"})
+        SecretsRepository.logger.debug("Secrets cache cleared", extra={"operation": "clear_cache"})

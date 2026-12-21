@@ -22,20 +22,16 @@ import os
 os.environ.setdefault("USE_MOCK_BOOTSTRAP", "true")
 os.environ.setdefault("AZURE_BOOTSTRAP_ALLOW_RESET", "1")
 
-from vibey.infrastructure.bootstrap.alerts import (
-    drain_pending_alerts,
-    register_dispatcher,
-    reset_state,
-)
-from vibey.infrastructure.bootstrap.counters import _reset_counters
-from vibey.infrastructure.bootstrap.fastapi_middleware import install_middleware
-from vibey.infrastructure.bootstrap.logging import configure_logging
+from vibey.infrastructure.bootstrap.services._strict_logger import _StrictLogger
+from vibey.infrastructure.bootstrap.services.counters import Counters
+from vibey.infrastructure.bootstrap.services.dispatcher import Dispatcher
+from vibey.infrastructure.bootstrap.services.fastapi_middleware import FastapiMiddleware
 
 
 def main() -> None:
-    configure_logging()
-    _reset_counters()
-    reset_state()
+    _StrictLogger.configure_logging()
+    Counters._reset_counters()
+    Dispatcher.reset_state()
 
     try:
         from fastapi import FastAPI, HTTPException
@@ -44,10 +40,10 @@ def main() -> None:
         print("fastapi not installed — run `pip install 'vibey[bootstrap-all]'`")
         return
 
-    register_dispatcher(lambda *a: None, recipients=["ops@example.com"])
+    Dispatcher.register_dispatcher(lambda *a: None, recipients=["ops@example.com"])
 
     app = FastAPI()
-    install_middleware(app, alert_subject_prefix="[demo] ")
+    FastapiMiddleware.install_middleware(app, alert_subject_prefix="[demo] ")
 
     @app.get("/health/live")
     def live() -> dict:
@@ -83,7 +79,7 @@ def main() -> None:
     r = client.get("/api/crash")
     print(f"crash /api/crash        → {r.status_code}")
 
-    pending = drain_pending_alerts()
+    pending = Dispatcher.drain_pending_alerts()
 
     # ── Verified summary ──────────────────────────────────────────────
     print()

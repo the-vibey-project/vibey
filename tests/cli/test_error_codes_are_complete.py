@@ -16,10 +16,10 @@ import pkgutil
 import re
 
 import vibey
-from vibey.cli.engine.error_catalog import ErrorCatalog
-from vibey.cli.engine.errors import _NEXT_STEP
-from vibey.cli.engine.main import app
-from vibey.domain.engine.errors import VibeyError
+from vibey.cli.engine.controllers.main import Main
+from vibey.cli.engine.services.error_catalog import ErrorCatalog
+from vibey.cli.engine.services.errors import Errors
+from vibey.domain.engine.models.vibey_error import VibeyError
 
 
 def _import_everything() -> None:
@@ -73,15 +73,15 @@ def test_codes_are_assigned_in_order_without_gaps_or_reuse() -> None:
 
 def test_every_hint_is_contained_in_its_entry_fix() -> None:
     catalog = ErrorCatalog.shipped()
-    for error, hint in _NEXT_STEP.items():
+    for error, hint in Errors._NEXT_STEP.items():
         entry = catalog.entry_for(error)
         assert entry is not None, error.__name__
         assert " ".join(hint.split()) in " ".join(entry.fix.split()), error.__name__
 
 
 def test_no_fix_names_a_command_that_does_not_exist() -> None:
-    registered = {command.name for command in app.registered_commands}
-    registered |= {group.name for group in app.registered_groups}
+    registered = {command.name for command in Main.app.registered_commands}
+    registered |= {group.name for group in Main.app.registered_groups}
     for entry in ErrorCatalog.shipped().entries():
         for name in re.findall(r"`vibey ([a-z-]+)", entry.fix):
             assert name in registered, f"{entry.code} names `vibey {name}`"

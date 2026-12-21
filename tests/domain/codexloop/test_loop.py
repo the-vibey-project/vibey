@@ -10,37 +10,41 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from vibey.domain.codexloop.budget import Budget, BudgetLedger
-from vibey.domain.codexloop.capacity import (
-    AuthFailed,
-    Available,
-    CapacityState,
-    QuotaExhausted,
-    ThrottleExhausted,
-    TransientBackendError,
-    WindowExhausted,
-)
-from vibey.domain.codexloop.completion import Blocked, Continue, Done
-from vibey.domain.codexloop.control import Prompt, PromptTiming, Snapshot, Stop
-from vibey.domain.codexloop.forecast import CapacityForecast, Headroom, WindDown
-from vibey.domain.codexloop.loop import (
-    BackoffUntil,
-    Decision,
-    Drain,
-    Finish,
-    LoopOutcome,
-    Probe,
-    RunLoopStateMachine,
-    RunState,
-    SendTurn,
-    WaitUntil,
-    WindDownAndFinish,
-)
+from vibey.domain.codexloop.models.auth_failed import AuthFailed
+from vibey.domain.codexloop.models.available import Available
+from vibey.domain.codexloop.models.backoff_until import BackoffUntil
+from vibey.domain.codexloop.models.blocked import Blocked
+from vibey.domain.codexloop.models.budget import Budget
+from vibey.domain.codexloop.models.capacity_forecast import CapacityForecast
+from vibey.domain.codexloop.models.continue_model import ContinueModel
+from vibey.domain.codexloop.models.done import Done
+from vibey.domain.codexloop.models.drain import Drain
+from vibey.domain.codexloop.models.finish import Finish
+from vibey.domain.codexloop.models.loop_outcome import LoopOutcome
+from vibey.domain.codexloop.models.probe import Probe
+from vibey.domain.codexloop.models.prompt import Prompt
+from vibey.domain.codexloop.models.prompt_timing import PromptTiming
+from vibey.domain.codexloop.models.quota_exhausted import QuotaExhausted
+from vibey.domain.codexloop.models.run_state import RunState
+from vibey.domain.codexloop.models.send_turn import SendTurn
+from vibey.domain.codexloop.models.snapshot import Snapshot
+from vibey.domain.codexloop.models.stop import Stop
+from vibey.domain.codexloop.models.throttle_exhausted import ThrottleExhausted
+from vibey.domain.codexloop.models.transient_backend_error import TransientBackendError
+from vibey.domain.codexloop.models.wait_until import WaitUntil
+from vibey.domain.codexloop.models.wind_down import WindDown
+from vibey.domain.codexloop.models.wind_down_and_finish import WindDownAndFinish
+from vibey.domain.codexloop.models.window_exhausted import WindowExhausted
+from vibey.domain.codexloop.services.budget_ledger import BudgetLedger
+from vibey.domain.codexloop.services.codexloop_capacity import CodexloopCapacity
+from vibey.domain.codexloop.services.codexloop_loop import CodexloopLoop
+from vibey.domain.codexloop.services.headroom import Headroom
+from vibey.domain.codexloop.services.run_loop_state_machine import RunLoopStateMachine
 
 NOW = datetime(2026, 8, 13, 12, 0, tzinfo=UTC)
 MACHINE = RunLoopStateMachine()
 BLOCKED = Blocked(reason="needs human")
-CONTINUE = Continue(remaining=["wire the runner"])
+CONTINUE = ContinueModel(remaining=["wire the runner"])
 
 AVAILABLE = LoopOutcome(capacity=Available())
 AUTH = LoopOutcome(capacity=AuthFailed(reason="invalid_api_key"))
@@ -49,7 +53,7 @@ WINDOW = LoopOutcome(capacity=WindowExhausted())
 QUOTA = LoopOutcome(capacity=QuotaExhausted(reason="insufficient_quota"))
 TRANSIENT = LoopOutcome(capacity=TransientBackendError())
 
-CAPACITY_SAMPLES: tuple[CapacityState, ...] = (
+CAPACITY_SAMPLES: tuple[CodexloopCapacity.CapacityState, ...] = (
     Available(),
     ThrottleExhausted(),
     WindowExhausted(),
@@ -94,7 +98,7 @@ def _advance(
     *,
     ledger: BudgetLedger | None = None,
     controls: tuple[object, ...] = (),
-) -> tuple[RunState, Decision]:
+) -> tuple[RunState, CodexloopLoop.Decision]:
     return MACHINE.advance(
         state,
         outcome,
@@ -104,17 +108,17 @@ def _advance(
     )
 
 
-def _done(capacity: CapacityState) -> LoopOutcome:
+def _done(capacity: CodexloopCapacity.CapacityState) -> LoopOutcome:
     return LoopOutcome(capacity=capacity, completion=Done())
 
 
-def _continue(capacity: CapacityState) -> LoopOutcome:
+def _continue(capacity: CodexloopCapacity.CapacityState) -> LoopOutcome:
     return LoopOutcome(capacity=capacity, completion=CONTINUE)
 
 
 # --- Transition table (architecture §4 arrows) -----------------------------
 
-TRANSITION_CASES: list[tuple[str, RunState, LoopOutcome, RunState, Decision]] = [
+TRANSITION_CASES: list[tuple[str, RunState, LoopOutcome, RunState, CodexloopLoop.Decision]] = [
     (
         "preflight_available",
         RunState.Preflight,
@@ -421,7 +425,7 @@ def test_transition_table(
     state: RunState,
     outcome: LoopOutcome,
     expected_state: RunState,
-    expected_decision: Decision,
+    expected_decision: CodexloopLoop.Decision,
 ) -> None:
     next_state, decision = _advance(state, outcome)
     assert next_state is expected_state
@@ -439,22 +443,22 @@ _STATE_CAPACITY_PAIRS = tuple(product(list(RunState), CAPACITY_SAMPLES))
     ids=[f"{state.name}-{type(capacity).__name__}" for state, capacity in _STATE_CAPACITY_PAIRS],
 )
 def test_every_state_capacity_pair_produces_a_decision(
-    state: RunState, capacity: CapacityState
+    state: RunState, capacity: CodexloopCapacity.CapacityState
 ) -> None:
     next_state, decision = _advance(state, LoopOutcome(capacity=capacity))
     assert isinstance(next_state, RunState)
-    assert isinstance(decision, Decision)
+    assert isinstance(decision, CodexloopLoop.Decision)
 
 
 @given(pair=st.sampled_from(_STATE_CAPACITY_PAIRS))
 @settings(max_examples=len(_STATE_CAPACITY_PAIRS) * 2)
 def test_hypothesis_enumerates_state_capacity_product_without_raising(
-    pair: tuple[RunState, CapacityState],
+    pair: tuple[RunState, CodexloopCapacity.CapacityState],
 ) -> None:
     state, capacity = pair
     next_state, decision = _advance(state, LoopOutcome(capacity=capacity))
     assert isinstance(next_state, RunState)
-    assert isinstance(decision, Decision)
+    assert isinstance(decision, CodexloopLoop.Decision)
 
 
 # --- Terminals: auth, max-wait, stop, budget --------------------------------
@@ -626,7 +630,7 @@ def test_run_state_members_match_the_closed_set() -> None:
 
 
 def test_decision_is_the_closed_union() -> None:
-    assert Decision == (
+    assert CodexloopLoop.Decision == (
         SendTurn | Probe | WaitUntil | BackoffUntil | Finish | Drain | WindDownAndFinish
     )
 
@@ -671,7 +675,9 @@ def test_a_wind_down_yields_the_handoff_decision_after_a_continue() -> None:
     )
     state, decision = machine.advance(
         RunState.Running,
-        LoopOutcome(capacity=Available(), completion=Continue(remaining=()), wind_down=wind_down),
+        LoopOutcome(
+            capacity=Available(), completion=ContinueModel(remaining=()), wind_down=wind_down
+        ),
         NOW,
         BudgetLedger(Budget(None, None, None)),
         [],

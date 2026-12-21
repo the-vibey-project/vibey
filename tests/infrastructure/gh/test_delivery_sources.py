@@ -7,9 +7,12 @@ from pathlib import Path
 
 import pytest
 
-from vibey.infrastructure.gh.delivery_sources import DeliverySourceReader, DeliverySourceSnapshot
-from vibey.infrastructure.gh.interfaces.delivery_estimate_interface import (
+from vibey.infrastructure.gh.services.delivery_source_reader import DeliverySourceReader
+from vibey.infrastructure.gh.services.delivery_source_snapshot import DeliverySourceSnapshot
+from vibey.infrastructure.gh.services.interfaces.delivery_source_reader_interface import (
     DeliverySourceReaderInterface,
+)
+from vibey.infrastructure.gh.services.interfaces.delivery_source_snapshot_interface import (
     DeliverySourceSnapshotInterface,
 )
 

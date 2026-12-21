@@ -3,8 +3,10 @@ import urllib.error
 
 import pytest
 
-from vibey.application.qwenloop.interfaces import OllamaProbeInterface
-from vibey.infrastructure.qwenloop.ollama_probe import DEFAULT_OLLAMA_VERSION_URL, OllamaProbe
+from vibey.application.qwenloop.services.interfaces.ollama_probe_interface import (
+    OllamaProbeInterface,
+)
+from vibey.infrastructure.qwenloop.services.ollama_probe import OllamaProbe
 
 
 class Response:
@@ -29,7 +31,7 @@ def test_the_probe_asks_ollamas_version_endpoint_with_a_short_timeout() -> None:
     assert isinstance(probe, OllamaProbeInterface)
     assert probe.available() is True
     assert asked == [("http://127.0.0.1:11434/api/version", 2.0)]
-    assert DEFAULT_OLLAMA_VERSION_URL == "http://127.0.0.1:11434/api/version"
+    assert OllamaProbe.DEFAULT_OLLAMA_VERSION_URL == "http://127.0.0.1:11434/api/version"
 
 
 @pytest.mark.parametrize(
@@ -76,8 +78,10 @@ def _show_opener(body: bytes, asked: list[tuple[str, bytes]] | None = None):  # 
 
 
 def test_the_model_probe_asks_the_ollama_root_not_its_openai_prefix() -> None:
-    from vibey.application.qwenloop.interfaces import OllamaModelProbeInterface
-    from vibey.infrastructure.qwenloop.ollama_probe import OllamaModelProbe
+    from vibey.application.qwenloop.services.interfaces.ollama_model_probe_interface import (
+        OllamaModelProbeInterface,
+    )
+    from vibey.infrastructure.qwenloop.services.ollama_model_probe import OllamaModelProbe
 
     asked: list[tuple[str, bytes]] = []
     probe = OllamaModelProbe(opener=_show_opener(b'{"capabilities":["completion","tools"]}', asked))
@@ -90,13 +94,13 @@ def test_the_model_probe_asks_the_ollama_root_not_its_openai_prefix() -> None:
     "body", [b'{"license":"x"}', b'{"capabilities":"tools"}', b"[1]", b"not json"]
 )
 def test_a_model_probe_answer_that_is_not_a_capability_list_is_unknown(body: bytes) -> None:
-    from vibey.infrastructure.qwenloop.ollama_probe import OllamaModelProbe
+    from vibey.infrastructure.qwenloop.services.ollama_model_probe import OllamaModelProbe
 
     assert OllamaModelProbe(opener=_show_opener(body)).capabilities("http://x/v1", "m") is None
 
 
 def test_a_server_that_is_not_an_ollama_is_unknown() -> None:
-    from vibey.infrastructure.qwenloop.ollama_probe import OllamaModelProbe
+    from vibey.infrastructure.qwenloop.services.ollama_model_probe import OllamaModelProbe
 
     def refuses(request, *, timeout):  # type: ignore[no-untyped-def]
         raise urllib.error.HTTPError("http://x", 404, "no", {}, None)  # type: ignore[arg-type]

@@ -6,7 +6,7 @@ from __future__ import annotations
 import logging
 from unittest.mock import MagicMock, patch
 
-from vibey.infrastructure.bootstrap.transports.sql import SqlHandler, make_sql_handler
+from vibey.infrastructure.bootstrap.controllers.sql_handler import SqlHandler
 
 
 def _record(msg: str = "hi") -> logging.LogRecord:
@@ -21,7 +21,7 @@ def test_flush_inserts_rows() -> None:
     insert_stmt = MagicMock()
 
     with patch(
-        "vibey.infrastructure.bootstrap.transports.sql._build_engine",
+        "vibey.infrastructure.bootstrap.controllers.sql_handler.SqlHandler._build_engine",
         return_value=(engine, insert_stmt, "DDL"),
     ):
         h = SqlHandler(dsn="sqlite:///:memory:", flush_interval=3600.0, batch_size=1000)
@@ -34,4 +34,4 @@ def test_flush_inserts_rows() -> None:
 
 
 def test_make_factory_returns_none_without_dsn() -> None:
-    assert make_sql_handler() is None
+    assert SqlHandler.make_sql_handler() is None

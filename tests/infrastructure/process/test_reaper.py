@@ -24,8 +24,10 @@ from tests.infrastructure.process.escapes import (
     read_pids,
     release,
 )
-from vibey.infrastructure.engine.process import DEFAULT_KILL_GRACE_SECONDS, ProcessReaper
-from vibey.infrastructure.engine.process.interfaces import ProcessReaperInterface
+from vibey.infrastructure.engine.services.interfaces.process_reaper_interface import (
+    ProcessReaperInterface,
+)
+from vibey.infrastructure.engine.services.process_reaper import ProcessReaper
 
 
 async def _spawn(*argv: str) -> asyncio.subprocess.Process:
@@ -148,6 +150,6 @@ def test_the_reaper_satisfies_its_interface_and_defaults_to_five_seconds() -> No
     reaper = ProcessReaper()
 
     assert isinstance(reaper, ProcessReaperInterface)
-    assert DEFAULT_KILL_GRACE_SECONDS == 5.0
+    assert ProcessReaper.DEFAULT_KILL_GRACE_SECONDS == 5.0
     assert reaper.grace_seconds == 5.0
     assert ProcessReaper(grace_seconds=2).grace_seconds == 2.0

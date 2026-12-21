@@ -15,20 +15,17 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from vibey.infrastructure.bootstrap import bootstrap as bootstrap_mod
-from vibey.infrastructure.bootstrap import sb_lock as sb_lock_mod
-from vibey.infrastructure.bootstrap.auth import webhook as webhook_mod
-from vibey.infrastructure.bootstrap.auth.webhook import WebhookDedup, install_graph_webhook_route
-from vibey.infrastructure.bootstrap.bootstrap import ensure_bootstrap, load_local_settings
-from vibey.infrastructure.bootstrap.counters import _reset_counters, counter_snapshot
-from vibey.infrastructure.bootstrap.failclose import ConfigurationError
-from vibey.infrastructure.bootstrap.logging import masking
-from vibey.infrastructure.bootstrap.sb_lock import ManagedLock
+from vibey.infrastructure.bootstrap.models.configuration_error import ConfigurationError
+from vibey.infrastructure.bootstrap.services.bootstrap_bootstrap import BootstrapBootstrap
+from vibey.infrastructure.bootstrap.services.counters import Counters
+from vibey.infrastructure.bootstrap.services.managed_lock import ManagedLock
+from vibey.infrastructure.bootstrap.services.masking import Masking
+from vibey.infrastructure.bootstrap.services.webhook_dedup import WebhookDedup
 
 
 @pytest.fixture(autouse=True)
 def counters():
-    _reset_counters()
+    Counters._reset_counters()
 
 
 # ═══════════════════════════════════════════════════════════ sb_lock
@@ -38,24 +35,24 @@ def test_the_renewer_comes_from_the_service_bus_sdk(monkeypatch):
     import azure.servicebus
 
     monkeypatch.setattr(azure.servicebus, "AutoLockRenewer", MagicMock(return_value="renewer"))
-    assert sb_lock_mod._new_auto_lock_renewer() == "renewer"
+    assert ManagedLock._new_auto_lock_renewer() == "renewer"
 
 
 def test_a_managed_lock_that_cannot_start_lets_processing_continue(monkeypatch, caplog):
     monkeypatch.setattr(
-        sb_lock_mod, "_new_auto_lock_renewer", MagicMock(side_effect=RuntimeError("no AMQP link"))
+        ManagedLock, "_new_auto_lock_renewer", MagicMock(side_effect=RuntimeError("no AMQP link"))
     )
     lock = ManagedLock(MagicMock(), MagicMock())
     with caplog.at_level(logging.WARNING):
         lock.start()
     assert lock._renewer is None
-    assert counter_snapshot()["sb_lock.renewer_construction_failed"] == 1
+    assert Counters.counter_snapshot()["sb_lock.renewer_construction_failed"] == 1
     assert "AutoLockRenewer setup failed" in caplog.text
 
 
 def test_starting_a_managed_lock_twice_registers_once(monkeypatch):
     renewer = MagicMock()
-    monkeypatch.setattr(sb_lock_mod, "_new_auto_lock_renewer", MagicMock(return_value=renewer))
+    monkeypatch.setattr(ManagedLock, "_new_auto_lock_renewer", MagicMock(return_value=renewer))
     lock = ManagedLock(MagicMock(), MagicMock(), max_lock_renewal_seconds=120)
     lock.start()
     lock.start()
@@ -70,23 +67,23 @@ def test_closing_a_managed_lock_that_never_started_is_a_no_op():
 def test_a_renewer_that_will_not_close_is_still_released(monkeypatch, caplog):
     renewer = MagicMock()
     renewer.close.side_effect = RuntimeError("link already detached")
-    monkeypatch.setattr(sb_lock_mod, "_new_auto_lock_renewer", MagicMock(return_value=renewer))
+    monkeypatch.setattr(ManagedLock, "_new_auto_lock_renewer", MagicMock(return_value=renewer))
 
     with caplog.at_level(logging.WARNING), ManagedLock(MagicMock(), MagicMock()) as lock:
         assert lock._renewer is renewer
     assert lock._renewer is None
-    assert counter_snapshot()["sb_lock.close_failed"] == 1
+    assert Counters.counter_snapshot()["sb_lock.close_failed"] == 1
 
 
 # ═══════════════════════════════════════════════════════════ masking
 
 
 def test_something_that_is_not_an_email_is_fully_masked():
-    assert masking.mask_email_address("not-an-address") == "***"
+    assert Masking.mask_email_address("not-an-address") == "***"
 
 
 def test_a_short_local_part_is_masked_entirely():
-    assert masking.mask_email_address("ab@example.com") == "***@example.com"
+    assert Masking.mask_email_address("ab@example.com") == "***@example.com"
 
 
 def test_a_bytes_like_object_that_cannot_be_decoded_is_described_by_length():
@@ -94,7 +91,7 @@ def test_a_bytes_like_object_that_cannot_be_decoded_is_described_by_length():
         def decode(self, *a, **kw):  # noqa: D401 - deliberately wrong signature
             raise TypeError("cannot decode this")
 
-    assert masking.content_preview(Weird(b"1234")) == "<bytes len=4>"
+    assert Masking.content_preview(Weird(b"1234")) == "<bytes len=4>"
 
 
 def test_an_object_that_cannot_be_serialised_falls_back_to_repr():
@@ -102,8 +99,8 @@ def test_an_object_that_cannot_be_serialised_falls_back_to_repr():
         def __repr__(self) -> str:
             return "<NoJson>"
 
-    with patch.object(masking.json, "dumps", side_effect=RuntimeError("no encoder")):
-        assert masking.safe_json_dumps(NoJson()) == "<NoJson>"
+    with patch.object(json, "dumps", side_effect=RuntimeError("no encoder")):
+        assert Masking.safe_json_dumps(NoJson()) == "<NoJson>"
 
 
 def test_an_object_that_cannot_even_be_repr_d_is_labelled():
@@ -111,12 +108,12 @@ def test_an_object_that_cannot_even_be_repr_d_is_labelled():
         def __repr__(self) -> str:
             raise RuntimeError("repr explodes")
 
-    with patch.object(masking.json, "dumps", side_effect=RuntimeError("no encoder")):
-        assert masking.safe_json_dumps(Hostile()) == "<unreprable>"
+    with patch.object(json, "dumps", side_effect=RuntimeError("no encoder")):
+        assert Masking.safe_json_dumps(Hostile()) == "<unreprable>"
 
 
 def test_a_non_string_argument_name_is_never_sensitive():
-    assert masking._looks_sensitive(42) is False  # type: ignore[arg-type]
+    assert Masking._looks_sensitive(42) is False  # type: ignore[arg-type]
 
 
 def test_safe_repr_of_a_hostile_value_is_labelled():
@@ -126,7 +123,7 @@ def test_safe_repr_of_a_hostile_value_is_labelled():
         def __len__(self) -> int:
             raise RuntimeError("len explodes")
 
-    assert masking._safe_repr(HostileDict()) == "<unreprable>"
+    assert Masking._safe_repr(HostileDict()) == "<unreprable>"
 
 
 # ═══════════════════════════════════════════════════════════ webhook
@@ -154,7 +151,9 @@ def client(monkeypatch):
     app = FastAPI()
     handled: list[str] = []
     dedup = WebhookDedup()
-    install_graph_webhook_route(app, "/hook", background_handler=handled.append, dedup=dedup)
+    WebhookDedup.install_graph_webhook_route(
+        app, "/hook", background_handler=handled.append, dedup=dedup
+    )
     return TestClient(app), handled
 
 
@@ -190,53 +189,53 @@ def test_an_unconfigured_endpoint_refuses_every_entry(monkeypatch):
     from fastapi.testclient import TestClient
 
     app = FastAPI()
-    install_graph_webhook_route(app, "/hook", background_handler=lambda mid: None)
+    WebhookDedup.install_graph_webhook_route(app, "/hook", background_handler=lambda mid: None)
     with patch.object(
-        webhook_mod,
+        WebhookDedup,
         "verify_webhook_client_state",
         side_effect=ConfigurationError("GRAPH_WEBHOOK_CLIENT_STATE unset"),
     ):
         response = TestClient(app).post("/hook", json={"value": [{"clientState": "x"}]})
     assert response.status_code == 401
-    assert counter_snapshot()["webhook.client_state_mismatch"] == 1
+    assert Counters.counter_snapshot()["webhook.client_state_mismatch"] == 1
 
 
 # ═══════════════════════════════════════════════════════════ bootstrap
 
 
 def test_a_failed_bootstrap_is_logged_and_re_raised(monkeypatch, caplog):
-    from vibey.infrastructure.bootstrap.services import application_bootstrap
+    from vibey.infrastructure.bootstrap.services.application_bootstrap import ApplicationBootstrap
 
-    monkeypatch.setattr(bootstrap_mod, "_bootstrap_initialized", False)
+    monkeypatch.setattr(BootstrapBootstrap, "_bootstrap_initialized", False)
     monkeypatch.setenv("USE_MOCK_BOOTSTRAP", "0")
     monkeypatch.setattr(
-        application_bootstrap,
+        ApplicationBootstrap,
         "initialize_application",
         MagicMock(side_effect=RuntimeError("App Config unreachable")),
     )
     with caplog.at_level(logging.ERROR), pytest.raises(RuntimeError):
-        ensure_bootstrap()
+        BootstrapBootstrap.ensure_bootstrap()
     assert "Bootstrap initialization failed" in caplog.text
-    assert bootstrap_mod._bootstrap_initialized is False
+    assert BootstrapBootstrap._bootstrap_initialized is False
 
 
 def test_a_successful_bootstrap_is_run_once(monkeypatch):
-    from vibey.infrastructure.bootstrap.services import application_bootstrap
+    from vibey.infrastructure.bootstrap.services.application_bootstrap import ApplicationBootstrap
 
-    monkeypatch.setattr(bootstrap_mod, "_bootstrap_initialized", False)
+    monkeypatch.setattr(BootstrapBootstrap, "_bootstrap_initialized", False)
     monkeypatch.setenv("USE_MOCK_BOOTSTRAP", "0")
     initialize = MagicMock()
-    monkeypatch.setattr(application_bootstrap, "initialize_application", initialize)
-    ensure_bootstrap()
-    ensure_bootstrap()
+    monkeypatch.setattr(ApplicationBootstrap, "initialize_application", initialize)
+    BootstrapBootstrap.ensure_bootstrap()
+    BootstrapBootstrap.ensure_bootstrap()
     initialize.assert_called_once()
-    bootstrap_mod._bootstrap_initialized = False
+    BootstrapBootstrap._bootstrap_initialized = False
 
 
 def test_local_settings_without_a_values_object_load_nothing(tmp_path):
     path = tmp_path / "local.settings.json"
     path.write_text(json.dumps({"IsEncrypted": False}))
-    assert load_local_settings(path) == 0
+    assert BootstrapBootstrap.load_local_settings(path) == 0
 
 
 def test_a_setting_the_environment_refuses_is_skipped(tmp_path, monkeypatch):
@@ -251,13 +250,13 @@ def test_a_setting_the_environment_refuses_is_skipped(tmp_path, monkeypatch):
 
     fake = PickyEnviron(os.environ)
     fake.pop("GOOD", None)
-    monkeypatch.setattr(bootstrap_mod.os, "environ", fake)
+    monkeypatch.setattr(os, "environ", fake)
 
-    assert load_local_settings(path) == 1
+    assert BootstrapBootstrap.load_local_settings(path) == 1
     assert fake["GOOD"] == "1" and "BAD" not in fake
 
 
 def test_resetting_bootstrap_state_is_test_only(monkeypatch):
     monkeypatch.delenv("AZURE_BOOTSTRAP_ALLOW_RESET", raising=False)
     with pytest.raises(RuntimeError, match="test-only"):
-        bootstrap_mod._reset_bootstrap_state()
+        BootstrapBootstrap._reset_bootstrap_state()

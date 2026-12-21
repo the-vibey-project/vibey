@@ -29,42 +29,32 @@ os.environ["WATCHDOG_INTERVAL_SECONDS"] = "0.1"
 os.environ["WATCHDOG_SB_SILENCE_SECONDS"] = "0.05"
 os.environ["WATCHDOG_RESILENCE_SECONDS"] = "10"
 
-from vibey.infrastructure.bootstrap.alerts import (
-    drain_pending_alerts,
-    register_dispatcher,
-)
-from vibey.infrastructure.bootstrap.alerts import reset_state as reset_alerts
-from vibey.infrastructure.bootstrap.counters import _reset_counters, bump_counter
-from vibey.infrastructure.bootstrap.heartbeat import (
-    metrics_snapshot,
-    record_consumer_iteration,
-    record_message_settled,
-    start_background_monitors,
-)
-from vibey.infrastructure.bootstrap.heartbeat import reset_state as reset_heartbeat
-from vibey.infrastructure.bootstrap.logging import configure_logging
+from vibey.infrastructure.bootstrap.services._strict_logger import _StrictLogger
+from vibey.infrastructure.bootstrap.services.counters import Counters
+from vibey.infrastructure.bootstrap.services.dispatcher import Dispatcher
+from vibey.infrastructure.bootstrap.services.heartbeat import Heartbeat
 
 
 def main() -> None:
-    configure_logging()
-    _reset_counters()
-    reset_heartbeat()
-    reset_alerts()
-    register_dispatcher(lambda *a: None, recipients=["ops@example.com"])
+    _StrictLogger.configure_logging()
+    Counters._reset_counters()
+    Heartbeat.reset_state()
+    Dispatcher.reset_state()
+    Dispatcher.register_dispatcher(lambda *a: None, recipients=["ops@example.com"])
 
     stop = threading.Event()
-    threads = start_background_monitors(stop)
+    threads = Heartbeat.start_background_monitors(stop)
     print(f"spawned monitor threads: {[t.name for t in threads]}")
 
     # ── 1. Simulate a healthy consumer loop ─────────────────────────────
     for _i in range(3):
-        record_consumer_iteration()
-        record_message_settled()
-        bump_counter("example.messages_processed")
+        Heartbeat.record_consumer_iteration()
+        Heartbeat.record_message_settled()
+        Counters.bump_counter("example.messages_processed")
         time.sleep(0.05)
 
     print("\nafter 3 healthy iterations:")
-    snap = metrics_snapshot()
+    snap = Heartbeat.metrics_snapshot()
     print(
         f"  last_consumer_iteration_age_seconds: {snap['last_consumer_iteration_age_seconds']:.3f}"
     )
@@ -73,7 +63,7 @@ def main() -> None:
     # ── 2. Stop calling record_consumer_iteration — watchdog fires ──────
     time.sleep(0.3)  # > silence threshold + a watchdog tick
 
-    pending = drain_pending_alerts()
+    pending = Dispatcher.drain_pending_alerts()
     watchdog_alerts = [p for p in pending if "watchdog" in p.dedup_key]
 
     # ── 3. Clean shutdown via stop_event ────────────────────────────────

@@ -11,18 +11,20 @@ from dataclasses import replace
 
 import pytest
 
-from vibey.domain.engine.engine import EngineDescriptor, EngineId
-from vibey.infrastructure.engine.engines.descriptors import (
-    ALL_DESCRIPTORS,
-    CLAUDELOOP,
-    CODEXLOOP,
-    QWENLOOP,
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.services.engine_descriptor import EngineDescriptor
+from vibey.infrastructure.engine.services.child_environment import ChildEnvironment
+from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
+    ClaudeloopLocalDescriptors,
 )
-from vibey.infrastructure.engine.engines.engine_environment import EngineEnvironmentPolicy
-from vibey.infrastructure.engine.engines.interfaces import EngineEnvironmentPolicyInterface
-from vibey.infrastructure.engine.engines.loop_process_adapter import LoopProcessAdapter
-from vibey.infrastructure.engine.process import SYSTEM_ENVIRONMENT
-from vibey.infrastructure.engine.process.interfaces import ChildEnvironmentInterface
+from vibey.infrastructure.engine.services.engine_environment_policy import EngineEnvironmentPolicy
+from vibey.infrastructure.engine.services.interfaces.child_environment_interface import (
+    ChildEnvironmentInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.engine_environment_policy_interface import (
+    EngineEnvironmentPolicyInterface,
+)
+from vibey.infrastructure.engine.services.loop_process_adapter import LoopProcessAdapter
 
 # Everything credential-bearing a worker's environment can hold. None of it may reach
 # an engine session unless the project declares it -- and the first group never can.
@@ -49,7 +51,7 @@ _UNLESS_DECLARED = {
 }
 _WORKER = {"PATH": "/usr/bin:/bin", "HOME": "/home/worker", **_NEVER, **_UNLESS_DECLARED}
 
-_EVERY_ENGINE = ALL_DESCRIPTORS
+_EVERY_ENGINE = ClaudeloopLocalDescriptors.all_descriptors()
 
 
 def _build(policy: EngineEnvironmentPolicy, descriptor: EngineDescriptor) -> dict[str, str]:
@@ -105,20 +107,20 @@ def test_the_allow_list_is_exactly_the_system_list_plus_what_the_engine_declares
 ) -> None:
     allow = EngineEnvironmentPolicy().allow_list(descriptor)
 
-    assert set(allow.entries()) == set(SYSTEM_ENVIRONMENT.entries()) | set(
+    assert set(allow.entries()) == set(ChildEnvironment.system_environment().entries()) | set(
         _DECLARED[descriptor.engine_id]
     )
 
 
 def test_each_engines_declared_variables_admit_what_the_engine_reads() -> None:
     policy = EngineEnvironmentPolicy()
-    assert policy.allow_list(CLAUDELOOP).admits("ANTHROPIC_BASE_URL")
-    assert policy.allow_list(CLAUDELOOP).admits("CLAUDELOOP_MAX_TURNS")
-    assert policy.allow_list(CODEXLOOP).admits("CODEX_HOME")
-    assert policy.allow_list(CODEXLOOP).admits("OPENAI_API_KEY")
-    assert policy.allow_list(QWENLOOP).admits("QWENLOOP_BASE_URL")
+    assert policy.allow_list(ClaudeloopLocalDescriptors.CLAUDELOOP).admits("ANTHROPIC_BASE_URL")
+    assert policy.allow_list(ClaudeloopLocalDescriptors.CLAUDELOOP).admits("CLAUDELOOP_MAX_TURNS")
+    assert policy.allow_list(ClaudeloopLocalDescriptors.CODEXLOOP).admits("CODEX_HOME")
+    assert policy.allow_list(ClaudeloopLocalDescriptors.CODEXLOOP).admits("OPENAI_API_KEY")
+    assert policy.allow_list(ClaudeloopLocalDescriptors.QWENLOOP).admits("QWENLOOP_BASE_URL")
     # ...and not what another engine reads.
-    assert not policy.allow_list(QWENLOOP).admits("ANTHROPIC_API_KEY")
+    assert not policy.allow_list(ClaudeloopLocalDescriptors.QWENLOOP).admits("ANTHROPIC_API_KEY")
 
 
 def test_the_project_config_adds_to_every_engine_and_to_one_engine() -> None:
@@ -131,13 +133,13 @@ def test_the_project_config_adds_to_every_engine_and_to_one_engine() -> None:
         }
     )
 
-    codex = _build(policy, CODEXLOOP)
-    claude = _build(policy, CLAUDELOOP)
+    codex = _build(policy, ClaudeloopLocalDescriptors.CODEXLOOP)
+    claude = _build(policy, ClaudeloopLocalDescriptors.CLAUDELOOP)
 
     assert codex["GOOGLE_APPLICATION_CREDENTIALS"] == "/keys/sa.json"
     assert "GOOGLE_APPLICATION_CREDENTIALS" not in claude
-    assert policy.allow_list(CLAUDELOOP).admits("CORP_CA_BUNDLE")
-    assert policy.allow_list(QWENLOOP).admits("CORP_PROXY_PAC")
+    assert policy.allow_list(ClaudeloopLocalDescriptors.CLAUDELOOP).admits("CORP_CA_BUNDLE")
+    assert policy.allow_list(ClaudeloopLocalDescriptors.QWENLOOP).admits("CORP_PROXY_PAC")
     for env in (codex, claude):
         for name in _NEVER:
             assert name not in env
@@ -148,17 +150,17 @@ def test_a_github_token_reaches_only_the_engine_it_is_declared_for() -> None:
         {"engine_environment": {"engines": {"claudeloop": ["GH_TOKEN"]}}}
     )
 
-    assert _build(policy, CLAUDELOOP)["GH_TOKEN"] == "ghp_secret"
-    assert "GH_TOKEN" not in _build(policy, CODEXLOOP)
-    assert "GITHUB_TOKEN" not in _build(policy, CLAUDELOOP)
+    assert _build(policy, ClaudeloopLocalDescriptors.CLAUDELOOP)["GH_TOKEN"] == "ghp_secret"
+    assert "GH_TOKEN" not in _build(policy, ClaudeloopLocalDescriptors.CODEXLOOP)
+    assert "GITHUB_TOKEN" not in _build(policy, ClaudeloopLocalDescriptors.CLAUDELOOP)
 
 
 @pytest.mark.parametrize("config", [{}, {"engine_environment": None}, {"engine_environment": {}}])
 def test_without_an_engine_environment_object_the_defaults_apply(config: dict[str, object]) -> None:
     policy = EngineEnvironmentPolicy.from_config(config)
 
-    assert policy.allow_list(CLAUDELOOP).entries() == (
-        EngineEnvironmentPolicy().allow_list(CLAUDELOOP).entries()
+    assert policy.allow_list(ClaudeloopLocalDescriptors.CLAUDELOOP).entries() == (
+        EngineEnvironmentPolicy().allow_list(ClaudeloopLocalDescriptors.CLAUDELOOP).entries()
     )
 
 
@@ -191,7 +193,7 @@ def test_a_malformed_or_forbidden_declaration_is_refused_when_the_worker_is_buil
 def test_a_descriptor_that_declares_a_forbidden_credential_is_refused() -> None:
     """A descriptor is code, not config -- but the rule is the same, and a descriptor
     that names vibey's DSN as its credential fails loudly instead of receiving it."""
-    bad = replace(CLAUDELOOP, auth_env=("VIBEY_PG_URL",))
+    bad = replace(ClaudeloopLocalDescriptors.CLAUDELOOP, auth_env=("VIBEY_PG_URL",))
 
     with pytest.raises(ValueError, match="can never be passed"):
         EngineEnvironmentPolicy().allow_list(bad)
@@ -201,7 +203,9 @@ def test_the_policy_is_applied_to_a_loop_adapter_and_leaves_anything_else_alone(
     policy = EngineEnvironmentPolicy.from_config(
         {"engine_environment": {"engines": {"claudeloop": ["GH_TOKEN"]}}}
     )
-    adapter = LoopProcessAdapter(descriptor=CLAUDELOOP, env_overlay={"X_OVERLAY": "1"})
+    adapter = LoopProcessAdapter(
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, env_overlay={"X_OVERLAY": "1"}
+    )
     other = object()
 
     applied = policy.applied_to(adapter)
@@ -209,7 +213,7 @@ def test_the_policy_is_applied_to_a_loop_adapter_and_leaves_anything_else_alone(
     assert isinstance(applied, LoopProcessAdapter)
     assert applied.environment is policy
     assert applied.env_overlay == {"X_OVERLAY": "1"}
-    assert applied.descriptor is CLAUDELOOP
+    assert applied.descriptor is ClaudeloopLocalDescriptors.CLAUDELOOP
     assert policy.applied_to(other) is other  # type: ignore[arg-type]
 
 
@@ -222,7 +226,7 @@ def test_the_environment_carries_the_overlay_and_the_python_guard() -> None:
             return (None, None)
 
     child = EngineEnvironmentPolicy().environment(
-        QWENLOOP,
+        ClaudeloopLocalDescriptors.QWENLOOP,
         overlay={"QWENLOOP_BASE_URL": "http://h/v1"},
         python_env=_NoVenv(),
         source={"PATH": "/usr/bin", "VIRTUAL_ENV": "/v", "VIBEY_OLLAMA_URL": "http://h"},

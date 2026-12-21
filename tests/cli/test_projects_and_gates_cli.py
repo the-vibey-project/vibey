@@ -19,15 +19,13 @@ import pytest
 from typer.testing import CliRunner, Result
 
 from tests.db_roles import TestDatabaseRoles
-from vibey.application.engine.dto import (
-    EnqueueRequest,
-    HumanGateRecord,
-    HumanGateRequest,
-    ProjectRecord,
-)
-from vibey.bootstrap.engine.bootstrap import build_app, migrations_dir
-from vibey.cli.engine.main import app
-from vibey.domain.engine.phase import Phase
+from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
+from vibey.application.engine.contracts.human_gate_record import HumanGateRecord
+from vibey.application.engine.contracts.human_gate_request import HumanGateRequest
+from vibey.application.engine.contracts.project_record import ProjectRecord
+from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
+from vibey.cli.engine.controllers.main import Main
+from vibey.domain.engine.models.phase import Phase
 
 pytestmark = pytest.mark.integration
 # See tests/cli/test_operational_commands.py: CI's GITHUB_ACTIONS makes typer embed ANSI codes
@@ -54,12 +52,14 @@ async def _an_empty_database(monkeypatch: pytest.MonkeyPatch) -> None:
         await conn.execute("CREATE SCHEMA public")
     finally:
         await conn.close()
-    await TestDatabaseRoles.from_environ(os.environ).restore(owner, migrations_dir())
+    await TestDatabaseRoles.from_environ(os.environ).restore(
+        owner, BootstrapSupport.migrations_dir()
+    )
     monkeypatch.setenv("VIBEY_PG_URL", os.environ["VIBEY_TEST_APP_DATABASE_URL"])
 
 
 def _run(*args: str) -> Result:
-    return runner.invoke(app, list(args))
+    return runner.invoke(Main.app, list(args))
 
 
 async def _as_owner(sql: str, *args: object) -> None:
@@ -73,12 +73,12 @@ async def _as_owner(sql: str, *args: object) -> None:
 
 
 async def _new_project(name: str, repo: Path, *, created: datetime | None = None) -> ProjectRecord:
-    async with build_app() as resources:
+    async with BootstrapSupport.build_app() as resources:
         project = await resources.projects.create(name, repo, max_cycles=3, config={})
     if created is None:
         return project
     await _as_owner("UPDATE project SET created_at = $2 WHERE id = $1", project.project_id, created)
-    async with build_app() as resources:
+    async with BootstrapSupport.build_app() as resources:
         pinned = await resources.projects.get(project.project_id)
     assert pinned is not None
     return pinned
@@ -91,7 +91,7 @@ async def _raise(
     with_job: bool = False,
     raised: datetime | None = None,
 ) -> HumanGateRecord:
-    async with build_app() as resources:
+    async with BootstrapSupport.build_app() as resources:
         job_id = None
         if with_job:
             job = await resources.jobs.enqueue(
@@ -108,19 +108,19 @@ async def _raise(
     if raised is None:
         return gate
     await _as_owner("UPDATE human_gate SET raised_at = $2 WHERE gate_id = $1", gate.gate_id, raised)
-    async with build_app() as resources:
+    async with BootstrapSupport.build_app() as resources:
         pinned = await resources.gates.get(gate.gate_id)
     assert pinned is not None
     return pinned
 
 
 async def _answer(gate_id: UUID) -> None:
-    async with build_app() as resources:
+    async with BootstrapSupport.build_app() as resources:
         await resources.gates.answer(gate_id, answer={"verdict": "accept"}, answered_by="test")
 
 
 async def _gate(gate_id: UUID) -> HumanGateRecord:
-    async with build_app() as resources:
+    async with BootstrapSupport.build_app() as resources:
         gate = await resources.gates.get(gate_id)
     assert gate is not None
     return gate

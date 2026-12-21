@@ -22,32 +22,34 @@ from uuid import UUID, uuid4
 import pytest
 from platformdirs import user_state_path
 
-import vibey.bootstrap.engine.bootstrap as bootstrap
-from vibey.application.engine.dto import ProjectRecord
-from vibey.application.engine.run_inputs_service import RunInputsService
-from vibey.domain.engine.config import ConfigError
-from vibey.domain.engine.phase import Phase
-from vibey.domain.engine.run_input import RunInputsSettings
-from vibey.infrastructure.engine.user_state_folder import UserStateFolder
+from vibey.application.engine.contracts.project_record import ProjectRecord
+from vibey.application.engine.services.run_inputs_service import RunInputsService
+from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
+from vibey.domain.engine.models.config_error import ConfigError
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.run_inputs_settings import RunInputsSettings
+from vibey.infrastructure.engine.services.user_state_folder import UserStateFolder
 
 AT = datetime(2026, 11, 23, tzinfo=UTC)
 
 
 def test_the_store_root_is_the_persons_state_folder_inputs() -> None:
-    assert bootstrap.run_inputs_root() == UserStateFolder(user_state_path).inputs()
+    assert BootstrapSupport.run_inputs_root() == UserStateFolder(user_state_path).inputs()
 
 
 def test_the_worker_limits_are_the_persons_own_inputs_table(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     config = tmp_path / "vibey.toml"
-    monkeypatch.setattr(bootstrap, "acp_user_config", lambda: config)
-    assert bootstrap.run_inputs_limits() == RunInputsSettings()  # no file: no declaration
+    monkeypatch.setattr(BootstrapSupport, "acp_user_config", lambda: config)
+    assert BootstrapSupport.run_inputs_limits() == RunInputsSettings()  # no file: no declaration
     config.write_text("[inputs]\nmax_items = 3\nmax_prompt_bytes = 1024\n")
-    assert bootstrap.run_inputs_limits() == RunInputsSettings(max_items=3, max_prompt_bytes=1024)
+    assert BootstrapSupport.run_inputs_limits() == RunInputsSettings(
+        max_items=3, max_prompt_bytes=1024
+    )
     config.write_text("[inputs]\nmax_items = 0\n")
     with pytest.raises(ConfigError, match="max_items"):
-        bootstrap.run_inputs_limits()
+        BootstrapSupport.run_inputs_limits()
 
 
 class _Clock:
@@ -95,9 +97,9 @@ def test_the_service_stores_under_run_inputs_root(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     root = tmp_path / "state" / "inputs"
-    monkeypatch.setattr(bootstrap, "run_inputs_root", lambda: root)
+    monkeypatch.setattr(BootstrapSupport, "run_inputs_root", lambda: root)
     resources, project_id = _resources(tmp_path)
-    service = bootstrap.run_inputs_service(resources, RunInputsSettings)
+    service = BootstrapSupport.run_inputs_service(resources, RunInputsSettings)
     item = asyncio.run(service.add(project_id, "paste", "paste", b"words"))
     assert (root / str(project_id) / "objects" / item.digest[:2] / item.digest).is_file()
     assert len(resources.ledger.drafts) == 1
@@ -119,12 +121,12 @@ def test_vibey_inputs_composes_through_run_inputs_service(
         calls.append((given, limits, location))
         return RunInputsService.__new__(RunInputsService)
 
-    monkeypatch.setattr(bootstrap, "build_app", fake_app)
-    monkeypatch.setattr(bootstrap, "run_inputs_service", recording)
+    monkeypatch.setattr(BootstrapSupport, "build_app", fake_app)
+    monkeypatch.setattr(BootstrapSupport, "run_inputs_service", recording)
     settings = RunInputsSettings(max_items=2)
 
     async def open_it() -> None:
-        async with bootstrap.run_inputs_app(settings):
+        async with BootstrapSupport.run_inputs_app(settings):
             pass
 
     asyncio.run(open_it())
@@ -140,24 +142,26 @@ def test_vibey_inputs_composes_through_run_inputs_service(
 def test_the_location_is_the_persons_own_inputs_table(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from vibey.domain.engine.run_input import InputStoreLocation
+    from vibey.domain.engine.services.input_store_location import InputStoreLocation
 
     config = tmp_path / "vibey.toml"
-    monkeypatch.setattr(bootstrap, "acp_user_config", lambda: config)
-    assert bootstrap.run_inputs_location() == InputStoreLocation()
+    monkeypatch.setattr(BootstrapSupport, "acp_user_config", lambda: config)
+    assert BootstrapSupport.run_inputs_location() == InputStoreLocation()
     config.write_text('[inputs]\nstore_dir = "/srv/vibey/inputs"\n')
-    assert bootstrap.run_inputs_location() == InputStoreLocation(store_dir="/srv/vibey/inputs")
+    assert BootstrapSupport.run_inputs_location() == InputStoreLocation(
+        store_dir="/srv/vibey/inputs"
+    )
 
 
 def test_store_local_with_store_dir_uses_that_folder(tmp_path: Path) -> None:
-    from vibey.domain.engine.run_input import InputStoreLocation
-    from vibey.infrastructure.engine.inputs.hash_addressed_input_store import (
+    from vibey.domain.engine.services.input_store_location import InputStoreLocation
+    from vibey.infrastructure.engine.repositories.hash_addressed_input_store import (
         HashAddressedInputStore,
     )
 
     resources, _ = _resources(tmp_path)
     folder = tmp_path / "named" / "inputs"
-    store = bootstrap.run_inputs_store(resources, InputStoreLocation(store_dir=str(folder)))
+    store = BootstrapSupport.run_inputs_store(resources, InputStoreLocation(store_dir=str(folder)))
     assert isinstance(store, HashAddressedInputStore)
     assert store.root == folder
 
@@ -165,15 +169,15 @@ def test_store_local_with_store_dir_uses_that_folder(tmp_path: Path) -> None:
 def test_store_local_without_store_dir_is_the_state_folder(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from vibey.infrastructure.engine.inputs.hash_addressed_input_store import (
+    from vibey.infrastructure.engine.repositories.hash_addressed_input_store import (
         HashAddressedInputStore,
     )
 
     root = tmp_path / "state" / "inputs"
-    monkeypatch.setattr(bootstrap, "run_inputs_root", lambda: root)
-    monkeypatch.setattr(bootstrap, "acp_user_config", lambda: tmp_path / "absent.toml")
+    monkeypatch.setattr(BootstrapSupport, "run_inputs_root", lambda: root)
+    monkeypatch.setattr(BootstrapSupport, "acp_user_config", lambda: tmp_path / "absent.toml")
     resources, _ = _resources(tmp_path)
-    store = bootstrap.run_inputs_store(resources)  # no location: the person's own [inputs]
+    store = BootstrapSupport.run_inputs_store(resources)  # no location: the person's own [inputs]
     assert isinstance(store, HashAddressedInputStore)
     assert store.root == root
 
@@ -182,7 +186,7 @@ SEAWEED_ENDPOINT = "https://files.example.test:8333"
 
 
 def _seaweed() -> Any:
-    from vibey.domain.engine.run_input import InputStoreLocation
+    from vibey.domain.engine.services.input_store_location import InputStoreLocation
 
     return InputStoreLocation(
         kind="seaweedfs",
@@ -198,13 +202,13 @@ def _seaweed() -> Any:
 def test_store_seaweedfs_composes_the_seaweedfs_store_with_the_shared_signer(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from vibey.infrastructure.engine.blob.s3_request_signer import S3RequestSigner
-    from vibey.infrastructure.engine.inputs.seaweedfs_input_store import SeaweedFsInputStore
+    from vibey.infrastructure.engine.repositories.seaweed_fs_input_store import SeaweedFsInputStore
+    from vibey.infrastructure.engine.services.s3_request_signer import S3RequestSigner
 
     monkeypatch.setenv("P3C_TEST_ACCESS", "FAKEACCESS")
     monkeypatch.setenv("P3C_TEST_SECRET", "fake-secret-sentinel")
     resources, _ = _resources(tmp_path)
-    store = bootstrap.run_inputs_store(resources, _seaweed())
+    store = BootstrapSupport.run_inputs_store(resources, _seaweed())
     assert isinstance(store, SeaweedFsInputStore)
     signer = store._signer  # noqa: SLF001
     assert isinstance(signer, S3RequestSigner)
@@ -228,16 +232,16 @@ def test_missing_credential_variables_refuse_at_composition_naming_the_variables
     monkeypatch.delenv("P3C_TEST_SECRET", raising=False)
     for key, value in present.items():
         monkeypatch.setenv(key, value)
-    monkeypatch.setattr(bootstrap, "acp_user_config", lambda: tmp_path / "vibey.toml")
+    monkeypatch.setattr(BootstrapSupport, "acp_user_config", lambda: tmp_path / "vibey.toml")
     resources, _ = _resources(tmp_path)
     with pytest.raises(ConfigError) as caught:
-        bootstrap.run_inputs_store(resources, _seaweed())
+        BootstrapSupport.run_inputs_store(resources, _seaweed())
     assert f"reads its credentials from {named}," in str(caught.value)
     assert str(tmp_path / "vibey.toml") in str(caught.value)
 
 
 def test_the_store_client_takes_no_proxy_from_the_environment() -> None:
     """Review N5: signed requests go to the endpoint and nowhere else."""
-    with bootstrap.run_inputs_http_client(_seaweed()) as client:
+    with BootstrapSupport.run_inputs_http_client(_seaweed()) as client:
         assert client.trust_env is False
         assert client.follow_redirects is False

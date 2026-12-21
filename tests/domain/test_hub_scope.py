@@ -5,22 +5,18 @@ import itertools
 
 import pytest
 
-from vibey.domain.engine.hub_scope import (
-    AGENT_DEFAULT_SCOPES,
-    DEPLOYMENT_OPT_IN_OPTIONS,
-    HUB_SCOPES,
-    NEVER_FROM_THE_HUB,
-    REQUIRED_SCOPE,
-    HubAction,
-    HubForbidden,
-    HubScope,
+from vibey.domain.engine.models.hub_action import HubAction
+from vibey.domain.engine.models.hub_forbidden import HubForbidden
+from vibey.domain.engine.models.hub_scope import HubScope
+from vibey.domain.engine.services.hub_scope_support import HubScopeSupport
+from vibey.domain.engine.services.interfaces.hub_scope_policy_interface import (
+    HubScopePolicyInterface,
 )
-from vibey.domain.engine.interfaces.hub_scope_interface import HubScopePolicyInterface
 
 
 def test_the_policy_meets_its_seam_and_every_action_needs_a_scope() -> None:
-    assert isinstance(HUB_SCOPES, HubScopePolicyInterface)
-    assert set(REQUIRED_SCOPE) == set(HubAction)
+    assert isinstance(HubScopeSupport.hub_scopes(), HubScopePolicyInterface)
+    assert set(HubScopeSupport.required_scope()) == set(HubAction)
     assert isinstance(HubForbidden("x"), Exception)
 
 
@@ -29,7 +25,9 @@ def test_the_full_matrix_permits_exactly_the_required_scope() -> None:
         for subset in itertools.combinations(HubScope, size):
             granted = frozenset(subset)
             for action in HubAction:
-                assert HUB_SCOPES.permits(granted, action) == (REQUIRED_SCOPE[action] in granted)
+                assert HubScopeSupport.hub_scopes().permits(granted, action) == (
+                    HubScopeSupport.required_scope()[action] in granted
+                )
 
 
 def test_the_web_scope_alone_covers_search_and_fetch_and_is_the_agents_by_default() -> None:
@@ -37,20 +35,24 @@ def test_the_web_scope_alone_covers_search_and_fetch_and_is_the_agents_by_defaul
     neither, `web` reaches both, and the agent holds `web` unless `[hub] agent_scopes` drops it."""
     web = frozenset({HubScope.WEB})
     for action in (HubAction.WEB_SEARCH, HubAction.WEB_FETCH):
-        assert REQUIRED_SCOPE[action] is HubScope.WEB
-        assert HUB_SCOPES.permits(web, action)
-        assert not HUB_SCOPES.permits(frozenset(HubScope) - web, action)
-    assert {a for a in HubAction if HUB_SCOPES.permits(web, a)} == {
+        assert HubScopeSupport.required_scope()[action] is HubScope.WEB
+        assert HubScopeSupport.hub_scopes().permits(web, action)
+        assert not HubScopeSupport.hub_scopes().permits(frozenset(HubScope) - web, action)
+    assert {a for a in HubAction if HubScopeSupport.hub_scopes().permits(web, a)} == {
         HubAction.WEB_SEARCH,
         HubAction.WEB_FETCH,
     }
-    assert HubScope.WEB in AGENT_DEFAULT_SCOPES
+    assert HubScope.WEB in HubScopeSupport.AGENT_DEFAULT_SCOPES
     assert HubScope.WEB.value == "web"
 
 
 def test_view_cannot_answer_and_answer_cannot_spend() -> None:
-    assert not HUB_SCOPES.permits(frozenset({HubScope.VIEW}), HubAction.ANSWER_GATE)
-    assert not HUB_SCOPES.permits(frozenset({HubScope.ANSWER}), HubAction.ANSWER_SPEND_GATE)
+    assert not HubScopeSupport.hub_scopes().permits(
+        frozenset({HubScope.VIEW}), HubAction.ANSWER_GATE
+    )
+    assert not HubScopeSupport.hub_scopes().permits(
+        frozenset({HubScope.ANSWER}), HubAction.ANSWER_SPEND_GATE
+    )
 
 
 @pytest.mark.parametrize(
@@ -63,31 +65,37 @@ def test_view_cannot_answer_and_answer_cannot_spend() -> None:
     ],
 )
 def test_a_gates_kind_decides_whether_answering_spends(kind: str, action: HubAction) -> None:
-    assert HUB_SCOPES.action_for_gate(kind) is action
+    assert HubScopeSupport.hub_scopes().action_for_gate(kind) is action
 
 
 def test_the_deployment_opt_in_spends_whatever_its_kind_because_its_options_say_so() -> None:
-    assert HUB_SCOPES.action_for_gate("choice", DEPLOYMENT_OPT_IN_OPTIONS) is (
+    assert HubScopeSupport.hub_scopes().action_for_gate(
+        "choice", HubScopeSupport.DEPLOYMENT_OPT_IN_OPTIONS
+    ) is (HubAction.ANSWER_SPEND_GATE)
+    assert HubScopeSupport.hub_scopes().action_for_gate("choice", ("deploy", "local_only")) is (
         HubAction.ANSWER_SPEND_GATE
     )
-    assert HUB_SCOPES.action_for_gate("choice", ("deploy", "local_only")) is (
-        HubAction.ANSWER_SPEND_GATE
+    assert (
+        HubScopeSupport.hub_scopes().action_for_gate("choice", ("yes", "no"))
+        is HubAction.ANSWER_GATE
     )
-    assert HUB_SCOPES.action_for_gate("choice", ("yes", "no")) is HubAction.ANSWER_GATE
-    assert HUB_SCOPES.action_for_gate("choice", ()) is HubAction.ANSWER_GATE
+    assert HubScopeSupport.hub_scopes().action_for_gate("choice", ()) is HubAction.ANSWER_GATE
 
 
 def test_no_scope_and_no_action_can_reach_what_is_reserved() -> None:
-    for name in NEVER_FROM_THE_HUB:
-        assert HUB_SCOPES.reserved(name)
+    for name in HubScopeSupport.NEVER_FROM_THE_HUB:
+        assert HubScopeSupport.hub_scopes().reserved(name)
         assert name not in {a.value for a in HubAction} | {s.value for s in HubScope}
-    assert not HUB_SCOPES.reserved("read")
+    assert not HubScopeSupport.hub_scopes().reserved("read")
 
 
 def test_a_grant_naming_an_unknown_scope_is_refused() -> None:
-    assert HUB_SCOPES.parse(frozenset({"view", "bump"})) == {HubScope.VIEW, HubScope.BUMP}
+    assert HubScopeSupport.hub_scopes().parse(frozenset({"view", "bump"})) == {
+        HubScope.VIEW,
+        HubScope.BUMP,
+    }
     with pytest.raises(ValueError):
-        HUB_SCOPES.parse(frozenset({"admin"}))
+        HubScopeSupport.hub_scopes().parse(frozenset({"admin"}))
 
 
 @pytest.mark.parametrize(
@@ -111,14 +119,16 @@ def test_a_grant_naming_an_unknown_scope_is_refused() -> None:
 def test_a_command_line_names_the_reserved_capability_it_reaches(
     argv: tuple[str, ...], capability: str | None
 ) -> None:
-    assert HUB_SCOPES.reserved_command(argv) == capability
+    assert HubScopeSupport.hub_scopes().reserved_command(argv) == capability
     if capability is not None:
-        assert HUB_SCOPES.reserved(capability)
+        assert HubScopeSupport.hub_scopes().reserved(capability)
 
 
 def test_running_on_the_workflows_needs_its_own_scope() -> None:
-    assert HUB_SCOPES.permits(frozenset({HubScope.WORKFLOWS}), HubAction.RUN_ON_WORKFLOWS)
-    assert not HUB_SCOPES.permits(
+    assert HubScopeSupport.hub_scopes().permits(
+        frozenset({HubScope.WORKFLOWS}), HubAction.RUN_ON_WORKFLOWS
+    )
+    assert not HubScopeSupport.hub_scopes().permits(
         frozenset({HubScope.RUN, HubScope.VIEW}), HubAction.RUN_ON_WORKFLOWS
     )
 
@@ -141,11 +151,13 @@ def test_running_on_the_workflows_needs_its_own_scope() -> None:
 def test_a_command_sent_to_the_workflows_needs_the_scopes_of_what_it_does(
     argv: tuple[str, ...], needs: set[str]
 ) -> None:
-    assert {s.value for s in HUB_SCOPES.scopes_for_command(argv)} == needs
+    assert {s.value for s in HubScopeSupport.hub_scopes().scopes_for_command(argv)} == needs
 
 
 def test_the_command_words_skip_global_options_and_stop_at_the_first_option() -> None:
-    assert HUB_SCOPES.command_words(("--log-file", "f", "-v", "queue", "bump", "--x", "y")) == (
+    assert HubScopeSupport.hub_scopes().command_words(
+        ("--log-file", "f", "-v", "queue", "bump", "--x", "y")
+    ) == (
         "queue",
         "bump",
     )
@@ -170,7 +182,7 @@ def test_a_read_command_carrying_an_option_that_is_not_a_read_needs_every_scope(
 ) -> None:
     """A read command is matched by its words, but one option can make it write or install:
     only its declared safe options keep it a read (security review of ADR-0085)."""
-    assert HUB_SCOPES.scopes_for_command(argv) == frozenset(HubScope)
+    assert HubScopeSupport.hub_scopes().scopes_for_command(argv) == frozenset(HubScope)
 
 
 @pytest.mark.parametrize(
@@ -184,4 +196,6 @@ def test_a_read_command_carrying_an_option_that_is_not_a_read_needs_every_scope(
     ],
 )
 def test_a_read_command_with_only_its_safe_options_needs_view(argv: tuple[str, ...]) -> None:
-    assert HUB_SCOPES.scopes_for_command(argv) == frozenset({HubScope.WORKFLOWS, HubScope.VIEW})
+    assert HubScopeSupport.hub_scopes().scopes_for_command(argv) == frozenset(
+        {HubScope.WORKFLOWS, HubScope.VIEW}
+    )

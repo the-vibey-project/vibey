@@ -12,15 +12,13 @@ from typing import Any
 
 import pytest
 
-from vibey.infrastructure.engine.engines.interfaces.ollama_chat_interface import (
+from vibey.infrastructure.engine.services.interfaces.ollama_stream_transport_interface import (
     OllamaStreamTransportInterface,
 )
-from vibey.infrastructure.engine.engines.ollama_chat import (
-    OllamaChatClient,
-    UrllibOllamaTransport,
-    _abort,
-)
-from vibey.infrastructure.engine.engines.wire_log import WIRE_LOG_ENV
+from vibey.infrastructure.engine.services.ollama_chat import OllamaChat
+from vibey.infrastructure.engine.services.ollama_chat_client import OllamaChatClient
+from vibey.infrastructure.engine.services.urllib_ollama_transport import UrllibOllamaTransport
+from vibey.infrastructure.engine.services.wire_log import WireLog
 
 Line = dict[str, object]
 
@@ -174,7 +172,9 @@ async def test_the_budget_retry_is_a_second_attempt_of_the_same_call() -> None:
 async def test_the_environment_turns_streaming_on_with_a_wire_log_path(tmp_path: Path) -> None:
     path = tmp_path / "logs" / "wire.jsonl"
     stream = FakeStream([{"message": {"content": '{"a": 1}'}}, _done()])
-    client = OllamaChatClient.from_environment({WIRE_LOG_ENV: str(path)}, stream_transport=stream)
+    client = OllamaChatClient.from_environment(
+        {WireLog.WIRE_LOG_ENV: str(path)}, stream_transport=stream
+    )
 
     assert await client.ask("s", "u", "json") == {"a": 1}
 
@@ -183,7 +183,9 @@ async def test_the_environment_turns_streaming_on_with_a_wire_log_path(tmp_path:
     assert stream.calls[0][1]["stream"] is True
 
 
-@pytest.mark.parametrize("declared", [{}, {WIRE_LOG_ENV: ""}, {WIRE_LOG_ENV: "   "}])
+@pytest.mark.parametrize(
+    "declared", [{}, {WireLog.WIRE_LOG_ENV: ""}, {WireLog.WIRE_LOG_ENV: "   "}]
+)
 async def test_without_a_wire_log_path_the_environment_changes_nothing(
     declared: dict[str, str],
 ) -> None:
@@ -202,7 +204,9 @@ async def test_a_given_wire_log_beats_the_environment(tmp_path: Path) -> None:
     log = RecordingWireLog()
     stream = FakeStream([{"message": {"content": '{"a": 1}'}}, _done()])
     client = OllamaChatClient.from_environment(
-        {WIRE_LOG_ENV: str(tmp_path / "ignored.jsonl")}, stream_transport=stream, wire_log=log
+        {WireLog.WIRE_LOG_ENV: str(tmp_path / "ignored.jsonl")},
+        stream_transport=stream,
+        wire_log=log,
     )
     await client.ask("s", "u", "json")
     assert log.kinds()[0] == "request"
@@ -309,7 +313,7 @@ def test_aborting_shuts_the_socket_down_before_closing() -> None:
         fp=SimpleNamespace(raw=SimpleNamespace(_sock=sock)), close=lambda: calls.append("close")
     )
 
-    _abort(response)
+    OllamaChat._abort(response)
 
     assert calls == ["shutdown", "close"]
 
@@ -325,7 +329,7 @@ def test_aborting_survives_a_socket_and_a_response_that_will_not_close() -> None
         return refuse
 
     assert (
-        _abort(
+        OllamaChat._abort(
             SimpleNamespace(
                 fp=SimpleNamespace(
                     raw=SimpleNamespace(_sock=SimpleNamespace(shutdown=refusing("shutdown")))
@@ -337,7 +341,7 @@ def test_aborting_survives_a_socket_and_a_response_that_will_not_close() -> None
     )
     assert calls == ["shutdown", "close"]  # close is still attempted after shutdown fails
     calls.clear()
-    assert _abort(SimpleNamespace(close=refusing("close"))) is None
+    assert OllamaChat._abort(SimpleNamespace(close=refusing("close"))) is None
     assert calls == ["close"]
 
 

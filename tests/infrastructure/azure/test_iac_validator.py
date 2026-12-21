@@ -1,6 +1,7 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
-from vibey.domain.engine.deployment import ChangeAction, CostBoundary
-from vibey.infrastructure.engine.azure.iac import IacValidator
+from vibey.domain.engine.models.change_action import ChangeAction
+from vibey.domain.engine.models.cost_boundary import CostBoundary
+from vibey.infrastructure.engine.services.iac_validator import IacValidator
 
 
 def test_bicep_static_syntax_validation() -> None:

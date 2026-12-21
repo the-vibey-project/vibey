@@ -10,19 +10,16 @@ from __future__ import annotations
 
 import pytest
 
-from vibey.domain.engine.interfaces.marketplace_source_interface import (
+from vibey.domain.engine.models.marketplace_source_error import MarketplaceSourceError
+from vibey.domain.engine.services.interfaces.marketplace_source_rule_interface import (
     MarketplaceSourceRuleInterface,
 )
-from vibey.domain.engine.marketplace_source import (
-    MARKETPLACE_SOURCE_RULE,
-    MarketplaceSource,
-    MarketplaceSourceError,
-    MarketplaceSourceRule,
-)
+from vibey.domain.engine.services.marketplace_source import MarketplaceSource
+from vibey.domain.engine.services.marketplace_source_rule import MarketplaceSourceRule
 
 
 def test_the_rule_satisfies_its_interface() -> None:
-    assert isinstance(MARKETPLACE_SOURCE_RULE, MarketplaceSourceRuleInterface)
+    assert isinstance(MarketplaceSource.marketplace_source_rule(), MarketplaceSourceRuleInterface)
 
 
 @pytest.mark.parametrize(

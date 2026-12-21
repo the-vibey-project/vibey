@@ -9,13 +9,20 @@ from pathlib import Path
 
 import pytest
 
-from vibey.application.codexloop.dto import TurnOutcome
-from vibey.application.codexloop.ports import AgentGateway, PermissionMode
-from vibey.domain.codexloop.approval import ApprovalPolicy, SandboxMode
-from vibey.domain.codexloop.model_profile import Effort, ModelEffortProfile
-from vibey.infrastructure.codexloop.agent.events import JsonlParser, ThreadStarted
-from vibey.infrastructure.codexloop.agent.gateway import CodexExecGateway
-from vibey.infrastructure.codexloop.agent.process import ProcessResult, run_codex
+from vibey.application.codexloop.contracts.turn_outcome import TurnOutcome
+from vibey.application.codexloop.models.permission_mode import PermissionMode
+from vibey.application.codexloop.services.interfaces.agent_gateway_interface import (
+    AgentGatewayInterface,
+)
+from vibey.domain.codexloop.models.approval_policy import ApprovalPolicy
+from vibey.domain.codexloop.models.effort import Effort
+from vibey.domain.codexloop.models.sandbox_mode import SandboxMode
+from vibey.domain.codexloop.services.model_effort_profile import ModelEffortProfile
+from vibey.infrastructure.codexloop.models.process_result import ProcessResult
+from vibey.infrastructure.codexloop.models.thread_started import ThreadStarted
+from vibey.infrastructure.codexloop.services.codex_exec_gateway import CodexExecGateway
+from vibey.infrastructure.codexloop.services.jsonl_parser import JsonlParser
+from vibey.infrastructure.codexloop.services.process_support import ProcessSupport
 
 JSONL = Path(__file__).resolve().parents[2] / "fixtures" / "codexloop" / "jsonl"
 CLEAN_THREAD_ID = "0199a213-81c0-7800-8aa1-bbab2a035a53"
@@ -42,7 +49,7 @@ class _ArgvSpy:
     ) -> ProcessResult:
         self.argvs.append(list(argv))
         self.cwds.append(os.fspath(cwd))
-        return await run_codex(
+        return await ProcessSupport.run_codex(
             argv, cwd=cwd, env=env, timeout=timeout, max_line_bytes=max_line_bytes
         )
 
@@ -73,7 +80,7 @@ async def test_first_turn_is_exec_second_is_resume_by_captured_id(
     first = await gateway.send_turn("first prompt")
     second = await gateway.send_turn("second prompt")
 
-    assert isinstance(gateway, AgentGateway)
+    assert isinstance(gateway, AgentGatewayInterface)
     assert first.signals is not None
     assert first.signals.completed is True
     assert first.exit_code == 0
@@ -318,23 +325,23 @@ async def test_send_turn_wires_output_schema_and_loads_structured_output(
 def test_read_structured_handles_missing_empty_and_non_json(tmp_path: Path) -> None:
     from unittest.mock import MagicMock
 
-    from vibey.infrastructure.codexloop.agent.gateway import _read_structured
+    from vibey.infrastructure.codexloop.services.gateway_support import GatewaySupport
 
     missing = tmp_path / "nope.json"
-    assert _read_structured(missing) is None
+    assert GatewaySupport._read_structured(missing) is None
 
     empty = tmp_path / "empty.json"
     empty.write_text("   \n", encoding="utf-8")
-    assert _read_structured(empty) is None
+    assert GatewaySupport._read_structured(empty) is None
 
     plain = tmp_path / "plain.json"
     plain.write_text("not-json\n", encoding="utf-8")
-    assert _read_structured(plain) == "not-json"
+    assert GatewaySupport._read_structured(plain) == "not-json"
 
     boom = MagicMock()
     boom.is_file.return_value = True
     boom.read_text.side_effect = OSError("boom")
-    assert _read_structured(boom) is None
+    assert GatewaySupport._read_structured(boom) is None
 
 
 async def test_send_turn_unlinks_stale_last_message(

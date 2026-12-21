@@ -9,12 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from vibey.infrastructure.claudeloop.agent.scripted import (
-    ALLOW_TEST_AGENT_ENV,
-    TEST_AGENT_SCRIPT_ENV,
-    load_agent_script,
-    resolve_test_agent_from_env,
-)
+from vibey.infrastructure.claudeloop.services.scripted import Scripted
 
 
 @pytest.mark.asyncio
@@ -36,16 +31,16 @@ async def test_load_and_replay_script(tmp_path: Path) -> None:
         ),
         encoding="utf-8",
     )
-    script = load_agent_script(script_path)
+    script = Scripted.load_agent_script(script_path)
     assert len(script.turns) == 1
     assert script.turns[0].verdict is not None
     assert script.turns[0].verdict.complete is True
 
     events: list[dict[str, object]] = []
-    os.environ[ALLOW_TEST_AGENT_ENV] = "1"
-    os.environ[TEST_AGENT_SCRIPT_ENV] = str(script_path)
+    os.environ[Scripted.ALLOW_TEST_AGENT_ENV] = "1"
+    os.environ[Scripted.TEST_AGENT_SCRIPT_ENV] = str(script_path)
     try:
-        resolved = resolve_test_agent_from_env(on_event=events.append)
+        resolved = Scripted.resolve_test_agent_from_env(on_event=events.append)
         assert resolved is not None
         gateway, probe = resolved
         await probe.probe()
@@ -56,8 +51,8 @@ async def test_load_and_replay_script(tmp_path: Path) -> None:
         await gateway.close()
         assert gateway.closed is True
     finally:
-        os.environ.pop(ALLOW_TEST_AGENT_ENV, None)
-        os.environ.pop(TEST_AGENT_SCRIPT_ENV, None)
+        os.environ.pop(Scripted.ALLOW_TEST_AGENT_ENV, None)
+        os.environ.pop(Scripted.TEST_AGENT_SCRIPT_ENV, None)
 
 
 def test_script_without_allow_flag_raises(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -66,16 +61,16 @@ def test_script_without_allow_flag_raises(tmp_path: Path, monkeypatch: pytest.Mo
         json.dumps({"probes": [{}], "turns": [{"verdict": {"complete": True}}]}),
         encoding="utf-8",
     )
-    monkeypatch.delenv(ALLOW_TEST_AGENT_ENV, raising=False)
-    monkeypatch.setenv(TEST_AGENT_SCRIPT_ENV, str(script_path))
+    monkeypatch.delenv(Scripted.ALLOW_TEST_AGENT_ENV, raising=False)
+    monkeypatch.setenv(Scripted.TEST_AGENT_SCRIPT_ENV, str(script_path))
     with pytest.raises(RuntimeError, match="ALLOW_TEST_AGENT"):
-        resolve_test_agent_from_env()
+        Scripted.resolve_test_agent_from_env()
 
 
 def test_no_script_returns_none(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv(TEST_AGENT_SCRIPT_ENV, raising=False)
-    monkeypatch.setenv(ALLOW_TEST_AGENT_ENV, "1")
-    assert resolve_test_agent_from_env() is None
+    monkeypatch.delenv(Scripted.TEST_AGENT_SCRIPT_ENV, raising=False)
+    monkeypatch.setenv(Scripted.ALLOW_TEST_AGENT_ENV, "1")
+    assert Scripted.resolve_test_agent_from_env() is None
 
 
 def test_window_exhausted_parses_resets_at(tmp_path: Path) -> None:
@@ -98,6 +93,6 @@ def test_window_exhausted_parses_resets_at(tmp_path: Path) -> None:
         ),
         encoding="utf-8",
     )
-    script = load_agent_script(script_path)
+    script = Scripted.load_agent_script(script_path)
     assert script.turns[0].signals.resets_at is not None
     assert script.turns[0].signals.resets_at.year == 2099

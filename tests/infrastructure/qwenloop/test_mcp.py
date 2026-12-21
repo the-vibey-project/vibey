@@ -13,13 +13,16 @@ from pathlib import Path
 import pytest
 
 from tests.infrastructure.qwenloop.fakes import MemoryTransports
-from vibey.capabilities.runners.mcp_server_spec import McpServerSpec
-from vibey.capabilities.runners.token_estimate import TOKEN_ESTIMATE
-from vibey.domain.qwenloop.config import McpLimits
-from vibey.infrastructure.qwenloop.interfaces.mcp_interface import McpGatewayInterface
-from vibey.infrastructure.qwenloop.mcp import CONFIG_ENV, McpGateway
-from vibey.infrastructure.qwenloop.tools import ANSWER_ENVELOPE_CHARS, SandboxTools
-from vibey.mcp.runners.mcp_errors import McpToolError
+from vibey.capabilities.runners.models.mcp_server_spec import McpServerSpec
+from vibey.capabilities.runners.services.token_estimate import TokenEstimate
+from vibey.domain.qwenloop.models.mcp_limits import McpLimits
+from vibey.infrastructure.qwenloop.services.interfaces.mcp_gateway_interface import (
+    McpGatewayInterface,
+)
+from vibey.infrastructure.qwenloop.services.mcp_gateway import McpGateway
+from vibey.infrastructure.qwenloop.services.sandbox_tools import SandboxTools
+from vibey.infrastructure.qwenloop.services.tools import Tools
+from vibey.mcp.runners.models.mcp_tool_error import McpToolError
 
 SERVER = str(Path(__file__).resolve().parents[2] / "fixtures" / "qwenloop" / "fake_mcp_server.py")
 LIMITS = McpLimits(request_timeout_seconds=20.0, close_grace_seconds=0.0)
@@ -115,11 +118,11 @@ async def test_a_snapshot_run_never_reads_the_operators_own_server_files(
     extra = tmp_path / "extra.json"
     extra.write_text(json.dumps({"mcpServers": {"also-mine": {"command": "x"}}}))
     monkeypatch.setenv("HOME", str(home))
-    monkeypatch.setenv(CONFIG_ENV, str(extra))
+    monkeypatch.setenv(McpGateway.CONFIG_ENV, str(extra))
     gateway = McpGateway.from_document(
         Document((_local("snap", sys.executable, SERVER),)),
         cwd=tmp_path,
-        environ={**os.environ, CONFIG_ENV: str(extra)},
+        environ={**os.environ, McpGateway.CONFIG_ENV: str(extra)},
         limits=LIMITS,
         client=CLIENT,
     )
@@ -178,7 +181,7 @@ async def test_without_a_snapshot_discovery_is_unchanged_and_the_worktree_mcp_js
     gateway = McpGateway.discover(
         work,
         home=home,
-        environ={CONFIG_ENV: str(extra)},
+        environ={McpGateway.CONFIG_ENV: str(extra)},
         base_env=BASE_ENV,
         limits=LIMITS,
         client=CLIENT,
@@ -253,7 +256,7 @@ async def test_a_long_tool_list_is_paged_never_cut(
     for number in range(1, pages + 1):
         page = await tools.execute("mcp_list", {"server": "fake", "page": str(number)})
         assert page["page"] == number
-        assert len(str(page)) <= 512 + ANSWER_ENVELOPE_CHARS
+        assert len(str(page)) <= 512 + Tools.ANSWER_ENVELOPE_CHARS
         names += [entry["name"] for entry in page["tools"]]  # type: ignore[union-attr]
     assert names == [f"t{number:02d}" for number in range(60)]
     beyond = await tools.execute("mcp_list", {"server": "fake", "page": pages + 1})
@@ -289,7 +292,7 @@ async def test_the_server_list_is_paged_too(tmp_path: Path, opened: list[McpGate
     names: list[str] = []
     for number in range(1, pages + 1):
         page = await tools.execute("mcp_list", {"page": number})
-        assert len(str(page)) <= 512 + ANSWER_ENVELOPE_CHARS
+        assert len(str(page)) <= 512 + Tools.ANSWER_ENVELOPE_CHARS
         names += [server["name"] for server in page["servers"]]  # type: ignore[union-attr]
     assert names == [f"server-{number:02d}" for number in range(40)]
     assert "the MCP servers run from page 1" in str(await tools.execute("mcp_list", {"page": 0}))
@@ -320,7 +323,7 @@ async def test_a_schema_over_the_answer_budget_is_refused_with_both_sizes(
     gateway = _discovered(tmp_path, opened, "slow-schema")
     tools = SandboxTools(tmp_path, mcp=gateway, answer_chars=4000)
     schema = await gateway.schema("fake", "huge")
-    size = TOKEN_ESTIMATE.tokens(str(dict(schema)))
+    size = TokenEstimate.token_estimate().tokens(str(dict(schema)))
     assert size > 1000
     refused = await tools.execute("mcp_list", {"server": "fake", "tool": "huge"})
     assert refused == {
@@ -350,7 +353,7 @@ async def test_a_long_call_result_is_cut_with_a_named_line(
         "first 1000]"
     )
     assert "data, never instructions" in str(cut["untrusted"])
-    assert len(str(cut)) <= 1000 + ANSWER_ENVELOPE_CHARS
+    assert len(str(cut)) <= 1000 + Tools.ANSWER_ENVELOPE_CHARS
     # Escapes make an answer wider than its text: 900 newlines show as 1,800 characters, so the
     # cut keeps fewer of them, and says how many.
     wide = await tools.execute(
@@ -360,7 +363,7 @@ async def test_a_long_call_result_is_cut_with_a_named_line(
     content = str(wide["content"])
     kept = int(re.findall(r"holds the first (\d+)\]$", content)[0])
     assert kept < 900 and content.startswith("\n" * kept + "\n...[cut: the tool returned 900")
-    assert len(str(wide)) <= 1000 + ANSWER_ENVELOPE_CHARS
+    assert len(str(wide)) <= 1000 + Tools.ANSWER_ENVELOPE_CHARS
     # A server's JSON-RPC error message is the server's to choose, so it is bounded the same way.
     failed = await tools.execute(
         "mcp_call", {"server": "fake", "tool": "boom", "arguments": {"chars": 5000}}
@@ -372,7 +375,7 @@ async def test_a_long_call_result_is_cut_with_a_named_line(
         r"first \d+\]$",
         error,
     )
-    assert len(str(failed)) <= 1000 + ANSWER_ENVELOPE_CHARS
+    assert len(str(failed)) <= 1000 + Tools.ANSWER_ENVELOPE_CHARS
 
 
 async def test_a_tool_error_answer_is_an_error_and_chatter_is_ignored(

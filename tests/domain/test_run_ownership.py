@@ -4,9 +4,9 @@ verifies it (ADR-0085)."""
 
 import pytest
 
-from vibey.domain.engine.interfaces.run_ownership_interface import RunOwnershipInterface
-from vibey.domain.engine.remote_command import RemoteCommand
-from vibey.domain.engine.run_ownership import MIN_KEY_BYTES, NONCE_CHARS, TAG_CHARS, RunOwnership
+from vibey.domain.engine.services.interfaces.run_ownership_interface import RunOwnershipInterface
+from vibey.domain.engine.services.remote_command import RemoteCommand
+from vibey.domain.engine.services.run_ownership import RunOwnership
 
 KEY = bytes(range(32))
 NONCE = "0123456789abcdef01234567"
@@ -20,7 +20,7 @@ def test_it_meets_its_declared_seam() -> None:
 
 def test_a_minted_id_is_a_request_id_and_names_a_run() -> None:
     minted = RunOwnership(KEY).mint(PHONE, NONCE)
-    assert len(minted) == NONCE_CHARS + 1 + TAG_CHARS <= 64
+    assert len(minted) == RunOwnership.NONCE_CHARS + 1 + RunOwnership.TAG_CHARS <= 64
     assert minted.startswith(f"{NONCE}-")
     assert RemoteCommand.REQUEST_ID.fullmatch(minted)
     assert RemoteCommand(("status",), minted).run_name == f"vibey {minted}"
@@ -49,7 +49,15 @@ def _flip(text: str, index: int) -> str:
     return text[:index] + replacement + text[index + 1 :]
 
 
-@pytest.mark.parametrize("index", [0, NONCE_CHARS - 1, NONCE_CHARS + 1, NONCE_CHARS + TAG_CHARS])
+@pytest.mark.parametrize(
+    "index",
+    [
+        0,
+        RunOwnership.NONCE_CHARS - 1,
+        RunOwnership.NONCE_CHARS + 1,
+        RunOwnership.NONCE_CHARS + RunOwnership.TAG_CHARS,
+    ],
+)
 def test_a_tampered_nonce_or_tag_is_refused(index: int) -> None:
     ownership = RunOwnership(KEY)
     minted = ownership.mint(PHONE, NONCE)
@@ -63,11 +71,11 @@ def test_a_tampered_nonce_or_tag_is_refused(index: int) -> None:
         "0123456789abcdef",  # a random CLI id: never minted for anyone
         "0123456789abcdef0123456789abcdef",
         f"{NONCE}-",
-        f"{NONCE}-{'0' * (TAG_CHARS - 1)}",
-        f"{NONCE}-{'0' * (TAG_CHARS + 1)}",
-        f"{NONCE.upper()}-{'0' * TAG_CHARS}",
-        f"{NONCE}_{'0' * TAG_CHARS}",
-        f"{NONCE}-{'0' * TAG_CHARS}-x",
+        f"{NONCE}-{'0' * (RunOwnership.TAG_CHARS - 1)}",
+        f"{NONCE}-{'0' * (RunOwnership.TAG_CHARS + 1)}",
+        f"{NONCE.upper()}-{'0' * RunOwnership.TAG_CHARS}",
+        f"{NONCE}_{'0' * RunOwnership.TAG_CHARS}",
+        f"{NONCE}-{'0' * RunOwnership.TAG_CHARS}-x",
     ],
 )
 def test_anything_not_shaped_like_a_minted_id_is_refused(request_id: str) -> None:
@@ -75,11 +83,13 @@ def test_anything_not_shaped_like_a_minted_id_is_refused(request_id: str) -> Non
 
 
 def test_a_short_key_is_refused() -> None:
-    with pytest.raises(ValueError, match=f"at least {MIN_KEY_BYTES} bytes"):
-        RunOwnership(b"k" * (MIN_KEY_BYTES - 1))
+    with pytest.raises(ValueError, match=f"at least {RunOwnership.MIN_KEY_BYTES} bytes"):
+        RunOwnership(b"k" * (RunOwnership.MIN_KEY_BYTES - 1))
 
 
-@pytest.mark.parametrize("nonce", ["", NONCE[:-1], NONCE + "0", NONCE.upper(), "g" * NONCE_CHARS])
+@pytest.mark.parametrize(
+    "nonce", ["", NONCE[:-1], NONCE + "0", NONCE.upper(), "g" * RunOwnership.NONCE_CHARS]
+)
 def test_a_nonce_that_is_not_hex_of_the_right_length_is_refused(nonce: str) -> None:
     with pytest.raises(ValueError, match="lowercase hex"):
         RunOwnership(KEY).mint(PHONE, nonce)

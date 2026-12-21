@@ -215,7 +215,7 @@ def test_a_lane_command_runs_its_own_python_despite_a_foreign_venv(
 
 def test_qwenloops_shell_tool_sees_the_lane_venv_once_entered(lane: Path, foreign: Path) -> None:
     """The real seam: the shell tool hands every command this process's environment."""
-    from vibey.infrastructure.qwenloop.tools import SandboxTools
+    from vibey.infrastructure.qwenloop.services.sandbox_tools import SandboxTools
 
     with mock.patch.dict(os.environ, inherited(foreign), clear=True):
         LaneEnvironment(lane).enter()

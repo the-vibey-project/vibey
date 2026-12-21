@@ -5,10 +5,10 @@ import asyncio
 from unittest.mock import AsyncMock, Mock
 from uuid import uuid4
 
-from vibey.application.engine.bounded_preflight import bounded_preflight
-from vibey.application.engine.dto import PreflightResult
-from vibey.application.engine.preflight import ConductorPreflight
-from vibey.domain.engine.engine import EngineId
+from vibey.application.engine.contracts.preflight_result import PreflightResult
+from vibey.application.engine.services.bounded_preflight import BoundedPreflight
+from vibey.application.engine.services.conductor_preflight import ConductorPreflight
+from vibey.domain.engine.models.engine_id import EngineId
 
 
 class _Hangs:
@@ -23,11 +23,11 @@ class _Answers:
 
 
 async def test_an_answer_in_time_is_passed_through() -> None:
-    assert (await bounded_preflight(_Answers(), timeout=5)).auth_ok is True  # type: ignore[arg-type]
+    assert (await BoundedPreflight.bounded_preflight(_Answers(), timeout=5)).auth_ok is True  # type: ignore[arg-type]
 
 
 async def test_a_check_that_hangs_is_reported_as_not_checked_and_says_how_to_go_on() -> None:
-    result = await bounded_preflight(_Hangs(), timeout=0.05)  # type: ignore[arg-type]
+    result = await BoundedPreflight.bounded_preflight(_Hangs(), timeout=0.05)  # type: ignore[arg-type]
 
     assert (result.installed, result.auth_ok, result.version) == (False, False, None)
     assert "did not answer in 0.05s" in result.detail

@@ -5,18 +5,17 @@ from uuid import uuid4
 
 import pytest
 
-from vibey.application.engine.dto import EngineHealthRecord
-from vibey.domain.engine.circuit import CircuitState
-from vibey.domain.engine.job import JobState
-from vibey.domain.engine.ledger import EventKind, LedgerEvent, Provenance, UnrecognizedEventKind
-from vibey.domain.engine.phase import Phase
-from vibey.tui.engine.dashboard import (
-    DashboardState,
-    VibeyDashboardApp,
-    format_circuit_summary,
-    format_event_row,
-    format_queue_summary,
-)
+from vibey.application.engine.contracts.engine_health_record import EngineHealthRecord
+from vibey.domain.engine.models.circuit_state import CircuitState
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.job_state import JobState
+from vibey.domain.engine.models.ledger_event import LedgerEvent
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.models.unrecognized_event_kind import UnrecognizedEventKind
+from vibey.tui.engine.controllers.dashboard import Dashboard
+from vibey.tui.engine.models.dashboard_state import DashboardState
+from vibey.tui.engine.services.vibey_dashboard_app import VibeyDashboardApp
 
 
 def test_format_helpers() -> None:
@@ -24,7 +23,7 @@ def test_format_helpers() -> None:
         "claudeloop": "closed",
         "codexloop": "open",
     }
-    summary = format_circuit_summary(circuits)
+    summary = Dashboard.format_circuit_summary(circuits)
     assert "claudeloop: closed" in summary
     assert "codexloop: open" in summary
 
@@ -36,7 +35,7 @@ def test_format_helpers() -> None:
         JobState.SUCCEEDED: 5,
         JobState.FAILED: 0,
     }
-    q_summary = format_queue_summary(queue)
+    q_summary = Dashboard.format_queue_summary(queue)
     assert "READY: 2" in q_summary
     assert "LEASED: 1" in q_summary
     assert "SUCCEEDED: 5" in q_summary
@@ -57,7 +56,7 @@ def test_format_helpers() -> None:
         payload={"commit": "abc1234"},
         digest="sha256:test",
     )
-    row = format_event_row(event)
+    row = Dashboard.format_event_row(event)
     assert "#42" in row
     assert "BUILD" in row
     assert "SavePointCreated" in row
@@ -155,14 +154,14 @@ async def test_fetch_dashboard_state_from_db(
 
     import asyncpg
 
-    from vibey.application.engine.dto import EnqueueRequest
-    from vibey.bootstrap.engine.bootstrap import build_app, database_url
-    from vibey.domain.engine.job import idempotency_key
-    from vibey.infrastructure.engine.db.engine_health_repository import (
+    from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
+    from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
+    from vibey.domain.engine.services.job import Job
+    from vibey.infrastructure.engine.models.ledger_event_draft import LedgerEventDraft
+    from vibey.infrastructure.engine.repositories.postgres_engine_health_repository import (
         PostgresEngineHealthRepository,
     )
-    from vibey.infrastructure.engine.engines.tailer import LedgerEventDraft
-    from vibey.tui.engine.dashboard import fetch_dashboard_state
+    from vibey.tui.engine.controllers.dashboard import Dashboard
 
     url = os.environ.get(
         "VIBEY_TEST_DATABASE_URL",
@@ -170,13 +169,13 @@ async def test_fetch_dashboard_state_from_db(
     )
     monkeypatch.setenv("VIBEY_PG_URL", url)
 
-    conn = await asyncpg.connect(database_url())
+    conn = await asyncpg.connect(BootstrapSupport.database_url())
     await conn.execute("DROP SCHEMA IF EXISTS public CASCADE")
     await conn.execute("CREATE SCHEMA IF NOT EXISTS public")
 
     await conn.close()
 
-    async with build_app() as resources:
+    async with BootstrapSupport.build_app() as resources:
         project = await resources.projects.create(
             "tui-test-proj",
             tmp_path,
@@ -210,7 +209,9 @@ async def test_fetch_dashboard_state_from_db(
                 cycle=project.cycle,
                 phase=Phase.INTAKE,
                 kind="test.job",
-                idempotency_key=idempotency_key(project.project_id, project.cycle, "test.job", "1"),
+                idempotency_key=Job.idempotency_key(
+                    project.project_id, project.cycle, "test.job", "1"
+                ),
                 requirement={},
             )
         )
@@ -231,7 +232,7 @@ async def test_fetch_dashboard_state_from_db(
             )
         )
 
-        state = await fetch_dashboard_state(
+        state = await Dashboard.fetch_dashboard_state(
             projects=resources.projects,
             jobs=resources.jobs,
             health=health_repo,
@@ -295,8 +296,9 @@ async def test_dashboard_refresh_action() -> None:
 
 @pytest.mark.asyncio
 async def test_build_replay_states_and_replay_app() -> None:
-    from vibey.application.engine.dto import ProjectRecord
-    from vibey.tui.engine.dashboard import VibeyReplayApp, build_replay_states
+    from vibey.application.engine.contracts.project_record import ProjectRecord
+    from vibey.tui.engine.controllers.dashboard import Dashboard
+    from vibey.tui.engine.services.vibey_replay_app import VibeyReplayApp
 
     project_id = uuid4()
     project = ProjectRecord(
@@ -344,7 +346,7 @@ async def test_build_replay_states_and_replay_app() -> None:
         digest="d2",
     )
 
-    states = build_replay_states(project, [ev1, ev2])
+    states = Dashboard.build_replay_states(project, [ev1, ev2])
     assert len(states) == 3
     assert states[0].phase == Phase.INTAKE
     assert states[1].phase == Phase.INTAKE
@@ -377,8 +379,8 @@ async def test_build_replay_states_and_replay_app() -> None:
 def test_the_dashboard_shows_and_steps_past_a_kind_this_vibey_does_not_know() -> None:
     """vibey#275: a newer vibey's event appears in the tail under its own kind
     and moves none of the decisions the dashboard derives from known kinds."""
-    from vibey.application.engine.dto import ProjectRecord
-    from vibey.tui.engine.dashboard import build_replay_states
+    from vibey.application.engine.contracts.project_record import ProjectRecord
+    from vibey.tui.engine.controllers.dashboard import Dashboard
 
     project_id = uuid4()
     project = ProjectRecord(
@@ -425,7 +427,7 @@ def test_the_dashboard_shows_and_steps_past_a_kind_this_vibey_does_not_know() ->
         digest="d2",
     )
 
-    assert "VisualDesignRevoked" in format_event_row(newer)
-    states = build_replay_states(project, [opted_in, newer])
+    assert "VisualDesignRevoked" in Dashboard.format_event_row(newer)
+    states = Dashboard.build_replay_states(project, [opted_in, newer])
     assert states[-1].visual_decision == "OPTED_IN"
     assert states[-1].ledger_tail[-1] is newer

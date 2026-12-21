@@ -10,15 +10,14 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from vibey.domain.codexloop.capacity import Available, PlanWindows, RateLimitWindow
-from vibey.domain.codexloop.forecast import (
-    BurnRate,
-    CapacityForecast,
-    Headroom,
-    WindDownPolicy,
-    forecast,
-    should_wind_down,
-)
+from vibey.domain.codexloop.models.available import Available
+from vibey.domain.codexloop.models.burn_rate import BurnRate
+from vibey.domain.codexloop.models.capacity_forecast import CapacityForecast
+from vibey.domain.codexloop.models.plan_windows import PlanWindows
+from vibey.domain.codexloop.models.rate_limit_window import RateLimitWindow
+from vibey.domain.codexloop.models.wind_down_policy import WindDownPolicy
+from vibey.domain.codexloop.services.forecast_support import ForecastSupport
+from vibey.domain.codexloop.services.headroom import Headroom
 
 AVAILABLE_UNKNOWN = Available()
 
@@ -48,7 +47,7 @@ def _forecast(**kwargs: object) -> CapacityForecast:
     }
     params.update(kwargs)
     available = params.pop("available")
-    return forecast(available, **params)  # type: ignore[arg-type]
+    return ForecastSupport.forecast(available, **params)  # type: ignore[arg-type]
 
 
 # --- F1: unknown is never exhausted -----------------------------------------
@@ -59,7 +58,7 @@ def test_f1_unknown_vendor_headroom_never_winds_down() -> None:
     with "none left" is how a healthy run gets killed for no reason."""
     projection = _forecast(available=AVAILABLE_UNKNOWN)
     assert projection.known is False
-    assert should_wind_down(projection, ON, turns_spent=5) is None
+    assert ForecastSupport.should_wind_down(projection, ON, turns_spent=5) is None
 
 
 def test_f1_unknown_is_not_zero() -> None:
@@ -83,7 +82,7 @@ def test_f2_a_stale_vendor_reading_cannot_trigger_a_wind_down() -> None:
         available=available_at(0.99),
         capacity_as_of=NOW - timedelta(hours=2),
     )
-    assert should_wind_down(projection, ON, turns_spent=5) is None
+    assert ForecastSupport.should_wind_down(projection, ON, turns_spent=5) is None
 
 
 # --- F3: never before the first completed turn ------------------------------
@@ -93,12 +92,12 @@ def test_f3_no_wind_down_before_any_turn_has_completed() -> None:
     """Otherwise a run starting at 90% utilization hands off an empty brief and
     engines pass nothing to each other forever."""
     projection = _forecast(available=available_at(0.99), turns_spent=0, capacity_as_of=NOW)
-    assert should_wind_down(projection, ON, turns_spent=0) is None
+    assert ForecastSupport.should_wind_down(projection, ON, turns_spent=0) is None
 
 
 def test_f3_the_same_forecast_does_wind_down_after_one_turn() -> None:
     projection = _forecast(available=available_at(0.99), turns_spent=1, capacity_as_of=NOW)
-    assert should_wind_down(projection, ON, turns_spent=1) is not None
+    assert ForecastSupport.should_wind_down(projection, ON, turns_spent=1) is not None
 
 
 # --- F4: monotone ------------------------------------------------------------
@@ -114,8 +113,8 @@ def test_f4_lowering_headroom_never_switches_a_wind_down_back_off(high: float, d
     # utilization is "used", so a *higher* utilization is *lower* headroom.
     looser = _forecast(available=available_at(low), capacity_as_of=NOW)
     tighter = _forecast(available=available_at(high), capacity_as_of=NOW)
-    if should_wind_down(looser, ON, turns_spent=5) is not None:
-        assert should_wind_down(tighter, ON, turns_spent=5) is not None
+    if ForecastSupport.should_wind_down(looser, ON, turns_spent=5) is not None:
+        assert ForecastSupport.should_wind_down(tighter, ON, turns_spent=5) is not None
 
 
 # --- F5: binding is the minimum KNOWN dimension ------------------------------
@@ -146,7 +145,7 @@ def test_the_policy_is_off_by_default() -> None:
     every run. The first release only measures."""
     assert WindDownPolicy().enabled is False
     projection = _forecast(available=available_at(0.99), capacity_as_of=NOW)
-    assert should_wind_down(projection, WindDownPolicy(), turns_spent=5) is None
+    assert ForecastSupport.should_wind_down(projection, WindDownPolicy(), turns_spent=5) is None
 
 
 def test_a_dollar_budget_running_out_winds_down_on_the_turn_reserve() -> None:
@@ -158,7 +157,7 @@ def test_a_dollar_budget_running_out_winds_down_on_the_turn_reserve() -> None:
     )
     assert projection.turns_until_exhaustion is not None
     assert projection.turns_until_exhaustion < 1.0
-    assert should_wind_down(projection, ON, turns_spent=10) is not None
+    assert ForecastSupport.should_wind_down(projection, ON, turns_spent=10) is not None
 
 
 def test_plenty_of_headroom_does_not_wind_down() -> None:
@@ -168,7 +167,7 @@ def test_plenty_of_headroom_does_not_wind_down() -> None:
         max_turns=100,
         turns_spent=5,
     )
-    assert should_wind_down(projection, ON, turns_spent=5) is None
+    assert ForecastSupport.should_wind_down(projection, ON, turns_spent=5) is None
 
 
 # --- remaining branches ------------------------------------------------------
@@ -205,6 +204,6 @@ def test_the_turn_reserve_fires_when_headroom_alone_would_not() -> None:
         max_turns=10,
         turns_spent=8,
     )
-    wind_down = should_wind_down(projection, ON, turns_spent=8)
+    wind_down = ForecastSupport.should_wind_down(projection, ON, turns_spent=8)
     assert wind_down is not None
     assert wind_down.reason == "turn_reserve"

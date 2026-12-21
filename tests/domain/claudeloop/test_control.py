@@ -3,38 +3,36 @@ from __future__ import annotations
 
 import pytest
 
-from vibey.domain.claudeloop.control import (
-    ApproveToolCommand,
-    DenyToolCommand,
-    PromptDeferredCommand,
-    PromptNowCommand,
-    ResourceMutateCommand,
-    ResponseFeedbackCommand,
-    SetCwdCommand,
-    SetEffortCommand,
-    SetModelCommand,
-    SetPresetCommand,
-    StopCommand,
-    stop_outranks,
-)
+from vibey.domain.claudeloop.models.approve_tool_command import ApproveToolCommand
+from vibey.domain.claudeloop.models.deny_tool_command import DenyToolCommand
+from vibey.domain.claudeloop.models.prompt_deferred_command import PromptDeferredCommand
+from vibey.domain.claudeloop.models.prompt_now_command import PromptNowCommand
+from vibey.domain.claudeloop.models.resource_mutate_command import ResourceMutateCommand
+from vibey.domain.claudeloop.models.response_feedback_command import ResponseFeedbackCommand
+from vibey.domain.claudeloop.models.set_cwd_command import SetCwdCommand
+from vibey.domain.claudeloop.models.set_effort_command import SetEffortCommand
+from vibey.domain.claudeloop.models.set_model_command import SetModelCommand
+from vibey.domain.claudeloop.models.set_preset_command import SetPresetCommand
+from vibey.domain.claudeloop.models.stop_command import StopCommand
+from vibey.domain.claudeloop.services.control import Control
 
 
 def test_stop_alone() -> None:
-    assert stop_outranks([StopCommand()]) == [StopCommand()]
+    assert Control.stop_outranks([StopCommand()]) == [StopCommand()]
 
 
 def test_latest_prompt_now_wins() -> None:
-    result = stop_outranks([PromptNowCommand(text="a"), PromptNowCommand(text="b")])
+    result = Control.stop_outranks([PromptNowCommand(text="a"), PromptNowCommand(text="b")])
     assert result == [PromptNowCommand(text="b")]
 
 
 def test_now_and_deferred_both_kept() -> None:
-    result = stop_outranks([PromptDeferredCommand(text="d"), PromptNowCommand(text="n")])
+    result = Control.stop_outranks([PromptDeferredCommand(text="d"), PromptNowCommand(text="n")])
     assert result == [PromptNowCommand(text="n"), PromptDeferredCommand(text="d")]
 
 
 def test_empty_batch() -> None:
-    assert stop_outranks([]) == []
+    assert Control.stop_outranks([]) == []
 
 
 def test_blank_prompts_rejected() -> None:
@@ -50,7 +48,7 @@ def test_blank_model_rejected() -> None:
 
 
 def test_profile_commands_latest_wins() -> None:
-    result = stop_outranks(
+    result = Control.stop_outranks(
         [
             SetPresetCommand(preset="low"),
             SetPresetCommand(preset="high"),

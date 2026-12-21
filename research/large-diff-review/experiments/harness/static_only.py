@@ -13,7 +13,7 @@ from cases import CaseBook
 from client import RESULTS
 from review import STATIC
 
-from vibey.infrastructure.gh import local_review as lr
+from vibey.infrastructure.gh.services.local_review import LocalReview
 
 # Style/documentation families that say nothing about correctness.
 STYLE = (
@@ -88,7 +88,7 @@ def main() -> int:
         path = case.path
         before = c.built.before
         after = c.built.after
-        ranges = lr.SOURCE_CONTEXT.changed(c.diff).get(path, [])
+        ranges = LocalReview.source_context().changed(c.diff).get(path, [])
         pre = Counter(said for _, said in STATIC.diagnostics(path, before))
         new = []
         for line, said in STATIC.diagnostics(path, after):

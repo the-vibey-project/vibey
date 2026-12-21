@@ -18,11 +18,13 @@ import httpx
 import pytest
 
 from tests.fakes.s3 import ACCESS, BUCKET, ENDPOINT, SECRET, FakeS3
-from vibey.application.engine.run_inputs_settings import RunInputsSettingsLoader
-from vibey.cli.engine.interfaces.run_inputs_doctor_interface import RunInputsDoctorInterface
-from vibey.cli.engine.run_inputs_doctor import RUN_INPUTS_DOCTOR, RunInputsDoctor
-from vibey.domain.engine.run_input import InputStoreLocation
-from vibey.infrastructure.engine.trusted_table_reader import TomlTrustedTableReader
+from vibey.application.engine.services.run_inputs_settings_loader import RunInputsSettingsLoader
+from vibey.cli.engine.services.interfaces.run_inputs_doctor_interface import (
+    RunInputsDoctorInterface,
+)
+from vibey.cli.engine.services.run_inputs_doctor import RunInputsDoctor
+from vibey.domain.engine.services.input_store_location import InputStoreLocation
+from vibey.infrastructure.engine.services.toml_trusted_table_reader import TomlTrustedTableReader
 
 SEAWEED = f'[inputs]\nstore = "seaweedfs"\nendpoint = "{ENDPOINT}"\nbucket = "{BUCKET}"\n'
 ENV = {"VIBEY_INPUTS_ACCESS_KEY": ACCESS, "VIBEY_INPUTS_SECRET_KEY": SECRET}
@@ -55,7 +57,7 @@ def _one(doctor: RunInputsDoctor) -> tuple[str, bool]:
 
 
 def test_the_doctor_meets_its_interface() -> None:
-    assert isinstance(RUN_INPUTS_DOCTOR, RunInputsDoctorInterface)
+    assert isinstance(RunInputsDoctor.run_inputs_doctor(), RunInputsDoctorInterface)
 
 
 def test_a_local_store_not_made_yet_under_a_writable_parent_passes(tmp_path: Path) -> None:
@@ -226,7 +228,7 @@ def test_an_exception_in_the_probe_is_unknown_never_a_crash(tmp_path: Path) -> N
 def test_the_default_store_is_the_composition_roots(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from vibey.infrastructure.engine.inputs.seaweedfs_input_store import SeaweedFsInputStore
+    from vibey.infrastructure.engine.repositories.seaweed_fs_input_store import SeaweedFsInputStore
 
     location = InputStoreLocation(kind="seaweedfs", endpoint=ENDPOINT, bucket=BUCKET)
     doctor = RunInputsDoctor(environ=lambda: ENV)
@@ -238,11 +240,11 @@ def test_the_default_store_is_the_composition_roots(
 def test_the_default_seams_read_your_own_file(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    from vibey.bootstrap.engine import bootstrap
+    from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
 
     doctor = RunInputsDoctor()
-    assert doctor._user_config() == bootstrap.acp_user_config()  # noqa: SLF001
-    assert doctor._state_root() == bootstrap.run_inputs_root()  # noqa: SLF001
+    assert doctor._user_config() == BootstrapSupport.acp_user_config()  # noqa: SLF001
+    assert doctor._state_root() == BootstrapSupport.run_inputs_root()  # noqa: SLF001
     assert doctor._environ() is os.environ  # noqa: SLF001
 
 
@@ -259,14 +261,14 @@ def test_a_secret_in_secret_key_env_never_reaches_any_output(
     """Review B2, across every surface that reads [inputs]: doctor, `vibey inputs`, and the
     worker's composition. A 40-character secret appears in no line, error or log record."""
     import logging
+    from unittest.mock import Mock
 
     from typer.testing import CliRunner
 
-    import vibey.cli.engine.inputs as inputs_module
-    from vibey.bootstrap.engine import bootstrap
-    from vibey.cli.engine.inputs import InputsCommands
-    from vibey.cli.engine.main import app
-    from vibey.domain.engine.config import ConfigError
+    from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
+    from vibey.cli.engine.controllers.main import Main
+    from vibey.cli.engine.services.inputs_commands import InputsCommands
+    from vibey.domain.engine.models.config_error import ConfigError
 
     table = SEAWEED + f'secret_key_env = "{secret}"\n'
     config = tmp_path / "config" / "vibey.toml"
@@ -286,16 +288,16 @@ def test_a_secret_in_secret_key_env_never_reaches_any_output(
             project_config=lambda: tmp_path / "none" / "vibey.toml",
         )
         mp = pytest.MonkeyPatch()
-        mp.setattr(inputs_module, "INPUTS", commands)
-        mp.setattr(bootstrap, "acp_user_config", lambda: config)
+        mp.setattr(InputsCommands, "inputs", Mock(return_value=commands))
+        mp.setattr(BootstrapSupport, "acp_user_config", lambda: config)
         try:
             runner = CliRunner()
             for args in (("add", str(uuid4()), "--paste", "x"), ("list", str(uuid4()))):
-                result = runner.invoke(app, ["inputs", *args])
+                result = runner.invoke(Main.app, ["inputs", *args])
                 assert result.exit_code == 78
                 assert secret not in result.output
             with pytest.raises(ConfigError) as caught:
-                bootstrap.run_inputs_location()
+                BootstrapSupport.run_inputs_location()
             assert secret not in str(caught.value)
         finally:
             mp.undo()

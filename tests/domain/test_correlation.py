@@ -4,17 +4,15 @@
 import inspect
 from uuid import NAMESPACE_URL, UUID, uuid4, uuid5
 
-from vibey.domain.engine.correlation import (
-    DELIVERY_CORRELATION,
-    DELIVERY_NAMESPACE,
-    DELIVERY_NAMESPACE_URI,
-    CorrelationId,
-    DeliveryCorrelation,
-)
+from vibey.domain.engine.models.correlation_id import CorrelationId
+from vibey.domain.engine.services.correlation import Correlation
+from vibey.domain.engine.services.delivery_correlation import DeliveryCorrelation
 
 
 def test_namespace_is_the_fold_of_the_published_uri() -> None:
-    assert uuid5(NAMESPACE_URL, DELIVERY_NAMESPACE_URI) == DELIVERY_NAMESPACE
+    assert (
+        uuid5(NAMESPACE_URL, Correlation.DELIVERY_NAMESPACE_URI) == Correlation.DELIVERY_NAMESPACE
+    )
 
 
 def test_same_project_yields_the_same_id_every_time() -> None:
@@ -23,7 +21,7 @@ def test_same_project_yields_the_same_id_every_time() -> None:
     second = DeliveryCorrelation().for_project(project_id)
 
     assert first == second
-    assert first.value == uuid5(DELIVERY_NAMESPACE, str(project_id))
+    assert first.value == uuid5(Correlation.DELIVERY_NAMESPACE, str(project_id))
 
 
 def test_different_projects_yield_different_ids() -> None:
@@ -56,7 +54,7 @@ def test_a_custom_namespace_partitions_the_ids() -> None:
 
 
 def test_default_namespace_is_the_published_one() -> None:
-    assert DeliveryCorrelation().namespace == DELIVERY_NAMESPACE
+    assert DeliveryCorrelation().namespace == Correlation.DELIVERY_NAMESPACE
 
 
 def test_correlation_id_renders_as_its_uuid() -> None:
@@ -69,8 +67,8 @@ def test_the_published_deriver_behaves_like_a_fresh_one() -> None:
     derive exactly what a freshly constructed deriver derives."""
     project_id = uuid4()
 
-    assert DELIVERY_CORRELATION.namespace == DELIVERY_NAMESPACE
+    assert Correlation.delivery_correlation().namespace == Correlation.DELIVERY_NAMESPACE
     assert (
-        DELIVERY_CORRELATION.for_project(project_id).value
+        Correlation.delivery_correlation().for_project(project_id).value
         == DeliveryCorrelation().for_project(project_id).value
     )

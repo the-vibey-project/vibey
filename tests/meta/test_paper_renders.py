@@ -17,7 +17,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from vibey.infrastructure.gh.paper import convert
+from vibey.infrastructure.gh.services.paper import Paper
 
 REPO = Path(__file__).resolve().parents[2]
 PAPER = REPO / "docs" / "paper.md"
@@ -67,7 +67,7 @@ def test_every_emphasis_closes_on_the_line_it_opens() -> None:
 
 
 def test_the_rendered_body_contains_no_escaped_tex() -> None:
-    doc = convert(PAPER.read_text(encoding="utf-8"))
+    doc = Paper.convert(PAPER.read_text(encoding="utf-8"))
     # A figure passes through verbatim, and a TikZ line break before math (`\\$x$`)
     # contains the two characters of an escaped dollar without being one.
     escaped = [

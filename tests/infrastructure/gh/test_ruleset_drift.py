@@ -12,11 +12,15 @@ from typing import Any
 
 import pytest
 
-from vibey.cli.gh import cli
-from vibey.infrastructure.gh import rulesets as rs
-from vibey.infrastructure.gh.config import GhConfig, RulesetConfig, RulesetsConfig
-from vibey.infrastructure.gh.interfaces.ruleset_drift_interface import RulesetDriftInterface
-from vibey.infrastructure.gh.ruleset_drift import RulesetDrift
+from vibey.cli.gh.services.cli import Cli
+from vibey.infrastructure.gh.models.gh_config import GhConfig
+from vibey.infrastructure.gh.models.rulesets_config import RulesetsConfig
+from vibey.infrastructure.gh.services.diff import Diff
+from vibey.infrastructure.gh.services.interfaces.ruleset_drift_interface import (
+    RulesetDriftInterface,
+)
+from vibey.infrastructure.gh.services.ruleset_config import RulesetConfig
+from vibey.infrastructure.gh.services.ruleset_drift import RulesetDrift
 
 REPO = "o/r"
 INTEGRATION = RulesetConfig(required_checks=("gates",), bypass_actors=("OrganizationAdmin",))
@@ -38,23 +42,23 @@ def as_live(payload: dict[str, Any], ruleset_id: int) -> dict[str, Any]:
     live = copy.deepcopy(payload)
     live["id"] = ruleset_id
     for rule in live["rules"]:
-        if rule["type"] == rs.PULL_REQUEST:
+        if rule["type"] == Diff.PULL_REQUEST:
             rule["parameters"]["automatic_copilot_code_review_enabled"] = False
-        if rule["type"] == rs.STATUS_CHECKS:
+        if rule["type"] == Diff.STATUS_CHECKS:
             rule["parameters"]["do_not_enforce_on_create"] = False
             for check in rule["parameters"]["required_status_checks"]:
                 check["integration_id"] = 15368
-        if rule["type"] == rs.CODE_COVERAGE:
+        if rule["type"] == Diff.CODE_COVERAGE:
             # Sent without an unset threshold (the API refuses a null one), echoed with it.
-            for key in rs.COVERAGE_THRESHOLDS:
+            for key in Diff.COVERAGE_THRESHOLDS:
                 rule["parameters"].setdefault(key, None)
     return live
 
 
 def matching() -> list[dict[str, Any]]:
     return [
-        as_live(rs.build_ruleset("develop", INTEGRATION), 1),
-        as_live(rs.build_ruleset("main", RELEASE), 2),
+        as_live(Diff.build_ruleset("develop", INTEGRATION), 1),
+        as_live(Diff.build_ruleset("main", RELEASE), 2),
     ]
 
 
@@ -108,8 +112,8 @@ def test_every_difference_in_a_declared_ruleset_is_named(tmp_path):
         {"actor_id": 2, "actor_type": "RepositoryRole", "bypass_mode": "always"}
     ]
     rules = {rule["type"]: rule for rule in release["rules"]}
-    rules[rs.PULL_REQUEST]["parameters"]["allowed_merge_methods"] = ["merge", "squash", "rebase"]
-    release["rules"] = [rule for rule in release["rules"] if rule["type"] != rs.STATUS_CHECKS] + [
+    rules[Diff.PULL_REQUEST]["parameters"]["allowed_merge_methods"] = ["merge", "squash", "rebase"]
+    release["rules"] = [rule for rule in release["rules"] if rule["type"] != Diff.STATUS_CHECKS] + [
         {"type": "creation"}
     ]
     problems = RulesetDrift().compare(cfg(tmp_path), live)
@@ -145,8 +149,8 @@ def covered(tmp_path: Path) -> GhConfig:
 
 def covered_live(config: GhConfig) -> list[dict[str, Any]]:
     return [
-        as_live(rs.build_ruleset("develop", config.rulesets.integration), 1),
-        as_live(rs.build_ruleset("main", config.rulesets.release), 2),
+        as_live(Diff.build_ruleset("develop", config.rulesets.integration), 1),
+        as_live(Diff.build_ruleset("main", config.rulesets.release), 2),
     ]
 
 
@@ -166,7 +170,7 @@ def test_a_live_drop_nobody_declared_is_drift_though_the_payload_omits_it(tmp_pa
     config = covered(tmp_path)
     live = covered_live(config)
     for rule in live[1]["rules"]:
-        if rule["type"] == rs.CODE_COVERAGE:
+        if rule["type"] == Diff.CODE_COVERAGE:
             rule["parameters"]["max_coverage_drop"] = 5
     assert RulesetDrift().compare(config, live) == ("vibey-gh: main: rule code_coverage differs",)
 
@@ -174,7 +178,7 @@ def test_a_live_drop_nobody_declared_is_drift_though_the_payload_omits_it(tmp_pa
 def test_a_declared_coverage_floor_missing_live_is_drift(tmp_path):
     config = covered(tmp_path)
     live = covered_live(config)
-    live[1]["rules"] = [rule for rule in live[1]["rules"] if rule["type"] != rs.CODE_COVERAGE]
+    live[1]["rules"] = [rule for rule in live[1]["rules"] if rule["type"] != Diff.CODE_COVERAGE]
     assert RulesetDrift().compare(config, live) == (
         "vibey-gh: main: rule code_coverage is missing",
     )
@@ -184,7 +188,7 @@ def test_a_live_coverage_floor_that_differs_is_drift(tmp_path):
     config = covered(tmp_path)
     live = covered_live(config)
     for rule in live[0]["rules"]:
-        if rule["type"] == rs.CODE_COVERAGE:
+        if rule["type"] == Diff.CODE_COVERAGE:
             rule["parameters"] = {"minimum_coverage": 90, "max_coverage_drop": 1}
     assert RulesetDrift().compare(config, live) == (
         "vibey-gh: develop: rule code_coverage differs",
@@ -212,8 +216,8 @@ def test_a_live_rule_declared_absent_is_drift_until_it_is_removed(tmp_path):
         ),
     )
     live = [
-        as_live(rs.build_ruleset("develop", config.rulesets.integration), 1),
-        as_live(rs.build_ruleset("main", config.rulesets.release), 2),
+        as_live(Diff.build_ruleset("develop", config.rulesets.integration), 1),
+        as_live(Diff.build_ruleset("main", config.rulesets.release), 2),
     ]
     assert RulesetDrift().compare(config, live) == ()
     live[0]["rules"].append(
@@ -314,7 +318,7 @@ def test_the_cli_check_flag_runs_the_read_only_check(monkeypatch):
     seen = []
     monkeypatch.setattr(RulesetDrift, "run", lambda self: seen.append("check") or 1)
     monkeypatch.setattr(
-        rs, "reconcile", lambda *a, **k: pytest.fail("--check must never reconcile anything")
+        Diff, "reconcile", lambda *a, **k: pytest.fail("--check must never reconcile anything")
     )
-    assert cli.main(["rulesets", "--check"]) == 1
+    assert Cli.main(["rulesets", "--check"]) == 1
     assert seen == ["check"]

@@ -5,8 +5,9 @@ from __future__ import annotations
 
 import pytest
 
-from vibey.domain.codexloop.errors import ConfigurationError
-from vibey.domain.codexloop.plan import PlanItem, WorkPlan
+from vibey.domain.codexloop.models.configuration_error import ConfigurationError
+from vibey.domain.codexloop.models.plan_item import PlanItem
+from vibey.domain.codexloop.services.work_plan import WorkPlan
 
 MARKDOWN_PLAN = """\
 # Authentication

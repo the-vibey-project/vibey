@@ -7,13 +7,16 @@ from pathlib import Path
 
 import pytest
 
-from vibey.domain.qwenloop.config import ToolLimits
-from vibey.infrastructure.qwenloop.interfaces.web_search_interface import (
+from vibey.domain.qwenloop.models.tool_limits import ToolLimits
+from vibey.infrastructure.qwenloop.services.interfaces.web_search_interface import (
     WebSearchInterface,
+)
+from vibey.infrastructure.qwenloop.services.interfaces.web_search_tool_interface import (
     WebSearchToolInterface,
 )
-from vibey.infrastructure.qwenloop.tools import ShellEnvironment
-from vibey.infrastructure.qwenloop.web_search import WebSearch, WebSearchTool, web_search
+from vibey.infrastructure.qwenloop.services.shell_environment import ShellEnvironment
+from vibey.infrastructure.qwenloop.services.web_search import WebSearch
+from vibey.infrastructure.qwenloop.services.web_search_tool import WebSearchTool
 
 HUB = {"VIBEY_HUB_URL": "http://127.0.0.1:28100", "VIBEY_WEB_TOKEN_FILE": "/runs/r/web-token"}
 """What a vibey worker gives a session that holds its own grant (SP-LOOPS Phase 6)."""
@@ -73,13 +76,15 @@ async def test_the_old_session_names_are_not_set_up(tmp_path: Path) -> None:
 async def test_by_default_the_tool_runs_the_vibey_beside_its_own_python_and_reads_its_state(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from vibey.infrastructure.qwenloop import web_search as module
+    from vibey.infrastructure.runners.services.vibey_command import VibeyCommand
 
     script = tmp_path / "bin" / "vibey"
     script.parent.mkdir()
     script.write_text('#!/bin/sh\necho "$0 $@"\n')
     script.chmod(0o755)
-    monkeypatch.setattr(module.VIBEY_COMMAND, "_executable", str(tmp_path / "bin" / "python"))
+    monkeypatch.setattr(
+        VibeyCommand.vibey_command(), "_executable", str(tmp_path / "bin" / "python")
+    )
     for name, value in HUB.items():
         monkeypatch.setenv(name, value)
     tool = WebSearchTool(tmp_path, ShellEnvironment(), ToolLimits())
@@ -176,7 +181,7 @@ async def test_web_search_tool_and_class_satisfy_interfaces(tmp_path: Path) -> N
 
 @pytest.mark.asyncio
 async def test_web_search_standalone_helper(tmp_path: Path) -> None:
-    result = await web_search("test", worktree=tmp_path, environment={})
+    result = await WebSearch.web_search("test", worktree=tmp_path, environment={})
     assert "not set up" in str(result["error"])
 
 

@@ -18,14 +18,17 @@ from uuid import UUID
 
 import pytest
 
-import vibey.bootstrap.engine.bootstrap as bootstrap
-from vibey.application.engine.interfaces import RunWebGrantsInterface
-from vibey.application.engine.loop_capabilities_service import DEADLINE_MARGIN
-from vibey.application.engine.run_web_grants import RunWebGrants
-from vibey.bootstrap.engine.bootstrap import run_web_grants
-from vibey.domain.engine.session_web_state import NO_HUB
-from vibey.infrastructure.engine.hub import running_hub
-from vibey.infrastructure.engine.hub.local_token import LocalTokenStore, ServingRecord
+import vibey.bootstrap.engine.services.bootstrap_support as bootstrap
+import vibey.infrastructure.engine.controllers.running_hub as running_hub
+from vibey.application.engine.services.interfaces.run_web_grants_interface import (
+    RunWebGrantsInterface,
+)
+from vibey.application.engine.services.loop_capabilities_service import LoopCapabilitiesService
+from vibey.application.engine.services.run_web_grants import RunWebGrants
+from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
+from vibey.domain.engine.models.session_web_state import SessionWebState
+from vibey.infrastructure.engine.models.serving_record import ServingRecord
+from vibey.infrastructure.engine.repositories.local_token_store import LocalTokenStore
 
 RUN = UUID("00000000-0000-4000-8000-000000000009")
 
@@ -37,11 +40,11 @@ def _run_folder(tmp_path: Path) -> Path:
 
 
 def test_without_a_hub_a_run_is_told_none(tmp_path: Path) -> None:
-    grants = run_web_grants(timedelta(hours=2), state_dir=tmp_path / "state")
+    grants = BootstrapSupport.run_web_grants(timedelta(hours=2), state_dir=tmp_path / "state")
     assert isinstance(grants, RunWebGrants)
     assert isinstance(grants, RunWebGrantsInterface)
     access = grants.open(RUN, _run_folder(tmp_path))
-    assert (access.state, access.reason) == ("none", NO_HUB)
+    assert (access.state, access.reason) == ("none", SessionWebState.NO_HUB)
     assert not (tmp_path / "state" / "sessions").exists()
 
 
@@ -62,10 +65,10 @@ def test_with_a_hub_a_run_is_minted_into_the_hubs_own_registry(
             return os.getpid()
 
     monkeypatch.setattr(running_hub, "ServeLock", _Held)
-    grants = run_web_grants(timedelta(hours=2), state_dir=state)
+    grants = BootstrapSupport.run_web_grants(timedelta(hours=2), state_dir=state)
     folder = _run_folder(tmp_path)
 
-    lifetime = (timedelta(hours=2) + DEADLINE_MARGIN).total_seconds()
+    lifetime = (timedelta(hours=2) + LoopCapabilitiesService.DEADLINE_MARGIN).total_seconds()
     before = time.time()
     access = grants.open(RUN, folder)
     after = time.time()
@@ -88,7 +91,7 @@ def test_by_default_the_state_folder_is_the_persons_own_hub_state(
     person.parent.mkdir()
     state = tmp_path / "persons-hub"
     person.write_text(f'[hub]\nstate_dir = "{state}"\n', encoding="utf-8")
-    monkeypatch.setattr(bootstrap, "acp_user_config", lambda: person)
+    monkeypatch.setattr(BootstrapSupport, "acp_user_config", lambda: person)
     seen: list[Path] = []
 
     class _Hub:
@@ -99,5 +102,5 @@ def test_by_default_the_state_folder_is_the_persons_own_hub_state(
             return None
 
     monkeypatch.setattr(bootstrap, "RunningHub", _Hub)
-    run_web_grants(timedelta(hours=2)).open(RUN, _run_folder(tmp_path))
+    BootstrapSupport.run_web_grants(timedelta(hours=2)).open(RUN, _run_folder(tmp_path))
     assert seen == [state]

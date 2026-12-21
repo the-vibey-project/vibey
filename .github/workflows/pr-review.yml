@@ -78,7 +78,7 @@ jobs:
       sovereign_whole: ${{ steps.lane.outputs.sovereign_whole }}
       human_reason: ${{ steps.lane.outputs.human_reason }}
       human_retry: ${{ steps.lane.outputs.human_retry }}
-      # The same decision in `vibey.infrastructure.gh.review_outcome`'s closed vocabulary, for the gate's
+      # The same decision in `vibey.infrastructure.gh.services.review_outcome`'s closed vocabulary, for the gate's
       # record: who reviews this head, and -- when the sovereign lane was not offered --
       # why not, as a code a program can count rather than a sentence it cannot.
       lane_decision: ${{ steps.lane.outputs.lane_decision }}
@@ -270,7 +270,7 @@ jobs:
           whole=false
           human_reason=""
           human_retry=false
-          # Why the sovereign lane was not offered, coded (vibey.infrastructure.gh.review_outcome): empty
+          # Why the sovereign lane was not offered, coded (vibey.infrastructure.gh.services.review_outcome): empty
           # when it was. On the declared path the same order the offer above tests.
           lane_code=""
           if [ "$ENABLED" != true ]; then
@@ -350,7 +350,7 @@ jobs:
             echo "### ${said}" >> "$GITHUB_STEP_SUMMARY"
           fi
 
-      # The evaluation's record (`vibey.infrastructure.gh.review_outcome`), left by every run: it is all
+      # The evaluation's record (`vibey.infrastructure.gh.services.review_outcome`), left by every run: it is all
       # there is when the gate never runs -- scans still pending, a merge conflict, a run
       # cancelled first -- and the gate's own record supersedes it when the gate does.
       # `vibey-gh review-outcomes` tabulates both.
@@ -447,7 +447,7 @@ jobs:
       # Why there is no verdict, when there is none: an unreachable model, an unusable
       # answer, a diff or a document that could not be fetched. Named, never inferred.
       reason: ${{ steps.why.outputs.reason }}
-      # The same outcome as a code from `vibey.infrastructure.gh.review_outcome` -- `reviewed`, or why
+      # The same outcome as a code from `vibey.infrastructure.gh.services.review_outcome` -- `reviewed`, or why
       # not -- and how many parts a diff too large for one request was reviewed in.
       code: ${{ steps.coded.outputs.code }}
       parts: ${{ steps.result.outputs.parts }}
@@ -931,7 +931,7 @@ jobs:
           GITHUB_SERVER_URL: ${{ github.server_url }}
           PR_AF_SERVER: http://127.0.0.1:8080
           PR_AF_VENUE: hosted
-        run: python -m vibey.infrastructure.gh.pr_af
+        run: python -m vibey.infrastructure.gh.services.pr_af
 
       - name: Stop pr-af
         if: always() && steps.preflight.outputs.skip != 'true'
@@ -1047,7 +1047,7 @@ jobs:
       - name: Point pr-af at the local model
         if: steps.preflight.outputs.skip != 'true' && env.PR_AF_HOST_PROVIDER == 'local'
         working-directory: automation
-        run: python -m vibey.infrastructure.gh.pr_af_local --directory ../pr-af
+        run: python -m vibey.infrastructure.gh.services.pr_af_local --directory ../pr-af
 
       - name: Start pr-af
         if: steps.preflight.outputs.skip != 'true'
@@ -1077,7 +1077,7 @@ jobs:
           GITHUB_SERVER_URL: ${{ github.server_url }}
           PR_AF_SERVER: http://127.0.0.1:8080
           PR_AF_VENUE: host
-        run: python -m vibey.infrastructure.gh.pr_af
+        run: python -m vibey.infrastructure.gh.services.pr_af
 
       - name: Stop pr-af
         if: always() && steps.preflight.outputs.skip != 'true'
@@ -1402,7 +1402,7 @@ jobs:
           SOVEREIGN: ${{ needs.review-sovereign.outputs.verdict }}
         run: |
           set -euo pipefail
-          # What "passed" means is decided in one place, `vibey.infrastructure.gh.review_composition`,
+          # What "passed" means is decided in one place, `vibey.infrastructure.gh.services.review_composer`,
           # which reads the judgments from the review contract rather than from a list
           # spelt out here. With the whole review from one reviewer it is the old rule
           # exactly: every documentation judgment true and no findings. With the halves
@@ -2691,7 +2691,7 @@ jobs:
           conclusion=failure
           title="PR review: ${STATE}"
           summary="${REASON}."
-          # The outcome, coded (`vibey.infrastructure.gh.review_outcome`): every branch below says why
+          # The outcome, coded (`vibey.infrastructure.gh.services.review_outcome`): every branch below says why
           # there is a verdict or why there is none, and the record written after them
           # carries it -- into the check run and the `pr-review-outcome` artifact.
           code=unknown
@@ -2904,7 +2904,7 @@ jobs:
               parts: (($parts | tonumber?) // null)}' \
             > "${RUNNER_TEMP}/review-outcome/record.json"
           record=$(jq -c . "${RUNNER_TEMP}/review-outcome/record.json")
-          text=$(printf 'Review outcome (vibey.infrastructure.gh.review_outcome):\n\n```json\n%s\n```' "$record")
+          text=$(printf 'Review outcome (vibey.infrastructure.gh.services.review_outcome):\n\n```json\n%s\n```' "$record")
           printf '### Review outcome\n\n%s\n' "$text" >> "$GITHUB_STEP_SUMMARY"
           gh api "repos/${REPO}/check-runs" --method POST \
             -f name='PR review / gate' -f head_sha="$HEAD_SHA" \

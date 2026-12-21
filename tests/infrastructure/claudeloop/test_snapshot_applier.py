@@ -13,20 +13,25 @@ from typing import Any
 import pytest
 
 from tests.system.claudeloop.capability_documents import DIGEST, CapabilityDocumentWriter
-from vibey.capabilities.runners.instruction_files import InstructionFileReader
-from vibey.capabilities.runners.interfaces.snapshot_document_interface import (
+from vibey.capabilities.runners.models.mcp_server_spec import McpServerSpec
+from vibey.capabilities.runners.services.instruction_file_reader import InstructionFileReader
+from vibey.capabilities.runners.services.interfaces.snapshot_document_interface import (
     SnapshotDocumentInterface,
 )
-from vibey.capabilities.runners.mcp_server_spec import McpServerSpec
-from vibey.capabilities.runners.snapshot_document_store import SnapshotDocumentStore
-from vibey.domain.claudeloop.capabilities import CLAUDE_BUILTIN_WEB_TOOLS, AppliedCapabilities
-from vibey.domain.claudeloop.errors import CapabilityFlagConflict, CapabilitySnapshotRefused
-from vibey.domain.claudeloop.mcp_config import McpConfigTranslator
-from vibey.infrastructure.claudeloop.capabilities.snapshot_applier import CapabilitySnapshotApplier
-from vibey.infrastructure.claudeloop.interfaces import CapabilitySnapshotApplierInterface
+from vibey.capabilities.runners.services.snapshot_document_store import SnapshotDocumentStore
+from vibey.domain.claudeloop.models.capability_flag_conflict import CapabilityFlagConflict
+from vibey.domain.claudeloop.models.capability_snapshot_refused import CapabilitySnapshotRefused
+from vibey.domain.claudeloop.services.applied_capabilities import AppliedCapabilities
+from vibey.domain.claudeloop.services.mcp_config_translator import McpConfigTranslator
+from vibey.infrastructure.claudeloop.services.capability_snapshot_applier import (
+    CapabilitySnapshotApplier,
+)
+from vibey.infrastructure.claudeloop.services.interfaces.capability_snapshot_applier_interface import (
+    CapabilitySnapshotApplierInterface,
+)
 
 SENTINEL = "SENTINEL-VALUE-7731"
-LAUNCHER = ("/usr/bin/python3", "-m", "vibey.capabilities.runners.scrubbed_exec")
+LAUNCHER = ("/usr/bin/python3", "-m", "vibey.capabilities.runners.services.scrubbed_exec")
 
 
 class _RecordingLogger:
@@ -102,7 +107,7 @@ def test_builtin_web_false_disallows_websearch_and_webfetch(tmp_path: Path) -> N
         plugin_dirs=(str(writer.run / "plugins" / "alpha"), str(writer.run / "plugins" / "beta")),
         skills=("alpha:review", "beta:ship"),
         mcp_servers={},
-        disallowed_tools=CLAUDE_BUILTIN_WEB_TOOLS,
+        disallowed_tools=AppliedCapabilities.CLAUDE_BUILTIN_WEB_TOOLS,
         add_dirs=(str(inputs),),
         system_prompt_append="",
         notices=(),
@@ -121,7 +126,7 @@ def test_a_local_backend_disallows_them_even_when_builtin_web_is_true_and_says_s
 ) -> None:
     path = CapabilityDocumentWriter(tmp_path).write(builtin_web=True)
     applied = _applier(local_backend=True).load(path, cwd=tmp_path)
-    assert applied.disallowed_tools == CLAUDE_BUILTIN_WEB_TOOLS
+    assert applied.disallowed_tools == AppliedCapabilities.CLAUDE_BUILTIN_WEB_TOOLS
     assert len(applied.notices) == 1
     assert "builtin_web" in applied.notices[0]
     assert "local backend" in applied.notices[0]
@@ -130,7 +135,7 @@ def test_a_local_backend_disallows_them_even_when_builtin_web_is_true_and_says_s
 def test_a_local_backend_with_builtin_web_false_has_nothing_to_say(tmp_path: Path) -> None:
     path = CapabilityDocumentWriter(tmp_path).write(builtin_web=False)
     applied = _applier(local_backend=True).load(path, cwd=tmp_path)
-    assert applied.disallowed_tools == CLAUDE_BUILTIN_WEB_TOOLS
+    assert applied.disallowed_tools == AppliedCapabilities.CLAUDE_BUILTIN_WEB_TOOLS
     assert applied.notices == ()
 
 
@@ -189,7 +194,7 @@ def _with_server(name: str) -> AppliedCapabilities:
         plugin_dirs=(),
         skills=(),
         mcp_servers={name: {"type": "http", "url": "https://example.invalid/mcp"}},
-        disallowed_tools=CLAUDE_BUILTIN_WEB_TOOLS,
+        disallowed_tools=AppliedCapabilities.CLAUDE_BUILTIN_WEB_TOOLS,
         add_dirs=(),
         system_prompt_append="",
         notices=(),
@@ -316,5 +321,9 @@ def test_the_hub_connector_is_given_and_claude_codes_own_web_tools_stay_off(
             "/r/web-token",
         ],
     }
-    assert applied.disallowed_tools == CLAUDE_BUILTIN_WEB_TOOLS == ("WebSearch", "WebFetch")
+    assert (
+        applied.disallowed_tools
+        == AppliedCapabilities.CLAUDE_BUILTIN_WEB_TOOLS
+        == ("WebSearch", "WebFetch")
+    )
     assert logger.calls == []

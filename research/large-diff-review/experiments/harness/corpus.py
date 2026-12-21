@@ -192,34 +192,37 @@ class Triage:
 
 
 def production_settings() -> dict:
-    from vibey.infrastructure.gh.config import load_config
-    from vibey.infrastructure.gh.review_canary import ReviewCanary
+    from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
+    from vibey.infrastructure.gh.services.review_canary import ReviewCanary
 
-    return ReviewCanary.settings(load_config())
+    return ReviewCanary.settings(InfrastructureGhConfig.load_config())
 
 
 def production_room(documents: dict[str, str], settings: dict) -> int:
     """Characters of diff ONE production request can carry beside the documents."""
-    from vibey.infrastructure.gh import local_review as lr
-    from vibey.infrastructure.gh.fit import ContextSizer
+    from vibey.infrastructure.gh.services.context_sizer import ContextSizer
+    from vibey.infrastructure.gh.services.local_review import LocalReview
+    from vibey.infrastructure.gh.services.sovereign_review import SovereignReview
 
     sizer = ContextSizer(
         ceiling_tokens=settings["context_window"],
         reserve_tokens=settings["reasoning_reserve_tokens"],
         chars_per_token=settings["chars_per_token"],
     )
-    review = lr.SovereignReview(
+    review = SovereignReview(
         "http://x",
         settings["model"],
         settings["max_diff_chars"],
         settings["timeout_seconds"],
         sizer,
         max_chunks=settings["max_chunks"],
-        whole=lr.WHOLE_REVIEW,
+        whole=LocalReview.whole_review(),
         documents=documents,
         max_document_chars=settings["max_document_chars"],
     )
-    declared, _cut, _dropped = lr.WHOLE_REVIEW.trim(documents, settings["max_document_chars"])
+    declared, _cut, _dropped = LocalReview.whole_review().trim(
+        documents, settings["max_document_chars"]
+    )
     return review.room(declared, part=False)
 
 

@@ -24,19 +24,12 @@ import os
 os.environ.setdefault("USE_MOCK_BOOTSTRAP", "true")
 os.environ.setdefault("AZURE_BOOTSTRAP_ALLOW_RESET", "1")
 
-from vibey.infrastructure.bootstrap.alerts import (
-    AlertSeverity,
-    alert_dev_team,
-    register_dispatcher,
-)
-from vibey.infrastructure.bootstrap.alerts import reset_state as reset_alerts
-from vibey.infrastructure.bootstrap.counters import _reset_counters
-from vibey.infrastructure.bootstrap.logging import configure_logging
-from vibey.infrastructure.bootstrap.servicebus import (
-    check_dlq_growth_rate,
-    run_dlq_digest,
-)
-from vibey.infrastructure.bootstrap.servicebus.dlq_alarm import reset_state as reset_alarm
+from vibey.infrastructure.bootstrap.models.alert_severity import AlertSeverity
+from vibey.infrastructure.bootstrap.services._strict_logger import _StrictLogger
+from vibey.infrastructure.bootstrap.services.counters import Counters
+from vibey.infrastructure.bootstrap.services.dispatcher import Dispatcher
+from vibey.infrastructure.bootstrap.services.dlq_alarm import DlqAlarm
+from vibey.infrastructure.bootstrap.services.dlq_digest import DlqDigest
 
 
 # ── Mock Service Bus repo — only needs peek_dead_letter_messages ──────
@@ -68,29 +61,31 @@ class MockEmailRepo:
 
 
 def main() -> None:
-    configure_logging()
-    _reset_counters()
-    reset_alerts()
-    reset_alarm()
-    register_dispatcher(lambda *a: None, recipients=["ops@example.com"])
+    _StrictLogger.configure_logging()
+    Counters._reset_counters()
+    Dispatcher.reset_state()
+    DlqAlarm.reset_state()
+    Dispatcher.register_dispatcher(lambda *a: None, recipients=["ops@example.com"])
 
     # ── 1. Growth-rate alarm: 0 → 10 jump exceeds threshold ────────────
     repo = MockSbRepo(depths=[0, 10])
 
-    r1 = check_dlq_growth_rate(repo, alert_threshold=5, sample_window_minutes=60)
+    r1 = DlqAlarm.check_dlq_growth_rate(repo, alert_threshold=5, sample_window_minutes=60)
     print(f"first sample (baseline)  : {r1}")
 
-    r2 = check_dlq_growth_rate(repo, alert_threshold=5, sample_window_minutes=60)
+    r2 = DlqAlarm.check_dlq_growth_rate(repo, alert_threshold=5, sample_window_minutes=60)
     print(f"second sample (+10)      : {r2}")
 
     # ── 2. Daily digest: combines DLQ + pending alerts in one email ────
     # Make sure the alerts queue has something to drain in the digest:
-    alert_dev_team(AlertSeverity.ERROR, "earlier today: parser flaked", dedup_key="parser_flake")
+    Dispatcher.alert_dev_team(
+        AlertSeverity.ERROR, "earlier today: parser flaked", dedup_key="parser_flake"
+    )
 
     repo_for_digest = MockSbRepo(depths=[3])
     mailer = MockEmailRepo()
 
-    result = run_dlq_digest(
+    result = DlqDigest.run_dlq_digest(
         repo_for_digest,
         mailer,
         dev_recipients=["dev-alerts@example.com"],
@@ -110,7 +105,7 @@ def main() -> None:
     # ── 3. Empty DLQ + empty pending → digest skips ────────────────────
     repo_empty = MockSbRepo(depths=[0])
     mailer2 = MockEmailRepo()
-    result_empty = run_dlq_digest(
+    result_empty = DlqDigest.run_dlq_digest(
         repo_empty,
         mailer2,
         dev_recipients=["dev-alerts@example.com"],

@@ -17,8 +17,10 @@ from collections.abc import Callable
 
 import pytest
 
-from vibey.infrastructure.engine.ledger.interfaces import RunCursorInterface
-from vibey.infrastructure.engine.ledger.redact import REDACTED, RunCursor, SecretTextRedactor
+from vibey.infrastructure.runners.services.credential_shapes import CredentialShapes
+from vibey.infrastructure.runners.services.interfaces.run_cursor_interface import RunCursorInterface
+from vibey.infrastructure.runners.services.run_cursor import RunCursor
+from vibey.infrastructure.runners.services.secret_text_redactor import SecretTextRedactor
 
 _N = 400_000
 _ADVERSARIAL = {
@@ -97,7 +99,10 @@ def _counting() -> tuple[list[_CountingCursor], Callable[[str, re.Pattern[str]],
 
 def test_each_candidate_start_is_looked_at_once_per_segment() -> None:
     made, factory = _counting()
-    assert SecretTextRedactor(cursor_factory=factory).redact("xoxb-" * 100_000) == REDACTED
+    assert (
+        SecretTextRedactor(cursor_factory=factory).redact("xoxb-" * 100_000)
+        == CredentialShapes.REDACTED
+    )
     assert all(isinstance(cursor, RunCursorInterface) for cursor in made)
     # One Slack candidate per "xoxb-", one segment each; no other shape has a candidate.
     assert sum(cursor.lookups for cursor in made) == 100_000

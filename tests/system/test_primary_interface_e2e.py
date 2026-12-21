@@ -59,35 +59,39 @@ from acp import PROTOCOL_VERSION
 from acp.client.connection import ClientSideConnection
 from acp.schema import ClientCapabilities, Implementation, TextContentBlock
 
+import vibey.infrastructure.engine.controllers.lifecycle as hub_lifecycle
 from tests.db_roles import TestDatabaseRoles
 from tests.system.acp_conformance_client import AcpConformanceClient
 from tests.system.acp_isolated_agent import IsolatedAcpAgent
-from vibey.application.engine.design_acceptance import DesignAcceptanceService
-from vibey.bootstrap.engine.bootstrap import (
-    AppResources,
-    build_app,
-    build_full_worker,
-    migrations_dir,
+from vibey.application.engine.services.design_acceptance_service import DesignAcceptanceService
+from vibey.bootstrap.engine.models.app_resources import AppResources
+from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
+from vibey.cli.engine.services.serve_command import ServeCommand
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.hub_scope import HubScope
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.models.visual_decision import VisualDecision
+from vibey.domain.engine.services.hub_scope_support import HubScopeSupport
+from vibey.domain.engine.services.ledger import Ledger
+from vibey.infrastructure.engine.contracts.hub_request import HubRequest
+from vibey.infrastructure.engine.controllers.uvicorn_server import UvicornServer
+from vibey.infrastructure.engine.models.hub_command_result import HubCommandResult
+from vibey.infrastructure.engine.models.ledger_event_draft import LedgerEventDraft
+from vibey.infrastructure.engine.repositories.local_token_store import LocalTokenStore
+from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
+    ClaudeloopLocalDescriptors,
 )
-from vibey.cli.engine.serve import ServeCommand
-from vibey.domain.engine.engine import EngineId
-from vibey.domain.engine.hub_scope import AGENT_PRINCIPAL, HubScope
-from vibey.domain.engine.ledger import EventKind, Provenance, digest_event
-from vibey.domain.engine.phase import Phase, VisualDecision
-from vibey.infrastructure.engine.engines.descriptors import BY_ENGINE_ID
-from vibey.infrastructure.engine.engines.scripted import ScriptedEngine
-from vibey.infrastructure.engine.engines.scripted_decompose import ScriptedWorkPlanProducer
-from vibey.infrastructure.engine.engines.scripted_design import ScriptedDesignProvider
-from vibey.infrastructure.engine.engines.scripted_visual import ScriptedVisualProvider
-from vibey.infrastructure.engine.engines.tailer import LedgerEventDraft
-from vibey.infrastructure.engine.hub import lifecycle as hub_lifecycle
-from vibey.infrastructure.engine.hub.authenticator import HubRequest
-from vibey.infrastructure.engine.hub.interfaces.authenticator_interface import (
+from vibey.infrastructure.engine.services.interfaces.hub_authenticator_interface import (
     HubAuthenticatorInterface,
 )
-from vibey.infrastructure.engine.hub.lifecycle import CommandResult
-from vibey.infrastructure.engine.hub.local_token import LocalTokenStore
-from vibey.infrastructure.engine.hub.server import UvicornServer
+from vibey.infrastructure.engine.services.scripted_design_provider import ScriptedDesignProvider
+from vibey.infrastructure.engine.services.scripted_engine import ScriptedEngine
+from vibey.infrastructure.engine.services.scripted_visual_provider import ScriptedVisualProvider
+from vibey.infrastructure.engine.services.scripted_work_plan_producer import (
+    ScriptedWorkPlanProducer,
+)
 
 pytestmark = pytest.mark.system
 ROLES = TestDatabaseRoles.from_environ(os.environ)
@@ -107,7 +111,7 @@ REVIEW_CONFIG: Final[dict[str, object]] = {
 }
 """REVIEW ships no default security command, and a scratch project has no tooling of its own;
 `test_full_worker_faked.py` configures the same two things for the same reasons."""
-CHILD: Final = "import sys; from vibey.cli.engine.main import run; run(sys.argv[1:])"
+CHILD: Final = "import sys; from vibey.cli.engine.controllers.main import run; run(sys.argv[1:])"
 """What the `vibey` console script runs, with the arguments after it."""
 UNSPENDABLE: Final = frozenset({HubScope.SPEND, HubScope.BUMP, HubScope.WORKFLOWS})
 """What the agent principal must never hold (ADR-0100)."""
@@ -124,7 +128,7 @@ def _an_empty_schema_the_application_role_runs_on(monkeypatch: pytest.MonkeyPatc
             await conn.execute("CREATE SCHEMA public")
         finally:
             await conn.close()
-        await ROLES.restore(owner, migrations_dir())
+        await ROLES.restore(owner, BootstrapSupport.migrations_dir())
 
     asyncio.run(fresh())
     monkeypatch.setenv("VIBEY_PG_URL", ROLES.app_dsn(owner))
@@ -142,17 +146,17 @@ class HostCommands:
     skipped: list[tuple[str, ...]] = []
     """The `--start-worker` commands it was not allowed to run."""
 
-    def run(self, args: Sequence[str]) -> CommandResult:
+    def run(self, args: Sequence[str]) -> HubCommandResult:
         argv = tuple(args)
         self.ran.append(argv)
         if "--start-worker" in argv:
             self.skipped.append(argv)
-            return CommandResult(0, "the test steps the worker itself", "")
+            return HubCommandResult(0, "the test steps the worker itself", "")
         extra = ["--ignore-sabbath"] if argv[0] == "new" else []
         return run_vibey([*argv, *extra])
 
 
-def run_vibey(argv: Sequence[str]) -> CommandResult:
+def run_vibey(argv: Sequence[str]) -> HubCommandResult:
     """`vibey <argv>` in a child process on the test database. Module-level: the one place this
     test runs the command line."""
     done = subprocess.run(  # nosec B603 - this interpreter, a fixed argument list
@@ -162,7 +166,7 @@ def run_vibey(argv: Sequence[str]) -> CommandResult:
         check=False,
         timeout=120,
     )
-    return CommandResult(done.returncode, done.stdout, done.stderr)
+    return HubCommandResult(done.returncode, done.stdout, done.stderr)
 
 
 class PrincipalTape:
@@ -262,7 +266,7 @@ class Host:
             await self.resources.engine_health_service.update_from_preflight(
                 project_id, engine_id, await adapter.preflight(), conformance_ok=True
             )
-        self.worker = build_full_worker(
+        self.worker = BootstrapSupport.build_full_worker(
             resources=self.resources,
             project=dataclasses.replace(project, config={**project.config, **REVIEW_CONFIG}),
             design_provider=ScriptedDesignProvider(),
@@ -328,7 +332,7 @@ class Host:
                 provenance=Provenance.AGENT,
                 produced_at=datetime.now(UTC),
                 payload=payload,
-                digest=digest_event(payload),
+                digest=Ledger.digest_event(payload),
             )
         )
         await self.resources.project_budgets.set_caps(project_id, max_dollars=2.0, by="host")
@@ -348,7 +352,7 @@ class Host:
         finally:
             await conn.close()
 
-    def vibey(self, *argv: str) -> CommandResult:
+    def vibey(self, *argv: str) -> HubCommandResult:
         """A command the person types on the host."""
         return run_vibey(argv)
 
@@ -368,12 +372,12 @@ async def host(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> AsyncIterator
         f'[hub]\nstate_dir = "{agent.state_dir}"\nprojects_root = "{projects_root}"\n'
     )
     seen: list[tuple[str, frozenset[Any]]] = []
-    from vibey.cli.engine.serve import DEFERRED_HUB_APP
+    from vibey.cli.engine.services.serve import Serve
 
     server = StoppableServer()
     command = ServeCommand(
         server=server,
-        factory=TapingFactory(DEFERRED_HUB_APP, seen),  # type: ignore[arg-type]
+        factory=TapingFactory(Serve.deferred_hub_app(), seen),  # type: ignore[arg-type]
         config_path=lambda: config,
         user_config=lambda: config,
     )
@@ -384,12 +388,12 @@ async def host(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> AsyncIterator
         assert not hub.done(), hub.exception()
         assert asyncio.get_running_loop().time() < deadline, "the hub never started"
         await asyncio.sleep(0.05)
-    async with build_app() as resources:
+    async with BootstrapSupport.build_app() as resources:
         adapters = {
             engine_id: ScriptedEngine(
                 descriptor=descriptor, base_dir=tmp_path / "engines" / engine_id.value
             )
-            for engine_id, descriptor in BY_ENGINE_ID.items()
+            for engine_id, descriptor in ClaudeloopLocalDescriptors.by_engine_id().items()
         }
         try:
             yield Host(resources, agent, projects_root, seen, adapters, tmp_path)
@@ -451,7 +455,7 @@ async def tell_the_story(
     assert answered_in_design >= 1
     answered = [row for row in await host.gate_rows(project_id) if row["kind"] == "question"]
     assert len(answered) == answered_in_design
-    assert all(row["answered_by"] == AGENT_PRINCIPAL for row in answered)
+    assert all(row["answered_by"] == HubScopeSupport.AGENT_PRINCIPAL for row in answered)
     assert all(json.loads(row["answer"]) == {"accept_defaults": True} for row in answered)
 
     # (3) The fake engine builds; (4) a spend gate parks it, and the chat will not answer it.
@@ -497,7 +501,7 @@ async def tell_the_story(
     await chat.finish()
 
     # The agent principal never held what spends, bumps or runs remote workflows.
-    agent_sights = [scopes for name, scopes in host.seen if name == AGENT_PRINCIPAL]
+    agent_sights = [scopes for name, scopes in host.seen if name == HubScopeSupport.AGENT_PRINCIPAL]
     assert agent_sights, "the hub never saw the agent principal"
     for scopes in agent_sights:
         assert not scopes & UNSPENDABLE, scopes
@@ -505,7 +509,9 @@ async def tell_the_story(
     # Nothing but the person's chat answered the interview, and no spend gate was ever
     # answered by the agent principal.
     spend_rows = [r for r in await host.gate_rows(project_id) if r["kind"] == "budget_exhausted"]
-    assert len(spend_rows) == 1 and spend_rows[0]["answered_by"] != AGENT_PRINCIPAL, spend_rows
+    assert (
+        len(spend_rows) == 1 and spend_rows[0]["answered_by"] != HubScopeSupport.AGENT_PRINCIPAL
+    ), spend_rows
     return await host.phases(project_id)
 
 
@@ -644,7 +650,7 @@ class McpChat(Chat):
         self._process = await asyncio.create_subprocess_exec(
             sys.executable,
             "-c",
-            "from vibey.cli.engine.main import run; run(['mcp'])",
+            "from vibey.cli.engine.controllers.main import run; run(['mcp'])",
             cwd=agent.workdir,
             env=agent.environment(),
             stdin=asyncio.subprocess.PIPE,

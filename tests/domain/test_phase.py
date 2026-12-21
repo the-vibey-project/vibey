@@ -5,22 +5,18 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from vibey.domain.engine.errors import InvalidPhaseError
-from vibey.domain.engine.phase import (
-    ALLOWED,
-    INTERACTIVE,
-    TERMINAL,
-    Denied,
-    Phase,
-    PhaseState,
-    TransitionEvidence,
-    TransitionRequest,
-    VisualDecision,
-    evaluate_transition,
-    next_phase_after_design,
-    next_phase_after_review,
-)
-from vibey.domain.engine.review import Ambiguity, FindingRef, Severity, UserVerdict
+from vibey.domain.engine.contracts.transition_request import TransitionRequest
+from vibey.domain.engine.models.ambiguity import Ambiguity
+from vibey.domain.engine.models.denied import Denied
+from vibey.domain.engine.models.finding_ref import FindingRef
+from vibey.domain.engine.models.invalid_phase_error import InvalidPhaseError
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.phase_state import PhaseState
+from vibey.domain.engine.models.severity import Severity
+from vibey.domain.engine.models.transition_evidence import TransitionEvidence
+from vibey.domain.engine.models.user_verdict import UserVerdict
+from vibey.domain.engine.models.visual_decision import VisualDecision
+from vibey.domain.engine.services.phase_support import PhaseSupport
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
 
@@ -40,14 +36,14 @@ def test_phase_state_rejects_max_cycles_below_one() -> None:
 
 
 def test_terminal_and_interactive_sets() -> None:
-    assert {Phase.DONE, Phase.ABANDONED} == TERMINAL
+    assert {Phase.DONE, Phase.ABANDONED} == PhaseSupport.TERMINAL
     assert {
         Phase.DESIGN,
         Phase.VISUAL_DESIGN,
         Phase.REVIEW,
         Phase.DEPLOY_DESIGN,
         Phase.DEPLOY_REVIEW,
-    } == INTERACTIVE
+    } == PhaseSupport.INTERACTIVE
 
 
 def test_design_to_build_denied_without_acceptance_criteria() -> None:
@@ -58,7 +54,7 @@ def test_design_to_build_denied_without_acceptance_criteria() -> None:
         evidence=TransitionEvidence(acceptance_criteria=0, user_verdict=UserVerdict.ACCEPT),
     )
 
-    outcome = evaluate_transition(state, request)
+    outcome = PhaseSupport.evaluate_transition(state, request)
 
     assert isinstance(outcome, Denied)
     assert any("acceptance criterion" in v for v in outcome.violations)
@@ -76,7 +72,7 @@ def test_design_to_build_denied_on_open_blocking_questions() -> None:
         ),
     )
 
-    outcome = evaluate_transition(state, request)
+    outcome = PhaseSupport.evaluate_transition(state, request)
 
     assert isinstance(outcome, Denied)
     assert any("blocking question" in v for v in outcome.violations)
@@ -95,7 +91,7 @@ def test_design_to_build_denied_when_not_accepted() -> None:
         ),
     )
 
-    outcome = evaluate_transition(state, request)
+    outcome = PhaseSupport.evaluate_transition(state, request)
 
     assert isinstance(outcome, Denied)
     assert any("not been accepted" in v for v in outcome.violations)
@@ -115,7 +111,7 @@ def test_design_to_build_allowed_when_all_guards_pass() -> None:
         ),
     )
 
-    assert evaluate_transition(state, request) == ALLOWED
+    assert PhaseSupport.evaluate_transition(state, request) == PhaseSupport.ALLOWED
 
 
 def test_design_to_build_denied_while_design_jobs_are_unsettled() -> None:
@@ -132,7 +128,7 @@ def test_design_to_build_denied_while_design_jobs_are_unsettled() -> None:
         ),
     )
 
-    outcome = evaluate_transition(state, request)
+    outcome = PhaseSupport.evaluate_transition(state, request)
 
     assert isinstance(outcome, Denied)
     assert outcome.violations == (
@@ -154,7 +150,7 @@ def test_design_to_build_denied_on_unmapped_criteria() -> None:
         ),
     )
 
-    outcome = evaluate_transition(state, request)
+    outcome = PhaseSupport.evaluate_transition(state, request)
 
     assert isinstance(outcome, Denied)
     assert any("unmapped" in v for v in outcome.violations)
@@ -174,7 +170,7 @@ def test_design_to_build_denied_without_explicit_visual_decline() -> None:
         ),
     )
 
-    outcome = evaluate_transition(state, request)
+    outcome = PhaseSupport.evaluate_transition(state, request)
 
     assert isinstance(outcome, Denied)
     assert any("visual-design decline" in v for v in outcome.violations)
@@ -193,7 +189,7 @@ def test_design_to_build_denied_when_opted_into_visual_design() -> None:
         ),
     )
 
-    outcome = evaluate_transition(state, request)
+    outcome = PhaseSupport.evaluate_transition(state, request)
 
     assert isinstance(outcome, Denied)
     assert any("visual-design decline" in v for v in outcome.violations)
@@ -211,7 +207,7 @@ def test_design_to_visual_design_allowed_on_explicit_opt_in() -> None:
         ),
     )
 
-    assert evaluate_transition(state, request) == ALLOWED
+    assert PhaseSupport.evaluate_transition(state, request) == PhaseSupport.ALLOWED
 
 
 def test_design_to_visual_design_denied_without_explicit_opt_in() -> None:
@@ -226,7 +222,7 @@ def test_design_to_visual_design_denied_without_explicit_opt_in() -> None:
         ),
     )
 
-    outcome = evaluate_transition(state, request)
+    outcome = PhaseSupport.evaluate_transition(state, request)
 
     assert isinstance(outcome, Denied)
     assert any("visual-design opt-in" in v for v in outcome.violations)
@@ -240,7 +236,7 @@ def test_visual_design_to_build_denied_without_confirmation() -> None:
         evidence=TransitionEvidence(visual_decision=VisualDecision.OPTED_IN),
     )
 
-    outcome = evaluate_transition(state, request)
+    outcome = PhaseSupport.evaluate_transition(state, request)
 
     assert isinstance(outcome, Denied)
     assert any("accepted or explicitly waived" in v for v in outcome.violations)
@@ -257,7 +253,7 @@ def test_visual_design_to_build_denied_with_incomplete_inventory(
         evidence=TransitionEvidence(visual_decision=decision, visual_inventory_complete=False),
     )
 
-    outcome = evaluate_transition(state, request)
+    outcome = PhaseSupport.evaluate_transition(state, request)
 
     assert isinstance(outcome, Denied)
     assert any("complete screen/state inventory" in v for v in outcome.violations)
@@ -274,26 +270,32 @@ def test_visual_design_to_build_allowed_when_confirmed_or_waived(
         evidence=TransitionEvidence(visual_decision=decision, visual_inventory_complete=True),
     )
 
-    assert evaluate_transition(state, request) == ALLOWED
+    assert PhaseSupport.evaluate_transition(state, request) == PhaseSupport.ALLOWED
 
 
 def test_next_phase_after_design_declined_goes_build() -> None:
     assert (
-        next_phase_after_design(visual_decision=VisualDecision.DECLINED, spec_is_buildable=True)
+        PhaseSupport.next_phase_after_design(
+            visual_decision=VisualDecision.DECLINED, spec_is_buildable=True
+        )
         is Phase.BUILD
     )
 
 
 def test_next_phase_after_design_opted_in_goes_visual_design() -> None:
     assert (
-        next_phase_after_design(visual_decision=VisualDecision.OPTED_IN, spec_is_buildable=True)
+        PhaseSupport.next_phase_after_design(
+            visual_decision=VisualDecision.OPTED_IN, spec_is_buildable=True
+        )
         is Phase.VISUAL_DESIGN
     )
 
 
 def test_next_phase_after_design_rejects_non_buildable_spec() -> None:
     with pytest.raises(InvalidPhaseError):
-        next_phase_after_design(visual_decision=VisualDecision.DECLINED, spec_is_buildable=False)
+        PhaseSupport.next_phase_after_design(
+            visual_decision=VisualDecision.DECLINED, spec_is_buildable=False
+        )
 
 
 def _build_to_review_evidence(**overrides: object) -> TransitionEvidence:
@@ -318,7 +320,7 @@ def test_build_to_review_denied_when_no_work_items() -> None:
         evidence=_build_to_review_evidence(work_items_total=0),
     )
 
-    outcome = evaluate_transition(state, request)
+    outcome = PhaseSupport.evaluate_transition(state, request)
 
     assert isinstance(outcome, Denied)
     assert any("no work items" in v for v in outcome.violations)
@@ -338,7 +340,7 @@ def test_build_to_review_denied_when_integration_not_green() -> None:
         ),
     )
 
-    outcome = evaluate_transition(state, request)
+    outcome = PhaseSupport.evaluate_transition(state, request)
 
     assert isinstance(outcome, Denied)
     assert any("not green" in v for v in outcome.violations)
@@ -352,7 +354,7 @@ def test_build_to_review_denied_when_items_unsettled() -> None:
         evidence=_build_to_review_evidence(work_items_settled=2),
     )
 
-    outcome = evaluate_transition(state, request)
+    outcome = PhaseSupport.evaluate_transition(state, request)
 
     assert isinstance(outcome, Denied)
 
@@ -365,7 +367,7 @@ def test_build_to_review_allowed_when_settled_and_green() -> None:
         evidence=_build_to_review_evidence(),
     )
 
-    assert evaluate_transition(state, request) == ALLOWED
+    assert PhaseSupport.evaluate_transition(state, request) == PhaseSupport.ALLOWED
 
 
 def test_build_to_review_denied_when_criteria_lack_passing_tests() -> None:
@@ -379,7 +381,7 @@ def test_build_to_review_denied_when_criteria_lack_passing_tests() -> None:
         ),
     )
 
-    outcome = evaluate_transition(state, request)
+    outcome = PhaseSupport.evaluate_transition(state, request)
 
     assert isinstance(outcome, Denied)
     assert any("passing test" in v for v in outcome.violations)
@@ -393,7 +395,7 @@ def test_build_to_review_denied_without_savepoint() -> None:
         evidence=_build_to_review_evidence(build_savepoint_exists=False),
     )
 
-    outcome = evaluate_transition(state, request)
+    outcome = PhaseSupport.evaluate_transition(state, request)
 
     assert isinstance(outcome, Denied)
     assert any("savepoint" in v for v in outcome.violations)
@@ -407,7 +409,7 @@ def test_build_to_design_allowed_when_blocked_on_ambiguity() -> None:
         evidence=TransitionEvidence(blocked_on_ambiguity=1),
     )
 
-    assert evaluate_transition(state, request) == ALLOWED
+    assert PhaseSupport.evaluate_transition(state, request) == PhaseSupport.ALLOWED
 
 
 def test_build_to_design_denied_when_no_ambiguity() -> None:
@@ -418,7 +420,7 @@ def test_build_to_design_denied_when_no_ambiguity() -> None:
         evidence=TransitionEvidence(blocked_on_ambiguity=0),
     )
 
-    outcome = evaluate_transition(state, request)
+    outcome = PhaseSupport.evaluate_transition(state, request)
 
     assert isinstance(outcome, Denied)
     assert any("ambiguity" in v.lower() for v in outcome.violations)
@@ -433,7 +435,7 @@ def test_review_to_done_denied_with_open_findings() -> None:
         evidence=TransitionEvidence(open_findings=(finding,), user_verdict=UserVerdict.ACCEPT),
     )
 
-    assert isinstance(evaluate_transition(state, request), Denied)
+    assert isinstance(PhaseSupport.evaluate_transition(state, request), Denied)
 
 
 def test_review_to_done_denied_when_no_findings_but_not_accepted() -> None:
@@ -444,7 +446,7 @@ def test_review_to_done_denied_when_no_findings_but_not_accepted() -> None:
         evidence=TransitionEvidence(open_findings=(), user_verdict=UserVerdict.CHANGES),
     )
 
-    outcome = evaluate_transition(state, request)
+    outcome = PhaseSupport.evaluate_transition(state, request)
 
     assert isinstance(outcome, Denied)
     assert any("not accepted" in v for v in outcome.violations)
@@ -458,14 +460,14 @@ def test_review_to_done_allowed_when_clean_and_accepted() -> None:
         evidence=TransitionEvidence(open_findings=(), user_verdict=UserVerdict.ACCEPT),
     )
 
-    assert evaluate_transition(state, request) == ALLOWED
+    assert PhaseSupport.evaluate_transition(state, request) == PhaseSupport.ALLOWED
 
 
 def test_illegal_edge_is_denied() -> None:
     state = _state(Phase.INTAKE)
     request = TransitionRequest(to=Phase.REVIEW, reason="skip ahead", evidence=TransitionEvidence())
 
-    assert isinstance(evaluate_transition(state, request), Denied)
+    assert isinstance(PhaseSupport.evaluate_transition(state, request), Denied)
 
 
 def test_cycle_beyond_max_only_allows_abandoned() -> None:
@@ -481,34 +483,34 @@ def test_cycle_beyond_max_only_allows_abandoned() -> None:
         to=Phase.ABANDONED, reason="over budget", evidence=TransitionEvidence()
     )
 
-    assert isinstance(evaluate_transition(state, to_review), Denied)
-    assert evaluate_transition(state, to_abandoned) == ALLOWED
+    assert isinstance(PhaseSupport.evaluate_transition(state, to_review), Denied)
+    assert PhaseSupport.evaluate_transition(state, to_abandoned) == PhaseSupport.ALLOWED
 
 
 def test_terminal_phases_have_no_forward_edges() -> None:
     abandoned = _state(Phase.ABANDONED)
     request = TransitionRequest(to=Phase.DESIGN, reason="retry", evidence=TransitionEvidence())
 
-    assert isinstance(evaluate_transition(abandoned, request), Denied)
+    assert isinstance(PhaseSupport.evaluate_transition(abandoned, request), Denied)
 
 
 def test_next_phase_after_review_no_findings_goes_done() -> None:
-    assert next_phase_after_review((), strict_loopback=False) is Phase.DONE
+    assert PhaseSupport.next_phase_after_review((), strict_loopback=False) is Phase.DONE
 
 
 def test_next_phase_after_review_strict_loopback_always_goes_design() -> None:
     finding = FindingRef("f1", Severity.LOW, Ambiguity.CLEAR)
-    assert next_phase_after_review((finding,), strict_loopback=True) is Phase.DESIGN
+    assert PhaseSupport.next_phase_after_review((finding,), strict_loopback=True) is Phase.DESIGN
 
 
 def test_next_phase_after_review_ambiguous_finding_goes_design() -> None:
     finding = FindingRef("f1", Severity.HIGH, Ambiguity.NEEDS_CLARIFICATION)
-    assert next_phase_after_review((finding,), strict_loopback=False) is Phase.DESIGN
+    assert PhaseSupport.next_phase_after_review((finding,), strict_loopback=False) is Phase.DESIGN
 
 
 def test_next_phase_after_review_clear_finding_goes_build() -> None:
     finding = FindingRef("f1", Severity.LOW, Ambiguity.CLEAR)
-    assert next_phase_after_review((finding,), strict_loopback=False) is Phase.BUILD
+    assert PhaseSupport.next_phase_after_review((finding,), strict_loopback=False) is Phase.BUILD
 
 
 _phases = st.sampled_from(list(Phase))
@@ -534,13 +536,15 @@ def test_evaluate_transition_never_raises(
     state = PhaseState(phase=phase, cycle=cycle, max_cycles=max_cycles, entered_at=NOW)
     request = TransitionRequest(to=to, reason="fuzz", evidence=TransitionEvidence())
 
-    outcome = evaluate_transition(state, request)
+    outcome = PhaseSupport.evaluate_transition(state, request)
 
-    assert outcome == ALLOWED or isinstance(outcome, Denied)
+    assert outcome == PhaseSupport.ALLOWED or isinstance(outcome, Denied)
 
 
 def test_every_phase_reaches_done_from_intake() -> None:
-    from vibey.domain.engine.phase import _EDGES  # noqa: PLC0415 - internal test of the edge table
+    from vibey.domain.engine.services.phase_support import (
+        PhaseSupport,  # noqa: PLC0415 - internal test of the edge table
+    )
 
     reachable: set[Phase] = set()
     frontier = [Phase.INTAKE]
@@ -549,18 +553,18 @@ def test_every_phase_reaches_done_from_intake() -> None:
         if current in reachable:
             continue
         reachable.add(current)
-        frontier.extend(_EDGES.get(current, frozenset()))
+        frontier.extend(PhaseSupport._EDGES.get(current, frozenset()))
 
     assert Phase.DONE in reachable
     for phase in Phase:
-        if phase not in TERMINAL:
+        if phase not in PhaseSupport.TERMINAL:
             assert phase in reachable, f"{phase} is unreachable from INTAKE"
 
 
 def test_terminal_phases_have_no_outgoing_edges_except_done_deploy_loop() -> None:
-    from vibey.domain.engine.phase import _EDGES  # noqa: PLC0415
+    from vibey.domain.engine.services.phase_support import PhaseSupport  # noqa: PLC0415
 
-    assert _EDGES[Phase.ABANDONED] == frozenset()
+    assert PhaseSupport._EDGES[Phase.ABANDONED] == frozenset()
 
 
 def test_intake_may_move_to_abandoned_unguarded() -> None:
@@ -570,19 +574,26 @@ def test_intake_may_move_to_abandoned_unguarded() -> None:
         to=Phase.ABANDONED, reason="never reached design", evidence=TransitionEvidence()
     )
 
-    assert evaluate_transition(_state(Phase.INTAKE), request) == ALLOWED
-    assert evaluate_transition(_state(Phase.INTAKE, cycle=11, max_cycles=10), request) == ALLOWED
+    assert PhaseSupport.evaluate_transition(_state(Phase.INTAKE), request) == PhaseSupport.ALLOWED
+    assert (
+        PhaseSupport.evaluate_transition(_state(Phase.INTAKE, cycle=11, max_cycles=10), request)
+        == PhaseSupport.ALLOWED
+    )
 
 
 def test_every_non_terminal_phase_has_an_edge_to_abandoned() -> None:
-    from vibey.domain.engine.phase import _EDGES  # noqa: PLC0415 - internal test of the edge table
+    from vibey.domain.engine.services.phase_support import (
+        PhaseSupport,  # noqa: PLC0415 - internal test of the edge table
+    )
 
     missing = [
-        phase for phase in Phase if phase not in TERMINAL and Phase.ABANDONED not in _EDGES[phase]
+        phase
+        for phase in Phase
+        if phase not in PhaseSupport.TERMINAL and Phase.ABANDONED not in PhaseSupport._EDGES[phase]
     ]
 
     assert missing == []
-    assert Phase.ABANDONED not in _EDGES[Phase.DONE]
+    assert Phase.ABANDONED not in PhaseSupport._EDGES[Phase.DONE]
 
 
 def test_visual_design_to_build_denied_while_assets_are_unresolved() -> None:
@@ -595,7 +606,7 @@ def test_visual_design_to_build_denied_while_assets_are_unresolved() -> None:
             visual_assets_unresolved=("home.hero: not generated",),
         ),
     )
-    outcome = evaluate_transition(_state(Phase.VISUAL_DESIGN), request)
+    outcome = PhaseSupport.evaluate_transition(_state(Phase.VISUAL_DESIGN), request)
     assert isinstance(outcome, Denied)
     assert any("every asset accepted or waived: home.hero" in v for v in outcome.violations)
 
@@ -610,7 +621,10 @@ def test_waiving_the_whole_stage_does_not_ask_for_assets() -> None:
             visual_assets_unresolved=("home.hero: not generated",),
         ),
     )
-    assert evaluate_transition(_state(Phase.VISUAL_DESIGN), request) == ALLOWED
+    assert (
+        PhaseSupport.evaluate_transition(_state(Phase.VISUAL_DESIGN), request)
+        == PhaseSupport.ALLOWED
+    )
 
 
 def test_visual_design_may_route_back_to_design_only_on_a_rejected_direction() -> None:
@@ -619,8 +633,11 @@ def test_visual_design_may_route_back_to_design_only_on_a_rejected_direction() -
         reason="direction rejected",
         evidence=TransitionEvidence(visual_direction_rejected=True),
     )
-    assert evaluate_transition(_state(Phase.VISUAL_DESIGN), allowed) == ALLOWED
-    denied = evaluate_transition(
+    assert (
+        PhaseSupport.evaluate_transition(_state(Phase.VISUAL_DESIGN), allowed)
+        == PhaseSupport.ALLOWED
+    )
+    denied = PhaseSupport.evaluate_transition(
         _state(Phase.VISUAL_DESIGN),
         TransitionRequest(to=Phase.DESIGN, reason="because", evidence=TransitionEvidence()),
     )

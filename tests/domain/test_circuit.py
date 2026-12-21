@@ -5,46 +5,40 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from vibey.domain.engine.capacity import (
-    AuthenticationFailed,
-    Available,
-    CapacityState,
-    CreditsExhausted,
-    WindowExhausted,
+from vibey.domain.engine.models.authentication_failed import AuthenticationFailed
+from vibey.domain.engine.models.available import Available
+from vibey.domain.engine.models.backoff_probe import BackoffProbe
+from vibey.domain.engine.models.credits_exhausted import CreditsExhausted
+from vibey.domain.engine.models.deadline_probe import DeadlineProbe
+from vibey.domain.engine.models.engine_capacity import EngineCapacity
+from vibey.domain.engine.models.window_exhausted import WindowExhausted
+from vibey.domain.engine.services.circuit import Circuit
+from vibey.domain.engine.services.engine_failure_policy import EngineFailurePolicy
+from vibey.domain.engine.services.interfaces.engine_failure_policy_interface import (
+    EngineFailurePolicyInterface,
 )
-from vibey.domain.engine.circuit import (
-    ENGINE_FAILURE_POLICY,
-    ENGINE_FAILURE_PROBE_BASE,
-    ENGINE_FAILURE_PROBE_CAP,
-    ENGINE_FAILURE_THRESHOLD,
-    BackoffProbe,
-    DeadlineProbe,
-    EngineFailurePolicy,
-    schedule_probe,
-)
-from vibey.domain.engine.interfaces import EngineFailurePolicyInterface
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
 
 
 def test_available_schedules_no_probe() -> None:
-    assert schedule_probe(Available(), now=NOW, attempt=0) is None
+    assert Circuit.schedule_probe(Available(), now=NOW, attempt=0) is None
 
 
 def test_authentication_failed_schedules_no_probe() -> None:
-    assert schedule_probe(AuthenticationFailed(), now=NOW, attempt=5) is None
+    assert Circuit.schedule_probe(AuthenticationFailed(), now=NOW, attempt=5) is None
 
 
 def test_window_exhausted_with_deadline_schedules_a_deadline_probe() -> None:
     resets_at = NOW + timedelta(hours=1)
-    probe = schedule_probe(WindowExhausted(resets_at=resets_at), now=NOW, attempt=0)
+    probe = Circuit.schedule_probe(WindowExhausted(resets_at=resets_at), now=NOW, attempt=0)
 
     assert isinstance(probe, DeadlineProbe)
     assert probe.at >= resets_at
 
 
 def test_window_exhausted_without_deadline_schedules_a_backoff_probe() -> None:
-    probe = schedule_probe(WindowExhausted(), now=NOW, attempt=2)
+    probe = Circuit.schedule_probe(WindowExhausted(), now=NOW, attempt=2)
 
     assert isinstance(probe, BackoffProbe)
     assert probe.next_at > NOW
@@ -52,7 +46,7 @@ def test_window_exhausted_without_deadline_schedules_a_backoff_probe() -> None:
 
 
 def test_credits_exhausted_schedules_a_backoff_probe_with_a_floor_and_cap() -> None:
-    probe = schedule_probe(CreditsExhausted(), now=NOW, attempt=0)
+    probe = Circuit.schedule_probe(CreditsExhausted(), now=NOW, attempt=0)
 
     assert isinstance(probe, BackoffProbe)
     assert probe.next_at - NOW >= timedelta(minutes=5)
@@ -60,13 +54,13 @@ def test_credits_exhausted_schedules_a_backoff_probe_with_a_floor_and_cap() -> N
 
 
 def test_negative_attempt_is_treated_as_zero() -> None:
-    probe = schedule_probe(CreditsExhausted(), now=NOW, attempt=-5)
+    probe = Circuit.schedule_probe(CreditsExhausted(), now=NOW, attempt=-5)
     assert isinstance(probe, BackoffProbe)
     assert probe.next_at - NOW >= timedelta(minutes=5)
 
 
 def test_credits_exhausted_backoff_never_exceeds_thirty_minutes() -> None:
-    probe = schedule_probe(CreditsExhausted(), now=NOW, attempt=1000)
+    probe = Circuit.schedule_probe(CreditsExhausted(), now=NOW, attempt=1000)
 
     assert isinstance(probe, BackoffProbe)
     assert probe.next_at - NOW <= timedelta(minutes=30)
@@ -90,9 +84,9 @@ _capacity_states = st.one_of(
     attempt=st.integers(0, 100),
 )
 def test_credits_never_produce_a_deadline(
-    capacity: CapacityState, now: datetime, attempt: int
+    capacity: EngineCapacity.CapacityState, now: datetime, attempt: int
 ) -> None:
-    probe = schedule_probe(capacity, now=now, attempt=attempt)
+    probe = Circuit.schedule_probe(capacity, now=now, attempt=attempt)
     if isinstance(capacity, CreditsExhausted):
         assert not isinstance(probe, DeadlineProbe)
 
@@ -102,8 +96,10 @@ def test_credits_never_produce_a_deadline(
     now=st.datetimes(timezones=st.just(UTC)),
     attempt=st.integers(0, 100),
 )
-def test_schedule_probe_never_raises(capacity: CapacityState, now: datetime, attempt: int) -> None:
-    probe = schedule_probe(capacity, now=now, attempt=attempt)
+def test_schedule_probe_never_raises(
+    capacity: EngineCapacity.CapacityState, now: datetime, attempt: int
+) -> None:
+    probe = Circuit.schedule_probe(capacity, now=now, attempt=attempt)
     if isinstance(capacity, (Available, AuthenticationFailed)):
         assert probe is None  # waiting cannot fix either
     else:
@@ -114,11 +110,19 @@ def test_schedule_probe_never_raises(capacity: CapacityState, now: datetime, att
 
 
 def test_the_default_policy_opens_after_three_as_failure_class_engine_promises() -> None:
-    assert ENGINE_FAILURE_THRESHOLD == 3
-    assert ENGINE_FAILURE_POLICY.threshold == ENGINE_FAILURE_THRESHOLD
-    assert ENGINE_FAILURE_POLICY.probe_base == ENGINE_FAILURE_PROBE_BASE == timedelta(minutes=5)
-    assert ENGINE_FAILURE_POLICY.probe_cap == ENGINE_FAILURE_PROBE_CAP == timedelta(minutes=30)
-    assert isinstance(ENGINE_FAILURE_POLICY, EngineFailurePolicyInterface)
+    assert Circuit.ENGINE_FAILURE_THRESHOLD == 3
+    assert Circuit.engine_failure_policy().threshold == Circuit.ENGINE_FAILURE_THRESHOLD
+    assert (
+        Circuit.engine_failure_policy().probe_base
+        == Circuit.ENGINE_FAILURE_PROBE_BASE
+        == timedelta(minutes=5)
+    )
+    assert (
+        Circuit.engine_failure_policy().probe_cap
+        == Circuit.ENGINE_FAILURE_PROBE_CAP
+        == timedelta(minutes=30)
+    )
+    assert isinstance(Circuit.engine_failure_policy(), EngineFailurePolicyInterface)
 
 
 @pytest.mark.parametrize(("failures", "trips"), [(0, False), (1, False), (2, False), (3, True)])
@@ -179,4 +183,4 @@ def test_a_policy_that_could_never_reopen_sensibly_is_refused(
 def test_a_probe_is_always_in_the_future_and_never_past_the_cap(failures: int) -> None:
     delay = EngineFailurePolicy().probe_at(now=NOW, consecutive_failures=failures) - NOW
 
-    assert ENGINE_FAILURE_PROBE_BASE <= delay <= ENGINE_FAILURE_PROBE_CAP
+    assert Circuit.ENGINE_FAILURE_PROBE_BASE <= delay <= Circuit.ENGINE_FAILURE_PROBE_CAP

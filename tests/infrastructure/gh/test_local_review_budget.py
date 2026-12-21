@@ -18,6 +18,8 @@ is retried; and a part that cannot be answered leaves no verdict at all.
 from __future__ import annotations
 
 import json
+import time
+import urllib
 import urllib.error
 from collections.abc import Mapping
 from typing import Any
@@ -33,10 +35,15 @@ from tests.infrastructure.gh.test_local_review import (  # type: ignore[import-n
     _verdict,
     _whole_verdict,
 )
-from vibey.infrastructure.gh import local_review
-from vibey.infrastructure.gh.config import PrAutomationFallbackConfig, load_config
-from vibey.infrastructure.gh.fit import ContextSizer
-from vibey.infrastructure.gh.review_outcome import REVIEW_OUTCOMES
+from vibey.infrastructure.gh.models.model_busy import ModelBusy
+from vibey.infrastructure.gh.models.pr_automation_fallback_config import PrAutomationFallbackConfig
+from vibey.infrastructure.gh.models.review_refused import ReviewRefused
+from vibey.infrastructure.gh.services.context_sizer import ContextSizer
+from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
+from vibey.infrastructure.gh.services.local_review import LocalReview
+from vibey.infrastructure.gh.services.request_deadline import RequestDeadline
+from vibey.infrastructure.gh.services.review_outcome import ReviewOutcome
+from vibey.infrastructure.gh.services.slot_wait import SlotWait
 
 WHOLE = ["--role", "sovereign", "--scope", "full"]
 
@@ -45,7 +52,7 @@ WHOLE = ["--role", "sovereign", "--scope", "full"]
 def slept(monkeypatch: pytest.MonkeyPatch) -> list[float]:
     """The backoff, recorded rather than slept."""
     waits: list[float] = []
-    monkeypatch.setattr(local_review.time, "sleep", waits.append)
+    monkeypatch.setattr(time, "sleep", waits.append)
     return waits
 
 
@@ -57,7 +64,7 @@ def _requests(monkeypatch: pytest.MonkeyPatch, answer: dict) -> list[tuple[dict,
         sent.append((json.loads(request.data), timeout))
         return _answer(request, answer)
 
-    monkeypatch.setattr(local_review.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
     return sent
 
 
@@ -67,7 +74,7 @@ def _requests(monkeypatch: pytest.MonkeyPatch, answer: dict) -> list[tuple[dict,
 def test_a_deadline_scales_with_what_a_request_reads_and_may_write():
     """PR #1312's first part: 46,222 prompt tokens, read at the declared 200/s, and up to a
     16,384-token reserve written at 20/s -- 1,051s, where a fixed 600 cut it off."""
-    deadline = local_review.RequestDeadline(
+    deadline = RequestDeadline(
         floor_seconds=600, prompt_tokens_per_second=200, output_tokens_per_second=20
     )
 
@@ -82,7 +89,7 @@ def test_a_deadline_scales_with_what_a_request_reads_and_may_write():
 
 
 def test_without_rates_the_deadline_is_the_fixed_timeout():
-    fixed = local_review.RequestDeadline(floor_seconds=1800)
+    fixed = RequestDeadline(floor_seconds=1800)
 
     assert not fixed.scaled
     assert fixed.seconds(10**6, 10**6) == 1800
@@ -100,7 +107,7 @@ def test_without_rates_the_deadline_is_the_fixed_timeout():
 )
 def test_a_deadline_is_both_rates_or_neither(fields):
     with pytest.raises(ValueError):
-        local_review.RequestDeadline(**fields)
+        RequestDeadline(**fields)
 
 
 def test_each_request_is_sent_with_the_deadline_for_its_own_size_and_the_reserve_as_its_cap(
@@ -109,13 +116,13 @@ def test_each_request_is_sent_with_the_deadline_for_its_own_size_and_the_reserve
     """The reserve is the most the model may write (`num_predict`), and the time it is
     given grows with the request: a larger diff, a longer deadline."""
     sizer = ContextSizer(ceiling_tokens=65536, reserve_tokens=16384, chars_per_token=3)
-    deadline = local_review.RequestDeadline(
+    deadline = RequestDeadline(
         floor_seconds=30, prompt_tokens_per_second=200, output_tokens_per_second=20
     )
     sent = _requests(monkeypatch, _verdict())
 
     for diff in ("+ small\n", "+ larger\n" * 4000):
-        local_review.call_ollama("http://h:1", "m", diff, 10**6, 30, sizer=sizer, deadline=deadline)
+        LocalReview.call_ollama("http://h:1", "m", diff, 10**6, 30, sizer=sizer, deadline=deadline)
 
     (small, small_timeout), (large, large_timeout) = sent
     for payload in (small, large):
@@ -131,7 +138,7 @@ def test_a_sizer_with_no_reserve_sends_no_cap(monkeypatch):
     reserved there is nothing to enforce, and the request is what it was before."""
     sent = _requests(monkeypatch, _verdict())
 
-    local_review.call_ollama(
+    LocalReview.call_ollama(
         "http://h:1", "m", "+ a\n", 100, 5, sizer=ContextSizer(reserve_tokens=0)
     )
 
@@ -140,8 +147,8 @@ def test_a_sizer_with_no_reserve_sends_no_cap(monkeypatch):
 
 
 def test_a_model_that_writes_its_whole_reserve_is_named_not_waited_for():
-    with pytest.raises(local_review.ReviewRefused) as refused:
-        local_review.SIZED_CHAT.answer(
+    with pytest.raises(ReviewRefused) as refused:
+        LocalReview.sized_chat().answer(
             {
                 "prompt_eval_count": 10,
                 "done_reason": "length",
@@ -160,7 +167,7 @@ def test_a_model_that_writes_its_whole_reserve_is_named_not_waited_for():
 
 
 class _Runner:
-    """A model server, as `vibey.infrastructure.gh.slots.OllamaClient` speaks to one."""
+    """A model server, as `vibey.infrastructure.gh.services.ollama_client.OllamaClient` speaks to one."""
 
     def __init__(self, *, version: str = "0.34.2", status: int = 200, took: float = 2.0):
         self.base_url = ""
@@ -192,8 +199,8 @@ class _Runner:
         return self._status, {"error": "model 'gpt-oss:20b' not found"}
 
 
-def _slot(runner: _Runner, seconds: int = 900) -> local_review.SlotWait:
-    return local_review.SlotWait(seconds, client=lambda base_url: runner, clock=runner.clock)
+def _slot(runner: _Runner, seconds: int = 900) -> SlotWait:
+    return SlotWait(seconds, client=lambda base_url: runner, clock=runner.clock)
 
 
 def test_a_free_model_is_asked_one_token_at_the_window_the_review_needs():
@@ -211,7 +218,7 @@ def test_a_free_model_is_asked_one_token_at_the_window_the_review_needs():
 def test_a_model_serving_other_work_past_the_wait_is_busy_and_the_wait_is_bounded():
     runner = _Runner(status=0, took=900.0)
 
-    with pytest.raises(local_review.ModelBusy) as busy:
+    with pytest.raises(ModelBusy) as busy:
         _slot(runner).wait("http://h:1", "gpt-oss:20b", 65536)
 
     assert busy.value.code == "model_busy"
@@ -238,7 +245,7 @@ def test_a_runner_that_does_not_answer_at_all_is_unreachable():
 def test_a_runner_that_refuses_the_probe_is_refused():
     runner = _Runner(status=404)
 
-    with pytest.raises(local_review.ReviewRefused) as refused:
+    with pytest.raises(ReviewRefused) as refused:
         _slot(runner).wait("http://h:1", "gpt-oss:20b", 4096)
     assert refused.value.code == "model_refused"
     assert "HTTP 404" in str(refused.value) and "not found" in str(refused.value)
@@ -252,14 +259,14 @@ def test_no_wait_asks_nothing_and_a_non_http_endpoint_is_refused():
     with pytest.raises(ValueError, match="non-HTTP"):
         _slot(runner).wait("file:///etc/passwd", "m", 4096)
     with pytest.raises(ValueError):
-        local_review.SlotWait(-1)
+        SlotWait(-1)
 
 
 def test_the_probe_speaks_through_the_familys_ollama_client():
-    """Dogfooded (10.e): with no client injected, the probe is `vibey.infrastructure.gh.slots.OllamaClient`."""
-    from vibey.infrastructure.gh.slots import OllamaClient
+    """Dogfooded (10.e): with no client injected, the probe is `vibey.infrastructure.gh.services.ollama_client.OllamaClient`."""
+    from vibey.infrastructure.gh.services.ollama_client import OllamaClient
 
-    client = local_review.SlotWait(5)._connect("http://h:1")
+    client = SlotWait(5)._connect("http://h:1")
     assert isinstance(client, OllamaClient) and client.base_url == "http://h:1"
 
 
@@ -270,16 +277,16 @@ def test_a_busy_model_is_retried_after_the_backoff_and_then_named(monkeypatch, t
     """A queue, not a verdict on the request: waiting and asking again can succeed. The
     review request itself is never sent while the model is busy."""
     asked: list[object] = []
-    monkeypatch.setattr(local_review.urllib.request, "urlopen", lambda *a, **k: asked.append(a))
+    monkeypatch.setattr(urllib.request, "urlopen", lambda *a, **k: asked.append(a))
 
     def busy(self, base_url, model, num_ctx):
-        raise local_review.ModelBusy("the local model did not come free within 900s")
+        raise ModelBusy("the local model did not come free within 900s")
 
-    monkeypatch.setattr(local_review.SlotWait, "wait", busy)
+    monkeypatch.setattr(SlotWait, "wait", busy)
     record = tmp_path / "outcome.json"
 
     argv = ["--diff", str(_diff(tmp_path)), "--outcome", str(record)]
-    assert local_review.review([*argv, "--retry-backoff-seconds", "7"]) == 1
+    assert LocalReview.review([*argv, "--retry-backoff-seconds", "7"]) == 1
 
     assert asked == [] and slept == [7]
     said = _outcome(record)
@@ -293,14 +300,14 @@ def test_a_model_that_comes_free_on_the_retry_gives_its_verdict(monkeypatch, tmp
     def busy_once(self, base_url, model, num_ctx):
         waits.append(num_ctx)
         if len(waits) == 1:
-            raise local_review.ModelBusy("busy")
+            raise ModelBusy("busy")
         return 12.0
 
-    monkeypatch.setattr(local_review.SlotWait, "wait", busy_once)
+    monkeypatch.setattr(SlotWait, "wait", busy_once)
     sent = _requests(monkeypatch, _verdict())
     record = tmp_path / "outcome.json"
 
-    assert local_review.review(["--diff", str(_diff(tmp_path)), "--outcome", str(record)]) == 0
+    assert LocalReview.review(["--diff", str(_diff(tmp_path)), "--outcome", str(record)]) == 0
     assert len(sent) == 1 and slept == [30]
     # Each wait asks for the window the request it precedes will use.
     assert waits == [sent[0][0]["options"]["num_ctx"]] * 2
@@ -311,19 +318,19 @@ def test_a_request_slow_on_its_own_input_is_not_retried_and_says_why(monkeypatch
     """The model came free, the request started, and the deadline still ran out: at
     temperature 0 the same request runs the same way again, so asking again only costs
     another deadline (#1312: 9,943 then 10,017 tokens, both cut off)."""
-    monkeypatch.setattr(local_review.SlotWait, "wait", lambda self, *_: 3.0)
+    monkeypatch.setattr(SlotWait, "wait", lambda self, *_: 3.0)
     calls: list[object] = []
 
     def times_out(request, timeout=None):
         calls.append(timeout)
         raise TimeoutError("timed out")
 
-    monkeypatch.setattr(local_review.urllib.request, "urlopen", times_out)
+    monkeypatch.setattr(urllib.request, "urlopen", times_out)
     record = tmp_path / "outcome.json"
 
     argv = ["--diff", str(_diff(tmp_path)), "--outcome", str(record), "--timeout", "45"]
     argv += ["--prompt-tokens-per-second", "200", "--output-tokens-per-second", "20"]
-    assert local_review.review(argv) == 1
+    assert LocalReview.review(argv) == 1
 
     assert len(calls) == 1 and slept == []
     said = _outcome(record)
@@ -336,7 +343,7 @@ def test_a_request_slow_on_its_own_input_is_not_retried_and_says_why(monkeypatch
 def test_a_part_that_cannot_be_answered_leaves_no_verdict_at_all(monkeypatch, tmp_path, slept):
     """Part 1 passed; part 2 ran past its deadline. A pass needs every part, so there is no
     verdict -- never a pass on the half that answered -- and the record says how far it got."""
-    monkeypatch.setattr(local_review.SlotWait, "wait", lambda self, *_: 0.0)
+    monkeypatch.setattr(SlotWait, "wait", lambda self, *_: 0.0)
     files = [_file_diff(f"f{n}.py", ["+ changed\n" * 100]) for n in range(2)]
     diff = tmp_path / "big.diff"
     diff.write_text("".join(files), encoding="utf-8")
@@ -348,11 +355,11 @@ def test_a_part_that_cannot_be_answered_leaves_no_verdict_at_all(monkeypatch, tm
             raise TimeoutError("timed out")
         return _answer(request, _verdict())
 
-    monkeypatch.setattr(local_review.urllib.request, "urlopen", second_part_is_slow)
+    monkeypatch.setattr(urllib.request, "urlopen", second_part_is_slow)
     record = tmp_path / "outcome.json"
 
     argv = ["--diff", str(diff), "--max-chars", str(len(files[0]) + 10), "--outcome"]
-    assert local_review.review([*argv, str(record)]) == 1
+    assert LocalReview.review([*argv, str(record)]) == 1
 
     said = _outcome(record)
     assert (said["code"], said["parts"], said["attempts"]) == ("model_timeout", 2, 2)
@@ -366,7 +373,7 @@ def test_every_part_of_a_whole_review_fits_its_window_beside_the_reserve(
     """The planner sizes each part against the window less the reserve the model may now
     fill, the declared documents and the instructions: no request is sent that the window
     cannot hold beside everything the model may write."""
-    monkeypatch.setattr(local_review.SlotWait, "wait", lambda self, *_: 0.0)
+    monkeypatch.setattr(SlotWait, "wait", lambda self, *_: 0.0)
     context = _documents(tmp_path, **{"README.md": "r" * 9000})
     files = [_file_diff(f"f{n}.py", ["+ changed line\n" * 300]) for n in range(6)]
     diff = tmp_path / "big.diff"
@@ -377,7 +384,7 @@ def test_every_part_of_a_whole_review_fits_its_window_beside_the_reserve(
     argv = ["--diff", str(diff), *WHOLE, "--context-dir", str(context)]
     argv += ["--context-paths", "README.md", "--max-chunks", "16"]
     argv += ["--context-window", str(window), "--reasoning-reserve", str(reserve)]
-    assert local_review.review(argv) == 0
+    assert LocalReview.review(argv) == 0
 
     sizer = ContextSizer(ceiling_tokens=window, reserve_tokens=reserve, chars_per_token=3)
     assert len(sent) > 1
@@ -408,7 +415,7 @@ def test_the_rates_and_the_wait_are_configuration_with_measured_defaults(tmp_pat
         "slot_wait_seconds = 0\n",
         "utf-8",
     )
-    loaded = load_config(tmp_path).pr_automation.fallback
+    loaded = InfrastructureGhConfig.load_config(tmp_path).pr_automation.fallback
     assert (
         loaded.prompt_tokens_per_second,
         loaded.output_tokens_per_second,
@@ -435,8 +442,9 @@ def test_a_rate_or_wait_the_configuration_cannot_honour_is_refused(bad):
 def test_the_review_step_is_rendered_with_the_declared_rates_and_wait(tmp_path):
     import dataclasses
 
-    from vibey.infrastructure.gh.config import GhConfig, PrAutomationConfig
-    from vibey.infrastructure.gh.install import WORKFLOWS, render_workflow
+    from vibey.infrastructure.gh.models.gh_config import GhConfig
+    from vibey.infrastructure.gh.models.pr_automation_config import PrAutomationConfig
+    from vibey.infrastructure.gh.services.action import Action
 
     fallback = dataclasses.replace(
         PrAutomationFallbackConfig(),
@@ -445,7 +453,7 @@ def test_the_review_step_is_rendered_with_the_declared_rates_and_wait(tmp_path):
         slot_wait_seconds=420,
     )
     cfg = GhConfig(root=tmp_path, pr_automation=PrAutomationConfig(fallback=fallback))
-    rendered = render_workflow(WORKFLOWS / "pr-review.yml", cfg)
+    rendered = Action.render_workflow(Action.WORKFLOWS / "pr-review.yml", cfg)
 
     assert "--prompt-tokens-per-second 310 \\" in rendered
     assert "--output-tokens-per-second 21 \\" in rendered
@@ -454,14 +462,14 @@ def test_the_review_step_is_rendered_with_the_declared_rates_and_wait(tmp_path):
 
 
 def test_the_cli_forwards_the_rates_and_the_wait(monkeypatch):
-    from vibey.cli.gh import cli
+    from vibey.cli.gh.services.cli import Cli
 
     seen: list[list[str]] = []
-    monkeypatch.setattr(local_review, "review", lambda argv: seen.append(argv) or 0)
+    monkeypatch.setattr(LocalReview, "review", lambda argv: seen.append(argv) or 0)
 
     argv = ["local-review", "--prompt-tokens-per-second", "250"]
     argv += ["--output-tokens-per-second", "18", "--slot-wait-seconds", "0"]
-    assert cli.main(argv) == 0
+    assert Cli.main(argv) == 0
     assert seen == [
         ["--prompt-tokens-per-second", "250", "--output-tokens-per-second", "18"]
         + ["--slot-wait-seconds", "0"]
@@ -469,4 +477,8 @@ def test_the_cli_forwards_the_rates_and_the_wait(monkeypatch):
 
 
 def test_busy_is_a_code_in_the_closed_vocabulary():
-    assert REVIEW_OUTCOMES.describe("model_busy").startswith("the local model was serving")
+    assert (
+        ReviewOutcome.review_outcomes()
+        .describe("model_busy")
+        .startswith("the local model was serving")
+    )

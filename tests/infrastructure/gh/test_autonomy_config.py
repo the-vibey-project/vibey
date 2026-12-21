@@ -9,8 +9,9 @@ from pathlib import Path
 
 import pytest
 
-from vibey.infrastructure.gh import doctor
-from vibey.infrastructure.gh.config import AutonomyConfig, load_config
+from vibey.infrastructure.gh.models.autonomy_config import AutonomyConfig
+from vibey.infrastructure.gh.services.finding import Finding
+from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 
 GRANT = """
 [autonomy]
@@ -27,17 +28,17 @@ def _write(root: Path, text: str) -> Path:
 
 
 def _messages(root: Path) -> list[str]:
-    return [dataclasses.astuple(f)[1] for f in doctor._check_unknown_keys(root)]
+    return [dataclasses.astuple(f)[1] for f in Finding._check_unknown_keys(root)]
 
 
 def test_no_table_means_no_grant(tmp_path: Path) -> None:
-    cfg = load_config(_write(tmp_path, ""))
+    cfg = InfrastructureGhConfig.load_config(_write(tmp_path, ""))
     assert cfg.autonomy == AutonomyConfig()
     assert cfg.autonomy.standing_grant is False
 
 
 def test_the_grant_is_read_as_declared(tmp_path: Path) -> None:
-    cfg = load_config(_write(tmp_path, GRANT))
+    cfg = InfrastructureGhConfig.load_config(_write(tmp_path, GRANT))
     assert cfg.autonomy.standing_grant is True
     assert cfg.autonomy.operator_role == "pushes things along"
     assert cfg.autonomy.scope == ("build, test, open pull requests",)

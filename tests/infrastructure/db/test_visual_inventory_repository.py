@@ -4,15 +4,17 @@ from uuid import UUID
 
 import asyncpg
 
-from vibey.domain.engine.visual import (
-    MediaManifestEntry,
-    MediaModality,
-    ScreenSurface,
-    SurfaceAction,
-    VisualInventory,
+from vibey.domain.engine.models.media_manifest_entry import MediaManifestEntry
+from vibey.domain.engine.models.media_modality import MediaModality
+from vibey.domain.engine.models.screen_surface import ScreenSurface
+from vibey.domain.engine.models.surface_action import SurfaceAction
+from vibey.domain.engine.services.visual_inventory import VisualInventory
+from vibey.infrastructure.engine.repositories.file_visual_inventory_repository import (
+    FileVisualInventoryRepository,
 )
-from vibey.infrastructure.engine.db.project_repository import PostgresProjectRepository
-from vibey.infrastructure.engine.db.visual_inventory_repository import FileVisualInventoryRepository
+from vibey.infrastructure.engine.repositories.postgres_project_repository import (
+    PostgresProjectRepository,
+)
 
 
 def complete_inventory() -> VisualInventory:

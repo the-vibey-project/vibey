@@ -13,16 +13,18 @@ from typing import Any
 
 import pytest
 
-from vibey.domain.engine.config import ConfigError
-from vibey.domain.engine.web_tools import WebToolSettings
-from vibey.infrastructure.engine.web import page_fetcher as module
-from vibey.infrastructure.engine.web.fetch import WebFetchError
-from vibey.infrastructure.engine.web.guarded_fetch import GuardedPageFetch
-from vibey.infrastructure.engine.web.interfaces.page_fetcher_interface import PageFetcherInterface
-from vibey.infrastructure.engine.web.page_fetcher import PageFetcher
+from vibey.domain.engine.models.config_error import ConfigError
+from vibey.domain.engine.models.web_tool_settings import WebToolSettings
+from vibey.infrastructure.engine.models.web_fetch_error import WebFetchError
+from vibey.infrastructure.engine.services.guarded_page_fetch import GuardedPageFetch
+from vibey.infrastructure.engine.services.interfaces.page_fetcher_interface import (
+    PageFetcherInterface,
+)
+from vibey.infrastructure.engine.services.page_fetcher import PageFetcher
+from vibey.infrastructure.engine.services.user_config_folder import UserConfigFolder
 
 PUBLIC = "93.184.216.34"
-_OWN_WEB_SETTINGS = module.own_web_settings
+_OWN_WEB_SETTINGS = PageFetcher.own_web_settings
 """The real lookup, taken before the suite's hermetic fixture stands another in."""
 
 
@@ -296,7 +298,7 @@ def test_the_settings_are_the_persons_own_narrowed_by_the_folder(
     project = tmp_path / "project"
     project.mkdir()
     (project / "vibey.toml").write_text("[web]\nmax_chars = 900000\ndeny_hosts = ['bad.example']\n")
-    monkeypatch.setattr(module.UserConfigFolder, "path", lambda self: home)
+    monkeypatch.setattr(UserConfigFolder, "path", lambda self: home)
     monkeypatch.chdir(project)
     settings = _OWN_WEB_SETTINGS()
     assert settings.max_chars == 5000 and settings.deny_hosts == ("bad.example",)

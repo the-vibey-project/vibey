@@ -13,6 +13,7 @@ import ssl
 import sys
 from pathlib import Path
 from typing import Any
+from unittest.mock import Mock
 
 import httpx
 import pytest
@@ -20,14 +21,15 @@ import typer
 from typer.testing import CliRunner
 
 from tests.fakes.tls_handshake import TlsHandshake
-from vibey.cli.engine import hub_pair as module
-from vibey.cli.engine.hub_pair import HUB_PAIR, HubPairCommand, _render_qr
-from vibey.cli.engine.interfaces.hub_pair_interface import HubPairCommandInterface
-from vibey.cli.engine.main import app
-from vibey.infrastructure.engine.hub.local_token import LocalTokenStore, ServingRecord
+from vibey.cli.engine.controllers.main import Main
+from vibey.cli.engine.services.hub_pair import HubPair
+from vibey.cli.engine.services.hub_pair_command import HubPairCommand
+from vibey.cli.engine.services.interfaces.hub_pair_command_interface import HubPairCommandInterface
+from vibey.infrastructure.engine.models.serving_record import ServingRecord
+from vibey.infrastructure.engine.repositories.local_token_store import LocalTokenStore
 
 runner = CliRunner()
-_OWN_CONFIG = module.own_config
+_OWN_CONFIG = HubPair.own_config
 """The real lookup, taken before the suite's hermetic fixture stands another in."""
 
 
@@ -85,7 +87,7 @@ OFFER = {
 
 
 def test_the_command_meets_its_declared_seam() -> None:
-    assert isinstance(HUB_PAIR, HubPairCommandInterface)
+    assert isinstance(HubPair.hub_pair(), HubPairCommandInterface)
 
 
 def test_pair_asks_the_running_hub_as_the_host_and_shows_the_code(
@@ -188,10 +190,10 @@ def test_a_config_that_cannot_be_read_exits_two(tmp_path: Path) -> None:
 def test_the_qr_code_renders_or_steps_aside_without_segno(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    rendered = _render_qr("vibey-pair://h:1?code=1")
+    rendered = HubPair._render_qr("vibey-pair://h:1?code=1")
     assert rendered is not None and "██" in rendered
     monkeypatch.setitem(sys.modules, "segno", None)
-    assert _render_qr("x") is None
+    assert HubPair._render_qr("x") is None
 
 
 def test_the_typer_commands_reach_the_command(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -207,7 +209,7 @@ def test_the_typer_commands_reach_the_command(monkeypatch: pytest.MonkeyPatch) -
         def revoke(self, device_id: str, host: str | None = None) -> None:
             calls.append(("revoke", device_id, host))
 
-    monkeypatch.setattr(module, "HUB_PAIR", Recorder())
+    monkeypatch.setattr(HubPair, "hub_pair", Mock(return_value=Recorder()))
     for args in (
         ["hub", "pair", "--scope", "view"],
         ["hub", "devices"],
@@ -216,7 +218,7 @@ def test_the_typer_commands_reach_the_command(monkeypatch: pytest.MonkeyPatch) -
         ["hub", "devices", "--host", "10.0.0.2"],
         ["hub", "revoke", "d1", "--host", "fd00::2"],
     ):
-        result = runner.invoke(app, args)
+        result = runner.invoke(Main.app, args)
         assert result.exit_code == 0, result.output
     assert calls == [
         ("pair", ["view"], None),
@@ -393,7 +395,7 @@ def test_the_token_and_record_are_the_persons_own_never_the_folders(
     the command neither reads them nor sends anything there."""
     mine = tmp_path / "mine"
     _command(mine, Hub(), record=RUNNING)
-    monkeypatch.setattr(module, "own_config", lambda: mine / "vibey.toml")
+    monkeypatch.setattr(HubPair, "own_config", lambda: mine / "vibey.toml")
     cloned = tmp_path / "cloned"
     cloned.mkdir()
     planted = LocalTokenStore(cloned / "state")
@@ -410,7 +412,7 @@ def test_the_token_and_record_are_the_persons_own_never_the_folders(
 
 
 def test_the_persons_own_vibey_toml_is_in_their_configuration_folder() -> None:
-    from vibey.infrastructure.engine.user_config_folder import UserConfigFolder
+    from vibey.infrastructure.engine.services.user_config_folder import UserConfigFolder
 
     assert _OWN_CONFIG() == UserConfigFolder().path() / "vibey.toml"
 
@@ -432,7 +434,7 @@ def test_a_stale_record_whose_lock_nobody_holds_is_sent_nothing(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """A real lock probe: no process holds `serve.lock`, so the record's port may be anyone's."""
-    from vibey.infrastructure.engine.hub.serve_lock import ServeLock
+    from vibey.infrastructure.engine.controllers.serve_lock import ServeLock
 
     hub = Hub([])
     command = _command(tmp_path, hub, record=RUNNING)
@@ -446,7 +448,7 @@ def test_a_stale_record_whose_lock_nobody_holds_is_sent_nothing(
 
 def test_the_hub_holding_its_lock_is_sent_the_request(tmp_path: Path) -> None:
     """A real flock taken in this process, its pid written as a hub writes it."""
-    from vibey.infrastructure.engine.hub.serve_lock import ServeLock
+    from vibey.infrastructure.engine.controllers.serve_lock import ServeLock
 
     hub = Hub([])
     command = _command(tmp_path, hub, record=RUNNING)  # RUNNING names this process's pid

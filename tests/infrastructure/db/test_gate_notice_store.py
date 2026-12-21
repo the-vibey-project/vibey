@@ -9,13 +9,18 @@ from uuid import UUID, uuid4
 import asyncpg
 import pytest
 
-from vibey.domain.engine.gate_notice import GateNotice, NoticeReason
-from vibey.infrastructure.engine.db.gate_notice_store import (
-    GATE_NOTICE_DRAFTS,
+from vibey.domain.engine.models.notice_reason import NoticeReason
+from vibey.domain.engine.services.gate_notice import GateNotice
+from vibey.infrastructure.engine.repositories.gate_notice_store_support import (
+    GateNoticeStoreSupport,
+)
+from vibey.infrastructure.engine.repositories.postgres_gate_notice_store import (
     PostgresGateNoticeStore,
 )
-from vibey.infrastructure.engine.db.interfaces import (
+from vibey.infrastructure.engine.services.interfaces.gate_notice_draft_builder_interface import (
     GateNoticeDraftBuilderInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.postgres_gate_notice_store_interface import (
     PostgresGateNoticeStoreInterface,
 )
 
@@ -46,7 +51,7 @@ def test_the_store_and_its_drafts_satisfy_their_declared_seams(
     migrated_pool: asyncpg.Pool,
 ) -> None:
     assert isinstance(PostgresGateNoticeStore(migrated_pool), PostgresGateNoticeStoreInterface)
-    assert isinstance(GATE_NOTICE_DRAFTS, GateNoticeDraftBuilderInterface)
+    assert isinstance(GateNoticeStoreSupport.gate_notice_drafts(), GateNoticeDraftBuilderInterface)
 
 
 async def test_each_notice_is_recorded_once(migrated_pool: asyncpg.Pool, project_id: UUID) -> None:

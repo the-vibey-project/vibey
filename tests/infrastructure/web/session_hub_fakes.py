@@ -12,7 +12,7 @@ from typing import Any
 
 import httpx
 
-from vibey.infrastructure.engine.hub.session_token_store import SessionTokenStore
+from vibey.infrastructure.engine.repositories.session_token_store import SessionTokenStore
 
 TOKEN = "session-tok-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
 OTHER_TOKEN = "session-tok-BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"

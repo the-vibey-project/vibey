@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from vibey.capabilities.runners.file_reader import BoundedFileReader
+from vibey.capabilities.runners.services.bounded_file_reader import BoundedFileReader
 
 
 class RecordingReader:

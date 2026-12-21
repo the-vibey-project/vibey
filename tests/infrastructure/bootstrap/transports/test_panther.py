@@ -6,8 +6,9 @@ from __future__ import annotations
 import json
 import logging
 
-from vibey.infrastructure.bootstrap.counters import counter_snapshot
-from vibey.infrastructure.bootstrap.transports.panther import PantherHandler, make_panther_handler
+from vibey.infrastructure.bootstrap.controllers.panther_handler import PantherHandler
+from vibey.infrastructure.bootstrap.services.counters import Counters
+from vibey.infrastructure.bootstrap.services.panther import Panther
 
 
 class _FakeResp:
@@ -55,7 +56,7 @@ def test_flush_posts_events_json() -> None:
 
 
 def test_429_bumps_throttled() -> None:
-    before = counter_snapshot().get("panther.transport.throttled", 0)
+    before = Counters.counter_snapshot().get("panther.transport.throttled", 0)
     h, _rec = _handler()
     h._session.post = _PostRecorder(status_code=429)  # type: ignore[method-assign]
     try:
@@ -63,15 +64,15 @@ def test_429_bumps_throttled() -> None:
         h.flush()
     finally:
         h.close()
-    assert counter_snapshot().get("panther.transport.throttled", 0) == before + 1
+    assert Counters.counter_snapshot().get("panther.transport.throttled", 0) == before + 1
 
 
 def test_make_factory_returns_none_without_config() -> None:
-    assert make_panther_handler() is None
+    assert Panther.make_panther_handler() is None
 
 
 def test_a_server_error_fails_the_batch_without_counting_it_as_throttled() -> None:
-    before = counter_snapshot().get("panther.transport.throttled", 0)
+    before = Counters.counter_snapshot().get("panther.transport.throttled", 0)
     h, _rec = _handler()
     h._session.post = _PostRecorder(status_code=500)  # type: ignore[method-assign]
     try:
@@ -80,4 +81,4 @@ def test_a_server_error_fails_the_batch_without_counting_it_as_throttled() -> No
         h.close()
     assert result.ok is False
     assert result.count == 0
-    assert counter_snapshot().get("panther.transport.throttled", 0) == before
+    assert Counters.counter_snapshot().get("panther.transport.throttled", 0) == before

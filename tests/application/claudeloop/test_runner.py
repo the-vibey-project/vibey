@@ -23,19 +23,17 @@ from tests.application.claudeloop.fakes import (
     credits_exhausted_signals,
     window_exhausted_signals,
 )
-from vibey.application.claudeloop.runner import AutonomousRunner
-from vibey.domain.claudeloop.budget import Budget
-from vibey.domain.claudeloop.classify import TurnSignals
-from vibey.domain.claudeloop.completion import StructuredVerdict
-from vibey.domain.claudeloop.control import (
-    PromptDeferredCommand,
-    PromptNowCommand,
-    StopCommand,
-    WindDownCommand,
-)
-from vibey.domain.claudeloop.forecast import WindDownPolicy
-from vibey.domain.claudeloop.handoff_marker import HandoffMarker
-from vibey.domain.claudeloop.waiting import WaitPolicyConfig
+from vibey.application.claudeloop.services.autonomous_runner import AutonomousRunner
+from vibey.domain.claudeloop.models.budget import Budget
+from vibey.domain.claudeloop.models.prompt_deferred_command import PromptDeferredCommand
+from vibey.domain.claudeloop.models.prompt_now_command import PromptNowCommand
+from vibey.domain.claudeloop.models.stop_command import StopCommand
+from vibey.domain.claudeloop.models.structured_verdict import StructuredVerdict
+from vibey.domain.claudeloop.models.wait_policy_config import WaitPolicyConfig
+from vibey.domain.claudeloop.models.wind_down_command import WindDownCommand
+from vibey.domain.claudeloop.models.wind_down_policy import WindDownPolicy
+from vibey.domain.claudeloop.services.handoff_marker import HandoffMarker
+from vibey.domain.claudeloop.services.turn_signals import TurnSignals
 
 NOW = datetime(2026, 8, 9, 12, 0, tzinfo=UTC)
 _DEFAULT_BUDGET = Budget()
@@ -586,7 +584,7 @@ async def test_run_exception_marks_meta_failed() -> None:
 
 
 async def test_set_model_updates_probe_model() -> None:
-    from vibey.domain.claudeloop.control import SetModelCommand
+    from vibey.domain.claudeloop.models.set_model_command import SetModelCommand
 
     control = FakeRunControl(
         script=[

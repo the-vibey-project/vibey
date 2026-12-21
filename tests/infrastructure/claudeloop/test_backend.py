@@ -9,19 +9,25 @@ from pathlib import Path
 
 import pytest
 
-from vibey.domain.claudeloop.backend import BackendIdentity, BackendProfile
-from vibey.domain.claudeloop.errors import BackendProfileError
-from vibey.infrastructure.claudeloop.backend import (
+from vibey.domain.claudeloop.models.backend_profile_error import BackendProfileError
+from vibey.domain.claudeloop.services.backend_identity import BackendIdentity
+from vibey.domain.claudeloop.services.backend_profile import BackendProfile
+from vibey.infrastructure.claudeloop.services.backend_environment_resolver import (
     BackendEnvironmentResolver,
-    BackendProfileLoader,
-    RunBackendHistory,
 )
-from vibey.infrastructure.claudeloop.interfaces import (
+from vibey.infrastructure.claudeloop.services.backend_profile_loader import BackendProfileLoader
+from vibey.infrastructure.claudeloop.services.interfaces.backend_environment_resolver_interface import (
     BackendEnvironmentResolverInterface,
+)
+from vibey.infrastructure.claudeloop.services.interfaces.backend_profile_loader_interface import (
     BackendProfileLoaderInterface,
+)
+from vibey.infrastructure.claudeloop.services.interfaces.run_backend_history_interface import (
     RunBackendHistoryInterface,
 )
-from vibey.infrastructure.claudeloop.rundir import RunDirectory, runs_root_for
+from vibey.infrastructure.claudeloop.services.run_backend_history import RunBackendHistory
+from vibey.infrastructure.claudeloop.services.run_directory import RunDirectory
+from vibey.infrastructure.claudeloop.services.rundir import Rundir
 
 OLLAMA = "http://127.0.0.1:11434"
 _TIERS = {
@@ -168,7 +174,7 @@ def test_resolver_defaults_to_the_process_environment(monkeypatch: pytest.Monkey
 
 
 def _run(cwd: Path, run_id: str, **meta: object) -> RunDirectory:
-    directory = RunDirectory.create(runs_root_for(cwd), cwd=cwd, run_id=run_id)
+    directory = RunDirectory.create(Rundir.runs_root_for(cwd), cwd=cwd, run_id=run_id)
     directory.update_meta(**meta)
     return directory
 
@@ -214,7 +220,7 @@ def test_history_without_a_recorded_run_for_this_session(tmp_path: Path) -> None
 
 
 def test_history_ignores_run_dirs_it_cannot_read(tmp_path: Path) -> None:
-    root = runs_root_for(tmp_path)
+    root = Rundir.runs_root_for(tmp_path)
     root.mkdir(parents=True)
     (root / "no-meta").mkdir()
     (root / "stray-file").write_text("x")

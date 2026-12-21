@@ -10,10 +10,10 @@ import os
 
 import pytest
 
-from vibey.infrastructure.bootstrap.services.bootstrap_logging import (
-    BootstrapLogger,
-    ExtraFieldsFormatter,
-    get_bootstrap_logger,
+from vibey.infrastructure.bootstrap.services.bootstrap_logger import BootstrapLogger
+from vibey.infrastructure.bootstrap.services.bootstrap_logging import BootstrapLogging
+from vibey.infrastructure.bootstrap.services.services_extra_fields_formatter import (
+    ServicesExtraFieldsFormatter,
 )
 
 
@@ -63,7 +63,7 @@ class TestBootstrapLogging:
         """Test that get_bootstrap_logger returns working logger."""
         # Red: Write the test first
         # Act
-        logger = get_bootstrap_logger(__name__)
+        logger = BootstrapLogging.get_bootstrap_logger(__name__)
 
         # Assert
         assert logger is not None, "Should return a logger"
@@ -101,7 +101,7 @@ class TestBootstrapLogging:
         """Test that logging works before telemetry configuration."""
         # Red: Test core bootstrap requirement
         # Act - Get logger without any config
-        logger = get_bootstrap_logger("test_module")
+        logger = BootstrapLogging.get_bootstrap_logger("test_module")
 
         # Assert - Should work without telemetry
         try:
@@ -119,7 +119,7 @@ class TestBootstrapLogging:
         """Test bootstrap logger with different logging levels."""
         # Red: Test logging levels
         # Arrange
-        logger = get_bootstrap_logger("test_levels")
+        logger = BootstrapLogging.get_bootstrap_logger("test_levels")
 
         # Act & Assert - Should not raise exceptions
         logger.debug("Debug message")
@@ -138,7 +138,7 @@ class TestBootstrapLogging:
         assert BootstrapLogger._configured is False
 
         # Act - Get logger (should auto-configure)
-        logger = get_bootstrap_logger("circular_test")
+        logger = BootstrapLogging.get_bootstrap_logger("circular_test")
 
         # Assert - Logging works WITHOUT config being loaded
         logger.info("Logging works before config loaded")
@@ -273,7 +273,7 @@ class TestExtraFieldsFormatter:
     def test_formatter_includes_extra_fields(self):
         """Test that extra fields are included in formatted output."""
         # Arrange
-        formatter = ExtraFieldsFormatter("%(message)s")
+        formatter = ServicesExtraFieldsFormatter("%(message)s")
         record = logging.LogRecord(
             name="test",
             level=logging.INFO,
@@ -299,7 +299,7 @@ class TestExtraFieldsFormatter:
     def test_formatter_handles_no_extra_fields(self):
         """Test that formatter works when no extra fields present."""
         # Arrange
-        formatter = ExtraFieldsFormatter("%(message)s")
+        formatter = ServicesExtraFieldsFormatter("%(message)s")
         record = logging.LogRecord(
             name="test",
             level=logging.INFO,
@@ -320,7 +320,7 @@ class TestExtraFieldsFormatter:
     def test_formatter_handles_complex_extra_values(self):
         """Test that formatter handles complex extra values like lists and dicts."""
         # Arrange
-        formatter = ExtraFieldsFormatter("%(message)s")
+        formatter = ServicesExtraFieldsFormatter("%(message)s")
         record = logging.LogRecord(
             name="test",
             level=logging.INFO,
@@ -344,7 +344,7 @@ class TestExtraFieldsFormatter:
     def test_formatter_excludes_standard_log_record_attrs(self):
         """Test that standard LogRecord attributes are not in extra output."""
         # Arrange
-        formatter = ExtraFieldsFormatter("%(message)s")
+        formatter = ServicesExtraFieldsFormatter("%(message)s")
         record = logging.LogRecord(
             name="test",
             level=logging.INFO,
@@ -401,6 +401,6 @@ class TestBootstrapFormatterInstallation:
 
         BootstrapLogger.configure_bootstrap_logging(level="INFO")
 
-        assert isinstance(real.formatter, ExtraFieldsFormatter)
+        assert isinstance(real.formatter, ServicesExtraFieldsFormatter)
         assert "[BOOTSTRAP]" in real.formatter._fmt
         assert self.root.handlers == [real, formatless]

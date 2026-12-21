@@ -5,8 +5,8 @@ A pull of the sovereign model streams thousands of progress events; a person nee
 stage once and the download's progress in steps, not every event.
 """
 
-from vibey.domain.engine.interfaces.model_pull_interface import PullProgressInterface
-from vibey.domain.engine.model_pull import PullProgress
+from vibey.domain.engine.services.interfaces.pull_progress_interface import PullProgressInterface
+from vibey.domain.engine.services.pull_progress import PullProgress
 
 
 def test_the_reporter_satisfies_its_interface() -> None:

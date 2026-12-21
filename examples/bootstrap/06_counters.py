@@ -21,26 +21,22 @@ import threading
 os.environ.setdefault("USE_MOCK_BOOTSTRAP", "true")
 os.environ.setdefault("AZURE_BOOTSTRAP_ALLOW_RESET", "1")
 
-from vibey.infrastructure.bootstrap.counters import (
-    _reset_counters,
-    bump_counter,
-    counter_snapshot,
-)
+from vibey.infrastructure.bootstrap.services.counters import Counters
 
 
 def main() -> None:
-    _reset_counters()
+    Counters._reset_counters()
 
     # ── 1. Simple sequential counts ────────────────────────────────────
     for _ in range(5):
-        bump_counter("example.requests.received")
-    bump_counter("example.requests.completed", n=3)
-    bump_counter("example.requests.failed", n=2)
+        Counters.bump_counter("example.requests.received")
+    Counters.bump_counter("example.requests.completed", n=3)
+    Counters.bump_counter("example.requests.failed", n=2)
 
     # ── 2. Thread-safe under contention ────────────────────────────────
     def worker() -> None:
         for _ in range(100):
-            bump_counter("example.concurrent.shared")
+            Counters.bump_counter("example.concurrent.shared")
 
     threads = [threading.Thread(target=worker) for _ in range(10)]
     for t in threads:
@@ -49,10 +45,10 @@ def main() -> None:
         t.join()
 
     # ── 3. Never raises on bad input ───────────────────────────────────
-    bump_counter("")  # type: ignore[arg-type]   silently no-op
-    bump_counter(None)  # type: ignore[arg-type] silently no-op
+    Counters.bump_counter("")  # type: ignore[arg-type]   silently no-op
+    Counters.bump_counter(None)  # type: ignore[arg-type] silently no-op
 
-    snap = counter_snapshot()
+    snap = Counters.counter_snapshot()
 
     # ── Verified summary ───────────────────────────────────────────────
     print()

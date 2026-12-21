@@ -12,17 +12,12 @@ from typing import Any
 import pytest
 
 from tests.capabilities.runners.fakes import RecordingReader, symlink_loop, unsearchable
-from vibey.capabilities.runners.git_folder_guard import GitFolderGuard
-from vibey.capabilities.runners.interfaces.manifest_interface import (
+from vibey.capabilities.runners.models.manifest_error import ManifestError
+from vibey.capabilities.runners.services.git_folder_guard import GitFolderGuard
+from vibey.capabilities.runners.services.interfaces.marketplace_manifest_interface import (
     MarketplaceManifestInterface,
 )
-from vibey.capabilities.runners.manifest import (
-    MANIFEST_MAX_BYTES,
-    MAX_PLUGINS,
-    MISSING_FOLDER,
-    MarketplaceManifest,
-)
-from vibey.capabilities.runners.manifest_error import ManifestError
+from vibey.capabilities.runners.services.marketplace_manifest import MarketplaceManifest
 
 SHIPPED = Path(__file__).resolve().parents[3]
 
@@ -165,7 +160,7 @@ def test_a_missing_plugin_folder_is_skipped_with_a_reason(
 
 def test_a_manifest_over_the_cap_is_refused(tmp_path: Path, reader: RecordingReader) -> None:
     root = _marketplace(tmp_path / "acme", [])
-    padding = " " * MANIFEST_MAX_BYTES
+    padding = " " * MarketplaceManifest.MANIFEST_MAX_BYTES
     (root / ".claude-plugin" / "marketplace.json").write_text(
         '{"plugins": []}' + padding, encoding="utf-8"
     )
@@ -200,9 +195,11 @@ def test_a_malformed_manifest_is_refused_naming_what(
 
 
 def test_too_many_plugins_are_refused(tmp_path: Path, reader: RecordingReader) -> None:
-    plugins = [{"name": f"p{i}", "source": "./"} for i in range(MAX_PLUGINS + 1)]
+    plugins = [
+        {"name": f"p{i}", "source": "./"} for i in range(MarketplaceManifest.MAX_PLUGINS + 1)
+    ]
     root = _marketplace(tmp_path / "acme", plugins)
-    assert f"at most {MAX_PLUGINS}" in str(_refused(root, reader))
+    assert f"at most {MarketplaceManifest.MAX_PLUGINS}" in str(_refused(root, reader))
 
 
 def test_a_manifest_that_is_not_utf8_is_refused(tmp_path: Path, reader: RecordingReader) -> None:
@@ -349,7 +346,7 @@ def test_a_plugin_source_that_is_a_symlink_loop_is_one_missing_folder_row(
     symlink_loop(root / "plugins" / "x")
     catalog = _read(root, reader)
     assert list(catalog.plugins) == ["ok"]
-    assert catalog.skipped == (("x", MISSING_FOLDER),)
+    assert catalog.skipped == (("x", MarketplaceManifest.MISSING_FOLDER),)
 
 
 def test_a_deeply_nested_manifest_is_a_manifest_error(

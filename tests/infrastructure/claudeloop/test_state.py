@@ -6,7 +6,7 @@ from __future__ import annotations
 from datetime import UTC
 from pathlib import Path
 
-from vibey.infrastructure.claudeloop.state import FileRunStateStore
+from vibey.infrastructure.claudeloop.repositories.file_run_state_store import FileRunStateStore
 
 
 def test_creates_directory(tmp_path: Path) -> None:

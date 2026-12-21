@@ -17,25 +17,25 @@ import os
 
 os.environ.setdefault("USE_MOCK_BOOTSTRAP", "true")
 
-from vibey.infrastructure.bootstrap.security import compare_secrets, verify_api_key_header
+from vibey.infrastructure.bootstrap.services.security import Security
 
 
 def main() -> None:
     # ── 1. compare_secrets handles edge cases ──────────────────────────
     print("compare_secrets:")
-    print(f"  exact match           : {compare_secrets('abc', 'abc')}")
-    print(f"  mismatch              : {compare_secrets('abc', 'xyz')}")
-    print(f"  None left             : {compare_secrets(None, 'abc')}")
-    print(f"  None right            : {compare_secrets('abc', None)}")
-    print(f"  empty string          : {compare_secrets('', 'abc')}")
-    print(f"  bytes vs str          : {compare_secrets(b'abc', 'abc')}")
+    print(f"  exact match           : {Security.compare_secrets('abc', 'abc')}")
+    print(f"  mismatch              : {Security.compare_secrets('abc', 'xyz')}")
+    print(f"  None left             : {Security.compare_secrets(None, 'abc')}")
+    print(f"  None right            : {Security.compare_secrets('abc', None)}")
+    print(f"  empty string          : {Security.compare_secrets('', 'abc')}")
+    print(f"  bytes vs str          : {Security.compare_secrets(b'abc', 'abc')}")
 
     # ── 2. verify_api_key_header — fail-open default ───────────────────
     os.environ.pop("API_KEY", None)
     print()
     print("verify_api_key_header (fail-open, default):")
-    asyncio.run(verify_api_key_header(None))  # passes
-    asyncio.run(verify_api_key_header("anything"))  # passes
+    asyncio.run(Security.verify_api_key_header(None))  # passes
+    asyncio.run(Security.verify_api_key_header("anything"))  # passes
     print("  unset API_KEY + no header  → passes (dev-friendly)")
     print("  unset API_KEY + any header → passes")
 
@@ -43,17 +43,17 @@ def main() -> None:
     print()
     print("verify_api_key_header (strict mode):")
     try:
-        asyncio.run(verify_api_key_header(None, fail_open_when_unset=False))
+        asyncio.run(Security.verify_api_key_header(None, fail_open_when_unset=False))
     except Exception as exc:
         print(f"  unset API_KEY raises       : {type(exc).__name__}: {exc}")
 
     # ── 4. Live key, mismatch rejected with constant-time compare ──────
     os.environ["API_KEY"] = "the-right-key"
     try:
-        asyncio.run(verify_api_key_header("the-wrong-key"))
+        asyncio.run(Security.verify_api_key_header("the-wrong-key"))
     except Exception as exc:
         print(f"  mismatch                   : {type(exc).__name__} 401")
-    asyncio.run(verify_api_key_header("the-right-key"))
+    asyncio.run(Security.verify_api_key_header("the-right-key"))
     print("  match                      : passes")
     os.environ.pop("API_KEY", None)
 

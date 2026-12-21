@@ -13,17 +13,17 @@ from types import SimpleNamespace
 
 import pytest
 
-from vibey.infrastructure.gh import debugging
+from vibey.infrastructure.gh.services.branch_tracer import BranchTracer
 
 
 @pytest.fixture(autouse=True)
 def tracing_is_reset(monkeypatch):
-    debugging.disable()
-    monkeypatch.delenv(debugging.DEBUG_ENV, raising=False)
-    monkeypatch.delenv(debugging.LOG_ENV, raising=False)
-    monkeypatch.delenv(debugging.TRACE_ENV, raising=False)
+    BranchTracer.disable()
+    monkeypatch.delenv(BranchTracer.DEBUG_ENV, raising=False)
+    monkeypatch.delenv(BranchTracer.LOG_ENV, raising=False)
+    monkeypatch.delenv(BranchTracer.TRACE_ENV, raising=False)
     yield
-    debugging.disable()
+    BranchTracer.disable()
 
 
 def _records(stream: io.StringIO) -> list[dict]:
@@ -38,7 +38,7 @@ def test_branch_validation_checks_every_python_code_object(tmp_path):
     broken = tmp_path / "broken.py"
     broken.write_text("if:\n")
 
-    problems = debugging.branch_logging_problems([plain, valid, broken])
+    problems = BranchTracer.branch_logging_problems([plain, valid, broken])
     assert len(problems) == 1
     assert "SyntaxError" in problems[0]
 
@@ -49,20 +49,20 @@ def test_branch_validation_flags_a_branch_the_tracer_cannot_classify(tmp_path, m
     root = compile(valid.read_text(), str(valid), "exec")
     branch = next(
         instruction
-        for code in debugging._code_objects(root)
+        for code in BranchTracer._code_objects(root)
         for instruction in dis.get_instructions(code)
-        if debugging._is_branch(instruction)
+        if BranchTracer._is_branch(instruction)
     )
-    assert not debugging._unsupported_branch(branch)
+    assert not BranchTracer._unsupported_branch(branch)
 
     # A branch opcode dis cannot resolve to an integer offset (e.g. a dynamic or
     # computed target) is one this tracer's outcome classification cannot represent.
     synthetic = branch._replace(argval="dynamic-target")
-    assert debugging._unsupported_branch(synthetic)
+    assert BranchTracer._unsupported_branch(synthetic)
 
-    monkeypatch.setattr(debugging, "_code_objects", lambda code: [code])
-    monkeypatch.setattr(debugging.dis, "get_instructions", lambda code: [synthetic])
-    problems = debugging.branch_logging_problems([valid])
+    monkeypatch.setattr(BranchTracer, "_code_objects", lambda code: [code])
+    monkeypatch.setattr(dis, "get_instructions", lambda code: [synthetic])
+    problems = BranchTracer.branch_logging_problems([valid])
     expected = (
         f"{valid}:{synthetic.starts_line or root.co_firstlineno}: "
         f"unsupported branch opcode {synthetic.opname}"
@@ -85,9 +85,9 @@ def test_branch_trace_records_outcomes_and_a_verifiable_hash_chain(tmp_path):
     root_code = compile(source.read_text(), str(source), "exec")
     exec(root_code, namespace)  # noqa: S102 - execute a fixed local test fixture
     code = namespace["choose"].__code__
-    instructions = debugging._instructions(code)
+    instructions = BranchTracer._instructions(code)
     branch = next(
-        instruction for instruction in instructions.values() if debugging._is_branch(instruction)
+        instruction for instruction in instructions.values() if BranchTracer._is_branch(instruction)
     )
     successors = [offset for offset in instructions if offset > branch.offset]
     fallthrough = next(offset for offset in successors if offset != branch.argval)
@@ -99,7 +99,7 @@ def test_branch_trace_records_outcomes_and_a_verifiable_hash_chain(tmp_path):
         f_trace_opcodes=False,
     )
 
-    tracer = debugging.BranchTracer(stream, (tmp_path,))
+    tracer = BranchTracer(stream, (tmp_path,))
     assert tracer(frame, "call", None) is tracer
     assert frame.f_trace_lines and frame.f_trace_opcodes
     outsider = SimpleNamespace(f_code=compile("pass", "/outside.py", "exec"))
@@ -122,8 +122,8 @@ def test_branch_trace_records_outcomes_and_a_verifiable_hash_chain(tmp_path):
     fallback_code = compile("if value:\n    value = 2\n", str(tmp_path), "exec")
     fallback_branch = next(
         instruction
-        for instruction in debugging._instructions(fallback_code).values()
-        if debugging._is_branch(instruction)
+        for instruction in BranchTracer._instructions(fallback_code).values()
+        if BranchTracer._is_branch(instruction)
     )
     fallback = SimpleNamespace(
         f_code=fallback_code,
@@ -155,7 +155,7 @@ def test_branch_trace_records_outcomes_and_a_verifiable_hash_chain(tmp_path):
 
 
 def test_enable_is_opt_in_and_supports_stderr_and_file_sinks(tmp_path, monkeypatch, capsys):
-    assert debugging.enable() is None
+    assert BranchTracer.enable() is None
 
     trace_calls = []
     thread_calls = []
@@ -166,27 +166,27 @@ def test_enable_is_opt_in_and_supports_stderr_and_file_sinks(tmp_path, monkeypat
     monkeypatch.setattr(threading, "gettrace", lambda: "previous-thread")
     monkeypatch.setattr(threading, "settrace", thread_calls.append)
 
-    monkeypatch.setenv(debugging.DEBUG_ENV, "yes")
-    monkeypatch.setenv(debugging.TRACE_ENV, "trace-from-operator")
-    tracer = debugging.enable(roots=(tmp_path,))
+    monkeypatch.setenv(BranchTracer.DEBUG_ENV, "yes")
+    monkeypatch.setenv(BranchTracer.TRACE_ENV, "trace-from-operator")
+    tracer = BranchTracer.enable(roots=(tmp_path,))
     assert tracer is not None and tracer.trace_id == "trace-from-operator"
-    assert debugging.enable(roots=(tmp_path,)) is tracer
+    assert BranchTracer.enable(roots=(tmp_path,)) is tracer
     assert caller.f_trace is tracer
     assert tracer._owned(str(tmp_path))
     assert not tracer._owned(str(tmp_path.parent / "elsewhere.py"))
-    debugging.disable()
+    BranchTracer.disable()
     assert trace_calls[-1] == "previous"
     assert thread_calls[-1] == "previous-thread"
     assert capsys.readouterr().err == ""
 
     destination = tmp_path / "trace.jsonl"
-    monkeypatch.setenv(debugging.LOG_ENV, str(destination))
-    tracer = debugging.enable(roots=(tmp_path,))
+    monkeypatch.setenv(BranchTracer.LOG_ENV, str(destination))
+    tracer = BranchTracer.enable(roots=(tmp_path,))
     assert tracer is not None
-    debugging.disable()
+    BranchTracer.disable()
     assert destination.read_text() == ""
 
     explicit = io.StringIO()
-    tracer = debugging.enable(stream=explicit, roots=(tmp_path,))
+    tracer = BranchTracer.enable(stream=explicit, roots=(tmp_path,))
     assert tracer is not None
-    debugging.disable()
+    BranchTracer.disable()

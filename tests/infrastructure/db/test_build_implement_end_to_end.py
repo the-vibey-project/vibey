@@ -10,32 +10,47 @@ from pathlib import Path
 
 import asyncpg
 
-from vibey.application.engine.build_decompose_handler import BuildDecomposeHandler
-from vibey.application.engine.build_implement_handler import BuildImplementHandler
-from vibey.application.engine.build_integrate_handler import BuildIntegrateHandler
-from vibey.application.engine.build_verify_handler import BuildVerifyHandler
-from vibey.application.engine.dto import EnqueueRequest
-from vibey.application.engine.job_dispatcher import JobDispatcher
-from vibey.application.engine.worker import WorkerLoop
-from vibey.domain.engine.effort import Effort
-from vibey.domain.engine.job import JobState, idempotency_key
-from vibey.domain.engine.phase import Phase
-from vibey.domain.engine.plan import VerificationSpec, WorkItem
-from vibey.domain.engine.spec import AcceptanceCriterion, DesignSpec
-from vibey.domain.engine.worktree import WorktreeNaming
-from vibey.infrastructure.engine.build.gate_runner import SubprocessGateRunner
-from vibey.infrastructure.engine.db.build_ledger import PostgresBuildLedger
-from vibey.infrastructure.engine.db.design_spec_repository import FileDesignSpecRepository
-from vibey.infrastructure.engine.db.human_gate_repository import PostgresHumanGateRepository
-from vibey.infrastructure.engine.db.job_repository import PostgresJobRepository
-from vibey.infrastructure.engine.db.ledger_repository import PostgresLedgerRepository
-from vibey.infrastructure.engine.db.project_repository import PostgresProjectRepository
-from vibey.infrastructure.engine.engines.descriptors import CLAUDELOOP, CODEXLOOP
-from vibey.infrastructure.engine.engines.scripted import ScriptedEngine
-from vibey.infrastructure.engine.git.clean_env import CleanGitEnvSubprocessExecutor
-from vibey.infrastructure.engine.git.integration_branch import IntegrationBranch
-from vibey.infrastructure.engine.git.worktree_manager import GitWorktreeManager
-from vibey.infrastructure.engine.provision.agent_surface import AgentSurfaceProvisioner
+from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
+from vibey.application.engine.services.build_decompose_handler import BuildDecomposeHandler
+from vibey.application.engine.services.build_implement_handler import BuildImplementHandler
+from vibey.application.engine.services.build_integrate_handler import BuildIntegrateHandler
+from vibey.application.engine.services.build_verify_handler import BuildVerifyHandler
+from vibey.application.engine.services.job_dispatcher import JobDispatcher
+from vibey.application.engine.services.worker_loop import WorkerLoop
+from vibey.domain.engine.models.acceptance_criterion import AcceptanceCriterion
+from vibey.domain.engine.models.effort import Effort
+from vibey.domain.engine.models.job_state import JobState
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.verification_spec import VerificationSpec
+from vibey.domain.engine.models.work_item import WorkItem
+from vibey.domain.engine.services.design_spec import DesignSpec
+from vibey.domain.engine.services.job import Job
+from vibey.domain.engine.services.worktree_naming import WorktreeNaming
+from vibey.infrastructure.engine.repositories.file_design_spec_repository import (
+    FileDesignSpecRepository,
+)
+from vibey.infrastructure.engine.repositories.postgres_build_ledger import PostgresBuildLedger
+from vibey.infrastructure.engine.repositories.postgres_human_gate_repository import (
+    PostgresHumanGateRepository,
+)
+from vibey.infrastructure.engine.repositories.postgres_job_repository import PostgresJobRepository
+from vibey.infrastructure.engine.repositories.postgres_ledger_repository import (
+    PostgresLedgerRepository,
+)
+from vibey.infrastructure.engine.repositories.postgres_project_repository import (
+    PostgresProjectRepository,
+)
+from vibey.infrastructure.engine.services.agent_surface_provisioner import AgentSurfaceProvisioner
+from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
+    ClaudeloopLocalDescriptors,
+)
+from vibey.infrastructure.engine.services.clean_git_env_subprocess_executor import (
+    CleanGitEnvSubprocessExecutor,
+)
+from vibey.infrastructure.engine.services.git_worktree_manager import GitWorktreeManager
+from vibey.infrastructure.engine.services.integration_branch import IntegrationBranch
+from vibey.infrastructure.engine.services.scripted_engine import ScriptedEngine
+from vibey.infrastructure.engine.services.subprocess_gate_runner import SubprocessGateRunner
 
 
 class FixedClock:
@@ -115,7 +130,7 @@ async def test_decompose_implement_verify_integrate_run_end_to_end_through_the_q
             cycle=1,
             phase=Phase.BUILD,
             kind="build.decompose",
-            idempotency_key=idempotency_key(project_id, 1, "build.decompose", "entry"),
+            idempotency_key=Job.idempotency_key(project_id, 1, "build.decompose", "entry"),
         )
     )
 
@@ -127,7 +142,9 @@ async def test_decompose_implement_verify_integrate_run_end_to_end_through_the_q
             "build.implement": BuildImplementHandler(
                 worktrees=GitWorktreeManager(repo_path, naming=naming),
                 provisioner=AgentSurfaceProvisioner(),
-                engine=ScriptedEngine(descriptor=CLAUDELOOP, base_dir=tmp_path / "engine"),
+                engine=ScriptedEngine(
+                    descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
+                ),
                 ledger=PostgresBuildLedger(ledger_repo),
                 jobs=jobs,
                 clock=FixedClock(),
@@ -135,7 +152,9 @@ async def test_decompose_implement_verify_integrate_run_end_to_end_through_the_q
             "build.verify": BuildVerifyHandler(
                 worktrees=GitWorktreeManager(repo_path, naming=naming),
                 gates=SubprocessGateRunner(),
-                reviewer=ScriptedEngine(descriptor=CODEXLOOP, base_dir=tmp_path / "engine"),
+                reviewer=ScriptedEngine(
+                    descriptor=ClaudeloopLocalDescriptors.CODEXLOOP, base_dir=tmp_path / "engine"
+                ),
                 ledger=PostgresBuildLedger(ledger_repo),
                 jobs=jobs,
                 clock=FixedClock(),

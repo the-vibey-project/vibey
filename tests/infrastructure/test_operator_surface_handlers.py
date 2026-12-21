@@ -14,7 +14,7 @@ from unittest.mock import patch
 import kopf
 import pytest
 
-from vibey.infrastructure.engine.operator import handlers
+from vibey.infrastructure.engine.controllers.handlers import Handlers
 
 
 def _api(*, available: int | None, desired: int | None, error: BaseException | None = None) -> Any:
@@ -32,7 +32,7 @@ def _api(*, available: int | None, desired: int | None, error: BaseException | N
 
 
 async def test_deployment_health_reports_observed_replicas() -> None:
-    component = await handlers.deployment_health(
+    component = await Handlers.deployment_health(
         "vibey", "plane-api", client_factory=lambda: _api(available=2, desired=2)
     )
     assert (component.deployment, component.available, component.desired) == (
@@ -43,14 +43,14 @@ async def test_deployment_health_reports_observed_replicas() -> None:
 
 
 async def test_deployment_health_treats_missing_counts_as_zero() -> None:
-    component = await handlers.deployment_health(
+    component = await Handlers.deployment_health(
         "vibey", "plane-api", client_factory=lambda: _api(available=None, desired=None)
     )
     assert (component.available, component.desired) == (0, None)
 
 
 async def test_deployment_health_treats_read_failure_as_down() -> None:
-    component = await handlers.deployment_health(
+    component = await Handlers.deployment_health(
         "vibey",
         "plane-api",
         client_factory=lambda: _api(available=0, desired=0, error=RuntimeError("gone")),
@@ -59,14 +59,14 @@ async def test_deployment_health_treats_read_failure_as_down() -> None:
 
 
 def test_surface_deployments_rejects_malformed_specs() -> None:
-    assert handlers._surface_deployments({"components": [{"deployment": "a"}]}) == ["a"]
-    assert handlers._surface_deployments({}) == []
+    assert Handlers._surface_deployments({"components": [{"deployment": "a"}]}) == ["a"]
+    assert Handlers._surface_deployments({}) == []
     with pytest.raises(ValueError, match="must be a list"):
-        handlers._surface_deployments({"components": "nope"})
+        Handlers._surface_deployments({"components": "nope"})
     with pytest.raises(ValueError, match="must name a deployment"):
-        handlers._surface_deployments({"components": [{"name": "a"}]})
+        Handlers._surface_deployments({"components": [{"name": "a"}]})
     with pytest.raises(ValueError, match="must name a deployment"):
-        handlers._surface_deployments({"components": ["a"]})
+        Handlers._surface_deployments({"components": ["a"]})
 
 
 async def test_reconcile_surface_reports_ready_and_degraded() -> None:
@@ -78,7 +78,7 @@ async def test_reconcile_surface_reports_ready_and_degraded() -> None:
                 spec=SimpleNamespace(replicas=1),
             )
 
-    status = await handlers.reconcile_surface(
+    status = await Handlers.reconcile_surface(
         name="tracker",
         namespace="vibey",
         spec={"components": [{"deployment": "plane-api"}, {"deployment": "plane-web"}]},
@@ -100,7 +100,7 @@ def test_apps_client_loads_incluster_and_returns_client() -> None:
         patch("kubernetes.config.load_incluster_config") as load_cfg,
         patch("kubernetes.client.AppsV1Api") as apps_api,
     ):
-        ret = handlers._apps_client()
+        ret = Handlers._apps_client()
         load_cfg.assert_called_once()
         apps_api.assert_called_once()
         assert ret == apps_api.return_value
@@ -109,10 +109,10 @@ def test_apps_client_loads_incluster_and_returns_client() -> None:
 async def test_on_surface_create_updates_patch() -> None:
     patch_obj = kopf.Patch()
     with patch(
-        "vibey.infrastructure.engine.operator.handlers.reconcile_surface",
+        "vibey.infrastructure.engine.controllers.handlers.Handlers.reconcile_surface",
         return_value={"surface": "tracker", "conditions": []},
     ):
-        await handlers.on_surface_create(
+        await Handlers.on_surface_create(
             spec={"components": []},
             name="tracker",
             namespace="vibey",
@@ -124,10 +124,10 @@ async def test_on_surface_create_updates_patch() -> None:
 async def test_reconcile_surface_cron_updates_patch() -> None:
     patch_obj = kopf.Patch()
     with patch(
-        "vibey.infrastructure.engine.operator.handlers.reconcile_surface",
+        "vibey.infrastructure.engine.controllers.handlers.Handlers.reconcile_surface",
         return_value={"surface": "tracker", "conditions": []},
     ):
-        await handlers.reconcile_surface_cron(
+        await Handlers.reconcile_surface_cron(
             spec={"components": []},
             name="tracker",
             namespace="vibey",

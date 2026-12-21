@@ -25,7 +25,8 @@ from datetime import UTC, datetime
 
 import azure.functions as func
 
-from vibey.bootstrap.bootstrap.package_facade import get_bootstrap_logger, initialize_application
+from vibey.infrastructure.bootstrap.services.application_bootstrap import ApplicationBootstrap
+from vibey.infrastructure.bootstrap.services.bootstrap_logging import BootstrapLogging
 
 # Global state for lazy initialization
 _bootstrap_initialized = False
@@ -48,7 +49,7 @@ def _ensure_bootstrap():
         return
 
     # Get logger that works immediately (before config is loaded)
-    _logger = get_bootstrap_logger(__name__)
+    _logger = BootstrapLogging.get_bootstrap_logger(__name__)
 
     _logger.info(
         "Starting Azure Functions application bootstrap",
@@ -62,7 +63,7 @@ def _ensure_bootstrap():
         # 2. Resolve Key Vault references automatically
         # 3. Set up Application Insights telemetry
         # 4. Load all configs to os.environ
-        config_repository = initialize_application()
+        config_repository = ApplicationBootstrap.initialize_application()
 
         _logger.info(
             "Application bootstrap completed successfully",

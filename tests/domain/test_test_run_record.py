@@ -14,32 +14,44 @@ from uuid import UUID
 
 import pytest
 
-from vibey.domain.engine import test_harness as th
-from vibey.domain.engine import test_harness_protocol as thp
-from vibey.domain.engine import test_reuse as tr
-from vibey.domain.engine import test_run_record as trr
-from vibey.domain.engine.interfaces import test_run_record_interface as ti
+from vibey.domain.engine.contracts.malformed_test_harness_message import MalformedTestHarnessMessage
+from vibey.domain.engine.contracts.test_run_request import TestRunRequest
+from vibey.domain.engine.models.dead_letter import DeadLetter
+from vibey.domain.engine.models.dead_letter_answer import DeadLetterAnswer
+from vibey.domain.engine.models.gate_report import GateReport
+from vibey.domain.engine.models.machine_load import MachineLoad
+from vibey.domain.engine.models.recorded_attempt import RecordedAttempt
+from vibey.domain.engine.models.test_environment import TestEnvironment
+from vibey.domain.engine.models.test_outcome import TestOutcome
+from vibey.domain.engine.models.test_selection import TestSelection
+from vibey.domain.engine.services.coverage_gate import CoverageGate
+from vibey.domain.engine.services.interfaces.test_run_record_codec_interface import (
+    TestRunRecordCodecInterface,
+)
+from vibey.domain.engine.services.test_harness_protocol import TestHarnessProtocol
+from vibey.domain.engine.services.test_run_record import TestRunRecord
+from vibey.domain.engine.services.test_run_record_codec import TestRunRecordCodec
 
-CODEC = trr.TestRunRecordCodec(thp.TEST_HARNESS_CODEC)
+CODEC = TestRunRecordCodec(TestHarnessProtocol.test_harness_codec())
 T0 = datetime(2026, 9, 22, 12, 0, tzinfo=UTC)
 T1 = T0 + timedelta(minutes=4)
 RUN = UUID("22222222-2222-2222-2222-222222222222")
 RID = UUID("11111111-1111-1111-1111-111111111111")
 ENV = (("VIBEY_TEST_DATABASE_URL", "postgresql://user:secret@h/db"),)
-LOAD = th.MachineLoad(0.5, 1.0, 1.5, 8)
+LOAD = MachineLoad(0.5, 1.0, 1.5, 8)
 
 
-def _selection(argv: tuple[str, ...] = ("-q",)) -> th.TestSelection:
-    return th.TestSelection(("uv", "run", "pytest"), argv, (th.CoverageGate("a/*", 100),))
+def _selection(argv: tuple[str, ...] = ("-q",)) -> TestSelection:
+    return TestSelection(("uv", "run", "pytest"), argv, (CoverageGate("a/*", 100),))
 
 
-def _environment() -> th.TestEnvironment:
-    return th.TestEnvironment.from_values(
+def _environment() -> TestEnvironment:
+    return TestEnvironment.from_values(
         python="py", distributions="dd", database="17", values=list(ENV)
     )
 
 
-def _running(**change: object) -> trr.TestRunRecord:
+def _running(**change: object) -> TestRunRecord:
     fields: dict[str, object] = {
         "run_id": RUN,
         "request_id": RID,
@@ -57,33 +69,33 @@ def _running(**change: object) -> trr.TestRunRecord:
         "load_before": LOAD,
         "log_path": "/logs/x.log",
     }
-    return trr.TestRunRecord(**{**fields, **change})  # type: ignore[arg-type]
+    return TestRunRecord(**{**fields, **change})  # type: ignore[arg-type]
 
 
 def _finish(
-    record: trr.TestRunRecord, outcome: th.TestOutcome, *, tree_after: str | None = "wt1:abc"
-) -> trr.TestRunRecord:
+    record: TestRunRecord, outcome: TestOutcome, *, tree_after: str | None = "wt1:abc"
+) -> TestRunRecord:
     return record.finish(
         outcome=outcome,
         exit_code=0,
-        timed_out=outcome is th.TestOutcome.TIMED_OUT,
+        timed_out=outcome is TestOutcome.TIMED_OUT,
         tree_after=tree_after,
         finished_at=T1,
         duration_seconds=240.0,
-        load_after=th.MachineLoad(0.1, 0.2, 0.3, None),
+        load_after=MachineLoad(0.1, 0.2, 0.3, None),
         output_tail="ok",
-        gate_reports=(thp.GateReport("a/*", 100, True, 0, "100%"),),
+        gate_reports=(GateReport("a/*", 100, True, 0, "100%"),),
         detail="d",
         coverage_data="cov",
     )
 
 
-def _finished() -> trr.TestRunRecord:
-    return _finish(_running(), th.TestOutcome.PASSED)
+def _finished() -> TestRunRecord:
+    return _finish(_running(), TestOutcome.PASSED)
 
 
-def _request() -> thp.TestRunRequest:
-    return thp.TestRunRequest(
+def _request() -> TestRunRequest:
+    return TestRunRequest(
         request_id=RID,
         cwd="/abs/tree",
         selection=_selection(),
@@ -97,27 +109,27 @@ def _request() -> thp.TestRunRequest:
     )
 
 
-def _dead_letter(record: trr.TestRunRecord | None = None) -> trr.DeadLetter:
-    return trr.DeadLetter.from_request(
+def _dead_letter(record: TestRunRecord | None = None) -> DeadLetter:
+    return DeadLetter.from_request(
         _request(),
         run_id=RUN,
-        outcome=th.TestOutcome.CRASHED,
+        outcome=TestOutcome.CRASHED,
         reason="the supervisor died",
         record=record,
         at=T1,
     )
 
 
-def _answer() -> trr.DeadLetterAnswer:
-    return trr.DeadLetterAnswer(RUN, "adam", T1, UUID("33333333-3333-3333-3333-333333333333"))
+def _answer() -> DeadLetterAnswer:
+    return DeadLetterAnswer(RUN, "adam", T1, UUID("33333333-3333-3333-3333-333333333333"))
 
 
 @pytest.mark.parametrize(
     ("outcome", "tree_changed", "selection_reusable"),
-    list(itertools.product(list(th.TestOutcome), [False, True], [False, True])),
+    list(itertools.product(list(TestOutcome), [False, True], [False, True])),
 )
 def test_finish_computes_reusable(
-    outcome: th.TestOutcome, tree_changed: bool, selection_reusable: bool
+    outcome: TestOutcome, tree_changed: bool, selection_reusable: bool
 ) -> None:
     selection = _selection() if selection_reusable else _selection(("-q", "--lf"))
     running = _running(selection=selection)
@@ -130,11 +142,11 @@ def test_finish_computes_reusable(
 
 def test_finishing_a_terminal_record_is_refused() -> None:
     with pytest.raises(ValueError, match="a terminal test-run record is never rewritten"):
-        _finish(_finished(), th.TestOutcome.FAILED)
+        _finish(_finished(), TestOutcome.FAILED)
 
 
 def test_a_missing_tree_after_is_never_reusable() -> None:
-    assert _finish(_running(), th.TestOutcome.PASSED, tree_after=None).reusable is False
+    assert _finish(_running(), TestOutcome.PASSED, tree_after=None).reusable is False
 
 
 @pytest.mark.parametrize(
@@ -144,16 +156,16 @@ def test_a_missing_tree_after_is_never_reusable() -> None:
         ({"started_at": datetime(2026, 9, 22, 12, 0)}, "started_at"),
         ({"finished_at": T1}, "running record"),
         ({"reusable": True}, "running record"),
-        ({"outcome": th.TestOutcome.PASSED}, "needs finished_at"),
+        ({"outcome": TestOutcome.PASSED}, "needs finished_at"),
         (
-            {"outcome": th.TestOutcome.PASSED, "finished_at": datetime(2026, 9, 22, 13, 0)},
+            {"outcome": TestOutcome.PASSED, "finished_at": datetime(2026, 9, 22, 13, 0)},
             "finished_at",
         ),
-        ({"outcome": th.TestOutcome.PASSED, "finished_at": T0 - timedelta(seconds=1)}, "before"),
-        ({"outcome": th.TestOutcome.CRASHED, "finished_at": T1, "reusable": True}, "reusable"),
+        ({"outcome": TestOutcome.PASSED, "finished_at": T0 - timedelta(seconds=1)}, "before"),
+        ({"outcome": TestOutcome.CRASHED, "finished_at": T1, "reusable": True}, "reusable"),
         (
             {
-                "outcome": th.TestOutcome.PASSED,
+                "outcome": TestOutcome.PASSED,
                 "finished_at": T1,
                 "reusable": True,
                 "tree_after": "other",
@@ -162,7 +174,7 @@ def test_a_missing_tree_after_is_never_reusable() -> None:
         ),
         (
             {
-                "outcome": th.TestOutcome.PASSED,
+                "outcome": TestOutcome.PASSED,
                 "finished_at": T1,
                 "reusable": True,
                 "tree_after": "wt1:abc",
@@ -179,26 +191,24 @@ def test_record_invariants(change: dict[str, object], match: str) -> None:
 
 def test_a_number_zero_record_is_allowed_and_a_valid_terminal_one_too() -> None:
     assert _running(attempt=0).attempt == 0
-    ok = _running(
-        outcome=th.TestOutcome.PASSED, finished_at=T0, reusable=True, tree_after="wt1:abc"
-    )
+    ok = _running(outcome=TestOutcome.PASSED, finished_at=T0, reusable=True, tree_after="wt1:abc")
     assert ok.reusable is True
 
 
 def test_as_attempt_carries_the_answered_flag() -> None:
     done = _finished()
     attempt = done.as_attempt()
-    assert attempt == tr.RecordedAttempt(str(RUN), 1, th.TestOutcome.PASSED, T1, True, False)
+    assert attempt == RecordedAttempt(str(RUN), 1, TestOutcome.PASSED, T1, True, False)
     assert done.as_attempt(answered=True).answered is True
     running = _running().as_attempt()
     assert (running.outcome, running.recorded_at, running.reusable) == (None, None, False)
 
 
 def test_dead_letter_requires_a_dead_letter_outcome() -> None:
-    for outcome in (th.TestOutcome.PASSED, th.TestOutcome.FAILED, th.TestOutcome.ABANDONED):
+    for outcome in (TestOutcome.PASSED, TestOutcome.FAILED, TestOutcome.ABANDONED):
         with pytest.raises(ValueError, match="dead-letter outcome"):
             dataclasses.replace(_dead_letter(), outcome=outcome)
-    for outcome in (th.TestOutcome.TIMED_OUT, th.TestOutcome.UNEXECUTABLE):
+    for outcome in (TestOutcome.TIMED_OUT, TestOutcome.UNEXECUTABLE):
         assert dataclasses.replace(_dead_letter(), outcome=outcome).outcome is outcome
     with pytest.raises(ValueError, match="reason"):
         dataclasses.replace(_dead_letter(), reason="")
@@ -230,9 +240,9 @@ def test_dead_letter_from_request_keeps_env_names_only() -> None:
         _running(),
         _running(attempt=0, load_before=None),
         _finished(),
-        _finish(_running(), th.TestOutcome.CRASHED, tree_after=None),
+        _finish(_running(), TestOutcome.CRASHED, tree_after=None),
         _dead_letter(),
-        _dead_letter(record=_finish(_running(), th.TestOutcome.TIMED_OUT)),
+        _dead_letter(record=_finish(_running(), TestOutcome.TIMED_OUT)),
         _answer(),
     ],
     ids=[
@@ -245,7 +255,7 @@ def test_dead_letter_from_request_keeps_env_names_only() -> None:
         "answer",
     ],
 )
-def test_round_trips(value: trr.TestRunRecord | trr.DeadLetter | trr.DeadLetterAnswer) -> None:
+def test_round_trips(value: TestRunRecord | DeadLetter | DeadLetterAnswer) -> None:
     assert CODEC.from_bytes(CODEC.to_bytes(value)) == value
     assert CODEC.decode(CODEC.encode(value)) == value
 
@@ -264,7 +274,7 @@ def test_the_encoded_shapes_carry_their_schema() -> None:
 def test_an_integer_duration_reads_back_as_a_float() -> None:
     raw = _set(CODEC.encode(_finished()), "duration_seconds", 240)
     decoded = CODEC.decode(raw)
-    assert isinstance(decoded, trr.TestRunRecord)
+    assert isinstance(decoded, TestRunRecord)
     assert decoded.duration_seconds == 240.0
 
 
@@ -344,31 +354,31 @@ _MALFORMED: list[tuple[str, dict[str, object]]] = [
 def test_decode_rejects_extra_and_missing_keys_and_every_other_malformation(
     raw: dict[str, object],
 ) -> None:
-    with pytest.raises(thp.MalformedTestHarnessMessage):
+    with pytest.raises(MalformedTestHarnessMessage):
         CODEC.decode(raw)
-    with pytest.raises(thp.MalformedTestHarnessMessage):
+    with pytest.raises(MalformedTestHarnessMessage):
         CODEC.from_bytes(json.dumps(raw).encode())
 
 
 def test_decode_rejects_extra_and_missing_keys() -> None:
-    with pytest.raises(thp.MalformedTestHarnessMessage, match="unknown key"):
+    with pytest.raises(MalformedTestHarnessMessage, match="unknown key"):
         CODEC.decode(_set(_ANS, "smuggled", 1))
-    with pytest.raises(thp.MalformedTestHarnessMessage, match="missing key"):
+    with pytest.raises(MalformedTestHarnessMessage, match="missing key"):
         CODEC.decode(_drop(_ANS, "answered_at"))
 
 
 def test_a_constructor_error_is_chained_as_the_cause() -> None:
-    with pytest.raises(thp.MalformedTestHarnessMessage) as raised:
+    with pytest.raises(MalformedTestHarnessMessage) as raised:
         CODEC.decode(_set(_REC, "finished_at", "2026-09-22T11:00:00+00:00"))
     assert isinstance(raised.value.__cause__, ValueError)
 
 
 def test_from_bytes_rejects_invalid_json_utf8_and_non_objects() -> None:
     for data in (b"\xff\xfe", b"{not json", b"", b"[]", b"7", b"null"):
-        with pytest.raises(thp.MalformedTestHarnessMessage):
+        with pytest.raises(MalformedTestHarnessMessage):
             CODEC.from_bytes(data)
 
 
 def test_codec_satisfies_its_interface() -> None:
-    assert isinstance(CODEC, ti.TestRunRecordCodecInterface)
-    assert isinstance(trr.TEST_RUN_RECORD_CODEC, ti.TestRunRecordCodecInterface)
+    assert isinstance(CODEC, TestRunRecordCodecInterface)
+    assert isinstance(TestRunRecord.test_run_record_codec(), TestRunRecordCodecInterface)

@@ -5,13 +5,9 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from vibey.application.claudeloop.usecases.doctor import DoctorCheck
-from vibey.cli.claudeloop.render import (
-    render_doctor_checks,
-    render_session_list,
-    render_session_warning,
-)
-from vibey.domain.claudeloop.session import SessionRef
+from vibey.application.claudeloop.services.doctor_check import DoctorCheck
+from vibey.cli.claudeloop.services.render import Render
+from vibey.domain.claudeloop.models.session_ref import SessionRef
 
 
 def test_render_doctor_checks_with_all_passing() -> None:
@@ -20,7 +16,7 @@ def test_render_doctor_checks_with_all_passing() -> None:
         DoctorCheck(name="Python version", passed=True, detail="3.12.0"),
         DoctorCheck(name="Git installed", passed=True, detail="git version 2.39.0"),
     ]
-    output = render_doctor_checks(checks)
+    output = Render.render_doctor_checks(checks)
     assert "✓" in output
     assert "Python version: 3.12.0" in output
     assert "Git installed: git version 2.39.0" in output
@@ -33,14 +29,14 @@ def test_render_doctor_checks_with_failures() -> None:
         DoctorCheck(name="Python version", passed=True, detail="3.12.0"),
         DoctorCheck(name="API key", passed=False, detail="not found"),
     ]
-    output = render_doctor_checks(checks)
+    output = Render.render_doctor_checks(checks)
     assert "✓ Python version: 3.12.0" in output
     assert "✗ API key: not found" in output
 
 
 def test_render_doctor_checks_empty_list() -> None:
     """render_doctor_checks handles empty check list."""
-    output = render_doctor_checks([])
+    output = Render.render_doctor_checks([])
     assert output == ""
 
 
@@ -51,7 +47,7 @@ def test_render_doctor_checks_multiline_format() -> None:
         DoctorCheck(name="Check2", passed=False, detail="fail"),
         DoctorCheck(name="Check3", passed=True, detail="ok"),
     ]
-    output = render_doctor_checks(checks)
+    output = Render.render_doctor_checks(checks)
     lines = output.split("\n")
     assert len(lines) == 3
     for line in lines:
@@ -60,7 +56,7 @@ def test_render_doctor_checks_multiline_format() -> None:
 
 def test_render_session_list_empty() -> None:
     """render_session_list shows message when no sessions exist."""
-    output = render_session_list([])
+    output = Render.render_session_list([])
     assert output == "No sessions found."
 
 
@@ -73,7 +69,7 @@ def test_render_session_list_single_session() -> None:
         git_branch=None,
         first_prompt_preview=None,
     )
-    output = render_session_list([ref])
+    output = Render.render_session_list([ref])
     assert "sess-abc" in output
     assert "2026-08-15T10:30:00+00:00" in output
     assert "/path/to/project" in output
@@ -88,7 +84,7 @@ def test_render_session_list_with_git_branch() -> None:
         git_branch="feature/test",
         first_prompt_preview=None,
     )
-    output = render_session_list([ref])
+    output = Render.render_session_list([ref])
     assert "[feature/test]" in output
 
 
@@ -101,7 +97,7 @@ def test_render_session_list_without_git_branch() -> None:
         git_branch=None,
         first_prompt_preview=None,
     )
-    output = render_session_list([ref])
+    output = Render.render_session_list([ref])
     assert "[" not in output or "[]" not in output
 
 
@@ -114,7 +110,7 @@ def test_render_session_list_handles_missing_modified_time() -> None:
         git_branch=None,
         first_prompt_preview=None,
     )
-    output = render_session_list([ref])
+    output = Render.render_session_list([ref])
     assert "unknown" in output
     assert "sess-old" in output
 
@@ -137,7 +133,7 @@ def test_render_session_list_multiple_sessions() -> None:
             first_prompt_preview=None,
         ),
     ]
-    output = render_session_list(refs)
+    output = Render.render_session_list(refs)
     lines = output.split("\n")
     assert len(lines) == 2
     assert "sess-1" in lines[0]
@@ -153,7 +149,7 @@ def test_render_session_warning_contains_all_key_elements() -> None:
         git_branch="develop",
         first_prompt_preview="Implement feature X",
     )
-    output = render_session_warning(ref, cwd="/project")
+    output = Render.render_session_warning(ref, cwd="/project")
     assert "WARNING" in output
     assert "sess-warned" in output
     # render_session_warning interpolates the datetime with str(), not
@@ -174,7 +170,7 @@ def test_render_session_warning_has_banner_lines() -> None:
         git_branch=None,
         first_prompt_preview=None,
     )
-    output = render_session_warning(ref, cwd="/test")
+    output = Render.render_session_warning(ref, cwd="/test")
     lines = output.split("\n")
     # First and last lines should be 78 exclamation marks
     assert lines[0] == "!" * 78
@@ -190,7 +186,7 @@ def test_render_session_warning_without_git_branch() -> None:
         git_branch=None,
         first_prompt_preview=None,
     )
-    output = render_session_warning(ref, cwd="/nogit")
+    output = Render.render_session_warning(ref, cwd="/nogit")
     assert "git branch" not in output
 
 
@@ -203,7 +199,7 @@ def test_render_session_warning_with_git_branch() -> None:
         git_branch="feature/new",
         first_prompt_preview=None,
     )
-    output = render_session_warning(ref, cwd="/git")
+    output = Render.render_session_warning(ref, cwd="/git")
     assert "git branch      : feature/new" in output
 
 
@@ -216,7 +212,7 @@ def test_render_session_warning_without_prompt_preview() -> None:
         git_branch=None,
         first_prompt_preview=None,
     )
-    output = render_session_warning(ref, cwd="/np")
+    output = Render.render_session_warning(ref, cwd="/np")
     assert "first prompt" not in output
 
 
@@ -229,5 +225,5 @@ def test_render_session_warning_with_prompt_preview() -> None:
         git_branch=None,
         first_prompt_preview="Fix bug in auth",
     )
-    output = render_session_warning(ref, cwd="/p")
+    output = Render.render_session_warning(ref, cwd="/p")
     assert "first prompt    : Fix bug in auth" in output

@@ -16,8 +16,9 @@ from pathlib import Path
 
 from typer.testing import CliRunner
 
-from vibey.cli.claudeloop.app import app
-from vibey.infrastructure.claudeloop.rundir import RunDirectory, runs_root_for
+from vibey.cli.claudeloop.controllers.app import App
+from vibey.infrastructure.claudeloop.services.run_directory import RunDirectory
+from vibey.infrastructure.claudeloop.services.rundir import Rundir
 
 runner = CliRunner()
 _ENV = {"NO_COLOR": "1", "TERM": "dumb", "FORCE_COLOR": "0"}
@@ -25,7 +26,7 @@ _ENV = {"NO_COLOR": "1", "TERM": "dumb", "FORCE_COLOR": "0"}
 
 def _setup_run_dir(cwd: Path) -> tuple[RunDirectory, str]:
     """Create a run directory and return it with its run_id."""
-    directory = RunDirectory.create(runs_root_for(cwd), cwd=cwd)
+    directory = RunDirectory.create(Rundir.runs_root_for(cwd), cwd=cwd)
     run_id = directory.read_meta().run_id
     return directory, run_id
 
@@ -48,7 +49,7 @@ def test_resume_cwd_isolation(tmp_path: Path, monkeypatch) -> None:
 
     # Act: resume with explicit --cwd (should fail quickly due to no session, but that's fine)
     runner.invoke(
-        app,
+        App.app,
         ["resume", "--session-id", run_id, "--cwd", str(worktree), "--max-turns", "0"],
         env=_ENV,
     )
@@ -75,7 +76,7 @@ def test_stop_cwd_isolation(tmp_path: Path, monkeypatch) -> None:
 
     # Act: stop with explicit --cwd
     runner.invoke(
-        app,
+        App.app,
         ["stop", "--run-id", run_id, "--cwd", str(worktree)],
         env=_ENV,
     )
@@ -101,7 +102,7 @@ def test_wind_down_cwd_isolation(tmp_path: Path, monkeypatch) -> None:
     canary_mtime = canary.stat().st_mtime
 
     runner.invoke(
-        app,
+        App.app,
         ["wind-down", "--run-id", run_id, "--cwd", str(worktree)],
         env=_ENV,
     )
@@ -125,7 +126,7 @@ def test_status_cwd_isolation(tmp_path: Path, monkeypatch) -> None:
     canary_mtime = canary.stat().st_mtime
 
     runner.invoke(
-        app,
+        App.app,
         ["status", "--run-id", run_id, "--cwd", str(worktree)],
         env=_ENV,
     )
@@ -150,7 +151,7 @@ def test_logs_cwd_isolation(tmp_path: Path, monkeypatch) -> None:
 
     # logs will try to read but should not create anything in process_cwd
     runner.invoke(
-        app,
+        App.app,
         ["logs", "--run-id", run_id, "--cwd", str(worktree)],
         env=_ENV,
     )
@@ -175,7 +176,7 @@ def test_unwind_cwd_isolation(tmp_path: Path, monkeypatch) -> None:
 
     # unwind will fail (no savepoints), but should not touch process_cwd
     runner.invoke(
-        app,
+        App.app,
         ["unwind", "--to", "1", "--run-id", run_id, "--cwd", str(worktree)],
         env=_ENV,
     )
@@ -200,7 +201,7 @@ def test_watch_cwd_isolation(tmp_path: Path, monkeypatch) -> None:
 
     # watch with --no-follow exits quickly
     runner.invoke(
-        app,
+        App.app,
         ["watch", "--run-id", run_id, "--cwd", str(worktree), "--no-follow"],
         env=_ENV,
     )
@@ -224,7 +225,7 @@ def test_prompt_cwd_isolation(tmp_path: Path, monkeypatch) -> None:
     canary_mtime = canary.stat().st_mtime
 
     runner.invoke(
-        app,
+        App.app,
         ["prompt", "test prompt", "--now", "--run-id", run_id, "--cwd", str(worktree)],
         env=_ENV,
     )

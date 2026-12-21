@@ -8,13 +8,9 @@ from pathlib import Path
 
 import pytest
 
-from vibey.infrastructure.claudeloop.resources.store import (
-    ResourceSnapshot,
-    RunResourceStore,
-    _read_json_dict,
-    _read_json_list,
-    _safe_name,
-)
+from vibey.infrastructure.claudeloop.models.resource_snapshot import ResourceSnapshot
+from vibey.infrastructure.claudeloop.repositories.run_resource_store import RunResourceStore
+from vibey.infrastructure.claudeloop.repositories.store import Store
 
 
 class TestResourceSnapshot:
@@ -68,17 +64,17 @@ class TestResourceSnapshot:
 
 class TestSafeName:
     def test_alphanumeric(self) -> None:
-        assert _safe_name("hello") == "hello"
+        assert Store._safe_name("hello") == "hello"
 
     def test_special_chars_replaced(self) -> None:
-        assert _safe_name("a/b c") == "a_b_c"
+        assert Store._safe_name("a/b c") == "a_b_c"
 
     def test_blank_raises(self) -> None:
         with pytest.raises(ValueError, match="blank"):
-            _safe_name("   ")
+            Store._safe_name("   ")
 
     def test_preserves_dashes_underscores_dots(self) -> None:
-        assert _safe_name("my-note_v1.0") == "my-note_v1.0"
+        assert Store._safe_name("my-note_v1.0") == "my-note_v1.0"
 
 
 class TestRunResourceStore:
@@ -416,17 +412,17 @@ class TestRunResourceStore:
 
 class TestReadJsonHelpers:
     def test_read_json_list_missing_file_returns_empty(self, tmp_path: Path) -> None:
-        assert _read_json_list(tmp_path / "nope.json") == []
+        assert Store._read_json_list(tmp_path / "nope.json") == []
 
     def test_read_json_list_non_list_json_returns_empty(self, tmp_path: Path) -> None:
         path = tmp_path / "weird.json"
         path.write_text(json.dumps({"not": "a list"}), encoding="utf-8")
-        assert _read_json_list(path) == []
+        assert Store._read_json_list(path) == []
 
     def test_read_json_dict_missing_file_returns_empty(self, tmp_path: Path) -> None:
-        assert _read_json_dict(tmp_path / "nope.json") == {}
+        assert Store._read_json_dict(tmp_path / "nope.json") == {}
 
     def test_read_json_dict_non_dict_json_returns_empty(self, tmp_path: Path) -> None:
         path = tmp_path / "weird.json"
         path.write_text(json.dumps(["not", "a", "dict"]), encoding="utf-8")
-        assert _read_json_dict(path) == {}
+        assert Store._read_json_dict(path) == {}

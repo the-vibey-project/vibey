@@ -19,10 +19,10 @@ from pathlib import Path
 
 import pytest
 
-from vibey.infrastructure.engine.acp.interfaces.stdio_transport_interface import (
+from vibey.infrastructure.engine.services.interfaces.stdio_transport_interface import (
     StdioTransportInterface,
 )
-from vibey.infrastructure.engine.acp.stdio_transport import StdioTransport
+from vibey.infrastructure.engine.services.stdio_transport import StdioTransport
 
 REPO = Path(__file__).resolve().parents[3]
 
@@ -334,7 +334,7 @@ def test_guard_with_stdin_closed_leaves_fd0_on_dev_null() -> None:
     script = textwrap.dedent(
         """
         import asyncio, os, stat
-        from vibey.infrastructure.engine.acp.stdio_transport import StdioTransport
+        from vibey.infrastructure.engine.services.stdio_transport import StdioTransport
 
         os.close(0)
         transport = StdioTransport()

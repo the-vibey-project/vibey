@@ -11,7 +11,7 @@ from unittest.mock import Mock, patch
 
 import pytest
 
-from vibey.infrastructure.claudeloop.doctor_env import RealDoctorEnvironment
+from vibey.infrastructure.claudeloop.services.real_doctor_environment import RealDoctorEnvironment
 
 
 def test_find_claude_cli_when_not_in_path() -> None:
@@ -302,7 +302,9 @@ def test_api_surface_method_count_import_error() -> None:
 
     env = RealDoctorEnvironment()
     # Mock sys.modules to make introspect unavailable
-    with patch.dict(sys.modules, {"vibey.infrastructure.claudeloop.api.introspect": None}):
+    with patch.dict(
+        sys.modules, {"vibey.infrastructure.claudeloop.controllers.discovered_method": None}
+    ):
         result = env.api_surface_method_count()
         assert result is None
 
@@ -315,7 +317,10 @@ def test_find_bundled_claude_cli_finds_the_sdk_copy(tmp_path: Path) -> None:
     bundled.mkdir()
     (bundled / "claude").write_text("#!/bin/sh\n")
     env = RealDoctorEnvironment(sdk_package_dir=tmp_path)
-    with patch("vibey.infrastructure.claudeloop.doctor_env.platform.system", return_value="Linux"):
+    with patch(
+        "vibey.infrastructure.claudeloop.services.real_doctor_environment.platform.system",
+        return_value="Linux",
+    ):
         assert env.find_bundled_claude_cli() == str(bundled / "claude")
 
 
@@ -325,7 +330,8 @@ def test_find_bundled_claude_cli_uses_the_windows_name(tmp_path: Path) -> None:
     (bundled / "claude.exe").write_text("MZ")
     env = RealDoctorEnvironment(sdk_package_dir=tmp_path)
     with patch(
-        "vibey.infrastructure.claudeloop.doctor_env.platform.system", return_value="Windows"
+        "vibey.infrastructure.claudeloop.services.real_doctor_environment.platform.system",
+        return_value="Windows",
     ):
         assert env.find_bundled_claude_cli() == str(bundled / "claude.exe")
 

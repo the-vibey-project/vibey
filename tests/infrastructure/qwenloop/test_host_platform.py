@@ -3,8 +3,10 @@
 
 import platform
 
-from vibey.application.qwenloop.interfaces import HostPlatformInterface
-from vibey.infrastructure.qwenloop.host_platform import HostPlatform
+from vibey.application.qwenloop.services.interfaces.host_platform_interface import (
+    HostPlatformInterface,
+)
+from vibey.infrastructure.qwenloop.services.host_platform import HostPlatform
 
 
 def _uname(system: str, release: str = "25.6.0", machine: str = "arm64") -> platform.uname_result:

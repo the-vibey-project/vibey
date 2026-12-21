@@ -10,11 +10,9 @@ from pathlib import Path
 
 import anyio
 
-from vibey.infrastructure.codexloop.appserver.gateway import (
-    CodexAppServerGateway,
-    _PendingTurn,
-    probe_app_server_transport,
-)
+from vibey.infrastructure.codexloop.models._pending_turn import _PendingTurn
+from vibey.infrastructure.codexloop.services.codex_app_server_gateway import CodexAppServerGateway
+from vibey.infrastructure.codexloop.services.codexloop_gateway import CodexloopGateway
 
 SHIM = Path(__file__).resolve().parents[2] / "system" / "codexloop" / "shim" / "fake_appserver.py"
 
@@ -104,7 +102,7 @@ async def test_probe_fallback_reason_on_init_fail(tmp_path: Path) -> None:
         "FAKE_APPSERVER_MODE": "init_fail",
         "FAKE_APPSERVER_LOG": str(tmp_path / "appserver.jsonl"),
     }
-    gateway, reason = await probe_app_server_transport(
+    gateway, reason = await CodexloopGateway.probe_app_server_transport(
         cwd=tmp_path,
         argv=_argv(),
         env=env,
@@ -120,7 +118,7 @@ async def test_probe_success(tmp_path: Path) -> None:
         "FAKE_APPSERVER_MODE": "ok",
         "FAKE_APPSERVER_LOG": str(tmp_path / "appserver.jsonl"),
     }
-    gateway, reason = await probe_app_server_transport(
+    gateway, reason = await CodexloopGateway.probe_app_server_transport(
         cwd=tmp_path,
         argv=_argv(),
         env=env,
@@ -142,8 +140,8 @@ async def test_send_turn_failed_notification(tmp_path: Path) -> None:
 
 
 async def test_permission_profile_and_close(tmp_path: Path) -> None:
-    from vibey.application.codexloop.ports import PermissionMode
-    from vibey.domain.codexloop.model_profile import ModelEffortProfile
+    from vibey.application.codexloop.models.permission_mode import PermissionMode
+    from vibey.domain.codexloop.services.model_effort_profile import ModelEffortProfile
 
     gw = _gateway(tmp_path)
     try:
@@ -203,11 +201,12 @@ async def test_handle_notification_variants(tmp_path: Path) -> None:
 
 
 async def test_rpc_error_and_blank_line_reader(tmp_path: Path) -> None:
-    from vibey.infrastructure.codexloop.appserver.gateway import _LineReader, _rpc_error
+    from vibey.infrastructure.codexloop.services.appserver_line_reader import Appserver_LineReader
+    from vibey.infrastructure.codexloop.services.codexloop_gateway import CodexloopGateway
 
-    assert _rpc_error({"error": {"code": 1}}) == {"code": 1}
-    assert _rpc_error({"error": "boom"}) == {"message": "boom"}
-    assert _rpc_error({}) is None
+    assert CodexloopGateway._rpc_error({"error": {"code": 1}}) == {"code": 1}
+    assert CodexloopGateway._rpc_error({"error": "boom"}) == {"message": "boom"}
+    assert CodexloopGateway._rpc_error({}) is None
 
     class _Stream:
         def __init__(self, chunks: list[bytes]) -> None:
@@ -220,6 +219,6 @@ async def test_rpc_error_and_blank_line_reader(tmp_path: Path) -> None:
                 raise EndOfStream
             return self._chunks.pop(0)
 
-    reader = _LineReader(_Stream([b"\n", b'{"id":1,"result":{}}\n']))  # type: ignore[arg-type]
+    reader = Appserver_LineReader(_Stream([b"\n", b'{"id":1,"result":{}}\n']))  # type: ignore[arg-type]
     assert await reader.read_line() == {"id": 1, "result": {}}
     assert await reader.read_line() is None

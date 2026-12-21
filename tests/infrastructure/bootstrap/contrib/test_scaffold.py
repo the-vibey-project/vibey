@@ -5,16 +5,16 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from vibey.infrastructure.bootstrap.contrib.scaffold import list_templates, main, scaffold
+from vibey.infrastructure.bootstrap.services.scaffold import Scaffold
 
 
 def test_list_templates_includes_helm() -> None:
-    names = list_templates()
+    names = Scaffold.list_templates()
     assert any(n.startswith("helm/") for n in names)
 
 
 def test_scaffold_substitutes_vars(tmp_path: Path) -> None:
-    dest = scaffold(
+    dest = Scaffold.scaffold(
         "helm/worker/Chart.yaml.template",
         tmp_path,
         {"app_name": "my-worker"},
@@ -23,18 +23,18 @@ def test_scaffold_substitutes_vars(tmp_path: Path) -> None:
 
 
 def test_main_version() -> None:
-    assert main(["version"]) == 0
+    assert Scaffold.main(["version"]) == 0
 
 
 def test_main_azbootstrap_alias_warns_once_and_delegates(capsys) -> None:
-    from vibey.infrastructure.bootstrap.contrib import scaffold as mod
+    from vibey.infrastructure.bootstrap.services.scaffold import Scaffold
 
-    mod._ALIAS_WARNED = False
+    Scaffold._ALIAS_WARNED = False
     try:
-        assert mod.main_azbootstrap(["version"]) == 0
-        assert mod.main_azbootstrap(["version"]) == 0
+        assert Scaffold.main_azbootstrap(["version"]) == 0
+        assert Scaffold.main_azbootstrap(["version"]) == 0
     finally:
-        mod._ALIAS_WARNED = False
+        Scaffold._ALIAS_WARNED = False
     captured = capsys.readouterr()
     assert captured.err.count("deprecated alias") == 1
     assert "vibey-bootstrap" in captured.err

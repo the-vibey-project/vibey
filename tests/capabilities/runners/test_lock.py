@@ -19,16 +19,14 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from tests.capabilities.runners.fakes import unsearchable
-from vibey.capabilities.runners.git_folder_guard import GitFolderGuard
-from vibey.capabilities.runners.interfaces.lock_interface import CapabilityLockInterface
-from vibey.capabilities.runners.lock import (
-    LOCK_MAX_BYTES,
-    MAX_TREE_ENTRIES,
-    CapabilityLock,
+from vibey.capabilities.runners.models.lock_entry import LockEntry
+from vibey.capabilities.runners.models.lock_error import LockError
+from vibey.capabilities.runners.models.tree_record import TreeRecord
+from vibey.capabilities.runners.services.capability_lock import CapabilityLock
+from vibey.capabilities.runners.services.git_folder_guard import GitFolderGuard
+from vibey.capabilities.runners.services.interfaces.capability_lock_interface import (
+    CapabilityLockInterface,
 )
-from vibey.capabilities.runners.lock_entry import LockEntry
-from vibey.capabilities.runners.lock_error import LockError
-from vibey.capabilities.runners.tree_record import TreeRecord
 
 DIGEST = "sha256:" + "a" * 64
 ENTRIES = (
@@ -211,10 +209,14 @@ def test_a_missing_root_is_refused(tmp_path: Path) -> None:
 
 def test_a_tree_past_the_entry_limit_is_refused(tmp_path: Path) -> None:
     def many(folder: Path) -> Sequence[str]:
-        return [f"f{i}" for i in range(MAX_TREE_ENTRIES + 1)] if folder == tmp_path else []
+        return (
+            [f"f{i}" for i in range(CapabilityLock.MAX_TREE_ENTRIES + 1)]
+            if folder == tmp_path
+            else []
+        )
 
     _tree(tmp_path, {"f0": b""})
-    with pytest.raises(LockError, match=f"more than {MAX_TREE_ENTRIES}"):
+    with pytest.raises(LockError, match=f"more than {CapabilityLock.MAX_TREE_ENTRIES}"):
         CapabilityLock(lister=many).digest_tree(tmp_path)
 
 
@@ -334,7 +336,7 @@ def test_a_lock_that_is_not_json_text_is_refused(tmp_path: Path) -> None:
 
 def test_an_oversized_lock_is_refused(tmp_path: Path) -> None:
     path = tmp_path / "loops.lock"
-    path.write_bytes(b" " * (LOCK_MAX_BYTES + 1))
+    path.write_bytes(b" " * (CapabilityLock.LOCK_MAX_BYTES + 1))
     with pytest.raises(LockError, match="bytes"):
         CapabilityLock().read(path)
 
@@ -585,7 +587,7 @@ def test_a_scope_that_leaves_the_tree_is_refused(tmp_path: Path, item: str) -> N
 
 def test_a_scope_past_the_entry_limit_is_refused(tmp_path: Path) -> None:
     root = _shipped(tmp_path)
-    lister = lambda folder: [f"n{i}" for i in range(MAX_TREE_ENTRIES + 1)]  # noqa: E731
+    lister = lambda folder: [f"n{i}" for i in range(CapabilityLock.MAX_TREE_ENTRIES + 1)]  # noqa: E731
     with pytest.raises(LockError, match="more than"):
         CapabilityLock(lister=lister).tree_records(root, [PurePosixPath("plugins/p")])
 
@@ -712,7 +714,7 @@ def test_exclusive_holds_the_update_lock_and_update_inside_it_does_not_wait(
 def test_an_update_while_another_holds_the_lock_gives_up_after_a_bounded_wait(
     tmp_path: Path,
 ) -> None:
-    from vibey.capabilities.runners.sidecar_lock import SidecarLock
+    from vibey.capabilities.runners.services.sidecar_lock import SidecarLock
 
     lock_path = tmp_path / "loops.lock"
     now = [0.0]

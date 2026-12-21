@@ -2,12 +2,19 @@
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
-from vibey.application.engine.dto import EngineHealthRecord, PreflightResult
-from vibey.application.engine.interfaces.preflight_interface import RunFeasibilityEvaluatorInterface
-from vibey.domain.engine.circuit import CircuitState
-from vibey.domain.engine.engine import EngineId
-from vibey.infrastructure.engine.preflight_feasibility import VibeyGhFeasibilityAdapter
-from vibey.infrastructure.gh.feasibility import FeasibilityEvaluator, Pipeline, Stage
+from vibey.application.engine.contracts.engine_health_record import EngineHealthRecord
+from vibey.application.engine.contracts.preflight_result import PreflightResult
+from vibey.application.engine.services.interfaces.run_feasibility_evaluator_interface import (
+    RunFeasibilityEvaluatorInterface,
+)
+from vibey.domain.engine.models.circuit_state import CircuitState
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.infrastructure.engine.services.vibey_gh_feasibility_adapter import (
+    VibeyGhFeasibilityAdapter,
+)
+from vibey.infrastructure.gh.services.feasibility_evaluator import FeasibilityEvaluator
+from vibey.infrastructure.gh.services.pipeline import Pipeline
+from vibey.infrastructure.gh.services.stage import Stage
 
 
 def _health(

@@ -11,25 +11,26 @@ from tests.application.fakes import (
     FakeJobRepository,
     make_job,
 )
-from vibey.application.engine.deploy_acceptance_handler import DeployAcceptanceHandler
-from vibey.application.engine.deploy_design_handler import (
-    DeployInterviewHandler,
-    DeploySynthesizeHandler,
-)
-from vibey.application.engine.dto import HumanGateRequest
-from vibey.application.engine.worker import Failure, Park, Success
-from vibey.domain.engine.deployment import (
-    AzureTargetScope,
-    CostBoundary,
-    DeploymentSpec,
-    IdentityAuthority,
-    RecoveryPolicy,
-    TopologyConfig,
-    VerificationContract,
-)
-from vibey.domain.engine.engine import EngineId
-from vibey.domain.engine.ledger import EventKind, LedgerEvent, Provenance, digest_event
-from vibey.domain.engine.phase import Phase
+from vibey.application.engine.contracts.human_gate_request import HumanGateRequest
+from vibey.application.engine.models.failure import Failure
+from vibey.application.engine.models.park import Park
+from vibey.application.engine.models.success import Success
+from vibey.application.engine.services.deploy_acceptance_handler import DeployAcceptanceHandler
+from vibey.application.engine.services.deploy_interview_handler import DeployInterviewHandler
+from vibey.application.engine.services.deploy_synthesize_handler import DeploySynthesizeHandler
+from vibey.domain.engine.models.cost_boundary import CostBoundary
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.identity_authority import IdentityAuthority
+from vibey.domain.engine.models.ledger_event import LedgerEvent
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.models.recovery_policy import RecoveryPolicy
+from vibey.domain.engine.models.topology_config import TopologyConfig
+from vibey.domain.engine.models.verification_contract import VerificationContract
+from vibey.domain.engine.services.azure_target_scope import AzureTargetScope
+from vibey.domain.engine.services.deployment_spec import DeploymentSpec
+from vibey.domain.engine.services.ledger import Ledger
 
 NOW = datetime(2026, 8, 15, tzinfo=UTC)
 
@@ -70,7 +71,7 @@ class FakeDeployLedger:
                 provenance=Provenance.TRUSTED,
                 produced_at=NOW,
                 payload=dict(payload),
-                digest=digest_event(payload),
+                digest=Ledger.digest_event(payload),
             )
         )
 
@@ -557,7 +558,7 @@ class FakeConsentStore:
 async def test_synthesize_builds_and_persists_a_valid_spec_from_answers() -> None:
     from dataclasses import replace
 
-    from vibey.domain.engine.ledger import LedgerEvent
+    from vibey.domain.engine.models.ledger_event import LedgerEvent
 
     interview_answer = {"environment": "prod", "region": "westeurope", "sku": "dedicated"}
     job = replace(make_job(uuid4()), phase=Phase.DEPLOY_DESIGN, kind="deploy.synthesize")
@@ -578,7 +579,7 @@ async def test_synthesize_builds_and_persists_a_valid_spec_from_answers() -> Non
             provenance=Provenance.TRUSTED,
             produced_at=datetime(2026, 8, 19, tzinfo=UTC),
             payload=payload,
-            digest=digest_event(payload),
+            digest=Ledger.digest_event(payload),
         )
     )
     store = FakeSpecStore()
@@ -599,7 +600,7 @@ async def test_synthesize_builds_and_persists_a_valid_spec_from_answers() -> Non
 async def test_synthesize_rejects_answers_that_produce_an_invalid_spec() -> None:
     from dataclasses import replace
 
-    from vibey.domain.engine.ledger import LedgerEvent
+    from vibey.domain.engine.models.ledger_event import LedgerEvent
 
     bad_answer = {"tenant_id": "   "}
     job = replace(make_job(uuid4()), phase=Phase.DEPLOY_DESIGN, kind="deploy.synthesize")
@@ -620,7 +621,7 @@ async def test_synthesize_rejects_answers_that_produce_an_invalid_spec() -> None
             provenance=Provenance.TRUSTED,
             produced_at=datetime(2026, 8, 19, tzinfo=UTC),
             payload=payload,
-            digest=digest_event(payload),
+            digest=Ledger.digest_event(payload),
         )
     )
     store = FakeSpecStore()
@@ -676,7 +677,7 @@ async def test_acceptance_persists_the_consent_it_grants() -> None:
 async def test_synthesize_skips_foreign_stages_and_non_mapping_answers() -> None:
     from dataclasses import replace
 
-    from vibey.domain.engine.ledger import LedgerEvent
+    from vibey.domain.engine.models.ledger_event import LedgerEvent
 
     job = replace(make_job(uuid4()), phase=Phase.DEPLOY_DESIGN, kind="deploy.synthesize")
     ledger = FakeDeployLedger()
@@ -702,7 +703,7 @@ async def test_synthesize_skips_foreign_stages_and_non_mapping_answers() -> None
                 provenance=Provenance.TRUSTED,
                 produced_at=datetime(2026, 8, 19, tzinfo=UTC),
                 payload=payload,
-                digest=digest_event(payload),
+                digest=Ledger.digest_event(payload),
             )
         )
     store = FakeSpecStore()

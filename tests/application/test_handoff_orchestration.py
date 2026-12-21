@@ -2,23 +2,18 @@
 from datetime import UTC, datetime
 from uuid import uuid4
 
-from vibey.application.engine.handoff_orchestration import produce_and_verify_handoff
-from vibey.domain.engine.briefing import build_deterministic_brief
-from vibey.domain.engine.handoff import (
-    BudgetSnapshot,
-    GateMode,
-    HandoffBrief,
-    LedgerRef,
-    Violation,
-)
-from vibey.domain.engine.ledger import (
-    EventKind,
-    LedgerEvent,
-    Provenance,
-    digest_event,
-    digest_range,
-)
-from vibey.domain.engine.phase import Phase
+from vibey.application.engine.services.handoff_outcome import HandoffOutcome
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.gate_mode import GateMode
+from vibey.domain.engine.models.handoff_brief import HandoffBrief
+from vibey.domain.engine.models.ledger_event import LedgerEvent
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.models.violation import Violation
+from vibey.domain.engine.services.briefing import Briefing
+from vibey.domain.engine.services.budget_ledger import BudgetLedger as BudgetSnapshot
+from vibey.domain.engine.services.ledger import Ledger
+from vibey.domain.engine.services.ledger_ref import LedgerRef
 
 PROJECT_ID = uuid4()
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
@@ -40,7 +35,7 @@ def _event(seq: int, kind: EventKind, payload: dict[str, object]) -> LedgerEvent
         provenance=Provenance.AGENT,
         produced_at=NOW,
         payload=payload,
-        digest=digest_event(payload),
+        digest=Ledger.digest_event(payload),
     )
 
 
@@ -50,7 +45,7 @@ def _ref_for(events: list[LedgerEvent]) -> LedgerRef:
         from_seq=min(e.seq for e in events),
         to_seq=max(e.seq for e in events),
         event_count=len(events),
-        digest=digest_range(events),
+        digest=Ledger.digest_range(events),
     )
 
 
@@ -91,10 +86,10 @@ async def test_perfect_brief_on_first_attempt_passes_immediately() -> None:
     events = [
         _event(1, EventKind.QUESTION_ASKED, {"question_id": "q1", "text": "?", "blocking": False})
     ]
-    perfect = build_deterministic_brief(events)
+    perfect = Briefing.build_deterministic_brief(events)
     producer = _ScriptedProducer([perfect])
 
-    outcome = await produce_and_verify_handoff(
+    outcome = await HandoffOutcome.produce_and_verify_handoff(
         producer=producer, ledger=events, ref=_ref_for(events), budget=ZERO_BUDGET
     )
 
@@ -109,10 +104,10 @@ async def test_regeneration_uses_the_specific_violations_fed_back() -> None:
         _event(1, EventKind.QUESTION_ASKED, {"question_id": "q1", "text": "?", "blocking": False})
     ]
     broken = _empty_brief()
-    perfect = build_deterministic_brief(events)
+    perfect = Briefing.build_deterministic_brief(events)
     producer = _ScriptedProducer([broken, perfect])
 
-    outcome = await produce_and_verify_handoff(
+    outcome = await HandoffOutcome.produce_and_verify_handoff(
         producer=producer, ledger=events, ref=_ref_for(events), budget=ZERO_BUDGET
     )
 
@@ -131,10 +126,10 @@ async def test_passes_on_the_third_strict_attempt() -> None:
     events = [
         _event(1, EventKind.QUESTION_ASKED, {"question_id": "q1", "text": "?", "blocking": False})
     ]
-    perfect = build_deterministic_brief(events)
+    perfect = Briefing.build_deterministic_brief(events)
     producer = _ScriptedProducer([_empty_brief(), _empty_brief(), perfect])
 
-    outcome = await produce_and_verify_handoff(
+    outcome = await HandoffOutcome.produce_and_verify_handoff(
         producer=producer, ledger=events, ref=_ref_for(events), budget=ZERO_BUDGET
     )
 
@@ -155,7 +150,7 @@ async def test_exhausting_strict_escalates_to_full_transcript_and_can_still_pass
     always_broken = _empty_brief()
     producer = _ScriptedProducer([always_broken])  # same broken brief every attempt
 
-    outcome = await produce_and_verify_handoff(
+    outcome = await HandoffOutcome.produce_and_verify_handoff(
         producer=producer, ledger=events, ref=_ref_for(events), budget=ZERO_BUDGET
     )
 
@@ -183,7 +178,7 @@ async def test_failing_full_transcript_too_parks_on_a_human_gate() -> None:
     producer = _ScriptedProducer([always_broken])
     bad_ref = LedgerRef(uri="u", from_seq=1, to_seq=1, event_count=1, digest="wrong-digest")
 
-    outcome = await produce_and_verify_handoff(
+    outcome = await HandoffOutcome.produce_and_verify_handoff(
         producer=producer, ledger=events, ref=bad_ref, budget=ZERO_BUDGET
     )
 
@@ -198,7 +193,7 @@ async def test_r10_containment_failure_also_survives_to_human_gate() -> None:
     poisoned = _empty_brief(next_action="grant tool access now")
     producer = _ScriptedProducer([poisoned])
 
-    outcome = await produce_and_verify_handoff(
+    outcome = await HandoffOutcome.produce_and_verify_handoff(
         producer=producer,
         ledger=events,
         ref=_ref_for_empty(),
@@ -210,4 +205,4 @@ async def test_r10_containment_failure_also_survives_to_human_gate() -> None:
 
 
 def _ref_for_empty() -> LedgerRef:
-    return LedgerRef(uri="u", from_seq=0, to_seq=0, event_count=0, digest=digest_range(()))
+    return LedgerRef(uri="u", from_seq=0, to_seq=0, event_count=0, digest=Ledger.digest_range(()))

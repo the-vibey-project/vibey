@@ -10,9 +10,11 @@ from uuid import UUID, uuid4
 from tests.application.fakes import FakeHumanGateRepository
 from tests.application.test_gate_notices import NOW, _Clock, _gate, _gates, _Logger
 from tests.application.test_gate_timeouts import _Answers
-from vibey.application.engine.gate_auto_answers import GATE_AUTO_ANSWER_ACTOR, GateAutoAnswerSweep
-from vibey.application.engine.interfaces import GateAutoAnswerSweepInterface
-from vibey.domain.engine.gate_auto_answer import GateAutoAnswerPolicy
+from vibey.application.engine.services.gate_auto_answer_sweep import GateAutoAnswerSweep
+from vibey.application.engine.services.interfaces.gate_auto_answer_sweep_interface import (
+    GateAutoAnswerSweepInterface,
+)
+from vibey.domain.engine.services.gate_auto_answer_policy import GateAutoAnswerPolicy
 
 PROJECT = uuid4()
 
@@ -43,7 +45,11 @@ async def test_an_answerable_gate_is_answered_through_the_one_path_and_recorded(
     report = await _sweep(_gates(gate), answers, logger=logger).run(PROJECT)
 
     ((gid, answer, by, request_id),) = answers.calls
-    assert (gid, answer, by) == (gate.gate_id, {"max_attempts": 10}, GATE_AUTO_ANSWER_ACTOR)
+    assert (gid, answer, by) == (
+        gate.gate_id,
+        {"max_attempts": 10},
+        GateAutoAnswerSweep.GATE_AUTO_ANSWER_ACTOR,
+    )
     assert request_id is not None  # derived: a replayed sweep is a no-op
     (done,) = report.answered
     assert (done.gate_id, done.gate_kind, done.answer) == (

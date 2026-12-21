@@ -13,7 +13,8 @@ from datetime import UTC, datetime
 
 import pytest
 
-from vibey.domain.claudeloop.savepoint import SavePointRef, UnwindResult
+from vibey.domain.claudeloop.models.save_point_ref import SavePointRef
+from vibey.domain.claudeloop.models.unwind_result import UnwindResult
 
 
 def _ref(**overrides: object) -> SavePointRef:

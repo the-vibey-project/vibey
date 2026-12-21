@@ -1,13 +1,13 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 import pytest
 
-from vibey.domain.claudeloop.errors import InvalidSessionSelectorError
-from vibey.domain.claudeloop.session import (
-    ExplicitSessionSelector,
-    MostRecentSessionSelector,
-    PlanFileSelector,
-    SessionRef,
+from vibey.domain.claudeloop.models.explicit_session_selector import ExplicitSessionSelector
+from vibey.domain.claudeloop.models.invalid_session_selector_error import (
+    InvalidSessionSelectorError,
 )
+from vibey.domain.claudeloop.models.most_recent_session_selector import MostRecentSessionSelector
+from vibey.domain.claudeloop.models.plan_file_selector import PlanFileSelector
+from vibey.domain.claudeloop.models.session_ref import SessionRef
 
 
 def test_session_ref_valid():

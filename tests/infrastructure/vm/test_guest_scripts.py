@@ -4,7 +4,7 @@ import subprocess
 
 import pytest
 
-from vibey.infrastructure.engine.vm.guest_scripts import GuestScripts
+from vibey.infrastructure.engine.services.guest_scripts import GuestScripts
 
 
 def test_provision_names_the_gate_and_rejects_everything_else() -> None:

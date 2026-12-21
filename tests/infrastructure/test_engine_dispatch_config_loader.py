@@ -8,26 +8,25 @@ from pathlib import Path
 
 import pytest
 
-from vibey.domain.engine.config import ConfigError, EngineDispatchConfig
-from vibey.infrastructure.engine.config_loader import (
-    ENGINE_DISPATCH_CONFIG,
+from vibey.domain.engine.models.config_error import ConfigError
+from vibey.domain.engine.services.engine_dispatch_config import EngineDispatchConfig
+from vibey.infrastructure.engine.services.config_loader import ConfigLoader
+from vibey.infrastructure.engine.services.engine_dispatch_config_loader import (
     EngineDispatchConfigLoader,
-    load_config_from_path,
-    load_runtime_config_from_path,
 )
-from vibey.infrastructure.engine.interfaces.class_contracts import (
+from vibey.infrastructure.engine.services.interfaces.engine_dispatch_config_loader_interface import (
     EngineDispatchConfigLoaderInterface,
 )
 
 
 def test_the_loader_satisfies_its_seam() -> None:
-    assert isinstance(ENGINE_DISPATCH_CONFIG, EngineDispatchConfigLoader)
-    assert isinstance(ENGINE_DISPATCH_CONFIG, EngineDispatchConfigLoaderInterface)
+    assert isinstance(ConfigLoader.engine_dispatch_config(), EngineDispatchConfigLoader)
+    assert isinstance(ConfigLoader.engine_dispatch_config(), EngineDispatchConfigLoaderInterface)
 
 
 def test_the_record_is_read_and_the_environment_beats_it() -> None:
     stored = {"engines": {"mode": "hybrid", "paid_daily_cap": 5, "slots": {"gptossloop": 2}}}
-    config = ENGINE_DISPATCH_CONFIG.load(
+    config = ConfigLoader.engine_dispatch_config().load(
         stored,
         {
             "VIBEY_ENGINES_PAID_DAILY_CAP": "2",
@@ -42,26 +41,28 @@ def test_the_record_is_read_and_the_environment_beats_it() -> None:
 
 
 def test_a_kubernetes_allow_list_record_still_takes_the_environment() -> None:
-    config = ENGINE_DISPATCH_CONFIG.load(
+    config = ConfigLoader.engine_dispatch_config().load(
         {"engines": ["claudeloop"]}, {"VIBEY_ENGINES_MODE": "hybrid"}
     )
     assert config.mode == "hybrid"
 
 
 def test_no_record_and_no_environment_is_every_default() -> None:
-    assert ENGINE_DISPATCH_CONFIG.load({}, {}) == EngineDispatchConfig()
+    assert ConfigLoader.engine_dispatch_config().load({}, {}) == EngineDispatchConfig()
 
 
 def test_an_unrelated_malformed_variable_never_stops_dispatch() -> None:
-    config = ENGINE_DISPATCH_CONFIG.load({}, {"VIBEY_EMAIL_SMTP_PORT": "not a port"})
+    config = ConfigLoader.engine_dispatch_config().load({}, {"VIBEY_EMAIL_SMTP_PORT": "not a port"})
     assert config == EngineDispatchConfig()
 
 
 def test_a_malformed_dispatch_variable_is_refused() -> None:
     with pytest.raises(ValueError, match="VIBEY_ENGINES_PAID_DAILY_CAP"):
-        ENGINE_DISPATCH_CONFIG.load({}, {"VIBEY_ENGINES_PAID_DAILY_CAP": "unlimited"})
+        ConfigLoader.engine_dispatch_config().load(
+            {}, {"VIBEY_ENGINES_PAID_DAILY_CAP": "unlimited"}
+        )
     with pytest.raises(ConfigError, match="engines.paid_daily_cap"):
-        ENGINE_DISPATCH_CONFIG.load({}, {"VIBEY_ENGINES_PAID_DAILY_CAP": "-1"})
+        ConfigLoader.engine_dispatch_config().load({}, {"VIBEY_ENGINES_PAID_DAILY_CAP": "-1"})
 
 
 def test_vibey_new_copies_only_the_dispatch_keys_of_engines(tmp_path: Path) -> None:
@@ -70,7 +71,7 @@ def test_vibey_new_copies_only_the_dispatch_keys_of_engines(tmp_path: Path) -> N
         '[project]\nname = "p"\n\n[engines]\nenabled = ["claudeloop"]\nmode = "hybrid"\n'
         "paid_daily_cap = 4\n\n[engines.slots]\ngptossloop = 2\n"
     )
-    assert load_runtime_config_from_path(path) == {
+    assert ConfigLoader.load_runtime_config_from_path(path) == {
         "engines": {"mode": "hybrid", "paid_daily_cap": 4, "slots": {"gptossloop": 2}}
     }
 
@@ -78,14 +79,14 @@ def test_vibey_new_copies_only_the_dispatch_keys_of_engines(tmp_path: Path) -> N
 def test_an_engines_table_without_dispatch_keys_copies_nothing(tmp_path: Path) -> None:
     path = tmp_path / "vibey.toml"
     path.write_text('[project]\nname = "p"\n\n[engines]\nenabled = ["claudeloop"]\n')
-    assert load_runtime_config_from_path(path) == {}
+    assert ConfigLoader.load_runtime_config_from_path(path) == {}
 
 
 def test_a_bad_dispatch_key_is_refused_at_vibey_new(tmp_path: Path) -> None:
     path = tmp_path / "vibey.toml"
     path.write_text('[project]\nname = "p"\n\n[engines]\nmode = "multiplexer"\n')
     with pytest.raises(ConfigError, match="engines.mode"):
-        load_runtime_config_from_path(path)
+        ConfigLoader.load_runtime_config_from_path(path)
 
 
 def test_a_whole_vibey_toml_takes_the_dispatch_variables(
@@ -94,4 +95,4 @@ def test_a_whole_vibey_toml_takes_the_dispatch_variables(
     path = tmp_path / "vibey.toml"
     path.write_text('[project]\nname = "p"\n\n[engines]\npaid_daily_cap = 4\n')
     monkeypatch.setenv("VIBEY_ENGINES_PAID_DAILY_CAP", "1")
-    assert load_config_from_path(path).engine_dispatch.paid_daily_cap == 1
+    assert ConfigLoader.load_config_from_path(path).engine_dispatch.paid_daily_cap == 1

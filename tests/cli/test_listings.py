@@ -15,24 +15,24 @@ from uuid import UUID, uuid4
 import pytest
 import typer
 
-from vibey.application.engine.dto import HumanGateRecord, ProjectRecord
-from vibey.cli.engine.gate_answers import GATE_ANSWERS
-from vibey.cli.engine.gates import GATES, GATES_PRESENTER, GatesCommand, GatesPresenter
-from vibey.cli.engine.interfaces.gates_interface import (
-    GatesCommandInterface,
-    GatesPresenterInterface,
-)
-from vibey.cli.engine.interfaces.projects_interface import (
-    ProjectsCommandInterface,
+from vibey.application.engine.contracts.human_gate_record import HumanGateRecord
+from vibey.application.engine.contracts.project_record import ProjectRecord
+from vibey.cli.engine.services.gate_answers import GateAnswers
+from vibey.cli.engine.services.gates import Gates
+from vibey.cli.engine.services.gates_command import GatesCommand
+from vibey.cli.engine.services.gates_presenter import GatesPresenter
+from vibey.cli.engine.services.interfaces.gates_command_interface import GatesCommandInterface
+from vibey.cli.engine.services.interfaces.gates_presenter_interface import GatesPresenterInterface
+from vibey.cli.engine.services.interfaces.projects_command_interface import ProjectsCommandInterface
+from vibey.cli.engine.services.interfaces.projects_presenter_interface import (
     ProjectsPresenterInterface,
 )
-from vibey.cli.engine.projects import (
-    PROJECTS,
-    PROJECTS_PRESENTER,
-    ProjectsCommand,
-    ProjectsPresenter,
-)
-from vibey.domain.engine.phase import Phase, StoredPhase, UnrecognizedPhase
+from vibey.cli.engine.services.projects import Projects
+from vibey.cli.engine.services.projects_command import ProjectsCommand
+from vibey.cli.engine.services.projects_presenter import ProjectsPresenter
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.unrecognized_phase import UnrecognizedPhase
+from vibey.domain.engine.services.phase_support import StoredPhase
 
 AT = datetime(2026, 9, 24, 9, 30, tzinfo=UTC)
 FIRST = UUID("11111111-1111-4111-8111-111111111111")
@@ -89,10 +89,10 @@ def _gate(
 
 
 def test_the_shared_instances_satisfy_their_interfaces() -> None:
-    assert isinstance(PROJECTS, ProjectsCommandInterface)
-    assert isinstance(PROJECTS_PRESENTER, ProjectsPresenterInterface)
-    assert isinstance(GATES, GatesCommandInterface)
-    assert isinstance(GATES_PRESENTER, GatesPresenterInterface)
+    assert isinstance(Projects.projects(), ProjectsCommandInterface)
+    assert isinstance(Projects.projects_presenter(), ProjectsPresenterInterface)
+    assert isinstance(Gates.gates(), GatesCommandInterface)
+    assert isinstance(Gates.gates_presenter(), GatesPresenterInterface)
 
 
 # -- vibey projects -----------------------------------------------------------------------------
@@ -316,7 +316,7 @@ def test_gates_json_carries_exactly_the_contract_keys() -> None:
                 "default_answer": "local_only",
                 "raised_at": "2026-09-24T09:30:00+00:00",
                 "timeout_at": None,
-                "answer_with": GATE_ANSWERS.command(bare),
+                "answer_with": GateAnswers.gate_answers().command(bare),
             },
         ]
     }

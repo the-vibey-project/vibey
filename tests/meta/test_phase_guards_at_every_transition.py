@@ -21,7 +21,7 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
-from vibey.domain.engine.phase import _GUARDS
+from vibey.domain.engine.services.phase_support import PhaseSupport
 
 SRC = Path(__file__).resolve().parents[2] / "src" / "vibey"
 
@@ -47,7 +47,7 @@ def _phase_name(node: ast.expr | None) -> str | None:
 
 
 def _unguarded_moves() -> set[tuple[str, str, str]]:
-    guarded = {(a.name, b.name) for a, b in _GUARDS}
+    guarded = {(a.name, b.name) for a, b in PhaseSupport._GUARDS}
     found: set[tuple[str, str, str]] = set()
     for path in SRC.rglob("*.py"):
         text = path.read_text(encoding="utf-8")

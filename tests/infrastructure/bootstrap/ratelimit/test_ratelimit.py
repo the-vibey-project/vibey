@@ -1,5 +1,5 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
-"""Tests for ``vibey.infrastructure.bootstrap.ratelimit``."""
+"""Tests for ``vibey.infrastructure.bootstrap.services.ratelimit``."""
 
 from __future__ import annotations
 
@@ -8,13 +8,14 @@ import time
 
 import pytest
 
-from vibey.infrastructure.bootstrap.counters import _reset_counters, counter_snapshot
-from vibey.infrastructure.bootstrap.ratelimit import TokenBucket, fastapi_rate_limit
+from vibey.infrastructure.bootstrap.services.counters import Counters
+from vibey.infrastructure.bootstrap.services.ratelimit import Ratelimit
+from vibey.infrastructure.bootstrap.services.token_bucket import TokenBucket
 
 
 @pytest.fixture(autouse=True)
 def _reset() -> None:
-    _reset_counters()
+    Counters._reset_counters()
 
 
 def test_admits_within_budget() -> None:
@@ -22,8 +23,8 @@ def test_admits_within_budget() -> None:
     for _ in range(10):
         assert bucket.consume() is True
     assert bucket.consume() is False
-    assert counter_snapshot().get("ratelimit.t.rejected", 0) == 1
-    assert counter_snapshot().get("ratelimit.t.allowed", 0) == 10
+    assert Counters.counter_snapshot().get("ratelimit.t.rejected", 0) == 1
+    assert Counters.counter_snapshot().get("ratelimit.t.allowed", 0) == 10
 
 
 def test_refills_smoothly() -> None:
@@ -70,7 +71,7 @@ def test_fastapi_rate_limit_returns_429() -> None:
     from fastapi.testclient import TestClient
 
     bucket = TokenBucket(budget=2, refill_per_second=0, name="rl_app")
-    dep = fastapi_rate_limit(bucket)
+    dep = Ratelimit.fastapi_rate_limit(bucket)
     app = FastAPI()
 
     from fastapi import Depends

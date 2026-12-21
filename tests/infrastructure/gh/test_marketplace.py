@@ -12,10 +12,14 @@ from typing import Any, ClassVar
 
 import pytest
 
-from vibey.cli.gh.cli import _marketplace, main
-from vibey.infrastructure.gh import doctor
-from vibey.infrastructure.gh.config import GhConfig, MarketplaceConfig, load_config
-from vibey.infrastructure.gh.marketplace import MANIFEST_PATH, MarketplaceError, MarketplaceRenderer
+from vibey.cli.gh.services.cli import Cli
+from vibey.infrastructure.gh.models.gh_config import GhConfig
+from vibey.infrastructure.gh.models.marketplace import Marketplace
+from vibey.infrastructure.gh.models.marketplace_config import MarketplaceConfig
+from vibey.infrastructure.gh.models.marketplace_error import MarketplaceError
+from vibey.infrastructure.gh.services.finding import Finding
+from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
+from vibey.infrastructure.gh.services.marketplace_renderer import MarketplaceRenderer
 
 OWNER = {"name": "Owner", "email": "o@example.com"}
 MEMBERS = ("src/tools/skills", "src/tools/gh")
@@ -44,7 +48,7 @@ def _member(
     manifest: dict[str, Any] = {"name": name, "owner": owner, "plugins": plugins}
     if version is not None:
         manifest["metadata"] = {"version": version}
-    (base / MANIFEST_PATH).write_text(json.dumps(manifest), encoding="utf-8")
+    (base / Marketplace.MANIFEST_PATH).write_text(json.dumps(manifest), encoding="utf-8")
     for plugin in plugins:
         source = plugin.get("source") if isinstance(plugin, dict) else None
         if isinstance(source, str) and source.startswith("./") and ".." not in source:
@@ -114,7 +118,7 @@ def test_a_member_without_metadata_records_an_empty_version(tmp_path: Path):
 def test_a_top_level_version_is_recorded_when_metadata_has_none(tmp_path: Path):
     """vibey-gh's own manifest predates the schema's `metadata.version` placement."""
     _member(tmp_path, "m", "m", [_plugin("one")], version=None)
-    path = tmp_path / "m" / MANIFEST_PATH
+    path = tmp_path / "m" / Marketplace.MANIFEST_PATH
     path.write_text(json.dumps({**json.loads(path.read_text()), "version": "1.0.0"}), "utf-8")
     cfg = GhConfig(root=tmp_path, marketplace=MarketplaceConfig(name="x", members=("m",)))
     assert MarketplaceRenderer().build(cfg)["metadata"]["members"][0]["version"] == "1.0.0"
@@ -168,7 +172,7 @@ def test_build_refuses_when_no_members_are_declared(tmp_path: Path):
 )
 def test_build_names_the_member_defect(tmp_path: Path, manifest: str, message: str):
     (tmp_path / "m/.claude-plugin").mkdir(parents=True)
-    (tmp_path / "m" / MANIFEST_PATH).write_text(manifest, encoding="utf-8")
+    (tmp_path / "m" / Marketplace.MANIFEST_PATH).write_text(manifest, encoding="utf-8")
     cfg = GhConfig(root=tmp_path, marketplace=MarketplaceConfig(name="x", members=("m",)))
     with pytest.raises(MarketplaceError, match=message):
         MarketplaceRenderer().build(cfg)
@@ -176,7 +180,7 @@ def test_build_names_the_member_defect(tmp_path: Path, manifest: str, message: s
 
 def test_build_refuses_a_member_without_a_manifest(tmp_path: Path):
     cfg = GhConfig(root=tmp_path, marketplace=MarketplaceConfig(name="x", members=("m",)))
-    with pytest.raises(MarketplaceError, match=f"m/{MANIFEST_PATH} is missing"):
+    with pytest.raises(MarketplaceError, match=f"m/{Marketplace.MANIFEST_PATH} is missing"):
         MarketplaceRenderer().build(cfg)
 
 
@@ -225,14 +229,16 @@ def test_write_is_deterministic_and_check_passes_on_its_own_output(workspace: Gh
     first = renderer.write(workspace).read_bytes()
     second = renderer.write(workspace).read_bytes()
     assert first == second and first.endswith(b"}\n")
-    assert (workspace.root / MANIFEST_PATH).read_bytes() == first
+    assert (workspace.root / Marketplace.MANIFEST_PATH).read_bytes() == first
     ok, message = renderer.check(workspace)
     assert ok and "2 member(s): 3 plugin(s) as 'vibey'" in message
 
 
 def test_check_reports_a_missing_root_manifest(workspace: GhConfig):
     ok, message = MarketplaceRenderer().check(workspace)
-    assert not ok and message == f"{MANIFEST_PATH} is missing — run `vibey-gh marketplace`"
+    assert (
+        not ok and message == f"{Marketplace.MANIFEST_PATH} is missing — run `vibey-gh marketplace`"
+    )
 
 
 def test_check_reports_drift_from_the_members(workspace: GhConfig):
@@ -245,9 +251,9 @@ def test_check_reports_drift_from_the_members(workspace: GhConfig):
 
 def test_check_reports_a_member_defect_as_a_failed_check(workspace: GhConfig):
     MarketplaceRenderer().write(workspace)
-    (workspace.root / MEMBERS[1] / MANIFEST_PATH).unlink()
+    (workspace.root / MEMBERS[1] / Marketplace.MANIFEST_PATH).unlink()
     ok, message = MarketplaceRenderer().check(workspace)
-    assert not ok and message == f"{MEMBERS[1]}/{MANIFEST_PATH} is missing"
+    assert not ok and message == f"{MEMBERS[1]}/{Marketplace.MANIFEST_PATH} is missing"
 
 
 # --- the packaged rendering -----------------------------------------------------------
@@ -308,7 +314,7 @@ def test_packaged_check_reports_drift_when_a_member_gains_a_plugin(tmp_path: Pat
     packaged_before = (tmp_path / PACKAGED).read_text(encoding="utf-8")
     _member(tmp_path, MEMBERS[1], "gh", [_plugin("gh-dev"), _plugin("gh-new")], version=9)
     # The root alone re-rendered: the packaged copy is what drifted.
-    (tmp_path / MANIFEST_PATH).write_text(renderer.render(cfg), encoding="utf-8")
+    (tmp_path / Marketplace.MANIFEST_PATH).write_text(renderer.render(cfg), encoding="utf-8")
     assert (tmp_path / PACKAGED).read_text(encoding="utf-8") == packaged_before
     ok, message = renderer.check(cfg)
     assert not ok and message == (
@@ -321,7 +327,7 @@ def test_packaged_is_not_rendered_when_unset(workspace: GhConfig):
     renderer.write(workspace)
     assert sorted(
         p.relative_to(workspace.root).as_posix() for p in workspace.root.rglob("marketplace.json")
-    ) == sorted([MANIFEST_PATH, *(f"{m}/{MANIFEST_PATH}" for m in MEMBERS)])
+    ) == sorted([Marketplace.MANIFEST_PATH, *(f"{m}/{Marketplace.MANIFEST_PATH}" for m in MEMBERS)])
     ok, message = renderer.check(workspace)
     assert ok and "packaged" not in message
 
@@ -338,7 +344,9 @@ def test_two_plugin_folders_with_one_name_are_refused_for_packaging(tmp_path: Pa
         renderer.build_packaged(cfg)
     with pytest.raises(MarketplaceError, match="both live in a folder"):
         renderer.write(cfg)
-    assert not (tmp_path / MANIFEST_PATH).exists() and not (tmp_path / PACKAGED).exists()
+    assert (
+        not (tmp_path / Marketplace.MANIFEST_PATH).exists() and not (tmp_path / PACKAGED).exists()
+    )
     ok, message = renderer.check(cfg)
     assert not ok and "both live in a folder named 'same'" in message
 
@@ -406,50 +414,52 @@ def repo(tmp_path: Path, monkeypatch) -> Path:
 
 
 def test_doctor_knows_the_section_and_names_a_misspelt_key(repo: Path):
-    assert not [f for f in doctor.diagnose(root=repo) if "marketplace" in f.message]
+    assert not [f for f in Finding.diagnose(root=repo) if "marketplace" in f.message]
     config = repo / ".vibey-gh.toml"
     config.write_text(config.read_text() + 'descriptin = "typo"\n')
-    findings = doctor.diagnose(root=repo)
+    findings = Finding.diagnose(root=repo)
     assert any("descriptin" in f.message and f.severity == "error" for f in findings)
 
 
 def test_load_config_reads_the_marketplace_section(repo: Path):
-    assert load_config().marketplace == MarketplaceConfig(name="vibey", members=MEMBERS)
+    assert InfrastructureGhConfig.load_config().marketplace == MarketplaceConfig(
+        name="vibey", members=MEMBERS
+    )
 
 
 def test_load_config_reads_the_packaged_key(repo: Path):
     config = repo / ".vibey-gh.toml"
     config.write_text(config.read_text() + f'packaged = "{PACKAGED}"\n')
-    assert load_config().marketplace.packaged == PACKAGED
+    assert InfrastructureGhConfig.load_config().marketplace.packaged == PACKAGED
 
 
 def test_load_config_defaults_to_no_marketplace(repo: Path):
     config = repo / ".vibey-gh.toml"
     config.write_text(config.read_text().split("[marketplace]")[0])
-    assert load_config().marketplace == MarketplaceConfig()
+    assert InfrastructureGhConfig.load_config().marketplace == MarketplaceConfig()
 
 
 def test_the_command_writes_then_checks_clean(repo: Path, capsys):
-    assert main(["marketplace"]) == 0
+    assert Cli.main(["marketplace"]) == 0
     assert (
-        f"wrote {MANIFEST_PATH} — 3 plugin(s) from 2 member(s) as 'vibey'"
+        f"wrote {Marketplace.MANIFEST_PATH} — 3 plugin(s) from 2 member(s) as 'vibey'"
         in capsys.readouterr().out
     )
-    assert main(["marketplace", "--check"]) == 0
+    assert Cli.main(["marketplace", "--check"]) == 0
     assert "matches its 2 member(s)" in capsys.readouterr().out
 
 
 def test_the_command_fails_loudly_on_drift(repo: Path, capsys):
-    main(["marketplace"])
-    (repo / MANIFEST_PATH).write_text("{}\n", encoding="utf-8")
-    assert main(["marketplace", "--check"]) == 1
+    Cli.main(["marketplace"])
+    (repo / Marketplace.MANIFEST_PATH).write_text("{}\n", encoding="utf-8")
+    assert Cli.main(["marketplace", "--check"]) == 1
     assert "out of date" in capsys.readouterr().err
 
 
 def test_the_command_fails_loudly_without_members(repo: Path, capsys):
     config = repo / ".vibey-gh.toml"
     config.write_text(config.read_text().split("[marketplace]")[0])
-    assert main(["marketplace"]) == 1
+    assert Cli.main(["marketplace"]) == 1
     assert "members is empty" in capsys.readouterr().err
 
 
@@ -466,24 +476,24 @@ def test_the_command_takes_any_renderer_at_its_seam(repo: Path, capsys):
 
         def write(self, cfg: GhConfig) -> Path:
             self.calls.append("write")
-            return cfg.root / MANIFEST_PATH
+            return cfg.root / Marketplace.MANIFEST_PATH
 
         def check(self, cfg: GhConfig) -> tuple[bool, str]:
             self.calls.append("check")
             return True, "fine"
 
-    assert _marketplace(argparse.Namespace(check=True), renderer=Recorder()) == 0
-    assert _marketplace(argparse.Namespace(check=False), renderer=Recorder()) == 0
+    assert Cli._marketplace(argparse.Namespace(check=True), renderer=Recorder()) == 0
+    assert Cli._marketplace(argparse.Namespace(check=False), renderer=Recorder()) == 0
     assert Recorder.calls == ["check", "build", "write"]
     out = capsys.readouterr().out
     assert "fine" in out and "0 plugin(s) from 2 member(s) as 'fake'" in out
 
 
 def test_check_holds_the_root_manifest_to_its_members(repo: Path, capsys):
-    main(["install"])
-    assert main(["check", "--ci", "--apply"]) == 1  # declared members, nothing rendered yet
-    assert f"marketplace: {MANIFEST_PATH} is missing" in capsys.readouterr().err
-    assert main(["check", "--ci", "--quiet"]) == 1
-    assert main(["marketplace"]) == 0
-    assert main(["check", "--ci"]) == 0
-    assert main(["check", "--ci", "--quiet"]) == 0
+    Cli.main(["install"])
+    assert Cli.main(["check", "--ci", "--apply"]) == 1  # declared members, nothing rendered yet
+    assert f"marketplace: {Marketplace.MANIFEST_PATH} is missing" in capsys.readouterr().err
+    assert Cli.main(["check", "--ci", "--quiet"]) == 1
+    assert Cli.main(["marketplace"]) == 0
+    assert Cli.main(["check", "--ci"]) == 0
+    assert Cli.main(["check", "--ci", "--quiet"]) == 0

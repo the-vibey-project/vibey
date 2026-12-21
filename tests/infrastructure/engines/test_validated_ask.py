@@ -6,19 +6,16 @@ from collections.abc import Mapping
 
 import pytest
 
-from vibey.domain.engine.errors import ModelAnswerRejected
-from vibey.domain.engine.job import FailureClass
-from vibey.infrastructure.engine.engines.interfaces import (
+from vibey.domain.engine.models.failure_class import FailureClass
+from vibey.domain.engine.models.model_answer_rejected import ModelAnswerRejected
+from vibey.infrastructure.engine.services.interfaces.json_shape_checker_interface import (
     JsonShapeCheckerInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.validated_ask_interface import (
     ValidatedAskInterface,
 )
-from vibey.infrastructure.engine.engines.validated_ask import (
-    REASK_INSTRUCTION,
-    SCHEMA_INSTRUCTION,
-    JsonShapeChecker,
-    ValidatedAsk,
-    unwrap_encoded_objects,
-)
+from vibey.infrastructure.engine.services.json_shape_checker import JsonShapeChecker
+from vibey.infrastructure.engine.services.validated_ask import ValidatedAsk
 
 SCHEMA: dict[str, object] = {
     "type": "object",
@@ -164,7 +161,10 @@ async def test_a_good_first_answer_is_decoded_and_the_schema_is_stated() -> None
     assert result == GOOD["questions"]
     ((system, user, mode),) = chat.asked
     assert mode == "json"  # JSON mode: the grammar is not compiled
-    assert system == f"be terse\n\n{SCHEMA_INSTRUCTION}{json.dumps(SCHEMA, sort_keys=True)}"
+    assert (
+        system
+        == f"be terse\n\n{ValidatedAsk.SCHEMA_INSTRUCTION}{json.dumps(SCHEMA, sort_keys=True)}"
+    )
     assert user == "the ledger"
 
 
@@ -176,7 +176,7 @@ async def test_a_bad_answer_is_re_asked_once_naming_the_violations() -> None:
     reask = chat.asked[1][1]
     assert reask.startswith("u\n\n")
     assert "- $.questions[0] is missing the required key 'question_id'" in reask
-    assert REASK_INSTRUCTION.splitlines()[-1] in reask
+    assert ValidatedAsk.REASK_INSTRUCTION.splitlines()[-1] in reask
 
 
 @pytest.mark.asyncio
@@ -239,7 +239,7 @@ def test_an_object_written_as_a_string_is_the_object() -> None:
     second = {"item_id": "donate"}
     answer = {"items": [first, json.dumps(second)]}
 
-    unwrapped = unwrap_encoded_objects(answer, ITEM_SCHEMA)
+    unwrapped = ValidatedAsk.unwrap_encoded_objects(answer, ITEM_SCHEMA)
 
     assert unwrapped == {"items": [first, second]}
     assert JsonShapeChecker().violations(unwrapped, ITEM_SCHEMA) == ()
@@ -251,7 +251,7 @@ def test_an_object_inside_an_encoded_object_is_unwrapped_too() -> None:
     inner = {"item_id": "ws", "meta": json.dumps({"item_id": "nested"})}
     answer = {"items": [json.dumps(inner)]}
 
-    assert unwrap_encoded_objects(answer, ITEM_SCHEMA) == {
+    assert ValidatedAsk.unwrap_encoded_objects(answer, ITEM_SCHEMA) == {
         "items": [{"item_id": "ws", "meta": {"item_id": "nested"}}]
     }
 
@@ -266,7 +266,7 @@ def test_a_string_that_is_not_a_whole_json_object_is_left_for_the_check_to_name(
 ) -> None:
     answer = {"items": [{"item_id": "ws"}, stray]}
 
-    unwrapped = unwrap_encoded_objects(answer, ITEM_SCHEMA)
+    unwrapped = ValidatedAsk.unwrap_encoded_objects(answer, ITEM_SCHEMA)
 
     assert unwrapped == answer
     assert JsonShapeChecker().violations(unwrapped, ITEM_SCHEMA) == (
@@ -283,7 +283,7 @@ def test_only_a_place_the_schema_says_is_an_object_is_unwrapped() -> None:
 
     # A string field stays a string, an array with no `items` schema is not looked into, and a
     # key the schema does not name is left alone.
-    assert unwrap_encoded_objects(answer, schema) == answer
+    assert ValidatedAsk.unwrap_encoded_objects(answer, schema) == answer
 
 
 @pytest.mark.asyncio
@@ -302,4 +302,4 @@ async def test_an_encoded_object_costs_no_re_ask() -> None:
 @pytest.mark.parametrize("wrong", [7, None, True, [1, 2]], ids=["number", "null", "bool", "array"])
 def test_a_value_that_is_neither_a_string_nor_an_object_is_left_as_it_is(wrong: object) -> None:
     """Where an object is wanted and the model wrote something else, the check names it."""
-    assert unwrap_encoded_objects(wrong, {"type": "object"}) == wrong
+    assert ValidatedAsk.unwrap_encoded_objects(wrong, {"type": "object"}) == wrong

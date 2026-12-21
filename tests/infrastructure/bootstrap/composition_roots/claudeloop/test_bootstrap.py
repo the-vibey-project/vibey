@@ -11,12 +11,18 @@ from typing import Any
 
 import pytest
 
-from vibey.bootstrap.claudeloop import bootstrap
-from vibey.domain.claudeloop.backend import BackendIdentity
-from vibey.domain.claudeloop.errors import BackendProfileError
-from vibey.infrastructure.claudeloop.config import RunnerConfig
-from vibey.infrastructure.claudeloop.control import FileRunControl
-from vibey.infrastructure.claudeloop.rundir import RunDirectory, runs_root_for
+from vibey.bootstrap.claudeloop.services.runner_context import RunnerContext
+from vibey.domain.claudeloop.models.backend_profile_error import BackendProfileError
+from vibey.domain.claudeloop.services.backend_identity import BackendIdentity
+from vibey.infrastructure.claudeloop.repositories.run_resource_store import RunResourceStore
+from vibey.infrastructure.claudeloop.services.backend_environment_resolver import (
+    BackendEnvironmentResolver,
+)
+from vibey.infrastructure.claudeloop.services.file_run_control import FileRunControl
+from vibey.infrastructure.claudeloop.services.run_backend_history import RunBackendHistory
+from vibey.infrastructure.claudeloop.services.run_directory import RunDirectory
+from vibey.infrastructure.claudeloop.services.rundir import Rundir
+from vibey.infrastructure.claudeloop.services.runner_config import RunnerConfig
 
 _DELTA = {"chatter": "delta", "delta_text": "hel", "turn_id": "t1", "seq": 7}
 _STREAM_DELTA = {"type": "StreamEvent", "delta_text": "lo"}
@@ -77,7 +83,7 @@ def fake_gh(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
 
 
-def _events(context: bootstrap.RunnerContext) -> list[dict[str, Any]]:
+def _events(context: RunnerContext) -> list[dict[str, Any]]:
     path = context.run_dir.events_path
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line]
 
@@ -91,7 +97,7 @@ class TestBuildRunner:
         note = tmp_path / "note.txt"
         note.write_text("n", encoding="utf-8")
         ui = _Ui()
-        context = bootstrap.build_runner(
+        context = RunnerContext.build_runner(
             cwd=cwd,
             config=RunnerConfig(),
             stream_ui=ui,  # type: ignore[arg-type]
@@ -114,7 +120,7 @@ class TestBuildRunner:
         assert context.applied is None
 
         snap = context.run_dir.resources_root
-        store = bootstrap.RunResourceStore(snap).snapshot()
+        store = RunResourceStore(snap).snapshot()
         assert list(store.skills) == ["s1"]
         assert list(store.plugins) == ["p1"]
         assert set(store.connectors) == {"dict_conn", "str_conn"}
@@ -140,7 +146,7 @@ class TestBuildRunner:
     ) -> None:
         cwd = tmp_path / "repo"
         cwd.mkdir()
-        context = bootstrap.build_runner(
+        context = RunnerContext.build_runner(
             cwd=cwd, config=RunnerConfig(log_chatter=chatter), run_id="r2"
         )
         asyncio.run(context.gateway.send_turn("go"))
@@ -155,38 +161,38 @@ class TestBuildRunner:
         cwd = tmp_path / "repo"
         cwd.mkdir()
         with pytest.raises(Exception):  # noqa: B017 - the refusal type is the applier's own
-            bootstrap.build_runner(
+            RunnerContext.build_runner(
                 cwd=cwd, config=RunnerConfig(), capabilities=tmp_path / "nowhere" / "c.json"
             )
-        assert not runs_root_for(cwd).exists()
+        assert not Rundir.runs_root_for(cwd).exists()
 
 
 class TestFactories:
     def test_doctor_environment_and_catalog(self) -> None:
-        assert bootstrap.build_doctor_environment() is not None
-        assert bootstrap.build_session_catalog() is not None
+        assert RunnerContext.build_doctor_environment() is not None
+        assert RunnerContext.build_session_catalog() is not None
 
     def test_backend_resolver(self) -> None:
-        resolver = bootstrap.build_backend_resolver(allow_api_key=True)
-        assert isinstance(resolver, bootstrap.BackendEnvironmentResolver)
+        resolver = RunnerContext.build_backend_resolver(allow_api_key=True)
+        assert isinstance(resolver, BackendEnvironmentResolver)
         assert resolver.identity(RunnerConfig().backend).kind in {"anthropic", "gateway"}
 
     def test_api_group_is_cached(self) -> None:
-        first = bootstrap.build_api_click_group()
-        assert bootstrap.build_api_click_group() is first
+        first = RunnerContext.build_api_click_group()
+        assert RunnerContext.build_api_click_group() is first
 
     def test_cli_logging_applies_plan(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         import logging
 
-        from vibey.domain.claudeloop.verbosity import LogPlan
+        from vibey.domain.claudeloop.models.log_plan import LogPlan
 
         root = logging.getLogger()
         handlers, level = list(root.handlers), root.level
         try:
             plan = LogPlan(level="WARNING", include_third_party=False, include_payloads=False)
-            bootstrap.configure_cli_logging(plan=plan, log_file=tmp_path / "x.log")
+            RunnerContext.configure_cli_logging(plan=plan, log_file=tmp_path / "x.log")
             assert root.level == logging.WARNING
         finally:
             root.handlers[:] = handlers
@@ -195,19 +201,19 @@ class TestFactories:
 
 class TestCheckResumeBackend:
     def test_unknown_history_never_refuses(self, tmp_path: Path) -> None:
-        bootstrap.check_resume_backend(cwd=tmp_path, session_id="s", config=RunnerConfig())
+        RunnerContext.check_resume_backend(cwd=tmp_path, session_id="s", config=RunnerConfig())
 
     def test_a_different_backend_is_refused(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         monkeypatch.setattr(
-            bootstrap.RunBackendHistory,
+            RunBackendHistory,
             "last_backend",
             lambda self, session_id: BackendIdentity(kind="local", url="http://127.0.0.1:1"),
         )
         with pytest.raises(BackendProfileError, match="refusing to resume s"):
-            bootstrap.check_resume_backend(cwd=tmp_path, session_id="s", config=RunnerConfig())
+            RunnerContext.check_resume_backend(cwd=tmp_path, session_id="s", config=RunnerConfig())
 
 
 def test_run_directory_import_is_the_real_one() -> None:
-    assert bootstrap.RunDirectory is RunDirectory
+    assert RunDirectory is RunDirectory

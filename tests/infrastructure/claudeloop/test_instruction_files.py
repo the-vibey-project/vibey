@@ -1,7 +1,7 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """The repository's `CLAUDE.md` and `AGENTS.md` on claudeloop's system prompt when a capability
 snapshot switches Claude Code's own settings off (SP-LOOPS Phase 4, Task 6; R8). The reader itself
-moved to `vibey.capabilities.runners.instruction_files` (Phase 5, R12), and its own tests
+moved to `vibey.capabilities.runners.models.instruction_files` (Phase 5, R12), and its own tests
 moved with it to common's `tests/capabilities/test_instruction_files.py`; these are the ones that
 need claudeloop's applier and prompt."""
 
@@ -13,15 +13,17 @@ from typing import Any, cast
 from claude_agent_sdk import ClaudeAgentOptions
 
 from tests.system.claudeloop.capability_documents import CapabilityDocumentWriter
-from vibey.capabilities.runners.instruction_files import InstructionFileReader
-from vibey.capabilities.runners.snapshot_document_store import SnapshotDocumentStore
-from vibey.domain.claudeloop.mcp_config import McpConfigTranslator
-from vibey.infrastructure.claudeloop.agent.autonomy import AUTONOMY_SYSTEM_PROMPT_FRAGMENT
-from vibey.infrastructure.claudeloop.agent.options import build_turn_options
-from vibey.infrastructure.claudeloop.capabilities.snapshot_applier import CapabilitySnapshotApplier
+from vibey.capabilities.runners.services.instruction_file_reader import InstructionFileReader
+from vibey.capabilities.runners.services.snapshot_document_store import SnapshotDocumentStore
+from vibey.domain.claudeloop.services.mcp_config_translator import McpConfigTranslator
+from vibey.infrastructure.claudeloop.services.autonomy import Autonomy
+from vibey.infrastructure.claudeloop.services.capability_snapshot_applier import (
+    CapabilitySnapshotApplier,
+)
+from vibey.infrastructure.claudeloop.services.options import Options
 
 VOICE_CONTRACT = "Voice contract (mandatory, with no exceptions)"
-LAUNCHER = ("/usr/bin/python3", "-m", "vibey.capabilities.runners.scrubbed_exec")
+LAUNCHER = ("/usr/bin/python3", "-m", "vibey.capabilities.runners.services.scrubbed_exec")
 
 
 class _SilentLogger:
@@ -88,12 +90,12 @@ def test_the_document_names_which_files_are_read_and_the_cap(tmp_path: Path) -> 
 def test_the_repository_text_follows_the_voice_contract(tmp_path: Path) -> None:
     repo = _repo(tmp_path, CLAUDE_md="Repository house rules.")
     applied = _applier().load(CapabilityDocumentWriter(tmp_path).write(), cwd=repo)
-    options = build_turn_options(
+    options = Options.build_turn_options(
         cwd=str(repo), system_prompt_append="The person's own words.", applied=applied
     )
     append = _append(options)
     voice = append.index(VOICE_CONTRACT)
-    autonomy = append.index(AUTONOMY_SYSTEM_PROMPT_FRAGMENT)
+    autonomy = append.index(Autonomy.AUTONOMY_SYSTEM_PROMPT_FRAGMENT)
     own = append.index("The person's own words.")
     repository = append.index("## Repository instructions (CLAUDE.md)")
     assert voice < autonomy < own < repository
@@ -104,6 +106,6 @@ def test_without_repository_text_the_system_prompt_is_unchanged(tmp_path: Path) 
     repo = _repo(tmp_path)
     applied = _applier().load(CapabilityDocumentWriter(tmp_path).write(), cwd=repo)
     assert applied.system_prompt_append == ""
-    with_snapshot = build_turn_options(cwd=str(repo), applied=applied)
-    without = build_turn_options(cwd=str(repo))
+    with_snapshot = Options.build_turn_options(cwd=str(repo), applied=applied)
+    without = Options.build_turn_options(cwd=str(repo))
     assert _append(with_snapshot) == _append(without)

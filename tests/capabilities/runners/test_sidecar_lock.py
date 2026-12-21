@@ -14,11 +14,11 @@ from pathlib import Path
 
 import pytest
 
-from vibey.capabilities.runners.interfaces.sidecar_lock_interface import (
+from vibey.capabilities.runners.models.lock_error import LockError
+from vibey.capabilities.runners.services.interfaces.sidecar_lock_interface import (
     SidecarLockInterface,
 )
-from vibey.capabilities.runners.lock_error import LockError
-from vibey.capabilities.runners.sidecar_lock import SidecarLock
+from vibey.capabilities.runners.services.sidecar_lock import SidecarLock
 
 
 def _free(sidecar: Path) -> bool:

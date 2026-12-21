@@ -19,12 +19,15 @@ from typing import Any
 
 import pytest
 
-from vibey.cli.gh import cli
-from vibey.infrastructure.gh import approver_run
-from vibey.infrastructure.gh.approver_run import ApproverRun, ClaudeReviewer
-from vibey.infrastructure.gh.config import GhConfig
-from vibey.infrastructure.gh.interfaces.approver_run_interface import (
-    ApproverRunInterface,
+import vibey.infrastructure.gh.services.approver_run as approver_run
+from vibey.cli.gh.services.cli import Cli
+from vibey.infrastructure.gh.models._pull import _Pull
+from vibey.infrastructure.gh.models.gh_config import GhConfig
+from vibey.infrastructure.gh.services.approver_run import ApproverRun
+from vibey.infrastructure.gh.services.claude_reviewer import ClaudeReviewer
+from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
+from vibey.infrastructure.gh.services.interfaces.approver_run_interface import ApproverRunInterface
+from vibey.infrastructure.gh.services.interfaces.reviewer_launcher_interface import (
     ReviewerLauncherInterface,
 )
 
@@ -240,7 +243,7 @@ def test_unknown_account_or_unreadable_reviews_never_count_as_reviewed(tmp_path:
     assert len(launcher.launched) == 1
     transport.login = {"login": APPROVER}
     transport.review_problem = "HTTP 500"
-    assert run._reviewed(GhConfig(root=tmp_path), approver_run._Pull(9, HEAD), APPROVER) is False
+    assert run._reviewed(GhConfig(root=tmp_path), _Pull(9, HEAD), APPROVER) is False
 
 
 def test_a_damaged_ledger_line_is_ignored_and_a_missing_ledger_is_empty(tmp_path: Path) -> None:
@@ -298,8 +301,8 @@ def test_the_check_is_granted_only_for_the_pull_request_the_reviewer_was_started
     granted = argv[argv.index("--allowedTools") + 1].split(",")
     checks = [t for t in granted if "approval_check" in t]
     assert checks == [
-        "Bash(python -m vibey.infrastructure.gh.approval_check 5 *)",
-        "Bash(uv run python -m vibey.infrastructure.gh.approval_check 5 *)",
+        "Bash(python -m vibey.infrastructure.gh.services.approval_check 5 *)",
+        "Bash(uv run python -m vibey.infrastructure.gh.services.approval_check 5 *)",
     ]
 
 
@@ -346,7 +349,7 @@ def test_cli_registers_the_command_and_dispatch_wires_the_environment(
             seen["dry"] = dry_run
             return 0
 
-    monkeypatch.setattr(approver_run, "load_config", lambda: GhConfig(root=tmp_path))
+    monkeypatch.setattr(InfrastructureGhConfig, "load_config", lambda: GhConfig(root=tmp_path))
     monkeypatch.setattr(approver_run, "ApproverRun", Stub)
     monkeypatch.setattr("os.environ", {"GH_TOKEN": "x"})
     assert Stub.dispatch(args) == 0
@@ -354,7 +357,7 @@ def test_cli_registers_the_command_and_dispatch_wires_the_environment(
     import os
 
     assert "GH_TOKEN" not in os.environ and "GH_CONFIG_DIR" in os.environ
-    assert cli.main is not None
+    assert Cli.main is not None
 
 
 def test_an_approval_without_this_launchs_marker_is_not_counted(tmp_path: Path) -> None:

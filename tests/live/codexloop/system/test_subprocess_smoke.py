@@ -12,10 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from vibey.infrastructure.codexloop.agent.scripted import (
-    ALLOW_TEST_AGENT_ENV,
-    TEST_AGENT_SCRIPT_ENV,
-)
+from vibey.infrastructure.codexloop.services.scripted_support import ScriptedSupport
 
 pytestmark = pytest.mark.system
 
@@ -42,8 +39,8 @@ _OPS = (
 
 def _env_with_script(script: Path) -> dict[str, str]:
     env = os.environ.copy()
-    env[ALLOW_TEST_AGENT_ENV] = "1"
-    env[TEST_AGENT_SCRIPT_ENV] = str(script)
+    env[ScriptedSupport.ALLOW_TEST_AGENT_ENV] = "1"
+    env[ScriptedSupport.TEST_AGENT_SCRIPT_ENV] = str(script)
     src = str(Path(__file__).resolve().parents[3] / "src")
     env["PYTHONPATH"] = src + os.pathsep + env.get("PYTHONPATH", "")
     return env
@@ -86,14 +83,14 @@ def test_script_without_allow_flag_is_hard_error(tmp_path: Path, git_sandbox: Pa
     plan = git_sandbox / "plan.md"
     plan.write_text("- [ ] x\n", encoding="utf-8")
     env = os.environ.copy()
-    env.pop(ALLOW_TEST_AGENT_ENV, None)
-    env[TEST_AGENT_SCRIPT_ENV] = str(_DONE)
+    env.pop(ScriptedSupport.ALLOW_TEST_AGENT_ENV, None)
+    env[ScriptedSupport.TEST_AGENT_SCRIPT_ENV] = str(_DONE)
     src = str(Path(__file__).resolve().parents[3] / "src")
     env["PYTHONPATH"] = src + os.pathsep + env.get("PYTHONPATH", "")
     result = _codexloop(["run", str(plan)], cwd=git_sandbox, env=env, timeout=15)
     assert result.returncode != 0
     combined = f"{result.stdout}\n{result.stderr}"
-    assert ALLOW_TEST_AGENT_ENV in combined or "test-only" in combined.lower()
+    assert ScriptedSupport.ALLOW_TEST_AGENT_ENV in combined or "test-only" in combined.lower()
 
 
 def test_subprocess_done_exits_0(git_sandbox: Path) -> None:

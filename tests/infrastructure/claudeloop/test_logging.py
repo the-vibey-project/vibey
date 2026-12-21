@@ -6,20 +6,16 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
-from vibey.domain.claudeloop.verbosity import LogPlan
-from vibey.infrastructure.claudeloop.logging import (
-    NullAppLogger,
-    StructlogAppLogger,
-    apply_third_party_level,
-    configure_logging,
-    get_logger,
-)
+from vibey.domain.claudeloop.models.log_plan import LogPlan
+from vibey.infrastructure.claudeloop.services.logging import Logging
+from vibey.infrastructure.claudeloop.services.null_app_logger import NullAppLogger
+from vibey.infrastructure.claudeloop.services.structlog_app_logger import StructlogAppLogger
 
 
 class TestConfigureLogging:
     def test_no_file_handler(self, tmp_path: Path) -> None:
         try:
-            configure_logging(log_file=None, level="INFO")
+            Logging.configure_logging(log_file=None, level="INFO")
             root = logging.getLogger()
             assert len(root.handlers) >= 1
         finally:
@@ -28,7 +24,7 @@ class TestConfigureLogging:
     def test_with_file_handler(self, tmp_path: Path) -> None:
         log_file = tmp_path / "test.jsonl"
         try:
-            configure_logging(log_file=log_file, level="DEBUG")
+            Logging.configure_logging(log_file=log_file, level="DEBUG")
             root = logging.getLogger()
             file_handlers = [h for h in root.handlers if isinstance(h, logging.FileHandler)]
             assert len(file_handlers) == 1
@@ -38,14 +34,14 @@ class TestConfigureLogging:
     def test_file_creates_parent_dirs(self, tmp_path: Path) -> None:
         log_file = tmp_path / "deep" / "nested" / "test.jsonl"
         try:
-            configure_logging(log_file=log_file, level="INFO")
+            Logging.configure_logging(log_file=log_file, level="INFO")
             assert log_file.parent.is_dir()
         finally:
             logging.getLogger().handlers.clear()
 
     def test_no_human_console(self, tmp_path: Path) -> None:
         try:
-            configure_logging(log_file=None, level="INFO", human_console=False)
+            Logging.configure_logging(log_file=None, level="INFO", human_console=False)
             root = logging.getLogger()
             assert len(root.handlers) >= 1
         finally:
@@ -54,14 +50,14 @@ class TestConfigureLogging:
 
 class TestGetLogger:
     def test_returns_bound_logger(self) -> None:
-        logger = get_logger(component="test")
+        logger = Logging.get_logger(component="test")
         assert logger is not None
 
 
 class TestStructlogAppLogger:
     def test_all_levels(self) -> None:
         try:
-            configure_logging(log_file=None, level="DEBUG")
+            Logging.configure_logging(log_file=None, level="DEBUG")
             adapter = StructlogAppLogger(component="test")
             adapter.debug("d")
             adapter.info("i")
@@ -72,7 +68,7 @@ class TestStructlogAppLogger:
 
     def test_bind_returns_new_logger(self) -> None:
         try:
-            configure_logging(log_file=None, level="DEBUG")
+            Logging.configure_logging(log_file=None, level="DEBUG")
             adapter = StructlogAppLogger(component="test")
             bound = adapter.bind(request_id="123")
             assert isinstance(bound, StructlogAppLogger)
@@ -98,12 +94,12 @@ class TestNullAppLogger:
 class TestApplyThirdPartyLevel:
     def test_third_party_stays_quiet_by_default(self) -> None:
         plan = LogPlan(level="DEBUG", include_third_party=False, include_payloads=False)
-        apply_third_party_level(plan)
+        Logging.apply_third_party_level(plan)
         for name in ("anthropic", "httpx", "httpcore"):
             assert logging.getLogger(name).level >= logging.WARNING
 
     def test_third_party_widened(self) -> None:
         plan = LogPlan(level="DEBUG", include_third_party=True, include_payloads=False)
-        apply_third_party_level(plan)
+        Logging.apply_third_party_level(plan)
         for name in ("anthropic", "httpx", "httpcore"):
             assert logging.getLogger(name).level == logging.DEBUG

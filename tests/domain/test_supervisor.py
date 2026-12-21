@@ -3,16 +3,14 @@
 
 import pytest
 
-from vibey.domain.engine.interfaces.supervisor_interface import (
-    EnvFileParserInterface,
+from vibey.domain.engine.models.supervisor_paths import SupervisorPaths
+from vibey.domain.engine.models.supervisor_settings import SupervisorSettings
+from vibey.domain.engine.services.env_file_parser import EnvFileParser
+from vibey.domain.engine.services.interfaces.env_file_parser_interface import EnvFileParserInterface
+from vibey.domain.engine.services.interfaces.supervisor_planner_interface import (
     SupervisorPlannerInterface,
 )
-from vibey.domain.engine.supervisor import (
-    EnvFileParser,
-    SupervisorPaths,
-    SupervisorPlanner,
-    SupervisorSettings,
-)
+from vibey.domain.engine.services.supervisor_planner import SupervisorPlanner
 
 PATHS = SupervisorPaths(
     vibey="/opt/vibey/bin/vibey",

@@ -12,7 +12,7 @@ import contextlib
 import subprocess
 from pathlib import Path
 
-from vibey.infrastructure.gh import local_authority
+from vibey.infrastructure.gh.services.sync_outcome import SyncOutcome
 
 
 def _run(cwd: Path, *args: str) -> None:
@@ -52,7 +52,7 @@ def _origin_tip(origin: Path, branch: str) -> str:
 def test_a_clean_green_ahead_branch_is_pushed(tmp_path):
     work, origin = _fleet_repo(tmp_path, "one")
     before = _origin_tip(origin, "topic")
-    outcome = local_authority.sync_repo(work, check=False)
+    outcome = SyncOutcome.sync_repo(work, check=False)
     assert outcome.action == "pushed" and outcome.ahead == 1
     assert _origin_tip(origin, "topic") != before
 
@@ -64,25 +64,25 @@ def test_protected_branches_are_never_touched(tmp_path):
     _run(work, "git", "add", "-A")
     _run(work, "git", "commit", "-q", "-m", "feat: on develop")
     before = _origin_tip(origin, "develop")
-    outcome = local_authority.sync_repo(work, check=False)
+    outcome = SyncOutcome.sync_repo(work, check=False)
     assert outcome.action == "skipped" and "protected" in outcome.detail
     assert _origin_tip(origin, "develop") == before
     # explicit protection wins over the config default
-    outcome = local_authority.sync_repo(work, protected=("develop",), check=False)
+    outcome = SyncOutcome.sync_repo(work, protected=("develop",), check=False)
     assert outcome.action == "skipped"
 
 
 def test_a_dirty_tree_is_never_pushed(tmp_path):
     work, _ = _fleet_repo(tmp_path, "three")
     (work / "uncommitted.txt").write_text("wip")
-    outcome = local_authority.sync_repo(work, check=False)
+    outcome = SyncOutcome.sync_repo(work, check=False)
     assert outcome.action == "skipped" and "dirty" in outcome.detail
 
 
 def test_nothing_ahead_is_a_noop(tmp_path):
     work, _ = _fleet_repo(tmp_path, "four")
-    local_authority.sync_repo(work, check=False)
-    outcome = local_authority.sync_repo(work, check=False)
+    SyncOutcome.sync_repo(work, check=False)
+    outcome = SyncOutcome.sync_repo(work, check=False)
     assert outcome.action == "skipped" and "nothing ahead" in outcome.detail
 
 
@@ -96,8 +96,8 @@ def test_a_failing_provenance_check_holds_the_push(tmp_path, monkeypatch):
             return subprocess.CompletedProcess(cmd, 1, "", "not intact")
         return real_run(cmd, **kw)
 
-    monkeypatch.setattr(local_authority.subprocess, "run", fake_run)
-    outcome = local_authority.sync_repo(work, check=True)
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    outcome = SyncOutcome.sync_repo(work, check=True)
     assert outcome.action == "held" and "provenance" in outcome.detail
     assert _origin_tip(origin, "topic") == before
 
@@ -116,7 +116,7 @@ def test_a_stale_lease_is_refused_not_clobbered(tmp_path):
     _run(other, "git", "push", "-q", "origin", "topic")
     theirs = _origin_tip(origin, "topic")
     # our stale lease must refuse — sync_repo fetches, but HEAD diverged from @{u}
-    outcome = local_authority.sync_repo(work, check=False)
+    outcome = SyncOutcome.sync_repo(work, check=False)
     assert outcome.action in ("refused", "skipped")
     assert _origin_tip(origin, "topic") == theirs, "remote work must never be clobbered"
 
@@ -126,16 +126,16 @@ def test_discovery_only_admits_opted_in_work_trees(tmp_path):
     plain = tmp_path / "plain-git"
     _run(tmp_path, "git", "init", "-q", str(plain))
     (tmp_path / "not-a-repo").mkdir()
-    found = local_authority.discover(tmp_path)
+    found = SyncOutcome.discover(tmp_path)
     assert work in found
     assert plain not in found, ".vibey-gh.toml is the opt-in marker"
-    assert local_authority.discover(tmp_path / "missing") == []
+    assert SyncOutcome.discover(tmp_path / "missing") == []
 
 
 def test_detached_head_is_skipped(tmp_path):
     work, _ = _fleet_repo(tmp_path, "eight")
     _run(work, "git", "checkout", "-q", "--detach")
-    outcome = local_authority.sync_repo(work, check=False)
+    outcome = SyncOutcome.sync_repo(work, check=False)
     assert outcome.action == "skipped" and "detached" in outcome.detail
 
 
@@ -146,18 +146,18 @@ def test_a_broken_config_narrows_to_conventional_protection(tmp_path):
     (work / "x.txt").write_text("x")
     _run(work, "git", "add", "-A")
     _run(work, "git", "commit", "-q", "-m", "feat: x")
-    outcome = local_authority.sync_repo(work, check=False)
+    outcome = SyncOutcome.sync_repo(work, check=False)
     assert outcome.action == "skipped" and "protected" in outcome.detail
 
 
 def test_run_reports_actionable_outcomes_and_honours_once(tmp_path):
     work, _ = _fleet_repo(tmp_path, "ten")
     lines: list[str] = []
-    local_authority.run([work], once=True, check=False, report=lines.append)
+    SyncOutcome.run([work], once=True, check=False, report=lines.append)
     assert lines and "pushed" in lines[0]
     # a second pass has nothing ahead: skipped outcomes stay out of the report
     lines.clear()
-    local_authority.run([work], once=True, check=False, report=lines.append)
+    SyncOutcome.run([work], once=True, check=False, report=lines.append)
     assert lines == []
 
 
@@ -170,23 +170,23 @@ def test_run_sleeps_between_passes_until_told_once(tmp_path):
         raise KeyboardInterrupt  # end the loop after proving it slept
 
     with contextlib.suppress(KeyboardInterrupt):
-        local_authority.run([work], interval=7, check=False, report=lambda s: None, sleep=nap)
+        SyncOutcome.run([work], interval=7, check=False, report=lambda s: None, sleep=nap)
     assert naps == [7]
 
 
 def test_the_cli_runs_one_pass_and_reports(tmp_path, capsys, monkeypatch):
-    from vibey.cli.gh import cli
+    from vibey.cli.gh.services.cli import Cli
 
     work, _ = _fleet_repo(tmp_path, "twelve")
-    code = cli.main(["local-authority", "--repos", str(work), "--once", "--no-check"])
+    code = Cli.main(["local-authority", "--repos", str(work), "--once", "--no-check"])
     assert code == 0
     assert "pushed" in capsys.readouterr().out
 
 
 def test_the_cli_refuses_an_empty_fleet(tmp_path, capsys):
-    from vibey.cli.gh import cli
+    from vibey.cli.gh.services.cli import Cli
 
-    code = cli.main(["local-authority", "--root", str(tmp_path / "empty"), "--once"])
+    code = Cli.main(["local-authority", "--root", str(tmp_path / "empty"), "--once"])
     assert code == 1
     assert "no repositories" in capsys.readouterr().err
 
@@ -200,6 +200,6 @@ def test_a_passing_provenance_check_falls_through_to_the_push(tmp_path, monkeypa
             return subprocess.CompletedProcess(cmd, 0, "ok", "")
         return real_run(cmd, **kw)
 
-    monkeypatch.setattr(local_authority.subprocess, "run", fake_run)
-    outcome = local_authority.sync_repo(work, check=True)
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    outcome = SyncOutcome.sync_repo(work, check=True)
     assert outcome.action == "pushed" and outcome.ahead == 1

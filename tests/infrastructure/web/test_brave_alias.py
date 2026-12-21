@@ -13,23 +13,15 @@ from typing import Any
 
 import pytest
 
-from vibey.cli.engine.web import run_search, web_search_line
-from vibey.domain.engine.config import ConfigError
-from vibey.infrastructure.engine.process.child_environment import (
-    GATE_FORBIDDEN,
-    MODEL_SESSION_FORBIDDEN,
-    SYSTEM_ENVIRONMENT,
-    ChildEnvironment,
-    EnvironmentAllowList,
-)
-from vibey.infrastructure.engine.web.backup_notice import BackupNotice
-from vibey.infrastructure.engine.web.local_first import LocalFirstSearch
-from vibey.infrastructure.engine.web.search import (
-    BRAVE_KEY_ALIAS_ENV,
-    DEFAULT_SEARXNG_URL,
-    BraveBackend,
-    WebSearchSettings,
-)
+from vibey.cli.engine.services.web import Web
+from vibey.domain.engine.models.config_error import ConfigError
+from vibey.infrastructure.engine.models.web_search_settings import WebSearchSettings
+from vibey.infrastructure.engine.services.backup_notice import BackupNotice
+from vibey.infrastructure.engine.services.brave_backend import BraveBackend
+from vibey.infrastructure.engine.services.child_environment import ChildEnvironment
+from vibey.infrastructure.engine.services.environment_allow_list import EnvironmentAllowList
+from vibey.infrastructure.engine.services.local_first_search import LocalFirstSearch
+from vibey.infrastructure.engine.services.search import Search
 
 FAKE = "fake-alias-key-9f3e"
 OTHER = "fake-vibey-key-1c2d"
@@ -51,9 +43,9 @@ class _Response:
 
 def test_the_alias_alone_configures_the_brave_backup_and_says_where_it_came_from() -> None:
     settings = WebSearchSettings.from_environment({"BRAVE_SEARCH_API_KEY": FAKE})
-    assert BRAVE_KEY_ALIAS_ENV == "BRAVE_SEARCH_API_KEY"
+    assert Search.BRAVE_KEY_ALIAS_ENV == "BRAVE_SEARCH_API_KEY"
     assert (settings.searxng_url, settings.brave_key, settings.brave_key_env) == (
-        DEFAULT_SEARXNG_URL,
+        Search.DEFAULT_SEARXNG_URL,
         FAKE,
         "BRAVE_SEARCH_API_KEY",
     )
@@ -90,14 +82,14 @@ def test_a_blank_alias_is_not_a_key() -> None:
 def test_the_key_is_never_in_a_repr_or_the_workers_line() -> None:
     settings = WebSearchSettings.from_environment({"BRAVE_SEARCH_API_KEY": FAKE})
     assert FAKE not in repr(settings)
-    line = web_search_line(settings)
+    line = Web.web_search_line(settings)
     assert "configured via BRAVE_SEARCH_API_KEY" in line and FAKE not in line
     vibey = WebSearchSettings.from_environment({"VIBEY_BRAVE_API_KEY": OTHER})
-    assert "configured via VIBEY_BRAVE_API_KEY" in web_search_line(vibey)
+    assert "configured via VIBEY_BRAVE_API_KEY" in Web.web_search_line(vibey)
 
 
 def test_the_no_backup_hint_names_the_alias() -> None:
-    assert "BRAVE_SEARCH_API_KEY" in web_search_line(WebSearchSettings.from_environment({}))
+    assert "BRAVE_SEARCH_API_KEY" in Web.web_search_line(WebSearchSettings.from_environment({}))
 
 
 def _searx_down_brave_up(sent: list[Any]) -> Any:
@@ -118,7 +110,7 @@ def test_a_fallback_through_the_alias_sends_the_key_to_brave_and_prints_it_nowhe
     for as_json in (False, True):
         notice = BackupNotice()
         assert (
-            run_search(
+            Web.run_search(
                 "q",
                 None,
                 as_json,
@@ -144,14 +136,16 @@ def test_a_failed_or_refused_search_never_echoes_the_key(
 
     environ = {"BRAVE_SEARCH_API_KEY": FAKE}
     notice = BackupNotice()
-    assert run_search("q", None, False, environ=environ, opener=failing, notice=notice) == 1
+    assert Web.run_search("q", None, False, environ=environ, opener=failing, notice=notice) == 1
     refused = {**environ, "VIBEY_SEARCH_PROVIDER": "brave"}
-    assert run_search("q", None, False, environ=refused) == 2
+    assert Web.run_search("q", None, False, environ=refused) == 2
     captured = capsys.readouterr()
     assert FAKE not in captured.out and FAKE not in captured.err
 
 
-@pytest.mark.parametrize("forbidden", [MODEL_SESSION_FORBIDDEN, GATE_FORBIDDEN])
+@pytest.mark.parametrize(
+    "forbidden", [ChildEnvironment.model_session_forbidden(), ChildEnvironment.gate_forbidden()]
+)
 def test_no_allow_list_can_pass_the_alias_to_a_child(forbidden: Any) -> None:
     assert forbidden.forbids("BRAVE_SEARCH_API_KEY")
     with pytest.raises(ValueError, match="BRAVE_SEARCH_API_KEY can never be passed"):
@@ -168,7 +162,9 @@ def test_no_allow_list_can_pass_the_alias_to_a_child(forbidden: Any) -> None:
 def test_the_system_environment_every_child_starts_from_drops_it() -> None:
     source = {"PATH": "/bin", "HOME": "/h", "BRAVE_SEARCH_API_KEY": FAKE}
     assert (
-        ChildEnvironment(SYSTEM_ENVIRONMENT, source=source).build().get("BRAVE_SEARCH_API_KEY")
+        ChildEnvironment(ChildEnvironment.system_environment(), source=source)
+        .build()
+        .get("BRAVE_SEARCH_API_KEY")
         is None
     )
 
@@ -181,7 +177,7 @@ def test_there_is_no_fourth_name_for_the_key() -> None:
 def test_the_websearch_form_is_read_and_named_as_itself() -> None:
     settings = WebSearchSettings.from_environment({"WEBSEARCH_BRAVE_API_KEY": FAKE})
     assert settings.brave_key_env == "WEBSEARCH_BRAVE_API_KEY"
-    line = web_search_line(settings)
+    line = Web.web_search_line(settings)
     assert "configured via WEBSEARCH_BRAVE_API_KEY" in line and FAKE not in line
     both = WebSearchSettings.from_environment(
         {"WEBSEARCH_BRAVE_API_KEY": FAKE, "BRAVE_SEARCH_API_KEY": OTHER}
@@ -189,7 +185,9 @@ def test_the_websearch_form_is_read_and_named_as_itself() -> None:
     assert both.brave_key == FAKE
 
 
-@pytest.mark.parametrize("forbidden", [MODEL_SESSION_FORBIDDEN, GATE_FORBIDDEN])
+@pytest.mark.parametrize(
+    "forbidden", [ChildEnvironment.model_session_forbidden(), ChildEnvironment.gate_forbidden()]
+)
 def test_no_allow_list_can_pass_the_websearch_form_to_a_child(forbidden: Any) -> None:
     assert forbidden.forbids("WEBSEARCH_BRAVE_API_KEY")
     with pytest.raises(ValueError, match="can never be passed"):

@@ -22,22 +22,17 @@ from typing import Any
 import pytest
 from acp_fakes import FakeChannel, context
 
-from vibey.application.engine.acp.acp_bootstrap import AcpBootstrap
-from vibey.application.engine.acp.acp_searxng_step import (
-    INSTALL_OPTION,
-    NO_RUNTIME,
-    NOT_NOW_OPTION,
-    TOOL_SEARXNG,
-    UPDATE_OPTION,
-    AcpSearxngStep,
-)
-from vibey.application.engine.acp.dto import SearxngOffer, SearxngPrepared, UnitOutcome
-from vibey.application.engine.acp.interfaces.acp_searxng_step_interface import (
+from vibey.application.engine.contracts.searxng_offer import SearxngOffer
+from vibey.application.engine.contracts.searxng_prepared import SearxngPrepared
+from vibey.application.engine.contracts.unit_outcome import UnitOutcome
+from vibey.application.engine.services.acp_bootstrap import AcpBootstrap
+from vibey.application.engine.services.acp_searxng_step import AcpSearxngStep
+from vibey.application.engine.services.interfaces.acp_searxng_step_interface import (
     AcpSearxngStepInterface,
 )
-from vibey.domain.engine.acp.modes import AcpModes
-from vibey.domain.engine.acp.settings import AcpSettings
-from vibey.domain.engine.acp.update_mapper import AcpUpdateMapper
+from vibey.domain.engine.services.acp_modes import AcpModes
+from vibey.domain.engine.services.acp_settings import AcpSettings
+from vibey.domain.engine.services.acp_update_mapper import AcpUpdateMapper
 
 LABEL = "dev.vibey.searxng"
 UNIT = "/home/op/Library/LaunchAgents/dev.vibey.searxng.plist"
@@ -288,7 +283,9 @@ class World:
         await self.boot.before_first_prompt(context(session_id, mode_id=mode_id))
 
     def calls(self) -> list[dict[str, Any]]:
-        return [u for u in self.channel.updates if u.get("toolCallId") == TOOL_SEARXNG]
+        return [
+            u for u in self.channel.updates if u.get("toolCallId") == AcpSearxngStep.TOOL_SEARXNG
+        ]
 
     def final(self) -> dict[str, Any]:
         return self.calls()[-1]
@@ -311,17 +308,17 @@ def test_the_step_is_its_interface() -> None:
 
 async def test_only_the_install_option_installs_and_says_each_part() -> None:
     world = World()
-    world.channel.permission_answers = [INSTALL_OPTION]
+    world.channel.permission_answers = [AcpSearxngStep.INSTALL_OPTION]
 
     await world.prompt()
 
     (asked,) = world.channel.permission_requests
-    assert asked["tool_call"]["toolCallId"] == TOOL_SEARXNG
+    assert asked["tool_call"]["toolCallId"] == AcpSearxngStep.TOOL_SEARXNG
     title = asked["tool_call"]["title"]
     assert "searxng/searxng@sha256:fc1d81d7e9d0" in title and "127.0.0.1:28180" in title
     assert [(o["optionId"], o["kind"]) for o in asked["options"]] == [
-        (INSTALL_OPTION, "allow_once"),
-        (NOT_NOW_OPTION, "reject_once"),
+        (AcpSearxngStep.INSTALL_OPTION, "allow_once"),
+        (AcpSearxngStep.NOT_NOW_OPTION, "reject_once"),
     ]
     assert world.provisioner.prepares == 1
     assert world.units.writes == [(("searxng",), "always")]
@@ -336,7 +333,9 @@ async def test_only_the_install_option_installs_and_says_each_part() -> None:
     assert not world.step.pending
 
 
-@pytest.mark.parametrize("answer", [None, NOT_NOW_OPTION, "bootstrap-postgres:install", "x"])
+@pytest.mark.parametrize(
+    "answer", [None, AcpSearxngStep.NOT_NOW_OPTION, "bootstrap-postgres:install", "x"]
+)
 async def test_anything_but_the_install_option_installs_nothing(answer: str | None) -> None:
     world = World()
     world.channel.permission_answers = [answer] if answer else []
@@ -358,7 +357,7 @@ async def test_anything_but_the_install_option_installs_nothing(answer: str | No
 )
 async def test_never_and_no_services_grant_run_nothing(settings: AcpSettings) -> None:
     world = World(settings=settings)
-    world.channel.permission_answers = [INSTALL_OPTION]
+    world.channel.permission_answers = [AcpSearxngStep.INSTALL_OPTION]
 
     await world.prompt()
 
@@ -369,7 +368,7 @@ async def test_never_and_no_services_grant_run_nothing(settings: AcpSettings) ->
 
 async def test_observe_asks_nothing_and_a_later_drive_prompt_is_asked() -> None:
     world = World()
-    world.channel.permission_answers = [NOT_NOW_OPTION]
+    world.channel.permission_answers = [AcpSearxngStep.NOT_NOW_OPTION]
 
     await world.prompt(mode_id="observe")
     assert world.provisioner.offers == 0 and world.channel.updates == []
@@ -391,7 +390,7 @@ async def test_nothing_is_asked_when_a_searxng_is_already_there(
     provisioner: Provisioner, why: str
 ) -> None:
     world = World(provisioner=provisioner)
-    world.channel.permission_answers = [INSTALL_OPTION]
+    world.channel.permission_answers = [AcpSearxngStep.INSTALL_OPTION]
 
     await world.prompt()
 
@@ -406,8 +405,11 @@ async def test_no_runtime_is_one_notice_with_the_install_hint_and_nothing_else()
     await world.prompt()
     await world.prompt()
 
-    assert world.channel.said == [NO_RUNTIME]
-    assert "podman" in NO_RUNTIME.lower() and "vibey searxng install" in NO_RUNTIME
+    assert world.channel.said == [AcpSearxngStep.NO_RUNTIME]
+    assert (
+        "podman" in AcpSearxngStep.NO_RUNTIME.lower()
+        and "vibey searxng install" in AcpSearxngStep.NO_RUNTIME
+    )
     assert world.channel.permission_requests == [] and not world.installed
     assert world.lock.acquired == 0
 
@@ -456,7 +458,7 @@ async def test_a_cancel_before_the_question_leaves_it_to_the_next_prompt() -> No
 
     assert world.channel.permission_requests == [] and world.final()["status"] == "failed"
     assert "Not asked" in world.shown() and world.balanced()
-    world.channel.permission_answers = [NOT_NOW_OPTION]
+    world.channel.permission_answers = [AcpSearxngStep.NOT_NOW_OPTION]
     await world.prompt()
     assert len(world.channel.permission_requests) == 1
 
@@ -484,7 +486,7 @@ async def test_a_switch_to_observe_while_asked_installs_nothing() -> None:
 
     async def answer(*args: Any, **kwargs: Any) -> str:
         ctx.mode_id = "observe"
-        return INSTALL_OPTION
+        return AcpSearxngStep.INSTALL_OPTION
 
     world.channel.request_permission = answer  # type: ignore[method-assign]
     await world.boot.before_first_prompt(ctx)
@@ -495,7 +497,7 @@ async def test_a_switch_to_observe_while_asked_installs_nothing() -> None:
 async def test_a_failed_download_says_one_cleaned_reason_and_writes_no_unit() -> None:
     prepared = SearxngPrepared(False, "podman pull: \x1b]52;c;evil\x07denied <b>x</b>")
     world = World(provisioner=Provisioner(prepared=prepared))
-    world.channel.permission_answers = [INSTALL_OPTION]
+    world.channel.permission_answers = [AcpSearxngStep.INSTALL_OPTION]
 
     await world.prompt()
 
@@ -510,7 +512,7 @@ async def test_a_failed_download_says_one_cleaned_reason_and_writes_no_unit() ->
 async def test_a_download_that_may_still_run_says_so() -> None:
     prepared = SearxngPrepared(False, "podman did not finish", still_running=True)
     world = World(provisioner=Provisioner(prepared=prepared))
-    world.channel.permission_answers = [INSTALL_OPTION]
+    world.channel.permission_answers = [AcpSearxngStep.INSTALL_OPTION]
 
     await world.prompt()
 
@@ -523,7 +525,7 @@ async def test_a_download_that_may_still_run_says_so() -> None:
 )
 async def test_a_unit_vibey_may_not_load_is_never_loaded(action: str, said: str) -> None:
     world = World(units=Units(action))
-    world.channel.permission_answers = [INSTALL_OPTION]
+    world.channel.permission_answers = [AcpSearxngStep.INSTALL_OPTION]
 
     await world.prompt()
 
@@ -536,7 +538,7 @@ async def test_a_unit_write_that_raises_fails_the_call() -> None:
     units = Units()
     units.error = ValueError("[acp] service_workdir /x is not a folder")
     world = World(units=units)
-    world.channel.permission_answers = [INSTALL_OPTION]
+    world.channel.permission_answers = [AcpSearxngStep.INSTALL_OPTION]
 
     await world.prompt()
 
@@ -554,7 +556,7 @@ async def test_a_unit_that_cannot_be_loaded_says_why(loader: Loader, said: str) 
     if loader.is_available:
         loader.fail = "`bootstrap` exited 5: <b>EIO</b>"
     world = World(loader=loader)
-    world.channel.permission_answers = [INSTALL_OPTION]
+    world.channel.permission_answers = [AcpSearxngStep.INSTALL_OPTION]
 
     await world.prompt()
 
@@ -565,7 +567,7 @@ async def test_running_as_root_loads_nothing() -> None:
     loader = Loader()
     loader.refusal = "vibey acp does not load units as root"
     world = World(loader=loader)
-    world.channel.permission_answers = [INSTALL_OPTION]
+    world.channel.permission_answers = [AcpSearxngStep.INSTALL_OPTION]
 
     await world.prompt()
 
@@ -576,7 +578,7 @@ async def test_a_unit_running_already_is_restarted_not_loaded_and_kept_alive() -
     """Review 2 (N-a): restarted, so it mounts the settings just written and runs the pinned
     image."""
     world = World(loader=Loader(running=True))
-    world.channel.permission_answers = [INSTALL_OPTION]
+    world.channel.permission_answers = [AcpSearxngStep.INSTALL_OPTION]
 
     await world.prompt()
 
@@ -587,7 +589,7 @@ async def test_a_unit_running_already_is_restarted_not_loaded_and_kept_alive() -
 
 async def test_a_searxng_that_never_answers_as_vibeys_own_fails_within_the_bound() -> None:
     world = World(provisioner=Provisioner(answers_after=0))
-    world.channel.permission_answers = [INSTALL_OPTION]
+    world.channel.permission_answers = [AcpSearxngStep.INSTALL_OPTION]
 
     @contextlib.asynccontextmanager
     async def short(seconds: float) -> AsyncIterator[None]:
@@ -605,7 +607,7 @@ async def test_a_cancel_during_an_allowed_install_keeps_the_machine_until_it_end
     provisioner = Provisioner()
     provisioner.gate = threading.Event()
     world = World(provisioner=provisioner)
-    world.channel.permission_answers = [INSTALL_OPTION]
+    world.channel.permission_answers = [AcpSearxngStep.INSTALL_OPTION]
 
     prompt = asyncio.create_task(world.prompt())
     for _ in range(1000):
@@ -660,7 +662,7 @@ async def test_a_defect_in_the_step_never_fails_the_prompt() -> None:
 
 async def test_a_loaded_session_never_offers() -> None:
     world = World()
-    world.channel.permission_answers = [INSTALL_OPTION]
+    world.channel.permission_answers = [AcpSearxngStep.INSTALL_OPTION]
 
     world.boot.start("loaded")  # session/load and resume start steps 1 to 3 only
     await asyncio.sleep(0)
@@ -767,7 +769,7 @@ async def test_a_machine_busy_in_this_window_leaves_the_offer_to_the_next_prompt
 
 async def test_an_install_that_breaks_says_so_and_lets_the_machine_go() -> None:
     world = World()
-    world.channel.permission_answers = [INSTALL_OPTION]
+    world.channel.permission_answers = [AcpSearxngStep.INSTALL_OPTION]
 
     def broken() -> SearxngPrepared:
         raise RuntimeError("boom")
@@ -786,7 +788,7 @@ async def test_a_cancel_that_lands_with_the_allow_installs_nothing() -> None:
 
     async def allow_then_cancel(*args: Any, **kwargs: Any) -> str:
         ctx.state.request_cancel()
-        return INSTALL_OPTION
+        return AcpSearxngStep.INSTALL_OPTION
 
     world.channel.request_permission = allow_then_cancel  # type: ignore[method-assign]
     await world.boot.before_first_prompt(ctx)
@@ -808,7 +810,7 @@ async def test_a_cancel_before_the_question_is_sent_says_not_asked() -> None:
 
 async def test_a_unit_found_loaded_is_kept_without_a_load_notice() -> None:
     world = World()
-    world.channel.permission_answers = [INSTALL_OPTION]
+    world.channel.permission_answers = [AcpSearxngStep.INSTALL_OPTION]
 
     def already(label: str, unit: str) -> UnitOutcome:
         return UnitOutcome(label, unit, "already-loaded")
@@ -823,7 +825,7 @@ async def test_a_unit_found_loaded_is_kept_without_a_load_notice() -> None:
 async def test_without_a_keep_alive_the_install_still_completes() -> None:
     world = World()
     world.step._keep_alive = None  # type: ignore[attr-defined]
-    world.channel.permission_answers = [INSTALL_OPTION]
+    world.channel.permission_answers = [AcpSearxngStep.INSTALL_OPTION]
     await world.prompt()
     assert world.final()["status"] == "completed"
 
@@ -832,7 +834,7 @@ async def test_an_allowed_install_that_fails_after_a_cancel_is_said_late() -> No
     provisioner = Provisioner()
     provisioner.gate = threading.Event()
     world = World(provisioner=provisioner)
-    world.channel.permission_answers = [INSTALL_OPTION]
+    world.channel.permission_answers = [AcpSearxngStep.INSTALL_OPTION]
     real_prepare = provisioner.prepare
 
     def failing() -> SearxngPrepared:
@@ -861,7 +863,7 @@ async def test_close_silences_a_late_notice_still_being_sent() -> None:
     provisioner = Provisioner()
     provisioner.gate = threading.Event()
     world = World(provisioner=provisioner)
-    world.channel.permission_answers = [INSTALL_OPTION]
+    world.channel.permission_answers = [AcpSearxngStep.INSTALL_OPTION]
     prompt = asyncio.create_task(world.prompt())
     for _ in range(1000):
         if provisioner.prepares:
@@ -911,7 +913,7 @@ async def test_an_occupied_port_is_said_once_and_installs_nothing() -> None:
 async def test_a_searxng_stopped_for_good_is_never_offered_again() -> None:
     world = World()
     world.provisioner.disable()
-    world.channel.permission_answers = [INSTALL_OPTION]
+    world.channel.permission_answers = [AcpSearxngStep.INSTALL_OPTION]
     await world.prompt()
     assert world.channel.permission_requests == [] and not world.installed
     assert not world.step.pending
@@ -980,21 +982,26 @@ def _outdated(**changes: object) -> Provisioner:
 
 async def test_an_earlier_pin_is_offered_as_an_update_and_restarts_the_running_unit() -> None:
     world = World(provisioner=_outdated(), loader=Loader(running=True))
-    world.channel.permission_answers = [UPDATE_OPTION]
+    world.channel.permission_answers = [AcpSearxngStep.UPDATE_OPTION]
 
     await world.prompt()
 
     (asked,) = world.channel.permission_requests
     title = asked["tool_call"]["title"]
     assert title.startswith("Update vibey's SearXNG") and "abababababab -> fc1d81d7e9d0" in title
-    assert [o["optionId"] for o in asked["options"]] == [UPDATE_OPTION, NOT_NOW_OPTION]
+    assert [o["optionId"] for o in asked["options"]] == [
+        AcpSearxngStep.UPDATE_OPTION,
+        AcpSearxngStep.NOT_NOW_OPTION,
+    ]
     assert [o["name"] for o in asked["options"]] == ["Update", "Not now"]
     assert world.provisioner.prepares == 1
     assert world.loader.calls == [("restart", LABEL)]
     assert world.final()["status"] == "completed"
 
 
-@pytest.mark.parametrize("answer", [None, NOT_NOW_OPTION, INSTALL_OPTION])
+@pytest.mark.parametrize(
+    "answer", [None, AcpSearxngStep.NOT_NOW_OPTION, AcpSearxngStep.INSTALL_OPTION]
+)
 async def test_anything_but_update_leaves_the_old_container_running(answer: str | None) -> None:
     world = World(provisioner=_outdated(), loader=Loader(running=True))
     world.channel.permission_answers = [answer] if answer else []
@@ -1015,7 +1022,7 @@ async def test_an_earlier_pin_is_never_offered_in_observe_or_when_stopped() -> N
 
 async def test_a_running_unit_that_will_not_restart_fails_the_update() -> None:
     world = World(provisioner=_outdated(), loader=Loader(running=True))
-    world.channel.permission_answers = [UPDATE_OPTION]
+    world.channel.permission_answers = [AcpSearxngStep.UPDATE_OPTION]
 
     def refuse(label: str) -> UnitOutcome:
         return UnitOutcome(label, UNIT, "failed", "kickstart exited 3")

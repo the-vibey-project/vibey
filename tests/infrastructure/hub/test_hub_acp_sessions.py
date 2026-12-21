@@ -15,17 +15,23 @@ import httpx
 import pytest
 from fastapi import FastAPI
 
-from vibey.application.engine.acp.acp_session_service import AcpSessionService
-from vibey.application.engine.acp.dto import SessionEvent, SessionRecord, SessionSummary
-from vibey.application.engine.dto import HubPrincipal
-from vibey.domain.engine.acp.session_log import AcpSessionLimitReached, SessionEventConflict
-from vibey.domain.engine.hub_binding import HUB_BINDING
-from vibey.domain.engine.hub_scope import AGENT_DEFAULT_SCOPES, HUB_SCOPES, HubScope
-from vibey.infrastructure.engine.hub.app import HubAppFactory
-from vibey.infrastructure.engine.hub.authenticator import (
+from vibey.application.engine.contracts.hub_principal import HubPrincipal
+from vibey.application.engine.contracts.session_event import SessionEvent
+from vibey.application.engine.contracts.session_record import SessionRecord
+from vibey.application.engine.contracts.session_summary import SessionSummary
+from vibey.application.engine.services.acp_session_service import AcpSessionService
+from vibey.domain.engine.models.acp_session_limit_reached import AcpSessionLimitReached
+from vibey.domain.engine.models.hub_scope import HubScope
+from vibey.domain.engine.models.session_event_conflict import SessionEventConflict
+from vibey.domain.engine.services.hub_binding import HubBinding
+from vibey.domain.engine.services.hub_scope_support import HubScopeSupport
+from vibey.infrastructure.engine.contracts.hub_request import HubRequest
+from vibey.infrastructure.engine.controllers.agent_token_authenticator import (
     AgentTokenAuthenticator,
-    FirstOf,
-    HubRequest,
+)
+from vibey.infrastructure.engine.controllers.first_of import FirstOf
+from vibey.infrastructure.engine.controllers.hub_app_factory import HubAppFactory
+from vibey.infrastructure.engine.controllers.local_token_authenticator import (
     LocalTokenAuthenticator,
 )
 
@@ -155,13 +161,15 @@ def _app(
         or FirstOf(
             [
                 LocalTokenAuthenticator(TOKEN),
-                AgentTokenAuthenticator(AGENT_TOKEN, AGENT_DEFAULT_SCOPES),
+                AgentTokenAuthenticator(AGENT_TOKEN, HubScopeSupport.AGENT_DEFAULT_SCOPES),
             ]
         ),
-        allowed_hosts=HUB_BINDING.allowed_hosts(8765, frozenset()),
+        allowed_hosts=HubBinding.hub_binding().allowed_hosts(8765, frozenset()),
         ready=ready,
         live=Quiet(),  # type: ignore[arg-type]
-        acp_sessions=AcpSessionService(repository, HUB_SCOPES, **caps) if sessions else None,
+        acp_sessions=AcpSessionService(repository, HubScopeSupport.hub_scopes(), **caps)
+        if sessions
+        else None,
     )
     return app, repository
 

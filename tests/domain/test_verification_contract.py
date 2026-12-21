@@ -1,9 +1,7 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
-from vibey.domain.engine.deployment import (
-    VerificationContract,
-    VerificationDimension,
-    evaluate_verification_contract,
-)
+from vibey.domain.engine.models.verification_contract import VerificationContract
+from vibey.domain.engine.models.verification_dimension import VerificationDimension
+from vibey.domain.engine.services.deployment import Deployment
 
 
 def test_verification_contract_all_dimensions_passed() -> None:
@@ -13,7 +11,7 @@ def test_verification_contract_all_dimensions_passed() -> None:
         bake_window_seconds=30,
     )
 
-    result = evaluate_verification_contract(
+    result = Deployment.evaluate_verification_contract(
         contract,
         convergence_succeeded=True,
         health_status_code=200,
@@ -33,7 +31,7 @@ def test_verification_contract_all_dimensions_passed() -> None:
 
 def test_verification_contract_convergence_failure() -> None:
     contract = VerificationContract("/health", ("curl /health",), 30)
-    result = evaluate_verification_contract(
+    result = Deployment.evaluate_verification_contract(
         contract,
         convergence_succeeded=False,
         health_status_code=200,
@@ -47,7 +45,7 @@ def test_verification_contract_convergence_failure() -> None:
 
 def test_verification_contract_health_failure() -> None:
     contract = VerificationContract("/health", ("curl /health",), 30)
-    result = evaluate_verification_contract(
+    result = Deployment.evaluate_verification_contract(
         contract,
         convergence_succeeded=True,
         health_status_code=503,
@@ -61,7 +59,7 @@ def test_verification_contract_health_failure() -> None:
 
 def test_verification_contract_smoke_failure() -> None:
     contract = VerificationContract("/health", ("curl /health",), 30)
-    result = evaluate_verification_contract(
+    result = Deployment.evaluate_verification_contract(
         contract,
         convergence_succeeded=True,
         health_status_code=200,
@@ -75,7 +73,7 @@ def test_verification_contract_smoke_failure() -> None:
 
 def test_verification_contract_bake_window_failure() -> None:
     contract = VerificationContract("/health", ("curl /health",), 30)
-    result = evaluate_verification_contract(
+    result = Deployment.evaluate_verification_contract(
         contract,
         convergence_succeeded=True,
         health_status_code=200,

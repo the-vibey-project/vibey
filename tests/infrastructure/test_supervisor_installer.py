@@ -17,13 +17,14 @@ from pathlib import Path
 
 import pytest
 
-from vibey.domain.engine.supervisor import SupervisorPlanner, SupervisorSettings
-from vibey.infrastructure.engine.driver.timer_units import TimerUnitRenderer
-from vibey.infrastructure.engine.interfaces.supervisor_installer_interface import (
+from vibey.domain.engine.models.supervisor_settings import SupervisorSettings
+from vibey.domain.engine.services.supervisor_planner import SupervisorPlanner
+from vibey.infrastructure.engine.services.interfaces.supervisor_installer_interface import (
     SupervisorInstallerInterface,
 )
-from vibey.infrastructure.engine.supervisor import SupervisorHost
-from vibey.infrastructure.engine.supervisor_installer import ENV_TEMPLATE, SupervisorInstaller
+from vibey.infrastructure.engine.services.supervisor_host import SupervisorHost
+from vibey.infrastructure.engine.services.supervisor_installer import SupervisorInstaller
+from vibey.infrastructure.engine.services.timer_unit_renderer import TimerUnitRenderer
 
 
 def _no_manager(argv: Sequence[str]) -> tuple[int, str]:
@@ -265,16 +266,18 @@ def test_the_env_file_is_created_private_and_never_through_a_link(tmp_path: Path
     installer = _installer(tmp_path)
     env_file = tmp_path / "cfg" / "supervisor.env"
 
-    assert installer.env_file(env_file, ENV_TEMPLATE) is True
-    assert env_file.read_text() == ENV_TEMPLATE
+    assert installer.env_file(env_file, SupervisorInstaller.ENV_TEMPLATE) is True
+    assert env_file.read_text() == SupervisorInstaller.ENV_TEMPLATE
     assert stat.S_IMODE(env_file.stat().st_mode) == 0o600
     assert installer.env_file(env_file, "other") is False
-    assert env_file.read_text() == ENV_TEMPLATE
+    assert env_file.read_text() == SupervisorInstaller.ENV_TEMPLATE
 
     target = tmp_path / "planted.env"
     link = tmp_path / "cfg" / "linked.env"
     link.symlink_to(target)
-    assert installer.env_file(link, ENV_TEMPLATE) is False  # an existing name, even dangling
+    assert (
+        installer.env_file(link, SupervisorInstaller.ENV_TEMPLATE) is False
+    )  # an existing name, even dangling
     assert not target.exists()
 
 
@@ -297,7 +300,7 @@ def test_an_env_file_that_appears_while_it_is_created_is_kept(
     env_file.write_text("the operator's own")
     monkeypatch.setattr(os.path, "lexists", lambda path: False)  # it lands after the check
 
-    assert _installer(tmp_path).env_file(env_file, ENV_TEMPLATE) is False
+    assert _installer(tmp_path).env_file(env_file, SupervisorInstaller.ENV_TEMPLATE) is False
     assert env_file.read_text() == "the operator's own"
 
 

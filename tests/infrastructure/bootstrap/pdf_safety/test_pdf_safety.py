@@ -1,11 +1,11 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
-"""Tests for ``vibey.infrastructure.bootstrap.pdf_safety``."""
+"""Tests for ``vibey.infrastructure.bootstrap.services.pdf_safety``."""
 
 from __future__ import annotations
 
 import pytest
 
-from vibey.infrastructure.bootstrap.counters import _reset_counters, counter_snapshot
+from vibey.infrastructure.bootstrap.services.counters import Counters
 
 # pypdf names internal dictionary nodes via these helpers; we avoid full PDF
 # construction by using simple dict-like objects that quack like pypdf objects.
@@ -13,7 +13,7 @@ from vibey.infrastructure.bootstrap.counters import _reset_counters, counter_sna
 
 @pytest.fixture(autouse=True)
 def _reset() -> None:
-    _reset_counters()
+    Counters._reset_counters()
 
 
 class _FakeAnnot:
@@ -42,53 +42,53 @@ class _FakeReader:
 
 
 def test_strips_catalog_open_action() -> None:
-    from vibey.infrastructure.bootstrap.pdf_safety import sanitize_pdf_for_passthrough
+    from vibey.infrastructure.bootstrap.services.pdf_safety import PdfSafety
 
     catalog = {"/OpenAction": "[malicious]", "/Type": "/Catalog"}
     reader = _FakeReader(catalog, pages=[])
-    sanitize_pdf_for_passthrough(reader)
+    PdfSafety.sanitize_pdf_for_passthrough(reader)
     assert "/OpenAction" not in catalog
     assert "/Type" in catalog  # benign keys preserved
-    assert counter_snapshot().get("pdf.sanitized.actions_stripped", 0) == 1
+    assert Counters.counter_snapshot().get("pdf.sanitized.actions_stripped", 0) == 1
 
 
 def test_strips_javascript_and_names_tree() -> None:
-    from vibey.infrastructure.bootstrap.pdf_safety import sanitize_pdf_for_passthrough
+    from vibey.infrastructure.bootstrap.services.pdf_safety import PdfSafety
 
     catalog = {"/JavaScript": "...", "/Names": {"/EmbeddedFiles": "..."}}
     reader = _FakeReader(catalog, pages=[])
-    sanitize_pdf_for_passthrough(reader)
+    PdfSafety.sanitize_pdf_for_passthrough(reader)
     assert "/JavaScript" not in catalog
     assert "/Names" not in catalog
 
 
 def test_strips_per_page_aa() -> None:
-    from vibey.infrastructure.bootstrap.pdf_safety import sanitize_pdf_for_passthrough
+    from vibey.infrastructure.bootstrap.services.pdf_safety import PdfSafety
 
     page = _FakePage()
     page["/AA"] = "..."
     page["/Contents"] = "safe"
     reader = _FakeReader({}, pages=[page])
-    sanitize_pdf_for_passthrough(reader)
+    PdfSafety.sanitize_pdf_for_passthrough(reader)
     assert "/AA" not in page
     assert "/Contents" in page
 
 
 def test_strips_per_annotation() -> None:
-    from vibey.infrastructure.bootstrap.pdf_safety import sanitize_pdf_for_passthrough
+    from vibey.infrastructure.bootstrap.services.pdf_safety import PdfSafety
 
     annot_data = {"/A": "...", "/AA": "...", "/Subtype": "/Link"}
     page = _FakePage()
     page["/Annots"] = [_FakeAnnot(annot_data)]
     reader = _FakeReader({}, pages=[page])
-    sanitize_pdf_for_passthrough(reader)
+    PdfSafety.sanitize_pdf_for_passthrough(reader)
     assert "/A" not in annot_data
     assert "/AA" not in annot_data
     assert "/Subtype" in annot_data
 
 
 def test_passes_through_on_exception() -> None:
-    from vibey.infrastructure.bootstrap.pdf_safety import sanitize_pdf_for_passthrough
+    from vibey.infrastructure.bootstrap.services.pdf_safety import PdfSafety
 
     class BadReader:
         @property
@@ -100,18 +100,18 @@ def test_passes_through_on_exception() -> None:
             raise RuntimeError("malformed")
 
     reader = BadReader()
-    result = sanitize_pdf_for_passthrough(reader)
+    result = PdfSafety.sanitize_pdf_for_passthrough(reader)
     # Must return the original reader unchanged
     assert result is reader
     # Counter must NOT have been bumped
-    assert counter_snapshot().get("pdf.sanitized.actions_stripped") is None
+    assert Counters.counter_snapshot().get("pdf.sanitized.actions_stripped") is None
 
 
 def test_counter_not_bumped_when_no_op() -> None:
     """A clean PDF (no actions to strip) MUST NOT bump the counter."""
-    from vibey.infrastructure.bootstrap.pdf_safety import sanitize_pdf_for_passthrough
+    from vibey.infrastructure.bootstrap.services.pdf_safety import PdfSafety
 
     catalog = {"/Type": "/Catalog"}
     reader = _FakeReader(catalog, pages=[_FakePage()])
-    sanitize_pdf_for_passthrough(reader)
-    assert counter_snapshot().get("pdf.sanitized.actions_stripped") is None
+    PdfSafety.sanitize_pdf_for_passthrough(reader)
+    assert Counters.counter_snapshot().get("pdf.sanitized.actions_stripped") is None

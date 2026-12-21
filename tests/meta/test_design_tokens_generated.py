@@ -164,11 +164,11 @@ def test_the_paper_palette_is_the_one_the_paper_always_drew_with() -> None:
     ]
     import importlib.util  # noqa: PLC0415
 
-    spec = importlib.util.find_spec("vibey.infrastructure.gh.paper")
+    spec = importlib.util.find_spec("vibey.infrastructure.gh.services.paper")
     assert spec is not None, "vibey_gh must be importable (it is a workspace member)"
-    from vibey.infrastructure.gh import paper  # noqa: PLC0415
+    from vibey.infrastructure.gh.services.paper import Paper  # noqa: PLC0415
 
-    lines = [line for line in paper.PREAMBLE if line.startswith(r"\definecolor")]
+    lines = [line for line in Paper.PREAMBLE if line.startswith(r"\definecolor")]
     assert lines == [
         rf"\definecolor{{vibey{n}}}{{HTML}}{{{h}}}" for n, h in zip(names, expected, strict=True)
     ]

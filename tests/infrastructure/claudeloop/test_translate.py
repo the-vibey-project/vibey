@@ -3,30 +3,26 @@ from __future__ import annotations
 
 from datetime import UTC
 
-from vibey.domain.claudeloop.capacity import WindowExhausted
-from vibey.domain.claudeloop.waiting import next_probe_instant
-from vibey.infrastructure.claudeloop.agent.translate import (
-    COMPLETION_OUTPUT_SCHEMA,
-    TurnAccumulator,
-    _to_datetime,
-)
-from vibey.infrastructure.claudeloop.clock import SystemClock
-from vibey.infrastructure.claudeloop.redact import REDACTED_VALUE, redact
+from vibey.domain.claudeloop.models.window_exhausted import WindowExhausted
+from vibey.domain.claudeloop.services.waiting import Waiting
+from vibey.infrastructure.claudeloop.services.redact import Redact
+from vibey.infrastructure.claudeloop.services.system_clock import SystemClock
+from vibey.infrastructure.claudeloop.services.turn_accumulator import TurnAccumulator
 
 
 def test_to_datetime_none_stays_none() -> None:
-    assert _to_datetime(None) is None
+    assert TurnAccumulator._to_datetime(None) is None
 
 
 def test_to_datetime_seconds_form_10_digits_is_utc_aware() -> None:
-    result = _to_datetime(1786328953)
+    result = TurnAccumulator._to_datetime(1786328953)
     assert result is not None
     assert 2020 <= result.year <= 2030
     assert result.tzinfo == UTC
 
 
 def test_to_datetime_milliseconds_form_13_digits() -> None:
-    result = _to_datetime(1786328953799)
+    result = TurnAccumulator._to_datetime(1786328953799)
     assert result is not None
     assert 2020 <= result.year <= 2030
     assert result.tzinfo == UTC
@@ -35,10 +31,10 @@ def test_to_datetime_milliseconds_form_13_digits() -> None:
 def test_to_datetime_resets_at_comparable_to_system_clock() -> None:
     """Regression: naive local fromtimestamp vs aware SystemClock.now() crashed
     next_probe_instant with TypeError on every live rate-limit wait."""
-    resets_at = _to_datetime(1786328953)
+    resets_at = TurnAccumulator._to_datetime(1786328953)
     assert resets_at is not None
     now = SystemClock().now()
-    at = next_probe_instant(
+    at = Waiting.next_probe_instant(
         WindowExhausted(rate_limit_type="five_hour", resets_at=resets_at),
         now=now,
         started_waiting_at=now,
@@ -90,17 +86,17 @@ def test_redact_nested_secrets() -> None:
         "nested": {"authorization": "Bearer abc", "ok": "fine"},
         "text": "token sk-ant-abcdefghijklmnopqrstuvwxyz012345",
     }
-    scrubbed = redact(payload)
-    assert scrubbed["api_key"] == REDACTED_VALUE
-    assert scrubbed["nested"]["authorization"] == REDACTED_VALUE
+    scrubbed = Redact.redact(payload)
+    assert scrubbed["api_key"] == Redact.REDACTED_VALUE
+    assert scrubbed["nested"]["authorization"] == Redact.REDACTED_VALUE
     assert scrubbed["nested"]["ok"] == "fine"
-    assert REDACTED_VALUE in scrubbed["text"]
+    assert Redact.REDACTED_VALUE in scrubbed["text"]
 
 
 def test_completion_schema_describes_blocked_on_as_terminal_external_only() -> None:
     """Models misuse blocked_on for waitable self-started work; schema text must
     steer them toward remaining_work instead (stops the run as Blocked)."""
-    props = COMPLETION_OUTPUT_SCHEMA["properties"]
+    props = TurnAccumulator.COMPLETION_OUTPUT_SCHEMA["properties"]
     assert isinstance(props, dict)
     blocked = props["blocked_on"]
     assert isinstance(blocked, dict)

@@ -7,17 +7,19 @@ from pathlib import Path
 
 import pytest
 
-from vibey.infrastructure.codexloop.api.json_io import load_json_payload
+from vibey.infrastructure.codexloop.controllers.json_io_support import JsonIoSupport
 
 
 def test_inline_json() -> None:
-    assert load_json_payload(inline='{"model":"gpt-4o"}', json_file=None) == {"model": "gpt-4o"}
+    assert JsonIoSupport.load_json_payload(inline='{"model":"gpt-4o"}', json_file=None) == {
+        "model": "gpt-4o"
+    }
 
 
 def test_json_file(tmp_path: Path) -> None:
     path = tmp_path / "body.json"
     path.write_text('{"n": 1}', encoding="utf-8")
-    assert load_json_payload(inline=None, json_file=path) == {"n": 1}
+    assert JsonIoSupport.load_json_payload(inline=None, json_file=path) == {"n": 1}
 
 
 def test_at_path_indirection(tmp_path: Path) -> None:
@@ -25,14 +27,14 @@ def test_at_path_indirection(tmp_path: Path) -> None:
     real.write_text('{"ok": true}', encoding="utf-8")
     pointer = tmp_path / "pointer.json"
     pointer.write_text(f"@{real}", encoding="utf-8")
-    assert load_json_payload(inline=None, json_file=pointer) == {"ok": True}
+    assert JsonIoSupport.load_json_payload(inline=None, json_file=pointer) == {"ok": True}
 
 
 def test_rejects_both() -> None:
     with pytest.raises(ValueError, match="only one"):
-        load_json_payload(inline="{}", json_file=Path("x.json"))
+        JsonIoSupport.load_json_payload(inline="{}", json_file=Path("x.json"))
 
 
 def test_rejects_non_object() -> None:
     with pytest.raises(TypeError, match="object"):
-        load_json_payload(inline="[]", json_file=None)
+        JsonIoSupport.load_json_payload(inline="[]", json_file=None)

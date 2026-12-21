@@ -10,21 +10,23 @@ from __future__ import annotations
 import json
 from collections.abc import Sequence
 from pathlib import Path
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
 from typer.testing import CliRunner
 
-from vibey.application.engine.dto import PreflightResult
-from vibey.cli.engine.doctor_output import DoctorLineParser
-from vibey.cli.engine.interfaces.llm_tooling_interface import LlmToolingSectionInterface
-from vibey.cli.engine.llm_tooling import LLM_TOOLING_SECTION, LlmToolingSection
-from vibey.cli.engine.main import app
-from vibey.domain.engine.llm_tooling import ToolingFinding
-from vibey.infrastructure.engine.mcp.llm_tooling_probe import LlmToolingProbe
+from vibey.application.engine.contracts.preflight_result import PreflightResult
+from vibey.cli.engine.controllers.main import Main
+from vibey.cli.engine.services.doctor_line_parser import DoctorLineParser
+from vibey.cli.engine.services.interfaces.llm_tooling_section_interface import (
+    LlmToolingSectionInterface,
+)
+from vibey.cli.engine.services.llm_tooling_section import LlmToolingSection
+from vibey.domain.engine.models.tooling_finding import ToolingFinding
+from vibey.infrastructure.engine.services.llm_tooling_probe import LlmToolingProbe
 
 runner = CliRunner(env={"_TYPER_FORCE_DISABLE_TERMINAL": "1"})
-PREFLIGHT = "vibey.infrastructure.engine.engines.loop_process_adapter.LoopProcessAdapter.preflight"
+PREFLIGHT = "vibey.infrastructure.engine.services.loop_process_adapter.LoopProcessAdapter.preflight"
 
 
 class _Probe:
@@ -48,7 +50,7 @@ FOUND = (
 
 
 def test_the_section_honours_its_interface() -> None:
-    assert isinstance(LLM_TOOLING_SECTION, LlmToolingSectionInterface)
+    assert isinstance(LlmToolingSection.llm_tooling_section(), LlmToolingSectionInterface)
 
 
 def test_each_surface_is_one_line_in_doctors_grammar() -> None:
@@ -112,9 +114,12 @@ def _doctor(args: list[str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     )
     with (
         patch(PREFLIGHT, new=AsyncMock(return_value=PreflightResult(True, "1", True))),
-        patch("vibey.cli.engine.main.LLM_TOOLING_SECTION", section),
+        patch(
+            "vibey.cli.engine.services.llm_tooling_section.LlmToolingSection.llm_tooling_section",
+            Mock(return_value=section),
+        ),
     ):
-        return runner.invoke(app, ["doctor", "--engine", "claudeloop", *args])
+        return runner.invoke(Main.app, ["doctor", "--engine", "claudeloop", *args])
 
 
 def test_doctor_prints_the_llm_tooling_section_last_without_failing(

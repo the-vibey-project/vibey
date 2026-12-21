@@ -15,40 +15,38 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from vibey.domain.engine.config import (
-    DEFAULT_LOCAL_ENGINE_SLOTS,
-    DEFAULT_PAID_ENGINE_SLOTS,
-    EngineDispatchConfig,
-)
-from vibey.domain.engine.engine import EngineId, EngineTier
-from vibey.domain.engine.engine_dispatch import (
-    DISPATCH_MEASUREMENT_JUDGE,
-    ENGINE_DISPATCHER,
-    MEASUREMENT_ALGORITHM,
-    UTC_DAY,
-    DispatchedSelection,
-    DispatchLoad,
-    DispatchMeasurement,
-    DispatchMeasurementJudge,
-    DispatchMode,
-    DispatchPlan,
-    EngineDispatcher,
-    EngineDispatchPolicy,
-    LocalSession,
-    ModeSource,
-    OverflowGrounds,
-    SlotHeld,
-    SlotHold,
-    SlotOccupancy,
-    UtcDay,
-)
-from vibey.domain.engine.interfaces.engine_dispatch_interface import (
+from vibey.domain.engine.models.candidate import Candidate
+from vibey.domain.engine.models.dispatch_load import DispatchLoad
+from vibey.domain.engine.models.dispatch_mode import DispatchMode
+from vibey.domain.engine.models.dispatch_plan import DispatchPlan
+from vibey.domain.engine.models.dispatched_selection import DispatchedSelection
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.engine_tier import EngineTier
+from vibey.domain.engine.models.local_session import LocalSession
+from vibey.domain.engine.models.mode_source import ModeSource
+from vibey.domain.engine.models.slot_held import SlotHeld
+from vibey.domain.engine.models.slot_hold import SlotHold
+from vibey.domain.engine.models.slot_occupancy import SlotOccupancy
+from vibey.domain.engine.services.config import Config
+from vibey.domain.engine.services.dispatch_measurement import DispatchMeasurement
+from vibey.domain.engine.services.dispatch_measurement_judge import DispatchMeasurementJudge
+from vibey.domain.engine.services.engine_dispatch import EngineDispatch
+from vibey.domain.engine.services.engine_dispatch_config import EngineDispatchConfig
+from vibey.domain.engine.services.engine_dispatch_policy import EngineDispatchPolicy
+from vibey.domain.engine.services.engine_dispatcher import EngineDispatcher
+from vibey.domain.engine.services.interfaces.dispatch_measurement_judge_interface import (
     DispatchMeasurementJudgeInterface,
-    EngineDispatcherInterface,
-    EngineDispatchPolicyInterface,
-    UtcDayInterface,
 )
-from vibey.domain.engine.rotation import Candidate, preferred_tier, select
+from vibey.domain.engine.services.interfaces.engine_dispatch_policy_interface import (
+    EngineDispatchPolicyInterface,
+)
+from vibey.domain.engine.services.interfaces.engine_dispatcher_interface import (
+    EngineDispatcherInterface,
+)
+from vibey.domain.engine.services.interfaces.utc_day_interface import UtcDayInterface
+from vibey.domain.engine.services.overflow_grounds import OverflowGrounds
+from vibey.domain.engine.services.rotation import Rotation
+from vibey.domain.engine.services.utc_day import UtcDay
 
 LOCAL = EngineId.GPTOSSLOOP
 LOCAL_TOO = EngineId.QWENLOOP
@@ -100,13 +98,15 @@ PAID_TOO_C = _candidate(PAID_TOO, EngineTier.PAID, order=3)
 
 
 def test_the_shared_instances_satisfy_their_interfaces() -> None:
-    assert isinstance(ENGINE_DISPATCHER, EngineDispatcherInterface)
-    assert isinstance(DISPATCH_MEASUREMENT_JUDGE, DispatchMeasurementJudgeInterface)
-    assert isinstance(UTC_DAY, UtcDayInterface)
+    assert isinstance(EngineDispatch.engine_dispatcher(), EngineDispatcherInterface)
+    assert isinstance(
+        EngineDispatch.dispatch_measurement_judge(), DispatchMeasurementJudgeInterface
+    )
+    assert isinstance(EngineDispatch.utc_day(), UtcDayInterface)
     assert isinstance(_policy(), EngineDispatchPolicyInterface)
-    assert isinstance(ENGINE_DISPATCHER, EngineDispatcher)
-    assert isinstance(DISPATCH_MEASUREMENT_JUDGE, DispatchMeasurementJudge)
-    assert isinstance(UTC_DAY, UtcDay)
+    assert isinstance(EngineDispatch.engine_dispatcher(), EngineDispatcher)
+    assert isinstance(EngineDispatch.dispatch_measurement_judge(), DispatchMeasurementJudge)
+    assert isinstance(EngineDispatch.utc_day(), UtcDay)
 
 
 # --- the policy ----------------------------------------------------------------------
@@ -120,8 +120,8 @@ def test_a_resolved_policy_is_never_auto() -> None:
 def test_slots_default_by_tier_and_a_declaration_wins() -> None:
     policy = _policy(slots={LOCAL: 3})
     assert policy.slots_for(LOCAL, EngineTier.LOCAL) == 3
-    assert policy.slots_for(LOCAL_TOO, EngineTier.LOCAL) == DEFAULT_LOCAL_ENGINE_SLOTS == 1
-    assert policy.slots_for(PAID, EngineTier.PAID) == DEFAULT_PAID_ENGINE_SLOTS
+    assert policy.slots_for(LOCAL_TOO, EngineTier.LOCAL) == Config.DEFAULT_LOCAL_ENGINE_SLOTS == 1
+    assert policy.slots_for(PAID, EngineTier.PAID) == Config.DEFAULT_PAID_ENGINE_SLOTS
 
 
 def test_from_config_carries_every_key_and_drops_unknown_engines() -> None:
@@ -152,12 +152,14 @@ def test_from_config_carries_every_key_and_drops_unknown_engines() -> None:
 def test_singleton_is_todays_tier_first_plan() -> None:
     candidates = [PAID_C, LOCAL_C]
     load = DispatchLoad(in_flight={LOCAL: 5}, waited_seconds=10_000)
-    plan = ENGINE_DISPATCHER.plan(candidates, _policy(DispatchMode.SINGLETON), load)
-    assert plan == DispatchPlan(preferred_tier(candidates))
+    plan = EngineDispatch.engine_dispatcher().plan(
+        candidates, _policy(DispatchMode.SINGLETON), load
+    )
+    assert plan == DispatchPlan(Rotation.preferred_tier(candidates))
 
 
 def test_hybrid_offers_only_the_local_engines_with_a_free_slot() -> None:
-    plan = ENGINE_DISPATCHER.plan(
+    plan = EngineDispatch.engine_dispatcher().plan(
         [LOCAL_C, LOCAL_TOO_C, PAID_C], _policy(), DispatchLoad(in_flight={LOCAL: 1})
     )
     assert plan == DispatchPlan((LOCAL_TOO_C,))
@@ -165,12 +167,12 @@ def test_hybrid_offers_only_the_local_engines_with_a_free_slot() -> None:
 
 def test_hybrid_with_no_local_engine_that_can_win_is_todays_fallback() -> None:
     decayed = _candidate(LOCAL, EngineTier.LOCAL, order=0, health=0.0)
-    plan = ENGINE_DISPATCHER.plan([decayed, PAID_C], _policy(), DispatchLoad())
+    plan = EngineDispatch.engine_dispatcher().plan([decayed, PAID_C], _policy(), DispatchLoad())
     assert plan == DispatchPlan((PAID_C,))
 
 
 def test_a_saturated_local_tier_holds_a_job_that_has_not_waited_long_enough() -> None:
-    plan = ENGINE_DISPATCHER.plan(
+    plan = EngineDispatch.engine_dispatcher().plan(
         [LOCAL_C, PAID_C],
         _policy(threshold=600, poll=30),
         DispatchLoad(in_flight={LOCAL: 1}, waited_seconds=100, paid_overflow_today=3),
@@ -191,13 +193,13 @@ def test_a_saturated_local_tier_holds_a_job_that_has_not_waited_long_enough() ->
 
 
 def test_a_hold_never_outlasts_the_threshold_nor_rounds_to_zero() -> None:
-    near = ENGINE_DISPATCHER.plan(
+    near = EngineDispatch.engine_dispatcher().plan(
         [LOCAL_C, PAID_C],
         _policy(threshold=600, poll=30),
         DispatchLoad(in_flight={LOCAL: 1}, waited_seconds=590.5),
     )
     assert isinstance(near, SlotHold) and near.retry_after_seconds == 10
-    edge = ENGINE_DISPATCHER.plan(
+    edge = EngineDispatch.engine_dispatcher().plan(
         [LOCAL_C, PAID_C],
         _policy(threshold=600, poll=30),
         DispatchLoad(in_flight={LOCAL: 1}, waited_seconds=599.9999),
@@ -206,7 +208,7 @@ def test_a_hold_never_outlasts_the_threshold_nor_rounds_to_zero() -> None:
 
 
 def test_a_job_that_waited_overflows_to_the_paid_engines_with_a_free_slot() -> None:
-    plan = ENGINE_DISPATCHER.plan(
+    plan = EngineDispatch.engine_dispatcher().plan(
         [LOCAL_C, PAID_C, PAID_TOO_C],
         _policy(),
         DispatchLoad(in_flight={LOCAL: 1, PAID: 2}, waited_seconds=600, paid_overflow_today=9),
@@ -228,23 +230,23 @@ def test_a_job_that_waited_overflows_to_the_paid_engines_with_a_free_slot() -> N
 
 def test_at_the_cap_the_job_waits_for_local_as_it_always_has() -> None:
     candidates = [LOCAL_C, PAID_C]
-    plan = ENGINE_DISPATCHER.plan(
+    plan = EngineDispatch.engine_dispatcher().plan(
         candidates,
         _policy(cap=2),
         DispatchLoad(in_flight={LOCAL: 1}, waited_seconds=10_000, paid_overflow_today=2),
     )
-    assert plan == DispatchPlan(preferred_tier(candidates))
+    assert plan == DispatchPlan(Rotation.preferred_tier(candidates))
 
 
 def test_a_zero_cap_means_no_overflow_at_all() -> None:
-    plan = ENGINE_DISPATCHER.plan(
+    plan = EngineDispatch.engine_dispatcher().plan(
         [LOCAL_C, PAID_C], _policy(cap=0), DispatchLoad(in_flight={LOCAL: 1}, waited_seconds=1e9)
     )
     assert plan == DispatchPlan((LOCAL_C,))
 
 
 def test_with_every_paid_slot_taken_the_job_waits_for_local_and_is_not_held() -> None:
-    plan = ENGINE_DISPATCHER.plan(
+    plan = EngineDispatch.engine_dispatcher().plan(
         [LOCAL_C, PAID_C],
         _policy(slots={PAID: 1}),
         DispatchLoad(in_flight={LOCAL: 1, PAID: 1}),
@@ -253,12 +255,14 @@ def test_with_every_paid_slot_taken_the_job_waits_for_local_and_is_not_held() ->
 
 
 def test_with_no_paid_engine_in_the_pool_a_saturated_job_waits_for_local() -> None:
-    plan = ENGINE_DISPATCHER.plan([LOCAL_C], _policy(), DispatchLoad(in_flight={LOCAL: 1}))
+    plan = EngineDispatch.engine_dispatcher().plan(
+        [LOCAL_C], _policy(), DispatchLoad(in_flight={LOCAL: 1})
+    )
     assert plan == DispatchPlan((LOCAL_C,))
 
 
 def test_a_zero_threshold_overflows_at_once() -> None:
-    plan = ENGINE_DISPATCHER.plan(
+    plan = EngineDispatch.engine_dispatcher().plan(
         [LOCAL_C, PAID_C], _policy(threshold=0), DispatchLoad(in_flight={LOCAL: 1})
     )
     assert isinstance(plan, DispatchPlan) and plan.overflow is not None
@@ -283,7 +287,7 @@ def test_slot_held_carries_its_hold_and_says_why() -> None:
 
 
 def test_a_dispatched_selection_is_plain_data() -> None:
-    selection = select([LOCAL_C])
+    selection = Rotation.select([LOCAL_C])
     chosen = DispatchedSelection(engine_id=LOCAL, selection=selection)
     assert chosen.overflow is None and chosen.selection.engine_id is LOCAL
 
@@ -345,8 +349,8 @@ def test_singleton_is_byte_for_byte_todays_selection(
         slot_poll_seconds=policy.slot_poll_seconds,
         slots=policy.slots,
     )
-    plan = ENGINE_DISPATCHER.plan(candidates, singleton, load)
-    assert plan == DispatchPlan(preferred_tier(candidates))
+    plan = EngineDispatch.engine_dispatcher().plan(candidates, singleton, load)
+    assert plan == DispatchPlan(Rotation.preferred_tier(candidates))
 
 
 @given(_situations())
@@ -363,7 +367,7 @@ def test_paid_is_never_offered_while_a_local_slot_is_free(
         and c.effective_weight > 0
         and load.in_flight.get(c.engine_id, 0) < policy.slots_for(c.engine_id, c.tier)
     ]
-    plan = ENGINE_DISPATCHER.plan(candidates, policy, load)
+    plan = EngineDispatch.engine_dispatcher().plan(candidates, policy, load)
     if free_local:
         assert isinstance(plan, DispatchPlan)
         assert all(c.tier is EngineTier.LOCAL for c in plan.candidates)
@@ -375,7 +379,7 @@ def test_overflow_is_never_granted_at_or_over_the_cap_nor_before_the_wait(
     situation: tuple[list[Candidate], EngineDispatchPolicy, DispatchLoad],
 ) -> None:
     candidates, policy, load = situation
-    plan = ENGINE_DISPATCHER.plan(candidates, policy, load)
+    plan = EngineDispatch.engine_dispatcher().plan(candidates, policy, load)
     if isinstance(plan, DispatchPlan) and plan.overflow is not None:
         assert load.paid_overflow_today < policy.paid_daily_cap
         assert load.waited_seconds >= policy.overflow_after_seconds
@@ -391,7 +395,7 @@ def test_a_hold_is_only_planned_when_overflow_could_follow(
     situation: tuple[list[Candidate], EngineDispatchPolicy, DispatchLoad],
 ) -> None:
     candidates, policy, load = situation
-    plan = ENGINE_DISPATCHER.plan(candidates, policy, load)
+    plan = EngineDispatch.engine_dispatcher().plan(candidates, policy, load)
     if isinstance(plan, SlotHold):
         assert policy.mode is DispatchMode.HYBRID
         assert load.paid_overflow_today < policy.paid_daily_cap
@@ -410,13 +414,13 @@ def test_a_hold_is_only_planned_when_overflow_could_follow(
 
 def test_the_utc_day_starts_at_utc_midnight_whatever_the_zone() -> None:
     late_in_new_york = datetime(2026, 10, 3, 22, 30, tzinfo=timezone(timedelta(hours=-4)))
-    assert UTC_DAY.start(late_in_new_york) == datetime(2026, 10, 4, tzinfo=UTC)
-    assert UTC_DAY.label(late_in_new_york) == "2026-10-04"
+    assert EngineDispatch.utc_day().start(late_in_new_york) == datetime(2026, 10, 4, tzinfo=UTC)
+    assert EngineDispatch.utc_day().label(late_in_new_york) == "2026-10-04"
 
 
 def test_a_naive_instant_has_no_utc_day() -> None:
     with pytest.raises(ValueError, match="aware"):
-        UTC_DAY.start(datetime(2026, 10, 3, 12, 0))  # noqa: DTZ001 -- the point of the test
+        EngineDispatch.utc_day().start(datetime(2026, 10, 3, 12, 0))  # noqa: DTZ001 -- the point of the test
 
 
 # --- the measurement --------------------------------------------------------------------
@@ -441,7 +445,7 @@ def _config(**overrides: object) -> EngineDispatchConfig:
 
 
 def _measure(sessions: list[LocalSession], **overrides: object) -> DispatchMeasurement:
-    return DISPATCH_MEASUREMENT_JUDGE.measure(
+    return EngineDispatch.dispatch_measurement_judge().measure(
         sessions,
         local_slots={LOCAL: 1},
         config=_config(**overrides),
@@ -517,7 +521,7 @@ def test_sessions_of_unmeasured_engines_or_reversed_times_are_not_counted() -> N
 def test_a_measurement_round_trips_through_its_payload() -> None:
     m = _measure([_session(LOCAL, 0, 60), _session(LOCAL, 1, 61), _session(LOCAL, 2, 62)])
     payload = m.payload()
-    assert payload["algorithm"] == MEASUREMENT_ALGORITHM
+    assert payload["algorithm"] == EngineDispatch.MEASUREMENT_ALGORITHM
     assert DispatchMeasurement.from_payload(payload) == m
 
 
@@ -554,7 +558,7 @@ def test_a_payload_without_a_reason_reads_as_an_empty_one() -> None:
 
 
 def test_the_fingerprint_changes_with_the_workload_and_the_implementation() -> None:
-    judge = DISPATCH_MEASUREMENT_JUDGE
+    judge = EngineDispatch.dispatch_measurement_judge()
     base = judge.fingerprint(_config(), {LOCAL: 1}, "vibey-engine 1")
     assert base == judge.fingerprint(_config(), {LOCAL: 1}, "vibey-engine 1")
     assert base != judge.fingerprint(_config(), {LOCAL: 2}, "vibey-engine 1")
@@ -566,7 +570,7 @@ def test_the_fingerprint_changes_with_the_workload_and_the_implementation() -> N
 
 
 def test_only_a_current_measurement_may_decide() -> None:
-    judge = DISPATCH_MEASUREMENT_JUDGE
+    judge = EngineDispatch.dispatch_measurement_judge()
     m = _measure([])
     now = m.measured_at + timedelta(hours=1)
     day = timedelta(hours=24)

@@ -13,12 +13,16 @@ import pytest
 from typer.testing import CliRunner
 
 from tests.db_roles import TestDatabaseRoles
-from vibey.bootstrap.engine.bootstrap import build_app, migrations_dir
-from vibey.cli.engine.main import app
-from vibey.cli.engine.ultra import UltraCommand
-from vibey.domain.engine.ledger import EventKind, LedgerEvent, Provenance
-from vibey.domain.engine.ultra import NO_CAP_PHRASE
-from vibey.infrastructure.engine.db.ultra_control_store import PostgresUltraControlStore
+from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
+from vibey.cli.engine.controllers.main import Main
+from vibey.cli.engine.services.ultra_command import UltraCommand
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.ledger_event import LedgerEvent
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.services.ultra import Ultra
+from vibey.infrastructure.engine.repositories.postgres_ultra_control_store import (
+    PostgresUltraControlStore,
+)
 
 pytestmark = pytest.mark.integration
 
@@ -39,7 +43,7 @@ def _an_empty_schema_the_application_role_runs_on(monkeypatch: pytest.MonkeyPatc
             await conn.execute("CREATE SCHEMA public")
         finally:
             await conn.close()
-        await ROLES.restore(_owner(), migrations_dir())
+        await ROLES.restore(_owner(), BootstrapSupport.migrations_dir())
 
     asyncio.run(fresh())
     monkeypatch.setenv("VIBEY_PG_URL", ROLES.app_dsn(_owner()))
@@ -47,7 +51,7 @@ def _an_empty_schema_the_application_role_runs_on(monkeypatch: pytest.MonkeyPatc
 
 def _project(tmp_path: Path, config: dict[str, object] | None = None) -> UUID:
     async def create() -> UUID:
-        async with build_app() as resources:
+        async with BootstrapSupport.build_app() as resources:
             repo = tmp_path / "repo"
             repo.mkdir(exist_ok=True)
             project = await resources.projects.create("p", repo, max_cycles=3, config=config or {})
@@ -58,7 +62,7 @@ def _project(tmp_path: Path, config: dict[str, object] | None = None) -> UUID:
 
 def _ultra_events(project_id: UUID) -> list[LedgerEvent]:
     async def read() -> list[LedgerEvent]:
-        async with build_app() as resources:
+        async with BootstrapSupport.build_app() as resources:
             return [
                 e
                 for e in await resources.ledger.all_for_project(project_id)
@@ -76,16 +80,16 @@ def _ultra_events(project_id: UUID) -> list[LedgerEvent]:
 def test_start_status_and_stop_are_trusted_events_on_the_ledger(tmp_path: Path) -> None:
     pid = _project(tmp_path, {"max_cycle_dollars": 5.0})
 
-    result = runner.invoke(app, ["ultra", "start", str(pid)])
+    result = runner.invoke(Main.app, ["ultra", "start", str(pid)])
     assert result.exit_code == 0, result.output
     assert "ULTRA: running" in result.output and "$5.00" in result.output
 
-    result = runner.invoke(app, ["ultra", "status", "--json"])
+    result = runner.invoke(Main.app, ["ultra", "status", "--json"])
     assert result.exit_code == 0, result.output
     document = json.loads(result.output)
     assert document["active"] is True and document["rate_per_hour"] is None
 
-    result = runner.invoke(app, ["ultra", "stop", "--by", "vibey-vscode"])
+    result = runner.invoke(Main.app, ["ultra", "stop", "--by", "vibey-vscode"])
     assert result.exit_code == 0, result.output
     assert "Stopped" in result.output and "ULTRA: stopped" in result.output
 
@@ -100,24 +104,24 @@ def test_status_warns_when_a_running_ultra_has_no_cap_and_no_declaration(
     tmp_path: Path,
 ) -> None:
     _project(tmp_path)
-    runner.invoke(app, ["ultra", "start"])
-    result = runner.invoke(app, ["ultra", "status"])
+    runner.invoke(Main.app, ["ultra", "start"])
+    result = runner.invoke(Main.app, ["ultra", "status"])
     assert "the next pass waits for one" in result.output
     assert "unknown" in result.output
 
 
 def test_commands_name_a_missing_project(tmp_path: Path) -> None:
-    result = runner.invoke(app, ["ultra", "status"])
+    result = runner.invoke(Main.app, ["ultra", "status"])
     assert result.exit_code == 1 and "no projects found" in result.output
     _project(tmp_path)
-    result = runner.invoke(app, ["ultra", "stop", str(uuid4())])
+    result = runner.invoke(Main.app, ["ultra", "stop", str(uuid4())])
     assert result.exit_code == 1 and "unknown project" in result.output
 
 
 def test_no_cap_is_refused_off_a_terminal_and_nothing_is_recorded(tmp_path: Path) -> None:
     pid = _project(tmp_path)
     toml = tmp_path / "vibey.toml"
-    result = runner.invoke(app, ["budget", "no-cap", "--toml", str(toml)])
+    result = runner.invoke(Main.app, ["budget", "no-cap", "--toml", str(toml)])
     assert result.exit_code == 2
     assert "only interactively" in result.output
     assert _ultra_events(pid) == [] and not toml.exists()
@@ -140,7 +144,7 @@ def test_the_whole_path_declares_no_cap_and_one_command_withdraws_it(
     toml.write_text("# the operator's\n[features]\ngptossloop = true\n", encoding="utf-8")
     shown: list[str] = []
 
-    asyncio.run(_command(NO_CAP_PHRASE, True, shown).no_cap(None, by=None, toml=toml))
+    asyncio.run(_command(Ultra.NO_CAP_PHRASE, True, shown).no_cap(None, by=None, toml=toml))
 
     out = capsys.readouterr().out
     assert shown[0] == "<clear>"
@@ -152,7 +156,7 @@ def test_the_whole_path_declares_no_cap_and_one_command_withdraws_it(
     [declared] = _ultra_events(pid)
     assert declared.payload["enabled"] is True and declared.payload["device"]
 
-    result = runner.invoke(app, ["budget", "cap", "--toml", str(toml)])
+    result = runner.invoke(Main.app, ["budget", "cap", "--toml", str(toml)])
     assert result.exit_code == 0, result.output
     assert "withdrawn" in result.output
     assert "ultra_no_cap = false" in toml.read_text(encoding="utf-8")
@@ -167,7 +171,7 @@ def test_a_wrong_phrase_or_the_default_keeps_the_cap(
     with pytest.raises(Exception) as wrong:
         asyncio.run(_command("yes", True, []).no_cap(pid, by=None, toml=toml))
     assert getattr(wrong.value, "exit_code", None) == 1
-    asyncio.run(_command(NO_CAP_PHRASE, False, []).no_cap(pid, by=None, toml=toml))
+    asyncio.run(_command(Ultra.NO_CAP_PHRASE, False, []).no_cap(pid, by=None, toml=toml))
     assert "Kept the cap" in capsys.readouterr().out
     assert _ultra_events(pid) == [] and not toml.exists()
 
@@ -175,14 +179,14 @@ def test_a_wrong_phrase_or_the_default_keeps_the_cap(
 def test_cap_without_a_toml_records_the_withdrawal_only(tmp_path: Path) -> None:
     pid = _project(tmp_path)
     toml = tmp_path / "absent.toml"
-    result = runner.invoke(app, ["budget", "cap", str(pid), "--toml", str(toml)])
+    result = runner.invoke(Main.app, ["budget", "cap", str(pid), "--toml", str(toml)])
     assert result.exit_code == 0, result.output
     assert not toml.exists()
     assert _ultra_events(pid)[-1].payload["enabled"] is False
 
 
 def test_the_measured_rate_is_shown_when_there_is_one() -> None:
-    from vibey.application.engine.dto import UltraStatus
+    from vibey.application.engine.contracts.ultra_status import UltraStatus
 
     status = UltraStatus(uuid4(), "p", True, False, 3, 10.0, 2.5, 1.25)
     assert UltraCommand.rate(status) == "$1.25/h"
@@ -191,7 +195,7 @@ def test_the_measured_rate_is_shown_when_there_is_one() -> None:
 def test_the_store_refuses_other_kinds_and_unknown_projects(tmp_path: Path) -> None:
     from datetime import UTC, datetime
 
-    from vibey.domain.engine.errors import UnknownProject
+    from vibey.domain.engine.models.unknown_project import UnknownProject
 
     async def check() -> None:
         pool = await asyncpg.create_pool(ROLES.app_dsn(_owner()))

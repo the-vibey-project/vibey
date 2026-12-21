@@ -9,21 +9,20 @@ import pytest
 
 pytest.importorskip("httpx")
 
-from vibey.infrastructure.bootstrap.http.async_client import (
-    async_request_with_retry,
-    build_async_client,
-)
+from vibey.infrastructure.bootstrap.controllers.async_client import AsyncClient
 
 
 @pytest.mark.asyncio
 async def test_async_request_with_retry() -> None:
     client = MagicMock()
     client.request = AsyncMock(return_value=MagicMock(status_code=200))
-    with patch("vibey.infrastructure.bootstrap.http.async_client.check_ssrf"):
-        resp = await async_request_with_retry("GET", "https://example.com", client=client)
+    with patch("vibey.infrastructure.bootstrap.controllers.common.Common.check_ssrf"):
+        resp = await AsyncClient.async_request_with_retry(
+            "GET", "https://example.com", client=client
+        )
     assert resp.status_code == 200
 
 
 def test_build_async_client() -> None:
-    client = build_async_client()
+    client = AsyncClient.build_async_client()
     assert client is not None

@@ -16,10 +16,12 @@ from pathlib import Path
 
 import pytest
 
-from vibey.application.engine.acp.interfaces.host_connector_interface import HostConnectorInterface
-from vibey.domain.engine.host_clients import HOST_CLIENT_CATALOG
-from vibey.infrastructure.engine.acp.host_connector import HostConnector
-from vibey.infrastructure.engine.mcp.host_installer import HostInstaller
+from vibey.application.engine.services.interfaces.host_connector_interface import (
+    HostConnectorInterface,
+)
+from vibey.domain.engine.services.host_clients import HostClients
+from vibey.infrastructure.engine.services.host_connector import HostConnector
+from vibey.infrastructure.engine.services.host_installer import HostInstaller
 
 VERSION = "9.9.9"
 
@@ -37,7 +39,7 @@ def _connector(tmp_path: Path, *, platform: str = "linux") -> tuple[HostConnecto
     )
     connector = HostConnector(
         installer=installer,
-        catalog=HOST_CLIENT_CATALOG,
+        catalog=HostClients.host_client_catalog(),
         home_dir=lambda: home,
         state_dir=state,
         version=VERSION,
@@ -167,7 +169,7 @@ def test_a_target_outside_the_home_folder_is_never_written(tmp_path: Path) -> No
         installer=HostInstaller(
             home_dir=lambda: elsewhere, project_dir=lambda: tmp_path, platform="linux"
         ),
-        catalog=HOST_CLIENT_CATALOG,
+        catalog=HostClients.host_client_catalog(),
         home_dir=lambda: home,
         state_dir=tmp_path / "state",
         version=VERSION,

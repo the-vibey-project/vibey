@@ -8,10 +8,10 @@ from pathlib import Path
 
 import pytest
 
-from vibey.infrastructure.runners.interfaces.memory_probe_interface import (
+from vibey.infrastructure.runners.services.interfaces.memory_probe_interface import (
     MemoryProbeInterface,
 )
-from vibey.infrastructure.runners.memory_probe import MemoryProbe
+from vibey.infrastructure.runners.services.memory_probe import MemoryProbe
 
 
 def test_arch_linux_reads_memtotal_in_kib() -> None:

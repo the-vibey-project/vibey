@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from vibey.infrastructure.engine.publish.command_runner import ProgramRunner
+from vibey.infrastructure.engine.services.program_runner import ProgramRunner
 
 
 async def test_a_program_runs_and_what_it_printed_comes_back(tmp_path: Path) -> None:

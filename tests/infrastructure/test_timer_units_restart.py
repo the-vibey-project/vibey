@@ -12,8 +12,8 @@ from dataclasses import replace
 
 import pytest
 
-from vibey.domain.engine.supervisor import SupervisedService
-from vibey.infrastructure.engine.driver.timer_units import TimerUnitRenderer
+from vibey.domain.engine.models.supervised_service import SupervisedService
+from vibey.infrastructure.engine.services.timer_unit_renderer import TimerUnitRenderer
 
 WORKER = SupervisedService(
     name="worker",

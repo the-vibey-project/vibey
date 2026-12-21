@@ -9,21 +9,29 @@ from pathlib import Path
 
 import pytest
 
-from vibey.application.engine.interfaces import RemoteWorkflowForge
-from vibey.domain.engine.remote_command import RemoteCommand, RemoteReport, WorkflowRun
-from vibey.infrastructure.engine.engines.claudeloop_process import CommandResult
-from vibey.infrastructure.engine.workflows.gh_workflows import (
-    GH_CLI_ENV_ALLOW,
-    GhCliSubprocessExecutor,
-    GhRemoteWorkflowForge,
-    GhWorkflowsError,
-    RemoteWorkflowsSettings,
-    RemoteWorkflowsSettingsLoader,
+from vibey.application.engine.services.interfaces.remote_workflow_forge_interface import (
+    RemoteWorkflowForgeInterface,
 )
-from vibey.infrastructure.engine.workflows.interfaces import (
+from vibey.domain.engine.models.remote_report import RemoteReport
+from vibey.domain.engine.models.workflow_run import WorkflowRun
+from vibey.domain.engine.services.remote_command import RemoteCommand
+from vibey.infrastructure.engine.models.command_result import CommandResult
+from vibey.infrastructure.engine.models.gh_workflows import GhWorkflows
+from vibey.infrastructure.engine.models.gh_workflows_error import GhWorkflowsError
+from vibey.infrastructure.engine.services.gh_cli_subprocess_executor import GhCliSubprocessExecutor
+from vibey.infrastructure.engine.services.gh_remote_workflow_forge import GhRemoteWorkflowForge
+from vibey.infrastructure.engine.services.interfaces.gh_cli_executor_interface import (
     GhCliExecutorInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.remote_workflows_settings_interface import (
     RemoteWorkflowsSettingsInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.remote_workflows_settings_loader_interface import (
     RemoteWorkflowsSettingsLoaderInterface,
+)
+from vibey.infrastructure.engine.services.remote_workflows_settings import RemoteWorkflowsSettings
+from vibey.infrastructure.engine.services.remote_workflows_settings_loader import (
+    RemoteWorkflowsSettingsLoader,
 )
 
 ID = "0123456789abcdef"
@@ -58,7 +66,7 @@ def test_each_satisfies_its_interface() -> None:
     assert isinstance(GhCliSubprocessExecutor(), GhCliExecutorInterface)
     assert isinstance(RemoteWorkflowsSettings(), RemoteWorkflowsSettingsInterface)
     assert isinstance(RemoteWorkflowsSettingsLoader(), RemoteWorkflowsSettingsLoaderInterface)
-    assert isinstance(forge(Recorder()), RemoteWorkflowForge)
+    assert isinstance(forge(Recorder()), RemoteWorkflowForgeInterface)
     assert isinstance(
         GhRemoteWorkflowForge(RemoteWorkflowsSettings())._executor, GhCliSubprocessExecutor
     )
@@ -173,7 +181,7 @@ def test_the_gh_environment_is_declared_and_carries_no_vibey_secret(
     }.items():
         monkeypatch.setenv(name, value)
     env = GhCliSubprocessExecutor().environment.build()
-    assert "GH_TOKEN" in GH_CLI_ENV_ALLOW
+    assert "GH_TOKEN" in GhWorkflows.GH_CLI_ENV_ALLOW
     assert env["GH_TOKEN"] == "ghp_token" and env["GH_CONFIG_DIR"] == "/home/me/.config/gh"
     for secret in ("VIBEY_PG_URL", "PGPASSWORD", "ANTHROPIC_API_KEY"):
         assert secret not in env

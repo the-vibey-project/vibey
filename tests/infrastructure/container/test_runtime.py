@@ -3,12 +3,10 @@ from pathlib import Path
 
 import pytest
 
-from vibey.infrastructure.engine.container import (
-    ContainerConfig,
-    ContainerNetworkError,
-    ContainerResult,
-    OciContainerExecutor,
-)
+from vibey.infrastructure.engine.models.container_config import ContainerConfig
+from vibey.infrastructure.engine.models.container_network_error import ContainerNetworkError
+from vibey.infrastructure.engine.models.container_result import ContainerResult
+from vibey.infrastructure.engine.services.oci_container_executor import OciContainerExecutor
 
 
 def test_container_config_defaults() -> None:

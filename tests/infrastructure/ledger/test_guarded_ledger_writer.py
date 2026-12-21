@@ -4,9 +4,9 @@ from pathlib import Path
 import pytest
 
 from tests.infrastructure.ledger.test_full_ledger_writer import _event
-from vibey.infrastructure.engine.engines.worktree_files import UntrustedPathError
-from vibey.infrastructure.engine.ledger.full_ledger_writer import write_full_ledger
-from vibey.infrastructure.engine.ledger.guarded_ledger_writer import GuardedLedgerWriter
+from vibey.infrastructure.engine.models.guarded_ledger_writer import GuardedLedgerWriter
+from vibey.infrastructure.engine.models.untrusted_path_error import UntrustedPathError
+from vibey.infrastructure.engine.services.ledger_lines import LedgerLines
 
 
 def test_it_writes_the_same_bytes_and_ref_as_the_plain_writer(tmp_path: Path) -> None:
@@ -15,7 +15,7 @@ def test_it_writes_the_same_bytes_and_ref_as_the_plain_writer(tmp_path: Path) ->
     guarded = tmp_path / "g" / ".vibey" / "handoff" / "ledger.jsonl"
     plain = tmp_path / "p" / "ledger.jsonl"
     guarded_ref = GuardedLedgerWriter()(events, guarded)
-    plain_ref = write_full_ledger(events, plain)
+    plain_ref = LedgerLines.write_full_ledger(events, plain)
     assert guarded.read_bytes() == plain.read_bytes()
     assert guarded_ref == plain_ref
 

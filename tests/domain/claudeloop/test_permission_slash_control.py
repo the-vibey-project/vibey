@@ -3,72 +3,74 @@ from __future__ import annotations
 
 import pytest
 
-from vibey.domain.claudeloop.control import (
-    ApproveToolCommand,
-    DenyToolCommand,
-    PromptNowCommand,
-    ResourceMutateCommand,
-    ResponseRetryCommand,
-    SetCwdCommand,
-    SetPermissionModeCommand,
-    SlashCommand,
-    StopCommand,
-    stop_outranks,
-)
-from vibey.domain.claudeloop.permission import (
-    SDK_TO_USER,
-    parse_user_permission_mode,
-    to_sdk_permission_mode,
-)
-from vibey.domain.claudeloop.slash import parse_slash, slash_to_prompt
+from vibey.domain.claudeloop.models.approve_tool_command import ApproveToolCommand
+from vibey.domain.claudeloop.models.deny_tool_command import DenyToolCommand
+from vibey.domain.claudeloop.models.prompt_now_command import PromptNowCommand
+from vibey.domain.claudeloop.models.resource_mutate_command import ResourceMutateCommand
+from vibey.domain.claudeloop.models.response_retry_command import ResponseRetryCommand
+from vibey.domain.claudeloop.models.set_cwd_command import SetCwdCommand
+from vibey.domain.claudeloop.models.set_permission_mode_command import SetPermissionModeCommand
+from vibey.domain.claudeloop.models.slash_command import SlashCommand
+from vibey.domain.claudeloop.models.stop_command import StopCommand
+from vibey.domain.claudeloop.services.control import Control
+from vibey.domain.claudeloop.services.parsed_slash import ParsedSlash
+from vibey.domain.claudeloop.services.permission import Permission
 
 
 def test_permission_mode_default_maps_to_bypass() -> None:
-    assert to_sdk_permission_mode(parse_user_permission_mode("bypass")) == "bypassPermissions"
+    assert (
+        Permission.to_sdk_permission_mode(Permission.parse_user_permission_mode("bypass"))
+        == "bypassPermissions"
+    )
 
 
 def test_permission_mode_manual_is_sdk_default() -> None:
-    assert to_sdk_permission_mode(parse_user_permission_mode("manual")) == "default"
+    assert (
+        Permission.to_sdk_permission_mode(Permission.parse_user_permission_mode("manual"))
+        == "default"
+    )
 
 
 def test_permission_mode_aliases() -> None:
-    assert parse_user_permission_mode("accept_edits") == "accept-edits"
-    assert parse_user_permission_mode("AcceptEdits") == "accept-edits"
+    assert Permission.parse_user_permission_mode("accept_edits") == "accept-edits"
+    assert Permission.parse_user_permission_mode("AcceptEdits") == "accept-edits"
 
 
 def test_invalid_permission_mode() -> None:
     with pytest.raises(ValueError):
-        parse_user_permission_mode("escalate")
+        Permission.parse_user_permission_mode("escalate")
 
 
 def test_slash_allowlist() -> None:
-    parsed = parse_slash("/help")
+    parsed = ParsedSlash.parse_slash("/help")
     assert parsed.name == "help"
-    assert "Execute the /help command" in slash_to_prompt(parsed)
+    assert "Execute the /help command" in ParsedSlash.slash_to_prompt(parsed)
 
 
 def test_slash_unknown_rejected() -> None:
     with pytest.raises(ValueError):
-        parse_slash("/rm -rf /")
+        ParsedSlash.parse_slash("/rm -rf /")
 
 
 def test_slash_requires_leading_slash() -> None:
     with pytest.raises(ValueError, match="must start with '/'"):
-        parse_slash("help")
+        ParsedSlash.parse_slash("help")
 
 
 def test_slash_rejects_blank_body() -> None:
     with pytest.raises(ValueError, match="name must not be blank"):
-        parse_slash("/   ")
+        ParsedSlash.parse_slash("/   ")
 
 
 def test_slash_to_prompt_includes_arguments() -> None:
-    parsed = parse_slash("/model claude-opus")
-    assert slash_to_prompt(parsed) == ("Execute the /model command with arguments: claude-opus")
+    parsed = ParsedSlash.parse_slash("/model claude-opus")
+    assert ParsedSlash.slash_to_prompt(parsed) == (
+        "Execute the /model command with arguments: claude-opus"
+    )
 
 
 def test_stop_outranks_new_commands() -> None:
-    result = stop_outranks(
+    result = Control.stop_outranks(
         [
             SetPermissionModeCommand(mode="plan"),
             SetCwdCommand(path="/tmp"),
@@ -81,7 +83,7 @@ def test_stop_outranks_new_commands() -> None:
 
 
 def test_latest_permission_and_cwd_win() -> None:
-    result = stop_outranks(
+    result = Control.stop_outranks(
         [
             SetPermissionModeCommand(mode="plan"),
             SetPermissionModeCommand(mode="auto"),
@@ -96,14 +98,14 @@ def test_latest_permission_and_cwd_win() -> None:
 
 
 def test_permission_sdk_roundtrip_and_dontask() -> None:
-    assert to_sdk_permission_mode("plan") == "plan"
-    assert to_sdk_permission_mode("auto") == "auto"
-    assert to_sdk_permission_mode("accept-edits") == "acceptEdits"
-    assert SDK_TO_USER["dontAsk"] == "manual"
+    assert Permission.to_sdk_permission_mode("plan") == "plan"
+    assert Permission.to_sdk_permission_mode("auto") == "auto"
+    assert Permission.to_sdk_permission_mode("accept-edits") == "acceptEdits"
+    assert Permission.SDK_TO_USER["dontAsk"] == "manual"
 
 
 def test_deny_and_resource_preserved_in_order() -> None:
-    result = stop_outranks(
+    result = Control.stop_outranks(
         [
             ApproveToolCommand(request_id="a"),
             DenyToolCommand(request_id="b"),

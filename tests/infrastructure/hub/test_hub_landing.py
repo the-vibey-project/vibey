@@ -12,8 +12,10 @@ import hashlib
 import re
 
 from tests.infrastructure.hub.test_hub_app import HOST, SECURITY_HEADERS, _app, _client
-from vibey.infrastructure.engine.hub.interfaces.landing_interface import HubLandingPageInterface
-from vibey.infrastructure.engine.hub.landing import HUB_LANDING_PAGE, STYLE, HubLandingPage
+from vibey.infrastructure.engine.controllers.hub_landing_page import HubLandingPage
+from vibey.infrastructure.engine.services.interfaces.hub_landing_page_interface import (
+    HubLandingPageInterface,
+)
 
 CSP = "content-security-policy"
 
@@ -47,7 +49,7 @@ def test_the_page_carries_no_script_and_loads_nothing() -> None:
 
 def test_the_policy_admits_this_pages_one_style_block_by_hash_and_nothing_else() -> None:
     policy = HubLandingPage().content_security_policy()
-    digest = base64.b64encode(hashlib.sha256(STYLE.encode()).digest()).decode()
+    digest = base64.b64encode(hashlib.sha256(HubLandingPage.STYLE.encode()).digest()).decode()
     assert f"style-src 'sha256-{digest}'" in policy
     assert "unsafe-inline" not in policy
     assert "unsafe-eval" not in policy
@@ -57,11 +59,11 @@ def test_the_policy_admits_this_pages_one_style_block_by_hash_and_nothing_else()
     # One style element, and it is the one hashed.
     page = HubLandingPage().render()
     assert page.count("<style>") == 1
-    assert f"<style>{STYLE}</style>" in page
+    assert f"<style>{HubLandingPage.STYLE}</style>" in page
 
 
 def test_the_page_is_a_hub_landing_page() -> None:
-    assert isinstance(HUB_LANDING_PAGE, HubLandingPageInterface)
+    assert isinstance(HubLandingPage.hub_landing_page(), HubLandingPageInterface)
 
 
 async def test_a_browser_gets_the_page_with_no_credential() -> None:
@@ -71,7 +73,7 @@ async def test_a_browser_gets_the_page_with_no_credential() -> None:
     assert response.headers["content-type"].startswith("text/html")
     assert "The vibey hub is running" in response.text
     # Its own, narrower-than-default-for-styling policy; every other hardening header stays.
-    assert response.headers[CSP] == HUB_LANDING_PAGE.content_security_policy()
+    assert response.headers[CSP] == HubLandingPage.hub_landing_page().content_security_policy()
     for name, value in SECURITY_HEADERS.items():
         if name != CSP:
             assert response.headers[name] == value

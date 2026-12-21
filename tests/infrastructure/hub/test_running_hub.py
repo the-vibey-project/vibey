@@ -10,10 +10,14 @@ from typing import Any
 
 import pytest
 
-from vibey.application.engine.interfaces import HubLocatorInterface
-from vibey.infrastructure.engine.hub.interfaces.running_hub_interface import RunningHubInterface
-from vibey.infrastructure.engine.hub.local_token import RUNTIME_FILE, LocalTokenStore, ServingRecord
-from vibey.infrastructure.engine.hub.running_hub import RunningHub
+from vibey.application.engine.services.interfaces.hub_locator_interface import HubLocatorInterface
+from vibey.infrastructure.engine.controllers.running_hub import RunningHub
+from vibey.infrastructure.engine.models.local_token import LocalToken
+from vibey.infrastructure.engine.models.serving_record import ServingRecord
+from vibey.infrastructure.engine.repositories.local_token_store import LocalTokenStore
+from vibey.infrastructure.engine.services.interfaces.running_hub_interface import (
+    RunningHubInterface,
+)
 
 PID = 4321
 
@@ -99,7 +103,7 @@ def test_a_record_naming_another_computer_is_no_hub_and_is_said(tmp_path: Path) 
 
 
 def test_an_unreadable_record_is_no_hub_and_is_said(tmp_path: Path) -> None:
-    (tmp_path / RUNTIME_FILE).write_text("[]")
+    (tmp_path / LocalToken.RUNTIME_FILE).write_text("[]")
     logger = _Logger()
     assert _hub(tmp_path, logger=logger).url() is None
     [(event, fields)] = logger.lines
@@ -107,7 +111,7 @@ def test_an_unreadable_record_is_no_hub_and_is_said(tmp_path: Path) -> None:
 
 
 def test_without_a_logger_the_failures_are_still_no_hub(tmp_path: Path) -> None:
-    (tmp_path / RUNTIME_FILE).write_text("[]")
+    (tmp_path / LocalToken.RUNTIME_FILE).write_text("[]")
     assert _hub(tmp_path).url() is None
     _serving(tmp_path, host="192.168.1.20")
     assert _hub(tmp_path).url() is None

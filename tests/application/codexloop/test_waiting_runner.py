@@ -16,18 +16,25 @@ from tests.application.codexloop.fakes import (
     FakeRunStateStore,
     FakeSleeper,
 )
-from vibey.application.codexloop.dto import ProbeResult, RunResult, TurnOutcome
-from vibey.application.codexloop.runner import AutonomousRunner, RunnerContext, _voiced
-from vibey.domain.codexloop.budget import Budget
-from vibey.domain.codexloop.capacity import Available, QuotaExhausted, WindowExhausted
-from vibey.domain.codexloop.completion import DEFAULT_DONE_MARKER
-from vibey.domain.codexloop.session import PlanFile
-from vibey.domain.codexloop.signals import TurnSignals
-from vibey.domain.codexloop.waiting import AdaptiveWaitPolicy, WaitConfig
+from vibey.application.codexloop.contracts.probe_result import ProbeResult
+from vibey.application.codexloop.contracts.run_result import RunResult
+from vibey.application.codexloop.contracts.turn_outcome import TurnOutcome
+from vibey.application.codexloop.models.runner_context import RunnerContext
+from vibey.application.codexloop.services.autonomous_runner import AutonomousRunner
+from vibey.application.codexloop.services.runner_support import RunnerSupport
+from vibey.domain.codexloop.models.available import Available
+from vibey.domain.codexloop.models.budget import Budget
+from vibey.domain.codexloop.models.plan_file import PlanFile
+from vibey.domain.codexloop.models.quota_exhausted import QuotaExhausted
+from vibey.domain.codexloop.models.turn_signals import TurnSignals
+from vibey.domain.codexloop.models.wait_config import WaitConfig
+from vibey.domain.codexloop.models.window_exhausted import WindowExhausted
+from vibey.domain.codexloop.services.adaptive_wait_policy import AdaptiveWaitPolicy
+from vibey.domain.codexloop.services.codexloop_completion import CodexloopCompletion
 
 NOW = datetime(2026, 8, 13, 12, 0, tzinfo=UTC)
 PLAN = "- [ ] Add login\n- [ ] Add logout\n"
-VOICED_PLAN = _voiced(PLAN)
+VOICED_PLAN = RunnerSupport._voiced(PLAN)
 THREAD_ID = "thr_wait"
 ZERO_JITTER = AdaptiveWaitPolicy(WaitConfig(jitter_ratio=0.0), rand=lambda: 0.0)
 QUOTA_CEILING = WaitConfig().quota_probe_ceiling
@@ -37,7 +44,7 @@ WINDOW_INTERVAL = WaitConfig().window_probe_interval
 def _done(*, thread_id: str = THREAD_ID) -> TurnOutcome:
     return TurnOutcome(
         thread_id=thread_id,
-        signals=TurnSignals(final_message=DEFAULT_DONE_MARKER),
+        signals=TurnSignals(final_message=CodexloopCompletion.DEFAULT_DONE_MARKER),
     )
 
 

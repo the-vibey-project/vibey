@@ -6,8 +6,8 @@ from __future__ import annotations
 import json
 import logging
 
-from vibey.infrastructure.bootstrap.logging import JsonLogFormatter, correlation_scope
-from vibey.infrastructure.bootstrap.logging.correlation import CorrelationFilter
+from vibey.infrastructure.bootstrap.services.correlation_filter import CorrelationFilter
+from vibey.infrastructure.bootstrap.services.json_log_formatter import JsonLogFormatter
 
 
 def _record(msg: str = "hello", **extra: object) -> logging.LogRecord:
@@ -47,7 +47,7 @@ def test_reserved_and_private_keys_excluded() -> None:
 def test_correlation_fields_present_in_scope() -> None:
     fmt = JsonLogFormatter()
     filt = CorrelationFilter()
-    with correlation_scope(correlation_id="abc123", request_id="r1"):
+    with CorrelationFilter.correlation_scope(correlation_id="abc123", request_id="r1"):
         rec = _record()
         filt.filter(rec)
         out = json.loads(fmt.format(rec))

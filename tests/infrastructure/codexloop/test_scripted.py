@@ -8,36 +8,32 @@ from pathlib import Path
 
 import pytest
 
-from vibey.domain.codexloop.completion import DEFAULT_DONE_MARKER
-from vibey.domain.codexloop.model_profile import Effort, ModelEffortProfile
-from vibey.domain.codexloop.signals import TurnSignals
-from vibey.infrastructure.codexloop.agent.scripted import (
-    ALLOW_TEST_AGENT_ENV,
-    TEST_AGENT_SCRIPT_ENV,
-    ScriptedAgentGateway,
-    ScriptedCapacityProbe,
-    ScriptedTurn,
-    load_agent_script,
-    resolve_test_agent_from_env,
-)
+from vibey.domain.codexloop.models.effort import Effort
+from vibey.domain.codexloop.models.turn_signals import TurnSignals
+from vibey.domain.codexloop.services.codexloop_completion import CodexloopCompletion
+from vibey.domain.codexloop.services.model_effort_profile import ModelEffortProfile
+from vibey.infrastructure.codexloop.models.scripted_turn import ScriptedTurn
+from vibey.infrastructure.codexloop.services.scripted_agent_gateway import ScriptedAgentGateway
+from vibey.infrastructure.codexloop.services.scripted_capacity_probe import ScriptedCapacityProbe
+from vibey.infrastructure.codexloop.services.scripted_support import ScriptedSupport
 
 
 def test_script_without_allow_raises(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     script = tmp_path / "s.json"
     script.write_text('{"probes":[{}],"turns":[{"signals":{}}]}', encoding="utf-8")
-    monkeypatch.setenv(TEST_AGENT_SCRIPT_ENV, str(script))
-    monkeypatch.delenv(ALLOW_TEST_AGENT_ENV, raising=False)
-    with pytest.raises(RuntimeError, match=ALLOW_TEST_AGENT_ENV):
-        resolve_test_agent_from_env()
+    monkeypatch.setenv(ScriptedSupport.TEST_AGENT_SCRIPT_ENV, str(script))
+    monkeypatch.delenv(ScriptedSupport.ALLOW_TEST_AGENT_ENV, raising=False)
+    with pytest.raises(RuntimeError, match=ScriptedSupport.ALLOW_TEST_AGENT_ENV):
+        ScriptedSupport.resolve_test_agent_from_env()
 
 
 def test_resolve_loads_when_both_set(monkeypatch: pytest.MonkeyPatch) -> None:
     fixtures = (
         Path(__file__).resolve().parents[2] / "live" / "codexloop" / "fixtures" / "agent_scripts"
     )
-    monkeypatch.setenv(ALLOW_TEST_AGENT_ENV, "1")
-    monkeypatch.setenv(TEST_AGENT_SCRIPT_ENV, str(fixtures / "done.json"))
-    pair = resolve_test_agent_from_env()
+    monkeypatch.setenv(ScriptedSupport.ALLOW_TEST_AGENT_ENV, "1")
+    monkeypatch.setenv(ScriptedSupport.TEST_AGENT_SCRIPT_ENV, str(fixtures / "done.json"))
+    pair = ScriptedSupport.resolve_test_agent_from_env()
     assert pair is not None
     gateway, probe = pair
     assert gateway is not None
@@ -45,9 +41,9 @@ def test_resolve_loads_when_both_set(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_resolve_none_without_script(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv(TEST_AGENT_SCRIPT_ENV, raising=False)
-    monkeypatch.setenv(ALLOW_TEST_AGENT_ENV, "1")
-    assert resolve_test_agent_from_env() is None
+    monkeypatch.delenv(ScriptedSupport.TEST_AGENT_SCRIPT_ENV, raising=False)
+    monkeypatch.setenv(ScriptedSupport.ALLOW_TEST_AGENT_ENV, "1")
+    assert ScriptedSupport.resolve_test_agent_from_env() is None
 
 
 def test_resolve_none_with_disallowed_allow_value(
@@ -55,42 +51,42 @@ def test_resolve_none_with_disallowed_allow_value(
 ) -> None:
     script = tmp_path / "s.json"
     script.write_text('{"turns":[{"signals":{}}]}', encoding="utf-8")
-    monkeypatch.setenv(TEST_AGENT_SCRIPT_ENV, str(script))
-    monkeypatch.setenv(ALLOW_TEST_AGENT_ENV, "maybe")
+    monkeypatch.setenv(ScriptedSupport.TEST_AGENT_SCRIPT_ENV, str(script))
+    monkeypatch.setenv(ScriptedSupport.ALLOW_TEST_AGENT_ENV, "maybe")
     with pytest.raises(RuntimeError):
-        resolve_test_agent_from_env()
+        ScriptedSupport.resolve_test_agent_from_env()
 
 
 def test_load_done_script() -> None:
     fixtures = (
         Path(__file__).resolve().parents[2] / "live" / "codexloop" / "fixtures" / "agent_scripts"
     )
-    script = load_agent_script(fixtures / "done.json")
+    script = ScriptedSupport.load_agent_script(fixtures / "done.json")
     assert len(script.turns) == 1
-    assert script.turns[0].signals.final_message == DEFAULT_DONE_MARKER
+    assert script.turns[0].signals.final_message == CodexloopCompletion.DEFAULT_DONE_MARKER
 
 
 def test_load_agent_script_validation(tmp_path: Path) -> None:
     bad = tmp_path / "bad.json"
     bad.write_text("[]", encoding="utf-8")
     with pytest.raises(ValueError, match="JSON object"):
-        load_agent_script(bad)
+        ScriptedSupport.load_agent_script(bad)
 
     bad.write_text('{"probes":{},"turns":[]}', encoding="utf-8")
     with pytest.raises(ValueError, match="arrays"):
-        load_agent_script(bad)
+        ScriptedSupport.load_agent_script(bad)
 
     bad.write_text('{"turns":[]}', encoding="utf-8")
     with pytest.raises(ValueError, match="at least one turn"):
-        load_agent_script(bad)
+        ScriptedSupport.load_agent_script(bad)
 
     bad.write_text('{"turns":["x"]}', encoding="utf-8")
     with pytest.raises(ValueError, match="JSON object"):
-        load_agent_script(bad)
+        ScriptedSupport.load_agent_script(bad)
 
     bad.write_text('{"turns":[{"signals":[]}]}', encoding="utf-8")
     with pytest.raises(ValueError, match="signals"):
-        load_agent_script(bad)
+        ScriptedSupport.load_agent_script(bad)
 
 
 def test_load_parses_windows_and_nested_signals(tmp_path: Path) -> None:
@@ -130,7 +126,7 @@ def test_load_parses_windows_and_nested_signals(tmp_path: Path) -> None:
         ),
         encoding="utf-8",
     )
-    script = load_agent_script(path)
+    script = ScriptedSupport.load_agent_script(path)
     assert script.probes[0].plan_windows is not None
     assert script.probes[0].plan_windows.plan_type == "plus"
     assert script.probes[1].plan_windows is None
@@ -142,12 +138,12 @@ def test_load_parses_windows_and_nested_signals(tmp_path: Path) -> None:
         encoding="utf-8",
     )
     with pytest.raises(ValueError, match="plan_windows"):
-        load_agent_script(path)
+        ScriptedSupport.load_agent_script(path)
 
 
 @pytest.mark.anyio
 async def test_scripted_gateway_and_probe_behavior() -> None:
-    from vibey.application.codexloop.ports import PermissionMode
+    from vibey.application.codexloop.models.permission_mode import PermissionMode
 
     gateway = ScriptedAgentGateway([ScriptedTurn(signals=TurnSignals(completed=True))])
     outcome = await gateway.send_turn("hi")

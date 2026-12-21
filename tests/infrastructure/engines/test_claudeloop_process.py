@@ -7,15 +7,13 @@ from uuid import UUID
 
 import pytest
 
-from vibey.application.engine.dto import RunSpec
-from vibey.application.engine.worker import CapacityDeferred
-from vibey.domain.engine.effort import Effort
-from vibey.domain.engine.engine import IsolationLevel
-from vibey.infrastructure.engine.engines.claudeloop_process import (
-    AsyncSubprocessExecutor,
-    ClaudeLoopProcess,
-    CommandResult,
-)
+from vibey.application.engine.contracts.run_spec import RunSpec
+from vibey.application.engine.models.capacity_deferred import CapacityDeferred
+from vibey.domain.engine.models.effort import Effort
+from vibey.domain.engine.models.isolation_level import IsolationLevel
+from vibey.infrastructure.engine.models.command_result import CommandResult
+from vibey.infrastructure.engine.services.async_subprocess_executor import AsyncSubprocessExecutor
+from vibey.infrastructure.engine.services.claude_loop_process import ClaudeLoopProcess
 
 
 class FakeExecutor:
@@ -368,26 +366,26 @@ async def test_capacity_deferred_skips_non_rejected_rate_limit(tmp_path: Path) -
 
 
 async def test_last_response_returns_empty_when_events_file_missing(tmp_path: Path) -> None:
-    from vibey.infrastructure.engine.engines.claudeloop_process import _last_response
-    from vibey.infrastructure.engine.engines.worktree_files import PlainFiles
+    from vibey.infrastructure.engine.services.claudeloop_process import ClaudeloopProcess
+    from vibey.infrastructure.engine.services.plain_files import PlainFiles
 
-    assert _last_response(tmp_path / "nonexistent.jsonl", PlainFiles()) == ""
+    assert ClaudeloopProcess._last_response(tmp_path / "nonexistent.jsonl", PlainFiles()) == ""
 
 
 async def test_last_response_skips_non_dict_payloads(tmp_path: Path) -> None:
-    from vibey.infrastructure.engine.engines.claudeloop_process import _last_response
-    from vibey.infrastructure.engine.engines.worktree_files import PlainFiles
+    from vibey.infrastructure.engine.services.claudeloop_process import ClaudeloopProcess
+    from vibey.infrastructure.engine.services.plain_files import PlainFiles
 
     events_file = tmp_path / "events.jsonl"
     events_file.write_text(
         json.dumps({"event_type": "chatter.assistant", "payload": "string-not-dict"}) + "\n"
     )
-    assert _last_response(events_file, PlainFiles()) == ""
+    assert ClaudeloopProcess._last_response(events_file, PlainFiles()) == ""
 
 
 async def test_last_response_returns_result_message(tmp_path: Path) -> None:
-    from vibey.infrastructure.engine.engines.claudeloop_process import _last_response
-    from vibey.infrastructure.engine.engines.worktree_files import PlainFiles
+    from vibey.infrastructure.engine.services.claudeloop_process import ClaudeloopProcess
+    from vibey.infrastructure.engine.services.plain_files import PlainFiles
 
     events_file = tmp_path / "events.jsonl"
     events_file.write_text(
@@ -398,7 +396,7 @@ async def test_last_response_returns_result_message(tmp_path: Path) -> None:
             }
         )
     )
-    assert _last_response(events_file, PlainFiles()) == "answer"
+    assert ClaudeloopProcess._last_response(events_file, PlainFiles()) == "answer"
 
 
 # --- _find_reusable_result edge cases ----------------------------------------
@@ -456,28 +454,28 @@ async def test_find_reusable_skips_missing_meta_json(tmp_path: Path) -> None:
 
 
 def test_looks_structured_rejects_unclosed_fence() -> None:
-    from vibey.infrastructure.engine.engines.claudeloop_process import _looks_structured
+    from vibey.infrastructure.engine.services.claudeloop_process import ClaudeloopProcess
 
-    assert _looks_structured('```json\n{"a":1}') is False
+    assert ClaudeloopProcess._looks_structured('```json\n{"a":1}') is False
 
 
 def test_looks_structured_rejects_non_dict() -> None:
-    from vibey.infrastructure.engine.engines.claudeloop_process import _looks_structured
+    from vibey.infrastructure.engine.services.claudeloop_process import ClaudeloopProcess
 
-    assert _looks_structured("[1, 2, 3]") is False
+    assert ClaudeloopProcess._looks_structured("[1, 2, 3]") is False
 
 
 def test_looks_structured_rejects_invalid_json() -> None:
-    from vibey.infrastructure.engine.engines.claudeloop_process import _looks_structured
+    from vibey.infrastructure.engine.services.claudeloop_process import ClaudeloopProcess
 
-    assert _looks_structured("not json at all") is False
+    assert ClaudeloopProcess._looks_structured("not json at all") is False
 
 
 def test_reported_run_id_skips_invalid_format() -> None:
-    from vibey.infrastructure.engine.engines.claudeloop_process import _reported_run_id
+    from vibey.infrastructure.engine.services.claudeloop_process import ClaudeloopProcess
 
     stderr = "Run id: !!!invalid\nRun id: valid-20260814T120000Z\n"
-    assert _reported_run_id(stderr) == "valid-20260814T120000Z"
+    assert ClaudeloopProcess._reported_run_id(stderr) == "valid-20260814T120000Z"
 
 
 async def test_find_reusable_skips_plan_outside_plans_root(tmp_path: Path) -> None:
@@ -624,8 +622,12 @@ async def test_the_design_session_is_spawned_with_claudeloops_environment_only(
 ) -> None:
     """DESIGN and DECOMPOSE run claudeloop too, and it runs shell commands the model
     chose. It gets claudeloop's allow-listed environment, not the worker's copy."""
-    from vibey.infrastructure.engine.engines.descriptors import CLAUDELOOP
-    from vibey.infrastructure.engine.engines.engine_environment import EngineEnvironmentPolicy
+    from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
+        ClaudeloopLocalDescriptors,
+    )
+    from vibey.infrastructure.engine.services.engine_environment_policy import (
+        EngineEnvironmentPolicy,
+    )
 
     monkeypatch.setenv("VIBEY_PG_URL", "postgresql://vibey:secret@db/vibey")
     monkeypatch.setenv("GH_TOKEN", "ghp_secret")
@@ -647,7 +649,9 @@ async def test_the_design_session_is_spawned_with_claudeloops_environment_only(
 
     env = captured["env"]
     assert isinstance(env, dict)
-    assert env == EngineEnvironmentPolicy().environment(CLAUDELOOP).build()
+    assert (
+        env == EngineEnvironmentPolicy().environment(ClaudeloopLocalDescriptors.CLAUDELOOP).build()
+    )
     assert env["ANTHROPIC_API_KEY"] == "own-credential"
     assert "VIBEY_PG_URL" not in env
     assert "GH_TOKEN" not in env

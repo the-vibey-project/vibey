@@ -23,9 +23,9 @@ def _run_as_main(module: str, argv: list[str], monkeypatch: pytest.MonkeyPatch) 
 @pytest.mark.parametrize(
     "module",
     [
-        "vibey.infrastructure.gh.pr_af_local",
-        "vibey.infrastructure.gh.local_review",
-        "vibey.infrastructure.gh.approval_check",
+        "vibey.infrastructure.gh.services.pr_af_local",
+        "vibey.infrastructure.gh.services.local_review",
+        "vibey.infrastructure.gh.services.approval_check",
     ],
 )
 def test_help_exits_zero_through_the_main_guard(
@@ -41,5 +41,5 @@ def test_pr_af_main_guard_exits_with_the_commands_status(
     for name in ("PR_URL", "PR", "GITHUB_REPOSITORY", "GITHUB_OUTPUT", "GITHUB_STEP_SUMMARY"):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.chdir(tmp_path)
-    code = _run_as_main("vibey.infrastructure.gh.pr_af", [], monkeypatch)
+    code = _run_as_main("vibey.infrastructure.gh.services.pr_af", [], monkeypatch)
     assert code in (0, 1)

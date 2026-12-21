@@ -15,41 +15,41 @@ import pytest
 
 from tests.fakes.recording_opener import RecordingOpener
 from tests.fakes.smtp import InMemorySmtpServer
-from vibey.application.engine.interfaces.email import EmailPort
-from vibey.application.engine.interfaces.sms import SmsPort
-from vibey.infrastructure.engine.email.forward_email import ForwardEmailAdapter
-from vibey.infrastructure.engine.email.in_memory import InMemoryEmail
-from vibey.infrastructure.engine.sms.in_memory import InMemorySms
-from vibey.infrastructure.engine.sms.kannel import KannelSmsAdapter
+from vibey.application.engine.services.interfaces.email_port_interface import EmailPortInterface
+from vibey.application.engine.services.interfaces.sms_port_interface import SmsPortInterface
+from vibey.infrastructure.engine.services.forward_email_adapter import ForwardEmailAdapter
+from vibey.infrastructure.engine.services.in_memory_email import InMemoryEmail
+from vibey.infrastructure.engine.services.in_memory_sms import InMemorySms
+from vibey.infrastructure.engine.services.kannel_sms_adapter import KannelSmsAdapter
 
 
-def _in_memory_email() -> tuple[EmailPort, Callable[[], int]]:
+def _in_memory_email() -> tuple[EmailPortInterface, Callable[[], int]]:
     email = InMemoryEmail()
     return email, lambda: len(email.sent)
 
 
-def _smtp_email() -> tuple[EmailPort, Callable[[], int]]:
+def _smtp_email() -> tuple[EmailPortInterface, Callable[[], int]]:
     server = InMemorySmtpServer()
     adapter = ForwardEmailAdapter(smtp_host="smtp", smtp_port=587, connector=server)
     return adapter, lambda: len(server.messages)
 
 
-def _in_memory_sms() -> tuple[SmsPort, Callable[[], int]]:
+def _in_memory_sms() -> tuple[SmsPortInterface, Callable[[], int]]:
     sms = InMemorySms()
     return sms, lambda: len(sms.sent_sms)
 
 
-def _kannel_sms() -> tuple[SmsPort, Callable[[], int]]:
+def _kannel_sms() -> tuple[SmsPortInterface, Callable[[], int]]:
     opener = RecordingOpener(b"0: Accepted", b"0: Accepted")
     adapter = KannelSmsAdapter(url="http://sms.local", username="u", password="p", opener=opener)
     return adapter, lambda: len(opener.timeouts)
 
 
-_EMAIL: dict[str, Callable[[], tuple[EmailPort, Callable[[], int]]]] = {
+_EMAIL: dict[str, Callable[[], tuple[EmailPortInterface, Callable[[], int]]]] = {
     "in-memory": _in_memory_email,
     "smtp": _smtp_email,
 }
-_SMS: dict[str, Callable[[], tuple[SmsPort, Callable[[], int]]]] = {
+_SMS: dict[str, Callable[[], tuple[SmsPortInterface, Callable[[], int]]]] = {
     "in-memory": _in_memory_sms,
     "kannel": _kannel_sms,
 }

@@ -5,12 +5,16 @@ from pathlib import Path
 from uuid import UUID, uuid4
 
 from tests.application.fakes import FakeJobRepository, make_job
-from vibey.application.engine.build_integrate_handler import BuildIntegrateHandler, MergeOutcome
-from vibey.application.engine.build_verify_handler import GateResult
-from vibey.application.engine.dto import EngineEvent
-from vibey.application.engine.worker import Failure, Park, Success
-from vibey.domain.engine.errors import ForeignBranchRefused
-from vibey.domain.engine.job import FOREIGN_BRANCH_GATE_KIND, FailureClass
+from vibey.application.engine.contracts.engine_event import EngineEvent
+from vibey.application.engine.models.failure import Failure
+from vibey.application.engine.models.gate_result import GateResult
+from vibey.application.engine.models.merge_outcome import MergeOutcome
+from vibey.application.engine.models.park import Park
+from vibey.application.engine.models.success import Success
+from vibey.application.engine.services.build_integrate_handler import BuildIntegrateHandler
+from vibey.domain.engine.models.failure_class import FailureClass
+from vibey.domain.engine.models.foreign_branch_refused import ForeignBranchRefused
+from vibey.domain.engine.services.job import Job
 
 
 class FixedClock:
@@ -114,7 +118,7 @@ async def test_a_foreign_branch_parks_for_a_person_at_once_and_merges_nothing(
     outcome = await handler.handle(_job())
 
     assert isinstance(outcome, Park)
-    assert outcome.request.kind == FOREIGN_BRANCH_GATE_KIND
+    assert outcome.request.kind == Job.FOREIGN_BRANCH_GATE_KIND
     assert "refusing branch 'vibey/x/1/item-1'" in outcome.request.prompt
     assert "it records project q" in outcome.request.prompt
     assert gates.calls == []
@@ -291,7 +295,7 @@ class FakeIntegrationLock:
 
 
 async def test_lock_contention_defers_instead_of_merging(tmp_path: Path) -> None:
-    from vibey.application.engine.worker import Defer
+    from vibey.application.engine.models.defer import Defer
 
     integration = FakeIntegration(merge_outcome=MergeOutcome(ok=True, detail=""), path=tmp_path)
     lock = FakeIntegrationLock(available=False)
@@ -373,8 +377,11 @@ async def test_success_resolves_this_items_open_integrate_findings(tmp_path: Pat
     straight back to BUILD long after the conflicts were repaired."""
     from uuid import uuid4 as _uuid4
 
-    from vibey.domain.engine.ledger import EventKind, LedgerEvent, Provenance, digest_event
-    from vibey.domain.engine.phase import Phase as _Phase
+    from vibey.domain.engine.models.event_kind import EventKind
+    from vibey.domain.engine.models.ledger_event import LedgerEvent
+    from vibey.domain.engine.models.phase import Phase as _Phase
+    from vibey.domain.engine.models.provenance import Provenance
+    from vibey.domain.engine.services.ledger import Ledger
 
     def _event(kind: EventKind, finding_id: str, cycle: int = 1) -> LedgerEvent:
         payload: dict[str, object] = {"finding_id": finding_id}
@@ -392,7 +399,7 @@ async def test_success_resolves_this_items_open_integrate_findings(tmp_path: Pat
             provenance=Provenance.AGENT,
             produced_at=datetime(2026, 8, 19, tzinfo=UTC),
             payload=payload,
-            digest=digest_event(payload),
+            digest=Ledger.digest_event(payload),
         )
 
     class _Reader:
@@ -435,8 +442,10 @@ async def test_success_resolves_this_items_open_integrate_findings(tmp_path: Pat
 def _integrate_finding(kind, finding_id: str, cycle: int = 1):  # type: ignore[no-untyped-def]
     from uuid import uuid4 as _uuid4
 
-    from vibey.domain.engine.ledger import LedgerEvent, Provenance, digest_event
-    from vibey.domain.engine.phase import Phase as _Phase
+    from vibey.domain.engine.models.ledger_event import LedgerEvent
+    from vibey.domain.engine.models.phase import Phase as _Phase
+    from vibey.domain.engine.models.provenance import Provenance
+    from vibey.domain.engine.services.ledger import Ledger
 
     payload: dict[str, object] = {"finding_id": finding_id}
     return LedgerEvent(
@@ -453,7 +462,7 @@ def _integrate_finding(kind, finding_id: str, cycle: int = 1):  # type: ignore[n
         provenance=Provenance.AGENT,
         produced_at=datetime(2026, 8, 19, tzinfo=UTC),
         payload=payload,
-        digest=digest_event(payload),
+        digest=Ledger.digest_event(payload),
     )
 
 
@@ -484,7 +493,7 @@ async def test_merge_conflict_spawns_one_instructed_repair_and_defers(tmp_path: 
     wrong -- without explicit merge instructions it cannot fix a conflict
     that only exists against integration. Caught live as an unbounded
     storm of paid sessions."""
-    from vibey.application.engine.worker import Defer
+    from vibey.application.engine.models.defer import Defer
 
     ledger = FakeLedger()
     jobs = FakeJobRepository()
@@ -506,8 +515,8 @@ async def test_merge_conflict_spawns_one_instructed_repair_and_defers(tmp_path: 
 
 
 async def test_integrate_failure_with_repair_in_flight_only_defers(tmp_path: Path) -> None:
-    from vibey.application.engine.worker import Defer
-    from vibey.domain.engine.ledger import EventKind
+    from vibey.application.engine.models.defer import Defer
+    from vibey.domain.engine.models.event_kind import EventKind
 
     job = _job()
     events = [
@@ -536,8 +545,8 @@ async def test_integrate_failure_with_repair_in_flight_only_defers(tmp_path: Pat
 
 
 async def test_exhausted_integrate_repairs_park_for_a_human(tmp_path: Path) -> None:
-    from vibey.application.engine.worker import Park
-    from vibey.domain.engine.ledger import EventKind
+    from vibey.application.engine.models.park import Park
+    from vibey.domain.engine.models.event_kind import EventKind
 
     job = _job()
     history = []
@@ -554,7 +563,7 @@ async def test_exhausted_integrate_repairs_park_for_a_human(tmp_path: Path) -> N
 
 
 async def test_post_merge_gate_failure_instructs_a_fix_not_a_merge(tmp_path: Path) -> None:
-    from vibey.application.engine.worker import Defer
+    from vibey.application.engine.models.defer import Defer
 
     jobs = FakeJobRepository()
     handler = BuildIntegrateHandler(
@@ -598,8 +607,9 @@ async def test_without_a_ledger_reader_the_original_failure_path_stands(
 
 async def test_an_answered_gate_grants_integrate_repair_rounds_too(tmp_path: Path) -> None:
     from tests.application.fakes import FakeHumanGateRepository
-    from vibey.application.engine.worker import Defer, Park
-    from vibey.domain.engine.ledger import EventKind
+    from vibey.application.engine.models.defer import Defer
+    from vibey.application.engine.models.park import Park
+    from vibey.domain.engine.models.event_kind import EventKind
 
     job = _job()
     history = []
@@ -649,7 +659,8 @@ class _OutputGateRunner:
 
 
 async def test_a_successful_integrate_records_exactly_what_its_gates_did(tmp_path: Path) -> None:
-    from vibey.domain.engine.integration_evidence import GATE_RESULTS_ARTIFACT_TYPE, ItemEvidence
+    from vibey.domain.engine.models.item_evidence import ItemEvidence
+    from vibey.domain.engine.services.integration_evidence import IntegrationEvidence
 
     ledger = FakeLedger()
     handler = BuildIntegrateHandler(
@@ -665,7 +676,7 @@ async def test_a_successful_integrate_records_exactly_what_its_gates_did(tmp_pat
 
     assert isinstance(outcome, Success)
     (artifact,) = [e for e in ledger.recorded if e.kind == "ArtifactProduced"]
-    assert artifact.payload["artifact_type"] == GATE_RESULTS_ARTIFACT_TYPE
+    assert artifact.payload["artifact_type"] == IntegrationEvidence.GATE_RESULTS_ARTIFACT_TYPE
     item = ItemEvidence.from_payload(artifact.payload)
     assert item is not None
     assert item.work_item_id == "item-1"
@@ -678,7 +689,7 @@ async def test_a_successful_integrate_records_exactly_what_its_gates_did(tmp_pat
 
 async def test_an_integrate_with_no_commands_records_the_item_unmeasured(tmp_path: Path) -> None:
     """No verification command is not a pass: REVIEW must be able to see the gap."""
-    from vibey.domain.engine.integration_evidence import ItemEvidence
+    from vibey.domain.engine.models.item_evidence import ItemEvidence
 
     ledger = FakeLedger()
     gates = FakeGateRunner()
@@ -792,7 +803,7 @@ async def test_a_worktree_that_cannot_be_removed_never_fails_the_integration(
 
 
 def _integrate_raised(cycle: int, finding_id: str, text: str, *, at=None):  # type: ignore[no-untyped-def]
-    from vibey.domain.engine.ledger import EventKind
+    from vibey.domain.engine.models.event_kind import EventKind
 
     event = _integrate_finding(EventKind.FINDING_RAISED, finding_id, cycle=cycle)
     return replace(
@@ -809,7 +820,7 @@ async def _recorded_failure(tmp_path: Path) -> str:
 
 
 def _unchanged(job, text: str, count: int = 2):  # type: ignore[no-untyped-def]
-    from vibey.domain.engine.ledger import EventKind
+    from vibey.domain.engine.models.event_kind import EventKind
 
     history = []
     for index in range(count):
@@ -820,7 +831,7 @@ def _unchanged(job, text: str, count: int = 2):  # type: ignore[no-untyped-def]
 
 
 async def test_an_integration_two_repairs_left_failing_the_same_way_parks(tmp_path: Path) -> None:
-    from vibey.application.engine.worker import Park
+    from vibey.application.engine.models.park import Park
 
     job = _job()
     text = await _recorded_failure(tmp_path)
@@ -842,8 +853,8 @@ async def test_an_integration_two_repairs_left_failing_the_same_way_parks(tmp_pa
 async def test_an_integration_failing_differently_each_time_is_still_repaired(
     tmp_path: Path,
 ) -> None:
-    from vibey.application.engine.worker import Defer
-    from vibey.domain.engine.ledger import EventKind
+    from vibey.application.engine.models.defer import Defer
+    from vibey.domain.engine.models.event_kind import EventKind
 
     job = _job()
     history = [
@@ -861,7 +872,8 @@ async def test_an_integration_failing_differently_each_time_is_still_repaired(
 
 async def test_an_answer_resets_the_integration_count_too(tmp_path: Path) -> None:
     from tests.application.fakes import FakeHumanGateRepository
-    from vibey.application.engine.worker import Defer, Park
+    from vibey.application.engine.models.defer import Defer
+    from vibey.application.engine.models.park import Park
 
     job = _job()
     text = await _recorded_failure(tmp_path)

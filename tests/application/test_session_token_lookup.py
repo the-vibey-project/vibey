@@ -13,11 +13,11 @@ from uuid import UUID
 
 import pytest
 
-from vibey.application.engine.interfaces.session_token_lookup_interface import (
+from vibey.application.engine.services.interfaces.session_token_lookup_interface import (
     SessionTokenLookupInterface,
 )
-from vibey.application.engine.session_token_lookup import SessionTokenLookup
-from vibey.domain.engine.session_principal import SessionPrincipal
+from vibey.application.engine.services.session_token_lookup import SessionTokenLookup
+from vibey.domain.engine.services.session_principal import SessionPrincipal
 
 RUN = UUID("00000000-0000-4000-8000-000000000001")
 TOKEN = "tok-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"

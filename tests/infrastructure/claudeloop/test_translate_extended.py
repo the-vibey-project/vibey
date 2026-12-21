@@ -17,10 +17,7 @@ from claude_agent_sdk import (
     ToolUseBlock,
 )
 
-from vibey.infrastructure.claudeloop.agent.translate import (
-    TurnAccumulator,
-    _stream_delta_text,
-)
+from vibey.infrastructure.claudeloop.services.turn_accumulator import TurnAccumulator
 
 
 def _make_stream_event(session_id: str, event_dict: dict) -> object:
@@ -326,42 +323,50 @@ def test_scan_invalid_json() -> None:
 
 # Test _stream_delta_text
 def test_stream_delta_text_delta() -> None:
-    result = _stream_delta_text({"type": "content_block_delta", "delta": {"text": "Hi"}})
+    result = TurnAccumulator._stream_delta_text(
+        {"type": "content_block_delta", "delta": {"text": "Hi"}}
+    )
     assert result == "Hi"
 
 
 def test_stream_delta_thinking() -> None:
-    result = _stream_delta_text({"type": "content_block_delta", "delta": {"thinking": "hmm"}})
+    result = TurnAccumulator._stream_delta_text(
+        {"type": "content_block_delta", "delta": {"thinking": "hmm"}}
+    )
     assert result == "hmm"
 
 
 def test_stream_block_start() -> None:
-    result = _stream_delta_text(
+    result = TurnAccumulator._stream_delta_text(
         {"type": "content_block_start", "content_block": {"type": "text", "text": "Start"}}
     )
     assert result == "Start"
 
 
 def test_stream_delta_unknown() -> None:
-    result = _stream_delta_text({"type": "unknown"})
+    result = TurnAccumulator._stream_delta_text({"type": "unknown"})
     assert result is None
 
 
 def test_stream_delta_text_delta_non_string_text() -> None:
     """Cover branch where delta.text exists but isn't a string."""
-    result = _stream_delta_text({"type": "content_block_delta", "delta": {"text": 123}})
+    result = TurnAccumulator._stream_delta_text(
+        {"type": "content_block_delta", "delta": {"text": 123}}
+    )
     assert result is None
 
 
 def test_stream_delta_text_delta_non_string_thinking() -> None:
     """Cover branch where delta.thinking exists but isn't a string."""
-    result = _stream_delta_text({"type": "content_block_delta", "delta": {"thinking": None}})
+    result = TurnAccumulator._stream_delta_text(
+        {"type": "content_block_delta", "delta": {"thinking": None}}
+    )
     assert result is None
 
 
 def test_stream_delta_text_block_start_empty_text() -> None:
     """Cover branch where content_block.text is empty string."""
-    result = _stream_delta_text(
+    result = TurnAccumulator._stream_delta_text(
         {"type": "content_block_start", "content_block": {"type": "text", "text": ""}}
     )
     assert result is None
@@ -369,7 +374,7 @@ def test_stream_delta_text_block_start_empty_text() -> None:
 
 def test_stream_delta_text_block_start_non_string() -> None:
     """Cover branch where content_block.text is not a string."""
-    result = _stream_delta_text(
+    result = TurnAccumulator._stream_delta_text(
         {"type": "content_block_start", "content_block": {"type": "text", "text": None}}
     )
     assert result is None
@@ -377,7 +382,7 @@ def test_stream_delta_text_block_start_non_string() -> None:
 
 def test_stream_delta_text_both_text_and_thinking_non_string() -> None:
     """Cover branch where both text and thinking are non-string, reaching line 229."""
-    result = _stream_delta_text(
+    result = TurnAccumulator._stream_delta_text(
         {"type": "content_block_delta", "delta": {"text": None, "thinking": None}}
     )
     assert result is None
@@ -385,7 +390,7 @@ def test_stream_delta_text_both_text_and_thinking_non_string() -> None:
 
 def test_stream_delta_text_content_block_non_text_type() -> None:
     """Cover branch where content_block is dict but type is not 'text'."""
-    result = _stream_delta_text(
+    result = TurnAccumulator._stream_delta_text(
         {"type": "content_block_start", "content_block": {"type": "image", "url": "..."}}
     )
     assert result is None
@@ -393,7 +398,9 @@ def test_stream_delta_text_content_block_non_text_type() -> None:
 
 def test_stream_delta_text_content_block_not_dict() -> None:
     """Cover branch where content_block is not a dict."""
-    result = _stream_delta_text({"type": "content_block_start", "content_block": "string"})
+    result = TurnAccumulator._stream_delta_text(
+        {"type": "content_block_start", "content_block": "string"}
+    )
     assert result is None
 
 
@@ -403,7 +410,7 @@ def test_stream_delta_fallthrough_to_content_block_start() -> None:
     # This event has type that would match content_block_delta first,
     # but delta has no valid text/thinking, so it should fall through
     # However, type is "mixed" not "content_block_start", so it returns None
-    result = _stream_delta_text(
+    result = TurnAccumulator._stream_delta_text(
         {
             "type": "content_block_delta",
             "delta": {"other_field": "value"},  # delta exists but no text/thinking
@@ -449,5 +456,7 @@ def test_unrecognized_block_type_falls_through() -> None:
 
 def test_stream_delta_text_with_non_dict_delta() -> None:
     """content_block_delta where delta is not a dict → returns None (222->229)."""
-    result = _stream_delta_text({"type": "content_block_delta", "delta": "not-a-dict"})
+    result = TurnAccumulator._stream_delta_text(
+        {"type": "content_block_delta", "delta": "not-a-dict"}
+    )
     assert result is None

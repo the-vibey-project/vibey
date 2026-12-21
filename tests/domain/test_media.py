@@ -5,16 +5,13 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from vibey.domain.engine.errors import NoEligibleEngine
-from vibey.domain.engine.media import (
-    MediaCandidate,
-    MediaProviderDescriptor,
-    MediaProviderRuntime,
-    MediaRequirement,
-    eligible,
-    select,
-)
-from vibey.domain.engine.visual import MediaModality
+from vibey.domain.engine.models.media_candidate import MediaCandidate
+from vibey.domain.engine.models.media_modality import MediaModality
+from vibey.domain.engine.models.media_provider_descriptor import MediaProviderDescriptor
+from vibey.domain.engine.models.media_provider_runtime import MediaProviderRuntime
+from vibey.domain.engine.models.media_requirement import MediaRequirement
+from vibey.domain.engine.models.no_eligible_engine import NoEligibleEngine
+from vibey.domain.engine.services.media import Media
 
 
 def _descriptor(provider_id: str, **overrides: object) -> MediaProviderDescriptor:
@@ -53,19 +50,25 @@ def _candidate(  # type: ignore[no-untyped-def]
 
 def test_eligible_excludes_open_circuit() -> None:
     runtimes = [_runtime("p1", circuit_open=True)]
-    assert eligible(runtimes, requirement=MediaRequirement(modality=MediaModality.IMAGE)) == ()
+    assert (
+        Media.eligible(runtimes, requirement=MediaRequirement(modality=MediaModality.IMAGE)) == ()
+    )
 
 
 def test_eligible_excludes_providers_missing_the_modality() -> None:
     audio_only = _descriptor("p1", modalities=frozenset({MediaModality.AUDIO}))
     runtimes = [_runtime("p1", descriptor=audio_only)]
-    assert eligible(runtimes, requirement=MediaRequirement(modality=MediaModality.IMAGE)) == ()
+    assert (
+        Media.eligible(runtimes, requirement=MediaRequirement(modality=MediaModality.IMAGE)) == ()
+    )
 
 
 def test_eligible_excludes_external_unless_allowed() -> None:
     runtimes = [_runtime("p1", descriptor=_descriptor("p1", external=True))]
-    assert eligible(runtimes, requirement=MediaRequirement(modality=MediaModality.IMAGE)) == ()
-    allowed = eligible(
+    assert (
+        Media.eligible(runtimes, requirement=MediaRequirement(modality=MediaModality.IMAGE)) == ()
+    )
+    allowed = Media.eligible(
         runtimes, requirement=MediaRequirement(modality=MediaModality.IMAGE, allow_external=True)
     )
     assert allowed == tuple(runtimes)
@@ -75,27 +78,29 @@ def test_eligible_excludes_over_cost_providers() -> None:
     paid = _descriptor("p1", cost_per_unit=5.0, declared_paid=True)
     runtimes = [_runtime("p1", descriptor=paid)]
     over = MediaRequirement(modality=MediaModality.IMAGE, max_cost_per_unit=1.0)
-    assert eligible(runtimes, requirement=over) == ()
+    assert Media.eligible(runtimes, requirement=over) == ()
     within = MediaRequirement(modality=MediaModality.IMAGE, max_cost_per_unit=5.0)
-    assert eligible(runtimes, requirement=within) == tuple(runtimes)
+    assert Media.eligible(runtimes, requirement=within) == tuple(runtimes)
 
 
 def test_eligible_passes_a_fully_healthy_local_provider() -> None:
     runtime = _runtime("p1")
-    result = eligible([runtime], requirement=MediaRequirement(modality=MediaModality.IMAGE))
+    result = Media.eligible([runtime], requirement=MediaRequirement(modality=MediaModality.IMAGE))
     assert result == (runtime,)
 
 
 def test_eligible_an_image_provider_can_also_serve_video_independently() -> None:
     both = _descriptor("p1", modalities=frozenset({MediaModality.IMAGE, MediaModality.VIDEO}))
     runtime = _runtime("p1", descriptor=both)
-    assert eligible([runtime], requirement=MediaRequirement(modality=MediaModality.IMAGE)) == (
-        runtime,
+    assert Media.eligible(
+        [runtime], requirement=MediaRequirement(modality=MediaModality.IMAGE)
+    ) == (runtime,)
+    assert Media.eligible(
+        [runtime], requirement=MediaRequirement(modality=MediaModality.VIDEO)
+    ) == (runtime,)
+    assert (
+        Media.eligible([runtime], requirement=MediaRequirement(modality=MediaModality.AUDIO)) == ()
     )
-    assert eligible([runtime], requirement=MediaRequirement(modality=MediaModality.VIDEO)) == (
-        runtime,
-    )
-    assert eligible([runtime], requirement=MediaRequirement(modality=MediaModality.AUDIO)) == ()
 
 
 # --- select() / SWRR --------------------------------------------------------
@@ -103,12 +108,12 @@ def test_eligible_an_image_provider_can_also_serve_video_independently() -> None
 
 def test_select_raises_on_empty_candidates() -> None:
     with pytest.raises(NoEligibleEngine):
-        select([])
+        Media.select([])
 
 
 def test_select_raises_when_all_weights_zero() -> None:
     with pytest.raises(NoEligibleEngine):
-        select([_candidate("p1", order=0, base_weight=0)])
+        Media.select([_candidate("p1", order=0, base_weight=0)])
 
 
 def test_select_is_deterministic() -> None:
@@ -116,8 +121,8 @@ def test_select_is_deterministic() -> None:
         _candidate("p1", order=0, base_weight=3, current=1),
         _candidate("p2", order=1, base_weight=2, current=-1),
     ]
-    first = select(candidates)
-    second = select(candidates)
+    first = Media.select(candidates)
+    second = Media.select(candidates)
     assert first.provider_id == second.provider_id
     assert first.candidates == second.candidates
 
@@ -133,7 +138,7 @@ def test_select_no_starvation_over_a_full_period() -> None:
     counts: Counter[str] = Counter()
     state = candidates
     for _ in range(total_weight):
-        selection = select(state)
+        selection = Media.select(state)
         counts[selection.provider_id] += 1
         state = list(selection.candidates)
 
@@ -153,7 +158,7 @@ def test_select_never_picks_same_candidate_twice_in_a_row_when_others_are_waitin
     previous: str | None = None
     consecutive_repeats = 0
     for _ in range(20):
-        selection = select(state)
+        selection = Media.select(state)
         if selection.provider_id == previous:
             consecutive_repeats += 1
         previous = selection.provider_id
@@ -173,9 +178,9 @@ def test_select_totality_matches_weight_zero_rule(weights: list[int]) -> None:
     ]
     if all(c.effective_weight == 0 for c in candidates):
         with pytest.raises(NoEligibleEngine):
-            select(candidates)
+            Media.select(candidates)
     else:
-        selection = select(candidates)
+        selection = Media.select(candidates)
         winners = [c for c in candidates if c.provider_id == selection.provider_id]
         assert any(c.effective_weight > 0 for c in winners)
 
@@ -186,4 +191,4 @@ def test_select_rejects_duplicate_provider_ids() -> None:
         _candidate("p1", order=1, base_weight=1),
     ]
     with pytest.raises(ValueError, match="unique provider_id"):
-        select(duplicated)
+        Media.select(duplicated)

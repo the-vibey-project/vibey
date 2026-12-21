@@ -21,14 +21,17 @@ from typing import Any
 
 import pytest
 
-from vibey.cli.gh import cli
-from vibey.infrastructure.gh.advisories import AdvisoryGate, _today
-from vibey.infrastructure.gh.config import AdvisoriesConfig, GhConfig, load_config
-from vibey.infrastructure.gh.interfaces.advisory_gate_interface import (
-    Advisory,
-    AdvisoryException,
+from vibey.cli.gh.services.cli import Cli
+from vibey.infrastructure.gh.models.advisories_config import AdvisoriesConfig
+from vibey.infrastructure.gh.models.advisory import Advisory
+from vibey.infrastructure.gh.models.advisory_exception import AdvisoryException
+from vibey.infrastructure.gh.models.advisory_verdict import AdvisoryVerdict
+from vibey.infrastructure.gh.models.gh_config import GhConfig
+from vibey.infrastructure.gh.services.advisories import Advisories
+from vibey.infrastructure.gh.services.advisory_gate import AdvisoryGate
+from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
+from vibey.infrastructure.gh.services.interfaces.advisory_gate_interface import (
     AdvisoryGateInterface,
-    AdvisoryVerdict,
 )
 
 FIXTURES = Path(__file__).resolve().parents[2] / "fixtures" / "gh" / "advisories"
@@ -160,7 +163,7 @@ def test_the_gate_implements_its_interface():
 
 
 def test_the_default_clock_is_a_utc_date():
-    assert isinstance(_today(), date)
+    assert isinstance(Advisories._today(), date)
 
 
 # ---------------------------------------------------------------------- the exceptions
@@ -616,9 +619,9 @@ def test_a_saved_report_from_an_outage_is_refused_even_when_warned(tmp_path, cap
 def test_the_cli_subcommand_dispatches_through_the_class(monkeypatch, tmp_path):
     seen: list[tuple[Any, ...]] = []
     monkeypatch.setattr(AdvisoryGate, "run", lambda self, *a: seen.append(a) or 0)
-    assert cli.main(["advisory-check"]) == 0
+    assert Cli.main(["advisory-check"]) == 0
     saved = tmp_path / "a.json"
-    assert cli.main(["advisory-check", "--workspace", APP, "--audit-file", str(saved)]) == 0
+    assert Cli.main(["advisory-check", "--workspace", APP, "--audit-file", str(saved)]) == 0
     assert seen == [(["."], None), ([APP], saved)]
 
 
@@ -632,7 +635,7 @@ def test_the_cli_declares_its_options():
 
 
 def test_advisories_load_from_toml_with_safe_defaults(tmp_path):
-    assert load_config(tmp_path).advisories == AdvisoriesConfig()
+    assert InfrastructureGhConfig.load_config(tmp_path).advisories == AdvisoriesConfig()
     assert AdvisoriesConfig().audit_level == "high"
     assert AdvisoriesConfig().on_unavailable == "fail"
     (tmp_path / ".vibey-gh.toml").write_text(
@@ -640,7 +643,7 @@ def test_advisories_load_from_toml_with_safe_defaults(tmp_path):
         'max_exception_days = 14\nwarn_days = 3\non_unavailable = "warn"\n',
         encoding="utf-8",
     )
-    assert load_config(tmp_path).advisories == AdvisoriesConfig(
+    assert InfrastructureGhConfig.load_config(tmp_path).advisories == AdvisoriesConfig(
         "critical", "sec/x.toml", 14, 3, "warn"
     )
 

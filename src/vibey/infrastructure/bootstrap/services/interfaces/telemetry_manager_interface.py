@@ -1,4 +1,5 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
+
 """
 Interface for telemetry management.
 
@@ -6,8 +7,9 @@ This interface defines the contract for the TelemetryManager class that manages
 Application Insights telemetry and structured logging.
 """
 
-from abc import ABC, abstractmethod
-from typing import TYPE_CHECKING, Any
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
     from vibey.infrastructure.bootstrap.repositories.interfaces.enhanced_config_repository_interface import (
@@ -15,7 +17,8 @@ if TYPE_CHECKING:
     )
 
 
-class TelemetryManagerInterface(ABC):
+@runtime_checkable
+class TelemetryManagerInterface(Protocol):
     """
     Interface for telemetry manager.
 
@@ -23,10 +26,7 @@ class TelemetryManagerInterface(ABC):
     structured logging throughout the application.
     """
 
-    @abstractmethod
-    def configure(
-        self, connection_string: str | None = None, allow_reconfigure: bool = False
-    ) -> bool:
+    def configure(self, connection_string: str | None = ..., allow_reconfigure: bool = ...) -> bool:
         """
         Configure Application Insights telemetry with support for bootstrap flow reconfiguration.
 
@@ -39,10 +39,7 @@ class TelemetryManagerInterface(ABC):
         """
         pass
 
-    @abstractmethod
-    def try_upgrade_from_config(
-        self, config_repository: "EnhancedConfigRepositoryInterface"
-    ) -> bool:
+    def try_upgrade_from_config(self, config_repository: EnhancedConfigRepositoryInterface) -> bool:
         """
         Attempt to upgrade from basic logging to App Insights after config is loaded.
 
@@ -58,7 +55,6 @@ class TelemetryManagerInterface(ABC):
         """
         pass
 
-    @abstractmethod
     def get_tracer(self) -> Any:
         """
         Get the configured tracer.
@@ -68,8 +64,7 @@ class TelemetryManagerInterface(ABC):
         """
         pass
 
-    @abstractmethod
-    def create_span(self, name: str, attributes: dict[str, Any] | None = None) -> Any:
+    def create_span(self, name: str, attributes: dict[str, Any] | None = ...) -> Any:
         """
         Create a new trace span.
 
@@ -82,9 +77,8 @@ class TelemetryManagerInterface(ABC):
         """
         pass
 
-    @abstractmethod
     def log_email_processing_start(
-        self, message_id: str | None = None, user_email: str | None = None
+        self, message_id: str | None = ..., user_email: str | None = ...
     ) -> None:
         """
         Log email processing start with structured data.
@@ -95,7 +89,6 @@ class TelemetryManagerInterface(ABC):
         """
         pass
 
-    @abstractmethod
     def log_email_processing_success(
         self, message_id: str, user_email: str, processing_time_ms: int
     ) -> None:
@@ -109,9 +102,8 @@ class TelemetryManagerInterface(ABC):
         """
         pass
 
-    @abstractmethod
     def log_email_processing_error(
-        self, error: str, message_id: str | None = None, user_email: str | None = None
+        self, error: str, message_id: str | None = ..., user_email: str | None = ...
     ) -> None:
         """
         Log email processing error.
@@ -123,7 +115,6 @@ class TelemetryManagerInterface(ABC):
         """
         pass
 
-    @abstractmethod
     def log_queue_message_received(self, queue_name: str, message_id: str) -> None:
         """
         Log queue message processing.
@@ -134,7 +125,6 @@ class TelemetryManagerInterface(ABC):
         """
         pass
 
-    @abstractmethod
     def log_storage_operation(
         self, operation: str, container: str, blob_name: str, success: bool
     ) -> None:

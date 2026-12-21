@@ -11,7 +11,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from vibey.infrastructure.codexloop.run_snapshot import RunDirSnapshotSink
+from vibey.infrastructure.codexloop.services.run_dir_snapshot_sink import RunDirSnapshotSink
 
 
 def test_writes_latest_json_with_schema_version(tmp_path: Path) -> None:

@@ -5,15 +5,15 @@ from typing import Any
 
 import pytest
 
-from vibey.cli.qwenloop.app import _dispatcher_for
-from vibey.domain.qwenloop.config import QwenConfig
-from vibey.domain.qwenloop.model import Backend, ChatMessage, ServerInfo
-from vibey.infrastructure.qwenloop.turn_dispatch import (
-    DirectTurnDispatcher,
-    HybridTurnMultiplexer,
-    RabbitMqTurnDispatcher,
-    RabbitMqTurnWorker,
-)
+from vibey.cli.qwenloop.controllers.qwenloop_app import QwenloopApp
+from vibey.domain.qwenloop.contracts.chat_message import ChatMessage
+from vibey.domain.qwenloop.models.backend import Backend
+from vibey.domain.qwenloop.models.qwen_config import QwenConfig
+from vibey.domain.qwenloop.models.server_info import ServerInfo
+from vibey.infrastructure.qwenloop.services.direct_turn_dispatcher import DirectTurnDispatcher
+from vibey.infrastructure.qwenloop.services.hybrid_turn_multiplexer import HybridTurnMultiplexer
+from vibey.infrastructure.qwenloop.services.rabbit_mq_turn_dispatcher import RabbitMqTurnDispatcher
+from vibey.infrastructure.qwenloop.services.rabbit_mq_turn_worker import RabbitMqTurnWorker
 
 
 class _StreamingServer:
@@ -440,25 +440,37 @@ async def test_rabbitmq_worker_serves_until_queue_closes() -> None:
 
 def test_dispatcher_composition_preserves_direct_default_and_explicit_rabbitmq() -> None:
     assert isinstance(
-        _dispatcher_for(QwenConfig(turn_dispatch_mode="direct")), DirectTurnDispatcher
+        QwenloopApp._dispatcher_for(QwenConfig(turn_dispatch_mode="direct")), DirectTurnDispatcher
     )
     assert isinstance(
-        _dispatcher_for(QwenConfig(turn_dispatch_mode="rabbitmq", turn_queue_url="amqp://broker")),
+        QwenloopApp._dispatcher_for(
+            QwenConfig(turn_dispatch_mode="rabbitmq", turn_queue_url="amqp://broker")
+        ),
         RabbitMqTurnDispatcher,
     )
 
 
 def test_dispatcher_composition_supports_explicit_hybrid_mode() -> None:
     assert isinstance(
-        _dispatcher_for(QwenConfig(turn_dispatch_mode="hybrid")), HybridTurnMultiplexer
+        QwenloopApp._dispatcher_for(QwenConfig(turn_dispatch_mode="hybrid")), HybridTurnMultiplexer
     )
 
 
 def test_dispatcher_composition_auto_uses_measured_winner(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("vibey.cli.qwenloop.app.DispatchBenchmark.load", lambda _path: "hybrid")
-    assert isinstance(_dispatcher_for(QwenConfig(turn_dispatch_mode="auto")), HybridTurnMultiplexer)
+    monkeypatch.setattr(
+        "vibey.infrastructure.qwenloop.services.dispatch_benchmark.DispatchBenchmark.load",
+        lambda _path: "hybrid",
+    )
+    assert isinstance(
+        QwenloopApp._dispatcher_for(QwenConfig(turn_dispatch_mode="auto")), HybridTurnMultiplexer
+    )
 
 
 def test_dispatcher_composition_auto_falls_back_to_direct(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("vibey.cli.qwenloop.app.DispatchBenchmark.load", lambda _path: None)
-    assert isinstance(_dispatcher_for(QwenConfig(turn_dispatch_mode="auto")), DirectTurnDispatcher)
+    monkeypatch.setattr(
+        "vibey.infrastructure.qwenloop.services.dispatch_benchmark.DispatchBenchmark.load",
+        lambda _path: None,
+    )
+    assert isinstance(
+        QwenloopApp._dispatcher_for(QwenConfig(turn_dispatch_mode="auto")), DirectTurnDispatcher
+    )

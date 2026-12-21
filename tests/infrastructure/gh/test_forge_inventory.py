@@ -12,26 +12,21 @@ from pathlib import Path
 
 import pytest
 
+import vibey.infrastructure.gh.services.json_forge_inventory as forge_inventory
 from tests.infrastructure.gh.test_forge_snapshot import REPO, Ticks, World
-from vibey.cli.gh.cli import main
-from vibey.infrastructure.gh import forge_inventory
-from vibey.infrastructure.gh.forge_inventory import (
-    INVENTORY_PATH,
-    INVENTORY_SCHEMA,
-    JsonForgeInventory,
+from vibey.cli.gh.services.cli import Cli
+from vibey.infrastructure.gh.repositories.jsonl_snapshot_store import JsonlSnapshotStore
+from vibey.infrastructure.gh.services.forge_snapshot import ForgeSnapshot
+from vibey.infrastructure.gh.services.gh_transport import GhTransport
+from vibey.infrastructure.gh.services.github_forge_reader import GithubForgeReader
+from vibey.infrastructure.gh.services.interfaces.forge_inventory_interface import (
+    ForgeInventoryInterface,
 )
-from vibey.infrastructure.gh.forge_snapshot import (
-    CLASSES,
-    EXCLUDED,
-    ForgeSnapshot,
-    GithubForgeReader,
-    JsonlSnapshotStore,
-    digest,
-)
-from vibey.infrastructure.gh.gh_transport import GhTransport
-from vibey.infrastructure.gh.interfaces.forge_snapshot_interface import ForgeInventoryInterface
+from vibey.infrastructure.gh.services.json_forge_inventory import JsonForgeInventory
 
-HOMES = {spec.name for spec in CLASSES} | {name for name, _ in EXCLUDED}
+HOMES = {spec.name for spec in ForgeSnapshot.classes()} | {
+    name for name, _ in ForgeSnapshot.EXCLUDED
+}
 
 
 class FakeInventory(ForgeInventoryInterface):
@@ -81,15 +76,15 @@ def test_every_class_either_api_exposes_is_captured_or_excluded(forge):
 
 def test_an_exposed_class_with_no_home_is_found_by_the_same_rule():
     exposed = JsonForgeInventory().classes("github")
-    dropped = [(n, r) for n, r in EXCLUDED if n != "webhook"]
-    assert sorted(set(exposed) - ({s.name for s in CLASSES} | {n for n, _ in dropped})) == [
-        "webhook"
-    ]
+    dropped = [(n, r) for n, r in ForgeSnapshot.EXCLUDED if n != "webhook"]
+    assert sorted(
+        set(exposed) - ({s.name for s in ForgeSnapshot.classes()} | {n for n, _ in dropped})
+    ) == ["webhook"]
 
 
 def test_the_shipped_list_names_each_native_group_once_and_says_what_it_read():
-    document = json.loads(INVENTORY_PATH.read_text(encoding="utf-8"))
-    assert document["schema"] == INVENTORY_SCHEMA
+    document = json.loads(JsonForgeInventory.INVENTORY_PATH.read_text(encoding="utf-8"))
+    assert document["schema"] == JsonForgeInventory.INVENTORY_SCHEMA
     for name, forge in document["forges"].items():
         natives = [entry["native"] for entry in forge["entries"]]
         assert len(natives) == len(set(natives)), name
@@ -105,10 +100,14 @@ def test_github_was_read_in_full_and_forgejo_was_not():
 
 
 def test_the_digest_is_over_the_document_not_its_whitespace(tmp_path):
-    document = json.loads(INVENTORY_PATH.read_text(encoding="utf-8"))
+    document = json.loads(JsonForgeInventory.INVENTORY_PATH.read_text(encoding="utf-8"))
     spaced = write(tmp_path / "spaced.json", document)
     spaced.write_text(json.dumps(document, indent=4), encoding="utf-8")
-    assert JsonForgeInventory(spaced).sha256 == JsonForgeInventory().sha256 == digest(document)
+    assert (
+        JsonForgeInventory(spaced).sha256
+        == JsonForgeInventory().sha256
+        == ForgeSnapshot.digest(document)
+    )
 
 
 # ----------------------------------------------------------------------------- the manifest
@@ -168,7 +167,7 @@ def test_the_command_holds_a_github_capture_to_the_inventory(
     monkeypatch.chdir(tmp_path)
     fake_gh.script(World.seeded().answers())
     out = tmp_path / "snap"
-    assert main(["forge-snapshot", "--out", str(out), "--repo", REPO]) == 0
+    assert Cli.main(["forge-snapshot", "--out", str(out), "--repo", REPO]) == 0
     printed = capsys.readouterr()
     assert "neither captured nor excluded" not in printed.err
     assert "inventory was not read in full" not in printed.err
@@ -184,7 +183,7 @@ def test_the_command_names_the_classes_with_no_home(fake_gh, tmp_path, monkeypat
     fake = FakeInventory({"github": ("zebra", "aardvark")}, verified=False)
     monkeypatch.setattr(forge_inventory, "JsonForgeInventory", lambda: fake)
     out = tmp_path / "snap"
-    assert main(["forge-snapshot", "--out", str(out), "--repo", REPO]) == 1
+    assert Cli.main(["forge-snapshot", "--out", str(out), "--repo", REPO]) == 1
     err = capsys.readouterr().err
     assert "API class(es) neither captured nor excluded: aardvark, zebra" in err
     assert "the github inventory was not read in full" in err
@@ -194,7 +193,7 @@ def test_the_command_says_when_a_forge_has_no_inventory(fake_gh, tmp_path, monke
     monkeypatch.chdir(tmp_path)
     fake_gh.script(World.seeded().answers())
     monkeypatch.setattr(forge_inventory, "JsonForgeInventory", lambda: FakeInventory({}))
-    assert main(["forge-snapshot", "--out", str(tmp_path / "snap"), "--repo", REPO]) == 1
+    assert Cli.main(["forge-snapshot", "--out", str(tmp_path / "snap"), "--repo", REPO]) == 1
     assert "no inventory of what the github API exposes, so no account" in capsys.readouterr().out
 
 
@@ -210,9 +209,15 @@ def test_a_file_that_is_not_an_inventory_is_refused(tmp_path):
 
 def test_an_inventory_of_no_forge_is_refused(tmp_path):
     with pytest.raises(ValueError, match="inventories no forge"):
-        JsonForgeInventory(write(tmp_path / "a.json", {"schema": INVENTORY_SCHEMA, "forges": {}}))
+        JsonForgeInventory(
+            write(
+                tmp_path / "a.json", {"schema": JsonForgeInventory.INVENTORY_SCHEMA, "forges": {}}
+            )
+        )
     with pytest.raises(ValueError, match="inventories no forge"):
-        JsonForgeInventory(write(tmp_path / "b.json", {"schema": INVENTORY_SCHEMA}))
+        JsonForgeInventory(
+            write(tmp_path / "b.json", {"schema": JsonForgeInventory.INVENTORY_SCHEMA})
+        )
 
 
 @pytest.mark.parametrize(
@@ -231,14 +236,14 @@ def test_an_inventory_of_no_forge_is_refused(tmp_path):
     ],
 )
 def test_a_damaged_forge_entry_is_refused_by_name(tmp_path, forge, message):
-    document = {"schema": INVENTORY_SCHEMA, "forges": {"github": forge}}
+    document = {"schema": JsonForgeInventory.INVENTORY_SCHEMA, "forges": {"github": forge}}
     with pytest.raises(ValueError, match=f"github.*{message}"):
         JsonForgeInventory(write(tmp_path / "a.json", document))
 
 
 def test_verified_is_true_only_when_the_file_says_true(tmp_path):
     document = {
-        "schema": INVENTORY_SCHEMA,
+        "schema": JsonForgeInventory.INVENTORY_SCHEMA,
         "forges": {
             "a": forge_entry(("issues", "issue")),
             "b": {**forge_entry(("issues", "issue")), "verified": "yes"},

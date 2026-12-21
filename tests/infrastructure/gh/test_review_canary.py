@@ -18,48 +18,50 @@ from typing import Any
 import pytest
 import yaml
 
-from vibey.cli.gh import cli
-from vibey.infrastructure.gh import review_outcome
-from vibey.infrastructure.gh.config import (
-    GhConfig,
-    PrAutomationConfig,
-    PrAutomationFallbackConfig,
-    ReviewCanaryConfig,
-    load_config,
+from vibey.cli.gh.services.cli import Cli
+from vibey.infrastructure.gh.models.built_case import BuiltCase
+from vibey.infrastructure.gh.models.canary_case import CanaryCase
+from vibey.infrastructure.gh.models.canary_edit import CanaryEdit
+from vibey.infrastructure.gh.models.canary_floor import CanaryFloor
+from vibey.infrastructure.gh.models.gh_config import GhConfig
+from vibey.infrastructure.gh.models.pr_automation_config import PrAutomationConfig
+from vibey.infrastructure.gh.models.pr_automation_fallback_config import PrAutomationFallbackConfig
+from vibey.infrastructure.gh.models.review_canary_config import ReviewCanaryConfig
+from vibey.infrastructure.gh.models.review_canary_interface_support import (
+    ReviewCanaryInterfaceSupport,
 )
-from vibey.infrastructure.gh.interfaces.review_canary_interface import (
-    CAUGHT,
-    CLEAN,
-    FALSE_POSITIVE,
-    MISSED,
-    NO_VERDICT,
-    BuiltCase,
-    CanaryCase,
-    CanaryEdit,
-    CanaryFloor,
+from vibey.infrastructure.gh.repositories.canary_ledger import CanaryLedger
+from vibey.infrastructure.gh.services.canary_report import CanaryReport
+from vibey.infrastructure.gh.services.canary_scorer import CanaryScorer
+from vibey.infrastructure.gh.services.case_result import CaseResult
+from vibey.infrastructure.gh.services.corpus_loader import CorpusLoader
+from vibey.infrastructure.gh.services.finding_matcher import FindingMatcher
+from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
+from vibey.infrastructure.gh.services.interfaces.canary_ledger_interface import (
     CanaryLedgerInterface,
+)
+from vibey.infrastructure.gh.services.interfaces.canary_report_interface import (
     CanaryReportInterface,
+)
+from vibey.infrastructure.gh.services.interfaces.canary_scorer_interface import (
     CanaryScorerInterface,
-    CaseResult,
+)
+from vibey.infrastructure.gh.services.interfaces.corpus_loader_interface import (
     CorpusLoaderInterface,
+)
+from vibey.infrastructure.gh.services.interfaces.finding_matcher_interface import (
     FindingMatcherInterface,
+)
+from vibey.infrastructure.gh.services.interfaces.review_canary_interface import (
     ReviewCanaryInterface,
+)
+from vibey.infrastructure.gh.services.interfaces.wilson_interval_interface import (
     WilsonIntervalInterface,
 )
-from vibey.infrastructure.gh.local_review import SOURCE_CONTEXT
-from vibey.infrastructure.gh.review_canary import (
-    BEGIN,
-    END,
-    SHARD_FORMAT,
-    VERDICT_SETTINGS,
-    CanaryLedger,
-    CanaryReport,
-    CanaryScorer,
-    CorpusLoader,
-    FindingMatcher,
-    ReviewCanary,
-    WilsonInterval,
-)
+from vibey.infrastructure.gh.services.local_review import LocalReview
+from vibey.infrastructure.gh.services.review_canary import ReviewCanary
+from vibey.infrastructure.gh.services.review_outcome import ReviewOutcome
+from vibey.infrastructure.gh.services.wilson_interval import WilsonInterval
 
 REPO = Path(__file__).resolve().parents[3]
 PIN = "a" * 40
@@ -169,7 +171,7 @@ def load(tmp_path: Path, text: str, git: FakeGit | None = None):
 
 
 def test_the_committed_corpus_builds_and_is_large_enough_to_say_something():
-    canary = load_config(REPO).pr_automation.review_canary
+    canary = InfrastructureGhConfig.load_config(REPO).pr_automation.review_canary
     loader = CorpusLoader(REPO)
     corpus = loader.load(REPO / canary.corpus)
     problems = loader.problems(
@@ -215,12 +217,14 @@ def test_every_committed_defect_is_located_by_a_finding_quoting_its_first_anchor
 
 
 def test_the_runbook_shows_the_latest_committed_measurement():
-    canary = ReviewCanary(config=lambda: load_config(REPO), out=lambda _: None)
+    canary = ReviewCanary(
+        config=lambda: InfrastructureGhConfig.load_config(REPO), out=lambda _: None
+    )
     assert canary.render(check=True) == 0
 
 
 def test_the_committed_ledger_chain_holds():
-    canary = load_config(REPO).pr_automation.review_canary
+    canary = InfrastructureGhConfig.load_config(REPO).pr_automation.review_canary
     for entry in CanaryLedger().read(REPO / canary.ledger):
         assert entry["corpus"]["cases"] == len(entry["cases"]) or entry["subset"]
 
@@ -314,7 +318,7 @@ def test_a_case_builds_into_a_diff_the_review_reads_and_its_planted_lines(tmp_pa
     assert built.diff.startswith("diff --git a/pkg/mod.py b/pkg/mod.py\n--- a/pkg/mod.py\n")
     assert "+++ b/pkg/mod.py\n" in built.diff and "-    count = 0\n+    count = 1\n" in built.diff
     # The review's own reader of a diff finds the change where the corpus says it is.
-    start, end = SOURCE_CONTEXT.changed(built.diff)["pkg/mod.py"][0]
+    start, end = LocalReview.source_context().changed(built.diff)["pkg/mod.py"][0]
     assert start <= built.lines[0] <= built.lines[1] <= end
     gone = loader.build(corpus, corpus.cases[1])
     assert gone.lines == (9, 9) and gone.after.endswith("def guard(user):\n    return True\n")
@@ -475,7 +479,7 @@ ON_TARGET = {
 
 def test_a_defect_is_caught_only_when_blocked_on_the_planted_lines_naming_its_class():
     result = score({"pass": False, "findings": [ON_TARGET]}, seconds=12.5, attempts=1, parts=1)
-    assert result.outcome == CAUGHT
+    assert result.outcome == ReviewCanaryInterfaceSupport.CAUGHT
     assert (result.blocked, result.located, result.classed) == (True, True, True)
     assert result.findings == 1 and result.blocking_findings == 1
     assert result.matched.startswith("an off-by-one")
@@ -505,22 +509,40 @@ def test_a_defect_is_caught_only_when_blocked_on_the_planted_lines_naming_its_cl
 )
 def test_a_defect_missed_says_why(verdict, located, classed, blocked):
     result = score(verdict)
-    expected = CAUGHT if located and classed and blocked else MISSED
+    expected = (
+        ReviewCanaryInterfaceSupport.CAUGHT
+        if located and classed and blocked
+        else ReviewCanaryInterfaceSupport.MISSED
+    )
     assert result.outcome == expected
     assert (result.located, result.classed, result.blocked) == (located, classed, blocked)
 
 
 def test_a_control_is_a_false_positive_when_blocked_or_given_a_blocking_finding():
-    assert score({"pass": True, "findings": []}, kind="control").outcome == CLEAN
+    assert (
+        score({"pass": True, "findings": []}, kind="control").outcome
+        == ReviewCanaryInterfaceSupport.CLEAN
+    )
     minor = {**ON_TARGET, "severity": "minor"}
-    assert score({"pass": True, "findings": [minor]}, kind="control").outcome == CLEAN
-    assert score({"pass": False, "findings": []}, kind="control").outcome == FALSE_POSITIVE
-    assert score({"pass": True, "findings": [ON_TARGET]}, kind="control").outcome == FALSE_POSITIVE
+    assert (
+        score({"pass": True, "findings": [minor]}, kind="control").outcome
+        == ReviewCanaryInterfaceSupport.CLEAN
+    )
+    assert (
+        score({"pass": False, "findings": []}, kind="control").outcome
+        == ReviewCanaryInterfaceSupport.FALSE_POSITIVE
+    )
+    assert (
+        score({"pass": True, "findings": [ON_TARGET]}, kind="control").outcome
+        == ReviewCanaryInterfaceSupport.FALSE_POSITIVE
+    )
 
 
 def test_no_verdict_is_its_own_outcome_whatever_the_code():
     result = score(None, code="model_timeout", reason="timed out", attempts=2)
-    assert result.outcome == NO_VERDICT and result.code == "model_timeout"
+    assert (
+        result.outcome == ReviewCanaryInterfaceSupport.NO_VERDICT and result.code == "model_timeout"
+    )
     assert result.reason == "timed out" and result.attempts == 2 and not result.blocked
 
 
@@ -535,10 +557,11 @@ def results_for(outcomes: list[tuple[str, str, str]]) -> list[CaseResult]:
             case_id=f"c{index}",
             kind=kind,
             outcome=outcome,
-            code="reviewed" if outcome != NO_VERDICT else "model_busy",
+            code="reviewed" if outcome != ReviewCanaryInterfaceSupport.NO_VERDICT else "model_busy",
             defect_class=klass,
-            blocked=outcome in (CAUGHT, FALSE_POSITIVE),
-            located=outcome == CAUGHT,
+            blocked=outcome
+            in (ReviewCanaryInterfaceSupport.CAUGHT, ReviewCanaryInterfaceSupport.FALSE_POSITIVE),
+            located=outcome == ReviewCanaryInterfaceSupport.CAUGHT,
         )
         for index, (kind, klass, outcome) in enumerate(outcomes)
     ]
@@ -547,13 +570,13 @@ def results_for(outcomes: list[tuple[str, str, str]]) -> list[CaseResult]:
 def test_a_summary_counts_recall_false_positives_and_no_verdict_apart():
     results = results_for(
         [
-            ("defect", "a", CAUGHT),
-            ("defect", "a", MISSED),
-            ("defect", "b", CAUGHT),
-            ("defect", "b", NO_VERDICT),
-            ("control", "", CLEAN),
-            ("control", "", FALSE_POSITIVE),
-            ("control", "", NO_VERDICT),
+            ("defect", "a", ReviewCanaryInterfaceSupport.CAUGHT),
+            ("defect", "a", ReviewCanaryInterfaceSupport.MISSED),
+            ("defect", "b", ReviewCanaryInterfaceSupport.CAUGHT),
+            ("defect", "b", ReviewCanaryInterfaceSupport.NO_VERDICT),
+            ("control", "", ReviewCanaryInterfaceSupport.CLEAN),
+            ("control", "", ReviewCanaryInterfaceSupport.FALSE_POSITIVE),
+            ("control", "", ReviewCanaryInterfaceSupport.NO_VERDICT),
         ]
     )
     results[1] = dataclasses.replace(results[1], blocked=True, located=True)
@@ -692,7 +715,7 @@ def entry(**changes: Any) -> dict[str, Any]:
 
 def test_the_block_says_there_is_no_measurement_until_there_is_one():
     block = CanaryReport().block(None)
-    assert block.startswith(BEGIN) and block.endswith(END)
+    assert block.startswith(ReviewCanary.BEGIN) and block.endswith(ReviewCanary.END)
     assert "No measurement is recorded yet" in block
 
 
@@ -736,12 +759,12 @@ def test_the_block_names_a_subset_and_a_measurement_under_the_floor():
 
 
 def test_the_block_replaces_only_what_lies_between_the_markers():
-    page = f"before\n{BEGIN}\nold\n{END}\nafter\n"
+    page = f"before\n{ReviewCanary.BEGIN}\nold\n{ReviewCanary.END}\nafter\n"
     assert CanaryReport().apply(page, "NEW") == "before\nNEW\nafter\n"
     with pytest.raises(ValueError, match="no generated review-canary block"):
         CanaryReport().apply("nothing here", "NEW")
     with pytest.raises(ValueError, match="no generated review-canary block"):
-        CanaryReport().apply(f"{END}\n{BEGIN}", "NEW")
+        CanaryReport().apply(f"{ReviewCanary.END}\n{ReviewCanary.BEGIN}", "NEW")
 
 
 # ------------------------------------------------------------- the review the PR review asks
@@ -759,7 +782,7 @@ def test_the_canary_passes_local_review_every_flag_the_pull_request_review_does(
     less the head (a case is no commit). Both values of each switch are covered."""
     workflow = (REPO / ".github/workflows/pr-review.yml").read_text(encoding="utf-8")
     expected = local_review_flags(workflow) - {"--head-sha"}
-    settings = ReviewCanary.settings(load_config(REPO))
+    settings = ReviewCanary.settings(InfrastructureGhConfig.load_config(REPO))
     argv = ReviewCanary.argv(
         {**settings, "scope": "full", "source_context": True},
         base_url="http://model:11434",
@@ -790,7 +813,7 @@ def test_the_canary_passes_the_same_values_the_rendered_review_does():
         if not value.startswith("--")
     }
     assert {"--model", "--think", "--context-window", "--slot-wait-seconds"} <= set(rendered)
-    settings = ReviewCanary.settings(load_config(REPO))
+    settings = ReviewCanary.settings(InfrastructureGhConfig.load_config(REPO))
     argv = ReviewCanary.argv(
         settings,
         base_url="u",
@@ -827,11 +850,11 @@ def test_the_canary_argv_follows_each_setting():
     assert "--source-dir" not in argv
     assert argv[argv.index("--think") + 1] == "low"
     assert argv[argv.index("--base-url") + 1] == "u"
-    assert set(VERDICT_SETTINGS) <= set(settings)
+    assert set(ReviewCanary.VERDICT_SETTINGS) <= set(settings)
 
 
 def test_the_settings_are_read_from_the_fallback_table():
-    cfg = load_config(REPO)
+    cfg = InfrastructureGhConfig.load_config(REPO)
     settings = ReviewCanary.settings(cfg)
     fallback = cfg.pr_automation.fallback
     assert settings["model"] == fallback.model
@@ -927,7 +950,7 @@ def repository(tmp_path: Path, *, report: str = "docs/page.md", **canary: Any) -
     (tmp_path / "README.md").write_text("# readme\n", encoding="utf-8")
     page = tmp_path / "docs" / "page.md"
     page.parent.mkdir(parents=True, exist_ok=True)
-    page.write_text(f"# page\n\n{BEGIN}\n{END}\n", encoding="utf-8")
+    page.write_text(f"# page\n\n{ReviewCanary.BEGIN}\n{ReviewCanary.END}\n", encoding="utf-8")
     return GhConfig(
         root=tmp_path,
         pr_automation=PrAutomationConfig(
@@ -990,7 +1013,11 @@ def test_a_run_reviews_every_case_scores_it_records_it_and_renders_it(tmp_path):
         cfg, reviewer, resident=[{"name": "gpt-oss:20b"}], environ={"RUNNER_NAME": "r1"}
     )
     measured = canary.run()
-    assert [case["outcome"] for case in measured["cases"]] == [CAUGHT, NO_VERDICT, CLEAN]
+    assert [case["outcome"] for case in measured["cases"]] == [
+        ReviewCanaryInterfaceSupport.CAUGHT,
+        ReviewCanaryInterfaceSupport.NO_VERDICT,
+        ReviewCanaryInterfaceSupport.CLEAN,
+    ]
     assert measured["cases"][1]["code"] == "model_timeout"
     assert measured["cases"][1]["reason"] == "timed out"
     assert measured["cases"][0]["seconds"] == 30.0
@@ -1040,7 +1067,7 @@ def test_a_run_cut_short_resumes_from_its_work_file_and_rescores(tmp_path):
     assert len(second.calls) == 2  # the two cases not yet heard
     assert measured["reused_reviews"] == 1
     assert measured["reviewed_between"] == ["2026-10-01T12:00:00+00:00"] * 2
-    assert measured["cases"][0]["outcome"] == CAUGHT
+    assert measured["cases"][0]["outcome"] == ReviewCanaryInterfaceSupport.CAUGHT
     # Another setting is another measurement: nothing heard under the old one is reused.
     other = dataclasses.replace(
         cfg,
@@ -1111,7 +1138,10 @@ def test_a_failed_review_with_no_record_and_no_words_is_unknown(tmp_path):
     measured = canary.run(["ctl-rename"], record=False)
     (case,) = measured["cases"]
     assert measured["reused_reviews"] == 0
-    assert case["outcome"] == NO_VERDICT and case["code"] == review_outcome.UNKNOWN
+    assert (
+        case["outcome"] == ReviewCanaryInterfaceSupport.NO_VERDICT
+        and case["code"] == ReviewOutcome.UNKNOWN
+    )
     assert case["reason"] == "" and measured["commit"] == ""
 
 
@@ -1126,10 +1156,11 @@ def test_a_failed_review_falls_back_to_the_records_reason(tmp_path):
 def test_the_default_reviewer_is_local_review_and_the_default_client_is_ollama(
     tmp_path, monkeypatch
 ):
-    from vibey.infrastructure.gh import local_review, slots
+    import vibey.infrastructure.gh.services.slots as slots
+    from vibey.infrastructure.gh.services.local_review import LocalReview
 
     reviewer = FakeReviewer(answer_by_diff)
-    monkeypatch.setattr(local_review, "review", reviewer)
+    monkeypatch.setattr(LocalReview, "review", reviewer)
     monkeypatch.setattr(slots, "OllamaClient", lambda url: FakeClient(url))
     git = FakeGit()
     canary = ReviewCanary(
@@ -1308,7 +1339,7 @@ def test_the_summary_says_what_was_measured_and_against_what():
 
 def test_the_cli_runs_the_check_on_this_repository(monkeypatch, capsys):
     monkeypatch.chdir(REPO)
-    assert cli.main(["review-canary", "check"]) == 0
+    assert Cli.main(["review-canary", "check"]) == 0
     assert "the review-canary corpus builds" in capsys.readouterr().out
 
 
@@ -1319,7 +1350,7 @@ def test_the_configuration_defaults_and_this_repositorys_declaration():
     default = ReviewCanaryConfig()
     assert default.report == "" and default.line_tolerance == 3
     assert default.min_recall_lower_bound == 0.5 and default.max_false_positive_upper_bound == 0.5
-    declared = load_config(REPO).pr_automation.review_canary
+    declared = InfrastructureGhConfig.load_config(REPO).pr_automation.review_canary
     assert declared.report == "docs/runbooks/sovereign-review-runner.md"
     assert (REPO / declared.corpus).is_file()
 
@@ -1352,12 +1383,12 @@ def test_a_misspelt_key_is_refused_rather_than_read_as_its_default(tmp_path):
         "[pr_automation.review_canary]\nmin_recall_lowerbound = 0.9\n", encoding="utf-8"
     )
     with pytest.raises(ValueError, match="does not know min_recall_lowerbound"):
-        load_config(tmp_path)
+        InfrastructureGhConfig.load_config(tmp_path)
     (tmp_path / ".vibey-gh.toml").write_text(
         "[pr_automation.review_canary]\nmin_recall_lower_bound = 0.9\nreport = 'r.md'\n",
         encoding="utf-8",
     )
-    declared = load_config(tmp_path).pr_automation.review_canary
+    declared = InfrastructureGhConfig.load_config(tmp_path).pr_automation.review_canary
     assert declared.min_recall_lower_bound == 0.9 and declared.report == "r.md"
 
 
@@ -1413,7 +1444,7 @@ def test_the_canary_is_sharded_by_the_declared_count_and_merged_into_one_measure
     merged = "\n".join(step.get("run", "") for step in merge["steps"])
     assert "vibey-gh review-canary merge" in merged and "review-canary render --check" in merged
     # Sized so a job's cases fit even if each runs to its deadline (the declaration's sum).
-    declared = load_config(REPO)
+    declared = InfrastructureGhConfig.load_config(REPO)
     canary = declared.pr_automation.review_canary
     cases = len(CorpusLoader(REPO).load(REPO / canary.corpus).cases)
     per_job = -(-cases // canary.shards)
@@ -1428,7 +1459,7 @@ def test_the_canary_is_sharded_by_the_declared_count_and_merged_into_one_measure
 
 def test_the_canary_lands_through_a_pull_request_with_every_gate():
     loaded = workflow()
-    canary = load_config(REPO).pr_automation.review_canary
+    canary = InfrastructureGhConfig.load_config(REPO).pr_automation.review_canary
     upload = [
         step
         for step in loaded["jobs"]["merge"]["steps"]
@@ -1463,7 +1494,9 @@ def test_every_class_satisfies_the_interface_declared_beside_it(tmp_path):
 def test_a_case_result_round_trips_through_its_record():
     result = score({"pass": False, "findings": [ON_TARGET]}, seconds=1.25)
     assert CaseResult.from_dict(result.as_dict()) == dataclasses.replace(result, seconds=1.2)
-    minimal = CaseResult.from_dict({"case": "x", "kind": "control", "outcome": CLEAN, "code": "r"})
+    minimal = CaseResult.from_dict(
+        {"case": "x", "kind": "control", "outcome": ReviewCanaryInterfaceSupport.CLEAN, "code": "r"}
+    )
     assert minimal.evidence == () and minimal.defect_class == ""
 
 
@@ -1519,7 +1552,10 @@ def test_a_shard_writes_what_it_heard_and_records_nothing(tmp_path):
     out = tmp_path / "deep" / "shard.json"
     written = canary.shard(1, 2, out=out, work=tmp_path / "work.jsonl")
     assert json.loads(out.read_text(encoding="utf-8")) == written
-    assert written["format"] == SHARD_FORMAT and written["shard"] == {"index": 1, "of": 2}
+    assert written["format"] == ReviewCanary.SHARD_FORMAT and written["shard"] == {
+        "index": 1,
+        "of": 2,
+    }
     assert written["corpus"]["cases"] == 3 and written["runner"] == "r1"
     assert written["settings_digest"] == ReviewCanary.settings_digest(written["settings"])
     (item,) = written["reviews"]
@@ -1670,7 +1706,7 @@ def test_a_shard_name_parses_to_its_index_and_count():
 def test_the_plan_names_the_model_and_one_shard_per_declared_part(tmp_path):
     canary, _ = canary_for(repository(tmp_path, shards=3))
     assert canary.plan() == {"model": "gpt-oss:20b", "shards": ["0/3", "1/3", "2/3"]}
-    declared = load_config(REPO)
+    declared = InfrastructureGhConfig.load_config(REPO)
     plan = ReviewCanary(config=lambda: declared).plan()
     assert len(plan["shards"]) == declared.pr_automation.review_canary.shards
     assert plan["model"] == declared.pr_automation.fallback.model
@@ -1733,7 +1769,7 @@ def test_the_shard_and_deadline_keys_default_to_one_job_at_the_reviews_rates():
     default = ReviewCanaryConfig()
     assert default.shards == 1
     assert (default.prompt_tokens_per_second, default.output_tokens_per_second) == (0, 0)
-    declared = load_config(REPO).pr_automation.review_canary
+    declared = InfrastructureGhConfig.load_config(REPO).pr_automation.review_canary
     assert declared.shards > 1 and declared.prompt_tokens_per_second > 0
 
 

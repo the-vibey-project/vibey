@@ -1,0 +1,258 @@
+# Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
+
+import json
+from collections.abc import Mapping
+from pathlib import Path
+from uuid import UUID
+
+import asyncpg
+
+from vibey.application.engine.contracts.project_record import ProjectRecord
+from vibey.application.engine.services.interfaces.notification_sink_interface import (
+    NotificationSinkInterface,
+)
+from vibey.domain.engine.models.checkout_held import CheckoutHeld
+from vibey.domain.engine.models.phase import Phase
+from vibey.infrastructure.engine.models.project_row_mapper import (
+    ProjectRowMapper,
+)
+from vibey.infrastructure.engine.repositories.interfaces.postgres_project_repository_interface import (
+    PostgresProjectRepositoryInterface,
+)
+from vibey.infrastructure.engine.repositories.ledger_repository import LedgerRepository
+from vibey.infrastructure.engine.repositories.project_repository import ProjectRepository
+from vibey.infrastructure.engine.services.interfaces.event_appender_interface import (
+    EventAppenderInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.phase_transitioned_draft_builder_interface import (
+    PhaseTransitionedDraftBuilderInterface,
+)
+
+
+class PostgresProjectRepository(PostgresProjectRepositoryInterface):
+    def __init__(
+        self,
+        pool: asyncpg.Pool,
+        *,
+        appender: EventAppenderInterface = LedgerRepository.default_event_appender(),
+        drafts: PhaseTransitionedDraftBuilderInterface | None = None,
+        rows: ProjectRowMapper | None = None,
+        notifications: NotificationSinkInterface | None = None,
+    ) -> None:
+        if drafts is None:
+            drafts = ProjectRepository.default_transition_drafts()
+        if rows is None:
+            rows = ProjectRepository.project_rows()
+        self._pool = pool
+        self._events = appender
+        self._drafts = drafts
+        self._rows = rows
+        self._notifications = notifications
+
+    @staticmethod
+    def _notification_failed(result: Mapping[str, object]) -> bool:
+        if result.get("enabled") is not True:
+            return False
+        if result.get("error"):
+            return True
+        webhooks = result.get("webhooks")
+        return isinstance(webhooks, list) and any(delivery is False for delivery in webhooks)
+
+    async def create(
+        self,
+        name: str,
+        repo_path: Path,
+        *,
+        max_cycles: int,
+        config: Mapping[str, object],
+    ) -> ProjectRecord:
+        """Insert a project in `intake` at `repo_path`, resolved to an absolute path.
+
+        A checkout held by a live project -- any phase but `abandoned`, `done` included --
+        refuses the insert (`project_repo_live_uniq`, migration 0021), and the refusal is
+        raised as `CheckoutHeld` naming the holder's id and phase, never as the driver's
+        unique violation. A checkout whose every earlier project was abandoned is free: the
+        abandoned rows stay, readable by id, and the new project is simply created beside
+        them. Any other unique violation is not this rule's and is raised unchanged.
+        """
+        path = str(repo_path.resolve())
+        async with self._pool.acquire() as conn:
+            try:
+                row = await conn.fetchrow(
+                    """
+                    INSERT INTO project (name, repo_path, max_cycles, config)
+                    VALUES ($1, $2, $3, $4::jsonb)
+                    RETURNING *
+                    """,
+                    name,
+                    path,
+                    max_cycles,
+                    json.dumps(dict(config)),
+                )
+            except asyncpg.exceptions.UniqueViolationError as refused:
+                if refused.constraint_name != ProjectRepository.LIVE_CHECKOUT_INDEX:
+                    raise
+                # Autocommit, so the failed insert left no transaction to abort: the
+                # read that names the holder runs on the same connection. At most one
+                # row can match -- the index this lookup mirrors guarantees it.
+                holder = await conn.fetchrow(ProjectRepository._LIVE_AT_PATH, path)
+                raise CheckoutHeld(
+                    path,
+                    holder_id=holder["id"] if holder is not None else None,
+                    holder_phase=holder["phase"] if holder is not None else None,
+                ) from refused
+            if row is None:
+                raise LookupError("project insert returned no row")
+            return self._rows.to_record(row)
+
+    async def get(self, project_id: UUID) -> ProjectRecord | None:
+        async with self._pool.acquire() as conn:
+            row = await conn.fetchrow("SELECT * FROM project WHERE id = $1", project_id)
+            return self._rows.to_record(row) if row is not None else None
+
+    async def get_latest(self) -> ProjectRecord | None:
+        """The newest project, what a command given no `PROJECT_ID` acts on: `created_at`
+        descending, then id, the order `list_all` lists in, so a tie has one answer.
+
+        Not a lookup by checkout, and deliberately not filtered by phase: an abandoned
+        project is still the latest when it is the newest. Where an abandoned and a live
+        project share a checkout the live one is always the newer -- a checkout is only
+        free to take once every project before it there was abandoned -- so of the two it
+        is the live one this returns.
+        """
+        async with self._pool.acquire() as conn:
+            row = await conn.fetchrow(
+                "SELECT * FROM project ORDER BY created_at DESC, id DESC LIMIT 1"
+            )
+            return self._rows.to_record(row) if row is not None else None
+
+    async def list_all(self) -> tuple[ProjectRecord, ...]:
+        """Every project, newest first: `created_at` descending, then id, so two projects
+        created in one instant still come back in one order every time.
+
+        Read through the shared row mapper, so a project in a phase a newer vibey wrote
+        is listed with its stored text (vibey#287) rather than taking the listing down.
+        """
+        async with self._pool.acquire() as conn:
+            rows = await conn.fetch("SELECT * FROM project ORDER BY created_at DESC, id DESC")
+            return tuple(self._rows.to_record(row) for row in rows)
+
+    async def transition(
+        self,
+        project_id: UUID,
+        *,
+        expected: Phase,
+        to: Phase,
+        cycle: int | None = None,
+        guard: str | None = None,
+    ) -> ProjectRecord:
+        """Compare-and-set the phase and ledger the move in ONE transaction.
+
+        The six-phase model is the product and the ledger is its evidence, so
+        every real move has to leave a `PhaseTransitioned` behind. Appending
+        after the CAS had committed would lose the event whenever the worker
+        died in between, and an append-only ledger has no way to put a lost
+        event back where it belonged. Replay stays safe because the CAS is
+        itself the guard: a second attempt finds the row already in `to`,
+        raises, and rolls the whole transaction back, so no event is written
+        twice and none is written without its transition.
+
+        `guard` is the caller's name for the rule that permitted the move (the
+        `reason` it handed `evaluate_transition`); it is recorded verbatim in
+        the payload and defaults to None rather than to any phrase this layer
+        invents on the caller's behalf.
+        """
+        async with self._pool.acquire() as conn, conn.transaction():
+            settled = await self.transition_on(
+                conn, project_id, expected=expected, to=to, cycle=cycle, guard=guard
+            )
+        await self.announce(settled, expected=expected)
+        return settled
+
+    async def transition_on(
+        self,
+        conn: asyncpg.Connection,
+        project_id: UUID,
+        *,
+        expected: Phase,
+        to: Phase,
+        cycle: int | None = None,
+        guard: str | None = None,
+        attribution: Mapping[str, object] | None = None,
+    ) -> ProjectRecord:
+        """The compare-and-set and its `PhaseTransitioned`, on the caller's connection and
+        inside the caller's transaction: `transition` wraps it in its own, and a store
+        whose move is one part of a larger change (`vibey abandon`) runs it in that
+        change's, so the move, its event and the rest commit or roll back together.
+        Announcing the move is the caller's, once its transaction has committed."""
+        if cycle is not None:
+            row = await conn.fetchrow(
+                """
+                UPDATE project
+                SET phase = $3, cycle = $4, updated_at = now()
+                WHERE id = $1 AND phase = $2
+                RETURNING *
+                """,
+                project_id,
+                expected.value,
+                to.value,
+                cycle,
+            )
+        else:
+            row = await conn.fetchrow(
+                """
+                UPDATE project
+                SET phase = $3, updated_at = now()
+                WHERE id = $1 AND phase = $2
+                RETURNING *
+                """,
+                project_id,
+                expected.value,
+                to.value,
+            )
+        if row is None:
+            raise ValueError(f"project {project_id} is not in expected phase {expected.value!r}")
+        settled = self._rows.to_record(row)
+        await self._events.append(
+            conn, self._drafts.build(settled, expected, guard, attribution=attribution)
+        )
+        return settled
+
+    async def announce(self, settled: ProjectRecord, *, expected: Phase) -> None:
+        """Tells the configured notification sink a committed move landed. Delivery never
+        undoes the move: a failure is logged, never raised."""
+        if self._notifications is None:
+            return
+        done = settled.phase is Phase.DONE
+        kind = "run_completed" if done else "phase_transitioned"
+        title = "Run Completed" if done else "Phase Transitioned"
+        message = (
+            f"Project completed in cycle {settled.cycle}"
+            if done
+            else f"Project entered {settled.phase.value}"
+        )
+        try:
+            result = await self._notifications.notify(
+                project_id=settled.project_id,
+                kind=kind,
+                title=title,
+                message=message,
+                payload={
+                    "from": expected.value,
+                    "to": settled.phase.value,
+                    "cycle": settled.cycle,
+                },
+                config=settled.config,
+            )
+            if self._notification_failed(result):
+                ProjectRepository.logger.warning(
+                    "notification delivery failed for project %s: %s",
+                    settled.project_id,
+                    result,
+                )
+        except Exception as exc:  # noqa: BLE001 - delivery cannot undo a committed transition
+            ProjectRepository.logger.warning(
+                "notification delivery raised for project %s: %s",
+                settled.project_id,
+                exc,
+            )

@@ -31,18 +31,25 @@ from tests.application.test_build_integrate_handler import FakeIntegration, Fake
 from tests.application.test_build_verify_handler import FakeGateRunner as VerifyGates
 from tests.application.test_build_verify_handler import FakeWorktrees as VerifyWorktrees
 from tests.application.test_design_handler import FakeDesignLedger, ScriptedQuestionProvider
-from vibey.application.engine.build_decompose_handler import BuildDecomposeHandler
-from vibey.application.engine.build_implement_handler import BuildImplementHandler
-from vibey.application.engine.build_integrate_handler import BuildIntegrateHandler, MergeOutcome
-from vibey.application.engine.build_verify_handler import BuildVerifyHandler, VerifyRepairPolicy
-from vibey.application.engine.design import DESIGN_STAGES
-from vibey.application.engine.design_handler import DesignInterviewHandler
-from vibey.application.engine.worker import Park
-from vibey.domain.engine.engine import EngineId
-from vibey.domain.engine.ledger import EventKind, LedgerEvent, Provenance, digest_event
-from vibey.domain.engine.phase import Phase
-from vibey.infrastructure.engine.engines.descriptors import CLAUDELOOP
-from vibey.infrastructure.engine.engines.scripted import ScriptedEngine
+from vibey.application.engine.models.merge_outcome import MergeOutcome
+from vibey.application.engine.models.park import Park
+from vibey.application.engine.models.verify_repair_policy import VerifyRepairPolicy
+from vibey.application.engine.services.build_decompose_handler import BuildDecomposeHandler
+from vibey.application.engine.services.build_implement_handler import BuildImplementHandler
+from vibey.application.engine.services.build_integrate_handler import BuildIntegrateHandler
+from vibey.application.engine.services.build_verify_handler import BuildVerifyHandler
+from vibey.application.engine.services.design import Design
+from vibey.application.engine.services.design_interview_handler import DesignInterviewHandler
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.ledger_event import LedgerEvent
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.services.ledger import Ledger
+from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
+    ClaudeloopLocalDescriptors,
+)
+from vibey.infrastructure.engine.services.scripted_engine import ScriptedEngine
 
 
 class _Clock:
@@ -102,7 +109,7 @@ def _design_interview(scratch: Path) -> ReplayRig:
 
     async def answer_every_stage() -> None:
         scripted = handler()
-        for index, _stage in enumerate(DESIGN_STAGES):
+        for index, _stage in enumerate(Design.DESIGN_STAGES):
             parked = await scripted.handle(job)
             assert isinstance(parked, Park)
             raised = await gates.raise_gate(project_id, job.id, parked.request)
@@ -162,7 +169,9 @@ def _implement(scratch: Path) -> ReplayRig:
         return BuildImplementHandler(
             worktrees=worktrees,
             provisioner=FakeProvisioner(),
-            engine=ScriptedEngine(descriptor=CLAUDELOOP, base_dir=scratch / "engine"),
+            engine=ScriptedEngine(
+                descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=scratch / "engine"
+            ),
             ledger=ledger,
             jobs=jobs,
             clock=_Clock(),
@@ -240,7 +249,9 @@ def _verify(scratch: Path) -> ReplayRig:
         return BuildVerifyHandler(
             worktrees=VerifyWorktrees(scratch),
             gates=VerifyGates(),
-            reviewer=ScriptedEngine(descriptor=CLAUDELOOP, base_dir=scratch / "engine"),
+            reviewer=ScriptedEngine(
+                descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=scratch / "engine"
+            ),
             ledger=ledger,
             jobs=jobs,
             clock=_Clock(),
@@ -282,7 +293,7 @@ class _ReaderOverLedger:
                 provenance=Provenance.AGENT,
                 produced_at=entry["at"],  # type: ignore[arg-type]
                 payload=entry["payload"],  # type: ignore[arg-type]
-                digest=digest_event(entry["payload"]),  # type: ignore[arg-type]
+                digest=Ledger.digest_event(entry["payload"]),  # type: ignore[arg-type]
             )
             for seq, entry in enumerate(self._ledger.entries, start=1)
         )
@@ -353,7 +364,9 @@ def _verify_failing(scratch: Path) -> ReplayRig:
         return BuildVerifyHandler(
             worktrees=VerifyWorktrees(scratch),
             gates=VerifyGates(returncode=1, stderr="assert 1 == 2"),
-            reviewer=ScriptedEngine(descriptor=CLAUDELOOP, base_dir=scratch / "engine"),
+            reviewer=ScriptedEngine(
+                descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=scratch / "engine"
+            ),
             ledger=ledger,
             jobs=jobs,
             clock=_Clock(),

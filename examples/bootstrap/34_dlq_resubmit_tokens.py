@@ -25,60 +25,57 @@ import os
 
 os.environ.setdefault("USE_MOCK_BOOTSTRAP", "true")
 
-from vibey.infrastructure.bootstrap.servicebus import (
-    InvalidResubmitToken,
-    issue_resubmit_token,
-    verify_resubmit_token,
-)
-from vibey.infrastructure.bootstrap.tokens import (
-    InvalidActionToken,
-    issue_action_token,
-    verify_action_token,
-)
+from vibey.infrastructure.bootstrap.models.invalid_resubmit_token import InvalidResubmitToken
+from vibey.infrastructure.bootstrap.services.dlq_digest import DlqDigest
+from vibey.infrastructure.bootstrap.services.invalid_action_token import InvalidActionToken
 
 
 def main() -> None:
     secret = "demo-signing-secret-from-key-vault"
 
     # ── 1. DLQ resubmit preset ──────────────────────────────────────────
-    resubmit_token = issue_resubmit_token(secret, ttl_seconds=300)
+    resubmit_token = DlqDigest.issue_resubmit_token(secret, ttl_seconds=300)
     print(f"resubmit token (first 40 chars): {resubmit_token[:40]}...")
     print(f"token length                    : {len(resubmit_token)} chars")
 
     # Valid verification (preset returns None on success)
-    verify_resubmit_token(secret, resubmit_token)
+    DlqDigest.verify_resubmit_token(secret, resubmit_token)
     print("verify_resubmit_token           : OK")
 
     # Wrong action — token signed for resubmit_dlq, but we ask "expected
     # something else" via the generic verifier:
     try:
-        verify_action_token(secret, resubmit_token, expected_action="other_action")
+        InvalidActionToken.verify_action_token(
+            secret, resubmit_token, expected_action="other_action"
+        )
     except InvalidActionToken as exc:
         print(f"wrong action rejected           : {exc}")
 
     # ── 2. Generic action tokens with custom payload ────────────────────
-    reset_token = issue_action_token(
+    reset_token = InvalidActionToken.issue_action_token(
         secret,
         action="password_reset",
         ttl_seconds=600,
         payload={"user_id": "alice", "reset_request_id": "req-42"},
     )
 
-    payload = verify_action_token(secret, reset_token, expected_action="password_reset")
+    payload = InvalidActionToken.verify_action_token(
+        secret, reset_token, expected_action="password_reset"
+    )
     print(f"\npassword_reset payload          : {payload}")
 
     # ── 3. Tampered token rejected ──────────────────────────────────────
     parts = reset_token.split(".")
     altered = ("A" if parts[0][0] != "A" else "B") + parts[0][1:] + "." + parts[1]
     try:
-        verify_action_token(secret, altered, expected_action="password_reset")
+        InvalidActionToken.verify_action_token(secret, altered, expected_action="password_reset")
     except InvalidActionToken as exc:
         print(f"tampered payload rejected       : {exc}")
 
     # ── 4. Expired token rejected ───────────────────────────────────────
-    expired = issue_action_token(secret, action="x", ttl_seconds=-1)
+    expired = InvalidActionToken.issue_action_token(secret, action="x", ttl_seconds=-1)
     try:
-        verify_action_token(secret, expired, expected_action="x")
+        InvalidActionToken.verify_action_token(secret, expired, expected_action="x")
     except InvalidActionToken as exc:
         print(f"expired token rejected          : {exc}")
 

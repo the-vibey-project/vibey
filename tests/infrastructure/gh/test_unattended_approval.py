@@ -20,14 +20,9 @@ from pathlib import Path
 
 import pytest
 
-from vibey.infrastructure.gh import doctor
-from vibey.infrastructure.gh.config import (
-    CODEOWNERS_SENTINEL,
-    DEFAULT_APPROVAL_FORBIDDEN,
-    UnattendedApprovalConfig,
-    expand_authors,
-    load_config,
-)
+from vibey.infrastructure.gh.models.unattended_approval_config import UnattendedApprovalConfig
+from vibey.infrastructure.gh.services.finding import Finding
+from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 
 GRANTED = {
     "enabled": True,
@@ -73,7 +68,10 @@ def test_the_default_grants_nothing() -> None:
 
 
 def test_an_absent_table_is_the_same_as_no_grant(tmp_path: Path) -> None:
-    assert load_config(write(tmp_path, None)).unattended_approval.enabled is False
+    assert (
+        InfrastructureGhConfig.load_config(write(tmp_path, None)).unattended_approval.enabled
+        is False
+    )
 
 
 def test_a_disabled_table_validates_nothing(tmp_path: Path) -> None:
@@ -87,7 +85,7 @@ def test_a_disabled_table_validates_nothing(tmp_path: Path) -> None:
 
 def test_the_loader_reads_every_key(tmp_path: Path) -> None:
     root = write(tmp_path, {**GRANTED, "require_all_gates": False})
-    grant = load_config(root).unattended_approval
+    grant = InfrastructureGhConfig.load_config(root).unattended_approval
     assert grant.enabled is True
     assert grant.branches == ("lane/*",)
     assert grant.authors == ("adammatthewsteinberger",)
@@ -97,8 +95,8 @@ def test_the_loader_reads_every_key(tmp_path: Path) -> None:
 
 def test_omitted_keys_take_their_declared_defaults(tmp_path: Path) -> None:
     root = write(tmp_path, {"enabled": True, "branches": ["lane/*"], "authors": list(AUTHORS)})
-    grant = load_config(root).unattended_approval
-    assert grant.forbidden_paths == DEFAULT_APPROVAL_FORBIDDEN
+    grant = InfrastructureGhConfig.load_config(root).unattended_approval
+    assert grant.forbidden_paths == InfrastructureGhConfig.DEFAULT_APPROVAL_FORBIDDEN
     assert grant.require_all_gates is True
 
 
@@ -218,7 +216,9 @@ def test_the_sentinel_expands_to_the_logins_codeowners_names(tmp_path: Path) -> 
         "/tests/live/**    @adammatthewsteinberger\n"
         "/docs/**          @adammatthewsteinberger @second-owner  # @ignored-comment\n",
     )
-    assert expand_authors((CODEOWNERS_SENTINEL,), tmp_path) == (
+    assert InfrastructureGhConfig.expand_authors(
+        (InfrastructureGhConfig.CODEOWNERS_SENTINEL,), tmp_path
+    ) == (
         "adammatthewsteinberger",
         "second-owner",
     )
@@ -227,7 +227,9 @@ def test_the_sentinel_expands_to_the_logins_codeowners_names(tmp_path: Path) -> 
 def test_the_sentinel_keeps_order_and_drops_duplicates(tmp_path: Path) -> None:
     """A login spelled out AND inherited appears once, where it was first named."""
     write_codeowners(tmp_path, "/docs/**  @adammatthewsteinberger @second-owner\n")
-    assert expand_authors(("adammatthewsteinberger", CODEOWNERS_SENTINEL, "third"), tmp_path) == (
+    assert InfrastructureGhConfig.expand_authors(
+        ("adammatthewsteinberger", InfrastructureGhConfig.CODEOWNERS_SENTINEL, "third"), tmp_path
+    ) == (
         "adammatthewsteinberger",
         "second-owner",
         "third",
@@ -236,7 +238,9 @@ def test_the_sentinel_keeps_order_and_drops_duplicates(tmp_path: Path) -> None:
 
 def test_a_list_without_the_sentinel_is_returned_unchanged(tmp_path: Path) -> None:
     write_codeowners(tmp_path, "/docs/**  @somebody-else\n")
-    assert expand_authors(("adammatthewsteinberger",), tmp_path) == ("adammatthewsteinberger",)
+    assert InfrastructureGhConfig.expand_authors(("adammatthewsteinberger",), tmp_path) == (
+        "adammatthewsteinberger",
+    )
 
 
 def test_a_missing_codeowners_file_expands_the_sentinel_to_nothing(tmp_path: Path) -> None:
@@ -247,19 +251,31 @@ def test_a_missing_codeowners_file_expands_the_sentinel_to_nothing(tmp_path: Pat
     only because the empty result fails closed: an empty allowlist authorises nobody, never
     everybody, and an enabled grant left with no authors is refused outright.
     """
-    assert expand_authors((CODEOWNERS_SENTINEL,), tmp_path) == ()
+    assert (
+        InfrastructureGhConfig.expand_authors(
+            (InfrastructureGhConfig.CODEOWNERS_SENTINEL,), tmp_path
+        )
+        == ()
+    )
     with pytest.raises(ValueError, match="authors must not be empty"):
         UnattendedApprovalConfig(
             enabled=True,
             branches=("lane/*",),
-            authors=expand_authors((CODEOWNERS_SENTINEL,), tmp_path),
+            authors=InfrastructureGhConfig.expand_authors(
+                (InfrastructureGhConfig.CODEOWNERS_SENTINEL,), tmp_path
+            ),
         )
 
 
 def test_a_codeowners_that_names_nobody_expands_to_nothing(tmp_path: Path) -> None:
     """The neighbouring case, and it must fail the same way rather than the opposite one."""
     write_codeowners(tmp_path, "# every line here is a comment\n\n")
-    assert expand_authors((CODEOWNERS_SENTINEL,), tmp_path) == ()
+    assert (
+        InfrastructureGhConfig.expand_authors(
+            (InfrastructureGhConfig.CODEOWNERS_SENTINEL,), tmp_path
+        )
+        == ()
+    )
 
 
 # --------------------------------------------------------------------------- the doctor
@@ -272,7 +288,7 @@ def test_doctor_reads_the_section_rather_than_merely_tolerating_it(tmp_path: Pat
     without teaching the loader and the doctor about it produced a config that parsed
     cleanly and failed the build.
     """
-    findings = doctor._check_unknown_keys(write(tmp_path, GRANTED))
+    findings = Finding._check_unknown_keys(write(tmp_path, GRANTED))
     messages = [dataclasses.astuple(f)[1] for f in findings]
     assert not [m for m in messages if "unattended_approval" in m], messages
 
@@ -284,7 +300,7 @@ def test_doctor_does_not_flag_the_author_allowlist(tmp_path: Path) -> None:
     to be enough -- but "ought to be enough" is what shipped a table the doctor rejected the
     first time, and a derivation is only a claim until something runs it.
     """
-    findings = doctor._check_unknown_keys(write(tmp_path, GRANTED))
+    findings = Finding._check_unknown_keys(write(tmp_path, GRANTED))
     messages = [dataclasses.astuple(f)[1] for f in findings]
     assert not [m for m in messages if "authors" in m], messages
 
@@ -294,5 +310,5 @@ def test_doctor_still_names_a_key_it_does_not_read(tmp_path: Path) -> None:
     root = write(tmp_path, GRANTED)
     with (root / ".vibey-gh.toml").open("a", encoding="utf-8") as handle:
         handle.write("invented_key = true\n")
-    messages = [dataclasses.astuple(f)[1] for f in doctor._check_unknown_keys(root)]
+    messages = [dataclasses.astuple(f)[1] for f in Finding._check_unknown_keys(root)]
     assert any("invented_key" in m for m in messages), messages

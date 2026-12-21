@@ -7,22 +7,25 @@ from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
+from unittest.mock import Mock
 from uuid import UUID, uuid4
 
 import pytest
 import typer
 from typer.testing import CliRunner
 
-from vibey.application.engine.dto import HumanGateRecord
-from vibey.cli.engine import main as cli_main
-from vibey.cli.engine.retry import RetryCommand
-from vibey.domain.engine.job import ATTEMPTS_EXHAUSTED_GATE_KIND
-from vibey.infrastructure.engine.worker_processes import ProcessInfo, StopPlan, StopReport
+from vibey.application.engine.contracts.human_gate_record import HumanGateRecord
+from vibey.cli.engine.controllers.main import Main
+from vibey.cli.engine.services.retry_command import RetryCommand
+from vibey.domain.engine.services.job import Job
+from vibey.infrastructure.engine.models.process_info import ProcessInfo
+from vibey.infrastructure.engine.models.stop_plan import StopPlan
+from vibey.infrastructure.engine.models.stop_report import StopReport
 
 PROJECT = UUID("6b45e169-4653-4a8d-941c-7440249dc8ef")
 
 
-def _gate(kind: str = ATTEMPTS_EXHAUSTED_GATE_KIND) -> HumanGateRecord:
+def _gate(kind: str = Job.ATTEMPTS_EXHAUSTED_GATE_KIND) -> HumanGateRecord:
     return HumanGateRecord(
         gate_id=uuid4(),
         project_id=PROJECT,
@@ -255,10 +258,10 @@ def test_the_command_passes_its_options_and_the_arguments_after_dashes(
         async def run(self, project_id: UUID, **kwargs: Any) -> None:
             seen.update(project_id=project_id, **kwargs)
 
-    monkeypatch.setattr(cli_main, "RETRY", Recorder())
+    monkeypatch.setattr(RetryCommand, "retry", Mock(return_value=Recorder()))
 
     result = CliRunner().invoke(
-        cli_main.app,
+        Main.app,
         [
             "retry",
             str(PROJECT),

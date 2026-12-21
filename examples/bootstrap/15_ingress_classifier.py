@@ -21,12 +21,12 @@ import os
 os.environ.setdefault("USE_MOCK_BOOTSTRAP", "true")
 os.environ.setdefault("AZURE_BOOTSTRAP_ALLOW_RESET", "1")
 
-from vibey.infrastructure.bootstrap.counters import _reset_counters, counter_snapshot
-from vibey.infrastructure.bootstrap.ingress import AttachmentClassifier
+from vibey.infrastructure.bootstrap.services.attachment_classifier import AttachmentClassifier
+from vibey.infrastructure.bootstrap.services.counters import Counters
 
 
 def main() -> None:
-    _reset_counters()
+    Counters._reset_counters()
     classifier = AttachmentClassifier()
 
     cases = [
@@ -91,7 +91,7 @@ def main() -> None:
             details += " ⚠ extension_mismatch"
         print(f"  {verdict:6} {name:14} {details}  // {narrative}")
 
-    counters = counter_snapshot()
+    counters = Counters.counter_snapshot()
 
     # ── Verified summary ──────────────────────────────────────────────
     print()

@@ -3,7 +3,7 @@
 
 The watermark is a position in the data -- the head commit of the last green scheduled run --
 never a timestamp. The decision is pure and lives in `CiAreas`; reading the watermark from the
-forge is `vibey.infrastructure.gh.ci_nightly`'s job (test_ci_nightly.py).
+forge is `vibey.infrastructure.gh.services.ci_nightly`'s job (test_ci_nightly.py).
 
 FAIL SAFE still rules: a skip is only ever the answer when the event is one declared to skip
 (`[events] skip_unchanged`, never an event whose checks gate a merge), the head and the
@@ -26,8 +26,9 @@ from tests.infrastructure.gh.test_ci_areas import (
     run_areas,
     synthetic,
 )
-from vibey.cli.gh.cli import main
-from vibey.infrastructure.gh.ci_areas import CiAreas, CiAreasCommand
+from vibey.cli.gh.services.cli import Cli
+from vibey.infrastructure.gh.services.ci_areas import CiAreas
+from vibey.infrastructure.gh.services.ci_areas_command import CiAreasCommand
 
 pytestmark = pytest.mark.skipif(
     not AREAS_TOML.is_file(), reason="the repository's CI maps are not beside this tenant"
@@ -181,7 +182,7 @@ def test_the_json_format_reports_the_skip_tier(capsys) -> None:
 
 
 def test_the_cli_passes_last_green_through(capsys) -> None:
-    status = main(
+    status = Cli.main(
         [
             "ci-areas",
             "--checkout",

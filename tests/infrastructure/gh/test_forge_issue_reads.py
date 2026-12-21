@@ -8,11 +8,11 @@ import json
 import pytest
 
 from tests.infrastructure.gh.forge_doubles import RoutedTransport
-from vibey.infrastructure.gh.forge import ISSUE_FACT_KEYS, SUBJECT_FACT_KEYS
-from vibey.infrastructure.gh.forge_forgejo import ForgejoForge
-from vibey.infrastructure.gh.forge_github import GitHubForge
-from vibey.infrastructure.gh.forge_gitlab import GitLabForge
-from vibey.infrastructure.gh.gh_transport import GhTransport
+from vibey.infrastructure.gh.models.forge import Forge
+from vibey.infrastructure.gh.services.forgejo_forge import ForgejoForge
+from vibey.infrastructure.gh.services.gh_transport import GhTransport
+from vibey.infrastructure.gh.services.git_hub_forge import GitHubForge
+from vibey.infrastructure.gh.services.git_lab_forge import GitLabForge
 
 ISSUE_FIELDS = "number,title,body,state,author,labels,comments,createdAt,url"
 SUBJECT_FIELDS = "number,title,body,state,author,labels,comments,url"
@@ -59,7 +59,7 @@ def test_forgejo_issue_subject_and_open_issues(tmp_path):
     forge = _forgejo(tmp_path)
     issue, problem = forge.issue_facts(7)
     assert problem == "" and issue is not None
-    assert set(issue) == set(ISSUE_FACT_KEYS)
+    assert set(issue) == set(Forge.ISSUE_FACT_KEYS)
     assert issue["state"] == "OPEN" and issue["body"] == ""
     assert issue["author"] == {"login": "alice"} and issue["labels"] == [{"name": "bug"}]
     assert [c["id"] for c in issue["comments"]] == ["1", "2"]
@@ -68,11 +68,11 @@ def test_forgejo_issue_subject_and_open_issues(tmp_path):
 
     pull, problem = forge.issue_facts(8)
     assert problem == "" and pull is not None
-    assert set(pull) == set(ISSUE_FACT_KEYS) | {"pull_request"}
+    assert set(pull) == set(Forge.ISSUE_FACT_KEYS) | {"pull_request"}
     assert pull["state"] == "CLOSED" and pull["author"] == {"login": "bob"}
 
     subject, _ = forge.subject_facts(8)
-    assert subject is not None and set(subject) == set(SUBJECT_FACT_KEYS)
+    assert subject is not None and set(subject) == set(Forge.SUBJECT_FACT_KEYS)
     assert subject["isPullRequest"] is True
     plain, _ = forge.subject_facts(7)
     assert plain is not None and plain["isPullRequest"] is False
@@ -130,7 +130,7 @@ def test_gitlab_issue_reads_and_refuses_subject_facts(tmp_path):
     forge = GitLabForge(root=tmp_path, repository="o/r", transport=RoutedTransport(routes))
     issue, problem = forge.issue_facts(7)
     assert problem == "" and issue is not None
-    assert set(issue) == set(ISSUE_FACT_KEYS)
+    assert set(issue) == set(Forge.ISSUE_FACT_KEYS)
     assert issue["body"] == "" and issue["number"] == 7 and issue["state"] == "OPEN"
     assert issue["labels"] == [{"name": "bug"}] and issue["author"] == {"login": "bob"}
     (comment,) = issue["comments"]

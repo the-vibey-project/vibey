@@ -5,13 +5,9 @@ and a retry that opens a larger window when the window was what ran out."""
 import pytest
 
 from tests.infrastructure.engines.test_ollama_chat import SequenceTransport, _cut_short
-from vibey.domain.engine.config import ConfigError
-from vibey.infrastructure.engine.engines.ollama_chat import (
-    DEFAULT_OLLAMA_RETRY_CONTEXT,
-    OLLAMA_RETRY_CONTEXT_ENV,
-    OLLAMA_THINK_ENV,
-    OllamaChatClient,
-)
+from vibey.domain.engine.models.config_error import ConfigError
+from vibey.infrastructure.engine.services.ollama_chat import OllamaChat
+from vibey.infrastructure.engine.services.ollama_chat_client import OllamaChatClient
 
 OK = {"message": {"content": '{"ok": true}'}}
 
@@ -37,14 +33,14 @@ async def test_the_retry_still_asks_for_its_own_lighter_level() -> None:
 
 
 def test_the_first_reasoning_level_is_read_from_the_environment_and_checked() -> None:
-    assert OLLAMA_THINK_ENV == "VIBEY_OLLAMA_THINK"
+    assert OllamaChat.OLLAMA_THINK_ENV == "VIBEY_OLLAMA_THINK"
     assert OllamaChatClient.from_environment({})._think is None
-    assert OllamaChatClient.from_environment({OLLAMA_THINK_ENV: ""})._think is None
-    assert OllamaChatClient.from_environment({OLLAMA_THINK_ENV: " LOW "})._think == "low"
-    assert OllamaChatClient.from_environment({OLLAMA_THINK_ENV: "false"})._think is False
-    assert OllamaChatClient.from_environment({OLLAMA_THINK_ENV: "none"})._think is None
+    assert OllamaChatClient.from_environment({OllamaChat.OLLAMA_THINK_ENV: ""})._think is None
+    assert OllamaChatClient.from_environment({OllamaChat.OLLAMA_THINK_ENV: " LOW "})._think == "low"
+    assert OllamaChatClient.from_environment({OllamaChat.OLLAMA_THINK_ENV: "false"})._think is False
+    assert OllamaChatClient.from_environment({OllamaChat.OLLAMA_THINK_ENV: "none"})._think is None
     with pytest.raises(ConfigError, match="VIBEY_OLLAMA_THINK: must be one of"):
-        OllamaChatClient.from_environment({OLLAMA_THINK_ENV: "loud"})
+        OllamaChatClient.from_environment({OllamaChat.OLLAMA_THINK_ENV: "loud"})
     with pytest.raises(ConfigError, match="VIBEY_OLLAMA_THINK: must be one of"):
         OllamaChatClient(think="loud")
 
@@ -93,13 +89,16 @@ async def test_a_configured_ceiling_above_the_retry_ceiling_is_never_lowered() -
 
 
 def test_the_retry_ceiling_is_read_from_the_environment_and_checked() -> None:
-    assert OLLAMA_RETRY_CONTEXT_ENV == "VIBEY_OLLAMA_RETRY_CONTEXT"
-    assert DEFAULT_OLLAMA_RETRY_CONTEXT == OllamaChatClient.CONTEXT_CEILING == 32768
+    assert OllamaChat.OLLAMA_RETRY_CONTEXT_ENV == "VIBEY_OLLAMA_RETRY_CONTEXT"
+    assert OllamaChat.DEFAULT_OLLAMA_RETRY_CONTEXT == OllamaChatClient.CONTEXT_CEILING == 32768
     assert OllamaChatClient.from_environment({})._retry_context == 32768
-    assert OllamaChatClient.from_environment({OLLAMA_RETRY_CONTEXT_ENV: ""})._retry_context == 32768
-    env = {OLLAMA_RETRY_CONTEXT_ENV: " 16384 "}
+    assert (
+        OllamaChatClient.from_environment({OllamaChat.OLLAMA_RETRY_CONTEXT_ENV: ""})._retry_context
+        == 32768
+    )
+    env = {OllamaChat.OLLAMA_RETRY_CONTEXT_ENV: " 16384 "}
     assert OllamaChatClient.from_environment(env)._retry_context == 16384
     with pytest.raises(ConfigError, match="VIBEY_OLLAMA_RETRY_CONTEXT: must be a whole number"):
-        OllamaChatClient.from_environment({OLLAMA_RETRY_CONTEXT_ENV: "big"})
+        OllamaChatClient.from_environment({OllamaChat.OLLAMA_RETRY_CONTEXT_ENV: "big"})
     with pytest.raises(ConfigError, match="VIBEY_OLLAMA_RETRY_CONTEXT: must be at least 4096"):
-        OllamaChatClient.from_environment({OLLAMA_RETRY_CONTEXT_ENV: "1000"})
+        OllamaChatClient.from_environment({OllamaChat.OLLAMA_RETRY_CONTEXT_ENV: "1000"})

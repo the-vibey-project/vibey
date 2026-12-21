@@ -8,16 +8,21 @@ from uuid import UUID, uuid4
 
 import pytest
 
-from vibey.application.engine.dto import AbandonmentReport, ProjectRecord
-from vibey.application.engine.interfaces import (
-    CallerIdentity,
-    ProjectAbandonmentInterface,
-    ProjectAbandonmentStore,
+from vibey.application.engine.contracts.abandonment_report import AbandonmentReport
+from vibey.application.engine.contracts.project_record import ProjectRecord
+from vibey.application.engine.services.interfaces.caller_identity_interface import (
+    CallerIdentityInterface,
 )
-from vibey.application.engine.project_abandonment import ProjectAbandonment
-from vibey.domain.engine.errors import InvalidAbandonment
-from vibey.domain.engine.phase import Phase
-from vibey.domain.engine.queue_priority import Caller
+from vibey.application.engine.services.interfaces.project_abandonment_interface import (
+    ProjectAbandonmentInterface,
+)
+from vibey.application.engine.services.interfaces.project_abandonment_store_interface import (
+    ProjectAbandonmentStoreInterface,
+)
+from vibey.application.engine.services.project_abandonment import ProjectAbandonment
+from vibey.domain.engine.models.caller import Caller
+from vibey.domain.engine.models.invalid_abandonment import InvalidAbandonment
+from vibey.domain.engine.models.phase import Phase
 
 AT = datetime(2026, 9, 29, 12, 0, tzinfo=UTC)
 PROJECT = ProjectRecord(
@@ -71,8 +76,8 @@ def _service() -> tuple[ProjectAbandonment, _Store]:
 def test_the_service_and_its_collaborators_satisfy_their_seams() -> None:
     service, store = _service()
     assert isinstance(service, ProjectAbandonmentInterface)
-    assert isinstance(store, ProjectAbandonmentStore)
-    assert isinstance(_Caller(), CallerIdentity)
+    assert isinstance(store, ProjectAbandonmentStoreInterface)
+    assert isinstance(_Caller(), CallerIdentityInterface)
 
 
 async def test_abandon_hands_the_store_the_checked_reason_the_label_and_the_account() -> None:

@@ -22,11 +22,10 @@ import os
 os.environ.setdefault("USE_MOCK_BOOTSTRAP", "true")
 os.environ.setdefault("AZURE_BOOTSTRAP_ALLOW_RESET", "1")
 
-from vibey.infrastructure.bootstrap.alerts import register_dispatcher
-from vibey.infrastructure.bootstrap.alerts import reset_state as reset_alerts
-from vibey.infrastructure.bootstrap.counters import _reset_counters, counter_snapshot
-from vibey.infrastructure.bootstrap.logging import configure_logging
-from vibey.infrastructure.bootstrap.phases import run_phase, run_phases
+from vibey.infrastructure.bootstrap.services._strict_logger import _StrictLogger
+from vibey.infrastructure.bootstrap.services.counters import Counters
+from vibey.infrastructure.bootstrap.services.dispatcher import Dispatcher
+from vibey.infrastructure.bootstrap.services.phase_result import PhaseResult
 
 
 # ── Simulated pipeline stages ──────────────────────────────────────────
@@ -43,13 +42,13 @@ def render_report() -> list[str]:
 
 
 def main() -> None:
-    configure_logging()
-    _reset_counters()
-    reset_alerts()
-    register_dispatcher(lambda *a: None, recipients=["ops@example.com"])
+    _StrictLogger.configure_logging()
+    Counters._reset_counters()
+    Dispatcher.reset_state()
+    Dispatcher.register_dispatcher(lambda *a: None, recipients=["ops@example.com"])
 
     # ── Single phase, aggregate-counter form ─────────────────────────
-    pr = run_phase(
+    pr = PhaseResult.run_phase(
         "collect",
         collect_pages,
         namespace="deficiency",
@@ -59,7 +58,7 @@ def main() -> None:
     print(f"collect: ok={pr.ok} pages={len(pr.value or [])} elapsed={pr.elapsed_seconds}s")
 
     # ── Multi-phase pipeline; failure isolated to its phase ───────────
-    results = run_phases(
+    results = PhaseResult.run_phases(
         [
             ("analyze", analyze_text),  # raises → contributes nothing
             ("render", render_report),  # still runs after the failure
@@ -72,7 +71,7 @@ def main() -> None:
         status = "ok" if r.ok else f"failed ({type(r.exception).__name__})"
         print(f"{r.name:10}: {status}")
 
-    counters = counter_snapshot()
+    counters = Counters.counter_snapshot()
 
     # ── Verified summary ─────────────────────────────────────────────
     print()

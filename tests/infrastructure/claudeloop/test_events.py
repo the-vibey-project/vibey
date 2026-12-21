@@ -6,7 +6,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from vibey.infrastructure.claudeloop.events import JsonlRunEventSink
+from vibey.infrastructure.claudeloop.services.jsonl_run_event_sink import JsonlRunEventSink
 
 
 def test_creates_parent_directories(tmp_path: Path) -> None:

@@ -10,10 +10,11 @@ import pytest
 import typer
 from typer.testing import CliRunner
 
-from vibey.cli.engine.interfaces.sabbath_interface import SabbathCommandInterface
-from vibey.cli.engine.main import app
-from vibey.cli.engine.sabbath import EXIT_RESTING, SABBATH, SabbathCommand
-from vibey.domain.engine.sabbath import RestWindow
+from vibey.cli.engine.controllers.main import Main
+from vibey.cli.engine.services.interfaces.sabbath_command_interface import SabbathCommandInterface
+from vibey.cli.engine.services.sabbath import Sabbath
+from vibey.cli.engine.services.sabbath_command import SabbathCommand
+from vibey.domain.gh.services.rest_window import RestWindow
 
 REST = RestWindow(
     datetime(2026, 9, 25, 23, 23, tzinfo=UTC),
@@ -54,7 +55,7 @@ def test_a_write_command_declines_while_resting_and_proceeds_after() -> None:
     command = SabbathCommand(lambda: _Gate(REST))
     with pytest.raises(typer.Exit) as stopped:
         command.decline_if_resting("new")
-    assert stopped.value.exit_code == EXIT_RESTING == 75
+    assert stopped.value.exit_code == Sabbath.EXIT_RESTING == 75
     assert SabbathCommand(lambda: _Gate(None)).decline_if_resting("new") is None
 
 
@@ -71,15 +72,15 @@ def test_doctor_lines_fail_loud_for_an_unplaced_host() -> None:
 def test_new_and_work_say_why_and_when_they_resume(
     monkeypatch: pytest.MonkeyPatch, argv: list[str]
 ) -> None:
-    monkeypatch.setattr(SABBATH, "_factory", lambda: _Gate(REST))
-    result = CliRunner().invoke(app, argv)
+    monkeypatch.setattr(Sabbath.sabbath(), "_factory", lambda: _Gate(REST))
+    result = CliRunner().invoke(Main.app, argv)
     assert result.exit_code == 75
     assert "resting for the Sabbath" in result.output
     assert REST.resumes.isoformat() in result.output
 
 
 def test_vibey_sabbath_prints_the_hosts_window() -> None:
-    result = CliRunner().invoke(app, ["sabbath"])
+    result = CliRunner().invoke(Main.app, ["sabbath"])
     assert result.exit_code == 0 and "sabbath: enabled" in result.output
 
 
@@ -115,12 +116,14 @@ def test_ignore_is_silent_when_nothing_would_have_rested(
 def test_the_flag_is_a_choice_for_one_command_and_never_sticks(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(SABBATH, "_factory", lambda: _Gate(REST))
-    monkeypatch.setattr("vibey.cli.engine.main._work_once", AsyncMock(return_value=False))
+    monkeypatch.setattr(Sabbath.sabbath(), "_factory", lambda: _Gate(REST))
+    monkeypatch.setattr(
+        "vibey.cli.engine.controllers.main.Main._work_once", AsyncMock(return_value=False)
+    )
     argv = ["work", "00000000-0000-0000-0000-000000000001"]
-    assert CliRunner().invoke(app, argv).exit_code == 75
-    ignored = CliRunner().invoke(app, [*argv, "--ignore-sabbath"])
+    assert CliRunner().invoke(Main.app, argv).exit_code == 75
+    ignored = CliRunner().invoke(Main.app, [*argv, "--ignore-sabbath"])
     assert ignored.exit_code == 0
     assert "no ready job" in ignored.output
     assert "resting for the Sabbath" not in ignored.output
-    assert CliRunner().invoke(app, argv).exit_code == 75
+    assert CliRunner().invoke(Main.app, argv).exit_code == 75

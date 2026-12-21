@@ -18,34 +18,30 @@ from tests.infrastructure.qwenloop.fakes import (
     MemorySkillIndex,
     memory_document,
 )
-from vibey.application.qwenloop.runner import _system_prompt
-from vibey.capabilities.runners.bundle import (
-    CAPABILITY_PROMPT_TOKENS_CEILING,
-    MAX_ENTRIES,
-    BundleSpec,
-)
-from vibey.capabilities.runners.mcp_server_spec import McpServerSpec
-from vibey.capabilities.runners.resolver import DESCRIPTION_MAX_CHARS
-from vibey.capabilities.runners.skill_index import MAX_SKILLS_PER_PLUGIN, SkillIndex
-from vibey.capabilities.runners.snapshot import CapabilitySnapshot
-from vibey.capabilities.runners.snapshot_document import SnapshotDocument
-from vibey.capabilities.runners.snapshot_document_store import SnapshotDocumentStore
-from vibey.capabilities.runners.token_estimate import TOKEN_ESTIMATE
-from vibey.domain.qwenloop.config import DEFAULT_CONTEXT_RENEWAL_TOKENS
-from vibey.infrastructure.qwenloop.capability_loader import CapabilityLoader
-from vibey.infrastructure.qwenloop.inference import _CODING_TOOLS
+from vibey.application.qwenloop.services.autonomous_runner import AutonomousRunner
+from vibey.capabilities.runners.models.capability_snapshot import CapabilitySnapshot
+from vibey.capabilities.runners.models.mcp_server_spec import McpServerSpec
+from vibey.capabilities.runners.models.resolver import Resolver
+from vibey.capabilities.runners.services.bundle_spec import BundleSpec
+from vibey.capabilities.runners.services.skill_index import SkillIndex
+from vibey.capabilities.runners.services.snapshot_document import SnapshotDocument
+from vibey.capabilities.runners.services.snapshot_document_store import SnapshotDocumentStore
+from vibey.capabilities.runners.services.token_estimate import TokenEstimate
+from vibey.domain.qwenloop.services.config_support import ConfigSupport
+from vibey.infrastructure.qwenloop.services.capability_loader import CapabilityLoader
+from vibey.infrastructure.qwenloop.services.inference import Inference
 
 SHIPPED_RESEARCH = Path(__file__).resolve().parents[3] / "plugins" / "currency-research"
 #: A 32k-token model, less the transcript the runner keeps before renewing it.
-FIXED_CONTEXT_TOKENS = 32_768 - DEFAULT_CONTEXT_RENEWAL_TOKENS
+FIXED_CONTEXT_TOKENS = 32_768 - ConfigSupport.DEFAULT_CONTEXT_RENEWAL_TOKENS
 HOST = "macOS"
 
 
 def _fixed_context(cwd: Path, capabilities: str) -> int:
     """The estimated tokens of the standing system prompt and every tool schema."""
-    return TOKEN_ESTIMATE.tokens(_system_prompt(cwd, HOST, capabilities)) + TOKEN_ESTIMATE.tokens(
-        json.dumps(_CODING_TOOLS)
-    )
+    return TokenEstimate.token_estimate().tokens(
+        AutonomousRunner._system_prompt(cwd, HOST, capabilities)
+    ) + TokenEstimate.token_estimate().tokens(json.dumps(Inference._CODING_TOOLS))
 
 
 def test_the_acceptance_budget_is_8768_tokens() -> None:
@@ -57,12 +53,14 @@ def test_a_full_snapshot_leaves_the_conversation_its_room(tmp_path: Path) -> Non
     `MAX_SKILLS_PER_PLUGIN` skills, each with the longest description, as many commands, and 256
     MCP servers -- with the standing budget at its ceiling and a `CLAUDE.md` that fills what the
     listing leaves. The listing falls back to its count, and the whole still fits."""
-    plugins = [f"plugin-{p:03d}" for p in range(MAX_ENTRIES)]
+    plugins = [f"plugin-{p:03d}" for p in range(BundleSpec.MAX_ENTRIES)]
     described = [
-        (f"skill-{s:03d}", "d" * DESCRIPTION_MAX_CHARS) for s in range(MAX_SKILLS_PER_PLUGIN)
+        (f"skill-{s:03d}", "d" * Resolver.DESCRIPTION_MAX_CHARS)
+        for s in range(SkillIndex.MAX_SKILLS_PER_PLUGIN)
     ]
     commands = [
-        (f"command-{s:03d}", "c" * DESCRIPTION_MAX_CHARS) for s in range(MAX_SKILLS_PER_PLUGIN)
+        (f"command-{s:03d}", "c" * Resolver.DESCRIPTION_MAX_CHARS)
+        for s in range(SkillIndex.MAX_SKILLS_PER_PLUGIN)
     ]
     servers = tuple(
         McpServerSpec(f"server-{n:03d}", "local", ("fake-mcp",), None, ()) for n in range(256)
@@ -71,22 +69,30 @@ def test_a_full_snapshot_leaves_the_conversation_its_room(tmp_path: Path) -> Non
         plugins=plugins,
         skills=tuple(f"{plugin}:{name}" for plugin in plugins for name, _ in described),
         mcp_servers=servers,
-        capability_prompt_tokens=CAPABILITY_PROMPT_TOKENS_CEILING,
+        capability_prompt_tokens=BundleSpec.CAPABILITY_PROMPT_TOKENS_CEILING,
     )
     cwd = tmp_path / "worktree"
     cwd.mkdir()
-    budget_chars = TOKEN_ESTIMATE.chars(CAPABILITY_PROMPT_TOKENS_CEILING)
+    budget_chars = TokenEstimate.token_estimate().chars(BundleSpec.CAPABILITY_PROMPT_TOKENS_CEILING)
     (cwd / "CLAUDE.md").write_text("r" * (budget_chars - 1024), "utf-8")
     loaded = CapabilityLoader(
         MemoryDocumentStore(document),
         skills=MemorySkillIndex(dict.fromkeys(plugins, described)),
         commands=MemoryCommandIndex(dict.fromkeys(plugins, commands)),
     ).load(tmp_path / "capabilities.json", cwd=cwd)
-    assert len(loaded.shelf.entries) == 2 * MAX_ENTRIES * MAX_SKILLS_PER_PLUGIN
+    assert (
+        len(loaded.shelf.entries) == 2 * BundleSpec.MAX_ENTRIES * SkillIndex.MAX_SKILLS_PER_PLUGIN
+    )
     assert loaded.listing_form == "count"
     assert loaded.instruction_files == ("CLAUDE.md",)
-    assert TOKEN_ESTIMATE.tokens(loaded.prompt) <= CAPABILITY_PROMPT_TOKENS_CEILING
-    assert TOKEN_ESTIMATE.tokens(loaded.prompt) > CAPABILITY_PROMPT_TOKENS_CEILING - 300
+    assert (
+        TokenEstimate.token_estimate().tokens(loaded.prompt)
+        <= BundleSpec.CAPABILITY_PROMPT_TOKENS_CEILING
+    )
+    assert (
+        TokenEstimate.token_estimate().tokens(loaded.prompt)
+        > BundleSpec.CAPABILITY_PROMPT_TOKENS_CEILING - 300
+    )
     assert _fixed_context(cwd, loaded.prompt) <= FIXED_CONTEXT_TOKENS
     # Whatever the block holds, the ceiling itself fits: the bound is the budget, not this text.
     assert _fixed_context(cwd, "x" * budget_chars) <= FIXED_CONTEXT_TOKENS
@@ -108,5 +114,5 @@ def test_the_default_bundle_fits_in_full(tmp_path: Path) -> None:
     assert bundle.plugins[0].name == "currency-research"
     assert loaded.listing_form == "full"
     assert len(loaded.shelf.entries) == 4
-    assert TOKEN_ESTIMATE.tokens(loaded.prompt) <= bundle.capability_prompt_tokens
+    assert TokenEstimate.token_estimate().tokens(loaded.prompt) <= bundle.capability_prompt_tokens
     assert _fixed_context(cwd, loaded.prompt) <= FIXED_CONTEXT_TOKENS

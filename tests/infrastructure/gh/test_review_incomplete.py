@@ -14,11 +14,12 @@ from typing import Any
 import pytest
 
 from tests.infrastructure.gh.test_pr_automation import cfg, check, pr
-from vibey.infrastructure.gh import pr_automation as pa
-from vibey.infrastructure.gh.review_composition import FULL, REVIEW_COMPOSER
-from vibey.infrastructure.gh.review_contract import REVIEW_CONTRACT
+from vibey.infrastructure.gh.models.automation_state import AutomationState
+from vibey.infrastructure.gh.services.pr_automation import PrAutomation
+from vibey.infrastructure.gh.services.review_composer import ReviewComposer
+from vibey.infrastructure.gh.services.review_contract import ReviewContract
 
-JUDGMENTS = REVIEW_CONTRACT.requires_wider_context
+JUDGMENTS = ReviewContract.review_contract().requires_wider_context
 FINDING = {
     "severity": "major",
     "path": "README.md",
@@ -39,7 +40,9 @@ def _answer(**changes: Any) -> dict:
 
 def test_the_run_50537472049_answer_is_incomplete_not_a_failed_review():
     answer = _answer(**{"pass": False, "complete": False, "summary": "test"})
-    envelope = REVIEW_COMPOSER.compose(answer, half=FULL, head_sha="abc")
+    envelope = ReviewComposer.review_composer().compose(
+        answer, half=ReviewComposer.FULL, head_sha="abc"
+    )
     assert envelope["incomplete"]
     assert envelope["verdict"]["incomplete"] == envelope["incomplete"]
     assert envelope["repairable"] is False
@@ -47,31 +50,41 @@ def test_the_run_50537472049_answer_is_incomplete_not_a_failed_review():
 
 @pytest.mark.parametrize("summary", ["", "   ", "test", "TODO", "n/a", "ok", "x"])
 def test_a_placeholder_or_empty_summary_is_incomplete_even_when_everything_passes(summary):
-    envelope = REVIEW_COMPOSER.compose(_answer(summary=summary), half=FULL, head_sha="abc")
+    envelope = ReviewComposer.review_composer().compose(
+        _answer(summary=summary), half=ReviewComposer.FULL, head_sha="abc"
+    )
     assert envelope["incomplete"]
 
 
 def test_a_missing_summary_is_incomplete():
     answer = _answer()
     del answer["summary"]
-    assert REVIEW_COMPOSER.compose(answer, half=FULL, head_sha="abc")["incomplete"]
+    assert ReviewComposer.review_composer().compose(
+        answer, half=ReviewComposer.FULL, head_sha="abc"
+    )["incomplete"]
 
 
 def test_a_failure_with_no_findings_is_incomplete():
     answer = _answer(complete=False)
-    assert REVIEW_COMPOSER.compose(answer, half=FULL, head_sha="abc")["incomplete"]
+    assert ReviewComposer.review_composer().compose(
+        answer, half=ReviewComposer.FULL, head_sha="abc"
+    )["incomplete"]
 
 
 def test_a_failure_with_findings_is_a_real_review_and_stays_repairable():
     answer = _answer(complete=False, findings=[FINDING])
-    envelope = REVIEW_COMPOSER.compose(answer, half=FULL, head_sha="abc")
+    envelope = ReviewComposer.review_composer().compose(
+        answer, half=ReviewComposer.FULL, head_sha="abc"
+    )
     assert envelope["incomplete"] == ""
     assert envelope["repairable"] is True
     assert "incomplete" not in envelope["verdict"]
 
 
 def test_a_real_passing_review_is_untouched():
-    envelope = REVIEW_COMPOSER.compose(_answer(), half=FULL, head_sha="abc")
+    envelope = ReviewComposer.review_composer().compose(
+        _answer(), half=ReviewComposer.FULL, head_sha="abc"
+    )
     assert envelope["incomplete"] == ""
     assert envelope["verdict"]["pass"] is True
 
@@ -83,8 +96,8 @@ def test_the_wider_half_is_held_to_the_same_standard():
         "wider_findings": [],
     }
     local = {"pass": True, "summary": "Adds a flag.", "findings": []}
-    local |= REVIEW_CONTRACT.placeholders()
-    envelope = REVIEW_COMPOSER.compose(
+    local |= ReviewContract.review_contract().placeholders()
+    envelope = ReviewComposer.review_composer().compose(
         wider, half="requires-wider-context", sovereign=local, head_sha="abc"
     )
     assert envelope["incomplete"]
@@ -96,7 +109,7 @@ def test_a_wider_half_that_passes_with_a_real_summary_is_complete():
         "wider_findings": [],
     }
     local = {"pass": True, "summary": "Adds a flag.", "findings": []}
-    envelope = REVIEW_COMPOSER.compose(
+    envelope = ReviewComposer.review_composer().compose(
         wider, half="requires-wider-context", sovereign=local, head_sha="abc"
     )
     assert envelope["incomplete"] == ""
@@ -110,20 +123,22 @@ def _incomplete_payload(head="abc"):
 
 
 def test_an_incomplete_review_is_not_recorded_as_the_review_of_the_head():
-    state = pa.updated_state(pr(), _incomplete_payload(), kind="review")
+    state = PrAutomation.updated_state(pr(), _incomplete_payload(), kind="review")
     assert state.review_sha is None and state.review_passed is None
     assert state.review_incomplete == 1 and state.review_incomplete_sha == "abc"
     assert state.history[-1]["incomplete"]
 
 
 def test_incomplete_reviews_of_one_head_accumulate_and_reset_on_a_new_head():
-    first = pa.updated_state(pr(), _incomplete_payload(), kind="review")
-    again = pa.updated_state(
-        pr(comments=[{"body": pa.state_body(first, "s")}]), _incomplete_payload(), kind="review"
+    first = PrAutomation.updated_state(pr(), _incomplete_payload(), kind="review")
+    again = PrAutomation.updated_state(
+        pr(comments=[{"body": PrAutomation.state_body(first, "s")}]),
+        _incomplete_payload(),
+        kind="review",
     )
     assert again.review_incomplete == 2
-    moved = pa.updated_state(
-        pr(headRefOid="next", comments=[{"body": pa.state_body(again, "s")}]),
+    moved = PrAutomation.updated_state(
+        pr(headRefOid="next", comments=[{"body": PrAutomation.state_body(again, "s")}]),
         _incomplete_payload("next"),
         kind="review",
     )
@@ -131,9 +146,9 @@ def test_incomplete_reviews_of_one_head_accumulate_and_reset_on_a_new_head():
 
 
 def test_a_real_review_clears_the_incomplete_count():
-    spent = pa.AutomationState("abc", "abc", review_incomplete=1, review_incomplete_sha="abc")
-    real = pa.updated_state(
-        pr(comments=[{"body": pa.state_body(spent, "s")}]),
+    spent = AutomationState("abc", "abc", review_incomplete=1, review_incomplete_sha="abc")
+    real = PrAutomation.updated_state(
+        pr(comments=[{"body": PrAutomation.state_body(spent, "s")}]),
         {"pass": True, "head_sha": "abc"},
         kind="review",
     )
@@ -141,20 +156,20 @@ def test_a_real_review_clears_the_incomplete_count():
 
 
 def test_state_round_trips_the_incomplete_count():
-    state = pa.AutomationState("abc", "abc", review_incomplete=2, review_incomplete_sha="abc")
-    parsed = pa.parse_state([{"body": pa.state_body(state, "s")}])
+    state = AutomationState("abc", "abc", review_incomplete=2, review_incomplete_sha="abc")
+    parsed = PrAutomation.parse_state([{"body": PrAutomation.state_body(state, "s")}])
     assert parsed.review_incomplete == 2 and parsed.review_incomplete_sha == "abc"
 
 
 def test_the_head_is_reviewed_again_until_the_attempt_bound_then_blocked_as_incomplete(tmp_path):
     config = cfg(tmp_path, max_repair_attempts=2)
     green = pr(statusCheckRollup=[check()])
-    one = pa.AutomationState("abc", "abc", review_incomplete=1, review_incomplete_sha="abc")
-    assert pa.evaluate(green, config, expected_sha="abc", stored=one).state == "review"
-    two = pa.AutomationState("abc", "abc", review_incomplete=2, review_incomplete_sha="abc")
-    blocked = pa.evaluate(green, config, expected_sha="abc", stored=two)
+    one = AutomationState("abc", "abc", review_incomplete=1, review_incomplete_sha="abc")
+    assert PrAutomation.evaluate(green, config, expected_sha="abc", stored=one).state == "review"
+    two = AutomationState("abc", "abc", review_incomplete=2, review_incomplete_sha="abc")
+    blocked = PrAutomation.evaluate(green, config, expected_sha="abc", stored=two)
     assert blocked.state == "blocked"
     assert "no usable verdict" in blocked.reason
     # A count from another head does not carry over.
-    other = pa.AutomationState("abc", "abc", review_incomplete=2, review_incomplete_sha="old")
-    assert pa.evaluate(green, config, expected_sha="abc", stored=other).state == "review"
+    other = AutomationState("abc", "abc", review_incomplete=2, review_incomplete_sha="old")
+    assert PrAutomation.evaluate(green, config, expected_sha="abc", stored=other).state == "review"

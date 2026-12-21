@@ -8,21 +8,19 @@ import re
 
 import pytest
 
-from vibey.domain.engine.interfaces.searxng_interface import SearxngPlanInterface
-from vibey.domain.engine.searxng import (
-    IMAGE_REF,
-    MARKER,
-    SEARXNG_IMAGE,
-    SearxngPlan,
-    SearxngProvision,
-)
-from vibey.domain.engine.supervisor import SupervisorPaths, SupervisorPlanner, SupervisorSettings
+from vibey.domain.engine.models.searxng_provision import SearxngProvision
+from vibey.domain.engine.models.supervisor_paths import SupervisorPaths
+from vibey.domain.engine.models.supervisor_settings import SupervisorSettings
+from vibey.domain.engine.services.interfaces.searxng_plan_interface import SearxngPlanInterface
+from vibey.domain.engine.services.searxng import Searxng
+from vibey.domain.engine.services.searxng_plan import SearxngPlan
+from vibey.domain.engine.services.supervisor_planner import SupervisorPlanner
 
 PLAN = SearxngPlan()
 DIGEST = "sha256:" + "ab" * 32
-IMAGE = SEARXNG_IMAGE
+IMAGE = Searxng.SEARXNG_IMAGE
 OTHER = f"docker.io/searxng/searxng@{DIGEST}"
-SHORT = SEARXNG_IMAGE.rpartition(":")[2][:12]
+SHORT = Searxng.SEARXNG_IMAGE.rpartition(":")[2][:12]
 MARK = "vibey-" + "0f" * 16
 SECRET = "5e" * 32
 PROVISION = SearxngProvision(
@@ -36,8 +34,8 @@ def test_the_plan_is_its_interface() -> None:
 
 
 def test_the_pinned_image_is_searxng_by_digest_and_never_a_tag() -> None:
-    assert IMAGE_REF.fullmatch(SEARXNG_IMAGE)
-    assert re.fullmatch(r"docker\.io/searxng/searxng@sha256:[0-9a-f]{64}", SEARXNG_IMAGE)
+    assert Searxng.IMAGE_REF.fullmatch(Searxng.SEARXNG_IMAGE)
+    assert re.fullmatch(r"docker\.io/searxng/searxng@sha256:[0-9a-f]{64}", Searxng.SEARXNG_IMAGE)
 
 
 @pytest.mark.parametrize(
@@ -132,7 +130,7 @@ def test_the_settings_refuse_a_value_that_could_change_their_shape(
 
 
 def test_a_marker_and_a_secret_come_from_random_hex() -> None:
-    assert MARKER.fullmatch(PLAN.new_marker("0f" * 16))
+    assert Searxng.MARKER.fullmatch(PLAN.new_marker("0f" * 16))
     with pytest.raises(ValueError):
         PLAN.new_marker("not hex")
 

@@ -3,7 +3,8 @@
 
 from __future__ import annotations
 
-from vibey.domain.codexloop.model_profile import Effort, ModelEffortProfile
+from vibey.domain.codexloop.models.effort import Effort
+from vibey.domain.codexloop.services.model_effort_profile import ModelEffortProfile
 
 
 def test_presets_low_medium_high() -> None:

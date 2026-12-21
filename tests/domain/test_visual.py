@@ -1,11 +1,9 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
-from vibey.domain.engine.visual import (
-    MediaManifestEntry,
-    MediaModality,
-    ScreenSurface,
-    SurfaceAction,
-    VisualInventory,
-)
+from vibey.domain.engine.models.media_manifest_entry import MediaManifestEntry
+from vibey.domain.engine.models.media_modality import MediaModality
+from vibey.domain.engine.models.screen_surface import ScreenSurface
+from vibey.domain.engine.models.surface_action import SurfaceAction
+from vibey.domain.engine.services.visual_inventory import VisualInventory
 
 
 def _surface(**overrides: object) -> ScreenSurface:

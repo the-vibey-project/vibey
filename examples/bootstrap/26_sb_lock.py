@@ -22,16 +22,12 @@ from unittest.mock import MagicMock, patch
 os.environ.setdefault("USE_MOCK_BOOTSTRAP", "true")
 os.environ.setdefault("AZURE_BOOTSTRAP_ALLOW_RESET", "1")
 
-from vibey.infrastructure.bootstrap.counters import _reset_counters, counter_snapshot
-from vibey.infrastructure.bootstrap.sb_lock import (
-    DEFAULT_MAX_LOCK_RENEWAL_SECONDS,
-    ManagedLock,
-    lock_for_process,
-)
+from vibey.infrastructure.bootstrap.services.counters import Counters
+from vibey.infrastructure.bootstrap.services.managed_lock import ManagedLock
 
 
 def main() -> None:
-    _reset_counters()
+    Counters._reset_counters()
 
     # We patch the real AutoLockRenewer factory because this example
     # doesn't speak to a live Service Bus.
@@ -47,10 +43,10 @@ def main() -> None:
     # ── 1. Context-manager form ────────────────────────────────────────
     with (
         patch(
-            "vibey.infrastructure.bootstrap.sb_lock._new_auto_lock_renewer",
+            "vibey.infrastructure.bootstrap.services.managed_lock.ManagedLock._new_auto_lock_renewer",
             return_value=FakeRenewer(),
         ),
-        lock_for_process(MagicMock(name="receiver"), MagicMock(name="msg")),
+        ManagedLock.lock_for_process(MagicMock(name="receiver"), MagicMock(name="msg")),
     ):
         # Imagine a 30+ second AI call here
         pass
@@ -59,11 +55,11 @@ def main() -> None:
     # ── 2. Closes on exception too ─────────────────────────────────────
     renewer_calls.clear()
     with patch(
-        "vibey.infrastructure.bootstrap.sb_lock._new_auto_lock_renewer",
+        "vibey.infrastructure.bootstrap.services.managed_lock.ManagedLock._new_auto_lock_renewer",
         return_value=FakeRenewer(),
     ):
         try:
-            with lock_for_process(MagicMock(), MagicMock()):
+            with ManagedLock.lock_for_process(MagicMock(), MagicMock()):
                 raise RuntimeError("processor crashed")
         except RuntimeError:
             pass
@@ -71,19 +67,19 @@ def main() -> None:
 
     # ── 3. Construction failure swallowed ──────────────────────────────
     with patch(
-        "vibey.infrastructure.bootstrap.sb_lock._new_auto_lock_renewer",
+        "vibey.infrastructure.bootstrap.services.managed_lock.ManagedLock._new_auto_lock_renewer",
         side_effect=RuntimeError("AutoLockRenewer init failed"),
     ):
         # Block must still run even though renewer setup failed
         ran = False
-        with lock_for_process(MagicMock(), MagicMock()):
+        with ManagedLock.lock_for_process(MagicMock(), MagicMock()):
             ran = True
         print(f"construction failure: processing still ran? {ran}")
 
     # ── 4. ManagedLock OO variant ──────────────────────────────────────
     renewer_calls.clear()
     with patch(
-        "vibey.infrastructure.bootstrap.sb_lock._new_auto_lock_renewer",
+        "vibey.infrastructure.bootstrap.services.managed_lock.ManagedLock._new_auto_lock_renewer",
         return_value=FakeRenewer(),
     ):
         lock = ManagedLock(
@@ -97,12 +93,14 @@ def main() -> None:
         lock.close()
     print(f"ManagedLock:  renewer calls = {renewer_calls}")
 
-    counters = counter_snapshot()
+    counters = Counters.counter_snapshot()
 
     # ── Verified summary ──────────────────────────────────────────────
     print()
     print("verified:")
-    print(f"  DEFAULT_MAX_LOCK_RENEWAL_SECONDS    : {DEFAULT_MAX_LOCK_RENEWAL_SECONDS} (1 hour)")
+    print(
+        f"  DEFAULT_MAX_LOCK_RENEWAL_SECONDS    : {ManagedLock.DEFAULT_MAX_LOCK_RENEWAL_SECONDS} (1 hour)"
+    )
     print(f"  sb_lock.renewer_started counter     : {counters.get('sb_lock.renewer_started', 0)}")
     print(
         f"  sb_lock.renewer_construction_failed : {counters.get('sb_lock.renewer_construction_failed', 0)}"

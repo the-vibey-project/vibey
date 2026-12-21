@@ -14,17 +14,21 @@ from tests.application.codexloop.fakes import (
     FakeSleeper,
     FakeThreadCatalog,
 )
-from vibey.application.codexloop.dto import ProbeResult, RunResult, TurnOutcome
-from vibey.application.codexloop.runner import RunnerContext
-from vibey.application.codexloop.usecases.list_threads import list_threads
-from vibey.application.codexloop.usecases.preflight import preflight
-from vibey.application.codexloop.usecases.resume_thread import resume_thread
-from vibey.application.codexloop.usecases.run_plan import run_plan
-from vibey.domain.codexloop.budget import Budget
-from vibey.domain.codexloop.capacity import Available, QuotaExhausted
-from vibey.domain.codexloop.completion import DEFAULT_DONE_MARKER
-from vibey.domain.codexloop.session import PlanFile, ThreadRef
-from vibey.domain.codexloop.signals import TurnSignals
+from vibey.application.codexloop.contracts.probe_result import ProbeResult
+from vibey.application.codexloop.contracts.run_result import RunResult
+from vibey.application.codexloop.contracts.turn_outcome import TurnOutcome
+from vibey.application.codexloop.models.runner_context import RunnerContext
+from vibey.application.codexloop.services.list_threads import ListThreads
+from vibey.application.codexloop.services.preflight import Preflight
+from vibey.application.codexloop.services.resume_thread import ResumeThread
+from vibey.application.codexloop.services.run_plan_support import RunPlanSupport
+from vibey.domain.codexloop.models.available import Available
+from vibey.domain.codexloop.models.budget import Budget
+from vibey.domain.codexloop.models.plan_file import PlanFile
+from vibey.domain.codexloop.models.quota_exhausted import QuotaExhausted
+from vibey.domain.codexloop.models.thread_ref import ThreadRef
+from vibey.domain.codexloop.models.turn_signals import TurnSignals
+from vibey.domain.codexloop.services.codexloop_completion import CodexloopCompletion
 
 NOW = datetime(2026, 8, 13, 12, 0, tzinfo=UTC)
 PLAN = "- [ ] Add login\n"
@@ -54,12 +58,12 @@ def _ctx(
 def _done() -> TurnOutcome:
     return TurnOutcome(
         thread_id=THREAD_ID,
-        signals=TurnSignals(final_message=DEFAULT_DONE_MARKER),
+        signals=TurnSignals(final_message=CodexloopCompletion.DEFAULT_DONE_MARKER),
     )
 
 
 async def test_run_plan_drives_the_runner_to_done() -> None:
-    result = await run_plan(_ctx(outcomes=[_done()]), PlanFile("plan.md"), PLAN)
+    result = await RunPlanSupport.run_plan(_ctx(outcomes=[_done()]), PlanFile("plan.md"), PLAN)
     assert result == RunResult(success=True, reason="done", turns=1, thread_id=THREAD_ID)
 
 
@@ -77,7 +81,7 @@ async def test_resume_thread_uses_explicit_selector() -> None:
             "elapsed_seconds": 0.0,
         },
     )
-    result = await resume_thread(
+    result = await ResumeThread.resume_thread(
         _ctx(outcomes=[_done()], store=store),
         THREAD_ID,
         PLAN,
@@ -89,7 +93,7 @@ async def test_resume_thread_uses_explicit_selector() -> None:
 
 async def test_preflight_returns_probe_result() -> None:
     exhausted = ProbeResult(outcome=QuotaExhausted(reason="insufficient_quota"))
-    result = await preflight(_ctx(outcomes=[_done()], probes=exhausted))
+    result = await Preflight.preflight(_ctx(outcomes=[_done()], probes=exhausted))
     assert result == exhausted
 
 
@@ -97,15 +101,15 @@ def test_list_threads_delegates_to_catalog() -> None:
     catalog = FakeThreadCatalog()
     ref = ThreadRef(thread_id="thr_a", cwd="/work", started_at=NOW, model="gpt-5")
     catalog.record(ref)
-    assert list(list_threads(_ctx(outcomes=[_done()], catalog=catalog))) == [ref]
+    assert list(ListThreads.list_threads(_ctx(outcomes=[_done()], catalog=catalog))) == [ref]
 
 
 def test_list_threads_without_catalog_is_empty() -> None:
-    assert list(list_threads(_ctx(outcomes=[_done()], catalog=None))) == []
+    assert list(ListThreads.list_threads(_ctx(outcomes=[_done()], catalog=None))) == []
 
 
 async def test_preflight_available_by_default() -> None:
-    result = await preflight(_ctx(outcomes=[_done()]))
+    result = await Preflight.preflight(_ctx(outcomes=[_done()]))
     assert result == ProbeResult(outcome=Available())
 
 
@@ -135,14 +139,14 @@ async def test_a_completed_run_publishes_its_verdict_with_the_done_marker() -> N
     ctx = _ctx(outcomes=[_done()])
     ctx.event_sink = sink
 
-    result = await run_plan(ctx, PlanFile("plan.md"), "- [ ] work")
+    result = await RunPlanSupport.run_plan(ctx, PlanFile("plan.md"), "- [ ] work")
 
     assert result.success is True
     verdicts = [e for e in sink.events if e.get("type") == "run.verdict"]
     assert len(verdicts) == 1
     assert verdicts[0]["success"] is True
     assert verdicts[0]["complete"] is True
-    assert verdicts[0]["done_marker"] == DEFAULT_DONE_MARKER
+    assert verdicts[0]["done_marker"] == CodexloopCompletion.DEFAULT_DONE_MARKER
 
 
 async def test_the_runner_snapshots_run_state_at_turn_boundaries() -> None:
@@ -150,7 +154,7 @@ async def test_the_runner_snapshots_run_state_at_turn_boundaries() -> None:
     ctx = _ctx(outcomes=[_done()])
     ctx.snapshot_sink = snapshots
 
-    await run_plan(ctx, PlanFile("plan.md"), "- [ ] work")
+    await RunPlanSupport.run_plan(ctx, PlanFile("plan.md"), "- [ ] work")
 
     assert snapshots.writes
     assert snapshots.writes[-1]["session_id"] == THREAD_ID
@@ -158,7 +162,9 @@ async def test_the_runner_snapshots_run_state_at_turn_boundaries() -> None:
 
 async def test_verdict_and_snapshot_are_optional_collaborators() -> None:
     """Neither sink is required: a run with both omitted still completes."""
-    result = await run_plan(_ctx(outcomes=[_done()]), PlanFile("plan.md"), "- [ ] work")
+    result = await RunPlanSupport.run_plan(
+        _ctx(outcomes=[_done()]), PlanFile("plan.md"), "- [ ] work"
+    )
 
     assert result.success is True
 
@@ -180,7 +186,7 @@ async def test_a_blocked_run_publishes_an_unsuccessful_verdict_without_the_marke
     )
     ctx.event_sink = sink
 
-    result = await run_plan(ctx, PlanFile("plan.md"), "- [ ] work")
+    result = await RunPlanSupport.run_plan(ctx, PlanFile("plan.md"), "- [ ] work")
 
     assert result.success is False
     verdicts = [e for e in sink.events if e.get("type") == "run.verdict"]

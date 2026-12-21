@@ -13,22 +13,25 @@ from pathlib import Path
 
 import pytest
 
-from vibey.application.qwenloop.runner import _truncate_tool_result
-from vibey.capabilities.runners.file_reader import BoundedFileReader
-from vibey.capabilities.runners.shelf_entry import ShelfEntry, ShelfKind
-from vibey.capabilities.runners.skill_shelf import MIN_ANSWER_CHARS, SkillShelf
-from vibey.domain.qwenloop.config import DEFAULT_MAX_TOOL_RESULT_CHARS, ToolLimits
-from vibey.domain.qwenloop.interfaces import ToolLimitsInterface
-from vibey.domain.qwenloop.model import CODING_TOOL_NAMES
-from vibey.infrastructure.qwenloop.content_scanner import ContentScanner
-from vibey.infrastructure.qwenloop.inference import _CODING_TOOLS
-from vibey.infrastructure.qwenloop.interfaces import ContentScannerInterface, SandboxToolsInterface
-from vibey.infrastructure.qwenloop.tools import (
-    ANSWER_ENVELOPE_CHARS,
-    SandboxTools,
-    ShellEnvironment,
+from vibey.application.qwenloop.services.autonomous_runner import AutonomousRunner
+from vibey.capabilities.runners.models.shelf_entry import ShelfEntry
+from vibey.capabilities.runners.services.bounded_file_reader import BoundedFileReader
+from vibey.capabilities.runners.services.skill_shelf import SkillShelf
+from vibey.domain.qwenloop.models.tool_limits import ToolLimits
+from vibey.domain.qwenloop.services.config_support import ConfigSupport
+from vibey.domain.qwenloop.services.model_support import ModelSupport
+from vibey.infrastructure.qwenloop.services.content_scanner import ContentScanner
+from vibey.infrastructure.qwenloop.services.inference import Inference
+from vibey.infrastructure.qwenloop.services.interfaces.content_scanner_interface import (
+    ContentScannerInterface,
 )
-from vibey.infrastructure.qwenloop.web_search import WebSearchTool
+from vibey.infrastructure.qwenloop.services.interfaces.sandbox_tools_interface import (
+    SandboxToolsInterface,
+)
+from vibey.infrastructure.qwenloop.services.sandbox_tools import SandboxTools
+from vibey.infrastructure.qwenloop.services.shell_environment import ShellEnvironment
+from vibey.infrastructure.qwenloop.services.tools import Tools
+from vibey.infrastructure.qwenloop.services.web_search_tool import WebSearchTool
 
 
 def _tree(root: Path) -> None:
@@ -45,13 +48,13 @@ def _tree(root: Path) -> None:
 async def test_sandbox_tools_honour_their_interfaces(tmp_path: Path) -> None:
     tools = SandboxTools(tmp_path)
     assert isinstance(tools, SandboxToolsInterface)
-    assert isinstance(ToolLimits(), ToolLimitsInterface)
+    assert isinstance(ToolLimits(), ToolLimits)
     assert tools.limits == ToolLimits()
-    assert tools.tool_names == CODING_TOOL_NAMES
+    assert tools.tool_names == ModelSupport.CODING_TOOL_NAMES
 
 
 def test_the_tool_catalogue_names_every_tool_the_model_is_given() -> None:
-    assert CODING_TOOL_NAMES == (
+    assert ModelSupport.CODING_TOOL_NAMES == (
         "read_file",
         "write_file",
         "edit_file",
@@ -71,7 +74,7 @@ def test_the_tool_catalogue_names_every_tool_the_model_is_given() -> None:
 
 def test_mcp_list_is_advertised_as_giving_schemas_one_tool_at_a_time() -> None:
     """SP-LOOPS Phase 5, R7: the model is told it can page the lists and ask for one schema."""
-    functions = {tool["function"]["name"]: tool["function"] for tool in _CODING_TOOLS}
+    functions = {tool["function"]["name"]: tool["function"] for tool in Inference._CODING_TOOLS}
     listing = functions["mcp_list"]["parameters"]
     assert {key: value["type"] for key, value in listing["properties"].items()} == {
         "server": "string",
@@ -86,7 +89,7 @@ def test_mcp_list_is_advertised_as_giving_schemas_one_tool_at_a_time() -> None:
 async def test_every_catalogued_tool_is_dispatched(tmp_path: Path) -> None:
     (tmp_path / "a.txt").write_text("a\n")
     tools = SandboxTools(tmp_path)
-    for name in CODING_TOOL_NAMES:
+    for name in ModelSupport.CODING_TOOL_NAMES:
         result = await tools.execute(name, {"path": "a.txt"})
         assert "unknown tool" not in str(result.get("error", "")), name
 
@@ -96,7 +99,7 @@ async def test_unknown_tool_error_lists_the_available_tools(tmp_path: Path) -> N
     result = await SandboxTools(tmp_path).execute("tail", {"path": "x"})
     error = str(result["error"])
     assert error.startswith("unknown tool 'tail'")
-    assert "available tools: " + ", ".join(CODING_TOOL_NAMES) in error
+    assert "available tools: " + ", ".join(ModelSupport.CODING_TOOL_NAMES) in error
 
 
 @pytest.mark.asyncio
@@ -536,7 +539,7 @@ def test_a_shell_command_sees_the_hub_and_its_token_files_path_but_no_search_set
 
 
 def _web_tools(tmp_path: Path, body: str, **extra: str) -> SandboxTools:
-    from vibey.infrastructure.qwenloop import tools as module
+    from vibey.infrastructure.qwenloop.services.tools import Tools
 
     script = tmp_path / "fake-vibey"
     script.write_text("#!/bin/sh\n" + body + "\n")
@@ -552,7 +555,7 @@ def _web_tools(tmp_path: Path, body: str, **extra: str) -> SandboxTools:
         tmp_path,
         environment,
         ToolLimits(),
-        timeout_seconds=module._WEB_TIMEOUT_SECONDS,
+        timeout_seconds=Tools._WEB_TIMEOUT_SECONDS,
         vibey=str(script),
         source=source,
     )
@@ -643,7 +646,9 @@ async def test_a_web_command_that_cannot_start_is_an_error_not_an_exception(tmp_
 async def test_a_web_request_that_hangs_is_cut_off(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr("vibey.infrastructure.qwenloop.tools._WEB_TIMEOUT_SECONDS", 0.2)
+    monkeypatch.setattr(
+        "vibey.infrastructure.qwenloop.services.tools.Tools._WEB_TIMEOUT_SECONDS", 0.2
+    )
 
     result = await _web_tools(tmp_path, "exec sleep 5").execute("web_search", {"query": "q"})
 
@@ -746,7 +751,7 @@ _SKILLS_NOT_CONFIGURED = (
 )
 
 
-def _shelf(root: Path, *items: tuple[str, ShelfKind, str, str]) -> SkillShelf:
+def _shelf(root: Path, *items: tuple[str, ShelfEntry.ShelfKind, str, str]) -> SkillShelf:
     """A shelf of (name, kind, description, text) entries, each text in a file of its own."""
     root.mkdir(parents=True, exist_ok=True)
     entries = []
@@ -769,7 +774,7 @@ async def _every_page(
 
 @pytest.mark.asyncio
 async def test_skills_list_pages_the_shelf_within_the_answer_budget(tmp_path: Path) -> None:
-    items: list[tuple[str, ShelfKind, str, str]] = [
+    items: list[tuple[str, ShelfEntry.ShelfKind, str, str]] = [
         (
             f"research:skill-{n:02}",
             "skill",
@@ -867,15 +872,21 @@ async def test_without_a_shelf_both_tools_say_no_snapshot(tmp_path: Path) -> Non
 def test_the_answer_budget_never_falls_below_the_shelf_floor(tmp_path: Path) -> None:
     # The shelf refuses a budget below MIN_ANSWER_CHARS, and max_tool_result_chars may be any
     # positive number: the budget is clamped up to the floor, never refused.
-    assert ANSWER_ENVELOPE_CHARS == 256
-    assert SandboxTools.answer_budget(3000, DEFAULT_MAX_TOOL_RESULT_CHARS) == 12_000 - 256
-    assert SandboxTools.answer_budget(256, DEFAULT_MAX_TOOL_RESULT_CHARS) == 1024
+    assert Tools.ANSWER_ENVELOPE_CHARS == 256
+    assert (
+        SandboxTools.answer_budget(3000, ConfigSupport.DEFAULT_MAX_TOOL_RESULT_CHARS)
+        == 12_000 - 256
+    )
+    assert SandboxTools.answer_budget(256, ConfigSupport.DEFAULT_MAX_TOOL_RESULT_CHARS) == 1024
     assert SandboxTools.answer_budget(8192, 100_000) == 32_768
-    assert SandboxTools.answer_budget(3000, 767) == MIN_ANSWER_CHARS
-    assert SandboxTools.answer_budget(3000, 9) == MIN_ANSWER_CHARS
+    assert SandboxTools.answer_budget(3000, 767) == SkillShelf.MIN_ANSWER_CHARS
+    assert SandboxTools.answer_budget(3000, 9) == SkillShelf.MIN_ANSWER_CHARS
     shelf = _shelf(tmp_path / "plugins", ("research:cite", "skill", "Cite.", "Cite.\n"))
     assert SandboxTools(tmp_path, shelf=shelf).answer_chars == 12_000 - 256
-    assert SandboxTools(tmp_path, shelf=shelf, answer_chars=9).answer_chars == MIN_ANSWER_CHARS
+    assert (
+        SandboxTools(tmp_path, shelf=shelf, answer_chars=9).answer_chars
+        == SkillShelf.MIN_ANSWER_CHARS
+    )
 
 
 @pytest.mark.asyncio
@@ -887,7 +898,7 @@ async def test_a_clamped_budget_still_answers(tmp_path: Path) -> None:
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("limit", [1024, 2000, DEFAULT_MAX_TOOL_RESULT_CHARS])
+@pytest.mark.parametrize("limit", [1024, 2000, ConfigSupport.DEFAULT_MAX_TOOL_RESULT_CHARS])
 @pytest.mark.parametrize("tokens", [256, 3000, 8192])
 async def test_a_page_never_reaches_the_result_cut(tmp_path: Path, limit: int, tokens: int) -> None:
     # The runner shows a result as `str(result)` and cuts it at max_tool_result_chars. Every
@@ -907,7 +918,7 @@ async def test_a_page_never_reaches_the_result_cut(tmp_path: Path, limit: int, t
 
     for page in [*read, *listed]:
         shown = str(page)
-        assert _truncate_tool_result(shown, limit) == shown
+        assert AutonomousRunner._truncate_tool_result(shown, limit) == shown
     assert all(len(str(page["text"])) <= answer for page in read)
     assert "".join(str(page["text"]) for page in read) == _ESCAPED_BODY
     assert sum(len(page["entries"]) for page in listed) == 61  # type: ignore[arg-type]

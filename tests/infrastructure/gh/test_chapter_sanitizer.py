@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import xml.etree.ElementTree as ET
 
-from vibey.infrastructure.gh.chapter_sanitizer import ChapterSanitizer
+from vibey.infrastructure.gh.services.chapter_sanitizer import ChapterSanitizer
 
 
 def test_chrome_is_the_listed_tags_and_the_listed_classes():

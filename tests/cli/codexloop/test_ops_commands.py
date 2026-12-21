@@ -10,11 +10,14 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-from vibey.application.codexloop.usecases.doctor import DoctorCheck, DoctorReport
-from vibey.cli.codexloop.app import app
-from vibey.domain.codexloop.capacity import PlanWindows, RateLimitWindow
-from vibey.domain.codexloop.savepoint import SavePointRef, UnwindResult
-from vibey.infrastructure.codexloop.rundir import RunDirectory, runs_root_for
+from vibey.application.codexloop.models.doctor_check import DoctorCheck
+from vibey.application.codexloop.models.doctor_report import DoctorReport
+from vibey.cli.codexloop.controllers.app_support import AppSupport
+from vibey.domain.codexloop.models.plan_windows import PlanWindows
+from vibey.domain.codexloop.models.rate_limit_window import RateLimitWindow
+from vibey.domain.codexloop.models.save_point_ref import SavePointRef
+from vibey.domain.codexloop.models.unwind_result import UnwindResult
+from vibey.infrastructure.codexloop.services.run_directory import RunDirectory
 
 _RUNNER = CliRunner()
 
@@ -37,12 +40,12 @@ OPS = (
 
 
 def _invoke(*args: str) -> object:
-    return _RUNNER.invoke(app, list(args))
+    return _RUNNER.invoke(AppSupport.app, list(args))
 
 
 def _seed_run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> RunDirectory:
     monkeypatch.chdir(tmp_path)
-    return RunDirectory.create(runs_root_for(tmp_path))
+    return RunDirectory.create(RunDirectory.runs_root_for(tmp_path))
 
 
 def test_help_lists_ops_commands() -> None:
@@ -80,7 +83,9 @@ def test_prompt_now_writes_inbox(tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 
 
 def test_capacity_says_unavailable_honestly(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("vibey.cli.codexloop.commands.capacity.read_capacity_windows", lambda: None)
+    monkeypatch.setattr(
+        "vibey.bootstrap.codexloop.services.bootstrap.Bootstrap.read_capacity_windows", lambda: None
+    )
     result = _invoke("capacity")
     assert result.exit_code == 0
     assert "unavailable" in result.output.lower()
@@ -94,7 +99,7 @@ def test_capacity_prints_windows(monkeypatch: pytest.MonkeyPatch) -> None:
         limit_reached=None,
     )
     monkeypatch.setattr(
-        "vibey.cli.codexloop.commands.capacity.read_capacity_windows",
+        "vibey.bootstrap.codexloop.services.bootstrap.Bootstrap.read_capacity_windows",
         lambda: windows,
     )
     result = _invoke("capacity")
@@ -114,7 +119,8 @@ def test_doctor_prints_auth_and_strategies(monkeypatch: pytest.MonkeyPatch) -> N
         probe_strategies={"exec": True, "app-server": False, "rollout": True},
     )
     monkeypatch.setattr(
-        "vibey.cli.codexloop.commands.doctor.run_doctor_checks", lambda cwd=None: report
+        "vibey.bootstrap.codexloop.services.bootstrap.Bootstrap.run_doctor_checks",
+        lambda cwd=None: report,
     )
     result = _invoke("doctor")
     assert result.exit_code == 0
@@ -130,7 +136,8 @@ def test_doctor_exits_1_on_failed_check(monkeypatch: pytest.MonkeyPatch) -> None
         probe_strategies={"exec": True},
     )
     monkeypatch.setattr(
-        "vibey.cli.codexloop.commands.doctor.run_doctor_checks", lambda cwd=None: report
+        "vibey.bootstrap.codexloop.services.bootstrap.Bootstrap.run_doctor_checks",
+        lambda cwd=None: report,
     )
     result = _invoke("doctor")
     assert result.exit_code == 1
@@ -154,7 +161,10 @@ def test_watch_prints_state(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> 
 
 def test_watch_exits_when_no_state(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr("vibey.cli.codexloop.commands.watch.read_run_state", lambda run_id=None: {})
+    monkeypatch.setattr(
+        "vibey.bootstrap.codexloop.services.bootstrap.Bootstrap.read_run_state",
+        lambda run_id=None: {},
+    )
     result = _invoke("watch")
     assert result.exit_code == 1
     assert "no run state" in result.output
@@ -164,7 +174,7 @@ def test_watch_replay_opens_stream_ui(tmp_path: Path, monkeypatch: pytest.Monkey
     _seed_run(tmp_path, monkeypatch)
     seen: list[object] = []
     monkeypatch.setattr(
-        "vibey.cli.codexloop.commands.watch.run_stream_ui_for_events",
+        "vibey.bootstrap.codexloop.services.bootstrap.Bootstrap.run_stream_ui_for_events",
         lambda path: seen.append(path),
     )
     result = _invoke("watch", "--replay")
@@ -186,14 +196,14 @@ def test_watch_follow_prints_updates_then_exits(
     live = iter([True, True, False])
 
     monkeypatch.setattr(
-        "vibey.cli.codexloop.commands.watch.read_run_state",
+        "vibey.bootstrap.codexloop.services.bootstrap.Bootstrap.read_run_state",
         lambda run_id=None: next(states),
     )
     monkeypatch.setattr(
-        "vibey.cli.codexloop.commands.watch.run_is_live",
+        "vibey.bootstrap.codexloop.services.bootstrap.Bootstrap.run_is_live",
         lambda run_id=None: next(live),
     )
-    monkeypatch.setattr("vibey.cli.codexloop.commands.watch.time.sleep", lambda _s: None)
+    monkeypatch.setattr("vibey.cli.codexloop.services.watch_support.time.sleep", lambda _s: None)
     result = _invoke("watch", "--follow", "--interval", "0.1")
     assert result.exit_code == 0
     assert result.output.count("running") >= 1
@@ -202,9 +212,15 @@ def test_watch_follow_prints_updates_then_exits(
 
 def test_watch_follow_exits_when_no_state(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr("vibey.cli.codexloop.commands.watch.read_run_state", lambda run_id=None: {})
-    monkeypatch.setattr("vibey.cli.codexloop.commands.watch.run_is_live", lambda run_id=None: False)
-    monkeypatch.setattr("vibey.cli.codexloop.commands.watch.time.sleep", lambda _s: None)
+    monkeypatch.setattr(
+        "vibey.bootstrap.codexloop.services.bootstrap.Bootstrap.read_run_state",
+        lambda run_id=None: {},
+    )
+    monkeypatch.setattr(
+        "vibey.bootstrap.codexloop.services.bootstrap.Bootstrap.run_is_live",
+        lambda run_id=None: False,
+    )
+    monkeypatch.setattr("vibey.cli.codexloop.services.watch_support.time.sleep", lambda _s: None)
     result = _invoke("watch", "--follow")
     assert result.exit_code == 1
     assert "no run state" in result.output
@@ -230,7 +246,8 @@ def test_prompt_requires_exactly_one_timing() -> None:
 def test_savepoints_empty(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     _seed_run(tmp_path, monkeypatch)
     monkeypatch.setattr(
-        "vibey.cli.codexloop.commands.savepoints.list_savepoints", lambda run_id=None: []
+        "vibey.bootstrap.codexloop.services.bootstrap.Bootstrap.list_savepoints",
+        lambda run_id=None: [],
     )
     result = _invoke("savepoints")
     assert result.exit_code == 0
@@ -249,7 +266,7 @@ def test_savepoints_lists_rows(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) 
         committed=False,
     )
     monkeypatch.setattr(
-        "vibey.cli.codexloop.commands.savepoints.list_savepoints",
+        "vibey.bootstrap.codexloop.services.bootstrap.Bootstrap.list_savepoints",
         lambda run_id=None: [point],
     )
     result = _invoke("savepoints")
@@ -270,7 +287,7 @@ def test_unwind_success(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None
         committed=True,
     )
     monkeypatch.setattr(
-        "vibey.cli.codexloop.commands.unwind.unwind_savepoint",
+        "vibey.bootstrap.codexloop.services.bootstrap.Bootstrap.unwind_savepoint",
         lambda *a, **k: UnwindResult(to=point, backup_ref="refs/backup", restored_sha="abc123"),
     )
     result = _invoke("unwind", "1")
@@ -289,7 +306,7 @@ def test_reset_and_snapshot_paths(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
         committed = True
 
     monkeypatch.setattr(
-        "vibey.cli.codexloop.commands.reset.create_savepoint",
+        "vibey.bootstrap.codexloop.services.bootstrap.Bootstrap.create_savepoint",
         lambda **kwargs: _Point(),
     )
     result = _invoke("reset")
@@ -297,7 +314,7 @@ def test_reset_and_snapshot_paths(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
     assert "savepoint 1" in result.output
 
     monkeypatch.setattr(
-        "vibey.cli.codexloop.commands.snapshot.take_snapshot",
+        "vibey.bootstrap.codexloop.services.bootstrap.Bootstrap.take_snapshot",
         lambda **kwargs: Path("/tmp/snap"),
     )
     result = _invoke("snapshot", "named")
@@ -306,23 +323,23 @@ def test_reset_and_snapshot_paths(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
 
 
 def test_ops_configuration_errors_exit_2(monkeypatch: pytest.MonkeyPatch) -> None:
-    from vibey.domain.codexloop.errors import ConfigurationError
+    from vibey.domain.codexloop.models.configuration_error import ConfigurationError
 
     def boom(*_a: object, **_k: object) -> object:
         raise ConfigurationError("no run")
 
     for target in (
-        "vibey.cli.codexloop.commands.stop.enqueue_run_control",
-        "vibey.cli.codexloop.commands.prompt.enqueue_run_control",
-        "vibey.cli.codexloop.commands.model_cmd.enqueue_run_control",
-        "vibey.cli.codexloop.commands.effort_cmd.enqueue_run_control",
-        "vibey.cli.codexloop.commands.approval_cmd.enqueue_run_control",
-        "vibey.cli.codexloop.commands.sandbox_cmd.enqueue_run_control",
-        "vibey.cli.codexloop.commands.cwd_cmd.enqueue_run_control",
-        "vibey.cli.codexloop.commands.savepoints.list_savepoints",
-        "vibey.cli.codexloop.commands.unwind.unwind_savepoint",
-        "vibey.cli.codexloop.commands.reset.create_savepoint",
-        "vibey.cli.codexloop.commands.snapshot.take_snapshot",
+        "vibey.bootstrap.codexloop.services.bootstrap.Bootstrap.enqueue_run_control",
+        "vibey.bootstrap.codexloop.services.bootstrap.Bootstrap.enqueue_run_control",
+        "vibey.bootstrap.codexloop.services.bootstrap.Bootstrap.enqueue_run_control",
+        "vibey.bootstrap.codexloop.services.bootstrap.Bootstrap.enqueue_run_control",
+        "vibey.bootstrap.codexloop.services.bootstrap.Bootstrap.enqueue_run_control",
+        "vibey.bootstrap.codexloop.services.bootstrap.Bootstrap.enqueue_run_control",
+        "vibey.bootstrap.codexloop.services.bootstrap.Bootstrap.enqueue_run_control",
+        "vibey.bootstrap.codexloop.services.bootstrap.Bootstrap.list_savepoints",
+        "vibey.bootstrap.codexloop.services.bootstrap.Bootstrap.unwind_savepoint",
+        "vibey.bootstrap.codexloop.services.bootstrap.Bootstrap.create_savepoint",
+        "vibey.bootstrap.codexloop.services.bootstrap.Bootstrap.take_snapshot",
     ):
         monkeypatch.setattr(target, boom)
 
@@ -352,7 +369,7 @@ def test_capacity_prints_both_windows(monkeypatch: pytest.MonkeyPatch) -> None:
         limit_reached="primary",
     )
     monkeypatch.setattr(
-        "vibey.cli.codexloop.commands.capacity.read_capacity_windows",
+        "vibey.bootstrap.codexloop.services.bootstrap.Bootstrap.read_capacity_windows",
         lambda: windows,
     )
     result = _invoke("capacity")
@@ -364,7 +381,7 @@ def test_capacity_prints_both_windows(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_reset_none_exits_1(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
-        "vibey.cli.codexloop.commands.reset.create_savepoint",
+        "vibey.bootstrap.codexloop.services.bootstrap.Bootstrap.create_savepoint",
         lambda **kwargs: None,
     )
     result = _invoke("reset")
@@ -381,7 +398,7 @@ def test_reset_ref_only(monkeypatch: pytest.MonkeyPatch) -> None:
         committed = False
 
     monkeypatch.setattr(
-        "vibey.cli.codexloop.commands.reset.create_savepoint",
+        "vibey.bootstrap.codexloop.services.bootstrap.Bootstrap.create_savepoint",
         lambda **kwargs: _Point(),
     )
     result = _invoke("reset")
@@ -392,7 +409,7 @@ def test_reset_ref_only(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_snapshot_restore_and_errors(monkeypatch: pytest.MonkeyPatch) -> None:
     seen: list[str] = []
     monkeypatch.setattr(
-        "vibey.cli.codexloop.commands.snapshot.restore_run_snapshot",
+        "vibey.bootstrap.codexloop.services.bootstrap.Bootstrap.restore_run_snapshot",
         lambda name, run_id=None: seen.append(name),
     )
     result = _invoke("snapshot", "--restore", "snap-a")
@@ -401,7 +418,7 @@ def test_snapshot_restore_and_errors(monkeypatch: pytest.MonkeyPatch) -> None:
     assert "restored snapshot snap-a" in result.output
 
     monkeypatch.setattr(
-        "vibey.cli.codexloop.commands.snapshot.take_snapshot",
+        "vibey.bootstrap.codexloop.services.bootstrap.Bootstrap.take_snapshot",
         lambda **kwargs: (_ for _ in ()).throw(FileNotFoundError("missing")),
     )
     result = _invoke("snapshot")
@@ -417,7 +434,7 @@ def test_unwind_without_backup_ref(monkeypatch: pytest.MonkeyPatch) -> None:
         at=datetime(2026, 1, 1, tzinfo=UTC),
     )
     monkeypatch.setattr(
-        "vibey.cli.codexloop.commands.unwind.unwind_savepoint",
+        "vibey.bootstrap.codexloop.services.bootstrap.Bootstrap.unwind_savepoint",
         lambda *a, **k: UnwindResult(to=point, backup_ref=None, restored_sha="abc123"),
     )
     result = _invoke("unwind", "1", "--no-backup")

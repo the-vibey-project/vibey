@@ -12,27 +12,21 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from vibey.domain.engine.engine import EngineId
-from vibey.domain.engine.interfaces import (
-    ChainFindingInterface,
-    ChainLinkInterface,
-    ChainVerificationInterface,
-    LedgerChainInterface,
+from vibey.domain.engine.models.chain_finding import ChainFinding
+from vibey.domain.engine.models.chain_finding_kind import ChainFindingKind
+from vibey.domain.engine.models.chain_link import ChainLink
+from vibey.domain.engine.models.chain_verification import (
+    ChainVerification,
 )
-from vibey.domain.engine.ledger import (
-    EventKind,
-    LedgerEvent,
-    Provenance,
-    UnrecognizedEventKind,
-    digest_event,
-)
-from vibey.domain.engine.ledger_chain import (
-    CHAIN_SCHEME,
-    LEDGER_CHAIN,
-    ChainFindingKind,
-    LedgerChain,
-)
-from vibey.domain.engine.phase import Phase
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.ledger_event import LedgerEvent
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.models.unrecognized_event_kind import UnrecognizedEventKind
+from vibey.domain.engine.services.interfaces.ledger_chain_interface import LedgerChainInterface
+from vibey.domain.engine.services.ledger import Ledger
+from vibey.domain.engine.services.ledger_chain import LedgerChain
 
 PROJECT = UUID("6f1c2a0e-0000-4000-8000-000000000001")
 T0 = datetime(2026, 9, 18, 12, 0, tzinfo=UTC)
@@ -54,7 +48,7 @@ def _event(seq: int, *, project_id: UUID = PROJECT, **overrides: object) -> Ledg
         "provenance": Provenance.AGENT,
         "produced_at": T0 + timedelta(seconds=seq),
         "payload": payload,
-        "digest": digest_event(payload),  # type: ignore[arg-type]
+        "digest": Ledger.digest_event(payload),  # type: ignore[arg-type]
     }
     fields.update(overrides)
     return LedgerEvent(**fields)  # type: ignore[arg-type]
@@ -64,7 +58,7 @@ def _ledger(count: int) -> tuple[LedgerEvent, ...]:
     return tuple(_event(seq) for seq in range(1, count + 1))
 
 
-def _kinds(result: ChainVerificationInterface) -> list[ChainFindingKind]:
+def _kinds(result: ChainVerification) -> list[ChainFindingKind]:
     return [finding.kind for finding in result.findings]
 
 
@@ -78,7 +72,7 @@ def test_genesis_is_deterministic_and_belongs_to_one_project() -> None:
 
 
 def test_the_scheme_separates_chains() -> None:
-    assert LedgerChain().scheme == CHAIN_SCHEME
+    assert LedgerChain().scheme == LedgerChain.CHAIN_SCHEME
     other = LedgerChain(scheme="someone-else/v1")
     assert other.scheme == "someone-else/v1"
     assert other.genesis(PROJECT) != LedgerChain().genesis(PROJECT)
@@ -212,7 +206,7 @@ def test_a_payload_that_no_longer_produces_its_digest_is_reported() -> None:
     tampered = dataclasses.replace(event, payload={"verdict": "fail"})
     result = LedgerChain().verify(PROJECT, (tampered,))
     assert _kinds(result) == [ChainFindingKind.DIGEST_MISMATCH]
-    assert digest_event({"verdict": "fail"}) in result.findings[0].detail
+    assert Ledger.digest_event({"verdict": "fail"}) in result.findings[0].detail
 
 
 def test_every_finding_is_reported_not_just_the_first() -> None:
@@ -229,11 +223,11 @@ def test_every_finding_is_reported_not_just_the_first() -> None:
 
 
 def test_the_classes_satisfy_their_declared_seams() -> None:
-    result = LEDGER_CHAIN.verify(PROJECT, _ledger(2), anchors={7: "0" * 64})
-    assert isinstance(LEDGER_CHAIN, LedgerChainInterface)
-    assert isinstance(result, ChainVerificationInterface)
-    assert isinstance(result.links[0], ChainLinkInterface)
-    assert isinstance(result.findings[0], ChainFindingInterface)
+    result = LedgerChain.ledger_chain().verify(PROJECT, _ledger(2), anchors={7: "0" * 64})
+    assert isinstance(LedgerChain.ledger_chain(), LedgerChainInterface)
+    assert isinstance(result, ChainVerification)
+    assert isinstance(result.links[0], ChainLink)
+    assert isinstance(result.findings[0], ChainFinding)
 
 
 # -- properties -------------------------------------------------------------
@@ -263,7 +257,7 @@ def ledgers(draw: st.DrawFn) -> tuple[UUID, tuple[LedgerEvent, ...]]:
                 provenance=draw(st.sampled_from(list(Provenance))),
                 produced_at=T0 + timedelta(microseconds=draw(st.integers(0, 10**12))),
                 payload=payload,
-                digest=digest_event(payload),
+                digest=Ledger.digest_event(payload),
             )
         )
     return project_id, tuple(events)

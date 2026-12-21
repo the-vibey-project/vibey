@@ -19,24 +19,19 @@ from typing import Any
 import pytest
 from acp_fakes import FakeChannel, FakeHub, build_agent, text, until
 
-from vibey.application.engine.acp.acp_bootstrap import (
-    INSTALL_COMMAND,
-    INSTALL_OPTION,
-    NOT_NOW_OPTION,
-    AcpBootstrap,
+from vibey.application.engine.contracts.acp_session_context import AcpSessionContext
+from vibey.application.engine.contracts.doctor_result import DoctorResult
+from vibey.application.engine.contracts.postgres_install_outcome import PostgresInstallOutcome
+from vibey.application.engine.contracts.postgres_readiness import PostgresReadiness
+from vibey.application.engine.services.acp_bootstrap import AcpBootstrap
+from vibey.application.engine.services.doctor_checks import DoctorChecks
+from vibey.application.engine.services.interfaces.acp_bootstrap_interface import (
+    AcpBootstrapInterface,
 )
-from vibey.application.engine.acp.doctor_checks import DoctorChecks
-from vibey.application.engine.acp.dto import (
-    AcpSessionContext,
-    DoctorResult,
-    PostgresInstallOutcome,
-    PostgresReadiness,
-)
-from vibey.application.engine.acp.interfaces.acp_bootstrap_interface import AcpBootstrapInterface
-from vibey.domain.engine.acp.modes import AcpModes
-from vibey.domain.engine.acp.session_state import AcpSessionState
-from vibey.domain.engine.acp.settings import AcpSettings
-from vibey.domain.engine.acp.update_mapper import AcpUpdateMapper
+from vibey.domain.engine.services.acp_modes import AcpModes
+from vibey.domain.engine.services.acp_session_state import AcpSessionState
+from vibey.domain.engine.services.acp_settings import AcpSettings
+from vibey.domain.engine.services.acp_update_mapper import AcpUpdateMapper
 
 # -- doubles -------------------------------------------------------------------------------
 
@@ -390,7 +385,7 @@ async def test_a_lock_that_cannot_be_taken_connects_nothing() -> None:
 
 async def test_postgres_is_asked_inside_the_first_prompt_only() -> None:
     channel = LoggingChannel()
-    channel.permission_answers = [NOT_NOW_OPTION]
+    channel.permission_answers = [AcpBootstrap.NOT_NOW_OPTION]
     postgres = Postgres()
     boot = bootstrap(channel, postgres=postgres)
 
@@ -409,8 +404,12 @@ async def test_postgres_is_asked_inside_the_first_prompt_only() -> None:
         "run `vibey doctor --install-postgres` in your own terminal."
     )
     assert asked["options"] == [
-        {"optionId": INSTALL_OPTION, "name": "Install PostgreSQL", "kind": "allow_once"},
-        {"optionId": NOT_NOW_OPTION, "name": "Not now", "kind": "reject_once"},
+        {
+            "optionId": AcpBootstrap.INSTALL_OPTION,
+            "name": "Install PostgreSQL",
+            "kind": "allow_once",
+        },
+        {"optionId": AcpBootstrap.NOT_NOW_OPTION, "name": "Not now", "kind": "reject_once"},
     ]
     assert asked["timeout"] == AcpSettings().permission_timeout_seconds
     call = channel.tool_updates("bootstrap-postgres")[0]
@@ -420,7 +419,7 @@ async def test_postgres_is_asked_inside_the_first_prompt_only() -> None:
 
 async def test_only_the_install_option_installs() -> None:
     channel = LoggingChannel()
-    channel.permission_answers = [INSTALL_OPTION]
+    channel.permission_answers = [AcpBootstrap.INSTALL_OPTION]
     postgres = Postgres()
     boot = bootstrap(channel, postgres=postgres)
 
@@ -434,7 +433,14 @@ async def test_only_the_install_option_installs() -> None:
 
 @pytest.mark.parametrize(
     "answer",
-    [NOT_NOW_OPTION, None, "bootstrap-postgres:INSTALL", "allow_once", "Install PostgreSQL", ""],
+    [
+        AcpBootstrap.NOT_NOW_OPTION,
+        None,
+        "bootstrap-postgres:INSTALL",
+        "allow_once",
+        "Install PostgreSQL",
+        "",
+    ],
     ids=["not-now", "timeout-or-cancel", "case-changed", "a-kind", "a-name", "empty"],
 )
 async def test_anything_but_the_install_option_installs_nothing(answer: str | None) -> None:
@@ -451,7 +457,7 @@ async def test_anything_but_the_install_option_installs_nothing(answer: str | No
 
 async def test_rejected_postgres_continues_degraded_with_a_message() -> None:
     channel = LoggingChannel()
-    channel.permission_answers = [NOT_NOW_OPTION]
+    channel.permission_answers = [AcpBootstrap.NOT_NOW_OPTION]
     boot = bootstrap(channel, postgres=Postgres())
 
     await boot.before_first_prompt(session())
@@ -460,7 +466,7 @@ async def test_rejected_postgres_continues_degraded_with_a_message() -> None:
     assert len(said) == 1
     assert "degraded" in said[0] and "not installed" in said[0]
     assert "vibey doctor \\-\\-install\\-postgres" not in said[0]  # trusted text, not escaped
-    assert INSTALL_COMMAND in said[0]
+    assert AcpBootstrap.INSTALL_COMMAND in said[0]
 
 
 async def test_postgres_never_setting_never_asks() -> None:
@@ -487,7 +493,7 @@ async def test_a_ready_postgres_asks_nothing() -> None:
 
 async def test_observe_mode_triggers_nothing_privileged() -> None:
     channel = LoggingChannel()
-    channel.permission_answers = [INSTALL_OPTION, INSTALL_OPTION]
+    channel.permission_answers = [AcpBootstrap.INSTALL_OPTION, AcpBootstrap.INSTALL_OPTION]
     postgres = Postgres()
     boot = bootstrap(channel, postgres=postgres)
 
@@ -509,7 +515,7 @@ async def test_a_switch_to_observe_while_asked_installs_nothing() -> None:
 
     async def switch_then_allow(*args: Any, **kwargs: Any) -> str | None:
         context.mode_id = "observe"
-        return INSTALL_OPTION
+        return AcpBootstrap.INSTALL_OPTION
 
     channel.request_permission = switch_then_allow  # type: ignore[method-assign]
     postgres = Postgres()
@@ -523,7 +529,7 @@ async def test_a_switch_to_observe_while_asked_installs_nothing() -> None:
 
 async def test_sudo_that_needs_a_password_is_reported_with_the_command() -> None:
     channel = LoggingChannel()
-    channel.permission_answers = [INSTALL_OPTION]
+    channel.permission_answers = [AcpBootstrap.INSTALL_OPTION]
     refused = PostgresInstallOutcome(
         ok=False, detail="apt-get could not refresh package metadata", needs_password=True
     )
@@ -540,7 +546,7 @@ async def test_sudo_that_needs_a_password_is_reported_with_the_command() -> None
 
 async def test_a_failed_install_says_so_and_the_hub_runs_degraded() -> None:
     channel = LoggingChannel()
-    channel.permission_answers = [INSTALL_OPTION]
+    channel.permission_answers = [AcpBootstrap.INSTALL_OPTION]
     failed = PostgresInstallOutcome(ok=False, detail="dnf could not install", needs_password=False)
     boot = bootstrap(channel, postgres=Postgres(outcome=failed))
 
@@ -616,7 +622,7 @@ async def test_a_cancel_before_the_question_leaves_step_four_to_the_next_prompt(
             return super().status()
 
     postgres = SlowCheck()
-    channel.permission_answers = [NOT_NOW_OPTION]
+    channel.permission_answers = [AcpBootstrap.NOT_NOW_OPTION]
     boot = bootstrap(channel, postgres=postgres)
 
     checking = asyncio.create_task(boot.before_first_prompt(session()))
@@ -708,7 +714,7 @@ async def test_the_first_prompt_waits_for_a_running_bootstrap() -> None:
 
 async def test_the_agent_starts_the_bootstrap_and_asks_inside_the_first_prompt() -> None:
     channel = LoggingChannel()
-    channel.permission_answers = [NOT_NOW_OPTION]
+    channel.permission_answers = [AcpBootstrap.NOT_NOW_OPTION]
     postgres = Postgres()
     boot = bootstrap(channel, postgres=postgres)
     agent = build_agent(channel, FakeHub(), bootstrap=boot)
@@ -812,7 +818,7 @@ async def test_a_switch_while_the_install_frame_is_written_installs_nothing() ->
                 context.mode_id = "observe"
 
     channel = SwitchOnProgress()
-    channel.permission_answers = [INSTALL_OPTION]
+    channel.permission_answers = [AcpBootstrap.INSTALL_OPTION]
     postgres = Postgres()
     boot = bootstrap(channel, postgres=postgres)
 
@@ -869,7 +875,7 @@ async def test_a_cancel_during_an_allowed_install_holds_the_lock_until_it_really
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     channel = LoggingChannel()
-    channel.permission_answers = [INSTALL_OPTION]
+    channel.permission_answers = [AcpBootstrap.INSTALL_OPTION]
     postgres, lock = BlockingInstall(), Lock()
     boot = bootstrap(channel, postgres=postgres, lock=lock)
 
@@ -891,7 +897,7 @@ async def test_a_cancel_during_an_allowed_install_holds_the_lock_until_it_really
 
 async def test_an_install_that_ends_after_the_window_closed_is_only_logged() -> None:
     channel = LoggingChannel()
-    channel.permission_answers = [INSTALL_OPTION]
+    channel.permission_answers = [AcpBootstrap.INSTALL_OPTION]
     postgres, lock = (
         BlockingInstall(outcome=PostgresInstallOutcome(False, "dnf broke", False)),
         Lock(),
@@ -912,7 +918,7 @@ async def test_an_install_that_ends_after_the_window_closed_is_only_logged() -> 
 
 async def test_an_install_that_may_still_be_running_is_not_called_failed() -> None:
     channel = LoggingChannel()
-    channel.permission_answers = [INSTALL_OPTION]
+    channel.permission_answers = [AcpBootstrap.INSTALL_OPTION]
     unconfirmed = PostgresInstallOutcome(
         ok=False,
         detail="Homebrew could not install PostgreSQL",
@@ -952,7 +958,7 @@ async def test_step_four_waits_for_this_windows_own_connect_never_blaming_anothe
             self.held = False
             super().release()
 
-    channel.permission_answers = [NOT_NOW_OPTION]
+    channel.permission_answers = [AcpBootstrap.NOT_NOW_OPTION]
     boot = bootstrap(
         channel, connector=Slow(), postgres=Postgres(), lock=FlockLike(), wait=_timed_out
     )
@@ -1000,7 +1006,7 @@ async def test_step_four_that_cannot_get_its_turn_in_time_is_asked_next_prompt()
     assert channel.permission_requests == [] and not boot.done
     hold.set()
     await finished(boot)
-    channel.permission_answers = [NOT_NOW_OPTION]
+    channel.permission_answers = [AcpBootstrap.NOT_NOW_OPTION]
     await boot.before_first_prompt(session("s2"))
     assert len(channel.permission_requests) == 1
 
@@ -1134,7 +1140,7 @@ async def test_an_allowed_install_that_breaks_after_a_cancel_is_logged(
             raise RuntimeError("the package database is locked")
 
     channel = LoggingChannel()
-    channel.permission_answers = [INSTALL_OPTION]
+    channel.permission_answers = [AcpBootstrap.INSTALL_OPTION]
     postgres, lock = Breaks(), Lock()
     boot = bootstrap(channel, postgres=postgres, lock=lock)
     installing = asyncio.create_task(boot.before_first_prompt(session()))
@@ -1156,7 +1162,7 @@ async def test_an_install_that_breaks_closes_its_tool_call() -> None:
             raise RuntimeError("the package database is locked")
 
     channel = LoggingChannel()
-    channel.permission_answers = [INSTALL_OPTION]
+    channel.permission_answers = [AcpBootstrap.INSTALL_OPTION]
     lock = Lock()
     boot = bootstrap(channel, postgres=Breaks(), lock=lock)
 

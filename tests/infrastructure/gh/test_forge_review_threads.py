@@ -8,11 +8,10 @@ import json
 import pytest
 
 from tests.infrastructure.gh.forge_doubles import RoutedTransport
-from vibey.infrastructure.gh import forge_github
-from vibey.infrastructure.gh.forge_forgejo import ForgejoForge
-from vibey.infrastructure.gh.forge_github import GitHubForge
-from vibey.infrastructure.gh.forge_gitlab import GitLabForge
-from vibey.infrastructure.gh.gh_transport import GhTransport
+from vibey.infrastructure.gh.services.forgejo_forge import ForgejoForge
+from vibey.infrastructure.gh.services.gh_transport import GhTransport
+from vibey.infrastructure.gh.services.git_hub_forge import GitHubForge
+from vibey.infrastructure.gh.services.git_lab_forge import GitLabForge
 
 QUERY = """
 query($owner:String!,$name:String!,$branch:String!,$after:String){
@@ -58,7 +57,7 @@ def _base_argv(owner: str = "o", name: str = "r") -> list[str]:
 def test_github_thread_page_is_flattens_query_and_reports_like_flatten(
     fake_gh, tmp_path, monkeypatch
 ):
-    assert forge_github.REVIEW_THREADS_QUERY == QUERY
+    assert GitHubForge.REVIEW_THREADS_QUERY == QUERY
     cwd = str(tmp_path.resolve())
     envelope = {"data": {"repository": {"pullRequests": {"nodes": []}}}, "errors": []}
     forge = GitHubForge(root=tmp_path, repository="o/r")

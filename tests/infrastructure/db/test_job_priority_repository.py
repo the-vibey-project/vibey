@@ -11,45 +11,47 @@ from uuid import UUID, uuid4
 import asyncpg
 import pytest
 
-from vibey.application.engine.dto import EnqueueRequest, JobRecord
-from vibey.application.engine.interfaces import JobPriorityStore
-from vibey.domain.engine.errors import (
-    DependencyCannotFinish,
-    DependencyCycle,
-    DependentsStillBumped,
-    NotReorderable,
-    ReorderConflict,
-    UnknownJob,
+from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
+from vibey.application.engine.contracts.job_record import JobRecord
+from vibey.application.engine.services.interfaces.job_priority_store_interface import (
+    JobPriorityStoreInterface,
 )
-from vibey.domain.engine.job import JobState, UnrecognizedJobState
-from vibey.domain.engine.ledger import EventKind, LedgerEvent, Provenance
-from vibey.domain.engine.phase import Phase, UnrecognizedPhase
-from vibey.domain.engine.queue_priority import (
-    CLAIM_ORDER,
-    PriorityAction,
-    PriorityChange,
-    PriorityContext,
-    PriorityRefusal,
-    QueuedJob,
-)
-from vibey.infrastructure.engine.db.interfaces import (
-    JobRowMapperInterface,
-    PriorityEventDraftBuilderInterface,
-)
-from vibey.infrastructure.engine.db.job_priority_repository import (
-    PRIORITY_EVENT_DRAFTS,
+from vibey.domain.engine.models.dependency_cannot_finish import DependencyCannotFinish
+from vibey.domain.engine.models.dependency_cycle import DependencyCycle
+from vibey.domain.engine.models.dependents_still_bumped import DependentsStillBumped
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.job_state import JobState
+from vibey.domain.engine.models.ledger_event import LedgerEvent
+from vibey.domain.engine.models.not_reorderable import NotReorderable
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.priority_action import PriorityAction
+from vibey.domain.engine.models.priority_change import PriorityChange
+from vibey.domain.engine.models.priority_context import PriorityContext
+from vibey.domain.engine.models.priority_refusal import PriorityRefusal
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.models.queued_job import QueuedJob
+from vibey.domain.engine.models.reorder_conflict import ReorderConflict
+from vibey.domain.engine.models.unknown_job import UnknownJob
+from vibey.domain.engine.models.unrecognized_job_state import UnrecognizedJobState
+from vibey.domain.engine.models.unrecognized_phase import UnrecognizedPhase
+from vibey.domain.engine.services.queue_priority import QueuePriority
+from vibey.infrastructure.engine.models.ledger_event_draft import LedgerEventDraft
+from vibey.infrastructure.engine.repositories.job_priority_repository import JobPriorityRepository
+from vibey.infrastructure.engine.repositories.job_repository_support import JobRepositorySupport
+from vibey.infrastructure.engine.repositories.ledger_repository import LedgerRepository
+from vibey.infrastructure.engine.repositories.postgres_job_priority_store import (
     PostgresJobPriorityStore,
 )
-from vibey.infrastructure.engine.db.job_repository import (
-    JOB_ROWS,
-    STRICT_JOB_ROWS,
-    PostgresJobRepository,
-)
-from vibey.infrastructure.engine.db.ledger_repository import (
-    DEFAULT_EVENT_APPENDER,
+from vibey.infrastructure.engine.repositories.postgres_job_repository import PostgresJobRepository
+from vibey.infrastructure.engine.repositories.postgres_ledger_repository import (
     PostgresLedgerRepository,
 )
-from vibey.infrastructure.engine.engines.tailer import LedgerEventDraft
+from vibey.infrastructure.engine.services.interfaces.job_row_mapper_interface import (
+    JobRowMapperInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.priority_event_draft_builder_interface import (
+    PriorityEventDraftBuilderInterface,
+)
 
 LEASE = timedelta(seconds=30)
 AT = datetime(2026, 9, 24, 12, 0, tzinfo=UTC)
@@ -128,9 +130,11 @@ async def _set_state(pool: asyncpg.Pool, job: UUID, state: str) -> None:
 
 
 def test_the_shared_instances_satisfy_their_interfaces() -> None:
-    assert isinstance(PRIORITY_EVENT_DRAFTS, PriorityEventDraftBuilderInterface)
-    assert isinstance(JOB_ROWS, JobRowMapperInterface)
-    assert isinstance(STRICT_JOB_ROWS, JobRowMapperInterface)
+    assert isinstance(
+        JobPriorityRepository.priority_event_drafts(), PriorityEventDraftBuilderInterface
+    )
+    assert isinstance(JobRepositorySupport.job_rows(), JobRowMapperInterface)
+    assert isinstance(JobRepositorySupport.strict_job_rows(), JobRowMapperInterface)
 
 
 # -- the claim order a bump makes (items 1-2) -----------------------------------------------
@@ -141,7 +145,7 @@ async def test_a_bumped_job_is_claimed_next_ahead_of_everything_waiting(
 ) -> None:
     repo = PostgresJobRepository(migrated_pool)
     store = PostgresJobPriorityStore(migrated_pool)
-    assert isinstance(store, JobPriorityStore)
+    assert isinstance(store, JobPriorityStoreInterface)
     first, second, third = await _enqueue(repo, project_id, "a", "b", "c")
     urgent = (await repo.enqueue(_request(project_id, "urgent"))).id
     await _prioritise(migrated_pool, urgent, -10)
@@ -757,7 +761,7 @@ async def test_a_bump_holding_its_locks_never_blocks_an_enqueue_naming_its_rows(
         ) -> LedgerEvent:
             entered.set()
             await release.wait()
-            return await DEFAULT_EVENT_APPENDER.append(conn, draft)
+            return await LedgerRepository.default_event_appender().append(conn, draft)
 
     repo = PostgresJobRepository(migrated_pool)
     store = PostgresJobPriorityStore(migrated_pool, appender=Holding())
@@ -955,4 +959,6 @@ async def test_the_domain_claim_order_is_the_claim_query_order(
             )
         )
 
-    assert await _claim_all(repo, project_id) == [j.id for j in CLAIM_ORDER.sort(snapshot)]
+    assert await _claim_all(repo, project_id) == [
+        j.id for j in QueuePriority.claim_order().sort(snapshot)
+    ]

@@ -19,71 +19,74 @@ import pytest
 
 from tests.application.fakes import FakeHumanGateRepository, FakeJobRepository
 from tests.application.media_fakes import asset_evidence
-from vibey.application.engine.azure_port import (
-    AzureDiscoveryResult,
-    AzureExecutionResult,
-    AzureResourceStatus,
+from vibey.application.engine.contracts.job_record import JobRecord
+from vibey.application.engine.contracts.project_record import ProjectRecord
+from vibey.application.engine.models.automated_finding import AutomatedFinding
+from vibey.application.engine.models.azure_discovery_result import AzureDiscoveryResult
+from vibey.application.engine.models.azure_execution_result import AzureExecutionResult
+from vibey.application.engine.models.azure_resource_status import AzureResourceStatus
+from vibey.application.engine.models.design_event import DesignEvent
+from vibey.application.engine.models.park import Park
+from vibey.application.engine.models.success import Success
+from vibey.application.engine.services.build_decompose_handler import BuildDecomposeHandler
+from vibey.application.engine.services.deploy_acceptance_handler import DeployAcceptanceHandler
+from vibey.application.engine.services.deploy_execute_handler import DeployExecuteHandler
+from vibey.application.engine.services.deploy_interview_handler import DeployInterviewHandler
+from vibey.application.engine.services.deploy_review_demo_handler import DeployReviewDemoHandler
+from vibey.application.engine.services.deploy_review_routing_handler import (
+    DeployReviewRoutingHandler,
 )
-from vibey.application.engine.build_decompose_handler import BuildDecomposeHandler
-from vibey.application.engine.deploy_acceptance_handler import DeployAcceptanceHandler
-from vibey.application.engine.deploy_design_handler import (
-    DeployInterviewHandler,
-    DeploySynthesizeHandler,
+from vibey.application.engine.services.deploy_synthesize_handler import DeploySynthesizeHandler
+from vibey.application.engine.services.design import Design
+from vibey.application.engine.services.design_acceptance_service import DesignAcceptanceService
+from vibey.application.engine.services.design_interview_handler import DesignInterviewHandler
+from vibey.application.engine.services.design_research_handler import DesignResearchHandler
+from vibey.application.engine.services.design_spec_handler import DesignSpecHandler
+from vibey.application.engine.services.design_synthesize_handler import DesignSynthesizeHandler
+from vibey.application.engine.services.interfaces.automated_review_runner_interface import (
+    AutomatedReviewRunnerInterface,
 )
-from vibey.application.engine.deploy_execute_handler import DeployExecuteHandler
-from vibey.application.engine.deploy_review_handler import DeployReviewDemoHandler
-from vibey.application.engine.deploy_review_routing import DeployReviewRoutingHandler
-from vibey.application.engine.design import (
-    DesignEvent,
-    stages_for_cycle,
+from vibey.application.engine.services.interfaces.clock_interface import ClockInterface
+from vibey.application.engine.services.interfaces.review_artifact_writer_interface import (
+    ReviewArtifactWriterInterface,
 )
-from vibey.application.engine.design_acceptance import DesignAcceptanceService
-from vibey.application.engine.design_handler import DesignInterviewHandler
-from vibey.application.engine.design_research_handler import DesignResearchHandler
-from vibey.application.engine.design_synthesis_handler import (
-    DesignSpecHandler,
-    DesignSynthesizeHandler,
+from vibey.application.engine.services.review_collect_handler import ReviewCollectHandler
+from vibey.application.engine.services.review_demo_handler import ReviewDemoHandler
+from vibey.application.engine.services.review_deployment_choice_handler import (
+    ReviewDeploymentChoiceHandler,
 )
-from vibey.application.engine.dto import JobRecord, ProjectRecord
-from vibey.application.engine.ports import Clock
-from vibey.application.engine.review_collect_handler import ReviewCollectHandler
-from vibey.application.engine.review_demo_handler import (
-    AutomatedFinding,
-    AutomatedReviewRunner,
-    ReviewArtifactWriter,
-    ReviewDemoHandler,
-)
-from vibey.application.engine.review_deployment_choice_handler import ReviewDeploymentChoiceHandler
-from vibey.application.engine.review_triage_handler import ReviewTriageHandler
-from vibey.application.engine.visual_acceptance import VisualAcceptanceService
-from vibey.application.engine.visual_handler import VisualInventoryHandler, VisualPlanHandler
-from vibey.application.engine.worker import Park, Success
-from vibey.domain.engine.deployment import (
-    AzureTargetScope,
-    CostBoundary,
-    DeploymentConsent,
-    DeploymentSpec,
-    IdentityAuthority,
-    RecoveryPolicy,
-    TopologyConfig,
-    VerificationContract,
-)
-from vibey.domain.engine.effort import Effort
-from vibey.domain.engine.engine import EngineId
-from vibey.domain.engine.job import JobState
-from vibey.domain.engine.ledger import EventKind, LedgerEvent, Provenance
-from vibey.domain.engine.phase import Phase, VisualDecision
-from vibey.domain.engine.plan import VerificationSpec, WorkItem
-from vibey.domain.engine.review import Severity
-from vibey.domain.engine.spec import DesignSpec
-from vibey.domain.engine.visual import VisualInventory
-from vibey.infrastructure.engine.engines.scripted_design import ScriptedDesignProvider
-from vibey.infrastructure.engine.engines.scripted_visual import ScriptedVisualProvider
+from vibey.application.engine.services.review_triage_handler import ReviewTriageHandler
+from vibey.application.engine.services.visual_acceptance_service import VisualAcceptanceService
+from vibey.application.engine.services.visual_inventory_handler import VisualInventoryHandler
+from vibey.application.engine.services.visual_plan_handler import VisualPlanHandler
+from vibey.domain.engine.models.cost_boundary import CostBoundary
+from vibey.domain.engine.models.effort import Effort
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.identity_authority import IdentityAuthority
+from vibey.domain.engine.models.job_state import JobState
+from vibey.domain.engine.models.ledger_event import LedgerEvent
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.models.recovery_policy import RecoveryPolicy
+from vibey.domain.engine.models.severity import Severity
+from vibey.domain.engine.models.topology_config import TopologyConfig
+from vibey.domain.engine.models.verification_contract import VerificationContract
+from vibey.domain.engine.models.verification_spec import VerificationSpec
+from vibey.domain.engine.models.visual_decision import VisualDecision
+from vibey.domain.engine.models.work_item import WorkItem
+from vibey.domain.engine.services.azure_target_scope import AzureTargetScope
+from vibey.domain.engine.services.deployment_consent import DeploymentConsent
+from vibey.domain.engine.services.deployment_spec import DeploymentSpec
+from vibey.domain.engine.services.design_spec import DesignSpec
+from vibey.domain.engine.services.visual_inventory import VisualInventory
+from vibey.infrastructure.engine.services.scripted_design_provider import ScriptedDesignProvider
+from vibey.infrastructure.engine.services.scripted_visual_provider import ScriptedVisualProvider
 
 NOW = datetime(2026, 8, 15, tzinfo=UTC)
 
 
-class SystemTestClock(Clock):
+class SystemTestClock(ClockInterface):
     def now(self) -> datetime:
         return NOW
 
@@ -241,7 +244,7 @@ class InMemoryVisualInventories:
         self.published[(project_id, cycle)] = inv
 
 
-class InMemoryArtifactWriter(ReviewArtifactWriter):
+class InMemoryArtifactWriter(ReviewArtifactWriterInterface):
     def __init__(self) -> None:
         self.written: dict[tuple[UUID, int, str], str] = {}
 
@@ -292,7 +295,7 @@ class DeterministicDecomposer:
         )
 
 
-class NoOpAutomatedReviewRunner(AutomatedReviewRunner):
+class NoOpAutomatedReviewRunner(AutomatedReviewRunnerInterface):
     async def run_automated_reviews(
         self, project_id: UUID, cycle: int
     ) -> tuple[AutomatedFinding, ...]:
@@ -739,7 +742,7 @@ async def test_delivery_stage_set_loopback_to_reentrant_design(tmp_path: Path) -
     assert projects.project.cycle == 2
 
     # 2. Cycle 2 Re-entrant DESIGN executes scoped stages (<= 5 question batches)
-    reentrant_stages = stages_for_cycle(2)
+    reentrant_stages = Design.stages_for_cycle(2)
     assert len(reentrant_stages) == 4  # <= 5
 
     interview_handler = DesignInterviewHandler(

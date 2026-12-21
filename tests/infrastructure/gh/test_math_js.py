@@ -15,9 +15,9 @@ import subprocess
 
 import pytest
 
-from vibey.infrastructure.gh.install import SOURCE_RELEASE_ASSETS
+from vibey.infrastructure.gh.services.action import Action
 
-MATH_JS = SOURCE_RELEASE_ASSETS / "javascripts" / "math.js"
+MATH_JS = Action.SOURCE_RELEASE_ASSETS / "javascripts" / "math.js"
 NODE = shutil.which("node")
 
 # A DOM with just what math.js touches: createElement, querySelectorAll over the fences,

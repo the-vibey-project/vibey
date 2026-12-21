@@ -9,9 +9,9 @@ from pathlib import Path
 
 import pytest
 
-from vibey.domain.codexloop.errors import ConfigurationError
-from vibey.infrastructure.codexloop.config import RunnerConfig, load_config
-from vibey.infrastructure.codexloop.notify import CommandNotifier
+from vibey.domain.codexloop.models.configuration_error import ConfigurationError
+from vibey.infrastructure.codexloop.services.command_notifier import CommandNotifier
+from vibey.infrastructure.codexloop.services.runner_config import RunnerConfig
 
 _SK = "sk-abcdefghijklmnopqrstuvwxyz0123"
 
@@ -45,7 +45,7 @@ def _write_configs(tmp_path: Path) -> tuple[Path, Path]:
 
 
 def test_defaults_when_nothing_is_set(tmp_path: Path) -> None:
-    config = load_config(cwd=tmp_path, home=tmp_path, environ={})
+    config = RunnerConfig.load_config(cwd=tmp_path, home=tmp_path, environ={})
     assert config == RunnerConfig()
     assert config.model is None
     assert config.max_turns == 100
@@ -58,7 +58,7 @@ def test_defaults_when_nothing_is_set(tmp_path: Path) -> None:
 def test_user_toml_overrides_defaults(tmp_path: Path) -> None:
     home, cwd = _write_configs(tmp_path)
     (cwd / "codexloop.toml").unlink()
-    config = load_config(cwd=cwd, home=home, environ={})
+    config = RunnerConfig.load_config(cwd=cwd, home=home, environ={})
     assert config.model == "user-model"
     assert config.max_turns == 10
     assert config.json_logs is True
@@ -69,7 +69,7 @@ def test_user_toml_overrides_defaults(tmp_path: Path) -> None:
 
 def test_project_toml_overrides_user_toml(tmp_path: Path) -> None:
     home, cwd = _write_configs(tmp_path)
-    config = load_config(cwd=cwd, home=home, environ={})
+    config = RunnerConfig.load_config(cwd=cwd, home=home, environ={})
     assert config.model == "project-model"
     assert config.max_turns == 20
     assert config.json_logs is False
@@ -88,7 +88,7 @@ def test_env_overrides_project_toml(tmp_path: Path) -> None:
         "CODEXLOOP_ADD_DIRS": "env-a,env-b",
         "CODEXLOOP_NETWORK_ACCESS": "true",
     }
-    config = load_config(cwd=cwd, home=home, environ=environ)
+    config = RunnerConfig.load_config(cwd=cwd, home=home, environ=environ)
     assert config.model == "env-model"
     assert config.max_turns == 30
     assert config.json_logs is True
@@ -107,7 +107,7 @@ def test_flags_override_env_and_files(tmp_path: Path) -> None:
         "CODEXLOOP_ADD_DIRS": "env-a,env-b",
         "CODEXLOOP_NETWORK_ACCESS": "false",
     }
-    config = load_config(
+    config = RunnerConfig.load_config(
         cwd=cwd,
         home=home,
         environ=environ,
@@ -130,19 +130,21 @@ def test_flags_override_env_and_files(tmp_path: Path) -> None:
 
 def test_flag_none_values_are_ignored(tmp_path: Path) -> None:
     home, cwd = _write_configs(tmp_path)
-    config = load_config(cwd=cwd, home=home, environ={}, flags={"model": None, "max_turns": None})
+    config = RunnerConfig.load_config(
+        cwd=cwd, home=home, environ={}, flags={"model": None, "max_turns": None}
+    )
     assert config.model == "project-model"
     assert config.max_turns == 20
 
 
 def test_unknown_toml_keys_are_ignored(tmp_path: Path) -> None:
     (tmp_path / "codexloop.toml").write_text('not_a_field = "x"\nmax_turns = 7\n', encoding="utf-8")
-    config = load_config(cwd=tmp_path, home=tmp_path, environ={})
+    config = RunnerConfig.load_config(cwd=tmp_path, home=tmp_path, environ={})
     assert config.max_turns == 7
 
 
 def test_env_false_bool_and_optional_string_fields(tmp_path: Path) -> None:
-    config = load_config(
+    config = RunnerConfig.load_config(
         cwd=tmp_path,
         home=tmp_path,
         environ={
@@ -161,9 +163,13 @@ def test_env_false_bool_and_optional_string_fields(tmp_path: Path) -> None:
 
 
 def test_numeric_and_compound_duration_flags(tmp_path: Path) -> None:
-    seconds = load_config(cwd=tmp_path, home=tmp_path, environ={}, flags={"max_wait": 90})
+    seconds = RunnerConfig.load_config(
+        cwd=tmp_path, home=tmp_path, environ={}, flags={"max_wait": 90}
+    )
     assert seconds.max_wait == timedelta(seconds=90)
-    compound = load_config(cwd=tmp_path, home=tmp_path, environ={}, flags={"max_wait": "1d2h3m4s"})
+    compound = RunnerConfig.load_config(
+        cwd=tmp_path, home=tmp_path, environ={}, flags={"max_wait": "1d2h3m4s"}
+    )
     assert compound.max_wait == timedelta(days=1, hours=2, minutes=3, seconds=4)
 
 
@@ -183,7 +189,7 @@ def test_numeric_and_compound_duration_flags(tmp_path: Path) -> None:
 )
 def test_invalid_coercions_raise(tmp_path: Path, flags: dict[str, object], match: str) -> None:
     with pytest.raises(ConfigurationError, match=match):
-        load_config(cwd=tmp_path, home=tmp_path, environ={}, flags=flags)
+        RunnerConfig.load_config(cwd=tmp_path, home=tmp_path, environ={}, flags=flags)
 
 
 def test_command_notifier_records_noop_when_unset() -> None:

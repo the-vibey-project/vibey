@@ -5,13 +5,13 @@ from __future__ import annotations
 
 # Requires: pip install 'vibey[bootstrap-all]'
 # Env: DATABASE_URL, ACS_CONNECTION_STRING, ACS_SENDER_ADDRESS
-from vibey.infrastructure.bootstrap.db import get_sessionmaker
-from vibey.infrastructure.bootstrap.db.outbox import Outbox, drain_outbox
-from vibey.infrastructure.bootstrap.email import AcsEmailSender
+from vibey.infrastructure.bootstrap.repositories.db import Db
+from vibey.infrastructure.bootstrap.repositories.outbox import Outbox
+from vibey.infrastructure.bootstrap.services.acs_email_sender import AcsEmailSender
 
 
 def main() -> None:
-    Session = get_sessionmaker()
+    Session = Db.get_sessionmaker()
     sender = AcsEmailSender()
     with Session() as session:
         outbox = Outbox(session)
@@ -24,7 +24,7 @@ def main() -> None:
             },
         )
         session.commit()
-        sent = drain_outbox(session, sender)
+        sent = Outbox.drain_outbox(session, sender)
         session.commit()
         print(f"drained {sent} message(s)")
 

@@ -5,10 +5,10 @@ from pathlib import Path
 
 import pytest
 
-from vibey.domain.engine.acp.settings import AcpSettings
-from vibey.domain.engine.config import ConfigError
-from vibey.infrastructure.engine.acp.acp_settings_loader import AcpSettingsLoader
-from vibey.infrastructure.engine.acp.interfaces.acp_settings_loader_interface import (
+from vibey.domain.engine.models.config_error import ConfigError
+from vibey.domain.engine.services.acp_settings import AcpSettings
+from vibey.infrastructure.engine.services.acp_settings_loader import AcpSettingsLoader
+from vibey.infrastructure.engine.services.interfaces.acp_settings_loader_interface import (
     AcpSettingsLoaderInterface,
 )
 

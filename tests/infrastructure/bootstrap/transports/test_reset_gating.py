@@ -5,20 +5,20 @@ from __future__ import annotations
 
 import pytest
 
-import vibey.infrastructure.bootstrap.transports as transports
+from vibey.infrastructure.bootstrap.services.transports import Transports
 
 
 def test_reset_requires_allow_flag(monkeypatch) -> None:
     monkeypatch.delenv("AZURE_BOOTSTRAP_ALLOW_RESET", raising=False)
     with pytest.raises(RuntimeError):
-        transports._reset_transports()
+        Transports._reset_transports()
 
 
 def test_reset_clears_and_reregisters_builtins() -> None:
     # Allowed (top-level conftest sets the flag); builtins are re-registered.
-    transports.register_transport("ephemeral", lambda: None)
-    transports._reset_transports()
-    names = set(transports.list_transports())
+    Transports.register_transport("ephemeral", lambda: None)
+    Transports._reset_transports()
+    names = set(Transports.list_transports())
     assert names == {
         "console",
         "app_insights",

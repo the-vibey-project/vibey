@@ -24,44 +24,35 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from vibey.infrastructure.gh.services.interfaces.break_interface import BreakInterface
 
-from vibey.cli.gh.cli import main
-from vibey.infrastructure.gh import github_state
-from vibey.infrastructure.gh.forge_snapshot import (
-    BREAK_KINDS,
-    CLASSES,
-    ENVELOPE_FIELDS,
-    EXCLUDED,
-    MANIFEST_NAME,
-    MANIFEST_SCHEMA,
-    RECORD_SCHEMA,
-    ForgeClass,
-    ForgeSnapshot,
-    GithubForgeReader,
-    JsonlSnapshotStore,
-    RecordChecker,
-    SnapshotStoreError,
-    SnapshotVerifier,
-    canonical_bytes,
-    digest,
-    moment,
-    stamp,
-)
-from vibey.infrastructure.gh.gh_transport import GhTransport
-from vibey.infrastructure.gh.interfaces.forge_snapshot_interface import (
-    Break,
-    BreakInterface,
-    ChainHead,
-    ForgeRead,
-    ForgeReaderInterface,
+from vibey.cli.gh.services.cli import Cli
+from vibey.infrastructure.gh.models.break_model import BreakModel
+from vibey.infrastructure.gh.models.chain_head import ChainHead
+from vibey.infrastructure.gh.models.forge_read import ForgeRead
+from vibey.infrastructure.gh.models.snapshot_store_error import SnapshotStoreError
+from vibey.infrastructure.gh.repositories.jsonl_snapshot_store import JsonlSnapshotStore
+from vibey.infrastructure.gh.services.forge_class import ForgeClass
+from vibey.infrastructure.gh.services.forge_snapshot import ForgeSnapshot
+from vibey.infrastructure.gh.services.gh_transport import GhTransport
+from vibey.infrastructure.gh.services.github_forge_reader import GithubForgeReader
+from vibey.infrastructure.gh.services.github_state import GithubState
+from vibey.infrastructure.gh.services.interfaces.forge_reader_interface import ForgeReaderInterface
+from vibey.infrastructure.gh.services.interfaces.forge_snapshot_interface import (
     ForgeSnapshotInterface,
+)
+from vibey.infrastructure.gh.services.interfaces.snapshot_store_interface import (
     SnapshotStoreInterface,
+)
+from vibey.infrastructure.gh.services.interfaces.snapshot_verifier_interface import (
     SnapshotVerifierInterface,
 )
+from vibey.infrastructure.gh.services.record_checker import RecordChecker
+from vibey.infrastructure.gh.services.snapshot_verifier import SnapshotVerifier
 
 REPO = "acme/widgets"
 API = "https://api.github.com/repos/acme/widgets"
-NAMES = tuple(spec.name for spec in CLASSES)
+NAMES = tuple(spec.name for spec in ForgeSnapshot.classes())
 
 
 def user(login: str, uid: int) -> dict[str, Any]:
@@ -323,7 +314,11 @@ class World:
 
     @staticmethod
     def _since(items: Iterable[dict[str, Any]], since: str | None) -> list[dict[str, Any]]:
-        chosen = [i for i in items if since is None or moment(i["updated_at"]) >= moment(since)]
+        chosen = [
+            i
+            for i in items
+            if since is None or ForgeSnapshot.moment(i["updated_at"]) >= ForgeSnapshot.moment(since)
+        ]
         return sorted(chosen, key=lambda i: i["updated_at"])
 
     def answers(self, *sinces: str | None) -> dict[str, dict[str, Any]]:
@@ -359,7 +354,7 @@ class Ticks:
     """A clock that moves one second per reading, from a fixed moment."""
 
     def __init__(self, start: str = "2026-09-10T00:00:00Z") -> None:
-        self.now = moment(start)
+        self.now = ForgeSnapshot.moment(start)
 
     def __call__(self) -> datetime:
         self.now += timedelta(seconds=1)
@@ -408,7 +403,10 @@ def test_a_full_capture_writes_every_class_verbatim_and_chained(fake_gh, snap):
     fake_gh.script(world.answers())
     manifest = snapshot(snap).capture()
 
-    assert manifest["schema"] == MANIFEST_SCHEMA and manifest["record_schema"] == RECORD_SCHEMA
+    assert (
+        manifest["schema"] == ForgeSnapshot.MANIFEST_SCHEMA
+        and manifest["record_schema"] == ForgeSnapshot.RECORD_SCHEMA
+    )
     assert (manifest["forge"], manifest["repository"]) == ("github", REPO)
     assert manifest["complete"] is True and manifest["since"] is None
     expected = {
@@ -458,8 +456,8 @@ def test_a_full_capture_writes_every_class_verbatim_and_chained(fake_gh, snap):
     }
     assert manifest["resume_since"] == floor
     assert manifest["clock_skew_seconds"] == 300
-    assert json.loads((snap / MANIFEST_NAME).read_text(encoding="utf-8")) == manifest
-    assert not (snap / f"{MANIFEST_NAME}.partial").exists()
+    assert json.loads((snap / ForgeSnapshot.MANIFEST_NAME).read_text(encoding="utf-8")) == manifest
+    assert not (snap / f"{ForgeSnapshot.MANIFEST_NAME}.partial").exists()
     # Read-only: every call a capture made is a GET listing, nothing else.
     assert all(call.startswith("api repos/acme/widgets/") for call in fake_gh.calls())
     assert not any("--method" in call or " -f " in call for call in fake_gh.calls())
@@ -523,13 +521,13 @@ def test_the_store_refuses_a_tampered_chain_before_reading_the_forge(fake_gh, sn
         elif tamper == "payload":
             record["payload"]["name"] = "forged"
             record.pop("sha256")
-            record["sha256"] = digest(record)
+            record["sha256"] = ForgeSnapshot.digest(record)
         else:
             record["prev"] = "0" * 64
             record.pop("sha256")
-            record["sha256"] = digest(record)
+            record["sha256"] = ForgeSnapshot.digest(record)
         records[1] = record
-        path.write_bytes(b"".join(canonical_bytes(item) + b"\n" for item in records))
+        path.write_bytes(b"".join(ForgeSnapshot.canonical_bytes(item) + b"\n" for item in records))
 
     fake_gh.forget()
     with pytest.raises(SnapshotStoreError, match=r"label\.jsonl line 2"):
@@ -539,26 +537,40 @@ def test_the_store_refuses_a_tampered_chain_before_reading_the_forge(fake_gh, sn
 
 def test_the_canonical_form_is_the_ledgers_and_stable():
     record = {"b": [1, {"z": None, "a": "é✨"}], "a": True}
-    assert canonical_bytes(record) == b'{"a":true,"b":[1,{"a":"\\u00e9\\u2728","z":null}]}'
-    assert canonical_bytes(record) == canonical_bytes(dict(reversed(list(record.items()))))
+    assert (
+        ForgeSnapshot.canonical_bytes(record)
+        == b'{"a":true,"b":[1,{"a":"\\u00e9\\u2728","z":null}]}'
+    )
+    assert ForgeSnapshot.canonical_bytes(record) == ForgeSnapshot.canonical_bytes(
+        dict(reversed(list(record.items())))
+    )
     # A golden value: if this moves, every record ever sealed stops verifying.
-    assert digest(record) == hashlib.sha256(canonical_bytes(record)).hexdigest()
-    assert digest(record) == "db6424cb96e5f75d4faa72e153d8858e8c3417163a7d6430b400391814635a2f"
+    assert (
+        ForgeSnapshot.digest(record)
+        == hashlib.sha256(ForgeSnapshot.canonical_bytes(record)).hexdigest()
+    )
+    assert (
+        ForgeSnapshot.digest(record)
+        == "db6424cb96e5f75d4faa72e153d8858e8c3417163a7d6430b400391814635a2f"
+    )
 
 
 def test_the_canonical_form_matches_vibeys_ledger_byte_for_byte():
-    ledger = pytest.importorskip("vibey.domain.engine.ledger")
+    ledger = pytest.importorskip("vibey.domain.engine.services.ledger")
     for value in ({"b": 1, "a": [None, "é", 2.5]}, {"payload": {"✨": {"x": [True]}}}, {}):
-        assert canonical_bytes(value) == ledger.canonical_bytes(value)
-        assert digest(value) == ledger.digest_event(value)
+        assert ForgeSnapshot.canonical_bytes(value) == ledger.canonical_bytes(value)
+        assert ForgeSnapshot.digest(value) == ledger.digest_event(value)
 
 
 def test_moments_are_written_the_way_github_writes_them():
-    assert stamp(moment("2026-09-18")) == "2026-09-18T00:00:00Z"
-    assert stamp(moment("2026-09-18T12:30:45.9+02:00")) == "2026-09-18T10:30:45Z"
-    assert stamp(datetime(2026, 9, 18, tzinfo=UTC)) == "2026-09-18T00:00:00Z"
+    assert ForgeSnapshot.stamp(ForgeSnapshot.moment("2026-09-18")) == "2026-09-18T00:00:00Z"
+    assert (
+        ForgeSnapshot.stamp(ForgeSnapshot.moment("2026-09-18T12:30:45.9+02:00"))
+        == "2026-09-18T10:30:45Z"
+    )
+    assert ForgeSnapshot.stamp(datetime(2026, 9, 18, tzinfo=UTC)) == "2026-09-18T00:00:00Z"
     with pytest.raises(ValueError):
-        moment("yesterday")
+        ForgeSnapshot.moment("yesterday")
 
 
 # -- could not look ------------------------------------------------------------------------
@@ -609,7 +621,7 @@ def test_a_missing_client_is_a_class_it_could_not_look_at(tmp_path):
         "the change requests these reviews belong to could not be listed:"
         " the GitHub CLI (`gh-is-not-installed-here`) is not installed"
     )
-    assert sorted(p.name for p in tmp_path.iterdir()) == [MANIFEST_NAME]
+    assert sorted(p.name for p in tmp_path.iterdir()) == [ForgeSnapshot.MANIFEST_NAME]
 
 
 def test_a_review_listing_that_fails_holds_back_only_the_reviews(fake_gh, snap):
@@ -840,7 +852,7 @@ def test_a_hand_edited_manifest_cannot_supply_a_cursor(fake_gh, snap):
     world = World.seeded()
     fake_gh.script(world.answers())
     snapshot(snap).capture(classes=["label"])
-    path = snap / MANIFEST_NAME
+    path = snap / ForgeSnapshot.MANIFEST_NAME
     for classes in (
         [],
         {"issue": "x"},
@@ -878,10 +890,10 @@ def test_a_negative_clock_allowance_is_refused(tmp_path):
 
 
 def test_a_resume_point_that_is_not_a_moment_is_refused(tmp_path):
-    (tmp_path / MANIFEST_NAME).write_text(
+    (tmp_path / ForgeSnapshot.MANIFEST_NAME).write_text(
         json.dumps(
             {
-                "schema": MANIFEST_SCHEMA,
+                "schema": ForgeSnapshot.MANIFEST_SCHEMA,
                 "forge": "github",
                 "repository": REPO,
                 "resume_since": "resume",
@@ -910,7 +922,7 @@ def test_the_reader_refuses_what_it_cannot_ask_about(repository, per_page, messa
 def foreign(**overrides: Any) -> bytes:
     """A line that is almost this store's own label record, but for `overrides`."""
     record = {
-        "schema": RECORD_SCHEMA,
+        "schema": ForgeSnapshot.RECORD_SCHEMA,
         "forge": "github",
         "repository": REPO,
         "class": "label",
@@ -955,13 +967,19 @@ def test_a_class_file_this_store_did_not_write_is_refused_whole(fake_gh, snap, l
         ("[]", "is not a vibey.forge-manifest/1 manifest"),
         (json.dumps({"schema": "other"}), "is not a vibey.forge-manifest/1 manifest"),
         (
-            json.dumps({"schema": MANIFEST_SCHEMA, "forge": "github", "repository": "else/where"}),
+            json.dumps(
+                {
+                    "schema": ForgeSnapshot.MANIFEST_SCHEMA,
+                    "forge": "github",
+                    "repository": "else/where",
+                }
+            ),
             "describes github else/where, not github acme/widgets",
         ),
     ],
 )
 def test_a_manifest_for_something_else_is_refused(tmp_path, text, message):
-    (tmp_path / MANIFEST_NAME).write_text(text, encoding="utf-8")
+    (tmp_path / ForgeSnapshot.MANIFEST_NAME).write_text(text, encoding="utf-8")
     with pytest.raises(SnapshotStoreError, match=message):
         snapshot(tmp_path).capture()
 
@@ -970,11 +988,11 @@ def test_a_manifest_for_something_else_is_refused(tmp_path, text, message):
 
 
 def test_every_class_the_issue_names_is_captured_or_excluded_with_a_reason():
-    captured = {spec.name for spec in CLASSES}
-    excluded = [name for name, _reason in EXCLUDED]
+    captured = {spec.name for spec in ForgeSnapshot.classes()}
+    excluded = [name for name, _reason in ForgeSnapshot.EXCLUDED]
     assert len(excluded) == len(set(excluded)), "an excluded class is named twice"
     assert not captured & set(excluded), "a class is both captured and excluded"
-    assert all(reason.strip() and reason.endswith(".") for _name, reason in EXCLUDED)
+    assert all(reason.strip() and reason.endswith(".") for _name, reason in ForgeSnapshot.EXCLUDED)
     # vibey#136's own enumeration, in its words, mapped to the names used here.
     named_by_the_issue = {
         "issues": "issue",
@@ -1005,8 +1023,8 @@ def test_the_manifest_names_every_exclusion_and_every_class_left_out(fake_gh, sn
     fake_gh.script(World.seeded().answers())
     manifest = snapshot(snap).capture(classes=["tag"])
     listed = [(e["class"], e["reason"]) for e in manifest["excluded"]]
-    assert listed[: len(EXCLUDED)] == list(EXCLUDED)
-    left_out = listed[len(EXCLUDED) :]
+    assert listed[: len(ForgeSnapshot.EXCLUDED)] == list(ForgeSnapshot.EXCLUDED)
+    left_out = listed[len(ForgeSnapshot.EXCLUDED) :]
     assert [name for name, _ in left_out] == [n for n in NAMES if n != "tag"]
     assert all("not selected" in reason for _, reason in left_out)
     assert set(manifest["classes"]) == set(NAMES)
@@ -1060,12 +1078,12 @@ def test_the_snapshot_depends_on_the_reader_seam_not_on_github(tmp_path):
 def test_the_command_captures_reports_and_exits_zero(fake_gh, snap, capsys):
     fake_gh.script(World.seeded().answers())
     out = snap / "snap"
-    assert main(["forge-snapshot", "--out", str(out), "--repo", REPO]) == 0
+    assert Cli.main(["forge-snapshot", "--out", str(out), "--repo", REPO]) == 0
     printed = capsys.readouterr()
     assert f"vibey-gh forge-snapshot: github {REPO} into {out}" in printed.out
     assert "  issue: 2 observed, 2 appended, 0 unchanged; 2 record(s), head " in printed.out
     assert "  milestone: 1 observed" in printed.out
-    assert f"{len(EXCLUDED)} artifact class(es) not captured" in printed.out
+    assert f"{len(ForgeSnapshot.EXCLUDED)} artifact class(es) not captured" in printed.out
     assert "resume with --since 20" in printed.out and "(or --since resume)" in printed.out
     assert printed.err == ""
 
@@ -1076,7 +1094,7 @@ def test_the_command_exits_one_and_names_what_it_could_not_look_at(fake_gh, snap
     answers = world.answers()
     answers[World.listing(world.path("label"))] = {"err": "HTTP 401: Bad credentials\n", "code": 1}
     fake_gh.script(answers)
-    code = main(
+    code = Cli.main(
         [
             "forge-snapshot",
             "--out",
@@ -1105,12 +1123,12 @@ def test_the_command_reads_the_repository_the_way_every_other_command_does(
 ):
     fake_gh.script(World.seeded().answers())
     monkeypatch.setenv("GH_REPO", REPO)
-    assert main(["forge-snapshot", "--out", str(snap), "--classes", "tag"]) == 0
+    assert Cli.main(["forge-snapshot", "--out", str(snap), "--classes", "tag"]) == 0
     assert f"github {REPO} into" in capsys.readouterr().out
 
     monkeypatch.delenv("GH_REPO")
     fake_gh.script({"repo view --json nameWithOwner": {"err": "not a git repository\n", "code": 1}})
-    assert main(["forge-snapshot", "--out", str(snap), "--classes", "tag"]) == 1
+    assert Cli.main(["forge-snapshot", "--out", str(snap), "--classes", "tag"]) == 1
     assert "could not tell which repository to read: gh repo view" in capsys.readouterr().err
 
 
@@ -1127,15 +1145,15 @@ def test_the_command_reads_the_repository_the_way_every_other_command_does(
 def test_the_command_exits_two_for_arguments_that_name_no_capture(
     fake_gh, snap, capsys, argv, message
 ):
-    code = main(["forge-snapshot", "--out", str(snap), "--repo", REPO, *argv])
+    code = Cli.main(["forge-snapshot", "--out", str(snap), "--repo", REPO, *argv])
     assert code == 2 and message in capsys.readouterr().err
     assert fake_gh.calls() == []
 
 
 def test_the_command_exits_one_on_a_snapshot_it_cannot_extend(fake_gh, snap, capsys):
     snap.mkdir()
-    (snap / MANIFEST_NAME).write_text("{", encoding="utf-8")
-    assert main(["forge-snapshot", "--out", str(snap), "--repo", REPO]) == 1
+    (snap / ForgeSnapshot.MANIFEST_NAME).write_text("{", encoding="utf-8")
+    assert Cli.main(["forge-snapshot", "--out", str(snap), "--repo", REPO]) == 1
     assert "manifest.json is not JSON" in capsys.readouterr().err
     assert fake_gh.calls() == []
 
@@ -1144,7 +1162,7 @@ def test_the_repository_read_is_the_shared_one(monkeypatch):
     # The command resolves `owner/name` through `github_state.repository`, the one resolver
     # every other command uses, rather than growing an eighth.
     monkeypatch.setenv("GH_REPO", "someone/else")
-    assert github_state.repository() == "someone/else"
+    assert GithubState.repository() == "someone/else"
 
 
 def test_the_schema_document_names_every_class_and_every_exclusion():
@@ -1152,14 +1170,14 @@ def test_the_schema_document_names_every_class_and_every_exclusion():
     text = (Path(__file__).resolve().parents[3] / "docs" / "gh" / "forge-snapshot.md").read_text(
         encoding="utf-8"
     )
-    for spec in CLASSES:
+    for spec in ForgeSnapshot.classes():
         assert f"| `{spec.name}.jsonl` | `{spec.name}` | `{spec.native_class}` |" in text
-    for name, _reason in EXCLUDED:
+    for name, _reason in ForgeSnapshot.EXCLUDED:
         assert f"| `{name}` |" in text, f"docs/forge-snapshot.md does not name `{name}`"
-    for schema in (RECORD_SCHEMA, MANIFEST_SCHEMA):
+    for schema in (ForgeSnapshot.RECORD_SCHEMA, ForgeSnapshot.MANIFEST_SCHEMA):
         assert f"`{schema}`" in text
     # The envelope is one list on every forge (#1572); the document names each of its fields.
-    for field_name in ENVELOPE_FIELDS:
+    for field_name in ForgeSnapshot.ENVELOPE_FIELDS:
         assert f"| `{field_name}` |" in text, f"docs/forge-snapshot.md does not name `{field_name}`"
 
 
@@ -1168,12 +1186,12 @@ def test_the_schema_document_names_every_class_and_every_exclusion():
 
 def resealed(record: dict[str, Any]) -> dict[str, Any]:
     record.pop("sha256", None)
-    record["sha256"] = digest(record)
+    record["sha256"] = ForgeSnapshot.digest(record)
     return record
 
 
 def write_lines(path: Path, records: list[dict[str, Any]]) -> None:
-    path.write_bytes(b"".join(canonical_bytes(item) + b"\n" for item in records))
+    path.write_bytes(b"".join(ForgeSnapshot.canonical_bytes(item) + b"\n" for item in records))
 
 
 @pytest.fixture
@@ -1181,7 +1199,7 @@ def captured(fake_gh, snap) -> Path:
     """A full snapshot in which every class file holds at least three chained records."""
     fake_gh.script(World.seeded().answers())
     snapshot(snap).capture()
-    manifest = json.loads((snap / MANIFEST_NAME).read_text(encoding="utf-8"))
+    manifest = json.loads((snap / ForgeSnapshot.MANIFEST_NAME).read_text(encoding="utf-8"))
     for name in NAMES:
         path = snap / f"{name}.jsonl"
         records = lines(path) if path.is_file() else []
@@ -1189,14 +1207,14 @@ def captured(fake_gh, snap) -> Path:
             template = records[-1] if records else None
             if template is None:
                 template = {
-                    "schema": RECORD_SCHEMA,
+                    "schema": ForgeSnapshot.RECORD_SCHEMA,
                     "forge": "github",
                     "repository": REPO,
                     "class": name,
                     "native_class": name,
                     "captured_at": "2026-01-01T00:00:00Z",
                     "payload": {"id": 0},
-                    "payload_sha256": digest({"id": 0}),
+                    "payload_sha256": ForgeSnapshot.digest({"id": 0}),
                     "prev": None,
                 }
             payload = {"id": len(records) + 1000}
@@ -1206,7 +1224,7 @@ def captured(fake_gh, snap) -> Path:
                         **template,
                         "native_id": str(len(records) + 1000),
                         "payload": payload,
-                        "payload_sha256": digest(payload),
+                        "payload_sha256": ForgeSnapshot.digest(payload),
                         "prev": records[-1]["sha256"] if records else None,
                     }
                 )
@@ -1214,13 +1232,13 @@ def captured(fake_gh, snap) -> Path:
         write_lines(path, records)
         manifest["classes"][name]["records"] = len(records)
         manifest["classes"][name]["head"] = records[-1]["sha256"]
-    (snap / MANIFEST_NAME).write_text(
+    (snap / ForgeSnapshot.MANIFEST_NAME).write_text(
         json.dumps(manifest, indent=2, sort_keys=True), encoding="utf-8"
     )
     return snap
 
 
-def broken(root: Path) -> dict[str, Break]:
+def broken(root: Path) -> dict[str, BreakModel]:
     found = SnapshotVerifier(root).verify()
     return {item.forge_class: item for item in found}
 
@@ -1229,7 +1247,7 @@ def test_an_intact_snapshot_verifies_with_no_forge_and_exits_zero(captured, fake
     fake_gh.forget()
     assert SnapshotVerifier(captured).verify() == ()
     assert isinstance(SnapshotVerifier(captured), SnapshotVerifierInterface)
-    assert main(["forge-snapshot", "--verify", str(captured)]) == 0
+    assert Cli.main(["forge-snapshot", "--verify", str(captured)]) == 0
     assert f"{captured} is intact" in capsys.readouterr().out
     assert fake_gh.calls() == []
 
@@ -1261,13 +1279,13 @@ def test_every_failure_mode_is_named_for_every_class(captured, forge_class, mode
         raw[1] = raw[1].removesuffix(b"\n") + b" \n"
     elif mode == "seal":
         records[1]["sha256"] = "0" * 64
-        raw[1] = canonical_bytes(records[1]) + b"\n"
+        raw[1] = ForgeSnapshot.canonical_bytes(records[1]) + b"\n"
     elif mode == "edited":
         records[1]["payload"] = {"id": "forged"}
-        raw[1] = canonical_bytes(records[1]) + b"\n"
+        raw[1] = ForgeSnapshot.canonical_bytes(records[1]) + b"\n"
     elif mode == "edited-resealed":
         records[1]["payload"] = {"id": "forged"}
-        raw[1] = canonical_bytes(resealed(records[1])) + b"\n"
+        raw[1] = ForgeSnapshot.canonical_bytes(resealed(records[1])) + b"\n"
     elif mode == "removed-first":
         raw = raw[1:]
     elif mode == "removed-middle":
@@ -1278,7 +1296,7 @@ def test_every_failure_mode_is_named_for_every_class(captured, forge_class, mode
         raw = raw[:-1]
     elif mode == "appended":
         extra = resealed({**records[-1], "prev": records[-1]["sha256"], "native_id": "late"})
-        raw.append(canonical_bytes(extra) + b"\n")
+        raw.append(ForgeSnapshot.canonical_bytes(extra) + b"\n")
     if mode == "deleted":
         path.unlink()
     else:
@@ -1287,7 +1305,7 @@ def test_every_failure_mode_is_named_for_every_class(captured, forge_class, mode
     found = broken(captured)
     assert set(found) == {forge_class}
     assert found[forge_class].kind == kind and found[forge_class].line == line
-    assert found[forge_class].kind in BREAK_KINDS
+    assert found[forge_class].kind in ForgeSnapshot.BREAK_KINDS
     assert isinstance(found[forge_class], BreakInterface)
     assert path.name in found[forge_class].detail
 
@@ -1309,34 +1327,40 @@ def test_an_unlisted_class_file_is_named(captured):
 
 
 def test_a_manifest_entry_without_a_count_leaves_the_file_unexplained(captured):
-    manifest = json.loads((captured / MANIFEST_NAME).read_text(encoding="utf-8"))
+    manifest = json.loads((captured / ForgeSnapshot.MANIFEST_NAME).read_text(encoding="utf-8"))
     manifest["classes"]["issue"].pop("records")
-    (captured / MANIFEST_NAME).write_text(json.dumps(manifest), encoding="utf-8")
+    (captured / ForgeSnapshot.MANIFEST_NAME).write_text(json.dumps(manifest), encoding="utf-8")
     assert [item.kind for item in SnapshotVerifier(captured).verify()] == ["manifest-behind"]
 
 
 def test_a_manifest_without_classes_leaves_every_file_unlisted(captured):
-    manifest = json.loads((captured / MANIFEST_NAME).read_text(encoding="utf-8"))
+    manifest = json.loads((captured / ForgeSnapshot.MANIFEST_NAME).read_text(encoding="utf-8"))
     manifest["classes"] = "nothing"
-    (captured / MANIFEST_NAME).write_text(json.dumps(manifest), encoding="utf-8")
+    (captured / ForgeSnapshot.MANIFEST_NAME).write_text(json.dumps(manifest), encoding="utf-8")
     kinds = {item.kind for item in SnapshotVerifier(captured).verify()}
     assert kinds == {"unlisted-file"}
 
 
 def test_a_class_never_written_is_not_a_break(captured):
     (captured / "label.jsonl").unlink()
-    manifest = json.loads((captured / MANIFEST_NAME).read_text(encoding="utf-8"))
+    manifest = json.loads((captured / ForgeSnapshot.MANIFEST_NAME).read_text(encoding="utf-8"))
     manifest["classes"]["label"]["records"] = 0
-    (captured / MANIFEST_NAME).write_text(json.dumps(manifest), encoding="utf-8")
+    (captured / ForgeSnapshot.MANIFEST_NAME).write_text(json.dumps(manifest), encoding="utf-8")
     assert SnapshotVerifier(captured).verify() == ()
 
 
 @pytest.mark.parametrize(
     "content",
-    (None, "not json", "[]", '{"schema": "other/1"}', json.dumps({"schema": MANIFEST_SCHEMA})),
+    (
+        None,
+        "not json",
+        "[]",
+        '{"schema": "other/1"}',
+        json.dumps({"schema": ForgeSnapshot.MANIFEST_SCHEMA}),
+    ),
 )
 def test_a_missing_or_unrecognised_manifest_is_the_only_break_reported(captured, content):
-    path = captured / MANIFEST_NAME
+    path = captured / ForgeSnapshot.MANIFEST_NAME
     if content is None:
         path.unlink()
     else:
@@ -1353,7 +1377,7 @@ def test_the_command_exits_one_naming_the_first_break_in_each_file(captured, cap
         records = lines(path)
         records[index]["payload"] = {"id": "forged"}
         write_lines(path, [*records[:index], resealed(records[index]), *records[index + 1 :]])
-    assert main(["forge-snapshot", "--verify", str(captured)]) == 1
+    assert Cli.main(["forge-snapshot", "--verify", str(captured)]) == 1
     err = capsys.readouterr().err
     assert "BROKEN issue:2 [bad-payload] issue.jsonl line 2 has an invalid payload_sha256" in err
     assert "BROKEN label:3 [bad-payload]" in err
@@ -1361,8 +1385,8 @@ def test_the_command_exits_one_naming_the_first_break_in_each_file(captured, cap
 
 
 def test_the_command_needs_exactly_one_of_out_and_verify(captured, capsys):
-    assert main(["forge-snapshot"]) == 2
-    assert main(["forge-snapshot", "--out", str(captured), "--verify", str(captured)]) == 2
+    assert Cli.main(["forge-snapshot"]) == 2
+    assert Cli.main(["forge-snapshot", "--out", str(captured), "--verify", str(captured)]) == 2
     assert capsys.readouterr().err.count("exactly one of --out (capture) or --verify DIR") == 2
 
 

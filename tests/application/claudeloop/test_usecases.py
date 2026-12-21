@@ -3,28 +3,26 @@ from pathlib import Path
 
 import pytest
 
-from vibey.application.claudeloop.dto import BackendStatus, RunResult, ToolCallStatus
-from vibey.application.claudeloop.usecases.doctor import DoctorCheck, all_passed, run_doctor
-from vibey.application.claudeloop.usecases.list_sessions import list_sessions
-from vibey.application.claudeloop.usecases.resume_session import (
-    resolve_most_recent,
-    resume_explicit,
+from vibey.application.claudeloop.contracts.backend_status import BackendStatus
+from vibey.application.claudeloop.contracts.run_result import RunResult
+from vibey.application.claudeloop.contracts.tool_call_status import ToolCallStatus
+from vibey.application.claudeloop.services.doctor_check import DoctorCheck
+from vibey.application.claudeloop.services.enqueue_result import EnqueueResult
+from vibey.application.claudeloop.services.list_sessions import ListSessions
+from vibey.application.claudeloop.services.resume_session import ResumeSession
+from vibey.application.claudeloop.services.run_plan import RunPlan
+from vibey.domain.claudeloop.models.invalid_session_selector_error import (
+    InvalidSessionSelectorError,
 )
-from vibey.application.claudeloop.usecases.run_control import request_wind_down
-from vibey.application.claudeloop.usecases.run_plan import (
-    run_from_plan_file,
-    with_done_marker_instruction,
-)
-from vibey.domain.claudeloop.backend import BackendProfile
-from vibey.domain.claudeloop.control import WindDownCommand
-from vibey.domain.claudeloop.errors import InvalidSessionSelectorError
-from vibey.domain.claudeloop.session import SessionRef
+from vibey.domain.claudeloop.models.session_ref import SessionRef
+from vibey.domain.claudeloop.models.wind_down_command import WindDownCommand
+from vibey.domain.claudeloop.services.backend_profile import BackendProfile
 
 # --- run_plan ---
 
 
 def test_with_done_marker_instruction_appends_the_marker_text() -> None:
-    result = with_done_marker_instruction("do the thing", "MY_MARKER")
+    result = RunPlan.with_done_marker_instruction("do the thing", "MY_MARKER")
     assert "do the thing" in result
     assert "MY_MARKER" in result
 
@@ -47,7 +45,7 @@ async def test_run_from_plan_file_reads_the_file_and_delegates_to_runner(tmp_pat
     )
     stub = _StubRunner(expected)
 
-    result = await run_from_plan_file(stub, plan_path)  # type: ignore[arg-type]
+    result = await RunPlan.run_from_plan_file(stub, plan_path)  # type: ignore[arg-type]
 
     assert result is expected
     assert len(stub.calls) == 1
@@ -65,7 +63,7 @@ async def test_resume_explicit_sends_a_single_continue_style_prompt() -> None:
         success=True, reason="done", session_id="sid", turns_spent=1, dollars_spent=0.0
     )
     stub = _StubRunner(expected)
-    result = await resume_explicit(stub)  # type: ignore[arg-type]
+    result = await ResumeSession.resume_explicit(stub)  # type: ignore[arg-type]
     assert result is expected
     initial, continue_prompt = stub.calls[0]
     assert initial == continue_prompt  # resume uses the same marker-wrapped prompt both times
@@ -85,13 +83,13 @@ class _FakeCatalog:
 def test_resolve_most_recent_returns_the_session_when_found() -> None:
     ref = SessionRef(session_id="abc", cwd="/repo")
     catalog = _FakeCatalog(ref)
-    assert resolve_most_recent(catalog, "/repo") is ref  # type: ignore[arg-type]
+    assert ResumeSession.resolve_most_recent(catalog, "/repo") is ref  # type: ignore[arg-type]
 
 
 def test_resolve_most_recent_raises_a_clear_error_when_none_found() -> None:
     catalog = _FakeCatalog(None)
     with pytest.raises(InvalidSessionSelectorError, match="No prior Claude Code sessions"):
-        resolve_most_recent(catalog, "/repo")  # type: ignore[arg-type]
+        ResumeSession.resolve_most_recent(catalog, "/repo")  # type: ignore[arg-type]
 
 
 # --- list_sessions ---
@@ -100,7 +98,7 @@ def test_resolve_most_recent_raises_a_clear_error_when_none_found() -> None:
 def test_list_sessions_delegates_to_the_catalog() -> None:
     ref = SessionRef(session_id="abc", cwd="/repo")
     catalog = _FakeCatalog(ref)
-    assert list_sessions(catalog, "/repo") == [ref]  # type: ignore[arg-type]
+    assert ListSessions.list_sessions(catalog, "/repo") == [ref]  # type: ignore[arg-type]
 
 
 # --- doctor ---
@@ -167,8 +165,8 @@ class _FakeDoctorEnv:
 def test_run_doctor_all_green(tmp_path: Path) -> None:
     (tmp_path / ".git").mkdir()
     env = _FakeDoctorEnv(cli_path="/usr/bin/claude", version="1.0", authed=True, mcp_servers=[])
-    checks = run_doctor(env, cwd=tmp_path)  # type: ignore[arg-type]
-    assert all_passed(checks) is True
+    checks = DoctorCheck.run_doctor(env, cwd=tmp_path)  # type: ignore[arg-type]
+    assert DoctorCheck.all_passed(checks) is True
     assert {c.name for c in checks} == {
         "claude-cli",
         "authentication",
@@ -181,17 +179,19 @@ def test_run_doctor_all_green(tmp_path: Path) -> None:
 
 def test_run_doctor_missing_cli() -> None:
     env = _FakeDoctorEnv(cli_path=None, version=None, authed=False, mcp_servers=[])
-    checks = run_doctor(env, cwd=Path("/tmp"))  # type: ignore[arg-type]
+    checks = DoctorCheck.run_doctor(env, cwd=Path("/tmp"))  # type: ignore[arg-type]
     cli_check = next(c for c in checks if c.name == "claude-cli")
     assert cli_check.passed is False
     assert "not found" in cli_check.detail
 
 
 def test_the_fake_doctor_env_satisfies_the_port() -> None:
-    from vibey.application.claudeloop.interfaces import DoctorEnvironment
+    from vibey.application.claudeloop.services.interfaces.doctor_environment_interface import (
+        DoctorEnvironmentInterface,
+    )
 
     env = _FakeDoctorEnv(cli_path=None, version=None, authed=False, mcp_servers=[])
-    assert isinstance(env, DoctorEnvironment)
+    assert isinstance(env, DoctorEnvironmentInterface)
 
 
 def test_run_doctor_falls_back_to_the_sdk_bundled_cli_when_claude_is_not_on_path() -> None:
@@ -204,7 +204,7 @@ def test_run_doctor_falls_back_to_the_sdk_bundled_cli_when_claude_is_not_on_path
         mcp_servers=[],
         bundled_cli="/sdk/_bundled/claude",
     )
-    checks = run_doctor(env, cwd=Path("/tmp"))  # type: ignore[arg-type]
+    checks = DoctorCheck.run_doctor(env, cwd=Path("/tmp"))  # type: ignore[arg-type]
     cli_check = next(c for c in checks if c.name == "claude-cli")
     assert cli_check.passed is True
     assert "bundled" in cli_check.detail
@@ -222,7 +222,7 @@ def test_run_doctor_checks_the_bundled_cli_before_path_like_the_sdk() -> None:
         mcp_servers=[],
         bundled_cli="/sdk/_bundled/claude",
     )
-    checks = run_doctor(env, cwd=Path("/tmp"))  # type: ignore[arg-type]
+    checks = DoctorCheck.run_doctor(env, cwd=Path("/tmp"))  # type: ignore[arg-type]
     cli_check = next(c for c in checks if c.name == "claude-cli")
     assert "what a run launches" in cli_check.detail
     assert env.version_asked == ["/sdk/_bundled/claude"]
@@ -231,7 +231,7 @@ def test_run_doctor_checks_the_bundled_cli_before_path_like_the_sdk() -> None:
 def test_run_doctor_prefers_a_profile_cli_path() -> None:
     env = _FakeDoctorEnv(cli_path="/usr/bin/claude", version="2.1.0", authed=True, mcp_servers=[])
     profile = BackendProfile(cli_path="/opt/claude/bin/claude")
-    checks = run_doctor(env, cwd=Path("/tmp"), backend=profile)  # type: ignore[arg-type]
+    checks = DoctorCheck.run_doctor(env, cwd=Path("/tmp"), backend=profile)  # type: ignore[arg-type]
     cli_check = next(c for c in checks if c.name == "claude-cli")
     assert cli_check.passed is True
     assert cli_check.detail == "profile cli_path /opt/claude/bin/claude (2.1.0)"
@@ -241,7 +241,7 @@ def test_run_doctor_prefers_a_profile_cli_path() -> None:
 def test_run_doctor_fails_a_profile_cli_path_that_does_not_answer() -> None:
     env = _FakeDoctorEnv(cli_path="/usr/bin/claude", version=None, authed=True, mcp_servers=[])
     profile = BackendProfile(cli_path="/opt/claude/bin/claude")
-    checks = run_doctor(env, cwd=Path("/tmp"), backend=profile)  # type: ignore[arg-type]
+    checks = DoctorCheck.run_doctor(env, cwd=Path("/tmp"), backend=profile)  # type: ignore[arg-type]
     cli_check = next(c for c in checks if c.name == "claude-cli")
     assert cli_check.passed is False
     assert "did not answer" in cli_check.detail
@@ -249,7 +249,7 @@ def test_run_doctor_fails_a_profile_cli_path_that_does_not_answer() -> None:
 
 def test_run_doctor_keeps_anthropic_authentication_for_the_default_profile() -> None:
     env = _FakeDoctorEnv(cli_path="/usr/bin/claude", version="1.0", authed=True, mcp_servers=[])
-    checks = run_doctor(env, cwd=Path("/tmp"), backend=BackendProfile())  # type: ignore[arg-type]
+    checks = DoctorCheck.run_doctor(env, cwd=Path("/tmp"), backend=BackendProfile())  # type: ignore[arg-type]
     names = [c.name for c in checks]
     assert "authentication" in names
     assert "backend" not in names
@@ -279,7 +279,7 @@ def _local_checks(
         backend_status=status,
         tool_calls=tool_calls,
     )
-    checks = run_doctor(env, cwd=Path("/tmp"), backend=_LOCAL, auth_token=token)  # type: ignore[arg-type]
+    checks = DoctorCheck.run_doctor(env, cwd=Path("/tmp"), backend=_LOCAL, auth_token=token)  # type: ignore[arg-type]
     return {c.name: c for c in checks}
 
 
@@ -328,7 +328,7 @@ def test_run_doctor_local_profile_accepts_an_implicit_latest_tag() -> None:
         mcp_servers=[],
         backend_status=BackendStatus(reachable=True, detail="ok", models=("llama3:latest",)),
     )
-    checks = run_doctor(env, cwd=Path("/tmp"), backend=profile, auth_token="ollama")  # type: ignore[arg-type]
+    checks = DoctorCheck.run_doctor(env, cwd=Path("/tmp"), backend=profile, auth_token="ollama")  # type: ignore[arg-type]
     assert next(c for c in checks if c.name == "backend-models").passed is True
 
 
@@ -363,7 +363,7 @@ def test_run_doctor_local_profile_unresolvable_token() -> None:
         mcp_servers=[],
         backend_status=BackendStatus(reachable=True, detail="ok", models=("m",)),
     )
-    checks = run_doctor(env, cwd=Path("/tmp"), backend=profile, auth_token=None)  # type: ignore[arg-type]
+    checks = DoctorCheck.run_doctor(env, cwd=Path("/tmp"), backend=profile, auth_token=None)  # type: ignore[arg-type]
     auth = next(c for c in checks if c.name == "backend-auth")
     assert auth.passed is False
     assert "$GPU_TOKEN" in auth.detail
@@ -386,7 +386,7 @@ def test_run_doctor_local_profile_token_from_env_var() -> None:
         mcp_servers=[],
         backend_status=BackendStatus(reachable=True, detail="ok", models=("m",)),
     )
-    checks = run_doctor(env, cwd=Path("/tmp"), backend=profile, auth_token="s3cret")  # type: ignore[arg-type]
+    checks = DoctorCheck.run_doctor(env, cwd=Path("/tmp"), backend=profile, auth_token="s3cret")  # type: ignore[arg-type]
     auth = next(c for c in checks if c.name == "backend-auth")
     assert auth.passed is True
     assert "$GPU_TOKEN" in auth.detail
@@ -400,16 +400,16 @@ def test_run_doctor_flags_mcp_servers_as_needing_manual_verification(tmp_path: P
         authed=True,
         mcp_servers=["server-a", "server-b"],
     )
-    checks = run_doctor(env, cwd=tmp_path)  # type: ignore[arg-type]
+    checks = DoctorCheck.run_doctor(env, cwd=tmp_path)  # type: ignore[arg-type]
     mcp_check = next(c for c in checks if c.name == "mcp-servers")
     assert mcp_check.passed is False
     assert "server-a" in mcp_check.detail
-    assert all_passed(checks) is False
+    assert DoctorCheck.all_passed(checks) is False
 
 
 def test_run_doctor_flags_non_git_working_directory(tmp_path: Path) -> None:
     env = _FakeDoctorEnv(cli_path="/usr/bin/claude", version="1.0", authed=True, mcp_servers=[])
-    checks = run_doctor(env, cwd=tmp_path)  # type: ignore[arg-type]
+    checks = DoctorCheck.run_doctor(env, cwd=tmp_path)  # type: ignore[arg-type]
     wd_check = next(c for c in checks if c.name == "working-directory")
     assert wd_check.passed is False
 
@@ -423,7 +423,7 @@ def test_run_doctor_reports_missing_api_surface_verification(tmp_path: Path) -> 
         mcp_servers=[],
         api_count=None,
     )
-    checks = run_doctor(env, cwd=tmp_path)  # type: ignore[arg-type]
+    checks = DoctorCheck.run_doctor(env, cwd=tmp_path)  # type: ignore[arg-type]
     api_check = next(c for c in checks if c.name == "api-surface")
     assert api_check.passed is False
     assert "baseline" in api_check.detail
@@ -436,7 +436,7 @@ def test_doctor_check_is_a_plain_value_object() -> None:
 
 
 def test_all_passed_empty_list_is_true() -> None:
-    assert all_passed([]) is True
+    assert DoctorCheck.all_passed([]) is True
 
 
 class _FakeInbox:
@@ -450,7 +450,7 @@ class _FakeInbox:
 
 def test_request_wind_down_enqueues_the_command_with_its_reason() -> None:
     inbox = _FakeInbox()
-    result = request_wind_down(inbox, reason="rotate", run_id="run-1")
+    result = EnqueueResult.request_wind_down(inbox, reason="rotate", run_id="run-1")
     assert result.run_id == "run-1"
     assert result.command_type == "wind_down"
     assert inbox.commands == [WindDownCommand(reason="rotate")]
@@ -487,7 +487,7 @@ def test_run_doctor_asks_each_distinct_tier_once() -> None:
         mcp_servers=[],
         backend_status=_BOTH,
     )
-    run_doctor(env, cwd=Path("/tmp"), backend=_LOCAL, auth_token="ollama")  # type: ignore[arg-type]
+    DoctorCheck.run_doctor(env, cwd=Path("/tmp"), backend=_LOCAL, auth_token="ollama")  # type: ignore[arg-type]
     assert env.tool_probed == ["qwen2.5-coder:14b", "qwen2.5-coder:32b"]
 
 

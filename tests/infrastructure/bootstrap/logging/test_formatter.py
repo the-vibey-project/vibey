@@ -1,5 +1,5 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
-"""Tests for ``vibey.infrastructure.bootstrap.logging.formatter``."""
+"""Tests for ``vibey.infrastructure.bootstrap.services.formatter``."""
 
 from __future__ import annotations
 
@@ -8,11 +8,11 @@ import os
 
 import pytest
 
-from vibey.infrastructure.bootstrap.logging.config import configure_logging
-from vibey.infrastructure.bootstrap.logging.formatter import (
-    ExtraFieldsFormatter,
+from vibey.infrastructure.bootstrap.models.logging_extra_conflict_error import (
     LoggingExtraConflictError,
 )
+from vibey.infrastructure.bootstrap.services._strict_logger import _StrictLogger
+from vibey.infrastructure.bootstrap.services.extra_fields_formatter import ExtraFieldsFormatter
 
 
 def _make_record(**dict_overrides: object) -> logging.LogRecord:
@@ -66,7 +66,7 @@ def test_strict_logger_raises_on_reserved_key_in_debug() -> None:
     os.environ["DEBUG_LOGGING_ENABLED"] = "true"
     os.environ["LOG_LEVEL"] = "DEBUG"
     try:
-        configure_logging()
+        _StrictLogger.configure_logging()
         logger = logging.getLogger("t.strict")
         with pytest.raises(LoggingExtraConflictError):
             logger.info("hi", extra={"message": "stomp"})

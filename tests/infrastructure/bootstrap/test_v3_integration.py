@@ -9,14 +9,14 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from vibey.infrastructure.bootstrap.http import build_session
-from vibey.infrastructure.bootstrap.transports.adx import AdxHandler
-from vibey.infrastructure.bootstrap.transports.blob import BlobHandler
-from vibey.infrastructure.bootstrap.transports.nosql import NoSqlHandler
+from vibey.infrastructure.bootstrap.controllers.adx_handler import AdxHandler
+from vibey.infrastructure.bootstrap.controllers.blob_handler import BlobHandler
+from vibey.infrastructure.bootstrap.controllers.http import Http
+from vibey.infrastructure.bootstrap.controllers.no_sql_handler import NoSqlHandler
 
 
 def test_build_session_returns_requests_session() -> None:
-    session = build_session()
+    session = Http.build_session()
     assert hasattr(session, "post")
 
 
@@ -39,7 +39,7 @@ def test_nosql_with_ttl_index() -> None:
     collection = MagicMock()
     client = MagicMock()
     with patch(
-        "vibey.infrastructure.bootstrap.transports.nosql._connect",
+        "vibey.infrastructure.bootstrap.controllers.no_sql_handler.NoSqlHandler._connect",
         return_value=(client, collection),
     ):
         h = NoSqlHandler(

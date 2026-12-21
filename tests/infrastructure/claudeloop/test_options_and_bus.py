@@ -7,31 +7,32 @@ import pytest
 from claude_agent_sdk import ClaudeAgentOptions
 from claude_agent_sdk._internal.transport.subprocess_cli import SubprocessCLITransport
 
-from vibey.domain.claudeloop.capabilities import CLAUDE_BUILTIN_WEB_TOOLS, AppliedCapabilities
-from vibey.domain.claudeloop.errors import CapabilityFlagConflict
-from vibey.infrastructure.claudeloop.agent.autonomy import AUTONOMY_SYSTEM_PROMPT_FRAGMENT
-from vibey.infrastructure.claudeloop.agent.capability_overlay import CapabilityOptionsOverlay
-from vibey.infrastructure.claudeloop.agent.options import (
-    DEFAULT_MAX_BUFFER_SIZE,
-    build_turn_options,
+from vibey.domain.claudeloop.models.capability_flag_conflict import CapabilityFlagConflict
+from vibey.domain.claudeloop.services.applied_capabilities import AppliedCapabilities
+from vibey.infrastructure.claudeloop.services.autonomy import Autonomy
+from vibey.infrastructure.claudeloop.services.capability_options_overlay import (
+    CapabilityOptionsOverlay,
 )
-from vibey.infrastructure.claudeloop.interfaces import CapabilityOptionsOverlayInterface
-from vibey.infrastructure.claudeloop.state_bus import FileStateBus
+from vibey.infrastructure.claudeloop.services.file_state_bus import FileStateBus
+from vibey.infrastructure.claudeloop.services.interfaces.capability_options_overlay_interface import (
+    CapabilityOptionsOverlayInterface,
+)
+from vibey.infrastructure.claudeloop.services.options import Options
 
 
 def test_default_max_buffer_size_exceeds_sdk_1mb_floor() -> None:
-    options = build_turn_options(cwd="/tmp")
-    assert options.max_buffer_size == DEFAULT_MAX_BUFFER_SIZE
-    assert DEFAULT_MAX_BUFFER_SIZE > 1024 * 1024
+    options = Options.build_turn_options(cwd="/tmp")
+    assert options.max_buffer_size == Options.DEFAULT_MAX_BUFFER_SIZE
+    assert Options.DEFAULT_MAX_BUFFER_SIZE > 1024 * 1024
 
 
 def test_max_buffer_size_override() -> None:
-    options = build_turn_options(cwd="/tmp", max_buffer_size=2 * 1024 * 1024)
+    options = Options.build_turn_options(cwd="/tmp", max_buffer_size=2 * 1024 * 1024)
     assert options.max_buffer_size == 2 * 1024 * 1024
 
 
 def test_effort_and_partial_messages_wired() -> None:
-    options = build_turn_options(
+    options = Options.build_turn_options(
         cwd="/tmp",
         model="claude-sonnet-4-5",
         effort="medium",
@@ -43,14 +44,14 @@ def test_effort_and_partial_messages_wired() -> None:
 
 
 def test_autonomy_prompt_warns_blocked_on_is_terminal() -> None:
-    text = AUTONOMY_SYSTEM_PROMPT_FRAGMENT.lower()
+    text = Autonomy.AUTONOMY_SYSTEM_PROMPT_FRAGMENT.lower()
     assert "blocked_on" in text
     assert "remaining_work" in text
     assert "null" in text
 
 
 def test_every_turn_carries_the_singular_voice_contract() -> None:
-    append = build_turn_options(cwd="/tmp").system_prompt["append"]
+    append = Options.build_turn_options(cwd="/tmp").system_prompt["append"]
     assert "Voice contract (mandatory, with no exceptions)" in append
     assert "never for yourself alone or in self-talk" in append
 
@@ -62,7 +63,7 @@ def test_resume_drops_session_id_without_fork() -> None:
     only resume must reach ClaudeAgentOptions.
     """
     sid = "963044a8-322c-4655-b993-9c344e6ea82e"
-    options = build_turn_options(cwd="/tmp", session_id=sid, resume=sid)
+    options = Options.build_turn_options(cwd="/tmp", session_id=sid, resume=sid)
     assert options.resume == sid
     assert options.session_id is None
     assert options.continue_conversation is False
@@ -71,7 +72,7 @@ def test_resume_drops_session_id_without_fork() -> None:
 
 def test_continue_conversation_drops_session_id_without_fork() -> None:
     sid = "963044a8-322c-4655-b993-9c344e6ea82e"
-    options = build_turn_options(cwd="/tmp", session_id=sid, continue_conversation=True)
+    options = Options.build_turn_options(cwd="/tmp", session_id=sid, continue_conversation=True)
     assert options.continue_conversation is True
     assert options.session_id is None
     assert options.resume is None
@@ -79,7 +80,7 @@ def test_continue_conversation_drops_session_id_without_fork() -> None:
 
 def test_fresh_session_may_pin_session_id() -> None:
     sid = "963044a8-322c-4655-b993-9c344e6ea82e"
-    options = build_turn_options(cwd="/tmp", session_id=sid)
+    options = Options.build_turn_options(cwd="/tmp", session_id=sid)
     assert options.session_id == sid
     assert options.resume is None
     assert options.continue_conversation is False
@@ -128,9 +129,9 @@ def test_file_state_bus_atomic_write_cleanup_on_error(tmp_path: Path) -> None:
 
 
 def test_build_turn_options_with_retry_watchdog() -> None:
-    from vibey.infrastructure.claudeloop.agent.options import build_turn_options
+    from vibey.infrastructure.claudeloop.services.options import Options
 
-    opts = build_turn_options(
+    opts = Options.build_turn_options(
         cwd="/tmp",
         retry_watchdog=True,
     )
@@ -140,17 +141,17 @@ def test_build_turn_options_with_retry_watchdog() -> None:
 def test_system_prompt_append_is_merged_after_autonomy_fragment() -> None:
     """A non-blank system_prompt_append is joined onto the autonomy fragment,
     not silently dropped."""
-    options = build_turn_options(cwd="/tmp", system_prompt_append="extra house rules")
+    options = Options.build_turn_options(cwd="/tmp", system_prompt_append="extra house rules")
     append = options.system_prompt["append"]
-    assert AUTONOMY_SYSTEM_PROMPT_FRAGMENT in append
+    assert Autonomy.AUTONOMY_SYSTEM_PROMPT_FRAGMENT in append
     assert "extra house rules" in append
 
 
 def test_blank_system_prompt_append_is_not_merged() -> None:
     """Whitespace-only append adds nothing after the mandatory base fragments."""
-    options = build_turn_options(cwd="/tmp", system_prompt_append="   ")
+    options = Options.build_turn_options(cwd="/tmp", system_prompt_append="   ")
     append = options.system_prompt["append"]
-    assert append.endswith(AUTONOMY_SYSTEM_PROMPT_FRAGMENT)
+    assert append.endswith(Autonomy.AUTONOMY_SYSTEM_PROMPT_FRAGMENT)
     assert not append.endswith("   ")
 
 
@@ -158,24 +159,24 @@ def test_marketplace_style_plugin_name_becomes_local_config() -> None:
     """A plugin name with no path markers (no leading '/', '.', or an
     embedded '/') still resolves to a local SdkPluginConfig — same shape as
     a path-like plugin, just reached via the other branch."""
-    options = build_turn_options(cwd="/tmp", plugins=["marketplace-plugin"])
+    options = Options.build_turn_options(cwd="/tmp", plugins=["marketplace-plugin"])
     assert options.plugins == [{"type": "local", "path": "marketplace-plugin"}]
 
 
 def test_allowed_tools_are_wired_into_options() -> None:
-    options = build_turn_options(cwd="/tmp", allowed_tools=["Bash", "Read"])
+    options = Options.build_turn_options(cwd="/tmp", allowed_tools=["Bash", "Read"])
     assert options.allowed_tools == ["Bash", "Read"]
 
 
 def test_empty_allowed_tools_are_not_wired_into_options() -> None:
-    options = build_turn_options(cwd="/tmp", allowed_tools=[])
+    options = Options.build_turn_options(cwd="/tmp", allowed_tools=[])
     assert options.allowed_tools == []
 
 
 def test_probe_options_without_model_omits_model_kwarg() -> None:
-    from vibey.infrastructure.claudeloop.agent.options import build_probe_options
+    from vibey.infrastructure.claudeloop.services.options import Options
 
-    options = build_probe_options(cwd="/tmp")
+    options = Options.build_probe_options(cwd="/tmp")
     assert options.model is None
 
 
@@ -189,7 +190,7 @@ _LOCAL_ENV = {
 
 
 def test_turn_options_merge_the_backend_overlay_over_the_defaults() -> None:
-    options = build_turn_options(
+    options = Options.build_turn_options(
         cwd="/tmp",
         retry_watchdog=True,
         env={**_LOCAL_ENV, "CLAUDE_CODE_MAX_RETRIES": "2"},
@@ -202,29 +203,29 @@ def test_turn_options_merge_the_backend_overlay_over_the_defaults() -> None:
 
 
 def test_turn_options_without_an_overlay_keep_the_anthropic_defaults() -> None:
-    options = build_turn_options(cwd="/tmp")
+    options = Options.build_turn_options(cwd="/tmp")
     assert options.env == {"CLAUDE_CODE_MAX_RETRIES": "10"}
     assert options.cli_path is None
 
 
 def test_turn_options_carry_a_profile_cli_path() -> None:
-    assert build_turn_options(cwd="/tmp", cli_path="/opt/claude").cli_path == "/opt/claude"
+    assert Options.build_turn_options(cwd="/tmp", cli_path="/opt/claude").cli_path == "/opt/claude"
 
 
 def test_probe_options_carry_the_same_backend() -> None:
     """Without the overlay a probe would re-check capacity on Anthropic while the
     run itself talks to a local server."""
-    from vibey.infrastructure.claudeloop.agent.options import build_probe_options
+    from vibey.infrastructure.claudeloop.services.options import Options
 
-    options = build_probe_options(cwd="/tmp", env=_LOCAL_ENV, cli_path="/opt/claude")
+    options = Options.build_probe_options(cwd="/tmp", env=_LOCAL_ENV, cli_path="/opt/claude")
     assert options.env == _LOCAL_ENV
     assert options.cli_path == "/opt/claude"
 
 
 def test_probe_options_without_an_overlay_set_no_env() -> None:
-    from vibey.infrastructure.claudeloop.agent.options import build_probe_options
+    from vibey.infrastructure.claudeloop.services.options import Options
 
-    options = build_probe_options(cwd="/tmp")
+    options = Options.build_probe_options(cwd="/tmp")
     assert options.env == {}
     assert options.cli_path is None
 
@@ -235,7 +236,7 @@ def test_a_lane_with_nothing_named_is_not_narrowed() -> None:
     user, project and local setting (and so the plugins and MCP servers they enable) is
     loaded. Naming skills would narrow that to the list and to user and project settings, so
     nothing here may set any of these without a reason."""
-    options = build_turn_options(cwd="/tmp")
+    options = Options.build_turn_options(cwd="/tmp")
     assert options.skills is None
     assert options.setting_sources is None
     assert not options.plugins
@@ -257,7 +258,7 @@ def _applied(**overrides: object) -> AppliedCapabilities:
         "plugin_dirs": _SNAPSHOT_PLUGINS,
         "skills": ("alpha:review", "beta:ship"),
         "mcp_servers": {"docs": {"type": "http", "url": "https://example.invalid/mcp"}},
-        "disallowed_tools": CLAUDE_BUILTIN_WEB_TOOLS,
+        "disallowed_tools": AppliedCapabilities.CLAUDE_BUILTIN_WEB_TOOLS,
         "add_dirs": ("/inputs/one",),
         "system_prompt_append": "",
         "notices": (),
@@ -289,13 +290,13 @@ def test_the_overlay_satisfies_its_interface() -> None:
 
 
 def test_snapshot_options_set_empty_setting_sources_and_strict_mcp() -> None:
-    options = build_turn_options(cwd="/tmp", applied=_applied())
+    options = Options.build_turn_options(cwd="/tmp", applied=_applied())
     assert options.setting_sources == []
     assert options.strict_mcp_config is True
 
 
 def test_the_cli_command_carries_empty_setting_sources_strict_mcp_and_the_disallow_list() -> None:
-    options = build_turn_options(cwd="/tmp", applied=_applied(), cli_path="/fake/claude")
+    options = Options.build_turn_options(cwd="/tmp", applied=_applied(), cli_path="/fake/claude")
     command = _command(options)
     assert "--setting-sources=" in command
     assert "--strict-mcp-config" in command
@@ -305,13 +306,15 @@ def test_the_cli_command_carries_empty_setting_sources_strict_mcp_and_the_disall
 
 
 def test_skills_are_the_catalog_qualified_names_and_an_empty_catalog_is_skills_off() -> None:
-    options = build_turn_options(cwd="/tmp", applied=_applied(), cli_path="/fake/claude")
+    options = Options.build_turn_options(cwd="/tmp", applied=_applied(), cli_path="/fake/claude")
     assert options.skills == ["alpha:review", "beta:ship"]
     command = _command(options)
     allowed = _flag_values(command, "--allowedTools")[0]
     assert allowed.split(",") == ["Skill(alpha:review)", "Skill(beta:ship)"]
 
-    off = build_turn_options(cwd="/tmp", applied=_applied(skills=()), cli_path="/fake/claude")
+    off = Options.build_turn_options(
+        cwd="/tmp", applied=_applied(skills=()), cli_path="/fake/claude"
+    )
     assert off.skills == []
     command = _command(off)
     assert "--allowedTools" not in command
@@ -319,7 +322,7 @@ def test_skills_are_the_catalog_qualified_names_and_an_empty_catalog_is_skills_o
 
 
 def test_websearch_is_never_both_allowed_and_disallowed() -> None:
-    options = build_turn_options(
+    options = Options.build_turn_options(
         cwd="/tmp",
         applied=_applied(skills=()),
         allowed_tools=["WebSearch", "Bash", "WebFetch(domain:example.invalid)"],
@@ -332,7 +335,7 @@ def test_websearch_is_never_both_allowed_and_disallowed() -> None:
 
 
 def test_the_web_tools_stay_allowed_when_the_snapshot_leaves_them_on() -> None:
-    options = build_turn_options(
+    options = Options.build_turn_options(
         cwd="/tmp",
         applied=_applied(skills=(), disallowed_tools=()),
         allowed_tools=["WebSearch"],
@@ -342,7 +345,7 @@ def test_the_web_tools_stay_allowed_when_the_snapshot_leaves_them_on() -> None:
 
 
 def test_the_sessions_own_resources_follow_the_snapshots() -> None:
-    options = build_turn_options(
+    options = Options.build_turn_options(
         cwd="/tmp",
         applied=_applied(),
         plugins=["/mine/plugin", _SNAPSHOT_PLUGINS[0]],
@@ -368,7 +371,7 @@ def test_a_session_skills_all_does_not_widen_the_snapshots_skills() -> None:
 
 def test_an_mcp_name_in_both_is_refused() -> None:
     with pytest.raises(CapabilityFlagConflict, match="'docs'"):
-        build_turn_options(
+        Options.build_turn_options(
             cwd="/tmp",
             applied=_applied(),
             mcp_servers={"docs": {"type": "http", "url": "https://other.invalid"}},

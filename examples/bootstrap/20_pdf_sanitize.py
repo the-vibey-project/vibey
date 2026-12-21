@@ -25,8 +25,8 @@ import os
 os.environ.setdefault("USE_MOCK_BOOTSTRAP", "true")
 os.environ.setdefault("AZURE_BOOTSTRAP_ALLOW_RESET", "1")
 
-from vibey.infrastructure.bootstrap.counters import _reset_counters, counter_snapshot
-from vibey.infrastructure.bootstrap.pdf_safety import sanitize_pdf_for_passthrough
+from vibey.infrastructure.bootstrap.services.counters import Counters
+from vibey.infrastructure.bootstrap.services.pdf_safety import PdfSafety
 
 
 # ── Minimal mock PdfReader shape (mirrors the pypdf interface enough
@@ -56,7 +56,7 @@ class _FakeReader:
 
 
 def main() -> None:
-    _reset_counters()
+    Counters._reset_counters()
 
     # ── 1. Tainted PDF — strip JS, OpenAction, annotation actions ──────
     annot_data = {"/A": "trigger url", "/AA": "annot actions", "/Subtype": "/Link"}
@@ -73,7 +73,7 @@ def main() -> None:
     }
     reader = _FakeReader(catalog, pages=[page])
 
-    sanitize_pdf_for_passthrough(reader)
+    PdfSafety.sanitize_pdf_for_passthrough(reader)
 
     print(f"catalog after strip       : {list(catalog.keys())}")
     print(f"page after strip          : {list(page.keys())}")
@@ -82,7 +82,7 @@ def main() -> None:
     # ── 2. Clean PDF — no-op, counter NOT bumped ────────────────────────
     clean_catalog = {"/Type": "/Catalog"}
     clean_reader = _FakeReader(clean_catalog, pages=[_FakePage()])
-    sanitize_pdf_for_passthrough(clean_reader)
+    PdfSafety.sanitize_pdf_for_passthrough(clean_reader)
 
     # ── 3. Malformed reader — best-effort returns original ──────────────
     class _BrokenReader:
@@ -95,10 +95,10 @@ def main() -> None:
             raise RuntimeError("malformed PDF")
 
     broken = _BrokenReader()
-    out = sanitize_pdf_for_passthrough(broken)
+    out = PdfSafety.sanitize_pdf_for_passthrough(broken)
     print(f"\nmalformed PDF passed through unchanged: {out is broken}")
 
-    counters = counter_snapshot()
+    counters = Counters.counter_snapshot()
 
     # ── Verified summary ───────────────────────────────────────────────
     print()

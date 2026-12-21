@@ -16,9 +16,11 @@ from pathlib import Path
 
 import pytest
 
-from vibey.infrastructure.gh.heartbeat_clone import GATE_PASSED, HOOK_TEMPLATE, HeartbeatClone
-from vibey.infrastructure.gh.interfaces.heartbeat_clone_interface import HeartbeatCloneInterface
-from vibey.infrastructure.gh.sovereign_runner import TEMPLATES
+from vibey.infrastructure.gh.services.heartbeat_clone import HeartbeatClone
+from vibey.infrastructure.gh.services.interfaces.heartbeat_clone_interface import (
+    HeartbeatCloneInterface,
+)
+from vibey.infrastructure.gh.services.sovereign_runner import SovereignRunner
 
 REF = "refs/vibey-gh/sovereign-heartbeat"
 REMOTE = "https://github.com/o/r"
@@ -51,7 +53,7 @@ def _git(cwd: Path, *args: str) -> str:
 
 
 def _hook(clone: HeartbeatClone, python: str) -> None:
-    text = (TEMPLATES / HOOK_TEMPLATE).read_text(encoding="utf-8")
+    text = (SovereignRunner.TEMPLATES / HeartbeatClone.HOOK_TEMPLATE).read_text(encoding="utf-8")
     clone.hook_path.write_text(text.replace("__PYTHON__", shlex.quote(python)), encoding="utf-8")
     clone.hook_path.chmod(0o755)
 
@@ -231,7 +233,7 @@ def test_the_gate_is_handed_exactly_what_a_push_would_hand_it(tmp_path, monkeypa
 
     def hook(argv, cwd, stdin, env):
         handed.append((tuple(argv), cwd, stdin, dict(env)))
-        return 0, f"{GATE_PASSED}\n"
+        return 0, f"{HeartbeatClone.GATE_PASSED}\n"
 
     clone = _clone(tmp_path, hook=hook)
     monkeypatch.delenv("GIT_DIR")

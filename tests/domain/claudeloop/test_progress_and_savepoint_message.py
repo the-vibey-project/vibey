@@ -7,28 +7,26 @@ from datetime import UTC, datetime
 
 import pytest
 
-from vibey.domain.claudeloop.completion import evaluate
-from vibey.domain.claudeloop.loop import Continue, decide_progress_delay
-from vibey.domain.claudeloop.savepoint_message import format_savepoint_commit_message
-from vibey.domain.claudeloop.waiting import (
-    ProgressWaitConfig,
-    is_wait_only_remaining_work,
-    next_progress_wait_instant,
-)
+from vibey.domain.claudeloop.models.continue_model import ContinueModel
+from vibey.domain.claudeloop.models.progress_wait_config import ProgressWaitConfig
+from vibey.domain.claudeloop.services.completion_support import CompletionSupport
+from vibey.domain.claudeloop.services.loop_support import LoopSupport
+from vibey.domain.claudeloop.services.savepoint_message import SavepointMessage
+from vibey.domain.claudeloop.services.waiting import Waiting
 
 NOW = datetime(2026, 8, 13, tzinfo=UTC)
 
 
 def test_wait_only_heuristic() -> None:
-    assert is_wait_only_remaining_work(())
-    assert is_wait_only_remaining_work(("Wait for E2E suite", "still running flow 1"))
-    assert not is_wait_only_remaining_work(("Fix the login button",))
+    assert Waiting.is_wait_only_remaining_work(())
+    assert Waiting.is_wait_only_remaining_work(("Wait for E2E suite", "still running flow 1"))
+    assert not Waiting.is_wait_only_remaining_work(("Fix the login button",))
 
 
 def test_progress_wait_backoff_clamps() -> None:
     cfg = ProgressWaitConfig(initial_seconds=30, factor=2.0, ceiling_seconds=300)
-    at0 = next_progress_wait_instant(now=NOW, streak=0, config=cfg)
-    at10 = next_progress_wait_instant(now=NOW, streak=10, config=cfg)
+    at0 = Waiting.next_progress_wait_instant(now=NOW, streak=0, config=cfg)
+    at10 = Waiting.next_progress_wait_instant(now=NOW, streak=10, config=cfg)
     assert (at0 - NOW).total_seconds() == 30
     assert (at10 - NOW).total_seconds() == 300
 
@@ -48,13 +46,13 @@ def test_progress_wait_config_rejects_invalid(kwargs: dict[str, float], match: s
 
 def test_next_progress_wait_rejects_negative_streak() -> None:
     with pytest.raises(ValueError, match="streak"):
-        next_progress_wait_instant(now=NOW, streak=-1)
+        Waiting.next_progress_wait_instant(now=NOW, streak=-1)
 
 
 def test_decide_progress_delay_none_when_tree_changed() -> None:
     assert (
-        decide_progress_delay(
-            verdict=Continue(remaining_work=("Waiting for suite",)),
+        LoopSupport.decide_progress_delay(
+            verdict=ContinueModel(remaining_work=("Waiting for suite",)),
             tree_changed=True,
             now=NOW,
             streak=0,
@@ -64,8 +62,8 @@ def test_decide_progress_delay_none_when_tree_changed() -> None:
 
 
 def test_decide_progress_delay_when_wait_only() -> None:
-    delay = decide_progress_delay(
-        verdict=Continue(remaining_work=("Waiting for suite",)),
+    delay = LoopSupport.decide_progress_delay(
+        verdict=ContinueModel(remaining_work=("Waiting for suite",)),
         tree_changed=False,
         now=NOW,
         streak=0,
@@ -75,7 +73,7 @@ def test_decide_progress_delay_when_wait_only() -> None:
 
 
 def test_format_savepoint_message() -> None:
-    subject, body = format_savepoint_commit_message(
+    subject, body = SavepointMessage.format_savepoint_commit_message(
         run_id="run1",
         attempt=3,
         verdict_name="Continue",
@@ -92,7 +90,7 @@ def test_format_savepoint_message() -> None:
 
 def test_format_savepoint_truncates_long_subject() -> None:
     long_summary = "x" * 120
-    subject, _body = format_savepoint_commit_message(
+    subject, _body = SavepointMessage.format_savepoint_commit_message(
         run_id="run1",
         attempt=1,
         verdict_name="Continue",
@@ -106,7 +104,7 @@ def test_format_savepoint_truncates_long_subject() -> None:
 
 
 def test_format_savepoint_headline_from_path_when_summary_blank() -> None:
-    subject, body = format_savepoint_commit_message(
+    subject, body = SavepointMessage.format_savepoint_commit_message(
         run_id="run1",
         attempt=2,
         verdict_name="Continue",
@@ -121,7 +119,7 @@ def test_format_savepoint_headline_from_path_when_summary_blank() -> None:
 
 
 def test_format_savepoint_fallback_headline_when_no_paths() -> None:
-    subject, _body = format_savepoint_commit_message(
+    subject, _body = SavepointMessage.format_savepoint_commit_message(
         run_id="run1",
         attempt=4,
         verdict_name="Continue",
@@ -134,7 +132,7 @@ def test_format_savepoint_fallback_headline_when_no_paths() -> None:
 
 
 def test_format_savepoint_skips_empty_path_basename() -> None:
-    subject, _body = format_savepoint_commit_message(
+    subject, _body = SavepointMessage.format_savepoint_commit_message(
         run_id="run1",
         attempt=5,
         verdict_name="Continue",
@@ -147,9 +145,13 @@ def test_format_savepoint_skips_empty_path_basename() -> None:
 
 
 def test_empty_turn_soft_continue_then_blocked() -> None:
-    first = evaluate(structured=None, output_text="", cost_usd=0.0, empty_turn_streak=0)
-    assert isinstance(first, Continue)
-    third = evaluate(structured=None, output_text="", cost_usd=0.0, empty_turn_streak=2)
-    from vibey.domain.claudeloop.completion import Blocked
+    first = CompletionSupport.evaluate(
+        structured=None, output_text="", cost_usd=0.0, empty_turn_streak=0
+    )
+    assert isinstance(first, ContinueModel)
+    third = CompletionSupport.evaluate(
+        structured=None, output_text="", cost_usd=0.0, empty_turn_streak=2
+    )
+    from vibey.domain.claudeloop.models.blocked import Blocked
 
     assert isinstance(third, Blocked)

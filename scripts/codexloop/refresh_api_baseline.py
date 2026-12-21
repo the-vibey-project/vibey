@@ -24,7 +24,7 @@ from typing import Any
 
 import openai
 
-from vibey.infrastructure.codexloop.api.introspect import discover_surface
+from vibey.infrastructure.codexloop.controllers.endpoint_spec import EndpointSpec
 
 BASELINE = Path(__file__).resolve().parents[2] / (
     "src/vibey/infrastructure/codexloop/api/api_baseline.json"
@@ -33,7 +33,7 @@ BASELINE = Path(__file__).resolve().parents[2] / (
 
 def main() -> int:
     previous = json.loads(BASELINE.read_text(encoding="utf-8"))
-    surface = discover_surface()
+    surface = EndpointSpec.discover_surface()
     current: dict[str, Any] = {
         "openai_version": openai.__version__,
         "method_count": len(surface),

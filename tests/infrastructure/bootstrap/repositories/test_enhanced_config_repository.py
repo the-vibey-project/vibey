@@ -12,7 +12,6 @@ import pytest
 
 from vibey.infrastructure.bootstrap.repositories.enhanced_config_repository import (
     EnhancedConfigRepository,
-    create_enhanced_config_repository,
 )
 
 
@@ -385,7 +384,9 @@ class TestEnhancedConfigRepository:
                 assert os.environ["USE_MOCK_SHAREPOINT"] == "true"  # ✅ Local wins!
                 assert count == 0  # No new values added (1 skipped)
 
-    @patch("vibey.infrastructure.bootstrap.repositories.enhanced_config_repository.logger")
+    @patch(
+        "vibey.infrastructure.bootstrap.repositories.enhanced_config_repository.EnhancedConfigRepository.logger"
+    )
     def test_load_to_environ_logs_skipped_keys(
         self, mock_logger, connection_string, mock_config_provider
     ):
@@ -630,7 +631,7 @@ class TestCreateEnhancedConfigRepository:
 
         with patch("azure.appconfiguration.provider.load", return_value=mock_config_provider):
             with patch.dict(os.environ, {"AZURE_APP_CONFIGURATION_CONNECTION_STRING": conn_str}):
-                repo = create_enhanced_config_repository()
+                repo = EnhancedConfigRepository.create_enhanced_config_repository()
 
                 assert repo is not None
                 assert isinstance(repo, EnhancedConfigRepository)
@@ -638,7 +639,7 @@ class TestCreateEnhancedConfigRepository:
     def test_create_without_env_vars_returns_env_only_repo(self):
         """Test factory creates env-only repository when no env vars set."""
         with patch.dict(os.environ, {}, clear=True):
-            repo = create_enhanced_config_repository()
+            repo = EnhancedConfigRepository.create_enhanced_config_repository()
 
             assert repo is not None
             assert repo._app_config_available is False
@@ -651,7 +652,9 @@ class TestCreateEnhancedConfigRepository:
 
         with patch("azure.appconfiguration.provider.load", return_value=mock_config_provider):
             with patch.dict(os.environ, {"AZURE_APP_CONFIGURATION_CONNECTION_STRING": conn_str}):
-                repo = create_enhanced_config_repository(auto_load_to_environ=True)
+                repo = EnhancedConfigRepository.create_enhanced_config_repository(
+                    auto_load_to_environ=True
+                )
 
                 assert repo is not None
 
@@ -662,7 +665,9 @@ class TestCreateEnhancedConfigRepository:
 
         with patch("azure.appconfiguration.provider.load", return_value=mock_config_provider):
             with patch.dict(os.environ, {"AZURE_APP_CONFIGURATION_CONNECTION_STRING": conn_str}):
-                repo = create_enhanced_config_repository(secrets_repository=mock_secrets_repo)
+                repo = EnhancedConfigRepository.create_enhanced_config_repository(
+                    secrets_repository=mock_secrets_repo
+                )
 
                 assert repo.secrets_repository == mock_secrets_repo
 

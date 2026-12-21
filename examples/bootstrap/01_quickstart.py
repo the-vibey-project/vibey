@@ -19,12 +19,9 @@ import os
 # Run without contacting Azure
 os.environ.setdefault("USE_MOCK_BOOTSTRAP", "true")
 
-from vibey.infrastructure.bootstrap.alerts import (
-    install_global_exception_hooks,
-    register_dispatcher,
-)
-from vibey.infrastructure.bootstrap.bootstrap import ensure_bootstrap
-from vibey.infrastructure.bootstrap.logging import configure_logging
+from vibey.infrastructure.bootstrap.services._strict_logger import _StrictLogger
+from vibey.infrastructure.bootstrap.services.bootstrap_bootstrap import BootstrapBootstrap
+from vibey.infrastructure.bootstrap.services.dispatcher import Dispatcher
 
 # ── 1. Define your email sender (any callable matching this signature) ──
 sent_alerts: list[tuple[list[str], str, int]] = []
@@ -38,10 +35,10 @@ def my_email_sender(recipients: list[str], subject: str, html_body: str) -> None
 
 # ── 2. Wire everything up at process startup ──────────────────────────────
 def main() -> None:
-    configure_logging()
-    install_global_exception_hooks()
-    ensure_bootstrap()
-    register_dispatcher(my_email_sender, recipients=["dev-alerts@example.com"])
+    _StrictLogger.configure_logging()
+    Dispatcher.install_global_exception_hooks()
+    BootstrapBootstrap.ensure_bootstrap()
+    Dispatcher.register_dispatcher(my_email_sender, recipients=["dev-alerts@example.com"])
 
     logger = logging.getLogger(__name__)
     logger.info(
@@ -50,9 +47,9 @@ def main() -> None:
     )
 
     # ── 3. Demonstrate a CRITICAL alert flowing through the dispatcher ─
-    from vibey.infrastructure.bootstrap.alerts import AlertSeverity, alert_dev_team
+    from vibey.infrastructure.bootstrap.models.alert_severity import AlertSeverity
 
-    alert_dev_team(
+    Dispatcher.alert_dev_team(
         AlertSeverity.CRITICAL,
         subject="Demo alert from quickstart",
         context={"environment": "example", "demo": True},

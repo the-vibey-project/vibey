@@ -23,19 +23,19 @@ from uuid import UUID, uuid4
 
 import pytest
 
-from vibey.application.engine.budget_source import LedgerBudgetSource
-from vibey.application.engine.dto import EngineEvent, RunHandle
-from vibey.domain.engine.engine import EngineDescriptor, EngineId
-from vibey.domain.engine.ledger import EventKind, LedgerEvent
-from vibey.domain.engine.phase import Phase
-from vibey.infrastructure.engine.engines.descriptors import (
-    CLAUDELOOP,
-    CLAUDELOOP_LOCAL,
-    CODEXLOOP,
-    QWENLOOP,
+from vibey.application.engine.contracts.engine_event import EngineEvent
+from vibey.application.engine.contracts.run_handle import RunHandle
+from vibey.application.engine.services.ledger_budget_source import LedgerBudgetSource
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.ledger_event import LedgerEvent
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.services.engine_descriptor import EngineDescriptor
+from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
+    ClaudeloopLocalDescriptors,
 )
-from vibey.infrastructure.engine.engines.loop_process_adapter import LoopProcessAdapter
-from vibey.infrastructure.engine.engines.tailer import translate_event
+from vibey.infrastructure.engine.services.loop_process_adapter import LoopProcessAdapter
+from vibey.infrastructure.engine.services.tailer import Tailer
 
 Record = dict[str, object]
 
@@ -133,7 +133,9 @@ async def _tail(tmp_path: Path, descriptor: EngineDescriptor, records: list[Reco
 
 
 @pytest.mark.parametrize(
-    "descriptor", [CLAUDELOOP, CLAUDELOOP_LOCAL], ids=lambda d: d.engine_id.value
+    "descriptor",
+    [ClaudeloopLocalDescriptors.CLAUDELOOP, ClaudeloopLocalDescriptors.claudeloop_local()],
+    ids=lambda d: d.engine_id.value,
 )
 @pytest.mark.parametrize("turns", [1, 3, 7])
 async def test_claude_family_summary_chatter_yields_one_turn_per_turn(
@@ -151,7 +153,7 @@ async def test_claude_family_summary_chatter_yields_one_turn_per_turn(
 async def test_qwenloop_delta_stream_yields_one_turn_per_completion(
     tmp_path: Path, deltas_per_turn: list[int]
 ) -> None:
-    kinds = await _tail(tmp_path, QWENLOOP, _qwen_run(deltas_per_turn))
+    kinds = await _tail(tmp_path, ClaudeloopLocalDescriptors.QWENLOOP, _qwen_run(deltas_per_turn))
 
     assert kinds.count(EventKind.TURN_COMPLETED.value) == len(deltas_per_turn)
     assert kinds.count(EventKind.TRANSCRIPT_RECORDED.value) == sum(deltas_per_turn)
@@ -163,7 +165,11 @@ async def test_codexloop_failed_turn_is_one_turn_attempt_not_two(tmp_path: Path)
     turn.failed. Both count, once each: a failed turn is still a turn the
     vendor served, and a run failing turn after turn is the runaway the cap
     exists to stop."""
-    kinds = await _tail(tmp_path, CODEXLOOP, _codex_run(["completed", "failed", "completed"]))
+    kinds = await _tail(
+        tmp_path,
+        ClaudeloopLocalDescriptors.CODEXLOOP,
+        _codex_run(["completed", "failed", "completed"]),
+    )
 
     assert kinds.count(EventKind.TURN_COMPLETED.value) == 3
     assert kinds.count(EventKind.TURN_REQUESTED.value) == 3
@@ -184,7 +190,7 @@ def _to_ledger(
     ledger: list[LedgerEvent] = []
     correlation_id = uuid4()
     for seq, event in enumerate(events, start=1):
-        draft = translate_event(
+        draft = Tailer.translate_event(
             event,
             project_id=project_id,
             cycle=1,
@@ -226,7 +232,9 @@ async def _brake(
 
 
 @pytest.mark.parametrize(
-    "descriptor", [CLAUDELOOP, CLAUDELOOP_LOCAL], ids=lambda d: d.engine_id.value
+    "descriptor",
+    [ClaudeloopLocalDescriptors.CLAUDELOOP, ClaudeloopLocalDescriptors.claudeloop_local()],
+    ids=lambda d: d.engine_id.value,
 )
 async def test_turn_cap_trips_at_the_configured_turn_not_half_of_it(
     tmp_path: Path, descriptor: EngineDescriptor
@@ -243,7 +251,9 @@ async def test_turn_cap_trips_at_the_configured_turn_not_half_of_it(
 
 
 @pytest.mark.parametrize(
-    "descriptor", [CLAUDELOOP, CLAUDELOOP_LOCAL], ids=lambda d: d.engine_id.value
+    "descriptor",
+    [ClaudeloopLocalDescriptors.CLAUDELOOP, ClaudeloopLocalDescriptors.claudeloop_local()],
+    ids=lambda d: d.engine_id.value,
 )
 async def test_turn_cap_trips_once_the_configured_turns_are_spent(
     tmp_path: Path, descriptor: EngineDescriptor
@@ -257,7 +267,9 @@ async def test_turn_cap_trips_once_the_configured_turns_are_spent(
 
 async def test_qwenloop_turn_cap_counts_model_calls_not_token_deltas(tmp_path: Path) -> None:
     # Two model calls streaming 45 fragments: two turns, well under a cap of three.
-    turns, dollars, exhausted = await _brake(tmp_path, QWENLOOP, _qwen_run([5, 40]), max_turns=3)
+    turns, dollars, exhausted = await _brake(
+        tmp_path, ClaudeloopLocalDescriptors.QWENLOOP, _qwen_run([5, 40]), max_turns=3
+    )
     assert turns == 2
     assert dollars == 0.0
     assert not exhausted

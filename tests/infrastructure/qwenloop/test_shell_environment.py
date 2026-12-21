@@ -11,8 +11,11 @@ from pathlib import Path
 
 import pytest
 
-from vibey.infrastructure.qwenloop.interfaces import ShellEnvironmentInterface
-from vibey.infrastructure.qwenloop.tools import SandboxTools, ShellEnvironment
+from vibey.infrastructure.qwenloop.services.interfaces.shell_environment_interface import (
+    ShellEnvironmentInterface,
+)
+from vibey.infrastructure.qwenloop.services.sandbox_tools import SandboxTools
+from vibey.infrastructure.qwenloop.services.shell_environment import ShellEnvironment
 
 _WORKER = {
     "PATH": "/usr/bin:/bin",

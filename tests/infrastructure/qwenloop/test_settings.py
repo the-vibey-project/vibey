@@ -3,11 +3,13 @@ from pathlib import Path
 
 import pytest
 
-from vibey.domain.qwenloop.config import DEFAULT_ENDPOINT_MODEL, McpLimits, QwenConfig
-from vibey.domain.qwenloop.interfaces import McpLimitsInterface
-from vibey.domain.qwenloop.model import Backend
-from vibey.infrastructure.qwenloop.interfaces import SettingsLoaderInterface
-from vibey.infrastructure.qwenloop.settings import SettingsLoader
+from vibey.domain.qwenloop.models.backend import Backend
+from vibey.domain.qwenloop.models.mcp_limits import McpLimits
+from vibey.domain.qwenloop.models.qwen_config import QwenConfig
+from vibey.infrastructure.qwenloop.services.interfaces.settings_loader_interface import (
+    SettingsLoaderInterface,
+)
+from vibey.infrastructure.qwenloop.services.settings_loader import SettingsLoader
 
 
 def test_missing_default_file_is_an_empty_layer(tmp_path: Path) -> None:
@@ -94,7 +96,7 @@ def test_mcp_limits_are_read_from_the_mcp_table_and_a_bad_value_names_its_key(
     overridable from `[mcp]` (sub-doctrine 12.c), and a value nobody meant is refused by name."""
     default = SettingsLoader({}, default_path=tmp_path / "absent.toml").load().mcp
     assert default == McpLimits()
-    assert isinstance(default, McpLimitsInterface)
+    assert isinstance(default, McpLimits)
     assert (
         default.request_timeout_seconds,
         default.restarts,
@@ -141,7 +143,7 @@ def test_mcp_limits_are_read_from_the_mcp_table_and_a_bad_value_names_its_key(
 def test_each_engine_reads_only_its_own_settings(tmp_path: Path) -> None:
     """ADR-0064: gptossloop reads GPTOSSLOOP_* and asks for gpt-oss:20b; qwenloop reads
     QWENLOOP_* and asks for qwen3:14b. A model named for one never reaches the other."""
-    from vibey.domain.qwenloop.config import GPTOSSLOOP, QWENLOOP
+    from vibey.domain.qwenloop.services.config_support import ConfigSupport
 
     environ = {
         "GPTOSSLOOP_BASE_URL": "http://gpt:1/v1",
@@ -150,14 +152,16 @@ def test_each_engine_reads_only_its_own_settings(tmp_path: Path) -> None:
         "QWENLOOP_API_KEY": "qwen-key",
     }
     absent = tmp_path / "absent.toml"
-    gptoss = SettingsLoader(environ, identity=GPTOSSLOOP, default_path=absent)
-    qwen = SettingsLoader(environ, identity=QWENLOOP, default_path=absent)
+    gptoss = SettingsLoader(environ, identity=ConfigSupport.gptossloop(), default_path=absent)
+    qwen = SettingsLoader(environ, identity=ConfigSupport.qwenloop(), default_path=absent)
     assert (gptoss.load().model, gptoss.load().base_url, gptoss.api_key) == (
-        DEFAULT_ENDPOINT_MODEL,
+        ConfigSupport.DEFAULT_ENDPOINT_MODEL,
         "http://gpt:1/v1",
         "gpt-key",
     )
     assert (qwen.load().model, qwen.load().base_url, qwen.api_key) == ("qwen3:32b", "", "qwen-key")
-    assert SettingsLoader({}, identity=GPTOSSLOOP).path.parent.name == "gptossloop"
+    assert SettingsLoader({}, identity=ConfigSupport.gptossloop()).path.parent.name == "gptossloop"
     with pytest.raises(ValueError, match="GPTOSSLOOP_CONFIG names"):
-        SettingsLoader({"GPTOSSLOOP_CONFIG": str(absent)}, identity=GPTOSSLOOP).load()
+        SettingsLoader(
+            {"GPTOSSLOOP_CONFIG": str(absent)}, identity=ConfigSupport.gptossloop()
+        ).load()

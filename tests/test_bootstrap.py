@@ -7,42 +7,42 @@ from pathlib import Path
 from types import SimpleNamespace
 from uuid import uuid4
 
+import asyncpg
 import pytest
 import structlog
 
+import vibey.bootstrap.engine.services.bootstrap_support as bootstrap
 from tests.application.fakes import (
     FakeHumanGateRepository,
     FakeJobRepository,
     InMemoryJobWakeupOpener,
     make_job,
 )
-from vibey.application.engine.design import DesignEvent
-from vibey.application.engine.dto import ProjectRecord
-from vibey.application.engine.interfaces.engine_failover_coordinator_interface import (
-    EngineFailoverWiring,
+from vibey.application.engine.contracts.project_record import ProjectRecord
+from vibey.application.engine.models.design_event import DesignEvent
+from vibey.application.engine.models.engine_failover_wiring import EngineFailoverWiring
+from vibey.application.engine.services.loops_bundle_settings import LoopsBundleSettings
+from vibey.bootstrap.engine.models.unsupported_postgres_version import UnsupportedPostgresVersion
+from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
+from vibey.bootstrap.engine.services.job_wakeup_opener import JobWakeupOpener
+from vibey.domain.engine.models.config_error import ConfigError
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.job_state import JobState
+from vibey.domain.engine.models.log_plan import LogPlan
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.vibey_version import VibeyVersion
+from vibey.infrastructure.engine.models.invalid_migration_lock_timeout import (
+    InvalidMigrationLockTimeout,
 )
-from vibey.application.engine.loops_bundle_settings import LoopsBundleSettings
-from vibey.bootstrap.engine import bootstrap
-from vibey.bootstrap.engine.bootstrap import (
-    _engine_run_deadline,
-    _independence_policy,
-    _independent_review_required,
-    build_design_worker,
-    build_visual_worker,
-    longest_engine_run_deadline,
-    qwenloop_enabled,
+from vibey.infrastructure.engine.repositories.postgres_migrator import PostgresMigrator
+from vibey.infrastructure.engine.services.claude_loop_design_provider import (
+    ClaudeLoopDesignProvider,
 )
-from vibey.domain.engine.config import ConfigError
-from vibey.domain.engine.engine import EngineId
-from vibey.domain.engine.job import JobState
-from vibey.domain.engine.phase import Phase
-from vibey.domain.engine.verbosity import LogPlan
-from vibey.infrastructure.engine.db.migrator import InvalidMigrationLockTimeout, PostgresMigrator
-from vibey.infrastructure.engine.engines.claudeloop_design import ClaudeLoopDesignProvider
-from vibey.infrastructure.engine.engines.gptossloop_design import GptossloopDesignProvider
-from vibey.infrastructure.engine.engines.scripted_design import ScriptedDesignProvider
-from vibey.infrastructure.engine.engines.scripted_visual import ScriptedVisualProvider
-from vibey.infrastructure.engine.logging import StructlogAppLogger, configure_logging
+from vibey.infrastructure.engine.services.engine_logging import EngineLogging
+from vibey.infrastructure.engine.services.gptossloop_design_provider import GptossloopDesignProvider
+from vibey.infrastructure.engine.services.scripted_design_provider import ScriptedDesignProvider
+from vibey.infrastructure.engine.services.scripted_visual_provider import ScriptedVisualProvider
+from vibey.infrastructure.engine.services.structlog_app_logger import StructlogAppLogger
 
 
 class FakeLedger:
@@ -66,14 +66,14 @@ class SovereignDesignProvider(ScriptedDesignProvider):
 
 def test_qwenloop_feature_resolution(monkeypatch) -> None:  # type: ignore[no-untyped-def]
     monkeypatch.delenv("VIBEY_FEATURE_QWENLOOP", raising=False)
-    assert not qwenloop_enabled({})
-    assert qwenloop_enabled({"features": {"qwenloop": True}})
+    assert not BootstrapSupport.qwenloop_enabled({})
+    assert BootstrapSupport.qwenloop_enabled({"features": {"qwenloop": True}})
 
     monkeypatch.setenv("VIBEY_FEATURE_QWENLOOP", "true")
-    assert qwenloop_enabled({})
+    assert BootstrapSupport.qwenloop_enabled({})
 
     monkeypatch.setenv("VIBEY_FEATURE_QWENLOOP", "false")
-    assert not qwenloop_enabled({"features": {"qwenloop": True}})
+    assert not BootstrapSupport.qwenloop_enabled({"features": {"qwenloop": True}})
 
 
 async def test_a_bad_migration_lock_wait_fails_the_start_before_touching_the_database(
@@ -85,7 +85,7 @@ async def test_a_bad_migration_lock_wait_fails_the_start_before_touching_the_dat
     monkeypatch.setenv(PostgresMigrator.LOCK_TIMEOUT_ENV, "a while")
 
     with pytest.raises(InvalidMigrationLockTimeout):
-        async with bootstrap.build_app(url="postgresql://nobody@127.0.0.1:1/nothing"):
+        async with BootstrapSupport.build_app(url="postgresql://nobody@127.0.0.1:1/nothing"):
             pass
 
 
@@ -117,10 +117,10 @@ async def test_build_app_rejects_a_postgres_server_below_the_support_floor(
     async def create_pool(*_args: object, **_kwargs: object) -> Pool:
         return pool
 
-    monkeypatch.setattr(bootstrap.asyncpg, "create_pool", create_pool)
+    monkeypatch.setattr(asyncpg, "create_pool", create_pool)
 
-    with pytest.raises(bootstrap.UnsupportedPostgresVersion):
-        async with bootstrap.build_app(url="postgresql://old/db"):
+    with pytest.raises(UnsupportedPostgresVersion):
+        async with BootstrapSupport.build_app(url="postgresql://old/db"):
             pass
 
     assert pool.closed is True
@@ -165,7 +165,7 @@ def test_a_key_only_secret_is_redacted_through_the_configured_sink(tmp_path: Pat
     root.handlers.clear()
     structlog.reset_defaults()
     log_file = tmp_path / "vibey.log"
-    configure_logging(
+    EngineLogging.configure_logging(
         LogPlan(level="INFO", include_third_party=False, include_payloads=False),
         log_file=log_file,
         human_console=False,
@@ -218,7 +218,7 @@ async def test_build_design_worker_composes_an_executable_interview(tmp_path: Pa
         created_at=datetime.now(UTC),
         updated_at=datetime.now(UTC),
     )
-    worker = build_design_worker(
+    worker = BootstrapSupport.build_design_worker(
         resources=resources,  # type: ignore[arg-type]
         project=project,
         provider=ScriptedDesignProvider(),
@@ -270,7 +270,7 @@ async def test_build_visual_worker_composes_an_executable_inventory_job(tmp_path
         projects=SimpleNamespace(),
         ledger=SimpleNamespace(),
     )
-    worker = build_visual_worker(
+    worker = BootstrapSupport.build_visual_worker(
         resources=resources,  # type: ignore[arg-type]
         provider=ScriptedVisualProvider(),
         owner="test-worker",
@@ -330,7 +330,7 @@ async def test_design_ledger_names_the_engine_that_actually_interviewed(tmp_path
     project_id = uuid4()
     jobs = FakeJobRepository([_design_job(project_id)])
     ledger = FakeLedger()
-    worker = build_design_worker(
+    worker = BootstrapSupport.build_design_worker(
         resources=_design_resources(jobs, ledger),  # type: ignore[arg-type]
         project=_project(project_id, tmp_path),
         provider=SovereignDesignProvider(),
@@ -348,7 +348,7 @@ async def test_a_scripted_design_names_no_engine_rather_than_borrowing_one(
     project_id = uuid4()
     jobs = FakeJobRepository([_design_job(project_id)])
     ledger = FakeLedger()
-    worker = build_design_worker(
+    worker = BootstrapSupport.build_design_worker(
         resources=_design_resources(jobs, ledger),  # type: ignore[arg-type]
         project=_project(project_id, tmp_path),
         provider=ScriptedDesignProvider(),
@@ -380,9 +380,9 @@ async def test_the_design_worker_researches_under_the_declared_policy(
 ) -> None:
     """`[design.research] on_unavailable` as `build_app` resolved it reaches the research
     handler; a harness that resolved none gets the default, which waits for a person."""
-    from vibey.domain.engine.config import DesignResearchConfig
-    from vibey.domain.engine.ledger import EventKind
-    from vibey.domain.engine.research_gap import ResearchOnUnavailable
+    from vibey.domain.engine.models.design_research_config import DesignResearchConfig
+    from vibey.domain.engine.models.event_kind import EventKind
+    from vibey.domain.engine.models.research_on_unavailable import ResearchOnUnavailable
 
     project_id = uuid4()
     job = _research_job(project_id)
@@ -391,7 +391,7 @@ async def test_the_design_worker_researches_under_the_declared_policy(
     resources = _design_resources(jobs, ledger)
     if declared is not None:
         resources.design_research = DesignResearchConfig(ResearchOnUnavailable(declared))
-    worker = build_design_worker(
+    worker = BootstrapSupport.build_design_worker(
         resources=resources,  # type: ignore[arg-type]
         project=_project(project_id, tmp_path),
         # The real sovereign provider with no evidence: it refuses before any model runs.
@@ -424,15 +424,25 @@ def test_strict_independence_is_opt_in_and_refuses_anything_but_true() -> None:
     alternative was BUILD deferring forever; and only the boolean True may turn
     the strict rule on, so a truthy-looking string in a hand-written config
     cannot silently change how a project verifies its own work."""
-    assert not _independent_review_required({})
-    assert _independent_review_required({"verify": {"require_independent_review": True}})
+    assert not BootstrapSupport._independent_review_required({})
+    assert BootstrapSupport._independent_review_required(
+        {"verify": {"require_independent_review": True}}
+    )
 
     # Anything that is not exactly True leaves the default in place.
-    assert not _independent_review_required({"verify": {"require_independent_review": False}})
-    assert not _independent_review_required({"verify": {"require_independent_review": "true"}})
-    assert not _independent_review_required({"verify": {"require_independent_review": 1}})
-    assert not _independent_review_required({"verify": {}})
-    assert not _independent_review_required({"verify": "require_independent_review"})
+    assert not BootstrapSupport._independent_review_required(
+        {"verify": {"require_independent_review": False}}
+    )
+    assert not BootstrapSupport._independent_review_required(
+        {"verify": {"require_independent_review": "true"}}
+    )
+    assert not BootstrapSupport._independent_review_required(
+        {"verify": {"require_independent_review": 1}}
+    )
+    assert not BootstrapSupport._independent_review_required({"verify": {}})
+    assert not BootstrapSupport._independent_review_required(
+        {"verify": "require_independent_review"}
+    )
 
 
 class FixedClock:
@@ -450,10 +460,12 @@ def test_the_strict_project_gets_no_independence_policy_and_the_default_gets_one
     pool = frozenset({EngineId.CLAUDELOOP})
     clock = FixedClock()
 
-    strict = _independence_policy({"verify": {"require_independent_review": True}}, pool, clock)
+    strict = BootstrapSupport._independence_policy(
+        {"verify": {"require_independent_review": True}}, pool, clock
+    )
     assert strict is None
 
-    default = _independence_policy({}, pool, clock)
+    default = BootstrapSupport._independence_policy({}, pool, clock)
     assert default is not None
     assert default.pool == pool
 
@@ -463,28 +475,32 @@ def test_every_worker_composes_its_gate_seams_from_the_resources() -> None:
     the queue's declared `[queue.defect]`; a harness with no failure history gets no triage."""
     from types import SimpleNamespace
 
-    from vibey.application.engine.defect_triage import DefectTriage
-    from vibey.application.engine.gate_notices import GateNoticeService
-    from vibey.bootstrap.engine.bootstrap import WORKER_GATE_SEAMS
-    from vibey.bootstrap.engine.bootstrap_interface import WorkerGateSeamsInterface
-    from vibey.domain.engine.config import QueueDefectConfig
-    from vibey.infrastructure.engine.logging import StructlogAppLogger
+    from vibey.application.engine.services.defect_triage import DefectTriage
+    from vibey.application.engine.services.gate_notice_service import GateNoticeService
+    from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
+    from vibey.bootstrap.engine.services.interfaces.worker_gate_seams_interface import (
+        WorkerGateSeamsInterface,
+    )
+    from vibey.domain.engine.models.queue_defect_config import QueueDefectConfig
+    from vibey.infrastructure.engine.services.structlog_app_logger import StructlogAppLogger
 
-    assert isinstance(WORKER_GATE_SEAMS, WorkerGateSeamsInterface)
+    assert isinstance(BootstrapSupport.worker_gate_seams(), WorkerGateSeamsInterface)
     logger = StructlogAppLogger(owner="w")
 
-    notices, defects = WORKER_GATE_SEAMS.compose(SimpleNamespace(), logger)
+    notices, defects = BootstrapSupport.worker_gate_seams().compose(SimpleNamespace(), logger)
     assert isinstance(notices, GateNoticeService)
     assert defects is None
 
     declared = SimpleNamespace(
         job_failures=object(), queue_defect=QueueDefectConfig(identical_failures=4)
     )
-    _, triage = WORKER_GATE_SEAMS.compose(declared, logger)
+    _, triage = BootstrapSupport.worker_gate_seams().compose(declared, logger)
     assert isinstance(triage, DefectTriage)
     assert triage._threshold == 4  # noqa: SLF001 - the one number this composes
 
-    _, default = WORKER_GATE_SEAMS.compose(SimpleNamespace(job_failures=object()), logger)
+    _, default = BootstrapSupport.worker_gate_seams().compose(
+        SimpleNamespace(job_failures=object()), logger
+    )
     assert isinstance(default, DefectTriage)
     assert default._threshold == 3  # noqa: SLF001
 
@@ -492,15 +508,17 @@ def test_every_worker_composes_its_gate_seams_from_the_resources() -> None:
 def test_the_engine_run_deadline_defaults_to_four_hours() -> None:
     from datetime import timedelta
 
-    assert _engine_run_deadline({}, environ={}) == timedelta(minutes=240)
-    assert _engine_run_deadline({"engines": ["claudeloop"]}, environ={}) == timedelta(minutes=240)
+    assert BootstrapSupport._engine_run_deadline({}, environ={}) == timedelta(minutes=240)
+    assert BootstrapSupport._engine_run_deadline(
+        {"engines": ["claudeloop"]}, environ={}
+    ) == timedelta(minutes=240)
 
 
 def test_the_project_can_set_the_engine_run_deadline() -> None:
     from datetime import timedelta
 
     config = {"engines": {"max_run_minutes": 90}}
-    assert _engine_run_deadline(config, environ={}) == timedelta(minutes=90)
+    assert BootstrapSupport._engine_run_deadline(config, environ={}) == timedelta(minutes=90)
 
 
 def test_the_environment_overrides_the_project() -> None:
@@ -508,7 +526,7 @@ def test_the_environment_overrides_the_project() -> None:
 
     config = {"engines": {"max_run_minutes": 90}}
     environ = {"VIBEY_ENGINE_MAX_RUN_MINUTES": " 30 "}
-    assert _engine_run_deadline(config, environ=environ) == timedelta(minutes=30)
+    assert BootstrapSupport._engine_run_deadline(config, environ=environ) == timedelta(minutes=30)
 
 
 def test_an_unusable_deadline_never_switches_the_limit_off() -> None:
@@ -516,9 +534,9 @@ def test_an_unusable_deadline_never_switches_the_limit_off() -> None:
 
     for raw in (0, -5, True, "never", "", 1.5):
         config = {"engines": {"max_run_minutes": raw}}
-        assert _engine_run_deadline(config, environ={}) == timedelta(minutes=240)
+        assert BootstrapSupport._engine_run_deadline(config, environ={}) == timedelta(minutes=240)
     environ = {"VIBEY_ENGINE_MAX_RUN_MINUTES": "0"}
-    assert _engine_run_deadline({}, environ=environ) == timedelta(minutes=240)
+    assert BootstrapSupport._engine_run_deadline({}, environ=environ) == timedelta(minutes=240)
 
 
 def test_a_deadline_beyond_what_a_timedelta_holds_is_read_as_the_ceiling() -> None:
@@ -527,12 +545,12 @@ def test_a_deadline_beyond_what_a_timedelta_holds_is_read_as_the_ceiling() -> No
     ceiling is read as the ceiling: never ignored, which would silently shorten the run."""
     from datetime import timedelta
 
-    ceiling = timedelta(minutes=bootstrap.ENGINE_RUN_MINUTES_CEILING)
+    ceiling = timedelta(minutes=BootstrapSupport.ENGINE_RUN_MINUTES_CEILING)
     config = {"engines": {"max_run_minutes": 10**15}}
-    assert _engine_run_deadline(config, environ={}) == ceiling
-    assert _engine_run_deadline({}, environ={"VIBEY_ENGINE_MAX_RUN_MINUTES": str(10**15)}) == (
-        ceiling
-    )
+    assert BootstrapSupport._engine_run_deadline(config, environ={}) == ceiling
+    assert BootstrapSupport._engine_run_deadline(
+        {}, environ={"VIBEY_ENGINE_MAX_RUN_MINUTES": str(10**15)}
+    ) == (ceiling)
 
 
 def test_the_deadline_ceiling_leaves_room_for_the_sweep_margin() -> None:
@@ -540,16 +558,18 @@ def test_the_deadline_ceiling_leaves_room_for_the_sweep_margin() -> None:
     longest deadline cannot overflow either."""
     from datetime import timedelta
 
-    from vibey.application.engine.loop_capabilities_service import DEADLINE_MARGIN
+    from vibey.application.engine.services.loop_capabilities_service import LoopCapabilitiesService
 
     representable = timedelta.max // timedelta(minutes=1)
-    assert representable // 2 == bootstrap.ENGINE_RUN_MINUTES_CEILING
+    assert representable // 2 == BootstrapSupport.ENGINE_RUN_MINUTES_CEILING
     configs = [{"engines": {"max_run_minutes": 10**15}}]
-    longest = longest_engine_run_deadline(configs, environ={})
-    assert longest == timedelta(minutes=bootstrap.ENGINE_RUN_MINUTES_CEILING)
-    assert (longest + DEADLINE_MARGIN).total_seconds() > longest.total_seconds()
-    exact = {"engines": {"max_run_minutes": bootstrap.ENGINE_RUN_MINUTES_CEILING}}
-    assert _engine_run_deadline(exact, environ={}) == longest
+    longest = BootstrapSupport.longest_engine_run_deadline(configs, environ={})
+    assert longest == timedelta(minutes=BootstrapSupport.ENGINE_RUN_MINUTES_CEILING)
+    assert (
+        longest + LoopCapabilitiesService.DEADLINE_MARGIN
+    ).total_seconds() > longest.total_seconds()
+    exact = {"engines": {"max_run_minutes": BootstrapSupport.ENGINE_RUN_MINUTES_CEILING}}
+    assert BootstrapSupport._engine_run_deadline(exact, environ={}) == longest
 
 
 def test_the_longest_engine_run_deadline_is_the_longest_any_project_can_use() -> None:
@@ -558,7 +578,9 @@ def test_the_longest_engine_run_deadline_is_the_longest_any_project_can_use() ->
     from datetime import timedelta
 
     configs = [{"engines": {"max_run_minutes": 90}}, {"engines": {"max_run_minutes": 2880}}, {}]
-    assert longest_engine_run_deadline(configs, environ={}) == timedelta(minutes=2880)
+    assert BootstrapSupport.longest_engine_run_deadline(configs, environ={}) == timedelta(
+        minutes=2880
+    )
 
 
 def test_the_longest_engine_run_deadline_never_falls_below_the_default() -> None:
@@ -567,8 +589,10 @@ def test_the_longest_engine_run_deadline_never_falls_below_the_default() -> None
     from datetime import timedelta
 
     configs = [{"engines": {"max_run_minutes": 30}}]
-    assert longest_engine_run_deadline(configs, environ={}) == timedelta(minutes=240)
-    assert longest_engine_run_deadline([], environ={}) == timedelta(minutes=240)
+    assert BootstrapSupport.longest_engine_run_deadline(configs, environ={}) == timedelta(
+        minutes=240
+    )
+    assert BootstrapSupport.longest_engine_run_deadline([], environ={}) == timedelta(minutes=240)
 
 
 def test_the_longest_engine_run_deadline_follows_the_environment_over_every_project() -> None:
@@ -577,12 +601,14 @@ def test_the_longest_engine_run_deadline_follows_the_environment_over_every_proj
 
     environ = {"VIBEY_ENGINE_MAX_RUN_MINUTES": "60"}
     configs = [{"engines": {"max_run_minutes": 2880}}]
-    assert longest_engine_run_deadline(configs, environ=environ) == timedelta(minutes=60)
+    assert BootstrapSupport.longest_engine_run_deadline(configs, environ=environ) == timedelta(
+        minutes=60
+    )
 
 
 def test_loops_bundle_settings_read_real_files_through_the_toml_reader(tmp_path: Path) -> None:
     """The composition root wires the `[loops]` trust rule to the on-disk table reader."""
-    settings = bootstrap.loops_bundle_settings()
+    settings = BootstrapSupport.loops_bundle_settings()
     assert isinstance(settings, LoopsBundleSettings)
     mine = tmp_path / "mine.toml"
     mine.write_text("[loops]\nplugins = []\n", encoding="utf-8")
@@ -652,7 +678,7 @@ def test_loops_bundle_settings_let_only_a_config_error_out(
     mine.write_text("[loops]\nplugins = []\n", encoding="utf-8")
     user, project = (mine, hostile) if whose == "project" else (hostile, None)
     try:
-        loaded = bootstrap.loops_bundle_settings().load(user, project)
+        loaded = BootstrapSupport.loops_bundle_settings().load(user, project)
     except ConfigError as exc:
         assert exc.path == str(hostile)
     else:
@@ -662,13 +688,13 @@ def test_loops_bundle_settings_let_only_a_config_error_out(
 def test_the_loops_store_is_beside_the_persons_own_vibey_toml(tmp_path: Path) -> None:
     """SP-LOOPS Task 7: the lock, the marketplaces and the run snapshots live in the person's
     configuration folder, beside the file `acp_user_config()` names, never a project's."""
-    store = bootstrap.loops_marketplace_store(tmp_path / "config" / "vibey.toml")
+    store = BootstrapSupport.loops_marketplace_store(tmp_path / "config" / "vibey.toml")
     assert store.lock_path == tmp_path / "config" / "loops" / "lock.json"
     assert store.marketplaces == tmp_path / "config" / "loops" / "marketplaces"
     assert store.snapshots == tmp_path / "config" / "loops" / "snapshots"
-    assert store.shipped_root() == bootstrap.loops_shipped_root()
-    resolver = bootstrap.loops_resolver(store)
-    assert resolver._shipped_source == bootstrap.loops_shipped_source()  # noqa: SLF001
+    assert store.shipped_root() == BootstrapSupport.loops_shipped_root()
+    resolver = BootstrapSupport.loops_resolver(store)
+    assert resolver._shipped_source == BootstrapSupport.loops_shipped_source()  # noqa: SLF001
 
 
 def test_the_shipped_marketplace_is_locked_as_the_installed_release(
@@ -676,30 +702,34 @@ def test_the_shipped_marketplace_is_locked_as_the_installed_release(
 ) -> None:
     import importlib.metadata
 
-    assert bootstrap.loops_shipped_source() == (
+    assert BootstrapSupport.loops_shipped_source() == (
         f"vibey-engine {importlib.metadata.version('vibey-engine')}"
     )
     monkeypatch.setattr(importlib.metadata, "version", lambda name: "7.8.9")
-    assert bootstrap.loops_shipped_source() == "vibey-engine 7.8.9"
+    assert BootstrapSupport.loops_shipped_source() == "vibey-engine 7.8.9"
 
     def missing(name: str) -> str:
         raise importlib.metadata.PackageNotFoundError(name)
 
     monkeypatch.setattr(importlib.metadata, "version", missing)
-    assert bootstrap.loops_shipped_source() == f"vibey-engine {bootstrap.__version__}"
+    assert BootstrapSupport.loops_shipped_source() == f"vibey-engine {VibeyVersion.CURRENT}"
 
 
 def test_the_loops_table_seams_are_the_toml_reader_and_writer() -> None:
-    from vibey.infrastructure.engine.loops.snapshot_pruner import SnapshotPruner
-    from vibey.infrastructure.engine.trusted_table_reader import TomlTrustedTableReader
-    from vibey.infrastructure.engine.trusted_table_writer import TomlTrustedTableWriter
+    from vibey.infrastructure.engine.services.snapshot_pruner import SnapshotPruner
+    from vibey.infrastructure.engine.services.toml_trusted_table_reader import (
+        TomlTrustedTableReader,
+    )
+    from vibey.infrastructure.engine.services.toml_trusted_table_writer import (
+        TomlTrustedTableWriter,
+    )
 
-    assert isinstance(bootstrap.loops_table_reader(), TomlTrustedTableReader)
-    assert isinstance(bootstrap.loops_table_writer(), TomlTrustedTableWriter)
-    assert isinstance(bootstrap.loops_snapshot_pruner(), SnapshotPruner)
-    from vibey.capabilities.runners.sidecar_lock import SidecarLock
+    assert isinstance(BootstrapSupport.loops_table_reader(), TomlTrustedTableReader)
+    assert isinstance(BootstrapSupport.loops_table_writer(), TomlTrustedTableWriter)
+    assert isinstance(BootstrapSupport.loops_snapshot_pruner(), SnapshotPruner)
+    from vibey.capabilities.runners.services.sidecar_lock import SidecarLock
 
-    assert isinstance(bootstrap.loops_config_lock(), SidecarLock)
+    assert isinstance(BootstrapSupport.loops_config_lock(), SidecarLock)
 
 
 # -- engine failover composition (ADR-0070) ---------------------------------------------------
@@ -731,7 +761,7 @@ def _compose_failover(
         (tmp_path / "vibey.toml").write_text(toml)
     if operator_toml is not None:
         (tmp_path / "operator.toml").write_text(operator_toml)
-    return bootstrap.ENGINE_FAILOVER_SEAMS.compose(
+    return BootstrapSupport.engine_failover_seams().compose(
         store=store,  # type: ignore[arg-type]
         ledger=FakeLedger(),  # type: ignore[arg-type]
         gates=FakeHumanGateRepository(),
@@ -747,15 +777,19 @@ def _compose_failover(
 
 
 def test_the_engine_failover_seams_satisfy_their_interface() -> None:
-    from vibey.bootstrap.engine.bootstrap_interface import EngineFailoverSeamsInterface
+    from vibey.bootstrap.engine.services.interfaces.engine_failover_seams_interface import (
+        EngineFailoverSeamsInterface,
+    )
 
-    assert isinstance(bootstrap.ENGINE_FAILOVER_SEAMS, EngineFailoverSeamsInterface)
+    assert isinstance(BootstrapSupport.engine_failover_seams(), EngineFailoverSeamsInterface)
 
 
 def test_a_switched_on_target_composes_the_whole_failover(tmp_path: Path) -> None:
-    from vibey.application.engine.engine_failover_coordinator import EngineFailoverCoordinator
-    from vibey.application.engine.engine_failover_guard import EngineFailoverGuard
-    from vibey.application.engine.engine_failover_prober import EngineFailoverProber
+    from vibey.application.engine.services.engine_failover_coordinator import (
+        EngineFailoverCoordinator,
+    )
+    from vibey.application.engine.services.engine_failover_guard import EngineFailoverGuard
+    from vibey.application.engine.services.engine_failover_prober import EngineFailoverProber
 
     wiring = _compose_failover(tmp_path)
 
@@ -825,7 +859,7 @@ def test_a_hostile_repository_failover_table_is_refused_and_runs_nothing(tmp_pat
 def test_the_probe_is_the_vetted_default_unless_the_operators_own_file_says_otherwise(
     tmp_path: Path,
 ) -> None:
-    from vibey.domain.engine.failover import FailoverSettings
+    from vibey.domain.engine.models.failover_settings import FailoverSettings
 
     default = _compose_failover(tmp_path)
     assert default.prober is not None
@@ -892,7 +926,7 @@ class _WaitOnlyNotifier:
 
 async def test_the_wakeup_opener_builds_its_notifier_through_the_injected_factory() -> None:
     factory = _RecordingFactory()
-    opener = bootstrap.JobWakeupOpener("postgresql://u@h/db", notifier_factory=factory)
+    opener = JobWakeupOpener("postgresql://u@h/db", notifier_factory=factory)
     opened = await opener.open()
     assert factory.dsns == ["postgresql://u@h/db"]
     assert factory.notifier.connected == 1
@@ -901,22 +935,24 @@ async def test_the_wakeup_opener_builds_its_notifier_through_the_injected_factor
 
 async def test_the_wakeup_opener_closes_what_it_opened() -> None:
     factory = _RecordingFactory()
-    opener = bootstrap.JobWakeupOpener("postgresql://u@h/db", notifier_factory=factory)
+    opener = JobWakeupOpener("postgresql://u@h/db", notifier_factory=factory)
     await opener.close(await opener.open())
     assert factory.notifier.closed == 1
 
 
 async def test_closing_a_wakeup_notifier_without_close_is_a_no_op() -> None:
-    opener = bootstrap.JobWakeupOpener("postgresql://u@h/db")
+    opener = JobWakeupOpener("postgresql://u@h/db")
     notifier = _WaitOnlyNotifier()
     assert not hasattr(notifier, "close")
     assert await opener.close(notifier) is None
 
 
 def test_the_wakeup_opener_is_its_declared_seam() -> None:
-    from vibey.bootstrap.engine.bootstrap_interface import JobWakeupOpenerInterface
+    from vibey.bootstrap.engine.services.interfaces.job_wakeup_opener_interface import (
+        JobWakeupOpenerInterface,
+    )
 
-    assert isinstance(bootstrap.JobWakeupOpener("postgresql://u@h/db"), JobWakeupOpenerInterface)
+    assert isinstance(JobWakeupOpener("postgresql://u@h/db"), JobWakeupOpenerInterface)
     assert isinstance(InMemoryJobWakeupOpener(_WaitOnlyNotifier()), JobWakeupOpenerInterface)
 
 
@@ -929,9 +965,9 @@ async def test_the_in_memory_wakeup_opener_counts_opens_and_closes() -> None:
 
 
 def test_the_default_notifier_is_the_postgres_one() -> None:
-    from vibey.infrastructure.engine.db.notifier import PostgresJobReadyNotifier
+    from vibey.infrastructure.engine.repositories.postgres_job_ready_notifier import (
+        PostgresJobReadyNotifier,
+    )
 
     dsn = "postgresql://u@h/db"
-    assert isinstance(
-        bootstrap.JobWakeupOpener(dsn)._default_notifier(dsn), PostgresJobReadyNotifier
-    )
+    assert isinstance(JobWakeupOpener(dsn)._default_notifier(dsn), PostgresJobReadyNotifier)

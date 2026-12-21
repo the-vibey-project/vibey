@@ -3,9 +3,9 @@ from datetime import UTC, datetime
 from unittest.mock import AsyncMock
 from uuid import uuid4
 
-from vibey.application.engine.dto import EngineEvent
-from vibey.domain.engine.engine import EngineId
-from vibey.infrastructure.engine.db.build_ledger import PostgresBuildLedger
+from vibey.application.engine.contracts.engine_event import EngineEvent
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.infrastructure.engine.repositories.postgres_build_ledger import PostgresBuildLedger
 
 
 async def test_record_appends_draft_for_recognized_event_kind() -> None:

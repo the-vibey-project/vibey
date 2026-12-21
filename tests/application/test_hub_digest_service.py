@@ -25,15 +25,21 @@ from tests.application.test_hub_service import (
     _gate,
     _project,
 )
-from vibey.application.engine.dto import HubPrincipal, JobRecord, QueueEntry
-from vibey.application.engine.hub.hub_service import HubService
-from vibey.domain.engine.errors import UnknownProject
-from vibey.domain.engine.hub_digest import DIGEST_EVENT_LIMIT, NOTABLE_EVENTS
-from vibey.domain.engine.hub_scope import HubForbidden, HubScope
-from vibey.domain.engine.job import JobState
-from vibey.domain.engine.ledger import EventKind, LedgerEvent, Provenance
-from vibey.domain.engine.ledger_query import LedgerSearchResult
-from vibey.domain.engine.phase import Phase, UnrecognizedPhase
+from vibey.application.engine.contracts.hub_principal import HubPrincipal
+from vibey.application.engine.contracts.job_record import JobRecord
+from vibey.application.engine.contracts.queue_entry import QueueEntry
+from vibey.application.engine.services.hub_service import HubService
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.hub_forbidden import HubForbidden
+from vibey.domain.engine.models.hub_scope import HubScope
+from vibey.domain.engine.models.job_state import JobState
+from vibey.domain.engine.models.ledger_event import LedgerEvent
+from vibey.domain.engine.models.ledger_search_result import LedgerSearchResult
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.models.unknown_project import UnknownProject
+from vibey.domain.engine.models.unrecognized_phase import UnrecognizedPhase
+from vibey.domain.engine.services.hub_digest import HubDigest
 
 VIEW_ONLY = HubPrincipal(name="viewer", scopes=frozenset({HubScope.VIEW}))
 
@@ -159,8 +165,8 @@ async def test_a_named_project_is_read_from_the_services_the_cli_uses() -> None:
     assert document["open_gates"] == 1
     assert f"`vibey answer {gate.gate_id}`" in str(document["text"])
     queries = [what for name, what in world.asked if name == "search"]
-    assert queries[0].kinds == frozenset(NOTABLE_EVENTS)
-    assert queries[0].limit == DIGEST_EVENT_LIMIT
+    assert queries[0].kinds == frozenset(HubDigest.NOTABLE_EVENTS)
+    assert queries[0].limit == HubDigest.DIGEST_EVENT_LIMIT
 
 
 async def test_no_project_id_reads_the_newest_project() -> None:

@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from typing import Protocol
 
-from vibey.cli.engine.interfaces.error_catalog_interface import ErrorCatalogInterface
+from vibey.cli.engine.services.interfaces.error_catalog_interface import ErrorCatalogInterface
 
 
 class ErrorPageInterface(Protocol):

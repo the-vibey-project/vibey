@@ -9,22 +9,24 @@ from uuid import uuid4
 import pytest
 
 from tests.application.fakes import make_job
-from vibey.application.engine.defect_triage import DEFECT_GATE, DefectGate, DefectTriage
-from vibey.application.engine.dto import HumanGateRequest, JobRecord
-from vibey.application.engine.interfaces import (
-    DefectGateInterface,
+from vibey.application.engine.contracts.human_gate_request import HumanGateRequest
+from vibey.application.engine.contracts.job_record import JobRecord
+from vibey.application.engine.services.defect_gate import DefectGate
+from vibey.application.engine.services.defect_triage import DefectTriage
+from vibey.application.engine.services.interfaces.defect_gate_interface import DefectGateInterface
+from vibey.application.engine.services.interfaces.defect_triage_interface import (
     DefectTriageInterface,
-    JobFailureHistory,
 )
-from vibey.domain.engine.defect import FAILURE_NORMALIZER, DefectVerdict, FailureSignature
-from vibey.domain.engine.job import (
-    ATTEMPTS_EXHAUSTED_GATE_KIND,
-    DEFECT_GATE_KIND,
-    ESCALATION_EXHAUSTED_GATE_KIND,
-    FailureClass,
+from vibey.application.engine.services.interfaces.job_failure_history_interface import (
+    JobFailureHistoryInterface,
 )
+from vibey.domain.engine.models.defect_verdict import DefectVerdict
+from vibey.domain.engine.models.failure_class import FailureClass
+from vibey.domain.engine.services.defect import Defect
+from vibey.domain.engine.services.failure_signature import FailureSignature
+from vibey.domain.engine.services.job import Job
 
-GRANT = HumanGateRequest(kind=ATTEMPTS_EXHAUSTED_GATE_KIND, prompt="grant more?")
+GRANT = HumanGateRequest(kind=Job.ATTEMPTS_EXHAUSTED_GATE_KIND, prompt="grant more?")
 
 
 class _Logger:
@@ -73,8 +75,8 @@ def _job() -> JobRecord:
 
 def test_the_triage_and_gate_satisfy_their_declared_seams() -> None:
     assert isinstance(DefectTriage(history=_History(), logger=_Logger()), DefectTriageInterface)
-    assert isinstance(DEFECT_GATE, DefectGateInterface)
-    assert isinstance(_History(), JobFailureHistory)
+    assert isinstance(DefectTriage.defect_gate(), DefectGateInterface)
+    assert isinstance(_History(), JobFailureHistoryInterface)
 
 
 async def test_each_failure_is_recorded_with_its_signature() -> None:
@@ -86,7 +88,7 @@ async def test_each_failure_is_recorded_with_its_signature() -> None:
     ((recorded_job, signature, detail),) = history.records
     assert recorded_job == job
     assert detail == "ImportError at 2026-09-28T12:00:00Z"
-    assert signature == FAILURE_NORMALIZER.signature("work", detail)
+    assert signature == Defect.failure_normalizer().signature("work", detail)
 
 
 async def test_a_failure_that_cannot_be_recorded_is_said_not_raised() -> None:
@@ -105,7 +107,9 @@ async def _failed(triage: DefectTriage, job: JobRecord, *details: str) -> None:
         await triage.record(job, FailureClass.WORK, detail)
 
 
-@pytest.mark.parametrize("kind", [ATTEMPTS_EXHAUSTED_GATE_KIND, ESCALATION_EXHAUSTED_GATE_KIND])
+@pytest.mark.parametrize(
+    "kind", [Job.ATTEMPTS_EXHAUSTED_GATE_KIND, Job.ESCALATION_EXHAUSTED_GATE_KIND]
+)
 async def test_identical_failures_raise_a_defect_gate_instead_of_a_grant(kind: str) -> None:
     logger = _Logger()
     triage = DefectTriage(history=_History(), logger=logger, threshold=3)
@@ -120,7 +124,7 @@ async def test_identical_failures_raise_a_defect_gate_instead_of_a_grant(kind: s
 
     gate = await triage.triage(job, HumanGateRequest(kind=kind, prompt="grant more?"))
 
-    assert gate.kind == DEFECT_GATE_KIND
+    assert gate.kind == Job.DEFECT_GATE_KIND
     assert gate.options == ("requeue", "abandon")
     assert "last 3 attempts" in gate.prompt
     assert "ImportError: no module named greeter" in gate.prompt

@@ -17,30 +17,20 @@ from pathlib import Path
 import pytest
 
 import vibey.infrastructure.gh
-from vibey.infrastructure.gh.config import GhConfig
-from vibey.infrastructure.gh.fallback_pin import (
-    RUNNING_PACKAGE,
-    FallbackPinResolver,
-    InstalledDistributions,
-)
-from vibey.infrastructure.gh.install import (
-    FALLBACK_DISTRIBUTION,
-    FALLBACK_INSTALL,
-    WORKFLOWS,
-    install,
-    installed,
-    render_workflow,
-    rerender_version_pinned,
-)
-from vibey.infrastructure.gh.interfaces.fallback_pin_resolver_interface import (
-    FallbackPin,
+from vibey.infrastructure.gh.models.fallback_pin import FallbackPin
+from vibey.infrastructure.gh.models.fallback_pin_support import FallbackPinSupport
+from vibey.infrastructure.gh.models.gh_config import GhConfig
+from vibey.infrastructure.gh.services.action import Action
+from vibey.infrastructure.gh.services.fallback_pin_resolver import FallbackPinResolver
+from vibey.infrastructure.gh.services.installed_distributions import InstalledDistributions
+from vibey.infrastructure.gh.services.interfaces.fallback_pin_resolver_interface import (
     FallbackPinResolverInterface,
 )
-from vibey.infrastructure.gh.interfaces.installed_distributions_interface import (
+from vibey.infrastructure.gh.services.interfaces.installed_distributions_interface import (
     InstalledDistributionsInterface,
 )
 
-PINNED = f'python -m pip install --quiet "{FALLBACK_DISTRIBUTION}==1.0.0"\n'
+PINNED = f'python -m pip install --quiet "{Action.FALLBACK_DISTRIBUTION}==1.0.0"\n'
 
 
 @dataclass
@@ -75,7 +65,7 @@ class Unasked:
 
 
 RELEASE = Distributions(
-    versions={FALLBACK_DISTRIBUTION: "1.0.0"}, ships_running={FALLBACK_DISTRIBUTION}
+    versions={Action.FALLBACK_DISTRIBUTION: "1.0.0"}, ships_running={Action.FALLBACK_DISTRIBUTION}
 )
 
 
@@ -89,7 +79,7 @@ def _adopter(root: Path, **overrides) -> GhConfig:
 
 def _render(cfg: GhConfig, distributions) -> tuple[FallbackPin, str]:
     pin = FallbackPinResolver(distributions).resolve(cfg)
-    return pin, render_workflow(WORKFLOWS / "provenance.yml", cfg, fallback_pin=pin)
+    return pin, Action.render_workflow(Action.WORKFLOWS / "provenance.yml", cfg, fallback_pin=pin)
 
 
 def test_the_seams_are_what_the_classes_implement():
@@ -99,7 +89,7 @@ def test_the_seams_are_what_the_classes_implement():
 
 
 def test_the_running_package_is_the_vibey_gh_actually_imported():
-    assert Path(vibey.infrastructure.gh.__file__) == RUNNING_PACKAGE
+    assert Path(vibey.infrastructure.gh.__file__) == FallbackPinSupport.RUNNING_PACKAGE
 
 
 # ------------------------------------------------------------------ the six outcomes
@@ -108,11 +98,11 @@ def test_the_running_package_is_the_vibey_gh_actually_imported():
 def test_the_repository_that_is_the_fallback_distribution_pins_its_own_release(tmp_path):
     """Self-hosting wins, exactly as before: the installed metadata is never asked."""
     tmp_path.joinpath("pyproject.toml").write_text(
-        f'[project]\nname = "{FALLBACK_DISTRIBUTION}"\nversion = "2.3.4"\n', encoding="utf-8"
+        f'[project]\nname = "{Action.FALLBACK_DISTRIBUTION}"\nversion = "2.3.4"\n', encoding="utf-8"
     )
     pin, text = _render(GhConfig(root=tmp_path, pin_version=True), Unasked())
     assert pin == FallbackPin("2.3.4", from_repository=True)
-    assert f'python -m pip install --quiet "{FALLBACK_DISTRIBUTION}==2.3.4"\n' in text
+    assert f'python -m pip install --quiet "{Action.FALLBACK_DISTRIBUTION}==2.3.4"\n' in text
 
 
 def test_an_adopter_pins_the_installed_release_it_runs_from(tmp_path):
@@ -120,7 +110,7 @@ def test_an_adopter_pins_the_installed_release_it_runs_from(tmp_path):
     pin, text = _render(_adopter(tmp_path), RELEASE)
     assert pin == FallbackPin("1.0.0")
     assert PINNED in text
-    assert FALLBACK_INSTALL not in text
+    assert Action.FALLBACK_INSTALL not in text
     assert "9.9.9" not in text  # the adopter's own version names no release of the tooling
     # The self-hosting branch is never pinned, for an adopter any more than for vibey.
     assert 'python -m pip install --quiet -e "$self"\n' in text
@@ -129,47 +119,50 @@ def test_an_adopter_pins_the_installed_release_it_runs_from(tmp_path):
 def test_an_editable_install_floats_and_says_why(tmp_path):
     """An editable checkout claims the last release while its templates may be ahead."""
     distributions = Distributions(
-        versions={FALLBACK_DISTRIBUTION: "1.0.0"},
-        from_source={FALLBACK_DISTRIBUTION},
-        ships_running={FALLBACK_DISTRIBUTION},
+        versions={Action.FALLBACK_DISTRIBUTION: "1.0.0"},
+        from_source={Action.FALLBACK_DISTRIBUTION},
+        ships_running={Action.FALLBACK_DISTRIBUTION},
     )
     pin, text = _render(_adopter(tmp_path), distributions)
     assert pin.version is None
-    assert FALLBACK_INSTALL in text
+    assert Action.FALLBACK_INSTALL in text
     assert pin.notice is not None
     assert "source tree" in pin.notice
-    assert f"`{FALLBACK_DISTRIBUTION}` 1.0.0" in pin.notice
+    assert f"`{Action.FALLBACK_DISTRIBUTION}` 1.0.0" in pin.notice
 
 
 def test_a_vibey_gh_from_another_distribution_floats_and_says_why(tmp_path):
-    distributions = Distributions(versions={FALLBACK_DISTRIBUTION: "1.0.0", "vibey-gh": "0.3.0"})
+    distributions = Distributions(
+        versions={Action.FALLBACK_DISTRIBUTION: "1.0.0", "vibey-gh": "0.3.0"}
+    )
     pin, text = _render(_adopter(tmp_path), distributions)
     assert pin.version is None
-    assert FALLBACK_INSTALL in text
+    assert Action.FALLBACK_INSTALL in text
     assert pin.notice is not None
-    assert f"not installed by `{FALLBACK_DISTRIBUTION}` 1.0.0" in pin.notice
+    assert f"not installed by `{Action.FALLBACK_DISTRIBUTION}` 1.0.0" in pin.notice
 
 
 def test_pin_version_off_floats_without_a_notice_or_a_question(tmp_path):
     pin, text = _render(_adopter(tmp_path, pin_version=False), Unasked())
     assert pin == FallbackPin(None)
-    assert FALLBACK_INSTALL in text
+    assert Action.FALLBACK_INSTALL in text
 
 
 def test_missing_metadata_floats_and_says_why(tmp_path):
     pin, text = _render(_adopter(tmp_path), Distributions())
     assert pin.version is None
-    assert FALLBACK_INSTALL in text
+    assert Action.FALLBACK_INSTALL in text
     assert pin.notice is not None
-    assert f"no `{FALLBACK_DISTRIBUTION}` distribution is installed" in pin.notice
+    assert f"no `{Action.FALLBACK_DISTRIBUTION}` distribution is installed" in pin.notice
 
 
 def test_every_notice_says_what_to_do_about_it(tmp_path):
     for distributions in (
         Distributions(),
-        Distributions(versions={FALLBACK_DISTRIBUTION: "1.0.0"}),
+        Distributions(versions={Action.FALLBACK_DISTRIBUTION: "1.0.0"}),
         Distributions(
-            versions={FALLBACK_DISTRIBUTION: "1.0.0"}, from_source={FALLBACK_DISTRIBUTION}
+            versions={Action.FALLBACK_DISTRIBUTION: "1.0.0"},
+            from_source={Action.FALLBACK_DISTRIBUTION},
         ),
     ):
         notice = FallbackPinResolver(distributions).resolve(_adopter(tmp_path)).notice
@@ -198,15 +191,15 @@ def test_a_renamed_fallback_pins_only_its_own_distribution(tmp_path):
 def test_install_and_the_drift_check_agree_on_an_adopters_pin(tmp_path):
     cfg = _adopter(tmp_path)
     pin = FallbackPinResolver(RELEASE).resolve(cfg)
-    install(cfg, hooks_path=False, fallback_pin=pin)
+    Action.install(cfg, hooks_path=False, fallback_pin=pin)
     deployed = tmp_path / ".github" / "workflows" / "provenance.yml"
     assert PINNED in deployed.read_text(encoding="utf-8")
-    assert installed(cfg, local=False, fallback_pin=pin)[0] is True
+    assert Action.installed(cfg, local=False, fallback_pin=pin)[0] is True
 
     # A later release moves the pin: the drift check names the deployed copy, and
     # `install` from that release is what rewrites it.
     later = FallbackPin("1.1.0")
-    ok, problems = installed(cfg, local=False, fallback_pin=later)
+    ok, problems = Action.installed(cfg, local=False, fallback_pin=later)
     assert ok is False
     assert ".github/workflows/provenance.yml is out of date" in problems
 
@@ -218,20 +211,22 @@ def test_a_bump_never_moves_a_pin_the_repository_does_not_own(tmp_path):
     asked for one; `vibey-gh install` is where an adopter's pin moves.
     """
     cfg = _adopter(tmp_path)
-    install(cfg, hooks_path=False, fallback_pin=FallbackPin("1.0.0"))
+    Action.install(cfg, hooks_path=False, fallback_pin=FallbackPin("1.0.0"))
     before = (tmp_path / ".github" / "workflows" / "provenance.yml").read_text(encoding="utf-8")
-    assert rerender_version_pinned(cfg, fallback_pin=FallbackPin("1.1.0")) == []
+    assert Action.rerender_version_pinned(cfg, fallback_pin=FallbackPin("1.1.0")) == []
     after = (tmp_path / ".github" / "workflows" / "provenance.yml").read_text(encoding="utf-8")
     assert after == before
 
 
 def test_a_bump_still_moves_the_pin_the_repository_owns(tmp_path):
     tmp_path.joinpath("pyproject.toml").write_text(
-        f'[project]\nname = "{FALLBACK_DISTRIBUTION}"\nversion = "1.0.0"\n', encoding="utf-8"
+        f'[project]\nname = "{Action.FALLBACK_DISTRIBUTION}"\nversion = "1.0.0"\n', encoding="utf-8"
     )
     cfg = GhConfig(root=tmp_path, pin_version=True)
-    install(cfg, hooks_path=False, fallback_pin=FallbackPin("1.0.0", from_repository=True))
-    moved = rerender_version_pinned(cfg, fallback_pin=FallbackPin("1.1.0", from_repository=True))
+    Action.install(cfg, hooks_path=False, fallback_pin=FallbackPin("1.0.0", from_repository=True))
+    moved = Action.rerender_version_pinned(
+        cfg, fallback_pin=FallbackPin("1.1.0", from_repository=True)
+    )
     assert ".github/workflows/provenance.yml" in moved
 
 
@@ -240,7 +235,8 @@ def test_a_bump_still_moves_the_pin_the_repository_owns(tmp_path):
 
 def _self_hosting(root: Path, version: str = "0.3.0") -> None:
     root.joinpath("pyproject.toml").write_text(
-        f'[project]\nname = "{FALLBACK_DISTRIBUTION}"\nversion = "{version}"\n', encoding="utf-8"
+        f'[project]\nname = "{Action.FALLBACK_DISTRIBUTION}"\nversion = "{version}"\n',
+        encoding="utf-8",
     )
 
 
@@ -251,23 +247,23 @@ def test_an_explicit_pin_outranks_the_repositorys_own_version(tmp_path):
     _self_hosting(tmp_path)
     pin, text = _render(GhConfig(root=tmp_path, pin_version=True, pin="4.6.0"), Unasked())
     assert pin == FallbackPin("4.6.0")
-    assert f'python -m pip install --quiet "{FALLBACK_DISTRIBUTION}==4.6.0"\n' in text
+    assert f'python -m pip install --quiet "{Action.FALLBACK_DISTRIBUTION}==4.6.0"\n' in text
     assert "0.3.0" not in text
 
 
 def test_an_explicit_pin_outranks_an_adopters_installed_release(tmp_path):
     pin, text = _render(_adopter(tmp_path, pin="1.2"), Unasked())
     assert pin == FallbackPin("1.2")
-    assert f'"{FALLBACK_DISTRIBUTION}==1.2"' in text
+    assert f'"{Action.FALLBACK_DISTRIBUTION}==1.2"' in text
 
 
 def test_an_explicit_pin_is_not_moved_by_a_version_bump(tmp_path):
     """Not `from_repository`: the release commit re-renders nothing while it is set."""
     _self_hosting(tmp_path)
     cfg = GhConfig(root=tmp_path, pin_version=True, pin="4.6.0")
-    install(cfg, hooks_path=False)
-    assert rerender_version_pinned(cfg) == []
-    assert installed(cfg, local=False)[0]
+    Action.install(cfg, hooks_path=False)
+    assert Action.rerender_version_pinned(cfg) == []
+    assert Action.installed(cfg, local=False)[0]
 
 
 # ------------------------------------------------ the metadata, read from a real site
@@ -283,10 +279,10 @@ def _site(
     site = tmp_path / "site"
     # Installers name the directory by the normalized name (PEP 427: `-` becomes `_`), and
     # importlib.metadata finds it only under that spelling.
-    info = site / f"{FALLBACK_DISTRIBUTION.replace('-', '_')}-1.0.0.dist-info"
+    info = site / f"{Action.FALLBACK_DISTRIBUTION.replace('-', '_')}-1.0.0.dist-info"
     info.mkdir(parents=True)
     info.joinpath("METADATA").write_text(
-        f"Metadata-Version: 2.1\nName: {FALLBACK_DISTRIBUTION}\nVersion: 1.0.0\n",
+        f"Metadata-Version: 2.1\nName: {Action.FALLBACK_DISTRIBUTION}\nVersion: 1.0.0\n",
         encoding="utf-8",
     )
     if record is not None:
@@ -301,9 +297,9 @@ def _site(
 def test_the_real_reader_finds_a_release_on_its_search_path(tmp_path):
     site = _site(tmp_path)
     reader = InstalledDistributions([str(site)])
-    assert reader.version(FALLBACK_DISTRIBUTION) == "1.0.0"
-    assert reader.installed_from_source(FALLBACK_DISTRIBUTION) is False
-    assert reader.installs(FALLBACK_DISTRIBUTION, site / "vibey_gh" / "__init__.py") is True
+    assert reader.version(Action.FALLBACK_DISTRIBUTION) == "1.0.0"
+    assert reader.installed_from_source(Action.FALLBACK_DISTRIBUTION) is False
+    assert reader.installs(Action.FALLBACK_DISTRIBUTION, site / "vibey_gh" / "__init__.py") is True
 
 
 def test_the_real_reader_and_the_resolver_pin_end_to_end(tmp_path):
@@ -316,9 +312,12 @@ def test_the_real_reader_and_the_resolver_pin_end_to_end(tmp_path):
 
 def test_the_real_reader_answers_for_a_distribution_that_is_not_there(tmp_path):
     reader = InstalledDistributions([str(tmp_path)])
-    assert reader.version(FALLBACK_DISTRIBUTION) is None
-    assert reader.installed_from_source(FALLBACK_DISTRIBUTION) is False
-    assert reader.installs(FALLBACK_DISTRIBUTION, tmp_path / "vibey_gh" / "__init__.py") is False
+    assert reader.version(Action.FALLBACK_DISTRIBUTION) is None
+    assert reader.installed_from_source(Action.FALLBACK_DISTRIBUTION) is False
+    assert (
+        reader.installs(Action.FALLBACK_DISTRIBUTION, tmp_path / "vibey_gh" / "__init__.py")
+        is False
+    )
 
 
 def test_the_default_reader_searches_the_running_interpreters_path():
@@ -342,14 +341,16 @@ def test_the_default_reader_searches_the_running_interpreters_path():
 )
 def test_the_real_reader_reads_where_a_distribution_came_from(tmp_path, direct_url, from_source):
     site = _site(tmp_path, direct_url=direct_url)
-    verdict = InstalledDistributions([str(site)]).installed_from_source(FALLBACK_DISTRIBUTION)
+    verdict = InstalledDistributions([str(site)]).installed_from_source(
+        Action.FALLBACK_DISTRIBUTION
+    )
     assert verdict is from_source
 
 
 def test_the_real_reader_only_claims_a_file_its_record_lists(tmp_path):
     site = _site(tmp_path, record="vibey/__init__.py,,\nvibey_gh/cli.py,,\n")
     reader = InstalledDistributions([str(site)])
-    assert reader.installs(FALLBACK_DISTRIBUTION, site / "vibey_gh" / "__init__.py") is False
+    assert reader.installs(Action.FALLBACK_DISTRIBUTION, site / "vibey_gh" / "__init__.py") is False
 
 
 def test_the_real_reader_does_not_claim_a_same_named_file_elsewhere(tmp_path):
@@ -357,10 +358,13 @@ def test_the_real_reader_does_not_claim_a_same_named_file_elsewhere(tmp_path):
     elsewhere = tmp_path / "checkout" / "vibey_gh" / "__init__.py"
     elsewhere.parent.mkdir(parents=True)
     elsewhere.write_text("", encoding="utf-8")
-    assert InstalledDistributions([str(site)]).installs(FALLBACK_DISTRIBUTION, elsewhere) is False
+    assert (
+        InstalledDistributions([str(site)]).installs(Action.FALLBACK_DISTRIBUTION, elsewhere)
+        is False
+    )
 
 
 def test_the_real_reader_claims_nothing_without_a_record(tmp_path):
     site = _site(tmp_path, record=None)
     reader = InstalledDistributions([str(site)])
-    assert reader.installs(FALLBACK_DISTRIBUTION, site / "vibey_gh" / "__init__.py") is False
+    assert reader.installs(Action.FALLBACK_DISTRIBUTION, site / "vibey_gh" / "__init__.py") is False

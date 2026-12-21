@@ -15,12 +15,13 @@ from typing import Any
 import pytest
 
 from tests.infrastructure.web.searxng_fakes import SEARXNG_CONFIG, FakeResponse, is_config
-from vibey.application.engine.hub.interfaces.web_tools_service_interface import (
+from vibey.application.engine.services.interfaces.web_search_port_interface import (
     WebSearchPortInterface,
 )
-from vibey.domain.engine.web_tools import WebToolFailed, WebToolUnavailable
-from vibey.infrastructure.engine.web.backup_notice import BackupNotice
-from vibey.infrastructure.engine.web.hub_search import HubWebSearch
+from vibey.domain.engine.models.web_tool_failed import WebToolFailed
+from vibey.domain.engine.models.web_tool_unavailable import WebToolUnavailable
+from vibey.infrastructure.engine.services.backup_notice import BackupNotice
+from vibey.infrastructure.engine.services.hub_web_search import HubWebSearch
 
 FAKE_KEY = "fake-brave-key-9b-31415"
 QUERY = "private codename 7781"

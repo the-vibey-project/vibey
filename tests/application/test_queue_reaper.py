@@ -11,32 +11,30 @@ from uuid import UUID, uuid4
 
 import pytest
 
-from vibey.application.engine.dto import QueueReapReport
-from vibey.application.engine.interfaces import (
-    BusInspectorPort,
+from vibey.application.engine.services.interfaces.bus_inspector_port_interface import (
+    BusInspectorPortInterface,
+)
+from vibey.application.engine.services.interfaces.delivery_exhausted_gate_interface import (
     DeliveryExhaustedGateInterface,
-    QueueReaperInterface,
-    QueueReapStore,
 )
-from vibey.application.engine.queue_reaper import (
-    DELIVERY_EXHAUSTED_GATE,
-    MAX_DEAD_LETTER_READ,
-    QueueReaper,
+from vibey.application.engine.services.interfaces.queue_reap_store_interface import (
+    QueueReapStoreInterface,
 )
-from vibey.domain.engine.config import QueueReapConfig
-from vibey.domain.engine.errors import LeaseReapIncomplete
-from vibey.domain.engine.interfaces.queue_reap_interface import BrokerPolicyInterface
-from vibey.domain.engine.job import DELIVERY_EXHAUSTED_GATE_KIND
-from vibey.domain.engine.queue_reap import (
-    DeadLetter,
-    DeadLetterPeek,
-    PolicyOutcome,
-    QueueDepth,
-    ReapAction,
-    ReapCondition,
-    ReapSource,
-    ReapVerdict,
-)
+from vibey.application.engine.services.interfaces.queue_reaper_interface import QueueReaperInterface
+from vibey.application.engine.services.queue_reap_report import QueueReapReport
+from vibey.application.engine.services.queue_reaper import QueueReaper
+from vibey.domain.engine.models.dead_letter_peek import DeadLetterPeek
+from vibey.domain.engine.models.lease_reap_incomplete import LeaseReapIncomplete
+from vibey.domain.engine.models.policy_outcome import PolicyOutcome
+from vibey.domain.engine.models.queue_depth import QueueDepth
+from vibey.domain.engine.models.reap_action import ReapAction
+from vibey.domain.engine.models.reap_condition import ReapCondition
+from vibey.domain.engine.models.reap_source import ReapSource
+from vibey.domain.engine.services.dead_letter import DeadLetter
+from vibey.domain.engine.services.interfaces.broker_policy_interface import BrokerPolicyInterface
+from vibey.domain.engine.services.job import Job
+from vibey.domain.engine.services.queue_reap_config import QueueReapConfig
+from vibey.domain.engine.services.reap_verdict import ReapVerdict
 
 PROJECT = UUID("6f1c2a4e-0000-4000-8000-000000000000")
 OTHER = UUID("6f1c2a4e-0000-4000-8000-000000000001")
@@ -255,9 +253,9 @@ def _stale(project: UUID = PROJECT, age: float = 1_000.0) -> tuple[UUID, QueueDe
 def test_the_fakes_and_the_reaper_satisfy_their_ports() -> None:
     reaper, store, _ = _reaper()
     assert isinstance(reaper, QueueReaperInterface)
-    assert isinstance(store, QueueReapStore)
-    assert isinstance(FakeBus(), BusInspectorPort)
-    assert isinstance(DELIVERY_EXHAUSTED_GATE, DeliveryExhaustedGateInterface)
+    assert isinstance(store, QueueReapStoreInterface)
+    assert isinstance(FakeBus(), BusInspectorPortInterface)
+    assert isinstance(QueueReaper.delivery_exhausted_gate(), DeliveryExhaustedGateInterface)
 
 
 def test_the_exhausted_gate_names_the_job_the_count_and_the_answer() -> None:
@@ -270,8 +268,8 @@ def test_the_exhausted_gate_names_the_job_the_count_and_the_answer() -> None:
         unit="attempts",
         action=ReapAction.PARK,
     )
-    request = DELIVERY_EXHAUSTED_GATE.request(kind="build.implement", verdict=verdict)
-    assert request.kind == DELIVERY_EXHAUSTED_GATE_KIND == "delivery_exhausted"
+    request = QueueReaper.delivery_exhausted_gate().request(kind="build.implement", verdict=verdict)
+    assert request.kind == Job.DELIVERY_EXHAUSTED_GATE_KIND == "delivery_exhausted"
     assert "'build.implement' (j) was handed out 7 time(s), its limit of 7" in request.prompt
     assert "Answer anything to deliver it once more" in request.prompt
 
@@ -575,7 +573,7 @@ async def test_the_read_is_capped_however_much_is_parked() -> None:
     )
     reaper, _, _ = _reaper(store, bus)
     await reaper.run(PROJECT)
-    assert f"peek:vibey.jobs.dlq:{MAX_DEAD_LETTER_READ}" in bus.calls
+    assert f"peek:vibey.jobs.dlq:{QueueReaper.MAX_DEAD_LETTER_READ}" in bus.calls
 
 
 async def test_a_dry_run_plans_the_parks_without_making_them() -> None:

@@ -15,16 +15,14 @@ from pathlib import Path
 
 import pytest
 
-from vibey.infrastructure.gh.impact_git import RepoView
-from vibey.infrastructure.gh.interfaces.command_runner_interface import (
-    CommandResult,
+from vibey.infrastructure.gh.models.command_result import CommandResult
+from vibey.infrastructure.gh.models.file_change import FileChange
+from vibey.infrastructure.gh.models.git_error import GitError
+from vibey.infrastructure.gh.services.interfaces.command_runner_interface import (
     CommandRunnerInterface,
 )
-from vibey.infrastructure.gh.interfaces.impact_interface import (
-    FileChange,
-    GitError,
-    RepoViewInterface,
-)
+from vibey.infrastructure.gh.services.interfaces.repo_view_interface import RepoViewInterface
+from vibey.infrastructure.gh.services.repo_view import RepoView
 
 
 def git(cwd: Path, *args: str) -> str:

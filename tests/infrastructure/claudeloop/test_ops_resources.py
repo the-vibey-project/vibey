@@ -7,15 +7,13 @@ from typing import Any
 
 import pytest
 
-from vibey.domain.claudeloop.control import (
-    SetPermissionModeCommand,
-    SlashCommand,
-)
-from vibey.infrastructure.claudeloop.agent.options import build_turn_options
-from vibey.infrastructure.claudeloop.chat_meta import ChatMetaStore
-from vibey.infrastructure.claudeloop.control import FileRunControl
-from vibey.infrastructure.claudeloop.resources.store import RunResourceStore
-from vibey.infrastructure.claudeloop.tool_approval import ToolApprovalGate
+from vibey.domain.claudeloop.models.set_permission_mode_command import SetPermissionModeCommand
+from vibey.domain.claudeloop.models.slash_command import SlashCommand
+from vibey.infrastructure.claudeloop.repositories.chat_meta_store import ChatMetaStore
+from vibey.infrastructure.claudeloop.repositories.run_resource_store import RunResourceStore
+from vibey.infrastructure.claudeloop.services.file_run_control import FileRunControl
+from vibey.infrastructure.claudeloop.services.options import Options
+from vibey.infrastructure.claudeloop.services.tool_approval_gate import ToolApprovalGate
 
 
 class _FakeContext:
@@ -25,12 +23,12 @@ class _FakeContext:
 
 
 def test_options_default_permission_bypass() -> None:
-    options = build_turn_options(cwd="/tmp")
+    options = Options.build_turn_options(cwd="/tmp")
     assert options.permission_mode == "bypassPermissions"
 
 
 def test_options_skills_plugins_add_dirs() -> None:
-    options = build_turn_options(
+    options = Options.build_turn_options(
         cwd="/tmp",
         permission_mode="plan",
         add_dirs=["/extra"],

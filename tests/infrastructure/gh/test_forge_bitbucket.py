@@ -8,9 +8,11 @@ from pathlib import Path
 
 import pytest
 
-from vibey.infrastructure.gh.bitbucket_transport import BitbucketTransport
-from vibey.infrastructure.gh.forge_bitbucket import BitbucketForge
-from vibey.infrastructure.gh.interfaces.forge_adapter_interface import ForgeAdapterInterface
+from vibey.infrastructure.gh.services.bitbucket_forge import BitbucketForge
+from vibey.infrastructure.gh.services.bitbucket_transport import BitbucketTransport
+from vibey.infrastructure.gh.services.interfaces.forge_adapter_interface import (
+    ForgeAdapterInterface,
+)
 
 
 class ScriptedTransport:

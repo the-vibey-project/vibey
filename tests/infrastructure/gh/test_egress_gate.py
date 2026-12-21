@@ -298,7 +298,7 @@ def test_the_gate_is_configured_from_the_environment() -> None:
 
 
 def test_the_shipped_default_reaches_githubs_storage_and_not_one_anyone_can_register() -> None:
-    from vibey.infrastructure.gh.config import RunnersConfig
+    from vibey.infrastructure.gh.services.runners_config import RunnersConfig
 
     policy = gate.HostPolicy(list(RunnersConfig().egress_allow))
     for n in range(20):

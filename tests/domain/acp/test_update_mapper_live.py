@@ -15,9 +15,10 @@ from acp.schema import (
 )
 from acp_wire import assert_wire_exact
 
-from vibey.domain.engine.acp.untrusted_text import UNTRUSTED_TEXT
-from vibey.domain.engine.acp.update_mapper import AcpUpdateMapper
-from vibey.domain.engine.hub_chat import CHAT_SLASH_COMMANDS, ChatSlashSpec
+from vibey.domain.engine.services.acp_update_mapper import AcpUpdateMapper
+from vibey.domain.engine.services.chat_slash_spec import ChatSlashSpec
+from vibey.domain.engine.services.hub_chat import HubChat
+from vibey.domain.engine.services.untrusted_text import UntrustedText
 
 MAPPER = AcpUpdateMapper()
 DEPLOY = ["Deploy design", "Deploy execute", "Deploy review"]
@@ -196,11 +197,11 @@ def test_ledger_text_cannot_forge_a_second_line_or_reorder_it(hostile: str) -> N
 
 
 def test_available_commands_cover_every_chat_slash_command() -> None:
-    update = MAPPER.available_commands(CHAT_SLASH_COMMANDS)
+    update = MAPPER.available_commands(HubChat.CHAT_SLASH_COMMANDS)
 
     names = {c["name"] for c in update["availableCommands"]}
     assert update["sessionUpdate"] == "available_commands_update"
-    assert names == {spec.slash for spec in CHAT_SLASH_COMMANDS}
+    assert names == {spec.slash for spec in HubChat.CHAT_SLASH_COMMANDS}
 
 
 def test_a_command_hint_is_its_usage_after_the_command_word() -> None:
@@ -227,7 +228,9 @@ def test_current_mode_is_a_current_mode_update() -> None:
 def test_every_live_update_validates_against_the_sdk() -> None:
     assert_wire_exact(AgentPlanUpdate, MAPPER.phase_plan(["design", "build"], "build"))
     assert_wire_exact(AgentPlanUpdate, MAPPER.phase_plan(["design", "done"], "done"))
-    assert_wire_exact(AvailableCommandsUpdate, MAPPER.available_commands(CHAT_SLASH_COMMANDS))
+    assert_wire_exact(
+        AvailableCommandsUpdate, MAPPER.available_commands(HubChat.CHAT_SLASH_COMMANDS)
+    )
     assert_wire_exact(CurrentModeUpdate, MAPPER.current_mode("drive"))
     event = {"phase": "build", "kind": "TurnCompleted", "payload": {"summary": "done"}}
     assert_wire_exact(AgentMessageChunk, MAPPER.ledger_summary(event, limit=400))
@@ -430,5 +433,5 @@ def test_defanging_a_long_hostile_name_is_linear() -> None:
 
     for raw in ("a." * 50_000 + "1", "a" * 200_000 + ".", ("a-" * 30_000 + ".") * 3 + "9"):
         started = time.perf_counter()
-        UNTRUSTED_TEXT.escape(raw)
+        UntrustedText.untrusted_text().escape(raw)
         assert time.perf_counter() - started < 2

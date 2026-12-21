@@ -2,15 +2,15 @@
 """The shared run id (ADR-0046 section 10)."""
 
 import ast
+import inspect
 import sys
 from dataclasses import FrozenInstanceError
 from pathlib import Path
 
 import pytest
 
-import vibey.domain.runners as domain_package
-from vibey.domain.runners import RunId
-from vibey.domain.runners.interfaces import RunIdInterface
+from vibey.domain.runners.services.interfaces.run_id_interface import RunIdInterface
+from vibey.domain.runners.services.run_id import RunId
 
 
 def test_parse_accepts_a_plain_id_and_strips_whitespace() -> None:
@@ -51,7 +51,7 @@ def test_run_id_satisfies_its_interface() -> None:
 
 
 def test_the_domain_imports_only_the_standard_library() -> None:
-    root = Path(domain_package.__file__).parent
+    root = Path(inspect.getfile(RunId)).parent
     foreign: list[str] = []
     for source in sorted(root.rglob("*.py")):
         for node in ast.walk(ast.parse(source.read_text(encoding="utf-8"))):

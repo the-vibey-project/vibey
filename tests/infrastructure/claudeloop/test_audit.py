@@ -7,7 +7,7 @@ import json
 from datetime import UTC, datetime
 from pathlib import Path
 
-from vibey.infrastructure.claudeloop.audit import JsonlAuditLog
+from vibey.infrastructure.claudeloop.services.jsonl_audit_log import JsonlAuditLog
 
 
 def test_audit_log_creates_parent_directory(tmp_path: Path) -> None:

@@ -17,10 +17,11 @@ from pathlib import Path
 
 import pytest
 
-from vibey.cli.engine.interfaces.web_tools_doctor_interface import WebToolsDoctorInterface
-from vibey.cli.engine.web_search_doctor import WebSearchDoctor
-from vibey.cli.engine.web_tools_doctor import WEB_TOOLS_DOCTOR, WebToolsDoctor
-from vibey.infrastructure.engine.hub.local_token import LocalTokenStore, ServingRecord
+from vibey.cli.engine.services.interfaces.web_tools_doctor_interface import WebToolsDoctorInterface
+from vibey.cli.engine.services.web_search_doctor import WebSearchDoctor
+from vibey.cli.engine.services.web_tools_doctor import WebToolsDoctor
+from vibey.infrastructure.engine.models.serving_record import ServingRecord
+from vibey.infrastructure.engine.repositories.local_token_store import LocalTokenStore
 
 DOCUMENT = json.dumps({"paths": {"/api/v1/web/search": {}, "/api/v1/web/fetch": {}}}).encode()
 LOOPBACK_DOCUMENT = WebToolsDoctor.loopback_document
@@ -71,7 +72,7 @@ class World:
 
 
 def test_the_line_meets_its_seam() -> None:
-    assert isinstance(WEB_TOOLS_DOCTOR, WebToolsDoctorInterface)
+    assert isinstance(WebToolsDoctor.web_tools_doctor(), WebToolsDoctorInterface)
 
 
 def test_a_running_hub_offering_the_routes_to_an_agent_holding_web_passes(tmp_path: Path) -> None:
@@ -325,9 +326,9 @@ def test_the_real_probe_never_goes_through_a_proxy(
 def test_the_line_and_the_mcp_tools_list_agree(tmp_path: Path, folder: str, offered: bool) -> None:
     """P-9b-11 (SP-ACP Task 11a): doctor's PASS and what `vibey mcp` offers in `tools/list` are
     read by one rule -- the person's `[hub]`, narrowed by the folder's -- so they never disagree."""
-    from vibey.domain.engine.host_tools import HOST_TOOL_CATALOG
-    from vibey.domain.engine.hub_scope import HubScope
-    from vibey.infrastructure.engine.mcp.hub_gateway import HubGateway
+    from vibey.domain.engine.models.hub_scope import HubScope
+    from vibey.domain.engine.services.host_tools import HostTools
+    from vibey.infrastructure.engine.services.hub_gateway import HubGateway
 
     world = World(tmp_path)
     world.folder(folder)
@@ -335,7 +336,9 @@ def test_the_line_and_the_mcp_tools_list_agree(tmp_path: Path, folder: str, offe
     gateway = HubGateway(
         config_path=lambda: world.user, project_config=lambda: tmp_path / "vibey.toml"
     )
-    listed = {tool.name for tool in HOST_TOOL_CATALOG.for_scopes(gateway.agent_scopes())}
+    listed = {
+        tool.name for tool in HostTools.host_tool_catalog().for_scopes(gateway.agent_scopes())
+    }
     line = world.doctor().line()
     assert line.startswith("PASS" if offered else "WARN")
     assert ("vibey_fetch" in listed) is offered

@@ -15,19 +15,13 @@ from typing import Any
 
 import pytest
 
-from vibey.jsonrpc.runners.codec import CODEC
-from vibey.jsonrpc.runners.errors import (
-    INTERNAL_ERROR,
-    INVALID_PARAMS,
-    INVALID_REQUEST,
-    METHOD_NOT_FOUND,
-    PARSE_ERROR,
-    PeerCancelled,
-    PeerClosed,
-    RpcError,
-)
-from vibey.jsonrpc.runners.interfaces.peer_interface import JsonRpcPeerInterface
-from vibey.jsonrpc.runners.peer import JsonRpcPeer
+from vibey.jsonrpc.runners.models.errors_support import ErrorsSupport
+from vibey.jsonrpc.runners.models.peer_cancelled import PeerCancelled
+from vibey.jsonrpc.runners.models.peer_closed import PeerClosed
+from vibey.jsonrpc.runners.models.rpc_error import RpcError
+from vibey.jsonrpc.runners.services.interfaces.json_rpc_peer_interface import JsonRpcPeerInterface
+from vibey.jsonrpc.runners.services.json_rpc_codec import JsonRpcCodec
+from vibey.jsonrpc.runners.services.json_rpc_peer import JsonRpcPeer
 
 
 async def _until(predicate: Callable[[], bool], spins: int = 500) -> None:
@@ -60,7 +54,7 @@ class _Rig:
             self._write,
             on_request=self._on_request,
             on_notification=self._on_notification,
-            codec=CODEC,
+            codec=JsonRpcCodec.codec(),
             id_prefix="test",
             max_message_bytes=max_message_bytes,
             eof_grace_seconds=grace,
@@ -235,7 +229,7 @@ async def test_malformed_error_and_result_shapes_are_tolerated() -> None:
     for task in (bad_error, odd_error):
         with pytest.raises(RpcError) as raised:
             await task
-        assert raised.value.code == INTERNAL_ERROR
+        assert raised.value.code == ErrorsSupport.INTERNAL_ERROR
         assert raised.value.message == "malformed error response"
     assert await odd_result == {}
     await rig.finish()
@@ -284,7 +278,10 @@ async def test_handler_exception_becomes_internal_error_and_the_peer_keeps_servi
     rig.feed(_line(id=1, method="boom") + _line(id=2, method="ok"))
     await _until(lambda: len(rig.chunks) == 2)
     by_id = {r["id"]: r for r in rig.replies}
-    assert by_id[1]["error"] == {"code": INTERNAL_ERROR, "message": "Internal error: ValueError"}
+    assert by_id[1]["error"] == {
+        "code": ErrorsSupport.INTERNAL_ERROR,
+        "message": "Internal error: ValueError",
+    }
     assert by_id[2]["result"] == {"fine": True}
     await rig.finish()
     err = capsys.readouterr().err
@@ -313,13 +310,13 @@ async def test_unknown_method_is_method_not_found() -> None:
     rig = _Rig()
 
     async def route(method: str, params: Mapping[str, Any]) -> Mapping[str, Any]:
-        raise RpcError(METHOD_NOT_FOUND, f"Method not found: {method}")
+        raise RpcError(ErrorsSupport.METHOD_NOT_FOUND, f"Method not found: {method}")
 
     rig.request_handler = route
     rig.start()
     rig.feed(_line(id=9, method="nope"))
     await _until(lambda: rig.chunks)
-    assert rig.replies[0]["error"]["code"] == METHOD_NOT_FOUND
+    assert rig.replies[0]["error"]["code"] == ErrorsSupport.METHOD_NOT_FOUND
     assert rig.replies[0]["id"] == 9
     await rig.finish()
 
@@ -348,7 +345,7 @@ async def test_non_object_params_are_invalid_params_for_a_request_and_dropped_fo
     rig.feed(_line(id=1, method="m", params=[1]) + _line(method="n", params="x"))
     await _until(lambda: rig.chunks)
     await rig.finish()
-    assert rig.replies[0]["error"]["code"] == INVALID_PARAMS
+    assert rig.replies[0]["error"]["code"] == ErrorsSupport.INVALID_PARAMS
     assert rig.requests == [] and rig.notifications == []
     assert "dropped notification" in capsys.readouterr().err
 
@@ -364,7 +361,13 @@ async def test_malformed_input_is_answered_and_the_peer_keeps_serving() -> None:
     )
     await _until(lambda: len(rig.chunks) == 5)
     codes = [r.get("error", {}).get("code") for r in rig.replies]
-    assert codes == [PARSE_ERROR, INVALID_REQUEST, INVALID_REQUEST, PARSE_ERROR, None]
+    assert codes == [
+        ErrorsSupport.PARSE_ERROR,
+        ErrorsSupport.INVALID_REQUEST,
+        ErrorsSupport.INVALID_REQUEST,
+        ErrorsSupport.PARSE_ERROR,
+        None,
+    ]
     assert rig.replies[2]["id"] == 5
     assert rig.replies[3]["error"]["message"] == "Parse error: invalid UTF-8"
     assert rig.replies[4]["result"]["echo"] == "ping"
@@ -482,7 +485,7 @@ async def test_oversized_line_is_refused_and_the_next_line_is_served() -> None:
     rig.feed(b"x" * 70_000 + b"\n" + _line(id=1, method="ping"))
     await _until(lambda: len(rig.chunks) == 2)
     first, second = rig.replies
-    assert first["id"] is None and first["error"]["code"] == INVALID_REQUEST
+    assert first["id"] is None and first["error"]["code"] == ErrorsSupport.INVALID_REQUEST
     assert "65536" in first["error"]["message"]
     assert second["id"] == 1 and second["result"]["echo"] == "ping"
     await rig.finish()
@@ -500,7 +503,7 @@ async def test_an_oversized_line_that_arrives_in_pieces_is_drained_and_refused_o
     rig.feed(b"tail\n" + _line(id=2, method="ping"))
     await _until(lambda: len(rig.chunks) == 2)
     first, second = rig.replies
-    assert first["id"] is None and first["error"]["code"] == INVALID_REQUEST
+    assert first["id"] is None and first["error"]["code"] == ErrorsSupport.INVALID_REQUEST
     assert second["id"] == 2
     await rig.finish()
     assert len(rig.chunks) == 2
@@ -511,7 +514,7 @@ async def test_a_line_over_the_peer_bound_is_refused_even_when_the_reader_allows
     rig.start()
     rig.feed(_line(id=1, method="m", params={"pad": "z" * 2_000}) + _line(id=2, method="ping"))
     await _until(lambda: len(rig.chunks) == 2)
-    assert rig.replies[0]["error"]["code"] == INVALID_REQUEST
+    assert rig.replies[0]["error"]["code"] == ErrorsSupport.INVALID_REQUEST
     assert rig.replies[1]["id"] == 2
     await rig.finish()
 
@@ -522,7 +525,7 @@ async def test_eof_without_a_final_newline_still_parses_the_last_line() -> None:
     rig.feed(b"{unterminated")
     await asyncio.sleep(0)
     await rig.finish()
-    assert [r["error"]["code"] for r in rig.replies] == [PARSE_ERROR]
+    assert [r["error"]["code"] for r in rig.replies] == [ErrorsSupport.PARSE_ERROR]
 
 
 async def test_eof_in_the_middle_of_an_oversized_line_reports_it_once() -> None:
@@ -531,7 +534,7 @@ async def test_eof_in_the_middle_of_an_oversized_line_reports_it_once() -> None:
     rig.feed(b"w" * 70_000)
     await asyncio.sleep(0)
     await rig.finish()
-    assert [r["error"]["code"] for r in rig.replies] == [INVALID_REQUEST]
+    assert [r["error"]["code"] for r in rig.replies] == [ErrorsSupport.INVALID_REQUEST]
 
 
 async def test_an_unterminated_oversized_tail_at_eof_is_refused() -> None:
@@ -540,7 +543,7 @@ async def test_an_unterminated_oversized_tail_at_eof_is_refused() -> None:
     rig.feed(b"v" * 500)
     await asyncio.sleep(0)
     await rig.finish()
-    assert [r["error"]["code"] for r in rig.replies] == [INVALID_REQUEST]
+    assert [r["error"]["code"] for r in rig.replies] == [ErrorsSupport.INVALID_REQUEST]
 
 
 async def test_request_timeout_raises_timeout_error_and_forgets_the_id(
@@ -630,7 +633,9 @@ async def test_pending_outbound_fails_at_eof_without_waiting_for_the_grace() -> 
     await _until(lambda: rig.chunks)
     await rig.finish()
     assert len(seen) == 1
-    assert [r.get("error", {}).get("code") for r in rig.replies[1:]] == [INTERNAL_ERROR]
+    assert [r.get("error", {}).get("code") for r in rig.replies[1:]] == [
+        ErrorsSupport.INTERNAL_ERROR
+    ]
 
 
 async def test_a_failed_reader_loop_write_stops_the_peer_without_the_grace() -> None:
@@ -675,7 +680,7 @@ async def test_an_unserialisable_result_is_answered_with_an_internal_error(
     await _until(lambda: len(rig.chunks) == 2)
     for reply in rig.replies:
         assert reply["error"] == {
-            "code": INTERNAL_ERROR,
+            "code": ErrorsSupport.INTERNAL_ERROR,
             "message": "Internal error: unserialisable result",
         }
     assert {r["id"] for r in rig.replies} == {3, 4}
@@ -710,7 +715,7 @@ async def test_a_message_of_exactly_the_bound_is_served_and_one_more_byte_is_ref
     rig.feed(exact.encode() + b"\n" + over.encode() + b"\n")
     await _until(lambda: len(rig.chunks) == 2)
     codes = sorted(str(r.get("error", {}).get("code")) for r in rig.replies)
-    assert codes == [str(INVALID_REQUEST), "None"]
+    assert codes == [str(ErrorsSupport.INVALID_REQUEST), "None"]
     assert [r["id"] for r in rig.replies if "result" in r] == [1]
     await rig.finish()
 
@@ -760,7 +765,7 @@ async def test_a_non_finite_request_id_still_gets_an_error_reply_with_a_null_id(
     replies = rig.replies
     assert all(r["id"] is None for r in replies)
     codes = sorted(r["error"]["code"] for r in replies)
-    assert codes == sorted([INTERNAL_ERROR, -32000, INTERNAL_ERROR])
+    assert codes == sorted([ErrorsSupport.INTERNAL_ERROR, -32000, ErrorsSupport.INTERNAL_ERROR])
     refused = next(r for r in replies if r["error"]["code"] == -32000)
     assert refused["error"]["data"] == {"k": 1}
     await rig.finish()
@@ -772,7 +777,7 @@ async def test_a_non_finite_id_on_the_invalid_params_path_is_answered_with_a_nul
     rig.feed(b'{"jsonrpc": "2.0", "id": NaN, "method": "m", "params": [1]}\n')
     await _until(lambda: rig.chunks)
     assert rig.replies[0]["id"] is None
-    assert rig.replies[0]["error"]["code"] == INVALID_PARAMS
+    assert rig.replies[0]["error"]["code"] == ErrorsSupport.INVALID_PARAMS
     await rig.finish()
 
 

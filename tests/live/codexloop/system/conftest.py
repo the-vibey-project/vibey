@@ -16,20 +16,20 @@ from tests.application.codexloop.fakes import (
     FakeProgressReporter,
     FakeSleeper,
 )
-from vibey.application.codexloop.runner import AutonomousRunner, RunnerContext
-from vibey.domain.codexloop.budget import Budget
-from vibey.domain.codexloop.completion import DEFAULT_DONE_MARKER
-from vibey.domain.codexloop.signals import TurnSignals
-from vibey.domain.codexloop.waiting import AdaptiveWaitPolicy, WaitConfig
-from vibey.infrastructure.codexloop.agent.scripted import (
-    ScriptedAgentGateway,
-    ScriptedCapacityProbe,
-    ScriptedTurn,
-)
-from vibey.infrastructure.codexloop.control import FileRunControl
-from vibey.infrastructure.codexloop.lock import AdvisoryFileLock
-from vibey.infrastructure.codexloop.rundir import RunDirectory, runs_root_for
-from vibey.infrastructure.codexloop.state import FileRunStateStore
+from vibey.application.codexloop.models.runner_context import RunnerContext
+from vibey.application.codexloop.services.autonomous_runner import AutonomousRunner
+from vibey.domain.codexloop.models.budget import Budget
+from vibey.domain.codexloop.models.turn_signals import TurnSignals
+from vibey.domain.codexloop.models.wait_config import WaitConfig
+from vibey.domain.codexloop.services.adaptive_wait_policy import AdaptiveWaitPolicy
+from vibey.domain.codexloop.services.codexloop_completion import CodexloopCompletion
+from vibey.infrastructure.codexloop.models.scripted_turn import ScriptedTurn
+from vibey.infrastructure.codexloop.repositories.file_run_state_store import FileRunStateStore
+from vibey.infrastructure.codexloop.services.advisory_file_lock import AdvisoryFileLock
+from vibey.infrastructure.codexloop.services.file_run_control import FileRunControl
+from vibey.infrastructure.codexloop.services.run_directory import RunDirectory
+from vibey.infrastructure.codexloop.services.scripted_agent_gateway import ScriptedAgentGateway
+from vibey.infrastructure.codexloop.services.scripted_capacity_probe import ScriptedCapacityProbe
 
 NOW = datetime(2026, 8, 13, 15, 0, tzinfo=UTC)
 ZERO_WAIT = AdaptiveWaitPolicy(
@@ -93,7 +93,7 @@ def available() -> TurnSignals:
 
 def done_turn(*, thread_id: str = "scripted") -> ScriptedTurn:
     return ScriptedTurn(
-        signals=TurnSignals(final_message=DEFAULT_DONE_MARKER),
+        signals=TurnSignals(final_message=CodexloopCompletion.DEFAULT_DONE_MARKER),
         thread_id=thread_id,
     )
 
@@ -108,7 +108,7 @@ def build_system_harness(
 ) -> SystemHarness:
     clock = clock or FakeClock(NOW)
     sleeper = FakeSleeper(clock)
-    run_dir = RunDirectory.create(runs_root_for(cwd))
+    run_dir = RunDirectory.create(RunDirectory.runs_root_for(cwd))
     control = FileRunControl(run_dir.inbox)
     gateway = ScriptedAgentGateway(turns)
     probe = ScriptedCapacityProbe(probes)
@@ -119,7 +119,7 @@ def build_system_harness(
         sleeper=sleeper,
         gateway=gateway,
         probe=probe,
-        store=FileRunStateStore(runs_root_for(cwd)),
+        store=FileRunStateStore(RunDirectory.runs_root_for(cwd)),
         control=control,
         lock=AdvisoryFileLock(cwd / ".codexloop" / "locks"),
         notifier=notifier,

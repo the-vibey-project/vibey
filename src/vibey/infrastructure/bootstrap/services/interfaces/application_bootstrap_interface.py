@@ -1,4 +1,5 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
+
 """
 Interface for application bootstrap orchestrator.
 
@@ -6,14 +7,18 @@ This interface defines the contract for the ApplicationBootstrap class that
 handles the complete startup flow including logging, configuration, and telemetry.
 """
 
-from abc import ABC, abstractmethod
-from typing import TYPE_CHECKING, Optional
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
-    from src.repositories.enhanced_config_repository import EnhancedConfigRepositoryInterface
+    from vibey.infrastructure.bootstrap.repositories.interfaces.enhanced_config_repository_interface import (
+        EnhancedConfigRepositoryInterface,
+    )
 
 
-class ApplicationBootstrapInterface(ABC):
+@runtime_checkable
+class ApplicationBootstrapInterface(Protocol):
     """
     Interface for application bootstrap orchestrator.
 
@@ -21,8 +26,7 @@ class ApplicationBootstrapInterface(ABC):
     with proper logging flow.
     """
 
-    @abstractmethod
-    def initialize(self) -> "EnhancedConfigRepositoryInterface":
+    def initialize(self) -> EnhancedConfigRepositoryInterface:
         """
         Execute the complete bootstrap sequence with proper logging flow.
 
@@ -38,8 +42,7 @@ class ApplicationBootstrapInterface(ABC):
         """
         pass
 
-    @abstractmethod
-    def get_config_repository(self) -> Optional["EnhancedConfigRepositoryInterface"]:
+    def get_config_repository(self) -> EnhancedConfigRepositoryInterface | None:
         """
         Get the configured repository after bootstrap.
 
@@ -48,7 +51,6 @@ class ApplicationBootstrapInterface(ABC):
         """
         pass
 
-    @abstractmethod
     def is_bootstrap_completed(self) -> bool:
         """
         Check if bootstrap process has completed successfully.

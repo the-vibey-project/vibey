@@ -8,28 +8,21 @@ import math
 
 import pytest
 
-from vibey.infrastructure.gh.config import EstimateConfig, GhConfig, load_config
-from vibey.infrastructure.gh.feasibility import (
-    DEFAULT_STAGES,
-    MATERIALS,
-    MEASURED_BY,
-    NO,
-    PROPERTIES,
-    STAGE_NAMES,
-    UNKNOWN,
-    YES,
-    Coordinate,
-    FeasibilityEvaluator,
-    Gap,
-    Pipeline,
-    Requirement,
-    Stage,
-    StateVector,
-)
-from vibey.infrastructure.gh.interfaces.feasibility_evaluator_interface import (
+from vibey.infrastructure.gh.models.coordinate import Coordinate
+from vibey.infrastructure.gh.models.estimate_config import EstimateConfig
+from vibey.infrastructure.gh.models.gh_config import GhConfig
+from vibey.infrastructure.gh.services.feasibility import Feasibility
+from vibey.infrastructure.gh.services.feasibility_evaluator import FeasibilityEvaluator
+from vibey.infrastructure.gh.services.gap import Gap
+from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
+from vibey.infrastructure.gh.services.interfaces.feasibility_evaluator_interface import (
     FeasibilityEvaluatorInterface,
 )
-from vibey.infrastructure.gh.interfaces.pipeline_interface import PipelineInterface
+from vibey.infrastructure.gh.services.interfaces.pipeline_interface import PipelineInterface
+from vibey.infrastructure.gh.services.pipeline import Pipeline
+from vibey.infrastructure.gh.services.requirement import Requirement
+from vibey.infrastructure.gh.services.stage import Stage
+from vibey.infrastructure.gh.services.state_vector import StateVector
 
 
 def _measured(material: str, prop: str, value: float) -> Coordinate:
@@ -47,9 +40,18 @@ def _state(**values: float) -> StateVector:
 
 
 def test_the_state_has_eighteen_coordinates_in_the_papers_order():
-    assert MATERIALS == ("network", "hardware", "software", "agent", "information", "agency")
-    assert PROPERTIES == ("availability", "stability", "reliability")
-    assert set(MEASURED_BY) == {(m, p) for m in MATERIALS for p in PROPERTIES}
+    assert Feasibility.MATERIALS == (
+        "network",
+        "hardware",
+        "software",
+        "agent",
+        "information",
+        "agency",
+    )
+    assert Feasibility.PROPERTIES == ("availability", "stability", "reliability")
+    assert set(Feasibility.MEASURED_BY) == {
+        (m, p) for m in Feasibility.MATERIALS for p in Feasibility.PROPERTIES
+    }
     state = StateVector.unknown(measured_at=5.0)
     assert [c.name for c in state.coordinates][:4] == [
         "network.availability",
@@ -124,7 +126,7 @@ def test_a_requirement_names_a_real_coordinate_with_a_minimum_on_the_scale():
 
 
 def test_the_default_pipeline_is_the_nine_stages_install_through_main_validation():
-    assert STAGE_NAMES == (
+    assert Feasibility.stage_names() == (
         "install",
         "interview",
         "feature-branch",
@@ -137,11 +139,11 @@ def test_the_default_pipeline_is_the_nine_stages_install_through_main_validation
     )
     # Only availability is gated by default: without φ a stability or reliability
     # shortfall dilates time rather than making the work impossible.
-    for stage in DEFAULT_STAGES:
+    for stage in Feasibility.default_stages():
         assert stage.summary and stage.requirements
         assert {r.prop for r in stage.requirements} == {"availability"}
     # Merging to main is an agency question before it is anything else.
-    main = next(s for s in DEFAULT_STAGES if s.name == "main")
+    main = next(s for s in Feasibility.default_stages() if s.name == "main")
     assert "agency" in {r.material for r in main.requirements}
 
 
@@ -156,8 +158,8 @@ def test_a_stage_needing_materials_needs_their_availability_in_full():
 def test_the_pipeline_cuts_the_path_a_run_must_pass():
     pipeline = Pipeline()
     assert isinstance(pipeline, PipelineInterface)
-    assert pipeline.names == STAGE_NAMES
-    assert [s.name for s in pipeline.path("develop")] == list(STAGE_NAMES[:4])
+    assert pipeline.names == Feasibility.stage_names()
+    assert [s.name for s in pipeline.path("develop")] == list(Feasibility.stage_names()[:4])
     assert [s.name for s in pipeline.path("main", "develop-validation")] == [
         "develop-validation",
         "main",
@@ -192,7 +194,7 @@ def test_a_pipeline_needs_named_unique_stages(stages, message):
 
 
 def test_the_configured_pipeline_is_the_default_when_nothing_is_configured():
-    assert Pipeline.from_config(EstimateConfig()).names == STAGE_NAMES
+    assert Pipeline.from_config(EstimateConfig()).names == Feasibility.stage_names()
 
 
 def test_a_configured_stage_vector_replaces_the_default_outright():
@@ -249,7 +251,7 @@ def test_the_estimate_section_loads_from_the_configuration_file(tmp_path):
         '"agency.availability" = 1\n'
         '"network.availability" = 0.5\n'
     )
-    estimate = load_config(tmp_path).estimate
+    estimate = InfrastructureGhConfig.load_config(tmp_path).estimate
     assert estimate == EstimateConfig(
         offline=False,
         model="qwen3:14b",
@@ -285,7 +287,7 @@ def test_the_estimate_section_refuses_a_malformed_table(kwargs, message):
 def test_requirements_must_be_a_table_of_stage_tables(tmp_path, requirements):
     (tmp_path / ".vibey-gh.toml").write_text(f"[estimate]\nrequirements = {requirements}\n")
     with pytest.raises(ValueError, match="table of stage tables"):
-        load_config(tmp_path)
+        InfrastructureGhConfig.load_config(tmp_path)
 
 
 # -- the verdict -------------------------------------------------------------------------
@@ -300,17 +302,17 @@ def test_yes_only_when_every_required_coordinate_is_measured_and_meets_its_minim
     verdict = FeasibilityEvaluator().evaluate(
         _state(hardware_availability=1.0, software_availability=1.0), stages
     )
-    assert verdict.verdict == YES and verdict.blocked_at is None
+    assert verdict.verdict == Feasibility.YES and verdict.blocked_at is None
     assert not verdict.shortfalls and not verdict.unknowns
-    assert verdict.confidence == 1.0 and verdict.stages[0].verdict == YES
+    assert verdict.confidence == 1.0 and verdict.stages[0].verdict == Feasibility.YES
 
 
 def test_an_unmeasured_coordinate_withholds_yes_but_never_invents_no():
     stages = (Stage.needing("build", "", "hardware", "agency"),)
     verdict = FeasibilityEvaluator().evaluate(_state(hardware_availability=1.0), stages)
-    assert verdict.verdict == UNKNOWN and verdict.blocked_at is None
+    assert verdict.verdict == Feasibility.UNKNOWN and verdict.blocked_at is None
     assert [g.name for g in verdict.unknowns] == ["agency.availability"]
-    assert verdict.unknowns[0].verdict == UNKNOWN
+    assert verdict.unknowns[0].verdict == Feasibility.UNKNOWN
     assert (verdict.required, verdict.required_measured, verdict.confidence) == (2, 1, 0.5)
 
 
@@ -322,8 +324,8 @@ def test_one_measured_shortfall_anywhere_on_the_path_makes_it_no():
         Stage.needing("late", "", "hardware"),
     )
     verdict = FeasibilityEvaluator().evaluate(_state(hardware_availability=0.4), stages)
-    assert verdict.verdict == NO and verdict.blocked_at == "late"
-    assert [v.verdict for v in verdict.stages] == [UNKNOWN, NO]
+    assert verdict.verdict == Feasibility.NO and verdict.blocked_at == "late"
+    assert [v.verdict for v in verdict.stages] == [Feasibility.UNKNOWN, Feasibility.NO]
     (gap,) = verdict.shortfalls
     assert gap == Gap("late", "hardware", "availability", 1.0, 0.4, "test: hardware.availability")
     assert gap.describe() == (
@@ -387,4 +389,6 @@ def test_confidence_counts_coordinates_not_requirement_instances():
 
 def test_a_path_that_requires_nothing_is_feasible_and_fully_confident():
     verdict = FeasibilityEvaluator().evaluate(StateVector.unknown(), (Stage("noop"),))
-    assert verdict.verdict == YES and verdict.confidence == 1.0 and verdict.required == 0
+    assert (
+        verdict.verdict == Feasibility.YES and verdict.confidence == 1.0 and verdict.required == 0
+    )

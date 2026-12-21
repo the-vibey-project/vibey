@@ -7,12 +7,14 @@ from uuid import uuid4
 
 import pytest
 
-from vibey.bootstrap.engine.bootstrap import build_app
-from vibey.domain.engine.config import MessagingConfig, ProjectConfig, VibeyConfig
-from vibey.infrastructure.engine.db.ledger_guard import LedgerGuardStatus
-from vibey.infrastructure.engine.email.in_memory import InMemoryEmail
-from vibey.infrastructure.engine.messaging.in_memory import InMemoryMessaging
-from vibey.infrastructure.engine.sms.in_memory import InMemorySms
+from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
+from vibey.domain.engine.models.messaging_config import MessagingConfig
+from vibey.domain.engine.models.project_config import ProjectConfig
+from vibey.domain.engine.models.vibey_config import VibeyConfig
+from vibey.infrastructure.engine.repositories.ledger_guard_status import LedgerGuardStatus
+from vibey.infrastructure.engine.services.in_memory_email import InMemoryEmail
+from vibey.infrastructure.engine.services.in_memory_messaging import InMemoryMessaging
+from vibey.infrastructure.engine.services.in_memory_sms import InMemorySms
 
 
 def _mock_pool() -> MagicMock:
@@ -43,12 +45,20 @@ async def test_build_app_hands_the_sovereign_ports_to_notifications() -> None:
     )
     with (
         patch("asyncpg.create_pool", new=AsyncMock(return_value=_mock_pool())),
-        patch("vibey.bootstrap.engine.bootstrap.PostgresMigrator") as migrator_cls,
-        patch("vibey.bootstrap.engine.bootstrap.SchemaPreparer", new=_InForcePreparer),
-        patch("vibey.bootstrap.engine.bootstrap.database_url", return_value="postgresql://x"),
+        patch(
+            "vibey.infrastructure.engine.repositories.postgres_migrator.PostgresMigrator"
+        ) as migrator_cls,
+        patch(
+            "vibey.infrastructure.engine.repositories.schema_preparer.SchemaPreparer",
+            new=_InForcePreparer,
+        ),
+        patch(
+            "vibey.bootstrap.engine.services.bootstrap_support.BootstrapSupport.database_url",
+            return_value="postgresql://x",
+        ),
     ):
         migrator_cls.from_environ.return_value = MagicMock(apply=AsyncMock())
-        async with build_app(config=cfg) as resources:
+        async with BootstrapSupport.build_app(config=cfg) as resources:
             assert isinstance(resources.messaging, InMemoryMessaging)
             assert isinstance(resources.email, InMemoryEmail)
             assert isinstance(resources.sms, InMemorySms)
@@ -90,12 +100,20 @@ async def test_build_app_without_a_room_sends_no_matrix_message() -> None:
     )
     with (
         patch("asyncpg.create_pool", new=AsyncMock(return_value=_mock_pool())),
-        patch("vibey.bootstrap.engine.bootstrap.PostgresMigrator") as migrator_cls,
-        patch("vibey.bootstrap.engine.bootstrap.SchemaPreparer", new=_InForcePreparer),
-        patch("vibey.bootstrap.engine.bootstrap.database_url", return_value="postgresql://x"),
+        patch(
+            "vibey.infrastructure.engine.repositories.postgres_migrator.PostgresMigrator"
+        ) as migrator_cls,
+        patch(
+            "vibey.infrastructure.engine.repositories.schema_preparer.SchemaPreparer",
+            new=_InForcePreparer,
+        ),
+        patch(
+            "vibey.bootstrap.engine.services.bootstrap_support.BootstrapSupport.database_url",
+            return_value="postgresql://x",
+        ),
     ):
         migrator_cls.from_environ.return_value = MagicMock(apply=AsyncMock())
-        async with build_app(config=cfg) as resources:
+        async with BootstrapSupport.build_app(config=cfg) as resources:
             project_config = {
                 "notifications": {
                     "enabled": True,
@@ -121,12 +139,20 @@ async def test_the_room_is_declared_by_the_environment(
     monkeypatch.setenv("VIBEY_MESSAGING_ROOM_ID", "!env:matrix.test")
     with (
         patch("asyncpg.create_pool", new=AsyncMock(return_value=_mock_pool())),
-        patch("vibey.bootstrap.engine.bootstrap.PostgresMigrator") as migrator_cls,
-        patch("vibey.bootstrap.engine.bootstrap.SchemaPreparer", new=_InForcePreparer),
-        patch("vibey.bootstrap.engine.bootstrap.database_url", return_value="postgresql://x"),
+        patch(
+            "vibey.infrastructure.engine.repositories.postgres_migrator.PostgresMigrator"
+        ) as migrator_cls,
+        patch(
+            "vibey.infrastructure.engine.repositories.schema_preparer.SchemaPreparer",
+            new=_InForcePreparer,
+        ),
+        patch(
+            "vibey.bootstrap.engine.services.bootstrap_support.BootstrapSupport.database_url",
+            return_value="postgresql://x",
+        ),
     ):
         migrator_cls.from_environ.return_value = MagicMock(apply=AsyncMock())
-        async with build_app() as resources:
+        async with BootstrapSupport.build_app() as resources:
             project_config = {
                 "notifications": {
                     "enabled": True,

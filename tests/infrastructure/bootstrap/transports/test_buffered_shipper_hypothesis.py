@@ -10,8 +10,9 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from vibey.infrastructure.bootstrap.counters import _reset_counters, counter_snapshot
-from vibey.infrastructure.bootstrap.transports._base import ShipResult, _BufferedShipper
+from vibey.infrastructure.bootstrap.models.ship_result import ShipResult
+from vibey.infrastructure.bootstrap.services._buffered_shipper import _BufferedShipper
+from vibey.infrastructure.bootstrap.services.counters import Counters
 
 pytestmark = pytest.mark.usefixtures("allow_counter_reset")
 
@@ -23,9 +24,9 @@ def allow_counter_reset(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.fixture(autouse=True)
 def isolated_counters() -> None:
-    _reset_counters()
+    Counters._reset_counters()
     yield
-    _reset_counters()
+    Counters._reset_counters()
 
 
 class _RecordingShipper(_BufferedShipper):
@@ -111,13 +112,13 @@ def test_take_batch_respects_byte_budget(max_batch_bytes: int, lines: list[str])
     extra_emits=st.integers(min_value=0, max_value=30),
 )
 def test_overflow_increments_dropped_counter(max_buffer: int, extra_emits: int) -> None:
-    _reset_counters()
+    Counters._reset_counters()
     total = max_buffer + extra_emits
     h = _RecordingShipper(max_buffer=max_buffer, batch_size=10_000)
     try:
         for i in range(total):
             h.emit(_record(str(i)))
-        dropped = counter_snapshot().get("hypo.transport.dropped", 0)
+        dropped = Counters.counter_snapshot().get("hypo.transport.dropped", 0)
         assert dropped == extra_emits
         assert len(h._buffer) == max_buffer
     finally:

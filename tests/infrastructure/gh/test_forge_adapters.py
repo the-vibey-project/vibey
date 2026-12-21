@@ -9,16 +9,21 @@ from pathlib import Path
 
 import pytest
 
-from vibey.infrastructure.gh.forge import CheckResult, ForgeReview
-from vibey.infrastructure.gh.forge_adapter_reader import ForgeAdapterReader, moment, stamp
-from vibey.infrastructure.gh.forge_forgejo import ForgejoForge
-from vibey.infrastructure.gh.forge_github import GitHubForge
-from vibey.infrastructure.gh.forge_gitlab import GitLabForge
-from vibey.infrastructure.gh.forgejo_transport import ForgejoTransport
-from vibey.infrastructure.gh.gitlab_transport import GitLabTransport
-from vibey.infrastructure.gh.interfaces.forge_adapter_interface import ForgeAdapterInterface
-from vibey.infrastructure.gh.interfaces.forge_snapshot_interface import ForgeReaderInterface
-from vibey.infrastructure.gh.interfaces.forge_transport_interface import ForgeTransportInterface
+from vibey.infrastructure.gh.models.check_result import CheckResult
+from vibey.infrastructure.gh.models.forge_review import ForgeReview
+from vibey.infrastructure.gh.services.forge_adapter_reader import ForgeAdapterReader
+from vibey.infrastructure.gh.services.forgejo_forge import ForgejoForge
+from vibey.infrastructure.gh.services.forgejo_transport import ForgejoTransport
+from vibey.infrastructure.gh.services.git_hub_forge import GitHubForge
+from vibey.infrastructure.gh.services.git_lab_forge import GitLabForge
+from vibey.infrastructure.gh.services.git_lab_transport import GitLabTransport
+from vibey.infrastructure.gh.services.interfaces.forge_adapter_interface import (
+    ForgeAdapterInterface,
+)
+from vibey.infrastructure.gh.services.interfaces.forge_reader_interface import ForgeReaderInterface
+from vibey.infrastructure.gh.services.interfaces.forge_transport_interface import (
+    ForgeTransportInterface,
+)
 
 
 class ScriptedTransport:
@@ -379,7 +384,7 @@ def test_forge_adapter_reader_pages_reviews_and_rejects_lossy_shapes():
 
 @pytest.mark.parametrize("value", ["2026-01-01T00:00:00", "2026-01-01T00:00:00+00:00"])
 def test_reader_moments_are_utc_and_stable(value):
-    assert stamp(moment(value)) == "2026-01-01T00:00:00Z"
+    assert ForgeAdapterReader.stamp(ForgeAdapterReader.moment(value)) == "2026-01-01T00:00:00Z"
 
 
 class _HttpResponse:

@@ -367,12 +367,12 @@ class ReleaseContext:
         # Imported here, not at the top: every other command runs on a bare interpreter in
         # the workflow (collect, pypi-fetch, flatpak-manifest), and only this one needs the
         # tree's own vibey-gh installed -- the plan job installs it, as openvsx.yml does.
-        from vibey.infrastructure.gh.config import load_config
-        from vibey.infrastructure.gh.versioning import read_version
+        from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
+        from vibey.infrastructure.gh.services.versioning import Versioning
 
-        cfg = load_config(settings.root, settings.gh_config)
+        cfg = InfrastructureGhConfig.load_config(settings.root, settings.gh_config)
         return cls(
-            tag=f"{cfg.github_release.tag_prefix}{read_version(cfg)}",
+            tag=f"{cfg.github_release.tag_prefix}{Versioning.read_version(cfg)}",
             release_branch=cfg.release_branch,
             release_workflow=cfg.workflow_names.release,
         )

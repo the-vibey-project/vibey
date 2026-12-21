@@ -35,17 +35,13 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "src"))
 
-from vibey.application.engine.ledger_publication import (  # noqa: E402
-    LedgerExporter,
-    LedgerSiteBuilder,
+from vibey.application.engine.services.ledger_exporter import LedgerExporter  # noqa: E402
+from vibey.application.engine.services.ledger_site_builder import LedgerSiteBuilder  # noqa: E402
+from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport  # noqa: E402
+from vibey.cli.engine.services.ledger_publication_support import (  # noqa: E402
+    LedgerPublicationSupport,
 )
-from vibey.bootstrap.engine.bootstrap import build_app  # noqa: E402
-from vibey.cli.engine.ledger_publication import (  # noqa: E402
-    PUBLIC_POLICY,
-    SHARD_STORE,
-    SITE_WRITER,
-)
-from vibey.domain.engine.ledger_chain import LEDGER_CHAIN  # noqa: E402
+from vibey.domain.engine.services.ledger_chain import LedgerChain  # noqa: E402
 
 DEFAULT_OUT = REPO / "docs" / "explorer" / "data"
 CONFIG = REPO / "scripts" / "explorer_publish.toml"
@@ -85,7 +81,9 @@ class ExplorerPublisher:
     def __init__(
         self, *, builder: LedgerSiteBuilder | None = None, exclude: Sequence[str] | None = None
     ) -> None:
-        self._builder = builder or LedgerSiteBuilder(store=SHARD_STORE, writer=SITE_WRITER)
+        self._builder = builder or LedgerSiteBuilder(
+            store=LedgerPublicationSupport.SHARD_STORE, writer=LedgerPublicationSupport.SITE_WRITER
+        )
         declared = tomllib.loads(CONFIG.read_text(encoding="utf-8"))["explorer_publish"]
         self._exclude = [
             re.compile(rx) for rx in (declared["exclude_names"] if exclude is None else exclude)
@@ -95,9 +93,12 @@ class ExplorerPublisher:
         out.mkdir(parents=True, exist_ok=True)
         published: list[PublishedProject] = []
         slugs = Slugs()
-        async with build_app() as resources:
+        async with BootstrapSupport.build_app() as resources:
             exporter = LedgerExporter(
-                ledger=resources.ledger, store=SHARD_STORE, policy=PUBLIC_POLICY, chain=LEDGER_CHAIN
+                ledger=resources.ledger,
+                store=LedgerPublicationSupport.SHARD_STORE,
+                policy=LedgerPublicationSupport.PUBLIC_POLICY,
+                chain=LedgerChain.ledger_chain(),
             )
             for project in sorted(await resources.projects.list_all(), key=lambda p: p.name):
                 if any(rx.search(project.name) for rx in self._exclude):

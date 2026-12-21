@@ -10,12 +10,16 @@ import shutil
 
 import pytest
 
-from vibey.infrastructure.engine.engines.descriptors import ALL_DESCRIPTORS
-from vibey.infrastructure.engine.engines.loop_process_adapter import LoopProcessAdapter
+from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
+    ClaudeloopLocalDescriptors,
+)
+from vibey.infrastructure.engine.services.loop_process_adapter import LoopProcessAdapter
 
 
 @pytest.mark.paid
-@pytest.mark.parametrize("descriptor", ALL_DESCRIPTORS, ids=lambda d: d.engine_id.value)
+@pytest.mark.parametrize(
+    "descriptor", ClaudeloopLocalDescriptors.all_descriptors(), ids=lambda d: d.engine_id.value
+)
 async def test_preflight_detects_installed_engine(
     descriptor,  # type: ignore[no-untyped-def]
 ) -> None:
@@ -31,7 +35,9 @@ async def test_preflight_detects_installed_engine(
 
 
 @pytest.mark.paid
-@pytest.mark.parametrize("descriptor", ALL_DESCRIPTORS, ids=lambda d: d.engine_id.value)
+@pytest.mark.parametrize(
+    "descriptor", ClaudeloopLocalDescriptors.all_descriptors(), ids=lambda d: d.engine_id.value
+)
 async def test_preflight_auth_env_present_reports_version(
     descriptor,  # type: ignore[no-untyped-def]
 ) -> None:

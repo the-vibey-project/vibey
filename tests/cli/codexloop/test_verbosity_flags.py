@@ -8,21 +8,21 @@ from pathlib import Path
 
 from typer.testing import CliRunner
 
-from vibey.bootstrap.codexloop.bootstrap import configure_cli_logging
-from vibey.cli.codexloop.app import app
-from vibey.domain.codexloop.verbosity import resolve_log_plan
+from vibey.bootstrap.codexloop.services.bootstrap import Bootstrap
+from vibey.cli.codexloop.controllers.app_support import AppSupport
+from vibey.domain.codexloop.services.codexloop_verbosity import CodexloopVerbosity
 
 runner = CliRunner()
 
 
 def test_quiet_and_verbose_together_are_refused_before_anything_runs() -> None:
-    result = runner.invoke(app, ["-q", "-v", "status", "--help"])
+    result = runner.invoke(AppSupport.app, ["-q", "-v", "status", "--help"])
     assert result.exit_code == 2
     assert "mutually exclusive" in result.output
 
 
 def test_an_invalid_log_level_is_refused_with_a_message() -> None:
-    result = runner.invoke(app, ["--log-level", "LOUD", "status", "--help"])
+    result = runner.invoke(AppSupport.app, ["--log-level", "LOUD", "status", "--help"])
     assert result.exit_code == 2
     assert "invalid log level" in result.output
 
@@ -30,10 +30,14 @@ def test_an_invalid_log_level_is_refused_with_a_message() -> None:
 def test_third_party_loggers_stay_quiet_until_the_net_is_widened(tmp_path: Path) -> None:
     """asyncio and the vendor SDK are noise at -v; -vv is the explicit ask."""
     try:
-        configure_cli_logging(plan=resolve_log_plan(verbose=1), log_file=tmp_path / "a.jsonl")
+        Bootstrap.configure_cli_logging(
+            plan=CodexloopVerbosity.resolve_log_plan(verbose=1), log_file=tmp_path / "a.jsonl"
+        )
         assert logging.getLogger("httpx").level == logging.WARNING
 
-        configure_cli_logging(plan=resolve_log_plan(verbose=2), log_file=tmp_path / "b.jsonl")
+        Bootstrap.configure_cli_logging(
+            plan=CodexloopVerbosity.resolve_log_plan(verbose=2), log_file=tmp_path / "b.jsonl"
+        )
         assert logging.getLogger("httpx").level == logging.DEBUG
     finally:
         logging.getLogger().handlers.clear()
@@ -42,7 +46,9 @@ def test_third_party_loggers_stay_quiet_until_the_net_is_widened(tmp_path: Path)
 def test_log_file_is_written(tmp_path: Path) -> None:
     log_file = tmp_path / "out.jsonl"
     try:
-        configure_cli_logging(plan=resolve_log_plan(verbose=1), log_file=log_file)
+        Bootstrap.configure_cli_logging(
+            plan=CodexloopVerbosity.resolve_log_plan(verbose=1), log_file=log_file
+        )
         logging.getLogger("codexloop.test").info("hello")
     finally:
         logging.getLogger().handlers.clear()

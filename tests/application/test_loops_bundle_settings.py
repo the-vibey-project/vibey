@@ -9,21 +9,17 @@ from typing import Any
 
 import pytest
 
-from vibey.application.engine.interfaces.loops_bundle_settings_interface import (
+from vibey.application.engine.services.interfaces.loops_bundle_settings_interface import (
     LoopsBundleSettingsInterface,
 )
-from vibey.application.engine.interfaces.trusted_table_reader_interface import (
+from vibey.application.engine.services.interfaces.trusted_table_reader_interface import (
     TrustedTableReaderInterface,
 )
-from vibey.application.engine.loops_bundle_settings import (
-    MAX_NOTICE_KEY_CHARS,
-    MAX_NOTICES,
-    LoopsBundleSettings,
-)
-from vibey.capabilities.runners.bundle import MAX_ENTRIES, BundleSpec
-from vibey.capabilities.runners.marketplace_spec import MarketplaceSpec
-from vibey.capabilities.runners.plugin_spec import PluginSpec
-from vibey.domain.engine.config import ConfigError
+from vibey.application.engine.services.loops_bundle_settings import LoopsBundleSettings
+from vibey.capabilities.runners.models.marketplace_spec import MarketplaceSpec
+from vibey.capabilities.runners.models.plugin_spec import PluginSpec
+from vibey.capabilities.runners.services.bundle_spec import BundleSpec
+from vibey.domain.engine.models.config_error import ConfigError
 
 USER = Path("/home/person/.config/vibey/vibey.toml")
 PROJECT = Path("/work/repo/vibey.toml")
@@ -169,7 +165,7 @@ def test_a_malformed_user_bundle_is_a_config_error_naming_the_file_and_key(
         ["../escape"],
         ["\x1b[2J"],
         ["a", "a"],
-        [f"n{i}" for i in range(MAX_ENTRIES + 1)],
+        [f"n{i}" for i in range(BundleSpec.MAX_ENTRIES + 1)],
     ],
 )
 def test_a_project_disable_gets_the_same_rule_as_the_persons_own(disable: object) -> None:
@@ -188,11 +184,11 @@ def test_a_project_key_reaches_the_notice_escaped_and_bounded(key: str) -> None:
     assert notice.isascii() and notice.isprintable()
     assert "\x1b" not in notice and "\n" not in notice
     quoted = notice.split("[loops] ", 1)[1].split(" is ignored", 1)[0]
-    assert len(quoted) <= MAX_NOTICE_KEY_CHARS
+    assert len(quoted) <= LoopsBundleSettings.MAX_NOTICE_KEY_CHARS
 
 
 def test_the_number_of_notices_is_bounded() -> None:
-    project = {f"key{i:03d}": 1 for i in range(MAX_NOTICES + 5)}
+    project = {f"key{i:03d}": 1 for i in range(LoopsBundleSettings.MAX_NOTICES + 5)}
     _, notices = _load(project=project)
-    assert len(notices) == MAX_NOTICES + 1
+    assert len(notices) == LoopsBundleSettings.MAX_NOTICES + 1
     assert notices[-1].endswith("and 5 more [loops] keys are ignored")

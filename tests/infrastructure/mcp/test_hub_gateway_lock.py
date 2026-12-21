@@ -18,9 +18,11 @@ import httpx
 import pytest
 
 from tests.fakes.hub_lock import HubLockHolder
-from vibey.domain.engine.host_tools import HubCall
-from vibey.infrastructure.engine.hub.local_token import LocalTokenStore, ServingRecord
-from vibey.infrastructure.engine.mcp.hub_gateway import HubGateway, HubGatewayError
+from vibey.domain.engine.models.hub_call import HubCall
+from vibey.infrastructure.engine.models.hub_gateway_error import HubGatewayError
+from vibey.infrastructure.engine.models.serving_record import ServingRecord
+from vibey.infrastructure.engine.repositories.local_token_store import LocalTokenStore
+from vibey.infrastructure.engine.services.hub_gateway import HubGateway
 
 CALL = HubCall(tool="vibey_projects", method="GET", route="/api/v1/projects")
 RECORD = ServingRecord(host="127.0.0.1", port=8765, pid=4242)

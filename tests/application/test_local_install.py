@@ -1,20 +1,20 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 import pytest
 
-from vibey.application.engine.interfaces.local_install import (
-    DependencyInstaller,
+from vibey.application.engine.services.interfaces.dependency_installer_interface import (
+    DependencyInstallerInterface,
+)
+from vibey.application.engine.services.interfaces.local_stack_installer_interface import (
     LocalStackInstallerInterface,
 )
-from vibey.application.engine.local_install import LocalStackInstaller
-from vibey.domain.engine.local_stack import (
-    DependencyReport,
-    DependencySpec,
-    DependencyState,
-)
+from vibey.application.engine.services.local_stack_installer import LocalStackInstaller
+from vibey.domain.engine.models.dependency_report import DependencyReport
+from vibey.domain.engine.models.dependency_state import DependencyState
+from vibey.domain.engine.services.dependency_spec import DependencySpec
 
 
 # Helper fake installer
-class FakeInstaller(DependencyInstaller):
+class FakeInstaller(DependencyInstallerInterface):
     def __init__(self, key, check_report, install_report):
         self.key = key
         self.check_report = check_report
@@ -165,5 +165,5 @@ def test_fake_installer_and_orchestrator_satisfy_the_ports():
     fake = FakeInstaller("a", report, report)
     orchestrator = LocalStackInstaller((spec,), {"a": fake}, host_label="test")
 
-    assert isinstance(fake, DependencyInstaller)
+    assert isinstance(fake, DependencyInstallerInterface)
     assert isinstance(orchestrator, LocalStackInstallerInterface)

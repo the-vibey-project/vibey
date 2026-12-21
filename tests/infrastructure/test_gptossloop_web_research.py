@@ -5,15 +5,19 @@ from pathlib import Path
 
 import pytest
 
-from vibey.application.engine.design import ResearchResult
-from vibey.domain.engine.config import ConfigError
-from vibey.domain.engine.errors import SovereignResearchUnavailable
-from vibey.infrastructure.engine.engines.gptossloop_design import GptossloopDesignProvider
-from vibey.infrastructure.engine.web.backup_notice import BackupNotice
-from vibey.infrastructure.engine.web.fetch import FetchedPage, WebFetchError
-from vibey.infrastructure.engine.web.local_first import LocalFirstSearch
-from vibey.infrastructure.engine.web.research import WebEvidence, WebResearch
-from vibey.infrastructure.engine.web.search import DEFAULT_SEARXNG_URL, SearchHit, WebSearchError
+from vibey.application.engine.models.research_result import ResearchResult
+from vibey.domain.engine.models.config_error import ConfigError
+from vibey.domain.engine.models.sovereign_research_unavailable import SovereignResearchUnavailable
+from vibey.infrastructure.engine.models.fetched_page import FetchedPage
+from vibey.infrastructure.engine.models.search_hit import SearchHit
+from vibey.infrastructure.engine.models.web_evidence import WebEvidence
+from vibey.infrastructure.engine.models.web_fetch_error import WebFetchError
+from vibey.infrastructure.engine.models.web_search_error import WebSearchError
+from vibey.infrastructure.engine.services.backup_notice import BackupNotice
+from vibey.infrastructure.engine.services.gptossloop_design_provider import GptossloopDesignProvider
+from vibey.infrastructure.engine.services.local_first_search import LocalFirstSearch
+from vibey.infrastructure.engine.services.search import Search
+from vibey.infrastructure.engine.services.web_research import WebResearch
 
 
 class FakeWeb:
@@ -99,7 +103,7 @@ def test_from_the_environment_research_always_asks_the_local_searxng_first() -> 
     assert plain._web is not None
     search = plain._web._search
     assert isinstance(search, LocalFirstSearch)
-    assert search._searxng_url == DEFAULT_SEARXNG_URL and search._backup is None
+    assert search._searxng_url == Search.DEFAULT_SEARXNG_URL and search._backup is None
     configured = GptossloopDesignProvider.from_environment(
         {"VIBEY_SEARXNG_URL": "http://127.0.0.1:8081", "VIBEY_SEARCH_RESULTS": "7"}
     )

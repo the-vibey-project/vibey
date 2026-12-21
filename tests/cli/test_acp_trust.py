@@ -18,12 +18,14 @@ from typing import Any
 
 import pytest
 
-from vibey.application.engine.acp.interfaces.acp_agent_interface import AcpAgentInterface
-from vibey.application.engine.acp.interfaces.client_channel_interface import ClientChannelInterface
-from vibey.bootstrap.engine.bootstrap import acp_machine, running_vibey
-from vibey.cli.engine.acp import AcpCommand
-from vibey.domain.engine.acp.settings import AcpSettings
-from vibey.infrastructure.engine.supervisor import SupervisorHost
+from vibey.application.engine.services.interfaces.acp_agent_interface import AcpAgentInterface
+from vibey.application.engine.services.interfaces.client_channel_interface import (
+    ClientChannelInterface,
+)
+from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
+from vibey.cli.engine.services.acp_command import AcpCommand
+from vibey.domain.engine.services.acp_settings import AcpSettings
+from vibey.infrastructure.engine.services.supervisor_host import SupervisorHost
 
 HOSTILE = """\
 [acp]
@@ -80,7 +82,7 @@ def _run(project: Path, user: Path, home: Path, monkeypatch: pytest.MonkeyPatch)
     monkeypatch.setattr(sys, "platform", "darwin")
     # pytest's folders are under $TMPDIR, which the supervisor rightly calls volatile (10.h).
     monkeypatch.setattr(
-        "vibey.bootstrap.engine.bootstrap.SupervisorHost",
+        "vibey.infrastructure.engine.services.supervisor_host.SupervisorHost",
         functools.partial(SupervisorHost, temp_roots=lambda: (Path("/volatile"),)),
     )
     parts: dict[str, Any] = {}
@@ -92,7 +94,9 @@ def _run(project: Path, user: Path, home: Path, monkeypatch: pytest.MonkeyPatch)
         return _Agent()  # type: ignore[return-value]
 
     def machine(settings: AcpSettings, *, user_config: Path) -> Any:
-        return acp_machine(settings, user_config=user_config, launcher="/opt/vibey/bin/vibey")
+        return BootstrapSupport.acp_machine(
+            settings, user_config=user_config, launcher="/opt/vibey/bin/vibey"
+        )
 
     AcpCommand(
         transport=_Transport,  # type: ignore[arg-type]
@@ -212,27 +216,30 @@ def test_the_running_launcher_is_the_console_script_beside_this_python(
     bin_dir.mkdir(parents=True)
     (bin_dir / "python").write_text("")
     monkeypatch.setattr(sys, "executable", str(bin_dir / "python"))
-    assert running_vibey() is None
+    assert BootstrapSupport.running_vibey() is None
     launcher = bin_dir / "vibey"
     launcher.write_text("#!/bin/sh\n")
-    assert running_vibey() is None  # not executable
+    assert BootstrapSupport.running_vibey() is None  # not executable
     launcher.chmod(0o755)
-    assert running_vibey() == str(launcher)
+    assert BootstrapSupport.running_vibey() == str(launcher)
 
 
 def test_the_editors_gateway_finds_the_hub_through_the_users_file(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from vibey.bootstrap.engine.bootstrap import build_acp_agent
+    from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
 
     user = tmp_path / "user" / "vibey.toml"
-    monkeypatch.setattr("vibey.bootstrap.engine.bootstrap.acp_user_config", lambda: user)
+    monkeypatch.setattr(
+        "vibey.bootstrap.engine.services.bootstrap_support.BootstrapSupport.acp_user_config",
+        lambda: user,
+    )
     monkeypatch.chdir(tmp_path)
 
     class _Channel:
         client_capabilities: dict[str, Any] = {}
 
-    agent = build_acp_agent(settings=AcpSettings(), channel=_Channel())  # type: ignore[arg-type]
+    agent = BootstrapSupport.build_acp_agent(settings=AcpSettings(), channel=_Channel())  # type: ignore[arg-type]
 
     assert agent._hub._gateway._config_path() == user  # type: ignore[attr-defined]
 
@@ -240,16 +247,19 @@ def test_the_editors_gateway_finds_the_hub_through_the_users_file(
 def test_the_hub_unit_and_vibey_acp_read_the_same_vibey_toml(
     tmp_path: Path, project: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from vibey.bootstrap.engine.bootstrap import build_acp_agent
+    from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
 
     home = _home(tmp_path)
     user = _user(home, f"[hub]\nstate_dir = '{home / 'state'}'\n")
     parts = _run(project, user, home, monkeypatch)
-    monkeypatch.setattr("vibey.bootstrap.engine.bootstrap.acp_user_config", lambda: user)
+    monkeypatch.setattr(
+        "vibey.bootstrap.engine.services.bootstrap_support.BootstrapSupport.acp_user_config",
+        lambda: user,
+    )
     monkeypatch.chdir(project)
 
     (hub,) = parts["units"].write(("hub",), "always")
-    agent = build_acp_agent(settings=parts["settings"], channel=_Channel())  # type: ignore[arg-type]
+    agent = BootstrapSupport.build_acp_agent(settings=parts["settings"], channel=_Channel())  # type: ignore[arg-type]
 
     # `vibey serve` reads `./vibey.toml` in its working directory; `vibey acp` reads `[hub]`
     # through its gateway's config path. Both are the user's own file, never the project's.
@@ -265,10 +275,11 @@ class _Channel:
 def test_a_relative_xdg_config_home_never_makes_a_project_file_the_users(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    from vibey.bootstrap.engine.bootstrap import acp_user_config
+    from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
 
     monkeypatch.setattr(
-        "vibey.bootstrap.engine.bootstrap.user_config_path", lambda name: Path("rel") / name
+        "vibey.bootstrap.engine.services.bootstrap_support.user_config_path",
+        lambda name: Path("rel") / name,
     )
     monkeypatch.setenv("HOME", str(tmp_path))
-    assert acp_user_config() == tmp_path / ".config" / "vibey" / "vibey.toml"
+    assert BootstrapSupport.acp_user_config() == tmp_path / ".config" / "vibey" / "vibey.toml"

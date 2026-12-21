@@ -5,35 +5,32 @@ from __future__ import annotations
 
 import pytest
 
-from vibey.infrastructure.bootstrap.transports.adx import make_adx_handler
-from vibey.infrastructure.bootstrap.transports.blob import make_blob_handler
-from vibey.infrastructure.bootstrap.transports.event_hubs import make_event_hubs_handler
-from vibey.infrastructure.bootstrap.transports.file import make_file_handler
-from vibey.infrastructure.bootstrap.transports.nosql import make_nosql_handler
-from vibey.infrastructure.bootstrap.transports.panther import (
-    make_panther_handler,
-    make_panther_search_client,
-)
-from vibey.infrastructure.bootstrap.transports.sql import make_sql_handler
+from vibey.infrastructure.bootstrap.controllers._counting_file_handler import _CountingFileHandler
+from vibey.infrastructure.bootstrap.controllers.adx_handler import AdxHandler
+from vibey.infrastructure.bootstrap.controllers.blob_handler import BlobHandler
+from vibey.infrastructure.bootstrap.controllers.event_hubs_handler import EventHubsHandler
+from vibey.infrastructure.bootstrap.controllers.no_sql_handler import NoSqlHandler
+from vibey.infrastructure.bootstrap.controllers.sql_handler import SqlHandler
+from vibey.infrastructure.bootstrap.services.panther import Panther
 
 
 @pytest.mark.parametrize(
     "factory,env",
     [
-        (make_panther_handler, {}),
-        (make_panther_handler, {"PANTHER_API_HOST": "https://x"}),
-        (make_sql_handler, {}),
-        (make_nosql_handler, {}),
-        (make_nosql_handler, {"NOSQL_LOG_URI": "mongodb://localhost"}),
-        (make_blob_handler, {}),
-        (make_blob_handler, {"BLOB_LOG_CONTAINER": "logs"}),
-        (make_file_handler, {}),
-        (make_adx_handler, {}),
-        (make_adx_handler, {"ADX_CLUSTER_URI": "https://c"}),
-        (make_event_hubs_handler, {}),
-        (make_event_hubs_handler, {"EVENTHUB_FQNS": "ns.servicebus.windows.net"}),
-        (make_panther_search_client, {}),
-        (make_panther_search_client, {"PANTHER_API_HOST": "https://x"}),
+        (Panther.make_panther_handler, {}),
+        (Panther.make_panther_handler, {"PANTHER_API_HOST": "https://x"}),
+        (SqlHandler.make_sql_handler, {}),
+        (NoSqlHandler.make_nosql_handler, {}),
+        (NoSqlHandler.make_nosql_handler, {"NOSQL_LOG_URI": "mongodb://localhost"}),
+        (BlobHandler.make_blob_handler, {}),
+        (BlobHandler.make_blob_handler, {"BLOB_LOG_CONTAINER": "logs"}),
+        (_CountingFileHandler.make_file_handler, {}),
+        (AdxHandler.make_adx_handler, {}),
+        (AdxHandler.make_adx_handler, {"ADX_CLUSTER_URI": "https://c"}),
+        (EventHubsHandler.make_event_hubs_handler, {}),
+        (EventHubsHandler.make_event_hubs_handler, {"EVENTHUB_FQNS": "ns.servicebus.windows.net"}),
+        (Panther.make_panther_search_client, {}),
+        (Panther.make_panther_search_client, {"PANTHER_API_HOST": "https://x"}),
     ],
 )
 def test_factory_returns_none_when_incomplete(monkeypatch, factory, env) -> None:
@@ -68,8 +65,10 @@ def test_panther_factory_returns_none_without_requests(monkeypatch) -> None:
     def _boom() -> object:
         raise ImportError("no requests")
 
-    monkeypatch.setattr("vibey.infrastructure.bootstrap.transports.panther._build_session", _boom)
-    assert make_panther_handler() is None
+    monkeypatch.setattr(
+        "vibey.infrastructure.bootstrap.services.panther.Panther._build_session", _boom
+    )
+    assert Panther.make_panther_handler() is None
 
 
 def test_sql_factory_returns_none_without_sqlalchemy(monkeypatch) -> None:
@@ -78,8 +77,10 @@ def test_sql_factory_returns_none_without_sqlalchemy(monkeypatch) -> None:
     def _boom(*a, **k) -> object:
         raise ImportError("no sqlalchemy")
 
-    monkeypatch.setattr("vibey.infrastructure.bootstrap.transports.sql._build_engine", _boom)
-    assert make_sql_handler() is None
+    monkeypatch.setattr(
+        "vibey.infrastructure.bootstrap.controllers.sql_handler.SqlHandler._build_engine", _boom
+    )
+    assert SqlHandler.make_sql_handler() is None
 
 
 def test_blob_factory_returns_none_without_sdk(monkeypatch) -> None:
@@ -90,6 +91,7 @@ def test_blob_factory_returns_none_without_sdk(monkeypatch) -> None:
         raise ImportError("no azure.storage.blob")
 
     monkeypatch.setattr(
-        "vibey.infrastructure.bootstrap.transports.blob._build_container_client", _boom
+        "vibey.infrastructure.bootstrap.controllers.blob_handler.BlobHandler._build_container_client",
+        _boom,
     )
-    assert make_blob_handler() is None
+    assert BlobHandler.make_blob_handler() is None

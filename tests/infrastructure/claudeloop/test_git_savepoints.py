@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from vibey.infrastructure.claudeloop.git_savepoints import GitSavePointStore
+from vibey.infrastructure.claudeloop.repositories.git_save_point_store import GitSavePointStore
 
 
 def _init_repo(path: Path) -> Path:

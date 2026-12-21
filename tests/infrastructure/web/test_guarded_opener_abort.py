@@ -20,13 +20,14 @@ from collections.abc import Iterator
 from typing import Any
 
 import pytest
-
-from tests.infrastructure.web.searxng_fakes import FakeResponse
-from vibey.infrastructure.engine.web.bounded_request import BoundedRequest, DeadlineExceeded
-from vibey.infrastructure.engine.web.guarded_opener import GuardedOpener
-from vibey.infrastructure.engine.web.interfaces.guarded_opener_interface import (
+from vibey.infrastructure.engine.services.interfaces.abortable_opener_interface import (
     AbortableOpenerInterface,
 )
+
+from tests.infrastructure.web.searxng_fakes import FakeResponse
+from vibey.infrastructure.engine.models.deadline_exceeded import DeadlineExceeded
+from vibey.infrastructure.engine.services.bounded_request import BoundedRequest
+from vibey.infrastructure.engine.services.guarded_opener import GuardedOpener
 
 REQUEST = urllib.request.Request("http://127.0.0.1:28180/config")  # noqa: S310 - never opened
 

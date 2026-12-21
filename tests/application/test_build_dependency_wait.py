@@ -8,15 +8,12 @@ from uuid import UUID, uuid4
 import pytest
 
 from tests.application.fakes import FakeJobRepository, make_job
-from vibey.application.engine.build_dependency_wait import (
-    DEFAULT_DEPENDENCY_WAIT,
-    DeferringHandler,
-    DependencyWait,
-    unintegrated_dependencies,
-)
-from vibey.application.engine.dto import JobRecord
-from vibey.application.engine.worker import Defer
-from vibey.domain.engine.job import JobState
+from vibey.application.engine.contracts.job_record import JobRecord
+from vibey.application.engine.models.defer import Defer
+from vibey.application.engine.services.build_dependency_wait import BuildDependencyWait
+from vibey.application.engine.services.deferring_handler import DeferringHandler
+from vibey.application.engine.services.dependency_wait import DependencyWait
+from vibey.domain.engine.models.job_state import JobState
 
 
 class FixedClock:
@@ -37,7 +34,7 @@ def _dependent(project: UUID, depends_on: object) -> JobRecord:
 
 
 def test_the_default_poll_is_five_seconds() -> None:
-    assert timedelta(seconds=5) == DEFAULT_DEPENDENCY_WAIT
+    assert timedelta(seconds=5) == BuildDependencyWait.DEFAULT_DEPENDENCY_WAIT
 
 
 async def test_only_dependencies_without_a_succeeded_integrate_are_unintegrated() -> None:
@@ -49,7 +46,9 @@ async def test_only_dependencies_without_a_succeeded_integrate_are_unintegrated(
         ]
     )
 
-    assert await unintegrated_dependencies(jobs, _dependent(project, ["ws", "c7", "c9"])) == (
+    assert await BuildDependencyWait.unintegrated_dependencies(
+        jobs, _dependent(project, ["ws", "c7", "c9"])
+    ) == (
         "c7",
         "c9",
     )
@@ -60,7 +59,10 @@ async def test_a_job_without_a_list_of_dependencies_waits_for_nothing(depends_on
     project = uuid4()
 
     assert (
-        await unintegrated_dependencies(FakeJobRepository(), _dependent(project, depends_on)) == ()
+        await BuildDependencyWait.unintegrated_dependencies(
+            FakeJobRepository(), _dependent(project, depends_on)
+        )
+        == ()
     )
 
 

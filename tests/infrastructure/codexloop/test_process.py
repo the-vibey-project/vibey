@@ -12,8 +12,9 @@ from pathlib import Path
 import anyio
 import pytest
 
-from vibey.domain.codexloop.errors import CodexBinaryError
-from vibey.infrastructure.codexloop.agent.process import STDERR_TAIL_BYTES, ProcessResult, run_codex
+from vibey.domain.codexloop.models.codex_binary_error import CodexBinaryError
+from vibey.infrastructure.codexloop.models.process_result import ProcessResult
+from vibey.infrastructure.codexloop.services.process_support import ProcessSupport
 
 _ARGV = ["codex", "exec", "--json", "--", "probe"]
 
@@ -29,7 +30,7 @@ async def _run(
     max_line_bytes: int = 65_536,
     env: Mapping[str, str] | None = None,
 ) -> ProcessResult:
-    return await run_codex(
+    return await ProcessSupport.run_codex(
         _ARGV,
         cwd=tmp_path,
         env=_env() if env is None else env,
@@ -66,7 +67,7 @@ def _read_orphan_pair(marker: Path) -> tuple[int, int] | None:
 
 async def test_empty_argv_raises_named_error(tmp_path: Path) -> None:
     with pytest.raises(CodexBinaryError, match="non-empty"):
-        await run_codex([], cwd=tmp_path, env=_env(), timeout=1.0, max_line_bytes=64)
+        await ProcessSupport.run_codex([], cwd=tmp_path, env=_env(), timeout=1.0, max_line_bytes=64)
 
 
 # --- Concurrency --------------------------------------------------------------
@@ -84,7 +85,7 @@ async def test_concurrent_stdout_and_stderr_do_not_deadlock(
     assert len(result.stdout_lines) >= 1000
     assert all(line.startswith("O") for line in result.stdout_lines)
     assert "E" in result.stderr_tail
-    assert len(result.stderr_tail.encode("utf-8")) <= STDERR_TAIL_BYTES
+    assert len(result.stderr_tail.encode("utf-8")) <= ProcessSupport.STDERR_TAIL_BYTES
 
 
 # --- Line ceiling -------------------------------------------------------------

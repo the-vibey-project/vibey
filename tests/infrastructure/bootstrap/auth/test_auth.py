@@ -12,20 +12,15 @@ fastapi = pytest.importorskip("fastapi")
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from vibey.infrastructure.bootstrap.auth import (
-    WebhookDedup,
-    install_graph_webhook_route,
-    validation_token_handshake,
-    verify_webhook_client_state,
-)
-from vibey.infrastructure.bootstrap.counters import _reset_counters, counter_snapshot
-from vibey.infrastructure.bootstrap.failclose import ConfigurationError
-from vibey.infrastructure.bootstrap.ratelimit import TokenBucket
+from vibey.infrastructure.bootstrap.models.configuration_error import ConfigurationError
+from vibey.infrastructure.bootstrap.services.counters import Counters
+from vibey.infrastructure.bootstrap.services.token_bucket import TokenBucket
+from vibey.infrastructure.bootstrap.services.webhook_dedup import WebhookDedup
 
 
 @pytest.fixture(autouse=True)
 def _reset(monkeypatch: pytest.MonkeyPatch) -> None:
-    _reset_counters()
+    Counters._reset_counters()
     monkeypatch.delenv("GRAPH_WEBHOOK_CLIENT_STATE", raising=False)
 
 
@@ -54,26 +49,26 @@ class TestWebhookDedup:
 class TestClientState:
     def test_constant_time_match(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setenv("GRAPH_WEBHOOK_CLIENT_STATE", "secret")
-        assert verify_webhook_client_state("secret") is True
+        assert WebhookDedup.verify_webhook_client_state("secret") is True
 
     def test_mismatch(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setenv("GRAPH_WEBHOOK_CLIENT_STATE", "secret")
-        assert verify_webhook_client_state("wrong") is False
-        assert verify_webhook_client_state(None) is False
+        assert WebhookDedup.verify_webhook_client_state("wrong") is False
+        assert WebhookDedup.verify_webhook_client_state(None) is False
 
     def test_unconfigured_raises(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.delenv("GRAPH_WEBHOOK_CLIENT_STATE", raising=False)
         with pytest.raises(ConfigurationError):
-            verify_webhook_client_state("anything")
+            WebhookDedup.verify_webhook_client_state("anything")
 
 
 class TestValidationTokenHandshake:
     def test_echo(self) -> None:
-        assert validation_token_handshake("abc123") == "abc123"
+        assert WebhookDedup.validation_token_handshake("abc123") == "abc123"
 
     def test_none(self) -> None:
-        assert validation_token_handshake(None) is None
-        assert validation_token_handshake("") is None
+        assert WebhookDedup.validation_token_handshake(None) is None
+        assert WebhookDedup.validation_token_handshake("") is None
 
 
 class TestInstallRoute:
@@ -89,7 +84,7 @@ class TestInstallRoute:
             handler_calls.append(message_id)
 
         app = FastAPI()
-        install_graph_webhook_route(
+        WebhookDedup.install_graph_webhook_route(
             app,
             "/webhook",
             background_handler=handler,
@@ -116,7 +111,7 @@ class TestInstallRoute:
         )
         assert r.status_code == 401
         assert r.content == b""
-        assert counter_snapshot().get("webhook.client_state_mismatch", 0) == 1
+        assert Counters.counter_snapshot().get("webhook.client_state_mismatch", 0) == 1
 
     def test_dispatches_when_client_state_matches(
         self,
@@ -140,7 +135,7 @@ class TestInstallRoute:
         assert r.status_code == 202
         # Background task runs synchronously in TestClient
         assert calls == ["m1"]
-        assert counter_snapshot().get("webhook.received", 0) == 1
+        assert Counters.counter_snapshot().get("webhook.received", 0) == 1
 
     def test_rate_limit(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setenv("GRAPH_WEBHOOK_CLIENT_STATE", "secret")
@@ -153,7 +148,7 @@ class TestInstallRoute:
         r = client.post("/webhook", json=body)
         assert r.status_code == 429
         assert r.content == b""
-        assert counter_snapshot().get("webhook.rate_limited", 0) == 1
+        assert Counters.counter_snapshot().get("webhook.rate_limited", 0) == 1
 
     def test_dedup(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setenv("GRAPH_WEBHOOK_CLIENT_STATE", "secret")
@@ -172,4 +167,4 @@ class TestInstallRoute:
         client.post("/webhook", json=body)
         client.post("/webhook", json=body)
         assert calls == ["same-id"]
-        assert counter_snapshot().get("webhook.dedup_skipped", 0) == 1
+        assert Counters.counter_snapshot().get("webhook.dedup_skipped", 0) == 1

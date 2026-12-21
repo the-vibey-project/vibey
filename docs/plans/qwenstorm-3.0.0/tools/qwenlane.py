@@ -32,9 +32,10 @@ from lane_environment import ForeignEnvironment, LaneEnvironment
 from lane_watchdog import REPORT_FD_ENV, SPEC_SHA256_ENV, ChildGuard, LaneAttempts, LaneLimits
 from storm_trust import NEUTRAL_TITLE, Admission, PromptFence, Refused
 
-from vibey.application.qwenloop.storm import build_plan
-from vibey.cli.qwenloop.app import _load_config, _run_plan, _server_for, _tracked_repository_context
-from vibey.domain.qwenloop.model import RepoItem, RunStatus
+from vibey.application.qwenloop.services.storm import Storm
+from vibey.cli.qwenloop.controllers.qwenloop_app import QwenloopApp
+from vibey.domain.qwenloop.models.repo_item import RepoItem
+from vibey.domain.qwenloop.models.run_status import RunStatus
 
 # The storm root, for storm.toml's `[lane]` limits and progress.log. .absolute(), never
 # .resolve(): tools/ is a symlink, and storm_paths explains what resolving it costs.
@@ -112,11 +113,11 @@ def run_attempt(spec_path: Path) -> int:
     guard.record_escaping_subprocesses()
     if "parent_pid" in spec:
         guard.die_with(int(spec["parent_pid"]), float(spec["poll_seconds"]))
-    config = _load_config()
-    server, profile = _server_for(config)
+    config = QwenloopApp._load_config()
+    server, profile = QwenloopApp._server_for(config)
     try:
         state = asyncio.run(
-            _run_plan(
+            QwenloopApp._run_plan(
                 server,
                 profile,
                 Path(spec["lane"]),
@@ -205,19 +206,19 @@ def main() -> None:
         )
         print(f"issue#{args.issue}\trefused\t{refused}", flush=True)
         sys.exit(1)
-    plan_text = build_plan(
+    plan_text = Storm.build_plan(
         repo="vibey",
         issues=[item],
         pull_requests=[],
         author=args.author,
-        repository_context=_tracked_repository_context(lane),
+        repository_context=QwenloopApp._tracked_repository_context(lane),
     )
     state_dir = lane / ".qwenstorm"
     state_dir.mkdir(exist_ok=True)
     (state_dir / "plan.md").write_text(plan_text)
 
     # Loaded here only so a bad qwen-storm.toml fails the lane at once, before an attempt.
-    _load_config()
+    QwenloopApp._load_config()
     lanes = LaneAttempts(
         lane,
         slug=lane.name,

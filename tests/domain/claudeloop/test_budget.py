@@ -1,7 +1,8 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 import pytest
 
-from vibey.domain.claudeloop.budget import Budget, BudgetLedger
+from vibey.domain.claudeloop.models.budget import Budget
+from vibey.domain.claudeloop.services.budget_ledger import BudgetLedger
 
 
 @pytest.mark.parametrize("field", ["max_turns", "max_dollars", "max_attempts"])

@@ -25,14 +25,13 @@ except ImportError:
     print("apscheduler not installed — run `pip install 'vibey[bootstrap-all]'`")
     raise SystemExit(0)
 
-from vibey.infrastructure.bootstrap.alerts import register_dispatcher
-from vibey.infrastructure.bootstrap.alerts import reset_state as reset_alerts
-from vibey.infrastructure.bootstrap.scheduler import parse_cron_trigger
+from vibey.infrastructure.bootstrap.services.dispatcher import Dispatcher
+from vibey.infrastructure.bootstrap.services.scheduler import Scheduler
 
 
 def main() -> None:
-    reset_alerts()
-    register_dispatcher(lambda *a: None, recipients=["ops@example.com"])
+    Dispatcher.reset_state()
+    Dispatcher.register_dispatcher(lambda *a: None, recipients=["ops@example.com"])
 
     cases = [
         # (input, narrative)
@@ -46,7 +45,7 @@ def main() -> None:
 
     print("parse_cron_trigger demos:")
     for expr, narrative in cases:
-        trigger = parse_cron_trigger(expr)
+        trigger = Scheduler.parse_cron_trigger(expr)
         # The repr is APScheduler-version-dependent; just print the type + a key field.
         kind = type(trigger).__name__
         print(f"  {expr:20} → {kind}  // {narrative}")
@@ -61,7 +60,7 @@ def main() -> None:
     }
     print("\ncommon Azure-pipeline schedules:")
     for name, expr in common.items():
-        trigger = parse_cron_trigger(expr)
+        trigger = Scheduler.parse_cron_trigger(expr)
         print(f"  {name:24} {expr:18} → {type(trigger).__name__}")
 
     # ── Verified summary ──────────────────────────────────────────────

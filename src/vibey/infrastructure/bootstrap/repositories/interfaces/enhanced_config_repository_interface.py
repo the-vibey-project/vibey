@@ -1,4 +1,5 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
+
 """
 Interface for Enhanced Config Repository.
 
@@ -6,11 +7,13 @@ Defines contract for accessing configuration from Azure App Configuration,
 environment variables, and Key Vault secrets.
 """
 
-from abc import ABC, abstractmethod
-from typing import Any
+from __future__ import annotations
+
+from typing import Any, Protocol, runtime_checkable
 
 
-class EnhancedConfigRepositoryInterface(ABC):
+@runtime_checkable
+class EnhancedConfigRepositoryInterface(Protocol):
     """
     Abstract interface for enhanced configuration repository operations.
 
@@ -31,8 +34,7 @@ class EnhancedConfigRepositoryInterface(ABC):
     - Supports multiple backends with transparent fallback
     """
 
-    @abstractmethod
-    def get_value(self, key: str, default: str | None = None) -> str | None:
+    def get_value(self, key: str, default: str | None = ...) -> str | None:
         """
         Get a configuration value with hierarchical lookup.
 
@@ -48,8 +50,7 @@ class EnhancedConfigRepositoryInterface(ABC):
         """
         pass
 
-    @abstractmethod
-    def get_secret_value(self, key: str, default: str | None = None) -> str | None:
+    def get_secret_value(self, key: str, default: str | None = ...) -> str | None:
         """
         Get a secret value from Key Vault.
 
@@ -68,7 +69,6 @@ class EnhancedConfigRepositoryInterface(ABC):
         """
         pass
 
-    @abstractmethod
     def get_all_values(self) -> dict[str, str]:
         """
         Get all configuration values from all sources.
@@ -81,7 +81,6 @@ class EnhancedConfigRepositoryInterface(ABC):
         """
         pass
 
-    @abstractmethod
     def load_to_environ(self) -> int:
         """
         Load all configuration values into os.environ.
@@ -97,7 +96,6 @@ class EnhancedConfigRepositoryInterface(ABC):
         """
         pass
 
-    @abstractmethod
     def refresh(self) -> None:
         """
         Refresh configuration from all sources.
@@ -110,7 +108,6 @@ class EnhancedConfigRepositoryInterface(ABC):
         """
         pass
 
-    @abstractmethod
     def get_repository_metrics(self) -> dict[str, Any]:
         """
         Get metrics about the configuration repository.
@@ -120,7 +117,6 @@ class EnhancedConfigRepositoryInterface(ABC):
         """
         pass
 
-    @abstractmethod
     def is_app_config_available(self) -> bool:
         """
         Check if Azure App Configuration is available and accessible.
@@ -130,7 +126,6 @@ class EnhancedConfigRepositoryInterface(ABC):
         """
         pass
 
-    @abstractmethod
     def is_key_vault_available(self) -> bool:
         """
         Check if Azure Key Vault is available and accessible.

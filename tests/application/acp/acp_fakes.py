@@ -12,34 +12,36 @@ from dataclasses import dataclass
 from typing import Any
 from uuid import UUID
 
-from vibey.application.engine.acp.acp_agent import AcpAgent
-from vibey.application.engine.acp.acp_gate_prompter import AcpGatePrompter
-from vibey.application.engine.acp.acp_journaling_channel import AcpJournalingChannel
-from vibey.application.engine.acp.acp_live_feed import AcpLiveFeed
-from vibey.application.engine.acp.acp_prompt_turn import AcpPromptTurn
-from vibey.application.engine.acp.acp_session_journal import AcpSessionJournal
-from vibey.application.engine.acp.dto import (
-    AcpSessionContext,
-    HubToolResult,
-    HubTurn,
-    LedgerPage,
-    SessionEvent,
-    SessionRecord,
-    SessionSummary,
+from vibey.application.engine.contracts.acp_session_context import AcpSessionContext
+from vibey.application.engine.contracts.hub_tool_result import HubToolResult
+from vibey.application.engine.contracts.hub_turn import HubTurn
+from vibey.application.engine.contracts.ledger_page import LedgerPage
+from vibey.application.engine.contracts.session_event import SessionEvent
+from vibey.application.engine.contracts.session_record import SessionRecord
+from vibey.application.engine.contracts.session_summary import SessionSummary
+from vibey.application.engine.services.acp_agent import AcpAgent
+from vibey.application.engine.services.acp_gate_prompter import AcpGatePrompter
+from vibey.application.engine.services.acp_journaling_channel import AcpJournalingChannel
+from vibey.application.engine.services.acp_live_feed import AcpLiveFeed
+from vibey.application.engine.services.acp_prompt_turn import AcpPromptTurn
+from vibey.application.engine.services.acp_session_journal import AcpSessionJournal
+from vibey.application.engine.services.interfaces.acp_bootstrap_interface import (
+    AcpBootstrapInterface,
 )
-from vibey.application.engine.acp.interfaces.acp_bootstrap_interface import AcpBootstrapInterface
-from vibey.domain.engine.acp.gate_permission import GatePermissionMapper
-from vibey.domain.engine.acp.modes import AcpModes
-from vibey.domain.engine.acp.protocol import StopReason
-from vibey.domain.engine.acp.session_log import SessionEventConflict, UnknownAcpSession
-from vibey.domain.engine.acp.session_replay import SESSION_REPLAY
-from vibey.domain.engine.acp.session_state import AcpSessionState
-from vibey.domain.engine.acp.settings import AcpSettings
-from vibey.domain.engine.acp.update_mapper import AcpUpdateMapper
-from vibey.domain.engine.host_tools import HOST_TOOL_CATALOG, MAX_RESPONSE_CHARS
-from vibey.domain.engine.hub_chat import HUB_CHAT
-from vibey.domain.engine.hub_scope import AGENT_DEFAULT_SCOPES, HubScope
-from vibey.domain.engine.interfaces.hub_chat_interface import HubChatInterface
+from vibey.domain.engine.models.hub_scope import HubScope
+from vibey.domain.engine.models.session_event_conflict import SessionEventConflict
+from vibey.domain.engine.models.stop_reason import StopReason
+from vibey.domain.engine.models.unknown_acp_session import UnknownAcpSession
+from vibey.domain.engine.services.acp_modes import AcpModes
+from vibey.domain.engine.services.acp_session_replay import AcpSessionReplay
+from vibey.domain.engine.services.acp_session_state import AcpSessionState
+from vibey.domain.engine.services.acp_settings import AcpSettings
+from vibey.domain.engine.services.acp_update_mapper import AcpUpdateMapper
+from vibey.domain.engine.services.gate_permission_mapper import GatePermissionMapper
+from vibey.domain.engine.services.host_tools import HostTools
+from vibey.domain.engine.services.hub_chat import HubChat
+from vibey.domain.engine.services.hub_scope_support import HubScopeSupport
+from vibey.domain.engine.services.interfaces.hub_chat_interface import HubChatInterface
 
 
 class FakeChannel:
@@ -141,7 +143,7 @@ class FakeHub:
         turn: HubTurn | None = None,
         *,
         error: Exception | None = None,
-        scopes: frozenset[HubScope] = AGENT_DEFAULT_SCOPES,
+        scopes: frozenset[HubScope] = HubScopeSupport.AGENT_DEFAULT_SCOPES,
     ) -> None:
         self.turn = turn or HubTurn(reply="Done.", tool_calls=(), gates=(), project_id=None)
         self.error = error
@@ -290,8 +292,8 @@ def build_turn(
     hub: FakeHub,
     *,
     settings: AcpSettings | None = None,
-    chat: HubChatInterface = HUB_CHAT,
-    max_result_chars: int = MAX_RESPONSE_CHARS,
+    chat: HubChatInterface = HubChat.hub_chat(),
+    max_result_chars: int = HostTools.MAX_RESPONSE_CHARS,
 ) -> AcpPromptTurn:
     chosen = settings or AcpSettings()
     return AcpPromptTurn(
@@ -301,7 +303,7 @@ def build_turn(
         AcpModes(chosen),
         AcpUpdateMapper(),
         chat,
-        HOST_TOOL_CATALOG,
+        HostTools.host_tool_catalog(),
         build_gates(channel, hub, settings=chosen, max_result_chars=max_result_chars),
         max_result_chars=max_result_chars,
     )
@@ -312,7 +314,7 @@ def build_gates(
     hub: FakeHub,
     *,
     settings: AcpSettings | None = None,
-    max_result_chars: int = MAX_RESPONSE_CHARS,
+    max_result_chars: int = HostTools.MAX_RESPONSE_CHARS,
 ) -> AcpGatePrompter:
     chosen = settings or AcpSettings()
     return AcpGatePrompter(
@@ -322,7 +324,7 @@ def build_gates(
         AcpModes(chosen),
         AcpUpdateMapper(),
         GatePermissionMapper.from_settings(chosen),
-        HOST_TOOL_CATALOG,
+        HostTools.host_tool_catalog(),
         max_result_chars=max_result_chars,
     )
 
@@ -353,15 +355,15 @@ def build_agent(
     chosen = settings or AcpSettings()
     pool = iter(ids)
     kept = journal or AcpSessionJournal(hub, chosen, channel, AcpUpdateMapper())
-    journaled = AcpJournalingChannel(channel, kept, SESSION_REPLAY)
+    journaled = AcpJournalingChannel(channel, kept, AcpSessionReplay.session_replay())
     return AcpAgent(
         channel,
         hub,
         chosen,
         AcpModes(chosen),
         AcpUpdateMapper(),
-        HUB_CHAT,
-        HOST_TOOL_CATALOG,
+        HubChat.hub_chat(),
+        HostTools.host_tool_catalog(),
         lambda: build_turn(journaled, hub, settings=chosen),  # type: ignore[arg-type]
         feed=AcpLiveFeed(hub, channel, AcpUpdateMapper(), chosen, sleep=_yield),
         journal=kept,

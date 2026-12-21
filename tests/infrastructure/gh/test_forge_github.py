@@ -20,12 +20,16 @@ from typing import Any
 
 import pytest
 
-from vibey.infrastructure.gh import tidy
-from vibey.infrastructure.gh.config import GhConfig, PlatformConfig, TidyConfig
-from vibey.infrastructure.gh.forge import ForgeRelease
-from vibey.infrastructure.gh.forge_github import GH_DEFAULT_HOST, GitHubForge
-from vibey.infrastructure.gh.gh_transport import GhTransport
-from vibey.infrastructure.gh.interfaces.forge_adapter_interface import ForgeAdapterInterface
+from vibey.infrastructure.gh.models.forge_release import ForgeRelease
+from vibey.infrastructure.gh.models.gh_config import GhConfig
+from vibey.infrastructure.gh.models.tidy_config import TidyConfig
+from vibey.infrastructure.gh.services.gh_transport import GhTransport
+from vibey.infrastructure.gh.services.git_hub_forge import GitHubForge
+from vibey.infrastructure.gh.services.interfaces.forge_adapter_interface import (
+    ForgeAdapterInterface,
+)
+from vibey.infrastructure.gh.services.platform_config import PlatformConfig
+from vibey.infrastructure.gh.services.tidy_report import TidyReport
 
 PR_HEADS = ["pr", "list", "--json", "headRefName", "--limit", "200"]
 RELEASES = ["release", "list", "--json", "tagName,name,isDraft", "--limit", "100"]
@@ -103,7 +107,7 @@ class Before:
         return False
 
     @classmethod
-    def survey(cls, cfg: GhConfig, local: bool = True, refresh: bool = True) -> tidy.TidyReport:
+    def survey(cls, cfg: GhConfig, local: bool = True, refresh: bool = True) -> TidyReport:
         _git, _contained = cls._git, cls._contained
         root = cfg.root
         kept = cls._kept(cfg)
@@ -112,9 +116,7 @@ class Before:
             _git(root, "fetch", "--prune", "--quiet", "origin")
         kept_remote = [f"origin/{b}" for b in kept if _git(root, "rev-parse", f"origin/{b}")]
         if not kept_remote:
-            return tidy.TidyReport(
-                problems=("no kept branch resolves on origin; refusing to judge",)
-            )
+            return TidyReport(problems=("no kept branch resolves on origin; refusing to judge",))
         pr_heads, forge_problem = cls._open_pr_heads(root)
         judged = not forge_problem
         if forge_problem:
@@ -194,7 +196,7 @@ class Before:
                 _git(root, "status", "--porcelain", "--untracked-files=normal").splitlines()
             )
 
-        return tidy.TidyReport(
+        return TidyReport(
             remote_merged=tuple(remote_merged),
             local_merged=tuple(local_merged),
             local_gone=tuple(local_gone),
@@ -382,7 +384,7 @@ def test_the_survey_asks_gh_the_same_questions_and_reports_the_same(
     cfg = _github_config(clone)
     seen = witness.compare(
         lambda: Before.survey(cfg, local=local, refresh=refresh),
-        lambda: tidy.survey(cfg, local=local, refresh=refresh),
+        lambda: TidyReport.survey(cfg, local=local, refresh=refresh),
     )
     assert seen["invocations"] == [
         {"argv": PR_HEADS, "cwd": str(clone), "stdin": None},
@@ -408,7 +410,7 @@ def test_the_survey_says_the_same_thing_when_there_is_no_gh_at_all(witness, clon
 
     monkeypatch.setattr(subprocess, "run", without_gh)
     cfg = _github_config(clone)
-    seen = witness.compare(lambda: Before.survey(cfg), lambda: tidy.survey(cfg))
+    seen = witness.compare(lambda: Before.survey(cfg), lambda: TidyReport.survey(cfg))
     assert seen["invocations"] == [] and seen["calls"] == []
     assert seen["outcome"].problems == (
         "the GitHub CLI (`gh`) is not installed; merged branches were not judged",
@@ -422,7 +424,7 @@ def test_the_survey_refuses_to_judge_before_it_asks_the_forge_anything(witness, 
     solo = tmp_path / "solo"
     subprocess.run(["git", "init", "-q", str(solo)], check=True)
     cfg = _github_config(solo)
-    seen = witness.compare(lambda: Before.survey(cfg), lambda: tidy.survey(cfg))
+    seen = witness.compare(lambda: Before.survey(cfg), lambda: TidyReport.survey(cfg))
     assert seen["invocations"] == []
     assert seen["outcome"].problems == ("no kept branch resolves on origin; refusing to judge",)
 
@@ -430,7 +432,7 @@ def test_the_survey_refuses_to_judge_before_it_asks_the_forge_anything(witness, 
 def test_the_survey_keeps_an_extra_kept_branch_the_same_way(witness, clone):
     witness.fake.script({key(PR_HEADS): {"out": "[]"}, key(RELEASES): {"out": "[]"}})
     cfg = _github_config(clone, tidy=TidyConfig(keep_branches=("merged-work",)))
-    seen = witness.compare(lambda: Before.survey(cfg), lambda: tidy.survey(cfg))
+    seen = witness.compare(lambda: Before.survey(cfg), lambda: TidyReport.survey(cfg))
     assert seen["outcome"].remote_merged == ("open-head",)
 
 
@@ -442,7 +444,7 @@ def test_the_adapter_is_the_declared_seam():
     assert isinstance(forge, ForgeAdapterInterface)
     assert isinstance(forge.transport, GhTransport)
     assert forge.transport.host is None
-    assert GH_DEFAULT_HOST == "github.com"
+    assert GitHubForge.GH_DEFAULT_HOST == "github.com"
 
 
 def test_heads_keep_only_named_heads(fake_gh, clone):

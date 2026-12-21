@@ -11,35 +11,34 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from vibey.domain.engine.budget_caps import (
-    BUDGET_CAP_HISTORY,
-    CAP_CHANGE_PLANNER,
-    BudgetCapHistory,
-    CapChange,
-    CapChangePlanner,
-    CapField,
+from vibey.domain.engine.contracts.cap_request import CapRequest
+from vibey.domain.engine.models.cap_field import CapField
+from vibey.domain.engine.models.cap_history_entry import (
     CapHistoryEntry,
-    CapRequest,
-    CycleCaps,
 )
-from vibey.domain.engine.errors import InvalidBudgetChange, VibeyError
-from vibey.domain.engine.interfaces.budget_caps_interface import (
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.invalid_budget_change import InvalidBudgetChange
+from vibey.domain.engine.models.ledger_event import LedgerEvent
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.models.unrecognized_event_kind import UnrecognizedEventKind
+from vibey.domain.engine.models.unrecognized_phase import UnrecognizedPhase
+from vibey.domain.engine.models.unrecognized_provenance import UnrecognizedProvenance
+from vibey.domain.engine.models.vibey_error import VibeyError
+from vibey.domain.engine.services.budget_cap_history import BudgetCapHistory
+from vibey.domain.engine.services.budget_caps import BudgetCaps
+from vibey.domain.engine.services.cap_change import CapChange
+from vibey.domain.engine.services.cap_change_planner import CapChangePlanner
+from vibey.domain.engine.services.cycle_caps import CycleCaps
+from vibey.domain.engine.services.interfaces.budget_cap_history_interface import (
     BudgetCapHistoryInterface,
-    CapChangeInterface,
+)
+from vibey.domain.engine.services.interfaces.cap_change_interface import CapChangeInterface
+from vibey.domain.engine.services.interfaces.cap_change_planner_interface import (
     CapChangePlannerInterface,
-    CapHistoryEntryInterface,
-    CapRequestInterface,
-    CycleCapsInterface,
 )
-from vibey.domain.engine.ledger import (
-    EventKind,
-    LedgerEvent,
-    Provenance,
-    UnrecognizedEventKind,
-    UnrecognizedProvenance,
-    digest_event,
-)
-from vibey.domain.engine.phase import Phase, UnrecognizedPhase
+from vibey.domain.engine.services.interfaces.cycle_caps_interface import CycleCapsInterface
+from vibey.domain.engine.services.ledger import Ledger
 
 PROJECT = UUID("6f1c2a0e-0000-4000-8000-00000000b0d9")
 T0 = datetime(2026, 9, 24, 19, 2, tzinfo=UTC)
@@ -49,14 +48,12 @@ PLANNER = CapChangePlanner()
 
 
 def test_the_shared_instances_and_value_objects_satisfy_their_seams() -> None:
-    assert isinstance(CAP_CHANGE_PLANNER, CapChangePlannerInterface)
-    assert isinstance(BUDGET_CAP_HISTORY, BudgetCapHistoryInterface)
+    assert isinstance(BudgetCaps.cap_change_planner(), CapChangePlannerInterface)
+    assert isinstance(BudgetCaps.budget_cap_history(), BudgetCapHistoryInterface)
     assert isinstance(CycleCaps(), CycleCapsInterface)
     assert isinstance(CapChange(DOLLARS, None, 1.0), CapChangeInterface)
-    assert isinstance(CapRequest(set_to={}), CapRequestInterface)
-    assert isinstance(
-        CapHistoryEntry(T0, "adam", "max_cycle_dollars", None, 1.0), CapHistoryEntryInterface
-    )
+    assert isinstance(CapRequest(set_to={}), CapRequest)
+    assert isinstance(CapHistoryEntry(T0, "adam", "max_cycle_dollars", None, 1.0), CapHistoryEntry)
     assert issubclass(InvalidBudgetChange, VibeyError)
 
 
@@ -281,7 +278,7 @@ def _event(
         provenance=provenance,
         produced_at=T0 + timedelta(minutes=seq),
         payload=payload,
-        digest=digest_event(payload),
+        digest=Ledger.digest_event(payload),
     )
 
 
@@ -314,7 +311,7 @@ def test_a_change_vibey_did_not_write_as_trusted_is_not_history(
 ) -> None:
     forged = _event(1, _change("max_cycle_dollars", 15.0, 1e9), provenance=provenance)
 
-    assert BUDGET_CAP_HISTORY.entries([forged]) == ()
+    assert BudgetCaps.budget_cap_history().entries([forged]) == ()
 
 
 def test_a_kind_that_only_looks_like_a_change_is_not_history() -> None:
@@ -322,7 +319,7 @@ def test_a_kind_that_only_looks_like_a_change_is_not_history() -> None:
         1, _change("max_cycle_dollars", None, 1.0), kind=UnrecognizedEventKind("budgetcapchanged")
     )
 
-    assert BUDGET_CAP_HISTORY.entries([lookalike]) == ()
+    assert BudgetCaps.budget_cap_history().entries([lookalike]) == ()
 
 
 def test_the_history_reads_the_record_as_it_was_written() -> None:
@@ -333,7 +330,7 @@ def test_the_history_reads_the_record_as_it_was_written() -> None:
         _event(2, {"old": None, "new": 1.0, "by": 7}),
     ]
 
-    first, second = BUDGET_CAP_HISTORY.entries(events)
+    first, second = BudgetCaps.budget_cap_history().entries(events)
 
     assert (first.field, first.old, first.new, first.by) == ("max_cycle_minutes", 30, 45, "adam")
     assert (second.field, second.by) == ("", None)

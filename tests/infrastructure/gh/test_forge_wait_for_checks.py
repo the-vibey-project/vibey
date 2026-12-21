@@ -6,10 +6,10 @@ from __future__ import annotations
 import time
 from typing import Any
 
-from vibey.infrastructure.gh.forge_forgejo import ForgejoForge
-from vibey.infrastructure.gh.forge_github import GitHubForge
-from vibey.infrastructure.gh.forge_gitlab import GitLabForge
-from vibey.infrastructure.gh.gh_transport import GhTransport
+from vibey.infrastructure.gh.services.forgejo_forge import ForgejoForge
+from vibey.infrastructure.gh.services.gh_transport import GhTransport
+from vibey.infrastructure.gh.services.git_hub_forge import GitHubForge
+from vibey.infrastructure.gh.services.git_lab_forge import GitLabForge
 
 PULL = "repos/o/r/pulls/5"
 SHA = "abcdef0123456789"

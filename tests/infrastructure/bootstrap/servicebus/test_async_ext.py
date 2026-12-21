@@ -3,7 +3,8 @@
 
 from __future__ import annotations
 
-from vibey.infrastructure.bootstrap.servicebus import ReplayGuard, service_bus_transport_type
+from vibey.infrastructure.bootstrap.services.async_ext import AsyncExt
+from vibey.infrastructure.bootstrap.services.replay_guard import ReplayGuard
 
 
 def test_replay_guard_dedupes() -> None:
@@ -13,4 +14,4 @@ def test_replay_guard_dedupes() -> None:
 
 
 def test_service_bus_transport_type_default() -> None:
-    assert service_bus_transport_type() in ("amqp", "websocket")
+    assert AsyncExt.service_bus_transport_type() in ("amqp", "websocket")

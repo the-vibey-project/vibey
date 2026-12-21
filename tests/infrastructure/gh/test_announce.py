@@ -22,40 +22,39 @@ from typing import Any, Self
 import pytest
 import yaml
 
-from vibey.cli.gh import cli
-from vibey.infrastructure.gh.announce import (
-    ANNOUNCED_STEP,
-    RUN_TITLE,
-    Announcement,
-    Announcer,
-    AnnounceRequest,
-    Change,
-    ChangelogComposer,
-    ChangeSet,
-    CommitRange,
-    CommitRecord,
-    DiscordWebhook,
-    Position,
-    ReleaseHistory,
-    Surface,
-)
-from vibey.infrastructure.gh.announce_records import KNOWN, REANCHORED, UNKNOWN
-from vibey.infrastructure.gh.config import (
-    AnnounceConfig,
-    GhConfig,
-    GithubReleaseConfig,
-    load_config,
-)
-from vibey.infrastructure.gh.install import TEMPLATES, render_workflow
-from vibey.infrastructure.gh.interfaces.announce_interface import (
-    AnnouncerInterface,
+from vibey.cli.gh.services.cli import Cli
+from vibey.infrastructure.gh.models.announce_config import AnnounceConfig
+from vibey.infrastructure.gh.models.announce_records import AnnounceRecords
+from vibey.infrastructure.gh.models.announcement import Announcement
+from vibey.infrastructure.gh.models.change import Change
+from vibey.infrastructure.gh.models.change_set import ChangeSet
+from vibey.infrastructure.gh.models.commit_range import CommitRange
+from vibey.infrastructure.gh.models.commit_record import CommitRecord
+from vibey.infrastructure.gh.models.gh_config import GhConfig
+from vibey.infrastructure.gh.models.github_release_config import GithubReleaseConfig
+from vibey.infrastructure.gh.models.position import Position
+from vibey.infrastructure.gh.models.surface import Surface
+from vibey.infrastructure.gh.services.action import Action
+from vibey.infrastructure.gh.services.announce import Announce
+from vibey.infrastructure.gh.services.announce_request import AnnounceRequest
+from vibey.infrastructure.gh.services.announcer import Announcer
+from vibey.infrastructure.gh.services.changelog_composer import ChangelogComposer
+from vibey.infrastructure.gh.services.discord_webhook import DiscordWebhook
+from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
+from vibey.infrastructure.gh.services.interfaces.announcer_interface import AnnouncerInterface
+from vibey.infrastructure.gh.services.interfaces.changelog_composer_interface import (
     ChangelogComposerInterface,
+)
+from vibey.infrastructure.gh.services.interfaces.release_history_interface import (
     ReleaseHistoryInterface,
+)
+from vibey.infrastructure.gh.services.interfaces.webhook_poster_interface import (
     WebhookPosterInterface,
 )
+from vibey.infrastructure.gh.services.release_history import ReleaseHistory
 
 GOLDEN = Path(__file__).resolve().parents[2] / "golden" / "gh"
-WORKFLOW = TEMPLATES.parent / "workflows" / "release-surfaces.yml"
+WORKFLOW = Action.TEMPLATES.parent / "workflows" / "release-surfaces.yml"
 REPO = "octo/widgets"
 HEAD = "c" * 40
 BASE = "b" * 40
@@ -452,7 +451,7 @@ def _jobs(conclusion: str) -> dict[str, Any]:
         "jobs": [
             {"steps": None},
             {"steps": [{"name": "Other step", "conclusion": "success"}]},
-            {"steps": [{"name": ANNOUNCED_STEP, "conclusion": conclusion}]},
+            {"steps": [{"name": Announce.ANNOUNCED_STEP, "conclusion": conclusion}]},
         ]
     }
 
@@ -634,7 +633,7 @@ def test_the_first_announcement_re_anchors_and_says_so(tmp_path):
     history = ScriptedHistory(commits={HEAD: _commit("fix(x): mend (#8)", HEAD)})
     announcement = Announcer(GhConfig(root=tmp_path), history).compose(_request(tmp_path))
     content = announcement.content
-    assert announcement.position == REANCHORED
+    assert announcement.position == AnnounceRecords.REANCHORED
     assert "re-anchored here (no earlier announcement is recorded) — this commit only:" in (content)
     assert "- Fix · x: mend" in content
     assert f"[this commit](<{SERVER}/{REPO}/commit/{HEAD}>)" in content
@@ -652,7 +651,7 @@ def test_an_unreadable_history_is_unknown_and_not_recorded(tmp_path):
         commits={HEAD: _commit("fix(x): mend (#8)", HEAD)},
     )
     announcement = Announcer(GhConfig(root=tmp_path), history).compose(_request(tmp_path))
-    assert announcement.position == UNKNOWN
+    assert announcement.position == AnnounceRecords.UNKNOWN
     assert announcement.content.splitlines()[0].endswith(
         "changes since: unknown (HTTP 502 from the Actions API) — this commit only; "
         "the next announcement covers the span again:"
@@ -662,21 +661,25 @@ def test_an_unreadable_history_is_unknown_and_not_recorded(tmp_path):
 def test_a_commit_already_announced_is_a_duplicate(tmp_path):
     announcer = Announcer(GhConfig(root=tmp_path), ScriptedHistory(position=Position(HEAD)))
     announcement = announcer.compose(_request(tmp_path))
-    assert announcement.duplicate and announcement.position == KNOWN
+    assert announcement.duplicate and announcement.position == AnnounceRecords.KNOWN
     assert announcement.content.splitlines()[0].endswith("· already announced")
 
 
 @pytest.mark.parametrize(
     "answer, reason, position",
     [
-        ((None, "the compare API did not answer"), "changes since: unknown (the compare", UNKNOWN),
+        (
+            (None, "the compare API did not answer"),
+            "changes since: unknown (the compare",
+            AnnounceRecords.UNKNOWN,
+        ),
         (
             (CommitRange("diverged", 0, (), ""), ""),
             (
                 "re-anchored here (the last announced commit bbbbbbbbbbbb is not behind this one "
                 "(diverged; history was rewritten))"
             ),
-            REANCHORED,
+            AnnounceRecords.REANCHORED,
         ),
     ],
 )
@@ -923,7 +926,7 @@ def test_the_command_posts_through_the_cli(tmp_path, monkeypatch, capsys, stub):
     args += ["--repository", REPO, "--run-id", "", "--site-dir", str(tmp_path)]
     with stub(204) as server:
         monkeypatch.setenv("DISCORD_WEBHOOK_URL", server.url)
-        assert cli.main(args) == 0
+        assert Cli.main(args) == 0
     printed = capsys.readouterr().out
     assert printed.startswith("announce: posted 1 change") and server.url not in printed
     assert "old: not this release" in ComposerEscape.plain(server.received[0]["content"])
@@ -934,7 +937,7 @@ def test_the_command_passes_with_no_secret(tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
     monkeypatch.delenv("DISCORD_WEBHOOK_URL", raising=False)
     args = ["announce", "--channel", "develop", "--branch", "develop", "--sha", HEAD]
-    assert cli.main([*args, "--repository", REPO]) == 0
+    assert Cli.main([*args, "--repository", REPO]) == 0
     assert "nothing posted" in capsys.readouterr().out
 
 
@@ -1007,7 +1010,7 @@ def test_the_golden_announcement(tmp_path):
 
 
 def _rendered_workflow(tmp_path: Path) -> dict[str, Any]:
-    return yaml.safe_load(render_workflow(WORKFLOW, GhConfig(root=tmp_path)))
+    return yaml.safe_load(Action.render_workflow(WORKFLOW, GhConfig(root=tmp_path)))
 
 
 def test_the_run_name_records_what_the_history_reads_back(tmp_path):
@@ -1019,7 +1022,7 @@ def test_the_run_name_records_what_the_history_reads_back(tmp_path):
     assert branch_expr in run_name and ref_expr in run_name
     for ref in (BASE, "35999517673"):
         title = run_name.replace(branch_expr, "develop").replace(ref_expr, ref)
-        match = RUN_TITLE.search(title)
+        match = Announce.RUN_TITLE.search(title)
         assert match is not None and (match["branch"], match["ref"]) == ("develop", ref)
 
 
@@ -1027,8 +1030,10 @@ def test_the_position_marker_runs_only_when_the_post_was_accepted(tmp_path):
     steps = _rendered_workflow(tmp_path)["jobs"]["docs"]["steps"]
     names = [step.get("name") for step in steps]
     announce = steps[names.index("Announce the published surfaces")]
-    marker = steps[names.index(ANNOUNCED_STEP)]
-    assert names.index(ANNOUNCED_STEP) == names.index("Announce the published surfaces") + 1
+    marker = steps[names.index(Announce.ANNOUNCED_STEP)]
+    assert (
+        names.index(Announce.ANNOUNCED_STEP) == names.index("Announce the published surfaces") + 1
+    )
     assert announce["id"] == "announce"
     assert marker["if"] == (
         "steps.announce.outputs.posted == 'true' && steps.announce.outputs.position != 'unknown'"
@@ -1043,9 +1048,9 @@ def test_the_deployed_copy_matches_the_template():
     configuration renders. One tree, one copy -- no tenant's copy beside a workspace root's,
     and no walk up out of the checkout (a worktree inside another checkout would find that)."""
     root = Path(__file__).resolve().parents[3]
-    cfg = load_config(root)
+    cfg = InfrastructureGhConfig.load_config(root)
     deployed = root / ".github/workflows/release-surfaces.yml"
-    assert deployed.read_text(encoding="utf-8") == render_workflow(WORKFLOW, cfg), root
+    assert deployed.read_text(encoding="utf-8") == Action.render_workflow(WORKFLOW, cfg), root
 
 
 # ---------------------------------------------------------------------------------------
@@ -1057,11 +1062,14 @@ def test_the_announce_table_is_read_from_the_config_file(tmp_path):
         "[announce]\nmax_changes = 5\nwebhook_secret = 'HOOK'\n"
         "noise_patterns = ['^wip']\n[announce.groups]\nNew = ['feat']\n"
     )
-    cfg = load_config(tmp_path).announce
+    cfg = InfrastructureGhConfig.load_config(tmp_path).announce
     assert (cfg.max_changes, cfg.webhook_secret, cfg.noise_patterns) == (5, "HOOK", ("^wip",))
     assert cfg.groups == (("New", ("feat",)),)
     assert dict(cfg.type_words)["feat"] == "Feature"
-    assert load_config(tmp_path.parent / "nowhere-at-all").announce == AnnounceConfig()
+    assert (
+        InfrastructureGhConfig.load_config(tmp_path.parent / "nowhere-at-all").announce
+        == AnnounceConfig()
+    )
 
 
 @pytest.mark.parametrize(

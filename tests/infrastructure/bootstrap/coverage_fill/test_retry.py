@@ -5,13 +5,9 @@ from __future__ import annotations
 
 import pytest
 
-from vibey.infrastructure.bootstrap.exceptions import NetworkError, RateLimitError
-from vibey.infrastructure.bootstrap.retry import (
-    _is_rate_limit_or_http,
-    build_retry,
-    retry_ai_transient,
-    retry_azure_transient,
-)
+from vibey.infrastructure.bootstrap.models.network_error import NetworkError
+from vibey.infrastructure.bootstrap.models.rate_limit_error import RateLimitError
+from vibey.infrastructure.bootstrap.services.retry import Retry
 
 
 class FakeHttpError(Exception):
@@ -30,13 +26,13 @@ class FakeHttpError(Exception):
     ],
 )
 def test_rate_limit_or_http_detection(exc, expected):
-    assert _is_rate_limit_or_http(exc) is expected
+    assert Retry._is_rate_limit_or_http(exc) is expected
 
 
 def test_retries_until_it_succeeds():
     calls = {"n": 0}
 
-    @build_retry(
+    @Retry.build_retry(
         operation="op", retry_on=ValueError, max_attempts=4, wait_min_seconds=0, wait_max_seconds=0
     )
     def flaky():
@@ -52,7 +48,7 @@ def test_retries_until_it_succeeds():
 def test_gives_up_after_max_attempts_and_reraises():
     calls = {"n": 0}
 
-    @build_retry(
+    @Retry.build_retry(
         operation="op", retry_on=ValueError, max_attempts=2, wait_min_seconds=0, wait_max_seconds=0
     )
     def always_fails():
@@ -67,7 +63,7 @@ def test_gives_up_after_max_attempts_and_reraises():
 def test_an_unlisted_exception_is_not_retried():
     calls = {"n": 0}
 
-    @build_retry(
+    @Retry.build_retry(
         operation="op", retry_on=ValueError, max_attempts=5, wait_min_seconds=0, wait_max_seconds=0
     )
     def wrong_error():
@@ -82,7 +78,7 @@ def test_an_unlisted_exception_is_not_retried():
 def test_a_predicate_can_decide_what_is_retryable():
     calls = {"n": 0}
 
-    @build_retry(
+    @Retry.build_retry(
         operation="op",
         retry_on=lambda e: isinstance(e, FakeHttpError),
         max_attempts=3,
@@ -101,7 +97,7 @@ def test_a_predicate_can_decide_what_is_retryable():
 def test_rate_limit_callback_is_invoked():
     seen = []
 
-    @build_retry(
+    @Retry.build_retry(
         operation="op",
         retry_on=RateLimitError,
         max_attempts=3,
@@ -124,9 +120,9 @@ def test_rate_limit_callback_is_invoked():
         # The two presets deliberately retry different things: the Azure preset covers
         # transient network failures as well as throttling, while the AI preset exists for
         # Azure OpenAI rate-limit storms and retries RateLimitError only.
-        (retry_azure_transient, NetworkError),
-        (retry_azure_transient, RateLimitError),
-        (retry_ai_transient, RateLimitError),
+        (Retry.retry_azure_transient, NetworkError),
+        (Retry.retry_azure_transient, RateLimitError),
+        (Retry.retry_ai_transient, RateLimitError),
     ],
 )
 def test_presets_retry_what_they_are_for(preset, raises):
@@ -147,7 +143,9 @@ def test_the_ai_preset_does_not_retry_network_errors():
     """It is for rate-limit storms; a network failure is someone else's problem."""
     calls = {"n": 0}
 
-    @retry_ai_transient(operation="op", max_attempts=5, wait_min_seconds=0, wait_max_seconds=0)
+    @Retry.retry_ai_transient(
+        operation="op", max_attempts=5, wait_min_seconds=0, wait_max_seconds=0
+    )
     def flaky():
         calls["n"] += 1
         raise NetworkError("blip")

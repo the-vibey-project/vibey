@@ -5,14 +5,12 @@ from pathlib import Path
 
 import pytest
 
-from vibey.infrastructure.engine.engines.interfaces.worktree_files_interface import (
-    WorktreeFilesInterface,
+from vibey.infrastructure.engine.models.untrusted_path_error import UntrustedPathError
+from vibey.infrastructure.engine.models.worktree_files import (
+    WorktreeFiles,
 )
-from vibey.infrastructure.engine.engines.worktree_files import (
-    ContainedFiles,
-    PlainFiles,
-    UntrustedPathError,
-)
+from vibey.infrastructure.engine.services.contained_files import ContainedFiles
+from vibey.infrastructure.engine.services.plain_files import PlainFiles
 
 
 @pytest.fixture
@@ -166,14 +164,14 @@ def test_plain_files_do_the_same_things_over_ordinary_paths(tmp_path: Path) -> N
 
 
 def test_both_satisfy_the_interface(tmp_path: Path) -> None:
-    assert isinstance(ContainedFiles(tmp_path), WorktreeFilesInterface)
-    assert isinstance(PlainFiles(), WorktreeFilesInterface)
+    assert isinstance(ContainedFiles(tmp_path), WorktreeFiles)
+    assert isinstance(PlainFiles(), WorktreeFiles)
 
 
 def test_refusing_reads_answers_a_planted_link_as_absent_and_still_raises_on_writes(
     host: tuple[Path, Path], tmp_path: Path
 ) -> None:
-    from vibey.infrastructure.engine.engines.worktree_files import RefusingReads
+    from vibey.infrastructure.engine.services.refusing_reads import RefusingReads
 
     worktree, secret = host
     (worktree / "f").symlink_to(secret)

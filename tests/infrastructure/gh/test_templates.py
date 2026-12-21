@@ -20,33 +20,19 @@ from pathlib import Path
 import pytest
 import yaml
 
-import vibey.bootstrap
-import vibey.bootstrap.gh
-import vibey.bootstrap.gh.package_facade
-from vibey.infrastructure.gh.config import (
-    DEFAULT_SCAN_WORKFLOWS,
-    AiConfig,
-    DocumentationConfig,
-    GhConfig,
-    PrAutomationConfig,
-    PrAutomationFallbackConfig,
-    SocialSignalsConfig,
-    load_config,
-)
-from vibey.infrastructure.gh.fallback_pin import FallbackPinResolver, InstalledDistributions
-from vibey.infrastructure.gh.install import (
-    FALLBACK_DISTRIBUTION,
-    FALLBACK_INSTALL,
-    HOOKS_DIR,
-    TEMPLATES,
-    WORKFLOWS,
-    install,
-    installed,
-    render_hook,
-    render_workflow,
-)
+from vibey.domain.engine.models.vibey_version import VibeyVersion
+from vibey.infrastructure.gh.models.ai_config import AiConfig
+from vibey.infrastructure.gh.models.documentation_config import DocumentationConfig
+from vibey.infrastructure.gh.models.gh_config import GhConfig
+from vibey.infrastructure.gh.models.pr_automation_config import PrAutomationConfig
+from vibey.infrastructure.gh.models.pr_automation_fallback_config import PrAutomationFallbackConfig
+from vibey.infrastructure.gh.services.action import Action
+from vibey.infrastructure.gh.services.fallback_pin_resolver import FallbackPinResolver
+from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
+from vibey.infrastructure.gh.services.installed_distributions import InstalledDistributions
+from vibey.infrastructure.gh.services.social_signals_config import SocialSignalsConfig
 
-WORKFLOW_TEMPLATES = sorted(WORKFLOWS.glob("*.yml"))
+WORKFLOW_TEMPLATES = sorted(Action.WORKFLOWS.glob("*.yml"))
 REPO_WORKFLOWS = sorted((Path(__file__).resolve().parents[3] / ".github/workflows").glob("*.yml"))
 
 
@@ -102,7 +88,7 @@ def test_every_claude_json_schema_survives_argument_tokenization():
     review's two sit in one run-time choice, and each branch must tokenize on its own."""
     schemas = []
     for path in WORKFLOW_TEMPLATES:
-        rendered = render_workflow(path, GhConfig(root=Path(".")))
+        rendered = Action.render_workflow(path, GhConfig(root=Path(".")))
         for raw in rendered.splitlines():
             if "--json-schema " not in raw:
                 continue
@@ -368,9 +354,9 @@ def test_release_environments_are_disjoint_by_branch():
 
 
 def test_release_surfaces_preserve_both_docs_channels_and_publish_oci_packages():
-    text = (WORKFLOWS / "release-surfaces.yml").read_text(encoding="utf-8")
-    assert 'workflows: ["Release"]' in render_workflow(
-        WORKFLOWS / "release-surfaces.yml", GhConfig(root=Path("."))
+    text = (Action.WORKFLOWS / "release-surfaces.yml").read_text(encoding="utf-8")
+    assert 'workflows: ["Release"]' in Action.render_workflow(
+        Action.WORKFLOWS / "release-surfaces.yml", GhConfig(root=Path("."))
     )
     assert "github.event.workflow_run.conclusion == 'success'" in text
     assert "channel=develop" in text and "channel=main" in text
@@ -411,18 +397,20 @@ def test_release_surfaces_preserve_both_docs_channels_and_publish_oci_packages()
 
 
 def test_release_surfaces_google_analytics_is_generic_and_off_by_default(tmp_path: Path):
-    text = (WORKFLOWS / "release-surfaces.yml").read_text(encoding="utf-8")
+    text = (Action.WORKFLOWS / "release-surfaces.yml").read_text(encoding="utf-8")
     assert "__VIBEY_GH_DOC_GOOGLE_ANALYTICS_ID__" in text
     assert "googletagmanager.com/gtag/js" in text
     assert "__GA_SNIPPET__" in text
     # An explicitly-default config, NOT load_config(): that read this repository's own
     # .vibey-gh.toml, so the assertion silently tested repo state rather than the default
     # — and broke the day the repo legitimately configured its own analytics id.
-    disabled = render_workflow(WORKFLOWS / "release-surfaces.yml", GhConfig(root=tmp_path))
+    disabled = Action.render_workflow(
+        Action.WORKFLOWS / "release-surfaces.yml", GhConfig(root=tmp_path)
+    )
     assert "__VIBEY_GH_DOC_GOOGLE_ANALYTICS_ID__" not in disabled
     assert 'GA_ID=""' in disabled
-    enabled = render_workflow(
-        WORKFLOWS / "release-surfaces.yml",
+    enabled = Action.render_workflow(
+        Action.WORKFLOWS / "release-surfaces.yml",
         GhConfig(
             root=tmp_path,
             documentation=DocumentationConfig(google_analytics_id="G-ABC1234567"),
@@ -440,8 +428,8 @@ def test_release_surfaces_installs_the_packages_the_site_actually_declares(tmp_p
     dependencies follow from its own configuration, so they can only be the adopter's to
     declare.
     """
-    rendered = render_workflow(
-        WORKFLOWS / "release-surfaces.yml",
+    rendered = Action.render_workflow(
+        Action.WORKFLOWS / "release-surfaces.yml",
         GhConfig(
             root=tmp_path,
             documentation=DocumentationConfig(
@@ -473,7 +461,9 @@ def test_release_surfaces_installs_the_packages_the_site_actually_declares(tmp_p
 
 def test_release_surfaces_adds_nothing_to_the_install_by_default(tmp_path: Path):
     """The default must stay a no-op: an adopter declaring nothing installs nothing extra."""
-    rendered = render_workflow(WORKFLOWS / "release-surfaces.yml", GhConfig(root=tmp_path))
+    rendered = Action.render_workflow(
+        Action.WORKFLOWS / "release-surfaces.yml", GhConfig(root=tmp_path)
+    )
     assert "__VIBEY_GH" not in rendered
     assert "'properdocs==1.6.7'" in rendered
     # The requirements-file hook is guarded by its own existence check, so a repository
@@ -492,7 +482,7 @@ def test_social_signals_are_injected_into_the_built_site_not_before_it(
     which also writes the funding footer it anchors to, and precede everything that
     publishes channel-site/ -- the artifact upload and the copy into the Pages tree."""
     cfg = GhConfig(root=tmp_path, social_signals=SocialSignalsConfig(enabled=enabled))
-    rendered = render_workflow(WORKFLOWS / "release-surfaces.yml", cfg)
+    rendered = Action.render_workflow(Action.WORKFLOWS / "release-surfaces.yml", cfg)
     steps = yaml.safe_load(rendered)["jobs"]["docs"]["steps"]
 
     def index(predicate) -> int:
@@ -514,7 +504,7 @@ def test_social_signals_are_injected_into_the_built_site_not_before_it(
 
 
 def test_documentation_workflow_authors_guarded_refresh_prs():
-    text = (WORKFLOWS / "documentation.yml").read_text(encoding="utf-8")
+    text = (Action.WORKFLOWS / "documentation.yml").read_text(encoding="utf-8")
     assert "name: Docs" in text
     assert "vibey-gh check --ci" in text
     assert "anthropics/claude-code-action@a874e9ecd7bb36efdad65429c6b35815f5a08f10" in text
@@ -532,7 +522,7 @@ def test_documentation_workflow_authors_guarded_refresh_prs():
 
 
 def test_pr_gate_requires_exact_head_semantic_documentation_review_for_every_author():
-    text = (WORKFLOWS / "pr-review.yml").read_text(encoding="utf-8")
+    text = (Action.WORKFLOWS / "pr-review.yml").read_text(encoding="utf-8")
     assert "Exact-head code and documentation review" in text
     assert "needs.evaluate.outputs.state == 'ready'" in text
     assert "repository-wide semantic documentation audit" in text
@@ -545,29 +535,29 @@ def test_pr_gate_requires_exact_head_semantic_documentation_review_for_every_aut
 def test_the_five_surface_self_test_is_this_project_s_own_and_ships_to_nobody():
     """`api-drift.yml` tests vibey-gh, so it is hand-authored here and shipped to no one.
 
-    It ran `from vibey.cli.gh.surfaces import …` and asserted *this* project's capability
+    It ran `from vibey.cli.gh.services.surfaces import …` and asserted *this* project's capability
     registry — while being installed into every adopting repository as a managed workflow
     and named in the default `scan_workflows`. An adopter got a required-looking gate that
     tested a library rather than their product, and had to work out for themselves that it
     should come back out. `ci.yml` and `release.yml` set the precedent: what is specific to
     one repository is that repository's to author.
     """
-    assert not (WORKFLOWS / "api-drift.yml").exists()
-    assert "API drift (Cloud Agents OpenAPI)" not in DEFAULT_SCAN_WORKFLOWS
+    assert not (Action.WORKFLOWS / "api-drift.yml").exists()
+    assert "API drift (Cloud Agents OpenAPI)" not in InfrastructureGhConfig.DEFAULT_SCAN_WORKFLOWS
     drift = Path(__file__).resolve().parents[3] / ".github/workflows/api-drift.yml"
     assert drift.is_file(), "this repository still needs its own five-surface self-test"
     text = drift.read_text(encoding="utf-8")
     assert "name: API drift (Cloud Agents OpenAPI)" in text
     assert "MCP, API, CLI, SDK, and webhook parity" in text
-    assert "from vibey.cli.gh.surfaces import CAPABILITIES, SURFACES, parity" in text
+    assert "from vibey.cli.gh.services.surfaces import CAPABILITIES, SURFACES, parity" in text
     assert "if tuple(actual) != expected_capabilities:" in text
     assert "if tuple(surfaces) != expected_surfaces" in text
     assert "if tuple(actual) != tuple(SURFACES):" not in text
 
 
 def test_security_and_api_drift_workflows_are_real_managed_gates():
-    text = (WORKFLOWS / "pr-review.yml").read_text(encoding="utf-8")
-    codeql = (WORKFLOWS / "codeql.yml").read_text(encoding="utf-8")
+    text = (Action.WORKFLOWS / "pr-review.yml").read_text(encoding="utf-8")
+    codeql = (Action.WORKFLOWS / "codeql.yml").read_text(encoding="utf-8")
     assert "name: CodeQL" in codeql
     assert "github/codeql-action/init@6d786de4d6f3531a740e445b53a42b622bbbace8" in codeql
     assert "github/codeql-action/analyze@6d786de4d6f3531a740e445b53a42b622bbbace8" in codeql
@@ -605,7 +595,7 @@ def test_security_and_api_drift_workflows_are_real_managed_gates():
     assert "Read that file before" in text
     # The schema is rendered from the review contract at install time, so the quoted field
     # names are looked for where they actually appear; the jq that aggregates them is not.
-    rendered = render_workflow(WORKFLOWS / "pr-review.yml", GhConfig(root=Path(".")))
+    rendered = Action.render_workflow(Action.WORKFLOWS / "pr-review.yml", GhConfig(root=Path(".")))
     for field in (
         "complete",
         "accurate",
@@ -645,7 +635,7 @@ def test_a_workflow_scope_rejection_is_named_not_buried():
     only trace was one line in a log nobody reads while the PR silently stopped
     advancing (#172). The template must warn before the doomed push and, on the
     rejection, say the operator-actionable sentence in the error and the job summary."""
-    text = (WORKFLOWS / "pr-review.yml").read_text(encoding="utf-8")
+    text = (Action.WORKFLOWS / "pr-review.yml").read_text(encoding="utf-8")
     assert "this repair edits .github/workflows/**" in text
     assert "Workflows (read-write) permission" in text
     assert "the repair itself succeeded" in text
@@ -662,7 +652,7 @@ def test_bot_initiated_chains_may_invoke_the_ai_steps():
     platform's own actor, and ONLY that actor: "*" would extend the trust to
     arbitrary third-party bots."""
     for name in ("pr-review.yml", "issue-automation.yml", "conversation.yml"):
-        text = (WORKFLOWS / name).read_text(encoding="utf-8")
+        text = (Action.WORKFLOWS / name).read_text(encoding="utf-8")
         uses = text.count("anthropics/claude-code-action@")
         allowed = text.count('allowed_bots: "github-actions,github-actions[bot]"')
         assert uses == allowed, f"{name}: {uses} AI call sites, {allowed} allowed_bots"
@@ -677,7 +667,7 @@ def test_recovery_reprobes_parked_prs_on_a_schedule_without_burning_budget():
     that path, and re-probing an unchanged head every cycle would burn the bounded
     repair budget on nothing new. The observed alternative was tonight's: five pull
     requests parked for hours with a human re-dispatching by hand."""
-    text = (WORKFLOWS / "pr-evaluate.yml").read_text(encoding="utf-8")
+    text = (Action.WORKFLOWS / "pr-evaluate.yml").read_text(encoding="utf-8")
     # The cadence is injected by install.py at the __VIBEY_GH_SCHEDULE__ placeholder —
     # never hardcoded in the template. A literal block alongside the placeholder gives
     # a rendered repository TWO `schedule:` keys under `on:`, which fails Actions'
@@ -706,7 +696,7 @@ def test_a_red_scan_gate_names_the_failing_checks_in_its_title():
     put the failing check names in the `PR evaluate / gate` title, not only in the
     summary a collapsing checks UI hides, and a green gate must keep its plain
     'scans passed' title (the limit orders the assignments)."""
-    text = (WORKFLOWS / "pr-evaluate.yml").read_text(encoding="utf-8")
+    text = (Action.WORKFLOWS / "pr-evaluate.yml").read_text(encoding="utf-8")
     assert 'title="${title} — failing: ${SCAN_FAILED_CHECKS}"' in text
     assert 'summary="${summary} Failing checks: ${SCAN_FAILED_CHECKS}."' in text
     assert 'title="PR evaluate: scans passed"' in text
@@ -724,7 +714,7 @@ def test_rendered_pr_automation_carries_exactly_one_schedule_key(tmp_path):
     auto-heal cadence. Render with it off: none at all. Two keys is not a style
     problem — Actions refuses to parse the file and the workflow disappears from
     the repository, taking the required gate with it."""
-    on = render_workflow(WORKFLOWS / "pr-evaluate.yml", GhConfig(root=tmp_path))
+    on = Action.render_workflow(Action.WORKFLOWS / "pr-evaluate.yml", GhConfig(root=tmp_path))
     assert on.count("\n  schedule:") == 1
     assert 'cron: "37 */2 * * *"' in on
     assert "47 */6" not in on
@@ -732,7 +722,7 @@ def test_rendered_pr_automation_carries_exactly_one_schedule_key(tmp_path):
     cfg = dataclasses.replace(
         base, pr_automation=dataclasses.replace(base.pr_automation, retain_schedule_backstop=False)
     )
-    off = render_workflow(WORKFLOWS / "pr-evaluate.yml", cfg)
+    off = Action.render_workflow(Action.WORKFLOWS / "pr-evaluate.yml", cfg)
     assert "\n  schedule:" not in off
     assert "schedule backstop disabled by .vibey-gh.toml" in off
 
@@ -740,7 +730,7 @@ def test_rendered_pr_automation_carries_exactly_one_schedule_key(tmp_path):
 def test_review_prompt_enforces_the_government_channel():
     """Sub-doctrine 2.a: everything assigned to industry or executives is also
     created for governments — the review judges channel parity on every head."""
-    text = (WORKFLOWS / "pr-review.yml").read_text(encoding="utf-8")
+    text = (Action.WORKFLOWS / "pr-review.yml").read_text(encoding="utf-8")
     flat = " ".join(text.split())
     assert "Enforce the government channel (sub-doctrine 2.a)" in flat
     assert "a government edition stands beside it" in flat
@@ -755,11 +745,11 @@ def test_every_workflow_name_is_configurable_and_renders_consistently(tmp_path):
     fossil, silently, because a trigger that never matches simply never runs."""
     import dataclasses
 
-    from vibey.infrastructure.gh.config import WorkflowNamesConfig
+    from vibey.infrastructure.gh.models.workflow_names_config import WorkflowNamesConfig
 
     base = GhConfig(root=tmp_path)
-    for name in sorted(p.name for p in WORKFLOWS.glob("*.yml")):
-        rendered = render_workflow(WORKFLOWS / name, base)
+    for name in sorted(p.name for p in Action.WORKFLOWS.glob("*.yml")):
+        rendered = Action.render_workflow(Action.WORKFLOWS / name, base)
         assert "__VIBEY_GH_WF_" not in rendered, f"{name} left a name unrendered"
 
     renamed = dataclasses.replace(
@@ -768,34 +758,34 @@ def test_every_workflow_name_is_configurable_and_renders_consistently(tmp_path):
             ci="CI/CD Pipeline", release="Publish", merge_train="Train"
         ),
     )
-    surfaces = render_workflow(WORKFLOWS / "release-surfaces.yml", renamed)
+    surfaces = Action.render_workflow(Action.WORKFLOWS / "release-surfaces.yml", renamed)
     assert 'workflows: ["Publish"]' in surfaces
-    repair = render_workflow(WORKFLOWS / "release-repair.yml", renamed)
+    repair = Action.render_workflow(Action.WORKFLOWS / "release-repair.yml", renamed)
     assert "CI/CD Pipeline" in repair and "Publish" in repair
     # A template's own name and the triggers watching it move together.
-    train = render_workflow(WORKFLOWS / "merge-train.yml", renamed)
-    promote = render_workflow(WORKFLOWS / "promote-to-main.yml", renamed)
+    train = Action.render_workflow(Action.WORKFLOWS / "merge-train.yml", renamed)
+    promote = Action.render_workflow(Action.WORKFLOWS / "promote-to-main.yml", renamed)
     assert "name: Train" in train
     assert 'workflows: ["Train"]' in promote
 
 
 def test_workflow_names_load_from_toml(tmp_path):
-    from vibey.infrastructure.gh.config import load_config
+    from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 
     (tmp_path / ".vibey-gh.toml").write_text(
         '[workflow_names]\nci = "CI/CD Pipeline"\nrelease = "Publish"\n', encoding="utf-8"
     )
-    names = load_config(tmp_path).workflow_names
+    names = InfrastructureGhConfig.load_config(tmp_path).workflow_names
     assert names.ci == "CI/CD Pipeline" and names.release == "Publish"
     assert names.provenance == "Provenance"  # unnamed fields keep their defaults
     (tmp_path / ".vibey-gh.toml").write_text("", encoding="utf-8")
-    assert load_config(tmp_path).workflow_names.ci == "CI"
+    assert InfrastructureGhConfig.load_config(tmp_path).workflow_names.ci == "CI"
 
 
 def test_release_surfaces_ships_the_corpus_index():
     """#249: the governance corpus index rides the channel site, so a fully-local
     deployment carries its law searchable and integrity-checkable offline."""
-    text = (WORKFLOWS / "release-surfaces.yml").read_text(encoding="utf-8")
+    text = (Action.WORKFLOWS / "release-surfaces.yml").read_text(encoding="utf-8")
     flat = " ".join(text.split())
     assert 'cp "__VIBEY_GH_DOC_CORPUS_INDEX__" channel-site/corpus-index.json' in flat
     # After the build, which cleans the site directory: copied before it, the index was
@@ -816,7 +806,7 @@ def test_only_the_tooling_repository_self_hosts_the_install():
         "github-release.yml",
         "release-surfaces.yml",
     ):
-        text = (WORKFLOWS / name).read_text(encoding="utf-8")
+        text = (Action.WORKFLOWS / name).read_text(encoding="utf-8")
         assert "vibey-(gh|bootstrap)" not in text, name
         if "installing from source" in text:
             assert 'name = "vibey-engine"' in text, name
@@ -825,7 +815,7 @@ def test_only_the_tooling_repository_self_hosts_the_install():
 def test_review_prompt_enforces_the_clean_repo():
     """Sub-doctrine 9.a: technical clutter blocks; human messiness is expressly
     welcome and never a finding."""
-    text = (WORKFLOWS / "pr-review.yml").read_text(encoding="utf-8")
+    text = (Action.WORKFLOWS / "pr-review.yml").read_text(encoding="utf-8")
     flat = " ".join(text.split())
     assert "Enforce the clean repo (sub-doctrine 9.a)" in flat
     assert "Human messiness is expressly welcome and never a finding" in flat
@@ -834,7 +824,7 @@ def test_review_prompt_enforces_the_clean_repo():
 def test_review_prompt_enforces_the_social_signals_oath():
     """Sub-doctrine 4.a: rendered social proof is attested human speech or it blocks —
     machine-manufactured testimony is false witness."""
-    text = (WORKFLOWS / "pr-review.yml").read_text(encoding="utf-8")
+    text = (Action.WORKFLOWS / "pr-review.yml").read_text(encoding="utf-8")
     flat = " ".join(text.split())
     assert "Enforce the social-signals oath (sub-doctrine 4.a)" in flat
     assert "machine-authored, synthetic, unattributed, or unverifiable is FALSE WITNESS" in flat
@@ -846,7 +836,7 @@ def test_review_prompt_enforces_unwind_immunity_with_the_minyan_of_ten():
     approvals are worthless toward the quorum. The review is the enforcement
     surface, so the prompt must state the rule, the quorum, and the not-an-unwind
     carve-out."""
-    text = (WORKFLOWS / "pr-review.yml").read_text(encoding="utf-8")
+    text = (Action.WORKFLOWS / "pr-review.yml").read_text(encoding="utf-8")
     flat = " ".join(text.split())
     assert "Enforce unwind immunity (Article IV.5-6)" in flat
     assert "no fewer than TEN named humans — a minyan" in flat
@@ -858,7 +848,7 @@ def test_review_prompt_judges_the_living_roadmap():
     """#211: the exact-head review owns roadmap LIVENESS — presence is the
     deterministic contract's job. The prompt must demand an existing roadmap that
     matches the repository's real trajectory, and must reserve 'done' for humans."""
-    text = (WORKFLOWS / "pr-review.yml").read_text(encoding="utf-8")
+    text = (Action.WORKFLOWS / "pr-review.yml").read_text(encoding="utf-8")
     flat = " ".join(text.split())
     assert "Verify the living roadmap under complete" in flat
     assert "docs/roadmap.md or ROADMAP.md" in flat
@@ -876,7 +866,7 @@ def test_readability_gate_judges_the_opening_and_the_audience_order():
     aggregation folds into `.pass`, so a reviewer cannot skip a judgment and still pass
     the gate. Phrases are asserted against wrap-normalized text: the prompt is prose and
     its line breaks are not part of the contract."""
-    text = (WORKFLOWS / "pr-review.yml").read_text(encoding="utf-8")
+    text = (Action.WORKFLOWS / "pr-review.yml").read_text(encoding="utf-8")
     flat = " ".join(text.split())
     for phrase in (
         "as if you had never seen this repository",
@@ -930,11 +920,11 @@ def test_readability_gate_judges_the_opening_and_the_audience_order():
         assert _composed_pass({field: False}) is False, field
     # The local fallback never asserts them: a diff-only model has no basis to certify a
     # README's opening, so they are reported unevaluated instead.
-    from vibey.infrastructure.gh import local_review
+    from vibey.infrastructure.gh.services.local_review import LocalReview
 
     for field in ("opening_accessible", "opening_bluf", "audience_order"):
-        assert field in local_review.UNEVALUATED_FIELDS
-        assert field not in local_review.REVIEW_SCHEMA["properties"]
+        assert field in LocalReview.UNEVALUATED_FIELDS
+        assert field not in LocalReview.REVIEW_SCHEMA["properties"]
 
 
 def test_the_site_publishes_its_own_book_and_paper_when_enabled(tmp_path):
@@ -942,14 +932,15 @@ def test_the_site_publishes_its_own_book_and_paper_when_enabled(tmp_path):
     /book.epub and /paper.pdf from the documentation they mirror, not from a release
     page. Off by default; the TeX engine is one pinned, checksummed binary because a
     full TeX Live costs minutes per deploy for one PDF."""
-    from vibey.infrastructure.gh.config import DocumentationConfig, GhConfig
-    from vibey.infrastructure.gh.install import render_workflow
+    from vibey.infrastructure.gh.models.documentation_config import DocumentationConfig
+    from vibey.infrastructure.gh.models.gh_config import GhConfig
+    from vibey.infrastructure.gh.services.action import Action
 
-    source = WORKFLOWS / "release-surfaces.yml"
-    off = render_workflow(source, GhConfig(root=tmp_path))
+    source = Action.WORKFLOWS / "release-surfaces.yml"
+    off = Action.render_workflow(source, GhConfig(root=tmp_path))
     assert '[ "false" = "true" ]' in off or "__VIBEY_GH_DOC_BOOK__" not in off
 
-    on = render_workflow(
+    on = Action.render_workflow(
         source,
         GhConfig(
             root=tmp_path,
@@ -1003,10 +994,10 @@ def test_the_docs_deploy_announces_itself_only_through_a_secret(tmp_path):
     rendered workflow names it and never carries its value, and a deploy with no secret says
     out loud that nothing was posted rather than failing or staying silent. The message
     itself is `vibey-gh announce` (test_announce.py); the workflow only calls it."""
-    from vibey.infrastructure.gh.config import GhConfig
-    from vibey.infrastructure.gh.install import render_workflow
+    from vibey.infrastructure.gh.models.gh_config import GhConfig
+    from vibey.infrastructure.gh.services.action import Action
 
-    on = render_workflow(WORKFLOWS / "release-surfaces.yml", GhConfig(root=tmp_path))
+    on = Action.render_workflow(Action.WORKFLOWS / "release-surfaces.yml", GhConfig(root=tmp_path))
     assert "- name: Announce the published surfaces" in on
     assert "DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}" in on
     assert "announce: no DISCORD_WEBHOOK_URL secret is set; nothing posted" in on
@@ -1032,11 +1023,12 @@ def test_the_docs_deploy_announces_itself_only_through_a_secret(tmp_path):
 
 def test_the_announcement_webhook_secret_is_configurable(tmp_path):
     """`[announce] webhook_secret` names the secret, in the expression and the log line."""
-    from vibey.infrastructure.gh.config import AnnounceConfig, GhConfig
-    from vibey.infrastructure.gh.install import render_workflow
+    from vibey.infrastructure.gh.models.announce_config import AnnounceConfig
+    from vibey.infrastructure.gh.models.gh_config import GhConfig
+    from vibey.infrastructure.gh.services.action import Action
 
     cfg = GhConfig(root=tmp_path, announce=AnnounceConfig(webhook_secret="COMMUNITY_HOOK"))
-    on = render_workflow(WORKFLOWS / "release-surfaces.yml", cfg)
+    on = Action.render_workflow(Action.WORKFLOWS / "release-surfaces.yml", cfg)
     assert "DISCORD_WEBHOOK_URL: ${{ secrets.COMMUNITY_HOOK }}" in on
     assert "announce: no COMMUNITY_HOOK secret is set; nothing posted" in on
     assert "__VIBEY_GH_ANNOUNCE" not in on
@@ -1045,11 +1037,12 @@ def test_the_announcement_webhook_secret_is_configurable(tmp_path):
 def test_the_papers_author_fields_are_quoted_for_the_shell(tmp_path):
     """The three author values become arguments of a shell command; an apostrophe in an
     affiliation (O'Reilly) must neither break that command nor be able to extend it."""
-    from vibey.infrastructure.gh.config import DocumentationConfig, GhConfig
-    from vibey.infrastructure.gh.install import render_workflow
+    from vibey.infrastructure.gh.models.documentation_config import DocumentationConfig
+    from vibey.infrastructure.gh.models.gh_config import GhConfig
+    from vibey.infrastructure.gh.services.action import Action
 
-    on = render_workflow(
-        WORKFLOWS / "release-surfaces.yml",
+    on = Action.render_workflow(
+        Action.WORKFLOWS / "release-surfaces.yml",
         GhConfig(
             root=tmp_path,
             documentation=DocumentationConfig(
@@ -1074,11 +1067,13 @@ def test_the_book_and_the_paper_are_findable_on_every_published_surface(tmp_path
     GitHub Release for that exact version. Every link is rendered from what the deploy
     actually produced -- file presence in the built site -- never from configuration, so
     a page can never link a PDF that was not built."""
-    from vibey.infrastructure.gh.config import DocumentationConfig, GhConfig, GithubReleaseConfig
-    from vibey.infrastructure.gh.install import SOURCE_RELEASE_ASSETS, render_workflow
+    from vibey.infrastructure.gh.models.documentation_config import DocumentationConfig
+    from vibey.infrastructure.gh.models.gh_config import GhConfig
+    from vibey.infrastructure.gh.models.github_release_config import GithubReleaseConfig
+    from vibey.infrastructure.gh.services.action import Action
 
-    source = WORKFLOWS / "release-surfaces.yml"
-    on = render_workflow(
+    source = Action.WORKFLOWS / "release-surfaces.yml"
+    on = Action.render_workflow(
         source,
         GhConfig(
             root=tmp_path,
@@ -1091,7 +1086,9 @@ def test_the_book_and_the_paper_are_findable_on_every_published_surface(tmp_path
     assert '"book_epub": (site / "book.epub").is_file()' in on
     assert '"book_docx": (site / "book.docx").is_file()' in on
     assert 'replace("__DOC_SURFACES__", encoded)' in on
-    script = (SOURCE_RELEASE_ASSETS / "javascripts" / "channel.js").read_text(encoding="utf-8")
+    script = (Action.SOURCE_RELEASE_ASSETS / "javascripts" / "channel.js").read_text(
+        encoding="utf-8"
+    )
     assert "'__DOC_SURFACES__'" in script
     # An unsubstituted placeholder must degrade to "nothing to show", never a syntax error.
     assert 'surfacesRaw.startsWith("{") ? JSON.parse(surfacesRaw) : {}' in script
@@ -1134,7 +1131,7 @@ def test_the_book_and_the_paper_are_findable_on_every_published_surface(tmp_path
     assert "no GitHub Release $TAG appeared within 10 minutes" in on
 
     # GitHub Releases off, or a different tag prefix: the gate and the tag follow.
-    off = render_workflow(
+    off = Action.render_workflow(
         source,
         GhConfig(
             root=tmp_path,
@@ -1151,10 +1148,12 @@ def test_a_manual_release_must_prove_its_commit_and_never_runs_its_code(tmp_path
     SHA is proven to be on the release branch with a successful release run for exactly
     that commit, and even then the code executed is the protected release branch's
     tooling -- the target is only ever read as data."""
-    from vibey.infrastructure.gh.config import GhConfig
-    from vibey.infrastructure.gh.install import render_workflow
+    from vibey.infrastructure.gh.models.gh_config import GhConfig
+    from vibey.infrastructure.gh.services.action import Action
 
-    rendered = render_workflow(WORKFLOWS / "github-release.yml", GhConfig(root=tmp_path))
+    rendered = Action.render_workflow(
+        Action.WORKFLOWS / "github-release.yml", GhConfig(root=tmp_path)
+    )
     parsed = yaml.safe_load(rendered)
     assert parsed["permissions"] == {"contents": "read"}
     verify, publish = parsed["jobs"]["verify"], parsed["jobs"]["publish"]
@@ -1184,11 +1183,12 @@ def test_review_plugins_are_configured_never_hard_coded(tmp_path):
     repository names is rendered into all three plugin-loading jobs, and a local
     marketplace resolves inside the trusted default-branch checkout, never the pull
     request's own tree."""
-    from vibey.infrastructure.gh.config import GhConfig, PrAutomationConfig
-    from vibey.infrastructure.gh.install import render_workflow
+    from vibey.infrastructure.gh.models.gh_config import GhConfig
+    from vibey.infrastructure.gh.models.pr_automation_config import PrAutomationConfig
+    from vibey.infrastructure.gh.services.action import Action
 
-    source = WORKFLOWS / "pr-review.yml"
-    default = render_workflow(source, GhConfig(root=tmp_path))
+    source = Action.WORKFLOWS / "pr-review.yml"
+    default = Action.render_workflow(source, GhConfig(root=tmp_path))
     assert "vibey-skills.git" not in default
     assert "__VIBEY_GH_PLUGIN" not in default
     jobs = yaml.safe_load(default)["jobs"]
@@ -1201,7 +1201,7 @@ def test_review_plugins_are_configured_never_hard_coded(tmp_path):
     assert len(loading) == 3
     assert all(not w["plugin_marketplaces"].strip() and not w["plugins"].strip() for w in loading)
 
-    configured = render_workflow(
+    configured = Action.render_workflow(
         source,
         GhConfig(
             root=tmp_path,
@@ -1242,7 +1242,7 @@ def test_review_plugins_are_configured_never_hard_coded(tmp_path):
     ],
 )
 def test_review_plugin_configuration_is_validated(marketplaces, plugins, message):
-    from vibey.infrastructure.gh.config import PrAutomationConfig
+    from vibey.infrastructure.gh.models.pr_automation_config import PrAutomationConfig
 
     with pytest.raises(ValueError, match=re.escape(message)):
         PrAutomationConfig(plugin_marketplaces=marketplaces, plugins=plugins)
@@ -1255,7 +1255,7 @@ def test_review_plugins_load_from_the_config_file(tmp_path):
         'plugins = ["quality-engineering@vibey-skills"]\n',
         encoding="utf-8",
     )
-    cfg = load_config(tmp_path)
+    cfg = InfrastructureGhConfig.load_config(tmp_path)
     assert cfg.pr_automation.plugin_marketplaces == ("src/skills",)
     assert cfg.pr_automation.plugins == ("quality-engineering@vibey-skills",)
 
@@ -1266,14 +1266,15 @@ def test_governance_is_published_on_every_surface_when_configured(tmp_path):
     and so as chapters of the book -- copied from its single source at build time; the
     theme links only the pages that were published; the chooser and llms.txt link it;
     and the corpus index ships after the build, from its configured path."""
-    from vibey.infrastructure.gh.config import DocumentationConfig, GhConfig
-    from vibey.infrastructure.gh.install import SOURCE_RELEASE_ASSETS, render_workflow
+    from vibey.infrastructure.gh.models.documentation_config import DocumentationConfig
+    from vibey.infrastructure.gh.models.gh_config import GhConfig
+    from vibey.infrastructure.gh.services.action import Action
 
-    source = WORKFLOWS / "release-surfaces.yml"
-    off = render_workflow(source, GhConfig(root=tmp_path))
+    source = Action.WORKFLOWS / "release-surfaces.yml"
+    off = Action.render_workflow(source, GhConfig(root=tmp_path))
     assert 'governance_source = ""' in off
     assert 'if [ -f "corpus-index.json" ]; then' in off
-    on = render_workflow(
+    on = Action.render_workflow(
         source,
         GhConfig(
             root=tmp_path,
@@ -1299,7 +1300,9 @@ def test_governance_is_published_on_every_surface_when_configured(tmp_path):
     assert 'if re.fullmatch(r"[a-z0-9][a-z0-9-]*", p.parent.name)' in on
     assert "<strong>Governance</strong>" in on
     assert "[ -f pages/main/governance/constitution/index.html ] && SURFACE_LINES=" in on
-    script = (SOURCE_RELEASE_ASSETS / "javascripts" / "channel.js").read_text(encoding="utf-8")
+    script = (Action.SOURCE_RELEASE_ASSETS / "javascripts" / "channel.js").read_text(
+        encoding="utf-8"
+    )
     assert "/^[a-z0-9][a-z0-9-]*$/.test(slug)" in script
     assert "encodeURIComponent(slug)" in script and "escapeText(" in script
     assert 'governanceLinks ? `<strong>Governance</strong> ${governanceLinks}` : ""' in script
@@ -1308,14 +1311,14 @@ def test_governance_is_published_on_every_surface_when_configured(tmp_path):
 @pytest.mark.parametrize("key", ["governance_source", "corpus_index"])
 @pytest.mark.parametrize("value", ["/abs", "~/home", "../escape", "has space", "quo'te", "do$llar"])
 def test_governance_paths_are_validated(key, value):
-    from vibey.infrastructure.gh.config import DocumentationConfig
+    from vibey.infrastructure.gh.models.documentation_config import DocumentationConfig
 
     with pytest.raises(ValueError, match=key):
         DocumentationConfig(**{key: value})
 
 
 def test_corpus_index_path_must_not_be_empty():
-    from vibey.infrastructure.gh.config import DocumentationConfig
+    from vibey.infrastructure.gh.models.documentation_config import DocumentationConfig
 
     with pytest.raises(ValueError, match="corpus_index must not be empty"):
         DocumentationConfig(corpus_index="")
@@ -1326,7 +1329,7 @@ def test_governance_settings_load_from_the_config_file(tmp_path):
         '[documentation]\ngovernance_source = "src/gh/docs"\ncorpus_index = "src/gh/corpus-index.json"\n',
         encoding="utf-8",
     )
-    cfg = load_config(tmp_path)
+    cfg = InfrastructureGhConfig.load_config(tmp_path)
     assert cfg.documentation.governance_source == "src/gh/docs"
     assert cfg.documentation.corpus_index == "src/gh/corpus-index.json"
 
@@ -1335,17 +1338,18 @@ def test_latex_renders_on_the_site_from_a_verified_self_served_mathjax(tmp_path)
     """documentation.math: math survives Markdown (arithmatex), and the reader's browser
     typesets it with a MathJax the site serves itself -- fetched at build time, pinned by
     version and checksum, verified before use -- never from a third-party CDN."""
-    from vibey.infrastructure.gh.config import DocumentationConfig, GhConfig
-    from vibey.infrastructure.gh.install import SOURCE_RELEASE_ASSETS, render_workflow
+    from vibey.infrastructure.gh.models.documentation_config import DocumentationConfig
+    from vibey.infrastructure.gh.models.gh_config import GhConfig
+    from vibey.infrastructure.gh.services.action import Action
 
-    source = WORKFLOWS / "release-surfaces.yml"
-    off = render_workflow(source, GhConfig(root=tmp_path))
+    source = Action.WORKFLOWS / "release-surfaces.yml"
+    off = Action.render_workflow(source, GhConfig(root=tmp_path))
     assert (
         'if [ "false" = "true" ]; then\n            python -m pip install --quiet \'pymdown-extensions==12.0\''
         in off
     )
     assert 'if "false" == "true":' in off
-    on = render_workflow(
+    on = Action.render_workflow(
         source, GhConfig(root=tmp_path, documentation=DocumentationConfig(math=True))
     )
     assert "python -m pip install --quiet 'pymdown-extensions==12.0'" in on
@@ -1355,7 +1359,7 @@ def test_latex_renders_on_the_site_from_a_verified_self_served_mathjax(tmp_path)
     assert '("javascripts/math.js", "javascripts/vendor/mathjax-tex-svg.js")' in on
     assert '{"pymdownx.arithmatex": {"generic": True}}' in on
     assert "cdn.jsdelivr" not in on and "cdnjs" not in on
-    script = (SOURCE_RELEASE_ASSETS / "javascripts" / "math.js").read_text(encoding="utf-8")
+    script = (Action.SOURCE_RELEASE_ASSETS / "javascripts" / "math.js").read_text(encoding="utf-8")
     assert 'processHtmlClass: "arithmatex"' in script
     assert "convertLatexFences();" in script
     assert "DOMContentLoaded" in script
@@ -1368,16 +1372,18 @@ def test_latex_renders_on_the_site_from_a_verified_self_served_mathjax(tmp_path)
 
 def test_math_loads_from_the_config_file(tmp_path):
     (tmp_path / ".vibey-gh.toml").write_text("[documentation]\nmath = true\n", encoding="utf-8")
-    assert load_config(tmp_path).documentation.math is True
+    assert InfrastructureGhConfig.load_config(tmp_path).documentation.math is True
 
 
 def test_promotion_installs_uv_before_it_bumps_and_relocks(tmp_path):
     """`vibey-gh promote` bumps pyproject.toml and re-locks uv.lock in the same commit,
     which runs `uv lock`; without uv on the runner the promotion fails outright."""
-    from vibey.infrastructure.gh.config import GhConfig
-    from vibey.infrastructure.gh.install import render_workflow
+    from vibey.infrastructure.gh.models.gh_config import GhConfig
+    from vibey.infrastructure.gh.services.action import Action
 
-    rendered = render_workflow(WORKFLOWS / "promote-to-main.yml", GhConfig(root=tmp_path))
+    rendered = Action.render_workflow(
+        Action.WORKFLOWS / "promote-to-main.yml", GhConfig(root=tmp_path)
+    )
     assert "astral-sh/setup-uv@85856786d1ce8acfbcc2f13a5f3fbd6b938f9f41 # v7.1.2" in rendered
     assert rendered.index("astral-sh/setup-uv@") < rendered.index("          vibey-gh promote ${{")
 
@@ -1390,15 +1396,16 @@ def test_funding_signage_is_opt_in_validated_and_verbatim(tmp_path):
     payment-processor link."""
     import pytest as _pytest
 
-    from vibey.infrastructure.gh.config import DocumentationConfig, GhConfig
-    from vibey.infrastructure.gh.install import render_workflow
+    from vibey.infrastructure.gh.models.documentation_config import DocumentationConfig
+    from vibey.infrastructure.gh.models.gh_config import GhConfig
+    from vibey.infrastructure.gh.services.action import Action
 
-    source = WORKFLOWS / "release-surfaces.yml"
-    off = render_workflow(source, GhConfig(root=tmp_path))
+    source = Action.WORKFLOWS / "release-surfaces.yml"
+    off = Action.render_workflow(source, GhConfig(root=tmp_path))
     assert "FUNDING_BITCOIN=''" in off and "FUNDING_MONERO=''" in off
     assert "FUNDING_ETHEREUM=''" in off
 
-    on = render_workflow(
+    on = Action.render_workflow(
         source,
         GhConfig(
             root=tmp_path,
@@ -1436,7 +1443,7 @@ def test_release_surfaces_smoke_checks_search_at_build_time():
     with zero documents only surface when a human types a query into a silent box. The
     build step must therefore prove the index parses and is non-empty, and that every
     search asset landed, before the site is uploaded."""
-    text = (WORKFLOWS / "release-surfaces.yml").read_text(encoding="utf-8")
+    text = (Action.WORKFLOWS / "release-surfaces.yml").read_text(encoding="utf-8")
     smoke = text.index("search smoke:")
     build = text.index("properdocs build --strict --config-file .properdocs-channel.yml")
     assert build < smoke, "the smoke test must run against the built channel site"
@@ -1452,7 +1459,7 @@ def test_release_surfaces_smoke_checks_search_at_build_time():
 
 
 def test_branch_intake_reopens_a_reused_branch_name_without_duplicating_open_prs():
-    text = (WORKFLOWS / "branch-intake.yml").read_text(encoding="utf-8")
+    text = (Action.WORKFLOWS / "branch-intake.yml").read_text(encoding="utf-8")
     assert "github.event.created == true" not in text
     assert "github.event.deleted != true" in text
     assert 'gh pr list --repo "$REPO" --state open --head "$HEAD_REF"' in text
@@ -1460,7 +1467,9 @@ def test_branch_intake_reopens_a_reused_branch_name_without_duplicating_open_prs
 
 
 def test_automation_bootstrap_is_explicit_exact_head_and_permanent_branch_safe():
-    text = render_workflow(WORKFLOWS / "automation-bootstrap.yml", GhConfig(root=Path(".")))
+    text = Action.render_workflow(
+        Action.WORKFLOWS / "automation-bootstrap.yml", GhConfig(root=Path("."))
+    )
     assert "workflow_dispatch:" in text
     assert "inputs.authorize == true" in text
     assert 'test "$permission" = admin' in text
@@ -1479,7 +1488,7 @@ def test_automation_bootstrap_names_no_check_of_its_own():
     came from vibey-gh's own hand-written workflows, not from any template, so it failed
     closed for every adopter, exactly when it was needed. The gates are now rendered from
     `[rulesets.integration] required_checks`; the template names none."""
-    template = (WORKFLOWS / "automation-bootstrap.yml").read_text(encoding="utf-8")
+    template = (Action.WORKFLOWS / "automation-bootstrap.yml").read_text(encoding="utf-8")
     for literal in (
         "Documentation contract",
         "Build",
@@ -1495,8 +1504,8 @@ def test_automation_bootstrap_names_no_check_of_its_own():
         "CHANGED_FILE_SCOPE: __VIBEY_GH_BOOTSTRAP_SCOPE__",
     ):
         assert placeholder in template
-    assert "__VIBEY_GH_BOOTSTRAP_" not in render_workflow(
-        WORKFLOWS / "automation-bootstrap.yml", GhConfig(root=Path("."))
+    assert "__VIBEY_GH_BOOTSTRAP_" not in Action.render_workflow(
+        Action.WORKFLOWS / "automation-bootstrap.yml", GhConfig(root=Path("."))
     )
 
 
@@ -1507,7 +1516,8 @@ def _bootstrap_config(
     ignored: tuple[str, ...] | None = None,
     self_source: str = ".",
 ) -> GhConfig:
-    from vibey.infrastructure.gh.config import RulesetConfig, RulesetsConfig
+    from vibey.infrastructure.gh.models.rulesets_config import RulesetsConfig
+    from vibey.infrastructure.gh.services.ruleset_config import RulesetConfig
 
     cfg = dataclasses.replace(GhConfig(root=root), self_source=self_source)
     if required is not None:
@@ -1521,7 +1531,9 @@ def _bootstrap_config(
 
 def _bootstrap_env(cfg: GhConfig) -> dict[str, str]:
     """The step's rendered `env:`, read back through YAML exactly as Actions reads it."""
-    parsed = yaml.safe_load(render_workflow(WORKFLOWS / "automation-bootstrap.yml", cfg))
+    parsed = yaml.safe_load(
+        Action.render_workflow(Action.WORKFLOWS / "automation-bootstrap.yml", cfg)
+    )
     (step,) = parsed["jobs"]["merge"]["steps"]
     return {key: str(value) for key, value in step["env"].items()}
 
@@ -1625,7 +1637,9 @@ def _run_bootstrap(
 
     if shutil.which("bash") is None or shutil.which("jq") is None:  # pragma: no cover
         pytest.skip("the bootstrap step needs bash and jq, which every GitHub runner has")
-    parsed = yaml.safe_load(render_workflow(WORKFLOWS / "automation-bootstrap.yml", cfg))
+    parsed = yaml.safe_load(
+        Action.render_workflow(Action.WORKFLOWS / "automation-bootstrap.yml", cfg)
+    )
     (step,) = parsed["jobs"]["merge"]["steps"]
     fake = tmp_path / "fake"
     fake.mkdir()
@@ -1815,7 +1829,7 @@ def test_automation_bootstrap_refuses_a_dispatcher_who_is_not_an_administrator(t
 
 
 def test_pr_review_requires_verified_repository_paths():
-    text = (WORKFLOWS / "pr-review.yml").read_text(encoding="utf-8")
+    text = (Action.WORKFLOWS / "pr-review.yml").read_text(encoding="utf-8")
 
     assert "Inspect target/ with Read, Glob, and Grep only" in text
     assert "verify its path exists under target/ with Read or Glob" in text
@@ -1838,7 +1852,7 @@ def _contrast(foreground: str, background: str) -> float:
 
 def _resolver(hook: str) -> str:
     """The `vibey_gh_self` function as the hook template actually carries it."""
-    text = (TEMPLATES / hook).read_text(encoding="utf-8")
+    text = (Action.TEMPLATES / hook).read_text(encoding="utf-8")
     start = text.index("vibey_gh_self() {")
     return text[start : text.index("\n}\n", start) + 3]
 
@@ -1959,7 +1973,7 @@ def test_a_repository_that_is_vibey_gh_runs_its_own_working_tree(hook):
     The package is dependency-free stdlib, so running the checkout needs no install and no
     virtualenv — only that this branch is tried before `command -v`.
     """
-    text = (TEMPLATES / hook).read_text(encoding="utf-8")
+    text = (Action.TEMPLATES / hook).read_text(encoding="utf-8")
     self_hosting = text.find("vibey_gh_self")
     installed_copy = text.find("command -v vibey-gh")
     assert self_hosting != -1, "the self-hosting branch is gone"
@@ -2019,7 +2033,7 @@ def _python3(bin_dir: Path, *flags: str) -> None:
 
 def _hook_functions(hook: str, root: Path) -> str:
     """`vibey_gh_self` and `vibey_gh`, exactly as the rendered hook carries them."""
-    text = render_hook(TEMPLATES / hook, GhConfig(root=root))
+    text = Action.render_hook(Action.TEMPLATES / hook, GhConfig(root=root))
     start = text.index("vibey_gh_self() {")
     resolver = text.index("\nvibey_gh() {", start)
     return text[start : text.index("\n}\n", resolver) + 3]
@@ -2087,7 +2101,9 @@ def test_every_python3_the_hook_runs_ignores_the_working_directory(hook, tmp_pat
     invocation carries the variable itself: an `export` would also reach the project's
     `.local` hook and every tool that runs, which is not this hook's to change.
     """
-    commands = _python3_commands(render_hook(TEMPLATES / hook, GhConfig(root=tmp_path)))
+    commands = _python3_commands(
+        Action.render_hook(Action.TEMPLATES / hook, GhConfig(root=tmp_path))
+    )
     # Three import probes and the three runs they guard: self-hosted, installed, and the
     # pre-split layout. A count that drops means the parse stopped seeing them.
     assert len(commands) == 6, commands
@@ -2110,7 +2126,7 @@ def test_the_hook_never_imports_a_vibey_gh_from_the_working_tree(hook, tmp_path)
     # The plant is live: the same interpreter without the guard imports it. Without this
     # the assertion below could pass only because the plant never worked.
     subprocess.run(
-        [str(bin_dir / "python3"), "-c", "import vibey.cli.gh.cli"],
+        [str(bin_dir / "python3"), "-c", "import vibey.cli.gh.services.cli"],
         cwd=repo,
         env=env,
         capture_output=True,
@@ -2174,11 +2190,11 @@ def test_this_repository_s_hooks_still_run_its_own_source(hook, root, tmp_path):
     scratch = tmp_path / "clone"
     scratch.mkdir()
     (scratch / "tree").symlink_to(root, target_is_directory=True)
-    declared = load_config(root).self_source
+    declared = InfrastructureGhConfig.load_config(root).self_source
     _set_key(scratch, "tree" if declared == "." else f"tree/{declared}")
     done = _resolve(hook, scratch, _isolated_env(tmp_path, bin_dir, git=True))
     assert done.returncode == 0, done.stderr
-    assert done.stdout.strip() == load_config(root).trailer_key
+    assert done.stdout.strip() == InfrastructureGhConfig.load_config(root).trailer_key
 
 
 def _adopter_whose_hook_exits(tmp_path: Path, hook: str, status: int) -> tuple[Path, dict]:
@@ -2189,7 +2205,7 @@ def _adopter_whose_hook_exits(tmp_path: Path, hook: str, status: int) -> tuple[P
     queries and passes `check`, which is all either hook asks of it.
     """
     repo = tmp_path / "repo"
-    (repo / HOOKS_DIR).mkdir(parents=True)
+    (repo / Action.HOOKS_DIR).mkdir(parents=True)
     bin_dir = tmp_path / "bin"
     answers = [
         'case "$1" in',
@@ -2200,8 +2216,8 @@ def _adopter_whose_hook_exits(tmp_path: Path, hook: str, status: int) -> tuple[P
     _stub(bin_dir, "vibey-gh", "\n".join(answers) + "\n")
     env = _isolated_env(tmp_path, bin_dir, git=True)
     subprocess.run(["git", "init", "-q", "."], cwd=repo, env=env, check=True)
-    (repo / HOOKS_DIR / hook).write_text(f"#!/bin/sh\nexit {status}\n", encoding="utf-8")
-    actions = {a.hook: a.outcome for a in install(GhConfig(root=repo, managed_workflows=()))}
+    (repo / Action.HOOKS_DIR / hook).write_text(f"#!/bin/sh\nexit {status}\n", encoding="utf-8")
+    actions = {a.hook: a.outcome for a in Action.install(GhConfig(root=repo, managed_workflows=()))}
     assert actions[hook] == "chained"
     return repo, env
 
@@ -2252,7 +2268,7 @@ def test_the_hook_exits_with_the_project_hook_s_status(hook, status, shell, tmp_
     message.write_text("feat: guarded\n", encoding="utf-8")
     argv = [str(message)] if hook == "commit-msg" else ["origin", "https://example.invalid/r"]
     done = subprocess.run(
-        [shell, str(repo / HOOKS_DIR / hook), *argv],
+        [shell, str(repo / Action.HOOKS_DIR / hook), *argv],
         cwd=repo,
         env=env,
         input="",
@@ -2358,9 +2374,9 @@ def test_properdocs_theme_is_channel_aware_and_accessible():
 
 
 def test_repository_profile_is_configurable_and_never_mutates_branches():
-    text = (WORKFLOWS / "repository-profile.yml").read_text(encoding="utf-8")
-    assert 'workflows: ["Release surfaces"]' in render_workflow(
-        WORKFLOWS / "repository-profile.yml", GhConfig(root=Path("."))
+    text = (Action.WORKFLOWS / "repository-profile.yml").read_text(encoding="utf-8")
+    assert 'workflows: ["Release surfaces"]' in Action.render_workflow(
+        Action.WORKFLOWS / "repository-profile.yml", GhConfig(root=Path("."))
     )
     assert "__VIBEY_GH_PROFILE_DESCRIPTION__" in text
     assert "__VIBEY_GH_PROFILE_TOPICS__" in text
@@ -2389,7 +2405,7 @@ def test_repository_profile_is_configurable_and_never_mutates_branches():
 
 
 def test_failed_permanent_branch_scans_use_a_guarded_repair_pr():
-    text = render_workflow(WORKFLOWS / "release-repair.yml", GhConfig(root=Path(".")))
+    text = Action.render_workflow(Action.WORKFLOWS / "release-repair.yml", GhConfig(root=Path(".")))
     assert (
         'workflows: ["CI", "Provenance", "Release", "Release surfaces", "GitHub Release"]' in text
     )
@@ -2422,7 +2438,7 @@ def test_failed_permanent_branch_scans_use_a_guarded_repair_pr():
     ],
 )
 def test_unsafe_union_merge_paths_are_rejected(tmp_path, paths, match):
-    from vibey.infrastructure.gh.config import GhConfig
+    from vibey.infrastructure.gh.models.gh_config import GhConfig
 
     with pytest.raises(ValueError, match=match):
         GhConfig(root=tmp_path, union_merge_paths=paths)
@@ -2447,11 +2463,13 @@ def test_every_ai_step_can_be_pointed_at_another_endpoint():
     """
     marked = tokens = 0
     for name in AI_TEMPLATES:
-        text = (WORKFLOWS / name).read_text(encoding="utf-8")
+        text = (Action.WORKFLOWS / name).read_text(encoding="utf-8")
         marked += text.count("# __VIBEY_GH_AI_ENV__")
         tokens += text.count("secrets.__VIBEY_GH_AI_AUTH_SECRET__")
     call_sites = sum(
-        (WORKFLOWS / name).read_text(encoding="utf-8").count("uses: anthropics/claude-code-action")
+        (Action.WORKFLOWS / name)
+        .read_text(encoding="utf-8")
+        .count("uses: anthropics/claude-code-action")
         for name in AI_TEMPLATES
     )
     assert call_sites == 7
@@ -2462,7 +2480,7 @@ def test_every_ai_step_can_be_pointed_at_another_endpoint():
 @pytest.mark.parametrize("name", AI_TEMPLATES)
 def test_the_default_endpoint_is_unchanged_and_no_base_url_is_set(name, tmp_path: Path):
     """Empty is not the same as unset: an empty `ANTHROPIC_BASE_URL` points at nothing."""
-    rendered = render_workflow(WORKFLOWS / name, GhConfig(root=tmp_path))
+    rendered = Action.render_workflow(Action.WORKFLOWS / name, GhConfig(root=tmp_path))
     assert "__VIBEY_GH" not in rendered
     assert yaml.safe_load(rendered)
     assert "ANTHROPIC_BASE_URL" not in rendered
@@ -2471,8 +2489,8 @@ def test_the_default_endpoint_is_unchanged_and_no_base_url_is_set(name, tmp_path
 
 @pytest.mark.parametrize("name", AI_TEMPLATES)
 def test_a_gateway_endpoint_reaches_every_step_with_both_header_conventions(name, tmp_path: Path):
-    rendered = render_workflow(
-        WORKFLOWS / name,
+    rendered = Action.render_workflow(
+        Action.WORKFLOWS / name,
         GhConfig(
             root=tmp_path,
             ai=AiConfig(base_url="https://gateway.example.test/v1", auth_secret="LITELLM_KEY"),
@@ -2490,8 +2508,8 @@ def test_a_gateway_endpoint_reaches_every_step_with_both_header_conventions(name
 
 @pytest.mark.parametrize("name", AI_TEMPLATES)
 def test_subscription_auth_renders_the_oauth_token_input_in_every_step(name, tmp_path: Path):
-    rendered = render_workflow(
-        WORKFLOWS / name,
+    rendered = Action.render_workflow(
+        Action.WORKFLOWS / name,
         GhConfig(
             root=tmp_path,
             ai=AiConfig(auth="oauth", auth_secret="CLAUDE_CODE_OAUTH_TOKEN"),
@@ -2518,7 +2536,7 @@ def test_the_subscription_token_never_reaches_a_fork_or_an_untrusted_author(tmp_
             pr_automation=PrAutomationConfig(paid_review=True),
             ai=AiConfig(auth=auth),
         )
-        doc = yaml.safe_load(render_workflow(WORKFLOWS / "pr-review.yml", cfg))
+        doc = yaml.safe_load(Action.render_workflow(Action.WORKFLOWS / "pr-review.yml", cfg))
         return " ".join(doc["jobs"]["review"]["if"].split())
 
     assert scope in review_if("oauth")
@@ -2541,7 +2559,7 @@ def test_ai_auth_is_read_from_the_toml(tmp_path: Path):
     (tmp_path / ".vibey-gh.toml").write_text(
         '[ai]\nauth = "oauth"\nauth_secret = "CLAUDE_CODE_OAUTH_TOKEN"\n'
     )
-    cfg = load_config(tmp_path)
+    cfg = InfrastructureGhConfig.load_config(tmp_path)
     assert cfg.ai.auth == "oauth" and cfg.ai.auth_secret == "CLAUDE_CODE_OAUTH_TOKEN"
 
 
@@ -2584,8 +2602,8 @@ def test_unsafe_site_requirements_are_rejected(kwargs, match):
 
 def test_a_repository_may_decline_the_site_requirements_file_entirely(tmp_path):
     """An empty path is a supported way to say "no requirements file", not a broken one."""
-    rendered = render_workflow(
-        WORKFLOWS / "release-surfaces.yml",
+    rendered = Action.render_workflow(
+        Action.WORKFLOWS / "release-surfaces.yml",
         GhConfig(root=tmp_path, documentation=DocumentationConfig(site_requirements_file="")),
     )
     assert "__VIBEY_GH" not in rendered
@@ -2594,12 +2612,12 @@ def test_a_repository_may_decline_the_site_requirements_file_entirely(tmp_path):
 
 
 def test_a_repository_can_decline_the_union_merge_rule_entirely(tmp_path):
-    from vibey.infrastructure.gh.config import GhConfig
-    from vibey.infrastructure.gh.install import apply_union_merge, missing_union_merge_lines
+    from vibey.infrastructure.gh.models.gh_config import GhConfig
+    from vibey.infrastructure.gh.services.action import Action
 
     cfg = GhConfig(root=tmp_path, union_merge_paths=())
-    assert apply_union_merge(cfg) is None
-    assert missing_union_merge_lines(cfg) == []
+    assert Action.apply_union_merge(cfg) is None
+    assert Action.missing_union_merge_lines(cfg) == []
     assert not (tmp_path / ".gitattributes").exists()
 
 
@@ -2608,8 +2626,8 @@ def test_append_only_files_merge_instead_of_conflicting(tmp_path):
     on a conflict carrying no information. `merge=union` keeps both sides."""
     import subprocess
 
-    from vibey.infrastructure.gh.config import GhConfig
-    from vibey.infrastructure.gh.install import apply_union_merge
+    from vibey.infrastructure.gh.models.gh_config import GhConfig
+    from vibey.infrastructure.gh.services.action import Action
 
     def git(*args, cwd=tmp_path):
         return subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, check=False)
@@ -2618,7 +2636,7 @@ def test_append_only_files_merge_instead_of_conflicting(tmp_path):
     git("config", "user.email", "t@e.com")
     git("config", "user.name", "t")
     cfg = GhConfig(root=tmp_path)
-    assert apply_union_merge(cfg) == "installed"
+    assert Action.apply_union_merge(cfg) == "installed"
     log = tmp_path / "CHANGELOG.md"
     log.write_text("# Changelog\n\n## Unreleased\n\n- base\n", encoding="utf-8")
     git("add", "-A")
@@ -2639,41 +2657,37 @@ def test_append_only_files_merge_instead_of_conflicting(tmp_path):
 
 
 def test_the_union_declaration_never_rewrites_an_adopters_own_attributes(tmp_path):
-    from vibey.infrastructure.gh.config import GhConfig
-    from vibey.infrastructure.gh.install import (
-        GITATTRIBUTES,
-        apply_union_merge,
-        missing_union_merge_lines,
-    )
+    from vibey.infrastructure.gh.models.gh_config import GhConfig
+    from vibey.infrastructure.gh.services.action import Action
 
-    theirs = tmp_path / GITATTRIBUTES
+    theirs = tmp_path / Action.GITATTRIBUTES
     theirs.write_text("*.png binary\n", encoding="utf-8")
     cfg = GhConfig(root=tmp_path)
-    assert apply_union_merge(cfg) == "updated"
+    assert Action.apply_union_merge(cfg) == "updated"
     text = theirs.read_text(encoding="utf-8")
     assert "*.png binary" in text, "an adopter's own rules must survive adoption"
     assert "CHANGELOG.md merge=union" in text
     # Idempotent: a second install changes nothing and reports nothing missing.
-    assert apply_union_merge(cfg) is None
-    assert missing_union_merge_lines(cfg) == []
+    assert Action.apply_union_merge(cfg) is None
+    assert Action.missing_union_merge_lines(cfg) == []
     assert theirs.read_text(encoding="utf-8") == text
 
 
 def test_an_attributes_file_without_a_trailing_newline_is_appended_safely(tmp_path):
-    from vibey.infrastructure.gh.config import GhConfig
-    from vibey.infrastructure.gh.install import GITATTRIBUTES, apply_union_merge
+    from vibey.infrastructure.gh.models.gh_config import GhConfig
+    from vibey.infrastructure.gh.services.action import Action
 
-    (tmp_path / GITATTRIBUTES).write_text("*.png binary", encoding="utf-8")
+    (tmp_path / Action.GITATTRIBUTES).write_text("*.png binary", encoding="utf-8")
     cfg = GhConfig(root=tmp_path)
-    apply_union_merge(cfg)
-    lines = (tmp_path / GITATTRIBUTES).read_text(encoding="utf-8").splitlines()
+    Action.apply_union_merge(cfg)
+    lines = (tmp_path / Action.GITATTRIBUTES).read_text(encoding="utf-8").splitlines()
     assert lines[0] == "*.png binary"
     assert "CHANGELOG.md merge=union" in lines
 
 
 def test_repository_dogfoods_the_exact_rendered_workflows_and_hooks():
     root = Path(__file__).resolve().parents[3]
-    ok, problems = installed(load_config(root), local=False)
+    ok, problems = Action.installed(InfrastructureGhConfig.load_config(root), local=False)
     assert ok, problems
 
 
@@ -2687,7 +2701,7 @@ def test_managed_automation_can_update_but_never_delete_develop_or_main():
 
 
 def test_conventional_commits_self_heal_only_guarded_topic_history():
-    text = (WORKFLOWS / "conventional-commits.yml").read_text(encoding="utf-8")
+    text = (Action.WORKFLOWS / "conventional-commits.yml").read_text(encoding="utf-8")
     assert "pull_request_target:" in text
     assert "vibey-gh conventional-check" in text
     assert "vibey-gh conventional-message" in text
@@ -2718,7 +2732,7 @@ def test_provenance_walks_the_pull_requests_head_not_the_merge_ref():
     The commit checks need first-parent to skip imported subtree history, so the fix is
     the endpoint rather than the traversal.
     """
-    text = (WORKFLOWS / "provenance.yml").read_text(encoding="utf-8")
+    text = (Action.WORKFLOWS / "provenance.yml").read_text(encoding="utf-8")
     assert "HEAD_SHA: ${{ github.event.pull_request.head.sha }}" in text
     assert '--commits "${BASE_SHA}..${HEAD_SHA}"' in text
     # ...and checkout must materialise the exact head with its complete history before
@@ -2752,11 +2766,11 @@ def test_conventional_commits_installs_the_published_package_not_the_adopting_re
     """A repo with `dependencies = []` that only pulls in vibey-gh as a CI tool must not
     have this step assume its own `pip install .` yields the vibey-gh CLI.
     """
-    text = (WORKFLOWS / "conventional-commits.yml").read_text(encoding="utf-8")
+    text = (Action.WORKFLOWS / "conventional-commits.yml").read_text(encoding="utf-8")
     assert "pip install --quiet ./automation" not in text
     assert 'self="__VIBEY_GH_SELF_SOURCE__"' in text
     assert 'python -m pip install --quiet -e "$self"' in text
-    assert FALLBACK_INSTALL in text
+    assert Action.FALLBACK_INSTALL in text
     assert "name: Check out trusted automation" in text
     assert "name: Check out trusted normalizer" not in text
 
@@ -2776,11 +2790,13 @@ def test_normalising_a_subject_is_a_key_and_the_check_runs_either_way(tmp_path: 
     own `.vibey-gh.toml`, which sets the key false, so the default arm would silently
     assert repo state rather than the default an adopter gets.
     """
-    from vibey.infrastructure.gh.config import PrAutomationConfig
+    from vibey.infrastructure.gh.models.pr_automation_config import PrAutomationConfig
 
-    default = render_workflow(WORKFLOWS / "conventional-commits.yml", GhConfig(root=tmp_path))
-    off = render_workflow(
-        WORKFLOWS / "conventional-commits.yml",
+    default = Action.render_workflow(
+        Action.WORKFLOWS / "conventional-commits.yml", GhConfig(root=tmp_path)
+    )
+    off = Action.render_workflow(
+        Action.WORKFLOWS / "conventional-commits.yml",
         GhConfig(root=tmp_path, pr_automation=PrAutomationConfig(normalise_commit_subjects=False)),
     )
 
@@ -2804,7 +2820,7 @@ def test_pr_automation_never_assumes_the_adopting_repos_own_package_is_vibey_gh(
     commits template: a repo with `dependencies = []` does not yield the vibey-gh CLI
     from `pip install ./automation`.
     """
-    text = (WORKFLOWS / "pr-review.yml").read_text(encoding="utf-8")
+    text = (Action.WORKFLOWS / "pr-review.yml").read_text(encoding="utf-8")
     assert "pip install --quiet ./automation" not in text
     checks = re.findall(r'self="automation/__VIBEY_GH_SELF_SOURCE__"', text)
     # review, repair, resolve-conflict, escalate, review-fallback, record-sovereign, the
@@ -2812,14 +2828,14 @@ def test_pr_automation_never_assumes_the_adopting_repos_own_package_is_vibey_gh(
     # host venues.
     assert len(checks) == 10
     lines = text.splitlines(keepends=True)
-    installs = [line for line in lines if line.endswith(FALLBACK_INSTALL)]
+    installs = [line for line in lines if line.endswith(Action.FALLBACK_INSTALL)]
     # the ten guarded installs above, the evaluate job's own, and the open-weights
     # runner's own guarded vibey-engine install
     assert len(installs) == 12
 
 
 def test_promotion_checks_provenance_without_rewriting_or_reauditing_history():
-    text = (WORKFLOWS / "provenance.yml").read_text(encoding="utf-8")
+    text = (Action.WORKFLOWS / "provenance.yml").read_text(encoding="utf-8")
     assert 'if [ "$HEAD_REF" = "$INTEGRATION_BRANCH" ]' in text
     assert '[ "$BASE_REF" = "$RELEASE_BRANCH" ]' in text
     assert "Promotion PR: checking repository provenance" in text
@@ -2828,7 +2844,7 @@ def test_promotion_checks_provenance_without_rewriting_or_reauditing_history():
 
 
 def _provenance_steps(root: Path) -> list[dict]:
-    rendered = render_workflow(WORKFLOWS / "provenance.yml", GhConfig(root=root))
+    rendered = Action.render_workflow(Action.WORKFLOWS / "provenance.yml", GhConfig(root=root))
     return yaml.safe_load(rendered)["jobs"]["provenance"]["steps"]
 
 
@@ -2921,7 +2937,7 @@ def test_the_provenance_job_never_passes_a_forge_credential_to_shell():
     action. The action may use the read-only token internally, but it is not persisted in
     `.git/config` and is not present in any shell step that runs checkout-sourced code.
     """
-    text = (WORKFLOWS / "provenance.yml").read_text(encoding="utf-8")
+    text = (Action.WORKFLOWS / "provenance.yml").read_text(encoding="utf-8")
     workflow = yaml.safe_load(text)
 
     # Structural, not textual: a raw substring search would read the security comments
@@ -2965,7 +2981,7 @@ def test_the_provenance_job_never_passes_a_forge_credential_to_shell():
 def _is_the_fallback_distribution(root: Path, version: str) -> None:
     """Make `root` the distribution the fallback installs, at `version`."""
     root.joinpath("pyproject.toml").write_text(
-        f'[project]\nname = "{FALLBACK_DISTRIBUTION}"\nversion = "{version}"\n',
+        f'[project]\nname = "{Action.FALLBACK_DISTRIBUTION}"\nversion = "{version}"\n',
         encoding="utf-8",
     )
 
@@ -2978,19 +2994,19 @@ def test_pin_version_pins_every_managed_templates_tooling_install(tmp_path: Path
     _is_the_fallback_distribution(tmp_path, "4.5.6")
     cfg = GhConfig(root=tmp_path, pin_version=True)
     for path in WORKFLOW_TEMPLATES:
-        text = render_workflow(path, cfg)
-        if FALLBACK_INSTALL not in path.read_text(encoding="utf-8"):
+        text = Action.render_workflow(path, cfg)
+        if Action.FALLBACK_INSTALL not in path.read_text(encoding="utf-8"):
             continue  # this template never installed the floating tooling to begin with
-        assert FALLBACK_INSTALL not in text, f"{path.name}: an unpinned install survived"
-        assert f'"{FALLBACK_DISTRIBUTION}==4.5.6"' in text
+        assert Action.FALLBACK_INSTALL not in text, f"{path.name}: an unpinned install survived"
+        assert f'"{Action.FALLBACK_DISTRIBUTION}==4.5.6"' in text
 
 
 def test_pin_version_unset_leaves_every_managed_template_floating(tmp_path: Path):
     _is_the_fallback_distribution(tmp_path, "4.5.6")
     cfg = GhConfig(root=tmp_path)
     for path in WORKFLOW_TEMPLATES:
-        text = render_workflow(path, cfg)
-        assert f"{FALLBACK_DISTRIBUTION}==" not in text
+        text = Action.render_workflow(path, cfg)
+        assert f"{Action.FALLBACK_DISTRIBUTION}==" not in text
 
 
 @pytest.mark.parametrize(
@@ -3015,16 +3031,16 @@ def test_pin_version_floats_when_the_repository_declares_no_release(tmp_path: Pa
     # Nothing installed to witness a release either, stated rather than left to whatever
     # the virtualenv running this suite happens to hold.
     pin = FallbackPinResolver(InstalledDistributions(search_path=[])).resolve(cfg)
-    text = render_workflow(WORKFLOWS / "merge-train.yml", cfg, fallback_pin=pin)
-    assert FALLBACK_INSTALL in text
-    assert f"{FALLBACK_DISTRIBUTION}==" not in text
+    text = Action.render_workflow(Action.WORKFLOWS / "merge-train.yml", cfg, fallback_pin=pin)
+    assert Action.FALLBACK_INSTALL in text
+    assert f"{Action.FALLBACK_DISTRIBUTION}==" not in text
 
 
 class _PublishedRelease:
     """`vibey` 1.0.0, installed from an index, and the source of the running vibey-gh."""
 
     def version(self, distribution: str) -> str | None:
-        return "1.0.0" if distribution == FALLBACK_DISTRIBUTION else None
+        return "1.0.0" if distribution == Action.FALLBACK_DISTRIBUTION else None
 
     def installed_from_source(self, distribution: str) -> bool:
         return False
@@ -3036,7 +3052,7 @@ class _PublishedRelease:
 def test_pin_version_cannot_invent_a_release_for_a_repository_that_is_not_it(tmp_path: Path):
     """An adopter turning the key on gets the release it runs from, never a guess.
 
-    `vibey.bootstrap.gh.package_facade.__version__` numbers a package inside `vibey` (ADR-0037), and an adopter's
+    `vibey.domain.engine.models.vibey_version.VibeyVersion.CURRENT` numbers a package inside `vibey` (ADR-0037), and an adopter's
     own version numbers their project; neither names a `vibey` release, and a pin built
     from either resolves to nothing inside the adopter's job. The installed `vibey`
     release that `vibey-gh` is running from does name one, and every managed template
@@ -3048,12 +3064,12 @@ def test_pin_version_cannot_invent_a_release_for_a_repository_that_is_not_it(tmp
     cfg = GhConfig(root=tmp_path, pin_version=True)
     pin = FallbackPinResolver(_PublishedRelease()).resolve(cfg)
     for path in WORKFLOW_TEMPLATES:
-        text = render_workflow(path, cfg, fallback_pin=pin)
+        text = Action.render_workflow(path, cfg, fallback_pin=pin)
         assert "9.9.9" not in text
-        assert f"=={vibey.bootstrap.gh.package_facade.__version__}" not in text
-        assert FALLBACK_INSTALL not in text
-        if FALLBACK_INSTALL in path.read_text(encoding="utf-8"):
-            assert f'"{FALLBACK_DISTRIBUTION}==1.0.0"' in text
+        assert f"=={VibeyVersion.CURRENT}" not in text
+        assert Action.FALLBACK_INSTALL not in text
+        if Action.FALLBACK_INSTALL in path.read_text(encoding="utf-8"):
+            assert f'"{Action.FALLBACK_DISTRIBUTION}==1.0.0"' in text
 
 
 def test_every_managed_third_party_action_is_immutably_pinned():
@@ -3063,7 +3079,7 @@ def test_every_managed_third_party_action_is_immutably_pinned():
 
 
 def test_privileged_agent_cannot_mutate_git_or_execute_pr_code():
-    text = (WORKFLOWS / "pr-review.yml").read_text(encoding="utf-8")
+    text = (Action.WORKFLOWS / "pr-review.yml").read_text(encoding="utf-8")
     assert "Bash(git:" not in text
     assert "Never execute package\n" in text
     assert "python -m pip install --quiet ./target" not in text
@@ -3082,7 +3098,7 @@ def test_privileged_agent_cannot_mutate_git_or_execute_pr_code():
 
 
 def test_ai_state_persistence_uses_the_native_github_token():
-    text = (WORKFLOWS / "pr-review.yml").read_text(encoding="utf-8")
+    text = (Action.WORKFLOWS / "pr-review.yml").read_text(encoding="utf-8")
     assert "steps.claude.outputs.github_token" not in text
     assert text.count("GH_TOKEN: ${{ github.token }}") >= 6
 
@@ -3091,7 +3107,7 @@ def test_a_review_that_returned_no_verdict_is_not_reported_as_a_source_defect():
     """A failing gate whose summary says everything passed sends people hunting a bug
     that is not there. An unfinished review is an operator failure and must read as one.
     """
-    text = (WORKFLOWS / "pr-review.yml").read_text(encoding="utf-8")
+    text = (Action.WORKFLOWS / "pr-review.yml").read_text(encoding="utf-8")
     assert "REVIEW_RESULT: ${{ needs.review.result }}" in text
     # Each review outcome gets its own honest title; only `true` may pass the gate.
     assert 'case "$REVIEW_PASSED" in' in text
@@ -3107,7 +3123,7 @@ def test_a_review_that_returned_no_verdict_is_not_reported_as_a_source_defect():
 
 
 def test_cancelled_or_pending_evaluations_cannot_publish_a_gate():
-    text = (WORKFLOWS / "pr-evaluate.yml").read_text(encoding="utf-8")
+    text = (Action.WORKFLOWS / "pr-evaluate.yml").read_text(encoding="utf-8")
     assert "pull_request_target:" in text
     assert "types: [opened, reopened, synchronize, ready_for_review]" in text
     assert "github.event.pull_request.number" in text
@@ -3130,7 +3146,7 @@ def test_draft_evaluation_is_nonterminal_until_ready_draft_promotes_it():
 
 
 def test_new_branch_intake_is_draft_idempotent_and_excludes_permanent_branches():
-    text = (WORKFLOWS / "branch-intake.yml").read_text(encoding="utf-8")
+    text = (Action.WORKFLOWS / "branch-intake.yml").read_text(encoding="utf-8")
     assert "github.event.created == true" not in text
     assert "github.event.deleted != true" in text
     assert "gh pr list" in text
@@ -3151,7 +3167,7 @@ def test_every_rendered_run_block_is_valid_shell(path):
     """
     import subprocess
 
-    parsed = yaml.safe_load(render_workflow(path, load_config()))
+    parsed = yaml.safe_load(Action.render_workflow(path, InfrastructureGhConfig.load_config()))
     for job, definition in parsed["jobs"].items():
         for step in definition.get("steps", []):
             script = step.get("run")
@@ -3170,7 +3186,7 @@ def test_every_rendered_run_block_is_valid_shell(path):
 def test_a_solution_attempt_that_produced_nothing_still_says_so_on_the_issue():
     """Silence costs the same tokens and minutes as a refusal but leaves the issue looking
     untouched, so nobody knows an attempt was made or why it stopped."""
-    text = (WORKFLOWS / "issue-automation.yml").read_text(encoding="utf-8")
+    text = (Action.WORKFLOWS / "issue-automation.yml").read_text(encoding="utf-8")
     assert "AGENT_RESULT: ${{ steps.claude.outcome }}" in text
     assert 'if [ -z "${STRUCTURED:-}" ]; then' in text
     assert "vibey-gh-issue-attempt-failed" in text
@@ -3187,7 +3203,7 @@ def test_a_solution_attempt_that_produced_nothing_still_says_so_on_the_issue():
 
 def test_the_repair_job_normalizes_formatting_it_cannot_ask_the_agent_to_run():
     """The agent has no shell, so formatting is the one failure it cannot fix itself."""
-    text = (WORKFLOWS / "pr-review.yml").read_text(encoding="utf-8")
+    text = (Action.WORKFLOWS / "pr-review.yml").read_text(encoding="utf-8")
     assert "Normalize formatting deterministically" in text
     assert "working-directory: target" in text
     assert "ruff check --fix ." in text
@@ -3205,7 +3221,7 @@ def test_every_shipped_hook_is_valid_shell(name):
     import subprocess
 
     result = subprocess.run(
-        ["sh", "-n", str(TEMPLATES / name)], capture_output=True, text=True, check=False
+        ["sh", "-n", str(Action.TEMPLATES / name)], capture_output=True, text=True, check=False
     )
     assert result.returncode == 0, result.stderr
 
@@ -3222,7 +3238,7 @@ def test_the_merge_train_does_not_filter_on_the_triggering_runs_conclusion():
     Nothing is relaxed by its absence: `judge()` re-reads each pull request and requires a
     completed, successful gate before merging, which is asserted separately.
     """
-    spec = yaml.safe_load((WORKFLOWS / "merge-train.yml").read_text(encoding="utf-8"))
+    spec = yaml.safe_load((Action.WORKFLOWS / "merge-train.yml").read_text(encoding="utf-8"))
     assert "conclusion" not in str(spec["jobs"]["merge"].get("if", ""))
 
 
@@ -3235,7 +3251,7 @@ def test_the_merge_train_hands_what_it_merged_to_promotion():
     promotion since was dispatched by hand. The train must dispatch promotion itself,
     after a merge and never on a dry run, with the permission that dispatch needs.
     """
-    spec = yaml.safe_load((WORKFLOWS / "merge-train.yml").read_text(encoding="utf-8"))
+    spec = yaml.safe_load((Action.WORKFLOWS / "merge-train.yml").read_text(encoding="utf-8"))
     assert spec["permissions"]["actions"] == "write"
     steps = spec["jobs"]["merge"]["steps"]
     train = next(s for s in steps if s.get("name") == "Merge what is ready")
@@ -3247,7 +3263,7 @@ def test_the_merge_train_hands_what_it_merged_to_promotion():
     assert "gh workflow run promote-to-main.yml" in handoff["run"]
 
 
-@pytest.mark.parametrize("name", sorted(p.name for p in WORKFLOWS.glob("*.yml")))
+@pytest.mark.parametrize("name", sorted(p.name for p in Action.WORKFLOWS.glob("*.yml")))
 def test_no_rendered_workflow_carries_trailing_whitespace(name, tmp_path):
     """Rendered, not just authored — the defect only appears after substitution.
 
@@ -3262,9 +3278,9 @@ def test_no_rendered_workflow_carries_trailing_whitespace(name, tmp_path):
     refuses the push. A formatting hook silently breaking provenance. Five repositories hit
     it while adopting 1.38.0.
     """
-    from vibey.infrastructure.gh.install import render_workflow
+    from vibey.infrastructure.gh.services.action import Action
 
-    rendered = render_workflow(WORKFLOWS / name, GhConfig(root=tmp_path))
+    rendered = Action.render_workflow(Action.WORKFLOWS / name, GhConfig(root=tmp_path))
     offenders = [
         (number, line)
         for number, line in enumerate(rendered.split("\n"), 1)
@@ -3280,18 +3296,19 @@ def test_the_issue_triage_fallback_renders_only_when_enabled(tmp_path):
     by DEFAULT; explicitly disabled it renders `false &&`, so the job exists but can never
     run. Either way it is additionally gated on the sovereign readiness probe, so an
     enabled lane with no runner online is skipped rather than queued forever."""
-    from vibey.infrastructure.gh.config import GhConfig, IssueAutomationConfig
-    from vibey.infrastructure.gh.install import render_workflow
+    from vibey.infrastructure.gh.models.gh_config import GhConfig
+    from vibey.infrastructure.gh.models.issue_automation_config import IssueAutomationConfig
+    from vibey.infrastructure.gh.services.action import Action
 
-    source = WORKFLOWS / "issue-automation.yml"
-    off = render_workflow(
+    source = Action.WORKFLOWS / "issue-automation.yml"
+    off = Action.render_workflow(
         source,
         GhConfig(root=tmp_path, issue_automation=IssueAutomationConfig(fallback_enabled=False)),
     )
     assert "Local triage fallback" in off
     assert "false &&" in off.split("solve-fallback:")[1].split("runs-on:")[0]
 
-    on = render_workflow(source, GhConfig(root=tmp_path))
+    on = Action.render_workflow(source, GhConfig(root=tmp_path))
     section = on.split("solve-fallback:")[1]
     assert "true &&" in section.split("runs-on:")[0]
     assert "sovereign_ready == 'true'" in section.split("runs-on:")[0]
@@ -3306,18 +3323,19 @@ def test_seo_metadata_is_rendered_configurably(tmp_path):
     """The site ships complete search and social metadata with zero configuration — the
     defaults derive from the repository (GitHub's generated OpenGraph card, repo-derived
     keywords) — and every field is overridable from [documentation]."""
-    from vibey.infrastructure.gh.config import DocumentationConfig, GhConfig
-    from vibey.infrastructure.gh.install import _favicon_links, render_workflow
+    from vibey.infrastructure.gh.models.documentation_config import DocumentationConfig
+    from vibey.infrastructure.gh.models.gh_config import GhConfig
+    from vibey.infrastructure.gh.services.action import Action
 
-    source = WORKFLOWS / "release-surfaces.yml"
-    plain = render_workflow(source, GhConfig(root=tmp_path))
+    source = Action.WORKFLOWS / "release-surfaces.yml"
+    plain = Action.render_workflow(source, GhConfig(root=tmp_path))
     # Defaults: emoji favicon becomes a data-URI link pair; og:image falls back to
     # GitHub's card at runtime, so the template must carry the fallback expression.
     assert "data:image/svg+xml," in plain
     assert "opengraph.githubassets.com" in plain
     assert "SEO_KEYWORDS=''" in plain
 
-    configured = render_workflow(
+    configured = Action.render_workflow(
         source,
         GhConfig(
             root=tmp_path,
@@ -3341,10 +3359,10 @@ def test_seo_metadata_is_rendered_configurably(tmp_path):
     assert "SEO_LOCALE='de_DE'" in configured
 
     # The pure helper: emoji in, matching icon+touch-icon pair out; URLs verbatim.
-    pair = _favicon_links("⚙️")
+    pair = Action._favicon_links("⚙️")
     assert pair.count("data:image/svg+xml,") == 2 and "apple-touch-icon" in pair
-    assert _favicon_links("") == ""
-    assert _favicon_links("/img/fav.ico") == '<link rel="icon" href="/img/fav.ico">'
+    assert Action._favicon_links("") == ""
+    assert Action._favicon_links("/img/fav.ico") == '<link rel="icon" href="/img/fav.ico">'
 
 
 def test_a_page_keeps_its_own_description_and_the_root_index_links_the_channel_index(tmp_path):
@@ -3360,10 +3378,12 @@ def test_a_page_keeps_its_own_description_and_the_root_index_links_the_channel_i
     """
     import textwrap
 
-    from vibey.infrastructure.gh.config import GhConfig
-    from vibey.infrastructure.gh.install import render_workflow
+    from vibey.infrastructure.gh.models.gh_config import GhConfig
+    from vibey.infrastructure.gh.services.action import Action
 
-    text = render_workflow(WORKFLOWS / "release-surfaces.yml", GhConfig(root=tmp_path))
+    text = Action.render_workflow(
+        Action.WORKFLOWS / "release-surfaces.yml", GhConfig(root=tmp_path)
+    )
     assert "own_description = re.compile(" in text
     assert '("" if own else f\'<meta name="description" content="{esc_desc}">\\n\')' in text
     assert 'software["programmingLanguage"] = "Python"' in text
@@ -3382,7 +3402,7 @@ def test_seo_fields_refuse_html_injection():
     injections are refused at load time rather than discovered on a published site."""
     import pytest as _pytest
 
-    from vibey.infrastructure.gh.config import DocumentationConfig
+    from vibey.infrastructure.gh.models.documentation_config import DocumentationConfig
 
     with _pytest.raises(ValueError, match="must not contain HTML"):
         DocumentationConfig(author='"><script>x</script>')
@@ -3398,9 +3418,9 @@ def test_the_fallback_reconstructs_a_diff_the_api_refuses(tmp_path):
     therefore never be reviewed at all. The fallback must reconstruct the same merge-base
     diff from fetched refs: read-only, no repository code executed, and --max-chars still
     caps what reaches the model."""
-    from vibey.infrastructure.gh.install import render_workflow
+    from vibey.infrastructure.gh.services.action import Action
 
-    text = render_workflow(WORKFLOWS / "pr-review.yml", GhConfig(root=tmp_path))
+    text = Action.render_workflow(Action.WORKFLOWS / "pr-review.yml", GhConfig(root=tmp_path))
     section = text.split("Fetch the exact-head diff")[1].split("Review with the local model")[0]
     assert "gh pr diff" in section
     assert "reconstructing locally" in section
@@ -3417,16 +3437,17 @@ def test_search_console_verification_survives_redeploys(tmp_path):
     verification survives every deploy; the file method survives only as a declared
     `site_root_files` entry, re-copied from the repository on every deploy. Unset,
     nothing renders."""
-    from vibey.infrastructure.gh.config import DocumentationConfig, GhConfig
-    from vibey.infrastructure.gh.install import render_workflow
+    from vibey.infrastructure.gh.models.documentation_config import DocumentationConfig
+    from vibey.infrastructure.gh.models.gh_config import GhConfig
+    from vibey.infrastructure.gh.services.action import Action
 
-    source = WORKFLOWS / "release-surfaces.yml"
-    off = render_workflow(source, GhConfig(root=tmp_path))
+    source = Action.WORKFLOWS / "release-surfaces.yml"
+    off = Action.render_workflow(source, GhConfig(root=tmp_path))
     assert "SEO_SITE_VERIFICATION=''" in off
     assert 'name="google-site-verification"' in off  # the injector line, gated at runtime
     assert 'content=""' not in off.split("<title>")[0]
 
-    on = render_workflow(
+    on = Action.render_workflow(
         source,
         GhConfig(
             root=tmp_path,
@@ -3443,7 +3464,7 @@ def test_search_console_token_refuses_a_whole_tag():
     cannot double-wrap it into broken HTML."""
     import pytest as _pytest
 
-    from vibey.infrastructure.gh.config import DocumentationConfig
+    from vibey.infrastructure.gh.models.documentation_config import DocumentationConfig
 
     with _pytest.raises(ValueError, match="bare token"):
         DocumentationConfig(google_site_verification='<meta name="google-site-verification">')
@@ -3455,15 +3476,16 @@ def test_declared_site_root_files_are_copied_on_every_deploy(tmp_path):
     `site_root_files` are copied there from the repository by basename on every deploy;
     a declared file missing from the checkout fails the deploy instead of publishing
     without it. Unset, the step renders a comment and copies nothing."""
-    from vibey.infrastructure.gh.config import DocumentationConfig, GhConfig
-    from vibey.infrastructure.gh.install import render_workflow
+    from vibey.infrastructure.gh.models.documentation_config import DocumentationConfig
+    from vibey.infrastructure.gh.models.gh_config import GhConfig
+    from vibey.infrastructure.gh.services.action import Action
 
-    source = WORKFLOWS / "release-surfaces.yml"
-    off = render_workflow(source, GhConfig(root=tmp_path))
+    source = Action.WORKFLOWS / "release-surfaces.yml"
+    off = Action.render_workflow(source, GhConfig(root=tmp_path))
     assert "__VIBEY_GH_DOC_SITE_ROOT_FILES__" not in off
     assert "No documentation.site_root_files declared; nothing to copy." in off
 
-    on = render_workflow(
+    on = Action.render_workflow(
         source,
         GhConfig(
             root=tmp_path,
@@ -3486,7 +3508,7 @@ def test_site_root_files_refuse_unsafe_duplicate_or_colliding_names():
     is refused too."""
     import pytest as _pytest
 
-    from vibey.infrastructure.gh.config import DocumentationConfig
+    from vibey.infrastructure.gh.models.documentation_config import DocumentationConfig
 
     for bad in (
         "/abs/path.html",
@@ -3511,13 +3533,14 @@ def test_cookie_consent_denies_analytics_until_accepted(tmp_path):
     and every page carries an accept/decline banner that remembers its choice --
     on both the channel pages and the channel picker. Consent off renders the plain
     gtag snippet, and with no measurement ID nothing renders either way."""
-    from vibey.infrastructure.gh.config import DocumentationConfig, GhConfig
-    from vibey.infrastructure.gh.install import SOURCE_RELEASE_ASSETS, render_workflow
+    from vibey.infrastructure.gh.models.documentation_config import DocumentationConfig
+    from vibey.infrastructure.gh.models.gh_config import GhConfig
+    from vibey.infrastructure.gh.services.action import Action
 
-    source = WORKFLOWS / "release-surfaces.yml"
+    source = Action.WORKFLOWS / "release-surfaces.yml"
     assert DocumentationConfig().cookie_consent is True
 
-    on = render_workflow(
+    on = Action.render_workflow(
         source,
         GhConfig(
             root=tmp_path,
@@ -3534,8 +3557,12 @@ def test_cookie_consent_denies_analytics_until_accepted(tmp_path):
     assert 'data-consent="{str(consent).lower()}"' in on
     assert "gtag('consent'" not in on and "localStorage" not in on
     # The behaviour itself is in the compiled assets: denied by default, choice remembered.
-    analytics = (SOURCE_RELEASE_ASSETS / "javascripts" / "analytics.js").read_text(encoding="utf-8")
-    consent_js = (SOURCE_RELEASE_ASSETS / "javascripts" / "consent.js").read_text(encoding="utf-8")
+    analytics = (Action.SOURCE_RELEASE_ASSETS / "javascripts" / "analytics.js").read_text(
+        encoding="utf-8"
+    )
+    consent_js = (Action.SOURCE_RELEASE_ASSETS / "javascripts" / "consent.js").read_text(
+        encoding="utf-8"
+    )
     assert 'gtag("consent", "default"' in analytics
     assert 'analytics_storage: "denied"' in analytics
     assert '"vibey-docs-consent"' in consent_js and "localStorage.setItem" in consent_js
@@ -3544,7 +3571,7 @@ def test_cookie_consent_denies_analytics_until_accepted(tmp_path):
     # step substitutes from the same banner string.
     assert '"__CONSENT_BANNER__": consent_banner' in on
 
-    off = render_workflow(
+    off = Action.render_workflow(
         source,
         GhConfig(
             root=tmp_path,
@@ -3564,7 +3591,7 @@ def test_cookie_consent_denies_analytics_until_accepted(tmp_path):
     assert 'gtag("config", id)' in analytics
     assert 'GA_ID: "G-XXXXXXXXXX"' in off
 
-    neither = render_workflow(source, GhConfig(root=tmp_path))
+    neither = Action.render_workflow(source, GhConfig(root=tmp_path))
     # The builder code always ships; an empty measurement ID is what silences it
     # at deploy time, and the banner is gated on the same ID.
     assert 'GA_ID: ""' in neither
@@ -3574,13 +3601,15 @@ def test_cookie_consent_denies_analytics_until_accepted(tmp_path):
 
 def _composed_pass(changes: dict) -> bool:
     """The `pass` the review job persists for a full-review answer with `changes` applied."""
-    from vibey.infrastructure.gh.review_composition import FULL, REVIEW_COMPOSER
-    from vibey.infrastructure.gh.review_contract import REVIEW_CONTRACT
+    from vibey.infrastructure.gh.services.review_composer import ReviewComposer
+    from vibey.infrastructure.gh.services.review_contract import ReviewContract
 
     answer = {"pass": True, "summary": "ok", "findings": []}
-    answer |= {name: True for name in REVIEW_CONTRACT.requires_wider_context}
+    answer |= {name: True for name in ReviewContract.review_contract().requires_wider_context}
     answer |= changes
-    return REVIEW_COMPOSER.compose(answer, half=FULL, head_sha="abc")["verdict"]["pass"]
+    return ReviewComposer.review_composer().compose(
+        answer, half=ReviewComposer.FULL, head_sha="abc"
+    )["verdict"]["pass"]
 
 
 def test_the_gate_tells_a_local_decline_apart_from_no_verdict_at_all():
@@ -3597,7 +3626,7 @@ def test_the_gate_tells_a_local_decline_apart_from_no_verdict_at_all():
     is the argument for pointing the reader AT it: a lead they can check in a minute
     beats a claim that nothing was found.
     """
-    text = (WORKFLOWS / "pr-review.yml").read_text(encoding="utf-8")
+    text = (Action.WORKFLOWS / "pr-review.yml").read_text(encoding="utf-8")
     assert '[ "$SOVEREIGN_PASSED" = true ]' in text
     assert '[ -n "$SOVEREIGN_PASSED" ]' in text
     assert "local fallback found a blocking defect" in text
@@ -3626,7 +3655,7 @@ def test_a_decline_with_nothing_to_point_at_is_not_called_a_defect():
     exist — the same class of misdirection as the bug this branch's predecessor fixed, one
     step further in.
     """
-    text = (WORKFLOWS / "pr-review.yml").read_text(encoding="utf-8")
+    text = (Action.WORKFLOWS / "pr-review.yml").read_text(encoding="utf-8")
     jobs = yaml.safe_load(text)["jobs"]
     # Asserted on the sovereign job ITSELF (the fallback's successor, #133). A substring
     # search for the output line matched the paid review job's identical declaration
@@ -3655,7 +3684,7 @@ def test_both_review_lanes_write_every_output_they_declare():
     either review job declares is traced to the step it names, and that step must write it.
     Both lanes count their findings the same way, which is how the gate that names the lane
     behind each half has the same fact from each."""
-    jobs = yaml.safe_load((WORKFLOWS / "pr-review.yml").read_text(encoding="utf-8"))["jobs"]
+    jobs = yaml.safe_load((Action.WORKFLOWS / "pr-review.yml").read_text(encoding="utf-8"))["jobs"]
     declared_by_lane = {
         "review": {
             "passed",
@@ -3691,7 +3720,7 @@ def test_every_needs_output_a_workflow_reads_is_declared_by_that_job(path):
     is exactly how the gate's fallback-findings branch sat dead: the fallback job wrote the
     count, never declared it, and the gate read ''. `actionlint` reports this as an
     undefined property; this is the same check, where it cannot be skipped."""
-    rendered = render_workflow(path, GhConfig(root=Path(".")))
+    rendered = Action.render_workflow(path, GhConfig(root=Path(".")))
     jobs = yaml.safe_load(rendered)["jobs"]
     for job, output in re.findall(r"needs\.([\w-]+)\.outputs\.([\w-]+)", rendered):
         declared = jobs[job].get("outputs") or {}
@@ -3776,9 +3805,11 @@ def test_release_surfaces_runs_the_declared_paper_gate_before_rendering_the_pape
     declares has passed, and it runs before the figures step so nothing is rendered from a
     paper the gate refused. Nothing is hard-coded: an adopter declaring no gate renders an
     empty one, and the step says so rather than passing silently."""
-    text = (WORKFLOWS / "release-surfaces.yml").read_text(encoding="utf-8")
+    text = (Action.WORKFLOWS / "release-surfaces.yml").read_text(encoding="utf-8")
     assert "gate=__VIBEY_GH_DOC_PAPER_GATE__" in text
-    default = render_workflow(WORKFLOWS / "release-surfaces.yml", GhConfig(root=tmp_path))
+    default = Action.render_workflow(
+        Action.WORKFLOWS / "release-surfaces.yml", GhConfig(root=tmp_path)
+    )
     assert "__VIBEY_GH" not in default and "gate=''" in default
     cfg = GhConfig(
         root=tmp_path,
@@ -3786,7 +3817,7 @@ def test_release_surfaces_runs_the_declared_paper_gate_before_rendering_the_pape
             generate_paper=True, paper_gate="python scripts/paper_publishability.py check"
         ),
     )
-    rendered = render_workflow(WORKFLOWS / "release-surfaces.yml", cfg)
+    rendered = Action.render_workflow(Action.WORKFLOWS / "release-surfaces.yml", cfg)
     assert "gate='python scripts/paper_publishability.py check'" in rendered
     steps = yaml.safe_load(rendered)["jobs"]["docs"]["steps"]
     names = [step.get("name") for step in steps]
@@ -3802,10 +3833,10 @@ def test_a_paper_gate_is_read_from_the_config_and_must_be_one_line(tmp_path: Pat
         '[documentation]\npaper_gate = "python scripts/paper_publishability.py check"\n',
         encoding="utf-8",
     )
-    declared = load_config(tmp_path).documentation.paper_gate
+    declared = InfrastructureGhConfig.load_config(tmp_path).documentation.paper_gate
     assert declared == "python scripts/paper_publishability.py check"
     (tmp_path / ".vibey-gh.toml").write_text("", encoding="utf-8")
-    assert load_config(tmp_path).documentation.paper_gate == ""
+    assert InfrastructureGhConfig.load_config(tmp_path).documentation.paper_gate == ""
     with pytest.raises(ValueError, match="paper_gate must be one line"):
         DocumentationConfig(paper_gate="one\ntwo")
 
@@ -3817,12 +3848,12 @@ def test_this_repositorys_paid_review_never_waits_unbounded_behind_the_cpu_sover
     can delay the paid review, and the paid review keeps its `always()` guard so a lane that
     hits the cap does not stop it."""
     root = Path(__file__).resolve().parents[3]
-    cfg = load_config(root)
+    cfg = InfrastructureGhConfig.load_config(root)
     fallback = cfg.pr_automation.fallback
     assert cfg.pr_automation.paid_review is True
     assert not fallback.enabled or fallback.job_timeout_minutes <= 60
     template = next(p for p in WORKFLOW_TEMPLATES if p.name == "pr-review.yml")
-    parsed = yaml.safe_load(render_workflow(template, cfg))
+    parsed = yaml.safe_load(Action.render_workflow(template, cfg))
     assert parsed["jobs"]["review-sovereign"]["timeout-minutes"] == fallback.job_timeout_minutes
     assert "always()" in parsed["jobs"]["review"]["if"]
 

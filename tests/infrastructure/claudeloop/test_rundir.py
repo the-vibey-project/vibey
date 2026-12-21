@@ -9,41 +9,36 @@ from pathlib import Path
 
 import pytest
 
-from vibey.infrastructure.claudeloop.rundir import (
-    RunDirectory,
-    RunMeta,
-    list_run_directories,
-    resolve_run_directory,
-    runs_root_for,
-    validate_run_id,
-)
+from vibey.infrastructure.claudeloop.models.run_meta import RunMeta
+from vibey.infrastructure.claudeloop.services.run_directory import RunDirectory
+from vibey.infrastructure.claudeloop.services.rundir import Rundir
 
 
 class TestValidateRunId:
     def test_valid_simple(self) -> None:
-        assert validate_run_id("my-run") == "my-run"
+        assert Rundir.validate_run_id("my-run") == "my-run"
 
     def test_valid_with_dots_and_underscores(self) -> None:
-        assert validate_run_id("run_1.2") == "run_1.2"
+        assert Rundir.validate_run_id("run_1.2") == "run_1.2"
 
     def test_strips_whitespace(self) -> None:
-        assert validate_run_id("  run1  ") == "run1"
+        assert Rundir.validate_run_id("  run1  ") == "run1"
 
     def test_rejects_empty(self) -> None:
         with pytest.raises(ValueError, match="invalid run id"):
-            validate_run_id("")
+            Rundir.validate_run_id("")
 
     def test_rejects_dot_prefix(self) -> None:
         with pytest.raises(ValueError, match="invalid run id"):
-            validate_run_id(".hidden")
+            Rundir.validate_run_id(".hidden")
 
     def test_rejects_path_traversal(self) -> None:
         with pytest.raises(ValueError, match="invalid run id"):
-            validate_run_id("../etc")
+            Rundir.validate_run_id("../etc")
 
     def test_rejects_slashes(self) -> None:
         with pytest.raises(ValueError, match="invalid run id"):
-            validate_run_id("a/b")
+            Rundir.validate_run_id("a/b")
 
 
 class TestRunMeta:
@@ -183,44 +178,44 @@ class TestRunDirectory:
 
 class TestHelpers:
     def test_runs_root_for(self, tmp_path: Path) -> None:
-        result = runs_root_for(tmp_path)
+        result = Rundir.runs_root_for(tmp_path)
         assert result == tmp_path / ".claudeloop" / "runs"
 
     def test_list_run_directories_empty(self, tmp_path: Path) -> None:
-        assert list_run_directories(tmp_path) == []
+        assert Rundir.list_run_directories(tmp_path) == []
 
     def test_list_run_directories(self, tmp_path: Path) -> None:
         runs = tmp_path / ".claudeloop" / "runs"
         RunDirectory.create(runs, cwd=tmp_path, run_id="a")
         RunDirectory.create(runs, cwd=tmp_path, run_id="b")
-        dirs = list_run_directories(tmp_path)
+        dirs = Rundir.list_run_directories(tmp_path)
         assert len(dirs) == 2
 
     def test_resolve_run_directory_explicit(self, tmp_path: Path) -> None:
-        runs = runs_root_for(tmp_path)
+        runs = Rundir.runs_root_for(tmp_path)
         rd = RunDirectory.create(runs, cwd=tmp_path, run_id="target")
-        resolved = resolve_run_directory(tmp_path, run_id="target")
+        resolved = Rundir.resolve_run_directory(tmp_path, run_id="target")
         assert resolved.root == rd.root
 
     def test_resolve_run_directory_no_runs_raises(self, tmp_path: Path) -> None:
         with pytest.raises(FileNotFoundError, match="no claudeloop runs"):
-            resolve_run_directory(tmp_path)
+            Rundir.resolve_run_directory(tmp_path)
 
     def test_resolve_run_directory_latest_fallback(self, tmp_path: Path) -> None:
         """With no active run, the fallback is the last entry in
         ``list_run_directories`` -- directory-name sort order, not creation
         order. Names are chosen to sort the same way either scheme would put
         them, so the assertion cannot pass for the wrong reason."""
-        runs = runs_root_for(tmp_path)
+        runs = Rundir.runs_root_for(tmp_path)
         rd1 = RunDirectory.create(runs, cwd=tmp_path, run_id="a-run")
         rd1.update_meta(status="finished")
         rd2 = RunDirectory.create(runs, cwd=tmp_path, run_id="b-run")
         rd2.update_meta(status="finished")
-        resolved = resolve_run_directory(tmp_path)
+        resolved = Rundir.resolve_run_directory(tmp_path)
         assert resolved.root.name == "b-run"
 
     def test_handoff_marker_path(self, tmp_path: Path) -> None:
-        runs = runs_root_for(tmp_path)
+        runs = Rundir.runs_root_for(tmp_path)
         rd = RunDirectory.create(runs, cwd=tmp_path)
         marker_path = rd.handoff_marker_path
         assert marker_path.parent == rd.root
@@ -229,9 +224,9 @@ class TestHelpers:
     def test_write_handoff_marker(self, tmp_path: Path) -> None:
         from datetime import datetime
 
-        from vibey.domain.claudeloop.handoff_marker import HandoffMarker
+        from vibey.domain.claudeloop.services.handoff_marker import HandoffMarker
 
-        runs = runs_root_for(tmp_path)
+        runs = Rundir.runs_root_for(tmp_path)
         rd = RunDirectory.create(runs, cwd=tmp_path)
         marker = HandoffMarker(
             run_id=rd.read_meta().run_id,
@@ -248,34 +243,34 @@ class TestHelpers:
 
 class TestPidAlive:
     def test_negative_pid_returns_false(self) -> None:
-        from vibey.infrastructure.claudeloop.rundir import _pid_alive
+        from vibey.infrastructure.claudeloop.services.rundir import Rundir
 
-        assert _pid_alive(-1) is False
+        assert Rundir._pid_alive(-1) is False
 
     def test_zero_pid_returns_false(self) -> None:
-        from vibey.infrastructure.claudeloop.rundir import _pid_alive
+        from vibey.infrastructure.claudeloop.services.rundir import Rundir
 
-        assert _pid_alive(0) is False
+        assert Rundir._pid_alive(0) is False
 
     def test_current_pid_returns_true(self) -> None:
         import os
 
-        from vibey.infrastructure.claudeloop.rundir import _pid_alive
+        from vibey.infrastructure.claudeloop.services.rundir import Rundir
 
-        assert _pid_alive(os.getpid()) is True
+        assert Rundir._pid_alive(os.getpid()) is True
 
     def test_nonexistent_pid_returns_false(self) -> None:
-        from vibey.infrastructure.claudeloop.rundir import _pid_alive
+        from vibey.infrastructure.claudeloop.services.rundir import Rundir
 
         # Use a very high PID that's unlikely to exist
-        assert _pid_alive(999999999) is False
+        assert Rundir._pid_alive(999999999) is False
 
 
 class TestResolveRunDirectoryWithActivePid:
     def test_resolves_to_active_run(self, tmp_path: Path) -> None:
         import os
 
-        runs = runs_root_for(tmp_path)
+        runs = Rundir.runs_root_for(tmp_path)
         # Create an inactive run
         rd1 = RunDirectory.create(runs, cwd=tmp_path, run_id="inactive")
         rd1.update_meta(status="finished")
@@ -283,7 +278,7 @@ class TestResolveRunDirectoryWithActivePid:
         rd2 = RunDirectory.create(runs, cwd=tmp_path, run_id="active")
         rd2.update_meta(status="active", pid=os.getpid())
 
-        resolved = resolve_run_directory(tmp_path)
+        resolved = Rundir.resolve_run_directory(tmp_path)
         assert resolved.root.name == "active"
 
 

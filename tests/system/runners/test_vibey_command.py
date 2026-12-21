@@ -6,10 +6,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from vibey.infrastructure.runners.interfaces.vibey_command_interface import (
+from vibey.infrastructure.runners.services.interfaces.vibey_command_interface import (
     VibeyCommandInterface,
 )
-from vibey.infrastructure.runners.vibey_command import VIBEY_COMMAND, VibeyCommand
+from vibey.infrastructure.runners.services.vibey_command import VibeyCommand
 
 
 def _script(folder: Path, mode: int) -> Path:
@@ -21,7 +21,7 @@ def _script(folder: Path, mode: int) -> Path:
 
 
 def test_it_meets_its_seam() -> None:
-    assert isinstance(VIBEY_COMMAND, VibeyCommandInterface)
+    assert isinstance(VibeyCommand.vibey_command(), VibeyCommandInterface)
 
 
 def test_the_vibey_beside_this_python_wins_over_path(tmp_path: Path) -> None:

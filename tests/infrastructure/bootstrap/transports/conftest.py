@@ -14,8 +14,8 @@ from collections.abc import Iterator
 
 import pytest
 
-import vibey.infrastructure.bootstrap.transports as transports
-from vibey.infrastructure.bootstrap.counters import _reset_counters
+from vibey.infrastructure.bootstrap.services.counters import Counters
+from vibey.infrastructure.bootstrap.services.transports import Transports
 
 _TRANSPORT_ENV = (
     "CONSOLE_LOGGING_ENABLED",
@@ -58,12 +58,12 @@ def _clean_state() -> Iterator[None]:
     root = logging.getLogger()
     saved_handlers = list(root.handlers)
 
-    transports._reset_transports()
-    _reset_counters()
+    Transports._reset_transports()
+    Counters._reset_counters()
     try:
         yield
     finally:
-        transports._reset_transports()
+        Transports._reset_transports()
         root.handlers[:] = saved_handlers
         for k, v in saved_env.items():
             if v is None:

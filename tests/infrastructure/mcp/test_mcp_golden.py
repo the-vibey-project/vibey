@@ -18,14 +18,13 @@ from pathlib import Path
 
 import pytest
 
-from vibey import __version__
-from vibey.domain.engine.host_tools import HubCall
-from vibey.domain.engine.hub_scope import AGENT_DEFAULT_SCOPES, HubScope
-from vibey.infrastructure.engine.mcp.hub_gateway import (
-    HubGatewayError,
-    HubGatewayResponse,
-)
-from vibey.infrastructure.engine.mcp.stdio_server import MCP_STDIO_SERVER, McpStdioServer
+from vibey.domain.engine.models.hub_call import HubCall
+from vibey.domain.engine.models.hub_scope import HubScope
+from vibey.domain.engine.models.vibey_version import VibeyVersion
+from vibey.domain.engine.services.hub_scope_support import HubScopeSupport
+from vibey.infrastructure.engine.contracts.hub_gateway_response import HubGatewayResponse
+from vibey.infrastructure.engine.controllers.mcp_stdio_server import McpStdioServer
+from vibey.infrastructure.engine.models.hub_gateway_error import HubGatewayError
 
 GOLDEN = Path(__file__).parent / "golden" / "mcp_transcript.jsonl"
 _OK = HubGatewayResponse(200, '[{"id":"1"}]', True)
@@ -62,15 +61,16 @@ class _Case:
 def _server(config: str) -> McpStdioServer:
     fixed = lambda: "req-fixed"  # noqa: E731 - a one-line stub id factory
     gateways = {
-        "default": _StubGateway(AGENT_DEFAULT_SCOPES, _OK),
+        "default": _StubGateway(HubScopeSupport.AGENT_DEFAULT_SCOPES, _OK),
         "view": _StubGateway(frozenset({HubScope.VIEW}), _OK),
         "truncate": _StubGateway(
             frozenset({HubScope.VIEW}), HubGatewayResponse(200, '{"projects": []}', True)
         ),
         "refused": _StubGateway(
-            AGENT_DEFAULT_SCOPES, HubGatewayResponse(403, '{"detail":"forbidden"}', False)
+            HubScopeSupport.AGENT_DEFAULT_SCOPES,
+            HubGatewayResponse(403, '{"detail":"forbidden"}', False),
         ),
-        "error": _StubGateway(AGENT_DEFAULT_SCOPES, _OK, HubGatewayError("no hub")),
+        "error": _StubGateway(HubScopeSupport.AGENT_DEFAULT_SCOPES, _OK, HubGatewayError("no hub")),
     }
     limit = {"max_response_chars": 12} if config == "truncate" else {}
     return McpStdioServer(gateway=gateways[config], request_id_factory=fixed, **limit)
@@ -82,7 +82,7 @@ def _golden_cases() -> list[_Case]:
         record = json.loads(raw)
         output = record["output"]
         if output is not None:
-            output = output.replace("@@VERSION@@", __version__)
+            output = output.replace("@@VERSION@@", VibeyVersion.CURRENT)
         cases.append(_Case(record["config"], record["input"], output, record.get("serve", False)))
     return cases
 
@@ -111,6 +111,6 @@ def test_the_production_singleton_negotiates_every_supported_protocol(version: s
     line = json.dumps(
         {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": version}}
     )
-    reply = MCP_STDIO_SERVER.handle_line(line)
+    reply = McpStdioServer.mcp_stdio_server().handle_line(line)
     assert reply is not None
     assert json.loads(reply)["result"]["protocolVersion"] == version

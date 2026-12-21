@@ -7,14 +7,11 @@ from pathlib import Path
 
 import pytest
 
-from vibey.infrastructure.gh.config import (
-    SOCIAL_SIGNAL_KINDS,
-    GhConfig,
-    SocialSignalEntry,
-    SocialSignalsConfig,
-    load_config,
-)
-from vibey.infrastructure.gh.social_signals import inject, render
+from vibey.infrastructure.gh.models.gh_config import GhConfig
+from vibey.infrastructure.gh.models.social_signal_entry import SocialSignalEntry
+from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
+from vibey.infrastructure.gh.services.social_signals import SocialSignals
+from vibey.infrastructure.gh.services.social_signals_config import SocialSignalsConfig
 
 
 def _entry(**kw) -> SocialSignalEntry:
@@ -40,7 +37,7 @@ def _cfg(*entries: SocialSignalEntry, enabled: bool = True) -> GhConfig:
 def test_the_surface_is_opt_in_and_forever_available():
     """Sub-doctrine 4.a: off by default — but the capability itself always exists."""
     assert SocialSignalsConfig().enabled is False
-    assert render(GhConfig(root=Path("."))) == ""
+    assert SocialSignals.render(GhConfig(root=Path("."))) == ""
 
 
 def test_the_kind_taxonomy_is_comprehensive_to_todays_signals():
@@ -58,7 +55,7 @@ def test_the_kind_taxonomy_is_comprehensive_to_todays_signals():
         "talk",
         "certification",
     ):
-        assert kind in SOCIAL_SIGNAL_KINDS
+        assert kind in InfrastructureGhConfig.SOCIAL_SIGNAL_KINDS
 
 
 @pytest.mark.parametrize(
@@ -90,7 +87,7 @@ def test_disabled_config_never_validates_entries():
 
 
 def test_render_carries_agent_source_kind_and_the_oath():
-    text = render(_cfg(_entry(role="CTO", org="Acme", date="2026-08-30")))
+    text = SocialSignals.render(_cfg(_entry(role="CTO", org="Acme", date="2026-08-30")))
     assert "Jane Doe" in text
     assert "CTO, Acme" in text
     assert 'href="https://example.com/said-it"' in text
@@ -100,7 +97,7 @@ def test_render_carries_agent_source_kind_and_the_oath():
 
 
 def test_counted_kinds_render_as_chips_not_cards():
-    text = render(
+    text = SocialSignals.render(
         _cfg(
             _entry(kind="community", agent="GitHub stargazers", quote="", value="1,204"),
             _entry(kind="backer", agent="The Vizius Group", quote=""),
@@ -112,7 +109,9 @@ def test_counted_kinds_render_as_chips_not_cards():
 
 
 def test_render_escapes_hostile_text():
-    text = render(_cfg(_entry(quote='<script>alert("x")</script>', agent="A & B <Inc>")))
+    text = SocialSignals.render(
+        _cfg(_entry(quote='<script>alert("x")</script>', agent="A & B <Inc>"))
+    )
     assert "<script>alert" not in text
     assert "&lt;script&gt;" in text
     assert "A &amp; B &lt;Inc&gt;" in text
@@ -125,7 +124,7 @@ def test_inject_splices_before_the_funding_footer(tmp_path: Path):
         '<html><body><main>hi</main><footer class="vibey-funding">f</footer></body></html>',
         encoding="utf-8",
     )
-    assert inject(site, _cfg(_entry())) is True
+    assert SocialSignals.inject(site, _cfg(_entry())) is True
     text = (site / "index.html").read_text(encoding="utf-8")
     assert text.index("vibey-social") < text.index("vibey-funding")
 
@@ -134,17 +133,17 @@ def test_inject_falls_back_to_body_close_and_reports_misses(tmp_path: Path):
     site = tmp_path / "site"
     site.mkdir()
     (site / "index.html").write_text("<html><body>hi</body></html>", encoding="utf-8")
-    assert inject(site, _cfg(_entry())) is True
+    assert SocialSignals.inject(site, _cfg(_entry())) is True
     assert "vibey-social" in (site / "index.html").read_text(encoding="utf-8")
-    assert inject(tmp_path / "missing", _cfg(_entry())) is False
-    assert inject(site, GhConfig(root=Path("."))) is False
+    assert SocialSignals.inject(tmp_path / "missing", _cfg(_entry())) is False
+    assert SocialSignals.inject(site, GhConfig(root=Path("."))) is False
 
 
 def test_inject_reports_a_marker_free_page(tmp_path: Path):
     site = tmp_path / "site"
     site.mkdir()
     (site / "index.html").write_text("no markers here", encoding="utf-8")
-    assert inject(site, _cfg(_entry())) is False
+    assert SocialSignals.inject(site, _cfg(_entry())) is False
 
 
 def test_social_signals_load_from_toml(tmp_path: Path):
@@ -157,7 +156,7 @@ def test_social_signals_load_from_toml(tmp_path: Path):
         'quote = "Adopted for provenance."\n',
         encoding="utf-8",
     )
-    cfg = load_config(tmp_path)
+    cfg = InfrastructureGhConfig.load_config(tmp_path)
     assert cfg.social_signals.enabled is True
     assert cfg.social_signals.heading == "They said it"
     assert cfg.social_signals.entries[0].agent == "Ministry of Works"
@@ -171,7 +170,7 @@ def test_an_unattested_toml_entry_fails_config_load(tmp_path: Path):
         encoding="utf-8",
     )
     with pytest.raises(ValueError, match="never a machine"):
-        load_config(tmp_path)
+        InfrastructureGhConfig.load_config(tmp_path)
 
 
 def test_the_amendment_ages_every_attestation():
@@ -205,12 +204,12 @@ def test_a_revoked_signal_is_a_permanent_tombstone():
             kind="testimony", agent="Gone", source="https://x/y", revoked=True, quote="forged"
         ),
     )
-    text = render(cfg)
+    text = SocialSignals.render(cfg)
     assert "Gone" not in text and "forged" not in text
     assert "Jane Doe" in text
 
 
 def test_render_shows_the_attestation_date_and_the_expiry_oath():
-    text = render(_cfg(_entry()))
+    text = SocialSignals.render(_cfg(_entry()))
     assert "attested 2026-08-30" in text
     assert "verification expires and is renewed, never remembered" in text

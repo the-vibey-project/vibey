@@ -19,12 +19,13 @@ from typing import Any
 
 import pytest
 
-from vibey.mcp.runners.interfaces.mcp_transport_interface import McpTransportInterface
-from vibey.mcp.runners.mcp_call_result import McpCallResult
-from vibey.mcp.runners.mcp_errors import McpToolError, McpUnavailable
-from vibey.mcp.runners.mcp_session import McpSession
-from vibey.mcp.runners.mcp_tool import McpTool
-from vibey.mcp.runners.stdio_transport import StdioTransport
+from vibey.mcp.runners.models.mcp_call_result import McpCallResult
+from vibey.mcp.runners.models.mcp_tool import McpTool
+from vibey.mcp.runners.models.mcp_tool_error import McpToolError
+from vibey.mcp.runners.models.mcp_unavailable import McpUnavailable
+from vibey.mcp.runners.services.interfaces.mcp_transport_interface import McpTransportInterface
+from vibey.mcp.runners.services.mcp_session import McpSession
+from vibey.mcp.runners.services.stdio_transport import StdioTransport
 
 SERVER = Path(__file__).with_name("fake_stdio_server.py")
 

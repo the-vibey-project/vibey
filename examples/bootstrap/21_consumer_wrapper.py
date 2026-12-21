@@ -28,13 +28,13 @@ from unittest.mock import MagicMock
 os.environ.setdefault("USE_MOCK_BOOTSTRAP", "true")
 os.environ.setdefault("AZURE_BOOTSTRAP_ALLOW_RESET", "1")
 
-from vibey.infrastructure.bootstrap.alerts import register_dispatcher
-from vibey.infrastructure.bootstrap.alerts import reset_state as reset_alerts
-from vibey.infrastructure.bootstrap.counters import _reset_counters, counter_snapshot
-from vibey.infrastructure.bootstrap.exceptions import InvalidMessageError, NetworkError
-from vibey.infrastructure.bootstrap.logging import configure_logging
-from vibey.infrastructure.bootstrap.servicebus import handle_message
-from vibey.infrastructure.bootstrap.validation import queue_message_schema
+from vibey.infrastructure.bootstrap.models.invalid_message_error import InvalidMessageError
+from vibey.infrastructure.bootstrap.models.network_error import NetworkError
+from vibey.infrastructure.bootstrap.services._strict_logger import _StrictLogger
+from vibey.infrastructure.bootstrap.services.consumer_wrapper import ConsumerWrapper
+from vibey.infrastructure.bootstrap.services.counters import Counters
+from vibey.infrastructure.bootstrap.services.dispatcher import Dispatcher
+from vibey.infrastructure.bootstrap.services.validation import Validation
 
 
 # ── A bare-minimum processor matching MessageProcessor Protocol ───────
@@ -65,23 +65,23 @@ def _msg(payload: Any, raw: bytes | None = None) -> Any:
 
 
 def main() -> None:
-    configure_logging()
-    _reset_counters()
-    reset_alerts()
-    register_dispatcher(lambda *a: None, recipients=["ops@example.com"])
+    _StrictLogger.configure_logging()
+    Counters._reset_counters()
+    Dispatcher.reset_state()
+    Dispatcher.register_dispatcher(lambda *a: None, recipients=["ops@example.com"])
 
-    schema = queue_message_schema(required_fields=("correlation_id",))
+    schema = Validation.queue_message_schema(required_fields=("correlation_id",))
 
     # ── 1. Happy path: complete ────────────────────────────────────────
     receiver = MagicMock()
     p1 = DemoProcessor("ok")
-    handle_message(receiver, _msg({"correlation_id": "cid-1"}), p1, schema=schema)
+    ConsumerWrapper.handle_message(receiver, _msg({"correlation_id": "cid-1"}), p1, schema=schema)
     print(f"happy path: complete={receiver.complete_message.call_count}")
 
     # ── 2. Unrecoverable: dead-letter + notify_failure ─────────────────
     receiver = MagicMock()
     p2 = DemoProcessor("unrecoverable")
-    handle_message(receiver, _msg({"correlation_id": "cid-2"}), p2, schema=schema)
+    ConsumerWrapper.handle_message(receiver, _msg({"correlation_id": "cid-2"}), p2, schema=schema)
     print(
         f"unrecoverable: "
         f"dead_letter={receiver.dead_letter_message.call_count}, "
@@ -91,13 +91,13 @@ def main() -> None:
     # ── 3. Transient: abandon (broker redelivers) ──────────────────────
     receiver = MagicMock()
     p3 = DemoProcessor("transient")
-    handle_message(receiver, _msg({"correlation_id": "cid-3"}), p3, schema=schema)
+    ConsumerWrapper.handle_message(receiver, _msg({"correlation_id": "cid-3"}), p3, schema=schema)
     print(f"transient: abandon={receiver.abandon_message.call_count}")
 
     # ── 4. Invalid JSON: dead-letter before processor runs ─────────────
     receiver = MagicMock()
     p4 = DemoProcessor("ok")
-    handle_message(receiver, _msg({}, raw=b"not json"), p4, schema=schema)
+    ConsumerWrapper.handle_message(receiver, _msg({}, raw=b"not json"), p4, schema=schema)
     print(
         f"invalid_json: dead_letter={receiver.dead_letter_message.call_count}, "
         f"processor_called={p4.notify_failure_called_with == [] and 'process not invoked'}"
@@ -106,10 +106,10 @@ def main() -> None:
     # ── 5. Schema failure: dead-letter with InvalidMessageError reason ──
     receiver = MagicMock()
     p5 = DemoProcessor("ok")
-    handle_message(receiver, _msg({}), p5, schema=schema)
+    ConsumerWrapper.handle_message(receiver, _msg({}), p5, schema=schema)
     print(f"schema fail: dead_letter={receiver.dead_letter_message.call_count}")
 
-    counters = counter_snapshot()
+    counters = Counters.counter_snapshot()
 
     # ── Verified summary ───────────────────────────────────────────────
     print()

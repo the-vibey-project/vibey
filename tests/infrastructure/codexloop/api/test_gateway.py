@@ -7,8 +7,8 @@ from typing import Any
 
 import pytest
 
-from vibey.infrastructure.codexloop.api.gateway import OpenAIApiGateway, _collect_paginated
-from vibey.infrastructure.codexloop.api.introspect import EndpointSpec
+from vibey.infrastructure.codexloop.controllers.endpoint_spec import EndpointSpec
+from vibey.infrastructure.codexloop.controllers.open_ai_api_gateway import OpenAIApiGateway
 
 
 class _FakePage:
@@ -41,7 +41,7 @@ class _FakeClient:
 def test_invoke_paginates_list(monkeypatch: pytest.MonkeyPatch) -> None:
     gw = OpenAIApiGateway()
     monkeypatch.setattr(
-        "vibey.infrastructure.codexloop.api.gateway.build_client",
+        "vibey.infrastructure.codexloop.controllers.providers_support.ProvidersSupport.build_client",
         lambda *a, **k: _FakeClient(),
     )
     method = EndpointSpec(
@@ -57,7 +57,7 @@ def test_invoke_paginates_list(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_collect_paginated_without_cap() -> None:
     page = _FakePage([1], has_more=True, next_data=[2, 3])
-    assert _collect_paginated(page, max_items=None) == [1, 2, 3]
+    assert OpenAIApiGateway._collect_paginated(page, max_items=None) == [1, 2, 3]
 
 
 def test_collect_paginated_non_list_data() -> None:
@@ -65,17 +65,17 @@ def test_collect_paginated_non_list_data() -> None:
         data = None
         has_more = False
 
-    assert _collect_paginated(_Page(), max_items=1) == []
+    assert OpenAIApiGateway._collect_paginated(_Page(), max_items=1) == []
 
 
 def test_invoke_rejects_disallowed_root(monkeypatch: pytest.MonkeyPatch) -> None:
     gw = OpenAIApiGateway()
     monkeypatch.setattr(
-        "vibey.infrastructure.codexloop.api.gateway.surface_roots_for_provider",
+        "vibey.infrastructure.codexloop.controllers.providers_support.ProvidersSupport.surface_roots_for_provider",
         lambda provider: ("models",),
     )
     monkeypatch.setattr(
-        "vibey.infrastructure.codexloop.api.gateway.discover_surface",
+        "vibey.infrastructure.codexloop.controllers.endpoint_spec.EndpointSpec.discover_surface",
         lambda **k: [
             EndpointSpec(
                 resource_path=("models",),
@@ -107,7 +107,7 @@ def test_invoke_and_print_json(monkeypatch: pytest.MonkeyPatch) -> None:
 
     gw = OpenAIApiGateway()
     monkeypatch.setattr(
-        "vibey.infrastructure.codexloop.api.gateway.build_client",
+        "vibey.infrastructure.codexloop.controllers.providers_support.ProvidersSupport.build_client",
         lambda *a, **k: _Client(),
     )
     method = EndpointSpec(
@@ -130,7 +130,7 @@ def test_gateway_rejects_method_outside_provider_roots(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(
-        "vibey.infrastructure.codexloop.api.gateway.surface_roots_for_provider",
+        "vibey.infrastructure.codexloop.controllers.providers_support.ProvidersSupport.surface_roots_for_provider",
         lambda provider: ("chat",),
     )
     gw = OpenAIApiGateway()
@@ -151,11 +151,11 @@ def test_gateway_allows_method_inside_restricted_roots(
             self.models = _List()
 
     monkeypatch.setattr(
-        "vibey.infrastructure.codexloop.api.gateway.surface_roots_for_provider",
+        "vibey.infrastructure.codexloop.controllers.providers_support.ProvidersSupport.surface_roots_for_provider",
         lambda provider: ("models",),
     )
     monkeypatch.setattr(
-        "vibey.infrastructure.codexloop.api.gateway.discover_surface",
+        "vibey.infrastructure.codexloop.controllers.endpoint_spec.EndpointSpec.discover_surface",
         lambda **k: [
             EndpointSpec(
                 resource_path=("models",),
@@ -167,11 +167,11 @@ def test_gateway_allows_method_inside_restricted_roots(
         ],
     )
     monkeypatch.setattr(
-        "vibey.infrastructure.codexloop.api.gateway.build_client",
+        "vibey.infrastructure.codexloop.controllers.providers_support.ProvidersSupport.build_client",
         lambda *a, **k: _Client(),
     )
     monkeypatch.setattr(
-        "vibey.infrastructure.codexloop.api.gateway.resolve_callable",
+        "vibey.infrastructure.codexloop.controllers.endpoint_spec.EndpointSpec.resolve_callable",
         lambda method, client_cls=None: _List.list,
     )
     gw = OpenAIApiGateway()
@@ -187,4 +187,4 @@ def test_gateway_allows_method_inside_restricted_roots(
 
 def test_collect_paginated_stops_at_max_items() -> None:
     page = _FakePage([1, 2], has_more=True, next_data=[3, 4])
-    assert _collect_paginated(page, max_items=3) == [1, 2, 3]
+    assert OpenAIApiGateway._collect_paginated(page, max_items=3) == [1, 2, 3]

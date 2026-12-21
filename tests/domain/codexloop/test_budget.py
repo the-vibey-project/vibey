@@ -7,8 +7,9 @@ from datetime import timedelta
 
 import pytest
 
-from vibey.domain.codexloop.budget import Budget, BudgetLedger
-from vibey.domain.codexloop.errors import ConfigurationError
+from vibey.domain.codexloop.models.budget import Budget
+from vibey.domain.codexloop.models.configuration_error import ConfigurationError
+from vibey.domain.codexloop.services.budget_ledger import BudgetLedger
 
 
 def _unlimited() -> Budget:

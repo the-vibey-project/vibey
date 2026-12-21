@@ -5,17 +5,17 @@ from __future__ import annotations
 
 from unittest.mock import MagicMock, patch
 
-from vibey.infrastructure.bootstrap.http import normalize_pem, request_with_retry
+from vibey.infrastructure.bootstrap.controllers.http import Http
 
 
 def test_normalize_pem_fixes_escaped_newlines() -> None:
     pem = "-----BEGIN CERT-----\\nABC\\n-----END CERT-----"
-    assert "\\n" not in normalize_pem(pem)
+    assert "\\n" not in Http.normalize_pem(pem)
 
 
 def test_request_with_retry_calls_session() -> None:
     session = MagicMock()
     session.request.return_value = MagicMock(status_code=200)
-    with patch("vibey.infrastructure.bootstrap.http.check_ssrf"):
-        request_with_retry("GET", "https://example.com", session=session)
+    with patch("vibey.infrastructure.bootstrap.controllers.common.Common.check_ssrf"):
+        Http.request_with_retry("GET", "https://example.com", session=session)
     session.request.assert_called_once()

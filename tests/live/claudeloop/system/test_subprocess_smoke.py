@@ -12,10 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from vibey.infrastructure.claudeloop.agent.scripted import (
-    ALLOW_TEST_AGENT_ENV,
-    TEST_AGENT_SCRIPT_ENV,
-)
+from vibey.infrastructure.claudeloop.services.scripted import Scripted
 
 pytestmark = pytest.mark.system
 
@@ -26,8 +23,8 @@ _WAIT = _FIXTURES / "wait_long.json"
 
 def _env_with_script(script: Path) -> dict[str, str]:
     env = os.environ.copy()
-    env[ALLOW_TEST_AGENT_ENV] = "1"
-    env[TEST_AGENT_SCRIPT_ENV] = str(script)
+    env[Scripted.ALLOW_TEST_AGENT_ENV] = "1"
+    env[Scripted.TEST_AGENT_SCRIPT_ENV] = str(script)
     # Prefer the in-repo package under test
     src = str(Path(__file__).resolve().parents[3] / "src")
     env["PYTHONPATH"] = src + os.pathsep + env.get("PYTHONPATH", "")
@@ -215,8 +212,8 @@ def test_script_without_allow_fails_loud(
     plan = git_sandbox / "plan.md"
     plan.write_text("x\n", encoding="utf-8")
     env = os.environ.copy()
-    env.pop(ALLOW_TEST_AGENT_ENV, None)
-    env[TEST_AGENT_SCRIPT_ENV] = str(_DONE)
+    env.pop(Scripted.ALLOW_TEST_AGENT_ENV, None)
+    env[Scripted.TEST_AGENT_SCRIPT_ENV] = str(_DONE)
     src = str(Path(__file__).resolve().parents[3] / "src")
     env["PYTHONPATH"] = src + os.pathsep + env.get("PYTHONPATH", "")
     result = _claudeloop(["run", str(plan)], cwd=git_sandbox, env=env, timeout=30)

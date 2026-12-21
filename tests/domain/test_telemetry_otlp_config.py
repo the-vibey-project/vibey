@@ -6,13 +6,15 @@ from __future__ import annotations
 
 import pytest
 
-from vibey.domain.engine.config import ConfigError, OtlpConfig, load_config_from_string
+from vibey.domain.engine.models.config_error import ConfigError
+from vibey.domain.engine.models.otlp_config import OtlpConfig
+from vibey.domain.engine.services.config import Config
 
 _PROJECT = '[project]\nname = "x"\n\n'
 
 
 def test_the_exporter_is_off_by_default() -> None:
-    config = load_config_from_string(_PROJECT)
+    config = Config.load_config_from_string(_PROJECT)
     otlp = config.telemetry.otlp
     assert otlp == OtlpConfig()
     assert otlp.enabled is False
@@ -25,7 +27,7 @@ def test_the_exporter_is_off_by_default() -> None:
 
 
 def test_every_key_loads_from_toml() -> None:
-    config = load_config_from_string(
+    config = Config.load_config_from_string(
         _PROJECT + "[telemetry.otlp]\n"
         "enabled = true\n"
         'endpoint = "https://collector.example:4318"\n'
@@ -67,7 +69,7 @@ def test_every_key_loads_from_toml() -> None:
 )
 def test_a_bad_key_is_refused_naming_it(fragment: str, path: str) -> None:
     with pytest.raises(ConfigError) as error:
-        load_config_from_string(_PROJECT + f"[telemetry.otlp]\n{fragment}\n")
+        Config.load_config_from_string(_PROJECT + f"[telemetry.otlp]\n{fragment}\n")
     assert path in str(error.value)
 
 
@@ -75,7 +77,7 @@ def test_a_literal_headers_table_is_refused() -> None:
     # A header is usually a bearer token. The file never holds one (doctrine: no secrets in
     # config); the headers come from the environment variable named by `headers_env`.
     with pytest.raises(ConfigError) as error:
-        load_config_from_string(
+        Config.load_config_from_string(
             _PROJECT + '[telemetry.otlp]\nheaders = "authorization=Bearer abc"\n'
         )
     assert "telemetry.otlp.headers" in str(error.value)
@@ -83,4 +85,4 @@ def test_a_literal_headers_table_is_refused() -> None:
 
 def test_a_non_table_otlp_is_refused() -> None:
     with pytest.raises(ConfigError):
-        load_config_from_string(_PROJECT + "[telemetry]\notlp = true\n")
+        Config.load_config_from_string(_PROJECT + "[telemetry]\notlp = true\n")

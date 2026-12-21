@@ -36,8 +36,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from vibey.infrastructure.gh.book import NavReader
-from vibey.infrastructure.gh.config import load_config
+from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
+from vibey.infrastructure.gh.services.nav_reader import NavReader
 
 try:
     from scripts.interfaces.llms_txt_interface import (
@@ -382,7 +382,7 @@ class LlmsTxtBuilder:
     def for_repository(cls, root: Path, settings: LlmsSettings) -> LlmsTxtBuilder:
         site_text = (root / settings.site_config).read_text(encoding="utf-8")
         site = SiteFacts.read(site_text)
-        gh = load_config(root, config=root / settings.gh_config)
+        gh = InfrastructureGhConfig.load_config(root, config=root / settings.gh_config)
         channel_url = f"{site.url.rstrip('/')}/{gh.release_branch}/"
         describer = MarkdownPageDescriber(settings.description_limit)
         governance = gh.documentation.governance_source

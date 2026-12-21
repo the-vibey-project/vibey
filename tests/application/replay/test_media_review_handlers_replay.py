@@ -17,14 +17,10 @@ from tests.application.replay.harness import (
     jobs_content,
 )
 from tests.application.test_media_review_handlers import ASSET, Projects, Rig, decide, rig
-from vibey.application.engine.dto import JobRecord
-from vibey.application.engine.media_handler import (
-    PREVIEW_KIND,
-    PROMPT_KIND,
-    REGENERATE_KIND,
-)
-from vibey.application.engine.worker import JobHandler
-from vibey.domain.engine.visual_review import AssetDecision
+from vibey.application.engine.contracts.job_record import JobRecord
+from vibey.application.engine.services.interfaces.job_handler_interface import JobHandlerInterface
+from vibey.application.engine.services.media_handler import MediaHandler
+from vibey.domain.engine.models.asset_decision import AssetDecision
 
 
 def _snapshot(r: Rig, delivered):  # type: ignore[no-untyped-def]
@@ -44,7 +40,7 @@ def _snapshot(r: Rig, delivered):  # type: ignore[no-untyped-def]
 
 def _case(
     make: Callable[[Rig], JobRecord],
-    handler: Callable[[Rig], JobHandler],
+    handler: Callable[[Rig], JobHandlerInterface],
     prepare: Callable[[Rig], None] | None = None,
 ) -> Callable[[Path], ReplayRig]:
     def build(scratch: Path) -> ReplayRig:
@@ -82,12 +78,12 @@ CASES = (
     ReplayCase(
         name="a prompt is recorded once and generation queued once",
         kind="media_review",
-        build=_case(lambda r: r.job(PROMPT_KIND), lambda r: r.prompt()),
+        build=_case(lambda r: r.job(MediaHandler.PROMPT_KIND), lambda r: r.prompt()),
     ),
     ReplayCase(
         name="a preview and the gallery are written once and the review queued once",
         kind="media_review",
-        build=_case(lambda r: r.job(PREVIEW_KIND), lambda r: r.preview()),
+        build=_case(lambda r: r.job(MediaHandler.PREVIEW_KIND), lambda r: r.preview()),
     ),
     ReplayCase(
         name="an answered review decides each asset once",
@@ -103,7 +99,9 @@ CASES = (
         name="a regeneration queues the next revision once",
         kind="media_review",
         build=_case(
-            lambda r: r.job(REGENERATE_KIND), lambda r: r.regenerate(), _regenerate_prepared
+            lambda r: r.job(MediaHandler.REGENERATE_KIND),
+            lambda r: r.regenerate(),
+            _regenerate_prepared,
         ),
     ),
 )

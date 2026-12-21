@@ -5,13 +5,11 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from vibey.domain.codexloop.session import (
-    Explicit,
-    MostRecent,
-    PlanFile,
-    SessionSelector,
-    ThreadRef,
-)
+from vibey.domain.codexloop.models.explicit import Explicit
+from vibey.domain.codexloop.models.most_recent import MostRecent
+from vibey.domain.codexloop.models.plan_file import PlanFile
+from vibey.domain.codexloop.models.session_support import SessionSupport
+from vibey.domain.codexloop.models.thread_ref import ThreadRef
 
 STARTED = datetime(2026, 8, 13, 12, 0, tzinfo=UTC)
 
@@ -31,7 +29,7 @@ def test_session_selector_variants_are_frozen() -> None:
     plan = PlanFile(path="handoff.md")
     recent = MostRecent()
     explicit = Explicit(thread_id="thr_9")
-    selectors: tuple[SessionSelector, ...] = (plan, recent, explicit)
+    selectors: tuple[SessionSupport.SessionSelector, ...] = (plan, recent, explicit)
     assert plan.path == "handoff.md"
     assert explicit.thread_id == "thr_9"
     for selector in selectors:

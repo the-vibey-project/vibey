@@ -14,10 +14,14 @@ from acp.schema import (
 )
 from acp_wire import assert_wire_exact
 
-from vibey.domain.engine.acp.interfaces.update_mapper_interface import AcpUpdateMapperInterface
-from vibey.domain.engine.acp.protocol import NoticeSeverity, ToolCallStatus, ToolKind
-from vibey.domain.engine.acp.update_mapper import AcpUpdateMapper
-from vibey.domain.engine.hub_scope import HubScope
+from vibey.domain.engine.models.hub_scope import HubScope
+from vibey.domain.engine.models.notice_severity import NoticeSeverity
+from vibey.domain.engine.models.tool_call_status import ToolCallStatus
+from vibey.domain.engine.models.tool_kind import ToolKind
+from vibey.domain.engine.services.acp_update_mapper import AcpUpdateMapper
+from vibey.domain.engine.services.interfaces.acp_update_mapper_interface import (
+    AcpUpdateMapperInterface,
+)
 
 MAPPER = AcpUpdateMapper()
 

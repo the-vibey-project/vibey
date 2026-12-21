@@ -23,9 +23,9 @@ from pathlib import Path
 
 import pytest
 
-from vibey.infrastructure.gh.config import GhConfig
-from vibey.infrastructure.gh.install import HOOKS_DIR, TEMPLATES, render_hook
-from vibey.infrastructure.gh.push_scope import NO_CODE
+from vibey.infrastructure.gh.models.gh_config import GhConfig
+from vibey.infrastructure.gh.services.action import Action
+from vibey.infrastructure.gh.services.push_scope import PushScope
 
 TENANT = Path(__file__).resolve().parents[3]
 HEARTBEAT = "refs/vibey-gh/sovereign-heartbeat"
@@ -39,7 +39,7 @@ case "$1" in
   trailer) echo "Made-With: the stub in test_push_scope_hook"; exit 0 ;;
   check) exit 0 ;;
   push-scope) echo "push-scope" >> "{scope_log}"
-    PYTHONPATH="{tenant}" exec "{python}" -m vibey.cli.gh.cli "$@" ;;
+    PYTHONPATH="{tenant}" exec "{python}" -m vibey.cli.gh.services.cli "$@" ;;
 esac
 exit 0
 """
@@ -72,15 +72,17 @@ class Repo:
         self.git_ok("config", "user.email", "scope@example.invalid")
         self.git_ok("config", "commit.gpgsign", "false")
         self.git_ok("remote", "add", "origin", str(self.remote))
-        hooks = self.root / HOOKS_DIR
+        hooks = self.root / Action.HOOKS_DIR
         hooks.mkdir()
         rendered = hooks / "pre-push"
-        rendered.write_text(render_hook(TEMPLATES / "pre-push", GhConfig(root=self.root)))
+        rendered.write_text(
+            Action.render_hook(Action.TEMPLATES / "pre-push", GhConfig(root=self.root))
+        )
         rendered.chmod(0o755)
         local = hooks / "pre-push.local"
         local.write_text(LOCAL_HOOK.format(log=self.log))
         local.chmod(0o755)
-        self.git_ok("config", "core.hooksPath", HOOKS_DIR)
+        self.git_ok("config", "core.hooksPath", Action.HOOKS_DIR)
         (self.root / "code.py").write_text("print('code')\n")
         self.git_ok("add", "code.py")
         self.git_ok("commit", "-q", "-m", "feat: code")
@@ -168,7 +170,9 @@ def test_a_heartbeat_riding_beside_a_branch_runs_the_heavy_stage_on_both(repo):
 
 
 def test_a_refusing_heavy_stage_still_refuses_the_push(repo):
-    (repo.root / HOOKS_DIR / "pre-push.local").write_text("#!/bin/sh\ncat >/dev/null\nexit 3\n")
+    (repo.root / Action.HOOKS_DIR / "pre-push.local").write_text(
+        "#!/bin/sh\ncat >/dev/null\nexit 3\n"
+    )
     refused = repo.git("push", "origin", "main")
     assert refused.returncode != 0
     assert not repo.git_ok("ls-remote", "origin", "refs/heads/main")
@@ -202,4 +206,6 @@ def test_a_graft_cannot_carry_code_past_the_hook(repo):
 def test_the_hook_and_the_command_agree_on_the_token():
     """The hook compares stdout against a literal; this keeps it the constant the command
     prints, so neither can change alone."""
-    assert f'"$scope" = "{NO_CODE}"' in (TEMPLATES / "pre-push").read_text(encoding="utf-8")
+    assert f'"$scope" = "{PushScope.NO_CODE}"' in (Action.TEMPLATES / "pre-push").read_text(
+        encoding="utf-8"
+    )

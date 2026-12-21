@@ -21,23 +21,23 @@ from typing import Any
 
 import pytest
 
-from vibey.cli.gh import cli
-from vibey.infrastructure.gh import approval_check, merge_train
-from vibey.infrastructure.gh.approval_check import ApprovalCheck, ApprovalVerdict
-from vibey.infrastructure.gh.config import (
-    CODEOWNERS_SENTINEL,
-    ApprovalLaneConfig,
-    ApprovalTierConfig,
-    GhConfig,
-    PrAutomationConfig,
-    UnattendedApprovalConfig,
-    load_config,
-)
-from vibey.infrastructure.gh.interfaces.approval_check_interface import (
+from vibey.cli.gh.services.cli import Cli
+from vibey.infrastructure.gh.models.approval_lane_config import ApprovalLaneConfig
+from vibey.infrastructure.gh.models.approval_tier_config import ApprovalTierConfig
+from vibey.infrastructure.gh.models.gh_config import GhConfig
+from vibey.infrastructure.gh.models.pr_automation_config import PrAutomationConfig
+from vibey.infrastructure.gh.models.unattended_approval_config import UnattendedApprovalConfig
+from vibey.infrastructure.gh.services.approval_check import ApprovalCheck
+from vibey.infrastructure.gh.services.approval_verdict import ApprovalVerdict
+from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
+from vibey.infrastructure.gh.services.interfaces.approval_check_interface import (
     ApprovalCheckInterface,
+)
+from vibey.infrastructure.gh.services.interfaces.approval_verdict_interface import (
     ApprovalVerdictInterface,
 )
-from vibey.infrastructure.gh.protected_paths import CHANGED_PATHS_KEY, LISTED_FILES_KEY
+from vibey.infrastructure.gh.services.protected_paths_guard import ProtectedPathsGuard
+from vibey.infrastructure.gh.services.verdict import Verdict
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 HEAD = "a" * 40
@@ -68,7 +68,7 @@ def config(root: Path, **kw: Any) -> GhConfig:
 def green(*names: str) -> list[dict[str, Any]]:
     return [
         {"name": name, "status": "COMPLETED", "conclusion": "SUCCESS"}
-        for name in (*merge_train.GATES, "gates", *names)
+        for name in (*Verdict.GATES, "gates", *names)
     ]
 
 
@@ -83,8 +83,8 @@ def pull_request(**kw: Any) -> dict[str, Any]:
         statusCheckRollup=green(),
         changedFiles=1,
     )
-    pr[CHANGED_PATHS_KEY] = ["src/vibey/domain/rotation.py"]
-    pr[LISTED_FILES_KEY] = 1
+    pr[ProtectedPathsGuard.CHANGED_PATHS_KEY] = ["src/vibey/domain/rotation.py"]
+    pr[ProtectedPathsGuard.LISTED_FILES_KEY] = 1
     pr.update(kw)
     return pr
 
@@ -284,11 +284,11 @@ def test_a_bot_login_matches_whichever_way_it_is_spelled(tmp_path: Path) -> None
 def test_the_codeowners_sentinel_is_expanded_by_the_shared_function(tmp_path: Path) -> None:
     (tmp_path / ".github").mkdir()
     (tmp_path / ".github" / "CODEOWNERS").write_text(f"*  @{OPERATOR}\n", encoding="utf-8")
-    assert refusals(tmp_path, authors=(CODEOWNERS_SENTINEL,)) == ()
+    assert refusals(tmp_path, authors=(InfrastructureGhConfig.CODEOWNERS_SENTINEL,)) == ()
 
 
 def test_a_missing_codeowners_expands_the_sentinel_to_nobody(tmp_path: Path) -> None:
-    found = refusals(tmp_path, authors=(CODEOWNERS_SENTINEL,))
+    found = refusals(tmp_path, authors=(InfrastructureGhConfig.CODEOWNERS_SENTINEL,))
     assert found == ("author: [unattended_approval] authors expands to nobody",)
 
 
@@ -309,8 +309,8 @@ def test_a_branch_glob_admits_what_it_names(tmp_path: Path) -> None:
 
 def test_one_forbidden_path_refuses_the_whole_pull_request(tmp_path: Path) -> None:
     pr = pull_request(changedFiles=3)
-    pr[CHANGED_PATHS_KEY] = ["src/a.py", ".github/workflows/ci.yml", "src/b.py"]
-    pr[LISTED_FILES_KEY] = 3
+    pr[ProtectedPathsGuard.CHANGED_PATHS_KEY] = ["src/a.py", ".github/workflows/ci.yml", "src/b.py"]
+    pr[ProtectedPathsGuard.LISTED_FILES_KEY] = 3
     found = refusals(tmp_path, pr=pr)
     assert found == ("forbidden path: touches .github/workflows/ci.yml",)
 
@@ -328,7 +328,7 @@ def test_a_leading_double_star_matches_zero_directories_too(tmp_path: Path, path
     reading that forbids MORE is the one that holds, so both readings are applied.
     """
     pr = pull_request()
-    pr[CHANGED_PATHS_KEY] = [path]
+    pr[ProtectedPathsGuard.CHANGED_PATHS_KEY] = [path]
     found = refusals(
         tmp_path, forbidden_paths=(".vibey-gh.toml", "**/.claude/settings.json"), pr=pr
     )
@@ -337,23 +337,26 @@ def test_a_leading_double_star_matches_zero_directories_too(tmp_path: Path, path
 
 def test_an_interior_double_star_matches_zero_directories_too(tmp_path: Path) -> None:
     pr = pull_request(changedFiles=2)
-    pr[CHANGED_PATHS_KEY] = ["docs/tools/lane.py", "docs/plans/x/y/tools/lane.py"]
-    pr[LISTED_FILES_KEY] = 2
+    pr[ProtectedPathsGuard.CHANGED_PATHS_KEY] = [
+        "docs/tools/lane.py",
+        "docs/plans/x/y/tools/lane.py",
+    ]
+    pr[ProtectedPathsGuard.LISTED_FILES_KEY] = 2
     found = refusals(tmp_path, forbidden_paths=(".vibey-gh.toml", "docs/**/tools/**"), pr=pr)
     assert found == ("forbidden path: touches docs/plans/x/y/tools/lane.py, docs/tools/lane.py",)
 
 
 def test_many_forbidden_paths_are_summarised(tmp_path: Path) -> None:
     pr = pull_request(changedFiles=5)
-    pr[CHANGED_PATHS_KEY] = [f".github/{n}.yml" for n in "abcde"]
-    pr[LISTED_FILES_KEY] = 5
+    pr[ProtectedPathsGuard.CHANGED_PATHS_KEY] = [f".github/{n}.yml" for n in "abcde"]
+    pr[ProtectedPathsGuard.LISTED_FILES_KEY] = 5
     (found,) = refusals(tmp_path, pr=pr)
     assert found.endswith("and 2 more")
 
 
 def test_an_unlisted_change_cannot_be_ruled_clean(tmp_path: Path) -> None:
     pr = pull_request()
-    del pr[CHANGED_PATHS_KEY]
+    del pr[ProtectedPathsGuard.CHANGED_PATHS_KEY]
     found = refusals(tmp_path, pr=pr)
     assert found == ("forbidden path: the changed files could not be listed",)
 
@@ -373,7 +376,7 @@ def test_the_default_reader_lists_changed_files_for_the_forbidden_paths(
         seen.append((number, cfg))
         return pull_request()
 
-    monkeypatch.setattr(merge_train, "pull_request", reader)
+    monkeypatch.setattr(Verdict, "pull_request", reader)
     cfg = config(tmp_path)
     assert ApprovalCheck.read_pull_request(7, cfg) == pull_request()
     ((number, given),) = seen
@@ -510,7 +513,7 @@ def test_a_pinned_head_that_has_moved_refuses(tmp_path: Path) -> None:
 def test_every_refusal_is_reported_not_just_the_first(tmp_path: Path) -> None:
     """12.d: the refusals are the most useful part of the report."""
     pr = pull_request(author={"login": "stranger"}, baseRefName="main")
-    pr[CHANGED_PATHS_KEY] = [".vibey-gh.toml"]
+    pr[ProtectedPathsGuard.CHANGED_PATHS_KEY] = [".vibey-gh.toml"]
     found = refusals(tmp_path, pr=pr, transport=forge(**{f"api {VARIABLE}": {"value": "off"}}))
     assert [r.split(":")[0] for r in found] == [
         "switch",
@@ -564,9 +567,9 @@ def test_the_command_is_registered_and_passes_its_arguments(
         return 1
 
     monkeypatch.setattr(ApprovalCheck, "run", run)
-    assert cli.main(["approve-check", "12"]) == 1
-    assert cli.main(["approve-check", "12", "--head", HEAD]) == 1
-    assert cli.main(["approve-check", "12", "--head", HEAD, "--approve", "--body", "V"]) == 1
+    assert Cli.main(["approve-check", "12"]) == 1
+    assert Cli.main(["approve-check", "12", "--head", HEAD]) == 1
+    assert Cli.main(["approve-check", "12", "--head", HEAD, "--approve", "--body", "V"]) == 1
     assert calls == [
         (12, None, False, None),
         (12, HEAD, False, None),
@@ -603,7 +606,7 @@ def test_the_switch_keys_load_from_the_table(tmp_path: Path) -> None:
         'switch_value = "granted"\n',
         encoding="utf-8",
     )
-    loaded = load_config(tmp_path).unattended_approval
+    loaded = InfrastructureGhConfig.load_config(tmp_path).unattended_approval
     assert (loaded.switch_variable, loaded.switch_value) == ("APPROVER_SWITCH", "granted")
     assert dataclasses.replace(loaded, switch_variable="X").switch_variable == "X"
 
@@ -623,7 +626,10 @@ def test_live_switch_required_loads_from_the_table(tmp_path: Path) -> None:
         "live_switch_required = false\n",
         encoding="utf-8",
     )
-    assert load_config(tmp_path).unattended_approval.live_switch_required is False
+    assert (
+        InfrastructureGhConfig.load_config(tmp_path).unattended_approval.live_switch_required
+        is False
+    )
 
 
 @pytest.mark.parametrize("value", [0, "", "false", None])
@@ -651,16 +657,16 @@ def test_live_switch_required_must_be_exactly_a_bool(value: Any) -> None:
 )
 def test_this_repository_forbids_the_approver_its_own_machinery(path: str) -> None:
     """An approver may never approve a change to what decides whether it may approve."""
-    cfg = load_config(REPO_ROOT)
+    cfg = InfrastructureGhConfig.load_config(REPO_ROOT)
     pr = pull_request()
-    pr[CHANGED_PATHS_KEY] = [path]
+    pr[ProtectedPathsGuard.CHANGED_PATHS_KEY] = [path]
     subject = ApprovalCheck(config=lambda: cfg, transport=forge(), reader=lambda n, c: pr)
     assert f"forbidden path: touches {path}" in subject.evaluate(7).refusals
 
 
 SOURCE = REPO_ROOT / "src"
 # The approver's entry point: what its agent definition is allowed to run.
-ENTRY_POINT = "vibey.infrastructure.gh.approval_check"
+ENTRY_POINT = "vibey.infrastructure.gh.services.approval_check"
 
 
 def _source_of(module: str) -> Path | None:
@@ -711,17 +717,17 @@ def test_the_closure_reaches_what_the_check_is_built_from_and_not_the_cli() -> N
     modules = _closure(ENTRY_POINT)
     for expected in (
         "vibey.infrastructure.gh",
-        "vibey.infrastructure.gh.merge_train",
-        "vibey.infrastructure.gh.pr_automation",
-        "vibey.infrastructure.gh.gh_transport",
-        "vibey.infrastructure.gh.forge",
-        "vibey.infrastructure.gh.reconcile",
-        "vibey.infrastructure.gh.versioning",
-        "vibey.infrastructure.gh.github_state",
+        "vibey.infrastructure.gh.services.verdict",
+        "vibey.infrastructure.gh.services.pr_automation",
+        "vibey.infrastructure.gh.services.gh_transport",
+        "vibey.infrastructure.gh.models.forge",
+        "vibey.infrastructure.gh.services.reconcile",
+        "vibey.infrastructure.gh.services.versioning",
+        "vibey.infrastructure.gh.services.github_state",
         "vibey.infrastructure.gh.interfaces",
     ):
         assert expected in modules
-    assert "vibey.cli.gh.cli" not in modules
+    assert "vibey.cli.gh.services.cli" not in modules
 
 
 @pytest.mark.parametrize("module", _closure(ENTRY_POINT))
@@ -765,7 +771,7 @@ def test_python_dash_m_runs_the_check_without_the_cli() -> None:
         check=False,
     )
     assert done.returncode == 2
-    assert "python -m vibey.infrastructure.gh.approval_check" in done.stderr
+    assert "python -m vibey.infrastructure.gh.services.approval_check" in done.stderr
     helped = subprocess.run(
         [sys.executable, "-m", ENTRY_POINT, "--help"], capture_output=True, text=True, check=False
     )
@@ -816,7 +822,7 @@ def test_a_commit_author_that_cannot_be_named_refuses(tmp_path: Path, commits: l
 def test_an_unreadable_codeowners_refuses_instead_of_crashing(tmp_path: Path) -> None:
     (tmp_path / ".github").mkdir()
     (tmp_path / ".github" / "CODEOWNERS").write_bytes(b"* @\xff\xfe\n")
-    found = refusals(tmp_path, authors=(CODEOWNERS_SENTINEL,))
+    found = refusals(tmp_path, authors=(InfrastructureGhConfig.CODEOWNERS_SENTINEL,))
     assert len(found) == 1
     assert found[0].startswith("author: [unattended_approval] authors could not be expanded")
 
@@ -902,7 +908,7 @@ def test_approve_submits_nothing_when_the_head_has_moved(tmp_path: Path) -> None
 def test_an_approval_the_forge_did_not_record_is_a_failure(
     tmp_path: Path, answer: Any, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    key = f"{REVIEWS} -f event=APPROVE -f commit_id={HEAD} -f body=" + approval_check.DEFAULT_BODY
+    key = f"{REVIEWS} -f event=APPROVE -f commit_id={HEAD} -f body=" + ApprovalCheck.DEFAULT_BODY
     transport = forge(**{key: answer})
     assert check(tmp_path, transport=transport).run(7, HEAD, approve=True) == 1
     assert _submitted(transport) == [key]
@@ -932,8 +938,8 @@ def lane_pr(*paths: str, **kw: Any) -> dict[str, Any]:
         "isDraft": True,
         "headRefName": "continuation/resume-2026-10-05",
         "changedFiles": len(paths),
-        CHANGED_PATHS_KEY: list(paths),
-        LISTED_FILES_KEY: len(paths),
+        ProtectedPathsGuard.CHANGED_PATHS_KEY: list(paths),
+        ProtectedPathsGuard.LISTED_FILES_KEY: len(paths),
     }
     fields.update(kw)
     return pull_request(**fields)
@@ -1009,7 +1015,7 @@ def test_a_fork_is_never_a_lane_pull_request(tmp_path: Path) -> None:
 
 def test_a_lane_cannot_rule_on_files_nobody_listed(tmp_path: Path) -> None:
     pr = lane_pr("docs/a.md")
-    del pr[CHANGED_PATHS_KEY]
+    del pr[ProtectedPathsGuard.CHANGED_PATHS_KEY]
     found = laned(tmp_path, pr)
     assert "lane continuation: the changed files could not be listed" in found
 
@@ -1048,7 +1054,7 @@ def test_a_lane_or_tier_that_bounds_nothing_or_is_malformed_is_rejected(build: A
 
 
 def test_the_declared_continuation_lane_loads_and_is_a_bound_not_a_pass() -> None:
-    declared = load_config(REPO_ROOT).unattended_approval
+    declared = InfrastructureGhConfig.load_config(REPO_ROOT).unattended_approval
     [continuation] = [candidate for candidate in declared.lanes if candidate.name == "continuation"]
     assert continuation.accept_draft and continuation.branch == "continuation/*"
     names = [tier.name for tier in continuation.tiers]

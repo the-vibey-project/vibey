@@ -6,7 +6,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from vibey.infrastructure.claudeloop.chat_meta import ChatMeta, ChatMetaStore
+from vibey.infrastructure.claudeloop.models.chat_meta import ChatMeta
+from vibey.infrastructure.claudeloop.repositories.chat_meta_store import ChatMetaStore
 
 
 def test_chatmeta_defaults() -> None:

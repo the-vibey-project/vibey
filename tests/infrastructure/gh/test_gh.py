@@ -14,14 +14,15 @@ from pathlib import Path
 
 import pytest
 
-from vibey.cli.gh.cli import main as cli_main
-from vibey.infrastructure.gh import fingerprints, install, merge_train, realign, versioning
-from vibey.infrastructure.gh.config import (
-    GhConfig,
-    PrAutomationConfig,
-    load_config,
-    normalise_actor,
-)
+from vibey.cli.gh.services.cli import Cli
+from vibey.infrastructure.gh.models.gh_config import GhConfig
+from vibey.infrastructure.gh.models.pr_automation_config import PrAutomationConfig
+from vibey.infrastructure.gh.services.action import Action
+from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
+from vibey.infrastructure.gh.services.realign import Realign
+from vibey.infrastructure.gh.services.report import Report
+from vibey.infrastructure.gh.services.verdict import Verdict
+from vibey.infrastructure.gh.services.versioning import Versioning
 
 # --------------------------------------------------------------------------- helpers
 
@@ -63,14 +64,14 @@ def test_sources_deduplicate_overlapping_patterns(tmp_path):
     source = tmp_path / "module.py"
     source.write_text("pass\n")
     cfg = cfg_for(tmp_path, sources=("*.py", "module.py"))
-    assert fingerprints.sources(cfg) == [source]
+    assert Report.sources(cfg) == [source]
 
 
 # --------------------------------------------------------------------------- config
 
 
 def test_defaults_apply_without_a_config_file(tmp_path):
-    cfg = load_config(tmp_path)
+    cfg = InfrastructureGhConfig.load_config(tmp_path)
     assert cfg.header.startswith("# Made with ❤️ by [Vibey]")
     assert cfg.trailer_key == "Made-With"
 
@@ -80,7 +81,7 @@ def test_config_file_overrides_defaults(tmp_path):
         '[fingerprint]\ntext = "X"\ntrailer = "By: X"\nsources = ["a/*.py"]\n'
         '[branches]\nintegration = "trunk"\n'
     )
-    cfg = load_config(tmp_path)
+    cfg = InfrastructureGhConfig.load_config(tmp_path)
     assert cfg.header == "# X"
     assert cfg.trailer_key == "By"
     assert cfg.sources == ("a/*.py",)
@@ -98,7 +99,7 @@ def test_config_file_overrides_defaults(tmp_path):
 )
 def test_bot_logins_normalise_to_one_spelling(given, expected):
     """gh writes `app/claude`; the rest of GitHub writes `claude[bot]`."""
-    assert normalise_actor(given) == expected
+    assert InfrastructureGhConfig.normalise_actor(given) == expected
 
 
 # ---------------------------------------------------------------------- fingerprints
@@ -106,11 +107,11 @@ def test_bot_logins_normalise_to_one_spelling(given, expected):
 
 def test_header_is_detected_and_inserted(repo):
     cfg = cfg_for(repo)
-    report = fingerprints.check(cfg)
+    report = Report.check(cfg)
     assert [p.name for p in report.missing_header] == ["__init__.py"]
 
-    fingerprints.check(cfg, apply=True)
-    assert fingerprints.check(cfg).ok
+    Report.check(cfg, apply=True)
+    assert Report.check(cfg).ok
 
 
 def test_duplicate_header_is_detected_and_deduped(repo):
@@ -118,30 +119,30 @@ def test_duplicate_header_is_detected_and_deduped(repo):
     target = repo / "src" / "__init__.py"
     target.write_text(f"{cfg.header}\n{cfg.header}\n" + target.read_text())
 
-    report = fingerprints.check(cfg)
+    report = Report.check(cfg)
     assert [p.name for p in report.duplicate_header] == ["__init__.py"]
     assert not report.ok
 
-    fingerprints.check(cfg, apply=True)
+    Report.check(cfg, apply=True)
     lines = target.read_text().splitlines()
     assert lines.count(cfg.header) == 1
-    assert fingerprints.check(cfg).ok
+    assert Report.check(cfg).ok
 
 
 def test_has_header_reports_presence(repo):
     cfg = cfg_for(repo)
     target = repo / "src" / "__init__.py"
-    assert not fingerprints.has_header(target.read_text(), cfg)
+    assert not Report.has_header(target.read_text(), cfg)
 
-    fingerprints.check(cfg, apply=True)
-    assert fingerprints.has_header(target.read_text(), cfg)
+    Report.check(cfg, apply=True)
+    assert Report.has_header(target.read_text(), cfg)
 
 
 def test_header_goes_after_a_shebang(repo):
     cfg = cfg_for(repo)
     target = repo / "src" / "__init__.py"
     target.write_text('#!/usr/bin/env python3\n__version__ = "1.2.3"\n')
-    fingerprints.check(cfg, apply=True)
+    Report.check(cfg, apply=True)
     lines = target.read_text().splitlines()
     assert lines[0].startswith("#!")
     assert lines[1] == cfg.header
@@ -150,28 +151,28 @@ def test_header_goes_after_a_shebang(repo):
 def test_missing_commit_trailer_is_reported(repo):
     cfg = cfg_for(repo)
     git(repo, "commit", "-q", "--allow-empty", "-m", "no trailer here")
-    missing = fingerprints.commits_missing_trailer("HEAD~1..HEAD", cfg)
+    missing = Report.commits_missing_trailer("HEAD~1..HEAD", cfg)
     assert len(missing) == 1 and "no trailer here" in missing[0]
 
     git(repo, "commit", "-q", "--allow-empty", "-m", f"has one\n\n{cfg.trailer}")
-    assert fingerprints.commits_missing_trailer("HEAD~1..HEAD", cfg) == []
+    assert Report.commits_missing_trailer("HEAD~1..HEAD", cfg) == []
 
 
 def test_conventional_commit_subject_validation_and_normalization():
-    assert fingerprints.conventional_subject("feat(cli): add repair command")
-    assert fingerprints.conventional_subject("fix!: reject unsafe branch deletion")
-    assert not fingerprints.conventional_subject("Add repair command")
+    assert Report.conventional_subject("feat(cli): add repair command")
+    assert Report.conventional_subject("fix!: reject unsafe branch deletion")
+    assert not Report.conventional_subject("Add repair command")
     message = "Add repair command\n\nDetails\n\nMade-With: Vibey\n"
-    assert fingerprints.normalize_commit_message(message) == (
+    assert Report.normalize_commit_message(message) == (
         "chore: Add repair command\n\nDetails\n\nMade-With: Vibey\n"
     )
-    assert fingerprints.normalize_commit_message("") == ""
+    assert Report.normalize_commit_message("") == ""
     crlf = "Bad subject\r\nBody\r\nMade-With: Vibey\r\n"
-    assert fingerprints.normalize_commit_message(crlf) == (
+    assert Report.normalize_commit_message(crlf) == (
         "chore: Bad subject\r\nBody\r\nMade-With: Vibey\r\n"
     )
     unicode_body = "Bad subject\nBody\u2028still body\n"
-    assert fingerprints.normalize_commit_message(unicode_body) == (
+    assert Report.normalize_commit_message(unicode_body) == (
         "chore: Bad subject\nBody\u2028still body\n"
     )
 
@@ -179,17 +180,17 @@ def test_conventional_commit_subject_validation_and_normalization():
 def test_provenance_message_preserves_existing_trailer_and_empty_messages():
     cfg = GhConfig(root=Path.cwd())
     existing = f"fix: already valid\n\n{cfg.trailer}\n"
-    assert fingerprints.normalize_provenance_message(existing, cfg) == existing
-    assert fingerprints.normalize_provenance_message("", cfg) == ""
+    assert Report.normalize_provenance_message(existing, cfg) == existing
+    assert Report.normalize_provenance_message("", cfg) == ""
 
 
 def test_nonconventional_commit_is_reported(repo):
     cfg = cfg_for(repo)
     git(repo, "commit", "-q", "--allow-empty", "-m", f"Not conventional\n\n{cfg.trailer}")
-    invalid = fingerprints.commits_with_invalid_subject("HEAD~1..HEAD", cfg)
+    invalid = Report.commits_with_invalid_subject("HEAD~1..HEAD", cfg)
     assert len(invalid) == 1 and "Not conventional" in invalid[0]
     with pytest.raises(RuntimeError, match="cannot read"):
-        fingerprints.commits_with_invalid_subject("missing-ref..HEAD", cfg)
+        Report.commits_with_invalid_subject("missing-ref..HEAD", cfg)
 
 
 def test_an_imported_history_is_not_this_branch_s_to_answer_for(repo):
@@ -218,13 +219,13 @@ def test_an_imported_history_is_not_this_branch_s_to_answer_for(repo):
 
     cfg = cfg_for(repo)
     rev_range = f"{base}..HEAD"
-    assert fingerprints.commits_missing_trailer(rev_range, cfg) == []
-    assert fingerprints.commits_with_invalid_subject(rev_range, cfg) == []
+    assert Report.commits_missing_trailer(rev_range, cfg) == []
+    assert Report.commits_with_invalid_subject(rev_range, cfg) == []
 
     # And the gate still sees what this branch actually authored.
     git(repo, "commit", "-q", "--allow-empty", "-m", "Ours, and wrong")
-    assert len(fingerprints.commits_missing_trailer(rev_range, cfg)) == 1
-    assert len(fingerprints.commits_with_invalid_subject(rev_range, cfg)) == 1
+    assert len(Report.commits_missing_trailer(rev_range, cfg)) == 1
+    assert len(Report.commits_with_invalid_subject(rev_range, cfg)) == 1
 
 
 # ------------------------------------------------------------------------ versioning
@@ -242,19 +243,19 @@ def test_an_imported_history_is_not_this_branch_s_to_answer_for(repo):
     ],
 )
 def test_bump(version, level, expected):
-    assert versioning.bump(version, level) == expected
+    assert Versioning.bump(version, level) == expected
 
 
 def test_read_version_from_python_and_json(repo):
     cfg = cfg_for(repo)
-    assert versioning.read_version(cfg) == "1.2.3"
+    assert Versioning.read_version(cfg) == "1.2.3"
     cfg_json = cfg_for(repo, version_files=("manifest.json",))
-    assert versioning.read_version(cfg_json) == "1.2.3"
+    assert Versioning.read_version(cfg_json) == "1.2.3"
 
 
 def test_apply_version_writes_every_configured_file(repo):
     cfg = cfg_for(repo)
-    versioning.apply_version(cfg, "9.9.9")
+    Versioning.apply_version(cfg, "9.9.9")
     assert '__version__ = "9.9.9"' in (repo / "src" / "__init__.py").read_text()
     assert json.loads((repo / "manifest.json").read_text())["metadata"]["version"] == "9.9.9"
 
@@ -281,7 +282,7 @@ def test_version_decision_table(repo, change, expected, note):
         git(repo, "add", "-A")
         git(repo, "commit", "-qm", change)
 
-    new, why = versioning.decide(cfg, "base")
+    new, why = Versioning.decide(cfg, "base")
     assert new == expected, f"{note}: got {new} ({why})"
 
 
@@ -290,15 +291,15 @@ def test_stamping_the_fingerprint_is_not_a_release(repo):
     repository was bumped 0.4.1 -> 0.5.0 for a diff made entirely of comments. The header
     is the one change this tool can prove is inert -- it writes it, knows its exact text,
     and enforces it byte-for-byte -- so it must never manufacture a release by itself."""
-    from vibey.infrastructure.gh.config import DEFAULT_TEXT
+    from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 
     cfg = cfg_for(repo)
     git(repo, "branch", "-q", "base")
     for path in (repo / "content" / "thing.md", repo / "src" / "__init__.py"):
-        path.write_text(f"# {DEFAULT_TEXT}\n" + path.read_text())
+        path.write_text(f"# {InfrastructureGhConfig.DEFAULT_TEXT}\n" + path.read_text())
     git(repo, "add", "-A")
     git(repo, "commit", "-qm", "stamp")
-    new, why = versioning.decide(cfg, "base")
+    new, why = Versioning.decide(cfg, "base")
     assert new is None
     assert "provenance" in why and "2 file(s)" in why
 
@@ -307,31 +308,31 @@ def test_a_real_change_beside_the_header_still_counts(repo):
     """The discount is per file and only for files whose ENTIRE diff is the header. A file
     that gained the header and a real line contains a real change; and a header-only file
     must not shield a genuine change elsewhere from classification."""
-    from vibey.infrastructure.gh.config import DEFAULT_TEXT
+    from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 
     cfg = cfg_for(repo)
     git(repo, "branch", "-q", "base")
     stamped = repo / "content" / "thing.md"
-    stamped.write_text(f"# {DEFAULT_TEXT}\n" + stamped.read_text())
+    stamped.write_text(f"# {InfrastructureGhConfig.DEFAULT_TEXT}\n" + stamped.read_text())
     (repo / "src" / "other.py").write_text("x = 1\n")
     git(repo, "add", "-A")
     git(repo, "commit", "-qm", "stamp plus code")
-    new, why = versioning.decide(cfg, "base")
+    new, why = Versioning.decide(cfg, "base")
     # The content file is discounted (header only); the code file is real -> patch, not
     # the minor that counting the stamped content file would have produced.
     assert new == "1.2.4", why
 
 
 def test_header_plus_content_in_one_file_is_still_content(repo):
-    from vibey.infrastructure.gh.config import DEFAULT_TEXT
+    from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 
     cfg = cfg_for(repo)
     git(repo, "branch", "-q", "base")
     f = repo / "content" / "thing.md"
-    f.write_text(f"# {DEFAULT_TEXT}\nreal new words\n" + f.read_text())
+    f.write_text(f"# {InfrastructureGhConfig.DEFAULT_TEXT}\nreal new words\n" + f.read_text())
     git(repo, "add", "-A")
     git(repo, "commit", "-qm", "stamp and change")
-    new, why = versioning.decide(cfg, "base")
+    new, why = Versioning.decide(cfg, "base")
     assert new == "1.3.0", why
 
 
@@ -351,7 +352,7 @@ def test_a_declared_break_escalates_the_derived_level(repo, message, expected, n
     (repo / "content" / "thing.md").write_text("changed\n")
     git(repo, "add", "-A")
     git(repo, "commit", "-qm", message)
-    new, why = versioning.decide(cfg, "base")
+    new, why = Versioning.decide(cfg, "base")
     assert new == expected, f"{note}: got {new} ({why})"
 
 
@@ -367,7 +368,7 @@ def test_a_break_is_found_in_a_later_commit_than_the_first(repo):
     (repo / "content" / "other.md").write_text("more\n")
     git(repo, "add", "-A")
     git(repo, "commit", "-qm", "fix!: and then the breaking one")
-    new, why = versioning.decide(cfg, "base")
+    new, why = Versioning.decide(cfg, "base")
     assert new == "2.0.0", why
     assert "fix!: and then the breaking one" in why
 
@@ -378,7 +379,7 @@ def test_a_break_over_a_patch_is_still_a_major(repo):
     (repo / "src" / "other.py").write_text("x = 1\n")
     git(repo, "add", "-A")
     git(repo, "commit", "-qm", "refactor!: rename the entry point")
-    new, why = versioning.decide(cfg, "base")
+    new, why = Versioning.decide(cfg, "base")
     assert new == "2.0.0", why
 
 
@@ -390,7 +391,7 @@ def test_a_break_that_reaches_no_installed_user_releases_nothing(repo):
     (repo / "README.md").write_text("docs\n")
     git(repo, "add", "-A")
     git(repo, "commit", "-qm", "docs!: reword the readme\n\nBREAKING-CHANGE: nope")
-    new, why = versioning.decide(cfg, "base")
+    new, why = Versioning.decide(cfg, "base")
     assert new is None, why
 
 
@@ -401,7 +402,7 @@ def test_breaking_prose_is_not_a_breaking_footer(repo):
     (repo / "content" / "thing.md").write_text("changed\n")
     git(repo, "add", "-A")
     git(repo, "commit", "-qm", "feat: x\n\nthis is not a BREAKING-CHANGE: really")
-    new, why = versioning.decide(cfg, "base")
+    new, why = Versioning.decide(cfg, "base")
     assert new == "1.3.0", why
 
 
@@ -419,7 +420,7 @@ def test_breaking_prose_is_not_a_breaking_footer(repo):
     ],
 )
 def test_bump_caps_a_major_at_max_major(version, level, cap, expected):
-    assert versioning.bump(version, level, cap) == expected
+    assert Versioning.bump(version, level, cap) == expected
 
 
 def _break_in_content(repo, message="feat!: drop the old flag"):
@@ -433,7 +434,7 @@ def test_a_breaking_change_at_the_cap_bumps_the_minor(repo):
     """1.2.3 under max_major = 1: the break would reach 2.0.0, so it is a minor instead."""
     cfg = cfg_for(repo, max_major=1)
     _break_in_content(repo)
-    new, _ = versioning.decide(cfg, "base")
+    new, _ = Versioning.decide(cfg, "base")
     assert new == "1.3.0"
 
 
@@ -443,7 +444,7 @@ def test_a_breaking_patch_at_the_cap_bumps_the_minor(repo):
     (repo / "src" / "other.py").write_text("x = 1\n")
     git(repo, "add", "-A")
     git(repo, "commit", "-qm", "refactor!: rename the entry point")
-    new, _ = versioning.decide(cfg, "base")
+    new, _ = Versioning.decide(cfg, "base")
     assert new == "1.3.0"
 
 
@@ -451,7 +452,7 @@ def test_max_major_unset_keeps_a_breaking_change_major(repo):
     cfg = cfg_for(repo)
     assert cfg.max_major is None
     _break_in_content(repo)
-    new, why = versioning.decide(cfg, "base")
+    new, why = Versioning.decide(cfg, "base")
     assert new == "2.0.0"
     assert "capped" not in why
 
@@ -459,7 +460,7 @@ def test_max_major_unset_keeps_a_breaking_change_major(repo):
 def test_the_reason_names_the_cap(repo):
     cfg = cfg_for(repo, max_major=1)
     _break_in_content(repo)
-    _, why = versioning.decide(cfg, "base")
+    _, why = Versioning.decide(cfg, "base")
     assert (
         "the range declares a break (capped to a minor: [version] max_major = 1): "
         "feat!: drop the old flag"
@@ -469,18 +470,18 @@ def test_the_reason_names_the_cap(repo):
 def test_max_major_one_allows_one_zero_zero_but_caps_two(repo):
     cfg = cfg_for(repo, max_major=2)
     _break_in_content(repo)
-    assert versioning.decide(cfg, "base")[0] == "2.0.0"
+    assert Versioning.decide(cfg, "base")[0] == "2.0.0"
     cfg = cfg_for(repo, max_major=1)
-    new, why = versioning.decide(cfg, "base")
+    new, why = Versioning.decide(cfg, "base")
     assert new == "1.3.0" and "max_major = 1" in why
     # a pre-1.0 tree may still reach 1.0.0 under max_major = 1
-    assert versioning.bump("0.8.0", "major", 1) == "1.0.0"
+    assert Versioning.bump("0.8.0", "major", 1) == "1.0.0"
 
 
 def test_an_allowed_break_is_not_described_as_capped(repo):
     cfg = cfg_for(repo, max_major=5)
     _break_in_content(repo)
-    new, why = versioning.decide(cfg, "base")
+    new, why = Versioning.decide(cfg, "base")
     assert new == "2.0.0" and "capped" not in why
 
 
@@ -489,18 +490,18 @@ def test_a_staged_minor_followed_by_a_break_is_not_raised_past_the_cap(repo):
     range owes only the minor already staged, so it is kept rather than raised."""
     cfg = cfg_for(repo, max_major=1)
     _break_in_content(repo)
-    versioning.apply_version(cfg, "1.3.0")
+    Versioning.apply_version(cfg, "1.3.0")
     git(repo, "add", "-A")
     git(repo, "commit", "-qm", "chore: stage the bump")
-    new, why = versioning.decide(cfg, "base")
+    new, why = Versioning.decide(cfg, "base")
     assert new is None and "deliberate bump" in why
     uncapped = cfg_for(repo)
-    new, why = versioning.decide(uncapped, "base")
+    new, why = Versioning.decide(uncapped, "base")
     assert new == "2.0.0" and "staged 1.3.0 raised to 2.0.0" in why
 
 
 def _stage(repo, cfg, version):
-    versioning.apply_version(cfg, version, regenerate=False)
+    Versioning.apply_version(cfg, version, regenerate=False)
     git(repo, "add", "-A")
     git(repo, "commit", "-qm", f"chore: stage {version}")
 
@@ -513,12 +514,12 @@ def test_a_renumber_under_the_cap_is_kept_not_raised_back_over_it(repo):
     _stage(repo, cfg, "4.6.0")
     _break_in_content(repo, "feat(cli)!: print the versions on --version")
     _stage(repo, cfg, "0.3.0")
-    new, why = versioning.decide(cfg, "base")
+    new, why = Versioning.decide(cfg, "base")
     assert new is None, why
     assert "deliberate bump" in why
     assert "renumber under [version] max_major = 0" in why
     assert "4.6.0 is above the cap" in why
-    owed, why = versioning.owed_at(cfg, "base", "HEAD")
+    owed, why = Versioning.owed_at(cfg, "base", "HEAD")
     assert owed is None and "renumber" in why
 
 
@@ -528,13 +529,13 @@ def test_a_version_already_above_the_cap_is_refused_not_bumped(repo):
     cfg = cfg_for(repo, max_major=0)
     _stage(repo, cfg, "4.6.0")
     _break_in_content(repo)
-    new, why = versioning.decide(cfg, "base")
+    new, why = Versioning.decide(cfg, "base")
     assert new is None
     assert why == (
         "4.6.0 is above [version] max_major = 0; refusing to derive a version from it — "
         "renumber to a major of 0 or less, or raise the cap"
     )
-    assert versioning.owed_at(cfg, "base", "HEAD") == (None, why)
+    assert Versioning.owed_at(cfg, "base", "HEAD") == (None, why)
 
 
 def test_a_staged_version_above_the_cap_is_refused_not_kept(repo):
@@ -543,7 +544,7 @@ def test_a_staged_version_above_the_cap_is_refused_not_kept(repo):
     _stage(repo, cfg, "0.3.0")
     _break_in_content(repo)
     _stage(repo, cfg, "1.0.0")
-    new, why = versioning.decide(cfg, "base")
+    new, why = Versioning.decide(cfg, "base")
     assert new is None
     assert why.startswith("1.0.0 is above [version] max_major = 0; refusing to derive")
 
@@ -553,7 +554,7 @@ def test_an_unreadable_staged_version_beside_an_over_cap_release_is_left_alone(r
     _stage(repo, cfg, "4.6.0")
     _break_in_content(repo)
     _stage(repo, cfg, "next")
-    new, why = versioning.decide(cfg, "base")
+    new, why = Versioning.decide(cfg, "base")
     assert new is None and "renumber" in why
 
 
@@ -564,7 +565,7 @@ def test_the_renumber_rules_are_off_without_a_cap(repo):
     _stage(repo, cfg, "4.6.0")
     _break_in_content(repo)
     _stage(repo, cfg, "0.3.0")
-    new, why = versioning.decide(cfg, "base")
+    new, why = Versioning.decide(cfg, "base")
     assert new == "5.0.0" and "staged 0.3.0 raised to 5.0.0" in why
 
 
@@ -580,7 +581,7 @@ def test_the_renumber_rules_are_off_without_a_cap(repo):
     ],
 )
 def test_exceeds_cap(version, cap, expected):
-    assert versioning.exceeds_cap(version, cap) is expected
+    assert Versioning.exceeds_cap(version, cap) is expected
 
 
 def test_a_deliberate_bump_is_never_doubled(repo):
@@ -588,17 +589,17 @@ def test_a_deliberate_bump_is_never_doubled(repo):
     cfg = cfg_for(repo)
     git(repo, "branch", "-q", "base")
     (repo / "content" / "thing.md").write_text("changed\n")
-    versioning.apply_version(cfg, "5.0.0")
+    Versioning.apply_version(cfg, "5.0.0")
     git(repo, "add", "-A")
     git(repo, "commit", "-qm", "manual bump")
-    new, why = versioning.decide(cfg, "base")
+    new, why = Versioning.decide(cfg, "base")
     assert new is None and "deliberate bump" in why
 
 
 def test_dev_version_is_pep440_and_ordered(repo):
     cfg = cfg_for(repo)
-    assert versioning.dev_version(cfg, "42") == "1.2.3.dev42"
-    assert versioning.dev_version(cfg, "build-7") == "1.2.3.dev7"
+    assert Versioning.dev_version(cfg, "42") == "1.2.3.dev42"
+    assert Versioning.dev_version(cfg, "build-7") == "1.2.3.dev7"
 
 
 # ----------------------------------------------------------------------- merge train
@@ -651,7 +652,7 @@ def test_readiness_gate(tmp_path, pr, ready, fragment):
         trusted_authors=("owner", "claude[bot]", "github-actions[bot]"),
         pr_automation=PrAutomationConfig(enabled=False),
     )
-    verdict = merge_train.judge(pr, cfg)
+    verdict = Verdict.judge(pr, cfg)
     assert verdict.ready is ready
     if fragment:
         assert fragment in verdict.reason
@@ -685,7 +686,7 @@ def test_only_a_conflicting_or_behind_head_is_the_trains_to_clear(tmp_path, pr, 
         trusted_authors=("owner",),
         pr_automation=PrAutomationConfig(enabled=False),
     )
-    assert merge_train.judge(pr, cfg).restackable is restackable
+    assert Verdict.judge(pr, cfg).restackable is restackable
 
 
 def test_merge_train_ignores_internal_draft_gate_after_public_gate_passes(tmp_path):
@@ -716,7 +717,7 @@ def test_merge_train_ignores_internal_draft_gate_after_public_gate_passes(tmp_pa
             {"name": "CI", "status": "COMPLETED", "conclusion": "SUCCESS"},
         ]
     )
-    assert merge_train.judge(pr, cfg).ready
+    assert Verdict.judge(pr, cfg).ready
 
 
 def test_pull_request_recovers_fresh_exact_head_gate(monkeypatch):
@@ -743,8 +744,8 @@ def test_pull_request_recovers_fresh_exact_head_gate(monkeypatch):
             ]
         }
 
-    monkeypatch.setattr(merge_train, "_gh_json", fake)
-    pr = merge_train.pull_request(1)
+    monkeypatch.setattr(Verdict, "_gh_json", fake)
+    pr = Verdict.pull_request(1)
     assert pr["statusCheckRollup"][-1]["conclusion"] == "SUCCESS"
     assert any(args[0] == "api" for args in calls)
 
@@ -752,7 +753,7 @@ def test_pull_request_recovers_fresh_exact_head_gate(monkeypatch):
 def test_exact_head_gate_lookup_returns_early_when_both_gates_are_already_present(monkeypatch):
     called = []
     monkeypatch.setattr(
-        merge_train,
+        Verdict,
         "_gh_json",
         lambda *args: called.append(args) or {"check_runs": []},
     )
@@ -763,7 +764,7 @@ def test_exact_head_gate_lookup_returns_early_when_both_gates_are_already_presen
         ],
         "headRefOid": "x",
     }
-    merge_train._include_exact_head_gate(both)
+    Verdict._include_exact_head_gate(both)
     assert called == [], "both gates present: no exact-head read should be needed"
     assert len(both["statusCheckRollup"]) == 2
 
@@ -771,7 +772,7 @@ def test_exact_head_gate_lookup_returns_early_when_both_gates_are_already_presen
 def test_exact_head_gate_lookup_skips_existing_missing_sha_and_nonpassing(monkeypatch):
     called = []
     monkeypatch.setattr(
-        merge_train,
+        Verdict,
         "_gh_json",
         lambda *args: (
             called.append(args) or {"nameWithOwner": "owner/repo"}
@@ -784,17 +785,17 @@ def test_exact_head_gate_lookup_skips_existing_missing_sha_and_nonpassing(monkey
         ),
     )
     existing = {"statusCheckRollup": [{"name": "PR evaluate / gate"}], "headRefOid": "x"}
-    merge_train._include_exact_head_gate(existing)
-    merge_train._include_exact_head_gate({"statusCheckRollup": []})
+    Verdict._include_exact_head_gate(existing)
+    Verdict._include_exact_head_gate({"statusCheckRollup": []})
     failing = {"statusCheckRollup": [], "headRefOid": "x"}
-    merge_train._include_exact_head_gate(failing)
+    Verdict._include_exact_head_gate(failing)
     assert failing["statusCheckRollup"] == []
 
 
 def test_open_pull_requests_reuses_exact_head_lookup(monkeypatch, tmp_path):
-    monkeypatch.setattr(merge_train, "_gh_json", lambda *args: [{"number": 2}])
-    monkeypatch.setattr(merge_train, "pull_request", lambda number, cfg=None: {"number": number})
-    assert merge_train.open_pull_requests(cfg_for(tmp_path)) == [{"number": 2}]
+    monkeypatch.setattr(Verdict, "_gh_json", lambda *args: [{"number": 2}])
+    monkeypatch.setattr(Verdict, "pull_request", lambda number, cfg=None: {"number": number})
+    assert Verdict.open_pull_requests(cfg_for(tmp_path)) == [{"number": 2}]
 
 
 # -------------------------------------------------------------------------- install
@@ -802,11 +803,11 @@ def test_open_pull_requests_reuses_exact_head_lookup(monkeypatch, tmp_path):
 
 def test_install_places_hooks_and_reports_missing(repo):
     cfg = cfg_for(repo)
-    ok, problems = install.installed(cfg, local=False)
+    ok, problems = Action.installed(cfg, local=False)
     assert not ok and any("commit-msg" in p for p in problems)
 
-    install.install(cfg, hooks_path=False)
-    ok, problems = install.installed(cfg, local=False)
+    Action.install(cfg, hooks_path=False)
+    ok, problems = Action.installed(cfg, local=False)
     assert ok, problems
     assert (repo / ".githooks" / "pre-push").exists()
 
@@ -817,7 +818,7 @@ def test_install_chains_an_existing_hook_instead_of_discarding_it(repo):
     hooks.mkdir()
     (hooks / "pre-push").write_text("#!/bin/sh\necho someone elses check\n")
 
-    actions = install.install(cfg, hooks_path=False)
+    actions = Action.install(cfg, hooks_path=False)
     assert any(a.hook == "pre-push" and a.outcome == "chained" for a in actions)
     assert "someone elses check" in (hooks / "pre-push.local").read_text()
     assert "vibey-gh" in (hooks / "pre-push").read_text()
@@ -826,9 +827,9 @@ def test_install_chains_an_existing_hook_instead_of_discarding_it(repo):
 def test_ci_mode_ignores_local_hooks_path(repo):
     """core.hooksPath is per-clone config no runner can satisfy; the FILES still count."""
     cfg = cfg_for(repo)
-    install.install(cfg, hooks_path=False)
-    assert install.installed(cfg, local=False)[0] is True
-    assert install.installed(cfg, local=True)[0] is False
+    Action.install(cfg, hooks_path=False)
+    assert Action.installed(cfg, local=False)[0] is True
+    assert Action.installed(cfg, local=True)[0] is False
 
 
 # --------------------------------------------------------------------------- realign
@@ -837,11 +838,11 @@ def test_ci_mode_ignores_local_hooks_path(repo):
 def test_realign_refuses_when_the_branches_differ(repo, monkeypatch):
     cfg = cfg_for(repo, integration_branch="develop", release_branch="main")
     monkeypatch.setattr(
-        realign,
+        Realign,
         "_git",
         lambda c, *a: subprocess.CompletedProcess(a, 1 if a[0] == "diff" else 0, "", ""),
     )
-    changed, message = realign.realign(cfg)
+    changed, message = Realign.realign(cfg)
     assert changed is False and "left untouched" in message
 
 
@@ -853,9 +854,9 @@ def test_cli_check_reports_failure_then_success(repo, monkeypatch, capsys):
         '[fingerprint]\nsources = ["src/*.py"]\n[documentation]\nenabled=false\n'
     )
     monkeypatch.chdir(repo)
-    assert cli_main(["check", "--ci"]) == 1
-    install.install(load_config(repo), hooks_path=False)
-    assert cli_main(["check", "--ci", "--apply"]) == 0
+    assert Cli.main(["check", "--ci"]) == 1
+    Action.install(InfrastructureGhConfig.load_config(repo), hooks_path=False)
+    assert Cli.main(["check", "--ci", "--apply"]) == 0
 
 
 def test_one_repository_can_derive_a_second_distributions_version(repo, monkeypatch, capsys):
@@ -877,22 +878,22 @@ def test_one_repository_can_derive_a_second_distributions_version(repo, monkeypa
     )
     monkeypatch.chdir(repo)
 
-    primary = load_config()
-    alternate = load_config(config=Path(".vibey-gh.d/tool.toml"))
+    primary = InfrastructureGhConfig.load_config()
+    alternate = InfrastructureGhConfig.load_config(config=Path(".vibey-gh.d/tool.toml"))
     assert primary.version_files == ("src/__init__.py",)
     assert alternate.version_files == ("tool/__init__.py",)
     # The root did NOT move. That is the whole distinction.
     assert alternate.root == primary.root == repo
 
-    assert cli_main(["version", "--config", ".vibey-gh.d/tool.toml", "--since", "HEAD"]) == 0
+    assert Cli.main(["version", "--config", ".vibey-gh.d/tool.toml", "--since", "HEAD"]) == 0
 
     with pytest.raises(FileNotFoundError, match="no such configuration"):
-        load_config(config=Path(".vibey-gh.d/absent.toml"))
+        InfrastructureGhConfig.load_config(config=Path(".vibey-gh.d/absent.toml"))
 
 
 def test_cli_prints_the_trailer(repo, monkeypatch, capsys):
     monkeypatch.chdir(repo)
-    cli_main(["trailer-key"])
+    Cli.main(["trailer-key"])
     assert capsys.readouterr().out.strip() == "Made-With"
 
 
@@ -902,8 +903,8 @@ def test_the_train_ignores_pr_automations_own_superseded_jobs():
     the gate already excludes them — the train excluding only `gate` meant it counted them
     as failures and skipped a pull request the gate had certified green.
     """
-    from vibey.infrastructure.gh import merge_train
-    from vibey.infrastructure.gh.config import GhConfig
+    from vibey.infrastructure.gh.models.gh_config import GhConfig
+    from vibey.infrastructure.gh.services.verdict import Verdict
 
     cfg = GhConfig(root=Path("."), owner="owner", trusted_authors=("owner",))
     leftovers = [
@@ -930,7 +931,7 @@ def test_the_train_ignores_pr_automations_own_superseded_jobs():
     }
     real = {"name": "CI", "status": "COMPLETED", "conclusion": "SUCCESS"}
 
-    verdict = merge_train.judge(_pr(statusCheckRollup=[*leftovers, scan_gate, gate, real]), cfg)
+    verdict = Verdict.judge(_pr(statusCheckRollup=[*leftovers, scan_gate, gate, real]), cfg)
     assert verdict.ready, verdict.reason
 
 
@@ -940,13 +941,13 @@ def test_the_train_still_requires_the_gates_it_excludes_from_the_policy_set():
     exactly that reason. A change that loses this distinction would merge pull requests
     the gates never certified.
     """
-    from vibey.infrastructure.gh import merge_train
-    from vibey.infrastructure.gh.config import GhConfig
+    from vibey.infrastructure.gh.models.gh_config import GhConfig
+    from vibey.infrastructure.gh.services.verdict import Verdict
 
     cfg = GhConfig(root=Path("."), owner="owner", trusted_authors=("owner",))
     real = {"name": "CI", "status": "COMPLETED", "conclusion": "SUCCESS"}
 
-    verdict = merge_train.judge(_pr(statusCheckRollup=[real]), cfg)
+    verdict = Verdict.judge(_pr(statusCheckRollup=[real]), cfg)
     assert not verdict.ready
     assert "gates have not passed" in (verdict.reason or "")
 
@@ -955,36 +956,36 @@ def test_a_superseded_header_is_replaced_not_stacked(repo):
     """The 770-file incident, encoded. `--apply` used to only insert the current header,
     so a fingerprint-text change left the old line behind underneath the new one and
     `check` reported ok. Now the old line is recognised and REPLACED in place."""
-    from vibey.infrastructure.gh import fingerprints
-    from vibey.infrastructure.gh.config import DEFAULT_SUPERSEDED_TEXTS
+    from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
+    from vibey.infrastructure.gh.services.report import Report
 
     cfg = cfg_for(repo)
     src = repo / "src" / "stamped.py"
-    src.write_text(f"# {DEFAULT_SUPERSEDED_TEXTS[0]}\nx = 1\n")
+    src.write_text(f"# {InfrastructureGhConfig.DEFAULT_SUPERSEDED_TEXTS[0]}\nx = 1\n")
     git(repo, "add", "-A")
     git(repo, "commit", "-qm", "old stamp")
 
-    report = fingerprints.check(cfg)
+    report = Report.check(cfg)
     assert src in report.superseded_header and not report.ok
 
-    fingerprints.check(cfg, apply=True)
+    Report.check(cfg, apply=True)
     text = src.read_text()
     assert text.startswith(cfg.header + "\n")
-    assert DEFAULT_SUPERSEDED_TEXTS[0] not in text
+    assert InfrastructureGhConfig.DEFAULT_SUPERSEDED_TEXTS[0] not in text
     assert text.count("Made with") == 1
-    assert fingerprints.check(cfg).ok
+    assert Report.check(cfg).ok
 
 
 def test_an_already_stacked_pair_collapses_to_one(repo):
     """A file that already suffered the stacking bug — current header above a superseded
     one — comes out of `--apply` with exactly the current header."""
-    from vibey.infrastructure.gh import fingerprints
-    from vibey.infrastructure.gh.config import DEFAULT_SUPERSEDED_TEXTS
+    from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
+    from vibey.infrastructure.gh.services.report import Report
 
     cfg = cfg_for(repo)
     src = repo / "src" / "stacked.py"
-    src.write_text(f"{cfg.header}\n# {DEFAULT_SUPERSEDED_TEXTS[1]}\nx = 1\n")
-    fingerprints.check(cfg, apply=True)
+    src.write_text(f"{cfg.header}\n# {InfrastructureGhConfig.DEFAULT_SUPERSEDED_TEXTS[1]}\nx = 1\n")
+    Report.check(cfg, apply=True)
     text = src.read_text()
     assert text == f"{cfg.header}\nx = 1\n"
 
@@ -992,18 +993,18 @@ def test_an_already_stacked_pair_collapses_to_one(repo):
 def test_a_text_migration_is_not_a_release(repo):
     """Replacing the old header with the new one — the whole-family migration — must be
     discounted exactly like a fresh stamp: minus-old plus-new, both provenance lines."""
-    from vibey.infrastructure.gh.config import DEFAULT_SUPERSEDED_TEXTS, DEFAULT_TEXT
+    from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 
     cfg = cfg_for(repo)
     f = repo / "content" / "thing.md"
-    f.write_text(f"# {DEFAULT_SUPERSEDED_TEXTS[0]}\nhello\n")
+    f.write_text(f"# {InfrastructureGhConfig.DEFAULT_SUPERSEDED_TEXTS[0]}\nhello\n")
     git(repo, "add", "-A")
     git(repo, "commit", "-qm", "old stamp")
     git(repo, "branch", "-q", "base")
-    f.write_text(f"# {DEFAULT_TEXT}\nhello\n")
+    f.write_text(f"# {InfrastructureGhConfig.DEFAULT_TEXT}\nhello\n")
     git(repo, "add", "-A")
     git(repo, "commit", "-qm", "migrate stamp")
-    new, why = versioning.decide(cfg, "base")
+    new, why = Versioning.decide(cfg, "base")
     assert new is None
     assert "provenance" in why
 
@@ -1011,14 +1012,14 @@ def test_a_text_migration_is_not_a_release(repo):
 def test_seo_configuration_survives_the_loader(tmp_path):
     """The dataclass gaining fields is not the same as the loader reading them — this
     exact gap shipped a green render with every SEO value silently defaulted."""
-    from vibey.infrastructure.gh.config import load_config
+    from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 
     (tmp_path / ".vibey-gh.toml").write_text(
         '[documentation]\nfavicon = "🔧"\nauthor = "A"\nkeywords = ["k1", "k2"]\n'
         'og_image = "https://x/i.png"\ntwitter_site = "@t"\ntwitter_creator = "@c"\n'
         'theme_color = "#fff"\nlocale = "fr_FR"\n'
     )
-    d = load_config(tmp_path).documentation
+    d = InfrastructureGhConfig.load_config(tmp_path).documentation
     assert (d.favicon, d.author, d.keywords) == ("🔧", "A", ("k1", "k2"))
     assert (d.og_image, d.twitter_site, d.twitter_creator) == ("https://x/i.png", "@t", "@c")
     assert (d.theme_color, d.locale) == ("#fff", "fr_FR")

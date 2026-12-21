@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from vibey.infrastructure.bootstrap.ratelimit import MultiUnitLimiter
+from vibey.infrastructure.bootstrap.services.multi_unit_limiter import MultiUnitLimiter
 
 
 def test_multi_unit_limiter_allows_within_budget() -> None:

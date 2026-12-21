@@ -7,17 +7,17 @@ from pathlib import Path
 
 import pytest
 
-from vibey.domain.engine.config import PublishConfig
-from vibey.domain.engine.publish import (
-    PublishFailed,
-    PublishKind,
-    PublishPlan,
-    PublishTarget,
-    default_plan,
+from vibey.domain.engine.models.publish_failed import PublishFailed
+from vibey.domain.engine.models.publish_kind import PublishKind
+from vibey.domain.engine.models.publish_target import PublishTarget
+from vibey.domain.engine.services.publish import Publish
+from vibey.domain.engine.services.publish_config import PublishConfig
+from vibey.domain.engine.services.publish_plan import PublishPlan
+from vibey.infrastructure.engine.models.command_result import CommandResult
+from vibey.infrastructure.engine.services.git_hub_publisher import GitHubPublisher
+from vibey.infrastructure.engine.services.interfaces.program_runner_interface import (
+    ProgramRunnerInterface,
 )
-from vibey.infrastructure.engine.engines.claudeloop_process import CommandResult
-from vibey.infrastructure.engine.publish.github import GitHubPublisher
-from vibey.infrastructure.engine.publish.interfaces import ProgramRunnerInterface
 
 REPO = Path("/work/demo")
 BRANCH = "vibey/abc/1/integration"
@@ -58,7 +58,7 @@ def _publisher(*rules) -> tuple[GitHubPublisher, _Runner]:  # type: ignore[no-un
 
 
 def _plan(*, remote: str | None = URL, empty: bool = False, **settings: object) -> PublishPlan:
-    return default_plan(
+    return Publish.default_plan(
         project_name="Demo",
         objective="Ship it",
         criteria=("C1",),
@@ -77,7 +77,7 @@ def _plan(*, remote: str | None = URL, empty: bool = False, **settings: object) 
 
 
 def test_the_publisher_satisfies_its_runner_and_the_real_runner_satisfies_the_seam() -> None:
-    from vibey.infrastructure.engine.publish.command_runner import ProgramRunner
+    from vibey.infrastructure.engine.services.program_runner import ProgramRunner
 
     assert isinstance(_Runner(), ProgramRunnerInterface)
     assert isinstance(ProgramRunner(), ProgramRunnerInterface)

@@ -6,33 +6,35 @@ import urllib.error
 from pathlib import Path
 
 import pytest
+from vibey.infrastructure.qwenloop.services.interfaces.attached_server_interface import (
+    AttachedServerInterface,
+)
+from vibey.infrastructure.qwenloop.services.interfaces.managed_server_interface import (
+    ManagedServerInterface,
+)
 
-from vibey.domain.qwenloop.interfaces.class_contracts import ToolCallParseErrorInterface
-from vibey.domain.qwenloop.model import (
-    CODING_TOOL_NAMES,
-    Backend,
-    ChatMessage,
-    ServerInfo,
+from vibey.domain.qwenloop.contracts.chat_message import ChatMessage
+from vibey.domain.qwenloop.models.backend import Backend
+from vibey.domain.qwenloop.models.server_info import ServerInfo
+from vibey.domain.qwenloop.models.tool_call_parse_error import (
     ToolCallParseError,
 )
-from vibey.infrastructure.qwenloop.inference import (
-    _CODING_TOOLS,
-    LlamaCppServer,
-    OpenAICompatServer,
-    OpenAIServer,
-    VllmServer,
-    _http_error_detail,
-    _parse_text_tool_calls,
-    _pid_alive,
+from vibey.domain.qwenloop.services.model_support import ModelSupport
+from vibey.infrastructure.qwenloop.controllers.llama_cpp_server import LlamaCppServer
+from vibey.infrastructure.qwenloop.controllers.open_ai_compat_server import OpenAICompatServer
+from vibey.infrastructure.qwenloop.controllers.open_ai_server import OpenAIServer
+from vibey.infrastructure.qwenloop.controllers.vllm_server import VllmServer
+from vibey.infrastructure.qwenloop.models.profiles import Profiles
+from vibey.infrastructure.qwenloop.services.inference import Inference
+from vibey.infrastructure.qwenloop.services.interfaces.open_ai_compat_server_interface import (
+    OpenAiCompatServerInterface,
 )
-from vibey.infrastructure.qwenloop.interfaces import (
-    AttachedServerInterface,
-    ManagedServerInterface,
-    OpenAICompatServerInterface,
-    OpenAIServerInterface,
+from vibey.infrastructure.qwenloop.services.interfaces.open_ai_server_interface import (
+    OpenAiServerInterface,
+)
+from vibey.infrastructure.qwenloop.services.interfaces.vllm_server_interface import (
     VllmServerInterface,
 )
-from vibey.infrastructure.qwenloop.profiles import NVIDIA_BF16, PORTABLE
 
 
 class UrlResponse(io.BytesIO):
@@ -81,12 +83,16 @@ async def test_openai_health_and_chat(monkeypatch: pytest.MonkeyPatch, tmp_path:
             },
             {"role": "tool", "content": "ok", "tool_call_id": "call-1"},
         ]
-        assert [tool["function"]["name"] for tool in body["tools"]] == list(CODING_TOOL_NAMES)
+        assert [tool["function"]["name"] for tool in body["tools"]] == list(
+            ModelSupport.CODING_TOOL_NAMES
+        )
         return UrlResponse(json.dumps(payload).encode())
 
     monkeypatch.setattr("urllib.request.urlopen", urlopen)
     server = LlamaCppServer(tmp_path)
-    info = ServerInfo(Backend.LLAMA_CPP, PORTABLE.name, "http://local/v1", True, True, 1, "t")
+    info = ServerInfo(
+        Backend.LLAMA_CPP, Profiles.PORTABLE.name, "http://local/v1", True, True, 1, "t"
+    )
     assert await server.health(info)
     chunks = [
         chunk
@@ -138,7 +144,9 @@ async def test_chat_stream_surfaces_context_overflow_body(
 
     monkeypatch.setattr("urllib.request.urlopen", urlopen)
     server = LlamaCppServer(tmp_path)
-    info = ServerInfo(Backend.LLAMA_CPP, PORTABLE.name, "http://local/v1", True, True, 1, "t")
+    info = ServerInfo(
+        Backend.LLAMA_CPP, Profiles.PORTABLE.name, "http://local/v1", True, True, 1, "t"
+    )
     with pytest.raises(RuntimeError, match="exceeds the available context size"):
         async for _ in server.chat_stream(info, [ChatMessage("user", "x")]):
             pass
@@ -148,27 +156,27 @@ def test_http_error_detail_prefers_json_error_message() -> None:
     exc = urllib.error.HTTPError(
         "u", 400, "Bad Request", {}, io.BytesIO(json.dumps({"error": {"message": "boom"}}).encode())
     )
-    assert _http_error_detail(exc) == "HTTP 400: boom"
+    assert Inference._http_error_detail(exc) == "HTTP 400: boom"
 
 
 def test_http_error_detail_falls_back_to_raw_body_text() -> None:
     exc = urllib.error.HTTPError("u", 502, "Bad Gateway", {}, io.BytesIO(b"gateway down"))
-    assert _http_error_detail(exc) == "HTTP 502: gateway down"
+    assert Inference._http_error_detail(exc) == "HTTP 502: gateway down"
 
 
 def test_http_error_detail_falls_back_when_json_has_no_message() -> None:
     exc = urllib.error.HTTPError("u", 500, "Server Error", {}, io.BytesIO(b'{"error": {}}'))
-    assert _http_error_detail(exc) == 'HTTP 500: {"error": {}}'
+    assert Inference._http_error_detail(exc) == 'HTTP 500: {"error": {}}'
 
 
 def test_http_error_detail_falls_back_when_body_is_not_a_mapping() -> None:
     exc = urllib.error.HTTPError("u", 400, "Bad Request", {}, io.BytesIO(b"[1, 2, 3]"))
-    assert _http_error_detail(exc) == "HTTP 400: [1, 2, 3]"
+    assert Inference._http_error_detail(exc) == "HTTP 400: [1, 2, 3]"
 
 
 def test_http_error_detail_falls_back_to_reason_on_empty_body() -> None:
     exc = urllib.error.HTTPError("u", 503, "Unavailable", {}, io.BytesIO(b""))
-    assert _http_error_detail(exc) == "HTTP 503: Unavailable"
+    assert Inference._http_error_detail(exc) == "HTTP 503: Unavailable"
 
 
 def test_http_error_detail_falls_back_to_reason_when_body_unreadable() -> None:
@@ -180,46 +188,48 @@ def test_http_error_detail_falls_back_to_reason_when_body_unreadable() -> None:
             return None
 
     exc = urllib.error.HTTPError("u", 504, "Gateway Timeout", {}, UnreadableFp())  # type: ignore[arg-type]
-    assert _http_error_detail(exc) == "HTTP 504: Gateway Timeout"
+    assert Inference._http_error_detail(exc) == "HTTP 504: Gateway Timeout"
 
 
 def test_server_argv_and_inspect(tmp_path: Path) -> None:
     llama = LlamaCppServer(tmp_path)
-    model = tmp_path / "models" / PORTABLE.name / str(PORTABLE.filename)
+    model = tmp_path / "models" / Profiles.PORTABLE.name / str(Profiles.PORTABLE.filename)
     model.parent.mkdir(parents=True)
     model.write_bytes(b"x")
-    assert "--jinja" in llama._argv(PORTABLE, 1234, "token")
+    assert "--jinja" in llama._argv(Profiles.PORTABLE, 1234, "token")
     vllm = VllmServer(tmp_path)
-    vllm_argv = vllm._argv(NVIDIA_BF16, 1234, "token")
+    vllm_argv = vllm._argv(Profiles.NVIDIA_BF16, 1234, "token")
     assert "hermes" in vllm_argv
     # vLLM answers only to the name it serves; the name requests send is the profile's.
     served = vllm_argv.index("--served-model-name")
-    assert vllm_argv[served + 1] == NVIDIA_BF16.name
+    assert vllm_argv[served + 1] == Profiles.NVIDIA_BF16.name
     assert isinstance(llama, ManagedServerInterface)
     assert isinstance(vllm, ManagedServerInterface)
-    state = tmp_path / "servers" / f"{PORTABLE.name}.json"
+    state = tmp_path / "servers" / f"{Profiles.PORTABLE.name}.json"
     state.parent.mkdir()
     state.write_text("bad")
-    assert llama.inspect(PORTABLE) is None
+    assert llama.inspect(Profiles.PORTABLE) is None
     state.write_text(
         json.dumps(
             {
                 "backend": "llama.cpp",
-                "profile": PORTABLE.name,
+                "profile": Profiles.PORTABLE.name,
                 "endpoint": "x",
                 "owned": True,
                 "pid": 1,
             }
         )
     )
-    assert llama.inspect(PORTABLE) is not None
+    assert llama.inspect(Profiles.PORTABLE) is not None
 
 
 @pytest.mark.asyncio
 async def test_stop_obeys_ownership(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     calls: list[tuple[int, object]] = []
     monkeypatch.setattr("os.killpg", lambda pid, sig: calls.append((pid, sig)))
-    monkeypatch.setattr("vibey.infrastructure.qwenloop.inference._pid_alive", lambda _pid: False)
+    monkeypatch.setattr(
+        "vibey.infrastructure.qwenloop.services.inference.Inference._pid_alive", lambda _pid: False
+    )
     server = LlamaCppServer(tmp_path)
     await server.stop(ServerInfo(Backend.LLAMA_CPP, "p", "x", False, True, 5))
     await server.stop(ServerInfo(Backend.LLAMA_CPP, "p", "x", True, True, 5))
@@ -230,16 +240,16 @@ async def test_stop_obeys_ownership(monkeypatch: pytest.MonkeyPatch, tmp_path: P
 async def test_base_install_and_argv_are_not_implicit(tmp_path: Path) -> None:
     server = OpenAIServer(tmp_path)
     with pytest.raises(RuntimeError):
-        await server.install(PORTABLE)
+        await server.install(Profiles.PORTABLE)
     with pytest.raises(NotImplementedError):
-        server._argv(PORTABLE, 1, "t")
+        server._argv(Profiles.PORTABLE, 1, "t")
     with pytest.raises(FileNotFoundError):
-        LlamaCppServer(tmp_path)._argv(PORTABLE, 1, "t")
+        LlamaCppServer(tmp_path)._argv(Profiles.PORTABLE, 1, "t")
 
 
 @pytest.mark.asyncio
 async def test_start_persists_owned_server(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    model = tmp_path / "models" / PORTABLE.name / str(PORTABLE.filename)
+    model = tmp_path / "models" / Profiles.PORTABLE.name / str(Profiles.PORTABLE.filename)
     model.parent.mkdir(parents=True)
     model.write_bytes(b"x")
 
@@ -249,18 +259,22 @@ async def test_start_persists_owned_server(monkeypatch: pytest.MonkeyPatch, tmp_
     async def create(*_args, **_kwargs):  # type: ignore[no-untyped-def]
         return Process()
 
-    monkeypatch.setattr("vibey.infrastructure.qwenloop.inference._free_port", lambda: 1234)
+    monkeypatch.setattr(
+        "vibey.infrastructure.qwenloop.services.inference.Inference._free_port", lambda: 1234
+    )
     monkeypatch.setattr("asyncio.create_subprocess_exec", create)
     server = LlamaCppServer(tmp_path)
-    info = await server.start(PORTABLE)
+    info = await server.start(Profiles.PORTABLE)
     assert info.pid == 42
-    assert info.model == PORTABLE.name
-    inspected = server.inspect(PORTABLE)
+    assert info.model == Profiles.PORTABLE.name
+    inspected = server.inspect(Profiles.PORTABLE)
     assert inspected is not None
-    assert inspected.model == PORTABLE.name
+    assert inspected.model == Profiles.PORTABLE.name
 
-    monkeypatch.setattr("vibey.infrastructure.qwenloop.inference._pid_alive", lambda _pid: True)
-    reused = await server.start(PORTABLE)
+    monkeypatch.setattr(
+        "vibey.infrastructure.qwenloop.services.inference.Inference._pid_alive", lambda _pid: True
+    )
+    reused = await server.start(Profiles.PORTABLE)
     assert reused.pid == 42
 
 
@@ -330,13 +344,13 @@ async def test_stop_cleans_matching_state_and_forces_after_timeout(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     server = LlamaCppServer(tmp_path)
-    state = tmp_path / "servers" / f"{PORTABLE.name}.json"
+    state = tmp_path / "servers" / f"{Profiles.PORTABLE.name}.json"
     state.parent.mkdir()
     state.write_text(
         json.dumps(
             {
                 "backend": "llama.cpp",
-                "profile": PORTABLE.name,
+                "profile": Profiles.PORTABLE.name,
                 "endpoint": "x",
                 "owned": True,
                 "pid": 7,
@@ -345,36 +359,38 @@ async def test_stop_cleans_matching_state_and_forces_after_timeout(
     )
     signals: list[object] = []
     monkeypatch.setattr("os.killpg", lambda _pid, sig: signals.append(sig))
-    monkeypatch.setattr("vibey.infrastructure.qwenloop.inference._pid_alive", lambda _pid: True)
+    monkeypatch.setattr(
+        "vibey.infrastructure.qwenloop.services.inference.Inference._pid_alive", lambda _pid: True
+    )
 
     async def no_sleep(_delay):  # type: ignore[no-untyped-def]
         return None
 
     monkeypatch.setattr("asyncio.sleep", no_sleep)
-    await server.stop(ServerInfo(Backend.LLAMA_CPP, PORTABLE.name, "x", True, True, 7))
+    await server.stop(ServerInfo(Backend.LLAMA_CPP, Profiles.PORTABLE.name, "x", True, True, 7))
     assert len(signals) == 2
     assert not state.exists()
 
 
 def test_pid_alive_outcomes(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("os.kill", lambda *_args: None)
-    assert _pid_alive(1)
+    assert Inference._pid_alive(1)
 
     def denied(*_args):  # type: ignore[no-untyped-def]
         raise PermissionError
 
     monkeypatch.setattr("os.kill", denied)
-    assert _pid_alive(1)
+    assert Inference._pid_alive(1)
 
     def missing(*_args):  # type: ignore[no-untyped-def]
         raise ProcessLookupError
 
     monkeypatch.setattr("os.kill", missing)
-    assert not _pid_alive(1)
+    assert not Inference._pid_alive(1)
 
 
 def test_free_port_uses_loopback(monkeypatch: pytest.MonkeyPatch) -> None:
-    from vibey.infrastructure.qwenloop import inference
+    from vibey.infrastructure.qwenloop.services.inference import Inference
 
     class Socket:
         def __enter__(self):  # type: ignore[no-untyped-def]
@@ -390,28 +406,28 @@ def test_free_port_uses_loopback(monkeypatch: pytest.MonkeyPatch) -> None:
             return ("127.0.0.1", 4321)
 
     monkeypatch.setattr("socket.socket", Socket)
-    assert inference._free_port() == 4321
+    assert Inference._free_port() == 4321
 
 
 def test_qwen_fenced_json_tool_calls_are_normalized() -> None:
-    calls, remaining = _parse_text_tool_calls(
+    calls, remaining = Inference._parse_text_tool_calls(
         'before\n```json\n{\n  "name": "write_file",\n  "arguments": {\n'
         '    "path": "smoke.txt",\n    "content": "ok"\n  }\n}\n```\nafter'
     )
     assert calls == [{"name": "write_file", "arguments": {"path": "smoke.txt", "content": "ok"}}]
     assert remaining == "before\n\nafter"
 
-    bare_fence, _ = _parse_text_tool_calls('```\n{"name": "shell", "arguments": {}}\n```')
+    bare_fence, _ = Inference._parse_text_tool_calls('```\n{"name": "shell", "arguments": {}}\n```')
     assert bare_fence == [{"name": "shell", "arguments": {}}]
 
-    unrelated, unchanged = _parse_text_tool_calls("```qwenloop-verdict\nall good\n```")
+    unrelated, unchanged = Inference._parse_text_tool_calls("```qwenloop-verdict\nall good\n```")
     assert unrelated == []
     assert unchanged == "```qwenloop-verdict\nall good\n```"
 
 
 def test_qwen_bare_unwrapped_json_tool_call_is_normalized() -> None:
     # observed in the wild: no fence, no tag, just the object followed by other text
-    calls, remaining = _parse_text_tool_calls(
+    calls, remaining = Inference._parse_text_tool_calls(
         '{\n  "name": "write_file",\n  "arguments": {\n    "path": "smoke.txt",\n'
         '    "content": "ok"\n  }\n}\n```qwenloop-verdict\ndone\n```'
     )
@@ -420,20 +436,24 @@ def test_qwen_bare_unwrapped_json_tool_call_is_normalized() -> None:
 
 
 def test_qwen_text_tool_calls_are_normalized() -> None:
-    calls, remaining = _parse_text_tool_calls(
+    calls, remaining = Inference._parse_text_tool_calls(
         'before <tools>{"name":"read_file","arguments":{"path":"README.md"}}</tools> after'
     )
     assert calls == [{"name": "read_file", "arguments": {"path": "README.md"}}]
     assert remaining == "before  after"
 
-    malformed, unchanged = _parse_text_tool_calls("<tool_call>{bad}</tool_call>")
+    malformed, unchanged = Inference._parse_text_tool_calls("<tool_call>{bad}</tool_call>")
     assert malformed == []
     assert unchanged == "<tool_call>{bad}</tool_call>"
 
-    invalid, _ = _parse_text_tool_calls('<tool_call>{"name": 1, "arguments": []}</tool_call>')
+    invalid, _ = Inference._parse_text_tool_calls(
+        '<tool_call>{"name": 1, "arguments": []}</tool_call>'
+    )
     assert invalid == []
 
-    normalized, _ = _parse_text_tool_calls('<tool_call>{"name":"shell","arguments":[]}</tool_call>')
+    normalized, _ = Inference._parse_text_tool_calls(
+        '<tool_call>{"name":"shell","arguments":[]}</tool_call>'
+    )
     assert normalized == [{"name": "shell", "arguments": {}}]
 
 
@@ -669,9 +689,11 @@ async def test_managed_chat_falls_back_to_the_profile_name(
 ) -> None:
     fake = Recorder({"completions": CHAT_REPLY})
     monkeypatch.setattr("urllib.request.urlopen", fake)
-    legacy = ServerInfo(Backend.LLAMA_CPP, PORTABLE.name, "http://local/v1", True, True, 1, "t")
+    legacy = ServerInfo(
+        Backend.LLAMA_CPP, Profiles.PORTABLE.name, "http://local/v1", True, True, 1, "t"
+    )
     _ = [chunk async for chunk in LlamaCppServer(tmp_path).chat_stream(legacy, [])]
-    assert json.loads(fake.requests[0].data)["model"] == PORTABLE.name  # type: ignore[attr-defined]
+    assert json.loads(fake.requests[0].data)["model"] == Profiles.PORTABLE.name  # type: ignore[attr-defined]
     assert fake.requests[0].get_header("Authorization") == "Bearer t"  # type: ignore[attr-defined]
 
 
@@ -691,7 +713,9 @@ async def test_chat_stream_waits_the_request_timeout(
     monkeypatch.setattr("urllib.request.urlopen", urlopen)
     server = LlamaCppServer(tmp_path)
     server.request_timeout_seconds = configured
-    info = ServerInfo(Backend.LLAMA_CPP, PORTABLE.name, "http://local/v1", True, True, 1, "t")
+    info = ServerInfo(
+        Backend.LLAMA_CPP, Profiles.PORTABLE.name, "http://local/v1", True, True, 1, "t"
+    )
     async for _ in server.chat_stream(info, [ChatMessage("user", "hi")]):
         pass
     assert seen == [configured]
@@ -719,7 +743,9 @@ async def test_chat_stream_passes_the_servers_own_timings_through(
         "urllib.request.urlopen", Recorder({"completions": {**CHAT_REPLY, "timings": timings}})
     )
     server = LlamaCppServer()
-    info = ServerInfo(Backend.LLAMA_CPP, PORTABLE.name, "http://127.0.0.1:9/v1", True, True)
+    info = ServerInfo(
+        Backend.LLAMA_CPP, Profiles.PORTABLE.name, "http://127.0.0.1:9/v1", True, True
+    )
     chunks = [chunk async for chunk in server.chat_stream(info, [ChatMessage("user", "hi")])]
     assert chunks[-1].timings == {
         "prompt_n": 812.0,
@@ -738,7 +764,9 @@ async def test_chat_stream_invents_no_timings(
 ) -> None:
     reply = dict(CHAT_REPLY) if timings is None else {**CHAT_REPLY, "timings": timings}
     monkeypatch.setattr("urllib.request.urlopen", Recorder({"completions": reply}))
-    info = ServerInfo(Backend.LLAMA_CPP, PORTABLE.name, "http://127.0.0.1:9/v1", True, True)
+    info = ServerInfo(
+        Backend.LLAMA_CPP, Profiles.PORTABLE.name, "http://127.0.0.1:9/v1", True, True
+    )
     chunks = [
         chunk async for chunk in LlamaCppServer().chat_stream(info, [ChatMessage("user", "hi")])
     ]
@@ -749,29 +777,31 @@ async def test_chat_stream_invents_no_timings(
 async def test_managed_server_logs_to_a_file_and_records_redacted_settings(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    model = tmp_path / "models" / PORTABLE.name / str(PORTABLE.filename)
+    model = tmp_path / "models" / Profiles.PORTABLE.name / str(Profiles.PORTABLE.filename)
     model.parent.mkdir(parents=True)
     model.write_bytes(b"x")
     # A stand-in llama-server: prints one line on each stream, then exits.
     binary = tmp_path / "fake-llama-server"
     binary.write_text("#!/bin/sh\necho 'model loaded'\necho 'slot 0 ready' >&2\n")
     binary.chmod(0o755)
-    monkeypatch.setattr("vibey.infrastructure.qwenloop.inference._free_port", lambda: 1234)
+    monkeypatch.setattr(
+        "vibey.infrastructure.qwenloop.services.inference.Inference._free_port", lambda: 1234
+    )
     server = LlamaCppServer(tmp_path)
     server.binary = str(binary)
-    info = await server.start(PORTABLE)
+    info = await server.start(Profiles.PORTABLE)
     token = info.token
     for _ in range(100):
         log = Path(info.log_path)
         if log.is_file() and "slot 0 ready" in log.read_text():
             break
         await asyncio.sleep(0.05)
-    assert Path(info.log_path) == tmp_path / "servers" / PORTABLE.name / "server.log"
+    assert Path(info.log_path) == tmp_path / "servers" / Profiles.PORTABLE.name / "server.log"
     assert "model loaded" in Path(info.log_path).read_text()
     assert info.argv[0] == str(binary)
     assert "<redacted>" in info.argv
     assert token and token not in info.argv
-    inspected = server.inspect(PORTABLE)
+    inspected = server.inspect(Profiles.PORTABLE)
     assert inspected is not None
     assert inspected.argv == info.argv
     assert inspected.log_path == info.log_path
@@ -798,7 +828,7 @@ async def test_an_unparseable_tool_call_is_its_own_error(monkeypatch: pytest.Mon
     assert caught.value.detail == f"HTTP 500: {raw}"
     # still a RuntimeError, so a caller that does not retry is unchanged
     assert isinstance(caught.value, RuntimeError)
-    assert isinstance(caught.value, ToolCallParseErrorInterface)
+    assert isinstance(caught.value, ToolCallParseError)
 
 
 @pytest.mark.asyncio
@@ -822,8 +852,8 @@ async def test_other_server_errors_are_not_retryable(
 def test_the_tool_schema_advertises_exactly_the_tools_the_dispatcher_runs() -> None:
     # The model is told every tool it can call, so it stops guessing names that fail
     # (`search`, `find`, `open_file`: 431 unknown-tool calls across 82 storm runs).
-    functions = {tool["function"]["name"]: tool["function"] for tool in _CODING_TOOLS}
-    assert tuple(functions) == CODING_TOOL_NAMES
+    functions = {tool["function"]["name"]: tool["function"] for tool in Inference._CODING_TOOLS}
+    assert tuple(functions) == ModelSupport.CODING_TOOL_NAMES
     for function in functions.values():
         assert function["description"]
         assert function["parameters"]["additionalProperties"] is False
@@ -847,7 +877,7 @@ def test_the_tool_schema_advertises_exactly_the_tools_the_dispatcher_runs() -> N
 
 
 def test_the_skill_tools_are_advertised_as_instructions_from_the_persons_plugins() -> None:
-    functions = {tool["function"]["name"]: tool["function"] for tool in _CODING_TOOLS}
+    functions = {tool["function"]["name"]: tool["function"] for tool in Inference._CODING_TOOLS}
     listing = functions["skills_list"]["parameters"]
     assert {key: value["type"] for key, value in listing["properties"].items()} == {
         "page": "integer"
@@ -904,6 +934,6 @@ async def test_chat_stream_invents_no_finish_reason_or_reasoning(
 
 def test_the_openai_adapters_conform_to_their_declared_contracts() -> None:
     # ADR-0016: the adapters this change touched are checked against their seams
-    assert isinstance(LlamaCppServer(), OpenAIServerInterface)
+    assert isinstance(LlamaCppServer(), OpenAiServerInterface)
     assert isinstance(VllmServer(), VllmServerInterface)
-    assert isinstance(ollama(), OpenAICompatServerInterface)
+    assert isinstance(ollama(), OpenAiCompatServerInterface)

@@ -4,19 +4,14 @@
 
 from __future__ import annotations
 
-from vibey.domain.claudeloop.capabilities import (
-    CLAUDE_BUILTIN_WEB_TOOLS,
-    EXIT_CAPABILITIES_REFUSED,
-    AppliedCapabilities,
-)
-from vibey.domain.claudeloop.errors import (
-    AutoclaudeError,
-    CapabilityFlagConflict,
+from vibey.domain.claudeloop.models.autoclaude_error import AutoclaudeError
+from vibey.domain.claudeloop.models.capability_flag_conflict import CapabilityFlagConflict
+from vibey.domain.claudeloop.models.capability_snapshot_refused import (
     CapabilitySnapshotRefused,
 )
-from vibey.domain.claudeloop.interfaces import (
+from vibey.domain.claudeloop.services.applied_capabilities import AppliedCapabilities
+from vibey.domain.claudeloop.services.interfaces.applied_capabilities_interface import (
     AppliedCapabilitiesInterface,
-    CapabilitySnapshotRefusedInterface,
 )
 
 DIGEST = "sha256:" + "ab" * 32
@@ -28,7 +23,7 @@ def _applied(**overrides: object) -> AppliedCapabilities:
         "plugin_dirs": ("/runs/r1/plugins/a", "/runs/r1/plugins/b"),
         "skills": ("a:one", "b:two", "b:three"),
         "mcp_servers": {"docs": {"type": "http", "url": "https://example.invalid/mcp"}},
-        "disallowed_tools": CLAUDE_BUILTIN_WEB_TOOLS,
+        "disallowed_tools": AppliedCapabilities.CLAUDE_BUILTIN_WEB_TOOLS,
         "add_dirs": ("/inputs/one",),
         "system_prompt_append": "## Repository instructions (CLAUDE.md)\nsecret text",
         "notices": ("builtin_web is ignored on a local backend",),
@@ -38,12 +33,12 @@ def _applied(**overrides: object) -> AppliedCapabilities:
 
 
 def test_the_builtin_web_tools_are_claude_codes_own_names() -> None:
-    assert CLAUDE_BUILTIN_WEB_TOOLS == ("WebSearch", "WebFetch")
+    assert AppliedCapabilities.CLAUDE_BUILTIN_WEB_TOOLS == ("WebSearch", "WebFetch")
 
 
 def test_a_refused_snapshot_exits_ex_config() -> None:
     """78, sysexits EX_CONFIG: distinct from 0, 1, 2, 75 and 130 so the conductor parks the job."""
-    assert EXIT_CAPABILITIES_REFUSED == 78
+    assert AppliedCapabilities.EXIT_CAPABILITIES_REFUSED == 78
 
 
 def test_applied_capabilities_satisfies_its_interface() -> None:
@@ -77,7 +72,7 @@ def test_a_refused_snapshot_carries_its_reason() -> None:
     error = CapabilitySnapshotRefused("the capability document at /x was refused")
     assert isinstance(error, AutoclaudeError)
     assert not isinstance(error, ValueError)
-    assert isinstance(error, CapabilitySnapshotRefusedInterface)
+    assert isinstance(error, CapabilitySnapshotRefused)
     assert error.reason == "the capability document at /x was refused"
     assert str(error) == error.reason
 

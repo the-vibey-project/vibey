@@ -16,38 +16,34 @@ from tests.application.media_fakes import (
     inventory,
 )
 from tests.application.test_media_handler import ASSET, World, world
-from vibey.application.engine.design import DesignEvent
-from vibey.application.engine.dto import JobRecord, ProjectRecord
-from vibey.application.engine.media_handler import (
-    GENERATE_KIND,
-    PREVIEW_KIND,
-    PROMPT_KIND,
-    REGENERATE_KIND,
-    REVIEW_KIND,
-)
-from vibey.application.engine.media_review_documents import MediaReviewDocuments
-from vibey.application.engine.media_review_handler import (
-    REVIEW_GATE_KIND,
-    MediaPreviewHandler,
-    MediaPromptHandler,
-    MediaRegenerateHandler,
-    MediaReviewHandler,
-    MediaReviewState,
-    VisualSettings,
-)
-from vibey.application.engine.visual_route_back import ROUTE_GUARD, RoutedBack, VisualRouteBack
-from vibey.application.engine.worker import Failure, Park, Success
-from vibey.domain.engine.job import FailureClass
-from vibey.domain.engine.ledger import EventKind
-from vibey.domain.engine.media import (
-    MediaAssetRecord,
-    MediaAssetState,
-    ModerationResult,
-    ModerationVerdict,
-)
-from vibey.domain.engine.phase import Phase
-from vibey.domain.engine.visual import MediaManifestEntry, MediaModality
-from vibey.domain.engine.visual_review import AssetDecision, AssetStatus, MediaDecisionRecord
+from vibey.application.engine.contracts.job_record import JobRecord
+from vibey.application.engine.contracts.project_record import ProjectRecord
+from vibey.application.engine.models.design_event import DesignEvent
+from vibey.application.engine.models.failure import Failure
+from vibey.application.engine.models.park import Park
+from vibey.application.engine.models.routed_back import RoutedBack
+from vibey.application.engine.models.success import Success
+from vibey.application.engine.services.media_handler import MediaHandler
+from vibey.application.engine.services.media_preview_handler import MediaPreviewHandler
+from vibey.application.engine.services.media_prompt_handler import MediaPromptHandler
+from vibey.application.engine.services.media_regenerate_handler import MediaRegenerateHandler
+from vibey.application.engine.services.media_review_documents import MediaReviewDocuments
+from vibey.application.engine.services.media_review_handler import MediaReviewHandler
+from vibey.application.engine.services.media_review_state import MediaReviewState
+from vibey.application.engine.services.visual_route_back import VisualRouteBack
+from vibey.application.engine.services.visual_settings import VisualSettings
+from vibey.domain.engine.models.asset_decision import AssetDecision
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.failure_class import FailureClass
+from vibey.domain.engine.models.media_asset_record import MediaAssetRecord
+from vibey.domain.engine.models.media_asset_state import MediaAssetState
+from vibey.domain.engine.models.media_decision_record import MediaDecisionRecord
+from vibey.domain.engine.models.media_manifest_entry import MediaManifestEntry
+from vibey.domain.engine.models.media_modality import MediaModality
+from vibey.domain.engine.models.moderation_result import ModerationResult
+from vibey.domain.engine.models.moderation_verdict import ModerationVerdict
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.services.asset_status import AssetStatus
 
 CHIME = "home.chime"
 
@@ -153,7 +149,7 @@ class Rig:
         pinned = revisions or {ASSET: 1, CHIME: 1}
         return replace(
             make_job(self.w.project),
-            kind=REVIEW_KIND,
+            kind=MediaHandler.REVIEW_KIND,
             phase=Phase.VISUAL_DESIGN,
             payload={"revisions": pinned},
         )
@@ -215,17 +211,17 @@ def decide(
 
 async def test_the_first_prompt_is_the_manifests_own_and_queues_generation() -> None:
     r = rig(assets=False)
-    outcome = await r.prompt().handle(r.job(PROMPT_KIND))
+    outcome = await r.prompt().handle(r.job(MediaHandler.PROMPT_KIND))
     assert isinstance(outcome, Success)
     assert r.w.prompts.texts[(r.w.project, 1, ASSET, 1)] == "a red door"
-    assert r.kinds() == [GENERATE_KIND]
+    assert r.kinds() == [MediaHandler.GENERATE_KIND]
 
 
 async def test_a_regenerated_prompt_carries_the_feedback_on_earlier_revisions() -> None:
     r = rig(assets=False)
     decide(r, ASSET, 1, AssetDecision.REGENERATE, "make it redder")
     decide(r, ASSET, 2, AssetDecision.ACCEPTED)
-    outcome = await r.prompt().handle(r.job(PROMPT_KIND, revision=3))
+    outcome = await r.prompt().handle(r.job(MediaHandler.PROMPT_KIND, revision=3))
     assert isinstance(outcome, Success)
     saved = r.w.prompts.texts[(r.w.project, 1, ASSET, 3)]
     assert saved.startswith("a red door") and "make it redder" in saved
@@ -233,34 +229,34 @@ async def test_a_regenerated_prompt_carries_the_feedback_on_earlier_revisions() 
 
 async def test_a_prompt_job_refuses_what_it_cannot_do() -> None:
     r = rig(assets=False)
-    wrong = await r.prompt().handle(r.job(GENERATE_KIND))
+    wrong = await r.prompt().handle(r.job(MediaHandler.GENERATE_KIND))
     assert isinstance(wrong, Failure) and wrong.failure_class is FailureClass.VIBEY
-    bad = await r.prompt().handle(r.job(PROMPT_KIND, asset_id=7))
+    bad = await r.prompt().handle(r.job(MediaHandler.PROMPT_KIND, asset_id=7))
     assert isinstance(bad, Failure) and wrong.failure_class is FailureClass.VIBEY
-    unknown = await r.prompt().handle(r.job(PROMPT_KIND, asset_id="home.nothing"))
+    unknown = await r.prompt().handle(r.job(MediaHandler.PROMPT_KIND, asset_id="home.nothing"))
     assert isinstance(unknown, Failure) and unknown.failure_class is FailureClass.WORK
     r.w.inventories.value = None
-    assert isinstance(await r.prompt().handle(r.job(PROMPT_KIND)), Failure)
+    assert isinstance(await r.prompt().handle(r.job(MediaHandler.PROMPT_KIND)), Failure)
     r.w.projects.missing = True
-    assert isinstance(await r.prompt().handle(r.job(PROMPT_KIND)), Failure)
+    assert isinstance(await r.prompt().handle(r.job(MediaHandler.PROMPT_KIND)), Failure)
 
 
 async def test_a_prompt_job_is_a_noop_when_generation_is_off() -> None:
     r = rig(config={"media": {"generate": False}}, assets=False)
-    outcome = await r.prompt().handle(r.job(PROMPT_KIND))
+    outcome = await r.prompt().handle(r.job(MediaHandler.PROMPT_KIND))
     assert isinstance(outcome, Success) and r.w.jobs._jobs == {}
 
 
 async def test_a_different_prompt_for_a_saved_revision_is_our_bug() -> None:
     r = rig(assets=False)
     r.w.prompts.texts[(r.w.project, 1, ASSET, 1)] = "something else"
-    outcome = await r.prompt().handle(r.job(PROMPT_KIND))
+    outcome = await r.prompt().handle(r.job(MediaHandler.PROMPT_KIND))
     assert isinstance(outcome, Failure) and outcome.failure_class is FailureClass.VIBEY
 
 
 async def test_bad_visual_config_fails_the_job_by_name() -> None:
     r = rig(config={"visual": {"surprise": 1}}, assets=False)
-    outcome = await r.prompt().handle(r.job(PROMPT_KIND))
+    outcome = await r.prompt().handle(r.job(MediaHandler.PROMPT_KIND))
     assert isinstance(outcome, Failure) and "visual.surprise" in outcome.detail
 
 
@@ -269,38 +265,42 @@ async def test_bad_visual_config_fails_the_job_by_name() -> None:
 
 async def test_the_last_asset_to_settle_queues_the_review_pinned_to_its_revisions() -> None:
     r = rig()
-    outcome = await r.preview().handle(r.job(PREVIEW_KIND))
+    outcome = await r.preview().handle(r.job(MediaHandler.PREVIEW_KIND))
     assert isinstance(outcome, Success) and outcome.result["review"] == "queued"
     assert "index" in r.reviews.previews and "home.hero" in r.reviews.previews
     (queued,) = r.w.jobs._jobs.values()
-    assert queued.kind == REVIEW_KIND and queued.payload == {"revisions": {ASSET: 1, CHIME: 1}}
-    again = await r.preview().handle(r.job(PREVIEW_KIND))
+    assert queued.kind == MediaHandler.REVIEW_KIND and queued.payload == {
+        "revisions": {ASSET: 1, CHIME: 1}
+    }
+    again = await r.preview().handle(r.job(MediaHandler.PREVIEW_KIND))
     assert isinstance(again, Success) and len(r.w.jobs._jobs) == 1
 
 
 async def test_a_preview_waits_while_a_neighbour_is_still_being_made() -> None:
     r = rig()
     settle(r, CHIME, 1, MediaAssetState.RUNNING)
-    outcome = await r.preview().handle(r.job(PREVIEW_KIND))
+    outcome = await r.preview().handle(r.job(MediaHandler.PREVIEW_KIND))
     assert isinstance(outcome, Success) and outcome.result["review"] == "waiting"
     assert r.w.jobs._jobs == {} and "index" not in r.reviews.previews
 
 
 async def test_a_preview_job_refuses_what_it_cannot_do() -> None:
     r = rig()
-    assert isinstance(await r.preview().handle(r.job(PROMPT_KIND)), Failure)
-    assert isinstance(await r.preview().handle(r.job(PREVIEW_KIND, revision=0)), Failure)
-    nothing = await r.preview().handle(r.job(PREVIEW_KIND, revision=9))
+    assert isinstance(await r.preview().handle(r.job(MediaHandler.PROMPT_KIND)), Failure)
+    assert isinstance(
+        await r.preview().handle(r.job(MediaHandler.PREVIEW_KIND, revision=0)), Failure
+    )
+    nothing = await r.preview().handle(r.job(MediaHandler.PREVIEW_KIND, revision=9))
     assert isinstance(nothing, Failure) and nothing.failure_class is FailureClass.WORK
     r.w.inventories.value = None
-    assert isinstance(await r.preview().handle(r.job(PREVIEW_KIND)), Failure)
+    assert isinstance(await r.preview().handle(r.job(MediaHandler.PREVIEW_KIND)), Failure)
     r.w.projects.missing = True
-    assert isinstance(await r.preview().handle(r.job(PREVIEW_KIND)), Failure)
+    assert isinstance(await r.preview().handle(r.job(MediaHandler.PREVIEW_KIND)), Failure)
 
 
 async def test_a_preview_is_a_noop_when_generation_is_off() -> None:
     r = rig(config={"media": {"generate": False}})
-    assert isinstance(await r.preview().handle(r.job(PREVIEW_KIND)), Success)
+    assert isinstance(await r.preview().handle(r.job(MediaHandler.PREVIEW_KIND)), Success)
     assert r.reviews.previews == {}
 
 
@@ -310,7 +310,7 @@ async def test_a_preview_is_a_noop_when_generation_is_off() -> None:
 async def test_the_first_delivery_parks_on_one_gate_listing_every_asset() -> None:
     r = rig()
     outcome = await r.review().handle(r.review_job())
-    assert isinstance(outcome, Park) and outcome.request.kind == REVIEW_GATE_KIND
+    assert isinstance(outcome, Park) and outcome.request.kind == MediaReviewHandler.REVIEW_GATE_KIND
     assert ASSET in outcome.request.prompt and CHIME in outcome.request.prompt
     assert "at most 3 per asset" in outcome.request.prompt
 
@@ -339,7 +339,7 @@ async def test_a_regenerate_decision_queues_the_next_revision_and_finishes_the_r
     )
     outcome = await r.review().handle(r.review_job())
     assert isinstance(outcome, Success)
-    assert r.kinds() == [REGENERATE_KIND]
+    assert r.kinds() == [MediaHandler.REGENERATE_KIND]
     queued = next(iter(r.w.jobs._jobs.values()))
     assert queued.payload == {"asset_id": ASSET, "revision": 1}
     assert r.reviews.decisions[(r.w.project, 1, ASSET, 1)].feedback == "redder"
@@ -414,7 +414,7 @@ async def test_a_route_that_cannot_be_taken_ends_the_review_with_its_failure() -
 
 async def test_a_review_job_refuses_what_it_cannot_do() -> None:
     r = rig()
-    assert isinstance(await r.review().handle(r.job(PROMPT_KIND)), Failure)
+    assert isinstance(await r.review().handle(r.job(MediaHandler.PROMPT_KIND)), Failure)
     for payload in ({}, {"revisions": {}}, {"revisions": {"a": 0}}, {"revisions": {1: 1}}):
         bad = replace(r.review_job(), payload=payload)
         outcome = await r.review().handle(bad)
@@ -448,33 +448,38 @@ async def test_the_review_state_reads_pinned_and_newest_revisions() -> None:
 async def test_a_regeneration_queues_the_next_revisions_prompt() -> None:
     r = rig()
     decide(r, ASSET, 1, AssetDecision.REGENERATE, "redder")
-    outcome = await r.regenerate().handle(r.job(REGENERATE_KIND))
+    outcome = await r.regenerate().handle(r.job(MediaHandler.REGENERATE_KIND))
     assert isinstance(outcome, Success) and outcome.result["revision"] == 2
     queued = next(iter(r.w.jobs._jobs.values()))
-    assert queued.kind == PROMPT_KIND and queued.payload == {"asset_id": ASSET, "revision": 2}
+    assert queued.kind == MediaHandler.PROMPT_KIND and queued.payload == {
+        "asset_id": ASSET,
+        "revision": 2,
+    }
     assert (r.w.project, 1, ASSET, 1) in r.w.assets.records
 
 
 async def test_a_regeneration_job_refuses_what_it_cannot_do() -> None:
     r = rig()
-    assert isinstance(await r.regenerate().handle(r.job(PROMPT_KIND)), Failure)
-    assert isinstance(await r.regenerate().handle(r.job(REGENERATE_KIND, revision=0)), Failure)
-    none_asked = await r.regenerate().handle(r.job(REGENERATE_KIND))
+    assert isinstance(await r.regenerate().handle(r.job(MediaHandler.PROMPT_KIND)), Failure)
+    assert isinstance(
+        await r.regenerate().handle(r.job(MediaHandler.REGENERATE_KIND, revision=0)), Failure
+    )
+    none_asked = await r.regenerate().handle(r.job(MediaHandler.REGENERATE_KIND))
     assert isinstance(none_asked, Failure) and "no regeneration was requested" in none_asked.detail
     decide(r, ASSET, 1, AssetDecision.ACCEPTED)
-    assert isinstance(await r.regenerate().handle(r.job(REGENERATE_KIND)), Failure)
+    assert isinstance(await r.regenerate().handle(r.job(MediaHandler.REGENERATE_KIND)), Failure)
     decide(r, ASSET, 1, AssetDecision.REGENERATE, "x")
     r.w.assets.records.clear()
-    norecord = await r.regenerate().handle(r.job(REGENERATE_KIND))
+    norecord = await r.regenerate().handle(r.job(MediaHandler.REGENERATE_KIND))
     assert isinstance(norecord, Failure) and "has no record" in norecord.detail
     r.w.projects.missing = True
-    assert isinstance(await r.regenerate().handle(r.job(REGENERATE_KIND)), Failure)
+    assert isinstance(await r.regenerate().handle(r.job(MediaHandler.REGENERATE_KIND)), Failure)
 
 
 async def test_a_regeneration_past_the_bound_fails_without_queueing() -> None:
     r = rig(config={"visual": {"max_regenerations": 0}})
     decide(r, ASSET, 1, AssetDecision.REGENERATE, "x")
-    outcome = await r.regenerate().handle(r.job(REGENERATE_KIND))
+    outcome = await r.regenerate().handle(r.job(MediaHandler.REGENERATE_KIND))
     assert isinstance(outcome, Failure) and "limit of 0" in outcome.detail
     assert r.w.jobs._jobs == {}
 
@@ -487,7 +492,7 @@ async def test_the_route_back_is_replay_safe() -> None:
     job = r.review_job()
     first = await r.route_back().route(job, feedback="no")
     assert first == RoutedBack(2, already=False)
-    assert r.w.projects.transitions[0]["guard"] == ROUTE_GUARD  # type: ignore[attr-defined]
+    assert r.w.projects.transitions[0]["guard"] == VisualRouteBack.ROUTE_GUARD  # type: ignore[attr-defined]
     second = await r.route_back().route(job, feedback="no")
     assert second == RoutedBack(2, already=True)
     assert len(r.w.projects.transitions) == 1  # type: ignore[attr-defined]

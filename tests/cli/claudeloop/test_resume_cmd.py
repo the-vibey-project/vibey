@@ -9,7 +9,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 from typer.testing import CliRunner
 
-from vibey.cli.claudeloop.app import app
+from vibey.cli.claudeloop.controllers.app import App
 
 runner = CliRunner()
 _ENV = {"NO_COLOR": "1", "TERM": "dumb"}
@@ -27,11 +27,14 @@ class TestResumeSuccess:
         mock_result.reason = "done"
 
         with (
-            patch("vibey.cli.claudeloop.commands.resume.load_config") as mock_config,
-            patch("vibey.cli.claudeloop.commands.resume.configure_logging"),
-            patch("vibey.cli.claudeloop.commands.resume.bootstrap") as mock_bootstrap,
             patch(
-                "vibey.cli.claudeloop.commands.resume.resume_explicit", new_callable=AsyncMock
+                "vibey.infrastructure.claudeloop.services.runner_config.RunnerConfig.load_config"
+            ) as mock_config,
+            patch("vibey.infrastructure.claudeloop.services.logging.Logging.configure_logging"),
+            patch("vibey.cli.claudeloop.services.resume.RunnerContext") as mock_bootstrap,
+            patch(
+                "vibey.application.claudeloop.services.resume_session.ResumeSession.resume_explicit",
+                new_callable=AsyncMock,
             ) as mock_resume,
         ):
             mock_config.return_value = MagicMock(
@@ -43,7 +46,7 @@ class TestResumeSuccess:
             mock_resume.return_value = mock_result
 
             result = runner.invoke(
-                app,
+                App.app,
                 ["resume", "--session-id", "sess-123"],
                 env=_ENV,
             )
@@ -61,11 +64,14 @@ class TestResumeSuccess:
         mock_result.reason = "credits exhausted"
 
         with (
-            patch("vibey.cli.claudeloop.commands.resume.load_config") as mock_config,
-            patch("vibey.cli.claudeloop.commands.resume.configure_logging"),
-            patch("vibey.cli.claudeloop.commands.resume.bootstrap") as mock_bootstrap,
             patch(
-                "vibey.cli.claudeloop.commands.resume.resume_explicit", new_callable=AsyncMock
+                "vibey.infrastructure.claudeloop.services.runner_config.RunnerConfig.load_config"
+            ) as mock_config,
+            patch("vibey.infrastructure.claudeloop.services.logging.Logging.configure_logging"),
+            patch("vibey.cli.claudeloop.services.resume.RunnerContext") as mock_bootstrap,
+            patch(
+                "vibey.application.claudeloop.services.resume_session.ResumeSession.resume_explicit",
+                new_callable=AsyncMock,
             ) as mock_resume,
         ):
             mock_config.return_value = MagicMock(
@@ -77,7 +83,7 @@ class TestResumeSuccess:
             mock_resume.return_value = mock_result
 
             result = runner.invoke(
-                app,
+                App.app,
                 ["resume", "--session-id", "sess-123"],
                 env=_ENV,
             )
@@ -94,11 +100,14 @@ class TestResumeSuccess:
         mock_result.reason = "stopped by operator"
 
         with (
-            patch("vibey.cli.claudeloop.commands.resume.load_config") as mock_config,
-            patch("vibey.cli.claudeloop.commands.resume.configure_logging"),
-            patch("vibey.cli.claudeloop.commands.resume.bootstrap") as mock_bootstrap,
             patch(
-                "vibey.cli.claudeloop.commands.resume.resume_explicit", new_callable=AsyncMock
+                "vibey.infrastructure.claudeloop.services.runner_config.RunnerConfig.load_config"
+            ) as mock_config,
+            patch("vibey.infrastructure.claudeloop.services.logging.Logging.configure_logging"),
+            patch("vibey.cli.claudeloop.services.resume.RunnerContext") as mock_bootstrap,
+            patch(
+                "vibey.application.claudeloop.services.resume_session.ResumeSession.resume_explicit",
+                new_callable=AsyncMock,
             ) as mock_resume,
         ):
             mock_config.return_value = MagicMock(
@@ -110,20 +119,26 @@ class TestResumeSuccess:
             mock_resume.return_value = mock_result
 
             result = runner.invoke(
-                app,
+                App.app,
                 ["resume", "--session-id", "sess-123"],
                 env=_ENV,
             )
             assert result.exit_code == 130
 
     def test_resume_auto_resolve_no_sessions(self) -> None:
-        from vibey.domain.claudeloop.errors import InvalidSessionSelectorError
+        from vibey.domain.claudeloop.models.invalid_session_selector_error import (
+            InvalidSessionSelectorError,
+        )
 
         with (
-            patch("vibey.cli.claudeloop.commands.resume.load_config") as mock_config,
-            patch("vibey.cli.claudeloop.commands.resume.configure_logging"),
-            patch("vibey.cli.claudeloop.commands.resume.bootstrap") as mock_bootstrap,
-            patch("vibey.cli.claudeloop.commands.resume.resolve_most_recent") as mock_resolve,
+            patch(
+                "vibey.infrastructure.claudeloop.services.runner_config.RunnerConfig.load_config"
+            ) as mock_config,
+            patch("vibey.infrastructure.claudeloop.services.logging.Logging.configure_logging"),
+            patch("vibey.cli.claudeloop.services.resume.RunnerContext") as mock_bootstrap,
+            patch(
+                "vibey.application.claudeloop.services.resume_session.ResumeSession.resolve_most_recent"
+            ) as mock_resolve,
         ):
             mock_config.return_value = MagicMock(
                 log_file=None,
@@ -134,7 +149,7 @@ class TestResumeSuccess:
             mock_resolve.side_effect = InvalidSessionSelectorError("no sessions")
 
             result = runner.invoke(
-                app,
+                App.app,
                 ["resume"],
                 env=_ENV,
             )
@@ -146,7 +161,7 @@ class TestResumeSuccess:
         recent session" warning banner, then resumes it (lines 113-114)."""
         from datetime import datetime
 
-        from vibey.domain.claudeloop.session import SessionRef
+        from vibey.domain.claudeloop.models.session_ref import SessionRef
 
         mock_context = MagicMock()
         mock_context.run_id = "test-run-1"
@@ -164,12 +179,17 @@ class TestResumeSuccess:
         )
 
         with (
-            patch("vibey.cli.claudeloop.commands.resume.load_config") as mock_config,
-            patch("vibey.cli.claudeloop.commands.resume.configure_logging"),
-            patch("vibey.cli.claudeloop.commands.resume.bootstrap") as mock_bootstrap,
-            patch("vibey.cli.claudeloop.commands.resume.resolve_most_recent") as mock_resolve,
             patch(
-                "vibey.cli.claudeloop.commands.resume.resume_explicit", new_callable=AsyncMock
+                "vibey.infrastructure.claudeloop.services.runner_config.RunnerConfig.load_config"
+            ) as mock_config,
+            patch("vibey.infrastructure.claudeloop.services.logging.Logging.configure_logging"),
+            patch("vibey.cli.claudeloop.services.resume.RunnerContext") as mock_bootstrap,
+            patch(
+                "vibey.application.claudeloop.services.resume_session.ResumeSession.resolve_most_recent"
+            ) as mock_resolve,
+            patch(
+                "vibey.application.claudeloop.services.resume_session.ResumeSession.resume_explicit",
+                new_callable=AsyncMock,
             ) as mock_resume,
         ):
             mock_config.return_value = MagicMock(
@@ -183,7 +203,7 @@ class TestResumeSuccess:
             mock_resume.return_value = mock_result
 
             result = runner.invoke(
-                app,
+                App.app,
                 ["resume"],
                 env=_ENV,
             )
@@ -218,14 +238,17 @@ class TestResumeStreamUi:
                     self._target()
 
         with (
-            patch("vibey.cli.claudeloop.commands.resume.load_config") as mock_config,
-            patch("vibey.cli.claudeloop.commands.resume.configure_logging"),
-            patch("vibey.cli.claudeloop.commands.resume.bootstrap") as mock_bootstrap,
             patch(
-                "vibey.cli.claudeloop.commands.resume.resume_explicit", new_callable=AsyncMock
+                "vibey.infrastructure.claudeloop.services.runner_config.RunnerConfig.load_config"
+            ) as mock_config,
+            patch("vibey.infrastructure.claudeloop.services.logging.Logging.configure_logging"),
+            patch("vibey.cli.claudeloop.services.resume.RunnerContext") as mock_bootstrap,
+            patch(
+                "vibey.application.claudeloop.services.resume_session.ResumeSession.resume_explicit",
+                new_callable=AsyncMock,
             ) as mock_resume,
             patch(
-                "vibey.cli.claudeloop.commands.resume.run_textual_app",
+                "vibey.infrastructure.claudeloop.services.stream_ui_support.StreamUiSupport.run_textual_app",
                 side_effect=RuntimeError("no tty available"),
             ),
             patch.object(real_threading, "Thread", _SyncThread),
@@ -239,7 +262,7 @@ class TestResumeStreamUi:
             mock_resume.return_value = mock_result
 
             result = runner.invoke(
-                app,
+                App.app,
                 ["resume", "--session-id", "sess-123", "--stream-ui"],
                 env=_ENV,
             )
@@ -250,7 +273,7 @@ class TestResumeStreamUi:
 class TestResumeErrors:
     def test_resume_invalid_wind_down_at(self) -> None:
         result = runner.invoke(
-            app,
+            App.app,
             ["resume", "--session-id", "sess-123", "--wind-down-at", "not-a-valid-time"],
             env=_ENV,
         )

@@ -23,9 +23,11 @@ from pathlib import Path
 import pytest
 from structlog.testing import capture_logs
 
-from vibey.application.engine.interfaces import GateRunner
-from vibey.infrastructure.engine.build.gate_runner import SubprocessGateRunner
-from vibey.infrastructure.engine.build.interfaces import ConfigurableGateRunnerInterface
+from vibey.application.engine.services.interfaces.gate_runner_interface import GateRunnerInterface
+from vibey.infrastructure.engine.services.interfaces.configurable_gate_runner_interface import (
+    ConfigurableGateRunnerInterface,
+)
+from vibey.infrastructure.engine.services.subprocess_gate_runner import SubprocessGateRunner
 
 # Prints only the variables under test, one per line -- never the whole
 # environment, which would put the worker's credentials into a failure diff.
@@ -306,7 +308,7 @@ def test_the_runner_satisfies_its_declared_interfaces() -> None:
     runner = SubprocessGateRunner.from_config({})
 
     assert isinstance(runner, ConfigurableGateRunnerInterface)
-    assert isinstance(runner, GateRunner)
+    assert isinstance(runner, GateRunnerInterface)
 
 
 @pytest.mark.parametrize("config", [{}, {"review": {}}, {"gates": {}}])

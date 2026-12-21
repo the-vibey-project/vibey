@@ -1,0 +1,128 @@
+# Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
+from __future__ import annotations
+
+from collections.abc import Mapping
+from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
+from vibey.infrastructure.gh.services.interfaces.billing_usage_interface import (
+    BillingUsageInterface,
+)
+from vibey.infrastructure.gh.services.interfaces.delivery_forecast_interface import (
+    DeliveryForecastInterface,
+)
+from vibey.infrastructure.gh.services.state_vector import StateVector
+
+if TYPE_CHECKING:
+    pass
+from vibey.infrastructure.gh.services.billing_forecast import BillingForecast
+from vibey.infrastructure.gh.services.billing_usage import BillingUsage
+from vibey.infrastructure.gh.services.delivery_estimate import DeliveryEstimate
+from vibey.infrastructure.gh.services.delivery_track_record import DeliveryTrackRecord
+from vibey.infrastructure.gh.services.work_history import WorkHistory
+
+
+@dataclass(frozen=True, slots=True)
+class DeliveryForecast(DeliveryForecastInterface):
+    recorded_at: str
+    source_fingerprint: str
+    history: WorkHistory
+    actual_usage: BillingUsage
+    billing: BillingForecast
+    state: StateVector
+    phi_product: float
+    time_days_low: float | None
+    time_days_high: float | None
+    first_repair: tuple[str, ...]
+    track_record: DeliveryTrackRecord
+    phi: tuple[tuple[str, float | None, float], ...] = ()
+    assumptions: tuple[str, ...] = ()
+    problems: tuple[str, ...] = ()
+
+    def as_dict(self) -> dict[str, object]:
+        return {
+            "schema": "vibey-delivery-forecast/v1",
+            "recorded_at": self.recorded_at,
+            "source_fingerprint": self.source_fingerprint,
+            "history": self.history.as_dict(),
+            "time": {
+                "days_low": self.time_days_low,
+                "days_high": self.time_days_high,
+                "phi_product": self.phi_product,
+                "first_repair": list(self.first_repair),
+            },
+            "billing": self.billing.as_dict(),
+            "materials": [
+                {
+                    "coordinate": coordinate.name,
+                    "value": coordinate.value,
+                    "distance": coordinate.distance,
+                    "source": coordinate.source,
+                    "phi": {name: dilation for name, _value, dilation in self.phi}.get(
+                        coordinate.name
+                    ),
+                }
+                for coordinate in self.state.coordinates
+            ],
+            "track_record": self.track_record.as_dict(),
+            "assumptions": list(self.assumptions),
+            "problems": list(self.problems),
+        }
+
+    def event_payload(self) -> Mapping[str, object]:
+        """The safe, replayable payload for ``DeliveryEstimateRecorded``."""
+        return self.as_dict()
+
+    def lines(self) -> list[str]:
+        headline = "vibey-gh forecast:"
+        remaining = f"{self.history.remaining_units:g} work unit(s) remain"
+        if self.time_days_low is None or self.time_days_high is None:
+            time_line = "time: unknown — no measured throughput band"
+        else:
+            time_line = (
+                f"time: {self.time_days_low:.2f}–{self.time_days_high:.2f} active day(s)"
+                f" after φ={self.phi_product:.3g}"
+            )
+        actual = self._usage_line(self.billing.actual)
+        planned = self._usage_line(self.billing.planned_low, high=self.billing.planned_high)
+        track = self.track_record.as_dict()
+        dimension_track = ", ".join(
+            f"{name}={record.graded} graded/{record.ungraded} ungraded"
+            for name, record in self.track_record.dimensions.items()
+        )
+        out = [
+            f"{headline} {remaining}; {self.history.completed_units:g} completed",
+            f"{headline} {time_line}",
+            f"{headline} billing actual: {actual}",
+            f"{headline} billing planned: {planned}",
+            f"{headline} track record: time={track['time']}; dollars={track['dollars']}",
+            f"{headline} billing track records: {dimension_track or 'none yet'}",
+            f"{headline} materials measured: {self.state.measured}/18",
+        ]
+        if self.first_repair:
+            out.append(f"{headline} first repair candidates: {', '.join(self.first_repair)}")
+        else:
+            out.append(f"{headline} first repair: unknown — no measured material shortfall")
+        if self.billing.unknowns:
+            out.append(f"{headline} billing unknowns: {', '.join(self.billing.unknowns)}")
+        for problem in self.problems:
+            out.append(f"{headline} source problem: {problem}")
+        return out
+
+    @staticmethod
+    def _usage_line(
+        low: BillingUsageInterface, *, high: BillingUsageInterface | None = None
+    ) -> str:
+        high = low if high is None else high
+        parts: list[str] = []
+        for field in DeliveryEstimate.BILLING_USAGE_FIELDS:
+            first = getattr(low, field)
+            last = getattr(high, field)
+            if first is None:
+                shown = "unknown"
+            elif first == last:
+                shown = str(first)
+            else:
+                shown = f"{first}–{last}"
+            parts.append(f"{field}={shown}")
+        return ", ".join(parts)

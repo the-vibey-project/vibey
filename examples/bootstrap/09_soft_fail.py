@@ -20,15 +20,11 @@ import os
 os.environ.setdefault("USE_MOCK_BOOTSTRAP", "true")
 os.environ.setdefault("AZURE_BOOTSTRAP_ALLOW_RESET", "1")
 
-from vibey.infrastructure.bootstrap.alerts import (
-    drain_pending_alerts,
-    register_dispatcher,
-)
-from vibey.infrastructure.bootstrap.alerts import reset_state as reset_alerts
-from vibey.infrastructure.bootstrap.counters import _reset_counters, counter_snapshot
-from vibey.infrastructure.bootstrap.exceptions import InvalidMessageError
-from vibey.infrastructure.bootstrap.logging import configure_logging
-from vibey.infrastructure.bootstrap.softfail import soft_fail, soft_fail_with
+from vibey.infrastructure.bootstrap.models.invalid_message_error import InvalidMessageError
+from vibey.infrastructure.bootstrap.services._strict_logger import _StrictLogger
+from vibey.infrastructure.bootstrap.services.counters import Counters
+from vibey.infrastructure.bootstrap.services.dispatcher import Dispatcher
+from vibey.infrastructure.bootstrap.services.soft_fail_result import SoftFailResult
 
 
 def summarize(text: str) -> str:
@@ -37,13 +33,13 @@ def summarize(text: str) -> str:
 
 
 def main() -> None:
-    configure_logging()
-    _reset_counters()
-    reset_alerts()
-    register_dispatcher(lambda *a: None, recipients=["ops@example.com"])
+    _StrictLogger.configure_logging()
+    Counters._reset_counters()
+    Dispatcher.reset_state()
+    Dispatcher.register_dispatcher(lambda *a: None, recipients=["ops@example.com"])
 
     # ── 1. soft_fail_with — return form ────────────────────────────────
-    result = soft_fail_with(
+    result = SoftFailResult.soft_fail_with(
         summarize,
         "long document body...",
         fallback="(summary unavailable)",
@@ -54,13 +50,15 @@ def main() -> None:
     print(f"  reason: {result.reason}")
 
     # ── 2. soft_fail context-manager form ──────────────────────────────
-    with soft_fail(operation="enrichment.lookup", counter_name="enrichment.failed") as ctx:
+    with SoftFailResult.soft_fail(
+        operation="enrichment.lookup", counter_name="enrichment.failed"
+    ) as ctx:
         raise ValueError("flaky 3rd-party API")
     print(f"\nsoft_fail ctx exit: degraded={ctx['degraded']} reason={ctx['reason']}")
 
     # ── 3. Unrecoverable MUST propagate (poison-message defense) ───────
     try:
-        soft_fail_with(
+        SoftFailResult.soft_fail_with(
             lambda: (_ for _ in ()).throw(InvalidMessageError("malformed payload")),
             fallback=None,
             operation="parse.payload",
@@ -69,7 +67,7 @@ def main() -> None:
         print(f"\nunrecoverable re-raised: {type(exc).__name__}: {exc}")
 
     # ── 4. Opt-out path (rare; documented in code review) ──────────────
-    out = soft_fail_with(
+    out = SoftFailResult.soft_fail_with(
         lambda: (_ for _ in ()).throw(InvalidMessageError("anyway")),
         fallback=42,
         operation="parse.payload.lenient",
@@ -77,8 +75,8 @@ def main() -> None:
     )
     print(f"\nopted-out unrecoverable: value={out.value}")
 
-    counters = counter_snapshot()
-    pending = drain_pending_alerts()
+    counters = Counters.counter_snapshot()
+    pending = Dispatcher.drain_pending_alerts()
 
     # ── Verified summary ───────────────────────────────────────────────
     print()

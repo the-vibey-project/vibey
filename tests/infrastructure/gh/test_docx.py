@@ -11,12 +11,12 @@ from pathlib import Path
 
 import pytest
 
-from vibey.infrastructure.gh.docx import DocxError, DocxWriter, HtmlToDocx, write_docx
-from vibey.infrastructure.gh.interfaces.docx_interface import (
-    DocxErrorInterface,
-    DocxWriterInterface,
-    HtmlToDocxInterface,
-)
+from vibey.infrastructure.gh.models.docx_error import DocxError
+from vibey.infrastructure.gh.services.docx import Docx
+from vibey.infrastructure.gh.services.docx_writer import DocxWriter
+from vibey.infrastructure.gh.services.html_to_docx import HtmlToDocx
+from vibey.infrastructure.gh.services.interfaces.docx_writer_interface import DocxWriterInterface
+from vibey.infrastructure.gh.services.interfaces.html_to_docx_interface import HtmlToDocxInterface
 
 
 def test_the_writer_is_a_valid_ooxml_package_with_semantic_content():
@@ -90,7 +90,7 @@ def test_the_writer_rejects_unknown_blocks_and_the_facade_writes(tmp_path):
         DocxWriter().build(title="T", author="A", blocks=({"kind": "unknown"},))
 
     output = tmp_path / "document.docx"
-    write_docx(output, title="T", author="A", blocks=())
+    Docx.write_docx(output, title="T", author="A", blocks=())
     assert output.is_file()
 
     class SpyWriter:
@@ -103,7 +103,7 @@ def test_the_writer_rejects_unknown_blocks_and_the_facade_writes(tmp_path):
             path.write_bytes(b"spy")
 
     spy = SpyWriter()
-    write_docx(output, title="T", author="A", blocks=(), writer=spy)
+    Docx.write_docx(output, title="T", author="A", blocks=(), writer=spy)
     assert spy.called and output.read_bytes() == b"spy"
 
 
@@ -170,11 +170,11 @@ def test_html_converter_handles_empty_closers_and_tags_inside_cells():
 
 
 def test_run_normalization_skips_nonsemantic_items_after_a_mapping():
-    from vibey.infrastructure.gh.docx import _as_runs
+    from vibey.infrastructure.gh.services.docx import Docx
 
-    assert _as_runs(({"text": "kept"}, object())) == ({"text": "kept"},)
+    assert Docx._as_runs(({"text": "kept"}, object())) == ({"text": "kept"},)
 
 
 def test_writer_and_converter_interfaces_are_runtime_checkable():
     assert isinstance(DocxWriter(), DocxWriterInterface)
-    assert isinstance(DocxError("x"), DocxErrorInterface)
+    assert isinstance(DocxError("x"), DocxError)

@@ -3,17 +3,15 @@ from dataclasses import replace
 
 import pytest
 
-from vibey.domain.engine.effort import Effort
-from vibey.domain.engine.interfaces import DecompositionPlannerInterface, PlannedItemInterface
-from vibey.domain.engine.plan import (
-    DECOMPOSITION_PLANNER,
-    DecompositionPlanner,
-    VerificationSpec,
-    WorkItem,
-    build_parallelism,
-    fold_verification_only,
-    validate_decomposition,
+from vibey.domain.engine.models.effort import Effort
+from vibey.domain.engine.models.verification_spec import VerificationSpec
+from vibey.domain.engine.models.work_item import WorkItem
+from vibey.domain.engine.services.decomposition_planner import DecompositionPlanner
+from vibey.domain.engine.services.engine_plan import EnginePlan
+from vibey.domain.engine.services.interfaces.decomposition_planner_interface import (
+    DecompositionPlannerInterface,
 )
+from vibey.domain.engine.services.interfaces.planned_item_interface import PlannedItemInterface
 
 
 def _item(item_id: str, **overrides: object) -> WorkItem:
@@ -35,7 +33,7 @@ def test_validate_decomposition_empty_when_all_rules_pass() -> None:
         _item("skeleton", acceptance_ids=("AC-1",)),
         _item("item-2", acceptance_ids=("AC-2",), depends_on=("skeleton",)),
     ]
-    violations = validate_decomposition(
+    violations = EnginePlan.validate_decomposition(
         items, criteria_ids=("AC-1", "AC-2"), walking_skeleton_item_id="skeleton"
     )
     assert violations == ()
@@ -43,7 +41,7 @@ def test_validate_decomposition_empty_when_all_rules_pass() -> None:
 
 def test_validate_decomposition_flags_unmapped_criteria() -> None:
     items = [_item("skeleton", acceptance_ids=("AC-1",))]
-    violations = validate_decomposition(
+    violations = EnginePlan.validate_decomposition(
         items, criteria_ids=("AC-1", "AC-2"), walking_skeleton_item_id="skeleton"
     )
     assert any("AC-2" in v and "unmapped" in v for v in violations)
@@ -54,7 +52,7 @@ def test_validate_decomposition_flags_walking_skeleton_with_dependencies() -> No
         _item("dep", acceptance_ids=("AC-1",)),
         _item("skeleton", acceptance_ids=("AC-2",), depends_on=("dep",)),
     ]
-    violations = validate_decomposition(
+    violations = EnginePlan.validate_decomposition(
         items, criteria_ids=("AC-1", "AC-2"), walking_skeleton_item_id="skeleton"
     )
     assert any("no dependencies" in v for v in violations)
@@ -62,7 +60,7 @@ def test_validate_decomposition_flags_walking_skeleton_with_dependencies() -> No
 
 def test_validate_decomposition_flags_missing_walking_skeleton() -> None:
     items = [_item("item-1", acceptance_ids=("AC-1",))]
-    violations = validate_decomposition(
+    violations = EnginePlan.validate_decomposition(
         items, criteria_ids=("AC-1",), walking_skeleton_item_id="skeleton"
     )
     assert any("not found" in v for v in violations)
@@ -70,7 +68,7 @@ def test_validate_decomposition_flags_missing_walking_skeleton() -> None:
 
 def test_validate_decomposition_flags_duplicate_item_ids() -> None:
     items = [_item("skeleton", acceptance_ids=("AC-1",)), _item("skeleton", acceptance_ids=())]
-    violations = validate_decomposition(
+    violations = EnginePlan.validate_decomposition(
         items, criteria_ids=("AC-1",), walking_skeleton_item_id="skeleton"
     )
     assert any("duplicate" in v and "skeleton" in v for v in violations)
@@ -78,7 +76,7 @@ def test_validate_decomposition_flags_duplicate_item_ids() -> None:
 
 def test_validate_decomposition_flags_dependency_on_unknown_item() -> None:
     items = [_item("skeleton", acceptance_ids=("AC-1",), depends_on=("ghost",))]
-    violations = validate_decomposition(
+    violations = EnginePlan.validate_decomposition(
         items, criteria_ids=("AC-1",), walking_skeleton_item_id="skeleton"
     )
     assert any("ghost" in v and "unknown item" in v for v in violations)
@@ -86,7 +84,7 @@ def test_validate_decomposition_flags_dependency_on_unknown_item() -> None:
 
 def test_validate_decomposition_reports_every_violation_at_once() -> None:
     items = [_item("skeleton", acceptance_ids=(), depends_on=("ghost",))]
-    violations = validate_decomposition(
+    violations = EnginePlan.validate_decomposition(
         items, criteria_ids=("AC-1",), walking_skeleton_item_id="skeleton"
     )
     assert len(violations) >= 2
@@ -100,8 +98,8 @@ def _ids(items: tuple[WorkItem, ...]) -> list[str]:
 
 
 def test_the_default_planner_is_a_stateless_planner_behind_its_seam() -> None:
-    assert isinstance(DECOMPOSITION_PLANNER, DecompositionPlanner)
-    assert isinstance(DECOMPOSITION_PLANNER, DecompositionPlannerInterface)
+    assert isinstance(EnginePlan.decomposition_planner(), DecompositionPlanner)
+    assert isinstance(EnginePlan.decomposition_planner(), DecompositionPlannerInterface)
     assert isinstance(_item("skeleton"), PlannedItemInterface)
 
 
@@ -151,7 +149,7 @@ def test_every_separate_cycle_is_named_and_what_merely_waits_on_one_is_not() -> 
 
 def test_the_facade_reports_cycles_too() -> None:
     items = [_item("skeleton", acceptance_ids=("AC-1",)), _item("loop", depends_on=("loop",))]
-    violations = validate_decomposition(
+    violations = EnginePlan.validate_decomposition(
         items, criteria_ids=("AC-1",), walking_skeleton_item_id="skeleton"
     )
     assert violations == ("item 'loop' depends on itself",)
@@ -205,22 +203,22 @@ def test_ordering_a_cycle_raises_rather_than_returning_part_of_the_plan() -> Non
 
 
 def test_build_parallelism_picks_minimum_of_three_inputs() -> None:
-    assert build_parallelism(config_parallelism=4, eligible_items=10, cpu_count=8) == 4
-    assert build_parallelism(config_parallelism=4, eligible_items=1, cpu_count=8) == 2
-    assert build_parallelism(config_parallelism=4, eligible_items=10, cpu_count=3) == 3
+    assert EnginePlan.build_parallelism(config_parallelism=4, eligible_items=10, cpu_count=8) == 4
+    assert EnginePlan.build_parallelism(config_parallelism=4, eligible_items=1, cpu_count=8) == 2
+    assert EnginePlan.build_parallelism(config_parallelism=4, eligible_items=10, cpu_count=3) == 3
 
 
 def test_build_parallelism_none_config_uses_default() -> None:
-    result = build_parallelism(config_parallelism=None, eligible_items=5, cpu_count=8)
+    result = EnginePlan.build_parallelism(config_parallelism=None, eligible_items=5, cpu_count=8)
     assert result == min(4, 5 * 2, 8)
 
 
 def test_build_parallelism_zero_eligible_items_returns_zero() -> None:
-    assert build_parallelism(config_parallelism=4, eligible_items=0, cpu_count=8) == 0
+    assert EnginePlan.build_parallelism(config_parallelism=4, eligible_items=0, cpu_count=8) == 0
 
 
 def test_build_parallelism_always_at_least_zero() -> None:
-    assert build_parallelism(config_parallelism=0, eligible_items=5, cpu_count=8) == 0
+    assert EnginePlan.build_parallelism(config_parallelism=0, eligible_items=5, cpu_count=8) == 0
 
 
 @pytest.mark.parametrize(
@@ -236,7 +234,9 @@ def test_build_parallelism_always_at_least_zero() -> None:
 def test_build_parallelism_table(
     config: int | None, eligible: int, cpu: int, expected: int
 ) -> None:
-    result = build_parallelism(config_parallelism=config, eligible_items=eligible, cpu_count=cpu)
+    result = EnginePlan.build_parallelism(
+        config_parallelism=config, eligible_items=eligible, cpu_count=cpu
+    )
     assert result == expected
 
 
@@ -267,7 +267,7 @@ def test_the_plan_that_prompted_it_folds_seven_items_into_four() -> None:
         _slice("c11", ("C11",), files=True, depends_on=("c10",)),
     ]
 
-    folded = fold_verification_only(items)
+    folded = EnginePlan.fold_verification_only(items)
 
     assert [item.item_id for item in folded] == ["ws", "c7", "c8", "c11"]
     by_id = {item.item_id: item for item in folded}
@@ -283,7 +283,7 @@ def test_the_plan_that_prompted_it_folds_seven_items_into_four() -> None:
     assert {c for item in folded for c in item.acceptance_ids} == {f"C{n}" for n in range(1, 12)}
     # And a folded plan is a sound one.
     assert (
-        validate_decomposition(
+        EnginePlan.validate_decomposition(
             folded, criteria_ids=[f"C{n}" for n in range(1, 12)], walking_skeleton_item_id="ws"
         )
         == ()
@@ -292,27 +292,27 @@ def test_the_plan_that_prompted_it_folds_seven_items_into_four() -> None:
 
 def test_an_item_with_files_is_never_folded() -> None:
     items = [_slice("a", ("C1",), files=True), _slice("b", ("C2",), files=True, depends_on=("a",))]
-    assert fold_verification_only(items) == tuple(items)
+    assert EnginePlan.fold_verification_only(items) == tuple(items)
 
 
 def test_a_blank_path_is_not_a_file() -> None:
     blank = replace(
         _slice("check", ("C2",), files=False, depends_on=("a",)), files_touched_hint=("  ",)
     )
-    folded = fold_verification_only([_slice("a", ("C1",), files=True), blank])
+    folded = EnginePlan.fold_verification_only([_slice("a", ("C1",), files=True), blank])
     assert [item.item_id for item in folded] == ["a"]
 
 
 def test_an_item_with_no_files_and_nothing_to_fold_into_stays() -> None:
     skeleton = _slice("a", ("C1",), files=False)  # the first item has no dependency
     orphan = _slice("b", ("C2",), files=False, depends_on=("ghost",))  # an unknown one
-    assert fold_verification_only([skeleton, orphan]) == (skeleton, orphan)
+    assert EnginePlan.fold_verification_only([skeleton, orphan]) == (skeleton, orphan)
 
 
 def test_folding_has_no_criteria_limit() -> None:
     full = _slice("a", tuple(f"C{n}" for n in range(1, 9)), files=True)
     check = _slice("b", ("C9",), files=False, depends_on=("a",))
 
-    (folded,) = fold_verification_only([full, check])
+    (folded,) = EnginePlan.fold_verification_only([full, check])
 
     assert folded.acceptance_ids == tuple(f"C{n}" for n in range(1, 10))

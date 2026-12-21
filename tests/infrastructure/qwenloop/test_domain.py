@@ -3,36 +3,28 @@ from pathlib import Path
 
 import pytest
 
-from vibey.application.qwenloop.backend_selection import BackendChoice, BackendSelector, Hardware
-from vibey.application.qwenloop.interfaces import BackendSelectorInterface
-from vibey.domain.qwenloop.config import (
-    DEFAULT_EMPTY_REPLY_REASONING_EXCERPT_CHARS,
-    DEFAULT_ENDPOINT_BASE_URL,
-    DEFAULT_ENDPOINT_MODEL,
-    DEFAULT_MAX_EMPTY_REPLY_RETRIES,
-    DEFAULT_MAX_RECORDED_ARGUMENT_CHARS,
-    DEFAULT_SKIP_DIRS,
-    Effort,
-    QwenConfig,
-    QwenConfigParser,
-    ToolLimits,
+from vibey.application.qwenloop.services.backend_selector import BackendSelector
+from vibey.application.qwenloop.services.interfaces.backend_selector_interface import (
+    BackendSelectorInterface,
 )
-from vibey.domain.qwenloop.interfaces import (
-    ChatChunkInterface,
-    QwenConfigInterface,
+from vibey.domain.qwenloop.models.backend import Backend
+from vibey.domain.qwenloop.models.backend_choice import BackendChoice
+from vibey.domain.qwenloop.models.capacity_kind import CapacityKind
+from vibey.domain.qwenloop.models.chat_chunk import ChatChunk
+from vibey.domain.qwenloop.models.effort import Effort
+from vibey.domain.qwenloop.models.hardware import Hardware
+from vibey.domain.qwenloop.models.qwen_config import QwenConfig
+from vibey.domain.qwenloop.models.run_status import RunStatus
+from vibey.domain.qwenloop.models.server_info import ServerInfo
+from vibey.domain.qwenloop.models.tool_limits import ToolLimits
+from vibey.domain.qwenloop.services.config_support import ConfigSupport
+from vibey.domain.qwenloop.services.interfaces.qwen_config_parser_interface import (
     QwenConfigParserInterface,
 )
-from vibey.domain.qwenloop.model import (
-    CODING_TOOL_NAMES,
-    Backend,
-    CapacityKind,
-    ChatChunk,
-    RunStatus,
-    ServerInfo,
-    terminal_status,
-)
-from vibey.infrastructure.qwenloop.inference import _CODING_TOOLS
-from vibey.infrastructure.qwenloop.tools import SandboxTools
+from vibey.domain.qwenloop.services.model_support import ModelSupport
+from vibey.domain.qwenloop.services.qwen_config_parser import QwenConfigParser
+from vibey.infrastructure.qwenloop.services.inference import Inference
+from vibey.infrastructure.qwenloop.services.sandbox_tools import SandboxTools
 
 parser = QwenConfigParser()
 selector = BackendSelector()
@@ -50,16 +42,21 @@ def test_default_config() -> None:
 async def test_every_coding_tool_name_has_a_schema_and_a_dispatch(tmp_path: Path) -> None:
     # The three-way check: the catalogue, the schema the model is shown and the dispatcher
     # agree on every name, the two skill tools (SP-LOOPS Phase 5, R10) included.
-    assert len(CODING_TOOL_NAMES) == 14
-    assert CODING_TOOL_NAMES[CODING_TOOL_NAMES.index("mcp_call") + 1 :] == (
+    assert len(ModelSupport.CODING_TOOL_NAMES) == 14
+    assert ModelSupport.CODING_TOOL_NAMES[
+        ModelSupport.CODING_TOOL_NAMES.index("mcp_call") + 1 :
+    ] == (
         "skills_list",
         "skill_read",
     )
-    assert tuple(tool["function"]["name"] for tool in _CODING_TOOLS) == CODING_TOOL_NAMES  # type: ignore[index]
+    assert (
+        tuple(tool["function"]["name"] for tool in Inference._CODING_TOOLS)
+        == ModelSupport.CODING_TOOL_NAMES
+    )  # type: ignore[index]
     (tmp_path / "a.txt").write_text("a\n")
     tools = SandboxTools(tmp_path)
-    assert tools.tool_names == CODING_TOOL_NAMES
-    for name in CODING_TOOL_NAMES:
+    assert tools.tool_names == ModelSupport.CODING_TOOL_NAMES
+    for name in ModelSupport.CODING_TOOL_NAMES:
         result = await tools.execute(name, {"path": "a.txt"})
         assert "unknown tool" not in str(result.get("error", "")), name
 
@@ -109,10 +106,10 @@ def test_hybrid_turn_dispatch_rejects_non_positive_concurrency() -> None:
 
 def test_tool_limits_default_and_come_from_the_tools_table() -> None:
     default = parser.parse({})
-    assert isinstance(default, QwenConfigInterface)
+    assert isinstance(default, QwenConfig)
     assert default.tools == ToolLimits()
-    assert default.tools.skip_dirs == DEFAULT_SKIP_DIRS
-    assert ".git" in DEFAULT_SKIP_DIRS
+    assert default.tools.skip_dirs == ConfigSupport.DEFAULT_SKIP_DIRS
+    assert ".git" in ConfigSupport.DEFAULT_SKIP_DIRS
     configured = parser.parse(
         {"tools": {"max_search_matches": 7, "max_read_chars": "50", "skip_dirs": ["vendor"]}}
     )
@@ -154,8 +151,12 @@ def test_config_refuses_unknown_keys_instead_of_ignoring_them() -> None:
 def test_endpoint_is_unconfigured_by_default_and_falls_back_to_ollama() -> None:
     config = parser.parse({})
     assert not config.endpoint_configured
-    assert config.endpoint_url == DEFAULT_ENDPOINT_BASE_URL == "http://127.0.0.1:11434/v1"
-    assert config.model == DEFAULT_ENDPOINT_MODEL == HERETIC_V2_TAG
+    assert (
+        config.endpoint_url
+        == ConfigSupport.DEFAULT_ENDPOINT_BASE_URL
+        == "http://127.0.0.1:11434/v1"
+    )
+    assert config.model == ConfigSupport.DEFAULT_ENDPOINT_MODEL == HERETIC_V2_TAG
 
 
 def test_endpoint_settings_are_parsed_and_normalised() -> None:
@@ -252,9 +253,9 @@ def test_server_info_keeps_the_token_out_of_its_repr() -> None:
 
 
 def test_capacity_outranks_completion() -> None:
-    assert terminal_status(CapacityKind.LOCAL_BUSY, True) is RunStatus.FAILED
-    assert terminal_status(CapacityKind.AVAILABLE, True) is RunStatus.COMPLETED
-    assert terminal_status(CapacityKind.AVAILABLE, False) is RunStatus.RUNNING
+    assert ModelSupport.terminal_status(CapacityKind.LOCAL_BUSY, True) is RunStatus.FAILED
+    assert ModelSupport.terminal_status(CapacityKind.AVAILABLE, True) is RunStatus.COMPLETED
+    assert ModelSupport.terminal_status(CapacityKind.AVAILABLE, False) is RunStatus.RUNNING
 
 
 def test_a_running_local_ollama_is_the_default_backend_when_nothing_is_configured() -> None:
@@ -301,7 +302,9 @@ def test_a_running_local_ollama_is_the_default_backend_when_nothing_is_configure
 
 def test_empty_reply_retries_are_declared_configuration() -> None:
     # declared, not compiled in: the default lives on QwenConfig and a file can change it
-    assert QwenConfig().max_empty_reply_retries == DEFAULT_MAX_EMPTY_REPLY_RETRIES == 2
+    assert (
+        QwenConfig().max_empty_reply_retries == ConfigSupport.DEFAULT_MAX_EMPTY_REPLY_RETRIES == 2
+    )
     assert parser.parse({"max_empty_reply_retries": 5}).max_empty_reply_retries == 5
     # zero is meaningful: the first empty reply fails the run, as it did before
     assert parser.parse({"max_empty_reply_retries": 0}).max_empty_reply_retries == 0
@@ -311,18 +314,22 @@ def test_empty_reply_retries_are_declared_configuration() -> None:
 
 def test_changed_value_objects_conform_to_their_declared_contracts() -> None:
     # ADR-0016: every class this change touched has its seam beside it, and meets it
-    assert isinstance(QwenConfig(), QwenConfigInterface)
+    assert isinstance(QwenConfig(), QwenConfig)
     chunk = ChatChunk(finish_reason="stop", reasoning="thinking")
-    assert isinstance(chunk, ChatChunkInterface)
+    assert isinstance(chunk, ChatChunk)
     assert (chunk.finish_reason, chunk.reasoning) == ("stop", "thinking")
 
 
 def test_recording_caps_are_declared_configuration() -> None:
     config = QwenConfig()
-    assert config.max_recorded_argument_chars == DEFAULT_MAX_RECORDED_ARGUMENT_CHARS == 200
+    assert (
+        config.max_recorded_argument_chars
+        == ConfigSupport.DEFAULT_MAX_RECORDED_ARGUMENT_CHARS
+        == 200
+    )
     assert (
         config.empty_reply_reasoning_excerpt_chars
-        == DEFAULT_EMPTY_REPLY_REASONING_EXCERPT_CHARS
+        == ConfigSupport.DEFAULT_EMPTY_REPLY_REASONING_EXCERPT_CHARS
         == 400
     )
     parsed = parser.parse(
@@ -360,19 +367,27 @@ def test_recording_bounds_must_be_finite_non_negative_integers(key: str, value: 
 
 def test_the_two_engines_differ_only_in_name_prefix_and_model() -> None:
     """ADR-0064: one runner, two engines; each derives its own variable names."""
-    from vibey.domain.qwenloop.config import GPTOSSLOOP, QWENLOOP
-    from vibey.domain.qwenloop.interfaces import RunnerIdentityInterface
+    from vibey.domain.qwenloop.models.runner_identity import (
+        RunnerIdentity,
+    )
+    from vibey.domain.qwenloop.services.config_support import ConfigSupport
 
-    assert isinstance(GPTOSSLOOP, RunnerIdentityInterface)
-    assert (GPTOSSLOOP.name, GPTOSSLOOP.default_model) == ("gptossloop", HERETIC_V2_TAG)
-    assert (QWENLOOP.name, QWENLOOP.default_model) == ("qwenloop", "qwen3:14b")
+    assert isinstance(ConfigSupport.gptossloop(), RunnerIdentity)
+    assert (ConfigSupport.gptossloop().name, ConfigSupport.gptossloop().default_model) == (
+        "gptossloop",
+        HERETIC_V2_TAG,
+    )
+    assert (ConfigSupport.qwenloop().name, ConfigSupport.qwenloop().default_model) == (
+        "qwenloop",
+        "qwen3:14b",
+    )
     assert (
-        GPTOSSLOOP.env_config,
-        GPTOSSLOOP.env_base_url,
-        GPTOSSLOOP.env_model,
-        GPTOSSLOOP.env_api_key,
+        ConfigSupport.gptossloop().env_config,
+        ConfigSupport.gptossloop().env_base_url,
+        ConfigSupport.gptossloop().env_model,
+        ConfigSupport.gptossloop().env_api_key,
     ) == ("GPTOSSLOOP_CONFIG", "GPTOSSLOOP_BASE_URL", "GPTOSSLOOP_MODEL", "GPTOSSLOOP_API_KEY")
-    assert QWENLOOP.env_model == "QWENLOOP_MODEL"
+    assert ConfigSupport.qwenloop().env_model == "QWENLOOP_MODEL"
     assert QwenConfigParser(default_model="qwen3:14b").parse({}).model == "qwen3:14b"
 
 

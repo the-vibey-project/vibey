@@ -23,12 +23,10 @@ from pathlib import Path
 
 import pytest
 
-from vibey.cli.gh.cli import main
-from vibey.infrastructure.gh.interfaces.push_scope_interface import (
-    PushScopeInterface,
-    PushVerdictInterface,
-)
-from vibey.infrastructure.gh.push_scope import NO_CODE, NO_REPLACE_OBJECTS, PushScope, PushVerdict
+from vibey.cli.gh.services.cli import Cli
+from vibey.infrastructure.gh.models.push_verdict import PushVerdict
+from vibey.infrastructure.gh.services.interfaces.push_scope_interface import PushScopeInterface
+from vibey.infrastructure.gh.services.push_scope import PushScope
 
 ZERO = "0" * 40
 HEARTBEAT = "refs/vibey-gh/sovereign-heartbeat"
@@ -104,7 +102,7 @@ def _judge(objects: Objects, *lines: str) -> PushVerdict:
 def test_the_scope_check_and_its_verdict_honour_their_interfaces(objects):
     scope = _scope(objects)
     assert isinstance(scope, PushScopeInterface)
-    assert isinstance(scope.judge(""), PushVerdictInterface)
+    assert isinstance(scope.judge(""), PushVerdict)
 
 
 def test_a_heartbeat_push_carries_no_code(objects):
@@ -241,7 +239,7 @@ def test_every_git_argv_the_scope_builds_refuses_replacements(objects):
         return real._git(args)
 
     PushScope(refs=(HEARTBEAT,), git=git).judge(_line(objects.heartbeat, HEARTBEAT))
-    assert asked and all(argv[0] == NO_REPLACE_OBJECTS for argv in asked)
+    assert asked and all(argv[0] == PushScope.NO_REPLACE_OBJECTS for argv in asked)
     subcommands = {argv[1] for argv in asked}
     assert {"hash-object", "cat-file", "rev-list"} <= subcommands
 
@@ -257,7 +255,7 @@ def test_the_empty_tree_is_asked_of_git_not_compiled_in(objects):
         return real._git(args)
 
     PushScope(refs=(HEARTBEAT,), git=git).judge(_line(objects.heartbeat, HEARTBEAT))
-    assert (NO_REPLACE_OBJECTS, "hash-object", "-t", "tree", "/dev/null") in asked
+    assert (PushScope.NO_REPLACE_OBJECTS, "hash-object", "-t", "tree", "/dev/null") in asked
 
 
 def test_a_git_that_cannot_answer_runs_the_full_gate(objects):
@@ -316,13 +314,13 @@ def test_the_command_prints_the_token_only_when_there_is_nothing_to_judge(
     configuration's own default here, `[pr_automation.fallback] heartbeat_ref`."""
     monkeypatch.chdir(objects.root)
     monkeypatch.setattr("sys.stdin", _Stdin(_line(objects.heartbeat, HEARTBEAT) + "\n"))
-    assert main(["push-scope"]) == 0
+    assert Cli.main(["push-scope"]) == 0
     out, err = capsys.readouterr()
-    assert out.strip() == NO_CODE
+    assert out.strip() == PushScope.NO_CODE
     assert "nothing for the pre-push gate to judge" in err
 
     monkeypatch.setattr("sys.stdin", _Stdin(_line(objects.code, "refs/heads/main") + "\n"))
-    assert main(["push-scope"]) == 1
+    assert Cli.main(["push-scope"]) == 1
     out, err = capsys.readouterr()
     assert out == "" and err == ""
 
@@ -333,18 +331,18 @@ def test_the_command_exempts_the_ref_the_configuration_declares(objects, monkeyp
     )
     monkeypatch.chdir(objects.root)
     monkeypatch.setattr("sys.stdin", _Stdin(_line(objects.heartbeat, HEARTBEAT) + "\n"))
-    assert main(["push-scope"]) == 1
+    assert Cli.main(["push-scope"]) == 1
     assert capsys.readouterr().out == ""
     monkeypatch.setattr("sys.stdin", _Stdin(_line(objects.heartbeat, "refs/vibey/pulse") + "\n"))
-    assert main(["push-scope"]) == 0
-    assert capsys.readouterr().out.strip() == NO_CODE
+    assert Cli.main(["push-scope"]) == 0
+    assert capsys.readouterr().out.strip() == PushScope.NO_CODE
 
 
 def test_a_configuration_that_cannot_be_read_exempts_nothing(objects, monkeypatch, capsys):
     (objects.root / ".vibey-gh.toml").write_text("[pr_automation.fallback\n", encoding="utf-8")
     monkeypatch.chdir(objects.root)
     monkeypatch.setattr("sys.stdin", _Stdin(_line(objects.heartbeat, HEARTBEAT) + "\n"))
-    assert main(["push-scope"]) == 1
+    assert Cli.main(["push-scope"]) == 1
     out, err = capsys.readouterr()
     assert out == "" and "no heartbeat ref could be read" in err
 

@@ -14,25 +14,17 @@ from unittest.mock import MagicMock
 
 import pytest
 
-import vibey.bootstrap
-import vibey.bootstrap.bootstrap
-import vibey.bootstrap.bootstrap.package_facade
-from vibey.infrastructure.bootstrap.contrib import scaffold as scaffold_mod
-from vibey.infrastructure.bootstrap.contrib.scaffold import (
-    list_templates,
-    main,
-    main_azbootstrap,
-    scaffold,
-)
+from vibey.bootstrap.bootstrap.services.package_facade import PackageFacade
 from vibey.infrastructure.bootstrap.repositories.enhanced_config_repository import (
     EnhancedConfigRepository,
 )
+from vibey.infrastructure.bootstrap.services.scaffold import Scaffold
 
 # ═══════════════════════════════════════════════════════ refresh_setting
 
 
 def test_refreshing_no_names_does_nothing():
-    assert vibey.bootstrap.bootstrap.package_facade.refresh_setting() is None
+    assert PackageFacade.refresh_setting() is None
 
 
 def test_refreshing_without_a_bootstrap_module_is_a_debug_no_op(monkeypatch, caplog):
@@ -47,12 +39,12 @@ def test_refreshing_without_a_bootstrap_module_is_a_debug_no_op(monkeypatch, cap
 
     monkeypatch.setattr(py_builtins, "__import__", refuse)
     with caplog.at_level(logging.DEBUG, logger="vibey.bootstrap.bootstrap.package_facade"):
-        vibey.bootstrap.bootstrap.package_facade.refresh_setting("LOG_LEVEL")
+        PackageFacade.refresh_setting("LOG_LEVEL")
     assert "bootstrap module unavailable" in caplog.text
 
 
 def test_refreshed_values_land_in_the_environment(monkeypatch, caplog):
-    from vibey.infrastructure.bootstrap.services import application_bootstrap
+    from vibey.infrastructure.bootstrap.services.application_bootstrap import ApplicationBootstrap
 
     repo = MagicMock()
     repo.get_value.side_effect = lambda name: {"GOOD": "yes", "ABSENT": None, "BROKEN": None}.get(
@@ -65,13 +57,11 @@ def test_refreshed_values_land_in_the_environment(monkeypatch, caplog):
             else (_ for _ in ()).throw(RuntimeError("App Config is unreachable"))
         )
     )
-    monkeypatch.setattr(application_bootstrap, "get_last_initialized_repo", lambda: repo)
+    monkeypatch.setattr(ApplicationBootstrap, "get_last_initialized_repo", lambda: repo)
     monkeypatch.delenv("GOOD", raising=False)
 
     with caplog.at_level(logging.WARNING, logger="vibey.bootstrap.bootstrap.package_facade"):
-        vibey.bootstrap.bootstrap.package_facade.refresh_setting(
-            "GOOD", "ABSENT", "BROKEN", "", None
-        )  # type: ignore[arg-type]
+        PackageFacade.refresh_setting("GOOD", "ABSENT", "BROKEN", "", None)  # type: ignore[arg-type]
 
     assert os.environ["GOOD"] == "yes"
     assert "ABSENT" not in os.environ
@@ -80,11 +70,11 @@ def test_refreshed_values_land_in_the_environment(monkeypatch, caplog):
 
 
 def test_refreshing_before_initialisation_is_a_debug_no_op(monkeypatch, caplog):
-    from vibey.infrastructure.bootstrap.services import application_bootstrap
+    from vibey.infrastructure.bootstrap.services.application_bootstrap import ApplicationBootstrap
 
-    monkeypatch.setattr(application_bootstrap, "get_last_initialized_repo", lambda: None)
+    monkeypatch.setattr(ApplicationBootstrap, "get_last_initialized_repo", lambda: None)
     with caplog.at_level(logging.DEBUG, logger="vibey.bootstrap.bootstrap.package_facade"):
-        vibey.bootstrap.bootstrap.package_facade.refresh_setting("LOG_LEVEL")
+        PackageFacade.refresh_setting("LOG_LEVEL")
     assert "no cached repo" in caplog.text
 
 
@@ -155,35 +145,35 @@ def test_key_vault_is_unavailable_when_there_is_no_secrets_repository(repo):
 
 
 def test_no_templates_directory_means_no_templates(monkeypatch, tmp_path):
-    monkeypatch.setattr(scaffold_mod, "_templates_root", lambda: tmp_path / "absent")
-    assert list_templates() == []
+    monkeypatch.setattr(Scaffold, "_templates_root", lambda: tmp_path / "absent")
+    assert Scaffold.list_templates() == []
 
 
 def test_a_template_can_be_named_by_its_basename_alone(monkeypatch, tmp_path):
     root = tmp_path / "templates" / "helm" / "worker"
     root.mkdir(parents=True)
     (root / "Chart.yaml.template").write_text("name: {{ APP }}\n")
-    monkeypatch.setattr(scaffold_mod, "_templates_root", lambda: tmp_path / "templates")
+    monkeypatch.setattr(Scaffold, "_templates_root", lambda: tmp_path / "templates")
 
-    dest = scaffold("Chart.yaml.template", tmp_path / "out", {"APP": "billing"})
+    dest = Scaffold.scaffold("Chart.yaml.template", tmp_path / "out", {"APP": "billing"})
     assert dest.name == "Chart.yaml"
     assert dest.read_text() == "name: billing\n"
 
 
 def test_an_ambiguous_or_absent_template_is_an_error(monkeypatch, tmp_path):
     (tmp_path / "templates").mkdir()
-    monkeypatch.setattr(scaffold_mod, "_templates_root", lambda: tmp_path / "templates")
+    monkeypatch.setattr(Scaffold, "_templates_root", lambda: tmp_path / "templates")
     with pytest.raises(FileNotFoundError, match="template not found"):
-        scaffold("nope.template", tmp_path / "out", {})
+        Scaffold.scaffold("nope.template", tmp_path / "out", {})
 
 
 def test_the_cli_scaffolds_with_substitutions(monkeypatch, tmp_path, capsys):
     root = tmp_path / "templates"
     root.mkdir()
     (root / "app.yaml.template").write_text("name: {{APP}} env: {{ ENV }}\n")
-    monkeypatch.setattr(scaffold_mod, "_templates_root", lambda: root)
+    monkeypatch.setattr(Scaffold, "_templates_root", lambda: root)
 
-    code = main(
+    code = Scaffold.main(
         [
             "scaffold",
             "app.yaml.template",
@@ -203,15 +193,15 @@ def test_the_cli_scaffolds_with_substitutions(monkeypatch, tmp_path, capsys):
 
 
 def test_the_cli_with_no_command_prints_help_and_fails(capsys):
-    assert main([]) == 1
+    assert Scaffold.main([]) == 1
     assert "usage:" in capsys.readouterr().out
 
 
 def test_the_deprecated_alias_warns_once_then_delegates(capsys, monkeypatch):
-    monkeypatch.setattr(scaffold_mod, "_ALIAS_WARNED", False)
-    assert main_azbootstrap(["version"]) == 0
+    monkeypatch.setattr(Scaffold, "_ALIAS_WARNED", False)
+    assert Scaffold.main_azbootstrap(["version"]) == 0
     first = capsys.readouterr()
     assert "deprecated alias" in first.err
 
-    assert main_azbootstrap(["version"]) == 0
+    assert Scaffold.main_azbootstrap(["version"]) == 0
     assert "deprecated alias" not in capsys.readouterr().err

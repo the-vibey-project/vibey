@@ -11,8 +11,8 @@ from pathlib import Path
 
 import pytest
 
-from vibey.capabilities.runners.git_folder_guard import GitFolderGuard
-from vibey.capabilities.runners.interfaces.git_folder_guard_interface import (
+from vibey.capabilities.runners.services.git_folder_guard import GitFolderGuard
+from vibey.capabilities.runners.services.interfaces.git_folder_guard_interface import (
     GitFolderGuardInterface,
 )
 

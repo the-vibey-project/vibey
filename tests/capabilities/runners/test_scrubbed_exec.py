@@ -21,15 +21,11 @@ from typing import NoReturn
 
 import pytest
 
-from vibey.capabilities.runners import scrubbed_exec
-from vibey.capabilities.runners.interfaces.scrubbed_exec_interface import (
+import vibey.capabilities.runners.services.scrubbed_exec as scrubbed_exec
+from vibey.capabilities.runners.services.interfaces.scrubbed_exec_interface import (
     ScrubbedExecInterface,
 )
-from vibey.capabilities.runners.scrubbed_exec import (
-    LAUNCHER_ARGS,
-    LAUNCHER_MODULE,
-    ScrubbedExec,
-)
+from vibey.capabilities.runners.services.scrubbed_exec import ScrubbedExec
 
 
 class Execed(Exception):
@@ -166,7 +162,7 @@ def test_a_missing_separator_is_2_and_an_unknown_command_is_127(argv: list[str])
 
 
 def test_the_launcher_module_name_is_importable_by_python_dash_m() -> None:
-    assert scrubbed_exec.__name__ == LAUNCHER_MODULE
+    assert scrubbed_exec.__name__ == ScrubbedExec.LAUNCHER_MODULE
 
 
 def test_main_runs_the_launcher_on_the_process_argv(
@@ -174,7 +170,7 @@ def test_main_runs_the_launcher_on_the_process_argv(
 ) -> None:
     monkeypatch.setattr(sys, "argv", ["scrubbed_exec", "--allow", "HOME"])
     with pytest.raises(SystemExit) as caught:
-        scrubbed_exec.main()
+        ScrubbedExec.main()
     assert caught.value.code == 2
     assert "usage" in capsys.readouterr().err
 
@@ -185,7 +181,7 @@ def test_python_dash_m_reaches_main(
     monkeypatch.setattr(sys, "argv", ["scrubbed_exec"])
     with warnings.catch_warnings(), pytest.raises(SystemExit) as caught:
         warnings.simplefilter("ignore", RuntimeWarning)
-        runpy.run_module(LAUNCHER_MODULE, run_name="__main__")
+        runpy.run_module(ScrubbedExec.LAUNCHER_MODULE, run_name="__main__")
     assert caught.value.code == 2
     assert "usage" in capsys.readouterr().err
 
@@ -193,7 +189,7 @@ def test_python_dash_m_reaches_main(
 def test_the_launcher_args_start_python_in_isolated_mode() -> None:
     """`-I` keeps the run's folder off `sys.path` and ignores every `PYTHON*` variable, so
     nothing the worktree holds runs inside the launcher before it scrubs."""
-    assert LAUNCHER_ARGS == ("-I", "-m", LAUNCHER_MODULE)
+    assert ScrubbedExec.LAUNCHER_ARGS == ("-I", "-m", ScrubbedExec.LAUNCHER_MODULE)
 
 
 def test_a_module_planted_in_the_runs_folder_never_runs_inside_the_launcher(
@@ -208,7 +204,7 @@ def test_a_module_planted_in_the_runs_folder_never_runs_inside_the_launcher(
     tail = ["--allow", "HOME", "--", "true"]
 
     plain = subprocess.run(
-        [sys.executable, "-m", LAUNCHER_MODULE, *tail],
+        [sys.executable, "-m", ScrubbedExec.LAUNCHER_MODULE, *tail],
         cwd=tmp_path,
         env=environ,
         capture_output=True,
@@ -216,7 +212,7 @@ def test_a_module_planted_in_the_runs_folder_never_runs_inside_the_launcher(
         check=False,
     )
     isolated = subprocess.run(
-        [sys.executable, *LAUNCHER_ARGS, *tail],
+        [sys.executable, *ScrubbedExec.LAUNCHER_ARGS, *tail],
         cwd=tmp_path,
         env=environ,
         capture_output=True,

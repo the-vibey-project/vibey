@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from vibey.cli.claudeloop.asyncio import _sigterm_as_sigint, async_command
+from vibey.cli.claudeloop.services.asyncio import Asyncio
 
 
 class TestSigtermAsSigint:
@@ -13,7 +13,7 @@ class TestSigtermAsSigint:
         from unittest.mock import patch
 
         with patch("os.kill") as mock_kill:
-            _sigterm_as_sigint(15, None)
+            Asyncio._sigterm_as_sigint(15, None)
             mock_kill.assert_called_once_with(os.getpid(), signal.SIGINT)
 
 
@@ -22,7 +22,7 @@ class TestAsyncCommand:
         async def greet(name: str) -> str:
             return f"hello {name}"
 
-        sync_fn = async_command(greet)
+        sync_fn = Asyncio.async_command(greet)
         result = sync_fn("world")
         assert result == "hello world"
 
@@ -30,12 +30,12 @@ class TestAsyncCommand:
         async def my_func() -> None:
             pass
 
-        wrapped = async_command(my_func)
+        wrapped = Asyncio.async_command(my_func)
         assert wrapped.__name__ == "my_func"
 
     def test_returns_value(self) -> None:
         async def add(a: int, b: int) -> int:
             return a + b
 
-        sync_fn = async_command(add)
+        sync_fn = Asyncio.async_command(add)
         assert sync_fn(2, 3) == 5

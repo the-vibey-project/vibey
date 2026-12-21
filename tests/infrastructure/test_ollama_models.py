@@ -5,12 +5,12 @@ from typing import Any
 
 import pytest
 
-from vibey.infrastructure.engine.interfaces.ollama_models_interface import OllamaModelsInterface
-from vibey.infrastructure.engine.ollama_models import (
-    InstalledModel,
-    OllamaModels,
-    OllamaUnavailable,
+from vibey.infrastructure.engine.models.installed_model import InstalledModel
+from vibey.infrastructure.engine.models.ollama_unavailable import OllamaUnavailable
+from vibey.infrastructure.engine.services.interfaces.ollama_models_interface import (
+    OllamaModelsInterface,
 )
+from vibey.infrastructure.engine.services.ollama_models import OllamaModels
 
 
 class _Response(io.BytesIO):

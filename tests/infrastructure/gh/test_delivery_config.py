@@ -6,7 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from vibey.infrastructure.gh.config import EstimateConfig, load_config
+from vibey.infrastructure.gh.models.estimate_config import EstimateConfig
+from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 
 
 def test_forecast_config_is_loaded_as_a_generic_nested_table(tmp_path: Path) -> None:
@@ -26,7 +27,7 @@ normal = 2.0
 """,
         encoding="utf-8",
     )
-    config = load_config(tmp_path).estimate
+    config = InfrastructureGhConfig.load_config(tmp_path).estimate
     assert config.forecast_ledger == "archive/estimates.jsonl"
     assert config.forecast_report == "reports/estimate.md"
     assert config.forecast_billing_ledger == "archive/billing.jsonl"

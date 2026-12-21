@@ -11,7 +11,7 @@ Tests only: the fix for each xfail is a separate change.
 
 import pytest
 
-from vibey.domain.engine.prompt_shield import PromptShield
+from vibey.domain.engine.services.prompt_shield import PromptShield
 
 
 @pytest.fixture

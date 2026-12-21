@@ -6,16 +6,15 @@ from uuid import UUID, uuid4
 import asyncpg
 import pytest
 
-from vibey.domain.engine.ledger import (
-    EventKind,
-    Provenance,
-    UnrecognizedEventKind,
-    digest_event,
-    digest_range,
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.models.unrecognized_event_kind import UnrecognizedEventKind
+from vibey.domain.engine.services.ledger import Ledger
+from vibey.infrastructure.engine.models.ledger_event_draft import LedgerEventDraft
+from vibey.infrastructure.engine.repositories.postgres_ledger_repository import (
+    PostgresLedgerRepository,
 )
-from vibey.domain.engine.phase import Phase
-from vibey.infrastructure.engine.db.ledger_repository import PostgresLedgerRepository
-from vibey.infrastructure.engine.engines.tailer import LedgerEventDraft
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
 
@@ -34,7 +33,7 @@ def _draft(project_id: UUID, **overrides: object) -> LedgerEventDraft:
         "provenance": Provenance.AGENT,
         "produced_at": NOW,
         "payload": payload,
-        "digest": digest_event(payload),
+        "digest": Ledger.digest_event(payload),
     }
     defaults.update(overrides)
     return LedgerEventDraft(**defaults)  # type: ignore[arg-type]
@@ -107,7 +106,7 @@ async def test_artifacts_of_type_reads_only_those_artifacts_in_order(
             kind=EventKind.ARTIFACT_PRODUCED,
             provenance=Provenance.TRUSTED,
             payload=payload,
-            digest=digest_event(payload),
+            digest=Ledger.digest_event(payload),
         )
 
     await repo.append(artifact("vibey_run_input", "a" * 64))
@@ -178,14 +177,14 @@ async def test_a_rewrite_of_an_event_is_refused_even_for_the_owner(
 async def test_to_drafts_round_trips_persisted_events(
     migrated_pool: asyncpg.Pool, project_id: UUID
 ) -> None:
-    from vibey.infrastructure.engine.db.ledger_repository import to_drafts
+    from vibey.infrastructure.engine.repositories.ledger_repository import LedgerRepository
 
     repo = PostgresLedgerRepository(migrated_pool)
     await repo.append(_draft(project_id))
     await repo.append(_draft(project_id, kind=EventKind.SESSION_SEEDED))
 
     events = await repo.all_for_project(project_id)
-    drafts = to_drafts(events)
+    drafts = LedgerRepository.to_drafts(events)
 
     assert len(drafts) == 2
     assert drafts[0].project_id == project_id
@@ -221,7 +220,9 @@ async def test_append_raises_lookup_error_when_fetchrow_returns_none() -> None:
         async def __aexit__(self, *a: object) -> None:
             pass
 
-    from vibey.infrastructure.engine.db.ledger_repository import PostgresLedgerRepository
+    from vibey.infrastructure.engine.repositories.postgres_ledger_repository import (
+        PostgresLedgerRepository,
+    )
 
     repo = PostgresLedgerRepository(_NullPool())  # type: ignore[arg-type]
     with pytest.raises(LookupError, match="append_event returned seq 42"):
@@ -266,7 +267,7 @@ async def _append_as_a_newer_vibey(
             Provenance.AGENT.value,
             NOW,
             json.dumps(payload),
-            digest_event(payload),
+            Ledger.digest_event(payload),
         )
     assert isinstance(seq, int)
     return seq
@@ -289,7 +290,7 @@ async def test_a_row_of_a_kind_this_vibey_does_not_know_reads_back_intact(
     stranger = events[1]
     assert stranger.kind == UnrecognizedEventKind("FutureKindX")
     assert stranger.payload == payload
-    assert stranger.digest == digest_event(payload)
+    assert stranger.digest == Ledger.digest_event(payload)
     assert stranger.phase is Phase.BUILD
     assert stranger.engine_id is not None
     assert stranger.engine_id.value == "claudeloop"
@@ -298,7 +299,7 @@ async def test_a_row_of_a_kind_this_vibey_does_not_know_reads_back_intact(
     # A window over it reads it too, and folds to the digest of the full read.
     window = await repo.range(project_id, from_seq=1, to_seq=3)
     assert window == events
-    assert digest_range(window) == digest_range(events)
+    assert Ledger.digest_range(window) == Ledger.digest_range(events)
     assert await repo.latest_seq(project_id) == 3
 
 
@@ -306,7 +307,7 @@ async def test_to_drafts_refuses_to_re_append_a_kind_this_vibey_does_not_know(
     migrated_pool: asyncpg.Pool, project_id: UUID
 ) -> None:
     """Writers stay strict: vibey reads a newer kind but never writes one."""
-    from vibey.infrastructure.engine.db.ledger_repository import to_drafts
+    from vibey.infrastructure.engine.repositories.ledger_repository import LedgerRepository
 
     repo = PostgresLedgerRepository(migrated_pool)
     await _append_as_a_newer_vibey(migrated_pool, project_id, "FutureKindX", {})
@@ -314,4 +315,4 @@ async def test_to_drafts_refuses_to_re_append_a_kind_this_vibey_does_not_know(
     events = await repo.all_for_project(project_id)
 
     with pytest.raises(ValueError, match="'FutureKindX', which this vibey does not know"):
-        to_drafts(events)
+        LedgerRepository.to_drafts(events)

@@ -15,38 +15,28 @@ from acp.schema import SessionUpdateNotice
 from acp_fakes import FakeChannel, FakeHub
 
 from tests.domain.acp.acp_wire import assert_wire_exact
-from vibey.application.engine.acp.acp_journaling_channel import AcpJournalingChannel
-from vibey.application.engine.acp.acp_session_journal import (
-    FORKED,
-    FULL,
-    OVERFLOW,
-    REFUSED,
-    UNGRANTED,
-    UNKEEPABLE_FOLDER,
-    UNKEPT,
-    UNSENT,
-    AcpSessionJournal,
-)
-from vibey.application.engine.acp.interfaces.acp_session_journal_interface import (
+from vibey.application.engine.services.acp_journaling_channel import AcpJournalingChannel
+from vibey.application.engine.services.acp_session_journal import AcpSessionJournal
+from vibey.application.engine.services.interfaces.acp_session_journal_interface import (
     AcpSessionJournalInterface,
 )
-from vibey.application.engine.acp.interfaces.client_channel_interface import ClientChannelInterface
-from vibey.domain.engine.acp.protocol import ToolCallStatus
-from vibey.domain.engine.acp.session_log import (
-    STORED_EVENT_BYTES,
-    AcpSessionLimitReached,
-    SessionEventConflict,
-    SessionEventKind,
-    SessionRequestRefused,
-    SessionWritesThrottled,
-    UnknownAcpSession,
+from vibey.application.engine.services.interfaces.client_channel_interface import (
+    ClientChannelInterface,
 )
-from vibey.domain.engine.acp.session_replay import SESSION_REPLAY
-from vibey.domain.engine.acp.settings import AcpSettings
-from vibey.domain.engine.acp.update_mapper import AcpUpdateMapper
-from vibey.domain.engine.hub_scope import HubScope
-from vibey.infrastructure.engine.hub.app import MAX_BODY_BYTES
-from vibey.infrastructure.engine.mcp.hub_gateway import HubGatewayError
+from vibey.domain.engine.models.acp_session_limit_reached import AcpSessionLimitReached
+from vibey.domain.engine.models.hub_scope import HubScope
+from vibey.domain.engine.models.session_event_conflict import SessionEventConflict
+from vibey.domain.engine.models.session_event_kind import SessionEventKind
+from vibey.domain.engine.models.session_log_support import SessionLogSupport
+from vibey.domain.engine.models.session_request_refused import SessionRequestRefused
+from vibey.domain.engine.models.session_writes_throttled import SessionWritesThrottled
+from vibey.domain.engine.models.tool_call_status import ToolCallStatus
+from vibey.domain.engine.models.unknown_acp_session import UnknownAcpSession
+from vibey.domain.engine.services.acp_session_replay import AcpSessionReplay
+from vibey.domain.engine.services.acp_settings import AcpSettings
+from vibey.domain.engine.services.acp_update_mapper import AcpUpdateMapper
+from vibey.infrastructure.engine.controllers.engine_app import EngineApp
+from vibey.infrastructure.engine.models.hub_gateway_error import HubGatewayError
 
 S = "0f6f4c1e-8d6b-4f0e-9a51-6b1f3f1f9a01"
 T = "0f6f4c1e-8d6b-4f0e-9a51-6b1f3f1f9a02"
@@ -99,7 +89,8 @@ def test_the_journal_and_the_channel_meet_their_declared_seams() -> None:
     journal = _journal(FakeHub())
     assert isinstance(journal, AcpSessionJournalInterface)
     assert isinstance(
-        AcpJournalingChannel(FakeChannel(), journal, SESSION_REPLAY), ClientChannelInterface
+        AcpJournalingChannel(FakeChannel(), journal, AcpSessionReplay.session_replay()),
+        ClientChannelInterface,
     )
 
 
@@ -107,7 +98,7 @@ def test_an_event_the_hub_would_refuse_for_its_size_is_never_queued() -> None:
     """The cut in `AcpSessionReplay.fit` leaves room for the event's own envelope under the
     hub's body limit, whatever the payload holds."""
     envelope = json.dumps({"seq": 2**63 - 1, "kind": "tool_call_update", "payload": {}})
-    assert STORED_EVENT_BYTES + len(envelope.encode()) < MAX_BODY_BYTES
+    assert SessionLogSupport.STORED_EVENT_BYTES + len(envelope.encode()) < EngineApp.MAX_BODY_BYTES
 
 
 async def test_flush_sends_in_order_and_resumes_after_a_failure() -> None:
@@ -166,14 +157,14 @@ async def test_overflow_drops_oldest_and_notices_once() -> None:
         journal.record(S, MSG, {"text": str(n)})
     await journal.flush()
     await journal.flush()
-    assert channel.said == [f"Session history: {OVERFLOW}"]
+    assert channel.said == [f"Session history: {AcpSessionJournal.OVERFLOW}"]
 
     hub.session_error = None
     await journal.flush()
     # The create is never the one dropped; the oldest events are.
     assert hub.kept[S][0] == "/work"
     assert [payload["text"] for _, _, payload in hub.log(S)] == ["4", "5"]
-    assert channel.said == [f"Session history: {OVERFLOW}"]
+    assert channel.said == [f"Session history: {AcpSessionJournal.OVERFLOW}"]
 
 
 async def test_the_notice_is_a_notice_when_the_client_takes_notices() -> None:
@@ -191,7 +182,7 @@ async def test_the_notice_is_a_notice_when_the_client_takes_notices() -> None:
         "sessionUpdate": "notice",
         "severity": "warning",
         "title": "Session history",
-        "description": OVERFLOW,
+        "description": AcpSessionJournal.OVERFLOW,
     }
     assert_wire_exact(SessionUpdateNotice, update)
 
@@ -226,7 +217,9 @@ async def test_a_conflict_stops_that_sessions_log_and_says_so_once() -> None:
     assert journal.recording(S) is False and journal.recording(T) is True
     assert journal.record(S, MSG, {"text": "d"}) == 0
     assert hub.log(S) == [] and hub.log(T) == [(1, "user_message", {"text": "b"})]
-    assert channel.sessions == [S] and channel.said == [f"Session history: {FORKED}"]
+    assert channel.sessions == [S] and channel.said == [
+        f"Session history: {AcpSessionJournal.FORKED}"
+    ]
 
 
 async def test_a_session_the_hub_does_not_keep_stops_its_log() -> None:
@@ -237,7 +230,7 @@ async def test_a_session_the_hub_does_not_keep_stops_its_log() -> None:
     journal.open(S, "/work")
     journal.record(S, MSG, {"text": "a"})
     await journal.flush()
-    assert channel.said == [f"Session history: {UNKEPT}"]
+    assert channel.said == [f"Session history: {AcpSessionJournal.UNKEPT}"]
     assert journal.recording(S) is False
 
 
@@ -255,7 +248,9 @@ async def test_without_the_acp_sessions_grant_a_session_is_kept_in_memory_and_sa
     await journal.flush()
     await journal.flush()
     assert hub.session_calls == [] and hub.attempts == []
-    assert channel.sessions == [S] and channel.said == [f"Session history: {UNGRANTED}"]
+    assert channel.sessions == [S] and channel.said == [
+        f"Session history: {AcpSessionJournal.UNGRANTED}"
+    ]
 
 
 async def test_a_hub_that_keeps_no_more_stops_the_log_and_says_so_once() -> None:
@@ -269,7 +264,7 @@ async def test_a_hub_that_keeps_no_more_stops_the_log_and_says_so_once() -> None
     await journal.flush()
     assert hub.log(S) == [(1, "user_message", {"text": "1"})]  # what was kept stays
     assert journal.recording(S) is False
-    assert channel.said == [f"Session history: {FULL}"]
+    assert channel.said == [f"Session history: {AcpSessionJournal.FULL}"]
 
 
 async def test_a_defect_is_logged_and_the_event_kept(caplog: pytest.LogCaptureFixture) -> None:
@@ -337,7 +332,7 @@ async def test_what_waits_for_the_first_prompt_is_bounded() -> None:
     # three events past the cap, and the oldest go again. The create never does.
     assert hub.session_calls[0] == ("create", S)
     assert [seq for seq, _, _ in hub.log(S)] == [4]
-    assert channel.said == [f"Session history: {OVERFLOW}"]
+    assert channel.said == [f"Session history: {AcpSessionJournal.OVERFLOW}"]
 
 
 async def test_a_resume_never_lowers_the_next_seq() -> None:
@@ -390,7 +385,7 @@ async def test_what_a_turn_showed_is_kept_once_the_client_was_sent_it() -> None:
     journal = _journal(hub, channel=channel)
     journal.open(S, "/work")
     journal.record(S, MSG, {"text": "go"})
-    kept = AcpJournalingChannel(channel, journal, SESSION_REPLAY)
+    kept = AcpJournalingChannel(channel, journal, AcpSessionReplay.session_replay())
     mapper = AcpUpdateMapper()
     await kept.notify_update(S, mapper.agent_text("hi"))
     await kept.notify_update(S, mapper.tool_call_update("t1-1", ToolCallStatus.IN_PROGRESS))
@@ -411,7 +406,7 @@ async def test_an_update_the_client_never_got_is_not_kept() -> None:
 
     journal = _journal(FlakyHub())
     journal.open(S, "/work")
-    kept = AcpJournalingChannel(Gone(), journal, SESSION_REPLAY)
+    kept = AcpJournalingChannel(Gone(), journal, AcpSessionReplay.session_replay())
     with pytest.raises(BrokenPipeError):
         await kept.notify_update(S, AcpUpdateMapper().agent_text("hi"))
     assert journal.record(S, MSG, {"text": "next"}) == 1
@@ -422,7 +417,7 @@ async def test_permission_requests_pass_through_and_are_never_kept() -> None:
     channel.permission_answers = ["yes"]
     journal = _journal(FlakyHub())
     journal.open(S, "/work")
-    kept = AcpJournalingChannel(channel, journal, SESSION_REPLAY)
+    kept = AcpJournalingChannel(channel, journal, AcpSessionReplay.session_replay())
     kept.client_capabilities = NOTICES
     assert channel.client_capabilities == NOTICES and kept.client_capabilities == NOTICES
     answer = await kept.request_permission(S, {"toolCallId": "x"}, [{"optionId": "yes"}], timeout=1)
@@ -485,7 +480,7 @@ async def test_what_the_rate_limit_still_holds_at_the_end_is_said_never_lost_sil
         await journal.drain()
     assert waits == [1.0, 2.0, 4.0]  # 7 s waited: past the 5 s bound, so it stops
     assert "2 ACP session event(s) were not kept" in caplog.text
-    assert channel.said == [f"Session history: {UNSENT}"]
+    assert channel.said == [f"Session history: {AcpSessionJournal.UNSENT}"]
 
 
 async def test_a_client_gone_at_the_end_does_not_stop_the_log(
@@ -538,7 +533,9 @@ async def test_a_session_in_a_folder_the_hub_would_refuse_is_never_queued() -> N
     journal.record(T, MSG, {"text": "b"})
     await journal.flush()
     assert set(hub.kept) == {T} and hub.log(T) == [(1, "user_message", {"text": "b"})]
-    assert channel.sessions == [S] and channel.said == [f"Session history: {UNKEEPABLE_FOLDER}"]
+    assert channel.sessions == [S] and channel.said == [
+        f"Session history: {AcpSessionJournal.UNKEEPABLE_FOLDER}"
+    ]
 
 
 class RefusingHub(FlakyHub):
@@ -578,7 +575,7 @@ async def test_a_permanent_refusal_stops_that_session_only(
         await journal.flush()
     assert [payload["text"] for _, _, payload in hub.log(T)] == ["t1", "t2", "t3"]
     assert journal.recording(S) is False and journal.recording(T) is True
-    assert channel.said == [f"Session history: {REFUSED}"]
+    assert channel.said == [f"Session history: {AcpSessionJournal.REFUSED}"]
     assert "the hub refused session" in caplog.text
     if not on_create:
         assert hub.log(S) == [(1, "user_message", {"text": "s1"})]  # what was kept stays

@@ -16,13 +16,19 @@ import asyncpg
 import pytest
 
 from tests.infrastructure.db.query_counter import QueryCounter, QueryLog
-from vibey.application.engine.dto import EnqueueRequest
-from vibey.domain.engine.ledger import EventKind, Provenance, digest_event
-from vibey.domain.engine.phase import Phase
-from vibey.infrastructure.engine.db.acp_session_repository import PostgresAcpSessionRepository
-from vibey.infrastructure.engine.db.job_repository import PostgresJobRepository
-from vibey.infrastructure.engine.db.ledger_repository import PostgresLedgerRepository
-from vibey.infrastructure.engine.engines.tailer import LedgerEventDraft
+from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.services.ledger import Ledger
+from vibey.infrastructure.engine.models.ledger_event_draft import LedgerEventDraft
+from vibey.infrastructure.engine.repositories.postgres_acp_session_repository import (
+    PostgresAcpSessionRepository,
+)
+from vibey.infrastructure.engine.repositories.postgres_job_repository import PostgresJobRepository
+from vibey.infrastructure.engine.repositories.postgres_ledger_repository import (
+    PostgresLedgerRepository,
+)
 
 BUDGETS = tomllib.loads((Path(__file__).parent / "query_budgets.toml").read_text())
 LEASE = timedelta(seconds=30)
@@ -59,7 +65,7 @@ def _draft(project_id: UUID) -> LedgerEventDraft:
         provenance=Provenance.AGENT,
         produced_at=datetime(2026, 1, 1, tzinfo=UTC),
         payload=payload,
-        digest=digest_event(payload),
+        digest=Ledger.digest_event(payload),
     )
 
 

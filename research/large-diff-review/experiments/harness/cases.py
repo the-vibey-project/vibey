@@ -48,7 +48,7 @@ class CaseBook:
             r["number"]: r for r in json.loads((CORPUS / "hosts.json").read_text())["rows"]
         }
         self.selection = json.loads((CORPUS / "selection.json").read_text())
-        from vibey.infrastructure.gh.review_canary import CorpusLoader
+        from vibey.infrastructure.gh.services.corpus_loader import CorpusLoader
 
         self.loader = CorpusLoader(ROOT)
         self.canary = self.loader.load(CANARY_CORPUS)

@@ -7,15 +7,22 @@ from uuid import UUID
 import asyncpg
 import pytest
 
-from vibey.domain.engine.errors import CheckoutHeld
-from vibey.domain.engine.ledger import EventKind, LedgerEvent, Provenance
-from vibey.domain.engine.phase import Phase, UnrecognizedPhase
-from vibey.infrastructure.engine.db.ledger_repository import PostgresLedgerRepository
-from vibey.infrastructure.engine.db.project_repository import (
-    LIVE_CHECKOUT_INDEX,
+from vibey.domain.engine.models.checkout_held import CheckoutHeld
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.ledger_event import LedgerEvent
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.models.unrecognized_phase import UnrecognizedPhase
+from vibey.infrastructure.engine.repositories.postgres_ledger_repository import (
+    PostgresLedgerRepository,
+)
+from vibey.infrastructure.engine.repositories.postgres_project_repository import (
     PostgresProjectRepository,
 )
-from vibey.infrastructure.engine.interfaces import PostgresProjectRepositoryInterface
+from vibey.infrastructure.engine.repositories.project_repository import ProjectRepository
+from vibey.infrastructure.engine.services.interfaces.postgres_project_repository_interface import (
+    PostgresProjectRepositoryInterface,
+)
 
 CREATED = datetime(2026, 9, 24, 9, 0, tzinfo=UTC)
 
@@ -155,7 +162,7 @@ async def test_failed_phase_notification_is_logged_without_rolling_back(
     created = await repo.create("logged", tmp_path, max_cycles=1, config=config)
 
     with caplog.at_level(
-        logging.WARNING, logger="vibey.infrastructure.engine.db.project_repository"
+        logging.WARNING, logger="vibey.infrastructure.engine.repositories.project_repository"
     ):
         settled = await repo.transition(created.project_id, expected=Phase.INTAKE, to=Phase.DESIGN)
 
@@ -180,7 +187,7 @@ async def test_notification_exception_is_logged_without_rolling_back(
     created = await repo.create("raised", tmp_path, max_cycles=1, config={})
 
     with caplog.at_level(
-        logging.WARNING, logger="vibey.infrastructure.engine.db.project_repository"
+        logging.WARNING, logger="vibey.infrastructure.engine.repositories.project_repository"
     ):
         settled = await repo.transition(created.project_id, expected=Phase.INTAKE, to=Phase.DESIGN)
 
@@ -456,6 +463,6 @@ async def test_the_live_checkout_index_is_the_one_the_schema_declares(
             "WHERE tablename = 'project' AND indexdef LIKE '%(repo_path)%'"
         )
 
-    assert [row["indexname"] for row in rows] == [LIVE_CHECKOUT_INDEX]
+    assert [row["indexname"] for row in rows] == [ProjectRepository.LIVE_CHECKOUT_INDEX]
     assert "UNIQUE" in rows[0]["indexdef"]
     assert rows[0]["indexdef"].endswith("WHERE (phase <> 'abandoned'::phase)")

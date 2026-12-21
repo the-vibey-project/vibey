@@ -14,9 +14,8 @@ from unittest.mock import MagicMock, patch
 import mongomock
 import pytest
 
-from vibey.infrastructure.bootstrap.counters import _reset_counters, counter_snapshot
-from vibey.infrastructure.bootstrap.transports import nosql
-from vibey.infrastructure.bootstrap.transports.nosql import NoSqlHandler, make_nosql_handler
+from vibey.infrastructure.bootstrap.controllers.no_sql_handler import NoSqlHandler
+from vibey.infrastructure.bootstrap.services.counters import Counters
 
 
 def record(msg: str = "hi", **extra) -> logging.LogRecord:
@@ -30,7 +29,7 @@ def record(msg: str = "hi", **extra) -> logging.LogRecord:
 def handler():
     """A handler wired to a mock collection, with the flush thread effectively parked."""
     collection, client = MagicMock(), MagicMock()
-    with patch.object(nosql, "_connect", return_value=(client, collection)):
+    with patch.object(NoSqlHandler, "_connect", return_value=(client, collection)):
         h = NoSqlHandler(uri="mongodb://x", database="logs", flush_interval=3600.0, batch_size=1000)
     try:
         yield h, collection, client
@@ -40,12 +39,12 @@ def handler():
 
 def test_a_full_buffer_drops_the_oldest_record_and_counts_it(handler):
     h, _, _ = handler
-    _reset_counters()
+    Counters._reset_counters()
     h._buffer.clear()
     h._buffer = type(h._buffer)(maxlen=2)
     for i in range(4):
         h.emit(record(f"m{i}"))
-    assert counter_snapshot()["nosql.transport.dropped"] == 2
+    assert Counters.counter_snapshot()["nosql.transport.dropped"] == 2
     assert len(h._buffer) == 2
 
 
@@ -61,7 +60,7 @@ def test_an_unserialisable_record_is_handled_not_raised(handler, monkeypatch):
 def test_close_survives_a_client_that_refuses_to_close():
     collection, client = MagicMock(), MagicMock()
     client.close.side_effect = RuntimeError("connection already gone")
-    with patch.object(nosql, "_connect", return_value=(client, collection)):
+    with patch.object(NoSqlHandler, "_connect", return_value=(client, collection)):
         h = NoSqlHandler(uri="mongodb://x", database="logs", flush_interval=3600.0)
     h.close()  # must not raise
     client.close.assert_called_once()
@@ -91,7 +90,7 @@ def test_a_failed_insert_is_reported_not_raised(handler):
 
 def test_the_ttl_index_is_created_once():
     collection, client = MagicMock(), MagicMock()
-    with patch.object(nosql, "_connect", return_value=(client, collection)):
+    with patch.object(NoSqlHandler, "_connect", return_value=(client, collection)):
         h = NoSqlHandler(uri="mongodb://x", database="logs", ttl_seconds=60, flush_interval=3600.0)
     try:
         h._ship([json.dumps({"m": 1})])
@@ -105,7 +104,7 @@ def test_the_ttl_index_is_created_once():
 def test_an_index_the_server_rejects_is_not_retried_every_flush():
     collection, client = MagicMock(), MagicMock()
     collection.create_index.side_effect = RuntimeError("no index for you")
-    with patch.object(nosql, "_connect", return_value=(client, collection)):
+    with patch.object(NoSqlHandler, "_connect", return_value=(client, collection)):
         h = NoSqlHandler(uri="mongodb://x", database="logs", ttl_seconds=60, flush_interval=3600.0)
     try:
         h._ship([json.dumps({"m": 1})])
@@ -133,7 +132,7 @@ def test_connect_builds_a_client_a_database_and_a_collection(monkeypatch):
     import pymongo
 
     monkeypatch.setattr(pymongo, "MongoClient", mongomock.MongoClient)
-    client, collection = nosql._connect("mongodb://server", "logs", "app_logs", 1_000)
+    client, collection = NoSqlHandler._connect("mongodb://server", "logs", "app_logs", 1_000)
     collection.insert_one({"m": 1})
     assert collection.name == "app_logs"
     assert collection.database.name == "logs"
@@ -142,11 +141,11 @@ def test_connect_builds_a_client_a_database_and_a_collection(monkeypatch):
 
 class TestTheFactory:
     def test_without_a_uri_there_is_no_handler(self):
-        assert make_nosql_handler() is None
+        assert NoSqlHandler.make_nosql_handler() is None
 
     def test_a_uri_without_a_database_is_refused(self, monkeypatch):
         monkeypatch.setenv("NOSQL_LOG_URI", "mongodb://x")
-        assert make_nosql_handler() is None
+        assert NoSqlHandler.make_nosql_handler() is None
 
     def test_a_configured_transport_is_built(self, monkeypatch):
         monkeypatch.setenv("NOSQL_LOG_URI", "mongodb://x")
@@ -157,8 +156,8 @@ class TestTheFactory:
         monkeypatch.setenv("NOSQL_LOG_FLUSH_INTERVAL", "3600")
         monkeypatch.setenv("NOSQL_LOG_MAX_BUFFER", "11")
         monkeypatch.setenv("NOSQL_LOG_CONNECT_TIMEOUT_MS", "250")
-        with patch.object(nosql, "_connect", return_value=(MagicMock(), MagicMock())):
-            h = make_nosql_handler()
+        with patch.object(NoSqlHandler, "_connect", return_value=(MagicMock(), MagicMock())):
+            h = NoSqlHandler.make_nosql_handler()
         assert isinstance(h, NoSqlHandler)
         try:
             assert (h.collection_name, h.ttl_seconds, h.batch_size) == ("audit", 90, 7)
@@ -173,9 +172,9 @@ class TestTheFactory:
         monkeypatch.setenv("NOSQL_LOG_FLUSH_INTERVAL", "3600")
         with (
             caplog.at_level(logging.WARNING),
-            patch.object(nosql, "_connect", return_value=(MagicMock(), MagicMock())),
+            patch.object(NoSqlHandler, "_connect", return_value=(MagicMock(), MagicMock())),
         ):
-            h = make_nosql_handler()
+            h = NoSqlHandler.make_nosql_handler()
         try:
             assert h.ttl_seconds is None
             assert "not a valid integer" in caplog.text
@@ -185,8 +184,8 @@ class TestTheFactory:
     def test_without_pymongo_the_transport_disables_itself(self, monkeypatch):
         monkeypatch.setenv("NOSQL_LOG_URI", "mongodb://x")
         monkeypatch.setenv("NOSQL_LOG_DATABASE", "logs")
-        with patch.object(nosql, "_connect", side_effect=ImportError("no pymongo")):
-            assert make_nosql_handler() is None
+        with patch.object(NoSqlHandler, "_connect", side_effect=ImportError("no pymongo")):
+            assert NoSqlHandler.make_nosql_handler() is None
 
 
 @pytest.mark.parametrize("raw, expected", [(None, 200), ("", 200), ("12", 12), ("lots", 200)])
@@ -195,7 +194,7 @@ def test_int_env_falls_back_on_anything_it_cannot_parse(monkeypatch, raw, expect
         monkeypatch.delenv("X_INT", raising=False)
     else:
         monkeypatch.setenv("X_INT", raw)
-    assert nosql._int_env("X_INT", 200) == expected
+    assert NoSqlHandler._int_env("X_INT", 200) == expected
 
 
 @pytest.mark.parametrize("raw, expected", [(None, 5.0), ("", 5.0), ("1.5", 1.5), ("soon", 5.0)])
@@ -204,12 +203,12 @@ def test_float_env_falls_back_on_anything_it_cannot_parse(monkeypatch, raw, expe
         monkeypatch.delenv("X_FLOAT", raising=False)
     else:
         monkeypatch.setenv("X_FLOAT", raw)
-    assert nosql._float_env("X_FLOAT", 5.0) == expected
+    assert NoSqlHandler._float_env("X_FLOAT", 5.0) == expected
 
 
 def test_a_full_batch_wakes_the_flush_thread_immediately():
     collection, client = MagicMock(), MagicMock()
-    with patch.object(nosql, "_connect", return_value=(client, collection)):
+    with patch.object(NoSqlHandler, "_connect", return_value=(client, collection)):
         h = NoSqlHandler(uri="mongodb://x", database="logs", batch_size=2, flush_interval=3600.0)
     try:
         h._flush_now.clear()

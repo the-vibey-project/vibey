@@ -7,33 +7,25 @@ import pytest
 from anthropic._compat import cached_property
 from anthropic._resource import SyncAPIResource
 
-from vibey.infrastructure.claudeloop.api.introspect import (
-    LOCAL_HELPER_PATHS,
-    DiscoveredMethod,
-    _resolve_subresource_class,
-    _walk_resource,
-    discover_surface,
-    method_by_path,
-    resolve_callable,
-)
+from vibey.infrastructure.claudeloop.controllers.discovered_method import DiscoveredMethod
 
 
 def test_discover_surface_includes_core_roots() -> None:
-    paths = {m.path for m in discover_surface()}
+    paths = {m.path for m in DiscoveredMethod.discover_surface()}
     assert "messages.create" in paths
     assert "models.list" in paths
     assert "beta.sessions.list" in paths
 
 
 def test_local_helper_paths_are_marked() -> None:
-    by_path = {m.path: m for m in discover_surface()}
-    for helper in LOCAL_HELPER_PATHS:
+    by_path = {m.path: m for m in DiscoveredMethod.discover_surface()}
+    for helper in DiscoveredMethod.LOCAL_HELPER_PATHS:
         assert by_path[helper].is_local_helper
 
 
 def test_resolve_callable_finds_messages_create() -> None:
-    method = next(m for m in discover_surface() if m.path == "messages.create")
-    fn = resolve_callable(method)
+    method = next(m for m in DiscoveredMethod.discover_surface() if m.path == "messages.create")
+    fn = DiscoveredMethod.resolve_callable(method)
     assert fn.__name__ == "create"
 
 
@@ -42,7 +34,7 @@ class TestResolveSubresourceClass:
         class PlainAttr(SyncAPIResource):
             regular_attr = "not a cached property"
 
-        assert _resolve_subresource_class(PlainAttr, "regular_attr") is None
+        assert DiscoveredMethod._resolve_subresource_class(PlainAttr, "regular_attr") is None
 
     def test_returns_none_when_no_return_hint(self) -> None:
         class NoReturnHint(SyncAPIResource):
@@ -50,7 +42,7 @@ class TestResolveSubresourceClass:
             def sub(self):  # noqa: ANN202 - deliberately unannotated
                 return None
 
-        assert _resolve_subresource_class(NoReturnHint, "sub") is None
+        assert DiscoveredMethod._resolve_subresource_class(NoReturnHint, "sub") is None
 
     def test_returns_none_when_hint_is_not_a_class(self) -> None:
         class NotAClassHint(SyncAPIResource):
@@ -58,7 +50,7 @@ class TestResolveSubresourceClass:
             def sub(self) -> list[str]:
                 return []
 
-        assert _resolve_subresource_class(NotAClassHint, "sub") is None
+        assert DiscoveredMethod._resolve_subresource_class(NotAClassHint, "sub") is None
 
     def test_returns_none_when_hint_is_not_a_resource_subclass(self) -> None:
         class NotSubclassHint(SyncAPIResource):
@@ -66,7 +58,7 @@ class TestResolveSubresourceClass:
             def sub(self) -> int:
                 return 0
 
-        assert _resolve_subresource_class(NotSubclassHint, "sub") is None
+        assert DiscoveredMethod._resolve_subresource_class(NotSubclassHint, "sub") is None
 
 
 class TestWalkResource:
@@ -95,14 +87,14 @@ class TestWalkResource:
             def real_method(self, x: int = 0) -> None:
                 pass
 
-        discovered = _walk_resource(WalkTestResource, ("walktest",))
+        discovered = DiscoveredMethod._walk_resource(WalkTestResource, ("walktest",))
         paths = {m.path for m in discovered}
 
         assert paths == {"walktest.real_method"}
 
 
 def test_discover_surface_filters_by_roots() -> None:
-    methods = discover_surface(roots=("messages",))
+    methods = DiscoveredMethod.discover_surface(roots=("messages",))
 
     assert methods
     assert all(m.path.startswith("messages.") for m in methods)
@@ -111,8 +103,8 @@ def test_discover_surface_filters_by_roots() -> None:
 
 
 def test_method_by_path_indexes_by_path() -> None:
-    methods = discover_surface(roots=("models",))
-    mapping = method_by_path(methods)
+    methods = DiscoveredMethod.discover_surface(roots=("models",))
+    mapping = DiscoveredMethod.method_by_path(methods)
 
     assert mapping["models.list"].path == "models.list"
 
@@ -129,7 +121,7 @@ class TestResolveCallableErrors:
         )
 
         with pytest.raises(RuntimeError, match="empty resource path"):
-            resolve_callable(method)
+            DiscoveredMethod.resolve_callable(method)
 
     def test_unknown_root_resource_raises(self) -> None:
         method = DiscoveredMethod(
@@ -142,7 +134,7 @@ class TestResolveCallableErrors:
         )
 
         with pytest.raises(RuntimeError, match="unknown root resource"):
-            resolve_callable(method)
+            DiscoveredMethod.resolve_callable(method)
 
     def test_unresolvable_subresource_raises(self) -> None:
         method = DiscoveredMethod(
@@ -155,7 +147,7 @@ class TestResolveCallableErrors:
         )
 
         with pytest.raises(RuntimeError, match="cannot resolve subresource"):
-            resolve_callable(method)
+            DiscoveredMethod.resolve_callable(method)
 
     def test_non_callable_method_raises(self) -> None:
         method = DiscoveredMethod(
@@ -168,4 +160,4 @@ class TestResolveCallableErrors:
         )
 
         with pytest.raises(RuntimeError, match="not found on"):
-            resolve_callable(method)
+            DiscoveredMethod.resolve_callable(method)

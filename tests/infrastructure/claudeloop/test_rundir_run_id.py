@@ -7,7 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from vibey.infrastructure.claudeloop.rundir import RunDirectory, validate_run_id
+from vibey.infrastructure.claudeloop.services.run_directory import RunDirectory
+from vibey.infrastructure.claudeloop.services.rundir import Rundir
 
 
 def test_validate_run_id_rejects_path_traversal() -> None:
@@ -24,13 +25,13 @@ def test_validate_run_id_rejects_path_traversal() -> None:
         "a" * 200,
     ):
         with pytest.raises(ValueError):
-            validate_run_id(bad)
+            Rundir.validate_run_id(bad)
 
 
 def test_validate_run_id_accepts_orchestrator_style_ids() -> None:
     for good in ("vibey-item-7", "20260815T101112Z-abc123", "a", "A.b_c-1"):
-        assert validate_run_id(good) == good
-    assert validate_run_id("  padded  ") == "padded"
+        assert Rundir.validate_run_id(good) == good
+    assert Rundir.validate_run_id("  padded  ") == "padded"
 
 
 def test_create_uses_a_supplied_run_id(tmp_path: Path) -> None:

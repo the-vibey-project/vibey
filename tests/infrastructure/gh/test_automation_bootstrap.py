@@ -16,23 +16,19 @@ from pathlib import Path
 import pytest
 import yaml
 
-from vibey.infrastructure.gh.automation_bootstrap import (
-    EXCLUDED_CHECKS,
-    EXCLUDED_CHECKS_PLACEHOLDER,
-    REQUIRED_CHECKS_PLACEHOLDER,
-    SCOPE_PLACEHOLDER,
-    AutomationBootstrapGate,
-)
-from vibey.infrastructure.gh.config import GhConfig, RulesetConfig, RulesetsConfig
-from vibey.infrastructure.gh.interfaces.automation_bootstrap_gate_interface import (
+from vibey.infrastructure.gh.models.gh_config import GhConfig
+from vibey.infrastructure.gh.models.rulesets_config import RulesetsConfig
+from vibey.infrastructure.gh.services.automation_bootstrap_gate import AutomationBootstrapGate
+from vibey.infrastructure.gh.services.interfaces.automation_bootstrap_gate_interface import (
     AutomationBootstrapGateInterface,
 )
+from vibey.infrastructure.gh.services.ruleset_config import RulesetConfig
 
 GATE: AutomationBootstrapGateInterface = AutomationBootstrapGate()
 TEMPLATE = (
-    f"REQUIRED: {REQUIRED_CHECKS_PLACEHOLDER}\n"
-    f"EXCLUDED: {EXCLUDED_CHECKS_PLACEHOLDER}\n"
-    f"SCOPE: {SCOPE_PLACEHOLDER}\n"
+    f"REQUIRED: {AutomationBootstrapGate.REQUIRED_CHECKS_PLACEHOLDER}\n"
+    f"EXCLUDED: {AutomationBootstrapGate.EXCLUDED_CHECKS_PLACEHOLDER}\n"
+    f"SCOPE: {AutomationBootstrapGate.SCOPE_PLACEHOLDER}\n"
 )
 
 
@@ -77,8 +73,8 @@ def test_routed_around_and_ignored_checks_are_never_required_and_order_is_kept()
 
 
 def test_the_excluded_checks_are_the_gates_this_path_routes_around():
-    assert GATE.excluded_checks() == EXCLUDED_CHECKS
-    assert set(EXCLUDED_CHECKS) == {
+    assert GATE.excluded_checks() == AutomationBootstrapGate.EXCLUDED_CHECKS
+    assert set(AutomationBootstrapGate.EXCLUDED_CHECKS) == {
         "gate",
         "PR automation / gate",
         "PR evaluate / gate",
@@ -154,7 +150,7 @@ def test_rendered_values_survive_yaml_then_json_parsing():
     awkward = ('Test "py", (3.12)', "it's \\ fine", "naïve ✓")
     parsed = yaml.safe_load(GATE.render(TEMPLATE, _config(required=awkward)))
     assert json.loads(parsed["REQUIRED"]) == list(awkward)
-    assert json.loads(parsed["EXCLUDED"]) == list(EXCLUDED_CHECKS)
+    assert json.loads(parsed["EXCLUDED"]) == list(AutomationBootstrapGate.EXCLUDED_CHECKS)
     assert parsed["SCOPE"] == GATE.scope_pattern(_config())
 
 
@@ -197,7 +193,7 @@ def _verdict(runs: list[tuple[str, str, str]], required: list[str]) -> bool:
             json.dumps(required),
             "--argjson",
             "excluded",
-            json.dumps(list(EXCLUDED_CHECKS)),
+            json.dumps(list(AutomationBootstrapGate.EXCLUDED_CHECKS)),
             "--argjson",
             "strict",
             json.dumps(["gates"]),

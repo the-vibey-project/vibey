@@ -14,18 +14,16 @@ from pathlib import Path
 
 import yaml
 
-from vibey.infrastructure.gh.config import (
-    BranchHealthConfig,
-    GhConfig,
-    RulesetsConfig,
-    SkipMarkersConfig,
-    WorkflowNamesConfig,
-)
-from vibey.infrastructure.gh.install import WORKFLOWS, render_workflow
+from vibey.infrastructure.gh.models.branch_health_config import BranchHealthConfig
+from vibey.infrastructure.gh.models.gh_config import GhConfig
+from vibey.infrastructure.gh.models.rulesets_config import RulesetsConfig
+from vibey.infrastructure.gh.models.skip_markers_config import SkipMarkersConfig
+from vibey.infrastructure.gh.models.workflow_names_config import WorkflowNamesConfig
+from vibey.infrastructure.gh.services.action import Action
 
 
 def rendered(name: str, cfg: GhConfig) -> tuple[str, dict]:
-    text = render_workflow(WORKFLOWS / name, cfg)
+    text = Action.render_workflow(Action.WORKFLOWS / name, cfg)
     spec = yaml.safe_load(text)
     spec["on"] = spec.get("on", spec.get(True))
     return text, spec
@@ -192,12 +190,14 @@ def _bootstrap_run(tmp_path: Path, *, message: str, title: str = "", body: str =
 
 
 def test_the_bootstrap_scan_knows_every_marker_the_command_knows(tmp_path):
-    from vibey.infrastructure.gh.config import SKIP_MARKERS
+    from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 
     _, spec = rendered("skip-markers.yml", GhConfig(root=tmp_path))
     script = spec["jobs"]["check"]["steps"][-1]["run"]
     alternation = script.split("bracketed='\\[(", 1)[1].split(")\\]'", 1)[0]
-    assert {f"[{spelling}]" for spelling in alternation.split("|")} == set(SKIP_MARKERS)
+    assert {f"[{spelling}]" for spelling in alternation.split("|")} == set(
+        InfrastructureGhConfig.SKIP_MARKERS
+    )
 
 
 def test_older_tooling_still_refuses_a_marker_in_a_commit(tmp_path):

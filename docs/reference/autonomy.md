@@ -276,7 +276,7 @@ a week's run cannot reach keeps its last value, marked stale with its date, and 
 weeks shows as unknown.
 
 The record is append-only: each line carries its sequence number, the digest of the line
-before it and its own, through the family's ledger (`vibey.infrastructure.gh.review_canary.CanaryLedger`).
+before it and its own, through the family's ledger (`vibey.infrastructure.gh.repositories.canary_ledger.CanaryLedger`).
 `python scripts/autonomy_scorecard.py check` runs in CI. It fails when a line has been
 edited, when the latest verdicts do not follow from its figures, when the stages in the TOML
 differ from the ones the latest line was judged by (`reevaluate` re-judges the same figures

@@ -10,20 +10,12 @@ from unittest.mock import patch
 
 import pytest
 
-from vibey.infrastructure.claudeloop.stream_ui import (
-    BufferingStreamUi,
-    NullStreamUi,
-    StreamUiState,
-    dump_transcript,
-    follow_events_plain,
-    iter_event_records,
-    run_textual_app,
-)
-from vibey.infrastructure.claudeloop.stream_ui.app import (
-    ChatUpdate,
-    _payload_text,
-    chat_update_for_record,
-)
+from vibey.infrastructure.claudeloop.models.chat_update import ChatUpdate
+from vibey.infrastructure.claudeloop.models.stream_ui_state import StreamUiState
+from vibey.infrastructure.claudeloop.services.buffering_stream_ui import BufferingStreamUi
+from vibey.infrastructure.claudeloop.services.claudeloop_app import ClaudeloopApp
+from vibey.infrastructure.claudeloop.services.null_stream_ui import NullStreamUi
+from vibey.infrastructure.claudeloop.services.stream_ui_support import StreamUiSupport
 
 
 def test_buffering_stream_ui_queues_full_prompts_without_wiping_history() -> None:
@@ -43,7 +35,7 @@ def test_buffering_stream_ui_queues_full_prompts_without_wiping_history() -> Non
 
 
 def test_chat_update_appends_prompt_without_clearing() -> None:
-    update = chat_update_for_record(
+    update = ClaudeloopApp.chat_update_for_record(
         {
             "event_type": "chatter.prompt",
             "payload": {"text": "full prompt body", "preview": "full"},
@@ -55,13 +47,13 @@ def test_chat_update_appends_prompt_without_clearing() -> None:
 
 
 def test_chat_update_skips_assistant_when_deltas_already_streamed() -> None:
-    first = chat_update_for_record(
+    first = ClaudeloopApp.chat_update_for_record(
         {"event_type": "chatter.delta", "payload": {"text": "partial"}},
         saw_delta=False,
     )
     assert first.saw_delta is True
     assert first.assistant_lines == ["partial"]
-    second = chat_update_for_record(
+    second = ClaudeloopApp.chat_update_for_record(
         {"event_type": "chatter.assistant", "payload": {"text": "partial full"}},
         saw_delta=True,
     )
@@ -69,7 +61,7 @@ def test_chat_update_skips_assistant_when_deltas_already_streamed() -> None:
 
 
 def test_chat_update_prefers_full_text_over_preview() -> None:
-    update = chat_update_for_record(
+    update = ClaudeloopApp.chat_update_for_record(
         {
             "event_type": "chatter.prompt",
             "payload": {"text": "COMPLETE_PROMPT_BODY", "preview": "COMP"},
@@ -82,19 +74,19 @@ def test_chat_update_prefers_full_text_over_preview() -> None:
 
 class TestPayloadText:
     def test_prefers_text(self) -> None:
-        assert _payload_text({"text": "hello", "preview": "hi"}) == "hello"
+        assert ClaudeloopApp._payload_text({"text": "hello", "preview": "hi"}) == "hello"
 
     def test_falls_back_to_preview(self) -> None:
-        assert _payload_text({"preview": "hi"}) == "hi"
+        assert ClaudeloopApp._payload_text({"preview": "hi"}) == "hi"
 
     def test_empty_text_falls_back(self) -> None:
-        assert _payload_text({"text": "", "preview": "hi"}) == "hi"
+        assert ClaudeloopApp._payload_text({"text": "", "preview": "hi"}) == "hi"
 
     def test_none_text_falls_back(self) -> None:
-        assert _payload_text({"text": None, "preview": "hi"}) == "hi"
+        assert ClaudeloopApp._payload_text({"text": None, "preview": "hi"}) == "hi"
 
     def test_no_text_no_preview(self) -> None:
-        assert _payload_text({}) == ""
+        assert ClaudeloopApp._payload_text({}) == ""
 
 
 class TestChatUpdateDefaults:
@@ -109,14 +101,14 @@ class TestChatUpdateDefaults:
 
 class TestChatUpdateForTool:
     def test_tool_event(self) -> None:
-        update = chat_update_for_record(
+        update = ClaudeloopApp.chat_update_for_record(
             {"event_type": "chatter.tool", "payload": {"name": "Bash", "text": "echo hi"}},
         )
         assert len(update.tool_lines) == 1
         assert "Bash" in update.tool_lines[0]
 
     def test_tool_with_preview_fallback(self) -> None:
-        update = chat_update_for_record(
+        update = ClaudeloopApp.chat_update_for_record(
             {"event_type": "chatter.tool", "payload": {"name": "Read", "preview": "/a.py"}},
         )
         assert "Read" in update.tool_lines[0]
@@ -125,14 +117,14 @@ class TestChatUpdateForTool:
 
 class TestChatUpdateAssistantNoNewline:
     def test_assistant_adds_newline_if_missing(self) -> None:
-        update = chat_update_for_record(
+        update = ClaudeloopApp.chat_update_for_record(
             {"event_type": "chatter.assistant", "payload": {"text": "hello"}},
             saw_delta=False,
         )
         assert update.assistant_lines[-1] == "\n"
 
     def test_assistant_no_extra_newline(self) -> None:
-        update = chat_update_for_record(
+        update = ClaudeloopApp.chat_update_for_record(
             {"event_type": "chatter.assistant", "payload": {"text": "hello\n"}},
             saw_delta=False,
         )
@@ -141,14 +133,14 @@ class TestChatUpdateAssistantNoNewline:
 
 class TestChatUpdateClearOnPrompt:
     def test_clear_on_prompt(self) -> None:
-        update = chat_update_for_record(
+        update = ClaudeloopApp.chat_update_for_record(
             {"event_type": "chatter.prompt", "payload": {"text": "go"}},
             clear_on_prompt=True,
         )
         assert update.clear is True
 
     def test_no_clear_default(self) -> None:
-        update = chat_update_for_record(
+        update = ClaudeloopApp.chat_update_for_record(
             {"event_type": "chatter.prompt", "payload": {"text": "go"}},
         )
         assert update.clear is False
@@ -156,7 +148,7 @@ class TestChatUpdateClearOnPrompt:
 
 class TestChatUpdateUnknownEvent:
     def test_unknown_event_returns_empty_update(self) -> None:
-        update = chat_update_for_record(
+        update = ClaudeloopApp.chat_update_for_record(
             {"event_type": "some.unknown.event", "payload": {}},
         )
         assert update.assistant_lines == []
@@ -165,7 +157,7 @@ class TestChatUpdateUnknownEvent:
 
 class TestChatUpdateBadPayload:
     def test_non_dict_payload(self) -> None:
-        update = chat_update_for_record(
+        update = ClaudeloopApp.chat_update_for_record(
             {"event_type": "chatter.delta", "payload": "not a dict"},
         )
         assert update.assistant_lines == []
@@ -244,24 +236,24 @@ class TestIterEventRecords:
             '{"event_type":"chatter.prompt","payload":{"text":"go"}}\n',
             encoding="utf-8",
         )
-        records = list(iter_event_records(f))
+        records = list(StreamUiSupport.iter_event_records(f))
         assert len(records) == 2
         assert records[0]["event_type"] == "chatter.delta"
 
     def test_skips_bad_json(self, tmp_path: Path) -> None:
         f = tmp_path / "events.jsonl"
         f.write_text('{"good":1}\n{bad\n{"also":2}\n', encoding="utf-8")
-        records = list(iter_event_records(f))
+        records = list(StreamUiSupport.iter_event_records(f))
         assert len(records) == 2
 
     def test_skips_empty_lines(self, tmp_path: Path) -> None:
         f = tmp_path / "events.jsonl"
         f.write_text('\n{"a":1}\n\n{"b":2}\n\n', encoding="utf-8")
-        records = list(iter_event_records(f))
+        records = list(StreamUiSupport.iter_event_records(f))
         assert len(records) == 2
 
     def test_missing_file(self, tmp_path: Path) -> None:
-        records = list(iter_event_records(tmp_path / "nope.jsonl"))
+        records = list(StreamUiSupport.iter_event_records(tmp_path / "nope.jsonl"))
         assert records == []
 
 
@@ -275,7 +267,7 @@ class TestDumpTranscript:
             encoding="utf-8",
         )
         buf = io.StringIO()
-        dump_transcript(f, file=buf)
+        StreamUiSupport.dump_transcript(f, file=buf)
         output = buf.getvalue()
         assert "hello" in output
         assert "world" in output
@@ -293,7 +285,7 @@ class TestFollowEventsPlain:
         )
         buf = io.StringIO()
         with patch.object(sys, "stdout", buf):
-            follow_events_plain(f, follow=False)
+            StreamUiSupport.follow_events_plain(f, follow=False)
         output = buf.getvalue()
         assert "hi" in output
         assert "[chatter.prompt] go" in output
@@ -309,7 +301,7 @@ class TestFollowEventsPlain:
         )
         buf = io.StringIO()
         with patch.object(sys, "stdout", buf):
-            follow_events_plain(f, follow=False)
+            StreamUiSupport.follow_events_plain(f, follow=False)
         output = buf.getvalue()
         assert "ok" in output
         assert "fine" in output
@@ -317,7 +309,7 @@ class TestFollowEventsPlain:
     def test_missing_file_no_follow(self, tmp_path: Path) -> None:
         buf = io.StringIO()
         with patch.object(sys, "stdout", buf):
-            follow_events_plain(tmp_path / "nope.jsonl", follow=False)
+            StreamUiSupport.follow_events_plain(tmp_path / "nope.jsonl", follow=False)
         assert buf.getvalue() == ""
 
     def test_delta_uses_preview_fallback(self, tmp_path: Path) -> None:
@@ -328,7 +320,7 @@ class TestFollowEventsPlain:
         )
         buf = io.StringIO()
         with patch.object(sys, "stdout", buf):
-            follow_events_plain(f, follow=False)
+            StreamUiSupport.follow_events_plain(f, follow=False)
         output = buf.getvalue()
         assert "[chatter.tool]" in output
 
@@ -339,7 +331,7 @@ class TestRunTextualApp:
             patch.object(sys.stdout, "isatty", return_value=False),
             pytest.raises(RuntimeError, match="stream UI requires a TTY"),
         ):
-            run_textual_app(events_path=tmp_path / "events.jsonl")
+            StreamUiSupport.run_textual_app(events_path=tmp_path / "events.jsonl")
 
     def test_launches_stream_app_when_tty(self, tmp_path: Path) -> None:
         """When stdout is a TTY, run_textual_app builds a StreamApp with the
@@ -353,9 +345,9 @@ class TestRunTextualApp:
 
         with (
             patch.object(sys.stdout, "isatty", return_value=True),
-            patch("vibey.infrastructure.claudeloop.stream_ui.app.StreamApp", mock_app_cls),
+            patch("vibey.infrastructure.claudeloop.services.stream_app.StreamApp", mock_app_cls),
         ):
-            run_textual_app(
+            StreamUiSupport.run_textual_app(
                 events_path=tmp_path / "events.jsonl",
                 follow=False,
                 replay=True,
@@ -397,7 +389,7 @@ class TestDumpTranscriptPartialBranches:
             encoding="utf-8",
         )
         buf = io.StringIO()
-        dump_transcript(f, file=buf)
+        StreamUiSupport.dump_transcript(f, file=buf)
         output = buf.getvalue()
         assert "ok" in output
         assert "turn.starting" not in output
@@ -413,10 +405,10 @@ class TestFollowEventsPlainPartialBranches:
         )
         buf = io.StringIO()
         with patch.object(sys, "stdout", buf):
-            follow_events_plain(f, follow=False)
+            StreamUiSupport.follow_events_plain(f, follow=False)
         buf2 = io.StringIO()
         with patch.object(sys, "stdout", buf2):
-            follow_events_plain(f, follow=False)
+            StreamUiSupport.follow_events_plain(f, follow=False)
         assert "hi" in buf.getvalue()
 
     def test_non_chatter_event_in_follow(self, tmp_path: Path) -> None:
@@ -429,7 +421,7 @@ class TestFollowEventsPlainPartialBranches:
         )
         buf = io.StringIO()
         with patch.object(sys, "stdout", buf):
-            follow_events_plain(f, follow=False)
+            StreamUiSupport.follow_events_plain(f, follow=False)
         output = buf.getvalue()
         assert "ok" in output
         assert "model.profile_changed" not in output
@@ -458,10 +450,13 @@ class TestFollowEventsPlainChunkEmpty:
         buf = io.StringIO()
         with (
             patch.object(sys, "stdout", buf),
-            patch("vibey.infrastructure.claudeloop.stream_ui.time.sleep", side_effect=fake_sleep),
+            patch(
+                "vibey.infrastructure.claudeloop.services.stream_ui_support.time.sleep",
+                side_effect=fake_sleep,
+            ),
             pytest.raises(_StopLoop),
         ):
-            follow_events_plain(f, follow=True, poll_seconds=0.1)
+            StreamUiSupport.follow_events_plain(f, follow=True, poll_seconds=0.1)
         assert "hi" in buf.getvalue()
         assert len(calls) == 2
 
@@ -482,9 +477,14 @@ class TestFollowEventsPlainSleeps:
             raise _StopLoop
 
         with (
-            patch("vibey.infrastructure.claudeloop.stream_ui.time.sleep", side_effect=fake_sleep),
+            patch(
+                "vibey.infrastructure.claudeloop.services.stream_ui_support.time.sleep",
+                side_effect=fake_sleep,
+            ),
             pytest.raises(_StopLoop),
         ):
-            follow_events_plain(tmp_path / "nope.jsonl", follow=True, poll_seconds=0.05)
+            StreamUiSupport.follow_events_plain(
+                tmp_path / "nope.jsonl", follow=True, poll_seconds=0.05
+            )
 
         assert calls == [0.05]

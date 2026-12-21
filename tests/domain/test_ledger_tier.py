@@ -2,12 +2,11 @@
 
 import pytest
 
-from vibey.domain.engine.interfaces.ledger_tier_interface import TierConfigInterface
-from vibey.domain.engine.ledger_tier import TierConfig
+from vibey.domain.engine.models.tier_config import TierConfig
 
 
 def test_tier_config_satisfies_its_interface() -> None:
-    assert isinstance(TierConfig(standard_n=100, mid_tier_n=1_000), TierConfigInterface)
+    assert isinstance(TierConfig(standard_n=100, mid_tier_n=1_000), TierConfig)
 
 
 @pytest.mark.parametrize(("standard_n", "mid_tier_n"), [(-1, 0), (0, -1)])

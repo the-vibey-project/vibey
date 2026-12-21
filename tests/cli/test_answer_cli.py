@@ -18,9 +18,9 @@ from tests.cli.test_projects_and_gates_cli import (
     _raise,
     _run,
 )
-from vibey.bootstrap.engine.bootstrap import build_app
-from vibey.cli.engine.errors import EXIT_BLOCKED
-from vibey.domain.engine.ledger import EventKind
+from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
+from vibey.cli.engine.services.errors import Errors
+from vibey.domain.engine.models.event_kind import EventKind
 
 pytestmark = pytest.mark.integration
 
@@ -41,7 +41,7 @@ def _answered_events() -> list[dict[str, object]]:
 
 
 async def _events() -> list[dict[str, object]]:
-    async with build_app() as resources:
+    async with BootstrapSupport.build_app() as resources:
         projects = await resources.projects.list_all()
         events = await resources.ledger.all_for_project(projects[0].project_id)
     return [dict(e.payload) for e in events if e.kind is EventKind.GATE_ANSWERED]
@@ -89,7 +89,7 @@ def test_a_second_answer_is_refused_and_the_first_stands(tmp_path: Path) -> None
 
     refused = _run("answer", gate_id, "--verdict", "changes")
 
-    assert refused.exit_code == EXIT_BLOCKED
+    assert refused.exit_code == Errors.EXIT_BLOCKED
     assert f"gate {gate_id} was already answered by" in refused.stderr
     assert "vibey ledger search --kind GateAnswered" in refused.stderr
     settled = asyncio.run(_gate(UUID(gate_id)))
@@ -101,7 +101,7 @@ def test_an_unknown_gate_is_a_message_not_a_traceback() -> None:
 
     result = _run("answer", missing, "--verdict", "accept")
 
-    assert result.exit_code == EXIT_BLOCKED
+    assert result.exit_code == Errors.EXIT_BLOCKED
     assert f"Error: no gate {missing}" in result.stderr
     assert "vibey gates" in result.stderr
     assert "Traceback" not in result.output
@@ -121,6 +121,6 @@ def test_a_label_or_request_id_that_cannot_be_stored_is_refused(
 
     result = _run("answer", gate_id, "--verdict", "accept", flag, value)
 
-    assert result.exit_code == EXIT_BLOCKED
+    assert result.exit_code == Errors.EXIT_BLOCKED
     assert message in result.stderr
     assert _answered_events() == []

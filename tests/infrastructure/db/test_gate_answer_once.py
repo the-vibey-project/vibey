@@ -11,21 +11,33 @@ from uuid import UUID, uuid4
 import asyncpg
 import pytest
 
-from vibey.application.engine.dto import HumanGateRequest, ProjectRecord
-from vibey.domain.engine.errors import GateAlreadyAnswered, UnknownGate, WrongPhase
-from vibey.domain.engine.job import JobState
-from vibey.domain.engine.ledger import EventKind, Provenance, digest_event
-from vibey.domain.engine.phase import Phase, UnrecognizedPhase
-from vibey.infrastructure.engine.db.human_gate_repository import (
-    GATE_ANSWERED_DRAFTS,
+from vibey.application.engine.contracts.human_gate_request import HumanGateRequest
+from vibey.application.engine.contracts.project_record import ProjectRecord
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.gate_already_answered import GateAlreadyAnswered
+from vibey.domain.engine.models.job_state import JobState
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.models.unknown_gate import UnknownGate
+from vibey.domain.engine.models.unrecognized_phase import UnrecognizedPhase
+from vibey.domain.engine.models.wrong_phase import WrongPhase
+from vibey.domain.engine.services.ledger import Ledger
+from vibey.infrastructure.engine.repositories.human_gate_repository_support import (
+    HumanGateRepositorySupport,
+)
+from vibey.infrastructure.engine.repositories.postgres_human_gate_repository import (
     PostgresHumanGateRepository,
 )
-from vibey.infrastructure.engine.db.interfaces import (
+from vibey.infrastructure.engine.repositories.postgres_job_repository import PostgresJobRepository
+from vibey.infrastructure.engine.repositories.postgres_ledger_repository import (
+    PostgresLedgerRepository,
+)
+from vibey.infrastructure.engine.services.interfaces.gate_answered_draft_builder_interface import (
     GateAnsweredDraftBuilderInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.postgres_human_gate_repository_interface import (
     PostgresHumanGateRepositoryInterface,
 )
-from vibey.infrastructure.engine.db.job_repository import PostgresJobRepository
-from vibey.infrastructure.engine.db.ledger_repository import PostgresLedgerRepository
 
 from .test_job_repository import LEASE, _request
 
@@ -52,7 +64,9 @@ def test_the_repository_and_its_builder_satisfy_their_interfaces(
     assert isinstance(
         PostgresHumanGateRepository(migrated_pool), PostgresHumanGateRepositoryInterface
     )
-    assert isinstance(GATE_ANSWERED_DRAFTS, GateAnsweredDraftBuilderInterface)
+    assert isinstance(
+        HumanGateRepositorySupport.gate_answered_drafts(), GateAnsweredDraftBuilderInterface
+    )
 
 
 async def test_an_answer_lands_once_with_its_event_and_readies_the_job(
@@ -226,7 +240,9 @@ def test_the_draft_refuses_a_phase_this_vibey_does_not_know() -> None:
     gate = _gate_record(project.project_id, now)
 
     with pytest.raises(WrongPhase, match="will not record an answer"):
-        GATE_ANSWERED_DRAFTS.build(project, gate, account="adam", at=now)
+        HumanGateRepositorySupport.gate_answered_drafts().build(
+            project, gate, account="adam", at=now
+        )
 
 
 def test_the_draft_is_trusted_and_filed_under_the_project() -> None:
@@ -242,7 +258,7 @@ def test_the_draft_is_trusted_and_filed_under_the_project() -> None:
         created_at=now,
         updated_at=now,
     )
-    draft = GATE_ANSWERED_DRAFTS.build(
+    draft = HumanGateRepositorySupport.gate_answered_drafts().build(
         project, _gate_record(project.project_id, now), account=None, at=now
     )
 
@@ -251,11 +267,11 @@ def test_the_draft_is_trusted_and_filed_under_the_project() -> None:
     assert (draft.cycle, draft.phase, draft.job_id, draft.engine_id) == (2, Phase.BUILD, None, None)
     assert draft.payload["job_id"] is None
     assert draft.payload["account"] is None
-    assert draft.digest == digest_event(draft.payload)
+    assert draft.digest == Ledger.digest_event(draft.payload)
 
 
 def _gate_record(project_id: UUID, at: datetime):  # type: ignore[no-untyped-def]
-    from vibey.application.engine.dto import HumanGateRecord
+    from vibey.application.engine.contracts.human_gate_record import HumanGateRecord
 
     return HumanGateRecord(
         gate_id=uuid4(),
@@ -278,10 +294,12 @@ def test_a_missing_row_is_a_lookup_error_naming_its_context() -> None:
     """The guard `_record` puts on the project read: the gate's foreign key holds the
     project for as long as the answer's transaction holds the gate, so only a broken
     schema could make it fire -- and then it names what was missing, not a None error."""
-    from vibey.infrastructure.engine.db.human_gate_repository import _require
+    from vibey.infrastructure.engine.repositories.human_gate_repository_support import (
+        HumanGateRepositorySupport,
+    )
 
     with pytest.raises(LookupError, match="answer: no project p: expected a row"):
-        _require(None, context="answer: no project p")
+        HumanGateRepositorySupport._require(None, context="answer: no project p")
 
 
 async def test_the_same_request_with_an_answer_only_python_calls_equal_is_refused(

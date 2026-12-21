@@ -6,12 +6,10 @@ from uuid import uuid4
 
 import pytest
 
-from vibey.infrastructure.engine.notify import (
-    NotificationEvent,
-    NotificationKind,
-    NotificationService,
-    WebhookPublisher,
-)
+from vibey.infrastructure.engine.models.notification_event import NotificationEvent
+from vibey.infrastructure.engine.models.notification_kind import NotificationKind
+from vibey.infrastructure.engine.services.notification_service import NotificationService
+from vibey.infrastructure.engine.services.webhook_publisher import WebhookPublisher
 
 
 def test_notification_event_creation_and_payload() -> None:

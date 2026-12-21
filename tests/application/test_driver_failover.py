@@ -7,20 +7,24 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from vibey.application.engine.driver_failover import DriverFailoverService
-from vibey.application.engine.dto import (
-    DriverSignal,
-    ProcessResult,
-    RepoSnapshot,
-    TranscriptDigest,
-)
-from vibey.application.engine.interfaces.driver import (
+from vibey.application.engine.contracts.driver_signal import DriverSignal
+from vibey.application.engine.contracts.process_result import ProcessResult
+from vibey.application.engine.contracts.repo_snapshot import RepoSnapshot
+from vibey.application.engine.contracts.transcript_digest import TranscriptDigest
+from vibey.application.engine.services.driver_failover_service import DriverFailoverService
+from vibey.application.engine.services.interfaces.driver_failover_service_interface import (
     DriverFailoverServiceInterface,
-    DriverLedgerPort,
-    DriverWorkspacePort,
-    ProcessPort,
 )
-from vibey.domain.engine.failover import FailoverKind, FailoverRecord, FailoverSettings
+from vibey.application.engine.services.interfaces.driver_ledger_port_interface import (
+    DriverLedgerPortInterface,
+)
+from vibey.application.engine.services.interfaces.driver_workspace_port_interface import (
+    DriverWorkspacePortInterface,
+)
+from vibey.application.engine.services.interfaces.process_port_interface import ProcessPortInterface
+from vibey.domain.engine.models.failover_kind import FailoverKind
+from vibey.domain.engine.models.failover_record import FailoverRecord
+from vibey.domain.engine.models.failover_settings import FailoverSettings
 
 T0 = datetime(2026, 9, 25, 18, 0, tzinfo=UTC)
 CWD = "/work/tree"
@@ -135,9 +139,9 @@ def _service(
 def test_the_fakes_and_service_satisfy_the_ports() -> None:
     service, ws, lg, pr, _ = _service()
     assert isinstance(service, DriverFailoverServiceInterface)
-    assert isinstance(ws, DriverWorkspacePort)
-    assert isinstance(lg, DriverLedgerPort)
-    assert isinstance(pr, ProcessPort)
+    assert isinstance(ws, DriverWorkspacePortInterface)
+    assert isinstance(lg, DriverLedgerPortInterface)
+    assert isinstance(pr, ProcessPortInterface)
 
 
 def test_a_non_capacity_error_is_ignored() -> None:

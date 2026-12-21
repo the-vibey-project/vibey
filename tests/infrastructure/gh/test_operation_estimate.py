@@ -9,22 +9,21 @@ from pathlib import Path
 
 import pytest
 
-from vibey.cli.gh.cli import main
-from vibey.infrastructure.gh import fit
-from vibey.infrastructure.gh.estimate_report import (
-    COST_REASON,
-    EXIT_CODES,
-    REPAIR_REASON,
-    STAGE_DURATION_REASON,
-    OperationEstimate,
-)
-from vibey.infrastructure.gh.feasibility import NO, UNKNOWN, YES, Pipeline, Stage
-from vibey.infrastructure.gh.fit import Machine, Model
-from vibey.infrastructure.gh.fitloop import JOURNAL_ENV
-from vibey.infrastructure.gh.interfaces.operation_estimator_interface import (
+import vibey.infrastructure.gh.services.fit_support as fit
+from vibey.cli.gh.services.cli import Cli
+from vibey.infrastructure.gh.models.machine import Machine
+from vibey.infrastructure.gh.models.model import Model
+from vibey.infrastructure.gh.services.feasibility import Feasibility
+from vibey.infrastructure.gh.services.fit_support import FitSupport
+from vibey.infrastructure.gh.services.fitloop import Fitloop
+from vibey.infrastructure.gh.services.interfaces.operation_estimator_interface import (
     OperationEstimatorInterface,
 )
-from vibey.infrastructure.gh.operation_estimate import OperationEstimator
+from vibey.infrastructure.gh.services.ollama_model_sampler import OllamaModelSampler
+from vibey.infrastructure.gh.services.operation_estimate import OperationEstimate
+from vibey.infrastructure.gh.services.operation_estimator import OperationEstimator
+from vibey.infrastructure.gh.services.pipeline import Pipeline
+from vibey.infrastructure.gh.services.stage import Stage
 
 MACHINE = Machine(total_gb=25.77, free_gb=2.97, swap_used_gb=6.5, swap_total_gb=7.0)
 MODEL = Model(name="qwen2.5-coder:14b", size_gb=10.52, context_length=9390)
@@ -98,7 +97,10 @@ def test_the_fit_measures_hardware_and_software_availability_and_nothing_else():
     assert software.source == f"runner at {LOCAL} holds qwen2.5-coder:14b (loaded)"
     # The other sixteen are unknown -- none is defaulted to healthy.
     assert result.state.measured == 2
-    assert result.verdict.verdict == UNKNOWN and result.exit_code == EXIT_CODES[UNKNOWN] == 3
+    assert (
+        result.verdict.verdict == Feasibility.UNKNOWN
+        and result.exit_code == OperationEstimate.EXIT_CODES[Feasibility.UNKNOWN] == 3
+    )
 
 
 def test_a_model_on_disk_is_held_but_its_size_is_a_lower_bound():
@@ -113,7 +115,7 @@ def test_a_model_the_machine_cannot_host_is_a_measured_no_at_the_first_stage_nee
     result = _estimator(model=huge).estimate("develop")
     hardware = result.state.get("hardware", "availability")
     assert hardware.value == pytest.approx(32.77 / 229.0, abs=1e-4) and hardware.value < 1
-    assert result.verdict.verdict == NO and result.verdict.blocked_at == "install"
+    assert result.verdict.verdict == Feasibility.NO and result.verdict.blocked_at == "install"
     assert result.exit_code == 1
 
 
@@ -148,7 +150,7 @@ def test_a_model_the_runner_did_not_report_is_unknown_on_both_sides():
     assert software.value is None and hardware.value is None
     assert "does not say which" in software.source and "unknown, not zero" in software.source
     assert "size is unknown" in hardware.source
-    assert result.verdict.verdict == UNKNOWN
+    assert result.verdict.verdict == Feasibility.UNKNOWN
 
 
 # -- offline by default ------------------------------------------------------------------
@@ -253,8 +255,8 @@ def test_the_report_leads_with_the_verdict_and_states_every_unknown():
     assert (
         "feasible: UNKNOWN — 4 of 6 required coordinate(s) unmeasured; none measured short" in text
     )
-    assert f"cost: unknown — {COST_REASON}" in text
-    assert f"duration: unknown for the stages — {STAGE_DURATION_REASON}" in text
+    assert f"cost: unknown — {OperationEstimate.COST_REASON}" in text
+    assert f"duration: unknown for the stages — {OperationEstimate.STAGE_DURATION_REASON}" in text
     assert "confidence: 0.3333 — 2 of 6 required coordinate(s) measured; 2 of 18 in all" in text
     assert "shortfalls: none measured" in text
     lines = text.splitlines()
@@ -263,7 +265,7 @@ def test_the_report_leads_with_the_verdict_and_states_every_unknown():
     assert unknown[0].endswith(
         "unknown — agency.availability, needed at install, feature-branch, develop"
     )
-    assert f"repair ranking: {REPAIR_REASON}" in text
+    assert f"repair ranking: {OperationEstimate.REPAIR_REASON}" in text
     assert any(line.startswith("  hardware     availability  1  d=0") for line in lines)
     assert "at 2027-01-15T08:00:00Z" in text
     assert any(line.startswith("  install              UNKNOWN") for line in lines)
@@ -281,7 +283,7 @@ def test_yes_when_every_required_coordinate_is_measured():
         (Stage.needing("local-review", "the sovereign lane", "hardware", "software"),)
     )
     result = _estimator(pipeline=pipeline).estimate("local-review")
-    assert result.verdict.verdict == YES and result.exit_code == 0
+    assert result.verdict.verdict == Feasibility.YES and result.exit_code == 0
     text = "\n".join(result.lines())
     assert "feasible: YES" in text and "every requirement met" in text
 
@@ -291,9 +293,9 @@ def test_the_json_carries_every_basis_and_every_unknown_as_null():
     assert json.loads(json.dumps(data)) == data
     assert data["operation"] == "main" and data["from"] == "develop-validation"
     assert data["stages"] == ["develop-validation", "main"]
-    assert data["feasible"] == UNKNOWN and data["blocked_at"] is None
-    assert data["cost"] == {"value": None, "reason": COST_REASON}
-    assert data["repair"] == {"ranking": None, "reason": REPAIR_REASON}
+    assert data["feasible"] == Feasibility.UNKNOWN and data["blocked_at"] is None
+    assert data["cost"] == {"value": None, "reason": OperationEstimate.COST_REASON}
+    assert data["repair"] == {"ranking": None, "reason": OperationEstimate.REPAIR_REASON}
     assert data["duration"]["stages_s"] is None and data["duration"]["local_service_s"] is None
     assert data["duration"]["journal"] is None
     assert data["measured"] == {"required": 4, "required_measured": 0, "coordinates": 2, "of": 18}
@@ -303,7 +305,7 @@ def test_the_json_carries_every_basis_and_every_unknown_as_null():
     assert hardware["value"] == 1.0 and hardware["distance"] == 0.0
     assert data["stage_verdicts"][1] == {
         "stage": "main",
-        "verdict": UNKNOWN,
+        "verdict": Feasibility.UNKNOWN,
         "gaps": ["network.availability", "agency.availability"],
     }
     assert data["runner"] == LOCAL and data["runner_read"] is True and data["offline"] is True
@@ -330,10 +332,10 @@ def repo(monkeypatch, tmp_path):
     inside the test."""
     monkeypatch.chdir(tmp_path)
     (tmp_path / ".vibey-gh.toml").write_text("")
-    monkeypatch.setenv(JOURNAL_ENV, str(tmp_path / "default-journal.jsonl"))
+    monkeypatch.setenv(Fitloop.JOURNAL_ENV, str(tmp_path / "default-journal.jsonl"))
     monkeypatch.delenv("VIBEY_OLLAMA_URL", raising=False)
     models = Models()
-    monkeypatch.setattr(fit, "machine_sampler", lambda: Machines())
+    monkeypatch.setattr(FitSupport, "machine_sampler", lambda: Machines())
     monkeypatch.setattr(fit, "OllamaModelSampler", _StubRunner(models))
     return tmp_path, models
 
@@ -345,7 +347,7 @@ class _StubRunner:
     def __init__(self, models: Models) -> None:
         self.models = models
         self.urls: list[str] = []
-        self.resolve_base_url = fit.OllamaModelSampler.resolve_base_url
+        self.resolve_base_url = OllamaModelSampler.resolve_base_url
 
     def __call__(self, base_url: str) -> Models:
         self.urls.append(base_url)
@@ -353,22 +355,22 @@ class _StubRunner:
 
 
 def test_the_command_reports_and_exits_unknown(repo, capsys):
-    assert main(["estimate", "--operation", "develop"]) == 3
+    assert Cli.main(["estimate", "--operation", "develop"]) == 3
     out = capsys.readouterr().out
     assert "feasible: UNKNOWN" in out and "hardware     availability  1" in out
     assert "default-journal.jsonl" in out
 
 
 def test_the_command_speaks_json(repo, capsys):
-    assert main(["estimate", "--operation", "main", "--from", "main", "--json"]) == 3
+    assert Cli.main(["estimate", "--operation", "main", "--from", "main", "--json"]) == 3
     data = json.loads(capsys.readouterr().out)
-    assert data["stages"] == ["main"] and data["feasible"] == UNKNOWN
+    assert data["stages"] == ["main"] and data["feasible"] == Feasibility.UNKNOWN
 
 
 def test_the_command_exits_one_on_a_measured_no(repo, capsys):
     _, models = repo
     models.model = Model(name="llama:405b", size_gb=229.0, context_length=8192)
-    assert main(["estimate", "--operation", "install"]) == 1
+    assert Cli.main(["estimate", "--operation", "install"]) == 1
     assert "feasible: NO" in capsys.readouterr().out
 
 
@@ -378,12 +380,12 @@ def test_the_command_exits_zero_only_on_yes(repo, capsys):
         '[estimate]\nstages = ["local-review"]\n'
         '[estimate.requirements.local-review]\n"hardware.availability" = 1\n'
     )
-    assert main(["estimate", "--operation", "local-review"]) == 0
+    assert Cli.main(["estimate", "--operation", "local-review"]) == 0
     assert "feasible: YES" in capsys.readouterr().out
 
 
 def test_an_unknown_stage_is_a_usage_error_naming_the_real_ones(repo, capsys):
-    assert main(["estimate", "--operation", "promote"]) == 2
+    assert Cli.main(["estimate", "--operation", "promote"]) == 2
     err = capsys.readouterr().err
     assert "'promote' is not a stage" in err and "main-validation" in err
 
@@ -391,39 +393,39 @@ def test_an_unknown_stage_is_a_usage_error_naming_the_real_ones(repo, capsys):
 def test_a_configuration_that_cannot_be_judged_is_a_usage_error(repo, capsys):
     root, _ = repo
     (root / ".vibey-gh.toml").write_text('[estimate]\nstages = ["canary"]\n')
-    assert main(["estimate", "--operation", "canary"]) == 2
+    assert Cli.main(["estimate", "--operation", "canary"]) == 2
     assert "'canary' has no requirement vector" in capsys.readouterr().err
 
 
 def test_the_model_and_runner_follow_the_local_lane_unless_told_otherwise(repo, monkeypatch):
     root, models = repo
-    runner = fit.OllamaModelSampler
+    runner = OllamaModelSampler
     (root / ".vibey-gh.toml").write_text(
         '[pr_automation.fallback]\nmodel = "qwen3:14b"\nbase_url = "http://localhost:9999"\n'
     )
-    main(["estimate", "--operation", "install"])
+    Cli.main(["estimate", "--operation", "install"])
     assert models.asked[-1] == "qwen3:14b" and runner.urls[-1] == "http://localhost:9999"
 
     (root / ".vibey-gh.toml").write_text('[estimate]\nmodel = "gpt-oss:20b"\n')
-    main(["estimate", "--operation", "install"])
+    Cli.main(["estimate", "--operation", "install"])
     assert models.asked[-1] == "gpt-oss:20b"
 
-    main(["estimate", "--operation", "install", "--model", "m", "--base-url", "http://[::1]:1"])
+    Cli.main(["estimate", "--operation", "install", "--model", "m", "--base-url", "http://[::1]:1"])
     assert models.asked[-1] == "m" and runner.urls[-1] == "http://[::1]:1"
 
 
 def test_a_remote_runner_is_read_only_when_the_command_is_online(repo, capsys):
     root, models = repo
     remote = ["--base-url", "http://10.0.0.5:11434"]
-    main(["estimate", "--operation", "install", *remote])
+    Cli.main(["estimate", "--operation", "install", *remote])
     assert models.asked == []
     assert "estimate is offline" in capsys.readouterr().out
 
-    main(["estimate", "--operation", "install", *remote, "--online"])
+    Cli.main(["estimate", "--operation", "install", *remote, "--online"])
     assert len(models.asked) == 1
 
     (root / ".vibey-gh.toml").write_text("[estimate]\noffline = false\n")
-    main(["estimate", "--operation", "install", *remote])
+    Cli.main(["estimate", "--operation", "install", *remote])
     assert len(models.asked) == 2
 
 
@@ -439,16 +441,16 @@ def test_the_journal_is_chosen_like_the_fits(repo, capsys):
             "model": "gpt-oss:20b",
         },
     )
-    main(["estimate", "--operation", "install", "--journal", str(journal), "--json"])
+    Cli.main(["estimate", "--operation", "install", "--journal", str(journal), "--json"])
     assert json.loads(capsys.readouterr().out)["duration"]["local_service_s"] == 42.0
 
-    main(["estimate", "--operation", "install", "--no-journal", "--json"])
+    Cli.main(["estimate", "--operation", "install", "--no-journal", "--json"])
     duration = json.loads(capsys.readouterr().out)["duration"]
     assert duration["journal"] is None and duration["local_service_s"] is None
 
 
 def test_estimate_is_a_capability_on_every_surface():
-    from vibey.cli.gh import surfaces
+    from vibey.cli.gh.services.surfaces import Surfaces
 
-    assert "estimate" in surfaces.CAPABILITIES
-    assert surfaces.parity()["estimate"] == surfaces.SURFACES
+    assert "estimate" in Surfaces.CAPABILITIES
+    assert Surfaces.parity()["estimate"] == Surfaces.SURFACES

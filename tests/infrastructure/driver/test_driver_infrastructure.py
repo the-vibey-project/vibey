@@ -10,49 +10,52 @@ from pathlib import Path
 
 import pytest
 
-from vibey.application.engine.interfaces.driver import (
-    DriverLedgerPort,
-    DriverWorkspacePort,
-    ProcessPort,
+from vibey.application.engine.services.interfaces.driver_ledger_port_interface import (
+    DriverLedgerPortInterface,
 )
-from vibey.domain.engine.effort import Effort
-from vibey.domain.engine.failover import FailoverKind, FailoverSettings
-from vibey.infrastructure.engine.driver.file_ledger import GENESIS, JsonlDriverLedger
-from vibey.infrastructure.engine.driver.interfaces.file_ledger_interface import (
-    JsonlDriverLedgerInterface,
+from vibey.application.engine.services.interfaces.driver_workspace_port_interface import (
+    DriverWorkspacePortInterface,
 )
-from vibey.infrastructure.engine.driver.interfaces.processes_interface import (
-    SubprocessPortInterface,
-)
-from vibey.infrastructure.engine.driver.interfaces.settings_loader_interface import (
+from vibey.application.engine.services.interfaces.process_port_interface import ProcessPortInterface
+from vibey.domain.engine.models.effort import Effort
+from vibey.domain.engine.models.failover_kind import FailoverKind
+from vibey.domain.engine.models.failover_settings import FailoverSettings
+from vibey.infrastructure.engine.repositories.jsonl_driver_ledger import JsonlDriverLedger
+from vibey.infrastructure.engine.services.failover_settings_loader import FailoverSettingsLoader
+from vibey.infrastructure.engine.services.interfaces.failover_settings_loader_interface import (
     FailoverSettingsLoaderInterface,
 )
-from vibey.infrastructure.engine.driver.interfaces.timer_units_interface import (
-    TimerUnitRendererInterface,
+from vibey.infrastructure.engine.services.interfaces.jsonl_driver_ledger_interface import (
+    JsonlDriverLedgerInterface,
 )
-from vibey.infrastructure.engine.driver.interfaces.workspace_interface import (
+from vibey.infrastructure.engine.services.interfaces.local_driver_workspace_interface import (
     LocalDriverWorkspaceInterface,
 )
-from vibey.infrastructure.engine.driver.processes import (
-    MISSING_BINARY_EXIT,
-    TIMEOUT_EXIT,
-    SubprocessPort,
+from vibey.infrastructure.engine.services.interfaces.subprocess_port_interface import (
+    SubprocessPortInterface,
 )
-from vibey.infrastructure.engine.driver.settings_loader import FailoverSettingsLoader
-from vibey.infrastructure.engine.driver.timer_units import TimerUnitRenderer
-from vibey.infrastructure.engine.driver.workspace import LocalDriverWorkspace
+from vibey.infrastructure.engine.services.interfaces.timer_unit_renderer_interface import (
+    TimerUnitRendererInterface,
+)
+from vibey.infrastructure.engine.services.local_driver_workspace import LocalDriverWorkspace
+from vibey.infrastructure.engine.services.subprocess_port import SubprocessPort
+from vibey.infrastructure.engine.services.timer_unit_renderer import TimerUnitRenderer
 
 T0 = datetime(2026, 9, 25, 18, 0, tzinfo=UTC)
 
 
 def test_the_classes_satisfy_their_interfaces_and_ports(tmp_path: Path) -> None:
     ledger = JsonlDriverLedger(tmp_path / "l.jsonl")
-    assert isinstance(ledger, JsonlDriverLedgerInterface) and isinstance(ledger, DriverLedgerPort)
+    assert isinstance(ledger, JsonlDriverLedgerInterface) and isinstance(
+        ledger, DriverLedgerPortInterface
+    )
     workspace = LocalDriverWorkspace()
     assert isinstance(workspace, LocalDriverWorkspaceInterface)
-    assert isinstance(workspace, DriverWorkspacePort)
+    assert isinstance(workspace, DriverWorkspacePortInterface)
     processes = SubprocessPort()
-    assert isinstance(processes, SubprocessPortInterface) and isinstance(processes, ProcessPort)
+    assert isinstance(processes, SubprocessPortInterface) and isinstance(
+        processes, ProcessPortInterface
+    )
     assert isinstance(FailoverSettingsLoader(), FailoverSettingsLoaderInterface)
     assert isinstance(TimerUnitRenderer(), TimerUnitRendererInterface)
 
@@ -64,7 +67,7 @@ def test_the_ledger_appends_a_hash_chain_and_reads_it_back(tmp_path: Path) -> No
     ledger.append(FailoverKind.FAILED_OVER, at=T0, payload={"run_id": "r"})
     ledger.append(FailoverKind.PROBED, at=T0 + timedelta(minutes=1), payload={"ok": True})
     rows = [json.loads(line) for line in path.read_text().splitlines()]
-    assert [row["seq"] for row in rows] == [1, 2] and rows[0]["prev"] == GENESIS
+    assert [row["seq"] for row in rows] == [1, 2] and rows[0]["prev"] == JsonlDriverLedger.GENESIS
     assert ledger.verify_chain()
     records = ledger.records()
     assert [r.kind for r in records] == [FailoverKind.FAILED_OVER, FailoverKind.PROBED]
@@ -150,12 +153,12 @@ def test_processes_run_spawn_and_fail_honestly(tmp_path: Path) -> None:
     assert done.exit_code == 0 and done.stdout.strip() == "hi"
     assert (
         port.run(["no-such-binary-xyz"], cwd=str(tmp_path), timeout=5).exit_code
-        == MISSING_BINARY_EXIT
+        == SubprocessPort.MISSING_BINARY_EXIT
     )
     slow = port.run(
         [sys.executable, "-c", "import time; time.sleep(5)"], cwd=str(tmp_path), timeout=0.2
     )
-    assert slow.exit_code == TIMEOUT_EXIT
+    assert slow.exit_code == SubprocessPort.TIMEOUT_EXIT
     marker = tmp_path / "spawned"
     port.spawn([sys.executable, "-c", f"open({str(marker)!r}, 'w').write('ok')"], cwd=str(tmp_path))
     for _ in range(200):
@@ -311,15 +314,12 @@ def test_a_repository_failover_table_that_is_not_a_table_is_refused(tmp_path: Pa
 def test_a_port_given_an_environment_runs_children_with_exactly_that_and_no_more(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from vibey.infrastructure.engine.process.child_environment import (
-        SYSTEM_ENVIRONMENT,
-        ChildEnvironment,
-    )
+    from vibey.infrastructure.engine.services.child_environment import ChildEnvironment
 
     monkeypatch.setenv("VIBEY_PG_URL", "postgresql://secret@db/vibey")
     monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-live")
     monkeypatch.setenv("GITHUB_TOKEN", "ghp-live")
-    port = SubprocessPort(environment=ChildEnvironment(SYSTEM_ENVIRONMENT))
+    port = SubprocessPort(environment=ChildEnvironment(ChildEnvironment.system_environment()))
     code = "import json,os;print(json.dumps(sorted(os.environ)))"
 
     done = port.run([sys.executable, "-c", code], cwd=str(tmp_path), timeout=30)
@@ -337,14 +337,11 @@ def test_a_port_given_an_environment_spawns_with_it_too(
 ) -> None:
     import time
 
-    from vibey.infrastructure.engine.process.child_environment import (
-        SYSTEM_ENVIRONMENT,
-        ChildEnvironment,
-    )
+    from vibey.infrastructure.engine.services.child_environment import ChildEnvironment
 
     monkeypatch.setenv("GITHUB_TOKEN", "ghp-live")
     out = tmp_path / "seen"
-    port = SubprocessPort(environment=ChildEnvironment(SYSTEM_ENVIRONMENT))
+    port = SubprocessPort(environment=ChildEnvironment(ChildEnvironment.system_environment()))
     code = f"import os;open({str(out)!r}, 'w').write(str('GITHUB_TOKEN' in os.environ))"
     port.spawn([sys.executable, "-c", code], cwd=str(tmp_path))
     for _ in range(200):

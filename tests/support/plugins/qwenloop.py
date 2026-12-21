@@ -31,7 +31,9 @@ def no_local_ollama(monkeypatch: pytest.MonkeyPatch) -> FakeOllamaProbe:
     says otherwise (#388). A developer's own running Ollama would otherwise change which
     backend every CLI test selects."""
     probe = FakeOllamaProbe(available=False)
-    monkeypatch.setattr("vibey.cli.qwenloop.app._ollama_probe", probe)
+    monkeypatch.setattr(
+        "vibey.cli.qwenloop.controllers.qwenloop_app.QwenloopApp._ollama_probe", probe
+    )
     return probe
 
 
@@ -39,5 +41,7 @@ def no_local_ollama(monkeypatch: pytest.MonkeyPatch) -> FakeOllamaProbe:
 def unknown_model_capabilities(monkeypatch: pytest.MonkeyPatch) -> FakeOllamaModelProbe:
     """No test reaches a real Ollama for a model's capabilities: unknown unless a test says."""
     probe = FakeOllamaModelProbe()
-    monkeypatch.setattr("vibey.cli.qwenloop.app._model_probe", probe)
+    monkeypatch.setattr(
+        "vibey.cli.qwenloop.controllers.qwenloop_app.QwenloopApp._model_probe", probe
+    )
     return probe

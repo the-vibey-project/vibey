@@ -8,33 +8,35 @@ from pathlib import Path
 
 import pytest
 
-from vibey.infrastructure.claudeloop.api.json_io import load_json_payload
+from vibey.infrastructure.claudeloop.controllers.json_io import JsonIo
 
 
 def test_load_json_payload_empty_when_neither_source_given() -> None:
-    assert load_json_payload(inline=None, json_file=None) == {}
+    assert JsonIo.load_json_payload(inline=None, json_file=None) == {}
 
 
 def test_load_json_payload_rejects_both_sources(tmp_path: Path) -> None:
     path = tmp_path / "body.json"
     path.write_text("{}", encoding="utf-8")
     with pytest.raises(ValueError, match="only one of --json or --json-file"):
-        load_json_payload(inline='{"a": 1}', json_file=path)
+        JsonIo.load_json_payload(inline='{"a": 1}', json_file=path)
 
 
 def test_load_json_payload_reads_inline_object() -> None:
-    assert load_json_payload(inline='{"model": "claude"}', json_file=None) == {"model": "claude"}
+    assert JsonIo.load_json_payload(inline='{"model": "claude"}', json_file=None) == {
+        "model": "claude"
+    }
 
 
 def test_load_json_payload_rejects_non_object_top_level() -> None:
     with pytest.raises(TypeError, match="must be an object"):
-        load_json_payload(inline="[1, 2]", json_file=None)
+        JsonIo.load_json_payload(inline="[1, 2]", json_file=None)
 
 
 def test_load_json_payload_reads_json_file(tmp_path: Path) -> None:
     path = tmp_path / "body.json"
     path.write_text(json.dumps({"max_tokens": 10}), encoding="utf-8")
-    assert load_json_payload(inline=None, json_file=path) == {"max_tokens": 10}
+    assert JsonIo.load_json_payload(inline=None, json_file=path) == {"max_tokens": 10}
 
 
 def test_load_json_payload_follows_at_path_indirection(tmp_path: Path) -> None:
@@ -42,4 +44,4 @@ def test_load_json_payload_follows_at_path_indirection(tmp_path: Path) -> None:
     real.write_text(json.dumps({"stream": True}), encoding="utf-8")
     pointer = tmp_path / "pointer.json"
     pointer.write_text(f"@{real}", encoding="utf-8")
-    assert load_json_payload(inline=None, json_file=pointer) == {"stream": True}
+    assert JsonIo.load_json_payload(inline=None, json_file=pointer) == {"stream": True}

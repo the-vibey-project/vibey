@@ -9,8 +9,11 @@ from pathlib import Path
 
 import pytest
 
-from vibey.infrastructure.gh import tidy
-from vibey.infrastructure.gh.config import GhConfig, PlatformConfig, TidyConfig, load_config
+from vibey.infrastructure.gh.models.gh_config import GhConfig
+from vibey.infrastructure.gh.models.tidy_config import TidyConfig
+from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
+from vibey.infrastructure.gh.services.platform_config import PlatformConfig
+from vibey.infrastructure.gh.services.tidy_report import TidyReport
 
 
 def _sh(cwd: Path, *args: str) -> str:
@@ -106,7 +109,7 @@ def repos(tmp_path: Path, fake_gh):
 
 def test_survey_finds_every_class_and_spares_the_human_mess(repos):
     _work, cfg = repos
-    report = tidy.survey(cfg)
+    report = TidyReport.survey(cfg)
     assert report.remote_merged == ("merged-work",)
     assert report.local_merged == ("merged-work",)
     assert report.local_gone == ("gone-work",)
@@ -124,7 +127,7 @@ def test_survey_finds_every_class_and_spares_the_human_mess(repos):
 
 def test_ci_mode_surveys_only_the_cloud_classes(repos):
     _work, cfg = repos
-    report = tidy.survey(cfg, local=False)
+    report = TidyReport.survey(cfg, local=False)
     assert report.remote_merged == ("merged-work",)
     assert report.local_merged == ()
     assert report.local_gone == ()
@@ -133,12 +136,12 @@ def test_ci_mode_surveys_only_the_cloud_classes(repos):
 
 def test_apply_deletes_both_proof_classes_and_nothing_human(repos):
     work, cfg = repos
-    report = tidy.survey(cfg)
-    actions = tidy.apply(cfg, report)
+    report = TidyReport.survey(cfg)
+    actions = TidyReport.apply(cfg, report)
     assert any("deleted origin/merged-work" in a for a in actions)
     assert any("deleted local merged-work" in a for a in actions)
     assert any("deleted local gone-work" in a for a in actions)
-    after = tidy.survey(cfg)
+    after = TidyReport.survey(cfg)
     assert after.deletable == 0
     # the human's material survives untouched
     assert after.stashes == 1
@@ -156,8 +159,8 @@ def test_forge_deletion_proof_can_be_declined(repos):
         tidy=TidyConfig(trust_forge_deletions=False),
         platform=PlatformConfig(kind="github"),
     )
-    report = tidy.survey(cfg)
-    tidy.apply(cfg, report)
+    report = TidyReport.survey(cfg)
+    TidyReport.apply(cfg, report)
     names = _sh(work, "branch", "--format=%(refname:short)")
     assert "gone-work" in names
     assert "merged-work" not in names
@@ -166,7 +169,7 @@ def test_forge_deletion_proof_can_be_declined(repos):
 def test_missing_kept_branches_refuse_to_judge(tmp_path: Path):
     work = tmp_path / "solo"
     subprocess.run(["git", "init", "-q", work], check=True)
-    report = tidy.survey(GhConfig(root=work))
+    report = TidyReport.survey(GhConfig(root=work))
     assert report.problems and "refusing to judge" in report.problems[0]
     assert report.clean is False or report.deletable == 0
 
@@ -180,22 +183,22 @@ def test_prunable_worktrees_are_detected_and_pruned(repos):
     import shutil
 
     shutil.rmtree(wt)
-    report = tidy.survey(cfg)
+    report = TidyReport.survey(cfg)
     assert len(report.prunable_worktrees) == 1
     assert str(healthy) not in report.prunable_worktrees
-    actions = tidy.apply(cfg, report)
+    actions = TidyReport.apply(cfg, report)
     assert any("pruned 1 worktree" in a for a in actions)
-    assert tidy.survey(cfg).prunable_worktrees == ()
+    assert TidyReport.survey(cfg).prunable_worktrees == ()
 
 
 def test_apply_reports_a_failed_deletion_without_raising(repos, monkeypatch):
     _work, cfg = repos
-    report = tidy.survey(cfg)
+    report = TidyReport.survey(cfg)
 
     class Fail:
         returncode = 1
 
-    actions = tidy.apply(cfg, report, run=lambda *a, **k: Fail())
+    actions = TidyReport.apply(cfg, report, run=lambda *a, **k: Fail())
     assert any("could not delete" in a for a in actions)
 
 
@@ -214,8 +217,8 @@ def test_gh_failures_and_garbage_are_survivable(repos, monkeypatch):
             return R()
         return real_run(cmd, **kw)
 
-    monkeypatch.setattr(tidy.subprocess, "run", garbled_gh)
-    report = tidy.survey(cfg)
+    monkeypatch.setattr(subprocess, "run", garbled_gh)
+    report = TidyReport.survey(cfg)
     assert report.draft_releases == ()
     # with pr list unreadable, no head is exempt — but nothing crashes
     assert isinstance(report.remote_merged, tuple)
@@ -231,8 +234,8 @@ def test_gh_failures_and_garbage_are_survivable(repos, monkeypatch):
             return R()
         return real_run(cmd, **kw)
 
-    monkeypatch.setattr(tidy.subprocess, "run", refusing_gh)
-    report = tidy.survey(cfg)
+    monkeypatch.setattr(subprocess, "run", refusing_gh)
+    report = TidyReport.survey(cfg)
     assert report.draft_releases == ()
 
 
@@ -259,8 +262,8 @@ def test_a_json_object_is_never_read_as_an_empty_listing(repos, monkeypatch):
             return R()
         return real_run(cmd, **kw)
 
-    monkeypatch.setattr(tidy.subprocess, "run", object_answering_gh)
-    report = tidy.survey(cfg)
+    monkeypatch.setattr(subprocess, "run", object_answering_gh)
+    report = TidyReport.survey(cfg)
 
     assert report.draft_releases == ()
     # Both listings are unsurveyable, and both say so rather than reading as clean.
@@ -275,48 +278,48 @@ def test_tidy_config_loads_from_toml(tmp_path: Path):
         '[tidy]\nenabled = false\nkeep_branches = ["lts"]\ntrust_forge_deletions = false\n',
         encoding="utf-8",
     )
-    cfg = load_config(tmp_path)
+    cfg = InfrastructureGhConfig.load_config(tmp_path)
     assert cfg.tidy.enabled is False
     assert cfg.tidy.keep_branches == ("lts",)
     assert cfg.tidy.trust_forge_deletions is False
-    assert load_config.__module__  # keep the import honest
+    assert InfrastructureGhConfig.load_config.__module__  # keep the import honest
 
 
 def test_tidy_cli_reports_applies_and_confirms_clean(repos, monkeypatch, capsys):
-    from vibey.cli.gh.cli import main
+    from vibey.cli.gh.services.cli import Cli
 
     work, _cfg = repos
     monkeypatch.chdir(work)
-    assert main(["tidy"]) == 1
+    assert Cli.main(["tidy"]) == 1
     out = capsys.readouterr().out
     assert "technical clutter present" in out
     assert "yours, untouched" in out
-    assert main(["tidy", "--apply"]) == 0
+    assert Cli.main(["tidy", "--apply"]) == 0
     out = capsys.readouterr().out
     assert "deleted origin/merged-work" in out
     # drafts and orphan tags still stand: the human's call, so the survey is not
     # clean — but everything machine-deletable is gone.
-    assert main(["tidy"]) == 1
+    assert Cli.main(["tidy"]) == 1
     out = capsys.readouterr().out
     assert "draft releases" in out and "orphan tags" in out
 
 
 def test_tidy_cli_ci_mode_and_problem_path(repos, tmp_path, monkeypatch, capsys):
-    from vibey.cli.gh.cli import main
+    from vibey.cli.gh.services.cli import Cli
 
     work, _cfg = repos
     monkeypatch.chdir(work)
-    assert main(["tidy", "--ci"]) == 1
+    assert Cli.main(["tidy", "--ci"]) == 1
     assert "merged remote branches" in capsys.readouterr().out
     solo = tmp_path / "solo"
     subprocess.run(["git", "init", "-q", solo], check=True)
     monkeypatch.chdir(solo)
-    assert main(["tidy"]) == 1
+    assert Cli.main(["tidy"]) == 1
     assert "refusing to judge" in capsys.readouterr().err
 
 
 def test_tidy_cli_clean_repo_says_so(tmp_path, monkeypatch, capsys):
-    from vibey.cli.gh.cli import main
+    from vibey.cli.gh.services.cli import Cli
 
     origin = tmp_path / "o.git"
     subprocess.run(["git", "init", "-q", "--bare", origin], check=True)
@@ -346,11 +349,11 @@ def test_tidy_cli_clean_repo_says_so(tmp_path, monkeypatch, capsys):
         )
 
     global _REAL
-    _REAL = tidy.subprocess.run
-    monkeypatch.setattr(tidy.subprocess, "run", no_gh)
+    _REAL = subprocess.run
+    monkeypatch.setattr(subprocess, "run", no_gh)
     (work / ".vibey-gh.toml").write_text('[platform]\nkind = "github"\n', encoding="utf-8")
     monkeypatch.chdir(work)
-    assert main(["tidy"]) == 0
+    assert Cli.main(["tidy"]) == 0
     assert "clean — no technical clutter" in capsys.readouterr().out
 
 
@@ -364,18 +367,18 @@ def checkable(repos, monkeypatch):
         encoding="utf-8",
     )
     monkeypatch.chdir(work)
-    from vibey.cli.gh.cli import main
+    from vibey.cli.gh.services.cli import Cli
 
-    assert main(["install"]) == 0
+    assert Cli.main(["install"]) == 0
     return work
 
 
 def test_check_ci_reports_the_cloud_clutter_and_advises_by_default(checkable, capsys):
     """Sub-doctrine 9.a has the cloud classes surveyed by `check --ci`. Reporting only:
     an adopter's first green run must not go red over branches already there."""
-    from vibey.cli.gh.cli import main
+    from vibey.cli.gh.services.cli import Cli
 
-    assert main(["check", "--ci"]) == 0
+    assert Cli.main(["check", "--ci"]) == 0
     err = capsys.readouterr().err
     assert "clutter: merged remote branches, never deleted: merged-work" in err
     assert "clutter: draft releases: v9.9.9-draft" in err
@@ -387,45 +390,45 @@ def test_check_ci_reports_the_cloud_clutter_and_advises_by_default(checkable, ca
 
 
 def test_check_ci_fails_on_clutter_once_the_adopter_asks_for_it(checkable, capsys):
-    from vibey.cli.gh.cli import main
+    from vibey.cli.gh.services.cli import Cli
 
     config = checkable / ".vibey-gh.toml"
     config.write_text(config.read_text() + "[tidy]\nfail_check = true\n", encoding="utf-8")
-    assert main(["check", "--ci"]) == 1
+    assert Cli.main(["check", "--ci"]) == 1
     err = capsys.readouterr().err
     assert "clutter: merged remote branches" in err
     assert "advisory" not in err
-    assert main(["check", "--ci", "--quiet"]) == 1
+    assert Cli.main(["check", "--ci", "--quiet"]) == 1
     assert capsys.readouterr().err == ""
     # still reporting only
     assert "merged-work" in _sh(checkable, "branch", "-r", "--format=%(refname:short)")
 
 
 def test_check_ci_says_nothing_when_the_survey_is_disabled(checkable, capsys):
-    from vibey.cli.gh.cli import main
+    from vibey.cli.gh.services.cli import Cli
 
     config = checkable / ".vibey-gh.toml"
     config.write_text(config.read_text() + "[tidy]\nenabled = false\n", encoding="utf-8")
-    assert main(["check", "--ci"]) == 0
+    assert Cli.main(["check", "--ci"]) == 0
     assert "clutter" not in capsys.readouterr().err
 
 
 def test_check_without_ci_never_pays_for_the_survey(checkable, monkeypatch, capsys):
     """A hook runs `check` on every commit; a fetch and two `gh` calls are not its price."""
-    from vibey.cli.gh.cli import main
+    from vibey.cli.gh.services.cli import Cli
 
     def boom(*a, **k):  # pragma: no cover - called means the guard is gone
         raise AssertionError("the local hook must not survey the forge")
 
-    monkeypatch.setattr(tidy, "survey", boom)
-    assert main(["check"]) == 0
+    monkeypatch.setattr(TidyReport, "survey", boom)
+    assert Cli.main(["check"]) == 0
     assert "clutter" not in capsys.readouterr().err
 
 
 def test_check_ci_reports_a_survey_that_could_not_judge(checkable, capsys):
     """No kept branch on origin is a notice, never a verdict: the survey found no
     clutter because it could not look, which is not the same as clean."""
-    from vibey.cli.gh.cli import main
+    from vibey.cli.gh.services.cli import Cli
 
     config = checkable / ".vibey-gh.toml"
     config.write_text(
@@ -433,9 +436,9 @@ def test_check_ci_reports_a_survey_that_could_not_judge(checkable, capsys):
         'release = "also-nope"\n',
         encoding="utf-8",
     )
-    assert main(["install"]) == 0  # the renamed branches re-render the workflows
+    assert Cli.main(["install"]) == 0  # the renamed branches re-render the workflows
     capsys.readouterr()
-    assert main(["check", "--ci"]) == 0
+    assert Cli.main(["check", "--ci"]) == 0
     err = capsys.readouterr().err
     assert "clutter: not surveyed — no kept branch resolves on origin" in err
     assert "merged remote branches" not in err
@@ -445,7 +448,7 @@ def test_survey_survives_crafted_git_output(repos, monkeypatch):
     """Defensive guards for output shapes real git rarely emits: blank tag lines
     and worktree stanzas with no path line."""
     _work, cfg = repos
-    real = tidy._git
+    real = TidyReport._git
 
     def crafted(root, *args):
         if args[:2] == ("tag", "--list"):
@@ -454,8 +457,8 @@ def test_survey_survives_crafted_git_output(repos, monkeypatch):
             return "prunable ghost\n\n" + real(root, *args)
         return real(root, *args)
 
-    monkeypatch.setattr(tidy, "_git", crafted)
-    report = tidy.survey(cfg)
+    monkeypatch.setattr(TidyReport, "_git", crafted)
+    report = TidyReport.survey(cfg)
     assert report.orphan_tags == ("orphaned-tag",)
     assert all(p for p in report.prunable_worktrees)
 
@@ -470,7 +473,7 @@ def _without_gh(monkeypatch):
             raise FileNotFoundError(2, "No such file or directory: 'gh'")
         return outer(cmd, **kw)
 
-    monkeypatch.setattr(tidy.subprocess, "run", router)
+    monkeypatch.setattr(subprocess, "run", router)
 
 
 def test_a_missing_gh_is_a_notice_never_a_crash_and_never_a_clean_bill(repos, monkeypatch):
@@ -478,7 +481,7 @@ def test_a_missing_gh_is_a_notice_never_a_crash_and_never_a_clean_bill(repos, mo
     drop out of the verdict and say why; the git-only classes still stand."""
     _work, cfg = repos
     _without_gh(monkeypatch)
-    report = tidy.survey(cfg)
+    report = TidyReport.survey(cfg)
     assert any("the GitHub CLI (`gh`) is not installed" in p for p in report.problems)
     assert any("merged branches were not judged" in p for p in report.problems)
     assert any("draft releases were not judged" in p for p in report.problems)
@@ -508,8 +511,8 @@ def test_an_unauthenticated_gh_names_the_failure_instead_of_reporting_clean(repo
             return R()
         return outer(cmd, **kw)
 
-    monkeypatch.setattr(tidy.subprocess, "run", unauthenticated)
-    report = tidy.survey(cfg)
+    monkeypatch.setattr(subprocess, "run", unauthenticated)
+    report = TidyReport.survey(cfg)
     assert any("`gh pr list` failed: gh: To use GitHub CLI" in p for p in report.problems)
     assert any("`gh release list` failed:" in p for p in report.problems)
     assert report.remote_merged == ()
@@ -519,7 +522,7 @@ def test_an_unauthenticated_gh_names_the_failure_instead_of_reporting_clean(repo
 def test_check_ci_reports_a_missing_gh_and_still_exits_zero(checkable, monkeypatch, capsys):
     """A survey that could not look must never be a verdict — not even under
     `[tidy] fail_check = true`, which is what turns clutter into a red build."""
-    from vibey.cli.gh.cli import main
+    from vibey.cli.gh.services.cli import Cli
 
     config = checkable / ".vibey-gh.toml"
     config.write_text(config.read_text() + "[tidy]\nfail_check = true\n", encoding="utf-8")
@@ -527,7 +530,7 @@ def test_check_ci_reports_a_missing_gh_and_still_exits_zero(checkable, monkeypat
     # one so the only classes left are the forge's, which nothing could look at.
     _sh(checkable, "tag", "-d", "orphaned-tag")
     _without_gh(monkeypatch)
-    assert main(["check", "--ci"]) == 0
+    assert Cli.main(["check", "--ci"]) == 0
     err = capsys.readouterr().err
     assert "clutter: not surveyed — the GitHub CLI (`gh`) is not installed" in err
     assert "clutter: merged remote branches" not in err
@@ -537,17 +540,17 @@ def test_check_ci_reports_a_missing_gh_and_still_exits_zero(checkable, monkeypat
 def test_check_ci_never_fetches_or_prunes_the_clone(checkable, monkeypatch, capsys):
     """`check` verifies; it does not write. Someone's stale `origin/*` landmarks are
     theirs, and a read-only command acquires no network dependency."""
-    from vibey.cli.gh.cli import main
+    from vibey.cli.gh.services.cli import Cli
 
     seen: list[tuple[str, ...]] = []
-    real_git = tidy._git
+    real_git = TidyReport._git
 
     def recording(root, *args):
         seen.append(args)
         return real_git(root, *args)
 
-    monkeypatch.setattr(tidy, "_git", recording)
-    assert main(["check", "--ci"]) == 0
+    monkeypatch.setattr(TidyReport, "_git", recording)
+    assert Cli.main(["check", "--ci"]) == 0
     assert seen, "the survey ran"
     assert not any(args and args[0] == "fetch" for args in seen)
     assert "clutter: merged remote branches, never deleted: merged-work" in capsys.readouterr().err
@@ -556,13 +559,13 @@ def test_check_ci_never_fetches_or_prunes_the_clone(checkable, monkeypatch, caps
 def test_quiet_check_skips_a_survey_that_cannot_move_the_exit_code(checkable, monkeypatch, capsys):
     """`--quiet` prints nothing, and with the default advisory verdict clutter cannot
     fail the build — so the two forge round trips buy nothing and are not made."""
-    from vibey.cli.gh.cli import main
+    from vibey.cli.gh.services.cli import Cli
 
     def boom(*a, **k):  # pragma: no cover - called means the guard is gone
         raise AssertionError("a quiet advisory check must not survey the forge")
 
-    monkeypatch.setattr(tidy, "survey", boom)
-    assert main(["check", "--ci", "--quiet"]) == 0
+    monkeypatch.setattr(TidyReport, "survey", boom)
+    assert Cli.main(["check", "--ci", "--quiet"]) == 0
     assert capsys.readouterr().err == ""
 
 
@@ -585,12 +588,12 @@ class _BitbucketFixture:
 
 
 def test_survey_runs_against_a_bitbucket_fixture(repos):
-    from vibey.infrastructure.gh.forge_bitbucket import BitbucketForge
+    from vibey.infrastructure.gh.services.bitbucket_forge import BitbucketForge
 
     work, _cfg = repos
     cfg = GhConfig(root=work, platform=PlatformConfig(kind="bitbucket", repository="ws/repo"))
     transport = _BitbucketFixture()
-    report = tidy.survey(
+    report = TidyReport.survey(
         cfg, forge=BitbucketForge(root=work, repository="ws/repo", transport=transport)
     )
     assert transport.calls == [("repositories/ws/repo/pullrequests?state=OPEN&pagelen=200",)]
@@ -604,7 +607,7 @@ def test_survey_runs_against_a_bitbucket_fixture(repos):
 
 
 def test_a_bitbucket_that_cannot_be_asked_leaves_merged_branches_unjudged(repos):
-    from vibey.infrastructure.gh.forge_bitbucket import BitbucketForge
+    from vibey.infrastructure.gh.services.bitbucket_forge import BitbucketForge
 
     work, _cfg = repos
     cfg = GhConfig(root=work, platform=PlatformConfig(kind="bitbucket", repository="ws/repo"))
@@ -613,6 +616,6 @@ def test_a_bitbucket_that_cannot_be_asked_leaves_merged_branches_unjudged(repos)
         repository="ws/repo",
         transport=_BitbucketFixture(problem="Bitbucket API error 401"),
     )
-    report = tidy.survey(cfg, forge=forge)
+    report = TidyReport.survey(cfg, forge=forge)
     assert report.remote_merged == ()
     assert report.problems == ("Bitbucket API error 401; merged branches were not judged",)

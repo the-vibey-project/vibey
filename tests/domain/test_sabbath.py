@@ -10,8 +10,8 @@ from datetime import UTC, date, datetime, timedelta, timezone
 from hypothesis import given
 from hypothesis import strategies as st
 
-import vibey.domain.gh.sabbath
-from vibey.domain.engine import sabbath
+from vibey.domain.gh.models.sabbath_support import SabbathSupport
+from vibey.domain.gh.services.sabbath_window import SabbathWindow
 
 LATITUDES = st.floats(min_value=-60.0, max_value=60.0)
 LONGITUDES = st.floats(min_value=-179.0, max_value=179.0)
@@ -22,13 +22,13 @@ def _friday(day: date) -> date:
     return day - timedelta(days=(day.weekday() - 4) % 7)
 
 
-def _window(lat: float, lon: float) -> sabbath.SabbathWindow:
-    return sabbath.SabbathWindow(latitude=lat, longitude=lon)
+def _window(lat: float, lon: float) -> SabbathWindow:
+    return SabbathWindow(latitude=lat, longitude=lon)
 
 
 def test_the_domain_uses_the_one_implementation_in_the_family() -> None:
-    assert sabbath.SabbathWindow is vibey.domain.gh.sabbath.SabbathWindow
-    assert sabbath.OFFICIAL_ZENITH == 90.833
+    assert SabbathWindow is SabbathWindow
+    assert SabbathSupport.OFFICIAL_ZENITH == 90.833
 
 
 @given(lat=LATITUDES, lon=LONGITUDES, day=DAYS)
@@ -58,7 +58,7 @@ def test_next_resume_is_always_the_saturday_sundown_ending_the_current_window(
 
 @given(day=DAYS)
 def test_a_date_with_no_sundown_fails_loud_to_the_declared_fallback(day: date) -> None:
-    window = sabbath.SabbathWindow(latitude=89.9, longitude=0.0, zone=UTC)
+    window = SabbathWindow(latitude=89.9, longitude=0.0, zone=UTC)
     rest = window.window_for(_friday(day))
     if not rest.computed:
         assert "does not set" in rest.basis

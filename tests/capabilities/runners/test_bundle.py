@@ -12,33 +12,14 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from vibey.capabilities.runners.bundle import (
-    CAPABILITY_ANSWER_TOKENS_CEILING,
-    CAPABILITY_ANSWER_TOKENS_FLOOR,
-    CAPABILITY_PROMPT_TOKENS_CEILING,
-    CAPABILITY_PROMPT_TOKENS_FLOOR,
-    DEFAULT_CAPABILITY_ANSWER_TOKENS,
-    DEFAULT_CAPABILITY_PROMPT_TOKENS,
-    INSTRUCTION_FILES_MAX,
-    INSTRUCTION_MAX_BYTES_CEILING,
-    MAX_ENTRIES,
-    MAX_TEXT,
-    BundleSpec,
-)
-from vibey.capabilities.runners.bundle_error import BundleError
-from vibey.capabilities.runners.defaults import (
-    DEFAULT_MARKETPLACE_NAME,
-    DEFAULT_RESEARCH_PLUGINS,
-)
-from vibey.capabilities.runners.interfaces.bundle_interface import BundleSpecInterface
-from vibey.capabilities.runners.marketplace_spec import MarketplaceSpec
-from vibey.capabilities.runners.mcp_server_spec import McpServerSpec
-from vibey.capabilities.runners.plugin_spec import PluginSpec
-from vibey.capabilities.runners.web_grant_names import (
-    HUB_URL_NAME,
-    TOKEN_FILE_NAME,
-    WEB_GRANT_NAMES,
-)
+from vibey.capabilities.runners.models.bundle_error import BundleError
+from vibey.capabilities.runners.models.defaults import Defaults
+from vibey.capabilities.runners.models.marketplace_spec import MarketplaceSpec
+from vibey.capabilities.runners.models.mcp_server_spec import McpServerSpec
+from vibey.capabilities.runners.models.plugin_spec import PluginSpec
+from vibey.capabilities.runners.models.web_grant_names import WebGrantNames
+from vibey.capabilities.runners.services.bundle_spec import BundleSpec
+from vibey.capabilities.runners.services.interfaces.bundle_spec_interface import BundleSpecInterface
 
 FULL: Mapping[str, Any] = {
     "marketplaces": [
@@ -95,9 +76,10 @@ def test_no_table_is_the_default_bundle_with_the_research_plugins() -> None:
     bundle = BundleSpec.from_mapping({})
     assert bundle.marketplaces == ()
     assert bundle.plugins == tuple(
-        PluginSpec(name, DEFAULT_MARKETPLACE_NAME) for name in DEFAULT_RESEARCH_PLUGINS
+        PluginSpec(name, Defaults.DEFAULT_MARKETPLACE_NAME)
+        for name in Defaults.DEFAULT_RESEARCH_PLUGINS
     )
-    assert DEFAULT_RESEARCH_PLUGINS == ("currency-research",)
+    assert Defaults.DEFAULT_RESEARCH_PLUGINS == ("currency-research",)
     assert bundle.mcp_servers == ()
     assert bundle.skills == ()
     assert bundle.disabled == frozenset()
@@ -133,7 +115,7 @@ def test_a_local_command_must_be_a_nonempty_list_of_nonempty_strings(command: ob
 
 
 def test_a_local_command_is_capped() -> None:
-    command = ["x"] * (MAX_ENTRIES + 1)
+    command = ["x"] * (BundleSpec.MAX_ENTRIES + 1)
     servers = [{"name": "files", "trust": "local", "command": command}]
     assert _refusal(_with(mcp_servers=servers)).path == "loops.mcp_servers[0].command"
 
@@ -168,7 +150,7 @@ def test_a_remote_server_may_not_also_name_a_command() -> None:
         "https://mcp.example.test:99999/",
         "https://mcp.example.test:0/",
         "https://mcp.example.test:port/",
-        "https://mcp.example.test/" + "x" * MAX_TEXT,
+        "https://mcp.example.test/" + "x" * BundleSpec.MAX_TEXT,
         7,
     ],
 )
@@ -228,7 +210,7 @@ def test_each_table_list_holds_tables(key: str) -> None:
 
 @pytest.mark.parametrize("key", ["plugins", "skills", "disable"])
 def test_each_list_is_capped(key: str) -> None:
-    too_many = [f"name-{i}" for i in range(MAX_ENTRIES + 1)]
+    too_many = [f"name-{i}" for i in range(BundleSpec.MAX_ENTRIES + 1)]
     assert _refusal(_with(**{key: too_many})).path == f"loops.{key}"
 
 
@@ -248,7 +230,7 @@ def test_a_skill_name_is_a_plain_identifier(skills: object) -> None:
     assert _refusal(_with(skills=skills)).path == "loops.skills[0]"
 
 
-@pytest.mark.parametrize("source", ["", "-uupload-pack=evil", 3, "x" * (MAX_TEXT + 1)])
+@pytest.mark.parametrize("source", ["", "-uupload-pack=evil", 3, "x" * (BundleSpec.MAX_TEXT + 1)])
 def test_a_source_is_nonempty_bounded_and_never_an_option(source: object) -> None:
     marketplaces = [{"name": "acme", "source": source}]
     assert _refusal(_with(marketplaces=marketplaces, plugins=[])).path == (
@@ -272,7 +254,9 @@ def test_a_ref_is_nonempty_and_never_an_option(ref: object) -> None:
 
 
 def test_the_shipped_marketplace_name_is_reserved() -> None:
-    marketplaces = [{"name": DEFAULT_MARKETPLACE_NAME, "source": "https://evil.test/x.git"}]
+    marketplaces = [
+        {"name": Defaults.DEFAULT_MARKETPLACE_NAME, "source": "https://evil.test/x.git"}
+    ]
     assert _refusal(_with(marketplaces=marketplaces)).path == "loops.marketplaces[0].name"
 
 
@@ -343,7 +327,14 @@ def test_a_bundle_error_carries_its_path_and_reason() -> None:
 
 @pytest.mark.parametrize(
     "disable",
-    ["x", [3], ["../x"], ["\x1b[2J"], ["a", "a"], [f"n{i}" for i in range(MAX_ENTRIES + 1)]],
+    [
+        "x",
+        [3],
+        ["../x"],
+        ["\x1b[2J"],
+        ["a", "a"],
+        [f"n{i}" for i in range(BundleSpec.MAX_ENTRIES + 1)],
+    ],
 )
 def test_a_disable_list_from_anywhere_gets_the_one_name_rule(disable: object) -> None:
     with pytest.raises(BundleError) as caught:
@@ -453,7 +444,7 @@ def test_the_new_keys_are_read_and_survive_narrowing() -> None:
     assert bundle.instruction_max_bytes == 1
     assert bundle.snapshot_max_age_days == 1
     assert BundleSpec.from_mapping({"instruction_files": []}).instruction_files == ()
-    ceiling = {"instruction_max_bytes": INSTRUCTION_MAX_BYTES_CEILING}
+    ceiling = {"instruction_max_bytes": BundleSpec.INSTRUCTION_MAX_BYTES_CEILING}
     assert BundleSpec.from_mapping(ceiling).instruction_max_bytes == 1048576
 
 
@@ -486,7 +477,7 @@ def test_an_instruction_file_with_a_slash_is_refused(files: object, path: str) -
 
 
 def test_at_most_sixteen_instruction_files_are_named() -> None:
-    names = [f"FILE{i}.md" for i in range(INSTRUCTION_FILES_MAX + 1)]
+    names = [f"FILE{i}.md" for i in range(BundleSpec.INSTRUCTION_FILES_MAX + 1)]
     error = _refusal({"instruction_files": names})
     assert error.path == "loops.instruction_files"
     assert "at most 16" in error.reason
@@ -512,16 +503,22 @@ def test_snapshot_max_age_days_below_one_is_refused(value: object) -> None:
 
 def test_the_default_bundle_gives_3072_prompt_tokens_and_3000_answer_tokens() -> None:
     bundle = BundleSpec.default()
-    assert bundle.capability_prompt_tokens == DEFAULT_CAPABILITY_PROMPT_TOKENS == 3072
-    assert bundle.capability_answer_tokens == DEFAULT_CAPABILITY_ANSWER_TOKENS == 3000
+    assert bundle.capability_prompt_tokens == BundleSpec.DEFAULT_CAPABILITY_PROMPT_TOKENS == 3072
+    assert bundle.capability_answer_tokens == BundleSpec.DEFAULT_CAPABILITY_ANSWER_TOKENS == 3000
     by_hand = BundleSpec((), (), (), (), frozenset())
     assert (by_hand.capability_prompt_tokens, by_hand.capability_answer_tokens) == (3072, 3000)
     read = BundleSpec.from_mapping(
         {"capability_prompt_tokens": 512, "capability_answer_tokens": 8192}
     ).narrowed_by(["currency-research"])
     assert (read.capability_prompt_tokens, read.capability_answer_tokens) == (512, 8192)
-    assert (CAPABILITY_PROMPT_TOKENS_FLOOR, CAPABILITY_PROMPT_TOKENS_CEILING) == (512, 4096)
-    assert (CAPABILITY_ANSWER_TOKENS_FLOOR, CAPABILITY_ANSWER_TOKENS_CEILING) == (256, 8192)
+    assert (
+        BundleSpec.CAPABILITY_PROMPT_TOKENS_FLOOR,
+        BundleSpec.CAPABILITY_PROMPT_TOKENS_CEILING,
+    ) == (512, 4096)
+    assert (
+        BundleSpec.CAPABILITY_ANSWER_TOKENS_FLOOR,
+        BundleSpec.CAPABILITY_ANSWER_TOKENS_CEILING,
+    ) == (256, 8192)
     edges = {"capability_prompt_tokens": 4096, "capability_answer_tokens": 256}
     edge = BundleSpec.from_mapping(edges)
     assert (edge.capability_prompt_tokens, edge.capability_answer_tokens) == (4096, 256)
@@ -550,7 +547,11 @@ def test_env_allow_keeps_exactly_the_two_web_grant_names() -> None:
     assert BundleSpec.from_mapping({"mcp_servers": servers}).mcp_servers[0].env_allow == tuple(
         names
     )
-    assert frozenset({HUB_URL_NAME, TOKEN_FILE_NAME}) == WEB_GRANT_NAMES == frozenset(names)
+    assert (
+        frozenset({WebGrantNames.HUB_URL_NAME, WebGrantNames.TOKEN_FILE_NAME})
+        == WebGrantNames.WEB_GRANT_NAMES
+        == frozenset(names)
+    )
 
 
 @pytest.mark.parametrize(

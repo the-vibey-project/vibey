@@ -5,11 +5,16 @@ import json
 from datetime import UTC, datetime
 from uuid import UUID
 
-from vibey.application.engine.dto import BudgetChange, HumanGateRecord, ProjectBudget
-from vibey.cli.engine.budget import RESUME_UNDER_THE_STORED_CAPS, BudgetPresenter
-from vibey.cli.engine.gate_answers import GATE_ANSWERS
-from vibey.domain.engine.budget import BudgetLedger
-from vibey.domain.engine.budget_caps import CapChange, CapField, CapHistoryEntry
+from vibey.application.engine.contracts.budget_change import BudgetChange
+from vibey.application.engine.contracts.human_gate_record import HumanGateRecord
+from vibey.application.engine.contracts.project_budget import ProjectBudget
+from vibey.cli.engine.services.budget_presenter import BudgetPresenter
+from vibey.cli.engine.services.budget_support import BudgetSupport
+from vibey.cli.engine.services.gate_answers import GateAnswers
+from vibey.domain.engine.models.cap_field import CapField
+from vibey.domain.engine.models.cap_history_entry import CapHistoryEntry
+from vibey.domain.engine.services.budget_ledger import BudgetLedger
+from vibey.domain.engine.services.cap_change import CapChange
 
 PID = UUID("6f1c2a0e-0000-4000-8000-00000000b1d6")
 AT = datetime(2026, 9, 24, 15, 2, tzinfo=UTC)
@@ -154,5 +159,5 @@ def test_a_change_lists_what_moved_then_the_budget_then_every_parked_job() -> No
 def test_after_a_cap_change_the_parked_gate_is_answered_to_resume_not_to_grant() -> None:
     """`vibey gates` answers a budget gate with a grant for one job; here the stored cap
     already changed, so the same renderer is given the one rule that says so."""
-    assert RESUME_UNDER_THE_STORED_CAPS.command(_gate(1)).endswith("--raw '{}'")
-    assert GATE_ANSWERS.command(_gate(1)).endswith("""--raw '{"max_dollars": N}'""")
+    assert BudgetSupport.RESUME_UNDER_THE_STORED_CAPS.command(_gate(1)).endswith("--raw '{}'")
+    assert GateAnswers.gate_answers().command(_gate(1)).endswith("""--raw '{"max_dollars": N}'""")

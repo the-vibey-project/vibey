@@ -5,17 +5,19 @@ from pathlib import Path
 from uuid import UUID, uuid4
 
 from tests.application.fakes import FakeJobRepository, handle_leased, make_job
-from vibey.application.engine.build_verify_handler import (
-    BuildVerifyHandler,
-    GateResult,
-    VerifyIndependencePolicy,
+from vibey.application.engine.contracts.engine_event import EngineEvent
+from vibey.application.engine.models.defer import Defer
+from vibey.application.engine.models.failure import Failure
+from vibey.application.engine.models.gate_result import GateResult
+from vibey.application.engine.models.success import Success
+from vibey.application.engine.models.verify_independence_policy import VerifyIndependencePolicy
+from vibey.application.engine.services.build_verify_handler import BuildVerifyHandler
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.failure_class import FailureClass
+from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
+    ClaudeloopLocalDescriptors,
 )
-from vibey.application.engine.dto import EngineEvent
-from vibey.application.engine.worker import Defer, Failure, Success
-from vibey.domain.engine.engine import EngineId
-from vibey.domain.engine.job import FailureClass
-from vibey.infrastructure.engine.engines.descriptors import CLAUDELOOP, CODEXLOOP
-from vibey.infrastructure.engine.engines.scripted import ScriptedEngine
+from vibey.infrastructure.engine.services.scripted_engine import ScriptedEngine
 
 
 class FakeWorktrees:
@@ -70,7 +72,9 @@ def _job(**overrides: object):  # type: ignore[no-untyped-def]
 async def test_successful_verify_runs_gates_reviews_the_diff_and_enqueues_integrate(
     tmp_path: Path,
 ) -> None:
-    reviewer = ScriptedEngine(descriptor=CLAUDELOOP, base_dir=tmp_path / "engine")
+    reviewer = ScriptedEngine(
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
+    )
     gates = FakeGateRunner()
     ledger = FakeLedger()
     jobs = FakeJobRepository()
@@ -106,7 +110,9 @@ async def test_successful_verify_runs_gates_reviews_the_diff_and_enqueues_integr
 
 
 async def test_rejects_wrong_kind_and_missing_work_item_id(tmp_path: Path) -> None:
-    reviewer = ScriptedEngine(descriptor=CLAUDELOOP, base_dir=tmp_path / "engine")
+    reviewer = ScriptedEngine(
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
+    )
     handler = BuildVerifyHandler(
         worktrees=FakeWorktrees(tmp_path),
         gates=FakeGateRunner(),
@@ -127,7 +133,9 @@ async def test_rejects_wrong_kind_and_missing_work_item_id(tmp_path: Path) -> No
 
 
 async def test_rejects_a_reviewer_that_matches_the_implementer(tmp_path: Path) -> None:
-    reviewer = ScriptedEngine(descriptor=CLAUDELOOP, base_dir=tmp_path / "engine")
+    reviewer = ScriptedEngine(
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
+    )
     handler = BuildVerifyHandler(
         worktrees=FakeWorktrees(tmp_path),
         gates=FakeGateRunner(),
@@ -153,7 +161,9 @@ async def test_a_one_engine_pool_verifies_its_own_work_and_says_so(tmp_path: Pat
     handler = BuildVerifyHandler(
         worktrees=FakeWorktrees(tmp_path),
         gates=FakeGateRunner(),
-        reviewer=ScriptedEngine(descriptor=CLAUDELOOP, base_dir=tmp_path / "engine"),
+        reviewer=ScriptedEngine(
+            descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
+        ),
         ledger=ledger,
         jobs=jobs,
         clock=FixedClock(),
@@ -194,7 +204,9 @@ async def test_a_pool_with_a_second_engine_still_rejects_a_self_review(tmp_path:
     handler = BuildVerifyHandler(
         worktrees=FakeWorktrees(tmp_path),
         gates=FakeGateRunner(),
-        reviewer=ScriptedEngine(descriptor=CLAUDELOOP, base_dir=tmp_path / "engine"),
+        reviewer=ScriptedEngine(
+            descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
+        ),
         ledger=ledger,
         jobs=FakeJobRepository(),
         clock=FixedClock(),
@@ -218,7 +230,9 @@ async def test_a_rotated_reviewer_records_no_waiver(tmp_path: Path) -> None:
     handler = BuildVerifyHandler(
         worktrees=FakeWorktrees(tmp_path),
         gates=FakeGateRunner(),
-        reviewer=ScriptedEngine(descriptor=CLAUDELOOP, base_dir=tmp_path / "engine"),
+        reviewer=ScriptedEngine(
+            descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
+        ),
         ledger=ledger,
         jobs=FakeJobRepository(),
         clock=FixedClock(),
@@ -235,7 +249,9 @@ async def test_a_rotated_reviewer_records_no_waiver(tmp_path: Path) -> None:
 
 
 async def test_a_failing_gate_command_fails_as_work(tmp_path: Path) -> None:
-    reviewer = ScriptedEngine(descriptor=CLAUDELOOP, base_dir=tmp_path / "engine")
+    reviewer = ScriptedEngine(
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
+    )
     gates = FakeGateRunner(returncode=1, stderr="assertion failed")
     handler = BuildVerifyHandler(
         worktrees=FakeWorktrees(tmp_path),
@@ -256,7 +272,9 @@ async def test_a_failing_gate_command_fails_as_work(tmp_path: Path) -> None:
 
 
 async def test_no_criteria_checked_fails_as_work(tmp_path: Path) -> None:
-    reviewer = ScriptedEngine(descriptor=CLAUDELOOP, base_dir=tmp_path / "engine")
+    reviewer = ScriptedEngine(
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
+    )
     handler = BuildVerifyHandler(
         worktrees=FakeWorktrees(tmp_path),
         gates=FakeGateRunner(),
@@ -277,7 +295,7 @@ async def test_no_criteria_checked_fails_as_work(tmp_path: Path) -> None:
 async def test_reviewer_rejection_fails_as_work(tmp_path: Path) -> None:
     now = datetime(2026, 1, 1, tzinfo=UTC).isoformat()
     reviewer = ScriptedEngine(
-        descriptor=CODEXLOOP,
+        descriptor=ClaudeloopLocalDescriptors.CODEXLOOP,
         base_dir=tmp_path / "engine",
         script=[{"kind": "SessionSeeded", "at": now, "payload": {"seed_digest": "d1"}}],
     )
@@ -299,7 +317,7 @@ async def test_reviewer_rejection_fails_as_work(tmp_path: Path) -> None:
 async def test_reviewer_rejection_with_exit_code_uses_engine_attribution(tmp_path: Path) -> None:
     now = datetime(2026, 1, 1, tzinfo=UTC).isoformat()
     reviewer = ScriptedEngine(
-        descriptor=CODEXLOOP,
+        descriptor=ClaudeloopLocalDescriptors.CODEXLOOP,
         base_dir=tmp_path / "engine",
         script=[{"kind": "SessionSeeded", "at": now, "payload": {"seed_digest": "d1"}}],
         exit_code_script=[137],
@@ -328,12 +346,14 @@ async def test_a_reviewer_whose_backend_is_misconfigured_parks_rather_than_rejec
 ) -> None:
     """Exit 78: the reviewer never judged the diff, so recording a rejection would be
     false and retrying would repeat the same fault. The job parks for the fix."""
-    from vibey.application.engine.worker import Park
-    from vibey.infrastructure.engine.engines.descriptors import CLAUDELOOP_LOCAL
+    from vibey.application.engine.models.park import Park
+    from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
+        ClaudeloopLocalDescriptors,
+    )
 
     now = datetime(2026, 1, 1, tzinfo=UTC).isoformat()
     reviewer = ScriptedEngine(
-        descriptor=CLAUDELOOP_LOCAL,
+        descriptor=ClaudeloopLocalDescriptors.claudeloop_local(),
         base_dir=tmp_path / "engine",
         script=[{"kind": "SessionSeeded", "at": now, "payload": {"seed_digest": "d1"}}],
         exit_code_script=[78],
@@ -358,22 +378,24 @@ def test_gate_output_tail_prefers_both_streams_and_labels_stdout() -> None:
     """pytest prints the actual failure to stdout; stderr often carries
     only warnings. Both must appear (tail-capped), or the operator sees a
     deprecation warning and no failure -- caught live."""
-    from vibey.application.engine.build_verify_handler import gate_output_tail
+    from vibey.application.engine.services.build_verify_handler import BuildVerifyHandler
 
-    both = gate_output_tail(GateResult(1, "FAILED test_x - assert 1 == 0", "some warning"))
+    both = BuildVerifyHandler.gate_output_tail(
+        GateResult(1, "FAILED test_x - assert 1 == 0", "some warning")
+    )
     assert "some warning" in both
     assert "[stdout] FAILED test_x" in both
 
-    stdout_only = gate_output_tail(GateResult(1, "FAILED test_y", ""))
+    stdout_only = BuildVerifyHandler.gate_output_tail(GateResult(1, "FAILED test_y", ""))
     assert stdout_only == "[stdout] FAILED test_y"
 
-    stderr_only = gate_output_tail(GateResult(1, "", "boom"))
+    stderr_only = BuildVerifyHandler.gate_output_tail(GateResult(1, "", "boom"))
     assert stderr_only == "boom"
 
-    silent = gate_output_tail(GateResult(1, "", ""))
+    silent = BuildVerifyHandler.gate_output_tail(GateResult(1, "", ""))
     assert silent == "(no output)"
 
-    capped = gate_output_tail(GateResult(1, "x" * 5000, ""), limit=100)
+    capped = BuildVerifyHandler.gate_output_tail(GateResult(1, "x" * 5000, ""), limit=100)
     assert len(capped) <= 120
 
 
@@ -383,7 +405,7 @@ def test_gate_output_tail_prefers_both_streams_and_labels_stdout() -> None:
 def _repair_policy(events: list) -> "VerifyRepairPolicy":  # type: ignore[no-untyped-def]  # noqa: F821
     from datetime import UTC, datetime, timedelta
 
-    from vibey.application.engine.build_verify_handler import VerifyRepairPolicy
+    from vibey.application.engine.models.verify_repair_policy import VerifyRepairPolicy
 
     class _Reader:
         async def all_for_project(self, project_id):  # type: ignore[no-untyped-def]
@@ -401,8 +423,10 @@ def _repair_policy(events: list) -> "VerifyRepairPolicy":  # type: ignore[no-unt
 def _finding_event(cycle: int, kind: "EventKind", finding_id: str):  # type: ignore[no-untyped-def]  # noqa: F821
     from uuid import uuid4 as _uuid4
 
-    from vibey.domain.engine.ledger import LedgerEvent, Provenance, digest_event
-    from vibey.domain.engine.phase import Phase as _Phase
+    from vibey.domain.engine.models.ledger_event import LedgerEvent
+    from vibey.domain.engine.models.phase import Phase as _Phase
+    from vibey.domain.engine.models.provenance import Provenance
+    from vibey.domain.engine.services.ledger import Ledger
 
     payload = {"finding_id": finding_id}
     return LedgerEvent(
@@ -419,7 +443,7 @@ def _finding_event(cycle: int, kind: "EventKind", finding_id: str):  # type: ign
         provenance=Provenance.AGENT,
         produced_at=datetime(2026, 8, 19, tzinfo=UTC),
         payload=payload,
-        digest=digest_event(payload),
+        digest=Ledger.digest_event(payload),
     )
 
 
@@ -433,7 +457,9 @@ async def test_first_gate_failure_raises_a_finding_and_enqueues_a_repair(tmp_pat
     handler = BuildVerifyHandler(
         worktrees=FakeWorktrees(tmp_path),
         gates=FakeGateRunner(returncode=1, stderr="warning only"),
-        reviewer=ScriptedEngine(descriptor=CLAUDELOOP, base_dir=tmp_path / "r"),
+        reviewer=ScriptedEngine(
+            descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "r"
+        ),
         ledger=ledger,
         jobs=jobs,
         clock=FixedClock(),
@@ -442,7 +468,7 @@ async def test_first_gate_failure_raises_a_finding_and_enqueues_a_repair(tmp_pat
 
     outcome = await handle_leased(handler, _job())
 
-    from vibey.application.engine.worker import Defer
+    from vibey.application.engine.models.defer import Defer
 
     assert isinstance(outcome, Defer)
     assert outcome.retry_at == _dt(2026, 8, 19, tzinfo=_UTC) + _td(minutes=10)
@@ -460,8 +486,8 @@ async def test_first_gate_failure_raises_a_finding_and_enqueues_a_repair(tmp_pat
 
 
 async def test_gate_failure_with_a_repair_in_flight_only_defers(tmp_path: Path) -> None:
-    from vibey.application.engine.worker import Defer
-    from vibey.domain.engine.ledger import EventKind
+    from vibey.application.engine.models.defer import Defer
+    from vibey.domain.engine.models.event_kind import EventKind
 
     job = _job()
     open_finding = _finding_event(job.cycle, EventKind.FINDING_RAISED, "f_verify_item-1_aaaa1111")
@@ -470,7 +496,9 @@ async def test_gate_failure_with_a_repair_in_flight_only_defers(tmp_path: Path) 
     handler = BuildVerifyHandler(
         worktrees=FakeWorktrees(tmp_path),
         gates=FakeGateRunner(returncode=1),
-        reviewer=ScriptedEngine(descriptor=CLAUDELOOP, base_dir=tmp_path / "r"),
+        reviewer=ScriptedEngine(
+            descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "r"
+        ),
         ledger=ledger,
         jobs=jobs,
         clock=FixedClock(),
@@ -486,8 +514,8 @@ async def test_gate_failure_with_a_repair_in_flight_only_defers(tmp_path: Path) 
 
 
 async def test_exhausted_repair_rounds_park_for_a_human(tmp_path: Path) -> None:
-    from vibey.application.engine.worker import Park
-    from vibey.domain.engine.ledger import EventKind
+    from vibey.application.engine.models.park import Park
+    from vibey.domain.engine.models.event_kind import EventKind
 
     job = _job()
     history = []
@@ -498,7 +526,9 @@ async def test_exhausted_repair_rounds_park_for_a_human(tmp_path: Path) -> None:
     handler = BuildVerifyHandler(
         worktrees=FakeWorktrees(tmp_path),
         gates=FakeGateRunner(returncode=1),
-        reviewer=ScriptedEngine(descriptor=CLAUDELOOP, base_dir=tmp_path / "r"),
+        reviewer=ScriptedEngine(
+            descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "r"
+        ),
         ledger=FakeLedger(),
         jobs=FakeJobRepository(),
         clock=FixedClock(),
@@ -512,7 +542,7 @@ async def test_exhausted_repair_rounds_park_for_a_human(tmp_path: Path) -> None:
 
 
 async def test_success_resolves_this_items_open_findings(tmp_path: Path) -> None:
-    from vibey.domain.engine.ledger import EventKind
+    from vibey.domain.engine.models.event_kind import EventKind
 
     job = _job()
     events = [
@@ -529,7 +559,9 @@ async def test_success_resolves_this_items_open_findings(tmp_path: Path) -> None
     handler = BuildVerifyHandler(
         worktrees=FakeWorktrees(tmp_path),
         gates=FakeGateRunner(),
-        reviewer=ScriptedEngine(descriptor=CLAUDELOOP, base_dir=tmp_path / "r"),
+        reviewer=ScriptedEngine(
+            descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "r"
+        ),
         ledger=ledger,
         jobs=FakeJobRepository(),
         clock=FixedClock(),
@@ -549,7 +581,9 @@ async def test_without_a_repair_policy_gate_failure_stays_a_plain_failure(
     handler = BuildVerifyHandler(
         worktrees=FakeWorktrees(tmp_path),
         gates=FakeGateRunner(returncode=1, stderr="boom"),
-        reviewer=ScriptedEngine(descriptor=CLAUDELOOP, base_dir=tmp_path / "r"),
+        reviewer=ScriptedEngine(
+            descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "r"
+        ),
         ledger=FakeLedger(),
         jobs=FakeJobRepository(),
         clock=FixedClock(),
@@ -570,9 +604,10 @@ async def test_an_answered_gate_can_grant_more_repair_rounds(tmp_path: Path) -> 
     from datetime import timedelta as _td
 
     from tests.application.fakes import FakeHumanGateRepository
-    from vibey.application.engine.build_verify_handler import VerifyRepairPolicy
-    from vibey.application.engine.worker import Defer, Park
-    from vibey.domain.engine.ledger import EventKind
+    from vibey.application.engine.models.defer import Defer
+    from vibey.application.engine.models.park import Park
+    from vibey.application.engine.models.verify_repair_policy import VerifyRepairPolicy
+    from vibey.domain.engine.models.event_kind import EventKind
 
     job = _job()
     history = []
@@ -598,7 +633,9 @@ async def test_an_answered_gate_can_grant_more_repair_rounds(tmp_path: Path) -> 
         return BuildVerifyHandler(
             worktrees=FakeWorktrees(tmp_path),
             gates=FakeGateRunner(returncode=1),
-            reviewer=ScriptedEngine(descriptor=CLAUDELOOP, base_dir=tmp_path / "r"),
+            reviewer=ScriptedEngine(
+                descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "r"
+            ),
             ledger=FakeLedger(),
             jobs=FakeJobRepository(),
             clock=FixedClock(),
@@ -634,7 +671,9 @@ async def test_a_failing_gate_on_a_solo_pool_records_no_waiver(tmp_path: Path) -
     handler = BuildVerifyHandler(
         worktrees=FakeWorktrees(tmp_path),
         gates=FakeGateRunner(returncode=1, stderr="assertion failed"),
-        reviewer=ScriptedEngine(descriptor=CLAUDELOOP, base_dir=tmp_path / "engine"),
+        reviewer=ScriptedEngine(
+            descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
+        ),
         ledger=ledger,
         jobs=FakeJobRepository(),
         clock=FixedClock(),
@@ -664,7 +703,7 @@ async def test_a_rejected_self_review_on_a_solo_pool_records_no_waiver(tmp_path:
         worktrees=FakeWorktrees(tmp_path),
         gates=FakeGateRunner(),
         reviewer=ScriptedEngine(
-            descriptor=CLAUDELOOP,
+            descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP,
             base_dir=tmp_path / "engine",
             script=[{"kind": "SessionSeeded", "at": now, "payload": {"seed_digest": "d1"}}],
         ),
@@ -685,23 +724,26 @@ async def test_a_rejected_self_review_on_a_solo_pool_records_no_waiver(tmp_path:
 
 
 def test_granted_max_rounds_parses_both_forms_and_rejects_junk() -> None:
-    from vibey.application.engine.build_verify_handler import granted_max_rounds
+    from vibey.application.engine.services.build_verify_handler import BuildVerifyHandler
 
-    assert granted_max_rounds({"max_rounds": 6}) == 6
-    assert granted_max_rounds({"answers": {"max_rounds": "7"}}) == 7
-    assert granted_max_rounds({"max_rounds": True}) is None
-    assert granted_max_rounds({"max_rounds": "lots"}) is None
-    assert granted_max_rounds({"resolution": "fixed by hand"}) is None
+    assert BuildVerifyHandler.granted_max_rounds({"max_rounds": 6}) == 6
+    assert BuildVerifyHandler.granted_max_rounds({"answers": {"max_rounds": "7"}}) == 7
+    assert BuildVerifyHandler.granted_max_rounds({"max_rounds": True}) is None
+    assert BuildVerifyHandler.granted_max_rounds({"max_rounds": "lots"}) is None
+    assert BuildVerifyHandler.granted_max_rounds({"resolution": "fixed by hand"}) is None
 
 
 def test_granted_amount_parses_floats_and_rejects_junk() -> None:
-    from vibey.application.engine.build_verify_handler import granted_amount
+    from vibey.application.engine.services.build_verify_handler import BuildVerifyHandler
 
-    assert granted_amount({"max_dollars": 12.5}, "max_dollars") == 12.5
-    assert granted_amount({"answers": {"max_dollars": "7.25"}}, "max_dollars") == 7.25
-    assert granted_amount({"max_dollars": True}, "max_dollars") is None
-    assert granted_amount({"max_dollars": "plenty"}, "max_dollars") is None
-    assert granted_amount({"unrelated": 1}, "max_dollars") is None
+    assert BuildVerifyHandler.granted_amount({"max_dollars": 12.5}, "max_dollars") == 12.5
+    assert (
+        BuildVerifyHandler.granted_amount({"answers": {"max_dollars": "7.25"}}, "max_dollars")
+        == 7.25
+    )
+    assert BuildVerifyHandler.granted_amount({"max_dollars": True}, "max_dollars") is None
+    assert BuildVerifyHandler.granted_amount({"max_dollars": "plenty"}, "max_dollars") is None
+    assert BuildVerifyHandler.granted_amount({"unrelated": 1}, "max_dollars") is None
 
 
 # ── a capacity rejection outranks the diff review's verdict (#215) ───────────
@@ -741,7 +783,7 @@ async def test_a_capacity_rejected_review_defers_as_capacity_not_a_work_failure(
         worktrees=FakeWorktrees(tmp_path),
         gates=FakeGateRunner(),
         reviewer=ScriptedEngine(
-            descriptor=CODEXLOOP,
+            descriptor=ClaudeloopLocalDescriptors.CODEXLOOP,
             base_dir=tmp_path / "engine",
             script=_capacity_rejected_review(),
         ),
@@ -773,7 +815,7 @@ async def test_a_capacity_rejected_self_review_writes_no_waiver_and_resolves_not
     item's open repair findings and, on a solo pool, records that the item
     "was verified by its own implementer". A reviewer that ran out of
     capacity verified nothing, so neither entry may be written."""
-    from vibey.domain.engine.ledger import EventKind
+    from vibey.domain.engine.models.event_kind import EventKind
 
     job = _job(requirement={"implementer_engine_id": "claudeloop"})
     open_finding = _finding_event(job.cycle, EventKind.FINDING_RAISED, "f_verify_item-1_aaaa1111")
@@ -783,7 +825,7 @@ async def test_a_capacity_rejected_self_review_writes_no_waiver_and_resolves_not
         worktrees=FakeWorktrees(tmp_path),
         gates=FakeGateRunner(),
         reviewer=ScriptedEngine(
-            descriptor=CLAUDELOOP,
+            descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP,
             base_dir=tmp_path / "engine",
             script=_capacity_rejected_review(),
         ),
@@ -812,7 +854,7 @@ async def test_the_capacity_backoff_is_configurable(tmp_path: Path) -> None:
         worktrees=FakeWorktrees(tmp_path),
         gates=FakeGateRunner(),
         reviewer=ScriptedEngine(
-            descriptor=CODEXLOOP,
+            descriptor=ClaudeloopLocalDescriptors.CODEXLOOP,
             base_dir=tmp_path / "engine",
             script=_capacity_rejected_review(),
         ),
@@ -838,7 +880,9 @@ async def test_a_review_past_its_wall_clock_limit_fails_as_the_reviewers(tmp_pat
     handler = BuildVerifyHandler(
         worktrees=FakeWorktrees(tmp_path),
         gates=FakeGateRunner(),
-        reviewer=_HangingEngine(descriptor=CODEXLOOP, base_dir=tmp_path / "engine"),
+        reviewer=_HangingEngine(
+            descriptor=ClaudeloopLocalDescriptors.CODEXLOOP, base_dir=tmp_path / "engine"
+        ),
         ledger=FakeLedger(),
         jobs=FakeJobRepository(),
         clock=FixedClock(),
@@ -865,7 +909,7 @@ NEXT_MISSING = (
 
 
 def _raised_with_text(cycle: int, finding_id: str, text: str, *, at: datetime | None = None):  # type: ignore[no-untyped-def]
-    from vibey.domain.engine.ledger import EventKind
+    from vibey.domain.engine.models.event_kind import EventKind
 
     event = _finding_event(cycle, EventKind.FINDING_RAISED, finding_id)
     payload = {"finding_id": finding_id, "text": text}
@@ -873,13 +917,13 @@ def _raised_with_text(cycle: int, finding_id: str, text: str, *, at: datetime | 
 
 
 def _resolved(cycle: int, finding_id: str):  # type: ignore[no-untyped-def]
-    from vibey.domain.engine.ledger import EventKind
+    from vibey.domain.engine.models.event_kind import EventKind
 
     return _finding_event(cycle, EventKind.FINDING_RESOLVED, finding_id)
 
 
 def _handler_for(tmp_path: Path, history: list, *, stderr: str, gates=None, ledger=None, jobs=None):  # type: ignore[no-untyped-def]
-    from vibey.application.engine.build_verify_handler import VerifyRepairPolicy
+    from vibey.application.engine.models.verify_repair_policy import VerifyRepairPolicy
 
     class _Reader:
         async def all_for_project(self, project_id):  # type: ignore[no-untyped-def]
@@ -892,7 +936,9 @@ def _handler_for(tmp_path: Path, history: list, *, stderr: str, gates=None, ledg
     return BuildVerifyHandler(
         worktrees=FakeWorktrees(tmp_path),
         gates=FakeGateRunner(returncode=1, stderr=stderr),
-        reviewer=ScriptedEngine(descriptor=CLAUDELOOP, base_dir=tmp_path / "r"),
+        reviewer=ScriptedEngine(
+            descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "r"
+        ),
         ledger=ledger if ledger is not None else FakeLedger(),
         jobs=jobs if jobs is not None else FakeJobRepository(),
         clock=FixedClock(),
@@ -928,7 +974,7 @@ def _unchanged_history(job, text: str, count: int = 2):  # type: ignore[no-untyp
 async def test_a_failure_two_repairs_left_unchanged_parks_instead_of_repairing_again(
     tmp_path: Path,
 ) -> None:
-    from vibey.application.engine.worker import Park
+    from vibey.application.engine.models.park import Park
 
     job = _job()
     text = await _failure_text(tmp_path, NEXT_MISSING)
@@ -949,7 +995,7 @@ async def test_a_failure_two_repairs_left_unchanged_parks_instead_of_repairing_a
 
 
 async def test_a_failure_that_keeps_changing_is_still_repaired(tmp_path: Path) -> None:
-    from vibey.application.engine.worker import Defer
+    from vibey.application.engine.models.defer import Defer
 
     job = _job()
     text = await _failure_text(tmp_path, NEXT_MISSING)
@@ -967,7 +1013,7 @@ async def test_a_failure_that_keeps_changing_is_still_repaired(tmp_path: Path) -
 
 
 async def test_one_unchanged_repair_is_not_yet_a_reason_to_stop(tmp_path: Path) -> None:
-    from vibey.application.engine.worker import Defer
+    from vibey.application.engine.models.defer import Defer
 
     job = _job()
     text = await _failure_text(tmp_path, NEXT_MISSING)
@@ -980,7 +1026,8 @@ async def test_a_persons_answer_gives_the_item_a_fresh_count(tmp_path: Path) -> 
     """After someone has looked (and fixed the environment), what was raised before their answer
     is not held against the item; two more unchanged repairs are needed to park again."""
     from tests.application.fakes import FakeHumanGateRepository
-    from vibey.application.engine.worker import Defer, Park
+    from vibey.application.engine.models.defer import Defer
+    from vibey.application.engine.models.park import Park
 
     job = _job()
     text = await _failure_text(tmp_path, NEXT_MISSING)
@@ -1003,7 +1050,7 @@ async def test_a_persons_answer_gives_the_item_a_fresh_count(tmp_path: Path) -> 
 
 
 async def test_findings_with_no_recorded_text_never_count_as_unchanged(tmp_path: Path) -> None:
-    from vibey.application.engine.worker import Park
+    from vibey.application.engine.models.park import Park
 
     job = _job()
     history = []
@@ -1019,7 +1066,7 @@ async def test_findings_with_no_recorded_text_never_count_as_unchanged(tmp_path:
 async def test_the_review_session_asks_for_the_isolation_the_project_configured(
     tmp_path: Path,
 ) -> None:
-    from vibey.domain.engine.engine import IsolationLevel
+    from vibey.domain.engine.models.isolation_level import IsolationLevel
 
     class Recording(ScriptedEngine):
         seen: list[IsolationLevel] = []  # noqa: RUF012
@@ -1028,7 +1075,9 @@ async def test_the_review_session_asks_for_the_isolation_the_project_configured(
             self.seen.append(spec.isolation)
             return await super().start(spec)
 
-    reviewer = Recording(descriptor=CLAUDELOOP, base_dir=tmp_path / "engine")
+    reviewer = Recording(
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
+    )
     jobs = FakeJobRepository()
     handler = BuildVerifyHandler(
         worktrees=FakeWorktrees(tmp_path),

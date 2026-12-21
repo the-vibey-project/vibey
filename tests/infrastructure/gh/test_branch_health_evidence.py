@@ -7,13 +7,13 @@ import pytest
 
 from tests.infrastructure.gh.test_branch_health import RUN, forge_with, health
 from tests.infrastructure.gh.test_tracking_issue import REPO
-from vibey.infrastructure.gh.config import BranchHealthConfig
-from vibey.infrastructure.gh.failure_evidence import FailureEvidence
-from vibey.infrastructure.gh.interfaces.failure_evidence_interface import (
-    FailingTest,
+from vibey.infrastructure.gh.models.branch_health_config import BranchHealthConfig
+from vibey.infrastructure.gh.models.failing_test import FailingTest
+from vibey.infrastructure.gh.models.reproduction import Reproduction
+from vibey.infrastructure.gh.models.step_failure import StepFailure
+from vibey.infrastructure.gh.services.failure_evidence import FailureEvidence
+from vibey.infrastructure.gh.services.interfaces.failure_evidence_interface import (
     FailureEvidenceInterface,
-    Reproduction,
-    StepFailure,
 )
 
 JOB_URL = "https://example.test/runs/7/job/99"

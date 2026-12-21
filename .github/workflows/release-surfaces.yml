@@ -3,7 +3,7 @@ name: Release surfaces
 # `<name> · <branch> · <release commit>` (a dispatch: the release RUN id), so every run records
 # which commit it published. `vibey-gh announce` reads this back to find where the previous
 # announcement stopped; a `workflow_run` run is attributed to the default branch whatever
-# branch released, so the run's own branch and head_sha cannot say it (vibey.infrastructure.gh.announce).
+# branch released, so the run's own branch and head_sha cannot say it (vibey.infrastructure.gh.services.announce).
 run-name: "Release surfaces · ${{ github.event.workflow_run.head_branch || inputs.branch }} · ${{ github.event.workflow_run.head_sha || inputs.run_id }}"
 
 # The package registries remain authoritative for Python installation. This workflow adds
@@ -830,8 +830,8 @@ jobs:
           PY
           python - <<'PY'
           from pathlib import Path
-          from vibey.infrastructure.gh.config import load_config
-          from vibey.infrastructure.gh.social_signals import inject
+          from vibey.infrastructure.gh.services.infrastructure_gh_config import load_config
+          from vibey.infrastructure.gh.services.social_signals import inject
           done = inject("channel-site", load_config(Path(".")))
           print("social signals injected" if done else
                 "social signals: nothing injected (surface off or landing page missing)")
@@ -1483,7 +1483,7 @@ jobs:
           PIP_UPGRADE: "true"
         run: |
           set -euo pipefail
-          if ! python -c 'import vibey.infrastructure.gh.announce' 2>/dev/null; then
+          if ! python -c 'import vibey.infrastructure.gh.services.announce' 2>/dev/null; then
             (
               self="."
               grep -qE '^name = "vibey-engine"' "$self/pyproject.toml" 2>/dev/null || self=""
@@ -1520,7 +1520,7 @@ jobs:
       # `position=unknown` and is never recorded, so the next one reads the same span again
       # instead of starting past commits nobody announced (10.g). The next announcement reads
       # this step's success back from the Actions API as where to start. Renaming it breaks
-      # that read; vibey.infrastructure.gh.announce names it ANNOUNCED_STEP and test_announce.py holds the
+      # that read; vibey.infrastructure.gh.services.announce names it ANNOUNCED_STEP and test_announce.py holds the
       # two together.
       - name: Record the announced position
         if: steps.announce.outputs.posted == 'true' && steps.announce.outputs.position != 'unknown'

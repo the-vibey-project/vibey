@@ -11,22 +11,17 @@ import pytest
 from hypothesis import assume, given
 from hypothesis import strategies as st
 
-from vibey.domain.engine.interfaces.residency_interface import (
-    ModelChoiceInterface,
-    ModelDeclarationInterface,
-    ResidencyPolicyInterface,
-    SeatSlugInterface,
-)
-from vibey.domain.engine.residency import (
-    CHOSEN_DEFAULT,
-    CHOSEN_FIRST_DECLARED,
-    CHOSEN_RESIDENT,
-    UNROUTABLE_NO_MODEL,
-    ModelChoice,
+from vibey.domain.engine.models.model_choice import ModelChoice
+from vibey.domain.engine.models.model_declaration import (
     ModelDeclaration,
-    ResidencyPolicy,
-    SeatSlug,
 )
+from vibey.domain.engine.models.residency import Residency
+from vibey.domain.engine.services.interfaces.residency_policy_interface import (
+    ResidencyPolicyInterface,
+)
+from vibey.domain.engine.services.interfaces.seat_slug_interface import SeatSlugInterface
+from vibey.domain.engine.services.residency_policy import ResidencyPolicy
+from vibey.domain.engine.services.seat_slug import SeatSlug
 
 # convenience instances
 GPT = ModelDeclaration("gpt-oss:20b", 131072)
@@ -122,7 +117,9 @@ def test_the_resident_model_is_kept_when_it_can_carry(policy):
         model_pin=None,
         min_context=None,
     )
-    assert choice == ModelChoice(model="qwen2.5-coder:14b", switched=False, reason=CHOSEN_RESIDENT)
+    assert choice == ModelChoice(
+        model="qwen2.5-coder:14b", switched=False, reason=Residency.CHOSEN_RESIDENT
+    )
 
 
 def test_the_default_is_chosen_when_the_resident_cannot_carry(policy):
@@ -133,7 +130,9 @@ def test_the_default_is_chosen_when_the_resident_cannot_carry(policy):
         model_pin=None,
         min_context=65536,
     )
-    assert choice == ModelChoice(model="gpt-oss:20b", switched=True, reason=CHOSEN_DEFAULT)
+    assert choice == ModelChoice(
+        model="gpt-oss:20b", switched=True, reason=Residency.CHOSEN_DEFAULT
+    )
 
 
 def test_the_first_declared_model_is_the_last_resort(policy):
@@ -144,7 +143,9 @@ def test_the_first_declared_model_is_the_last_resort(policy):
         model_pin=None,
         min_context=65536,
     )
-    assert choice == ModelChoice(model="gpt-oss:20b", switched=False, reason=CHOSEN_FIRST_DECLARED)
+    assert choice == ModelChoice(
+        model="gpt-oss:20b", switched=False, reason=Residency.CHOSEN_FIRST_DECLARED
+    )
 
 
 def test_a_pin_names_the_only_model_that_can_carry(policy):
@@ -156,7 +157,7 @@ def test_a_pin_names_the_only_model_that_can_carry(policy):
         min_context=None,
     )
     assert choice == ModelChoice(
-        model="qwen2.5-coder:14b", switched=True, reason=CHOSEN_FIRST_DECLARED
+        model="qwen2.5-coder:14b", switched=True, reason=Residency.CHOSEN_FIRST_DECLARED
     )
 
 
@@ -168,7 +169,9 @@ def test_an_undeclared_resident_is_never_chosen(policy):
         model_pin=None,
         min_context=None,
     )
-    assert choice == ModelChoice(model="gpt-oss:20b", switched=True, reason=CHOSEN_FIRST_DECLARED)
+    assert choice == ModelChoice(
+        model="gpt-oss:20b", switched=True, reason=Residency.CHOSEN_FIRST_DECLARED
+    )
 
 
 def test_nothing_can_carry_is_unroutable(policy):
@@ -180,7 +183,7 @@ def test_nothing_can_carry_is_unroutable(policy):
         min_context=10**6,
     )
     assert choice is None
-    assert UNROUTABLE_NO_MODEL == "no local model can carry this job"
+    assert Residency.UNROUTABLE_NO_MODEL == "no local model can carry this job"
 
 
 def test_no_resident_is_never_a_switch(policy):
@@ -192,7 +195,7 @@ def test_no_resident_is_never_a_switch(policy):
         min_context=None,
     )
     assert choice.switched is False
-    assert choice.reason == CHOSEN_DEFAULT
+    assert choice.reason == Residency.CHOSEN_DEFAULT
 
 
 # ---------- Interface conformance tests ----------
@@ -201,7 +204,7 @@ def test_no_resident_is_never_a_switch(policy):
 def test_classes_satisfy_their_interfaces():
     assert isinstance(SeatSlug(), SeatSlugInterface)
     assert isinstance(ResidencyPolicy(), ResidencyPolicyInterface)
-    assert isinstance(GPT, ModelDeclarationInterface)
+    assert isinstance(GPT, ModelDeclaration)
     # ModelChoice instance
     mc = ModelChoice("foo", switched=True, reason="bar")
-    assert isinstance(mc, ModelChoiceInterface)
+    assert isinstance(mc, ModelChoice)

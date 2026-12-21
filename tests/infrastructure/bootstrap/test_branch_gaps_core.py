@@ -7,37 +7,31 @@ import logging
 
 import pytest
 
-from vibey.infrastructure.bootstrap.audit import build_audit_extra
-from vibey.infrastructure.bootstrap.counters import _reset_counters, counter_snapshot
-from vibey.infrastructure.bootstrap.ingress.classifier import AttachmentClassifier
-from vibey.infrastructure.bootstrap.logging.config import _StrictLogger
-from vibey.infrastructure.bootstrap.logging.jsonformatter import JsonLogFormatter
-from vibey.infrastructure.bootstrap.logging.masking import (
-    _SECRET_KEY_ALLOWLIST,
-    register_secret_keys,
-)
-from vibey.infrastructure.bootstrap.logging.noise import (
-    _DEFAULT_NOISY_LOGGERS,
-    register_noisy_logger,
-)
-from vibey.infrastructure.bootstrap.notify.templates import build_validation_notice_body
+from vibey.infrastructure.bootstrap.services._strict_logger import _StrictLogger
+from vibey.infrastructure.bootstrap.services.attachment_classifier import AttachmentClassifier
+from vibey.infrastructure.bootstrap.services.audit import Audit
+from vibey.infrastructure.bootstrap.services.counters import Counters
+from vibey.infrastructure.bootstrap.services.json_log_formatter import JsonLogFormatter
+from vibey.infrastructure.bootstrap.services.masking import Masking
+from vibey.infrastructure.bootstrap.services.noise import Noise
+from vibey.infrastructure.bootstrap.services.templates import Templates
 
 
 @pytest.fixture(autouse=True)
 def _fresh_counters() -> None:
-    _reset_counters()
+    Counters._reset_counters()
 
 
 def test_a_truncated_field_within_its_cap_is_kept_and_not_counted() -> None:
-    extra = build_audit_extra("op", subject="short subject")
+    extra = Audit.build_audit_extra("op", subject="short subject")
     assert extra["subject"] == "short subject"
-    assert "audit.field_truncated.subject" not in counter_snapshot()
+    assert "audit.field_truncated.subject" not in Counters.counter_snapshot()
 
 
 def test_a_truncated_field_past_its_cap_is_cut_and_counted() -> None:
-    extra = build_audit_extra("op", subject="s" * 500)
+    extra = Audit.build_audit_extra("op", subject="s" * 500)
     assert len(extra["subject"]) < 500
-    assert counter_snapshot()["audit.field_truncated.subject"] == 1
+    assert Counters.counter_snapshot()["audit.field_truncated.subject"] == 1
 
 
 def test_a_kind_without_a_size_cap_is_classified_and_a_matching_name_is_no_mismatch() -> None:
@@ -50,7 +44,7 @@ def test_a_kind_without_a_size_cap_is_classified_and_a_matching_name_is_no_misma
     )
     assert result.allowed is True
     assert result.kind == "pdf"
-    snapshot = counter_snapshot()
+    snapshot = Counters.counter_snapshot()
     assert "attachment.mismatched_extension" not in snapshot
     assert snapshot["attachment.classified.pdf"] == 1
 
@@ -85,23 +79,23 @@ def test_extras_are_left_unmasked_when_masking_is_declined() -> None:
 
 
 def test_registering_an_empty_secret_key_name_is_ignored() -> None:
-    before = set(_SECRET_KEY_ALLOWLIST)
-    register_secret_keys("", "Brand_New_Key")
+    before = set(Masking._SECRET_KEY_ALLOWLIST)
+    Masking.register_secret_keys("", "Brand_New_Key")
     try:
-        assert _SECRET_KEY_ALLOWLIST - before == {"brand_new_key"}
+        assert Masking._SECRET_KEY_ALLOWLIST - before == {"brand_new_key"}
     finally:
-        _SECRET_KEY_ALLOWLIST.discard("brand_new_key")
+        Masking._SECRET_KEY_ALLOWLIST.discard("brand_new_key")
 
 
 def test_registering_an_empty_or_known_noisy_logger_changes_nothing() -> None:
-    before = list(_DEFAULT_NOISY_LOGGERS)
-    register_noisy_logger("")
-    register_noisy_logger(before[0])
-    assert before == _DEFAULT_NOISY_LOGGERS
+    before = list(Noise._DEFAULT_NOISY_LOGGERS)
+    Noise.register_noisy_logger("")
+    Noise.register_noisy_logger(before[0])
+    assert before == Noise._DEFAULT_NOISY_LOGGERS
 
 
 def test_the_validation_notice_to_triage_has_no_warning_when_the_sender_send_succeeded() -> None:
-    body = build_validation_notice_body(
+    body = Templates.build_validation_notice_body(
         attachment_name="a.pdf",
         correlation_id="c-1",
         sender="s@example.com",

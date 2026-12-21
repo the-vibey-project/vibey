@@ -13,14 +13,16 @@ from pathlib import Path
 
 import pytest
 
-from vibey.infrastructure.gh import doctor, merge_train
-from vibey.infrastructure.gh.config import GhConfig, PrAutomationConfig, load_config
-from vibey.infrastructure.gh.interfaces.protected_paths_interface import ProtectedPathsInterface
-from vibey.infrastructure.gh.protected_paths import (
-    CHANGED_PATHS_KEY,
-    LISTED_FILES_KEY,
-    ProtectedPathsGuard,
+from vibey.infrastructure.gh import versioning
+from vibey.infrastructure.gh.models.gh_config import GhConfig
+from vibey.infrastructure.gh.models.pr_automation_config import PrAutomationConfig
+from vibey.infrastructure.gh.services.finding import Finding
+from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
+from vibey.infrastructure.gh.services.interfaces.protected_paths_interface import (
+    ProtectedPathsInterface,
 )
+from vibey.infrastructure.gh.services.protected_paths_guard import ProtectedPathsGuard
+from vibey.infrastructure.gh.services.verdict import Verdict
 
 GUARD: ProtectedPathsInterface = ProtectedPathsGuard()
 PATTERNS = ("tests/domain/test_noloss*.py", "tests/live/*")
@@ -29,7 +31,11 @@ PATTERNS = ("tests/domain/test_noloss*.py", "tests/live/*")
 def listed(*paths: str, total: int | None = None) -> dict:
     """A pull request whose listing names `paths`, and whose GitHub count is `total`."""
     count = len(paths) if total is None else total
-    return {CHANGED_PATHS_KEY: list(paths), LISTED_FILES_KEY: len(paths), "changedFiles": count}
+    return {
+        ProtectedPathsGuard.CHANGED_PATHS_KEY: list(paths),
+        ProtectedPathsGuard.LISTED_FILES_KEY: len(paths),
+        "changedFiles": count,
+    }
 
 
 # ------------------------------------------------------------------------------ matching
@@ -109,8 +115,8 @@ def test_a_listing_that_never_arrived_is_a_refusal_not_a_pass():
     "pr",
     [
         listed("a.py", total=3001),
-        {CHANGED_PATHS_KEY: ["a.py"], LISTED_FILES_KEY: 1},
-        {CHANGED_PATHS_KEY: ["a.py"], "changedFiles": 1},
+        {ProtectedPathsGuard.CHANGED_PATHS_KEY: ["a.py"], ProtectedPathsGuard.LISTED_FILES_KEY: 1},
+        {ProtectedPathsGuard.CHANGED_PATHS_KEY: ["a.py"], "changedFiles": 1},
     ],
 )
 def test_a_listing_shorter_than_githubs_own_count_is_a_refusal(pr):
@@ -144,11 +150,14 @@ def test_a_long_refusal_names_three_and_counts_the_rest():
 
 
 def test_protected_paths_default_to_none_and_load_as_a_tuple(tmp_path):
-    assert load_config(tmp_path).protected_paths == ()
+    assert InfrastructureGhConfig.load_config(tmp_path).protected_paths == ()
     (tmp_path / ".vibey-gh.toml").write_text(
         '[merge_train]\nprotected_paths = ["tests/live/*", ".github/CODEOWNERS"]\n'
     )
-    assert load_config(tmp_path).protected_paths == ("tests/live/*", ".github/CODEOWNERS")
+    assert InfrastructureGhConfig.load_config(tmp_path).protected_paths == (
+        "tests/live/*",
+        ".github/CODEOWNERS",
+    )
 
 
 @pytest.mark.parametrize(
@@ -166,12 +175,12 @@ def test_a_pattern_that_could_never_match_is_refused_at_load(tmp_path, value, ma
     anchor matches no listed path: either way the key would protect nothing, silently."""
     (tmp_path / ".vibey-gh.toml").write_text(f"[merge_train]\nprotected_paths = {value}\n")
     with pytest.raises(ValueError, match=match):
-        load_config(tmp_path)
+        InfrastructureGhConfig.load_config(tmp_path)
 
 
 def test_doctor_knows_the_key(tmp_path):
     (tmp_path / ".vibey-gh.toml").write_text('[merge_train]\nprotected_paths = ["tests/*"]\n')
-    assert not any("protected_paths" in f.message for f in doctor._check_unknown_keys(tmp_path))
+    assert not any("protected_paths" in f.message for f in Finding._check_unknown_keys(tmp_path))
 
 
 # ------------------------------------------------------------------------------- the train
@@ -210,33 +219,35 @@ def test_an_otherwise_ready_pull_request_touching_a_protected_path_needs_a_human
     """The whole point: green, trusted, mergeable -- and still not the train's to merge,
     because its `--admin` fallback would bypass the code-owner review (#213)."""
     cfg = cfg_for(tmp_path)
-    assert merge_train.judge(ready_pr(), cfg).ready
-    verdict = merge_train.judge(ready_pr(**listed("tests/domain/test_noloss.py")), cfg)
+    assert Verdict.judge(ready_pr(), cfg).ready
+    verdict = Verdict.judge(ready_pr(**listed("tests/domain/test_noloss.py")), cfg)
     assert not verdict.ready
     assert verdict.reason is not None and "needs a human merge" in verdict.reason
     assert not verdict.held_for_review and not verdict.restackable
 
 
 def test_an_earlier_obstacle_keeps_its_own_reason(tmp_path):
-    verdict = merge_train.judge(
-        ready_pr(isDraft=True, **listed("tests/live/a.py")), cfg_for(tmp_path)
-    )
+    verdict = Verdict.judge(ready_pr(isDraft=True, **listed("tests/live/a.py")), cfg_for(tmp_path))
     assert verdict.reason == "draft"
 
 
 def test_a_promotion_is_not_held_for_paths_already_merged_under_review(tmp_path, monkeypatch):
-    monkeypatch.setattr(merge_train.versioning, "owed_at", lambda cfg, base, head: (None, ""))
+    monkeypatch.setattr(versioning, "owed_at", lambda cfg, base, head: (None, ""))
     promotion = ready_pr(baseRefName="main", headRefName="develop", **listed("tests/live/a.py"))
-    assert merge_train.judge(promotion, cfg_for(tmp_path)).ready
+    assert Verdict.judge(promotion, cfg_for(tmp_path)).ready
     hotfix = ready_pr(baseRefName="main", headRefName="fix/x", **listed("tests/live/a.py"))
-    assert not merge_train.judge(hotfix, cfg_for(tmp_path)).ready
+    assert not Verdict.judge(hotfix, cfg_for(tmp_path)).ready
 
 
 def test_nothing_changes_for_a_repository_that_protects_nothing(tmp_path):
     pr = ready_pr()
-    for key in (CHANGED_PATHS_KEY, LISTED_FILES_KEY, "changedFiles"):
+    for key in (
+        ProtectedPathsGuard.CHANGED_PATHS_KEY,
+        ProtectedPathsGuard.LISTED_FILES_KEY,
+        "changedFiles",
+    ):
         pr.pop(key)
-    assert merge_train.judge(pr, cfg_for(tmp_path, protected_paths=())).ready
+    assert Verdict.judge(pr, cfg_for(tmp_path, protected_paths=())).ready
 
 
 def _recording(monkeypatch, *, code: int = 0, out: str = "") -> list[list[str]]:
@@ -249,48 +260,48 @@ def _recording(monkeypatch, *, code: int = 0, out: str = "") -> list[list[str]]:
     def view(*_args):
         # What `gh pr view` answers: GitHub's count, never the listing the train adds.
         pr = ready_pr(statusCheckRollup=[{"name": "PR review / gate"}], changedFiles=2)
-        del pr[CHANGED_PATHS_KEY], pr[LISTED_FILES_KEY]
+        del pr[ProtectedPathsGuard.CHANGED_PATHS_KEY], pr[ProtectedPathsGuard.LISTED_FILES_KEY]
         return pr
 
-    monkeypatch.setattr(merge_train.subprocess, "run", run)
-    monkeypatch.setattr(merge_train, "_gh_json", view)
+    monkeypatch.setattr(subprocess, "run", run)
+    monkeypatch.setattr(Verdict, "_gh_json", view)
     return calls
 
 
 def test_the_train_reads_every_page_of_the_listing_when_paths_are_protected(tmp_path, monkeypatch):
     out = json.dumps([{"filename": "tests/live/a.py"}, {"filename": "b.py"}])
     calls = _recording(monkeypatch, out=out)
-    pr = merge_train.pull_request(7, cfg_for(tmp_path))
+    pr = Verdict.pull_request(7, cfg_for(tmp_path))
     assert calls == [["gh", "api", "--paginate", "repos/{owner}/{repo}/pulls/7/files?per_page=100"]]
-    assert pr[CHANGED_PATHS_KEY] == ["tests/live/a.py", "b.py"]
-    assert pr[LISTED_FILES_KEY] == 2
+    assert pr[ProtectedPathsGuard.CHANGED_PATHS_KEY] == ["tests/live/a.py", "b.py"]
+    assert pr[ProtectedPathsGuard.LISTED_FILES_KEY] == 2
 
 
 @pytest.mark.parametrize("code, out", [(1, ""), (0, "not json"), (0, '{"message": "x"}')])
 def test_a_listing_that_fails_is_left_absent_so_the_judge_refuses(tmp_path, monkeypatch, code, out):
     _recording(monkeypatch, code=code, out=out)
-    pr = merge_train.pull_request(7, cfg_for(tmp_path))
-    assert CHANGED_PATHS_KEY not in pr
-    verdict = merge_train.judge(pr, cfg_for(tmp_path))
+    pr = Verdict.pull_request(7, cfg_for(tmp_path))
+    assert ProtectedPathsGuard.CHANGED_PATHS_KEY not in pr
+    verdict = Verdict.judge(pr, cfg_for(tmp_path))
     assert verdict.reason is not None and "could not be listed" in verdict.reason
 
 
 def test_no_listing_is_fetched_when_nothing_is_protected(tmp_path, monkeypatch):
     calls = _recording(monkeypatch)
-    merge_train.pull_request(7, cfg_for(tmp_path, protected_paths=()))
-    merge_train.pull_request(7)
+    Verdict.pull_request(7, cfg_for(tmp_path, protected_paths=()))
+    Verdict.pull_request(7)
     assert calls == []
 
 
 def test_open_pull_requests_hands_the_configuration_to_every_lookup(tmp_path, monkeypatch):
     seen: list[tuple[int, GhConfig | None]] = []
-    monkeypatch.setattr(merge_train, "_gh_json", lambda *args: [{"number": 3}])
+    monkeypatch.setattr(Verdict, "_gh_json", lambda *args: [{"number": 3}])
     monkeypatch.setattr(
-        merge_train,
+        Verdict,
         "pull_request",
         lambda number, cfg=None: seen.append((number, cfg)) or {"number": number},
     )
     cfg = cfg_for(tmp_path)
-    merge_train.open_pull_requests(cfg)
-    merge_train.open_pull_requests(cfg, number=9)
+    Verdict.open_pull_requests(cfg)
+    Verdict.open_pull_requests(cfg, number=9)
     assert seen == [(3, cfg), (9, cfg)]

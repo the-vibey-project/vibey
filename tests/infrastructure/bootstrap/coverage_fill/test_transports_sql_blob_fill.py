@@ -15,10 +15,8 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from vibey.infrastructure.bootstrap.transports import blob as blob_mod
-from vibey.infrastructure.bootstrap.transports import sql as sql_mod
-from vibey.infrastructure.bootstrap.transports.blob import BlobHandler, make_blob_handler
-from vibey.infrastructure.bootstrap.transports.sql import SqlHandler, make_sql_handler
+from vibey.infrastructure.bootstrap.controllers.blob_handler import BlobHandler
+from vibey.infrastructure.bootstrap.controllers.sql_handler import SqlHandler
 
 
 def record(msg: str = "hi") -> logging.LogRecord:
@@ -36,7 +34,7 @@ def engine_stub() -> tuple[MagicMock, MagicMock]:
 
 
 def test_a_record_the_formatter_mangled_still_produces_a_row():
-    row = sql_mod._extract_row(record("fallback"), "this is not json")
+    row = SqlHandler._extract_row(record("fallback"), "this is not json")
     assert row["level"] == "INFO"
     assert row["message"] == "fallback"
     assert row["extra"] == {}
@@ -47,7 +45,7 @@ def test_a_table_that_cannot_be_created_does_not_stop_the_handler(caplog):
     engine, conn = engine_stub()
     conn.execute.side_effect = RuntimeError("no CREATE for you")
     with (
-        patch.object(sql_mod, "_build_engine", return_value=(engine, MagicMock(), "DDL")),
+        patch.object(SqlHandler, "_build_engine", return_value=(engine, MagicMock(), "DDL")),
         caplog.at_level(logging.DEBUG),
     ):
         h = SqlHandler(dsn="sqlite:///:memory:", flush_interval=3600.0, create_table=True)
@@ -58,7 +56,7 @@ def test_a_table_that_cannot_be_created_does_not_stop_the_handler(caplog):
 @pytest.fixture
 def sql_handler():
     engine, conn = engine_stub()
-    with patch.object(sql_mod, "_build_engine", return_value=(engine, MagicMock(), "DDL")):
+    with patch.object(SqlHandler, "_build_engine", return_value=(engine, MagicMock(), "DDL")):
         h = SqlHandler(dsn="sqlite:///:memory:", flush_interval=3600.0, batch_size=1000)
     try:
         yield h, engine, conn
@@ -67,14 +65,14 @@ def sql_handler():
 
 
 def test_a_full_sql_buffer_drops_and_counts(sql_handler):
-    from vibey.infrastructure.bootstrap.counters import _reset_counters, counter_snapshot
+    from vibey.infrastructure.bootstrap.services.counters import Counters
 
     h, _, _ = sql_handler
-    _reset_counters()
+    Counters._reset_counters()
     h._buffer = type(h._buffer)(maxlen=1)
     h.emit(record("a"))
     h.emit(record("b"))
-    assert counter_snapshot()["sql.transport.dropped"] == 1
+    assert Counters.counter_snapshot()["sql.transport.dropped"] == 1
 
 
 def test_a_record_that_cannot_be_formatted_is_handled(sql_handler, monkeypatch):
@@ -89,7 +87,7 @@ def test_a_record_that_cannot_be_formatted_is_handled(sql_handler, monkeypatch):
 def test_close_survives_an_engine_that_refuses_to_dispose():
     engine, _ = engine_stub()
     engine.dispose.side_effect = RuntimeError("pool already torn down")
-    with patch.object(sql_mod, "_build_engine", return_value=(engine, MagicMock(), "DDL")):
+    with patch.object(SqlHandler, "_build_engine", return_value=(engine, MagicMock(), "DDL")):
         h = SqlHandler(dsn="sqlite:///:memory:", flush_interval=3600.0)
     h.close()  # must not raise
     engine.dispose.assert_called_once()
@@ -133,7 +131,7 @@ class TestEngineConstruction:
 
     def test_a_server_dsn_gets_a_bounded_connection_pool(self, monkeypatch):
         created = self.fake_sqlalchemy(monkeypatch, "postgresql")
-        _, _, ddl = sql_mod._build_engine(dsn="postgresql://h/db", table="app_logs", pool_size=4)
+        _, _, ddl = SqlHandler._build_engine(dsn="postgresql://h/db", table="app_logs", pool_size=4)
         assert created.call_args.kwargs == {
             "pool_pre_ping": True,
             "pool_size": 4,
@@ -144,14 +142,14 @@ class TestEngineConstruction:
 
     def test_sqlite_is_left_with_its_default_pool(self, monkeypatch):
         created = self.fake_sqlalchemy(monkeypatch, "sqlite")
-        _, _, ddl = sql_mod._build_engine(dsn="sqlite:///x.db", table="app_logs", pool_size=4)
+        _, _, ddl = SqlHandler._build_engine(dsn="sqlite:///x.db", table="app_logs", pool_size=4)
         assert created.call_args.kwargs == {"pool_pre_ping": True}
         assert "extra JSON" in ddl and "JSONB" not in ddl
 
     def test_postgres_without_its_dialect_extras_falls_back_to_plain_json(self, monkeypatch):
         self.fake_sqlalchemy(monkeypatch, "postgresql")
         monkeypatch.setitem(sys.modules, "sqlalchemy.dialects.postgresql", None)
-        _, _, ddl = sql_mod._build_engine(dsn="postgresql://h/db", table="app_logs", pool_size=4)
+        _, _, ddl = SqlHandler._build_engine(dsn="postgresql://h/db", table="app_logs", pool_size=4)
         assert "extra JSONB" in ddl  # the DDL still says JSONB; only the model type fell back
 
 
@@ -160,31 +158,31 @@ class TestSqlFactory:
         monkeypatch.setenv("SQL_LOG_DSN", "sqlite:///:memory:")
         monkeypatch.setenv("SQL_LOG_TABLE", "logs; DROP TABLE users")
         with caplog.at_level(logging.WARNING):
-            assert make_sql_handler() is None
+            assert SqlHandler.make_sql_handler() is None
         assert "configuration error" in caplog.text
 
     def test_an_engine_that_will_not_build_disables_the_transport(self, monkeypatch, caplog):
         monkeypatch.setenv("SQL_LOG_DSN", "sqlite:///:memory:")
         with (
-            patch.object(sql_mod, "_build_engine", side_effect=RuntimeError("driver exploded")),
+            patch.object(SqlHandler, "_build_engine", side_effect=RuntimeError("driver exploded")),
             caplog.at_level(logging.DEBUG),
         ):
-            assert make_sql_handler() is None
+            assert SqlHandler.make_sql_handler() is None
         assert "failed to initialise engine" in caplog.text
 
 
 @pytest.mark.parametrize(
     "resolver, raw, expected",
     [
-        (sql_mod._int_env, "nope", 200),
-        (sql_mod._int_env, "3", 3),
-        (sql_mod._float_env, "nope", 5.0),
-        (sql_mod._float_env, "2.5", 2.5),
+        (SqlHandler._int_env, "nope", 200),
+        (SqlHandler._int_env, "3", 3),
+        (SqlHandler._float_env, "nope", 5.0),
+        (SqlHandler._float_env, "2.5", 2.5),
     ],
 )
 def test_sql_env_helpers_fall_back_on_junk(monkeypatch, resolver, raw, expected):
     monkeypatch.setenv("SQL_X", raw)
-    assert resolver("SQL_X", 200 if resolver is sql_mod._int_env else 5.0) == expected
+    assert resolver("SQL_X", 200 if resolver is SqlHandler._int_env else 5.0) == expected
 
 
 # ═══════════════════════════════════════════════════════════════════ Blob
@@ -230,20 +228,20 @@ def test_daily_rolling_names_the_blob_by_date_not_hour():
 
 def test_a_hostname_lookup_that_fails_still_yields_a_usable_name(monkeypatch):
     monkeypatch.setattr(socket, "gethostname", MagicMock(side_effect=OSError("no DNS")))
-    assert blob_mod._safe_hostname() == "host"
+    assert BlobHandler._safe_hostname() == "host"
 
 
 class TestContainerClientConstruction:
     def test_an_account_url_uses_the_managed_identity_credential(self, monkeypatch):
-        import vibey.infrastructure.bootstrap.identity as identity
+        from vibey.infrastructure.bootstrap.services.identity import Identity
 
         class Credential:  # the shape azure-storage-blob requires
             def get_token(self, *scopes, **kw):  # pragma: no cover - never called
                 raise AssertionError("no request is made in this test")
 
         credential = Credential()
-        monkeypatch.setattr(identity, "build_credential", lambda: credential)
-        client = blob_mod._build_container_client(
+        monkeypatch.setattr(Identity, "build_credential", lambda: credential)
+        client = BlobHandler._build_container_client(
             container="logs", account_url="https://acct.blob.core.windows.net", conn_str=None
         )
         assert client.container_name == "logs"
@@ -254,31 +252,33 @@ class TestContainerClientConstruction:
             "DefaultEndpointsProtocol=https;AccountName=acct;"
             "AccountKey=aGVsbG8=;EndpointSuffix=core.windows.net"
         )
-        client = blob_mod._build_container_client(container="logs", account_url=None, conn_str=conn)
+        client = BlobHandler._build_container_client(
+            container="logs", account_url=None, conn_str=conn
+        )
         assert client.container_name == "logs"
 
     def test_neither_is_a_configuration_error(self):
         with pytest.raises(ValueError, match="account_url or conn_str"):
-            blob_mod._build_container_client(container="logs", account_url=None, conn_str=None)
+            BlobHandler._build_container_client(container="logs", account_url=None, conn_str=None)
 
 
 class TestBlobFactory:
     def test_a_container_with_no_endpoint_is_not_enough(self, monkeypatch):
         monkeypatch.setenv("BLOB_LOG_CONTAINER", "logs")
-        assert make_blob_handler() is None
+        assert BlobHandler.make_blob_handler() is None
 
     def test_a_client_that_will_not_build_disables_the_transport(self, monkeypatch, caplog):
         monkeypatch.setenv("BLOB_LOG_CONTAINER", "logs")
         monkeypatch.setenv("BLOB_LOG_ACCOUNT_URL", "https://acct.blob.core.windows.net")
         with (
             patch.object(
-                blob_mod,
+                BlobHandler,
                 "_build_container_client",
                 side_effect=RuntimeError("credential chain exhausted"),
             ),
             caplog.at_level(logging.DEBUG),
         ):
-            assert make_blob_handler() is None
+            assert BlobHandler.make_blob_handler() is None
         assert "failed to build container client" in caplog.text
 
     def test_a_configured_transport_is_built_from_the_environment(self, monkeypatch):
@@ -290,8 +290,8 @@ class TestBlobFactory:
         monkeypatch.setenv("BLOB_BATCH_SIZE", "9")
         monkeypatch.setenv("BLOB_FLUSH_INTERVAL", "3600")
         monkeypatch.setenv("BLOB_MAX_BUFFER", "13")
-        with patch.object(blob_mod, "_build_container_client", return_value=MagicMock()):
-            h = make_blob_handler()
+        with patch.object(BlobHandler, "_build_container_client", return_value=MagicMock()):
+            h = BlobHandler.make_blob_handler()
         try:
             assert isinstance(h, BlobHandler)
             assert (h._prefix, h._mode, h._roll) == ("audit", "block", "day")
@@ -303,20 +303,20 @@ class TestBlobFactory:
 @pytest.mark.parametrize(
     "resolver, raw, expected",
     [
-        (blob_mod._int_env, "nope", 200),
-        (blob_mod._int_env, "3", 3),
-        (blob_mod._float_env, "nope", 5.0),
-        (blob_mod._float_env, "2.5", 2.5),
+        (BlobHandler._int_env, "nope", 200),
+        (BlobHandler._int_env, "3", 3),
+        (BlobHandler._float_env, "nope", 5.0),
+        (BlobHandler._float_env, "2.5", 2.5),
     ],
 )
 def test_blob_env_helpers_fall_back_on_junk(monkeypatch, resolver, raw, expected):
     monkeypatch.setenv("BLOB_X", raw)
-    assert resolver("BLOB_X", 200 if resolver is blob_mod._int_env else 5.0) == expected
+    assert resolver("BLOB_X", 200 if resolver is BlobHandler._int_env else 5.0) == expected
 
 
 def test_a_full_sql_batch_wakes_the_shipper_immediately():
     engine, _ = engine_stub()
-    with patch.object(sql_mod, "_build_engine", return_value=(engine, MagicMock(), "DDL")):
+    with patch.object(SqlHandler, "_build_engine", return_value=(engine, MagicMock(), "DDL")):
         h = SqlHandler(dsn="sqlite:///:memory:", flush_interval=3600.0, batch_size=2)
     try:
         h._flush_now.clear()

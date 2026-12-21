@@ -18,36 +18,38 @@ from typing import Any
 import pytest
 import yaml
 
-from vibey.cli.gh import cli
-from vibey.infrastructure.gh import pr_automation as pa
-from vibey.infrastructure.gh.config import (
-    GhConfig,
-    PrAutomationConfig,
+from vibey.cli.gh.services.cli import Cli
+from vibey.infrastructure.gh.models.automation_state import AutomationState
+from vibey.infrastructure.gh.models.gh_config import GhConfig
+from vibey.infrastructure.gh.models.pr_automation_config import PrAutomationConfig
+from vibey.infrastructure.gh.models.pr_automation_sovereign_repair_config import (
     PrAutomationSovereignRepairConfig,
-    load_config,
 )
-from vibey.infrastructure.gh.install import WORKFLOWS, render_workflow
-from vibey.infrastructure.gh.review_composition import FULL, NO_PAID, REVIEW_COMPOSER
-from vibey.infrastructure.gh.review_contract import (
-    DIFF_GROUNDABLE,
-    REQUIRES_WIDER_CONTEXT,
-    REVIEW_CONTRACT,
-)
+from vibey.infrastructure.gh.services.action import Action
+from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
+from vibey.infrastructure.gh.services.pr_automation import PrAutomation
+from vibey.infrastructure.gh.services.review_composer import ReviewComposer
+from vibey.infrastructure.gh.services.review_contract import ReviewContract
 
 FINDING = {"severity": "blocking", "file": "a.py", "line": 3, "message": "off by one"}
 
 
 def _sovereign_whole(**changes: Any) -> dict[str, Any]:
     """A whole-review verdict as `local-review --scope full` publishes it."""
-    answer: dict[str, Any] = {name: True for name in REVIEW_CONTRACT.requires_wider_context}
+    answer: dict[str, Any] = {
+        name: True for name in ReviewContract.review_contract().requires_wider_context
+    }
     answer.update({"pass": True, "summary": "Adds a flag.", "findings": []})
-    answer[REVIEW_CONTRACT.scope_field] = [DIFF_GROUNDABLE, REQUIRES_WIDER_CONTEXT]
+    answer[ReviewContract.review_contract().scope_field] = [
+        ReviewContract.DIFF_GROUNDABLE,
+        ReviewContract.REQUIRES_WIDER_CONTEXT,
+    ]
     answer.update(changes)
     return answer
 
 
 def _repairing() -> Any:
-    return dataclasses.replace(REVIEW_COMPOSER, sovereign_repair=True)
+    return dataclasses.replace(ReviewComposer.review_composer(), sovereign_repair=True)
 
 
 # --------------------------------------------------------------------------------------
@@ -72,7 +74,7 @@ def test_the_table_is_read_with_every_key_it_leaves_out_at_its_default(tmp_path)
         "max_turns = 12\n",
         encoding="utf-8",
     )
-    declared = load_config(tmp_path).pr_automation.sovereign_repair
+    declared = InfrastructureGhConfig.load_config(tmp_path).pr_automation.sovereign_repair
     assert declared.enabled is True
     assert declared.models == ("gpt-oss:20b", "qwen3:4b")
     assert declared.max_turns == 12
@@ -109,9 +111,9 @@ def test_every_value_that_reaches_a_rendered_workflow_is_refused_unless_well_for
 
 
 def test_undeclared_a_sovereign_failure_is_still_a_lead_for_a_person():
-    envelope = REVIEW_COMPOSER.compose(
+    envelope = ReviewComposer.review_composer().compose(
         None,
-        half=NO_PAID,
+        half=ReviewComposer.NO_PAID,
         sovereign=_sovereign_whole(**{"pass": False}, findings=[FINDING]),
         head_sha="abc",
     )
@@ -123,11 +125,11 @@ def test_declared_a_sovereign_failure_with_findings_goes_to_repair():
     """The workflow reads the envelope's own `repairable`; the verdict carries the same."""
     envelope = _repairing().compose(
         None,
-        half=NO_PAID,
+        half=ReviewComposer.NO_PAID,
         sovereign=_sovereign_whole(**{"pass": False}, findings=[FINDING]),
         head_sha="abc",
     )
-    assert envelope["halves"][FULL]["passed"] is False
+    assert envelope["halves"][ReviewComposer.FULL]["passed"] is False
     assert envelope["repairable"] is True
     assert envelope["verdict"]["repairable"] is True
 
@@ -140,7 +142,9 @@ def test_declared_a_sovereign_failure_with_findings_goes_to_repair():
     ],
 )
 def test_declared_a_review_with_nothing_to_correct_is_not_repaired(answer):
-    envelope = _repairing().compose(None, half=NO_PAID, sovereign=answer, head_sha="abc")
+    envelope = _repairing().compose(
+        None, half=ReviewComposer.NO_PAID, sovereign=answer, head_sha="abc"
+    )
     assert envelope["repairable"] is False
 
 
@@ -152,14 +156,14 @@ def test_combine_reads_the_declaration_from_the_configuration(monkeypatch, capsy
             sovereign_repair=PrAutomationSovereignRepairConfig(enabled=True)
         ),
     )
-    monkeypatch.setattr(cli, "load_config", lambda *a, **k: declared)
+    monkeypatch.setattr(InfrastructureGhConfig, "load_config", lambda *a, **k: declared)
     answer = _sovereign_whole(**{"pass": False}, findings=[FINDING])
-    code = cli.main(
+    code = Cli.main(
         [
             "pr-automation",
             "combine",
             "--half",
-            NO_PAID,
+            ReviewComposer.NO_PAID,
             "--sovereign",
             json.dumps(answer),
             "--head-sha",
@@ -190,10 +194,10 @@ def test_the_budget_reports_what_is_left_of_the_bounded_attempts(
     comments = (
         []
         if attempts is None
-        else [pa.state_body(pa.AutomationState("abc", "abc", attempts=attempts), "x")]
+        else [PrAutomation.state_body(AutomationState("abc", "abc", attempts=attempts), "x")]
     )
-    monkeypatch.setattr(pa, "fetch_pr", lambda number: _pr(comments))
-    budget = pa.repair_budget(12, GhConfig(root=tmp_path, owner="owner"))
+    monkeypatch.setattr(PrAutomation, "fetch_pr", lambda number: _pr(comments))
+    budget = PrAutomation.repair_budget(12, GhConfig(root=tmp_path, owner="owner"))
     assert budget == {
         "pr": 12,
         "attempts": attempts or 0,
@@ -203,8 +207,8 @@ def test_the_budget_reports_what_is_left_of_the_bounded_attempts(
 
 
 def test_the_budget_is_asked_from_the_command_line(monkeypatch, capsys):
-    monkeypatch.setattr(pa, "fetch_pr", lambda number: _pr([]))
-    assert cli.main(["pr-automation", "repair-budget", "--pr", "12"]) == 0
+    monkeypatch.setattr(PrAutomation, "fetch_pr", lambda number: _pr([]))
+    assert Cli.main(["pr-automation", "repair-budget", "--pr", "12"]) == 0
     assert json.loads(capsys.readouterr().out)["remaining"] >= 1
 
 
@@ -219,7 +223,7 @@ def _render(tmp_path: Path, repair: PrAutomationSovereignRepairConfig) -> dict[s
         owner="owner",
         pr_automation=PrAutomationConfig(sovereign_repair=repair),
     )
-    text = render_workflow(WORKFLOWS / "pr-review.yml", cfg)
+    text = Action.render_workflow(Action.WORKFLOWS / "pr-review.yml", cfg)
     assert "__VIBEY_GH_SOVEREIGN_REPAIR" not in text
     return yaml.safe_load(text)
 
@@ -261,13 +265,13 @@ def test_a_declared_paid_repair_keeps_the_open_weights_one_off(tmp_path):
             sovereign_repair=PrAutomationSovereignRepairConfig(enabled=True),
         ),
     )
-    spec = yaml.safe_load(render_workflow(WORKFLOWS / "pr-review.yml", cfg))
+    spec = yaml.safe_load(Action.render_workflow(Action.WORKFLOWS / "pr-review.yml", cfg))
     assert spec["jobs"]["repair-sovereign"]["if"].startswith("true && !true && ")
 
 
 def test_the_publish_step_keeps_the_paid_repairs_guards():
     """Stale heads, workflow edits and an empty patch are each refused, never pushed."""
-    spec = yaml.safe_load((WORKFLOWS / "pr-review.yml").read_text(encoding="utf-8"))
+    spec = yaml.safe_load((Action.WORKFLOWS / "pr-review.yml").read_text(encoding="utf-8"))
     publish = spec["jobs"]["publish-sovereign-repair"]
     run = next(
         s["run"]

@@ -7,8 +7,8 @@ from datetime import UTC, datetime
 
 import pytest
 
-from vibey.domain.codexloop.savepoint import SavePointRef
-from vibey.domain.codexloop.savepoint_message import format_savepoint_commit_message
+from vibey.domain.codexloop.models.save_point_ref import SavePointRef
+from vibey.domain.codexloop.services.savepoint_message_support import SavepointMessageSupport
 
 
 def test_savepoint_ref_rejects_invalid_fields() -> None:
@@ -22,7 +22,7 @@ def test_savepoint_ref_rejects_invalid_fields() -> None:
 
 
 def test_savepoint_message_truncates_long_subject() -> None:
-    subject, _body = format_savepoint_commit_message(
+    subject, _body = SavepointMessageSupport.format_savepoint_commit_message(
         run_id="run-1",
         attempt=1,
         verdict_name="Continue",
@@ -33,7 +33,7 @@ def test_savepoint_message_truncates_long_subject() -> None:
 
 
 def test_savepoint_message_headline_from_paths_and_default() -> None:
-    subject_paths, body = format_savepoint_commit_message(
+    subject_paths, body = SavepointMessageSupport.format_savepoint_commit_message(
         run_id="run-1",
         attempt=2,
         verdict_name="Continue",
@@ -44,7 +44,7 @@ def test_savepoint_message_headline_from_paths_and_default() -> None:
     assert "file.py" in subject_paths
     assert "finish auth" in body
 
-    subject_default, body_default = format_savepoint_commit_message(
+    subject_default, body_default = SavepointMessageSupport.format_savepoint_commit_message(
         run_id="run-2",
         attempt=3,
         verdict_name="Done",
@@ -53,7 +53,7 @@ def test_savepoint_message_headline_from_paths_and_default() -> None:
     assert "workspace checkpoint" in subject_default
     assert "- (none)" in body_default
 
-    subject_slash, _ = format_savepoint_commit_message(
+    subject_slash, _ = SavepointMessageSupport.format_savepoint_commit_message(
         run_id="run-3",
         attempt=4,
         verdict_name="Continue",

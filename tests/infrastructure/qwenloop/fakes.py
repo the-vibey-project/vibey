@@ -9,36 +9,31 @@ from collections.abc import Awaitable, Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from vibey.application.qwenloop.interfaces import OllamaProbeInterface
-from vibey.capabilities.runners.bundle import (
-    DEFAULT_CAPABILITY_ANSWER_TOKENS,
-    DEFAULT_CAPABILITY_PROMPT_TOKENS,
-    DEFAULT_INSTRUCTION_FILES,
-    DEFAULT_INSTRUCTION_MAX_BYTES,
+from vibey.application.qwenloop.services.interfaces.ollama_probe_interface import (
+    OllamaProbeInterface,
 )
-from vibey.capabilities.runners.command_entry import CommandEntry
-from vibey.capabilities.runners.interfaces.plugin_command_index_interface import (
+from vibey.capabilities.runners.models.command_entry import CommandEntry
+from vibey.capabilities.runners.models.mcp_server_spec import McpServerSpec
+from vibey.capabilities.runners.models.skill_catalog import SkillCatalog
+from vibey.capabilities.runners.models.skill_entry import SkillEntry
+from vibey.capabilities.runners.services.bundle_spec import BundleSpec
+from vibey.capabilities.runners.services.interfaces.plugin_command_index_interface import (
     PluginCommandIndexInterface,
 )
-from vibey.capabilities.runners.interfaces.skill_index_interface import (
-    SkillIndexInterface,
-)
-from vibey.capabilities.runners.interfaces.snapshot_document_interface import (
+from vibey.capabilities.runners.services.interfaces.skill_index_interface import SkillIndexInterface
+from vibey.capabilities.runners.services.interfaces.snapshot_document_interface import (
     SnapshotDocumentInterface,
 )
-from vibey.capabilities.runners.interfaces.snapshot_document_store_interface import (
+from vibey.capabilities.runners.services.interfaces.snapshot_document_store_interface import (
     SnapshotDocumentStoreInterface,
 )
-from vibey.capabilities.runners.mcp_server_spec import McpServerSpec
-from vibey.capabilities.runners.skill_catalog import SkillCatalog
-from vibey.capabilities.runners.skill_entry import SkillEntry
-from vibey.capabilities.runners.skill_index import SkillIndex
-from vibey.capabilities.runners.snapshot_document import DOCUMENT_VERSION, SnapshotDocument
-from vibey.capabilities.runners.snapshot_document_store import SnapshotDocumentStore
-from vibey.mcp.runners.interfaces.mcp_transport_factory_interface import (
+from vibey.capabilities.runners.services.skill_index import SkillIndex
+from vibey.capabilities.runners.services.snapshot_document import SnapshotDocument
+from vibey.capabilities.runners.services.snapshot_document_store import SnapshotDocumentStore
+from vibey.mcp.runners.services.interfaces.mcp_transport_factory_interface import (
     McpTransportFactoryInterface,
 )
-from vibey.mcp.runners.interfaces.mcp_transport_interface import McpTransportInterface
+from vibey.mcp.runners.services.interfaces.mcp_transport_interface import McpTransportInterface
 
 MEMORY_DIGEST = "sha256:" + "5e" * 32
 
@@ -189,15 +184,15 @@ def memory_document(
     skills: Sequence[str] = (),
     mcp_servers: Sequence[McpServerSpec] = (),
     folders: Sequence[Path] = (),
-    instruction_files: Sequence[str] = DEFAULT_INSTRUCTION_FILES,
-    instruction_max_bytes: int = DEFAULT_INSTRUCTION_MAX_BYTES,
-    capability_prompt_tokens: int = DEFAULT_CAPABILITY_PROMPT_TOKENS,
-    capability_answer_tokens: int = DEFAULT_CAPABILITY_ANSWER_TOKENS,
+    instruction_files: Sequence[str] = BundleSpec.DEFAULT_INSTRUCTION_FILES,
+    instruction_max_bytes: int = BundleSpec.DEFAULT_INSTRUCTION_MAX_BYTES,
+    capability_prompt_tokens: int = BundleSpec.DEFAULT_CAPABILITY_PROMPT_TOKENS,
+    capability_answer_tokens: int = BundleSpec.DEFAULT_CAPABILITY_ANSWER_TOKENS,
 ) -> SnapshotDocument:
     """A version-2 document held in memory, its plugins under `/snapshot/plugins/`. A
     module-level builder: test data, with no state to hold."""
     return SnapshotDocument(
-        version=DOCUMENT_VERSION,
+        version=SnapshotDocument.DOCUMENT_VERSION,
         digest=MEMORY_DIGEST,
         plugin_dirs=tuple(Path("/snapshot/plugins") / name for name in plugins),
         skills=tuple(skills),
@@ -258,21 +253,21 @@ class CapabilityDocumentWriter:
         *,
         mcp_servers: Sequence[McpServerSpec] = (),
         folders: Sequence[Path] = (),
-        instruction_files: Sequence[str] = DEFAULT_INSTRUCTION_FILES,
-        capability_prompt_tokens: int = DEFAULT_CAPABILITY_PROMPT_TOKENS,
-        capability_answer_tokens: int = DEFAULT_CAPABILITY_ANSWER_TOKENS,
+        instruction_files: Sequence[str] = BundleSpec.DEFAULT_INSTRUCTION_FILES,
+        capability_prompt_tokens: int = BundleSpec.DEFAULT_CAPABILITY_PROMPT_TOKENS,
+        capability_answer_tokens: int = BundleSpec.DEFAULT_CAPABILITY_ANSWER_TOKENS,
     ) -> Path:
         """The document naming every skill the plugin copies hold, in index order."""
         catalog = SkillIndex().build(self.plugin_dirs)
         document = SnapshotDocument(
-            version=DOCUMENT_VERSION,
+            version=SnapshotDocument.DOCUMENT_VERSION,
             digest=MEMORY_DIGEST,
             plugin_dirs=tuple(self.plugin_dirs),
             skills=tuple(f"{entry.plugin}:{entry.name}" for entry in catalog.skills),
             mcp_servers=tuple(mcp_servers),
             builtin_web=False,
             instruction_files=tuple(instruction_files),
-            instruction_max_bytes=DEFAULT_INSTRUCTION_MAX_BYTES,
+            instruction_max_bytes=BundleSpec.DEFAULT_INSTRUCTION_MAX_BYTES,
             capability_prompt_tokens=capability_prompt_tokens,
             capability_answer_tokens=capability_answer_tokens,
             folders=tuple(folders),

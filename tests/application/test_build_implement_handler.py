@@ -7,17 +7,25 @@ from uuid import UUID, uuid4
 import pytest
 
 from tests.application.fakes import FakeJobRepository, handle_leased, make_job
-from vibey.application.engine.build_implement_handler import BuildImplementHandler
-from vibey.application.engine.dto import EngineEvent, HumanGateRequest
-from vibey.application.engine.interfaces import SkillsContextResult
-from vibey.application.engine.interfaces.rotation_seed_interface import RotationSeed
-from vibey.application.engine.worker import Defer, Failure, Park, Success
-from vibey.domain.engine.engine import EngineId
-from vibey.domain.engine.errors import ForeignBranchRefused
-from vibey.domain.engine.job import FOREIGN_BRANCH_GATE_KIND, FailureClass, JobState
-from vibey.domain.engine.provision import ProvisionSpec
-from vibey.infrastructure.engine.engines.descriptors import CLAUDELOOP
-from vibey.infrastructure.engine.engines.scripted import ScriptedEngine
+from vibey.application.engine.contracts.engine_event import EngineEvent
+from vibey.application.engine.contracts.human_gate_request import HumanGateRequest
+from vibey.application.engine.models.defer import Defer
+from vibey.application.engine.models.failure import Failure
+from vibey.application.engine.models.park import Park
+from vibey.application.engine.models.rotation_seed import RotationSeed
+from vibey.application.engine.models.skills_context_result import SkillsContextResult
+from vibey.application.engine.models.success import Success
+from vibey.application.engine.services.build_implement_handler import BuildImplementHandler
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.failure_class import FailureClass
+from vibey.domain.engine.models.foreign_branch_refused import ForeignBranchRefused
+from vibey.domain.engine.models.job_state import JobState
+from vibey.domain.engine.models.provision_spec import ProvisionSpec
+from vibey.domain.engine.services.job import Job
+from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
+    ClaudeloopLocalDescriptors,
+)
+from vibey.infrastructure.engine.services.scripted_engine import ScriptedEngine
 
 
 class FixedClock:
@@ -82,7 +90,9 @@ def _handler(
 
 
 async def test_successful_run_provisions_and_records_events_and_succeeds(tmp_path: Path) -> None:
-    engine = ScriptedEngine(descriptor=CLAUDELOOP, base_dir=tmp_path / "engine")
+    engine = ScriptedEngine(
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
+    )
     ledger = FakeLedger()
     worktrees = FakeWorktrees(tmp_path)
     provisioner = FakeProvisioner()
@@ -124,7 +134,9 @@ async def test_completed_repair_resolves_its_finding_so_reverify_can_count_round
     completed repair session closes its finding as a repair ticket, so the
     follow-up verify raises the next round instead of deferring forever
     behind "repair in flight" (the greeter4 live-validation finding)."""
-    engine = ScriptedEngine(descriptor=CLAUDELOOP, base_dir=tmp_path / "engine")
+    engine = ScriptedEngine(
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
+    )
     ledger = FakeLedger()
     handler, _, _ = _handler(tmp_path, engine=engine, ledger=ledger)
 
@@ -157,7 +169,9 @@ async def test_a_foreign_branch_parks_for_a_person_before_any_engine_session(
     """The live defect: BUILD built on another project's `vibey/1/ws`. A branch the project
     cannot prove is its own parks the job at once with the precise reason -- no engine
     session, no provisioning, no retry that would only refuse again."""
-    engine = ScriptedEngine(descriptor=CLAUDELOOP, base_dir=tmp_path / "engine")
+    engine = ScriptedEngine(
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
+    )
     ledger = FakeLedger()
     provisioner = FakeProvisioner()
     jobs = FakeJobRepository()
@@ -173,7 +187,7 @@ async def test_a_foreign_branch_parks_for_a_person_before_any_engine_session(
     outcome = await handle_leased(handler, _job(payload={"base_ref": "vibey/1/integration"}))
 
     assert isinstance(outcome, Park)
-    assert outcome.request.kind == FOREIGN_BRANCH_GATE_KIND
+    assert outcome.request.kind == Job.FOREIGN_BRANCH_GATE_KIND
     assert "refusing branch 'vibey/1/ws'" in outcome.request.prompt
     assert "records no creating project" in outcome.request.prompt
     assert provisioner.calls == []
@@ -182,7 +196,9 @@ async def test_a_foreign_branch_parks_for_a_person_before_any_engine_session(
 
 
 async def test_rejects_wrong_kind_and_missing_work_item_id() -> None:
-    engine = ScriptedEngine(descriptor=CLAUDELOOP, base_dir=Path("/tmp/unused"))
+    engine = ScriptedEngine(
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=Path("/tmp/unused")
+    )
     handler, _, _ = _handler(Path("/tmp/unused"), engine=engine, ledger=FakeLedger())
 
     wrong_kind = replace(make_job(uuid4()), kind="build.decompose")
@@ -196,7 +212,9 @@ async def test_rejects_wrong_kind_and_missing_work_item_id() -> None:
 
 
 async def test_escalation_ladder_exhausted_parks_for_a_human_gate(tmp_path: Path) -> None:
-    engine = ScriptedEngine(descriptor=CLAUDELOOP, base_dir=tmp_path / "engine")
+    engine = ScriptedEngine(
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
+    )
     handler, _, _ = _handler(tmp_path, engine=engine, ledger=FakeLedger())
 
     outcome = await handle_leased(handler, _job(attempts=8))
@@ -209,7 +227,7 @@ async def test_escalation_ladder_exhausted_parks_for_a_human_gate(tmp_path: Path
 async def test_capacity_rejected_event_defers_the_job(tmp_path: Path) -> None:
     now = datetime(2026, 1, 1, tzinfo=UTC).isoformat()
     engine = ScriptedEngine(
-        descriptor=CLAUDELOOP,
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP,
         base_dir=tmp_path / "engine",
         script=[
             {"kind": "SessionSeeded", "at": now, "payload": {"seed_digest": "d1"}},
@@ -236,7 +254,9 @@ async def test_forced_rotation_rejects_same_engine(tmp_path: Path, attempt: int)
     """At attempts 3 and 5 the effort tier crosses a boundary, so forces_rotation
     is True.  The handler must reject execution if the injected engine matches the
     previous attempt's engine."""
-    engine = ScriptedEngine(descriptor=CLAUDELOOP, base_dir=tmp_path / "engine")
+    engine = ScriptedEngine(
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
+    )
     handler, _, _ = _handler(tmp_path, engine=engine, ledger=FakeLedger())
 
     job = _job(
@@ -253,7 +273,9 @@ async def test_forced_rotation_rejects_same_engine(tmp_path: Path, attempt: int)
 @pytest.mark.parametrize("attempt", [3, 5])
 async def test_forced_rotation_allows_different_engine(tmp_path: Path, attempt: int) -> None:
     """At rotation-forcing attempts, a *different* engine proceeds normally."""
-    engine = ScriptedEngine(descriptor=CLAUDELOOP, base_dir=tmp_path / "engine")
+    engine = ScriptedEngine(
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
+    )
     ledger = FakeLedger()
     handler, _, _ = _handler(tmp_path, engine=engine, ledger=ledger)
 
@@ -269,7 +291,9 @@ async def test_forced_rotation_allows_different_engine(tmp_path: Path, attempt: 
 @pytest.mark.parametrize("attempt", [1, 2, 4, 6])
 async def test_no_forced_rotation_at_non_crossing_attempts(tmp_path: Path, attempt: int) -> None:
     """At attempts where effort does NOT cross a tier, same engine is fine."""
-    engine = ScriptedEngine(descriptor=CLAUDELOOP, base_dir=tmp_path / "engine")
+    engine = ScriptedEngine(
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
+    )
     ledger = FakeLedger()
     handler, _, _ = _handler(tmp_path, engine=engine, ledger=ledger)
 
@@ -290,7 +314,7 @@ async def test_no_forced_rotation_at_non_crossing_attempts(tmp_path: Path, attem
 async def test_budget_exceeded_parks_before_escalation(tmp_path: Path) -> None:
     """When the projected cost of an escalated attempt would exceed the budget,
     the handler must park for a human gate instead of proceeding."""
-    from vibey.domain.engine.budget import BudgetLedger as BudgetLedgerDC
+    from vibey.domain.engine.services.budget_ledger import BudgetLedger as BudgetLedgerDC
 
     class FixedBudgetSource:
         def __init__(self, ledger: BudgetLedgerDC) -> None:
@@ -299,7 +323,9 @@ async def test_budget_exceeded_parks_before_escalation(tmp_path: Path) -> None:
         async def current(self, project_id: object, cycle: int) -> BudgetLedgerDC:
             return self._ledger
 
-    engine = ScriptedEngine(descriptor=CLAUDELOOP, base_dir=tmp_path / "engine")
+    engine = ScriptedEngine(
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
+    )
     budget = BudgetLedgerDC(turns_spent=0, dollars_spent=9.50, max_turns=None, max_dollars=10.0)
     worktrees = FakeWorktrees(tmp_path)
     provisioner = FakeProvisioner()
@@ -325,7 +351,7 @@ async def test_budget_exceeded_parks_before_escalation(tmp_path: Path) -> None:
 
 async def test_budget_at_exact_cap_is_allowed(tmp_path: Path) -> None:
     """An escalation that lands exactly at the cap is allowed."""
-    from vibey.domain.engine.budget import BudgetLedger as BudgetLedgerDC
+    from vibey.domain.engine.services.budget_ledger import BudgetLedger as BudgetLedgerDC
 
     class FixedBudgetSource:
         def __init__(self, ledger: BudgetLedgerDC) -> None:
@@ -334,7 +360,9 @@ async def test_budget_at_exact_cap_is_allowed(tmp_path: Path) -> None:
         async def current(self, project_id: object, cycle: int) -> BudgetLedgerDC:
             return self._ledger
 
-    engine = ScriptedEngine(descriptor=CLAUDELOOP, base_dir=tmp_path / "engine")
+    engine = ScriptedEngine(
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
+    )
     budget = BudgetLedgerDC(turns_spent=0, dollars_spent=9.00, max_turns=None, max_dollars=10.0)
     worktrees = FakeWorktrees(tmp_path)
     provisioner = FakeProvisioner()
@@ -359,7 +387,9 @@ async def test_budget_at_exact_cap_is_allowed(tmp_path: Path) -> None:
 
 async def test_no_budget_source_skips_check(tmp_path: Path) -> None:
     """When no budget source is provided, the handler proceeds normally."""
-    engine = ScriptedEngine(descriptor=CLAUDELOOP, base_dir=tmp_path / "engine")
+    engine = ScriptedEngine(
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
+    )
     handler, _, _ = _handler(tmp_path, engine=engine, ledger=FakeLedger())
 
     job = _job(
@@ -374,7 +404,7 @@ async def test_no_budget_source_skips_check(tmp_path: Path) -> None:
 async def test_non_numeric_projected_cost_skips_budget_check(tmp_path: Path) -> None:
     """When projected_cost_per_attempt is a non-numeric value (e.g. a string),
     isinstance(projected, int | float) is False and the budget check is skipped."""
-    from vibey.domain.engine.budget import BudgetLedger as BudgetLedgerDC
+    from vibey.domain.engine.services.budget_ledger import BudgetLedger as BudgetLedgerDC
 
     class FixedBudgetSource:
         def __init__(self, ledger: BudgetLedgerDC) -> None:
@@ -383,7 +413,9 @@ async def test_non_numeric_projected_cost_skips_budget_check(tmp_path: Path) -> 
         async def current(self, project_id: object, cycle: int) -> BudgetLedgerDC:
             return self._ledger
 
-    engine = ScriptedEngine(descriptor=CLAUDELOOP, base_dir=tmp_path / "engine")
+    engine = ScriptedEngine(
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
+    )
     budget = BudgetLedgerDC(turns_spent=0, dollars_spent=9.50, max_turns=None, max_dollars=10.0)
     worktrees = FakeWorktrees(tmp_path)
     provisioner = FakeProvisioner()
@@ -408,7 +440,7 @@ async def test_non_numeric_projected_cost_skips_budget_check(tmp_path: Path) -> 
 async def test_run_without_a_completion_verdict_fails_as_work(tmp_path: Path) -> None:
     now = datetime(2026, 1, 1, tzinfo=UTC).isoformat()
     engine = ScriptedEngine(
-        descriptor=CLAUDELOOP,
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP,
         base_dir=tmp_path / "engine",
         script=[{"kind": "SessionSeeded", "at": now, "payload": {"seed_digest": "d1"}}],
     )
@@ -437,7 +469,7 @@ async def test_an_incomplete_run_is_attributed_by_the_engine_from_its_exit_code(
     opening its circuit. The adapter's `attribute` now decides."""
     now = datetime(2026, 1, 1, tzinfo=UTC).isoformat()
     engine = ScriptedEngine(
-        descriptor=CLAUDELOOP,
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP,
         base_dir=tmp_path / "engine",
         script=[{"kind": "SessionSeeded", "at": now, "payload": {"seed_digest": "d1"}}],
         exit_code_script=[exit_code],
@@ -482,7 +514,7 @@ def _wind_down_script() -> list[dict[str, object]]:
 
 async def test_exit_75_with_an_orchestrator_stops_and_delegates(tmp_path: Path) -> None:
     engine = ScriptedEngine(
-        descriptor=CLAUDELOOP,
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP,
         base_dir=tmp_path / "engine",
         script=_wind_down_script(),
         exit_code_script=[75],
@@ -503,7 +535,7 @@ async def test_exit_75_with_an_orchestrator_stops_and_delegates(tmp_path: Path) 
 
     assert outcome == Success({"wind_down": True})
     (call,) = wind_down.calls
-    assert call["engine_id"] == CLAUDELOOP.engine_id
+    assert call["engine_id"] == ClaudeloopLocalDescriptors.CLAUDELOOP.engine_id
     assert call["worktree_path"] == tmp_path / "item-1"
     stop = call["stop"]
     assert stop.remaining_work == ("resume from the snapshot",)
@@ -513,7 +545,7 @@ async def test_exit_75_without_an_orchestrator_keeps_the_old_failure_path(
     tmp_path: Path,
 ) -> None:
     engine = ScriptedEngine(
-        descriptor=CLAUDELOOP,
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP,
         base_dir=tmp_path / "engine",
         script=_wind_down_script(),
         exit_code_script=[75],
@@ -530,7 +562,7 @@ async def test_exit_75_without_an_orchestrator_keeps_the_old_failure_path(
 
 async def test_normal_exit_with_an_orchestrator_never_winds_down(tmp_path: Path) -> None:
     engine = ScriptedEngine(
-        descriptor=CLAUDELOOP,
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP,
         base_dir=tmp_path / "engine",
         exit_code_script=[0],
     )
@@ -552,7 +584,9 @@ async def test_normal_exit_with_an_orchestrator_never_winds_down(tmp_path: Path)
 
 
 async def test_seed_prompt_in_the_payload_reaches_the_engine_verbatim(tmp_path: Path) -> None:
-    engine = ScriptedEngine(descriptor=CLAUDELOOP, base_dir=tmp_path / "engine")
+    engine = ScriptedEngine(
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
+    )
     handler, _, _ = _handler(tmp_path, engine=engine, ledger=FakeLedger())
     seed = "Objective: resume the relay.\nNext action: close [q-77]."
 
@@ -560,10 +594,12 @@ async def test_seed_prompt_in_the_payload_reaches_the_engine_verbatim(tmp_path: 
 
     assert isinstance(outcome, Success)
     # ScriptedEngine ignores the prompt, so prove it through the renderer.
-    from vibey.application.engine.build_implement_handler import _render_prompt
+    from vibey.application.engine.services.build_implement_handler import BuildImplementHandler
 
-    assert _render_prompt("item-1", {"seed_prompt": seed}) == seed
-    assert "Implement work item" in _render_prompt("item-1", {"seed_prompt": ""})
+    assert BuildImplementHandler._render_prompt("item-1", {"seed_prompt": seed}) == seed
+    assert "Implement work item" in BuildImplementHandler._render_prompt(
+        "item-1", {"seed_prompt": ""}
+    )
 
 
 class _FakeSkillsContext:
@@ -600,7 +636,9 @@ class _PromptCapturingEngine(ScriptedEngine):
 async def test_skills_context_shadow_and_inject_modes(
     tmp_path: Path, mode: str, contains_context: bool
 ) -> None:
-    engine = _PromptCapturingEngine(descriptor=CLAUDELOOP, base_dir=tmp_path / "engine")
+    engine = _PromptCapturingEngine(
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
+    )
     ledger = FakeLedger()
     context = _FakeSkillsContext(mode=mode)
     handler = BuildImplementHandler(
@@ -624,7 +662,9 @@ async def test_skills_context_shadow_and_inject_modes(
 
 
 async def test_skills_context_never_mutates_a_wind_down_seed(tmp_path: Path) -> None:
-    engine = _PromptCapturingEngine(descriptor=CLAUDELOOP, base_dir=tmp_path / "engine")
+    engine = _PromptCapturingEngine(
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
+    )
     context = _FakeSkillsContext(mode="inject")
     handler = BuildImplementHandler(
         worktrees=FakeWorktrees(tmp_path),
@@ -670,7 +710,9 @@ def _rotating_handler(tmp_path: Path, engine, rotation, ledger=None):  # type: i
 async def test_an_engine_taking_a_job_over_is_handed_the_gated_brief_before_the_item(
     tmp_path: Path,
 ) -> None:
-    engine = _PromptCapturingEngine(descriptor=CLAUDELOOP, base_dir=tmp_path / "engine")
+    engine = _PromptCapturingEngine(
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
+    )
     ledger = FakeLedger()
     rotation = _FakeRotationSeed(
         RotationSeed(
@@ -701,7 +743,9 @@ async def test_an_engine_taking_a_job_over_is_handed_the_gated_brief_before_the_
 
 
 async def test_a_takeover_whose_gate_failed_parks_instead_of_running(tmp_path: Path) -> None:
-    engine = _PromptCapturingEngine(descriptor=CLAUDELOOP, base_dir=tmp_path / "engine")
+    engine = _PromptCapturingEngine(
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
+    )
     gate = HumanGateRequest(kind="handoff_gate_failed", prompt="how should it proceed?")
     rotation = _FakeRotationSeed(RotationSeed(previous_engine="codexloop", gate=gate))
     handler = _rotating_handler(tmp_path, engine, rotation)
@@ -715,7 +759,9 @@ async def test_a_takeover_whose_gate_failed_parks_instead_of_running(tmp_path: P
 
 
 async def test_a_job_that_is_not_a_takeover_runs_on_its_own_prompt(tmp_path: Path) -> None:
-    engine = _PromptCapturingEngine(descriptor=CLAUDELOOP, base_dir=tmp_path / "engine")
+    engine = _PromptCapturingEngine(
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
+    )
     rotation = _FakeRotationSeed(None)
     handler = _rotating_handler(tmp_path, engine, rotation)
 
@@ -727,7 +773,9 @@ async def test_a_job_that_is_not_a_takeover_runs_on_its_own_prompt(tmp_path: Pat
 
 
 async def test_a_wind_down_seed_is_never_seeded_twice(tmp_path: Path) -> None:
-    engine = _PromptCapturingEngine(descriptor=CLAUDELOOP, base_dir=tmp_path / "engine")
+    engine = _PromptCapturingEngine(
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
+    )
     rotation = _FakeRotationSeed(RotationSeed(prompt="ANOTHER SEED", previous_engine="codexloop"))
     handler = _rotating_handler(tmp_path, engine, rotation)
     seed = "Objective: resume without losing [q-77]."
@@ -742,9 +790,9 @@ async def test_a_wind_down_seed_is_never_seeded_twice(tmp_path: Path) -> None:
 
 
 def test_render_prompt_frames_a_repair_without_weakening_checks() -> None:
-    from vibey.application.engine.build_implement_handler import _render_prompt
+    from vibey.application.engine.services.build_implement_handler import BuildImplementHandler
 
-    prompt = _render_prompt(
+    prompt = BuildImplementHandler._render_prompt(
         "item-1",
         {
             "title": "the thing",
@@ -757,7 +805,9 @@ def test_render_prompt_frames_a_repair_without_weakening_checks() -> None:
     assert "without weakening the checks" in prompt
     assert "- pytest -q" in prompt
 
-    plain = _render_prompt("item-1", {"title": "the thing", "repair_detail": 123})
+    plain = BuildImplementHandler._render_prompt(
+        "item-1", {"title": "the thing", "repair_detail": 123}
+    )
     assert "FAILING" not in plain
 
 
@@ -765,17 +815,21 @@ def test_every_regular_prompt_carries_the_house_rules() -> None:
     """Each rule traces to a live failure: root-level test stubs, pip
     installs into foreign envs, committed generated files. Seed prompts
     (wind-down briefs) stay verbatim and are exempt."""
-    from vibey.application.engine.build_implement_handler import _render_prompt
+    from vibey.application.engine.services.build_implement_handler import BuildImplementHandler
 
-    regular = _render_prompt("item-1", {"title": "t"})
-    repair = _render_prompt("item-1", {"title": "t", "repair_detail": "gate failed"})
+    regular = BuildImplementHandler._render_prompt("item-1", {"title": "t"})
+    repair = BuildImplementHandler._render_prompt(
+        "item-1", {"title": "t", "repair_detail": "gate failed"}
+    )
     for prompt in (regular, repair):
         assert "House rules:" in prompt
         assert "tests/" in prompt
         assert "clean checkout" in prompt
         assert "Never commit generated files" in prompt
 
-    seeded = _render_prompt("item-1", {"seed_prompt": "resume from the brief"})
+    seeded = BuildImplementHandler._render_prompt(
+        "item-1", {"seed_prompt": "resume from the brief"}
+    )
     assert "House rules:" not in seeded
 
 
@@ -789,8 +843,8 @@ async def test_an_answered_gate_extends_the_exhausted_ladder_at_top_effort(
     un-parked the job, attempts were still past the ladder, and it parked
     again forever."""
     from tests.application.fakes import FakeHumanGateRepository
-    from vibey.application.engine.worker import Park
-    from vibey.domain.engine.effort import Effort as _Effort
+    from vibey.application.engine.models.park import Park
+    from vibey.domain.engine.models.effort import Effort as _Effort
 
     gates = FakeHumanGateRepository()
     captured: dict[str, object] = {}
@@ -800,7 +854,9 @@ async def test_an_answered_gate_extends_the_exhausted_ladder_at_top_effort(
             captured["effort"] = spec.effort
             return await super().start(spec)
 
-    engine = _SpyEngine(descriptor=CLAUDELOOP, base_dir=tmp_path / "engine")
+    engine = _SpyEngine(
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
+    )
     handler = BuildImplementHandler(
         worktrees=FakeWorktrees(tmp_path),
         provisioner=FakeProvisioner(),
@@ -832,9 +888,11 @@ async def test_an_answered_gate_extends_the_exhausted_ladder_at_top_effort(
 
 
 async def test_exhausted_ladder_without_gates_parks_as_before(tmp_path: Path) -> None:
-    from vibey.application.engine.worker import Park
+    from vibey.application.engine.models.park import Park
 
-    engine = ScriptedEngine(descriptor=CLAUDELOOP, base_dir=tmp_path / "engine")
+    engine = ScriptedEngine(
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
+    )
     handler, _, _ = _handler(tmp_path, engine=engine, ledger=FakeLedger())
 
     outcome = await handle_leased(handler, _job(attempts=9))
@@ -857,11 +915,13 @@ class _FixedBudgetSource:
 async def test_an_exhausted_cycle_budget_parks_before_any_session(tmp_path: Path) -> None:
     """The runaway brake the repair storms proved missing: no session
     starts once the cycle's recorded spend crosses its cap."""
-    from vibey.application.engine.worker import Park
-    from vibey.domain.engine.budget import BudgetLedger
+    from vibey.application.engine.models.park import Park
+    from vibey.domain.engine.services.budget_ledger import BudgetLedger
 
     budget = BudgetLedger(turns_spent=40, dollars_spent=12.5, max_turns=None, max_dollars=10.0)
-    engine = ScriptedEngine(descriptor=CLAUDELOOP, base_dir=tmp_path / "engine")
+    engine = ScriptedEngine(
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
+    )
     handler = BuildImplementHandler(
         worktrees=FakeWorktrees(tmp_path),
         provisioner=FakeProvisioner(),
@@ -886,12 +946,14 @@ async def test_an_exhausted_cycle_budget_parks_before_any_session(tmp_path: Path
 
 async def test_a_budget_grant_raises_the_cap_and_the_session_runs(tmp_path: Path) -> None:
     from tests.application.fakes import FakeHumanGateRepository
-    from vibey.application.engine.worker import Park
-    from vibey.domain.engine.budget import BudgetLedger
+    from vibey.application.engine.models.park import Park
+    from vibey.domain.engine.services.budget_ledger import BudgetLedger
 
     budget = BudgetLedger(turns_spent=40, dollars_spent=12.5, max_turns=None, max_dollars=10.0)
     gates = FakeHumanGateRepository()
-    engine = ScriptedEngine(descriptor=CLAUDELOOP, base_dir=tmp_path / "engine")
+    engine = ScriptedEngine(
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
+    )
     handler = BuildImplementHandler(
         worktrees=FakeWorktrees(tmp_path),
         provisioner=FakeProvisioner(),
@@ -929,10 +991,12 @@ async def test_exit_78_parks_for_a_human_instead_of_failing_into_a_retry(tmp_pat
     """claudeloop exits 78 (EX_CONFIG) for `BackendMisconfigured`: an unreachable
     local server, a model not pulled, a context too small. A WORK failure would retry
     the same fault until the ladder ran out; a park asks the one party who can fix it."""
-    from vibey.infrastructure.engine.engines.descriptors import CLAUDELOOP_LOCAL
+    from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
+        ClaudeloopLocalDescriptors,
+    )
 
     engine = ScriptedEngine(
-        descriptor=CLAUDELOOP_LOCAL,
+        descriptor=ClaudeloopLocalDescriptors.claudeloop_local(),
         base_dir=tmp_path / "engine",
         script=_wind_down_script(),
         exit_code_script=[78],
@@ -962,7 +1026,9 @@ async def test_a_completed_run_is_complete_whatever_its_exit_code(tmp_path: Path
     """The park is for a run its backend could not serve; a run that reported
     completion was served, and it proceeds to verify."""
     engine = ScriptedEngine(
-        descriptor=CLAUDELOOP, base_dir=tmp_path / "engine", exit_code_script=[78]
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP,
+        base_dir=tmp_path / "engine",
+        exit_code_script=[78],
     )
     handler, _, _ = _handler(tmp_path, engine=engine, ledger=FakeLedger())
 
@@ -976,9 +1042,9 @@ async def test_a_requeued_defect_runs_the_exhausted_ladder_at_top_effort(tmp_pat
     all failed alike. Its requeue must run the job: without it the ladder would park again,
     with no new failure to tell it apart, and the job would never run at all."""
     from tests.application.fakes import FakeHumanGateRepository
-    from vibey.application.engine.dto import HumanGateRequest
-    from vibey.application.engine.worker import Park
-    from vibey.domain.engine.effort import Effort as _Effort
+    from vibey.application.engine.contracts.human_gate_request import HumanGateRequest
+    from vibey.application.engine.models.park import Park
+    from vibey.domain.engine.models.effort import Effort as _Effort
 
     gates = FakeHumanGateRepository()
     captured: dict[str, object] = {}
@@ -991,7 +1057,9 @@ async def test_a_requeued_defect_runs_the_exhausted_ladder_at_top_effort(tmp_pat
     handler = BuildImplementHandler(
         worktrees=FakeWorktrees(tmp_path),
         provisioner=FakeProvisioner(),
-        engine=_SpyEngine(descriptor=CLAUDELOOP, base_dir=tmp_path / "engine"),
+        engine=_SpyEngine(
+            descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
+        ),
         ledger=FakeLedger(),
         jobs=FakeJobRepository(),
         clock=FixedClock(),
@@ -1032,7 +1100,9 @@ async def test_a_session_past_its_wall_clock_limit_fails_as_the_engines(tmp_path
     to the engine, so three in a row open its circuit and the retry rotates away."""
     from datetime import timedelta
 
-    engine = _HangingEngine(descriptor=CLAUDELOOP, base_dir=tmp_path / "engine")
+    engine = _HangingEngine(
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
+    )
     handler = BuildImplementHandler(
         worktrees=FakeWorktrees(tmp_path),
         provisioner=FakeProvisioner(),
@@ -1054,17 +1124,19 @@ async def test_a_session_past_its_wall_clock_limit_fails_as_the_engines(tmp_path
 def test_a_node_repository_gets_node_house_rules_and_any_other_the_python_ones(
     tmp_path: Path,
 ) -> None:
-    from vibey.application.engine.build_implement_handler import _house_rules_for, _render_prompt
+    from vibey.application.engine.services.build_implement_handler import BuildImplementHandler
 
     (tmp_path / "package.json").write_text("{}")
-    node = _house_rules_for(tmp_path)
+    node = BuildImplementHandler._house_rules_for(tmp_path)
     (tmp_path / "pyproject.toml").write_text("")
-    mixed = _house_rules_for(tmp_path)
+    mixed = BuildImplementHandler._house_rules_for(tmp_path)
 
     assert "__tests__" in node and "not pytest" in node and "tests/ directory" in node
     assert "Keep every test under tests/" in mixed
-    assert "Keep every test under tests/" in _house_rules_for(tmp_path / "nothing-here")
-    rendered = _render_prompt(
+    assert "Keep every test under tests/" in BuildImplementHandler._house_rules_for(
+        tmp_path / "nothing-here"
+    )
+    rendered = BuildImplementHandler._render_prompt(
         "ws", {"title": "t", "verification": {"commands": ["npm test"]}}, node
     )
     assert "House rules:\n- Put each test next to the code" in rendered
@@ -1101,7 +1173,9 @@ async def test_a_dependent_waits_until_its_dependency_is_integrated(tmp_path: Pa
     handler = BuildImplementHandler(
         worktrees=worktrees,
         provisioner=FakeProvisioner(),
-        engine=ScriptedEngine(descriptor=CLAUDELOOP, base_dir=tmp_path / "engine"),
+        engine=ScriptedEngine(
+            descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
+        ),
         ledger=ledger,
         jobs=jobs,
         clock=FixedClock(),
@@ -1128,7 +1202,9 @@ async def test_a_dependent_runs_once_every_dependency_is_integrated(tmp_path: Pa
     handler = BuildImplementHandler(
         worktrees=worktrees,
         provisioner=FakeProvisioner(),
-        engine=ScriptedEngine(descriptor=CLAUDELOOP, base_dir=tmp_path / "engine"),
+        engine=ScriptedEngine(
+            descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
+        ),
         ledger=FakeLedger(),
         jobs=jobs,
         clock=FixedClock(),
@@ -1146,7 +1222,9 @@ async def test_the_wait_names_only_the_dependencies_still_to_integrate(tmp_path:
     handler = BuildImplementHandler(
         worktrees=FakeWorktrees(tmp_path),
         provisioner=FakeProvisioner(),
-        engine=ScriptedEngine(descriptor=CLAUDELOOP, base_dir=tmp_path / "engine"),
+        engine=ScriptedEngine(
+            descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
+        ),
         ledger=FakeLedger(),
         jobs=jobs,
         clock=FixedClock(),
@@ -1165,7 +1243,9 @@ async def test_a_job_without_a_list_of_dependencies_does_not_wait(
     handler = BuildImplementHandler(
         worktrees=FakeWorktrees(tmp_path),
         provisioner=FakeProvisioner(),
-        engine=ScriptedEngine(descriptor=CLAUDELOOP, base_dir=tmp_path / "engine"),
+        engine=ScriptedEngine(
+            descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
+        ),
         ledger=FakeLedger(),
         jobs=FakeJobRepository(),
         clock=FixedClock(),
@@ -1202,7 +1282,10 @@ class _Specs:
 
 
 def _brief_spec():  # type: ignore[no-untyped-def]
-    from vibey.domain.engine.spec import AcceptanceCriterion, Constraint, ConstraintKind, DesignSpec
+    from vibey.domain.engine.models.acceptance_criterion import AcceptanceCriterion
+    from vibey.domain.engine.models.constraint import Constraint
+    from vibey.domain.engine.models.constraint_kind import ConstraintKind
+    from vibey.domain.engine.services.design_spec import DesignSpec
 
     return DesignSpec(
         objective="Fold the ministry into the site.",
@@ -1228,7 +1311,9 @@ def _brief_payload(**extra: object) -> dict[str, object]:
 
 
 async def _prompt_for(tmp_path: Path, payload: dict[str, object], *, specs=None) -> str:  # type: ignore[no-untyped-def]
-    engine = _PromptRecordingEngine(descriptor=CLAUDELOOP, base_dir=tmp_path / "engine")
+    engine = _PromptRecordingEngine(
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
+    )
     handler = BuildImplementHandler(
         worktrees=FakeWorktrees(tmp_path),
         provisioner=FakeProvisioner(),
@@ -1291,16 +1376,23 @@ async def test_a_project_with_no_accepted_spec_still_gets_the_items_own_brief(
 
 
 def test_a_wind_down_seed_still_reaches_the_next_engine_verbatim_whatever_the_brief() -> None:
-    from vibey.application.engine.build_implement_handler import _render_prompt
+    from vibey.application.engine.services.build_implement_handler import BuildImplementHandler
 
-    assert _render_prompt("i", {"seed_prompt": "the seed"}, brief="# Your task\n") == "the seed"
+    assert (
+        BuildImplementHandler._render_prompt(
+            "i", {"seed_prompt": "the seed"}, brief="# Your task\n"
+        )
+        == "the seed"
+    )
 
 
 async def test_the_session_asks_for_the_isolation_the_project_configured(tmp_path: Path) -> None:
-    from vibey.domain.engine.engine import IsolationLevel
+    from vibey.domain.engine.models.isolation_level import IsolationLevel
 
     for level in (IsolationLevel.WORKTREE, IsolationLevel.CONTAINER):
-        engine = _PromptRecordingEngine(descriptor=CLAUDELOOP, base_dir=tmp_path / f"e-{level}")
+        engine = _PromptRecordingEngine(
+            descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / f"e-{level}"
+        )
         jobs = FakeJobRepository()
         handler = BuildImplementHandler(
             worktrees=FakeWorktrees(tmp_path / f"w-{level}"),

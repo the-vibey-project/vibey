@@ -4,11 +4,11 @@
 from hypothesis import given
 from hypothesis import strategies as st
 
-from vibey.domain.engine.interfaces.residency_interface import (
+from vibey.domain.engine.models.seat_load import SeatLoad
+from vibey.domain.engine.services.interfaces.residency_schedule_interface import (
     ResidencyScheduleInterface,
-    SeatLoadInterface,
 )
-from vibey.domain.engine.residency import ResidencySchedule, SeatLoad
+from vibey.domain.engine.services.residency_schedule import ResidencySchedule
 
 schedule = ResidencySchedule()
 
@@ -108,4 +108,4 @@ def test_next_seat_is_only_ever_a_waiting_other_seat(
 
 def test_classes_satisfy_their_interfaces() -> None:
     assert isinstance(ResidencySchedule(), ResidencyScheduleInterface)
-    assert isinstance(SeatLoad("a", 0, None), SeatLoadInterface)
+    assert isinstance(SeatLoad("a", 0, None), SeatLoad)

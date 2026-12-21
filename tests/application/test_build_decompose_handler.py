@@ -7,14 +7,19 @@ from uuid import uuid4
 import pytest
 
 from tests.application.fakes import FakeJobRepository, make_job
-from vibey.application.engine.build_decompose_handler import BuildDecomposeHandler
-from vibey.application.engine.dto import EnqueueRequest, JobRecord
-from vibey.application.engine.worker import Failure, Success
-from vibey.domain.engine.effort import Effort
-from vibey.domain.engine.job import FailureClass, idempotency_key
-from vibey.domain.engine.phase import Phase
-from vibey.domain.engine.plan import VerificationSpec, WorkItem
-from vibey.domain.engine.spec import AcceptanceCriterion, DesignSpec
+from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
+from vibey.application.engine.contracts.job_record import JobRecord
+from vibey.application.engine.models.failure import Failure
+from vibey.application.engine.models.success import Success
+from vibey.application.engine.services.build_decompose_handler import BuildDecomposeHandler
+from vibey.domain.engine.models.acceptance_criterion import AcceptanceCriterion
+from vibey.domain.engine.models.effort import Effort
+from vibey.domain.engine.models.failure_class import FailureClass
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.verification_spec import VerificationSpec
+from vibey.domain.engine.models.work_item import WorkItem
+from vibey.domain.engine.services.design_spec import DesignSpec
+from vibey.domain.engine.services.job import Job
 
 
 def spec() -> DesignSpec:
@@ -153,7 +158,7 @@ async def test_a_forward_dependency_plan_is_enqueued_whole_in_dependency_order()
     assert jobs.dependencies[by_item["item-3"].id] == (by_item["skeleton"].id,)
     assert jobs.dependencies[by_item["item-2"].id] == (by_item["item-3"].id,)
     for item_id, record in by_item.items():
-        assert record.idempotency_key == idempotency_key(
+        assert record.idempotency_key == Job.idempotency_key(
             job.project_id, job.cycle, "build.implement", item_id
         )
 
@@ -268,7 +273,7 @@ async def test_follow_ups_of_the_cycle_are_not_mistaken_for_its_fan_out() -> Non
             cycle=job.cycle,
             phase=Phase.BUILD,
             kind="build.implement",
-            idempotency_key=idempotency_key(
+            idempotency_key=Job.idempotency_key(
                 job.project_id, job.cycle, "build.implement", "skeleton:wind-down:1"
             ),
             work_item_id="skeleton",
@@ -312,7 +317,7 @@ async def test_fan_out_stamps_the_integration_base_ref_on_every_item() -> None:
     """Item branches stack on integrated code when any exists -- every
     item branching from the empty base rewrote the same module in
     parallel and guaranteed add/add merge conflicts, live."""
-    from vibey.domain.engine.worktree import WorktreeNaming
+    from vibey.domain.engine.services.worktree_naming import WorktreeNaming
 
     job = replace(make_job(uuid4()), kind="build.decompose")
     items = (
@@ -499,7 +504,7 @@ async def test_a_large_plan_is_sliced_into_groups_that_run_in_order() -> None:
 
 
 async def test_an_unsound_slicing_enqueues_nothing() -> None:
-    from vibey.domain.engine.slicing import SlicePlan
+    from vibey.domain.engine.services.slice_plan import SlicePlan
 
     class LosingSlicer:
         max_children = 8

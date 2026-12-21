@@ -4,10 +4,15 @@
 from datetime import UTC, datetime
 from uuid import uuid4
 
-from vibey.application.engine.brief_producer import DeterministicBriefProducer
-from vibey.domain.engine.handoff import GateMode
-from vibey.domain.engine.ledger import EventKind, LedgerEvent, Provenance, digest_event
-from vibey.domain.engine.phase import Phase
+from vibey.application.engine.services.deterministic_brief_producer import (
+    DeterministicBriefProducer,
+)
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.gate_mode import GateMode
+from vibey.domain.engine.models.ledger_event import LedgerEvent
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.services.ledger import Ledger
 
 NOW = datetime(2026, 8, 19, tzinfo=UTC)
 PROJECT_ID = uuid4()
@@ -28,7 +33,7 @@ def _event(seq: int, kind: EventKind, payload: dict[str, object]) -> LedgerEvent
         provenance=Provenance.AGENT,
         produced_at=NOW,
         payload=payload,
-        digest=digest_event(payload),
+        digest=Ledger.digest_event(payload),
     )
 
 

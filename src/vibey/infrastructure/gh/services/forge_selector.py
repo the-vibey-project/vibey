@@ -1,0 +1,155 @@
+# Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
+"""Chooses the forge adapter a repository's `[platform]` table names (#138).
+
+The one place a platform is named by kind. It maps each `ForgeKind` that has an adapter to
+the code that builds one, and hands the result back as a `ForgeAdapterInterface`, so the
+modules that ask about the forge stay forge-neutral.
+
+The selector refuses any kind it has no adapter for, so a configuration that reached it by
+some other road fails with the same sentence instead of getting an adapter for the wrong forge.
+"""
+
+from __future__ import annotations
+
+import os
+import subprocess
+from collections.abc import Callable, Mapping
+from types import MappingProxyType
+from urllib.parse import urlsplit
+
+from vibey.infrastructure.gh.models.forge_kind import ForgeKind
+from vibey.infrastructure.gh.models.gh_config import GhConfig
+from vibey.infrastructure.gh.services.bitbucket_forge import BitbucketForge
+from vibey.infrastructure.gh.services.bitbucket_transport import BitbucketTransport
+from vibey.infrastructure.gh.services.forgejo_forge import ForgejoForge
+from vibey.infrastructure.gh.services.forgejo_transport import ForgejoTransport
+from vibey.infrastructure.gh.services.gh_transport import GhTransport
+from vibey.infrastructure.gh.services.git_hub_forge import GitHubForge
+from vibey.infrastructure.gh.services.git_lab_forge import GitLabForge
+from vibey.infrastructure.gh.services.git_lab_transport import GitLabTransport
+from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
+from vibey.infrastructure.gh.services.interfaces.forge_adapter_interface import (
+    ForgeAdapterInterface,
+)
+from vibey.infrastructure.gh.services.interfaces.forge_selector_interface import (
+    ForgeSelectorInterface,
+)
+from vibey.infrastructure.gh.services.platform_config import PlatformConfig
+
+
+class ForgeSelector(ForgeSelectorInterface):
+    """Maps `[platform] kind` to the adapter that speaks to that forge."""
+
+    AdapterFactory = Callable[[GhConfig], ForgeAdapterInterface]
+
+    def __init__(
+        self, adapters: Mapping[ForgeKind, ForgeSelector.AdapterFactory] | None = None
+    ) -> None:
+        self._adapters: Mapping[ForgeKind, ForgeSelector.AdapterFactory] = MappingProxyType(
+            dict(adapters)
+            if adapters is not None
+            else {
+                ForgeKind.GITHUB: self._github,
+                **{
+                    ForgeKind(kind): factory
+                    for kind, factory in (
+                        (ForgeKind.GITLAB.value, self._gitlab),
+                        (ForgeKind.FORGEJO.value, self._forgejo),
+                        (ForgeKind.BITBUCKET.value, self._bitbucket),
+                    )
+                    if kind in InfrastructureGhConfig.ADAPTED_PLATFORM_KINDS
+                },
+            }
+        )
+
+    @property
+    def kinds(self) -> frozenset[ForgeKind]:
+        """The kinds this selector can build an adapter for."""
+        return frozenset(self._adapters)
+
+    def select(self, cfg: GhConfig) -> ForgeAdapterInterface:
+        factory = self._adapters.get(ForgeKind(cfg.platform.kind))
+        if factory is None:
+            raise ValueError(PlatformConfig.not_adapted(cfg.platform.kind))
+        return factory(cfg)
+
+    def current(self) -> ForgeAdapterInterface:
+        return self.select(InfrastructureGhConfig.load_config())
+
+    def resolve(
+        self, forge: ForgeAdapterInterface | None, cfg: GhConfig | None = None
+    ) -> ForgeAdapterInterface:
+        if forge is not None:
+            return forge
+        if cfg is not None:
+            return self.select(cfg)
+        return self.current()
+
+    @staticmethod
+    def _github(cfg: GhConfig) -> ForgeAdapterInterface:
+        host = cfg.platform.host
+        transport = GhTransport(
+            host=None if not host or host == GitHubForge.GH_DEFAULT_HOST else host
+        )
+        return GitHubForge(
+            root=cfg.root,
+            repository=cfg.platform.repository,
+            transport=transport,
+        )
+
+    @staticmethod
+    def _gitlab(cfg: GhConfig) -> ForgeAdapterInterface:
+        host = cfg.platform.host or GitLabTransport().host
+        transport = GitLabTransport(
+            host=host,
+            token=os.environ.get(cfg.platform.token_env, "") if cfg.platform.token_env else "",
+        )
+        return GitLabForge(
+            root=cfg.root,
+            repository=ForgeSelector._repository(cfg),
+            transport=transport,
+            host=host,
+        )
+
+    @staticmethod
+    def _forgejo(cfg: GhConfig) -> ForgeAdapterInterface:
+        host = cfg.platform.host or ForgejoTransport().host
+        transport = ForgejoTransport(
+            host=host,
+            token=os.environ.get(cfg.platform.token_env, "") if cfg.platform.token_env else "",
+        )
+        return ForgejoForge(
+            root=cfg.root,
+            repository=ForgeSelector._repository(cfg),
+            transport=transport,
+            host=host,
+        )
+
+    @staticmethod
+    def _bitbucket(cfg: GhConfig) -> ForgeAdapterInterface:
+        host = cfg.platform.host or BitbucketTransport().host
+        transport = BitbucketTransport(
+            host=host,
+            token=os.environ.get(cfg.platform.token_env, "") if cfg.platform.token_env else "",
+        )
+        return BitbucketForge(
+            root=cfg.root, repository=ForgeSelector._repository(cfg), transport=transport
+        )
+
+    @staticmethod
+    def _repository(cfg: GhConfig) -> str:
+        """Bind an adapter to configured repository identity or the local origin URL."""
+        if cfg.platform.repository:
+            return cfg.platform.repository
+        result = subprocess.run(
+            ["git", "config", "--get", "remote.origin.url"],
+            cwd=cfg.root,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        remote = result.stdout.strip().removesuffix(".git")
+        if not remote:
+            return ""
+        path = urlsplit(remote).path if "://" in remote else remote.rsplit(":", 1)[-1]
+        return path.strip("/")

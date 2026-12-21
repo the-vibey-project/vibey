@@ -16,11 +16,12 @@ from typing import Any
 
 from acp_fakes import FakeChannel, FakeHub, context
 
-from vibey.application.engine.acp.acp_bootstrap import TOOL_SERVICES, AcpBootstrap
-from vibey.application.engine.acp.dto import AcpSessionContext, UnitOutcome
-from vibey.domain.engine.acp.modes import AcpModes
-from vibey.domain.engine.acp.settings import AcpSettings
-from vibey.domain.engine.acp.update_mapper import AcpUpdateMapper
+from vibey.application.engine.contracts.acp_session_context import AcpSessionContext
+from vibey.application.engine.contracts.unit_outcome import UnitOutcome
+from vibey.application.engine.services.acp_bootstrap import AcpBootstrap
+from vibey.domain.engine.services.acp_modes import AcpModes
+from vibey.domain.engine.services.acp_settings import AcpSettings
+from vibey.domain.engine.services.acp_update_mapper import AcpUpdateMapper
 
 HUB = "dev.vibey.hub"
 WORKER = "dev.vibey.worker"
@@ -223,7 +224,7 @@ async def run(boot: AcpBootstrap, session_id: str = "s") -> None:
 
 
 def services_updates(channel: FakeChannel) -> list[dict[str, Any]]:
-    return [u for u in channel.updates if u.get("toolCallId") == TOOL_SERVICES]
+    return [u for u in channel.updates if u.get("toolCallId") == AcpBootstrap.TOOL_SERVICES]
 
 
 def final(channel: FakeChannel) -> dict[str, Any]:

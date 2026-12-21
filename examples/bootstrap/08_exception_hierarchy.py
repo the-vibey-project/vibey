@@ -28,17 +28,16 @@ import os
 
 os.environ.setdefault("USE_MOCK_BOOTSTRAP", "true")
 
-from vibey.infrastructure.bootstrap.exceptions import (
-    InvalidMessageError,
-    NetworkError,
+from vibey.infrastructure.bootstrap.models.invalid_message_error import InvalidMessageError
+from vibey.infrastructure.bootstrap.models.network_error import NetworkError
+from vibey.infrastructure.bootstrap.models.oversized_attachment_error import (
     OversizedAttachmentError,
-    RateLimitError,
-    TransientError,
-    UnrecoverableError,
-    ZipBombError,
-    is_unrecoverable,
-    register_unrecoverable,
 )
+from vibey.infrastructure.bootstrap.models.rate_limit_error import RateLimitError
+from vibey.infrastructure.bootstrap.models.transient_error import TransientError
+from vibey.infrastructure.bootstrap.models.unrecoverable_error import UnrecoverableError
+from vibey.infrastructure.bootstrap.models.zip_bomb_error import ZipBombError
+from vibey.infrastructure.bootstrap.services.exceptions import Exceptions
 
 
 # ── App-specific subclass — automatically dead-letter-worthy ─────────────
@@ -70,15 +69,15 @@ def main() -> None:
         MyUpstreamFlap("503 from upstream"),
         ValueError("random bug"),  # not classified
     ]:
-        verdict = "DEAD-LETTER" if is_unrecoverable(exc) else "ABANDON / retry"
+        verdict = "DEAD-LETTER" if Exceptions.is_unrecoverable(exc) else "ABANDON / retry"
         print(f"  {type(exc).__name__:32} → {verdict}")
 
     # ── Extend the registry with a third-party type ───────────────────
     print()
     print("after register_unrecoverable(ThirdPartySdkBug):")
-    before = is_unrecoverable(ThirdPartySdkBug("x"))
-    register_unrecoverable(ThirdPartySdkBug)
-    after = is_unrecoverable(ThirdPartySdkBug("x"))
+    before = Exceptions.is_unrecoverable(ThirdPartySdkBug("x"))
+    Exceptions.register_unrecoverable(ThirdPartySdkBug)
+    after = Exceptions.is_unrecoverable(ThirdPartySdkBug("x"))
     print(f"  before: {before}")
     print(f"  after : {after}")
 

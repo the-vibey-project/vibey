@@ -6,7 +6,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from vibey.infrastructure.claudeloop.lock import FileSessionLock
+from vibey.infrastructure.claudeloop.services.file_session_lock import FileSessionLock
 
 
 def test_lock_acquire_success(tmp_path: Path) -> None:

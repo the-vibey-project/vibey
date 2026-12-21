@@ -15,7 +15,8 @@ from pathlib import Path
 import pytest
 
 from tests.fakes.tls_handshake import TlsHandshake
-from vibey.infrastructure.engine.hub.tls import CERT_FILE, HubCertificate
+from vibey.infrastructure.engine.controllers.hub_certificate import HubCertificate
+from vibey.infrastructure.engine.models.tls import Tls
 
 _hub = TlsHandshake.certificate
 _handshake = TlsHandshake.run
@@ -49,12 +50,12 @@ def test_a_certificate_that_is_missing_open_to_others_or_a_link_is_never_trusted
     with pytest.raises(FileNotFoundError):
         HubCertificate(tmp_path / "none").client_context()
     _hub(tmp_path / "hub")
-    (tmp_path / "hub" / CERT_FILE).chmod(0o644)
+    (tmp_path / "hub" / Tls.CERT_FILE).chmod(0o644)
     with pytest.raises(PermissionError):
         HubCertificate(tmp_path / "hub").client_context()
     _hub(tmp_path / "real")
     (tmp_path / "linked").mkdir()
-    (tmp_path / "linked" / CERT_FILE).symlink_to(tmp_path / "real" / CERT_FILE)
+    (tmp_path / "linked" / Tls.CERT_FILE).symlink_to(tmp_path / "real" / Tls.CERT_FILE)
     with pytest.raises(OSError):
         HubCertificate(tmp_path / "linked").client_context()
 
@@ -67,10 +68,10 @@ def test_a_certificate_that_is_not_a_regular_file_is_refused_without_waiting(
     refused on its `fstat`, as is a folder."""
     state = tmp_path / "fifo"
     state.mkdir(mode=0o700)
-    os.mkfifo(state / CERT_FILE, 0o600)
+    os.mkfifo(state / Tls.CERT_FILE, 0o600)
     with pytest.raises(PermissionError, match="not a regular file"):
         HubCertificate(state).client_context()
     folder = tmp_path / "folder"
-    (folder / CERT_FILE).mkdir(mode=0o700, parents=True)
+    (folder / Tls.CERT_FILE).mkdir(mode=0o700, parents=True)
     with pytest.raises(PermissionError, match="not a regular file"):
         HubCertificate(folder).client_context()

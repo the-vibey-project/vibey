@@ -5,10 +5,17 @@ from pathlib import Path
 
 import asyncpg
 
-from vibey.domain.engine.research_gap import ResearchGap
-from vibey.domain.engine.spec import AcceptanceCriterion, Constraint, ConstraintKind, DesignSpec
-from vibey.infrastructure.engine.db.design_spec_repository import FileDesignSpecRepository
-from vibey.infrastructure.engine.db.project_repository import PostgresProjectRepository
+from vibey.domain.engine.models.acceptance_criterion import AcceptanceCriterion
+from vibey.domain.engine.models.constraint import Constraint
+from vibey.domain.engine.models.constraint_kind import ConstraintKind
+from vibey.domain.engine.services.design_spec import DesignSpec
+from vibey.domain.engine.services.research_gap import ResearchGap
+from vibey.infrastructure.engine.repositories.file_design_spec_repository import (
+    FileDesignSpecRepository,
+)
+from vibey.infrastructure.engine.repositories.postgres_project_repository import (
+    PostgresProjectRepository,
+)
 
 
 def buildable_spec() -> DesignSpec:

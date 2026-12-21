@@ -35,16 +35,14 @@ if "--dry-run" in sys.argv:
     os.environ.setdefault("USE_MOCK_BOOTSTRAP", "true")
     os.environ.setdefault("AZURE_BOOTSTRAP_ALLOW_RESET", "1")
 
-from vibey.infrastructure.bootstrap.alerts import (
-    install_global_exception_hooks,
-    register_dispatcher,
-)
-from vibey.infrastructure.bootstrap.audit import build_audit_extra
-from vibey.infrastructure.bootstrap.bootstrap import ensure_bootstrap
-from vibey.infrastructure.bootstrap.counters import bump_counter, counter_snapshot
-from vibey.infrastructure.bootstrap.health import check_app_config_health, check_app_insights_health
-from vibey.infrastructure.bootstrap.logging import configure_logging, correlation_scope
-from vibey.infrastructure.bootstrap.tracing import traced
+from vibey.infrastructure.bootstrap.services._strict_logger import _StrictLogger
+from vibey.infrastructure.bootstrap.services.audit import Audit
+from vibey.infrastructure.bootstrap.services.bootstrap_bootstrap import BootstrapBootstrap
+from vibey.infrastructure.bootstrap.services.correlation_filter import CorrelationFilter
+from vibey.infrastructure.bootstrap.services.counters import Counters
+from vibey.infrastructure.bootstrap.services.decorators import Decorators
+from vibey.infrastructure.bootstrap.services.dispatcher import Dispatcher
+from vibey.infrastructure.bootstrap.services.health import Health
 
 logger = logging.getLogger(__name__)
 
@@ -64,20 +62,20 @@ def _startup() -> None:
     global _started
     if _started:
         return
-    configure_logging()
-    install_global_exception_hooks()
-    ensure_bootstrap()
-    register_dispatcher(_email_sender, recipients=["dev-alerts@example.com"])
+    _StrictLogger.configure_logging()
+    Dispatcher.install_global_exception_hooks()
+    BootstrapBootstrap.ensure_bootstrap()
+    Dispatcher.register_dispatcher(_email_sender, recipients=["dev-alerts@example.com"])
     _started = True
 
 
 # ── 2. Business logic — fully traced, alert on error ─────────────────────
-@traced(operation="example.handle_request", alert_on_error="error")
+@Decorators.traced(operation="example.handle_request", alert_on_error="error")
 def handle_request(payload: dict[str, Any]) -> dict[str, Any]:
     """Project's real business logic goes here."""
     if payload.get("raise"):
         raise RuntimeError("simulated handler failure")
-    bump_counter("example.requests.processed")
+    Counters.bump_counter("example.requests.processed")
     return {"ok": True, "processed": payload.get("name", "anon")}
 
 
@@ -86,10 +84,10 @@ def http_handler(request_id: str | None, body: dict[str, Any]) -> dict[str, Any]
     """In a real Azure Function this is wrapped in @app.route(route="hello")."""
     _startup()
     cid = request_id or uuid.uuid4().hex[:12]
-    with correlation_scope(cid, request_id=cid):
+    with CorrelationFilter.correlation_scope(cid, request_id=cid):
         logger.info(
             "REPORT_AUDIT",
-            extra=build_audit_extra(
+            extra=Audit.build_audit_extra(
                 "http_request",
                 method="POST",
                 path="/api/hello",
@@ -112,8 +110,8 @@ def health_ready() -> dict[str, Any]:
     _startup()
     return {
         "status": "ok",
-        "app_config": check_app_config_health(),
-        "app_insights": check_app_insights_health(),
+        "app_config": Health.check_app_config_health(),
+        "app_insights": Health.check_app_insights_health(),
     }
 
 
@@ -141,7 +139,7 @@ def main_dry_run() -> None:
         print(f"  caller saw: {type(exc).__name__}: {exc}")
 
     print("\n=== counters ===")
-    for k, v in sorted(counter_snapshot().items()):
+    for k, v in sorted(Counters.counter_snapshot().items()):
         print(f"  {k:40} {v}")
 
 

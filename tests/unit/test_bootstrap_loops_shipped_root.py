@@ -13,10 +13,12 @@ from pathlib import Path
 
 import pytest
 
-from vibey.bootstrap.engine import bootstrap
-from vibey.capabilities.runners.bundle import BundleSpec
-from vibey.capabilities.runners.defaults import DEFAULT_MARKETPLACE_NAME
-from vibey.capabilities.runners.resolver import CapabilityResolver
+from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
+from vibey.bootstrap.skills.services.skill import Skill
+from vibey.capabilities.runners.models.defaults import Defaults
+from vibey.capabilities.runners.services.bundle_spec import BundleSpec
+from vibey.capabilities.runners.services.capability_resolver import CapabilityResolver
+from vibey.capabilities.runners.services.marketplace_manifest import MarketplaceManifest
 
 REPO = Path(__file__).resolve().parents[2]
 MANIFEST = Path(".claude-plugin") / "marketplace.json"
@@ -28,15 +30,15 @@ def _plugins(root: Path) -> list[str]:
 
 
 def test_a_checkout_locks_the_root_marketplace_with_every_plugin(tmp_path: Path) -> None:
-    root = bootstrap.loops_shipped_root()
+    root = BootstrapSupport.loops_shipped_root()
     assert root == REPO
     assert len(_plugins(root)) == len(_plugins(REPO))
-    store = bootstrap.loops_marketplace_store(tmp_path / "config" / "vibey.toml")
+    store = BootstrapSupport.loops_marketplace_store(tmp_path / "config" / "vibey.toml")
     assert store.shipped_root() == REPO
     resolver = CapabilityResolver(
         tmp_path / "loops.lock", tmp_path / "snapshots", shipped_source="t"
     )
-    snapshot = resolver.resolve(BundleSpec.default(), (), {DEFAULT_MARKETPLACE_NAME: root})
+    snapshot = resolver.resolve(BundleSpec.default(), (), {Defaults.DEFAULT_MARKETPLACE_NAME: root})
     assert snapshot.skills.skills  # the default research plugins resolve from the root manifest
 
 
@@ -44,8 +46,8 @@ def test_an_installed_marketplace_root_is_used_as_it_is(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     installed = tmp_path / "site-packages" / "vibey_skills" / "marketplace"
-    monkeypatch.setattr(bootstrap, "marketplace_root", lambda: installed)
-    assert bootstrap.loops_shipped_root() == installed
+    monkeypatch.setattr(Skill, "marketplace_root", lambda: installed)
+    assert BootstrapSupport.loops_shipped_root() == installed
 
 
 def test_a_packaged_root_is_kept_even_when_no_root_manifest_exists(
@@ -53,9 +55,9 @@ def test_a_packaged_root_is_kept_even_when_no_root_manifest_exists(
 ) -> None:
     """A resolved marketplace root is used as it is, whatever the repository root carries."""
     tenant = REPO / "plugins"
-    monkeypatch.setattr(bootstrap, "marketplace_root", lambda: tenant)
-    monkeypatch.setattr(bootstrap, "LOOPS_MANIFEST", Path("no-such") / "marketplace.json")
-    assert bootstrap.loops_shipped_root() == tenant
+    monkeypatch.setattr(Skill, "marketplace_root", lambda: tenant)
+    monkeypatch.setattr(MarketplaceManifest, "MANIFEST_PATH", Path("no-such") / "marketplace.json")
+    assert BootstrapSupport.loops_shipped_root() == tenant
 
 
 def test_an_install_without_a_packaged_marketplace_still_finds_the_root_one(
@@ -67,18 +69,18 @@ def test_an_install_without_a_packaged_marketplace_still_finds_the_root_one(
     def missing() -> Path:
         raise FileNotFoundError("no marketplace")
 
-    monkeypatch.setattr(bootstrap, "marketplace_root", missing)
-    assert bootstrap.loops_shipped_root() == REPO
+    monkeypatch.setattr(Skill, "marketplace_root", missing)
+    assert BootstrapSupport.loops_shipped_root() == REPO
 
 
 def test_no_manifest_anywhere_is_a_named_error(monkeypatch: pytest.MonkeyPatch) -> None:
     def missing() -> Path:
         raise FileNotFoundError("no marketplace")
 
-    monkeypatch.setattr(bootstrap, "marketplace_root", missing)
-    monkeypatch.setattr(bootstrap, "LOOPS_MANIFEST", Path("no-such") / "marketplace.json")
+    monkeypatch.setattr(Skill, "marketplace_root", missing)
+    monkeypatch.setattr(MarketplaceManifest, "MANIFEST_PATH", Path("no-such") / "marketplace.json")
     with pytest.raises(FileNotFoundError, match="no shipped marketplace"):
-        bootstrap.loops_shipped_root()
+        BootstrapSupport.loops_shipped_root()
 
 
 def test_the_image_copies_both_manifests_and_asserts_the_lookup() -> None:
@@ -123,7 +125,7 @@ def test_the_image_probe_fails_when_a_listed_plugin_folder_is_absent(
     (tmp_path / ".claude-plugin" / "marketplace.json").write_text(json.dumps(manifest))
     (tmp_path / "plugins/present/.claude-plugin").mkdir(parents=True)
     (tmp_path / "plugins/present/.claude-plugin/plugin.json").write_text("{}")
-    monkeypatch.setattr(bootstrap, "loops_shipped_root", lambda: tmp_path)
+    monkeypatch.setattr(BootstrapSupport, "loops_shipped_root", lambda: tmp_path)
     with pytest.raises(SystemExit) as exited:
         exec(compile(_image_probe(), "<image-probe>", "exec"), {"__name__": "__main__"})  # noqa: S102
     assert exited.value.code == 1

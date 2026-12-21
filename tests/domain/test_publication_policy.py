@@ -10,34 +10,33 @@ import pytest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from vibey.domain.engine.engine import EngineId
-from vibey.domain.engine.interfaces import (
-    CredentialRedactorInterface,
-    PublicationDecisionInterface,
-    PublicationOutcomeInterface,
-    PublicationPolicyInterface,
-    PublicationRulesInterface,
-    TrimCountsInterface,
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.invalid_publication_rules import InvalidPublicationRules
+from vibey.domain.engine.models.ledger_event import LedgerEvent
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.models.publication_decision import (
+    PublicationDecision,
 )
-from vibey.domain.engine.ledger import EventKind, LedgerEvent, Provenance, digest_event
-from vibey.domain.engine.ledger_record import LEDGER_RECORDS
-from vibey.domain.engine.phase import Phase
-from vibey.domain.engine.publication_policy import (
-    BILLING_POLICY,
-    BILLING_RULES,
-    DEFAULT_ALLOWLIST,
-    DEFAULT_POLICY,
-    DEFAULT_RULES,
-    ENGINE_CHATTER,
-    NEVER_PUBLISHED_FIELDS,
-    NO_TRIM,
-    WITHHELD_KINDS,
-    InvalidPublicationRules,
-    PublicationPolicy,
+from vibey.domain.engine.models.publication_outcome import (
+    PublicationOutcome,
+)
+from vibey.domain.engine.models.publication_rules import (
     PublicationRules,
-    TrimCounts,
-    WithheldReason,
 )
+from vibey.domain.engine.models.withheld_reason import WithheldReason
+from vibey.domain.engine.services.interfaces.credential_redactor_interface import (
+    CredentialRedactorInterface,
+)
+from vibey.domain.engine.services.interfaces.publication_policy_interface import (
+    PublicationPolicyInterface,
+)
+from vibey.domain.engine.services.interfaces.trim_counts_interface import TrimCountsInterface
+from vibey.domain.engine.services.ledger import Ledger
+from vibey.domain.engine.services.ledger_record import LedgerRecord
+from vibey.domain.engine.services.publication_policy import PublicationPolicy
+from vibey.domain.engine.services.trim_counts import TrimCounts
 
 PROJECT = UUID("6f1c2a0e-0000-4000-8000-000000000003")
 T0 = datetime(2026, 9, 18, 12, 0, tzinfo=UTC)
@@ -59,21 +58,23 @@ def _event(seq: int = 1, **overrides: object) -> LedgerEvent:
         "provenance": Provenance.TRUSTED,
         "produced_at": T0 + timedelta(seconds=seq),
         "payload": payload,
-        "digest": digest_event(payload),  # type: ignore[arg-type]
+        "digest": Ledger.digest_event(payload),  # type: ignore[arg-type]
     }
     fields.update(overrides)
     return LedgerEvent(**fields)  # type: ignore[arg-type]
 
 
 def _published(
-    event: LedgerEvent, policy: PublicationPolicyInterface = DEFAULT_POLICY
+    event: LedgerEvent, policy: PublicationPolicyInterface = PublicationPolicy.default_policy()
 ) -> tuple[Mapping[str, object], TrimCountsInterface]:
     decision = policy.decide(event)
     assert decision.record is not None, decision.withheld
     return decision.record.payload, decision.trim
 
 
-def _text(value: str, policy: PublicationPolicyInterface = DEFAULT_POLICY) -> str:
+def _text(
+    value: str, policy: PublicationPolicyInterface = PublicationPolicy.default_policy()
+) -> str:
     payload, _ = _published(_event(payload={"title": value}), policy)
     return str(payload["title"])
 
@@ -89,15 +90,15 @@ class _Redactor:
 
 
 def test_the_defaults_satisfy_their_interfaces() -> None:
-    assert isinstance(DEFAULT_RULES, PublicationRulesInterface)
-    assert isinstance(DEFAULT_POLICY, PublicationPolicyInterface)
-    assert isinstance(NO_TRIM, TrimCountsInterface)
+    assert isinstance(PublicationPolicy.default_rules(), PublicationRules)
+    assert isinstance(PublicationPolicy.default_policy(), PublicationPolicyInterface)
+    assert isinstance(PublicationPolicy.no_trim(), TrimCountsInterface)
     assert isinstance(_Redactor(), CredentialRedactorInterface)
-    decision = DEFAULT_POLICY.decide(_event())
-    assert isinstance(decision, PublicationDecisionInterface)
-    assert isinstance(DEFAULT_POLICY.apply([_event()]), PublicationOutcomeInterface)
-    assert DEFAULT_POLICY.rules is DEFAULT_RULES
-    assert PublicationPolicy().rules is DEFAULT_RULES
+    decision = PublicationPolicy.default_policy().decide(_event())
+    assert isinstance(decision, PublicationDecision)
+    assert isinstance(PublicationPolicy.default_policy().apply([_event()]), PublicationOutcome)
+    assert PublicationPolicy.default_policy().rules is PublicationPolicy.default_rules()
+    assert PublicationPolicy().rules is PublicationPolicy.default_rules()
 
 
 # -- default-deny --------------------------------------------------------------
@@ -105,7 +106,7 @@ def test_the_defaults_satisfy_their_interfaces() -> None:
 
 def test_an_allowlisted_kind_keeps_only_its_allowlisted_fields() -> None:
     event = _event(payload={"decision_id": "d1", "title": "t", "internal": "x", "notes": "y"})
-    decision = DEFAULT_POLICY.decide(event)
+    decision = PublicationPolicy.default_policy().decide(event)
 
     assert decision.withheld is None
     assert decision.record is not None
@@ -115,31 +116,35 @@ def test_an_allowlisted_kind_keeps_only_its_allowlisted_fields() -> None:
 
 def test_every_field_but_the_payload_and_its_digest_is_kept() -> None:
     event = _event(engine_id=EngineId.CLAUDELOOP, job_id=uuid4(), payload={"title": "t", "x": 1})
-    record = DEFAULT_POLICY.decide(event).record
+    record = PublicationPolicy.default_policy().decide(event).record
 
     assert record is not None
-    kept = {name: value for name, value in LEDGER_RECORDS.to_fields(record).items()}
-    original = LEDGER_RECORDS.to_fields(event)
+    kept = {name: value for name, value in LedgerRecord.ledger_records().to_fields(record).items()}
+    original = LedgerRecord.ledger_records().to_fields(event)
     for name in set(original) - {"payload", "digest"}:
         assert kept[name] == original[name], name
 
 
 def test_the_published_digest_is_the_digest_of_what_was_published() -> None:
-    trimmed = DEFAULT_POLICY.decide(_event(payload={"title": "t", "x": 1})).record
+    trimmed = (
+        PublicationPolicy.default_policy().decide(_event(payload={"title": "t", "x": 1})).record
+    )
     untouched_event = _event(payload={"title": "t"})
-    untouched = DEFAULT_POLICY.decide(untouched_event).record
+    untouched = PublicationPolicy.default_policy().decide(untouched_event).record
 
     assert trimmed is not None and untouched is not None
-    assert trimmed.digest == digest_event({"title": "t"})
+    assert trimmed.digest == Ledger.digest_event({"title": "t"})
     assert untouched.digest == untouched_event.digest
 
 
 def test_a_kind_not_on_the_allowlist_is_withheld_whole() -> None:
-    decision = DEFAULT_POLICY.decide(_event(kind=EventKind.BUDGET_SPENT, payload={"dollars": 1}))
+    decision = PublicationPolicy.default_policy().decide(
+        _event(kind=EventKind.BUDGET_SPENT, payload={"dollars": 1})
+    )
 
     assert decision.record is None
     assert decision.withheld is WithheldReason.KIND_NOT_ALLOWLISTED
-    assert decision.trim == NO_TRIM
+    assert decision.trim == PublicationPolicy.no_trim()
 
 
 @pytest.mark.parametrize("value", ["WebSearched", "WebFetched"])
@@ -147,7 +152,7 @@ def test_the_hubs_web_audit_is_withheld_whole(value: str) -> None:
     """Who searched or fetched, through which backend, and which hosts a fetch reached
     (ADR-0102): the operator's own record of what left the computer, never a public one."""
     kind = EventKind(value)
-    decision = DEFAULT_POLICY.decide(
+    decision = PublicationPolicy.default_policy().decide(
         _event(kind=kind, payload={"tool": "fetch", "principal": "agent", "hosts": ["a.example"]})
     )
     assert decision.record is None
@@ -171,15 +176,21 @@ def test_loop_capabilities_snapshotted_is_withheld_whole() -> None:
     }
     event = _event(kind=kind, phase=Phase.BUILD, payload=payload)
 
-    assert kind in WITHHELD_KINDS
-    assert kind not in DEFAULT_ALLOWLIST and kind not in ENGINE_CHATTER
-    decision = DEFAULT_POLICY.decide(event)
+    assert kind in PublicationPolicy.WITHHELD_KINDS
+    assert (
+        kind not in PublicationPolicy.DEFAULT_ALLOWLIST
+        and kind not in PublicationPolicy.ENGINE_CHATTER
+    )
+    decision = PublicationPolicy.default_policy().decide(event)
     assert decision.record is None
     assert decision.withheld is WithheldReason.KIND_NOT_ALLOWLISTED
-    assert BILLING_POLICY.decide(event).withheld is WithheldReason.KIND_NOT_ALLOWLISTED
+    assert (
+        PublicationPolicy.billing_policy().decide(event).withheld
+        is WithheldReason.KIND_NOT_ALLOWLISTED
+    )
 
 
-@pytest.mark.parametrize("kind", sorted(ENGINE_CHATTER))
+@pytest.mark.parametrize("kind", sorted(PublicationPolicy.ENGINE_CHATTER))
 def test_engine_chatter_is_withheld_even_when_allowlisted(kind: EventKind) -> None:
     rules = PublicationRules(allowed={kind: frozenset({"text"})})
     decision = PublicationPolicy(rules).decide(_event(kind=kind, payload={"text": "hi"}))
@@ -189,22 +200,32 @@ def test_engine_chatter_is_withheld_even_when_allowlisted(kind: EventKind) -> No
 
 def test_untrusted_provenance_is_withheld_first() -> None:
     event = _event(kind=EventKind.TOOL_INVOKED, provenance=Provenance.UNTRUSTED)
-    assert DEFAULT_POLICY.decide(event).withheld is WithheldReason.UNTRUSTED_PROVENANCE
+    assert (
+        PublicationPolicy.default_policy().decide(event).withheld
+        is WithheldReason.UNTRUSTED_PROVENANCE
+    )
 
 
 def test_repo_path_is_never_published_and_no_rule_set_may_allow_it() -> None:
     payload, trim = _published(_event(payload={"title": "t", "repo_path": "/Users/a/p"}))
     assert "repo_path" not in payload
     assert trim.fields == 1
-    assert DEFAULT_RULES.never_published == NEVER_PUBLISHED_FIELDS == {"repo_path"}
+    assert (
+        PublicationPolicy.default_rules().never_published
+        == PublicationPolicy.NEVER_PUBLISHED_FIELDS
+        == {"repo_path"}
+    )
 
     with pytest.raises(InvalidPublicationRules, match="DecisionRecorded may not publish repo_path"):
         PublicationRules(allowed={EventKind.DECISION_RECORDED: frozenset({"repo_path"})})
 
 
 def test_the_default_allowlist_publishes_no_engine_chatter_and_no_repo_path() -> None:
-    assert not ENGINE_CHATTER & DEFAULT_ALLOWLIST.keys()
-    assert all(not names & NEVER_PUBLISHED_FIELDS for names in DEFAULT_ALLOWLIST.values())
+    assert not PublicationPolicy.ENGINE_CHATTER & PublicationPolicy.DEFAULT_ALLOWLIST.keys()
+    assert all(
+        not names & PublicationPolicy.NEVER_PUBLISHED_FIELDS
+        for names in PublicationPolicy.DEFAULT_ALLOWLIST.values()
+    )
 
 
 # -- scrubbing -----------------------------------------------------------------
@@ -263,7 +284,7 @@ def test_the_tokens_are_part_of_the_rules() -> None:
     rules = PublicationRules(path_token="<p>", email_token="<e>")
     policy = PublicationPolicy(rules)
     assert _text("/tmp/x a@b.io", policy) == "<p> <e>"
-    assert rules.fingerprint != DEFAULT_RULES.fingerprint
+    assert rules.fingerprint != PublicationPolicy.default_rules().fingerprint
 
 
 def test_nested_values_are_scrubbed_and_keys_that_are_paths_or_addresses_withheld() -> None:
@@ -317,13 +338,13 @@ def test_the_redactor_runs_on_what_was_kept_and_is_counted() -> None:
 
     assert decision.record is not None
     assert decision.record.payload == {"title": "[REDACTED]", "choice": "fine"}
-    assert decision.record.digest == digest_event({"title": "[REDACTED]", "choice": "fine"})
+    assert decision.record.digest == Ledger.digest_event({"title": "[REDACTED]", "choice": "fine"})
     assert decision.trim == TrimCounts(credentials=1)
 
 
 def test_a_redactor_that_changes_nothing_counts_nothing() -> None:
     policy = PublicationPolicy(redactor=_Redactor())
-    assert _published(_event(payload={"title": "plain"}), policy)[1] == NO_TRIM
+    assert _published(_event(payload={"title": "plain"}), policy)[1] == PublicationPolicy.no_trim()
 
 
 # -- a whole ledger ----------------------------------------------------------------
@@ -338,7 +359,7 @@ def test_apply_counts_every_withheld_event_by_reason_and_every_trim() -> None:
         _event(5, payload={"title": "clean"}),
         _event(6, kind=EventKind.SESSION_SEEDED),
     ]
-    outcome = DEFAULT_POLICY.apply(events)
+    outcome = PublicationPolicy.default_policy().apply(events)
 
     assert [record.seq for record in outcome.records] == [3, 5]
     assert dict(outcome.withheld) == {
@@ -352,17 +373,17 @@ def test_apply_counts_every_withheld_event_by_reason_and_every_trim() -> None:
 
 
 def test_apply_on_nothing_counts_every_reason_as_zero() -> None:
-    outcome = DEFAULT_POLICY.apply([])
+    outcome = PublicationPolicy.default_policy().apply([])
     assert outcome.records == ()
     assert dict(outcome.withheld) == dict.fromkeys(WithheldReason, 0)
-    assert outcome.trimmed == NO_TRIM
+    assert outcome.trimmed == PublicationPolicy.no_trim()
 
 
 # -- the rules are data ---------------------------------------------------------------
 
 
 def test_the_fingerprint_is_stable_and_moves_with_every_rule() -> None:
-    assert PublicationRules().fingerprint == DEFAULT_RULES.fingerprint
+    assert PublicationRules().fingerprint == PublicationPolicy.default_rules().fingerprint
     variants = [
         PublicationRules(allowed={EventKind.DECISION_RECORDED: frozenset({"title"})}),
         PublicationRules(chatter=frozenset({EventKind.TOOL_INVOKED})),
@@ -372,7 +393,9 @@ def test_the_fingerprint_is_stable_and_moves_with_every_rule() -> None:
         PublicationRules(publish_redactions=False),
         PublicationRules(scheme="another/v1"),
     ]
-    prints = {rules.fingerprint for rules in variants} | {DEFAULT_RULES.fingerprint}
+    prints = {rules.fingerprint for rules in variants} | {
+        PublicationPolicy.default_rules().fingerprint
+    }
     assert len(prints) == len(variants) + 1
 
 
@@ -388,7 +411,10 @@ def test_the_allowlist_is_copied_so_the_caller_cannot_widen_it_afterwards() -> N
 
 def test_a_widened_rule_set_publishes_what_it_names() -> None:
     rules = PublicationRules(
-        allowed={**DEFAULT_ALLOWLIST, EventKind.BUDGET_SPENT: frozenset({"dollars"})},
+        allowed={
+            **PublicationPolicy.DEFAULT_ALLOWLIST,
+            EventKind.BUDGET_SPENT: frozenset({"dollars"}),
+        },
         withheld_provenance=frozenset(),
     )
     policy = PublicationPolicy(rules)
@@ -400,8 +426,8 @@ def test_a_widened_rule_set_publishes_what_it_names() -> None:
 
 
 def test_billing_projection_is_explicit_and_keeps_only_metered_fields() -> None:
-    assert isinstance(BILLING_POLICY, PublicationPolicyInterface)
-    assert BILLING_RULES.chatter == frozenset()
+    assert isinstance(PublicationPolicy.billing_policy(), PublicationPolicyInterface)
+    assert PublicationPolicy.billing_rules().chatter == frozenset()
     turn = _event(
         kind=EventKind.TURN_COMPLETED,
         provenance=Provenance.AGENT,
@@ -413,7 +439,7 @@ def test_billing_projection_is_explicit_and_keeps_only_metered_fields() -> None:
         payload={"dollars": 1.5, "turns": 3, "secret": "hidden"},
     )
     tool = _event(seq=3, kind=EventKind.TOOL_INVOKED, payload={"body": "private"})
-    outcome = BILLING_POLICY.apply((turn, budget, tool))
+    outcome = PublicationPolicy.billing_policy().apply((turn, budget, tool))
     assert len(outcome.records) == 3
     assert outcome.records[0].payload == {"cost_usd": 2.5}
     assert outcome.records[1].payload == {"dollars": 1.5, "turns": 3}
@@ -429,7 +455,7 @@ def test_trim_counts_add_field_by_field() -> None:
 # -- properties -------------------------------------------------------------------------
 
 _SENTINEL = "WITHHELD-" + uuid4().hex
-_NAMES = sorted({name for names in DEFAULT_ALLOWLIST.values() for name in names})
+_NAMES = sorted({name for names in PublicationPolicy.DEFAULT_ALLOWLIST.values() for name in names})
 _JSON_LEAVES = st.one_of(
     st.none(), st.booleans(), st.integers(), st.text(max_size=20), st.floats(allow_nan=False)
 )
@@ -448,7 +474,11 @@ def _ledger_events(draw: st.DrawFn) -> LedgerEvent:
     kept = draw(st.dictionaries(st.sampled_from(_NAMES), _JSON, max_size=4))
     hidden_names = draw(
         st.lists(st.text(min_size=1, max_size=10), max_size=4).map(
-            lambda names: [name for name in names if name not in DEFAULT_ALLOWLIST.get(kind, ())]
+            lambda names: [
+                name
+                for name in names
+                if name not in PublicationPolicy.DEFAULT_ALLOWLIST.get(kind, ())
+            ]
         )
     )
     payload: dict[str, object] = dict(kept)
@@ -476,12 +506,15 @@ def test_no_withheld_field_ever_appears_in_what_is_published(
 
     assert len(outcome.records) + outcome.events_withheld == len(events)
     for record in outcome.records:
-        allowed = DEFAULT_ALLOWLIST[record.kind] - NEVER_PUBLISHED_FIELDS
+        allowed = (
+            PublicationPolicy.DEFAULT_ALLOWLIST[record.kind]
+            - PublicationPolicy.NEVER_PUBLISHED_FIELDS
+        )
         assert set(record.payload) <= allowed
-        assert record.kind not in ENGINE_CHATTER
+        assert record.kind not in PublicationPolicy.ENGINE_CHATTER
         assert record.provenance is not Provenance.UNTRUSTED
-        assert record.digest == digest_event(record.payload)
-        text = json.dumps(LEDGER_RECORDS.to_fields(record), default=str)
+        assert record.digest == Ledger.digest_event(record.payload)
+        text = json.dumps(LedgerRecord.ledger_records().to_fields(record), default=str)
         assert _SENTINEL not in text
     for event in events:
         decision = policy.decide(event)
@@ -592,7 +625,7 @@ def test_no_redactions_publishes_no_field_and_an_empty_record_is_not_a_withheld_
 
 
 def test_redactions_need_no_naming_by_the_kind_and_publish_for_every_allowlisted_kind() -> None:
-    for kind in DEFAULT_ALLOWLIST:
+    for kind in PublicationPolicy.DEFAULT_ALLOWLIST:
         event = _event(
             kind=kind,
             payload={"_redactions": [{"path": "/env/TOKEN", "class": "credential"}]},
@@ -611,20 +644,20 @@ def test_a_rule_set_can_withhold_them_and_they_are_counted() -> None:
 
 
 def test_the_billing_projection_does_not_keep_them() -> None:
-    assert BILLING_RULES.publish_redactions is False
+    assert PublicationPolicy.billing_rules().publish_redactions is False
     event = _event(
         kind=EventKind.PHASE_TRANSITIONED,
         payload={"_redactions": [{"path": "/env/TOKEN", "class": "credential"}]},
     )
-    payload, trim = _published(event, BILLING_POLICY)
+    payload, trim = _published(event, PublicationPolicy.billing_policy())
     assert payload == {} and trim.fields == 1
 
 
 def test_the_published_digest_covers_the_redactions_as_published() -> None:
     event = _with_redactions({"path": "/a@b.co", "class": "private-detail-key", "value": "x"})
-    decision = DEFAULT_POLICY.decide(event)
+    decision = PublicationPolicy.default_policy().decide(event)
     assert decision.record is not None
-    assert decision.record.digest == digest_event(decision.record.payload)
+    assert decision.record.digest == Ledger.digest_event(decision.record.payload)
 
 
 _VALUE = "SECRETVALUE-9f3c"

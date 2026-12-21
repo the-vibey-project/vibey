@@ -5,24 +5,20 @@ import hashlib
 
 import pytest
 
-from vibey.domain.engine.media import (
-    CostEstimate,
-    MediaArtifact,
-    MediaAssetRecord,
-    MediaAssetState,
-    MediaGenerationRequest,
-    MediaJob,
-    MediaJobState,
-    MediaProviderDescriptor,
-    MediaProviderRuntime,
-    MediaRequirement,
-    ModerationResult,
-    ModerationVerdict,
-    eligible,
-    media_asset_id,
-    media_job_subject,
-)
-from vibey.domain.engine.visual import MediaModality
+from vibey.domain.engine.models.cost_estimate import CostEstimate
+from vibey.domain.engine.models.media_artifact import MediaArtifact
+from vibey.domain.engine.models.media_asset_record import MediaAssetRecord
+from vibey.domain.engine.models.media_asset_state import MediaAssetState
+from vibey.domain.engine.models.media_job import MediaJob
+from vibey.domain.engine.models.media_job_state import MediaJobState
+from vibey.domain.engine.models.media_modality import MediaModality
+from vibey.domain.engine.models.media_provider_descriptor import MediaProviderDescriptor
+from vibey.domain.engine.models.media_provider_runtime import MediaProviderRuntime
+from vibey.domain.engine.models.media_requirement import MediaRequirement
+from vibey.domain.engine.models.moderation_result import ModerationResult
+from vibey.domain.engine.models.moderation_verdict import ModerationVerdict
+from vibey.domain.engine.services.media import Media
+from vibey.domain.engine.services.media_generation_request import MediaGenerationRequest
 
 
 def _descriptor(**overrides: object) -> MediaProviderDescriptor:
@@ -64,7 +60,7 @@ def test_provider_idempotency_key_is_stable_and_names_the_asset() -> None:
 
 def test_job_subject_covers_the_whole_identity_tuple() -> None:
     base = dict(visual_revision=1, asset_id="a", provider_id="p", prompt_digest="d")
-    assert media_job_subject(**base) == media_job_subject(**base)  # type: ignore[arg-type]
+    assert Media.media_job_subject(**base) == Media.media_job_subject(**base)  # type: ignore[arg-type]
     for field, value in (
         ("visual_revision", 2),
         ("asset_id", "b"),
@@ -72,7 +68,7 @@ def test_job_subject_covers_the_whole_identity_tuple() -> None:
         ("prompt_digest", "e"),
     ):
         changed = {**base, field: value}
-        assert media_job_subject(**changed) != media_job_subject(**base)  # type: ignore[arg-type]
+        assert Media.media_job_subject(**changed) != Media.media_job_subject(**base)  # type: ignore[arg-type]
 
 
 def test_artifact_digest_and_size_come_from_content() -> None:
@@ -131,30 +127,30 @@ def test_paid_provider_never_eligible_without_a_declaration() -> None:
     undeclared = MediaProviderRuntime(_descriptor(cost_per_unit=0.2))
     declared = MediaProviderRuntime(_descriptor(cost_per_unit=0.2, declared_paid=True))
     requirement = MediaRequirement(MediaModality.IMAGE)
-    assert eligible([undeclared], requirement=requirement) == ()
-    assert eligible([declared], requirement=requirement) == (declared,)
+    assert Media.eligible([undeclared], requirement=requirement) == ()
+    assert Media.eligible([declared], requirement=requirement) == (declared,)
 
 
 def test_format_and_reference_limits_filter_providers() -> None:
     runtime = MediaProviderRuntime(_descriptor())
-    assert eligible(
+    assert Media.eligible(
         [runtime], requirement=MediaRequirement(MediaModality.IMAGE, output_format="png")
     )
-    assert not eligible(
+    assert not Media.eligible(
         [runtime], requirement=MediaRequirement(MediaModality.IMAGE, output_format="gif")
     )
-    assert eligible(
+    assert Media.eligible(
         [runtime], requirement=MediaRequirement(MediaModality.IMAGE, reference_inputs=2)
     )
-    assert not eligible(
+    assert not Media.eligible(
         [runtime], requirement=MediaRequirement(MediaModality.IMAGE, reference_inputs=3)
     )
 
 
 def test_asset_id_joins_screen_and_key_and_keeps_file_name_safe() -> None:
-    assert media_asset_id("home", "hero") == "home.hero"
-    assert media_asset_id("a/b c", "../x") == "a-b-c.---x"
-    assert media_asset_id("home", "hero") != media_asset_id("about", "hero")
+    assert Media.media_asset_id("home", "hero") == "home.hero"
+    assert Media.media_asset_id("a/b c", "../x") == "a-b-c.---x"
+    assert Media.media_asset_id("home", "hero") != Media.media_asset_id("about", "hero")
 
 
 def test_job_carries_the_asset_it_belongs_to() -> None:

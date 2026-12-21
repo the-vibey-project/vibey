@@ -13,20 +13,22 @@ import urllib.request
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
 from typer.testing import CliRunner
 
 from tests.infrastructure.web.searxng_fakes import SEARXNG_CONFIG, FakeResponse
-from vibey.application.engine.dto import PreflightResult
-from vibey.cli.engine.doctor_output import DoctorLineParser
-from vibey.cli.engine.interfaces.web_search_doctor_interface import WebSearchDoctorInterface
-from vibey.cli.engine.main import app
-from vibey.cli.engine.web_search_doctor import WEB_SEARCH_DOCTOR, WebSearchDoctor
+from vibey.application.engine.contracts.preflight_result import PreflightResult
+from vibey.cli.engine.controllers.main import Main
+from vibey.cli.engine.services.doctor_line_parser import DoctorLineParser
+from vibey.cli.engine.services.interfaces.web_search_doctor_interface import (
+    WebSearchDoctorInterface,
+)
+from vibey.cli.engine.services.web_search_doctor import WebSearchDoctor
 
 runner = CliRunner(env={"_TYPER_FORCE_DISABLE_TERMINAL": "1"})
-PREFLIGHT = "vibey.infrastructure.engine.engines.loop_process_adapter.LoopProcessAdapter.preflight"
+PREFLIGHT = "vibey.infrastructure.engine.services.loop_process_adapter.LoopProcessAdapter.preflight"
 FAKE = "fake-doctor-key-5e6f"
 
 
@@ -48,7 +50,7 @@ def _doctor(environ: Mapping[str, str], opener: Any) -> WebSearchDoctor:
 
 
 def test_the_section_honours_its_interface() -> None:
-    assert isinstance(WEB_SEARCH_DOCTOR, WebSearchDoctorInterface)
+    assert isinstance(WebSearchDoctor.web_search_doctor(), WebSearchDoctorInterface)
 
 
 def test_a_local_searxng_that_answers_passes_and_the_probe_sends_no_secret() -> None:
@@ -122,9 +124,12 @@ def _run_doctor(args: list[str], monkeypatch: pytest.MonkeyPatch, doctor: WebSea
     monkeypatch.delenv("VIBEY_PG_URL", raising=False)
     with (
         patch(PREFLIGHT, new=AsyncMock(return_value=PreflightResult(True, "1", True))),
-        patch("vibey.cli.engine.main.WEB_SEARCH_DOCTOR", doctor),
+        patch(
+            "vibey.cli.engine.services.web_search_doctor.WebSearchDoctor.web_search_doctor",
+            Mock(return_value=doctor),
+        ),
     ):
-        return runner.invoke(app, ["doctor", "--engine", "claudeloop", *args])
+        return runner.invoke(Main.app, ["doctor", "--engine", "claudeloop", *args])
 
 
 def test_doctor_prints_the_web_search_lines_before_llm_tooling_and_a_down_searxng_passes(

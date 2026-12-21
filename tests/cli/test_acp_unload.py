@@ -9,21 +9,25 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 from typer.testing import CliRunner
 
-from vibey.application.engine.acp.dto import UnitOutcome
-from vibey.bootstrap.engine.bootstrap import AcpMachine
-from vibey.cli.engine.acp_unload import AcpUnloadCommand
-from vibey.cli.engine.interfaces.acp_unload_interface import AcpUnloadCommandInterface
-from vibey.cli.engine.main import app
-from vibey.domain.engine.acp.settings import AcpSettings
-from vibey.domain.engine.supervisor import SupervisorPlanner
-from vibey.infrastructure.engine.acp.acp_service_units import AcpServiceUnits
-from vibey.infrastructure.engine.driver.timer_units import TimerUnitRenderer
-from vibey.infrastructure.engine.supervisor import SupervisorHost, SupervisorSettingsLoader
-from vibey.infrastructure.engine.supervisor_installer import SupervisorInstaller
+from vibey.application.engine.contracts.unit_outcome import UnitOutcome
+from vibey.bootstrap.engine.models.acp_machine import AcpMachine
+from vibey.cli.engine.controllers.main import Main
+from vibey.cli.engine.services.acp_unload_command import AcpUnloadCommand
+from vibey.cli.engine.services.interfaces.acp_unload_command_interface import (
+    AcpUnloadCommandInterface,
+)
+from vibey.domain.engine.services.acp_settings import AcpSettings
+from vibey.domain.engine.services.supervisor_planner import SupervisorPlanner
+from vibey.infrastructure.engine.services.acp_service_units import AcpServiceUnits
+from vibey.infrastructure.engine.services.supervisor_host import SupervisorHost
+from vibey.infrastructure.engine.services.supervisor_installer import SupervisorInstaller
+from vibey.infrastructure.engine.services.supervisor_settings_loader import SupervisorSettingsLoader
+from vibey.infrastructure.engine.services.timer_unit_renderer import TimerUnitRenderer
 
 runner = CliRunner(env={"_TYPER_FORCE_DISABLE_TERMINAL": "1"})
 
@@ -188,28 +192,31 @@ def test_vibey_acp_unload_reaches_the_command(monkeypatch: pytest.MonkeyPatch) -
             calls.append("unload")
             return 0
 
-    monkeypatch.setattr("vibey.cli.engine.acp.ACP_UNLOAD", _Recorder())
-    result = runner.invoke(app, ["acp", "unload"])
+    monkeypatch.setattr(
+        "vibey.cli.engine.services.acp_unload_command.AcpUnloadCommand.acp_unload",
+        Mock(return_value=_Recorder()),
+    )
+    result = runner.invoke(Main.app, ["acp", "unload"])
     assert result.exit_code == 0 and calls == ["unload"]
 
 
 def test_an_unknown_action_is_a_usage_error() -> None:
-    result = runner.invoke(app, ["acp", "reload"])
+    result = runner.invoke(Main.app, ["acp", "reload"])
     assert result.exit_code == 2
     assert "unload" in result.output
 
 
 def test_the_real_command_reads_the_users_own_file() -> None:
-    from vibey.bootstrap.engine.bootstrap import acp_user_config
-    from vibey.cli.engine.acp_unload import ACP_UNLOAD
+    from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
+    from vibey.cli.engine.services.acp_unload_command import AcpUnloadCommand
 
-    assert ACP_UNLOAD._user_config is acp_user_config  # type: ignore[attr-defined]
+    assert AcpUnloadCommand.acp_unload()._user_config is BootstrapSupport.acp_user_config  # type: ignore[attr-defined]
 
 
 def test_on_systemd_a_unit_file_deleted_by_hand_unloads_cleanly_and_clears_the_record(
     tmp_path: Path,
 ) -> None:
-    from vibey.infrastructure.engine.acp.service_loader import ServiceLoader
+    from vibey.infrastructure.engine.services.service_loader import ServiceLoader
 
     calls: list[tuple[str, ...]] = []
 

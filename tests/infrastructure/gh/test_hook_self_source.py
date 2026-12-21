@@ -18,9 +18,9 @@ from pathlib import Path
 
 import pytest
 
-from vibey.infrastructure.gh.config import GhConfig
-from vibey.infrastructure.gh.hooks_self_source import KEY
-from vibey.infrastructure.gh.install import HOOKS, TEMPLATES, render_hook
+from vibey.infrastructure.gh.models.gh_config import GhConfig
+from vibey.infrastructure.gh.services.action import Action
+from vibey.infrastructure.gh.services.hooks_self_source import HooksSelfSource
 
 STUB_VIBEY_GH = "#!/bin/sh\ncase \"$1\" in trailer-key) echo Made-With;; trailer) echo 'Made-With: x';; esac\nexit 0\n"
 
@@ -41,7 +41,7 @@ def git(cwd: Path, env: dict[str, str], *args: str) -> subprocess.CompletedProce
 
 
 def function_text(hook: str) -> str:
-    text = (TEMPLATES / hook).read_text(encoding="utf-8")
+    text = (Action.TEMPLATES / hook).read_text(encoding="utf-8")
     start = text.index("vibey_gh_self() {")
     return text[start : text.index("\n}\n", start) + 3]
 
@@ -102,7 +102,7 @@ def test_a_local_key_keeps_self_hosting_working(clone, hook):
     root, env, log = clone
     (root / "tool").mkdir()
     canary(root / "tool", log)
-    assert git(root, env, "config", "--local", KEY, "tool").returncode == 0
+    assert git(root, env, "config", "--local", HooksSelfSource.KEY, "tool").returncode == 0
     assert self_dir(root, env, hook) == "tool"
 
 
@@ -110,14 +110,14 @@ def test_a_local_key_keeps_self_hosting_working(clone, hook):
 def test_an_absolute_or_escaping_local_value_is_refused(clone, value):
     root, env, log = clone
     canary(root, log)
-    git(root, env, "config", "--local", KEY, value)
+    git(root, env, "config", "--local", HooksSelfSource.KEY, value)
     assert self_dir(root, env) == ""
 
 
 def test_a_local_value_that_is_not_the_tool_is_refused(clone):
     root, env, _ = clone
     (root / "tool").mkdir()
-    git(root, env, "config", "--local", KEY, "tool")
+    git(root, env, "config", "--local", HooksSelfSource.KEY, "tool")
     assert self_dir(root, env) == ""  # no pyproject, no src/vibey/
 
 
@@ -131,9 +131,9 @@ def test_the_two_hooks_carry_the_same_function_and_neither_reads_the_tracked_fil
 
 def test_the_key_spelling_is_a_valid_git_variable_and_matches_the_templates(clone):
     root, env, _ = clone
-    assert KEY == "vibey-gh.self-source"
-    assert all(KEY in function_text(hook) for hook in HOOKS)
-    assert git(root, env, "config", "--local", KEY, "x").returncode == 0
+    assert HooksSelfSource.KEY == "vibey-gh.self-source"
+    assert all(HooksSelfSource.KEY in function_text(hook) for hook in Action.HOOKS)
+    assert git(root, env, "config", "--local", HooksSelfSource.KEY, "x").returncode == 0
     # The underscore spelling the issue first proposed is rejected by git itself.
     assert git(root, env, "config", "--local", "vibey-gh.self_source", "x").returncode != 0
 
@@ -145,7 +145,7 @@ def test_a_linked_worktree_reads_the_clones_key(clone):
     (root / "README").write_text("x", encoding="utf-8")
     git(root, env, "add", "-A")
     assert git(root, env, "commit", "-qm", "base").returncode == 0
-    git(root, env, "config", "--local", KEY, "tool")
+    git(root, env, "config", "--local", HooksSelfSource.KEY, "tool")
     worktree = root.parent / "wt"
     assert git(root, env, "worktree", "add", "-q", str(worktree), "-b", "other").returncode == 0
     assert (worktree / "tool" / "src" / "vibey").is_dir()
@@ -156,7 +156,7 @@ def install_hook(root: Path, env: dict[str, str], hook: str) -> None:
     cfg = GhConfig(root=root)
     (root / ".githooks").mkdir()
     path = root / ".githooks" / hook
-    path.write_text(render_hook(TEMPLATES / hook, cfg), encoding="utf-8")
+    path.write_text(Action.render_hook(Action.TEMPLATES / hook, cfg), encoding="utf-8")
     path.chmod(0o755)
     git(root, env, "config", "core.hooksPath", ".githooks")
 
@@ -171,7 +171,7 @@ def test_a_real_commit_runs_a_foreign_branchs_vibey_gh_only_when_the_operator_se
     assert done.returncode == 0, done.stderr
     assert not log.exists(), "the branch's own vibey_gh ran with the key unset"
 
-    git(root, env, "config", "--local", KEY, ".")
+    git(root, env, "config", "--local", HooksSelfSource.KEY, ".")
     (root / "b.txt").write_text("b", encoding="utf-8")
     git(root, env, "add", "b.txt")
     done = git(root, env, "commit", "-qm", "feat: two")

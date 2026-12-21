@@ -7,8 +7,8 @@ from typing import Any
 
 import pytest
 
-from vibey.domain.engine.sovereign_model import DEFAULT_SOVEREIGN_TAG
-from vibey.infrastructure.engine.engines.ollama_residency import OllamaResidency
+from vibey.domain.engine.services.sovereign_model import SovereignModel
+from vibey.infrastructure.engine.services.ollama_residency import OllamaResidency
 
 
 class _Response:
@@ -41,19 +41,23 @@ async def _line(body: object, environ: dict[str, str] | None = None) -> str:
 
 
 async def test_a_model_loaded_far_above_the_requests_context_is_warned_about() -> None:
-    line = await _line({"models": [{"model": DEFAULT_SOVEREIGN_TAG, "context_length": 131072}]})
+    line = await _line(
+        {"models": [{"model": SovereignModel.default_sovereign_tag(), "context_length": 131072}]}
+    )
     assert line.startswith(
-        f"ollama   WARN: {DEFAULT_SOVEREIGN_TAG} is loaded at a context of 131072"
+        f"ollama   WARN: {SovereignModel.default_sovereign_tag()} is loaded at a context of 131072"
     )
     assert "above the 8192" in line and "VIBEY_OLLAMA_CONTEXT" in line
-    assert f"ollama stop {DEFAULT_SOVEREIGN_TAG}" in line
+    assert f"ollama stop {SovereignModel.default_sovereign_tag()}" in line
 
 
 async def test_a_model_loaded_within_the_ceiling_is_fine() -> None:
-    line = await _line({"models": [{"name": DEFAULT_SOVEREIGN_TAG, "context_length": 8192}]})
+    line = await _line(
+        {"models": [{"name": SovereignModel.default_sovereign_tag(), "context_length": 8192}]}
+    )
     assert (
         line
-        == f"ollama   OK: {DEFAULT_SOVEREIGN_TAG} is loaded at a context of 8192, within the 8192 requests are held to"
+        == f"ollama   OK: {SovereignModel.default_sovereign_tag()} is loaded at a context of 8192, within the 8192 requests are held to"
     )
 
 
@@ -72,17 +76,22 @@ async def test_an_untagged_name_matches_ollamas_latest_tag() -> None:
 
 async def test_a_model_that_is_not_loaded_is_said_to_load_on_first_use() -> None:
     line = await _line({"models": [{"model": "other:1b", "context_length": 8192}, "odd"]})
-    assert line == f"ollama   OK: {DEFAULT_SOVEREIGN_TAG} is not loaded; the first request loads it"
+    assert (
+        line
+        == f"ollama   OK: {SovereignModel.default_sovereign_tag()} is not loaded; the first request loads it"
+    )
 
 
 @pytest.mark.parametrize("context", [None, "8192", True])
 async def test_an_ollama_that_does_not_report_context_is_not_second_guessed(
     context: object,
 ) -> None:
-    line = await _line({"models": [{"model": DEFAULT_SOVEREIGN_TAG, "context_length": context}]})
+    line = await _line(
+        {"models": [{"model": SovereignModel.default_sovereign_tag(), "context_length": context}]}
+    )
     assert (
         line
-        == f"ollama   OK: {DEFAULT_SOVEREIGN_TAG} is loaded (this Ollama does not report its context)"
+        == f"ollama   OK: {SovereignModel.default_sovereign_tag()} is loaded (this Ollama does not report its context)"
     )
 
 

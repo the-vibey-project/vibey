@@ -15,19 +15,17 @@ from pathlib import Path
 import pytest
 
 from tests.infrastructure.gh.test_forge_snapshot import REPO, Ticks, World, lines, snapshot
-from vibey.cli.gh.cli import main
-from vibey.infrastructure.gh.forge_snapshot import (
-    ForgeStateQuery,
-    JsonlSnapshotStore,
-    SnapshotStoreError,
-    moment,
+from vibey.cli.gh.services.cli import Cli
+from vibey.infrastructure.gh.models.forge_snapshot_interface_support import (
+    ForgeSnapshotInterfaceSupport,
 )
-from vibey.infrastructure.gh.interfaces.forge_snapshot_interface import (
-    STATE_BEFORE_FIRST,
-    STATE_FOUND,
-    STATE_UNKNOWN,
+from vibey.infrastructure.gh.models.snapshot_store_error import SnapshotStoreError
+from vibey.infrastructure.gh.models.state_as_of import StateAsOf
+from vibey.infrastructure.gh.repositories.jsonl_snapshot_store import JsonlSnapshotStore
+from vibey.infrastructure.gh.services.forge_snapshot import ForgeSnapshot
+from vibey.infrastructure.gh.services.forge_state_query import ForgeStateQuery
+from vibey.infrastructure.gh.services.interfaces.snapshot_query_interface import (
     SnapshotQueryInterface,
-    StateAsOf,
 )
 
 FIRST = "2026-09-10T00:00:00Z"
@@ -74,14 +72,20 @@ def test_the_query_satisfies_its_declared_seam(history):
 def test_between_two_captures_it_is_the_earlier_state(history):
     first, second = moments(history)
     found = query(history).state("issue", "1001", "2026-09-10T12:00:00Z")
-    assert (found.status, title(found)) == (STATE_FOUND, "Crash on start")
+    assert (found.status, title(found)) == (
+        ForgeSnapshotInterfaceSupport.STATE_FOUND,
+        "Crash on start",
+    )
     assert found.record is not None and found.record["captured_at"] == first < second
     assert found.native_id == "1001"
 
 
 def test_after_the_last_record_it_is_the_latest_state(history):
     found = query(history).state("issue", "1001", "2030-01-01")
-    assert (found.status, title(found)) == (STATE_FOUND, "Crash on start (macOS)")
+    assert (found.status, title(found)) == (
+        ForgeSnapshotInterfaceSupport.STATE_FOUND,
+        "Crash on start (macOS)",
+    )
 
 
 def test_at_the_exact_moment_of_a_record_that_record_counts(history):
@@ -92,27 +96,33 @@ def test_at_the_exact_moment_of_a_record_that_record_counts(history):
 
 def test_before_the_first_record_is_not_absent_and_not_deleted(history):
     found = query(history).state("issue", "1001", "2020-01-01T00:00:00Z")
-    assert found.status == STATE_BEFORE_FIRST
+    assert found.status == ForgeSnapshotInterfaceSupport.STATE_BEFORE_FIRST
     assert found.record is None and found.native_id == "1001"
 
 
 def test_an_object_never_recorded_is_unknown_not_deleted(history):
     found = query(history).state("issue", "999999", "2030-01-01")
-    assert found.status == STATE_UNKNOWN and found.record is None
-    assert query(history).state("label", "no-such-id", "2030-01-01").status == STATE_UNKNOWN
+    assert found.status == ForgeSnapshotInterfaceSupport.STATE_UNKNOWN and found.record is None
+    assert (
+        query(history).state("label", "no-such-id", "2030-01-01").status
+        == ForgeSnapshotInterfaceSupport.STATE_UNKNOWN
+    )
 
 
 def test_a_moment_is_compared_as_a_moment_not_as_a_string(history):
     # The same instant written with another offset selects the same record, and one second
     # earlier selects none, though the strings would sort the other way round.
     first, _ = moments(history)
-    instant = moment(first)
+    instant = ForgeSnapshot.moment(first)
     plus_two = instant.astimezone(timezone(timedelta(hours=2)))
     found = query(history).state("issue", "1001", plus_two.isoformat())
-    assert found.status == STATE_FOUND and found.record is not None
+    assert found.status == ForgeSnapshotInterfaceSupport.STATE_FOUND and found.record is not None
     assert found.record["captured_at"] == first
     earlier = (plus_two - timedelta(seconds=1)).isoformat()
-    assert query(history).state("issue", "1001", earlier).status == STATE_BEFORE_FIRST
+    assert (
+        query(history).state("issue", "1001", earlier).status
+        == ForgeSnapshotInterfaceSupport.STATE_BEFORE_FIRST
+    )
 
 
 def test_it_reports_when_the_snapshot_was_last_captured(history, tmp_path):
@@ -120,7 +130,9 @@ def test_it_reports_when_the_snapshot_was_last_captured(history, tmp_path):
     manifest = json.loads((history / "manifest.json").read_text(encoding="utf-8"))
     assert found.last_capture == manifest["captured_at"] != FIRST
     bare = JsonlSnapshotStore(tmp_path / "empty", forge="github", repository=REPO)
-    assert ForgeStateQuery(bare).state("issue", "1", "2030-01-01") == StateAsOf(STATE_UNKNOWN, "1")
+    assert ForgeStateQuery(bare).state("issue", "1", "2030-01-01") == StateAsOf(
+        ForgeSnapshotInterfaceSupport.STATE_UNKNOWN, "1"
+    )
 
 
 def test_equal_captured_at_resolves_to_the_later_line(tmp_path):
@@ -140,13 +152,13 @@ def test_lookup_by_number_agrees_with_lookup_by_native_id(history):
 
 def test_a_pull_requests_issue_side_is_found_and_marked_by_its_payload(history):
     found = query(history).issue(2, "2030-01-01")
-    assert found.status == STATE_FOUND and found.record is not None
+    assert found.status == ForgeSnapshotInterfaceSupport.STATE_FOUND and found.record is not None
     assert "pull_request" in found.record["payload"]
 
 
 def test_an_issue_number_nobody_recorded_is_unknown(history):
     found = query(history).issue(404, "2030-01-01")
-    assert found.status == STATE_UNKNOWN and found.native_id == ""
+    assert found.status == ForgeSnapshotInterfaceSupport.STATE_UNKNOWN and found.native_id == ""
     assert found.last_capture is not None
 
 
@@ -198,7 +210,7 @@ def test_the_store_reads_records_in_file_order_and_nothing_for_a_missing_class(h
 
 
 def state(history: Path, *argv: str) -> int:
-    return main(["forge-state", str(history), *argv])
+    return Cli.main(["forge-state", str(history), *argv])
 
 
 def test_the_command_prints_the_payload_and_the_facts_and_exits_zero(history, capsys):
@@ -235,7 +247,9 @@ def test_the_command_exits_one_on_a_directory_with_no_manifest_or_a_damaged_file
     history, tmp_path, capsys
 ):
     assert (
-        main(["forge-state", str(tmp_path / "nothing"), "--issue", "1", "--as-of", "2030-01-01"])
+        Cli.main(
+            ["forge-state", str(tmp_path / "nothing"), "--issue", "1", "--as-of", "2030-01-01"]
+        )
         == 1
     )
     assert "holds no readable snapshot manifest" in capsys.readouterr().err

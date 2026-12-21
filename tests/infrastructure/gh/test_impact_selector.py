@@ -13,19 +13,24 @@ from pathlib import Path
 
 import pytest
 
-from vibey.infrastructure.gh.impact_select import ImpactPlanner, ImpactSelector
-from vibey.infrastructure.gh.interfaces.impact_interface import (
-    FileChange,
-    GitError,
-    ImpactConfig,
-    ImpactMap,
-    ImpactMapError,
+from vibey.infrastructure.gh.models.file_change import FileChange
+from vibey.infrastructure.gh.models.git_error import GitError
+from vibey.infrastructure.gh.models.impact_config import ImpactConfig
+from vibey.infrastructure.gh.models.impact_map_error import ImpactMapError
+from vibey.infrastructure.gh.services.impact_map import ImpactMap
+from vibey.infrastructure.gh.services.impact_planner import ImpactPlanner
+from vibey.infrastructure.gh.services.impact_selector import ImpactSelector
+from vibey.infrastructure.gh.services.interfaces.impact_map_store_interface import (
     ImpactMapStoreInterface,
-    ImpactPlannerInterface,
-    ImpactSelectorInterface,
-    RepoViewInterface,
-    Selection,
 )
+from vibey.infrastructure.gh.services.interfaces.impact_planner_interface import (
+    ImpactPlannerInterface,
+)
+from vibey.infrastructure.gh.services.interfaces.impact_selector_interface import (
+    ImpactSelectorInterface,
+)
+from vibey.infrastructure.gh.services.interfaces.repo_view_interface import RepoViewInterface
+from vibey.infrastructure.gh.services.selection import Selection
 
 COMMIT = "c" * 40
 CONFIG = ImpactConfig(

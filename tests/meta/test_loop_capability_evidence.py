@@ -13,8 +13,13 @@ from pathlib import Path
 
 import pytest
 
-from vibey.domain.engine.engine import EngineAffordances, EngineDescriptor, EngineId, PluginSystem
-from vibey.infrastructure.engine.engines.descriptors import ALL_DESCRIPTORS, BY_ENGINE_ID
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.plugin_system import PluginSystem
+from vibey.domain.engine.services.engine_affordances import EngineAffordances
+from vibey.domain.engine.services.engine_descriptor import EngineDescriptor
+from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
+    ClaudeloopLocalDescriptors,
+)
 
 from .loop_runner_facts import _SKILLS_CONTEXT_SOURCE as SKILLS_CONTEXT_SOURCE
 from .loop_runner_facts import RUNNER_FACTS, RunnerFact
@@ -37,7 +42,9 @@ def _facts(loop: str, capability: str) -> list[RunnerFact]:
     return [f for f in RUNNER_FACTS if f.loop == loop and f.capability == capability]
 
 
-@pytest.mark.parametrize("descriptor", ALL_DESCRIPTORS, ids=lambda d: d.engine_id.value)
+@pytest.mark.parametrize(
+    "descriptor", ClaudeloopLocalDescriptors.all_descriptors(), ids=lambda d: d.engine_id.value
+)
 def test_every_true_claim_has_a_matching_runner_fact(descriptor: EngineDescriptor) -> None:
     loop = descriptor.engine_id.value
     for capability in _claims(descriptor):
@@ -52,7 +59,7 @@ def test_a_capability_without_runner_code_is_not_claimed() -> None:
     """codexloop mounts no MCP server: nothing under `src/vibey/domain/codexloop/` passes one to
     Codex, so there is no fact, and the descriptor says unknown rather than yes."""
     assert not _facts(EngineId.CODEXLOOP.value, "mcp")
-    assert BY_ENGINE_ID[EngineId.CODEXLOOP].affordances.mcp is None
+    assert ClaudeloopLocalDescriptors.by_engine_id()[EngineId.CODEXLOOP].affordances.mcp is None
 
 
 SNAPSHOT_NEEDLES = {
@@ -111,13 +118,20 @@ def test_gptossloop_and_qwenloop_share_every_snapshot_fact() -> None:
         if cap == "plugins"
     )
     for engine in (EngineId.GPTOSSLOOP, EngineId.QWENLOOP):
-        assert BY_ENGINE_ID[engine].affordances.plugins is PluginSystem.VIBEY_BUNDLE
+        assert (
+            ClaudeloopLocalDescriptors.by_engine_id()[engine].affordances.plugins
+            is PluginSystem.VIBEY_BUNDLE
+        )
 
 
 def test_every_fact_names_a_claim_a_descriptor_makes() -> None:
     """A fact for a capability no descriptor claims is a stale row: it would let a later
     claim pass on code read for a different one."""
-    claimed = {(d.engine_id.value, name) for d in ALL_DESCRIPTORS for name in _claims(d)}
+    claimed = {
+        (d.engine_id.value, name)
+        for d in ClaudeloopLocalDescriptors.all_descriptors()
+        for name in _claims(d)
+    }
     for fact in RUNNER_FACTS:
         assert (fact.loop, fact.capability) in claimed, fact
         assert fact.needle.strip(), fact

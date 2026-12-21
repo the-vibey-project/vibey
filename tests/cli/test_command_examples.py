@@ -11,36 +11,44 @@ from __future__ import annotations
 import typer
 from typer.testing import CliRunner
 
-from vibey.cli.engine.command_examples import EXAMPLES, REQUIRED, CommandExamples, Example
-from vibey.cli.engine.help_layout import EPILOG
-from vibey.cli.engine.interfaces.command_examples_interface import CommandExamplesInterface
-from vibey.cli.engine.main import app
+from vibey.cli.engine.controllers.main import Main
+from vibey.cli.engine.models.example import Example
+from vibey.cli.engine.services.command_examples import CommandExamples
+from vibey.cli.engine.services.help_layout import HelpLayout
+from vibey.cli.engine.services.interfaces.command_examples_interface import CommandExamplesInterface
 
 runner = CliRunner(env={"_TYPER_FORCE_DISABLE_TERMINAL": "1", "COLUMNS": "120", "NO_COLOR": "1"})
 
 
 def _help(*args: str) -> str:
-    done = runner.invoke(app, [*args, "--help"])
+    done = runner.invoke(Main.app, [*args, "--help"])
     assert done.exit_code == 0, done.output
     return done.output
 
 
 def test_every_shipped_example_resolves_against_the_real_command_tree() -> None:
-    assert CommandExamples().problems(app) == []
+    assert CommandExamples().problems(Main.app) == []
     assert isinstance(CommandExamples(), CommandExamplesInterface)
 
 
 def test_the_six_commands_the_issue_names_each_have_one_or_two_examples() -> None:
-    assert set(REQUIRED) == {"new", "answer", "gates", "projects", "doctor", "watch"}
-    for command in REQUIRED:
-        count = sum(1 for example in EXAMPLES if example.command == command)
+    assert set(CommandExamples.REQUIRED) == {
+        "new",
+        "answer",
+        "gates",
+        "projects",
+        "doctor",
+        "watch",
+    }
+    for command in CommandExamples.REQUIRED:
+        count = sum(1 for example in CommandExamples.EXAMPLES if example.command == command)
         assert 1 <= count <= 2, command
 
 
 def test_each_commands_help_ends_with_its_examples() -> None:
-    for command in REQUIRED:
+    for command in CommandExamples.REQUIRED:
         text = _help(command).rstrip()
-        examples = [e for e in EXAMPLES if e.command == command]
+        examples = [e for e in CommandExamples.EXAMPLES if e.command == command]
         assert "Examples:" in text, command
         for example in examples:
             assert example.line in text and example.note in text, example.line
@@ -87,7 +95,7 @@ def test_no_option_was_removed_by_regrouping() -> None:
 
 def test_the_root_help_keeps_its_own_examples() -> None:
     root = _help()
-    assert EPILOG.splitlines()[-1] in root
+    assert HelpLayout.EPILOG.splitlines()[-1] in root
     assert "vibey new my-app   start a project" in root
     assert "Examples:" in root and "Follow the work live." not in root
 

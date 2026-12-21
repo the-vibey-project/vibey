@@ -13,23 +13,21 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from vibey.cli.gh import cli
-from vibey.cli.gh.cli import main
-from vibey.domain.gh.sabbath import RestWindow, SabbathWindow, SunsetCalculator
-from vibey.infrastructure.gh.config import SabbathConfig, load_config
-from vibey.infrastructure.gh.heartbeat_timer import BeatRecord
-from vibey.infrastructure.gh.sabbath_guard import SabbathGuard, SabbathLanes, _run, resume_dispatch
-from vibey.infrastructure.gh.sabbath_location import (
-    LocationResolver,
-    OsLocationService,
-    OverrideLocation,
-    ResolvedLocation,
-    ZoneTabLocation,
-    host_zone,
-)
-from vibey.infrastructure.gh.sabbath_location import (
-    _run as location_run,
-)
+from vibey.cli.gh.services.cli import Cli
+from vibey.domain.gh.services.rest_window import RestWindow
+from vibey.domain.gh.services.sabbath_window import SabbathWindow
+from vibey.domain.gh.services.sunset_calculator import SunsetCalculator
+from vibey.infrastructure.gh.models.sabbath_config import SabbathConfig
+from vibey.infrastructure.gh.services.beat_record import BeatRecord
+from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
+from vibey.infrastructure.gh.services.location_resolver import LocationResolver
+from vibey.infrastructure.gh.services.os_location_service import OsLocationService
+from vibey.infrastructure.gh.services.override_location import OverrideLocation
+from vibey.infrastructure.gh.services.resolved_location import ResolvedLocation
+from vibey.infrastructure.gh.services.sabbath_guard import SabbathGuard
+from vibey.infrastructure.gh.services.sabbath_lanes import SabbathLanes
+from vibey.infrastructure.gh.services.sabbath_location import SabbathLocation
+from vibey.infrastructure.gh.services.zone_tab_location import ZoneTabLocation
 
 NEW_YORK = ZoneInfo("America/New_York")
 # EXAMPLE location: Greenville, SC 29690 -- a golden fixture only, never a default.
@@ -216,15 +214,15 @@ def test_a_rest_window_reports_and_summarises_paused_not_failed():
 
 
 def test_host_zone_reads_tz_then_localtime(tmp_path):
-    assert host_zone({"TZ": ":Europe/Paris"}) == "Europe/Paris"
+    assert SabbathLocation.host_zone({"TZ": ":Europe/Paris"}) == "Europe/Paris"
     zoneinfo = tmp_path / "zoneinfo" / "Asia"
     zoneinfo.mkdir(parents=True)
     (zoneinfo / "Tokyo").write_text("", encoding="utf-8")
     link = tmp_path / "localtime"
     link.symlink_to(zoneinfo / "Tokyo")
-    assert host_zone({"TZ": "UTC"}, localtime=link) == "Asia/Tokyo"
-    assert host_zone({}, localtime=tmp_path / "plain") == ""
-    assert isinstance(host_zone(), str)
+    assert SabbathLocation.host_zone({"TZ": "UTC"}, localtime=link) == "Asia/Tokyo"
+    assert SabbathLocation.host_zone({}, localtime=tmp_path / "plain") == ""
+    assert isinstance(SabbathLocation.host_zone(), str)
 
 
 def test_the_override_answers_only_when_both_coordinates_are_set():
@@ -271,8 +269,8 @@ def test_geoclue_through_its_agent(tmp_path):
 
 
 def test_a_helper_that_cannot_start_is_absent():
-    assert location_run(("/nonexistent/helper",)) == (127, "")
-    assert location_run(("true",))[0] == 0
+    assert SabbathLocation._run(("/nonexistent/helper",)) == (127, "")
+    assert SabbathLocation._run(("true",))[0] == 0
 
 
 def test_a_location_helper_never_reads_the_callers_stdin(monkeypatch):
@@ -286,7 +284,7 @@ def test_a_location_helper_never_reads_the_callers_stdin(monkeypatch):
         return subprocess.CompletedProcess(argv, 0, "51.5,-0.1\n", "")
 
     monkeypatch.setattr(subprocess, "run", run)
-    assert location_run(("where-am-i",)) == (0, "51.5,-0.1\n")
+    assert SabbathLocation._run(("where-am-i",)) == (0, "51.5,-0.1\n")
     assert seen["stdin"] is subprocess.DEVNULL
 
 
@@ -469,7 +467,7 @@ def test_the_sabbath_table_loads_from_the_repository_config(tmp_path):
     (tmp_path / ".vibey-gh.toml").write_text(
         '[sabbath]\nfallback_opens = "16:00"\ncoarse_margin_minutes = 60\n', encoding="utf-8"
     )
-    cfg = load_config(tmp_path)
+    cfg = InfrastructureGhConfig.load_config(tmp_path)
     assert cfg.sabbath.fallback_opens == "16:00" and cfg.sabbath.coarse_margin_minutes == 60
     assert cfg.sabbath.enabled
 
@@ -507,22 +505,24 @@ def test_a_lane_needs_a_safe_name_and_a_command(tmp_path):
 
 
 def test_the_guard_runner_reports_what_ran():
-    assert _run(("true",), None)[0] == 0
-    assert _run(("/nonexistent/x",), None)[0] == 127
+    assert SabbathGuard._run(("true",), None)[0] == 0
+    assert SabbathGuard._run(("/nonexistent/x",), None)[0] == 127
 
 
 def test_resume_dispatch_re_fires_the_held_workflows(tmp_path):
-    cfg = load_config(tmp_path)
+    cfg = InfrastructureGhConfig.load_config(tmp_path)
     calls = []
 
     def run(argv, cwd):
         calls.append(tuple(argv))
         return (0, "") if "Merge train" in argv else (1, "")
 
-    lines = resume_dispatch(cfg, cwd=None, run=run)
+    lines = SabbathGuard.resume_dispatch(cfg, cwd=None, run=run)
     assert lines == ["Merge train: dispatched", "Promote: not dispatched (1)"]
     assert calls[0] == ("gh", "workflow", "run", "Merge train")
-    worded = resume_dispatch(cfg, cwd=None, run=lambda argv, cwd: (1, "HTTP 403\nforbidden"))
+    worded = SabbathGuard.resume_dispatch(
+        cfg, cwd=None, run=lambda argv, cwd: (1, "HTTP 403\nforbidden")
+    )
     assert worded[0] == "Merge train: not dispatched (forbidden)"
 
 
@@ -549,7 +549,7 @@ def resting(monkeypatch, tmp_path):
         f'[sabbath]\nlanes_dir = "{tmp_path / "lanes"}"\n', encoding="utf-8"
     )
     guard = _Guard(_REST)
-    monkeypatch.setattr(cli, "_sabbath_guard", lambda cfg: guard)
+    monkeypatch.setattr(Cli, "_sabbath_guard", lambda cfg: guard)
     return guard
 
 
@@ -557,7 +557,7 @@ def resting(monkeypatch, tmp_path):
 @pytest.mark.parametrize("command", [["merge-train"], ["promote"]])
 def test_a_held_writer_stands_down_visibly_and_exits_zero(resting, tmp_path, capsys, command):
     summary = tmp_path / "summary.md"
-    assert main([*command, "--summary", str(summary)]) == 0
+    assert Cli.main([*command, "--summary", str(summary)]) == 0
     assert "held for the Sabbath" in capsys.readouterr().out
     assert "paused, not failed" in summary.read_text(encoding="utf-8")
 
@@ -565,19 +565,19 @@ def test_a_held_writer_stands_down_visibly_and_exits_zero(resting, tmp_path, cap
 @pytest.mark.sabbath
 def test_the_heartbeat_rests_through_the_window_and_stays_alive(resting, tmp_path, capsys):
     record = tmp_path / "beat.json"
-    assert main(["sovereign", "--beat", "--record", str(record)]) == 0
+    assert Cli.main(["sovereign", "--beat", "--record", str(record)]) == 0
     body = json.loads(record.read_text(encoding="utf-8"))
     assert body["resting_until"] == _REST.resumes.timestamp() and body["published"] is False
     assert "resting for the Sabbath until" in capsys.readouterr().out
-    assert main(["sovereign", "--beat"]) == 0
+    assert Cli.main(["sovereign", "--beat"]) == 0
 
 
 @pytest.mark.sabbath
 def test_the_probe_offers_no_lane_while_resting(resting, tmp_path, monkeypatch, capsys):
-    assert main(["sovereign"]) == 0
+    assert Cli.main(["sovereign"]) == 0
     output = tmp_path / "out"
     monkeypatch.setenv("GITHUB_OUTPUT", str(output))
-    assert main(["sovereign"]) == 0
+    assert Cli.main(["sovereign"]) == 0
     assert "ready=false" in output.read_text(encoding="utf-8")
 
 
@@ -595,45 +595,48 @@ def test_the_first_beat_after_the_window_re_arms_what_it_held(
     BeatRecord(1.0, False, "resting", 2.0).write(record)
     fired = []
     monkeypatch.setattr(
-        "vibey.infrastructure.gh.sabbath_guard.resume_dispatch",
+        "vibey.infrastructure.gh.services.sabbath_guard.SabbathGuard.resume_dispatch",
         lambda cfg, cwd: fired.append(cwd) or ["Merge train: dispatched"],
     )
-    main(["sovereign", "--beat", "--record", str(record)])
+    Cli.main(["sovereign", "--beat", "--record", str(record)])
     out = capsys.readouterr().out
     assert "SabbathEnded" in out
     assert bool(fired) is dispatch
     assert BeatRecord.read(record).resting_until is None
-    main(["sovereign", "--beat", "--record", str(record)])
+    Cli.main(["sovereign", "--beat", "--record", str(record)])
     assert "SabbathEnded" not in capsys.readouterr().out
 
 
 @pytest.mark.sabbath
 def test_the_sabbath_command(resting, tmp_path, capsys, monkeypatch):
-    assert main(["sabbath", "register-lane"]) == 2
-    assert main(["sabbath", "register-lane", "--name", "docs", "--", "echo", "hi"]) == 0
-    assert main(["sabbath", "status"]) == 0
+    assert Cli.main(["sabbath", "register-lane"]) == 2
+    assert Cli.main(["sabbath", "register-lane", "--name", "docs", "--", "echo", "hi"]) == 0
+    assert Cli.main(["sabbath", "status"]) == 0
     out = capsys.readouterr().out
     assert "paused lane: docs: echo hi" in out
-    assert main(["sabbath", "resume"]) == 0
+    assert Cli.main(["sabbath", "resume"]) == 0
     assert "still resting" in capsys.readouterr().out
     resting.held = None
     monkeypatch.setattr(
-        "vibey.infrastructure.gh.sabbath_guard.resume_dispatch", lambda cfg, cwd: ["dispatched"]
+        "vibey.infrastructure.gh.services.sabbath_guard.SabbathGuard.resume_dispatch",
+        lambda cfg, cwd: ["dispatched"],
     )
-    assert main(["sabbath", "resume", "--dispatch"]) == 0
+    assert Cli.main(["sabbath", "resume", "--dispatch"]) == 0
     out = capsys.readouterr().out
     assert "lane docs: resumed" in out and "dispatched" in out
 
 
 @pytest.mark.sabbath
 def test_the_real_guard_is_built_from_the_configuration(tmp_path):
-    guard = cli._sabbath_guard(load_config(tmp_path))
+    guard = Cli._sabbath_guard(InfrastructureGhConfig.load_config(tmp_path))
     assert isinstance(guard, SabbathGuard)
-    assert isinstance(cli._sabbath_lanes(load_config(tmp_path)), SabbathLanes)
+    assert isinstance(
+        Cli._sabbath_lanes(InfrastructureGhConfig.load_config(tmp_path)), SabbathLanes
+    )
 
 
 def test_every_other_test_runs_under_a_guard_that_never_holds():
-    assert cli._sabbath_guard(None).hold() is None
+    assert Cli._sabbath_guard(None).hold() is None
 
 
 def test_a_beat_record_carries_its_rest(tmp_path):

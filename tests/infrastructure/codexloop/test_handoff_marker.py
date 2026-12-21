@@ -10,12 +10,8 @@ from unittest.mock import patch
 
 import pytest
 
-from vibey.domain.codexloop.handoff_marker import (
-    HANDOFF_MARKER_FILENAME,
-    HandoffMarker,
-    parse_marker,
-)
-from vibey.infrastructure.codexloop.rundir import write_handoff_marker
+from vibey.domain.codexloop.services.handoff_marker import HandoffMarker
+from vibey.infrastructure.codexloop.services.run_directory import RunDirectory
 
 
 def test_write_handoff_marker_writes_to_run_root(tmp_path: Path) -> None:
@@ -33,13 +29,13 @@ def test_write_handoff_marker_writes_to_run_root(tmp_path: Path) -> None:
         remaining_work=("task 1", "task 2"),
     )
 
-    write_handoff_marker(run_root, marker)
+    RunDirectory.write_handoff_marker(run_root, marker)
 
-    marker_path = run_root / HANDOFF_MARKER_FILENAME
+    marker_path = run_root / HandoffMarker.HANDOFF_MARKER_FILENAME
     assert marker_path.is_file()
 
     # Verify content round-trips
-    parsed = parse_marker(marker_path.read_text(encoding="utf-8"))
+    parsed = HandoffMarker.parse_marker(marker_path.read_text(encoding="utf-8"))
     assert parsed.run_id == marker.run_id
     assert parsed.reason == marker.reason
     assert parsed.session_id == marker.session_id
@@ -60,7 +56,7 @@ def test_write_handoff_marker_uses_temp_file_then_rename(tmp_path: Path) -> None
 
     # Patch os.replace to verify it's called
     with patch("os.replace") as mock_replace:
-        write_handoff_marker(run_root, marker)
+        RunDirectory.write_handoff_marker(run_root, marker)
 
         # Verify os.replace was called
         assert mock_replace.call_count == 1
@@ -72,14 +68,14 @@ def test_write_handoff_marker_uses_temp_file_then_rename(tmp_path: Path) -> None
 
         # Second arg is final destination
         final_path = Path(call_args[1])
-        assert final_path.name == HANDOFF_MARKER_FILENAME
+        assert final_path.name == HandoffMarker.HANDOFF_MARKER_FILENAME
 
 
 def test_write_handoff_marker_preserves_prior_file_on_failure(tmp_path: Path) -> None:
     """If write fails mid-way, the existing marker is left intact."""
     run_root = tmp_path / ".codexloop" / "runs" / "test-run"
     run_root.mkdir(parents=True, exist_ok=True)
-    marker_path = run_root / HANDOFF_MARKER_FILENAME
+    marker_path = run_root / HandoffMarker.HANDOFF_MARKER_FILENAME
 
     # Write an initial marker
     initial_marker = HandoffMarker(
@@ -88,7 +84,7 @@ def test_write_handoff_marker_preserves_prior_file_on_failure(tmp_path: Path) ->
         produced_at=datetime.now(UTC),
         turns_spent=3,
     )
-    write_handoff_marker(run_root, initial_marker)
+    RunDirectory.write_handoff_marker(run_root, initial_marker)
     initial_content = marker_path.read_text(encoding="utf-8")
     assert "initial" in initial_content
 
@@ -104,7 +100,7 @@ def test_write_handoff_marker_preserves_prior_file_on_failure(tmp_path: Path) ->
         patch("os.replace", side_effect=OSError("disk full")),
         pytest.raises(OSError, match="disk full"),
     ):
-        write_handoff_marker(run_root, new_marker)
+        RunDirectory.write_handoff_marker(run_root, new_marker)
 
     # Verify original file is still intact
     preserved_content = marker_path.read_text(encoding="utf-8")
@@ -124,7 +120,7 @@ def test_write_handoff_marker_overwrites_existing_marker(tmp_path: Path) -> None
         produced_at=datetime.now(UTC),
         turns_spent=1,
     )
-    write_handoff_marker(run_root, first)
+    RunDirectory.write_handoff_marker(run_root, first)
 
     second = HandoffMarker(
         run_id="test-run",
@@ -132,9 +128,9 @@ def test_write_handoff_marker_overwrites_existing_marker(tmp_path: Path) -> None
         produced_at=datetime.now(UTC),
         turns_spent=2,
     )
-    write_handoff_marker(run_root, second)
+    RunDirectory.write_handoff_marker(run_root, second)
 
-    marker_path = run_root / HANDOFF_MARKER_FILENAME
+    marker_path = run_root / HandoffMarker.HANDOFF_MARKER_FILENAME
     content = marker_path.read_text(encoding="utf-8")
     data = json.loads(content)
     assert data["reason"] == "second"

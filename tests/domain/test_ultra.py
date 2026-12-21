@@ -9,28 +9,24 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from vibey.domain.engine.budget import BudgetLedger
-from vibey.domain.engine.effort import (
-    BUILD_LADDER,
-    BUILD_LADDER_EXHAUSTED,
-    PHASE_BASE_EFFORT,
-    Effort,
-    effort_for_attempt,
-    triage_required_effort,
-)
-from vibey.domain.engine.engine import EngineId
-from vibey.domain.engine.interfaces.ultra_interface import UltraPassInterface, UltraPolicyInterface
-from vibey.domain.engine.ledger import EventKind, LedgerEvent, Provenance, digest_event
-from vibey.domain.engine.phase import Phase
-from vibey.domain.engine.review import Ambiguity, FindingRef, Severity
-from vibey.domain.engine.ultra import (
-    NO_CAP_PHRASE,
-    ULTRA_PAYLOAD_KEY,
-    ULTRA_POLICY,
-    UltraPass,
-    UltraState,
-    UltraVerdict,
-)
+from vibey.domain.engine.models.ambiguity import Ambiguity
+from vibey.domain.engine.models.effort import Effort
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.finding_ref import FindingRef
+from vibey.domain.engine.models.ledger_event import LedgerEvent
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.models.severity import Severity
+from vibey.domain.engine.models.ultra_state import UltraState
+from vibey.domain.engine.models.ultra_verdict import UltraVerdict
+from vibey.domain.engine.services.budget_ledger import BudgetLedger
+from vibey.domain.engine.services.effort_support import EffortSupport
+from vibey.domain.engine.services.interfaces.ultra_pass_interface import UltraPassInterface
+from vibey.domain.engine.services.interfaces.ultra_policy_interface import UltraPolicyInterface
+from vibey.domain.engine.services.ledger import Ledger
+from vibey.domain.engine.services.ultra import Ultra
+from vibey.domain.engine.services.ultra_pass import UltraPass
 
 PROJECT = UUID("00000000-0000-0000-0000-00000000aaaa")
 T0 = datetime(2026, 9, 25, tzinfo=UTC)
@@ -60,7 +56,7 @@ def _event(
         provenance=provenance,
         produced_at=T0 + timedelta(minutes=minutes),
         payload=body,
-        digest=digest_event(body),
+        digest=Ledger.digest_event(body),
     )
 
 
@@ -69,7 +65,7 @@ def _budget(spent: float, cap: float | None, turns: int = 0, turn_cap: int | Non
 
 
 def test_the_policy_and_a_pass_satisfy_their_interfaces() -> None:
-    assert isinstance(ULTRA_POLICY, UltraPolicyInterface)
+    assert isinstance(Ultra.ultra_policy(), UltraPolicyInterface)
     assert isinstance(UltraPass("item"), UltraPassInterface)
 
 
@@ -78,14 +74,14 @@ def test_ultra_is_the_sixth_effort_after_max() -> None:
     assert Effort.ULTRA == 5 and Effort.ULTRA > Effort.MAX
 
 
-@given(attempt=st.integers(min_value=1, max_value=BUILD_LADDER_EXHAUSTED))
+@given(attempt=st.integers(min_value=1, max_value=EffortSupport.BUILD_LADDER_EXHAUSTED))
 def test_no_ladder_ever_climbs_into_ultra(attempt: int) -> None:
     for base in Effort:
         if base is Effort.ULTRA:
             continue
-        assert effort_for_attempt(base, attempt) < Effort.ULTRA
-    assert Effort.ULTRA not in BUILD_LADDER
-    assert Effort.ULTRA not in PHASE_BASE_EFFORT.values()
+        assert EffortSupport.effort_for_attempt(base, attempt) < Effort.ULTRA
+    assert Effort.ULTRA not in EffortSupport.BUILD_LADDER
+    assert Effort.ULTRA not in EffortSupport.PHASE_BASE_EFFORT.values()
 
 
 @given(severities=st.lists(st.sampled_from(list(Severity)), max_size=6))
@@ -94,7 +90,7 @@ def test_triage_never_asks_for_ultra(severities: list[Severity]) -> None:
         FindingRef(finding_id=f"f{i}", severity=s, ambiguity=Ambiguity.CLEAR)
         for i, s in enumerate(severities)
     ]
-    assert triage_required_effort(findings) < Effort.ULTRA
+    assert EffortSupport.triage_required_effort(findings) < Effort.ULTRA
 
 
 @given(
@@ -105,8 +101,8 @@ def test_an_active_run_is_ultra_at_any_attempt_so_it_never_parks_for_length(
     ladder: Effort, attempts: int
 ) -> None:
     # The handler consults no ladder at ULTRA, so no attempt count can exhaust it.
-    assert ULTRA_POLICY.effort(UltraState(active=True), ladder) is Effort.ULTRA
-    assert ULTRA_POLICY.effort(UltraState(active=False), ladder) is ladder
+    assert Ultra.ultra_policy().effort(UltraState(active=True), ladder) is Effort.ULTRA
+    assert Ultra.ultra_policy().effort(UltraState(active=False), ladder) is ladder
 
 
 @given(
@@ -126,7 +122,7 @@ def test_ultra_always_stops_on_stop_or_at_a_cap_and_nowhere_else(
     turn_cap: int | None,
 ) -> None:
     budget = _budget(spent, cap, turns, turn_cap)
-    verdict = ULTRA_POLICY.decide(UltraState(active=active, no_cap_declared=no_cap), budget)
+    verdict = Ultra.ultra_policy().decide(UltraState(active=active, no_cap_declared=no_cap), budget)
     if not active:
         assert verdict is UltraVerdict.OPERATOR_STOP
     elif budget.any_exhausted:
@@ -154,7 +150,7 @@ def test_a_run_of_passes_ends_at_the_stop_or_the_cap_whichever_comes_first(
     ended = None
     for number in range(1, 10_000):  # pragma: no branch -- every run ends
         state = UltraState(active=number <= stop_after, no_cap_declared=no_cap)
-        verdict = ULTRA_POLICY.decide(state, _budget(spent, cap))
+        verdict = Ultra.ultra_policy().decide(state, _budget(spent, cap))
         if verdict is not UltraVerdict.CONTINUE:
             ended = verdict
             break
@@ -171,12 +167,12 @@ def test_the_latest_trusted_control_decides_and_untrusted_ones_count_for_nothing
         _event(4, EventKind.ULTRA_NO_CAP_CHANGED, {"enabled": False}, provenance=Provenance.AGENT),
         _event(5, EventKind.TURN_COMPLETED),
     ]
-    assert ULTRA_POLICY.state(events) == UltraState(active=True, no_cap_declared=True)
+    assert Ultra.ultra_policy().state(events) == UltraState(active=True, no_cap_declared=True)
     stopped = [*events, _event(6, EventKind.ULTRA_STOPPED)]
-    assert ULTRA_POLICY.state(stopped).active is False
+    assert Ultra.ultra_policy().state(stopped).active is False
     withdrawn = [*events, _event(7, EventKind.ULTRA_NO_CAP_CHANGED, {"enabled": "yes"})]
-    assert ULTRA_POLICY.state(withdrawn).no_cap_declared is False
-    assert ULTRA_POLICY.state([]) == UltraState()
+    assert Ultra.ultra_policy().state(withdrawn).no_cap_declared is False
+    assert Ultra.ultra_policy().state([]) == UltraState()
 
 
 def test_each_pass_has_its_own_key_so_a_replay_is_answered_once() -> None:
@@ -194,21 +190,21 @@ def test_each_pass_has_its_own_key_so_a_replay_is_answered_once() -> None:
     ("payload", "number"),
     [
         ({}, 1),
-        ({ULTRA_PAYLOAD_KEY: 3}, 3),
-        ({ULTRA_PAYLOAD_KEY: True}, 1),
-        ({ULTRA_PAYLOAD_KEY: 0}, 1),
-        ({ULTRA_PAYLOAD_KEY: "4"}, 1),
+        ({Ultra.ULTRA_PAYLOAD_KEY: 3}, 3),
+        ({Ultra.ULTRA_PAYLOAD_KEY: True}, 1),
+        ({Ultra.ULTRA_PAYLOAD_KEY: 0}, 1),
+        ({Ultra.ULTRA_PAYLOAD_KEY: "4"}, 1),
     ],
 )
 def test_a_payload_names_its_pass_or_is_the_first(payload: dict[str, object], number: int) -> None:
-    assert ULTRA_POLICY.pass_of("item", payload) == UltraPass("item", number)
+    assert Ultra.ultra_policy().pass_of("item", payload) == UltraPass("item", number)
 
 
 def test_the_phrase_is_matched_exactly_but_for_surrounding_space() -> None:
-    assert ULTRA_POLICY.phrase_matches(NO_CAP_PHRASE)
-    assert ULTRA_POLICY.phrase_matches(f"  {NO_CAP_PHRASE}\n")
-    assert not ULTRA_POLICY.phrase_matches(NO_CAP_PHRASE.lower())
-    assert not ULTRA_POLICY.phrase_matches("")
+    assert Ultra.ultra_policy().phrase_matches(Ultra.NO_CAP_PHRASE)
+    assert Ultra.ultra_policy().phrase_matches(f"  {Ultra.NO_CAP_PHRASE}\n")
+    assert not Ultra.ultra_policy().phrase_matches(Ultra.NO_CAP_PHRASE.lower())
+    assert not Ultra.ultra_policy().phrase_matches("")
 
 
 def test_the_rate_is_measured_spend_over_its_span_or_unknown() -> None:
@@ -220,8 +216,8 @@ def test_the_rate_is_measured_spend_over_its_span_or_unknown() -> None:
         _event(4, EventKind.TURN_COMPLETED, {"cost_usd": 5.0}, engine_id=EngineId.CODEXLOOP),
         _event(5, EventKind.ULTRA_STARTED),
     ]
-    assert ULTRA_POLICY.rate_per_hour(events, "claudeloop") == pytest.approx(6.0)
-    assert ULTRA_POLICY.rate_per_hour(events) == pytest.approx(16.0)
-    assert ULTRA_POLICY.rate_per_hour(events[:1]) is None  # one instant is no span
-    assert ULTRA_POLICY.rate_per_hour([]) is None
-    assert ULTRA_POLICY.rate_per_hour(events, "gptossloop") is None
+    assert Ultra.ultra_policy().rate_per_hour(events, "claudeloop") == pytest.approx(6.0)
+    assert Ultra.ultra_policy().rate_per_hour(events) == pytest.approx(16.0)
+    assert Ultra.ultra_policy().rate_per_hour(events[:1]) is None  # one instant is no span
+    assert Ultra.ultra_policy().rate_per_hour([]) is None
+    assert Ultra.ultra_policy().rate_per_hour(events, "gptossloop") is None

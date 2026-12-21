@@ -1,16 +1,19 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 import pytest
 
-from vibey.domain.engine.config import BuildConfig, BuildSlicingConfig, ConfigError
-from vibey.domain.engine.interfaces import BuildConfigInterface, BuildSlicingConfigInterface
-from vibey.domain.engine.slicing import DEFAULT_MAX_CHILDREN
+from vibey.domain.engine.models.build_config import BuildConfig
+from vibey.domain.engine.models.build_slicing_config import (
+    BuildSlicingConfig,
+)
+from vibey.domain.engine.models.config_error import ConfigError
+from vibey.domain.engine.services.slicing import Slicing
 
 
 def test_an_absent_table_is_the_default() -> None:
     config = BuildConfig.from_data({})
-    assert config.slicing.max_children == DEFAULT_MAX_CHILDREN
-    assert isinstance(config, BuildConfigInterface)
-    assert isinstance(config.slicing, BuildSlicingConfigInterface)
+    assert config.slicing.max_children == Slicing.DEFAULT_MAX_CHILDREN
+    assert isinstance(config, BuildConfig)
+    assert isinstance(config.slicing, BuildSlicingConfig)
 
 
 def test_max_children_is_read() -> None:
@@ -33,4 +36,7 @@ def test_an_unknown_key_is_named() -> None:
 
 
 def test_the_table_reader_alone_applies_the_default() -> None:
-    assert BuildSlicingConfig.from_table({}, "build.slicing").max_children == DEFAULT_MAX_CHILDREN
+    assert (
+        BuildSlicingConfig.from_table({}, "build.slicing").max_children
+        == Slicing.DEFAULT_MAX_CHILDREN
+    )

@@ -11,25 +11,38 @@ from uuid import UUID, uuid4
 import pytest
 
 from tests.application.fakes import FakeHumanGateRepository
-from vibey.application.engine.budget_source import LedgerBudgetSource
-from vibey.application.engine.dto import CapChangeOutcome, HumanGateRequest, ProjectRecord
-from vibey.application.engine.interfaces import (
-    OpenGateReader,
+from vibey.application.engine.contracts.cap_change_outcome import CapChangeOutcome
+from vibey.application.engine.contracts.human_gate_request import HumanGateRequest
+from vibey.application.engine.contracts.project_record import ProjectRecord
+from vibey.application.engine.models.project_budget_support import ProjectBudgetSupport
+from vibey.application.engine.services.interfaces.open_gate_reader_interface import (
+    OpenGateReaderInterface,
+)
+from vibey.application.engine.services.interfaces.project_budget_service_interface import (
     ProjectBudgetServiceInterface,
-    ProjectBudgetStore,
-    ProjectReader,
 )
-from vibey.application.engine.project_budget import (
-    BUDGET_GATE_KIND,
-    LedgerSnapshot,
-    ProjectBudgetService,
+from vibey.application.engine.services.interfaces.project_budget_store_interface import (
+    ProjectBudgetStoreInterface,
 )
-from vibey.domain.engine.budget_caps import CAP_CHANGE_PLANNER, CapChange, CapField, CycleCaps
-from vibey.domain.engine.errors import InvalidBudgetChange, UnknownProject
-from vibey.domain.engine.interfaces.budget_caps_interface import CapRequestInterface
-from vibey.domain.engine.ledger import EventKind, LedgerEvent, Provenance, digest_event
-from vibey.domain.engine.phase import Phase
-from vibey.domain.engine.queue_priority import Caller
+from vibey.application.engine.services.interfaces.project_reader_interface import (
+    ProjectReaderInterface,
+)
+from vibey.application.engine.services.ledger_budget_source import LedgerBudgetSource
+from vibey.application.engine.services.ledger_snapshot import LedgerSnapshot
+from vibey.application.engine.services.project_budget_service import ProjectBudgetService
+from vibey.domain.engine.contracts.cap_request import CapRequest
+from vibey.domain.engine.models.caller import Caller
+from vibey.domain.engine.models.cap_field import CapField
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.invalid_budget_change import InvalidBudgetChange
+from vibey.domain.engine.models.ledger_event import LedgerEvent
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.models.unknown_project import UnknownProject
+from vibey.domain.engine.services.budget_caps import BudgetCaps
+from vibey.domain.engine.services.cap_change import CapChange
+from vibey.domain.engine.services.cycle_caps import CycleCaps
+from vibey.domain.engine.services.ledger import Ledger
 
 NOW = datetime(2026, 9, 24, 19, 2, tzinfo=UTC)
 DOLLARS = CapField.MAX_CYCLE_DOLLARS
@@ -82,12 +95,12 @@ class _Store:
 
     def __init__(self, projects: _Projects) -> None:
         self.projects = projects
-        self.calls: list[tuple[UUID, CapRequestInterface, str, str, datetime]] = []
+        self.calls: list[tuple[UUID, CapRequest, str, str, datetime]] = []
 
     async def apply(
         self,
         project_id: UUID,
-        request: CapRequestInterface,
+        request: CapRequest,
         *,
         by: str,
         account: str,
@@ -98,7 +111,7 @@ class _Store:
         if project is None:
             raise UnknownProject(f"unknown project {project_id}")
         caps = CycleCaps(*LedgerBudgetSource.caps_from_config(project.config))
-        changes = CAP_CHANGE_PLANNER.plan(caps, request)
+        changes = BudgetCaps.cap_change_planner().plan(caps, request)
         config = dict(project.config)
         for change in changes:
             if change.new is None:
@@ -144,7 +157,7 @@ def _event(
         provenance=Provenance.TRUSTED,
         produced_at=NOW + timedelta(minutes=seq),
         payload=payload,
-        digest=digest_event(payload),
+        digest=Ledger.digest_event(payload),
     )
 
 
@@ -170,10 +183,10 @@ def test_the_service_and_its_collaborators_satisfy_their_seams() -> None:
     service, store = _service(projects)
 
     assert isinstance(service, ProjectBudgetServiceInterface)
-    assert isinstance(projects, ProjectReader)
-    assert isinstance(store, ProjectBudgetStore)
-    assert isinstance(FakeHumanGateRepository(), OpenGateReader)
-    assert BUDGET_GATE_KIND == "budget_exhausted"
+    assert isinstance(projects, ProjectReaderInterface)
+    assert isinstance(store, ProjectBudgetStoreInterface)
+    assert isinstance(FakeHumanGateRepository(), OpenGateReaderInterface)
+    assert ProjectBudgetSupport.BUDGET_GATE_KIND == "budget_exhausted"
 
 
 async def test_a_ledger_snapshot_hands_every_reader_the_one_read() -> None:
@@ -293,16 +306,22 @@ async def test_a_change_names_the_budget_gates_still_parked_on_the_project() -> 
     project, other = _project("greeter", {}), _project("other", {})
     gates = FakeHumanGateRepository()
     parked = await gates.raise_gate(
-        project.project_id, uuid4(), HumanGateRequest(kind=BUDGET_GATE_KIND, prompt="grant?")
+        project.project_id,
+        uuid4(),
+        HumanGateRequest(kind=ProjectBudgetSupport.BUDGET_GATE_KIND, prompt="grant?"),
     )
     await gates.raise_gate(
         project.project_id, uuid4(), HumanGateRequest(kind="approval", prompt="ok?")
     )
     await gates.raise_gate(
-        other.project_id, uuid4(), HumanGateRequest(kind=BUDGET_GATE_KIND, prompt="?")
+        other.project_id,
+        uuid4(),
+        HumanGateRequest(kind=ProjectBudgetSupport.BUDGET_GATE_KIND, prompt="?"),
     )
     answered = await gates.raise_gate(
-        project.project_id, uuid4(), HumanGateRequest(kind=BUDGET_GATE_KIND, prompt="grant?")
+        project.project_id,
+        uuid4(),
+        HumanGateRequest(kind=ProjectBudgetSupport.BUDGET_GATE_KIND, prompt="grant?"),
     )
     await gates.answer(answered.gate_id, answer={}, answered_by="adam")
     service, _ = _service(_Projects(project, other), gates=gates)

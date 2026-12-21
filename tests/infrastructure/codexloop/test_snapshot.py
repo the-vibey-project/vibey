@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from vibey.infrastructure.codexloop.snapshot import create_snapshot, restore_snapshot
+from vibey.infrastructure.codexloop.services.codexloop_snapshot import CodexloopSnapshot
 
 
 def test_create_and_restore_snapshot(tmp_path: Path) -> None:
@@ -22,7 +22,7 @@ def test_create_and_restore_snapshot(tmp_path: Path) -> None:
     (cwd / ".git").mkdir()
 
     dest = tmp_path / "snap"
-    create_snapshot(cwd=cwd, dest=dest)
+    CodexloopSnapshot.create_snapshot(cwd=cwd, dest=dest)
     assert (dest / "a.txt").read_text(encoding="utf-8") == "one"
     assert (dest / "pkg" / "b.txt").read_text(encoding="utf-8") == "two"
     assert not (dest / ".codexloop").exists()
@@ -32,11 +32,11 @@ def test_create_and_restore_snapshot(tmp_path: Path) -> None:
     other.mkdir()
     (other / "pkg").mkdir()
     (other / "pkg" / "old.txt").write_text("old", encoding="utf-8")
-    restore_snapshot(snapshot=dest, cwd=other)
+    CodexloopSnapshot.restore_snapshot(snapshot=dest, cwd=other)
     assert (other / "a.txt").read_text(encoding="utf-8") == "one"
     assert (other / "pkg" / "b.txt").read_text(encoding="utf-8") == "two"
 
 
 def test_restore_missing_snapshot(tmp_path: Path) -> None:
     with pytest.raises(FileNotFoundError, match="snapshot not found"):
-        restore_snapshot(snapshot=tmp_path / "missing", cwd=tmp_path)
+        CodexloopSnapshot.restore_snapshot(snapshot=tmp_path / "missing", cwd=tmp_path)

@@ -15,16 +15,16 @@ from uuid import UUID
 
 from hypothesis import strategies as st
 
-from vibey.domain.engine.engine import EngineId, UnrecognizedEngineId
-from vibey.domain.engine.ledger import (
-    EventKind,
-    LedgerEvent,
-    Provenance,
-    UnrecognizedEventKind,
-    UnrecognizedProvenance,
-    digest_event,
-)
-from vibey.domain.engine.phase import Phase, UnrecognizedPhase
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.ledger_event import LedgerEvent
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.models.unrecognized_engine_id import UnrecognizedEngineId
+from vibey.domain.engine.models.unrecognized_event_kind import UnrecognizedEventKind
+from vibey.domain.engine.models.unrecognized_phase import UnrecognizedPhase
+from vibey.domain.engine.models.unrecognized_provenance import UnrecognizedProvenance
+from vibey.domain.engine.services.ledger import Ledger
 
 JSON_TEXT = st.text(
     alphabet=st.characters(blacklist_characters="\x00", blacklist_categories=("Cs",)), max_size=12
@@ -124,5 +124,5 @@ def ledger_events(
         provenance=provenance,
         produced_at=draw(_INSTANTS),
         payload=payload,
-        digest=digest_event(payload),
+        digest=Ledger.digest_event(payload),
     )

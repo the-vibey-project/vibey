@@ -15,14 +15,15 @@ from typing import Any
 import pytest
 
 from tests.mcp.runners.mcp_fakes import MemoryTransport, initialize_with, standard
-from vibey.jsonrpc.runners.errors import METHOD_NOT_FOUND
-from vibey.mcp.runners.interfaces.mcp_session_interface import McpSessionInterface
-from vibey.mcp.runners.interfaces.mcp_transport_interface import McpTransportInterface
-from vibey.mcp.runners.mcp_call_result import McpCallResult
-from vibey.mcp.runners.mcp_errors import McpToolError, McpUnavailable
-from vibey.mcp.runners.mcp_session import McpSession
-from vibey.mcp.runners.mcp_tool import McpTool
-from vibey.mcp.runners.protocol import LATEST_PROTOCOL, SUPPORTED_PROTOCOLS
+from vibey.jsonrpc.runners.models.errors_support import ErrorsSupport
+from vibey.mcp.runners.models.mcp_call_result import McpCallResult
+from vibey.mcp.runners.models.mcp_tool import McpTool
+from vibey.mcp.runners.models.mcp_tool_error import McpToolError
+from vibey.mcp.runners.models.mcp_unavailable import McpUnavailable
+from vibey.mcp.runners.models.protocol_support import ProtocolSupport
+from vibey.mcp.runners.services.interfaces.mcp_session_interface import McpSessionInterface
+from vibey.mcp.runners.services.interfaces.mcp_transport_interface import McpTransportInterface
+from vibey.mcp.runners.services.mcp_session import McpSession
 
 
 def _session(transport: MemoryTransport, **options: Any) -> McpSession:
@@ -42,11 +43,16 @@ async def _started(transport: MemoryTransport, **options: Any) -> McpSession:
 
 
 def test_the_protocol_versions_are_the_ones_vibeys_server_answers() -> None:
-    assert SUPPORTED_PROTOCOLS == ("2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25")
-    assert SUPPORTED_PROTOCOLS[-1] == LATEST_PROTOCOL
+    assert ProtocolSupport.SUPPORTED_PROTOCOLS == (
+        "2024-11-05",
+        "2025-03-26",
+        "2025-06-18",
+        "2025-11-25",
+    )
+    assert ProtocolSupport.SUPPORTED_PROTOCOLS[-1] == ProtocolSupport.LATEST_PROTOCOL
 
 
-@pytest.mark.parametrize("answered", SUPPORTED_PROTOCOLS)
+@pytest.mark.parametrize("answered", ProtocolSupport.SUPPORTED_PROTOCOLS)
 async def test_start_offers_the_latest_protocol_and_accepts_an_older_supported_one(
     answered: str,
 ) -> None:
@@ -58,7 +64,7 @@ async def test_start_offers_the_latest_protocol_and_accepts_an_older_supported_o
     initialize = transport.sent[0]
     assert initialize["method"] == "initialize"
     assert initialize["params"] == {
-        "protocolVersion": LATEST_PROTOCOL,
+        "protocolVersion": ProtocolSupport.LATEST_PROTOCOL,
         "capabilities": {},
         "clientInfo": {"name": "qwenloop", "version": "9.9.9"},
     }
@@ -79,7 +85,7 @@ async def test_an_unknown_protocol_version_is_unavailable_and_named(answered: ob
     message = str(caught.value)
     assert message.startswith("MCP server 'mem' (memory) answered protocol version")
     assert repr(answered) in message
-    assert LATEST_PROTOCOL in message
+    assert ProtocolSupport.LATEST_PROTOCOL in message
     assert not session.alive
     assert transport.closed == [0.0]
     assert "notifications/initialized" not in transport.methods()
@@ -271,7 +277,7 @@ async def test_a_server_ping_is_answered_and_other_server_requests_are_refused()
     assert await session.call("echo", {}) == McpCallResult("", False)
     answers = {m["id"]: m for m in transport.sent if m.get("id") in {"s-1", "s-2"}}
     assert answers["s-1"]["result"] == {}
-    assert answers["s-2"]["error"]["code"] == METHOD_NOT_FOUND
+    assert answers["s-2"]["error"]["code"] == ErrorsSupport.METHOD_NOT_FOUND
     assert "sampling/createMessage" in answers["s-2"]["error"]["message"]
 
 

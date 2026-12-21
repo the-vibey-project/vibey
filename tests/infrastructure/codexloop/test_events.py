@@ -9,19 +9,17 @@ from pathlib import Path
 
 import pytest
 
-from vibey.infrastructure.codexloop.agent.events import (
-    ErrorEvent,
-    ErrorPayload,
-    ItemCompleted,
-    ItemStarted,
-    JsonlParser,
-    RateLimitsUpdated,
-    ThreadStarted,
-    TurnCompleted,
-    TurnFailed,
-    TurnStarted,
-    UnknownEvent,
-)
+from vibey.infrastructure.codexloop.contracts.error_payload import ErrorPayload
+from vibey.infrastructure.codexloop.models.error_event import ErrorEvent
+from vibey.infrastructure.codexloop.models.item_completed import ItemCompleted
+from vibey.infrastructure.codexloop.models.item_started import ItemStarted
+from vibey.infrastructure.codexloop.models.rate_limits_updated import RateLimitsUpdated
+from vibey.infrastructure.codexloop.models.thread_started import ThreadStarted
+from vibey.infrastructure.codexloop.models.turn_completed import TurnCompleted
+from vibey.infrastructure.codexloop.models.turn_failed import TurnFailed
+from vibey.infrastructure.codexloop.models.turn_started import TurnStarted
+from vibey.infrastructure.codexloop.models.unknown_event import UnknownEvent
+from vibey.infrastructure.codexloop.services.jsonl_parser import JsonlParser
 
 JSONL = Path(__file__).resolve().parents[2] / "fixtures" / "codexloop" / "jsonl"
 
@@ -516,7 +514,7 @@ def test_window_exception_path_returns_none(monkeypatch: pytest.MonkeyPatch) -> 
     def _boom(_value: object) -> int:
         raise OverflowError
 
-    monkeypatch.setattr("vibey.infrastructure.codexloop.agent.events._opt_int", _boom)
+    monkeypatch.setattr("vibey.infrastructure.codexloop.services.events.Events._opt_int", _boom)
     parser = JsonlParser()
     event = parser.parse_line(
         json.dumps(

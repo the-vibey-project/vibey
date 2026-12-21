@@ -9,16 +9,15 @@ from datetime import UTC, datetime, timedelta
 from hypothesis import given
 from hypothesis import strategies as st
 
-from vibey.domain.codexloop.capacity import (
-    AuthFailed,
-    Available,
-    CapacityState,
-    QuotaExhausted,
-    ThrottleExhausted,
-    TransientBackendError,
-    WindowExhausted,
-)
-from vibey.domain.codexloop.waiting import AdaptiveWaitPolicy, WaitConfig
+from vibey.domain.codexloop.models.auth_failed import AuthFailed
+from vibey.domain.codexloop.models.available import Available
+from vibey.domain.codexloop.models.quota_exhausted import QuotaExhausted
+from vibey.domain.codexloop.models.throttle_exhausted import ThrottleExhausted
+from vibey.domain.codexloop.models.transient_backend_error import TransientBackendError
+from vibey.domain.codexloop.models.wait_config import WaitConfig
+from vibey.domain.codexloop.models.window_exhausted import WindowExhausted
+from vibey.domain.codexloop.services.adaptive_wait_policy import AdaptiveWaitPolicy
+from vibey.domain.codexloop.services.codexloop_capacity import CodexloopCapacity
 
 NOW = datetime(2026, 8, 13, 12, 0, tzinfo=UTC)
 FAR_DEADLINE = NOW + timedelta(hours=6)
@@ -30,7 +29,7 @@ POLICY = AdaptiveWaitPolicy(ZERO_JITTER, rand=lambda: 0.5)
 
 
 def _next(
-    state: CapacityState,
+    state: CodexloopCapacity.CapacityState,
     *,
     now: datetime = NOW,
     attempt: int = 0,
@@ -209,7 +208,7 @@ HORIZONS = st.timedeltas(min_value=timedelta(0), max_value=timedelta(days=2))
 RETRY_AFTERS = st.none() | st.timedeltas(min_value=timedelta(0), max_value=timedelta(seconds=600))
 RESETS = st.none() | AWARE
 
-WaitCase = tuple[CapacityState, datetime, int, datetime]
+WaitCase = tuple[CodexloopCapacity.CapacityState, datetime, int, datetime]
 
 
 @st.composite
@@ -230,7 +229,7 @@ def wait_inputs(draw: st.DrawFn) -> WaitCase:
             )
         )
     )
-    state: CapacityState
+    state: CodexloopCapacity.CapacityState
     match kind:
         case "available":
             state = Available()

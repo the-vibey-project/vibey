@@ -123,7 +123,7 @@ including CodeQL, API drift, documentation, provenance, build, and lint — comp
 successfully before the `--match-head-commit` merge runs. It never deletes a permanent
 branch. See [Threat model](threat-model.md) for the full rationale.
 
-The local-model review fallback (`[pr_automation.fallback]`, `vibey.infrastructure.gh.local_review`, the
+The local-model review fallback (`[pr_automation.fallback]`, `vibey.infrastructure.gh.services.local_review`, the
 `local-review`/`local-triage` CLI commands) is a distinct security boundary from every
 other AI path in this project: it runs on a repository-provided
 `[self-hosted, <runner_label>]` runner (the label is `[pr_automation.fallback] runner_label`,

@@ -26,8 +26,11 @@ import asyncpg
 import pytest
 import yaml
 
-from vibey.infrastructure.engine.db.job_repository import _CLAIMABLE, PostgresJobRepository
-from vibey.infrastructure.engine.db.project_repository import PostgresProjectRepository
+from vibey.infrastructure.engine.repositories.job_repository_support import JobRepositorySupport
+from vibey.infrastructure.engine.repositories.postgres_job_repository import PostgresJobRepository
+from vibey.infrastructure.engine.repositories.postgres_project_repository import (
+    PostgresProjectRepository,
+)
 
 GOLDEN = Path(__file__).resolve().parents[3] / "deploy" / "helm" / "golden"
 # The project id the keda-project profile binds (render.sh's PROJECT).
@@ -150,13 +153,13 @@ def test_the_scaler_counts_exactly_the_phases_the_claim_takes() -> None:
     two together so a new phase cannot reach one and not the other."""
     import re
 
-    from vibey.infrastructure.engine.db.job_repository import KNOWN_PHASES
+    from vibey.infrastructure.engine.repositories.job_repository_support import JobRepositorySupport
 
     for profile in ("keda-project", "keda-latest"):
         listed = re.search(r"j\.phase::text IN \(([^)]*)\)", _scaler_query(profile))
         assert listed is not None, f"{profile}: the scaler has no known-phase filter"
         phases = tuple(p.strip().strip("'") for p in listed.group(1).split(","))
-        assert phases == KNOWN_PHASES
+        assert phases == JobRepositorySupport.KNOWN_PHASES
 
 
 @pytest.mark.parametrize("profile", ["keda-project", "keda-latest"])
@@ -197,7 +200,7 @@ def test_the_scaler_excludes_exactly_what_the_claim_excludes() -> None:
     """Each `NOT EXISTS` the claim applies -- the abandoned-project exclusion and the
     unsatisfied-dependency one -- appears word for word in both scaler queries, so an
     exclusion added to the claim and not to the chart fails here."""
-    claim = _not_exists_clauses(_CLAIMABLE)
+    claim = _not_exists_clauses(JobRepositorySupport._CLAIMABLE)
     assert any("pr.phase = 'abandoned'" in clause for clause in claim)
     assert any("job_dependency" in clause for clause in claim)
     for profile in ("keda-project", "keda-latest"):

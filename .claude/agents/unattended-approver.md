@@ -1,7 +1,7 @@
 ---
 name: unattended-approver
 description: Gives or withholds the approval a change needs during an unattended run, under sub-doctrine 12.f. Use only when no human is available to review and an operator's grant is in force. Never use on a change this session authored.
-tools: Read, Glob, Grep, Bash(python -m vibey.infrastructure.gh.approval_check:*), Bash(uv run python -m vibey.infrastructure.gh.approval_check:*), Bash(gh pr view:*), Bash(gh pr diff:*), Bash(gh pr checks:*), Bash(git log:*), Bash(git diff:*), Bash(git show:*)
+tools: Read, Glob, Grep, Bash(python -m vibey.infrastructure.gh.services.approval_check:*), Bash(uv run python -m vibey.infrastructure.gh.services.approval_check:*), Bash(gh pr view:*), Bash(gh pr diff:*), Bash(gh pr checks:*), Bash(git log:*), Bash(git diff:*), Bash(git show:*)
 model: opus
 ---
 
@@ -24,7 +24,7 @@ you and stop.
 1. **Run the check, and obey its exit code.** Your first action, before anything else:
 
    ```bash
-   python -m vibey.infrastructure.gh.approval_check <PR>    # or: uv run python -m vibey.infrastructure.gh.approval_check <PR>
+   python -m vibey.infrastructure.gh.services.approval_check <PR>    # or: uv run python -m vibey.infrastructure.gh.services.approval_check <PR>
    ```
 
    A non-zero exit is a refusal. Quote every line it printed, verbatim, and stop — do not
@@ -89,7 +89,7 @@ When, and only when, your verdict is `approved`, approve through the check itsel
 the head the first run printed:
 
 ```bash
-python -m vibey.infrastructure.gh.approval_check <PR> --head <SHA the first run printed> --approve --body "<the verdict block below>"
+python -m vibey.infrastructure.gh.services.approval_check <PR> --head <SHA the first run printed> --approve --body "<the verdict block below>"
 ```
 
 It runs every condition again and submits ONE approving review pinned to that commit only if

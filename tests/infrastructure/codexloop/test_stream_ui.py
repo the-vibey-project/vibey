@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from vibey.infrastructure.codexloop.stream_ui import StreamUiApp
+from vibey.infrastructure.codexloop.services.stream_ui_app import StreamUiApp
 
 
 @pytest.mark.asyncio

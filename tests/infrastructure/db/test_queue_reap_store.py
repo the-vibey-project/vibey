@@ -14,26 +14,28 @@ from uuid import UUID
 import asyncpg
 import pytest
 
-from vibey.application.engine.dto import EnqueueRequest
-from vibey.domain.engine.job import JobState
-from vibey.domain.engine.phase import Phase
-from vibey.domain.engine.queue_reap import (
-    DeadLetter,
-    ReapAction,
-    ReapCondition,
-    ReapSource,
-    ReapThresholds,
-    ReapVerdict,
+from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
+from vibey.domain.engine.models.job_state import JobState
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.reap_action import ReapAction
+from vibey.domain.engine.models.reap_condition import ReapCondition
+from vibey.domain.engine.models.reap_source import ReapSource
+from vibey.domain.engine.models.reap_thresholds import ReapThresholds
+from vibey.domain.engine.services.dead_letter import DeadLetter
+from vibey.domain.engine.services.reap_verdict import ReapVerdict
+from vibey.infrastructure.engine.repositories.postgres_human_gate_repository import (
+    PostgresHumanGateRepository,
 )
-from vibey.infrastructure.engine.db.human_gate_repository import PostgresHumanGateRepository
-from vibey.infrastructure.engine.db.interfaces import (
-    PostgresQueueReapStoreInterface,
-    ReapEventDraftBuilderInterface,
-)
-from vibey.infrastructure.engine.db.job_repository import PostgresJobRepository
-from vibey.infrastructure.engine.db.queue_reap_store import (
-    REAP_EVENT_DRAFTS,
+from vibey.infrastructure.engine.repositories.postgres_job_repository import PostgresJobRepository
+from vibey.infrastructure.engine.repositories.postgres_queue_reap_store import (
     PostgresQueueReapStore,
+)
+from vibey.infrastructure.engine.repositories.queue_reap_store_support import QueueReapStoreSupport
+from vibey.infrastructure.engine.services.interfaces.postgres_queue_reap_store_interface import (
+    PostgresQueueReapStoreInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.reap_event_draft_builder_interface import (
+    ReapEventDraftBuilderInterface,
 )
 
 EXPIRED = timedelta(seconds=-1)
@@ -73,7 +75,7 @@ async def _gates(pool: asyncpg.Pool, job_id: UUID) -> list[asyncpg.Record]:
 
 
 def test_the_store_and_its_draft_builder_satisfy_their_seams() -> None:
-    assert isinstance(REAP_EVENT_DRAFTS, ReapEventDraftBuilderInterface)
+    assert isinstance(QueueReapStoreSupport.reap_event_drafts(), ReapEventDraftBuilderInterface)
     store = PostgresQueueReapStore(pool=None)  # type: ignore[arg-type]
     assert isinstance(store, PostgresQueueReapStoreInterface)
 
@@ -584,10 +586,10 @@ class _FailingFor:
     """An appender that refuses one job's event, as a row the ledger will not take."""
 
     def __init__(self, job_id: UUID) -> None:
-        from vibey.infrastructure.engine.db.ledger_repository import DEFAULT_EVENT_APPENDER
+        from vibey.infrastructure.engine.repositories.ledger_repository import LedgerRepository
 
         self._job_id = job_id
-        self._inner = DEFAULT_EVENT_APPENDER
+        self._inner = LedgerRepository.default_event_appender()
 
     async def append(self, conn: object, draft: object) -> object:
         if getattr(draft, "job_id", None) == self._job_id:
@@ -598,7 +600,7 @@ class _FailingFor:
 async def test_a_lease_that_cannot_be_reaped_rolls_back_alone(
     migrated_pool: asyncpg.Pool, project_id: UUID
 ) -> None:
-    from vibey.domain.engine.errors import LeaseReapIncomplete
+    from vibey.domain.engine.models.lease_reap_incomplete import LeaseReapIncomplete
 
     repo = PostgresJobRepository(migrated_pool)
     bad = await repo.enqueue(_request(project_id, "bad"))

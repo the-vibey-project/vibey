@@ -26,9 +26,14 @@ from typing import Any
 from uuid import UUID
 
 from tests.application.fakes import FakeJobRepository
-from vibey.application.engine.dto import EngineEvent, JobRecord
-from vibey.application.engine.interfaces.queue import JobHandler, Outcome
-from vibey.application.engine.worker import Defer, Failure, Park, Success
+from vibey.application.engine.contracts.engine_event import EngineEvent
+from vibey.application.engine.contracts.job_record import JobRecord
+from vibey.application.engine.models.defer import Defer
+from vibey.application.engine.models.failure import Failure
+from vibey.application.engine.models.park import Park
+from vibey.application.engine.models.queue import Queue
+from vibey.application.engine.models.success import Success
+from vibey.application.engine.services.interfaces.job_handler_interface import JobHandlerInterface
 
 Snapshot = Mapping[str, object]
 
@@ -52,11 +57,11 @@ class ReplayRig:
     once, before the first lease, and is not part of what is replayed.
     """
 
-    handler: JobHandler
+    handler: JobHandlerInterface
     job: JobRecord
     jobs: FakeJobRepository
     snapshot: Callable[[], Snapshot]
-    redeliver: Callable[[], JobHandler]
+    redeliver: Callable[[], JobHandlerInterface]
     prepare: Callable[[], Awaitable[None]] | None = None
 
 
@@ -256,7 +261,7 @@ class CallBatches:
         }
 
 
-def outcome_content(outcome: Outcome) -> object:
+def outcome_content(outcome: Queue.Outcome) -> object:
     """The outcome as comparable content: its class, and for a Success its result without
     the keys a redelivery may legitimately change (``RESULT_KEYS_A_REDELIVERY_MAY_CHANGE``).
     Any other outcome is compared whole."""

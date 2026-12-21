@@ -18,20 +18,28 @@ from uuid import UUID
 import pytest
 
 from tests.application.test_loop_capabilities_service import PERSON_WITH_SERVERS, _World
-from vibey.application.engine.dto import RunWebAccess, SessionGrant
-from vibey.application.engine.interfaces.web_connector_interface import WebConnectorInterface
-from vibey.application.engine.web_connector import WEB_CONNECTOR_NAME, WebConnector
-from vibey.capabilities.runners.mcp_server_spec import McpServerSpec
-from vibey.capabilities.runners.scrubbed_launch import ScrubbedLaunch
-from vibey.capabilities.runners.snapshot_document_error import SnapshotDocumentError
-from vibey.capabilities.runners.snapshot_document_store import SnapshotDocumentStore
-from vibey.capabilities.runners.web_grant_names import WEB_GRANT_NAMES
-from vibey.domain.engine.session_principal import SessionPrincipal
-from vibey.domain.engine.session_web_state import NO_HUB, SESSION_WEB_VARIABLES
+from vibey.application.engine.contracts.run_web_access import RunWebAccess
+from vibey.application.engine.contracts.session_grant import SessionGrant
+from vibey.application.engine.services.interfaces.web_connector_interface import (
+    WebConnectorInterface,
+)
+from vibey.application.engine.services.web_connector import WebConnector
+from vibey.capabilities.runners.models.mcp_server_spec import McpServerSpec
+from vibey.capabilities.runners.models.snapshot_document_error import SnapshotDocumentError
+from vibey.capabilities.runners.models.web_grant_names import WebGrantNames
+from vibey.capabilities.runners.services.scrubbed_launch import ScrubbedLaunch
+from vibey.capabilities.runners.services.snapshot_document_store import SnapshotDocumentStore
+from vibey.domain.engine.models.session_web_state import SessionWebState
+from vibey.domain.engine.services.session_principal import SessionPrincipal
 
 RUN = UUID("00000000-0000-4000-8000-000000000006")
 VIBEY = "/opt/vibey/bin/vibey"
-LAUNCHER = ("/opt/vibey/bin/python", "-I", "-m", "vibey.capabilities.runners.scrubbed_exec")
+LAUNCHER = (
+    "/opt/vibey/bin/python",
+    "-I",
+    "-m",
+    "vibey.capabilities.runners.services.scrubbed_exec",
+)
 
 
 def _hub(folder: Path) -> RunWebAccess:
@@ -49,7 +57,7 @@ def _servers(world: _World, document: Path) -> tuple[McpServerSpec, ...]:
 
 def test_the_connector_meets_its_seam() -> None:
     assert isinstance(WebConnector(VIBEY), WebConnectorInterface)
-    assert WEB_CONNECTOR_NAME == "vibey-web"
+    assert WebConnector.WEB_CONNECTOR_NAME == "vibey-web"
 
 
 def test_the_connector_is_one_stdio_server_running_vibey_mcp_scope_web() -> None:
@@ -68,8 +76,11 @@ def test_the_connector_keeps_exactly_the_grants_two_names_and_nothing_else_of_th
     the family's one list (the local runner's shell keeps the same pair), and never the overlay's
     third name, `VIBEY_WEB_STATE`."""
     spec = WebConnector(VIBEY).spec(Path("/runs/run-1/web-token"))
-    assert frozenset(spec.env_allow) == WEB_GRANT_NAMES
-    assert frozenset(spec.env_allow) & SESSION_WEB_VARIABLES == WEB_GRANT_NAMES
+    assert frozenset(spec.env_allow) == WebGrantNames.WEB_GRANT_NAMES
+    assert (
+        frozenset(spec.env_allow) & SessionWebState.SESSION_WEB_VARIABLES
+        == WebGrantNames.WEB_GRANT_NAMES
+    )
     assert "VIBEY_WEB_STATE" not in spec.env_allow
     argv = ScrubbedLaunch(LAUNCHER).argv(spec)
     assert argv == (
@@ -129,7 +140,10 @@ def test_without_a_grant_the_document_is_left_byte_for_byte(tmp_path: Path) -> N
     prepared = world.prepare()
     before = prepared.document.read_bytes()
 
-    assert world.service.grant_web(prepared, RunWebAccess("none", reason=NO_HUB)) is prepared
+    assert (
+        world.service.grant_web(prepared, RunWebAccess("none", reason=SessionWebState.NO_HUB))
+        is prepared
+    )
 
     assert prepared.document.read_bytes() == before
     assert all(server.name != "vibey-web" for server in _servers(world, prepared.document))

@@ -24,15 +24,15 @@ from typing import Any
 
 import pytest
 
-from vibey.mcp.runners.http_opener import HttpOpener
-from vibey.mcp.runners.http_reply import HttpReply
-from vibey.mcp.runners.http_transport import HttpTransport
-from vibey.mcp.runners.interfaces.http_opener_interface import HttpOpenerInterface
-from vibey.mcp.runners.interfaces.mcp_transport_interface import McpTransportInterface
-from vibey.mcp.runners.mcp_call_result import McpCallResult
-from vibey.mcp.runners.mcp_errors import McpUnavailable
-from vibey.mcp.runners.mcp_session import McpSession
-from vibey.mcp.runners.protocol import LATEST_PROTOCOL
+from vibey.mcp.runners.models.http_reply import HttpReply
+from vibey.mcp.runners.models.mcp_call_result import McpCallResult
+from vibey.mcp.runners.models.mcp_unavailable import McpUnavailable
+from vibey.mcp.runners.models.protocol_support import ProtocolSupport
+from vibey.mcp.runners.services.http_opener import HttpOpener
+from vibey.mcp.runners.services.http_transport import HttpTransport
+from vibey.mcp.runners.services.interfaces.http_opener_interface import HttpOpenerInterface
+from vibey.mcp.runners.services.interfaces.mcp_transport_interface import McpTransportInterface
+from vibey.mcp.runners.services.mcp_session import McpSession
 
 URL = "https://mcp.example.test/secret-path/mcp?token=query-secret"
 HOST = "mcp.example.test"
@@ -146,7 +146,7 @@ async def test_without_a_session_id_only_the_protocol_version_is_added() -> None
     await session.start()
     await session.list_tools()
     assert [headers for _, _, headers in server.posts][1:] == [
-        {**BASE, "MCP-Protocol-Version": LATEST_PROTOCOL}
+        {**BASE, "MCP-Protocol-Version": ProtocolSupport.LATEST_PROTOCOL}
     ] * 2
     await session.close(5.0)
     assert server.deletes == []
@@ -163,7 +163,7 @@ async def test_only_the_initialize_reply_is_learned_from() -> None:
     server = FakeServer(override=answer)
     transport = _transport(server)
     reader, write = await transport.open()
-    await write(_request("initialize", "i-1", protocolVersion=LATEST_PROTOCOL))
+    await write(_request("initialize", "i-1", protocolVersion=ProtocolSupport.LATEST_PROTOCOL))
     await reader.readline()
     await write(_request("tools/list", "c-2"))
     await reader.readline()
@@ -183,7 +183,7 @@ async def test_only_the_initialize_reply_is_learned_from() -> None:
     odd = FakeServer(override=lambda m, h: sse_reply(frames) if m["id"] == "i-9" else None)
     transport = _transport(odd)
     reader, write = await transport.open()
-    await write(_request("initialize", "i-9", protocolVersion=LATEST_PROTOCOL))
+    await write(_request("initialize", "i-9", protocolVersion=ProtocolSupport.LATEST_PROTOCOL))
     await write(_request("tools/list", "c-1"))
     assert odd.posts[-1][2] == BASE
     await transport.close(0.0)
@@ -428,7 +428,7 @@ async def test_close_deletes_the_session_and_ignores_a_failure() -> None:
     await session.start()
     await session.close(5.0)
     assert server.deletes == [
-        (URL, {"Mcp-Session-Id": "sess-1", "MCP-Protocol-Version": LATEST_PROTOCOL})
+        (URL, {"Mcp-Session-Id": "sess-1", "MCP-Protocol-Version": ProtocolSupport.LATEST_PROTOCOL})
     ]
     await transport.close(5.0)
     assert len(server.deletes) == 1
@@ -436,7 +436,7 @@ async def test_close_deletes_the_session_and_ignores_a_failure() -> None:
     failing = FakeServer(delete_error=urllib.error.URLError("refused"))
     transport = _transport(failing)
     reader, write = await transport.open()
-    await write(_request("initialize", "i-1", protocolVersion=LATEST_PROTOCOL))
+    await write(_request("initialize", "i-1", protocolVersion=ProtocolSupport.LATEST_PROTOCOL))
     await reader.readline()
     await transport.close(0.0)
     assert len(failing.deletes) == 1
@@ -446,7 +446,7 @@ async def test_close_deletes_the_session_and_ignores_a_failure() -> None:
     unspoken = FakeServer(version="1999-01-01")
     transport = _transport(unspoken)
     reader, write = await transport.open()
-    await write(_request("initialize", "i-1", protocolVersion=LATEST_PROTOCOL))
+    await write(_request("initialize", "i-1", protocolVersion=ProtocolSupport.LATEST_PROTOCOL))
     await transport.close(0.0)
     assert unspoken.deletes == [(URL, {"Mcp-Session-Id": "sess-1"})]
 

@@ -12,10 +12,8 @@ from claude_agent_sdk.types import (
     ToolPermissionContext,
 )
 
-from vibey.infrastructure.claudeloop.tool_approval import (
-    ToolApprovalGate,
-    _summarize_input,
-)
+from vibey.infrastructure.claudeloop.services.tool_approval import ToolApproval
+from vibey.infrastructure.claudeloop.services.tool_approval_gate import ToolApprovalGate
 
 
 def _context() -> ToolPermissionContext:
@@ -27,12 +25,12 @@ def _context() -> ToolPermissionContext:
 
 class TestSummarizeInput:
     def test_short_input(self) -> None:
-        result = _summarize_input({"key": "value"})
+        result = ToolApproval._summarize_input({"key": "value"})
         assert result == "{'key': 'value'}"
 
     def test_long_input_truncated(self) -> None:
         data = {"key": "x" * 300}
-        result = _summarize_input(data)
+        result = ToolApproval._summarize_input(data)
         assert len(result) == 200
         assert result.endswith("...")
 

@@ -13,20 +13,12 @@ from pathlib import Path
 
 import pytest
 
-from vibey.domain.claudeloop.classify import TurnSignals
-from vibey.domain.claudeloop.model_profile import ModelEffortProfile
-from vibey.infrastructure.claudeloop.agent.scripted import (
-    ALLOW_TEST_AGENT_ENV,
-    TEST_AGENT_SCRIPT_ENV,
-    ScriptedAgentGateway,
-    ScriptedCapacityProbe,
-    ScriptedTurn,
-    _parse_signals,
-    _parse_turn,
-    _parse_verdict,
-    load_agent_script,
-    resolve_test_agent_from_env,
-)
+from vibey.domain.claudeloop.models.model_effort_profile import ModelEffortProfile
+from vibey.domain.claudeloop.services.turn_signals import TurnSignals
+from vibey.infrastructure.claudeloop.models.scripted_turn import ScriptedTurn
+from vibey.infrastructure.claudeloop.services.scripted import Scripted
+from vibey.infrastructure.claudeloop.services.scripted_agent_gateway import ScriptedAgentGateway
+from vibey.infrastructure.claudeloop.services.scripted_capacity_probe import ScriptedCapacityProbe
 
 
 @pytest.mark.asyncio
@@ -107,7 +99,7 @@ def test_load_agent_script_root_not_dict(tmp_path: Path) -> None:
     path = tmp_path / "script.json"
     path.write_text(json.dumps([1, 2, 3]), encoding="utf-8")
     with pytest.raises(ValueError, match="root must be a JSON object"):
-        load_agent_script(path)
+        Scripted.load_agent_script(path)
 
 
 def test_load_agent_script_probes_not_array(tmp_path: Path) -> None:
@@ -117,7 +109,7 @@ def test_load_agent_script_probes_not_array(tmp_path: Path) -> None:
         encoding="utf-8",
     )
     with pytest.raises(ValueError, match="must be arrays"):
-        load_agent_script(path)
+        Scripted.load_agent_script(path)
 
 
 def test_load_agent_script_turns_not_array(tmp_path: Path) -> None:
@@ -127,56 +119,56 @@ def test_load_agent_script_turns_not_array(tmp_path: Path) -> None:
         encoding="utf-8",
     )
     with pytest.raises(ValueError, match="must be arrays"):
-        load_agent_script(path)
+        Scripted.load_agent_script(path)
 
 
 def test_load_agent_script_empty_turns_raises(tmp_path: Path) -> None:
     path = tmp_path / "script.json"
     path.write_text(json.dumps({"probes": [{}], "turns": []}), encoding="utf-8")
     with pytest.raises(ValueError, match="at least one turn"):
-        load_agent_script(path)
+        Scripted.load_agent_script(path)
 
 
 def test_resolve_test_agent_returns_none_when_script_path_empty(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setenv(ALLOW_TEST_AGENT_ENV, "1")
-    monkeypatch.setenv(TEST_AGENT_SCRIPT_ENV, "")
-    assert resolve_test_agent_from_env() is None
+    monkeypatch.setenv(Scripted.ALLOW_TEST_AGENT_ENV, "1")
+    monkeypatch.setenv(Scripted.TEST_AGENT_SCRIPT_ENV, "")
+    assert Scripted.resolve_test_agent_from_env() is None
 
 
 def test_parse_turn_item_not_dict_raises() -> None:
     with pytest.raises(ValueError, match="each turn must be a JSON object"):
-        _parse_turn(["not", "a", "dict"])
+        Scripted._parse_turn(["not", "a", "dict"])
 
 
 def test_parse_turn_raw_events_not_list_raises() -> None:
     with pytest.raises(ValueError, match="raw_events must be an array"):
-        _parse_turn({"raw_events": "not-a-list"})
+        Scripted._parse_turn({"raw_events": "not-a-list"})
 
 
 def test_parse_turn_filters_non_dict_raw_events() -> None:
-    turn = _parse_turn({"raw_events": [{"a": 1}, "skip-me", 42]})
+    turn = Scripted._parse_turn({"raw_events": [{"a": 1}, "skip-me", 42]})
     assert turn.raw_events == ({"a": 1},)
 
 
 def test_parse_signals_item_not_dict_raises() -> None:
     with pytest.raises(ValueError, match="signals must be a JSON object"):
-        _parse_signals(["not", "a", "dict"])
+        Scripted._parse_signals(["not", "a", "dict"])
 
 
 def test_parse_signals_unwraps_signals_key() -> None:
-    signals = _parse_signals({"signals": {"rate_limit_status": "allowed"}})
+    signals = Scripted._parse_signals({"signals": {"rate_limit_status": "allowed"}})
     assert signals.rate_limit_status == "allowed"
 
 
 def test_parse_verdict_item_not_dict_raises() -> None:
     with pytest.raises(ValueError, match="verdict must be a JSON object"):
-        _parse_verdict(["not", "a", "dict"])
+        Scripted._parse_verdict(["not", "a", "dict"])
 
 
 def test_parse_verdict_parses_full_fields() -> None:
-    verdict = _parse_verdict(
+    verdict = Scripted._parse_verdict(
         {
             "complete": True,
             "remaining_work": ["a", "b"],

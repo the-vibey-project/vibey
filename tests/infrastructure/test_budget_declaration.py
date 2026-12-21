@@ -6,9 +6,11 @@ from pathlib import Path
 
 import pytest
 
-from vibey.infrastructure.engine.budget_declaration import VibeyTomlBudgetDeclaration
-from vibey.infrastructure.engine.interfaces.budget_declaration_interface import (
+from vibey.infrastructure.engine.services.interfaces.budget_declaration_interface import (
     BudgetDeclarationInterface,
+)
+from vibey.infrastructure.engine.services.vibey_toml_budget_declaration import (
+    VibeyTomlBudgetDeclaration,
 )
 
 DECL = VibeyTomlBudgetDeclaration()

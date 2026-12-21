@@ -13,23 +13,24 @@ from datetime import UTC, datetime
 
 import pytest
 
-from vibey.domain.claudeloop.budget import Budget, BudgetLedger
-from vibey.domain.claudeloop.capacity import (
-    AuthenticationFailed,
-    Available,
-    CreditsExhausted,
-    WindowExhausted,
-)
-from vibey.domain.claudeloop.completion import Blocked, Continue, Done
-from vibey.domain.claudeloop.forecast import CapacityForecast, Headroom, WindDown
-from vibey.domain.claudeloop.loop import (
-    Finish,
-    Phase,
-    RunState,
-    SendTurn,
-    WindDownAndFinish,
-    decide_after_turn,
-)
+from vibey.domain.claudeloop.models.authentication_failed import AuthenticationFailed
+from vibey.domain.claudeloop.models.available import Available
+from vibey.domain.claudeloop.models.blocked import Blocked
+from vibey.domain.claudeloop.models.budget import Budget
+from vibey.domain.claudeloop.models.capacity_forecast import CapacityForecast
+from vibey.domain.claudeloop.models.continue_model import ContinueModel
+from vibey.domain.claudeloop.models.credits_exhausted import CreditsExhausted
+from vibey.domain.claudeloop.models.done import Done
+from vibey.domain.claudeloop.models.finish import Finish
+from vibey.domain.claudeloop.models.phase import Phase
+from vibey.domain.claudeloop.models.run_state import RunState
+from vibey.domain.claudeloop.models.send_turn import SendTurn
+from vibey.domain.claudeloop.models.wind_down import WindDown
+from vibey.domain.claudeloop.models.wind_down_and_finish import WindDownAndFinish
+from vibey.domain.claudeloop.models.window_exhausted import WindowExhausted
+from vibey.domain.claudeloop.services.budget_ledger import BudgetLedger
+from vibey.domain.claudeloop.services.headroom import Headroom
+from vibey.domain.claudeloop.services.loop_support import LoopSupport
 
 NOW = datetime(2026, 8, 15, 12, 0, tzinfo=UTC)
 
@@ -54,12 +55,12 @@ def _state(**budget: object) -> RunState:
 def _decide(**kwargs: object) -> tuple[RunState, object]:
     params: dict[str, object] = {
         "capacity": Available(),
-        "verdict": Continue(),
+        "verdict": ContinueModel(),
         "now": NOW,
         "wind_down": _wind_down(),
     }
     params.update(kwargs)
-    return decide_after_turn(_state(), **params)  # type: ignore[arg-type]
+    return LoopSupport.decide_after_turn(_state(), **params)  # type: ignore[arg-type]
 
 
 def test_auth_failure_outranks_a_wind_down() -> None:
@@ -102,8 +103,8 @@ def test_an_exhausted_hard_cap_outranks_a_wind_down() -> None:
         phase=Phase.RUNNING,
         ledger=BudgetLedger(budget=Budget(max_turns=1)),
     )
-    _, decision = decide_after_turn(
-        state, capacity=Available(), verdict=Continue(), now=NOW, wind_down=_wind_down()
+    _, decision = LoopSupport.decide_after_turn(
+        state, capacity=Available(), verdict=ContinueModel(), now=NOW, wind_down=_wind_down()
     )
     assert isinstance(decision, Finish)
     assert decision.reason == "budget exhausted"

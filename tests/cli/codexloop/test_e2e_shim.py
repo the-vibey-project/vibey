@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-from vibey.cli.codexloop.app import app
+from vibey.cli.codexloop.controllers.app_support import AppSupport
 
 JSONL = Path(__file__).resolve().parents[2] / "fixtures" / "codexloop" / "jsonl"
 _RUNNER = CliRunner()
@@ -25,7 +25,7 @@ def test_markdown_plan_drives_to_done_exit_0(
     monkeypatch.chdir(tmp_path)
     plan = tmp_path / "plan.md"
     plan.write_text("- [ ] Add login\n", encoding="utf-8")
-    result = _RUNNER.invoke(app, ["run", str(plan), "--max-turns", "3"])
+    result = _RUNNER.invoke(AppSupport.app, ["run", str(plan), "--max-turns", "3"])
     assert result.exit_code == 0, result.output
     assert "done" in result.output.lower()
 
@@ -44,6 +44,6 @@ def test_clarifying_question_plan_still_completes(
         "- [ ] Add login\n",
         encoding="utf-8",
     )
-    result = _RUNNER.invoke(app, ["run", str(plan), "--max-turns", "3"])
+    result = _RUNNER.invoke(AppSupport.app, ["run", str(plan), "--max-turns", "3"])
     assert result.exit_code == 0, result.output
     assert "done" in result.output.lower()

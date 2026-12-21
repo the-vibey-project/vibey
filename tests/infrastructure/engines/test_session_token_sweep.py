@@ -25,22 +25,19 @@ from uuid import uuid4
 
 import pytest
 
-import vibey.bootstrap.engine.bootstrap as bootstrap
-from vibey.application.engine.loop_capabilities_service import (
-    DEADLINE_MARGIN,
-    LoopCapabilitiesService,
-)
-from vibey.application.engine.run_web_grants import RunWebGrants
-from vibey.application.engine.session_registry_sweep import SessionRegistrySweep
-from vibey.bootstrap.engine.bootstrap import loop_capabilities_service, run_web_grants
-from vibey.infrastructure.engine.hub.session_registry import SessionRegistry
-from vibey.infrastructure.engine.hub.session_token_store import WEB_TOKEN_FILE
+import vibey.bootstrap.engine.services.bootstrap_support as bootstrap
+from vibey.application.engine.services.loop_capabilities_service import LoopCapabilitiesService
+from vibey.application.engine.services.run_web_grants import RunWebGrants
+from vibey.application.engine.services.session_registry_sweep import SessionRegistrySweep
+from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
+from vibey.infrastructure.engine.controllers.session_registry import SessionRegistry
+from vibey.infrastructure.engine.repositories.session_token_store import SessionTokenStore
 
 pytestmark = pytest.mark.skipif(os.name != "posix", reason="file modes are POSIX")
 
 DEADLINE = timedelta(hours=30)
 """Longer than the person's one day, so the run deadline and the margin decide the folder's age."""
-LIFETIME = (DEADLINE + DEADLINE_MARGIN).total_seconds()
+LIFETIME = (DEADLINE + LoopCapabilitiesService.DEADLINE_MARGIN).total_seconds()
 HUB = "http://127.0.0.1:8765"
 
 
@@ -88,15 +85,15 @@ Worker = tuple[LoopCapabilitiesService, RunWebGrants, Path, Path]
 
 @pytest.fixture
 def worker(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Worker:
-    monkeypatch.setattr(bootstrap, "loops_shipped_root", lambda: _shipped(tmp_path))
+    monkeypatch.setattr(BootstrapSupport, "loops_shipped_root", lambda: _shipped(tmp_path))
     monkeypatch.setattr(bootstrap, "RunningHub", _Hub)
     person = tmp_path / "config" / "vibey.toml"
     person.parent.mkdir()
     person.write_text("[loops]\nsnapshot_max_age_days = 1\n", encoding="utf-8")
     state = tmp_path / "hub-state"
-    capabilities = loop_capabilities_service(DEADLINE, user_config=person)
-    grants = run_web_grants(DEADLINE, state_dir=state)
-    snapshots = person.parent / bootstrap.LOOPS_STORE / "snapshots"
+    capabilities = BootstrapSupport.loop_capabilities_service(DEADLINE, user_config=person)
+    grants = BootstrapSupport.run_web_grants(DEADLINE, state_dir=state)
+    snapshots = person.parent / BootstrapSupport.LOOPS_STORE / "snapshots"
     return capabilities, grants, snapshots, state
 
 
@@ -109,7 +106,7 @@ def test_the_token_file_lives_in_the_very_folder_the_snapshot_sweep_removes(
     web = grants.open(uuid4(), prepared.folder)
 
     assert web.state == "hub"
-    assert web.token_file == prepared.folder / WEB_TOKEN_FILE
+    assert web.token_file == prepared.folder / SessionTokenStore.WEB_TOKEN_FILE
     # The pruner removes `run-*` folders directly in the person's snapshot folder: this one.
     assert prepared.folder.parent == snapshots
     assert prepared.folder.name.startswith("run-")

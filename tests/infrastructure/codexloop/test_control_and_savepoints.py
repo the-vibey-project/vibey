@@ -10,17 +10,16 @@ from pathlib import Path
 import pytest
 
 from tests.application.codexloop.fakes import FakeLogger, FakeRunControl
-from vibey.domain.codexloop.control import (
-    Prompt,
-    PromptTiming,
-    Stop,
-    WindDownCommand,
-    parse_control,
-)
-from vibey.domain.codexloop.errors import ConfigurationError
-from vibey.domain.codexloop.savepoint_message import format_savepoint_commit_message
-from vibey.infrastructure.codexloop.control import CompositeRunControl, FileRunControl
-from vibey.infrastructure.codexloop.git_savepoints import GitSavePointStore
+from vibey.domain.codexloop.models.configuration_error import ConfigurationError
+from vibey.domain.codexloop.models.prompt import Prompt
+from vibey.domain.codexloop.models.prompt_timing import PromptTiming
+from vibey.domain.codexloop.models.stop import Stop
+from vibey.domain.codexloop.models.wind_down_command import WindDownCommand
+from vibey.domain.codexloop.services.control_support import ControlSupport
+from vibey.domain.codexloop.services.savepoint_message_support import SavepointMessageSupport
+from vibey.infrastructure.codexloop.repositories.git_save_point_store import GitSavePointStore
+from vibey.infrastructure.codexloop.services.composite_run_control import CompositeRunControl
+from vibey.infrastructure.codexloop.services.file_run_control import FileRunControl
 
 
 def test_inbox_command_archived_after_single_poll(tmp_path: Path) -> None:
@@ -85,7 +84,7 @@ def test_wind_down_command_round_trips_through_inbox(tmp_path: Path) -> None:
 
 
 def test_savepoint_subject_format() -> None:
-    subject, body = format_savepoint_commit_message(
+    subject, body = SavepointMessageSupport.format_savepoint_commit_message(
         run_id="run-1",
         attempt=3,
         verdict_name="Continue",
@@ -164,4 +163,4 @@ def test_unwind_refuses_while_live(tmp_path: Path) -> None:
 
 def test_parse_control_roundtrip_for_inbox_payload() -> None:
     raw = Stop().to_dict()
-    assert parse_control(raw) == Stop()
+    assert ControlSupport.parse_control(raw) == Stop()

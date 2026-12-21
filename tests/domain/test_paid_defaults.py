@@ -3,14 +3,10 @@
 
 import pytest
 
-from vibey.domain.engine.interfaces import PaidDefaultInterface, PaidDefaultsInterface
-from vibey.domain.engine.paid_defaults import (
-    DEFAULT_PAID_DEFAULTS,
-    PAID_DECLARATION,
-    PAID_DEFAULTS,
-    PaidDefaults,
-    PaidSurface,
-)
+from vibey.domain.engine.models.paid_surface import PaidSurface
+from vibey.domain.engine.services.interfaces.paid_default_interface import PaidDefaultInterface
+from vibey.domain.engine.services.interfaces.paid_defaults_interface import PaidDefaultsInterface
+from vibey.domain.engine.services.paid_defaults import PaidDefaults
 
 
 @pytest.mark.parametrize(
@@ -30,7 +26,7 @@ from vibey.domain.engine.paid_defaults import (
 def test_the_four_paid_defaults_are_8b_s(
     surface: PaidSurface, product: str, adapter: str, role: str
 ) -> None:
-    default = PAID_DEFAULTS.default_for(surface)
+    default = PaidDefaults.paid_defaults().default_for(surface)
     assert (default.surface, default.product, default.adapter, default.role) == (
         surface,
         product,
@@ -40,36 +36,36 @@ def test_the_four_paid_defaults_are_8b_s(
 
 
 def test_an_unnamed_paid_declaration_resolves_to_the_fixed_default() -> None:
-    assert PAID_DECLARATION == "paid"
-    assert PAID_DEFAULTS.resolve(PaidSurface.CLOUD, "paid") == "aws"
-    assert PAID_DEFAULTS.resolve(PaidSurface.FORGE, "paid") == "github"
-    assert PAID_DEFAULTS.resolve(PaidSurface.ENGINE, "paid") == "claudeloop"
-    assert PAID_DEFAULTS.resolve(PaidSurface.IDE, "paid") == "vscode-paid"
+    assert PaidDefaults.PAID_DECLARATION == "paid"
+    assert PaidDefaults.paid_defaults().resolve(PaidSurface.CLOUD, "paid") == "aws"
+    assert PaidDefaults.paid_defaults().resolve(PaidSurface.FORGE, "paid") == "github"
+    assert PaidDefaults.paid_defaults().resolve(PaidSurface.ENGINE, "paid") == "claudeloop"
+    assert PaidDefaults.paid_defaults().resolve(PaidSurface.IDE, "paid") == "vscode-paid"
 
 
 @pytest.mark.parametrize("value", ["azure", "openstack", "gitlab", "Paid", " paid", ""])
 def test_a_named_value_is_never_rewritten(value: str) -> None:
-    assert PAID_DEFAULTS.resolve(PaidSurface.CLOUD, value) == value
+    assert PaidDefaults.paid_defaults().resolve(PaidSurface.CLOUD, value) == value
 
 
 def test_the_sovereign_defaults_pass_through_untouched() -> None:
-    assert PAID_DEFAULTS.resolve(PaidSurface.CLOUD, "openstack") == "openstack"
-    assert PAID_DEFAULTS.resolve(PaidSurface.FORGE, "forgejo") == "forgejo"
+    assert PaidDefaults.paid_defaults().resolve(PaidSurface.CLOUD, "openstack") == "openstack"
+    assert PaidDefaults.paid_defaults().resolve(PaidSurface.FORGE, "forgejo") == "forgejo"
 
 
 def test_explain_names_the_declaration_and_the_rule() -> None:
-    assert PAID_DEFAULTS.default_for(PaidSurface.CLOUD).explain("paid") == (
+    assert PaidDefaults.paid_defaults().default_for(PaidSurface.CLOUD).explain("paid") == (
         "aws (declared 'paid': AWS is the default paid cloud, sub-doctrine 8.b)"
     )
 
 
 def test_a_catalogue_must_name_every_surface_once() -> None:
     with pytest.raises(ValueError, match="missing forge"):
-        PaidDefaults(DEFAULT_PAID_DEFAULTS[:3])
+        PaidDefaults(PaidDefaults.DEFAULT_PAID_DEFAULTS[:3])
     with pytest.raises(ValueError, match="engine twice"):
-        PaidDefaults(DEFAULT_PAID_DEFAULTS + DEFAULT_PAID_DEFAULTS[:1])
+        PaidDefaults(PaidDefaults.DEFAULT_PAID_DEFAULTS + PaidDefaults.DEFAULT_PAID_DEFAULTS[:1])
     with pytest.raises(ValueError) as raised:
-        PaidDefaults(DEFAULT_PAID_DEFAULTS[:2])
+        PaidDefaults(PaidDefaults.DEFAULT_PAID_DEFAULTS[:2])
     assert str(raised.value) == (
         "paid defaults must name every surface exactly once: missing cloud, forge"
     )
@@ -80,14 +76,16 @@ def test_the_declaration_word_is_configurable() -> None:
     assert catalogue.declaration == "declared-paid"
     assert catalogue.resolve(PaidSurface.CLOUD, "declared-paid") == "aws"
     assert catalogue.is_declaration("paid") is False
-    assert PAID_DEFAULTS.is_declaration("paid") is True
+    assert PaidDefaults.paid_defaults().is_declaration("paid") is True
 
 
 def test_surfaces_come_in_enum_order() -> None:
-    assert PAID_DEFAULTS.surfaces == tuple(PaidSurface)
+    assert PaidDefaults.paid_defaults().surfaces == tuple(PaidSurface)
     assert [s.value for s in PaidSurface] == ["engine", "ide", "cloud", "forge"]
 
 
 def test_the_catalogue_satisfies_its_interfaces() -> None:
-    assert isinstance(PAID_DEFAULTS, PaidDefaultsInterface)
-    assert isinstance(PAID_DEFAULTS.default_for(PaidSurface.CLOUD), PaidDefaultInterface)
+    assert isinstance(PaidDefaults.paid_defaults(), PaidDefaultsInterface)
+    assert isinstance(
+        PaidDefaults.paid_defaults().default_for(PaidSurface.CLOUD), PaidDefaultInterface
+    )

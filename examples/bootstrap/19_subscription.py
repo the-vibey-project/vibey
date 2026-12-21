@@ -24,24 +24,22 @@ import time
 os.environ.setdefault("USE_MOCK_BOOTSTRAP", "true")
 os.environ.setdefault("AZURE_BOOTSTRAP_ALLOW_RESET", "1")
 
-from vibey.infrastructure.bootstrap.alerts import register_dispatcher
-from vibey.infrastructure.bootstrap.alerts import reset_state as reset_alerts
-from vibey.infrastructure.bootstrap.counters import _reset_counters, counter_snapshot
-from vibey.infrastructure.bootstrap.logging import configure_logging
-from vibey.infrastructure.bootstrap.subscription import (
-    RenewableResource,
-    SubscriptionGone,
-    ensure_resource,
-    renewal_loop,
-)
+from vibey.infrastructure.bootstrap.models.renewable_resource import RenewableResource
+from vibey.infrastructure.bootstrap.models.subscription_gone import SubscriptionGone
+from vibey.infrastructure.bootstrap.services._strict_logger import _StrictLogger
+from vibey.infrastructure.bootstrap.services.counters import Counters
+from vibey.infrastructure.bootstrap.services.dispatcher import Dispatcher
+from vibey.infrastructure.bootstrap.services.subscription import Subscription
 
 
 def main() -> None:
-    configure_logging()
-    _reset_counters()
-    reset_alerts()
+    _StrictLogger.configure_logging()
+    Counters._reset_counters()
+    Dispatcher.reset_state()
     captured: list[tuple[list[str], str, str]] = []
-    register_dispatcher(lambda r, s, b: captured.append((r, s, b)), recipients=["ops@example.com"])
+    Dispatcher.register_dispatcher(
+        lambda r, s, b: captured.append((r, s, b)), recipients=["ops@example.com"]
+    )
 
     # ── 1. ensure_resource: find-or-create ──────────────────────────────
     existing: list[RenewableResource[str]] = []
@@ -54,12 +52,16 @@ def main() -> None:
         creations.append("created")
         return RenewableResource(id="sub-1", handle="webhook-handle")
 
-    first = ensure_resource(operation="example.ensure", list_fn=list_fn, create_fn=create_fn)
+    first = Subscription.ensure_resource(
+        operation="example.ensure", list_fn=list_fn, create_fn=create_fn
+    )
     print(f"first ensure_resource: id={first.id} (creation count: {len(creations)})")
 
     # Second call: now exists, find returns it without re-creating
     existing.append(first)
-    second = ensure_resource(operation="example.ensure", list_fn=list_fn, create_fn=create_fn)
+    second = Subscription.ensure_resource(
+        operation="example.ensure", list_fn=list_fn, create_fn=create_fn
+    )
     print(f"second ensure_resource: id={second.id} (creation count: {len(creations)})")
 
     # ── 2. renewal_loop with SubscriptionGone → recreate ────────────────
@@ -80,7 +82,7 @@ def main() -> None:
 
     stop = threading.Event()
     loop_thread = threading.Thread(
-        target=renewal_loop,
+        target=Subscription.renewal_loop,
         args=(first,),
         kwargs={
             "stop_event": stop,
@@ -97,7 +99,7 @@ def main() -> None:
     stop.set()
     loop_thread.join(timeout=1.0)
 
-    counters = counter_snapshot()
+    counters = Counters.counter_snapshot()
 
     # ── Verified summary ───────────────────────────────────────────────
     print()

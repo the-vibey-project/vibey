@@ -26,32 +26,29 @@ os.environ.setdefault("AZURE_BOOTSTRAP_ALLOW_RESET", "1")
 
 import contextlib
 
-from vibey.infrastructure.bootstrap.alerts import (
-    drain_pending_alerts,
-    register_dispatcher,
-)
-from vibey.infrastructure.bootstrap.alerts import reset_state as reset_alerts
-from vibey.infrastructure.bootstrap.logging import configure_logging
-from vibey.infrastructure.bootstrap.tracing import latency_snapshot, reset_latency_state, traced
+from vibey.infrastructure.bootstrap.services._latency_samples import _LatencySamples
+from vibey.infrastructure.bootstrap.services._strict_logger import _StrictLogger
+from vibey.infrastructure.bootstrap.services.decorators import Decorators
+from vibey.infrastructure.bootstrap.services.dispatcher import Dispatcher
 
 logger = logging.getLogger(__name__)
 
 
 # ── Sync function, no alerting ───────────────────────────────────────────
-@traced(operation="example.compute")
+@Decorators.traced(operation="example.compute")
 def compute(a: int, b: int) -> int:
     return a + b
 
 
 # ── Async function — auto-detected ──────────────────────────────────────
-@traced(operation="example.async_fetch")
+@Decorators.traced(operation="example.async_fetch")
 async def async_fetch(name: str) -> str:
     await asyncio.sleep(0.01)
     return f"hello-{name}"
 
 
 # ── Sensitive args + alert on error ─────────────────────────────────────
-@traced(
+@Decorators.traced(
     operation="example.auth",
     sensitive_args=("password", "token"),
     alert_on_error="error",  # fires an ERROR alert when this raises
@@ -61,12 +58,12 @@ def authenticate(username: str, password: str, token: str | None = None) -> None
 
 
 def main() -> None:
-    configure_logging()
-    reset_latency_state()
-    reset_alerts()
+    _StrictLogger.configure_logging()
+    _LatencySamples.reset_latency_state()
+    Dispatcher.reset_state()
 
     captured: list[tuple[list[str], str, str]] = []
-    register_dispatcher(
+    Dispatcher.register_dispatcher(
         lambda r, s, b: captured.append((r, s, b)),
         recipients=["ops@example.com"],
     )
@@ -80,8 +77,8 @@ def main() -> None:
     with contextlib.suppress(RuntimeError):
         authenticate("alice", password="hunter2", token="bearer-secret-xyz")
 
-    pending = drain_pending_alerts()
-    snap = latency_snapshot()
+    pending = Dispatcher.drain_pending_alerts()
+    snap = _LatencySamples.latency_snapshot()
 
     # ── Verified summary ────────────────────────────────────────────────
     print()

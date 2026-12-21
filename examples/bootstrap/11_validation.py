@@ -20,21 +20,18 @@ import os
 os.environ.setdefault("USE_MOCK_BOOTSTRAP", "true")
 os.environ.setdefault("AZURE_BOOTSTRAP_ALLOW_RESET", "1")
 
-from vibey.infrastructure.bootstrap.counters import _reset_counters, counter_snapshot
-from vibey.infrastructure.bootstrap.exceptions import InvalidMessageError
-from vibey.infrastructure.bootstrap.validation import (
-    FieldRule,
-    MessageSchema,
-    queue_message_schema,
-    validate_message,
-)
+from vibey.infrastructure.bootstrap.contracts.message_schema import MessageSchema
+from vibey.infrastructure.bootstrap.models.field_rule import FieldRule
+from vibey.infrastructure.bootstrap.models.invalid_message_error import InvalidMessageError
+from vibey.infrastructure.bootstrap.services.counters import Counters
+from vibey.infrastructure.bootstrap.services.validation import Validation
 
 
 def main() -> None:
-    _reset_counters()
+    Counters._reset_counters()
 
     # ── 1. Default-shaped consumer schema ──────────────────────────────
-    schema = queue_message_schema(
+    schema = Validation.queue_message_schema(
         required_fields=("correlation_id",),
         path_field="blob_path",
         path_required_prefix="reports/",
@@ -42,7 +39,7 @@ def main() -> None:
     )
 
     # ── Happy path ──
-    payload = validate_message(
+    payload = Validation.validate_message(
         {"correlation_id": "abc-123", "blob_path": "reports/Q3/x.pdf"},
         schema,
     )
@@ -50,7 +47,7 @@ def main() -> None:
 
     # ── Path-traversal rejected ──
     try:
-        validate_message(
+        Validation.validate_message(
             {"correlation_id": "abc", "blob_path": "reports/../etc/passwd"},
             schema,
         )
@@ -59,7 +56,7 @@ def main() -> None:
 
     # ── URL-scheme injection rejected ──
     try:
-        validate_message(
+        Validation.validate_message(
             {"correlation_id": "abc", "blob_path": "https://evil.example.com/x"},
             schema,
         )
@@ -68,7 +65,7 @@ def main() -> None:
 
     # ── Prefix enforcement ──
     try:
-        validate_message(
+        Validation.validate_message(
             {"correlation_id": "abc", "blob_path": "other-tenant/x.pdf"},
             schema,
         )
@@ -77,7 +74,7 @@ def main() -> None:
 
     # ── Missing field ──
     try:
-        validate_message({"blob_path": "reports/x.pdf"}, schema)
+        Validation.validate_message({"blob_path": "reports/x.pdf"}, schema)
     except InvalidMessageError as exc:
         print(f"rejected missing: {exc}")
 
@@ -96,13 +93,13 @@ def main() -> None:
         counter_namespace="custom_queue",
     )
 
-    out = validate_message(
+    out = Validation.validate_message(
         {"message_id": "msg-1", "retry_count": 3, "sender_email": "alice@example.com"},
         custom,
     )
     print(f"\ncustom schema accepted: {out}")
 
-    counters = counter_snapshot()
+    counters = Counters.counter_snapshot()
 
     # ── Verified summary ──────────────────────────────────────────────
     print()

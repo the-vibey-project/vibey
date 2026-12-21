@@ -7,26 +7,22 @@ import pytest
 
 pytest.importorskip("sqlalchemy")
 
-from vibey.infrastructure.bootstrap.db import (
-    create_engine_from_env,
-    db_health,
-    postgres_rls_statements,
-)
+from vibey.infrastructure.bootstrap.repositories.db import Db
 
 
 def test_postgres_rls_statements() -> None:
-    stmts = postgres_rls_statements("orders")
+    stmts = Db.postgres_rls_statements("orders")
     assert any("ROW LEVEL SECURITY" in s for s in stmts)
 
 
 def test_db_health_ok(monkeypatch) -> None:
     monkeypatch.setenv("DATABASE_URL", "sqlite:///:memory:")
-    result = db_health()
+    result = Db.db_health()
     assert result["status"] == "ok"
 
 
 def test_create_engine_from_env(monkeypatch) -> None:
     monkeypatch.setenv("DATABASE_URL", "sqlite:///:memory:")
-    engine = create_engine_from_env()
+    engine = Db.create_engine_from_env()
     assert engine is not None
     engine.dispose()

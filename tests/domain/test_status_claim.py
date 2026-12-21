@@ -5,16 +5,16 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from vibey.domain.engine.interfaces import StatusClaimInterface, StatusPolicyInterface
-from vibey.domain.engine.job import JobState, UnrecognizedJobState
-from vibey.domain.engine.phase import Phase, UnrecognizedPhase
-from vibey.domain.engine.status_claim import (
-    STATUS_POLICY,
-    EvidenceSource,
-    EvidenceStatus,
-    StatusClaim,
-    StatusPolicy,
-)
+from vibey.domain.engine.models.evidence_source import EvidenceSource
+from vibey.domain.engine.models.evidence_status import EvidenceStatus
+from vibey.domain.engine.models.job_state import JobState
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.unrecognized_job_state import UnrecognizedJobState
+from vibey.domain.engine.models.unrecognized_phase import UnrecognizedPhase
+from vibey.domain.engine.services.interfaces.status_claim_interface import StatusClaimInterface
+from vibey.domain.engine.services.interfaces.status_policy_interface import StatusPolicyInterface
+from vibey.domain.engine.services.status_claim import StatusClaim
+from vibey.domain.engine.services.status_policy import StatusPolicy
 
 CUTOFF = datetime(2026, 10, 24, 12, 0, tzinfo=UTC)
 
@@ -106,7 +106,7 @@ def test_to_payload_carries_every_field_as_text() -> None:
 def test_job_states_map_to_the_vocabulary(
     state: JobState | UnrecognizedJobState, expected: EvidenceStatus | None
 ) -> None:
-    assert STATUS_POLICY.for_job_state(state) is expected
+    assert StatusClaim.status_policy().for_job_state(state) is expected
 
 
 def test_every_job_state_is_mapped() -> None:
@@ -190,7 +190,7 @@ def test_project_status_rules(
     status: EvidenceStatus,
     detail: str,
 ) -> None:
-    assert STATUS_POLICY.for_project(phase, depth) == (status, detail)
+    assert StatusClaim.status_policy().for_project(phase, depth) == (status, detail)
 
 
 @pytest.mark.parametrize(
@@ -208,27 +208,29 @@ def test_project_status_rules(
 def test_narrowest_supported_status_wins(
     statuses: list[EvidenceStatus], expected: EvidenceStatus
 ) -> None:
-    assert STATUS_POLICY.narrowest(statuses) is expected
+    assert StatusClaim.status_policy().narrowest(statuses) is expected
 
 
 def test_a_stale_claim_becomes_unknown() -> None:
     claim = _claim()
     ten = timedelta(minutes=10)
-    stale = STATUS_POLICY.as_of(claim, CUTOFF + timedelta(minutes=11), ten)
+    stale = StatusClaim.status_policy().as_of(claim, CUTOFF + timedelta(minutes=11), ten)
     assert stale.status is EvidenceStatus.UNKNOWN
     assert stale.detail == ("stale: observed 0:11:00 before 2026-10-24T12:11:00+00:00")
     assert stale.subject == claim.subject
-    assert STATUS_POLICY.as_of(claim, CUTOFF + timedelta(minutes=9), ten) is claim
-    assert STATUS_POLICY.as_of(claim, CUTOFF + ten, ten) is claim
+    assert StatusClaim.status_policy().as_of(claim, CUTOFF + timedelta(minutes=9), ten) is claim
+    assert StatusClaim.status_policy().as_of(claim, CUTOFF + ten, ten) is claim
 
 
 def test_as_of_refuses_a_naive_now_and_a_negative_age() -> None:
     with pytest.raises(ValueError, match="now must be timezone-aware"):
-        STATUS_POLICY.as_of(_claim(), datetime(2026, 10, 24, 12, 5), timedelta(minutes=10))
+        StatusClaim.status_policy().as_of(
+            _claim(), datetime(2026, 10, 24, 12, 5), timedelta(minutes=10)
+        )
     with pytest.raises(ValueError, match="max_age must not be negative"):
-        STATUS_POLICY.as_of(_claim(), CUTOFF, timedelta(seconds=-1))
+        StatusClaim.status_policy().as_of(_claim(), CUTOFF, timedelta(seconds=-1))
 
 
 def test_the_policy_and_a_claim_satisfy_their_interfaces() -> None:
-    assert isinstance(STATUS_POLICY, StatusPolicyInterface)
+    assert isinstance(StatusClaim.status_policy(), StatusPolicyInterface)
     assert isinstance(_claim(), StatusClaimInterface)

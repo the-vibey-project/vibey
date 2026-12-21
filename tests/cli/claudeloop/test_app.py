@@ -6,8 +6,8 @@ import re
 import pytest
 from typer.testing import CliRunner, Result
 
-from vibey.bootstrap.claudeloop.package_facade import __version__
-from vibey.cli.claudeloop.app import app
+from vibey.cli.claudeloop.controllers.app import App
+from vibey.domain.engine.models.vibey_version import VibeyVersion
 
 runner = CliRunner()
 
@@ -20,7 +20,7 @@ _ANSI_ESCAPE = re.compile(r"\x1b\[[0-9;]*m")
 
 
 def _invoke(*args: str) -> Result:
-    return runner.invoke(app, list(args), env=_NO_COLOR_ENV)
+    return runner.invoke(App.app, list(args), env=_NO_COLOR_ENV)
 
 
 def _plain(text: str) -> str:
@@ -30,19 +30,19 @@ def _plain(text: str) -> str:
 def test_version_flag() -> None:
     result = _invoke("--version")
     assert result.exit_code == 0
-    assert __version__ in _plain(result.stdout)
+    assert VibeyVersion.CURRENT in _plain(result.stdout)
 
 
 def test_root_help_is_man_page(monkeypatch) -> None:
     import io
     import sys
 
-    from vibey.cli.claudeloop import app as app_module
+    from vibey.cli.claudeloop.controllers.app import App
 
     buffer = io.StringIO()
     monkeypatch.setattr(sys, "argv", ["claudeloop", "--help"])
     monkeypatch.setattr(sys, "stdout", buffer)
-    assert app_module.main() == 0
+    assert App.main() == 0
     stdout = buffer.getvalue()
     assert "NAME" in stdout
     assert "SYNOPSIS" in stdout
@@ -55,7 +55,7 @@ def test_help_flag_lists_all_commands() -> None:
     import io
     import sys
 
-    from vibey.cli.claudeloop import app as app_module
+    from vibey.cli.claudeloop.controllers.app import App
 
     buffer = io.StringIO()
     old_argv = sys.argv
@@ -63,7 +63,7 @@ def test_help_flag_lists_all_commands() -> None:
     try:
         sys.argv = ["claudeloop", "--help"]
         sys.stdout = buffer
-        assert app_module.main() == 0
+        assert App.main() == 0
         stdout = _plain(buffer.getvalue())
     finally:
         sys.argv = old_argv
@@ -135,7 +135,8 @@ def test_doctor_help() -> None:
 def test_api_dispatch_via_main(monkeypatch) -> None:
     import sys
 
-    from vibey.cli.claudeloop import app as app_module
+    from vibey.bootstrap.claudeloop.services.runner_context import RunnerContext
+    from vibey.cli.claudeloop.controllers.app import App
 
     called: list[list[str]] = []
 
@@ -143,9 +144,9 @@ def test_api_dispatch_via_main(monkeypatch) -> None:
         def main(self, *, args: list[str], prog_name: str, standalone_mode: bool) -> None:
             called.append(args)
 
-    monkeypatch.setattr(app_module, "build_api_click_group", lambda: _FakeGroup())
+    monkeypatch.setattr(RunnerContext, "build_api_click_group", lambda: _FakeGroup())
     monkeypatch.setattr(sys, "argv", ["claudeloop", "api", "models", "list", "--help"])
-    assert app_module.main() == 0
+    assert App.main() == 0
     assert called == [["models", "list", "--help"]]
 
 
@@ -164,17 +165,18 @@ def test_main_api_click_exit_propagates_as_system_exit(monkeypatch) -> None:
 
     import click
 
-    from vibey.cli.claudeloop import app as app_module
+    from vibey.bootstrap.claudeloop.services.runner_context import RunnerContext
+    from vibey.cli.claudeloop.controllers.app import App
 
     class _FakeGroup:
         def main(self, *, args: list[str], prog_name: str, standalone_mode: bool) -> None:
             raise click.exceptions.Exit(3)
 
-    monkeypatch.setattr(app_module, "build_api_click_group", lambda: _FakeGroup())
+    monkeypatch.setattr(RunnerContext, "build_api_click_group", lambda: _FakeGroup())
     monkeypatch.setattr(sys, "argv", ["claudeloop", "api", "models", "list"])
     raised: SystemExit | None = None
     try:
-        app_module.main()
+        App.main()
     except SystemExit as exc:
         raised = exc
     assert raised is not None
@@ -184,26 +186,26 @@ def test_main_api_click_exit_propagates_as_system_exit(monkeypatch) -> None:
 def test_main_dispatches_non_api_commands_to_app(monkeypatch) -> None:
     import sys
 
-    from vibey.cli.claudeloop import app as app_module
+    from vibey.cli.claudeloop.controllers.app import App
 
     calls: list[dict[str, str]] = []
 
     def _fake_app(*, prog_name: str) -> None:
         calls.append({"prog_name": prog_name})
 
-    monkeypatch.setattr(app_module, "app", _fake_app)
+    monkeypatch.setattr(App, "app", _fake_app)
     monkeypatch.setattr(sys, "argv", ["claudeloop", "status"])
-    assert app_module.main() == 0
+    assert App.main() == 0
     assert calls == [{"prog_name": "claudeloop"}]
 
 
 def test_dunder_main_guard_invokes_main(monkeypatch) -> None:
-    """Running the module as a script (``python -m vibey.cli.claudeloop.app``)
+    """Running the module as a script (``python -m vibey.cli.claudeloop.controllers.app``)
     hits the ``if __name__ == "__main__":`` guard at the bottom of the file."""
     import runpy
     import sys
 
     monkeypatch.setattr(sys, "argv", ["claudeloop", "--version"])
     with pytest.raises(SystemExit) as exc_info:
-        runpy.run_module("vibey.cli.claudeloop.app", run_name="__main__")
+        runpy.run_module("vibey.cli.claudeloop.controllers.app", run_name="__main__")
     assert exc_info.value.code == 0

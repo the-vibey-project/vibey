@@ -6,10 +6,13 @@ from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
 
-from vibey.application.engine.dto import ProjectRecord
-from vibey.domain.engine.ledger import EventKind, LedgerEvent, Provenance, digest_event
-from vibey.domain.engine.phase import Phase
-from vibey.tui.engine.dashboard import build_replay_states, format_event_row
+from vibey.application.engine.contracts.project_record import ProjectRecord
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.ledger_event import LedgerEvent
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.services.ledger import Ledger
+from vibey.tui.engine.controllers.dashboard import Dashboard
 
 
 def _event(
@@ -29,7 +32,7 @@ def _event(
         provenance=Provenance.TRUSTED,
         produced_at=datetime(2026, 9, 24, 12, seq, tzinfo=UTC),
         payload=payload,
-        digest=digest_event(payload),
+        digest=Ledger.digest_event(payload),
     )
 
 
@@ -54,9 +57,9 @@ def test_a_cap_change_is_in_the_tail_and_moves_no_decision() -> None:
         project_id,
     )
 
-    states = build_replay_states(project, [declined, change])
+    states = Dashboard.build_replay_states(project, [declined, change])
 
-    assert "BudgetCapChanged" in format_event_row(change)
+    assert "BudgetCapChanged" in Dashboard.format_event_row(change)
     assert states[-1].deployment_decision == states[-2].deployment_decision == "DECLINED"
     assert states[-1].visual_decision is None
     assert states[-1].ledger_tail[-1] is change

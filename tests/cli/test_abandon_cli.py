@@ -19,19 +19,26 @@ import pytest
 from typer.testing import CliRunner
 
 from tests.db_roles import TestDatabaseRoles
-from vibey.application.engine.dto import AbandonmentReport, EnqueueRequest, HumanGateRequest
-from vibey.application.engine.interfaces import ProjectAbandonmentInterface
-from vibey.bootstrap.engine.bootstrap import AppResources, build_app, migrations_dir
-from vibey.cli.engine.abandon import ABANDON, ABANDON_PRESENTER
-from vibey.cli.engine.interfaces.abandon_interface import (
-    AbandonCommandInterface,
+from vibey.application.engine.contracts.abandonment_report import AbandonmentReport
+from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
+from vibey.application.engine.contracts.human_gate_request import HumanGateRequest
+from vibey.application.engine.services.interfaces.project_abandonment_interface import (
+    ProjectAbandonmentInterface,
+)
+from vibey.bootstrap.engine.models.app_resources import AppResources
+from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
+from vibey.cli.engine.controllers.main import Main
+from vibey.cli.engine.services.abandon import Abandon
+from vibey.cli.engine.services.interfaces.abandon_command_interface import AbandonCommandInterface
+from vibey.cli.engine.services.interfaces.abandon_presenter_interface import (
     AbandonPresenterInterface,
 )
-from vibey.cli.engine.main import app
-from vibey.domain.engine.ledger import EventKind
-from vibey.domain.engine.phase import Phase
-from vibey.infrastructure.engine.db.project_abandonment_store import PostgresProjectAbandonmentStore
-from vibey.infrastructure.engine.queue_priority_grant import ProcessCaller
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.phase import Phase
+from vibey.infrastructure.engine.repositories.postgres_project_abandonment_store import (
+    PostgresProjectAbandonmentStore,
+)
+from vibey.infrastructure.engine.services.process_caller import ProcessCaller
 
 pytestmark = pytest.mark.integration
 # CI's GITHUB_ACTIONS makes typer embed ANSI codes; plain substring checks need them off.
@@ -70,20 +77,20 @@ def _an_empty_schema_the_application_role_runs_on(monkeypatch: pytest.MonkeyPatc
             await conn.close()
         # Dropping `public` dropped the application role's grants with it: put the
         # schema back as `vibey migrate` leaves it before the role touches it.
-        await ROLES.restore(_owner(), migrations_dir())
+        await ROLES.restore(_owner(), BootstrapSupport.migrations_dir())
 
     asyncio.run(fresh())
     monkeypatch.setenv("VIBEY_PG_URL", ROLES.app_dsn(_owner()))
 
 
 def _run(*args: str) -> tuple[int, str]:
-    result = runner.invoke(app, ["abandon", *args])
+    result = runner.invoke(Main.app, ["abandon", *args])
     return result.exit_code, result.output
 
 
 async def _create(repo: Path, phase: Phase) -> tuple[UUID, UUID, UUID]:
     """A project in `phase` with one ready job and one gate on a parked job."""
-    async with build_app() as resources:
+    async with BootstrapSupport.build_app() as resources:
         project = await resources.projects.create("greeter", repo, max_cycles=3, config={})
         pid = project.project_id
         ready, parked = [
@@ -104,7 +111,7 @@ async def _create(repo: Path, phase: Phase) -> tuple[UUID, UUID, UUID]:
         await conn.execute("UPDATE job SET state = 'awaiting_human' WHERE id = $1", parked.id)
     finally:
         await conn.close()
-    async with build_app() as resources:
+    async with BootstrapSupport.build_app() as resources:
         gate = await resources.gates.raise_gate(
             pid, parked.id, HumanGateRequest(kind="defect", prompt="requeue or abandon?")
         )
@@ -119,7 +126,7 @@ def _project(tmp_path: Path, phase: Phase = Phase.BUILD) -> tuple[UUID, UUID, UU
 
 async def _state(pid: UUID) -> tuple[str, list[str], list[EventKind]]:
     """The project's phase, its jobs' states and its ledger's kinds."""
-    async with build_app() as resources:
+    async with BootstrapSupport.build_app() as resources:
         project = await resources.projects.get(pid)
         assert project is not None
         depth = await resources.jobs.queue_depth(pid)
@@ -132,13 +139,13 @@ async def _state(pid: UUID) -> tuple[str, list[str], list[EventKind]]:
 
 
 def test_the_shared_instances_satisfy_their_interfaces() -> None:
-    assert isinstance(ABANDON, AbandonCommandInterface)
-    assert isinstance(ABANDON_PRESENTER, AbandonPresenterInterface)
+    assert isinstance(Abandon.abandon_instance(), AbandonCommandInterface)
+    assert isinstance(Abandon.abandon_presenter(), AbandonPresenterInterface)
 
 
 def test_app_resources_offer_no_way_to_abandon_a_project_but_the_service() -> None:
     async def inspect() -> None:
-        async with build_app() as resources:
+        async with BootstrapSupport.build_app() as resources:
             assert isinstance(resources.project_abandonment, ProjectAbandonmentInterface)
             for field in dataclasses.fields(AppResources):
                 # The store's protocol shares the service's method names, so the concrete
@@ -150,7 +157,7 @@ def test_app_resources_offer_no_way_to_abandon_a_project_but_the_service() -> No
 
 
 def test_abandon_is_a_top_level_command_that_needs_a_project_and_a_reason() -> None:
-    top = runner.invoke(app, ["--help"])
+    top = runner.invoke(Main.app, ["--help"])
     assert "abandon" in top.output
     code, out = _run(str(uuid4()))
     assert code == 2 and "--reason" in out
@@ -312,7 +319,7 @@ def test_a_done_project_is_refused_with_exit_3_and_left_as_it_is(tmp_path: Path)
     before = asyncio.run(_state(pid))
 
     for extra in ((), ("--dry-run",)):
-        result = runner.invoke(app, ["abandon", str(pid), "--reason", "no", *extra])
+        result = runner.invoke(Main.app, ["abandon", str(pid), "--reason", "no", *extra])
         assert result.exit_code == 3
         assert "Error: the project is done" in result.output
 
@@ -323,7 +330,7 @@ def test_a_done_project_is_refused_with_exit_3_and_left_as_it_is(tmp_path: Path)
 
 
 def _new(repo: Path) -> tuple[int, str]:
-    result = runner.invoke(app, ["new", "greeter", "--repo", str(repo)])
+    result = runner.invoke(Main.app, ["new", "greeter", "--repo", str(repo)])
     return result.exit_code, result.output
 
 
@@ -357,7 +364,7 @@ def test_new_in_a_live_projects_checkout_is_refused_naming_it(tmp_path: Path) ->
     assert code == 0, out
     holder = UUID(out.splitlines()[0].removeprefix("project "))
 
-    result = runner.invoke(app, ["new", "second", "--repo", str(repo)])
+    result = runner.invoke(Main.app, ["new", "second", "--repo", str(repo)])
 
     assert result.exit_code == 3
     assert (
@@ -369,7 +376,7 @@ def test_new_in_a_live_projects_checkout_is_refused_naming_it(tmp_path: Path) ->
     assert "UniqueViolationError" not in result.output
 
     async def count() -> int:
-        async with build_app() as resources:
+        async with BootstrapSupport.build_app() as resources:
             return len(await resources.projects.list_all())
 
     assert asyncio.run(count()) == 1
@@ -382,11 +389,11 @@ def test_one_job_and_no_gates_read_in_the_singular_and_as_none(tmp_path: Path) -
     pid, ready, _ = _project(tmp_path)
 
     async def one_job_report() -> AbandonmentReport:
-        async with build_app() as resources:
+        async with BootstrapSupport.build_app() as resources:
             report = await resources.project_abandonment.preview(pid, reason="why")
         return dataclasses.replace(report, jobs=report.jobs[:1], gates=())
 
-    lines = ABANDON_PRESENTER.report(asyncio.run(one_job_report()), dry_run=False)
+    lines = Abandon.abandon_presenter().report(asyncio.run(one_job_report()), dry_run=False)
 
     assert "  cancelled 1 job:" in lines
     assert lines[-1] == "  withdrew 0 gates"

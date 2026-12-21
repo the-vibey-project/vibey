@@ -2,30 +2,22 @@
 from dataclasses import replace
 from datetime import UTC, datetime
 
-from vibey.application.engine.design import DesignEvent
-from vibey.application.engine.design_spec import (
-    build_design_evidence,
-    count_open_blocking_questions,
-    render_design_artifacts,
-)
-from vibey.domain.engine.ledger import EventKind, Provenance
-from vibey.domain.engine.phase import (
-    ALLOWED,
-    Denied,
-    Phase,
-    PhaseState,
-    TransitionRequest,
-    evaluate_transition,
-)
-from vibey.domain.engine.research_gap import ResearchGap
-from vibey.domain.engine.review import UserVerdict
-from vibey.domain.engine.spec import (
-    AcceptanceCriterion,
-    Constraint,
-    ConstraintKind,
-    DesignSpec,
-    NonFunctionalRequirement,
-)
+from vibey.application.engine.models.design_event import DesignEvent
+from vibey.application.engine.services.design_spec_support import DesignSpecSupport
+from vibey.domain.engine.contracts.transition_request import TransitionRequest
+from vibey.domain.engine.models.acceptance_criterion import AcceptanceCriterion
+from vibey.domain.engine.models.constraint import Constraint
+from vibey.domain.engine.models.constraint_kind import ConstraintKind
+from vibey.domain.engine.models.denied import Denied
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.non_functional_requirement import NonFunctionalRequirement
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.phase_state import PhaseState
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.models.user_verdict import UserVerdict
+from vibey.domain.engine.services.design_spec import DesignSpec
+from vibey.domain.engine.services.phase_support import PhaseSupport
+from vibey.domain.engine.services.research_gap import ResearchGap
 
 
 def buildable_spec() -> DesignSpec:
@@ -58,7 +50,7 @@ def buildable_spec() -> DesignSpec:
 
 
 def test_buildable_spec_renders_all_required_context_artifacts() -> None:
-    artifacts = render_design_artifacts(
+    artifacts = DesignSpecSupport.render_design_artifacts(
         buildable_spec(), decisions=("Use Postgres",), assumptions=("Local only",)
     )
     assert set(artifacts) == {
@@ -75,7 +67,7 @@ def test_buildable_spec_renders_all_required_context_artifacts() -> None:
 
 
 def test_a_spec_with_no_gaps_says_nothing_about_research() -> None:
-    artifacts = render_design_artifacts(buildable_spec())
+    artifacts = DesignSpecSupport.render_design_artifacts(buildable_spec())
     assert "Research not performed" not in artifacts["spec.md"]
     assert artifacts["spec.md"].endswith(
         "## Walking skeleton\n\nOne scripted interview produces all three artifacts\n"
@@ -88,7 +80,7 @@ def test_the_spec_states_plainly_each_topic_that_was_not_researched() -> None:
         ResearchGap("prior-art", "a local model has no web access."),
         ResearchGap("libraries", "VIBEY_EVIDENCE_DIR is unset."),
     )
-    artifacts = render_design_artifacts(
+    artifacts = DesignSpecSupport.render_design_artifacts(
         replace(buildable_spec(), research_gaps=gaps), assumptions=("Local only",)
     )
     spec_md = artifacts["spec.md"]
@@ -112,7 +104,7 @@ def test_the_spec_states_plainly_each_topic_that_was_not_researched() -> None:
 def test_renderer_rejects_an_unbuildable_spec() -> None:
     invalid = DesignSpec("", (), (), (), (), "")
     try:
-        render_design_artifacts(invalid)
+        DesignSpecSupport.render_design_artifacts(invalid)
     except ValueError as exc:
         assert "acceptance criterion" in str(exc)
     else:
@@ -121,18 +113,26 @@ def test_renderer_rejects_an_unbuildable_spec() -> None:
 
 def test_real_design_evidence_drives_the_domain_guard() -> None:
     state = PhaseState(Phase.DESIGN, 1, 10, datetime.now(UTC))
-    accepted = build_design_evidence(buildable_spec(), open_blocking_questions=0, accepted=True)
+    accepted = DesignSpecSupport.build_design_evidence(
+        buildable_spec(), open_blocking_questions=0, accepted=True
+    )
     request = TransitionRequest(Phase.BUILD, "accepted", accepted)
-    assert evaluate_transition(state, request) == ALLOWED
+    assert PhaseSupport.evaluate_transition(state, request) == PhaseSupport.ALLOWED
 
-    blocked = build_design_evidence(buildable_spec(), open_blocking_questions=1, accepted=True)
-    outcome = evaluate_transition(state, TransitionRequest(Phase.BUILD, "accepted", blocked))
+    blocked = DesignSpecSupport.build_design_evidence(
+        buildable_spec(), open_blocking_questions=1, accepted=True
+    )
+    outcome = PhaseSupport.evaluate_transition(
+        state, TransitionRequest(Phase.BUILD, "accepted", blocked)
+    )
     assert isinstance(outcome, Denied)
     assert "blocking question" in outcome.violations[0]
 
 
 def test_unaccepted_design_evidence_has_no_user_verdict() -> None:
-    evidence = build_design_evidence(buildable_spec(), open_blocking_questions=0, accepted=False)
+    evidence = DesignSpecSupport.build_design_evidence(
+        buildable_spec(), open_blocking_questions=0, accepted=False
+    )
     assert evidence.user_verdict is None
     assert UserVerdict.ACCEPT is not evidence.user_verdict
 
@@ -153,4 +153,4 @@ def test_only_unanswered_blocking_questions_are_counted() -> None:
             EventKind.ANSWER_GIVEN, Provenance.TRUSTED, now, {"item_id": "q1", "answer": "yes"}
         ),
     )
-    assert count_open_blocking_questions(events) == 1
+    assert DesignSpecSupport.count_open_blocking_questions(events) == 1

@@ -10,13 +10,16 @@ would have caught it, and it talks to the network on purpose.
 from __future__ import annotations
 
 import json
+import urllib
 import urllib.error
 from pathlib import Path
 
 import pytest
 
-from vibey.infrastructure.gh import yank
-from vibey.infrastructure.gh.config import GhConfig, YankConfig, load_config
+from vibey.infrastructure.gh.models.gh_config import GhConfig
+from vibey.infrastructure.gh.models.yank_config import YankConfig
+from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
+from vibey.infrastructure.gh.services.superseded_report import SupersededReport
 
 
 def _cfg(**kw) -> GhConfig:
@@ -29,34 +32,34 @@ def test_it_is_off_on_both_indexes_by_default():
     assert default.testpypi is False
 
 
-@pytest.mark.parametrize("index", [yank.PYPI, yank.TESTPYPI])
+@pytest.mark.parametrize("index", [SupersededReport.PYPI, SupersededReport.TESTPYPI])
 def test_disabled_reports_nothing(index):
-    report = yank.report_superseded(_cfg(), index, "pkg", "1.2.0")
+    report = SupersededReport.report_superseded(_cfg(), index, "pkg", "1.2.0")
     assert report.superseded == ()
     assert report.skipped == ("disabled",)
 
 
 def test_the_version_just_published_is_never_listed():
     """It must never appear in a list of things to yank, however ordering behaves."""
-    assert "1.2.0" not in yank.supersede(["1.0.0", "1.1.0", "1.2.0"], "1.2.0", keep=0)
+    assert "1.2.0" not in SupersededReport.supersede(["1.0.0", "1.1.0", "1.2.0"], "1.2.0", keep=0)
 
 
 def test_keep_preserves_a_rollback_target():
     versions = ["1.0.0", "1.1.0", "1.2.0", "1.3.0"]
-    assert yank.supersede(versions, "1.3.0", keep=0) == ["1.2.0", "1.1.0", "1.0.0"]
-    assert yank.supersede(versions, "1.3.0", keep=1) == ["1.1.0", "1.0.0"]
-    assert yank.supersede(versions, "1.3.0", keep=99) == []
+    assert SupersededReport.supersede(versions, "1.3.0", keep=0) == ["1.2.0", "1.1.0", "1.0.0"]
+    assert SupersededReport.supersede(versions, "1.3.0", keep=1) == ["1.1.0", "1.0.0"]
+    assert SupersededReport.supersede(versions, "1.3.0", keep=99) == []
 
 
 def test_newer_releases_are_never_listed():
     """A version above the published one is not superseded by it."""
-    assert yank.supersede(["1.0.0", "2.0.0", "3.0.0"], "2.0.0", keep=0) == ["1.0.0"]
+    assert SupersededReport.supersede(["1.0.0", "2.0.0", "3.0.0"], "2.0.0", keep=0) == ["1.0.0"]
 
 
 def test_a_dev_build_is_superseded_by_its_own_release():
-    assert yank.order("1.2.0.dev5") < yank.order("1.2.0")
+    assert SupersededReport.order("1.2.0.dev5") < SupersededReport.order("1.2.0")
     versions = ["1.2.0.dev4", "1.2.0.dev5", "1.2.0"]
-    assert yank.supersede(versions, "1.2.0", keep=0) == ["1.2.0.dev5", "1.2.0.dev4"]
+    assert SupersededReport.supersede(versions, "1.2.0", keep=0) == ["1.2.0.dev5", "1.2.0.dev4"]
 
 
 @pytest.mark.parametrize(
@@ -76,12 +79,12 @@ def test_a_dev_build_is_superseded_by_its_own_release():
 def test_an_unparseable_version_is_left_out(version):
     """Half a PEP 440 parser mis-orders these silently, which here means naming a good
     release in a list of things to yank."""
-    assert yank.order(version) is None
-    assert yank.supersede([version], "9.9.9", keep=0) == []
+    assert SupersededReport.order(version) is None
+    assert SupersededReport.supersede([version], "9.9.9", keep=0) == []
 
 
 def test_an_unparseable_current_version_reports_nothing():
-    assert yank.supersede(["1.0.0", "2.0.0"], "not-a-version", keep=0) == []
+    assert SupersededReport.supersede(["1.0.0", "2.0.0"], "not-a-version", keep=0) == []
 
 
 def _index(monkeypatch, payload: dict) -> None:
@@ -98,7 +101,7 @@ def _index(monkeypatch, payload: dict) -> None:
         def __exit__(self, *_: object) -> None:
             return None
 
-    monkeypatch.setattr(yank.urllib.request, "urlopen", lambda *a, **k: _Response())
+    monkeypatch.setattr(urllib.request, "urlopen", lambda *a, **k: _Response())
 
 
 def test_releases_already_fully_yanked_are_not_listed_again(monkeypatch):
@@ -113,15 +116,18 @@ def test_releases_already_fully_yanked_are_not_listed_again(monkeypatch):
             }
         },
     )
-    assert sorted(yank.released_versions(yank.PYPI, "pkg")) == ["1.1.0", "1.2.0"]
+    assert sorted(SupersededReport.released_versions(SupersededReport.PYPI, "pkg")) == [
+        "1.1.0",
+        "1.2.0",
+    ]
 
 
 def test_an_unknown_project_has_no_releases(monkeypatch):
     def raise404(*a, **k):
         raise urllib.error.HTTPError("u", 404, "Not Found", {}, None)  # type: ignore[arg-type]
 
-    monkeypatch.setattr(yank.urllib.request, "urlopen", raise404)
-    assert yank.released_versions(yank.PYPI, "nope") == []
+    monkeypatch.setattr(urllib.request, "urlopen", raise404)
+    assert SupersededReport.released_versions(SupersededReport.PYPI, "nope") == []
 
 
 def test_a_non_404_index_error_is_not_swallowed(monkeypatch):
@@ -131,24 +137,28 @@ def test_a_non_404_index_error_is_not_swallowed(monkeypatch):
     def raise500(*a, **k):
         raise urllib.error.HTTPError("u", 500, "Server Error", {}, None)  # type: ignore[arg-type]
 
-    monkeypatch.setattr(yank.urllib.request, "urlopen", raise500)
+    monkeypatch.setattr(urllib.request, "urlopen", raise500)
     with pytest.raises(urllib.error.HTTPError):
-        yank.released_versions(yank.PYPI, "pkg")
+        SupersededReport.released_versions(SupersededReport.PYPI, "pkg")
 
 
 def test_an_unreachable_index_never_fails_the_release(monkeypatch):
     def boom(*a, **k):
         raise urllib.error.URLError("down")
 
-    monkeypatch.setattr(yank.urllib.request, "urlopen", boom)
-    report = yank.report_superseded(_cfg(pypi=True), yank.PYPI, "pkg", "1.2.0")
+    monkeypatch.setattr(urllib.request, "urlopen", boom)
+    report = SupersededReport.report_superseded(
+        _cfg(pypi=True), SupersededReport.PYPI, "pkg", "1.2.0"
+    )
     assert not report.ok
     assert report.superseded == ()
 
 
 def test_nothing_superseded_is_reported_as_such(monkeypatch):
     _index(monkeypatch, {"releases": {"1.2.0": [{"yanked": False}]}})
-    report = yank.report_superseded(_cfg(pypi=True), yank.PYPI, "pkg", "1.2.0")
+    report = SupersededReport.report_superseded(
+        _cfg(pypi=True), SupersededReport.PYPI, "pkg", "1.2.0"
+    )
     assert report.skipped == ("nothing superseded",)
 
 
@@ -164,7 +174,9 @@ def test_the_report_names_where_a_human_can_act_on_it(monkeypatch):
             }
         },
     )
-    report = yank.report_superseded(_cfg(pypi=True), yank.PYPI, "pkg", "1.2.0")
+    report = SupersededReport.report_superseded(
+        _cfg(pypi=True), SupersededReport.PYPI, "pkg", "1.2.0"
+    )
     assert report.superseded == ("1.1.0", "1.0.0")
     assert report.manage_url == "https://pypi.org/manage/project/pkg/releases/"
 
@@ -175,16 +187,16 @@ def test_keep_must_not_be_negative():
 
 
 def test_the_cli_prints_the_list_and_never_fails_the_release(monkeypatch, capsys):
-    from vibey.cli.gh import cli
+    from vibey.cli.gh.services.cli import Cli
 
     monkeypatch.setattr(
-        yank,
+        SupersededReport,
         "report_superseded",
-        lambda *a, **k: yank.SupersededReport(
+        lambda *a, **k: SupersededReport(
             "pypi", superseded=("1.0.0",), problems=("boom",), manage_url="https://example/manage"
         ),
     )
-    code = cli.main(
+    code = Cli.main(
         ["report-superseded", "--index", "pypi", "--project", "p", "--version", "1.1.0"]
     )
     out = capsys.readouterr()
@@ -195,15 +207,15 @@ def test_the_cli_prints_the_list_and_never_fails_the_release(monkeypatch, capsys
 
 
 def test_the_cli_reports_a_skip(monkeypatch, capsys):
-    from vibey.cli.gh import cli
+    from vibey.cli.gh.services.cli import Cli
 
     monkeypatch.setattr(
-        yank,
+        SupersededReport,
         "report_superseded",
-        lambda *a, **k: yank.SupersededReport("pypi", skipped=("disabled",)),
+        lambda *a, **k: SupersededReport("pypi", skipped=("disabled",)),
     )
     assert (
-        cli.main(["report-superseded", "--index", "pypi", "--project", "p", "--version", "1.1.0"])
+        Cli.main(["report-superseded", "--index", "pypi", "--project", "p", "--version", "1.1.0"])
         == 0
     )
     assert "disabled" in capsys.readouterr().out
@@ -265,9 +277,9 @@ def test_governance_paths_match_the_founding_documents_by_default():
         "docs/bill-of-rights.md",
         "docs/sd-01-counterparties-trust-verification.md",
     ):
-        assert yank.governance_changed(patterns, [path]), path
-    assert not yank.governance_changed(patterns, ["docs/architecture.md", "README.md"])
-    assert not yank.governance_changed(patterns, [])
+        assert SupersededReport.governance_changed(patterns, [path]), path
+    assert not SupersededReport.governance_changed(patterns, ["docs/architecture.md", "README.md"])
+    assert not SupersededReport.governance_changed(patterns, [])
 
 
 def test_a_ratified_governance_change_supersedes_everything(monkeypatch):
@@ -289,8 +301,8 @@ def test_a_ratified_governance_change_supersedes_everything(monkeypatch):
         },
     )
     cfg = _cfg(pypi=False, testpypi=False, keep=2)
-    report = yank.report_superseded(
-        cfg, yank.PYPI, "pkg", "1.3.0", changed_files=["docs/constitution.md"]
+    report = SupersededReport.report_superseded(
+        cfg, SupersededReport.PYPI, "pkg", "1.3.0", changed_files=["docs/constitution.md"]
     )
     assert report.governance is True
     assert report.superseded == ("1.2.0", "1.1.0", "1.0.0")
@@ -299,8 +311,8 @@ def test_a_ratified_governance_change_supersedes_everything(monkeypatch):
 def test_an_ordinary_release_never_claims_governance(monkeypatch):
     _index(monkeypatch, {"releases": {"1.0.0": [{}], "1.1.0": [{}]}})
     cfg = _cfg(pypi=True, keep=0)
-    report = yank.report_superseded(
-        cfg, yank.PYPI, "pkg", "1.1.0", changed_files=["vibey_gh/cli.py", "README.md"]
+    report = SupersededReport.report_superseded(
+        cfg, SupersededReport.PYPI, "pkg", "1.1.0", changed_files=["vibey_gh/cli.py", "README.md"]
     )
     assert report.governance is False
     assert report.superseded == ("1.0.0",)
@@ -310,7 +322,9 @@ def test_governance_paths_load_from_toml(tmp_path):
     (tmp_path / ".vibey-gh.toml").write_text(
         '[yank]\ngovernance_paths = ["LAW.md"]\n', encoding="utf-8"
     )
-    cfg = load_config(tmp_path)
+    cfg = InfrastructureGhConfig.load_config(tmp_path)
     assert cfg.yank.governance_paths == ("LAW.md",)
-    assert yank.governance_changed(cfg.yank.governance_paths, ["LAW.md"])
-    assert not yank.governance_changed(cfg.yank.governance_paths, ["docs/constitution.md"])
+    assert SupersededReport.governance_changed(cfg.yank.governance_paths, ["LAW.md"])
+    assert not SupersededReport.governance_changed(
+        cfg.yank.governance_paths, ["docs/constitution.md"]
+    )

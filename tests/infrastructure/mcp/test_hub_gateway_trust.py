@@ -13,13 +13,14 @@ import httpx
 import pytest
 
 from tests.fakes.hub_lock import HubLockHolder
-from vibey.domain.engine.config import ConfigError
-from vibey.domain.engine.host_tools import HubCall
-from vibey.domain.engine.hub_scope import HubScope
-from vibey.infrastructure.engine.hub.local_token import LocalTokenStore, ServingRecord
-from vibey.infrastructure.engine.hub.settings import HUB_SETTINGS
-from vibey.infrastructure.engine.mcp import hub_gateway as hub_gateway_module
-from vibey.infrastructure.engine.mcp.hub_gateway import HubGateway, HubGatewayError
+from vibey.domain.engine.models.config_error import ConfigError
+from vibey.domain.engine.models.hub_call import HubCall
+from vibey.domain.engine.models.hub_scope import HubScope
+from vibey.infrastructure.engine.controllers.settings_support import SettingsSupport
+from vibey.infrastructure.engine.models.hub_gateway_error import HubGatewayError
+from vibey.infrastructure.engine.models.serving_record import ServingRecord
+from vibey.infrastructure.engine.repositories.local_token_store import LocalTokenStore
+from vibey.infrastructure.engine.services.hub_gateway import HubGateway
 
 CALL = HubCall(tool="vibey_projects", method="GET", route="/api/v1/projects")
 
@@ -123,10 +124,12 @@ def test_a_folder_whose_hub_cannot_be_read_is_refused_not_ignored(tmp_path: Path
 
 def test_the_persons_own_file_opened_as_the_folder_is_read_once(tmp_path: Path) -> None:
     mine, _ = _person(tmp_path, "agent_scopes = ['view']\n")
-    assert HUB_SETTINGS.load_trusted(mine, mine).agent_scopes == frozenset({HubScope.VIEW})
-    assert HUB_SETTINGS.load_trusted(mine, tmp_path / "absent.toml").agent_scopes == frozenset(
+    assert SettingsSupport.hub_settings().load_trusted(mine, mine).agent_scopes == frozenset(
         {HubScope.VIEW}
     )
+    assert SettingsSupport.hub_settings().load_trusted(
+        mine, tmp_path / "absent.toml"
+    ).agent_scopes == frozenset({HubScope.VIEW})
 
 
 def test_load_trusted_refuses_a_malformed_folder(tmp_path: Path) -> None:
@@ -134,7 +137,7 @@ def test_load_trusted_refuses_a_malformed_folder(tmp_path: Path) -> None:
     project = tmp_path / "bad.toml"
     project.write_text("hub = 3\n")
     with pytest.raises(ConfigError, match="must be a table"):
-        HUB_SETTINGS.load_trusted(mine, project)
+        SettingsSupport.hub_settings().load_trusted(mine, project)
 
 
 def test_the_scopes_are_read_again_when_the_folder_changes(tmp_path: Path) -> None:
@@ -152,14 +155,14 @@ def test_by_default_hub_is_the_persons_and_a_started_hub_runs_in_their_folder(
     mine = tmp_path / "mine" / "vibey.toml"
     mine.parent.mkdir()
     mine.write_text(f"[hub]\nstate_dir = '{tmp_path / 'state'}'\n")
-    monkeypatch.setattr(hub_gateway_module, "personal_config", lambda: mine)
+    monkeypatch.setattr(HubGateway, "personal_config", lambda: mine)
     started: list[Path | None] = []
 
     def starter(cwd: Path | None = None) -> bool:
         started.append(cwd)
         return False
 
-    monkeypatch.setattr(hub_gateway_module, "_default_starter", starter)
+    monkeypatch.setattr(HubGateway, "_default_starter", starter)
     gateway = HubGateway(project_config=lambda: tmp_path / "absent.toml")
     with pytest.raises(HubGatewayError, match="no hub is running"):
         gateway.call(CALL)

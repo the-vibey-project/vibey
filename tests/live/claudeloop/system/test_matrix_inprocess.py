@@ -19,24 +19,19 @@ from tests.application.claudeloop.fakes import (
     window_exhausted_signals,
 )
 from tests.live.claudeloop.system.conftest import SystemHarness, build_system_harness
-from vibey.bootstrap.claudeloop.bootstrap_ops import unwind_savepoint
-from vibey.domain.claudeloop.budget import Budget
-from vibey.domain.claudeloop.classify import TurnSignals
-from vibey.domain.claudeloop.completion import StructuredVerdict
-from vibey.domain.claudeloop.control import (
-    PromptDeferredCommand,
-    PromptNowCommand,
-    ResourceMutateCommand,
-    SetPermissionModeCommand,
-    StopCommand,
-)
-from vibey.domain.claudeloop.waiting import WaitPolicyConfig
-from vibey.infrastructure.claudeloop.agent.options import (
-    DEFAULT_MAX_BUFFER_SIZE,
-    build_turn_options,
-)
-from vibey.infrastructure.claudeloop.lock import FileSessionLock
-from vibey.infrastructure.claudeloop.redact import REDACTED_VALUE
+from vibey.bootstrap.claudeloop.services.bootstrap_ops import BootstrapOps
+from vibey.domain.claudeloop.models.budget import Budget
+from vibey.domain.claudeloop.models.prompt_deferred_command import PromptDeferredCommand
+from vibey.domain.claudeloop.models.prompt_now_command import PromptNowCommand
+from vibey.domain.claudeloop.models.resource_mutate_command import ResourceMutateCommand
+from vibey.domain.claudeloop.models.set_permission_mode_command import SetPermissionModeCommand
+from vibey.domain.claudeloop.models.stop_command import StopCommand
+from vibey.domain.claudeloop.models.structured_verdict import StructuredVerdict
+from vibey.domain.claudeloop.models.wait_policy_config import WaitPolicyConfig
+from vibey.domain.claudeloop.services.turn_signals import TurnSignals
+from vibey.infrastructure.claudeloop.services.file_session_lock import FileSessionLock
+from vibey.infrastructure.claudeloop.services.options import Options
+from vibey.infrastructure.claudeloop.services.redact import Redact
 
 pytestmark = pytest.mark.system
 
@@ -203,7 +198,7 @@ async def test_unwind_refused_while_active(git_sandbox: Path) -> None:
     )
     assert point is not None
     with pytest.raises(RuntimeError, match="still active"):
-        unwind_savepoint(git_sandbox, "1", backup=True, run_id=h.run_id)
+        BootstrapOps.unwind_savepoint(git_sandbox, "1", backup=True, run_id=h.run_id)
 
 
 @pytest.mark.asyncio
@@ -221,7 +216,7 @@ async def test_unwind_after_finish_with_backup(git_sandbox: Path) -> None:
     assert result.success is True
     (git_sandbox / "a.txt").write_text("two\n", encoding="utf-8")
     h.runner._save_points.create(run_id=h.run_id, label="extra", message="extra")  # noqa: SLF001
-    out = unwind_savepoint(git_sandbox, "1", backup=True, run_id=h.run_id)
+    out = BootstrapOps.unwind_savepoint(git_sandbox, "1", backup=True, run_id=h.run_id)
     assert out["to_n"] == 1
     assert out["backup_ref"]
 
@@ -355,7 +350,7 @@ async def test_events_redact_secrets(git_sandbox: Path) -> None:
     await h.runner.run(initial_prompt="start", continue_prompt="continue")
     events = h.run_dir.events_path.read_text(encoding="utf-8")
     assert "sk-ant-abcdefghijklmnopqrstuvwxyz012345" not in events
-    assert REDACTED_VALUE in events
+    assert Redact.REDACTED_VALUE in events
 
 
 @pytest.mark.asyncio
@@ -369,9 +364,9 @@ async def test_session_lock_contention(git_sandbox: Path) -> None:
 
 
 def test_max_buffer_size_default_and_override() -> None:
-    opts = build_turn_options(cwd="/tmp")
-    assert opts.max_buffer_size == DEFAULT_MAX_BUFFER_SIZE
-    opts2 = build_turn_options(cwd="/tmp", max_buffer_size=2_000_000)
+    opts = Options.build_turn_options(cwd="/tmp")
+    assert opts.max_buffer_size == Options.DEFAULT_MAX_BUFFER_SIZE
+    opts2 = Options.build_turn_options(cwd="/tmp", max_buffer_size=2_000_000)
     assert opts2.max_buffer_size == 2_000_000
 
 

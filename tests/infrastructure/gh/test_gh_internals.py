@@ -16,9 +16,16 @@ from pathlib import Path
 
 import pytest
 
-import vibey.infrastructure.gh.pr_automation as pa
-from vibey.infrastructure.gh import fingerprints, install, merge_train, realign, versioning
-from vibey.infrastructure.gh.config import GhConfig, PrAutomationConfig, RealignConfig, load_config
+from vibey.infrastructure.gh.models.gh_config import GhConfig
+from vibey.infrastructure.gh.models.pr_automation_config import PrAutomationConfig
+from vibey.infrastructure.gh.models.realign_config import RealignConfig
+from vibey.infrastructure.gh.services.action import Action
+from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
+from vibey.infrastructure.gh.services.pr_automation import PrAutomation
+from vibey.infrastructure.gh.services.realign import Realign
+from vibey.infrastructure.gh.services.report import Report
+from vibey.infrastructure.gh.services.verdict import Verdict
+from vibey.infrastructure.gh.services.versioning import Versioning
 
 
 def git(cwd: Path, *a: str) -> str:
@@ -56,35 +63,35 @@ def test_install_self_source_refuses_anything_that_escapes_the_repository(value,
     Rejected rather than normalised: "probably fine after cleanup" is not a standard a
     path with those consequences gets held to.
     """
-    from vibey.infrastructure.gh.config import load_config
+    from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 
     (tmp_path / ".vibey-gh.toml").write_text(f'[install]\nself_source = "{value}"\n')
     with pytest.raises(ValueError, match="self_source"):
-        load_config(tmp_path)
+        InfrastructureGhConfig.load_config(tmp_path)
 
 
 def test_install_self_source_defaults_to_the_repository_root(tmp_path):
-    from vibey.infrastructure.gh.config import load_config
+    from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 
     (tmp_path / ".vibey-gh.toml").write_text("[install]\n")
-    assert load_config(tmp_path).self_source == "."
+    assert InfrastructureGhConfig.load_config(tmp_path).self_source == "."
 
 
 def test_install_self_source_normalises_a_relative_subtree(tmp_path):
-    from vibey.infrastructure.gh.config import load_config
+    from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 
     (tmp_path / ".vibey-gh.toml").write_text(
         '[install]\nself_source = "src/vibey/infrastructure/gh/"\n'
     )
-    assert load_config(tmp_path).self_source == "src/vibey/infrastructure/gh"
+    assert InfrastructureGhConfig.load_config(tmp_path).self_source == "src/vibey/infrastructure/gh"
 
 
 def test_install_self_source_rejects_a_non_string(tmp_path):
-    from vibey.infrastructure.gh.config import load_config
+    from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 
     (tmp_path / ".vibey-gh.toml").write_text("[install]\nself_source = 3\n")
     with pytest.raises(ValueError, match="self_source"):
-        load_config(tmp_path)
+        InfrastructureGhConfig.load_config(tmp_path)
 
 
 def test_a_project_inside_a_repository_loads_its_own_configuration(tmp_path):
@@ -96,7 +103,7 @@ def test_a_project_inside_a_repository_loads_its_own_configuration(tmp_path):
     wrong tree -- which is how vibey-gh's own documentation-contract test started
     asserting against vibey's configuration.
     """
-    from vibey.infrastructure.gh.config import find_root, load_config
+    from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 
     (tmp_path / ".git").mkdir()
     (tmp_path / ".vibey-gh.toml").write_text('[fingerprint]\nsources = ["outer/*.py"]\n')
@@ -106,88 +113,88 @@ def test_a_project_inside_a_repository_loads_its_own_configuration(tmp_path):
     deep = tenant / "pkg"
     deep.mkdir()
 
-    assert find_root(tenant) == tenant
-    assert find_root(deep) == tenant
-    assert load_config(tenant).sources == ("inner/*.py",)
+    assert InfrastructureGhConfig.find_root(tenant) == tenant
+    assert InfrastructureGhConfig.find_root(deep) == tenant
+    assert InfrastructureGhConfig.load_config(tenant).sources == ("inner/*.py",)
 
     # A directory with no config of its own still resolves to the repository root.
     plain = tmp_path / "src" / "conductor"
     plain.mkdir(parents=True)
-    assert find_root(plain) == tmp_path
-    assert load_config(plain).sources == ("outer/*.py",)
+    assert InfrastructureGhConfig.find_root(plain) == tmp_path
+    assert InfrastructureGhConfig.load_config(plain).sources == ("outer/*.py",)
 
 
 def test_a_repository_with_no_configuration_anywhere_still_resolves_to_git(tmp_path):
-    from vibey.infrastructure.gh.config import find_root
+    from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 
     (tmp_path / ".git").mkdir()
     nested = tmp_path / "a" / "b"
     nested.mkdir(parents=True)
-    assert find_root(nested) == tmp_path
+    assert InfrastructureGhConfig.find_root(nested) == tmp_path
 
 
 def test_find_root_falls_back_to_the_starting_directory(tmp_path):
     """Neither a config nor a .git anywhere above: the caller's directory is the answer."""
-    from vibey.infrastructure.gh.config import find_root
+    from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 
-    assert find_root(tmp_path) == tmp_path.resolve()
+    assert InfrastructureGhConfig.find_root(tmp_path) == tmp_path.resolve()
 
 
 def test_installing_twice_reports_everything_unchanged(repo):
     cfg = GhConfig(root=repo)
-    install.install(cfg)
-    second = outcomes(install.install(cfg))
+    Action.install(cfg)
+    second = outcomes(Action.install(cfg))
     assert set(second.values()) == {"unchanged"}
-    assert install.installed(cfg) == (True, [])
+    assert Action.installed(cfg) == (True, [])
 
 
 def test_an_outdated_vibey_hook_is_replaced_not_chained(repo):
     cfg = GhConfig(root=repo)
-    install.install(cfg)
-    hook = repo / install.HOOKS_DIR / "pre-push"
+    Action.install(cfg)
+    hook = repo / Action.HOOKS_DIR / "pre-push"
     hook.write_text(hook.read_text() + "\n# stale vibey-gh copy\n")
-    (repo / install.WORKFLOWS_DIR / "provenance.yml").write_text("stale\n")
-    release_asset = repo / install.RELEASE_ASSETS_DIR / "vibey.css"
+    (repo / Action.WORKFLOWS_DIR / "provenance.yml").write_text("stale\n")
+    release_asset = repo / Action.RELEASE_ASSETS_DIR / "vibey.css"
     release_asset.write_text("stale\n")
 
-    ok, problems = install.installed(cfg)
+    ok, problems = Action.installed(cfg)
     assert not ok
     assert any("pre-push is out of date" in p for p in problems)
     assert any("provenance.yml is out of date" in p for p in problems)
     assert any("vibey.css is out of date" in p for p in problems)
 
-    assert outcomes(install.install(cfg))["pre-push"] == "updated"
-    assert not (repo / install.HOOKS_DIR / "pre-push.local").exists()
-    assert install.installed(cfg) == (True, [])
+    assert outcomes(Action.install(cfg))["pre-push"] == "updated"
+    assert not (repo / Action.HOOKS_DIR / "pre-push.local").exists()
+    assert Action.installed(cfg) == (True, [])
 
 
 def test_a_foreign_hook_is_preserved_and_chained(repo):
     cfg = GhConfig(root=repo)
-    hooks = repo / install.HOOKS_DIR
+    hooks = repo / Action.HOOKS_DIR
     hooks.mkdir()
     (hooks / "pre-push").write_text("#!/bin/sh\necho someone elses check\n")
 
-    assert outcomes(install.install(cfg))["pre-push"] == "chained"
+    assert outcomes(Action.install(cfg))["pre-push"] == "chained"
     local = hooks / "pre-push.local"
     assert "someone elses check" in local.read_text()
     assert local.stat().st_mode & stat.S_IXUSR
 
 
 def test_a_foreign_hook_with_an_existing_local_chain_is_replaced(repo):
-    hooks = repo / install.HOOKS_DIR
+    hooks = repo / Action.HOOKS_DIR
     hooks.mkdir()
     (hooks / "pre-push").write_text("#!/bin/sh\necho foreign\n")
     local = hooks / "pre-push.local"
     local.write_text("#!/bin/sh\necho preserved\n")
 
-    install.install(GhConfig(root=repo))
+    Action.install(GhConfig(root=repo))
 
     assert "vibey-gh" in (hooks / "pre-push").read_text()
     assert "preserved" in local.read_text()
 
 
 def test_missing_hooks_and_workflows_are_both_reported(repo):
-    ok, problems = install.installed(GhConfig(root=repo), local=True)
+    ok, problems = Action.installed(GhConfig(root=repo), local=True)
     assert not ok
     assert any("commit-msg is missing" in p for p in problems)
     assert any("provenance.yml is missing" in p for p in problems)
@@ -195,7 +202,7 @@ def test_missing_hooks_and_workflows_are_both_reported(repo):
 
 
 def test_install_can_leave_core_hookspath_alone(repo):
-    install.install(GhConfig(root=repo), hooks_path=False)
+    Action.install(GhConfig(root=repo), hooks_path=False)
     got = subprocess.run(
         ["git", "config", "--get", "core.hooksPath"],
         cwd=repo,
@@ -214,9 +221,9 @@ def test_release_assets_are_found_inside_an_installed_wheel(repo, tmp_path, monk
     (packaged / "math.js").write_text("latex")
     (packaged / "analytics.js").write_text("analytics")
     (packaged / "consent.js").write_text("consent")
-    monkeypatch.setattr(install, "PACKAGED_RELEASE_ASSETS", packaged)
+    monkeypatch.setattr(Action, "PACKAGED_RELEASE_ASSETS", packaged)
 
-    assert install._release_assets(GhConfig(root=repo)) == [
+    assert Action._release_assets(GhConfig(root=repo)) == [
         (packaged / "vibey.css", "vibey.css"),
         (packaged / "channel.js", "channel.js"),
         (packaged / "math.js", "math.js"),
@@ -230,7 +237,7 @@ def test_release_assets_are_found_inside_an_installed_wheel(repo, tmp_path, monk
 
 def test_an_unreadable_rev_range_is_an_error_not_a_silent_pass(repo):
     with pytest.raises(RuntimeError, match="cannot read no-such-ref"):
-        fingerprints.commits_missing_trailer("no-such-ref..HEAD", GhConfig(root=repo))
+        Report.commits_missing_trailer("no-such-ref..HEAD", GhConfig(root=repo))
 
 
 # ---------------------------------------------------------------- versioning
@@ -245,29 +252,29 @@ def cfg_with_versions(root: Path, *files: str) -> GhConfig:
 def test_read_version_skips_absent_files_and_reads_json_metadata(tmp_path):
     (tmp_path / "m.json").write_text(json.dumps({"metadata": {"version": "3.4.5"}}))
     cfg = cfg_with_versions(tmp_path, "gone.py", "m.json")
-    assert versioning.read_version(cfg) == "3.4.5"
+    assert Versioning.read_version(cfg) == "3.4.5"
 
 
 def test_read_version_accepts_a_flat_json_version(tmp_path):
     (tmp_path / "m.json").write_text(json.dumps({"version": "9.0.1"}))
-    assert versioning.read_version(cfg_with_versions(tmp_path, "m.json")) == "9.0.1"
+    assert Versioning.read_version(cfg_with_versions(tmp_path, "m.json")) == "9.0.1"
 
 
 def test_json_without_version_falls_through_to_next_file(tmp_path):
     (tmp_path / "empty.json").write_text("{}")
     (tmp_path / "v.py").write_text('__version__ = "4.5.6"\n')
-    assert versioning.read_version(cfg_with_versions(tmp_path, "empty.json", "v.py")) == "4.5.6"
+    assert Versioning.read_version(cfg_with_versions(tmp_path, "empty.json", "v.py")) == "4.5.6"
 
 
 def test_read_version_raises_when_no_file_carries_one(tmp_path):
     (tmp_path / "v.py").write_text("# nothing here\n")
     with pytest.raises(RuntimeError, match="no version found"):
-        versioning.read_version(cfg_with_versions(tmp_path, "v.py", "absent.json"))
+        Versioning.read_version(cfg_with_versions(tmp_path, "v.py", "absent.json"))
 
 
 def test_git_failures_surface_as_runtime_errors(repo):
     with pytest.raises(RuntimeError, match="git diff"):
-        versioning._git(GhConfig(root=repo), "diff", "--name-only", "nope", "HEAD")
+        Versioning._git(GhConfig(root=repo), "diff", "--name-only", "nope", "HEAD")
 
 
 def test_decide_refuses_to_guess_when_the_ref_has_no_version(repo):
@@ -275,7 +282,7 @@ def test_decide_refuses_to_guess_when_the_ref_has_no_version(repo):
     git(repo, "add", "-A")
     git(repo, "commit", "-qm", "no version file tracked yet")
     cfg = cfg_with_versions(repo, "absent.py")
-    new, why = versioning.decide(cfg, "HEAD")
+    new, why = Versioning.decide(cfg, "HEAD")
     assert new is None and "refusing to guess" in why
 
 
@@ -287,8 +294,8 @@ def test_read_version_at_walks_past_junk_to_the_file_that_has_one(repo):
     git(repo, "commit", "-qm", "base")
 
     cfg = cfg_with_versions(repo, "absent.json", "broken.json", "empty.py", "m.json")
-    assert versioning.read_version_at(cfg, "HEAD") == "2.0.0"
-    assert versioning.read_version_at(cfg_with_versions(repo, "empty.py"), "HEAD") is None
+    assert Versioning.read_version_at(cfg, "HEAD") == "2.0.0"
+    assert Versioning.read_version_at(cfg_with_versions(repo, "empty.py"), "HEAD") is None
 
 
 def test_read_version_at_walks_past_json_without_version(repo):
@@ -297,27 +304,27 @@ def test_read_version_at_walks_past_json_without_version(repo):
     git(repo, "add", "-A")
     git(repo, "commit", "-qm", "base")
     assert (
-        versioning.read_version_at(cfg_with_versions(repo, "empty.json", "v.py"), "HEAD") == "5.6.7"
+        Versioning.read_version_at(cfg_with_versions(repo, "empty.json", "v.py"), "HEAD") == "5.6.7"
     )
 
 
 def test_apply_version_skips_absent_files_and_rejects_a_file_without_a_version(tmp_path):
     (tmp_path / "m.json").write_text(json.dumps({"version": "1.0.0"}))
-    assert versioning.apply_version(cfg_with_versions(tmp_path, "gone.py", "m.json"), "1.1.0") == [
+    assert Versioning.apply_version(cfg_with_versions(tmp_path, "gone.py", "m.json"), "1.1.0") == [
         "m.json"
     ]
     assert json.loads((tmp_path / "m.json").read_text())["version"] == "1.1.0"
 
     (tmp_path / "v.py").write_text("# no version line\n")
     with pytest.raises(RuntimeError, match="expected one __version__ line"):
-        versioning.apply_version(cfg_with_versions(tmp_path, "v.py"), "1.1.0")
+        Versioning.apply_version(cfg_with_versions(tmp_path, "v.py"), "1.1.0")
 
 
 def test_dev_version_strips_non_digits_and_survives_a_digitless_build(tmp_path):
     (tmp_path / "v.py").write_text('__version__ = "1.2.3"\n')
     cfg = cfg_with_versions(tmp_path, "v.py")
-    assert versioning.dev_version(cfg, "run-42") == "1.2.3.dev42"
-    assert versioning.dev_version(cfg, "none") == "1.2.3.dev0"
+    assert Versioning.dev_version(cfg, "run-42") == "1.2.3.dev42"
+    assert Versioning.dev_version(cfg, "none") == "1.2.3.dev0"
 
 
 # ---------------------------------------------------------------- merge train
@@ -329,15 +336,15 @@ def test_open_pull_requests_lists_then_views_each_one(fake_gh):
     fake_gh.script(
         {
             listing: {"out": json.dumps([{"number": 4}, {"number": 7}])},
-            f"pr view 4 --json {merge_train._PR_FIELDS}": {
+            f"pr view 4 --json {Verdict._PR_FIELDS}": {
                 "out": json.dumps({"number": 4, "title": "four"})
             },
-            f"pr view 7 --json {merge_train._PR_FIELDS}": {
+            f"pr view 7 --json {Verdict._PR_FIELDS}": {
                 "out": json.dumps({"number": 7, "title": "seven"})
             },
         },
     )
-    assert [pr["title"] for pr in merge_train.open_pull_requests(cfg)] == ["four", "seven"]
+    assert [pr["title"] for pr in Verdict.open_pull_requests(cfg)] == ["four", "seven"]
 
 
 def test_an_empty_listing_yields_no_pull_requests(fake_gh):
@@ -345,14 +352,14 @@ def test_an_empty_listing_yields_no_pull_requests(fake_gh):
     fake_gh.script(
         {"pr list --base develop --state open --json number --jq sort_by(.number)": {"out": ""}},
     )
-    assert merge_train.open_pull_requests(cfg) == []
+    assert Verdict.open_pull_requests(cfg) == []
 
 
 def test_a_failing_gh_call_raises_with_its_stderr(fake_gh):
     cfg = GhConfig(root=Path.cwd(), integration_branch="develop")
     fake_gh.script({})
     with pytest.raises(RuntimeError, match="no scripted answer"):
-        merge_train.open_pull_requests(cfg)
+        Verdict.open_pull_requests(cfg)
 
 
 def test_merge_prefers_a_plain_merge(fake_gh):
@@ -362,7 +369,7 @@ def test_merge_prefers_a_plain_merge(fake_gh):
             "pr view 5 --json state --jq .state": {"out": "MERGED"},
         }
     )
-    assert merge_train.merge(5) == (True, False, "")
+    assert Verdict.merge(5) == (True, False, "")
     assert fake_gh.calls() == ["pr merge 5 --squash", "pr view 5 --json state --jq .state"]
 
 
@@ -376,7 +383,7 @@ def test_merge_injects_a_squash_body_when_given_one(fake_gh):
             "pr view 5 --json state --jq .state": {"out": "MERGED"},
         }
     )
-    assert merge_train.merge(5, "squash", "deps\n\nMade-With: x") == (True, False, "")
+    assert Verdict.merge(5, "squash", "deps\n\nMade-With: x") == (True, False, "")
     assert fake_gh.calls()[0].startswith("pr merge 5 --squash --body")
 
 
@@ -388,7 +395,7 @@ def test_merge_never_injects_a_body_into_a_rebase(fake_gh):
             "pr view 5 --json state --jq .state": {"out": "MERGED"},
         }
     )
-    assert merge_train.merge(5, "rebase", "ignored") == (True, False, "")
+    assert Verdict.merge(5, "rebase", "ignored") == (True, False, "")
     assert fake_gh.calls()[0] == "pr merge 5 --rebase"
 
 
@@ -396,7 +403,7 @@ def test_a_refused_merge_is_never_retried_with_admin_by_default(fake_gh):
     """ADR-0053 / 12.d: an unattended caller never routes around a gate. The refusal is
     reported in GitHub's own words and nothing bypasses the ruleset."""
     fake_gh.script({"pr merge 5 --rebase --admin": {"code": 0}})
-    merged, bypassed, error = merge_train.merge(5, "rebase")
+    merged, bypassed, error = Verdict.merge(5, "rebase")
     assert (merged, bypassed) == (False, False)
     assert error  # GitHub's reason for the refusal, never empty
     assert not [c for c in fake_gh.calls() if c.endswith("--admin")]
@@ -409,7 +416,7 @@ def test_merge_falls_back_to_admin_only_when_a_human_asks(fake_gh):
             "pr view 5 --json state --jq .state": {"out": "MERGED"},
         }
     )
-    assert merge_train.merge(5, "rebase", admin_fallback=True) == (True, True, "")
+    assert Verdict.merge(5, "rebase", admin_fallback=True) == (True, True, "")
     assert fake_gh.calls()[-2].endswith("--admin")  # then the state read confirms it
 
 
@@ -422,7 +429,7 @@ def test_an_exit_zero_that_only_queued_the_merge_is_not_a_merge(fake_gh):
     fake_gh.script(
         {"pr merge 5 --squash": {"code": 0}, "pr view 5 --json state --jq .state": {"out": "OPEN"}}
     )
-    merged, bypassed, error = merge_train.merge(5)
+    merged, bypassed, error = Verdict.merge(5)
     assert (merged, bypassed) == (False, False)
     assert "OPEN" in error
     assert "auto-merge" in error
@@ -430,7 +437,7 @@ def test_an_exit_zero_that_only_queued_the_merge_is_not_a_merge(fake_gh):
 
 def test_a_merge_whose_state_cannot_be_read_is_not_a_merge(fake_gh):
     fake_gh.script({"pr merge 5 --squash": {"code": 0}})  # the state read fails
-    merged, _bypassed, error = merge_train.merge(5)
+    merged, _bypassed, error = Verdict.merge(5)
     assert merged is False
     assert "could not confirm" in error
 
@@ -442,7 +449,7 @@ def test_an_admin_merge_is_confirmed_the_same_way(fake_gh):
             "pr view 5 --json state --jq .state": {"out": "OPEN"},
         }
     )
-    merged, bypassed, _error = merge_train.merge(5, admin_fallback=True)
+    merged, bypassed, _error = Verdict.merge(5, admin_fallback=True)
     assert (merged, bypassed) == (False, True)
 
 
@@ -451,7 +458,7 @@ def test_merge_reports_failure_when_even_admin_is_refused(fake_gh):
     problem into an hour of ruleset archaeology: every failure read "the ruleset
     refused it" while the API was naming the actual cause the whole time."""
     fake_gh.script({})
-    merged, bypassed, error = merge_train.merge(5, admin_fallback=True)
+    merged, bypassed, error = Verdict.merge(5, admin_fallback=True)
     assert (merged, bypassed) == (False, True)
     assert error  # the scripted stub's own refusal text, but never empty
 
@@ -471,7 +478,7 @@ def test_merge_reports_failure_when_even_admin_is_refused(fake_gh):
 )
 def test_only_same_repo_topic_branches_are_cleanup_candidates(pr, expected):
     cfg = GhConfig(root=Path.cwd(), integration_branch="trunk", release_branch="stable")
-    assert merge_train.should_delete_head(pr, cfg) is expected
+    assert Verdict.should_delete_head(pr, cfg) is expected
 
 
 def test_topic_branch_cleanup_uses_the_exact_ref(fake_gh):
@@ -481,14 +488,14 @@ def test_topic_branch_cleanup_uses_the_exact_ref(fake_gh):
             "api repos/o/r/git/refs/heads/fix/thing --method DELETE": {},
         },
     )
-    assert merge_train.delete_head_branch({"headRefName": "fix/thing"}) is True
+    assert Verdict.delete_head_branch({"headRefName": "fix/thing"}) is True
 
 
 def test_topic_branch_cleanup_reports_api_refusal(fake_gh):
     fake_gh.script(
         {"repo view --json nameWithOwner": {"out": '{"nameWithOwner":"o/r"}'}},
     )
-    assert merge_train.delete_head_branch({"headRefName": "fix/thing"}) is False
+    assert Verdict.delete_head_branch({"headRefName": "fix/thing"}) is False
 
 
 # ---------------------------------------------------------------- realign
@@ -518,7 +525,7 @@ def gh_cfg(root: Path) -> GhConfig:
 
 def test_realign_is_a_no_op_when_the_branches_are_the_same_commit(pair):
     _, work = pair
-    changed, message = realign.realign(gh_cfg(work))
+    changed, message = Realign.realign(gh_cfg(work))
     assert changed is False
     assert "already matches" in message
 
@@ -531,7 +538,7 @@ def test_realign_refuses_when_develop_has_content_main_does_not(pair):
     git(work, "commit", "-qm", "extra")
     git(work, "push", "-q", "origin", "develop")
 
-    changed, message = realign.realign(gh_cfg(work))
+    changed, message = Realign.realign(gh_cfg(work))
     assert changed is False
     assert "left untouched" in message
     assert git(work, "rev-parse", "origin/develop") != git(work, "rev-parse", "origin/main")
@@ -556,7 +563,7 @@ def test_realign_converges_identical_trees_onto_one_history(pair):
         release_branch="main",
         realign=RealignConfig(reconcile_branches=False),
     )
-    changed, message = realign.realign(config)
+    changed, message = Realign.realign(config)
     assert changed is True
     assert "histories converged" in message
     git(work, "fetch", "-q", "origin")
@@ -578,7 +585,7 @@ def test_a_refused_push_is_raised_with_the_manual_command(pair):
     (hooks / "pre-receive").chmod(0o755)
 
     with pytest.raises(RuntimeError, match="could not realign develop") as raised:
-        realign.realign(gh_cfg(work))
+        Realign.realign(gh_cfg(work))
     assert "blocked by the ruleset" in str(raised.value)
     assert "git push --force-with-lease origin main:develop" in str(raised.value)
 
@@ -602,21 +609,21 @@ version = "9.9.9"
 def test_a_toml_version_is_read_from_the_project_table(tmp_path):
     (tmp_path / "pyproject.toml").write_text(PYPROJECT)
     cfg = cfg_with_versions(tmp_path, "pyproject.toml")
-    assert versioning.read_version(cfg) == "1.2.3"
+    assert Versioning.read_version(cfg) == "1.2.3"
 
 
 def test_a_toml_without_a_project_version_is_skipped(tmp_path):
     (tmp_path / "a.toml").write_text('[tool.other]\nversion = "9.9.9"\n')
     (tmp_path / "v.py").write_text('__version__ = "2.0.0"\n')
     cfg = cfg_with_versions(tmp_path, "a.toml", "v.py")
-    assert versioning.read_version(cfg) == "2.0.0"
+    assert Versioning.read_version(cfg) == "2.0.0"
 
 
 def test_a_toml_that_does_not_parse_is_skipped(tmp_path):
     (tmp_path / "broken.toml").write_text("[project\nname = ")
     (tmp_path / "v.py").write_text('__version__ = "2.0.0"\n')
     cfg = cfg_with_versions(tmp_path, "broken.toml", "v.py")
-    assert versioning.read_version(cfg) == "2.0.0"
+    assert Versioning.read_version(cfg) == "2.0.0"
 
 
 def test_a_toml_version_is_read_at_a_git_ref(repo):
@@ -626,7 +633,7 @@ def test_a_toml_version_is_read_at_a_git_ref(repo):
     git(repo, "commit", "-qm", "base")
 
     cfg = cfg_with_versions(repo, "broken.toml", "pyproject.toml")
-    assert versioning.read_version_at(cfg, "HEAD") == "1.2.3"
+    assert Versioning.read_version_at(cfg, "HEAD") == "1.2.3"
 
 
 def test_bumping_a_toml_touches_only_the_project_table(tmp_path):
@@ -634,11 +641,11 @@ def test_bumping_a_toml_touches_only_the_project_table(tmp_path):
     path.write_text(PYPROJECT)
     cfg = cfg_with_versions(tmp_path, "pyproject.toml")
 
-    assert versioning.apply_version(cfg, "1.3.0") == ["pyproject.toml"]
+    assert Versioning.apply_version(cfg, "1.3.0") == ["pyproject.toml"]
     patched = path.read_text()
     assert 'version = "1.3.0"' in patched
     assert 'version = "9.9.9"' in patched  # [tool.poetry] left alone
-    assert versioning.read_version(cfg) == "1.3.0"
+    assert Versioning.read_version(cfg) == "1.3.0"
 
 
 @pytest.fixture
@@ -682,7 +689,7 @@ def test_bumping_a_toml_relocks_uv_when_a_lockfile_is_present(tmp_path, fake_uv)
     (tmp_path / "uv.lock").write_text("stale\n")
     cfg = cfg_with_versions(tmp_path, "pyproject.toml")
 
-    assert versioning.apply_version(cfg, "1.3.0") == ["pyproject.toml", "uv.lock"]
+    assert Versioning.apply_version(cfg, "1.3.0") == ["pyproject.toml", "uv.lock"]
     assert (fake_uv / "calls.txt").read_text().splitlines() == ["lock"]
     assert Path((fake_uv / "cwd.txt").read_text()).resolve() == tmp_path.resolve()
     assert (tmp_path / "uv.lock").read_text() == 'version = "1.3.0"\n'
@@ -703,7 +710,7 @@ def test_a_real_uv_lock_rewrites_the_pinned_version(tmp_path):
     assert "1.2.3" in stale_lock
 
     cfg = cfg_with_versions(tmp_path, "pyproject.toml")
-    written = versioning.apply_version(cfg, "1.3.0")
+    written = Versioning.apply_version(cfg, "1.3.0")
 
     assert written == ["pyproject.toml", "uv.lock"]
     fresh_lock = (tmp_path / "uv.lock").read_text()
@@ -716,7 +723,7 @@ def test_bumping_a_toml_without_a_lockfile_does_not_invent_one(tmp_path):
     path.write_text('[project]\nname = "demo"\nversion = "1.2.3"\n')
     cfg = cfg_with_versions(tmp_path, "pyproject.toml")
 
-    assert versioning.apply_version(cfg, "1.3.0") == ["pyproject.toml"]
+    assert Versioning.apply_version(cfg, "1.3.0") == ["pyproject.toml"]
     assert not (tmp_path / "uv.lock").exists()
 
 
@@ -732,29 +739,29 @@ def test_a_relock_failure_surfaces_as_a_runtime_error(tmp_path, monkeypatch):
 
     monkeypatch.setattr(subprocess, "run", fake_run)
     with pytest.raises(RuntimeError, match="uv lock: boom"):
-        versioning.apply_version(cfg, "1.3.0")
+        Versioning.apply_version(cfg, "1.3.0")
 
 
 def test_bumping_a_toml_whose_project_table_is_last(tmp_path):
     path = tmp_path / "pyproject.toml"
     path.write_text('[project]\nname = "demo"\nversion = "1.2.3"\n')
     cfg = cfg_with_versions(tmp_path, "pyproject.toml")
-    versioning.apply_version(cfg, "1.3.0")
-    assert versioning.read_version(cfg) == "1.3.0"
+    Versioning.apply_version(cfg, "1.3.0")
+    assert Versioning.read_version(cfg) == "1.3.0"
 
 
 def test_a_toml_with_no_project_table_cannot_be_bumped(tmp_path):
     (tmp_path / "pyproject.toml").write_text("[tool.black]\nline-length = 100\n")
     cfg = cfg_with_versions(tmp_path, "pyproject.toml")
     with pytest.raises(RuntimeError, match="no \\[project\\] table"):
-        versioning.apply_version(cfg, "1.3.0")
+        Versioning.apply_version(cfg, "1.3.0")
 
 
 def test_a_project_table_carrying_no_version_cannot_be_bumped(tmp_path):
     (tmp_path / "pyproject.toml").write_text('[project]\nname = "demo"\n\n[tool.x]\n')
     cfg = cfg_with_versions(tmp_path, "pyproject.toml")
     with pytest.raises(RuntimeError, match="expected one \\[project\\] version"):
-        versioning.apply_version(cfg, "1.3.0")
+        Versioning.apply_version(cfg, "1.3.0")
 
 
 # ---------------------------------------------------------------- managed workflows
@@ -762,10 +769,10 @@ def test_a_project_table_carrying_no_version_cannot_be_bumped(tmp_path):
 
 def test_by_default_every_bundled_workflow_is_managed(repo):
     cfg = GhConfig(root=repo)
-    names = {a.hook for a in install.install(cfg)}
+    names = {a.hook for a in Action.install(cfg)}
     assert ".github/workflows/provenance.yml" in names
     assert ".github/workflows/merge-train.yml" in names
-    assert install.installed(cfg) == (True, [])
+    assert Action.installed(cfg) == (True, [])
 
 
 def test_a_repository_can_take_the_hooks_without_the_workflows(repo):
@@ -775,89 +782,86 @@ def test_a_repository_can_take_the_hooks_without_the_workflows(repo):
     want — and a check that cannot pass is a check people route around.
     """
     cfg = GhConfig(root=repo, managed_workflows=())
-    actions = install.install(cfg)
+    actions = Action.install(cfg)
 
     # The hooks and the append-only merge rule are install-level concerns that do not
     # depend on any workflow, so they arrive even when no workflow is wanted.
     assert {a.hook for a in actions} == {"commit-msg", "pre-push", ".gitattributes"}
     assert not (repo / ".github/workflows/provenance.yml").exists()
-    assert install.installed(cfg) == (True, [])
+    assert Action.installed(cfg) == (True, [])
 
 
 def test_a_repository_can_take_just_one_of_them(repo):
     cfg = GhConfig(root=repo, managed_workflows=("provenance.yml",))
-    install.install(cfg)
+    Action.install(cfg)
 
     assert (repo / ".github/workflows/provenance.yml").exists()
     assert not (repo / ".github/workflows/merge-train.yml").exists()
-    assert install.installed(cfg) == (True, [])
+    assert Action.installed(cfg) == (True, [])
 
 
 def test_an_unmanaged_workflow_that_drifts_is_not_reported(repo):
     """It is the repository's file, not ours; saying otherwise would be noise."""
     full = GhConfig(root=repo)
-    install.install(full)
+    Action.install(full)
     (repo / ".github/workflows/merge-train.yml").write_text("name: mine now\n")
 
-    assert install.installed(full)[0] is False  # managed: drift is reported
+    assert Action.installed(full)[0] is False  # managed: drift is reported
     hooks_only = GhConfig(root=repo, managed_workflows=("provenance.yml",))
-    assert install.installed(hooks_only) == (True, [])
+    assert Action.installed(hooks_only) == (True, [])
 
 
 def test_the_workflow_list_is_read_from_the_config_file(tmp_path):
-    from vibey.infrastructure.gh.config import load_config
+    from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 
     (tmp_path / ".git").mkdir()
     (tmp_path / ".vibey-gh.toml").write_text('[install]\nworkflows = ["provenance.yml"]\n')
-    assert load_config(tmp_path).managed_workflows == ("provenance.yml",)
+    assert InfrastructureGhConfig.load_config(tmp_path).managed_workflows == ("provenance.yml",)
 
     (tmp_path / ".vibey-gh.toml").write_text("[install]\nworkflows = []\n")
-    assert load_config(tmp_path).managed_workflows == ()
+    assert InfrastructureGhConfig.load_config(tmp_path).managed_workflows == ()
 
 
 def test_omitting_the_section_means_all_of_them(tmp_path):
-    from vibey.infrastructure.gh.config import load_config
+    from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 
     (tmp_path / ".git").mkdir()
     (tmp_path / ".vibey-gh.toml").write_text("[branches]\nintegration = 'dev'\n")
-    assert load_config(tmp_path).managed_workflows is None
+    assert InfrastructureGhConfig.load_config(tmp_path).managed_workflows is None
 
 
 # ---------------------------------------------------------------- pinned tooling version
 
 
 def test_pin_version_defaults_to_false_and_is_read_from_config(tmp_path):
-    from vibey.infrastructure.gh.config import load_config
+    from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 
     assert GhConfig(root=tmp_path).pin_version is False
 
     (tmp_path / ".git").mkdir()
     (tmp_path / ".vibey-gh.toml").write_text("[install]\npin_version = true\n")
-    assert load_config(tmp_path).pin_version is True
+    assert InfrastructureGhConfig.load_config(tmp_path).pin_version is True
 
 
 def test_pinning_the_tooling_version_is_a_visible_one_line_diff(repo):
     """Turning the key on, and a later release, both show up as one changed line."""
-    from vibey.infrastructure.gh.install import (
-        FALLBACK_DISTRIBUTION,
-        FALLBACK_INSTALL,
-        WORKFLOWS,
-        render_workflow,
-    )
+    from vibey.infrastructure.gh.services.action import Action
 
     # The repository that IS the fallback distribution: the only one whose released
     # version this tooling can know (ADR-0037 -- `vibey_gh` is a package inside it).
     (repo / "pyproject.toml").write_text(
-        f'[project]\nname = "{FALLBACK_DISTRIBUTION}"\nversion = "2.3.4"\n', encoding="utf-8"
+        f'[project]\nname = "{Action.FALLBACK_DISTRIBUTION}"\nversion = "2.3.4"\n', encoding="utf-8"
     )
 
-    floating = render_workflow(WORKFLOWS / "merge-train.yml", GhConfig(root=repo))
-    assert FALLBACK_INSTALL in floating
-    assert f"{FALLBACK_DISTRIBUTION}==" not in floating
+    floating = Action.render_workflow(Action.WORKFLOWS / "merge-train.yml", GhConfig(root=repo))
+    assert Action.FALLBACK_INSTALL in floating
+    assert f"{Action.FALLBACK_DISTRIBUTION}==" not in floating
 
-    pinned = render_workflow(WORKFLOWS / "merge-train.yml", GhConfig(root=repo, pin_version=True))
-    assert f'python -m pip install --quiet "{FALLBACK_DISTRIBUTION}==2.3.4"\n' in pinned
-    assert FALLBACK_INSTALL not in pinned
+    pinned = Action.render_workflow(
+        Action.WORKFLOWS / "merge-train.yml", GhConfig(root=repo, pin_version=True)
+    )
+    assert f'python -m pip install --quiet "{Action.FALLBACK_DISTRIBUTION}==2.3.4"\n' in pinned
+    assert Action.FALLBACK_INSTALL not in pinned
     # The self-hosting branch is untouched either way — it cannot pin to a published
     # release that may not exist yet.
     assert 'python -m pip install --quiet -e "$self"\n' in floating
@@ -867,10 +871,12 @@ def test_pinning_the_tooling_version_is_a_visible_one_line_diff(repo):
 def test_no_rendered_workflow_runs_the_train_with_the_admin_fallback(repo):
     """The train runs unattended in CI; `--admin-fallback` is a person's per-run decision
     (ADR-0053, sub-doctrine 12.d), so no workflow this tool renders may pass it."""
-    from vibey.infrastructure.gh.install import WORKFLOWS, render_workflow
+    from vibey.infrastructure.gh.services.action import Action
 
     cfg = GhConfig(root=repo)
-    rendered = {path.name: render_workflow(path, cfg) for path in WORKFLOWS.glob("*.yml")}
+    rendered = {
+        path.name: Action.render_workflow(path, cfg) for path in Action.WORKFLOWS.glob("*.yml")
+    }
     assert "merge-train.yml" in rendered
     runs_train = [
         line
@@ -896,10 +902,8 @@ def test_no_rendered_workflow_runs_the_train_with_the_admin_fallback(repo):
 # ---------------------------------------------------------------- holding for review
 
 
-def a_held_verdict(number: int = 7) -> merge_train.Verdict:
-    return merge_train.Verdict(
-        number, "their work", "outsider", "needs review", held_for_review=True
-    )
+def a_held_verdict(number: int = 7) -> Verdict:
+    return Verdict(number, "their work", "outsider", "needs review", held_for_review=True)
 
 
 def test_holding_labels_the_pull_request_and_mentions_the_owner(fake_gh):
@@ -911,7 +915,7 @@ def test_holding_labels_the_pull_request_and_mentions_the_owner(fake_gh):
             # the comment body is long; the fake matches on the exact argv, so allow anything
         },
     )
-    merge_train.hold_for_review(a_held_verdict(), cfg)
+    Verdict.hold_for_review(a_held_verdict(), cfg)
 
     joined = "\n".join(fake_gh.calls())
     assert "pr edit 7 --add-label needs-human-review" in joined
@@ -924,7 +928,7 @@ def test_a_missing_label_is_created_then_applied(fake_gh):
     # No scripted answer for `pr edit`, so it fails — as it does when the label does not
     # exist in the repository yet.
     fake_gh.script({"pr view 7 --json comments -q .comments[].body": {"out": ""}})
-    merge_train.hold_for_review(a_held_verdict(), cfg)
+    Verdict.hold_for_review(a_held_verdict(), cfg)
 
     made = [c for c in fake_gh.calls() if c.startswith("label create")]
     assert made and "needs-human-review" in made[0] and "D93F0B" in made[0]
@@ -943,21 +947,21 @@ def test_the_owner_is_mentioned_only_once(fake_gh):
             },
         },
     )
-    merge_train.hold_for_review(a_held_verdict(), cfg)
+    Verdict.hold_for_review(a_held_verdict(), cfg)
     assert not [c for c in fake_gh.calls() if c.startswith("pr comment")]
 
 
 def test_without_a_configured_owner_nobody_is_mentioned(fake_gh):
     cfg = GhConfig(root=Path.cwd(), owner="")
     fake_gh.script({"pr edit 7 --add-label needs-human-review": {}})
-    merge_train.hold_for_review(a_held_verdict(), cfg)
+    Verdict.hold_for_review(a_held_verdict(), cfg)
     assert not [c for c in fake_gh.calls() if c.startswith("pr comment")]
 
 
 def test_an_empty_label_skips_labelling_but_still_notifies(fake_gh):
     cfg = GhConfig(root=Path.cwd(), owner="theowner")
     fake_gh.script({"pr view 7 --json comments -q .comments[].body": {"out": ""}})
-    merge_train.hold_for_review(a_held_verdict(), cfg, label="")
+    Verdict.hold_for_review(a_held_verdict(), cfg, label="")
 
     assert not [c for c in fake_gh.calls() if c.startswith("pr edit")]
     assert [c for c in fake_gh.calls() if c.startswith("pr comment")]
@@ -967,7 +971,7 @@ def test_a_gh_that_cannot_read_the_comments_still_notifies(fake_gh):
     """Better a duplicate mention than a silent hold."""
     cfg = GhConfig(root=Path.cwd(), owner="theowner")
     fake_gh.script({"pr edit 7 --add-label needs-human-review": {}})
-    merge_train.hold_for_review(a_held_verdict(), cfg)
+    Verdict.hold_for_review(a_held_verdict(), cfg)
     assert [c for c in fake_gh.calls() if c.startswith("pr comment")]
 
 
@@ -978,7 +982,7 @@ def test_the_trust_gate_marks_the_verdict_as_held():
         trusted_authors=("theowner",),
         pr_automation=PrAutomationConfig(enabled=False),
     )
-    outside = merge_train.judge({"number": 7, "title": "t", "author": {"login": "outsider"}}, cfg)
+    outside = Verdict.judge({"number": 7, "title": "t", "author": {"login": "outsider"}}, cfg)
     assert outside.held_for_review is True
 
 
@@ -1013,7 +1017,7 @@ def test_a_stranger_is_held_for_a_human_merge_whatever_else_is_green(automation,
         trusted_authors=("theowner", "claude[bot]"),
         pr_automation=PrAutomationConfig(enabled=automation),
     )
-    verdict = merge_train.judge(_green(login, reviewDecision=review), cfg)
+    verdict = Verdict.judge(_green(login, reviewDecision=review), cfg)
     assert not verdict.ready
     assert verdict.held_for_review  # reportable, labelled, and the owner told once
     assert verdict.reason == (
@@ -1023,18 +1027,18 @@ def test_a_stranger_is_held_for_a_human_merge_whatever_else_is_green(automation,
 
 def test_a_trusted_author_still_merges_on_green():
     cfg = GhConfig(root=Path.cwd(), owner="theowner", trusted_authors=("claude[bot]",))
-    assert merge_train.judge(_green("theowner"), cfg).ready  # the owner is always trusted
-    assert merge_train.judge(_green("app/claude"), cfg).ready  # either spelling of a bot
+    assert Verdict.judge(_green("theowner"), cfg).ready  # the owner is always trusted
+    assert Verdict.judge(_green("app/claude"), cfg).ready  # either spelling of a bot
 
 
 def test_the_external_repair_label_holds_even_a_trusted_author():
     """A replacement pull request mirrored from a fork carries a stranger's code under a
     trusted account's name; the label is what says so."""
     cfg = GhConfig(root=Path.cwd(), owner="theowner", trusted_authors=("theowner",))
-    verdict = merge_train.judge(_green("theowner", labels=[pa.EXTERNAL_REPAIR_LABEL]), cfg)
+    verdict = Verdict.judge(_green("theowner", labels=[PrAutomation.EXTERNAL_REPAIR_LABEL]), cfg)
     assert not verdict.ready and verdict.held_for_review
     assert verdict.reason == (
-        f"needs a human merge: it carries the {pa.EXTERNAL_REPAIR_LABEL} label"
+        f"needs a human merge: it carries the {PrAutomation.EXTERNAL_REPAIR_LABEL} label"
         " (outside code under a trusted account)"
     )
 
@@ -1043,7 +1047,11 @@ def test_the_external_repair_label_holds_even_a_trusted_author():
     "login,labels,cause",
     [
         ("outsider", [], "author outsider is not in [merge_train] trusted_authors"),
-        ("theowner", [pa.EXTERNAL_REPAIR_LABEL], f"it carries the {pa.EXTERNAL_REPAIR_LABEL}"),
+        (
+            "theowner",
+            [PrAutomation.EXTERNAL_REPAIR_LABEL],
+            f"it carries the {PrAutomation.EXTERNAL_REPAIR_LABEL}",
+        ),
     ],
 )
 @pytest.mark.parametrize(
@@ -1063,25 +1071,25 @@ def test_the_hold_applies_whatever_state_the_gates_are_in(login, labels, cause, 
         pr["statusCheckRollup"] = [
             {"name": "PR review / gate", "status": "COMPLETED", "conclusion": "FAILURE"}
         ]
-    verdict = merge_train.judge(pr, cfg)
+    verdict = Verdict.judge(pr, cfg)
     assert verdict.held_for_review
     assert verdict.reason.startswith(f"needs a human merge: {cause}")
 
 
-def _notice(fake_gh, verdict: merge_train.Verdict) -> str:
+def _notice(fake_gh, verdict: Verdict) -> str:
     fake_gh.script(
         {
             "pr edit 1 --add-label needs-human-review": {},
             "pr view 1 --json comments -q .comments[].body": {"out": ""},
         },
     )
-    merge_train.hold_for_review(verdict, GhConfig(root=Path.cwd(), owner="theowner"))
+    Verdict.hold_for_review(verdict, GhConfig(root=Path.cwd(), owner="theowner"))
     return next(c for c in fake_gh.calls() if c.startswith("pr comment"))
 
 
 def test_the_notice_names_an_untrusted_author_as_the_cause(fake_gh):
     cfg = GhConfig(root=Path.cwd(), owner="theowner", trusted_authors=("theowner",))
-    notice = _notice(fake_gh, merge_train.judge(_green("outsider"), cfg))
+    notice = _notice(fake_gh, Verdict.judge(_green("outsider"), cfg))
     assert "@theowner" in notice and "@outsider" in notice
     assert "author outsider is not in [merge_train] trusted_authors" in notice
     assert "awaiting your review" in notice  # the once-only marker survives
@@ -1091,9 +1099,9 @@ def test_the_notice_names_the_label_not_the_author_when_the_author_is_trusted(fa
     """Copilot on #1079: a trusted author holding `vibey-gh:external-repair` was told the
     author was not on the trusted list -- a false explanation for a true hold."""
     cfg = GhConfig(root=Path.cwd(), owner="theowner", trusted_authors=("theowner", "bot"))
-    verdict = merge_train.judge(_green("bot", labels=[pa.EXTERNAL_REPAIR_LABEL]), cfg)
+    verdict = Verdict.judge(_green("bot", labels=[PrAutomation.EXTERNAL_REPAIR_LABEL]), cfg)
     notice = _notice(fake_gh, verdict)
-    assert f"it carries the {pa.EXTERNAL_REPAIR_LABEL} label" in notice
+    assert f"it carries the {PrAutomation.EXTERNAL_REPAIR_LABEL} label" in notice
     assert "not in [merge_train] trusted_authors" not in notice
     assert "trusted list" not in notice
     assert "awaiting your review" in notice
@@ -1109,7 +1117,7 @@ def test_the_hold_notice_asks_for_a_human_merge_not_an_approval(fake_gh):
             "pr view 7 --json comments -q .comments[].body": {"out": ""},
         },
     )
-    merge_train.hold_for_review(a_held_verdict(), cfg)
+    Verdict.hold_for_review(a_held_verdict(), cfg)
     comment = next(c for c in fake_gh.calls() if c.startswith("pr comment"))
     assert "merge it yourself" in comment
     assert "next train will take it" not in comment
@@ -1117,45 +1125,48 @@ def test_the_hold_notice_asks_for_a_human_merge_not_an_approval(fake_gh):
 
 def test_merge_train_trust_without_an_owner():
     cfg = GhConfig(root=Path.cwd(), owner="", trusted_authors=("trusted",))
-    verdict = merge_train.judge({"number": 7, "title": "t", "author": {"login": "trusted"}}, cfg)
+    verdict = Verdict.judge({"number": 7, "title": "t", "author": {"login": "trusted"}}, cfg)
     assert "PR automation gates have not passed" in verdict.reason
 
 
 def test_event_driven_merge_guards_and_single_pr_lookup(monkeypatch):
     cfg = GhConfig(root=Path.cwd(), owner="owner", trusted_authors=("owner",))
-    trusted_without_gate = merge_train.judge(
+    trusted_without_gate = Verdict.judge(
         {"number": 1, "title": "t", "author": {"login": "owner"}}, cfg
     )
     assert "PR automation gates have not passed" in trusted_without_gate.reason
-    unreviewed = merge_train.judge(
-        {"number": 1, "title": "t", "author": {"login": "outsider"}}, cfg
-    )
+    unreviewed = Verdict.judge({"number": 1, "title": "t", "author": {"login": "outsider"}}, cfg)
     # Held before its gates have even reported: whether they pass changes nothing.
     assert unreviewed.held_for_review
     assert unreviewed.reason.startswith("needs a human merge: author outsider")
-    behind = merge_train.judge(
+    behind = Verdict.judge(
         {"number": 1, "title": "t", "author": {"login": "owner"}, "mergeStateStatus": "BEHIND"},
         cfg,
     )
     assert "behind" in behind.reason
-    blocked = merge_train.judge(
-        {"number": 1, "title": "t", "author": {"login": "owner"}, "labels": [pa.BLOCKED_LABEL]},
+    blocked = Verdict.judge(
+        {
+            "number": 1,
+            "title": "t",
+            "author": {"login": "owner"},
+            "labels": [PrAutomation.BLOCKED_LABEL],
+        },
         cfg,
     )
     assert "operator" in blocked.reason
-    outsider = merge_train.judge(_green("outsider"), cfg)
+    outsider = Verdict.judge(_green("outsider"), cfg)
     # Both gates green is a model's verdict, not a person's (ADR-0053 rejects "trust the
     # model to notice"), so a stranger's pull request is held for a human merge.
     assert not outsider.ready
     assert outsider.held_for_review
-    assert merge_train.judge(_green("owner"), cfg).ready
-    monkeypatch.setattr(merge_train, "_gh_json", lambda *a: {"number": 9})
-    assert merge_train.pull_request(9) == {"number": 9, "statusCheckRollup": []}
-    assert merge_train.open_pull_requests(cfg, 9) == [{"number": 9, "statusCheckRollup": []}]
-    assert merge_train.method_for({"baseRefName": "main"}, cfg, "squash") == "rebase"
-    assert merge_train.method_for({"baseRefName": "develop"}, cfg, "merge") == "merge"
+    assert Verdict.judge(_green("owner"), cfg).ready
+    monkeypatch.setattr(Verdict, "_gh_json", lambda *a: {"number": 9})
+    assert Verdict.pull_request(9) == {"number": 9, "statusCheckRollup": []}
+    assert Verdict.open_pull_requests(cfg, 9) == [{"number": 9, "statusCheckRollup": []}]
+    assert Verdict.method_for({"baseRefName": "main"}, cfg, "squash") == "rebase"
+    assert Verdict.method_for({"baseRefName": "develop"}, cfg, "merge") == "merge"
 
-    draft = merge_train.judge(
+    draft = Verdict.judge(
         {"number": 8, "title": "t", "isDraft": True, "author": {"login": "outsider"}}, cfg
     )
     assert draft.held_for_review is False  # a draft is the contributor's to fix
@@ -1169,7 +1180,7 @@ def test_read_text_uses_the_value_when_the_path_probe_itself_fails(monkeypatch):
     """
     from pathlib import Path
 
-    from vibey.cli.gh import cli
+    from vibey.cli.gh.services.cli import Cli
 
     def explode(self: Path) -> bool:
         raise OSError(63, "File name too long")
@@ -1177,7 +1188,7 @@ def test_read_text_uses_the_value_when_the_path_probe_itself_fails(monkeypatch):
     monkeypatch.setattr(Path, "is_file", explode)
 
     payload = '{"pass": true}'
-    assert cli._read_text(payload) == payload
+    assert Cli._read_text(payload) == payload
 
 
 def test_owed_at_rederives_against_an_arbitrary_committed_head(repo):
@@ -1186,8 +1197,8 @@ def test_owed_at_rederives_against_an_arbitrary_committed_head(repo):
     heads owe nothing."""
     import subprocess
 
-    from vibey.infrastructure.gh import versioning
-    from vibey.infrastructure.gh.config import load_config
+    from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
+    from vibey.infrastructure.gh.services.versioning import Versioning
 
     def git(*a):
         subprocess.run(["git", *a], cwd=repo, capture_output=True, check=True)
@@ -1202,24 +1213,24 @@ def test_owed_at_rederives_against_an_arbitrary_committed_head(repo):
     (repo / "manifest.json").write_text('{"metadata": {"version": "1.0.0"}}\n')
     git("add", "-A")
     git("commit", "-qm", "base")
-    cfg = load_config(repo)
+    cfg = InfrastructureGhConfig.load_config(repo)
     git("branch", "release-line")
     (repo / "src" / "mod.py").write_text("x = 1\n")
     git("add", "-A")
     git("commit", "-qm", "feat: code change without a bump")
-    owed, why = versioning.owed_at(cfg, "release-line", "HEAD")
+    owed, why = Versioning.owed_at(cfg, "release-line", "HEAD")
     assert owed is not None and "code changed" in why
 
     (repo / "src" / "__init__.py").write_text('__version__ = "1.1.0"\n')
     (repo / "manifest.json").write_text('{"metadata": {"version": "1.1.0"}}\n')
     git("add", "-A")
     git("commit", "-qm", "chore(release): 1.1.0")
-    owed, why = versioning.owed_at(cfg, "release-line", "HEAD")
+    owed, why = Versioning.owed_at(cfg, "release-line", "HEAD")
     assert owed is None and "deliberate bump" in why
 
-    owed, why = versioning.owed_at(cfg, "no-such-ref", "HEAD")
+    owed, why = Versioning.owed_at(cfg, "no-such-ref", "HEAD")
     assert owed is None and "refusing to guess" in why
-    owed, why = versioning.owed_at(cfg, "release-line", "also-no-such-ref")
+    owed, why = Versioning.owed_at(cfg, "release-line", "also-no-such-ref")
     assert owed is None and "refusing to guess" in why
 
 
@@ -1228,11 +1239,12 @@ def test_the_train_holds_an_unbumped_promotion(repo, monkeypatch):
     reason names the exact release commit owed."""
     from dataclasses import replace
 
-    from vibey.infrastructure.gh import merge_train, versioning
-    from vibey.infrastructure.gh.config import load_config
+    from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
+    from vibey.infrastructure.gh.services.verdict import Verdict
+    from vibey.infrastructure.gh.services.versioning import Versioning
 
     # The promotion is the owner's own pull request: a stranger's would be held first.
-    cfg = replace(load_config(repo), owner="owner")
+    cfg = replace(InfrastructureGhConfig.load_config(repo), owner="owner")
     promotion = {
         "number": 9,
         "title": "chore(release): 1.0.0",
@@ -1259,29 +1271,29 @@ def test_the_train_holds_an_unbumped_promotion(repo, monkeypatch):
         "headRefOid": "deadbeef",
     }
     monkeypatch.setattr(
-        versioning, "owed_at", lambda c, since, head: ("1.1.0", "only internal code changed")
+        Versioning, "owed_at", lambda c, since, head: ("1.1.0", "only internal code changed")
     )
-    verdict = merge_train.judge(promotion, cfg)
+    verdict = Verdict.judge(promotion, cfg)
     assert not verdict.ready
     assert "chore(release): 1.1.0" in (verdict.reason or "")
 
     monkeypatch.setattr(
-        versioning, "owed_at", lambda c, since, head: (None, "a deliberate bump is in place")
+        Versioning, "owed_at", lambda c, since, head: (None, "a deliberate bump is in place")
     )
-    verdict = merge_train.judge(promotion, cfg)
+    verdict = Verdict.judge(promotion, cfg)
     assert verdict.ready
 
     # Under `[version] max_major`, a head carrying a version above the cap is held: merging
     # it would publish a major the project has not declared. At or under it, ready.
     capped = replace(cfg, max_major=0)
     refusal = "4.6.0 is above [version] max_major = 0; refusing to derive"
-    monkeypatch.setattr(versioning, "owed_at", lambda c, since, head: (None, refusal))
-    monkeypatch.setattr(versioning, "read_version_at", lambda c, ref: "4.6.0")
-    verdict = merge_train.judge(promotion, capped)
+    monkeypatch.setattr(Versioning, "owed_at", lambda c, since, head: (None, refusal))
+    monkeypatch.setattr(Versioning, "read_version_at", lambda c, ref: "4.6.0")
+    verdict = Verdict.judge(promotion, capped)
     assert not verdict.ready
     assert verdict.reason == f"promotion would publish a version above the cap — {refusal}"
-    monkeypatch.setattr(versioning, "read_version_at", lambda c, ref: "0.3.0")
-    assert merge_train.judge(promotion, capped).ready
+    monkeypatch.setattr(Versioning, "read_version_at", lambda c, ref: "0.3.0")
+    assert Verdict.judge(promotion, capped).ready
 
 
 # ------------------------------------------------------- the fallback distribution as a key
@@ -1302,23 +1314,23 @@ def test_fallback_package_refuses_anything_that_is_not_a_distribution_name(value
     (tmp_path / ".vibey-gh.toml").write_text(
         f'[install]\nfallback_package = "{value}"\n', encoding="utf-8"
     )
-    from vibey.infrastructure.gh.config import load_config
+    from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 
     with pytest.raises(ValueError, match="install.fallback_package"):
-        load_config(tmp_path)
+        InfrastructureGhConfig.load_config(tmp_path)
 
 
 def test_fallback_package_defaults_to_vibey_and_is_read_from_config(tmp_path):
-    from vibey.infrastructure.gh.config import load_config
-    from vibey.infrastructure.gh.install import FALLBACK_DISTRIBUTION
+    from vibey.infrastructure.gh.services.action import Action
+    from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 
-    assert GhConfig(root=tmp_path).fallback_package == FALLBACK_DISTRIBUTION
+    assert GhConfig(root=tmp_path).fallback_package == Action.FALLBACK_DISTRIBUTION
 
     (tmp_path / ".git").mkdir()
     (tmp_path / ".vibey-gh.toml").write_text(
         '[install]\nfallback_package = "acme-conductor"\n', encoding="utf-8"
     )
-    assert load_config(tmp_path).fallback_package == "acme-conductor"
+    assert InfrastructureGhConfig.load_config(tmp_path).fallback_package == "acme-conductor"
 
 
 def test_the_workflow_fallback_and_the_hook_advice_name_the_same_package(repo):
@@ -1327,11 +1339,11 @@ def test_the_workflow_fallback_and_the_hook_advice_name_the_same_package(repo):
     The pre-push hook went on telling people to `pip install vibey-gh` for as long as
     nobody happened to read it, while every rendered workflow had moved to `vibey`.
     """
-    from vibey.infrastructure.gh.install import TEMPLATES, WORKFLOWS, render_hook, render_workflow
+    from vibey.infrastructure.gh.services.action import Action
 
     cfg = GhConfig(root=repo, fallback_package="acme-conductor")
-    workflow = render_workflow(WORKFLOWS / "merge-train.yml", cfg)
-    hook = render_hook(TEMPLATES / "pre-push", cfg)
+    workflow = Action.render_workflow(Action.WORKFLOWS / "merge-train.yml", cfg)
+    hook = Action.render_hook(Action.TEMPLATES / "pre-push", cfg)
 
     assert "python -m pip install --quiet acme-conductor\n" in workflow
     assert "pip install acme-conductor" in hook
@@ -1343,13 +1355,13 @@ def test_the_workflow_fallback_and_the_hook_advice_name_the_same_package(repo):
 
 def test_a_renamed_fallback_is_still_pinnable(repo):
     """`pin_version` decorates whatever name the key gives, not a hard-coded one."""
-    from vibey.infrastructure.gh.install import WORKFLOWS, render_workflow
+    from vibey.infrastructure.gh.services.action import Action
 
     (repo / "pyproject.toml").write_text(
         '[project]\nname = "acme-conductor"\nversion = "7.1.0"\n', encoding="utf-8"
     )
-    text = render_workflow(
-        WORKFLOWS / "merge-train.yml",
+    text = Action.render_workflow(
+        Action.WORKFLOWS / "merge-train.yml",
         GhConfig(root=repo, fallback_package="acme-conductor", pin_version=True),
     )
     assert 'python -m pip install --quiet "acme-conductor==7.1.0"\n' in text
@@ -1357,15 +1369,15 @@ def test_a_renamed_fallback_is_still_pinnable(repo):
 
 def test_installed_compares_hooks_against_the_rendered_template_not_the_raw_one(repo):
     """A rendered hook must still be exactly reproducible — that is what drift needs."""
-    from vibey.infrastructure.gh.install import install, installed
+    from vibey.infrastructure.gh.services.action import Action
 
     cfg = GhConfig(root=repo, fallback_package="acme-conductor")
-    install(cfg, hooks_path=False)
+    Action(cfg, hooks_path=False)
     assert "pip install acme-conductor" in (repo / ".githooks" / "pre-push").read_text()
-    assert installed(cfg, local=False)[0] is True
+    assert Action.installed(cfg, local=False)[0] is True
     # The RAW template would not match, so a comparison against it would report drift
     # on a correctly installed hook.
-    assert installed(GhConfig(root=repo), local=False)[0] is False
+    assert Action.installed(GhConfig(root=repo), local=False)[0] is False
 
 
 # --------------------------------------------- the version and the pin move together
@@ -1377,49 +1389,49 @@ def test_a_bump_rerenders_every_workflow_whose_pin_the_version_decides(repo):
     The drift check CI runs against the deployed copies then fails on the release commit
     itself, blocking the promotion that produced it — exactly the lockfile's failure mode.
     """
-    from vibey.infrastructure.gh.install import install, installed
-    from vibey.infrastructure.gh.versioning import apply_version
+    from vibey.infrastructure.gh.services.action import Action
+    from vibey.infrastructure.gh.services.versioning import Versioning
 
     (repo / "pyproject.toml").write_text(
         '[project]\nname = "vibey-engine"\nversion = "1.0.0"\n', encoding="utf-8"
     )
     cfg = GhConfig(root=repo, pin_version=True, version_files=("pyproject.toml",))
-    install(cfg, hooks_path=False)
+    Action(cfg, hooks_path=False)
     assert 'python -m pip install --quiet "vibey-engine==1.0.0"' in (
         repo / ".github" / "workflows" / "merge-train.yml"
     ).read_text(encoding="utf-8")
 
-    written = apply_version(cfg, "1.1.0")
+    written = Versioning.apply_version(cfg, "1.1.0")
 
     assert ".github/workflows/merge-train.yml" in written
     assert 'python -m pip install --quiet "vibey-engine==1.1.0"' in (
         repo / ".github" / "workflows" / "merge-train.yml"
     ).read_text(encoding="utf-8")
-    assert installed(cfg, local=False)[0] is True
+    assert Action.installed(cfg, local=False)[0] is True
 
 
 def test_a_bump_rerenders_nothing_where_the_version_pins_nothing(repo):
     """An adopter that never turned the pin on renders nothing from the version."""
-    from vibey.infrastructure.gh.install import install
-    from vibey.infrastructure.gh.versioning import apply_version
+    from vibey.infrastructure.gh.services.action import Action
+    from vibey.infrastructure.gh.services.versioning import Versioning
 
     (repo / "pyproject.toml").write_text(
         '[project]\nname = "vibey-engine"\nversion = "1.0.0"\n', encoding="utf-8"
     )
     cfg = GhConfig(root=repo, version_files=("pyproject.toml",))
-    install(cfg, hooks_path=False)
-    written = apply_version(cfg, "1.1.0")
+    Action(cfg, hooks_path=False)
+    written = Versioning.apply_version(cfg, "1.1.0")
     assert written == ["pyproject.toml"]
 
 
 def test_a_bump_rerenders_nothing_when_the_workflows_were_never_deployed(repo):
     """`rerender_version_pinned` skips a managed workflow this repository does not have."""
-    from vibey.infrastructure.gh.install import rerender_version_pinned
+    from vibey.infrastructure.gh.services.action import Action
 
     (repo / "pyproject.toml").write_text(
         '[project]\nname = "vibey-engine"\nversion = "1.0.0"\n', encoding="utf-8"
     )
-    assert rerender_version_pinned(GhConfig(root=repo, pin_version=True)) == []
+    assert Action.rerender_version_pinned(GhConfig(root=repo, pin_version=True)) == []
 
 
 # ------------------------------------------------------------------ CITATION.cff
@@ -1443,13 +1455,13 @@ def test_a_citation_file_is_bumped_without_touching_the_format_version(repo):
     naive `version:` match would take it. The nested `version:` under
     `preferred-citation:` is indented, so the column-zero anchor excludes it too.
     """
-    from vibey.infrastructure.gh.versioning import apply_version, read_version
+    from vibey.infrastructure.gh.services.versioning import Versioning
 
     (repo / "CITATION.cff").write_text(CITATION, encoding="utf-8")
     cfg = GhConfig(root=repo, version_files=("CITATION.cff",))
 
-    assert read_version(cfg) == "0.6.0"
-    assert apply_version(cfg, "1.0.0") == ["CITATION.cff"]
+    assert Versioning.read_version(cfg) == "0.6.0"
+    assert Versioning.apply_version(cfg, "1.0.0") == ["CITATION.cff"]
 
     text = (repo / "CITATION.cff").read_text(encoding="utf-8")
     assert "cff-version: 1.2.0\n" in text
@@ -1465,29 +1477,29 @@ def test_a_citation_file_gets_its_release_date_beside_its_version(repo):
     """
     from datetime import UTC, date, datetime
 
-    from vibey.infrastructure.gh.versioning import apply_version
+    from vibey.infrastructure.gh.services.versioning import Versioning
 
     (repo / "CITATION.cff").write_text(
         CITATION + "references:\n  - date-released: 2001-01-01\n", encoding="utf-8"
     )
     cfg = GhConfig(root=repo, version_files=("CITATION.cff",))
 
-    apply_version(cfg, "1.0.0", released=date(2026, 9, 30))
+    Versioning.apply_version(cfg, "1.0.0", released=date(2026, 9, 30))
     text = (repo / "CITATION.cff").read_text(encoding="utf-8")
     assert '\ndate-released: "2026-09-30"\n' in text
     assert "  - date-released: 2001-01-01\n" in text
 
-    apply_version(cfg, "1.0.1")
+    Versioning.apply_version(cfg, "1.0.1")
     today = datetime.now(UTC).date().isoformat()
     assert f'\ndate-released: "{today}"\n' in (repo / "CITATION.cff").read_text(encoding="utf-8")
 
 
 def test_a_citation_file_without_a_release_date_gains_none(repo):
-    from vibey.infrastructure.gh.versioning import apply_version
+    from vibey.infrastructure.gh.services.versioning import Versioning
 
     (repo / "CITATION.cff").write_text("cff-version: 1.2.0\nversion: 0.1.0\n", encoding="utf-8")
     cfg = GhConfig(root=repo, version_files=("CITATION.cff",))
-    apply_version(cfg, "0.2.0")
+    Versioning.apply_version(cfg, "0.2.0")
     assert (repo / "CITATION.cff").read_text(
         encoding="utf-8"
     ) == "cff-version: 1.2.0\nversion: 0.2.0\n"
@@ -1496,22 +1508,22 @@ def test_a_citation_file_without_a_release_date_gains_none(repo):
 def test_a_citation_file_is_read_at_a_ref(repo):
     import subprocess
 
-    from vibey.infrastructure.gh.versioning import read_version_at
+    from vibey.infrastructure.gh.services.versioning import Versioning
 
     (repo / "CITATION.cff").write_text(CITATION, encoding="utf-8")
     subprocess.run(["git", "add", "CITATION.cff"], cwd=repo, check=True)
     subprocess.run(["git", "commit", "-m", "chore: citation", "--no-verify"], cwd=repo, check=True)
     cfg = GhConfig(root=repo, version_files=("CITATION.cff",))
-    assert read_version_at(cfg, "HEAD") == "0.6.0"
+    assert Versioning.read_version_at(cfg, "HEAD") == "0.6.0"
 
 
 def test_a_citation_file_without_a_version_is_an_error_not_a_silent_skip(repo):
-    from vibey.infrastructure.gh.versioning import apply_version
+    from vibey.infrastructure.gh.services.versioning import Versioning
 
     (repo / "CITATION.cff").write_text("cff-version: 1.2.0\ntitle: thing\n", encoding="utf-8")
     cfg = GhConfig(root=repo, version_files=("CITATION.cff",))
     with pytest.raises(RuntimeError, match="expected one top-level version:"):
-        apply_version(cfg, "1.0.0")
+        Versioning.apply_version(cfg, "1.0.0")
 
 
 def test_a_citation_file_with_no_version_falls_through_to_the_next_file(repo):
@@ -1522,7 +1534,7 @@ def test_a_citation_file_with_no_version_falls_through_to_the_next_file(repo):
     """
     import subprocess
 
-    from vibey.infrastructure.gh.versioning import read_version, read_version_at
+    from vibey.infrastructure.gh.services.versioning import Versioning
 
     (repo / "CITATION.cff").write_text("cff-version: 1.2.0\ntitle: thing\n", encoding="utf-8")
     (repo / "pyproject.toml").write_text(
@@ -1530,11 +1542,11 @@ def test_a_citation_file_with_no_version_falls_through_to_the_next_file(repo):
     )
     cfg = GhConfig(root=repo, version_files=("CITATION.cff", "pyproject.toml"))
 
-    assert read_version(cfg) == "2.5.0"
+    assert Versioning.read_version(cfg) == "2.5.0"
 
     subprocess.run(["git", "add", "CITATION.cff", "pyproject.toml"], cwd=repo, check=True)
     subprocess.run(["git", "commit", "-m", "chore: both", "--no-verify"], cwd=repo, check=True)
-    assert read_version_at(cfg, "HEAD") == "2.5.0"
+    assert Versioning.read_version_at(cfg, "HEAD") == "2.5.0"
 
 
 @pytest.mark.parametrize(
@@ -1553,8 +1565,8 @@ def test_a_citation_file_with_no_version_falls_through_to_the_next_file(repo):
 def test_a_staged_bump_is_raised_only_when_the_range_owes_more(repo, staged, message, owed):
     import subprocess
 
-    from vibey.infrastructure.gh import versioning
-    from vibey.infrastructure.gh.config import load_config
+    from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
+    from vibey.infrastructure.gh.services.versioning import Versioning
 
     def git(*a):
         subprocess.run(["git", *a], cwd=repo, capture_output=True, check=True)
@@ -1572,7 +1584,7 @@ def test_a_staged_bump_is_raised_only_when_the_range_owes_more(repo, staged, mes
     stamp("1.0.0")
     git("add", "-A")
     git("commit", "-qm", "base")
-    cfg = load_config(repo)
+    cfg = InfrastructureGhConfig.load_config(repo)
     git("branch", "release-line")
     stamp(staged)
     git("add", "-A")
@@ -1582,7 +1594,7 @@ def test_a_staged_bump_is_raised_only_when_the_range_owes_more(repo, staged, mes
     git("add", "-A")
     git("commit", "-qm", message)
 
-    decided, why = versioning.decide(cfg, "release-line")
+    decided, why = Versioning.decide(cfg, "release-line")
     assert decided == owed
     if owed is None:
         assert "deliberate bump" in why
@@ -1590,7 +1602,7 @@ def test_a_staged_bump_is_raised_only_when_the_range_owes_more(repo, staged, mes
         assert why.startswith(f"staged {staged} raised to {owed}:")
         assert "declares a break" in why
     # the merge-time re-derivation (#254) asks the same question and gets the same answer
-    assert versioning.owed_at(cfg, "release-line", "HEAD")[0] == owed
+    assert Versioning.owed_at(cfg, "release-line", "HEAD")[0] == owed
 
 
 def test_a_staged_bump_over_a_range_that_reaches_no_user_is_kept(repo):
@@ -1598,8 +1610,8 @@ def test_a_staged_bump_over_a_range_that_reaches_no_user_is_kept(repo):
     staged bump exactly as the deliberate bump it is."""
     import subprocess
 
-    from vibey.infrastructure.gh import versioning
-    from vibey.infrastructure.gh.config import load_config
+    from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
+    from vibey.infrastructure.gh.services.versioning import Versioning
 
     def git(*a):
         subprocess.run(["git", *a], cwd=repo, capture_output=True, check=True)
@@ -1613,13 +1625,13 @@ def test_a_staged_bump_over_a_range_that_reaches_no_user_is_kept(repo):
     (repo / "manifest.json").write_text('{"metadata": {"version": "1.0.0"}}\n')
     git("add", "-A")
     git("commit", "-qm", "base")
-    cfg = load_config(repo)
+    cfg = InfrastructureGhConfig.load_config(repo)
     git("branch", "release-line")
     (repo / "manifest.json").write_text('{"metadata": {"version": "1.1.0"}}\n')
     (repo / "docs.md").write_text("words\n")
     git("add", "-A")
     git("commit", "-qm", "feat!: a break in the docs only")
-    decided, why = versioning.decide(cfg, "release-line")
+    decided, why = Versioning.decide(cfg, "release-line")
     assert decided is None and "deliberate bump" in why
 
 
@@ -1651,7 +1663,7 @@ def test_a_declared_regenerator_rewrites_what_embeds_the_version_into_the_bump(t
     root = _regen_repo(tmp_path)
     (root / "notes.txt").write_text("an unrelated edit\n")
 
-    written = versioning.apply_version(_regen_cfg(root, ("python", "render.py")), "1.3.0")
+    written = Versioning.apply_version(_regen_cfg(root, ("python", "render.py")), "1.3.0")
 
     assert written == ["v.py", "page.md"]
     assert (root / "page.md").read_text() == "at 1.3.0\n"
@@ -1660,7 +1672,7 @@ def test_a_declared_regenerator_rewrites_what_embeds_the_version_into_the_bump(t
 def test_a_dev_build_does_not_regenerate(tmp_path):
     root = _regen_repo(tmp_path)
 
-    written = versioning.apply_version(
+    written = Versioning.apply_version(
         _regen_cfg(root, ("python", "render.py")), "1.3.0.dev4", regenerate=False
     )
 
@@ -1671,7 +1683,7 @@ def test_a_dev_build_does_not_regenerate(tmp_path):
 def test_a_regenerator_that_fails_stops_the_release(tmp_path):
     root = _regen_repo(tmp_path)
     with pytest.raises(RuntimeError, match=r"version\.regenerate .*failed: cannot render"):
-        versioning.apply_version(
+        Versioning.apply_version(
             _regen_cfg(root, ("python", "-c", "raise SystemExit('cannot render')")), "1.3.0"
         )
 
@@ -1679,12 +1691,12 @@ def test_a_regenerator_that_fails_stops_the_release(tmp_path):
 def test_regenerating_outside_a_work_tree_is_refused(tmp_path):
     (tmp_path / "v.py").write_text('__version__ = "1.2.3"\n')
     with pytest.raises(RuntimeError, match="needs a git work tree"):
-        versioning.apply_version(_regen_cfg(tmp_path, ("python", "-c", "pass")), "1.3.0")
+        Versioning.apply_version(_regen_cfg(tmp_path, ("python", "-c", "pass")), "1.3.0")
 
 
 def test_no_regenerators_touch_nothing_and_need_no_git(tmp_path):
     (tmp_path / "v.py").write_text('__version__ = "1.2.3"\n')
-    assert versioning.apply_version(_regen_cfg(tmp_path), "1.3.0") == ["v.py"]
+    assert Versioning.apply_version(_regen_cfg(tmp_path), "1.3.0") == ["v.py"]
 
 
 @pytest.mark.parametrize(
@@ -1693,17 +1705,17 @@ def test_no_regenerators_touch_nothing_and_need_no_git(tmp_path):
 def test_regenerate_must_be_a_list_of_argv_lists(tmp_path, raw):
     (tmp_path / ".vibey-gh.toml").write_text(f"[version]\nregenerate = {json.dumps(raw)}\n")
     with pytest.raises(ValueError, match="version.regenerate"):
-        load_config(tmp_path)
+        InfrastructureGhConfig.load_config(tmp_path)
 
 
 @pytest.mark.parametrize("raw", ['"4.6.0"', '"1"', '"10.20.30.40"'])
 def test_install_pin_is_read_as_a_release(tmp_path, raw):
     (tmp_path / ".vibey-gh.toml").write_text(f"[install]\npin_version = true\npin = {raw}\n")
-    assert load_config(tmp_path).pin == raw.strip('"')
+    assert InfrastructureGhConfig.load_config(tmp_path).pin == raw.strip('"')
 
 
 def test_install_pin_is_unset_by_default(tmp_path):
-    assert load_config(tmp_path).pin is None
+    assert InfrastructureGhConfig.load_config(tmp_path).pin is None
 
 
 @pytest.mark.parametrize(
@@ -1725,46 +1737,51 @@ def test_install_pin_must_be_an_exact_release(tmp_path, raw):
     """Rendered into `pip install "<package>==<pin>"`: a release segment and nothing else."""
     (tmp_path / ".vibey-gh.toml").write_text(f"[install]\npin_version = true\npin = {raw}\n")
     with pytest.raises(ValueError, match=r"install\.pin must be"):
-        load_config(tmp_path)
+        InfrastructureGhConfig.load_config(tmp_path)
 
 
 def test_install_pin_without_pin_version_is_refused(tmp_path):
     """A key that silently does nothing is the defect fallback_pin exists to end."""
     (tmp_path / ".vibey-gh.toml").write_text('[install]\npin = "4.6.0"\n')
     with pytest.raises(ValueError, match=r"install\.pin needs install\.pin_version = true"):
-        load_config(tmp_path)
+        InfrastructureGhConfig.load_config(tmp_path)
 
 
 @pytest.mark.parametrize("raw", ['"0"', "true", "false", "-1", "1.5", "[0]"])
 def test_max_major_must_be_a_non_negative_int(tmp_path, raw):
     (tmp_path / ".vibey-gh.toml").write_text(f"[version]\nmax_major = {raw}\n")
     with pytest.raises(ValueError, match=r"version\.max_major"):
-        load_config(tmp_path)
+        InfrastructureGhConfig.load_config(tmp_path)
 
 
 @pytest.mark.parametrize(("raw", "expected"), [("0", 0), ("1", 1), (None, None)])
 def test_max_major_is_read_as_an_int_or_left_unset(tmp_path, raw, expected):
     line = "" if raw is None else f"max_major = {raw}\n"
     (tmp_path / ".vibey-gh.toml").write_text(f"[version]\n{line}")
-    assert load_config(tmp_path).max_major == expected
+    assert InfrastructureGhConfig.load_config(tmp_path).max_major == expected
 
 
 def test_regenerate_is_read_as_argv_tuples(tmp_path):
     (tmp_path / ".vibey-gh.toml").write_text(
         '[version]\nregenerate = [["python", "scripts/render.py", "render"]]\n'
     )
-    assert load_config(tmp_path).version_regenerate == (("python", "scripts/render.py", "render"),)
+    assert InfrastructureGhConfig.load_config(tmp_path).version_regenerate == (
+        ("python", "scripts/render.py", "render"),
+    )
 
 
 def test_promotion_schedules_default_to_the_weekly_backstop(tmp_path):
-    assert load_config(tmp_path).promotion_schedules == ("17 8 * * 1",)
+    assert InfrastructureGhConfig.load_config(tmp_path).promotion_schedules == ("17 8 * * 1",)
 
 
 def test_promotion_schedules_are_read_and_deduplicated(tmp_path):
     (tmp_path / ".vibey-gh.toml").write_text(
         '[promotion]\nschedules = ["17 8 * * 1", "17 8 1 * *", "17 8 1 * *"]\n'
     )
-    assert load_config(tmp_path).promotion_schedules == ("17 8 * * 1", "17 8 1 * *")
+    assert InfrastructureGhConfig.load_config(tmp_path).promotion_schedules == (
+        "17 8 * * 1",
+        "17 8 1 * *",
+    )
 
 
 @pytest.mark.parametrize(
@@ -1773,33 +1790,35 @@ def test_promotion_schedules_are_read_and_deduplicated(tmp_path):
 def test_a_promotion_schedule_must_be_a_five_field_cron(tmp_path, raw):
     (tmp_path / ".vibey-gh.toml").write_text(f"[promotion]\nschedules = {raw}\n")
     if raw == '"17 8 * * 1"':  # a bare string is one cron, read as a list of one
-        assert load_config(tmp_path).promotion_schedules == ("17 8 * * 1",)
+        assert InfrastructureGhConfig.load_config(tmp_path).promotion_schedules == ("17 8 * * 1",)
         return
     with pytest.raises(ValueError, match="promotion.schedules"):
-        load_config(tmp_path)
+        InfrastructureGhConfig.load_config(tmp_path)
 
 
 def test_the_promotion_template_carries_the_declared_schedules():
     text = (
         "on:\n  workflow_run:\n    types: [completed]\n"
-        + install.PROMOTION_SCHEDULE
+        + Action.PROMOTION_SCHEDULE
         + "  workflow_dispatch:\n"
     )
-    assert install._promotion_schedules(text, ("17 8 * * 1",)) == text
-    monthly = install._promotion_schedules(text, ("17 8 * * 1", "17 8 1 * *"))
+    assert Action._promotion_schedules(text, ("17 8 * * 1",)) == text
+    monthly = Action._promotion_schedules(text, ("17 8 * * 1", "17 8 1 * *"))
     assert '    - cron: "17 8 * * 1"\n    - cron: "17 8 1 * *"\n  workflow_dispatch' in monthly
-    assert "schedule:" not in install._promotion_schedules(text, ())
-    assert install._promotion_schedules("no schedule here", ("1 1 1 1 1",)) == "no schedule here"
+    assert "schedule:" not in Action._promotion_schedules(text, ())
+    assert Action._promotion_schedules("no schedule here", ("1 1 1 1 1",)) == "no schedule here"
 
 
 def test_the_shipped_promotion_template_spells_the_default_it_rewrites():
-    template = Path(install.__file__).parent / "templates" / "workflows" / "promote-to-main.yml"
-    assert install.PROMOTION_SCHEDULE in template.read_text(encoding="utf-8")
+    template = (
+        Path(Action.install.__file__).parent / "templates" / "workflows" / "promote-to-main.yml"
+    )
+    assert Action.PROMOTION_SCHEDULE in template.read_text(encoding="utf-8")
 
 
 def test_self_source_declared_tells_a_written_value_from_the_default(tmp_path):
-    from vibey.infrastructure.gh.config import load_config
+    from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 
-    assert load_config(tmp_path).self_source_declared is False
+    assert InfrastructureGhConfig.load_config(tmp_path).self_source_declared is False
     (tmp_path / ".vibey-gh.toml").write_text('[install]\nself_source = "."\n')
-    assert load_config(tmp_path).self_source_declared is True
+    assert InfrastructureGhConfig.load_config(tmp_path).self_source_declared is True

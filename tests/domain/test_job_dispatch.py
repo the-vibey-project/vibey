@@ -10,20 +10,17 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from vibey.domain.engine.errors import MalformedDispatch, VibeyError
-from vibey.domain.engine.interfaces.job_dispatch_interface import (
+from vibey.domain.engine.models.malformed_dispatch import MalformedDispatch
+from vibey.domain.engine.models.vibey_error import VibeyError
+from vibey.domain.engine.services.interfaces.job_dispatch_codec_interface import (
     JobDispatchCodecInterface,
-    QueueNamesInterface,
-    WaitTierPlanInterface,
 )
-from vibey.domain.engine.job_dispatch import (
-    JOB_DISPATCH_CODEC,
-    JOB_DISPATCH_SCHEMA,
-    JobDispatch,
-    JobDispatchCodec,
-    QueueNames,
-    WaitTierPlan,
-)
+from vibey.domain.engine.services.interfaces.queue_names_interface import QueueNamesInterface
+from vibey.domain.engine.services.interfaces.wait_tier_plan_interface import WaitTierPlanInterface
+from vibey.domain.engine.services.job_dispatch import JobDispatch
+from vibey.domain.engine.services.job_dispatch_codec import JobDispatchCodec
+from vibey.domain.engine.services.queue_names import QueueNames
+from vibey.domain.engine.services.wait_tier_plan import WaitTierPlan
 
 JOB = UUID(int=1)
 PROJECT = UUID(int=2)
@@ -57,22 +54,30 @@ dispatches = st.builds(
 
 @given(dispatches)
 def test_round_trip_property(dispatch: JobDispatch) -> None:
-    assert JOB_DISPATCH_CODEC.decode(JOB_DISPATCH_CODEC.encode(dispatch)) == dispatch
-    assert JOB_DISPATCH_CODEC.from_bytes(JOB_DISPATCH_CODEC.to_bytes(dispatch)) == dispatch
+    assert (
+        JobDispatch.job_dispatch_codec().decode(JobDispatch.job_dispatch_codec().encode(dispatch))
+        == dispatch
+    )
+    assert (
+        JobDispatch.job_dispatch_codec().from_bytes(
+            JobDispatch.job_dispatch_codec().to_bytes(dispatch)
+        )
+        == dispatch
+    )
 
 
 def test_the_encoding_has_exactly_the_schemas_keys() -> None:
-    assert JOB_DISPATCH_CODEC.encode(_dispatch()) == {
-        "schema": JOB_DISPATCH_SCHEMA,
+    assert JobDispatch.job_dispatch_codec().encode(_dispatch()) == {
+        "schema": JobDispatch.JOB_DISPATCH_SCHEMA,
         "job_id": str(JOB),
         "project_id": str(PROJECT),
         "dispatch_seq": 1,
         "kind": "build",
         "not_before": NOW.isoformat(),
     }
-    assert JOB_DISPATCH_SCHEMA == "vibey.job.dispatch/1"
-    assert JOB_DISPATCH_CODEC.to_bytes(_dispatch()) == json.dumps(
-        JOB_DISPATCH_CODEC.encode(_dispatch()), sort_keys=True
+    assert JobDispatch.JOB_DISPATCH_SCHEMA == "vibey.job.dispatch/1"
+    assert JobDispatch.job_dispatch_codec().to_bytes(_dispatch()) == json.dumps(
+        JobDispatch.job_dispatch_codec().encode(_dispatch()), sort_keys=True
     ).encode("utf-8")
 
 
@@ -90,7 +95,7 @@ def test_a_dispatch_refuses_each_violation(build: Any, message: str) -> None:
 
 
 def _valid() -> dict[str, object]:
-    return JOB_DISPATCH_CODEC.encode(_dispatch())
+    return JobDispatch.job_dispatch_codec().encode(_dispatch())
 
 
 def _without(key: str) -> dict[str, object]:
@@ -121,13 +126,13 @@ MALFORMED = [
 @pytest.mark.parametrize("raw", [pytest.param(r, id=i) for i, r in MALFORMED])
 def test_decode_rejects_each_malformation(raw: dict[str, object]) -> None:
     with pytest.raises(MalformedDispatch):
-        JOB_DISPATCH_CODEC.decode(raw)
+        JobDispatch.job_dispatch_codec().decode(raw)
 
 
 @pytest.mark.parametrize("body", [b"not json", b"\xff\xfe", b"[]", b"null", b'{"schema": 1}'])
 def test_from_bytes_rejects_each_malformed_body(body: bytes) -> None:
     with pytest.raises(MalformedDispatch):
-        JOB_DISPATCH_CODEC.from_bytes(body)
+        JobDispatch.job_dispatch_codec().from_bytes(body)
 
 
 def test_malformed_dispatch_is_a_vibey_error() -> None:
@@ -219,7 +224,7 @@ def test_choose_property(tiers: list[int], seconds: int) -> None:
 
 
 def test_classes_satisfy_their_interfaces() -> None:
-    assert isinstance(JOB_DISPATCH_CODEC, JobDispatchCodecInterface)
+    assert isinstance(JobDispatch.job_dispatch_codec(), JobDispatchCodecInterface)
     assert isinstance(JobDispatchCodec(), JobDispatchCodecInterface)
     assert isinstance(QueueNames(), QueueNamesInterface)
     assert isinstance(WaitTierPlan((1,)), WaitTierPlanInterface)

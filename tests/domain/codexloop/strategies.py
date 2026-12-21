@@ -7,22 +7,21 @@ import dataclasses
 
 from hypothesis import strategies as st
 
-from vibey.domain.codexloop.capacity import PlanWindows, RateLimitWindow
-from vibey.domain.codexloop.error_codes import (
-    AUTH_CODES,
-    FATAL_CODES,
-    QUOTA_CODES,
-    THROTTLE_CODES,
-    TRANSIENT_CODES,
-    WINDOW_CODES,
-)
-from vibey.domain.codexloop.signals import TurnSignals
+from vibey.domain.codexloop.models.plan_windows import PlanWindows
+from vibey.domain.codexloop.models.rate_limit_window import RateLimitWindow
+from vibey.domain.codexloop.models.turn_signals import TurnSignals
+from vibey.domain.codexloop.services.error_codes import ErrorCodes
 
 KNOWN_CODES: frozenset[str] = (
-    QUOTA_CODES | AUTH_CODES | WINDOW_CODES | THROTTLE_CODES | TRANSIENT_CODES | FATAL_CODES
+    ErrorCodes.QUOTA_CODES
+    | ErrorCodes.AUTH_CODES
+    | ErrorCodes.WINDOW_CODES
+    | ErrorCodes.THROTTLE_CODES
+    | ErrorCodes.TRANSIENT_CODES
+    | ErrorCodes.FATAL_CODES
 )
 
-NON_WAITABLE_CODES: tuple[str, ...] = tuple(sorted(QUOTA_CODES | AUTH_CODES))
+NON_WAITABLE_CODES: tuple[str, ...] = tuple(sorted(ErrorCodes.QUOTA_CODES | ErrorCodes.AUTH_CODES))
 
 
 def unknown_error_tokens() -> st.SearchStrategy[str | None]:

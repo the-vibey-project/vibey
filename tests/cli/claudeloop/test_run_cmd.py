@@ -18,19 +18,15 @@ from click.testing import Result
 from typer.testing import CliRunner
 
 from tests.system.claudeloop.capability_documents import DIGEST, CapabilityDocumentWriter
-from vibey.bootstrap.claudeloop import bootstrap
-from vibey.bootstrap.claudeloop.bootstrap import RunnerContext
-from vibey.capabilities.runners.mcp_server_spec import McpServerSpec
-from vibey.capabilities.runners.scrubbed_exec import LAUNCHER_MODULE
-from vibey.cli.claudeloop.app import app
-from vibey.cli.claudeloop.commands.run import _parse_connector
-from vibey.domain.claudeloop.capabilities import CLAUDE_BUILTIN_WEB_TOOLS, AppliedCapabilities
-from vibey.infrastructure.claudeloop.agent.gateway import ClaudeAgentGateway
-from vibey.infrastructure.claudeloop.agent.scripted import (
-    ALLOW_TEST_AGENT_ENV,
-    TEST_AGENT_SCRIPT_ENV,
-)
-from vibey.infrastructure.claudeloop.resources.store import RunResourceStore
+from vibey.bootstrap.claudeloop.services.runner_context import RunnerContext
+from vibey.capabilities.runners.models.mcp_server_spec import McpServerSpec
+from vibey.capabilities.runners.services.scrubbed_exec import ScrubbedExec
+from vibey.cli.claudeloop.controllers.app import App
+from vibey.cli.claudeloop.services.run import Run
+from vibey.domain.claudeloop.services.applied_capabilities import AppliedCapabilities
+from vibey.infrastructure.claudeloop.repositories.run_resource_store import RunResourceStore
+from vibey.infrastructure.claudeloop.services.claude_agent_gateway import ClaudeAgentGateway
+from vibey.infrastructure.claudeloop.services.scripted import Scripted
 
 runner = CliRunner()
 _ENV = {"NO_COLOR": "1", "TERM": "dumb"}
@@ -38,45 +34,45 @@ _ENV = {"NO_COLOR": "1", "TERM": "dumb"}
 
 class TestParseConnector:
     def test_name_url(self) -> None:
-        name, cfg = _parse_connector("myconn=https://example.com")
+        name, cfg = Run._parse_connector("myconn=https://example.com")
         assert name == "myconn"
         assert cfg == {"url": "https://example.com"}
 
     def test_name_json(self) -> None:
         spec = 'myconn={"url": "http://localhost:8080", "key": "val"}'
-        name, cfg = _parse_connector(spec)
+        name, cfg = Run._parse_connector(spec)
         assert name == "myconn"
         assert cfg["url"] == "http://localhost:8080"
         assert cfg["key"] == "val"
 
     def test_no_equals_raises(self) -> None:
         with pytest.raises(ValueError, match="connector must be NAME="):
-            _parse_connector("noequals")
+            Run._parse_connector("noequals")
 
     def test_empty_name_raises(self) -> None:
         with pytest.raises(ValueError, match="connector name must not be blank"):
-            _parse_connector("=value")
+            Run._parse_connector("=value")
 
     def test_whitespace_trimmed(self) -> None:
-        name, cfg = _parse_connector("  conn  =  http://x  ")
+        name, cfg = Run._parse_connector("  conn  =  http://x  ")
         assert name == "conn"
         assert cfg == {"url": "http://x"}
 
     def test_invalid_json_raises(self) -> None:
         with pytest.raises(json.JSONDecodeError):
-            _parse_connector("conn={bad json}")
+            Run._parse_connector("conn={bad json}")
 
 
 class TestRunCommandErrors:
     def test_run_bad_plan_file(self) -> None:
-        result = runner.invoke(app, ["run", "/does/not/exist.md"], env=_ENV)
+        result = runner.invoke(App.app, ["run", "/does/not/exist.md"], env=_ENV)
         assert result.exit_code != 0
 
     def test_run_invalid_slash(self, tmp_path: Path) -> None:
         plan = tmp_path / "plan.md"
         plan.write_text("# Plan\nDo something", encoding="utf-8")
         result = runner.invoke(
-            app,
+            App.app,
             ["run", str(plan), "--slash", "no-prefix"],
             env=_ENV,
         )
@@ -87,7 +83,7 @@ class TestRunCommandErrors:
         plan = tmp_path / "plan.md"
         plan.write_text("# Plan\nDo something", encoding="utf-8")
         result = runner.invoke(
-            app,
+            App.app,
             ["run", str(plan), "--connector", "noequalssign"],
             env=_ENV,
         )
@@ -98,7 +94,7 @@ class TestRunCommandErrors:
         plan = tmp_path / "plan.md"
         plan.write_text("# Plan\nDo something", encoding="utf-8")
         result = runner.invoke(
-            app,
+            App.app,
             ["run", str(plan), "--wind-down-at", "not-a-valid-time"],
             env=_ENV,
         )
@@ -122,12 +118,17 @@ class TestRunSuccess:
         mock_result.reason = "done"
 
         with (
-            patch("vibey.cli.claudeloop.commands.run.load_config") as mock_config,
-            patch("vibey.cli.claudeloop.commands.run.configure_logging"),
-            patch("vibey.cli.claudeloop.commands.run.parse_plan_file") as mock_parse,
-            patch("vibey.cli.claudeloop.commands.run.bootstrap") as mock_bootstrap,
             patch(
-                "vibey.cli.claudeloop.commands.run.run_from_plan_file", new_callable=AsyncMock
+                "vibey.infrastructure.claudeloop.services.runner_config.RunnerConfig.load_config"
+            ) as mock_config,
+            patch("vibey.infrastructure.claudeloop.services.logging.Logging.configure_logging"),
+            patch(
+                "vibey.application.claudeloop.services.run_plan.RunPlan.parse_plan_file"
+            ) as mock_parse,
+            patch("vibey.cli.claudeloop.services.run.RunnerContext") as mock_bootstrap,
+            patch(
+                "vibey.application.claudeloop.services.run_plan.RunPlan.run_from_plan_file",
+                new_callable=AsyncMock,
             ) as mock_run,
         ):
             mock_config.return_value = MagicMock(
@@ -140,7 +141,7 @@ class TestRunSuccess:
             mock_run.return_value = mock_result
 
             result = runner.invoke(
-                app,
+                App.app,
                 ["run", str(plan)],
                 env=_ENV,
             )
@@ -161,12 +162,17 @@ class TestRunSuccess:
         mock_result.reason = "credits exhausted"
 
         with (
-            patch("vibey.cli.claudeloop.commands.run.load_config") as mock_config,
-            patch("vibey.cli.claudeloop.commands.run.configure_logging"),
-            patch("vibey.cli.claudeloop.commands.run.parse_plan_file") as mock_parse,
-            patch("vibey.cli.claudeloop.commands.run.bootstrap") as mock_bootstrap,
             patch(
-                "vibey.cli.claudeloop.commands.run.run_from_plan_file", new_callable=AsyncMock
+                "vibey.infrastructure.claudeloop.services.runner_config.RunnerConfig.load_config"
+            ) as mock_config,
+            patch("vibey.infrastructure.claudeloop.services.logging.Logging.configure_logging"),
+            patch(
+                "vibey.application.claudeloop.services.run_plan.RunPlan.parse_plan_file"
+            ) as mock_parse,
+            patch("vibey.cli.claudeloop.services.run.RunnerContext") as mock_bootstrap,
+            patch(
+                "vibey.application.claudeloop.services.run_plan.RunPlan.run_from_plan_file",
+                new_callable=AsyncMock,
             ) as mock_run,
         ):
             mock_config.return_value = MagicMock(
@@ -179,7 +185,7 @@ class TestRunSuccess:
             mock_run.return_value = mock_result
 
             result = runner.invoke(
-                app,
+                App.app,
                 ["run", str(plan)],
                 env=_ENV,
             )
@@ -201,14 +207,22 @@ class TestRunSuccess:
         mock_result.reason = "wind-down: operator requested"
 
         with (
-            patch("vibey.cli.claudeloop.commands.run.load_config") as mock_config,
-            patch("vibey.cli.claudeloop.commands.run.configure_logging"),
-            patch("vibey.cli.claudeloop.commands.run.parse_plan_file") as mock_parse,
-            patch("vibey.cli.claudeloop.commands.run.bootstrap") as mock_bootstrap,
             patch(
-                "vibey.cli.claudeloop.commands.run.run_from_plan_file", new_callable=AsyncMock
+                "vibey.infrastructure.claudeloop.services.runner_config.RunnerConfig.load_config"
+            ) as mock_config,
+            patch("vibey.infrastructure.claudeloop.services.logging.Logging.configure_logging"),
+            patch(
+                "vibey.application.claudeloop.services.run_plan.RunPlan.parse_plan_file"
+            ) as mock_parse,
+            patch("vibey.cli.claudeloop.services.run.RunnerContext") as mock_bootstrap,
+            patch(
+                "vibey.application.claudeloop.services.run_plan.RunPlan.run_from_plan_file",
+                new_callable=AsyncMock,
             ) as mock_run,
-            patch("vibey.cli.claudeloop.commands.run.HANDOFF_MARKER_FILENAME", "HANDOFF.md"),
+            patch(
+                "vibey.domain.claudeloop.services.handoff_marker.HandoffMarker.HANDOFF_MARKER_FILENAME",
+                "HANDOFF.md",
+            ),
         ):
             mock_config.return_value = MagicMock(
                 log_file=None,
@@ -220,7 +234,7 @@ class TestRunSuccess:
             mock_run.return_value = mock_result
 
             result = runner.invoke(
-                app,
+                App.app,
                 ["run", str(plan)],
                 env=_ENV,
             )
@@ -241,12 +255,17 @@ class TestRunSuccess:
         mock_result.reason = "stopped by operator"
 
         with (
-            patch("vibey.cli.claudeloop.commands.run.load_config") as mock_config,
-            patch("vibey.cli.claudeloop.commands.run.configure_logging"),
-            patch("vibey.cli.claudeloop.commands.run.parse_plan_file") as mock_parse,
-            patch("vibey.cli.claudeloop.commands.run.bootstrap") as mock_bootstrap,
             patch(
-                "vibey.cli.claudeloop.commands.run.run_from_plan_file", new_callable=AsyncMock
+                "vibey.infrastructure.claudeloop.services.runner_config.RunnerConfig.load_config"
+            ) as mock_config,
+            patch("vibey.infrastructure.claudeloop.services.logging.Logging.configure_logging"),
+            patch(
+                "vibey.application.claudeloop.services.run_plan.RunPlan.parse_plan_file"
+            ) as mock_parse,
+            patch("vibey.cli.claudeloop.services.run.RunnerContext") as mock_bootstrap,
+            patch(
+                "vibey.application.claudeloop.services.run_plan.RunPlan.run_from_plan_file",
+                new_callable=AsyncMock,
             ) as mock_run,
         ):
             mock_config.return_value = MagicMock(
@@ -259,7 +278,7 @@ class TestRunSuccess:
             mock_run.return_value = mock_result
 
             result = runner.invoke(
-                app,
+                App.app,
                 ["run", str(plan)],
                 env=_ENV,
             )
@@ -270,10 +289,14 @@ class TestRunSuccess:
         plan.write_text("# Test Plan\nDo something\n", encoding="utf-8")
 
         with (
-            patch("vibey.cli.claudeloop.commands.run.load_config") as mock_config,
-            patch("vibey.cli.claudeloop.commands.run.configure_logging"),
-            patch("vibey.cli.claudeloop.commands.run.parse_plan_file") as mock_parse,
-            patch("vibey.cli.claudeloop.commands.run.bootstrap") as mock_bootstrap,
+            patch(
+                "vibey.infrastructure.claudeloop.services.runner_config.RunnerConfig.load_config"
+            ) as mock_config,
+            patch("vibey.infrastructure.claudeloop.services.logging.Logging.configure_logging"),
+            patch(
+                "vibey.application.claudeloop.services.run_plan.RunPlan.parse_plan_file"
+            ) as mock_parse,
+            patch("vibey.cli.claudeloop.services.run.RunnerContext") as mock_bootstrap,
         ):
             mock_config.return_value = MagicMock(
                 log_file=None,
@@ -284,7 +307,7 @@ class TestRunSuccess:
             mock_bootstrap.build_runner.side_effect = ValueError("bad config")
 
             result = runner.invoke(
-                app,
+                App.app,
                 ["run", str(plan)],
                 env=_ENV,
             )
@@ -295,10 +318,14 @@ class TestRunSuccess:
         plan.write_text("# Test Plan\nDo something\n", encoding="utf-8")
 
         with (
-            patch("vibey.cli.claudeloop.commands.run.load_config") as mock_config,
-            patch("vibey.cli.claudeloop.commands.run.configure_logging"),
-            patch("vibey.cli.claudeloop.commands.run.parse_plan_file") as mock_parse,
-            patch("vibey.cli.claudeloop.commands.run.bootstrap") as mock_bootstrap,
+            patch(
+                "vibey.infrastructure.claudeloop.services.runner_config.RunnerConfig.load_config"
+            ) as mock_config,
+            patch("vibey.infrastructure.claudeloop.services.logging.Logging.configure_logging"),
+            patch(
+                "vibey.application.claudeloop.services.run_plan.RunPlan.parse_plan_file"
+            ) as mock_parse,
+            patch("vibey.cli.claudeloop.services.run.RunnerContext") as mock_bootstrap,
         ):
             mock_config.return_value = MagicMock(
                 log_file=None,
@@ -309,7 +336,7 @@ class TestRunSuccess:
             mock_bootstrap.build_runner.side_effect = FileExistsError("exists")
 
             result = runner.invoke(
-                app,
+                App.app,
                 ["run", str(plan), "--run-id", "dupe"],
                 env=_ENV,
             )
@@ -321,21 +348,25 @@ class TestRunSuccess:
         plan.write_text("# Test Plan\nDo something\n", encoding="utf-8")
 
         with (
-            patch("vibey.cli.claudeloop.commands.run.load_config") as mock_config,
-            patch("vibey.cli.claudeloop.commands.run.configure_logging"),
-            patch("vibey.cli.claudeloop.commands.run.parse_plan_file") as mock_parse,
+            patch(
+                "vibey.infrastructure.claudeloop.services.runner_config.RunnerConfig.load_config"
+            ) as mock_config,
+            patch("vibey.infrastructure.claudeloop.services.logging.Logging.configure_logging"),
+            patch(
+                "vibey.application.claudeloop.services.run_plan.RunPlan.parse_plan_file"
+            ) as mock_parse,
         ):
             mock_config.return_value = MagicMock(
                 log_file=None,
                 log_level="INFO",
                 done_marker=None,
             )
-            from vibey.domain.claudeloop.errors import InvalidPlanError
+            from vibey.domain.claudeloop.models.invalid_plan_error import InvalidPlanError
 
             mock_parse.side_effect = InvalidPlanError("no heading")
 
             result = runner.invoke(
-                app,
+                App.app,
                 ["run", str(plan)],
                 env=_ENV,
             )
@@ -359,12 +390,17 @@ class TestRunSuccess:
         mock_result.reason = "done"
 
         with (
-            patch("vibey.cli.claudeloop.commands.run.load_config") as mock_config,
-            patch("vibey.cli.claudeloop.commands.run.configure_logging"),
-            patch("vibey.cli.claudeloop.commands.run.parse_plan_file") as mock_parse,
-            patch("vibey.cli.claudeloop.commands.run.bootstrap") as mock_bootstrap,
             patch(
-                "vibey.cli.claudeloop.commands.run.run_from_plan_file", new_callable=AsyncMock
+                "vibey.infrastructure.claudeloop.services.runner_config.RunnerConfig.load_config"
+            ) as mock_config,
+            patch("vibey.infrastructure.claudeloop.services.logging.Logging.configure_logging"),
+            patch(
+                "vibey.application.claudeloop.services.run_plan.RunPlan.parse_plan_file"
+            ) as mock_parse,
+            patch("vibey.cli.claudeloop.services.run.RunnerContext") as mock_bootstrap,
+            patch(
+                "vibey.application.claudeloop.services.run_plan.RunPlan.run_from_plan_file",
+                new_callable=AsyncMock,
             ) as mock_run,
         ):
             mock_config.return_value = MagicMock(
@@ -377,7 +413,7 @@ class TestRunSuccess:
             mock_run.return_value = mock_result
 
             result = runner.invoke(
-                app,
+                App.app,
                 ["run", str(plan), "--connector", "myconn=http://localhost"],
                 env=_ENV,
             )
@@ -413,15 +449,20 @@ class TestRunSuccess:
                     self._target()
 
         with (
-            patch("vibey.cli.claudeloop.commands.run.load_config") as mock_config,
-            patch("vibey.cli.claudeloop.commands.run.configure_logging"),
-            patch("vibey.cli.claudeloop.commands.run.parse_plan_file") as mock_parse,
-            patch("vibey.cli.claudeloop.commands.run.bootstrap") as mock_bootstrap,
             patch(
-                "vibey.cli.claudeloop.commands.run.run_from_plan_file", new_callable=AsyncMock
+                "vibey.infrastructure.claudeloop.services.runner_config.RunnerConfig.load_config"
+            ) as mock_config,
+            patch("vibey.infrastructure.claudeloop.services.logging.Logging.configure_logging"),
+            patch(
+                "vibey.application.claudeloop.services.run_plan.RunPlan.parse_plan_file"
+            ) as mock_parse,
+            patch("vibey.cli.claudeloop.services.run.RunnerContext") as mock_bootstrap,
+            patch(
+                "vibey.application.claudeloop.services.run_plan.RunPlan.run_from_plan_file",
+                new_callable=AsyncMock,
             ) as mock_run,
             patch(
-                "vibey.cli.claudeloop.commands.run.run_textual_app",
+                "vibey.infrastructure.claudeloop.services.stream_ui_support.StreamUiSupport.run_textual_app",
                 side_effect=RuntimeError("no tty available"),
             ),
             patch.object(real_threading, "Thread", _SyncThread),
@@ -436,7 +477,7 @@ class TestRunSuccess:
             mock_run.return_value = mock_result
 
             result = runner.invoke(
-                app,
+                App.app,
                 ["run", str(plan), "--stream-ui"],
                 env=_ENV,
             )
@@ -456,15 +497,20 @@ class TestRunSuccess:
         mock_context.run_dir.events_path = tmp_path / "events.jsonl"
 
         with (
-            patch("vibey.cli.claudeloop.commands.run.load_config") as mock_config,
-            patch("vibey.cli.claudeloop.commands.run.configure_logging"),
-            patch("vibey.cli.claudeloop.commands.run.parse_plan_file") as mock_parse,
-            patch("vibey.cli.claudeloop.commands.run.bootstrap") as mock_bootstrap,
             patch(
-                "vibey.cli.claudeloop.commands.run.run_from_plan_file", new_callable=AsyncMock
+                "vibey.infrastructure.claudeloop.services.runner_config.RunnerConfig.load_config"
+            ) as mock_config,
+            patch("vibey.infrastructure.claudeloop.services.logging.Logging.configure_logging"),
+            patch(
+                "vibey.application.claudeloop.services.run_plan.RunPlan.parse_plan_file"
+            ) as mock_parse,
+            patch("vibey.cli.claudeloop.services.run.RunnerContext") as mock_bootstrap,
+            patch(
+                "vibey.application.claudeloop.services.run_plan.RunPlan.run_from_plan_file",
+                new_callable=AsyncMock,
             ) as mock_run,
         ):
-            from vibey.domain.claudeloop.errors import InvalidPlanError
+            from vibey.domain.claudeloop.models.invalid_plan_error import InvalidPlanError
 
             mock_config.return_value = MagicMock(
                 log_file=None,
@@ -476,7 +522,7 @@ class TestRunSuccess:
             mock_run.side_effect = InvalidPlanError("bad plan at runtime")
 
             result = runner.invoke(
-                app,
+                App.app,
                 ["run", str(plan)],
                 env=_ENV,
             )
@@ -501,14 +547,22 @@ class TestRunSuccess:
         mock_result.reason = "wind-down: operator requested"
 
         with (
-            patch("vibey.cli.claudeloop.commands.run.load_config") as mock_config,
-            patch("vibey.cli.claudeloop.commands.run.configure_logging"),
-            patch("vibey.cli.claudeloop.commands.run.parse_plan_file") as mock_parse,
-            patch("vibey.cli.claudeloop.commands.run.bootstrap") as mock_bootstrap,
             patch(
-                "vibey.cli.claudeloop.commands.run.run_from_plan_file", new_callable=AsyncMock
+                "vibey.infrastructure.claudeloop.services.runner_config.RunnerConfig.load_config"
+            ) as mock_config,
+            patch("vibey.infrastructure.claudeloop.services.logging.Logging.configure_logging"),
+            patch(
+                "vibey.application.claudeloop.services.run_plan.RunPlan.parse_plan_file"
+            ) as mock_parse,
+            patch("vibey.cli.claudeloop.services.run.RunnerContext") as mock_bootstrap,
+            patch(
+                "vibey.application.claudeloop.services.run_plan.RunPlan.run_from_plan_file",
+                new_callable=AsyncMock,
             ) as mock_run,
-            patch("vibey.cli.claudeloop.commands.run.HANDOFF_MARKER_FILENAME", "HANDOFF.md"),
+            patch(
+                "vibey.domain.claudeloop.services.handoff_marker.HandoffMarker.HANDOFF_MARKER_FILENAME",
+                "HANDOFF.md",
+            ),
         ):
             mock_config.return_value = MagicMock(
                 log_file=None,
@@ -520,7 +574,7 @@ class TestRunSuccess:
             mock_run.return_value = mock_result
 
             result = runner.invoke(
-                app,
+                App.app,
                 ["run", str(plan)],
                 env=_ENV,
             )
@@ -546,12 +600,17 @@ class TestRunSuccess:
         mock_result.reason = "stopped by operator"
 
         with (
-            patch("vibey.cli.claudeloop.commands.run.load_config") as mock_config,
-            patch("vibey.cli.claudeloop.commands.run.configure_logging"),
-            patch("vibey.cli.claudeloop.commands.run.parse_plan_file") as mock_parse,
-            patch("vibey.cli.claudeloop.commands.run.bootstrap") as mock_bootstrap,
             patch(
-                "vibey.cli.claudeloop.commands.run.run_from_plan_file", new_callable=AsyncMock
+                "vibey.infrastructure.claudeloop.services.runner_config.RunnerConfig.load_config"
+            ) as mock_config,
+            patch("vibey.infrastructure.claudeloop.services.logging.Logging.configure_logging"),
+            patch(
+                "vibey.application.claudeloop.services.run_plan.RunPlan.parse_plan_file"
+            ) as mock_parse,
+            patch("vibey.cli.claudeloop.services.run.RunnerContext") as mock_bootstrap,
+            patch(
+                "vibey.application.claudeloop.services.run_plan.RunPlan.run_from_plan_file",
+                new_callable=AsyncMock,
             ) as mock_run,
         ):
             mock_config.return_value = MagicMock(
@@ -564,7 +623,7 @@ class TestRunSuccess:
             mock_run.return_value = mock_result
 
             result = runner.invoke(
-                app,
+                App.app,
                 ["run", str(plan)],
                 env=_ENV,
             )
@@ -590,15 +649,18 @@ class TestRunWithCapabilities:
         plan.write_text("# Plan\nDo something\n", encoding="utf-8")
         done = MagicMock(success=True, reason="done")
         with (
-            patch("vibey.cli.claudeloop.commands.run.configure_logging"),
+            patch("vibey.infrastructure.claudeloop.services.logging.Logging.configure_logging"),
             patch(
-                "vibey.cli.claudeloop.commands.run.run_from_plan_file",
+                "vibey.application.claudeloop.services.run_plan.RunPlan.run_from_plan_file",
                 new_callable=AsyncMock,
                 return_value=done,
             ) as session,
-            patch("vibey.bootstrap.claudeloop.bootstrap.resolve_test_agent_from_env") as scripted,
             patch(
-                "vibey.bootstrap.claudeloop.bootstrap.ClaudeAgentGateway", wraps=ClaudeAgentGateway
+                "vibey.infrastructure.claudeloop.services.scripted.Scripted.resolve_test_agent_from_env"
+            ) as scripted,
+            patch(
+                "vibey.infrastructure.claudeloop.services.claude_agent_gateway.ClaudeAgentGateway",
+                wraps=ClaudeAgentGateway,
             ) as gateway,
         ):
             self.gateway = gateway
@@ -606,7 +668,7 @@ class TestRunWithCapabilities:
             # run never sends), so the composition root's wiring of the snapshot is exercised.
             scripted.return_value = None
             result = runner.invoke(
-                app,
+                App.app,
                 [
                     "run",
                     str(plan),
@@ -688,7 +750,7 @@ class TestRunWithCapabilities:
         monkeypatch.chdir(repo)
 
         refused = runner.invoke(
-            app,
+            App.app,
             ["connector", "add", "docs", "https://other.invalid", "--run-id", "r1"],
             env=env,
         )
@@ -701,7 +763,7 @@ class TestRunWithCapabilities:
         assert RunResourceStore(run / "resources").list_connectors() == {}
 
         queued = runner.invoke(
-            app,
+            App.app,
             ["connector", "add", "notes", "https://notes.invalid", "--run-id", "r1"],
             env=env,
         )
@@ -730,7 +792,7 @@ class TestRunWithCapabilities:
                 "args": [
                     "-I",
                     "-m",
-                    LAUNCHER_MODULE,
+                    ScrubbedExec.LAUNCHER_MODULE,
                     "--allow",
                     "FILES_ROOT",
                     "--",
@@ -784,23 +846,23 @@ class TestRunWithCapabilities:
             plugin_dirs=(),
             skills=(),
             mcp_servers={},
-            disallowed_tools=CLAUDE_BUILTIN_WEB_TOOLS,
+            disallowed_tools=AppliedCapabilities.CLAUDE_BUILTIN_WEB_TOOLS,
             add_dirs=(),
             system_prompt_append="",
             notices=("builtin_web = true is not applied on a local backend",),
         )
         with (
-            patch("vibey.cli.claudeloop.commands.run.configure_logging"),
-            patch("vibey.cli.claudeloop.commands.run.bootstrap") as composition,
+            patch("vibey.infrastructure.claudeloop.services.logging.Logging.configure_logging"),
+            patch("vibey.cli.claudeloop.services.run.RunnerContext") as composition,
             patch(
-                "vibey.cli.claudeloop.commands.run.run_from_plan_file",
+                "vibey.application.claudeloop.services.run_plan.RunPlan.run_from_plan_file",
                 new_callable=AsyncMock,
                 return_value=MagicMock(success=True, reason="done"),
             ),
         ):
             composition.build_runner.return_value = context
             result = runner.invoke(
-                app,
+                App.app,
                 ["run", str(plan), "--capabilities", str(document)],
                 env={**_ENV, "HOME": str(tmp_path)},
             )
@@ -815,16 +877,16 @@ class TestRunWithCapabilities:
         context = MagicMock(run_id="r1", trace_id="t1")
         context.run_dir.events_path = tmp_path / "events.jsonl"
         with (
-            patch("vibey.cli.claudeloop.commands.run.configure_logging"),
-            patch("vibey.cli.claudeloop.commands.run.bootstrap") as composition,
+            patch("vibey.infrastructure.claudeloop.services.logging.Logging.configure_logging"),
+            patch("vibey.cli.claudeloop.services.run.RunnerContext") as composition,
             patch(
-                "vibey.cli.claudeloop.commands.run.run_from_plan_file",
+                "vibey.application.claudeloop.services.run_plan.RunPlan.run_from_plan_file",
                 new_callable=AsyncMock,
                 return_value=MagicMock(success=True, reason="done"),
             ),
         ):
             composition.build_runner.return_value = context
-            result = runner.invoke(app, ["run", str(plan)], env={**_ENV, "HOME": str(tmp_path)})
+            result = runner.invoke(App.app, ["run", str(plan)], env={**_ENV, "HOME": str(tmp_path)})
         assert result.exit_code == 0, result.output
         assert composition.build_runner.call_args.kwargs["capabilities"] is None
         assert not (tmp_path / "events.jsonl").exists()
@@ -888,7 +950,7 @@ class TestSnapshotMcpServersInAScriptedRun:
         document = CapabilityDocumentWriter(tmp_path).write(mcp_servers=[files, docs])
         log_file = tmp_path / "claudeloop.log"
         built: list[RunnerContext] = []
-        real_build = bootstrap.build_runner
+        real_build = RunnerContext.build_runner
 
         def _capture(**kwargs: Any) -> RunnerContext:
             context = real_build(**kwargs)
@@ -896,7 +958,9 @@ class TestSnapshotMcpServersInAScriptedRun:
             return context
 
         with (
-            patch("vibey.cli.claudeloop.commands.run.bootstrap.build_runner", side_effect=_capture),
+            patch(
+                "vibey.cli.claudeloop.services.run.RunnerContext.build_runner", side_effect=_capture
+            ),
             patch.object(
                 RunResourceStore,
                 "set_connector",
@@ -905,7 +969,7 @@ class TestSnapshotMcpServersInAScriptedRun:
             ) as set_connector,
         ):
             result = runner.invoke(
-                app,
+                App.app,
                 [
                     "run",
                     str(plan),
@@ -923,8 +987,8 @@ class TestSnapshotMcpServersInAScriptedRun:
                 env={
                     **_ENV,
                     "HOME": str(home),
-                    ALLOW_TEST_AGENT_ENV: "1",
-                    TEST_AGENT_SCRIPT_ENV: str(script),
+                    Scripted.ALLOW_TEST_AGENT_ENV: "1",
+                    Scripted.TEST_AGENT_SCRIPT_ENV: str(script),
                     _ALLOWED: _ENV_SENTINEL,
                     _ABSENT: None,
                 },
@@ -977,12 +1041,19 @@ class TestSnapshotMcpServersInAScriptedRun:
         assert result.exit_code == 0, result.output
         monkeypatch.chdir(repo)
         exported = runner.invoke(
-            app, ["snapshot", "--run-id", "r1", "--no-bundle"], env={**_ENV, "HOME": str(tmp_path)}
+            App.app,
+            ["snapshot", "--run-id", "r1", "--no-bundle"],
+            env={**_ENV, "HOME": str(tmp_path)},
         )
         assert exported.exit_code == 0, exported.output
         latest = repo / ".claudeloop" / "runs" / "r1" / "snapshots" / "latest.json"
         text = latest.read_text(encoding="utf-8")
         assert json.loads(text)["resources"]["connectors"] == {}
-        for leaked in (LAUNCHER_MODULE, "files-server", "docs.example.invalid", _ALLOWED):
+        for leaked in (
+            ScrubbedExec.LAUNCHER_MODULE,
+            "files-server",
+            "docs.example.invalid",
+            _ALLOWED,
+        ):
             assert leaked not in text
         assert _ENV_SENTINEL not in text

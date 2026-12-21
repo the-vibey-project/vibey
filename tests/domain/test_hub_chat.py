@@ -7,15 +7,10 @@ from uuid import UUID
 
 import pytest
 
-from vibey.domain.engine.errors import LifecycleInvalid
-from vibey.domain.engine.hub_chat import (
-    CHAT_SLASH_COMMANDS,
-    HUB_CHAT,
-    MAX_CHAT_MESSAGE_CHARS,
-    ChatIntent,
-    HubChat,
-)
-from vibey.domain.engine.interfaces.hub_chat_interface import HubChatInterface
+from vibey.domain.engine.models.chat_intent import ChatIntent
+from vibey.domain.engine.models.lifecycle_invalid import LifecycleInvalid
+from vibey.domain.engine.services.hub_chat import HubChat
+from vibey.domain.engine.services.interfaces.hub_chat_interface import HubChatInterface
 
 PID = UUID("11111111-1111-4111-8111-111111111111")
 OTHER_PID = UUID("22222222-2222-4222-8222-222222222222")
@@ -25,9 +20,9 @@ GID = UUID("33333333-3333-4333-8333-333333333333")
 def test_hub_chat_satisfies_protocol() -> None:
     chat = HubChat()
     assert isinstance(chat, HubChatInterface)
-    assert isinstance(HUB_CHAT, HubChatInterface)
+    assert isinstance(HubChat.hub_chat(), HubChatInterface)
     specs = chat.slash_commands()
-    assert specs == CHAT_SLASH_COMMANDS
+    assert specs == HubChat.CHAT_SLASH_COMMANDS
     assert specs[0].as_dict()["slash"] == "projects"
     help_text = chat.help_text()
     assert "/projects" in help_text
@@ -36,55 +31,55 @@ def test_hub_chat_satisfies_protocol() -> None:
 
 def test_parse_rejects_empty_and_overlong_messages() -> None:
     with pytest.raises(LifecycleInvalid, match="write a message"):
-        HUB_CHAT.parse("   ")
+        HubChat.hub_chat().parse("   ")
     with pytest.raises(LifecycleInvalid, match="at most"):
-        HUB_CHAT.parse("x" * (MAX_CHAT_MESSAGE_CHARS + 1))
+        HubChat.hub_chat().parse("x" * (HubChat.MAX_CHAT_MESSAGE_CHARS + 1))
 
 
 def test_parse_slash_commands() -> None:
-    assert HUB_CHAT.parse("/help", project_id=PID).kind == "help"
-    assert HUB_CHAT.parse("/?").kind == "help"
-    assert HUB_CHAT.parse("/").kind == "help"
-    assert HUB_CHAT.parse("/projects").kind == "projects"
-    assert HUB_CHAT.parse("/loops").kind == "loops"
-    assert HUB_CHAT.parse("/lanes").kind == "lanes"
-    assert HUB_CHAT.parse("/doctor").kind == "doctor"
+    assert HubChat.hub_chat().parse("/help", project_id=PID).kind == "help"
+    assert HubChat.hub_chat().parse("/?").kind == "help"
+    assert HubChat.hub_chat().parse("/").kind == "help"
+    assert HubChat.hub_chat().parse("/projects").kind == "projects"
+    assert HubChat.hub_chat().parse("/loops").kind == "loops"
+    assert HubChat.hub_chat().parse("/lanes").kind == "lanes"
+    assert HubChat.hub_chat().parse("/doctor").kind == "doctor"
 
-    gates_all = HUB_CHAT.parse("/gates")
+    gates_all = HubChat.hub_chat().parse("/gates")
     assert gates_all.kind == "gates" and gates_all.project_id is None
-    gates_pid = HUB_CHAT.parse(f"/gates {PID}")
+    gates_pid = HubChat.hub_chat().parse(f"/gates {PID}")
     assert gates_pid.project_id == PID
     with pytest.raises(LifecycleInvalid, match="not a valid UUID"):
-        HUB_CHAT.parse("/gates not-a-uuid")
+        HubChat.hub_chat().parse("/gates not-a-uuid")
 
-    assert HUB_CHAT.parse("/status", project_id=PID).project_id == PID
-    assert HUB_CHAT.parse(f"/status {OTHER_PID}", project_id=PID).project_id == OTHER_PID
+    assert HubChat.hub_chat().parse("/status", project_id=PID).project_id == PID
+    assert HubChat.hub_chat().parse(f"/status {OTHER_PID}", project_id=PID).project_id == OTHER_PID
     with pytest.raises(LifecycleInvalid, match="select a project"):
-        HUB_CHAT.parse("/status")
+        HubChat.hub_chat().parse("/status")
     with pytest.raises(LifecycleInvalid, match="not a valid UUID"):
-        HUB_CHAT.parse("/status bad-uuid")
+        HubChat.hub_chat().parse("/status bad-uuid")
 
-    assert HUB_CHAT.parse("/budget", project_id=PID).kind == "budget"
-    assert HUB_CHAT.parse("/queue", project_id=PID).kind == "queue"
-    assert HUB_CHAT.parse("/start", project_id=PID).kind == "start_work"
-    assert HUB_CHAT.parse("/pause", project_id=PID).kind == "pause_work"
-    assert HUB_CHAT.parse("/stop", project_id=PID).kind == "pause_work"
+    assert HubChat.hub_chat().parse("/budget", project_id=PID).kind == "budget"
+    assert HubChat.hub_chat().parse("/queue", project_id=PID).kind == "queue"
+    assert HubChat.hub_chat().parse("/start", project_id=PID).kind == "start_work"
+    assert HubChat.hub_chat().parse("/pause", project_id=PID).kind == "pause_work"
+    assert HubChat.hub_chat().parse("/stop", project_id=PID).kind == "pause_work"
 
     with pytest.raises(LifecycleInvalid, match="unknown command `/bogus`"):
-        HUB_CHAT.parse("/bogus")
+        HubChat.hub_chat().parse("/bogus")
 
 
 def test_parse_ledger_slash_variations() -> None:
-    bare = HUB_CHAT.parse("/ledger", project_id=PID)
+    bare = HubChat.hub_chat().parse("/ledger", project_id=PID)
     assert bare.kind == "ledger" and bare.project_id == PID and bare.text is None
 
-    with_uuid_only = HUB_CHAT.parse(f"/ledger {OTHER_PID}")
+    with_uuid_only = HubChat.hub_chat().parse(f"/ledger {OTHER_PID}")
     assert with_uuid_only.project_id == OTHER_PID and with_uuid_only.text is None
 
-    with_uuid_and_text = HUB_CHAT.parse(f"/ledger {OTHER_PID} GateRaised")
+    with_uuid_and_text = HubChat.hub_chat().parse(f"/ledger {OTHER_PID} GateRaised")
     assert with_uuid_and_text.project_id == OTHER_PID and with_uuid_and_text.text == "GateRaised"
 
-    with_text_and_fallback = HUB_CHAT.parse("/ledger GateAnswered", project_id=PID)
+    with_text_and_fallback = HubChat.hub_chat().parse("/ledger GateAnswered", project_id=PID)
     assert (
         with_text_and_fallback.project_id == PID and with_text_and_fallback.text == "GateAnswered"
     )
@@ -92,25 +87,25 @@ def test_parse_ledger_slash_variations() -> None:
 
 def test_parse_new_and_ask_slash() -> None:
     with pytest.raises(LifecycleInvalid, match="usage: `/new"):
-        HUB_CHAT.parse("/new")
+        HubChat.hub_chat().parse("/new")
 
-    named = HUB_CHAT.parse("/new demo-app build a cli calculator")
+    named = HubChat.hub_chat().parse("/new demo-app build a cli calculator")
     assert named.kind == "start_project"
     assert named.name == "demo-app"
     assert named.intake == "build a cli calculator"
 
-    name_only = HUB_CHAT.parse("/new demo-only")
+    name_only = HubChat.hub_chat().parse("/new demo-only")
     assert name_only.name == "demo-only" and name_only.intake == ""
 
-    asked = HUB_CHAT.parse("/ask Build a clean markdown parser!")
+    asked = HubChat.hub_chat().parse("/ask Build a clean markdown parser!")
     assert asked.kind == "start_project"
     assert asked.name == "build-a-clean-markdown"
     assert asked.intake == "Build a clean markdown parser!"
 
-    symbols_only = HUB_CHAT.parse("/ask !!!")
+    symbols_only = HubChat.hub_chat().parse("/ask !!!")
     assert symbols_only.name == "task"
 
-    long_word = HUB_CHAT.parse("/ask " + ("a" * 60))
+    long_word = HubChat.hub_chat().parse("/ask " + ("a" * 60))
     assert len(long_word.name or "") == 48
 
 
@@ -118,28 +113,30 @@ def test_an_ask_names_its_project_from_its_first_paragraph_only() -> None:
     """SP-ACP Task 3 review B-12: an ACP prompt sends what was typed, a blank line, then any
     attached resource; the name comes from what was typed, never from the attachment, however
     few words were typed. The whole message is still the project's description."""
-    asked = HUB_CHAT.parse("/ask parser\n\nimport os, sys and the attached file")
+    asked = HubChat.hub_chat().parse("/ask parser\n\nimport os, sys and the attached file")
     assert asked.name == "parser"
     assert asked.intake == "parser\n\nimport os, sys and the attached file"
 
-    lines = HUB_CHAT.parse("/ask a markdown\nparser please\n\nATTACHED")
+    lines = HubChat.hub_chat().parse("/ask a markdown\nparser please\n\nATTACHED")
     assert lines.name == "a-markdown-parser-please"
 
 
 def test_parse_abandon_slash() -> None:
     with pytest.raises(LifecycleInvalid, match="select a project"):
-        HUB_CHAT.parse("/abandon no longer needed")
+        HubChat.hub_chat().parse("/abandon no longer needed")
 
     with pytest.raises(LifecycleInvalid, match="give a reason"):
-        HUB_CHAT.parse(f"/abandon {PID} --dry-run")
+        HubChat.hub_chat().parse(f"/abandon {PID} --dry-run")
 
-    preview = HUB_CHAT.parse("/abandon obsolete spike", project_id=PID)
+    preview = HubChat.hub_chat().parse("/abandon obsolete spike", project_id=PID)
     assert preview.kind == "abandon_project"
     assert preview.project_id == PID
     assert preview.reason == "obsolete spike"
     assert preview.dry_run is True
 
-    confirmed = HUB_CHAT.parse(f"/abandon {OTHER_PID} --confirm superseded by v2", project_id=PID)
+    confirmed = HubChat.hub_chat().parse(
+        f"/abandon {OTHER_PID} --confirm superseded by v2", project_id=PID
+    )
     assert confirmed.project_id == OTHER_PID
     assert confirmed.reason == "superseded by v2"
     assert confirmed.dry_run is False
@@ -147,11 +144,11 @@ def test_parse_abandon_slash() -> None:
 
 def test_parse_answer_slash_and_gate_answers() -> None:
     with pytest.raises(LifecycleInvalid, match="usage: `/answer"):
-        HUB_CHAT.parse("/answer")
+        HubChat.hub_chat().parse("/answer")
     with pytest.raises(LifecycleInvalid, match="usage: `/answer"):
-        HUB_CHAT.parse(f"/answer {GID}")
+        HubChat.hub_chat().parse(f"/answer {GID}")
     with pytest.raises(LifecycleInvalid, match="specify which gate UUID"):
-        HUB_CHAT.parse("/answer accept")
+        HubChat.hub_chat().parse("/answer accept")
 
     open_gate = {
         "gate_id": str(GID),
@@ -160,74 +157,78 @@ def test_parse_answer_slash_and_gate_answers() -> None:
         "prompt": "Ship it?",
         "options": ["accept", "changes"],
     }
-    by_uuid_matched = HUB_CHAT.parse(f"/answer {GID} accept", open_gates=[open_gate])
+    by_uuid_matched = HubChat.hub_chat().parse(f"/answer {GID} accept", open_gates=[open_gate])
     assert by_uuid_matched.gate_id == GID
     assert by_uuid_matched.answer == {"verdict": "accept"}
 
-    by_uuid_unlisted = HUB_CHAT.parse(f"/answer {GID} accept", open_gates=[])
+    by_uuid_unlisted = HubChat.hub_chat().parse(f"/answer {GID} accept", open_gates=[])
     assert by_uuid_unlisted.gate_id == GID
     assert by_uuid_unlisted.answer is None
     assert by_uuid_unlisted.raw_answer == "accept"
 
-    single_open_word = HUB_CHAT.parse("/answer accept", open_gates=[open_gate])
+    single_open_word = HubChat.hub_chat().parse("/answer accept", open_gates=[open_gate])
     assert single_open_word.gate_id == GID
     assert single_open_word.answer == {"verdict": "accept"}
 
-    single_open_index = HUB_CHAT.parse("/reply 2", open_gates=[open_gate])
+    single_open_index = HubChat.hub_chat().parse("/reply 2", open_gates=[open_gate])
     assert single_open_index.gate_id == GID
     assert single_open_index.answer == {"verdict": "changes"}
 
-    single_open_out_of_range = HUB_CHAT.parse("/reply 9", open_gates=[open_gate])
+    single_open_out_of_range = HubChat.hub_chat().parse("/reply 9", open_gates=[open_gate])
     assert single_open_out_of_range.answer == {"verdict": "9"}
 
 
 def test_parse_gate_answer_all_shapes() -> None:
-    assert HUB_CHAT.parse_gate_answer("approval", '{"verdict": "accept"}') == {"verdict": "accept"}
+    assert HubChat.hub_chat().parse_gate_answer("approval", '{"verdict": "accept"}') == {
+        "verdict": "accept"
+    }
     with pytest.raises(LifecycleInvalid, match="valid JSON object"):
-        HUB_CHAT.parse_gate_answer("approval", "{bad")
+        HubChat.hub_chat().parse_gate_answer("approval", "{bad")
     with pytest.raises(LifecycleInvalid, match="valid JSON object"):
-        HUB_CHAT.parse_gate_answer("approval", "{} extra")
-    assert HUB_CHAT.parse_gate_answer("question", "defaults") == {"accept_defaults": True}
+        HubChat.hub_chat().parse_gate_answer("approval", "{} extra")
+    assert HubChat.hub_chat().parse_gate_answer("question", "defaults") == {"accept_defaults": True}
     with pytest.raises(LifecycleInvalid, match="design question gate"):
-        HUB_CHAT.parse_gate_answer("question", "something-else")
+        HubChat.hub_chat().parse_gate_answer("question", "something-else")
 
-    assert HUB_CHAT.parse_gate_answer("approval", "accept") == {"verdict": "accept"}
+    assert HubChat.hub_chat().parse_gate_answer("approval", "accept") == {"verdict": "accept"}
     with pytest.raises(LifecycleInvalid, match="verdict options"):
-        HUB_CHAT.parse_gate_answer("approval", "   ")
+        HubChat.hub_chat().parse_gate_answer("approval", "   ")
 
-    assert HUB_CHAT.parse_gate_answer("choice", "local") == {"choice": "local"}
+    assert HubChat.hub_chat().parse_gate_answer("choice", "local") == {"choice": "local"}
     with pytest.raises(LifecycleInvalid, match="gate's options"):
-        HUB_CHAT.parse_gate_answer("choice", "")
+        HubChat.hub_chat().parse_gate_answer("choice", "")
 
-    assert HUB_CHAT.parse_gate_answer("budget_exhausted", "25") == {"max_dollars": 25}
-    assert HUB_CHAT.parse_gate_answer("budget_exhausted", "12.5") == {"max_dollars": 12.5}
+    assert HubChat.hub_chat().parse_gate_answer("budget_exhausted", "25") == {"max_dollars": 25}
+    assert HubChat.hub_chat().parse_gate_answer("budget_exhausted", "12.5") == {"max_dollars": 12.5}
     with pytest.raises(LifecycleInvalid, match="non-negative number"):
-        HUB_CHAT.parse_gate_answer("budget_exhausted", "abc")
+        HubChat.hub_chat().parse_gate_answer("budget_exhausted", "abc")
     with pytest.raises(LifecycleInvalid, match="non-negative number"):
-        HUB_CHAT.parse_gate_answer("budget_exhausted", "-5")
+        HubChat.hub_chat().parse_gate_answer("budget_exhausted", "-5")
     with pytest.raises(LifecycleInvalid, match="non-negative number"):
-        HUB_CHAT.parse_gate_answer("budget_exhausted", "nan")
+        HubChat.hub_chat().parse_gate_answer("budget_exhausted", "nan")
 
-    assert HUB_CHAT.parse_gate_answer("delivery_exhausted", "retry") == {}
+    assert HubChat.hub_chat().parse_gate_answer("delivery_exhausted", "retry") == {}
     with pytest.raises(LifecycleInvalid, match="JSON object"):
-        HUB_CHAT.parse_gate_answer("custom_unknown_kind", "plain-word")
+        HubChat.hub_chat().parse_gate_answer("custom_unknown_kind", "plain-word")
 
 
 def test_parse_natural_language_shortcuts() -> None:
-    assert HUB_CHAT.parse("help").kind == "help"
-    assert HUB_CHAT.parse("projects").kind == "projects"
-    assert HUB_CHAT.parse("open gates").kind == "gates"
-    assert HUB_CHAT.parse("loops").kind == "loops"
-    assert HUB_CHAT.parse("lanes").kind == "lanes"
-    assert HUB_CHAT.parse("doctor").kind == "doctor"
-    assert HUB_CHAT.parse("status").kind == "projects"
-    assert HUB_CHAT.parse("status", project_id=PID).kind == "status"
-    assert HUB_CHAT.parse("budget", project_id=PID).kind == "budget"
-    assert HUB_CHAT.parse("queue", project_id=PID).kind == "queue"
-    assert HUB_CHAT.parse("pause", project_id=PID).kind == "pause_work"
-    assert HUB_CHAT.parse("resume", project_id=PID).kind == "start_work"
-    assert HUB_CHAT.parse("what is happening right now", project_id=PID).kind == "status"
-    assert HUB_CHAT.parse("what is happening right now", project_id=None).kind == "projects"
+    assert HubChat.hub_chat().parse("help").kind == "help"
+    assert HubChat.hub_chat().parse("projects").kind == "projects"
+    assert HubChat.hub_chat().parse("open gates").kind == "gates"
+    assert HubChat.hub_chat().parse("loops").kind == "loops"
+    assert HubChat.hub_chat().parse("lanes").kind == "lanes"
+    assert HubChat.hub_chat().parse("doctor").kind == "doctor"
+    assert HubChat.hub_chat().parse("status").kind == "projects"
+    assert HubChat.hub_chat().parse("status", project_id=PID).kind == "status"
+    assert HubChat.hub_chat().parse("budget", project_id=PID).kind == "budget"
+    assert HubChat.hub_chat().parse("queue", project_id=PID).kind == "queue"
+    assert HubChat.hub_chat().parse("pause", project_id=PID).kind == "pause_work"
+    assert HubChat.hub_chat().parse("resume", project_id=PID).kind == "start_work"
+    assert HubChat.hub_chat().parse("what is happening right now", project_id=PID).kind == "status"
+    assert (
+        HubChat.hub_chat().parse("what is happening right now", project_id=None).kind == "projects"
+    )
 
     open_gate = {
         "gate_id": str(GID),
@@ -236,12 +237,12 @@ def test_parse_natural_language_shortcuts() -> None:
         "prompt": "Deploy?",
         "options": ["local", "deploy"],
     }
-    bare_num = HUB_CHAT.parse("1", project_id=PID, open_gates=[open_gate])
+    bare_num = HubChat.hub_chat().parse("1", project_id=PID, open_gates=[open_gate])
     assert bare_num.kind == "answer_gate"
     assert bare_num.answer == {"choice": "local"}
 
     # Out-of-range bare number falls through to status/projects
-    out_of_range = HUB_CHAT.parse("9", project_id=PID, open_gates=[open_gate])
+    out_of_range = HubChat.hub_chat().parse("9", project_id=PID, open_gates=[open_gate])
     assert out_of_range.kind == "status"
 
 
@@ -260,18 +261,18 @@ def test_format_gate_prompt_and_summarize_turn() -> None:
         "prompt": "Approve spec?",
         "options": ["accept", "changes"],
     }
-    formatted_spend = HUB_CHAT.format_gate_prompt(spend_gate)
+    formatted_spend = HubChat.hub_chat().format_gate_prompt(spend_gate)
     assert formatted_spend["is_spend"] is True
     assert formatted_spend["requires_scope"] == "spend"
     assert formatted_spend["grant_key"] == "max_dollars"
 
-    formatted_plain = HUB_CHAT.format_gate_prompt(plain_gate)
+    formatted_plain = HubChat.hub_chat().format_gate_prompt(plain_gate)
     assert formatted_plain["is_spend"] is False
     assert formatted_plain["requires_scope"] == "answer"
     assert formatted_plain["grant_key"] is None
 
     # Help turn
-    help_turn = HUB_CHAT.summarize_turn(
+    help_turn = HubChat.hub_chat().summarize_turn(
         intent=ChatIntent(kind="help"),
         tool_calls=(),
         gates=(),
@@ -281,7 +282,7 @@ def test_format_gate_prompt_and_summarize_turn() -> None:
     assert help_turn["project_id"] is None
 
     # Empty tool_calls fallback
-    empty_turn = HUB_CHAT.summarize_turn(
+    empty_turn = HubChat.hub_chat().summarize_turn(
         intent=ChatIntent(kind="projects"),
         tool_calls=(),
         gates=(),
@@ -291,7 +292,7 @@ def test_format_gate_prompt_and_summarize_turn() -> None:
     assert empty_turn["project_id"] == str(PID)
 
     # Projects empty vs populated
-    no_proj_turn = HUB_CHAT.summarize_turn(
+    no_proj_turn = HubChat.hub_chat().summarize_turn(
         intent=ChatIntent(kind="projects"),
         tool_calls=[{"name": "vibey_projects", "result": []}],
         gates=(),
@@ -299,7 +300,7 @@ def test_format_gate_prompt_and_summarize_turn() -> None:
     )
     assert "No projects yet" in no_proj_turn["reply"]
 
-    proj_turn = HUB_CHAT.summarize_turn(
+    proj_turn = HubChat.hub_chat().summarize_turn(
         intent=ChatIntent(kind="projects"),
         tool_calls=[
             {
@@ -316,7 +317,7 @@ def test_format_gate_prompt_and_summarize_turn() -> None:
     assert "alpha [BUILD] (2 open gate(s))" in proj_turn["reply"]
 
     # Status turn
-    status_turn = HUB_CHAT.summarize_turn(
+    status_turn = HubChat.hub_chat().summarize_turn(
         intent=ChatIntent(kind="status"),
         tool_calls=[
             {
@@ -330,7 +331,7 @@ def test_format_gate_prompt_and_summarize_turn() -> None:
     assert "alpha is in REVIEW (cycle 2) — 1 open gate(s)." in status_turn["reply"]
 
     # Gates turn (empty and with spend gate)
-    no_gates_turn = HUB_CHAT.summarize_turn(
+    no_gates_turn = HubChat.hub_chat().summarize_turn(
         intent=ChatIntent(kind="gates"),
         tool_calls=[{"name": "vibey_gates", "result": {"gates": []}}],
         gates=(),
@@ -338,7 +339,7 @@ def test_format_gate_prompt_and_summarize_turn() -> None:
     )
     assert no_gates_turn["reply"] == "No open human gates."
 
-    with_gates_turn = HUB_CHAT.summarize_turn(
+    with_gates_turn = HubChat.hub_chat().summarize_turn(
         intent=ChatIntent(kind="gates"),
         tool_calls=[{"name": "vibey_gates", "result": {"gates": [spend_gate, plain_gate]}}],
         gates=[spend_gate, plain_gate],
@@ -347,7 +348,7 @@ def test_format_gate_prompt_and_summarize_turn() -> None:
     assert "[SPEND GATE — requires spend scope]" in with_gates_turn["reply"]
 
     # Answer gate turn
-    ans_turn = HUB_CHAT.summarize_turn(
+    ans_turn = HubChat.hub_chat().summarize_turn(
         intent=ChatIntent(kind="answer_gate", gate_id=GID),
         tool_calls=[
             {"name": "vibey_answer_gate", "result": {"gate_id": str(GID), "replayed": True}}
@@ -358,7 +359,7 @@ def test_format_gate_prompt_and_summarize_turn() -> None:
     assert "(replayed)" in ans_turn["reply"]
 
     # Budget, queue, ledger, loops, lanes, doctor, start_project, start_work, abandon_project
-    budget_turn = HUB_CHAT.summarize_turn(
+    budget_turn = HubChat.hub_chat().summarize_turn(
         intent=ChatIntent(kind="budget"),
         tool_calls=[{"name": "vibey_budget", "result": {"dollars_spent": 4.5, "max_dollars": 10}}],
         gates=(),
@@ -366,7 +367,7 @@ def test_format_gate_prompt_and_summarize_turn() -> None:
     )
     assert "Spend: $4.5 / $10." in budget_turn["reply"]
 
-    queue_turn = HUB_CHAT.summarize_turn(
+    queue_turn = HubChat.hub_chat().summarize_turn(
         intent=ChatIntent(kind="queue"),
         tool_calls=[{"name": "vibey_queue", "result": {"entries": [{"id": "1"}]}}],
         gates=(),
@@ -374,7 +375,7 @@ def test_format_gate_prompt_and_summarize_turn() -> None:
     )
     assert "1 job(s) in the queue." in queue_turn["reply"]
 
-    ledger_turn = HUB_CHAT.summarize_turn(
+    ledger_turn = HubChat.hub_chat().summarize_turn(
         intent=ChatIntent(kind="ledger"),
         tool_calls=[{"name": "vibey_ledger", "result": {"events": [{"seq": 1}]}}],
         gates=(),
@@ -382,7 +383,7 @@ def test_format_gate_prompt_and_summarize_turn() -> None:
     )
     assert "Found 1 ledger event(s)." in ledger_turn["reply"]
 
-    loops_turn = HUB_CHAT.summarize_turn(
+    loops_turn = HubChat.hub_chat().summarize_turn(
         intent=ChatIntent(kind="loops"),
         tool_calls=[{"name": "vibey_loops", "result": {"loops": [{"name": "sovereignloop"}]}}],
         gates=(),
@@ -390,7 +391,7 @@ def test_format_gate_prompt_and_summarize_turn() -> None:
     )
     assert "1 loop(s) configured." in loops_turn["reply"]
 
-    lanes_turn = HUB_CHAT.summarize_turn(
+    lanes_turn = HubChat.hub_chat().summarize_turn(
         intent=ChatIntent(kind="lanes"),
         tool_calls=[{"name": "vibey_lanes", "result": {"lanes": []}}],
         gates=(),
@@ -398,7 +399,7 @@ def test_format_gate_prompt_and_summarize_turn() -> None:
     )
     assert "0 active lane(s) on this computer." in lanes_turn["reply"]
 
-    doctor_turn = HUB_CHAT.summarize_turn(
+    doctor_turn = HubChat.hub_chat().summarize_turn(
         intent=ChatIntent(kind="doctor"),
         tool_calls=[
             {
@@ -411,7 +412,7 @@ def test_format_gate_prompt_and_summarize_turn() -> None:
     )
     assert "Hub checks — database: PASS." in doctor_turn["reply"]
 
-    doctor_non_list = HUB_CHAT.summarize_turn(
+    doctor_non_list = HubChat.hub_chat().summarize_turn(
         intent=ChatIntent(kind="doctor"),
         tool_calls=[{"name": "vibey_doctor", "result": {"checks": None}}],
         gates=(),
@@ -419,7 +420,7 @@ def test_format_gate_prompt_and_summarize_turn() -> None:
     )
     assert doctor_non_list["reply"] == "Done."
 
-    start_proj_turn = HUB_CHAT.summarize_turn(
+    start_proj_turn = HubChat.hub_chat().summarize_turn(
         intent=ChatIntent(kind="start_project", name="demo"),
         tool_calls=[
             {
@@ -432,7 +433,7 @@ def test_format_gate_prompt_and_summarize_turn() -> None:
     )
     assert "Started project `demo`" in start_proj_turn["reply"]
 
-    work_turn = HUB_CHAT.summarize_turn(
+    work_turn = HubChat.hub_chat().summarize_turn(
         intent=ChatIntent(kind="start_work"),
         tool_calls=[{"name": "vibey_start_work", "result": {"message": "worker started"}}],
         gates=(),
@@ -440,7 +441,7 @@ def test_format_gate_prompt_and_summarize_turn() -> None:
     )
     assert work_turn["reply"] == "worker started"
 
-    abandon_dry = HUB_CHAT.summarize_turn(
+    abandon_dry = HubChat.hub_chat().summarize_turn(
         intent=ChatIntent(kind="abandon_project", dry_run=True),
         tool_calls=[{"name": "vibey_abandon_project", "result": {"dry_run": True}}],
         gates=(),
@@ -448,7 +449,7 @@ def test_format_gate_prompt_and_summarize_turn() -> None:
     )
     assert "Dry run complete" in abandon_dry["reply"]
 
-    abandon_real = HUB_CHAT.summarize_turn(
+    abandon_real = HubChat.hub_chat().summarize_turn(
         intent=ChatIntent(kind="abandon_project", dry_run=False),
         tool_calls=[{"name": "vibey_abandon_project", "result": {"dry_run": False}}],
         gates=(),
@@ -485,7 +486,7 @@ def test_format_gate_prompt_and_summarize_turn() -> None:
     ],
 )
 def test_a_plain_words_build_request_starts_a_project(message: str, name: str, intake: str) -> None:
-    intent = HUB_CHAT.parse(message)
+    intent = HubChat.hub_chat().parse(message)
     assert intent.kind == "start_project"
     assert intent.tool_name == "vibey_start_project"
     assert intent.name == name
@@ -493,23 +494,29 @@ def test_a_plain_words_build_request_starts_a_project(message: str, name: str, i
 
 
 def test_naming_vibey_starts_a_project_even_beside_a_selected_one() -> None:
-    intent = HUB_CHAT.parse("use vibey to build me a second app for tracking bees", project_id=PID)
+    intent = HubChat.hub_chat().parse(
+        "use vibey to build me a second app for tracking bees", project_id=PID
+    )
     assert intent.kind == "start_project"
 
 
 def test_a_bare_building_verb_inside_a_project_is_not_a_new_project() -> None:
-    assert HUB_CHAT.parse("make it blue and add a footer", project_id=PID).kind == "status"
+    assert (
+        HubChat.hub_chat().parse("make it blue and add a footer", project_id=PID).kind == "status"
+    )
 
 
 @pytest.mark.parametrize(
     "message", ["create gate", "use vibey to go", "vibey, status please", "build it"]
 )
 def test_a_short_or_unaddressed_request_is_not_a_project(message: str) -> None:
-    assert HUB_CHAT.parse(message).kind == "projects"
+    assert HubChat.hub_chat().parse(message).kind == "projects"
 
 
 def test_an_attached_resource_never_names_the_project() -> None:
-    intent = HUB_CHAT.parse("use vibey to build me a parser app now\n\nATTACHED zebra stripes text")
+    intent = HubChat.hub_chat().parse(
+        "use vibey to build me a parser app now\n\nATTACHED zebra stripes text"
+    )
     assert intent.name == "parser-app-now"
     assert intent.intake.endswith("ATTACHED zebra stripes text")
 
@@ -531,7 +538,7 @@ def test_a_plain_progress_question_is_the_digest_with_or_without_a_selected_proj
     message: str,
 ) -> None:
     for selected in (None, PID):
-        intent = HUB_CHAT.parse(message, project_id=selected)
+        intent = HubChat.hub_chat().parse(message, project_id=selected)
         assert (intent.kind, intent.tool_name, intent.project_id) == (
             "digest",
             "vibey_digest",
@@ -540,24 +547,26 @@ def test_a_plain_progress_question_is_the_digest_with_or_without_a_selected_proj
 
 
 def test_the_digest_slash_command_takes_an_optional_project() -> None:
-    assert HUB_CHAT.parse("/digest").project_id is None
-    assert HUB_CHAT.parse("/digest", project_id=PID).project_id == PID
-    assert HUB_CHAT.parse(f"/digest {OTHER_PID}", project_id=PID).project_id == OTHER_PID
+    assert HubChat.hub_chat().parse("/digest").project_id is None
+    assert HubChat.hub_chat().parse("/digest", project_id=PID).project_id == PID
+    assert HubChat.hub_chat().parse(f"/digest {OTHER_PID}", project_id=PID).project_id == OTHER_PID
     with pytest.raises(LifecycleInvalid, match="not a valid UUID"):
-        HUB_CHAT.parse("/digest nope")
-    assert "/digest" in HUB_CHAT.help_text()
-    assert {spec.slash: spec.tool_name for spec in CHAT_SLASH_COMMANDS}["digest"] == "vibey_digest"
+        HubChat.hub_chat().parse("/digest nope")
+    assert "/digest" in HubChat.hub_chat().help_text()
+    assert {spec.slash: spec.tool_name for spec in HubChat.CHAT_SLASH_COMMANDS}[
+        "digest"
+    ] == "vibey_digest"
 
 
 def test_a_digest_turn_replies_with_the_digests_text() -> None:
-    told = HUB_CHAT.summarize_turn(
+    told = HubChat.hub_chat().summarize_turn(
         intent=ChatIntent(kind="digest"),
         tool_calls=[{"name": "vibey_digest", "result": {"text": "alpha is in build."}}],
         gates=[],
         project_id=PID,
     )
     assert told["reply"] == "alpha is in build."
-    empty = HUB_CHAT.summarize_turn(
+    empty = HubChat.hub_chat().summarize_turn(
         intent=ChatIntent(kind="digest"),
         tool_calls=[{"name": "vibey_digest", "result": {}}],
         gates=[],

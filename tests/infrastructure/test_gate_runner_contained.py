@@ -11,8 +11,8 @@ from pathlib import Path
 
 import pytest
 
-from vibey.infrastructure.engine.build.gate_runner import SubprocessGateRunner
-from vibey.infrastructure.engine.container.isolation import ContainerIsolation
+from vibey.infrastructure.engine.services.container_isolation import ContainerIsolation
+from vibey.infrastructure.engine.services.subprocess_gate_runner import SubprocessGateRunner
 
 
 class Launcher:

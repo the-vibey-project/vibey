@@ -9,16 +9,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from vibey.application.skills.context_engine import (
-    ContextEngineError,
-    build_index,
-    build_manifest,
-    compile_packet,
-    estimate_tokens,
-    inspect_index,
-    search,
-    validate_request,
-)
+from vibey.application.skills.services.context_engine_error import ContextEngineError
 
 
 def _skill(
@@ -66,14 +57,14 @@ class ContextEngineTests(unittest.TestCase):
             body="## Grid\n\nUse CSS grid for page layout.\n",
         )
         self.index = self.base / "index"
-        build_index(self.index, self.plugins)
+        ContextEngineError.build_index(self.index, self.plugins)
 
     def tearDown(self) -> None:
         self.temp.cleanup()
 
     def test_manifest_is_deterministic_and_has_exact_ranges(self) -> None:
-        first = build_manifest(self.plugins)
-        second = build_manifest(self.plugins)
+        first = ContextEngineError.build_manifest(self.plugins)
+        second = ContextEngineError.build_manifest(self.plugins)
         self.assertEqual(first, second)
         self.assertEqual(len(first["skills"]), 2)
         chunk = next(item for item in first["chunks"] if item["heading"] == "Safety")
@@ -84,17 +75,17 @@ class ContextEngineTests(unittest.TestCase):
     def test_duplicate_skill_names_fail_closed(self) -> None:
         _skill(self.plugins, "another", "python-quality-testing")
         with self.assertRaisesRegex(ContextEngineError, "duplicate skill name"):
-            build_manifest(self.plugins)
+            ContextEngineError.build_manifest(self.plugins)
 
     def test_missing_mandatory_heading_fails_closed(self) -> None:
         path = self.plugins / "quality-engineering/skills/python-quality-testing/SKILL.md"
         path.write_text(path.read_text().replace("  - Safety", "  - Does Not Exist"))
         with self.assertRaisesRegex(ContextEngineError, "missing mandatory heading"):
-            build_manifest(self.plugins)
+            ContextEngineError.build_manifest(self.plugins)
 
     def test_rebuild_has_same_digest_and_chunk_ids(self) -> None:
-        one = build_index(self.base / "one", self.plugins)
-        two = build_index(self.base / "two", self.plugins)
+        one = ContextEngineError.build_index(self.base / "one", self.plugins)
+        two = ContextEngineError.build_index(self.base / "two", self.plugins)
         self.assertEqual(one["corpus_sha256"], two["corpus_sha256"])
         self.assertEqual([c["id"] for c in one["chunks"]], [c["id"] for c in two["chunks"]])
 
@@ -105,8 +96,8 @@ class ContextEngineTests(unittest.TestCase):
             "languages": ["python"],
             "excluded_plugins": ["frontend"],
         }
-        first = search(self.index, query)
-        second = search(self.index, query)
+        first = ContextEngineError.search(self.index, query)
+        second = ContextEngineError.search(self.index, query)
         self.assertEqual(first, second)
         self.assertTrue(first)
         self.assertEqual({item["plugin"] for item in first}, {"quality-engineering"})
@@ -114,7 +105,7 @@ class ContextEngineTests(unittest.TestCase):
             self.assertEqual(connection.execute("SELECT count(*) FROM chunks").fetchone()[0], 5)
 
     def test_explicit_skill_activation_precedes_lexical_search(self) -> None:
-        results = search(
+        results = ContextEngineError.search(
             self.index,
             {"objective": "unrelated words", "required_skills": ["python-quality-testing"]},
         )
@@ -123,7 +114,7 @@ class ContextEngineTests(unittest.TestCase):
         self.assertIn("required_skill", results[0]["reasons"])
 
     def test_retrieval_metadata_contributes_searchable_signals(self) -> None:
-        results = search(self.index, {"objective": "testing", "phase": "build"})
+        results = ContextEngineError.search(self.index, {"objective": "testing", "phase": "build"})
         self.assertTrue(results)
         self.assertEqual(results[0]["skill"], "python-quality-testing")
         self.assertIn("signal:build", results[0]["reasons"])
@@ -137,11 +128,11 @@ class ContextEngineTests(unittest.TestCase):
             "commands": ["pytest -n auto"],
             "required_skills": ["python-quality-testing"],
         }
-        markdown, packet = compile_packet(self.index, request, budget=1_000)
+        markdown, packet = ContextEngineError.compile_packet(self.index, request, budget=1_000)
         self.assertEqual(packet["status"], "ok")
         self.assertIn("Use an isolated PostgreSQL test database", markdown)
         self.assertNotIn("CSS grid", markdown)
-        self.assertLessEqual(estimate_tokens(markdown), 1_000)
+        self.assertLessEqual(ContextEngineError.estimate_tokens(markdown), 1_000)
         included = packet["included_chunks"]
         self.assertTrue(all(item["source_path"] and item["line_start"] for item in included))
         self.assertTrue(all(item["content_sha256"] and item["reasons"] for item in included))
@@ -155,8 +146,8 @@ class ContextEngineTests(unittest.TestCase):
             "Use an isolated PostgreSQL test database.", "mandatory " * 5_000
         )
         path.write_text(text)
-        build_index(self.index, self.plugins)
-        markdown, packet = compile_packet(
+        ContextEngineError.build_index(self.index, self.plugins)
+        markdown, packet = ContextEngineError.compile_packet(
             self.index,
             {"objective": "postgres", "required_skills": ["python-quality-testing"]},
             budget=1_000,
@@ -165,15 +156,17 @@ class ContextEngineTests(unittest.TestCase):
         self.assertEqual(packet["status"], "budget_insufficient")
 
     def test_low_confidence_requests_full_skill_fallback(self) -> None:
-        markdown, packet = compile_packet(self.index, {"objective": "zzzz-no-match"})
+        markdown, packet = ContextEngineError.compile_packet(
+            self.index, {"objective": "zzzz-no-match"}
+        )
         self.assertEqual(markdown, "")
         self.assertEqual(packet["status"], "low_confidence")
         self.assertEqual(packet["fallback"], "activate_full_native_skills")
 
     def test_request_validation_rejects_unknowns_and_redacts_secrets(self) -> None:
         with self.assertRaisesRegex(ContextEngineError, "unknown request"):
-            validate_request({"objective": "x", "surprise": True})
-        clean = validate_request(
+            ContextEngineError.validate_request({"objective": "x", "surprise": True})
+        clean = ContextEngineError.validate_request(
             {"objective": "API_KEY=super-secret-value", "error_summary": "ghp_abcdefghijk"}
         )
         self.assertNotIn("super-secret-value", json.dumps(clean))
@@ -185,11 +178,11 @@ class ContextEngineTests(unittest.TestCase):
         data["chunks"][0]["text"] = "tampered"
         manifest.write_text(json.dumps(data))
         with self.assertRaisesRegex(ContextEngineError, "digest mismatch"):
-            inspect_index(self.index)
+            ContextEngineError.inspect_index(self.index)
         link = self.base / "linked-index"
         link.symlink_to(self.index, target_is_directory=True)
         with self.assertRaisesRegex(ContextEngineError, "symlink"):
-            build_index(link, self.plugins)
+            ContextEngineError.build_index(link, self.plugins)
 
 
 if __name__ == "__main__":

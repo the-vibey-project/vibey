@@ -11,14 +11,12 @@ from pathlib import Path
 
 import pytest
 
-from vibey.capabilities.runners.capability_resolution_error import (
-    CapabilityResolutionError,
-)
-from vibey.capabilities.runners.interfaces.snapshot_copier_interface import (
+from vibey.capabilities.runners.models.capability_resolution_error import CapabilityResolutionError
+from vibey.capabilities.runners.models.tree_record import TreeRecord
+from vibey.capabilities.runners.services.interfaces.snapshot_copier_interface import (
     SnapshotCopierInterface,
 )
-from vibey.capabilities.runners.snapshot_copier import SnapshotCopier
-from vibey.capabilities.runners.tree_record import TreeRecord
+from vibey.capabilities.runners.services.snapshot_copier import SnapshotCopier
 
 BIG = 1 << 30
 

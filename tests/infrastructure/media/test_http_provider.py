@@ -7,21 +7,18 @@ from collections.abc import Mapping
 
 import pytest
 
-from vibey.application.engine.interfaces.media import MediaProviderError, MediaProviderUnavailable
-from vibey.domain.engine.config import MediaConfig
-from vibey.domain.engine.media import (
-    MediaGenerationRequest,
-    MediaJob,
-    MediaJobState,
-    ModerationVerdict,
-)
-from vibey.domain.engine.visual import MediaModality
-from vibey.infrastructure.engine.media.http_provider import (
-    HttpMediaProvider,
-    MediaTransportError,
-    TransportResponse,
-    UrllibMediaTransport,
-)
+from vibey.application.engine.models.media_provider_error import MediaProviderError
+from vibey.application.engine.models.media_provider_unavailable import MediaProviderUnavailable
+from vibey.domain.engine.models.media_job import MediaJob
+from vibey.domain.engine.models.media_job_state import MediaJobState
+from vibey.domain.engine.models.media_modality import MediaModality
+from vibey.domain.engine.models.moderation_verdict import ModerationVerdict
+from vibey.domain.engine.services.media_config import MediaConfig
+from vibey.domain.engine.services.media_generation_request import MediaGenerationRequest
+from vibey.infrastructure.engine.contracts.transport_response import TransportResponse
+from vibey.infrastructure.engine.models.media_transport_error import MediaTransportError
+from vibey.infrastructure.engine.services.http_media_provider import HttpMediaProvider
+from vibey.infrastructure.engine.services.urllib_media_transport import UrllibMediaTransport
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 20
 
@@ -264,6 +261,6 @@ async def test_the_urllib_transport_maps_success_http_errors_and_failures(monkey
 
 
 def test_the_transport_never_follows_a_redirect() -> None:
-    from vibey.infrastructure.engine.media.http_provider import _NoRedirect
+    from vibey.infrastructure.engine.services._no_redirect import _NoRedirect
 
     assert _NoRedirect().redirect_request() is None

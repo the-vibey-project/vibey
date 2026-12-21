@@ -15,8 +15,10 @@ from tests.application.codexloop.fakes import (
     FakeRunStateStore,
     FakeSleeper,
 )
-from vibey.application.codexloop.runner import AutonomousRunner, RunnerContext
-from vibey.domain.codexloop.control import Stop, WindDownCommand
+from vibey.application.codexloop.models.runner_context import RunnerContext
+from vibey.application.codexloop.services.autonomous_runner import AutonomousRunner
+from vibey.domain.codexloop.models.stop import Stop
+from vibey.domain.codexloop.models.wind_down_command import WindDownCommand
 
 
 @pytest.mark.asyncio

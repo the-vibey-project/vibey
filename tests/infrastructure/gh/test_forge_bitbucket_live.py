@@ -23,9 +23,10 @@ import re
 
 import pytest
 
-from vibey.infrastructure.gh.config import GhConfig, PlatformConfig
-from vibey.infrastructure.gh.forge_bitbucket import BitbucketForge
-from vibey.infrastructure.gh.forge_selector import ForgeSelector
+from vibey.infrastructure.gh.models.gh_config import GhConfig
+from vibey.infrastructure.gh.services.bitbucket_forge import BitbucketForge
+from vibey.infrastructure.gh.services.forge_selector import ForgeSelector
+from vibey.infrastructure.gh.services.platform_config import PlatformConfig
 
 TOKEN_ENV = "VIBEY_GH_BITBUCKET_TOKEN_ENV"
 DEFAULT_TOKEN_ENV = "VIBEY_GH_BITBUCKET_TOKEN"

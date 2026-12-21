@@ -12,14 +12,17 @@ from typing import Any
 import pytest
 import yaml
 
-from vibey.infrastructure.gh import pr_af, pr_af_local
-from vibey.infrastructure.gh.config import (
-    GhConfig,
-    PrAfConfig,
-    PrAutomationConfig,
-    PrAutomationFallbackConfig,
-)
-from vibey.infrastructure.gh.install import WORKFLOWS, installation_notices, render_workflow
+from vibey.infrastructure.gh.models.gh_config import GhConfig
+from vibey.infrastructure.gh.models.pr_af_config import PrAfConfig
+from vibey.infrastructure.gh.models.pr_af_verdict import PrAfVerdict
+from vibey.infrastructure.gh.models.pr_automation_config import PrAutomationConfig
+from vibey.infrastructure.gh.models.pr_automation_fallback_config import PrAutomationFallbackConfig
+from vibey.infrastructure.gh.services.action import Action
+from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
+from vibey.infrastructure.gh.services.pr_af_command import PrAfCommand
+from vibey.infrastructure.gh.services.pr_af_local import PrAfLocal
+from vibey.infrastructure.gh.services.pr_af_local_command import PrAfLocalCommand
+from vibey.infrastructure.gh.services.pr_af_local_model import PrAfLocalModel
 
 SHA = "421fbd23bf1c5a2c3916d7046c97b5273958e1f4"
 
@@ -125,12 +128,12 @@ def test_the_table_reads_the_new_keys() -> None:
 
 
 def test_the_local_model_defaults_to_the_fallback_lanes_model(tmp_path: Path) -> None:
-    renderer = pr_af_local.PrAfLocalModel(local(tmp_path, fallback={"model": "gpt-oss:20b"}))
+    renderer = PrAfLocalModel(local(tmp_path, fallback={"model": "gpt-oss:20b"}))
     assert renderer.model == "gpt-oss:20b"
 
 
 def test_a_declared_local_model_wins_over_the_fallback_lane(tmp_path: Path) -> None:
-    renderer = pr_af_local.PrAfLocalModel(local(tmp_path, local_model="qwen3:14b"))
+    renderer = PrAfLocalModel(local(tmp_path, local_model="qwen3:14b"))
     assert renderer.model == "qwen3:14b"
 
 
@@ -148,14 +151,12 @@ def test_a_declared_local_model_wins_over_the_fallback_lane(tmp_path: Path) -> N
 def test_a_loopback_address_is_rewritten_for_the_container(
     tmp_path: Path, declared: str, seen_from_the_container: str
 ) -> None:
-    renderer = pr_af_local.PrAfLocalModel(local(tmp_path, local_base_url=declared))
+    renderer = PrAfLocalModel(local(tmp_path, local_base_url=declared))
     assert renderer.container_base_url == seen_from_the_container
 
 
 def test_the_address_defaults_to_the_fallback_lanes(tmp_path: Path) -> None:
-    renderer = pr_af_local.PrAfLocalModel(
-        local(tmp_path, fallback={"base_url": "http://localhost:9999"})
-    )
+    renderer = PrAfLocalModel(local(tmp_path, fallback={"base_url": "http://localhost:9999"}))
     assert renderer.container_base_url == "http://host.docker.internal:9999"
 
 
@@ -174,7 +175,7 @@ def unescaped(value: Any) -> Any:
 
 
 def override(tmp_path: Path, **overrides: Any) -> dict[str, Any]:
-    text = pr_af_local.PrAfLocalModel(local(tmp_path, **overrides)).compose_override()
+    text = PrAfLocalModel(local(tmp_path, **overrides)).compose_override()
     return unescaped(yaml.safe_load(text)["services"]["pr-af"])
 
 
@@ -219,7 +220,7 @@ def test_the_override_writes_an_opencode_config_for_an_openai_compatible_endpoin
 
 
 def test_every_dollar_is_escaped_so_compose_interpolates_nothing(tmp_path: Path) -> None:
-    text = pr_af_local.PrAfLocalModel(local(tmp_path)).compose_override()
+    text = PrAfLocalModel(local(tmp_path)).compose_override()
     # `$schema` in the opencode config and `$HOME`/`$@` in the entrypoint are literal.
     stripped = text.replace("$$", "")
     assert "$" not in stripped
@@ -228,7 +229,7 @@ def test_every_dollar_is_escaped_so_compose_interpolates_nothing(tmp_path: Path)
 def test_the_override_is_written_where_compose_loads_it_automatically(tmp_path: Path) -> None:
     target = tmp_path / "pr-af"
     target.mkdir()
-    path = pr_af_local.PrAfLocalModel(local(tmp_path)).write_override(target)
+    path = PrAfLocalModel(local(tmp_path)).write_override(target)
     assert path == target / "docker-compose.override.yml"
     assert yaml.safe_load(path.read_text())["services"]["pr-af"]["environment"]
 
@@ -240,7 +241,7 @@ def test_the_command_writes_the_override_and_names_it(tmp_path: Path) -> None:
     target = tmp_path / "pr-af"
     target.mkdir()
     out = io.StringIO()
-    code = pr_af_local.PrAfLocalCommand(local(tmp_path), directory=target, env={}, out=out).run()
+    code = PrAfLocalCommand(local(tmp_path), directory=target, env={}, out=out).run()
     assert code == 0
     assert (target / "docker-compose.override.yml").is_file()
     assert "gpt-oss:20b" in out.getvalue()
@@ -250,7 +251,7 @@ def test_the_command_writes_the_step_summary_when_asked(tmp_path: Path) -> None:
     target = tmp_path / "pr-af"
     target.mkdir()
     summary = tmp_path / "summary"
-    pr_af_local.PrAfLocalCommand(
+    PrAfLocalCommand(
         local(tmp_path),
         directory=target,
         env={"GITHUB_STEP_SUMMARY": str(summary)},
@@ -263,7 +264,7 @@ def test_the_command_refuses_when_the_host_is_not_declared_local(tmp_path: Path)
     target = tmp_path / "pr-af"
     target.mkdir()
     out = io.StringIO()
-    code = pr_af_local.PrAfLocalCommand(
+    code = PrAfLocalCommand(
         cfg(tmp_path, enabled=True, ref=SHA, host_enabled=True),
         directory=target,
         env={},
@@ -274,7 +275,7 @@ def test_the_command_refuses_when_the_host_is_not_declared_local(tmp_path: Path)
 
 
 def test_the_command_refuses_a_directory_that_is_not_there(tmp_path: Path) -> None:
-    code = pr_af_local.PrAfLocalCommand(
+    code = PrAfLocalCommand(
         local(tmp_path), directory=tmp_path / "missing", env={}, out=io.StringIO()
     ).run()
     assert code == 2
@@ -285,8 +286,8 @@ def test_the_module_entry_point_reads_the_directory_flag(
 ) -> None:
     target = tmp_path / "pr-af"
     target.mkdir()
-    monkeypatch.setattr(pr_af_local, "load_config", lambda: local(tmp_path))
-    assert pr_af_local.main(["--directory", str(target)]) == 0
+    monkeypatch.setattr(InfrastructureGhConfig, "load_config", lambda: local(tmp_path))
+    assert PrAfLocal.main(["--directory", str(target)]) == 0
     assert (target / "docker-compose.override.yml").is_file()
 
 
@@ -294,14 +295,14 @@ def test_the_module_entry_point_reads_the_directory_flag(
 
 
 class FakeClient:
-    def review(self, pr_url: str, **kwargs: Any) -> pr_af.PrAfVerdict:
-        return pr_af.PrAfVerdict(True, reason="clean")
+    def review(self, pr_url: str, **kwargs: Any) -> PrAfVerdict:
+        return PrAfVerdict(True, reason="clean")
 
 
 def outputs(tmp_path: Path, venue: str, config: GhConfig) -> dict[str, str]:
     target = tmp_path / "output"
     target.write_text("")
-    pr_af.PrAfCommand(
+    PrAfCommand(
         config,
         client=FakeClient(),
         env={
@@ -331,10 +332,10 @@ def test_an_openrouter_host_reports_the_router_model(tmp_path: Path) -> None:
 
 def test_the_step_summary_names_the_local_model(tmp_path: Path) -> None:
     summary = tmp_path / "summary"
-    command = pr_af.PrAfCommand(
+    command = PrAfCommand(
         local(tmp_path), env={"GITHUB_STEP_SUMMARY": str(summary)}, out=io.StringIO()
     )
-    command._write_summary(pr_af.PrAfVerdict(True, reason="clean"), "host")
+    command._write_summary(PrAfVerdict(True, reason="clean"), "host")
     assert "`gpt-oss:20b`" in summary.read_text()
 
 
@@ -342,7 +343,7 @@ def test_the_step_summary_names_the_local_model(tmp_path: Path) -> None:
 
 
 def render(tmp_path: Path, **overrides: Any) -> str:
-    return render_workflow(WORKFLOWS / "pr-review.yml", local(tmp_path, **overrides))
+    return Action.render_workflow(Action.WORKFLOWS / "pr-review.yml", local(tmp_path, **overrides))
 
 
 def job(text: str, name: str) -> str:
@@ -358,13 +359,13 @@ def test_a_local_host_probes_the_model_server_instead_of_reading_the_secret(
     assert "PR_AF_HOST_PROVIDER: local" in host
     assert "/api/tags" in host
     assert "secrets.OPENROUTER_API_KEY" not in host
-    assert "vibey.infrastructure.gh.pr_af_local" in host
+    assert "vibey.infrastructure.gh.services.pr_af_local" in host
     assert "__VIBEY_GH_" not in host
 
 
 def test_an_openrouter_host_keeps_reading_the_secret(tmp_path: Path) -> None:
-    text = render_workflow(
-        WORKFLOWS / "pr-review.yml",
+    text = Action.render_workflow(
+        Action.WORKFLOWS / "pr-review.yml",
         cfg(tmp_path, enabled=True, ref=SHA, host_enabled=True),
     )
     host = job(text, "review-pr-af-host")
@@ -405,8 +406,8 @@ def test_the_gate_lets_a_local_pass_count_once_the_repository_opts_in(tmp_path: 
 
 
 def test_a_router_host_never_defers_its_pass(tmp_path: Path) -> None:
-    text = render_workflow(
-        WORKFLOWS / "pr-review.yml", cfg(tmp_path, enabled=True, ref=SHA, host_enabled=True)
+    text = Action.render_workflow(
+        Action.WORKFLOWS / "pr-review.yml", cfg(tmp_path, enabled=True, ref=SHA, host_enabled=True)
     )
     assert "PR_AF_LOCAL_DEFERS: false" in text
 
@@ -417,7 +418,7 @@ def test_a_local_only_declaration_asks_for_no_router_secret(
     monkeypatch.setattr(
         subprocess, "run", lambda *a, **k: subprocess.CompletedProcess([], 0, "[]", "")
     )
-    notices = installation_notices(local(tmp_path, hosted_enabled=False))
+    notices = Action.installation_notices(local(tmp_path, hosted_enabled=False))
     assert not any("OPENROUTER_API_KEY" in item for item in notices)
-    both = installation_notices(local(tmp_path))
+    both = Action.installation_notices(local(tmp_path))
     assert any("OPENROUTER_API_KEY" in item for item in both)

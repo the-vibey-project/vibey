@@ -16,7 +16,7 @@ Two sources, one output (`vibey-gh/turn-pool/1`, JSON lines):
   followed by `read_file` turns with their real arguments whose results are the repository's
   real files, truncated as the runner truncates them -- the work 96.7% of lane time went to,
   reading code into context. Depth is recorded as characters / 3, the fit calculus's own
-  conservative characters-per-token (`vibey.infrastructure.gh.fit.DEFAULT_CHARS_PER_TOKEN`), and runs stop
+  conservative characters-per-token (`vibey.infrastructure.gh.services.fit_support.FitSupport.DEFAULT_CHARS_PER_TOKEN`), and runs stop
   before that estimate reaches the window, so no payload the pool holds can overflow it. The
   runner's own token count on replay is the measurement; this estimate only stratifies.
 
@@ -80,14 +80,17 @@ class QwenloopRunner:
         # The source root that holds the one `vibey` package.
         if str(qwenloop_src) not in sys.path:
             sys.path.insert(0, str(qwenloop_src))
-        from vibey.application.qwenloop import runner  # the lanes' own runner, not a copy
-        from vibey.domain.qwenloop.model import DONE_MARKER, ChatMessage
-        from vibey.infrastructure.qwenloop.inference import _CODING_TOOLS
+        from vibey.application.qwenloop.services.autonomous_runner import (
+            AutonomousRunner,  # the lanes' own runner, not a copy
+        )
+        from vibey.domain.qwenloop.contracts.chat_message import ChatMessage
+        from vibey.domain.qwenloop.services.model_support import ModelSupport
+        from vibey.infrastructure.qwenloop.services.inference import Inference
 
-        self.runner = runner
+        self.runner = AutonomousRunner
         self.message = ChatMessage
-        self.done = DONE_MARKER
-        self.tools = _CODING_TOOLS
+        self.done = ModelSupport.DONE_MARKER
+        self.tools = Inference._CODING_TOOLS
 
     @staticmethod
     def native(message: Any, tool_name: str | None = None) -> dict[str, Any]:
@@ -258,10 +261,10 @@ class SpecTurnPool(SpecTurnPoolInterface):
         max_tool_result_chars: int | None = None,
     ) -> None:
         self._q = QwenloopRunner(qwenloop_src)
-        from vibey.application.qwenloop.storm import build_plan
-        from vibey.domain.qwenloop.model import RepoItem
+        from vibey.application.qwenloop.services.storm import Storm
+        from vibey.domain.qwenloop.models.repo_item import RepoItem
 
-        self._build_plan = build_plan
+        self._build_plan = Storm.build_plan
         self._item = RepoItem
         self._repo = repo
         self._rng = random.Random(seed)

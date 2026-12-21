@@ -36,12 +36,14 @@ from pathlib import Path
 
 import pytest
 
-from vibey.application.engine.conformance import run_conformance
-from vibey.domain.engine.capacity import CreditsExhausted
-from vibey.domain.engine.engine import EngineId
-from vibey.infrastructure.engine.engines.classify import CREDITS_FIXTURES
-from vibey.infrastructure.engine.engines.descriptors import BY_ENGINE_ID
-from vibey.infrastructure.engine.engines.loop_process_adapter import LoopProcessAdapter
+from vibey.application.engine.services.conformance import Conformance
+from vibey.domain.engine.models.credits_exhausted import CreditsExhausted
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.infrastructure.engine.services.classify_support import ClassifySupport
+from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
+    ClaudeloopLocalDescriptors,
+)
+from vibey.infrastructure.engine.services.loop_process_adapter import LoopProcessAdapter
 
 _SCRIPTED_ENGINES: dict[EngineId, tuple[str, str]] = {
     EngineId.CLAUDELOOP: ("CLAUDELOOP_ALLOW_TEST_AGENT", "CLAUDELOOP_TEST_AGENT_SCRIPT"),
@@ -82,7 +84,7 @@ async def test_real_binary_scripted_conformance(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
-    descriptor = BY_ENGINE_ID[engine_id]
+    descriptor = ClaudeloopLocalDescriptors.by_engine_id()[engine_id]
     if shutil.which(descriptor.binary) is None:
         pytest.skip(f"{descriptor.binary} not installed")
     script = _done_script_for(engine_id)
@@ -101,8 +103,8 @@ async def test_real_binary_scripted_conformance(
         version_timeout=_PROBE_BUDGET_SECONDS,
         help_timeout=_PROBE_BUDGET_SECONDS,
     )
-    fixtures = [("credits", CREDITS_FIXTURES[engine_id], CreditsExhausted)]
-    report = await run_conformance(
+    fixtures = [("credits", ClassifySupport.CREDITS_FIXTURES[engine_id], CreditsExhausted)]
+    report = await Conformance.run_conformance(
         adapter,
         capacity_fixtures=fixtures,
         trivial_worktree=str(tmp_path / "conformance-wt"),

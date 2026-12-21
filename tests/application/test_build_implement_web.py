@@ -30,20 +30,21 @@ from tests.application.test_build_implement_handler import (
     _RecordingWindDown,
     _wind_down_script,
 )
-from vibey.application.engine.build_implement_handler import BuildImplementHandler
-from vibey.application.engine.dto import RunHandle, RunSpec, RunWebAccess, SessionGrant
-from vibey.application.engine.run_web_grants import RunWebGrants
-from vibey.application.engine.worker import Failure, Success
-from vibey.domain.engine.engine import EngineDescriptor
-from vibey.domain.engine.session_principal import SessionPrincipal
-from vibey.domain.engine.session_web_state import NO_HUB, NO_RUN_FOLDER
-from vibey.infrastructure.engine.engines.descriptors import (
-    CLAUDELOOP,
-    CODEXLOOP,
-    GPTOSSLOOP,
-    QWENLOOP,
+from vibey.application.engine.contracts.run_handle import RunHandle
+from vibey.application.engine.contracts.run_spec import RunSpec
+from vibey.application.engine.contracts.run_web_access import RunWebAccess
+from vibey.application.engine.contracts.session_grant import SessionGrant
+from vibey.application.engine.models.failure import Failure
+from vibey.application.engine.models.success import Success
+from vibey.application.engine.services.build_implement_handler import BuildImplementHandler
+from vibey.application.engine.services.run_web_grants import RunWebGrants
+from vibey.domain.engine.models.session_web_state import SessionWebState
+from vibey.domain.engine.services.engine_descriptor import EngineDescriptor
+from vibey.domain.engine.services.session_principal import SessionPrincipal
+from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
+    ClaudeloopLocalDescriptors,
 )
-from vibey.infrastructure.engine.engines.scripted import ScriptedEngine
+from vibey.infrastructure.engine.services.scripted_engine import ScriptedEngine
 
 HUB = "http://127.0.0.1:28100"
 
@@ -72,9 +73,9 @@ class _Web:
         if self.error is not None:
             raise self.error
         if folder is None:
-            return RunWebAccess("none", reason=NO_RUN_FOLDER)
+            return RunWebAccess("none", reason=SessionWebState.NO_RUN_FOLDER)
         if not self.hub:
-            return RunWebAccess("none", reason=NO_HUB)
+            return RunWebAccess("none", reason=SessionWebState.NO_HUB)
         return RunWebAccess("hub", hub_url=HUB, grant=_grant(run_id, folder))
 
     def close(self, access: RunWebAccess) -> None:
@@ -87,7 +88,7 @@ class _Harness:
         self,
         tmp_path: Path,
         *,
-        descriptor: EngineDescriptor = CLAUDELOOP,
+        descriptor: EngineDescriptor = ClaudeloopLocalDescriptors.CLAUDELOOP,
         engine: ScriptedEngine | None = None,
         web: Any = None,
         capabilities: bool = True,
@@ -166,7 +167,11 @@ async def test_a_claudeloop_run_with_no_hub_is_given_no_connector(tmp_path: Path
     assert [web.state for web in harness.capabilities.granted] == ["none"]
 
 
-@pytest.mark.parametrize("descriptor", [QWENLOOP, GPTOSSLOOP], ids=lambda d: d.binary)
+@pytest.mark.parametrize(
+    "descriptor",
+    [ClaudeloopLocalDescriptors.QWENLOOP, ClaudeloopLocalDescriptors.GPTOSSLOOP],
+    ids=lambda d: d.binary,
+)
 async def test_the_local_runner_reaches_the_hub_with_its_own_tools_not_the_connector(
     tmp_path: Path, descriptor: EngineDescriptor
 ) -> None:
@@ -186,25 +191,25 @@ async def test_without_a_hub_the_run_is_told_none_and_why(tmp_path: Path) -> Non
     assert isinstance(await harness.run(), Success)
 
     [spec] = harness.engine.specs  # type: ignore[attr-defined]
-    assert spec.web == RunWebAccess("none", reason=NO_HUB)
+    assert spec.web == RunWebAccess("none", reason=SessionWebState.NO_HUB)
     assert harness.log[-2:] == ["close", "release"]
 
 
 async def test_the_local_runner_is_given_its_grant_too(tmp_path: Path) -> None:
-    harness = _Harness(tmp_path, descriptor=QWENLOOP)
+    harness = _Harness(tmp_path, descriptor=ClaudeloopLocalDescriptors.QWENLOOP)
     assert isinstance(await harness.run(), Success)
     [spec] = harness.engine.specs  # type: ignore[attr-defined]
     assert spec.web is not None and spec.web.state == "hub"
 
 
 async def test_an_engine_with_no_run_folder_of_its_own_has_no_web(tmp_path: Path) -> None:
-    harness = _Harness(tmp_path, descriptor=CODEXLOOP)
+    harness = _Harness(tmp_path, descriptor=ClaudeloopLocalDescriptors.CODEXLOOP)
 
     assert isinstance(await harness.run(), Success)
 
     [spec] = harness.engine.specs  # type: ignore[attr-defined]
     assert harness.web.opened == [(spec.run_id, None)]
-    assert spec.web == RunWebAccess("none", reason=NO_RUN_FOLDER)
+    assert spec.web == RunWebAccess("none", reason=SessionWebState.NO_RUN_FOLDER)
     assert harness.log[-1] == "close"
 
 
@@ -214,11 +219,11 @@ async def test_without_a_capability_service_the_run_has_no_folder_and_no_web(
     harness = _Harness(tmp_path, capabilities=False)
     assert isinstance(await harness.run(), Success)
     [spec] = harness.engine.specs  # type: ignore[attr-defined]
-    assert spec.web == RunWebAccess("none", reason=NO_RUN_FOLDER)
+    assert spec.web == RunWebAccess("none", reason=SessionWebState.NO_RUN_FOLDER)
 
 
 async def test_without_a_web_service_the_run_spec_says_nothing(tmp_path: Path) -> None:
-    engine = _Engine(descriptor=CLAUDELOOP, base_dir=tmp_path / "engine")
+    engine = _Engine(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine")
     engine.log = []
     handler = BuildImplementHandler(
         worktrees=FakeWorktrees(tmp_path / "worktrees"),
@@ -239,7 +244,7 @@ async def test_the_grant_is_revoked_before_release_on_failure_and_wind_down(
     failing = _Harness(
         tmp_path / "failure",
         engine=_Engine(
-            descriptor=CLAUDELOOP,
+            descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP,
             base_dir=tmp_path / "failure-engine",
             script=_wind_down_script(),
             exit_code_script=[1],
@@ -249,7 +254,7 @@ async def test_the_grant_is_revoked_before_release_on_failure_and_wind_down(
     winding = _Harness(
         tmp_path / "wind-down",
         engine=_Engine(
-            descriptor=CLAUDELOOP,
+            descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP,
             base_dir=tmp_path / "wind-down-engine",
             script=_wind_down_script(),
             exit_code_script=[75],
@@ -279,7 +284,9 @@ class _Raising(_Engine):
 async def test_the_grant_is_revoked_before_release_when_the_run_raises_or_is_cancelled(
     tmp_path: Path, error: BaseException
 ) -> None:
-    engine = _Raising(descriptor=CLAUDELOOP, base_dir=tmp_path / "engine")
+    engine = _Raising(
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
+    )
     engine.error = error
     harness = _Harness(tmp_path, engine=engine)
 
@@ -336,7 +343,7 @@ async def test_a_revocation_that_fails_never_replaces_the_runs_outcome(tmp_path:
         tmp_path / "failure",
         web=web,
         engine=_Engine(
-            descriptor=CLAUDELOOP,
+            descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP,
             base_dir=tmp_path / "failure-engine",
             script=_wind_down_script(),
             exit_code_script=[1],

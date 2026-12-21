@@ -7,29 +7,27 @@ from uuid import UUID, uuid4
 import pytest
 
 from tests.application.fakes import FakeJobRepository, make_job
-from vibey.application.engine.azure_port import (
-    AzureDiscoveryResult,
-    AzureExecutionResult,
-    AzureResourceStatus,
-)
-from vibey.application.engine.deploy_execute_handler import (
-    DeployExecuteHandler,
-    DeployStep,
-)
-from vibey.application.engine.worker import Failure, Success
-from vibey.domain.engine.deployment import (
-    AzureTargetScope,
-    CostBoundary,
-    DeploymentConsent,
-    DeploymentSpec,
-    IdentityAuthority,
-    RecoveryPolicy,
-    TopologyConfig,
-    VerificationContract,
-)
-from vibey.domain.engine.engine import EngineId
-from vibey.domain.engine.ledger import EventKind, LedgerEvent, Provenance, digest_event
-from vibey.domain.engine.phase import Phase
+from vibey.application.engine.models.azure_discovery_result import AzureDiscoveryResult
+from vibey.application.engine.models.azure_execution_result import AzureExecutionResult
+from vibey.application.engine.models.azure_resource_status import AzureResourceStatus
+from vibey.application.engine.models.deploy_step import DeployStep
+from vibey.application.engine.models.failure import Failure
+from vibey.application.engine.models.success import Success
+from vibey.application.engine.services.deploy_execute_handler import DeployExecuteHandler
+from vibey.domain.engine.models.cost_boundary import CostBoundary
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.identity_authority import IdentityAuthority
+from vibey.domain.engine.models.ledger_event import LedgerEvent
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.models.recovery_policy import RecoveryPolicy
+from vibey.domain.engine.models.topology_config import TopologyConfig
+from vibey.domain.engine.models.verification_contract import VerificationContract
+from vibey.domain.engine.services.azure_target_scope import AzureTargetScope
+from vibey.domain.engine.services.deployment_consent import DeploymentConsent
+from vibey.domain.engine.services.deployment_spec import DeploymentSpec
+from vibey.domain.engine.services.ledger import Ledger
 
 NOW = datetime(2026, 8, 15, tzinfo=UTC)
 
@@ -70,7 +68,7 @@ class FakeDeployLedger:
                 provenance=Provenance.TRUSTED,
                 produced_at=NOW,
                 payload=dict(payload),
-                digest=digest_event(payload),
+                digest=Ledger.digest_event(payload),
             )
         )
 

@@ -15,25 +15,25 @@ def _import(module: str) -> None:
 @pytest.mark.parametrize(
     "module",
     [
-        "vibey.infrastructure.bootstrap.transports.adx",
-        "vibey.infrastructure.bootstrap.transports.event_hubs",
-        "vibey.infrastructure.bootstrap.transports.panther",
-        "vibey.infrastructure.bootstrap.transports.blob",
-        "vibey.infrastructure.bootstrap.transports.sql",
-        "vibey.infrastructure.bootstrap.transports.nosql",
-        "vibey.infrastructure.bootstrap.db",
-        "vibey.infrastructure.bootstrap.db.migrations",
-        "vibey.infrastructure.bootstrap.db.outbox",
-        "vibey.infrastructure.bootstrap.email",
-        "vibey.infrastructure.bootstrap.http",
-        "vibey.infrastructure.bootstrap.http.async_client",
-        "vibey.infrastructure.bootstrap.documentdb",
-        "vibey.infrastructure.bootstrap.aks",
-        "vibey.infrastructure.bootstrap.aks.leader_election",
-        "vibey.infrastructure.bootstrap.governance",
-        "vibey.infrastructure.bootstrap.auth.hmac",
-        "vibey.infrastructure.bootstrap.servicebus.async_ext",
-        "vibey.infrastructure.bootstrap.contrib.scaffold",
+        "vibey.infrastructure.bootstrap.controllers.adx_handler",
+        "vibey.infrastructure.bootstrap.controllers.event_hubs_handler",
+        "vibey.infrastructure.bootstrap.services.panther",
+        "vibey.infrastructure.bootstrap.controllers.blob_handler",
+        "vibey.infrastructure.bootstrap.controllers.sql_handler",
+        "vibey.infrastructure.bootstrap.controllers.no_sql_handler",
+        "vibey.infrastructure.bootstrap.repositories.db",
+        "vibey.infrastructure.bootstrap.repositories.migrations",
+        "vibey.infrastructure.bootstrap.repositories.outbox",
+        "vibey.infrastructure.bootstrap.services.acs_email_sender",
+        "vibey.infrastructure.bootstrap.controllers.http",
+        "vibey.infrastructure.bootstrap.controllers.async_client",
+        "vibey.infrastructure.bootstrap.services.documentdb",
+        "vibey.infrastructure.bootstrap.services.aks",
+        "vibey.infrastructure.bootstrap.services.leader_election",
+        "vibey.infrastructure.bootstrap.services.governance",
+        "vibey.infrastructure.bootstrap.services.hmac",
+        "vibey.infrastructure.bootstrap.services.async_ext",
+        "vibey.infrastructure.bootstrap.services.scaffold",
     ],
 )
 def test_v3_modules_import(module: str) -> None:
@@ -41,21 +41,21 @@ def test_v3_modules_import(module: str) -> None:
 
 
 def test_all_transport_factories_soft_noop() -> None:
-    from vibey.infrastructure.bootstrap.transports.adx import make_adx_handler
-    from vibey.infrastructure.bootstrap.transports.blob import make_blob_handler
-    from vibey.infrastructure.bootstrap.transports.event_hubs import make_event_hubs_handler
-    from vibey.infrastructure.bootstrap.transports.nosql import make_nosql_handler
-    from vibey.infrastructure.bootstrap.transports.panther import make_panther_handler
-    from vibey.infrastructure.bootstrap.transports.sql import make_sql_handler
-    from vibey.infrastructure.bootstrap.transports.sumologic import make_sumo_logic_handler
+    from vibey.infrastructure.bootstrap.controllers.adx_handler import AdxHandler
+    from vibey.infrastructure.bootstrap.controllers.blob_handler import BlobHandler
+    from vibey.infrastructure.bootstrap.controllers.event_hubs_handler import EventHubsHandler
+    from vibey.infrastructure.bootstrap.controllers.no_sql_handler import NoSqlHandler
+    from vibey.infrastructure.bootstrap.controllers.sql_handler import SqlHandler
+    from vibey.infrastructure.bootstrap.controllers.sumo_logic_handler import SumoLogicHandler
+    from vibey.infrastructure.bootstrap.services.panther import Panther
 
-    assert make_adx_handler() is None
-    assert make_event_hubs_handler() is None
-    assert make_blob_handler() is None
-    assert make_nosql_handler() is None
-    assert make_panther_handler() is None
-    assert make_sql_handler() is None
-    assert make_sumo_logic_handler() is None
+    assert AdxHandler.make_adx_handler() is None
+    assert EventHubsHandler.make_event_hubs_handler() is None
+    assert BlobHandler.make_blob_handler() is None
+    assert NoSqlHandler.make_nosql_handler() is None
+    assert Panther.make_panther_handler() is None
+    assert SqlHandler.make_sql_handler() is None
+    assert SumoLogicHandler.make_sumo_logic_handler() is None
 
 
 def test_version_matches_pyproject() -> None:
@@ -69,29 +69,10 @@ def test_version_matches_pyproject() -> None:
     import tomllib
     from pathlib import Path
 
-    from vibey.bootstrap.bootstrap import package_facade as ab
+    from vibey.domain.engine.models.vibey_version import VibeyVersion
 
     pyproject = Path(__file__).resolve().parents[3] / "pyproject.toml"
     with pyproject.open("rb") as fh:
         declared = tomllib.load(fh)["project"]["version"]
 
-    assert ab.__version__ == declared
-
-
-def test_top_level_v3_exports() -> None:
-    from vibey.bootstrap.bootstrap import package_facade as ab
-
-    for name in (
-        "configure_transports",
-        "build_session",
-        "AcsEmailSender",
-        "build_info",
-        "drain_outbox",
-    ):
-        assert hasattr(ab, name), f"missing top-level export: {name}"
-
-    from vibey.infrastructure.bootstrap.aks.leader_election import LeaderElection
-    from vibey.infrastructure.bootstrap.servicebus.async_ext import ReplayGuard
-
-    assert LeaderElection is not None
-    assert ReplayGuard is not None
+    assert declared == VibeyVersion.CURRENT

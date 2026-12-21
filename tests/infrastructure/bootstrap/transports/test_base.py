@@ -5,8 +5,9 @@ from __future__ import annotations
 
 import logging
 
-from vibey.infrastructure.bootstrap.counters import counter_snapshot
-from vibey.infrastructure.bootstrap.transports._base import ShipResult, _BufferedShipper
+from vibey.infrastructure.bootstrap.models.ship_result import ShipResult
+from vibey.infrastructure.bootstrap.services._buffered_shipper import _BufferedShipper
+from vibey.infrastructure.bootstrap.services.counters import Counters
 
 
 class _StubShipper(_BufferedShipper):
@@ -54,7 +55,7 @@ def test_overflow_counts_dropped() -> None:
             h.emit(_record(str(i)))
     finally:
         h.close()
-    assert counter_snapshot().get("stub.transport.dropped", 0) >= 1
+    assert Counters.counter_snapshot().get("stub.transport.dropped", 0) >= 1
 
 
 def test_ship_failure_bumps_error() -> None:
@@ -62,14 +63,14 @@ def test_ship_failure_bumps_error() -> None:
         def _ship(self, batch: list[str]) -> ShipResult:
             return ShipResult(ok=False, count=0)
 
-    before = counter_snapshot().get("stubfail.transport.error", 0)
+    before = Counters.counter_snapshot().get("stubfail.transport.error", 0)
     h = _FailShipper(counter_prefix="stubfail", flush_interval=3600.0)
     try:
         h.emit(_record())
         h.flush()
     finally:
         h.close()
-    assert counter_snapshot().get("stubfail.transport.error", 0) == before + 1
+    assert Counters.counter_snapshot().get("stubfail.transport.error", 0) == before + 1
 
 
 def test_close_after_the_flush_thread_has_already_stopped_still_drains() -> None:

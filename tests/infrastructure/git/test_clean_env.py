@@ -3,13 +3,13 @@ import asyncio
 import os
 
 import pytest
+from vibey.infrastructure.engine.services.interfaces.git_executor_interface import (
+    GitExecutorInterface,
+)
 
-from vibey.infrastructure.engine.git.clean_env import (
-    GIT_ENVIRONMENT_OVERLAY,
-    NEUTRALISING_OPTIONS,
+from vibey.infrastructure.engine.services.clean_git_env_subprocess_executor import (
     CleanGitEnvSubprocessExecutor,
 )
-from vibey.infrastructure.engine.git.interfaces import GitExecutorInterface
 
 
 async def test_cancelled_error_terminates_and_reaps_subprocess(
@@ -47,13 +47,13 @@ def test_every_git_call_switches_off_hooks_and_the_fsmonitor_before_the_subcomma
     argv = executor.neutralised(("git", "-C", "/repo", "merge", "x"))
 
     assert argv[0] == "git"
-    assert argv[1:5] == NEUTRALISING_OPTIONS
+    assert argv[1:5] == CleanGitEnvSubprocessExecutor.NEUTRALISING_OPTIONS
     assert (
         "-c",
         f"core.hooksPath={os.devnull}",
         "-c",
         "core.fsmonitor=false",
-    ) == NEUTRALISING_OPTIONS
+    ) == CleanGitEnvSubprocessExecutor.NEUTRALISING_OPTIONS
     assert argv[5:] == ("-C", "/repo", "merge", "x")
     assert executor.neutralised(("/usr/bin/git", "status"))[0] == "/usr/bin/git"
 
@@ -86,7 +86,7 @@ def test_the_git_environment_is_the_system_basics_and_no_machine_wide_config(
     assert default["HOME"] == "/home/worker"
     assert not {n for n in default if n.startswith(("VIBEY_", "PG", "GIT_DIR"))}
     assert "GH_TOKEN" not in default
-    assert GIT_ENVIRONMENT_OVERLAY == {"GIT_CONFIG_NOSYSTEM": "1"}
+    assert CleanGitEnvSubprocessExecutor.GIT_ENVIRONMENT_OVERLAY == {"GIT_CONFIG_NOSYSTEM": "1"}
     assert CleanGitEnvSubprocessExecutor(Recording())._environment.build() is seen
 
 

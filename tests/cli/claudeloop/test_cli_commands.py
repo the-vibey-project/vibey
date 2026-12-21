@@ -11,16 +11,17 @@ from pathlib import Path
 
 from typer.testing import CliRunner
 
-from vibey.cli.claudeloop.app import app
+from vibey.cli.claudeloop.controllers.app import App
 
 runner = CliRunner()
 _ENV = {"NO_COLOR": "1", "TERM": "dumb", "FORCE_COLOR": "0"}
 
 
 def _run_dir(tmp_path: Path):
-    from vibey.infrastructure.claudeloop.rundir import RunDirectory, runs_root_for
+    from vibey.infrastructure.claudeloop.services.run_directory import RunDirectory
+    from vibey.infrastructure.claudeloop.services.rundir import Rundir
 
-    return RunDirectory.create(runs_root_for(tmp_path), cwd=tmp_path)
+    return RunDirectory.create(Rundir.runs_root_for(tmp_path), cwd=tmp_path)
 
 
 class TestStopCommand:
@@ -28,27 +29,27 @@ class TestStopCommand:
         monkeypatch.chdir(tmp_path)
         directory = _run_dir(tmp_path)
         run_id = directory.read_meta().run_id
-        result = runner.invoke(app, ["stop", "--run-id", run_id], env=_ENV)
+        result = runner.invoke(App.app, ["stop", "--run-id", run_id], env=_ENV)
         assert result.exit_code == 0
         assert "Stop requested" in result.output
 
     def test_stop_no_run_found(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
-        result = runner.invoke(app, ["stop", "--run-id", "nonexistent"], env=_ENV)
+        result = runner.invoke(App.app, ["stop", "--run-id", "nonexistent"], env=_ENV)
         assert result.exit_code == 1
 
 
 class TestPromptCommand:
     def test_prompt_needs_now_or_at_break(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
-        result = runner.invoke(app, ["prompt", "hello"], env=_ENV)
+        result = runner.invoke(App.app, ["prompt", "hello"], env=_ENV)
         assert result.exit_code == 2
         assert "Specify exactly one" in result.output
 
     def test_prompt_both_now_and_at_break(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
         result = runner.invoke(
-            app,
+            App.app,
             ["prompt", "hello", "--now", "--at-break"],
             env=_ENV,
         )
@@ -59,7 +60,7 @@ class TestPromptCommand:
         directory = _run_dir(tmp_path)
         run_id = directory.read_meta().run_id
         result = runner.invoke(
-            app,
+            App.app,
             ["prompt", "hello", "--now", "--run-id", run_id],
             env=_ENV,
         )
@@ -71,7 +72,7 @@ class TestPromptCommand:
         directory = _run_dir(tmp_path)
         run_id = directory.read_meta().run_id
         result = runner.invoke(
-            app,
+            App.app,
             ["prompt", "hello", "--at-break", "--run-id", run_id],
             env=_ENV,
         )
@@ -83,13 +84,13 @@ class TestModelCommand:
         monkeypatch.chdir(tmp_path)
         directory = _run_dir(tmp_path)
         run_id = directory.read_meta().run_id
-        result = runner.invoke(app, ["model", "high", "--run-id", run_id], env=_ENV)
+        result = runner.invoke(App.app, ["model", "high", "--run-id", run_id], env=_ENV)
         assert result.exit_code == 0
         assert "set_model" in result.output
 
     def test_model_no_run(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
-        result = runner.invoke(app, ["model", "high", "--run-id", "x"], env=_ENV)
+        result = runner.invoke(App.app, ["model", "high", "--run-id", "x"], env=_ENV)
         assert result.exit_code == 1
 
     def test_model_claude_id_refused_on_a_local_run(self, tmp_path: Path, monkeypatch) -> None:
@@ -97,7 +98,7 @@ class TestModelCommand:
         directory = _run_dir(tmp_path)
         directory.update_meta(backend="local:http://127.0.0.1:11434")
         run_id = directory.read_meta().run_id
-        result = runner.invoke(app, ["model", "claude-opus-4-6", "--run-id", run_id], env=_ENV)
+        result = runner.invoke(App.app, ["model", "claude-opus-4-6", "--run-id", run_id], env=_ENV)
         assert result.exit_code == 1
         assert "does not serve the Anthropic model" in result.output
 
@@ -107,7 +108,7 @@ class TestEffortCommand:
         monkeypatch.chdir(tmp_path)
         directory = _run_dir(tmp_path)
         run_id = directory.read_meta().run_id
-        result = runner.invoke(app, ["effort", "max", "--run-id", run_id], env=_ENV)
+        result = runner.invoke(App.app, ["effort", "max", "--run-id", run_id], env=_ENV)
         assert result.exit_code == 0
         assert "set_effort" in result.output
 
@@ -117,7 +118,7 @@ class TestPresetCommand:
         monkeypatch.chdir(tmp_path)
         directory = _run_dir(tmp_path)
         run_id = directory.read_meta().run_id
-        result = runner.invoke(app, ["preset", "high", "--run-id", run_id], env=_ENV)
+        result = runner.invoke(App.app, ["preset", "high", "--run-id", run_id], env=_ENV)
         assert result.exit_code == 0
         assert "set_preset" in result.output
 
@@ -125,7 +126,7 @@ class TestPresetCommand:
 class TestSlashCommand:
     def test_slash_without_prefix_fails(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
-        result = runner.invoke(app, ["slash", "no-prefix"], env=_ENV)
+        result = runner.invoke(App.app, ["slash", "no-prefix"], env=_ENV)
         assert result.exit_code == 2
         assert "must start with '/'" in result.output
 
@@ -134,7 +135,7 @@ class TestSlashCommand:
         directory = _run_dir(tmp_path)
         run_id = directory.read_meta().run_id
         result = runner.invoke(
-            app,
+            App.app,
             ["slash", "/help", "--run-id", run_id],
             env=_ENV,
         )
@@ -145,7 +146,7 @@ class TestSlashCommand:
         """No matching run directory raises FileNotFoundError -> exit 1."""
         monkeypatch.chdir(tmp_path)
         result = runner.invoke(
-            app,
+            App.app,
             ["slash", "/help", "--run-id", "nope"],
             env=_ENV,
         )
@@ -158,7 +159,7 @@ class TestWindDownCommand:
         directory = _run_dir(tmp_path)
         run_id = directory.read_meta().run_id
         result = runner.invoke(
-            app,
+            App.app,
             ["wind-down", "--run-id", run_id],
             env=_ENV,
         )
@@ -167,14 +168,14 @@ class TestWindDownCommand:
 
     def test_wind_down_no_run(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
-        result = runner.invoke(app, ["wind-down", "--run-id", "nope"], env=_ENV)
+        result = runner.invoke(App.app, ["wind-down", "--run-id", "nope"], env=_ENV)
         assert result.exit_code == 1
 
 
 class TestLogsCommand:
     def test_logs_no_run(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
-        result = runner.invoke(app, ["logs", "--run-id", "missing"], env=_ENV)
+        result = runner.invoke(App.app, ["logs", "--run-id", "missing"], env=_ENV)
         assert result.exit_code == 1
 
 
@@ -183,19 +184,19 @@ class TestStatusCommand:
         monkeypatch.chdir(tmp_path)
         directory = _run_dir(tmp_path)
         run_id = directory.read_meta().run_id
-        result = runner.invoke(app, ["status", "--run-id", run_id], env=_ENV)
+        result = runner.invoke(App.app, ["status", "--run-id", run_id], env=_ENV)
         assert result.exit_code == 0
 
     def test_status_no_run(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
-        result = runner.invoke(app, ["status", "--run-id", "nope"], env=_ENV)
+        result = runner.invoke(App.app, ["status", "--run-id", "nope"], env=_ENV)
         assert result.exit_code == 1
 
 
 class TestResetCommand:
     def test_reset_without_yes_fails(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
-        result = runner.invoke(app, ["reset"], env=_ENV)
+        result = runner.invoke(App.app, ["reset"], env=_ENV)
         assert result.exit_code == 1
 
     def test_reset_with_yes(self, tmp_path: Path, monkeypatch) -> None:
@@ -205,7 +206,7 @@ class TestResetCommand:
         # a --yes reset never overrides a live run. Mark it finished first.
         directory = _run_dir(tmp_path)
         directory.update_meta(status="finished")
-        result = runner.invoke(app, ["reset", "--yes"], env=_ENV)
+        result = runner.invoke(App.app, ["reset", "--yes"], env=_ENV)
         assert result.exit_code == 0
         assert "Removed" in result.output
 
@@ -213,7 +214,7 @@ class TestResetCommand:
 class TestRunsCommand:
     def test_runs_no_runs(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
-        result = runner.invoke(app, ["runs"], env=_ENV)
+        result = runner.invoke(App.app, ["runs"], env=_ENV)
         assert result.exit_code == 0
         assert "No runs" in result.output
 
@@ -221,7 +222,7 @@ class TestRunsCommand:
         monkeypatch.chdir(tmp_path)
         directory = _run_dir(tmp_path)
         run_id = directory.read_meta().run_id
-        result = runner.invoke(app, ["runs"], env=_ENV)
+        result = runner.invoke(App.app, ["runs"], env=_ENV)
         assert result.exit_code == 0
         assert run_id in result.output
 
@@ -229,7 +230,7 @@ class TestRunsCommand:
 class TestSessionsCommand:
     def test_sessions_no_sessions(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
-        result = runner.invoke(app, ["sessions"], env=_ENV)
+        result = runner.invoke(App.app, ["sessions"], env=_ENV)
         assert result.exit_code == 0
 
     def test_sessions_returns_early_when_subcommand_invoked(self) -> None:
@@ -237,24 +238,24 @@ class TestSessionsCommand:
         is already dispatching (invoke_without_command guard)."""
         import click
 
-        from vibey.cli.claudeloop.commands.sessions import sessions
+        from vibey.cli.claudeloop.controllers.sessions import Sessions
 
         ctx = click.Context(click.Command("sessions"))
         ctx.invoked_subcommand = "something"
-        assert sessions(ctx, cwd=None) is None
+        assert Sessions.sessions(ctx, cwd=None) is None
 
 
 class TestSavepointsCommand:
     def test_savepoints_no_run(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
-        result = runner.invoke(app, ["savepoints", "--run-id", "nope"], env=_ENV)
+        result = runner.invoke(App.app, ["savepoints", "--run-id", "nope"], env=_ENV)
         assert result.exit_code == 1
 
     def test_savepoints_empty(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
         directory = _run_dir(tmp_path)
         run_id = directory.read_meta().run_id
-        result = runner.invoke(app, ["savepoints", "--run-id", run_id], env=_ENV)
+        result = runner.invoke(App.app, ["savepoints", "--run-id", run_id], env=_ENV)
         assert result.exit_code == 0
         assert "No save points" in result.output
 
@@ -262,10 +263,10 @@ class TestSavepointsCommand:
         monkeypatch.chdir(tmp_path)
         directory = _run_dir(tmp_path)
         run_id = directory.read_meta().run_id
-        import vibey.cli.claudeloop.commands.savepoints as savepoints_mod
+        from vibey.bootstrap.claudeloop import bootstrap_ops
 
         monkeypatch.setattr(
-            savepoints_mod.bootstrap_ops,
+            bootstrap_ops,
             "list_savepoints",
             lambda cwd, run_id=None: [
                 {
@@ -277,7 +278,7 @@ class TestSavepointsCommand:
                 }
             ],
         )
-        result = runner.invoke(app, ["savepoints", "--run-id", run_id], env=_ENV)
+        result = runner.invoke(App.app, ["savepoints", "--run-id", run_id], env=_ENV)
         assert result.exit_code == 0
         assert "#1" in result.output
         assert "checkpoint" in result.output
@@ -288,7 +289,7 @@ class TestUnwindCommand:
     def test_unwind_no_run(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
         result = runner.invoke(
-            app,
+            App.app,
             ["unwind", "--to", "1", "--run-id", "nope"],
             env=_ENV,
         )
@@ -299,10 +300,10 @@ class TestUnwindCommand:
         directory = _run_dir(tmp_path)
         directory.update_meta(status="finished")
         run_id = directory.read_meta().run_id
-        import vibey.cli.claudeloop.commands.unwind as unwind_mod
+        from vibey.bootstrap.claudeloop import bootstrap_ops
 
         monkeypatch.setattr(
-            unwind_mod.bootstrap_ops,
+            bootstrap_ops,
             "unwind_savepoint",
             lambda cwd, to, *, backup=True, run_id=None: {
                 "to_n": 1,
@@ -311,7 +312,7 @@ class TestUnwindCommand:
                 "restored_sha": "abc123456789",
             },
         )
-        result = runner.invoke(app, ["unwind", "--to", "1", "--run-id", run_id], env=_ENV)
+        result = runner.invoke(App.app, ["unwind", "--to", "1", "--run-id", run_id], env=_ENV)
         assert result.exit_code == 0
         assert "Restored save point #1" in result.output
         assert "Backup ref:" in result.output
@@ -321,10 +322,10 @@ class TestUnwindCommand:
         directory = _run_dir(tmp_path)
         directory.update_meta(status="finished")
         run_id = directory.read_meta().run_id
-        import vibey.cli.claudeloop.commands.unwind as unwind_mod
+        from vibey.bootstrap.claudeloop import bootstrap_ops
 
         monkeypatch.setattr(
-            unwind_mod.bootstrap_ops,
+            bootstrap_ops,
             "unwind_savepoint",
             lambda cwd, to, *, backup=True, run_id=None: {
                 "to_n": 1,
@@ -334,7 +335,7 @@ class TestUnwindCommand:
             },
         )
         result = runner.invoke(
-            app,
+            App.app,
             ["unwind", "--to", "1", "--run-id", run_id, "--no-backup"],
             env=_ENV,
         )
@@ -346,44 +347,44 @@ class TestUnwindCommand:
 class TestChatCommands:
     def test_chat_list_empty(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
-        result = runner.invoke(app, ["chat", "list"], env=_ENV)
+        result = runner.invoke(App.app, ["chat", "list"], env=_ENV)
         assert result.exit_code == 0
         assert "No chats" in result.output
 
     def test_chat_show(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
-        result = runner.invoke(app, ["chat", "show", "test-session"], env=_ENV)
+        result = runner.invoke(App.app, ["chat", "show", "test-session"], env=_ENV)
         assert result.exit_code == 0
 
     def test_chat_rename(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
-        result = runner.invoke(app, ["chat", "rename", "s1", "new-name"], env=_ENV)
+        result = runner.invoke(App.app, ["chat", "rename", "s1", "new-name"], env=_ENV)
         assert result.exit_code == 0
         assert "Renamed" in result.output
 
     def test_chat_delete_missing(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
-        result = runner.invoke(app, ["chat", "delete", "nonexistent"], env=_ENV)
+        result = runner.invoke(App.app, ["chat", "delete", "nonexistent"], env=_ENV)
         assert result.exit_code == 1
 
     def test_chat_pin_unpin(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
-        result = runner.invoke(app, ["chat", "pin", "s1"], env=_ENV)
+        result = runner.invoke(App.app, ["chat", "pin", "s1"], env=_ENV)
         assert result.exit_code == 0
-        result = runner.invoke(app, ["chat", "unpin", "s1"], env=_ENV)
+        result = runner.invoke(App.app, ["chat", "unpin", "s1"], env=_ENV)
         assert result.exit_code == 0
 
     def test_chat_unread_read(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
-        result = runner.invoke(app, ["chat", "unread", "s1"], env=_ENV)
+        result = runner.invoke(App.app, ["chat", "unread", "s1"], env=_ENV)
         assert result.exit_code == 0
-        result = runner.invoke(app, ["chat", "read", "s1"], env=_ENV)
+        result = runner.invoke(App.app, ["chat", "read", "s1"], env=_ENV)
         assert result.exit_code == 0
 
     def test_chat_project(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
         result = runner.invoke(
-            app,
+            App.app,
             ["chat", "project", "s1", "my-project"],
             env=_ENV,
         )
@@ -397,7 +398,7 @@ class TestConnectorCommands:
         directory = _run_dir(tmp_path)
         run_id = directory.read_meta().run_id
         result = runner.invoke(
-            app,
+            App.app,
             ["connector", "add", "myconn", "http://localhost", "--run-id", run_id],
             env=_ENV,
         )
@@ -408,7 +409,7 @@ class TestConnectorCommands:
         directory = _run_dir(tmp_path)
         run_id = directory.read_meta().run_id
         result = runner.invoke(
-            app,
+            App.app,
             ["connector", "add", "myconn", "{bad", "--run-id", run_id],
             env=_ENV,
         )
@@ -419,7 +420,7 @@ class TestConnectorCommands:
         directory = _run_dir(tmp_path)
         run_id = directory.read_meta().run_id
         result = runner.invoke(
-            app,
+            App.app,
             ["connector", "rm", "myconn", "--run-id", run_id],
             env=_ENV,
         )
@@ -428,7 +429,7 @@ class TestConnectorCommands:
     def test_connector_list_no_run(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
         result = runner.invoke(
-            app,
+            App.app,
             ["connector", "list", "--run-id", "nope"],
             env=_ENV,
         )
@@ -439,7 +440,7 @@ class TestToolCommands:
     def test_tool_approve_no_run(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
         result = runner.invoke(
-            app,
+            App.app,
             ["tool", "approve", "req-1", "--run-id", "nope"],
             env=_ENV,
         )
@@ -448,7 +449,7 @@ class TestToolCommands:
     def test_tool_deny_no_run(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
         result = runner.invoke(
-            app,
+            App.app,
             ["tool", "deny", "req-1", "--run-id", "nope"],
             env=_ENV,
         )
@@ -458,17 +459,17 @@ class TestToolCommands:
 class TestVoiceCommands:
     def test_voice_start(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
-        result = runner.invoke(app, ["voice", "start"], env=_ENV)
+        result = runner.invoke(App.app, ["voice", "start"], env=_ENV)
         assert result.exit_code == 1
 
     def test_voice_stop(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
-        result = runner.invoke(app, ["voice", "stop"], env=_ENV)
+        result = runner.invoke(App.app, ["voice", "stop"], env=_ENV)
         assert result.exit_code == 1
 
     def test_voice_status(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
-        result = runner.invoke(app, ["voice", "status"], env=_ENV)
+        result = runner.invoke(App.app, ["voice", "status"], env=_ENV)
         assert result.exit_code == 0
         assert "not running" in result.output.lower()
 
@@ -477,37 +478,39 @@ class TestVoiceCommands:
 
         monkeypatch.chdir(tmp_path)
         monkeypatch.setattr(_shutil, "which", lambda _: None)
-        result = runner.invoke(app, ["speak", "hello"], env=_ENV)
+        result = runner.invoke(App.app, ["speak", "hello"], env=_ENV)
         assert result.exit_code == 1
 
     def test_speak_macos_say(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
-        import vibey.cli.claudeloop.commands.voice_cmd as voice_mod
+        import shutil
+        import subprocess
+        import sys
 
-        monkeypatch.setattr(voice_mod.sys, "platform", "darwin")
-        monkeypatch.setattr(
-            voice_mod.shutil, "which", lambda cmd: "/usr/bin/say" if cmd == "say" else None
-        )
+        monkeypatch.setattr(sys, "platform", "darwin")
+        monkeypatch.setattr(shutil, "which", lambda cmd: "/usr/bin/say" if cmd == "say" else None)
         calls: list[object] = []
-        monkeypatch.setattr(voice_mod.subprocess, "run", lambda *a, **kw: calls.append((a, kw)))
-        result = runner.invoke(app, ["speak", "hello"], env=_ENV)
+        monkeypatch.setattr(subprocess, "run", lambda *a, **kw: calls.append((a, kw)))
+        result = runner.invoke(App.app, ["speak", "hello"], env=_ENV)
         assert result.exit_code == 0
         assert calls
         assert calls[0][0][0] == ["say", "hello"]
 
     def test_speak_espeak_fallback(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
-        import vibey.cli.claudeloop.commands.voice_cmd as voice_mod
+        import shutil
+        import subprocess
+        import sys
 
-        monkeypatch.setattr(voice_mod.sys, "platform", "linux")
+        monkeypatch.setattr(sys, "platform", "linux")
         monkeypatch.setattr(
-            voice_mod.shutil,
+            shutil,
             "which",
             lambda cmd: "/usr/bin/espeak" if cmd == "espeak" else None,
         )
         calls: list[object] = []
-        monkeypatch.setattr(voice_mod.subprocess, "run", lambda *a, **kw: calls.append((a, kw)))
-        result = runner.invoke(app, ["speak", "hello"], env=_ENV)
+        monkeypatch.setattr(subprocess, "run", lambda *a, **kw: calls.append((a, kw)))
+        result = runner.invoke(App.app, ["speak", "hello"], env=_ENV)
         assert result.exit_code == 0
         assert calls
         assert calls[0][0][0] == ["espeak", "hello"]
@@ -519,7 +522,7 @@ class TestAttachCommand:
         f = tmp_path / "note.txt"
         f.write_text("hi", encoding="utf-8")
         result = runner.invoke(
-            app,
+            App.app,
             ["attach", str(f), "--run-id", "nope"],
             env=_ENV,
         )
@@ -528,7 +531,7 @@ class TestAttachCommand:
     def test_unattach_no_run(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
         result = runner.invoke(
-            app,
+            App.app,
             ["unattach", "note.txt", "--run-id", "nope"],
             env=_ENV,
         )
@@ -539,7 +542,7 @@ class TestFolderCommands:
     def test_folder_add_no_run(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
         result = runner.invoke(
-            app,
+            App.app,
             ["folder", "add", str(tmp_path), "--run-id", "nope"],
             env=_ENV,
         )
@@ -548,7 +551,7 @@ class TestFolderCommands:
     def test_folder_rm_no_run(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
         result = runner.invoke(
-            app,
+            App.app,
             ["folder", "rm", str(tmp_path), "--run-id", "nope"],
             env=_ENV,
         )
@@ -559,7 +562,7 @@ class TestSkillCommands:
     def test_skill_add_no_run(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
         result = runner.invoke(
-            app,
+            App.app,
             ["skill", "add", "s1", "--run-id", "nope"],
             env=_ENV,
         )
@@ -568,7 +571,7 @@ class TestSkillCommands:
     def test_skill_rm_no_run(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
         result = runner.invoke(
-            app,
+            App.app,
             ["skill", "rm", "s1", "--run-id", "nope"],
             env=_ENV,
         )
@@ -579,7 +582,7 @@ class TestPluginCommands:
     def test_plugin_add_no_run(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
         result = runner.invoke(
-            app,
+            App.app,
             ["plugin", "add", "p1", "--run-id", "nope"],
             env=_ENV,
         )
@@ -588,7 +591,7 @@ class TestPluginCommands:
     def test_plugin_rm_no_run(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
         result = runner.invoke(
-            app,
+            App.app,
             ["plugin", "rm", "p1", "--run-id", "nope"],
             env=_ENV,
         )
@@ -599,7 +602,7 @@ class TestMemoryCommands:
     def test_memory_list_no_run(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
         result = runner.invoke(
-            app,
+            App.app,
             ["memory", "list", "--run-id", "nope"],
             env=_ENV,
         )
@@ -608,7 +611,7 @@ class TestMemoryCommands:
     def test_memory_get_no_run(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
         result = runner.invoke(
-            app,
+            App.app,
             ["memory", "get", "note1", "--run-id", "nope"],
             env=_ENV,
         )
@@ -617,7 +620,7 @@ class TestMemoryCommands:
     def test_memory_set_no_run(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
         result = runner.invoke(
-            app,
+            App.app,
             ["memory", "set", "note1", "body", "--run-id", "nope"],
             env=_ENV,
         )
@@ -626,7 +629,7 @@ class TestMemoryCommands:
     def test_memory_rm_no_run(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
         result = runner.invoke(
-            app,
+            App.app,
             ["memory", "rm", "note1", "--run-id", "nope"],
             env=_ENV,
         )
@@ -637,7 +640,7 @@ class TestGithubCommands:
     def test_github_add_no_run(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
         result = runner.invoke(
-            app,
+            App.app,
             ["github", "add", "owner/repo", "--run-id", "nope"],
             env=_ENV,
         )
@@ -646,7 +649,7 @@ class TestGithubCommands:
     def test_github_import_issue_no_run(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
         result = runner.invoke(
-            app,
+            App.app,
             ["github", "import-issue", "owner/repo#1", "--run-id", "nope"],
             env=_ENV,
         )
@@ -657,7 +660,7 @@ class TestArtifactCommands:
     def test_artifact_list_no_run(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
         result = runner.invoke(
-            app,
+            App.app,
             ["artifact", "list", "--run-id", "nope"],
             env=_ENV,
         )
@@ -666,7 +669,7 @@ class TestArtifactCommands:
     def test_artifact_get_no_run(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
         result = runner.invoke(
-            app,
+            App.app,
             ["artifact", "get", "thing", "--run-id", "nope"],
             env=_ENV,
         )
@@ -675,7 +678,7 @@ class TestArtifactCommands:
     def test_artifact_rm_no_run(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
         result = runner.invoke(
-            app,
+            App.app,
             ["artifact", "rm", "thing", "--run-id", "nope"],
             env=_ENV,
         )
@@ -686,7 +689,7 @@ class TestResearchCommands:
     def test_research_start_no_run(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
         result = runner.invoke(
-            app,
+            App.app,
             ["research", "start", "query", "--run-id", "nope"],
             env=_ENV,
         )
@@ -695,7 +698,7 @@ class TestResearchCommands:
     def test_research_status_no_run(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
         result = runner.invoke(
-            app,
+            App.app,
             ["research", "status", "--run-id", "nope"],
             env=_ENV,
         )
@@ -706,7 +709,7 @@ class TestWebSearchCommand:
     def test_web_search_enable_no_run(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
         result = runner.invoke(
-            app,
+            App.app,
             ["web-search", "enable", "--run-id", "nope"],
             env=_ENV,
         )
@@ -715,7 +718,7 @@ class TestWebSearchCommand:
     def test_web_search_disable_no_run(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
         result = runner.invoke(
-            app,
+            App.app,
             ["web-search", "disable", "--run-id", "nope"],
             env=_ENV,
         )
@@ -726,7 +729,7 @@ class TestPermissionModeCommand:
     def test_permission_mode_no_run(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
         result = runner.invoke(
-            app,
+            App.app,
             ["permission-mode", "manual", "--run-id", "nope"],
             env=_ENV,
         )
@@ -737,7 +740,7 @@ class TestCwdCommand:
     def test_cwd_no_run(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
         result = runner.invoke(
-            app,
+            App.app,
             ["cwd", str(tmp_path), "--run-id", "nope"],
             env=_ENV,
         )
@@ -748,7 +751,7 @@ class TestResponseCommand:
     def test_response_no_run(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
         result = runner.invoke(
-            app,
+            App.app,
             ["response", "--run-id", "nope"],
             env=_ENV,
         )
@@ -757,64 +760,64 @@ class TestResponseCommand:
 
 class TestDoctorCommand:
     def test_doctor_help(self) -> None:
-        result = runner.invoke(app, ["doctor", "--help"], env=_ENV)
+        result = runner.invoke(App.app, ["doctor", "--help"], env=_ENV)
         assert result.exit_code == 0
         assert "Pre-flight" in result.output or "Usage" in result.output
 
     def test_doctor_returns_early_when_subcommand_invoked(self) -> None:
         import click
 
-        from vibey.cli.claudeloop.commands.doctor import doctor
+        from vibey.cli.claudeloop.controllers.doctor_support import DoctorSupport
 
         ctx = click.Context(click.Command("doctor"))
         ctx.invoked_subcommand = "something"
-        assert doctor(ctx) is None
+        assert DoctorSupport.doctor(ctx) is None
 
     def test_doctor_all_checks_pass(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
-        import vibey.cli.claudeloop.commands.doctor as doctor_mod
-        from vibey.application.claudeloop.usecases.doctor import DoctorCheck
+        from vibey.application.claudeloop.services.doctor_check import DoctorCheck
+        from vibey.bootstrap.claudeloop import bootstrap
 
-        monkeypatch.setattr(doctor_mod.bootstrap, "build_doctor_environment", lambda: object())
+        monkeypatch.setattr(bootstrap, "build_doctor_environment", lambda: object())
         monkeypatch.setattr(
-            doctor_mod,
+            DoctorCheck,
             "run_doctor",
             lambda env, cwd, **_: [DoctorCheck(name="claude-cli", passed=True, detail="ok")],
         )
-        result = runner.invoke(app, ["doctor"], env=_ENV)
+        result = runner.invoke(App.app, ["doctor"], env=_ENV)
         assert result.exit_code == 0
 
     def test_doctor_failing_check_exits_nonzero(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
-        import vibey.cli.claudeloop.commands.doctor as doctor_mod
-        from vibey.application.claudeloop.usecases.doctor import DoctorCheck
+        from vibey.application.claudeloop.services.doctor_check import DoctorCheck
+        from vibey.bootstrap.claudeloop import bootstrap
 
-        monkeypatch.setattr(doctor_mod.bootstrap, "build_doctor_environment", lambda: object())
+        monkeypatch.setattr(bootstrap, "build_doctor_environment", lambda: object())
         monkeypatch.setattr(
-            doctor_mod,
+            DoctorCheck,
             "run_doctor",
             lambda env, cwd, **_: [DoctorCheck(name="claude-cli", passed=False, detail="missing")],
         )
-        result = runner.invoke(app, ["doctor"], env=_ENV)
+        result = runner.invoke(App.app, ["doctor"], env=_ENV)
         assert result.exit_code == 1
 
 
 class TestResumeCommand:
     def test_resume_help(self) -> None:
-        result = runner.invoke(app, ["resume", "--help"], env=_ENV)
+        result = runner.invoke(App.app, ["resume", "--help"], env=_ENV)
         assert result.exit_code == 0
         assert "session" in result.output.lower()
 
 
 class TestRunCommand:
     def test_run_help(self) -> None:
-        result = runner.invoke(app, ["run", "--help"], env=_ENV)
+        result = runner.invoke(App.app, ["run", "--help"], env=_ENV)
         assert result.exit_code == 0
         assert "plan" in result.output.lower() or "Usage" in result.output
 
     def test_run_nonexistent_plan(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
-        result = runner.invoke(app, ["run", "nonexistent.md"], env=_ENV)
+        result = runner.invoke(App.app, ["run", "nonexistent.md"], env=_ENV)
         assert result.exit_code == 2
 
 
@@ -824,7 +827,7 @@ class TestConnectorAddSuccess:
         directory = _run_dir(tmp_path)
         run_id = directory.read_meta().run_id
         result = runner.invoke(
-            app,
+            App.app,
             ["connector", "add", "myconn", '{"url":"http://x"}', "--run-id", run_id],
             env=_ENV,
         )
@@ -836,7 +839,7 @@ class TestConnectorAddSuccess:
         directory = _run_dir(tmp_path)
         run_id = directory.read_meta().run_id
         result = runner.invoke(
-            app,
+            App.app,
             ["connector", "list", "--run-id", run_id],
             env=_ENV,
         )
@@ -847,7 +850,7 @@ class TestResponseSubcommands:
     def test_response_copy_no_run(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
         result = runner.invoke(
-            app,
+            App.app,
             ["response", "copy", "--run-id", "nope"],
             env=_ENV,
         )
@@ -856,7 +859,7 @@ class TestResponseSubcommands:
     def test_response_good_no_run(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
         result = runner.invoke(
-            app,
+            App.app,
             ["response", "good", "--run-id", "nope"],
             env=_ENV,
         )
@@ -865,7 +868,7 @@ class TestResponseSubcommands:
     def test_response_bad_no_run(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
         result = runner.invoke(
-            app,
+            App.app,
             ["response", "bad", "--run-id", "nope"],
             env=_ENV,
         )
@@ -874,7 +877,7 @@ class TestResponseSubcommands:
     def test_response_retry_no_run(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
         result = runner.invoke(
-            app,
+            App.app,
             ["response", "retry", "--run-id", "nope"],
             env=_ENV,
         )
@@ -885,7 +888,7 @@ class TestResponseSubcommands:
         directory = _run_dir(tmp_path)
         run_id = directory.read_meta().run_id
         result = runner.invoke(
-            app,
+            App.app,
             ["response", "good", "--run-id", run_id],
             env=_ENV,
         )
@@ -897,7 +900,7 @@ class TestResponseSubcommands:
         directory = _run_dir(tmp_path)
         run_id = directory.read_meta().run_id
         result = runner.invoke(
-            app,
+            App.app,
             ["response", "bad", "--note", "needs fix", "--run-id", run_id],
             env=_ENV,
         )
@@ -909,7 +912,7 @@ class TestResponseSubcommands:
         directory = _run_dir(tmp_path)
         run_id = directory.read_meta().run_id
         result = runner.invoke(
-            app,
+            App.app,
             ["response", "retry", "--run-id", run_id],
             env=_ENV,
         )
@@ -922,28 +925,28 @@ class TestLogsSuccess:
         monkeypatch.chdir(tmp_path)
         directory = _run_dir(tmp_path)
         run_id = directory.read_meta().run_id
-        result = runner.invoke(app, ["logs", "--run-id", run_id], env=_ENV)
+        result = runner.invoke(App.app, ["logs", "--run-id", run_id], env=_ENV)
         assert result.exit_code == 0
 
 
 class TestWatchCommand:
     def test_watch_sys_stdout_isatty(self) -> None:
-        from vibey.cli.claudeloop.commands.watch import sys_stdout_isatty
+        from vibey.cli.claudeloop.services.watch import Watch
 
-        result = sys_stdout_isatty()
+        result = Watch.sys_stdout_isatty()
         assert isinstance(result, bool)
 
     def test_watch_no_run(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
         result = runner.invoke(
-            app,
+            App.app,
             ["watch", "--no-follow", "--run-id", "nope"],
             env=_ENV,
         )
         assert result.exit_code == 1
 
     def test_watch_help(self) -> None:
-        result = runner.invoke(app, ["watch", "--help"], env=_ENV)
+        result = runner.invoke(App.app, ["watch", "--help"], env=_ENV)
         assert result.exit_code == 0
         assert "follow" in result.output.lower()
 
@@ -951,7 +954,7 @@ class TestWatchCommand:
         monkeypatch.chdir(tmp_path)
         directory = _run_dir(tmp_path)
         run_id = directory.read_meta().run_id
-        import vibey.cli.claudeloop.commands.watch as watch_mod
+        from vibey.infrastructure.claudeloop.services.stream_ui_support import StreamUiSupport
 
         calls: dict[str, object] = {}
 
@@ -961,8 +964,8 @@ class TestWatchCommand:
             calls["replay"] = replay
             calls["speed"] = speed
 
-        monkeypatch.setattr(watch_mod, "run_textual_app", fake_run_textual_app)
-        result = runner.invoke(app, ["watch", "--stream", "--run-id", run_id], env=_ENV)
+        monkeypatch.setattr(StreamUiSupport, "run_textual_app", fake_run_textual_app)
+        result = runner.invoke(App.app, ["watch", "--stream", "--run-id", run_id], env=_ENV)
         assert result.exit_code == 0, result.output
         assert calls["replay"] is False
 
@@ -970,16 +973,17 @@ class TestWatchCommand:
         monkeypatch.chdir(tmp_path)
         directory = _run_dir(tmp_path)
         run_id = directory.read_meta().run_id
-        import vibey.cli.claudeloop.commands.watch as watch_mod
+        from vibey.cli.claudeloop.services.watch import Watch
+        from vibey.infrastructure.claudeloop.services.stream_ui_support import StreamUiSupport
 
-        monkeypatch.setattr(watch_mod, "sys_stdout_isatty", lambda: True)
+        monkeypatch.setattr(Watch, "sys_stdout_isatty", lambda: True)
         calls: dict[str, object] = {}
 
         def fake_run_textual_app(*, events_path, follow, replay, speed):
             calls["replay"] = replay
 
-        monkeypatch.setattr(watch_mod, "run_textual_app", fake_run_textual_app)
-        result = runner.invoke(app, ["watch", "--replay", "--run-id", run_id], env=_ENV)
+        monkeypatch.setattr(StreamUiSupport, "run_textual_app", fake_run_textual_app)
+        result = runner.invoke(App.app, ["watch", "--replay", "--run-id", run_id], env=_ENV)
         assert result.exit_code == 0, result.output
         assert calls["replay"] is True
 
@@ -987,16 +991,17 @@ class TestWatchCommand:
         monkeypatch.chdir(tmp_path)
         directory = _run_dir(tmp_path)
         run_id = directory.read_meta().run_id
-        import vibey.cli.claudeloop.commands.watch as watch_mod
+        from vibey.cli.claudeloop.services.watch import Watch
+        from vibey.infrastructure.claudeloop.services.stream_ui_support import StreamUiSupport
 
-        monkeypatch.setattr(watch_mod, "sys_stdout_isatty", lambda: False)
+        monkeypatch.setattr(Watch, "sys_stdout_isatty", lambda: False)
         dumped: dict[str, object] = {}
 
         def fake_dump_transcript(events_path):
             dumped["events_path"] = events_path
 
-        monkeypatch.setattr(watch_mod, "dump_transcript", fake_dump_transcript)
-        result = runner.invoke(app, ["watch", "--replay", "--run-id", run_id], env=_ENV)
+        monkeypatch.setattr(StreamUiSupport, "dump_transcript", fake_dump_transcript)
+        result = runner.invoke(App.app, ["watch", "--replay", "--run-id", run_id], env=_ENV)
         assert result.exit_code == 0, result.output
         assert "events_path" in dumped
 
@@ -1004,13 +1009,13 @@ class TestWatchCommand:
         monkeypatch.chdir(tmp_path)
         directory = _run_dir(tmp_path)
         run_id = directory.read_meta().run_id
-        import vibey.cli.claudeloop.commands.watch as watch_mod
+        from vibey.bootstrap.claudeloop import bootstrap_ops
 
         def raise_runtime(*a, **kw):
             raise RuntimeError("boom")
 
-        monkeypatch.setattr(watch_mod.bootstrap_ops, "watch_bus", raise_runtime)
-        result = runner.invoke(app, ["watch", "--no-follow", "--run-id", run_id], env=_ENV)
+        monkeypatch.setattr(bootstrap_ops, "watch_bus", raise_runtime)
+        result = runner.invoke(App.app, ["watch", "--no-follow", "--run-id", run_id], env=_ENV)
         assert result.exit_code == 1
         assert "boom" in result.output
 
@@ -1021,7 +1026,7 @@ class TestToolCommandsSuccess:
         directory = _run_dir(tmp_path)
         run_id = directory.read_meta().run_id
         result = runner.invoke(
-            app,
+            App.app,
             ["tool", "approve", "req-1", "--run-id", run_id],
             env=_ENV,
         )
@@ -1032,7 +1037,7 @@ class TestToolCommandsSuccess:
         directory = _run_dir(tmp_path)
         run_id = directory.read_meta().run_id
         result = runner.invoke(
-            app,
+            App.app,
             ["tool", "deny", "req-1", "--run-id", run_id],
             env=_ENV,
         )
@@ -1042,13 +1047,13 @@ class TestToolCommandsSuccess:
 class TestChatListWithData:
     def test_chat_list_with_pinned(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
-        runner.invoke(app, ["chat", "pin", "s1"], env=_ENV)
-        result = runner.invoke(app, ["chat", "list"], env=_ENV)
+        runner.invoke(App.app, ["chat", "pin", "s1"], env=_ENV)
+        result = runner.invoke(App.app, ["chat", "list"], env=_ENV)
         assert result.exit_code == 0
 
     def test_chat_share(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
-        result = runner.invoke(app, ["chat", "share", "test-session"], env=_ENV)
+        result = runner.invoke(App.app, ["chat", "share", "test-session"], env=_ENV)
         assert result.exit_code == 0
 
 
@@ -1060,7 +1065,7 @@ class TestAttachSuccess:
         f = tmp_path / "note.txt"
         f.write_text("content", encoding="utf-8")
         result = runner.invoke(
-            app,
+            App.app,
             ["attach", str(f), "--run-id", run_id],
             env=_ENV,
         )
@@ -1071,7 +1076,7 @@ class TestAttachSuccess:
         directory = _run_dir(tmp_path)
         run_id = directory.read_meta().run_id
         result = runner.invoke(
-            app,
+            App.app,
             ["unattach", "note.txt", "--run-id", run_id],
             env=_ENV,
         )
@@ -1084,7 +1089,7 @@ class TestFolderSuccess:
         directory = _run_dir(tmp_path)
         run_id = directory.read_meta().run_id
         result = runner.invoke(
-            app,
+            App.app,
             ["folder", "add", str(tmp_path), "--run-id", run_id],
             env=_ENV,
         )
@@ -1095,7 +1100,7 @@ class TestFolderSuccess:
         directory = _run_dir(tmp_path)
         run_id = directory.read_meta().run_id
         result = runner.invoke(
-            app,
+            App.app,
             ["folder", "rm", str(tmp_path), "--run-id", run_id],
             env=_ENV,
         )
@@ -1108,7 +1113,7 @@ class TestSkillSuccess:
         directory = _run_dir(tmp_path)
         run_id = directory.read_meta().run_id
         result = runner.invoke(
-            app,
+            App.app,
             ["skill", "add", "my-skill", "--run-id", run_id],
             env=_ENV,
         )
@@ -1119,7 +1124,7 @@ class TestSkillSuccess:
         directory = _run_dir(tmp_path)
         run_id = directory.read_meta().run_id
         result = runner.invoke(
-            app,
+            App.app,
             ["skill", "rm", "my-skill", "--run-id", run_id],
             env=_ENV,
         )
@@ -1132,7 +1137,7 @@ class TestPluginSuccess:
         directory = _run_dir(tmp_path)
         run_id = directory.read_meta().run_id
         result = runner.invoke(
-            app,
+            App.app,
             ["plugin", "add", "my-plugin", "--run-id", run_id],
             env=_ENV,
         )
@@ -1143,7 +1148,7 @@ class TestPluginSuccess:
         directory = _run_dir(tmp_path)
         run_id = directory.read_meta().run_id
         result = runner.invoke(
-            app,
+            App.app,
             ["plugin", "rm", "my-plugin", "--run-id", run_id],
             env=_ENV,
         )
@@ -1156,13 +1161,13 @@ class TestMemorySuccess:
         directory = _run_dir(tmp_path)
         run_id = directory.read_meta().run_id
         result = runner.invoke(
-            app,
+            App.app,
             ["memory", "set", "prefs", "be concise", "--run-id", run_id],
             env=_ENV,
         )
         assert result.exit_code == 0
         result = runner.invoke(
-            app,
+            App.app,
             ["memory", "list", "--run-id", run_id],
             env=_ENV,
         )
@@ -1174,12 +1179,12 @@ class TestMemorySuccess:
         directory = _run_dir(tmp_path)
         run_id = directory.read_meta().run_id
         runner.invoke(
-            app,
+            App.app,
             ["memory", "set", "note1", "body text", "--run-id", run_id],
             env=_ENV,
         )
         result = runner.invoke(
-            app,
+            App.app,
             ["memory", "get", "note1", "--run-id", run_id],
             env=_ENV,
         )
@@ -1191,12 +1196,12 @@ class TestMemorySuccess:
         directory = _run_dir(tmp_path)
         run_id = directory.read_meta().run_id
         runner.invoke(
-            app,
+            App.app,
             ["memory", "set", "note1", "body", "--run-id", run_id],
             env=_ENV,
         )
         result = runner.invoke(
-            app,
+            App.app,
             ["memory", "rm", "note1", "--run-id", run_id],
             env=_ENV,
         )
@@ -1209,7 +1214,7 @@ class TestGithubSuccess:
         directory = _run_dir(tmp_path)
         run_id = directory.read_meta().run_id
         result = runner.invoke(
-            app,
+            App.app,
             ["github", "add", "owner/repo", "--run-id", run_id],
             env=_ENV,
         )
@@ -1222,7 +1227,7 @@ class TestArtifactSuccess:
         directory = _run_dir(tmp_path)
         run_id = directory.read_meta().run_id
         result = runner.invoke(
-            app,
+            App.app,
             ["artifact", "list", "--run-id", run_id],
             env=_ENV,
         )
@@ -1235,7 +1240,7 @@ class TestResearchSuccess:
         directory = _run_dir(tmp_path)
         run_id = directory.read_meta().run_id
         result = runner.invoke(
-            app,
+            App.app,
             ["research", "start", "my query", "--run-id", run_id],
             env=_ENV,
         )
@@ -1246,7 +1251,7 @@ class TestResearchSuccess:
         directory = _run_dir(tmp_path)
         run_id = directory.read_meta().run_id
         result = runner.invoke(
-            app,
+            App.app,
             ["research", "status", "--run-id", run_id],
             env=_ENV,
         )
@@ -1259,7 +1264,7 @@ class TestWebSearchSuccess:
         directory = _run_dir(tmp_path)
         run_id = directory.read_meta().run_id
         result = runner.invoke(
-            app,
+            App.app,
             ["web-search", "enable", "--run-id", run_id],
             env=_ENV,
         )
@@ -1270,7 +1275,7 @@ class TestWebSearchSuccess:
         directory = _run_dir(tmp_path)
         run_id = directory.read_meta().run_id
         result = runner.invoke(
-            app,
+            App.app,
             ["web-search", "disable", "--run-id", run_id],
             env=_ENV,
         )
@@ -1283,7 +1288,7 @@ class TestPermissionModeSuccess:
         directory = _run_dir(tmp_path)
         run_id = directory.read_meta().run_id
         result = runner.invoke(
-            app,
+            App.app,
             ["permission-mode", "plan", "--run-id", run_id],
             env=_ENV,
         )
@@ -1294,7 +1299,7 @@ class TestPermissionModeSuccess:
         directory = _run_dir(tmp_path)
         run_id = directory.read_meta().run_id
         result = runner.invoke(
-            app,
+            App.app,
             ["permission-mode", "manual", "--run-id", run_id],
             env=_ENV,
         )
@@ -1307,7 +1312,7 @@ class TestCwdSuccess:
         directory = _run_dir(tmp_path)
         run_id = directory.read_meta().run_id
         result = runner.invoke(
-            app,
+            App.app,
             ["cwd", str(tmp_path), "--run-id", run_id],
             env=_ENV,
         )
@@ -1320,7 +1325,7 @@ class TestSavepointsSuccess:
         directory = _run_dir(tmp_path)
         run_id = directory.read_meta().run_id
         result = runner.invoke(
-            app,
+            App.app,
             ["savepoints", "--run-id", run_id],
             env=_ENV,
         )
@@ -1330,14 +1335,14 @@ class TestSavepointsSuccess:
 class TestEffortError:
     def test_effort_no_run(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
-        result = runner.invoke(app, ["effort", "max", "--run-id", "nope"], env=_ENV)
+        result = runner.invoke(App.app, ["effort", "max", "--run-id", "nope"], env=_ENV)
         assert result.exit_code == 1
 
 
 class TestPresetError:
     def test_preset_no_run(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
-        result = runner.invoke(app, ["preset", "high", "--run-id", "nope"], env=_ENV)
+        result = runner.invoke(App.app, ["preset", "high", "--run-id", "nope"], env=_ENV)
         assert result.exit_code == 1
 
 
@@ -1345,7 +1350,7 @@ class TestPromptError:
     def test_prompt_now_no_run(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
         result = runner.invoke(
-            app,
+            App.app,
             ["prompt", "hello", "--now", "--run-id", "nope"],
             env=_ENV,
         )
@@ -1358,7 +1363,7 @@ class TestMemoryListEmpty:
         directory = _run_dir(tmp_path)
         run_id = directory.read_meta().run_id
         result = runner.invoke(
-            app,
+            App.app,
             ["memory", "list", "--run-id", run_id],
             env=_ENV,
         )
@@ -1372,7 +1377,7 @@ class TestGithubImportIssueSuccess:
         directory = _run_dir(tmp_path)
         run_id = directory.read_meta().run_id
         result = runner.invoke(
-            app,
+            App.app,
             ["github", "import-issue", "owner/repo#1", "--run-id", run_id],
             env=_ENV,
         )
@@ -1389,7 +1394,7 @@ class TestArtifactFullCoverage:
         arts_dir.mkdir(parents=True, exist_ok=True)
         (arts_dir / "file.txt").write_text("hi", encoding="utf-8")
         result = runner.invoke(
-            app,
+            App.app,
             ["artifact", "list", "--run-id", run_id],
             env=_ENV,
         )
@@ -1404,7 +1409,7 @@ class TestArtifactFullCoverage:
         arts_dir.mkdir(parents=True, exist_ok=True)
         (arts_dir / "note.txt").write_text("artifact content", encoding="utf-8")
         result = runner.invoke(
-            app,
+            App.app,
             ["artifact", "get", "note.txt", "--run-id", run_id],
             env=_ENV,
         )
@@ -1418,7 +1423,7 @@ class TestArtifactFullCoverage:
         source = tmp_path / "src.txt"
         source.write_text("put content", encoding="utf-8")
         result = runner.invoke(
-            app,
+            App.app,
             ["artifact", "put", "dest.txt", str(source), "--run-id", run_id],
             env=_ENV,
         )
@@ -1430,7 +1435,7 @@ class TestArtifactFullCoverage:
         source = tmp_path / "src.txt"
         source.write_text("content", encoding="utf-8")
         result = runner.invoke(
-            app,
+            App.app,
             ["artifact", "put", "dest.txt", str(source), "--run-id", "nope"],
             env=_ENV,
         )
@@ -1444,7 +1449,7 @@ class TestArtifactFullCoverage:
         arts_dir.mkdir(parents=True, exist_ok=True)
         (arts_dir / "torm.txt").write_text("x", encoding="utf-8")
         result = runner.invoke(
-            app,
+            App.app,
             ["artifact", "rm", "torm.txt", "--run-id", run_id],
             env=_ENV,
         )
@@ -1455,17 +1460,17 @@ class TestArtifactFullCoverage:
 class TestChatFlagsCoverage:
     def test_chat_list_with_pinned_and_unread(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
-        runner.invoke(app, ["chat", "pin", "s1"], env=_ENV)
-        runner.invoke(app, ["chat", "unread", "s1"], env=_ENV)
-        result = runner.invoke(app, ["chat", "list"], env=_ENV)
+        runner.invoke(App.app, ["chat", "pin", "s1"], env=_ENV)
+        runner.invoke(App.app, ["chat", "unread", "s1"], env=_ENV)
+        result = runner.invoke(App.app, ["chat", "list"], env=_ENV)
         assert result.exit_code == 0
         assert "pinned" in result.output
         assert "unread" in result.output
 
     def test_chat_delete_success(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
-        runner.invoke(app, ["chat", "pin", "s-to-delete"], env=_ENV)
-        result = runner.invoke(app, ["chat", "delete", "s-to-delete"], env=_ENV)
+        runner.invoke(App.app, ["chat", "pin", "s-to-delete"], env=_ENV)
+        result = runner.invoke(App.app, ["chat", "delete", "s-to-delete"], env=_ENV)
         assert result.exit_code == 0
         assert "Deleted" in result.output
 
@@ -1474,7 +1479,7 @@ class TestConnectorErrorPaths:
     def test_connector_add_no_run(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
         result = runner.invoke(
-            app,
+            App.app,
             ["connector", "add", "myconn", "http://x", "--run-id", "nope"],
             env=_ENV,
         )
@@ -1483,7 +1488,7 @@ class TestConnectorErrorPaths:
     def test_connector_rm_no_run(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
         result = runner.invoke(
-            app,
+            App.app,
             ["connector", "rm", "myconn", "--run-id", "nope"],
             env=_ENV,
         )
@@ -1493,19 +1498,19 @@ class TestConnectorErrorPaths:
         monkeypatch.chdir(tmp_path)
         directory = _run_dir(tmp_path)
         run_id = directory.read_meta().run_id
-        import vibey.cli.claudeloop.commands.connector_cmd as conn_mod
+        from vibey.bootstrap.claudeloop import bootstrap_ops
 
         class _FakeStore:
             def list_connectors(self):
                 return {"myconn": {"url": "http://x"}}
 
         monkeypatch.setattr(
-            conn_mod.bootstrap_ops,
+            bootstrap_ops,
             "get_resource_store",
             lambda cwd, run_id=None: _FakeStore(),
         )
         result = runner.invoke(
-            app,
+            App.app,
             ["connector", "list", "--run-id", run_id],
             env=_ENV,
         )
@@ -1518,15 +1523,15 @@ class TestResearchStatusWithItems:
         monkeypatch.chdir(tmp_path)
         directory = _run_dir(tmp_path)
         run_id = directory.read_meta().run_id
-        import vibey.cli.claudeloop.commands.research_cmd as research_mod
+        from vibey.bootstrap.claudeloop import bootstrap_ops
 
         monkeypatch.setattr(
-            research_mod.bootstrap_ops,
+            bootstrap_ops,
             "research_status",
             lambda cwd, run_id=None: [{"query": "test", "status": "pending"}],
         )
         result = runner.invoke(
-            app,
+            App.app,
             ["research", "status", "--run-id", run_id],
             env=_ENV,
         )
@@ -1539,15 +1544,15 @@ class TestResponseCopy:
         monkeypatch.chdir(tmp_path)
         directory = _run_dir(tmp_path)
         run_id = directory.read_meta().run_id
-        import vibey.cli.claudeloop.commands.response_cmd as resp_mod
+        from vibey.bootstrap.claudeloop import bootstrap_ops
 
         monkeypatch.setattr(
-            resp_mod.bootstrap_ops,
+            bootstrap_ops,
             "copy_response",
             lambda cwd, run_id=None: "assistant response text",
         )
         result = runner.invoke(
-            app,
+            App.app,
             ["response", "copy", "--run-id", run_id],
             env=_ENV,
         )
@@ -1558,15 +1563,15 @@ class TestResponseCopy:
         monkeypatch.chdir(tmp_path)
         directory = _run_dir(tmp_path)
         run_id = directory.read_meta().run_id
-        import vibey.cli.claudeloop.commands.response_cmd as resp_mod
+        from vibey.bootstrap.claudeloop import bootstrap_ops
 
         monkeypatch.setattr(
-            resp_mod.bootstrap_ops,
+            bootstrap_ops,
             "copy_response",
             lambda cwd, run_id=None: "",
         )
         result = runner.invoke(
-            app,
+            App.app,
             ["response", "copy", "--run-id", run_id],
             env=_ENV,
         )
@@ -1586,7 +1591,7 @@ class TestArtifactPutGetRmSuccess:
         source.write_text("artifact body", encoding="utf-8")
 
         put_result = runner.invoke(
-            app,
+            App.app,
             ["artifact", "put", "myartifact.txt", str(source), "--run-id", run_id],
             env=_ENV,
         )
@@ -1594,7 +1599,7 @@ class TestArtifactPutGetRmSuccess:
         assert "Stored artifact" in put_result.output
 
         list_result = runner.invoke(
-            app,
+            App.app,
             ["artifact", "list", "--run-id", run_id],
             env=_ENV,
         )
@@ -1602,7 +1607,7 @@ class TestArtifactPutGetRmSuccess:
         assert "myartifact.txt" in list_result.output
 
         get_result = runner.invoke(
-            app,
+            App.app,
             ["artifact", "get", "myartifact.txt", "--run-id", run_id],
             env=_ENV,
         )
@@ -1610,7 +1615,7 @@ class TestArtifactPutGetRmSuccess:
         assert "artifact body" in get_result.output
 
         rm_result = runner.invoke(
-            app,
+            App.app,
             ["artifact", "rm", "myartifact.txt", "--run-id", run_id],
             env=_ENV,
         )
@@ -1622,7 +1627,7 @@ class TestArtifactPutGetRmSuccess:
         source = tmp_path / "source.txt"
         source.write_text("body", encoding="utf-8")
         result = runner.invoke(
-            app,
+            App.app,
             ["artifact", "put", "thing.txt", str(source), "--run-id", "nope"],
             env=_ENV,
         )
@@ -1637,15 +1642,15 @@ class TestChatCoverageExtra:
         self, tmp_path: Path, monkeypatch
     ) -> None:
         monkeypatch.chdir(tmp_path)
-        runner.invoke(app, ["chat", "unread", "s2"], env=_ENV)
-        result = runner.invoke(app, ["chat", "list"], env=_ENV)
+        runner.invoke(App.app, ["chat", "unread", "s2"], env=_ENV)
+        result = runner.invoke(App.app, ["chat", "list"], env=_ENV)
         assert result.exit_code == 0
         assert "unread" in result.output
 
     def test_chat_delete_success(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
-        runner.invoke(app, ["chat", "pin", "s3"], env=_ENV)
-        result = runner.invoke(app, ["chat", "delete", "s3"], env=_ENV)
+        runner.invoke(App.app, ["chat", "pin", "s3"], env=_ENV)
+        result = runner.invoke(App.app, ["chat", "delete", "s3"], env=_ENV)
         assert result.exit_code == 0
         assert "Deleted chat metadata" in result.output
 
@@ -1657,7 +1662,7 @@ class TestConnectorCoverageExtra:
     def test_connector_add_no_run(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
         result = runner.invoke(
-            app,
+            App.app,
             ["connector", "add", "myconn", "http://x", "--run-id", "nope"],
             env=_ENV,
         )
@@ -1666,7 +1671,7 @@ class TestConnectorCoverageExtra:
     def test_connector_rm_no_run(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
         result = runner.invoke(
-            app,
+            App.app,
             ["connector", "rm", "myconn", "--run-id", "nope"],
             env=_ENV,
         )
@@ -1676,13 +1681,13 @@ class TestConnectorCoverageExtra:
         monkeypatch.chdir(tmp_path)
         directory = _run_dir(tmp_path)
         run_id = directory.read_meta().run_id
-        from vibey.bootstrap.claudeloop import bootstrap_ops
+        from vibey.bootstrap.claudeloop.services.bootstrap_ops import BootstrapOps
 
-        bootstrap_ops.get_resource_store(tmp_path, run_id).set_connector(
+        BootstrapOps.get_resource_store(tmp_path, run_id).set_connector(
             "myconn", {"url": "http://x"}
         )
         result = runner.invoke(
-            app,
+            App.app,
             ["connector", "list", "--run-id", run_id],
             env=_ENV,
         )
@@ -1696,12 +1701,12 @@ class TestEffortPresetNoRun:
 
     def test_effort_no_run(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
-        result = runner.invoke(app, ["effort", "high", "--run-id", "nope"], env=_ENV)
+        result = runner.invoke(App.app, ["effort", "high", "--run-id", "nope"], env=_ENV)
         assert result.exit_code == 1
 
     def test_preset_no_run(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
-        result = runner.invoke(app, ["preset", "high", "--run-id", "nope"], env=_ENV)
+        result = runner.invoke(App.app, ["preset", "high", "--run-id", "nope"], env=_ENV)
         assert result.exit_code == 1
 
 
@@ -1711,7 +1716,7 @@ class TestMemoryListEmptySuccess:
         directory = _run_dir(tmp_path)
         run_id = directory.read_meta().run_id
         result = runner.invoke(
-            app,
+            App.app,
             ["memory", "list", "--run-id", run_id],
             env=_ENV,
         )
@@ -1723,7 +1728,7 @@ class TestPromptNoRun:
     def test_prompt_now_no_run(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
         result = runner.invoke(
-            app,
+            App.app,
             ["prompt", "hello", "--now", "--run-id", "nope"],
             env=_ENV,
         )
@@ -1735,11 +1740,11 @@ class TestResearchStatusWithRows:
         monkeypatch.chdir(tmp_path)
         directory = _run_dir(tmp_path)
         run_id = directory.read_meta().run_id
-        from vibey.bootstrap.claudeloop import bootstrap_ops
+        from vibey.bootstrap.claudeloop.services.bootstrap_ops import BootstrapOps
 
-        bootstrap_ops.get_resource_store(tmp_path, run_id).start_research("my query")
+        BootstrapOps.get_resource_store(tmp_path, run_id).start_research("my query")
         result = runner.invoke(
-            app,
+            App.app,
             ["research", "status", "--run-id", run_id],
             env=_ENV,
         )
@@ -1756,7 +1761,7 @@ class TestResponseCopyCoverageExtra:
         directory = _run_dir(tmp_path)
         run_id = directory.read_meta().run_id
         result = runner.invoke(
-            app,
+            App.app,
             ["response", "copy", "--run-id", run_id],
             env=_ENV,
         )
@@ -1776,7 +1781,7 @@ class TestResponseCopyCoverageExtra:
         with directory.events_path.open("a", encoding="utf-8") as fh:
             fh.write(json.dumps(record) + "\n")
         result = runner.invoke(
-            app,
+            App.app,
             ["response", "copy", "--run-id", run_id],
             env=_ENV,
         )

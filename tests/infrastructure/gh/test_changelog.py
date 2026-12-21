@@ -18,29 +18,19 @@ from pathlib import Path
 import pytest
 import yaml
 
-from vibey.cli.gh import cli
-from vibey.infrastructure.gh.changelog import (
-    NEW_CHANGELOG,
-    SKIP_LABEL_COLOUR,
-    SKIP_LABEL_DESCRIPTION,
-    Changelog,
-)
-from vibey.infrastructure.gh.config import (
-    DEFAULT_CHANGELOG_TYPES,
-    ChangelogConfig,
-    ChangelogFileConfig,
-    GhConfig,
-    load_config,
-)
-from vibey.infrastructure.gh.install import WORKFLOWS, render_workflow
-from vibey.infrastructure.gh.interfaces.changelog_interface import (
-    ChangelogFinding,
-    ChangelogInterface,
-    Fragment,
-)
+from vibey.cli.gh.services.cli import Cli
+from vibey.infrastructure.gh.models.changelog_config import ChangelogConfig
+from vibey.infrastructure.gh.models.changelog_file_config import ChangelogFileConfig
+from vibey.infrastructure.gh.models.changelog_finding import ChangelogFinding
+from vibey.infrastructure.gh.models.fragment import Fragment
+from vibey.infrastructure.gh.models.gh_config import GhConfig
+from vibey.infrastructure.gh.services.action import Action
+from vibey.infrastructure.gh.services.changelog import Changelog
+from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
+from vibey.infrastructure.gh.services.interfaces.changelog_interface import ChangelogInterface
 
-KINDS = [kind for kind, _ in DEFAULT_CHANGELOG_TYPES]
-TITLES = dict(DEFAULT_CHANGELOG_TYPES)
+KINDS = [kind for kind, _ in InfrastructureGhConfig.DEFAULT_CHANGELOG_TYPES]
+TITLES = dict(InfrastructureGhConfig.DEFAULT_CHANGELOG_TYPES)
 DAY = date(2026, 10, 1)
 
 ROOT_LOG = """# Changelog
@@ -220,7 +210,7 @@ def test_the_configuration_file_declares_it(tmp_path):
         '[[changelog.files]]\nchangelog = "tool/CHANGELOG.md"\nversioned = false\n',
         encoding="utf-8",
     )
-    cfg = load_config(tmp_path)
+    cfg = InfrastructureGhConfig.load_config(tmp_path)
     assert cfg.changelog.enabled is True
     assert [entry.fragments for entry in cfg.changelog.files] == [
         "changelog.d",
@@ -230,9 +220,11 @@ def test_the_configuration_file_declares_it(tmp_path):
 
 
 def test_doctor_knows_the_table():
-    from vibey.infrastructure.gh.doctor import _SECTION_KEYS
+    from vibey.infrastructure.gh.services.finding import Finding
 
-    assert _SECTION_KEYS["changelog"] == {f.name for f in dataclasses.fields(ChangelogConfig)}
+    assert Finding._SECTION_KEYS["changelog"] == {
+        f.name for f in dataclasses.fields(ChangelogConfig)
+    }
 
 
 # ------------------------------------------------------------------------- fragments
@@ -354,7 +346,9 @@ def test_a_missing_section_is_created_above_the_newest_version():
 
 
 def test_a_changelog_with_no_versions_grows_its_section_at_the_end():
-    folded = Changelog().fold(NEW_CHANGELOG, "[Unreleased]", [fragment("fix", "* n")], TITLES)
+    folded = Changelog().fold(
+        Changelog.NEW_CHANGELOG, "[Unreleased]", [fragment("fix", "* n")], TITLES
+    )
     assert folded == "# Changelog\n\n## [Unreleased]\n\n### Bug Fixes\n\n* n\n"
 
 
@@ -618,15 +612,15 @@ def declared(root: Path, *, enabled: bool = True) -> None:
 def test_the_command_is_wired_into_the_cli(repo, monkeypatch, capsys):
     declared(repo)
     monkeypatch.chdir(repo)
-    assert cli.main(["changelog", "assemble"]) == 0
+    assert Cli.main(["changelog", "assemble"]) == 0
     out = capsys.readouterr().out
     assert "  CHANGELOG.md\n  changelog.d/old.fix.md\n" in out and "assembled 2 path(s)" in out
-    assert cli.main(["changelog", "assemble"]) == 0
+    assert Cli.main(["changelog", "assemble"]) == 0
     assert "no changelog fragments to assemble" in capsys.readouterr().out
     # Committed by hand, the fold is an edit to the section, not a fragment.
     git(repo, "add", "-A")
     git(repo, "commit", "-qm", "folded by hand")
-    assert cli.main(["changelog", "check", "--base", "base", "--label", "x"]) == 1
+    assert Cli.main(["changelog", "check", "--base", "base", "--label", "x"]) == 1
     out = capsys.readouterr().out
     assert "edits its `## [Unreleased]` section directly" in out and "::error::" in out
 
@@ -636,20 +630,20 @@ def test_the_check_command_reads_labels_as_json(repo, monkeypatch, capsys):
     monkeypatch.chdir(repo)
     change(repo, {"src/a.py": "a = 5\n"})
     argv = ["changelog", "check", "--base", "base", "--head", "HEAD"]
-    assert cli.main([*argv, "--labels-json", '["no-changelog"]']) == 0
+    assert Cli.main([*argv, "--labels-json", '["no-changelog"]']) == 0
     assert "is in order" in capsys.readouterr().out
-    assert cli.main([*argv, "--labels-json", "[]"]) == 1
-    assert cli.main([*argv, "--labels-json", "{"]) == 1
+    assert Cli.main([*argv, "--labels-json", "[]"]) == 1
+    assert Cli.main([*argv, "--labels-json", "{"]) == 1
     assert "is not JSON" in capsys.readouterr().out
-    assert cli.main([*argv, "--labels-json", '{"a": 1}']) == 1
+    assert Cli.main([*argv, "--labels-json", '{"a": 1}']) == 1
     assert "JSON array of label names" in capsys.readouterr().out
 
 
 def test_a_disabled_table_makes_both_commands_say_so(repo, monkeypatch, capsys):
     declared(repo, enabled=False)
     monkeypatch.chdir(repo)
-    assert cli.main(["changelog", "assemble"]) == 0
-    assert cli.main(["changelog", "check", "--base", "base"]) == 0
+    assert Cli.main(["changelog", "assemble"]) == 0
+    assert Cli.main(["changelog", "check", "--base", "base"]) == 0
     out = capsys.readouterr().out
     assert "nothing assembled" in out and "nothing checked" in out
 
@@ -658,7 +652,7 @@ def test_a_refused_assemble_exits_nonzero(repo, monkeypatch, capsys):
     declared(repo)
     write(repo, "changelog.d/bad.md", "* x\n")
     monkeypatch.chdir(repo)
-    assert cli.main(["changelog", "assemble"]) == 1
+    assert Cli.main(["changelog", "assemble"]) == 1
     assert "::error::vibey-gh: nothing assembled: changelog.d/bad.md" in capsys.readouterr().out
 
 
@@ -684,13 +678,13 @@ def test_the_skip_label_is_ensured_idempotently(tmp_path):
             "create",
             "no-changelog",
             "--color",
-            SKIP_LABEL_COLOUR,
+            Changelog.SKIP_LABEL_COLOUR,
             "--description",
-            SKIP_LABEL_DESCRIPTION,
+            Changelog.SKIP_LABEL_DESCRIPTION,
             "--force",
         ]
     ]
-    assert SKIP_LABEL_DESCRIPTION == "This pull request needs no changelog fragment"
+    assert Changelog.SKIP_LABEL_DESCRIPTION == "This pull request needs no changelog fragment"
 
 
 def test_no_label_is_made_when_none_is_in_use(tmp_path):
@@ -747,7 +741,7 @@ def test_dispatch_routes_each_action():
 
 
 def rendered(cfg: GhConfig) -> tuple[str, dict]:
-    text = render_workflow(WORKFLOWS / "changelog.yml", cfg)
+    text = Action.render_workflow(Action.WORKFLOWS / "changelog.yml", cfg)
     spec = yaml.safe_load(text)
     spec["on"] = spec.get("on", spec.get(True))
     return text, spec

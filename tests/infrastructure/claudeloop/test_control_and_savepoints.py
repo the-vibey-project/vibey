@@ -6,22 +6,17 @@ from pathlib import Path
 
 import pytest
 
-from vibey.domain.claudeloop.control import (
-    PromptNowCommand,
-    SetPresetCommand,
-    StopCommand,
-    WindDownCommand,
-    stop_outranks,
-)
-from vibey.domain.claudeloop.stop_summary import StopSummaryInput, render_stop_summary
-from vibey.infrastructure.claudeloop.control import FileRunControl
-from vibey.infrastructure.claudeloop.git_savepoints import GitSavePointStore
-from vibey.infrastructure.claudeloop.lock import FileSessionLock
-from vibey.infrastructure.claudeloop.rundir import (
-    RunDirectory,
-    resolve_run_directory,
-    runs_root_for,
-)
+from vibey.domain.claudeloop.models.prompt_now_command import PromptNowCommand
+from vibey.domain.claudeloop.models.set_preset_command import SetPresetCommand
+from vibey.domain.claudeloop.models.stop_command import StopCommand
+from vibey.domain.claudeloop.models.wind_down_command import WindDownCommand
+from vibey.domain.claudeloop.services.control import Control
+from vibey.domain.claudeloop.services.stop_summary_input import StopSummaryInput
+from vibey.infrastructure.claudeloop.repositories.git_save_point_store import GitSavePointStore
+from vibey.infrastructure.claudeloop.services.file_run_control import FileRunControl
+from vibey.infrastructure.claudeloop.services.file_session_lock import FileSessionLock
+from vibey.infrastructure.claudeloop.services.run_directory import RunDirectory
+from vibey.infrastructure.claudeloop.services.rundir import Rundir
 
 
 def _git(repo: Path, *args: str) -> subprocess.CompletedProcess[str]:
@@ -45,7 +40,9 @@ def _init_repo(repo: Path) -> None:
 
 
 def test_stop_outranks_prompts() -> None:
-    cmds = stop_outranks([PromptNowCommand(text="x"), StopCommand(), PromptNowCommand(text="y")])
+    cmds = Control.stop_outranks(
+        [PromptNowCommand(text="x"), StopCommand(), PromptNowCommand(text="y")]
+    )
     assert cmds == [StopCommand()]
 
 
@@ -68,9 +65,9 @@ def test_file_run_control_preset_roundtrip(tmp_path: Path) -> None:
 def test_run_directory_create_and_resolve(tmp_path: Path) -> None:
     cwd = tmp_path / "proj"
     cwd.mkdir()
-    directory = RunDirectory.create(runs_root_for(cwd), cwd=cwd)
+    directory = RunDirectory.create(Rundir.runs_root_for(cwd), cwd=cwd)
     assert directory.meta_path.is_file()
-    resolved = resolve_run_directory(cwd, directory.read_meta().run_id)
+    resolved = Rundir.resolve_run_directory(cwd, directory.read_meta().run_id)
     assert resolved.root == directory.root
 
 
@@ -166,7 +163,7 @@ def test_git_savepoints_excludes_claudeloop_control_plane(tmp_path: Path) -> Non
 
 
 def test_render_stop_summary_includes_sections() -> None:
-    md = render_stop_summary(
+    md = StopSummaryInput.render_stop_summary(
         StopSummaryInput(
             run_id="r1",
             session_id="s1",
@@ -213,17 +210,17 @@ def test_file_run_control_skips_corrupt_command_file(tmp_path: Path) -> None:
 
 
 def test_command_to_payload_unsupported_type_raises() -> None:
-    from vibey.infrastructure.claudeloop.control import _command_to_payload
+    from vibey.infrastructure.claudeloop.services.file_run_control import FileRunControl
 
     class UnsupportedCommand:
         pass
 
     with pytest.raises(TypeError, match="unsupported control command"):
-        _command_to_payload(UnsupportedCommand())  # type: ignore[arg-type]
+        FileRunControl._command_to_payload(UnsupportedCommand())  # type: ignore[arg-type]
 
 
 def test_payload_to_command_unknown_type_raises() -> None:
-    from vibey.infrastructure.claudeloop.control import _payload_to_command
+    from vibey.infrastructure.claudeloop.services.file_run_control import FileRunControl
 
     with pytest.raises(ValueError, match="unknown control command type"):
-        _payload_to_command({"type": "unknown_command_type"})
+        FileRunControl._payload_to_command({"type": "unknown_command_type"})

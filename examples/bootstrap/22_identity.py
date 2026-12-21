@@ -21,16 +21,12 @@ import os
 
 os.environ.setdefault("USE_MOCK_BOOTSTRAP", "true")
 
-from vibey.infrastructure.bootstrap.identity import (
-    AZURE_TOKEN_AUDIENCE,
-    build_credential,
-    credential_kind,
-)
-from vibey.infrastructure.bootstrap.logging import configure_logging
+from vibey.infrastructure.bootstrap.services._strict_logger import _StrictLogger
+from vibey.infrastructure.bootstrap.services.identity import Identity
 
 
 def main() -> None:
-    configure_logging()
+    _StrictLogger.configure_logging()
     # Save originals to restore at exit (this example mutates env)
     saved = {
         k: os.environ.get(k) for k in ("AZURE_TENANT_ID", "AZURE_CLIENT_ID", "AZURE_CLIENT_SECRET")
@@ -40,21 +36,21 @@ def main() -> None:
         # ── 1. No env → DefaultAzureCredential ────────────────────────
         for k in saved:
             os.environ.pop(k, None)
-        kind = credential_kind()
-        cred = build_credential()
+        kind = Identity.credential_kind()
+        cred = Identity.build_credential()
         print(f"no env                       → kind={kind.value:20} type={type(cred).__name__}")
 
         # ── 2. tenant + client only → WorkloadIdentityCredential ───────
         os.environ["AZURE_TENANT_ID"] = "tenant-uuid"
         os.environ["AZURE_CLIENT_ID"] = "client-uuid"
         os.environ.pop("AZURE_CLIENT_SECRET", None)
-        kind = credential_kind()
-        cred = build_credential()
+        kind = Identity.credential_kind()
+        cred = Identity.build_credential()
         print(f"tenant + client only         → kind={kind.value:20} type={type(cred).__name__}")
 
         # ── 3. tenant + client + secret → ClientSecretCredential ───────
         os.environ["AZURE_CLIENT_SECRET"] = "DEMO-SECRET-VALUE-MUST-NOT-APPEAR-IN-LOGS"
-        kind = credential_kind()
+        kind = Identity.credential_kind()
 
         # Capture logs to assert the secret never appears
         log_capture: list[str] = []
@@ -64,11 +60,11 @@ def main() -> None:
                 log_capture.append(record.getMessage() + " " + str(record.__dict__))
 
         h = _Capture()
-        logging.getLogger("vibey.infrastructure.bootstrap.identity").addHandler(h)
+        logging.getLogger("vibey.infrastructure.bootstrap.services.identity").addHandler(h)
         try:
-            cred = build_credential()
+            cred = Identity.build_credential()
         finally:
-            logging.getLogger("vibey.infrastructure.bootstrap.identity").removeHandler(h)
+            logging.getLogger("vibey.infrastructure.bootstrap.services.identity").removeHandler(h)
 
         print(f"tenant + client + secret     → kind={kind.value:20} type={type(cred).__name__}")
         leaked = any("DEMO-SECRET-VALUE-MUST-NOT-APPEAR-IN-LOGS" in line for line in log_capture)
@@ -83,7 +79,7 @@ def main() -> None:
     # ── Verified summary ───────────────────────────────────────────────
     print()
     print("verified:")
-    print(f"  AZURE_TOKEN_AUDIENCE constant  : {AZURE_TOKEN_AUDIENCE}")
+    print(f"  AZURE_TOKEN_AUDIENCE constant  : {Identity.AZURE_TOKEN_AUDIENCE}")
     print("  resolution order (no secret)   : WorkloadIdentity preferred over Default")
     print(f"  secret never logged            : {not leaked}")
     print("  credential_kind() probes without building (no network)")

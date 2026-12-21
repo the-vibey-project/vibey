@@ -30,25 +30,25 @@ import os
 os.environ.setdefault("AZURE_BOOTSTRAP_ALLOW_RESET", "1")
 os.environ.pop("USE_MOCK_BOOTSTRAP", None)
 
-from vibey.infrastructure.bootstrap.config_refresh import refresh_log_flags
-from vibey.infrastructure.bootstrap.counters import _reset_counters, counter_snapshot
-from vibey.infrastructure.bootstrap.logging import configure_logging, effective_log_level
+from vibey.infrastructure.bootstrap.services._strict_logger import _StrictLogger
+from vibey.infrastructure.bootstrap.services.config_refresh import ConfigRefresh
+from vibey.infrastructure.bootstrap.services.counters import Counters
 
 
 def main() -> None:
-    _reset_counters()
+    Counters._reset_counters()
 
     # ── 1. Start at INFO ────────────────────────────────────────────────
     os.environ["LOG_LEVEL"] = "INFO"
     os.environ.pop("DEBUG_LOGGING_ENABLED", None)
-    configure_logging()
+    _StrictLogger.configure_logging()
     print(
         f"initial effective level   : {logging.getLogger().getEffectiveLevel()} (INFO={logging.INFO})"
     )
 
     # ── 2. Flip LOG_LEVEL to WARNING, refresh ──────────────────────────
     os.environ["LOG_LEVEL"] = "WARNING"
-    refresh_log_flags()
+    ConfigRefresh.refresh_log_flags()
     print(
         f"after refresh (WARNING)   : {logging.getLogger().getEffectiveLevel()} (WARNING={logging.WARNING})"
     )
@@ -58,19 +58,21 @@ def main() -> None:
     os.environ.pop("DEBUG_LOGGING_ENABLED", None)
     print("\nLOG_LEVEL=DEBUG, DEBUG_LOGGING_ENABLED unset:")
     print(
-        f"  effective_log_level()       : {effective_log_level()} (clamped to INFO={logging.INFO})"
+        f"  effective_log_level()       : {_StrictLogger.effective_log_level()} (clamped to INFO={logging.INFO})"
     )
-    refresh_log_flags()
+    ConfigRefresh.refresh_log_flags()
     print(f"  after refresh               : {logging.getLogger().getEffectiveLevel()} (INFO)")
 
     # ── 4. Set the second factor — DEBUG honored ────────────────────────
     os.environ["DEBUG_LOGGING_ENABLED"] = "true"
     print("\nDEBUG_LOGGING_ENABLED=true:")
-    print(f"  effective_log_level()       : {effective_log_level()} (DEBUG={logging.DEBUG})")
-    refresh_log_flags()
+    print(
+        f"  effective_log_level()       : {_StrictLogger.effective_log_level()} (DEBUG={logging.DEBUG})"
+    )
+    ConfigRefresh.refresh_log_flags()
     print(f"  after refresh               : {logging.getLogger().getEffectiveLevel()} (DEBUG)")
 
-    counters = counter_snapshot()
+    counters = Counters.counter_snapshot()
 
     # ── Cleanup ────────────────────────────────────────────────────────
     os.environ.pop("DEBUG_LOGGING_ENABLED", None)

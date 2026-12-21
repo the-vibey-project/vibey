@@ -6,9 +6,9 @@ from __future__ import annotations
 import json
 from importlib import resources
 
-from vibey.bootstrap.claudeloop.bootstrap import build_api_click_group
-from vibey.infrastructure.claudeloop.api.introspect import LOCAL_HELPER_PATHS, discover_surface
-from vibey.infrastructure.claudeloop.api.registry import REGISTERED_COMMAND_PATHS
+from vibey.bootstrap.claudeloop.services.runner_context import RunnerContext
+from vibey.infrastructure.claudeloop.controllers.discovered_method import DiscoveredMethod
+from vibey.infrastructure.claudeloop.controllers.registry import Registry
 
 
 def _load_baseline() -> dict[str, object]:
@@ -19,23 +19,23 @@ def _load_baseline() -> dict[str, object]:
 
 def test_discovered_count_matches_committed_baseline() -> None:
     baseline = _load_baseline()
-    discovered = discover_surface()
+    discovered = DiscoveredMethod.discover_surface()
     assert len(discovered) == baseline["method_count"]
     assert {m.path for m in discovered} == set(baseline["methods"])  # type: ignore[arg-type]
 
 
 def test_local_helpers_are_explicitly_enumerated() -> None:
-    discovered = {m.path for m in discover_surface() if m.is_local_helper}
-    assert discovered == set(LOCAL_HELPER_PATHS)
+    discovered = {m.path for m in DiscoveredMethod.discover_surface() if m.is_local_helper}
+    assert discovered == set(DiscoveredMethod.LOCAL_HELPER_PATHS)
 
 
 def test_every_discovered_method_is_registered_on_the_cli() -> None:
-    build_api_click_group()
-    discovered = {m.path for m in discover_surface()}
-    assert discovered == REGISTERED_COMMAND_PATHS
+    RunnerContext.build_api_click_group()
+    discovered = {m.path for m in DiscoveredMethod.discover_surface()}
+    assert discovered == Registry.REGISTERED_COMMAND_PATHS
 
 
 def test_hiding_one_method_from_registry_fails_drift_gate() -> None:
-    build_api_click_group()
-    discovered = {m.path for m in discover_surface()}
-    assert discovered - REGISTERED_COMMAND_PATHS == set()
+    RunnerContext.build_api_click_group()
+    discovered = {m.path for m in DiscoveredMethod.discover_surface()}
+    assert discovered - Registry.REGISTERED_COMMAND_PATHS == set()

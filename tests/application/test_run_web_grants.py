@@ -17,15 +17,19 @@ from uuid import UUID
 
 import pytest
 
-from vibey.application.engine.dto import RunWebAccess, SessionGrant
-from vibey.application.engine.interfaces import HubLocatorInterface, RunWebGrantsInterface
-from vibey.application.engine.run_web_grants import RunWebGrants
-from vibey.application.engine.session_web_principals import SessionWebPrincipals
-from vibey.domain.engine.errors import SessionGrantRefused
-from vibey.domain.engine.session_principal import SessionPrincipal
-from vibey.domain.engine.session_web_state import NO_HUB, NO_RUN_FOLDER, NO_TOKEN
-from vibey.infrastructure.engine.hub.session_registry import SessionRegistry
-from vibey.infrastructure.engine.hub.session_token_store import WEB_TOKEN_FILE, SessionTokenStore
+from vibey.application.engine.contracts.run_web_access import RunWebAccess
+from vibey.application.engine.contracts.session_grant import SessionGrant
+from vibey.application.engine.services.interfaces.hub_locator_interface import HubLocatorInterface
+from vibey.application.engine.services.interfaces.run_web_grants_interface import (
+    RunWebGrantsInterface,
+)
+from vibey.application.engine.services.run_web_grants import RunWebGrants
+from vibey.application.engine.services.session_web_principals import SessionWebPrincipals
+from vibey.domain.engine.models.session_grant_refused import SessionGrantRefused
+from vibey.domain.engine.models.session_web_state import SessionWebState
+from vibey.domain.engine.services.session_principal import SessionPrincipal
+from vibey.infrastructure.engine.controllers.session_registry import SessionRegistry
+from vibey.infrastructure.engine.repositories.session_token_store import SessionTokenStore
 
 RUN = UUID("00000000-0000-4000-8000-000000000005")
 HUB = "http://127.0.0.1:28100"
@@ -126,7 +130,7 @@ def test_the_default_clock_is_the_wall_clock(tmp_path: Path) -> None:
 def test_without_a_hub_nothing_is_minted_and_the_reason_is_fixed(tmp_path: Path) -> None:
     grants, _, principals = _grants(None)
     access = grants.open(RUN, tmp_path)
-    assert access == RunWebAccess("none", reason=NO_HUB)
+    assert access == RunWebAccess("none", reason=SessionWebState.NO_HUB)
     assert access.token_file is None
     assert principals.minted == []
     assert list(tmp_path.iterdir()) == []
@@ -134,7 +138,7 @@ def test_without_a_hub_nothing_is_minted_and_the_reason_is_fixed(tmp_path: Path)
 
 def test_a_run_without_a_folder_of_its_own_is_given_none_and_the_hub_is_not_asked() -> None:
     grants, locator, principals = _grants()
-    assert grants.open(RUN, None) == RunWebAccess("none", reason=NO_RUN_FOLDER)
+    assert grants.open(RUN, None) == RunWebAccess("none", reason=SessionWebState.NO_RUN_FOLDER)
     assert locator.asked == 0 and principals.minted == []
 
 
@@ -147,7 +151,7 @@ def test_a_grant_that_cannot_be_minted_is_logged_and_the_run_has_none(
     logger = _Logger()
     grants, _, principals = _grants(logger=logger)
     principals.mint_error = error
-    assert grants.open(RUN, tmp_path) == RunWebAccess("none", reason=NO_TOKEN)
+    assert grants.open(RUN, tmp_path) == RunWebAccess("none", reason=SessionWebState.NO_TOKEN)
     assert logger.lines == [
         (
             "session_web_grant_refused",
@@ -171,7 +175,7 @@ def test_close_revokes_the_grant(tmp_path: Path) -> None:
 
 def test_close_of_no_access_revokes_nothing() -> None:
     grants, _, principals = _grants()
-    grants.close(RunWebAccess("none", reason=NO_HUB))
+    grants.close(RunWebAccess("none", reason=SessionWebState.NO_HUB))
     assert principals.revoked == []
 
 
@@ -230,14 +234,14 @@ def test_the_real_token_is_one_0600_file_in_the_run_folder_and_nowhere_else(
     grants = RunWebGrants(hub=_Hub(HUB), principals=principals, clock=lambda: NOW)
     access = grants.open(RUN, run)
 
-    assert access.token_file == run / WEB_TOKEN_FILE
-    assert stat.S_IMODE(os.stat(run / WEB_TOKEN_FILE).st_mode) == 0o600
+    assert access.token_file == run / SessionTokenStore.WEB_TOKEN_FILE
+    assert stat.S_IMODE(os.stat(run / SessionTokenStore.WEB_TOKEN_FILE).st_mode) == 0o600
     assert stat.S_IMODE(os.stat(run).st_mode) == 0o700
     holding = [p for p in tmp_path.rglob("*") if p.is_file() and TOKEN in p.read_text()]
-    assert holding == [run / WEB_TOKEN_FILE]
+    assert holding == [run / SessionTokenStore.WEB_TOKEN_FILE]
     assert TOKEN not in repr(access)
     assert principals.lookup(TOKEN, NOW) is not None
 
     grants.close(access)
-    assert not (run / WEB_TOKEN_FILE).exists()
+    assert not (run / SessionTokenStore.WEB_TOKEN_FILE).exists()
     assert principals.lookup(TOKEN, NOW) is None

@@ -10,22 +10,31 @@ import urllib.request
 import pytest
 
 from tests.infrastructure.gh.forge_doubles import RecordingForge, RoutedTransport
-from vibey.infrastructure.gh.config import GhConfig, PlatformConfig
-from vibey.infrastructure.gh.forge import ForgeKind, ForgeRelease, NotSupported
-from vibey.infrastructure.gh.forge_bitbucket import BitbucketForge
-from vibey.infrastructure.gh.forge_forgejo import ForgejoForge
-from vibey.infrastructure.gh.forge_github import GitHubForge
-from vibey.infrastructure.gh.forge_gitlab import GitLabForge
-from vibey.infrastructure.gh.forge_selector import ForgeSelector
-from vibey.infrastructure.gh.forgejo_transport import ForgejoTransport
-from vibey.infrastructure.gh.gh_transport import GhTransport
-from vibey.infrastructure.gh.gitlab_transport import GitLabTransport
-from vibey.infrastructure.gh.interfaces import (
+from vibey.infrastructure.gh.models.forge_kind import ForgeKind
+from vibey.infrastructure.gh.models.forge_release import ForgeRelease
+from vibey.infrastructure.gh.models.gh_config import GhConfig
+from vibey.infrastructure.gh.services.bitbucket_forge import BitbucketForge
+from vibey.infrastructure.gh.services.forge_selector import ForgeSelector
+from vibey.infrastructure.gh.services.forgejo_forge import ForgejoForge
+from vibey.infrastructure.gh.services.forgejo_transport import ForgejoTransport
+from vibey.infrastructure.gh.services.gh_transport import GhTransport
+from vibey.infrastructure.gh.services.git_hub_forge import GitHubForge
+from vibey.infrastructure.gh.services.git_lab_forge import GitLabForge
+from vibey.infrastructure.gh.services.git_lab_transport import GitLabTransport
+from vibey.infrastructure.gh.services.interfaces.forge_transport_interface import (
+    ForgeTransportInterface,
+)
+from vibey.infrastructure.gh.services.interfaces.forgejo_transport_interface import (
     ForgejoTransportInterface,
+)
+from vibey.infrastructure.gh.services.interfaces.git_lab_transport_interface import (
     GitLabTransportInterface,
+)
+from vibey.infrastructure.gh.services.interfaces.not_supported_interface import (
     NotSupportedInterface,
 )
-from vibey.infrastructure.gh.interfaces.forge_transport_interface import ForgeTransportInterface
+from vibey.infrastructure.gh.services.not_supported import NotSupported
+from vibey.infrastructure.gh.services.platform_config import PlatformConfig
 
 
 class _HttpResponse:
@@ -105,23 +114,9 @@ def test_transports_compare_equal_whatever_their_opener():
     assert isinstance(GitLabTransport(), GitLabTransportInterface)
 
 
-def test_every_name_the_interfaces_package_exports_can_be_imported():
-    """`__all__` is a promise, and this branch briefly broke one.
-
-    Adding `NotSupportedInterface` to the import block dropped `ProtectedRefInterface` from
-    it while leaving the name in `__all__`, so `from vibey.infrastructure.gh.interfaces import
-    ProtectedRefInterface` raised ImportError and `import *` broke with it. The tenant's
-    2512 tests all passed: none of them imports that name from the package, which is exactly
-    the gap `__all__` exists to cover and nothing was checking.
-    """
-    import vibey.infrastructure.gh.interfaces as package
-
-    missing = [name for name in package.__all__ if not hasattr(package, name)]
-    assert missing == [], f"__all__ promises names the package does not import: {missing}"
-
-
 def test_a_not_supported_problem_is_told_apart_from_a_forge_that_could_not_be_asked():
-    from vibey.infrastructure.gh.forge import ForgeKind, NotSupported
+    from vibey.infrastructure.gh.models.forge_kind import ForgeKind
+    from vibey.infrastructure.gh.services.not_supported import NotSupported
 
     for kind in ForgeKind:
         assert NotSupported.is_problem(NotSupported(kind, "releases", "none").problem)

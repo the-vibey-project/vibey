@@ -12,15 +12,8 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from vibey.capabilities.runners.interfaces.safe_text_interface import SafeTextInterface
-from vibey.capabilities.runners.safe_text import (
-    ELLIPSIS,
-    INVISIBLE,
-    MAX_MARKS,
-    MIN_LIMIT,
-    RAW_FACTOR,
-    SafeText,
-)
+from vibey.capabilities.runners.services.interfaces.safe_text_interface import SafeTextInterface
+from vibey.capabilities.runners.services.safe_text import SafeText
 
 
 def _clean(text: str, limit: int = 1000) -> str:
@@ -86,7 +79,7 @@ def test_combining_marks_need_a_visible_base_and_are_capped() -> None:
     assert _clean("\u0301abc") == "abc"  # no base before it
     assert _clean("a \u0301b") == "a b"  # a space is not a base
     zalgo = "a" + "\u0301" * 10
-    assert _clean(zalgo) == "á" + "\u0301" * MAX_MARKS  # NFKC composes the first
+    assert _clean(zalgo) == "á" + "\u0301" * SafeText.MAX_MARKS  # NFKC composes the first
     # NFKC puts the marks in canonical order (below before above), then three are kept.
     assert _clean("q" + "\u0307\u0323\u0331\u0330\u0332") == "q\u0323\u0331\u0330"
 
@@ -118,7 +111,7 @@ def test_ordinary_multilingual_text_stays_readable(raw: str, clean: str) -> None
 
 def test_text_over_the_limit_is_cut_with_a_visible_mark() -> None:
     cleaned = _clean("word " * 100, 20)
-    assert cleaned == "word word word wo" + ELLIPSIS
+    assert cleaned == "word word word wo" + SafeText.ELLIPSIS
     assert len(cleaned) == 20
 
 
@@ -139,17 +132,17 @@ def test_a_megabyte_of_combining_marks_costs_what_the_limit_allows() -> None:
     cleaned = SafeText().clean(hostile, 1024)
     elapsed = time.perf_counter() - started
     assert elapsed < 2.0  # generous: well under 10 ms on a laptop
-    assert len(cleaned) <= 1024 and cleaned.endswith(ELLIPSIS)
+    assert len(cleaned) <= 1024 and cleaned.endswith(SafeText.ELLIPSIS)
 
 
 def test_text_cut_before_cleaning_still_shows_the_cut() -> None:
-    raw = "a" + " " * (20 * RAW_FACTOR) + "b"  # the "b" lies past what is read
-    assert _clean(raw, 20) == "a" + ELLIPSIS
+    raw = "a" + " " * (20 * SafeText.RAW_FACTOR) + "b"  # the "b" lies past what is read
+    assert _clean(raw, 20) == "a" + SafeText.ELLIPSIS
 
 
 def test_a_limit_too_small_for_the_mark_is_refused() -> None:
-    with pytest.raises(ValueError, match=f"at least {MIN_LIMIT}"):
-        SafeText().clean("x", MIN_LIMIT - 1)
+    with pytest.raises(ValueError, match=f"at least {SafeText.MIN_LIMIT}"):
+        SafeText().clean("x", SafeText.MIN_LIMIT - 1)
 
 
 def _allowed(text: str) -> bool:
@@ -157,11 +150,11 @@ def _allowed(text: str) -> bool:
     run = 0
     for char in text:
         major = unicodedata.category(char)[0]
-        if ord(char) in INVISIBLE:
+        if ord(char) in SafeText.INVISIBLE:
             return False
         if char == " " or major in "LNPS":
             base, run = char != " ", 0
-        elif major == "M" and base and run < MAX_MARKS:
+        elif major == "M" and base and run < SafeText.MAX_MARKS:
             run += 1
         else:
             return False
@@ -169,7 +162,7 @@ def _allowed(text: str) -> bool:
 
 
 @settings(max_examples=400, deadline=None, derandomize=True)
-@given(text=st.text(max_size=200), limit=st.integers(MIN_LIMIT, 120))
+@given(text=st.text(max_size=200), limit=st.integers(SafeText.MIN_LIMIT, 120))
 def test_the_output_is_allowlisted_capped_and_idempotent(text: str, limit: int) -> None:
     cleaned = SafeText().clean(text, limit)
     assert _allowed(cleaned)

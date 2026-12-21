@@ -8,9 +8,9 @@ from typing import Any
 
 import pytest
 
-from vibey.domain.engine.config import DEFAULT_SURFACE_ADAPTER_TIMEOUT_SECONDS
-from vibey.infrastructure.engine.files.nextcloud import NextcloudFilesAdapter
-from vibey.infrastructure.engine.secrets.openbao import OpenBaoSecretsAdapter
+from vibey.domain.engine.services.config import Config
+from vibey.infrastructure.engine.services.nextcloud_files_adapter import NextcloudFilesAdapter
+from vibey.infrastructure.engine.services.open_bao_secrets_adapter import OpenBaoSecretsAdapter
 
 
 class _Response:
@@ -64,7 +64,7 @@ async def _exercise_nextcloud(opener: _RecordingOpener, **kwargs: float) -> None
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     ("kwargs", "expected"),
-    [({}, DEFAULT_SURFACE_ADAPTER_TIMEOUT_SECONDS), ({"timeout": 2.5}, 2.5)],
+    [({}, Config.DEFAULT_SURFACE_ADAPTER_TIMEOUT_SECONDS), ({"timeout": 2.5}, 2.5)],
 )
 async def test_openbao_get_and_set_carry_the_timeout(
     kwargs: dict[str, float], expected: float
@@ -77,7 +77,7 @@ async def test_openbao_get_and_set_carry_the_timeout(
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     ("kwargs", "expected"),
-    [({}, DEFAULT_SURFACE_ADAPTER_TIMEOUT_SECONDS), ({"timeout": 2.5}, 2.5)],
+    [({}, Config.DEFAULT_SURFACE_ADAPTER_TIMEOUT_SECONDS), ({"timeout": 2.5}, 2.5)],
 )
 async def test_nextcloud_upload_and_download_carry_the_timeout(
     kwargs: dict[str, float], expected: float

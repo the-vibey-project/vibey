@@ -18,26 +18,21 @@ from pathlib import Path
 
 import pytest
 
-from vibey.infrastructure.gh.config import (
-    GhConfig,
-    PlatformConfig,
-    PrAutomationConfig,
-    PrAutomationFallbackConfig,
-    RunnersConfig,
-)
-from vibey.infrastructure.gh.heartbeat_clone import GATE_PASSED
-from vibey.infrastructure.gh.heartbeat_timer import (
-    LAUNCHD,
-    SYSTEMD,
-    BeatRecord,
+from vibey.infrastructure.gh.models.gh_config import GhConfig
+from vibey.infrastructure.gh.models.heartbeat_plan import (
     HeartbeatPlan,
-    HeartbeatTimer,
 )
-from vibey.infrastructure.gh.interfaces.heartbeat_timer_interface import (
-    BeatRecordInterface,
-    HeartbeatPlanInterface,
+from vibey.infrastructure.gh.models.pr_automation_config import PrAutomationConfig
+from vibey.infrastructure.gh.models.pr_automation_fallback_config import PrAutomationFallbackConfig
+from vibey.infrastructure.gh.services.beat_record import BeatRecord
+from vibey.infrastructure.gh.services.heartbeat_clone import HeartbeatClone
+from vibey.infrastructure.gh.services.heartbeat_timer import HeartbeatTimer
+from vibey.infrastructure.gh.services.interfaces.beat_record_interface import BeatRecordInterface
+from vibey.infrastructure.gh.services.interfaces.heartbeat_timer_interface import (
     HeartbeatTimerInterface,
 )
+from vibey.infrastructure.gh.services.platform_config import PlatformConfig
+from vibey.infrastructure.gh.services.runners_config import RunnersConfig
 
 UID = 501
 PYTHON = "/opt/vibey-tool/bin/python"
@@ -79,7 +74,7 @@ class _Service:
 class _Hook:
     """The clone's gate: records what it was handed and answers as told."""
 
-    def __init__(self, code: int = 0, said: str = f"{GATE_PASSED}\n") -> None:
+    def __init__(self, code: int = 0, said: str = f"{HeartbeatClone.GATE_PASSED}\n") -> None:
         self.code, self.said = code, said
         self.calls: list[tuple[tuple[str, ...], Path, str, dict[str, str]]] = []
 
@@ -168,13 +163,13 @@ def _clone(tmp_path: Path) -> Path:
 def test_the_timer_and_its_plan_satisfy_their_interfaces(tmp_path):
     timer = _timer(tmp_path)
     assert isinstance(timer, HeartbeatTimerInterface)
-    assert isinstance(_plan(timer), HeartbeatPlanInterface)
+    assert isinstance(_plan(timer), HeartbeatPlan)
     assert isinstance(BeatRecord(1.0, True, "ok"), BeatRecordInterface)
 
 
 def test_on_macos_it_renders_a_launch_agent_that_beats_from_its_own_clone(tmp_path):
     plan = _plan(_timer(tmp_path))
-    assert plan.scheduler == LAUNCHD and plan.label == LABEL
+    assert plan.scheduler == HeartbeatTimer.LAUNCHD and plan.label == LABEL
     assert plan.clone == _clone(tmp_path) and plan.remote_url == "https://github.com/o/r"
     _hook, _config, unit = plan.files
     assert unit.path == tmp_path / "home/Library/LaunchAgents" / f"{LABEL}.plist"
@@ -184,7 +179,7 @@ def test_on_macos_it_renders_a_launch_agent_that_beats_from_its_own_clone(tmp_pa
     assert agent["ProgramArguments"] == [
         PYTHON,
         "-m",
-        "vibey.cli.gh.cli",
+        "vibey.cli.gh.services.cli",
         "sovereign",
         "--beat",
         "--record",
@@ -206,7 +201,7 @@ def test_the_clone_gets_its_own_gate_and_the_declared_configuration(tmp_path):
     plan = _plan(_timer(tmp_path, python="/opt/a b/python"))
     hook, config, _unit = plan.files
     assert hook.path == _clone(tmp_path) / ".git/hooks/pre-push" and hook.executable
-    assert "PYTHONSAFEPATH=1 '/opt/a b/python' -m vibey.cli.gh.cli push-scope" in hook.text
+    assert "PYTHONSAFEPATH=1 '/opt/a b/python' -m vibey.cli.gh.services.cli push-scope" in hook.text
     assert 'if [ "$scope" = "carries-no-code" ]; then' in hook.text
     assert "--no-verify" not in hook.text.split("set -e", 1)[1]
     assert config.path == _clone(tmp_path) / ".vibey-gh.toml" and config.text == SOURCE
@@ -216,7 +211,7 @@ def test_the_clone_gets_its_own_gate_and_the_declared_configuration(tmp_path):
 def test_on_linux_it_renders_a_systemd_user_service_and_timer(tmp_path):
     cfg = _cfg(tmp_path, heartbeat_log_dir="", path="/usr/bin:/bin:$HOME/bin")
     plan = _plan(_timer(tmp_path, cfg, platform="linux"))
-    assert plan.scheduler == SYSTEMD
+    assert plan.scheduler == HeartbeatTimer.SYSTEMD
     _hook, _config, service, timer = plan.files
     units = tmp_path / "home/.config/systemd/user"
     assert (service.path, timer.path) == (units / f"{LABEL}.service", units / f"{LABEL}.timer")
@@ -224,7 +219,7 @@ def test_on_linux_it_renders_a_systemd_user_service_and_timer(tmp_path):
     record = tmp_path / "home/.local/state/vibey-gh" / f"{LABEL}.last.json"
     assert plan.record == record
     assert (
-        f'ExecStart="{PYTHON}" "-m" "vibey.cli.gh.cli" "sovereign" "--beat" "--record" "{record}"'
+        f'ExecStart="{PYTHON}" "-m" "vibey.cli.gh.services.cli" "sovereign" "--beat" "--record" "{record}"'
         in service.text
     )
     assert f"WorkingDirectory={_clone(tmp_path)}" in service.text
@@ -248,10 +243,10 @@ def test_systemd_values_are_quoted_not_spliced(tmp_path):
 @pytest.mark.parametrize(
     "platform, declared, expected",
     [
-        ("darwin", "", LAUNCHD),
-        ("linux", "", SYSTEMD),
-        ("win32", "systemd", SYSTEMD),
-        ("linux", "launchd", LAUNCHD),
+        ("darwin", "", HeartbeatTimer.LAUNCHD),
+        ("linux", "", HeartbeatTimer.SYSTEMD),
+        ("win32", "systemd", HeartbeatTimer.SYSTEMD),
+        ("linux", "launchd", HeartbeatTimer.LAUNCHD),
     ],
 )
 def test_the_scheduler_follows_the_platform_unless_declared(tmp_path, platform, declared, expected):
@@ -762,10 +757,10 @@ def test_status_without_a_lane_says_why(tmp_path):
 def test_the_installed_interpreter_is_read_back_from_either_unit(tmp_path):
     timer, plan = _installed(tmp_path, platform="linux", python="/opt/a b/python")
     service = plan.files[2].path
-    assert timer._installed_python(service, SYSTEMD) == "/opt/a b/python"
+    assert timer._installed_python(service, HeartbeatTimer.SYSTEMD) == "/opt/a b/python"
     service.write_text("[Service]\n", encoding="utf-8")
-    assert timer._installed_python(service, SYSTEMD) is None
-    assert timer._installed_python(tmp_path / "absent.plist", LAUNCHD) is None
+    assert timer._installed_python(service, HeartbeatTimer.SYSTEMD) is None
+    assert timer._installed_python(tmp_path / "absent.plist", HeartbeatTimer.LAUNCHD) is None
 
 
 # --- uninstall ----------------------------------------------------------------------------
@@ -885,10 +880,10 @@ def _toml_repo(tmp_path: Path, monkeypatch, *, knows_push_scope: bool = True) ->
 def test_cli_heartbeat_install_writes_and_prints_the_next_commands(tmp_path, monkeypatch, capsys):
     """End to end through the real hook in a real clone: the gate the install tests is the
     one it wrote."""
-    from vibey.cli.gh.cli import main
+    from vibey.cli.gh.services.cli import Cli
 
     home = _toml_repo(tmp_path, monkeypatch)
-    assert main(["heartbeat", "install"]) == 0
+    assert Cli.main(["heartbeat", "install"]) == 0
     out = capsys.readouterr().out
     plist = home / "Library/LaunchAgents" / f"{LABEL}.plist"
     assert f"wrote {plist}" in out and plist.is_file()
@@ -898,10 +893,10 @@ def test_cli_heartbeat_install_writes_and_prints_the_next_commands(tmp_path, mon
 
 
 def test_cli_heartbeat_install_refuses_a_gate_that_refuses(tmp_path, monkeypatch, capsys):
-    from vibey.cli.gh.cli import main
+    from vibey.cli.gh.services.cli import Cli
 
     home = _toml_repo(tmp_path, monkeypatch, knows_push_scope=False)
-    assert main(["heartbeat", "install"]) == 1
+    assert Cli.main(["heartbeat", "install"]) == 1
     out = capsys.readouterr().out
     assert "refused: the clone's own pre-push gate did not let a synthetic heartbeat" in out
     assert "invalid choice" in out
@@ -909,11 +904,11 @@ def test_cli_heartbeat_install_refuses_a_gate_that_refuses(tmp_path, monkeypatch
 
 
 def test_cli_heartbeat_refuses_what_it_cannot_render(tmp_path, monkeypatch, capsys):
-    from vibey.cli.gh.cli import main
+    from vibey.cli.gh.services.cli import Cli
 
     _toml_repo(tmp_path, monkeypatch)
     monkeypatch.setattr(HeartbeatTimer, "temp_roots", staticmethod(lambda: (tmp_path,)))
-    assert main(["heartbeat", "install"]) == 1
+    assert Cli.main(["heartbeat", "install"]) == 1
     assert "which a reboot empties" in capsys.readouterr().err
 
 
@@ -922,25 +917,25 @@ def test_cli_heartbeat_status_and_uninstall_go_through_the_service_seam(
 ):
     import argparse
 
-    from vibey.cli.gh import cli
+    from vibey.cli.gh.services.cli import Cli
 
     home = _toml_repo(tmp_path, monkeypatch)
     service = _Service()
     install = argparse.Namespace(action="install", load=True, apply=False)
-    assert cli._heartbeat(install, service=service) == 0
+    assert Cli._heartbeat(install, service=service) == 0
     assert f"loaded {LABEL}: a beat every 7m" in capsys.readouterr().out
     status = argparse.Namespace(action="status", load=False, apply=False)
-    assert cli._heartbeat(status, service=service) == 1  # no beat recorded yet
+    assert Cli._heartbeat(status, service=service) == 1  # no beat recorded yet
     assert "last beat: none recorded" in capsys.readouterr().out
     record = home / "Library/Logs" / f"{LABEL}.last.json"
     BeatRecord(__import__("time").time(), True, "published").write(record)
-    assert cli._heartbeat(status, service=service) == 0
+    assert Cli._heartbeat(status, service=service) == 0
     refused = _Service({"bootstrap": (5, "denied")})
-    assert cli._heartbeat(install, service=refused) == 1
+    assert Cli._heartbeat(install, service=refused) == 1
     dry = argparse.Namespace(action="uninstall", load=False, apply=False)
-    assert cli._heartbeat(dry, service=service) == 0
+    assert Cli._heartbeat(dry, service=service) == 0
     assert "dry run: nothing was changed" in capsys.readouterr().out
     applied = argparse.Namespace(action="uninstall", load=False, apply=True)
-    assert cli._heartbeat(applied, service=service) == 0
+    assert Cli._heartbeat(applied, service=service) == 0
     assert not (home / "Library/LaunchAgents" / f"{LABEL}.plist").exists()
     assert not (home / ".local/share/vibey-runner/heartbeat-r").exists()

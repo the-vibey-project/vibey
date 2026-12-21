@@ -6,12 +6,14 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime, timedelta
 
-from vibey.application.codexloop.dto import ProbeResult, TurnOutcome
-from vibey.application.codexloop.ports import Logger, PermissionMode
-from vibey.domain.codexloop.capacity import Available
-from vibey.domain.codexloop.control import ControlCommand
-from vibey.domain.codexloop.model_profile import ModelEffortProfile
-from vibey.domain.codexloop.session import ThreadRef
+from vibey.application.codexloop.contracts.probe_result import ProbeResult
+from vibey.application.codexloop.contracts.turn_outcome import TurnOutcome
+from vibey.application.codexloop.models.permission_mode import PermissionMode
+from vibey.application.runners.services.interfaces.logger_interface import LoggerInterface
+from vibey.domain.codexloop.models.available import Available
+from vibey.domain.codexloop.models.thread_ref import ThreadRef
+from vibey.domain.codexloop.services.control_support import ControlSupport
+from vibey.domain.codexloop.services.model_effort_profile import ModelEffortProfile
 
 
 class FakeClock:
@@ -167,7 +169,7 @@ class FakeLogger:
         self.events: list[tuple[str, str, dict[str, object]]] = []
         self._bound: dict[str, object] = {}
 
-    def bind(self, **kwargs: object) -> Logger:
+    def bind(self, **kwargs: object) -> LoggerInterface:
         child = FakeLogger()
         child.events = self.events
         child._bound = {**self._bound, **kwargs}
@@ -221,9 +223,9 @@ class FakeSessionLock:
 class FakeRunControl:
     def __init__(
         self,
-        commands: Sequence[ControlCommand] | None = None,
+        commands: Sequence[ControlSupport.ControlCommand] | None = None,
         *,
-        script: Sequence[Sequence[ControlCommand]] | None = None,
+        script: Sequence[Sequence[ControlSupport.ControlCommand]] | None = None,
         call_log: list[str] | None = None,
     ) -> None:
         self._commands = list(commands or ())
@@ -231,7 +233,7 @@ class FakeRunControl:
         self._call_log = call_log
         self.polls = 0
 
-    def poll(self) -> Sequence[ControlCommand]:
+    def poll(self) -> Sequence[ControlSupport.ControlCommand]:
         self.polls += 1
         if self._call_log is not None:
             self._call_log.append("poll")

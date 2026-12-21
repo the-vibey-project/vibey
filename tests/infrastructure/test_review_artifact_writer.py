@@ -5,9 +5,11 @@ from uuid import uuid4
 
 import pytest
 
-from vibey.application.engine.dto import ProjectRecord
-from vibey.domain.engine.phase import Phase
-from vibey.infrastructure.engine.review_artifact_writer import FileReviewArtifactWriter
+from vibey.application.engine.contracts.project_record import ProjectRecord
+from vibey.domain.engine.models.phase import Phase
+from vibey.infrastructure.engine.services.file_review_artifact_writer import (
+    FileReviewArtifactWriter,
+)
 
 NOW = datetime(2026, 8, 15, tzinfo=UTC)
 

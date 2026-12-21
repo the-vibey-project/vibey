@@ -5,10 +5,11 @@ from dataclasses import replace
 from uuid import uuid4
 
 from tests.application.fakes import FakeJobRepository, make_job
-from vibey.application.engine.deploy_design_bridge import DeployDesignBridgeHandler
-from vibey.application.engine.worker import Failure, Success
-from vibey.domain.engine.job import FailureClass
-from vibey.domain.engine.phase import Phase
+from vibey.application.engine.models.failure import Failure
+from vibey.application.engine.models.success import Success
+from vibey.application.engine.services.deploy_design_bridge_handler import DeployDesignBridgeHandler
+from vibey.domain.engine.models.failure_class import FailureClass
+from vibey.domain.engine.models.phase import Phase
 
 
 class FakeTransitioner:

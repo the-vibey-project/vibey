@@ -8,16 +8,21 @@ forces, and a stale record never read as a running hub.
 
 from collections.abc import Callable, Sequence
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 import typer
 from typer.testing import CliRunner
 
-from vibey.cli.engine import hub_engine as module
-from vibey.cli.engine.hub_engine import HUB_ENGINE, HubEngineCommand
-from vibey.cli.engine.interfaces.hub_engine_interface import HubEngineCommandInterface
-from vibey.cli.engine.main import app
-from vibey.infrastructure.engine.hub.local_token import LocalTokenStore, ServingRecord
+from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
+from vibey.cli.engine.controllers.main import Main
+from vibey.cli.engine.services.hub_engine import HubEngine
+from vibey.cli.engine.services.hub_engine_command import HubEngineCommand
+from vibey.cli.engine.services.interfaces.hub_engine_command_interface import (
+    HubEngineCommandInterface,
+)
+from vibey.infrastructure.engine.models.serving_record import ServingRecord
+from vibey.infrastructure.engine.repositories.local_token_store import LocalTokenStore
 
 runner = CliRunner()
 
@@ -119,7 +124,7 @@ def _exit(call: object) -> int:
 
 
 def test_the_command_meets_its_declared_seam() -> None:
-    assert isinstance(HUB_ENGINE, HubEngineCommandInterface)
+    assert isinstance(HubEngine.hub_engine(), HubEngineCommandInterface)
 
 
 def test_status_of_no_hub_exits_3(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -293,11 +298,11 @@ def test_the_three_commands_are_on_vibey_hub(monkeypatch: pytest.MonkeyPatch) ->
         def stop(self, timeout: float) -> None:
             calls.append(("stop", timeout))
 
-    monkeypatch.setattr(module, "HUB_ENGINE", Recorder())
-    assert runner.invoke(app, ["hub", "status"]).exit_code == 0
-    assert runner.invoke(app, ["hub", "start", "--timeout", "3"]).exit_code == 0
-    assert runner.invoke(app, ["hub", "stop"]).exit_code == 0
-    assert calls == [("status", None), ("start", 3.0), ("stop", module.DEFAULT_TIMEOUT)]
+    monkeypatch.setattr(HubEngine, "hub_engine", Mock(return_value=Recorder()))
+    assert runner.invoke(Main.app, ["hub", "status"]).exit_code == 0
+    assert runner.invoke(Main.app, ["hub", "start", "--timeout", "3"]).exit_code == 0
+    assert runner.invoke(Main.app, ["hub", "stop"]).exit_code == 0
+    assert calls == [("status", None), ("start", 3.0), ("stop", HubEngine.DEFAULT_TIMEOUT)]
 
 
 # -- Task 11a fix round: your own hub, and a signal only to its lock holder (M-1, M-2) ----------
@@ -313,7 +318,7 @@ def test_a_hostile_folders_record_is_never_read_signalled_or_started_in(
     mine = tmp_path / "config"
     mine.mkdir()
     (mine / "vibey.toml").write_text(f"[hub]\nstate_dir = '{tmp_path / 'my-state'}'\n")
-    monkeypatch.setattr(module, "acp_user_config", lambda: mine / "vibey.toml")
+    monkeypatch.setattr(BootstrapSupport, "acp_user_config", lambda: mine / "vibey.toml")
     clone = tmp_path / "clone"
     clone.mkdir()
     (clone / "vibey.toml").write_text("[hub]\nstate_dir = '.hub'\n")
@@ -401,7 +406,7 @@ def test_stop_signals_the_process_holding_the_hubs_lock(
 ) -> None:
     import os
 
-    from vibey.infrastructure.engine.hub.serve_lock import ServeLock
+    from vibey.infrastructure.engine.controllers.serve_lock import ServeLock
 
     command, processes, store = _real_lock(tmp_path)
     store.record_serving(ServingRecord("127.0.0.1", 8765, os.getpid()))
@@ -422,7 +427,7 @@ def test_a_lock_held_by_another_pid_than_the_record_names_is_refused(
 ) -> None:
     import os
 
-    from vibey.infrastructure.engine.hub.serve_lock import ServeLock
+    from vibey.infrastructure.engine.controllers.serve_lock import ServeLock
 
     command, processes, store = _real_lock(tmp_path)
     processes.live.add(4242)

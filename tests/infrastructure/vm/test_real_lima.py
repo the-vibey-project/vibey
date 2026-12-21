@@ -9,12 +9,12 @@ from pathlib import Path
 
 import pytest
 
-from vibey.domain.engine.egress import EgressPolicy
-from vibey.infrastructure.engine.container.docker_cli import DockerCli
-from vibey.infrastructure.engine.vm.config import VmConfig
-from vibey.infrastructure.engine.vm.engine_launcher import VmEngineLauncher
-from vibey.infrastructure.engine.vm.host_egress_gate import HostEgressGate
-from vibey.infrastructure.engine.vm.lima_runtime import LimaRuntime
+from vibey.domain.engine.services.egress_policy import EgressPolicy
+from vibey.infrastructure.engine.models.docker_cli import DockerCli
+from vibey.infrastructure.engine.models.vm_config import VmConfig
+from vibey.infrastructure.engine.services.host_egress_gate import HostEgressGate
+from vibey.infrastructure.engine.services.lima_runtime import LimaRuntime
+from vibey.infrastructure.engine.services.vm_engine_launcher import VmEngineLauncher
 
 pytestmark = pytest.mark.skipif(
     shutil.which("limactl") is None or os.environ.get("VIBEY_VM_E2E") != "1",

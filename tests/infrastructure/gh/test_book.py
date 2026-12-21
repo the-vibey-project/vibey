@@ -19,17 +19,23 @@ from pathlib import Path
 
 import pytest
 
-from vibey.infrastructure.gh import book
-from vibey.infrastructure.gh.chapter_sanitizer import ChapterSanitizer
-from vibey.infrastructure.gh.interfaces.book_interface import (
-    BookChapterInterface,
-    BookErrorInterface,
-    EpubPackageInterface,
-    NavReaderInterface,
+from vibey.infrastructure.gh.models.book_chapter import BookChapter
+from vibey.infrastructure.gh.models.book_error import BookError
+from vibey.infrastructure.gh.services.book import Book
+from vibey.infrastructure.gh.services.chapter_sanitizer import ChapterSanitizer
+from vibey.infrastructure.gh.services.epub_package import EpubPackage
+from vibey.infrastructure.gh.services.interfaces.docx_writer_interface import DocxWriterInterface
+from vibey.infrastructure.gh.services.interfaces.epub_package_interface import EpubPackageInterface
+from vibey.infrastructure.gh.services.interfaces.nav_reader_interface import NavReaderInterface
+from vibey.infrastructure.gh.services.interfaces.print_interior_interface import (
     PrintInteriorInterface,
+)
+from vibey.infrastructure.gh.services.interfaces.table_of_contents_interface import (
     TableOfContentsInterface,
 )
-from vibey.infrastructure.gh.interfaces.docx_interface import DocxWriterInterface
+from vibey.infrastructure.gh.services.nav_reader import NavReader
+from vibey.infrastructure.gh.services.print_interior import PrintInterior
+from vibey.infrastructure.gh.services.table_of_contents import TableOfContents
 
 NAV = """site_name: demo
 nav:
@@ -53,7 +59,7 @@ def _site(tmp_path: Path) -> Path:
 
 
 def test_chapters_come_from_the_nav_in_order():
-    chapters = book.chapters_from_nav(NAV)
+    chapters = Book.chapters_from_nav(NAV)
     assert [c.source for c in chapters] == ["index.md", "start/index.md", "reference.md"]
     assert [c.title for c in chapters] == ["Home", "Welcome", "Reference"]
     # Nesting is recorded, order is never rearranged: the nav order IS the doctrine
@@ -62,12 +68,12 @@ def test_chapters_come_from_the_nav_in_order():
 
 
 def test_a_navless_configuration_is_an_error_not_an_empty_book():
-    with pytest.raises(book.BookError, match="no chapters"):
-        book.chapters_from_nav("site_name: demo\nstrict: true\n")
+    with pytest.raises(BookError, match="no chapters"):
+        Book.chapters_from_nav("site_name: demo\nstrict: true\n")
 
 
 def test_sources_map_to_the_built_sites_directory_urls():
-    chapters = book.chapters_from_nav(NAV)
+    chapters = Book.chapters_from_nav(NAV)
     assert chapters[0].site_page == "index.html"
     assert chapters[1].site_page == "start/index.html"
     assert chapters[2].site_page == "reference/index.html"
@@ -76,20 +82,20 @@ def test_sources_map_to_the_built_sites_directory_urls():
 def test_readme_sources_are_index_pages():
     """mkdocs builds adr/README.md to adr/index.html — README is an index page, not a
     directory of its own. The third dogfooded deploy found this the hard way."""
-    chapters = book.chapters_from_nav("nav:\n  - Decisions: adr/README.md\n  - Top: README.md\n")
+    chapters = Book.chapters_from_nav("nav:\n  - Decisions: adr/README.md\n  - Top: README.md\n")
     assert chapters[0].site_page == "adr/index.html"
     assert chapters[1].site_page == "index.html"
 
 
 def test_extraction_takes_main_strips_chrome_and_closes_voids():
-    body = book.extract_main(PAGE)
+    body = Book.extract_main(PAGE)
     assert "<h1>T</h1>" in body
     assert "script" not in body and "nav>" not in body
     assert "<br/>" in body, "a bare <br> is a hard error on a Kindle"
 
 
 def test_extraction_falls_back_to_article_then_role_main_and_fails_on_none():
-    assert "x" in book.extract_main("<article>x</article>")
+    assert "x" in Book.extract_main("<article>x</article>")
     # The anchor the ProperDocs theme actually emits, discovered when the first
     # dogfooded deploy refused every page: a Bootstrap column carrying role="main",
     # with arbitrarily nested divs no regex can balance.
@@ -98,15 +104,15 @@ def test_extraction_falls_back_to_article_then_role_main_and_fails_on_none():
         '<div class="col-md-9" role="main"><div class="inner"><h1>T</h1>'
         "<p>content</p></div></div></div><footer>f</footer></body>"
     )
-    body = book.extract_main(themed)
+    body = Book.extract_main(themed)
     assert "<h1>T</h1>" in body and "content" in body
     assert "footer" not in body and "side" not in body
-    with pytest.raises(book.BookError, match="role"):
-        book.extract_main("<body>nothing</body>")
+    with pytest.raises(BookError, match="role"):
+        Book.extract_main("<body>nothing</body>")
 
 
 def test_the_epub_is_kdp_shaped(tmp_path):
-    written = book.build_book(
+    written = Book.build_book(
         _site(tmp_path),
         NAV,
         tmp_path / "out",
@@ -141,7 +147,7 @@ def test_the_epub_is_kdp_shaped(tmp_path):
 
 
 def test_the_print_html_carries_the_kdp_trim(tmp_path):
-    written = book.build_book(
+    written = Book.build_book(
         _site(tmp_path),
         NAV,
         tmp_path / "out",
@@ -162,25 +168,25 @@ def test_the_print_html_carries_the_kdp_trim(tmp_path):
 def test_a_missing_built_page_names_the_chapter(tmp_path):
     site = _site(tmp_path)
     (site / "reference" / "index.html").unlink()
-    with pytest.raises(book.BookError, match="reference.md"):
-        book.build_book(site, NAV, tmp_path / "out", {"title": "T", "author": "A"})
+    with pytest.raises(BookError, match="reference.md"):
+        Book.build_book(site, NAV, tmp_path / "out", {"title": "T", "author": "A"})
 
 
 @pytest.mark.parametrize("missing", ["title", "author"])
 def test_metadata_without_title_or_author_is_refused(tmp_path, missing):
     meta = {"title": "T", "author": "A"}
     meta.pop(missing)
-    with pytest.raises(book.BookError, match=missing):
-        book.build_book(_site(tmp_path), NAV, tmp_path / "out", meta)
+    with pytest.raises(BookError, match=missing):
+        Book.build_book(_site(tmp_path), NAV, tmp_path / "out", meta)
 
 
 def test_the_cli_builds_a_book_and_reports_the_paths(tmp_path, capsys, monkeypatch):
-    from vibey.cli.gh import cli
+    from vibey.cli.gh.services.cli import Cli
 
     site = _site(tmp_path)
     cfg = tmp_path / "properdocs.yml"
     cfg.write_text(NAV)
-    code = cli.main(
+    code = Cli.main(
         [
             "book",
             "--site-dir",
@@ -204,11 +210,11 @@ def test_the_cli_builds_a_book_and_reports_the_paths(tmp_path, capsys, monkeypat
 
 
 def test_the_cli_reports_an_actionable_error(tmp_path, capsys):
-    from vibey.cli.gh import cli
+    from vibey.cli.gh.services.cli import Cli
 
     cfg = tmp_path / "properdocs.yml"
     cfg.write_text("site_name: x\n")
-    code = cli.main(
+    code = Cli.main(
         [
             "book",
             "--site-dir",
@@ -238,7 +244,7 @@ def test_parser_edges_nested_strips_startend_voids_and_charrefs():
         "<p>keep &amp; &#8594; <br/> this</p>"
         "</main>"
     )
-    body = book.extract_main(page)
+    body = Book.extract_main(page)
     assert "keep &amp; &#8594;" in body
     assert "<br/>" in body
     assert "skip" not in body and "deeper" not in body
@@ -246,18 +252,18 @@ def test_parser_edges_nested_strips_startend_voids_and_charrefs():
 
 def test_parser_ignores_content_after_capture_and_stray_end_tags():
     page = "<div><main><p>inside</p></main><p>after</p></div><em>tail</em>"
-    body = book.extract_main(page)
+    body = Book.extract_main(page)
     assert "inside" in body and "after" not in body and "tail" not in body
     # a stray end tag arriving before any capture begins is ignored
-    assert "x" in book.extract_main("</div><article>x</article>")
+    assert "x" in Book.extract_main("</div><article>x</article>")
 
 
 def test_parser_handles_end_of_void_and_unclosed_capture():
     # explicit </br> end tags are void — never decrement capture depth
-    body = book.extract_main("<main><p>a</p></br><p>b</p></main>")
+    body = Book.extract_main("<main><p>a</p></br><p>b</p></main>")
     assert "a" in body and "b" in body
     # capture that never closes ends at EOF with what it gathered
-    assert "tail-content" in book.extract_main("<main><p>tail-content</p>")
+    assert "tail-content" in Book.extract_main("<main><p>tail-content</p>")
 
 
 def test_an_omitted_end_tag_is_synthesized_so_the_chapter_is_xml():
@@ -268,7 +274,7 @@ def test_an_omitted_end_tag_is_synthesized_so_the_chapter_is_xml():
     `HTMLParser` reports both start tags with a single `</ul>`, synthesizing nothing. A
     walk that counted depth emitted two <li>s it never closed.
     """
-    body = book.extract_main("<main><ul><li>one<li>two</ul></main>")
+    body = Book.extract_main("<main><ul><li>one<li>two</ul></main>")
     assert body.count("<li>") == 2 and body.count("</li>") == 2
     # Siblings, not one nested in the other: closing them anywhere satisfies XML and
     # still renders a list inside its own first item.
@@ -278,14 +284,14 @@ def test_an_omitted_end_tag_is_synthesized_so_the_chapter_is_xml():
 
 def test_elements_still_open_at_end_of_input_are_closed():
     """A truncated page is unbalanced, and unbalanced fails the parse for the package."""
-    body = book.extract_main("<main><div><p>truncated")
+    body = Book.extract_main("<main><div><p>truncated")
     assert "truncated" in body
     ET.fromstring(f"<root>{body}</root>")
 
 
 def test_a_stray_end_tag_inside_capture_closes_nothing():
     """It matches no open element, so emitting it would be the mismatch this guards."""
-    body = book.extract_main("<main><p>kept</p></section></main>")
+    body = Book.extract_main("<main><p>kept</p></section></main>")
     assert "kept" in body and "</section>" not in body
     ET.fromstring(f"<root>{body}</root>")
 
@@ -297,7 +303,7 @@ def test_a_literal_xml_forbidden_character_is_dropped_from_prose():
     the character itself -- so removal is the only thing that leaves a parseable
     document.
     """
-    body = book.extract_main("<main><p>before\x00\x0cafter</p></main>")
+    body = Book.extract_main("<main><p>before\x00\x0cafter</p></main>")
     assert "\x00" not in body and "\x0c" not in body
     assert "before" in body and "after" in body
     ET.fromstring(f"<root>{body}</root>")
@@ -337,7 +343,7 @@ def test_every_epub_chapter_parses_as_xml(tmp_path):
     page, which is an invalid package -- a book that was built, published and could
     never be opened.
     """
-    written = book.build_book(
+    written = Book.build_book(
         _mkdocs_site(tmp_path),
         NAV,
         tmp_path / "out",
@@ -352,7 +358,7 @@ def test_every_epub_chapter_parses_as_xml(tmp_path):
 
 def test_permalink_pilcrows_never_reach_the_interior(tmp_path):
     """Site chrome is furniture for a page you can click. A book is neither."""
-    written = book.build_book(
+    written = Book.build_book(
         _mkdocs_site(tmp_path),
         NAV,
         tmp_path / "out",
@@ -369,7 +375,7 @@ def test_permalink_pilcrows_never_reach_the_interior(tmp_path):
 
 
 def test_named_entities_survive_as_characters_not_as_undefined_entities():
-    body = book.extract_main(MKDOCS_PAGE)
+    body = Book.extract_main(MKDOCS_PAGE)
     assert "café → a book &amp; back, 100 % of the time." in body
     assert "&eacute;" not in body and "&rarr;" not in body and "&nbsp;" not in body
     # a numeric reference is already legal XML, so it is left alone
@@ -380,7 +386,7 @@ def test_named_entities_survive_as_characters_not_as_undefined_entities():
 
 def test_the_sanitizer_is_injectable_so_a_theme_can_describe_its_own_chrome():
     """ADR-0018: what counts as chrome is a key, not a decision taken away."""
-    kept = book.extract_main(MKDOCS_PAGE, ChapterSanitizer(chrome_classes=frozenset({"pilcrow"})))
+    kept = Book.extract_main(MKDOCS_PAGE, ChapterSanitizer(chrome_classes=frozenset({"pilcrow"})))
     assert 'class="headerlink"' in kept and "¶" in kept
     ET.fromstring(f"<body>{kept}</body>")  # still XML, just not de-chromed
 
@@ -396,12 +402,12 @@ def test_void_chrome_and_voids_inside_a_discarded_subtree():
         "<p>kept</p>"
         "</main>"
     )
-    body = book.extract_main(page)
+    body = Book.extract_main(page)
     assert body == "<p>kept</p>"
 
 
 def test_headerlink_anchors_do_not_swallow_the_rest_of_the_heading():
-    body = book.extract_main(
+    body = Book.extract_main(
         '<main><h2 id="s">Title<a class="headerlink" href="#s">&para;</a>'
         " and more</h2><p>after</p></main>"
     )
@@ -415,7 +421,7 @@ def test_inline_svg_keeps_the_case_a_renderer_needs(tmp_path):
     attributes turned `viewBox` into `viewbox` -- an attribute an XHTML/SVG renderer
     ignores, scaling an inline diagram wrong or dropping it.
     """
-    body = book.extract_main(
+    body = Book.extract_main(
         '<main><p><svg viewBox="0 0 24 24" preserveAspectRatio="xMidYMid">'
         '<linearGradient id="g"/></svg></p></main>'
     )
@@ -478,25 +484,25 @@ CODE_PAGE = (
 def _nested_site(tmp_path: Path) -> Path:
     site = tmp_path / "site"
     for source in NESTED_SOURCES:
-        page = site / book.BookChapter("t", source).site_page
+        page = site / BookChapter("t", source).site_page
         page.parent.mkdir(parents=True, exist_ok=True)
         page.write_text(CODE_PAGE)
     return site
 
 
 def _interior(tmp_path: Path, meta: dict[str, str] | None = None, **layout) -> str:
-    written = book.build_book(
+    written = Book.build_book(
         _nested_site(tmp_path),
         NESTED_NAV,
         tmp_path / "out",
         meta or {"title": "Demo Book", "author": "A. Author"},
-        interior=book.PrintInterior(**layout),
+        interior=PrintInterior(**layout),
     )
     return written["print_html"].read_text()
 
 
 def _opf(tmp_path: Path, meta: dict[str, str], name: str = "out") -> str:
-    written = book.build_book(_mkdocs_site(tmp_path), NAV, tmp_path / name, meta)
+    written = Book.build_book(_mkdocs_site(tmp_path), NAV, tmp_path / name, meta)
     with zipfile.ZipFile(written["epub"]) as z:
         return z.read("OEBPS/content.opf").decode()
 
@@ -504,7 +510,7 @@ def _opf(tmp_path: Path, meta: dict[str, str], name: str = "out") -> str:
 @pytest.mark.parametrize("nav", [NESTED_NAV, DUMPED_NAV], ids=["indented", "indentless"])
 def test_the_nav_sections_survive_into_the_chapters(nav):
     """The section headings used to be dropped, and depth stopped at one."""
-    chapters = book.chapters_from_nav(nav)
+    chapters = Book.chapters_from_nav(nav)
     adrs = ("Architecture", "Decision records")
     assert [(c.title, c.sections) for c in chapters] == [
         ("Home", ()),
@@ -524,7 +530,7 @@ def test_double_quoted_titles_are_unescaped_the_way_yaml_reads_them():
         '  - "bad \\uD800 and \\U00110000 end": b.md\n'
         '  - "odd \\q: kept": c.md\n'
     )
-    titles = [c.title for c in book.chapters_from_nav(nav)]
+    titles = [c.title for c in Book.chapters_from_nav(nav)]
     assert titles == ['A—B "q" \\ A😀 C', "bad � and � end", "odd q: kept"]
 
 
@@ -541,19 +547,19 @@ def test_comments_and_foreign_entries_neither_end_the_nav_nor_become_chapters():
         "theme: mkdocs\n"
         "  - After: after.md\n"
     )
-    chapters = book.chapters_from_nav(nav)
+    chapters = Book.chapters_from_nav(nav)
     assert [(c.title, c.sections) for c in chapters] == [("Home", ()), ("Reference", ())]
 
 
 def test_the_contents_groups_chapters_under_their_sections_in_nav_order():
     chapters = [
-        book.BookChapter("One", "one.md"),
-        book.BookChapter("Two", "a/two.md", ("A",)),
-        book.BookChapter("Three & more", "a/b/three.md", ("A", "B")),
-        book.BookChapter("Four", "c/four.md", ("C",)),
-        book.BookChapter("Five", "a/five.md", ("A",)),
+        BookChapter("One", "one.md"),
+        BookChapter("Two", "a/two.md", ("A",)),
+        BookChapter("Three & more", "a/b/three.md", ("A", "B")),
+        BookChapter("Four", "c/four.md", ("C",)),
+        BookChapter("Five", "a/five.md", ("A",)),
     ]
-    listing = book.TableOfContents(chapters).ordered_list(lambda c: f"#{c.slug}")
+    listing = TableOfContents(chapters).ordered_list(lambda c: f"#{c.slug}")
     assert listing == (
         "<ol>\n"
         '<li><a href="#one">One</a></li>\n'
@@ -588,7 +594,7 @@ def test_the_contents_groups_chapters_under_their_sections_in_nav_order():
     ],
 )
 def test_opening_names_only_the_headings_a_chapter_newly_enters(previous, current, opened):
-    assert book.TableOfContents.opening(previous, current) == opened
+    assert TableOfContents.opening(previous, current) == opened
 
 
 def test_the_interior_is_a_book_and_not_a_web_page(tmp_path):
@@ -647,13 +653,13 @@ def test_every_chapter_has_a_named_page_carrying_its_running_heads(tmp_path):
 
 def test_a_running_head_is_cut_at_a_word_and_escaped_for_css():
     title = 'Quote " back \\ and </style> then'
-    chapters = [book.BookChapter(title, "q.md")]
+    chapters = [BookChapter(title, "q.md")]
     body = {"q": "<p>x</p>"}
-    short = book.PrintInterior(running_head_length=20).render(
+    short = PrintInterior(running_head_length=20).render(
         {"title": "T", "author": "A"}, chapters, body, 2026
     )
     assert '@page c1:right{@top-center{content:"Quote \\22  back \\5c  and…"}}' in short
-    whole = book.PrintInterior().render({"title": "T", "author": "A"}, chapters, body, 2026)
+    whole = PrintInterior().render({"title": "T", "author": "A"}, chapters, body, 2026)
     assert "and \\3c /style\\3e  then" in whole
     # The title never closes the stylesheet it is written into.
     assert whole.count("</style>") == 1
@@ -688,7 +694,7 @@ def test_the_interior_is_written_in_the_books_language(tmp_path):
 
 
 def test_every_physical_dimension_is_a_constructor_parameter():
-    css = book.PrintInterior(
+    css = PrintInterior(
         trim_width="5.5",
         trim_height="8.5IN",
         margin_top="0.8in",
@@ -720,8 +726,8 @@ def test_every_physical_dimension_is_a_constructor_parameter():
     ],
 )
 def test_a_parameter_that_would_rewrite_the_stylesheet_is_refused(layout, complaint):
-    with pytest.raises(book.BookError, match=complaint):
-        book.PrintInterior(**layout)
+    with pytest.raises(BookError, match=complaint):
+        PrintInterior(**layout)
 
 
 @pytest.mark.parametrize(
@@ -735,13 +741,13 @@ def test_a_parameter_that_would_rewrite_the_stylesheet_is_refused(layout, compla
     ],
 )
 def test_a_trim_is_read_as_width_by_height(trim, size):
-    assert book.PrintInterior.parse_trim(trim) == size
+    assert PrintInterior.parse_trim(trim) == size
 
 
 @pytest.mark.parametrize("trim", ["6", "6x", "axb", "6x9x10"])
 def test_a_trim_that_is_not_two_lengths_is_refused(trim):
-    with pytest.raises(book.BookError, match="trim"):
-        book.PrintInterior.parse_trim(trim)
+    with pytest.raises(BookError, match="trim"):
+        PrintInterior.parse_trim(trim)
 
 
 def test_the_epub_identifier_is_the_same_book_on_every_build(tmp_path):
@@ -783,14 +789,14 @@ def test_the_package_carries_a_publication_date_the_copyright_agrees_with(tmp_pa
     ],
 )
 def test_metadata_that_cannot_be_written_down_is_refused(tmp_path, meta, complaint):
-    with pytest.raises(book.BookError, match=complaint):
-        book.build_book(
+    with pytest.raises(BookError, match=complaint):
+        Book.build_book(
             _site(tmp_path), NAV, tmp_path / "out", {"title": "T", "author": "A", **meta}
         )
 
 
 def test_the_navigation_has_landmarks_and_every_document_a_language(tmp_path):
-    written = book.build_book(
+    written = Book.build_book(
         _mkdocs_site(tmp_path),
         NAV,
         tmp_path / "out",
@@ -832,7 +838,7 @@ def test_the_interior_and_the_package_are_injectable_seams(tmp_path):
             assert kwargs["author"] == "A"
             path.write_bytes(b"docx")
 
-    written = book.build_book(
+    written = Book.build_book(
         _site(tmp_path),
         NAV,
         tmp_path / "out",
@@ -847,23 +853,23 @@ def test_the_interior_and_the_package_are_injectable_seams(tmp_path):
 
 
 def test_each_class_satisfies_the_interface_declared_beside_it():
-    assert isinstance(book.BookError("x"), BookErrorInterface)
-    assert isinstance(book.NavReader(), NavReaderInterface)
-    assert isinstance(book.TableOfContents([]), TableOfContentsInterface)
-    assert isinstance(book.PrintInterior(), PrintInteriorInterface)
-    assert isinstance(book.EpubPackage(), EpubPackageInterface)
-    assert isinstance(book.BookChapter("t", "t.md"), BookChapterInterface)
-    from vibey.infrastructure.gh.docx import DocxWriter
+    assert isinstance(BookError("x"), BookError)
+    assert isinstance(NavReader(), NavReaderInterface)
+    assert isinstance(TableOfContents([]), TableOfContentsInterface)
+    assert isinstance(PrintInterior(), PrintInteriorInterface)
+    assert isinstance(EpubPackage(), EpubPackageInterface)
+    assert isinstance(BookChapter("t", "t.md"), BookChapter)
+    from vibey.infrastructure.gh.services.docx_writer import DocxWriter
 
     assert isinstance(DocxWriter(), DocxWriterInterface)
 
 
 def _cli_book(tmp_path: Path, *flags: str) -> int:
-    from vibey.cli.gh import cli
+    from vibey.cli.gh.services.cli import Cli
 
     cfg = tmp_path / "properdocs.yml"
     cfg.write_text(NAV)
-    return cli.main(
+    return Cli.main(
         [
             "book",
             "--site-dir",
@@ -901,7 +907,7 @@ def test_the_cli_hands_every_physical_parameter_to_the_interior(tmp_path):
         opf = z.read("OEBPS/content.opf").decode()
     assert "<dc:date>2027-03-04</dc:date>" in opf
     same = {"title": "Demo", "author": "A.", "language": "de", "edition": "2"}
-    assert book.EpubPackage().identifier(same) in opf
+    assert EpubPackage().identifier(same) in opf
 
 
 def test_the_cli_passes_an_explicit_identifier_through(tmp_path):

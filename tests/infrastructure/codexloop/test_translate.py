@@ -10,21 +10,22 @@ from types import SimpleNamespace
 
 import pytest
 
-from vibey.domain.codexloop.capacity import Available, PlanWindows, QuotaExhausted, WindowExhausted
-from vibey.domain.codexloop.classify import classify
-from vibey.domain.codexloop.signals import TurnSignals
-from vibey.infrastructure.codexloop.agent.events import (
-    ErrorEvent,
-    ErrorPayload,
-    ItemCompleted,
-    JsonlParser,
-    RateLimitsUpdated,
-    TurnCompleted,
-    TurnFailed,
-    Usage,
-)
-from vibey.infrastructure.codexloop.agent.schema import write_output_schema
-from vibey.infrastructure.codexloop.agent.translate import to_turn_signals
+from vibey.domain.codexloop.models.available import Available
+from vibey.domain.codexloop.models.plan_windows import PlanWindows
+from vibey.domain.codexloop.models.quota_exhausted import QuotaExhausted
+from vibey.domain.codexloop.models.turn_signals import TurnSignals
+from vibey.domain.codexloop.models.window_exhausted import WindowExhausted
+from vibey.domain.codexloop.services.classify import Classify
+from vibey.infrastructure.codexloop.contracts.error_payload import ErrorPayload
+from vibey.infrastructure.codexloop.models.error_event import ErrorEvent
+from vibey.infrastructure.codexloop.models.item_completed import ItemCompleted
+from vibey.infrastructure.codexloop.models.rate_limits_updated import RateLimitsUpdated
+from vibey.infrastructure.codexloop.models.turn_completed import TurnCompleted
+from vibey.infrastructure.codexloop.models.turn_failed import TurnFailed
+from vibey.infrastructure.codexloop.models.usage import Usage
+from vibey.infrastructure.codexloop.services.jsonl_parser import JsonlParser
+from vibey.infrastructure.codexloop.services.schema import Schema
+from vibey.infrastructure.codexloop.services.translate import Translate
 
 JSONL = Path(__file__).resolve().parents[2] / "fixtures" / "codexloop" / "jsonl"
 NOW = datetime(2026, 8, 13, 12, 0, tzinfo=UTC)
@@ -59,7 +60,9 @@ def _parse(name: str) -> list[object]:
 
 
 def _signals(name: str, *, exit_code: int = 0, stderr_tail: str = "stderr-tail") -> TurnSignals:
-    return to_turn_signals(_parse(name), exit_code=exit_code, stderr_tail=stderr_tail, now=NOW)
+    return Translate.to_turn_signals(
+        _parse(name), exit_code=exit_code, stderr_tail=stderr_tail, now=NOW
+    )
 
 
 # --- Seven fixtures -----------------------------------------------------------
@@ -151,7 +154,7 @@ def test_error_event_maps_code_type_and_status() -> None:
             )
         )
     ]
-    signals = to_turn_signals(events, exit_code=1, stderr_tail="", now=NOW)
+    signals = Translate.to_turn_signals(events, exit_code=1, stderr_tail="", now=NOW)
     assert signals.error_code == "invalid_api_key"
     assert signals.error_type == "invalid_request_error"
     assert signals.http_status == 401
@@ -161,26 +164,28 @@ def test_error_event_maps_code_type_and_status() -> None:
 def test_rate_limits_updated_maps_plan_windows() -> None:
     windows = PlanWindows(primary=None, secondary=None, plan_type="plus", limit_reached=None)
     events = [RateLimitsUpdated(plan_windows=windows)]
-    signals = to_turn_signals(events, exit_code=0, stderr_tail="", now=NOW)
+    signals = Translate.to_turn_signals(events, exit_code=0, stderr_tail="", now=NOW)
     assert signals.plan_windows is windows
 
 
 def test_rate_limits_updated_with_none_windows_is_skipped() -> None:
     events = [RateLimitsUpdated(plan_windows=None), TurnCompleted(usage=None)]
-    signals = to_turn_signals(events, exit_code=0, stderr_tail="", now=NOW)
+    signals = Translate.to_turn_signals(events, exit_code=0, stderr_tail="", now=NOW)
     assert signals.plan_windows is None
     assert signals.completed is True
 
 
 def test_turn_failed_with_none_error_still_marks_failed() -> None:
-    signals = to_turn_signals([TurnFailed(error=None)], exit_code=1, stderr_tail="x", now=NOW)
+    signals = Translate.to_turn_signals(
+        [TurnFailed(error=None)], exit_code=1, stderr_tail="x", now=NOW
+    )
     assert signals.failed is True
     assert signals.error_code is None
 
 
 def test_error_retry_after_seconds_is_merged() -> None:
     error = SimpleNamespace(code="x", type="y", status=429, retry_after_s=1.5)
-    signals = to_turn_signals(
+    signals = Translate.to_turn_signals(
         [ErrorEvent(error=error)],  # type: ignore[arg-type]
         exit_code=1,
         stderr_tail="",
@@ -196,7 +201,7 @@ def test_item_completed_none_and_non_string_text() -> None:
         ItemCompleted(item={"type": "agent_message", "text": 12}),
         TurnCompleted(usage=None),
     ]
-    signals = to_turn_signals(events, exit_code=0, stderr_tail="", now=NOW)
+    signals = Translate.to_turn_signals(events, exit_code=0, stderr_tail="", now=NOW)
     assert signals.final_message is None
 
 
@@ -205,7 +210,7 @@ def test_non_agent_item_completed_is_not_final_message() -> None:
         ItemCompleted(item={"id": "item_1", "type": "command_execution", "command": "ls"}),
         TurnCompleted(usage=None),
     ]
-    signals = to_turn_signals(events, exit_code=0, stderr_tail="", now=NOW)
+    signals = Translate.to_turn_signals(events, exit_code=0, stderr_tail="", now=NOW)
     assert signals.final_message is None
     assert signals.completed is True
 
@@ -226,7 +231,7 @@ def test_non_agent_item_completed_is_not_final_message() -> None:
     ],
 )
 def test_fixture_parse_translate_classify(name: str, expected: object) -> None:
-    state = classify(_signals(name))
+    state = Classify.classify(_signals(name))
     assert state == expected
 
 
@@ -277,7 +282,7 @@ def _schema_errors(instance: object, schema: dict[str, object]) -> list[str]:
 def test_emitted_schema_accepts_conforming_verdict_and_rejects_nonconforming(
     tmp_path: Path,
 ) -> None:
-    path = write_output_schema(tmp_path / "completion.schema.json")
+    path = Schema.write_output_schema(tmp_path / "completion.schema.json")
     assert path.is_file()
     schema = json.loads(path.read_text(encoding="utf-8"))
     conforming = {

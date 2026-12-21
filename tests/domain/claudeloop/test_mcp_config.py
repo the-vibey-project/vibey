@@ -6,11 +6,13 @@ from __future__ import annotations
 
 import pytest
 
-from vibey.capabilities.runners.mcp_server_spec import McpServerSpec
-from vibey.domain.claudeloop.interfaces import McpConfigTranslatorInterface
-from vibey.domain.claudeloop.mcp_config import McpConfigTranslator
+from vibey.capabilities.runners.models.mcp_server_spec import McpServerSpec
+from vibey.domain.claudeloop.services.interfaces.mcp_config_translator_interface import (
+    McpConfigTranslatorInterface,
+)
+from vibey.domain.claudeloop.services.mcp_config_translator import McpConfigTranslator
 
-LAUNCHER = ("/usr/bin/python3", "-m", "vibey.capabilities.runners.scrubbed_exec")
+LAUNCHER = ("/usr/bin/python3", "-m", "vibey.capabilities.runners.services.scrubbed_exec")
 
 
 def _local(*env_allow: str) -> McpServerSpec:
@@ -44,7 +46,7 @@ def test_a_local_server_is_stdio_through_the_launcher_with_no_env_key() -> None:
         "command": "/usr/bin/python3",
         "args": [
             "-m",
-            "vibey.capabilities.runners.scrubbed_exec",
+            "vibey.capabilities.runners.services.scrubbed_exec",
             "--allow",
             "FILES_ROOT",
             "--allow",
@@ -64,7 +66,7 @@ def test_a_local_server_with_nothing_allowed_gets_no_allow_flag() -> None:
     config = McpConfigTranslator(LAUNCHER).translate(_local())
     assert config["args"] == [
         "-m",
-        "vibey.capabilities.runners.scrubbed_exec",
+        "vibey.capabilities.runners.services.scrubbed_exec",
         "--",
         "npx",
         "-y",
@@ -152,7 +154,7 @@ def test_the_workers_vibey_web_connector_is_stdio_through_the_launcher_with_two_
         "command": "/usr/bin/python3",
         "args": [
             "-m",
-            "vibey.capabilities.runners.scrubbed_exec",
+            "vibey.capabilities.runners.services.scrubbed_exec",
             "--allow",
             "VIBEY_HUB_URL",
             "--allow",

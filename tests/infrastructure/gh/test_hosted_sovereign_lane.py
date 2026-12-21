@@ -15,14 +15,12 @@ from typing import Any
 import pytest
 import yaml
 
-from vibey.cli.gh import cli
-from vibey.infrastructure.gh.config import (
-    GhConfig,
-    PrAutomationConfig,
-    PrAutomationFallbackConfig,
-    load_config,
-)
-from vibey.infrastructure.gh.install import WORKFLOWS, render_workflow
+from vibey.cli.gh.services.cli import Cli
+from vibey.infrastructure.gh.models.gh_config import GhConfig
+from vibey.infrastructure.gh.models.pr_automation_config import PrAutomationConfig
+from vibey.infrastructure.gh.models.pr_automation_fallback_config import PrAutomationFallbackConfig
+from vibey.infrastructure.gh.services.action import Action
+from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 
 
 def _cfg(tmp_path: Path, **fallback: Any) -> GhConfig:
@@ -39,7 +37,9 @@ def _local(job: dict[str, Any]) -> bool:
 
 def test_the_lane_stays_self_hosted_unless_a_hosted_runner_is_declared(tmp_path):
     assert PrAutomationFallbackConfig().runs_on == ""
-    text = render_workflow(WORKFLOWS / "pr-review.yml", _cfg(tmp_path, runner_label="box"))
+    text = Action.render_workflow(
+        Action.WORKFLOWS / "pr-review.yml", _cfg(tmp_path, runner_label="box")
+    )
     job = yaml.safe_load(text)["jobs"]["review-sovereign"]
     assert job["runs-on"] == ["self-hosted", "box"]
     start = next(s for s in job["steps"] if s.get("name") == "Start the model on this runner")
@@ -48,8 +48,8 @@ def test_the_lane_stays_self_hosted_unless_a_hosted_runner_is_declared(tmp_path)
 
 @pytest.mark.parametrize("workflow", ["pr-review.yml", "issue-automation.yml"])
 def test_declared_the_lane_runs_hosted_and_starts_its_own_model(tmp_path, workflow):
-    text = render_workflow(
-        WORKFLOWS / workflow, _cfg(tmp_path, runs_on="ubuntu-24.04-arm", model="qwen3:4b")
+    text = Action.render_workflow(
+        Action.WORKFLOWS / workflow, _cfg(tmp_path, runs_on="ubuntu-24.04-arm", model="qwen3:4b")
     )
     assert "__VIBEY_GH_FALLBACK_" not in text
     jobs = yaml.safe_load(text)["jobs"]
@@ -68,7 +68,10 @@ def test_the_declaration_is_read_from_the_table(tmp_path):
         'owner = "owner"\n[pr_automation.fallback]\nruns_on = "ubuntu-24.04-arm"\n',
         encoding="utf-8",
     )
-    assert load_config(tmp_path).pr_automation.fallback.runs_on == "ubuntu-24.04-arm"
+    assert (
+        InfrastructureGhConfig.load_config(tmp_path).pr_automation.fallback.runs_on
+        == "ubuntu-24.04-arm"
+    )
 
 
 @pytest.mark.parametrize("runs_on", ["ubuntu latest", "[self-hosted, x]", 7])
@@ -82,10 +85,12 @@ def test_a_hosted_lane_is_ready_without_a_heartbeat(monkeypatch, capsys, tmp_pat
     output = tmp_path / "output"
     monkeypatch.setenv("GITHUB_OUTPUT", str(output))
     monkeypatch.setattr(
-        cli, "load_config", lambda *a, **k: _cfg(tmp_path, runs_on="ubuntu-24.04-arm")
+        InfrastructureGhConfig,
+        "load_config",
+        lambda *a, **k: _cfg(tmp_path, runs_on="ubuntu-24.04-arm"),
     )
-    monkeypatch.setattr(cli, "_sabbath_guard", lambda cfg: _NoHold())
-    assert cli.main(["sovereign"]) == 0
+    monkeypatch.setattr(Cli, "_sabbath_guard", lambda cfg: _NoHold())
+    assert Cli.main(["sovereign"]) == 0
     assert "ready=true" in output.read_text(encoding="utf-8")
     assert "GitHub-hosted runner (ubuntu-24.04-arm)" in capsys.readouterr().out
 

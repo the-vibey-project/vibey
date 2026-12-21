@@ -10,20 +10,18 @@ from pathlib import Path
 import pytest
 
 from tests.infrastructure.gh.test_tracking_issue import REPO, FakeForge
-from vibey.cli.gh import cli
-from vibey.infrastructure.gh.branch_health import BranchHealth
-from vibey.infrastructure.gh.config import (
-    BranchHealthConfig,
-    GhConfig,
-    RulesetConfig,
-    RulesetsConfig,
-    load_config,
-)
-from vibey.infrastructure.gh.interfaces.branch_health_interface import (
+from vibey.cli.gh.services.cli import Cli
+from vibey.infrastructure.gh.models.branch_health_config import BranchHealthConfig
+from vibey.infrastructure.gh.models.branch_health_verdict import BranchHealthVerdict
+from vibey.infrastructure.gh.models.gh_config import GhConfig
+from vibey.infrastructure.gh.models.rulesets_config import RulesetsConfig
+from vibey.infrastructure.gh.services.branch_health import BranchHealth
+from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
+from vibey.infrastructure.gh.services.interfaces.branch_health_interface import (
     BranchHealthInterface,
-    BranchHealthVerdict,
 )
-from vibey.infrastructure.gh.tracking_issue import TrackingIssue
+from vibey.infrastructure.gh.services.ruleset_config import RulesetConfig
+from vibey.infrastructure.gh.services.tracking_issue import TrackingIssue
 
 SHA = "c" * 40
 RUN = 7
@@ -202,9 +200,9 @@ def test_the_cli_reports_the_verdict(monkeypatch, capsys, tmp_path):
         ]
     )
     monkeypatch.setattr(BranchHealth, "report", lambda self, run_id: next(verdicts))
-    assert cli.main(["branch-health", "--run-id", "7"]) == 0
+    assert Cli.main(["branch-health", "--run-id", "7"]) == 0
     assert "red — develop is red: gates (#3)" in capsys.readouterr().out
-    assert cli.main(["branch-health", "--run-id", "7"]) == 0
+    assert Cli.main(["branch-health", "--run-id", "7"]) == 0
     assert capsys.readouterr().out.strip() == "vibey-gh: unknown — x"
 
 
@@ -213,7 +211,7 @@ def test_the_cli_fails_when_the_forge_cannot_be_read(monkeypatch, capsys):
         raise RuntimeError("gh api: HTTP 404")
 
     monkeypatch.setattr(BranchHealth, "report", refused)
-    assert cli.main(["branch-health", "--run-id", "7"]) == 1
+    assert Cli.main(["branch-health", "--run-id", "7"]) == 1
     assert "HTTP 404" in capsys.readouterr().out
 
 
@@ -221,12 +219,14 @@ def test_the_cli_fails_when_the_forge_cannot_be_read(monkeypatch, capsys):
 
 
 def test_branch_health_loads_from_toml(tmp_path):
-    assert load_config(tmp_path).branch_health == BranchHealthConfig()
+    assert InfrastructureGhConfig.load_config(tmp_path).branch_health == BranchHealthConfig()
     (tmp_path / ".vibey-gh.toml").write_text(
         '[branch_health]\nenabled = false\nchecks = ["gates"]\nlabels = ["red"]\n',
         encoding="utf-8",
     )
-    assert load_config(tmp_path).branch_health == BranchHealthConfig(False, ("gates",), ("red",))
+    assert InfrastructureGhConfig.load_config(tmp_path).branch_health == BranchHealthConfig(
+        False, ("gates",), ("red",)
+    )
 
 
 @pytest.mark.parametrize("field", ["checks", "labels"])
@@ -241,7 +241,7 @@ def test_branch_health_loads_the_reproduce_map_and_log_settings(tmp_path):
         '[branch_health.reproduce]\n"gates :: Lint" = "ruff check ."\ngates = "make {test}"\n',
         encoding="utf-8",
     )
-    loaded = load_config(tmp_path).branch_health
+    loaded = InfrastructureGhConfig.load_config(tmp_path).branch_health
     assert loaded.reproduce == (("gates :: Lint", "ruff check ."), ("gates", "make {test}"))
     assert loaded.test_id_pattern == "^BAD (\\S+)" and loaded.log_bytes == 10
 

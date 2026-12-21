@@ -9,16 +9,18 @@ from pathlib import Path
 
 import pytest
 
+import vibey.infrastructure.gh.services.pr_automation as pa
 from tests.infrastructure.gh.forge_doubles import RecordingForge
-from vibey.infrastructure.gh import pr_automation as pa
-from vibey.infrastructure.gh.config import (
-    GhConfig,
-    PrAutomationConfig,
+from vibey.infrastructure.gh.models.automation_state import AutomationState
+from vibey.infrastructure.gh.models.gh_config import GhConfig
+from vibey.infrastructure.gh.models.pr_automation_config import PrAutomationConfig
+from vibey.infrastructure.gh.models.pr_automation_observability_config import (
     PrAutomationObservabilityConfig,
-    load_config,
 )
-from vibey.infrastructure.gh.forge_github import GitHubForge
-from vibey.infrastructure.gh.install import WORKFLOWS, installation_notices, render_workflow
+from vibey.infrastructure.gh.services.action import Action
+from vibey.infrastructure.gh.services.git_hub_forge import GitHubForge
+from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
+from vibey.infrastructure.gh.services.pr_automation import PrAutomation
 
 
 def cfg(tmp_path: Path, **automation) -> GhConfig:
@@ -87,7 +89,7 @@ sanitized_progress = false
 archive_execution_file = false
 allow_private_full_output = true
 """)
-    value = load_config(tmp_path).pr_automation
+    value = InfrastructureGhConfig.load_config(tmp_path).pr_automation
     assert value == PrAutomationConfig(
         enabled=False,
         scan_workflows=(),
@@ -110,7 +112,7 @@ def test_rendered_workflow_uses_config_and_is_valid_yaml_shape(tmp_path):
     split = Path(pa.__file__).parent / "templates/workflows"
     evaluate_source = split / "pr-evaluate.yml"
     review_source = split / "pr-review.yml"
-    rendered = render_workflow(
+    rendered = Action.render_workflow(
         evaluate_source,
         cfg(
             tmp_path,
@@ -129,7 +131,7 @@ def test_rendered_workflow_uses_config_and_is_valid_yaml_shape(tmp_path):
     assert "track_progress: ${{ false &&" not in rendered
     assert "__VIBEY_GH_" not in rendered
 
-    review = render_workflow(
+    review = Action.render_workflow(
         review_source,
         cfg(
             tmp_path,
@@ -155,7 +157,7 @@ def test_rendered_workflow_uses_config_and_is_valid_yaml_shape(tmp_path):
     assert "__VIBEY_GH_" not in review
 
     intake = evaluate_source.with_name("branch-intake.yml")
-    rendered_intake = render_workflow(intake, cfg(tmp_path))
+    rendered_intake = Action.render_workflow(intake, cfg(tmp_path))
     assert "- develop" in rendered_intake
     assert "- main" in rendered_intake
     assert "__VIBEY_GH_" not in rendered_intake
@@ -167,13 +169,13 @@ def test_installation_notices_report_missing_secrets(monkeypatch):
         "run",
         lambda *a, **k: subprocess.CompletedProcess([], 0, '[{"name":"ANTHROPIC_API_KEY"}]', ""),
     )
-    notices = installation_notices()
+    notices = Action.installation_notices()
     assert any("AUTOMERGE_TOKEN" in item for item in notices)
     assert not any("ANTHROPIC_API_KEY" in item for item in notices)
     monkeypatch.setattr(
         subprocess, "run", lambda *a, **k: subprocess.CompletedProcess([], 0, "not-json", "")
     )
-    assert any("ANTHROPIC_API_KEY" in item for item in installation_notices())
+    assert any("ANTHROPIC_API_KEY" in item for item in Action.installation_notices())
 
 
 def test_installation_notices_degrade_when_gh_is_not_installed(monkeypatch):
@@ -184,7 +186,7 @@ def test_installation_notices_degrade_when_gh_is_not_installed(monkeypatch):
         raise FileNotFoundError(2, "No such file or directory", "gh")
 
     monkeypatch.setattr(subprocess, "run", missing)
-    notices = installation_notices()
+    notices = Action.installation_notices()
     assert "gh not found; skipping secret/permission checks" in notices
     assert not any("configure repository secret" in item for item in notices)
 
@@ -197,7 +199,7 @@ def test_install_finishes_when_gh_is_not_on_path(tmp_path, monkeypatch, capsys):
     """
     import shutil
 
-    from vibey.cli.gh.cli import main
+    from vibey.cli.gh.services.cli import Cli
 
     git = shutil.which("git")
     assert git, "the suite already needs git on PATH"
@@ -210,7 +212,7 @@ def test_install_finishes_when_gh_is_not_on_path(tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(repo)
     monkeypatch.setenv("PATH", str(bin_dir))
     assert shutil.which("gh") is None
-    assert main(["install"]) == 0
+    assert Cli.main(["install"]) == 0
     out = capsys.readouterr().out
     assert "notice: gh not found; skipping secret/permission checks" in out
     assert (repo / ".githooks").is_dir()
@@ -224,8 +226,8 @@ def test_install_finishes_when_gh_is_not_on_path(tmp_path, monkeypatch, capsys):
         ({"isDraft": True}, "pending", "draft awaiting a stable head"),
         ({"mergeable": "CONFLICTING"}, "conflict", "conflicts"),
         ({"reviewDecision": "CHANGES_REQUESTED"}, "blocked", "requested changes"),
-        ({"labels": [pa.BLOCKED_LABEL]}, "blocked", "operator"),
-        ({"labels": [{"name": pa.EXHAUSTED_LABEL}]}, "blocked", "exhausted"),
+        ({"labels": [PrAutomation.BLOCKED_LABEL]}, "blocked", "operator"),
+        ({"labels": [{"name": PrAutomation.EXHAUSTED_LABEL}]}, "blocked", "exhausted"),
         (
             {"statusCheckRollup": [check(status="IN_PROGRESS", conclusion=None)]},
             "pending",
@@ -236,14 +238,14 @@ def test_install_finishes_when_gh_is_not_on_path(tmp_path, monkeypatch, capsys):
     ],
 )
 def test_evaluation_states(tmp_path, changes, state, reason):
-    result = pa.evaluate(pr(**changes), cfg(tmp_path), expected_sha="abc")
+    result = PrAutomation.evaluate(pr(**changes), cfg(tmp_path), expected_sha="abc")
     assert result.state == state
     assert reason in result.reason
     assert json.loads(result.to_json())["state"] == state
 
 
 def test_evaluation_ignores_own_checks_and_accepts_context_shape(tmp_path):
-    result = pa.evaluate(
+    result = PrAutomation.evaluate(
         pr(
             statusCheckRollup=[
                 check("PR automation / gate", conclusion="FAILURE"),
@@ -268,25 +270,27 @@ def test_a_conflicted_draft_is_resolved_rather_than_stranded(tmp_path):
     """
     config = cfg(tmp_path)
     conflicted = pr(isDraft=True, mergeable="CONFLICTING")
-    decision = pa.evaluate(conflicted, config, expected_sha="abc")
+    decision = PrAutomation.evaluate(conflicted, config, expected_sha="abc")
     assert decision.state == "conflict"
     assert decision.repair_attempt == 1
 
     # A fork draft still stays untouched: its conflict path closes the contributor's PR.
     fork = pr(isDraft=True, mergeable="CONFLICTING", isCrossRepository=True)
-    assert pa.evaluate(fork, config, expected_sha="abc").state == "pending"
+    assert PrAutomation.evaluate(fork, config, expected_sha="abc").state == "pending"
     # Once that fork PR is ready for review, the ordinary replacement path applies again.
     ready_fork = pr(mergeable="CONFLICTING", isCrossRepository=True)
-    assert pa.evaluate(ready_fork, config, expected_sha="abc").state == "conflict"
+    assert PrAutomation.evaluate(ready_fork, config, expected_sha="abc").state == "conflict"
 
     # An ordinary draft with no conflict is still nonterminal.
-    assert pa.evaluate(pr(isDraft=True), config, expected_sha="abc").state == "pending"
+    assert PrAutomation.evaluate(pr(isDraft=True), config, expected_sha="abc").state == "pending"
 
     # Operator control still outranks conflict resolution for a draft.
-    blocked = pr(isDraft=True, mergeable="CONFLICTING", labels=[{"name": pa.BLOCKED_LABEL}])
-    assert pa.evaluate(blocked, config, expected_sha="abc").state == "blocked"
-    spent = pa.AutomationState("abc", "abc", attempts=3)
-    exhausted = pa.evaluate(conflicted, config, expected_sha="abc", stored=spent)
+    blocked = pr(
+        isDraft=True, mergeable="CONFLICTING", labels=[{"name": PrAutomation.BLOCKED_LABEL}]
+    )
+    assert PrAutomation.evaluate(blocked, config, expected_sha="abc").state == "blocked"
+    spent = AutomationState("abc", "abc", attempts=3)
+    exhausted = PrAutomation.evaluate(conflicted, config, expected_sha="abc", stored=spent)
     assert exhausted.state == "blocked"
     assert "conflict resolution budget is exhausted" in exhausted.reason
 
@@ -302,7 +306,7 @@ def test_an_outside_author_can_never_steer_automation_at_a_permanent_branch(tmp_
     outsider = {"login": "stranger"}
 
     for head in ("develop", "main", config.integration_branch, config.release_branch):
-        decision = pa.evaluate(
+        decision = PrAutomation.evaluate(
             pr(author=outsider, headRefName=head, statusCheckRollup=[check()]),
             config,
             expected_sha="abc",
@@ -311,7 +315,7 @@ def test_an_outside_author_can_never_steer_automation_at_a_permanent_branch(tmp_
         assert "may not propose from" in decision.reason
 
     for base in ("main", config.release_branch):
-        decision = pa.evaluate(
+        decision = PrAutomation.evaluate(
             pr(author=outsider, baseRefName=base, statusCheckRollup=[check()]),
             config,
             expected_sha="abc",
@@ -322,10 +326,10 @@ def test_an_outside_author_can_never_steer_automation_at_a_permanent_branch(tmp_
     # A trusted author still promotes normally: the promotion PR's head IS the
     # integration branch, and blocking that would stop every release.
     promotion = pr(headRefName="develop", baseRefName="main", statusCheckRollup=[check()])
-    assert pa.evaluate(promotion, config, expected_sha="abc").state != "blocked"
+    assert PrAutomation.evaluate(promotion, config, expected_sha="abc").state != "blocked"
     # And an outside author's ordinary contribution is unaffected.
     ordinary = pr(author=outsider, headRefName="feature/x", statusCheckRollup=[check()])
-    assert pa.evaluate(ordinary, config, expected_sha="abc").state != "blocked"
+    assert PrAutomation.evaluate(ordinary, config, expected_sha="abc").state != "blocked"
 
 
 def test_the_review_loop_is_bounded_for_a_trusted_author_too(tmp_path):
@@ -336,53 +340,58 @@ def test_the_review_loop_is_bounded_for_a_trusted_author_too(tmp_path):
     """
     config = cfg(tmp_path, max_repair_attempts=2)
     green = pr(statusCheckRollup=[check()])
-    assert pa._trusted(green, config), "fixture must be a trusted author for this test"
+    assert PrAutomation._trusted(green, config), "fixture must be a trusted author for this test"
 
-    below = pa.AutomationState("abc", "abc", attempts=1)
-    assert pa.evaluate(green, config, expected_sha="abc", stored=below).state == "review"
+    below = AutomationState("abc", "abc", attempts=1)
+    assert PrAutomation.evaluate(green, config, expected_sha="abc", stored=below).state == "review"
 
-    verdict = pa.AutomationState("abc", "abc", attempts=1, review_sha="abc", review_passed=False)
-    findings = pa.evaluate(green, config, expected_sha="abc", stored=verdict)
+    verdict = AutomationState("abc", "abc", attempts=1, review_sha="abc", review_passed=False)
+    findings = PrAutomation.evaluate(green, config, expected_sha="abc", stored=verdict)
     assert findings.state == "repair" and findings.repair_attempt == 2
 
     # A head that has never been reviewed always gets one, even with the budget spent: a
     # repair that already fixed every finding must not be escalated on a superseded verdict
     # from the head it replaced (issue #161). Dispatching the review costs no attempt.
-    spent_but_unreviewed = pa.AutomationState("abc", "abc", attempts=2)
-    fresh_review = pa.evaluate(green, config, expected_sha="abc", stored=spent_but_unreviewed)
+    spent_but_unreviewed = AutomationState("abc", "abc", attempts=2)
+    fresh_review = PrAutomation.evaluate(
+        green, config, expected_sha="abc", stored=spent_but_unreviewed
+    )
     assert fresh_review.state == "review"
 
     # Only a CURRENT review's own actionable findings, with the budget spent, is exhaustion.
-    spent = pa.AutomationState("abc", "abc", attempts=2, review_sha="abc", review_passed=False)
-    blocked = pa.evaluate(green, config, expected_sha="abc", stored=spent)
+    spent = AutomationState("abc", "abc", attempts=2, review_sha="abc", review_passed=False)
+    blocked = PrAutomation.evaluate(green, config, expected_sha="abc", stored=spent)
     assert blocked.state == "blocked"
     assert "review repair budget is exhausted" in blocked.reason
 
-    passed = pa.AutomationState("abc", "abc", attempts=1, review_sha="abc", review_passed=True)
-    assert pa.evaluate(green, config, expected_sha="abc", stored=passed).state == "ready"
+    passed = AutomationState("abc", "abc", attempts=1, review_sha="abc", review_passed=True)
+    assert PrAutomation.evaluate(green, config, expected_sha="abc", stored=passed).state == "ready"
 
     # Even with the budget fully spent, a current, passing review still reaches ready.
-    spent_and_passed = pa.AutomationState(
+    spent_and_passed = AutomationState(
         "abc", "abc", attempts=2, review_sha="abc", review_passed=True
     )
-    assert pa.evaluate(green, config, expected_sha="abc", stored=spent_and_passed).state == "ready"
+    assert (
+        PrAutomation.evaluate(green, config, expected_sha="abc", stored=spent_and_passed).state
+        == "ready"
+    )
 
 
 def test_an_outside_author_with_review_disabled_still_reaches_ready(tmp_path):
     config = cfg(tmp_path, review_untrusted_authors=False)
     green = pr(author={"login": "stranger"}, statusCheckRollup=[check()])
-    assert pa.evaluate(green, config, expected_sha="abc", stored=None).state == "ready"
+    assert PrAutomation.evaluate(green, config, expected_sha="abc", stored=None).state == "ready"
 
 
 def test_a_spent_repair_budget_can_be_refilled_a_bounded_number_of_times(tmp_path):
     """A budget that never refills turns a transient outage into a permanent stop; one
     that refills forever is no budget. So the refill is itself budgeted."""
-    from vibey.infrastructure.gh.config import BranchSyncConfig
+    from vibey.infrastructure.gh.models.branch_sync_config import BranchSyncConfig
 
     config = GhConfig(root=tmp_path, owner="owner", branch_sync=BranchSyncConfig(max_self_heals=2))
-    state = pa.AutomationState("abc", "abc", attempts=3)
-    exhausted = [{"name": pa.EXHAUSTED_LABEL}]
-    current = pr(labels=exhausted, comments=[{"body": pa.state_body(state, "x")}])
+    state = AutomationState("abc", "abc", attempts=3)
+    exhausted = [{"name": PrAutomation.EXHAUSTED_LABEL}]
+    current = pr(labels=exhausted, comments=[{"body": PrAutomation.state_body(state, "x")}])
     saved: list = []
     forge = RecordingForge(
         change_request_with_thread=(current, ""),
@@ -390,109 +399,131 @@ def test_a_spent_repair_budget_can_be_refilled_a_bounded_number_of_times(tmp_pat
         remove_label=(True, ""),
     )
 
-    first = pa.self_heal(12, config, forge=forge)
+    first = PrAutomation.self_heal(12, config, forge=forge)
     assert first["healed"] and first["heal"] == 1
-    healed = pa.parse_state([saved[0]])
+    healed = PrAutomation.parse_state([saved[0]])
     assert healed is not None
     assert healed.attempts == 0 and healed.heals == 1
     assert healed.review_sha is None and healed.review_passed is None
     assert [h["kind"] for h in healed.history][-1] == "self-heal"
-    assert ("remove_label", 12, pa.EXHAUSTED_LABEL) in forge.calls
+    assert ("remove_label", 12, PrAutomation.EXHAUSTED_LABEL) in forge.calls
 
     # The refill count rides in the same durable state, so it survives to bound the next.
-    spent = pa.AutomationState("abc", "abc", attempts=3, heals=2)
-    spent_pr = pr(labels=exhausted, comments=[{"body": pa.state_body(spent, "x")}])
+    spent = AutomationState("abc", "abc", attempts=3, heals=2)
+    spent_pr = pr(labels=exhausted, comments=[{"body": PrAutomation.state_body(spent, "x")}])
     spent_forge = RecordingForge(change_request_with_thread=(spent_pr, ""))
-    refused = pa.self_heal(12, config, forge=spent_forge)
+    refused = PrAutomation.self_heal(12, config, forge=spent_forge)
     assert not refused["healed"] and "budget of 2 is spent" in refused["reason"]
 
     idle = RecordingForge(change_request_with_thread=(pr(), ""))
     expected = {"pr": 12, "healed": False, "reason": "not exhausted"}
-    assert pa.self_heal(12, config, forge=idle) == expected
+    assert PrAutomation.self_heal(12, config, forge=idle) == expected
 
 
 def test_self_heal_starts_a_lineage_when_no_state_exists(tmp_path):
     written: list = []
     forge = RecordingForge(
-        change_request_with_thread=(pr(labels=[{"name": pa.EXHAUSTED_LABEL}]), ""),
+        change_request_with_thread=(pr(labels=[{"name": PrAutomation.EXHAUSTED_LABEL}]), ""),
         comment_on_change_request=lambda number, body: (written.append(body) or True, ""),
         remove_label=(True, ""),
     )
-    assert pa.self_heal(12, GhConfig(root=tmp_path), forge=forge)["healed"]
-    started = pa.parse_state([written[0]])
+    assert PrAutomation.self_heal(12, GhConfig(root=tmp_path), forge=forge)["healed"]
+    started = PrAutomation.parse_state([written[0]])
     assert started is not None and started.lineage_sha == "abc"
 
 
 def test_exhausted_pull_requests_are_listed_by_label(monkeypatch, tmp_path, fake_gh):
     monkeypatch.setenv("GH_REPO", "o/r")
     forge = GitHubForge(root=tmp_path)
-    listing = f"pr list --repo o/r --state open --label {pa.EXHAUSTED_LABEL} --json number"
+    listing = (
+        f"pr list --repo o/r --state open --label {PrAutomation.EXHAUSTED_LABEL} --json number"
+    )
     fake_gh.script({listing: {"out": '[{"number": 4}, {"number": 9}]'}})
-    assert pa.exhausted_pull_requests(GhConfig(root=tmp_path), forge=forge) == [4, 9]
+    assert PrAutomation.exhausted_pull_requests(GhConfig(root=tmp_path), forge=forge) == [4, 9]
     expected = [{"argv": listing.split(), "cwd": str(tmp_path.resolve()), "stdin": None}]
     assert fake_gh.invocations() == expected
     fake_gh.script({listing: {"out": "null"}})
-    assert pa.exhausted_pull_requests(GhConfig(root=tmp_path), forge=forge) == []
+    assert PrAutomation.exhausted_pull_requests(GhConfig(root=tmp_path), forge=forge) == []
 
 
 def test_a_human_push_persists_a_fresh_attempt_budget():
     """`evaluate` always computed the lineage reset; only the record never applied it."""
-    spent = pa.AutomationState(lineage_sha="old", current_sha="old", attempts=3)
-    pushed = pr(headRefOid="new", comments=[pa.state_body(spent, "x")])
-    fresh = pa.updated_state(pushed, {"head_sha": "new", "pass": True}, kind="review")
+    spent = AutomationState(lineage_sha="old", current_sha="old", attempts=3)
+    pushed = pr(headRefOid="new", comments=[PrAutomation.state_body(spent, "x")])
+    fresh = PrAutomation.updated_state(pushed, {"head_sha": "new", "pass": True}, kind="review")
     assert fresh.attempts == 0
     assert fresh.lineage_sha == "new" and fresh.current_sha == "new"
     assert [item["kind"] for item in fresh.history] == ["review"]
 
     # A bot repair advances the head as it records, so it must NOT look like a new
     # lineage — otherwise the budget would reset on every repair and bound nothing.
-    carried = pa.AutomationState(lineage_sha="new", current_sha="new", attempts=1)
-    repaired = pr(headRefOid="newer", comments=[pa.state_body(carried, "x")])
-    after = pa.updated_state(repaired, {"head_sha": "newer", "fixable": True}, kind="repair")
+    carried = AutomationState(lineage_sha="new", current_sha="new", attempts=1)
+    repaired = pr(headRefOid="newer", comments=[PrAutomation.state_body(carried, "x")])
+    after = PrAutomation.updated_state(
+        repaired, {"head_sha": "newer", "fixable": True}, kind="repair"
+    )
     assert after.attempts == 2 and after.lineage_sha == "new" and after.current_sha == "newer"
 
     # And a review recorded for the head that repair just produced continues the lineage.
-    again = pr(headRefOid="newer", comments=[pa.state_body(after, "x")])
-    continued = pa.updated_state(again, {"head_sha": "newer", "pass": False}, kind="review")
+    again = pr(headRefOid="newer", comments=[PrAutomation.state_body(after, "x")])
+    continued = PrAutomation.updated_state(
+        again, {"head_sha": "newer", "pass": False}, kind="review"
+    )
     assert continued.attempts == 2 and continued.lineage_sha == "new"
 
 
 def test_evaluation_waits_when_no_scan_result_exists(tmp_path):
-    result = pa.evaluate(pr(), cfg(tmp_path), expected_sha="abc")
+    result = PrAutomation.evaluate(pr(), cfg(tmp_path), expected_sha="abc")
     assert result.state == "pending" and "no current-head" in result.reason
 
 
 def test_retry_and_untrusted_review_policy(tmp_path):
     failed = pr(author={"login": "outsider"}, statusCheckRollup=[check(conclusion="FAILURE")])
-    state = pa.AutomationState("abc", "abc", attempts=3)
-    assert pa.evaluate(failed, cfg(tmp_path), expected_sha="abc", stored=state).state == "blocked"
+    state = AutomationState("abc", "abc", attempts=3)
     assert (
-        pa.evaluate(failed, cfg(tmp_path, repair_untrusted_authors=False), expected_sha="abc").state
+        PrAutomation.evaluate(failed, cfg(tmp_path), expected_sha="abc", stored=state).state
+        == "blocked"
+    )
+    assert (
+        PrAutomation.evaluate(
+            failed, cfg(tmp_path, repair_untrusted_authors=False), expected_sha="abc"
+        ).state
         == "blocked"
     )
 
     green = pr(author={"login": "outsider"}, statusCheckRollup=[check()])
-    assert pa.evaluate(green, cfg(tmp_path), expected_sha="abc").state == "review"
-    findings = pa.AutomationState("abc", "abc", review_sha="abc", review_passed=False)
-    assert pa.evaluate(green, cfg(tmp_path), expected_sha="abc", stored=findings).state == "repair"
-    findings.attempts = 3
-    assert pa.evaluate(green, cfg(tmp_path), expected_sha="abc", stored=findings).state == "blocked"
-    passed = pa.AutomationState("abc", "abc", review_sha="abc", review_passed=True)
-    assert pa.evaluate(green, cfg(tmp_path), expected_sha="abc", stored=passed).state == "ready"
+    assert PrAutomation.evaluate(green, cfg(tmp_path), expected_sha="abc").state == "review"
+    findings = AutomationState("abc", "abc", review_sha="abc", review_passed=False)
     assert (
-        pa.evaluate(green, cfg(tmp_path, review_untrusted_authors=False), expected_sha="abc").state
+        PrAutomation.evaluate(green, cfg(tmp_path), expected_sha="abc", stored=findings).state
+        == "repair"
+    )
+    findings.attempts = 3
+    assert (
+        PrAutomation.evaluate(green, cfg(tmp_path), expected_sha="abc", stored=findings).state
+        == "blocked"
+    )
+    passed = AutomationState("abc", "abc", review_sha="abc", review_passed=True)
+    assert (
+        PrAutomation.evaluate(green, cfg(tmp_path), expected_sha="abc", stored=passed).state
+        == "ready"
+    )
+    assert (
+        PrAutomation.evaluate(
+            green, cfg(tmp_path, review_untrusted_authors=False), expected_sha="abc"
+        ).state
         == "ready"
     )
 
 
 def test_conflict_resolution_uses_and_enforces_repair_budget(tmp_path):
     conflicting = pr(mergeable="CONFLICTING", statusCheckRollup=[check()])
-    first = pa.evaluate(conflicting, cfg(tmp_path), expected_sha="abc")
+    first = PrAutomation.evaluate(conflicting, cfg(tmp_path), expected_sha="abc")
     assert first.state == "conflict"
     assert first.repair_attempt == 1
     assert first.failed_checks == ("Merge conflict with develop",)
-    exhausted = pa.AutomationState("abc", "abc", attempts=3)
-    result = pa.evaluate(conflicting, cfg(tmp_path), expected_sha="abc", stored=exhausted)
+    exhausted = AutomationState("abc", "abc", attempts=3)
+    result = PrAutomation.evaluate(conflicting, cfg(tmp_path), expected_sha="abc", stored=exhausted)
     assert result.state == "blocked"
     assert "conflict resolution budget" in result.reason
 
@@ -500,17 +531,17 @@ def test_conflict_resolution_uses_and_enforces_repair_budget(tmp_path):
 def test_operator_block_takes_precedence_over_conflict(tmp_path):
     blocked_and_conflicting = pr(
         mergeable="CONFLICTING",
-        labels=[pa.BLOCKED_LABEL],
+        labels=[PrAutomation.BLOCKED_LABEL],
         statusCheckRollup=[check()],
     )
-    result = pa.evaluate(blocked_and_conflicting, cfg(tmp_path), expected_sha="abc")
+    result = PrAutomation.evaluate(blocked_and_conflicting, cfg(tmp_path), expected_sha="abc")
     assert result.state == "blocked"
     assert "operator" in result.reason
 
 
 def test_external_repair_is_untrusted_even_for_owner(tmp_path):
-    result = pa.evaluate(
-        pr(labels=[pa.EXTERNAL_REPAIR_LABEL], statusCheckRollup=[check()]),
+    result = PrAutomation.evaluate(
+        pr(labels=[PrAutomation.EXTERNAL_REPAIR_LABEL], statusCheckRollup=[check()]),
         cfg(tmp_path),
         expected_sha="abc",
     )
@@ -520,37 +551,37 @@ def test_external_repair_is_untrusted_even_for_owner(tmp_path):
 @pytest.mark.parametrize("branch", ("", ":main", "topic:other", "--delete"))
 def test_repair_refspec_rejects_deletion_or_option_syntax(branch):
     with pytest.raises(ValueError, match="unsafe repair branch"):
-        pa.repair_refspec(branch)
+        PrAutomation.repair_refspec(branch)
 
 
 @pytest.mark.parametrize("branch", ("topic", "develop", "main"))
 def test_repair_refspec_allows_forward_updates_including_protected_branches(branch):
-    assert pa.repair_refspec(branch) == f"HEAD:refs/heads/{branch}"
+    assert PrAutomation.repair_refspec(branch) == f"HEAD:refs/heads/{branch}"
 
 
 def test_state_marker_round_trip_and_malformed_comments():
-    assert pa.parse_state(["ordinary", "<!-- vibey-gh-pr-automation:{bad} -->"]) is None
+    assert PrAutomation.parse_state(["ordinary", "<!-- vibey-gh-pr-automation:{bad} -->"]) is None
     # A well-formed payload from an older or foreign schema is not usable state.
-    assert pa.parse_state(['<!-- vibey-gh-pr-automation:{"attempts":1} -->']) is None
-    state = pa.AutomationState("a", "b", 2, history=[{"kind": "repair"}])
-    body = pa.state_body(state, " summary ")
-    assert pa.parse_state([{"body": body}]) == state
+    assert PrAutomation.parse_state(['<!-- vibey-gh-pr-automation:{"attempts":1} -->']) is None
+    state = AutomationState("a", "b", 2, history=[{"kind": "repair"}])
+    body = PrAutomation.state_body(state, " summary ")
+    assert PrAutomation.parse_state([{"body": body}]) == state
     assert "summary" in body
 
 
 def test_state_updates_review_repair_and_rejects_unknown_kind():
-    review = pa.updated_state(pr(), {"head_sha": "abc", "pass": True}, kind="review")
+    review = PrAutomation.updated_state(pr(), {"head_sha": "abc", "pass": True}, kind="review")
     assert review.review_sha == "abc" and review.review_passed is True
-    repair = pa.updated_state(
-        pr(comments=[pa.state_body(review, "x")]),
+    repair = PrAutomation.updated_state(
+        pr(comments=[PrAutomation.state_body(review, "x")]),
         {"head_sha": "def", "fixable": True},
         kind="repair",
     )
     assert repair.attempts == 1 and repair.current_sha == "def" and repair.review_sha is None
-    no_charge = pa.updated_state(pr(), {"fixable": False}, kind="repair")
+    no_charge = PrAutomation.updated_state(pr(), {"fixable": False}, kind="repair")
     assert no_charge.attempts == 0
     with pytest.raises(ValueError, match="unknown record kind"):
-        pa.updated_state(pr(), {}, kind="other")
+        PrAutomation.updated_state(pr(), {}, kind="other")
 
 
 def completed(code=0, out="", err=""):
@@ -560,9 +591,9 @@ def completed(code=0, out="", err=""):
 def test_github_helpers_and_state_persistence(monkeypatch, tmp_path, fake_gh):
     monkeypatch.delenv("GH_REPO", raising=False)
     forge = GitHubForge(root=tmp_path)
-    state = pa.AutomationState("a", "a")
-    body = pa.state_body(state, "s")
-    stored = pa.state_body(state, "x")
+    state = AutomationState("a", "a")
+    body = PrAutomation.state_body(state, "s")
+    stored = PrAutomation.state_body(state, "x")
     mutation = (
         "mutation($id:ID!,$body:String!){updateIssueComment(input:{id:$id,body:$body})"
         "{issueComment{id}}}"
@@ -577,32 +608,32 @@ def test_github_helpers_and_state_persistence(monkeypatch, tmp_path, fake_gh):
             f"pr comment 2 --repo explicit/repository --body {body}": {},
         }
     )
-    pa.upsert_state(1, state, "s", [], forge=forge)
-    pa.upsert_state(1, state, "s", [{"body": "hello"}], forge=forge)
-    pa.upsert_state(1, state, "s", [{"body": stored, "databaseId": 9}], forge=forge)
+    PrAutomation.upsert_state(1, state, "s", [], forge=forge)
+    PrAutomation.upsert_state(1, state, "s", [{"body": "hello"}], forge=forge)
+    PrAutomation.upsert_state(1, state, "s", [{"body": stored, "databaseId": 9}], forge=forge)
     node = {"body": stored, "databaseId": None, "id": "IC_node"}
-    pa.upsert_state(1, state, "s", [node], forge=forge)
+    PrAutomation.upsert_state(1, state, "s", [node], forge=forge)
     argvs = [call["argv"] for call in fake_gh.invocations()]
     assert any(argv[:2] == ["pr", "comment"] for argv in argvs)
     assert any("issues/comments/9" in " ".join(argv) for argv in argvs)
     assert any(argv[:2] == ["api", "graphql"] for argv in argvs)
     with pytest.raises(RuntimeError, match="comment has no ID"):
-        pa.upsert_state(1, state, "s", [{"body": stored}], forge=forge)
+        PrAutomation.upsert_state(1, state, "s", [{"body": stored}], forge=forge)
 
     monkeypatch.setenv("GH_REPO", "explicit/repository")
     fake_gh.forget()
-    pa.upsert_state(2, state, "s", [], forge=forge)
+    PrAutomation.upsert_state(2, state, "s", [], forge=forge)
     (explicit,) = fake_gh.invocations()
     assert "explicit/repository" in explicit["argv"]
     assert explicit["cwd"] == str(tmp_path.resolve())
 
     with pytest.raises(RuntimeError, match="persist"):
-        pa.upsert_state(1, state, "s", [], forge=forge)
+        PrAutomation.upsert_state(1, state, "s", [], forge=forge)
 
 
 def test_trust_without_an_owner(tmp_path):
     config = GhConfig(root=tmp_path, owner="", trusted_authors=("trusted",))
-    assert pa._trusted(pr(author={"login": "trusted"}), config)
+    assert PrAutomation._trusted(pr(author={"login": "trusted"}), config)
 
 
 def test_fetch_evaluate_record_and_labels(tmp_path):
@@ -612,12 +643,12 @@ def test_fetch_evaluate_record_and_labels(tmp_path):
         comment_on_change_request=lambda number, body: (written.append(body) or True, ""),
         create_label=(True, ""),
     )
-    assert pa.fetch_pr(12, forge=forge)["number"] == 12
-    assert pa.evaluate_pr(12, "abc", cfg(tmp_path), forge=forge).state == "pending"
+    assert PrAutomation.fetch_pr(12, forge=forge)["number"] == 12
+    assert PrAutomation.evaluate_pr(12, "abc", cfg(tmp_path), forge=forge).state == "pending"
     payload = {"head_sha": "abc", "pass": True, "summary": "ok"}
-    state = pa.record(12, payload, "review", forge=forge)
+    state = PrAutomation.record(12, payload, "review", forge=forge)
     assert state.review_passed and written
-    pa.ensure_labels(forge=forge)
+    PrAutomation.ensure_labels(forge=forge)
     labels = [call for call in forge.calls if call[0] == "create_label"]
     assert len(labels) == 4 and all(call[-1] == ("update_existing", True) for call in labels)
 
@@ -634,7 +665,7 @@ def test_fetch_evaluate_record_and_labels(tmp_path):
 )
 def test_ready_draft_unstable_states_are_noops(tmp_path, changes, reason):
     forge = RecordingForge(change_request_with_thread=(pr(**changes), ""))
-    result = pa.ready_draft(12, "abc", cfg(tmp_path), forge=forge)
+    result = PrAutomation.ready_draft(12, "abc", cfg(tmp_path), forge=forge)
     assert result["promoted"] is False
     assert reason in result["reason"]
     assert not any(call[0] == "mark_ready" for call in forge.calls)
@@ -649,7 +680,7 @@ def test_ready_draft_promotes_green_trusted_or_reviewable_head(tmp_path, author)
         statusCheckRollup=[check()],
     )
     forge = RecordingForge(change_request_with_thread=(draft, ""), mark_ready=(True, ""))
-    assert pa.ready_draft(12, "abc", cfg(tmp_path), forge=forge)["promoted"] is True
+    assert PrAutomation.ready_draft(12, "abc", cfg(tmp_path), forge=forge)["promoted"] is True
     assert ("mark_ready", 12) in forge.calls
 
 
@@ -657,7 +688,7 @@ def test_ready_draft_reports_github_failure(tmp_path):
     draft = pr(isDraft=True, isCrossRepository=False, statusCheckRollup=[check()])
     forge = RecordingForge(change_request_with_thread=(draft, ""), mark_ready=(False, "denied"))
     with pytest.raises(RuntimeError, match="could not mark PR ready: denied"):
-        pa.ready_draft(12, "abc", cfg(tmp_path), forge=forge)
+        PrAutomation.ready_draft(12, "abc", cfg(tmp_path), forge=forge)
 
 
 def test_mirror_fork_success_and_failures(monkeypatch, tmp_path):
@@ -666,7 +697,7 @@ def test_mirror_fork_success_and_failures(monkeypatch, tmp_path):
         headRepositoryOwner={"login": "alice"},
         headRepository={"name": "fork"},
     )
-    monkeypatch.setattr(pa, "fetch_pr", lambda n: fork)
+    monkeypatch.setattr(PrAutomation, "fetch_pr", lambda n: fork)
     calls = []
 
     def success(args, **kwargs):
@@ -676,15 +707,17 @@ def test_mirror_fork_success_and_failures(monkeypatch, tmp_path):
         return completed()
 
     monkeypatch.setattr(subprocess, "run", success)
-    result = pa.mirror_fork(12, cfg(tmp_path))
+    result = PrAutomation.mirror_fork(12, cfg(tmp_path))
     assert result["replacement_pr"] == 44
     assert any(command[:3] == ["gh", "pr", "close"] for command in calls)
 
-    monkeypatch.setattr(pa, "fetch_pr", lambda n: pr(headRepositoryOwner={}, headRepository={}))
+    monkeypatch.setattr(
+        PrAutomation, "fetch_pr", lambda n: pr(headRepositoryOwner={}, headRepository={})
+    )
     with pytest.raises(RuntimeError, match="does not expose"):
-        pa.mirror_fork(12, cfg(tmp_path))
+        PrAutomation.mirror_fork(12, cfg(tmp_path))
 
-    monkeypatch.setattr(pa, "fetch_pr", lambda n: fork)
+    monkeypatch.setattr(PrAutomation, "fetch_pr", lambda n: fork)
     for failure, message in (("fetch", "fetch fork"), ("push", "publish"), ("create", "open")):
 
         def fail(args, failure=failure, **kwargs):
@@ -695,7 +728,7 @@ def test_mirror_fork_success_and_failures(monkeypatch, tmp_path):
 
         monkeypatch.setattr(subprocess, "run", fail)
         with pytest.raises(RuntimeError, match=message):
-            pa.mirror_fork(12, cfg(tmp_path))
+            PrAutomation.mirror_fork(12, cfg(tmp_path))
 
 
 def _workflow(tmp_path: Path, filename: str, name: str, body: str) -> None:
@@ -705,26 +738,26 @@ def _workflow(tmp_path: Path, filename: str, name: str, body: str) -> None:
 
 
 def test_scan_workflows_check_is_a_noop_when_disabled_or_absent(tmp_path):
-    assert pa.check_scan_workflows(cfg(tmp_path, enabled=False)).ok
-    assert pa.check_scan_workflows(cfg(tmp_path, scan_workflows=("Docs",))).ok
+    assert PrAutomation.check_scan_workflows(cfg(tmp_path, enabled=False)).ok
+    assert PrAutomation.check_scan_workflows(cfg(tmp_path, scan_workflows=("Docs",))).ok
 
 
 def test_scan_workflows_check_ignores_a_name_absent_from_the_repository(tmp_path):
     _workflow(tmp_path, "ci.yml", "CI", "  push:\n")
-    report = pa.check_scan_workflows(cfg(tmp_path, scan_workflows=("Docs",)))
+    report = PrAutomation.check_scan_workflows(cfg(tmp_path, scan_workflows=("Docs",)))
     assert report.ok
 
 
 @pytest.mark.parametrize("trigger", ["pull_request", "pull_request_target"])
 def test_scan_workflows_check_accepts_either_pull_request_spelling(tmp_path, trigger):
     _workflow(tmp_path, "docs.yml", "Docs", f"  {trigger}:\n  push:\n")
-    report = pa.check_scan_workflows(cfg(tmp_path, scan_workflows=("Docs",)))
+    report = PrAutomation.check_scan_workflows(cfg(tmp_path, scan_workflows=("Docs",)))
     assert report.ok
 
 
 def test_scan_workflows_check_fails_a_push_only_workflow_with_a_clear_message(tmp_path):
     _workflow(tmp_path, "docs.yml", "Docs", '  push:\n    branches: ["main"]\n')
-    report = pa.check_scan_workflows(cfg(tmp_path, scan_workflows=("Docs",)))
+    report = PrAutomation.check_scan_workflows(cfg(tmp_path, scan_workflows=("Docs",)))
     assert not report.ok
     assert len(report.problems) == 1
     problem = report.problems[0]
@@ -738,7 +771,9 @@ def test_scan_workflows_check_reads_inline_and_bare_on_triggers(tmp_path):
     directory.mkdir(parents=True, exist_ok=True)
     (directory / "push-only.yml").write_text("name: Push only\non: push\n")
     (directory / "bracketed.yml").write_text("name: Bracketed\non: [push, pull_request]\n")
-    report = pa.check_scan_workflows(cfg(tmp_path, scan_workflows=("Push only", "Bracketed")))
+    report = PrAutomation.check_scan_workflows(
+        cfg(tmp_path, scan_workflows=("Push only", "Bracketed"))
+    )
     assert len(report.problems) == 1
     assert "'Push only'" in report.problems[0]
 
@@ -747,13 +782,13 @@ def test_scan_workflows_check_ignores_a_workflow_file_with_no_name_field(tmp_pat
     directory = tmp_path / ".github" / "workflows"
     directory.mkdir(parents=True, exist_ok=True)
     (directory / "nameless.yml").write_text("on:\n  push:\n")
-    report = pa.check_scan_workflows(cfg(tmp_path, scan_workflows=("Docs",)))
+    report = PrAutomation.check_scan_workflows(cfg(tmp_path, scan_workflows=("Docs",)))
     assert report.ok
 
 
 def test_scan_workflows_check_ignores_a_non_key_line_at_trigger_indentation(tmp_path):
     _workflow(tmp_path, "weird.yml", "Weird", "  push:\n  - not-a-trigger\n")
-    report = pa.check_scan_workflows(cfg(tmp_path, scan_workflows=("Weird",)))
+    report = PrAutomation.check_scan_workflows(cfg(tmp_path, scan_workflows=("Weird",)))
     assert not report.ok
     assert "'Weird'" in report.problems[0]
 
@@ -761,7 +796,7 @@ def test_scan_workflows_check_ignores_a_non_key_line_at_trigger_indentation(tmp_
 def test_scan_workflows_check_stops_reading_triggers_at_the_next_top_level_key(tmp_path):
     body = "  pull_request:\npermissions:\n  contents: read\n"
     _workflow(tmp_path, "trailing.yml", "Trailing", body)
-    report = pa.check_scan_workflows(cfg(tmp_path, scan_workflows=("Trailing",)))
+    report = PrAutomation.check_scan_workflows(cfg(tmp_path, scan_workflows=("Trailing",)))
     assert report.ok
 
 
@@ -772,10 +807,16 @@ def test_a_workflow_with_no_trigger_block_reports_no_triggers():
     pull request pass the check — which is the exact silent merge lockout this validation
     exists to prevent.
     """
-    assert pa._workflow_triggers("name: CI\njobs:\n  build:\n    runs-on: ubuntu-latest\n") == set()
-    assert pa._workflow_triggers("") == set()
+    assert (
+        PrAutomation._workflow_triggers("name: CI\njobs:\n  build:\n    runs-on: ubuntu-latest\n")
+        == set()
+    )
+    assert PrAutomation._workflow_triggers("") == set()
     # And one that does declare them is still read correctly.
-    assert pa._workflow_triggers("on:\n  pull_request:\n  push:\n") == {"pull_request", "push"}
+    assert PrAutomation._workflow_triggers("on:\n  pull_request:\n  push:\n") == {
+        "pull_request",
+        "push",
+    }
 
 
 def test_the_evaluation_never_waits_on_the_job_computing_it(tmp_path: Path):
@@ -791,7 +832,9 @@ def test_the_evaluation_never_waits_on_the_job_computing_it(tmp_path: Path):
         check(name="Evaluate current head", status="IN_PROGRESS", conclusion=None),
         check(name="PR review / gate", status="IN_PROGRESS", conclusion=None),
     ]
-    decision = pa.evaluate(pr(statusCheckRollup=rollup), cfg(tmp_path), expected_sha="abc")
+    decision = PrAutomation.evaluate(
+        pr(statusCheckRollup=rollup), cfg(tmp_path), expected_sha="abc"
+    )
     # The point is not which state it reaches but that it stops waiting on itself: the
     # rollup is complete, so evaluation proceeds instead of reporting its own job pending.
     assert decision.state != "pending", decision.reason
@@ -805,14 +848,14 @@ def test_every_job_this_workflow_publishes_is_excluded_from_its_own_rollup():
     OWN_CHECKS covers each job under the evaluate and review workflow prefixes too."""
     published = set()
     for name in ("pr-evaluate.yml", "pr-review.yml"):
-        text = (WORKFLOWS / name).read_text(encoding="utf-8")
+        text = (Action.WORKFLOWS / name).read_text(encoding="utf-8")
         published |= {
             line.split("name:", 1)[1].strip()
             for line in text.splitlines()
             if line.startswith("    name:")
         }
     assert published, "no job names parsed out of the split templates"
-    missing = sorted(job for job in published if job not in pa.OWN_CHECKS)
+    missing = sorted(job for job in published if job not in PrAutomation.own_checks())
     assert not missing, f"these publish a check but are not excluded from the rollup: {missing}"
 
 
@@ -824,12 +867,12 @@ def test_a_gating_check_belongs_to_a_workflow_that_can_re_trigger_evaluation(tmp
     the last scan to complete fired the final evaluation, `enforce` finished after it, and
     nothing looked again.
     """
-    from vibey.infrastructure.gh.config import DEFAULT_SCAN_WORKFLOWS
+    from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 
-    assert "Conventional Commits" in DEFAULT_SCAN_WORKFLOWS
-    rendered = render_workflow(WORKFLOWS / "pr-evaluate.yml", cfg(tmp_path))
+    assert "Conventional Commits" in InfrastructureGhConfig.DEFAULT_SCAN_WORKFLOWS
+    rendered = Action.render_workflow(Action.WORKFLOWS / "pr-evaluate.yml", cfg(tmp_path))
     triggers = next(line for line in rendered.splitlines() if line.strip().startswith("workflows:"))
-    for workflow in DEFAULT_SCAN_WORKFLOWS:
+    for workflow in InfrastructureGhConfig.DEFAULT_SCAN_WORKFLOWS:
         assert workflow in triggers, f"{workflow} gates but cannot re-trigger evaluation"
 
 
@@ -856,12 +899,12 @@ def test_a_superseded_runs_cancelled_jobs_do_not_block_the_gate():
             "startedAt": "2026-08-27T16:12:10Z",
         },
     ]
-    kept = pa.newest_per_name(rollup)
+    kept = PrAutomation.newest_per_name(rollup)
     assert len(kept) == 1
     assert kept[0]["conclusion"] == "SUCCESS"
 
     # Rollup order is not guaranteed, so the newest must win from either direction.
-    kept = pa.newest_per_name(list(reversed(rollup)))
+    kept = PrAutomation.newest_per_name(list(reversed(rollup)))
     assert len(kept) == 1
     assert kept[0]["conclusion"] == "SUCCESS"
 
@@ -883,7 +926,7 @@ def test_a_newer_failure_is_never_masked_by_an_older_success():
             "startedAt": "2026-08-27T11:00:00Z",
         },
     ]
-    kept = pa.newest_per_name(rollup)
+    kept = PrAutomation.newest_per_name(rollup)
     assert len(kept) == 1
     assert kept[0]["conclusion"] == "FAILURE"
 
@@ -901,7 +944,7 @@ def test_dedupe_keeps_distinct_checks_and_tolerates_missing_timestamps():
             "startedAt": "2026-08-27T11:00:00Z",
         },
     ]
-    kept = {c["name"]: c for c in pa.newest_per_name(rollup)}
+    kept = {c["name"]: c for c in PrAutomation.newest_per_name(rollup)}
     assert set(kept) == {"CI", "Provenance"}
     assert kept["CI"]["conclusion"] == "FAILURE"
 
@@ -913,62 +956,62 @@ def test_a_finding_only_the_sovereign_lane_made_is_reviewed_again_never_repaired
     whose verdict was never recorded -- and spends no repair attempt."""
     config = cfg(tmp_path)
     green = pr(statusCheckRollup=[check()])
-    local_only = pa.AutomationState(
+    local_only = AutomationState(
         "abc", "abc", review_sha="abc", review_passed=False, review_repairable=False
     )
 
-    decision = pa.evaluate(green, config, expected_sha="abc", stored=local_only)
+    decision = PrAutomation.evaluate(green, config, expected_sha="abc", stored=local_only)
 
     assert decision.state == "review"
     assert "automated repair does not act on" in decision.reason
     assert decision.repair_attempt == 0
 
     # A paid finding in a split verdict repairs exactly like any other finding.
-    paid = pa.AutomationState(
+    paid = AutomationState(
         "abc", "abc", review_sha="abc", review_passed=False, review_repairable=True
     )
-    assert pa.evaluate(green, config, expected_sha="abc", stored=paid).state == "repair"
+    assert PrAutomation.evaluate(green, config, expected_sha="abc", stored=paid).state == "repair"
 
 
 def test_a_review_records_whether_its_failure_is_repairable():
-    local = pa.updated_state(
+    local = PrAutomation.updated_state(
         pr(), {"head_sha": "abc", "pass": False, "repairable": False}, kind="review"
     )
     assert local.review_passed is False and local.review_repairable is False
 
-    paid = pa.updated_state(
+    paid = PrAutomation.updated_state(
         pr(), {"head_sha": "abc", "pass": False, "repairable": True}, kind="review"
     )
     assert paid.review_repairable is True
 
     # A review the paid lane answered whole carries no such field: the old reading stands.
-    whole = pa.updated_state(pr(), {"head_sha": "abc", "pass": False}, kind="review")
+    whole = PrAutomation.updated_state(pr(), {"head_sha": "abc", "pass": False}, kind="review")
     assert whole.review_repairable is None
-    odd = pa.updated_state(pr(), {"head_sha": "abc", "repairable": "no"}, kind="review")
+    odd = PrAutomation.updated_state(pr(), {"head_sha": "abc", "repairable": "no"}, kind="review")
     assert odd.review_repairable is None
 
     # It survives the round trip through the state comment, and a repair clears it.
-    assert pa.parse_state([{"body": pa.state_body(local, "x")}]) == local
-    repaired = pa.updated_state(
-        pr(comments=[pa.state_body(local, "x")]), {"head_sha": "def"}, kind="repair"
+    assert PrAutomation.parse_state([{"body": PrAutomation.state_body(local, "x")}]) == local
+    repaired = PrAutomation.updated_state(
+        pr(comments=[PrAutomation.state_body(local, "x")]), {"head_sha": "def"}, kind="repair"
     )
     assert repaired.review_repairable is None
 
 
 def test_a_self_heal_clears_the_recorded_repairability(tmp_path):
-    state = pa.AutomationState(
+    state = AutomationState(
         "abc", "abc", attempts=3, review_sha="abc", review_passed=False, review_repairable=False
     )
-    exhausted = [{"name": pa.EXHAUSTED_LABEL}]
-    current = pr(labels=exhausted, comments=[{"body": pa.state_body(state, "x")}])
+    exhausted = [{"name": PrAutomation.EXHAUSTED_LABEL}]
+    current = pr(labels=exhausted, comments=[{"body": PrAutomation.state_body(state, "x")}])
     saved: list = []
     forge = RecordingForge(
         change_request_with_thread=(current, ""),
         update_comment=lambda comment, body: (saved.append(body) or True, ""),
         remove_label=(True, ""),
     )
-    assert pa.self_heal(12, GhConfig(root=tmp_path, owner="owner"), forge=forge)["healed"]
-    cleared = pa.parse_state([saved[0]])
+    assert PrAutomation.self_heal(12, GhConfig(root=tmp_path, owner="owner"), forge=forge)["healed"]
+    cleared = PrAutomation.parse_state([saved[0]])
     assert cleared is not None and cleared.review_repairable is None
 
 
@@ -982,9 +1025,9 @@ def test_a_split_review_headlines_both_lanes_summaries():
         comment_on_change_request=lambda number, body: (written.append(body) or True, ""),
     )
     split = {"head_sha": "abc", "summary": "Diff fine.", "wider_summary": "Docs fine."}
-    pa.record(12, split, "review", forge=forge)
-    pa.record(12, {"head_sha": "abc", "summary": "Whole review."}, "review", forge=forge)
-    pa.record(12, {"head_sha": "abc"}, "review", forge=forge)
+    PrAutomation.record(12, split, "review", forge=forge)
+    PrAutomation.record(12, {"head_sha": "abc", "summary": "Whole review."}, "review", forge=forge)
+    PrAutomation.record(12, {"head_sha": "abc"}, "review", forge=forge)
 
     assert [body.splitlines()[-1] for body in written] == [
         "Diff fine. Docs fine.",
@@ -996,20 +1039,20 @@ def test_a_split_review_headlines_both_lanes_summaries():
 def test_the_sovereign_job_and_its_old_name_are_both_our_own_checks():
     """Renamed when it started going first; a pre-upgrade run's check on the same head
     must still be recognised as this workflow's own bookkeeping, not as a scan."""
-    assert "Sovereign diff review" in pa.OWN_JOBS
-    assert "Local review fallback" in pa.OWN_JOBS
-    assert "PR automation / Sovereign diff review" in pa.OWN_CHECKS
+    assert "Sovereign diff review" in PrAutomation.OWN_JOBS
+    assert "Local review fallback" in PrAutomation.OWN_JOBS
+    assert "PR automation / Sovereign diff review" in PrAutomation.own_checks()
 
 
 def test_the_cli_composes_the_full_review_envelope(capsys):
     import json
 
-    from vibey.cli.gh import cli
-    from vibey.infrastructure.gh.review_contract import REVIEW_CONTRACT
+    from vibey.cli.gh.services.cli import Cli
+    from vibey.infrastructure.gh.services.review_contract import ReviewContract
 
-    paid = {name: True for name in REVIEW_CONTRACT.requires_wider_context}
+    paid = {name: True for name in ReviewContract.review_contract().requires_wider_context}
     paid["findings"] = []
-    code = cli.main(
+    code = Cli.main(
         [
             "pr-automation",
             "combine",
@@ -1029,7 +1072,7 @@ def test_ready_draft_raises_the_forges_problem(tmp_path):
     missing = "the GitHub CLI (`gh`) is not installed"
     unread = RecordingForge(change_request_with_thread=(None, missing))
     with pytest.raises(RuntimeError) as raised:
-        pa.ready_draft(12, "abc", cfg(tmp_path), forge=unread)
+        PrAutomation.ready_draft(12, "abc", cfg(tmp_path), forge=unread)
     assert str(raised.value) == missing
     assert not any(call[0] == "mark_ready" for call in unread.calls)
 
@@ -1039,20 +1082,23 @@ def test_ready_draft_raises_the_forges_problem(tmp_path):
         mark_ready=(False, "HTTP 403"),
     )
     with pytest.raises(RuntimeError) as raised:
-        pa.ready_draft(12, "abc", cfg(tmp_path), forge=refused)
+        PrAutomation.ready_draft(12, "abc", cfg(tmp_path), forge=refused)
     assert str(raised.value) == "could not mark PR ready: HTTP 403"
 
 
 def test_self_heal_binds_before_removing_the_label(tmp_path):
-    exhausted = pr(labels=[{"name": pa.EXHAUSTED_LABEL}])
+    exhausted = pr(labels=[{"name": PrAutomation.EXHAUSTED_LABEL}])
     forge = RecordingForge(
         change_request_with_thread=(exhausted, ""),
         comment_on_change_request=(True, ""),
         remove_label=(True, ""),
     )
-    assert pa.self_heal(12, GhConfig(root=tmp_path), forge=forge)["healed"]
+    assert PrAutomation.self_heal(12, GhConfig(root=tmp_path), forge=forge)["healed"]
     tail = [call for call in forge.calls if call[0] in {"for_repository", "remove_label"}]
-    assert tail[-2:] == [("for_repository", "o/r"), ("remove_label", 12, pa.EXHAUSTED_LABEL)]
+    assert tail[-2:] == [
+        ("for_repository", "o/r"),
+        ("remove_label", 12, PrAutomation.EXHAUSTED_LABEL),
+    ]
 
     # The state is persisted first (one binding inside `upsert_state`); the label removal
     # then binds on its own, and a forge that cannot name the repository by then stops it.
@@ -1063,7 +1109,7 @@ def test_self_heal_binds_before_removing_the_label(tmp_path):
         repository_name=lambda: next(names),
     )
     with pytest.raises(RuntimeError, match="no repository"):
-        pa.self_heal(12, GhConfig(root=tmp_path), forge=nameless)
+        PrAutomation.self_heal(12, GhConfig(root=tmp_path), forge=nameless)
     assert not any(call[0] == "remove_label" for call in nameless.calls)
 
 
@@ -1071,21 +1117,25 @@ def test_exhausted_listing_raises_when_the_forge_cannot_list(tmp_path):
     config = GhConfig(root=tmp_path)
     down = RecordingForge(labelled_open_change_request_numbers=((), "the forge is down"))
     with pytest.raises(RuntimeError, match="the forge is down"):
-        pa.exhausted_pull_requests(config, forge=down)
+        PrAutomation.exhausted_pull_requests(config, forge=down)
     nameless = RecordingForge(repository_name=("", "no repository"))
     with pytest.raises(RuntimeError, match="no repository"):
-        pa.exhausted_pull_requests(config, forge=nameless)
+        PrAutomation.exhausted_pull_requests(config, forge=nameless)
     assert not any(call[0] == "labelled_open_change_request_numbers" for call in nameless.calls)
 
 
 def test_ensure_labels_updates_existing_definitions():
     forge = RecordingForge(create_label=(True, ""))
-    pa.ensure_labels(forge=forge)
+    PrAutomation.ensure_labels(forge=forge)
     definitions = [
-        (pa.EXTERNAL_REPAIR_LABEL, "5319E7", "Repository-owned continuation of a fork PR"),
-        (pa.REPAIRING_LABEL, "FBCA04", "Automated scan repair is in progress"),
-        (pa.EXHAUSTED_LABEL, "D93F0B", "Automated repair budget is exhausted"),
-        (pa.BLOCKED_LABEL, "B60205", "Automation requires repository-operator action"),
+        (
+            PrAutomation.EXTERNAL_REPAIR_LABEL,
+            "5319E7",
+            "Repository-owned continuation of a fork PR",
+        ),
+        (PrAutomation.REPAIRING_LABEL, "FBCA04", "Automated scan repair is in progress"),
+        (PrAutomation.EXHAUSTED_LABEL, "D93F0B", "Automated repair budget is exhausted"),
+        (PrAutomation.BLOCKED_LABEL, "B60205", "Automation requires repository-operator action"),
     ]
     forced = ("update_existing", True)
     expected = [
@@ -1105,7 +1155,7 @@ def test_ready_draft_on_github_is_todays_argv(tmp_path, fake_gh):
     draft = pr(isDraft=True, isCrossRepository=False, statusCheckRollup=[check()])
     view = ["pr", "view", "12", "--json", fields]
     fake_gh.script({" ".join(view): {"out": json.dumps(draft)}, "pr ready 12": {}})
-    result = pa.ready_draft(12, "abc", cfg(tmp_path), forge=GitHubForge(root=tmp_path))
+    result = PrAutomation.ready_draft(12, "abc", cfg(tmp_path), forge=GitHubForge(root=tmp_path))
     assert result["promoted"] is True
     cwd = str(tmp_path.resolve())
     expected = [

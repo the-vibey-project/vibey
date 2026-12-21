@@ -24,16 +24,13 @@ os.environ.setdefault("USE_MOCK_BOOTSTRAP", "true")
 os.environ.setdefault("AZURE_BOOTSTRAP_ALLOW_RESET", "1")
 os.environ.setdefault("GRAPH_WEBHOOK_CLIENT_STATE", "demo-client-state-secret")
 
-from vibey.infrastructure.bootstrap.auth import (
-    WebhookDedup,
-    install_graph_webhook_route,
-)
-from vibey.infrastructure.bootstrap.counters import _reset_counters, counter_snapshot
-from vibey.infrastructure.bootstrap.ratelimit import webhook_bucket
+from vibey.infrastructure.bootstrap.services.counters import Counters
+from vibey.infrastructure.bootstrap.services.ratelimit import Ratelimit
+from vibey.infrastructure.bootstrap.services.webhook_dedup import WebhookDedup
 
 
 def main() -> None:
-    _reset_counters()
+    Counters._reset_counters()
 
     try:
         from fastapi import FastAPI
@@ -49,10 +46,10 @@ def main() -> None:
         delivered.append(message_id)
 
     app = FastAPI()
-    bucket = webhook_bucket(name="example_webhook")
+    bucket = Ratelimit.webhook_bucket(name="example_webhook")
     dedup = WebhookDedup(ttl_seconds=600.0)
 
-    install_graph_webhook_route(
+    WebhookDedup.install_graph_webhook_route(
         app,
         "/webhooks/email",
         background_handler=process_message,
@@ -111,7 +108,7 @@ def main() -> None:
     )
     print(f"bad clientState          : status={r.status_code} body_empty={r.content == b''}")
 
-    counters = counter_snapshot()
+    counters = Counters.counter_snapshot()
 
     # ── Verified summary ───────────────────────────────────────────────
     print()

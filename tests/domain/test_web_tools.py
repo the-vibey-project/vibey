@@ -10,31 +10,24 @@ import dataclasses
 
 import pytest
 
-from vibey.domain.engine.interfaces.web_tools_interface import (
-    WebToolPolicyInterface,
-    WebToolTrustInterface,
-)
-from vibey.domain.engine.web_tools import (
-    DEFAULT_CONTENT_TYPES,
-    MAX_URL_CHARS,
-    WEB_TOOL_POLICY,
-    WEB_TOOL_TRUST,
-    WebToolRefused,
-    WebToolSettings,
-)
+from vibey.domain.engine.models.web_tool_refused import WebToolRefused
+from vibey.domain.engine.models.web_tool_settings import WebToolSettings
+from vibey.domain.engine.services.interfaces.web_tool_policy_interface import WebToolPolicyInterface
+from vibey.domain.engine.services.interfaces.web_tool_trust_interface import WebToolTrustInterface
+from vibey.domain.engine.services.web_tools import WebTools
 
 ANY = WebToolSettings()
 
 
 def _refused(url: str, settings: WebToolSettings = ANY) -> str:
     with pytest.raises(WebToolRefused) as caught:
-        WEB_TOOL_POLICY.target(url, settings)
+        WebTools.web_tool_policy().target(url, settings)
     return str(caught.value)
 
 
 def test_the_policy_and_the_trust_meet_their_seams() -> None:
-    assert isinstance(WEB_TOOL_POLICY, WebToolPolicyInterface)
-    assert isinstance(WEB_TOOL_TRUST, WebToolTrustInterface)
+    assert isinstance(WebTools.web_tool_policy(), WebToolPolicyInterface)
+    assert isinstance(WebTools.web_tool_trust(), WebToolTrustInterface)
 
 
 # -- what may be fetched -----------------------------------------------------------------------
@@ -65,12 +58,12 @@ def test_the_policy_and_the_trust_meet_their_seams() -> None:
 def test_a_public_http_or_https_url_is_a_target(
     url: str, scheme: str, host: str, port: int, target: str
 ) -> None:
-    found = WEB_TOOL_POLICY.target(url, ANY)
+    found = WebTools.web_tool_policy().target(url, ANY)
     assert (found.scheme, found.host, found.port, found.target) == (scheme, host, port, target)
 
 
 def test_what_is_shown_of_a_target_never_carries_its_query_or_fragment() -> None:
-    found = WEB_TOOL_POLICY.target("https://example.com/a/b?token=s3cret#frag", ANY)
+    found = WebTools.web_tool_policy().target("https://example.com/a/b?token=s3cret#frag", ANY)
     assert found.shown == "https://example.com/a/b"
     assert "s3cret" not in found.shown
     assert found.url == "https://example.com/a/b?token=s3cret"
@@ -217,11 +210,11 @@ def test_a_url_with_a_space_or_a_control_character_is_refused(url: str) -> None:
 
 
 def test_an_overlong_url_is_refused_before_it_is_read() -> None:
-    assert "long" in _refused("https://example.com/" + "a" * MAX_URL_CHARS)
+    assert "long" in _refused("https://example.com/" + "a" * WebTools.MAX_URL_CHARS)
 
 
 def test_a_host_named_in_unicode_is_kept_in_its_ascii_form() -> None:
-    found = WEB_TOOL_POLICY.target("https://bücher.example/", ANY)
+    found = WebTools.web_tool_policy().target("https://bücher.example/", ANY)
     assert found.host == "xn--bcher-kva.example"
 
 
@@ -229,9 +222,14 @@ def test_a_host_named_in_unicode_is_kept_in_its_ascii_form() -> None:
 
 
 def test_a_redirect_is_read_against_where_it_came_from_and_checked_again() -> None:
-    here = WEB_TOOL_POLICY.target("https://example.com/a/b", ANY)
-    assert WEB_TOOL_POLICY.follow(here, "../c?x=1", ANY).url == "https://example.com/c?x=1"
-    assert WEB_TOOL_POLICY.follow(here, "https://other.example/", ANY).host == "other.example"
+    here = WebTools.web_tool_policy().target("https://example.com/a/b", ANY)
+    assert (
+        WebTools.web_tool_policy().follow(here, "../c?x=1", ANY).url == "https://example.com/c?x=1"
+    )
+    assert (
+        WebTools.web_tool_policy().follow(here, "https://other.example/", ANY).host
+        == "other.example"
+    )
     for inward in (
         "http://127.0.0.1/",
         "https://169.254.169.254/",
@@ -241,22 +239,22 @@ def test_a_redirect_is_read_against_where_it_came_from_and_checked_again() -> No
         "https://user@example.com/",
     ):
         with pytest.raises(WebToolRefused):
-            WEB_TOOL_POLICY.follow(here, inward, ANY)
+            WebTools.web_tool_policy().follow(here, inward, ANY)
 
 
 def test_a_redirect_never_steps_down_from_https_to_http() -> None:
-    secure = WEB_TOOL_POLICY.target("https://example.com/", ANY)
+    secure = WebTools.web_tool_policy().target("https://example.com/", ANY)
     with pytest.raises(WebToolRefused, match="https"):
-        WEB_TOOL_POLICY.follow(secure, "http://example.com/", ANY)
-    plain = WEB_TOOL_POLICY.target("http://example.com/", ANY)
-    assert WEB_TOOL_POLICY.follow(plain, "https://example.com/", ANY).scheme == "https"
+        WebTools.web_tool_policy().follow(secure, "http://example.com/", ANY)
+    plain = WebTools.web_tool_policy().target("http://example.com/", ANY)
+    assert WebTools.web_tool_policy().follow(plain, "https://example.com/", ANY).scheme == "https"
 
 
 def test_a_redirect_is_held_to_the_hosts_the_person_allows() -> None:
     settings = WebToolSettings(allow_hosts=("example.com",))
-    here = WEB_TOOL_POLICY.target("https://example.com/", settings)
+    here = WebTools.web_tool_policy().target("https://example.com/", settings)
     with pytest.raises(WebToolRefused, match="allow_hosts"):
-        WEB_TOOL_POLICY.follow(here, "https://elsewhere.example/", settings)
+        WebTools.web_tool_policy().follow(here, "https://elsewhere.example/", settings)
 
 
 # -- the addresses a name resolves to ------------------------------------------------------------
@@ -276,33 +274,35 @@ def test_a_redirect_is_held_to_the_hosts_the_person_allows() -> None:
     ],
 )
 def test_an_address_a_name_resolved_to_is_refused_unless_public(address: str) -> None:
-    assert WEB_TOOL_POLICY.address_problem(address) is not None
+    assert WebTools.web_tool_policy().address_problem(address) is not None
 
 
 @pytest.mark.parametrize("address", ["93.184.216.34", "1.1.1.1", "2606:4700:4700::1111"])
 def test_a_public_address_is_one_a_fetch_may_connect_to(address: str) -> None:
-    assert WEB_TOOL_POLICY.address_problem(address) is None
+    assert WebTools.web_tool_policy().address_problem(address) is None
 
 
 # -- the hosts the person allows ----------------------------------------------------------------
 
 
 def test_any_public_host_unless_the_person_lists_them() -> None:
-    assert WEB_TOOL_POLICY.host_problem("example.com", ANY) is None
+    assert WebTools.web_tool_policy().host_problem("example.com", ANY) is None
     listed = WebToolSettings(allow_hosts=("python.org", "docs.rs"))
-    assert WEB_TOOL_POLICY.host_problem("python.org", listed) is None
-    assert WEB_TOOL_POLICY.host_problem("docs.python.org", listed) is None
-    assert WEB_TOOL_POLICY.host_problem("evilpython.org", listed) is not None
-    assert WEB_TOOL_POLICY.host_problem("python.org.evil.com", listed) is not None
+    assert WebTools.web_tool_policy().host_problem("python.org", listed) is None
+    assert WebTools.web_tool_policy().host_problem("docs.python.org", listed) is None
+    assert WebTools.web_tool_policy().host_problem("evilpython.org", listed) is not None
+    assert WebTools.web_tool_policy().host_problem("python.org.evil.com", listed) is not None
     none = WebToolSettings(allow_hosts=())
-    assert WEB_TOOL_POLICY.host_problem("example.com", none) is not None
+    assert WebTools.web_tool_policy().host_problem("example.com", none) is not None
 
 
 def test_a_denied_host_is_refused_even_when_it_is_allowed() -> None:
     settings = WebToolSettings(allow_hosts=("example.com",), deny_hosts=("ads.example.com",))
-    assert WEB_TOOL_POLICY.host_problem("example.com", settings) is None
-    assert "deny_hosts" in str(WEB_TOOL_POLICY.host_problem("ads.example.com", settings))
-    assert "deny_hosts" in str(WEB_TOOL_POLICY.host_problem("x.ads.example.com", settings))
+    assert WebTools.web_tool_policy().host_problem("example.com", settings) is None
+    assert "deny_hosts" in str(WebTools.web_tool_policy().host_problem("ads.example.com", settings))
+    assert "deny_hosts" in str(
+        WebTools.web_tool_policy().host_problem("x.ads.example.com", settings)
+    )
     assert "deny_hosts" in _refused("https://ADS.example.com./", settings)
 
 
@@ -345,8 +345,8 @@ def test_the_defaults_are_the_documented_ones() -> None:
     assert ANY.max_chars == 20_000
     assert ANY.timeout_seconds == 15.0
     assert ANY.max_redirects == 3
-    assert ANY.content_types == DEFAULT_CONTENT_TYPES
-    assert "application/pdf" not in DEFAULT_CONTENT_TYPES
+    assert ANY.content_types == WebTools.DEFAULT_CONTENT_TYPES
+    assert "application/pdf" not in WebTools.DEFAULT_CONTENT_TYPES
 
 
 @pytest.mark.parametrize(
@@ -375,15 +375,17 @@ def test_a_bound_outside_its_range_is_refused(change: dict[str, object]) -> None
 
 
 def test_nothing_is_refused_until_the_hour_holds_the_budget() -> None:
-    assert WEB_TOOL_POLICY.budget_wait((), now=10_000.0, per_hour=2) is None
-    assert WEB_TOOL_POLICY.budget_wait((9_000.0,), now=10_000.0, per_hour=2) is None
-    wait = WEB_TOOL_POLICY.budget_wait((7_000.0, 9_000.0), now=10_000.0, per_hour=2)
+    assert WebTools.web_tool_policy().budget_wait((), now=10_000.0, per_hour=2) is None
+    assert WebTools.web_tool_policy().budget_wait((9_000.0,), now=10_000.0, per_hour=2) is None
+    wait = WebTools.web_tool_policy().budget_wait((7_000.0, 9_000.0), now=10_000.0, per_hour=2)
     assert wait == pytest.approx(600.0)  # the 7_000 use leaves the hour at 10_600
-    assert WEB_TOOL_POLICY.budget_wait((5_000.0, 6_000.0), now=10_000.0, per_hour=2) is None
+    assert (
+        WebTools.web_tool_policy().budget_wait((5_000.0, 6_000.0), now=10_000.0, per_hour=2) is None
+    )
 
 
 def test_a_budget_of_zero_refuses_every_request() -> None:
-    assert WEB_TOOL_POLICY.budget_wait((), now=1.0, per_hour=0) == pytest.approx(3600.0)
+    assert WebTools.web_tool_policy().budget_wait((), now=1.0, per_hour=0) == pytest.approx(3600.0)
 
 
 # -- what a project may say ---------------------------------------------------------------------
@@ -394,13 +396,13 @@ def test_a_project_may_only_lower_a_budget_or_a_bound() -> None:
     lower = WebToolSettings(searches_per_hour=5, max_bytes=100_000, timeout_seconds=5.0)
     higher = WebToolSettings(searches_per_hour=1000, max_bytes=5_000_000, timeout_seconds=60.0)
     keys = frozenset({"searches_per_hour", "max_bytes", "timeout_seconds"})
-    narrowed = WEB_TOOL_TRUST.merge(user, lower, keys)
+    narrowed = WebTools.web_tool_trust().merge(user, lower, keys)
     assert (narrowed.searches_per_hour, narrowed.max_bytes, narrowed.timeout_seconds) == (
         5,
         100_000,
         5.0,
     )
-    kept = WEB_TOOL_TRUST.merge(user, higher, keys)
+    kept = WebTools.web_tool_trust().merge(user, higher, keys)
     assert (kept.searches_per_hour, kept.max_bytes, kept.timeout_seconds) == (10, 500_000, 10.0)
 
 
@@ -409,9 +411,11 @@ def test_a_project_may_only_lower_a_sessions_caps() -> None:
     budgets: the person grants, a project may only narrow (SP-LOOPS Phase 6, R2)."""
     user = WebToolSettings(session_searches=10, session_fetches=4)
     keys = frozenset({"session_searches", "session_fetches"})
-    lower = WEB_TOOL_TRUST.merge(user, WebToolSettings(session_searches=2, session_fetches=1), keys)
+    lower = WebTools.web_tool_trust().merge(
+        user, WebToolSettings(session_searches=2, session_fetches=1), keys
+    )
     assert (lower.session_searches, lower.session_fetches) == (2, 1)
-    higher = WEB_TOOL_TRUST.merge(
+    higher = WebTools.web_tool_trust().merge(
         user, WebToolSettings(session_searches=900, session_fetches=900), keys
     )
     assert (higher.session_searches, higher.session_fetches) == (10, 4)
@@ -419,15 +423,15 @@ def test_a_project_may_only_lower_a_sessions_caps() -> None:
 
 def test_a_key_the_project_does_not_name_is_the_users() -> None:
     user = WebToolSettings(fetches_per_hour=3)
-    assert WEB_TOOL_TRUST.merge(user, WebToolSettings(), frozenset()) == user
+    assert WebTools.web_tool_trust().merge(user, WebToolSettings(), frozenset()) == user
 
 
 def test_a_project_may_add_denied_hosts_and_never_remove_one() -> None:
     user = WebToolSettings(deny_hosts=("tracker.example",))
     project = WebToolSettings(deny_hosts=("paste.example",))
-    merged = WEB_TOOL_TRUST.merge(user, project, frozenset({"deny_hosts"}))
+    merged = WebTools.web_tool_trust().merge(user, project, frozenset({"deny_hosts"}))
     assert set(merged.deny_hosts) == {"tracker.example", "paste.example"}
-    cleared = WEB_TOOL_TRUST.merge(user, WebToolSettings(), frozenset({"deny_hosts"}))
+    cleared = WebTools.web_tool_trust().merge(user, WebToolSettings(), frozenset({"deny_hosts"}))
     assert cleared.deny_hosts == ("tracker.example",)
 
 
@@ -436,24 +440,30 @@ def test_a_project_may_narrow_the_allowed_hosts_and_never_widen_them() -> None:
     some = WebToolSettings(allow_hosts=("python.org", "example.com"))
     keys = frozenset({"allow_hosts"})
     # From any host to the project's list.
-    assert WEB_TOOL_TRUST.merge(anywhere, some, keys).allow_hosts == ("python.org", "example.com")
+    assert WebTools.web_tool_trust().merge(anywhere, some, keys).allow_hosts == (
+        "python.org",
+        "example.com",
+    )
     # A project that says nothing, or "any", keeps the person's list.
-    assert WEB_TOOL_TRUST.merge(some, anywhere, keys).allow_hosts == ("python.org", "example.com")
+    assert WebTools.web_tool_trust().merge(some, anywhere, keys).allow_hosts == (
+        "python.org",
+        "example.com",
+    )
     # Both name hosts: a host must be inside both.
     project = WebToolSettings(allow_hosts=("docs.python.org", "rust-lang.org"))
-    merged = WEB_TOOL_TRUST.merge(some, project, keys)
+    merged = WebTools.web_tool_trust().merge(some, project, keys)
     assert merged.allow_hosts == ("docs.python.org",)
     broader = WebToolSettings(allow_hosts=("org",))
-    assert WEB_TOOL_TRUST.merge(some, broader, keys).allow_hosts == ("python.org",)
+    assert WebTools.web_tool_trust().merge(some, broader, keys).allow_hosts == ("python.org",)
     # Nothing in common is nothing allowed, never anything allowed.
     disjoint = WebToolSettings(allow_hosts=("rust-lang.org",))
-    assert WEB_TOOL_TRUST.merge(some, disjoint, keys).allow_hosts == ()
+    assert WebTools.web_tool_trust().merge(some, disjoint, keys).allow_hosts == ()
 
 
 def test_a_project_may_drop_content_types_and_never_add_one() -> None:
     user = WebToolSettings(content_types=("text/html", "text/plain"))
     project = WebToolSettings(content_types=("text/plain", "application/json"))
-    merged = WEB_TOOL_TRUST.merge(user, project, frozenset({"content_types"}))
+    merged = WebTools.web_tool_trust().merge(user, project, frozenset({"content_types"}))
     assert merged.content_types == ("text/plain",)
 
 
@@ -461,14 +471,16 @@ def test_a_project_may_drop_content_types_and_never_add_one() -> None:
 
 
 def test_the_audit_record_names_who_what_and_where_and_never_the_query_or_the_url() -> None:
-    search = WEB_TOOL_POLICY.audit("search", principal="agent", outcome="ok", backend="brave")
+    search = WebTools.web_tool_policy().audit(
+        "search", principal="agent", outcome="ok", backend="brave"
+    )
     assert search == {
         "tool": "search",
         "principal": "agent",
         "outcome": "ok",
         "backend": "brave",
     }
-    fetch = WEB_TOOL_POLICY.audit(
+    fetch = WebTools.web_tool_policy().audit(
         "fetch",
         principal="device-1",
         outcome="refused",
@@ -480,7 +492,7 @@ def test_the_audit_record_names_who_what_and_where_and_never_the_query_or_the_ur
     assert fetch["reason"] == "not a public address"
     assert set(fetch) == {"tool", "principal", "outcome", "backend", "hosts", "reason"}
     with pytest.raises(ValueError):
-        WEB_TOOL_POLICY.audit(
+        WebTools.web_tool_policy().audit(
             "search", principal="agent", outcome="ok", backend="x", hosts=("a.b",)
         )
 
@@ -509,13 +521,13 @@ def test_a_timeout_that_is_not_a_number_is_refused() -> None:
 
 def test_an_audit_record_for_an_unknown_tool_or_outcome_is_refused() -> None:
     with pytest.raises(ValueError):
-        WEB_TOOL_POLICY.audit("crawl", principal="a", outcome="ok", backend="x")  # type: ignore[arg-type]
+        WebTools.web_tool_policy().audit("crawl", principal="a", outcome="ok", backend="x")  # type: ignore[arg-type]
     with pytest.raises(ValueError):
-        WEB_TOOL_POLICY.audit("search", principal="a", outcome="maybe", backend="x")  # type: ignore[arg-type]
+        WebTools.web_tool_policy().audit("search", principal="a", outcome="maybe", backend="x")  # type: ignore[arg-type]
 
 
 def test_a_failure_says_which_backends_it_asked() -> None:
-    from vibey.domain.engine.web_tools import WebToolFailed
+    from vibey.domain.engine.models.web_tool_failed import WebToolFailed
 
     assert WebToolFailed("both failed", tried=("searxng", "brave")).tried == ("searxng", "brave")
     assert WebToolFailed("down").tried == ()
@@ -543,14 +555,14 @@ def test_a_failure_says_which_backends_it_asked() -> None:
 def test_tunnelled_and_translated_forms_are_refused_unless_well_known_and_public(
     address: str,
 ) -> None:
-    assert WEB_TOOL_POLICY.address_problem(address) is not None
+    assert WebTools.web_tool_policy().address_problem(address) is not None
 
 
 @pytest.mark.parametrize("address", ["64:ff9b::808:808", "::ffff:8.8.8.8"])
 def test_well_known_nat64_and_ipv4_mapped_forms_are_judged_by_the_ipv4_inside(
     address: str,
 ) -> None:
-    assert WEB_TOOL_POLICY.address_problem(address) is None
+    assert WebTools.web_tool_policy().address_problem(address) is None
 
 
 def test_a_site_local_literal_is_refused_in_a_url() -> None:
@@ -559,7 +571,7 @@ def test_a_site_local_literal_is_refused_in_a_url() -> None:
 
 @pytest.mark.parametrize("location", ["http://[::1", "http://[zz]/", "https://[", "//[::1/x"])
 def test_a_redirect_location_that_cannot_be_read_is_a_refusal_naming_no_url(location: str) -> None:
-    here = WEB_TOOL_POLICY.target("https://example.com/a", ANY)
+    here = WebTools.web_tool_policy().target("https://example.com/a", ANY)
     with pytest.raises(WebToolRefused) as raised:
-        WEB_TOOL_POLICY.follow(here, location, ANY)
+        WebTools.web_tool_policy().follow(here, location, ANY)
     assert str(raised.value).startswith("refused: ") and "::1" not in str(raised.value)

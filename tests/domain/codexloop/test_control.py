@@ -7,27 +7,24 @@ import json
 
 import pytest
 
-from vibey.domain.codexloop.approval import ApprovalPolicy, SandboxMode
-from vibey.domain.codexloop.control import (
-    ControlCommand,
-    Prompt,
-    PromptTiming,
-    ResourceMutate,
-    SetApproval,
-    SetCwd,
-    SetEffort,
-    SetModel,
-    SetSandbox,
-    Snapshot,
-    Stop,
-    WindDownCommand,
-    parse_control,
-    stop_outranks,
-)
-from vibey.domain.codexloop.errors import ConfigurationError
-from vibey.domain.codexloop.model_profile import Effort
+from vibey.domain.codexloop.models.approval_policy import ApprovalPolicy
+from vibey.domain.codexloop.models.configuration_error import ConfigurationError
+from vibey.domain.codexloop.models.effort import Effort
+from vibey.domain.codexloop.models.prompt import Prompt
+from vibey.domain.codexloop.models.prompt_timing import PromptTiming
+from vibey.domain.codexloop.models.resource_mutate import ResourceMutate
+from vibey.domain.codexloop.models.sandbox_mode import SandboxMode
+from vibey.domain.codexloop.models.set_approval import SetApproval
+from vibey.domain.codexloop.models.set_cwd import SetCwd
+from vibey.domain.codexloop.models.set_effort import SetEffort
+from vibey.domain.codexloop.models.set_model import SetModel
+from vibey.domain.codexloop.models.set_sandbox import SetSandbox
+from vibey.domain.codexloop.models.snapshot import Snapshot
+from vibey.domain.codexloop.models.stop import Stop
+from vibey.domain.codexloop.models.wind_down_command import WindDownCommand
+from vibey.domain.codexloop.services.control_support import ControlSupport
 
-COMMANDS: tuple[ControlCommand, ...] = (
+COMMANDS: tuple[ControlSupport.ControlCommand, ...] = (
     Stop(),
     Prompt(text="keep going", timing=PromptTiming.NOW),
     Prompt(text="after this turn", timing=PromptTiming.NEXT_TURN),
@@ -43,15 +40,17 @@ COMMANDS: tuple[ControlCommand, ...] = (
 
 
 @pytest.mark.parametrize("command", COMMANDS, ids=lambda c: type(c).__name__ + repr(c))
-def test_control_command_round_trips_through_json_dict(command: ControlCommand) -> None:
+def test_control_command_round_trips_through_json_dict(
+    command: ControlSupport.ControlCommand,
+) -> None:
     data = command.to_dict()
     encoded = json.loads(json.dumps(data))
-    restored = parse_control(encoded)
+    restored = ControlSupport.parse_control(encoded)
     assert restored == command
 
 
 def test_control_command_is_the_inbox_union() -> None:
-    assert ControlCommand == (
+    assert ControlSupport.ControlCommand == (
         Stop
         | Prompt
         | SetModel
@@ -64,19 +63,19 @@ def test_control_command_is_the_inbox_union() -> None:
         | WindDownCommand
     )
     for command in COMMANDS:
-        assert isinstance(command, ControlCommand)
+        assert isinstance(command, ControlSupport.ControlCommand)
 
 
 def test_unknown_command_kind_is_rejected_not_ignored() -> None:
     with pytest.raises(ConfigurationError):
-        parse_control({"kind": "launch_missiles"})
+        ControlSupport.parse_control({"kind": "launch_missiles"})
     with pytest.raises(ConfigurationError):
-        parse_control({"kind": "STOP"})
+        ControlSupport.parse_control({"kind": "STOP"})
 
 
 def test_missing_kind_is_rejected() -> None:
     with pytest.raises(ConfigurationError):
-        parse_control({"text": "no kind here"})
+        ControlSupport.parse_control({"text": "no kind here"})
 
 
 @pytest.mark.parametrize(
@@ -106,7 +105,7 @@ def test_known_kind_missing_fields_raise_configuration_error(
     payload: dict[str, object],
 ) -> None:
     with pytest.raises(ConfigurationError):
-        parse_control(payload)
+        ControlSupport.parse_control(payload)
 
 
 @pytest.mark.parametrize(
@@ -128,14 +127,14 @@ def test_known_kind_bad_enum_strings_raise_configuration_error(
     payload: dict[str, object],
 ) -> None:
     with pytest.raises(ConfigurationError):
-        parse_control(payload)
+        ControlSupport.parse_control(payload)
 
 
 def test_resource_mutate_bad_payload_raises_configuration_error() -> None:
     with pytest.raises(ConfigurationError):
-        parse_control({"kind": "resource_mutate", "payload": "not-a-mapping"})
+        ControlSupport.parse_control({"kind": "resource_mutate", "payload": "not-a-mapping"})
     with pytest.raises(ConfigurationError):
-        parse_control({"kind": "resource_mutate", "payload": None})
+        ControlSupport.parse_control({"kind": "resource_mutate", "payload": None})
 
 
 def test_prompt_timing_values() -> None:
@@ -145,7 +144,7 @@ def test_prompt_timing_values() -> None:
 
 def test_stop_inbox_shape() -> None:
     assert Stop().to_dict() == {"kind": "stop"}
-    assert parse_control({"kind": "stop"}) == Stop()
+    assert ControlSupport.parse_control({"kind": "stop"}) == Stop()
 
 
 def test_control_variants_are_frozen_slots() -> None:
@@ -168,7 +167,7 @@ def test_wind_down_command_round_trip() -> None:
     cmd = WindDownCommand(reason="smoke test")
     data = cmd.to_dict()
     assert data == {"kind": "wind_down", "reason": "smoke test"}
-    restored = parse_control(data)
+    restored = ControlSupport.parse_control(data)
     assert restored == cmd
 
 
@@ -180,7 +179,7 @@ def test_stop_outranks_prefers_stop_over_wind_down() -> None:
         Stop(),
         Prompt(text="continue", timing=PromptTiming.NOW),
     ]
-    result = stop_outranks(commands)
+    result = ControlSupport.stop_outranks(commands)
     # Stop is preserved, wind-down is held but returned separately
     assert result.commands == [
         SetModel(model="gpt-4"),
@@ -196,7 +195,7 @@ def test_stop_outranks_without_stop_returns_all_commands() -> None:
         WindDownCommand(reason="capacity"),
         SetModel(model="gpt-4"),
     ]
-    result = stop_outranks(commands)
+    result = ControlSupport.stop_outranks(commands)
     assert result.commands == commands
     assert result.held_wind_down is None
 
@@ -207,7 +206,7 @@ def test_stop_outranks_without_wind_down_returns_all_commands() -> None:
         Stop(),
         SetModel(model="gpt-4"),
     ]
-    result = stop_outranks(commands)
+    result = ControlSupport.stop_outranks(commands)
     assert result.commands == commands
     assert result.held_wind_down is None
 
@@ -215,7 +214,7 @@ def test_stop_outranks_without_wind_down_returns_all_commands() -> None:
 def test_stop_outranks_with_only_stop_returns_stop() -> None:
     """A stop alone passes through."""
     commands = [Stop()]
-    result = stop_outranks(commands)
+    result = ControlSupport.stop_outranks(commands)
     assert result.commands == [Stop()]
     assert result.held_wind_down is None
 
@@ -223,6 +222,6 @@ def test_stop_outranks_with_only_stop_returns_stop() -> None:
 def test_stop_outranks_with_only_wind_down_returns_wind_down() -> None:
     """A wind-down alone passes through."""
     commands = [WindDownCommand(reason="test")]
-    result = stop_outranks(commands)
+    result = ControlSupport.stop_outranks(commands)
     assert result.commands == commands
     assert result.held_wind_down is None

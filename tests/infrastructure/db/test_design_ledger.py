@@ -4,11 +4,16 @@ from uuid import UUID, uuid4
 
 import asyncpg
 
-from vibey.application.engine.design import DesignEvent
-from vibey.domain.engine.engine import EngineId
-from vibey.domain.engine.ledger import EventKind, Provenance, UnrecognizedEventKind, digest_event
-from vibey.infrastructure.engine.db.design_ledger import PostgresDesignLedger
-from vibey.infrastructure.engine.db.ledger_repository import PostgresLedgerRepository
+from vibey.application.engine.models.design_event import DesignEvent
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.models.unrecognized_event_kind import UnrecognizedEventKind
+from vibey.domain.engine.services.ledger import Ledger
+from vibey.infrastructure.engine.repositories.postgres_design_ledger import PostgresDesignLedger
+from vibey.infrastructure.engine.repositories.postgres_ledger_repository import (
+    PostgresLedgerRepository,
+)
 
 
 async def test_design_events_round_trip_through_real_append_only_ledger(
@@ -51,7 +56,7 @@ async def test_a_design_kind_this_vibey_does_not_know_is_left_out_of_the_design_
             "'agent', $2, '{}'::jsonb, $3)",
             project_id,
             at,
-            digest_event({}),
+            Ledger.digest_event({}),
         )
 
     assert await ledger.all_for_project(project_id) == (known,)

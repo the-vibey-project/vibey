@@ -5,7 +5,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from vibey.application.codexloop.usecases.doctor import DoctorCheck, DoctorReport, run_doctor
+from vibey.application.codexloop.models.doctor_check import DoctorCheck
+from vibey.application.codexloop.models.doctor_report import DoctorReport
+from vibey.application.codexloop.services.doctor import Doctor
 
 
 class _Env:
@@ -18,7 +20,7 @@ class _Env:
 
 
 def test_run_doctor_delegates_to_environment(tmp_path: Path) -> None:
-    report = run_doctor(_Env(), cwd=tmp_path)
+    report = Doctor.run_doctor(_Env(), cwd=tmp_path)
     assert report.all_passed
     assert report.auth_mode == "chatgpt"
     assert report.checks[0].detail == str(tmp_path)

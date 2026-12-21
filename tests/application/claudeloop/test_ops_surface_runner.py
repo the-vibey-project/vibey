@@ -21,20 +21,19 @@ from tests.application.claudeloop.fakes import (
     ScriptedTurn,
     available_signals,
 )
-from vibey.application.claudeloop.runner import AutonomousRunner, _NullRunResources
-from vibey.domain.claudeloop.budget import Budget
-from vibey.domain.claudeloop.control import (
-    ApproveToolCommand,
-    DenyToolCommand,
-    ResourceMutateCommand,
-    ResponseFeedbackCommand,
-    ResponseRetryCommand,
-    SetCwdCommand,
-    SetPermissionModeCommand,
-    SlashCommand,
-    StopCommand,
-)
-from vibey.domain.claudeloop.slash import parse_slash, slash_to_prompt
+from vibey.application.claudeloop.services._null_run_resources import _NullRunResources
+from vibey.application.claudeloop.services.autonomous_runner import AutonomousRunner
+from vibey.domain.claudeloop.models.approve_tool_command import ApproveToolCommand
+from vibey.domain.claudeloop.models.budget import Budget
+from vibey.domain.claudeloop.models.deny_tool_command import DenyToolCommand
+from vibey.domain.claudeloop.models.resource_mutate_command import ResourceMutateCommand
+from vibey.domain.claudeloop.models.response_feedback_command import ResponseFeedbackCommand
+from vibey.domain.claudeloop.models.response_retry_command import ResponseRetryCommand
+from vibey.domain.claudeloop.models.set_cwd_command import SetCwdCommand
+from vibey.domain.claudeloop.models.set_permission_mode_command import SetPermissionModeCommand
+from vibey.domain.claudeloop.models.slash_command import SlashCommand
+from vibey.domain.claudeloop.models.stop_command import StopCommand
+from vibey.domain.claudeloop.services.parsed_slash import ParsedSlash
 
 NOW = datetime(2026, 8, 9, 12, 0, tzinfo=UTC)
 
@@ -59,12 +58,12 @@ def test_control_validation_edges() -> None:
 
 def test_slash_validation_and_args() -> None:
     with pytest.raises(ValueError):
-        parse_slash("status")
+        ParsedSlash.parse_slash("status")
     with pytest.raises(ValueError):
-        parse_slash("/")
-    parsed = parse_slash("/compact extra args")
+        ParsedSlash.parse_slash("/")
+    parsed = ParsedSlash.parse_slash("/compact extra args")
     assert parsed.args == "extra args"
-    assert "arguments: extra args" in slash_to_prompt(parsed)
+    assert "arguments: extra args" in ParsedSlash.slash_to_prompt(parsed)
 
 
 def test_null_run_resources() -> None:
@@ -193,8 +192,8 @@ async def test_response_retry_resends_last_prompt() -> None:
 
 
 async def test_real_attach_mid_run(tmp_path: Path) -> None:
-    from vibey.infrastructure.claudeloop.resources.adapter import ResourcePortAdapter
-    from vibey.infrastructure.claudeloop.resources.store import RunResourceStore
+    from vibey.infrastructure.claudeloop.repositories.run_resource_store import RunResourceStore
+    from vibey.infrastructure.claudeloop.services.resource_port_adapter import ResourcePortAdapter
 
     store = RunResourceStore(tmp_path / "resources")
     adapter = ResourcePortAdapter(store)

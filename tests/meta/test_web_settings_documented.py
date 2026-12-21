@@ -8,8 +8,8 @@ import dataclasses
 import re
 from pathlib import Path
 
-from vibey.domain.engine.web_tools import WebToolSettings
-from vibey.infrastructure.engine.web.web_settings_loader import KEYS
+from vibey.domain.engine.models.web_tool_settings import WebToolSettings
+from vibey.infrastructure.engine.services.web_tool_settings_loader import WebToolSettingsLoader
 
 DOC = Path(__file__).resolve().parents[2] / "docs" / "reference" / "configuration.md"
 
@@ -23,7 +23,7 @@ def _documented_keys() -> set[str]:
 
 def test_the_web_table_documents_exactly_the_settings_and_the_loader_reads_them_all() -> None:
     fields = {field.name for field in dataclasses.fields(WebToolSettings)}
-    assert fields == KEYS
+    assert fields == WebToolSettingsLoader.KEYS
     documented = _documented_keys()
     assert fields - documented == set(), "undocumented [web] keys"
     assert documented - fields == set(), "documented [web] keys that do not exist"

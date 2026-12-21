@@ -8,18 +8,20 @@ import re
 
 import pytest
 
-from vibey.infrastructure.runners.credential_shapes import (
-    REDACTED,
-    CredentialShape,
-    RunCursor,
-)
-from vibey.infrastructure.runners.interfaces.credential_redaction_interface import (
+from vibey.infrastructure.runners.services.credential_shape import CredentialShape
+from vibey.infrastructure.runners.services.credential_shapes import CredentialShapes
+from vibey.infrastructure.runners.services.interfaces.credential_shape_interface import (
     CredentialShapeInterface,
+)
+from vibey.infrastructure.runners.services.interfaces.secret_text_redactor_interface import (
     SecretTextRedactorInterface,
+)
+from vibey.infrastructure.runners.services.interfaces.structured_redactor_interface import (
     StructuredRedactorInterface,
 )
-from vibey.infrastructure.runners.secret_text_redactor import SecretTextRedactor
-from vibey.infrastructure.runners.structured_redactor import StructuredRedactor
+from vibey.infrastructure.runners.services.run_cursor import RunCursor
+from vibey.infrastructure.runners.services.secret_text_redactor import SecretTextRedactor
+from vibey.infrastructure.runners.services.structured_redactor import StructuredRedactor
 
 _DEFAULT = SecretTextRedactor()
 _LOOSE = SecretTextRedactor(SecretTextRedactor.ALL_SHAPES)
@@ -45,7 +47,7 @@ _FORMER_DEFAULT_SHAPES = {
 
 @pytest.mark.parametrize("secret", _FORMER_DEFAULT_SHAPES.values(), ids=_FORMER_DEFAULT_SHAPES)
 def test_every_former_shape_is_still_redacted_by_the_default_catalogue(secret: str) -> None:
-    assert _DEFAULT.redact(f"x {secret} y") == f"x {REDACTED} y"
+    assert _DEFAULT.redact(f"x {secret} y") == f"x {CredentialShapes.REDACTED} y"
 
 
 _FORMER_LOOSE_SHAPES = {
@@ -56,7 +58,7 @@ _FORMER_LOOSE_SHAPES = {
 
 @pytest.mark.parametrize("secret", _FORMER_LOOSE_SHAPES.values(), ids=_FORMER_LOOSE_SHAPES)
 def test_the_loose_shapes_keep_what_the_runner_logs_always_redacted(secret: str) -> None:
-    assert _LOOSE.redact(f"x {secret} y") == f"x {REDACTED} y"
+    assert _LOOSE.redact(f"x {secret} y") == f"x {CredentialShapes.REDACTED} y"
     assert _DEFAULT.redact(f"x {secret} y") == f"x {secret} y"  # free text is left alone
 
 
@@ -72,11 +74,11 @@ def test_a_clean_string_comes_back_as_the_same_object() -> None:
 
 
 def test_a_secret_glued_to_another_and_one_hiding_inside_another_leave_no_byte() -> None:
-    assert _DEFAULT.redact("Bearer sk-AAAAAAAAAAAAAAAA.rest") == REDACTED
+    assert _DEFAULT.redact("Bearer sk-AAAAAAAAAAAAAAAA.rest") == CredentialShapes.REDACTED
     glued = "sk-" + "A" * 16 + "sk-" + "B" * 16
-    assert _DEFAULT.redact(f"x {glued} y") == f"x {REDACTED} y"
+    assert _DEFAULT.redact(f"x {glued} y") == f"x {CredentialShapes.REDACTED} y"
     touching = "AKIA" + "A" * 16 + "AKIA" + "B" * 16
-    assert _DEFAULT.redact(touching) == REDACTED + REDACTED
+    assert _DEFAULT.redact(touching) == CredentialShapes.REDACTED + CredentialShapes.REDACTED
     assert _DEFAULT.spans(f"{touching}") == [(0, 20), (20, 40)]
 
 
@@ -100,8 +102,10 @@ def test_the_engine_and_a_shape_satisfy_their_declared_seams() -> None:
 def test_the_engine_takes_its_shapes_as_configuration() -> None:
     needle = CredentialShape("needle", (("", "0-9", 2, 3),))
     redactor = SecretTextRedactor((needle,))
-    assert redactor.redact("a needle12, needle7") == f"a {REDACTED}, needle7"
-    assert redactor.redact("needle12345") == f"{REDACTED}45"  # a run is capped at its maximum
+    assert redactor.redact("a needle12, needle7") == f"a {CredentialShapes.REDACTED}, needle7"
+    assert (
+        redactor.redact("needle12345") == f"{CredentialShapes.REDACTED}45"
+    )  # a run is capped at its maximum
     assert SecretTextRedactor(()).redact("Bearer abcdefghijkl") == "Bearer abcdefghijkl"
 
 
@@ -136,7 +140,7 @@ def test_every_catalogue_shape_passes_its_own_checks() -> None:
 
 def test_a_shape_needs_every_separator_and_every_run_minimum() -> None:
     jwt = "eyJ" + "a" * 10 + "." + "b" * 10 + "." + "c" * 10
-    assert _DEFAULT.redact(jwt) == REDACTED
+    assert _DEFAULT.redact(jwt) == CredentialShapes.REDACTED
     assert _DEFAULT.redact(jwt.replace(".", "_", 1)) == jwt.replace(".", "_", 1)
     assert _DEFAULT.redact(jwt[:-1]) == jwt[:-1]
 
@@ -161,10 +165,10 @@ def test_secret_keys_are_redacted_whole_and_text_is_scrubbed_at_any_depth() -> N
     }
     assert redactor.redact(data) == {
         "X-Api-Key": "<x>",
-        "note": f"use {REDACTED}",
-        "deep": [{"password": "<x>"}, (REDACTED, 3, None, True)],
+        "note": f"use {CredentialShapes.REDACTED}",
+        "deep": [{"password": "<x>"}, (CredentialShapes.REDACTED, 3, None, True)],
     }
-    assert redactor.redact_string("sk-" + "a" * 16) == REDACTED
+    assert redactor.redact_string("sk-" + "a" * 16) == CredentialShapes.REDACTED
 
 
 def test_a_sensitive_key_list_is_configuration() -> None:

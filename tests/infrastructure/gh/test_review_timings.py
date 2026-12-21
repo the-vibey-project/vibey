@@ -22,6 +22,8 @@ import itertools
 import json
 import math
 import pathlib
+import time
+import urllib
 import urllib.error
 from collections.abc import Mapping
 from typing import Any
@@ -34,24 +36,30 @@ from tests.infrastructure.gh.test_local_review import (  # type: ignore[import-n
     _outcome,
     _verdict,
 )
-from vibey.cli.gh import cli
-from vibey.infrastructure.gh import local_review
-from vibey.infrastructure.gh.fit import ContextSizer
-from vibey.infrastructure.gh.interfaces.review_timings_interface import (
-    RequestLogInterface,
+from vibey.cli.gh.services.cli import Cli
+from vibey.infrastructure.gh.models.model_too_slow import ModelTooSlow
+from vibey.infrastructure.gh.models.review_refused import ReviewRefused
+from vibey.infrastructure.gh.services.context_sizer import ContextSizer
+from vibey.infrastructure.gh.services.interfaces.request_log_interface import RequestLogInterface
+from vibey.infrastructure.gh.services.interfaces.review_timings_interface import (
     ReviewTimingsInterface,
-    RunnerLabelInterface,
+)
+from vibey.infrastructure.gh.services.interfaces.runner_label_interface import RunnerLabelInterface
+from vibey.infrastructure.gh.services.interfaces.timings_group_interface import (
     TimingsGroupInterface,
+)
+from vibey.infrastructure.gh.services.interfaces.timings_report_interface import (
     TimingsReportInterface,
 )
-from vibey.infrastructure.gh.review_timings import (
-    MINIMUM_OBSERVATIONS,
-    RequestLog,
-    ReviewTimings,
-    RunnerLabel,
-    TimingsGroup,
-    TimingsReport,
-)
+from vibey.infrastructure.gh.services.local_review import LocalReview
+from vibey.infrastructure.gh.services.request_deadline import RequestDeadline
+from vibey.infrastructure.gh.services.request_log import RequestLog
+from vibey.infrastructure.gh.services.review_timings import ReviewTimings
+from vibey.infrastructure.gh.services.runner_label import RunnerLabel
+from vibey.infrastructure.gh.services.slot_wait import SlotWait
+from vibey.infrastructure.gh.services.sovereign_review import SovereignReview
+from vibey.infrastructure.gh.services.timings_group import TimingsGroup
+from vibey.infrastructure.gh.services.timings_report import TimingsReport
 
 # The request flags every review here is run with, so what it records can be worked out
 # exactly: a 65,536-token window, a 16,384-token reserve, three characters a token, and the
@@ -102,7 +110,7 @@ def clock() -> _Clock:
 @pytest.fixture
 def slept(monkeypatch: pytest.MonkeyPatch) -> list[float]:
     waits: list[float] = []
-    monkeypatch.setattr(local_review.time, "sleep", waits.append)
+    monkeypatch.setattr(time, "sleep", waits.append)
     return waits
 
 
@@ -137,12 +145,12 @@ def _model(monkeypatch, clock: _Clock, answer=None, took: float = 95.25, **extra
         clock.now += took
         return _answer(request, answer or _verdict(), **_counters(payload, **extra))
 
-    monkeypatch.setattr(local_review.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
     return sent
 
 
 class _Server:
-    """A model server as `vibey.infrastructure.gh.slots.OllamaClient` speaks to one, for the slot probe."""
+    """A model server as `vibey.infrastructure.gh.services.ollama_client.OllamaClient` speaks to one, for the slot probe."""
 
     def __init__(self, clock: _Clock, *, status: int = 200, took: float = 4.0, up: bool = True):
         self.base_url = ""
@@ -179,13 +187,13 @@ class _Server:
 
 
 def _serve_probes(monkeypatch, server: _Server) -> None:
-    monkeypatch.setattr(local_review.SlotWait, "_connect", lambda self, base_url: server)
+    monkeypatch.setattr(SlotWait, "_connect", lambda self, base_url: server)
 
 
 def _review(tmp_path, clock, *extra: str, environ=None) -> tuple[int, dict]:
     record = tmp_path / "outcome.json"
     argv = ["--diff", str(_diff(tmp_path)), *FLAGS, "--outcome", str(record), *extra]
-    status = local_review.review(argv, environ=HOSTED if environ is None else environ, clock=clock)
+    status = LocalReview.review(argv, environ=HOSTED if environ is None else environ, clock=clock)
     return status, _outcome(record)
 
 
@@ -209,7 +217,7 @@ def test_an_answered_request_records_what_it_sent_its_deadline_its_time_and_olla
     }
     ((payload,),) = [sent]
     chars, tokens = _sent_size(payload)
-    seconds = local_review.RequestDeadline(30, 40, 2).seconds(tokens, 16384)
+    seconds = RequestDeadline(30, 40, 2).seconds(tokens, 16384)
     read = (payload["options"]["num_ctx"] - 16384) // 2
     assert payload["_timeout"] == seconds  # the deadline recorded is the one it was sent with
     assert record["requests"] == [
@@ -260,9 +268,9 @@ def test_recording_changes_nothing_the_review_prints_or_decides(
     _model(monkeypatch, clock, answer=_verdict(summary="fine", findings=[]))
     argv = ["--diff", str(_diff(tmp_path)), *FLAGS, "--slot-wait-seconds", "0"]
 
-    assert local_review.review(argv, environ={}, clock=clock) == 0
+    assert LocalReview.review(argv, environ={}, clock=clock) == 0
     without = capsys.readouterr().out
-    assert local_review.review([*argv, "--outcome", str(tmp_path / "o.json")], clock=clock) == 0
+    assert LocalReview.review([*argv, "--outcome", str(tmp_path / "o.json")], clock=clock) == 0
     assert capsys.readouterr().out == without
 
 
@@ -275,7 +283,7 @@ def test_the_runner_is_read_from_the_process_environment_by_default(monkeypatch,
     record = tmp_path / "outcome.json"
 
     argv = ["--diff", str(_diff(tmp_path)), *FLAGS, "--slot-wait-seconds", "0"]
-    assert local_review.review([*argv, "--outcome", str(record)], clock=clock) == 0
+    assert LocalReview.review([*argv, "--outcome", str(record)], clock=clock) == 0
 
     assert _outcome(record)["runner"] == {"os": "Linux"}
 
@@ -291,7 +299,7 @@ def test_a_request_slow_on_its_input_is_recorded_with_its_slot_probe(monkeypatch
         clock.now += timeout
         raise TimeoutError("timed out")
 
-    monkeypatch.setattr(local_review.urllib.request, "urlopen", times_out)
+    monkeypatch.setattr(urllib.request, "urlopen", times_out)
 
     status, record = _review(tmp_path, clock, "--slot-wait-seconds", "900")
 
@@ -334,7 +342,7 @@ def test_a_request_slow_on_its_input_is_recorded_with_its_slot_probe(monkeypatch
 def test_a_busy_model_records_each_probe_and_sends_no_request(monkeypatch, clock, tmp_path, slept):
     _serve_probes(monkeypatch, _Server(clock, status=0, took=1.0))
     sent: list[object] = []
-    monkeypatch.setattr(local_review.urllib.request, "urlopen", lambda *a, **k: sent.append(a))
+    monkeypatch.setattr(urllib.request, "urlopen", lambda *a, **k: sent.append(a))
 
     status, record = _review(tmp_path, clock, "--slot-wait-seconds", "1")
 
@@ -376,7 +384,7 @@ def test_a_probe_that_fails_unnamed_is_recorded_as_unknown(clock):
             raise RuntimeError("the client itself broke")
 
     log = RequestLog(clock=clock)
-    wait = local_review.SlotWait(5, client=lambda base_url: _Broken(clock), log=log)
+    wait = SlotWait(5, client=lambda base_url: _Broken(clock), log=log)
 
     with pytest.raises(RuntimeError):
         wait.wait("http://h:1", "m", 4096)
@@ -411,7 +419,7 @@ def test_a_request_the_transport_failed_records_its_code_and_each_attempt(
         clock.now += 3.0
         raise raised
 
-    monkeypatch.setattr(local_review.urllib.request, "urlopen", fail)
+    monkeypatch.setattr(urllib.request, "urlopen", fail)
 
     status, record = _review(tmp_path, clock, "--slot-wait-seconds", "0")
 
@@ -450,7 +458,7 @@ def test_a_reply_that_is_not_json_is_recorded_as_unusable(monkeypatch, clock, tm
         def __exit__(self, *_: object) -> None:
             return None
 
-    monkeypatch.setattr(local_review.urllib.request, "urlopen", lambda *a, **k: _Garbled())
+    monkeypatch.setattr(urllib.request, "urlopen", lambda *a, **k: _Garbled())
 
     status, record = _review(tmp_path, clock, "--slot-wait-seconds", "0")
 
@@ -470,11 +478,11 @@ def test_a_request_interrupted_unnamed_is_closed_as_unknown_and_still_raised(mon
         clock.now += 120.0
         raise _Cancelled
 
-    monkeypatch.setattr(local_review.urllib.request, "urlopen", cancelled)
+    monkeypatch.setattr(urllib.request, "urlopen", cancelled)
     log = RequestLog(clock=clock)
 
     with pytest.raises(_Cancelled):
-        local_review.call_ollama("http://h:1", "m", "+ a\n", 100, 45, sizer=SIZER, log=log)
+        LocalReview.call_ollama("http://h:1", "m", "+ a\n", 100, 45, sizer=SIZER, log=log)
 
     ((entry,),) = [log.entries()]
     assert (entry["finished"], entry["code"], entry["elapsed_seconds"]) == (True, "unknown", 120.0)
@@ -486,8 +494,8 @@ def test_a_request_interrupted_unnamed_is_closed_as_unknown_and_still_raised(mon
 @pytest.mark.parametrize(
     ("error", "code"),
     [
-        (local_review.ReviewRefused("x", code="prompt_truncated"), "prompt_truncated"),
-        (local_review.ModelTooSlow("slow"), "model_timeout"),
+        (ReviewRefused("x", code="prompt_truncated"), "prompt_truncated"),
+        (ModelTooSlow("slow"), "model_timeout"),
         (TimeoutError(), "model_timeout"),
         (urllib.error.URLError(TimeoutError()), "model_timeout"),
         (OSError("socket died"), "model_unreachable"),
@@ -499,7 +507,7 @@ def test_a_request_interrupted_unnamed_is_closed_as_unknown_and_still_raised(mon
     ],
 )
 def test_every_way_a_request_ends_is_a_code_in_the_closed_vocabulary(error, code):
-    assert local_review.SIZED_CHAT.code(error) == code
+    assert LocalReview.sized_chat().code(error) == code
 
 
 def test_a_review_with_no_log_sends_exactly_what_one_with_a_log_sends(monkeypatch, clock):
@@ -508,7 +516,7 @@ def test_a_review_with_no_log_sends_exactly_what_one_with_a_log_sends(monkeypatc
     sent = _model(monkeypatch, clock)
     log = RequestLog(clock=clock)
     verdicts = [
-        local_review.SovereignReview("http://h:1", "m", 10**6, 30, SIZER, log=chosen).run("+ a\n")
+        SovereignReview("http://h:1", "m", 10**6, 30, SIZER, log=chosen).run("+ a\n")
         for chosen in (None, log)
     ]
 
@@ -534,7 +542,7 @@ def test_each_part_of_a_chunked_review_is_recorded_by_part_and_attempt(
 
     argv = ["--diff", str(diff), *FLAGS, "--max-chars", str(len(files[0]) + 10)]
     argv += ["--slot-wait-seconds", "0", "--outcome", str(record)]
-    assert local_review.review(argv, environ={}, clock=clock) == 0
+    assert LocalReview.review(argv, environ={}, clock=clock) == 0
 
     said = _outcome(record)
     assert said["runner"] == {}
@@ -559,13 +567,13 @@ def test_a_record_is_kept_on_disk_while_a_request_is_waited_on(monkeypatch, cloc
         clock.now += 5.0
         return _answer(request, _verdict(), **_counters(json.loads(request.data)))
 
-    monkeypatch.setattr(local_review.urllib.request, "urlopen", look_while_waiting)
+    monkeypatch.setattr(urllib.request, "urlopen", look_while_waiting)
 
     argv = ["--diff", str(_diff(tmp_path)), *FLAGS, "--slot-wait-seconds", "0"]
-    assert local_review.review([*argv, "--outcome", str(record)], environ={}, clock=clock) == 0
+    assert LocalReview.review([*argv, "--outcome", str(record)], environ={}, clock=clock) == 0
 
     ((during,),) = [seen]
-    assert (during["code"], during["reason"]) == ("unknown", local_review.IN_PROGRESS_REASON)
+    assert (during["code"], during["reason"]) == ("unknown", LocalReview.IN_PROGRESS_REASON)
     ((waiting,),) = [during["requests"]]
     assert (waiting["finished"], waiting["elapsed_seconds"], waiting["code"]) == (False, None, None)
     assert waiting["deadline_seconds"] > 0
@@ -582,10 +590,10 @@ def test_a_record_that_cannot_be_kept_while_waiting_changes_nothing(monkeypatch,
         record.parent.mkdir()
         return _answer(request, _verdict(), **_counters(json.loads(request.data)))
 
-    monkeypatch.setattr(local_review.urllib.request, "urlopen", make_room)
+    monkeypatch.setattr(urllib.request, "urlopen", make_room)
 
     argv = ["--diff", str(_diff(tmp_path)), *FLAGS, "--slot-wait-seconds", "0"]
-    assert local_review.review([*argv, "--outcome", str(record)], environ={}, clock=clock) == 0
+    assert LocalReview.review([*argv, "--outcome", str(record)], environ={}, clock=clock) == 0
     assert _outcome(record)["code"] == "reviewed"
 
 
@@ -642,7 +650,7 @@ def test_the_log_stamps_part_attempt_and_time_and_reports_every_change(clock):
 def test_the_log_reads_the_monotonic_clock_without_one(monkeypatch):
     ticks = itertools.chain([10.0, 10.0], itertools.repeat(13.0))
     monkeypatch.setattr(
-        "vibey.infrastructure.gh.review_timings.time.monotonic", lambda: next(ticks)
+        "vibey.infrastructure.gh.services.review_timings.time.monotonic", lambda: next(ticks)
     )
     log = RequestLog()
 
@@ -689,7 +697,7 @@ def test_a_malformed_reply_is_never_read_as_a_figure(body, figures):
 
 
 def test_a_deadline_records_the_basis_it_was_derived_from():
-    scaled = local_review.RequestDeadline(600, 40, 2)
+    scaled = RequestDeadline(600, 40, 2)
     assert scaled.basis(41152, 16384) == {
         "scaled": True,
         "floor_seconds": 600,
@@ -698,7 +706,7 @@ def test_a_deadline_records_the_basis_it_was_derived_from():
         "prompt_tokens": 41152,
         "output_tokens": 16384,
     }
-    assert local_review.RequestDeadline(600).basis(1, 1)["scaled"] is False
+    assert RequestDeadline(600).basis(1, 1)["scaled"] is False
 
 
 # --- the runner -------------------------------------------------------------------------------
@@ -900,7 +908,7 @@ def test_the_report_groups_by_model_and_runner_and_reads_ollamas_rates(artifacts
     assert hosted["suggestion"] == {
         "enough": True,
         "observations": 5,
-        "minimum": MINIMUM_OBSERVATIONS,
+        "minimum": ReviewTimings.MINIMUM_OBSERVATIONS,
         "prompt_tokens_per_second": 41,
         "output_tokens_per_second": 2,
     }
@@ -1015,7 +1023,9 @@ def test_a_minimum_under_one_is_refused(minimum):
 
 
 def test_the_report_reads_the_wall_clock_without_one(monkeypatch, tmp_path):
-    monkeypatch.setattr("vibey.infrastructure.gh.review_timings.time.time", lambda: READ_AT)
+    monkeypatch.setattr(
+        "vibey.infrastructure.gh.services.review_timings.time.time", lambda: READ_AT
+    )
 
     assert ReviewTimings().report([tmp_path]).read_at == "2026-09-21T14:13:20Z"
 
@@ -1033,27 +1043,27 @@ def test_every_class_stands_behind_its_interface():
 
 
 def test_the_command_prints_the_report_and_its_json(artifacts, capsys):
-    assert cli.main(["review-timings", str(artifacts / "run-1")]) == 0
+    assert Cli.main(["review-timings", str(artifacts / "run-1")]) == 0
     assert "gpt-oss:20b on github-hosted Linux ARM64" in capsys.readouterr().out
 
-    assert cli.main(["review-timings", str(artifacts), "--json", "--minimum", "1"]) == 0
+    assert Cli.main(["review-timings", str(artifacts), "--json", "--minimum", "1"]) == 0
     said = json.loads(capsys.readouterr().out)
     assert len(said["groups"]) == 3
     assert all(group["suggestion"]["minimum"] == 1 for group in said["groups"])
 
-    assert cli.main(["review-timings", str(artifacts), "--by-runner-name", "--json"]) == 0
+    assert Cli.main(["review-timings", str(artifacts), "--by-runner-name", "--json"]) == 0
     assert len(json.loads(capsys.readouterr().out)["groups"]) == 4
 
 
 def test_the_command_fails_when_it_read_no_record_and_refuses_a_bad_minimum(tmp_path, capsys):
     _write(tmp_path / "verdict.json", {"pass": True})
 
-    assert cli.main(["review-timings", str(tmp_path)]) == 1
+    assert Cli.main(["review-timings", str(tmp_path)]) == 1
     captured = capsys.readouterr()
     assert "no local-review outcome record was read" in captured.err
     assert "verdict.json: not a local-review outcome record" in captured.out
 
-    assert cli.main(["review-timings", str(tmp_path), "--minimum", "0"]) == 2
+    assert Cli.main(["review-timings", str(tmp_path), "--minimum", "0"]) == 2
     assert "at least 1" in capsys.readouterr().err
 
 
@@ -1069,7 +1079,7 @@ def test_what_a_review_records_is_what_the_report_reads(monkeypatch, clock, tmp_
         record.parent.mkdir(parents=True)
         argv = ["--diff", str(_diff(tmp_path)), *FLAGS, "--slot-wait-seconds", "0"]
         argv += ["--outcome", str(record)]
-        assert local_review.review(argv, environ=HOSTED, clock=clock) == 0
+        assert LocalReview.review(argv, environ=HOSTED, clock=clock) == 0
     capsys.readouterr()
 
     ((group,),) = [ReviewTimings().report([tmp_path / "artifacts"]).as_json()["groups"]]

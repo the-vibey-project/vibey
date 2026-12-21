@@ -6,16 +6,12 @@ import math
 
 import pytest
 
-from vibey.domain.engine.acp.modes import MODE_CATALOGUE, MODE_SCOPES
-from vibey.domain.engine.acp.settings import (
-    FLOAT_MINIMA,
-    INTEGER_MINIMA,
-    KNOWN_MODES,
-    AcpSettings,
-    InvalidAcpSettings,
-)
-from vibey.domain.engine.errors import VibeyError
-from vibey.domain.engine.hub_scope import HubScope
+from vibey.domain.engine.models.hub_scope import HubScope
+from vibey.domain.engine.models.invalid_acp_settings import InvalidAcpSettings
+from vibey.domain.engine.models.modes import Modes
+from vibey.domain.engine.models.settings import Settings
+from vibey.domain.engine.models.vibey_error import VibeyError
+from vibey.domain.engine.services.acp_settings import AcpSettings
 
 
 def test_the_defaults_are_valid() -> None:
@@ -23,11 +19,11 @@ def test_the_defaults_are_valid() -> None:
 
 
 def test_mode_ids_are_defined_once() -> None:
-    assert set(KNOWN_MODES) == set(MODE_CATALOGUE) == set(MODE_SCOPES)
+    assert set(Settings.KNOWN_MODES) == set(Modes.MODE_CATALOGUE) == set(Modes.MODE_SCOPES)
 
 
 def test_no_mode_holds_spend_bump_or_workflows() -> None:
-    for scopes in MODE_SCOPES.values():
+    for scopes in Modes.MODE_SCOPES.values():
         assert not scopes & {HubScope.SPEND, HubScope.BUMP, HubScope.WORKFLOWS}
 
 
@@ -50,8 +46,8 @@ def test_no_mode_holds_spend_bump_or_workflows() -> None:
         ("live_poll_seconds", math.inf),
         ("cancel_grace_seconds", -math.inf),
         ("cancel_grace_seconds", -0.5),
-        *[(key, minimum - 1) for key, minimum in INTEGER_MINIMA.items()],
-        *[(key, minimum - 0.1) for key, minimum in FLOAT_MINIMA.items()],
+        *[(key, minimum - 1) for key, minimum in Settings.INTEGER_MINIMA.items()],
+        *[(key, minimum - 0.1) for key, minimum in Settings.FLOAT_MINIMA.items()],
     ],
 )
 def test_direct_construction_refuses_invalid_values_by_name(field: str, value: object) -> None:

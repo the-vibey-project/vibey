@@ -17,11 +17,8 @@ from collections.abc import Iterator
 
 import pytest
 
-from vibey.infrastructure.bootstrap.counters import counter_snapshot
-from vibey.infrastructure.bootstrap.transports.sumologic import (
-    SumoLogicHandler,
-    make_sumo_logic_handler,
-)
+from vibey.infrastructure.bootstrap.controllers.sumo_logic_handler import SumoLogicHandler
+from vibey.infrastructure.bootstrap.services.counters import Counters
 
 
 class _FakeResp:
@@ -120,35 +117,35 @@ def test_success_counters() -> None:
         h.flush()
     finally:
         h.close()
-    snap = counter_snapshot()
+    snap = Counters.counter_snapshot()
     assert snap.get("sumologic.transport.ok", 0) >= 1
     assert snap.get("sumologic.transport.records", 0) == 2
 
 
 def test_429_bumps_throttled_and_error_and_drops() -> None:
     h, rec = _handler(status_code=429)
-    before = counter_snapshot().get("sumologic.transport.throttled", 0)
+    before = Counters.counter_snapshot().get("sumologic.transport.throttled", 0)
     try:
         h.emit(_record())
         h.flush()  # must not raise
     finally:
         h.close()
-    snap = counter_snapshot()
+    snap = Counters.counter_snapshot()
     assert snap.get("sumologic.transport.throttled", 0) == before + 1
     assert snap.get("sumologic.transport.error", 0) >= 1
     assert len(rec.calls) >= 1  # posted (and dropped) — not retried in-handler
 
 
 def test_401_bumps_error_but_not_throttled() -> None:
-    before_thr = counter_snapshot().get("sumologic.transport.throttled", 0)
-    before_err = counter_snapshot().get("sumologic.transport.error", 0)
+    before_thr = Counters.counter_snapshot().get("sumologic.transport.throttled", 0)
+    before_err = Counters.counter_snapshot().get("sumologic.transport.error", 0)
     h, _rec = _handler(status_code=401)
     try:
         h.emit(_record())
         h.flush()
     finally:
         h.close()
-    snap = counter_snapshot()
+    snap = Counters.counter_snapshot()
     assert snap.get("sumologic.transport.error", 0) == before_err + 1
     assert snap.get("sumologic.transport.throttled", 0) == before_thr  # unchanged
 
@@ -160,13 +157,13 @@ def test_never_raises_on_network_exception_and_bumps_error() -> None:
         raise ConnectionError("down")
 
     h._session.post = boom  # type: ignore[method-assign]
-    before = counter_snapshot().get("sumologic.transport.error", 0)
+    before = Counters.counter_snapshot().get("sumologic.transport.error", 0)
     try:
         h.emit(_record())
         h.flush()  # must not raise
     finally:
         h.close()
-    assert counter_snapshot().get("sumologic.transport.error", 0) == before + 1
+    assert Counters.counter_snapshot().get("sumologic.transport.error", 0) == before + 1
 
 
 def test_gzip_above_threshold() -> None:
@@ -235,7 +232,7 @@ def test_overflow_drops_and_counts() -> None:
             h.emit(_record())
     finally:
         h.close()
-    assert counter_snapshot().get("sumologic.transport.dropped", 0) >= 1
+    assert Counters.counter_snapshot().get("sumologic.transport.dropped", 0) >= 1
 
 
 def test_close_is_idempotent() -> None:
@@ -253,7 +250,7 @@ def test_close_does_final_flush() -> None:
 
 
 def test_make_factory_returns_none_without_url() -> None:
-    assert make_sumo_logic_handler() is None
+    assert SumoLogicHandler.make_sumo_logic_handler() is None
 
 
 def test_make_factory_builds_from_env(monkeypatch) -> None:
@@ -262,7 +259,7 @@ def test_make_factory_builds_from_env(monkeypatch) -> None:
     monkeypatch.setenv("SUMO_LOGIC_BATCH_SIZE", "7")
     monkeypatch.setenv("SUMO_LOGIC_COLLECTOR_TOKEN", "tok")
     monkeypatch.setenv("SUMO_LOGIC_FIELDS", "env=prod,team=core")
-    h = make_sumo_logic_handler()
+    h = SumoLogicHandler.make_sumo_logic_handler()
     assert isinstance(h, SumoLogicHandler)
     try:
         assert h.source_category == "cat"
@@ -280,13 +277,14 @@ def test_make_factory_returns_none_when_requests_missing(monkeypatch) -> None:
         raise ImportError("No module named 'requests'")
 
     monkeypatch.setattr(
-        "vibey.infrastructure.bootstrap.transports.sumologic._build_session", _no_requests
+        "vibey.infrastructure.bootstrap.controllers.sumo_logic_handler.SumoLogicHandler._build_session",
+        _no_requests,
     )
-    assert make_sumo_logic_handler() is None
+    assert SumoLogicHandler.make_sumo_logic_handler() is None
 
 
 def test_field_pairs_without_a_key_or_an_equals_sign_are_ignored() -> None:
-    from vibey.infrastructure.bootstrap.transports.sumologic import _parse_fields
+    from vibey.infrastructure.bootstrap.controllers.sumo_logic_handler import SumoLogicHandler
 
-    assert _parse_fields("a=1,junk, =nokey,b = 2 ,") == {"a": "1", "b": "2"}
-    assert _parse_fields(None) == {}
+    assert SumoLogicHandler._parse_fields("a=1,junk, =nokey,b = 2 ,") == {"a": "1", "b": "2"}
+    assert SumoLogicHandler._parse_fields(None) == {}

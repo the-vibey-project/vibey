@@ -42,9 +42,9 @@ jobs:
           from pathlib import Path
           import subprocess
 
-          from vibey.infrastructure.gh.markdown_fences import MarkdownFences
+          from vibey.infrastructure.gh.services.markdown_fences import MarkdownFences
 
-          # A fence is read the way CommonMark reads it (vibey.infrastructure.gh.markdown_fences), not by
+          # A fence is read the way CommonMark reads it (vibey.infrastructure.gh.services.markdown_fences), not by
           # counting backticks: a ``` inside an inline code span, inside a fenced block's
           # content, or under a longer fence is no delimiter, and the count failed a valid
           # file every night from 2026-09-28. Every unclosed fence is named, not the first.

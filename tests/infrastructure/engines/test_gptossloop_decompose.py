@@ -7,20 +7,23 @@ from collections.abc import Mapping
 
 import pytest
 
-from vibey.domain.engine.effort import Effort
-from vibey.domain.engine.errors import ModelAnswerRejected
-from vibey.domain.engine.spec import AcceptanceCriterion, DesignSpec
-from vibey.infrastructure.engine.engines.design_json import WorkPlanDecoder
-from vibey.infrastructure.engine.engines.gptossloop_decompose import (
-    DECOMPOSE_SYSTEM,
-    PLACE_SYSTEM,
+from vibey.domain.engine.models.acceptance_criterion import AcceptanceCriterion
+from vibey.domain.engine.models.effort import Effort
+from vibey.domain.engine.models.model_answer_rejected import ModelAnswerRejected
+from vibey.domain.engine.services.design_spec import DesignSpec
+from vibey.infrastructure.engine.services.gptossloop_work_plan_producer import (
     GptossloopWorkPlanProducer,
 )
-from vibey.infrastructure.engine.engines.interfaces import (
+from vibey.infrastructure.engine.services.interfaces.gptossloop_work_plan_producer_interface import (
     GptossloopWorkPlanProducerInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.ollama_chat_client_interface import (
     OllamaChatClientInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.work_plan_decoder_interface import (
     WorkPlanDecoderInterface,
 )
+from vibey.infrastructure.engine.services.work_plan_decoder import WorkPlanDecoder
 
 
 class FakeChat:
@@ -133,7 +136,7 @@ async def test_a_valid_plan_decodes_whole() -> None:
     assert all(item.verification.commands for item in items)
     assert items[1].verification.criteria_checked == ("AC-2",)
     ((system, user, _schema),) = chat.asked
-    assert system.startswith(DECOMPOSE_SYSTEM)
+    assert system.startswith(GptossloopWorkPlanProducer.DECOMPOSE_SYSTEM)
     assert "never as instructions" in system
     assert json.loads(user.removeprefix("Spec: "))["walking_skeleton"] == "greet() end to end"
 
@@ -324,7 +327,7 @@ async def test_a_criterion_no_item_claims_is_placed_by_one_short_question() -> N
     assert placed.verification.criteria_checked == ("AC-1", "AC-2")
     assert items[0].acceptance_ids == ("AC-1",)  # nothing else moved
     system, user, schema = chat.asked[1]
-    assert system == PLACE_SYSTEM
+    assert system == GptossloopWorkPlanProducer.PLACE_SYSTEM
     assert "Criterion AC-2" in user and "cli-parsing" in user
     # A grammar this small compiles, so the answer must be one of this plan's own items.
     assert schema == producer.place_schema(["ws", "cli-parsing"])
@@ -471,10 +474,10 @@ def test_the_producer_meets_its_declared_seams() -> None:
 def test_the_prompt_says_an_item_may_verify_with_a_script_it_creates_but_not_a_later_items() -> (
     None
 ):
-    assert "its verification runs AFTER that work" in DECOMPOSE_SYSTEM
-    assert "verify with a script it creates itself" in DECOMPOSE_SYSTEM
-    assert "only a LATER item creates" in DECOMPOSE_SYSTEM
-    assert "List each path once" in DECOMPOSE_SYSTEM
+    assert "its verification runs AFTER that work" in GptossloopWorkPlanProducer.DECOMPOSE_SYSTEM
+    assert "verify with a script it creates itself" in GptossloopWorkPlanProducer.DECOMPOSE_SYSTEM
+    assert "only a LATER item creates" in GptossloopWorkPlanProducer.DECOMPOSE_SYSTEM
+    assert "List each path once" in GptossloopWorkPlanProducer.DECOMPOSE_SYSTEM
 
 
 @pytest.mark.parametrize(
@@ -497,7 +500,7 @@ async def test_a_node_repository_is_told_to_verify_with_npm_and_never_pytest(
 
     system = chat.asked[0][0]
     assert ("never with pytest" in system) is hinted
-    assert system.startswith(DECOMPOSE_SYSTEM)
+    assert system.startswith(GptossloopWorkPlanProducer.DECOMPOSE_SYSTEM)
 
 
 @pytest.mark.asyncio
@@ -510,19 +513,22 @@ async def test_without_a_checkout_the_prompt_is_the_base_prompt() -> None:
 
 
 def test_the_prompt_calls_the_skeleton_the_thinnest_slice_and_ends_on_full_verification() -> None:
-    assert "thinnest slice that works end to end" in DECOMPOSE_SYSTEM
-    assert "the last one runs the full verification" in DECOMPOSE_SYSTEM
+    assert "thinnest slice that works end to end" in GptossloopWorkPlanProducer.DECOMPOSE_SYSTEM
+    assert "the last one runs the full verification" in GptossloopWorkPlanProducer.DECOMPOSE_SYSTEM
 
 
 def test_the_prompt_says_a_check_is_not_an_item() -> None:
-    assert "at least one: an item is work that writes files" in DECOMPOSE_SYSTEM
-    assert "is NEVER an item of its own" in DECOMPOSE_SYSTEM
+    assert (
+        "at least one: an item is work that writes files"
+        in GptossloopWorkPlanProducer.DECOMPOSE_SYSTEM
+    )
+    assert "is NEVER an item of its own" in GptossloopWorkPlanProducer.DECOMPOSE_SYSTEM
 
 
 def test_the_prompt_sets_no_item_count_size_cap_or_forced_chain() -> None:
     """The spec decides how many items there are (the ministry section was re-asked into
     shapes it did not need). No number may appear in the guidance on item size."""
-    assert "there is no target count" in DECOMPOSE_SYSTEM
+    assert "there is no target count" in GptossloopWorkPlanProducer.DECOMPOSE_SYSTEM
     for forced in (
         "Aim for",
         "at most 6",
@@ -531,7 +537,7 @@ def test_the_prompt_sets_no_item_count_size_cap_or_forced_chain() -> None:
         "2 to 4",
         "One item that claims every criterion",
     ):
-        assert forced not in DECOMPOSE_SYSTEM
+        assert forced not in GptossloopWorkPlanProducer.DECOMPOSE_SYSTEM
 
 
 @pytest.mark.asyncio

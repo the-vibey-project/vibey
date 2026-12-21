@@ -8,9 +8,9 @@ import os
 from collections.abc import Sequence
 from pathlib import Path
 
-from vibey.capabilities.runners.mcp_server_spec import McpServerSpec
-from vibey.capabilities.runners.snapshot_document import DOCUMENT_VERSION, SnapshotDocument
-from vibey.capabilities.runners.snapshot_document_store import SnapshotDocumentStore
+from vibey.capabilities.runners.models.mcp_server_spec import McpServerSpec
+from vibey.capabilities.runners.services.snapshot_document import SnapshotDocument
+from vibey.capabilities.runners.services.snapshot_document_store import SnapshotDocumentStore
 
 DIGEST = "sha256:" + "0f" * 32
 
@@ -45,7 +45,7 @@ class CapabilityDocumentWriter:
             )
             plugin_dirs.append(folder)
         document = SnapshotDocument(
-            version=DOCUMENT_VERSION,
+            version=SnapshotDocument.DOCUMENT_VERSION,
             digest=DIGEST,
             plugin_dirs=tuple(plugin_dirs),
             skills=tuple(skills),

@@ -23,11 +23,15 @@ from uuid import UUID
 
 import pytest
 
-from vibey.domain.engine.worktree import WorktreeNaming
-from vibey.infrastructure.engine.git.clean_env import CleanGitEnvSubprocessExecutor
-from vibey.infrastructure.engine.git.integration_branch import IntegrationBranch
-from vibey.infrastructure.engine.git.repository_config_guard import RepositoryExecutionRefused
-from vibey.infrastructure.engine.git.worktree_manager import GitWorktreeManager
+from vibey.domain.engine.services.worktree_naming import WorktreeNaming
+from vibey.infrastructure.engine.models.repository_execution_refused import (
+    RepositoryExecutionRefused,
+)
+from vibey.infrastructure.engine.services.clean_git_env_subprocess_executor import (
+    CleanGitEnvSubprocessExecutor,
+)
+from vibey.infrastructure.engine.services.git_worktree_manager import GitWorktreeManager
+from vibey.infrastructure.engine.services.integration_branch import IntegrationBranch
 
 NAMING = WorktreeNaming(UUID("893c4fc1-542e-411e-a10a-3aef784b1540"), 1)
 

@@ -9,7 +9,8 @@ import datetime as _dt
 import ssl
 from pathlib import Path
 
-from vibey.infrastructure.engine.hub.tls import CERT_FILE, KEY_FILE, HubCertificate
+from vibey.infrastructure.engine.controllers.hub_certificate import HubCertificate
+from vibey.infrastructure.engine.models.tls import Tls
 
 
 class TlsHandshake:
@@ -29,7 +30,7 @@ class TlsHandshake:
         """A handshake between `client` and a server presenting `server_state`'s certificate;
         the protocol version the client settled on. A refusal raises `ssl.SSLError`."""
         server_context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-        server_context.load_cert_chain(server_state / CERT_FILE, server_state / KEY_FILE)
+        server_context.load_cert_chain(server_state / Tls.CERT_FILE, server_state / Tls.KEY_FILE)
         to_server, to_client = ssl.MemoryBIO(), ssl.MemoryBIO()
         s_in, s_out = ssl.MemoryBIO(), ssl.MemoryBIO()
         tls_client = client.wrap_bio(to_client, to_server, server_hostname=host)

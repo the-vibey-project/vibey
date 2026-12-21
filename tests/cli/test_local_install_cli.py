@@ -10,27 +10,26 @@ from __future__ import annotations
 
 from pathlib import Path
 from typing import Any
+from unittest.mock import Mock
 
 import pytest
 from typer.testing import CliRunner
 
-from vibey.cli.engine.interfaces.local_install_interface import LocalInstallCommandInterface
-from vibey.cli.engine.local_install import LOCAL_INSTALL, LocalInstallCommand
-from vibey.cli.engine.main import app
-from vibey.cli.engine.models import ModelsCommand
-from vibey.domain.engine.local_database import LocalDatabaseNames
-from vibey.infrastructure.engine.db.database_setup import MigrationReport
-from vibey.infrastructure.engine.db.ledger_guard import LedgerGuardStatus
-from vibey.infrastructure.engine.db.local_database_setup import (
-    DatabaseSetupRefused,
-    LocalDatabaseReport,
+from vibey.cli.engine.controllers.main import Main
+from vibey.cli.engine.services.interfaces.local_install_command_interface import (
+    LocalInstallCommandInterface,
 )
-from vibey.infrastructure.engine.ollama_pull import ModelInstallResult
-from vibey.infrastructure.engine.postgres import (
-    PostgresInstallResult,
-    PostgresStatus,
-    PostgresVersion,
-)
+from vibey.cli.engine.services.local_install_command import LocalInstallCommand
+from vibey.cli.engine.services.models_command import ModelsCommand
+from vibey.domain.engine.services.local_database_names import LocalDatabaseNames
+from vibey.infrastructure.engine.models.database_setup_refused import DatabaseSetupRefused
+from vibey.infrastructure.engine.models.local_database_report import LocalDatabaseReport
+from vibey.infrastructure.engine.models.migration_report import MigrationReport
+from vibey.infrastructure.engine.models.model_install_result import ModelInstallResult
+from vibey.infrastructure.engine.models.postgres_install_result import PostgresInstallResult
+from vibey.infrastructure.engine.models.postgres_status import PostgresStatus
+from vibey.infrastructure.engine.models.postgres_version import PostgresVersion
+from vibey.infrastructure.engine.repositories.ledger_guard_status import LedgerGuardStatus
 
 runner = CliRunner()
 READY = PostgresStatus(True, True, True, PostgresVersion(18, 1), "PostgreSQL 18.1 is accepting")
@@ -122,16 +121,19 @@ def _command(
 
 
 def _invoke(monkeypatch: pytest.MonkeyPatch, command: LocalInstallCommand, *args: str) -> Any:
-    monkeypatch.setattr("vibey.cli.engine.main.LOCAL_INSTALL", command)
-    return runner.invoke(app, ["install", *args])
+    monkeypatch.setattr(
+        "vibey.cli.engine.services.local_install_command.LocalInstallCommand.local_install",
+        Mock(return_value=command),
+    )
+    return runner.invoke(Main.app, ["install", *args])
 
 
 def test_the_command_satisfies_its_interface() -> None:
-    assert isinstance(LOCAL_INSTALL, LocalInstallCommandInterface)
+    assert isinstance(LocalInstallCommand.local_install(), LocalInstallCommandInterface)
 
 
 def test_install_with_no_target_names_every_target() -> None:
-    res = runner.invoke(app, ["install"])
+    res = runner.invoke(Main.app, ["install"])
     assert res.exit_code == 2
     for target in ("install --postgres", "--database", "--model"):
         assert target in res.output
@@ -259,12 +261,18 @@ def test_several_targets_run_in_order_and_stop_at_the_first_failure(
 ) -> None:
     service = _Service(installs=False)
     puller = _Puller(ModelInstallResult(True, True, "pulled"))
-    monkeypatch.setattr("vibey.cli.engine.main.PostgresLocalService", lambda: service)
+    monkeypatch.setattr(
+        "vibey.infrastructure.engine.services.postgres_local_service.PostgresLocalService",
+        lambda: service,
+    )
     res = _invoke(monkeypatch, _command(puller=puller), "--postgres", "--database", "--model")
     assert res.exit_code == 1
     assert service.installed == 1 and puller.calls == []
     ok = _Service()
-    monkeypatch.setattr("vibey.cli.engine.main.PostgresLocalService", lambda: ok)
+    monkeypatch.setattr(
+        "vibey.infrastructure.engine.services.postgres_local_service.PostgresLocalService",
+        lambda: ok,
+    )
     res = _invoke(monkeypatch, _command(puller=puller), "--postgres", "--database", "--model")
     assert res.exit_code == 0, res.output
     assert (
@@ -291,7 +299,7 @@ def test_the_default_command_builds_its_real_parts() -> None:
 
 def test_models_prints_the_tag_the_local_loop_runs(monkeypatch: pytest.MonkeyPatch) -> None:
     res = runner.invoke(
-        app,
+        Main.app,
         ["models", "--default-tag"],
         env={"VIBEY_OLLAMA_MODEL": "", "VIBEY_SOVEREIGN_MODEL": ""},
     )
@@ -317,9 +325,9 @@ def test_one_new_role_is_named_alone_and_an_unchecked_guard_fails(
 
 
 def test_the_real_setup_is_the_local_database_setup(tmp_path: Path) -> None:
-    from vibey.infrastructure.engine.db.local_database_setup import LocalDatabaseSetup
-    from vibey.infrastructure.engine.db.pgpass_file import PgPassFile
-    from vibey.infrastructure.engine.db.postgres_admin import PostgresAdmin
+    from vibey.infrastructure.engine.repositories.local_database_setup import LocalDatabaseSetup
+    from vibey.infrastructure.engine.repositories.pg_pass_file import PgPassFile
+    from vibey.infrastructure.engine.repositories.postgres_admin import PostgresAdmin
 
     names = LocalDatabaseNames("vibey", "vibey", "vibey_app", "localhost", 5432)
     built = LocalInstallCommand._real_setup(

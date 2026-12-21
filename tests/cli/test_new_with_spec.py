@@ -6,11 +6,12 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-from vibey.cli.engine import main as cli_main
+from vibey.cli.engine.controllers.main import Main
+from vibey.cli.engine.services.errors import Errors
 
 
 def _new(*extra: str) -> object:
-    return CliRunner().invoke(cli_main.app, ["new", "widget", "--ignore-sabbath", *extra])
+    return CliRunner().invoke(Main.app, ["new", "widget", "--ignore-sabbath", *extra])
 
 
 def test_a_spec_file_that_is_not_there_is_a_usage_error_before_any_project_exists(
@@ -18,7 +19,7 @@ def test_a_spec_file_that_is_not_there_is_a_usage_error_before_any_project_exist
 ) -> None:
     result = _new("--repo", str(tmp_path), "--accept-spec-json", str(tmp_path / "no.json"))
 
-    assert result.exit_code == cli_main.EXIT_USAGE  # type: ignore[attr-defined]
+    assert result.exit_code == Errors.EXIT_USAGE  # type: ignore[attr-defined]
     assert "--accept-spec-json" in result.output  # type: ignore[attr-defined]
 
 
@@ -35,5 +36,5 @@ def test_a_spec_that_does_not_parse_as_a_spec_is_a_usage_error(
 
     result = _new("--repo", str(tmp_path), "--accept-spec-json", str(spec))
 
-    assert result.exit_code == cli_main.EXIT_USAGE  # type: ignore[attr-defined]
+    assert result.exit_code == Errors.EXIT_USAGE  # type: ignore[attr-defined]
     assert "--accept-spec-json" in result.output  # type: ignore[attr-defined]

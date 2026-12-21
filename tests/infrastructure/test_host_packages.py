@@ -12,19 +12,24 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from vibey.infrastructure.engine.services.interfaces.interfaces_command_executor_interface import (
+    InterfacesCommandExecutorInterface,
+)
 
 from tests.fakes.host import FakeCommandExecutor
-from vibey.domain.engine.local_stack import PackageSource, PackageSpec
-from vibey.infrastructure.engine.host_packages import (
-    HOMEBREW_REQUIRED,
-    CommandResult,
-    HostOs,
-    HostPackageRunner,
-    SubprocessCommandExecutor,
+from vibey.domain.engine.models.host_os import HostOs
+from vibey.domain.engine.models.package_source import PackageSource
+from vibey.domain.engine.models.package_spec import PackageSpec
+from vibey.infrastructure.engine.models.host_packages import HostPackages
+from vibey.infrastructure.engine.models.host_packages_command_result import (
+    HostPackagesCommandResult,
 )
-from vibey.infrastructure.engine.interfaces.host_packages_interface import (
-    CommandExecutorInterface,
+from vibey.infrastructure.engine.services.host_package_runner import HostPackageRunner
+from vibey.infrastructure.engine.services.interfaces.host_package_runner_interface import (
     HostPackageRunnerInterface,
+)
+from vibey.infrastructure.engine.services.subprocess_command_executor import (
+    SubprocessCommandExecutor,
 )
 
 # Helper: create a runner with custom executor
@@ -112,7 +117,7 @@ def test_host_label_prefers_pretty_name(tmp_path: Path):
         # macOS root
         (0, (), "run `vibey install` as your own user: Homebrew refuses to run as root"),
         # macOS no brew
-        (1000, (), HOMEBREW_REQUIRED),
+        (1000, (), HostPackages.HOMEBREW_REQUIRED),
         # arch no pacman
         (
             1000,
@@ -140,7 +145,9 @@ def test_precondition_names_what_is_missing(uid, executable_paths, expected):
         "plan9"
         if unknown
         else (
-            "darwin" if expected == HOMEBREW_REQUIRED or expected.startswith("run `") else "linux"
+            "darwin"
+            if expected == HostPackages.HOMEBREW_REQUIRED or expected.startswith("run `")
+            else "linux"
         )
     )
     release = (
@@ -188,7 +195,7 @@ def test_is_installed_accepts_a_binary_on_path_or_a_package_query(tmp_path: Path
     assert runner.is_installed(spec)
     # No binaries, but pacman reports installed
     executor = FakeCommandExecutor(
-        on_path=("pacman",), responses={("pacman", "-Q", "postgres"): CommandResult(0)}
+        on_path=("pacman",), responses={("pacman", "-Q", "postgres"): HostPackagesCommandResult(0)}
     )
     runner._executor = executor
     assert runner.is_installed(spec)
@@ -196,7 +203,7 @@ def test_is_installed_accepts_a_binary_on_path_or_a_package_query(tmp_path: Path
 
 def test_ensure_is_idempotent_for_an_installed_package(tmp_path: Path):
     executor = FakeCommandExecutor(
-        on_path=("pacman",), responses={("pacman", "-Q", "foo"): CommandResult(0)}
+        on_path=("pacman",), responses={("pacman", "-Q", "foo"): HostPackagesCommandResult(0)}
     )
     runner = HostPackageRunner(
         SubprocessCommandExecutor(), platform="linux", os_release="", effective_uid=0, user="alice"
@@ -244,15 +251,15 @@ def test_subprocess_executor_returns_process_result(monkeypatch) -> None:
         "run",
         lambda *args, **kwargs: subprocess.CompletedProcess(args[0], 3, "out", "err"),
     )
-    assert SubprocessCommandExecutor().run(("x",)) == CommandResult(3, "out", "err")
+    assert SubprocessCommandExecutor().run(("x",)) == HostPackagesCommandResult(3, "out", "err")
 
 
 def test_is_installed_handles_none_and_brew_sources() -> None:
     executor = FakeCommandExecutor(
         on_path=("brew",),
         responses={
-            ("brew", "list", "--formula", "--versions", "foo"): CommandResult(0),
-            ("brew", "list", "--cask", "--versions", "bar"): CommandResult(0),
+            ("brew", "list", "--formula", "--versions", "foo"): HostPackagesCommandResult(0),
+            ("brew", "list", "--cask", "--versions", "bar"): HostPackagesCommandResult(0),
         },
     )
     runner = make_runner(
@@ -287,8 +294,8 @@ def test_ensure_installs_each_package_source(source, paths, uid, expected) -> No
     )
     executor = FakeCommandExecutor(
         on_path=paths,
-        responses={query_prefix: CommandResult(1)},
-        default=CommandResult(0),
+        responses={query_prefix: HostPackagesCommandResult(1)},
+        default=HostPackagesCommandResult(0),
     )
     platform = "linux" if source in (PackageSource.PACMAN, PackageSource.AUR) else "darwin"
     runner = make_runner(
@@ -305,7 +312,7 @@ def test_ensure_handles_none_missing_privilege_and_aur_helper() -> None:
         os_release="ID=arch",
         uid=0,
         user="alice",
-        executor=FakeCommandExecutor(on_path=(), default=CommandResult(1)),
+        executor=FakeCommandExecutor(on_path=(), default=HostPackagesCommandResult(1)),
     )
     assert none.ensure(PackageSpec(PackageSource.NONE)).detail == "nothing to install"
     no_sudo = make_runner(
@@ -313,7 +320,7 @@ def test_ensure_handles_none_missing_privilege_and_aur_helper() -> None:
         os_release="ID=arch",
         uid=1000,
         user="alice",
-        executor=FakeCommandExecutor(on_path=(), default=CommandResult(1)),
+        executor=FakeCommandExecutor(on_path=(), default=HostPackagesCommandResult(1)),
     )
     assert not no_sudo.ensure(PackageSpec(PackageSource.PACMAN, ("foo",))).ok
     no_helper = make_runner(
@@ -321,7 +328,7 @@ def test_ensure_handles_none_missing_privilege_and_aur_helper() -> None:
         os_release="ID=arch",
         uid=1000,
         user="alice",
-        executor=FakeCommandExecutor(on_path=(), default=CommandResult(1)),
+        executor=FakeCommandExecutor(on_path=(), default=HostPackagesCommandResult(1)),
     )
     assert "AUR helper" in no_helper.ensure(PackageSpec(PackageSource.AUR, ("foo",))).detail
     root_aur = make_runner(
@@ -329,7 +336,7 @@ def test_ensure_handles_none_missing_privilege_and_aur_helper() -> None:
         os_release="ID=arch",
         uid=0,
         user="alice",
-        executor=FakeCommandExecutor(on_path=(), default=CommandResult(1)),
+        executor=FakeCommandExecutor(on_path=(), default=HostPackagesCommandResult(1)),
     )
     assert (
         "refuse to run as root" in root_aur.ensure(PackageSpec(PackageSource.AUR, ("foo",))).detail
@@ -342,7 +349,7 @@ def test_ensure_reports_brew_preconditions_and_failed_commands() -> None:
         os_release="",
         uid=0,
         user="alice",
-        executor=FakeCommandExecutor(on_path=(), default=CommandResult(1)),
+        executor=FakeCommandExecutor(on_path=(), default=HostPackagesCommandResult(1)),
     )
     assert (
         "refuses to run as root"
@@ -353,14 +360,14 @@ def test_ensure_reports_brew_preconditions_and_failed_commands() -> None:
         os_release="",
         uid=1000,
         user="alice",
-        executor=FakeCommandExecutor(on_path=(), default=CommandResult(1)),
+        executor=FakeCommandExecutor(on_path=(), default=HostPackagesCommandResult(1)),
     )
     assert (
         missing.ensure(PackageSpec(PackageSource.BREW_FORMULA, ("foo",))).detail
-        == HOMEBREW_REQUIRED
+        == HostPackages.HOMEBREW_REQUIRED
     )
     failed = FakeCommandExecutor(
-        on_path=("brew",), default=CommandResult(1, stderr="first\nlast\n")
+        on_path=("brew",), default=HostPackagesCommandResult(1, stderr="first\nlast\n")
     )
     runner = make_runner(platform="darwin", os_release="", uid=1000, user="alice", executor=failed)
     result = runner.ensure(PackageSpec(PackageSource.BREW_FORMULA, ("foo",)))
@@ -437,7 +444,8 @@ def test_fedora_precondition_names_what_is_missing(paths, expected) -> None:
 
 def test_is_installed_queries_rpm_for_a_dnf_package() -> None:
     executor = FakeCommandExecutor(
-        on_path=("dnf",), responses={("rpm", "-q", "postgresql-server"): CommandResult(0)}
+        on_path=("dnf",),
+        responses={("rpm", "-q", "postgresql-server"): HostPackagesCommandResult(0)},
     )
     runner = make_runner(
         platform="linux", os_release="ID=fedora", uid=0, user="alice", executor=executor
@@ -455,7 +463,9 @@ def test_is_installed_queries_rpm_for_a_dnf_package() -> None:
 )
 def test_ensure_installs_a_dnf_package(paths, uid, expected) -> None:
     executor = FakeCommandExecutor(
-        on_path=paths, responses={("rpm", "-q"): CommandResult(1)}, default=CommandResult(0)
+        on_path=paths,
+        responses={("rpm", "-q"): HostPackagesCommandResult(1)},
+        default=HostPackagesCommandResult(0),
     )
     runner = make_runner(
         platform="linux", os_release="ID=fedora", uid=uid, user="alice", executor=executor
@@ -472,7 +482,7 @@ def test_ensure_refuses_dnf_without_root_or_sudo() -> None:
         os_release="ID=fedora",
         uid=1000,
         user="alice",
-        executor=FakeCommandExecutor(on_path=(), default=CommandResult(1)),
+        executor=FakeCommandExecutor(on_path=(), default=HostPackagesCommandResult(1)),
     )
     outcome = runner.ensure(PackageSpec(PackageSource.DNF, ("foo",)))
     assert not outcome.ok and not outcome.changed
@@ -484,5 +494,5 @@ def test_runner_and_executor_satisfy_interfaces() -> None:
     runner = make_runner(
         platform="linux", os_release="ID=arch", uid=0, user="alice", executor=executor
     )
-    assert isinstance(executor, CommandExecutorInterface)
+    assert isinstance(executor, InterfacesCommandExecutorInterface)
     assert isinstance(runner, HostPackageRunnerInterface)

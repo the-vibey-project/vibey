@@ -7,24 +7,20 @@ import json
 
 import pytest
 
-from vibey.domain.codexloop.capacity import (
-    AuthFailed,
-    Available,
-    QuotaExhausted,
-    ThrottleExhausted,
-    TransientBackendError,
-    WindowExhausted,
-)
-from vibey.domain.codexloop.completion import (
-    DEFAULT_DONE_MARKER,
-    Blocked,
-    CompletionEvaluator,
-    Continue,
-    Done,
-)
-from vibey.domain.codexloop.signals import TurnSignals
+from vibey.domain.codexloop.models.auth_failed import AuthFailed
+from vibey.domain.codexloop.models.available import Available
+from vibey.domain.codexloop.models.blocked import Blocked
+from vibey.domain.codexloop.models.continue_model import ContinueModel
+from vibey.domain.codexloop.models.done import Done
+from vibey.domain.codexloop.models.quota_exhausted import QuotaExhausted
+from vibey.domain.codexloop.models.throttle_exhausted import ThrottleExhausted
+from vibey.domain.codexloop.models.transient_backend_error import TransientBackendError
+from vibey.domain.codexloop.models.turn_signals import TurnSignals
+from vibey.domain.codexloop.models.window_exhausted import WindowExhausted
+from vibey.domain.codexloop.services.codexloop_completion import CodexloopCompletion
+from vibey.domain.codexloop.services.completion_evaluator import CompletionEvaluator
 
-MARKER = DEFAULT_DONE_MARKER
+MARKER = CodexloopCompletion.DEFAULT_DONE_MARKER
 
 
 def _eval(
@@ -67,7 +63,7 @@ def test_structured_complete_false_is_continue_with_remaining() -> None:
             "summary": "more work",
         }
     )
-    assert isinstance(verdict, Continue)
+    assert isinstance(verdict, ContinueModel)
     assert verdict.remaining == remaining
 
 
@@ -104,7 +100,7 @@ def test_structured_complete_true_with_remaining_is_continue() -> None:
             "blocked_on": None,
         }
     )
-    assert isinstance(verdict, Continue)
+    assert isinstance(verdict, ContinueModel)
     assert verdict.remaining == remaining
 
 
@@ -123,7 +119,7 @@ def test_marker_alone_on_stripped_line_is_done() -> None:
 def test_marker_mid_sentence_does_not_complete() -> None:
     message = f"I think {MARKER} applies here but I'm unsure."
     verdict = _eval(final_message=message)
-    assert isinstance(verdict, Continue)
+    assert isinstance(verdict, ContinueModel)
     assert verdict.remaining == []
 
 
@@ -132,13 +128,13 @@ def test_marker_mid_sentence_does_not_complete() -> None:
 
 def test_neither_structured_nor_marker_is_continue() -> None:
     verdict = _eval(final_message="still working on it")
-    assert isinstance(verdict, Continue)
+    assert isinstance(verdict, ContinueModel)
     assert verdict.remaining == []
 
 
 def test_empty_signals_is_continue() -> None:
     verdict = _eval()
-    assert isinstance(verdict, Continue)
+    assert isinstance(verdict, ContinueModel)
     assert verdict.remaining == []
 
 
@@ -167,7 +163,7 @@ def test_non_available_capacity_forces_continue_even_when_complete_true(
         final_message=MARKER,
         capacity=capacity,
     )
-    assert isinstance(verdict, Continue)
+    assert isinstance(verdict, ContinueModel)
 
 
 def test_capacity_rejection_preserves_remaining_work_when_known() -> None:
@@ -180,7 +176,7 @@ def test_capacity_rejection_preserves_remaining_work_when_known() -> None:
         },
         capacity=ThrottleExhausted(),
     )
-    assert isinstance(verdict, Continue)
+    assert isinstance(verdict, ContinueModel)
     assert verdict.remaining == remaining
 
 
@@ -193,7 +189,7 @@ def test_capacity_rejection_outranks_blocked_on() -> None:
         },
         capacity=QuotaExhausted(reason="insufficient_quota"),
     )
-    assert isinstance(verdict, Continue)
+    assert isinstance(verdict, ContinueModel)
 
 
 def test_capacity_rejection_without_structured_has_empty_remaining() -> None:
@@ -201,7 +197,7 @@ def test_capacity_rejection_without_structured_has_empty_remaining() -> None:
         final_message=MARKER,
         capacity=ThrottleExhausted(),
     )
-    assert isinstance(verdict, Continue)
+    assert isinstance(verdict, ContinueModel)
     assert verdict.remaining == []
 
 
@@ -213,7 +209,7 @@ def test_non_list_remaining_work_treated_as_empty() -> None:
             "blocked_on": None,
         }
     )
-    assert isinstance(verdict, Continue)
+    assert isinstance(verdict, ContinueModel)
     assert verdict.remaining == []
 
 
@@ -226,7 +222,7 @@ def test_malformed_json_string_falls_through_to_marker() -> None:
 
 def test_malformed_json_without_marker_is_continue() -> None:
     verdict = _eval(structured_output="{not-json", final_message="no marker here")
-    assert isinstance(verdict, Continue)
+    assert isinstance(verdict, ContinueModel)
 
 
 def test_non_mapping_structured_falls_through_to_marker() -> None:
@@ -251,7 +247,7 @@ def test_structured_missing_complete_falls_through_to_marker() -> None:
 
 
 def test_default_done_marker_constant() -> None:
-    assert DEFAULT_DONE_MARKER == "CODEXLOOP_TASK_FULLY_COMPLETE"
+    assert CodexloopCompletion.DEFAULT_DONE_MARKER == "CODEXLOOP_TASK_FULLY_COMPLETE"
 
 
 def test_evaluator_accepts_custom_done_marker() -> None:
@@ -259,6 +255,6 @@ def test_evaluator_accepts_custom_done_marker() -> None:
     evaluator = CompletionEvaluator(custom)
     signals = TurnSignals(final_message=f"ok\n{custom}\n")
     assert evaluator.evaluate(signals, Available()) == Done()
-    assert evaluator.evaluate(TurnSignals(final_message=MARKER), Available()) == Continue(
+    assert evaluator.evaluate(TurnSignals(final_message=MARKER), Available()) == ContinueModel(
         remaining=[]
     )

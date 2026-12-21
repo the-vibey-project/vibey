@@ -17,30 +17,28 @@ from typing import Any
 
 import pytest
 
-from vibey.application.engine.dto import PreparedCapabilities, PruneReport
-from vibey.application.engine.interfaces.loop_capabilities_interface import (
+from vibey.application.engine.contracts.prepared_capabilities import PreparedCapabilities
+from vibey.application.engine.contracts.prune_report import PruneReport
+from vibey.application.engine.services.interfaces.loop_capabilities_interface import (
     LoopCapabilitiesInterface,
+)
+from vibey.application.engine.services.interfaces.loop_marketplaces_interface import (
     LoopMarketplacesInterface,
+)
+from vibey.application.engine.services.interfaces.loop_snapshot_remover_interface import (
     LoopSnapshotRemoverInterface,
 )
-from vibey.application.engine.loop_capabilities_service import LoopCapabilitiesService
-from vibey.application.engine.loops_bundle_settings import LoopsBundleSettings
-from vibey.application.engine.web_connector import WebConnector
-from vibey.capabilities.runners.capability_resolution_error import (
-    CapabilityResolutionError,
-)
-from vibey.capabilities.runners.resolver import CapabilityResolver
-from vibey.capabilities.runners.snapshot_document_error import SnapshotDocumentError
-from vibey.capabilities.runners.snapshot_document_store import (
-    DOCUMENT_NAME,
-    SnapshotDocumentStore,
-)
-from vibey.capabilities.runners.unlocked_marketplace_error import (
-    UnlockedMarketplaceError,
-)
-from vibey.infrastructure.engine.loops.marketplace_store import MarketplaceStore
-from vibey.infrastructure.engine.loops.snapshot_pruner import SnapshotPruner
-from vibey.infrastructure.engine.trusted_table_reader import TomlTrustedTableReader
+from vibey.application.engine.services.loop_capabilities_service import LoopCapabilitiesService
+from vibey.application.engine.services.loops_bundle_settings import LoopsBundleSettings
+from vibey.application.engine.services.web_connector import WebConnector
+from vibey.capabilities.runners.models.capability_resolution_error import CapabilityResolutionError
+from vibey.capabilities.runners.models.snapshot_document_error import SnapshotDocumentError
+from vibey.capabilities.runners.models.unlocked_marketplace_error import UnlockedMarketplaceError
+from vibey.capabilities.runners.services.capability_resolver import CapabilityResolver
+from vibey.capabilities.runners.services.snapshot_document_store import SnapshotDocumentStore
+from vibey.infrastructure.engine.repositories.marketplace_store import MarketplaceStore
+from vibey.infrastructure.engine.services.snapshot_pruner import SnapshotPruner
+from vibey.infrastructure.engine.services.toml_trusted_table_reader import TomlTrustedTableReader
 
 SHIPPED_SOURCE = "vibey-engine 9.9.9"
 HOUR = timedelta(hours=1)
@@ -170,8 +168,10 @@ def test_prepare_writes_one_document_in_the_run_folder_and_returns_counts(
 
     assert prepared.folder.parent == world.store.snapshots
     assert prepared.folder.name.startswith("run-")
-    assert prepared.document == prepared.folder / DOCUMENT_NAME
-    assert sorted(p.name for p in prepared.folder.glob("*.json")) == [DOCUMENT_NAME]
+    assert prepared.document == prepared.folder / SnapshotDocumentStore.DOCUMENT_NAME
+    assert sorted(p.name for p in prepared.folder.glob("*.json")) == [
+        SnapshotDocumentStore.DOCUMENT_NAME
+    ]
     assert (
         prepared.plugins,
         prepared.skills,
@@ -275,7 +275,7 @@ def test_a_folder_release_cannot_remove_is_logged_by_name(tmp_path: Path) -> Non
     outside = tmp_path / "run-elsewhere"
     outside.mkdir()
     stray = PreparedCapabilities(
-        document=outside / DOCUMENT_NAME,
+        document=outside / SnapshotDocumentStore.DOCUMENT_NAME,
         folder=outside,
         digest=prepared.digest,
         plugins=0,

@@ -4,15 +4,15 @@
 
 import pytest
 
-from vibey.domain.engine.interfaces.residency_tuning_interface import ResidencyTuningInterface
-from vibey.domain.engine.ledger import EVENT_KIND_PARSER, EventKind
-from vibey.domain.engine.publication_policy import DEFAULT_ALLOWLIST, ENGINE_CHATTER, WITHHELD_KINDS
-from vibey.domain.engine.residency_tuning import (
-    RESIDENCY_TUNING,
-    ResidencyBounds,
-    ResidencyTuning,
-    ResidencyTuningBand,
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.residency_bounds import ResidencyBounds
+from vibey.domain.engine.models.residency_tuning_band import ResidencyTuningBand
+from vibey.domain.engine.services.interfaces.residency_tuning_interface import (
+    ResidencyTuningInterface,
 )
+from vibey.domain.engine.services.ledger import Ledger
+from vibey.domain.engine.services.publication_policy import PublicationPolicy
+from vibey.domain.engine.services.residency_tuning import ResidencyTuning
 
 DEFAULTS = ResidencyBounds(max_wait_seconds=900.0, min_hold_runs=1)
 
@@ -80,7 +80,7 @@ def test_invalid_band_is_refused(change: dict[str, float], message: str) -> None
 
 def test_tuning_satisfies_its_interface() -> None:
     assert isinstance(ResidencyTuning(), ResidencyTuningInterface)
-    assert isinstance(RESIDENCY_TUNING, ResidencyTuningInterface)
+    assert isinstance(ResidencyTuning.residency_tuning(), ResidencyTuningInterface)
 
 
 def test_the_tuned_event_kind_keeps_its_value_and_its_place() -> None:
@@ -92,7 +92,10 @@ def test_the_tuned_event_kind_keeps_its_value_and_its_place() -> None:
 
 def test_the_tuned_event_kind_round_trips_and_is_withheld_on_purpose() -> None:
     kind = EventKind.RESIDENCY_TUNED
-    assert EVENT_KIND_PARSER.parse(kind.value) is kind
+    assert Ledger.event_kind_parser().parse(kind.value) is kind
     # Measured load and run seconds describe the operator's own hardware.
-    assert kind in WITHHELD_KINDS
-    assert kind not in DEFAULT_ALLOWLIST and kind not in ENGINE_CHATTER
+    assert kind in PublicationPolicy.WITHHELD_KINDS
+    assert (
+        kind not in PublicationPolicy.DEFAULT_ALLOWLIST
+        and kind not in PublicationPolicy.ENGINE_CHATTER
+    )

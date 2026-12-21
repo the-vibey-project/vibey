@@ -30,43 +30,48 @@ from fastapi.routing import APIRoute
 from starlette.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
-from vibey.application.engine.dto import (
-    HubPrincipal,
-    SessionGrant,
-    WebHit,
-    WebPage,
-    WebSearchAnswer,
-)
-from vibey.application.engine.hub.hub_service import HubService
-from vibey.application.engine.hub.web_tools_service import WebToolsService
-from vibey.application.engine.session_token_lookup import SessionTokenLookup
-from vibey.application.engine.session_web_principals import SessionWebPrincipals
-from vibey.domain.engine.hub_binding import HUB_BINDING
-from vibey.domain.engine.hub_scope import AGENT_DEFAULT_SCOPES, HubScope
-from vibey.domain.engine.ledger import EventKind
-from vibey.domain.engine.session_principal import SessionPrincipal
-from vibey.domain.engine.web_tools import WebTarget, WebToolSettings
-from vibey.infrastructure.engine.hub.app import POLICY_VIOLATION, WEB_ROUTES, HubAppFactory
-from vibey.infrastructure.engine.hub.authenticator import (
+from vibey.application.engine.contracts.hub_principal import HubPrincipal
+from vibey.application.engine.contracts.session_grant import SessionGrant
+from vibey.application.engine.contracts.web_hit import WebHit
+from vibey.application.engine.contracts.web_page import WebPage
+from vibey.application.engine.contracts.web_search_answer import WebSearchAnswer
+from vibey.application.engine.services.hub_service import HubService
+from vibey.application.engine.services.session_token_lookup import SessionTokenLookup
+from vibey.application.engine.services.session_web_principals import SessionWebPrincipals
+from vibey.application.engine.services.web_tools_service import WebToolsService
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.hub_scope import HubScope
+from vibey.domain.engine.models.web_target import WebTarget
+from vibey.domain.engine.models.web_tool_settings import WebToolSettings
+from vibey.domain.engine.services.hub_binding import HubBinding
+from vibey.domain.engine.services.hub_scope_support import HubScopeSupport
+from vibey.domain.engine.services.session_principal import SessionPrincipal
+from vibey.infrastructure.engine.contracts.hub_request import HubRequest
+from vibey.infrastructure.engine.controllers.agent_token_authenticator import (
     AgentTokenAuthenticator,
-    FirstOf,
-    HubRequest,
+)
+from vibey.infrastructure.engine.controllers.engine_app import EngineApp
+from vibey.infrastructure.engine.controllers.first_of import FirstOf
+from vibey.infrastructure.engine.controllers.hub_app_factory import HubAppFactory
+from vibey.infrastructure.engine.controllers.local_token_authenticator import (
     LocalTokenAuthenticator,
 )
-from vibey.infrastructure.engine.hub.interfaces.authenticator_interface import (
+from vibey.infrastructure.engine.controllers.session_registry import SessionRegistry
+from vibey.infrastructure.engine.controllers.session_token_authenticator import (
+    SessionTokenAuthenticator,
+)
+from vibey.infrastructure.engine.repositories.session_token_store import SessionTokenStore
+from vibey.infrastructure.engine.services.interfaces.hub_authenticator_interface import (
     HubAuthenticatorInterface,
 )
-from vibey.infrastructure.engine.hub.session_registry import SessionRegistry
-from vibey.infrastructure.engine.hub.session_token_authenticator import SessionTokenAuthenticator
-from vibey.infrastructure.engine.hub.session_token_store import SessionTokenStore
 
 pytestmark = pytest.mark.skipif(os.name != "posix", reason="file modes are POSIX")
 
 HOST_TOKEN = "h0st-t0ken"
 AGENT_TOKEN = "ag3nt-t0ken"
 HOST = "127.0.0.1:8765"
-SEARCH = f"{WEB_ROUTES}search"
-FETCH = f"{WEB_ROUTES}fetch"
+SEARCH = f"{EngineApp.WEB_ROUTES}search"
+FETCH = f"{EngineApp.WEB_ROUTES}fetch"
 RUN_A = UUID("00000000-0000-4000-8000-00000000000a")
 RUN_B = UUID("00000000-0000-4000-8000-00000000000b")
 TOKEN_A = "sess-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
@@ -264,11 +269,11 @@ def _hub(tmp_path: Path, settings: WebToolSettings | None = None) -> _Hub:
         authenticator=FirstOf(
             [
                 LocalTokenAuthenticator(HOST_TOKEN),
-                AgentTokenAuthenticator(AGENT_TOKEN, AGENT_DEFAULT_SCOPES),
+                AgentTokenAuthenticator(AGENT_TOKEN, HubScopeSupport.AGENT_DEFAULT_SCOPES),
                 SessionTokenAuthenticator(SessionTokenLookup(registry), clock=clock),
             ]
         ),
-        allowed_hosts=HUB_BINDING.allowed_hosts(8765, frozenset()),
+        allowed_hosts=HubBinding.hub_binding().allowed_hosts(8765, frozenset()),
         ready=ready,
         live=_Quiet(),  # type: ignore[arg-type]
         pairing=untouched,
@@ -481,7 +486,7 @@ def test_a_session_token_never_opens_a_live_feed(tmp_path: Path, path: str) -> N
         client.websocket_connect(path, headers=_bearer(TOKEN_A)) as socket,
     ):
         socket.receive_json()
-    assert closed.value.code == POLICY_VIOLATION
+    assert closed.value.code == EngineApp.POLICY_VIOLATION
 
 
 async def test_the_host_and_the_agent_tokens_are_never_read_as_a_session(tmp_path: Path) -> None:

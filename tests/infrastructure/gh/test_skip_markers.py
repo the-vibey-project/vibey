@@ -14,14 +14,16 @@ from pathlib import Path
 
 import pytest
 
-from vibey.cli.gh import cli
-from vibey.infrastructure.gh.config import GhConfig, SkipMarkersConfig, load_config
-from vibey.infrastructure.gh.interfaces.skip_marker_guard_interface import (
-    CommitMessage,
-    SkipMarkerFinding,
+from vibey.cli.gh.services.cli import Cli
+from vibey.infrastructure.gh.contracts.commit_message import CommitMessage
+from vibey.infrastructure.gh.models.gh_config import GhConfig
+from vibey.infrastructure.gh.models.skip_marker_finding import SkipMarkerFinding
+from vibey.infrastructure.gh.models.skip_markers_config import SkipMarkersConfig
+from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
+from vibey.infrastructure.gh.services.interfaces.skip_marker_guard_interface import (
     SkipMarkerGuardInterface,
 )
-from vibey.infrastructure.gh.skip_markers import SkipMarkerGuard
+from vibey.infrastructure.gh.services.skip_marker_guard import SkipMarkerGuard
 
 SKIP_CI = "[" + "skip ci]"
 CI_SKIP = "[" + "ci skip]"
@@ -222,7 +224,7 @@ def test_a_disabled_guard_checks_nothing(tmp_path, capsys):
 def test_the_cli_subcommand_dispatches_through_the_class(monkeypatch, tmp_path):
     seen: list[argparse.Namespace] = []
     monkeypatch.setattr(SkipMarkerGuard, "run", lambda self, *a: seen.append(a) or 0)
-    status = cli.main(
+    status = Cli.main(
         [
             "skip-marker-check",
             "--commits",
@@ -245,11 +247,15 @@ def test_the_cli_subcommand_dispatches_through_the_class(monkeypatch, tmp_path):
 
 
 def test_skip_markers_load_from_toml_and_exempt_nothing_by_default(tmp_path):
-    assert load_config(tmp_path).skip_markers == SkipMarkersConfig(enabled=True, exempt_authors=())
+    assert InfrastructureGhConfig.load_config(tmp_path).skip_markers == SkipMarkersConfig(
+        enabled=True, exempt_authors=()
+    )
     (tmp_path / ".vibey-gh.toml").write_text(
         '[skip_markers]\nenabled = false\nexempt_authors = ["bot@x"]\n', encoding="utf-8"
     )
-    assert load_config(tmp_path).skip_markers == SkipMarkersConfig(False, ("bot@x",))
+    assert InfrastructureGhConfig.load_config(tmp_path).skip_markers == SkipMarkersConfig(
+        False, ("bot@x",)
+    )
 
 
 @pytest.mark.parametrize("authors", [("",), ("a", "a")])

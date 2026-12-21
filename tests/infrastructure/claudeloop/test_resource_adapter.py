@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from vibey.infrastructure.claudeloop.resources.adapter import ResourcePortAdapter
-from vibey.infrastructure.claudeloop.resources.store import RunResourceStore
+from vibey.infrastructure.claudeloop.repositories.run_resource_store import RunResourceStore
+from vibey.infrastructure.claudeloop.services.resource_port_adapter import ResourcePortAdapter
 
 
 def _make_store(tmp_path: Path) -> RunResourceStore:
@@ -211,7 +211,7 @@ class TestResourcePortAdapter:
     def test_mutate_github_issue_add(self, tmp_path: Path) -> None:
         from unittest.mock import patch
 
-        from vibey.infrastructure.claudeloop.github_import import ImportedIssue
+        from vibey.infrastructure.claudeloop.services.imported_issue import ImportedIssue
 
         store = _make_store(tmp_path)
         adapter = ResourcePortAdapter(store)
@@ -228,11 +228,11 @@ class TestResourcePortAdapter:
 
         with (
             patch(
-                "vibey.infrastructure.claudeloop.resources.adapter.import_github_issue",
+                "vibey.infrastructure.claudeloop.services.imported_issue.ImportedIssue.import_github_issue",
                 return_value=mock_issue,
             ),
             patch(
-                "vibey.infrastructure.claudeloop.resources.adapter.materialize_issue_attachment",
+                "vibey.infrastructure.claudeloop.services.imported_issue.ImportedIssue.materialize_issue_attachment",
                 return_value=tmp_path / "issue-42.md",
             ),
         ):
@@ -295,7 +295,9 @@ class TestAttachmentsReachTheAgent:
         assert payload["add_dirs"] == ["/elsewhere", str(store.attachments_dir)]
 
     def test_an_attached_file_is_named_in_the_system_prompt(self, tmp_path: Path) -> None:
-        from vibey.infrastructure.claudeloop.resources.adapter import ATTACHMENTS_HEADING
+        from vibey.infrastructure.claudeloop.services.resource_port_adapter import (
+            ResourcePortAdapter,
+        )
 
         store = _make_store(tmp_path)
         store.set_flag(cli_system_prompt_append="CLI append first.")
@@ -305,12 +307,14 @@ class TestAttachmentsReachTheAgent:
         store.attach(source)
         prompt = ResourcePortAdapter(store).gateway_payload()["system_prompt_append"]
         line = f"- {(store.attachments_dir / 'notes.md').absolute()}"
-        assert ATTACHMENTS_HEADING in prompt
+        assert ResourcePortAdapter.ATTACHMENTS_HEADING in prompt
         assert line in prompt
         # The block follows the CLI's own append and the memories.
         assert prompt.index("CLI append first.") < prompt.index("Memory second.")
-        assert prompt.index("Memory second.") < prompt.index(ATTACHMENTS_HEADING)
-        assert prompt.index(ATTACHMENTS_HEADING) < prompt.index(line)
+        assert prompt.index("Memory second.") < prompt.index(
+            ResourcePortAdapter.ATTACHMENTS_HEADING
+        )
+        assert prompt.index(ResourcePortAdapter.ATTACHMENTS_HEADING) < prompt.index(line)
 
     def test_an_attached_folder_is_listed_as_one_entry(self, tmp_path: Path) -> None:
         store = _make_store(tmp_path)
@@ -324,14 +328,16 @@ class TestAttachmentsReachTheAgent:
         assert line in payload["system_prompt_append"]
 
     def test_no_attachments_add_no_folder_and_no_heading(self, tmp_path: Path) -> None:
-        from vibey.infrastructure.claudeloop.resources.adapter import ATTACHMENTS_HEADING
+        from vibey.infrastructure.claudeloop.services.resource_port_adapter import (
+            ResourcePortAdapter,
+        )
 
         store = _make_store(tmp_path)
         store.ensure()
         store.add_folder("/elsewhere")
         payload = ResourcePortAdapter(store).gateway_payload()
         assert payload["add_dirs"] == ["/elsewhere"]
-        assert ATTACHMENTS_HEADING not in payload["system_prompt_append"]
+        assert ResourcePortAdapter.ATTACHMENTS_HEADING not in payload["system_prompt_append"]
         assert payload["system_prompt_append"] == ""
 
     def test_an_unattached_file_leaves_no_folder_behind(self, tmp_path: Path) -> None:

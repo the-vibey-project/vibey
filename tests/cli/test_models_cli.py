@@ -4,13 +4,14 @@ import json
 import pytest
 from typer.testing import CliRunner
 
-from vibey.cli.engine.interfaces.models_interface import (
-    ModelsCommandInterface,
-    ModelsPresenterInterface,
-)
-from vibey.cli.engine.main import app
-from vibey.cli.engine.models import MODELS, ModelsCommand, ModelsPresenter
-from vibey.infrastructure.engine.ollama_models import InstalledModel, OllamaUnavailable
+from vibey.cli.engine.controllers.main import Main
+from vibey.cli.engine.services.interfaces.models_command_interface import ModelsCommandInterface
+from vibey.cli.engine.services.interfaces.models_presenter_interface import ModelsPresenterInterface
+from vibey.cli.engine.services.models import Models
+from vibey.cli.engine.services.models_command import ModelsCommand
+from vibey.cli.engine.services.models_presenter import ModelsPresenter
+from vibey.infrastructure.engine.models.installed_model import InstalledModel
+from vibey.infrastructure.engine.models.ollama_unavailable import OllamaUnavailable
 
 runner = CliRunner()
 
@@ -43,7 +44,7 @@ def _command(client: _Ollama, environ: dict[str, str] | None = None) -> ModelsCo
 
 
 def test_the_command_and_presenter_satisfy_their_interfaces() -> None:
-    assert isinstance(MODELS, ModelsCommandInterface)
+    assert isinstance(Models.models(), ModelsCommandInterface)
     assert isinstance(ModelsPresenter(), ModelsPresenterInterface)
 
 
@@ -107,8 +108,8 @@ def test_the_json_carries_the_same_facts() -> None:
 
 def test_vibey_models_runs_for_a_person_and_for_a_program(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("VIBEY_OLLAMA_URL", "http://127.0.0.1:1")
-    plain = runner.invoke(app, ["models"])
+    plain = runner.invoke(Main.app, ["models"])
     assert plain.exit_code == 0 and "Qwen Coder" in plain.stdout
-    machine = runner.invoke(app, ["models", "--json"])
+    machine = runner.invoke(Main.app, ["models", "--json"])
     assert machine.exit_code == 0
     assert json.loads(machine.stdout)["problem"] is not None

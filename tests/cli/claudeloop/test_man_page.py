@@ -6,13 +6,13 @@ from __future__ import annotations
 import io
 import sys
 
-from vibey.bootstrap.claudeloop.package_facade import __version__
-from vibey.cli.claudeloop.man_page import render_man_page, write_man_page
+from vibey.cli.claudeloop.services.man_page import ManPage
+from vibey.domain.engine.models.vibey_version import VibeyVersion
 
 
 def test_render_man_page_includes_all_required_sections() -> None:
     """render_man_page returns a string with all manual page sections."""
-    output = render_man_page()
+    output = ManPage.render_man_page()
     # Check for required man page sections
     assert "NAME" in output
     assert "SYNOPSIS" in output
@@ -29,19 +29,19 @@ def test_render_man_page_includes_all_required_sections() -> None:
 
 def test_render_man_page_includes_version() -> None:
     """render_man_page includes the current version."""
-    output = render_man_page()
-    assert __version__ in output
+    output = ManPage.render_man_page()
+    assert VibeyVersion.CURRENT in output
 
 
 def test_render_man_page_includes_command_name() -> None:
     """render_man_page includes 'claudeloop' command name."""
-    output = render_man_page()
+    output = ManPage.render_man_page()
     assert "claudeloop" in output.lower()
 
 
 def test_render_man_page_includes_common_commands() -> None:
     """render_man_page lists common commands in SYNOPSIS."""
-    output = render_man_page()
+    output = ManPage.render_man_page()
     assert "claudeloop run" in output
     assert "claudeloop resume" in output
     assert "claudeloop stop" in output
@@ -50,7 +50,7 @@ def test_render_man_page_includes_common_commands() -> None:
 
 def test_render_man_page_includes_exit_codes() -> None:
     """render_man_page documents exit status codes."""
-    output = render_man_page()
+    output = ManPage.render_man_page()
     assert "0" in output  # Success
     assert "1" in output  # General error
     assert "75" in output  # Wind-down
@@ -59,13 +59,13 @@ def test_render_man_page_includes_exit_codes() -> None:
 
 def test_render_man_page_includes_config_file_locations() -> None:
     """render_man_page documents configuration file paths."""
-    output = render_man_page()
+    output = ManPage.render_man_page()
     assert ".claudeloop" in output or "claudeloop.toml" in output
 
 
 def test_render_man_page_is_plain_text() -> None:
     """render_man_page returns plain text without escape sequences."""
-    output = render_man_page()
+    output = ManPage.render_man_page()
     # Man pages use plain text, no ANSI codes
     assert "\x1b[" not in output
 
@@ -74,7 +74,7 @@ def test_write_man_page_outputs_to_stdout(monkeypatch) -> None:
     """write_man_page writes the rendered manual to stdout."""
     buffer = io.StringIO()
     monkeypatch.setattr(sys, "stdout", buffer)
-    write_man_page()
+    ManPage.write_man_page()
     output = buffer.getvalue()
     assert len(output) > 0
     assert "NAME" in output
@@ -85,17 +85,17 @@ def test_write_man_page_ends_with_newline(monkeypatch) -> None:
     """write_man_page ensures output ends with newline."""
     buffer = io.StringIO()
     monkeypatch.setattr(sys, "stdout", buffer)
-    write_man_page()
+    ManPage.write_man_page()
     output = buffer.getvalue()
     assert output.endswith("\n")
 
 
 def test_write_man_page_appends_newline_when_missing(monkeypatch) -> None:
     """When render_man_page() doesn't end with a newline, write_man_page adds one."""
-    import vibey.cli.claudeloop.man_page as man_page_mod
+    from vibey.cli.claudeloop.services.man_page import ManPage
 
-    monkeypatch.setattr(man_page_mod, "render_man_page", lambda: "no trailing newline")
+    monkeypatch.setattr(ManPage, "render_man_page", lambda: "no trailing newline")
     buffer = io.StringIO()
     monkeypatch.setattr(sys, "stdout", buffer)
-    man_page_mod.write_man_page()
+    ManPage.write_man_page()
     assert buffer.getvalue() == "no trailing newline\n"

@@ -7,16 +7,14 @@ from pathlib import Path
 
 from packaging.version import Version
 
-import vibey.bootstrap
-import vibey.bootstrap.codexloop
-import vibey.bootstrap.codexloop.package_facade
+from vibey.domain.engine.models.vibey_version import VibeyVersion
 
 _ROOT = Path(__file__).resolve().parents[3]
 
 
 def test_dunder_version_is_pep_440() -> None:
 
-    assert str(Version(vibey.bootstrap.codexloop.package_facade.__version__))
+    assert str(Version(VibeyVersion.CURRENT))
 
 
 def test_py_typed_marker_exists() -> None:
@@ -27,6 +25,6 @@ def test_py_typed_marker_exists() -> None:
 def test_installed_distribution_version_resolves() -> None:
     from importlib.metadata import version
 
-    import vibey
+    from vibey.domain.engine.models.vibey_version import VibeyVersion
 
-    assert version("vibey-engine") == vibey.__version__
+    assert version("vibey-engine") == VibeyVersion.CURRENT

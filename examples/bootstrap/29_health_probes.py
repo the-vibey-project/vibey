@@ -21,23 +21,19 @@ import os
 
 os.environ.setdefault("USE_MOCK_BOOTSTRAP", "true")
 
-from vibey.infrastructure.bootstrap.health import (
-    check_app_config_health,
-    check_app_insights_health,
-    check_app_insights_logging,
-)
-from vibey.infrastructure.bootstrap.logging import configure_logging
+from vibey.infrastructure.bootstrap.services._strict_logger import _StrictLogger
+from vibey.infrastructure.bootstrap.services.health import Health
 
 
 def main() -> None:
-    configure_logging()
+    _StrictLogger.configure_logging()
 
     # ── 1. Mock mode — every check returns ok + mock ────────────────────
     os.environ["USE_MOCK_BOOTSTRAP"] = "true"
     print("Mock mode (USE_MOCK_BOOTSTRAP=true):")
-    print(f"  app_config         : {check_app_config_health()}")
-    print(f"  app_insights       : {check_app_insights_health()}")
-    print(f"  app_insights_log   : {check_app_insights_logging()}")
+    print(f"  app_config         : {Health.check_app_config_health()}")
+    print(f"  app_insights       : {Health.check_app_insights_health()}")
+    print(f"  app_insights_log   : {Health.check_app_insights_logging()}")
 
     # ── 2. Unconfigured: status='not_configured' ────────────────────────
     os.environ.pop("USE_MOCK_BOOTSTRAP", None)
@@ -48,9 +44,9 @@ def main() -> None:
     ):
         os.environ.pop(k, None)
     print("\nUnconfigured:")
-    print(f"  app_config         : {check_app_config_health()}")
-    print(f"  app_insights       : {check_app_insights_health()}")
-    print(f"  app_insights_log   : {check_app_insights_logging()}")
+    print(f"  app_config         : {Health.check_app_config_health()}")
+    print(f"  app_insights       : {Health.check_app_insights_health()}")
+    print(f"  app_insights_log   : {Health.check_app_insights_logging()}")
 
     # ── 3. Configured + a fake Azure Monitor handler attached ──────────
     os.environ["APPLICATIONINSIGHTS_CONNECTION_STRING"] = (
@@ -65,7 +61,7 @@ def main() -> None:
     root.addHandler(handler)
     try:
         print("\nWith Azure Monitor handler attached:")
-        print(f"  app_insights_log   : {check_app_insights_logging()}")
+        print(f"  app_insights_log   : {Health.check_app_insights_logging()}")
     finally:
         root.removeHandler(handler)
 

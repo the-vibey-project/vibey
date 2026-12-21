@@ -7,12 +7,12 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from vibey.infrastructure.bootstrap.documentdb import documentdb_health
+from vibey.infrastructure.bootstrap.services.documentdb import Documentdb
 
 
 def test_documentdb_health_error_without_uri(monkeypatch) -> None:
     monkeypatch.delenv("NOSQL_URI", raising=False)
-    result = documentdb_health()
+    result = Documentdb.documentdb_health()
     assert result["status"] == "error"
 
 
@@ -22,8 +22,9 @@ def test_documentdb_health_ok(monkeypatch) -> None:
     monkeypatch.setenv("NOSQL_DATABASE", "admin")
     client = MagicMock()
     with patch(
-        "vibey.infrastructure.bootstrap.documentdb.mongo_client_from_env", return_value=client
+        "vibey.infrastructure.bootstrap.services.documentdb.Documentdb.mongo_client_from_env",
+        return_value=client,
     ):
-        result = documentdb_health()
+        result = Documentdb.documentdb_health()
     assert result["status"] == "ok"
     client.close.assert_called_once()

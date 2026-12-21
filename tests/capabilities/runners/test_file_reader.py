@@ -8,12 +8,10 @@ from pathlib import Path
 
 import pytest
 
-from vibey.capabilities.runners.file_reader import BoundedFileReader
-from vibey.capabilities.runners.file_too_large_error import FileTooLargeError
-from vibey.capabilities.runners.interfaces.file_reader_interface import (
-    FileReaderInterface,
-)
-from vibey.capabilities.runners.not_regular_file_error import NotRegularFileError
+from vibey.capabilities.runners.models.file_too_large_error import FileTooLargeError
+from vibey.capabilities.runners.models.not_regular_file_error import NotRegularFileError
+from vibey.capabilities.runners.services.bounded_file_reader import BoundedFileReader
+from vibey.capabilities.runners.services.interfaces.file_reader_interface import FileReaderInterface
 
 
 def test_a_file_at_the_cap_is_read(tmp_path: Path) -> None:

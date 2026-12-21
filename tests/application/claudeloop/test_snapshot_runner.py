@@ -27,10 +27,10 @@ from tests.application.claudeloop.fakes import (
     available_signals,
     window_exhausted_signals,
 )
-from vibey.application.claudeloop.runner import AutonomousRunner
-from vibey.domain.claudeloop.budget import Budget
-from vibey.domain.claudeloop.control import StopCommand
-from vibey.domain.claudeloop.waiting import WaitPolicyConfig
+from vibey.application.claudeloop.services.autonomous_runner import AutonomousRunner
+from vibey.domain.claudeloop.models.budget import Budget
+from vibey.domain.claudeloop.models.stop_command import StopCommand
+from vibey.domain.claudeloop.models.wait_policy_config import WaitPolicyConfig
 
 NOW = datetime(2026, 8, 12, 12, 0, tzinfo=UTC)
 

@@ -1,0 +1,123 @@
+# Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
+from __future__ import annotations
+
+import functools
+from typing import Any, Final
+
+from vibey.domain.engine.models.host_recipe import HostRecipe
+from vibey.domain.engine.models.installer_kind import InstallerKind
+from vibey.domain.engine.models.package_source import PackageSource
+from vibey.domain.engine.models.package_spec import PackageSpec
+from vibey.domain.engine.models.probe_spec import ProbeSpec
+from vibey.domain.engine.models.service_manager import ServiceManager
+from vibey.domain.engine.models.service_spec import ServiceSpec
+from vibey.domain.engine.services.dependency_spec import DependencySpec
+from vibey.domain.engine.services.interfaces.local_stack_interface import LocalStackInterface
+from vibey.domain.engine.services.sovereign_model import SovereignModel
+
+
+class LocalStack(LocalStackInterface):
+    """Domain model for the local dependency configuration used by the installer.
+
+    This module declares the pure data structures that represent packages, services,
+    probes, recipes and the overall catalogue of installable services for an
+    operating system.  All types are frozen dataclasses with ``slots`` for
+    memory efficiency and to help type‑checkers.
+
+    The catalogue is intentionally small: it currently contains the three core
+    entries required for the installer.
+
+    The code is pure – it contains no I/O, no async, no reliance on external
+    services, and follows the same constraints as the rest of ``vibey.domain.engine``.
+    """
+
+    DEFAULT_LOCAL_MODEL: Final = SovereignModel.sovereign_catalog().default().tag
+
+    DEFAULT_LOCAL_MODEL_DOWNLOAD: Final = SovereignModel.sovereign_catalog().default().download
+
+    _POSTGRES_HINT = "export VIBEY_PG_URL=postgresql://$USER@localhost:5432/vibey"
+
+    @classmethod
+    @functools.cache
+    def _package_postgres_arch(cls) -> PackageSpec:
+        return PackageSpec(PackageSource.PACMAN, ("postgresql",), ("pg_isready",))
+
+    @classmethod
+    @functools.cache
+    def _package_postgres_macos(cls) -> PackageSpec:
+        return PackageSpec(PackageSource.BREW_FORMULA, ("postgresql@17",), ())
+
+    @classmethod
+    @functools.cache
+    def _package_postgres_fedora(cls) -> PackageSpec:
+        return PackageSpec(PackageSource.DNF, ("postgresql-server",), ("postgresql-setup",))
+
+    @classmethod
+    @functools.cache
+    def _postgres_arch_recipe(cls) -> HostRecipe:
+        return HostRecipe(LocalStack._package_postgres_arch(), hint=LocalStack._POSTGRES_HINT)
+
+    @classmethod
+    @functools.cache
+    def _postgres_fedora_recipe(cls) -> HostRecipe:
+        return HostRecipe(LocalStack._package_postgres_fedora(), hint=LocalStack._POSTGRES_HINT)
+
+    @classmethod
+    @functools.cache
+    def _postgres_macos_recipe(cls) -> HostRecipe:
+        return HostRecipe(LocalStack._package_postgres_macos(), hint=LocalStack._POSTGRES_HINT)
+
+    @classmethod
+    @functools.cache
+    def _catalogue_entries(cls) -> Any:
+        return (
+            DependencySpec(
+                key="postgres",
+                title="PostgreSQL",
+                group="services",
+                default=True,
+                installer=InstallerKind.POSTGRES,
+                arch=LocalStack._postgres_arch_recipe(),
+                fedora=LocalStack._postgres_fedora_recipe(),
+                macos=LocalStack._postgres_macos_recipe(),
+                note="Homebrew is pinned to 17, the major the chart (deploy/helm/vibey/values.yaml:53) and CI run. Arch's repositories carry only the current major (18.6 on 2026-09-22), which vibey supports (14+). Fedora carries the release's default major, which vibey supports (14+).",
+            ),
+            DependencySpec(
+                key="ollama",
+                title="Ollama",
+                group="services",
+                default=True,
+                installer=InstallerKind.PACKAGE,
+                arch=HostRecipe(
+                    PackageSpec(PackageSource.PACMAN, ("ollama",), ("ollama",)),
+                    ServiceSpec(ServiceManager.SYSTEMD, "ollama"),
+                    ProbeSpec(("ollama", "list"), timeout_seconds=60.0),
+                ),
+                fedora=HostRecipe(
+                    PackageSpec(PackageSource.DNF, ("ollama",), ("ollama",)),
+                    ServiceSpec(ServiceManager.SYSTEMD, "ollama"),
+                    ProbeSpec(("ollama", "list"), timeout_seconds=60.0),
+                ),
+                macos=HostRecipe(
+                    PackageSpec(PackageSource.BREW_FORMULA, ("ollama",), ("ollama",)),
+                    ServiceSpec(ServiceManager.BREW_SERVICES, "ollama"),
+                    ProbeSpec(("ollama", "list"), timeout_seconds=60.0),
+                ),
+            ),
+            DependencySpec(
+                key="model",
+                title=f"local model {LocalStack.DEFAULT_LOCAL_MODEL}",
+                group="services",
+                default=True,
+                installer=InstallerKind.MODEL,
+                arch=HostRecipe(PackageSpec(PackageSource.NONE)),
+                fedora=HostRecipe(PackageSpec(PackageSource.NONE)),
+                macos=HostRecipe(PackageSpec(PackageSource.NONE)),
+                requires=("ollama",),
+            ),
+        )
+
+    @classmethod
+    @functools.cache
+    def catalogue_entries(cls) -> Any:
+        return LocalStack._catalogue_entries()

@@ -6,7 +6,7 @@ from __future__ import annotations
 import logging
 from unittest.mock import MagicMock
 
-from vibey.infrastructure.bootstrap.transports.blob import BlobHandler, make_blob_handler
+from vibey.infrastructure.bootstrap.controllers.blob_handler import BlobHandler
 
 
 def _record(msg: str = "hi") -> logging.LogRecord:
@@ -27,7 +27,7 @@ def test_ship_append_mode() -> None:
 
 
 def test_make_factory_returns_none_without_container() -> None:
-    assert make_blob_handler() is None
+    assert BlobHandler.make_blob_handler() is None
 
 
 def test_append_mode_reuses_the_client_within_a_window_and_renews_it_across_windows() -> None:

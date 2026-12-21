@@ -13,17 +13,17 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from vibey.application.engine.budget_source import LedgerBudgetSource
-from vibey.application.engine.interfaces import LedgerBudgetSourceInterface
-from vibey.domain.engine.ledger import (
-    EventKind,
-    LedgerEvent,
-    Provenance,
-    UnrecognizedEventKind,
-    digest_event,
+from vibey.application.engine.services.interfaces.ledger_budget_source_interface import (
+    LedgerBudgetSourceInterface,
 )
-from vibey.domain.engine.phase import Phase
-from vibey.domain.engine.phase_timing import PhaseSpend
+from vibey.application.engine.services.ledger_budget_source import LedgerBudgetSource
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.ledger_event import LedgerEvent
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.models.unrecognized_event_kind import UnrecognizedEventKind
+from vibey.domain.engine.services.ledger import Ledger
+from vibey.domain.engine.services.phase_spend import PhaseSpend
 
 NOW = datetime(2026, 8, 19, tzinfo=UTC)
 
@@ -43,7 +43,7 @@ def _event(cycle: int, kind: EventKind, payload: dict[str, object]) -> LedgerEve
         provenance=Provenance.AGENT,
         produced_at=NOW,
         payload=payload,
-        digest=digest_event(payload),
+        digest=Ledger.digest_event(payload),
     )
 
 

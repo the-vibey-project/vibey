@@ -2,22 +2,20 @@
 from datetime import UTC, datetime
 from uuid import uuid4
 
-from vibey.domain.engine.engine import EngineId
-from vibey.domain.engine.ledger import EventKind, LedgerEvent, Provenance
-from vibey.domain.engine.phase import Phase
-from vibey.domain.engine.projections import build_deltas
-from vibey.domain.engine.review import (
-    Ambiguity,
-    DeltasReport,
-    FindingRef,
-    Severity,
-    UserVerdict,
-    render_deltas_markdown,
-    render_demo_markdown,
-    render_run_it_script,
-    render_walkthrough_markdown,
-)
-from vibey.domain.engine.spec import AcceptanceCriterion, DesignSpec
+from vibey.domain.engine.models.acceptance_criterion import AcceptanceCriterion
+from vibey.domain.engine.models.ambiguity import Ambiguity
+from vibey.domain.engine.models.deltas_report import DeltasReport
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.finding_ref import FindingRef
+from vibey.domain.engine.models.ledger_event import LedgerEvent
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.models.severity import Severity
+from vibey.domain.engine.models.user_verdict import UserVerdict
+from vibey.domain.engine.services.design_spec import DesignSpec
+from vibey.domain.engine.services.projections import Projections
+from vibey.domain.engine.services.review import Review
 
 NOW = datetime(2026, 8, 15, tzinfo=UTC)
 
@@ -67,12 +65,12 @@ def test_review_domain_types() -> None:
 
 
 def test_build_deltas_empty_events() -> None:
-    deltas = build_deltas(())
+    deltas = Projections.build_deltas(())
     assert isinstance(deltas, DeltasReport)
     assert len(deltas.assumptions) == 0
     assert len(deltas.findings) == 0
 
-    md = render_deltas_markdown(deltas)
+    md = Review.render_deltas_markdown(deltas)
     assert "No assumptions recorded." in md
     assert "No findings recorded." in md
 
@@ -115,7 +113,7 @@ def test_build_deltas_extracts_assumptions_and_findings() -> None:
         ),
     )
 
-    deltas = build_deltas(events)
+    deltas = Projections.build_deltas(events)
     assert len(deltas.assumptions) == 1
     assert deltas.assumptions[0].assumption_id == "a-1"
     assert deltas.assumptions[0].text == "Assume offline-first storage."
@@ -132,7 +130,7 @@ def test_build_deltas_extracts_assumptions_and_findings() -> None:
     assert f2.ambiguity == Ambiguity.NEEDS_CLARIFICATION  # fallback
     assert f2.resolved is False
 
-    md = render_deltas_markdown(deltas)
+    md = Review.render_deltas_markdown(deltas)
     assert "a-1" in md
     assert "Assume offline-first storage." in md
     assert "f-101" in md
@@ -159,7 +157,7 @@ def test_render_demo_markdown() -> None:
         nfrs=(),
         walking_skeleton="walking skeleton",
     )
-    md = render_demo_markdown(spec, evidence={"AC-1": "PASSED: test_create_note"})
+    md = Review.render_demo_markdown(spec, evidence={"AC-1": "PASSED: test_create_note"})
     assert "# Demo: Deliver notes app" in md
     assert "AC-1" in md
     assert "PASSED: test_create_note" in md
@@ -183,7 +181,7 @@ def test_render_demo_markdown_never_claims_a_criterion_it_did_not_measure() -> N
         nfrs=(),
         walking_skeleton="walking skeleton",
     )
-    md = render_demo_markdown(spec, gate_summary="2 integration gate run(s); 0 failed.")
+    md = Review.render_demo_markdown(spec, gate_summary="2 integration gate run(s); 0 failed.")
     assert "Verified by gate suite" not in md
     assert "Not individually evidenced" in md
     assert "## Integration Gate Evidence" in md
@@ -191,13 +189,13 @@ def test_render_demo_markdown_never_claims_a_criterion_it_did_not_measure() -> N
 
 
 def test_render_run_it_script() -> None:
-    script = render_run_it_script(["pytest", "python -m myapp"])
+    script = Review.render_run_it_script(["pytest", "python -m myapp"])
     assert "#!/usr/bin/env bash" in script
     assert "set -euo pipefail" in script
     assert "pytest" in script
     assert "python -m myapp" in script
 
-    default_script = render_run_it_script()
+    default_script = Review.render_run_it_script()
     assert "echo 'Run verification suite'" in default_script
     assert "pytest" in default_script
 
@@ -211,7 +209,7 @@ def test_render_walkthrough_markdown() -> None:
         nfrs=(),
         walking_skeleton="walking skeleton",
     )
-    md = render_walkthrough_markdown(
+    md = Review.render_walkthrough_markdown(
         spec=spec,
         summary="Implemented local storage.",
         work_items=["item-1"],
@@ -221,5 +219,5 @@ def test_render_walkthrough_markdown() -> None:
     assert "Implemented local storage." in md
     assert "item-1" in md
 
-    default_md = render_walkthrough_markdown()
+    default_md = Review.render_walkthrough_markdown()
     assert "Delivered changes." in default_md

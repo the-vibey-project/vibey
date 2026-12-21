@@ -18,29 +18,28 @@ from typing import Any
 import pytest
 import typer
 
-from vibey.application.engine.acp.doctor_checks import DoctorChecks
-from vibey.application.engine.acp.dto import DoctorResult
-from vibey.application.engine.acp.interfaces.doctor_probe_interface import DoctorProbeInterface
-from vibey.cli.engine.doctor_output import JsonDoctorOutput, TextDoctorOutput
-from vibey.cli.engine.doctor_probes import (
-    LOCAL_DATABASE_DOCTOR,
-    LOCAL_DOCTOR,
-    LOCAL_DOCTOR_PROBES,
-    LocalDatabaseDoctor,
-    SectionProbe,
-)
-from vibey.cli.engine.interfaces.doctor_probes_interface import (
+from vibey.application.engine.contracts.doctor_result import DoctorResult
+from vibey.application.engine.services.doctor_checks import DoctorChecks
+from vibey.application.engine.services.interfaces.doctor_probe_interface import DoctorProbeInterface
+from vibey.cli.engine.services.doctor_probes import DoctorProbes
+from vibey.cli.engine.services.interfaces.local_database_doctor_interface import (
     LocalDatabaseDoctorInterface,
+)
+from vibey.cli.engine.services.interfaces.local_doctor_probe_interface import (
     LocalDoctorProbeInterface,
+)
+from vibey.cli.engine.services.interfaces.local_doctor_probes_interface import (
     LocalDoctorProbesInterface,
 )
-from vibey.infrastructure.engine.cluster_preflight import ClusterCheck
-from vibey.infrastructure.engine.db.passwordless_reach import (
-    PasswordlessReachFinding,
-    PasswordlessReachProbe,
-    ReachVerdict,
-)
-from vibey.infrastructure.engine.engines.ollama_residency import OllamaResidency
+from vibey.cli.engine.services.json_doctor_output import JsonDoctorOutput
+from vibey.cli.engine.services.local_database_doctor import LocalDatabaseDoctor
+from vibey.cli.engine.services.section_probe import SectionProbe
+from vibey.cli.engine.services.text_doctor_output import TextDoctorOutput
+from vibey.infrastructure.engine.models.cluster_check import ClusterCheck
+from vibey.infrastructure.engine.models.passwordless_reach_finding import PasswordlessReachFinding
+from vibey.infrastructure.engine.models.reach_verdict import ReachVerdict
+from vibey.infrastructure.engine.repositories.passwordless_reach_probe import PasswordlessReachProbe
+from vibey.infrastructure.engine.services.ollama_residency import OllamaResidency
 
 
 def _quiet_ollama(monkeypatch: pytest.MonkeyPatch) -> list[int]:
@@ -60,7 +59,7 @@ async def test_printing_helpers_are_captured_not_leaked(
     _quiet_ollama(monkeypatch)
     monkeypatch.delenv("VIBEY_PG_URL", raising=False)
 
-    results = await DoctorChecks(LOCAL_DOCTOR_PROBES).run()
+    results = await DoctorChecks(DoctorProbes.local_doctor_probes()).run()
 
     assert capsys.readouterr().out == ""
     names = {r.name for r in results}
@@ -69,7 +68,7 @@ async def test_printing_helpers_are_captured_not_leaked(
 
 
 def test_the_editor_probes_run_in_doctors_order() -> None:
-    assert [p.name for p in LOCAL_DOCTOR_PROBES] == [
+    assert [p.name for p in DoctorProbes.local_doctor_probes()] == [
         "database-security",
         "db-passwordless",
         "hub-exposure",
@@ -264,8 +263,8 @@ async def test_without_a_dsn_both_database_sections_are_unknown(
 ) -> None:
     monkeypatch.delenv("VIBEY_PG_URL", raising=False)
 
-    security = await LOCAL_DATABASE_DOCTOR.security_lines()
-    reach = await LOCAL_DATABASE_DOCTOR.passwordless_lines()
+    security = await DoctorProbes.local_database_doctor().security_lines()
+    reach = await DoctorProbes.local_database_doctor().passwordless_lines()
 
     assert security == (
         [f"UNKNOWN {'ledger-guard':<20} VIBEY_PG_URL is not set; nothing to check"],
@@ -282,7 +281,7 @@ async def test_a_database_that_cannot_be_reached_fails_the_security_section(
 ) -> None:
     monkeypatch.setenv("VIBEY_PG_URL", "postgresql://nobody@127.0.0.1:1/none")
 
-    lines, ok = await LOCAL_DATABASE_DOCTOR.security_lines()
+    lines, ok = await DoctorProbes.local_database_doctor().security_lines()
 
     assert not ok and lines[0].startswith(f"FAIL {'ledger-guard':<20} cannot connect")
 
@@ -325,7 +324,7 @@ async def test_the_reach_section_says_its_verdict(
     monkeypatch.setattr(PasswordlessReachProbe, "probe", probe)
     monkeypatch.setenv("VIBEY_PG_URL", "postgresql://app@db/x")
 
-    lines, passed = await LOCAL_DATABASE_DOCTOR.passwordless_lines()
+    lines, passed = await DoctorProbes.local_database_doctor().passwordless_lines()
 
     assert lines == [f"{verdict.mark} {'db-passwordless':<20} tried the socket"]
     assert passed is ok
@@ -336,8 +335,8 @@ async def test_the_printing_forms_print_what_the_line_forms_return(
 ) -> None:
     monkeypatch.delenv("VIBEY_PG_URL", raising=False)
 
-    assert await LOCAL_DATABASE_DOCTOR.security() is True
-    assert await LOCAL_DATABASE_DOCTOR.passwordless() is True
+    assert await DoctorProbes.local_database_doctor().security() is True
+    assert await DoctorProbes.local_database_doctor().passwordless() is True
 
     assert capsys.readouterr().out.splitlines() == [
         f"UNKNOWN {'ledger-guard':<20} VIBEY_PG_URL is not set; nothing to check",
@@ -350,7 +349,7 @@ async def test_the_editor_reads_whether_a_local_engine_is_on_from_the_folder(
 ) -> None:
     asked = _quiet_ollama(monkeypatch)
     monkeypatch.chdir(tmp_path)
-    ollama = next(p for p in LOCAL_DOCTOR_PROBES if p.name == "ollama")
+    ollama = next(p for p in DoctorProbes.local_doctor_probes() if p.name == "ollama")
 
     monkeypatch.setenv("VIBEY_FEATURE_GPTOSSLOOP", "0")
     monkeypatch.setenv("VIBEY_FEATURE_QWENLOOP", "0")
@@ -362,12 +361,14 @@ async def test_the_editor_reads_whether_a_local_engine_is_on_from_the_folder(
 
 
 def test_the_probes_satisfy_their_interfaces() -> None:
-    assert isinstance(LOCAL_DOCTOR, LocalDoctorProbesInterface)
-    assert isinstance(LOCAL_DATABASE_DOCTOR, LocalDatabaseDoctorInterface)
-    for probe in LOCAL_DOCTOR_PROBES:
+    assert isinstance(DoctorProbes.local_doctor(), LocalDoctorProbesInterface)
+    assert isinstance(DoctorProbes.local_database_doctor(), LocalDatabaseDoctorInterface)
+    for probe in DoctorProbes.local_doctor_probes():
         assert isinstance(probe, LocalDoctorProbeInterface)
         assert isinstance(probe, DoctorProbeInterface)
-    assert json.dumps([p.name for p in LOCAL_DOCTOR_PROBES])  # names are plain strings
+    assert json.dumps(
+        [p.name for p in DoctorProbes.local_doctor_probes()]
+    )  # names are plain strings
 
 
 async def test_output_without_a_final_newline_keeps_its_last_line() -> None:
@@ -392,7 +393,7 @@ def test_the_editor_set_swaps_stdout_for_no_section(monkeypatch: pytest.MonkeyPa
     _quiet_ollama(monkeypatch)
     monkeypatch.delenv("VIBEY_PG_URL", raising=False)
 
-    results = asyncio.run(DoctorChecks(LOCAL_DOCTOR_PROBES).run())
+    results = asyncio.run(DoctorChecks(DoctorProbes.local_doctor_probes()).run())
 
     assert "hub-exposure" in {r.name for r in results}
 
@@ -400,7 +401,7 @@ def test_the_editor_set_swaps_stdout_for_no_section(monkeypatch: pytest.MonkeyPa
 def test_the_section_is_in_doctor_and_in_the_editor_probes() -> None:
     """`vibey doctor` runs the run-inputs section when it is handed one, right after host
     health; the editor's set always has it (SP-LOOPS Phase 3c, Task 6)."""
-    from vibey.cli.engine.doctor_probes import LOCAL_DOCTOR, RUN_INPUTS
+    from vibey.cli.engine.services.doctor_probes import DoctorProbes
 
     async def section() -> bool:
         return True
@@ -418,7 +419,9 @@ def test_the_section_is_in_doctor_and_in_the_editor_probes() -> None:
         "host_health": lines,
         "ollama_enabled": lambda: False,
     }
-    names = [p.name for p in LOCAL_DOCTOR.for_doctor(**common, run_inputs=lines)]  # type: ignore[arg-type]
-    assert names[names.index("host-health") + 1] == RUN_INPUTS == "run-inputs"
-    assert RUN_INPUTS not in [p.name for p in LOCAL_DOCTOR.for_doctor(**common)]  # type: ignore[arg-type]
-    assert RUN_INPUTS in [p.name for p in LOCAL_DOCTOR.for_editor()]
+    names = [p.name for p in DoctorProbes.local_doctor().for_doctor(**common, run_inputs=lines)]  # type: ignore[arg-type]
+    assert names[names.index("host-health") + 1] == DoctorProbes.RUN_INPUTS == "run-inputs"
+    assert DoctorProbes.RUN_INPUTS not in [
+        p.name for p in DoctorProbes.local_doctor().for_doctor(**common)
+    ]  # type: ignore[arg-type]
+    assert DoctorProbes.RUN_INPUTS in [p.name for p in DoctorProbes.local_doctor().for_editor()]

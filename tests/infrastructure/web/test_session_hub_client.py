@@ -28,20 +28,18 @@ from tests.infrastructure.web.session_hub_fakes import (
     replace_token,
     token_file,
 )
-from vibey.application.engine.dto import WebHit
-from vibey.domain.engine.config import ConfigError
-from vibey.domain.engine.web_tools import WebToolSettings
-from vibey.infrastructure.engine.mcp.hub_gateway import WEB_TIMEOUT_MARGIN
-from vibey.infrastructure.engine.web.interfaces.session_hub_client_interface import (
+from vibey.application.engine.contracts.web_hit import WebHit
+from vibey.domain.engine.models.config_error import ConfigError
+from vibey.domain.engine.models.session_web_state import SessionWebState
+from vibey.domain.engine.models.web_tool_settings import WebToolSettings
+from vibey.infrastructure.engine.models.session_hub_error import SessionHubError
+from vibey.infrastructure.engine.services.hub_gateway import HubGateway
+from vibey.infrastructure.engine.services.interfaces.session_hub_client_interface import (
     SessionHubClientInterface,
 )
-from vibey.infrastructure.engine.web.search import DEFAULT_TIMEOUT_SECONDS
-from vibey.infrastructure.engine.web.session import (
-    HUB_URL_VARIABLE,
-    TOKEN_FILE_VARIABLE,
-    SessionWebAccess,
-)
-from vibey.infrastructure.engine.web.session_hub_client import SessionHubClient, SessionHubError
+from vibey.infrastructure.engine.services.search import Search
+from vibey.infrastructure.engine.services.session_hub_client import SessionHubClient
+from vibey.infrastructure.engine.services.session_web_access import SessionWebAccess
 
 pytestmark = pytest.mark.skipif(os.name != "posix", reason="token file modes are POSIX")
 
@@ -188,7 +186,7 @@ def test_a_hub_address_that_is_not_this_computers_loopback_sends_nothing(
         lambda: _client(token_file(tmp_path), hub, url, tokens=Tokens()).search("q", None)
     )
 
-    assert refused.kind == "unconfigured" and HUB_URL_VARIABLE in str(refused)
+    assert refused.kind == "unconfigured" and SessionWebState.HUB_URL_VARIABLE in str(refused)
     assert hub.opened == [] and reads == []
 
 
@@ -228,7 +226,8 @@ def test_the_default_certificate_is_the_persons_own_hubs(
     config = tmp_path / "vibey.toml"
     config.write_text(f"[hub]\nstate_dir = '{state}'\n")
     monkeypatch.setattr(
-        "vibey.infrastructure.engine.web.session_hub_client.personal_config", lambda: config
+        "vibey.infrastructure.engine.services.hub_gateway.HubGateway.personal_config",
+        lambda: config,
     )
     monkeypatch.chdir(tmp_path)
     seen: list[Path] = []
@@ -241,7 +240,7 @@ def test_the_default_certificate_is_the_persons_own_hubs(
             return ssl.create_default_context()
 
     monkeypatch.setattr(
-        "vibey.infrastructure.engine.web.session_hub_client.HubCertificate", Certificate
+        "vibey.infrastructure.engine.controllers.hub_certificate.HubCertificate", Certificate
     )
 
     assert isinstance(SessionHubClient.own_certificate(), ssl.SSLContext)
@@ -255,7 +254,7 @@ def test_the_wait_outlasts_the_hubs_own_web_deadline(tmp_path: Path) -> None:
         "q", None
     )
 
-    assert hub.opened[0]["timeout"] == 100.0 + WEB_TIMEOUT_MARGIN
+    assert hub.opened[0]["timeout"] == 100.0 + HubGateway.WEB_TIMEOUT_MARGIN
 
 
 def test_a_web_setting_that_cannot_be_read_waits_as_long_as_the_defaults(tmp_path: Path) -> None:
@@ -267,21 +266,21 @@ def test_a_web_setting_that_cannot_be_read_waits_as_long_as_the_defaults(tmp_pat
         "q", None
     )
 
-    expected = max(WebToolSettings().timeout_seconds, 3 * DEFAULT_TIMEOUT_SECONDS)
-    assert hub.opened[0]["timeout"] == expected + WEB_TIMEOUT_MARGIN
+    expected = max(WebToolSettings().timeout_seconds, 3 * Search.DEFAULT_TIMEOUT_SECONDS)
+    assert hub.opened[0]["timeout"] == expected + HubGateway.WEB_TIMEOUT_MARGIN
 
 
 def test_the_default_web_settings_are_the_persons_own(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(
-        "vibey.infrastructure.engine.web.session_hub_client.own_web_settings",
+        "vibey.infrastructure.engine.services.page_fetcher.PageFetcher.own_web_settings",
         lambda: WebToolSettings(timeout_seconds=70.0),
     )
     hub = StubHub()
     SessionHubClient(HUB_URL, token_file(tmp_path), client=hub).search("q", None)
 
-    assert hub.opened[0]["timeout"] == 70.0 + WEB_TIMEOUT_MARGIN
+    assert hub.opened[0]["timeout"] == 70.0 + HubGateway.WEB_TIMEOUT_MARGIN
 
 
 def test_a_missing_token_file_is_named_and_nothing_is_sent(tmp_path: Path) -> None:
@@ -453,7 +452,7 @@ def test_the_token_is_never_in_a_repr(tmp_path: Path) -> None:
 def test_a_client_is_made_from_the_sessions_access(tmp_path: Path) -> None:
     path = token_file(tmp_path)
     access = SessionWebAccess.from_environment(
-        {HUB_URL_VARIABLE: HUB_URL, TOKEN_FILE_VARIABLE: str(path)}
+        {SessionWebState.HUB_URL_VARIABLE: HUB_URL, SessionWebState.TOKEN_FILE_VARIABLE: str(path)}
     )
 
     client = SessionHubClient.for_access(access)

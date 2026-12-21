@@ -17,14 +17,16 @@ import httpx
 import pytest
 
 from tests.fakes.s3 import ACCESS, BUCKET, ENDPOINT, REGION, SECRET, FakeS3
-from vibey.application.engine.interfaces.input_store_interface import InputStoreInterface
-from vibey.domain.engine.errors import InputStoreError, InputStoreUnavailable
-from vibey.domain.engine.run_input import InputStoreLocation, StoreProbe
-from vibey.infrastructure.engine.blob.s3_request_signer import S3RequestSigner
-from vibey.infrastructure.engine.inputs.interfaces.seaweedfs_input_store_interface import (
+from vibey.application.engine.services.interfaces.input_store_interface import InputStoreInterface
+from vibey.domain.engine.models.input_store_error import InputStoreError
+from vibey.domain.engine.models.input_store_unavailable import InputStoreUnavailable
+from vibey.domain.engine.models.store_probe import StoreProbe
+from vibey.domain.engine.services.input_store_location import InputStoreLocation
+from vibey.infrastructure.engine.repositories.seaweed_fs_input_store import SeaweedFsInputStore
+from vibey.infrastructure.engine.services.interfaces.seaweed_fs_input_store_interface import (
     SeaweedFsInputStoreInterface,
 )
-from vibey.infrastructure.engine.inputs.seaweedfs_input_store import SeaweedFsInputStore
+from vibey.infrastructure.engine.services.s3_request_signer import S3RequestSigner
 
 AT = datetime(2026, 11, 23, 12, 0, tzinfo=UTC)
 PID = UUID("6f1c2a0e-0000-4000-8000-000000000001")

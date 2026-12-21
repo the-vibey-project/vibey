@@ -13,15 +13,15 @@ from pathlib import Path
 import pytest
 
 from tests.application.codexloop.fakes import FakeLogger
-from vibey.infrastructure.codexloop.clock import AnyioSleeper, SystemClock
-from vibey.infrastructure.codexloop.logging import (
-    RedactionProcessor,
-    StructlogAppLogger,
-    configure_logging,
-    get_logger,
+from vibey.infrastructure.codexloop.models.redaction_processor import RedactionProcessor
+from vibey.infrastructure.codexloop.services.anyio_sleeper import AnyioSleeper
+from vibey.infrastructure.codexloop.services.logging_progress_reporter import (
+    LoggingProgressReporter,
 )
-from vibey.infrastructure.codexloop.progress import LoggingProgressReporter
-from vibey.infrastructure.codexloop.redact import REDACTED_VALUE, redact
+from vibey.infrastructure.codexloop.services.logging_support import LoggingSupport
+from vibey.infrastructure.codexloop.services.redact_support import RedactSupport
+from vibey.infrastructure.codexloop.services.structlog_app_logger import StructlogAppLogger
+from vibey.infrastructure.codexloop.services.system_clock import SystemClock
 
 _SK_TOKEN = "sk-abcdefghijklmnopqrstuvwxyz0123"
 _SECRET_KEYS = (
@@ -41,16 +41,16 @@ _SECRET_KEYS = (
 
 def test_secret_keys_are_scrubbed() -> None:
     payload = {key: f"value-for-{key}" for key in _SECRET_KEYS}
-    redacted = redact(payload)
+    redacted = RedactSupport.redact(payload)
     for key in _SECRET_KEYS:
-        assert redacted[key] == REDACTED_VALUE
+        assert redacted[key] == RedactSupport.REDACTED_VALUE
         assert f"value-for-{key}" not in json.dumps(redacted)
 
 
 def test_sk_pattern_is_scrubbed_under_innocuous_key() -> None:
-    redacted = redact({"note": f"token={_SK_TOKEN} ok"})
+    redacted = RedactSupport.redact({"note": f"token={_SK_TOKEN} ok"})
     assert _SK_TOKEN not in redacted["note"]
-    assert REDACTED_VALUE in redacted["note"]
+    assert RedactSupport.REDACTED_VALUE in redacted["note"]
 
 
 def test_redaction_survives_nested_dicts_and_lists() -> None:
@@ -63,20 +63,20 @@ def test_redaction_survives_nested_dicts_and_lists() -> None:
             ],
         }
     }
-    redacted = redact(payload)
+    redacted = RedactSupport.redact(payload)
     dumped = json.dumps(redacted)
-    assert redacted["outer"]["OPENAI_API_KEY"] == REDACTED_VALUE
-    assert redacted["outer"]["items"][0]["access_token"] == REDACTED_VALUE
+    assert redacted["outer"]["OPENAI_API_KEY"] == RedactSupport.REDACTED_VALUE
+    assert redacted["outer"]["items"][0]["access_token"] == RedactSupport.REDACTED_VALUE
     assert _SK_TOKEN not in dumped
     assert "plain-secret" not in dumped
     assert "nested-token" not in dumped
-    assert REDACTED_VALUE in redacted["outer"]["items"][1]
+    assert RedactSupport.REDACTED_VALUE in redacted["outer"]["items"][1]
 
 
 def test_redaction_processor_scrubs_event_dict() -> None:
     processor = RedactionProcessor()
     event = processor(None, "info", {"event": "auth", "api_key": "secret", "note": _SK_TOKEN})
-    assert event["api_key"] == REDACTED_VALUE
+    assert event["api_key"] == RedactSupport.REDACTED_VALUE
     assert _SK_TOKEN not in event["note"]
 
 
@@ -85,8 +85,10 @@ def test_configure_logging_puts_redaction_in_the_chain() -> None:
     old = sys.stderr
     sys.stderr = buf
     try:
-        configure_logging(level="INFO", json_logs=True)
-        get_logger(component="unit").info("sample.event", api_key="secret", note=_SK_TOKEN)
+        LoggingSupport.configure_logging(level="INFO", json_logs=True)
+        LoggingSupport.get_logger(component="unit").info(
+            "sample.event", api_key="secret", note=_SK_TOKEN
+        )
     finally:
         sys.stderr = old
         logging.getLogger().handlers.clear()
@@ -95,18 +97,18 @@ def test_configure_logging_puts_redaction_in_the_chain() -> None:
     assert _SK_TOKEN not in text
     json_lines = [json.loads(line) for line in text.splitlines() if line.startswith("{")]
     assert json_lines
-    assert json_lines[0]["api_key"] == REDACTED_VALUE
+    assert json_lines[0]["api_key"] == RedactSupport.REDACTED_VALUE
 
 
 def test_jsonl_audit_log_redacts_payload(tmp_path: Path) -> None:
-    from vibey.infrastructure.codexloop.audit import JsonlAuditLog
+    from vibey.infrastructure.codexloop.services.jsonl_audit_log import JsonlAuditLog
 
     path = tmp_path / "audit.jsonl"
     log = JsonlAuditLog(path)
     log.append("auth", {"OPENAI_API_KEY": "secret", "ok": True})
     record = json.loads(path.read_text(encoding="utf-8").splitlines()[0])
     assert record["event_type"] == "auth"
-    assert record["OPENAI_API_KEY"] == REDACTED_VALUE
+    assert record["OPENAI_API_KEY"] == RedactSupport.REDACTED_VALUE
     assert record["ok"] is True
 
 
@@ -140,9 +142,9 @@ async def test_sleeper_defaults_to_system_clock() -> None:
 
 def test_configure_logging_writes_json_file(tmp_path: Path) -> None:
     log_file = tmp_path / "nested" / "app.log"
-    configure_logging(level="INFO", json_logs=False, log_file=log_file)
+    LoggingSupport.configure_logging(level="INFO", json_logs=False, log_file=log_file)
     try:
-        get_logger(component="file").info("file.event", ok=True)
+        LoggingSupport.get_logger(component="file").info("file.event", ok=True)
         for handler in logging.getLogger().handlers:
             handler.flush()
         text = log_file.read_text(encoding="utf-8")
@@ -153,7 +155,7 @@ def test_configure_logging_writes_json_file(tmp_path: Path) -> None:
 
 
 def test_structlog_app_logger_bind_and_levels() -> None:
-    configure_logging(level="INFO", json_logs=False)
+    LoggingSupport.configure_logging(level="INFO", json_logs=False)
     try:
         logger = StructlogAppLogger(component="unit")
         bound = logger.bind(run_id="r1")
@@ -210,7 +212,8 @@ def test_redaction_processor_keeps_event_when_redact_is_non_dict(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(
-        "vibey.infrastructure.codexloop.logging.redact", lambda _value: "not-a-dict"
+        "vibey.infrastructure.codexloop.services.redact_support.RedactSupport.redact",
+        lambda _value: "not-a-dict",
     )
     processor = RedactionProcessor()
     event = {"event": "auth"}
@@ -218,7 +221,7 @@ def test_redaction_processor_keeps_event_when_redact_is_non_dict(
 
 
 def test_redact_walks_tuples() -> None:
-    redacted = redact(("ok", f"token={_SK_TOKEN}"))
+    redacted = RedactSupport.redact(("ok", f"token={_SK_TOKEN}"))
     assert redacted[0] == "ok"
     assert _SK_TOKEN not in redacted[1]
-    assert REDACTED_VALUE in redacted[1]
+    assert RedactSupport.REDACTED_VALUE in redacted[1]

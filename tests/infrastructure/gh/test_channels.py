@@ -6,24 +6,24 @@ from pathlib import Path
 
 import pytest
 
-from vibey.infrastructure.gh.channels import (
-    CHANNEL_REGISTRY_LOADER,
-    CHANNEL_RENDERER,
-    PUBLISHERS,
-    Channel,
+from vibey.infrastructure.gh.models.channel_error import (
     ChannelError,
-    ChannelRegistry,
-    ChannelRegistryLoader,
-    ChannelRenderer,
-    Probe,
 )
-from vibey.infrastructure.gh.interfaces.channels_interface import (
-    ChannelErrorInterface,
-    ChannelInterface,
+from vibey.infrastructure.gh.models.probe import Probe
+from vibey.infrastructure.gh.services.channel import Channel
+from vibey.infrastructure.gh.services.channel_registry import ChannelRegistry
+from vibey.infrastructure.gh.services.channel_registry_loader import ChannelRegistryLoader
+from vibey.infrastructure.gh.services.channel_renderer import ChannelRenderer
+from vibey.infrastructure.gh.services.channels import Channels
+from vibey.infrastructure.gh.services.interfaces.channel_interface import ChannelInterface
+from vibey.infrastructure.gh.services.interfaces.channel_registry_interface import (
     ChannelRegistryInterface,
+)
+from vibey.infrastructure.gh.services.interfaces.channel_registry_loader_interface import (
     ChannelRegistryLoaderInterface,
+)
+from vibey.infrastructure.gh.services.interfaces.channel_renderer_interface import (
     ChannelRendererInterface,
-    ProbeInterface,
 )
 
 TOP = {
@@ -64,7 +64,7 @@ def _registry(tmp_path: Path, channels: str = "", **top: str | None) -> Path:
 
 
 def _load(tmp_path: Path, channels: str = "", **top: str | None) -> ChannelRegistry:
-    return CHANNEL_REGISTRY_LOADER.load(_registry(tmp_path, channels, **top))
+    return Channels.channel_registry_loader().load(_registry(tmp_path, channels, **top))
 
 
 EVERY_PUBLISHER = "".join(
@@ -101,7 +101,7 @@ EVERY_PUBLISHER = "".join(
 
 def test_a_registry_with_every_publisher_loads(tmp_path: Path) -> None:
     registry = _load(tmp_path, EVERY_PUBLISHER)
-    assert [c.publisher for c in registry.channels] == list(PUBLISHERS)
+    assert [c.publisher for c in registry.channels] == list(Channels.PUBLISHERS)
     assert registry.repository == "acme/tool"
     assert registry.source == tmp_path / "channels.toml"
 
@@ -219,7 +219,7 @@ def test_the_loader_rejects_each_invalid_top_level(
 ) -> None:
     path = _registry(tmp_path, **top)
     with pytest.raises(ChannelError) as raised:
-        CHANNEL_REGISTRY_LOADER.load(path)
+        Channels.channel_registry_loader().load(path)
     assert str(raised.value) == f"{path}: {message}"
 
 
@@ -388,14 +388,14 @@ def test_the_loader_rejects_each_invalid_declaration(
     path = _registry(tmp_path, _channel(**over))
     expected = message if message.startswith("channel #") else f"channel 'aur': {message}"
     with pytest.raises(ChannelError) as raised:
-        CHANNEL_REGISTRY_LOADER.load(path)
+        Channels.channel_registry_loader().load(path)
     assert str(raised.value) == f"{path}: {expected}"
 
 
 def test_a_repeated_name_is_refused_on_the_second_declaration(tmp_path: Path) -> None:
     path = _registry(tmp_path, _channel() + _channel())
     with pytest.raises(ChannelError) as raised:
-        CHANNEL_REGISTRY_LOADER.load(path)
+        Channels.channel_registry_loader().load(path)
     assert str(raised.value) == f"{path}: channel 'aur': declared twice"
 
 
@@ -407,7 +407,7 @@ def test_an_unreadable_or_malformed_file_is_a_channel_error(tmp_path: Path) -> N
     broken.write_text("schema = = 1", encoding="utf-8")
     for path in (missing, tmp_path, binary, broken):
         with pytest.raises(ChannelError) as raised:
-            CHANNEL_REGISTRY_LOADER.load(path)
+            Channels.channel_registry_loader().load(path)
         assert str(raised.value).startswith(f"{path}: ")
 
 
@@ -417,10 +417,10 @@ def test_digests_are_sha256_of_each_artifact_and_empty_for_a_missing_directory(
     artifacts = tmp_path / "dist"
     (artifacts / "nested").mkdir(parents=True)
     (artifacts / "tool-1.0.tar.gz").write_bytes(b"abc")
-    assert CHANNEL_RENDERER.digests(artifacts) == {
+    assert Channels.channel_renderer().digests(artifacts) == {
         "tool-1.0.tar.gz": hashlib.sha256(b"abc").hexdigest()
     }
-    assert CHANNEL_RENDERER.digests(tmp_path / "absent") == {}
+    assert Channels.channel_renderer().digests(tmp_path / "absent") == {}
 
 
 def _rendering(tmp_path: Path) -> tuple[ChannelRegistry, Channel]:
@@ -435,7 +435,7 @@ def test_render_text_replaces_every_token(tmp_path: Path) -> None:
         "v=@VERSION@ g=@GOVERNANCE_URL@ e=@EXCLUDES@ u=@RELEASE_URL@ t=@RELEASE_TAG@ "
         "s=@SHA256:tool-{version}.tar.gz@ mail=me@acme.example"
     )
-    rendered = CHANNEL_RENDERER.render_text(
+    rendered = Channels.channel_renderer().render_text(
         text,
         registry=registry,
         channel=channel,
@@ -463,7 +463,7 @@ def test_render_text_refuses_an_unknown_token_and_a_missing_artifact(
 ) -> None:
     registry, channel = _rendering(tmp_path)
     with pytest.raises(ChannelError) as raised:
-        CHANNEL_RENDERER.render_text(
+        Channels.channel_renderer().render_text(
             text, registry=registry, channel=channel, version="1", digests={}
         )
     assert str(raised.value) == message
@@ -483,7 +483,7 @@ def test_render_channel_writes_each_destination_with_its_version_expanded(tmp_pa
     (root / "tmpl" / "x.yaml").write_text("sha @SHA256:tool.tar.gz@\n", encoding="utf-8")
     artifacts.mkdir()
     (artifacts / "tool.tar.gz").write_bytes(b"abc")
-    written = CHANNEL_RENDERER.render_channel(
+    written = Channels.channel_renderer().render_channel(
         registry,
         registry.named("brew"),
         version="2.0.0",
@@ -502,7 +502,7 @@ def test_render_channel_names_a_missing_template(tmp_path: Path) -> None:
     )
     registry = _load(tmp_path, channels)
     with pytest.raises(ChannelError) as raised:
-        CHANNEL_RENDERER.render_channel(
+        Channels.channel_renderer().render_channel(
             registry,
             registry.named("brew"),
             version="1",
@@ -525,7 +525,7 @@ def test_render_channel_refuses_a_template_outside_root(tmp_path: Path, template
     root = tmp_path / "root"
     root.mkdir()
     with pytest.raises(ChannelError) as raised:
-        CHANNEL_RENDERER.render_channel(
+        Channels.channel_renderer().render_channel(
             registry,
             registry.named("brew"),
             version="1",
@@ -547,7 +547,7 @@ def test_render_channel_refuses_a_destination_outside_out(tmp_path: Path, destin
     registry = _load(tmp_path, channels)
     (tmp_path / "t").write_text("x", encoding="utf-8")
     with pytest.raises(ChannelError) as raised:
-        CHANNEL_RENDERER.render_channel(
+        Channels.channel_renderer().render_channel(
             registry,
             registry.named("brew"),
             version="1",
@@ -561,11 +561,11 @@ def test_render_channel_refuses_a_destination_outside_out(tmp_path: Path, destin
 def test_the_defaults_satisfy_their_interfaces(tmp_path: Path) -> None:
     registry = _load(tmp_path, _channel(probe=PROBE_OK, probe_reason=None))
     channel = registry.named("aur")
-    assert isinstance(CHANNEL_REGISTRY_LOADER, ChannelRegistryLoaderInterface)
-    assert isinstance(CHANNEL_RENDERER, ChannelRendererInterface)
+    assert isinstance(Channels.channel_registry_loader(), ChannelRegistryLoaderInterface)
+    assert isinstance(Channels.channel_renderer(), ChannelRendererInterface)
     assert isinstance(ChannelRegistryLoader(), ChannelRegistryLoaderInterface)
     assert isinstance(ChannelRenderer(), ChannelRendererInterface)
     assert isinstance(registry, ChannelRegistryInterface)
     assert isinstance(channel, ChannelInterface)
-    assert channel.probe is not None and isinstance(channel.probe, ProbeInterface)
-    assert isinstance(ChannelError("x"), ChannelErrorInterface)
+    assert channel.probe is not None and isinstance(channel.probe, Probe)
+    assert isinstance(ChannelError("x"), ChannelError)

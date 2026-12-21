@@ -12,12 +12,13 @@ import pytest
 import typer
 from typer.testing import CliRunner
 
-from vibey.application.claudeloop.dto import RunResult
-from vibey.application.claudeloop.usecases.doctor import DoctorCheck
-from vibey.cli.claudeloop.app import app
-from vibey.cli.claudeloop.interfaces import RunOutcomeReporterInterface
-from vibey.cli.claudeloop.outcome import RunOutcomeReporter
-from vibey.domain.claudeloop.errors import BackendProfileError
+from vibey.application.claudeloop.contracts.run_result import RunResult
+from vibey.cli.claudeloop.controllers.app import App
+from vibey.cli.claudeloop.services.interfaces.run_outcome_reporter_interface import (
+    RunOutcomeReporterInterface,
+)
+from vibey.cli.claudeloop.services.run_outcome_reporter import RunOutcomeReporter
+from vibey.domain.claudeloop.models.backend_profile_error import BackendProfileError
 
 runner = CliRunner()
 _ENV = {"NO_COLOR": "1", "TERM": "dumb"}
@@ -113,16 +114,17 @@ def _run_invoke(tmp_path: Path, args: list[str], result: RunResult) -> tuple[obj
     context.run_dir.root = tmp_path
     context.run_dir.stop_summary_path = tmp_path / "stop-summary.md"
     with (
-        patch("vibey.cli.claudeloop.commands.run.configure_logging"),
-        patch("vibey.cli.claudeloop.commands.run.bootstrap") as bootstrap,
+        patch("vibey.infrastructure.claudeloop.services.logging.Logging.configure_logging"),
+        patch("vibey.cli.claudeloop.services.run.RunnerContext") as bootstrap,
         patch(
-            "vibey.cli.claudeloop.commands.run.run_from_plan_file", new_callable=AsyncMock
+            "vibey.application.claudeloop.services.run_plan.RunPlan.run_from_plan_file",
+            new_callable=AsyncMock,
         ) as run,
     ):
         bootstrap.build_runner.return_value = context
         run.return_value = result
         outcome = runner.invoke(
-            app,
+            App.app,
             ["run", str(plan), "--cwd", str(tmp_path), *args],
             env={**_ENV, "HOME": str(tmp_path)},
         )
@@ -181,10 +183,11 @@ def _resume_invoke(
     context.run_dir.root = tmp_path
     context.run_dir.stop_summary_path = tmp_path / "stop-summary.md"
     with (
-        patch("vibey.cli.claudeloop.commands.resume.configure_logging"),
-        patch("vibey.cli.claudeloop.commands.resume.bootstrap") as bootstrap,
+        patch("vibey.infrastructure.claudeloop.services.logging.Logging.configure_logging"),
+        patch("vibey.cli.claudeloop.services.resume.RunnerContext") as bootstrap,
         patch(
-            "vibey.cli.claudeloop.commands.resume.resume_explicit", new_callable=AsyncMock
+            "vibey.application.claudeloop.services.resume_session.ResumeSession.resume_explicit",
+            new_callable=AsyncMock,
         ) as run,
     ):
         bootstrap.build_runner.return_value = context
@@ -192,7 +195,7 @@ def _resume_invoke(
             bootstrap.check_resume_backend.side_effect = check_error
         run.return_value = result
         outcome = runner.invoke(
-            app,
+            App.app,
             ["resume", "--session-id", "sess-1", "--cwd", str(tmp_path), *args],
             env={**_ENV, "HOME": str(tmp_path)},
         )
@@ -245,7 +248,8 @@ def test_resume_exits_78_when_the_backend_is_misconfigured(tmp_path: Path) -> No
 def test_doctor_checks_the_selected_profile(tmp_path: Path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
     monkeypatch.chdir(tmp_path)
     (tmp_path / "claudeloop.toml").write_text(_LOCAL_TABLE)
-    import vibey.cli.claudeloop.commands.doctor as doctor_mod
+    from vibey.application.claudeloop.services.doctor_check import DoctorCheck
+    from vibey.bootstrap.claudeloop import bootstrap
 
     seen: dict[str, object] = {}
 
@@ -253,10 +257,10 @@ def test_doctor_checks_the_selected_profile(tmp_path: Path, monkeypatch) -> None
         seen.update(backend=backend, auth_token=auth_token)
         return [DoctorCheck(name="backend", passed=True, detail="ok")]
 
-    monkeypatch.setattr(doctor_mod.bootstrap, "build_doctor_environment", lambda: object())
-    monkeypatch.setattr(doctor_mod, "run_doctor", _fake_run_doctor)
+    monkeypatch.setattr(bootstrap, "build_doctor_environment", lambda: object())
+    monkeypatch.setattr(DoctorCheck, "run_doctor", _fake_run_doctor)
     result = runner.invoke(
-        app, ["doctor", "--profile", "local"], env={**_ENV, "HOME": str(tmp_path)}
+        App.app, ["doctor", "--profile", "local"], env={**_ENV, "HOME": str(tmp_path)}
     )
     assert result.exit_code == 0, result.output
     assert seen["backend"].name == "local"  # type: ignore[attr-defined]
@@ -266,16 +270,16 @@ def test_doctor_checks_the_selected_profile(tmp_path: Path, monkeypatch) -> None
 def test_doctor_with_an_unknown_profile_is_a_usage_error(tmp_path: Path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
     monkeypatch.chdir(tmp_path)
     result = runner.invoke(
-        app, ["doctor", "--profile", "nope"], env={**_ENV, "HOME": str(tmp_path)}
+        App.app, ["doctor", "--profile", "nope"], env={**_ENV, "HOME": str(tmp_path)}
     )
     assert result.exit_code == 2
     assert "unknown profile 'nope'" in result.output
 
 
 def test_man_page_documents_profiles_and_exit_78() -> None:
-    from vibey.cli.claudeloop.man_page import render_man_page
+    from vibey.cli.claudeloop.services.man_page import ManPage
 
-    page = render_man_page()
+    page = ManPage.render_man_page()
     assert "--profile NAME" in page
     assert "78" in page
     assert "CLAUDELOOP_PROFILE" in page

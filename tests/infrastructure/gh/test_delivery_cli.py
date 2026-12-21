@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from vibey.cli.gh.cli import _forecast_state, main
-from vibey.infrastructure.gh.feasibility import StateVector
+from vibey.cli.gh.services.cli import Cli
+from vibey.infrastructure.gh.services.state_vector import StateVector
 
 
 def _scripted_forecast_gh(fake_gh) -> None:
@@ -66,7 +66,7 @@ def test_forecast_cli_records_report_json_and_step_summary(
     report_path = tmp_path / "estimate.md"
     summary_path = tmp_path / "summary.md"
     assert (
-        main(
+        Cli.main(
             [
                 "forecast",
                 "--record",
@@ -89,11 +89,11 @@ def test_forecast_cli_records_report_json_and_step_summary(
     assert estimate_path.is_file() and report_path.is_file() and summary_path.is_file()
 
     monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(tmp_path / "env-summary.md"))
-    assert main(["forecast", "--no-record", "--no-report", "--strict"]) == 1
+    assert Cli.main(["forecast", "--no-record", "--no-report", "--strict"]) == 1
     assert (tmp_path / "env-summary.md").is_file()
     monkeypatch.delenv("GITHUB_STEP_SUMMARY")
-    assert main(["forecast", "--no-record", "--no-report"]) == 0
-    assert main(["forecast", "--limit", "0", "--no-record", "--no-report"]) == 1
+    assert Cli.main(["forecast", "--no-record", "--no-report"]) == 0
+    assert Cli.main(["forecast", "--limit", "0", "--no-record", "--no-report"]) == 1
 
 
 def test_forecast_state_accepts_object_form_and_rejects_bad_rows(tmp_path: Path) -> None:
@@ -104,10 +104,10 @@ def test_forecast_state_accepts_object_form_and_rejects_bad_rows(tmp_path: Path)
         ),
         encoding="utf-8",
     )
-    state = _forecast_state(path)
+    state = Cli._forecast_state(path)
     assert isinstance(state, StateVector)
     assert state.measured == 1
-    assert _forecast_state(None).measured == 0
+    assert Cli._forecast_state(None).measured == 0
 
     for value, message in (
         ({"materials": "bad"}, "materials input"),
@@ -116,4 +116,4 @@ def test_forecast_state_accepts_object_form_and_rejects_bad_rows(tmp_path: Path)
     ):
         path.write_text(json.dumps(value), encoding="utf-8")
         with pytest.raises((TypeError, ValueError), match=message):
-            _forecast_state(path)
+            Cli._forecast_state(path)

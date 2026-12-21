@@ -23,13 +23,10 @@ import zipfile
 os.environ.setdefault("USE_MOCK_BOOTSTRAP", "true")
 os.environ.setdefault("AZURE_BOOTSTRAP_ALLOW_RESET", "1")
 
-from vibey.infrastructure.bootstrap.counters import _reset_counters, counter_snapshot
-from vibey.infrastructure.bootstrap.exceptions import ZipBombError, is_unrecoverable
-from vibey.infrastructure.bootstrap.ingress import (
-    MAX_ZIP_ENTRIES,
-    MAX_ZIP_UNCOMPRESSED_BYTES,
-    enforce_zip_safety_limits,
-)
+from vibey.infrastructure.bootstrap.models.zip_bomb_error import ZipBombError
+from vibey.infrastructure.bootstrap.services.counters import Counters
+from vibey.infrastructure.bootstrap.services.exceptions import Exceptions
+from vibey.infrastructure.bootstrap.services.zip_safety import ZipSafety
 
 
 def _zip_with_entries(n: int, body: bytes = b"x") -> zipfile.ZipFile:
@@ -42,10 +39,10 @@ def _zip_with_entries(n: int, body: bytes = b"x") -> zipfile.ZipFile:
 
 
 def main() -> None:
-    _reset_counters()
+    Counters._reset_counters()
 
     # ── 1. Happy path: small archive passes ────────────────────────────
-    enforce_zip_safety_limits(
+    ZipSafety.enforce_zip_safety_limits(
         _zip_with_entries(5),
         filename="safe.zip",
     )
@@ -53,7 +50,7 @@ def main() -> None:
 
     # ── 2. Too many entries (fan-out attack) ───────────────────────────
     try:
-        enforce_zip_safety_limits(
+        ZipSafety.enforce_zip_safety_limits(
             _zip_with_entries(50),
             filename="fan_out.zip",
             max_entries=10,
@@ -61,12 +58,12 @@ def main() -> None:
         )
     except ZipBombError as exc:
         print(f"\nfan_out.zip rejected: {exc}")
-        print(f"  is_unrecoverable: {is_unrecoverable(exc)}")
+        print(f"  is_unrecoverable: {Exceptions.is_unrecoverable(exc)}")
 
     # ── 3. Total uncompressed-size cap ─────────────────────────────────
     # Each entry small, but cap is tiny — exceeds total
     try:
-        enforce_zip_safety_limits(
+        ZipSafety.enforce_zip_safety_limits(
             _zip_with_entries(3, body=b"x" * 100),
             filename="big_uncompressed.zip",
             max_entries=100,
@@ -76,14 +73,14 @@ def main() -> None:
     except ZipBombError as exc:
         print(f"\nbig_uncompressed.zip rejected: {exc}")
 
-    counters = counter_snapshot()
+    counters = Counters.counter_snapshot()
 
     # ── Verified summary ───────────────────────────────────────────────
     print()
     print("verified:")
-    print(f"  default MAX_ZIP_ENTRIES             : {MAX_ZIP_ENTRIES}")
+    print(f"  default MAX_ZIP_ENTRIES             : {ZipSafety.MAX_ZIP_ENTRIES}")
     print(
-        f"  default MAX_ZIP_UNCOMPRESSED_BYTES  : {MAX_ZIP_UNCOMPRESSED_BYTES} ({MAX_ZIP_UNCOMPRESSED_BYTES // (1024 * 1024)} MB)"
+        f"  default MAX_ZIP_UNCOMPRESSED_BYTES  : {ZipSafety.MAX_ZIP_UNCOMPRESSED_BYTES} ({ZipSafety.MAX_ZIP_UNCOMPRESSED_BYTES // (1024 * 1024)} MB)"
     )
     print(f"  zip.rejected.bomb counter           : {counters.get('zip.rejected.bomb', 0)}")
     print("  metadata inspected pre-read         : True (no allocation on rejection)")

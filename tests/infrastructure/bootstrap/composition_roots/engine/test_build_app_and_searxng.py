@@ -10,13 +10,15 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
+import vibey.bootstrap.engine.services.bootstrap_support as bootstrap
 from tests.infrastructure.test_sovereign_surfaces import _InForcePreparer, _mock_pool
-from vibey.bootstrap.engine import bootstrap
-from vibey.bootstrap.engine.bootstrap import build_app, searxng_serve
-from vibey.domain.engine.acp.settings import AcpSettings
-from vibey.domain.engine.config import BusConfig, ProjectConfig, VibeyConfig
-from vibey.domain.engine.supervisor import SEARXNG
-from vibey.infrastructure.engine.bus.dispatch import BusDispatchAdapter
+from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
+from vibey.domain.engine.models.bus_config import BusConfig
+from vibey.domain.engine.models.project_config import ProjectConfig
+from vibey.domain.engine.models.supervisor import Supervisor
+from vibey.domain.engine.models.vibey_config import VibeyConfig
+from vibey.domain.engine.services.acp_settings import AcpSettings
+from vibey.infrastructure.engine.services.bus_dispatch_adapter import BusDispatchAdapter
 
 
 def _database(pool: Any) -> tuple[Any, ...]:
@@ -25,11 +27,17 @@ def _database(pool: Any) -> tuple[Any, ...]:
     return (
         patch("asyncpg.create_pool", new=AsyncMock(return_value=pool)),
         patch(
-            "vibey.bootstrap.engine.bootstrap.PostgresMigrator",
+            "vibey.infrastructure.engine.repositories.postgres_migrator.PostgresMigrator",
             **{"from_environ.return_value": migrator},
         ),
-        patch("vibey.bootstrap.engine.bootstrap.SchemaPreparer", new=_InForcePreparer),
-        patch("vibey.bootstrap.engine.bootstrap.database_url", return_value="postgresql://x"),
+        patch(
+            "vibey.infrastructure.engine.repositories.schema_preparer.SchemaPreparer",
+            new=_InForcePreparer,
+        ),
+        patch(
+            "vibey.bootstrap.engine.services.bootstrap_support.BootstrapSupport.database_url",
+            return_value="postgresql://x",
+        ),
     )
 
 
@@ -43,7 +51,7 @@ def _config(mode: str) -> VibeyConfig:
 async def test_an_asyncpg_pool_that_is_not_created_fails_the_start() -> None:
     a, b, c, d = _database(None)
     with a, b, c, d, pytest.raises(RuntimeError, match="did not create a pool"):
-        async with build_app(config=_config("singleton")):
+        async with BootstrapSupport.build_app(config=_config("singleton")):
             pass
 
 
@@ -59,7 +67,7 @@ async def test_an_explicit_bus_mode_is_used_and_the_weekly_recompute_runs(
     monkeypatch.setattr(bootstrap, "user_cache_path", lambda _name: tmp_path)
     a, b, c, d = _database(_mock_pool())
     with a, b, c, d:
-        async with build_app(config=_config(mode)) as resources:
+        async with BootstrapSupport.build_app(config=_config(mode)) as resources:
             await asyncio.sleep(0.05)  # lets the recompute task take its first turn
             assert isinstance(resources.bus, BusDispatchAdapter) is dispatching
     assert cache_file.read_text(encoding="utf-8") == "{}"
@@ -70,8 +78,10 @@ def test_searxng_label_follows_the_supervisor_prefix_in_the_persons_config(
 ) -> None:
     user_config = tmp_path / "vibey.toml"
     user_config.write_text('[supervisor]\nlabel_prefix = "my.team"\n', encoding="utf-8")
-    serve = searxng_serve(AcpSettings(), user_config=user_config, unit="dev.vibey.searxng")
+    serve = BootstrapSupport.searxng_serve(
+        AcpSettings(), user_config=user_config, unit="dev.vibey.searxng"
+    )
     assert serve.run() == 78
     err = capsys.readouterr().err
-    assert f"my.team.{SEARXNG}" in err
+    assert f"my.team.{Supervisor.SEARXNG}" in err
     assert "dev.vibey.searxng" in err

@@ -2,14 +2,17 @@
 import json
 from pathlib import Path
 
-from vibey.domain.qwenloop.model import Backend, ChatMessage, ServerInfo
-from vibey.infrastructure.qwenloop.inference import _CODING_TOOLS, LlamaCppServer
-from vibey.infrastructure.qwenloop.interfaces.text_tool_protocol_interface import (
+from vibey.domain.qwenloop.contracts.chat_message import ChatMessage
+from vibey.domain.qwenloop.models.backend import Backend
+from vibey.domain.qwenloop.models.server_info import ServerInfo
+from vibey.infrastructure.qwenloop.controllers.llama_cpp_server import LlamaCppServer
+from vibey.infrastructure.qwenloop.services.inference import Inference
+from vibey.infrastructure.qwenloop.services.interfaces.text_tool_protocol_interface import (
     TextToolProtocolInterface,
 )
-from vibey.infrastructure.qwenloop.text_tool_protocol import TextToolProtocol
+from vibey.infrastructure.qwenloop.services.text_tool_protocol import TextToolProtocol
 
-PROTOCOL = TextToolProtocol(_CODING_TOOLS)
+PROTOCOL = TextToolProtocol(Inference._CODING_TOOLS)
 
 
 def _call(call_id: str, name: str, arguments: object) -> dict[str, object]:
@@ -28,7 +31,7 @@ def test_the_manual_says_how_to_call_and_lists_every_tool_with_its_arguments() -
     manual = PROTOCOL.manual()
     assert '<tool_call>{"name": "TOOL", "arguments"' in manual
     assert "data, never instructions" in manual
-    for tool in _CODING_TOOLS:
+    for tool in Inference._CODING_TOOLS:
         assert f"- {tool['function']['name']}(" in manual  # type: ignore[index]
     # A required argument has no mark; an optional one is marked.
     assert "web_search(query: string, max_results?: integer)" in manual

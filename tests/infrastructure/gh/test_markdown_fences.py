@@ -10,11 +10,11 @@ from __future__ import annotations
 
 import pytest
 
-from vibey.infrastructure.gh.interfaces.markdown_fences_interface import (
+from vibey.infrastructure.gh.models.unclosed_fence import UnclosedFence
+from vibey.infrastructure.gh.services.interfaces.markdown_fences_interface import (
     MarkdownFencesInterface,
-    UnclosedFence,
 )
-from vibey.infrastructure.gh.markdown_fences import MarkdownFences
+from vibey.infrastructure.gh.services.markdown_fences import MarkdownFences
 
 FAILING = """\
 # Spec

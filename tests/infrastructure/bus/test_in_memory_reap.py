@@ -8,21 +8,24 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
-from vibey.application.engine.interfaces import BusInspectorPort, BusPort
-from vibey.application.engine.observability import StandardLibraryLogger
-from vibey.application.engine.queue_reaper import QueueReaper
-from vibey.domain.engine.config import QueueReapConfig
-from vibey.domain.engine.queue_reap import (
-    DeadLetter,
-    QueueDepth,
-    ReapAction,
-    ReapCondition,
-    ReapVerdict,
+from vibey.application.engine.services.interfaces.bus_inspector_port_interface import (
+    BusInspectorPortInterface,
 )
-from vibey.infrastructure.engine.bus.in_memory import InMemoryBus, InMemoryMessage
-from vibey.infrastructure.engine.bus.interfaces import (
+from vibey.application.engine.services.interfaces.bus_port_interface import BusPortInterface
+from vibey.application.engine.services.queue_reaper import QueueReaper
+from vibey.application.engine.services.standard_library_logger import StandardLibraryLogger
+from vibey.domain.engine.models.queue_depth import QueueDepth
+from vibey.domain.engine.models.reap_action import ReapAction
+from vibey.domain.engine.models.reap_condition import ReapCondition
+from vibey.domain.engine.services.dead_letter import DeadLetter
+from vibey.domain.engine.services.queue_reap_config import QueueReapConfig
+from vibey.domain.engine.services.reap_verdict import ReapVerdict
+from vibey.infrastructure.engine.contracts.in_memory_message import (
+    InMemoryMessage,
+)
+from vibey.infrastructure.engine.services.in_memory_bus import InMemoryBus
+from vibey.infrastructure.engine.services.interfaces.in_memory_bus_interface import (
     InMemoryBusInterface,
-    InMemoryMessageInterface,
 )
 
 PROJECT = UUID("6f1c2a4e-0000-4000-8000-000000000000")
@@ -79,11 +82,11 @@ class ParkingStore:
 
 def test_the_in_memory_bus_is_a_bus_and_an_inspector() -> None:
     bus = InMemoryBus()
-    assert isinstance(bus, BusPort)
-    assert isinstance(bus, BusInspectorPort)
+    assert isinstance(bus, BusPortInterface)
+    assert isinstance(bus, BusInspectorPortInterface)
     assert isinstance(bus, InMemoryBusInterface)
     message = InMemoryMessage(payload={}, published_at=T0, message_id="m")
-    assert isinstance(message, InMemoryMessageInterface)
+    assert isinstance(message, InMemoryMessage)
 
 
 async def test_depths_measure_what_waits_and_for_how_long() -> None:

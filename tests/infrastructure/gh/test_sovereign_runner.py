@@ -25,38 +25,34 @@ from pathlib import Path
 
 import pytest
 
-from vibey.cli.gh import cli
-from vibey.cli.gh.cli import main
-from vibey.infrastructure.gh.config import (
-    GhConfig,
-    PlatformConfig,
-    PrAutomationConfig,
-    PrAutomationFallbackConfig,
-    RunnersConfig,
-    load_config,
+from vibey.cli.gh.services.cli import Cli
+from vibey.infrastructure.gh.models.gh_config import GhConfig
+from vibey.infrastructure.gh.models.launch_agent_unit import (
+    LaunchAgentUnit,
 )
-from vibey.infrastructure.gh.doctor import _check_unknown_keys
-from vibey.infrastructure.gh.heartbeat_clone import GATE_PASSED, HeartbeatClone
-from vibey.infrastructure.gh.heartbeat_timer import HeartbeatTimer
-from vibey.infrastructure.gh.interfaces import RunnersConfigInterface
-from vibey.infrastructure.gh.interfaces.sovereign_runner_interface import (
-    LaunchAgentUnitInterface,
-    RegisteredRunnerInterface,
-    RunnerFileInterface,
-    RunnerPlanInterface,
+from vibey.infrastructure.gh.models.pr_automation_config import PrAutomationConfig
+from vibey.infrastructure.gh.models.pr_automation_fallback_config import PrAutomationFallbackConfig
+from vibey.infrastructure.gh.models.registered_runner import (
+    RegisteredRunner,
+)
+from vibey.infrastructure.gh.models.runner_file import RunnerFile
+from vibey.infrastructure.gh.models.runner_plan import RunnerPlan
+from vibey.infrastructure.gh.services.finding import Finding
+from vibey.infrastructure.gh.services.heartbeat_clone import HeartbeatClone
+from vibey.infrastructure.gh.services.heartbeat_timer import HeartbeatTimer
+from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
+from vibey.infrastructure.gh.services.interfaces.runners_config_interface import (
+    RunnersConfigInterface,
+)
+from vibey.infrastructure.gh.services.interfaces.sovereign_runner_interface import (
     SovereignRunnerInterface,
 )
-from vibey.infrastructure.gh.sovereign_runner import (
-    TEMPLATES,
-    LaunchAgentUnit,
-    RegisteredRunner,
-    RunnerFile,
-    RunnerPlan,
-    SovereignRunner,
-)
+from vibey.infrastructure.gh.services.platform_config import PlatformConfig
+from vibey.infrastructure.gh.services.runners_config import RunnersConfig
+from vibey.infrastructure.gh.services.sovereign_runner import SovereignRunner
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-SUPERVISOR = TEMPLATES / "vibey-runner.sh"
+SUPERVISOR = SovereignRunner.TEMPLATES / "vibey-runner.sh"
 SECRET = "github_pat_NEVERPRINTME0123456789"
 UID = 501
 
@@ -290,21 +286,21 @@ def test_a_toml_runners_table_loads(tmp_path):
         "throttle_seconds = 60\n",
         encoding="utf-8",
     )
-    runners = load_config(tmp_path).runners
+    runners = InfrastructureGhConfig.load_config(tmp_path).runners
     assert (runners.repository, runners.unit_prefix) == ("x/y", "com.example.runner")
     assert (runners.require_ac, runners.throttle_seconds) == (False, 60)
-    assert _check_unknown_keys(tmp_path) == []
+    assert Finding._check_unknown_keys(tmp_path) == []
 
 
 def test_a_stray_runners_key_is_named_by_doctor(tmp_path):
     (tmp_path / ".vibey-gh.toml").write_text('[runners]\nrepo = "x/y"\n', encoding="utf-8")
-    assert [f.message for f in _check_unknown_keys(tmp_path)] == [
+    assert [f.message for f in Finding._check_unknown_keys(tmp_path)] == [
         "[runners] repo is not a key vibey-gh reads; it is silently ignored"
     ]
 
 
 def test_repository_declares_its_runner_registration():
-    cfg = load_config(REPO_ROOT)
+    cfg = InfrastructureGhConfig.load_config(REPO_ROOT)
     slug, url, problem = cfg.runners.registration(cfg.platform)
     assert (slug, url, problem) == (
         "the-vibey-project/vibey",
@@ -314,7 +310,7 @@ def test_repository_declares_its_runner_registration():
     # The unit keeps the name the operator's LaunchAgent already has, so an install
     # replaces it in place rather than standing a second supervisor up beside it.
     assert cfg.runners.unit_prefix == "com.adammatthewsteinberger.vibey-runner"
-    assert not [f for f in _check_unknown_keys(REPO_ROOT) if "[runners]" in f.message]
+    assert not [f for f in Finding._check_unknown_keys(REPO_ROOT) if "[runners]" in f.message]
 
 
 # --- rendering ---------------------------------------------------------------------------
@@ -365,8 +361,8 @@ def test_the_plan_renders_the_supervisor_and_a_launch_agent_from_config(tmp_path
     assert agent["StandardErrorPath"] == agent["StandardOutPath"]
     for rendered in plan.files:
         assert not re.search(r"__[A-Z_]+__", rendered.text), rendered.path
-    assert isinstance(plan, RunnerPlanInterface)
-    assert isinstance(plan.files[0], RunnerFileInterface)
+    assert isinstance(plan, RunnerPlan)
+    assert isinstance(plan.files[0], RunnerFile)
 
 
 def test_values_are_escaped_into_the_plist_not_spliced(tmp_path):
@@ -389,7 +385,7 @@ def test_the_repository_s_own_plan_names_the_live_repository(tmp_path):
     # The repository declares its CPU sovereign lane off (the paid review must not queue behind
     # it), and a runner is refused while the lane is off; so the plan is rendered with the lane
     # switched on, every other value being the repository's own.
-    declared = load_config(REPO_ROOT)
+    declared = InfrastructureGhConfig.load_config(REPO_ROOT)
     fallback = dataclasses.replace(declared.pr_automation.fallback, enabled=True)
     cfg = dataclasses.replace(
         declared, pr_automation=dataclasses.replace(declared.pr_automation, fallback=fallback)
@@ -430,7 +426,7 @@ def test_an_underivable_plan_is_refused_with_its_reason(tmp_path, cfg, problem):
 
 
 def test_the_dockerfile_takes_its_runner_version_from_the_build_not_a_default():
-    dockerfile = (TEMPLATES / "Dockerfile").read_text(encoding="utf-8")
+    dockerfile = (SovereignRunner.TEMPLATES / "Dockerfile").read_text(encoding="utf-8")
     assert re.search(r"^ARG RUNNER_VERSION$", dockerfile, re.MULTILINE)
     assert "2.328.0" not in dockerfile
 
@@ -443,7 +439,7 @@ def test_the_image_installs_the_noble_names_the_runner_itself_asks_for():
     installdependencies.sh, which asks apt for libkrb5-3, zlib1g, liblttng-ust1t64,
     libssl3t64 and the newest libicu it can find (libicu74 on noble).
     """
-    dockerfile = (TEMPLATES / "Dockerfile").read_text(encoding="utf-8")
+    dockerfile = (SovereignRunner.TEMPLATES / "Dockerfile").read_text(encoding="utf-8")
     first = dockerfile.split("apt-get install -y --no-install-recommends", 1)[1]
     packages = set(first.split("&&", 1)[0].replace("\\", " ").split())
     assert {"libicu74", "liblttng-ust1t64", "libkrb5-3", "zlib1g", "libssl3t64"} <= packages
@@ -453,7 +449,9 @@ def test_the_image_installs_the_noble_names_the_runner_itself_asks_for():
 def test_no_template_names_a_repository_or_a_person():
     """Nothing hard-coded (12.c): the supervisor reads everything from its unit."""
     for template in (
-        t for t in TEMPLATES.rglob("*") if t.is_file() and "__pycache__" not in str(t)
+        t
+        for t in SovereignRunner.TEMPLATES.rglob("*")
+        if t.is_file() and "__pycache__" not in str(t)
     ):
         text = template.read_text(encoding="utf-8")
         body = "\n".join(text.splitlines()[2:])  # past the shebang and provenance line
@@ -730,7 +728,7 @@ def test_cleanup_lists_exactly_the_undeclared_agents_under_the_prefix(tmp_path):
         LaunchAgentUnit(old, "org.vibey.runner-gone", "https://x/gone"),
         LaunchAgentUnit(base, "org.vibey.runner", ""),
     )
-    assert isinstance(strays[0], LaunchAgentUnitInterface)
+    assert isinstance(strays[0], LaunchAgentUnit)
 
 
 def test_cleanup_is_a_dry_run_unless_applied(tmp_path):
@@ -827,7 +825,7 @@ def test_the_default_launchctl_runs_the_real_binary_without_a_shell(tmp_path):
 
 def test_the_runner_satisfies_its_interface(tmp_path):
     assert isinstance(_runner(tmp_path), SovereignRunnerInterface)
-    assert isinstance(RunnerFile(Path("x"), ""), RunnerFileInterface)
+    assert isinstance(RunnerFile(Path("x"), ""), RunnerFile)
 
 
 # --- the command line --------------------------------------------------------------------
@@ -859,14 +857,16 @@ def _repo(tmp_path: Path, monkeypatch, extra: str = "") -> Path:
     monkeypatch.chdir(repo)
     monkeypatch.setattr(HeartbeatTimer, "temp_roots", staticmethod(lambda: ()))
     monkeypatch.setattr(
-        HeartbeatClone, "_run_hook", lambda self, argv, cwd, stdin, env: (0, f"{GATE_PASSED}\n")
+        HeartbeatClone,
+        "_run_hook",
+        lambda self, argv, cwd, stdin, env: (0, f"{HeartbeatClone.GATE_PASSED}\n"),
     )
     return home
 
 
 def test_cli_install_writes_files_and_prints_the_next_commands(tmp_path, monkeypatch, capsys):
     home = _repo(tmp_path, monkeypatch)
-    assert main(["runner", "install"]) == 0
+    assert Cli.main(["runner", "install"]) == 0
     out = capsys.readouterr().out
     plist = home / "Library/LaunchAgents/org.vibey.runner-r.plist"
     assert f"wrote {plist}" in out
@@ -888,7 +888,7 @@ def test_cli_install_reports_a_heartbeat_that_could_not_be_installed(tmp_path, m
     monkeypatch.setattr(
         HeartbeatClone, "_run_hook", lambda self, argv, cwd, stdin, env: (1, "refused\n")
     )
-    assert main(["runner", "install"]) == 1
+    assert Cli.main(["runner", "install"]) == 1
     captured = capsys.readouterr()
     assert (home / "Library/LaunchAgents/org.vibey.runner-r.plist").is_file()
     assert "the heartbeat timer:" in captured.out
@@ -906,21 +906,21 @@ def _fake_gh_on_path(tmp_path: Path, monkeypatch, code: int) -> None:
 
 def test_cli_check_passes_after_install_and_login_then_catches_drift(tmp_path, monkeypatch, capsys):
     home = _repo(tmp_path, monkeypatch)
-    assert main(["runner", "check"]) == 1
-    main(["runner", "install"])
+    assert Cli.main(["runner", "check"]) == 1
+    Cli.main(["runner", "install"])
     _login(home)
     _fake_gh_on_path(tmp_path, monkeypatch, 1)
     capsys.readouterr()
-    assert main(["runner", "check"]) == 1
+    assert Cli.main(["runner", "check"]) == 1
     captured = capsys.readouterr()
     assert "is not accepted by github.com" in captured.err
     assert SECRET not in captured.out + captured.err
     _fake_gh_on_path(tmp_path, monkeypatch, 0)
-    assert main(["runner", "check"]) == 0
+    assert Cli.main(["runner", "check"]) == 0
     assert "vibey-gh runner: org.vibey.runner-r matches the tree" in capsys.readouterr().out
     plist = home / "Library/LaunchAgents/org.vibey.runner-r.plist"
     plist.write_text(plist.read_text(encoding="utf-8").replace("120", "121"), encoding="utf-8")
-    assert main(["runner", "check"]) == 1
+    assert Cli.main(["runner", "check"]) == 1
     assert f"drift: {plist}" in capsys.readouterr().err
 
 
@@ -930,7 +930,7 @@ def test_cli_refuses_an_underivable_runner(tmp_path, monkeypatch, capsys):
     (repo / ".vibey-gh.toml").write_text('[platform]\nkind = "github"\n', encoding="utf-8")
     monkeypatch.chdir(repo)
     monkeypatch.setenv("HOME", str(tmp_path))
-    assert main(["runner", "install"]) == 1
+    assert Cli.main(["runner", "install"]) == 1
     assert "runners.repository is empty" in capsys.readouterr().err
 
 
@@ -938,14 +938,14 @@ def test_cli_cleanup_and_uninstall_are_dry_runs_by_default(tmp_path, monkeypatch
     home = _repo(tmp_path, monkeypatch)
     agents = home / "Library/LaunchAgents"
     old = _agent(agents, "org.vibey.runner-gone.plist", "org.vibey.runner-gone", "u")
-    assert main(["runner", "cleanup"]) == 0
+    assert Cli.main(["runner", "cleanup"]) == 0
     out = capsys.readouterr().out
     assert "would unload org.vibey.runner-gone" in out
     assert "dry run: nothing was changed; pass --apply to do it" in out
     assert old.exists()
-    main(["runner", "install"])
+    Cli.main(["runner", "install"])
     capsys.readouterr()
-    assert main(["runner", "uninstall"]) == 0
+    assert Cli.main(["runner", "uninstall"]) == 0
     assert "would delete" in capsys.readouterr().out
 
 
@@ -954,15 +954,15 @@ def test_cli_apply_goes_through_the_launchctl_seam(tmp_path, monkeypatch, capsys
     old = _agent(home / "Library/LaunchAgents", "org.vibey.runner-gone.plist", "x", None)
     launchctl = _Launchctl()
     args = argparse.Namespace(action="cleanup", apply=True, load=False)
-    assert cli._runner(args, launchctl=launchctl) == 0
+    assert Cli._runner(args, launchctl=launchctl) == 0
     assert launchctl.calls == [("launchctl", "bootout", f"gui/{os.getuid()}/x")]
     assert not old.exists()
     args = argparse.Namespace(action="install", apply=False, load=True)
-    assert cli._runner(args, launchctl=launchctl) == 0
+    assert Cli._runner(args, launchctl=launchctl) == 0
     assert "loaded org.vibey.runner-r" in capsys.readouterr().out
     monkeypatch.setattr("time.sleep", lambda _seconds: None)
     refused = _Launchctl({"bootstrap": (5, "Input/output error")})
-    assert cli._runner(args, launchctl=refused) == 1
+    assert Cli._runner(args, launchctl=refused) == 1
     assert "launchctl bootstrap failed (exit 5)" in capsys.readouterr().out
 
 
@@ -1184,13 +1184,16 @@ def test_every_runners_key_is_documented_with_its_default():
 
 
 def test_the_runbook_and_the_code_name_the_same_permission():
-    from vibey.infrastructure.gh.sovereign_runner import PAT_PERMISSION
+    from vibey.infrastructure.gh.services.sovereign_runner import SovereignRunner
 
     runbook = REPO_ROOT / "docs" / "runbooks" / "sovereign-review-runner.md"
     if not runbook.is_file():  # pragma: no cover - the tenant tested outside the monorepo
         pytest.skip("the runbook lives in the vibey repository")
     text = runbook.read_text(encoding="utf-8")
-    assert PAT_PERMISSION in text and PAT_PERMISSION in SUPERVISOR.read_text(encoding="utf-8")
+    assert (
+        SovereignRunner.PAT_PERMISSION in text
+        and SovereignRunner.PAT_PERMISSION in SUPERVISOR.read_text(encoding="utf-8")
+    )
     assert f"RUNNER_VERSION={RunnersConfig().runner_version}" in text
 
 
@@ -1347,7 +1350,7 @@ def test_registered_runners_are_read_with_the_runners_own_login(tmp_path, monkey
         RegisteredRunner("a", True, True, ("self-hosted", "vibey-local-r")),
         RegisteredRunner("b", False, False, ("self-hosted",)),
     )
-    assert isinstance(runners[0], RegisteredRunnerInterface)
+    assert isinstance(runners[0], RegisteredRunner)
     ((argv, env),) = gh.calls
     assert argv[:6] == (
         "gh",

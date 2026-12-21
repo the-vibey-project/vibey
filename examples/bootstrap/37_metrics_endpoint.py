@@ -8,7 +8,7 @@ without an extra installed just don't get that section (no error).
 Sections (when their module is installed):
 - ``latency``: per-operation latency histogram (p50/p95/p99/max)
 - ``alert_counters``: every ``bump_counter`` registered name
-- ``ai_usage``: ``vibey.infrastructure.bootstrap.openai.usage_snapshot()``
+- ``ai_usage``: ``vibey.infrastructure.bootstrap.services.openai.Openai.usage_snapshot()``
 - ``bootstrap_initialized``: process-local readiness flag
 - ``last_sb_settle_age_seconds``: heartbeat age (seconds since last
   Service Bus message settle)
@@ -24,37 +24,33 @@ import os
 os.environ.setdefault("USE_MOCK_BOOTSTRAP", "true")
 os.environ.setdefault("AZURE_BOOTSTRAP_ALLOW_RESET", "1")
 
-from vibey.infrastructure.bootstrap.counters import _reset_counters, bump_counter
-from vibey.infrastructure.bootstrap.heartbeat import (
-    record_message_settled,
-)
-from vibey.infrastructure.bootstrap.heartbeat import reset_state as reset_heartbeat
-from vibey.infrastructure.bootstrap.metrics import build_metrics_snapshot
-from vibey.infrastructure.bootstrap.openai import record_usage
-from vibey.infrastructure.bootstrap.openai import reset_state as reset_tracker
-from vibey.infrastructure.bootstrap.tracing import traced
-from vibey.infrastructure.bootstrap.tracing.latency import reset_latency_state
+from vibey.infrastructure.bootstrap.services._latency_samples import _LatencySamples
+from vibey.infrastructure.bootstrap.services.counters import Counters
+from vibey.infrastructure.bootstrap.services.decorators import Decorators
+from vibey.infrastructure.bootstrap.services.heartbeat import Heartbeat
+from vibey.infrastructure.bootstrap.services.metrics import Metrics
+from vibey.infrastructure.bootstrap.services.openai import Openai
 
 
 def main() -> None:
-    _reset_counters()
-    reset_tracker()
-    reset_heartbeat()
-    reset_latency_state()
+    Counters._reset_counters()
+    Openai.reset_state()
+    Heartbeat.reset_state()
+    _LatencySamples.reset_latency_state()
 
     # ── 1. Generate some metrics traffic ────────────────────────────────
-    @traced(operation="example.work")
+    @Decorators.traced(operation="example.work")
     def work() -> None:
-        bump_counter("example.work_count")
+        Counters.bump_counter("example.work_count")
 
     for _ in range(5):
         work()
-    record_usage("gpt-4o", prompt_tokens=1000, completion_tokens=500)
-    record_message_settled()
-    bump_counter("alerts.error", n=2)
+    Openai.record_usage("gpt-4o", prompt_tokens=1000, completion_tokens=500)
+    Heartbeat.record_message_settled()
+    Counters.bump_counter("alerts.error", n=2)
 
     # ── 2. Snapshot ─────────────────────────────────────────────────────
-    snap = build_metrics_snapshot()
+    snap = Metrics.build_metrics_snapshot()
 
     print("metrics snapshot sections:")
     for section in sorted(snap):
@@ -84,7 +80,7 @@ def main() -> None:
 
     @app.get("/api/metrics")
     def metrics() -> dict:
-        return build_metrics_snapshot()
+        return Metrics.build_metrics_snapshot()
 
     client = TestClient(app)
     r = client.get("/api/metrics")

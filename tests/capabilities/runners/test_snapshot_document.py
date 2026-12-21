@@ -14,19 +14,16 @@ from typing import Any
 import pytest
 
 from tests.capabilities.runners.fakes import unsearchable
-from vibey.capabilities.runners.bundle import BundleSpec
-from vibey.capabilities.runners.interfaces.snapshot_document_interface import (
+from vibey.capabilities.runners.models.capability_snapshot import CapabilitySnapshot
+from vibey.capabilities.runners.models.mcp_server_spec import McpServerSpec
+from vibey.capabilities.runners.models.skill_catalog import SkillCatalog
+from vibey.capabilities.runners.models.skill_entry import SkillEntry
+from vibey.capabilities.runners.models.snapshot_document_error import SnapshotDocumentError
+from vibey.capabilities.runners.services.bundle_spec import BundleSpec
+from vibey.capabilities.runners.services.interfaces.snapshot_document_interface import (
     SnapshotDocumentInterface,
 )
-from vibey.capabilities.runners.mcp_server_spec import McpServerSpec
-from vibey.capabilities.runners.skill_catalog import SkillCatalog
-from vibey.capabilities.runners.skill_entry import SkillEntry
-from vibey.capabilities.runners.snapshot import CapabilitySnapshot
-from vibey.capabilities.runners.snapshot_document import (
-    DOCUMENT_VERSION,
-    SnapshotDocument,
-)
-from vibey.capabilities.runners.snapshot_document_error import SnapshotDocumentError
+from vibey.capabilities.runners.services.snapshot_document import SnapshotDocument
 
 DIGEST = "sha256:" + "ab" * 32
 FILES = McpServerSpec("files", "local", ("fake-mcp", "--stdio"), None, ("HOME", "FAKE_MCP_VAR"))
@@ -84,7 +81,7 @@ def test_a_document_round_trips_through_json(run: Path) -> None:
         run, builtin_web=True, instruction_files=["CLAUDE.md"], instruction_max_bytes=512
     )
     assert isinstance(document, SnapshotDocumentInterface)
-    assert document.version == DOCUMENT_VERSION == 2
+    assert document.version == SnapshotDocument.DOCUMENT_VERSION == 2
     assert document.digest == DIGEST
     assert document.skills == ("currency-research:research-currency-audit-method", "linting:lint")
     assert document.mcp_servers == (FILES, TICKETS)

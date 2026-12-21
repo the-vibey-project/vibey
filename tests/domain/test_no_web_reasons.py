@@ -9,71 +9,78 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from vibey.domain.engine.interfaces.no_web_reasons_interface import NoWebReasonsInterface
-from vibey.domain.engine.no_web_reasons import NO_WEB_REASONS, REASON_NAMES, NoWebReasons
-from vibey.domain.engine.session_web_state import (
-    HUB_URL_VARIABLE,
-    NO_HUB,
-    NO_RUN_FOLDER,
-    NO_TOKEN,
-    NOT_GIVEN,
-    STATE_VARIABLE,
-    TOKEN_FILE_VARIABLE,
-    UNSAID,
-)
+from vibey.domain.engine.models.session_web_state import SessionWebState
+from vibey.domain.engine.services.interfaces.no_web_reasons_interface import NoWebReasonsInterface
+from vibey.domain.engine.services.no_web_reasons import NoWebReasons
 
 
 def test_it_meets_its_seam() -> None:
-    assert isinstance(NO_WEB_REASONS, NoWebReasonsInterface)
+    assert isinstance(NoWebReasons.no_web_reasons(), NoWebReasonsInterface)
 
 
 def test_the_session_names_are_the_familys_own() -> None:
-    from vibey.capabilities.runners import web_grant_names as names
+    from vibey.capabilities.runners.models.web_grant_names import WebGrantNames
 
-    assert (HUB_URL_VARIABLE, TOKEN_FILE_VARIABLE, STATE_VARIABLE) == (
-        names.HUB_URL_NAME,
-        names.TOKEN_FILE_NAME,
-        names.STATE_NAME,
+    assert (
+        SessionWebState.HUB_URL_VARIABLE,
+        SessionWebState.TOKEN_FILE_VARIABLE,
+        SessionWebState.STATE_VARIABLE,
+    ) == (
+        WebGrantNames.HUB_URL_NAME,
+        WebGrantNames.TOKEN_FILE_NAME,
+        WebGrantNames.STATE_NAME,
     )
 
 
 @pytest.mark.parametrize(
     ("reason", "state"),
     [
-        (NO_HUB, "none:no-hub"),
-        (NO_RUN_FOLDER, "none:no-run-folder"),
-        (NO_TOKEN, "none:no-token"),
-        (NOT_GIVEN, "none:not-given"),
+        (SessionWebState.NO_HUB, "none:no-hub"),
+        (SessionWebState.NO_RUN_FOLDER, "none:no-run-folder"),
+        (SessionWebState.NO_TOKEN, "none:no-token"),
+        (SessionWebState.NOT_GIVEN, "none:not-given"),
     ],
 )
 def test_each_fixed_reason_has_its_own_name_and_reads_back(reason: str, state: str) -> None:
-    assert NO_WEB_REASONS.state(reason) == state
-    assert NO_WEB_REASONS.reason(state) == reason
-    assert NO_WEB_REASONS.reason(f"  {state} ") == reason
+    assert NoWebReasons.no_web_reasons().state(reason) == state
+    assert NoWebReasons.no_web_reasons().reason(state) == reason
+    assert NoWebReasons.no_web_reasons().reason(f"  {state} ") == reason
 
 
 def test_the_four_reasons_are_distinct_texts() -> None:
-    texts = [NO_HUB, NO_RUN_FOLDER, NO_TOKEN, NOT_GIVEN, UNSAID]
+    texts = [
+        SessionWebState.NO_HUB,
+        SessionWebState.NO_RUN_FOLDER,
+        SessionWebState.NO_TOKEN,
+        SessionWebState.NOT_GIVEN,
+        SessionWebState.UNSAID,
+    ]
     assert len(set(texts)) == len(texts)
-    assert set(REASON_NAMES) == {"no-hub", "no-run-folder", "no-token", "not-given"}
+    assert set(NoWebReasons.REASON_NAMES) == {"no-hub", "no-run-folder", "no-token", "not-given"}
 
 
 def test_a_reason_that_is_not_one_of_the_fixed_ones_is_never_put_in_the_environment() -> None:
     """Free text never reaches a session's environment: only a fixed name, or bare `none`."""
-    assert NO_WEB_REASONS.state("something the worker made up") == "none"
+    assert NoWebReasons.no_web_reasons().state("something the worker made up") == "none"
 
 
 @pytest.mark.parametrize("state", ["none", "none:", "none:no-such-reason", "none:NO-HUB"])
 def test_a_bare_or_unknown_none_says_no_more_than_it_knows(state: str) -> None:
-    assert NO_WEB_REASONS.reason(state) == UNSAID
+    assert NoWebReasons.no_web_reasons().reason(state) == SessionWebState.UNSAID
 
 
 @pytest.mark.parametrize("state", ["", "  ", "hub", "nonesuch", "None", "no-hub"])
 def test_anything_that_is_not_none_is_not_a_no_web_state(state: str) -> None:
-    assert NO_WEB_REASONS.reason(state) is None
+    assert NoWebReasons.no_web_reasons().reason(state) is None
 
 
 @given(st.text(max_size=40))
 def test_reading_any_value_never_raises_and_never_repeats_it(value: str) -> None:
     reason = NoWebReasons().reason(value)
-    assert reason is None or reason in {NO_HUB, NO_RUN_FOLDER, NO_TOKEN, NOT_GIVEN, UNSAID}
+    assert reason is None or reason in {
+        SessionWebState.NO_HUB,
+        SessionWebState.NO_RUN_FOLDER,
+        SessionWebState.NO_TOKEN,
+        SessionWebState.NOT_GIVEN,
+        SessionWebState.UNSAID,
+    }

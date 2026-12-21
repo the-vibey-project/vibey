@@ -19,37 +19,29 @@ from pathlib import Path, PurePosixPath
 import pytest
 
 from tests.capabilities.runners.fakes import symlink_loop
-from vibey.capabilities.runners.bundle import BundleSpec
-from vibey.capabilities.runners.capability_resolution_error import (
-    CapabilityResolutionError,
-)
-from vibey.capabilities.runners.defaults import DEFAULT_MARKETPLACE_NAME
-from vibey.capabilities.runners.interfaces.resolver_interface import (
+from vibey.capabilities.runners.models.capability_resolution_error import CapabilityResolutionError
+from vibey.capabilities.runners.models.capability_snapshot import CapabilitySnapshot
+from vibey.capabilities.runners.models.defaults import Defaults
+from vibey.capabilities.runners.models.lock_entry import LockEntry
+from vibey.capabilities.runners.models.lock_mismatch_error import LockMismatchError
+from vibey.capabilities.runners.models.marketplace_catalog import MarketplaceCatalog
+from vibey.capabilities.runners.models.marketplace_spec import MarketplaceSpec
+from vibey.capabilities.runners.models.mcp_server_spec import McpServerSpec
+from vibey.capabilities.runners.models.plugin_entry import PluginEntry
+from vibey.capabilities.runners.models.plugin_spec import PluginSpec
+from vibey.capabilities.runners.models.resolver import Resolver
+from vibey.capabilities.runners.models.skill_catalog import SkillCatalog
+from vibey.capabilities.runners.models.skill_entry import SkillEntry
+from vibey.capabilities.runners.models.tree_record import TreeRecord
+from vibey.capabilities.runners.models.unlocked_marketplace_error import UnlockedMarketplaceError
+from vibey.capabilities.runners.services.bundle_spec import BundleSpec
+from vibey.capabilities.runners.services.capability_lock import CapabilityLock
+from vibey.capabilities.runners.services.capability_resolver import CapabilityResolver
+from vibey.capabilities.runners.services.interfaces.capability_resolver_interface import (
     CapabilityResolverInterface,
 )
-from vibey.capabilities.runners.lock import CapabilityLock
-from vibey.capabilities.runners.lock_entry import LockEntry
-from vibey.capabilities.runners.lock_mismatch_error import LockMismatchError
-from vibey.capabilities.runners.manifest import MANIFEST_PATH
-from vibey.capabilities.runners.marketplace_catalog import MarketplaceCatalog
-from vibey.capabilities.runners.marketplace_spec import MarketplaceSpec
-from vibey.capabilities.runners.mcp_server_spec import McpServerSpec
-from vibey.capabilities.runners.plugin_entry import PluginEntry
-from vibey.capabilities.runners.plugin_spec import PluginSpec
-from vibey.capabilities.runners.resolver import (
-    DESCRIPTION_MAX_CHARS,
-    LINK_NOT_COPIED,
-    UNPLAIN_NAME,
-    CapabilityResolver,
-)
-from vibey.capabilities.runners.safe_text import ELLIPSIS
-from vibey.capabilities.runners.skill_catalog import SkillCatalog
-from vibey.capabilities.runners.skill_entry import SkillEntry
-from vibey.capabilities.runners.snapshot import CapabilitySnapshot
-from vibey.capabilities.runners.tree_record import TreeRecord
-from vibey.capabilities.runners.unlocked_marketplace_error import (
-    UnlockedMarketplaceError,
-)
+from vibey.capabilities.runners.services.marketplace_manifest import MarketplaceManifest
+from vibey.capabilities.runners.services.safe_text import SafeText
 
 SHIPPED = Path(__file__).resolve().parents[3]
 ACME_SOURCE = "https://example.test/acme.git"
@@ -110,7 +102,7 @@ def _acme_bundle(**extra: object) -> BundleSpec:
 def _shipped_digest(root: Path) -> str:
     """The shipped marketplace's scoped digest: its manifest and every plugin folder it lists."""
     listed = [PurePosixPath("plugins") / plugin.name for plugin in (root / "plugins").iterdir()]
-    return CapabilityLock().digest_tree(root, [MANIFEST_PATH, *listed])
+    return CapabilityLock().digest_tree(root, [MarketplaceManifest.MANIFEST_PATH, *listed])
 
 
 def _locked(name: str, root: Path, source: str = ACME_SOURCE, ref: str | None = None) -> LockEntry:
@@ -174,7 +166,7 @@ def _runs(tmp_path: Path) -> list[Path]:
 def test_the_default_bundle_resolves_from_the_shipped_marketplace(tmp_path: Path) -> None:
     shipped = _shipped(tmp_path)
     resolver = _resolver(tmp_path)
-    snapshot = resolver.resolve(_bundle(), (), {DEFAULT_MARKETPLACE_NAME: shipped})
+    snapshot = resolver.resolve(_bundle(), (), {Defaults.DEFAULT_MARKETPLACE_NAME: shipped})
     assert isinstance(snapshot, CapabilitySnapshot)
     assert isinstance(resolver, CapabilityResolverInterface)
     assert [entry.name for entry in snapshot.skills.skills] == ["research-currency-audit-method"]
@@ -529,7 +521,7 @@ def test_a_symlink_in_a_plugin_is_never_copied_and_is_named(tmp_path: Path) -> N
     (plugin,) = snapshot.plugin_dirs
     assert [s.name for s in snapshot.skills.skills] == ["lint"]
     assert not os.path.lexists(plugin / "skills/linked")
-    assert (plugin / "skills/linked", LINK_NOT_COPIED) in snapshot.skills.skipped
+    assert (plugin / "skills/linked", Resolver.LINK_NOT_COPIED) in snapshot.skills.skipped
 
 
 def test_an_entry_whose_name_is_not_plain_is_never_copied_and_renders_safely(
@@ -551,8 +543,8 @@ def test_an_entry_whose_name_is_not_plain_is_never_copied_and_renders_safely(
     assert not (plugin / "skills/lint" / hostile_file).exists()
     assert not (plugin / "skills" / hostile_folder).exists()
     rows = dict(snapshot.skills.skipped)
-    assert rows[plugin / "skills/lint"] == UNPLAIN_NAME.format(ascii(hostile_file))
-    assert rows[plugin / "skills"] == UNPLAIN_NAME.format(ascii(hostile_folder))
+    assert rows[plugin / "skills/lint"] == Resolver.UNPLAIN_NAME.format(ascii(hostile_file))
+    assert rows[plugin / "skills"] == Resolver.UNPLAIN_NAME.format(ascii(hostile_folder))
     for path, reason in snapshot.skills.skipped:
         assert isinstance(path, Path)
         assert str(path).isprintable() and reason.isprintable()
@@ -590,8 +582,12 @@ def test_skill_descriptions_are_capped_and_stripped_of_control_characters(tmp_pa
     (skill,) = snapshot.skills.skills
     assert skill.description.startswith("Paints [31mred[0m and reverses very")
     assert "\x1b" not in skill.description and "\u202e" not in skill.description
-    assert DESCRIPTION_MAX_CHARS - 5 <= len(skill.description) <= DESCRIPTION_MAX_CHARS
-    assert skill.description.endswith(ELLIPSIS)
+    assert (
+        Resolver.DESCRIPTION_MAX_CHARS - 5
+        <= len(skill.description)
+        <= Resolver.DESCRIPTION_MAX_CHARS
+    )
+    assert skill.description.endswith(SafeText.ELLIPSIS)
 
 
 def test_the_description_cap_is_configurable(tmp_path: Path) -> None:
@@ -601,7 +597,7 @@ def test_the_description_cap_is_configurable(tmp_path: Path) -> None:
     snapshot = _resolver(tmp_path, description_limit=8).resolve(
         _acme_bundle(), (_locked("acme", acme),), {"acme": acme}
     )
-    assert snapshot.skills.skills[0].description == "a b c" + ELLIPSIS
+    assert snapshot.skills.skills[0].description == "a b c" + SafeText.ELLIPSIS
 
 
 def test_skipped_reasons_are_stripped_of_control_characters(tmp_path: Path) -> None:

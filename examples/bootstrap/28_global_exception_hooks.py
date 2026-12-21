@@ -23,20 +23,18 @@ import sys
 os.environ.setdefault("USE_MOCK_BOOTSTRAP", "true")
 os.environ.setdefault("AZURE_BOOTSTRAP_ALLOW_RESET", "1")
 
-from vibey.infrastructure.bootstrap.alerts import (
-    install_global_exception_hooks,
-    register_dispatcher,
-    reset_state,
-)
-from vibey.infrastructure.bootstrap.logging import configure_logging
+from vibey.infrastructure.bootstrap.services._strict_logger import _StrictLogger
+from vibey.infrastructure.bootstrap.services.dispatcher import Dispatcher
 
 
 def main() -> None:
-    configure_logging()
-    reset_state()
+    _StrictLogger.configure_logging()
+    Dispatcher.reset_state()
 
     received: list[tuple[list[str], str, str]] = []
-    register_dispatcher(lambda r, s, b: received.append((r, s, b)), recipients=["ops@example.com"])
+    Dispatcher.register_dispatcher(
+        lambda r, s, b: received.append((r, s, b)), recipients=["ops@example.com"]
+    )
 
     # ── 1. Capture previous excepthook so we can prove chaining ────────
     previous_hook_calls: list[type] = []
@@ -49,7 +47,7 @@ def main() -> None:
     sys.excepthook = previous  # type: ignore[assignment]
     try:
         # ── 2. Install v2 hooks AFTER the "previous" one ────────────────
-        install_global_exception_hooks()
+        Dispatcher.install_global_exception_hooks()
 
         # ── 3. Simulate an uncaught exception ──────────────────────────
         # We invoke sys.excepthook manually rather than actually raising

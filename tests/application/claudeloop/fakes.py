@@ -9,12 +9,13 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from vibey.application.claudeloop.dto import TurnOutcome
-from vibey.domain.claudeloop.classify import TurnSignals
-from vibey.domain.claudeloop.completion import StructuredVerdict
-from vibey.domain.claudeloop.control import ControlCommand
-from vibey.domain.claudeloop.savepoint import SavePointRef, UnwindResult
-from vibey.domain.claudeloop.snapshot import SnapshotReason, SnapshotRef
+from vibey.application.claudeloop.contracts.turn_outcome import TurnOutcome
+from vibey.domain.claudeloop.models.save_point_ref import SavePointRef
+from vibey.domain.claudeloop.models.structured_verdict import StructuredVerdict
+from vibey.domain.claudeloop.models.unwind_result import UnwindResult
+from vibey.domain.claudeloop.services.control import Control
+from vibey.domain.claudeloop.services.snapshot_ref import SnapshotRef
+from vibey.domain.claudeloop.services.turn_signals import TurnSignals
 
 
 class FakeClock:
@@ -176,11 +177,11 @@ class FakeLogger:
 
 
 class FakeRunControl:
-    def __init__(self, script: list[list[ControlCommand]] | None = None) -> None:
+    def __init__(self, script: list[list[Control.ControlCommand]] | None = None) -> None:
         self._script = list(script or [])
         self.polls = 0
 
-    def poll(self) -> list[ControlCommand]:
+    def poll(self) -> list[Control.ControlCommand]:
         self.polls += 1
         if self._script:
             return self._script.pop(0)
@@ -284,11 +285,11 @@ class FakeSavePointStore:
 
 class FakeSnapshotSink:
     def __init__(self) -> None:
-        self.emits: list[tuple[SnapshotReason, dict[str, Any] | None, bool | None]] = []
+        self.emits: list[tuple[SnapshotRef.SnapshotReason, dict[str, Any] | None, bool | None]] = []
 
     def emit(
         self,
-        reason: SnapshotReason,
+        reason: SnapshotRef.SnapshotReason,
         *,
         context: dict[str, Any] | None = None,
         bundle: bool | None = None,

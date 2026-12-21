@@ -7,28 +7,39 @@ from uuid import UUID, uuid4
 import pytest
 
 from tests.application.fakes import FakeJobRepository
-from vibey.application.engine.dto import HumanGateRecord, HumanGateRequest, JobRecord, ProjectRecord
-from vibey.application.engine.ports import Clock, HumanGateRepository
-from vibey.application.engine.review_deployment_choice_handler import (
-    PhaseLedger,
+from vibey.application.engine.contracts.human_gate_record import HumanGateRecord
+from vibey.application.engine.contracts.human_gate_request import HumanGateRequest
+from vibey.application.engine.contracts.job_record import JobRecord
+from vibey.application.engine.contracts.project_record import ProjectRecord
+from vibey.application.engine.models.failure import Failure
+from vibey.application.engine.models.park import Park
+from vibey.application.engine.models.success import Success
+from vibey.application.engine.services.interfaces.clock_interface import ClockInterface
+from vibey.application.engine.services.interfaces.human_gate_repository_interface import (
+    HumanGateRepositoryInterface,
+)
+from vibey.application.engine.services.interfaces.phase_ledger_interface import PhaseLedgerInterface
+from vibey.application.engine.services.review_deployment_choice_handler import (
     ReviewDeploymentChoiceHandler,
 )
-from vibey.application.engine.worker import Failure, Park, Success
-from vibey.domain.engine.effort import Effort
-from vibey.domain.engine.engine import EngineId
-from vibey.domain.engine.job import FailureClass, JobState
-from vibey.domain.engine.ledger import EventKind, LedgerEvent, Provenance
-from vibey.domain.engine.phase import Phase
+from vibey.domain.engine.models.effort import Effort
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.failure_class import FailureClass
+from vibey.domain.engine.models.job_state import JobState
+from vibey.domain.engine.models.ledger_event import LedgerEvent
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
 
 NOW = datetime(2026, 8, 15, tzinfo=UTC)
 
 
-class FixedClock(Clock):
+class FixedClock(ClockInterface):
     def now(self) -> datetime:
         return NOW
 
 
-class FakeReviewDeploymentLedger(PhaseLedger):
+class FakeReviewDeploymentLedger(PhaseLedgerInterface):
     def __init__(self, events: Sequence[LedgerEvent] = ()) -> None:
         self._events: list[LedgerEvent] = list(events)
         self.appended: list[tuple[EventKind, Mapping[str, object]]] = []
@@ -65,7 +76,7 @@ class FakeReviewDeploymentLedger(PhaseLedger):
         )
 
 
-class FakeGateRepo(HumanGateRepository):
+class FakeGateRepo(HumanGateRepositoryInterface):
     def __init__(self, answer: dict[str, object] | None = None) -> None:
         self._answer = answer
         self.raised: list[HumanGateRequest] = []

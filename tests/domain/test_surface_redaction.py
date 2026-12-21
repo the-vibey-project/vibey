@@ -10,21 +10,18 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from vibey.domain.engine.interfaces import SurfaceRequestRedactorInterface
-from vibey.domain.engine.surface_catalogue import (
-    CATALOGUE,
-    OPERATIONS,
-    OperationSpec,
-    ParamKind,
-    SurfaceName,
+from vibey.domain.engine.models.operation_spec import OperationSpec
+from vibey.domain.engine.models.param_kind import ParamKind
+from vibey.domain.engine.models.redacted_args import RedactedArgs
+from vibey.domain.engine.models.redaction import Redaction
+from vibey.domain.engine.models.redaction_class import RedactionClass
+from vibey.domain.engine.models.surface_name import SurfaceName
+from vibey.domain.engine.services.interfaces.surface_request_redactor_interface import (
+    SurfaceRequestRedactorInterface,
 )
-from vibey.domain.engine.surface_redaction import (
-    SURFACE_REDACTOR,
-    RedactedArgs,
-    Redaction,
-    RedactionClass,
-    SurfaceRequestRedactor,
-)
+from vibey.domain.engine.services.surface_catalogue import SurfaceCatalogue
+from vibey.domain.engine.services.surface_redaction import SurfaceRedaction
+from vibey.domain.engine.services.surface_request_redactor import SurfaceRequestRedactor
 
 R = SurfaceRequestRedactor()
 
@@ -38,7 +35,7 @@ def _b64(raw: bytes) -> dict[str, object]:
 
 
 def _spec(surface: SurfaceName, operation: str) -> OperationSpec:
-    return CATALOGUE.get(surface, operation)
+    return SurfaceCatalogue.catalogue().get(surface, operation)
 
 
 SET_SECRET = _spec(SurfaceName.SECRETS, "set_secret")
@@ -89,7 +86,11 @@ def test_a_malformed_bytes_value_is_digested_whole_never_passed_through() -> Non
 
 
 def test_none_values_are_kept_and_not_listed() -> None:
-    spec = next(s for s in OPERATIONS if any(p.kind is ParamKind.OPTIONAL_INT for p in s.params))
+    spec = next(
+        s
+        for s in SurfaceCatalogue.OPERATIONS
+        if any(p.kind is ParamKind.OPTIONAL_INT for p in s.params)
+    )
     args: dict[str, object] = {
         p.name: None if p.kind is ParamKind.OPTIONAL_INT else "x" for p in spec.params
     }
@@ -115,7 +116,9 @@ def test_results_are_redacted_for_the_ledger() -> None:
     assert value == {"bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest()}
     assert redactions == (Redaction("result", RedactionClass.BYTES),)
     assert R.result_for_ledger(GET_SECRET, None) == (None, ())
-    plain = next(s for s in OPERATIONS if not s.result_sensitive and s.result.value == "str")
+    plain = next(
+        s for s in SurfaceCatalogue.OPERATIONS if not s.result_sensitive and s.result.value == "str"
+    )
     assert R.result_for_ledger(plain, "visible") == ("visible", ())
 
 
@@ -158,7 +161,9 @@ def test_the_redacted_record_reports_retained() -> None:
     assert RedactedArgs({}, (Redaction("args.x", RedactionClass.BYTES),)).retained is False
 
 
-@pytest.mark.parametrize("spec", OPERATIONS, ids=lambda s: f"{s.surface.value}.{s.operation}")
+@pytest.mark.parametrize(
+    "spec", SurfaceCatalogue.OPERATIONS, ids=lambda s: f"{s.surface.value}.{s.operation}"
+)
 def test_every_operation_redacts_without_error(spec: OperationSpec) -> None:
     samples: dict[ParamKind, object] = {
         ParamKind.STR: "x",
@@ -179,4 +184,4 @@ def test_every_operation_redacts_without_error(spec: OperationSpec) -> None:
 
 def test_redactor_satisfies_its_interface() -> None:
     assert isinstance(SurfaceRequestRedactor(), SurfaceRequestRedactorInterface)
-    assert isinstance(SURFACE_REDACTOR, SurfaceRequestRedactorInterface)
+    assert isinstance(SurfaceRedaction.surface_redactor(), SurfaceRequestRedactorInterface)

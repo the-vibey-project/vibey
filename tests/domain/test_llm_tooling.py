@@ -5,35 +5,35 @@ from __future__ import annotations
 
 import pytest
 
-from vibey.domain.engine.host_clients import HOST_CLIENT_CATALOG, HostClientSpec
-from vibey.domain.engine.interfaces.llm_tooling_interface import LlmToolingInterface
-from vibey.domain.engine.llm_tooling import (
-    LLM_TOOLING,
-    PLUGIN_COMMANDS,
-    SURFACES,
-    ClientTooling,
-    ToolingFinding,
-)
+from vibey.domain.engine.models.client_tooling import ClientTooling
+from vibey.domain.engine.models.tooling_finding import ToolingFinding
+from vibey.domain.engine.services.host_client_spec import HostClientSpec
+from vibey.domain.engine.services.host_clients import HostClients
+from vibey.domain.engine.services.interfaces.llm_tooling_interface import LlmToolingInterface
+from vibey.domain.engine.services.llm_tooling import LlmTooling
 
 
 def spec(client_id: str) -> HostClientSpec:
-    found = HOST_CLIENT_CATALOG.by_id(client_id)
+    found = HostClients.host_client_catalog().by_id(client_id)
     assert found is not None
     return found
 
 
 def states(client_id: str, found: ClientTooling) -> dict[str, tuple[str, str]]:
-    return {f.surface: (f.state, f.detail) for f in LLM_TOOLING.findings(spec(client_id), found)}
+    return {
+        f.surface: (f.state, f.detail)
+        for f in LlmTooling.llm_tooling().findings(spec(client_id), found)
+    }
 
 
 NOTHING = ClientTooling(entry="missing", entry_detail="no vibey entry in ~/x")
 
 
 def test_the_catalogue_honours_its_interface_and_reports_four_surfaces_in_order() -> None:
-    assert isinstance(LLM_TOOLING, LlmToolingInterface)
-    found = LLM_TOOLING.findings(spec("cursor"), NOTHING)
-    assert tuple(f.surface for f in found) == SURFACES
-    assert [f.name for f in found] == [f"cursor:{s}" for s in SURFACES]
+    assert isinstance(LlmTooling.llm_tooling(), LlmToolingInterface)
+    found = LlmTooling.llm_tooling().findings(spec("cursor"), NOTHING)
+    assert tuple(f.surface for f in found) == LlmTooling.SURFACES
+    assert [f.name for f in found] == [f"cursor:{s}" for s in LlmTooling.SURFACES]
 
 
 def test_zed_has_the_acp_agent_entry_and_nothing_else_applies() -> None:
@@ -75,11 +75,11 @@ def test_claude_code_gets_its_server_and_skill_through_the_plugin() -> None:
 
 def test_claude_code_without_the_plugin_is_told_the_marketplace_commands() -> None:
     got = states("claude_code", NOTHING)
-    assert got["plugin"] == ("missing", PLUGIN_COMMANDS)
-    assert got["skill"] == ("missing", f"vibey-chat-driver: {PLUGIN_COMMANDS}")
+    assert got["plugin"] == ("missing", LlmTooling.PLUGIN_COMMANDS)
+    assert got["skill"] == ("missing", f"vibey-chat-driver: {LlmTooling.PLUGIN_COMMANDS}")
     assert got["mcp-server"][0] == "missing"
-    assert "/plugin install vibey@vibey" in PLUGIN_COMMANDS
-    assert "/plugin marketplace add the-vibey-project/vibey" in PLUGIN_COMMANDS
+    assert "/plugin install vibey@vibey" in LlmTooling.PLUGIN_COMMANDS
+    assert "/plugin marketplace add the-vibey-project/vibey" in LlmTooling.PLUGIN_COMMANDS
 
 
 def test_a_skill_found_in_its_folder_is_present() -> None:

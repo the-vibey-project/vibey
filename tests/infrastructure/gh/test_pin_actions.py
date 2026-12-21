@@ -14,13 +14,11 @@ from typing import Any
 
 import pytest
 
-from vibey.cli.gh import cli
-from vibey.infrastructure.gh.interfaces.pin_actions_interface import (
-    ActionUse,
-    PinActionsInterface,
-    PinnedUse,
-)
-from vibey.infrastructure.gh.pin_actions import PinActions
+from vibey.cli.gh.services.cli import Cli
+from vibey.infrastructure.gh.models.action_use import ActionUse
+from vibey.infrastructure.gh.models.pinned_use import PinnedUse
+from vibey.infrastructure.gh.services.interfaces.pin_actions_interface import PinActionsInterface
+from vibey.infrastructure.gh.services.pin_actions import PinActions
 
 SHA_A = "a" * 40
 SHA_B = "b" * 40
@@ -251,7 +249,7 @@ def test_the_cli_registers_pin_actions(tmp_path: Path, monkeypatch: pytest.Monke
     pinned = tmp_path / "w.yml"
     pinned.write_text(f"  - uses: a/b@{SHA_A}\n")
     monkeypatch.chdir(tmp_path)
-    assert cli.main(["pin-actions", str(pinned)]) == 0
+    assert Cli.main(["pin-actions", str(pinned)]) == 0
 
 
 def test_apply_fails_for_a_line_it_could_not_rewrite_and_still_writes_the_rest(
@@ -560,7 +558,7 @@ def test_announce_builds_its_own_tracking_issue_when_none_is_given(
             super().__init__()
             built.append(self)
 
-    monkeypatch.setattr("vibey.infrastructure.gh.pin_actions.TrackingIssue", Built)
+    monkeypatch.setattr("vibey.infrastructure.gh.services.tracking_issue.TrackingIssue", Built)
     workflow = tmp_path / "w.yml"
     workflow.write_text(f"  - uses: a/b@{NEW} # v4\n")
     forge = FakeForge({"a/b/commits/v4": {"sha": NEW}})
@@ -620,15 +618,18 @@ def test_the_cli_registers_the_refresh_flags(
     pinned = tmp_path / "w.yml"
     pinned.write_text(f"  - uses: a/b@{SHA_A}\n")
     monkeypatch.chdir(tmp_path)
-    assert cli.main(["pin-actions", "--check-stale", str(pinned)]) == 1
+    assert Cli.main(["pin-actions", "--check-stale", str(pinned)]) == 1
 
 
 def test_the_pin_actions_table_is_validated_and_loaded(tmp_path: Path) -> None:
-    from vibey.infrastructure.gh.config import PinActionsConfig, load_config
+    from vibey.infrastructure.gh.models.pin_actions_config import PinActionsConfig
+    from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 
-    assert load_config(tmp_path).pin_actions == PinActionsConfig()
+    assert InfrastructureGhConfig.load_config(tmp_path).pin_actions == PinActionsConfig()
     (tmp_path / ".vibey-gh.toml").write_text('[pin_actions]\nhold = ["a/b"]\nlabels = ["x"]\n')
-    assert load_config(tmp_path).pin_actions == PinActionsConfig(("a/b",), ("x",))
+    assert InfrastructureGhConfig.load_config(tmp_path).pin_actions == PinActionsConfig(
+        ("a/b",), ("x",)
+    )
     for bad in (("a",), ("a/b", "a/b"), ("",), ("a/b/c",)):
         with pytest.raises(ValueError, match="pin_actions.hold"):
             PinActionsConfig(hold=bad)

@@ -3,15 +3,13 @@
 
 import pytest
 
-from vibey.domain.engine.media import (
-    MediaArtifact,
-    MediaGenerationRequest,
-    MediaJobState,
-    ModerationVerdict,
-)
-from vibey.domain.engine.visual import MediaModality
-from vibey.infrastructure.engine.media.moderation import ArtifactInspector
-from vibey.infrastructure.engine.media.placeholder import PLACEHOLDER_ID, PlaceholderMediaProvider
+from vibey.domain.engine.models.media_artifact import MediaArtifact
+from vibey.domain.engine.models.media_job_state import MediaJobState
+from vibey.domain.engine.models.media_modality import MediaModality
+from vibey.domain.engine.models.moderation_verdict import ModerationVerdict
+from vibey.domain.engine.services.media_generation_request import MediaGenerationRequest
+from vibey.infrastructure.engine.services.artifact_inspector import ArtifactInspector
+from vibey.infrastructure.engine.services.placeholder_media_provider import PlaceholderMediaProvider
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 20
 
@@ -100,7 +98,7 @@ def test_a_file_over_the_ceiling_is_blocked() -> None:
 async def test_the_placeholder_is_always_on_free_and_local() -> None:
     provider = PlaceholderMediaProvider()
     descriptor = provider.descriptor
-    assert descriptor.provider_id == PLACEHOLDER_ID
+    assert descriptor.provider_id == PlaceholderMediaProvider.PLACEHOLDER_ID
     assert not descriptor.external and descriptor.cost_per_unit == 0
     assert descriptor.modalities == frozenset({MediaModality.IMAGE})
     assert await provider.is_available()

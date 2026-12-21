@@ -9,21 +9,19 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from vibey.infrastructure.bootstrap.contrib.scaffold import main
-from vibey.infrastructure.bootstrap.transports.adx import AdxHandler
-from vibey.infrastructure.bootstrap.transports.event_hubs import EventHubsHandler
-from vibey.infrastructure.bootstrap.transports.file import make_file_handler
-from vibey.infrastructure.bootstrap.transports.panther import (
-    PantherSearchClient,
-    make_panther_search_client,
-)
+from vibey.infrastructure.bootstrap.controllers._counting_file_handler import _CountingFileHandler
+from vibey.infrastructure.bootstrap.controllers.adx_handler import AdxHandler
+from vibey.infrastructure.bootstrap.controllers.event_hubs_handler import EventHubsHandler
+from vibey.infrastructure.bootstrap.services.panther import Panther
+from vibey.infrastructure.bootstrap.services.panther_search_client import PantherSearchClient
+from vibey.infrastructure.bootstrap.services.scaffold import Scaffold
 
 
 def test_file_handler_time_rotation(tmp_path, monkeypatch) -> None:
     log_path = tmp_path / "app.jsonl"
     monkeypatch.setenv("FILE_LOG_PATH", str(log_path))
     monkeypatch.setenv("FILE_LOG_ROTATION", "time")
-    handler = make_file_handler()
+    handler = _CountingFileHandler.make_file_handler()
     assert handler is not None
     handler.close()
 
@@ -31,7 +29,7 @@ def test_file_handler_time_rotation(tmp_path, monkeypatch) -> None:
 def test_panther_search_client(monkeypatch) -> None:
     monkeypatch.setenv("PANTHER_API_HOST", "https://p.test")
     monkeypatch.setenv("PANTHER_API_KEY", "key")
-    client = make_panther_search_client()
+    client = Panther.make_panther_search_client()
     assert isinstance(client, PantherSearchClient)
     with patch.object(client._session, "post") as post:
         post.return_value = MagicMock(
@@ -78,4 +76,4 @@ def test_event_hubs_ship_batch() -> None:
 
 
 def test_scaffold_cli_list() -> None:
-    assert main(["list"]) == 0
+    assert Scaffold.main(["list"]) == 0

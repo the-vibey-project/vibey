@@ -28,12 +28,15 @@ from uuid import NAMESPACE_URL, uuid5
 
 import pytest
 
-from vibey.domain.engine.engine import EngineId
-from vibey.domain.engine.ledger import EventKind, LedgerEvent, Provenance, digest_event
-from vibey.domain.engine.ledger_chain import LEDGER_CHAIN
-from vibey.domain.engine.ledger_record import LEDGER_RECORDS
-from vibey.domain.engine.phase import Phase
-from vibey.infrastructure.engine.state.aes_gcm_cipher import AesGcmStateCipher
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.ledger_event import LedgerEvent
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.services.ledger import Ledger
+from vibey.domain.engine.services.ledger_chain import LedgerChain
+from vibey.domain.engine.services.ledger_record import LedgerRecord
+from vibey.infrastructure.engine.services.aes_gcm_state_cipher import AesGcmStateCipher
 
 REPO = Path(__file__).resolve().parents[2]
 NODE = shutil.which("node")
@@ -146,7 +149,7 @@ def _events() -> list[LedgerEvent]:
                     microsecond=0 if seq % 2 else 654321
                 ),
                 payload=payload,
-                digest=digest_event(payload),
+                digest=Ledger.digest_event(payload),
             )
         )
     return events
@@ -166,7 +169,7 @@ def _document(events: list[LedgerEvent], *, postgres_style: bool = False) -> byt
                     "updated_at": "2026-08-19T09:00:00+00:00",
                 }
             ],
-            "event": [LEDGER_RECORDS.to_fields(event) for event in events],
+            "event": [LedgerRecord.ledger_records().to_fields(event) for event in events],
         },
     }
     text = json.dumps(document, sort_keys=True, separators=(",", ":"))
@@ -225,7 +228,7 @@ def test_the_explorer_opens_what_the_python_cipher_sealed(
     ]
     assert got["records"] == 5 and got["newest"] == 5 and got["neighbour"] == 2
     assert got["search"] == 2  # "shifts" is a word of the seed prompt and of the question
-    verification = LEDGER_CHAIN.verify(PROJECT_ID, events)
+    verification = LedgerChain.ledger_chain().verify(PROJECT_ID, events)
     assert verification.findings == ()
     chain = got["chain"]
     assert isinstance(chain, dict)

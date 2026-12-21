@@ -9,7 +9,7 @@ pytest.importorskip("sqlalchemy")
 
 from unittest.mock import MagicMock
 
-from vibey.infrastructure.bootstrap.db.outbox import Outbox, drain_outbox
+from vibey.infrastructure.bootstrap.repositories.outbox import Outbox
 
 
 def test_drain_outbox_sends_and_marks_sent() -> None:
@@ -23,7 +23,7 @@ def test_drain_outbox_sends_and_marks_sent() -> None:
     def sender(payload: dict) -> None:
         sent_payloads.append(payload)
 
-    count = drain_outbox(session, sender, batch_size=5)
+    count = Outbox.drain_outbox(session, sender, batch_size=5)
     assert count == 1
     assert sent_payloads[0]["subject"] == "hi"
 

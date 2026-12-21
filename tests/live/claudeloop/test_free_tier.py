@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 
-from vibey.bootstrap.claudeloop.package_facade import __version__
+from vibey.domain.engine.models.vibey_version import VibeyVersion
 
 pytestmark = pytest.mark.live
 
@@ -59,7 +59,7 @@ def test_installed_console_script_reports_the_right_version(installed_wheel_venv
         check=False,
     )
     assert result.returncode == 0
-    assert __version__ in result.stdout
+    assert VibeyVersion.CURRENT in result.stdout
 
 
 def test_installed_console_script_help_renders_without_a_traceback(

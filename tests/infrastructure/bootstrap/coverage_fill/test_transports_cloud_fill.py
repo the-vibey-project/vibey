@@ -15,20 +15,15 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from vibey.infrastructure.bootstrap.counters import _reset_counters, counter_snapshot
-from vibey.infrastructure.bootstrap.transports import adx as adx_mod
-from vibey.infrastructure.bootstrap.transports import event_hubs as eh_mod
-from vibey.infrastructure.bootstrap.transports import panther as panther_mod
-from vibey.infrastructure.bootstrap.transports.adx import AdxHandler, make_adx_handler
-from vibey.infrastructure.bootstrap.transports.event_hubs import (
-    EventHubsHandler,
-    make_event_hubs_handler,
-)
-from vibey.infrastructure.bootstrap.transports.panther import (
-    PantherHandler,
-    PantherSearchClient,
-    make_panther_search_client,
-)
+import vibey.infrastructure.bootstrap.controllers.adx_handler as adx_mod
+import vibey.infrastructure.bootstrap.controllers.event_hubs_handler as eh_mod
+import vibey.infrastructure.bootstrap.services.panther as panther_mod
+from vibey.infrastructure.bootstrap.controllers.adx_handler import AdxHandler
+from vibey.infrastructure.bootstrap.controllers.event_hubs_handler import EventHubsHandler
+from vibey.infrastructure.bootstrap.controllers.panther_handler import PantherHandler
+from vibey.infrastructure.bootstrap.services.counters import Counters
+from vibey.infrastructure.bootstrap.services.panther import Panther
+from vibey.infrastructure.bootstrap.services.panther_search_client import PantherSearchClient
 
 
 def record(msg: str = "hi") -> logging.LogRecord:
@@ -50,7 +45,7 @@ class Credential:
 
 @pytest.fixture
 def panther():
-    with patch.object(panther_mod, "_build_session", return_value=MagicMock()):
+    with patch.object(Panther, "_build_session", return_value=MagicMock()):
         h = PantherHandler(
             api_host="https://panther.example.com/",
             log_source_id="src",
@@ -98,7 +93,7 @@ def test_a_record_that_cannot_be_formatted_is_handled(panther, monkeypatch):
 def test_close_survives_a_session_that_refuses_to_close():
     session = MagicMock()
     session.close.side_effect = RuntimeError("socket already gone")
-    with patch.object(panther_mod, "_build_session", return_value=session):
+    with patch.object(Panther, "_build_session", return_value=session):
         h = PantherHandler(
             api_host="https://p", log_source_id="s", log_source_token="t", flush_interval=3600.0
         )
@@ -134,7 +129,7 @@ def test_a_payload_over_the_threshold_is_gzipped(panther):
 class TestPantherSearch:
     @pytest.fixture
     def client(self):
-        with patch.object(panther_mod, "_build_session", return_value=MagicMock()):
+        with patch.object(Panther, "_build_session", return_value=MagicMock()):
             c = PantherSearchClient(api_host="https://panther.example.com/", api_key="k")
         return c, c._session
 
@@ -162,15 +157,15 @@ class TestPantherSearch:
         assert c.close() is None  # must not raise
 
     def test_the_factory_needs_both_a_host_and_a_key(self, monkeypatch):
-        assert make_panther_search_client() is None
+        assert Panther.make_panther_search_client() is None
         monkeypatch.setenv("PANTHER_API_HOST", "https://panther.example.com")
-        assert make_panther_search_client() is None
+        assert Panther.make_panther_search_client() is None
 
     def test_without_requests_there_is_no_search_client(self, monkeypatch):
         monkeypatch.setenv("PANTHER_API_HOST", "https://panther.example.com")
         monkeypatch.setenv("PANTHER_API_KEY", "k")
-        with patch.object(panther_mod, "_build_session", side_effect=ImportError("no requests")):
-            assert make_panther_search_client() is None
+        with patch.object(Panther, "_build_session", side_effect=ImportError("no requests")):
+            assert Panther.make_panther_search_client() is None
 
 
 # ═══════════════════════════════════════════════════════════════ ADX
@@ -193,10 +188,10 @@ def test_adx_builds_its_ingest_client_once_from_the_supplied_credential():
 
 
 def test_adx_falls_back_to_the_managed_identity_credential(monkeypatch):
-    import vibey.infrastructure.bootstrap.identity as identity
+    from vibey.infrastructure.bootstrap.services.identity import Identity
 
     credential = Credential()
-    monkeypatch.setattr(identity, "build_credential", lambda: credential)
+    monkeypatch.setattr(Identity, "build_credential", lambda: credential)
     h = AdxHandler(
         cluster_uri="https://cluster.kusto.windows.net", database="logs", flush_interval=3600.0
     )
@@ -241,11 +236,11 @@ def test_adx_ships_the_batch_as_multijson():
     )
     try:
         h._client = MagicMock()
-        _reset_counters()
+        Counters._reset_counters()
         assert h._ship(['{"m":1}', '{"m":2}']).count == 2
         props = h._client.ingest_from_stream.call_args.kwargs["ingestion_properties"]
         assert (props.database, props.table) == ("logs", "Audit")
-        assert counter_snapshot()["adx.transport.flushes"] == 1
+        assert Counters.counter_snapshot()["adx.transport.flushes"] == 1
     finally:
         h.close()
 
@@ -253,7 +248,7 @@ def test_adx_ships_the_batch_as_multijson():
 class TestAdxFactory:
     def test_a_cluster_without_a_database_is_not_enough(self, monkeypatch):
         monkeypatch.setenv("ADX_CLUSTER_URI", "https://c.kusto.windows.net")
-        assert make_adx_handler() is None
+        assert AdxHandler.make_adx_handler() is None
 
     def test_without_the_kusto_extra_the_transport_disables_itself(self, monkeypatch, caplog):
         monkeypatch.setenv("ADX_CLUSTER_URI", "https://c.kusto.windows.net")
@@ -262,19 +257,19 @@ class TestAdxFactory:
             patch.object(adx_mod, "AdxHandler", side_effect=ImportError("no azure-kusto")),
             caplog.at_level(logging.DEBUG),
         ):
-            assert make_adx_handler() is None
+            assert AdxHandler.make_adx_handler() is None
         assert "adxlog" in caplog.text
 
 
 @pytest.mark.parametrize(
     "resolver, default, raw, expected",
     [
-        (adx_mod._int_env, 200, "junk", 200),
-        (adx_mod._float_env, 5.0, "junk", 5.0),
-        (eh_mod._int_env, 100, "junk", 100),
-        (eh_mod._float_env, 5.0, "junk", 5.0),
-        (panther_mod._int_env, 500, "junk", 500),
-        (panther_mod._float_env, 5.0, "junk", 5.0),
+        (AdxHandler._int_env, 200, "junk", 200),
+        (AdxHandler._float_env, 5.0, "junk", 5.0),
+        (EventHubsHandler._int_env, 100, "junk", 100),
+        (EventHubsHandler._float_env, 5.0, "junk", 5.0),
+        (Panther._int_env, 500, "junk", 500),
+        (Panther._float_env, 5.0, "junk", 5.0),
     ],
 )
 def test_cloud_env_helpers_fall_back_on_junk(monkeypatch, resolver, default, raw, expected):
@@ -303,10 +298,10 @@ def test_event_hubs_builds_its_producer_once_from_the_supplied_credential():
 
 
 def test_event_hubs_falls_back_to_the_managed_identity_credential(monkeypatch):
-    import vibey.infrastructure.bootstrap.identity as identity
+    from vibey.infrastructure.bootstrap.services.identity import Identity
 
     credential = Credential()
-    monkeypatch.setattr(identity, "build_credential", lambda: credential)
+    monkeypatch.setattr(Identity, "build_credential", lambda: credential)
     h = EventHubsHandler(
         fully_qualified_namespace="ns.servicebus.windows.net",
         eventhub_name="logs",
@@ -323,7 +318,7 @@ def test_event_hubs_falls_back_to_the_managed_identity_credential(monkeypatch):
 class TestEventHubsFactory:
     def test_a_namespace_without_a_hub_name_is_not_enough(self, monkeypatch):
         monkeypatch.setenv("EVENTHUB_FQNS", "ns.servicebus.windows.net")
-        assert make_event_hubs_handler() is None
+        assert EventHubsHandler.make_event_hubs_handler() is None
 
     def test_without_the_eventhubs_extra_the_transport_disables_itself(self, monkeypatch, caplog):
         monkeypatch.setenv("EVENTHUB_FQNS", "ns.servicebus.windows.net")
@@ -332,7 +327,7 @@ class TestEventHubsFactory:
             patch.object(eh_mod, "EventHubsHandler", side_effect=ImportError("no azure-eventhub")),
             caplog.at_level(logging.DEBUG),
         ):
-            assert make_event_hubs_handler() is None
+            assert EventHubsHandler.make_event_hubs_handler() is None
         assert "eventhubslog" in caplog.text
 
 
@@ -361,11 +356,11 @@ def test_event_hubs_sends_one_batch_per_flush():
     try:
         producer = MagicMock()
         h._producer = producer
-        _reset_counters()
+        Counters._reset_counters()
         assert h._ship(['{"m":1}', '{"m":2}']).count == 2
         assert producer.create_batch.return_value.add.call_count == 2
         producer.send_batch.assert_called_once_with(producer.create_batch.return_value)
-        assert counter_snapshot()["event_hubs.transport.flushes"] == 1
+        assert Counters.counter_snapshot()["event_hubs.transport.flushes"] == 1
     finally:
         h.close()
 
@@ -437,14 +432,14 @@ def test_a_panther_post_that_never_completes_is_reported_not_raised(panther):
 def test_a_throttled_panther_post_is_counted_and_retried_later(panther):
     h, session = panther
     session.post.return_value = MagicMock(status_code=429)
-    _reset_counters()
+    Counters._reset_counters()
     result = h._ship([json.dumps({"m": 1})])
     assert (result.ok, result.count) == (False, 0)
-    assert counter_snapshot()["panther.transport.throttled"] == 1
+    assert Counters.counter_snapshot()["panther.transport.throttled"] == 1
 
 
 def test_the_panther_session_retries_the_statuses_that_are_worth_retrying():
-    session = panther_mod._build_session()
+    session = Panther._build_session()
     try:
         adapter = session.get_adapter("https://panther.example.com")
         retry = adapter.max_retries
@@ -457,10 +452,10 @@ def test_the_panther_session_retries_the_statuses_that_are_worth_retrying():
 
 
 def test_the_correlation_id_is_stamped_onto_every_panther_event(panther):
-    from vibey.infrastructure.bootstrap.logging.correlation import correlation_scope
+    from vibey.infrastructure.bootstrap.services.correlation_filter import CorrelationFilter
 
     h, _ = panther
-    with correlation_scope("abc-123"):
+    with CorrelationFilter.correlation_scope("abc-123"):
         h.emit(record())
     assert json.loads(h._buffer[-1])["p_correlation_id"] == "abc-123"
 
@@ -468,14 +463,14 @@ def test_the_correlation_id_is_stamped_onto_every_panther_event(panther):
 def test_a_full_panther_buffer_drops_and_counts(panther):
     h, _ = panther
     h._buffer = type(h._buffer)(maxlen=1)
-    _reset_counters()
+    Counters._reset_counters()
     h.emit(record("a"))
     h.emit(record("b"))
-    assert counter_snapshot()["panther.transport.dropped"] == 1
+    assert Counters.counter_snapshot()["panther.transport.dropped"] == 1
 
 
 def test_without_requests_the_panther_transport_disables_itself(monkeypatch, caplog):
-    from vibey.infrastructure.bootstrap.transports.panther import make_panther_handler
+    from vibey.infrastructure.bootstrap.services.panther import Panther
 
     monkeypatch.setenv("PANTHER_API_HOST", "https://panther.example.com")
     monkeypatch.setenv("PANTHER_LOG_SOURCE_ID", "src")
@@ -484,5 +479,5 @@ def test_without_requests_the_panther_transport_disables_itself(monkeypatch, cap
         patch.object(panther_mod, "PantherHandler", side_effect=ImportError("no requests")),
         caplog.at_level(logging.DEBUG),
     ):
-        assert make_panther_handler() is None
+        assert Panther.make_panther_handler() is None
     assert "[panther] extra" in caplog.text

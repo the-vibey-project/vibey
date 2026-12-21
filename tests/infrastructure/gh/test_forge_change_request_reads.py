@@ -8,16 +8,12 @@ import json
 import pytest
 
 from tests.infrastructure.gh.forge_doubles import RoutedTransport
-from vibey.infrastructure.gh.forge import CheckResult
-from vibey.infrastructure.gh.forge_forgejo import ForgejoForge
-from vibey.infrastructure.gh.forge_forgejo_facts import ForgejoFacts
-from vibey.infrastructure.gh.forge_github import (
-    CHANGE_REQUEST_FACT_FIELDS,
-    THREADED_CHANGE_REQUEST_FIELDS,
-    GitHubForge,
-)
-from vibey.infrastructure.gh.forge_gitlab import GitLabForge
-from vibey.infrastructure.gh.forge_gitlab_facts import GitLabFacts
+from vibey.infrastructure.gh.models.check_result import CheckResult
+from vibey.infrastructure.gh.services.forgejo_facts import ForgejoFacts
+from vibey.infrastructure.gh.services.forgejo_forge import ForgejoForge
+from vibey.infrastructure.gh.services.git_hub_forge import GitHubForge
+from vibey.infrastructure.gh.services.git_lab_facts import GitLabFacts
+from vibey.infrastructure.gh.services.git_lab_forge import GitLabForge
 
 PULL = {
     "number": 7,
@@ -119,12 +115,12 @@ def test_the_field_lists_are_todays_byte_for_byte():
         "baseRefName",
         "body",
     )
-    assert ",".join(expected_facts) == CHANGE_REQUEST_FACT_FIELDS
-    assert ",".join(expected_thread) == THREADED_CHANGE_REQUEST_FIELDS
+    assert ",".join(expected_facts) == GitHubForge.CHANGE_REQUEST_FACT_FIELDS
+    assert ",".join(expected_thread) == GitHubForge.THREADED_CHANGE_REQUEST_FIELDS
 
 
 def test_github_facts_ask_the_merge_trains_fields(fake_gh, tmp_path):
-    fields = CHANGE_REQUEST_FACT_FIELDS
+    fields = GitHubForge.CHANGE_REQUEST_FACT_FIELDS
     fake_gh.script(
         {
             f"pr view 7 --json {fields}": {"out": '{"number": 7, "title": "T"}'},
@@ -150,7 +146,7 @@ def test_github_facts_ask_the_merge_trains_fields(fake_gh, tmp_path):
 
 
 def test_github_thread_asks_pr_automations_fields(fake_gh, tmp_path):
-    fields = THREADED_CHANGE_REQUEST_FIELDS
+    fields = GitHubForge.THREADED_CHANGE_REQUEST_FIELDS
     fake_gh.script(
         {
             f"pr view 7 --json {fields}": {"out": '{"number": 7, "comments": []}'},

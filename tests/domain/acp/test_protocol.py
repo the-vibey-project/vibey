@@ -8,15 +8,13 @@ import pytest
 from acp import schema
 from acp_wire import assert_wire_exact
 
-from vibey.domain.engine.acp import protocol
-from vibey.domain.engine.acp.protocol import (
-    NoticeSeverity,
-    PermissionKind,
-    PlanEntryStatus,
-    StopReason,
-    ToolCallStatus,
-    ToolKind,
-)
+from vibey.domain.engine.models.notice_severity import NoticeSeverity
+from vibey.domain.engine.models.permission_kind import PermissionKind
+from vibey.domain.engine.models.plan_entry_status import PlanEntryStatus
+from vibey.domain.engine.models.protocol import Protocol
+from vibey.domain.engine.models.stop_reason import StopReason
+from vibey.domain.engine.models.tool_call_status import ToolCallStatus
+from vibey.domain.engine.models.tool_kind import ToolKind
 
 
 def _literal_values(annotation: Any) -> set[str]:
@@ -76,16 +74,16 @@ def test_notice_severities_validate_through_the_sdk_notice() -> None:
 def test_protocol_version_is_the_sdks() -> None:
     import acp
 
-    assert protocol.PROTOCOL_VERSION == acp.PROTOCOL_VERSION == 1
+    assert Protocol.PROTOCOL_VERSION == acp.PROTOCOL_VERSION == 1
 
 
 def test_error_codes_are_ones_the_sdk_schema_admits() -> None:
     annotation = schema.Error.model_fields["code"].annotation
     codes = {value for arg in get_args(annotation) for value in get_args(arg)}
     assert {
-        protocol.RESOURCE_NOT_FOUND,
-        protocol.AUTH_REQUIRED,
-        protocol.REQUEST_CANCELLED,
+        Protocol.RESOURCE_NOT_FOUND,
+        Protocol.AUTH_REQUIRED,
+        Protocol.REQUEST_CANCELLED,
     } <= codes
 
 
@@ -107,7 +105,7 @@ def test_error_codes_are_ones_the_sdk_schema_admits() -> None:
     ],
 )
 def test_method_names_are_the_protocol_spellings(name: str, value: str) -> None:
-    assert getattr(protocol, name) == value
+    assert getattr(Protocol, name) == value
 
 
 def test_method_names_exist_in_the_sdk_method_tables() -> None:
@@ -116,23 +114,23 @@ def test_method_names_exist_in_the_sdk_method_tables() -> None:
     agent = set(AGENT_METHODS.values())
     client = set(CLIENT_METHODS.values())
     for name in (
-        protocol.INITIALIZE,
-        protocol.AUTHENTICATE,
-        protocol.SESSION_NEW,
-        protocol.SESSION_LOAD,
-        protocol.SESSION_RESUME,
-        protocol.SESSION_LIST,
-        protocol.SESSION_CLOSE,
-        protocol.SESSION_PROMPT,
-        protocol.SESSION_CANCEL,
-        protocol.SESSION_SET_MODE,
+        Protocol.INITIALIZE,
+        Protocol.AUTHENTICATE,
+        Protocol.SESSION_NEW,
+        Protocol.SESSION_LOAD,
+        Protocol.SESSION_RESUME,
+        Protocol.SESSION_LIST,
+        Protocol.SESSION_CLOSE,
+        Protocol.SESSION_PROMPT,
+        Protocol.SESSION_CANCEL,
+        Protocol.SESSION_SET_MODE,
     ):
         assert name in agent
-    assert protocol.SESSION_UPDATE in client
-    assert protocol.REQUEST_PERMISSION in client
+    assert Protocol.SESSION_UPDATE in client
+    assert Protocol.REQUEST_PERMISSION in client
 
 
 def test_error_code_values() -> None:
-    assert protocol.RESOURCE_NOT_FOUND == -32002
-    assert protocol.AUTH_REQUIRED == -32000
-    assert protocol.REQUEST_CANCELLED == -32800
+    assert Protocol.RESOURCE_NOT_FOUND == -32002
+    assert Protocol.AUTH_REQUIRED == -32000
+    assert Protocol.REQUEST_CANCELLED == -32800

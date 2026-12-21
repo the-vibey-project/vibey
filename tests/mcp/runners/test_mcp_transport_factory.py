@@ -14,16 +14,16 @@ from typing import Any
 
 import pytest
 
-from vibey.capabilities.runners.mcp_server_spec import McpServerSpec
-from vibey.capabilities.runners.scrubbed_launch import ScrubbedLaunch
-from vibey.mcp.runners.http_transport import HttpTransport
-from vibey.mcp.runners.interfaces.mcp_transport_factory_interface import (
+from vibey.capabilities.runners.models.mcp_server_spec import McpServerSpec
+from vibey.capabilities.runners.services.scrubbed_launch import ScrubbedLaunch
+from vibey.mcp.runners.services.http_transport import HttpTransport
+from vibey.mcp.runners.services.interfaces.mcp_transport_factory_interface import (
     McpTransportFactoryInterface,
 )
-from vibey.mcp.runners.mcp_transport_factory import McpTransportFactory
-from vibey.mcp.runners.stdio_transport import StdioTransport
+from vibey.mcp.runners.services.mcp_transport_factory import McpTransportFactory
+from vibey.mcp.runners.services.stdio_transport import StdioTransport
 
-LAUNCHER = ("/usr/bin/python3", "-I", "-m", "vibey.capabilities.runners.scrubbed_exec")
+LAUNCHER = ("/usr/bin/python3", "-I", "-m", "vibey.capabilities.runners.services.scrubbed_exec")
 ENV_SECRET = "env-sentinel-91c2"
 
 

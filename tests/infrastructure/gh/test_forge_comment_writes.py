@@ -8,11 +8,10 @@ import json
 import pytest
 
 from tests.infrastructure.gh.forge_doubles import RoutedTransport
-from vibey.infrastructure.gh import forge_github
-from vibey.infrastructure.gh.forge_forgejo import ForgejoForge
-from vibey.infrastructure.gh.forge_github import GitHubForge
-from vibey.infrastructure.gh.forge_gitlab import GitLabForge
-from vibey.infrastructure.gh.gh_transport import GhTransport
+from vibey.infrastructure.gh.services.forgejo_forge import ForgejoForge
+from vibey.infrastructure.gh.services.gh_transport import GhTransport
+from vibey.infrastructure.gh.services.git_hub_forge import GitHubForge
+from vibey.infrastructure.gh.services.git_lab_forge import GitLabForge
 
 BODY = '<!-- state:{"n":1} -->\ntwo words and "a quote"'
 MUTATION = (
@@ -83,7 +82,7 @@ def test_github_comment_on_issue_is_todays_argv(fake_gh, tmp_path, bound):
 def test_github_update_comment_is_the_state_comments_rest_or_graphql_edit(
     fake_gh, monkeypatch, tmp_path
 ):
-    assert forge_github.UPDATE_COMMENT_MUTATION == MUTATION
+    assert GitHubForge.UPDATE_COMMENT_MUTATION == MUTATION
     forge = GitHubForge(root=tmp_path, repository="o/r")
     rest = ["api", "repos/o/r/issues/comments/9", "--method", "PATCH", "--field", f"body={BODY}"]
     graphql = [

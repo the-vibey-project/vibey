@@ -6,8 +6,8 @@ from __future__ import annotations
 import logging
 from unittest.mock import MagicMock, patch
 
-from vibey.infrastructure.bootstrap.transports._base import ShipResult
-from vibey.infrastructure.bootstrap.transports.event_hubs import EventHubsHandler
+from vibey.infrastructure.bootstrap.controllers.event_hubs_handler import EventHubsHandler
+from vibey.infrastructure.bootstrap.models.ship_result import ShipResult
 
 
 def _record(msg: str = "hi") -> logging.LogRecord:

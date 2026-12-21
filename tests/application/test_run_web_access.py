@@ -9,11 +9,13 @@ from uuid import UUID
 
 import pytest
 
-from vibey.application.engine.dto import RunSpec, RunWebAccess, SessionGrant
-from vibey.domain.engine.effort import Effort
-from vibey.domain.engine.engine import IsolationLevel
-from vibey.domain.engine.session_principal import SessionPrincipal
-from vibey.domain.engine.session_web_state import NO_HUB, WEB_STATES
+from vibey.application.engine.contracts.run_spec import RunSpec
+from vibey.application.engine.contracts.run_web_access import RunWebAccess
+from vibey.application.engine.contracts.session_grant import SessionGrant
+from vibey.domain.engine.models.effort import Effort
+from vibey.domain.engine.models.isolation_level import IsolationLevel
+from vibey.domain.engine.models.session_web_state import SessionWebState
+from vibey.domain.engine.services.session_principal import SessionPrincipal
 
 RUN = UUID("00000000-0000-4000-8000-000000000006")
 GRANT = SessionGrant(
@@ -24,7 +26,7 @@ GRANT = SessionGrant(
 
 
 def test_the_two_states() -> None:
-    assert WEB_STATES == ("hub", "none")
+    assert SessionWebState.WEB_STATES == ("hub", "none")
 
 
 def test_through_the_hub_it_carries_the_url_and_the_grant_path() -> None:
@@ -33,7 +35,7 @@ def test_through_the_hub_it_carries_the_url_and_the_grant_path() -> None:
 
 
 def test_none_carries_only_its_reason() -> None:
-    assert RunWebAccess("none", reason=NO_HUB).token_file is None
+    assert RunWebAccess("none", reason=SessionWebState.NO_HUB).token_file is None
 
 
 @pytest.mark.parametrize(
@@ -41,11 +43,16 @@ def test_none_carries_only_its_reason() -> None:
     [
         {"state": "hub", "grant": GRANT},
         {"state": "hub", "hub_url": "http://127.0.0.1:1"},
-        {"state": "hub", "hub_url": "http://127.0.0.1:1", "grant": GRANT, "reason": NO_HUB},
+        {
+            "state": "hub",
+            "hub_url": "http://127.0.0.1:1",
+            "grant": GRANT,
+            "reason": SessionWebState.NO_HUB,
+        },
         {"state": "none"},
-        {"state": "none", "reason": NO_HUB, "hub_url": "http://127.0.0.1:1"},
-        {"state": "none", "reason": NO_HUB, "grant": GRANT},
-        {"state": "maybe", "reason": NO_HUB},
+        {"state": "none", "reason": SessionWebState.NO_HUB, "hub_url": "http://127.0.0.1:1"},
+        {"state": "none", "reason": SessionWebState.NO_HUB, "grant": GRANT},
+        {"state": "maybe", "reason": SessionWebState.NO_HUB},
     ],
 )
 def test_any_other_shape_is_refused(kwargs: dict[str, Any]) -> None:

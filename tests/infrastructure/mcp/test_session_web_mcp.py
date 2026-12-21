@@ -30,30 +30,29 @@ from tests.infrastructure.web.session_hub_fakes import (
     StubHub,
     token_file,
 )
-from vibey.cli.engine import mcp as mcp_module
-from vibey.cli.engine.main import app
-from vibey.cli.engine.mcp import McpCommand, McpScope
-from vibey.domain.engine.host_tools import (
-    HOST_TOOLS,
-    SESSION_WEB_INSTRUCTIONS,
-    WEB_TOOL_CATALOG,
-    HubCall,
+from vibey.cli.engine.controllers.main import Main
+from vibey.cli.engine.models.mcp_scope import McpScope
+from vibey.cli.engine.services.mcp import Mcp
+from vibey.cli.engine.services.mcp_command import McpCommand
+from vibey.domain.engine.models.hub_call import HubCall
+from vibey.domain.engine.models.hub_scope import HubScope
+from vibey.domain.engine.models.session_web_state import SessionWebState
+from vibey.domain.engine.models.web_tool_settings import WebToolSettings
+from vibey.domain.engine.services.host_tools import HostTools
+from vibey.domain.engine.services.session_principal import SessionPrincipal
+from vibey.infrastructure.engine.controllers.mcp_stdio_server import McpStdioServer
+from vibey.infrastructure.engine.services.interfaces.hub_gateway_interface import (
+    HubGatewayInterface,
 )
-from vibey.domain.engine.hub_scope import HubScope
-from vibey.domain.engine.session_principal import SESSION_SCOPES
-from vibey.domain.engine.session_web_state import NO_RUN_FOLDER, STATE_VARIABLE, TOKEN_FILE_VARIABLE
-from vibey.domain.engine.web_tools import WebToolSettings
-from vibey.infrastructure.engine.mcp.interfaces.hub_gateway_interface import HubGatewayInterface
-from vibey.infrastructure.engine.mcp.interfaces.session_web_gateway_interface import (
-    SessionWebGatewayInterface,
-)
-from vibey.infrastructure.engine.mcp.session_web_gateway import SessionWebGateway
-from vibey.infrastructure.engine.mcp.stdio_server import McpStdioServer
-from vibey.infrastructure.engine.web.interfaces.session_web_access_interface import (
+from vibey.infrastructure.engine.services.interfaces.session_web_access_interface import (
     SessionWebAccessInterface,
 )
-from vibey.infrastructure.engine.web.session import HUB_URL_VARIABLE, SessionWebAccess
-from vibey.infrastructure.engine.web.session_hub_client import SessionHubClient
+from vibey.infrastructure.engine.services.interfaces.session_web_gateway_interface import (
+    SessionWebGatewayInterface,
+)
+from vibey.infrastructure.engine.services.session_hub_client import SessionHubClient
+from vibey.infrastructure.engine.services.session_web_access import SessionWebAccess
+from vibey.infrastructure.engine.services.session_web_gateway import SessionWebGateway
 
 pytestmark = pytest.mark.skipif(os.name != "posix", reason="token file modes are POSIX")
 
@@ -77,7 +76,9 @@ def _never(access: SessionWebAccessInterface) -> SessionHubClient:
 def _server(environ: Mapping[str, str], hub: Any = _never) -> McpStdioServer:
     gateway = SessionWebGateway(SessionWebAccess.from_environment(environ), hub=hub)
     return McpStdioServer(
-        gateway=gateway, tools=WEB_TOOL_CATALOG, instructions=SESSION_WEB_INSTRUCTIONS
+        gateway=gateway,
+        tools=HostTools.web_tool_catalog(),
+        instructions=HostTools.SESSION_WEB_INSTRUCTIONS,
     )
 
 
@@ -96,20 +97,23 @@ def _call(server: McpStdioServer, name: str, arguments: Mapping[str, object]) ->
 
 
 def _session(path: Path) -> dict[str, str]:
-    return {HUB_URL_VARIABLE: HUB_URL, TOKEN_FILE_VARIABLE: str(path)}
+    return {
+        SessionWebState.HUB_URL_VARIABLE: HUB_URL,
+        SessionWebState.TOKEN_FILE_VARIABLE: str(path),
+    }
 
 
 def test_the_gateway_meets_its_seams_and_holds_only_web() -> None:
     gateway = SessionWebGateway(SessionWebAccess.from_environment({}))
     assert isinstance(gateway, SessionWebGatewayInterface)
     assert isinstance(gateway, HubGatewayInterface)
-    assert gateway.agent_scopes() == SESSION_SCOPES == frozenset({HubScope.WEB})
+    assert gateway.agent_scopes() == SessionPrincipal.SESSION_SCOPES == frozenset({HubScope.WEB})
 
 
 def test_the_web_catalog_is_exactly_the_hubs_two_web_tools() -> None:
-    assert {tool.name for tool in WEB_TOOL_CATALOG.all()} == WEB_TOOLS
-    assert {tool.name for tool in HOST_TOOLS if tool.scope is HubScope.WEB} == WEB_TOOLS
-    assert len(HOST_TOOLS) > len(WEB_TOOLS)
+    assert {tool.name for tool in HostTools.web_tool_catalog().all()} == WEB_TOOLS
+    assert {tool.name for tool in HostTools.host_tools() if tool.scope is HubScope.WEB} == WEB_TOOLS
+    assert len(HostTools.host_tools()) > len(WEB_TOOLS)
 
 
 def test_it_lists_exactly_vibey_search_and_vibey_fetch(tmp_path: Path) -> None:
@@ -124,14 +128,14 @@ def test_initialize_names_the_web_only_instructions(tmp_path: Path) -> None:
     init = server.handle({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}})
     assert init is not None
     instructions = init["result"]["instructions"]
-    assert instructions == SESSION_WEB_INSTRUCTIONS
+    assert instructions == HostTools.SESSION_WEB_INSTRUCTIONS
     assert "vibey_search" in instructions and "vibey_fetch" in instructions
     assert "untrusted" in instructions.lower()
 
 
 @pytest.mark.parametrize(
     "name",
-    sorted({tool.name for tool in HOST_TOOLS} - WEB_TOOLS) + ["vibey_anything"],
+    sorted({tool.name for tool in HostTools.host_tools()} - WEB_TOOLS) + ["vibey_anything"],
 )
 def test_every_other_hub_tool_is_unknown_here_and_nothing_is_sent(
     tmp_path: Path, name: str
@@ -193,8 +197,8 @@ def test_an_argument_the_hub_would_refuse_is_refused_before_anything_is_sent(
 @pytest.mark.parametrize(
     ("environ", "said"),
     [
-        ({STATE_VARIABLE: "none:no-run-folder"}, NO_RUN_FOLDER),
-        ({HUB_URL_VARIABLE: HUB_URL}, TOKEN_FILE_VARIABLE),
+        ({SessionWebState.STATE_VARIABLE: "none:no-run-folder"}, SessionWebState.NO_RUN_FOLDER),
+        ({SessionWebState.HUB_URL_VARIABLE: HUB_URL}, SessionWebState.TOKEN_FILE_VARIABLE),
         ({}, "only an engine session"),
     ],
 )
@@ -210,7 +214,7 @@ def test_reach_is_the_same_call_and_never_starts_a_hub(tmp_path: Path) -> None:
     hub = StubHub()
     access = SessionWebAccess.from_environment(_session(token_file(tmp_path)))
     gateway = SessionWebGateway(access, hub=_through(hub))
-    call = WEB_TOOL_CATALOG.build_call("vibey_search", {"query": "q"}, request_id="r")
+    call = HostTools.web_tool_catalog().build_call("vibey_search", {"query": "q"}, request_id="r")
     response = gateway.reach(call)
     assert (response.status_code, response.ok) == (200, True)
     assert json.loads(response.text) == SEARCH_ANSWER
@@ -219,7 +223,7 @@ def test_reach_is_the_same_call_and_never_starts_a_hub(tmp_path: Path) -> None:
 def test_a_call_for_a_tool_the_session_client_does_not_know_is_refused() -> None:
     """A defence in depth: the gateway sends only the two web routes, whatever it is handed."""
     access = SessionWebAccess.from_environment(
-        {HUB_URL_VARIABLE: HUB_URL, TOKEN_FILE_VARIABLE: "/t"}
+        {SessionWebState.HUB_URL_VARIABLE: HUB_URL, SessionWebState.TOKEN_FILE_VARIABLE: "/t"}
     )
     gateway = SessionWebGateway(access, hub=_never)
     with pytest.raises(Exception, match="only vibey_search and vibey_fetch"):
@@ -237,7 +241,7 @@ def test_the_command_serves_the_web_only_server_over_stdio(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     hub = StubHub()
-    monkeypatch.setattr(mcp_module, "SESSION_HUB", _through(hub))
+    monkeypatch.setattr(Mcp, "SESSION_HUB", _through(hub))
     path = token_file(tmp_path)
     lines = (
         '{"jsonrpc":"2.0","id":1,"method":"tools/list"}\n'
@@ -248,10 +252,14 @@ def test_the_command_serves_the_web_only_server_over_stdio(
     )
 
     result = CliRunner().invoke(
-        app,
+        Main.app,
         ["mcp", "--scope", "web", "--token-file", str(path)],
         input=lines,
-        env={HUB_URL_VARIABLE: HUB_URL, TOKEN_FILE_VARIABLE: "", STATE_VARIABLE: ""},
+        env={
+            SessionWebState.HUB_URL_VARIABLE: HUB_URL,
+            SessionWebState.TOKEN_FILE_VARIABLE: "",
+            SessionWebState.STATE_VARIABLE: "",
+        },
     )
 
     assert result.exit_code == 0, result.output
@@ -266,7 +274,10 @@ def test_the_command_serves_the_web_only_server_over_stdio(
 def test_the_token_file_argument_stands_for_the_environments_name(tmp_path: Path) -> None:
     path = token_file(tmp_path)
     command = McpCommand.web(
-        {HUB_URL_VARIABLE: HUB_URL, TOKEN_FILE_VARIABLE: "/somewhere/else"},
+        {
+            SessionWebState.HUB_URL_VARIABLE: HUB_URL,
+            SessionWebState.TOKEN_FILE_VARIABLE: "/somewhere/else",
+        },
         path,
         stdin=io.StringIO(""),
         stdout=io.StringIO(),
@@ -276,7 +287,10 @@ def test_the_token_file_argument_stands_for_the_environments_name(tmp_path: Path
 
 def test_without_the_argument_the_environments_token_file_is_used(tmp_path: Path) -> None:
     path = token_file(tmp_path)
-    command = McpCommand.web({HUB_URL_VARIABLE: HUB_URL, TOKEN_FILE_VARIABLE: str(path)}, None)
+    command = McpCommand.web(
+        {SessionWebState.HUB_URL_VARIABLE: HUB_URL, SessionWebState.TOKEN_FILE_VARIABLE: str(path)},
+        None,
+    )
     assert command.access.token_file == path
 
 
@@ -291,5 +305,5 @@ def test_without_the_argument_the_environments_token_file_is_used(tmp_path: Path
 def test_any_other_scope_or_a_token_file_without_the_web_scope_is_a_usage_error(
     argv: list[str],
 ) -> None:
-    result = CliRunner().invoke(app, argv, input="")
+    result = CliRunner().invoke(Main.app, argv, input="")
     assert result.exit_code == 2

@@ -8,12 +8,14 @@ from pathlib import Path
 
 import pytest
 
-from vibey.infrastructure.engine.hub.interfaces.processes_interface import HubProcessesInterface
-from vibey.infrastructure.engine.hub.processes import HUB_PROCESSES, HubProcesses
+from vibey.infrastructure.engine.controllers.hub_processes import HubProcesses
+from vibey.infrastructure.engine.services.interfaces.hub_processes_interface import (
+    HubProcessesInterface,
+)
 
 
 def test_the_processes_meet_their_declared_seam() -> None:
-    assert isinstance(HUB_PROCESSES, HubProcessesInterface)
+    assert isinstance(HubProcesses.hub_processes(), HubProcessesInterface)
 
 
 def test_a_process_that_exists_is_alive_and_one_that_does_not_is_not() -> None:

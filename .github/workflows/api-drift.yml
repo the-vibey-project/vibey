@@ -31,7 +31,7 @@ jobs:
           set -euo pipefail
           python -m pip install --quiet .
           python - <<'PY'
-          from vibey.cli.gh.surfaces import CAPABILITIES, SURFACES, parity
+          from vibey.cli.gh.services.surfaces import CAPABILITIES, SURFACES, parity
 
           expected_capabilities = tuple(CAPABILITIES)
           expected_surfaces = tuple(SURFACES)

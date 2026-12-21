@@ -7,12 +7,11 @@ import asyncpg
 import pytest
 from sqlmodel import SQLModel, select
 
-from vibey.infrastructure.engine.db.interfaces import PostgresOrmInterface
-from vibey.infrastructure.engine.db.orm import PostgresOrm, _asyncpg_url
-from vibey.infrastructure.engine.db.orm_models import (
-    ORM_TABLE_MODELS,
-    ORM_TABLE_NAMES,
-    ProjectOrm,
+from vibey.infrastructure.engine.models.project_orm import ProjectOrm
+from vibey.infrastructure.engine.repositories.orm_models import OrmModels
+from vibey.infrastructure.engine.repositories.postgres_orm import PostgresOrm
+from vibey.infrastructure.engine.services.interfaces.postgres_orm_interface import (
+    PostgresOrmInterface,
 )
 
 EXPECTED_TABLE_NAMES = frozenset(
@@ -44,12 +43,12 @@ EXPECTED_TABLE_NAMES = frozenset(
     ],
 )
 def test_postgres_dsn_is_normalized_for_asyncpg(dsn: str, expected: str) -> None:
-    assert _asyncpg_url(dsn) == expected
+    assert PostgresOrm._asyncpg_url(dsn) == expected
 
 
 def test_every_migrated_relation_has_a_pydantic_orm_model() -> None:
-    assert ORM_TABLE_NAMES == EXPECTED_TABLE_NAMES
-    assert {model.__tablename__ for model in ORM_TABLE_MODELS} == EXPECTED_TABLE_NAMES
+    assert OrmModels.orm_table_names() == EXPECTED_TABLE_NAMES
+    assert {model.__tablename__ for model in OrmModels.orm_table_models()} == EXPECTED_TABLE_NAMES
     assert set(SQLModel.metadata.tables) >= EXPECTED_TABLE_NAMES
 
     project = ProjectOrm(name="demo", repo_path="/tmp/demo", config={})

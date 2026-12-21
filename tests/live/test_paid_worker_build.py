@@ -22,16 +22,21 @@ from pathlib import Path
 import asyncpg
 import pytest
 
-from vibey.application.engine.dto import EnqueueRequest
-from vibey.bootstrap.engine.bootstrap import build_app, build_full_worker, database_url
-from vibey.domain.engine.engine import EngineId
-from vibey.domain.engine.job import JobState, idempotency_key
-from vibey.domain.engine.phase import Phase
-from vibey.infrastructure.engine.engines.descriptors import CLAUDELOOP
-from vibey.infrastructure.engine.engines.loop_process_adapter import LoopProcessAdapter
-from vibey.infrastructure.engine.engines.scripted_decompose import ScriptedWorkPlanProducer
-from vibey.infrastructure.engine.engines.scripted_design import ScriptedDesignProvider
-from vibey.infrastructure.engine.engines.scripted_visual import ScriptedVisualProvider
+from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
+from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.job_state import JobState
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.services.job import Job
+from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
+    ClaudeloopLocalDescriptors,
+)
+from vibey.infrastructure.engine.services.loop_process_adapter import LoopProcessAdapter
+from vibey.infrastructure.engine.services.scripted_design_provider import ScriptedDesignProvider
+from vibey.infrastructure.engine.services.scripted_visual_provider import ScriptedVisualProvider
+from vibey.infrastructure.engine.services.scripted_work_plan_producer import (
+    ScriptedWorkPlanProducer,
+)
 
 
 @pytest.fixture()
@@ -41,7 +46,7 @@ async def _paid_test_database(monkeypatch: pytest.MonkeyPatch) -> None:
         f"postgresql://{os.environ.get('USER', 'postgres')}@localhost:5432/vibey_test",
     )
     monkeypatch.setenv("VIBEY_PG_URL", url)
-    conn = await asyncpg.connect(database_url())
+    conn = await asyncpg.connect(BootstrapSupport.database_url())
     await conn.execute("DROP SCHEMA IF EXISTS public CASCADE")
     await conn.execute("CREATE SCHEMA IF NOT EXISTS public")
     await conn.close()
@@ -57,8 +62,8 @@ def _git(repo: Path, *argv: str) -> None:
 @pytest.mark.slow
 @pytest.mark.usefixtures("_paid_test_database")
 async def test_one_live_build_implement_runs_on_a_selected_engine(tmp_path: Path) -> None:
-    if shutil.which(CLAUDELOOP.binary) is None:
-        pytest.skip(f"{CLAUDELOOP.binary} not installed")
+    if shutil.which(ClaudeloopLocalDescriptors.CLAUDELOOP.binary) is None:
+        pytest.skip(f"{ClaudeloopLocalDescriptors.CLAUDELOOP.binary} not installed")
 
     repo = tmp_path / "repo"
     repo.mkdir()
@@ -69,7 +74,7 @@ async def test_one_live_build_implement_runs_on_a_selected_engine(tmp_path: Path
     _git(repo, "add", ".")
     _git(repo, "commit", "-q", "-m", "init")
 
-    async with build_app() as resources:
+    async with BootstrapSupport.build_app() as resources:
         # Strict independence, deliberately: this test proves the must-differ
         # constraint holds, and under the default (ADR-0035) a sole-engine pool
         # would instead self-review -- spending a SECOND live paid session to
@@ -84,7 +89,7 @@ async def test_one_live_build_implement_runs_on_a_selected_engine(tmp_path: Path
         await resources.projects.transition(project_id, expected=Phase.INTAKE, to=Phase.DESIGN)
         await resources.projects.transition(project_id, expected=Phase.DESIGN, to=Phase.BUILD)
 
-        adapter = LoopProcessAdapter(descriptor=CLAUDELOOP)
+        adapter = LoopProcessAdapter(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP)
         preflight = await adapter.preflight()
         if not preflight.auth_ok:
             pytest.skip("claudeloop is installed but not authenticated")
@@ -101,7 +106,7 @@ async def test_one_live_build_implement_runs_on_a_selected_engine(tmp_path: Path
                 cycle=project.cycle,
                 phase=Phase.BUILD,
                 kind="build.implement",
-                idempotency_key=idempotency_key(
+                idempotency_key=Job.idempotency_key(
                     project_id, project.cycle, "build.implement", "hello"
                 ),
                 work_item_id="hello",
@@ -115,7 +120,7 @@ async def test_one_live_build_implement_runs_on_a_selected_engine(tmp_path: Path
             )
         )
 
-        worker = build_full_worker(
+        worker = BootstrapSupport.build_full_worker(
             resources=resources,
             project=project,
             design_provider=ScriptedDesignProvider(),
@@ -136,7 +141,7 @@ async def test_one_live_build_implement_runs_on_a_selected_engine(tmp_path: Path
             if not await worker.run_once(project_id):
                 break
 
-        conn = await asyncpg.connect(database_url())
+        conn = await asyncpg.connect(BootstrapSupport.database_url())
         try:
             implement = await conn.fetchrow(
                 "SELECT state, assigned_engine FROM job "

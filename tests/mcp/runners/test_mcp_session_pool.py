@@ -15,14 +15,13 @@ from typing import Any
 import pytest
 
 from tests.mcp.runners.mcp_fakes import FakeSession
-from vibey.capabilities.runners.mcp_server_spec import McpTrust
-from vibey.mcp.runners.interfaces.mcp_session_pool_interface import (
-    McpSessionPoolInterface,
-)
-from vibey.mcp.runners.mcp_call_result import McpCallResult
-from vibey.mcp.runners.mcp_errors import McpToolError, McpUnavailable
-from vibey.mcp.runners.mcp_session_pool import McpSessionPool
-from vibey.mcp.runners.mcp_tool import McpTool
+from vibey.capabilities.runners.models.mcp_server_spec import McpServerSpec
+from vibey.mcp.runners.models.mcp_call_result import McpCallResult
+from vibey.mcp.runners.models.mcp_tool import McpTool
+from vibey.mcp.runners.models.mcp_tool_error import McpToolError
+from vibey.mcp.runners.models.mcp_unavailable import McpUnavailable
+from vibey.mcp.runners.services.interfaces.mcp_session_pool_interface import McpSessionPoolInterface
+from vibey.mcp.runners.services.mcp_session_pool import McpSessionPool
 
 
 class _Factory:
@@ -40,7 +39,7 @@ class _Factory:
 
 def _pool(
     factories: dict[str, Callable[[], Any]],
-    trust: dict[str, McpTrust] | None = None,
+    trust: dict[str, McpServerSpec.McpTrust] | None = None,
     **options: Any,
 ) -> McpSessionPool:
     settings: dict[str, Any] = {

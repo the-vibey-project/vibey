@@ -8,18 +8,13 @@ import os
 from pathlib import Path
 
 from tests.capabilities.runners.fakes import RecordingReader, symlink_loop, unsearchable
-from vibey.capabilities.runners.command_entry import CommandEntry
-from vibey.capabilities.runners.interfaces.plugin_command_index_interface import (
+from vibey.capabilities.runners.models.command_entry import CommandEntry
+from vibey.capabilities.runners.models.resolver import Resolver
+from vibey.capabilities.runners.services.interfaces.plugin_command_index_interface import (
     PluginCommandIndexInterface,
 )
-from vibey.capabilities.runners.plugin_command_index import PluginCommandIndex
-from vibey.capabilities.runners.resolver import DESCRIPTION_MAX_CHARS
-from vibey.capabilities.runners.skill_index import (
-    INSIDE_GIT,
-    MAX_SKILLS_PER_PLUGIN,
-    OUTSIDE,
-    SKILL_MAX_BYTES,
-)
+from vibey.capabilities.runners.services.plugin_command_index import PluginCommandIndex
+from vibey.capabilities.runners.services.skill_index import SkillIndex
 
 SHIPPED_GH = Path(__file__).resolve().parents[3] / "plugins"
 
@@ -90,13 +85,13 @@ def test_a_command_without_frontmatter_takes_its_first_line(tmp_path: Path) -> N
         "alpha",
         plain="\n\n   Lint\tthe‮ tree.  \nSecond line.\n",
         nodesc="---\nname: nodesc\n---\n\n\nFirst body line.\nMore.\n",
-        long="x" * (DESCRIPTION_MAX_CHARS * 2) + "\n",
+        long="x" * (Resolver.DESCRIPTION_MAX_CHARS * 2) + "\n",
     )
     commands, skipped = PluginCommandIndex().build([plugin])
     described = {entry.name: entry.description for entry in commands}
     assert described["plain"] == "Lint the tree."
     assert described["nodesc"] == "First body line."
-    assert len(described["long"]) == DESCRIPTION_MAX_CHARS
+    assert len(described["long"]) == Resolver.DESCRIPTION_MAX_CHARS
     assert described["long"].endswith("...")
     assert skipped == ()
 
@@ -137,8 +132,8 @@ def test_a_command_that_escapes_its_plugin_or_sits_in_git_is_skipped_and_named(
     commands, skipped = PluginCommandIndex(reader=reader).build([plugin])
     assert [entry.name for entry in commands] == ["fine"]
     assert dict(skipped) == {
-        _real(plugin / "commands") / "escape.md": OUTSIDE,
-        _real(plugin / "commands") / "ingit.md": INSIDE_GIT,
+        _real(plugin / "commands") / "escape.md": SkillIndex.OUTSIDE,
+        _real(plugin / "commands") / "ingit.md": SkillIndex.INSIDE_GIT,
     }
     assert reader.paths == [_real(plugin / "commands" / "fine.md")]
 
@@ -154,7 +149,10 @@ def test_a_commands_folder_outside_the_plugin_or_in_git_is_skipped(tmp_path: Pat
     (ingit / "commands").symlink_to(ingit / ".git" / "commands")
     commands, skipped = PluginCommandIndex().build([away, ingit])
     assert commands == ()
-    assert skipped == ((away / "commands", OUTSIDE), (ingit / "commands", INSIDE_GIT))
+    assert skipped == (
+        (away / "commands", SkillIndex.OUTSIDE),
+        (ingit / "commands", SkillIndex.INSIDE_GIT),
+    )
 
 
 def test_a_plugin_without_commands_or_without_a_folder(tmp_path: Path) -> None:
@@ -171,14 +169,14 @@ def test_a_plugin_without_commands_or_without_a_folder(tmp_path: Path) -> None:
 def test_an_oversized_or_non_utf8_or_unreadable_command_is_skipped(tmp_path: Path) -> None:
     plugin = _plugin(tmp_path, "alpha", fine="Fine.\n")
     folder = _real(plugin / "commands")
-    (folder / "big.md").write_bytes(b"x" * (SKILL_MAX_BYTES + 1))
+    (folder / "big.md").write_bytes(b"x" * (SkillIndex.SKILL_MAX_BYTES + 1))
     (folder / "latin.md").write_bytes(b"caf\xe9\n")
     (folder / "locked.md").write_text("Locked.\n", encoding="utf-8")
     reader = RecordingReader(fail={folder / "locked.md": PermissionError(13, "Permission denied")})
     commands, skipped = PluginCommandIndex(reader=reader).build([plugin])
     assert [entry.name for entry in commands] == ["fine"]
     assert dict(skipped) == {
-        folder / "big.md": f"is larger than {SKILL_MAX_BYTES} bytes",
+        folder / "big.md": f"is larger than {SkillIndex.SKILL_MAX_BYTES} bytes",
         folder / "latin.md": "is not UTF-8",
         folder / "locked.md": "cannot be read: [Errno 13] Permission denied",
     }
@@ -186,14 +184,14 @@ def test_an_oversized_or_non_utf8_or_unreadable_command_is_skipped(tmp_path: Pat
 
 def test_at_most_the_per_plugin_limit_is_read(tmp_path: Path) -> None:
     plugin = _plugin(tmp_path, "alpha")
-    for number in range(MAX_SKILLS_PER_PLUGIN + 2):
+    for number in range(SkillIndex.MAX_SKILLS_PER_PLUGIN + 2):
         (plugin / "commands" / f"c{number:04d}.md").write_text("C.\n", encoding="utf-8")
     commands, skipped = PluginCommandIndex().build([plugin])
-    assert len(commands) == MAX_SKILLS_PER_PLUGIN
+    assert len(commands) == SkillIndex.MAX_SKILLS_PER_PLUGIN
     assert skipped == (
         (
             _real(plugin / "commands"),
-            f"2 more command files past the {MAX_SKILLS_PER_PLUGIN}-file limit of one plugin",
+            f"2 more command files past the {SkillIndex.MAX_SKILLS_PER_PLUGIN}-file limit of one plugin",
         ),
     )
 

@@ -7,7 +7,8 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from vibey.infrastructure.claudeloop.clock import AnyioSleeper, SystemClock
+from vibey.infrastructure.claudeloop.services.anyio_sleeper import AnyioSleeper
+from vibey.infrastructure.claudeloop.services.system_clock import SystemClock
 
 
 def test_system_clock_returns_utc_datetime() -> None:

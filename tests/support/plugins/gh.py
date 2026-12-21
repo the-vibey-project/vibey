@@ -58,7 +58,9 @@ class _NeverResting:
 @pytest.fixture(autouse=True)
 def _weekday_independent(request, monkeypatch):
     if request.node.get_closest_marker("sabbath") is None:
-        monkeypatch.setattr("vibey.cli.gh.cli._sabbath_guard", lambda cfg: _NeverResting())
+        monkeypatch.setattr(
+            "vibey.cli.gh.services.cli.Cli._sabbath_guard", lambda cfg: _NeverResting()
+        )
 
 
 # Module-level rather than a class (vibey ADR-0016) because pytest resolves a fixture by

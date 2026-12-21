@@ -17,19 +17,21 @@ from uuid import UUID
 import asyncpg
 import pytest
 
-from vibey.application.engine.dto import EnqueueRequest, HumanGateRequest
-from vibey.application.engine.review_deployment_choice_handler import ReviewDeploymentChoiceHandler
-from vibey.application.engine.worker import Park, Success
-from vibey.domain.engine.job import (
-    ATTEMPTS_EXHAUSTED_GATE_KIND,
-    DEFECT_GATE_KIND,
-    DELIVERY_EXHAUSTED_GATE_KIND,
-    QUEUE_GATE_KINDS,
+from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
+from vibey.application.engine.contracts.human_gate_request import HumanGateRequest
+from vibey.application.engine.models.park import Park
+from vibey.application.engine.models.success import Success
+from vibey.application.engine.services.review_deployment_choice_handler import (
+    ReviewDeploymentChoiceHandler,
 )
-from vibey.domain.engine.ledger import EventKind, LedgerEvent
-from vibey.domain.engine.phase import Phase
-from vibey.infrastructure.engine.db.human_gate_repository import PostgresHumanGateRepository
-from vibey.infrastructure.engine.db.job_repository import PostgresJobRepository
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.ledger_event import LedgerEvent
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.services.job import Job
+from vibey.infrastructure.engine.repositories.postgres_human_gate_repository import (
+    PostgresHumanGateRepository,
+)
+from vibey.infrastructure.engine.repositories.postgres_job_repository import PostgresJobRepository
 
 EXPIRED = timedelta(seconds=-1)
 
@@ -67,11 +69,15 @@ class _Projects:
 
 def test_the_queue_gate_kinds_are_the_two_exhaustion_gates_and_the_defect_gate() -> None:
     assert {
-        ATTEMPTS_EXHAUSTED_GATE_KIND,
-        DELIVERY_EXHAUSTED_GATE_KIND,
-        DEFECT_GATE_KIND,
-    } == QUEUE_GATE_KINDS
-    assert (ATTEMPTS_EXHAUSTED_GATE_KIND, DELIVERY_EXHAUSTED_GATE_KIND, DEFECT_GATE_KIND) == (
+        Job.ATTEMPTS_EXHAUSTED_GATE_KIND,
+        Job.DELIVERY_EXHAUSTED_GATE_KIND,
+        Job.DEFECT_GATE_KIND,
+    } == Job.QUEUE_GATE_KINDS
+    assert (
+        Job.ATTEMPTS_EXHAUSTED_GATE_KIND,
+        Job.DELIVERY_EXHAUSTED_GATE_KIND,
+        Job.DEFECT_GATE_KIND,
+    ) == (
         "attempts_exhausted",
         "delivery_exhausted",
         "defect",
@@ -96,7 +102,7 @@ async def test_p7_an_answered_delivery_exhausted_gate_does_not_answer_the_deploy
     await repo.claim(project_id, owner="w", lease=EXPIRED)  # its worker dies
     assert await repo.reap() == 1
     (gate,) = await gates.open_for_project(project_id)
-    assert gate.kind == DELIVERY_EXHAUSTED_GATE_KIND
+    assert gate.kind == Job.DELIVERY_EXHAUSTED_GATE_KIND
     await gates.answer(gate.gate_id, answer={"text": "go"}, answered_by="operator")
     claimed = await repo.claim(project_id, owner="w2", lease=timedelta(minutes=2))
     assert claimed is not None and claimed.id == job.id
@@ -131,7 +137,7 @@ async def test_an_answered_attempts_exhausted_gate_does_not_answer_the_deploy_qu
     exhausted = await gates.raise_gate(
         project_id,
         job.id,
-        HumanGateRequest(kind=ATTEMPTS_EXHAUSTED_GATE_KIND, prompt="attempts spent"),
+        HumanGateRequest(kind=Job.ATTEMPTS_EXHAUSTED_GATE_KIND, prompt="attempts spent"),
     )
     await gates.answer(exhausted.gate_id, answer={"choice": "retry"}, answered_by="operator")
     claimed = await repo.claim(project_id, owner="w", lease=timedelta(minutes=2))
@@ -168,7 +174,7 @@ async def test_the_jobs_own_answer_still_reaches_it_past_a_later_queue_gate(
     )
     await gates.answer(choice.gate_id, answer={"choice": "local_only"}, answered_by="op")
     queue_gate = await gates.raise_gate(
-        project_id, job.id, HumanGateRequest(kind=DELIVERY_EXHAUSTED_GATE_KIND, prompt="spent")
+        project_id, job.id, HumanGateRequest(kind=Job.DELIVERY_EXHAUSTED_GATE_KIND, prompt="spent")
     )
     await gates.answer(queue_gate.gate_id, answer={"choice": "deploy"}, answered_by="op")
 
@@ -188,7 +194,7 @@ async def test_the_jobs_own_answer_still_reaches_it_past_a_later_queue_gate(
     assert ledger.appended == [EventKind.DEPLOYMENT_DECLINED]
 
 
-@pytest.mark.parametrize("kind", sorted(QUEUE_GATE_KINDS))
+@pytest.mark.parametrize("kind", sorted(Job.QUEUE_GATE_KINDS))
 async def test_a_job_with_only_a_queue_gate_has_no_gate_of_its_own(
     migrated_pool: asyncpg.Pool, project_id: UUID, kind: str
 ) -> None:

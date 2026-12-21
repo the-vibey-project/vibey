@@ -26,16 +26,21 @@ from acp_fakes import (
 )
 
 from tests.domain.acp.acp_wire import assert_wire_exact
-from vibey.application.engine.acp.dto import HubTurn
-from vibey.application.engine.acp.interfaces.acp_prompt_turn_interface import AcpPromptTurnInterface
-from vibey.domain.engine.acp.protocol import StopReason
-from vibey.domain.engine.acp.settings import AcpSettings
-from vibey.domain.engine.acp.untrusted_text import UNTRUSTED_TEXT
-from vibey.domain.engine.host_tools import MAX_RESPONSE_CHARS
-from vibey.domain.engine.hub_chat import ChatIntent, ChatSlashSpec, HubChat
-from vibey.domain.engine.hub_scope import HubForbidden, HubScope
-from vibey.jsonrpc.runners.codec import CODEC
-from vibey.jsonrpc.runners.peer import JsonRpcPeer
+from vibey.application.engine.contracts.hub_turn import HubTurn
+from vibey.application.engine.services.interfaces.acp_prompt_turn_interface import (
+    AcpPromptTurnInterface,
+)
+from vibey.domain.engine.models.chat_intent import ChatIntent
+from vibey.domain.engine.models.hub_forbidden import HubForbidden
+from vibey.domain.engine.models.hub_scope import HubScope
+from vibey.domain.engine.models.stop_reason import StopReason
+from vibey.domain.engine.services.acp_settings import AcpSettings
+from vibey.domain.engine.services.chat_slash_spec import ChatSlashSpec
+from vibey.domain.engine.services.host_tools import HostTools
+from vibey.domain.engine.services.hub_chat import HubChat
+from vibey.domain.engine.services.untrusted_text import UntrustedText
+from vibey.jsonrpc.runners.services.json_rpc_codec import JsonRpcCodec
+from vibey.jsonrpc.runners.services.json_rpc_peer import JsonRpcPeer
 
 PROJECT = UUID("7d6c2a8e-0c41-4c1e-9d0e-2f4b8f0a1b2c")
 PROJECTS_TURN = HubTurn(
@@ -269,7 +274,11 @@ async def test_help_is_answered_locally_without_the_hub() -> None:
 
     assert hub.calls == []
     # vibey's own help, shown as plain text: `<gate-id>` would otherwise read as an HTML tag.
-    assert channel.texts == [UNTRUSTED_TEXT.block(HubChat().help_text(), limit=MAX_RESPONSE_CHARS)]
+    assert channel.texts == [
+        UntrustedText.untrusted_text().block(
+            HubChat().help_text(), limit=HostTools.MAX_RESPONSE_CHARS
+        )
+    ]
 
 
 def _resource(body: str, uri: str = "file:///spec.md") -> dict[str, Any]:
@@ -638,7 +647,7 @@ class _Wire:
             self._write,
             on_request=self.agent.handle_request,
             on_notification=self.agent.handle_notification,
-            codec=CODEC,
+            codec=JsonRpcCodec.codec(),
             eof_grace_seconds=5.0,
         )
         self.task = asyncio.create_task(self.peer.run())

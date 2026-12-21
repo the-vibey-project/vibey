@@ -17,12 +17,14 @@ from typing import Any
 import pytest
 from acp_fakes import FakeChannel, FakeHub, context
 
-from vibey.application.engine.acp.acp_keep_alive import AcpKeepAlive
-from vibey.application.engine.acp.dto import UnitOutcome
-from vibey.application.engine.acp.interfaces.acp_keep_alive_interface import AcpKeepAliveInterface
-from vibey.domain.engine.acp.settings import AcpSettings
-from vibey.domain.engine.acp.update_mapper import AcpUpdateMapper
-from vibey.infrastructure.engine.acp.bootstrap_lock import BootstrapLock
+from vibey.application.engine.contracts.unit_outcome import UnitOutcome
+from vibey.application.engine.services.acp_keep_alive import AcpKeepAlive
+from vibey.application.engine.services.interfaces.acp_keep_alive_interface import (
+    AcpKeepAliveInterface,
+)
+from vibey.domain.engine.services.acp_settings import AcpSettings
+from vibey.domain.engine.services.acp_update_mapper import AcpUpdateMapper
+from vibey.infrastructure.engine.services.bootstrap_lock import BootstrapLock
 
 HUB = "dev.vibey.hub"
 WORKER = "dev.vibey.worker"

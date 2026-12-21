@@ -20,20 +20,17 @@ import os
 os.environ.setdefault("USE_MOCK_BOOTSTRAP", "true")
 os.environ.setdefault("AZURE_BOOTSTRAP_ALLOW_RESET", "1")
 
-from vibey.infrastructure.bootstrap.counters import _reset_counters, counter_snapshot
-from vibey.infrastructure.bootstrap.exceptions import NetworkError, RateLimitError
-from vibey.infrastructure.bootstrap.logging import configure_logging
-from vibey.infrastructure.bootstrap.retry import (
-    build_retry,
-    retry_ai_transient,
-    retry_azure_transient,
-)
+from vibey.infrastructure.bootstrap.models.network_error import NetworkError
+from vibey.infrastructure.bootstrap.models.rate_limit_error import RateLimitError
+from vibey.infrastructure.bootstrap.services._strict_logger import _StrictLogger
+from vibey.infrastructure.bootstrap.services.counters import Counters
+from vibey.infrastructure.bootstrap.services.retry import Retry
 
 # ── Preset: Azure SDK transient errors (3 attempts, 2–10s) ──────────────
 state = {"calls": 0}
 
 
-@retry_azure_transient(
+@Retry.retry_azure_transient(
     operation="example.azure_call",
     counter_namespace="example.azure_call",
     max_attempts=3,
@@ -51,7 +48,7 @@ def fetch_blob() -> str:
 ai_state = {"calls": 0}
 
 
-@retry_ai_transient(
+@Retry.retry_ai_transient(
     operation="example.ai_call",
     counter_namespace="example.ai_call",
     max_attempts=4,
@@ -69,7 +66,7 @@ def call_openai() -> str:
 rate_limit_events: list[BaseException] = []
 
 
-@build_retry(
+@Retry.build_retry(
     operation="example.custom",
     retry_on=(NetworkError, RateLimitError),
     max_attempts=3,
@@ -85,15 +82,15 @@ def upload_to_sharepoint() -> str:
 
 
 def main() -> None:
-    configure_logging()
-    _reset_counters()
+    _StrictLogger.configure_logging()
+    Counters._reset_counters()
 
     print(f"fetch_blob (transient flake recovers): {fetch_blob()}")
     print(f"call_openai (2× rate-limited, then ok): {call_openai()}")
     print(f"upload_to_sharepoint: {upload_to_sharepoint()}")
     print(f"  rate-limit callback invocations: {len(rate_limit_events)}")
 
-    counters = counter_snapshot()
+    counters = Counters.counter_snapshot()
 
     # ── Verified summary ───────────────────────────────────────────────
     print()

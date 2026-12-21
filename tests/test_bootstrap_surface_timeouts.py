@@ -11,25 +11,24 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 from tests.infrastructure.test_sovereign_surfaces import _InForcePreparer, _mock_pool
-from vibey.bootstrap.engine.bootstrap import AppResources, build_app
-from vibey.domain.engine.config import (
-    DEFAULT_SURFACE_ADAPTER_TIMEOUT_SECONDS,
-    BlobConfig,
-    BusConfig,
-    CacheConfig,
-    ConfigStoreConfig,
-    DocsConfig,
-    EmailConfig,
-    FilesConfig,
-    MessagingConfig,
-    ProjectConfig,
-    SecretsConfig,
-    SiemConfig,
-    SmsConfig,
-    SurfacesConfig,
-    TrackerConfig,
-    VibeyConfig,
-)
+from vibey.bootstrap.engine.models.app_resources import AppResources
+from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
+from vibey.domain.engine.models.blob_config import BlobConfig
+from vibey.domain.engine.models.bus_config import BusConfig
+from vibey.domain.engine.models.cache_config import CacheConfig
+from vibey.domain.engine.models.config_store_config import ConfigStoreConfig
+from vibey.domain.engine.models.docs_config import DocsConfig
+from vibey.domain.engine.models.email_config import EmailConfig
+from vibey.domain.engine.models.files_config import FilesConfig
+from vibey.domain.engine.models.messaging_config import MessagingConfig
+from vibey.domain.engine.models.project_config import ProjectConfig
+from vibey.domain.engine.models.secrets_config import SecretsConfig
+from vibey.domain.engine.models.siem_config import SiemConfig
+from vibey.domain.engine.models.sms_config import SmsConfig
+from vibey.domain.engine.models.surfaces_config import SurfacesConfig
+from vibey.domain.engine.models.tracker_config import TrackerConfig
+from vibey.domain.engine.models.vibey_config import VibeyConfig
+from vibey.domain.engine.services.config import Config
 
 
 def _all_surfaces(**extra: object) -> VibeyConfig:
@@ -78,11 +77,17 @@ def _database() -> tuple[object, ...]:
     return (
         patch("asyncpg.create_pool", new=AsyncMock(return_value=_mock_pool())),
         patch(
-            "vibey.bootstrap.engine.bootstrap.PostgresMigrator",
+            "vibey.infrastructure.engine.repositories.postgres_migrator.PostgresMigrator",
             **{"from_environ.return_value": migrator},
         ),
-        patch("vibey.bootstrap.engine.bootstrap.SchemaPreparer", new=_InForcePreparer),
-        patch("vibey.bootstrap.engine.bootstrap.database_url", return_value="postgresql://x"),
+        patch(
+            "vibey.infrastructure.engine.repositories.schema_preparer.SchemaPreparer",
+            new=_InForcePreparer,
+        ),
+        patch(
+            "vibey.bootstrap.engine.services.bootstrap_support.BootstrapSupport.database_url",
+            return_value="postgresql://x",
+        ),
     )
 
 
@@ -91,7 +96,7 @@ async def test_build_app_hands_the_declared_timeout_to_every_real_adapter() -> N
     cfg = _all_surfaces(surfaces=SurfacesConfig(adapter_timeout_seconds=7))
     a, b, c, d = _database()
     with a, b, c, d:  # type: ignore[attr-defined]
-        async with build_app(config=cfg) as resources:
+        async with BootstrapSupport.build_app(config=cfg) as resources:
             assert _timeouts(resources) == dict.fromkeys(_timeouts(resources), 7)
             assert len(_timeouts(resources)) == 12
 
@@ -100,8 +105,10 @@ async def test_build_app_hands_the_declared_timeout_to_every_real_adapter() -> N
 async def test_build_app_defaults_every_real_adapter_to_the_surface_timeout() -> None:
     a, b, c, d = _database()
     with a, b, c, d:  # type: ignore[attr-defined]
-        async with build_app(config=_all_surfaces()) as resources:
-            assert set(_timeouts(resources).values()) == {DEFAULT_SURFACE_ADAPTER_TIMEOUT_SECONDS}
+        async with BootstrapSupport.build_app(config=_all_surfaces()) as resources:
+            assert set(_timeouts(resources).values()) == {
+                Config.DEFAULT_SURFACE_ADAPTER_TIMEOUT_SECONDS
+            }
 
 
 @pytest.mark.asyncio
@@ -116,5 +123,5 @@ async def test_the_environment_declares_the_adapter_timeout(
     monkeypatch.setenv("VIBEY_TRACKER_PROJECT_ID", "pid")
     a, b, c, d = _database()
     with a, b, c, d:  # type: ignore[attr-defined]
-        async with build_app() as resources:
+        async with BootstrapSupport.build_app() as resources:
             assert resources.tracker._timeout == 9  # type: ignore[attr-defined]

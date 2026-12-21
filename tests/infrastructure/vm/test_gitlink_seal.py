@@ -4,9 +4,11 @@ from pathlib import Path
 
 import pytest
 
-from vibey.infrastructure.engine.vm.config import VmRuntimeError
-from vibey.infrastructure.engine.vm.gitlink_seal import GitlinkSeal
-from vibey.infrastructure.engine.vm.interfaces.vm_interfaces import GitlinkSealInterface
+from vibey.infrastructure.engine.models.vm_runtime_error import VmRuntimeError
+from vibey.infrastructure.engine.services.gitlink_seal import GitlinkSeal
+from vibey.infrastructure.engine.services.interfaces.gitlink_seal_interface import (
+    GitlinkSealInterface,
+)
 
 LINK = b"gitdir: /repo/.git/worktrees/w\n"
 

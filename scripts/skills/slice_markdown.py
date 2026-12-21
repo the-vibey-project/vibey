@@ -48,7 +48,7 @@ def _headings(text: str, level: int) -> list[tuple[int, str]]:
     -- a SKILL.md showing the skeleton of another SKILL.md -- cut the fence in two, and eight
     generated slices opened a code block they never closed (the documentation deep scan
     found them, 2026-10-02). This applies the same CommonMark fence rule as
-    `vibey.infrastructure.gh.markdown_fences`, which it cannot import: vibey-skills declares no
+    `vibey.infrastructure.gh.services.markdown_fences`, which it cannot import: vibey-skills declares no
     dependencies, its CI job installs it alone, and the converter runs as a bare
     `python3` script. Containers are not followed, and need not be for a heading that
     starts its line: column 0 ends any block quote or list item, and a fence with it.

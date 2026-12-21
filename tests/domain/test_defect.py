@@ -8,35 +8,34 @@ calls a job a defect only when its newest K failures share one signature.
 
 import pytest
 
-from vibey.domain.engine.defect import (
-    DEFAULT_IDENTICAL_FAILURES,
-    DEFECT_ABANDON,
-    DEFECT_ANSWERS,
-    DEFECT_OPTIONS,
-    DEFECT_REQUEUE,
-    EXCERPT_LENGTH,
-    FAILURE_NORMALIZER,
-    REPEATED_FAILURE_POLICY,
-    DefectVerdict,
-    FailureSignature,
-)
-from vibey.domain.engine.interfaces.defect_interface import (
+from vibey.domain.engine.models.defect_verdict import DefectVerdict
+from vibey.domain.engine.services.defect import Defect
+from vibey.domain.engine.services.failure_signature import FailureSignature
+from vibey.domain.engine.services.interfaces.defect_answer_policy_interface import (
     DefectAnswerPolicyInterface,
+)
+from vibey.domain.engine.services.interfaces.failure_normalizer_interface import (
     FailureNormalizerInterface,
+)
+from vibey.domain.engine.services.interfaces.repeated_failure_policy_interface import (
     RepeatedFailurePolicyInterface,
 )
-from vibey.domain.engine.job import ATTEMPTS_EXHAUSTED_GATE_KIND, DEFECT_GATE_KIND
+from vibey.domain.engine.services.job import Job
 
 
 def test_the_shared_instances_satisfy_their_declared_seams() -> None:
-    assert isinstance(FAILURE_NORMALIZER, FailureNormalizerInterface)
-    assert isinstance(REPEATED_FAILURE_POLICY, RepeatedFailurePolicyInterface)
-    assert isinstance(DEFECT_ANSWERS, DefectAnswerPolicyInterface)
+    assert isinstance(Defect.failure_normalizer(), FailureNormalizerInterface)
+    assert isinstance(Defect.repeated_failure_policy(), RepeatedFailurePolicyInterface)
+    assert isinstance(Defect.defect_answers(), DefectAnswerPolicyInterface)
 
 
 def test_the_defect_answers_are_requeue_then_abandon() -> None:
-    assert DEFECT_OPTIONS == (DEFECT_REQUEUE, DEFECT_ABANDON) == ("requeue", "abandon")
-    assert DEFAULT_IDENTICAL_FAILURES == 3
+    assert (
+        Defect.DEFECT_OPTIONS
+        == (Defect.DEFECT_REQUEUE, Defect.DEFECT_ABANDON)
+        == ("requeue", "abandon")
+    )
+    assert Defect.DEFAULT_IDENTICAL_FAILURES == 3
 
 
 @pytest.mark.parametrize(
@@ -66,16 +65,16 @@ def test_the_defect_answers_are_requeue_then_abandon() -> None:
     ],
 )
 def test_the_volatile_parts_of_a_failure_are_normalized_away(detail: str, normalized: str) -> None:
-    assert FAILURE_NORMALIZER.normalize(detail) == normalized
+    assert Defect.failure_normalizer().normalize(detail) == normalized
 
 
 def test_two_runs_of_one_fault_share_a_signature() -> None:
-    first = FAILURE_NORMALIZER.signature(
+    first = Defect.failure_normalizer().signature(
         "work",
         "job 3f2a1c9e-1111-2222-3333-444455556666 failed at 2026-09-28T12:01:02Z after "
         "12.5s (attempt 3 of 7): ImportError: no module named greeter",
     )
-    second = FAILURE_NORMALIZER.signature(
+    second = Defect.failure_normalizer().signature(
         "work",
         "job 00000000-aaaa-bbbb-cccc-dddddddddddd failed at 2026-09-29T08:00:00Z after "
         "9s (attempt 4 of 7): ImportError: no module named greeter",
@@ -85,24 +84,24 @@ def test_two_runs_of_one_fault_share_a_signature() -> None:
 
 
 def test_different_faults_and_different_classes_differ() -> None:
-    one = FAILURE_NORMALIZER.signature("work", "ImportError: no module named greeter")
-    other = FAILURE_NORMALIZER.signature("work", "AssertionError: 3 != 4")
-    same_text_other_class = FAILURE_NORMALIZER.signature(
+    one = Defect.failure_normalizer().signature("work", "ImportError: no module named greeter")
+    other = Defect.failure_normalizer().signature("work", "AssertionError: 3 != 4")
+    same_text_other_class = Defect.failure_normalizer().signature(
         "engine", "ImportError: no module named greeter"
     )
     assert len({one.digest, other.digest, same_text_other_class.digest}) == 3
 
 
 def test_a_signature_carries_a_bounded_excerpt_but_hashes_everything() -> None:
-    long_head = "x" * EXCERPT_LENGTH
-    one = FAILURE_NORMALIZER.signature("work", long_head + " tail one")
-    other = FAILURE_NORMALIZER.signature("work", long_head + " tail two")
+    long_head = "x" * Defect.EXCERPT_LENGTH
+    one = Defect.failure_normalizer().signature("work", long_head + " tail one")
+    other = Defect.failure_normalizer().signature("work", long_head + " tail two")
     assert one.excerpt == other.excerpt == long_head
     assert one.digest != other.digest
 
 
 def test_a_signature_round_trips_through_its_payload() -> None:
-    signature = FAILURE_NORMALIZER.signature("work", "boom")
+    signature = Defect.failure_normalizer().signature("work", "boom")
     assert signature.payload() == {
         "failure_class": "work",
         "signature": signature.digest,
@@ -135,12 +134,12 @@ def _sig(digest: str) -> FailureSignature:
 
 def test_the_newest_failures_all_alike_are_a_defect() -> None:
     recent = [_sig("a"), _sig("a"), _sig("a"), _sig("b")]
-    verdict = REPEATED_FAILURE_POLICY.judge(recent, threshold=3)
+    verdict = Defect.repeated_failure_policy().judge(recent, threshold=3)
     assert verdict == DefectVerdict(signature=_sig("a"), identical=3)
 
 
 def test_the_whole_identical_run_is_counted() -> None:
-    verdict = REPEATED_FAILURE_POLICY.judge([_sig("a")] * 5, threshold=2)
+    verdict = Defect.repeated_failure_policy().judge([_sig("a")] * 5, threshold=2)
     assert verdict is not None
     assert verdict.identical == 5
 
@@ -158,20 +157,20 @@ def test_the_whole_identical_run_is_counted() -> None:
 def test_varied_or_too_few_failures_are_not_a_defect(
     recent: list[FailureSignature], threshold: int
 ) -> None:
-    assert REPEATED_FAILURE_POLICY.judge(recent, threshold=threshold) is None
+    assert Defect.repeated_failure_policy().judge(recent, threshold=threshold) is None
 
 
 @pytest.mark.parametrize(
     ("kind", "answer", "abandons"),
     [
-        (DEFECT_GATE_KIND, {"choice": "abandon"}, True),
-        (DEFECT_GATE_KIND, {"choice": "requeue"}, False),
-        (DEFECT_GATE_KIND, {}, False),
-        (DEFECT_GATE_KIND, None, False),
-        (ATTEMPTS_EXHAUSTED_GATE_KIND, {"choice": "abandon"}, False),
+        (Job.DEFECT_GATE_KIND, {"choice": "abandon"}, True),
+        (Job.DEFECT_GATE_KIND, {"choice": "requeue"}, False),
+        (Job.DEFECT_GATE_KIND, {}, False),
+        (Job.DEFECT_GATE_KIND, None, False),
+        (Job.ATTEMPTS_EXHAUSTED_GATE_KIND, {"choice": "abandon"}, False),
     ],
 )
 def test_only_an_abandoned_defect_gate_cancels_its_job(
     kind: str, answer: dict[str, object] | None, abandons: bool
 ) -> None:
-    assert DEFECT_ANSWERS.abandons(kind, answer) is abandons
+    assert Defect.defect_answers().abandons(kind, answer) is abandons

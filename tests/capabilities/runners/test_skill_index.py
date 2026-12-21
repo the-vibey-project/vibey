@@ -11,20 +11,12 @@ from pathlib import Path
 import pytest
 
 from tests.capabilities.runners.fakes import RecordingReader, symlink_loop, unsearchable
-from vibey.capabilities.runners.git_folder_guard import GitFolderGuard
-from vibey.capabilities.runners.interfaces.skill_index_interface import (
-    SkillIndexInterface,
-)
-from vibey.capabilities.runners.manifest import MarketplaceManifest
-from vibey.capabilities.runners.skill_catalog import SkillCatalog
-from vibey.capabilities.runners.skill_entry import SkillEntry
-from vibey.capabilities.runners.skill_index import (
-    INSIDE_GIT,
-    MAX_SKILLS_PER_PLUGIN,
-    OUTSIDE,
-    SKILL_MAX_BYTES,
-    SkillIndex,
-)
+from vibey.capabilities.runners.models.skill_catalog import SkillCatalog
+from vibey.capabilities.runners.models.skill_entry import SkillEntry
+from vibey.capabilities.runners.services.git_folder_guard import GitFolderGuard
+from vibey.capabilities.runners.services.interfaces.skill_index_interface import SkillIndexInterface
+from vibey.capabilities.runners.services.marketplace_manifest import MarketplaceManifest
+from vibey.capabilities.runners.services.skill_index import SkillIndex
 
 SHIPPED = Path(__file__).resolve().parents[3]
 VALID = "---\nname: {name}\ndescription: Does {name}.\n---\n\n# Body\n"
@@ -56,7 +48,7 @@ def test_a_valid_skill_yields_its_name_and_description(tmp_path: Path) -> None:
     catalog = SkillIndex().build([plugin])
     assert catalog.skills == (SkillEntry("linting", "lint", "Does lint.", path.resolve()),)
     assert catalog.skipped == ()
-    assert SKILL_MAX_BYTES == 64 * 1024
+    assert SkillIndex.SKILL_MAX_BYTES == 64 * 1024
     assert isinstance(SkillIndex(), SkillIndexInterface)
 
 
@@ -77,8 +69,8 @@ def test_a_skills_folder_symlinked_out_of_the_marketplace_is_skipped(tmp_path: P
     (plugin / "skills").symlink_to(outside / "skills")
     reader = RecordingReader()
     path, reason = _only_skip(plugin, reader)
-    assert (path, reason) == (plugin / "skills", OUTSIDE)
-    assert OUTSIDE == "outside the marketplace"
+    assert (path, reason) == (plugin / "skills", SkillIndex.OUTSIDE)
+    assert SkillIndex.OUTSIDE == "outside the marketplace"
     assert reader.paths == []
 
 
@@ -90,7 +82,7 @@ def test_one_skill_folder_symlinked_out_is_skipped(tmp_path: Path) -> None:
     (plugin / "skills").mkdir()
     (plugin / "skills" / "steal").symlink_to(outside)
     reader = RecordingReader()
-    assert _only_skip(plugin, reader)[1] == OUTSIDE
+    assert _only_skip(plugin, reader)[1] == SkillIndex.OUTSIDE
     assert reader.paths == []
 
 
@@ -101,16 +93,16 @@ def test_a_skill_file_symlinked_out_is_skipped(tmp_path: Path) -> None:
     (plugin / "skills" / "steal").mkdir(parents=True)
     (plugin / "skills" / "steal" / "SKILL.md").symlink_to(secret)
     reader = RecordingReader()
-    assert _only_skip(plugin, reader)[1] == OUTSIDE
+    assert _only_skip(plugin, reader)[1] == SkillIndex.OUTSIDE
     assert reader.paths == []
 
 
 def test_an_oversized_skill_file_is_skipped_with_its_size_reason(tmp_path: Path) -> None:
     plugin = _plugin(tmp_path)
-    path = _skill(plugin, "huge", VALID.format(name="huge") + "x" * SKILL_MAX_BYTES)
+    path = _skill(plugin, "huge", VALID.format(name="huge") + "x" * SkillIndex.SKILL_MAX_BYTES)
     skipped_path, reason = _only_skip(plugin)
     assert skipped_path == path.resolve()
-    assert f"larger than {SKILL_MAX_BYTES} bytes" in reason
+    assert f"larger than {SkillIndex.SKILL_MAX_BYTES} bytes" in reason
 
 
 @pytest.mark.parametrize(
@@ -221,19 +213,19 @@ def test_a_missing_plugin_folder_is_skipped(tmp_path: Path) -> None:
 
 def test_entries_past_the_limit_are_one_skipped_row_and_never_read(tmp_path: Path) -> None:
     plugin = _plugin(tmp_path)
-    for index in range(MAX_SKILLS_PER_PLUGIN + 5):
+    for index in range(SkillIndex.MAX_SKILLS_PER_PLUGIN + 5):
         _skill(plugin, f"s{index:04d}", VALID.format(name=f"s{index:04d}"))
     reader = RecordingReader()
     catalog = SkillIndex(reader).build([plugin])
-    assert len(catalog.skills) == MAX_SKILLS_PER_PLUGIN
+    assert len(catalog.skills) == SkillIndex.MAX_SKILLS_PER_PLUGIN
     over = [(path, reason) for path, reason in catalog.skipped]
     assert over == [
         (
             (plugin / "skills").resolve(),
-            f"5 more skill folders past the {MAX_SKILLS_PER_PLUGIN}-folder limit of one plugin",
+            f"5 more skill folders past the {SkillIndex.MAX_SKILLS_PER_PLUGIN}-folder limit of one plugin",
         )
     ]
-    assert len(reader.paths) == MAX_SKILLS_PER_PLUGIN
+    assert len(reader.paths) == SkillIndex.MAX_SKILLS_PER_PLUGIN
 
 
 def test_the_shipped_research_plugin_indexes_cleanly() -> None:
@@ -254,7 +246,7 @@ def test_a_skills_folder_symlinked_into_git_metadata_is_skipped(tmp_path: Path) 
     _skill(plugin / ".git" / "stash", "hidden", VALID.format(name="hidden"))
     (plugin / "skills").symlink_to(plugin / ".git" / "stash" / "skills")
     reader = RecordingReader()
-    assert _only_skip(plugin, reader) == (plugin / "skills", INSIDE_GIT)
+    assert _only_skip(plugin, reader) == (plugin / "skills", SkillIndex.INSIDE_GIT)
     assert reader.paths == []
 
 
@@ -266,7 +258,7 @@ def test_a_skill_folder_symlinked_into_git_metadata_is_skipped(tmp_path: Path) -
     (plugin / "skills").mkdir()
     (plugin / "skills" / "hidden").symlink_to(hidden)
     reader = RecordingReader()
-    assert _only_skip(plugin, reader)[1] == INSIDE_GIT
+    assert _only_skip(plugin, reader)[1] == SkillIndex.INSIDE_GIT
     assert reader.paths == []
 
 
@@ -276,7 +268,7 @@ def test_a_skill_file_symlinked_into_git_metadata_is_skipped(tmp_path: Path) -> 
     (plugin / ".git" / "SKILL.md").write_text(VALID.format(name="x"), encoding="utf-8")
     (plugin / "skills" / "x").mkdir(parents=True)
     (plugin / "skills" / "x" / "SKILL.md").symlink_to(plugin / ".git" / "SKILL.md")
-    assert _only_skip(plugin)[1] == INSIDE_GIT
+    assert _only_skip(plugin)[1] == SkillIndex.INSIDE_GIT
 
 
 def test_a_skills_folder_that_is_the_git_folder_by_identity_is_skipped(tmp_path: Path) -> None:
@@ -290,7 +282,7 @@ def test_a_skills_folder_that_is_the_git_folder_by_identity_is_skipped(tmp_path:
 
     catalog = SkillIndex(guard=GitFolderGuard(stat=aliasing)).build([plugin])
     assert catalog.skills == ()
-    assert catalog.skipped == ((plugin / "skills", INSIDE_GIT),)
+    assert catalog.skipped == ((plugin / "skills", SkillIndex.INSIDE_GIT),)
 
 
 def test_a_skill_folder_named_a_case_variant_of_git_is_skipped(tmp_path: Path) -> None:
@@ -300,13 +292,13 @@ def test_a_skill_folder_named_a_case_variant_of_git_is_skipped(tmp_path: Path) -
     (hidden / "SKILL.md").write_text(VALID.format(name="hidden"), encoding="utf-8")
     (plugin / "skills").mkdir()
     (plugin / "skills" / "hidden").symlink_to(hidden)
-    assert _only_skip(plugin)[1] == INSIDE_GIT
+    assert _only_skip(plugin)[1] == SkillIndex.INSIDE_GIT
 
 
 def test_stray_files_do_not_crowd_skills_out_of_the_limit(tmp_path: Path) -> None:
     plugin = _plugin(tmp_path)
     (plugin / "skills").mkdir()
-    for index in range(MAX_SKILLS_PER_PLUGIN + 10):
+    for index in range(SkillIndex.MAX_SKILLS_PER_PLUGIN + 10):
         (plugin / "skills" / f"a-note-{index:04d}.md").write_text("x", encoding="utf-8")
     _skill(plugin, "z-real", VALID.format(name="z-real"))
     catalog = SkillIndex().build([plugin])

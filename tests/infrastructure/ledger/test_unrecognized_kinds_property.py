@@ -18,18 +18,16 @@ from uuid import UUID, uuid4
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from vibey.application.engine.budget_source import LedgerBudgetSource
-from vibey.cli.engine.ledger_search import LedgerSearchPresenter
-from vibey.domain.engine.ledger import (
-    EventKind,
-    LedgerEvent,
-    UnrecognizedEventKind,
-    digest_event,
-    digest_range,
-)
-from vibey.domain.engine.ledger_query import LedgerSearchResult
-from vibey.infrastructure.engine.db.ledger_repository import EVENT_ROWS, EventRowMapper
-from vibey.infrastructure.engine.ledger.full_ledger_writer import write_full_ledger
+from vibey.application.engine.services.ledger_budget_source import LedgerBudgetSource
+from vibey.cli.engine.services.ledger_search_presenter import LedgerSearchPresenter
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.ledger_event import LedgerEvent
+from vibey.domain.engine.models.ledger_search_result import LedgerSearchResult
+from vibey.domain.engine.models.unrecognized_event_kind import UnrecognizedEventKind
+from vibey.domain.engine.services.ledger import Ledger
+from vibey.infrastructure.engine.models.event_row_mapper import EventRowMapper
+from vibey.infrastructure.engine.repositories.ledger_repository import LedgerRepository
+from vibey.infrastructure.engine.services.ledger_lines import LedgerLines
 
 PROJECT = UUID("6f1c2a0e-0000-4000-8000-000000000275")
 T0 = datetime(2026, 9, 18, 12, 0, tzinfo=UTC)
@@ -54,7 +52,7 @@ def _row(seq: int, kind: str, payload: dict[str, object]) -> dict[str, object]:
         "provenance": "agent",
         "produced_at": T0,
         "payload": json.dumps(payload),
-        "digest": digest_event(payload),
+        "digest": Ledger.digest_event(payload),
     }
 
 
@@ -77,7 +75,7 @@ def test_no_reader_crashes_on_or_drops_an_unrecognized_kind(raw: str, cost: floa
     ]
 
     # The row mapper keeps it, every column intact.
-    events = tuple(EVENT_ROWS.to_event(row) for row in rows)  # type: ignore[arg-type]
+    events = tuple(LedgerRepository.event_rows().to_event(row) for row in rows)  # type: ignore[arg-type]
     stranger = events[1]
     assert stranger.kind == UnrecognizedEventKind(raw)
     assert stranger.event_id == rows[1]["event_id"]
@@ -87,11 +85,11 @@ def test_no_reader_crashes_on_or_drops_an_unrecognized_kind(raw: str, cost: floa
     # The full ledger handed to the next engine carries it, under its own text.
     with tempfile.TemporaryDirectory() as scratch:
         path = Path(scratch) / "ledger.jsonl"
-        ref = write_full_ledger(events, path)
+        ref = LedgerLines.write_full_ledger(events, path)
         lines = [json.loads(line) for line in path.read_text().splitlines()]
     assert [line["kind"] for line in lines] == [row["kind"] for row in rows]
     assert ref.event_count == 3
-    assert ref.digest == digest_range(events)
+    assert ref.digest == Ledger.digest_range(events)
 
     # The budget brake does not count it.
     budget = asyncio.run(LedgerBudgetSource(_Reader(events)).current(PROJECT, 1))

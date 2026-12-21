@@ -18,22 +18,13 @@ from typing import Any
 import pytest
 
 from tests.infrastructure.gh.test_forge_snapshot import REPO, World, lines, snapshot
-from vibey.cli.gh.cli import _adapter_reader, main
-from vibey.infrastructure.gh import forge_selector
-from vibey.infrastructure.gh.forge_adapter_reader import ForgeAdapterReader
-from vibey.infrastructure.gh.forge_forgejo import ForgejoForge
-from vibey.infrastructure.gh.forge_snapshot import (
-    CLASS_ENTRY_FIELDS,
-    CLASSES,
-    ENVELOPE_FIELDS,
-    MANIFEST_FIELDS,
-    MANIFEST_NAME,
-    MANIFEST_SCHEMA,
-    RECORD_SCHEMA,
-    ForgeSnapshot,
-    JsonlSnapshotStore,
-)
-from vibey.infrastructure.gh.forgejo_transport import ForgejoTransport
+from vibey.cli.gh.services.cli import Cli
+from vibey.infrastructure.gh.repositories.jsonl_snapshot_store import JsonlSnapshotStore
+from vibey.infrastructure.gh.services.forge_adapter_reader import ForgeAdapterReader
+from vibey.infrastructure.gh.services.forge_selector import ForgeSelector
+from vibey.infrastructure.gh.services.forge_snapshot import ForgeSnapshot
+from vibey.infrastructure.gh.services.forgejo_forge import ForgejoForge
+from vibey.infrastructure.gh.services.forgejo_transport import ForgejoTransport
 
 FORGEJO_LISTS = ("issue", "change-request", "release", "label")
 
@@ -95,18 +86,21 @@ def test_every_record_of_either_forge_has_exactly_the_envelope_fields(both):
         found = records_of(root)
         assert found, f"{root.name} captured nothing"
         for record in found:
-            assert set(record) == set(ENVELOPE_FIELDS)
-            assert record["schema"] == RECORD_SCHEMA
+            assert set(record) == set(ForgeSnapshot.ENVELOPE_FIELDS)
+            assert record["schema"] == ForgeSnapshot.RECORD_SCHEMA
 
 
 def test_the_manifest_and_its_class_entries_have_one_shape_on_either_forge(both):
     for root in both:
-        manifest = json.loads((root / MANIFEST_NAME).read_text(encoding="utf-8"))
-        assert set(manifest) == set(MANIFEST_FIELDS)
-        assert manifest["schema"] == MANIFEST_SCHEMA and manifest["record_schema"] == RECORD_SCHEMA
-        assert set(manifest["classes"]) == {spec.name for spec in CLASSES}
+        manifest = json.loads((root / ForgeSnapshot.MANIFEST_NAME).read_text(encoding="utf-8"))
+        assert set(manifest) == set(ForgeSnapshot.MANIFEST_FIELDS)
+        assert (
+            manifest["schema"] == ForgeSnapshot.MANIFEST_SCHEMA
+            and manifest["record_schema"] == ForgeSnapshot.RECORD_SCHEMA
+        )
+        assert set(manifest["classes"]) == {spec.name for spec in ForgeSnapshot.classes()}
         for entry in manifest["classes"].values():
-            assert set(entry) == set(CLASS_ENTRY_FIELDS)
+            assert set(entry) == set(ForgeSnapshot.CLASS_ENTRY_FIELDS)
 
 
 def test_only_the_forge_name_distinguishes_the_two_envelopes(both):
@@ -114,7 +108,8 @@ def test_only_the_forge_name_distinguishes_the_two_envelopes(both):
     assert {r["forge"] for r in records_of(github)} == {"github"}
     assert {r["forge"] for r in records_of(forgejo)} == {"forgejo"}
     gh_manifest, fj_manifest = (
-        json.loads((root / MANIFEST_NAME).read_text(encoding="utf-8")) for root in both
+        json.loads((root / ForgeSnapshot.MANIFEST_NAME).read_text(encoding="utf-8"))
+        for root in both
     )
     assert (gh_manifest["forge"], fj_manifest["forge"]) == ("github", "forgejo")
     # Every class shares its name for the artifact on both forges.
@@ -127,7 +122,7 @@ def test_only_the_forge_name_distinguishes_the_two_envelopes(both):
 
 def test_a_class_the_forgejo_adapter_cannot_list_is_not_looked_at_never_empty(both):
     _, forgejo = both
-    manifest = json.loads((forgejo / MANIFEST_NAME).read_text(encoding="utf-8"))
+    manifest = json.loads((forgejo / ForgeSnapshot.MANIFEST_NAME).read_text(encoding="utf-8"))
     assert manifest["complete"] is False
     for name in ("comment", "review-comment", "milestone", "tag"):
         entry = manifest["classes"][name]
@@ -153,7 +148,7 @@ def scripted_selector(monkeypatch):
     def select(self, cfg):
         return ForgejoForge(root=cfg.root, repository=cfg.platform.repository, transport=transport)
 
-    monkeypatch.setattr(forge_selector.ForgeSelector, "select", select)
+    monkeypatch.setattr(ForgeSelector, "select", select)
     return transport
 
 
@@ -162,7 +157,7 @@ def test_the_command_captures_a_forgejo_repository_through_its_adapter(
 ):
     monkeypatch.chdir(tmp_path)
     out = tmp_path / "snap"
-    code = main(["forge-snapshot", "--out", str(out), "--repo", REPO, "--forge", "forgejo"])
+    code = Cli.main(["forge-snapshot", "--out", str(out), "--repo", REPO, "--forge", "forgejo"])
     printed = capsys.readouterr()
     assert code == 1  # the classes this adapter cannot list make the capture incomplete
     assert f"vibey-gh forge-snapshot: forgejo {REPO} into {out}" in printed.out
@@ -174,7 +169,7 @@ def test_the_command_captures_a_forgejo_repository_through_its_adapter(
 
 def test_another_forge_needs_a_repository_it_cannot_ask_gh_for(tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
-    code = main(["forge-snapshot", "--out", str(tmp_path / "snap"), "--forge", "forgejo"])
+    code = Cli.main(["forge-snapshot", "--out", str(tmp_path / "snap"), "--forge", "forgejo"])
     assert code == 1
     assert "name it with --repo, or with [platform] repository" in capsys.readouterr().err
 
@@ -185,7 +180,7 @@ def test_the_platform_repository_stands_in_for_repo(scripted_selector, tmp_path,
         f'[platform]\nkind = "forgejo"\nrepository = "{REPO}"\n'
     )
     out = tmp_path / "snap"
-    assert main(["forge-snapshot", "--out", str(out), "--forge", "forgejo"]) == 1
+    assert Cli.main(["forge-snapshot", "--out", str(out), "--forge", "forgejo"]) == 1
     assert {r["forge"] for r in records_of(out)} == {"forgejo"}
 
 
@@ -194,12 +189,12 @@ def test_the_platform_table_is_used_only_when_it_names_the_forge_asked_for(tmp_p
     (tmp_path / ".vibey-gh.toml").write_text(
         '[platform]\nkind = "github"\nhost = "ghe.example.com"\n'
     )
-    other = _adapter_reader("forgejo", REPO, 100)
+    other = Cli._adapter_reader("forgejo", REPO, 100)
     assert other.adapter.transport == ForgejoTransport()
     (tmp_path / ".vibey-gh.toml").write_text(
         '[platform]\nkind = "forgejo"\nhost = "git.example.com"\n'
     )
-    same = _adapter_reader("forgejo", REPO, 100)
+    same = Cli._adapter_reader("forgejo", REPO, 100)
     assert same.adapter.transport.host == "git.example.com"
     assert same.repository == REPO and same.forge == "forgejo"
 
@@ -208,5 +203,5 @@ def test_a_bare_command_still_reads_github(fake_gh, tmp_path, monkeypatch, capsy
     monkeypatch.chdir(tmp_path)
     fake_gh.script(World.seeded().answers())
     out = tmp_path / "snap"
-    assert main(["forge-snapshot", "--out", str(out), "--repo", REPO]) == 0
+    assert Cli.main(["forge-snapshot", "--out", str(out), "--repo", REPO]) == 0
     assert f"vibey-gh forge-snapshot: github {REPO} into {out}" in capsys.readouterr().out

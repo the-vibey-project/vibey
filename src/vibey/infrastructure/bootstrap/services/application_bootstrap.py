@@ -15,11 +15,13 @@ This ensures logging works throughout the entire process and eliminates the
 chicken-and-egg problem between configuration and telemetry.
 """
 
+from __future__ import annotations
+
 import os
 from typing import Any
 
 from vibey.infrastructure.bootstrap.repositories.enhanced_config_repository import (
-    create_enhanced_config_repository,
+    EnhancedConfigRepository,
 )
 from vibey.infrastructure.bootstrap.repositories.interfaces.enhanced_config_repository_interface import (
     EnhancedConfigRepositoryInterface,
@@ -27,14 +29,12 @@ from vibey.infrastructure.bootstrap.repositories.interfaces.enhanced_config_repo
 from vibey.infrastructure.bootstrap.repositories.interfaces.secrets_repository_interface import (
     SecretsRepositoryInterface,
 )
-from vibey.infrastructure.bootstrap.services.bootstrap_logging import (
-    BootstrapLogger,
-    get_bootstrap_logger,
-)
+from vibey.infrastructure.bootstrap.services.bootstrap_logger import BootstrapLogger
+from vibey.infrastructure.bootstrap.services.bootstrap_logging import BootstrapLogging
 from vibey.infrastructure.bootstrap.services.interfaces.application_bootstrap_interface import (
     ApplicationBootstrapInterface,
 )
-from vibey.infrastructure.bootstrap.services.telemetry import telemetry_manager
+from vibey.infrastructure.bootstrap.services.telemetry_manager import TelemetryManager
 
 
 class ApplicationBootstrap(ApplicationBootstrapInterface):
@@ -82,7 +82,7 @@ class ApplicationBootstrap(ApplicationBootstrapInterface):
         """
         # Start with bootstrap logging immediately
         BootstrapLogger.configure_bootstrap_logging()
-        self.logger = get_bootstrap_logger(__name__)
+        self.logger = BootstrapLogging.get_bootstrap_logger(__name__)
 
         self.secrets_repository = secrets_repository
         self.config_repository: EnhancedConfigRepositoryInterface | None = None
@@ -146,7 +146,7 @@ class ApplicationBootstrap(ApplicationBootstrapInterface):
                     "operation": "bootstrap_complete",
                     "component": "ApplicationBootstrap",
                     "bootstrap_phase": "completed",
-                    "telemetry_enabled": bool(telemetry_manager.tracer),
+                    "telemetry_enabled": bool(TelemetryManager.telemetry_manager_instance().tracer),
                     "config_repository_type": type(self.config_repository).__name__,
                 },
             )
@@ -190,9 +190,9 @@ class ApplicationBootstrap(ApplicationBootstrapInterface):
         )
 
         # Configure telemetry - this will use console logging if App Insights not available
-        telemetry_manager.configure()
+        TelemetryManager.telemetry_manager_instance().configure()
 
-        if telemetry_manager.tracer:
+        if TelemetryManager.telemetry_manager_instance().tracer:
             self.logger.info("Application Insights configured from environment variables")
         else:
             self.logger.info("Using console logging, App Insights not available from environment")
@@ -217,7 +217,7 @@ class ApplicationBootstrap(ApplicationBootstrapInterface):
 
         # Create the enhanced config repository - this loads configs to os.environ by default
         app_config_connection_string = os.getenv("AZURE_APP_CONFIGURATION_CONNECTION_STRING")
-        self.config_repository = create_enhanced_config_repository(
+        self.config_repository = EnhancedConfigRepository.create_enhanced_config_repository(
             app_config_connection_string=app_config_connection_string,
             secrets_repository=self.secrets_repository,
             auto_load_to_environ=True,  # Explicitly enable auto-loading
@@ -247,7 +247,9 @@ class ApplicationBootstrap(ApplicationBootstrapInterface):
                 "operation": "telemetry_upgrade_phase3",
                 "component": "ApplicationBootstrap",
                 "bootstrap_phase": "telemetry_upgrade",
-                "currently_has_app_insights": bool(telemetry_manager.tracer),
+                "currently_has_app_insights": bool(
+                    TelemetryManager.telemetry_manager_instance().tracer
+                ),
             },
         )
 
@@ -256,10 +258,12 @@ class ApplicationBootstrap(ApplicationBootstrapInterface):
             self.logger.warning("Config repository not available, skipping telemetry upgrade")
             return
 
-        upgrade_attempted = telemetry_manager.try_upgrade_from_config(self.config_repository)
+        upgrade_attempted = TelemetryManager.telemetry_manager_instance().try_upgrade_from_config(
+            self.config_repository
+        )
 
         if upgrade_attempted:
-            if telemetry_manager.tracer:
+            if TelemetryManager.telemetry_manager_instance().tracer:
                 self.logger.info(
                     "Successfully upgraded to Application Insights from loaded configuration"
                 )
@@ -357,240 +361,239 @@ class ApplicationBootstrap(ApplicationBootstrapInterface):
         """
         return self._bootstrap_completed
 
+    @staticmethod
+    def initialize_application(
+        secrets_repository: SecretsRepositoryInterface | None = None,
+    ) -> EnhancedConfigRepositoryInterface:
+        """
+        Convenience function to perform complete application bootstrap.
 
-def initialize_application(
-    secrets_repository: SecretsRepositoryInterface | None = None,
-) -> EnhancedConfigRepositoryInterface:
-    """
-    Convenience function to perform complete application bootstrap.
+        This is the main entry point for application initialization. It handles
+        the complete bootstrap sequence and returns the configured repository.
 
-    This is the main entry point for application initialization. It handles
-    the complete bootstrap sequence and returns the configured repository.
+        Args:
+            secrets_repository: Optional secrets repository for Key Vault integration
 
-    Args:
-        secrets_repository: Optional secrets repository for Key Vault integration
+        Returns:
+            Configured enhanced configuration repository with all configs loaded
 
-    Returns:
-        Configured enhanced configuration repository with all configs loaded
+        Example:
+            # Simple initialization
+            config_repo = initialize_application()
 
-    Example:
-        # Simple initialization
-        config_repo = initialize_application()
+            # With secrets repository
+            from src.repositories.secrets_repository import create_secrets_repository
+            secrets_repo = create_secrets_repository()
+            config_repo = initialize_application(secrets_repository=secrets_repo)
 
-        # With secrets repository
-        from src.repositories.secrets_repository import create_secrets_repository
-        secrets_repo = create_secrets_repository()
-        config_repo = initialize_application(secrets_repository=secrets_repo)
+            # After initialization, use standard os.environ access
+            app_insights_key = os.environ.get("APPLICATIONINSIGHTS_CONNECTION_STRING")
+        """
+        bootstrap = ApplicationBootstrap(secrets_repository=secrets_repository)
+        repo = bootstrap.initialize()
+        pass
+        ApplicationBootstrap._last_initialized_repo = repo
+        return repo
 
-        # After initialization, use standard os.environ access
-        app_insights_key = os.environ.get("APPLICATIONINSIGHTS_CONNECTION_STRING")
-    """
-    bootstrap = ApplicationBootstrap(secrets_repository=secrets_repository)
-    repo = bootstrap.initialize()
-    global _last_initialized_repo
-    _last_initialized_repo = repo
-    return repo
+    _last_initialized_repo: EnhancedConfigRepositoryInterface | None = None
 
+    @staticmethod
+    def get_last_initialized_repo() -> EnhancedConfigRepositoryInterface | None:
+        """Return the most recent config repo produced by ``initialize_application()``.
 
-_last_initialized_repo: EnhancedConfigRepositoryInterface | None = None
+        Used by ``vibey.bootstrap.bootstrap.services.package_facade.PackageFacade.refresh_setting()`` to re-read named keys at
+        runtime without re-running the full bootstrap. Returns None until
+        ``initialize_application()`` has been called.
+        """
+        return ApplicationBootstrap._last_initialized_repo
 
+    @staticmethod
+    def create_ai_processing_service() -> Any:  # pragma: no cover
+        """
+        Factory function to create fully initialized AIProcessingService with all dependencies.
 
-def get_last_initialized_repo() -> EnhancedConfigRepositoryInterface | None:
-    """Return the most recent config repo produced by ``initialize_application()``.
+        Legacy v1 factory — not part of the public API (not exported from
+        vibey_bootstrap.__init__) and excluded from coverage. Will be removed in
+        a future major.
 
-    Used by ``vibey.bootstrap.bootstrap.package_facade.refresh_setting()`` to re-read named keys at
-    runtime without re-running the full bootstrap. Returns None until
-    ``initialize_application()`` has been called.
-    """
-    return _last_initialized_repo
+        This function creates all required repositories and wires them into the service layer.
+        It uses environment variables loaded during application bootstrap.
 
+        This is the recommended way to create the service in production code.
 
-def create_ai_processing_service() -> Any:  # pragma: no cover
-    """
-    Factory function to create fully initialized AIProcessingService with all dependencies.
+        Returns:
+            Fully initialized AIProcessingService instance
 
-    Legacy v1 factory — not part of the public API (not exported from
-    vibey_bootstrap.__init__) and excluded from coverage. Will be removed in
-    a future major.
+        Raises:
+            ValueError: If required environment variables are missing
 
-    This function creates all required repositories and wires them into the service layer.
-    It uses environment variables loaded during application bootstrap.
+        Example:
+            # After bootstrap completes, create the service
+            config_repo = initialize_application()
+            service = create_ai_processing_service()
 
-    This is the recommended way to create the service in production code.
+            # Use in controller
+            controller = AIProcessingController(service=service)
+        """
+        logger = BootstrapLogging.get_bootstrap_logger(__name__)
 
-    Returns:
-        Fully initialized AIProcessingService instance
-
-    Raises:
-        ValueError: If required environment variables are missing
-
-    Example:
-        # After bootstrap completes, create the service
-        config_repo = initialize_application()
-        service = create_ai_processing_service()
-
-        # Use in controller
-        controller = AIProcessingController(service=service)
-    """
-    logger = get_bootstrap_logger(__name__)
-
-    logger.info(
-        "Creating AI Processing Service with all repository dependencies",
-        extra={
-            "operation": "create_ai_processing_service",
-            "component": "ApplicationBootstrap",
-        },
-    )
-
-    # Import repositories (delayed to avoid circular imports)
-    from src.repositories.ai_service_repository import AIServiceRepository
-    from src.repositories.blob_storage_repository import BlobStorageRepository
-    from src.repositories.postgresql_repository import PostgreSQLRepository
-    from src.repositories.service_bus_repository import ServiceBusRepository
-    from src.repositories.sharepoint_repository import SharePointRepository
-    from src.repositories.vector_store_repository import VectorStoreRepository
-    from src.services.ai_processing_service import AIProcessingService
-
-    # Create BlobStorageRepository
-    blob_connection_string = os.getenv("AZURE_STORAGE_CONNECTION_STRING")
-    if not blob_connection_string:
-        raise ValueError("AZURE_STORAGE_CONNECTION_STRING environment variable is required")
-
-    blob_repo = BlobStorageRepository(
-        connection_string=blob_connection_string,
-        container_name=os.getenv("AZURE_STORAGE_CONTAINER_NAME", "payroll-data"),
-    )
-    logger.debug("BlobStorageRepository created")
-
-    # Create SharePointRepository (or mock for local dev)
-    USE_MOCK_SHAREPOINT = os.getenv("USE_MOCK_SHAREPOINT", "false").lower() == "true"
-
-    if USE_MOCK_SHAREPOINT:
-        # Use mock SharePoint repository for local development
-        from src.repositories.mock_sharepoint_repository import MockSharePointRepository
-
-        sharepoint_repo = MockSharePointRepository()
-        logger.warning(
-            "Using MOCK SharePoint repository - LOCAL DEVELOPMENT ONLY",
+        logger.info(
+            "Creating AI Processing Service with all repository dependencies",
             extra={
-                "operation": "create_mock_sharepoint_repository",
+                "operation": "create_ai_processing_service",
                 "component": "ApplicationBootstrap",
-                "warning": "Mock data will be used instead of real SharePoint files",
             },
         )
-    else:
-        # Use real SharePoint repository
-        AZURE_CLIENT_ID = os.getenv("AZURE_CLIENT_ID")
-        AZURE_CLIENT_SECRET = os.getenv("AZURE_CLIENT_SECRET")
-        AZURE_TENANT_ID = os.getenv("AZURE_TENANT_ID")
-        SHAREPOINT_SITE_URL = os.getenv("SHAREPOINT_SITE_URL")
 
-        if not all([AZURE_CLIENT_ID, AZURE_CLIENT_SECRET, AZURE_TENANT_ID]):
-            raise ValueError(
-                "SharePoint credentials (CLIENT_ID, CLIENT_SECRET, TENANT_ID) are required"
+        # Import repositories (delayed to avoid circular imports)
+        from src.repositories.ai_service_repository import AIServiceRepository
+        from src.repositories.blob_storage_repository import BlobStorageRepository
+        from src.repositories.postgresql_repository import PostgreSQLRepository
+        from src.repositories.service_bus_repository import ServiceBusRepository
+        from src.repositories.sharepoint_repository import SharePointRepository
+        from src.repositories.vector_store_repository import VectorStoreRepository
+        from src.services.ai_processing_service import AIProcessingService
+
+        # Create BlobStorageRepository
+        blob_connection_string = os.getenv("AZURE_STORAGE_CONNECTION_STRING")
+        if not blob_connection_string:
+            raise ValueError("AZURE_STORAGE_CONNECTION_STRING environment variable is required")
+
+        blob_repo = BlobStorageRepository(
+            connection_string=blob_connection_string,
+            container_name=os.getenv("AZURE_STORAGE_CONTAINER_NAME", "payroll-data"),
+        )
+        logger.debug("BlobStorageRepository created")
+
+        # Create SharePointRepository (or mock for local dev)
+        USE_MOCK_SHAREPOINT = os.getenv("USE_MOCK_SHAREPOINT", "false").lower() == "true"
+
+        if USE_MOCK_SHAREPOINT:
+            # Use mock SharePoint repository for local development
+            from src.repositories.mock_sharepoint_repository import MockSharePointRepository
+
+            sharepoint_repo = MockSharePointRepository()
+            logger.warning(
+                "Using MOCK SharePoint repository - LOCAL DEVELOPMENT ONLY",
+                extra={
+                    "operation": "create_mock_sharepoint_repository",
+                    "component": "ApplicationBootstrap",
+                    "warning": "Mock data will be used instead of real SharePoint files",
+                },
             )
+        else:
+            # Use real SharePoint repository
+            AZURE_CLIENT_ID = os.getenv("AZURE_CLIENT_ID")
+            AZURE_CLIENT_SECRET = os.getenv("AZURE_CLIENT_SECRET")
+            AZURE_TENANT_ID = os.getenv("AZURE_TENANT_ID")
+            SHAREPOINT_SITE_URL = os.getenv("SHAREPOINT_SITE_URL")
 
-        if not SHAREPOINT_SITE_URL:
-            raise ValueError("SHAREPOINT_SITE_URL environment variable is required")
+            if not all([AZURE_CLIENT_ID, AZURE_CLIENT_SECRET, AZURE_TENANT_ID]):
+                raise ValueError(
+                    "SharePoint credentials (CLIENT_ID, CLIENT_SECRET, TENANT_ID) are required"
+                )
 
-        sharepoint_repo = SharePointRepository(
-            client_id=AZURE_CLIENT_ID,
-            client_secret=AZURE_CLIENT_SECRET,
-            tenant_id=AZURE_TENANT_ID,
-            site_url=SHAREPOINT_SITE_URL,
+            if not SHAREPOINT_SITE_URL:
+                raise ValueError("SHAREPOINT_SITE_URL environment variable is required")
+
+            sharepoint_repo = SharePointRepository(
+                client_id=AZURE_CLIENT_ID,
+                client_secret=AZURE_CLIENT_SECRET,
+                tenant_id=AZURE_TENANT_ID,
+                site_url=SHAREPOINT_SITE_URL,
+            )
+            logger.debug("SharePointRepository created")
+
+        # Create PostgreSQLRepository
+        db_host = os.getenv("DATABASE_HOST")
+        db_name = os.getenv("DATABASE_NAME")
+        db_user = os.getenv("DATABASE_USER")
+        db_password = os.getenv("DATABASE_PASSWORD")
+
+        if not all([db_host, db_name, db_user, db_password]):
+            raise ValueError("Database credentials (HOST, NAME, USER, PASSWORD) are required")
+
+        db_repo = PostgreSQLRepository(
+            host=db_host,
+            database=db_name,
+            user=db_user,
+            password=db_password,
+            port=int(os.getenv("DATABASE_PORT", "5432")),
         )
-        logger.debug("SharePointRepository created")
+        logger.debug("PostgreSQLRepository created")
 
-    # Create PostgreSQLRepository
-    db_host = os.getenv("DATABASE_HOST")
-    db_name = os.getenv("DATABASE_NAME")
-    db_user = os.getenv("DATABASE_USER")
-    db_password = os.getenv("DATABASE_PASSWORD")
+        # Create AIServiceRepository (needed before VectorStoreRepository)
+        openai_endpoint = os.getenv("AZURE_OPENAI_ENDPOINT")
+        openai_api_key = os.getenv("AZURE_OPENAI_KEY")
 
-    if not all([db_host, db_name, db_user, db_password]):
-        raise ValueError("Database credentials (HOST, NAME, USER, PASSWORD) are required")
+        if not all([openai_endpoint, openai_api_key]):
+            raise ValueError("Azure OpenAI credentials (ENDPOINT, KEY) are required")
 
-    db_repo = PostgreSQLRepository(
-        host=db_host,
-        database=db_name,
-        user=db_user,
-        password=db_password,
-        port=int(os.getenv("DATABASE_PORT", "5432")),
-    )
-    logger.debug("PostgreSQLRepository created")
+        ai_repo = AIServiceRepository(
+            endpoint=openai_endpoint,
+            api_key=openai_api_key,
+            api_version=os.getenv("AZURE_OPENAI_API_VERSION", "2024-02-15-preview"),
+        )
+        logger.debug("AIServiceRepository created")
 
-    # Create AIServiceRepository (needed before VectorStoreRepository)
-    openai_endpoint = os.getenv("AZURE_OPENAI_ENDPOINT")
-    openai_api_key = os.getenv("AZURE_OPENAI_KEY")
+        # Create VectorStoreRepository (uses OpenAI for embeddings)
+        search_endpoint = os.getenv("AZURE_SEARCH_ENDPOINT")
+        search_api_key = os.getenv("AZURE_SEARCH_KEY")
+        embedding_model = os.getenv("AZURE_OPENAI_EMBEDDING_MODEL", "text-embedding-ada-002")
 
-    if not all([openai_endpoint, openai_api_key]):
-        raise ValueError("Azure OpenAI credentials (ENDPOINT, KEY) are required")
+        if not all([search_endpoint, search_api_key]):
+            raise ValueError("Azure AI Search credentials (ENDPOINT, KEY) are required")
 
-    ai_repo = AIServiceRepository(
-        endpoint=openai_endpoint,
-        api_key=openai_api_key,
-        api_version=os.getenv("AZURE_OPENAI_API_VERSION", "2024-02-15-preview"),
-    )
-    logger.debug("AIServiceRepository created")
+        vector_repo = VectorStoreRepository(
+            search_endpoint=search_endpoint,
+            search_api_key=search_api_key,
+            openai_endpoint=openai_endpoint,
+            openai_api_key=openai_api_key,
+            embedding_model=embedding_model,
+        )
+        logger.debug("VectorStoreRepository created")
 
-    # Create VectorStoreRepository (uses OpenAI for embeddings)
-    search_endpoint = os.getenv("AZURE_SEARCH_ENDPOINT")
-    search_api_key = os.getenv("AZURE_SEARCH_KEY")
-    embedding_model = os.getenv("AZURE_OPENAI_EMBEDDING_MODEL", "text-embedding-ada-002")
+        # Create ServiceBusRepository (or mock for local dev)
+        USE_MOCK_SERVICE_BUS = os.getenv("USE_MOCK_SERVICE_BUS", "false").lower() == "true"
 
-    if not all([search_endpoint, search_api_key]):
-        raise ValueError("Azure AI Search credentials (ENDPOINT, KEY) are required")
+        if USE_MOCK_SERVICE_BUS:
+            # Use mock Service Bus repository for local development
+            from src.repositories.mock_service_bus_repository import MockServiceBusRepository
 
-    vector_repo = VectorStoreRepository(
-        search_endpoint=search_endpoint,
-        search_api_key=search_api_key,
-        openai_endpoint=openai_endpoint,
-        openai_api_key=openai_api_key,
-        embedding_model=embedding_model,
-    )
-    logger.debug("VectorStoreRepository created")
+            sb_repo = MockServiceBusRepository()
+            logger.warning(
+                "Using MOCK Service Bus repository - LOCAL DEVELOPMENT ONLY",
+                extra={
+                    "operation": "create_mock_service_bus_repository",
+                    "component": "ApplicationBootstrap",
+                    "warning": "Messages will be logged locally, NOT sent to Azure Service Bus",
+                },
+            )
+        else:
+            # Use real Service Bus repository
+            sb_connection_string = os.getenv("SERVICE_BUS_CONNECTION_STRING")
+            if not sb_connection_string:
+                raise ValueError("SERVICE_BUS_CONNECTION_STRING environment variable is required")
 
-    # Create ServiceBusRepository (or mock for local dev)
-    USE_MOCK_SERVICE_BUS = os.getenv("USE_MOCK_SERVICE_BUS", "false").lower() == "true"
+            sb_repo = ServiceBusRepository(connection_string=sb_connection_string)
+            logger.debug("ServiceBusRepository created")
 
-    if USE_MOCK_SERVICE_BUS:
-        # Use mock Service Bus repository for local development
-        from src.repositories.mock_service_bus_repository import MockServiceBusRepository
+        # Create AIProcessingService with all dependencies
+        service = AIProcessingService(
+            blob_repo=blob_repo,
+            sharepoint_repo=sharepoint_repo,
+            db_repo=db_repo,
+            vector_repo=vector_repo,
+            ai_repo=ai_repo,
+            sb_repo=sb_repo,
+        )
 
-        sb_repo = MockServiceBusRepository()
-        logger.warning(
-            "Using MOCK Service Bus repository - LOCAL DEVELOPMENT ONLY",
+        logger.info(
+            "AI Processing Service created successfully",
             extra={
-                "operation": "create_mock_service_bus_repository",
+                "operation": "create_ai_processing_service_complete",
                 "component": "ApplicationBootstrap",
-                "warning": "Messages will be logged locally, NOT sent to Azure Service Bus",
             },
         )
-    else:
-        # Use real Service Bus repository
-        sb_connection_string = os.getenv("SERVICE_BUS_CONNECTION_STRING")
-        if not sb_connection_string:
-            raise ValueError("SERVICE_BUS_CONNECTION_STRING environment variable is required")
 
-        sb_repo = ServiceBusRepository(connection_string=sb_connection_string)
-        logger.debug("ServiceBusRepository created")
-
-    # Create AIProcessingService with all dependencies
-    service = AIProcessingService(
-        blob_repo=blob_repo,
-        sharepoint_repo=sharepoint_repo,
-        db_repo=db_repo,
-        vector_repo=vector_repo,
-        ai_repo=ai_repo,
-        sb_repo=sb_repo,
-    )
-
-    logger.info(
-        "AI Processing Service created successfully",
-        extra={
-            "operation": "create_ai_processing_service_complete",
-            "component": "ApplicationBootstrap",
-        },
-    )
-
-    return service
+        return service

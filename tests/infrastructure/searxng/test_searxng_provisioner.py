@@ -8,18 +8,16 @@ from pathlib import Path
 
 import pytest
 
-from vibey.application.engine.acp.interfaces.searxng_provisioner_interface import (
+from vibey.application.engine.services.interfaces.searxng_provisioner_interface import (
     SearxngProvisionerInterface,
 )
-from vibey.domain.engine.searxng import SEARXNG_IMAGE
-from vibey.infrastructure.engine.searxng.container_runtime import (
-    ContainerRuntime,
-    RuntimeOutcome,
-    RuntimeProblem,
-    RuntimeRefusal,
-)
-from vibey.infrastructure.engine.searxng.searxng_files import SearxngFiles
-from vibey.infrastructure.engine.searxng.searxng_provisioner import SearxngProvisioner
+from vibey.domain.engine.services.searxng import Searxng
+from vibey.infrastructure.engine.models.runtime_outcome import RuntimeOutcome
+from vibey.infrastructure.engine.models.runtime_problem import RuntimeProblem
+from vibey.infrastructure.engine.models.runtime_refusal import RuntimeRefusal
+from vibey.infrastructure.engine.services.container_runtime import ContainerRuntime
+from vibey.infrastructure.engine.services.searxng_files import SearxngFiles
+from vibey.infrastructure.engine.services.searxng_provisioner import SearxngProvisioner
 
 RUNTIME = "/opt/homebrew/bin/podman"
 _REAL_CONNECTS = SearxngProvisioner.__dict__["_connects"]
@@ -135,7 +133,9 @@ def test_a_fresh_machine_offers_the_pinned_image_on_vibeys_port(tmp_path: Path) 
         False,
     )
     assert found.port == 28180
-    assert SEARXNG_IMAGE.split("sha256:")[1].startswith(found.short) and len(found.short) == 12
+    assert (
+        Searxng.SEARXNG_IMAGE.split("sha256:")[1].startswith(found.short) and len(found.short) == 12
+    )
     assert health.asked == [("http://127.0.0.1:28180", None)]
 
 
@@ -163,11 +163,11 @@ def test_prepare_pulls_the_pinned_image_then_writes_the_files(tmp_path: Path) ->
     prepared = provisioner.prepare()
 
     assert prepared.ok and "podman" in prepared.detail
-    assert runtime.calls == [("context", RUNTIME), ("pull", RUNTIME, SEARXNG_IMAGE)]
+    assert runtime.calls == [("context", RUNTIME), ("pull", RUNTIME, Searxng.SEARXNG_IMAGE)]
     record = provisioner.record()
     assert record is not None
     assert (record.image, record.port, record.label, record.runtime) == (
-        SEARXNG_IMAGE,
+        Searxng.SEARXNG_IMAGE,
         28180,
         "dev.vibey.searxng",
         RUNTIME,
@@ -231,7 +231,7 @@ def test_purge_removes_the_image_and_the_files(tmp_path: Path) -> None:
     runtime.removed = RuntimeOutcome(ok=False, detail="image in use")
 
     assert provisioner.purge() == ["the image was kept: image in use"]
-    assert ("rmi", RUNTIME, SEARXNG_IMAGE) in runtime.calls
+    assert ("rmi", RUNTIME, Searxng.SEARXNG_IMAGE) in runtime.calls
     assert provisioner.record() is None and not provisioner.image_present()
     assert provisioner.purge() == []
 
@@ -369,7 +369,7 @@ EARLIER = "docker.io/searxng/searxng@sha256:" + "ab" * 32
 
 def _installed_earlier(tmp_path: Path) -> str:
     """What an earlier vibey, pinning `EARLIER`, wrote; its marker."""
-    from vibey.domain.engine.searxng import SearxngPlan
+    from vibey.domain.engine.services.searxng_plan import SearxngPlan
 
     earlier = SearxngFiles(tmp_path / "searxng", plan=SearxngPlan(pinned=EARLIER))
     return earlier.ensure(
@@ -387,7 +387,7 @@ def test_vibeys_own_searxng_from_an_earlier_pin_is_never_busy(tmp_path: Path) ->
     assert provisioner.busy() == ""
     found = provisioner.offer()
     assert found.answering and found.provisioned
-    assert found.outdated == f"{'ab' * 6} -> {SEARXNG_IMAGE.rpartition(':')[2][:12]}"
+    assert found.outdated == f"{'ab' * 6} -> {Searxng.SEARXNG_IMAGE.rpartition(':')[2][:12]}"
     assert "a newer pinned image is available" in provisioner.refusal()
     assert provisioner.answering()
 
@@ -397,7 +397,7 @@ def test_an_update_keeps_the_marker_and_writes_the_pinned_image(tmp_path: Path) 
     provisioner = _provisioner(tmp_path)
     assert provisioner.prepare().ok
     record = provisioner.record()
-    assert record is not None and record.image == SEARXNG_IMAGE and record.marker == marker
+    assert record is not None and record.image == Searxng.SEARXNG_IMAGE and record.marker == marker
     assert provisioner.offer().outdated == "" and provisioner.refusal() == ""
 
 
@@ -445,7 +445,7 @@ def test_an_update_pulls_with_the_recorded_runtime_not_the_one_found_now(tmp_pat
     assert provisioner.prepare().ok
     assert runtime.calls == [
         ("context", RUNTIME),
-        ("pull", RUNTIME, SEARXNG_IMAGE),
+        ("pull", RUNTIME, Searxng.SEARXNG_IMAGE),
         ("rm", RUNTIME, "501"),
         ("rmi", RUNTIME, EARLIER),
     ]
@@ -494,10 +494,7 @@ def test_doctor_says_how_to_fix_a_recorded_runtime_that_is_gone(tmp_path: Path) 
 def test_the_remedy_follows_the_cause_and_gone_is_told_apart(tmp_path: Path) -> None:
     """Review 1 S-3: a runtime that is gone can be put back or replaced; one that is there but
     refused may still run the old container, so that is said first."""
-    from vibey.infrastructure.engine.searxng.searxng_provisioner import (
-        RUNTIME_GONE_REMEDY,
-        RUNTIME_REFUSED_REMEDY,
-    )
+    from vibey.infrastructure.engine.services.searxng_provisioner import SearxngProvisioner
 
     runtime = Runtime()
     provisioner = _provisioner(tmp_path, runtime)
@@ -505,21 +502,21 @@ def test_the_remedy_follows_the_cause_and_gone_is_told_apart(tmp_path: Path) -> 
     provisioner.prepare()
     assert not provisioner.runtime_gone()
     runtime.refuse = RuntimeProblem.GONE
-    assert provisioner.refusal().endswith(RUNTIME_GONE_REMEDY)
+    assert provisioner.refusal().endswith(SearxngProvisioner.RUNTIME_GONE_REMEDY)
     assert provisioner.runtime_gone()
     runtime.refuse = RuntimeProblem.SHARED_WRITE
-    assert provisioner.refusal().endswith(RUNTIME_REFUSED_REMEDY)
+    assert provisioner.refusal().endswith(SearxngProvisioner.RUNTIME_REFUSED_REMEDY)
     assert "chmod g-w,o-w" in provisioner.refusal()
     assert not provisioner.runtime_gone()
     prepared = provisioner.prepare()
-    assert not prepared.ok and prepared.detail.endswith(RUNTIME_REFUSED_REMEDY)
+    assert not prepared.ok and prepared.detail.endswith(SearxngProvisioner.RUNTIME_REFUSED_REMEDY)
 
 
 def test_gone_is_told_apart_by_the_reason_never_by_the_wording(tmp_path: Path) -> None:
     """Review 2 N2-5: the remedy and `runtime_gone` follow `vet`'s typed reason. A refusal whose
     text happens to end as a gone one's does (a runtime named so), but whose reason is another,
     is never taken for gone."""
-    from vibey.infrastructure.engine.searxng.searxng_provisioner import RUNTIME_REFUSED_REMEDY
+    from vibey.infrastructure.engine.services.searxng_provisioner import SearxngProvisioner
 
     runtime = Runtime()
     provisioner = _provisioner(tmp_path, runtime)
@@ -531,7 +528,7 @@ def test_gone_is_told_apart_by_the_reason_never_by_the_wording(tmp_path: Path) -
 
     runtime.vet = lambda path: Worded(path, RuntimeProblem.FOREIGN_OWNER)  # type: ignore[method-assign]
     assert not provisioner.runtime_gone()
-    assert provisioner.refusal().endswith(RUNTIME_REFUSED_REMEDY)
+    assert provisioner.refusal().endswith(SearxngProvisioner.RUNTIME_REFUSED_REMEDY)
 
 
 # -- SP-ACP Task 11b-ii: the earlier pin's image, and docker's context --------------------------

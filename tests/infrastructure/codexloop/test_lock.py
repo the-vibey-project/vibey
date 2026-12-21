@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from tests.application.codexloop.fakes import FakeLogger
-from vibey.infrastructure.codexloop.lock import AdvisoryFileLock
+from vibey.infrastructure.codexloop.services.advisory_file_lock import AdvisoryFileLock
 
 _DEAD_PID = 2_147_483_647
 
@@ -82,7 +82,7 @@ def test_permission_error_on_kill_treats_pid_as_alive(
         del pid, sig
         raise PermissionError
 
-    monkeypatch.setattr("vibey.infrastructure.codexloop.lock.os.kill", _deny)
+    monkeypatch.setattr("vibey.infrastructure.codexloop.services.advisory_file_lock.os.kill", _deny)
     assert lock.acquire("held") is False
     assert (tmp_path / "held.lock").is_file()
 
@@ -97,7 +97,9 @@ def test_unknown_oserror_on_kill_treats_pid_as_alive(
         del pid, sig
         raise OSError("unknown errno")
 
-    monkeypatch.setattr("vibey.infrastructure.codexloop.lock.os.kill", _unknown)
+    monkeypatch.setattr(
+        "vibey.infrastructure.codexloop.services.advisory_file_lock.os.kill", _unknown
+    )
     assert lock.acquire("held") is False
 
 
@@ -110,7 +112,9 @@ def test_publish_file_exists_error_is_not_acquired(
         del src, dst
         raise FileExistsError
 
-    monkeypatch.setattr("vibey.infrastructure.codexloop.lock.os.link", _exists)
+    monkeypatch.setattr(
+        "vibey.infrastructure.codexloop.services.advisory_file_lock.os.link", _exists
+    )
     assert lock.acquire("race") is False
 
 
@@ -121,5 +125,5 @@ def test_publish_oserror_is_not_acquired(tmp_path: Path, monkeypatch: pytest.Mon
         del src, dst
         raise OSError("disk full")
 
-    monkeypatch.setattr("vibey.infrastructure.codexloop.lock.os.link", _fail)
+    monkeypatch.setattr("vibey.infrastructure.codexloop.services.advisory_file_lock.os.link", _fail)
     assert lock.acquire("io") is False

@@ -74,7 +74,7 @@ under the `cli/` 100% floor. The build itself is `gap-release-single-file-2`.
 - [ ] `dict(CONSOLE_SCRIPTS) == tomllib.load(pyproject)["project"]["scripts"]`, so a script
       renamed or added in `pyproject.toml` without updating this table fails the suite.
 - [ ] `MULTICALL.main(["vibey", "--version"])` raises `SystemExit(0)` and prints
-      `f"vibey {vibey.__version__}"` (a real call, no substitution).
+      `f"vibey {vibey.domain.engine.models.vibey_version.VibeyVersion.CURRENT}"` (a real call, no substitution).
 - [ ] 100% branch coverage of `src/vibey/cli/*`.
 
 ## Tests to write first (TDD)

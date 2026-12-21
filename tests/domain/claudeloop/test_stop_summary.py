@@ -8,7 +8,7 @@ rendering logic (every fallback branch) needs direct coverage here too.
 
 from __future__ import annotations
 
-from vibey.domain.claudeloop.stop_summary import StopSummaryInput, render_stop_summary
+from vibey.domain.claudeloop.services.stop_summary_input import StopSummaryInput
 
 
 def _input(**overrides: object) -> StopSummaryInput:
@@ -31,7 +31,7 @@ def _input(**overrides: object) -> StopSummaryInput:
 
 
 def test_full_summary_includes_every_field() -> None:
-    output = render_stop_summary(_input())
+    output = StopSummaryInput.render_stop_summary(_input())
     assert "run-1" in output
     assert "operator stop" in output
     assert "`sess-1`" in output
@@ -48,30 +48,30 @@ def test_full_summary_includes_every_field() -> None:
 
 
 def test_falls_back_when_no_plan_checklist_items() -> None:
-    output = render_stop_summary(_input(remaining_plan_items=()))
+    output = StopSummaryInput.render_stop_summary(_input(remaining_plan_items=()))
     assert "No checklist items remaining" in output
 
 
 def test_falls_back_when_no_structured_remaining_work() -> None:
-    output = render_stop_summary(_input(remaining_work=()))
+    output = StopSummaryInput.render_stop_summary(_input(remaining_work=()))
     assert "No structured remaining_work reported" in output
 
 
 def test_falls_back_when_no_savepoint_yet() -> None:
-    output = render_stop_summary(_input(latest_savepoint=None))
+    output = StopSummaryInput.render_stop_summary(_input(latest_savepoint=None))
     assert "No save points created yet" in output
 
 
 def test_falls_back_when_git_changes_blank() -> None:
-    output = render_stop_summary(_input(git_changes="   "))
+    output = StopSummaryInput.render_stop_summary(_input(git_changes="   "))
     assert "No git changes detected for this run" in output
 
 
 def test_falls_back_when_session_id_unknown() -> None:
-    output = render_stop_summary(_input(session_id=None))
+    output = StopSummaryInput.render_stop_summary(_input(session_id=None))
     assert "_unknown_" in output
 
 
 def test_falls_back_when_last_summary_empty() -> None:
-    output = render_stop_summary(_input(last_summary=""))
+    output = StopSummaryInput.render_stop_summary(_input(last_summary=""))
     assert "_none_" in output

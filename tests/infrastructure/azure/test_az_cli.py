@@ -11,31 +11,25 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
+from vibey.infrastructure.engine.services.interfaces.az_cli_executor_interface import (
+    AzCliExecutorInterface,
+)
 
-from vibey.domain.engine.deployment import (
-    AzureTargetScope,
-    CostBoundary,
-    DeploymentConsent,
-    DeploymentSpec,
-    IdentityAuthority,
-    RecoveryPolicy,
-    TopologyConfig,
-    VerificationContract,
-)
-from vibey.infrastructure.engine.azure.arm import (
-    DEFAULT_IMAGE,
-    UnsupportedTopology,
-    render_template,
-)
-from vibey.infrastructure.engine.azure.az_cli import (
-    AZ_CLI_ENV_ALLOW,
-    AzCliClientAdapter,
-    AzCliError,
-    AzCliSubprocessExecutor,
-    MutationNotAuthorized,
-)
-from vibey.infrastructure.engine.azure.interfaces import AzCliExecutorInterface
-from vibey.infrastructure.engine.engines.claudeloop_process import CommandResult
+from vibey.domain.engine.models.cost_boundary import CostBoundary
+from vibey.domain.engine.models.identity_authority import IdentityAuthority
+from vibey.domain.engine.models.recovery_policy import RecoveryPolicy
+from vibey.domain.engine.models.topology_config import TopologyConfig
+from vibey.domain.engine.models.verification_contract import VerificationContract
+from vibey.domain.engine.services.azure_target_scope import AzureTargetScope
+from vibey.domain.engine.services.deployment_consent import DeploymentConsent
+from vibey.domain.engine.services.deployment_spec import DeploymentSpec
+from vibey.infrastructure.engine.models.az_cli import AzCli
+from vibey.infrastructure.engine.models.az_cli_error import AzCliError
+from vibey.infrastructure.engine.models.command_result import CommandResult
+from vibey.infrastructure.engine.models.mutation_not_authorized import MutationNotAuthorized
+from vibey.infrastructure.engine.services.az_cli_client_adapter import AzCliClientAdapter
+from vibey.infrastructure.engine.services.az_cli_subprocess_executor import AzCliSubprocessExecutor
+from vibey.infrastructure.engine.services.unsupported_topology import UnsupportedTopology
 
 NOW = datetime(2026, 8, 19, tzinfo=UTC)
 
@@ -110,7 +104,7 @@ class FakeExecutor:
 
 
 def test_render_template_shapes_a_container_app_from_the_spec() -> None:
-    template = render_template(_spec())
+    template = UnsupportedTopology.render_template(_spec())
 
     env, app = template["resources"]
     assert env["type"] == "Microsoft.App/managedEnvironments"
@@ -121,11 +115,13 @@ def test_render_template_shapes_a_container_app_from_the_spec() -> None:
     ingress = app["properties"]["configuration"]["ingress"]
     assert ingress["external"] is True
     assert ingress["allowInsecure"] is False  # tls_enabled
-    assert template["parameters"]["image"]["defaultValue"] == DEFAULT_IMAGE
+    assert template["parameters"]["image"]["defaultValue"] == UnsupportedTopology.DEFAULT_IMAGE
 
 
 def test_render_template_without_ingress_and_with_custom_image() -> None:
-    template = render_template(_spec(ingress=False), image="example.azurecr.io/app:1")
+    template = UnsupportedTopology.render_template(
+        _spec(ingress=False), image="example.azurecr.io/app:1"
+    )
 
     _, app = template["resources"]
     assert app["properties"]["configuration"]["ingress"] is None
@@ -134,7 +130,7 @@ def test_render_template_without_ingress_and_with_custom_image() -> None:
 
 def test_render_template_refuses_unknown_topologies() -> None:
     with pytest.raises(UnsupportedTopology):
-        render_template(_spec(service_type="kubernetes_fleet"))
+        UnsupportedTopology.render_template(_spec(service_type="kubernetes_fleet"))
 
 
 # ── the adapter ──────────────────────────────────────────────────────────────
@@ -288,7 +284,7 @@ def test_the_az_environment_is_declared_and_carries_no_vibey_secret(
 
     env = AzCliSubprocessExecutor().environment.build()
 
-    assert "AZURE_CONFIG_DIR" in AZ_CLI_ENV_ALLOW
+    assert "AZURE_CONFIG_DIR" in AzCli.AZ_CLI_ENV_ALLOW
     assert env["AZURE_CONFIG_DIR"] == "/home/worker/.azure"
     assert env["AZURE_CORE_OUTPUT"] == "json"
     assert env["AZURE_DEFAULTS_GROUP"] == "rg"

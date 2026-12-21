@@ -24,15 +24,15 @@ from typing import Any
 
 import pytest
 
-from vibey.infrastructure.gh import github_state
-from vibey.infrastructure.gh.forge_github import GitHubForge
-from vibey.infrastructure.gh.gh_transport import GhTransport
-from vibey.infrastructure.gh.interfaces.gh_transport_interface import GhTransportInterface
+from vibey.infrastructure.gh.services.gh_transport import GhTransport
+from vibey.infrastructure.gh.services.git_hub_forge import GitHubForge
+from vibey.infrastructure.gh.services.github_state import GithubState
+from vibey.infrastructure.gh.services.interfaces.gh_transport_interface import GhTransportInterface
 
 MARKER = "vibey-gh-transport-test"
-PATTERN = github_state.marker_pattern(MARKER)
+PATTERN = GithubState.marker_pattern(MARKER)
 # A body with the things a joined command line hides: spaces, a newline, a quote.
-BODY = github_state.render_body(MARKER, {"n": 1}, "State", 'two words\nand "a quote"')
+BODY = GithubState.render_body(MARKER, {"n": 1}, "State", 'two words\nand "a quote"')
 MUTATION = (
     "mutation($id:ID!,$body:String!){updateIssueComment(input:{id:$id,body:$body})"
     "{issueComment{id}}}"
@@ -214,7 +214,7 @@ def key(*argv: str) -> str:
 
 def test_the_transport_is_the_declared_seam_and_the_one_github_state_rides_on():
     assert isinstance(GhTransport(), GhTransportInterface)
-    assert isinstance(github_state._transport, GhTransport)
+    assert isinstance(GithubState._transport, GhTransport)
     assert GhTransport().executable == "gh"
 
 
@@ -421,7 +421,7 @@ def test_survey_is_tidys_runner_when_there_is_no_client_at_all(witness, tmp_path
 )
 def test_gh_json_is_unchanged(witness, workdir, args, answer, outcome):
     witness.fake.script({key(*args): answer})
-    seen = witness.compare(lambda: Before.gh_json(*args), lambda: github_state.gh_json(*args))
+    seen = witness.compare(lambda: Before.gh_json(*args), lambda: GithubState.gh_json(*args))
     assert seen["outcome"] == outcome
     assert seen["invocations"] == [{"argv": list(args), "cwd": str(workdir), "stdin": None}]
 
@@ -431,14 +431,14 @@ def test_repository_asks_gh_only_when_the_environment_does_not_say(witness, work
     witness.fake.script(
         {key("repo", "view", "--json", "nameWithOwner"): {"out": '{"nameWithOwner": "o/r"}'}}
     )
-    seen = witness.compare(Before.repository, github_state.repository)
+    seen = witness.compare(Before.repository, GithubState.repository)
     assert seen["outcome"] == ("returned", "o/r")
     assert seen["invocations"] == [
         {"argv": ["repo", "view", "--json", "nameWithOwner"], "cwd": str(workdir), "stdin": None}
     ]
 
     monkeypatch.setenv("GH_REPO", "explicit/repository")
-    seen = witness.compare(Before.repository, github_state.repository)
+    seen = witness.compare(Before.repository, GithubState.repository)
     assert seen == {
         "outcome": ("returned", "explicit/repository"),
         "invocations": [],
@@ -488,7 +488,7 @@ def test_upsert_comment_builds_the_same_command(
     witness.fake.script({key(*argv): {"out": "{}"}})
     seen = witness.compare(
         lambda: Before.upsert_comment(7, BODY, comments, PATTERN, subject=subject),
-        lambda: github_state.upsert_comment(
+        lambda: GithubState.upsert_comment(
             7, BODY, comments, PATTERN, subject=subject, forge=forge
         ),
     )
@@ -505,7 +505,7 @@ def test_upsert_comment_resolves_the_repository_through_the_same_call(
     witness.fake.script({key(*view): {"out": '{"nameWithOwner": "o/r"}'}, key(*CREATE): {}})
     seen = witness.compare(
         lambda: Before.upsert_comment(7, BODY, [], PATTERN),
-        lambda: github_state.upsert_comment(7, BODY, [], PATTERN, forge=forge),
+        lambda: GithubState.upsert_comment(7, BODY, [], PATTERN, forge=forge),
     )
     assert [call["argv"] for call in seen["invocations"]] == [view, CREATE]
 
@@ -517,7 +517,7 @@ def test_upsert_comment_fails_the_same_way(witness, workdir, monkeypatch):
     comments = [{**STATE, "databaseId": 9}]
     seen = witness.compare(
         lambda: Before.upsert_comment(7, BODY, comments, PATTERN, error="could not save"),
-        lambda: github_state.upsert_comment(
+        lambda: GithubState.upsert_comment(
             7, BODY, comments, PATTERN, error="could not save", forge=forge
         ),
     )
@@ -526,7 +526,7 @@ def test_upsert_comment_fails_the_same_way(witness, workdir, monkeypatch):
     nameless = [STATE]
     seen = witness.compare(
         lambda: Before.upsert_comment(7, BODY, nameless, PATTERN),
-        lambda: github_state.upsert_comment(7, BODY, nameless, PATTERN, forge=forge),
+        lambda: GithubState.upsert_comment(7, BODY, nameless, PATTERN, forge=forge),
     )
     assert seen == {
         "outcome": (

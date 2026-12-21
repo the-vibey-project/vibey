@@ -6,32 +6,28 @@ from uuid import uuid4
 
 import pytest
 
-from vibey.domain.engine.engine import EngineId
-from vibey.domain.engine.interfaces import (
-    ActorInterface,
-    ActorResolverInterface,
-    EventKindResolverInterface,
-    LedgerQueryInterface,
-    LedgerSearchResultInterface,
-)
-from vibey.domain.engine.ledger import EventKind, Provenance, UnrecognizedEventKind, digest_event
-from vibey.domain.engine.ledger_query import (
-    ACTORS,
-    DEFAULT_SEARCH_LIMIT,
-    DIGEST_HEX_LENGTH,
-    EVENT_KINDS,
-    SELF_ACTOR,
-    Actor,
-    ActorResolver,
-    ActorScope,
-    EventKindResolver,
-    InvalidLedgerQuery,
-    LedgerQuery,
+from vibey.domain.engine.models.actor import Actor
+from vibey.domain.engine.models.actor_scope import ActorScope
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.invalid_ledger_query import InvalidLedgerQuery
+from vibey.domain.engine.models.ledger_search_result import (
     LedgerSearchResult,
 )
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.models.unrecognized_event_kind import UnrecognizedEventKind
+from vibey.domain.engine.services.actor_resolver import ActorResolver
+from vibey.domain.engine.services.event_kind_resolver import EventKindResolver
+from vibey.domain.engine.services.interfaces.actor_resolver_interface import ActorResolverInterface
+from vibey.domain.engine.services.interfaces.event_kind_resolver_interface import (
+    EventKindResolverInterface,
+)
+from vibey.domain.engine.services.interfaces.ledger_query_interface import LedgerQueryInterface
+from vibey.domain.engine.services.ledger import Ledger
+from vibey.domain.engine.services.ledger_query import LedgerQuery
 
 T0 = datetime(2026, 9, 18, 12, 0, tzinfo=UTC)
-DIGEST = digest_event({"question_id": "q1"})
+DIGEST = Ledger.digest_event({"question_id": "q1"})
 
 
 # -- actors -----------------------------------------------------------------
@@ -49,7 +45,9 @@ def test_every_provenance_resolves_to_the_provenance_column(provenance: Provenan
 
 
 def test_the_self_label_means_events_vibey_wrote_itself() -> None:
-    assert ActorResolver().resolve(SELF_ACTOR) == Actor(ActorScope.SELF, SELF_ACTOR)
+    assert ActorResolver().resolve(LedgerQuery.SELF_ACTOR) == Actor(
+        ActorScope.SELF, LedgerQuery.SELF_ACTOR
+    )
 
 
 def test_labels_are_read_case_insensitively_and_trimmed() -> None:
@@ -64,7 +62,7 @@ def test_a_deployment_can_choose_its_own_self_label() -> None:
     assert resolver.self_name == "Conductor"
     assert resolver.resolve("conductor") == Actor(ActorScope.SELF, "Conductor")
     with pytest.raises(InvalidLedgerQuery):
-        resolver.resolve(SELF_ACTOR)
+        resolver.resolve(LedgerQuery.SELF_ACTOR)
 
 
 def test_the_self_label_wins_when_it_shadows_an_engine() -> None:
@@ -77,7 +75,11 @@ def test_an_unknown_actor_names_every_label_that_would_have_worked() -> None:
         ActorResolver().resolve("mallory")
     message = str(caught.value)
     assert "'mallory'" in message
-    for label in [*(e.value for e in EngineId), *(p.value for p in Provenance), SELF_ACTOR]:
+    for label in [
+        *(e.value for e in EngineId),
+        *(p.value for p in Provenance),
+        LedgerQuery.SELF_ACTOR,
+    ]:
         assert label in message
 
 
@@ -100,7 +102,7 @@ def test_a_kind_this_vibey_does_not_know_is_searched_for_as_written() -> None:
     # Case is kept: the stored text is matched exactly, and a newer vibey's
     # values are as case-sensitive as this one's.
     assert resolver.resolve("futurekindx") == UnrecognizedEventKind("futurekindx")
-    assert EVENT_KINDS.resolve("FutureKindX") == UnrecognizedEventKind("FutureKindX")
+    assert LedgerQuery.event_kinds().resolve("FutureKindX") == UnrecognizedEventKind("FutureKindX")
 
 
 def test_a_strict_resolver_refuses_an_unknown_kind_and_lists_the_kinds() -> None:
@@ -130,7 +132,7 @@ def test_a_query_can_mix_known_and_unrecognized_kinds() -> None:
 
 def test_an_empty_query_asks_for_the_latest_events() -> None:
     query = LedgerQuery()
-    assert query.limit == DEFAULT_SEARCH_LIMIT
+    assert query.limit == LedgerQuery.DEFAULT_SEARCH_LIMIT
     assert query.kinds == frozenset()
     assert (query.event_id, query.digest, query.actor, query.text) == (None, None, None, None)
     assert (query.since, query.until) == (None, None)
@@ -168,12 +170,12 @@ def test_a_digest_is_normalised_to_lowercase_without_whitespace() -> None:
 
 
 def test_the_digest_length_is_the_ledgers_own() -> None:
-    assert len(DIGEST) == DIGEST_HEX_LENGTH
+    assert len(DIGEST) == LedgerQuery.DIGEST_HEX_LENGTH
 
 
 @pytest.mark.parametrize(
     "digest",
-    [DIGEST[:12], DIGEST + "0", "z" * DIGEST_HEX_LENGTH, "", "test-digest-1"],
+    [DIGEST[:12], DIGEST + "0", "z" * LedgerQuery.DIGEST_HEX_LENGTH, "", "test-digest-1"],
     ids=["prefix", "too-long", "not-hex", "empty", "not-a-digest"],
 )
 def test_anything_but_a_full_hex_digest_is_refused(digest: str) -> None:
@@ -220,8 +222,8 @@ def test_the_result_carries_the_events_and_the_truncation() -> None:
 
 
 def test_the_classes_satisfy_their_declared_seams() -> None:
-    assert isinstance(ACTORS, ActorResolverInterface)
-    assert isinstance(EVENT_KINDS, EventKindResolverInterface)
-    assert isinstance(Actor(ActorScope.SELF, SELF_ACTOR), ActorInterface)
+    assert isinstance(LedgerQuery.actors(), ActorResolverInterface)
+    assert isinstance(LedgerQuery.event_kinds(), EventKindResolverInterface)
+    assert isinstance(Actor(ActorScope.SELF, LedgerQuery.SELF_ACTOR), Actor)
     assert isinstance(LedgerQuery(), LedgerQueryInterface)
-    assert isinstance(LedgerSearchResult(events=(), truncated=False), LedgerSearchResultInterface)
+    assert isinstance(LedgerSearchResult(events=(), truncated=False), LedgerSearchResult)

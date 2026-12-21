@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import time
 
-from vibey.infrastructure.bootstrap.identity import TokenCache
+from vibey.infrastructure.bootstrap.repositories.token_cache import TokenCache
 
 
 def test_token_cache_stores_and_returns() -> None:

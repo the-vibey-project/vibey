@@ -52,7 +52,7 @@ from tests.scripts.triaged_delivery_world import (
     FakeWorld,
     ScratchTickets,
 )
-from vibey.bootstrap.engine.bootstrap import migrations_dir
+from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
 
 pytestmark = pytest.mark.integration
 REPOSITORY = "the-vibey-project/vibey"
@@ -93,7 +93,9 @@ def scratch() -> Iterator[tuple[FakeWorld, ScratchTickets]]:
     # Other suites drop and rebuild `public` in this worker's database; bring it back to
     # migrated-and-granted first, as they do.
     owner = os.environ["VIBEY_TEST_DATABASE_URL"]
-    asyncio.run(TestDatabaseRoles.from_environ(os.environ).restore(owner, migrations_dir()))
+    asyncio.run(
+        TestDatabaseRoles.from_environ(os.environ).restore(owner, BootstrapSupport.migrations_dir())
+    )
     tickets = ScratchTickets(owner)
     tickets.reset()
     world = FakeWorld(tickets, REPOSITORY)

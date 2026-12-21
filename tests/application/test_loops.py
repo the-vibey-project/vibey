@@ -3,23 +3,18 @@
 alone: which loop each engine sits in, the model and what chooses it at every effort, the
 by-effort order, and the ladder."""
 
-from vibey.application.engine.dto import EffortChoice, EngineContext
-from vibey.application.engine.interfaces.loops import LoopCatalogInterface
-from vibey.application.engine.loops import LOOP_CATALOG, LoopCatalog
-from vibey.domain.engine.effort import (
-    BUILD_LADDER,
-    BUILD_LADDER_EXHAUSTED,
-    PHASE_BASE_EFFORT,
-    Effort,
-)
-from vibey.domain.engine.engine import (
-    RENAMED_ENGINES,
-    EngineDescriptor,
-    EngineId,
-    EngineInvocation,
-    EngineTier,
-    Loop,
-)
+from vibey.application.engine.contracts.effort_choice import EffortChoice
+from vibey.application.engine.contracts.engine_context import EngineContext
+from vibey.application.engine.services.interfaces.loop_catalog_interface import LoopCatalogInterface
+from vibey.application.engine.services.loop_catalog import LoopCatalog
+from vibey.domain.engine.models.effort import Effort
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.engine_invocation import EngineInvocation
+from vibey.domain.engine.models.engine_tier import EngineTier
+from vibey.domain.engine.models.loop import Loop
+from vibey.domain.engine.services.effort_support import EffortSupport
+from vibey.domain.engine.services.engine import Engine
+from vibey.domain.engine.services.engine_descriptor import EngineDescriptor
 
 
 def _descriptor(
@@ -71,7 +66,7 @@ def _every(argv: tuple[str, ...], *, notes: str = "") -> dict[Effort, EngineInvo
 
 
 def test_the_shared_catalog_satisfies_its_interface() -> None:
-    assert isinstance(LOOP_CATALOG, LoopCatalogInterface)
+    assert isinstance(LoopCatalog.loop_catalog(), LoopCatalogInterface)
 
 
 def test_the_sovereign_default_comes_first_and_each_engine_sits_in_its_tiers_loop() -> None:
@@ -103,9 +98,9 @@ def test_the_report_names_the_efforts_the_default_loop_the_paid_default_and_the_
     assert report.efforts == tuple(Effort)
     assert report.default_loop is Loop.PAIDLOOP
     assert report.paid_default_engine is EngineId.CLAUDELOOP
-    assert report.ladder.phase_base == PHASE_BASE_EFFORT
-    assert report.ladder.build_attempts == BUILD_LADDER
-    assert report.ladder.exhausted_after == BUILD_LADDER_EXHAUSTED == 6
+    assert report.ladder.phase_base == EffortSupport.PHASE_BASE_EFFORT
+    assert report.ladder.build_attempts == EffortSupport.BUILD_LADDER
+    assert report.ladder.exhausted_after == EffortSupport.BUILD_LADDER_EXHAUSTED == 6
     assert report.ladder.rotates_when_effort_rises is True
 
 
@@ -173,7 +168,7 @@ def test_an_engine_whose_name_changed_meaning_says_what_it_became() -> None:
 
     (engine,) = LoopCatalog().report([_context(local)]).loops[1].engines
 
-    assert engine.notes == (RENAMED_ENGINES[EngineId.QWENLOOP],)
+    assert engine.notes == (Engine.renamed_engines()[EngineId.QWENLOOP],)
     assert "gptossloop" in engine.notes[0]
 
 

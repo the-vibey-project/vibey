@@ -16,7 +16,7 @@ from pathlib import Path
 import pytest
 
 from tests.infrastructure.gh.test_impact_git import git, write
-from vibey.cli.gh.cli import main
+from vibey.cli.gh.services.cli import Cli
 
 FILES = {
     "pyproject.toml": (
@@ -55,7 +55,7 @@ def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 def run(capsys: pytest.CaptureFixture[str], *argv: str) -> tuple[int, str, str]:
-    status = main(list(argv))
+    status = Cli.main(list(argv))
     captured = capsys.readouterr()
     return status, captured.out, captured.err
 

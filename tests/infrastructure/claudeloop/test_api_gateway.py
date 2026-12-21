@@ -8,12 +8,8 @@ from typing import Any
 
 import pytest
 
-from vibey.infrastructure.claudeloop.api.gateway import (
-    AnthropicApiGateway,
-    _collect_paginated,
-    _serialize,
-)
-from vibey.infrastructure.claudeloop.api.introspect import DiscoveredMethod
+from vibey.infrastructure.claudeloop.controllers.anthropic_api_gateway import AnthropicApiGateway
+from vibey.infrastructure.claudeloop.controllers.discovered_method import DiscoveredMethod
 
 
 @dataclass
@@ -42,20 +38,25 @@ class _Page:
 
 
 def test_serialize_model_dump_stream_and_nested_containers() -> None:
-    assert _serialize(_Model("x")) == {"value": "x"}
-    assert _serialize(_Stream()) == {"stream": "<streaming response>"}
-    assert _serialize([_Model("a"), {"k": _Model("b")}]) == [
+    assert AnthropicApiGateway._serialize(_Model("x")) == {"value": "x"}
+    assert AnthropicApiGateway._serialize(_Stream()) == {"stream": "<streaming response>"}
+    assert AnthropicApiGateway._serialize([_Model("a"), {"k": _Model("b")}]) == [
         {"value": "a"},
         {"k": {"value": "b"}},
     ]
-    assert _serialize(7) == 7
+    assert AnthropicApiGateway._serialize(7) == 7
 
 
 def test_collect_paginated_honors_max_items_across_pages() -> None:
     first = _Page(["a", "b"], has_more=True, next_data=["c", "d", "e"])
-    assert _collect_paginated(first, max_items=3) == ["a", "b", "c"]
+    assert AnthropicApiGateway._collect_paginated(first, max_items=3) == ["a", "b", "c"]
     first_again = _Page(["a", "b"], has_more=True, next_data=["c", "d"])
-    assert _collect_paginated(first_again, max_items=None) == ["a", "b", "c", "d"]
+    assert AnthropicApiGateway._collect_paginated(first_again, max_items=None) == [
+        "a",
+        "b",
+        "c",
+        "d",
+    ]
 
 
 def test_invoke_rejects_method_outside_provider_surface() -> None:
@@ -75,18 +76,20 @@ def test_invoke_rejects_method_outside_provider_surface() -> None:
 def test_navigate_resource() -> None:
     from types import SimpleNamespace
 
-    from vibey.infrastructure.claudeloop.api.gateway import _navigate_resource
+    from vibey.infrastructure.claudeloop.controllers.anthropic_api_gateway import (
+        AnthropicApiGateway,
+    )
 
     # Create nested mock client structure
     client = SimpleNamespace()
     client.messages = SimpleNamespace()
     client.messages.create = lambda: "created"
 
-    result = _navigate_resource(client, ("messages",))
+    result = AnthropicApiGateway._navigate_resource(client, ("messages",))
     assert hasattr(result, "create")
     assert result.create() == "created"
 
-    result_nested = _navigate_resource(client, ("messages", "create"))
+    result_nested = AnthropicApiGateway._navigate_resource(client, ("messages", "create"))
     assert result_nested() == "created"
 
 
@@ -94,7 +97,7 @@ def test_collect_paginated_stops_early_when_max_items_reached() -> None:
     """Cover the break statement when max_items is hit mid-page."""
     first = _Page(["a", "b"], has_more=True, next_data=["c"])
     # Request only 2 items, should stop before fetching next page
-    result = _collect_paginated(first, max_items=2)
+    result = AnthropicApiGateway._collect_paginated(first, max_items=2)
     assert result == ["a", "b"]
 
 
@@ -105,7 +108,7 @@ def test_collect_paginated_with_data_attribute_none() -> None:
         data = None
         has_more = False
 
-    result = _collect_paginated(_PageNone(), max_items=None)
+    result = AnthropicApiGateway._collect_paginated(_PageNone(), max_items=None)
     assert result == []
 
 
@@ -116,9 +119,15 @@ def test_invoke_with_method_none_auto_discovers() -> None:
     gateway = AnthropicApiGateway()
 
     with (
-        patch("vibey.infrastructure.claudeloop.api.gateway.build_client") as mock_client,
-        patch("vibey.infrastructure.claudeloop.api.gateway.resolve_callable") as mock_resolve,
-        patch("vibey.infrastructure.claudeloop.api.gateway.load_json_payload") as mock_load,
+        patch(
+            "vibey.infrastructure.claudeloop.controllers.providers.Providers.build_client"
+        ) as mock_client,
+        patch(
+            "vibey.infrastructure.claudeloop.controllers.discovered_method.DiscoveredMethod.resolve_callable"
+        ) as mock_resolve,
+        patch(
+            "vibey.infrastructure.claudeloop.controllers.json_io.JsonIo.load_json_payload"
+        ) as mock_load,
     ):
         # Set up mocks with proper signature
         mock_load.return_value = {}
@@ -154,10 +163,18 @@ def test_invoke_with_json_body() -> None:
     )
 
     with (
-        patch("vibey.infrastructure.claudeloop.api.gateway.build_client") as mock_client,
-        patch("vibey.infrastructure.claudeloop.api.gateway.resolve_callable") as mock_resolve,
-        patch("vibey.infrastructure.claudeloop.api.gateway.load_json_payload") as mock_load,
-        patch("vibey.infrastructure.claudeloop.api.gateway.build_call_kwargs") as mock_kwargs,
+        patch(
+            "vibey.infrastructure.claudeloop.controllers.providers.Providers.build_client"
+        ) as mock_client,
+        patch(
+            "vibey.infrastructure.claudeloop.controllers.discovered_method.DiscoveredMethod.resolve_callable"
+        ) as mock_resolve,
+        patch(
+            "vibey.infrastructure.claudeloop.controllers.json_io.JsonIo.load_json_payload"
+        ) as mock_load,
+        patch(
+            "vibey.infrastructure.claudeloop.controllers.scalar_param.ScalarParam.build_call_kwargs"
+        ) as mock_kwargs,
     ):
         mock_load.return_value = {"model": "claude-3-sonnet-20240620"}
         mock_kwargs.return_value = {"model": "claude-3-sonnet-20240620"}
@@ -200,10 +217,18 @@ def test_invoke_with_raw_response() -> None:
     )
 
     with (
-        patch("vibey.infrastructure.claudeloop.api.gateway.build_client") as mock_client,
-        patch("vibey.infrastructure.claudeloop.api.gateway.resolve_callable") as mock_resolve,
-        patch("vibey.infrastructure.claudeloop.api.gateway.load_json_payload") as mock_load,
-        patch("vibey.infrastructure.claudeloop.api.gateway.build_call_kwargs") as mock_kwargs,
+        patch(
+            "vibey.infrastructure.claudeloop.controllers.providers.Providers.build_client"
+        ) as mock_client,
+        patch(
+            "vibey.infrastructure.claudeloop.controllers.discovered_method.DiscoveredMethod.resolve_callable"
+        ) as mock_resolve,
+        patch(
+            "vibey.infrastructure.claudeloop.controllers.json_io.JsonIo.load_json_payload"
+        ) as mock_load,
+        patch(
+            "vibey.infrastructure.claudeloop.controllers.scalar_param.ScalarParam.build_call_kwargs"
+        ) as mock_kwargs,
     ):
         mock_load.return_value = {}
         mock_kwargs.return_value = {}
@@ -239,10 +264,18 @@ def test_invoke_with_streaming_response() -> None:
     )
 
     with (
-        patch("vibey.infrastructure.claudeloop.api.gateway.build_client") as mock_client,
-        patch("vibey.infrastructure.claudeloop.api.gateway.resolve_callable") as mock_resolve,
-        patch("vibey.infrastructure.claudeloop.api.gateway.load_json_payload") as mock_load,
-        patch("vibey.infrastructure.claudeloop.api.gateway.build_call_kwargs") as mock_kwargs,
+        patch(
+            "vibey.infrastructure.claudeloop.controllers.providers.Providers.build_client"
+        ) as mock_client,
+        patch(
+            "vibey.infrastructure.claudeloop.controllers.discovered_method.DiscoveredMethod.resolve_callable"
+        ) as mock_resolve,
+        patch(
+            "vibey.infrastructure.claudeloop.controllers.json_io.JsonIo.load_json_payload"
+        ) as mock_load,
+        patch(
+            "vibey.infrastructure.claudeloop.controllers.scalar_param.ScalarParam.build_call_kwargs"
+        ) as mock_kwargs,
     ):
         mock_load.return_value = {}
         mock_kwargs.return_value = {}
@@ -278,10 +311,18 @@ def test_invoke_with_pagination() -> None:
     )
 
     with (
-        patch("vibey.infrastructure.claudeloop.api.gateway.build_client") as mock_client,
-        patch("vibey.infrastructure.claudeloop.api.gateway.resolve_callable") as mock_resolve,
-        patch("vibey.infrastructure.claudeloop.api.gateway.load_json_payload") as mock_load,
-        patch("vibey.infrastructure.claudeloop.api.gateway.build_call_kwargs") as mock_kwargs,
+        patch(
+            "vibey.infrastructure.claudeloop.controllers.providers.Providers.build_client"
+        ) as mock_client,
+        patch(
+            "vibey.infrastructure.claudeloop.controllers.discovered_method.DiscoveredMethod.resolve_callable"
+        ) as mock_resolve,
+        patch(
+            "vibey.infrastructure.claudeloop.controllers.json_io.JsonIo.load_json_payload"
+        ) as mock_load,
+        patch(
+            "vibey.infrastructure.claudeloop.controllers.scalar_param.ScalarParam.build_call_kwargs"
+        ) as mock_kwargs,
     ):
         mock_load.return_value = {}
         mock_kwargs.return_value = {}

@@ -17,13 +17,15 @@ from typing import Any
 import asyncpg
 import pytest
 
-import vibey.bootstrap.engine.bootstrap as bootstrap
 from tests.db_roles import TestDatabaseRoles
-from vibey.application.engine.run_inputs_service import RunInputsService
-from vibey.domain.engine.run_input import RunInputsSettings
-from vibey.infrastructure.engine.engines.scripted_decompose import ScriptedWorkPlanProducer
-from vibey.infrastructure.engine.engines.scripted_design import ScriptedDesignProvider
-from vibey.infrastructure.engine.engines.scripted_visual import ScriptedVisualProvider
+from vibey.application.engine.services.run_inputs_service import RunInputsService
+from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
+from vibey.domain.engine.models.run_inputs_settings import RunInputsSettings
+from vibey.infrastructure.engine.services.scripted_design_provider import ScriptedDesignProvider
+from vibey.infrastructure.engine.services.scripted_visual_provider import ScriptedVisualProvider
+from vibey.infrastructure.engine.services.scripted_work_plan_producer import (
+    ScriptedWorkPlanProducer,
+)
 
 pytestmark = pytest.mark.system
 ROLES = TestDatabaseRoles.from_environ(os.environ)
@@ -40,7 +42,7 @@ def _an_empty_schema_the_application_role_runs_on(monkeypatch: pytest.MonkeyPatc
             await conn.execute("CREATE SCHEMA public")
         finally:
             await conn.close()
-        await ROLES.restore(owner, bootstrap.migrations_dir())
+        await ROLES.restore(owner, BootstrapSupport.migrations_dir())
 
     asyncio.run(fresh())
     monkeypatch.setenv("VIBEY_PG_URL", ROLES.app_dsn(owner))
@@ -50,17 +52,17 @@ async def test_the_worker_composes_run_inputs_with_the_shared_root_and_live_limi
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     calls: list[tuple[Any, Callable[[], RunInputsSettings]]] = []
-    real = bootstrap.run_inputs_service
+    real = BootstrapSupport.run_inputs_service
 
     def recording(resources: Any, limits: Callable[[], RunInputsSettings]) -> RunInputsService:
         calls.append((resources, limits))
         return real(resources, limits)
 
-    monkeypatch.setattr(bootstrap, "run_inputs_service", recording)
-    monkeypatch.setattr(bootstrap, "run_inputs_root", lambda: tmp_path / "state" / "inputs")
-    async with bootstrap.build_app() as resources:
+    monkeypatch.setattr(BootstrapSupport, "run_inputs_service", recording)
+    monkeypatch.setattr(BootstrapSupport, "run_inputs_root", lambda: tmp_path / "state" / "inputs")
+    async with BootstrapSupport.build_app() as resources:
         project = await resources.projects.create("wired", tmp_path, max_cycles=3, config={})
-        bootstrap.build_full_worker(
+        BootstrapSupport.build_full_worker(
             resources=resources,
             project=project,
             design_provider=ScriptedDesignProvider(),
@@ -71,7 +73,7 @@ async def test_the_worker_composes_run_inputs_with_the_shared_root_and_live_limi
         )
     [(given, limits)] = calls
     assert given is resources
-    assert limits is bootstrap.run_inputs_limits
+    assert limits is BootstrapSupport.run_inputs_limits
 
 
 async def test_the_worker_composes_the_snapshot_beside_the_inputs_with_the_projects_deadline(
@@ -82,8 +84,8 @@ async def test_the_worker_composes_the_snapshot_beside_the_inputs_with_the_proje
     so a sweep never takes a snapshot a session inside its deadline still holds (R10)."""
     deadlines: list[Any] = []
     inputs: list[Any] = []
-    real = bootstrap.loop_capabilities_service
-    real_inputs = bootstrap.run_inputs_service
+    real = BootstrapSupport.loop_capabilities_service
+    real_inputs = BootstrapSupport.run_inputs_service
 
     def recording(run_deadline: Any = None, **kwargs: Any) -> Any:
         deadlines.append(run_deadline)
@@ -93,15 +95,15 @@ async def test_the_worker_composes_the_snapshot_beside_the_inputs_with_the_proje
         inputs.append(resources)
         return real_inputs(resources, limits)
 
-    monkeypatch.delenv(bootstrap.ENGINE_RUN_MINUTES_ENV, raising=False)
-    monkeypatch.setattr(bootstrap, "loop_capabilities_service", recording)
-    monkeypatch.setattr(bootstrap, "run_inputs_service", recording_inputs)
-    monkeypatch.setattr(bootstrap, "run_inputs_root", lambda: tmp_path / "state" / "inputs")
-    async with bootstrap.build_app() as resources:
+    monkeypatch.delenv(BootstrapSupport.ENGINE_RUN_MINUTES_ENV, raising=False)
+    monkeypatch.setattr(BootstrapSupport, "loop_capabilities_service", recording)
+    monkeypatch.setattr(BootstrapSupport, "run_inputs_service", recording_inputs)
+    monkeypatch.setattr(BootstrapSupport, "run_inputs_root", lambda: tmp_path / "state" / "inputs")
+    async with BootstrapSupport.build_app() as resources:
         project = await resources.projects.create(
             "wired", tmp_path, max_cycles=3, config={"engines": {"max_run_minutes": 90}}
         )
-        bootstrap.build_full_worker(
+        BootstrapSupport.build_full_worker(
             resources=resources,
             project=project,
             design_provider=ScriptedDesignProvider(),

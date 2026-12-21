@@ -6,7 +6,7 @@ from __future__ import annotations
 import logging
 from unittest.mock import MagicMock, patch
 
-from vibey.infrastructure.bootstrap.transports.nosql import NoSqlHandler, make_nosql_handler
+from vibey.infrastructure.bootstrap.controllers.no_sql_handler import NoSqlHandler
 
 
 def _record(msg: str = "hi") -> logging.LogRecord:
@@ -17,7 +17,7 @@ def test_flush_insert_many() -> None:
     collection = MagicMock()
     client = MagicMock()
     with patch(
-        "vibey.infrastructure.bootstrap.transports.nosql._connect",
+        "vibey.infrastructure.bootstrap.controllers.no_sql_handler.NoSqlHandler._connect",
         return_value=(client, collection),
     ):
         h = NoSqlHandler(
@@ -35,4 +35,4 @@ def test_flush_insert_many() -> None:
 
 
 def test_make_factory_returns_none_without_uri() -> None:
-    assert make_nosql_handler() is None
+    assert NoSqlHandler.make_nosql_handler() is None

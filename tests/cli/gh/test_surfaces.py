@@ -9,58 +9,62 @@ import json
 
 import pytest
 
-from vibey.cli.gh import surfaces
-from vibey.cli.gh.cli import main
+from vibey.cli.gh.services.cli import Cli
+from vibey.cli.gh.services.result import Result
+from vibey.cli.gh.services.surfaces import Surfaces
+from vibey.cli.gh.services.webhook_dispatcher import WebhookDispatcher
 
 
-def _result(capability: str, arguments: list[str]) -> surfaces.Result:
-    return surfaces.Result(capability, 0, json.dumps(arguments), "")
+def _result(capability: str, arguments: list[str]) -> Result:
+    return Result(capability, 0, json.dumps(arguments), "")
 
 
 def test_registry_has_complete_five_surface_parity():
-    matrix = surfaces.parity()
-    assert set(matrix) == set(surfaces.CAPABILITIES)
-    assert all(value == surfaces.SURFACES for value in matrix.values())
+    matrix = Surfaces.parity()
+    assert set(matrix) == set(Surfaces.CAPABILITIES)
+    assert all(value == Surfaces.SURFACES for value in matrix.values())
 
 
 def test_sdk_invokes_real_cli_and_validates(monkeypatch):
-    monkeypatch.setattr("vibey.cli.gh.cli.main", lambda argv: (print(" ".join(argv)), 7)[1])
-    result = surfaces.invoke("version", ["--explain"])
+    monkeypatch.setattr(
+        "vibey.cli.gh.services.cli.Cli.main", lambda argv: (print(" ".join(argv)), 7)[1]
+    )
+    result = Surfaces.invoke("version", ["--explain"])
     assert result.exit_code == 7 and "version --explain" in result.stdout
     with pytest.raises(ValueError, match="unknown"):
-        surfaces.invoke("missing")
+        Surfaces.invoke("missing")
     with pytest.raises(TypeError, match="strings"):
-        surfaces.invoke("version", [1])  # type: ignore[list-item]
+        Surfaces.invoke("version", [1])  # type: ignore[list-item]
 
 
 def test_sdk_captures_argparse_system_exit():
-    result = surfaces.invoke("version", ["--not-real"])
+    result = Surfaces.invoke("version", ["--not-real"])
     assert result.exit_code == 2 and "unrecognized arguments" in result.stderr
 
 
 def test_api_lists_and_invokes_all_capabilities(monkeypatch):
-    monkeypatch.setattr(surfaces, "invoke", _result)
-    status, listing = surfaces.api_dispatch("GET", "/v1/capabilities")
-    assert status == 200 and set(listing["capabilities"]) == set(surfaces.CAPABILITIES)
-    for capability in surfaces.CAPABILITIES:
-        status, payload = surfaces.api_dispatch(
+    monkeypatch.setattr(Surfaces, "invoke", _result)
+    status, listing = Surfaces.api_dispatch("GET", "/v1/capabilities")
+    assert status == 200 and set(listing["capabilities"]) == set(Surfaces.CAPABILITIES)
+    for capability in Surfaces.CAPABILITIES:
+        status, payload = Surfaces.api_dispatch(
             "POST", f"/v1/capabilities/{capability}", b'{"arguments":["--help"]}'
         )
         assert status == 200 and payload["capability"] == capability
-    assert surfaces.api_dispatch("GET", "/missing")[0] == 404
-    assert surfaces.api_dispatch("POST", "/v1/capabilities/version", b"{")[0] == 400
-    assert surfaces.api_dispatch("POST", "/v1/capabilities/version", b'{"arguments":1}')[0] == 400
-    assert surfaces.api_dispatch("POST", "/v1/capabilities/nope")[0] == 400
+    assert Surfaces.api_dispatch("GET", "/missing")[0] == 404
+    assert Surfaces.api_dispatch("POST", "/v1/capabilities/version", b"{")[0] == 400
+    assert Surfaces.api_dispatch("POST", "/v1/capabilities/version", b'{"arguments":1}')[0] == 400
+    assert Surfaces.api_dispatch("POST", "/v1/capabilities/nope")[0] == 400
 
 
 def test_mcp_protocol_lists_and_invokes_all_capabilities(monkeypatch):
-    monkeypatch.setattr(surfaces, "invoke", _result)
-    initialized = surfaces.mcp_dispatch({"id": 1, "method": "initialize"})
+    monkeypatch.setattr(Surfaces, "invoke", _result)
+    initialized = Surfaces.mcp_dispatch({"id": 1, "method": "initialize"})
     assert initialized["result"]["serverInfo"]["name"] == "vibey-gh"
-    listed = surfaces.mcp_dispatch({"id": 2, "method": "tools/list"})
-    assert {tool["name"] for tool in listed["result"]["tools"]} == set(surfaces.CAPABILITIES)
-    for capability in surfaces.CAPABILITIES:
-        response = surfaces.mcp_dispatch(
+    listed = Surfaces.mcp_dispatch({"id": 2, "method": "tools/list"})
+    assert {tool["name"] for tool in listed["result"]["tools"]} == set(Surfaces.CAPABILITIES)
+    for capability in Surfaces.CAPABILITIES:
+        response = Surfaces.mcp_dispatch(
             {
                 "id": 3,
                 "method": "tools/call",
@@ -68,9 +72,9 @@ def test_mcp_protocol_lists_and_invokes_all_capabilities(monkeypatch):
             }
         )
         assert "result" in response
-    assert surfaces.mcp_dispatch({"id": 4, "method": "unknown"})["error"]["code"] == -32601
+    assert Surfaces.mcp_dispatch({"id": 4, "method": "unknown"})["error"]["code"] == -32601
     assert (
-        surfaces.mcp_dispatch(
+        Surfaces.mcp_dispatch(
             {"id": 5, "method": "tools/call", "params": {"name": "nope", "arguments": {}}}
         )["error"]["code"]
         == -32602
@@ -78,12 +82,12 @@ def test_mcp_protocol_lists_and_invokes_all_capabilities(monkeypatch):
 
 
 def test_webhook_authentication_replay_validation_and_full_parity(tmp_path):
-    dispatcher = surfaces.WebhookDispatcher(b"secret", _result)
+    dispatcher = WebhookDispatcher(b"secret", _result)
     assert dispatcher.dispatch("1", "bad", b"{}")[0] == 401
     valid_empty = b'{"capability":"version"}'
     empty_signature = "sha256=" + hmac.new(b"secret", valid_empty, hashlib.sha256).hexdigest()
     assert dispatcher.dispatch("", empty_signature, valid_empty)[0] == 409
-    for index, capability in enumerate(surfaces.CAPABILITIES):
+    for index, capability in enumerate(Surfaces.CAPABILITIES):
         body = json.dumps({"capability": capability, "arguments": ["--help"]}).encode()
         signature = "sha256=" + hmac.new(b"secret", body, hashlib.sha256).hexdigest()
         status, payload = dispatcher.dispatch(str(index), signature, body)
@@ -93,36 +97,36 @@ def test_webhook_authentication_replay_validation_and_full_parity(tmp_path):
     signature = "sha256=" + hmac.new(b"secret", bad, hashlib.sha256).hexdigest()
     assert dispatcher.dispatch("bad", signature, bad)[0] == 400
     with pytest.raises(ValueError, match="secret"):
-        surfaces.WebhookDispatcher(b"")
+        WebhookDispatcher(b"")
 
-    persistent = surfaces.WebhookDispatcher(b"secret", _result, tmp_path / "deliveries")
+    persistent = WebhookDispatcher(b"secret", _result, tmp_path / "deliveries")
     body = b'{"capability":"version"}'
     signature = "sha256=" + hmac.new(b"secret", body, hashlib.sha256).hexdigest()
     assert persistent.dispatch("persistent", signature, body)[0] == 200
-    restarted = surfaces.WebhookDispatcher(b"secret", _result, tmp_path / "deliveries")
+    restarted = WebhookDispatcher(b"secret", _result, tmp_path / "deliveries")
     assert restarted.dispatch("persistent", signature, body)[0] == 409
 
 
 def test_cli_projects_api_mcp_sdk_and_webhook(monkeypatch, capsys, tmp_path):
-    monkeypatch.setattr(surfaces, "invoke", _result)
+    monkeypatch.setattr(Surfaces, "invoke", _result)
     for name in ("api", "mcp", "sdk"):
-        assert main([name, "version", "--arguments", '["--help"]']) == 0
+        assert Cli.main([name, "version", "--arguments", '["--help"]']) == 0
     monkeypatch.setenv("VIBEY_GH_WEBHOOK_SECRET", "secret")
     monkeypatch.setenv("VIBEY_GH_WEBHOOK_STATE_DIR", str(tmp_path / "deliveries"))
-    assert main(["webhook", "version", "--delivery", "delivery"]) == 0
-    assert main(["webhook", "version", "--delivery", "delivery"]) == 1
+    assert Cli.main(["webhook", "version", "--delivery", "delivery"]) == 0
+    assert Cli.main(["webhook", "version", "--delivery", "delivery"]) == 1
     assert capsys.readouterr().out.count("version") == 4
-    assert main(["api", "version", "--arguments", "{}"]) == 1
+    assert Cli.main(["api", "version", "--arguments", "{}"]) == 1
     assert "JSON array" in capsys.readouterr().err
 
 
 def test_cli_surface_adapters_propagate_capability_failures(monkeypatch, tmp_path):
     def failed(capability, arguments):
-        return surfaces.Result(capability, 7, "", "failed")
+        return Result(capability, 7, "", "failed")
 
-    monkeypatch.setattr(surfaces, "invoke", failed)
+    monkeypatch.setattr(Surfaces, "invoke", failed)
     monkeypatch.setenv("VIBEY_GH_WEBHOOK_SECRET", "secret")
     monkeypatch.setenv("VIBEY_GH_WEBHOOK_STATE_DIR", str(tmp_path / "deliveries"))
     for name in ("api", "mcp", "sdk"):
-        assert main([name, "version"]) == 7
-    assert main(["webhook", "version", "--delivery", "failed-delivery"]) == 7
+        assert Cli.main([name, "version"]) == 7
+    assert Cli.main(["webhook", "version", "--delivery", "failed-delivery"]) == 7

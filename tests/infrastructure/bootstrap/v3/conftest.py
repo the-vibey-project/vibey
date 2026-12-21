@@ -55,11 +55,11 @@ def patch_session_post(handler: Any, recorder: PostRecorder) -> None:
 
 @pytest.fixture
 def isolated_counters():
-    from vibey.infrastructure.bootstrap.counters import _reset_counters
+    from vibey.infrastructure.bootstrap.services.counters import Counters
 
-    _reset_counters()
+    Counters._reset_counters()
     yield
-    _reset_counters()
+    Counters._reset_counters()
 
 
 def ndjson_lines(data: bytes) -> list[dict]:

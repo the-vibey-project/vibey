@@ -11,27 +11,28 @@ from pathlib import Path
 import pytest
 
 from tests.application.claudeloop.fakes import FakeClock, FakeLogger, FakeSleeper, ScriptedTurn
-from vibey.application.claudeloop.runner import AutonomousRunner
-from vibey.domain.claudeloop.budget import Budget
-from vibey.domain.claudeloop.waiting import WaitPolicyConfig
-from vibey.infrastructure.claudeloop.agent.scripted import (
-    ScriptedAgentGateway,
-    ScriptedCapacityProbe,
+from vibey.application.claudeloop.services.autonomous_runner import AutonomousRunner
+from vibey.domain.claudeloop.models.budget import Budget
+from vibey.domain.claudeloop.models.wait_policy_config import WaitPolicyConfig
+from vibey.infrastructure.claudeloop.models.scripted_turn import ScriptedTurn as InfraScriptedTurn
+from vibey.infrastructure.claudeloop.repositories.file_run_state_store import FileRunStateStore
+from vibey.infrastructure.claudeloop.repositories.git_save_point_store import GitSavePointStore
+from vibey.infrastructure.claudeloop.repositories.run_resource_store import RunResourceStore
+from vibey.infrastructure.claudeloop.services.console_progress_reporter import (
+    ConsoleProgressReporter,
 )
-from vibey.infrastructure.claudeloop.agent.scripted import ScriptedTurn as InfraScriptedTurn
-from vibey.infrastructure.claudeloop.audit import JsonlAuditLog
-from vibey.infrastructure.claudeloop.control import FileRunControl
-from vibey.infrastructure.claudeloop.events import JsonlRunEventSink
-from vibey.infrastructure.claudeloop.git_savepoints import GitSavePointStore
-from vibey.infrastructure.claudeloop.lock import FileSessionLock
-from vibey.infrastructure.claudeloop.notify import StderrNotifier
-from vibey.infrastructure.claudeloop.progress import ConsoleProgressReporter
-from vibey.infrastructure.claudeloop.resources.adapter import ResourcePortAdapter
-from vibey.infrastructure.claudeloop.resources.store import RunResourceStore
-from vibey.infrastructure.claudeloop.rundir import RunDirectory, runs_root_for
-from vibey.infrastructure.claudeloop.snapshot import RunSnapshotBuilder
-from vibey.infrastructure.claudeloop.state import FileRunStateStore
-from vibey.infrastructure.claudeloop.state_bus import FileStateBus
+from vibey.infrastructure.claudeloop.services.file_run_control import FileRunControl
+from vibey.infrastructure.claudeloop.services.file_session_lock import FileSessionLock
+from vibey.infrastructure.claudeloop.services.file_state_bus import FileStateBus
+from vibey.infrastructure.claudeloop.services.jsonl_audit_log import JsonlAuditLog
+from vibey.infrastructure.claudeloop.services.jsonl_run_event_sink import JsonlRunEventSink
+from vibey.infrastructure.claudeloop.services.resource_port_adapter import ResourcePortAdapter
+from vibey.infrastructure.claudeloop.services.run_directory import RunDirectory
+from vibey.infrastructure.claudeloop.services.run_snapshot_builder import RunSnapshotBuilder
+from vibey.infrastructure.claudeloop.services.rundir import Rundir
+from vibey.infrastructure.claudeloop.services.scripted_agent_gateway import ScriptedAgentGateway
+from vibey.infrastructure.claudeloop.services.scripted_capacity_probe import ScriptedCapacityProbe
+from vibey.infrastructure.claudeloop.services.stderr_notifier import StderrNotifier
 
 NOW = datetime(2026, 8, 12, 15, 0, tzinfo=UTC)
 
@@ -90,7 +91,7 @@ def build_system_harness(
     """Compose AutonomousRunner with real FS/git/control + scripted agent."""
     clock = clock or FakeClock(start=NOW)
     sleeper = sleeper or FakeSleeper(clock)
-    run_dir = RunDirectory.create(runs_root_for(cwd), cwd=cwd)
+    run_dir = RunDirectory.create(Rundir.runs_root_for(cwd), cwd=cwd)
     run_id = run_dir.read_meta().run_id
     event_sink = JsonlRunEventSink(run_dir.events_path, run_id=run_id)
     resource_store = RunResourceStore(run_dir.resources_root)

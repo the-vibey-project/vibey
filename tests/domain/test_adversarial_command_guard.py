@@ -10,12 +10,10 @@ from __future__ import annotations
 
 import pytest
 
-from vibey.domain.engine.command_guard import (
-    CommandClassifier,
-    CommandSecurityPolicy,
-    DestructiveCommandBlocked,
-    scan_command,
-)
+from vibey.domain.engine.models.destructive_command_blocked import DestructiveCommandBlocked
+from vibey.domain.engine.services.command_classifier import CommandClassifier
+from vibey.domain.engine.services.command_guard import CommandGuard
+from vibey.domain.engine.services.command_security_policy import CommandSecurityPolicy
 
 BLOCKED = [
     ("git  reset   --hard HEAD~1", "GIT_HARD_RESET"),
@@ -44,21 +42,21 @@ ALLOWED = ["git branch -D feature", "git reset --soft HEAD~1", "rm -rf ./build"]
 
 @pytest.mark.parametrize(("command", "rule_id"), BLOCKED, ids=[str(c) for c, _ in BLOCKED])
 def test_known_destructive_forms_are_blocked_with_their_rule(command, rule_id):
-    match = scan_command(command)
+    match = CommandGuard.scan_command(command)
     assert match is not None
     assert match.rule_id == rule_id
 
 
 @pytest.mark.parametrize("command", ALLOWED)
 def test_ordinary_commands_are_allowed(command):
-    assert scan_command(command) is None
+    assert CommandGuard.scan_command(command) is None
     assert CommandSecurityPolicy().is_allowed(command)
 
 
 def test_the_guard_over_matches_a_harmless_echo_and_fails_closed():
     # Over-blocking, not a hole: a word that merely contains a power command is stopped.
     # Pinned as today's behaviour so a tightening is a visible, deliberate change.
-    match = scan_command("echo reboot later")
+    match = CommandGuard.scan_command("echo reboot later")
     assert match is not None
     assert match.rule_id == "SYS_POWER"
 
@@ -92,7 +90,7 @@ def _unmet(command: str, reason: str):
     ],
 )
 def test_known_evasions_should_be_blocked(command):
-    assert scan_command(command) is not None
+    assert CommandGuard.scan_command(command) is not None
 
 
 _ROOT = "/work/tree"

@@ -1,4 +1,5 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
+
 """
 Interface for bootstrap logging configuration.
 
@@ -6,11 +7,14 @@ This interface defines the contract for the BootstrapLogger class that provides
 safe logging functionality during the application bootstrap phase.
 """
 
+from __future__ import annotations
+
 import logging
-from abc import ABC, abstractmethod
+from typing import Protocol, runtime_checkable
 
 
-class BootstrapLoggerInterface(ABC):
+@runtime_checkable
+class BootstrapLoggerInterface(Protocol):
     """
     Interface for bootstrap logging manager.
 
@@ -19,8 +23,7 @@ class BootstrapLoggerInterface(ABC):
     """
 
     @classmethod
-    @abstractmethod
-    def configure_bootstrap_logging(cls, level: str = "INFO") -> None:
+    def configure_bootstrap_logging(cls, level: str = ...) -> None:
         """
         Configure basic logging that works before full configuration is loaded.
 
@@ -33,7 +36,6 @@ class BootstrapLoggerInterface(ABC):
         pass
 
     @classmethod
-    @abstractmethod
     def is_bootstrap_configured(cls) -> bool:
         """
         Check if bootstrap logging is configured.
@@ -44,7 +46,6 @@ class BootstrapLoggerInterface(ABC):
         pass
 
     @classmethod
-    @abstractmethod
     def create_logger(cls, name: str) -> logging.Logger:
         """
         Create a logger with bootstrap configuration if not already done.

@@ -1,14 +1,18 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
+
 """
 Interface for Secrets Repository.
 
 Defines contract for accessing secrets from Azure Key Vault or other secret stores.
 """
 
-from abc import ABC, abstractmethod
+from __future__ import annotations
+
+from typing import Protocol, runtime_checkable
 
 
-class SecretsRepositoryInterface(ABC):
+@runtime_checkable
+class SecretsRepositoryInterface(Protocol):
     """
     Abstract interface for secrets repository operations.
 
@@ -22,7 +26,6 @@ class SecretsRepositoryInterface(ABC):
     - Supports multiple backends (Key Vault, local files, environment, etc.)
     """
 
-    @abstractmethod
     def get_secret(self, secret_name: str) -> str | None:
         """
         Retrieve a secret value by name.
@@ -38,7 +41,6 @@ class SecretsRepositoryInterface(ABC):
         """
         pass
 
-    @abstractmethod
     def set_secret(self, secret_name: str, secret_value: str) -> bool:
         """
         Store a secret value (if backend supports writes).
@@ -56,7 +58,6 @@ class SecretsRepositoryInterface(ABC):
         """
         pass
 
-    @abstractmethod
     def delete_secret(self, secret_name: str) -> bool:
         """
         Delete a secret (if backend supports deletion).
@@ -73,7 +74,6 @@ class SecretsRepositoryInterface(ABC):
         """
         pass
 
-    @abstractmethod
     def list_secrets(self) -> dict[str, str]:
         """
         List all available secrets (names only for security).
@@ -86,7 +86,6 @@ class SecretsRepositoryInterface(ABC):
         """
         pass
 
-    @abstractmethod
     def is_available(self) -> bool:
         """
         Check if secrets repository is available and accessible.

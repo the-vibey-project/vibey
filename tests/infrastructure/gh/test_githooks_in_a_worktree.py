@@ -26,8 +26,8 @@ from pathlib import Path
 
 import pytest
 
-from vibey.infrastructure.gh.config import GhConfig
-from vibey.infrastructure.gh.install import HOOKS, HOOKS_DIR, TEMPLATES, render_hook
+from vibey.infrastructure.gh.models.gh_config import GhConfig
+from vibey.infrastructure.gh.services.action import Action
 
 STUB_VIBEY_GH = """#!/bin/sh
 case "$1" in
@@ -85,18 +85,18 @@ def layout(tmp_path: Path) -> tuple[Path, Path, Path, dict[str, str]]:
     _git(main, env, "config", "commit.gpgsign", "false")
     _git(main, env, "remote", "add", "origin", str(remote))
 
-    hooks = main / HOOKS_DIR
+    hooks = main / Action.HOOKS_DIR
     hooks.mkdir()
     cfg = GhConfig(root=main)
-    for hook in HOOKS:
+    for hook in Action.HOOKS:
         rendered = hooks / hook
-        rendered.write_text(render_hook(TEMPLATES / hook, cfg), encoding="utf-8")
+        rendered.write_text(Action.render_hook(Action.TEMPLATES / hook, cfg), encoding="utf-8")
         rendered.chmod(0o755)
         local = hooks / f"{hook}.local"
         local.write_text(LOCAL_HOOK.format(hook=hook, log=log))
         local.chmod(0o755)
-    _git(main, env, "config", "core.hooksPath", HOOKS_DIR)
-    _git(main, env, "add", HOOKS_DIR)
+    _git(main, env, "config", "core.hooksPath", Action.HOOKS_DIR)
+    _git(main, env, "add", Action.HOOKS_DIR)
     _git(main, env, "commit", "-q", "-m", "chore: carry the hooks")
     _git(main, env, "push", "-q", "origin", "main")
     _git(main, env, "worktree", "add", "-q", str(worktree), "-b", "feature")
@@ -128,9 +128,9 @@ def test_each_rendered_hook_reaches_its_local_sibling(layout, where):
     assert "Made-With: the stub in test_githooks_in_a_worktree" in message
 
 
-@pytest.mark.parametrize("hook", HOOKS)
+@pytest.mark.parametrize("hook", Action.HOOKS)
 def test_a_rendered_hook_never_spells_a_path_inside_dot_git(hook):
     """`.git` is a directory only in a plain clone; in a linked worktree it is a file."""
-    text = render_hook(TEMPLATES / hook, GhConfig(root=Path(".")))
+    text = Action.render_hook(Action.TEMPLATES / hook, GhConfig(root=Path(".")))
     assert ".git/" not in text
     assert f'"$(dirname "$0")/{hook}.local"' in text

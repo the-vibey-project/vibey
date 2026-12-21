@@ -11,16 +11,17 @@ from typing import Any
 
 import pytest
 
-from vibey.cli.gh import cli
-from vibey.infrastructure.gh import install
-from vibey.infrastructure.gh.config import (
-    GhConfig,
-    PlatformConfig,
-    RepositoryProfileConfig,
-    load_config,
+import vibey.cli.gh.services.cli as cli
+from vibey.cli.gh.services.cli import Cli
+from vibey.infrastructure.gh.models.gh_config import GhConfig
+from vibey.infrastructure.gh.services.action import Action
+from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
+from vibey.infrastructure.gh.services.interfaces.profile_drift_interface import (
+    ProfileDriftInterface,
 )
-from vibey.infrastructure.gh.interfaces.profile_drift_interface import ProfileDriftInterface
-from vibey.infrastructure.gh.profile_drift import DESCRIPTION_FALLBACK, ProfileDrift
+from vibey.infrastructure.gh.services.platform_config import PlatformConfig
+from vibey.infrastructure.gh.services.profile_drift import ProfileDrift
+from vibey.infrastructure.gh.services.repository_profile_config import RepositoryProfileConfig
 
 REPO = "o/r"
 TOPICS = ["alpha", "beta"]
@@ -43,7 +44,8 @@ def live_for(config: GhConfig, **changes: Any) -> dict[str, Any]:
     live: dict[str, Any] = dict(config.repository_profile.settings())
     live.update(
         name="r",
-        description=config.repository_profile.description or DESCRIPTION_FALLBACK.format(name="r"),
+        description=config.repository_profile.description
+        or ProfileDrift.DESCRIPTION_FALLBACK.format(name="r"),
         topics=list(config.repository_profile.topics),
         _unread={},
     )
@@ -72,7 +74,8 @@ def served(config: GhConfig, **repo_changes: Any) -> dict[str, tuple[int, str, s
         repo.pop(name)
     repo.update(
         name="r",
-        description=config.repository_profile.description or DESCRIPTION_FALLBACK.format(name="r"),
+        description=config.repository_profile.description
+        or ProfileDrift.DESCRIPTION_FALLBACK.format(name="r"),
     )
     repo.update(repo_changes)
     return {
@@ -172,7 +175,7 @@ def test_the_writer_and_the_auditor_share_one_list_of_settings(tmp_path):
     assert set(managed) == set(RepositoryProfileConfig.FLAGS) | set(
         RepositoryProfileConfig.OPTIONAL_TEXT
     )
-    workflow = install.render_workflow(install.WORKFLOWS / "repository-profile.yml", config)
+    workflow = Action.render_workflow(Action.WORKFLOWS / "repository-profile.yml", config)
     assert json.dumps(managed, separators=(",", ":")) in workflow
 
 
@@ -273,14 +276,14 @@ class FixedDrift:
 def test_fail_check_is_a_key_that_defaults_to_advisory(tmp_path):
     assert RepositoryProfileConfig().fail_check is False
     (tmp_path / ".vibey-gh.toml").write_text("[repository_profile]\nfail_check = true\n")
-    assert load_config(tmp_path).repository_profile.fail_check is True
+    assert InfrastructureGhConfig.load_config(tmp_path).repository_profile.fail_check is True
     (tmp_path / ".vibey-gh.toml").write_text("")
-    assert load_config(tmp_path).repository_profile.fail_check is False
+    assert InfrastructureGhConfig.load_config(tmp_path).repository_profile.fail_check is False
 
 
 def test_the_survey_is_made_only_when_asked_for(tmp_path):
     config = cfg(tmp_path)
-    assert cli._settings_drift(config, surveyed=False) == ((), ())
+    assert Cli._settings_drift(config, surveyed=False) == ((), ())
 
 
 @pytest.fixture()
@@ -297,9 +300,11 @@ def checkable(tmp_path, monkeypatch):
         '[platform]\nkind = "github"\n[fingerprint]\nsources = ["src/*.py"]\n'
         "[documentation]\nenabled = false\n[tidy]\nenabled = false\n"
     )
-    (tmp_path / "src" / "a.py").write_text(f"{load_config(tmp_path).header}\nx = 1\n")
+    (tmp_path / "src" / "a.py").write_text(
+        f"{InfrastructureGhConfig.load_config(tmp_path).header}\nx = 1\n"
+    )
     monkeypatch.chdir(tmp_path)
-    assert cli.main(["install"]) == 0
+    assert Cli.main(["install"]) == 0
     return tmp_path
 
 
@@ -309,7 +314,7 @@ def audited(monkeypatch, found, unsurveyed=()):
 
 def test_check_ci_prints_the_drift_and_advises_by_default(checkable, monkeypatch, capsys):
     audited(monkeypatch, ("has_wiki is True, declared False",))
-    assert cli.main(["check", "--ci"]) == 0
+    assert Cli.main(["check", "--ci"]) == 0
     err = capsys.readouterr().err
     assert "settings drift: has_wiki is True, declared False" in err
     assert "advisory" in err
@@ -319,18 +324,18 @@ def test_check_ci_fails_on_drift_once_the_adopter_asks_for_it(checkable, monkeyp
     config = checkable / ".vibey-gh.toml"
     config.write_text(config.read_text() + "[repository_profile]\nfail_check = true\n")
     audited(monkeypatch, ("has_wiki is True, declared False",))
-    assert cli.main(["check", "--ci"]) == 1
+    assert Cli.main(["check", "--ci"]) == 1
     err = capsys.readouterr().err
     assert "settings drift: has_wiki is True, declared False" in err
     assert "advisory" not in err
-    assert cli.main(["check", "--ci", "--quiet"]) == 1
+    assert Cli.main(["check", "--ci", "--quiet"]) == 1
 
 
 def test_check_ci_never_counts_an_unsurveyed_setting_as_drift(checkable, monkeypatch, capsys):
     config = checkable / ".vibey-gh.toml"
     config.write_text(config.read_text() + "[repository_profile]\nfail_check = true\n")
     audited(monkeypatch, (), ("topics was withheld from this token",))
-    assert cli.main(["check", "--ci"]) == 0
+    assert Cli.main(["check", "--ci"]) == 0
     assert (
         "settings drift: not surveyed — topics was withheld from this token"
         in capsys.readouterr().err
@@ -342,7 +347,7 @@ def test_a_quiet_check_skips_a_survey_that_cannot_move_the_exit_code(checkable, 
         raise AssertionError("a survey that cannot move the exit code was made")
 
     monkeypatch.setattr(cli, "ProfileDrift", forbidden)
-    assert cli.main(["check", "--ci", "--quiet"]) == 0
+    assert Cli.main(["check", "--ci", "--quiet"]) == 0
 
 
 def test_a_check_without_ci_makes_no_survey(checkable, monkeypatch):
@@ -350,4 +355,4 @@ def test_a_check_without_ci_makes_no_survey(checkable, monkeypatch):
         raise AssertionError("a pre-commit check made forge round trips")
 
     monkeypatch.setattr(cli, "ProfileDrift", forbidden)
-    assert cli.main(["check"]) == 0
+    assert Cli.main(["check"]) == 0

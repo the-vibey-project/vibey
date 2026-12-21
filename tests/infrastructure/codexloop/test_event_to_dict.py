@@ -5,26 +5,25 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from vibey.domain.codexloop.capacity import PlanWindows, RateLimitWindow
-from vibey.infrastructure.codexloop.agent.events import (
-    ErrorEvent,
-    ErrorPayload,
-    ItemCompleted,
-    ItemStarted,
-    RateLimitsUpdated,
-    ThreadStarted,
-    TurnCompleted,
-    TurnFailed,
-    TurnStarted,
-    UnknownEvent,
-    Usage,
-)
-from vibey.infrastructure.codexloop.agent.gateway import _event_to_dict
+from vibey.domain.codexloop.models.plan_windows import PlanWindows
+from vibey.domain.codexloop.models.rate_limit_window import RateLimitWindow
+from vibey.infrastructure.codexloop.contracts.error_payload import ErrorPayload
+from vibey.infrastructure.codexloop.models.error_event import ErrorEvent
+from vibey.infrastructure.codexloop.models.item_completed import ItemCompleted
+from vibey.infrastructure.codexloop.models.item_started import ItemStarted
+from vibey.infrastructure.codexloop.models.rate_limits_updated import RateLimitsUpdated
+from vibey.infrastructure.codexloop.models.thread_started import ThreadStarted
+from vibey.infrastructure.codexloop.models.turn_completed import TurnCompleted
+from vibey.infrastructure.codexloop.models.turn_failed import TurnFailed
+from vibey.infrastructure.codexloop.models.turn_started import TurnStarted
+from vibey.infrastructure.codexloop.models.unknown_event import UnknownEvent
+from vibey.infrastructure.codexloop.models.usage import Usage
+from vibey.infrastructure.codexloop.services.gateway_support import GatewaySupport
 
 
 def test_thread_started_with_id() -> None:
     event = ThreadStarted(thread_id="abc-123")
-    result = _event_to_dict(event)
+    result = GatewaySupport._event_to_dict(event)
     assert result is not None
     assert result["type"] == "thread.started"
     assert result["thread_id"] == "abc-123"
@@ -32,7 +31,7 @@ def test_thread_started_with_id() -> None:
 
 def test_thread_started_without_id() -> None:
     event = ThreadStarted(thread_id=None)
-    result = _event_to_dict(event)
+    result = GatewaySupport._event_to_dict(event)
     assert result is not None
     assert result["type"] == "thread.started"
     assert "thread_id" not in result
@@ -40,7 +39,7 @@ def test_thread_started_without_id() -> None:
 
 def test_turn_started() -> None:
     event = TurnStarted()
-    result = _event_to_dict(event)
+    result = GatewaySupport._event_to_dict(event)
     assert result == {"type": "turn.started"}
 
 
@@ -52,7 +51,7 @@ def test_turn_completed_with_full_usage() -> None:
         reasoning_output_tokens=10,
     )
     event = TurnCompleted(usage=usage)
-    result = _event_to_dict(event)
+    result = GatewaySupport._event_to_dict(event)
     assert result is not None
     assert result["type"] == "turn.completed"
     assert result["usage"] == {
@@ -66,7 +65,7 @@ def test_turn_completed_with_full_usage() -> None:
 def test_turn_completed_with_partial_usage() -> None:
     usage = Usage(input_tokens=100, output_tokens=25)
     event = TurnCompleted(usage=usage)
-    result = _event_to_dict(event)
+    result = GatewaySupport._event_to_dict(event)
     assert result is not None
     assert result["usage"] == {
         "input_tokens": 100,
@@ -76,7 +75,7 @@ def test_turn_completed_with_partial_usage() -> None:
 
 def test_turn_completed_without_usage() -> None:
     event = TurnCompleted(usage=None)
-    result = _event_to_dict(event)
+    result = GatewaySupport._event_to_dict(event)
     assert result == {"type": "turn.completed"}
 
 
@@ -85,7 +84,7 @@ def test_turn_completed_with_inverse_partial_usage() -> None:
     input_tokens/output_tokens being None while the other two are set."""
     usage = Usage(cached_input_tokens=50, reasoning_output_tokens=10)
     event = TurnCompleted(usage=usage)
-    result = _event_to_dict(event)
+    result = GatewaySupport._event_to_dict(event)
     assert result is not None
     assert result["usage"] == {
         "cached_input_tokens": 50,
@@ -101,7 +100,7 @@ def test_turn_failed_with_error() -> None:
         status=429,
     )
     event = TurnFailed(error=error)
-    result = _event_to_dict(event)
+    result = GatewaySupport._event_to_dict(event)
     assert result is not None
     assert result["type"] == "turn.failed"
     assert result["error"] == {
@@ -114,7 +113,7 @@ def test_turn_failed_with_error() -> None:
 
 def test_turn_failed_without_error() -> None:
     event = TurnFailed(error=None)
-    result = _event_to_dict(event)
+    result = GatewaySupport._event_to_dict(event)
     assert result == {"type": "turn.failed"}
 
 
@@ -123,13 +122,13 @@ def test_turn_failed_with_error_all_fields_none() -> None:
     the False branch of all four inner `is not None` checks at once."""
     error = ErrorPayload(code=None, type=None, message=None, status=None)
     event = TurnFailed(error=error)
-    result = _event_to_dict(event)
+    result = GatewaySupport._event_to_dict(event)
     assert result == {"type": "turn.failed", "error": {}}
 
 
 def test_item_started_with_item() -> None:
     event = ItemStarted(item={"id": "item_1", "type": "tool_use"})
-    result = _event_to_dict(event)
+    result = GatewaySupport._event_to_dict(event)
     assert result is not None
     assert result["type"] == "item.started"
     assert result["item"] == {"id": "item_1", "type": "tool_use"}
@@ -137,13 +136,13 @@ def test_item_started_with_item() -> None:
 
 def test_item_started_without_item() -> None:
     event = ItemStarted(item=None)
-    result = _event_to_dict(event)
+    result = GatewaySupport._event_to_dict(event)
     assert result == {"type": "item.started"}
 
 
 def test_item_completed_with_item() -> None:
     event = ItemCompleted(item={"id": "item_2", "status": "ok"})
-    result = _event_to_dict(event)
+    result = GatewaySupport._event_to_dict(event)
     assert result is not None
     assert result["type"] == "item.completed"
     assert result["item"] == {"id": "item_2", "status": "ok"}
@@ -151,7 +150,7 @@ def test_item_completed_with_item() -> None:
 
 def test_item_completed_without_item() -> None:
     event = ItemCompleted(item=None)
-    result = _event_to_dict(event)
+    result = GatewaySupport._event_to_dict(event)
     assert result == {"type": "item.completed"}
 
 
@@ -164,7 +163,7 @@ def test_rate_limits_updated_with_full_windows() -> None:
         limit_reached="primary",
     )
     event = RateLimitsUpdated(plan_windows=windows)
-    result = _event_to_dict(event)
+    result = GatewaySupport._event_to_dict(event)
     assert result is not None
     assert result["type"] == "rate_limits.updated"
     rate_limits = result["rate_limits"]
@@ -185,7 +184,7 @@ def test_rate_limits_updated_with_partial_windows() -> None:
         limit_reached=None,
     )
     event = RateLimitsUpdated(plan_windows=windows)
-    result = _event_to_dict(event)
+    result = GatewaySupport._event_to_dict(event)
     assert result is not None
     rate_limits = result["rate_limits"]
     assert isinstance(rate_limits, dict)
@@ -205,7 +204,7 @@ def test_rate_limits_updated_with_only_secondary() -> None:
         limit_reached=None,
     )
     event = RateLimitsUpdated(plan_windows=windows)
-    result = _event_to_dict(event)
+    result = GatewaySupport._event_to_dict(event)
     assert result is not None
     rate_limits = result["rate_limits"]
     assert isinstance(rate_limits, dict)
@@ -225,7 +224,7 @@ def test_rate_limits_updated_primary_without_window_minutes() -> None:
         limit_reached=None,
     )
     event = RateLimitsUpdated(plan_windows=windows)
-    result = _event_to_dict(event)
+    result = GatewaySupport._event_to_dict(event)
     assert result is not None
     rate_limits = result["rate_limits"]
     assert isinstance(rate_limits, dict)
@@ -243,7 +242,7 @@ def test_rate_limits_updated_secondary_with_all_fields_none() -> None:
         limit_reached=None,
     )
     event = RateLimitsUpdated(plan_windows=windows)
-    result = _event_to_dict(event)
+    result = GatewaySupport._event_to_dict(event)
     assert result is not None
     rate_limits = result["rate_limits"]
     assert isinstance(rate_limits, dict)
@@ -252,14 +251,14 @@ def test_rate_limits_updated_secondary_with_all_fields_none() -> None:
 
 def test_rate_limits_updated_without_windows() -> None:
     event = RateLimitsUpdated(plan_windows=None)
-    result = _event_to_dict(event)
+    result = GatewaySupport._event_to_dict(event)
     assert result == {"type": "rate_limits.updated"}
 
 
 def test_error_event_with_error() -> None:
     error = ErrorPayload(code="timeout", type="network_error", message="Timed out", status=None)
     event = ErrorEvent(error=error)
-    result = _event_to_dict(event)
+    result = GatewaySupport._event_to_dict(event)
     assert result is not None
     assert result["type"] == "error"
     assert result["error"]["code"] == "timeout"
@@ -273,17 +272,17 @@ def test_error_event_with_only_status() -> None:
     while status is set, exercising their False branches."""
     error = ErrorPayload(code=None, type=None, message=None, status=500)
     event = ErrorEvent(error=error)
-    result = _event_to_dict(event)
+    result = GatewaySupport._event_to_dict(event)
     assert result == {"type": "error", "error": {"status": 500}}
 
 
 def test_error_event_without_error() -> None:
     event = ErrorEvent(error=None)
-    result = _event_to_dict(event)
+    result = GatewaySupport._event_to_dict(event)
     assert result == {"type": "error"}
 
 
 def test_unknown_event() -> None:
     event = UnknownEvent(type="custom.event.type")
-    result = _event_to_dict(event)
+    result = GatewaySupport._event_to_dict(event)
     assert result == {"type": "custom.event.type"}

@@ -34,21 +34,15 @@ if "--dry-run" in sys.argv:
     os.environ.setdefault("USE_MOCK_BOOTSTRAP", "true")
     os.environ.setdefault("AZURE_BOOTSTRAP_ALLOW_RESET", "1")
 
-from vibey.infrastructure.bootstrap.alerts import (
-    install_global_exception_hooks,
-    register_dispatcher,
-)
-from vibey.infrastructure.bootstrap.bootstrap import ensure_bootstrap
-from vibey.infrastructure.bootstrap.counters import counter_snapshot
-from vibey.infrastructure.bootstrap.heartbeat import (
-    record_consumer_iteration,
-    start_background_monitors,
-)
-from vibey.infrastructure.bootstrap.identity import build_credential, credential_kind
-from vibey.infrastructure.bootstrap.logging import configure_logging
-from vibey.infrastructure.bootstrap.sb_lock import lock_for_process
-from vibey.infrastructure.bootstrap.servicebus import handle_message
-from vibey.infrastructure.bootstrap.validation import queue_message_schema
+from vibey.infrastructure.bootstrap.services._strict_logger import _StrictLogger
+from vibey.infrastructure.bootstrap.services.bootstrap_bootstrap import BootstrapBootstrap
+from vibey.infrastructure.bootstrap.services.consumer_wrapper import ConsumerWrapper
+from vibey.infrastructure.bootstrap.services.counters import Counters
+from vibey.infrastructure.bootstrap.services.dispatcher import Dispatcher
+from vibey.infrastructure.bootstrap.services.heartbeat import Heartbeat
+from vibey.infrastructure.bootstrap.services.identity import Identity
+from vibey.infrastructure.bootstrap.services.managed_lock import ManagedLock
+from vibey.infrastructure.bootstrap.services.validation import Validation
 
 
 # ── Project's MessageProcessor ───────────────────────────────────────────
@@ -95,14 +89,14 @@ class MockReceiver:
 
 # ── Main loop ────────────────────────────────────────────────────────────
 def main_loop(receiver: Any, processor: Any, stop_event: threading.Event) -> None:
-    schema = queue_message_schema(
+    schema = Validation.queue_message_schema(
         required_fields=("correlation_id",),
         path_field="blob_path",
         path_required_prefix="reports/",
     )
 
     while not stop_event.is_set():
-        record_consumer_iteration()  # feeds the watchdog
+        Heartbeat.record_consumer_iteration()  # feeds the watchdog
 
         msg = receiver.receive()
         if msg is None:
@@ -111,8 +105,8 @@ def main_loop(receiver: Any, processor: Any, stop_event: threading.Event) -> Non
                 break
             continue
 
-        with lock_for_process(receiver, msg, max_lock_renewal_seconds=3600):
-            handle_message(
+        with ManagedLock.lock_for_process(receiver, msg, max_lock_renewal_seconds=3600):
+            ConsumerWrapper.handle_message(
                 receiver,
                 msg,
                 processor,
@@ -126,12 +120,12 @@ def main_loop(receiver: Any, processor: Any, stop_event: threading.Event) -> Non
 
 # ── Dry-run driver ──────────────────────────────────────────────────────
 def main_dry_run() -> None:
-    configure_logging()
-    install_global_exception_hooks()
-    ensure_bootstrap()
-    register_dispatcher(lambda *a: None, recipients=["ops@example.com"])
+    _StrictLogger.configure_logging()
+    Dispatcher.install_global_exception_hooks()
+    BootstrapBootstrap.ensure_bootstrap()
+    Dispatcher.register_dispatcher(lambda *a: None, recipients=["ops@example.com"])
 
-    print(f"credential kind preferred: {credential_kind().value}")
+    print(f"credential kind preferred: {Identity.credential_kind().value}")
     print("(in cluster: WorkloadIdentity; locally: CLIENT_SECRET or DEFAULT)")
     # We don't actually call build_credential() in dry-run — no network.
 
@@ -148,7 +142,7 @@ def main_dry_run() -> None:
     processor = ReportProcessor()
 
     stop_event = threading.Event()
-    monitors = start_background_monitors(stop_event)
+    monitors = Heartbeat.start_background_monitors(stop_event)
     print(f"\nspawned monitor threads: {[t.name for t in monitors if t.is_alive()]}")
 
     # Run the loop until the receiver drains
@@ -179,29 +173,29 @@ def main_dry_run() -> None:
     print(f"\nsuccessfully processed correlation IDs: {processor.processed}")
 
     print("\n=== sb counters ===")
-    for k, v in sorted(counter_snapshot().items()):
+    for k, v in sorted(Counters.counter_snapshot().items()):
         if k.startswith("sb"):
             print(f"  {k:25} {v}")
 
 
 def main_pod() -> None:
     """The real entry-point for a Kubernetes deployment."""
-    configure_logging()
-    install_global_exception_hooks()
-    ensure_bootstrap()
-    register_dispatcher(
+    _StrictLogger.configure_logging()
+    Dispatcher.install_global_exception_hooks()
+    BootstrapBootstrap.ensure_bootstrap()
+    Dispatcher.register_dispatcher(
         ...,  # type: ignore[arg-type]  # your project's email sender
         recipients=["dev-alerts@example.com"],
     )
 
-    build_credential()  # WorkloadIdentity in cluster
+    Identity.build_credential()  # WorkloadIdentity in cluster
     # ... use credential to create your azure.servicebus.ServiceBusClient
     # ... then iterate receiver.receive_messages() inside main_loop(...)
 
     stop_event = threading.Event()
     signal.signal(signal.SIGTERM, lambda *_: stop_event.set())
     signal.signal(signal.SIGINT, lambda *_: stop_event.set())
-    monitors = start_background_monitors(stop_event)
+    monitors = Heartbeat.start_background_monitors(stop_event)
 
     try:
         # main_loop(real_receiver, real_processor, stop_event)

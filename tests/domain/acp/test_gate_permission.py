@@ -17,32 +17,20 @@ import pytest
 from acp.schema import PermissionOption
 from acp_wire import assert_wire_exact
 
-from vibey.domain.engine.acp.gate_permission import (
-    LEAVE_OPEN,
-    GatePermissionMapper,
-    PermissionChoice,
-)
-from vibey.domain.engine.acp.interfaces.gate_permission_interface import (
+from vibey.domain.engine.models.gate_permission import GatePermission
+from vibey.domain.engine.models.permission_kind import PermissionKind
+from vibey.domain.engine.services.acp_settings import AcpSettings
+from vibey.domain.engine.services.gate_permission_mapper import GatePermissionMapper
+from vibey.domain.engine.services.hub_chat import HubChat
+from vibey.domain.engine.services.hub_scope_support import HubScopeSupport
+from vibey.domain.engine.services.interfaces.gate_permission_mapper_interface import (
     GatePermissionMapperInterface,
 )
-from vibey.domain.engine.acp.protocol import PermissionKind
-from vibey.domain.engine.acp.settings import AcpSettings
-from vibey.domain.engine.hub_chat import (
-    ANY_ANSWER_GATE_KINDS,
-    CHOICE_GATE_KINDS,
-    GRANT_GATE_KEYS,
-    HUB_CHAT,
-    VERDICT_GATE_KINDS,
-)
-from vibey.domain.engine.hub_scope import (
-    DEPLOYMENT_OPT_IN_OPTIONS,
-    DEPLOYMENT_OPT_IN_PROMPT,
-    SPEND_GATE_KINDS,
-)
+from vibey.domain.engine.services.permission_choice import PermissionChoice
 
 MAPPER = GatePermissionMapper(AcpSettings().reject_words)
 G = "3f1d2c4b-5a6e-4f70-8a9b-0c1d2e3f4a5b"
-OPEN = PermissionChoice(f"{G}:open", LEAVE_OPEN, PermissionKind.REJECT_ONCE, None)
+OPEN = PermissionChoice(f"{G}:open", GatePermission.LEAVE_OPEN, PermissionKind.REJECT_ONCE, None)
 
 
 def _gate(kind: str, options: list[Any] | None = None, **extra: Any) -> dict[str, Any]:
@@ -53,7 +41,7 @@ def _gate(kind: str, options: list[Any] | None = None, **extra: Any) -> dict[str
         "prompt": "Ship it?",
         "options": options if options is not None else [],
         "default_answer": None,
-        **HUB_CHAT.format_gate_prompt({"kind": kind}),
+        **HubChat.hub_chat().format_gate_prompt({"kind": kind}),
         **extra,
     }
 
@@ -65,7 +53,7 @@ def test_the_mapper_satisfies_its_interface() -> None:
 # -- never offered ------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("kind", sorted(SPEND_GATE_KINDS))
+@pytest.mark.parametrize("kind", sorted(HubScopeSupport.SPEND_GATE_KINDS))
 def test_spend_gates_are_never_offered_even_with_approve_options(kind: str) -> None:
     gate = {"gate_id": G, "kind": kind, "options": ["approve", "accept"], "is_spend": True}
 
@@ -73,7 +61,7 @@ def test_spend_gates_are_never_offered_even_with_approve_options(kind: str) -> N
     assert "spends money" in MAPPER.refusal_text({"gate_id": G, "kind": kind})
 
 
-@pytest.mark.parametrize("kind", sorted(SPEND_GATE_KINDS))
+@pytest.mark.parametrize("kind", sorted(HubScopeSupport.SPEND_GATE_KINDS))
 def test_a_spend_kind_is_refused_even_when_its_flags_say_otherwise(kind: str) -> None:
     # The kind alone decides: a gate document whose flags were lost or forged still spends.
     gate = _gate(kind, ["approve", "yes"], is_spend=False, requires_scope="answer")
@@ -87,7 +75,7 @@ def test_a_spend_kind_is_refused_even_when_its_flags_say_otherwise(kind: str) ->
 
 def test_deploy_interview_is_a_choice_kind_and_still_refused() -> None:
     # `deploy_interview` is in both CHOICE_GATE_KINDS and SPEND_GATE_KINDS: spend wins.
-    assert "deploy_interview" in CHOICE_GATE_KINDS & SPEND_GATE_KINDS
+    assert "deploy_interview" in HubChat.CHOICE_GATE_KINDS & HubScopeSupport.SPEND_GATE_KINDS
     assert MAPPER.options_for(_gate("deploy_interview", ["aws", "azure"])) == ()
 
 
@@ -108,7 +96,11 @@ def test_requires_scope_spend_alone_refuses() -> None:
 def test_the_deployment_opt_in_is_never_offered() -> None:
     # The REVIEW opt-in is a plain `choice` gate (the ADR-0067 gap); one click on it would opt
     # a project into provisioning real infrastructure, so it is answered on the host only.
-    gate = _gate("choice", list(DEPLOYMENT_OPT_IN_OPTIONS), prompt=DEPLOYMENT_OPT_IN_PROMPT)
+    gate = _gate(
+        "choice",
+        list(HubScopeSupport.DEPLOYMENT_OPT_IN_OPTIONS),
+        prompt=HubScopeSupport.DEPLOYMENT_OPT_IN_PROMPT,
+    )
 
     assert MAPPER.options_for(gate) == ()
     assert MAPPER.refusal_text(gate) == (
@@ -124,7 +116,9 @@ def test_any_gate_offering_a_deployment_opt_in_option_is_refused(options: list[s
     assert "opts the project into deployment" in MAPPER.refusal_text(_gate("choice", options))
 
 
-@pytest.mark.parametrize("kind", sorted(set(GRANT_GATE_KEYS) - SPEND_GATE_KINDS))
+@pytest.mark.parametrize(
+    "kind", sorted(set(HubChat.GRANT_GATE_KEYS) - HubScopeSupport.SPEND_GATE_KINDS)
+)
 def test_grant_gates_needing_a_number_are_not_offered(kind: str) -> None:
     gate = _gate(kind, ["1", "2"])
 
@@ -204,7 +198,9 @@ def test_option_text_that_looks_like_json_is_only_ever_a_label(label: str) -> No
     assert verdicts[0].answer == {"verdict": label}
 
 
-@pytest.mark.parametrize("kind", sorted(VERDICT_GATE_KINDS - SPEND_GATE_KINDS))
+@pytest.mark.parametrize(
+    "kind", sorted(HubChat.VERDICT_GATE_KINDS - HubScopeSupport.SPEND_GATE_KINDS)
+)
 def test_a_verdict_gate_answers_with_a_verdict(kind: str) -> None:
     choices = MAPPER.options_for(_gate(kind, ["accept", "reject"]))
 
@@ -245,7 +241,7 @@ def test_no_gate_option_can_pose_as_an_agent_option(label: str) -> None:
     assert [c.name for c in gate_supplied] == ["Answer: Stop", f"Answer: {label.strip()}"]
     assert gate_supplied[1].answer == {"choice": label.strip()}
     assert [c for c in choices if c.answer is None] == [OPEN]
-    assert [c.name for c in choices].count(LEAVE_OPEN) == 1
+    assert [c.name for c in choices].count(GatePermission.LEAVE_OPEN) == 1
 
 
 @pytest.mark.parametrize("label", HIDDEN_LOOKALIKES)
@@ -284,7 +280,7 @@ def test_an_exact_duplicate_is_offered_once() -> None:
     assert [(c.option_id, c.name) for c in choices] == [
         (f"{G}:0", "Answer: stop"),
         (f"{G}:1", "Answer: go"),
-        (f"{G}:open", LEAVE_OPEN),
+        (f"{G}:open", GatePermission.LEAVE_OPEN),
     ]
 
 
@@ -302,7 +298,7 @@ def test_an_empty_or_repeated_option_is_left_out_and_indices_stay_stable() -> No
     assert [(c.option_id, c.name) for c in choices] == [
         (f"{G}:1", "Answer: yes"),
         (f"{G}:2", "Answer: 7"),
-        (f"{G}:open", LEAVE_OPEN),
+        (f"{G}:open", GatePermission.LEAVE_OPEN),
     ]
 
 
@@ -330,7 +326,7 @@ def test_question_gate_offers_defaults_or_leave_open() -> None:
     )
 
 
-@pytest.mark.parametrize("kind", sorted(ANY_ANSWER_GATE_KINDS))
+@pytest.mark.parametrize("kind", sorted(HubChat.ANY_ANSWER_GATE_KINDS))
 def test_an_any_answer_gate_offers_acknowledge_or_leave_open(kind: str) -> None:
     choices = MAPPER.options_for(_gate(kind))
 

@@ -1,5 +1,5 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
-"""Tests for ``vibey.infrastructure.bootstrap.subscription``."""
+"""Tests for ``vibey.infrastructure.bootstrap.services.subscription``."""
 
 from __future__ import annotations
 
@@ -8,24 +8,18 @@ import time
 
 import pytest
 
-from vibey.infrastructure.bootstrap.alerts import (
-    register_dispatcher,
-)
-from vibey.infrastructure.bootstrap.alerts import reset_state as reset_alerts
-from vibey.infrastructure.bootstrap.counters import _reset_counters, counter_snapshot
-from vibey.infrastructure.bootstrap.subscription import (
-    RenewableResource,
-    SubscriptionGone,
-    ensure_resource,
-    renewal_loop,
-)
+from vibey.infrastructure.bootstrap.models.renewable_resource import RenewableResource
+from vibey.infrastructure.bootstrap.models.subscription_gone import SubscriptionGone
+from vibey.infrastructure.bootstrap.services.counters import Counters
+from vibey.infrastructure.bootstrap.services.dispatcher import Dispatcher
+from vibey.infrastructure.bootstrap.services.subscription import Subscription
 
 
 @pytest.fixture(autouse=True)
 def _reset() -> None:
-    _reset_counters()
-    reset_alerts()
-    register_dispatcher(lambda *a: None, recipients=["ops@example.com"])
+    Counters._reset_counters()
+    Dispatcher.reset_state()
+    Dispatcher.register_dispatcher(lambda *a: None, recipients=["ops@example.com"])
 
 
 def test_ensure_resource_returns_existing() -> None:
@@ -37,7 +31,7 @@ def test_ensure_resource_returns_existing() -> None:
     def create_fn() -> RenewableResource[str]:
         raise AssertionError("create_fn must not be called when one exists")
 
-    out = ensure_resource(operation="t.ensure", list_fn=list_fn, create_fn=create_fn)
+    out = Subscription.ensure_resource(operation="t.ensure", list_fn=list_fn, create_fn=create_fn)
     assert out is existing
 
 
@@ -51,7 +45,7 @@ def test_ensure_resource_creates_when_none() -> None:
         created.append("x")
         return RenewableResource(id="B", handle="h")
 
-    out = ensure_resource(operation="t.ensure", list_fn=list_fn, create_fn=create_fn)
+    out = Subscription.ensure_resource(operation="t.ensure", list_fn=list_fn, create_fn=create_fn)
     assert out.id == "B"
     assert created == ["x"]
 
@@ -76,7 +70,7 @@ def test_renewal_loop_recreates_on_gone() -> None:
     stop = threading.Event()
 
     def runner() -> None:
-        renewal_loop(
+        Subscription.renewal_loop(
             resource,
             stop_event=stop,
             renew_fn=renew_fn,
@@ -91,7 +85,7 @@ def test_renewal_loop_recreates_on_gone() -> None:
     stop.set()
     t.join(timeout=2.0)
     assert recreated, "expected recreate after SubscriptionGone"
-    assert counter_snapshot().get("subscription.recreated", 0) >= 1
+    assert Counters.counter_snapshot().get("subscription.recreated", 0) >= 1
 
 
 def test_renewal_loop_exits_critical_alert_on_non_gone() -> None:
@@ -101,8 +95,8 @@ def test_renewal_loop_exits_critical_alert_on_non_gone() -> None:
     def sender(recipients: list[str], subject: str, body: str) -> None:
         received.append((recipients, subject, body))
 
-    reset_alerts()
-    register_dispatcher(sender, recipients=["ops@example.com"])
+    Dispatcher.reset_state()
+    Dispatcher.register_dispatcher(sender, recipients=["ops@example.com"])
 
     resource = RenewableResource(id="orig", handle="h")
 
@@ -111,7 +105,7 @@ def test_renewal_loop_exits_critical_alert_on_non_gone() -> None:
 
     stop = threading.Event()
     runner = threading.Thread(
-        target=renewal_loop,
+        target=Subscription.renewal_loop,
         args=(resource,),
         kwargs=dict(
             stop_event=stop,
@@ -137,7 +131,7 @@ def test_renewal_loop_respects_stop_event_promptly() -> None:
     stop = threading.Event()
     started = time.monotonic()
     runner = threading.Thread(
-        target=renewal_loop,
+        target=Subscription.renewal_loop,
         args=(resource,),
         kwargs=dict(
             stop_event=stop,
@@ -160,7 +154,7 @@ def test_ensure_resource_skips_non_matching_resources_and_returns_the_matching_o
     other = RenewableResource(id="other", handle="h")
     wanted = RenewableResource(id="wanted", handle="h")
 
-    out = ensure_resource(
+    out = Subscription.ensure_resource(
         operation="t.ensure",
         list_fn=lambda: [other, wanted],
         create_fn=lambda: (_ for _ in ()).throw(AssertionError("must not create")),
@@ -173,7 +167,7 @@ def test_ensure_resource_creates_when_nothing_matches() -> None:
     other = RenewableResource(id="other", handle="h")
     fresh = RenewableResource(id="fresh", handle="h")
 
-    out = ensure_resource(
+    out = Subscription.ensure_resource(
         operation="t.ensure",
         list_fn=lambda: [other],
         create_fn=lambda: fresh,
@@ -192,7 +186,7 @@ def test_renewal_that_returns_nothing_keeps_the_current_resource_and_carries_on(
         if len(seen) == 2:
             stop.set()
 
-    renewal_loop(
+    Subscription.renewal_loop(
         resource,
         stop_event=stop,
         renew_fn=renew_fn,  # type: ignore[arg-type]

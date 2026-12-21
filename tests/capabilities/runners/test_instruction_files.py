@@ -8,13 +8,12 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from vibey.capabilities.runners.instruction_files import (
-    InstructionFileReader,
+from vibey.capabilities.runners.models.instruction_text import (
     InstructionText,
 )
-from vibey.capabilities.runners.interfaces.instruction_file_reader_interface import (
+from vibey.capabilities.runners.services.instruction_file_reader import InstructionFileReader
+from vibey.capabilities.runners.services.interfaces.instruction_file_reader_interface import (
     InstructionFileReaderInterface,
-    InstructionTextInterface,
 )
 
 NAMES = ("CLAUDE.md", "AGENTS.md")
@@ -46,7 +45,7 @@ def _block(name: str, body: str) -> str:
 
 def test_the_reader_and_its_record_satisfy_their_interfaces() -> None:
     assert isinstance(InstructionFileReader(), InstructionFileReaderInterface)
-    assert isinstance(InstructionText("", (), ()), InstructionTextInterface)
+    assert isinstance(InstructionText("", (), ()), InstructionText)
 
 
 def test_claude_md_and_agents_md_are_inlined_in_order(tmp_path: Path) -> None:

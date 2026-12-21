@@ -25,11 +25,7 @@ from pathlib import Path
 
 os.environ.setdefault("USE_MOCK_BOOTSTRAP", "true")
 
-from vibey.infrastructure.bootstrap.path_safety import (
-    MAX_SEGMENT_LEN,
-    confine_to_root,
-    sanitize_path_segment,
-)
+from vibey.infrastructure.bootstrap.services.path_safety import PathSafety
 
 
 def main() -> None:
@@ -46,12 +42,12 @@ def main() -> None:
 
     print("filename sanitization:")
     for raw in examples:
-        safe = sanitize_path_segment(raw)
+        safe = PathSafety.sanitize_path_segment(raw)
         preview = (raw[:32] + "…") if len(raw) > 32 else raw
         print(f"  {preview!r:38} → {safe!r}")
 
-    assert "‮" not in sanitize_path_segment("invoice.pdf‮")
-    assert ".." not in sanitize_path_segment("../etc/passwd")
+    assert "‮" not in PathSafety.sanitize_path_segment("invoice.pdf‮")
+    assert ".." not in PathSafety.sanitize_path_segment("../etc/passwd")
 
     # ── 2. Root confinement ────────────────────────────────────────────
     print()
@@ -67,11 +63,11 @@ def main() -> None:
         outside.parent.mkdir()
         outside.touch()
 
-        ok = confine_to_root(legit, allowed_root=root)
+        ok = PathSafety.confine_to_root(legit, allowed_root=root)
         print(f"  inside  → {ok.name} (ok, relative to root: {ok.relative_to(root.resolve())})")
 
         try:
-            confine_to_root(outside, allowed_root=root)
+            PathSafety.confine_to_root(outside, allowed_root=root)
         except ValueError as exc:
             print(f"  outside → rejected: {exc}")
 
@@ -80,7 +76,7 @@ def main() -> None:
     print("verified:")
     print("  bidi RLO U+202E stripped before normalization")
     print("  '..' replaced + path separators removed")
-    print(f"  max segment length cap: {MAX_SEGMENT_LEN}")
+    print(f"  max segment length cap: {PathSafety.MAX_SEGMENT_LEN}")
     print("  empty / whitespace falls back to 'attachment'")
     print("  confine_to_root rejects escapes via Path.resolve() comparison")
 

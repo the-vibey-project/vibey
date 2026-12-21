@@ -38,9 +38,11 @@ from uuid import UUID, uuid4
 
 import asyncpg
 
-from vibey.domain.engine.ledger import EventKind, LedgerEvent, digest_event
-from vibey.infrastructure.engine.engines.tailer import LedgerEventDraft
-from vibey.infrastructure.engine.ledger.redact import redact_payload
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.ledger_event import LedgerEvent
+from vibey.domain.engine.services.ledger import Ledger
+from vibey.infrastructure.engine.models.ledger_event_draft import LedgerEventDraft
+from vibey.infrastructure.engine.services.credential_redactor import CredentialRedactor
 
 _NON_FINITE = object()
 """Stands in, while a payload is checked, for a NaN or infinity ``json.dumps`` wrote."""
@@ -79,8 +81,8 @@ class InMemoryLedgerRepository:
     async def append(self, draft: LedgerEventDraft) -> LedgerEvent:
         # ConnectionEventAppender.append: redact, then digest what will be stored --
         # never the draft's own digest, which was taken before redaction.
-        payload = redact_payload(draft.payload)
-        digest = digest_event(payload)
+        payload = CredentialRedactor.redact_payload(draft.payload)
+        digest = Ledger.digest_event(payload)
         # `json.dumps(redacted_payload)` is an argument to the append_event call, so a
         # payload JSON cannot carry raises before any seq is claimed.
         stored = json.dumps(payload)

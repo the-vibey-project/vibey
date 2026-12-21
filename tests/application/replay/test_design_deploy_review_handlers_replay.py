@@ -63,40 +63,45 @@ from tests.application.test_review_demo_handler import (
 from tests.application.test_review_deployment_choice import FakeProjectRepo
 from tests.application.test_review_publish_handler import _Publisher, _spec, _Specs
 from tests.application.test_visual_handler import FakeInventories, FakeProducer, inventory
-from vibey.application.engine.deploy_acceptance_handler import DeployAcceptanceHandler
-from vibey.application.engine.deploy_design_bridge import DeployDesignBridgeHandler
-from vibey.application.engine.deploy_design_handler import (
-    DeployInterviewHandler,
-    DeploySynthesizeHandler,
+from vibey.application.engine.contracts.job_record import JobRecord
+from vibey.application.engine.contracts.project_record import ProjectRecord
+from vibey.application.engine.models.automated_finding import AutomatedFinding
+from vibey.application.engine.models.deploy_step import DeployStep
+from vibey.application.engine.models.design_event import DesignEvent
+from vibey.application.engine.models.park import Park
+from vibey.application.engine.services.deploy_acceptance_handler import DeployAcceptanceHandler
+from vibey.application.engine.services.deploy_design_bridge_handler import DeployDesignBridgeHandler
+from vibey.application.engine.services.deploy_execute_handler import DeployExecuteHandler
+from vibey.application.engine.services.deploy_interview_handler import DeployInterviewHandler
+from vibey.application.engine.services.deploy_review_demo_handler import DeployReviewDemoHandler
+from vibey.application.engine.services.deploy_review_routing_handler import (
+    DeployReviewRoutingHandler,
 )
-from vibey.application.engine.deploy_execute_handler import DeployExecuteHandler, DeployStep
-from vibey.application.engine.deploy_review_handler import (
-    DeployReviewDemoHandler,
-    DeployReviewTriageHandler,
+from vibey.application.engine.services.deploy_review_triage_handler import DeployReviewTriageHandler
+from vibey.application.engine.services.deploy_synthesize_handler import DeploySynthesizeHandler
+from vibey.application.engine.services.design_research_handler import DesignResearchHandler
+from vibey.application.engine.services.design_spec_handler import DesignSpecHandler
+from vibey.application.engine.services.design_synthesize_handler import DesignSynthesizeHandler
+from vibey.application.engine.services.research_gap_records import ResearchGapRecords
+from vibey.application.engine.services.review_collect_handler import ReviewCollectHandler
+from vibey.application.engine.services.review_demo_handler import ReviewDemoHandler
+from vibey.application.engine.services.review_deployment_choice_handler import (
+    ReviewDeploymentChoiceHandler,
 )
-from vibey.application.engine.deploy_review_routing import DeployReviewRoutingHandler
-from vibey.application.engine.design import DesignEvent
-from vibey.application.engine.design_research_handler import DesignResearchHandler
-from vibey.application.engine.design_synthesis_handler import (
-    DesignSpecHandler,
-    DesignSynthesizeHandler,
-)
-from vibey.application.engine.dto import JobRecord, ProjectRecord
-from vibey.application.engine.interfaces import AutomatedFinding
-from vibey.application.engine.research_gaps import RESEARCH_GAP_RECORDS
-from vibey.application.engine.review_collect_handler import ReviewCollectHandler
-from vibey.application.engine.review_demo_handler import ReviewDemoHandler
-from vibey.application.engine.review_deployment_choice_handler import ReviewDeploymentChoiceHandler
-from vibey.application.engine.review_publish_handler import ReviewPublishHandler
-from vibey.application.engine.review_triage_handler import ReviewTriageHandler
-from vibey.application.engine.visual_handler import VisualInventoryHandler, VisualPlanHandler
-from vibey.application.engine.worker import Park
-from vibey.domain.engine.deployment import DeploymentConsent
-from vibey.domain.engine.engine import EngineId
-from vibey.domain.engine.ledger import EventKind, LedgerEvent, Provenance, digest_event
-from vibey.domain.engine.phase import Phase
-from vibey.domain.engine.research_gap import ResearchGap, ResearchOnUnavailable
-from vibey.domain.engine.review import Severity
+from vibey.application.engine.services.review_publish_handler import ReviewPublishHandler
+from vibey.application.engine.services.review_triage_handler import ReviewTriageHandler
+from vibey.application.engine.services.visual_inventory_handler import VisualInventoryHandler
+from vibey.application.engine.services.visual_plan_handler import VisualPlanHandler
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.ledger_event import LedgerEvent
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.models.research_on_unavailable import ResearchOnUnavailable
+from vibey.domain.engine.models.severity import Severity
+from vibey.domain.engine.services.deployment_consent import DeploymentConsent
+from vibey.domain.engine.services.ledger import Ledger
+from vibey.domain.engine.services.research_gap import ResearchGap
 
 NOW = datetime(2026, 11, 11, tzinfo=UTC)
 
@@ -164,7 +169,7 @@ class PhaseEntries(EntryBatches):
             provenance=Provenance.TRUSTED,
             produced_at=NOW,
             payload=dict(payload),
-            digest=digest_event(payload),
+            digest=Ledger.digest_event(payload),
         )
 
 
@@ -635,7 +640,9 @@ def _design_research(*, gap: bool) -> Callable[[Path], ReplayRig]:
 def _design_synthesize(scratch: Path) -> ReplayRig:
     job = _job("design.synthesize", Phase.DESIGN)
     jobs = FakeJobRepository([job])
-    gap = RESEARCH_GAP_RECORDS.event(ResearchGap("prior-art", "no web"), now=NOW, cycle=1)
+    gap = ResearchGapRecords.research_gap_records().event(
+        ResearchGap("prior-art", "no web"), now=NOW, cycle=1
+    )
     ledger = DesignEntries(seeded=[gap])
     specs = FakeSpecs()
 

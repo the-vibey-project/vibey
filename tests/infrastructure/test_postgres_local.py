@@ -8,17 +8,14 @@ from pathlib import Path
 
 import pytest
 
-from vibey.infrastructure.engine.interfaces import PostgresLocalServiceInterface
-from vibey.infrastructure.engine.postgres import (
-    POSTGRES_MIN_MAJOR,
-    POSTGRES_SUPPORTED_MAJORS,
-    PostgresCommandResult,
-    PostgresLocalService,
-    PostgresStatus,
-    PostgresVersion,
-    parse_postgres_server_version,
-    parse_postgres_version,
+from vibey.infrastructure.engine.models.postgres_command_result import PostgresCommandResult
+from vibey.infrastructure.engine.models.postgres_status import PostgresStatus
+from vibey.infrastructure.engine.models.postgres_version import PostgresVersion
+from vibey.infrastructure.engine.services.interfaces.postgres_local_service_interface import (
+    PostgresLocalServiceInterface,
 )
+from vibey.infrastructure.engine.services.postgres import Postgres
+from vibey.infrastructure.engine.services.postgres_local_service import PostgresLocalService
 
 
 def _which(*names: str) -> dict[str, str]:
@@ -26,9 +23,9 @@ def _which(*names: str) -> dict[str, str]:
 
 
 def test_version_parser_accepts_client_suffixes_and_rejects_noise() -> None:
-    assert parse_postgres_version("psql (PostgreSQL) 14.24") == PostgresVersion(14, 24)
-    assert parse_postgres_version("PostgreSQL 18.4 (Homebrew)") == PostgresVersion(18, 4)
-    assert parse_postgres_version("not a postgres version") is None
+    assert Postgres.parse_postgres_version("psql (PostgreSQL) 14.24") == PostgresVersion(14, 24)
+    assert Postgres.parse_postgres_version("PostgreSQL 18.4 (Homebrew)") == PostgresVersion(18, 4)
+    assert Postgres.parse_postgres_version("not a postgres version") is None
 
 
 @pytest.mark.parametrize(
@@ -38,17 +35,17 @@ def test_version_parser_accepts_client_suffixes_and_rejects_noise() -> None:
 def test_server_version_parser_decodes_numeric_setting(
     value: str | int, expected: PostgresVersion
 ) -> None:
-    assert parse_postgres_server_version(value) == expected
+    assert Postgres.parse_postgres_server_version(value) == expected
 
 
 @pytest.mark.parametrize("value", ["not numeric", 99_999])
 def test_server_version_parser_rejects_invalid_or_legacy_values(value: str | int) -> None:
-    assert parse_postgres_server_version(value) is None
+    assert Postgres.parse_postgres_server_version(value) is None
 
 
 def test_support_matrix_is_the_current_supported_major_range() -> None:
-    assert POSTGRES_MIN_MAJOR == 14
-    assert POSTGRES_SUPPORTED_MAJORS == (14, 15, 16, 17, 18)
+    assert Postgres.POSTGRES_MIN_MAJOR == 14
+    assert Postgres.POSTGRES_SUPPORTED_MAJORS == (14, 15, 16, 17, 18)
     assert PostgresVersion(14, 0).supported is True
     assert PostgresVersion(13, 99).supported is False
     assert PostgresVersion(19, 0).supported is True
@@ -572,7 +569,7 @@ def test_interface_matches_service() -> None:
 def test_subprocess_runner_handles_success_oserror_and_timeout(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from vibey.infrastructure.engine import postgres as module
+    from vibey.infrastructure.engine.services.postgres import Postgres
 
     monkeypatch.setattr(
         subprocess,
@@ -581,19 +578,19 @@ def test_subprocess_runner_handles_success_oserror_and_timeout(
             args=("echo",), returncode=0, stdout="ok", stderr=""
         ),
     )
-    assert module._run_command(("echo",)).stdout == "ok"
+    assert Postgres._run_command(("echo",)).stdout == "ok"
 
     def raise_oserror(*_args: object, **_kwargs: object) -> object:
         raise OSError("missing")
 
     monkeypatch.setattr(subprocess, "run", raise_oserror)
-    assert module._run_command(("missing",)).returncode == 1
+    assert Postgres._run_command(("missing",)).returncode == 1
 
     def raise_timeout(*_args: object, **_kwargs: object) -> object:
         raise subprocess.TimeoutExpired(cmd="slow", timeout=1)
 
     monkeypatch.setattr(subprocess, "run", raise_timeout)
-    assert module._run_command(("slow",)).returncode == 1
+    assert Postgres._run_command(("slow",)).returncode == 1
 
 
 def test_a_client_tool_is_found_in_an_unlinked_homebrew_formula_first(tmp_path: Path) -> None:

@@ -6,12 +6,16 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
-from vibey.application.codexloop.dto import ProbeResult
-from vibey.application.codexloop.ports import CapacityProbe
-from vibey.domain.codexloop.capacity import Available, QuotaExhausted, TransientBackendError
-from vibey.domain.codexloop.errors import CodexBinaryError
-from vibey.infrastructure.codexloop.agent.probe import ExecCapacityProbe
-from vibey.infrastructure.codexloop.agent.process import ProcessResult
+from vibey.application.codexloop.contracts.probe_result import ProbeResult
+from vibey.application.codexloop.services.interfaces.capacity_probe_interface import (
+    CapacityProbeInterface,
+)
+from vibey.domain.codexloop.models.available import Available
+from vibey.domain.codexloop.models.codex_binary_error import CodexBinaryError
+from vibey.domain.codexloop.models.quota_exhausted import QuotaExhausted
+from vibey.domain.codexloop.models.transient_backend_error import TransientBackendError
+from vibey.infrastructure.codexloop.models.process_result import ProcessResult
+from vibey.infrastructure.codexloop.services.exec_capacity_probe import ExecCapacityProbe
 
 JSONL = Path(__file__).resolve().parents[2] / "fixtures" / "codexloop" / "jsonl"
 CLEAN_THREAD_ID = "0199a213-81c0-7800-8aa1-bbab2a035a53"
@@ -59,7 +63,7 @@ async def test_probe_argv_is_ephemeral_read_only_and_never_resumes(tmp_path: Pat
 
     result = await probe.probe()
 
-    assert isinstance(probe, CapacityProbe)
+    assert isinstance(probe, CapacityProbeInterface)
     assert isinstance(result, ProbeResult)
     assert len(spy.argvs) == 1
     argv = spy.argvs[0]

@@ -17,35 +17,29 @@ from typer.testing import CliRunner
 
 from tests.fakes.hub_lock import HubLockHolder
 from tests.fakes.tls_handshake import TlsHandshake
-from vibey.cli.engine.interfaces.mcp_interface import McpCommandInterface
-from vibey.cli.engine.mcp import MCP_COMMAND, McpCommand
-from vibey.domain.engine.config import ConfigError
-from vibey.domain.engine.host_tools import HubCall
-from vibey.domain.engine.hub_scope import AGENT_DEFAULT_SCOPES, HubScope
-from vibey.infrastructure.engine.hub.local_token import LocalTokenStore, ServingRecord
-from vibey.infrastructure.engine.hub.settings import HubSettings
-from vibey.infrastructure.engine.hub.tls import CERT_FILE
-from vibey.infrastructure.engine.mcp import hub_gateway as hub_gateway_module
-from vibey.infrastructure.engine.mcp.hub_gateway import (
-    HUB_GATEWAY,
-    HubGateway,
-    HubGatewayError,
-    HubGatewayResponse,
-    _default_starter,
+from vibey.cli.engine.services.interfaces.mcp_command_interface import McpCommandInterface
+from vibey.cli.engine.services.mcp import Mcp
+from vibey.cli.engine.services.mcp_command import McpCommand
+from vibey.domain.engine.models.config_error import ConfigError
+from vibey.domain.engine.models.hub_call import HubCall
+from vibey.domain.engine.models.hub_scope import HubScope
+from vibey.domain.engine.services.hub_scope_support import HubScopeSupport
+from vibey.infrastructure.engine.contracts.hub_gateway_response import HubGatewayResponse
+from vibey.infrastructure.engine.controllers.mcp_stdio_server import McpStdioServer
+from vibey.infrastructure.engine.models.hub_gateway_error import HubGatewayError
+from vibey.infrastructure.engine.models.hub_settings import HubSettings
+from vibey.infrastructure.engine.models.serving_record import ServingRecord
+from vibey.infrastructure.engine.models.tls import Tls
+from vibey.infrastructure.engine.repositories.local_token_store import LocalTokenStore
+from vibey.infrastructure.engine.services.hub_gateway import HubGateway
+from vibey.infrastructure.engine.services.interfaces.hub_gateway_interface import (
+    HubGatewayInterface,
 )
-from vibey.infrastructure.engine.mcp.interfaces.hub_gateway_interface import HubGatewayInterface
-from vibey.infrastructure.engine.mcp.interfaces.stdio_server_interface import (
+from vibey.infrastructure.engine.services.interfaces.mcp_stdio_server_interface import (
     McpStdioServerInterface,
 )
-from vibey.infrastructure.engine.mcp.stdio_server import (
-    INVALID_PARAMS,
-    INVALID_REQUEST,
-    LATEST_PROTOCOL,
-    MCP_STDIO_SERVER,
-    METHOD_NOT_FOUND,
-    PARSE_ERROR,
-    McpStdioServer,
-)
+from vibey.jsonrpc.runners.models.errors_support import ErrorsSupport
+from vibey.mcp.runners.models.protocol_support import ProtocolSupport
 
 SAMPLE_UUID = "12345678-1234-5678-1234-567812345678"
 runner = CliRunner(env={"_TYPER_FORCE_DISABLE_TERMINAL": "1"})
@@ -106,9 +100,9 @@ class _BrokenSettings:
 
 
 def test_interfaces_are_satisfied() -> None:
-    assert isinstance(HUB_GATEWAY, HubGatewayInterface)
-    assert isinstance(MCP_STDIO_SERVER, McpStdioServerInterface)
-    assert isinstance(MCP_COMMAND, McpCommandInterface)
+    assert isinstance(HubGateway.hub_gateway(), HubGatewayInterface)
+    assert isinstance(McpStdioServer.mcp_stdio_server(), McpStdioServerInterface)
+    assert isinstance(Mcp.mcp_command(), McpCommandInterface)
 
 
 def test_default_starter_returns_true_on_zero_and_false_on_oserror(
@@ -119,13 +113,13 @@ def test_default_starter_returns_true_on_zero_and_false_on_oserror(
         "run",
         lambda *a, **k: subprocess.CompletedProcess(args=a[0], returncode=0),
     )
-    assert _default_starter() is True
+    assert HubGateway._default_starter() is True
 
     def raise_oserror(*_: Any, **__: Any) -> Any:
         raise OSError("missing binary")
 
     monkeypatch.setattr(subprocess, "run", raise_oserror)
-    assert _default_starter() is False
+    assert HubGateway._default_starter() is False
 
 
 def test_gateway_agent_scopes_reads_settings_and_grants_nothing_on_config_error(
@@ -197,7 +191,7 @@ def test_gateway_sends_agent_token_and_maps_wildcard_and_ipv6_hosts(
     # ...and that one is the state folder's own: accepted, while another hub's is refused.
     assert TlsHandshake.trusts_only(sent_tls["verify"], state, tmp_path / "other")
     # A certificate that cannot be read is refused before anything is sent.
-    (state / CERT_FILE).chmod(0o644)
+    (state / Tls.CERT_FILE).chmod(0o644)
     with pytest.raises(HubGatewayError, match="certificate could not be read"):
         gw.call(HubCall(tool="vibey_projects", method="GET", route="/api/v1/projects"))
     assert len(fake.calls) == 2
@@ -293,7 +287,7 @@ def test_gateway_error_paths(tmp_path: Path, hub_lock: HubLockHolder) -> None:
         gw_still_down.call(HubCall(tool="vibey_projects", method="GET", route="/api/v1/projects"))
 
 
-_PERSONAL_CONFIG = hub_gateway_module.personal_config
+_PERSONAL_CONFIG = HubGateway.personal_config
 """The real lookup, taken before the suite's hermetic fixture stands another in."""
 
 _DEFAULT_STUB_RESPONSE = HubGatewayResponse(200, '[{"id":"1"}]', True)
@@ -303,7 +297,7 @@ class _StubGateway:
     def __init__(
         self,
         *,
-        scopes: frozenset[HubScope] = AGENT_DEFAULT_SCOPES,
+        scopes: frozenset[HubScope] = HubScopeSupport.AGENT_DEFAULT_SCOPES,
         response: HubGatewayResponse = _DEFAULT_STUB_RESPONSE,
         error: HubGatewayError | None = None,
     ) -> None:
@@ -350,7 +344,7 @@ def test_stdio_server_initialize_ping_notifications_and_tools_list() -> None:
         }
     )
     assert init_latest is not None
-    assert init_latest["result"]["protocolVersion"] == LATEST_PROTOCOL
+    assert init_latest["result"]["protocolVersion"] == ProtocolSupport.LATEST_PROTOCOL
 
     # Notification returns None
     assert server.handle({"jsonrpc": "2.0", "method": "notifications/initialized"}) is None
@@ -455,11 +449,17 @@ def test_stdio_server_tools_call_success_and_error_branches() -> None:
 @pytest.mark.parametrize(
     ("message", "expected_code"),
     [
-        ({"jsonrpc": "1.0", "id": 1, "method": "ping"}, INVALID_REQUEST),
-        ({"jsonrpc": "2.0", "method": 123}, INVALID_REQUEST),
-        ({"jsonrpc": "2.0", "id": 1, "method": "ping", "params": [1, 2]}, INVALID_PARAMS),
-        ({"jsonrpc": "2.0", "id": 1, "method": "unknown/method"}, METHOD_NOT_FOUND),
-        ({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {}}, INVALID_PARAMS),
+        ({"jsonrpc": "1.0", "id": 1, "method": "ping"}, ErrorsSupport.INVALID_REQUEST),
+        ({"jsonrpc": "2.0", "method": 123}, ErrorsSupport.INVALID_REQUEST),
+        (
+            {"jsonrpc": "2.0", "id": 1, "method": "ping", "params": [1, 2]},
+            ErrorsSupport.INVALID_PARAMS,
+        ),
+        ({"jsonrpc": "2.0", "id": 1, "method": "unknown/method"}, ErrorsSupport.METHOD_NOT_FOUND),
+        (
+            {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {}},
+            ErrorsSupport.INVALID_PARAMS,
+        ),
         (
             {
                 "jsonrpc": "2.0",
@@ -467,7 +467,7 @@ def test_stdio_server_tools_call_success_and_error_branches() -> None:
                 "method": "tools/call",
                 "params": {"name": "vibey_projects", "arguments": [1]},
             },
-            INVALID_PARAMS,
+            ErrorsSupport.INVALID_PARAMS,
         ),
     ],
 )
@@ -483,10 +483,10 @@ def test_stdio_server_line_loop_and_cli_command() -> None:
     assert server.handle_line("   \n") is None
 
     parse_err = json.loads(server.handle_line("{bad json") or "{}")
-    assert parse_err["error"]["code"] == PARSE_ERROR
+    assert parse_err["error"]["code"] == ErrorsSupport.PARSE_ERROR
 
     not_obj = json.loads(server.handle_line("[1, 2, 3]") or "{}")
-    assert not_obj["error"]["code"] == INVALID_REQUEST
+    assert not_obj["error"]["code"] == ErrorsSupport.INVALID_REQUEST
 
     stdin = io.StringIO(
         '\n{"jsonrpc":"2.0","method":"notifications/initialized"}\n'
@@ -507,10 +507,11 @@ def test_mcp_cli_entrypoint_invokes_command(monkeypatch: pytest.MonkeyPatch) -> 
         nonlocal called
         called += 1
 
-    monkeypatch.setattr(MCP_COMMAND, "run", fake_run)
-    from vibey.cli.engine.mcp import mcp
+    from vibey.cli.engine.services.mcp import Mcp
 
-    mcp()
+    monkeypatch.setattr(Mcp.mcp_command(), "run", fake_run)
+
+    Mcp.mcp()
     assert called == 1
 
 
@@ -518,7 +519,7 @@ def test_the_web_tools_are_listed_only_to_an_agent_holding_web_and_refused_other
     """ADR-0102: `tools/list` hides `vibey_search` and `vibey_fetch` from an agent the hub does not
     grant `web`, a call to either is refused before the hub is asked, and with `web` the call is
     one bounded request to the hub's own route, its answer truncated with a marker."""
-    without = _StubGateway(scopes=AGENT_DEFAULT_SCOPES - {HubScope.WEB})
+    without = _StubGateway(scopes=HubScopeSupport.AGENT_DEFAULT_SCOPES - {HubScope.WEB})
     server = McpStdioServer(gateway=without, request_id_factory=lambda: "req-fixed")
     listed = server.handle({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
     assert listed is not None
@@ -699,6 +700,6 @@ def test_a_web_call_waits_longer_than_the_hubs_own_web_deadline(
 
 
 def test_the_persons_own_vibey_toml_is_the_one_in_their_configuration_folder() -> None:
-    from vibey.infrastructure.engine.user_config_folder import UserConfigFolder
+    from vibey.infrastructure.engine.services.user_config_folder import UserConfigFolder
 
     assert _PERSONAL_CONFIG() == UserConfigFolder().path() / "vibey.toml"

@@ -9,22 +9,18 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from tests.ledger_strategies import json_payloads, json_values
-from vibey.domain.engine.interfaces import EventKindParserInterface, UnrecognizedEventKindInterface
-from vibey.domain.engine.ledger import (
-    CLOSABLE,
-    CLOSES,
-    EVENT_KIND_PARSER,
-    EventKind,
-    EventKindParser,
-    LedgerEvent,
-    Provenance,
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.ledger_event import LedgerEvent
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.models.unrecognized_event_kind import (
     UnrecognizedEventKind,
-    canonical_bytes,
-    digest_event,
-    digest_range,
-    open_items,
 )
-from vibey.domain.engine.phase import Phase
+from vibey.domain.engine.services.event_kind_parser import EventKindParser
+from vibey.domain.engine.services.interfaces.event_kind_parser_interface import (
+    EventKindParserInterface,
+)
+from vibey.domain.engine.services.ledger import Ledger
 
 PROJECT_ID = uuid4()
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
@@ -51,61 +47,61 @@ def _event(
         provenance=Provenance.TRUSTED,
         produced_at=NOW,
         payload=payload,
-        digest=digest_event(payload),
+        digest=Ledger.digest_event(payload),
     )
 
 
 def test_canonical_bytes_is_order_independent_over_keys() -> None:
-    a = canonical_bytes({"b": 1, "a": 2})
-    b = canonical_bytes({"a": 2, "b": 1})
+    a = Ledger.canonical_bytes({"b": 1, "a": 2})
+    b = Ledger.canonical_bytes({"a": 2, "b": 1})
     assert a == b
 
 
 def test_digest_event_is_deterministic() -> None:
     payload = {"question_id": "q1", "text": "why?"}
-    assert digest_event(payload) == digest_event(payload)
+    assert Ledger.digest_event(payload) == Ledger.digest_event(payload)
 
 
 def test_digest_event_changes_with_payload() -> None:
-    assert digest_event({"a": 1}) != digest_event({"a": 2})
+    assert Ledger.digest_event({"a": 1}) != Ledger.digest_event({"a": 2})
 
 
 def test_digest_range_is_order_insensitive_to_input_ordering_but_seq_sensitive() -> None:
     e1 = _event(1, EventKind.TURN_REQUESTED, {"prompt_digest": "a"})
     e2 = _event(2, EventKind.TURN_COMPLETED, {"output_digest": "b"})
 
-    assert digest_range([e1, e2]) == digest_range([e2, e1])
+    assert Ledger.digest_range([e1, e2]) == Ledger.digest_range([e2, e1])
 
 
 def test_digest_range_differs_when_a_seq_changes() -> None:
     e1 = _event(1, EventKind.TURN_REQUESTED, {"prompt_digest": "a"})
     e2 = _event(2, EventKind.TURN_REQUESTED, {"prompt_digest": "a"})
-    assert digest_range([e1]) != digest_range([e2])
+    assert Ledger.digest_range([e1]) != Ledger.digest_range([e2])
 
 
 def test_open_items_rejects_non_closable_kind() -> None:
     with pytest.raises(ValueError, match="not a closable"):
-        open_items([], EventKind.TURN_REQUESTED)
+        Ledger.open_items([], EventKind.TURN_REQUESTED)
 
 
 def test_open_items_question_open_until_answered() -> None:
     asked = _event(
         1, EventKind.QUESTION_ASKED, {"question_id": "q1", "text": "?", "blocking": True}
     )
-    assert open_items([asked], EventKind.QUESTION_ASKED) == ("q1",)
+    assert Ledger.open_items([asked], EventKind.QUESTION_ASKED) == ("q1",)
 
     answered = _event(2, EventKind.ANSWER_GIVEN, {"question_id": "q1", "text": "yes"})
-    assert open_items([asked, answered], EventKind.QUESTION_ASKED) == ()
+    assert Ledger.open_items([asked, answered], EventKind.QUESTION_ASKED) == ()
 
 
 def test_open_items_finding_open_until_resolved() -> None:
     raised = _event(
         1, EventKind.FINDING_RAISED, {"finding_id": "f1", "severity": "high", "text": "x"}
     )
-    assert open_items([raised], EventKind.FINDING_RAISED) == ("f1",)
+    assert Ledger.open_items([raised], EventKind.FINDING_RAISED) == ("f1",)
 
     resolved = _event(2, EventKind.FINDING_RESOLVED, {"finding_id": "f1", "resolution": "fixed"})
-    assert open_items([raised, resolved], EventKind.FINDING_RAISED) == ()
+    assert Ledger.open_items([raised, resolved], EventKind.FINDING_RAISED) == ()
 
 
 def test_open_items_decision_closed_by_supersession() -> None:
@@ -116,25 +112,25 @@ def test_open_items_decision_closed_by_supersession() -> None:
         {"decision_id": "d2", "title": "y", "choice": "b", "supersedes": "d1"},
     )
 
-    assert open_items([d1, d2], EventKind.DECISION_RECORDED) == ("d2",)
+    assert Ledger.open_items([d1, d2], EventKind.DECISION_RECORDED) == ("d2",)
 
 
 def test_open_items_assumption_stays_open_without_a_closing_kind() -> None:
     a1 = _event(
         1, EventKind.ASSUMPTION_STATED, {"assumption_id": "a1", "text": "x", "confidence": "high"}
     )
-    assert open_items([a1], EventKind.ASSUMPTION_STATED) == ("a1",)
+    assert Ledger.open_items([a1], EventKind.ASSUMPTION_STATED) == ("a1",)
 
 
 def test_open_items_preserves_open_order_by_seq() -> None:
     q1 = _event(1, EventKind.QUESTION_ASKED, {"question_id": "q1", "text": "?", "blocking": False})
     q2 = _event(2, EventKind.QUESTION_ASKED, {"question_id": "q2", "text": "?", "blocking": False})
-    assert open_items([q2, q1], EventKind.QUESTION_ASKED) == ("q1", "q2")
+    assert Ledger.open_items([q2, q1], EventKind.QUESTION_ASKED) == ("q1", "q2")
 
 
 def test_closable_and_closes_tables_are_consistent() -> None:
-    for closed_kind in CLOSES.values():
-        assert closed_kind in CLOSABLE
+    for closed_kind in Ledger.CLOSES.values():
+        assert closed_kind in Ledger.CLOSABLE
 
 
 _event_kind_strategy = st.sampled_from(list(EventKind))
@@ -142,11 +138,11 @@ _event_kind_strategy = st.sampled_from(list(EventKind))
 
 @given(seq=st.integers(1, 10_000), payload_value=st.text(max_size=20))
 def test_digest_event_never_raises(seq: int, payload_value: str) -> None:
-    digest = digest_event({"seq": seq, "v": payload_value})
+    digest = Ledger.digest_event({"seq": seq, "v": payload_value})
     assert len(digest) == 64
     int(digest, 16)  # hex
-    assert digest == digest_event({"v": payload_value, "seq": seq})
-    assert digest != digest_event({"seq": seq + 1, "v": payload_value})
+    assert digest == Ledger.digest_event({"v": payload_value, "seq": seq})
+    assert digest != Ledger.digest_event({"seq": seq + 1, "v": payload_value})
 
 
 def _reordered(value: object, data: st.DataObject) -> object:
@@ -165,27 +161,27 @@ def test_digest_event_is_stable_under_key_order_at_every_depth(
 ) -> None:
     shuffled = _reordered(payload, data)
     assert isinstance(shuffled, dict)
-    assert canonical_bytes(shuffled) == canonical_bytes(payload)
-    assert digest_event(shuffled) == digest_event(payload)
+    assert Ledger.canonical_bytes(shuffled) == Ledger.canonical_bytes(payload)
+    assert Ledger.digest_event(shuffled) == Ledger.digest_event(payload)
 
 
 @given(payload=json_payloads(), replacement=json_values(), data=st.data())
 def test_digest_event_changes_when_any_field_changes(
     payload: dict[str, object], replacement: object, data: st.DataObject
 ) -> None:
-    digest = digest_event(payload)
+    digest = Ledger.digest_event(payload)
     fresh = "new"
     while fresh in payload:
         fresh += "_"
-    assert digest_event({**payload, fresh: replacement}) != digest  # a field added
+    assert Ledger.digest_event({**payload, fresh: replacement}) != digest  # a field added
     if not payload:
         return
     key = data.draw(st.sampled_from(sorted(payload)))
     rest = {k: v for k, v in payload.items() if k != key}
-    assert digest_event(rest) != digest  # a field removed
-    assert digest_event({**rest, fresh: payload[key]}) != digest  # a field renamed
+    assert Ledger.digest_event(rest) != digest  # a field removed
+    assert Ledger.digest_event({**rest, fresh: payload[key]}) != digest  # a field renamed
     if json.dumps(replacement, sort_keys=True) != json.dumps(payload[key], sort_keys=True):
-        assert digest_event({**payload, key: replacement}) != digest  # a value changed
+        assert Ledger.digest_event({**payload, key: replacement}) != digest  # a value changed
 
 
 def _leaf_paths(value: object, path: tuple[object, ...] = ()) -> list[tuple[object, ...]]:
@@ -217,18 +213,18 @@ def test_digest_event_changes_when_a_nested_leaf_changes(
     changed = _with_leaf(payload, path, replacement)
     assert isinstance(changed, dict)
     if json.dumps(changed, sort_keys=True) != json.dumps(payload, sort_keys=True):
-        assert digest_event(changed) != digest_event(payload)
+        assert Ledger.digest_event(changed) != Ledger.digest_event(payload)
 
 
 @given(items=st.lists(st.integers(), min_size=2, max_size=6, unique=True))
 def test_digest_event_is_sensitive_to_list_order(items: list[int]) -> None:
-    assert digest_event({"xs": items}) != digest_event({"xs": items[::-1]})
+    assert Ledger.digest_event({"xs": items}) != Ledger.digest_event({"xs": items[::-1]})
 
 
 def test_digest_event_golden_vector() -> None:
     """Ledger chain verification depends on this digest staying byte-for-byte stable."""
     assert (
-        digest_event({"seq": 1, "v": ""})
+        Ledger.digest_event({"seq": 1, "v": ""})
         == "91fef47c402ce32016993bc9738b4e4ff5ee6b6024d230c1d2c2e2ca856f5523"
     )
 
@@ -248,14 +244,14 @@ def test_the_kind_round_trips_through_the_parser() -> None:
     the new member needs no migration: it is written as its value and read back as itself."""
     kind = EventKind.LOOP_CAPABILITIES_SNAPSHOTTED
     assert kind.value == "LoopCapabilitiesSnapshotted"
-    assert EVENT_KIND_PARSER.parse(kind.value) is kind
-    assert EVENT_KIND_PARSER.parse(str(kind)) is kind
-    assert kind not in CLOSABLE
-    assert kind not in CLOSES and kind not in CLOSES.values()
+    assert Ledger.event_kind_parser().parse(kind.value) is kind
+    assert Ledger.event_kind_parser().parse(str(kind)) is kind
+    assert kind not in Ledger.CLOSABLE
+    assert kind not in Ledger.CLOSES and kind not in Ledger.CLOSES.values()
 
 
 def test_a_kind_this_vibey_does_not_know_parses_to_its_exact_text() -> None:
-    parsed = EVENT_KIND_PARSER.parse("FutureKindX")
+    parsed = Ledger.event_kind_parser().parse("FutureKindX")
     assert parsed == UnrecognizedEventKind("FutureKindX")
     assert parsed.value == "FutureKindX"
     assert str(parsed) == "FutureKindX"
@@ -264,7 +260,7 @@ def test_a_kind_this_vibey_does_not_know_parses_to_its_exact_text() -> None:
 def test_a_case_variant_of_a_known_kind_is_not_that_kind() -> None:
     """The column holds a member's value verbatim, so matching is exact: a
     reader never reinterprets a row as a kind it was not written as."""
-    parsed = EVENT_KIND_PARSER.parse("turncompleted")
+    parsed = Ledger.event_kind_parser().parse("turncompleted")
     assert isinstance(parsed, UnrecognizedEventKind)
     assert parsed is not EventKind.TURN_COMPLETED
 
@@ -286,8 +282,8 @@ def test_an_unrecognized_kind_is_a_value() -> None:
 
 
 def test_the_parser_and_the_value_satisfy_their_declared_seams() -> None:
-    assert isinstance(EVENT_KIND_PARSER, EventKindParserInterface)
-    assert isinstance(UnrecognizedEventKind("FutureKindX"), UnrecognizedEventKindInterface)
+    assert isinstance(Ledger.event_kind_parser(), EventKindParserInterface)
+    assert isinstance(UnrecognizedEventKind("FutureKindX"), UnrecognizedEventKind)
 
 
 def test_digest_range_does_not_fold_the_kind() -> None:
@@ -301,7 +297,7 @@ def test_digest_range_does_not_fold_the_kind() -> None:
         else e
         for e in as_newer_reads
     ]
-    assert digest_range(as_older_reads) == digest_range(as_newer_reads)
+    assert Ledger.digest_range(as_older_reads) == Ledger.digest_range(as_newer_reads)
 
 
 @given(
@@ -313,9 +309,9 @@ def test_an_unrecognized_kind_never_changes_digest_range(raw: str, payload_value
         _event(1, EventKind.SESSION_SEEDED, {"seed_digest": "d1"}),
         _event(2, EventKind.TURN_COMPLETED, {"v": payload_value}),
     ]
-    unknown = [known[0], dataclasses.replace(known[1], kind=EVENT_KIND_PARSER.parse(raw))]
+    unknown = [known[0], dataclasses.replace(known[1], kind=Ledger.event_kind_parser().parse(raw))]
     assert isinstance(unknown[1].kind, UnrecognizedEventKind)
-    assert digest_range(unknown) == digest_range(known)
+    assert Ledger.digest_range(unknown) == Ledger.digest_range(known)
 
 
 def test_open_items_ignores_an_unrecognized_kind_carrying_an_id_field() -> None:
@@ -326,4 +322,4 @@ def test_open_items_ignores_an_unrecognized_kind_carrying_an_id_field() -> None:
         2, EventKind.ANSWER_GIVEN, {"question_id": "q1", "text": "answered by a newer kind"}
     )
     lookalike = dataclasses.replace(lookalike, kind=UnrecognizedEventKind("QuestionWithdrawn"))
-    assert open_items([q1, lookalike], EventKind.QUESTION_ASKED) == ("q1",)
+    assert Ledger.open_items([q1, lookalike], EventKind.QUESTION_ASKED) == ("q1",)

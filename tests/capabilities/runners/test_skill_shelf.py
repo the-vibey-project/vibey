@@ -16,21 +16,19 @@ from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
 from tests.capabilities.runners.fakes import RecordingReader
-from vibey.capabilities.runners.bundle import BundleSpec
-from vibey.capabilities.runners.interfaces.skill_shelf_interface import (
-    SkillShelfInterface,
-)
-from vibey.capabilities.runners.resolver import DESCRIPTION_MAX_CHARS
-from vibey.capabilities.runners.shelf_entry import ShelfEntry
-from vibey.capabilities.runners.shelf_page import ShelfPage
-from vibey.capabilities.runners.shelf_text import ShelfText
-from vibey.capabilities.runners.skill_catalog import SkillCatalog
-from vibey.capabilities.runners.skill_entry import SkillEntry
-from vibey.capabilities.runners.skill_index import SKILL_MAX_BYTES, SkillIndex
-from vibey.capabilities.runners.skill_shelf import MIN_ANSWER_CHARS, SkillShelf
-from vibey.capabilities.runners.skill_shelf_error import SkillShelfError
-from vibey.capabilities.runners.snapshot import CapabilitySnapshot
-from vibey.capabilities.runners.snapshot_document import SnapshotDocument
+from vibey.capabilities.runners.models.capability_snapshot import CapabilitySnapshot
+from vibey.capabilities.runners.models.resolver import Resolver
+from vibey.capabilities.runners.models.shelf_entry import ShelfEntry
+from vibey.capabilities.runners.models.shelf_page import ShelfPage
+from vibey.capabilities.runners.models.shelf_text import ShelfText
+from vibey.capabilities.runners.models.skill_catalog import SkillCatalog
+from vibey.capabilities.runners.models.skill_entry import SkillEntry
+from vibey.capabilities.runners.models.skill_shelf_error import SkillShelfError
+from vibey.capabilities.runners.services.bundle_spec import BundleSpec
+from vibey.capabilities.runners.services.interfaces.skill_shelf_interface import SkillShelfInterface
+from vibey.capabilities.runners.services.skill_index import SkillIndex
+from vibey.capabilities.runners.services.skill_shelf import SkillShelf
+from vibey.capabilities.runners.services.snapshot_document import SnapshotDocument
 
 DIGEST = "sha256:" + "cd" * 32
 
@@ -173,9 +171,9 @@ def test_a_command_named_like_a_skill_is_skipped_with_a_reason(tmp_path: Path) -
 
 def test_a_skill_description_is_held_to_one_safe_line(tmp_path: Path) -> None:
     alpha = tmp_path / "alpha"
-    _skill(alpha, "long", "‮" + "d" * (DESCRIPTION_MAX_CHARS * 2))
+    _skill(alpha, "long", "‮" + "d" * (Resolver.DESCRIPTION_MAX_CHARS * 2))
     (entry,) = SkillShelf.of(_document([alpha])).entries
-    assert len(entry.description) == DESCRIPTION_MAX_CHARS
+    assert len(entry.description) == Resolver.DESCRIPTION_MAX_CHARS
     assert entry.description.endswith("...")
     assert "‮" not in entry.description
 
@@ -200,7 +198,7 @@ def test_pages_are_filled_greedily_in_order(tmp_path: Path) -> None:
     for number in range(12):
         _skill(alpha, f"s{number:02d}", f"Skill {number} " + "w" * 120)
     shelf = SkillShelf.of(_document([alpha]))
-    budget = MIN_ANSWER_CHARS
+    budget = SkillShelf.MIN_ANSWER_CHARS
     pages = [shelf.page(1, budget)]
     while pages[-1].number < pages[-1].pages:
         pages.append(shelf.page(pages[-1].number + 1, budget))
@@ -217,8 +215,8 @@ def test_an_entry_too_long_for_any_page_is_shown_by_name_only(tmp_path: Path) ->
     _skill(alpha, "wordy", "w" * 900)
     shelf = SkillShelf.of(_document([alpha]))
     short, wordy = shelf.entries
-    assert len(_json([wordy])) > MIN_ANSWER_CHARS
-    page = shelf.page(1, MIN_ANSWER_CHARS)
+    assert len(_json([wordy])) > SkillShelf.MIN_ANSWER_CHARS
+    page = shelf.page(1, SkillShelf.MIN_ANSWER_CHARS)
     assert page == ShelfPage((short, replace(wordy, description="")), 1, 1)
     assert shelf.page(1, 4096) == ShelfPage((short, wordy), 1, 1)
 
@@ -228,15 +226,15 @@ def test_an_empty_shelf_has_one_empty_page(tmp_path: Path) -> None:
     alpha.mkdir()
     shelf = SkillShelf.of(_document([alpha]))
     assert shelf.entries == ()
-    assert shelf.page(1, MIN_ANSWER_CHARS) == ShelfPage((), 1, 1)
+    assert shelf.page(1, SkillShelf.MIN_ANSWER_CHARS) == ShelfPage((), 1, 1)
 
 
 def test_an_answer_budget_below_the_floor_is_refused(plugins: tuple[Path, Path]) -> None:
     shelf = SkillShelf.of(_document(plugins))
-    with pytest.raises(ValueError, match=f"at least {MIN_ANSWER_CHARS}"):
-        shelf.page(1, MIN_ANSWER_CHARS - 1)
-    with pytest.raises(ValueError, match=f"at least {MIN_ANSWER_CHARS}"):
-        shelf.read("alpha:lint", 1, MIN_ANSWER_CHARS - 1)
+    with pytest.raises(ValueError, match=f"at least {SkillShelf.MIN_ANSWER_CHARS}"):
+        shelf.page(1, SkillShelf.MIN_ANSWER_CHARS - 1)
+    with pytest.raises(ValueError, match=f"at least {SkillShelf.MIN_ANSWER_CHARS}"):
+        shelf.read("alpha:lint", 1, SkillShelf.MIN_ANSWER_CHARS - 1)
 
 
 def test_an_unknown_name_or_page_names_the_shelf_size(plugins: tuple[Path, Path]) -> None:
@@ -270,10 +268,10 @@ def test_a_body_is_paged_never_cut(tmp_path: Path) -> None:
     body = "".join(f"line {n}: " + "x" * (n % 70) + "\n" for n in range(200)) + long_line
     path = _skill(alpha, "big", "Big.", body + "\r\nend é\U0001f600 no newline")
     shelf = SkillShelf.of(_document([alpha]))
-    first = shelf.read("alpha:big", 1, MIN_ANSWER_CHARS)
+    first = shelf.read("alpha:big", 1, SkillShelf.MIN_ANSWER_CHARS)
     texts = [first.text]
     for number in range(2, first.pages + 1):
-        page = shelf.read("alpha:big", number, MIN_ANSWER_CHARS)
+        page = shelf.read("alpha:big", number, SkillShelf.MIN_ANSWER_CHARS)
         assert (page.name, page.kind, page.number, page.pages) == (
             "alpha:big",
             "skill",
@@ -283,10 +281,10 @@ def test_a_body_is_paged_never_cut(tmp_path: Path) -> None:
         texts.append(page.text)
     assert "".join(texts) == path.read_bytes().decode("utf-8")
     assert len(texts) > 2
-    assert all(len(text) <= MIN_ANSWER_CHARS for text in texts)
+    assert all(len(text) <= SkillShelf.MIN_ANSWER_CHARS for text in texts)
     # A page ends at a line end, unless it is a full page of a line too long for any page.
     for text in texts[:-1]:
-        assert _ends_a_line(text) or len(text) == MIN_ANSWER_CHARS
+        assert _ends_a_line(text) or len(text) == SkillShelf.MIN_ANSWER_CHARS
     assert "".join(texts).count(long_line) == 1
 
 
@@ -298,11 +296,15 @@ def test_a_text_that_opens_with_a_line_longer_than_a_page_is_split_into_full_pag
     tmp_path: Path,
 ) -> None:
     alpha = tmp_path / "alpha"
-    text = "W" * (MIN_ANSWER_CHARS * 2 + 7) + "\nTail.\n"
+    text = "W" * (SkillShelf.MIN_ANSWER_CHARS * 2 + 7) + "\nTail.\n"
     path = _command(alpha, "wide", text)
     shelf = SkillShelf.of(_document([alpha]))
-    pages = [shelf.read("alpha:wide", number, MIN_ANSWER_CHARS) for number in (1, 2, 3)]
-    assert [len(page.text) for page in pages] == [MIN_ANSWER_CHARS, MIN_ANSWER_CHARS, 14]
+    pages = [shelf.read("alpha:wide", number, SkillShelf.MIN_ANSWER_CHARS) for number in (1, 2, 3)]
+    assert [len(page.text) for page in pages] == [
+        SkillShelf.MIN_ANSWER_CHARS,
+        SkillShelf.MIN_ANSWER_CHARS,
+        14,
+    ]
     assert {page.pages for page in pages} == {3}
     assert "".join(page.text for page in pages) == path.read_bytes().decode("utf-8")
 
@@ -320,7 +322,7 @@ def test_an_empty_body_is_one_empty_page(tmp_path: Path) -> None:
     path = _command(alpha, "blank", "Blank.\n")
     shelf = SkillShelf.of(_document([alpha]))
     path.write_text("", encoding="utf-8")
-    assert shelf.read("alpha:blank", 1, MIN_ANSWER_CHARS) == ShelfText(
+    assert shelf.read("alpha:blank", 1, SkillShelf.MIN_ANSWER_CHARS) == ShelfText(
         "alpha:blank", "command", 1, 1, ""
     )
 
@@ -332,7 +334,7 @@ def test_a_body_that_cannot_be_read_now_is_a_shelf_error(tmp_path: Path) -> None
     latin = _skill(alpha, "latin", "Latin.")
     reader = RecordingReader(fail={lint: PermissionError(13, "Permission denied")})
     shelf = SkillShelf.of(_document([alpha]), reader=reader)
-    big.write_bytes(b"x" * (SKILL_MAX_BYTES + 1))
+    big.write_bytes(b"x" * (SkillIndex.SKILL_MAX_BYTES + 1))
     latin.write_bytes(b"caf\xe9")
     reasons = {}
     for name in ("alpha:lint", "alpha:big", "alpha:latin"):
@@ -341,7 +343,7 @@ def test_a_body_that_cannot_be_read_now_is_a_shelf_error(tmp_path: Path) -> None
         reasons[name] = str(caught.value)
     assert reasons == {
         "alpha:lint": "'alpha:lint' cannot be read now: [Errno 13] Permission denied",
-        "alpha:big": f"'alpha:big' cannot be read now: it is larger than {SKILL_MAX_BYTES} bytes",
+        "alpha:big": f"'alpha:big' cannot be read now: it is larger than {SkillIndex.SKILL_MAX_BYTES} bytes",
         "alpha:latin": "'alpha:latin' cannot be read now: it is not UTF-8",
     }
 
@@ -352,7 +354,7 @@ def test_a_body_that_cannot_be_read_now_is_a_shelf_error(tmp_path: Path) -> None
         st.text(st.characters(codec="utf-8", exclude_categories=["Cs"]), max_size=900),
         max_size=40,
     ),
-    budget=st.integers(MIN_ANSWER_CHARS, 3000),
+    budget=st.integers(SkillShelf.MIN_ANSWER_CHARS, 3000),
     entries=st.lists(
         st.tuples(
             st.from_regex(r"[a-z][a-z0-9-]{0,40}", fullmatch=True),

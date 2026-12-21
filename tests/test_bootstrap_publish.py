@@ -3,9 +3,11 @@
 
 from datetime import timedelta
 
-from vibey.bootstrap.engine.bootstrap import lease_for_kind
+from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
 
 
 def test_publishing_has_a_lease_longer_than_the_default_for_its_network_calls() -> None:
-    assert lease_for_kind("review.publish") == timedelta(minutes=15)
-    assert lease_for_kind("review.publish") > lease_for_kind("review.collect")
+    assert BootstrapSupport.lease_for_kind("review.publish") == timedelta(minutes=15)
+    assert BootstrapSupport.lease_for_kind("review.publish") > BootstrapSupport.lease_for_kind(
+        "review.collect"
+    )

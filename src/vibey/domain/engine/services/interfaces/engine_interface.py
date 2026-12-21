@@ -1,0 +1,24 @@
+# Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
+"""What `Engine` offers: the signatures of its public methods; interfaces declare, they never consume."""
+
+from __future__ import annotations
+
+from types import MappingProxyType
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
+
+if TYPE_CHECKING:
+    from vibey.domain.engine.services.interfaces.stored_value_parser_interface import (
+        StoredValueParserInterface,
+    )
+
+
+@runtime_checkable
+class EngineInterface(Protocol):
+    @classmethod
+    def paid_default_engine(cls) -> Any: ...
+
+    @classmethod
+    def renamed_engines(cls) -> MappingProxyType: ...
+
+    @classmethod
+    def engine_id_parser(cls) -> StoredValueParserInterface: ...

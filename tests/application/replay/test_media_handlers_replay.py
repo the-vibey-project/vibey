@@ -17,8 +17,10 @@ from tests.application.replay.harness import (
     jobs_content,
 )
 from tests.application.test_media_handler import ASSET, World, world
-from vibey.application.engine.media_handler import POLL_KIND
-from vibey.domain.engine.media import MediaAssetRecord, MediaAssetState, MediaJobState
+from vibey.application.engine.services.media_handler import MediaHandler
+from vibey.domain.engine.models.media_asset_record import MediaAssetRecord
+from vibey.domain.engine.models.media_asset_state import MediaAssetState
+from vibey.domain.engine.models.media_job_state import MediaJobState
 
 
 def _snapshot(w: World, provider: FakeProvider, delivered):  # type: ignore[no-untyped-def]
@@ -64,7 +66,7 @@ def _poll(scratch: Path) -> ReplayRig:
             operation_id="op-1",
         )
 
-    w, provider, job = _rig(lambda base: base.job(POLL_KIND), running)
+    w, provider, job = _rig(lambda base: base.job(MediaHandler.POLL_KIND), running)
     return ReplayRig(
         handler=w.poll(),
         job=job,

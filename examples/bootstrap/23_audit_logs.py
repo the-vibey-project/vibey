@@ -22,23 +22,18 @@ import os
 os.environ.setdefault("USE_MOCK_BOOTSTRAP", "true")
 os.environ.setdefault("AZURE_BOOTSTRAP_ALLOW_RESET", "1")
 
-from vibey.infrastructure.bootstrap.audit import (
-    AUDIT_LINE_NAMES,
-    AUDIT_MASKED_FIELDS,
-    AUDIT_TRUNCATED_FIELDS,
-    build_audit_extra,
-)
-from vibey.infrastructure.bootstrap.counters import _reset_counters, counter_snapshot
-from vibey.infrastructure.bootstrap.logging import configure_logging
+from vibey.infrastructure.bootstrap.services._strict_logger import _StrictLogger
+from vibey.infrastructure.bootstrap.services.audit import Audit
+from vibey.infrastructure.bootstrap.services.counters import Counters
 
 
 def main() -> None:
-    configure_logging()
-    _reset_counters()
+    _StrictLogger.configure_logging()
+    Counters._reset_counters()
     logger = logging.getLogger(__name__)
 
     # ── 1. Email-audit line ─────────────────────────────────────────────
-    extra = build_audit_extra(
+    extra = Audit.build_audit_extra(
         "email_audit",
         sender="alice.smith@example.com",
         recipient_count=3,
@@ -53,14 +48,14 @@ def main() -> None:
 
     # ── 2. Truncated long subject ──────────────────────────────────────
     long_subject = "x" * 500
-    extra2 = build_audit_extra("email_audit", subject=long_subject)
+    extra2 = Audit.build_audit_extra("email_audit", subject=long_subject)
     print(
-        f"\nlong subject truncated to: {len(extra2['subject'])} chars (cap is {AUDIT_TRUNCATED_FIELDS['subject']})"
+        f"\nlong subject truncated to: {len(extra2['subject'])} chars (cap is {Audit.AUDIT_TRUNCATED_FIELDS['subject']})"
     )
     assert extra2["subject"].endswith("...[truncated]")
 
     # ── 3. Forensic fields on a failure audit ──────────────────────────
-    extra3 = build_audit_extra(
+    extra3 = Audit.build_audit_extra(
         "report_audit",
         sender="customer@example.com",
         attachment="invoice.pdf",
@@ -70,20 +65,20 @@ def main() -> None:
     )
     logger.warning("REPORT_AUDIT", extra=extra3)
     print(
-        f"\ntraceback truncated to   : {len(extra3['traceback'])} chars (cap is {AUDIT_TRUNCATED_FIELDS['traceback']})"
+        f"\ntraceback truncated to   : {len(extra3['traceback'])} chars (cap is {Audit.AUDIT_TRUNCATED_FIELDS['traceback']})"
     )
 
     # ── 4. Empty secret values pass through unchanged ──────────────────
-    extra4 = build_audit_extra("auth_audit", api_key="")
+    extra4 = Audit.build_audit_extra("auth_audit", api_key="")
     print(f"empty api_key passes through: {extra4['api_key']!r}")
 
-    counters = counter_snapshot()
+    counters = Counters.counter_snapshot()
 
     # ── Verified summary ──────────────────────────────────────────────
     print()
     print("verified:")
-    print(f"  AUDIT_LINE_NAMES (conventions) : {list(AUDIT_LINE_NAMES)}")
-    print(f"  masked fields                  : {sorted(AUDIT_MASKED_FIELDS)[:5]}…")
+    print(f"  AUDIT_LINE_NAMES (conventions) : {list(Audit.AUDIT_LINE_NAMES)}")
+    print(f"  masked fields                  : {sorted(Audit.AUDIT_MASKED_FIELDS)[:5]}…")
     print(f"  audit.field_masked.sender bumps: {counters.get('audit.field_masked.sender', 0)}")
     print(f"  audit.field_truncated.subject  : {counters.get('audit.field_truncated.subject', 0)}")
     print(

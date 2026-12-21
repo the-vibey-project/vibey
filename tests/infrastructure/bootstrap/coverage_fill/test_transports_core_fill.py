@@ -15,11 +15,12 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-import vibey.infrastructure.bootstrap.transports as registry
-from vibey.infrastructure.bootstrap.transports import builtins as builtins_mod
-from vibey.infrastructure.bootstrap.transports import file as file_mod
-from vibey.infrastructure.bootstrap.transports import sumologic as sumo_mod
-from vibey.infrastructure.bootstrap.transports._base import ShipResult, _BufferedShipper
+from vibey.infrastructure.bootstrap.controllers._counting_file_handler import _CountingFileHandler
+from vibey.infrastructure.bootstrap.controllers.sumo_logic_handler import SumoLogicHandler
+from vibey.infrastructure.bootstrap.models.ship_result import ShipResult
+from vibey.infrastructure.bootstrap.services._buffered_shipper import _BufferedShipper
+from vibey.infrastructure.bootstrap.services.builtins import Builtins
+from vibey.infrastructure.bootstrap.services.transports import Transports
 
 
 def record(msg: str = "hi") -> logging.LogRecord:
@@ -121,37 +122,37 @@ def test_the_background_loop_survives_a_shipping_failure():
 
 @pytest.fixture
 def clean_registry():
-    registry._reset_transports()
+    Transports._reset_transports()
     yield
-    registry._reset_transports()
+    Transports._reset_transports()
 
 
 def test_re_registering_a_live_transport_disables_the_running_one(clean_registry):
     first = MagicMock(spec=logging.Handler)
-    registry.register_transport("t", lambda: first)
-    assert registry.enable_transport("t")
+    Transports.register_transport("t", lambda: first)
+    assert Transports.enable_transport("t")
 
-    registry.register_transport("t", lambda: MagicMock(spec=logging.Handler), replace=True)
+    Transports.register_transport("t", lambda: MagicMock(spec=logging.Handler), replace=True)
     first.close.assert_called_once()
-    assert "t" not in registry._active
+    assert "t" not in Transports._active
 
 
 def test_a_factory_that_raises_leaves_the_transport_disabled(clean_registry, caplog):
-    registry.register_transport("t", MagicMock(side_effect=RuntimeError("no credentials")))
+    Transports.register_transport("t", MagicMock(side_effect=RuntimeError("no credentials")))
     with caplog.at_level(logging.DEBUG):
-        assert registry.enable_transport("t") is False
+        assert Transports.enable_transport("t") is False
     assert "factory raised" in caplog.text
-    assert "t" not in registry._active
+    assert "t" not in Transports._active
 
 
 def test_disabling_a_transport_whose_handler_will_not_close_still_removes_it(clean_registry):
     handler = MagicMock(spec=logging.Handler)
     handler.close.side_effect = RuntimeError("already closed")
-    registry.register_transport("t", lambda: handler)
-    registry.enable_transport("t")
+    Transports.register_transport("t", lambda: handler)
+    Transports.enable_transport("t")
 
-    assert registry.disable_transport("t") is True
-    assert "t" not in registry._active
+    assert Transports.disable_transport("t") is True
+    assert "t" not in Transports._active
 
 
 # ═══════════════════════════════════════════════════ app-insights builtin
@@ -168,26 +169,37 @@ def test_app_insights_is_skipped_when_the_telemetry_module_is_unavailable(monkey
         return real_import(name, *a, **kw)
 
     monkeypatch.setattr(py_builtins, "__import__", refuse)
-    assert builtins_mod.make_app_insights_handler() is None
+    assert Builtins.make_app_insights_handler() is None
 
 
 def test_app_insights_is_skipped_when_configuring_it_raises(monkeypatch):
-    from vibey.infrastructure.bootstrap.services import telemetry
+    from unittest.mock import Mock
 
-    monkeypatch.setattr(telemetry, "TELEMETRY_AVAILABLE", True, raising=False)
+    from vibey.infrastructure.bootstrap.services.telemetry_manager import TelemetryManager
+
+    monkeypatch.setattr(TelemetryManager, "TELEMETRY_AVAILABLE", True, raising=False)
     manager = MagicMock()
     manager.configure.side_effect = RuntimeError("connection string rejected")
-    monkeypatch.setattr(telemetry, "telemetry_manager", manager, raising=False)
-    assert builtins_mod.make_app_insights_handler() is None
+    monkeypatch.setattr(
+        TelemetryManager, "telemetry_manager_instance", Mock(return_value=manager), raising=False
+    )
+    assert Builtins.make_app_insights_handler() is None
 
 
 def test_app_insights_yields_nothing_when_otel_attaches_no_handler(monkeypatch):
-    from vibey.infrastructure.bootstrap.services import telemetry
+    from unittest.mock import Mock
 
-    monkeypatch.setattr(telemetry, "TELEMETRY_AVAILABLE", True, raising=False)
-    monkeypatch.setattr(telemetry, "telemetry_manager", MagicMock(), raising=False)
+    from vibey.infrastructure.bootstrap.services.telemetry_manager import TelemetryManager
+
+    monkeypatch.setattr(TelemetryManager, "TELEMETRY_AVAILABLE", True, raising=False)
+    monkeypatch.setattr(
+        TelemetryManager,
+        "telemetry_manager_instance",
+        Mock(return_value=MagicMock()),
+        raising=False,
+    )
     # configure() succeeded but added nothing to root: a soft no-op, not a failure.
-    assert builtins_mod.make_app_insights_handler() is None
+    assert Builtins.make_app_insights_handler() is None
 
 
 # ═════════════════════════════════════════════════════════════════ file
@@ -198,7 +210,7 @@ def wrapped_file_handler() -> tuple[object, MagicMock]:
     inner.formatter = None
     inner.level = logging.INFO
     inner.filters = []
-    return file_mod._CountingFileHandler(inner), inner
+    return _CountingFileHandler(inner), inner
 
 
 def test_the_file_wrapper_survives_an_inner_handler_that_fails_on_every_call():
@@ -218,20 +230,20 @@ def test_a_log_path_that_cannot_be_opened_disables_the_file_transport(
     monkeypatch.setenv("FILE_LOG_PATH", str(tmp_path / "app.log"))
     with (
         patch.object(
-            file_mod.logging.handlers,
+            logging.handlers,
             "RotatingFileHandler",
             side_effect=OSError("read-only filesystem"),
         ),
         caplog.at_level(logging.WARNING),
     ):
-        assert file_mod.make_file_handler() is None
+        assert _CountingFileHandler.make_file_handler() is None
     assert "could not open log file" in caplog.text
 
 
 def test_a_filesystem_that_refuses_chmod_does_not_disable_the_transport(monkeypatch, tmp_path):
     monkeypatch.setenv("FILE_LOG_PATH", str(tmp_path / "app.log"))
     monkeypatch.setattr(os, "chmod", MagicMock(side_effect=OSError("unsupported")))
-    handler = file_mod.make_file_handler()
+    handler = _CountingFileHandler.make_file_handler()
     assert handler is not None
     handler.close()
 
@@ -240,7 +252,7 @@ def test_time_based_rotation_is_selected_by_configuration(monkeypatch, tmp_path)
     monkeypatch.setenv("FILE_LOG_PATH", str(tmp_path / "app.log"))
     monkeypatch.setenv("FILE_LOG_ROTATION", "time")
     monkeypatch.setenv("FILE_LOG_WHEN", "H")
-    handler = file_mod.make_file_handler()
+    handler = _CountingFileHandler.make_file_handler()
     try:
         assert isinstance(handler._inner, logging.handlers.TimedRotatingFileHandler)
         assert handler._inner.when == "H"
@@ -254,19 +266,15 @@ def test_time_based_rotation_is_selected_by_configuration(monkeypatch, tmp_path)
 def test_closing_sumologic_survives_a_session_that_will_not_close():
     session = MagicMock()
     session.close.side_effect = RuntimeError("socket already gone")
-    with patch.object(sumo_mod, "_build_session", return_value=session):
-        h = sumo_mod.SumoLogicHandler(
-            endpoint_url="https://collect.example.com", flush_interval=3600.0
-        )
+    with patch.object(SumoLogicHandler, "_build_session", return_value=session):
+        h = SumoLogicHandler(endpoint_url="https://collect.example.com", flush_interval=3600.0)
     h.close()  # must not raise
     session.close.assert_called_once()
 
 
 def test_sumologic_ships_nothing_for_an_empty_batch():
-    with patch.object(sumo_mod, "_build_session", return_value=MagicMock()) as session:
-        h = sumo_mod.SumoLogicHandler(
-            endpoint_url="https://collect.example.com", flush_interval=3600.0
-        )
+    with patch.object(SumoLogicHandler, "_build_session", return_value=MagicMock()) as session:
+        h = SumoLogicHandler(endpoint_url="https://collect.example.com", flush_interval=3600.0)
     try:
         assert h._ship([]).count == 0
         session.return_value.post.assert_not_called()
@@ -277,8 +285,8 @@ def test_sumologic_ships_nothing_for_an_empty_batch():
 @pytest.mark.parametrize(
     "resolver, default, expected",
     [
-        (sumo_mod._int_env, 200, 200),
-        (sumo_mod._float_env, 5.0, 5.0),
+        (SumoLogicHandler._int_env, 200, 200),
+        (SumoLogicHandler._float_env, 5.0, 5.0),
     ],
 )
 def test_sumologic_env_helpers_fall_back_on_junk(monkeypatch, resolver, default, expected):

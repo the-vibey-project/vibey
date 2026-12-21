@@ -4,26 +4,23 @@ from uuid import uuid4
 
 import pytest
 
-from vibey.domain.engine.circuit import UnrecognizedCircuitState
-from vibey.domain.engine.engine import EngineId, UnrecognizedEngineId
-from vibey.domain.engine.job import UnrecognizedJobState
-from vibey.domain.engine.ledger import (
-    EventKind,
-    LedgerEvent,
-    Provenance,
-    UnrecognizedProvenance,
-    open_items,
-)
-from vibey.domain.engine.phase import (
-    Denied,
-    Phase,
-    PhaseState,
-    TransitionRequest,
-    UnrecognizedPhase,
-    evaluate_transition,
-)
-from vibey.domain.engine.projections import answer_why_question, build_deltas
-from vibey.domain.engine.stored_value import StoredValueParser
+from vibey.domain.engine.contracts.transition_request import TransitionRequest
+from vibey.domain.engine.models.denied import Denied
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.ledger_event import LedgerEvent
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.phase_state import PhaseState
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.models.unrecognized_circuit_state import UnrecognizedCircuitState
+from vibey.domain.engine.models.unrecognized_engine_id import UnrecognizedEngineId
+from vibey.domain.engine.models.unrecognized_job_state import UnrecognizedJobState
+from vibey.domain.engine.models.unrecognized_phase import UnrecognizedPhase
+from vibey.domain.engine.models.unrecognized_provenance import UnrecognizedProvenance
+from vibey.domain.engine.services.ledger import Ledger
+from vibey.domain.engine.services.phase_support import PhaseSupport
+from vibey.domain.engine.services.projections import Projections
+from vibey.domain.engine.services.stored_value_parser import StoredValueParser
 
 NOW = datetime(2026, 9, 18, 12, 0, tzinfo=UTC)
 
@@ -68,7 +65,7 @@ def test_evaluate_transition_denied_on_unrecognized_phase() -> None:
         max_cycles=3,
         entered_at=NOW,
     )
-    outcome = evaluate_transition(
+    outcome = PhaseSupport.evaluate_transition(
         state,
         TransitionRequest(to=Phase.BUILD, reason="start build", evidence=()),
     )
@@ -116,12 +113,12 @@ def test_open_items_and_projections_skip_uninterpretable_events() -> None:
     events = [uninterpretable_phase_event, uninterpretable_prov_event]
 
     # open_items skips uninterpretable
-    items = open_items(events, EventKind.QUESTION_ASKED)
+    items = Ledger.open_items(events, EventKind.QUESTION_ASKED)
     assert len(items) == 0
 
     # build_deltas skips uninterpretable
-    deltas = build_deltas(events)
+    deltas = Projections.build_deltas(events)
     assert len(deltas.findings) == 0
 
-    why = answer_why_question(events, "why question?")
+    why = Projections.answer_why_question(events, "why question?")
     assert "No decisions or assumptions recorded" in why

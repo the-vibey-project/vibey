@@ -14,37 +14,37 @@ from pathlib import Path
 
 import pytest
 
-from vibey.infrastructure.gh import doctor, tidy
-from vibey.infrastructure.gh.bitbucket_transport import BitbucketTransport
-from vibey.infrastructure.gh.config import (
-    ADAPTED_PLATFORM_KINDS,
-    GhConfig,
-    PlatformConfig,
-    load_config,
+from vibey.infrastructure.gh.contracts.change_request import ChangeRequest
+from vibey.infrastructure.gh.models.check_result import CheckResult
+from vibey.infrastructure.gh.models.forge_comment import ForgeComment
+from vibey.infrastructure.gh.models.forge_kind import ForgeKind
+from vibey.infrastructure.gh.models.forge_label import ForgeLabel
+from vibey.infrastructure.gh.models.forge_release import ForgeRelease
+from vibey.infrastructure.gh.models.forge_repository import ForgeRepository
+from vibey.infrastructure.gh.models.gh_config import GhConfig
+from vibey.infrastructure.gh.models.protected_ref import ProtectedRef
+from vibey.infrastructure.gh.services.bitbucket_forge import BitbucketForge
+from vibey.infrastructure.gh.services.bitbucket_transport import BitbucketTransport
+from vibey.infrastructure.gh.services.finding import Finding
+from vibey.infrastructure.gh.services.forge_selector import ForgeSelector
+from vibey.infrastructure.gh.services.forgejo_forge import ForgejoForge
+from vibey.infrastructure.gh.services.forgejo_transport import ForgejoTransport
+from vibey.infrastructure.gh.services.gh_transport import GhTransport
+from vibey.infrastructure.gh.services.git_hub_forge import GitHubForge
+from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
+from vibey.infrastructure.gh.services.interfaces.forge_adapter_interface import (
+    ForgeAdapterInterface,
 )
-from vibey.infrastructure.gh.forge import (
-    ChangeRequest,
-    CheckResult,
-    ForgeComment,
-    ForgeKind,
-    ForgeLabel,
-    ForgeRelease,
-    ForgeRepository,
-    ProtectedRef,
+from vibey.infrastructure.gh.services.interfaces.forge_selector_interface import (
+    ForgeSelectorInterface,
 )
-from vibey.infrastructure.gh.forge_bitbucket import BitbucketForge
-from vibey.infrastructure.gh.forge_forgejo import ForgejoForge
-from vibey.infrastructure.gh.forge_github import GitHubForge
-from vibey.infrastructure.gh.forge_selector import ForgeSelector
-from vibey.infrastructure.gh.forgejo_transport import ForgejoTransport
-from vibey.infrastructure.gh.gh_transport import GhTransport
-from vibey.infrastructure.gh.interfaces.forge_adapter_interface import ForgeAdapterInterface
-from vibey.infrastructure.gh.interfaces.forge_selector_interface import ForgeSelectorInterface
+from vibey.infrastructure.gh.services.platform_config import PlatformConfig
+from vibey.infrastructure.gh.services.tidy_report import TidyReport
 
 
 def _config(root: Path, text: str) -> GhConfig:
     (root / ".vibey-gh.toml").write_text(text, encoding="utf-8")
-    return load_config(root)
+    return InfrastructureGhConfig.load_config(root)
 
 
 # ----------------------------------------------------------------------- the nouns
@@ -93,7 +93,7 @@ def test_every_noun_is_a_value_that_cannot_be_changed_in_place(noun):
 
 
 def test_the_default_platform_is_the_sovereign_forgejo_on_its_own_host(tmp_path):
-    cfg = load_config(tmp_path)
+    cfg = InfrastructureGhConfig.load_config(tmp_path)
     assert cfg.platform == PlatformConfig(kind="forgejo", host="")
 
 
@@ -150,7 +150,9 @@ def test_a_forge_the_standard_does_not_name_is_refused(kind):
 
 def test_bitbucket_loads_and_every_named_forge_has_an_adapter():
     assert PlatformConfig(kind="bitbucket").kind == "bitbucket"
-    assert {ForgeKind(kind) for kind in ADAPTED_PLATFORM_KINDS} == set(ForgeKind)
+    assert {ForgeKind(kind) for kind in InfrastructureGhConfig.ADAPTED_PLATFORM_KINDS} == set(
+        ForgeKind
+    )
 
 
 @pytest.mark.parametrize(
@@ -179,11 +181,11 @@ def test_doctor_knows_every_platform_key_and_names_a_stray(tmp_path):
         '[pr_automation]\nenabled = false\n[platform]\nkind = "github"\nhost = "github.com"\n',
         encoding="utf-8",
     )
-    assert not [f for f in doctor.diagnose(root=tmp_path) if "platform" in f.message]
+    assert not [f for f in Finding.diagnose(root=tmp_path) if "platform" in f.message]
     (tmp_path / ".vibey-gh.toml").write_text(
         '[pr_automation]\nenabled = false\n[platform]\nforge = "github"\n', encoding="utf-8"
     )
-    messages = [f.message for f in doctor.diagnose(root=tmp_path)]
+    messages = [f.message for f in Finding.diagnose(root=tmp_path)]
     assert "[platform] forge is not a key vibey-gh reads; it is silently ignored" in messages
 
 
@@ -193,7 +195,9 @@ def test_doctor_knows_every_platform_key_and_names_a_stray(tmp_path):
 def test_the_selector_is_the_declared_seam_and_adapts_exactly_what_config_accepts():
     selector = ForgeSelector()
     assert isinstance(selector, ForgeSelectorInterface)
-    assert selector.kinds == {ForgeKind(kind) for kind in ADAPTED_PLATFORM_KINDS}
+    assert selector.kinds == {
+        ForgeKind(kind) for kind in InfrastructureGhConfig.ADAPTED_PLATFORM_KINDS
+    }
 
 
 def test_the_default_sovereign_selection_is_the_self_hosted_forgejo(tmp_path):
@@ -263,10 +267,10 @@ def test_the_selector_builds_whatever_adapter_is_registered_for_the_kind(tmp_pat
 
 
 def test_unenabled_platform_factories_still_build_their_injected_seams(tmp_path):
-    from vibey.infrastructure.gh.forge_forgejo import ForgejoForge
-    from vibey.infrastructure.gh.forge_gitlab import GitLabForge
-    from vibey.infrastructure.gh.forgejo_transport import ForgejoTransport
-    from vibey.infrastructure.gh.gitlab_transport import GitLabTransport
+    from vibey.infrastructure.gh.services.forgejo_forge import ForgejoForge
+    from vibey.infrastructure.gh.services.forgejo_transport import ForgejoTransport
+    from vibey.infrastructure.gh.services.git_lab_forge import GitLabForge
+    from vibey.infrastructure.gh.services.git_lab_transport import GitLabTransport
 
     cfg = GhConfig(root=tmp_path)
     gitlab = ForgeSelector._gitlab(cfg)
@@ -294,7 +298,7 @@ def test_selector_binds_an_explicit_repository_and_reads_one_from_origin(tmp_pat
         cwd=repo,
         check=True,
     )
-    from vibey.infrastructure.gh.config import GhConfig
+    from vibey.infrastructure.gh.models.gh_config import GhConfig
 
     assert ForgeSelector._forgejo(GhConfig(root=repo)).repository == "group/tool"
 
@@ -374,7 +378,7 @@ def test_the_survey_is_forge_neutral(fake_gh, tmp_path):
     ):
         subprocess.run(["git", *args], cwd=work, check=True, capture_output=True)
     forge = Forge(frozenset({"live"}), (ForgeRelease(tag="v2", draft=True), ForgeRelease("v1")))
-    report = tidy.survey(GhConfig(root=work), local=False, refresh=False, forge=forge)
+    report = TidyReport.survey(GhConfig(root=work), local=False, refresh=False, forge=forge)
     assert forge.asked == [("heads", 200), ("releases", 100)]
     assert report.remote_merged == ("landed",)
     assert report.draft_releases == ("v2",)

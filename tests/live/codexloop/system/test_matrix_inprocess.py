@@ -16,11 +16,11 @@ from tests.live.codexloop.system.conftest import (
     build_system_harness,
     done_turn,
 )
-from vibey.domain.codexloop.control import Stop
-from vibey.domain.codexloop.session import PlanFile
-from vibey.domain.codexloop.signals import TurnSignals
-from vibey.domain.codexloop.waiting import WaitConfig
-from vibey.infrastructure.codexloop.agent.scripted import ScriptedTurn
+from vibey.domain.codexloop.models.plan_file import PlanFile
+from vibey.domain.codexloop.models.stop import Stop
+from vibey.domain.codexloop.models.turn_signals import TurnSignals
+from vibey.domain.codexloop.models.wait_config import WaitConfig
+from vibey.infrastructure.codexloop.models.scripted_turn import ScriptedTurn
 
 pytestmark = pytest.mark.system
 
@@ -77,22 +77,24 @@ async def test_seven_day_wait_runs_in_microseconds(git_sandbox: Path) -> None:
         FakeProgressReporter,
         FakeSleeper,
     )
-    from vibey.application.codexloop.runner import AutonomousRunner, RunnerContext
-    from vibey.domain.codexloop.budget import Budget
-    from vibey.domain.codexloop.waiting import AdaptiveWaitPolicy, WaitConfig
-    from vibey.infrastructure.codexloop.agent.scripted import (
-        ScriptedAgentGateway,
+    from vibey.application.codexloop.models.runner_context import RunnerContext
+    from vibey.application.codexloop.services.autonomous_runner import AutonomousRunner
+    from vibey.domain.codexloop.models.budget import Budget
+    from vibey.domain.codexloop.models.wait_config import WaitConfig
+    from vibey.domain.codexloop.services.adaptive_wait_policy import AdaptiveWaitPolicy
+    from vibey.infrastructure.codexloop.repositories.file_run_state_store import FileRunStateStore
+    from vibey.infrastructure.codexloop.services.advisory_file_lock import AdvisoryFileLock
+    from vibey.infrastructure.codexloop.services.file_run_control import FileRunControl
+    from vibey.infrastructure.codexloop.services.run_directory import RunDirectory
+    from vibey.infrastructure.codexloop.services.scripted_agent_gateway import ScriptedAgentGateway
+    from vibey.infrastructure.codexloop.services.scripted_capacity_probe import (
         ScriptedCapacityProbe,
     )
-    from vibey.infrastructure.codexloop.control import FileRunControl
-    from vibey.infrastructure.codexloop.lock import AdvisoryFileLock
-    from vibey.infrastructure.codexloop.rundir import RunDirectory, runs_root_for
-    from vibey.infrastructure.codexloop.state import FileRunStateStore
 
     quota = TurnSignals(error_code="insufficient_quota", http_status=429)
     clock = FakeClock(NOW)
     sleeper = FakeSleeper(clock)
-    run_dir = RunDirectory.create(runs_root_for(git_sandbox))
+    run_dir = RunDirectory.create(RunDirectory.runs_root_for(git_sandbox))
     policy = AdaptiveWaitPolicy(
         WaitConfig(
             jitter_ratio=0.0,
@@ -109,7 +111,7 @@ async def test_seven_day_wait_runs_in_microseconds(git_sandbox: Path) -> None:
         sleeper=sleeper,
         gateway=gateway,
         probe=probe,
-        store=FileRunStateStore(runs_root_for(git_sandbox)),
+        store=FileRunStateStore(RunDirectory.runs_root_for(git_sandbox)),
         control=FileRunControl(run_dir.inbox),
         lock=AdvisoryFileLock(git_sandbox / ".codexloop" / "locks"),
         notifier=FakeNotifier(),

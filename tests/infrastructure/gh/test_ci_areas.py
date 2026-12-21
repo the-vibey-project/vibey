@@ -18,14 +18,16 @@ from typing import Any
 
 import pytest
 
-from vibey.cli.gh.cli import main
-from vibey.infrastructure.gh.ci_areas import AreaDecision, CiAreas, CiAreasCommand
-from vibey.infrastructure.gh.interfaces.ci_areas_interface import (
+from vibey.cli.gh.services.cli import Cli
+from vibey.infrastructure.gh.models.area_decision import AreaDecision
+from vibey.infrastructure.gh.models.command_result import CommandResult
+from vibey.infrastructure.gh.services.ci_areas import CiAreas
+from vibey.infrastructure.gh.services.ci_areas_command import CiAreasCommand
+from vibey.infrastructure.gh.services.interfaces.ci_areas_command_interface import (
     CiAreasCommandInterface,
-    CiAreasInterface,
 )
-from vibey.infrastructure.gh.interfaces.command_runner_interface import (
-    CommandResult,
+from vibey.infrastructure.gh.services.interfaces.ci_areas_interface import CiAreasInterface
+from vibey.infrastructure.gh.services.interfaces.command_runner_interface import (
     CommandRunnerInterface,
 )
 
@@ -865,13 +867,13 @@ def test_both_subcommands_are_registered_and_find_the_maps_from_the_root(
     monkeypatch, capsys
 ) -> None:
     monkeypatch.chdir(ROOT)
-    assert main(["ci-areas", "--event", "workflow_dispatch"]) == 0
+    assert Cli.main(["ci-areas", "--event", "workflow_dispatch"]) == 0
     defaults_for_everything(
         dict(line.split("=", 1) for line in capsys.readouterr().out.splitlines())
     )
-    assert main(["ci-matrix", "--job", "postgres-compatibility"]) == 0
+    assert Cli.main(["ci-matrix", "--job", "postgres-compatibility"]) == 0
     assert len(json.loads(capsys.readouterr().out)["include"]) == 5
-    assert main(["ci-matrix", "--job", "postgres-compatibility", "--tier", "pr"]) == 0
+    assert Cli.main(["ci-matrix", "--job", "postgres-compatibility", "--tier", "pr"]) == 0
     assert [row["postgres"] for row in json.loads(capsys.readouterr().out)["include"]] == [14, 18]
 
 

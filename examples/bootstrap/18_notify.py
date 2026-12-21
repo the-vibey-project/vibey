@@ -20,25 +20,21 @@ import os
 os.environ.setdefault("USE_MOCK_BOOTSTRAP", "true")
 os.environ.setdefault("AZURE_BOOTSTRAP_ALLOW_RESET", "1")
 
-from vibey.infrastructure.bootstrap.counters import _reset_counters, counter_snapshot
-from vibey.infrastructure.bootstrap.notify import (
-    UnprocessableReason,
-    build_failure_alert_body,
-    build_unprocessable_notification,
-    reset_sender_notification_throttle,
-    should_notify_sender,
-)
+from vibey.infrastructure.bootstrap.models.unprocessable_reason import UnprocessableReason
+from vibey.infrastructure.bootstrap.services.counters import Counters
+from vibey.infrastructure.bootstrap.services.templates import Templates
+from vibey.infrastructure.bootstrap.services.throttle import Throttle
 
 
 def main() -> None:
-    _reset_counters()
-    reset_sender_notification_throttle()
+    Counters._reset_counters()
+    Throttle.reset_sender_notification_throttle()
 
     SECRET_CID = "LEAK-CHECK-CORRELATION-ID"
     SECRET_TRACE = "LEAK-CHECK-TRACEBACK"
 
     # ── 1. Sender vs dev failure-alert body ────────────────────────────
-    sender_body = build_failure_alert_body(
+    sender_body = Templates.build_failure_alert_body(
         attachment_name="report.pdf",
         correlation_id=SECRET_CID,
         sender="customer@example.com",
@@ -50,7 +46,7 @@ def main() -> None:
         blob_path="reports/Q3/report.pdf",
     )
 
-    dev_body = build_failure_alert_body(
+    dev_body = Templates.build_failure_alert_body(
         attachment_name="report.pdf",
         correlation_id=SECRET_CID,
         sender="customer@example.com",
@@ -72,7 +68,7 @@ def main() -> None:
     print(f"dev body forensic markers     : {len(leaks_in_dev)} {leaks_in_dev}")
 
     # ── 2. Unprocessable notification (sender + dev variants) ──────────
-    s_subj, s_body, d_subj, d_body = build_unprocessable_notification(
+    s_subj, s_body, d_subj, d_body = Templates.build_unprocessable_notification(
         failure_reason=UnprocessableReason.TOO_LARGE,
         sender="customer@example.com",
         attachment_summary=[
@@ -90,12 +86,12 @@ def main() -> None:
 
     # ── 3. Per-sender throttle ─────────────────────────────────────────
     addr = "alice@example.com"
-    admits = [should_notify_sender(addr, max_per_hour=3) for _ in range(5)]
+    admits = [Throttle.should_notify_sender(addr, max_per_hour=3) for _ in range(5)]
     print(f"\nthrottle admits (max 3/hr): {admits}")
-    empty = should_notify_sender("")
+    empty = Throttle.should_notify_sender("")
     print(f"empty sender admits: {empty} (must be False — defense against spoofed From:)")
 
-    counters = counter_snapshot()
+    counters = Counters.counter_snapshot()
 
     # ── Verified summary ──────────────────────────────────────────────
     print()

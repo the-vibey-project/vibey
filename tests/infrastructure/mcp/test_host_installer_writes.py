@@ -13,8 +13,9 @@ from pathlib import Path
 
 import pytest
 
-from vibey.domain.engine.host_clients import ConnectPlanItem, HostClientError
-from vibey.infrastructure.engine.mcp.host_installer import HostInstaller
+from vibey.domain.engine.models.connect_plan_item import ConnectPlanItem
+from vibey.domain.engine.models.host_client_error import HostClientError
+from vibey.infrastructure.engine.services.host_installer import HostInstaller
 
 
 def _installer(tmp_path: Path) -> tuple[HostInstaller, Path]:

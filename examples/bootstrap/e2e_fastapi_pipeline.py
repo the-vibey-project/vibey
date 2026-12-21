@@ -26,38 +26,24 @@ if "--dry-run" in sys.argv:
     os.environ.setdefault("API_KEY", "demo-api-key")
     os.environ.setdefault("GRAPH_WEBHOOK_CLIENT_STATE", "demo-client-state")
 
-from vibey.infrastructure.bootstrap.alerts import (
-    install_global_exception_hooks,
-    register_dispatcher,
-)
-from vibey.infrastructure.bootstrap.auth import (
-    WebhookDedup,
-    install_graph_webhook_route,
-    verify_api_key_header,
-)
-from vibey.infrastructure.bootstrap.bootstrap import ensure_bootstrap
-from vibey.infrastructure.bootstrap.fastapi_middleware import install_middleware
-from vibey.infrastructure.bootstrap.health import (
-    check_app_config_health,
-    check_app_insights_health,
-    check_app_insights_logging,
-)
-from vibey.infrastructure.bootstrap.logging import configure_logging
-from vibey.infrastructure.bootstrap.metrics import build_metrics_snapshot
-from vibey.infrastructure.bootstrap.ratelimit import (
-    admin_bucket,
-    fastapi_rate_limit,
-    webhook_bucket,
-)
+from vibey.infrastructure.bootstrap.services._strict_logger import _StrictLogger
+from vibey.infrastructure.bootstrap.services.bootstrap_bootstrap import BootstrapBootstrap
+from vibey.infrastructure.bootstrap.services.dispatcher import Dispatcher
+from vibey.infrastructure.bootstrap.services.fastapi_middleware import FastapiMiddleware
+from vibey.infrastructure.bootstrap.services.health import Health
+from vibey.infrastructure.bootstrap.services.metrics import Metrics
+from vibey.infrastructure.bootstrap.services.ratelimit import Ratelimit
+from vibey.infrastructure.bootstrap.services.security import Security
+from vibey.infrastructure.bootstrap.services.webhook_dedup import WebhookDedup
 
 
 def build_app():  # type: ignore[no-untyped-def]
     from fastapi import Depends, FastAPI, Header
 
     # ── 1. Startup — call BEFORE creating routes ────────────────────────
-    configure_logging()
-    install_global_exception_hooks()
-    ensure_bootstrap()
+    _StrictLogger.configure_logging()
+    Dispatcher.install_global_exception_hooks()
+    BootstrapBootstrap.ensure_bootstrap()
 
     sent_alerts: list[tuple[list[str], str, int]] = []
 
@@ -65,11 +51,11 @@ def build_app():  # type: ignore[no-untyped-def]
         # Replace with Graph / SendGrid / Microsoft Mail send.
         sent_alerts.append((recipients, subject, len(body)))
 
-    register_dispatcher(email_sender, recipients=["dev-alerts@example.com"])
+    Dispatcher.register_dispatcher(email_sender, recipients=["dev-alerts@example.com"])
 
     # ── 2. FastAPI app + middleware ────────────────────────────────────
     app = FastAPI(title="vibey-bootstrap v2 e2e")
-    install_middleware(
+    FastapiMiddleware.install_middleware(
         app,
         probe_paths=("/health/live", "/health/ready", "/api/health/live", "/api/health/ready"),
         alert_subject_prefix="[e2e] ",
@@ -83,11 +69,11 @@ def build_app():  # type: ignore[no-untyped-def]
         # off the per-message processing pipeline.
         delivered.append(message_id)
 
-    install_graph_webhook_route(
+    WebhookDedup.install_graph_webhook_route(
         app,
         "/api/webhooks/email",
         background_handler=background_handler,
-        rate_limit_bucket=webhook_bucket(name="email_webhook"),
+        rate_limit_bucket=Ratelimit.webhook_bucket(name="email_webhook"),
         dedup=WebhookDedup(ttl_seconds=600),
     )
 
@@ -100,27 +86,27 @@ def build_app():  # type: ignore[no-untyped-def]
     def ready() -> dict:
         return {
             "status": "ok",
-            "app_config": check_app_config_health(),
-            "app_insights": check_app_insights_health(),
-            "app_insights_logging": check_app_insights_logging(),
+            "app_config": Health.check_app_config_health(),
+            "app_insights": Health.check_app_insights_health(),
+            "app_insights_logging": Health.check_app_insights_logging(),
         }
 
     # ── 5. API-key-protected admin endpoint with rate limit ────────────
-    admin_bkt = admin_bucket(name="admin_actions")
+    admin_bkt = Ratelimit.admin_bucket(name="admin_actions")
 
     @app.post(
         "/api/admin/reload",
-        dependencies=[Depends(fastapi_rate_limit(admin_bkt))],
+        dependencies=[Depends(Ratelimit.fastapi_rate_limit(admin_bkt))],
     )
     async def admin_reload(x_api_key: str = Header(default=None)) -> dict:
-        await verify_api_key_header(x_api_key)
+        await Security.verify_api_key_header(x_api_key)
         # ... project-specific reload logic ...
         return {"reloaded": True}
 
     # ── 6. /api/metrics for ops dashboards ──────────────────────────────
     @app.get("/api/metrics")
     def metrics() -> dict:
-        return build_metrics_snapshot()
+        return Metrics.build_metrics_snapshot()
 
     return app, delivered, sent_alerts
 

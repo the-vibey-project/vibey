@@ -17,20 +17,33 @@ import asyncpg
 import pytest
 from typer.testing import CliRunner
 
-from vibey.application.engine.dto import EnqueueRequest, JobRecord, QueueEntry
-from vibey.application.engine.interfaces import JobPriorityStore, QueuePriorityServiceInterface
-from vibey.bootstrap.engine.bootstrap import AppResources, build_app, database_url
-from vibey.cli.engine.interfaces.queue_interface import (
-    QueueCommandInterface,
-    QueuePresenterInterface,
+from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
+from vibey.application.engine.contracts.job_record import JobRecord
+from vibey.application.engine.contracts.queue_entry import QueueEntry
+from vibey.application.engine.services.interfaces.job_priority_store_interface import (
+    JobPriorityStoreInterface,
 )
-from vibey.cli.engine.main import app
-from vibey.cli.engine.queue import QUEUE, QUEUE_PRESENTER, QueuePresenter
-from vibey.domain.engine.job import JobState
-from vibey.domain.engine.ledger import EventKind, LedgerEvent, Provenance
-from vibey.domain.engine.phase import Phase
-from vibey.domain.engine.queue_priority import MovedJob, PriorityAction, PriorityChange
-from vibey.infrastructure.engine.db.job_priority_repository import PostgresJobPriorityStore
+from vibey.application.engine.services.interfaces.queue_priority_service_interface import (
+    QueuePriorityServiceInterface,
+)
+from vibey.bootstrap.engine.models.app_resources import AppResources
+from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
+from vibey.cli.engine.controllers.main import Main
+from vibey.cli.engine.services.interfaces.queue_command_interface import QueueCommandInterface
+from vibey.cli.engine.services.interfaces.queue_presenter_interface import QueuePresenterInterface
+from vibey.cli.engine.services.queue_presenter import QueuePresenter
+from vibey.cli.engine.services.queue_support import QueueSupport
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.job_state import JobState
+from vibey.domain.engine.models.ledger_event import LedgerEvent
+from vibey.domain.engine.models.moved_job import MovedJob
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.priority_action import PriorityAction
+from vibey.domain.engine.models.priority_change import PriorityChange
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.infrastructure.engine.repositories.postgres_job_priority_store import (
+    PostgresJobPriorityStore,
+)
 
 pytestmark = pytest.mark.integration
 # See tests/cli/test_operational_commands.py: CI's GITHUB_ACTIONS makes typer
@@ -46,7 +59,7 @@ async def _use_test_database(monkeypatch: pytest.MonkeyPatch) -> None:
         f"postgresql://{os.environ.get('USER', 'postgres')}@localhost:5432/vibey_test",
     )
     monkeypatch.setenv("VIBEY_PG_URL", url)
-    conn = await asyncpg.connect(database_url())
+    conn = await asyncpg.connect(BootstrapSupport.database_url())
     await conn.execute("DROP SCHEMA IF EXISTS public CASCADE")
     await conn.execute("CREATE SCHEMA IF NOT EXISTS public")
     await conn.close()
@@ -66,7 +79,7 @@ def _request(project_id: UUID, subject: str, **overrides: object) -> EnqueueRequ
 
 
 async def _seed(repo: Path, *subjects: str) -> tuple[UUID, list[UUID]]:
-    async with build_app() as resources:
+    async with BootstrapSupport.build_app() as resources:
         project = await resources.projects.create(
             "queue-proj", repo, max_cycles=5, config={"project": {"name": "queue-proj"}}
         )
@@ -75,17 +88,17 @@ async def _seed(repo: Path, *subjects: str) -> tuple[UUID, list[UUID]]:
 
 
 async def _enqueue(project_id: UUID, subject: str, **overrides: object) -> UUID:
-    async with build_app() as resources:
+    async with BootstrapSupport.build_app() as resources:
         return (await resources.jobs.enqueue(_request(project_id, subject, **overrides))).id
 
 
 async def _claim(project_id: UUID) -> JobRecord | None:
-    async with build_app() as resources:
+    async with BootstrapSupport.build_app() as resources:
         return await resources.jobs.claim(project_id, owner="w", lease=_LEASE)
 
 
 async def _get(job_id: UUID) -> JobRecord | None:
-    async with build_app() as resources:
+    async with BootstrapSupport.build_app() as resources:
         return await resources.jobs.get(job_id)
 
 
@@ -95,18 +108,18 @@ async def _events(project_id: UUID) -> list[LedgerEvent]:
         EventKind.JOB_PRIORITY_UNBUMPED,
         EventKind.JOB_PRIORITY_REFUSED,
     }
-    async with build_app() as resources:
+    async with BootstrapSupport.build_app() as resources:
         return [e for e in await resources.ledger.all_for_project(project_id) if e.kind in kinds]
 
 
 def _run(*args: str) -> tuple[int, str]:
-    result = runner.invoke(app, ["queue", *args])
+    result = runner.invoke(Main.app, ["queue", *args])
     return result.exit_code, result.output
 
 
 def test_the_shared_instances_satisfy_their_interfaces() -> None:
-    assert isinstance(QUEUE, QueueCommandInterface)
-    assert isinstance(QUEUE_PRESENTER, QueuePresenterInterface)
+    assert isinstance(QueueSupport.queue_instance(), QueueCommandInterface)
+    assert isinstance(QueueSupport.queue_presenter(), QueuePresenterInterface)
 
 
 def test_app_resources_offer_no_way_to_reorder_the_queue_but_the_service(tmp_path: Path) -> None:
@@ -114,11 +127,11 @@ def test_app_resources_offer_no_way_to_reorder_the_queue_but_the_service(tmp_pat
     because no entry point is handed one."""
 
     async def inspect() -> None:
-        async with build_app() as resources:
+        async with BootstrapSupport.build_app() as resources:
             assert isinstance(resources.queue_priority, QueuePriorityServiceInterface)
             for field in dataclasses.fields(AppResources):
                 value = getattr(resources, field.name)
-                assert not isinstance(value, JobPriorityStore), field.name
+                assert not isinstance(value, JobPriorityStoreInterface), field.name
                 assert not isinstance(value, PostgresJobPriorityStore), field.name
 
     asyncio.run(inspect())
@@ -164,7 +177,7 @@ def test_the_project_defaults_to_the_latest_and_the_change_speaks_json(tmp_path:
 
 
 async def _events_project(repo: Path) -> UUID:
-    async with build_app() as resources:
+    async with BootstrapSupport.build_app() as resources:
         latest = await resources.projects.get_latest()
         assert latest is not None
         return latest.project_id
@@ -303,7 +316,7 @@ def test_bumping_a_finished_job_is_a_recorded_no_op(tmp_path: Path) -> None:
     pid, (job,) = asyncio.run(_seed(tmp_path, "x"))
 
     async def finish() -> None:
-        async with build_app() as resources:
+        async with BootstrapSupport.build_app() as resources:
             await resources.jobs.claim(pid, owner="w", lease=_LEASE)
             await resources.jobs.ack(job, owner="w")
 
@@ -388,7 +401,7 @@ def test_list_with_no_projects_or_an_unknown_one_exits_1(tmp_path: Path) -> None
 
 
 def _new_project(repo: Path) -> UUID:
-    created = runner.invoke(app, ["new", "widget", "--repo", str(repo)])
+    created = runner.invoke(Main.app, ["new", "widget", "--repo", str(repo)])
     assert created.exit_code == 0, created.output
     project_line, _ = created.output.strip().splitlines()
     return UUID(project_line.removeprefix("project "))
@@ -397,7 +410,7 @@ def _new_project(repo: Path) -> UUID:
 def test_design_resume_with_priority_enqueues_the_interview_bumped(tmp_path: Path) -> None:
     pid = _new_project(tmp_path)
 
-    result = runner.invoke(app, ["design", "resume", str(pid), "--priority"])
+    result = runner.invoke(Main.app, ["design", "resume", str(pid), "--priority"])
 
     assert result.exit_code == 0, result.output
     job_id = UUID(result.output.strip().removeprefix("design job "))
@@ -411,17 +424,17 @@ def test_design_resume_with_priority_on_a_finished_interview_is_a_recorded_no_op
     tmp_path: Path,
 ) -> None:
     pid = _new_project(tmp_path)
-    plain = runner.invoke(app, ["design", "resume", str(pid)])
+    plain = runner.invoke(Main.app, ["design", "resume", str(pid)])
     job_id = UUID(plain.output.strip().removeprefix("design job "))
 
     async def finish() -> None:
-        async with build_app() as resources:
+        async with BootstrapSupport.build_app() as resources:
             await resources.jobs.claim(pid, owner="w", lease=_LEASE)
             await resources.jobs.ack(job_id, owner="w")
 
     asyncio.run(finish())
 
-    result = runner.invoke(app, ["design", "resume", str(pid), "--priority"])
+    result = runner.invoke(Main.app, ["design", "resume", str(pid), "--priority"])
 
     assert result.exit_code == 0, result.output
     assert result.output.strip() == f"design job {job_id}"
@@ -487,8 +500,8 @@ def test_the_presenter_counts_what_a_job_waits_on() -> None:
 
 
 def test_a_row_this_vibey_cannot_claim_is_marked_and_given_no_place() -> None:
-    from vibey.domain.engine.job import UnrecognizedJobState
-    from vibey.domain.engine.phase import UnrecognizedPhase
+    from vibey.domain.engine.models.unrecognized_job_state import UnrecognizedJobState
+    from vibey.domain.engine.models.unrecognized_phase import UnrecognizedPhase
 
     now = datetime.now(UTC)
 

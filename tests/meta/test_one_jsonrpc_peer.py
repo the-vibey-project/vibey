@@ -33,5 +33,5 @@ def test_vibey_holds_no_second_jsonrpc_peer() -> None:
         if PEER_CLASSES.search(path.read_text(encoding="utf-8"))
     }
     assert held == {"codec.py", "errors.py", "peer.py"}
-    peer = importlib.import_module("vibey.jsonrpc.runners.peer")
+    peer = importlib.import_module("vibey.jsonrpc.runners.models.peer")
     assert peer.JsonRpcPeer.__name__ == "JsonRpcPeer"

@@ -8,22 +8,19 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from vibey.domain.codexloop.capacity import (
-    AuthFailed,
-    Available,
-    CapacityState,
-    PlanWindows,
-    QuotaExhausted,
-    RateLimitWindow,
-    ThrottleExhausted,
-    TransientBackendError,
-    WindowExhausted,
-    is_waitable,
-)
+from vibey.domain.codexloop.models.auth_failed import AuthFailed
+from vibey.domain.codexloop.models.available import Available
+from vibey.domain.codexloop.models.plan_windows import PlanWindows
+from vibey.domain.codexloop.models.quota_exhausted import QuotaExhausted
+from vibey.domain.codexloop.models.rate_limit_window import RateLimitWindow
+from vibey.domain.codexloop.models.throttle_exhausted import ThrottleExhausted
+from vibey.domain.codexloop.models.transient_backend_error import TransientBackendError
+from vibey.domain.codexloop.models.window_exhausted import WindowExhausted
+from vibey.domain.codexloop.services.codexloop_capacity import CodexloopCapacity
 
 RESET_FIELD_NAMES = frozenset({"resets_at", "retry_after"})
 
-CAPACITY_MEMBERS: tuple[type[CapacityState], ...] = (
+CAPACITY_MEMBERS: tuple[type[CodexloopCapacity.CapacityState], ...] = (
     Available,
     ThrottleExhausted,
     WindowExhausted,
@@ -33,7 +30,7 @@ CAPACITY_MEMBERS: tuple[type[CapacityState], ...] = (
 )
 
 
-def _minimal(member: type[CapacityState]) -> CapacityState:
+def _minimal(member: type[CodexloopCapacity.CapacityState]) -> CodexloopCapacity.CapacityState:
     if member is Available:
         return Available()
     if member is ThrottleExhausted:
@@ -50,7 +47,9 @@ def _minimal(member: type[CapacityState]) -> CapacityState:
 
 
 @pytest.mark.parametrize("member", CAPACITY_MEMBERS)
-def test_capacity_members_are_frozen_slots_and_hashable(member: type[CapacityState]) -> None:
+def test_capacity_members_are_frozen_slots_and_hashable(
+    member: type[CodexloopCapacity.CapacityState],
+) -> None:
     params = member.__dataclass_params__
     assert params.frozen is True
     assert params.slots is True
@@ -130,5 +129,7 @@ def test_waitable_states_may_carry_timing_hints() -> None:
         (AuthFailed(reason="invalid_api_key"), False),
     ],
 )
-def test_is_waitable_false_exactly_for_quota_and_auth(state: CapacityState, expected: bool) -> None:
-    assert is_waitable(state) is expected
+def test_is_waitable_false_exactly_for_quota_and_auth(
+    state: CodexloopCapacity.CapacityState, expected: bool
+) -> None:
+    assert CodexloopCapacity.is_waitable(state) is expected

@@ -11,31 +11,30 @@ import hashlib
 
 import pytest
 
-from vibey.application.engine.interfaces.state_sync import (
-    StateCipher,
-    StateRemote,
-    StateStore,
+from vibey.application.engine.models.state_sync import StateSync
+from vibey.application.engine.services.interfaces.state_cipher_interface import StateCipherInterface
+from vibey.application.engine.services.interfaces.state_remote_interface import StateRemoteInterface
+from vibey.application.engine.services.interfaces.state_store_interface import StateStoreInterface
+from vibey.application.engine.services.interfaces.state_sync_service_interface import (
     StateSyncServiceInterface,
 )
-from vibey.application.engine.state_sync import ATTEMPTS, StateSyncService
-from vibey.domain.engine.state_sync import (
-    ConflictRule,
-    MergeOutcome,
-    RemoteHead,
-    RemoteMoved,
-    Row,
-    RowChange,
-    SchemaMismatch,
-    Snapshot,
-    SnapshotCodec,
-    SnapshotDiff,
-    SnapshotDiffer,
-    StateMerger,
-    StateMoved,
-    StateSyncRefused,
-    SyncState,
-    TableSpec,
-)
+from vibey.application.engine.services.state_sync_service import StateSyncService
+from vibey.domain.engine.models.conflict_rule import ConflictRule
+from vibey.domain.engine.models.merge_outcome import MergeOutcome
+from vibey.domain.engine.models.remote_head import RemoteHead
+from vibey.domain.engine.models.remote_moved import RemoteMoved
+from vibey.domain.engine.models.row_change import RowChange
+from vibey.domain.engine.models.schema_mismatch import SchemaMismatch
+from vibey.domain.engine.models.state_moved import StateMoved
+from vibey.domain.engine.models.state_sync_refused import StateSyncRefused
+from vibey.domain.engine.models.sync_state import SyncState
+from vibey.domain.engine.services.snapshot import Snapshot
+from vibey.domain.engine.services.snapshot_codec import SnapshotCodec
+from vibey.domain.engine.services.snapshot_diff import SnapshotDiff
+from vibey.domain.engine.services.snapshot_differ import SnapshotDiffer
+from vibey.domain.engine.services.state_merger import StateMerger
+from vibey.domain.engine.services.state_sync_support import Row
+from vibey.domain.engine.services.table_spec import TableSpec
 
 SCHEMA = ("0001_initial",)
 SPECS = (
@@ -168,7 +167,9 @@ class XorCipher:
 CIPHER = XorCipher()
 
 
-def service(store: FakeStore, remote: FakeRemote, *, attempts: int = ATTEMPTS) -> StateSyncService:
+def service(
+    store: FakeStore, remote: FakeRemote, *, attempts: int = StateSync.ATTEMPTS
+) -> StateSyncService:
     return StateSyncService(store, remote, CIPHER, codec=CODEC, attempts=attempts)
 
 
@@ -194,9 +195,9 @@ async def in_sync(store: FakeStore, remote: FakeRemote) -> tuple[FakeStore, Fake
 def test_the_service_and_the_fakes_satisfy_their_interfaces() -> None:
     store, remote = FakeStore(), FakeRemote()
     assert isinstance(service(store, remote), StateSyncServiceInterface)
-    assert isinstance(store, StateStore)
-    assert isinstance(remote, StateRemote)
-    assert isinstance(CIPHER, StateCipher)
+    assert isinstance(store, StateStoreInterface)
+    assert isinstance(remote, StateRemoteInterface)
+    assert isinstance(CIPHER, StateCipherInterface)
 
 
 @pytest.mark.parametrize("attempts", [0, -1])

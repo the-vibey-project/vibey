@@ -6,13 +6,10 @@ from pathlib import Path
 
 import pytest
 
-from vibey.infrastructure.engine.engines.wire_log_reader import (
-    WireFormatter,
-    follow_records,
-    parse_line,
-    snapshot,
-    start_of_latest_call,
-)
+from vibey.infrastructure.engine.services.line_tailer import LineTailer
+from vibey.infrastructure.engine.services.run_event_formatter import RunEventFormatter
+from vibey.infrastructure.engine.services.wire_formatter import WireFormatter
+from vibey.infrastructure.engine.services.wire_log_reader import WireLogReader
 
 TS = "2026-10-10T22:04:11+00:00"
 
@@ -22,16 +19,16 @@ def _line(**fields: object) -> str:
 
 
 def test_a_line_that_is_not_a_json_object_is_skipped_not_fatal() -> None:
-    assert parse_line(b'{"kind": "chunk"}') == {"kind": "chunk"}
-    assert parse_line("not json") is None
-    assert parse_line(b"[1, 2]") is None
+    assert WireLogReader.parse_line(b'{"kind": "chunk"}') == {"kind": "chunk"}
+    assert WireLogReader.parse_line("not json") is None
+    assert WireLogReader.parse_line(b"[1, 2]") is None
 
 
 def test_a_snapshot_stops_at_the_last_whole_line(tmp_path: Path) -> None:
     path = tmp_path / "w.jsonl"
     whole = _line(kind="request", call="a", attempt=1) + "garbage\n"
     path.write_bytes(whole.encode() + b'{"kind": "chu')
-    records, offset = snapshot(path)
+    records, offset = WireLogReader.snapshot(path)
     assert [r["kind"] for r in records] == ["request"]
     assert offset == len(whole.encode())
 
@@ -44,9 +41,9 @@ def test_the_latest_call_starts_at_its_first_attempt() -> None:
         {"kind": "request", "call": "b", "attempt": 2},
         {"kind": "chunk", "call": "b", "attempt": 2},
     ]
-    assert start_of_latest_call(records) == 2
-    assert start_of_latest_call([{"kind": "chunk"}]) == 0
-    assert start_of_latest_call([]) == 0
+    assert WireLogReader.start_of_latest_call(records) == 2
+    assert WireLogReader.start_of_latest_call([{"kind": "chunk"}]) == 0
+    assert WireLogReader.start_of_latest_call([]) == 0
 
 
 class _Done(Exception):
@@ -56,7 +53,7 @@ class _Done(Exception):
 def test_following_yields_what_is_appended_and_waits_when_idle(tmp_path: Path) -> None:
     path = tmp_path / "w.jsonl"
     path.write_text(_line(kind="request", call="a", attempt=1))
-    _, offset = snapshot(path)
+    _, offset = WireLogReader.snapshot(path)
     sleeps: list[float] = []
 
     def sleep(seconds: float) -> None:
@@ -74,7 +71,7 @@ def test_following_yields_what_is_appended_and_waits_when_idle(tmp_path: Path) -
 
     seen: list[str] = []
     with pytest.raises(_Done):
-        for record in follow_records(path, offset, poll_seconds=0.5, sleep=sleep):
+        for record in WireLogReader.follow_records(path, offset, poll_seconds=0.5, sleep=sleep):
             seen.append(str(record["kind"]))
     assert seen == ["chunk", "response"]
     assert sleeps == [0.5, 0.5, 0.5]
@@ -94,7 +91,7 @@ def test_following_waits_for_a_file_that_does_not_exist_yet(tmp_path: Path) -> N
 
     seen = []
     with pytest.raises(_Done):
-        for record in follow_records(path, 0, sleep=sleep):
+        for record in WireLogReader.follow_records(path, 0, sleep=sleep):
             seen.append(record["kind"])
     assert seen == ["request"]
 
@@ -102,7 +99,7 @@ def test_following_waits_for_a_file_that_does_not_exist_yet(tmp_path: Path) -> N
 def test_a_file_that_shrinks_is_followed_again_from_its_start(tmp_path: Path) -> None:
     path = tmp_path / "w.jsonl"
     path.write_text(_line(kind="request", call="old", attempt=1) * 3)
-    _, offset = snapshot(path)
+    _, offset = WireLogReader.snapshot(path)
     calls = 0
 
     def sleep(_: float) -> None:
@@ -115,7 +112,7 @@ def test_a_file_that_shrinks_is_followed_again_from_its_start(tmp_path: Path) ->
 
     seen = []
     with pytest.raises(_Done):
-        for record in follow_records(path, offset, sleep=sleep):
+        for record in WireLogReader.follow_records(path, offset, sleep=sleep):
             seen.append(record["call"])
     assert seen == ["new"]
 
@@ -256,21 +253,11 @@ def test_a_record_of_a_kind_it_does_not_know_is_shown_as_it_is() -> None:
 
 # -- following the wire log and the engine sessions together --------------------------------
 
-import json as _json  # noqa: E402
-
-from vibey.infrastructure.engine.engines.wire_log_reader import (  # noqa: E402
-    LineTailer,
-    RunEventFormatter,
-    follow_live,
-    last_session_index,
-    session_events,
-)
-
 
 def _append(path: Path, *records: dict[str, object]) -> None:
     with path.open("a", encoding="utf-8") as handle:
         for record in records:
-            handle.write(_json.dumps(record) + "\n")
+            handle.write(json.dumps(record) + "\n")
 
 
 def _session(events: Path, run: str = "fb316537aa", item: str | None = "ws") -> dict[str, object]:
@@ -313,15 +300,15 @@ def test_a_file_that_shrinks_is_read_again_from_its_start(tmp_path: Path) -> Non
 def test_the_newest_session_in_a_list_is_found_or_none() -> None:
     records = [{"kind": "request"}, {"kind": "session"}, {"kind": "chunk"}, {"kind": "session"}]
 
-    assert last_session_index(records) == 3
-    assert last_session_index([{"kind": "request"}]) is None
-    assert last_session_index([]) is None
+    assert WireLogReader.last_session_index(records) == 3
+    assert WireLogReader.last_session_index([{"kind": "request"}]) is None
+    assert WireLogReader.last_session_index([]) is None
 
 
 def test_a_session_whose_runner_has_not_started_writing_has_no_events_yet(tmp_path: Path) -> None:
     session = _session(tmp_path / "missing" / "events.jsonl")
 
-    assert session_events(session) == ([], 0)
+    assert WireLogReader.session_events(session) == ([], 0)
 
 
 def test_a_session_that_has_begun_gives_what_it_wrote_and_where_to_follow_on(
@@ -330,7 +317,7 @@ def test_a_session_that_has_begun_gives_what_it_wrote_and_where_to_follow_on(
     events = tmp_path / "events.jsonl"
     _append(events, {"type": "tool.call", "name": "search"})
 
-    got, offset = session_events(_session(events))
+    got, offset = WireLogReader.session_events(_session(events))
 
     assert got == [{"type": "tool.call", "name": "search"}] and offset == events.stat().st_size
 
@@ -350,7 +337,7 @@ def test_the_wire_log_and_a_session_are_followed_together(tmp_path: Path) -> Non
         next(ticks)()
 
     sessions: list[object] = []
-    for source, record, session in follow_live(wire, 0, sleep=sleep):
+    for source, record, session in WireLogReader.follow_live(wire, 0, sleep=sleep):
         seen.append((source, str(record.get("kind") or record.get("type"))))
         sessions.append(session["run_id"] if session else None)
         if len(seen) == 3:
@@ -382,7 +369,7 @@ def test_a_new_session_takes_over_and_the_one_it_replaces_is_read_to_its_end_fir
     def sleep(_: float) -> None:
         next(moves)()
 
-    for source, record, session in follow_live(wire, 0, sleep=sleep):
+    for source, record, session in WireLogReader.follow_live(wire, 0, sleep=sleep):
         shown.append((source, session["run_id"] if session else record.get("kind")))
         if record.get("name") == "shell":
             break
@@ -405,7 +392,7 @@ def test_a_session_the_caller_already_showed_is_picked_up_where_it_left_off(
     shown_so_far = events.stat().st_size
     _append(events, {"type": "tool.call", "n": 3})
 
-    follower = follow_live(
+    follower = WireLogReader.follow_live(
         wire, wire.stat().st_size, session=_session(events), session_offset=shown_so_far
     )
     source, record, _ = next(follower)
@@ -421,7 +408,7 @@ def test_with_nothing_new_the_follower_waits_by_sleeping(tmp_path: Path) -> None
         raise KeyboardInterrupt
 
     with pytest.raises(KeyboardInterrupt):
-        next(follow_live(tmp_path / "never.jsonl", 0, poll_seconds=0.5, sleep=sleep))
+        next(WireLogReader.follow_live(tmp_path / "never.jsonl", 0, poll_seconds=0.5, sleep=sleep))
 
     assert sleeps == [0.5]
 

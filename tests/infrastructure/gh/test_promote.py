@@ -16,8 +16,10 @@ from pathlib import Path
 
 import pytest
 
-from vibey.infrastructure.gh import promote as promote_mod
-from vibey.infrastructure.gh.config import GhConfig
+from vibey.infrastructure.gh.models.gh_config import GhConfig
+from vibey.infrastructure.gh.services.promote import Promote
+from vibey.infrastructure.gh.services.promotion import Promotion
+from vibey.infrastructure.gh.services.promotion_pull_request import PromotionPullRequest
 
 
 def git(cwd: Path, *a: str) -> str:
@@ -127,18 +129,18 @@ def test_the_release_commit_is_itself_a_conventional_commit():
     1.23.0` blocked a pull request exactly that way, and the repair could not fix it by
     editing files because the problem was history rather than content.
     """
-    from vibey.infrastructure.gh.fingerprints import conventional_subject
-    from vibey.infrastructure.gh.promote import promote as _promote
+    from vibey.infrastructure.gh.services.promote import Promote
+    from vibey.infrastructure.gh.services.report import Report
 
-    source = Path(_promote.__code__.co_filename).read_text(encoding="utf-8")
+    source = Path(Promote.promote.__code__.co_filename).read_text(encoding="utf-8")
     assert "chore(release): " in source
     assert '"Release {' not in source and 'f"Release ' not in source
     for version in ("1.23.0", "2.0.0", "0.1.0.dev3"):
-        assert conventional_subject(f"chore(release): {version}")
+        assert Report.conventional_subject(f"chore(release): {version}")
 
 
 def test_identical_trees_promote_nothing(project, fake_gh):
-    result = promote_mod.promote(cfg_for(project), wait=True)
+    result = Promote.promote(cfg_for(project), wait=True)
     assert result.pull_request is None
     assert "nothing to promote" in " ".join(result.notes)
     assert not calls(fake_gh)  # and it does not even talk to GitHub
@@ -152,7 +154,7 @@ def test_a_rewritten_history_with_the_same_tree_is_still_nothing(project, fake_g
     git(project, "fetch", "-q", "origin")
     assert git(project, "rev-parse", "origin/develop") != git(project, "rev-parse", "origin/main")
 
-    result = promote_mod.promote(cfg_for(project), wait=True)
+    result = Promote.promote(cfg_for(project), wait=True)
     assert "nothing to promote" in " ".join(result.notes)
 
 
@@ -171,7 +173,7 @@ def test_a_content_change_bumps_opens_waits_and_merges(project, fake_gh):
         },
     )
 
-    result = promote_mod.promote(cfg_for(project), wait=True)
+    result = Promote.promote(cfg_for(project), wait=True)
 
     assert result.bumped == "1.1.0"  # content changed -> minor
     assert result.version == "1.1.0"
@@ -187,7 +189,7 @@ def test_the_release_commit_folds_the_fragments_and_cuts_the_version(project, fa
     """A release needs no hand step: the changelog is part of the commit `promote` makes."""
     import dataclasses
 
-    from vibey.infrastructure.gh.config import ChangelogConfig
+    from vibey.infrastructure.gh.models.changelog_config import ChangelogConfig
 
     git(project, "checkout", "-qB", "develop", "origin/develop")
     (project / "CHANGELOG.md").write_text("# Changelog\n\n## [Unreleased]\n")
@@ -200,7 +202,7 @@ def test_the_release_commit_folds_the_fragments_and_cuts_the_version(project, fa
     script(fake_gh, {"pr list": {"out": "\n"}, "pr create": {"out": "https://x/pull/7\n"}})
     cfg = dataclasses.replace(cfg_for(project), changelog=ChangelogConfig(enabled=True))
 
-    result = promote_mod.promote(cfg)
+    result = Promote.promote(cfg)
 
     assert result.bumped == "1.1.0"
     log = git(project, "show", "origin/develop:CHANGELOG.md")
@@ -221,7 +223,7 @@ def test_an_existing_pull_request_is_reused(project, fake_gh):
             "pr merge 7 --rebase": {},
         },
     )
-    result = promote_mod.promote(cfg_for(project), wait=True)
+    result = Promote.promote(cfg_for(project), wait=True)
     assert result.pull_request == 7
     assert "reusing #7" in " ".join(result.notes)
     assert not [c for c in calls(fake_gh) if c.startswith("pr create")]
@@ -244,7 +246,7 @@ def test_a_refused_promotion_waits_for_a_person_and_never_tries_admin(project, f
             "pr merge 7 --rebase": {"err": _REFUSED + "\n", "code": 1},
         },
     )
-    result = promote_mod.promote(cfg_for(project), wait=True)
+    result = Promote.promote(cfg_for(project), wait=True)
     assert result.merged is False and result.bypassed is False
     assert not [c for c in calls(fake_gh) if c.endswith("--admin")]
     assert f"#7 needs a human merge: {_REFUSED}" in result.notes
@@ -261,7 +263,7 @@ def test_the_admin_fallback_is_a_persons_per_run_choice(project, fake_gh):
             "pr merge 7 --rebase": {"err": _REFUSED + "\n", "code": 1},
         },
     )
-    result = promote_mod.promote(cfg_for(project), wait=True, admin_fallback=True)
+    result = Promote.promote(cfg_for(project), wait=True, admin_fallback=True)
     assert result.merged is True and result.bypassed is True
     assert calls(fake_gh)[-1].endswith("--admin")
 
@@ -269,7 +271,7 @@ def test_the_admin_fallback_is_a_persons_per_run_choice(project, fake_gh):
 def test_a_merge_nothing_can_satisfy_leaves_the_pull_request_open(project, fake_gh):
     advance_develop(project)
     script(fake_gh, {"pr list": {"out": "7\n"}, "pr checks 7": {}})
-    result = promote_mod.promote(cfg_for(project), wait=True, admin_fallback=True)
+    result = Promote.promote(cfg_for(project), wait=True, admin_fallback=True)
     assert result.merged is False and result.bypassed is True
     assert "#7 needs a human merge: no scripted answer" in result.notes
 
@@ -286,7 +288,7 @@ def test_failing_checks_stop_the_merge(project, fake_gh):
             "pr checks 7": {"code": 1},
         },
     )
-    result = promote_mod.promote(cfg_for(project), wait=True)
+    result = Promote.promote(cfg_for(project), wait=True)
     assert result.merged is False
     assert "checks did not pass" in " ".join(result.notes)
     assert not [c for c in calls(fake_gh) if c.startswith("pr merge")]
@@ -295,7 +297,7 @@ def test_failing_checks_stop_the_merge(project, fake_gh):
 def test_event_driven_mode_does_not_wait_or_merge(project, fake_gh):
     advance_develop(project)
     script(fake_gh, {"pr list": {"out": "7\n"}, "pr merge 7 --rebase": {}})
-    result = promote_mod.promote(cfg_for(project), wait=False)
+    result = Promote.promote(cfg_for(project), wait=False)
     assert result.merged is False
     assert not [c for c in calls(fake_gh) if c.startswith("pr checks")]
     assert not [c for c in calls(fake_gh) if c.startswith("pr merge")]
@@ -311,14 +313,14 @@ def test_a_bump_that_cannot_be_pushed_is_fatal(project, fake_gh):
     (origin / "pre-receive").chmod(0o755)
 
     with pytest.raises(RuntimeError, match="publish nothing"):
-        promote_mod.promote(cfg_for(project))
+        Promote.promote(cfg_for(project))
 
 
 def test_a_pull_request_that_cannot_be_opened_is_fatal(project, fake_gh):
     advance_develop(project)
     script(fake_gh, {"pr list": {"out": "\n"}})  # create has no scripted answer
     with pytest.raises(RuntimeError, match="could not open"):
-        promote_mod.promote(cfg_for(project))
+        Promote.promote(cfg_for(project))
 
 
 # ── dry run ────────────────────────────────────────────────────────────────
@@ -326,7 +328,7 @@ def test_a_pull_request_that_cannot_be_opened_is_fatal(project, fake_gh):
 
 def test_a_dry_run_bumps_nothing_and_opens_nothing(project, fake_gh):
     advance_develop(project)
-    result = promote_mod.promote(cfg_for(project), dry_run=True)
+    result = Promote.promote(cfg_for(project), dry_run=True)
 
     assert result.bumped == "1.1.0"
     assert "would bump to 1.1.0" in " ".join(result.notes)
@@ -345,7 +347,7 @@ def test_a_promotion_with_nothing_to_bump_still_proceeds(project, fake_gh):
     git(project, "fetch", "-q", "origin")
 
     script(fake_gh, {"pr list": {"out": "7\n"}, "pr checks 7": {}, "pr merge 7 --rebase": {}})
-    result = promote_mod.promote(cfg_for(project), wait=True)
+    result = Promote.promote(cfg_for(project), wait=True)
 
     assert result.bumped is None
     assert result.merged is True
@@ -362,7 +364,7 @@ def test_a_deliberate_bump_already_in_place_is_not_doubled(project, fake_gh):
     git(project, "fetch", "-q", "origin")
 
     script(fake_gh, {"pr list": {"out": "7\n"}, "pr checks 7": {}, "pr merge 7 --rebase": {}})
-    result = promote_mod.promote(cfg_for(project))
+    result = Promote.promote(cfg_for(project))
     assert result.bumped is None
     assert result.version == "2.0.0"
 
@@ -374,7 +376,7 @@ def test_a_version_above_the_cap_is_never_promoted(project, fake_gh):
 
     advance_develop(project)
     with pytest.raises(RuntimeError, match=r"refusing to promote: 1\.0\.0 is above"):
-        promote_mod.promote(replace(cfg_for(project), max_major=0))
+        Promote.promote(replace(cfg_for(project), max_major=0))
     assert not [c for c in calls(fake_gh) if c.startswith("pr create")]
 
 
@@ -391,7 +393,7 @@ def test_a_renumber_under_the_cap_is_promoted(project, fake_gh):
     git(project, "fetch", "-q", "origin")
 
     script(fake_gh, {"pr list": {"out": "7\n"}, "pr view 7": view("x", ""), "pr edit 7": {}})
-    result = promote_mod.promote(replace(cfg_for(project), max_major=0))
+    result = Promote.promote(replace(cfg_for(project), max_major=0))
     assert result.bumped is None and "renumber" in result.reason
     assert result.version == "0.3.0" and result.pull_request == 7
 
@@ -433,11 +435,11 @@ def docs_only(work: Path) -> None:
 
 
 def test_the_promotion_pull_request_implements_its_seam(tmp_path):
-    from vibey.infrastructure.gh.interfaces.promotion_pull_request_interface import (
+    from vibey.infrastructure.gh.services.interfaces.promotion_pull_request_interface import (
         PromotionPullRequestInterface,
     )
 
-    seam = promote_mod.PromotionPullRequest(cfg_for(tmp_path))
+    seam = PromotionPullRequest(cfg_for(tmp_path))
     assert isinstance(seam, PromotionPullRequestInterface)
 
 
@@ -446,7 +448,7 @@ def test_a_reused_pull_request_is_retitled_and_rewritten(project, fake_gh):
     advance_develop(project)
     script(fake_gh, reuse())
 
-    result = promote_mod.promote(cfg_for(project))
+    result = Promote.promote(cfg_for(project))
 
     assert result.previous == "1.0.0"  # from the title: the old body carries no record
     assert result.released == "1.0.0"
@@ -470,7 +472,7 @@ def test_the_body_record_outranks_the_title(project, fake_gh):
     recorded = '<!-- vibey-gh-promotion:{"opened":"0.9.0","version":"1.0.0"} -->\n## x\n'
     script(fake_gh, reuse(title="renamed by a human", body=recorded))
 
-    result = promote_mod.promote(cfg_for(project))
+    result = Promote.promote(cfg_for(project))
 
     assert result.previous == "0.9.0"
     body = flag(argvs(fake_gh, "pr", "edit", "7")[0], "--body")
@@ -482,7 +484,7 @@ def test_a_title_in_no_known_shape_is_unknown_not_guessed(project, fake_gh):
     advance_develop(project)
     script(fake_gh, reuse(title="Promote develop to main", body="hand-written"))
 
-    result = promote_mod.promote(cfg_for(project))
+    result = Promote.promote(cfg_for(project))
 
     assert result.previous is None
     (edit,) = argvs(fake_gh, "pr", "edit", "7")
@@ -507,7 +509,7 @@ def test_a_pull_request_that_cannot_be_read_is_still_refreshed(project, fake_gh,
     advance_develop(project)
     script(fake_gh, {**reuse(), "pr view 7": answer})
 
-    result = promote_mod.promote(cfg_for(project))
+    result = Promote.promote(cfg_for(project))
 
     assert result.previous is None
     (edit,) = argvs(fake_gh, "pr", "edit", "7")
@@ -528,7 +530,7 @@ def test_an_edit_that_fails_is_a_note_not_a_crash(project, fake_gh, answer, deta
     advance_develop(project)
     script(fake_gh, {**reuse(), "pr edit 7": answer})
 
-    result = promote_mod.promote(cfg_for(project))
+    result = Promote.promote(cfg_for(project))
 
     assert result.pull_request == 7
     failed = [note for note in result.notes if note.startswith("reusing #7; could not refresh")]
@@ -544,7 +546,7 @@ def test_the_projects_classic_refusal_falls_back_to_rest(project, fake_gh):
         {**reuse(), "pr edit 7": {"code": 1, "err": PROJECTS_CLASSIC}, f"api {PATCH_ENDPOINT}": {}},
     )
 
-    result = promote_mod.promote(cfg_for(project))
+    result = Promote.promote(cfg_for(project))
 
     (edit,) = argvs(fake_gh, "pr", "edit", "7")
     (patch,) = argvs(fake_gh, "api", PATCH_ENDPOINT)
@@ -565,7 +567,7 @@ def test_a_rest_fallback_that_fails_too_names_both_refusals(project, fake_gh):
         },
     )
 
-    result = promote_mod.promote(cfg_for(project))
+    result = Promote.promote(cfg_for(project))
 
     failed = [note for note in result.notes if note.startswith("reusing #7; could not refresh")]
     assert failed and "Projects (classic)" in failed[0]
@@ -576,12 +578,12 @@ def test_words_already_current_are_not_sent_again(project, fake_gh):
     """Runs converge: once the pull request says what the derivation says, nothing is sent."""
     advance_develop(project)
     script(fake_gh, reuse())
-    promote_mod.promote(cfg_for(project))
+    Promote.promote(cfg_for(project))
     first = argvs(fake_gh, "pr", "edit", "7")[-1]
 
     # The second run sees the bump the first one pushed, so the words move once more.
     script(fake_gh, reuse(title=flag(first, "--title"), body=flag(first, "--body")))
-    again = promote_mod.promote(cfg_for(project))
+    again = Promote.promote(cfg_for(project))
     second = argvs(fake_gh, "pr", "edit", "7")[-1]
     body = flag(second, "--body")
     assert "2 file(s) differ from `main`" in body
@@ -593,7 +595,7 @@ def test_words_already_current_are_not_sent_again(project, fake_gh):
     crlf = body.replace("\n", "\r\n").strip()
     script(fake_gh, reuse(title=flag(second, "--title"), body=crlf))
     sent = len(argvs(fake_gh, "pr", "edit"))
-    settled = promote_mod.promote(cfg_for(project))
+    settled = Promote.promote(cfg_for(project))
 
     assert len(argvs(fake_gh, "pr", "edit")) == sent
     assert "reusing #7; its title and body are already current" in settled.notes
@@ -608,7 +610,7 @@ def test_publishes_nothing_is_said_only_of_an_unbumped_promotion(project, fake_g
         {**reuse(), "pr list": {"out": listed}, "pr create": {"out": "https://x/pull/7\n"}},
     )
 
-    result = promote_mod.promote(cfg_for(project))
+    result = Promote.promote(cfg_for(project))
 
     assert result.bumped is None and result.released == result.version == "1.0.0"
     (sent,) = argvs(fake_gh, "pr", "edit" if reused else "create")
@@ -627,7 +629,7 @@ def test_a_bumped_promotion_says_what_merging_publishes(project, fake_gh, reused
         {**reuse(), "pr list": {"out": listed}, "pr create": {"out": "https://x/pull/7\n"}},
     )
 
-    promote_mod.promote(cfg_for(project))
+    Promote.promote(cfg_for(project))
 
     (sent,) = argvs(fake_gh, "pr", "edit" if reused else "create")
     assert flag(sent, "--title") == "chore(release): 1.1.0"
@@ -645,7 +647,7 @@ def test_an_unreadable_release_version_is_neither_promised_nor_denied(project, f
     advance_develop(project)
     script(fake_gh, {"pr list": {"out": "\n"}, "pr create": {"out": "https://x/pull/9\n"}})
 
-    result = promote_mod.promote(cfg_for(project))
+    result = Promote.promote(cfg_for(project))
 
     assert result.released is None and result.version == "1.0.0"
     body = flag(argvs(fake_gh, "pr", "create")[0], "--body")
@@ -654,10 +656,8 @@ def test_an_unreadable_release_version_is_neither_promised_nor_denied(project, f
 
 
 def test_a_changed_version_with_no_stated_reason_still_says_it_changed(tmp_path):
-    seam = promote_mod.PromotionPullRequest(cfg_for(tmp_path))
-    result = promote_mod.Promotion(
-        changed_files=3, version="2.0.0", released="1.0.0", previous="1.1.0"
-    )
+    seam = PromotionPullRequest(cfg_for(tmp_path))
+    result = Promotion(changed_files=3, version="2.0.0", released="1.0.0", previous="1.1.0")
     assert "Opened as `1.1.0`; now `2.0.0`.\n" in seam.body(result)
 
 
@@ -675,5 +675,5 @@ def test_a_changed_version_with_no_stated_reason_still_says_it_changed(tmp_path)
     ],
 )
 def test_the_version_a_pull_request_was_opened_at(tmp_path, title, body, expected):
-    seam = promote_mod.PromotionPullRequest(cfg_for(tmp_path))
+    seam = PromotionPullRequest(cfg_for(tmp_path))
     assert seam.recorded_version(title, body) == expected

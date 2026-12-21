@@ -3,7 +3,9 @@
 
 from __future__ import annotations
 
-from vibey.infrastructure.bootstrap.governance import BudgetGuard, UsageTracker, track_usage
+from vibey.infrastructure.bootstrap.services.budget_guard import BudgetGuard
+from vibey.infrastructure.bootstrap.services.governance import Governance
+from vibey.infrastructure.bootstrap.services.usage_tracker import UsageTracker
 
 
 def test_budget_guard_denies_over_budget() -> None:
@@ -16,6 +18,6 @@ def test_budget_guard_denies_over_budget() -> None:
 
 def test_track_usage_records() -> None:
     tracker = UsageTracker()
-    track_usage("openai", 100, "tokens", tracker=tracker)
+    Governance.track_usage("openai", 100, "tokens", tracker=tracker)
     snap = tracker.snapshot()
     assert snap[0]["service"] == "openai"

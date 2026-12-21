@@ -6,17 +6,16 @@ from pathlib import Path
 
 import pytest
 
-from vibey.infrastructure.gh.config import (
-    DEFAULT_DOCUMENTATION_FILES,
-    DocumentationConfig,
-    GhConfig,
-    load_config,
-)
-from vibey.infrastructure.gh.documentation import check
+from vibey.infrastructure.gh.models.documentation_config import DocumentationConfig
+from vibey.infrastructure.gh.models.gh_config import GhConfig
+from vibey.infrastructure.gh.services.documentation_report import DocumentationReport
+from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 
 
 def test_documentation_can_be_disabled(tmp_path: Path):
-    assert check(GhConfig(root=tmp_path, documentation=DocumentationConfig(enabled=False))).ok
+    assert DocumentationReport.check(
+        GhConfig(root=tmp_path, documentation=DocumentationConfig(enabled=False))
+    ).ok
 
 
 def test_documentation_reports_missing_empty_invalid_and_provenance(tmp_path: Path):
@@ -28,7 +27,7 @@ def test_documentation_reports_missing_empty_invalid_and_provenance(tmp_path: Pa
     (tmp_path / ".claude/settings.json").write_text("[]")
     (tmp_path / "EMPTY.md").write_text("")
     policy = DocumentationConfig(required_files=required, require_provenance=True)
-    report = check(GhConfig(root=tmp_path, documentation=policy))
+    report = DocumentationReport.check(GhConfig(root=tmp_path, documentation=policy))
     assert "MISSING.md is missing" in report.problems
     assert "EMPTY.md is empty" in report.problems
     assert ".claude/settings.json must contain a JSON object" in report.problems
@@ -37,7 +36,7 @@ def test_documentation_reports_missing_empty_invalid_and_provenance(tmp_path: Pa
     (tmp_path / ".claude/settings.json").write_text("{")
     assert (
         ".claude/settings.json is invalid JSON"
-        in check(GhConfig(root=tmp_path, documentation=policy)).problems
+        in DocumentationReport.check(GhConfig(root=tmp_path, documentation=policy)).problems
     )
 
 
@@ -49,13 +48,13 @@ def test_an_adopter_documents_its_own_product_not_this_tool(tmp_path: Path):
     no `## Why vibey-gh` heading, no branded provenance sentence, no architecture surfaces
     named after this tool's modules.
     """
-    for relative in DEFAULT_DOCUMENTATION_FILES:
+    for relative in InfrastructureGhConfig.DEFAULT_DOCUMENTATION_FILES:
         path = tmp_path / relative
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("about my own product\n", encoding="utf-8")
     (tmp_path / ".claude/settings.json").write_text("{}", encoding="utf-8")
     (tmp_path / ".claude-plugin/marketplace.json").write_text('{"plugins": []}', encoding="utf-8")
-    report = check(GhConfig(root=tmp_path))
+    report = DocumentationReport.check(GhConfig(root=tmp_path))
 
     # The layout is satisfied, so nothing is reported missing...
     assert not any(problem.endswith("is missing") for problem in report.problems)
@@ -68,16 +67,19 @@ def test_every_required_file_is_required_individually(tmp_path: Path):
     """A list of required files is an AND: having one never excuses another."""
     (tmp_path / ".agents/skills").mkdir(parents=True)
     (tmp_path / ".agents/skills/README.md").write_text("skills")
-    problems = check(GhConfig(root=tmp_path)).problems
+    problems = DocumentationReport.check(GhConfig(root=tmp_path)).problems
     assert not any(".agents/skills/README.md is missing" in p for p in problems)
     assert any(".claude-plugin/marketplace.json is missing" in p for p in problems)
-    assert sum(p.endswith("is missing") for p in problems) == len(DEFAULT_DOCUMENTATION_FILES) - 1
+    assert (
+        sum(p.endswith("is missing") for p in problems)
+        == len(InfrastructureGhConfig.DEFAULT_DOCUMENTATION_FILES) - 1
+    )
 
 
 def test_a_repository_can_require_its_own_readme_sections(tmp_path: Path):
     """The requirement is the repository's own words, not this project's headings."""
     (tmp_path / "README.md").write_text("# My product\n\n## Install\n\nRun it.\n")
-    report = check(
+    report = DocumentationReport.check(
         GhConfig(
             root=tmp_path,
             documentation=DocumentationConfig(
@@ -100,7 +102,7 @@ def test_documentation_rejects_incomplete_mermaid_project_map(tmp_path: Path):
     diagram = tmp_path / "docs/project.mmd"
     diagram.parent.mkdir()
     diagram.write_text("flowchart TB\n  CLI --> API\n")
-    report = check(
+    report = DocumentationReport.check(
         GhConfig(
             root=tmp_path,
             documentation=DocumentationConfig(
@@ -119,7 +121,7 @@ def test_documentation_rejects_placeholder_github_automation_guide(tmp_path: Pat
     guide = tmp_path / ".github/AUTOMATION.md"
     guide.parent.mkdir()
     guide.write_text("# GitHub automation\n\nSee docs/workflows.md.\n")
-    report = check(
+    report = DocumentationReport.check(
         GhConfig(
             root=tmp_path,
             documentation=DocumentationConfig(
@@ -145,7 +147,7 @@ def test_documentation_validates_and_loads_configuration(tmp_path: Path):
         'author_name="Maintainer"\nauthor_url="https://example.test"\n'
         'google_analytics_id="G-ABC1234567"\n'
     )
-    value = load_config(tmp_path).documentation
+    value = InfrastructureGhConfig.load_config(tmp_path).documentation
     assert value.model == "opus"
     assert value.required_files == ("README.md",)
     assert value.production_label == "Stable" and value.preview_label == "Next"
@@ -158,7 +160,7 @@ def test_documentation_validates_and_loads_configuration(tmp_path: Path):
 
 
 def test_documentation_google_analytics_defaults_to_disabled(tmp_path: Path):
-    assert load_config(tmp_path).documentation.google_analytics_id == ""
+    assert InfrastructureGhConfig.load_config(tmp_path).documentation.google_analytics_id == ""
 
 
 @pytest.mark.parametrize("value", ["G-ABC1234567", "G-0"])
@@ -178,29 +180,33 @@ def test_the_living_roadmap_is_part_of_the_contract(tmp_path: Path):
     contract enforces presence — docs/roadmap.md or ROADMAP.md, non-empty — and the
     exact-head review judges liveness. Opting out silences only the presence check."""
     cfg = GhConfig(root=tmp_path, documentation=DocumentationConfig(required_files=()))
-    assert any("no living roadmap" in problem for problem in check(cfg).problems)
+    assert any(
+        "no living roadmap" in problem for problem in DocumentationReport.check(cfg).problems
+    )
 
     (tmp_path / "ROADMAP.md").write_text("# Goal\nShip it, then the humans decide.")
-    assert check(cfg).ok
+    assert DocumentationReport.check(cfg).ok
 
     (tmp_path / "ROADMAP.md").write_text("   \n")
-    assert any("no living roadmap" in problem for problem in check(cfg).problems)
+    assert any(
+        "no living roadmap" in problem for problem in DocumentationReport.check(cfg).problems
+    )
 
     (tmp_path / "docs").mkdir()
     (tmp_path / "docs/roadmap.md").write_text("# Goal\nAlive at the canonical path.")
-    assert check(cfg).ok
+    assert DocumentationReport.check(cfg).ok
 
 
 def test_the_roadmap_requirement_can_be_declined_deliberately(tmp_path: Path):
     policy = DocumentationConfig(required_files=(), require_roadmap=False)
-    assert check(GhConfig(root=tmp_path, documentation=policy)).ok
+    assert DocumentationReport.check(GhConfig(root=tmp_path, documentation=policy)).ok
 
 
 def test_require_roadmap_loads_from_toml(tmp_path: Path):
     (tmp_path / ".vibey-gh.toml").write_text("[documentation]\nrequire_roadmap = false\n")
-    assert load_config(tmp_path).documentation.require_roadmap is False
+    assert InfrastructureGhConfig.load_config(tmp_path).documentation.require_roadmap is False
     (tmp_path / ".vibey-gh.toml").write_text("[documentation]\n")
-    assert load_config(tmp_path).documentation.require_roadmap is True
+    assert InfrastructureGhConfig.load_config(tmp_path).documentation.require_roadmap is True
 
 
 def test_documentation_validates_complete_marketplace_shape(tmp_path: Path):
@@ -209,11 +215,11 @@ def test_documentation_validates_complete_marketplace_shape(tmp_path: Path):
     required = (".claude-plugin/marketplace.json",)
     cfg = GhConfig(root=tmp_path, documentation=DocumentationConfig(required_files=required))
     marketplace.write_text("{")
-    assert "marketplace.json is invalid JSON" in check(cfg).problems[0]
+    assert "marketplace.json is invalid JSON" in DocumentationReport.check(cfg).problems[0]
     marketplace.write_text('{"plugins":[]}')
-    assert "has no plugins" in check(cfg).problems[0]
+    assert "has no plugins" in DocumentationReport.check(cfg).problems[0]
     marketplace.write_text('{"plugins":[null,{"source":"../bad"},{"source":"./plugins/one"}]}')
-    problems = check(cfg).problems
+    problems = DocumentationReport.check(cfg).problems
     assert any("unsafe source" in problem for problem in problems)
     assert any("plugin.json is missing" in problem for problem in problems)
     assert any("has no skills" in problem for problem in problems)
@@ -225,7 +231,7 @@ def test_documentation_treats_repo_root_source_as_safe(tmp_path: Path):
     required = (".claude-plugin/marketplace.json",)
     cfg = GhConfig(root=tmp_path, documentation=DocumentationConfig(required_files=required))
     marketplace.write_text('{"plugins":[{"source":"."}]}')
-    problems = check(cfg).problems
+    problems = DocumentationReport.check(cfg).problems
     assert not any("unsafe source" in problem for problem in problems)
 
 
@@ -251,8 +257,8 @@ def test_documentation_rejects_unsafe_or_empty_configuration(kwargs):
 
 def test_this_repository_documentation_contract_is_complete():
     root = Path(__file__).resolve().parents[3]
-    cfg = load_config(root)
-    report = check(cfg)
+    cfg = InfrastructureGhConfig.load_config(root)
+    report = DocumentationReport.check(cfg)
     assert report.ok, report.problems
     # This repository keeps the full documentation contract off (`[documentation] enabled =
     # false`, with the reason beside it in `.vibey-gh.toml`): the narrative contract vibey-gh
@@ -283,19 +289,21 @@ def test_the_required_automation_doc_is_not_a_name_github_hijacks():
     this tool does not get to reshape that — arriving through a filename instead of a
     heading.
     """
-    from vibey.infrastructure.gh.config import DEFAULT_AUTOMATION_DOC, DEFAULT_DOCUMENTATION_FILES
+    from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 
     hijacking = {".github/README.md", ".github/readme.md"}
-    assert DEFAULT_AUTOMATION_DOC not in hijacking
-    displaced = hijacking & set(DEFAULT_DOCUMENTATION_FILES)
+    assert InfrastructureGhConfig.DEFAULT_AUTOMATION_DOC not in hijacking
+    displaced = hijacking & set(InfrastructureGhConfig.DEFAULT_DOCUMENTATION_FILES)
     assert not displaced, f"{displaced} would displace the adopter's own landing README"
     # The root README must still be required: it is the product-facing document, and the
     # whole point is that it is the one GitHub shows.
-    assert "README.md" in DEFAULT_DOCUMENTATION_FILES
+    assert "README.md" in InfrastructureGhConfig.DEFAULT_DOCUMENTATION_FILES
 
 
 def test_a_marketplace_plugin_with_manifest_and_skills_is_clean(tmp_path: Path):
-    from vibey.infrastructure.gh.documentation import README_PROVENANCE  # noqa: PLC0415
+    from vibey.infrastructure.gh.services.documentation_report import (
+        DocumentationReport,  # noqa: PLC0415
+    )
 
     plugin = tmp_path / "plugins/one"
     (plugin / ".claude-plugin").mkdir(parents=True)
@@ -312,12 +320,16 @@ def test_a_marketplace_plugin_with_manifest_and_skills_is_clean(tmp_path: Path):
             required_files=(".claude-plugin/marketplace.json",), require_roadmap=False
         ),
     )
-    assert check(cfg).ok
+    assert DocumentationReport.check(cfg).ok
 
     # An automation guide and a project map that meet every declared requirement are clean too.
     guide = tmp_path / ".github/AUTOMATION.md"
     guide.parent.mkdir()
-    guide.write_text("## Delivery model\n\nfour words are here\n\n" + README_PROVENANCE + "\n")
+    guide.write_text(
+        "## Delivery model\n\nfour words are here\n\n"
+        + DocumentationReport.README_PROVENANCE
+        + "\n"
+    )
     diagram = tmp_path / "docs/project.mmd"
     diagram.parent.mkdir()
     diagram.write_text("flowchart TB\n  CLI --> API\n  API --> DB\n")
@@ -333,4 +345,4 @@ def test_a_marketplace_plugin_with_manifest_and_skills_is_clean(tmp_path: Path):
             mermaid_min_edges=2,
         ),
     )
-    assert check(cfg).problems == ()
+    assert DocumentationReport.check(cfg).problems == ()

@@ -9,36 +9,39 @@ from typing import Any
 from uuid import UUID, uuid4
 
 from tests.application.fakes import make_job
-from vibey.application.engine.dto import EngineFailoverDecision, FailoverRestriction
-from vibey.application.engine.engine_failover_coordinator import EngineFailoverCoordinator
-from vibey.application.engine.engine_failover_guard import EngineFailoverGuard
-from vibey.application.engine.failover_handoff_gate import FailoverHandoffGate
-from vibey.application.engine.interfaces.engine_failover_coordinator_interface import (
+from vibey.application.engine.contracts.engine_failover_decision import EngineFailoverDecision
+from vibey.application.engine.contracts.failover_restriction import FailoverRestriction
+from vibey.application.engine.models.handoff_materials import HandoffMaterials
+from vibey.application.engine.services.engine_failover_coordinator import EngineFailoverCoordinator
+from vibey.application.engine.services.engine_failover_guard import EngineFailoverGuard
+from vibey.application.engine.services.failover_handoff_gate import FailoverHandoffGate
+from vibey.application.engine.services.interfaces.engine_failover_coordinator_interface import (
     EngineFailoverCoordinatorInterface,
+)
+from vibey.application.engine.services.interfaces.engine_failover_guard_interface import (
     EngineFailoverGuardInterface,
 )
-from vibey.application.engine.interfaces.failover_handoff_gate_interface import (
+from vibey.application.engine.services.interfaces.failover_handoff_gate_interface import (
     FailoverHandoffGateInterface,
-    HandoffMaterials,
 )
-from vibey.domain.engine.capacity import AuthenticationFailed, CreditsExhausted, WindowExhausted
-from vibey.domain.engine.effort import Effort
-from vibey.domain.engine.engine import EngineId, JobRequirement
-from vibey.domain.engine.failover import (
-    FailoverKind,
-    FailoverRecord,
-    FailoverSettings,
-    FailoverStatus,
-)
-from vibey.domain.engine.handoff import GateMode, GateResult, HandoffBrief
-from vibey.domain.engine.ledger import (
-    EventKind,
-    LedgerEvent,
-    Provenance,
-    digest_event,
-    digest_range,
-)
-from vibey.domain.engine.phase import Phase
+from vibey.domain.engine.models.authentication_failed import AuthenticationFailed
+from vibey.domain.engine.models.credits_exhausted import CreditsExhausted
+from vibey.domain.engine.models.effort import Effort
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.failover_kind import FailoverKind
+from vibey.domain.engine.models.failover_record import FailoverRecord
+from vibey.domain.engine.models.failover_settings import FailoverSettings
+from vibey.domain.engine.models.gate_mode import GateMode
+from vibey.domain.engine.models.gate_result import GateResult
+from vibey.domain.engine.models.handoff_brief import HandoffBrief
+from vibey.domain.engine.models.job_requirement import JobRequirement
+from vibey.domain.engine.models.ledger_event import LedgerEvent
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.models.window_exhausted import WindowExhausted
+from vibey.domain.engine.services.failover_status import FailoverStatus
+from vibey.domain.engine.services.ledger import Ledger as LedgerHost
 
 T0 = datetime(2026, 12, 18, 9, 0, tzinfo=UTC)
 PROJECT = uuid4()
@@ -72,7 +75,7 @@ class Ledger:
                 provenance=Provenance.TRUSTED,
                 produced_at=T0,
                 payload=dict(payload),
-                digest=digest_event(dict(payload)),
+                digest=LedgerHost.digest_event(dict(payload)),
             )
         )
 
@@ -89,7 +92,9 @@ async def test_the_materials_describe_the_whole_ledger_as_it_stands() -> None:
     materials = await gate.materials(PROJECT)
 
     assert materials.events == tuple(ledger.events)
-    assert materials.ref.event_count == 2 and materials.ref.digest == digest_range(ledger.events)
+    assert materials.ref.event_count == 2 and materials.ref.digest == LedgerHost.digest_range(
+        ledger.events
+    )
     assert materials.ref.to_seq == 2
     assert (materials.budget.dollars_spent, materials.budget.turns_spent) == (2.0, 3)
     brief = await materials.producer.produce(attempt=1, mode=GateMode.STRICT, violations=())

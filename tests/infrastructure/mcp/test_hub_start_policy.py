@@ -22,17 +22,14 @@ import httpx
 import pytest
 
 from tests.fakes.hub_lock import HubLockHolder
-from vibey.domain.engine.host_tools import HubCall
-from vibey.domain.engine.hub_scope import HubScope
-from vibey.infrastructure.engine.hub.local_token import ServingRecord
-from vibey.infrastructure.engine.hub.settings import HubSettings
-from vibey.infrastructure.engine.mcp.hub_gateway import (
-    HubGateway,
-    HubGatewayError,
-    _default_starter,
-)
-from vibey.infrastructure.engine.mcp.hub_start_policy import BoundedHubStarter
-from vibey.infrastructure.engine.mcp.interfaces.hub_start_policy_interface import (
+from vibey.domain.engine.models.hub_call import HubCall
+from vibey.domain.engine.models.hub_scope import HubScope
+from vibey.infrastructure.engine.models.hub_gateway_error import HubGatewayError
+from vibey.infrastructure.engine.models.hub_settings import HubSettings
+from vibey.infrastructure.engine.models.serving_record import ServingRecord
+from vibey.infrastructure.engine.services.bounded_hub_starter import BoundedHubStarter
+from vibey.infrastructure.engine.services.hub_gateway import HubGateway
+from vibey.infrastructure.engine.services.interfaces.bounded_hub_starter_interface import (
     BoundedHubStarterInterface,
 )
 
@@ -186,7 +183,7 @@ def test_the_default_starter_runs_with_stdin_closed_and_output_captured(
 
     monkeypatch.setattr(subprocess, "run", run)
 
-    assert _default_starter() is True
+    assert HubGateway._default_starter() is True
     assert seen["stdin"] is subprocess.DEVNULL
     assert seen["capture_output"] is True
     assert seen["cwd"] is None
@@ -204,7 +201,7 @@ def test_the_default_starter_starts_the_hub_in_the_folder_given_making_it_privat
     monkeypatch.setattr(subprocess, "run", run)
     folder = tmp_path / "config" / "vibey"
 
-    assert _default_starter(cwd=folder) is True
+    assert HubGateway._default_starter(cwd=folder) is True
     assert seen["cwd"] == folder
     assert folder.is_dir() and folder.stat().st_mode & 0o777 == 0o700
 

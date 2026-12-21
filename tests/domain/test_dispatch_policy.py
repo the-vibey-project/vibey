@@ -7,16 +7,22 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from vibey.domain.engine import dispatch_policy as dp
-from vibey.domain.engine.interfaces.dispatch_policy_interface import DispatchMissPolicyInterface
-from vibey.domain.engine.job import JobState
+from vibey.domain.engine.models.dispatch_decision import DispatchDecision
+from vibey.domain.engine.models.dispatch_snapshot import DispatchSnapshot
+from vibey.domain.engine.models.dispatch_verdict import DispatchVerdict
+from vibey.domain.engine.models.job_state import JobState
+from vibey.domain.engine.services.dispatch_miss_policy import DispatchMissPolicy
+from vibey.domain.engine.services.dispatch_policy import DispatchPolicy
+from vibey.domain.engine.services.interfaces.dispatch_miss_policy_interface import (
+    DispatchMissPolicyInterface,
+)
 
 NOW = datetime(2026, 12, 20, 12, 0, tzinfo=UTC)
-POLICY = dp.DispatchMissPolicy()
+POLICY = DispatchMissPolicy()
 SEQ = 7
 
 
-def _snap(**change: object) -> dp.DispatchSnapshot:
+def _snap(**change: object) -> DispatchSnapshot:
     fields: dict[str, object] = {
         "state": "ready",
         "dispatch_seq": SEQ,
@@ -24,21 +30,21 @@ def _snap(**change: object) -> dp.DispatchSnapshot:
         "lease_expires_at": None,
         "deps_met": True,
     }
-    return dp.DispatchSnapshot(**{**fields, **change})  # type: ignore[arg-type]
+    return DispatchSnapshot(**{**fields, **change})  # type: ignore[arg-type]
 
 
-def _decide(snapshot: dp.DispatchSnapshot | None, seq: int = SEQ) -> dp.DispatchDecision:
+def _decide(snapshot: DispatchSnapshot | None, seq: int = SEQ) -> DispatchDecision:
     return POLICY.decide(snapshot, seq, NOW)
 
 
 def test_rule_a_unknown_job_drops() -> None:
-    assert _decide(None) == dp.DispatchDecision(dp.DispatchVerdict.DROP, None, "unknown job")
+    assert _decide(None) == DispatchDecision(DispatchVerdict.DROP, None, "unknown job")
 
 
 def test_rule_b_stale_generation_drops() -> None:
     for seq in (SEQ - 1, SEQ + 1):
-        assert _decide(_snap(), seq) == dp.DispatchDecision(
-            dp.DispatchVerdict.DROP, None, "stale generation"
+        assert _decide(_snap(), seq) == DispatchDecision(
+            DispatchVerdict.DROP, None, "stale generation"
         )
     # Staleness outranks everything below it: a live lease on a newer generation is still stale.
     live = _snap(state="leased", lease_expires_at=NOW + timedelta(minutes=5))
@@ -58,17 +64,15 @@ def test_rule_b_stale_generation_drops() -> None:
     ],
 )
 def test_rule_c_unclaimable_states_drop(state: str) -> None:
-    assert _decide(_snap(state=state)) == dp.DispatchDecision(
-        dp.DispatchVerdict.DROP, None, f"not claimable: {state}"
+    assert _decide(_snap(state=state)) == DispatchDecision(
+        DispatchVerdict.DROP, None, f"not claimable: {state}"
     )
 
 
 def test_rule_d_a_live_lease_redelays_past_the_lease() -> None:
     lease = NOW + timedelta(minutes=5)
     decision = _decide(_snap(state="leased", lease_expires_at=lease))
-    assert decision == dp.DispatchDecision(
-        dp.DispatchVerdict.REDELAY, lease, "held by a live lease"
-    )
+    assert decision == DispatchDecision(DispatchVerdict.REDELAY, lease, "held by a live lease")
 
 
 def test_rule_d_waits_for_run_after_when_it_is_later_than_the_lease() -> None:
@@ -86,9 +90,7 @@ def test_rule_d_a_lease_expiring_exactly_now_is_still_live() -> None:
 @pytest.mark.parametrize("lease", [None, NOW - timedelta(seconds=1)], ids=["no lease", "expired"])
 def test_a_leased_row_without_a_live_lease_falls_through(lease: datetime | None) -> None:
     decision = _decide(_snap(state="leased", lease_expires_at=lease))
-    assert decision == dp.DispatchDecision(
-        dp.DispatchVerdict.REDELAY, NOW, "claim raced; retry now"
-    )
+    assert decision == DispatchDecision(DispatchVerdict.REDELAY, NOW, "claim raced; retry now")
     later = _decide(
         _snap(state="leased", lease_expires_at=lease, run_after=NOW + timedelta(hours=1))
     )
@@ -96,30 +98,30 @@ def test_a_leased_row_without_a_live_lease_falls_through(lease: datetime | None)
 
 
 def test_rule_e_a_blocked_ready_row_drops() -> None:
-    assert _decide(_snap(deps_met=False)) == dp.DispatchDecision(
-        dp.DispatchVerdict.DROP, None, "blocked; its release will dispatch it"
+    assert _decide(_snap(deps_met=False)) == DispatchDecision(
+        DispatchVerdict.DROP, None, "blocked; its release will dispatch it"
     )
     # Blocked outranks not-due: the release re-dispatches it when it is ready.
     assert _decide(_snap(deps_met=False, run_after=NOW + timedelta(hours=1))).verdict is (
-        dp.DispatchVerdict.DROP
+        DispatchVerdict.DROP
     )
 
 
 def test_rule_e_does_not_apply_to_a_leased_row() -> None:
     snap = _snap(state="leased", deps_met=False)
-    assert _decide(snap).verdict is dp.DispatchVerdict.REDELAY
+    assert _decide(snap).verdict is DispatchVerdict.REDELAY
 
 
 def test_rule_f_not_due_redelays_until_run_after() -> None:
     later = NOW + timedelta(seconds=30)
-    assert _decide(_snap(run_after=later)) == dp.DispatchDecision(
-        dp.DispatchVerdict.REDELAY, later, "not due"
+    assert _decide(_snap(run_after=later)) == DispatchDecision(
+        DispatchVerdict.REDELAY, later, "not due"
     )
 
 
 def test_rule_g_race_redelays_now() -> None:
-    assert _decide(_snap()) == dp.DispatchDecision(
-        dp.DispatchVerdict.REDELAY, NOW, "claim raced; retry now"
+    assert _decide(_snap()) == DispatchDecision(
+        DispatchVerdict.REDELAY, NOW, "claim raced; retry now"
     )
     assert _decide(_snap(run_after=NOW)).reason == "claim raced; retry now"
 
@@ -149,13 +151,11 @@ def test_properties_hold_for_any_snapshot(
     now: datetime,
     known: bool,
 ) -> None:
-    snapshot = (
-        dp.DispatchSnapshot(state, dispatch_seq, run_after, lease, deps_met) if known else None
-    )
+    snapshot = DispatchSnapshot(state, dispatch_seq, run_after, lease, deps_met) if known else None
     decision = POLICY.decide(snapshot, message_seq, now)
     if snapshot is None or snapshot.dispatch_seq != message_seq:
-        assert decision.verdict is dp.DispatchVerdict.DROP
-    if decision.verdict is dp.DispatchVerdict.REDELAY:
+        assert decision.verdict is DispatchVerdict.DROP
+    if decision.verdict is DispatchVerdict.REDELAY:
         assert decision.not_before is not None
         assert decision.not_before >= now
     else:
@@ -165,4 +165,4 @@ def test_properties_hold_for_any_snapshot(
 
 def test_policy_satisfies_its_interface() -> None:
     assert isinstance(POLICY, DispatchMissPolicyInterface)
-    assert isinstance(dp.DISPATCH_MISS_POLICY, DispatchMissPolicyInterface)
+    assert isinstance(DispatchPolicy.dispatch_miss_policy(), DispatchMissPolicyInterface)

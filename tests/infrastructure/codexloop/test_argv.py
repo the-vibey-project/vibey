@@ -7,14 +7,10 @@ from typing import Any
 
 import pytest
 
-from vibey.domain.codexloop.approval import ApprovalPolicy, SandboxMode
-from vibey.domain.codexloop.model_profile import Effort
-from vibey.infrastructure.codexloop.agent.argv import (
-    ExecOpts,
-    build_exec_argv,
-    build_probe_argv,
-    build_resume_argv,
-)
+from vibey.domain.codexloop.models.approval_policy import ApprovalPolicy
+from vibey.domain.codexloop.models.effort import Effort
+from vibey.domain.codexloop.models.sandbox_mode import SandboxMode
+from vibey.infrastructure.codexloop.services.exec_opts import ExecOpts
 
 
 def _c_overrides(argv: list[str]) -> list[str]:
@@ -53,7 +49,7 @@ def _base_opts(**overrides: Any) -> ExecOpts:
 def test_resume_argv_never_contains_bare_sandbox() -> None:
     opts = _base_opts(sandbox=SandboxMode.DANGER_FULL_ACCESS)
     for thread_id in ("thread-abc", None):
-        argv = build_resume_argv(thread_id, opts)
+        argv = ExecOpts.build_resume_argv(thread_id, opts)
         assert "--sandbox" not in argv
         assert 'sandbox_mode="danger-full-access"' in _c_overrides(argv)
 
@@ -64,9 +60,9 @@ def test_exec_and_resume_express_identical_policy_via_c() -> None:
         sandbox=SandboxMode.READ_ONLY,
         effort=Effort.HIGH,
     )
-    exec_c = _c_overrides(build_exec_argv(opts))
-    resume_c = _c_overrides(build_resume_argv("tid-1", opts))
-    resume_last_c = _c_overrides(build_resume_argv(None, opts))
+    exec_c = _c_overrides(ExecOpts.build_exec_argv(opts))
+    resume_c = _c_overrides(ExecOpts.build_resume_argv("tid-1", opts))
+    resume_last_c = _c_overrides(ExecOpts.build_resume_argv(None, opts))
     assert exec_c == resume_c == resume_last_c
     assert 'approval_policy="on-request"' in exec_c
     assert 'sandbox_mode="read-only"' in exec_c
@@ -77,10 +73,10 @@ def test_exec_and_resume_express_identical_policy_via_c() -> None:
 def test_full_auto_never_appears_in_any_argv() -> None:
     opts = _base_opts()
     argvs = [
-        build_exec_argv(opts),
-        build_resume_argv("tid", opts),
-        build_resume_argv(None, opts),
-        build_probe_argv(opts),
+        ExecOpts.build_exec_argv(opts),
+        ExecOpts.build_resume_argv("tid", opts),
+        ExecOpts.build_resume_argv(None, opts),
+        ExecOpts.build_probe_argv(opts),
     ]
     for argv in argvs:
         assert "--full-auto" not in argv
@@ -90,10 +86,10 @@ def test_full_auto_never_appears_in_any_argv() -> None:
 def test_argv1_is_always_exec() -> None:
     opts = _base_opts()
     for argv in (
-        build_exec_argv(opts),
-        build_resume_argv("tid", opts),
-        build_resume_argv(None, opts),
-        build_probe_argv(opts),
+        ExecOpts.build_exec_argv(opts),
+        ExecOpts.build_resume_argv("tid", opts),
+        ExecOpts.build_resume_argv(None, opts),
+        ExecOpts.build_probe_argv(opts),
     ):
         assert argv[0] == "codex"
         assert argv[1] == "exec"
@@ -102,21 +98,21 @@ def test_argv1_is_always_exec() -> None:
 def test_prompt_always_follows_double_dash_separator() -> None:
     opts = _base_opts(prompt="hello -- world")
     for argv in (
-        build_exec_argv(opts),
-        build_resume_argv("tid", opts),
-        build_resume_argv(None, opts),
+        ExecOpts.build_exec_argv(opts),
+        ExecOpts.build_resume_argv("tid", opts),
+        ExecOpts.build_resume_argv(None, opts),
     ):
         sep = argv.index("--")
         assert argv[sep + 1] == "hello -- world"
         assert argv[-1] == "hello -- world"
 
-    probe = build_probe_argv(opts)
+    probe = ExecOpts.build_probe_argv(opts)
     sep = probe.index("--")
     assert probe[sep + 1] == "reply with the single word OK"
 
 
 def test_probe_argv_has_ephemeral_and_read_only_sandbox() -> None:
-    argv = build_probe_argv(_base_opts())
+    argv = ExecOpts.build_probe_argv(_base_opts())
     assert "--ephemeral" in argv
     assert 'sandbox_mode="read-only"' in _c_overrides(argv)
     assert 'approval_policy="never"' in _c_overrides(argv)
@@ -124,10 +120,10 @@ def test_probe_argv_has_ephemeral_and_read_only_sandbox() -> None:
 
 def test_builders_return_list_not_str() -> None:
     opts = _base_opts()
-    assert isinstance(build_exec_argv(opts), list)
-    assert isinstance(build_resume_argv("t", opts), list)
-    assert isinstance(build_probe_argv(opts), list)
-    assert all(isinstance(x, str) for x in build_exec_argv(opts))
+    assert isinstance(ExecOpts.build_exec_argv(opts), list)
+    assert isinstance(ExecOpts.build_resume_argv("t", opts), list)
+    assert isinstance(ExecOpts.build_probe_argv(opts), list)
+    assert all(isinstance(x, str) for x in ExecOpts.build_exec_argv(opts))
 
 
 # --- Exact argv table over the option matrix ----------------------------------
@@ -254,7 +250,7 @@ def test_builders_return_list_not_str() -> None:
     ],
 )
 def test_exec_argv_matrix(opts: ExecOpts, expected: list[str]) -> None:
-    assert build_exec_argv(opts) == expected
+    assert ExecOpts.build_exec_argv(opts) == expected
 
 
 @pytest.mark.parametrize(
@@ -277,26 +273,26 @@ def test_exec_argv_matrix(opts: ExecOpts, expected: list[str]) -> None:
 def test_resume_argv_prefix_and_shared_flags(
     thread_id: str | None, opts: ExecOpts, expected_prefix: list[str]
 ) -> None:
-    argv = build_resume_argv(thread_id, opts)
+    argv = ExecOpts.build_resume_argv(thread_id, opts)
     assert argv[: len(expected_prefix)] == expected_prefix
     assert "--sandbox" not in argv
     assert argv[-2:] == ["--", "cont"]
     # Same optional/policy flags as exec after the resume-specific prefix.
-    exec_argv = build_exec_argv(opts)
+    exec_argv = ExecOpts.build_exec_argv(opts)
     # exec: codex exec --json ... ; resume: codex exec resume <id|--last> --json ...
     assert argv[len(expected_prefix) :] == exec_argv[3:]
 
 
 def test_network_access_is_a_toml_boolean_for_exec_and_resume() -> None:
     opts = _base_opts(network_access=True)
-    for argv in (build_exec_argv(opts), build_resume_argv("tid", opts)):
+    for argv in (ExecOpts.build_exec_argv(opts), ExecOpts.build_resume_argv("tid", opts)):
         overrides = _c_overrides(argv)
         assert "sandbox_workspace_write.network_access=true" in overrides
         assert 'sandbox_workspace_write.network_access="true"' not in overrides
 
 
 def test_probe_argv_exact() -> None:
-    assert build_probe_argv(_base_opts(prompt="ignored")) == [
+    assert ExecOpts.build_probe_argv(_base_opts(prompt="ignored")) == [
         "codex",
         "exec",
         "--json",

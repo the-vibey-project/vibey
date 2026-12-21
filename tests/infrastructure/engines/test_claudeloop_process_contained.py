@@ -13,19 +13,23 @@ from uuid import UUID
 import pytest
 from structlog.testing import capture_logs
 
-from vibey.application.engine.dto import RunSpec
-from vibey.domain.engine.effort import Effort
-from vibey.domain.engine.engine import IsolationLevel
-from vibey.infrastructure.engine.container import runtime as container_runtime
-from vibey.infrastructure.engine.engines.claudeloop_process import (
-    AsyncSubprocessExecutor,
-    ClaudeLoopProcess,
-    CommandResult,
+from vibey.application.engine.contracts.run_spec import RunSpec
+from vibey.domain.engine.models.effort import Effort
+from vibey.domain.engine.models.isolation_level import IsolationLevel
+from vibey.infrastructure.engine.models.command_result import CommandResult
+from vibey.infrastructure.engine.services.async_subprocess_executor import AsyncSubprocessExecutor
+from vibey.infrastructure.engine.services.claude_loop_process import ClaudeLoopProcess
+from vibey.infrastructure.engine.services.claude_loop_process_factory import (
+    ClaudeLoopProcessFactory,
 )
-from vibey.infrastructure.engine.engines.claudeloop_process_factory import ClaudeLoopProcessFactory
-from vibey.infrastructure.engine.engines.descriptors import CLAUDELOOP
-from vibey.infrastructure.engine.engines.engine_environment import EngineEnvironmentPolicy
-from vibey.infrastructure.engine.process.interfaces import ChildEnvironmentInterface
+from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
+    ClaudeloopLocalDescriptors,
+)
+from vibey.infrastructure.engine.services.engine_environment_policy import EngineEnvironmentPolicy
+from vibey.infrastructure.engine.services.interfaces.child_environment_interface import (
+    ChildEnvironmentInterface,
+)
+from vibey.infrastructure.engine.services.oci_container_executor import OciContainerExecutor
 
 RUN_ID = "20260814T120000Z-abcd1234"
 
@@ -63,7 +67,7 @@ class Executor:
 
 
 def _environment() -> ChildEnvironmentInterface:
-    return EngineEnvironmentPolicy().environment(CLAUDELOOP)
+    return EngineEnvironmentPolicy().environment(ClaudeloopLocalDescriptors.CLAUDELOOP)
 
 
 def _spec(tmp_path: Path, level: IsolationLevel = IsolationLevel.CONTAINER) -> RunSpec:
@@ -180,7 +184,7 @@ async def test_a_capacity_rejection_and_a_structured_answer_are_read_the_same_wa
         )
         + "\n"
     )
-    from vibey.application.engine.worker import CapacityDeferred
+    from vibey.application.engine.models.capacity_deferred import CapacityDeferred
 
     with pytest.raises(CapacityDeferred):
         await _process(Executor(CommandResult(1, "", stderr), tmp_path), Launcher()).run(
@@ -254,7 +258,7 @@ def test_the_factory_builds_a_host_process_without_isolation() -> None:
 def test_the_factory_builds_a_contained_process_for_a_container_project(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(container_runtime.OciContainerExecutor, "detect_runtime", lambda: "docker")
+    monkeypatch.setattr(OciContainerExecutor, "detect_runtime", lambda: "docker")
     config = {
         "isolation": {
             "level": "container",
@@ -280,14 +284,12 @@ async def test_an_unreadable_meta_file_is_skipped_not_fatal(tmp_path: Path) -> N
 
 
 def test_a_vm_project_keeps_design_on_the_host(monkeypatch: pytest.MonkeyPatch) -> None:
-    from vibey.infrastructure.engine.container import isolation as isolation_module
+    from vibey.infrastructure.engine.services.vm_isolation import VmIsolation
 
     class VmLauncher(Launcher):
         level = IsolationLevel.VM
 
-    monkeypatch.setattr(
-        isolation_module.VmIsolation, "launcher_from", lambda raw, runner=None: VmLauncher()
-    )
+    monkeypatch.setattr(VmIsolation, "launcher_from", lambda raw, runner=None: VmLauncher())
     process, level = ClaudeLoopProcessFactory().build(
         {"isolation": {"level": "vm"}}, max_turns=1, max_dollars=0.25, spend_recorder=None
     )

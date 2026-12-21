@@ -18,26 +18,32 @@ from tests.application.codexloop.fakes import (
     FakeSleeper,
     FakeThreadCatalog,
 )
-from vibey.application.codexloop.dto import ProbeResult, RunResult, TurnOutcome
-from vibey.application.codexloop.runner import AutonomousRunner, RunnerContext, _voiced
-from vibey.domain.codexloop.budget import Budget
-from vibey.domain.codexloop.capacity import (
-    AuthFailed,
-    Available,
-    ThrottleExhausted,
-    WindowExhausted,
-)
-from vibey.domain.codexloop.completion import DEFAULT_DONE_MARKER
-from vibey.domain.codexloop.control import Stop
-from vibey.domain.codexloop.forecast import WindDownPolicy
-from vibey.domain.codexloop.handoff_marker import HandoffMarker
-from vibey.domain.codexloop.session import Explicit, MostRecent, PlanFile, ThreadRef
-from vibey.domain.codexloop.signals import TurnSignals
-from vibey.domain.codexloop.waiting import AdaptiveWaitPolicy, WaitConfig
+from vibey.application.codexloop.contracts.probe_result import ProbeResult
+from vibey.application.codexloop.contracts.run_result import RunResult
+from vibey.application.codexloop.contracts.turn_outcome import TurnOutcome
+from vibey.application.codexloop.models.runner_context import RunnerContext
+from vibey.application.codexloop.services.autonomous_runner import AutonomousRunner
+from vibey.application.codexloop.services.runner_support import RunnerSupport
+from vibey.domain.codexloop.models.auth_failed import AuthFailed
+from vibey.domain.codexloop.models.available import Available
+from vibey.domain.codexloop.models.budget import Budget
+from vibey.domain.codexloop.models.explicit import Explicit
+from vibey.domain.codexloop.models.most_recent import MostRecent
+from vibey.domain.codexloop.models.plan_file import PlanFile
+from vibey.domain.codexloop.models.stop import Stop
+from vibey.domain.codexloop.models.thread_ref import ThreadRef
+from vibey.domain.codexloop.models.throttle_exhausted import ThrottleExhausted
+from vibey.domain.codexloop.models.turn_signals import TurnSignals
+from vibey.domain.codexloop.models.wait_config import WaitConfig
+from vibey.domain.codexloop.models.wind_down_policy import WindDownPolicy
+from vibey.domain.codexloop.models.window_exhausted import WindowExhausted
+from vibey.domain.codexloop.services.adaptive_wait_policy import AdaptiveWaitPolicy
+from vibey.domain.codexloop.services.codexloop_completion import CodexloopCompletion
+from vibey.domain.codexloop.services.handoff_marker import HandoffMarker
 
 NOW = datetime(2026, 8, 13, 12, 0, tzinfo=UTC)
 PLAN = "- [ ] Add login\n- [ ] Add logout\n"
-VOICED_PLAN = _voiced(PLAN)
+VOICED_PLAN = RunnerSupport._voiced(PLAN)
 THREAD_ID = "thr_test"
 ZERO_JITTER = AdaptiveWaitPolicy(WaitConfig(jitter_ratio=0.0), rand=lambda: 0.0)
 
@@ -45,7 +51,7 @@ ZERO_JITTER = AdaptiveWaitPolicy(WaitConfig(jitter_ratio=0.0), rand=lambda: 0.0)
 def _done(*, thread_id: str = THREAD_ID) -> TurnOutcome:
     return TurnOutcome(
         thread_id=thread_id,
-        signals=TurnSignals(final_message=DEFAULT_DONE_MARKER),
+        signals=TurnSignals(final_message=CodexloopCompletion.DEFAULT_DONE_MARKER),
     )
 
 
@@ -165,7 +171,7 @@ async def test_continuation_uses_remaining_work_from_turn_two() -> None:
         assert prompt != PLAN
         assert "Add logout" in prompt
     assert "Add login" in gateway.sent_prompts[1]
-    assert DEFAULT_DONE_MARKER in gateway.sent_prompts[1]
+    assert CodexloopCompletion.DEFAULT_DONE_MARKER in gateway.sent_prompts[1]
 
 
 @pytest.mark.parametrize(
@@ -423,12 +429,14 @@ async def test_empty_plan_text_skips_parse() -> None:
     result = await AutonomousRunner(ctx).run(PlanFile("plan.md"), "")
 
     assert result.success is True
-    assert gateway.sent_prompts == [_voiced("")]
+    assert gateway.sent_prompts == [RunnerSupport._voiced("")]
 
 
 async def test_turn_without_thread_id_still_completes() -> None:
     ctx, gateway, *_ = make_ctx(
-        outcomes=[TurnOutcome(signals=TurnSignals(final_message=DEFAULT_DONE_MARKER))]
+        outcomes=[
+            TurnOutcome(signals=TurnSignals(final_message=CodexloopCompletion.DEFAULT_DONE_MARKER))
+        ]
     )
 
     result = await AutonomousRunner(ctx).run(PlanFile("plan.md"), PLAN)
@@ -521,7 +529,7 @@ async def test_done_looking_capacity_rejected_turn_waits(error_code: str) -> Non
             TurnOutcome(
                 thread_id=THREAD_ID,
                 signals=TurnSignals(
-                    final_message=DEFAULT_DONE_MARKER,
+                    final_message=CodexloopCompletion.DEFAULT_DONE_MARKER,
                     http_status=429,
                     error_code=error_code,
                     error_type=error_code,
@@ -581,20 +589,19 @@ async def test_failed_turn_without_capacity_code_is_blocked() -> None:
 
 
 async def test_mid_run_controls_reach_gateway() -> None:
-    from vibey.application.codexloop.ports import PermissionMode
-    from vibey.domain.codexloop.approval import ApprovalPolicy, SandboxMode
-    from vibey.domain.codexloop.control import (
-        Prompt,
-        PromptTiming,
-        ResourceMutate,
-        SetApproval,
-        SetCwd,
-        SetEffort,
-        SetModel,
-        SetSandbox,
-        Snapshot,
-    )
-    from vibey.domain.codexloop.model_profile import Effort
+    from vibey.application.codexloop.models.permission_mode import PermissionMode
+    from vibey.domain.codexloop.models.approval_policy import ApprovalPolicy
+    from vibey.domain.codexloop.models.effort import Effort
+    from vibey.domain.codexloop.models.prompt import Prompt
+    from vibey.domain.codexloop.models.prompt_timing import PromptTiming
+    from vibey.domain.codexloop.models.resource_mutate import ResourceMutate
+    from vibey.domain.codexloop.models.sandbox_mode import SandboxMode
+    from vibey.domain.codexloop.models.set_approval import SetApproval
+    from vibey.domain.codexloop.models.set_cwd import SetCwd
+    from vibey.domain.codexloop.models.set_effort import SetEffort
+    from vibey.domain.codexloop.models.set_model import SetModel
+    from vibey.domain.codexloop.models.set_sandbox import SetSandbox
+    from vibey.domain.codexloop.models.snapshot import Snapshot
 
     artifacts: dict[str, str] = {}
     control = FakeRunControl(
@@ -631,9 +638,9 @@ async def test_mid_run_controls_reach_gateway() -> None:
 
 
 async def test_full_access_sandbox_control_maps_permission_mode() -> None:
-    from vibey.application.codexloop.ports import PermissionMode
-    from vibey.domain.codexloop.approval import SandboxMode
-    from vibey.domain.codexloop.control import SetSandbox
+    from vibey.application.codexloop.models.permission_mode import PermissionMode
+    from vibey.domain.codexloop.models.sandbox_mode import SandboxMode
+    from vibey.domain.codexloop.models.set_sandbox import SetSandbox
 
     control = FakeRunControl(script=[[SetSandbox(sandbox=SandboxMode.DANGER_FULL_ACCESS)], []])
     ctx, gateway, *_ = make_ctx(outcomes=[_done()], control=control)
@@ -707,7 +714,7 @@ async def test_the_policy_off_leaves_the_run_untouched() -> None:
 async def test_diagnostics_are_optional() -> None:
     """A run must not require a logger to be wired; the null logger absorbs
     every level rather than the runner branching on whether one exists."""
-    from vibey.application.codexloop.runner import _NullLogger
+    from vibey.application.codexloop.services._null_logger import _NullLogger
 
     null = _NullLogger()
     assert null.bind(run_id="r") is null

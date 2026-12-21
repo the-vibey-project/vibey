@@ -4,7 +4,7 @@
 from pathlib import Path
 from typing import BinaryIO
 
-from vibey.infrastructure.engine.engines.events_tail import EventsTail
+from vibey.infrastructure.engine.services.events_tail import EventsTail
 
 
 def _append(path: Path, data: bytes) -> None:

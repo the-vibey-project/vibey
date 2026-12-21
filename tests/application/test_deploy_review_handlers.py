@@ -6,24 +6,25 @@ from uuid import UUID, uuid4
 import pytest
 
 from tests.application.fakes import FakeHumanGateRepository, make_job
-from vibey.application.engine.deploy_review_handler import (
-    DeployReviewDemoHandler,
-    DeployReviewTriageHandler,
-)
-from vibey.application.engine.worker import Failure, Park, Success
-from vibey.domain.engine.deployment import (
-    AzureTargetScope,
-    CostBoundary,
-    DeploymentFailureClass,
-    DeploymentSpec,
-    IdentityAuthority,
-    RecoveryPolicy,
-    TopologyConfig,
-    VerificationContract,
-)
-from vibey.domain.engine.engine import EngineId
-from vibey.domain.engine.ledger import EventKind, LedgerEvent, Provenance, digest_event
-from vibey.domain.engine.phase import Phase
+from vibey.application.engine.models.failure import Failure
+from vibey.application.engine.models.park import Park
+from vibey.application.engine.models.success import Success
+from vibey.application.engine.services.deploy_review_demo_handler import DeployReviewDemoHandler
+from vibey.application.engine.services.deploy_review_triage_handler import DeployReviewTriageHandler
+from vibey.domain.engine.models.cost_boundary import CostBoundary
+from vibey.domain.engine.models.deployment_failure_class import DeploymentFailureClass
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.identity_authority import IdentityAuthority
+from vibey.domain.engine.models.ledger_event import LedgerEvent
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.models.recovery_policy import RecoveryPolicy
+from vibey.domain.engine.models.topology_config import TopologyConfig
+from vibey.domain.engine.models.verification_contract import VerificationContract
+from vibey.domain.engine.services.azure_target_scope import AzureTargetScope
+from vibey.domain.engine.services.deployment_spec import DeploymentSpec
+from vibey.domain.engine.services.ledger import Ledger
 
 NOW = datetime(2026, 8, 15, tzinfo=UTC)
 
@@ -59,7 +60,7 @@ class FakeDeployLedger:
                 provenance=Provenance.TRUSTED,
                 produced_at=NOW,
                 payload=dict(payload),
-                digest=digest_event(payload),
+                digest=Ledger.digest_event(payload),
             )
         )
 
@@ -298,7 +299,7 @@ async def test_deploy_demo_answer_enqueues_a_route_job() -> None:
     from dataclasses import replace
 
     from tests.application.fakes import FakeJobRepository
-    from vibey.domain.engine.phase import Phase
+    from vibey.domain.engine.models.phase import Phase
 
     gates = FakeHumanGateRepository()
     jobs = FakeJobRepository()
@@ -324,7 +325,7 @@ async def test_deploy_triage_answer_enqueues_a_route_job_with_the_choice() -> No
     from dataclasses import replace
 
     from tests.application.fakes import FakeJobRepository
-    from vibey.domain.engine.phase import Phase
+    from vibey.domain.engine.models.phase import Phase
 
     gates = FakeHumanGateRepository()
     jobs = FakeJobRepository()
@@ -346,9 +347,9 @@ async def test_deploy_triage_answer_enqueues_a_route_job_with_the_choice() -> No
 
 
 async def test_gate_action_falls_back_to_first_value_then_approve() -> None:
-    from vibey.application.engine.deploy_review_handler import _gate_action
+    from vibey.application.engine.services.deploy_review_handler import DeployReviewHandler
 
-    assert _gate_action({"verdict": "request_changes"}) == "request_changes"
-    assert _gate_action({"choice": "ABORT_DEPLOYMENT"}) == "ABORT_DEPLOYMENT"
-    assert _gate_action({"something_else": "custom"}) == "custom"
-    assert _gate_action({}) == "approve"
+    assert DeployReviewHandler._gate_action({"verdict": "request_changes"}) == "request_changes"
+    assert DeployReviewHandler._gate_action({"choice": "ABORT_DEPLOYMENT"}) == "ABORT_DEPLOYMENT"
+    assert DeployReviewHandler._gate_action({"something_else": "custom"}) == "custom"
+    assert DeployReviewHandler._gate_action({}) == "approve"

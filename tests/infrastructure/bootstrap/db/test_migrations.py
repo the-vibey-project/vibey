@@ -5,14 +5,14 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from vibey.infrastructure.bootstrap.db.migrations import ENV_PY_TEMPLATE, write_env_py
+from vibey.infrastructure.bootstrap.repositories.migrations import Migrations
 
 
 def test_write_env_py(tmp_path: Path) -> None:
-    path = write_env_py(tmp_path)
+    path = Migrations.write_env_py(tmp_path)
     assert path.exists()
     assert "DATABASE_URL" in path.read_text()
 
 
 def test_env_template_nonempty() -> None:
-    assert "run_migrations_online" in ENV_PY_TEMPLATE
+    assert "run_migrations_online" in Migrations.ENV_PY_TEMPLATE

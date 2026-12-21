@@ -13,29 +13,29 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from vibey.application.engine.budget_source import LedgerBudgetSource
-from vibey.domain.engine.interfaces import (
+from vibey.application.engine.services.ledger_budget_source import LedgerBudgetSource
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.ledger_event import LedgerEvent
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.phase_timeline import PhaseTimeline
+from vibey.domain.engine.models.phase_total import PhaseTotal
+from vibey.domain.engine.models.phase_visit import PhaseVisit
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.models.unattributed_spend import (
+    UnattributedSpend,
+)
+from vibey.domain.engine.services.interfaces.ledger_spend_rule_interface import (
     LedgerSpendRuleInterface,
-    PhaseSpendInterface,
-    PhaseTimelineInterface,
+)
+from vibey.domain.engine.services.interfaces.phase_spend_interface import PhaseSpendInterface
+from vibey.domain.engine.services.interfaces.phase_timing_projection_interface import (
     PhaseTimingProjectionInterface,
-    PhaseTotalInterface,
-    PhaseVisitInterface,
-    UnattributedSpendInterface,
 )
-from vibey.domain.engine.ledger import EventKind, LedgerEvent, Provenance, digest_event
-from vibey.domain.engine.phase import Phase
-from vibey.domain.engine.phase_timing import (
-    LEDGER_SPEND_RULE,
-    NO_SPEND,
-    PHASE_TIMING,
-    TURN_EVENT_CAVEAT,
-    LedgerSpendRule,
-    PhaseSpend,
-    PhaseTimeline,
-    PhaseTimingProjection,
-    PhaseVisit,
-)
+from vibey.domain.engine.services.ledger import Ledger
+from vibey.domain.engine.services.ledger_spend_rule import LedgerSpendRule
+from vibey.domain.engine.services.phase_spend import PhaseSpend
+from vibey.domain.engine.services.phase_timing import PhaseTiming
+from vibey.domain.engine.services.phase_timing_projection import PhaseTimingProjection
 
 PROJECT_ID = uuid4()
 T0 = datetime(2026, 9, 18, 9, 0, tzinfo=UTC)
@@ -66,7 +66,7 @@ def _event(
         provenance=Provenance.TRUSTED,
         produced_at=at,
         payload=body,
-        digest=digest_event(body),
+        digest=Ledger.digest_event(body),
     )
 
 
@@ -102,7 +102,7 @@ def test_an_empty_ledger_projects_an_empty_timeline_that_still_carries_the_cavea
     timeline = PhaseTimingProjection().project([])
 
     assert timeline == PhaseTimeline(
-        visits=(), totals=(), unattributed=(), turn_caveat=TURN_EVENT_CAVEAT
+        visits=(), totals=(), unattributed=(), turn_caveat=PhaseTiming.TURN_EVENT_CAVEAT
     )
 
 
@@ -139,7 +139,7 @@ def test_each_transition_closes_the_visit_before_it_and_opens_the_next() -> None
         None,
     )
     assert not review.measured
-    assert review.spend == NO_SPEND
+    assert review.spend == PhaseTiming.no_spend()
 
 
 def test_order_is_seq_even_when_the_caller_hands_the_events_over_shuffled() -> None:
@@ -248,7 +248,7 @@ def test_spend_follows_its_own_phase_tag_not_its_position() -> None:
     build, review = PhaseTimingProjection().project(events).visits
 
     assert build.spend == PhaseSpend(dollars=0.75, turn_completed_events=1)
-    assert review.spend == NO_SPEND
+    assert review.spend == PhaseTiming.no_spend()
 
 
 def test_spend_goes_to_the_latest_visit_with_its_tag_opened_by_its_seq() -> None:
@@ -261,7 +261,7 @@ def test_spend_goes_to_the_latest_visit_with_its_tag_opened_by_its_seq() -> None
 
     first_design, _build, second_design = PhaseTimingProjection().project(events).visits
 
-    assert first_design.spend == NO_SPEND
+    assert first_design.spend == PhaseTiming.no_spend()
     assert second_design.spend.dollars == 5.0
 
 
@@ -302,7 +302,7 @@ def test_non_spend_events_move_neither_boundaries_nor_money() -> None:
 
     (build,) = PhaseTimingProjection().project(events).visits
 
-    assert build.spend == NO_SPEND
+    assert build.spend == PhaseTiming.no_spend()
     assert build.left_seq is None
 
 
@@ -350,7 +350,7 @@ def test_spends_add_without_mutating_either_side() -> None:
 
     assert left.plus(right) == PhaseSpend(dollars=1.5, turn_completed_events=3, budget_turns=3)
     assert left == PhaseSpend(dollars=1.0, turn_completed_events=2, budget_turns=3)
-    assert NO_SPEND.plus(left) == left
+    assert PhaseTiming.no_spend().plus(left) == left
 
 
 # -- turns are not turns ------------------------------------------------------
@@ -408,20 +408,20 @@ def test_a_visit_is_left_at_a_seq_and_a_time_together() -> None:
             entry_observed=True,
             left_seq=2,
             left_at=None,
-            spend=NO_SPEND,
+            spend=PhaseTiming.no_spend(),
         )
 
 
 def test_every_published_object_satisfies_its_declared_seam() -> None:
     events = [_moved(1, Phase.BUILD), _turn(2, Phase.REVIEW, 1.0), _moved(3, Phase.REVIEW)]
-    timeline = PHASE_TIMING.project(events)
+    timeline = PhaseTiming.phase_timing().project(events)
 
-    assert isinstance(PHASE_TIMING, PhaseTimingProjectionInterface)
-    assert isinstance(LEDGER_SPEND_RULE, LedgerSpendRuleInterface)
-    assert isinstance(timeline, PhaseTimelineInterface)
-    assert all(isinstance(visit, PhaseVisitInterface) for visit in timeline.visits)
-    assert all(isinstance(total, PhaseTotalInterface) for total in timeline.totals)
-    assert isinstance(timeline.unattributed[0], UnattributedSpendInterface)
+    assert isinstance(PhaseTiming.phase_timing(), PhaseTimingProjectionInterface)
+    assert isinstance(PhaseTiming.ledger_spend_rule(), LedgerSpendRuleInterface)
+    assert isinstance(timeline, PhaseTimeline)
+    assert all(isinstance(visit, PhaseVisit) for visit in timeline.visits)
+    assert all(isinstance(total, PhaseTotal) for total in timeline.totals)
+    assert isinstance(timeline.unattributed[0], UnattributedSpend)
     assert isinstance(timeline.unattributed[0].spend, PhaseSpendInterface)
 
 
@@ -550,7 +550,7 @@ def test_the_order_the_events_arrive_in_changes_nothing(
 
 
 def _charged(timeline: PhaseTimeline, cycle: int) -> PhaseSpend:
-    spend = NO_SPEND
+    spend = PhaseTiming.no_spend()
     for visit in timeline.visits:
         if visit.cycle == cycle:
             spend = spend.plus(visit.spend)
