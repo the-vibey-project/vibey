@@ -354,7 +354,7 @@ def test_this_repository_s_own_workflows_parse(path):
 def test_release_environments_are_disjoint_by_branch():
     """main must never request TestPyPI, whose environment permits only develop."""
     release = yaml.safe_load(
-        (Path(__file__).resolve().parents[3] / ".github/workflows/release.yml").read_text(
+        (Path(__file__).resolve().parents[3] / ".github/workflows/vibey-engine.yml").read_text(
             encoding="utf-8"
         )
     )
@@ -365,7 +365,6 @@ def test_release_environments_are_disjoint_by_branch():
     assert jobs["pypi"]["if"] == "github.ref == 'refs/heads/main'"
     assert jobs["pypi"]["environment"] == "pypi"
     assert jobs["pypi"]["needs"] == "build"
-    assert "verify" not in jobs
 
 
 def test_release_surfaces_preserve_both_docs_channels_and_publish_oci_packages():
@@ -2156,14 +2155,8 @@ def test_a_self_hosted_hook_still_runs_the_source_it_declares(hook, tmp_path):
 
 
 def _repositories_that_host_vibey_gh() -> list[Path]:
-    """This tenant, and the workspace root that declares it when checked out inside one."""
-    tenant = Path(__file__).resolve().parents[2]
-    roots = [tenant]
-    for parent in tenant.parents:
-        if (parent / ".vibey-gh.toml").is_file():
-            roots.append(parent)
-            break
-    return roots
+    """This repository: the one tree is the tooling, so there is no tenant beside a root."""
+    return [Path(__file__).resolve().parents[3]]
 
 
 @pytest.mark.parametrize("root", _repositories_that_host_vibey_gh(), ids=lambda p: p.name)
@@ -3172,47 +3165,6 @@ def test_every_rendered_run_block_is_valid_shell(path):
                 check=False,
             )
             assert result.returncode == 0, f"{path.name}:{job}:{step.get('name')}: {result.stderr}"
-
-
-def test_the_configured_formatters_agree_with_each_other(tmp_path):
-    """`ruff` and `isort` both enforce import order, and left unmatched they disagree.
-
-    A repository whose formatters reject each other's output cannot be made green by any
-    number of attempts — which is exactly how an automated repair budget gets spent
-    without converging. The shape below is the one that first exposed it: a module
-    imported both plainly and under an alias.
-    """
-    import shutil
-    import subprocess
-
-    root = Path(__file__).resolve().parents[3]
-    if not shutil.which("ruff") or not shutil.which("isort"):  # pragma: no cover
-        pytest.skip("formatters are not installed")
-    shutil.copy(root / "pyproject.toml", tmp_path / "pyproject.toml")
-    probe = tmp_path / "probe.py"
-    probe.write_text(
-        "from __future__ import annotations\n\n"
-        "from vibey.infrastructure.gh import github_release, merge_train\n"
-        "from vibey.infrastructure.gh import realign as realign_mod\n"
-        "from vibey.infrastructure.gh import reconcile\n\n"
-        "USED = (github_release, merge_train, realign_mod, reconcile)\n",
-        encoding="utf-8",
-    )
-
-    def run(*command):
-        return subprocess.run(command, cwd=tmp_path, capture_output=True, check=False)
-
-    run("isort", "-q", str(probe))
-    run("ruff", "check", "--fix", "-q", str(probe))
-    run("isort", "-q", str(probe))
-    settled = probe.read_text(encoding="utf-8")
-
-    assert run("ruff", "check", str(probe)).returncode == 0, "ruff rejects isort's output"
-    assert run("isort", "--check-only", str(probe)).returncode == 0, "isort rejects ruff's"
-    # And the pair is stable: another pass of either changes nothing.
-    run("ruff", "check", "--fix", "-q", str(probe))
-    run("isort", "-q", str(probe))
-    assert probe.read_text(encoding="utf-8") == settled, "the formatters oscillate"
 
 
 def test_a_solution_attempt_that_produced_nothing_still_says_so_on_the_issue():

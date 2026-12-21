@@ -45,10 +45,10 @@ MAP = ImpactMap(
     dirty=False,
     built_at="2026-12-19T00:00:00+00:00",
     sources={
-        "src/vibey/domain/a.py": ("tests/domain/test_a.py", "tests/domain/test_ab.py"),
-        "src/vibey/domain/b.py": ("tests/domain/test_ab.py",),
+        "src/vibey/domain/engine/a.py": ("tests/domain/test_a.py", "tests/domain/test_ab.py"),
+        "src/vibey/domain/engine/b.py": ("tests/domain/test_ab.py",),
     },
-    imports={"src/vibey/domain/c.py": ("tests/domain/test_c.py",)},
+    imports={"src/vibey/domain/engine/c.py": ("tests/domain/test_c.py",)},
 )
 FILES = {
     "tests/domain/test_a.py": "import vibey.domain.engine.a\n",
@@ -58,9 +58,9 @@ FILES = {
     "tests/domain/test_domain_purity.py": "",
     "tests/meta/test_x.py": "",
     "tests/conftest.py": "",
-    "src/vibey/domain/a.py": "",
-    "src/vibey/domain/b.py": "",
-    "src/vibey/domain/new_mod.py": "",
+    "src/vibey/domain/engine/a.py": "",
+    "src/vibey/domain/engine/b.py": "",
+    "src/vibey/domain/engine/new_mod.py": "",
     "docs/guide/start.md": "",
 }
 
@@ -131,7 +131,7 @@ def modified(*paths: str) -> list[tuple[str, str]]:
 
 
 def test_a_dirty_map_is_not_used() -> None:
-    chosen = select(("M", "src/vibey/domain/a.py"), impact=replace(MAP, dirty=True))
+    chosen = select(("M", "src/vibey/domain/engine/a.py"), impact=replace(MAP, dirty=True))
     assert chosen.full
     assert chosen.reasons == ("the map was built from a working tree with uncommitted changes",)
 
@@ -139,7 +139,7 @@ def test_a_dirty_map_is_not_used() -> None:
 def test_a_map_built_at_a_commit_that_is_not_an_ancestor_of_the_base_is_not_used() -> None:
     view = FakeView(ancestor=False)
     chosen = ImpactSelector(CONFIG, view).select(
-        [FileChange("src/vibey/domain/a.py", "M")], MAP, base="origin/develop"
+        [FileChange("src/vibey/domain/engine/a.py", "M")], MAP, base="origin/develop"
     )
     assert chosen.full
     assert chosen.reasons == (
@@ -152,22 +152,26 @@ def test_a_map_built_at_a_commit_that_is_not_an_ancestor_of_the_base_is_not_used
 
 
 def test_a_changed_source_file_the_map_knows_selects_its_tests_and_names_them() -> None:
-    chosen = select(("M", "src/vibey/domain/a.py"))
+    chosen = select(("M", "src/vibey/domain/engine/a.py"))
     assert not chosen.full
     assert chosen.tests == ("tests/domain/test_a.py", "tests/domain/test_ab.py")
-    assert chosen.reasons == ("src/vibey/domain/a.py: its 2 covering test file(s) selected",)
+    assert chosen.reasons == ("src/vibey/domain/engine/a.py: its 2 covering test file(s) selected",)
     assert chosen.map_commit == COMMIT and chosen.base == "origin/develop"
 
 
 def test_a_changed_source_file_absent_from_the_map_selects_full() -> None:
-    chosen = select(("M", "src/vibey/domain/unmapped.py"), ("M", "src/vibey/domain/a.py"))
+    chosen = select(
+        ("M", "src/vibey/domain/engine/unmapped.py"), ("M", "src/vibey/domain/engine/a.py")
+    )
     assert chosen.full and chosen.tests == () and chosen.always == ()
-    assert chosen.reasons == ("src/vibey/domain/unmapped.py: a source file the map has never seen",)
-    assert chosen.changed == ("src/vibey/domain/unmapped.py", "src/vibey/domain/a.py")
+    assert chosen.reasons == (
+        "src/vibey/domain/engine/unmapped.py: a source file the map has never seen",
+    )
+    assert chosen.changed == ("src/vibey/domain/engine/unmapped.py", "src/vibey/domain/engine/a.py")
 
 
 def test_a_source_file_only_tests_import_is_known_through_the_static_imports() -> None:
-    chosen = select(("M", "src/vibey/domain/c.py"))
+    chosen = select(("M", "src/vibey/domain/engine/c.py"))
     assert not chosen.full and chosen.tests == ("tests/domain/test_c.py",)
 
 
@@ -191,7 +195,7 @@ def test_a_source_file_only_tests_import_is_known_through_the_static_imports() -
     ],
 )
 def test_a_file_that_can_change_what_every_test_does_selects_full(path: str) -> None:
-    chosen = select(("M", path), ("M", "src/vibey/domain/a.py"))
+    chosen = select(("M", path), ("M", "src/vibey/domain/engine/a.py"))
     assert chosen.full and chosen.tests == ()
     assert len(chosen.reasons) == 1 and chosen.reasons[0].startswith(
         f"{path}: matches the full rule"
@@ -211,7 +215,7 @@ def test_a_test_helper_fixture_fake_or_data_file_selects_full(path: str) -> None
 
 
 def test_the_always_paths_are_in_every_selection() -> None:
-    chosen = select(("M", "src/vibey/domain/a.py"))
+    chosen = select(("M", "src/vibey/domain/engine/a.py"))
     assert chosen.always == ("tests/meta", "tests/domain/test_domain_purity.py")
     assert chosen.targets == (
         "tests/domain/test_a.py",
@@ -236,7 +240,7 @@ def test_an_always_path_that_is_gone_is_dropped_not_passed_to_pytest() -> None:
 def test_the_always_paths_can_be_left_out_for_the_editor_hook_form() -> None:
     selector = ImpactSelector(CONFIG, FakeView())
     chosen = selector.select(
-        [FileChange("src/vibey/domain/b.py", "M")], MAP, base="b", always=False
+        [FileChange("src/vibey/domain/engine/b.py", "M")], MAP, base="b", always=False
     )
     assert chosen.always == () and chosen.tests == ("tests/domain/test_ab.py",)
 
@@ -257,10 +261,10 @@ def test_a_deleted_test_file_selects_nothing() -> None:
 
 
 def test_a_test_file_outside_the_suite_the_map_covers_selects_full() -> None:
-    chosen = select(("M", "tests/infrastructure/gh/test_x.py"))
+    chosen = select(("M", "examples/demo/test_x.py"))
     assert chosen.full
     assert chosen.reasons == (
-        "tests/infrastructure/gh/test_x.py: a test file outside the suite the map covers",
+        "examples/demo/test_x.py: a test file outside the suite the map covers",
     )
 
 
@@ -268,26 +272,30 @@ def test_a_test_file_outside_the_suite_the_map_covers_selects_full() -> None:
 
 
 def test_a_deleted_source_file_selects_the_tests_that_covered_it() -> None:
-    chosen = select(("D", "src/vibey/domain/b.py"))
+    chosen = select(("D", "src/vibey/domain/engine/b.py"))
     assert not chosen.full and chosen.tests == ("tests/domain/test_ab.py",)
     assert chosen.reasons == (
-        "src/vibey/domain/b.py: deleted; its 1 covering test file(s) selected",
+        "src/vibey/domain/engine/b.py: deleted; its 1 covering test file(s) selected",
     )
 
 
 def test_a_deleted_source_file_the_map_never_saw_selects_full() -> None:
-    chosen = select(("D", "src/vibey/domain/never.py"))
+    chosen = select(("D", "src/vibey/domain/engine/never.py"))
     assert chosen.full
-    assert chosen.reasons == ("src/vibey/domain/never.py: a source file the map has never seen",)
+    assert chosen.reasons == (
+        "src/vibey/domain/engine/never.py: a source file the map has never seen",
+    )
 
 
 # ------------------------------------------------------------------ new files and inert files
 
 
 def test_a_new_source_file_selects_the_tests_whose_text_names_it() -> None:
-    chosen = select(("A", "src/vibey/domain/new_mod.py"))
+    chosen = select(("A", "src/vibey/domain/engine/new_mod.py"))
     assert not chosen.full and chosen.tests == ("tests/domain/test_docs.py",)
-    assert chosen.reasons == ("src/vibey/domain/new_mod.py: a new file; 1 test file(s) name it",)
+    assert chosen.reasons == (
+        "src/vibey/domain/engine/new_mod.py: a new file; 1 test file(s) name it",
+    )
 
 
 def test_a_new_package_init_is_named_by_its_package() -> None:
@@ -298,9 +306,11 @@ def test_a_new_package_init_is_named_by_its_package() -> None:
 
 def test_a_new_source_file_selects_full_when_the_policy_says_so() -> None:
     config = replace(CONFIG, new_source_is_full=True)
-    chosen = select(("A", "src/vibey/domain/new_mod.py"), config=config)
+    chosen = select(("A", "src/vibey/domain/engine/new_mod.py"), config=config)
     assert chosen.full
-    assert chosen.reasons == ("src/vibey/domain/new_mod.py: a source file the map has never seen",)
+    assert chosen.reasons == (
+        "src/vibey/domain/engine/new_mod.py: a source file the map has never seen",
+    )
 
 
 def test_an_inert_file_selects_only_the_tests_that_name_it() -> None:
@@ -316,7 +326,7 @@ def test_a_documentation_only_change_runs_the_guards_and_what_names_the_file() -
 
 
 def test_a_file_that_is_neither_source_test_nor_inert_selects_full() -> None:
-    for path in ("src/vibey/domain/data.json", "deploy/chart/values.yaml", "scripts/x.py"):
+    for path in ("src/vibey/domain/engine/data.json", "deploy/chart/values.yaml", "scripts/x.py"):
         chosen = select(("M", path))
         assert chosen.full, path
         assert chosen.reasons == (
@@ -332,10 +342,10 @@ def test_a_mapped_test_file_that_no_longer_exists_is_dropped_and_said() -> None:
         COMMIT,
         False,
         "t",
-        {"src/vibey/domain/a.py": ("tests/gone.py", "tests/domain/test_a.py")},
+        {"src/vibey/domain/engine/a.py": ("tests/gone.py", "tests/domain/test_a.py")},
         {},
     )
-    chosen = select(("M", "src/vibey/domain/a.py"), impact=impact)
+    chosen = select(("M", "src/vibey/domain/engine/a.py"), impact=impact)
     assert chosen.tests == ("tests/domain/test_a.py",)
     assert "1 mapped test file(s) no longer exist" in chosen.reasons
 
@@ -350,10 +360,10 @@ def test_the_reasons_are_capped_and_the_cap_never_changes_the_decision() -> None
 
 
 def test_the_selection_reports_itself_as_json() -> None:
-    chosen = select(("M", "src/vibey/domain/b.py"))
+    chosen = select(("M", "src/vibey/domain/engine/b.py"))
     assert chosen.as_json() == {
         "full": False,
-        "reasons": ["src/vibey/domain/b.py: its 1 covering test file(s) selected"],
+        "reasons": ["src/vibey/domain/engine/b.py: its 1 covering test file(s) selected"],
         "tests": ["tests/domain/test_ab.py"],
         "always": ["tests/meta", "tests/domain/test_domain_purity.py"],
         "targets": [
@@ -361,7 +371,7 @@ def test_the_selection_reports_itself_as_json() -> None:
             "tests/domain/test_domain_purity.py",
             "tests/meta",
         ],
-        "changed": ["src/vibey/domain/b.py"],
+        "changed": ["src/vibey/domain/engine/b.py"],
         "map_commit": COMMIT,
         "base": "origin/develop",
     }
@@ -411,7 +421,7 @@ class FakeStore(ImpactMapStoreInterface):
 def planner(
     view: FakeView | None = None, store: FakeStore | None = None
 ) -> tuple[ImpactPlanner, FakeStore]:
-    view = view or FakeView(changes=[FileChange("src/vibey/domain/a.py", "M")])
+    view = view or FakeView(changes=[FileChange("src/vibey/domain/engine/a.py", "M")])
     store = store or FakeStore(MAP)
     built = ImpactPlanner(
         root=Path("/work"),
@@ -445,25 +455,32 @@ def test_the_planner_selects_from_the_diff() -> None:
 
 def test_explicit_files_select_only_for_those_files_and_skip_the_guards() -> None:
     view = FakeView(
-        changes=[FileChange("src/vibey/domain/a.py", "M"), FileChange("src/vibey/domain/b.py", "M")]
+        changes=[
+            FileChange("src/vibey/domain/engine/a.py", "M"),
+            FileChange("src/vibey/domain/engine/b.py", "M"),
+        ]
     )
     built, _ = planner(view)
-    chosen = built.plan(base="origin/develop", only=["/work/src/vibey/domain/b.py"], always=False)
+    chosen = built.plan(
+        base="origin/develop", only=["/work/src/vibey/domain/engine/b.py"], always=False
+    )
     assert chosen.tests == ("tests/domain/test_ab.py",)
-    assert chosen.always == () and chosen.changed == ("src/vibey/domain/b.py",)
+    assert chosen.always == () and chosen.changed == ("src/vibey/domain/engine/b.py",)
 
 
 def test_an_explicit_file_without_a_diff_is_modified_and_a_missing_one_is_deleted() -> None:
     view = FakeView(changes=[])
     built, _ = planner(view)
-    chosen = built.plan(base="b", only=["src/vibey/domain/b.py", "src/vibey/domain/gone.py"])
+    chosen = built.plan(
+        base="b", only=["src/vibey/domain/engine/b.py", "src/vibey/domain/engine/gone.py"]
+    )
     assert chosen.full  # the missing file is not in the map
-    deleted = built.plan(base="b", only=["src/vibey/domain/b.py"])
+    deleted = built.plan(base="b", only=["src/vibey/domain/engine/b.py"])
     assert deleted.tests == ("tests/domain/test_ab.py",)
 
 
 def test_an_explicit_file_that_is_new_keeps_its_added_status() -> None:
-    view = FakeView(changes=[FileChange("src/vibey/domain/new_mod.py", "A")])
+    view = FakeView(changes=[FileChange("src/vibey/domain/engine/new_mod.py", "A")])
     built, _ = planner(view)
-    chosen = built.plan(base="b", only=["src/vibey/domain/new_mod.py"], always=False)
+    chosen = built.plan(base="b", only=["src/vibey/domain/engine/new_mod.py"], always=False)
     assert not chosen.full and chosen.tests == ("tests/domain/test_docs.py",)

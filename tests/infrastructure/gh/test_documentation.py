@@ -254,15 +254,13 @@ def test_this_repository_documentation_contract_is_complete():
     cfg = load_config(root)
     report = check(cfg)
     assert report.ok, report.problems
-    # `report.ok` says something only if this repository actually declares a contract for
-    # `check` to enforce. Every narrative field defaults to empty — that is the point, for
-    # an adopter — so dropping one from `.vibey-gh.toml` would leave the assertion above
-    # passing vacuously instead of failing. These pin the declaration, not the prose.
-    doc = cfg.documentation
-    assert doc.require_provenance
-    assert doc.readme_sections and doc.automation_doc_sections and doc.mermaid_terms
-    assert doc.automation_doc_min_words >= 500
-    assert doc.mermaid_min_edges >= 20
+    # This repository keeps the full documentation contract off (`[documentation] enabled =
+    # false`, with the reason beside it in `.vibey-gh.toml`): the narrative contract vibey-gh
+    # once declared for its own README belonged to the tenant that carried that README, and
+    # it ended with the tenant (ADR-0115). What is pinned here is the declaration that
+    # remains, so dropping the key cannot turn the check into a vacuous pass.
+    assert cfg.documentation.enabled is False
+    assert cfg.documentation.governance_source == "docs/gh"
     marketplace = json.loads((root / ".claude-plugin/marketplace.json").read_text())
     assert len(marketplace["plugins"]) >= 4
     for plugin in marketplace["plugins"]:

@@ -85,10 +85,7 @@ def test_the_image_copies_both_manifests_and_asserts_the_lookup() -> None:
     """Review B1's regression guard, on the files that build and check the image."""
     dockerfile = (REPO / "deploy" / "docker" / "Dockerfile").read_text(encoding="utf-8")
     assert "COPY .claude-plugin/marketplace.json ./.claude-plugin/" in dockerfile
-    assert (
-        "COPY src/vibey/infrastructure/skills/.claude-plugin/marketplace.json "
-        "./src/vibey/infrastructure/skills/.claude-plugin/" in dockerfile
-    )
+    assert "COPY plugins/ ./plugins/" in dockerfile
     assert "COPY --from=build /app/.claude-plugin /app/.claude-plugin" in dockerfile
     ci = (REPO / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     assert "Image contract - the shipped marketplace is found and carries every root plugin" in ci
@@ -119,13 +116,13 @@ def test_the_image_probe_fails_when_a_listed_plugin_folder_is_absent(
     manifest = {
         "name": "vibey",
         "plugins": [
-            {"name": "present", "source": "./src/a/plugins/present"},
-            {"name": "dropped", "source": "./src/b/plugins/dropped"},
+            {"name": "present", "source": "./plugins/present"},
+            {"name": "dropped", "source": "./plugins/dropped"},
         ],
     }
     (tmp_path / ".claude-plugin" / "marketplace.json").write_text(json.dumps(manifest))
-    (tmp_path / "src/a/plugins/present/.claude-plugin").mkdir(parents=True)
-    (tmp_path / "src/a/plugins/present/.claude-plugin/plugin.json").write_text("{}")
+    (tmp_path / "plugins/present/.claude-plugin").mkdir(parents=True)
+    (tmp_path / "plugins/present/.claude-plugin/plugin.json").write_text("{}")
     monkeypatch.setattr(bootstrap, "loops_shipped_root", lambda: tmp_path)
     with pytest.raises(SystemExit) as exited:
         exec(compile(_image_probe(), "<image-probe>", "exec"), {"__name__": "__main__"})  # noqa: S102

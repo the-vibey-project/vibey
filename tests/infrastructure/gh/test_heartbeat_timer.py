@@ -41,7 +41,7 @@ from vibey.infrastructure.gh.interfaces.heartbeat_timer_interface import (
 
 UID = 501
 PYTHON = "/opt/vibey-tool/bin/python"
-ORIGIN = "/opt/vibey-tool/lib/python3.12/site-packages/vibey_gh"
+ORIGIN = "/opt/vibey-tool/lib/python3.12/site-packages/vibey/infrastructure/gh"
 LABEL = "org.vibey.runner-heartbeat-r"
 SOURCE = '[platform]\nkind = "github"\n\n[runners]\nrepository = "o/r"\n'
 
@@ -366,8 +366,8 @@ def test_an_interpreter_inside_a_git_work_tree_is_refused(tmp_path):
 def test_a_vibey_gh_imported_from_a_checkout_is_refused(tmp_path):
     clone = tmp_path / "checkout"
     (clone / ".git").mkdir(parents=True)
-    plan, problem = _timer(tmp_path, origin=str(clone / "src/vibey_gh")).render()
-    assert plan is None and "the vibey_gh it runs" in problem
+    plan, problem = _timer(tmp_path, origin=str(clone / "src/vibey/infrastructure/gh")).render()
+    assert plan is None and "the vibey-gh it runs" in problem
 
 
 def test_an_interpreter_that_cannot_import_vibey_gh_is_refused(tmp_path):
@@ -837,7 +837,7 @@ def test_the_default_service_seam_runs_without_a_shell(tmp_path):
 
 def test_the_default_origin_asks_the_interpreter_itself(tmp_path):
     origin = HeartbeatTimer._module_origin(sys.executable, tmp_path)
-    assert origin is not None and origin.endswith("vibey_gh")
+    assert origin is not None and origin.endswith("infrastructure/gh")
     assert HeartbeatTimer._module_origin(str(tmp_path / "no-python"), tmp_path) is None
 
 

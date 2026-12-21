@@ -51,7 +51,7 @@ from vibey.capabilities.runners.unlocked_marketplace_error import (
     UnlockedMarketplaceError,
 )
 
-SHIPPED = Path(__file__).resolve().parents[2] / "vibey_tools" / "skills"
+SHIPPED = Path(__file__).resolve().parents[3]
 ACME_SOURCE = "https://example.test/acme.git"
 RESEARCH = "currency-research"
 SHIPPED_SOURCE = "vibey-engine 0.0.0+test"

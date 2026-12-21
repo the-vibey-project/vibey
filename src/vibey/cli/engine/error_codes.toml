@@ -12,81 +12,81 @@
 # an entry naming no class, a reused code, or a hinted error whose hint is not in its fix.
 
 [[error]]
-class = "vibey.domain.errors.VibeyError"
+class = "vibey.domain.engine.errors.VibeyError"
 title = "Base class of every vibey error"
 abstract = true
 cause = "Never raised directly; every error vibey reports derives from it."
 
 [[error]]
-class = "vibey.domain.errors.ClassifiedFailure"
+class = "vibey.domain.engine.errors.ClassifiedFailure"
 title = "A failure that already knows its class"
 abstract = true
 cause = "Never raised directly; a base for failures whose cause is known where they are raised."
 
 [[error]]
-class = "vibey.domain.errors.LifecycleRefused"
+class = "vibey.domain.engine.errors.LifecycleRefused"
 title = "A project lifecycle request the hub refused"
 abstract = true
 cause = "Never raised directly; each subclass reads as one HTTP status to a device."
 
 [[error]]
-class = "vibey.domain.errors.ReorderRefused"
+class = "vibey.domain.engine.errors.ReorderRefused"
 title = "A queue reorder that was refused"
 abstract = true
 cause = "Never raised directly; each subclass is a reason a bump or un-bump did not happen (ADR-0054)."
 
 [[error]]
 code = "E0001"
-class = "vibey.application.ledger_publication.InvalidLedgerShard"
+class = "vibey.application.engine.ledger_publication.InvalidLedgerShard"
 title = "A ledger shard cannot be published"
 cause = "The file or value given to ledger publication is not a shard this build can publish. The message says why."
 fix = "Correct what the message names, or regenerate the shard with the vibey that wrote it, and publish again. `vibey ledger --help` lists the publishing commands."
 
 [[error]]
 code = "E0002"
-class = "vibey.application.rotation_handoff.TooManyWindDowns"
+class = "vibey.application.engine.rotation_handoff.TooManyWindDowns"
 title = "A work item has rotated engines too many times"
 cause = "The work item wound down and rotated to another engine three or more times, so vibey stops rotating it and asks for a person."
 fix = "This needs a human decision: read the work item's history with `vibey ledger search`, then retry it with a different scope or engine, or stop the project with `vibey abandon`."
 
 [[error]]
 code = "E0003"
-class = "vibey.bootstrap.DatabaseNotConfigured"
+class = "vibey.bootstrap.engine.bootstrap.DatabaseNotConfigured"
 title = "No database is configured"
 cause = "VIBEY_PG_URL is unset, and vibey has no safe default database to invent."
 fix = "Set VIBEY_PG_URL to a PostgreSQL URL, or run `vibey install --postgres` to install and start a supported local server. `vibey doctor` checks the result."
 
 [[error]]
 code = "E0004"
-class = "vibey.bootstrap.UnsupportedPostgresVersion"
+class = "vibey.bootstrap.engine.bootstrap.UnsupportedPostgresVersion"
 title = "The database is too old"
 cause = "The database VIBEY_PG_URL points at is below vibey's PostgreSQL compatibility floor."
 fix = "Point VIBEY_PG_URL at a supported server (CI covers PostgreSQL 14 to 18). `vibey doctor` reports the version it found."
 
 [[error]]
 code = "E0005"
-class = "vibey.domain.config.ConfigError"
+class = "vibey.domain.engine.config.ConfigError"
 title = "vibey.toml failed validation"
 cause = "vibey.toml holds a key or value that breaks a rule. The message names the key and the rule."
 fix = "Correct that key in vibey.toml. docs/reference/configuration.md lists every key and what it accepts."
 
 [[error]]
 code = "E0006"
-class = "vibey.domain.engine_dispatch.SlotHeld"
+class = "vibey.domain.engine.engine_dispatch.SlotHeld"
 title = "A job is waiting for a local engine slot"
 cause = "Selection planned a hold: the job waits in the queue for a local engine slot."
 fix = "Nothing to do; the job is claimed when a slot frees. `vibey engines` shows engine health and selection, and `vibey queue list` shows the queue."
 
 [[error]]
 code = "E0007"
-class = "vibey.domain.errors.AbandonmentRefused"
+class = "vibey.domain.engine.errors.AbandonmentRefused"
 title = "The project cannot be abandoned from where it stands"
 cause = "The project is done (finished is a different ending from abandoned), or is in a phase with no edge to abandoned, or in a phase this vibey does not know. Nothing was changed."
 fix = "`vibey status` shows the project's phase. A finished project needs no abandoning."
 
 [[error]]
 code = "E0008"
-class = "vibey.domain.errors.BudgetExceeded"
+class = "vibey.domain.engine.errors.BudgetExceeded"
 title = "A spend would exceed the project's budget caps"
 cause = "A spend would take the project over its dollar or turn cap, so vibey parks a gate instead of spending."
 fix = '''
@@ -100,7 +100,7 @@ where the spend went.
 
 [[error]]
 code = "E0009"
-class = "vibey.domain.errors.CheckoutHeld"
+class = "vibey.domain.engine.errors.CheckoutHeld"
 title = "The checkout is already held by a live project"
 cause = "A project was asked to start in a checkout that a live project already holds. Two live projects never share a checkout. Nothing was created."
 fix = '''
@@ -112,28 +112,28 @@ lists every project with its checkout and phase.
 
 [[error]]
 code = "E0010"
-class = "vibey.domain.errors.DependencyCannotFinish"
+class = "vibey.domain.engine.errors.DependencyCannotFinish"
 title = "A job depends on one that can never succeed"
 cause = "A job depends on one that failed, was cancelled, or is in a state this vibey does not know, so bumping it would claim a place it can never use."
 fix = "Nothing moved. Replace or unblock the dependency first; `vibey queue list` shows each job's state."
 
 [[error]]
 code = "E0011"
-class = "vibey.domain.errors.DependencyCycle"
+class = "vibey.domain.engine.errors.DependencyCycle"
 title = "Jobs depend on one another in a ring"
 cause = "Jobs depend on one another in a ring, so none of them can ever be claimed. Which job of a ring should run first is not a question an ordering rule can answer, so vibey refuses rather than break it arbitrarily."
 fix = "Nothing moved. Remove one dependency from the ring so an order exists."
 
 [[error]]
 code = "E0012"
-class = "vibey.domain.errors.DependentsStillBumped"
+class = "vibey.domain.engine.errors.DependentsStillBumped"
 title = "Bumped jobs still need this one's place"
 cause = "An un-bump of a job that bumped jobs still need. Un-bumping it would leave them holding a place they cannot use."
 fix = "Nothing moved. Un-bump the dependent jobs first with `vibey queue unbump`, then this one."
 
 [[error]]
 code = "E0013"
-class = "vibey.domain.errors.EscalationExhausted"
+class = "vibey.domain.engine.errors.EscalationExhausted"
 title = "The escalation ladder has no rung left"
 cause = "The build escalation ladder has no rung left for this attempt, so the work item parked a human gate."
 fix = '''
@@ -145,14 +145,14 @@ human gate. Answer it with `vibey answer GATE_ID`.
 
 [[error]]
 code = "E0014"
-class = "vibey.domain.errors.ForeignBranchRefused"
+class = "vibey.domain.engine.errors.ForeignBranchRefused"
 title = "BUILD refused a branch it cannot prove it created"
 cause = "BUILD found a branch it meant to create, reuse or merge and cannot prove this project created it, so it refused to touch it. Branch names carry the project, and each branch BUILD creates records the project that owns it. Nothing on the branch was changed."
 fix = "Inspect the branch the message names. If it is stale and nobody needs it, delete it yourself; if it holds work you want, merge it by hand. vibey will not build on history it cannot prove it started."
 
 [[error]]
 code = "E0015"
-class = "vibey.domain.errors.GateAlreadyAnswered"
+class = "vibey.domain.engine.errors.GateAlreadyAnswered"
 title = "The gate was already answered"
 cause = "A gate was answered once already, by another request, so this answer was not recorded. The first answer stands; a gate is never answered twice."
 fix = '''
@@ -165,14 +165,14 @@ answer is a no-op once it has landed.
 
 [[error]]
 code = "E0016"
-class = "vibey.domain.errors.HandbackRefused"
+class = "vibey.domain.engine.errors.HandbackRefused"
 title = "A handback was refused"
 cause = "A handback was asked for with no successful probe recorded after the latest failover, or with a failover that names no known engine (ADR-0070)."
 fix = "Record a successful probe of the original engine after the latest failover, then ask again. `vibey driver --help` lists the failover and handback commands."
 
 [[error]]
 code = "E0017"
-class = "vibey.domain.errors.HandoffRejected"
+class = "vibey.domain.engine.errors.HandoffRejected"
 title = "The no-loss gate refused a handoff"
 cause = "The no-loss gate denied a handoff after exhausting its escalation path."
 fix = '''
@@ -185,7 +185,7 @@ carried over. Answer it with `vibey answer GATE_ID`.
 
 [[error]]
 code = "E0018"
-class = "vibey.domain.errors.IllegalTransitionError"
+class = "vibey.domain.engine.errors.IllegalTransitionError"
 title = "The project is not in a phase this command applies to"
 cause = "A phase transition was attempted that the transition rules deny."
 fix = '''
@@ -195,91 +195,91 @@ shows the current phase.
 
 [[error]]
 code = "E0019"
-class = "vibey.domain.errors.InvalidAbandonment"
+class = "vibey.domain.engine.errors.InvalidAbandonment"
 title = "The abandonment request cannot be recorded"
 cause = "The reason is empty, over-long or carries control or formatting characters, or the --by label cannot be recorded. Nothing was changed."
 fix = "Give `vibey abandon` a non-empty --reason of reasonable length with no control characters, and a --by label that can be recorded."
 
 [[error]]
 code = "E0020"
-class = "vibey.domain.errors.InvalidActorLabel"
+class = "vibey.domain.engine.errors.InvalidActorLabel"
 title = "The --by label cannot be recorded"
 cause = "A name given for the record (--by) is empty, too long, or carries control or formatting characters. Nothing was changed."
 fix = "Give a short, non-empty --by label with no control or formatting characters."
 
 [[error]]
 code = "E0021"
-class = "vibey.domain.errors.InvalidAnswer"
+class = "vibey.domain.engine.errors.InvalidAnswer"
 title = "The gate answer is not in QUESTION_ID=ANSWER form"
 cause = "A human-gate answer was not in the expected QUESTION_ID=ANSWER form."
 fix = "Answer with `vibey answer GATE_ID QUESTION_ID=ANSWER`, or pass a JSON object with --raw. `vibey gates` prints the exact command for each open gate."
 
 [[error]]
 code = "E0022"
-class = "vibey.domain.errors.InvalidBudgetChange"
+class = "vibey.domain.engine.errors.InvalidBudgetChange"
 title = "The budget change is not one vibey can make"
 cause = "The change names no cap, or gives a value that is not one: dollars must be a finite number above zero and turns a whole number above zero. Nothing was changed or recorded."
 fix = "Name a cap and give it a valid value; `vibey budget --help` shows the options."
 
 [[error]]
 code = "E0023"
-class = "vibey.domain.errors.InvalidPhaseError"
+class = "vibey.domain.engine.errors.InvalidPhaseError"
 title = "A phase state was built with invalid fields"
 cause = "A PhaseState was constructed with invalid fields."
 fix = "This looks like a bug in vibey rather than your project."
 
 [[error]]
 code = "E0024"
-class = "vibey.domain.errors.InvalidSpecError"
+class = "vibey.domain.engine.errors.InvalidSpecError"
 title = "The design spec is not buildable"
 cause = "A DesignSpec failed its buildability checks."
 fix = "Run `vibey design` to finish the spec before building."
 
 [[error]]
 code = "E0025"
-class = "vibey.domain.errors.LeaseReapIncomplete"
+class = "vibey.domain.engine.errors.LeaseReapIncomplete"
 title = "Some expired leases could not be reaped"
 cause = "Each lease is reaped in a transaction of its own; the leases that could be reaped were, and the message names each one left as it was, and why."
 fix = "Fix the cause the message names for each lease left, then run `vibey recover` or `vibey queue reap` again."
 
 [[error]]
 code = "E0026"
-class = "vibey.domain.errors.LifecycleConflict"
+class = "vibey.domain.engine.errors.LifecycleConflict"
 title = "The host's state refuses the request"
 cause = "The request is fine, but the host's state refuses it: a folder or checkout is taken."
 fix = "Choose another folder or checkout, or release the one that holds it (`vibey abandon` lets a project's checkout go)."
 
 [[error]]
 code = "E0027"
-class = "vibey.domain.errors.LifecycleFailed"
+class = "vibey.domain.engine.errors.LifecycleFailed"
 title = "The host's command failed"
 cause = "The host tried, and the command it ran failed for a reason of its own."
 fix = "Read the failure in the message, fix that cause on the host, and try again."
 
 [[error]]
 code = "E0028"
-class = "vibey.domain.errors.LifecycleInvalid"
+class = "vibey.domain.engine.errors.LifecycleInvalid"
 title = "The device sent something unacceptable"
 cause = "What the device sent is not acceptable: a name, intake or reason that breaks the rules."
 fix = "Correct the name, intake or reason the message names and send it again."
 
 [[error]]
 code = "E0029"
-class = "vibey.domain.errors.LifecycleUnavailable"
+class = "vibey.domain.engine.errors.LifecycleUnavailable"
 title = "The host has not allowed this, or is resting"
 cause = "The host has not allowed this action, or is resting (the Sabbath window)."
 fix = "Try later, or ask the host. `vibey sabbath` shows the window on this host."
 
 [[error]]
 code = "E0030"
-class = "vibey.domain.errors.ModelAnswerRejected"
+class = "vibey.domain.engine.errors.ModelAnswerRejected"
 title = "A model's answer broke the required shape"
 cause = "A model's answer broke the shape its caller requires, after one re-ask naming why. It is recorded as an ENGINE failure: the work asked of the model was sound and vibey read the answer correctly."
 fix = "Retry. If it keeps happening, try another engine or model; `vibey engines` and `vibey models` show what is available."
 
 [[error]]
 code = "E0031"
-class = "vibey.domain.errors.NoEligibleEngine"
+class = "vibey.domain.engine.errors.NoEligibleEngine"
 title = "No engine is eligible"
 cause = "Rotation was asked to select from a candidate set with no positive weight."
 fix = '''
@@ -289,21 +289,21 @@ Run `vibey engines` to see why, or `vibey doctor` to check installs and auth.
 
 [[error]]
 code = "E0032"
-class = "vibey.domain.errors.NotReorderable"
+class = "vibey.domain.engine.errors.NotReorderable"
 title = "The job's place in the queue cannot be changed"
 cause = "Only a job that is still waiting, parked or running can be moved. A finished job will never be claimed again, and a job in a state or phase this vibey does not know is one it will not write."
 fix = "Nothing moved. `vibey queue list` shows the jobs that can still be moved."
 
 [[error]]
 code = "E0033"
-class = "vibey.domain.errors.OutputBudgetExhausted"
+class = "vibey.domain.engine.errors.OutputBudgetExhausted"
 title = "A local model spent its whole output budget"
 cause = "A local model used its entire output budget on reasoning and produced no answer, even after one bounded retry with a larger budget and lighter reasoning. It is recorded as a CAPACITY failure."
 fix = "Use a model with more headroom; `vibey models` lists the local model families and what Ollama says each can do."
 
 [[error]]
 code = "E0034"
-class = "vibey.domain.errors.PriorityRefused"
+class = "vibey.domain.engine.errors.PriorityRefused"
 title = "The account has no grant to reorder the queue"
 cause = "A request to reorder the queue came from an account or source with no grant (sub-doctrine 12.j)."
 fix = '''
@@ -316,21 +316,21 @@ in a reviewed change, and running it as that account (ADR-0054).
 
 [[error]]
 code = "E0035"
-class = "vibey.domain.errors.ReorderConflict"
+class = "vibey.domain.engine.errors.ReorderConflict"
 title = "The database aborted the reorder"
 cause = "The database broke a lock cycle by aborting this request. Nothing moved."
 fix = "Retry the same command; every reorder is idempotent under replay."
 
 [[error]]
 code = "E0036"
-class = "vibey.domain.errors.SovereignResearchUnavailable"
+class = "vibey.domain.engine.errors.SovereignResearchUnavailable"
 title = "A research provider refused a topic rather than invent a source"
 cause = "A local model has no web access, and returning its recollection with a source field would put a fabricated citation into a design spec. The provider says so at the moment it knows (doctrine 10)."
 fix = "Supply the source yourself in the design interview, or use a provider with web access (--provider). vibey will not invent a citation."
 
 [[error]]
 code = "E0037"
-class = "vibey.domain.errors.UnknownGate"
+class = "vibey.domain.engine.errors.UnknownGate"
 title = "No gate has that id"
 cause = "No human gate exists with the given id."
 fix = '''
@@ -340,273 +340,273 @@ fix = '''
 
 [[error]]
 code = "E0038"
-class = "vibey.domain.errors.UnknownJob"
+class = "vibey.domain.engine.errors.UnknownJob"
 title = "No job has that id in the project"
 cause = "No job with the given id exists in the project the request named."
 fix = "`vibey queue list` shows the project's jobs and their ids."
 
 [[error]]
 code = "E0039"
-class = "vibey.domain.errors.UnknownLane"
+class = "vibey.domain.engine.errors.UnknownLane"
 title = "No listed lane has that events file"
 cause = "The hub reads only files it found as lanes, so a path that is not one is refused rather than opened (ADR-0067)."
 fix = "Choose a lane the hub listed."
 
 [[error]]
 code = "E0040"
-class = "vibey.domain.errors.UnknownProject"
+class = "vibey.domain.engine.errors.UnknownProject"
 title = "No project has that id"
 cause = "No project exists with the given id."
 fix = "`vibey projects` lists every project with its id."
 
 [[error]]
 code = "E0041"
-class = "vibey.domain.errors.UnknownProvider"
+class = "vibey.domain.engine.errors.UnknownProvider"
 title = "The engine provider is not one vibey knows"
 cause = "The requested engine provider is not one vibey knows how to build."
 fix = "Use one of the providers the command's --help lists."
 
 [[error]]
 code = "E0042"
-class = "vibey.domain.errors.WrongPhase"
+class = "vibey.domain.engine.errors.WrongPhase"
 title = "The project is not in a phase this command applies to"
 cause = "The project is not in a phase the requested command applies to."
 fix = "`vibey status` shows the project's current phase; run the command that applies to it."
 
 [[error]]
 code = "E0043"
-class = "vibey.domain.hub_binding.UndeclaredExposure"
+class = "vibey.domain.engine.hub_binding.UndeclaredExposure"
 title = "The hub was asked to bind a non-loopback address"
 cause = "A non-loopback address was asked for and `[hub] lan = true` is not declared."
 fix = "Declare `[hub] lan = true` in vibey.toml to serve beyond this machine, or bind a loopback address."
 
 [[error]]
 code = "E0044"
-class = "vibey.domain.hub_pairing.PairingRefused"
+class = "vibey.domain.engine.hub_pairing.PairingRefused"
 title = "A pairing claim or offer was refused"
 cause = "The code is wrong, spent or expired, or the offer grants nothing."
 fix = "Make a fresh pairing offer on the host (`vibey hub --help`) and claim it before it expires."
 
 [[error]]
 code = "E0045"
-class = "vibey.domain.hub_scope.HubForbidden"
+class = "vibey.domain.engine.hub_scope.HubForbidden"
 title = "The caller's scopes do not permit the action"
 cause = "The device's scopes do not include what the action needs."
 fix = "Use a device whose scopes permit the action, or pair a device with the scope it needs (`vibey hub --help`)."
 
 [[error]]
 code = "E0046"
-class = "vibey.domain.ledger_query.InvalidLedgerQuery"
+class = "vibey.domain.engine.ledger_query.InvalidLedgerQuery"
 title = "The ledger search cannot be run as asked"
 cause = "The search was rejected before any I/O."
 fix = "Correct the search the message names. `vibey ledger search --help` lists the options."
 
 [[error]]
 code = "E0047"
-class = "vibey.domain.ledger_record.InvalidLedgerRecord"
+class = "vibey.domain.engine.ledger_record.InvalidLedgerRecord"
 title = "The JSON object is not a ledger record"
 cause = "A JSON object is not a ledger record; the message names the field at fault."
 fix = "Correct the field the message names."
 
 [[error]]
 code = "E0048"
-class = "vibey.domain.publication_policy.InvalidPublicationRules"
+class = "vibey.domain.engine.publication_policy.InvalidPublicationRules"
 title = "The publication rules contradict a fixed rule"
 cause = "A rule set contradicts a rule that no rule set may break."
 fix = "Edit the rule set so it no longer breaks the rule the message names."
 
 [[error]]
 code = "E0049"
-class = "vibey.domain.remote_command.RemoteCommandRefused"
+class = "vibey.domain.engine.remote_command.RemoteCommandRefused"
 title = "The command cannot be sent to the workflows"
 cause = "A command line cannot be sent to the workflows as it stands. The message says why."
 fix = "Run the command here instead of with -w/--workflows, or change it as the message says."
 
 [[error]]
 code = "E0050"
-class = "vibey.domain.state_sync.RemoteMoved"
+class = "vibey.domain.engine.state_sync.RemoteMoved"
 title = "The state branch moved during the sync"
 cause = "The branch moved between reading it and pushing to it."
 fix = "Run the sync again; it reads the branch afresh (`vibey state --help`)."
 
 [[error]]
 code = "E0051"
-class = "vibey.domain.state_sync.SchemaMismatch"
+class = "vibey.domain.engine.state_sync.SchemaMismatch"
 title = "The two ends have applied different migrations"
 cause = "The database and the sealed copy have applied different migrations."
 fix = "Run `vibey migrate` on the end that is behind, then sync again."
 
 [[error]]
 code = "E0052"
-class = "vibey.domain.state_sync.SnapshotUnreadable"
+class = "vibey.domain.engine.state_sync.SnapshotUnreadable"
 title = "The snapshot cannot be read"
 cause = "A snapshot document is not one this vibey reads, or the state key does not open it."
 fix = "Check that this machine has the state key the snapshot was sealed with, and a vibey new enough to read its format (`vibey state --help`)."
 
 [[error]]
 code = "E0053"
-class = "vibey.domain.state_sync.StateMoved"
+class = "vibey.domain.engine.state_sync.StateMoved"
 title = "The database changed during the sync"
 cause = "The database changed between reading it and writing it."
 fix = "Run the sync again (`vibey state --help`)."
 
 [[error]]
 code = "E0054"
-class = "vibey.domain.state_sync.StateSyncRefused"
+class = "vibey.domain.engine.state_sync.StateSyncRefused"
 title = "The sync needs a decision"
 cause = "The sync cannot go on without someone deciding something. It changed nothing."
 fix = "Read the message for the decision it needs, make it, and run the sync again (`vibey state --help`)."
 
 [[error]]
 code = "E0055"
-class = "vibey.infrastructure.azure.az_cli.AzCliError"
+class = "vibey.infrastructure.engine.azure.az_cli.AzCliError"
 title = "The Azure CLI failed"
 cause = "An `az` command exited with an error. The exception holds the command and the CLI's stderr."
 fix = "Read the stderr in the message, check that `az` is logged in to the right subscription, and retry."
 
 [[error]]
 code = "E0056"
-class = "vibey.infrastructure.azure.az_cli.MutationNotAuthorized"
+class = "vibey.infrastructure.engine.azure.az_cli.MutationNotAuthorized"
 title = "A mutating Azure call has no matching consent"
 cause = "A mutating call arrived without consent that is bound to the digest of the target scope."
 fix = "Review the plan and approve it again for this target; consent given for a different scope does not carry over."
 
 [[error]]
 code = "E0057"
-class = "vibey.infrastructure.db.ledger_guard.AppRoleMissing"
+class = "vibey.infrastructure.engine.db.ledger_guard.AppRoleMissing"
 title = "The application role does not exist"
 cause = "The application role does not exist and nothing supplied a password to create it."
 fix = "Supply a password for the application role so it can be created, then run `vibey migrate`."
 
 [[error]]
 code = "E0058"
-class = "vibey.infrastructure.db.ledger_guard.OwnerCannotCreateRole"
+class = "vibey.infrastructure.engine.db.ledger_guard.OwnerCannotCreateRole"
 title = "The owner cannot create the application role"
 cause = "The database owner may not create the missing application role."
 fix = "Create the application role with a database user that may, or grant the owner CREATEROLE, then run `vibey migrate`."
 
 [[error]]
 code = "E0059"
-class = "vibey.infrastructure.db.ledger_guard.RoleSeparationRefused"
+class = "vibey.infrastructure.engine.db.ledger_guard.RoleSeparationRefused"
 title = "The application role cannot be guarded"
 cause = "The application role is a superuser, may create roles, or is (or is a member of) the owner, so granting or revoking anything would change nothing. The message says which."
 fix = "Use an application role that is not a superuser, cannot create roles, and is not the owner or one of its members."
 
 [[error]]
 code = "E0060"
-class = "vibey.infrastructure.db.ledger_guard.SchemaNotMigrated"
+class = "vibey.infrastructure.engine.db.ledger_guard.SchemaNotMigrated"
 title = "Migrations are pending and this role may not apply them"
 cause = "The application role may not migrate, and migrations are pending."
 fix = "Run `vibey migrate` as the database owner."
 
 [[error]]
 code = "E0061"
-class = "vibey.infrastructure.db.migration_catalog.NoMigrationsFound"
+class = "vibey.infrastructure.engine.db.migration_catalog.NoMigrationsFound"
 title = "No migrations were found"
 cause = "The migrations directory holds no .sql file, so the install is incomplete."
 fix = "Reinstall vibey; the migrations ship inside the package."
 
 [[error]]
 code = "E0062"
-class = "vibey.infrastructure.db.migrator.InvalidMigrationLockTimeout"
+class = "vibey.infrastructure.engine.db.migrator.InvalidMigrationLockTimeout"
 title = "The migration lock wait is not a valid number of seconds"
 cause = "The configured wait is not a number of seconds Postgres can honour."
 fix = "Set the migration lock timeout to a positive number of seconds."
 
 [[error]]
 code = "E0063"
-class = "vibey.infrastructure.db.migrator.MigrationChecksumError"
+class = "vibey.infrastructure.engine.db.migrator.MigrationChecksumError"
 title = "An applied migration's file has changed"
 cause = "A migration that was already applied no longer matches the checksum recorded for it. The message names its version."
 fix = "Do not edit an applied migration. Restore the file from the release that applied it, and add a new migration for any change."
 
 [[error]]
 code = "E0064"
-class = "vibey.infrastructure.db.migrator.MigrationInsideTransaction"
+class = "vibey.infrastructure.engine.db.migrator.MigrationInsideTransaction"
 title = "Migrations were started inside a transaction"
 cause = "apply() was handed a connection with a transaction already open."
 fix = "This indicates a defect in the caller; report it."
 
 [[error]]
 code = "E0065"
-class = "vibey.infrastructure.db.migrator.MigrationLockTimeout"
+class = "vibey.infrastructure.engine.db.migrator.MigrationLockTimeout"
 title = "Another process held the migration lock"
 cause = "Another process held the migration lock for longer than this one would wait."
 fix = "Wait for the other `vibey migrate` to finish and run it again."
 
 [[error]]
 code = "E0066"
-class = "vibey.infrastructure.engines.loop_process_adapter.ProcessError"
+class = "vibey.infrastructure.engine.engines.loop_process_adapter.ProcessError"
 title = "A loop process failed"
 cause = "A loop process failed in an unexpected way, for example because its binary could not be started."
 fix = "Check that the engine's binary is installed and runnable; `vibey doctor` checks installs and auth."
 
 [[error]]
 code = "E0067"
-class = "vibey.infrastructure.engines.tailer.UnknownEventKind"
+class = "vibey.infrastructure.engine.engines.tailer.UnknownEventKind"
 title = "An engine event has a kind the tailer does not know"
 cause = "Declared by the engine tailer for an event of an unrecognised kind. No code path raises it today."
 fix = "No operator action; if you see it, report it."
 
 [[error]]
 code = "E0068"
-class = "vibey.infrastructure.git.errors.WorktreeError"
+class = "vibey.infrastructure.engine.git.errors.WorktreeError"
 title = "A git command for a worktree or branch failed"
 cause = "A git command vibey ran for a worktree or a branch's recorded ownership exited with an error. The exception holds the command and git's stderr."
 fix = "Read git's stderr in the message and fix the repository state it names, then retry."
 
 [[error]]
 code = "E0069"
-class = "vibey.infrastructure.git.repository_config_guard.RepositoryExecutionRefused"
+class = "vibey.infrastructure.engine.git.repository_config_guard.RepositoryExecutionRefused"
 title = "The repository's git config names a program"
 cause = "The repository's own config names a program that vibey's git would have run, and vibey refuses to run what a repository chose."
 fix = "Remove the setting the message names from the repository's git config, or work in a repository you trust."
 
 [[error]]
 code = "E0070"
-class = "vibey.infrastructure.provision.agent_surface.ProvisionError"
+class = "vibey.infrastructure.engine.provision.agent_surface.ProvisionError"
 title = "Provisioning the agent surface failed"
 cause = "A git command run while provisioning an agent surface exited with an error. The exception holds the command and its stderr."
 fix = "Read the stderr in the message, fix the repository state it names, and retry."
 
 [[error]]
 code = "E0071"
-class = "vibey.infrastructure.state.gh_state_remote.GhStateError"
+class = "vibey.infrastructure.engine.state.gh_state_remote.GhStateError"
 title = "GitHub refused a read or write of the state branch"
 cause = "GitHub refused a request on the state branch, or answered with something that was not an object. The message carries the request and the reason."
 fix = "Check that `gh` is authenticated with access to the repository, then run the sync again (`vibey state --help`)."
 
 [[error]]
 code = "E0072"
-class = "vibey.infrastructure.state.state_key.StateKeyMissing"
+class = "vibey.infrastructure.engine.state.state_key.StateKeyMissing"
 title = "No usable state key on this machine"
 cause = "There is no state key on this machine, or the one present cannot be used. An existing key is never replaced."
 fix = "Read the message: restore the key this machine had, or create one if none was ever made (`vibey state --help`)."
 
 [[error]]
 code = "E0073"
-class = "vibey.infrastructure.workflows.gh_workflows.GhWorkflowsError"
+class = "vibey.infrastructure.engine.workflows.gh_workflows.GhWorkflowsError"
 title = "`gh` refused a dispatch or could not be run"
 cause = "`gh` refused to dispatch the workflow, or could not be run at all."
 fix = "Check that `gh` is installed and authenticated, and that VIBEY_WORKFLOWS_* name a repository and branch you can dispatch to."
 
 [[error]]
 code = "E0074"
-class = "vibey.domain.host_clients.HostClientError"
+class = "vibey.domain.engine.host_clients.HostClientError"
 title = "The host LLM client configuration could not be updated"
 cause = "The client name is unknown, or its existing configuration file is not valid JSON or TOML."
 fix = "Fix the configuration file named in the message or pass a known client name to `vibey connect` (`vibey connect --list`)."
 
 [[error]]
 code = "E0075"
-class = "vibey.domain.host_tools.HostToolError"
+class = "vibey.domain.engine.host_tools.HostToolError"
 title = "A host MCP tool call failed argument validation"
 cause = "The tool name is unknown, a required argument is missing, or an argument is outside its allowed shape."
 fix = "Pass arguments matching the tool's inputSchema returned by `vibey mcp`."
 
 [[error]]
 code = "E0076"
-class = "vibey.infrastructure.mcp.hub_gateway.HubGatewayError"
+class = "vibey.infrastructure.engine.mcp.hub_gateway.HubGatewayError"
 title = "The MCP server could not reach the local hub"
 cause = "The local hub is not running and could not be started, `agent.token` is missing, or the hub returned a non-JSON response."
 fix = "Start the local hub with `vibey hub start` or `vibey serve` and ensure `[hub] agent_scopes` is not empty in vibey.toml."
@@ -614,203 +614,203 @@ fix = "Start the local hub with `vibey hub start` or `vibey serve` and ensure `[
 
 [[error]]
 code = "E0077"
-class = "vibey.domain.acp.modes.UnknownMode"
+class = "vibey.domain.engine.acp.modes.UnknownMode"
 title = "The ACP session mode is not offered"
 cause = "The mode id is not one `[acp] modes` offers, so the session cannot start in it or switch to it."
 fix = "Use one of the modes the message lists, or add the mode to `[acp] modes` in vibey.toml (docs/reference/configuration.md#acp)."
 
 [[error]]
 code = "E0078"
-class = "vibey.domain.acp.session_state.TurnAlreadyRunning"
+class = "vibey.domain.engine.acp.session_state.TurnAlreadyRunning"
 title = "An ACP prompt turn is already running"
 cause = "A session/prompt arrived while the same session was still running a turn."
 fix = "Wait for the running turn to end, or send session/cancel first."
 
 [[error]]
 code = "E0079"
-class = "vibey.domain.acp.session_state.SessionClosed"
+class = "vibey.domain.engine.acp.session_state.SessionClosed"
 title = "The ACP session is closed"
 cause = "A prompt was sent to a session that was closed."
 fix = "Start a new session with session/new, or reopen the old one with session/resume."
 
 [[error]]
 code = "E0080"
-class = "vibey.domain.acp.session_state.NoActiveTurn"
+class = "vibey.domain.engine.acp.session_state.NoActiveTurn"
 title = "No ACP prompt turn is active"
 cause = "A permission was requested or a turn was finished with no prompt turn running on the session."
 fix = "This is a vibey bug rather than something to configure: report it with the ACP client's log and `vibey doctor`."
 
 [[error]]
 code = "E0081"
-class = "vibey.domain.acp.session_state.TurnCancelled"
+class = "vibey.domain.engine.acp.session_state.TurnCancelled"
 title = "The ACP turn was already cancelled"
 cause = "A permission request was raised after the turn was cancelled or its session closed."
 fix = "Nothing to do; the turn ends as cancelled and the next prompt starts clean."
 
 [[error]]
 code = "E0082"
-class = "vibey.domain.acp.session_state.PermissionsStillPending"
+class = "vibey.domain.engine.acp.session_state.PermissionsStillPending"
 title = "An ACP turn ended with permission requests still out"
 cause = "A turn was finished while a session/request_permission had no answer yet."
 fix = "This is a vibey bug rather than something to configure: report it with the ACP client's log and `vibey doctor`."
 
 [[error]]
 code = "E0083"
-class = "vibey.domain.acp.settings.InvalidAcpSettings"
+class = "vibey.domain.engine.acp.settings.InvalidAcpSettings"
 title = "The [acp] settings are invalid"
 cause = "An `[acp]` value is outside what its key allows. The message names the key."
 fix = "Correct that key in vibey.toml. docs/reference/configuration.md#acp lists every key and its bound."
 
 [[error]]
 code = "E0084"
-class = "vibey.domain.acp.session_log.SessionEventConflict"
+class = "vibey.domain.engine.acp.session_log.SessionEventConflict"
 title = "An ACP session's log already holds another event there"
 cause = "The hub keeps each ACP session's log append-only: another event already holds that seq (two `vibey acp` processes are writing the same session, as two editor windows that both loaded it), or the session was already kept under another folder."
 fix = "Nothing is overwritten and nothing needs repairing. Keep one editor window per session; the window that was refused stops keeping the session's history and says so."
 
 [[error]]
 code = "E0085"
-class = "vibey.domain.acp.session_log.InvalidSessionCursor"
+class = "vibey.domain.engine.acp.session_log.InvalidSessionCursor"
 title = "A session/list cursor the hub never gave out"
 cause = "A `session/list` request (or `GET /api/v1/acp/sessions`) carried a cursor that is not one the hub returned as `nextCursor`."
 fix = "List again without a cursor, then pass back only the `nextCursor` each page returns."
 
 [[error]]
 code = "E0086"
-class = "vibey.domain.acp.session_log.UnknownAcpSession"
+class = "vibey.domain.engine.acp.session_log.UnknownAcpSession"
 title = "No such ACP session for this folder"
 cause = "The hub keeps no session with that id for vibey's agent principal under that folder: it does not exist, belongs to another principal, or was kept under another folder. The hub says all three the same way."
 fix = "Open the session from the folder it was started in, or list the folder's sessions with `session/list`; a new session starts with `session/new`."
 
 [[error]]
 code = "E0087"
-class = "vibey.domain.acp.session_log.AcpSessionLimitReached"
+class = "vibey.domain.engine.acp.session_log.AcpSessionLimitReached"
 title = "The hub keeps no more ACP sessions for this principal"
 cause = "The principal already holds `[acp] sessions_max` sessions, or the session's log already holds `[acp] session_events_max` events. The write was refused; nothing kept was dropped or changed."
 fix = "Raise `[acp] sessions_max` or `session_events_max` in the hub's vibey.toml (docs/reference/configuration.md#acp) and restart the hub. The editor keeps working; the session's history from here on stays in its window."
 
 [[error]]
 code = "E0088"
-class = "vibey.domain.acp.session_log.SessionWritesThrottled"
+class = "vibey.domain.engine.acp.session_log.SessionWritesThrottled"
 title = "The hub's rate limit held back an ACP session write"
 cause = "The hub answered 429 to a write to an ACP session's log: the agent principal sent more than the hub's per-principal burst allows for now."
 fix = "Nothing to do: the write is kept and sent again by the next flush. At the end of a connection vibey acp waits for it within `[acp] probe_seconds`, and says on stderr what it could not send."
 
 [[error]]
 code = "E0089"
-class = "vibey.domain.acp.session_log.SessionRequestRefused"
+class = "vibey.domain.engine.acp.session_log.SessionRequestRefused"
 title = "The hub refused an ACP session request for good"
 cause = "The hub answered a session request with a 4xx other than 429: a folder it does not keep, a body it will not read, or an event it cannot accept. Sending it again would be refused the same way."
 fix = "Nothing to repair: that session's history stops being kept and every other session's goes on. The agent's log on stderr has the hub's reason; a folder with a control or bidi character in its name is the usual cause."
 
 [[error]]
 code = "E0090"
-class = "vibey.domain.web_tools.WebToolRefused"
+class = "vibey.domain.engine.web_tools.WebToolRefused"
 title = "The hub will not make this web search or fetch"
 cause = "The query or limit is beyond its bounds, or the URL is one the hub never reaches: not http(s), carrying a user name or password, a local, internal or metadata name, an address that is not public (loopback, private, link-local, carrier-grade NAT, unique-local, multicast, reserved, IPv4-mapped or NAT64 around one), an address spelt other than canonically, a host in `[web] deny_hosts` or missing from `[web] allow_hosts`, a redirect from https down to http, a compressed answer, or a content type the hub does not read (PDF and other binary types are refused, never extracted). A refused URL is recorded on the ledger (a query or limit refused by its bounds sends nothing and is not); nothing more was sent."
 fix = "Use a public http(s) page the person's `[web]` lists allow (docs/reference/configuration.md#web). A refusal is the guard working: never try to reach a private address another way."
 
 [[error]]
 code = "E0091"
-class = "vibey.domain.web_tools.WebToolFailed"
+class = "vibey.domain.engine.web_tools.WebToolFailed"
 title = "Web search, or the page, did not answer"
 cause = "The local SearXNG failed and there was no Brave backup, or the backup failed too; or the page could not be resolved or reached, answered something other than 200, took longer than `[web] timeout_seconds` in all, or redirected more than `[web] max_redirects` times. Any other failure after the hub began is named by its class alone. The message names the cause, never the query, the URL or the local SearXNG's address, and the attempt is recorded on the ledger when the hub can write the record."
 fix = "For search, run `vibey doctor` on the hub's computer: its `web-search` line says whether the local SearXNG answers (`vibey searxng install` sets one up). For a page, try it again later, or another page."
 
 [[error]]
 code = "E0092"
-class = "vibey.domain.web_tools.WebBudgetExhausted"
+class = "vibey.domain.engine.web_tools.WebBudgetExhausted"
 title = "The principal used its web budget for this hour"
 cause = "Each principal may search `[web] searches_per_hour` times and fetch `[web] fetches_per_hour` times in any rolling hour (60 and 30 by default). The hub answered 429 naming the budget; nothing was sent."
 fix = "Wait the seconds the message names, or raise the budget in your own vibey.toml's `[web]` table (a project's file can only lower it) and restart the hub."
 
 [[error]]
 code = "E0093"
-class = "vibey.domain.web_tools.WebToolUnavailable"
+class = "vibey.domain.engine.web_tools.WebToolUnavailable"
 title = "The hub cannot serve web tools right now"
 cause = "The hub cannot write the use's record, so it refuses before sending anything: no project exists yet, a named project or the latest one is in a phase this vibey does not know, or the hub's own environment sets search up wrongly (`VIBEY_SEARCH_PROVIDER=brave`, a malformed `VIBEY_SEARXNG_URL`). The hub checks it can record a use before making it; a record that fails after the act instead marks the answer `audited: false`."
 fix = "Start a project (or name an existing one's `project_id`), upgrade vibey if a project is in a phase it does not know, or fix the search setting the message names in the hub's environment and restart the hub (`vibey doctor` checks it)."
 
 [[error]]
 code = "E0094"
-class = "vibey.domain.errors.InputStoreError"
+class = "vibey.domain.engine.errors.InputStoreError"
 title = "A project's run inputs cannot be stored, read or written into a run"
 cause = "The person's run input store (`inputs/<project id>` in their own state folder: `~/Library/Application Support/vibey` on macOS, `$XDG_STATE_HOME/vibey` elsewhere), or a BUILD run's `.vibey/inputs/<run>` folder in its worktree, could not be made, read or written (a folder that cannot be created, a full disk), something other than vibey's own folder or file is where it keeps one (a symlink is refused, never followed: a cloned repository can commit `.vibey` as one), the platform cannot open a file without following a symlink, an index line is too long to append in one write, or a stored object is not the size its index row says or its bytes no longer match its digest. Nothing was added, and nothing was written outside the store or the worktree."
 fix = "Check the path the message names: remove a symlink or stray file vibey did not put there, free space, or fix the folder's permissions, then add the input again. An object that no longer matches its digest was changed on disk; adding that input again stores it afresh."
 
 [[error]]
 code = "E0095"
-class = "vibey.domain.errors.RunInputRefused"
+class = "vibey.domain.engine.errors.RunInputRefused"
 title = "vibey will not add this run input"
 cause = "A run input's kind is not `paste` or `file`, its name is not one path segment (empty, `.` or `..`, a `/`, `\\` or NUL, or more than 255 bytes), a file's name differs from another file input's only in case or Unicode form (on many filesystems the two are one file), or adding it would pass a limit in the `[inputs]` table of your own vibey.toml: `max_item_bytes` for one input, `max_project_bytes` for all of a project's inputs together, `max_items` for how many. Nothing was written."
 fix = "Give the input a plain file name (or the very same name, to replace that file), make it smaller, or raise the limit the message names in the `[inputs]` table of your own vibey.toml (a project's own file is never heard on limits)."
 
 [[error]]
 code = "E0096"
-class = "vibey.domain.errors.InputStoreUnavailable"
+class = "vibey.domain.engine.errors.InputStoreUnavailable"
 title = "The run input store did not answer"
 cause = "`[inputs] store = \"seaweedfs\"` names a store on the network, and it could not be reached, took longer than `[inputs] timeout_seconds`, or answered with a server error (5xx). The message names the store (scheme, host, bucket and prefix) and the kind of failure, never a credential. Nothing was added, and a BUILD run that needed its inputs did not start its engine."
 fix = "Check that the store at the named endpoint is running and reachable from this computer (`vibey doctor` probes it on its `run-inputs` line), then try again; a BUILD job is retried. A store that should be local belongs in `[inputs] store = \"local\"` instead."
 
 [[error]]
 code = "E0097"
-class = "vibey.domain.errors.HandoffInputsMissing"
+class = "vibey.domain.engine.errors.HandoffInputsMissing"
 title = "A handed-off run cannot be given the inputs its predecessor had"
 cause = "A BUILD run wound down and handed off to another engine. The wind-down pinned the digests of the run inputs the outgoing run was given, and the incoming run must be given exactly those, after the seed the no-loss gate verified. One of them has no row or no stored object in the store `[inputs]` names (the store was changed, emptied, or is another one), so the job was parked rather than started without it."
 fix = "Add the missing input again with `vibey inputs add` (the message names its digest), or point `[inputs]` in your own vibey.toml back at the store it was added to, then answer the gate (`vibey answer ID --raw '<json>'`) to retry the job."
 
 [[error]]
 code = "E0098"
-class = "vibey.domain.local_database.InvalidDatabaseName"
+class = "vibey.domain.engine.local_database.InvalidDatabaseName"
 title = "vibey install --database will not use that name"
 cause = "A database or role name given to `vibey install --database` (`--db-name`, `--owner-role`, `--app-role`) is not a plain lowercase identifier (letters a-z, digits and _, starting with a letter or _, at most 63), the owner and the application role are the same role (ADR-0055 separates them), or the host or port cannot be put in a DSN. Nothing was created."
 fix = "Choose plain lowercase names, with a different owner role and application role, and run `vibey install --database` again."
 
 [[error]]
 code = "E0099"
-class = "vibey.infrastructure.db.local_database_setup.DatabaseSetupRefused"
+class = "vibey.infrastructure.engine.db.local_database_setup.DatabaseSetupRefused"
 title = "A role or database is already there and is not vibey's to take over"
 cause = "`vibey install --database` found a role that exists while your password file (`PGPASSFILE`, else `~/.pgpass`) has no password for it, or a database of that name owned by another role. vibey neither resets another role's password nor migrates a database it does not own. Nothing was written."
 fix = "Add the role's line (`localhost:5432:<database>:<role>:<its password>`) to your password file (mode 0600), or choose other names with `--db-name`, `--owner-role` or `--app-role`, and run `vibey install --database` again."
 
 [[error]]
 code = "E0100"
-class = "vibey.infrastructure.db.postgres_admin.PostgresAdminFailed"
+class = "vibey.infrastructure.engine.db.postgres_admin.PostgresAdminFailed"
 title = "psql, run as the PostgreSQL administrator, failed"
 cause = "`vibey install --database` ran `psql` as the local PostgreSQL's administrator (you with Homebrew, the postgres account through sudo with apt-get or dnf) and it failed: sudo was refused, the administrator cannot connect, or a statement failed. The message quotes psql with any password verifier redacted."
 fix = "Fix what psql said (start PostgreSQL with `vibey install --postgres`, or name the account that administers it with `--admin-user`), then run `vibey install --database` again; it keeps what it already did."
 
 [[error]]
 code = "E0101"
-class = "vibey.infrastructure.db.postgres_admin.PostgresAdminUnavailable"
+class = "vibey.infrastructure.engine.db.postgres_admin.PostgresAdminUnavailable"
 title = "There is no way to run psql as the PostgreSQL administrator"
 cause = "`vibey install --database` found no `psql` (PostgreSQL's client), or the administrator is another account and neither sudo (nor, as root, runuser) is here to act as it."
 fix = "Run `vibey install --postgres` to install PostgreSQL and its client, install sudo, or name an account that may administer PostgreSQL with `--admin-user`; then run `vibey install --database` again."
 
 [[error]]
 code = "E0102"
-class = "vibey.domain.errors.SessionGrantRefused"
+class = "vibey.domain.engine.errors.SessionGrantRefused"
 title = "An engine session's web token was not made or not read"
 cause = "Before an engine session starts, the worker makes it a token that reaches only web search and fetch through the hub, and writes it to `web-token` in the run's own folder. It refused because the run folder is missing, a symlink, not a folder, not this account's or open to other accounts, already holds a `web-token` (one per run), the token source gave an unusable token, or the clock gave no finite instant; or the token file to read is not this account's own owner-only regular file. The message names the path, never the token. Nothing was left behind."
 fix = "Check the path the message names: remove a symlink or stray `web-token` vibey did not put there, or make the run folder this account's own and owner-only (`chmod 700`), then let the job retry."
 
 [[error]]
 code = "E0103"
-class = "vibey.infrastructure.web.session_hub_client.SessionHubError"
+class = "vibey.infrastructure.engine.web.session_hub_client.SessionHubError"
 title = "An engine session's search or fetch through the hub did not complete"
 cause = "Inside an engine session, `vibey search` and `vibey fetch` ask the hub with the session's own web token (`VIBEY_HUB_URL`, `VIBEY_WEB_TOKEN_FILE`). The address is not a hub on this computer's loopback, or the token file is missing, empty or unreadable (exit 78); the query or URL is one the hub would refuse (exit 2); the hub no longer knows the token because the session ended or the token was revoked or expired (401, exit 67); the hub does not permit it (403, exit 77); a `[web]` budget is spent (429, exit 75, the budget named); no hub answered (exit 69); or the hub could not search or read the page (exit 1). The message never holds the token."
 fix = "Start a hub with `vibey serve` if none answers; a session whose access ended or whose budget is spent searches again in its next run, or after the hour for the agent's hourly bucket (`[web] searches_per_hour`, `fetches_per_hour`, `session_searches`, `session_fetches` in your own `vibey.toml`); for a missing or unreadable token file, let the job retry so the worker makes a new one."
 
 [[error]]
 code = "E0104"
-class = "vibey.infrastructure.otlp_exporter_factory.OtlpUnavailableError"
+class = "vibey.infrastructure.engine.otlp_exporter_factory.OtlpUnavailableError"
 title = "The OpenTelemetry exporter could not be built"
 cause = "`[telemetry.otlp] enabled = true` is set but the exporter packages are not installed, the headers in the environment variable `headers_env` names are not in `name=value,name2=value2` form, or they would be sent over plain http to a remote host. The message names which, and never holds a header value. vibey logs it once and carries on with the in-process telemetry alone."
 fix = "Install the extra with `pip install 'vibey-engine[otlp]'`, or correct the header variable (default `OTEL_EXPORTER_OTLP_HEADERS`), or use an https endpoint, or set `[telemetry.otlp] enabled = false`."
 
 [[error]]
 code = "E0105"
-class = "vibey.domain.errors.MalformedDispatch"
+class = "vibey.domain.engine.errors.MalformedDispatch"
 title = "A job-dispatch message is malformed"
 cause = "A message on the job queue did not match the `vibey.job.dispatch/1` schema: a wrong or missing schema, a missing or extra key, a wrong type, a time without a zone, or a sequence below 1."
 fix = '''
@@ -822,7 +822,7 @@ own prefix. `vibey doctor` reports what it can see of the broker.
 
 [[error]]
 code = "E0106"
-class = "vibey.domain.errors.MalformedRunMessage"
+class = "vibey.domain.engine.errors.MalformedRunMessage"
 title = "A run-protocol message is malformed"
 cause = "A message on a run queue did not match its `vibey.run.*/1` schema: an unknown schema, a missing or extra key (a capacity or completion key among them), a wrong type, or a time without a zone."
 fix = '''
@@ -834,7 +834,7 @@ the same broker prefix, and correct it or give vibey its own prefix.
 
 [[error]]
 code = "E0107"
-class = "vibey.domain.ledger_segment.LedgerSegmentConflict"
+class = "vibey.domain.engine.ledger_segment.LedgerSegmentConflict"
 title = "A different sealed ledger segment already holds this range"
 cause = "A sealed ledger segment was offered for a range of one project's events that a different sealed segment already covers. A sealed segment is never replaced: completeness grows by new events, never by rewriting old ones."
 fix = '''
@@ -847,7 +847,7 @@ do not delete the sealed one.
 
 [[error]]
 code = "E0108"
-class = "vibey.domain.errors.MalformedSurfaceMessage"
+class = "vibey.domain.engine.errors.MalformedSurfaceMessage"
 title = "A surface-lane message is malformed"
 cause = "A message on a surface lane's queue did not match its versioned wire schema: an unknown schema, a missing or extra key, or a wrong type. The error names the reason."
 fix = '''
@@ -856,7 +856,7 @@ The sender is not a vibey surface client of this version. Find what published it
 
 [[error]]
 code = "E0109"
-class = "vibey.domain.errors.SurfaceLaneUnavailable"
+class = "vibey.domain.engine.errors.SurfaceLaneUnavailable"
 title = "A surface lane is unavailable"
 cause = "A surface request got no answer from its lane: the lane is not running, or the bus is not reachable."
 fix = '''
@@ -865,7 +865,7 @@ Start the surface's lane (the surface serve command, once it ships), and check t
 
 [[error]]
 code = "E0110"
-class = "vibey.domain.errors.SurfaceOperationParked"
+class = "vibey.domain.engine.errors.SurfaceOperationParked"
 title = "A surface operation is parked"
 cause = "A surface operation's outcome is unknown, or it failed where nobody was waiting for the answer, so it was parked instead of being retried."
 fix = '''
@@ -874,7 +874,7 @@ List the surface's parked dead letters (the surface dead-letters command, once i
 
 [[error]]
 code = "E0111"
-class = "vibey.domain.errors.SurfacePayloadTooLarge"
+class = "vibey.domain.engine.errors.SurfacePayloadTooLarge"
 title = "A surface payload is too large for the bus"
 cause = "A surface operation's arguments or result encode to more bytes than the bus carries inline."
 fix = '''
@@ -883,7 +883,7 @@ Raise `[surfaces] inline_max_bytes` (or VIBEY_SURFACES_INLINE_MAX_BYTES) if the 
 
 [[error]]
 code = "E0112"
-class = "vibey.domain.errors.SurfaceTransportNotConfigured"
+class = "vibey.domain.engine.errors.SurfaceTransportNotConfigured"
 title = "The surface transport is queue but no AMQP URL is set"
 cause = "`[surfaces] transport` is `queue`, which needs a message bus, and no AMQP URL is configured."
 fix = '''
@@ -892,7 +892,7 @@ Either export VIBEY_BUS_AMQP_URL=amqp://USER:PASS@HOST:5672/, or keep every surf
 
 [[error]]
 code = "E0113"
-class = "vibey.domain.deployment_codec.InvalidDeploymentPayload"
+class = "vibey.domain.engine.deployment_codec.InvalidDeploymentPayload"
 title = "A deployment spec payload is invalid"
 cause = "A recorded deployment spec could not be read back: a required key is missing or a value has the wrong type. The error names the dotted path at fault."
 fix = '''
@@ -904,7 +904,7 @@ record a corrected spec as a new event instead.
 
 [[error]]
 code = "E0114"
-class = "vibey.domain.test_harness_protocol.MalformedTestHarnessMessage"
+class = "vibey.domain.engine.test_harness_protocol.MalformedTestHarnessMessage"
 title = "A test harness message is malformed"
 cause = "A test-run request or answer could not be read: it is not valid UTF-8 JSON, names an unknown schema, lacks a key, carries a key the schema does not have, or holds a value of the wrong type. The error names the field at fault."
 fix = '''

@@ -46,7 +46,7 @@ def test_refreshing_without_a_bootstrap_module_is_a_debug_no_op(monkeypatch, cap
         return real_import(name, *a, **kw)
 
     monkeypatch.setattr(py_builtins, "__import__", refuse)
-    with caplog.at_level(logging.DEBUG, logger="vibey_bootstrap"):
+    with caplog.at_level(logging.DEBUG, logger="vibey.bootstrap.bootstrap.package_facade"):
         vibey.bootstrap.bootstrap.package_facade.refresh_setting("LOG_LEVEL")
     assert "bootstrap module unavailable" in caplog.text
 
@@ -68,7 +68,7 @@ def test_refreshed_values_land_in_the_environment(monkeypatch, caplog):
     monkeypatch.setattr(application_bootstrap, "get_last_initialized_repo", lambda: repo)
     monkeypatch.delenv("GOOD", raising=False)
 
-    with caplog.at_level(logging.WARNING, logger="vibey_bootstrap"):
+    with caplog.at_level(logging.WARNING, logger="vibey.bootstrap.bootstrap.package_facade"):
         vibey.bootstrap.bootstrap.package_facade.refresh_setting(
             "GOOD", "ABSENT", "BROKEN", "", None
         )  # type: ignore[arg-type]
@@ -83,7 +83,7 @@ def test_refreshing_before_initialisation_is_a_debug_no_op(monkeypatch, caplog):
     from vibey.infrastructure.bootstrap.services import application_bootstrap
 
     monkeypatch.setattr(application_bootstrap, "get_last_initialized_repo", lambda: None)
-    with caplog.at_level(logging.DEBUG, logger="vibey_bootstrap"):
+    with caplog.at_level(logging.DEBUG, logger="vibey.bootstrap.bootstrap.package_facade"):
         vibey.bootstrap.bootstrap.package_facade.refresh_setting("LOG_LEVEL")
     assert "no cached repo" in caplog.text
 

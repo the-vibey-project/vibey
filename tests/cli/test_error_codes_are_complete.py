@@ -46,7 +46,7 @@ def test_every_vibey_error_has_a_code_and_every_entry_names_a_real_class() -> No
     entries = {e.qualname: e for e in ErrorCatalog.shipped().entries()}
 
     missing = sorted(set(classes) - set(entries))
-    assert not missing, f"add an entry to src/vibey/cli/error_codes.toml for: {missing}"
+    assert not missing, f"add an entry to src/vibey/cli/engine/error_codes.toml for: {missing}"
     stale = sorted(set(entries) - set(classes))
     assert not stale, f"these entries name no VibeyError class (renamed or removed?): {stale}"
 

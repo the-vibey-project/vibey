@@ -24,7 +24,7 @@ from vibey.capabilities.runners.manifest import (
 )
 from vibey.capabilities.runners.manifest_error import ManifestError
 
-SHIPPED = Path(__file__).resolve().parents[2] / "vibey_tools" / "skills"
+SHIPPED = Path(__file__).resolve().parents[3]
 
 
 def _marketplace(root: Path, plugins: Any, *, make: tuple[str, ...] = ()) -> Path:

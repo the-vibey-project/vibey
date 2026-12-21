@@ -24,7 +24,7 @@ from vibey.capabilities.runners.scrubbed_launch import ScrubbedLaunch
 from vibey.mcp.runners.mcp_session import McpSession
 from vibey.mcp.runners.stdio_transport import StdioTransport
 
-SERVER = Path(__file__).parents[1] / "mcp" / "fake_stdio_server.py"
+SERVER = Path(__file__).parents[2] / "mcp" / "runners" / "fake_stdio_server.py"
 SENTINEL = "s3ntinel-0b5e55ed"
 
 

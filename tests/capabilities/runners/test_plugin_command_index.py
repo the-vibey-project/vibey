@@ -21,7 +21,7 @@ from vibey.capabilities.runners.skill_index import (
     SKILL_MAX_BYTES,
 )
 
-SHIPPED_GH = Path(__file__).resolve().parents[2] / "vibey_tools" / "gh" / "plugins"
+SHIPPED_GH = Path(__file__).resolve().parents[3] / "plugins"
 
 
 def _plugin(root: Path, name: str, **commands: str) -> Path:

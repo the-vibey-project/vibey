@@ -4,7 +4,7 @@
     python scripts/error_catalog.py render   # rewrite the page's GENERATED block
     python scripts/error_catalog.py check    # exit 1 if the page is out of step with the catalog
 
-The catalog (`src/vibey/cli/error_codes.toml`, declared in `scripts/error_catalog.toml`) is the
+The catalog (`src/vibey/cli/engine/error_codes.toml`, declared in `scripts/error_catalog.toml`) is the
 one source: `Error:` output names a code from it, `vibey explain` prints its entry, and this
 page lists the same entries, so the three cannot drift apart. `check` is the check that says
 out loud when the page was not regenerated (sub-doctrine 12.e).

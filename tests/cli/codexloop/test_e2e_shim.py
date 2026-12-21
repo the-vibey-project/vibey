@@ -11,7 +11,7 @@ from typer.testing import CliRunner
 
 from vibey.cli.codexloop.app import app
 
-JSONL = Path(__file__).resolve().parents[1] / "fixtures" / "jsonl"
+JSONL = Path(__file__).resolve().parents[2] / "fixtures" / "codexloop" / "jsonl"
 _RUNNER = CliRunner()
 
 

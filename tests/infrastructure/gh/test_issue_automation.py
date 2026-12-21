@@ -431,7 +431,7 @@ def test_the_workflow_installs_the_published_package_for_adopters():
     """Issue #55's bug class: never assume the adopting repository *is* vibey-gh."""
     text = (WORKFLOWS / "issue-automation.yml").read_text(encoding="utf-8")
     # 4: recovery, solve, exhausted, and the local triage fallback added alongside them.
-    assert text.count('grep -qE \'^name = "vibey-gh"\' "') == 4
+    assert text.count('grep -qE \'^name = "vibey-engine"\' "') == 4
     assert text.count('self=""') == 4
     assert text.count("python -m pip install --quiet vibey-engine\n") == 4
     assert text.count("command -v vibey-gh >/dev/null") == 3

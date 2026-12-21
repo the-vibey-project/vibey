@@ -1290,7 +1290,10 @@ def test_python_dash_m_runs_the_cli():
     import sys
 
     run = subprocess.run(
-        [sys.executable, "-m", "vibey_gh", "--help"], capture_output=True, text=True, check=False
+        [sys.executable, "-m", "vibey.cli.gh", "--help"],
+        capture_output=True,
+        text=True,
+        check=False,
     )
     assert run.returncode == 0, run.stderr
     assert "usage:" in run.stdout
@@ -1305,5 +1308,5 @@ def test_dunder_main_delegates_to_cli_main(monkeypatch):
 
     monkeypatch.setattr(vibey.cli.gh.cli, "main", lambda argv=None: 7)
     with pytest.raises(SystemExit) as exited:
-        runpy.run_module("vibey_gh", run_name="__main__")
+        runpy.run_module("vibey.cli.gh", run_name="__main__")
     assert exited.value.code == 7

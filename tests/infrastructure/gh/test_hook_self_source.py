@@ -47,11 +47,13 @@ def function_text(hook: str) -> str:
 
 
 def canary(root: Path, log: Path) -> None:
-    """A foreign branch's own `vibey-gh` source: importing its cli proves it was run."""
-    (root / "pyproject.toml").write_text('[project]\nname = "vibey-gh"\n', encoding="utf-8")
-    (root / "vibey_gh").mkdir()
-    (root / "vibey_gh" / "__init__.py").write_text("", encoding="utf-8")
-    (root / "vibey_gh" / "cli.py").write_text(
+    """A foreign branch's own vibey source: importing its gh cli proves it was run."""
+    (root / "pyproject.toml").write_text('[project]\nname = "vibey-engine"\n', encoding="utf-8")
+    package = root / "src" / "vibey"
+    (package / "cli" / "gh").mkdir(parents=True)
+    for directory in (package, package / "cli", package / "cli" / "gh"):
+        (directory / "__init__.py").write_text("", encoding="utf-8")
+    (package / "cli" / "gh" / "cli.py").write_text(
         f"open({str(log)!r}, 'a').write('ran\\n')\n", encoding="utf-8"
     )
 
@@ -116,7 +118,7 @@ def test_a_local_value_that_is_not_the_tool_is_refused(clone):
     root, env, _ = clone
     (root / "tool").mkdir()
     git(root, env, "config", "--local", KEY, "tool")
-    assert self_dir(root, env) == ""  # no pyproject, no vibey_gh/
+    assert self_dir(root, env) == ""  # no pyproject, no src/vibey/
 
 
 def test_the_two_hooks_carry_the_same_function_and_neither_reads_the_tracked_file():
@@ -146,7 +148,7 @@ def test_a_linked_worktree_reads_the_clones_key(clone):
     git(root, env, "config", "--local", KEY, "tool")
     worktree = root.parent / "wt"
     assert git(root, env, "worktree", "add", "-q", str(worktree), "-b", "other").returncode == 0
-    assert (worktree / "tool" / "vibey_gh").is_dir()
+    assert (worktree / "tool" / "src" / "vibey").is_dir()
     assert self_dir(worktree, env) == "tool"
 
 

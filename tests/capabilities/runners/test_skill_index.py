@@ -26,7 +26,7 @@ from vibey.capabilities.runners.skill_index import (
     SkillIndex,
 )
 
-SHIPPED = Path(__file__).resolve().parents[2] / "vibey_tools" / "skills"
+SHIPPED = Path(__file__).resolve().parents[3]
 VALID = "---\nname: {name}\ndescription: Does {name}.\n---\n\n# Body\n"
 
 

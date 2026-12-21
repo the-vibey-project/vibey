@@ -1444,17 +1444,14 @@ def test_this_repository_declares_no_paid_pr_automation():
         assert getattr(cfg.pr_automation, key) is False
 
 
-def test_a_paid_review_is_declared_only():
+def test_a_paid_review_is_declared_only(tmp_path):
     """8.b: reaching for a paid counterparty is the move that must be declared aloud, in
     the repository. Undeclared -- an absent key, a fresh configuration -- means sovereign
     only, so the default is `false` in the dataclass and the loader alike."""
     from vibey.infrastructure.gh.config import PrAutomationConfig, load_config
 
     assert PrAutomationConfig().paid_review is False
-    assert (
-        load_config(Path(__file__).resolve().parents[2] / "golden" / "gh").pr_automation.paid_review
-        is False
-    )
+    assert load_config(tmp_path).pr_automation.paid_review is False
 
 
 def test_the_declaration_is_read_from_pr_automation(tmp_path):
@@ -1476,18 +1473,6 @@ def test_a_declaration_that_is_not_a_boolean_is_refused_at_load(tmp_path, value)
 
     with pytest.raises(ValueError, match="pr_automation.paid_review must be true or false"):
         load_config(tmp_path)
-
-
-def test_this_tenants_own_configuration_declares_no_paid_review():
-    """The operator's instruction, dogfooded: the tenant that ships the declaration says in
-    writing that its reviews run on the sovereign lane."""
-    from vibey.infrastructure.gh.config import load_config
-
-    tenant = Path(__file__).resolve().parents[3]
-    text = (tenant / ".vibey-gh.toml").read_text(encoding="utf-8")
-
-    assert "paid_review = false" in text
-    assert load_config(tenant).pr_automation.paid_review is False
 
 
 def test_the_whole_review_reads_the_documents_the_repository_declares(tmp_path):

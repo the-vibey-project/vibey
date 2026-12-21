@@ -4,8 +4,6 @@
 from __future__ import annotations
 
 import ast
-import tomllib
-from importlib.metadata import distribution, requires
 from pathlib import Path
 
 from packaging.requirements import Requirement
@@ -33,7 +31,14 @@ def _requirement_name(spec: str) -> str:
 
 def _src_python_files() -> list[Path]:
     assert _SRC.is_dir(), f"expected source tree at {_SRC}"
-    return sorted(path for path in _SRC.rglob("*.py") if path.is_file())
+    # codexloop's own code: the codexloop context of every layer (the claudeloop context is
+    # named for the vendor it wraps and is not this runner's to keep clean).
+    return sorted(
+        path
+        for context in _SRC.glob("vibey/*/codexloop")
+        for path in context.rglob("*.py")
+        if path.is_file()
+    )
 
 
 def test_no_vendor_import_statements_under_src() -> None:
@@ -59,23 +64,8 @@ def test_no_vendor_import_statements_under_src() -> None:
     assert offenders == []
 
 
-def test_no_vendor_in_pyproject_dependencies() -> None:
-    assert _PYPROJECT.is_file(), f"expected {_PYPROJECT}"
-    data = tomllib.loads(_PYPROJECT.read_text(encoding="utf-8"))
-    project = data["project"]
-    specs: list[str] = list(project.get("dependencies", []))
-    for extra_specs in project.get("optional-dependencies", {}).values():
-        specs.extend(extra_specs)
-    leaked = [spec for spec in specs if _is_forbidden_dist_name(_requirement_name(spec))]
-    assert leaked == []
-
-
-def test_no_vendor_in_installed_distribution_metadata() -> None:
-    dist = distribution("codexloop")
-    assert _normalize_dist_name(dist.metadata["Name"]) == "codexloop"
-    leaked = [
-        req
-        for req in (requires("codexloop") or [])
-        if _is_forbidden_dist_name(_requirement_name(req))
-    ]
-    assert leaked == []
+# The two distribution-level checks that lived here (no vendor SDK in codexloop's own
+# `dependencies`, none in its installed metadata) ended with codexloop's distribution: the
+# engine package ships claudeloop beside it, so `claude-agent-sdk` and `anthropic` are
+# legitimately in the one package's requirements (ADR-0115). What stays enforceable, and is
+# enforced above, is that codexloop's own code never imports or names them.
