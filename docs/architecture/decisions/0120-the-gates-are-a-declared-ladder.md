@@ -43,6 +43,7 @@ The gates grew as separate lists: the pre-commit and pre-push hooks, a pull-requ
 - The suite's step is in the jobs `Test shard i/n`, which are not required checks by name; `gates` and `CI result` are, and both fail when a shard does. A red-branch issue reproduces a lost shard with the whole suite, not one test.
 - More runners per run: each shard pays its own setup.
 - A fork's retargeted pull request is not rerun until its next push; its required checks are missing until then, which blocks the merge. So is `No skip markers`, which only a `pull_request` run produces.
-- A pull request moved from `develop` to `main` still shows the integration-level checks until the dispatched run reports. That was so before the ladder, with no rerun at all.
+- A pull request moved from `develop` to `main` still shows the integration-level checks until the dispatched run reports. That was so before the ladder, with no rerun at all. Likewise a second pull request into `main` on the same head can see them before its own run reports.
+- Open: `integration` and `release` publish the same names. Separating them renames required checks in both rulesets, which is its own change with its own rollout.
 - `[gates]` is this repository's table. The managed workflow templates adopters install do not read it yet.
 - The pre-commit framework runs its hooks one after another; they take about a second, so no runner of our own replaces it.

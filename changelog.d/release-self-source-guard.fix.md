@@ -1,0 +1,1 @@
+CI's `Release` workflow installs the tree's own `vibey-gh` again: two guards in `vibey-engine.yml` still asked the root `pyproject.toml` for `name = "vibey-gh"`, so every develop build ran the last published release, which cannot stamp the new version file.

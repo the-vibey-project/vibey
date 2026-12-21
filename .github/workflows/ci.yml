@@ -390,7 +390,7 @@ jobs:
     needs: [plan, uv-lock, lint]
     if: ${{ !cancelled() && needs.uv-lock.result == 'success' && needs.lint.result == 'success' && needs.plan.outputs.narrow != 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -503,7 +503,7 @@ jobs:
     # check passes. The first step turns a lost shard into a failure.
     if: ${{ !cancelled() && needs.uv-lock.result == 'success' && needs.lint.result == 'success' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     services:
       postgres:
         image: postgres:17
@@ -1298,6 +1298,12 @@ jobs:
             echo "--- describe: same pod, for phase/conditions/events ---"
             kubectl describe "pod/$SIGTERM_TEST_POD" -n vibey || true
           fi
+          # A restarted container's reason is in its previous run's log and nowhere in
+          # `describe`, which gives only the exit code.
+          for pod in $(kubectl get pods -n vibey -o jsonpath='{range .items[?(@.status.containerStatuses[0].restartCount>0)]}{.metadata.name}{"\n"}{end}'); do
+            echo "--- logs: previous run of restarted pod $pod ---"
+            kubectl logs -n vibey "pod/$pod" --previous --tail=100 || true
+          done
           kubectl logs -n vibey deployment/vibey-vibey-worker --tail=100 || true
           kubectl logs -n keda deployment/keda-operator --tail=50 || true
 

@@ -421,12 +421,7 @@ space, quote or shell character: it is passed to `git` and `gh` as an argument."
 
     @staticmethod
     def _parse_deploy(data: dict[str, Any]) -> DeployConfig:
-        table = Config._optional(data, "deploy", "deploy", dict, {})
-        return DeployConfig(
-            enabled=Config._optional(table, "enabled", "deploy.enabled", bool, False),
-            target=Config._optional(table, "target", "deploy.target", str, "openstack"),
-            iac=Config._optional(table, "iac", "deploy.iac", str, "bicep"),
-        )
+        return DeployConfig.from_mapping(data)
 
     @staticmethod
     def _parse_notifications(data: dict[str, Any]) -> NotificationsConfig:

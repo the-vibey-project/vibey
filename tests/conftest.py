@@ -35,6 +35,7 @@ from hypothesis import HealthCheck, settings
 from tests.db_reaper import BackgroundReap, HoldMark, TestDatabaseHold, TestDatabaseReaper
 from tests.db_roles import TestDatabaseRoles
 from tests.fakes.hub_lock import HubLockHolder
+from tests.support.git_environment import InheritedGitEnvironment
 from tests.support.shard_selection import ShardSelection
 from vibey.infrastructure.engine.repositories.migration_catalog import MigrationCatalog
 from vibey.infrastructure.engine.repositories.migrator import Migrator
@@ -304,7 +305,10 @@ def pytest_configure(config: pytest.Config) -> None:
         "markers",
         "real_acp_user_config: runs the real BootstrapSupport.acp_user_config, not the hermetic one",
     )
-    # First, so a hang in the database setup below is as legible as one in a test.
+    # Before any test module is imported, so that nothing this process starts, or snapshots, can
+    # reach the repository whose hook started the suite (tests/support/git_environment.py).
+    InheritedGitEnvironment(os.environ).remove()
+    # Early, so a hang in the database setup below is as legible as one in a test.
     _arm_stack_dump()
     # Typer reads this once, when typer.rich_utils is first imported, and a CliRunner(env=...)
     # sets it only for the length of one call. Whichever test in a worker rendered help or an

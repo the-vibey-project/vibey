@@ -76,6 +76,9 @@ dependencies = [
     "anyio>=4.4",
     # gptossloop and qwenloop
     "platformdirs>=4.0",
+    # vibey.infrastructure.bootstrap's AsyncRetry: the surface lanes' bounded retries
+    # (ADR-0047 §8). Already locked through google-genai; declaring it adds nothing.
+    "tenacity>=8.0",
 ]
 
 [project.urls]

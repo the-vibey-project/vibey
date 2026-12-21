@@ -46,15 +46,18 @@ timeout_minutes = 20
 basis = "unmeasured"
 
 [jobs.gates]
-# n=12 p90=7.8 max=7.8 (8.2 in a failed run), slowest cell: "gates". 2 x 7.8 = 15.6 -> 20.
-timeout_minutes = 20
-basis = "measured"
+# unmeasured since the one-tree restructure (#2151) put every context's tests in this job. The
+# old measurement (p90=7.8, so 20) cancelled every run after it: 2026-12-21, run 50910209058,
+# the suite stood at 74% after 19 minutes, so a full run is about 30. 45 leaves runner-day
+# room; measure again once runs finish.
+timeout_minutes = 45
+basis = "unmeasured"
 
 [jobs.tests]
 # One shard of the suite (`[gates] test_shards`, ADR-0120). Unmeasured until its first run: the
 # unsharded test step ran past `gates`' 20 minutes on 2026-12-21 (run 50896897690), and a
-# quarter of it plus setup leaves a wide margin in 25. Revisit with the first runs.
-timeout_minutes = 25
+# quarter of it plus setup leaves a wide margin in 30. Revisit with the first runs.
+timeout_minutes = 30
 basis = "unmeasured"
 
 [jobs.image-arm64]
