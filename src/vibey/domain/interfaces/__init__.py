@@ -141,6 +141,7 @@ from vibey.domain.interfaces.stored_value_interface import (
     StoredValueParserInterface,
     UnrecognizedValueInterface,
 )
+from vibey.domain.interfaces.surface_args_interface import SurfaceArgsCodecInterface
 from vibey.domain.interfaces.surface_catalogue_interface import SurfaceCatalogueInterface
 from vibey.domain.interfaces.surface_names_interface import SurfaceQueueNamesInterface
 from vibey.domain.interfaces.surface_protocol_interface import SurfaceProtocolCodecInterface
@@ -308,6 +309,7 @@ __all__ = [
     "UnrecognizedPhaseInterface",
     "UnrecognizedProvenanceInterface",
     "UnrecognizedValueInterface",
+    "SurfaceArgsCodecInterface",
     "SurfaceCatalogueInterface",
     "SurfaceQueueNamesInterface",
     "SurfaceProtocolCodecInterface",

@@ -1,0 +1,1 @@
+The surface operations' argument and result codec (`vibey.domain.surface_args`): each argument and result is typed by the catalogue for the wire, bytes as `{"b64": ...}`. A caller's mistake is a `ValueError` before anything is published; a malformed wire value is a `MalformedSurfaceMessage`. Nothing sends them yet.
