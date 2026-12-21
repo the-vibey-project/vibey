@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import re
 
-import pytest
 from typer.testing import CliRunner, Result
 
 from vibey.cli.claudeloop.controllers.app import App
@@ -197,15 +196,3 @@ def test_main_dispatches_non_api_commands_to_app(monkeypatch) -> None:
     monkeypatch.setattr(sys, "argv", ["claudeloop", "status"])
     assert App.main() == 0
     assert calls == [{"prog_name": "claudeloop"}]
-
-
-def test_dunder_main_guard_invokes_main(monkeypatch) -> None:
-    """Running the module as a script (``python -m vibey.cli.claudeloop.controllers.app``)
-    hits the ``if __name__ == "__main__":`` guard at the bottom of the file."""
-    import runpy
-    import sys
-
-    monkeypatch.setattr(sys, "argv", ["claudeloop", "--version"])
-    with pytest.raises(SystemExit) as exc_info:
-        runpy.run_module("vibey.cli.claudeloop.controllers.app", run_name="__main__")
-    assert exc_info.value.code == 0

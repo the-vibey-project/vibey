@@ -6,12 +6,6 @@ import urllib.error
 from pathlib import Path
 
 import pytest
-from vibey.infrastructure.qwenloop.services.interfaces.attached_server_interface import (
-    AttachedServerInterface,
-)
-from vibey.infrastructure.qwenloop.services.interfaces.managed_server_interface import (
-    ManagedServerInterface,
-)
 
 from vibey.domain.qwenloop.contracts.chat_message import ChatMessage
 from vibey.domain.qwenloop.models.backend import Backend
@@ -26,6 +20,9 @@ from vibey.infrastructure.qwenloop.controllers.open_ai_server import OpenAIServe
 from vibey.infrastructure.qwenloop.controllers.vllm_server import VllmServer
 from vibey.infrastructure.qwenloop.models.profiles import Profiles
 from vibey.infrastructure.qwenloop.services.inference import Inference
+from vibey.infrastructure.qwenloop.services.interfaces.inference_interface import (
+    InferenceInterface,
+)
 from vibey.infrastructure.qwenloop.services.interfaces.open_ai_compat_server_interface import (
     OpenAiCompatServerInterface,
 )
@@ -203,8 +200,8 @@ def test_server_argv_and_inspect(tmp_path: Path) -> None:
     # vLLM answers only to the name it serves; the name requests send is the profile's.
     served = vllm_argv.index("--served-model-name")
     assert vllm_argv[served + 1] == Profiles.NVIDIA_BF16.name
-    assert isinstance(llama, ManagedServerInterface)
-    assert isinstance(vllm, ManagedServerInterface)
+    assert isinstance(llama, InferenceInterface)
+    assert isinstance(vllm, InferenceInterface)
     state = tmp_path / "servers" / f"{Profiles.PORTABLE.name}.json"
     state.parent.mkdir()
     state.write_text("bad")
@@ -504,7 +501,7 @@ def test_attached_server_refuses_embedded_credentials(url: str) -> None:
 
 def test_attached_server_profile_and_inspect_pin_nothing_and_own_nothing() -> None:
     server = ollama(api_key="sk-x", context_window=8192)
-    assert isinstance(server, AttachedServerInterface)
+    assert isinstance(server, OpenAiCompatServerInterface)
     assert server.base_url == "http://127.0.0.1:11434/v1"
     profile = server.profile
     assert profile.name == "qwen2.5-coder:14b"

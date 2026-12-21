@@ -804,8 +804,8 @@ jobs:
           got=$(docker run --rm -i --entrypoint python vibey:ci - <<'PY'
           import json
           import sys
-          from vibey.bootstrap.engine import bootstrap
-          root = bootstrap.loops_shipped_root()
+          from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
+          root = BootstrapSupport.loops_shipped_root()
           plugins = json.load(open(root / ".claude-plugin" / "marketplace.json"))["plugins"]
           missing = [
               p["name"]

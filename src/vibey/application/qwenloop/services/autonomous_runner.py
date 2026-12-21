@@ -316,7 +316,7 @@ class AutonomousRunner(AutonomousRunnerInterface):
         host = self._host.describe() if self._host is not None else None
         state.transcript.extend(
             [
-                ChatMessage("system", AutonomousRunner._system_prompt(cwd, host, capabilities)),
+                ChatMessage("system", self._system_prompt(cwd, host, capabilities)),
                 ChatMessage("user", plan),
             ]
         )

@@ -293,6 +293,10 @@ def pytest_xdist_auto_num_workers(config: pytest.Config) -> int:
 
 def pytest_configure(config: pytest.Config) -> None:
     global _BASE_DSN
+    config.addinivalue_line(
+        "markers",
+        "real_acp_user_config: runs the real BootstrapSupport.acp_user_config, not the hermetic one",
+    )
     # First, so a hang in the database setup below is as legible as one in a test.
     _arm_stack_dump()
     # Typer reads this once, when typer.rich_utils is first imported, and a CliRunner(env=...)
@@ -471,19 +475,14 @@ def _hermetic_web_search(request: pytest.FixtureRequest, monkeypatch: pytest.Mon
     from vibey.cli.engine.services.web_tools_doctor import WebToolsDoctor
     from vibey.infrastructure.engine.services.hub_gateway import HubGateway
 
-    monkeypatch.setattr(
-        BootstrapSupport,
-        "acp_user_config",
-        lambda: Path("/nonexistent-vibey-hermetic-test") / "vibey.toml",
-    )
+    if request.node.get_closest_marker("real_acp_user_config") is None:
+        monkeypatch.setattr(
+            BootstrapSupport,
+            "acp_user_config",
+            lambda: Path("/nonexistent-vibey-hermetic-test") / "vibey.toml",
+        )
     # Nor may doctor's `web-tools` line read the developer's own `[web]`, or ask a hub that may
     # be running on this computer: it is told none answers.
-
-    monkeypatch.setattr(
-        BootstrapSupport,
-        "acp_user_config",
-        lambda: Path("/nonexistent-vibey-hermetic-test") / "vibey.toml",
-    )
 
     def no_hub(url: str, cafile: object) -> bytes:
         raise ConnectionRefusedError("hermetic test: no hub is reachable")
@@ -492,11 +491,6 @@ def _hermetic_web_search(request: pytest.FixtureRequest, monkeypatch: pytest.Mon
     # Nor may `vibey hub start | stop | status` read the developer's own `[hub]`, or so find
     # their hub's record and lock (Task 11a fix round).
 
-    monkeypatch.setattr(
-        BootstrapSupport,
-        "acp_user_config",
-        lambda: Path("/nonexistent-vibey-hermetic-test") / "vibey.toml",
-    )
     # Nor may `vibey hub pair | devices | revoke` read the developer's own `[hub]` (Task 11a).
 
     monkeypatch.setattr(
@@ -508,11 +502,6 @@ def _hermetic_web_search(request: pytest.FixtureRequest, monkeypatch: pytest.Mon
     # developer's own `[loops]`, lock or store (SP-LOOPS Task 7): the person's file is looked
     # for in a folder that does not exist, so a write fails instead of landing there.
 
-    monkeypatch.setattr(
-        BootstrapSupport,
-        "acp_user_config",
-        lambda: Path("/nonexistent-vibey-hermetic-test") / "vibey.toml",
-    )
     # Nor may the MCP gateway read the developer's own `[hub]` or `[web]`.
 
     monkeypatch.setattr(

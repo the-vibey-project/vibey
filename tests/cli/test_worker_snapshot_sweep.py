@@ -28,6 +28,9 @@ from vibey.cli.engine.controllers.main import Main
 from vibey.domain.engine.models.config_error import ConfigError
 from vibey.domain.engine.models.phase import Phase
 
+# Taken at import, before the suite's hermetic fixture wraps it (tests/conftest.py).
+real_loop_capabilities_service = BootstrapSupport.loop_capabilities_service
+
 
 class _Logger:
     def __init__(self) -> None:
@@ -213,7 +216,7 @@ async def test_a_project_deadline_longer_than_the_default_keeps_its_live_snapsho
     person.write_text("[loops]\nsnapshot_max_age_days = 1\n", encoding="utf-8")
 
     def composed(run_deadline: timedelta | None = None, **kwargs: object) -> object:
-        return BootstrapSupport.loop_capabilities_service(run_deadline, user_config=person)
+        return real_loop_capabilities_service(run_deadline, user_config=person)
 
     monkeypatch.setattr(BootstrapSupport, "loop_capabilities_service", composed)
     snapshots = person.parent / BootstrapSupport.LOOPS_STORE / "snapshots"

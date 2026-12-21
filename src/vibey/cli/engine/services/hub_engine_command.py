@@ -42,7 +42,7 @@ class HubEngineCommand(HubEngineCommandInterface):
         argv: Sequence[str] = (
             sys.executable,
             "-c",
-            "from vibey.cli.engine.controllers.main import run; run(['serve'])",
+            "from vibey.cli.engine.controllers.main import Main; Main.run(['serve'])",
         ),
         sleep: Callable[[float], None] = time.sleep,
         clock: Callable[[], float] = time.monotonic,

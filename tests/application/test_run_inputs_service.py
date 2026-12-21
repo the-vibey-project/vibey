@@ -26,6 +26,9 @@ import vibey.application.engine.services.run_inputs_service as run_inputs_servic
 from vibey.application.engine.contracts.engine_event import EngineEvent
 from vibey.application.engine.contracts.project_record import ProjectRecord
 from vibey.application.engine.contracts.run_inputs import RunInputs
+from vibey.application.engine.services.interfaces.run_inputs_service_interface import (
+    RunInputsServiceInterface,
+)
 from vibey.application.engine.services.run_inputs_service import RunInputsService
 from vibey.domain.engine.models.event_kind import EventKind
 from vibey.domain.engine.models.input_listing import InputListing
@@ -154,7 +157,7 @@ class _World:
 
 
 def test_the_service_meets_its_interface(tmp_path: Path) -> None:
-    assert isinstance(_World(tmp_path).service, RunInputs)
+    assert isinstance(_World(tmp_path).service, RunInputsServiceInterface)
 
 
 def test_the_store_is_in_the_persons_state_keyed_by_project_never_in_the_checkout(

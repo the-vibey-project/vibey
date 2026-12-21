@@ -550,7 +550,7 @@ def test_host_prints_the_measure_jobs_runner_model_floor_and_log_from_the_declar
     assert lines["runner"] == SETTINGS.host["runner"] and "self-hosted" not in lines["runner"]
     assert lines["model"] == M
     floor = re.search(
-        rf"^{SETTINGS.postgres['floor_constant']}\b[^=]*=\s*(\d+)",
+        rf"^[ \t]*{SETTINGS.postgres['floor_constant']}\b[^=]*=\s*(\d+)",
         (REPO / SETTINGS.postgres["floor_source"]).read_text(encoding="utf-8"),
         re.MULTILINE,
     )

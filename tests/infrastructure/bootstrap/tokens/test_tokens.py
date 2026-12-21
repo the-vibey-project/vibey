@@ -64,7 +64,7 @@ def test_malformed_token() -> None:
 
 def test_uses_constant_time_compare() -> None:
     """The signature comparison must use ``hmac.compare_digest``."""
-    from vibey.infrastructure.bootstrap.tokens import __file__ as tokens_path
+    from vibey.infrastructure.bootstrap.services import invalid_action_token
 
-    source = Path(tokens_path).read_text()
+    source = Path(invalid_action_token.__file__).read_text()
     assert "hmac.compare_digest" in source, "verify_action_token must not compare with =="

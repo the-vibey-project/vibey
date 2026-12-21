@@ -659,7 +659,7 @@ class TestRunWithCapabilities:
                 "vibey.infrastructure.claudeloop.services.scripted.Scripted.resolve_test_agent_from_env"
             ) as scripted,
             patch(
-                "vibey.infrastructure.claudeloop.services.claude_agent_gateway.ClaudeAgentGateway",
+                "vibey.bootstrap.claudeloop.services.runner_context.ClaudeAgentGateway",
                 wraps=ClaudeAgentGateway,
             ) as gateway,
         ):
@@ -790,9 +790,7 @@ class TestRunWithCapabilities:
                 "type": "stdio",
                 "command": sys.executable,
                 "args": [
-                    "-I",
-                    "-m",
-                    ScrubbedExec.LAUNCHER_MODULE,
+                    *ScrubbedExec.LAUNCHER_ARGS,
                     "--allow",
                     "FILES_ROOT",
                     "--",
@@ -1050,7 +1048,7 @@ class TestSnapshotMcpServersInAScriptedRun:
         text = latest.read_text(encoding="utf-8")
         assert json.loads(text)["resources"]["connectors"] == {}
         for leaked in (
-            ScrubbedExec.LAUNCHER_MODULE,
+            ScrubbedExec.LAUNCHER_BOOT,
             "files-server",
             "docs.example.invalid",
             _ALLOWED,

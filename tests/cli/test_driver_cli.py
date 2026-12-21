@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-import vibey.cli.engine.services.driver as driver_module
+import vibey.cli.engine.services.driver_command as driver_command_module
 from vibey.cli.engine.controllers.main import Main
 from vibey.cli.engine.services._utc_clock import _UtcClock
 from vibey.cli.engine.services.driver_command import DriverCommand
@@ -74,7 +74,7 @@ def advance_clock(monkeypatch: pytest.MonkeyPatch) -> Callable[[float], None]:
         def now(self) -> datetime:
             return super().now() + timedelta(seconds=skew["seconds"])
 
-    monkeypatch.setattr(driver_module, "_UtcClock", _Skewed)
+    monkeypatch.setattr(driver_command_module, "_UtcClock", _Skewed)
 
     def advance(seconds: float) -> None:
         skew["seconds"] += seconds

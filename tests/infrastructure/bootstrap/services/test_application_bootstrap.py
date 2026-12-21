@@ -58,6 +58,14 @@ def mock_config_modules():
 from vibey.infrastructure.bootstrap.services.application_bootstrap import ApplicationBootstrap
 
 
+def _self_returning_mock() -> MagicMock:
+    """The patched `telemetry_manager_instance()` accessor: calling it returns the mock itself,
+    so the tests configure and assert on one object."""
+    mock = MagicMock()
+    mock.return_value = mock
+    return mock
+
+
 class TestApplicationBootstrap:
     """Test ApplicationBootstrap initialization and phased startup."""
 
@@ -105,7 +113,8 @@ class TestApplicationBootstrap:
         "vibey.infrastructure.bootstrap.repositories.enhanced_config_repository.EnhancedConfigRepository.create_enhanced_config_repository"
     )
     @patch(
-        "vibey.infrastructure.bootstrap.services.telemetry_manager.TelemetryManager.telemetry_manager_instance"
+        "vibey.infrastructure.bootstrap.services.telemetry_manager.TelemetryManager.telemetry_manager_instance",
+        new_callable=_self_returning_mock,
     )
     def test_initialize_complete_flow(self, mock_telemetry, mock_create_config):
         """Test complete bootstrap initialization flow."""
@@ -142,7 +151,8 @@ class TestApplicationBootstrap:
         "vibey.infrastructure.bootstrap.repositories.enhanced_config_repository.EnhancedConfigRepository.create_enhanced_config_repository"
     )
     @patch(
-        "vibey.infrastructure.bootstrap.services.telemetry_manager.TelemetryManager.telemetry_manager_instance"
+        "vibey.infrastructure.bootstrap.services.telemetry_manager.TelemetryManager.telemetry_manager_instance",
+        new_callable=_self_returning_mock,
     )
     def test_initialize_with_app_insights_from_environment(
         self, mock_telemetry, mock_create_config
@@ -173,7 +183,8 @@ class TestApplicationBootstrap:
         "vibey.infrastructure.bootstrap.repositories.enhanced_config_repository.EnhancedConfigRepository.create_enhanced_config_repository"
     )
     @patch(
-        "vibey.infrastructure.bootstrap.services.telemetry_manager.TelemetryManager.telemetry_manager_instance"
+        "vibey.infrastructure.bootstrap.services.telemetry_manager.TelemetryManager.telemetry_manager_instance",
+        new_callable=_self_returning_mock,
     )
     def test_initialize_with_config_loading_error(self, mock_telemetry, mock_create_config):
         """Test bootstrap handling config loading errors."""
@@ -194,7 +205,8 @@ class TestApplicationBootstrap:
         "vibey.infrastructure.bootstrap.repositories.enhanced_config_repository.EnhancedConfigRepository.create_enhanced_config_repository"
     )
     @patch(
-        "vibey.infrastructure.bootstrap.services.telemetry_manager.TelemetryManager.telemetry_manager_instance"
+        "vibey.infrastructure.bootstrap.services.telemetry_manager.TelemetryManager.telemetry_manager_instance",
+        new_callable=_self_returning_mock,
     )
     def test_initialize_telemetry_upgrade_attempted(self, mock_telemetry, mock_create_config):
         """Test that telemetry upgrade is attempted when config available."""
@@ -221,7 +233,8 @@ class TestApplicationBootstrap:
         "vibey.infrastructure.bootstrap.repositories.enhanced_config_repository.EnhancedConfigRepository.create_enhanced_config_repository"
     )
     @patch(
-        "vibey.infrastructure.bootstrap.services.telemetry_manager.TelemetryManager.telemetry_manager_instance"
+        "vibey.infrastructure.bootstrap.services.telemetry_manager.TelemetryManager.telemetry_manager_instance",
+        new_callable=_self_returning_mock,
     )
     def test_initialize_idempotent(self, mock_telemetry, mock_create_config):
         """Test that initialize can be called multiple times safely."""
@@ -251,7 +264,8 @@ class TestApplicationBootstrap:
         "vibey.infrastructure.bootstrap.repositories.enhanced_config_repository.EnhancedConfigRepository.create_enhanced_config_repository"
     )
     @patch(
-        "vibey.infrastructure.bootstrap.services.telemetry_manager.TelemetryManager.telemetry_manager_instance"
+        "vibey.infrastructure.bootstrap.services.telemetry_manager.TelemetryManager.telemetry_manager_instance",
+        new_callable=_self_returning_mock,
     )
     def test_bootstrap_error_logging(self, mock_telemetry, mock_create_config):
         """Test that bootstrap errors are properly logged."""
@@ -279,7 +293,8 @@ class TestApplicationBootstrapLogging:
         "vibey.infrastructure.bootstrap.repositories.enhanced_config_repository.EnhancedConfigRepository.create_enhanced_config_repository"
     )
     @patch(
-        "vibey.infrastructure.bootstrap.services.telemetry_manager.TelemetryManager.telemetry_manager_instance"
+        "vibey.infrastructure.bootstrap.services.telemetry_manager.TelemetryManager.telemetry_manager_instance",
+        new_callable=_self_returning_mock,
     )
     def test_get_config_repository_before_init(self, mock_telemetry, mock_create_config):
         """Test get_config_repository returns None before initialization."""
@@ -297,7 +312,8 @@ class TestApplicationBootstrapLogging:
         "vibey.infrastructure.bootstrap.repositories.enhanced_config_repository.EnhancedConfigRepository.create_enhanced_config_repository"
     )
     @patch(
-        "vibey.infrastructure.bootstrap.services.telemetry_manager.TelemetryManager.telemetry_manager_instance"
+        "vibey.infrastructure.bootstrap.services.telemetry_manager.TelemetryManager.telemetry_manager_instance",
+        new_callable=_self_returning_mock,
     )
     def test_get_config_repository_after_init(self, mock_telemetry, mock_create_config):
         """Test get_config_repository returns repository after initialization."""
@@ -324,7 +340,8 @@ class TestApplicationBootstrapLogging:
         "vibey.infrastructure.bootstrap.repositories.enhanced_config_repository.EnhancedConfigRepository.create_enhanced_config_repository"
     )
     @patch(
-        "vibey.infrastructure.bootstrap.services.telemetry_manager.TelemetryManager.telemetry_manager_instance"
+        "vibey.infrastructure.bootstrap.services.telemetry_manager.TelemetryManager.telemetry_manager_instance",
+        new_callable=_self_returning_mock,
     )
     def test_is_bootstrap_completed(self, mock_telemetry, mock_create_config):
         """Test is_bootstrap_completed status tracking."""
@@ -353,7 +370,8 @@ class TestApplicationBootstrapLogging:
         "vibey.infrastructure.bootstrap.repositories.enhanced_config_repository.EnhancedConfigRepository.create_enhanced_config_repository"
     )
     @patch(
-        "vibey.infrastructure.bootstrap.services.telemetry_manager.TelemetryManager.telemetry_manager_instance"
+        "vibey.infrastructure.bootstrap.services.telemetry_manager.TelemetryManager.telemetry_manager_instance",
+        new_callable=_self_returning_mock,
     )
     def test_telemetry_upgrade_successful(self, mock_telemetry, mock_create_config):
         """Test successful telemetry upgrade from config."""
@@ -385,7 +403,8 @@ class TestApplicationBootstrapLogging:
         "vibey.infrastructure.bootstrap.repositories.enhanced_config_repository.EnhancedConfigRepository.create_enhanced_config_repository"
     )
     @patch(
-        "vibey.infrastructure.bootstrap.services.telemetry_manager.TelemetryManager.telemetry_manager_instance"
+        "vibey.infrastructure.bootstrap.services.telemetry_manager.TelemetryManager.telemetry_manager_instance",
+        new_callable=_self_returning_mock,
     )
     def test_telemetry_upgrade_failed(self, mock_telemetry, mock_create_config):
         """Test telemetry upgrade fails but bootstrap continues."""
@@ -412,7 +431,8 @@ class TestApplicationBootstrapLogging:
         "vibey.infrastructure.bootstrap.repositories.enhanced_config_repository.EnhancedConfigRepository.create_enhanced_config_repository"
     )
     @patch(
-        "vibey.infrastructure.bootstrap.services.telemetry_manager.TelemetryManager.telemetry_manager_instance"
+        "vibey.infrastructure.bootstrap.services.telemetry_manager.TelemetryManager.telemetry_manager_instance",
+        new_callable=_self_returning_mock,
     )
     def test_finalize_configuration_with_metrics_error(self, mock_telemetry, mock_create_config):
         """Test finalization continues when metrics retrieval fails."""
@@ -437,7 +457,8 @@ class TestApplicationBootstrapLogging:
         "vibey.infrastructure.bootstrap.repositories.enhanced_config_repository.EnhancedConfigRepository.create_enhanced_config_repository"
     )
     @patch(
-        "vibey.infrastructure.bootstrap.services.telemetry_manager.TelemetryManager.telemetry_manager_instance"
+        "vibey.infrastructure.bootstrap.services.telemetry_manager.TelemetryManager.telemetry_manager_instance",
+        new_callable=_self_returning_mock,
     )
     def test_bootstrap_with_secrets_repository(self, mock_telemetry, mock_create_config):
         """Test bootstrap initialization with secrets repository."""
@@ -466,7 +487,8 @@ class TestApplicationBootstrapLogging:
         "vibey.infrastructure.bootstrap.repositories.enhanced_config_repository.EnhancedConfigRepository.create_enhanced_config_repository"
     )
     @patch(
-        "vibey.infrastructure.bootstrap.services.telemetry_manager.TelemetryManager.telemetry_manager_instance"
+        "vibey.infrastructure.bootstrap.services.telemetry_manager.TelemetryManager.telemetry_manager_instance",
+        new_callable=_self_returning_mock,
     )
     def test_config_repository_auto_load_enabled(self, mock_telemetry, mock_create_config):
         """Test that config repository is created with auto_load_to_environ=True."""
@@ -501,10 +523,6 @@ class TestInitializeApplication:
         mock_bootstrap_class.return_value = mock_bootstrap_instance
 
         # Act
-        from vibey.infrastructure.bootstrap.services.application_bootstrap import (
-            ApplicationBootstrap,
-        )
-
         result = ApplicationBootstrap.initialize_application()
 
         # Assert
@@ -523,10 +541,6 @@ class TestInitializeApplication:
         mock_bootstrap_class.return_value = mock_bootstrap_instance
 
         # Act
-        from vibey.infrastructure.bootstrap.services.application_bootstrap import (
-            ApplicationBootstrap,
-        )
-
         result = ApplicationBootstrap.initialize_application(secrets_repository=mock_secrets_repo)
 
         # Assert

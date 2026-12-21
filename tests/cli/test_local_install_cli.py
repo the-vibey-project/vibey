@@ -261,19 +261,22 @@ def test_several_targets_run_in_order_and_stop_at_the_first_failure(
 ) -> None:
     service = _Service(installs=False)
     puller = _Puller(ModelInstallResult(True, True, "pulled"))
-    monkeypatch.setattr(
-        "vibey.infrastructure.engine.services.postgres_local_service.PostgresLocalService",
-        lambda: service,
+    # `vibey install --postgres` builds its service in `Main`; the later steps use the command's.
+    monkeypatch.setattr("vibey.cli.engine.controllers.main.PostgresLocalService", lambda: service)
+    res = _invoke(
+        monkeypatch,
+        _command(service=service, puller=puller),
+        "--postgres",
+        "--database",
+        "--model",
     )
-    res = _invoke(monkeypatch, _command(puller=puller), "--postgres", "--database", "--model")
     assert res.exit_code == 1
     assert service.installed == 1 and puller.calls == []
     ok = _Service()
-    monkeypatch.setattr(
-        "vibey.infrastructure.engine.services.postgres_local_service.PostgresLocalService",
-        lambda: ok,
+    monkeypatch.setattr("vibey.cli.engine.controllers.main.PostgresLocalService", lambda: ok)
+    res = _invoke(
+        monkeypatch, _command(service=ok, puller=puller), "--postgres", "--database", "--model"
     )
-    res = _invoke(monkeypatch, _command(puller=puller), "--postgres", "--database", "--model")
     assert res.exit_code == 0, res.output
     assert (
         res.output.index("installed it")

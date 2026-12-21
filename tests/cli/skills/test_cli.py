@@ -6,10 +6,8 @@ import contextlib
 import importlib
 import io
 import json
-import runpy
 import tempfile
 import unittest
-import warnings
 from pathlib import Path
 from unittest.mock import patch
 
@@ -334,26 +332,25 @@ class IndexCommandTests(unittest.TestCase):
 
 
 class MainModuleTests(unittest.TestCase):
-    def test_python_m_entry_points_exit_with_main_status(self) -> None:
-        for module in ("vibey.cli.skills.__main__", "vibey.cli.skills.services.cli_support"):
-            with self.subTest(module=module):
+    """There is no `python -m` entry; the console scripts name a class method (ADR-0117)."""
+
+    def test_console_script_entry_points_return_main_status(self) -> None:
+        for entry in (CliSupport.main, CliSupport.deprecated_alias_main):
+            with self.subTest(entry=entry.__name__):
                 out = io.StringIO()
                 with (
-                    warnings.catch_warnings(),
                     patch("sys.argv", ["vibey-skills", "path"]),
                     contextlib.redirect_stdout(out),
-                    self.assertRaises(SystemExit) as exit_,
+                    contextlib.redirect_stderr(io.StringIO()),
                 ):
-                    warnings.simplefilter("ignore", RuntimeWarning)
-                    runpy.run_module(module, run_name="__main__")
-                self.assertEqual(exit_.exception.code, 0)
+                    status = entry(["path"])
+                self.assertEqual(status, 0)
                 self.assertTrue(out.getvalue().strip())
 
     def test_importing_the_module_runs_nothing(self) -> None:
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            module = importlib.reload(importlib.import_module("vibey.cli.skills.__main__"))
-        self.assertIs(module.main, CliSupport.main)
+            importlib.reload(importlib.import_module("vibey.cli.skills.services.cli_support"))
         self.assertEqual(out.getvalue(), "")
 
 

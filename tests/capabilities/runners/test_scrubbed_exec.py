@@ -11,10 +11,8 @@ from __future__ import annotations
 
 import io
 import os
-import runpy
 import subprocess
 import sys
-import warnings
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import NoReturn
@@ -175,13 +173,14 @@ def test_main_runs_the_launcher_on_the_process_argv(
     assert "usage" in capsys.readouterr().err
 
 
-def test_python_dash_m_reaches_main(
+def test_the_launcher_boot_reaches_main(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    monkeypatch.setattr(sys, "argv", ["scrubbed_exec"])
-    with warnings.catch_warnings(), pytest.raises(SystemExit) as caught:
-        warnings.simplefilter("ignore", RuntimeWarning)
-        runpy.run_module(ScrubbedExec.LAUNCHER_MODULE, run_name="__main__")
+    """`python -I -c LAUNCHER_BOOT` imports the class and calls its `main`; no `-m` entry exists
+    because the module carries no module-level code."""
+    monkeypatch.setattr(sys, "argv", ["-c"])
+    with pytest.raises(SystemExit) as caught:
+        exec(ScrubbedExec.LAUNCHER_BOOT, {})  # nosec B102
     assert caught.value.code == 2
     assert "usage" in capsys.readouterr().err
 
@@ -189,7 +188,7 @@ def test_python_dash_m_reaches_main(
 def test_the_launcher_args_start_python_in_isolated_mode() -> None:
     """`-I` keeps the run's folder off `sys.path` and ignores every `PYTHON*` variable, so
     nothing the worktree holds runs inside the launcher before it scrubs."""
-    assert ScrubbedExec.LAUNCHER_ARGS == ("-I", "-m", ScrubbedExec.LAUNCHER_MODULE)
+    assert ScrubbedExec.LAUNCHER_ARGS == ("-I", "-c", ScrubbedExec.LAUNCHER_BOOT)
 
 
 def test_a_module_planted_in_the_runs_folder_never_runs_inside_the_launcher(

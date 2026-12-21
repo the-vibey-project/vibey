@@ -42,8 +42,8 @@ class TestCompareSecrets:
             / "vibey"
             / "infrastructure"
             / "bootstrap"
-            / "security"
-            / "__init__.py"
+            / "services"
+            / "security.py"
         )
         text = source.read_text()
         assert "hmac.compare_digest" in text, "compare_secrets must use hmac.compare_digest, not =="

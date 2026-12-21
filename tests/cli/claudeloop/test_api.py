@@ -11,7 +11,12 @@ import sys
 def _run(*args: str) -> subprocess.CompletedProcess[str]:
     env = {**os.environ, "NO_COLOR": "1", "TERM": "dumb"}
     return subprocess.run(
-        [sys.executable, "-m", "vibey.cli.claudeloop.controllers.app", *args],
+        [
+            sys.executable,
+            "-c",
+            "from vibey.cli.claudeloop.controllers.app import App; App.main()",
+            *args,
+        ],
         capture_output=True,
         text=True,
         env=env,

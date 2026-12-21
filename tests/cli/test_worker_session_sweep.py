@@ -29,6 +29,9 @@ from vibey.infrastructure.engine.controllers.session_registry import SessionRegi
 
 pytestmark = pytest.mark.skipif(os.name != "posix", reason="file modes are POSIX")
 
+# Taken at import, before the suite's hermetic fixture wraps it (tests/conftest.py).
+real_session_registry_sweep = BootstrapSupport.session_registry_sweep
+
 
 class _Logger:
     def __init__(self) -> None:
@@ -64,7 +67,7 @@ def _registry_in(monkeypatch: pytest.MonkeyPatch, state: Path) -> SessionRegistr
     monkeypatch.setattr(
         BootstrapSupport,
         "session_registry_sweep",
-        lambda **_: BootstrapSupport.session_registry_sweep(state_dir=state),
+        lambda **_: real_session_registry_sweep(state_dir=state),
     )
     return SessionRegistry(state)
 
@@ -164,7 +167,7 @@ def test_the_composition_sweeps_the_persons_own_hub_state_folder(
     registry = SessionRegistry(state)
     registry.record(_digest(1), _principal(1, time.time() - 1))
 
-    report = BootstrapSupport.session_registry_sweep().sweep()
+    report = real_session_registry_sweep().sweep()
 
     assert report == SessionSweepReport(removed=(f"session:{UUID(int=1)}",), kept=0, refused=())
     assert registry.find(_digest(1)) is None

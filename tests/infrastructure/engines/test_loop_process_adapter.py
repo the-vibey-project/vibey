@@ -2408,9 +2408,7 @@ def _worker_with_secrets(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.mark.parametrize(
     "descriptor",
-    __import__(
-        "vibey.infrastructure.engine.services.claudeloop_local_descriptors", fromlist=["x"]
-    ).ALL_DESCRIPTORS,
+    ClaudeloopLocalDescriptors.all_descriptors(),
     ids=lambda d: d.engine_id.value,
 )
 async def test_every_spawn_of_every_engine_goes_through_the_one_builder(

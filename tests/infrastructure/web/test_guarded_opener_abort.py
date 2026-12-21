@@ -20,14 +20,14 @@ from collections.abc import Iterator
 from typing import Any
 
 import pytest
-from vibey.infrastructure.engine.services.interfaces.abortable_opener_interface import (
-    AbortableOpenerInterface,
-)
 
 from tests.infrastructure.web.searxng_fakes import FakeResponse
 from vibey.infrastructure.engine.models.deadline_exceeded import DeadlineExceeded
 from vibey.infrastructure.engine.services.bounded_request import BoundedRequest
 from vibey.infrastructure.engine.services.guarded_opener import GuardedOpener
+from vibey.infrastructure.engine.services.interfaces.guarded_opener_interface import (
+    GuardedOpenerInterface,
+)
 
 REQUEST = urllib.request.Request("http://127.0.0.1:28180/config")  # noqa: S310 - never opened
 
@@ -86,7 +86,7 @@ def holding(request: pytest.FixtureRequest) -> Iterator[_Holding]:
 
 
 def test_the_opener_can_abort_what_a_thread_opened() -> None:
-    assert isinstance(GuardedOpener("http://127.0.0.1:1"), AbortableOpenerInterface)
+    assert isinstance(GuardedOpener("http://127.0.0.1:1"), GuardedOpenerInterface)
 
 
 @pytest.mark.web_network  # the real opener, against this test's own loopback listener

@@ -249,7 +249,7 @@ def test_doctor_checks_the_selected_profile(tmp_path: Path, monkeypatch) -> None
     monkeypatch.chdir(tmp_path)
     (tmp_path / "claudeloop.toml").write_text(_LOCAL_TABLE)
     from vibey.application.claudeloop.services.doctor_check import DoctorCheck
-    from vibey.bootstrap.claudeloop import bootstrap
+    from vibey.bootstrap.claudeloop.services.runner_context import RunnerContext
 
     seen: dict[str, object] = {}
 
@@ -257,7 +257,7 @@ def test_doctor_checks_the_selected_profile(tmp_path: Path, monkeypatch) -> None
         seen.update(backend=backend, auth_token=auth_token)
         return [DoctorCheck(name="backend", passed=True, detail="ok")]
 
-    monkeypatch.setattr(bootstrap, "build_doctor_environment", lambda: object())
+    monkeypatch.setattr(RunnerContext, "build_doctor_environment", lambda: object())
     monkeypatch.setattr(DoctorCheck, "run_doctor", _fake_run_doctor)
     result = runner.invoke(
         App.app, ["doctor", "--profile", "local"], env={**_ENV, "HOME": str(tmp_path)}

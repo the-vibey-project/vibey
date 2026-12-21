@@ -211,9 +211,7 @@ def test_a_span_is_created_only_when_telemetry_is_really_available(manager, monk
 
 def test_the_module_degrades_when_azure_monitor_is_not_installed(caplog):
     """Reimport the module with the optional imports made to fail."""
-    real_import = (
-        __builtins__["__import__"] if isinstance(__builtins__, dict) else __builtins__.__import__
-    )
+    real_import = importlib.import_module
 
     def refuse(name, *a, **kw):
         if name.startswith("azure.monitor") or name.startswith("opentelemetry"):
@@ -222,12 +220,12 @@ def test_the_module_degrades_when_azure_monitor_is_not_installed(caplog):
 
     saved = sys.modules.pop("vibey.infrastructure.bootstrap.services.telemetry_manager")
     try:
-        with patch("builtins.__import__", refuse), caplog.at_level(logging.DEBUG):
+        with patch("importlib.import_module", refuse), caplog.at_level(logging.DEBUG):
             degraded = importlib.import_module(
                 "vibey.infrastructure.bootstrap.services.telemetry_manager"
             )
-        assert degraded.TELEMETRY_AVAILABLE is False
-        assert degraded.AZURE_FUNCTIONS_INSTRUMENTOR_AVAILABLE is False
+        assert degraded.TelemetryManager.TELEMETRY_AVAILABLE is False
+        assert degraded.TelemetryManager.AZURE_FUNCTIONS_INSTRUMENTOR_AVAILABLE is False
         # Said at debug level, on the module's own logger: a base install that never asked
         # for Azure telemetry printed `WARNING:root:...` on every `vibey` command.
         said = [r for r in caplog.records if "not available" in r.getMessage()]
@@ -249,8 +247,8 @@ def test_the_module_uses_the_functions_instrumentor_when_it_is_installed():
             reimported = importlib.import_module(
                 "vibey.infrastructure.bootstrap.services.telemetry_manager"
             )
-            assert reimported.AZURE_FUNCTIONS_INSTRUMENTOR_AVAILABLE is True
-            assert reimported.AzureFunctionsInstrumentor is instrumentor
+            assert reimported.TelemetryManager.AZURE_FUNCTIONS_INSTRUMENTOR_AVAILABLE is True
+            assert reimported.TelemetryManager.AzureFunctionsInstrumentor is instrumentor
     finally:
         sys.modules["vibey.infrastructure.bootstrap.services.telemetry_manager"] = saved
 

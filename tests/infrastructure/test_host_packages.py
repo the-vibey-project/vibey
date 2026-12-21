@@ -12,9 +12,6 @@ import subprocess
 from pathlib import Path
 
 import pytest
-from vibey.infrastructure.engine.services.interfaces.interfaces_command_executor_interface import (
-    InterfacesCommandExecutorInterface,
-)
 
 from tests.fakes.host import FakeCommandExecutor
 from vibey.domain.engine.models.host_os import HostOs
@@ -27,6 +24,9 @@ from vibey.infrastructure.engine.models.host_packages_command_result import (
 from vibey.infrastructure.engine.services.host_package_runner import HostPackageRunner
 from vibey.infrastructure.engine.services.interfaces.host_package_runner_interface import (
     HostPackageRunnerInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.subprocess_command_executor_interface import (
+    SubprocessCommandExecutorInterface,
 )
 from vibey.infrastructure.engine.services.subprocess_command_executor import (
     SubprocessCommandExecutor,
@@ -494,5 +494,5 @@ def test_runner_and_executor_satisfy_interfaces() -> None:
     runner = make_runner(
         platform="linux", os_release="ID=arch", uid=0, user="alice", executor=executor
     )
-    assert isinstance(executor, InterfacesCommandExecutorInterface)
+    assert isinstance(executor, SubprocessCommandExecutorInterface)
     assert isinstance(runner, HostPackageRunnerInterface)

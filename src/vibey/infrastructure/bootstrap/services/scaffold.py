@@ -14,7 +14,7 @@ class Scaffold(ScaffoldInterface):
 
     @staticmethod
     def _templates_root() -> Path:
-        return Path(__file__).resolve().parent / "templates"
+        return Path(__file__).resolve().parent.parent / "contrib" / "templates"
 
     @staticmethod
     def list_templates() -> list[str]:

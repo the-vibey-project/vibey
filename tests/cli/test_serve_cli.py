@@ -158,8 +158,8 @@ def test_the_cli_imports_without_the_hub_extra() -> None:
         "import sys\n"
         "sys.modules['fastapi'] = None\n"
         "sys.modules['uvicorn'] = None\n"
-        "import vibey.cli.engine.main\n"
-        "assert 'vibey.infrastructure.engine.hub.app' not in sys.modules\n"
+        "import vibey.cli.engine.controllers.main\n"
+        "assert 'vibey.infrastructure.engine.controllers.hub_app_factory' not in sys.modules\n"
     )
     result = subprocess.run(  # noqa: S603 - fixed argv, this interpreter
         [sys.executable, "-c", probe], capture_output=True, text=True, check=False

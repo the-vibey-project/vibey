@@ -68,7 +68,7 @@ _ON = '[telemetry.otlp]\nenabled = true\nservice_name = "demo-svc"\n'
 def factory(monkeypatch: pytest.MonkeyPatch) -> _Factory:
     made = _Factory()
     monkeypatch.setattr(
-        "vibey.infrastructure.engine.services.otlp_exporter_factory.OtlpExporterFactory",
+        "vibey.bootstrap.engine.services.bootstrap_support.OtlpExporterFactory",
         lambda: made,
     )
     return made
@@ -242,7 +242,7 @@ async def test_an_exporter_that_cannot_be_built_never_stops_the_app(
     person(_ON)
     broken = _Factory(fail=True)
     monkeypatch.setattr(
-        "vibey.infrastructure.engine.services.otlp_exporter_factory.OtlpExporterFactory",
+        "vibey.bootstrap.engine.services.bootstrap_support.OtlpExporterFactory",
         lambda: broken,
     )
     a, b, c, d = _database()
@@ -278,7 +278,7 @@ def test_importing_bootstrap_never_needs_the_otlp_extra() -> None:
         "        if name == 'opentelemetry.sdk' or name.startswith('opentelemetry.sdk.'):\n"
         "            raise ModuleNotFoundError(name)\n"
         "sys.meta_path.insert(0, _Block())\n"
-        "import vibey.bootstrap.engine.bootstrap\n"
+        "import vibey.bootstrap.engine.services.bootstrap_support\n"
         "assert not any(m.startswith('opentelemetry.sdk') for m in sys.modules)\n"
     )
     done = subprocess.run(  # noqa: S603 - fixed argv, no shell

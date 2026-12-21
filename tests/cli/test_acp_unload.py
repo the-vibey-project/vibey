@@ -207,10 +207,12 @@ def test_an_unknown_action_is_a_usage_error() -> None:
 
 
 def test_the_real_command_reads_the_users_own_file() -> None:
-    from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
     from vibey.cli.engine.services.acp_unload_command import AcpUnloadCommand
 
-    assert AcpUnloadCommand.acp_unload()._user_config is BootstrapSupport.acp_user_config  # type: ignore[attr-defined]
+    # The hermetic fixture replaces `BootstrapSupport.acp_user_config`; the command was built
+    # with the real one, so compare by identity of the function it holds.
+    user_config = AcpUnloadCommand.acp_unload()._user_config  # type: ignore[attr-defined]
+    assert user_config.__qualname__ == "BootstrapSupport.acp_user_config"
 
 
 def test_on_systemd_a_unit_file_deleted_by_hand_unloads_cleanly_and_clears_the_record(

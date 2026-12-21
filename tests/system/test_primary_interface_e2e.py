@@ -59,7 +59,7 @@ from acp import PROTOCOL_VERSION
 from acp.client.connection import ClientSideConnection
 from acp.schema import ClientCapabilities, Implementation, TextContentBlock
 
-import vibey.infrastructure.engine.controllers.lifecycle as hub_lifecycle
+import vibey.infrastructure.engine.controllers.cli_project_lifecycle as cli_project_lifecycle
 from tests.db_roles import TestDatabaseRoles
 from tests.system.acp_conformance_client import AcpConformanceClient
 from tests.system.acp_isolated_agent import IsolatedAcpAgent
@@ -93,7 +93,7 @@ from vibey.infrastructure.engine.services.scripted_work_plan_producer import (
     ScriptedWorkPlanProducer,
 )
 
-pytestmark = pytest.mark.system
+pytestmark = [pytest.mark.system, pytest.mark.real_acp_user_config]
 ROLES = TestDatabaseRoles.from_environ(os.environ)
 
 SENTENCE: Final = "use vibey to build me a mobile app for ordering pizza online"
@@ -111,7 +111,9 @@ REVIEW_CONFIG: Final[dict[str, object]] = {
 }
 """REVIEW ships no default security command, and a scratch project has no tooling of its own;
 `test_full_worker_faked.py` configures the same two things for the same reasons."""
-CHILD: Final = "import sys; from vibey.cli.engine.controllers.main import run; run(sys.argv[1:])"
+CHILD: Final = (
+    "import sys; from vibey.cli.engine.controllers.main import Main; Main.run(sys.argv[1:])"
+)
 """What the `vibey` console script runs, with the arguments after it."""
 UNSPENDABLE: Final = frozenset({HubScope.SPEND, HubScope.BUMP, HubScope.WORKFLOWS})
 """What the agent principal must never hold (ADR-0100)."""
@@ -361,7 +363,7 @@ class Host:
 async def host(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[Host]:
     HostCommands.ran = []
     HostCommands.skipped = []
-    monkeypatch.setattr(hub_lifecycle, "SubprocessVibeyRunner", HostCommands)
+    monkeypatch.setattr(cli_project_lifecycle, "SubprocessVibeyRunner", HostCommands)
     agent = IsolatedAcpAgent(tmp_path, monkeypatch)
     agent.prepare()
     projects_root = tmp_path / "projects"
@@ -650,7 +652,7 @@ class McpChat(Chat):
         self._process = await asyncio.create_subprocess_exec(
             sys.executable,
             "-c",
-            "from vibey.cli.engine.controllers.main import run; run(['mcp'])",
+            "from vibey.cli.engine.controllers.main import Main; Main.run(['mcp'])",
             cwd=agent.workdir,
             env=agent.environment(),
             stdin=asyncio.subprocess.PIPE,

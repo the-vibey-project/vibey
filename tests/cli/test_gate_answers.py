@@ -233,7 +233,7 @@ def _module_name(root: Path, path: Path) -> str:
 
 def _raised_gate_kinds() -> set[str]:
     """Every gate kind a `HumanGateRequest(...)` in `src/vibey` names. A literal is read as
-    written, a name from the module that uses it; `kind=gate.kind` re-raises a gate that
+    written, a name or `Class.NAME` from the module that uses it; `kind=gate.kind` re-raises a gate that
     already exists and names nothing new. Anything else cannot be read here, and fails."""
     root = Path(vibey.__file__).resolve().parent
     kinds: set[str] = set()
@@ -251,6 +251,20 @@ def _raised_gate_kinds() -> set[str]:
                 kinds.add(getattr(importlib.import_module(_module_name(root, path)), kind.id))
             elif isinstance(kind, ast.Attribute) and kind.attr == "kind":
                 continue
+            elif isinstance(kind, ast.Attribute) and isinstance(kind.value, ast.Name):
+                # `Owner.KIND_CONSTANT`: a class attribute of a class the module can name.
+                module = importlib.import_module(_module_name(root, path))
+                owner = getattr(module, kind.value.id, None)
+                if owner is None:  # imported lazily, inside the method that raises the gate
+                    lazy = next(
+                        imported.module
+                        for imported in ast.walk(tree)
+                        if isinstance(imported, ast.ImportFrom)
+                        and imported.module
+                        and any(alias.name == kind.value.id for alias in imported.names)
+                    )
+                    owner = getattr(importlib.import_module(lazy), kind.value.id)
+                kinds.add(getattr(owner, kind.attr))
             else:
                 unread.append(f"{path.relative_to(root)}:{node.lineno}")
     assert unread == [], f"gate kinds this test cannot read: {unread}"

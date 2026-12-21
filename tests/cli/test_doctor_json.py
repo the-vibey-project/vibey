@@ -254,9 +254,7 @@ def test_a_postgres_install_that_failed_still_prints_a_document_saying_so(monkey
     status = PostgresStatus(False, False, False, None, "could not install")
     install = PostgresInstallResult(False, True, "could not install", status, ())
     with (
-        patch(
-            "vibey.infrastructure.engine.services.postgres_local_service.PostgresLocalService"
-        ) as service,
+        patch("vibey.cli.engine.controllers.main.PostgresLocalService") as service,
         patch(PREFLIGHT, new=preflight()),
     ):
         service.return_value.install.return_value = install

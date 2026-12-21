@@ -71,9 +71,7 @@ def test_server_benchmark_persists_measured_default(
         "vibey.cli.qwenloop.controllers.qwenloop_app.QwenloopApp._server_for",
         lambda _config: (Server(), Profiles.PORTABLE),
     )
-    monkeypatch.setattr(
-        "vibey.infrastructure.qwenloop.services.dispatch_benchmark.DispatchBenchmark", Benchmark
-    )
+    monkeypatch.setattr("vibey.cli.qwenloop.controllers.qwenloop_app.DispatchBenchmark", Benchmark)
     monkeypatch.setattr(
         "vibey.cli.qwenloop.controllers.qwenloop_app.user_cache_path", lambda _name: tmp_path
     )
@@ -122,9 +120,7 @@ def test_server_benchmark_starts_unhealthy_server(
     monkeypatch.setattr(
         "vibey.cli.qwenloop.controllers.qwenloop_app.QwenloopApp._wait_until_ready", wait
     )
-    monkeypatch.setattr(
-        "vibey.infrastructure.qwenloop.services.dispatch_benchmark.DispatchBenchmark", Benchmark
-    )
+    monkeypatch.setattr("vibey.cli.qwenloop.controllers.qwenloop_app.DispatchBenchmark", Benchmark)
     monkeypatch.setattr(
         "vibey.cli.qwenloop.controllers.qwenloop_app.user_cache_path", lambda _name: tmp_path
     )
@@ -153,9 +149,7 @@ def test_server_benchmark_reports_runtime_failure(monkeypatch: pytest.MonkeyPatc
         "vibey.cli.qwenloop.controllers.qwenloop_app.QwenloopApp._server_for",
         lambda _config: (Server(), Profiles.PORTABLE),
     )
-    monkeypatch.setattr(
-        "vibey.infrastructure.qwenloop.services.dispatch_benchmark.DispatchBenchmark", Benchmark
-    )
+    monkeypatch.setattr("vibey.cli.qwenloop.controllers.qwenloop_app.DispatchBenchmark", Benchmark)
     response = runner.invoke(QwenloopApp.app, ["server", "benchmark"])
     assert response.exit_code == 1
     assert "benchmark unavailable" in response.stderr
@@ -262,10 +256,8 @@ def test_server_and_tool_commands(monkeypatch: pytest.MonkeyPatch) -> None:
         async def stop(self, _info):  # type: ignore[no-untyped-def]
             return None
 
-    monkeypatch.setattr(
-        "vibey.infrastructure.qwenloop.controllers.llama_cpp_server.LlamaCppServer", Server
-    )
-    monkeypatch.setattr("vibey.infrastructure.qwenloop.controllers.vllm_server.VllmServer", Server)
+    monkeypatch.setattr("vibey.cli.qwenloop.controllers.qwenloop_app.LlamaCppServer", Server)
+    monkeypatch.setattr("vibey.cli.qwenloop.controllers.qwenloop_app.VllmServer", Server)
     assert runner.invoke(QwenloopApp.app, ["server", "status"]).exit_code == 0
     assert runner.invoke(QwenloopApp.app, ["server", "start"]).exit_code == 0
     assert runner.invoke(QwenloopApp.app, ["server", "stop"]).exit_code == 0
@@ -304,12 +296,8 @@ def test_run_statuses(
         async def run(self, **kwargs):  # type: ignore[no-untyped-def]
             return RunState(str(kwargs["run_id"]), status=status)
 
-    monkeypatch.setattr(
-        "vibey.infrastructure.qwenloop.controllers.llama_cpp_server.LlamaCppServer", Server
-    )
-    monkeypatch.setattr(
-        "vibey.application.qwenloop.services.autonomous_runner.AutonomousRunner", FakeRunner
-    )
+    monkeypatch.setattr("vibey.cli.qwenloop.controllers.qwenloop_app.LlamaCppServer", Server)
+    monkeypatch.setattr("vibey.cli.qwenloop.controllers.qwenloop_app.AutonomousRunner", FakeRunner)
     result = runner.invoke(QwenloopApp.app, ["run", str(plan), "--cwd", str(tmp_path)])
     assert result.exit_code == expected
 
@@ -325,9 +313,7 @@ def test_run_start_and_unavailable(monkeypatch: pytest.MonkeyPatch, tmp_path: Pa
         async def start(self, _profile):  # type: ignore[no-untyped-def]
             raise OSError("missing")
 
-    monkeypatch.setattr(
-        "vibey.infrastructure.qwenloop.controllers.llama_cpp_server.LlamaCppServer", Server
-    )
+    monkeypatch.setattr("vibey.cli.qwenloop.controllers.qwenloop_app.LlamaCppServer", Server)
     result = runner.invoke(QwenloopApp.app, ["run", str(plan), "--cwd", str(tmp_path)])
     assert result.exit_code == 1
     assert "unavailable" in result.stderr
@@ -349,9 +335,7 @@ def test_run_still_accepts_the_retired_desktop_notifications_flag(
         async def start(self, _profile):  # type: ignore[no-untyped-def]
             raise OSError("missing")
 
-    monkeypatch.setattr(
-        "vibey.infrastructure.qwenloop.controllers.llama_cpp_server.LlamaCppServer", Server
-    )
+    monkeypatch.setattr("vibey.cli.qwenloop.controllers.qwenloop_app.LlamaCppServer", Server)
     result = runner.invoke(QwenloopApp.app, ["run", str(plan), "--cwd", str(tmp_path), flag])
     assert result.exit_code == 1, result.output
     assert "unavailable" in result.stderr
@@ -379,12 +363,8 @@ def test_run_waits_for_new_server(monkeypatch: pytest.MonkeyPatch, tmp_path: Pat
     async def ready(_server, value, **_kwargs):  # type: ignore[no-untyped-def]
         return value
 
-    monkeypatch.setattr(
-        "vibey.infrastructure.qwenloop.controllers.llama_cpp_server.LlamaCppServer", Server
-    )
-    monkeypatch.setattr(
-        "vibey.application.qwenloop.services.autonomous_runner.AutonomousRunner", FakeRunner
-    )
+    monkeypatch.setattr("vibey.cli.qwenloop.controllers.qwenloop_app.LlamaCppServer", Server)
+    monkeypatch.setattr("vibey.cli.qwenloop.controllers.qwenloop_app.AutonomousRunner", FakeRunner)
     monkeypatch.setattr(
         "vibey.cli.qwenloop.controllers.qwenloop_app.QwenloopApp._wait_until_ready", ready
     )
@@ -396,9 +376,7 @@ def test_server_start_reports_unavailable(monkeypatch: pytest.MonkeyPatch) -> No
         async def start(self, _profile):  # type: ignore[no-untyped-def]
             raise OSError("missing runtime")
 
-    monkeypatch.setattr(
-        "vibey.infrastructure.qwenloop.controllers.llama_cpp_server.LlamaCppServer", Server
-    )
+    monkeypatch.setattr("vibey.cli.qwenloop.controllers.qwenloop_app.LlamaCppServer", Server)
     result = runner.invoke(QwenloopApp.app, ["server", "start", "--backend", "llama.cpp"])
     assert result.exit_code == 1
     assert "unavailable" in result.stderr
@@ -442,9 +420,7 @@ def test_turn_worker_hosts_a_healthy_server(monkeypatch: pytest.MonkeyPatch) -> 
         "vibey.cli.qwenloop.controllers.qwenloop_app.QwenloopApp._server_for",
         lambda _config: (Server(), Profiles.PORTABLE),
     )
-    monkeypatch.setattr(
-        "vibey.infrastructure.qwenloop.services.rabbit_mq_turn_worker.RabbitMqTurnWorker", Worker
-    )
+    monkeypatch.setattr("vibey.cli.qwenloop.controllers.qwenloop_app.RabbitMqTurnWorker", Worker)
     result = runner.invoke(QwenloopApp.app, ["server", "turn-worker"])
     assert result.exit_code == 0
     assert Worker.seen == ("amqp://broker", info)
@@ -486,9 +462,7 @@ def test_turn_worker_starts_server_and_reports_worker_failure(
     monkeypatch.setattr(
         "vibey.cli.qwenloop.controllers.qwenloop_app.QwenloopApp._wait_until_ready", ready
     )
-    monkeypatch.setattr(
-        "vibey.infrastructure.qwenloop.services.rabbit_mq_turn_worker.RabbitMqTurnWorker", Worker
-    )
+    monkeypatch.setattr("vibey.cli.qwenloop.controllers.qwenloop_app.RabbitMqTurnWorker", Worker)
     result = runner.invoke(QwenloopApp.app, ["server", "turn-worker"])
     assert result.exit_code == 1
     assert "turn worker unavailable" in result.stderr
@@ -499,10 +473,8 @@ def test_server_stop_when_nothing_is_running(monkeypatch: pytest.MonkeyPatch) ->
         def inspect(self, _profile):  # type: ignore[no-untyped-def]
             return None
 
-    monkeypatch.setattr(
-        "vibey.infrastructure.qwenloop.controllers.llama_cpp_server.LlamaCppServer", Server
-    )
-    monkeypatch.setattr("vibey.infrastructure.qwenloop.controllers.vllm_server.VllmServer", Server)
+    monkeypatch.setattr("vibey.cli.qwenloop.controllers.qwenloop_app.LlamaCppServer", Server)
+    monkeypatch.setattr("vibey.cli.qwenloop.controllers.qwenloop_app.VllmServer", Server)
     result = runner.invoke(QwenloopApp.app, ["server", "stop"])
     assert result.exit_code == 0
     assert "not running" in result.stdout
@@ -695,12 +667,8 @@ def test_storm_sweep_reports_per_repo_status_and_tally(
             status = RunStatus.COMPLETED if kwargs["cwd"].name == "a" else RunStatus.FAILED
             return RunState(str(kwargs["run_id"]), status=status, turns=3)
 
-    monkeypatch.setattr(
-        "vibey.infrastructure.qwenloop.controllers.llama_cpp_server.LlamaCppServer", Server
-    )
-    monkeypatch.setattr(
-        "vibey.application.qwenloop.services.autonomous_runner.AutonomousRunner", FakeRunner
-    )
+    monkeypatch.setattr("vibey.cli.qwenloop.controllers.qwenloop_app.LlamaCppServer", Server)
+    monkeypatch.setattr("vibey.cli.qwenloop.controllers.qwenloop_app.AutonomousRunner", FakeRunner)
     monkeypatch.setattr(
         "vibey.infrastructure.qwenloop.services.github.Github.list_repo_names",
         lambda _owner: ["a", "b"],
@@ -832,12 +800,8 @@ def test_storm_retries_a_failed_item_until_it_converges(
             status = RunStatus.FAILED if calls == 1 else RunStatus.COMPLETED
             return RunState(str(kwargs["run_id"]), status=status, turns=2)
 
-    monkeypatch.setattr(
-        "vibey.infrastructure.qwenloop.controllers.llama_cpp_server.LlamaCppServer", Server
-    )
-    monkeypatch.setattr(
-        "vibey.application.qwenloop.services.autonomous_runner.AutonomousRunner", FakeRunner
-    )
+    monkeypatch.setattr("vibey.cli.qwenloop.controllers.qwenloop_app.LlamaCppServer", Server)
+    monkeypatch.setattr("vibey.cli.qwenloop.controllers.qwenloop_app.AutonomousRunner", FakeRunner)
     monkeypatch.setattr(
         "vibey.infrastructure.qwenloop.services.github.Github.list_open_issues",
         lambda _owner, _repo: [RepoItem(1, "fix", "")],
@@ -894,12 +858,8 @@ def test_storm_reports_failed_turns_for_the_current_item(
             status, turns = next(outcomes)
             return RunState(str(kwargs["run_id"]), status=status, turns=turns)
 
-    monkeypatch.setattr(
-        "vibey.infrastructure.qwenloop.controllers.llama_cpp_server.LlamaCppServer", Server
-    )
-    monkeypatch.setattr(
-        "vibey.application.qwenloop.services.autonomous_runner.AutonomousRunner", FakeRunner
-    )
+    monkeypatch.setattr("vibey.cli.qwenloop.controllers.qwenloop_app.LlamaCppServer", Server)
+    monkeypatch.setattr("vibey.cli.qwenloop.controllers.qwenloop_app.AutonomousRunner", FakeRunner)
     monkeypatch.setattr(
         "vibey.infrastructure.qwenloop.services.github.Github.list_open_issues",
         lambda _owner, _repo: [RepoItem(1, "first", ""), RepoItem(2, "second", "")],
@@ -940,9 +900,7 @@ def test_storm_reports_a_successful_empty_backlog_without_starting_a_run(
         async def health(self, _info):  # type: ignore[no-untyped-def]
             return True
 
-    monkeypatch.setattr(
-        "vibey.infrastructure.qwenloop.controllers.llama_cpp_server.LlamaCppServer", Server
-    )
+    monkeypatch.setattr("vibey.cli.qwenloop.controllers.qwenloop_app.LlamaCppServer", Server)
     monkeypatch.setattr(
         "vibey.infrastructure.qwenloop.services.github.Github.list_open_issues",
         lambda _owner, _repo: [],
@@ -987,9 +945,7 @@ def test_storm_continues_past_unavailable_repo(
         async def start(self, _profile):  # type: ignore[no-untyped-def]
             raise OSError("no runtime")
 
-    monkeypatch.setattr(
-        "vibey.infrastructure.qwenloop.controllers.llama_cpp_server.LlamaCppServer", Server
-    )
+    monkeypatch.setattr("vibey.cli.qwenloop.controllers.qwenloop_app.LlamaCppServer", Server)
     monkeypatch.setattr(
         "vibey.infrastructure.qwenloop.services.github.Github.list_open_issues",
         lambda _owner, _repo: None,
@@ -1055,7 +1011,7 @@ class RecordingRunner:
 def recording_runner(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, object]]:
     RecordingRunner.calls = []
     monkeypatch.setattr(
-        "vibey.application.qwenloop.services.autonomous_runner.AutonomousRunner", RecordingRunner
+        "vibey.cli.qwenloop.controllers.qwenloop_app.AutonomousRunner", RecordingRunner
     )
     return RecordingRunner.calls
 
@@ -1065,12 +1021,8 @@ def _no_managed_servers(monkeypatch: pytest.MonkeyPatch) -> None:
         def __init__(self, *_args, **_kwargs):  # type: ignore[no-untyped-def]
             raise AssertionError("an endpoint run must never build a managed server")
 
-    monkeypatch.setattr(
-        "vibey.infrastructure.qwenloop.controllers.llama_cpp_server.LlamaCppServer", Forbidden
-    )
-    monkeypatch.setattr(
-        "vibey.infrastructure.qwenloop.controllers.vllm_server.VllmServer", Forbidden
-    )
+    monkeypatch.setattr("vibey.cli.qwenloop.controllers.qwenloop_app.LlamaCppServer", Forbidden)
+    monkeypatch.setattr("vibey.cli.qwenloop.controllers.qwenloop_app.VllmServer", Forbidden)
 
 
 def test_run_attaches_to_the_endpoint_named_by_flag(
@@ -1422,9 +1374,7 @@ def test_server_status_shows_a_managed_servers_own_token(monkeypatch: pytest.Mon
         def inspect(self, _profile):  # type: ignore[no-untyped-def]
             return info
 
-    monkeypatch.setattr(
-        "vibey.infrastructure.qwenloop.controllers.llama_cpp_server.LlamaCppServer", Server
-    )
+    monkeypatch.setattr("vibey.cli.qwenloop.controllers.qwenloop_app.LlamaCppServer", Server)
     status = json.loads(runner.invoke(QwenloopApp.app, ["server", "status"]).stdout)
     assert status["token"] == "per-launch"
 
@@ -1458,7 +1408,7 @@ def test_server_start_honours_vllm_and_the_configured_timeout_and_window(
         seen["timeout"] = timeout_seconds
         return value
 
-    monkeypatch.setattr("vibey.infrastructure.qwenloop.controllers.vllm_server.VllmServer", Vllm)
+    monkeypatch.setattr("vibey.cli.qwenloop.controllers.qwenloop_app.VllmServer", Vllm)
     monkeypatch.setattr(
         "vibey.cli.qwenloop.controllers.qwenloop_app.QwenloopApp._wait_until_ready", ready
     )
@@ -1620,6 +1570,7 @@ def test_a_run_on_a_model_without_tools_says_it_is_using_the_text_protocol(
 class RecordingGateway:
     """Stands in for McpGateway: remembers how it was discovered and how often it was closed."""
 
+    CONFIG_ENV = "QWENLOOP_MCP_CONFIG"
     made: list["RecordingGateway"] = []
 
     def __init__(self, how: str, **kwargs: object) -> None:
@@ -1646,9 +1597,7 @@ class RecordingGateway:
 @pytest.fixture
 def recording_gateway(monkeypatch: pytest.MonkeyPatch) -> list[RecordingGateway]:
     RecordingGateway.made = []
-    monkeypatch.setattr(
-        "vibey.infrastructure.qwenloop.services.mcp_gateway.McpGateway", RecordingGateway
-    )
+    monkeypatch.setattr("vibey.cli.qwenloop.controllers.qwenloop_app.McpGateway", RecordingGateway)
     return RecordingGateway.made
 
 
@@ -1699,9 +1648,7 @@ async def test_the_pool_is_closed_when_the_run_ends_however_it_ends(
                 await asyncio.sleep(0)
             return RunState(str(kwargs["run_id"]), status=statuses[outcome], turns=1)
 
-    monkeypatch.setattr(
-        "vibey.application.qwenloop.services.autonomous_runner.AutonomousRunner", Runner
-    )
+    monkeypatch.setattr("vibey.cli.qwenloop.controllers.qwenloop_app.AutonomousRunner", Runner)
     limits = McpLimits(request_timeout_seconds=7.0)
     task = asyncio.create_task(
         QwenloopApp._run_plan(
@@ -1745,9 +1692,7 @@ def test_a_run_stopped_by_sigterm_closes_its_servers_and_exits_130(
         async def run(self, **_kwargs):  # type: ignore[no-untyped-def]
             raise asyncio.CancelledError
 
-    monkeypatch.setattr(
-        "vibey.application.qwenloop.services.autonomous_runner.AutonomousRunner", Stopped
-    )
+    monkeypatch.setattr("vibey.cli.qwenloop.controllers.qwenloop_app.AutonomousRunner", Stopped)
     monkeypatch.setenv("QWENLOOP_BASE_URL", "http://127.0.0.1:11434/v1")
     monkeypatch.setattr("urllib.request.urlopen", FakeHttp())
     _no_managed_servers(monkeypatch)

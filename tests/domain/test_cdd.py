@@ -5,7 +5,6 @@ import json
 
 import pytest
 
-import vibey.domain.engine.services.cdd as cdd
 from vibey.domain.engine.models.cdd_scope import CddScope
 from vibey.domain.engine.models.event_kind import EventKind
 from vibey.domain.engine.models.trajectory import Trajectory
@@ -150,13 +149,6 @@ def test_a_lost_fact_outranks_a_better_total() -> None:
 def test_the_scopes_and_trajectories_are_the_documented_vocabulary() -> None:
     assert [s.value for s in CddScope] == ["project", "phase", "epic", "item"]
     assert [t.value for t in Trajectory] == ["converging", "neutral", "diverging"]
-    assert set(cdd.__all__) == {
-        "CddDistance",
-        "CddScope",
-        "Trajectory",
-        "TrajectoryClassifier",
-        "TRAJECTORIES",
-    }
 
 
 def test_the_trajectory_kind_is_a_ledger_event_kind() -> None:

@@ -214,7 +214,7 @@ def test_sql_ship_failure_bumps_error(sql_handler) -> None:
         sql_handler,
         "_ship",
         return_value=__import__(
-            "vibey.infrastructure.bootstrap.transports._base", fromlist=["ShipResult"]
+            "vibey.infrastructure.bootstrap.models.ship_result", fromlist=["ShipResult"]
         ).ShipResult(ok=False, count=0),
     ):
         sql_handler.emit(log_record())

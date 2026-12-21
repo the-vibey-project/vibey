@@ -6,9 +6,6 @@ from pathlib import Path
 from uuid import UUID
 
 import pytest
-from vibey.infrastructure.engine.services.interfaces.git_integration_branch_interface import (
-    GitIntegrationBranchInterface,
-)
 
 from vibey.domain.engine.models.foreign_branch_refused import ForeignBranchRefused
 from vibey.domain.engine.services.worktree_naming import WorktreeNaming
@@ -17,6 +14,9 @@ from vibey.infrastructure.engine.services.clean_git_env_subprocess_executor impo
 )
 from vibey.infrastructure.engine.services.git_worktree_manager import GitWorktreeManager
 from vibey.infrastructure.engine.services.integration_branch import IntegrationBranch
+from vibey.infrastructure.engine.services.interfaces.integration_branch_interface import (
+    IntegrationBranchInterface,
+)
 
 PROJECT = UUID("893c4fc1-542e-411e-a10a-3aef784b1540")
 OTHER = UUID("11111111-2222-3333-4444-555555555555")
@@ -65,7 +65,7 @@ async def test_merge_item_accumulates_multiple_non_conflicting_items(repo: Path)
     path = await integration.ensure()
     assert (path / "a.txt").exists()
     assert (path / "b.txt").exists()
-    assert isinstance(integration, GitIntegrationBranchInterface)
+    assert isinstance(integration, IntegrationBranchInterface)
 
 
 async def test_merge_item_detects_a_real_conflict_and_leaves_a_clean_worktree(repo: Path) -> None:

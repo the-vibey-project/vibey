@@ -8,7 +8,6 @@ from datetime import UTC, datetime
 from uuid import UUID
 
 import pytest
-from vibey.domain.engine.services.interfaces.string_value_interface import StringValueInterface
 
 from vibey.domain.engine.models.adapter_exclusion import (
     AdapterExclusion,
@@ -227,5 +226,5 @@ def test_classes_satisfy_their_interfaces() -> None:
     assert isinstance(PaidFallbackDeclaration("claudeloop", "service", ()), PaidFallbackDeclaration)
     assert isinstance(_routed(), LoopRoutedRecord)
     assert isinstance(_measurement(), LoopMeasurement)
-    assert isinstance(ExclusionReason.NO_WEIGHT, StringValueInterface)
-    assert isinstance(MeasurementSubject.PROBE, StringValueInterface)
+    assert isinstance(ExclusionReason.NO_WEIGHT, str)
+    assert isinstance(MeasurementSubject.PROBE, str)

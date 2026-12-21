@@ -88,7 +88,7 @@ auth_ttl_hours = 24
 # The module that declares which gate kinds may time out to their default
 # (`DEFAULT_ANSWER_KEYS`), and the gate kinds REVIEW raises (`approval`, then the deployment
 # opt-in `choice`). Read from the source, never restated.
-gate_timeout_module = "src/vibey/domain/engine/gate_timeout.py"
+gate_timeout_module = "src/vibey/domain/engine/services/gate_timeout_policy.py"
 gate_timeout_mapping = "DEFAULT_ANSWER_KEYS"
 review_gate_kinds = ["approval", "choice"]
 

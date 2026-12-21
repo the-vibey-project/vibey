@@ -453,7 +453,7 @@ def test_acp_clients_launch_vibey_acp_or_the_python_fallback_running_acp() -> No
         "/venv/bin/python3",
         (
             "-c",
-            "import sys; from vibey.cli.engine.controllers.main import run; run(['acp', *sys.argv[1:]])",
+            "import sys; from vibey.cli.engine.controllers.main import Main; Main.run(['acp', *sys.argv[1:]])",
         ),
     )
 
@@ -589,7 +589,7 @@ def test_a_python_fallback_entry_keeps_its_flags_when_the_launcher_changes() -> 
         "command": "/usr/bin/python3",
         "args": [
             "-c",
-            "from vibey.cli.engine.controllers.main import run; run(['acp'])",
+            "from vibey.cli.engine.controllers.main import Main; Main.run(['acp'])",
             "--no-bootstrap",
         ],
     }
@@ -890,7 +890,7 @@ def test_the_python_fallback_passes_the_persons_flags_through() -> None:
         .resolve_launch(which_vibey=None, python_executable=sys.executable, protocol="acp")
         .args[1]
     )
-    probe = code.replace("from vibey.cli.engine.controllers.main import run; run(", "print(")
+    probe = code.replace("from vibey.cli.engine.controllers.main import Main; Main.run(", "print(")
     shown = subprocess.run(  # noqa: S603 - this interpreter, a fixed program
         [sys.executable, "-c", probe, "--no-bootstrap"], capture_output=True, text=True, check=True
     ).stdout
@@ -903,7 +903,7 @@ def test_an_entry_on_the_earlier_fallback_keeps_its_flags_on_the_new_one() -> No
         "command": "/usr/bin/python3",
         "args": [
             "-c",
-            "from vibey.cli.engine.controllers.main import run; run(['acp'])",
+            "from vibey.cli.engine.controllers.main import Main; Main.run(['acp'])",
             "--no-bootstrap",
         ],
     }

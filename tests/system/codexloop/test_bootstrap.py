@@ -294,7 +294,7 @@ def test_unwind_success_path(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
         "vibey.bootstrap.codexloop.services.bootstrap.Bootstrap.run_is_live", lambda *a, **k: False
     )
     monkeypatch.setattr(
-        "vibey.infrastructure.codexloop.repositories.git_save_point_store.GitSavePointStore",
+        "vibey.bootstrap.codexloop.services.bootstrap.GitSavePointStore",
         lambda **k: _Store(),
     )
     result = Bootstrap.unwind_savepoint("1", cwd=tmp_path, backup=False)

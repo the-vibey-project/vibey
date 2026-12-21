@@ -43,9 +43,12 @@ def test_adx_ship_with_kusto_mock() -> None:
     h = AdxHandler(cluster_uri="https://c", database="db", flush_interval=3600.0)
     mock_client = MagicMock()
     with patch.object(h, "_get_client", return_value=mock_client):
-        with patch("vibey.infrastructure.bootstrap.transports.adx.DataFormat", create=True):
+        with patch(
+            "vibey.infrastructure.bootstrap.controllers.adx_handler.DataFormat", create=True
+        ):
             with patch(
-                "vibey.infrastructure.bootstrap.transports.adx.IngestionProperties", create=True
+                "vibey.infrastructure.bootstrap.controllers.adx_handler.IngestionProperties",
+                create=True,
             ):
                 rec = logging.LogRecord("s", logging.INFO, __file__, 1, "m", None, None)
                 h.setFormatter(logging.Formatter("%(message)s"))

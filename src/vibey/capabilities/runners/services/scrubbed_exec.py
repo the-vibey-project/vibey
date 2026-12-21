@@ -1,7 +1,7 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """Starts a local MCP server with only the environment variables the person allowed (R7).
 
-A runner starts a `local` server as `python -I -m vibey.capabilities.runners.services.scrubbed_exec
+A runner starts a `local` server as `python -I -c "<LAUNCHER_BOOT>"
 --allow NAME ... -- COMMAND ARGS...` (`LAUNCHER_ARGS`). `-I` is isolated mode: the folder the
 server starts in (the run's worktree) is not on `sys.path`, and no `PYTHON*` variable is read, so
 a planted `shutil.py` or a `PYTHONSTARTUP` cannot run inside the launcher before it scrubs. The
@@ -36,7 +36,11 @@ class ScrubbedExec(ScrubbedExecInterface):
 
     """What a runner passes to `python -m` to start a local MCP server through this launcher."""
 
-    LAUNCHER_ARGS: Final = ("-I", "-m", LAUNCHER_MODULE)
+    LAUNCHER_BOOT: Final = f"from {LAUNCHER_MODULE} import ScrubbedExec; ScrubbedExec.main()"
+
+    """The program `-c` runs: a module with no module-level code cannot be started by `-m`."""
+
+    LAUNCHER_ARGS: Final = ("-I", "-c", LAUNCHER_BOOT)
 
     """Everything a runner passes to the interpreter before the launcher's own arguments. `-I`
 (isolated mode) keeps the server's folder off `sys.path` and ignores every `PYTHON*` variable, so
@@ -112,7 +116,7 @@ nothing in the worktree runs before the scrub. Every runner builds its launcher 
 
     @staticmethod
     def main() -> NoReturn:
-        """Module-level because `python -m vibey.capabilities.runners.services.scrubbed_exec` needs a
-        module-level entry point; it only hands the process's argv and environment to the class.
+        """The entry point `LAUNCHER_BOOT` calls; it only hands the process's argv and environment
+        to the class.
         `sys.stderr` is read here, not at import, so a replaced stream is the one written to."""
         raise SystemExit(ScrubbedExec(err=sys.stderr).run(sys.argv[1:], os.environ))

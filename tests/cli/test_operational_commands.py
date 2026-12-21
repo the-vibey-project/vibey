@@ -1047,9 +1047,7 @@ def test_install_postgres_reports_success() -> None:
     result = PostgresInstallResult(
         ok=True, changed=True, detail="installed", status=status, commands=()
     )
-    with patch(
-        "vibey.infrastructure.engine.services.postgres_local_service.PostgresLocalService"
-    ) as service_cls:
+    with patch("vibey.cli.engine.controllers.main.PostgresLocalService") as service_cls:
         service_cls.return_value.install.return_value = result
         res = runner.invoke(Main.app, ["install", "--postgres"])
 
@@ -1068,9 +1066,7 @@ def test_install_postgres_reports_failure() -> None:
     result = PostgresInstallResult(
         ok=False, changed=False, detail="no package manager", status=status, commands=()
     )
-    with patch(
-        "vibey.infrastructure.engine.services.postgres_local_service.PostgresLocalService"
-    ) as service_cls:
+    with patch("vibey.cli.engine.controllers.main.PostgresLocalService") as service_cls:
         service_cls.return_value.install.return_value = result
         res = runner.invoke(Main.app, ["install", "--postgres"])
 
@@ -1107,9 +1103,7 @@ def test_doctor_can_install_postgres_explicitly() -> None:
     )
     result = PostgresInstallResult(True, True, "installed", status, ())
     with (
-        patch(
-            "vibey.infrastructure.engine.services.postgres_local_service.PostgresLocalService"
-        ) as service_cls,
+        patch("vibey.cli.engine.controllers.main.PostgresLocalService") as service_cls,
         patch(
             "vibey.infrastructure.engine.services.loop_process_adapter.LoopProcessAdapter.preflight",
             new=AsyncMock(return_value=PreflightResult(installed=True, version="1", auth_ok=True)),
@@ -1133,9 +1127,7 @@ def test_doctor_install_postgres_failure_exits_one() -> None:
     status = PostgresStatus(False, False, False, None, "could not install")
     result = PostgresInstallResult(False, True, "could not install", status, ())
     with (
-        patch(
-            "vibey.infrastructure.engine.services.postgres_local_service.PostgresLocalService"
-        ) as service_cls,
+        patch("vibey.cli.engine.controllers.main.PostgresLocalService") as service_cls,
         patch(
             "vibey.infrastructure.engine.services.loop_process_adapter.LoopProcessAdapter.preflight",
             new=AsyncMock(return_value=PreflightResult(installed=True, version="1", auth_ok=True)),
@@ -2846,7 +2838,7 @@ def test_operator_command_explains_itself_when_the_extra_is_not_installed() -> N
     import sys
     from unittest.mock import patch
 
-    with patch.dict(sys.modules, {"vibey.infrastructure.engine.operator": None}):
+    with patch.dict(sys.modules, {"vibey.infrastructure.engine.controllers.handlers": None}):
         res = runner.invoke(Main.app, ["operator"])
 
     assert res.exit_code == 1
@@ -3007,7 +2999,7 @@ def test_recover_stop_workers_stops_them_first_and_then_resets_the_leases(
     stopper = _FakeWorkerStopper()
 
     with patch(
-        "vibey.infrastructure.engine.services.worker_stopper.WorkerStopper",
+        "vibey.cli.engine.controllers.main.WorkerStopper",
         new=MagicMock(return_value=stopper),
     ):
         result = runner.invoke(
@@ -3027,7 +3019,7 @@ def test_recover_stop_workers_refuses_to_reset_while_a_worker_survives(tmp_path:
     stopper = _FakeWorkerStopper(survivors=(4242,))
 
     with patch(
-        "vibey.infrastructure.engine.services.worker_stopper.WorkerStopper",
+        "vibey.cli.engine.controllers.main.WorkerStopper",
         new=MagicMock(return_value=stopper),
     ):
         refused = runner.invoke(
@@ -3048,7 +3040,7 @@ def test_recover_stop_workers_dry_run_lists_the_workers_and_signals_none(tmp_pat
     stopper = _FakeWorkerStopper()
 
     with patch(
-        "vibey.infrastructure.engine.services.worker_stopper.WorkerStopper",
+        "vibey.cli.engine.controllers.main.WorkerStopper",
         new=MagicMock(return_value=stopper),
     ):
         result = runner.invoke(

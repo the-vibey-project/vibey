@@ -263,10 +263,10 @@ class TestSavepointsCommand:
         monkeypatch.chdir(tmp_path)
         directory = _run_dir(tmp_path)
         run_id = directory.read_meta().run_id
-        from vibey.bootstrap.claudeloop import bootstrap_ops
+        from vibey.bootstrap.claudeloop.services.bootstrap_ops import BootstrapOps
 
         monkeypatch.setattr(
-            bootstrap_ops,
+            BootstrapOps,
             "list_savepoints",
             lambda cwd, run_id=None: [
                 {
@@ -300,10 +300,10 @@ class TestUnwindCommand:
         directory = _run_dir(tmp_path)
         directory.update_meta(status="finished")
         run_id = directory.read_meta().run_id
-        from vibey.bootstrap.claudeloop import bootstrap_ops
+        from vibey.bootstrap.claudeloop.services.bootstrap_ops import BootstrapOps
 
         monkeypatch.setattr(
-            bootstrap_ops,
+            BootstrapOps,
             "unwind_savepoint",
             lambda cwd, to, *, backup=True, run_id=None: {
                 "to_n": 1,
@@ -322,10 +322,10 @@ class TestUnwindCommand:
         directory = _run_dir(tmp_path)
         directory.update_meta(status="finished")
         run_id = directory.read_meta().run_id
-        from vibey.bootstrap.claudeloop import bootstrap_ops
+        from vibey.bootstrap.claudeloop.services.bootstrap_ops import BootstrapOps
 
         monkeypatch.setattr(
-            bootstrap_ops,
+            BootstrapOps,
             "unwind_savepoint",
             lambda cwd, to, *, backup=True, run_id=None: {
                 "to_n": 1,
@@ -776,9 +776,9 @@ class TestDoctorCommand:
     def test_doctor_all_checks_pass(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
         from vibey.application.claudeloop.services.doctor_check import DoctorCheck
-        from vibey.bootstrap.claudeloop import bootstrap
+        from vibey.bootstrap.claudeloop.services.runner_context import RunnerContext
 
-        monkeypatch.setattr(bootstrap, "build_doctor_environment", lambda: object())
+        monkeypatch.setattr(RunnerContext, "build_doctor_environment", lambda: object())
         monkeypatch.setattr(
             DoctorCheck,
             "run_doctor",
@@ -790,9 +790,9 @@ class TestDoctorCommand:
     def test_doctor_failing_check_exits_nonzero(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
         from vibey.application.claudeloop.services.doctor_check import DoctorCheck
-        from vibey.bootstrap.claudeloop import bootstrap
+        from vibey.bootstrap.claudeloop.services.runner_context import RunnerContext
 
-        monkeypatch.setattr(bootstrap, "build_doctor_environment", lambda: object())
+        monkeypatch.setattr(RunnerContext, "build_doctor_environment", lambda: object())
         monkeypatch.setattr(
             DoctorCheck,
             "run_doctor",
@@ -1009,12 +1009,12 @@ class TestWatchCommand:
         monkeypatch.chdir(tmp_path)
         directory = _run_dir(tmp_path)
         run_id = directory.read_meta().run_id
-        from vibey.bootstrap.claudeloop import bootstrap_ops
+        from vibey.bootstrap.claudeloop.services.bootstrap_ops import BootstrapOps
 
         def raise_runtime(*a, **kw):
             raise RuntimeError("boom")
 
-        monkeypatch.setattr(bootstrap_ops, "watch_bus", raise_runtime)
+        monkeypatch.setattr(BootstrapOps, "watch_bus", raise_runtime)
         result = runner.invoke(App.app, ["watch", "--no-follow", "--run-id", run_id], env=_ENV)
         assert result.exit_code == 1
         assert "boom" in result.output
@@ -1498,14 +1498,14 @@ class TestConnectorErrorPaths:
         monkeypatch.chdir(tmp_path)
         directory = _run_dir(tmp_path)
         run_id = directory.read_meta().run_id
-        from vibey.bootstrap.claudeloop import bootstrap_ops
+        from vibey.bootstrap.claudeloop.services.bootstrap_ops import BootstrapOps
 
         class _FakeStore:
             def list_connectors(self):
                 return {"myconn": {"url": "http://x"}}
 
         monkeypatch.setattr(
-            bootstrap_ops,
+            BootstrapOps,
             "get_resource_store",
             lambda cwd, run_id=None: _FakeStore(),
         )
@@ -1523,10 +1523,10 @@ class TestResearchStatusWithItems:
         monkeypatch.chdir(tmp_path)
         directory = _run_dir(tmp_path)
         run_id = directory.read_meta().run_id
-        from vibey.bootstrap.claudeloop import bootstrap_ops
+        from vibey.bootstrap.claudeloop.services.bootstrap_ops import BootstrapOps
 
         monkeypatch.setattr(
-            bootstrap_ops,
+            BootstrapOps,
             "research_status",
             lambda cwd, run_id=None: [{"query": "test", "status": "pending"}],
         )
@@ -1544,10 +1544,10 @@ class TestResponseCopy:
         monkeypatch.chdir(tmp_path)
         directory = _run_dir(tmp_path)
         run_id = directory.read_meta().run_id
-        from vibey.bootstrap.claudeloop import bootstrap_ops
+        from vibey.bootstrap.claudeloop.services.bootstrap_ops import BootstrapOps
 
         monkeypatch.setattr(
-            bootstrap_ops,
+            BootstrapOps,
             "copy_response",
             lambda cwd, run_id=None: "assistant response text",
         )
@@ -1563,10 +1563,10 @@ class TestResponseCopy:
         monkeypatch.chdir(tmp_path)
         directory = _run_dir(tmp_path)
         run_id = directory.read_meta().run_id
-        from vibey.bootstrap.claudeloop import bootstrap_ops
+        from vibey.bootstrap.claudeloop.services.bootstrap_ops import BootstrapOps
 
         monkeypatch.setattr(
-            bootstrap_ops,
+            BootstrapOps,
             "copy_response",
             lambda cwd, run_id=None: "",
         )

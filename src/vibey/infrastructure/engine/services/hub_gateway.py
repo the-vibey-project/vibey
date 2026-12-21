@@ -123,7 +123,7 @@ class HubGateway(HubGatewayInterface):
                 [
                     sys.executable,
                     "-c",
-                    "from vibey.cli.engine.controllers.main import run; run(['hub', 'start'])",
+                    "from vibey.cli.engine.controllers.main import Main; Main.run(['hub', 'start'])",
                 ],
                 cwd=cwd,
                 stdin=subprocess.DEVNULL,

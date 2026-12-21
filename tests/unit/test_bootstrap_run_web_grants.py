@@ -30,6 +30,10 @@ from vibey.domain.engine.models.session_web_state import SessionWebState
 from vibey.infrastructure.engine.models.serving_record import ServingRecord
 from vibey.infrastructure.engine.repositories.local_token_store import LocalTokenStore
 
+# Captured at import, before the suite's hermetic fixture wraps the class attribute, so the
+# composition's own defaults are what is tested.
+_REAL_RUN_WEB_GRANTS = BootstrapSupport.run_web_grants
+
 RUN = UUID("00000000-0000-4000-8000-000000000009")
 
 
@@ -102,5 +106,5 @@ def test_by_default_the_state_folder_is_the_persons_own_hub_state(
             return None
 
     monkeypatch.setattr(bootstrap, "RunningHub", _Hub)
-    BootstrapSupport.run_web_grants(timedelta(hours=2)).open(RUN, _run_folder(tmp_path))
+    _REAL_RUN_WEB_GRANTS(timedelta(hours=2)).open(RUN, _run_folder(tmp_path))
     assert seen == [state]

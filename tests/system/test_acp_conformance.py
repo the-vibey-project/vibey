@@ -69,6 +69,8 @@ from vibey.domain.engine.models.provenance import Provenance
 from vibey.domain.engine.services.gate_notice import GateNotice
 from vibey.domain.engine.services.ledger import Ledger
 
+pytestmark = pytest.mark.real_acp_user_config
+
 WAIT: Final = 30.0
 """The bound on every wait: met in well under a second on a healthy machine; only a broken
 agent (or a badly loaded runner) gets near it."""

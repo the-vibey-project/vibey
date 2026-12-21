@@ -7,11 +7,9 @@ from datetime import UTC, datetime, timedelta
 from time import monotonic
 
 import pytest
-from vibey.application.runners.services.interfaces.api_gateway_interface import ApiGatewayInterface
 
 from tests.application.codexloop.fakes import (
     FakeAgentGateway,
-    FakeApiGateway,
     FakeAuditLog,
     FakeCapacityProbe,
     FakeClock,
@@ -86,7 +84,6 @@ _PROTOCOL_CASES: list[tuple[str, object, type[object]]] = [
     ("StateBus", FakeStateBus(), StateBusInterface),
     ("SavePointStore", FakeSavePointStore(), SavePointStoreInterface),
     ("RunSnapshotSink", FakeRunSnapshotSink(), RunSnapshotSinkInterface),
-    ("ApiGateway", FakeApiGateway(), ApiGatewayInterface),
     ("RunResources", FakeRunResources(), RunResourcesInterface),
 ]
 

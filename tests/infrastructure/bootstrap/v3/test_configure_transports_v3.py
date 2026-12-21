@@ -57,7 +57,9 @@ def test_configure_adx_env(monkeypatch) -> None:
     monkeypatch.setenv("ADX_CLUSTER_URI", "https://cluster")
     monkeypatch.setenv("ADX_DATABASE", "db")
     monkeypatch.setenv("ADX_LOGGING_ENABLED", "1")
-    with patch("vibey.infrastructure.bootstrap.transports.adx.StreamingIngestClient", create=True):
+    with patch(
+        "vibey.infrastructure.bootstrap.controllers.adx_handler.StreamingIngestClient", create=True
+    ):
         Transports.configure_transports()
     try:
         assert Transports.list_transports()["adx"]["enabled"] is True

@@ -74,7 +74,7 @@ def test_guard_moves_fd1_to_stderr_and_returns_a_private_stdout() -> None:
     script = textwrap.dedent(
         """
         import os, subprocess, sys
-        from vibey.infrastructure.engine.acp.stdio_transport import StdioTransport
+        from vibey.infrastructure.engine.services.stdio_transport import StdioTransport
 
         private = StdioTransport().guard()
         print("print-noise")
@@ -295,7 +295,7 @@ def test_guard_gives_children_a_stdin_that_holds_no_protocol_bytes() -> None:
     script = textwrap.dedent(
         """
         import asyncio, subprocess, sys
-        from vibey.infrastructure.engine.acp.stdio_transport import StdioTransport
+        from vibey.infrastructure.engine.services.stdio_transport import StdioTransport
 
         transport = StdioTransport()
         private = transport.guard()

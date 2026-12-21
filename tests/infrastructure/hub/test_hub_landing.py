@@ -11,7 +11,8 @@ import base64
 import hashlib
 import re
 
-from tests.infrastructure.hub.test_hub_app import HOST, SECURITY_HEADERS, _app, _client
+from tests.infrastructure.hub.test_hub_app import HOST, _app, _client
+from vibey.infrastructure.engine.controllers.engine_app import EngineApp
 from vibey.infrastructure.engine.controllers.hub_landing_page import HubLandingPage
 from vibey.infrastructure.engine.services.interfaces.hub_landing_page_interface import (
     HubLandingPageInterface,
@@ -74,7 +75,7 @@ async def test_a_browser_gets_the_page_with_no_credential() -> None:
     assert "The vibey hub is running" in response.text
     # Its own, narrower-than-default-for-styling policy; every other hardening header stays.
     assert response.headers[CSP] == HubLandingPage.hub_landing_page().content_security_policy()
-    for name, value in SECURITY_HEADERS.items():
+    for name, value in EngineApp.SECURITY_HEADERS.items():
         if name != CSP:
             assert response.headers[name] == value
 
@@ -85,14 +86,14 @@ async def test_the_front_door_holds_no_data_and_the_api_still_needs_a_credential
         api = await client.get("/api/v1/projects", headers={"host": HOST})
     assert door.status_code == 200 and api.status_code == 401
     # Every route that is not the front door keeps the hub's own policy, refusals included.
-    assert api.headers[CSP] == SECURITY_HEADERS[CSP]
+    assert api.headers[CSP] == EngineApp.SECURITY_HEADERS[CSP]
 
 
 async def test_the_page_answers_only_a_host_the_hub_answers() -> None:
     async with _client(_app()) as client:
         response = await client.get("/", headers={"host": "evil.example"})
     assert response.status_code == 421
-    assert response.headers[CSP] == SECURITY_HEADERS[CSP]
+    assert response.headers[CSP] == EngineApp.SECURITY_HEADERS[CSP]
 
 
 async def test_the_front_door_is_not_part_of_the_contract() -> None:

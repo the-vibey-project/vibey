@@ -249,7 +249,8 @@ def test_multi_queue_router_send() -> None:
     client.get_queue_sender.return_value = sender
     router = MultiQueueRouter(client)
     with patch(
-        "vibey.infrastructure.bootstrap.servicebus.async_ext.ServiceBusMessage", create=True
+        "vibey.infrastructure.bootstrap.controllers.multi_queue_router.ServiceBusMessage",
+        create=True,
     ):
         router.send("q1", b"hello")
     sender.send_messages.assert_called_once()

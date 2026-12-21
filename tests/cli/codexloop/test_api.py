@@ -12,7 +12,12 @@ def _run(*args: str) -> subprocess.CompletedProcess[str]:
     env = {**os.environ, "NO_COLOR": "1", "TERM": "dumb"}
     env.pop("OPENAI_API_KEY", None)
     return subprocess.run(
-        [sys.executable, "-m", "vibey.cli.codexloop.controllers.app_support", *args],
+        [
+            sys.executable,
+            "-c",
+            "from vibey.cli.codexloop.controllers.app_support import AppSupport; AppSupport.main()",
+            *args,
+        ],
         capture_output=True,
         text=True,
         env=env,

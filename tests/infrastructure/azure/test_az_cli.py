@@ -11,9 +11,6 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
-from vibey.infrastructure.engine.services.interfaces.az_cli_executor_interface import (
-    AzCliExecutorInterface,
-)
 
 from vibey.domain.engine.models.cost_boundary import CostBoundary
 from vibey.domain.engine.models.identity_authority import IdentityAuthority
@@ -29,6 +26,9 @@ from vibey.infrastructure.engine.models.command_result import CommandResult
 from vibey.infrastructure.engine.models.mutation_not_authorized import MutationNotAuthorized
 from vibey.infrastructure.engine.services.az_cli_client_adapter import AzCliClientAdapter
 from vibey.infrastructure.engine.services.az_cli_subprocess_executor import AzCliSubprocessExecutor
+from vibey.infrastructure.engine.services.interfaces.az_cli_subprocess_executor_interface import (
+    AzCliSubprocessExecutorInterface,
+)
 from vibey.infrastructure.engine.services.unsupported_topology import UnsupportedTopology
 
 NOW = datetime(2026, 8, 19, tzinfo=UTC)
@@ -265,7 +265,7 @@ def test_the_default_executor_is_the_az_one_not_the_git_one() -> None:
     adapter = AzCliClientAdapter()
 
     assert isinstance(adapter.executor, AzCliSubprocessExecutor)
-    assert isinstance(adapter.executor, AzCliExecutorInterface)
+    assert isinstance(adapter.executor, AzCliSubprocessExecutorInterface)
 
 
 def test_the_az_environment_is_declared_and_carries_no_vibey_secret(

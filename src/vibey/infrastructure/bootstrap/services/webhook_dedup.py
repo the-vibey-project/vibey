@@ -12,12 +12,12 @@ Three primitives that compose into a full webhook handler:
 the right ordering: validation token → rate limit → JSON parse → per-entry
 clientState → dedup → background dispatch → 202 Accepted.
 
-Note: this module deliberately does NOT use ``from __future__ import
-annotations``. FastAPI resolves type hints at route-registration time via
-``typing.get_type_hints``; stringified annotations referring to lazily-
-imported names (``Request``, ``BackgroundTasks``) can't be resolved by
-``get_type_hints`` outside the function's closure, and FastAPI then treats
-them as query parameters (422 errors).
+Note: FastAPI resolves type hints at route-registration time via
+``typing.get_type_hints``; stringified annotations (this module uses
+``from __future__ import annotations``) referring to lazily-imported names
+(``Request``, ``BackgroundTasks``) can't be resolved outside the function's
+closure, and FastAPI then treats them as query parameters (422 errors). The
+route handler's annotations are therefore set to the real classes below.
 """
 
 from __future__ import annotations
@@ -201,6 +201,11 @@ class WebhookDedup(WebhookDedupInterface):
 
             return Response(status_code=202)
 
+        _webhook.__annotations__ = {
+            "request": Request,
+            "background_tasks": BackgroundTasks,
+            "return": Response,
+        }
         # `app` is Any, so register by call: a decorator expression typed Any makes
         # the decorated function untyped under mypy --strict (untyped-decorator).
         app.post(path, include_in_schema=False)(_webhook)

@@ -56,21 +56,19 @@ class HostClients(HostClientsInterface):
 
     SERVER_NAME: Final = "vibey"
 
-    PYTHON_FALLBACK_CODE: Final = (
-        "import sys; from vibey.cli.engine.controllers.main import run; run(['mcp', *sys.argv[1:]])"
-    )
+    PYTHON_FALLBACK_CODE: Final = "import sys; from vibey.cli.engine.controllers.main import Main; Main.run(['mcp', *sys.argv[1:]])"
 
     PYTHON_FALLBACK_CODES: Final[Mapping[ClientProtocol, str]] = {
         "mcp": PYTHON_FALLBACK_CODE,
-        "acp": "import sys; from vibey.cli.engine.controllers.main import run; run(['acp', *sys.argv[1:]])",
+        "acp": "import sys; from vibey.cli.engine.controllers.main import Main; Main.run(['acp', *sys.argv[1:]])",
     }
 
     """`python -c CODE [flags...]`: the flags after the code reach `vibey mcp` / `vibey acp`, as they
 do after the console script's own `mcp` / `acp`."""
 
     EARLIER_FALLBACK_CODES: Final[Mapping[ClientProtocol, str]] = {
-        "mcp": "from vibey.cli.engine.controllers.main import run; run(['mcp'])",
-        "acp": "from vibey.cli.engine.controllers.main import run; run(['acp'])",
+        "mcp": "from vibey.cli.engine.controllers.main import Main; Main.run(['mcp'])",
+        "acp": "from vibey.cli.engine.controllers.main import Main; Main.run(['acp'])",
     }
 
     """The fallback vibey wrote before it passed flags through; an entry carrying it is rewritten,

@@ -82,7 +82,7 @@ def _run(project: Path, user: Path, home: Path, monkeypatch: pytest.MonkeyPatch)
     monkeypatch.setattr(sys, "platform", "darwin")
     # pytest's folders are under $TMPDIR, which the supervisor rightly calls volatile (10.h).
     monkeypatch.setattr(
-        "vibey.infrastructure.engine.services.supervisor_host.SupervisorHost",
+        "vibey.bootstrap.engine.services.bootstrap_support.SupervisorHost",
         functools.partial(SupervisorHost, temp_roots=lambda: (Path("/volatile"),)),
     )
     parts: dict[str, Any] = {}
@@ -272,6 +272,7 @@ class _Channel:
     client_capabilities: dict[str, Any] = {}
 
 
+@pytest.mark.real_acp_user_config
 def test_a_relative_xdg_config_home_never_makes_a_project_file_the_users(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:

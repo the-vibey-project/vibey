@@ -60,7 +60,7 @@ from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
 from vibey.infrastructure.engine.controllers.serve_lock import ServeLock
 from vibey.infrastructure.engine.models.local_token import LocalToken
 
-AGENT_CODE: Final = "from vibey.cli.engine.controllers.main import run; run(['acp'])"
+AGENT_CODE: Final = "from vibey.cli.engine.controllers.main import Main; Main.run(['acp'])"
 """What the `vibey` console script runs, with `acp` as its arguments."""
 LINE_LIMIT: Final = 16_777_216 + 1
 """`[acp] max_message_bytes`' default and its newline: no frame vibey sends is longer."""

@@ -16,17 +16,44 @@ class ServicesExtraFieldsFormatter(logging.Formatter, ServicesExtraFieldsFormatt
     in the output, making structured logging data visible in console output.
     """
 
+    # The attributes every LogRecord carries; anything else came from `extra={...}`. Held here,
+    # not on BootstrapLogging: that module configures logging while it is being imported (inside
+    # an Azure Functions worker) and its first record is formatted by this class.
+    _STANDARD_LOG_RECORD_ATTRS = {
+        "args",
+        "asctime",
+        "created",
+        "exc_info",
+        "exc_text",
+        "filename",
+        "funcName",
+        "levelname",
+        "levelno",
+        "lineno",
+        "message",
+        "module",
+        "msecs",
+        "msg",
+        "name",
+        "pathname",
+        "process",
+        "processName",
+        "relativeCreated",
+        "stack_info",
+        "taskName",
+        "thread",
+        "threadName",
+    }
+
     def format(self, record: logging.LogRecord) -> str:
         # Get the base formatted message
-        from vibey.infrastructure.bootstrap.services.bootstrap_logging import BootstrapLogging
-
         base_message = super().format(record)
 
         # Extract extra fields (attributes not in standard LogRecord)
         extra_fields = {
             key: value
             for key, value in record.__dict__.items()
-            if key not in BootstrapLogging._STANDARD_LOG_RECORD_ATTRS
+            if key not in self._STANDARD_LOG_RECORD_ATTRS
         }
 
         # Append extra fields if present

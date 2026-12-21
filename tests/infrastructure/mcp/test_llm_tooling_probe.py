@@ -109,7 +109,7 @@ def test_without_a_launcher_the_python_fallback_is_what_counts(tmp_path: Path) -
         "command": "/usr/bin/python3",
         "args": [
             "-c",
-            "import sys; from vibey.cli.engine.controllers.main import run; run(['acp', *sys.argv[1:]])",
+            "import sys; from vibey.cli.engine.controllers.main import Main; Main.run(['acp', *sys.argv[1:]])",
         ],
         "env": {},
     }

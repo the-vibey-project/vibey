@@ -3,12 +3,12 @@ import asyncio
 import os
 
 import pytest
-from vibey.infrastructure.engine.services.interfaces.git_executor_interface import (
-    GitExecutorInterface,
-)
 
 from vibey.infrastructure.engine.services.clean_git_env_subprocess_executor import (
     CleanGitEnvSubprocessExecutor,
+)
+from vibey.infrastructure.engine.services.interfaces.clean_git_env_subprocess_executor_interface import (
+    CleanGitEnvSubprocessExecutorInterface,
 )
 
 
@@ -91,4 +91,4 @@ def test_the_git_environment_is_the_system_basics_and_no_machine_wide_config(
 
 
 def test_the_executor_declares_its_interface() -> None:
-    assert isinstance(CleanGitEnvSubprocessExecutor(), GitExecutorInterface)
+    assert isinstance(CleanGitEnvSubprocessExecutor(), CleanGitEnvSubprocessExecutorInterface)

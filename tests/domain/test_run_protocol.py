@@ -9,7 +9,6 @@ from typing import Any
 from uuid import UUID
 
 import pytest
-from vibey.domain.engine.services.interfaces.string_value_interface import StringValueInterface
 
 from vibey.domain.engine.contracts.route_request import RouteRequest
 from vibey.domain.engine.contracts.run_request import RunRequest
@@ -371,4 +370,4 @@ def test_classes_satisfy_their_interfaces() -> None:
     assert isinstance(_control(), RunControl)
     assert isinstance(RunSupersede("k", 0), RunSupersede)
     assert isinstance(RouteCandidate("claudeloop", 1), RouteCandidate)
-    assert isinstance(RunStatus.EXITED, StringValueInterface)
+    assert isinstance(RunStatus.EXITED, str)

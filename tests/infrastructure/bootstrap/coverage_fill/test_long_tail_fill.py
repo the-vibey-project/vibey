@@ -302,9 +302,11 @@ def test_noise_suppression_skips_blanks_and_duplicates():
 )
 def test_one_broken_source_does_not_empty_the_metrics_snapshot(monkeypatch, target):
     module = {
-        "usage_snapshot": "vibey.infrastructure.bootstrap.services.openai",
-        "bootstrap_initialized": "vibey.infrastructure.bootstrap.services.bootstrap_bootstrap",
-        "_last_settle_age_seconds": "vibey.infrastructure.bootstrap.services.heartbeat",
+        "usage_snapshot": "vibey.infrastructure.bootstrap.services.openai.Openai",
+        "bootstrap_initialized": (
+            "vibey.infrastructure.bootstrap.services.bootstrap_bootstrap.BootstrapBootstrap"
+        ),
+        "_last_settle_age_seconds": "vibey.infrastructure.bootstrap.services.heartbeat.Heartbeat",
     }[target]
     with patch(f"{module}.{target}", side_effect=RuntimeError("source is down")):
         snapshot = Metrics.build_metrics_snapshot()

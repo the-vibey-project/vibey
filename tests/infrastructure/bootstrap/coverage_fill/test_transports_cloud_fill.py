@@ -17,7 +17,6 @@ import pytest
 
 import vibey.infrastructure.bootstrap.controllers.adx_handler as adx_mod
 import vibey.infrastructure.bootstrap.controllers.event_hubs_handler as eh_mod
-import vibey.infrastructure.bootstrap.services.panther as panther_mod
 from vibey.infrastructure.bootstrap.controllers.adx_handler import AdxHandler
 from vibey.infrastructure.bootstrap.controllers.event_hubs_handler import EventHubsHandler
 from vibey.infrastructure.bootstrap.controllers.panther_handler import PantherHandler
@@ -476,7 +475,10 @@ def test_without_requests_the_panther_transport_disables_itself(monkeypatch, cap
     monkeypatch.setenv("PANTHER_LOG_SOURCE_ID", "src")
     monkeypatch.setenv("PANTHER_LOG_SOURCE_TOKEN", "tok")
     with (
-        patch.object(panther_mod, "PantherHandler", side_effect=ImportError("no requests")),
+        patch(
+            "vibey.infrastructure.bootstrap.controllers.panther_handler.PantherHandler",
+            side_effect=ImportError("no requests"),
+        ),
         caplog.at_level(logging.DEBUG),
     ):
         assert Panther.make_panther_handler() is None

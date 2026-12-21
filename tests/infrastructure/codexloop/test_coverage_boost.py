@@ -36,7 +36,9 @@ async def test_sleeper_sleeps_when_future(monkeypatch: pytest.MonkeyPatch) -> No
     async def fake_sleep(delay: float) -> None:
         slept.append(delay)
 
-    monkeypatch.setattr("vibey.infrastructure.codexloop.clock.anyio.sleep", fake_sleep)
+    monkeypatch.setattr(
+        "vibey.infrastructure.codexloop.services.anyio_sleeper.anyio.sleep", fake_sleep
+    )
     clock = FakeClock(datetime(2026, 1, 1, tzinfo=UTC))
     sleeper = AnyioSleeper(clock)
     await sleeper.sleep_until(clock.now() + timedelta(seconds=2))

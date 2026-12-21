@@ -25,6 +25,10 @@ from vibey.application.engine.services.loop_capabilities_service import LoopCapa
 from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
 from vibey.capabilities.runners.services.snapshot_document_store import SnapshotDocumentStore
 
+# Captured at import, before the suite's hermetic fixture wraps the class attribute, so the
+# composition's own defaults are what is tested.
+_REAL_LOOP_CAPABILITIES_SERVICE = BootstrapSupport.loop_capabilities_service
+
 
 def _shipped(tmp_path: Path) -> Path:
     root = tmp_path / "wheel"
@@ -86,7 +90,7 @@ def test_by_default_the_person_is_acp_user_config_and_the_deadline_the_engines(
 
     monkeypatch.setattr(BootstrapSupport, "loops_snapshot_pruner", _Pruner)
 
-    BootstrapSupport.loop_capabilities_service().sweep()
+    _REAL_LOOP_CAPABILITIES_SERVICE().sweep()
 
     # The person's one day is shorter than a three-day session: the deadline and an hour win.
     assert ages == [(timedelta(days=3) + timedelta(hours=1)).total_seconds()]
@@ -97,9 +101,7 @@ def test_the_suite_never_reaches_the_developers_own_loops(
 ) -> None:
     """The hermetic fixture in `tests/conftest.py` wraps the module's copy: what the worker
     composes in a test resolves from a person in pytest's own folder."""
-    assert (
-        BootstrapSupport.loop_capabilities_service is not BootstrapSupport.loop_capabilities_service
-    )
+    assert BootstrapSupport.loop_capabilities_service is not _REAL_LOOP_CAPABILITIES_SERVICE
     service = BootstrapSupport.loop_capabilities_service(timedelta(hours=1))
     person = service._user_config  # noqa: SLF001
     assert person.is_relative_to(tmp_path_factory.getbasetemp())

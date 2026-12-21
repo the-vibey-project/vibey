@@ -72,16 +72,17 @@ def test_the_module_self_configures_inside_an_azure_functions_worker(monkeypatch
     import importlib
     import sys
 
+    from vibey.infrastructure.bootstrap.services.bootstrap_logger import BootstrapLogger
+
     monkeypatch.setenv("FUNCTIONS_WORKER_RUNTIME", "python")
+    monkeypatch.setattr(BootstrapLogger, "_configured", False)
     saved_module = sys.modules.pop("vibey.infrastructure.bootstrap.services.bootstrap_logging")
     root = logging.getLogger()
     saved_handlers = list(root.handlers)
     try:
-        reimported = importlib.import_module(
-            "vibey.infrastructure.bootstrap.services.bootstrap_logging"
-        )
-        # A fresh class object, so its flag reflects only this import.
-        assert reimported.BootstrapLogger.is_bootstrap_configured() is True
+        importlib.import_module("vibey.infrastructure.bootstrap.services.bootstrap_logging")
+        # The flag was reset above, so it reflects only this import.
+        assert BootstrapLogger.is_bootstrap_configured() is True
     finally:
         root.handlers[:] = saved_handlers
         sys.modules["vibey.infrastructure.bootstrap.services.bootstrap_logging"] = saved_module
@@ -182,6 +183,8 @@ def test_a_send_that_fails_marks_the_row_failed_and_drains_on(caplog):
     ]
 
     with patch.object(outbox_mod, "Outbox") as outbox_cls:
+        # `drain_outbox` reaches its logger through the module's `Outbox` name.
+        outbox_cls._logger = Outbox._logger
         outbox = outbox_cls.return_value
         outbox.claim.return_value = True
         sender = MagicMock(side_effect=[RuntimeError("broker refused"), None])

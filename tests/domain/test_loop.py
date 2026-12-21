@@ -5,7 +5,6 @@
 import dataclasses
 
 import pytest
-from vibey.domain.engine.services.interfaces.string_value_interface import StringValueInterface
 
 from vibey.domain.engine.models.candidate import Candidate
 from vibey.domain.engine.models.capability import Capability
@@ -129,5 +128,5 @@ def test_the_tables_are_read_only() -> None:
 def test_classes_satisfy_their_interfaces() -> None:
     assert isinstance(LoopMembership(), LoopMembershipInterface)
     assert isinstance(EngineLoop.loop_membership(), LoopMembershipInterface)
-    assert isinstance(Loop.PAIDLOOP, StringValueInterface)
+    assert isinstance(Loop.PAIDLOOP, str)
     assert isinstance(UnrecognizedLoopId("x"), UnrecognizedValue)

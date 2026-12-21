@@ -21,6 +21,8 @@ pytestmark = pytest.mark.integration
 
 runner = CliRunner(env={"_TYPER_FORCE_DISABLE_TERMINAL": "1"})
 
+real_on_a_terminal = Main._on_a_terminal
+
 
 @pytest.fixture(autouse=True)
 async def _use_test_database(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -84,4 +86,4 @@ def test_a_person_is_at_the_terminal_only_when_input_and_output_both_are_one(
     for stdin, stdout, expected in [(True, True, True), (True, False, False), (False, True, False)]:
         monkeypatch.setattr("sys.stdin", Stream(stdin))
         monkeypatch.setattr("sys.stdout", Stream(stdout))
-        assert Main._on_a_terminal() is expected
+        assert real_on_a_terminal() is expected

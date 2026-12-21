@@ -18,32 +18,6 @@ class BootstrapLogging(BootstrapLoggingInterface):
     It ensures logging works immediately and transitions smoothly to full telemetry.
     """
 
-    _STANDARD_LOG_RECORD_ATTRS = {
-        "args",
-        "asctime",
-        "created",
-        "exc_info",
-        "exc_text",
-        "filename",
-        "funcName",
-        "levelname",
-        "levelno",
-        "lineno",
-        "message",
-        "module",
-        "msecs",
-        "msg",
-        "name",
-        "pathname",
-        "process",
-        "processName",
-        "relativeCreated",
-        "stack_info",
-        "taskName",
-        "thread",
-        "threadName",
-    }
-
     @staticmethod
     def ensure_bootstrap_logging() -> None:
         """

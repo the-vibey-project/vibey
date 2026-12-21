@@ -802,7 +802,7 @@ class DeclaredFloorsProbe(ProbeInterface):
                 "PostgreSQL floor vibey checks on connect",
                 "major",
                 pg["floor_source"],
-                rf"^{pg['floor_constant']}\b[^=]*=\s*(\d+)",
+                rf"^[ \t]*{pg['floor_constant']}\b[^=]*=\s*(\d+)",
                 int,
             ),
             self._pattern(
@@ -810,7 +810,7 @@ class DeclaredFloorsProbe(ProbeInterface):
                 "Per-request model timeout",
                 "s",
                 conductor,
-                r"^DEFAULT_OLLAMA_TIMEOUT\s*=\s*(\d+)",
+                r"^[ \t]*DEFAULT_OLLAMA_TIMEOUT\s*=\s*(\d+)",
                 int,
             ),
             self._pattern(
@@ -818,7 +818,7 @@ class DeclaredFloorsProbe(ProbeInterface):
                 "Conductor context ceiling (DESIGN, DECOMPOSE)",
                 "tokens",
                 conductor,
-                r"^DEFAULT_OLLAMA_CONTEXT\s*=\s*(\d+)",
+                r"^[ \t]*DEFAULT_OLLAMA_CONTEXT\s*=\s*(\d+)",
                 int,
             ),
             self._pattern(
@@ -826,7 +826,7 @@ class DeclaredFloorsProbe(ProbeInterface):
                 "Conductor output budget (doubled on its one retry)",
                 "tokens",
                 conductor,
-                r"^DEFAULT_OLLAMA_OUTPUT\s*=\s*(\d+)",
+                r"^[ \t]*DEFAULT_OLLAMA_OUTPUT\s*=\s*(\d+)",
                 int,
             ),
             self._pattern(

@@ -6,11 +6,11 @@ import subprocess
 from collections.abc import Sequence
 
 import pytest
-from vibey.infrastructure.engine.services.interfaces.process_table_interface import (
-    ProcessTableInterface,
-)
 
 from vibey.infrastructure.engine.models.process_info import ProcessInfo
+from vibey.infrastructure.engine.services.interfaces.ps_process_table_interface import (
+    PsProcessTableInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.worker_stopper_interface import (
     WorkerStopperInterface,
 )
@@ -243,7 +243,7 @@ def test_a_zero_grace_goes_straight_to_sigkill_for_what_is_left() -> None:
 
 def test_the_real_table_and_stopper_keep_their_declared_seams() -> None:
     table = PsProcessTable()
-    assert isinstance(table, ProcessTableInterface)
+    assert isinstance(table, PsProcessTableInterface)
     assert isinstance(WorkerStopper(table=table, uid=ME, pid=1), WorkerStopperInterface)
 
 

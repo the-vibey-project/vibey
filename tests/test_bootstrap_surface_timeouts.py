@@ -77,11 +77,11 @@ def _database() -> tuple[object, ...]:
     return (
         patch("asyncpg.create_pool", new=AsyncMock(return_value=_mock_pool())),
         patch(
-            "vibey.infrastructure.engine.repositories.postgres_migrator.PostgresMigrator",
+            "vibey.bootstrap.engine.services.bootstrap_support.PostgresMigrator",
             **{"from_environ.return_value": migrator},
         ),
         patch(
-            "vibey.infrastructure.engine.repositories.schema_preparer.SchemaPreparer",
+            "vibey.bootstrap.engine.services.bootstrap_support.SchemaPreparer",
             new=_InForcePreparer,
         ),
         patch(

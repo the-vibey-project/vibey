@@ -331,7 +331,7 @@ class TestSendTurn:
         mock_client.connect = AsyncMock()
 
         with patch(
-            "vibey.infrastructure.claudeloop.services.gateway.ClaudeSDKClient",
+            "vibey.infrastructure.claudeloop.services.claude_agent_gateway.ClaudeSDKClient",
             return_value=mock_client,
         ):
             await gw.send_turn("hello")
@@ -384,7 +384,7 @@ class TestSendTurn:
         mock_client.connect = AsyncMock()
 
         with patch(
-            "vibey.infrastructure.claudeloop.services.gateway.ClaudeSDKClient",
+            "vibey.infrastructure.claudeloop.services.claude_agent_gateway.ClaudeSDKClient",
             return_value=mock_client,
         ):
             await gw.send_turn("hello")
@@ -426,7 +426,7 @@ class TestSendTurn:
         mock_client.connect = AsyncMock()
 
         with patch(
-            "vibey.infrastructure.claudeloop.services.gateway.ClaudeSDKClient",
+            "vibey.infrastructure.claudeloop.services.claude_agent_gateway.ClaudeSDKClient",
             return_value=mock_client,
         ):
             await gw.send_turn("hello")
@@ -466,7 +466,7 @@ class TestSendTurn:
         mock_client.connect = AsyncMock()
 
         with patch(
-            "vibey.infrastructure.claudeloop.services.gateway.ClaudeSDKClient",
+            "vibey.infrastructure.claudeloop.services.claude_agent_gateway.ClaudeSDKClient",
             return_value=mock_client,
         ):
             await gw.send_turn("hello")
@@ -534,7 +534,7 @@ class TestEnsureConnected:
         mock_client = AsyncMock()
         mock_client.connect = AsyncMock()
         with patch(
-            "vibey.infrastructure.claudeloop.services.gateway.ClaudeSDKClient",
+            "vibey.infrastructure.claudeloop.services.claude_agent_gateway.ClaudeSDKClient",
             return_value=mock_client,
         ):
             client = await gw._ensure_connected()
@@ -571,7 +571,7 @@ class TestEnsureConnected:
         mock_client = AsyncMock()
         mock_client.connect = AsyncMock()
         with patch(
-            "vibey.infrastructure.claudeloop.services.gateway.ClaudeSDKClient",
+            "vibey.infrastructure.claudeloop.services.claude_agent_gateway.ClaudeSDKClient",
             return_value=mock_client,
         ):
             await gw._ensure_connected()
@@ -594,7 +594,7 @@ class TestGatewayOnEventNonePartialBranches:
         mock_client = AsyncMock()
         mock_client.connect = AsyncMock()
         with patch(
-            "vibey.infrastructure.claudeloop.services.gateway.ClaudeSDKClient",
+            "vibey.infrastructure.claudeloop.services.claude_agent_gateway.ClaudeSDKClient",
             return_value=mock_client,
         ):
             await gw._ensure_connected()
@@ -713,7 +713,7 @@ class TestClaudeCapacityProbe:
         mock_client.disconnect = AsyncMock()
 
         with patch(
-            "vibey.infrastructure.claudeloop.services.gateway.ClaudeSDKClient",
+            "vibey.infrastructure.claudeloop.services.claude_capacity_probe.ClaudeSDKClient",
             return_value=mock_client,
         ):
             await probe.probe()
@@ -793,7 +793,7 @@ class TestBackendRuntime:
 
         mock_client.receive_response = fake_receive
         with patch(
-            "vibey.infrastructure.claudeloop.services.gateway.ClaudeSDKClient",
+            "vibey.infrastructure.claudeloop.services.claude_agent_gateway.ClaudeSDKClient",
             return_value=mock_client,
         ):
             outcome = await gw.send_turn("hi")
@@ -815,7 +815,7 @@ class TestBackendRuntime:
 
         mock_client.receive_response = fake_receive
         with patch(
-            "vibey.infrastructure.claudeloop.services.gateway.ClaudeSDKClient",
+            "vibey.infrastructure.claudeloop.services.claude_capacity_probe.ClaudeSDKClient",
             return_value=mock_client,
         ) as client_cls:
             outcome = await probe.probe()
