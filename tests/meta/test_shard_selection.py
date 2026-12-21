@@ -53,3 +53,14 @@ def test_unset_is_the_whole_run() -> None:
 def test_a_bad_spec_is_refused_rather_than_selecting_nothing() -> None:
     with pytest.raises(ValueError, match="shard"):
         chosen("5/4")
+
+
+def test_the_shard_is_taken_out_of_the_environment_so_a_nested_run_is_whole() -> None:
+    # A test that starts its own pytest passes the environment on. Sharded again, that child
+    # deselects the one test it was asked for and exits 5.
+    environ = {"VIBEY_SHARD": "2/3", "OTHER": "kept"}
+    hook, items = Hook(), list(ITEMS)
+    ShardSelection.take(environ).apply(items, hook)
+    assert items == chosen("2/3")[0]
+    assert environ == {"OTHER": "kept"}
+    assert ShardSelection.take(environ).apply(items, hook) is None and items == chosen("2/3")[0]

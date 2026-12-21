@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import stat
 import subprocess
+import sys
 import zipfile
 from collections.abc import Sequence
 from pathlib import Path
@@ -62,6 +63,9 @@ def test_the_build_is_offline_and_returns_the_one_wheel(tmp_path: Path) -> None:
     wheel = build_wheel(tmp_path, tmp_path, run=run, uv="/bin/uv")
     assert wheel.name == "vibey_engine-0.0.0-py3-none-any.whl"
     assert run.argv[:4] == ["/bin/uv", "build", "--wheel", "--offline"]
+    # The interpreter running the suite, never the one `.python-version` names: a runner that
+    # has only 3.13 passed or failed by whether another test had downloaded 3.12 first.
+    assert run.argv[4:6] == ["--python", sys.executable]
 
 
 def test_a_cold_cache_skips_with_the_command_that_warms_it(tmp_path: Path) -> None:

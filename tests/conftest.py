@@ -296,7 +296,7 @@ def pytest_xdist_auto_num_workers(config: pytest.Config) -> int:
 @pytest.hookimpl(trylast=True)
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
     """`VIBEY_SHARD=<i>/<n>` keeps one shard of the run, after `-m` has deselected."""
-    ShardSelection(os.environ.get("VIBEY_SHARD", "")).apply(items, config.hook)
+    ShardSelection.take(os.environ).apply(items, config.hook)
 
 
 def pytest_configure(config: pytest.Config) -> None:
