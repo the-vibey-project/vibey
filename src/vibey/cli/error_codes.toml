@@ -844,3 +844,48 @@ second copy: a segmenter run with another codec, or a ledger range that was
 re-cut. Verify both with the ledger verifier before deciding which is right;
 do not delete the sealed one.
 '''
+
+[[error]]
+code = "E0108"
+class = "vibey.domain.errors.MalformedSurfaceMessage"
+title = "A surface-lane message is malformed"
+cause = "A message on a surface lane's queue did not match its versioned wire schema: an unknown schema, a missing or extra key, or a wrong type. The error names the reason."
+fix = '''
+The sender is not a vibey surface client of this version. Find what published it (a different vibey version, or another application on the same broker prefix) and correct it or give vibey its own prefix.
+'''
+
+[[error]]
+code = "E0109"
+class = "vibey.domain.errors.SurfaceLaneUnavailable"
+title = "A surface lane is unavailable"
+cause = "A surface request got no answer from its lane: the lane is not running, or the bus is not reachable."
+fix = '''
+Start the surface's lane (the surface serve command, once it ships), and check the bus URL (VIBEY_BUS_AMQP_URL). `vibey doctor` reports what it can see of the broker.
+'''
+
+[[error]]
+code = "E0110"
+class = "vibey.domain.errors.SurfaceOperationParked"
+title = "A surface operation is parked"
+cause = "A surface operation's outcome is unknown, or it failed where nobody was waiting for the answer, so it was parked instead of being retried."
+fix = '''
+List the surface's parked dead letters (the surface dead-letters command, once it ships). A person decides each one; requeue it only once you know it did not already take effect.
+'''
+
+[[error]]
+code = "E0111"
+class = "vibey.domain.errors.SurfacePayloadTooLarge"
+title = "A surface payload is too large for the bus"
+cause = "A surface operation's arguments or result encode to more bytes than the bus carries inline."
+fix = '''
+Raise `[surfaces] inline_max_bytes` (or VIBEY_SURFACES_INLINE_MAX_BYTES) if the broker allows it, or send less in one operation.
+'''
+
+[[error]]
+code = "E0112"
+class = "vibey.domain.errors.SurfaceTransportNotConfigured"
+title = "The surface transport is queue but no AMQP URL is set"
+cause = "`[surfaces] transport` is `queue`, which needs a message bus, and no AMQP URL is configured."
+fix = '''
+Either export VIBEY_BUS_AMQP_URL=amqp://USER:PASS@HOST:5672/, or keep every surface in-process with VIBEY_SURFACES_TRANSPORT=direct (sub-doctrine 8.f is then not held).
+'''
