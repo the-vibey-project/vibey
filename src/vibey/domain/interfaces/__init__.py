@@ -33,6 +33,7 @@ from vibey.domain.interfaces.defect_interface import (
     FailureNormalizerInterface,
     RepeatedFailurePolicyInterface,
 )
+from vibey.domain.interfaces.deployment_codec_interface import DeploymentSpecCodecInterface
 from vibey.domain.interfaces.design_default_scope_interface import (
     DesignDefaultScopeGuardInterface,
 )
@@ -243,6 +244,7 @@ __all__ = [
     "DecompositionPlannerInterface",
     "ModelFamiliesInterface",
     "DeliveryCorrelationInterface",
+    "DeploymentSpecCodecInterface",
     "DesignInterviewConfigInterface",
     "DesignDefaultScopeGuardInterface",
     "EngineAffordancesInterface",

@@ -1,0 +1,1 @@
+A deployment spec as a ledger payload and back (`vibey.domain.deployment_codec.DeploymentSpecCodec`), with a content digest that tells two specs apart when their ids match, so a later rollback can read back the last accepted spec. A payload that cannot be read back raises `InvalidDeploymentPayload` naming the path at fault (catalogued). Nothing records or reads one yet.
