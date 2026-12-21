@@ -1,0 +1,1 @@
+Residency bounds tuned from measured evidence (`vibey.domain.residency_tuning`): a pure rule that turns measured model-load and run seconds into the sovereign loop's `max_wait_seconds` and `min_hold_runs`, clamped to a declared band and unchanged when there are too few samples. Adds the `ResidencyTuned` ledger event kind; wiring it into the residency schedule is separate work.
