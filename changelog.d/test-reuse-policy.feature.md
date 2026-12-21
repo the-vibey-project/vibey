@@ -1,0 +1,1 @@
+The test reuse policy (`vibey.domain.test_reuse.TestReusePolicy`, sub-doctrine 8.e): from a key's recorded attempts, a repeat request reuses a still-valid pass or fail, runs again when the key has both passed and failed or has expired, or stays parked after a dead letter until it is requeued. Pure; nothing records attempts yet.
