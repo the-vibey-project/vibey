@@ -1,0 +1,77 @@
+# Where every package of the eight lands in the one tree (ADR-0115). Read by
+# scripts/restructure.py; rerunnable on a rebased branch via `--plan` (dry run) and `--apply`.
+#
+# `layered` packages already have `domain/`, `application/`, ... folders: each moves to
+# `src/vibey/<layer>/<context>/`, and their top-level modules (bootstrap.py and friends) to
+# `src/vibey/bootstrap/<context>/`. `flat` packages have no layer folders: everything lands in
+# `default_layer` until step 4 classifies it, except the modules named in `layer_overrides`.
+# A package `__init__.py` that carries content becomes `package_facade.py` in the bootstrap
+# layer; step 4 dissolves it (ADR-0117: every `__init__.py` is empty).
+
+[[package]]
+import_name = "vibey"
+root = "src/vibey"
+context = "engine"
+kind = "layered"
+root_init = "keep"  # src/vibey/__init__.py stays: it is the one package's own root
+
+[[package]]
+import_name = "claudeloop"
+root = "src/vibey_runners/claude/src/claudeloop"
+context = "claudeloop"
+kind = "layered"
+
+[[package]]
+import_name = "codexloop"
+root = "src/vibey_runners/codex/src/codexloop"
+context = "codexloop"
+kind = "layered"
+
+[[package]]
+import_name = "qwenloop"
+root = "src/vibey_runners/qwen/src/qwenloop"
+context = "qwenloop"
+kind = "layered"
+
+[[package]]
+import_name = "vibey_runners.common"
+root = "src/vibey_runners/common/src/vibey_runners/common"
+context = "runners"
+kind = "layered"
+
+[[package]]
+import_name = "vibey_gh"
+root = "src/vibey_tools/gh/vibey_gh"
+context = "gh"
+kind = "flat"
+default_layer = "infrastructure"
+layer_overrides = { "cli.py" = "cli", "__main__.py" = "cli" }
+
+[[package]]
+import_name = "vibey_bootstrap"
+root = "src/vibey_tools/bootstrap/vibey_bootstrap"
+context = "bootstrap"
+kind = "flat"
+default_layer = "infrastructure"
+
+[[package]]
+import_name = "vibey_skills"
+root = "src/vibey_tools/skills/src/vibey_skills"
+context = "skills"
+kind = "flat"
+default_layer = "infrastructure"
+layer_overrides = { "cli.py" = "cli", "__main__.py" = "cli", "context_engine.py" = "application" }
+
+[layers]
+names = ["domain", "application", "infrastructure", "cli", "tui", "capabilities", "jsonrpc", "mcp"]
+facade = "package_facade"
+
+# Text the rewrite never touches: historical records name the old modules on purpose.
+[rewrite]
+suffixes = [".py", ".toml"]
+only_toml = ["pyproject.toml"]
+skip_prefixes = [
+  ".git/", ".venv/", "docs/explorer/data/", "docs/plans/", "docs/architecture/decisions/",
+  "changelog.d/", "node_modules/",
+]
+skip_names = ["uv.lock", "CHANGELOG.md"]
