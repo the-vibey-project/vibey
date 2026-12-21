@@ -1,7 +1,7 @@
 ---
 id: skill-31-what-value-means-for-a-non-profit-a26ab49705
 purpose: 31 what value means for a non profit
-source: src/vibey_tools/skills/plugins/business-valuation/skills/bizval-nonprofit-valuation-and-transactions/SKILL.md
+source: plugins/business-valuation/skills/bizval-nonprofit-valuation-and-transactions/SKILL.md
 requires: []
 links: ["skill-32-transaction-types-9361925ac8"]
 ---

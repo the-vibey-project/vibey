@@ -8,13 +8,15 @@ from uuid import uuid4
 
 import pytest
 
-from vibey.application.dto import ProjectRecord
-from vibey.application.interfaces import FailoverEventStore
-from vibey.domain.ledger import EventKind, Provenance
-from vibey.domain.phase import Phase
-from vibey.infrastructure.db.failover_store import FAILOVER_KINDS, PostgresFailoverStore
-from vibey.infrastructure.db.interfaces.failover_store_interface import (
-    PostgresFailoverStoreInterface,
+from vibey.application.engine.contracts.project_record import ProjectRecord
+from vibey.application.engine.services.interfaces.failover_event_store_interface import (
+    FailoverEventStoreInterface,
+)
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.infrastructure.engine.models.postgres_failover_store import (
+    PostgresFailoverStore,
 )
 
 NOW = datetime(2026, 9, 25, tzinfo=UTC)
@@ -70,11 +72,11 @@ def _store() -> tuple[PostgresFailoverStore, _Appender, ProjectRecord]:
 
 async def test_each_failover_kind_is_appended_trusted() -> None:
     store, appender, record = _store()
-    assert isinstance(store, PostgresFailoverStoreInterface)
-    assert isinstance(store, FailoverEventStore)
-    for kind in sorted(FAILOVER_KINDS):
+    assert isinstance(store, PostgresFailoverStore)
+    assert isinstance(store, FailoverEventStoreInterface)
+    for kind in sorted(PostgresFailoverStore.FAILOVER_KINDS):
         await store.record(record.project_id, kind, {"ok": True}, at=NOW)
-    assert [d.kind for d in appender.drafts] == sorted(FAILOVER_KINDS)  # type: ignore[attr-defined]
+    assert [d.kind for d in appender.drafts] == sorted(PostgresFailoverStore.FAILOVER_KINDS)  # type: ignore[attr-defined]
     draft = appender.drafts[0]
     assert draft.provenance is Provenance.TRUSTED and draft.cycle == 2  # type: ignore[attr-defined]
     assert draft.phase is Phase.BUILD and draft.payload == {"ok": True}  # type: ignore[attr-defined]

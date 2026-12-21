@@ -1,7 +1,7 @@
 ---
 id: skill-12-analytics-and-qoe-e7e6e98f0a
 purpose: 12 analytics and qoe
-source: src/vibey_tools/skills/plugins/smart-tv-app-development/skills/smart-tv-monetization-certification-and-operations/SKILL.md
+source: plugins/smart-tv-app-development/skills/smart-tv-monetization-certification-and-operations/SKILL.md
 requires: ["skill-11-testing-0fb434fb2d"]
 links: ["skill-13-cross-platform-strategy-a802491a86"]
 ---

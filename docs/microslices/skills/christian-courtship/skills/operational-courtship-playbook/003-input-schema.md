@@ -1,7 +1,7 @@
 ---
 id: skill-input-schema-ef4b6f042e
 purpose: input schema
-source: src/vibey_tools/skills/plugins/christian-courtship/skills/operational-courtship-playbook/SKILL.md
+source: plugins/christian-courtship/skills/operational-courtship-playbook/SKILL.md
 requires: ["skill-invocation-triggers-5a98a48389"]
 links: ["skill-situational-action-protocols-d2200979b0"]
 ---

@@ -2,13 +2,13 @@
 ci(release): every publish reports superseded releases, and a ratifying range opens the maintainer's yank checklist
 
 ## Why
-Constitution V.4 (`src/vibey_tools/gh/docs/constitution.md:140-148`) makes the yank the
+Constitution V.4 (`docs/governance/constitution.md:140-148`) makes the yank the
 maintainer's "immediate next act" after a ratifying merge. `report-superseded` appears in no
 workflow (`issue-audit/gaps.md` L9, lines 596-606). The publish jobs are in `.github/workflows/release.yml`:
 - `testpypi` (`:99-113`) publishes `vibey-dev` on `develop`;
 - `pypi` (`:165-178`) publishes `vibey` on `main`.
 
-`release.yml` is repository-local; vibey-gh does not render it (`src/vibey_tools/gh/README.md:974`).
+`release.yml` is repository-local; vibey-gh does not render it (`docs/gh/README.md:974`).
 `gap-release-yank-workflow-1` added `--checklist-out`.
 
 ## Required behaviour

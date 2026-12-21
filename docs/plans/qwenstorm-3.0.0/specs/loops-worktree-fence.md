@@ -232,7 +232,7 @@ uv run pytest -q -p no:cacheprovider --cov=vibey --cov-branch --cov-report=
 uv run coverage report --include='src/vibey/infrastructure/*' --fail-under=100
 git status --short
 ```
-`fcntl.flock` and `os.link` are POSIX and behave the same on Arch Linux and macOS (8.h, `src/vibey_tools/gh/docs/doctrines.md:326-334`). The NFS (ReadWriteMany) half of V-FS1 is a cluster-smoke contract owed by lane L37's follow-up, not this lane.
+`fcntl.flock` and `os.link` are POSIX and behave the same on Arch Linux and macOS (8.h, `docs/governance/doctrines.md:326-334`). The NFS (ReadWriteMany) half of V-FS1 is a cluster-smoke contract owed by lane L37's follow-up, not this lane.
 
 ## Out of scope
 - Calling the fence from the seat host (lane `loops-seat-host-fence`), and the `SUPERSEDE` control broadcast (lanes `loops-seat-host-drain`, `loops-control-and-dead-letters`).

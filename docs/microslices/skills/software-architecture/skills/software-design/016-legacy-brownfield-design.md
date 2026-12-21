@@ -1,7 +1,7 @@
 ---
 id: skill-legacy-brownfield-design-0fcfd11cf1
 purpose: legacy brownfield design
-source: src/vibey_tools/skills/plugins/software-architecture/skills/software-design/SKILL.md
+source: plugins/software-architecture/skills/software-design/SKILL.md
 requires: ["skill-ai-impact-on-software-design-6285a65681"]
 links: ["skill-quality-metrics-and-anti-patterns-f2e46a0ea3"]
 ---

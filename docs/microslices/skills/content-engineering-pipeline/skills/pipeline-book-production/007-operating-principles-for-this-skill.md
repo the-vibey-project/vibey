@@ -1,7 +1,7 @@
 ---
 id: skill-operating-principles-for-this-skill-a074d67b84
 purpose: operating principles for this skill
-source: src/vibey_tools/skills/plugins/content-engineering-pipeline/skills/pipeline-book-production/SKILL.md
+source: plugins/content-engineering-pipeline/skills/pipeline-book-production/SKILL.md
 requires: ["skill-how-phases-4-and-5-connect-to-the-larger-pipeline-16ef8d0271"]
 links: []
 ---

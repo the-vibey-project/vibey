@@ -1,7 +1,7 @@
 ---
 id: skill-25-reading-a-nutrition-claim-bd7998287e
 purpose: 25 reading a nutrition claim
-source: src/vibey_tools/skills/plugins/food-and-nutrition-science/skills/nutrition-live-evidence-and-reading-a-claim/SKILL.md
+source: plugins/food-and-nutrition-science/skills/nutrition-live-evidence-and-reading-a-claim/SKILL.md
 requires: ["skill-24-what-s-live-verified-august-2026-52315f04be"]
 links: []
 ---

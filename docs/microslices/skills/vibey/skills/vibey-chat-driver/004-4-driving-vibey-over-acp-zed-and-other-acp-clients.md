@@ -1,7 +1,7 @@
 ---
 id: skill-4-driving-vibey-over-acp-zed-and-other-acp-clients-9cb332ba44
 purpose: 4 driving vibey over acp zed and other acp clients
-source: src/vibey_tools/skills/plugins/vibey/skills/vibey-chat-driver/SKILL.md
+source: plugins/vibey/skills/vibey-chat-driver/SKILL.md
 requires: ["skill-3-operator-workflow-in-chat-b1e30cb405"]
 links: []
 ---

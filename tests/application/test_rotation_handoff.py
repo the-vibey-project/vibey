@@ -7,18 +7,21 @@ from uuid import uuid4
 
 import pytest
 
-from vibey.application.dto import EngineHealthRecord, RotationCursor
-from vibey.application.engine_health_service import EngineHealthService
-from vibey.application.engine_selector import EngineSelector
-from vibey.application.rotation_handoff import (
-    HandoffDecision,
-    RotationHandoffService,
-    TooManyWindDowns,
+from vibey.application.engine.contracts.engine_health_record import EngineHealthRecord
+from vibey.application.engine.contracts.rotation_cursor import RotationCursor
+from vibey.application.engine.models.handoff_decision import HandoffDecision
+from vibey.application.engine.models.too_many_wind_downs import TooManyWindDowns
+from vibey.application.engine.services.engine_health_service import EngineHealthService
+from vibey.application.engine.services.engine_selector import EngineSelector
+from vibey.application.engine.services.rotation_handoff_service import RotationHandoffService
+from vibey.domain.engine.models.credits_exhausted import CreditsExhausted
+from vibey.domain.engine.models.effort import Effort
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.job_requirement import JobRequirement
+from vibey.domain.engine.models.window_exhausted import WindowExhausted
+from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
+    ClaudeloopLocalDescriptors,
 )
-from vibey.domain.capacity import CreditsExhausted, WindowExhausted
-from vibey.domain.effort import Effort
-from vibey.domain.engine import EngineId, JobRequirement
-from vibey.infrastructure.engines.descriptors import BY_ENGINE_ID
 
 
 class FakeEngineHealthRepository:
@@ -110,7 +113,7 @@ async def _make_handoff_service(
     selector = EngineSelector(
         health_service=svc,
         cursor_repository=cursor_repo,
-        descriptors=BY_ENGINE_ID,
+        descriptors=ClaudeloopLocalDescriptors.by_engine_id(),
     )
     handoff = RotationHandoffService(selector)
     return handoff, project_id
@@ -214,13 +217,13 @@ async def test_handle_capacity_rejection_brief_contains_capacity_state() -> None
 
 
 async def test_too_many_wind_downs_is_a_vibey_error() -> None:
-    from vibey.domain.errors import VibeyError
+    from vibey.domain.engine.models.vibey_error import VibeyError
 
     assert issubclass(TooManyWindDowns, VibeyError)
 
 
 async def test_wind_down_carries_the_verified_brief_when_given() -> None:
-    from vibey.domain.handoff import HandoffBrief
+    from vibey.domain.engine.models.handoff_brief import HandoffBrief
 
     brief = HandoffBrief(
         objective="finish the relay",
@@ -274,7 +277,7 @@ async def test_allow_list_restricts_wind_down_selection() -> None:
     selector = EngineSelector(
         health_service=EngineHealthService(repo),
         cursor_repository=FakeRotationCursorRepository(),
-        descriptors=BY_ENGINE_ID,
+        descriptors=ClaudeloopLocalDescriptors.by_engine_id(),
     )
     handoff = RotationHandoffService(selector, allow_list=frozenset({EngineId.CODEXLOOP}))
 

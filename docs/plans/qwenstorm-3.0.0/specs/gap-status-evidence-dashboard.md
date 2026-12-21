@@ -2,7 +2,7 @@
 feat(tui): the dashboard state carries an evidence claim, and the TUI shows its object, source and cutoff
 
 ## Why
-10.f (`src/vibey_tools/gh/docs/doctrines.md:419` at integration HEAD `4317cff6`) and ADR-0040
+10.f (`docs/governance/doctrines.md:419` at integration HEAD `4317cff6`) and ADR-0040
 (`docs/architecture/decisions/0040-evidence-bounded-status.md:25-30`) require every status claim
 to name its object, its evidence source, and its scope and cutoff. The dashboard shows none of
 them:

@@ -1,7 +1,7 @@
 ---
 id: skill-input-schema-85620695fc
 purpose: input schema
-source: src/vibey_tools/skills/plugins/loving-people-well/skills/time-cadence-and-rest/SKILL.md
+source: plugins/loving-people-well/skills/time-cadence-and-rest/SKILL.md
 requires: ["skill-invocation-triggers-105cf5028d"]
 links: ["skill-governing-principles-ced4ae6067"]
 ---

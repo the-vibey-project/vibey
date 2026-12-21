@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-e87626fd45
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/medicine-design-software-development/skills/drugdev-pipeline-targets-and-drug-likeness/SKILL.md
+source: plugins/medicine-design-software-development/skills/drugdev-pipeline-targets-and-drug-likeness/SKILL.md
 requires: []
 links: ["skill-1-the-pipeline-and-where-software-helps-9cd9a67cac"]
 ---

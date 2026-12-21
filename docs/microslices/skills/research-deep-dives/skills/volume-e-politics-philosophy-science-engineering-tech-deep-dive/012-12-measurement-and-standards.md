@@ -1,7 +1,7 @@
 ---
 id: skill-12-measurement-and-standards-3fa112a197
 purpose: 12 measurement and standards
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-e-politics-philosophy-science-engineering-tech-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-e-politics-philosophy-science-engineering-tech-deep-dive/SKILL.md
 requires: ["skill-11-technology-and-sociotechnical-systems-eff82476fe"]
 links: ["skill-13-technology-governance-security-and-privacy-78117e53d0"]
 ---

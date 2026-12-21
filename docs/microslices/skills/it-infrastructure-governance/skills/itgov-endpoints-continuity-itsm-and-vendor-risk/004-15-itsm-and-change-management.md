@@ -1,7 +1,7 @@
 ---
 id: skill-15-itsm-and-change-management-cb4cca018a
 purpose: 15 itsm and change management
-source: src/vibey_tools/skills/plugins/it-infrastructure-governance/skills/itgov-endpoints-continuity-itsm-and-vendor-risk/SKILL.md
+source: plugins/it-infrastructure-governance/skills/itgov-endpoints-continuity-itsm-and-vendor-risk/SKILL.md
 requires: ["skill-14-monitoring-and-logging-fb711fd2cd"]
 links: ["skill-16-asset-and-configuration-management-2929ce0bb0"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-30-sources-3253ebce07
 purpose: 30 sources
-source: src/vibey_tools/skills/plugins/semiconductors-and-chip-manufacturing/skills/semi-reference/SKILL.md
+source: plugins/semiconductors-and-chip-manufacturing/skills/semi-reference/SKILL.md
 requires: ["skill-29-numbers-0e3ac01db9"]
 links: ["skill-31-quick-reference-80f36a758c"]
 ---

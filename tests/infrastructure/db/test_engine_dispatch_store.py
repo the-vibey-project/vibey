@@ -16,20 +16,32 @@ from uuid import UUID, uuid4
 import asyncpg
 import pytest
 
-from vibey.application.dto import EnqueueRequest, JobRecord, ProjectRecord
-from vibey.application.interfaces import EngineDispatchStorePort
-from vibey.domain.engine import EngineId
-from vibey.domain.engine_dispatch import LocalSession
-from vibey.domain.errors import UnknownProject, WrongPhase
-from vibey.domain.ledger import EventKind, Provenance, digest_event
-from vibey.domain.phase import Phase, UnrecognizedPhase
-from vibey.infrastructure.db.engine_dispatch_store import PostgresEngineDispatchStore
-from vibey.infrastructure.db.interfaces.engine_dispatch_store_interface import (
+from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
+from vibey.application.engine.contracts.job_record import JobRecord
+from vibey.application.engine.contracts.project_record import ProjectRecord
+from vibey.application.engine.services.interfaces.engine_dispatch_store_port_interface import (
+    EngineDispatchStorePortInterface,
+)
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.local_session import LocalSession
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.models.unknown_project import UnknownProject
+from vibey.domain.engine.models.unrecognized_phase import UnrecognizedPhase
+from vibey.domain.engine.models.wrong_phase import WrongPhase
+from vibey.domain.engine.services.ledger import Ledger
+from vibey.infrastructure.engine.models.ledger_event_draft import LedgerEventDraft
+from vibey.infrastructure.engine.repositories.postgres_engine_dispatch_store import (
+    PostgresEngineDispatchStore,
+)
+from vibey.infrastructure.engine.repositories.postgres_job_repository import PostgresJobRepository
+from vibey.infrastructure.engine.repositories.postgres_ledger_repository import (
+    PostgresLedgerRepository,
+)
+from vibey.infrastructure.engine.services.interfaces.postgres_engine_dispatch_store_interface import (
     PostgresEngineDispatchStoreInterface,
 )
-from vibey.infrastructure.db.job_repository import PostgresJobRepository
-from vibey.infrastructure.db.ledger_repository import PostgresLedgerRepository
-from vibey.infrastructure.engines.tailer import LedgerEventDraft
 
 LEASE = timedelta(minutes=10)
 EXPIRED = timedelta(seconds=-1)
@@ -70,7 +82,7 @@ async def _claimed(
 def test_the_store_satisfies_its_seams() -> None:
     store = PostgresEngineDispatchStore(None)  # type: ignore[arg-type]
     assert isinstance(store, PostgresEngineDispatchStoreInterface)
-    assert isinstance(store, EngineDispatchStorePort)
+    assert isinstance(store, EngineDispatchStorePortInterface)
 
 
 async def test_slots_are_counted_across_two_workers_from_live_leases_only(
@@ -211,7 +223,7 @@ async def test_local_sessions_are_each_jobs_first_and_last_build_event(
                 provenance=Provenance.AGENT,
                 produced_at=NOW + timedelta(minutes=minutes),
                 payload=payload,
-                digest=digest_event(payload),
+                digest=Ledger.digest_event(payload),
             )
         )
 

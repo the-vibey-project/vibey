@@ -5,11 +5,13 @@ from pathlib import Path
 
 import pytest
 
-from vibey.infrastructure.container.egress_gate_lifecycle import DockerRunner
-from vibey.infrastructure.container.interfaces.container_interfaces import GateEndpoint
-from vibey.infrastructure.vm.config import VmConfig, VmRuntimeError, VmSpec
-from vibey.infrastructure.vm.interfaces.vm_interfaces import VmRuntimeInterface
-from vibey.infrastructure.vm.lima_runtime import LimaRuntime
+from vibey.infrastructure.engine.models.gate_endpoint import GateEndpoint
+from vibey.infrastructure.engine.models.vm_config import VmConfig
+from vibey.infrastructure.engine.models.vm_runtime_error import VmRuntimeError
+from vibey.infrastructure.engine.models.vm_spec import VmSpec
+from vibey.infrastructure.engine.services.egress_gate_lifecycle import EgressGateLifecycle
+from vibey.infrastructure.engine.services.interfaces.vm_runtime_interface import VmRuntimeInterface
+from vibey.infrastructure.engine.services.lima_runtime import LimaRuntime
 
 
 class FakeLima:
@@ -172,5 +174,5 @@ async def test_owned_lists_only_instances_with_the_prefix() -> None:
 def test_the_runtime_and_gate_endpoint_satisfy_their_ports() -> None:
     assert isinstance(_runtime(FakeLima()), VmRuntimeInterface)
     assert GateEndpoint("host", "h:1").proxy == "h:1"
-    runner: DockerRunner = FakeLima()
+    runner: EgressGateLifecycle.DockerRunner = FakeLima()
     assert callable(runner)

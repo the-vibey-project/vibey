@@ -1,7 +1,7 @@
 ---
 id: skill-18-numbers-cd310af79a
 purpose: 18 numbers
-source: src/vibey_tools/skills/plugins/nuclear-physics/skills/nuclear-reference/SKILL.md
+source: plugins/nuclear-physics/skills/nuclear-reference/SKILL.md
 requires: ["skill-17-scope-note-47240c6e1c"]
 links: ["skill-19-books-833b1640c7"]
 ---

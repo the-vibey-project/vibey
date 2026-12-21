@@ -1,7 +1,7 @@
 ---
 id: skill-20-sources-and-method-dd063e8310
 purpose: 20 sources and method
-source: src/vibey_tools/skills/plugins/diy-kit-dev/skills/maker-reference/SKILL.md
+source: plugins/diy-kit-dev/skills/maker-reference/SKILL.md
 requires: ["skill-19-quick-reference-0c36723fd7"]
 links: []
 ---

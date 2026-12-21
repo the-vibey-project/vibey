@@ -1,7 +1,7 @@
 ---
 id: skill-2-the-durov-prosecution-and-the-compliance-turn-verified-6541fdef7e
 purpose: 2 the durov prosecution and the compliance turn verified
-source: src/vibey_tools/skills/plugins/private-chat-engines/skills/chat-telegram/SKILL.md
+source: plugins/private-chat-engines/skills/chat-telegram/SKILL.md
 requires: ["skill-1-the-architecture-fundamentals-stable-39bb4ac43b"]
 links: ["skill-3-scale-and-economics-verified-with-the-usual-caveat-5422b4b95f"]
 ---

@@ -15,12 +15,14 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-import vibey.cli.driver as driver_module
-from vibey.cli.driver import DriverCommand, _UtcClock
-from vibey.cli.interfaces.driver_interface import DriverCommandInterface, UtcClockInterface
-from vibey.cli.main import app
-from vibey.domain.failover import FailoverSettings
-from vibey.infrastructure.driver.file_ledger import JsonlDriverLedger
+import vibey.cli.engine.services.driver_command as driver_command_module
+from vibey.cli.engine.controllers.main import Main
+from vibey.cli.engine.services._utc_clock import _UtcClock
+from vibey.cli.engine.services.driver_command import DriverCommand
+from vibey.cli.engine.services.interfaces.driver_command_interface import DriverCommandInterface
+from vibey.cli.engine.services.interfaces.utc_clock_interface import UtcClockInterface
+from vibey.domain.engine.models.failover_settings import FailoverSettings
+from vibey.infrastructure.engine.repositories.jsonl_driver_ledger import JsonlDriverLedger
 
 runner = CliRunner()
 
@@ -72,7 +74,7 @@ def advance_clock(monkeypatch: pytest.MonkeyPatch) -> Callable[[float], None]:
         def now(self) -> datetime:
             return super().now() + timedelta(seconds=skew["seconds"])
 
-    monkeypatch.setattr(driver_module, "_UtcClock", _Skewed)
+    monkeypatch.setattr(driver_command_module, "_UtcClock", _Skewed)
 
     def advance(seconds: float) -> None:
         skew["seconds"] += seconds
@@ -112,7 +114,7 @@ def test_hook_fails_over_then_probe_hands_back_to_the_same_session(
     tmp_path: Path, advance_clock: Callable[[float], None]
 ) -> None:
     tree, transcript = _worktree(tmp_path, '{"is_error": false, "subtype": "success"}')
-    out = runner.invoke(app, ["driver", "hook"], input=_hook(tree, transcript, "rate_limit"))
+    out = runner.invoke(Main.app, ["driver", "hook"], input=_hook(tree, transcript, "rate_limit"))
     assert out.exit_code == 0, out.output
     body = json.loads(out.output)
     assert body["result"] == "failed_over" and body["status"]["active"] is True
@@ -121,13 +123,13 @@ def test_hook_fails_over_then_probe_hands_back_to_the_same_session(
     brief = Path(body["brief_path"]).read_text()
     assert "sha256" in brief and "gptossloop at effort ULTRA" in brief
 
-    again = runner.invoke(app, ["driver", "hook"], input=_hook(tree, transcript, "rate_limit"))
+    again = runner.invoke(Main.app, ["driver", "hook"], input=_hook(tree, transcript, "rate_limit"))
     assert json.loads(again.output)["result"] == "already"
 
-    early = runner.invoke(app, ["driver", "probe", "--cwd", str(tree)])
+    early = runner.invoke(Main.app, ["driver", "probe", "--cwd", str(tree)])
     assert json.loads(early.output)["result"] == "not_due"
     advance_clock(1.1)
-    back = runner.invoke(app, ["driver", "probe", "--cwd", str(tree)])
+    back = runner.invoke(Main.app, ["driver", "probe", "--cwd", str(tree)])
     assert back.exit_code == 0, back.output
     body = json.loads(back.output)
     assert body["result"] == "handed_back" and body["status"]["active"] is False
@@ -141,7 +143,7 @@ def test_hook_fails_over_then_probe_hands_back_to_the_same_session(
         "EngineProbed",
         "EngineHandedBack",
     ]
-    status = runner.invoke(app, ["driver", "status", "--cwd", str(tree)])
+    status = runner.invoke(Main.app, ["driver", "status", "--cwd", str(tree)])
     state = json.loads(status.output)
     assert state["active"] is False and state["failover"]["kind"] == "EngineFailedOver"
 
@@ -150,9 +152,9 @@ def test_a_refused_probe_keeps_the_sovereign_engine_working(
     tmp_path: Path, advance_clock: Callable[[float], None]
 ) -> None:
     tree, transcript = _worktree(tmp_path, '{"is_error": true}')
-    runner.invoke(app, ["driver", "hook"], input=_hook(tree, transcript, "billing_error"))
+    runner.invoke(Main.app, ["driver", "hook"], input=_hook(tree, transcript, "billing_error"))
     advance_clock(1.1)
-    out = runner.invoke(app, ["driver", "probe", "--cwd", str(tree)])
+    out = runner.invoke(Main.app, ["driver", "probe", "--cwd", str(tree)])
     body = json.loads(out.output)
     assert body["result"] == "probe_failed" and body["status"]["active"] is True
     assert body["status"]["probe_ok"] is None
@@ -162,9 +164,9 @@ def test_a_refused_probe_keeps_the_sovereign_engine_working(
 def test_hook_ignores_what_is_not_a_capacity_stopfailure(tmp_path: Path) -> None:
     tree, transcript = _worktree(tmp_path, "{}")
     for payload in ("not json", json.dumps({"hook_event_name": "Stop"}), "[]"):
-        out = runner.invoke(app, ["driver", "hook"], input=payload)
+        out = runner.invoke(Main.app, ["driver", "hook"], input=payload)
         assert out.exit_code == 0 and json.loads(out.output)["result"] == "ignored"
-    out = runner.invoke(app, ["driver", "hook"], input=_hook(tree, transcript, "overloaded"))
+    out = runner.invoke(Main.app, ["driver", "hook"], input=_hook(tree, transcript, "overloaded"))
     assert json.loads(out.output)["result"] == "ignored"
     empty = DriverCommand().hook(io.StringIO(""), None)
     assert empty == 0
@@ -173,7 +175,7 @@ def test_hook_ignores_what_is_not_a_capacity_stopfailure(tmp_path: Path) -> None
 def test_an_unreadable_transcript_parks_with_exit_3(tmp_path: Path) -> None:
     tree, _ = _worktree(tmp_path, "{}")
     out = runner.invoke(
-        app, ["driver", "hook"], input=_hook(tree, tmp_path / "gone.jsonl", "rate_limit")
+        Main.app, ["driver", "hook"], input=_hook(tree, tmp_path / "gone.jsonl", "rate_limit")
     )
     assert out.exit_code == 3
     body = json.loads(out.output)
@@ -189,14 +191,16 @@ def test_timer_writes_units_for_each_platform(tmp_path: Path) -> None:
     assert command.timer(tree, "windows", tmp_path / "units", None) == 2
     names = sorted(p.suffix for p in (tmp_path / "units").iterdir())
     assert names == [".plist", ".service", ".timer"]
-    out = runner.invoke(app, ["driver", "timer", "--cwd", str(tree), "--out", str(tmp_path / "u2")])
+    out = runner.invoke(
+        Main.app, ["driver", "timer", "--cwd", str(tree), "--out", str(tmp_path / "u2")]
+    )
     assert out.exit_code == 0 and "wrote" in out.output
     plist = next((tmp_path / "units").glob("*.plist")).read_text()
     assert "<integer>1</integer>" in plist and "/usr/local/bin/vibey" in plist
 
 
 def test_hook_config_prints_the_stopfailure_block() -> None:
-    out = runner.invoke(app, ["driver", "hook-config"])
+    out = runner.invoke(Main.app, ["driver", "hook-config"])
     block = json.loads(out.output)
     (entry,) = block["hooks"]["StopFailure"]
     assert entry["hooks"] == [{"type": "command", "command": "vibey driver hook"}]
@@ -210,9 +214,9 @@ def test_an_explicit_config_path_is_read(tmp_path: Path) -> None:
 
     class Service:
         def status(self) -> object:
-            from vibey.domain.failover import FAILOVER_POLICY
+            from vibey.domain.engine.services.failover import Failover
 
-            return FAILOVER_POLICY.status(())
+            return Failover.failover_policy().status(())
 
     def make(cwd: Path, settings: FailoverSettings) -> Service:
         seen.append(settings)

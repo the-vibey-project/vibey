@@ -1,7 +1,7 @@
 ---
 id: skill-5-derivatives-de182a778a
 purpose: 5 derivatives
-source: src/vibey_tools/skills/plugins/trading-mechanics/skills/trading-asset-classes-derivatives-and-analysis/SKILL.md
+source: plugins/trading-mechanics/skills/trading-asset-classes-derivatives-and-analysis/SKILL.md
 requires: ["skill-4-asset-classes-ffb19cd6d5"]
 links: ["skill-6-technical-analysis-honestly-939d5be590"]
 ---

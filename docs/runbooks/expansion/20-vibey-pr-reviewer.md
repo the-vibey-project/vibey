@@ -1,7 +1,7 @@
 # Runbook: vibey-pr-reviewer — daily review, merge, and deploy across accounts
 
 > **Status (2026-09-15):** partially delivered inside `vibey-gh`
-> (`src/vibey_tools/gh`) for this one repository: `merge_train.py` (mechanical
+> (`src/vibey/infrastructure/gh`) for this one repository: `merge_train.py` (mechanical
 > readiness + trusted-author rule, `.github/workflows/merge-train.yml`),
 > `pr_automation.py` (event-driven review and repair,
 > `.github/workflows/pr-evaluate.yml` + `pr-review.yml`), `local_review.py` (local-model review

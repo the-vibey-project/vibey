@@ -1,7 +1,7 @@
 ---
 id: skill-3-household-and-family-farming-4de6b9a5ff
 purpose: 3 household and family farming
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/social-cultural-agriculture-farming-research/SKILL.md
+source: plugins/research-deep-dives/skills/social-cultural-agriculture-farming-research/SKILL.md
 requires: ["skill-2-personal-dimensions-e58af629ad"]
 links: ["skill-4-gender-and-social-norms-48910beade"]
 ---

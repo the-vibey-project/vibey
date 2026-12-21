@@ -1,7 +1,7 @@
 ---
 id: skill-2-interface-and-enclosure-constraints-ab596c36d6
 purpose: 2 interface and enclosure constraints
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-g-egpu-linux-macos-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-g-egpu-linux-macos-deep-dive/SKILL.md
 requires: ["skill-1-what-an-egpu-is-52de06731c"]
 links: ["skill-3-linux-architecture-7725430551"]
 ---

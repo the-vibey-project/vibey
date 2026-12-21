@@ -1,7 +1,7 @@
 ---
 id: skill-gate-2-covers-from-the-final-interior-c8a8623813
 purpose: gate 2 covers from the final interior
-source: src/vibey_tools/skills/plugins/content-engineering-pipeline/skills/pipeline-book-release-engineering/SKILL.md
+source: plugins/content-engineering-pipeline/skills/pipeline-book-release-engineering/SKILL.md
 requires: ["skill-gate-1-deterministic-print-build-220664ec11"]
 links: ["skill-gate-3-epub-build-and-validation-7bc1110f96"]
 ---

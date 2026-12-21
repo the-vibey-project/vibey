@@ -1,7 +1,7 @@
 ---
 id: skill-10-content-and-ux-writing-da276c49a0
 purpose: 10 content and ux writing
-source: src/vibey_tools/skills/plugins/ui-ux-design-principles/skills/ui-ux-writing-forms-research-and-ethics/SKILL.md
+source: plugins/ui-ux-design-principles/skills/ui-ux-writing-forms-research-and-ethics/SKILL.md
 requires: []
 links: ["skill-11-forms-onboarding-and-conversion-7db671e793"]
 ---

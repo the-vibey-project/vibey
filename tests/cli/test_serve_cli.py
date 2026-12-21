@@ -26,21 +26,27 @@ from fastapi import FastAPI
 from typer.testing import CliRunner
 
 from tests.db_roles import TestDatabaseRoles
-from vibey.application.dto import EnqueueRequest, HumanGateRequest, ProjectRecord
-from vibey.application.session_token_lookup import SessionTokenLookup
-from vibey.bootstrap import AppResources, build_app, migrations_dir
-from vibey.cli.interfaces.serve_interface import ServeCommandInterface
-from vibey.cli.main import app
-from vibey.cli.serve import SERVE, CliHubProbes, ServeCommand
-from vibey.domain.phase import Phase
-from vibey.domain.session_principal import SessionPrincipal
-from vibey.infrastructure.hub.lanes import LaneScanner
-from vibey.infrastructure.hub.local_token import LocalTokenStore, ServingRecord
-from vibey.infrastructure.hub.mdns import MdnsAdvertiser
-from vibey.infrastructure.hub.serve_lock import ServeLock
-from vibey.infrastructure.hub.server import UvicornServer
-from vibey.infrastructure.hub.session_registry import SessionRegistry
-from vibey.infrastructure.hub.settings import HubSettings
+from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
+from vibey.application.engine.contracts.human_gate_request import HumanGateRequest
+from vibey.application.engine.contracts.project_record import ProjectRecord
+from vibey.application.engine.services.session_token_lookup import SessionTokenLookup
+from vibey.bootstrap.engine.models.app_resources import AppResources
+from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
+from vibey.cli.engine.controllers.main import Main
+from vibey.cli.engine.services.cli_hub_probes import CliHubProbes
+from vibey.cli.engine.services.interfaces.serve_command_interface import ServeCommandInterface
+from vibey.cli.engine.services.serve import Serve
+from vibey.cli.engine.services.serve_command import ServeCommand
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.services.session_principal import SessionPrincipal
+from vibey.infrastructure.engine.controllers.lane_scanner import LaneScanner
+from vibey.infrastructure.engine.controllers.mdns_advertiser import MdnsAdvertiser
+from vibey.infrastructure.engine.controllers.serve_lock import ServeLock
+from vibey.infrastructure.engine.controllers.session_registry import SessionRegistry
+from vibey.infrastructure.engine.controllers.uvicorn_server import UvicornServer
+from vibey.infrastructure.engine.models.hub_settings import HubSettings
+from vibey.infrastructure.engine.models.serving_record import ServingRecord
+from vibey.infrastructure.engine.repositories.local_token_store import LocalTokenStore
 
 runner = CliRunner(env={"_TYPER_FORCE_DISABLE_TERMINAL": "1"})
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -139,7 +145,7 @@ def _command(
 
 
 def test_the_command_meets_its_declared_seam() -> None:
-    assert isinstance(SERVE, ServeCommandInterface)
+    assert isinstance(Serve.serve_instance(), ServeCommandInterface)
 
 
 def test_the_cli_imports_without_the_hub_extra() -> None:
@@ -152,8 +158,8 @@ def test_the_cli_imports_without_the_hub_extra() -> None:
         "import sys\n"
         "sys.modules['fastapi'] = None\n"
         "sys.modules['uvicorn'] = None\n"
-        "import vibey.cli.main\n"
-        "assert 'vibey.infrastructure.hub.app' not in sys.modules\n"
+        "import vibey.cli.engine.controllers.main\n"
+        "assert 'vibey.infrastructure.engine.controllers.hub_app_factory' not in sys.modules\n"
     )
     result = subprocess.run(  # noqa: S603 - fixed argv, this interpreter
         [sys.executable, "-c", probe], capture_output=True, text=True, check=False
@@ -162,7 +168,7 @@ def test_the_cli_imports_without_the_hub_extra() -> None:
 
 
 def test_the_committed_openapi_document_is_what_serve_prints() -> None:
-    printed = runner.invoke(app, ["serve", "--openapi"])
+    printed = runner.invoke(Main.app, ["serve", "--openapi"])
     assert printed.exit_code == 0, printed.output
     assert printed.stdout == COMMITTED.read_text(), (
         "docs/reference/hub-api.json is stale: regenerate it with "
@@ -192,8 +198,8 @@ def test_serve_prints_the_openapi_document_through_typer(monkeypatch: pytest.Mon
     async def run(*, host: str | None, port: int | None) -> None:
         ran.append((host, port))
 
-    monkeypatch.setattr(SERVE, "run", run)
-    result = runner.invoke(app, ["serve", "--host", "127.0.0.1", "--port", "9001"])
+    monkeypatch.setattr(Serve.serve_instance(), "run", run)
+    result = runner.invoke(Main.app, ["serve", "--host", "127.0.0.1", "--port", "9001"])
     assert result.exit_code == 0, result.output
     assert ran == [("127.0.0.1", 9001)]
 
@@ -225,13 +231,15 @@ async def _an_empty_database(monkeypatch: pytest.MonkeyPatch) -> None:
         await conn.execute("CREATE SCHEMA public")
     finally:
         await conn.close()
-    await TestDatabaseRoles.from_environ(os.environ).restore(owner, migrations_dir())
+    await TestDatabaseRoles.from_environ(os.environ).restore(
+        owner, BootstrapSupport.migrations_dir()
+    )
     monkeypatch.setenv("VIBEY_PG_URL", os.environ["VIBEY_TEST_APP_DATABASE_URL"])
 
 
 async def _seed(repo: Path) -> tuple[ProjectRecord, UUID, UUID, UUID]:
     """A project with an approval gate, a spending gate and one queued job."""
-    async with build_app() as resources:
+    async with BootstrapSupport.build_app() as resources:
         project = await resources.projects.create("greeter", repo, max_cycles=3, config={})
         approval = await resources.gates.raise_gate(
             project.project_id, None, HumanGateRequest(kind="approval", prompt="ship it?")
@@ -253,7 +261,7 @@ async def _seed(repo: Path) -> tuple[ProjectRecord, UUID, UUID, UUID]:
 
 
 def _cli_json(*args: str) -> Any:
-    result = runner.invoke(app, list(args))
+    result = runner.invoke(Main.app, list(args))
     assert result.exit_code == 0, result.output
     return json.loads(result.stdout)
 
@@ -838,8 +846,8 @@ def test_the_hub_composes_the_persons_run_inputs_over_its_open_app(
     """The hub's run-input routes (ADR-0108) read the person's own `[inputs]` limits, each time
     an input is added, and the store the same table names: `run_inputs_limits` is handed over as
     the limits callable, not called when the hub starts."""
-    import vibey.cli.serve as serve_module
-    from vibey.application.hub.hub_inputs_service import HubInputsService
+    from vibey.application.engine.services.hub_inputs_service import HubInputsService
+    from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
 
     seen: dict[str, object] = {}
     resources = AppResources.__new__(AppResources)
@@ -848,7 +856,7 @@ def test_the_hub_composes_the_persons_run_inputs_over_its_open_app(
         seen["resources"], seen["limits"] = given, limits
         return object()
 
-    monkeypatch.setattr(serve_module, "run_inputs_service", fake_service)
+    monkeypatch.setattr(BootstrapSupport, "run_inputs_service", fake_service)
     service = ServeCommand._person_inputs(resources)  # type: ignore[arg-type]
     assert isinstance(service, HubInputsService)
-    assert seen == {"resources": resources, "limits": serve_module.run_inputs_limits}
+    assert seen == {"resources": resources, "limits": BootstrapSupport.run_inputs_limits}

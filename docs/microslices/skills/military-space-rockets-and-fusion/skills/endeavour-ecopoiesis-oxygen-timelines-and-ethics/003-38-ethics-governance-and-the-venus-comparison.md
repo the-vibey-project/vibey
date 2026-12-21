@@ -1,7 +1,7 @@
 ---
 id: skill-38-ethics-governance-and-the-venus-comparison-8f28ea113c
 purpose: 38 ethics governance and the venus comparison
-source: src/vibey_tools/skills/plugins/military-space-rockets-and-fusion/skills/endeavour-ecopoiesis-oxygen-timelines-and-ethics/SKILL.md
+source: plugins/military-space-rockets-and-fusion/skills/endeavour-ecopoiesis-oxygen-timelines-and-ethics/SKILL.md
 requires: ["skill-37-timelines-and-paraterraforming-9e2756879b"]
 links: []
 ---

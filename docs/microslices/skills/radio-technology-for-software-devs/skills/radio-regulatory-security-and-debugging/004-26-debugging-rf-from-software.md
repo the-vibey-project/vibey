@@ -1,7 +1,7 @@
 ---
 id: skill-26-debugging-rf-from-software-d46e5f9449
 purpose: 26 debugging rf from software
-source: src/vibey_tools/skills/plugins/radio-technology-for-software-devs/skills/radio-regulatory-security-and-debugging/SKILL.md
+source: plugins/radio-technology-for-software-devs/skills/radio-regulatory-security-and-debugging/SKILL.md
 requires: ["skill-25-security-4e22411d6b"]
 links: []
 ---

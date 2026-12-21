@@ -1,7 +1,7 @@
 ---
 id: skill-11-technology-and-sociotechnical-systems-eff82476fe
 purpose: 11 technology and sociotechnical systems
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-e-politics-philosophy-science-engineering-tech-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-e-politics-philosophy-science-engineering-tech-deep-dive/SKILL.md
 requires: ["skill-10-engineering-9120291739"]
 links: ["skill-12-measurement-and-standards-3fa112a197"]
 ---

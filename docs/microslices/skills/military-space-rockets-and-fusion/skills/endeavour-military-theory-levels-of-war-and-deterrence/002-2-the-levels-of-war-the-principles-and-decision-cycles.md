@@ -1,7 +1,7 @@
 ---
 id: skill-2-the-levels-of-war-the-principles-and-decision-cycles-1a6f0ce0c0
 purpose: 2 the levels of war the principles and decision cycles
-source: src/vibey_tools/skills/plugins/military-space-rockets-and-fusion/skills/endeavour-military-theory-levels-of-war-and-deterrence/SKILL.md
+source: plugins/military-space-rockets-and-fusion/skills/endeavour-military-theory-levels-of-war-and-deterrence/SKILL.md
 requires: ["skill-1-what-military-science-is-and-the-theoretical-canon-60e73abf39"]
 links: ["skill-3-deterrence-nuclear-strategy-escalation-alliances-and-grand-strategy-34c43a1c99"]
 ---

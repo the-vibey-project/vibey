@@ -1,7 +1,7 @@
 ---
 id: skill-cui-identification-and-handling-4cebfae025
 purpose: cui identification and handling
-source: src/vibey_tools/skills/plugins/compliance-frameworks/skills/cmmc-cui/SKILL.md
+source: plugins/compliance-frameworks/skills/cmmc-cui/SKILL.md
 requires: ["skill-determining-which-level-applies-6f5fabfa5e"]
 links: ["skill-key-dfars-clauses-c2008028b0"]
 ---

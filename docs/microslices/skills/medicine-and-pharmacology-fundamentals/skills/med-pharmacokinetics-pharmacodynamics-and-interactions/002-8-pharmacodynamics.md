@@ -1,7 +1,7 @@
 ---
 id: skill-8-pharmacodynamics-1abc8a014b
 purpose: 8 pharmacodynamics
-source: src/vibey_tools/skills/plugins/medicine-and-pharmacology-fundamentals/skills/med-pharmacokinetics-pharmacodynamics-and-interactions/SKILL.md
+source: plugins/medicine-and-pharmacology-fundamentals/skills/med-pharmacokinetics-pharmacodynamics-and-interactions/SKILL.md
 requires: ["skill-7-pharmacokinetics-f236801b0a"]
 links: ["skill-9-dose-response-and-the-therapeutic-window-1b34a90e21"]
 ---

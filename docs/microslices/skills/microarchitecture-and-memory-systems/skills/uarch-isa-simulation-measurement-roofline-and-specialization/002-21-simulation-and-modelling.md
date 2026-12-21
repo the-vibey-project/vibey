@@ -1,7 +1,7 @@
 ---
 id: skill-21-simulation-and-modelling-82074833cc
 purpose: 21 simulation and modelling
-source: src/vibey_tools/skills/plugins/microarchitecture-and-memory-systems/skills/uarch-isa-simulation-measurement-roofline-and-specialization/SKILL.md
+source: plugins/microarchitecture-and-memory-systems/skills/uarch-isa-simulation-measurement-roofline-and-specialization/SKILL.md
 requires: ["skill-20-isa-design-11689599ef"]
 links: ["skill-22-measuring-it-407fbb402b"]
 ---

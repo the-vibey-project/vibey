@@ -1,7 +1,7 @@
 ---
 id: skill-5-solidity-and-the-contract-languages-3b618ce5a9
 purpose: 5 solidity and the contract languages
-source: src/vibey_tools/skills/plugins/cryptocurrency-development/skills/blockchain-smart-contract-development/SKILL.md
+source: plugins/cryptocurrency-development/skills/blockchain-smart-contract-development/SKILL.md
 requires: ["skill-4-the-evm-d7618d8d17"]
 links: ["skill-6-contract-architecture-6e0a379add"]
 ---

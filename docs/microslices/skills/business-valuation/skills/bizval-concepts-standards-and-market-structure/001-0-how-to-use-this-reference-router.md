@@ -1,7 +1,7 @@
 ---
 id: skill-0-how-to-use-this-reference-router-44e56199b8
 purpose: 0 how to use this reference router
-source: src/vibey_tools/skills/plugins/business-valuation/skills/bizval-concepts-standards-and-market-structure/SKILL.md
+source: plugins/business-valuation/skills/bizval-concepts-standards-and-market-structure/SKILL.md
 requires: []
 links: ["skill-1-what-value-means-bc08bb9566"]
 ---

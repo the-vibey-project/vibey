@@ -1,7 +1,7 @@
 ---
 id: skill-where-to-go-next-pack-navigation-not-source-text-1de978696f
 purpose: where to go next pack navigation not source text
-source: src/vibey_tools/skills/plugins/physical-security-self-defense-and-firearms/skills/physsec-decision-tools-and-contested-questions/SKILL.md
+source: plugins/physical-security-self-defense-and-firearms/skills/physsec-decision-tools-and-contested-questions/SKILL.md
 requires: ["skill-part-viii-contested-questions-both-sides-4e0ae28845"]
 links: []
 ---

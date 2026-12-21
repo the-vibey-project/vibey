@@ -19,27 +19,35 @@ from uuid import UUID
 
 import asyncpg
 
-from vibey.application.design_research_handler import (
-    RESEARCH_EVIDENCE_GATE_KIND,
-    DesignResearchHandler,
+from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
+from vibey.application.engine.services.design_research_handler import DesignResearchHandler
+from vibey.application.engine.services.design_spec_handler import DesignSpecHandler
+from vibey.application.engine.services.design_synthesize_handler import DesignSynthesizeHandler
+from vibey.application.engine.services.job_dispatcher import JobDispatcher
+from vibey.application.engine.services.worker_loop import WorkerLoop
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.job_state import JobState
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.models.research_on_unavailable import ResearchOnUnavailable
+from vibey.domain.engine.services.job import Job
+from vibey.infrastructure.engine.repositories.file_design_spec_repository import (
+    FileDesignSpecRepository,
 )
-from vibey.application.design_synthesis_handler import DesignSpecHandler, DesignSynthesizeHandler
-from vibey.application.dto import EnqueueRequest
-from vibey.application.job_dispatcher import JobDispatcher
-from vibey.application.worker import WorkerLoop
-from vibey.domain.engine import EngineId
-from vibey.domain.job import JobState, idempotency_key
-from vibey.domain.ledger import EventKind, Provenance
-from vibey.domain.phase import Phase
-from vibey.domain.research_gap import ResearchOnUnavailable
-from vibey.infrastructure.db.design_ledger import PostgresDesignLedger
-from vibey.infrastructure.db.design_spec_repository import FileDesignSpecRepository
-from vibey.infrastructure.db.human_gate_repository import PostgresHumanGateRepository
-from vibey.infrastructure.db.job_repository import PostgresJobRepository
-from vibey.infrastructure.db.ledger_repository import PostgresLedgerRepository
-from vibey.infrastructure.db.project_repository import PostgresProjectRepository
-from vibey.infrastructure.engines.gptossloop_design import GptossloopDesignProvider
-from vibey.infrastructure.engines.scripted_design import ScriptedDesignProvider
+from vibey.infrastructure.engine.repositories.postgres_design_ledger import PostgresDesignLedger
+from vibey.infrastructure.engine.repositories.postgres_human_gate_repository import (
+    PostgresHumanGateRepository,
+)
+from vibey.infrastructure.engine.repositories.postgres_job_repository import PostgresJobRepository
+from vibey.infrastructure.engine.repositories.postgres_ledger_repository import (
+    PostgresLedgerRepository,
+)
+from vibey.infrastructure.engine.repositories.postgres_project_repository import (
+    PostgresProjectRepository,
+)
+from vibey.infrastructure.engine.services.gptossloop_design_provider import GptossloopDesignProvider
+from vibey.infrastructure.engine.services.scripted_design_provider import ScriptedDesignProvider
 
 TOPICS = ("prior-art", "libraries", "api-docs")
 
@@ -68,7 +76,7 @@ async def _design_after_the_interview(
                 cycle=1,
                 phase=Phase.DESIGN,
                 kind="design.research",
-                idempotency_key=idempotency_key(project_id, 1, "design.research", topic),
+                idempotency_key=Job.idempotency_key(project_id, 1, "design.research", topic),
                 payload={"topic": topic},
             )
         )
@@ -80,7 +88,7 @@ async def _design_after_the_interview(
             cycle=1,
             phase=Phase.DESIGN,
             kind="design.synthesize",
-            idempotency_key=idempotency_key(project_id, 1, "design.synthesize", "spec"),
+            idempotency_key=Job.idempotency_key(project_id, 1, "design.synthesize", "spec"),
             depends_on=tuple(job.id for job in research),
         )
     )
@@ -90,7 +98,7 @@ async def _design_after_the_interview(
             cycle=1,
             phase=Phase.DESIGN,
             kind="design.spec",
-            idempotency_key=idempotency_key(project_id, 1, "design.spec", "final"),
+            idempotency_key=Job.idempotency_key(project_id, 1, "design.spec", "final"),
             depends_on=(synth.id,),
         )
     )
@@ -141,7 +149,7 @@ async def test_by_default_design_research_with_no_evidence_waits_for_a_person(
         ]
     assert states["design.research"] == JobState.AWAITING_HUMAN.value
     assert states["design.synthesize"] != JobState.SUCCEEDED.value
-    assert gate_kinds == [RESEARCH_EVIDENCE_GATE_KIND] * len(TOPICS)
+    assert gate_kinds == [DesignResearchHandler.RESEARCH_EVIDENCE_GATE_KIND] * len(TOPICS)
     assert not (tmp_path / ".vibey/context/spec.md").exists()
 
 

@@ -1,7 +1,7 @@
 ---
 id: skill-15-procurement-and-delivery-01eba4f4ce
 purpose: 15 procurement and delivery
-source: src/vibey_tools/skills/plugins/designing-and-building-buildings/skills/building-procurement-cost-sequencing-materials-and-quality/SKILL.md
+source: plugins/designing-and-building-buildings/skills/building-procurement-cost-sequencing-materials-and-quality/SKILL.md
 requires: []
 links: ["skill-16-cost-fac6cc743c"]
 ---

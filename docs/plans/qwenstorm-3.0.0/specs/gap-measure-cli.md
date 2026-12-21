@@ -2,7 +2,7 @@
 feat(cli): vibey measure shows recorded measurements with their object, source and cutoff, and ingests measurement logs
 
 ## Why
-Sub-doctrine 8.g (`src/vibey_tools/gh/docs/doctrines.md:316-324`): measurements "are published
+Sub-doctrine 8.g (`docs/governance/doctrines.md:316-324`): measurements "are published
 with the decisions they drive (10.f)". 10.f (`:419`): every claim "is tied to observable …
 evidence whose scope and cutoff are stated", and missing evidence "is reported" as unknown. An
 operator has no way to read the measurements the `gap-measure-*` lanes record, and nothing moves

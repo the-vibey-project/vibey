@@ -1,7 +1,7 @@
 ---
 id: skill-4-perception-and-attention-b760676511
 purpose: 4 perception and attention
-source: src/vibey_tools/skills/plugins/psychology-sociology-cultural-sciences/skills/psych-perception-memory-learning-cognition-and-emotion/SKILL.md
+source: plugins/psychology-sociology-cultural-sciences/skills/psych-perception-memory-learning-cognition-and-emotion/SKILL.md
 requires: []
 links: ["skill-5-memory-dde57d3201"]
 ---

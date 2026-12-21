@@ -3,9 +3,9 @@
 feat(bootstrap): vibey_bootstrap.amqp's contract, value types and in-memory broker
 
 ## Why
-Sub-doctrine 10.e (`src/vibey_tools/gh/docs/doctrines.md:417`) closes a capability gap by teaching the
+Sub-doctrine 10.e (`docs/governance/doctrines.md:417`) closes a capability gap by teaching the
 family, and the family's only consumer machinery is sync Azure Service Bus
-(`src/vibey_tools/bootstrap/vibey_bootstrap/servicebus/consumer_wrapper.py:26-34` for its Protocols,
+(`src/vibey/infrastructure/bootstrap/servicebus/consumer_wrapper.py:26-34` for its Protocols,
 `:53-92` for `_settle`), whose settle vocabulary is `complete`, `abandon` and `dead_letter`. ADR-0044 §14
 (`docs/architecture/decisions/0044-job-queue-port-and-loop-services.md:511-515`) puts the RabbitMQ transport in `vibey_bootstrap.amqp` under that vocabulary, so vibey's
 queue backend (#359–#363), the test-harness queue (draft ADR-0045) and the surface lanes (draft
@@ -15,7 +15,7 @@ with no network and no `aio_pika` import. Child 2 (`split-351-2-amqp-client`) ad
 transport behind the same contract. Verified at integration `4317cff6`.
 
 ## Required behaviour
-All paths below are under `src/vibey_tools/bootstrap/vibey_bootstrap/amqp/`.
+All paths below are under `src/vibey/infrastructure/bootstrap/amqp/`.
 
 1. **`settings.py`:** `AmqpSettings`, a `@dataclass(frozen=True)`:
    - `url: str`. `__post_init__` raises `ValueError("AmqpSettings.url must start with amqp:// or amqps://")`
@@ -173,15 +173,15 @@ All paths below are under `src/vibey_tools/bootstrap/vibey_bootstrap/amqp/`.
    `__all__`. Its module docstring states the 10.e reason, verbatim: "The family had no AMQP client; the
    management HTTP API's `get` is a diagnostics endpoint with at-most-once, prefetch-free semantics
    (vibey/infrastructure/bus/rabbitmq.py). ADR-0044 §14."
-7. **Packaging.** In `src/vibey_tools/bootstrap/pyproject.toml`, `[tool.setuptools] packages`
+7. **Packaging.** In `pyproject.toml`, `[tool.setuptools] packages`
    (`:196-250`) gains `"vibey_bootstrap.amqp",` and `"vibey_bootstrap.amqp.interfaces",` directly after
    `"vibey_bootstrap.alerts",` (`:199`). `test/test_packaging.py` fails without them.
 
 ## Where to change
-- New package `src/vibey_tools/bootstrap/vibey_bootstrap/amqp/`: `__init__.py`, `settings.py`,
+- New package `src/vibey/infrastructure/bootstrap/amqp/`: `__init__.py`, `settings.py`,
   `properties.py`, `errors.py`, `memory.py`, `interfaces/__init__.py`, `interfaces/client_interface.py`.
-- `src/vibey_tools/bootstrap/pyproject.toml`: the two `packages` lines only.
-- New tests `src/vibey_tools/bootstrap/test/amqp/__init__.py` (the provenance line only),
+- `pyproject.toml`: the two `packages` lines only.
+- New tests `tests/infrastructure/bootstrap/amqp/__init__.py` (the provenance line only),
   `test/amqp/test_settings.py`, `test/amqp/test_memory_client.py`.
 - Why more than one source file and one test file: the audit fixed this layout (value types, errors, the
   interface module beside the two classes that implement it, ADR-0016 / 9.b at `doctrines.md:349`), and
@@ -197,9 +197,9 @@ All paths below are under `src/vibey_tools/bootstrap/vibey_bootstrap/amqp/`.
       queues, refuses an unroutable mandatory publish, and settling twice returns `False`.
 - [ ] `isinstance(InMemoryAmqpClient(), AmqpClientInterface)` and its deliveries satisfy
       `AmqpDeliveryInterface` (`test_the_client_and_its_deliveries_satisfy_their_interfaces`).
-- [ ] `grep -rn "aio_pika" src/vibey_tools/bootstrap/vibey_bootstrap/amqp` prints nothing.
+- [ ] `grep -rn "aio_pika" src/vibey/infrastructure/bootstrap/amqp` prints nothing.
 - [ ] `test/test_packaging.py` passes, and the whole tenant suite keeps its 100% line floor
-      (`fail_under = 100`, `src/vibey_tools/bootstrap/pyproject.toml:402`).
+      (`fail_under = 100`, `pyproject.toml:402`).
 - [ ] The tenant's static gates pass (its mypy and bandit, below), and root `ruff check` / `ruff format --check` pass.
 
 ## Tests to write first (TDD)
@@ -207,12 +207,12 @@ All need no service. Async tests are plain `async def test_...` (the tenant sets
 A handler in these tests is a small local `async def` that appends each delivery to a list, optionally
 settling it.
 
-`src/vibey_tools/bootstrap/test/amqp/test_settings.py`:
+`tests/infrastructure/bootstrap/amqp/test_settings.py`:
 - `test_url_scheme_is_required`: `AmqpSettings("http://x")` raises `ValueError`; `amqp://` and `amqps://` URLs build.
 - `test_redacted_url_hides_the_password`: `AmqpSettings("amqp://vibey:s3cret@broker:5672/%2F").redacted_url() == "amqp://vibey:***@broker:5672/%2F"`.
 - `test_redacted_url_without_a_password_is_unchanged`: `amqp://broker/` and `amqp://vibey@broker/` come back unchanged.
 
-`src/vibey_tools/bootstrap/test/amqp/test_memory_client.py`:
+`tests/infrastructure/bootstrap/amqp/test_memory_client.py`:
 - `test_direct_and_fanout_routing`: a direct exchange delivers only to the queue bound with the equal key; a fanout exchange delivers one copy to each of two bound queues.
 - `test_topic_routing_matches_star_and_hash`: `job.*` matches `job.a` but not `job.a.b` or `job`; `*.job.#` matches `w1s.job.a` and `x.job`; `#` matches everything.
 - `test_prefetch_bounds_unsettled_pushes`: three messages, `prefetch=2`: the handler receives two; completing one pushes the third; `prefetch=0` raises `ValueError`.
@@ -241,15 +241,15 @@ export VIBEY_TEST_DATABASE_URL="${VIBEY_TEST_DATABASE_URL:-postgresql://$USER@lo
 export VIBEY_PG_URL="$VIBEY_TEST_DATABASE_URL"
 uv run pytest -q -p no:cacheprovider tests/meta
 # The tenant's own environment, installed the way CI's floor row does (.github/workflows/ci.yml:278-281); only when missing
-(cd src/vibey_tools/bootstrap && { test -x .venv/bin/python || python3.12 -m venv .venv || python3 -m venv .venv; })
-(cd src/vibey_tools/bootstrap && { .venv/bin/python -m pip show vibey-bootstrap vibey-gh pytest-asyncio mongomock mypy bandit >/dev/null 2>&1 || { .venv/bin/python -m pip install -e ../gh && .venv/bin/python -m pip install -e ".[test,all,dev]"; }; })
+(cd src/vibey/infrastructure/bootstrap && { test -x .venv/bin/python || python3.12 -m venv .venv || python3 -m venv .venv; })
+(cd src/vibey/infrastructure/bootstrap && { .venv/bin/python -m pip show vibey-bootstrap vibey-gh pytest-asyncio mongomock mypy bandit >/dev/null 2>&1 || { .venv/bin/python -m pip install -e ../gh && .venv/bin/python -m pip install -e ".[test,all,dev]"; }; })
 # Focused run: a partial run needs --no-cov, because [tool.coverage.report] fail_under = 100 applies to every run
-(cd src/vibey_tools/bootstrap && .venv/bin/python -m pytest -q -p no:cacheprovider --no-cov test/amqp test/test_packaging.py)
+(cd src/vibey/infrastructure/bootstrap && .venv/bin/python -m pytest -q -p no:cacheprovider --no-cov test/amqp test/test_packaging.py)
 # The whole tenant suite at its 100% line floor (CI's `test` command, verbatim)
-(cd src/vibey_tools/bootstrap && .venv/bin/python -m pytest test/ -m "not integration" --cov=vibey_bootstrap --cov-report=term)
+(cd src/vibey/infrastructure/bootstrap && .venv/bin/python -m pytest test/ -m "not integration" --cov=vibey_bootstrap --cov-report=term)
 # The tenant's static gates (CI's `static` command, verbatim)
-(cd src/vibey_tools/bootstrap && .venv/bin/python -m mypy vibey_bootstrap/ && .venv/bin/python -m bandit -r vibey_bootstrap/ -ll -q)
-! grep -rn "aio_pika" src/vibey_tools/bootstrap/vibey_bootstrap/amqp
+(cd src/vibey/infrastructure/bootstrap && .venv/bin/python -m mypy vibey_bootstrap/ && .venv/bin/python -m bandit -r vibey_bootstrap/ -ll -q)
+! grep -rn "aio_pika" src/vibey/infrastructure/bootstrap/amqp
 git diff --stat
 ```
 
@@ -269,7 +269,7 @@ Do not push or change remotes. Commit locally with the Title as the subject.
 - **Files touched:** `vibey_bootstrap/amqp/{__init__,settings,properties,errors,memory}.py` (new),
   `vibey_bootstrap/amqp/interfaces/{__init__,client_interface}.py` (new), `pyproject.toml` (two
   `packages` lines), `test/amqp/{__init__,test_settings,test_memory_client}.py` (new), all under
-  `src/vibey_tools/bootstrap/`.
+  `src/vibey/infrastructure/bootstrap/`.
 - **Must keep passing unchanged:** the whole vibey-bootstrap suite, the root suite, all protected tests.
 
 ### For every RabbitMQ lane

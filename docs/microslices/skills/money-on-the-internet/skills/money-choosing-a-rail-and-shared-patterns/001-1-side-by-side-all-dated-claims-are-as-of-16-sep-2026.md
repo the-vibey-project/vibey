@@ -1,7 +1,7 @@
 ---
 id: skill-1-side-by-side-all-dated-claims-are-as-of-16-sep-2026-6c29ae4f33
 purpose: 1 side by side all dated claims are as of 16 sep 2026
-source: src/vibey_tools/skills/plugins/money-on-the-internet/skills/money-choosing-a-rail-and-shared-patterns/SKILL.md
+source: plugins/money-on-the-internet/skills/money-choosing-a-rail-and-shared-patterns/SKILL.md
 requires: []
 links: ["skill-2-decision-heuristics-54ba0e9f84"]
 ---

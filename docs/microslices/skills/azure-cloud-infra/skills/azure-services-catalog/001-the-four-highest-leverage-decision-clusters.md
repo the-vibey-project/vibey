@@ -1,7 +1,7 @@
 ---
 id: skill-the-four-highest-leverage-decision-clusters-454da6b97d
 purpose: the four highest leverage decision clusters
-source: src/vibey_tools/skills/plugins/azure-cloud-infra/skills/azure-services-catalog/SKILL.md
+source: plugins/azure-cloud-infra/skills/azure-services-catalog/SKILL.md
 requires: []
 links: ["skill-storage-redundancy-decision-matrix-a79219fb84"]
 ---

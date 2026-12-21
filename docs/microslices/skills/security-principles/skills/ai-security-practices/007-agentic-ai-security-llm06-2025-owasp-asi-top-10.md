@@ -1,7 +1,7 @@
 ---
 id: skill-agentic-ai-security-llm06-2025-owasp-asi-top-10-5e21a166f3
 purpose: agentic ai security llm06 2025 owasp asi top 10
-source: src/vibey_tools/skills/plugins/security-principles/skills/ai-security-practices/SKILL.md
+source: plugins/security-principles/skills/ai-security-practices/SKILL.md
 requires: ["skill-rag-security-llm08-2025-f3c5605bc9"]
 links: ["skill-mcp-security-new-under-secured-layer-baec8d2947"]
 ---

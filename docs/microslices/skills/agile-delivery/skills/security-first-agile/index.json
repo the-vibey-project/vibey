@@ -2,7 +2,7 @@
   {
     "id": "skill-three-laws-precedence-50aba028b9",
     "purpose": "three laws precedence",
-    "source": "src/vibey_tools/skills/plugins/agile-delivery/skills/security-first-agile/SKILL.md",
+    "source": "plugins/agile-delivery/skills/security-first-agile/SKILL.md",
     "output": "docs/microslices/skills/agile-delivery/skills/security-first-agile/001-three-laws-precedence.md",
     "requires": [],
     "links": [
@@ -12,7 +12,7 @@
   {
     "id": "skill-scrum-fundamentals-f233a9bb68",
     "purpose": "scrum fundamentals",
-    "source": "src/vibey_tools/skills/plugins/agile-delivery/skills/security-first-agile/SKILL.md",
+    "source": "plugins/agile-delivery/skills/security-first-agile/SKILL.md",
     "output": "docs/microslices/skills/agile-delivery/skills/security-first-agile/002-scrum-fundamentals.md",
     "requires": [
       "skill-three-laws-precedence-50aba028b9"
@@ -24,7 +24,7 @@
   {
     "id": "skill-security-as-definition-of-done-7e172ba8c3",
     "purpose": "security as definition of done",
-    "source": "src/vibey_tools/skills/plugins/agile-delivery/skills/security-first-agile/SKILL.md",
+    "source": "plugins/agile-delivery/skills/security-first-agile/SKILL.md",
     "output": "docs/microslices/skills/agile-delivery/skills/security-first-agile/003-security-as-definition-of-done.md",
     "requires": [
       "skill-scrum-fundamentals-f233a9bb68"
@@ -36,7 +36,7 @@
   {
     "id": "skill-threat-modeling-in-sprint-planning-4832aabe55",
     "purpose": "threat modeling in sprint planning",
-    "source": "src/vibey_tools/skills/plugins/agile-delivery/skills/security-first-agile/SKILL.md",
+    "source": "plugins/agile-delivery/skills/security-first-agile/SKILL.md",
     "output": "docs/microslices/skills/agile-delivery/skills/security-first-agile/004-threat-modeling-in-sprint-planning.md",
     "requires": [
       "skill-security-as-definition-of-done-7e172ba8c3"
@@ -48,7 +48,7 @@
   {
     "id": "skill-security-champions-model-6f05dcaa73",
     "purpose": "security champions model",
-    "source": "src/vibey_tools/skills/plugins/agile-delivery/skills/security-first-agile/SKILL.md",
+    "source": "plugins/agile-delivery/skills/security-first-agile/SKILL.md",
     "output": "docs/microslices/skills/agile-delivery/skills/security-first-agile/005-security-champions-model.md",
     "requires": [
       "skill-threat-modeling-in-sprint-planning-4832aabe55"
@@ -60,7 +60,7 @@
   {
     "id": "skill-security-sprint-cadence-7190370048",
     "purpose": "security sprint cadence",
-    "source": "src/vibey_tools/skills/plugins/agile-delivery/skills/security-first-agile/SKILL.md",
+    "source": "plugins/agile-delivery/skills/security-first-agile/SKILL.md",
     "output": "docs/microslices/skills/agile-delivery/skills/security-first-agile/006-security-sprint-cadence.md",
     "requires": [
       "skill-security-champions-model-6f05dcaa73"
@@ -72,7 +72,7 @@
   {
     "id": "skill-psychological-safety-project-aristotle-8a70bceba3",
     "purpose": "psychological safety project aristotle",
-    "source": "src/vibey_tools/skills/plugins/agile-delivery/skills/security-first-agile/SKILL.md",
+    "source": "plugins/agile-delivery/skills/security-first-agile/SKILL.md",
     "output": "docs/microslices/skills/agile-delivery/skills/security-first-agile/007-psychological-safety-project-aristotle.md",
     "requires": [
       "skill-security-sprint-cadence-7190370048"
@@ -84,7 +84,7 @@
   {
     "id": "skill-blameless-postmortems-92ac08863a",
     "purpose": "blameless postmortems",
-    "source": "src/vibey_tools/skills/plugins/agile-delivery/skills/security-first-agile/SKILL.md",
+    "source": "plugins/agile-delivery/skills/security-first-agile/SKILL.md",
     "output": "docs/microslices/skills/agile-delivery/skills/security-first-agile/008-blameless-postmortems.md",
     "requires": [
       "skill-psychological-safety-project-aristotle-8a70bceba3"
@@ -96,7 +96,7 @@
   {
     "id": "skill-retrospective-formats-d1a539f2de",
     "purpose": "retrospective formats",
-    "source": "src/vibey_tools/skills/plugins/agile-delivery/skills/security-first-agile/SKILL.md",
+    "source": "plugins/agile-delivery/skills/security-first-agile/SKILL.md",
     "output": "docs/microslices/skills/agile-delivery/skills/security-first-agile/009-retrospective-formats.md",
     "requires": [
       "skill-blameless-postmortems-92ac08863a"
@@ -108,7 +108,7 @@
   {
     "id": "skill-team-health-checks-3c85ebd381",
     "purpose": "team health checks",
-    "source": "src/vibey_tools/skills/plugins/agile-delivery/skills/security-first-agile/SKILL.md",
+    "source": "plugins/agile-delivery/skills/security-first-agile/SKILL.md",
     "output": "docs/microslices/skills/agile-delivery/skills/security-first-agile/010-team-health-checks.md",
     "requires": [
       "skill-retrospective-formats-d1a539f2de"
@@ -120,7 +120,7 @@
   {
     "id": "skill-architecture-decision-records-adrs-e3a998da3f",
     "purpose": "architecture decision records adrs",
-    "source": "src/vibey_tools/skills/plugins/agile-delivery/skills/security-first-agile/SKILL.md",
+    "source": "plugins/agile-delivery/skills/security-first-agile/SKILL.md",
     "output": "docs/microslices/skills/agile-delivery/skills/security-first-agile/011-architecture-decision-records-adrs.md",
     "requires": [
       "skill-team-health-checks-3c85ebd381"
@@ -132,7 +132,7 @@
   {
     "id": "skill-sprint-planning-checklist-with-security-gates-8a5ff01814",
     "purpose": "sprint planning checklist with security gates",
-    "source": "src/vibey_tools/skills/plugins/agile-delivery/skills/security-first-agile/SKILL.md",
+    "source": "plugins/agile-delivery/skills/security-first-agile/SKILL.md",
     "output": "docs/microslices/skills/agile-delivery/skills/security-first-agile/012-sprint-planning-checklist-with-security-gates.md",
     "requires": [
       "skill-architecture-decision-records-adrs-e3a998da3f"
@@ -144,7 +144,7 @@
   {
     "id": "skill-ai-coding-governance-in-agile-64833efdea",
     "purpose": "ai coding governance in agile",
-    "source": "src/vibey_tools/skills/plugins/agile-delivery/skills/security-first-agile/SKILL.md",
+    "source": "plugins/agile-delivery/skills/security-first-agile/SKILL.md",
     "output": "docs/microslices/skills/agile-delivery/skills/security-first-agile/013-ai-coding-governance-in-agile.md",
     "requires": [
       "skill-sprint-planning-checklist-with-security-gates-8a5ff01814"
@@ -156,7 +156,7 @@
   {
     "id": "skill-dora-metrics-2024-benchmarks-816dddc4e1",
     "purpose": "dora metrics 2024 benchmarks",
-    "source": "src/vibey_tools/skills/plugins/agile-delivery/skills/security-first-agile/SKILL.md",
+    "source": "plugins/agile-delivery/skills/security-first-agile/SKILL.md",
     "output": "docs/microslices/skills/agile-delivery/skills/security-first-agile/014-dora-metrics-2024-benchmarks.md",
     "requires": [
       "skill-ai-coding-governance-in-agile-64833efdea"
@@ -168,7 +168,7 @@
   {
     "id": "skill-owasp-samm-integration-7057e84fe8",
     "purpose": "owasp samm integration",
-    "source": "src/vibey_tools/skills/plugins/agile-delivery/skills/security-first-agile/SKILL.md",
+    "source": "plugins/agile-delivery/skills/security-first-agile/SKILL.md",
     "output": "docs/microslices/skills/agile-delivery/skills/security-first-agile/015-owasp-samm-integration.md",
     "requires": [
       "skill-dora-metrics-2024-benchmarks-816dddc4e1"
@@ -180,7 +180,7 @@
   {
     "id": "skill-security-debt-management-d46814b4c3",
     "purpose": "security debt management",
-    "source": "src/vibey_tools/skills/plugins/agile-delivery/skills/security-first-agile/SKILL.md",
+    "source": "plugins/agile-delivery/skills/security-first-agile/SKILL.md",
     "output": "docs/microslices/skills/agile-delivery/skills/security-first-agile/016-security-debt-management.md",
     "requires": [
       "skill-owasp-samm-integration-7057e84fe8"

@@ -1,7 +1,7 @@
 ---
 id: skill-12-testing-debugging-and-deployment-070457cd15
 purpose: 12 testing debugging and deployment
-source: src/vibey_tools/skills/plugins/robotics-software/skills/robotics-safety-standards-and-deployment/SKILL.md
+source: plugins/robotics-software/skills/robotics-safety-standards-and-deployment/SKILL.md
 requires: ["skill-11-real-time-and-safety-critical-engineering-7fd6545d56"]
 links: ["skill-13-functional-safety-and-standards-ca9acfbfe8"]
 ---

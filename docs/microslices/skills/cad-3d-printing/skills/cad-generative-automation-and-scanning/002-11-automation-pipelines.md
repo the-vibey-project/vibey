@@ -1,7 +1,7 @@
 ---
 id: skill-11-automation-pipelines-465dce7a9b
 purpose: 11 automation pipelines
-source: src/vibey_tools/skills/plugins/cad-3d-printing/skills/cad-generative-automation-and-scanning/SKILL.md
+source: plugins/cad-3d-printing/skills/cad-generative-automation-and-scanning/SKILL.md
 requires: ["skill-10-generative-design-and-lattices-e6c3d068a1"]
 links: ["skill-12-scanning-and-reverse-engineering-f28d9d6700"]
 ---

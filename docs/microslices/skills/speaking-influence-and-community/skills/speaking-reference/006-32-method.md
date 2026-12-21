@@ -1,7 +1,7 @@
 ---
 id: skill-32-method-409eb51d9e
 purpose: 32 method
-source: src/vibey_tools/skills/plugins/speaking-influence-and-community/skills/speaking-reference/SKILL.md
+source: plugins/speaking-influence-and-community/skills/speaking-reference/SKILL.md
 requires: ["skill-31-quick-reference-76095e8ac7"]
 links: []
 ---

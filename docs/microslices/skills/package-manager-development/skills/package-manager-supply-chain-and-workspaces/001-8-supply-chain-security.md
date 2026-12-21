@@ -1,7 +1,7 @@
 ---
 id: skill-8-supply-chain-security-99afb69e75
 purpose: 8 supply chain security
-source: src/vibey_tools/skills/plugins/package-manager-development/skills/package-manager-supply-chain-and-workspaces/SKILL.md
+source: plugins/package-manager-development/skills/package-manager-supply-chain-and-workspaces/SKILL.md
 requires: []
 links: ["skill-9-lifecycle-scripts-and-building-8b40fb61eb"]
 ---

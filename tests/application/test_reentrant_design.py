@@ -3,19 +3,16 @@ from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 from tests.application.fakes import FakeHumanGateRepository, FakeJobRepository, make_job
-from vibey.application.design import (
-    DESIGN_STAGES,
-    REENTRANT_DESIGN_STAGES,
-    DesignEvent,
-    DesignQuestion,
-    DesignStage,
-    QuestionBatch,
-    stages_for_cycle,
-)
-from vibey.application.design_handler import DesignInterviewHandler
-from vibey.application.worker import Park, Success
-from vibey.domain.engine import EngineId
-from vibey.domain.phase import Phase
+from vibey.application.engine.models.design_event import DesignEvent
+from vibey.application.engine.models.design_question import DesignQuestion
+from vibey.application.engine.models.design_stage import DesignStage
+from vibey.application.engine.models.park import Park
+from vibey.application.engine.models.success import Success
+from vibey.application.engine.services.design import Design
+from vibey.application.engine.services.design_interview_handler import DesignInterviewHandler
+from vibey.application.engine.services.question_batch import QuestionBatch
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.phase import Phase
 
 
 class FixedClock:
@@ -53,12 +50,12 @@ class ScriptedQuestionProvider:
 
 def test_stages_for_cycle() -> None:
     # Cycle 1: all 7 stages
-    assert stages_for_cycle(1) == DESIGN_STAGES
-    assert len(stages_for_cycle(1)) == 7
+    assert Design.stages_for_cycle(1) == Design.DESIGN_STAGES
+    assert len(Design.stages_for_cycle(1)) == 7
 
     # Cycle 2+ (re-entrant design): scoped stages <= 5 batches
-    reentrant = stages_for_cycle(2)
-    assert reentrant == REENTRANT_DESIGN_STAGES
+    reentrant = Design.stages_for_cycle(2)
+    assert reentrant == Design.REENTRANT_DESIGN_STAGES
     assert len(reentrant) <= 5
     assert len(reentrant) == 4
 
@@ -89,7 +86,7 @@ async def test_reentrant_design_interview_runs_scoped_stages() -> None:
     )
 
     # Re-entrant cycle 2 only runs the 4 scoped stages (<= 5 question batches)
-    for stage in REENTRANT_DESIGN_STAGES:
+    for stage in Design.REENTRANT_DESIGN_STAGES:
         outcome = await handler.handle(job)
         assert isinstance(outcome, Park)
         assert stage.value in outcome.request.prompt

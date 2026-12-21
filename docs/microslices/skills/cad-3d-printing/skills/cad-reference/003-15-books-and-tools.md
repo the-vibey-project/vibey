@@ -1,7 +1,7 @@
 ---
 id: skill-15-books-and-tools-45008b5f12
 purpose: 15 books and tools
-source: src/vibey_tools/skills/plugins/cad-3d-printing/skills/cad-reference/SKILL.md
+source: plugins/cad-3d-printing/skills/cad-reference/SKILL.md
 requires: ["skill-14-numbers-fb12d9e49e"]
 links: ["skill-16-what-actually-moved-verified-august-2026-65fb148eab"]
 ---

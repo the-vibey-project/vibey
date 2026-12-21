@@ -1,7 +1,7 @@
 ---
 id: skill-executive-summary-fd6c438451
 purpose: executive summary
-source: src/vibey_tools/skills/plugins/patents-trademarks-copyrights/skills/ipfile-overview-and-decision-map/SKILL.md
+source: plugins/patents-trademarks-copyrights/skills/ipfile-overview-and-decision-map/SKILL.md
 requires: []
 links: ["skill-decision-map-one-page-39f2864e65"]
 ---

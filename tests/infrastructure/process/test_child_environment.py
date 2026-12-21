@@ -9,17 +9,16 @@ vibey's own variables can never be put on one."""
 
 import pytest
 
-from vibey.infrastructure.process import (
-    GATE_FORBIDDEN,
-    MODEL_SESSION_FORBIDDEN,
-    SYSTEM_ENVIRONMENT,
-    ChildEnvironment,
-    EnvironmentAllowList,
-    ForbiddenEnvironment,
-)
-from vibey.infrastructure.process.interfaces import (
+from vibey.infrastructure.engine.services.child_environment import ChildEnvironment
+from vibey.infrastructure.engine.services.environment_allow_list import EnvironmentAllowList
+from vibey.infrastructure.engine.services.forbidden_environment import ForbiddenEnvironment
+from vibey.infrastructure.engine.services.interfaces.child_environment_interface import (
     ChildEnvironmentInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.environment_allow_list_interface import (
     EnvironmentAllowListInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.forbidden_environment_interface import (
     ForbiddenEnvironmentInterface,
 )
 
@@ -52,7 +51,9 @@ class _NoVenv:
 
 
 def _model_session(*entries: str) -> EnvironmentAllowList:
-    return SYSTEM_ENVIRONMENT.extended(entries, forbidden=MODEL_SESSION_FORBIDDEN)
+    return ChildEnvironment.system_environment().extended(
+        entries, forbidden=ChildEnvironment.model_session_forbidden()
+    )
 
 
 def test_only_allowed_names_reach_the_child_and_never_a_credential() -> None:
@@ -102,13 +103,17 @@ def test_a_model_session_can_never_be_given_vibeys_own_variables_or_a_dsn(entry:
 @pytest.mark.parametrize("entry", ["VIBEY_PG_URL", "VIBEY_*", "PGPASSWORD", "GIT_DIR", "GIT_*"])
 def test_a_gate_can_never_be_given_vibeys_own_variables_or_git_plumbing(entry: str) -> None:
     with pytest.raises(ValueError, match="can never be passed"):
-        SYSTEM_ENVIRONMENT.extended((entry,), forbidden=GATE_FORBIDDEN)
+        ChildEnvironment.system_environment().extended(
+            (entry,), forbidden=ChildEnvironment.gate_forbidden()
+        )
 
 
 def test_a_gate_may_be_given_a_test_database_of_its_own() -> None:
     """A project's own test DSN is the operator's explicit choice for gates; only
     vibey's own variables, libpq's and git's are refused outright there."""
-    allow = SYSTEM_ENVIRONMENT.extended(("TEST_DATABASE_URL",), forbidden=GATE_FORBIDDEN)
+    allow = ChildEnvironment.system_environment().extended(
+        ("TEST_DATABASE_URL",), forbidden=ChildEnvironment.gate_forbidden()
+    )
 
     assert allow.admits("TEST_DATABASE_URL")
     assert not allow.admits("VIBEY_PG_URL")
@@ -130,7 +135,9 @@ def test_an_entry_list_must_be_a_list_of_strings() -> None:
 def test_parse_names_where_the_bad_entry_came_from() -> None:
     with pytest.raises(ValueError, match="engine_environment.allow"):
         EnvironmentAllowList.parse(
-            ["VIBEY_PG_URL"], where="engine_environment.allow", forbidden=MODEL_SESSION_FORBIDDEN
+            ["VIBEY_PG_URL"],
+            where="engine_environment.allow",
+            forbidden=ChildEnvironment.model_session_forbidden(),
         )
 
 
@@ -145,17 +152,19 @@ def test_parse_splits_names_from_prefixes() -> None:
 def test_extending_keeps_what_was_there_and_rechecks_it_under_the_given_rule() -> None:
     base = EnvironmentAllowList.parse(["ONE", "PRE_*"], where="x")
 
-    extended = base.extended(["TWO", "PRE_*"], forbidden=MODEL_SESSION_FORBIDDEN)
+    extended = base.extended(["TWO", "PRE_*"], forbidden=ChildEnvironment.model_session_forbidden())
 
     assert extended.entries() == ("ONE", "TWO", "PRE_*")
-    assert extended.forbidden is MODEL_SESSION_FORBIDDEN
+    assert extended.forbidden is ChildEnvironment.model_session_forbidden()
 
 
 def test_an_allow_list_that_already_holds_a_forbidden_name_cannot_be_narrowed_onto_it() -> None:
-    lax = EnvironmentAllowList.parse(["DATABASE_URL"], where="x", forbidden=GATE_FORBIDDEN)
+    lax = EnvironmentAllowList.parse(
+        ["DATABASE_URL"], where="x", forbidden=ChildEnvironment.gate_forbidden()
+    )
 
     with pytest.raises(ValueError, match="DATABASE_URL"):
-        lax.extended((), forbidden=MODEL_SESSION_FORBIDDEN)
+        lax.extended((), forbidden=ChildEnvironment.model_session_forbidden())
 
 
 def test_the_forbidden_rules_are_exactly_these() -> None:
@@ -168,7 +177,7 @@ def test_the_forbidden_rules_are_exactly_these() -> None:
             markers=("BRAVE_SEARCH_API_KEY", "WEBSEARCH_BRAVE_API_KEY"),
             web_settings=web,
         )
-        == GATE_FORBIDDEN
+        == ChildEnvironment.gate_forbidden()
     )
     assert (
         ForbiddenEnvironment(
@@ -184,7 +193,7 @@ def test_the_forbidden_rules_are_exactly_these() -> None:
             overlay_grants=("VIBEY_HUB_URL", "VIBEY_WEB_STATE", "VIBEY_WEB_TOKEN_FILE"),
             web_settings=web,
         )
-        == MODEL_SESSION_FORBIDDEN
+        == ChildEnvironment.model_session_forbidden()
     )
 
 
@@ -193,15 +202,15 @@ def test_only_the_session_web_names_may_be_laid_over_a_session_and_no_list_admit
     R1) in its own overlay. Those three names, and no other `VIBEY_*`, pass the overlay check;
     no allow-list may admit them, so a worker's own copy is never inherited; a gate gets none."""
     for name in ("VIBEY_HUB_URL", "VIBEY_WEB_TOKEN_FILE", "VIBEY_WEB_STATE"):
-        assert MODEL_SESSION_FORBIDDEN.forbids(name)
-        assert MODEL_SESSION_FORBIDDEN.grants_overlay(name)
-        assert not GATE_FORBIDDEN.grants_overlay(name)
+        assert ChildEnvironment.model_session_forbidden().forbids(name)
+        assert ChildEnvironment.model_session_forbidden().grants_overlay(name)
+        assert not ChildEnvironment.gate_forbidden().grants_overlay(name)
         with pytest.raises(ValueError, match=name):
-            EnvironmentAllowList([name], forbidden=MODEL_SESSION_FORBIDDEN)
+            EnvironmentAllowList([name], forbidden=ChildEnvironment.model_session_forbidden())
     for name in ("VIBEY_PG_URL", "VIBEY_AGENT_TOKEN", "VIBEY_SEARXNG_URL", "PATH"):
-        assert not MODEL_SESSION_FORBIDDEN.grants_overlay(name)
+        assert not ChildEnvironment.model_session_forbidden().grants_overlay(name)
 
-    session = EnvironmentAllowList([], forbidden=MODEL_SESSION_FORBIDDEN)
+    session = EnvironmentAllowList([], forbidden=ChildEnvironment.model_session_forbidden())
     env = ChildEnvironment(
         session,
         overlay={"VIBEY_HUB_URL": "http://127.0.0.1:1", "VIBEY_WEB_TOKEN_FILE": "/r/web-token"},
@@ -211,13 +220,13 @@ def test_only_the_session_web_names_may_be_laid_over_a_session_and_no_list_admit
     assert "VIBEY_WEB_STATE" not in env
     with pytest.raises(ValueError, match="VIBEY_PG_URL"):
         ChildEnvironment(session, overlay={"VIBEY_PG_URL": "postgresql://x"})
-    gate = EnvironmentAllowList([], forbidden=GATE_FORBIDDEN)
+    gate = EnvironmentAllowList([], forbidden=ChildEnvironment.gate_forbidden())
     with pytest.raises(ValueError, match="VIBEY_HUB_URL"):
         ChildEnvironment(gate, overlay={"VIBEY_HUB_URL": "http://127.0.0.1:1"})
 
 
 def test_the_system_allow_list_is_exactly_what_is_declared() -> None:
-    assert set(SYSTEM_ENVIRONMENT.names) == {
+    assert set(ChildEnvironment.system_environment().names) == {
         "PATH",
         "HOME",
         "USER",
@@ -254,11 +263,11 @@ def test_the_system_allow_list_is_exactly_what_is_declared() -> None:
         "XDG_RUNTIME_DIR",
         "__CF_USER_TEXT_ENCODING",
     }
-    assert SYSTEM_ENVIRONMENT.prefixes == ("LC_",)
+    assert ChildEnvironment.system_environment().prefixes == ("LC_",)
     # Nothing in the system list is a credential or a DSN under either rule.
-    for name in SYSTEM_ENVIRONMENT.names:
-        assert not MODEL_SESSION_FORBIDDEN.forbids(name)
-        assert not GATE_FORBIDDEN.forbids(name)
+    for name in ChildEnvironment.system_environment().names:
+        assert not ChildEnvironment.model_session_forbidden().forbids(name)
+        assert not ChildEnvironment.gate_forbidden().forbids(name)
 
 
 def test_the_orchestrators_venv_is_stripped_from_path_by_default() -> None:
@@ -292,7 +301,10 @@ def test_turning_python_isolation_off_passes_the_orchestrators_python_environmen
     }
 
     env = ChildEnvironment(
-        SYSTEM_ENVIRONMENT, python_env=_NoVenv(), isolate_python_env=False, source=source
+        ChildEnvironment.system_environment(),
+        python_env=_NoVenv(),
+        isolate_python_env=False,
+        source=source,
     ).build()
 
     assert env == {
@@ -352,6 +364,8 @@ def test_without_python_env_handles_missing_path_and_no_prefixes() -> None:
 
 
 def test_the_classes_satisfy_their_declared_interfaces() -> None:
-    assert isinstance(SYSTEM_ENVIRONMENT, EnvironmentAllowListInterface)
-    assert isinstance(ChildEnvironment(SYSTEM_ENVIRONMENT), ChildEnvironmentInterface)
-    assert isinstance(GATE_FORBIDDEN, ForbiddenEnvironmentInterface)
+    assert isinstance(ChildEnvironment.system_environment(), EnvironmentAllowListInterface)
+    assert isinstance(
+        ChildEnvironment(ChildEnvironment.system_environment()), ChildEnvironmentInterface
+    )
+    assert isinstance(ChildEnvironment.gate_forbidden(), ForbiddenEnvironmentInterface)

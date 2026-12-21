@@ -1,7 +1,7 @@
 ---
 id: skill-lambda-vs-kappa-fcaa1ad17d
 purpose: lambda vs kappa
-source: src/vibey_tools/skills/plugins/software-architecture/skills/architecture-patterns/SKILL.md
+source: plugins/software-architecture/skills/architecture-patterns/SKILL.md
 requires: ["skill-stream-processing-772cdadbc0"]
 links: ["skill-cdc-change-data-capture-3405ab4c9e"]
 ---

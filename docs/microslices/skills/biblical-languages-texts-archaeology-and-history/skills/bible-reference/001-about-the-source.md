@@ -1,7 +1,7 @@
 ---
 id: skill-about-the-source-93e88cfd47
 purpose: about the source
-source: src/vibey_tools/skills/plugins/biblical-languages-texts-archaeology-and-history/skills/bible-reference/SKILL.md
+source: plugins/biblical-languages-texts-archaeology-and-history/skills/bible-reference/SKILL.md
 requires: []
 links: ["skill-how-to-read-a-pointer-64cbcf2b3a"]
 ---

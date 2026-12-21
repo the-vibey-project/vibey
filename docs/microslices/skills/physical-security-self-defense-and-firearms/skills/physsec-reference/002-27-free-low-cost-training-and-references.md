@@ -1,7 +1,7 @@
 ---
 id: skill-27-free-low-cost-training-and-references-42f5342144
 purpose: 27 free low cost training and references
-source: src/vibey_tools/skills/plugins/physical-security-self-defense-and-firearms/skills/physsec-reference/SKILL.md
+source: plugins/physical-security-self-defense-and-firearms/skills/physsec-reference/SKILL.md
 requires: ["skill-how-to-read-a-pointer-929c4122be"]
 links: ["skill-28-glossary-08fd91639e"]
 ---

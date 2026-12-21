@@ -1,7 +1,7 @@
 ---
 id: skill-9-mmu-and-translation-f9ba1ef00d
 purpose: 9 mmu and translation
-source: src/vibey_tools/skills/plugins/arm-architecture-deep-dive/skills/arm-aarch64-exception-levels-memory-model-and-mmu/SKILL.md
+source: plugins/arm-architecture-deep-dive/skills/arm-aarch64-exception-levels-memory-model-and-mmu/SKILL.md
 requires: ["skill-8-the-memory-model-c7464a05fc"]
 links: []
 ---

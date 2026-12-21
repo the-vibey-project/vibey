@@ -1,7 +1,7 @@
 ---
 id: skill-1-why-carbon-7efcc6b0a0
 purpose: 1 why carbon
-source: src/vibey_tools/skills/plugins/organic-chemistry-and-plastics-engineering/skills/chem-carbon-bonding-functional-groups-and-stereochemistry/SKILL.md
+source: plugins/organic-chemistry-and-plastics-engineering/skills/chem-carbon-bonding-functional-groups-and-stereochemistry/SKILL.md
 requires: ["skill-0-routing-1a9cbb30b4"]
 links: ["skill-2-bonding-and-structure-28bb05f22c"]
 ---

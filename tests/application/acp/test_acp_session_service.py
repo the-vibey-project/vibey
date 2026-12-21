@@ -13,18 +13,20 @@ from typing import Any
 
 import pytest
 
-from vibey.application.acp.acp_session_service import AcpSessionService
-from vibey.application.acp.dto import SessionEvent, SessionRecord, SessionSummary
-from vibey.application.acp.interfaces.acp_session_service_interface import (
+from vibey.application.engine.contracts.hub_principal import HubPrincipal
+from vibey.application.engine.contracts.session_event import SessionEvent
+from vibey.application.engine.contracts.session_record import SessionRecord
+from vibey.application.engine.contracts.session_summary import SessionSummary
+from vibey.application.engine.services.acp_session_service import AcpSessionService
+from vibey.application.engine.services.interfaces.acp_session_service_interface import (
     AcpSessionServiceInterface,
 )
-from vibey.application.dto import HubPrincipal
-from vibey.domain.acp.session_log import (
-    AcpSessionLimitReached,
-    InvalidSessionCursor,
-    SessionEventConflict,
-)
-from vibey.domain.hub_scope import HUB_SCOPES, HubForbidden, HubScope
+from vibey.domain.engine.models.acp_session_limit_reached import AcpSessionLimitReached
+from vibey.domain.engine.models.hub_forbidden import HubForbidden
+from vibey.domain.engine.models.hub_scope import HubScope
+from vibey.domain.engine.models.invalid_session_cursor import InvalidSessionCursor
+from vibey.domain.engine.models.session_event_conflict import SessionEventConflict
+from vibey.domain.engine.services.hub_scope_support import HubScopeSupport
 
 AGENT = HubPrincipal(
     name="agent", scopes=frozenset({HubScope.VIEW, HubScope.ANSWER, HubScope.ACP_SESSIONS})
@@ -107,7 +109,7 @@ class Repository:
 
 def _service(**caps: int) -> tuple[AcpSessionService, Repository]:
     repository = Repository()
-    return AcpSessionService(repository, HUB_SCOPES, **caps), repository
+    return AcpSessionService(repository, HubScopeSupport.hub_scopes(), **caps), repository
 
 
 def test_the_service_meets_its_declared_seam() -> None:

@@ -1,7 +1,7 @@
 ---
 id: skill-21-asset-management-3336020e40
 purpose: 21 asset management
-source: src/vibey_tools/skills/plugins/roads-bridges-and-public-infrastructure/skills/infra-procurement-cost-asset-management-funding-and-equity/SKILL.md
+source: plugins/roads-bridges-and-public-infrastructure/skills/infra-procurement-cost-asset-management-funding-and-equity/SKILL.md
 requires: ["skill-20-cost-estimation-and-optimism-bias-04627b64ce"]
 links: ["skill-22-funding-and-finance-502a6654e3"]
 ---

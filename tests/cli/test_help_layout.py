@@ -17,9 +17,11 @@ import pytest
 import typer
 from typer.testing import CliRunner
 
-from vibey.cli.help_layout import EPILOG, PANELS, Entry, HelpLayout, Panel
-from vibey.cli.interfaces.help_layout_interface import HelpLayoutInterface
-from vibey.cli.main import app
+from vibey.cli.engine.controllers.main import Main
+from vibey.cli.engine.models.entry import Entry
+from vibey.cli.engine.models.panel import Panel
+from vibey.cli.engine.services.help_layout import HelpLayout
+from vibey.cli.engine.services.interfaces.help_layout_interface import HelpLayoutInterface
 
 REPO = Path(__file__).resolve().parents[2]
 runner = CliRunner()
@@ -31,12 +33,12 @@ def _help(*args: str) -> str:
     is forced (GitHub Actions forces it, whatever `NO_COLOR` says). Those codes split an option
     name such as `--json` into pieces, so a search of the raw bytes fails there and passes on a
     laptop; develop went red on that (#1724)."""
-    return click.unstyle(runner.invoke(app, list(args), env=WIDE).output)
+    return click.unstyle(runner.invoke(Main.app, list(args), env=WIDE).output)
 
 
 def _registered() -> set[str]:
     layout = HelpLayout()
-    return set(layout._command_names(app))  # noqa: SLF001 - the names the app registers
+    return set(layout._command_names(Main.app))  # noqa: SLF001 - the names the app registers
 
 
 def test_the_layout_satisfies_its_interface() -> None:
@@ -46,21 +48,21 @@ def test_the_layout_satisfies_its_interface() -> None:
 def test_every_command_the_root_app_registers_has_a_place_in_the_list() -> None:
     """The guard: a new command with no entry in `PANELS` is named here, not left under an
     anonymous heading for a confused user to find."""
-    assert HelpLayout().unplaced(app) == []
+    assert HelpLayout().unplaced(Main.app) == []
 
 
 def test_no_entry_names_a_command_that_is_not_registered() -> None:
-    placed = {entry.name for panel in PANELS for entry in panel.entries}
+    placed = {entry.name for panel in HelpLayout.PANELS for entry in panel.entries}
     assert placed - _registered() == set()
 
 
 def test_a_name_is_placed_once() -> None:
-    names = [entry.name for panel in PANELS for entry in panel.entries]
+    names = [entry.name for panel in HelpLayout.PANELS for entry in panel.entries]
     assert len(names) == len(set(names))
 
 
 @pytest.mark.parametrize(
-    "entry", [e for panel in PANELS for e in panel.entries], ids=lambda e: e.name
+    "entry", [e for panel in HelpLayout.PANELS for e in panel.entries], ids=lambda e: e.name
 )
 def test_a_summary_is_one_short_line_with_no_full_stop(entry: Entry) -> None:
     assert "\n" not in entry.summary and entry.summary == entry.summary.strip()
@@ -69,11 +71,11 @@ def test_a_summary_is_one_short_line_with_no_full_stop(entry: Entry) -> None:
 
 
 def test_the_list_shows_every_panel_in_reading_order_with_each_summary() -> None:
-    assert runner.invoke(app, ["--help"], env=WIDE).exit_code == 0
+    assert runner.invoke(Main.app, ["--help"], env=WIDE).exit_code == 0
     out = _help("--help")
-    positions = [out.index(panel.title) for panel in PANELS]
+    positions = [out.index(panel.title) for panel in HelpLayout.PANELS]
     assert positions == sorted(positions), "the panels must print in the order PANELS lists them"
-    for panel in PANELS:
+    for panel in HelpLayout.PANELS:
         for entry in panel.entries:
             assert entry.summary in out, entry.name
 
@@ -85,7 +87,7 @@ def test_a_commands_own_help_keeps_its_full_text() -> None:
 
 
 def test_the_examples_name_only_commands_that_exist() -> None:
-    examples = re.findall(r"^  vibey (\S+)", EPILOG, re.MULTILINE)
+    examples = re.findall(r"^  vibey (\S+)", HelpLayout.EPILOG, re.MULTILINE)
     assert examples, "the footer lost its examples"
     assert set(examples) <= _registered()
 
@@ -99,7 +101,7 @@ def test_the_help_ends_with_the_examples() -> None:
     "command", ["projects", "gates", "status", "loops", "models", "engines", "cost", "doctor"]
 )
 def test_a_command_the_footer_says_takes_json_does_take_it(command: str) -> None:
-    claim = re.search(r"([a-z, ]+) take --json", EPILOG)
+    claim = re.search(r"([a-z, ]+) take --json", HelpLayout.EPILOG)
     assert claim is not None and command in claim.group(1)
     assert "--json" in _help(command, "--help")
 
@@ -176,10 +178,12 @@ def test_the_cli_reference_lists_the_same_panels_in_the_same_order() -> None:
     """`docs/reference/cli.md` is written by hand; this holds its panel list to `PANELS`."""
     page = (REPO / "docs" / "reference" / "cli.md").read_text(encoding="utf-8")
     listed = re.findall(r"^- \*\*([^*]+):\*\* (.+)$", page, re.MULTILINE)
-    expected = [(panel.title, [entry.name for entry in panel.entries]) for panel in PANELS]
+    expected = [
+        (panel.title, [entry.name for entry in panel.entries]) for panel in HelpLayout.PANELS
+    ]
     documented = [
         (title, [name.rstrip("…") for name in re.findall(r"`([a-z]+)`…?", names)])
         for title, names in listed
-        if title in {panel.title for panel in PANELS}
+        if title in {panel.title for panel in HelpLayout.PANELS}
     ]
     assert documented == expected

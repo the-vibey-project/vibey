@@ -14,14 +14,16 @@ from uuid import UUID
 import pytest
 from acp_fakes import FakeChannel, FakeHub, context, event, page, until
 
-from vibey.application.acp.acp_live_feed import LIVE_PAGE, AcpLiveFeed
-from vibey.application.acp.dto import AcpSessionContext
-from vibey.application.acp.interfaces.acp_live_feed_interface import AcpLiveFeedInterface
-from vibey.domain.acp.protocol import StopReason
-from vibey.domain.acp.settings import AcpSettings
-from vibey.domain.acp.update_mapper import AcpUpdateMapper
-from vibey.domain.errors import UnknownProject
-from vibey.infrastructure.mcp.hub_gateway import HubGatewayError
+from vibey.application.engine.contracts.acp_session_context import AcpSessionContext
+from vibey.application.engine.services.acp_live_feed import AcpLiveFeed
+from vibey.application.engine.services.interfaces.acp_live_feed_interface import (
+    AcpLiveFeedInterface,
+)
+from vibey.domain.engine.models.stop_reason import StopReason
+from vibey.domain.engine.models.unknown_project import UnknownProject
+from vibey.domain.engine.services.acp_settings import AcpSettings
+from vibey.domain.engine.services.acp_update_mapper import AcpUpdateMapper
+from vibey.infrastructure.engine.models.hub_gateway_error import HubGatewayError
 
 PID = UUID("11111111-1111-4111-8111-111111111111")
 OTHER = UUID("22222222-2222-4222-8222-222222222222")
@@ -154,12 +156,17 @@ async def test_the_watermark_moves_only_after_the_update_was_sent() -> None:
 
 async def test_a_full_page_is_read_again_at_once() -> None:
     channel, hub = FakeChannel(), FakeHub()
-    hub.ledger = [event(seq) for seq in range(1, LIVE_PAGE + 3)]
+    hub.ledger = [event(seq) for seq in range(1, AcpLiveFeed.LIVE_PAGE + 3)]
     feed, sleeps = build(channel, hub)
 
-    await run_until(feed.follow("s", PID, after=0), lambda: feed.watermark("s") == LIVE_PAGE + 2)
+    await run_until(
+        feed.follow("s", PID, after=0), lambda: feed.watermark("s") == AcpLiveFeed.LIVE_PAGE + 2
+    )
 
-    assert hub.ledger_calls == [(PID, 0, LIVE_PAGE), (PID, LIVE_PAGE, LIVE_PAGE)]
+    assert hub.ledger_calls == [
+        (PID, 0, AcpLiveFeed.LIVE_PAGE),
+        (PID, AcpLiveFeed.LIVE_PAGE, AcpLiveFeed.LIVE_PAGE),
+    ]
     assert sleeps.waits == [1.0]  # no wait after the full page, one after the short one
 
 
@@ -254,7 +261,7 @@ async def test_the_buffer_is_bounded_and_nothing_past_it_is_skipped() -> None:
     for _ in range(50):
         await asyncio.sleep(0)
 
-    assert hub.ledger_calls[0][2] == LIVE_PAGE  # the catch-up holds nothing
+    assert hub.ledger_calls[0][2] == AcpLiveFeed.LIVE_PAGE  # the catch-up holds nothing
     assert all(limit <= 2 for _, _, limit in hub.ledger_calls[1:])
     # With two held, nothing past them is read: the watermark never skips past the third.
     assert {after for _, after, _ in hub.ledger_calls} == {0}
@@ -308,13 +315,17 @@ async def test_attach_catches_up_without_replaying_and_sends_the_plan_once() -> 
 
 async def test_attach_reads_a_long_ledger_to_its_end() -> None:
     channel, hub = FakeChannel(), FakeHub()
-    hub.ledger = [event(seq, phase="review") for seq in range(1, 2 * LIVE_PAGE + 2)]
+    hub.ledger = [event(seq, phase="review") for seq in range(1, 2 * AcpLiveFeed.LIVE_PAGE + 2)]
     feed, _ = build(channel, hub)
 
     feed.attach(attached())
-    await until(lambda: feed.watermark("s") == 2 * LIVE_PAGE + 1)
+    await until(lambda: feed.watermark("s") == 2 * AcpLiveFeed.LIVE_PAGE + 1)
 
-    assert [call[1] for call in hub.ledger_calls[:3]] == [0, LIVE_PAGE, 2 * LIVE_PAGE]
+    assert [call[1] for call in hub.ledger_calls[:3]] == [
+        0,
+        AcpLiveFeed.LIVE_PAGE,
+        2 * AcpLiveFeed.LIVE_PAGE,
+    ]
     await feed.close()
 
 
@@ -693,7 +704,7 @@ async def test_a_full_page_that_does_not_advance_is_not_reread_at_once() -> None
     # N1: judged by progress as well as length.
     sleeps = Sleeps()
     hub = WaitCountingHub(sleeps)
-    stale = tuple(event(seq) for seq in range(1, LIVE_PAGE + 1))
+    stale = tuple(event(seq) for seq in range(1, AcpLiveFeed.LIVE_PAGE + 1))
     hub.pages = [page(*stale), page(*stale), page(*stale)]
     feed = AcpLiveFeed(hub, FakeChannel(), AcpUpdateMapper(), AcpSettings(), sleep=sleeps)
 
@@ -706,7 +717,7 @@ async def test_a_full_page_that_does_not_advance_is_not_reread_at_once() -> None
 async def test_a_catch_up_page_that_does_not_advance_ends_the_catch_up() -> None:
     sleeps = Sleeps()
     hub = WaitCountingHub(sleeps)
-    hub.pages = [page(*[{"seq": "x", "phase": "build"}] * LIVE_PAGE)] * 4
+    hub.pages = [page(*[{"seq": "x", "phase": "build"}] * AcpLiveFeed.LIVE_PAGE)] * 4
     feed = AcpLiveFeed(hub, FakeChannel(), AcpUpdateMapper(), AcpSettings(), sleep=sleeps)
 
     feed.attach(attached())

@@ -1,7 +1,7 @@
 ---
 id: skill-zero-trust-networking-in-production-dbd7f416f3
 purpose: zero trust networking in production
-source: src/vibey_tools/skills/plugins/network-engineering/skills/network-modern-stack/SKILL.md
+source: plugins/network-engineering/skills/network-modern-stack/SKILL.md
 requires: ["skill-spiffe-spire-cryptographic-workload-identity-5df13ab509"]
 links: ["skill-service-meshes-when-to-use-which-c2e5c49ab7"]
 ---

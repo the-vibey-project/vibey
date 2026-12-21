@@ -1,7 +1,7 @@
 ---
 id: skill-18-differentiation-e8a11d79b8
 purpose: 18 differentiation
-source: src/vibey_tools/skills/plugins/pedagogy-and-the-study-of-learning/skills/pedagogy-subject-instruction-curriculum-and-classroom-practice/SKILL.md
+source: plugins/pedagogy-and-the-study-of-learning/skills/pedagogy-subject-instruction-curriculum-and-classroom-practice/SKILL.md
 requires: ["skill-17-classroom-practice-f11048c287"]
 links: ["skill-19-higher-education-2862fa35a8"]
 ---

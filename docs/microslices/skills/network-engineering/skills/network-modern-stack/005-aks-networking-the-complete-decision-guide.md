@@ -1,7 +1,7 @@
 ---
 id: skill-aks-networking-the-complete-decision-guide-2067eddce0
 purpose: aks networking the complete decision guide
-source: src/vibey_tools/skills/plugins/network-engineering/skills/network-modern-stack/SKILL.md
+source: plugins/network-engineering/skills/network-modern-stack/SKILL.md
 requires: ["skill-cilium-the-production-kubernetes-networking-standard-e4f4f44786"]
 links: ["skill-spiffe-spire-cryptographic-workload-identity-5df13ab509"]
 ---

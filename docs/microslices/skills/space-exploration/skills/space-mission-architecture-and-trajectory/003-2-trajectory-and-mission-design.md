@@ -1,7 +1,7 @@
 ---
 id: skill-2-trajectory-and-mission-design-b05dc3ed6e
 purpose: 2 trajectory and mission design
-source: src/vibey_tools/skills/plugins/space-exploration/skills/space-mission-architecture-and-trajectory/SKILL.md
+source: plugins/space-exploration/skills/space-mission-architecture-and-trajectory/SKILL.md
 requires: ["skill-1-mission-architecture-c4b20ceb50"]
 links: []
 ---

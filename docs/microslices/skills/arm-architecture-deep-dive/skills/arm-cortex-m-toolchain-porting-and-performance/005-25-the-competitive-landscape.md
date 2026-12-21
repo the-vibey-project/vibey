@@ -1,7 +1,7 @@
 ---
 id: skill-25-the-competitive-landscape-3e37905449
 purpose: 25 the competitive landscape
-source: src/vibey_tools/skills/plugins/arm-architecture-deep-dive/skills/arm-cortex-m-toolchain-porting-and-performance/SKILL.md
+source: plugins/arm-architecture-deep-dive/skills/arm-cortex-m-toolchain-porting-and-performance/SKILL.md
 requires: ["skill-24-performance-analysis-on-arm-edf75b7381"]
 links: []
 ---

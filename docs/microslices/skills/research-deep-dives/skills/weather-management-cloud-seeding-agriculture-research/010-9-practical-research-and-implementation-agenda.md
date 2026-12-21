@@ -1,7 +1,7 @@
 ---
 id: skill-9-practical-research-and-implementation-agenda-64450cdb76
 purpose: 9 practical research and implementation agenda
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/weather-management-cloud-seeding-agriculture-research/SKILL.md
+source: plugins/research-deep-dives/skills/weather-management-cloud-seeding-agriculture-research/SKILL.md
 requires: ["skill-8-how-to-evaluate-a-weather-management-vendor-or-program-95ffb527b5"]
 links: ["skill-10-myths-to-avoid-e7d98929f4"]
 ---

@@ -7,17 +7,15 @@ password in it), and how `~/.pgpass` lines are read and added, in libpq's own fo
 
 import pytest
 
-from vibey.domain.errors import VibeyError
-from vibey.domain.interfaces.local_database_interface import (
+from vibey.domain.engine.models.invalid_database_name import InvalidDatabaseName
+from vibey.domain.engine.models.pg_pass_entry import PgPassEntry
+from vibey.domain.engine.models.vibey_error import VibeyError
+from vibey.domain.engine.services.interfaces.local_database_names_interface import (
     LocalDatabaseNamesInterface,
-    PgPassInterface,
 )
-from vibey.domain.local_database import (
-    InvalidDatabaseName,
-    LocalDatabaseNames,
-    PgPass,
-    PgPassEntry,
-)
+from vibey.domain.engine.services.interfaces.pg_pass_interface import PgPassInterface
+from vibey.domain.engine.services.local_database_names import LocalDatabaseNames
+from vibey.domain.engine.services.pg_pass import PgPass
 
 
 def _names(**overrides: object) -> LocalDatabaseNames:

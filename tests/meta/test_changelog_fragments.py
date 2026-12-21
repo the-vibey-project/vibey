@@ -27,7 +27,7 @@ def test_both_changelogs_are_fed_by_fragments() -> None:
     assert changelog["enabled"] is True
     assert [entry["changelog"] for entry in changelog["files"]] == [
         "CHANGELOG.md",
-        "src/vibey_tools/gh/CHANGELOG.md",
+        "docs/history/gh-changelog.md",
     ]
     assert changelog["require_for"], "a check that requires nothing never asks for a fragment"
 

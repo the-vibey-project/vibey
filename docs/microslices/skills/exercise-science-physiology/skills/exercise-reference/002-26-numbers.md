@@ -1,7 +1,7 @@
 ---
 id: skill-26-numbers-d1a1ae3d18
 purpose: 26 numbers
-source: src/vibey_tools/skills/plugins/exercise-science-physiology/skills/exercise-reference/SKILL.md
+source: plugins/exercise-science-physiology/skills/exercise-reference/SKILL.md
 requires: ["skill-25-misconceptions-48743c6a30"]
 links: ["skill-27-books-5dcafa93ea"]
 ---

@@ -5,9 +5,11 @@ import inspect
 
 import pytest
 
-from vibey.domain.interfaces import SurfaceQueueNamesInterface
-from vibey.domain.surface_catalogue import SurfaceName
-from vibey.domain.surface_names import SURFACE_QUEUE_NAMES, SurfaceQueueNames
+from vibey.domain.engine.models.surface_name import SurfaceName
+from vibey.domain.engine.services.interfaces.surface_queue_names_interface import (
+    SurfaceQueueNamesInterface,
+)
+from vibey.domain.engine.services.surface_queue_names import SurfaceQueueNames
 
 PREFIXES = ("vibey", "acme")
 
@@ -50,7 +52,7 @@ def test_public_methods_are_exactly_the_table() -> None:
 
 
 def test_the_default_prefix_is_vibey() -> None:
-    assert SURFACE_QUEUE_NAMES.prefix() == "vibey"
+    assert SurfaceQueueNames.surface_queue_names().prefix() == "vibey"
 
 
 @pytest.mark.parametrize("prefix", ["Vibey", "a" * 33, "", "1abc", "a.b", "a b"])
@@ -98,4 +100,4 @@ def test_every_queue_name_is_distinct() -> None:
 
 def test_names_satisfy_their_interface() -> None:
     assert isinstance(SurfaceQueueNames(), SurfaceQueueNamesInterface)
-    assert isinstance(SURFACE_QUEUE_NAMES, SurfaceQueueNamesInterface)
+    assert isinstance(SurfaceQueueNames.surface_queue_names(), SurfaceQueueNamesInterface)

@@ -1,7 +1,7 @@
 ---
 id: skill-18-the-canon-c810504b12
 purpose: 18 the canon
-source: src/vibey_tools/skills/plugins/robotics-software/skills/robotics-reference/SKILL.md
+source: plugins/robotics-software/skills/robotics-reference/SKILL.md
 requires: ["skill-17-currency-snapshot-verified-august-2026-41a96e5e78"]
 links: ["skill-19-quick-reference-c1c93840e1"]
 ---

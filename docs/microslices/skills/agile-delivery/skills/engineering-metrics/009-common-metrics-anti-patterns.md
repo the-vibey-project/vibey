@@ -1,7 +1,7 @@
 ---
 id: skill-common-metrics-anti-patterns-181b0db09f
 purpose: common metrics anti patterns
-source: src/vibey_tools/skills/plugins/agile-delivery/skills/engineering-metrics/SKILL.md
+source: plugins/agile-delivery/skills/engineering-metrics/SKILL.md
 requires: ["skill-presenting-metrics-to-leadership-90e72d6051"]
 links: ["skill-using-metrics-to-identify-systemic-problems-not-blame-61171d686b"]
 ---

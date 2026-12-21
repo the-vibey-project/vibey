@@ -6,23 +6,22 @@ from uuid import UUID, uuid4
 
 import pytest
 
-from vibey.domain.engine import EngineId, UnrecognizedEngineId
-from vibey.domain.interfaces import LedgerRecordCodecInterface
-from vibey.domain.ledger import (
-    EventKind,
-    LedgerEvent,
-    Provenance,
-    UnrecognizedEventKind,
-    UnrecognizedProvenance,
-    digest_event,
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.invalid_ledger_record import InvalidLedgerRecord
+from vibey.domain.engine.models.ledger_event import LedgerEvent
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.models.unrecognized_engine_id import UnrecognizedEngineId
+from vibey.domain.engine.models.unrecognized_event_kind import UnrecognizedEventKind
+from vibey.domain.engine.models.unrecognized_phase import UnrecognizedPhase
+from vibey.domain.engine.models.unrecognized_provenance import UnrecognizedProvenance
+from vibey.domain.engine.services.interfaces.ledger_record_codec_interface import (
+    LedgerRecordCodecInterface,
 )
-from vibey.domain.ledger_record import (
-    LEDGER_RECORDS,
-    RECORD_FIELDS,
-    InvalidLedgerRecord,
-    LedgerRecordCodec,
-)
-from vibey.domain.phase import Phase, UnrecognizedPhase
+from vibey.domain.engine.services.ledger import Ledger
+from vibey.domain.engine.services.ledger_record import LedgerRecord
+from vibey.domain.engine.services.ledger_record_codec import LedgerRecordCodec
 
 PROJECT = UUID("6f1c2a0e-0000-4000-8000-000000000002")
 
@@ -43,22 +42,22 @@ def _event(**overrides: object) -> LedgerEvent:
         "provenance": Provenance.AGENT,
         "produced_at": datetime(2026, 9, 18, 12, 0, tzinfo=timezone(timedelta(hours=2))),
         "payload": payload,
-        "digest": digest_event(payload),  # type: ignore[arg-type]
+        "digest": Ledger.digest_event(payload),  # type: ignore[arg-type]
     }
     fields.update(overrides)
     return LedgerEvent(**fields)  # type: ignore[arg-type]
 
 
 def test_the_default_codec_satisfies_its_interface() -> None:
-    assert isinstance(LEDGER_RECORDS, LedgerRecordCodecInterface)
-    assert LEDGER_RECORDS.field_names == RECORD_FIELDS
+    assert isinstance(LedgerRecord.ledger_records(), LedgerRecordCodecInterface)
+    assert LedgerRecord.ledger_records().field_names == LedgerRecord.RECORD_FIELDS
 
 
 def test_every_stored_field_is_written_as_json_types() -> None:
     event = _event()
-    fields = LEDGER_RECORDS.to_fields(event)
+    fields = LedgerRecord.ledger_records().to_fields(event)
 
-    assert set(fields) == RECORD_FIELDS
+    assert set(fields) == LedgerRecord.RECORD_FIELDS
     assert fields["event_id"] == str(event.event_id)
     assert fields["phase"] == "review"
     assert fields["kind"] == "FindingRaised"
@@ -69,15 +68,18 @@ def test_every_stored_field_is_written_as_json_types() -> None:
 
 def test_a_record_reads_back_as_the_event_it_was() -> None:
     event = _event()
-    assert LEDGER_RECORDS.from_fields(LEDGER_RECORDS.to_fields(event)) == event
+    assert (
+        LedgerRecord.ledger_records().from_fields(LedgerRecord.ledger_records().to_fields(event))
+        == event
+    )
 
 
 def test_absent_optional_ids_read_back_as_none() -> None:
     event = _event(engine_id=None, job_id=None, causation_id=None)
-    fields = LEDGER_RECORDS.to_fields(event)
+    fields = LedgerRecord.ledger_records().to_fields(event)
 
     assert fields["engine_id"] is None
-    assert LEDGER_RECORDS.from_fields(fields) == event
+    assert LedgerRecord.ledger_records().from_fields(fields) == event
 
 
 def _fields(**changes: object) -> dict[str, object]:
@@ -90,12 +92,12 @@ def test_a_missing_field_is_named() -> None:
     fields = _fields()
     del fields["digest"], fields["seq"]
     with pytest.raises(InvalidLedgerRecord, match="missing field\\(s\\): digest, seq"):
-        LEDGER_RECORDS.from_fields(fields)
+        LedgerRecord.ledger_records().from_fields(fields)
 
 
 def test_an_unknown_field_is_named() -> None:
     with pytest.raises(InvalidLedgerRecord, match="unknown field\\(s\\): extra"):
-        LEDGER_RECORDS.from_fields(_fields(extra=1))
+        LedgerRecord.ledger_records().from_fields(_fields(extra=1))
 
 
 @pytest.mark.parametrize(
@@ -117,21 +119,21 @@ def test_a_mistyped_or_unreadable_field_is_refused(
     changes: dict[str, object], message: str
 ) -> None:
     with pytest.raises(InvalidLedgerRecord, match=message):
-        LEDGER_RECORDS.from_fields(_fields(**changes))
+        LedgerRecord.ledger_records().from_fields(_fields(**changes))
 
 
 def test_a_retired_or_newer_value_is_kept_whole_and_written_back_unchanged() -> None:
     """ADR-0078 retired `agyloop`; the ledger it left behind is real and must stay readable."""
     fields = _fields(phase="sideways", engine_id="agyloop", kind="FutureKind", provenance="alien")
-    read = LEDGER_RECORDS.from_fields(fields)
+    read = LedgerRecord.ledger_records().from_fields(fields)
     assert isinstance(read.phase, UnrecognizedPhase) and read.phase.value == "sideways"
     assert isinstance(read.engine_id, UnrecognizedEngineId) and read.engine_id.value == "agyloop"
     assert isinstance(read.kind, UnrecognizedEventKind) and read.kind.value == "FutureKind"
     assert isinstance(read.provenance, UnrecognizedProvenance) and read.provenance.value == "alien"
-    assert LEDGER_RECORDS.to_fields(read) == fields
+    assert LedgerRecord.ledger_records().to_fields(read) == fields
 
 
 def test_a_utc_time_reads_back_aware() -> None:
     event = _event(produced_at=datetime(2026, 9, 18, tzinfo=UTC))
-    read = LEDGER_RECORDS.from_fields(LEDGER_RECORDS.to_fields(event))
+    read = LedgerRecord.ledger_records().from_fields(LedgerRecord.ledger_records().to_fields(event))
     assert read.produced_at.utcoffset() == timedelta(0)

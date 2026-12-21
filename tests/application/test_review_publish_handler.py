@@ -15,23 +15,23 @@ from tests.application.test_review_deployment_choice import (
     FakeReviewDeploymentLedger,
     _make_job,
 )
-from vibey.application.dto import HumanGateRecord, HumanGateRequest, ProjectRecord
-from vibey.application.review_publish_handler import (
-    PUBLISH_INTERVIEW_GATE_KIND,
-    ReviewPublishHandler,
-)
-from vibey.application.worker import Failure, Park, Success
-from vibey.domain.job import FailureClass
-from vibey.domain.ledger import EventKind
-from vibey.domain.phase import Phase
-from vibey.domain.publish import (
-    PublishFailed,
-    PublishKind,
-    PublishPlan,
-    PublishResult,
-    PublishTarget,
-)
-from vibey.domain.spec import AcceptanceCriterion, DesignSpec
+from vibey.application.engine.contracts.human_gate_record import HumanGateRecord
+from vibey.application.engine.contracts.human_gate_request import HumanGateRequest
+from vibey.application.engine.contracts.project_record import ProjectRecord
+from vibey.application.engine.models.failure import Failure
+from vibey.application.engine.models.park import Park
+from vibey.application.engine.models.success import Success
+from vibey.application.engine.services.review_publish_handler import ReviewPublishHandler
+from vibey.domain.engine.models.acceptance_criterion import AcceptanceCriterion
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.failure_class import FailureClass
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.publish_failed import PublishFailed
+from vibey.domain.engine.models.publish_kind import PublishKind
+from vibey.domain.engine.models.publish_result import PublishResult
+from vibey.domain.engine.models.publish_target import PublishTarget
+from vibey.domain.engine.services.design_spec import DesignSpec
+from vibey.domain.engine.services.publish_plan import PublishPlan
 
 REMOTE = "git@github.com:me/x.git"
 
@@ -301,7 +301,7 @@ async def test_interview_mode_asks_first_showing_exactly_what_would_happen() -> 
 
     assert isinstance(outcome, Park) and outcome.gate is not None
     request = outcome.request
-    assert request.kind == PUBLISH_INTERVIEW_GATE_KIND
+    assert request.kind == ReviewPublishHandler.PUBLISH_INTERVIEW_GATE_KIND
     assert request.options == ("accept_defaults", "custom", "skip")
     assert request.default_answer == "skip"  # silence publishes nothing
     assert "open a draft pull request into develop" in request.prompt
@@ -317,7 +317,10 @@ async def test_an_unanswered_interview_keeps_waiting_without_raising_another_gat
     again = await handler.handle(job)
 
     assert isinstance(again, Park) and again.gate is None
-    assert again.request.kind == PUBLISH_INTERVIEW_GATE_KIND and len(gates.records) == 1
+    assert (
+        again.request.kind == ReviewPublishHandler.PUBLISH_INTERVIEW_GATE_KIND
+        and len(gates.records) == 1
+    )
     assert publisher.published == []
 
 

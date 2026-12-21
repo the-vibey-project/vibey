@@ -1,7 +1,7 @@
 ---
 id: skill-21-valuation-7b1fae6629
 purpose: 21 valuation
-source: src/vibey_tools/skills/plugins/investment-strategy-personal-and-business/skills/invest-business-capital-budgeting-cost-of-capital-and-valuation/SKILL.md
+source: plugins/investment-strategy-personal-and-business/skills/invest-business-capital-budgeting-cost-of-capital-and-valuation/SKILL.md
 requires: ["skill-20-business-cash-and-treasury-c08379e534"]
 links: ["skill-22-raising-capital-275da51439"]
 ---

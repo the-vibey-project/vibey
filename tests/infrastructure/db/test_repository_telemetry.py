@@ -12,14 +12,21 @@ from uuid import UUID
 import asyncpg
 import pytest
 
-from vibey.application.dto import EnqueueRequest, HumanGateRequest
-from vibey.domain.errors import VibeyError
-from vibey.domain.ledger import EventKind, Provenance, digest_event
-from vibey.domain.phase import Phase
-from vibey.infrastructure.db.human_gate_repository import PostgresHumanGateRepository
-from vibey.infrastructure.db.job_repository import PostgresJobRepository
-from vibey.infrastructure.db.ledger_repository import PostgresLedgerRepository
-from vibey.infrastructure.engines.tailer import LedgerEventDraft
+from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
+from vibey.application.engine.contracts.human_gate_request import HumanGateRequest
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.models.vibey_error import VibeyError
+from vibey.domain.engine.services.ledger import Ledger
+from vibey.infrastructure.engine.models.ledger_event_draft import LedgerEventDraft
+from vibey.infrastructure.engine.repositories.postgres_human_gate_repository import (
+    PostgresHumanGateRepository,
+)
+from vibey.infrastructure.engine.repositories.postgres_job_repository import PostgresJobRepository
+from vibey.infrastructure.engine.repositories.postgres_ledger_repository import (
+    PostgresLedgerRepository,
+)
 
 EXPIRED = timedelta(seconds=-1)
 
@@ -202,7 +209,7 @@ async def test_a_ledger_append_reports_its_kind_after_it_commits(
             provenance=Provenance.AGENT,
             produced_at=datetime(2026, 1, 1, tzinfo=UTC),
             payload=body,
-            digest=digest_event(body),
+            digest=Ledger.digest_event(body),
         )
     )
     assert reporter.events == [("ledger", EventKind.TURN_REQUESTED.value)]

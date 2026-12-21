@@ -5,21 +5,21 @@ from uuid import UUID, uuid4
 import asyncpg
 import pytest
 
-from vibey.domain.engine import EngineId
-from vibey.domain.handoff import (
-    BudgetSnapshot,
-    GateMode,
-    GateResult,
-    GateRule,
-    HandoffBrief,
-    HandoffEnvelope,
-    HandoffReason,
-    LedgerRef,
-    RepoState,
-    Violation,
+from vibey.domain.engine.contracts.handoff_envelope import HandoffEnvelope
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.gate_mode import GateMode
+from vibey.domain.engine.models.gate_result import GateResult
+from vibey.domain.engine.models.gate_rule import GateRule
+from vibey.domain.engine.models.handoff_brief import HandoffBrief
+from vibey.domain.engine.models.handoff_reason import HandoffReason
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.repo_state import RepoState
+from vibey.domain.engine.models.violation import Violation
+from vibey.domain.engine.services.budget_ledger import BudgetLedger as BudgetSnapshot
+from vibey.domain.engine.services.ledger_ref import LedgerRef
+from vibey.infrastructure.engine.repositories.postgres_handoff_repository import (
+    PostgresHandoffRepository,
 )
-from vibey.domain.phase import Phase
-from vibey.infrastructure.db.handoff_repository import PostgresHandoffRepository
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
 
@@ -143,19 +143,23 @@ async def test_get_returns_none_for_nonexistent_handoff(
 def test_json_default_handles_enum_values() -> None:
     from enum import StrEnum
 
-    from vibey.infrastructure.db.handoff_repository import _json_default
+    from vibey.infrastructure.engine.repositories.postgres_handoff_repository import (
+        PostgresHandoffRepository,
+    )
 
     class Color(StrEnum):
         RED = "red"
 
-    assert _json_default(Color.RED) == "red"
+    assert PostgresHandoffRepository._json_default(Color.RED) == "red"
 
 
 def test_json_default_raises_for_unserializable_type() -> None:
-    from vibey.infrastructure.db.handoff_repository import _json_default
+    from vibey.infrastructure.engine.repositories.postgres_handoff_repository import (
+        PostgresHandoffRepository,
+    )
 
     with pytest.raises(TypeError, match="not JSON serializable"):
-        _json_default(object())
+        PostgresHandoffRepository._json_default(object())
 
 
 async def test_list_for_pair_handles_synthesized_from_engine_none(

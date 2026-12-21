@@ -6,12 +6,12 @@ from pathlib import Path
 
 import pytest
 
-from vibey.domain.egress import EgressPolicy
-from vibey.infrastructure.container.egress_gate_lifecycle import EgressGateError
-from vibey.infrastructure.container.interfaces.container_interfaces import (
+from vibey.domain.engine.services.egress_policy import EgressPolicy
+from vibey.infrastructure.engine.models.egress_gate_error import EgressGateError
+from vibey.infrastructure.engine.services.host_egress_gate import HostEgressGate
+from vibey.infrastructure.engine.services.interfaces.egress_gate_lifecycle_interface import (
     EgressGateLifecycleInterface,
 )
-from vibey.infrastructure.vm.host_egress_gate import HostEgressGate
 
 
 def _script(tmp_path: Path, body: str) -> Path:

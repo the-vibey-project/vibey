@@ -1,7 +1,7 @@
 ---
 id: skill-3-python-v2-tier-1-primitives-always-on-stdlib-only-aaedecf92d
 purpose: 3 python v2 tier 1 primitives always on stdlib only
-source: src/vibey_tools/skills/plugins/vibey-bootstrap/skills/vibey-bootstrap-primitives/SKILL.md
+source: plugins/vibey-bootstrap/skills/vibey-bootstrap-primitives/SKILL.md
 requires: []
 links: ["skill-4-python-logging-transports-v2-1-v3-0-ten-sinks-35043b1537"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-30-concepts-14f6482f15
 purpose: 30 concepts
-source: src/vibey_tools/skills/plugins/negotiation-and-conflict-resolution/skills/negot-reference/SKILL.md
+source: plugins/negotiation-and-conflict-resolution/skills/negot-reference/SKILL.md
 requires: ["skill-29-misconceptions-8b2b875e55"]
 links: ["skill-31-sources-ffa3f8adb9"]
 ---

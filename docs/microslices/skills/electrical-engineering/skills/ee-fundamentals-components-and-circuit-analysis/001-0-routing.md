@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-fab00ef62d
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/electrical-engineering/skills/ee-fundamentals-components-and-circuit-analysis/SKILL.md
+source: plugins/electrical-engineering/skills/ee-fundamentals-components-and-circuit-analysis/SKILL.md
 requires: []
 links: ["skill-1-fundamentals-01b33fcac1"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-4-biblical-german-c4b62582e7
 purpose: 4 biblical german
-source: src/vibey_tools/skills/plugins/biblical-languages-texts-archaeology-and-history/skills/bible-latin-german-and-english/SKILL.md
+source: plugins/biblical-languages-texts-archaeology-and-history/skills/bible-latin-german-and-english/SKILL.md
 requires: ["skill-3-biblical-latin-93a83fdca3"]
 links: ["skill-5-biblical-english-791c7c06e9"]
 ---

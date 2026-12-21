@@ -1,7 +1,7 @@
 ---
 id: skill-20-sources-and-method-bf462cdfbe
 purpose: 20 sources and method
-source: src/vibey_tools/skills/plugins/quantum-computing/skills/quantum-reference/SKILL.md
+source: plugins/quantum-computing/skills/quantum-reference/SKILL.md
 requires: ["skill-19-quick-reference-31f48abeba"]
 links: []
 ---

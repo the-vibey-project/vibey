@@ -1,7 +1,7 @@
 ---
 id: skill-sources-472c0ecbea
 purpose: sources
-source: src/vibey_tools/skills/plugins/debt-consolidation-ramsey-and-entreleadership/skills/debtplan-reference-open-questions-and-sources/SKILL.md
+source: plugins/debt-consolidation-ramsey-and-entreleadership/skills/debtplan-reference-open-questions-and-sources/SKILL.md
 requires: ["skill-conclusion-e246659345"]
 links: []
 ---

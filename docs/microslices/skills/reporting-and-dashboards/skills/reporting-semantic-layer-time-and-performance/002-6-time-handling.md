@@ -1,7 +1,7 @@
 ---
 id: skill-6-time-handling-b541e8aed2
 purpose: 6 time handling
-source: src/vibey_tools/skills/plugins/reporting-and-dashboards/skills/reporting-semantic-layer-time-and-performance/SKILL.md
+source: plugins/reporting-and-dashboards/skills/reporting-semantic-layer-time-and-performance/SKILL.md
 requires: ["skill-5-the-semantic-layer-d355433096"]
 links: ["skill-7-query-performance-ddc69f6aec"]
 ---

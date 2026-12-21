@@ -4,7 +4,7 @@ Evidence cutoff: 2026-10-01. Bracketed ids refer to sources.md. "Verified in sou
 code was read; not yet confirmed by a live call (this track ran no local model).
 
 Note (main session, 2026-10-01): confirmed in vibey's own code that the review requests run at
-temperature 0 — `src/vibey_tools/gh/vibey_gh/local_review.py:1110` and `:2234` send
+temperature 0 — `src/vibey/infrastructure/gh/local_review.py:1110` and `:2234` send
 `"options": {"temperature": 0}` — so suspect (a) in §0.2 applies to this repository as built.
 
 ## 0. Bottom line

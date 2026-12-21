@@ -2,7 +2,7 @@
 feat(domain): when a recorded test result answers a repeat request
 
 ## Why
-Sub-doctrine 8.e (ratified, `src/vibey_tools/gh/docs/doctrines.md:279-286`): "a repeat request
+Sub-doctrine 8.e (ratified, `docs/governance/doctrines.md:279-286`): "a repeat request
 receives the recorded result, while that result is still valid, instead of a second
 execution; a request may always ask for a fresh run", and a dead-lettered run "is never
 retried forever". Draft ADR-0045 §7 bounds reuse:

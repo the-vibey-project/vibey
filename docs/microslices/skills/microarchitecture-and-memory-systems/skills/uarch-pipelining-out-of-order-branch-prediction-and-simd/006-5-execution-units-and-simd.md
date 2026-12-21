@@ -1,7 +1,7 @@
 ---
 id: skill-5-execution-units-and-simd-4e3db0260d
 purpose: 5 execution units and simd
-source: src/vibey_tools/skills/plugins/microarchitecture-and-memory-systems/skills/uarch-pipelining-out-of-order-branch-prediction-and-simd/SKILL.md
+source: plugins/microarchitecture-and-memory-systems/skills/uarch-pipelining-out-of-order-branch-prediction-and-simd/SKILL.md
 requires: ["skill-4-branch-prediction-91d71e6dc6"]
 links: []
 ---

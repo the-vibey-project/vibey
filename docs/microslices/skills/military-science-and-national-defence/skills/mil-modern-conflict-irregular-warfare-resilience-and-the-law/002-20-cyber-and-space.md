@@ -1,7 +1,7 @@
 ---
 id: skill-20-cyber-and-space-b784f61734
 purpose: 20 cyber and space
-source: src/vibey_tools/skills/plugins/military-science-and-national-defence/skills/mil-modern-conflict-irregular-warfare-resilience-and-the-law/SKILL.md
+source: plugins/military-science-and-national-defence/skills/mil-modern-conflict-irregular-warfare-resilience-and-the-law/SKILL.md
 requires: ["skill-19-unmanned-systems-ed0ab32327"]
 links: ["skill-21-information-operations-78e3f1b4a2"]
 ---

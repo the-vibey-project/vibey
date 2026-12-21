@@ -1,7 +1,7 @@
 ---
 id: skill-3-languages-737593fbec
 purpose: 3 languages
-source: src/vibey_tools/skills/plugins/embedded-iot-controls/skills/embedded-languages-realtime-and-patterns/SKILL.md
+source: plugins/embedded-iot-controls/skills/embedded-languages-realtime-and-patterns/SKILL.md
 requires: []
 links: ["skill-4-concurrency-timing-and-real-time-correctness-0b441e02f0"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-26-pre-purchase-inspection-history-and-verification-7c3958e0c1
 purpose: 26 pre purchase inspection history and verification
-source: src/vibey_tools/skills/plugins/car-valuation/skills/carval-diligence-risk-and-ownership-economics/SKILL.md
+source: plugins/car-valuation/skills/carval-diligence-risk-and-ownership-economics/SKILL.md
 requires: []
 links: ["skill-27-fraud-and-scam-patterns-f184046b16"]
 ---

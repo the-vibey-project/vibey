@@ -6,7 +6,7 @@
 **Status:** proposed, with the draft · **Date:** 2026-09-22 · **Cites:** sub-doctrines 9.b
 ("substitution happens at the declared seam, never by patching an import … the test double is
 the second, and it exists from the first day"), 8.e (ratified: see
-`src/vibey_tools/gh/docs/doctrines.md:271-293` on the integration branch, which carries the
+`docs/governance/doctrines.md:271-293` on the integration branch, which carries the
 validity clause this record asked for), 10.e, 10.f, 12.c · **Related:** ADR-0002 (PostgreSQL,
 never SQLite), ADR-0016, ADR-0022, ADR-0023 (four layers, four 100% floors), ADR-0042 (the
 sovereign surfaces), ADR-0044 §16 (one suite binds both implementations) · **Evidence:** the
@@ -36,7 +36,7 @@ Whether to write it, for example as one sentence added to 9.b, is the operator's
   - `git`;
   - the in-tree loop binaries, which are this repository's code.
 - **The opt-in tier** is marked `integration` in the root suite and in vibey-bootstrap, and
-  `network` in vibey-gh (the precedent: `src/vibey_tools/gh/pyproject.toml:77-80`, "every branch
+  `network` in vibey-gh (the precedent: `pyproject.toml:77-80`, "every branch
   a `network` test touches must also be reached offline").
   - Its services are named by `VIBEY_TEST_*` variables, which are already in the harness's
     `pass_env` (§14).

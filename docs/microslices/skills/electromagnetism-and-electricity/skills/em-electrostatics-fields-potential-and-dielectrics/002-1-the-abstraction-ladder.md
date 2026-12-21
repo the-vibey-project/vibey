@@ -1,7 +1,7 @@
 ---
 id: skill-1-the-abstraction-ladder-1f8f1ff37c
 purpose: 1 the abstraction ladder
-source: src/vibey_tools/skills/plugins/electromagnetism-and-electricity/skills/em-electrostatics-fields-potential-and-dielectrics/SKILL.md
+source: plugins/electromagnetism-and-electricity/skills/em-electrostatics-fields-potential-and-dielectrics/SKILL.md
 requires: ["skill-0-routing-c13b78ab3f"]
 links: ["skill-2-charge-and-coulomb-s-law-50d0077c8a"]
 ---

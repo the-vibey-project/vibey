@@ -16,9 +16,11 @@ from tests.application.test_gate_notices import (
     _project,
     _Projects,
 )
-from vibey.application.dto import GateAnswerOutcome
-from vibey.application.gate_timeouts import GATE_TIMEOUT_ACTOR, GateTimeoutSweep
-from vibey.application.interfaces import GateTimeoutSweepInterface
+from vibey.application.engine.contracts.gate_answer_outcome import GateAnswerOutcome
+from vibey.application.engine.services.gate_timeout_sweep import GateTimeoutSweep
+from vibey.application.engine.services.interfaces.gate_timeout_sweep_interface import (
+    GateTimeoutSweepInterface,
+)
 
 DECLARED = {"human_gates": {"timeout_defaults": {"choice": 60}}}
 
@@ -74,7 +76,7 @@ async def test_a_declared_gate_that_has_waited_resolves_to_its_default() -> None
     report = await _sweep(_gates(gate), _Projects(project), answers, logger=logger).run()
 
     assert [(gid, answer, by) for gid, answer, by, _ in answers.calls] == [
-        (gate.gate_id, {"choice": "local_only"}, GATE_TIMEOUT_ACTOR)
+        (gate.gate_id, {"choice": "local_only"}, GateTimeoutSweep.GATE_TIMEOUT_ACTOR)
     ]
     assert answers.calls[0][3] is not None  # a derived id: a replayed sweep is a no-op
     assert [r.gate_id for r in report.resolved] == [gate.gate_id]

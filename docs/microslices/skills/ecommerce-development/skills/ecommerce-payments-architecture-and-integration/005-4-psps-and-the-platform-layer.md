@@ -1,7 +1,7 @@
 ---
 id: skill-4-psps-and-the-platform-layer-041d325e1c
 purpose: 4 psps and the platform layer
-source: src/vibey_tools/skills/plugins/ecommerce-development/skills/ecommerce-payments-architecture-and-integration/SKILL.md
+source: plugins/ecommerce-development/skills/ecommerce-payments-architecture-and-integration/SKILL.md
 requires: ["skill-3-integration-engineering-a9a2667c92"]
 links: []
 ---

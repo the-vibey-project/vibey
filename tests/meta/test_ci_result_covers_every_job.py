@@ -117,8 +117,7 @@ GATED_BY_LINT = {
     "gates",
     "noloss",
     "postgres-compatibility",
-    "tools",
-    "tools-lint",
+    "python-compatibility",
     "docs",
     "image",
     "cluster-smoke",
@@ -185,7 +184,7 @@ def test_exactly_the_python_and_container_jobs_wait_for_lint() -> None:
 
 
 def test_jobs_that_waited_for_uv_lock_still_do() -> None:
-    for job in ("gates", "noloss", "postgres-compatibility", "tools", "tools-lint"):
+    for job in ("gates", "noloss", "postgres-compatibility", "python-compatibility"):
         assert {"uv-lock", LINT} <= _needs(job), job
 
 

@@ -1,7 +1,7 @@
 ---
 id: skill-11-auto-update-5e76479800
 purpose: 11 auto update
-source: src/vibey_tools/skills/plugins/desktop-apps-macos-linux/skills/desktop-packaging-security-and-testing/SKILL.md
+source: plugins/desktop-apps-macos-linux/skills/desktop-packaging-security-and-testing/SKILL.md
 requires: ["skill-10-packaging-and-distribution-85a52656fc"]
 links: ["skill-12-security-sandboxing-and-privacy-fcb530a478"]
 ---

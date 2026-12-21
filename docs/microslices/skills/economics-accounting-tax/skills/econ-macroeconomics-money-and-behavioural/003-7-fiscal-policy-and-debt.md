@@ -1,7 +1,7 @@
 ---
 id: skill-7-fiscal-policy-and-debt-6bb2021479
 purpose: 7 fiscal policy and debt
-source: src/vibey_tools/skills/plugins/economics-accounting-tax/skills/econ-macroeconomics-money-and-behavioural/SKILL.md
+source: plugins/economics-accounting-tax/skills/econ-macroeconomics-money-and-behavioural/SKILL.md
 requires: ["skill-6-money-and-monetary-policy-27af5eedc7"]
 links: ["skill-8-trade-and-growth-f943ac4106"]
 ---

@@ -15,14 +15,14 @@ from uuid import UUID
 
 import pytest
 
-from vibey.application.dto import (
-    SessionRegistryEntry,
-    SessionRegistryListing,
-    SessionSweepReport,
+from vibey.application.engine.contracts.session_registry_entry import SessionRegistryEntry
+from vibey.application.engine.contracts.session_registry_listing import SessionRegistryListing
+from vibey.application.engine.contracts.session_sweep_report import SessionSweepReport
+from vibey.application.engine.services.interfaces.session_registry_sweep_interface import (
+    SessionRegistrySweepInterface,
 )
-from vibey.application.interfaces import SessionRegistrySweepInterface
-from vibey.application.session_registry_sweep import SessionRegistrySweep
-from vibey.domain.session_principal import SessionPrincipal
+from vibey.application.engine.services.session_registry_sweep import SessionRegistrySweep
+from vibey.domain.engine.services.session_principal import SessionPrincipal
 
 NOW = 1_800_000_000.0
 

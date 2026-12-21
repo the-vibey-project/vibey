@@ -1,7 +1,7 @@
 ---
 id: skill-10-boundary-layer-and-local-effects-eeb66f6bf9
 purpose: 10 boundary layer and local effects
-source: src/vibey_tools/skills/plugins/weather-science/skills/weather-severe-storms-cyclones-and-boundary-layer/SKILL.md
+source: plugins/weather-science/skills/weather-severe-storms-cyclones-and-boundary-layer/SKILL.md
 requires: ["skill-9-tropical-cyclones-b60258f10e"]
 links: []
 ---

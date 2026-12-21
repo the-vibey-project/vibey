@@ -1,7 +1,7 @@
 ---
 id: skill-1-three-layers-three-kinds-of-claim-d6f4870322
 purpose: 1 three layers three kinds of claim
-source: src/vibey_tools/skills/plugins/music-theory-fundamentals/skills/music-claims-harmonic-series-psychoacoustics-and-tuning/SKILL.md
+source: plugins/music-theory-fundamentals/skills/music-claims-harmonic-series-psychoacoustics-and-tuning/SKILL.md
 requires: ["skill-0-routing-3797ccd902"]
 links: ["skill-2-the-harmonic-series-d5f9f28fb3"]
 ---

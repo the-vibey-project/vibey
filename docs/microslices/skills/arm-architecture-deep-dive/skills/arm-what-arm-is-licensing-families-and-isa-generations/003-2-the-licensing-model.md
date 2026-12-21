@@ -1,7 +1,7 @@
 ---
 id: skill-2-the-licensing-model-d02c74977b
 purpose: 2 the licensing model
-source: src/vibey_tools/skills/plugins/arm-architecture-deep-dive/skills/arm-what-arm-is-licensing-families-and-isa-generations/SKILL.md
+source: plugins/arm-architecture-deep-dive/skills/arm-what-arm-is-licensing-families-and-isa-generations/SKILL.md
 requires: ["skill-1-what-arm-actually-names-b5dd568df7"]
 links: ["skill-3-product-families-ae81221de2"]
 ---

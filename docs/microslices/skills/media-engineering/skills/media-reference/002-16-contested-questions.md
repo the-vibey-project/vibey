@@ -1,7 +1,7 @@
 ---
 id: skill-16-contested-questions-47a13ea142
 purpose: 16 contested questions
-source: src/vibey_tools/skills/plugins/media-engineering/skills/media-reference/SKILL.md
+source: plugins/media-engineering/skills/media-reference/SKILL.md
 requires: ["skill-15-anti-patterns-6687fe7888"]
 links: ["skill-17-currency-snapshot-verified-august-2026-e331bdeb78"]
 ---

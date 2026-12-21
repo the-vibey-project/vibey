@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 
-from vibey.infrastructure.web.fetch import html_to_text, pinned_connect
+from vibey.infrastructure.engine.services.fetch import Fetch
 
 HTML = (
     "<html><head><title> The  Page </title><style>p{color:red}</style></head><body>"
@@ -18,7 +18,7 @@ HTML = (
 
 
 def test_html_becomes_plain_text_without_scripts_styles_or_navigation() -> None:
-    title, text = html_to_text(HTML)
+    title, text = Fetch.html_to_text(HTML)
     assert title == "The Page"
     assert text == "Heading\n\nFirst paragraph & more.\n\nSecond."
     assert (
@@ -30,7 +30,7 @@ def test_html_becomes_plain_text_without_scripts_styles_or_navigation() -> None:
 
 
 def test_an_unclosed_skipped_tag_never_goes_below_zero() -> None:
-    assert html_to_text("</nav></script>plain")[1] == "plain"
+    assert Fetch.html_to_text("</nav></script>plain")[1] == "plain"
 
 
 @pytest.mark.parametrize("scheme", ["http", "https"])
@@ -46,7 +46,7 @@ def test_the_real_connection_is_pinned_to_the_checked_ip_but_still_names_the_hos
         raise OSError("stop here: no network in a unit test")
 
     monkeypatch.setattr(socket, "create_connection", create_connection)
-    conn = pinned_connect(
+    conn = Fetch.pinned_connect(
         scheme, "docs.example", 443 if scheme == "https" else 80, "93.184.216.34", 5
     )
 

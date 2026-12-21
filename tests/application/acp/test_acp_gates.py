@@ -28,20 +28,22 @@ from acp_fakes import (
     unfenced,
     until,
 )
-from vibey_runners.common.jsonrpc.codec import CODEC
-from vibey_runners.common.jsonrpc.peer import JsonRpcPeer
 
 from tests.domain.acp.acp_wire import assert_wire_exact
-from vibey.application.acp.dto import HubToolResult, HubTurn
-from vibey.application.acp.interfaces.acp_gate_prompter_interface import (
+from vibey.application.engine.contracts.hub_tool_result import HubToolResult
+from vibey.application.engine.contracts.hub_turn import HubTurn
+from vibey.application.engine.services.interfaces.acp_gate_prompter_interface import (
     AcpGatePrompterInterface,
 )
-from vibey.domain.acp.gate_permission import GatePermissionMapper
-from vibey.domain.acp.settings import AcpSettings
-from vibey.domain.hub_chat import HUB_CHAT
-from vibey.domain.hub_scope import DEPLOYMENT_OPT_IN_OPTIONS, DEPLOYMENT_OPT_IN_PROMPT, HubScope
-from vibey.infrastructure.acp.peer_client_channel import PeerClientChannel
-from vibey.infrastructure.mcp.hub_gateway import HubGatewayError
+from vibey.domain.engine.models.hub_scope import HubScope
+from vibey.domain.engine.services.acp_settings import AcpSettings
+from vibey.domain.engine.services.gate_permission_mapper import GatePermissionMapper
+from vibey.domain.engine.services.hub_chat import HubChat
+from vibey.domain.engine.services.hub_scope_support import HubScopeSupport
+from vibey.infrastructure.engine.models.hub_gateway_error import HubGatewayError
+from vibey.infrastructure.engine.services.peer_client_channel import PeerClientChannel
+from vibey.jsonrpc.runners.services.json_rpc_codec import JsonRpcCodec
+from vibey.jsonrpc.runners.services.json_rpc_peer import JsonRpcPeer
 
 PROJECT = "7d6c2a8e-0c41-4c1e-9d0e-2f4b8f0a1b2c"
 G = "3f1d2c4b-5a6e-4f70-8a9b-0c1d2e3f4a5b"
@@ -54,7 +56,7 @@ def gate(
     gate_id: str = G, kind: str = "choice", options: list[str] | None = None
 ) -> dict[str, Any]:
     """A gate as the hub lists it with a chat turn (`HubChat.format_gate_prompt`)."""
-    return HUB_CHAT.format_gate_prompt(
+    return HubChat.hub_chat().format_gate_prompt(
         {
             "gate_id": gate_id,
             "project_id": PROJECT,
@@ -600,7 +602,7 @@ async def test_a_client_that_never_answers_cannot_hold_a_cancelled_turn_over_the
         write,
         on_request=agent.handle_request,
         on_notification=agent.handle_notification,
-        codec=CODEC,
+        codec=JsonRpcCodec.codec(),
         eof_grace_seconds=5.0,
     )
     channel.attach(peer)
@@ -778,7 +780,10 @@ async def test_the_deployment_opt_in_is_never_asked_and_is_answered_on_the_host(
     # As `review.deployment_choice` raises it: a plain `choice` gate. One click would opt the
     # project into provisioning real infrastructure, so it is refused like a spend gate.
     channel, hub = FakeChannel(), FakeHub()
-    opt_in = {**gate(options=list(DEPLOYMENT_OPT_IN_OPTIONS)), "prompt": DEPLOYMENT_OPT_IN_PROMPT}
+    opt_in = {
+        **gate(options=list(HubScopeSupport.DEPLOYMENT_OPT_IN_OPTIONS)),
+        "prompt": HubScopeSupport.DEPLOYMENT_OPT_IN_PROMPT,
+    }
     assert opt_in["kind"] == "choice" and opt_in["is_spend"] is False
 
     session = await run_gates(channel, hub, opt_in)

@@ -1,7 +1,7 @@
 ---
 id: skill-9-security-hardening-28d7f03aba
 purpose: 9 security hardening
-source: src/vibey_tools/skills/plugins/linux-server-admin/skills/sysadmin-packages-boot-and-hardening/SKILL.md
+source: plugins/linux-server-admin/skills/sysadmin-packages-boot-and-hardening/SKILL.md
 requires: ["skill-8-boot-2b413c594f"]
 links: []
 ---

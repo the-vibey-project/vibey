@@ -1,7 +1,7 @@
 ---
 id: skill-6-equations-of-state-ff86e555d7
 purpose: 6 equations of state
-source: src/vibey_tools/skills/plugins/thermodynamics-fluid-mechanics/skills/thermo-laws-entropy-property-relations-and-phase-behaviour/SKILL.md
+source: plugins/thermodynamics-fluid-mechanics/skills/thermo-laws-entropy-property-relations-and-phase-behaviour/SKILL.md
 requires: ["skill-5-property-relations-0da03a2da2"]
 links: ["skill-7-phase-behaviour-c4a5b7f7ff"]
 ---

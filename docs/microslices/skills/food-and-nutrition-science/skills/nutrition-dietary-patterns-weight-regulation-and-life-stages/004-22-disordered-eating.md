@@ -1,7 +1,7 @@
 ---
 id: skill-22-disordered-eating-77cf919992
 purpose: 22 disordered eating
-source: src/vibey_tools/skills/plugins/food-and-nutrition-science/skills/nutrition-dietary-patterns-weight-regulation-and-life-stages/SKILL.md
+source: plugins/food-and-nutrition-science/skills/nutrition-dietary-patterns-weight-regulation-and-life-stages/SKILL.md
 requires: ["skill-21-weight-regulation-9d2358c7e6"]
 links: ["skill-23-life-stages-e9cae72ecb"]
 ---

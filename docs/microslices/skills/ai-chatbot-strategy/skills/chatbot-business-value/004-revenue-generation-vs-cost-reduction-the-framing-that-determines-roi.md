@@ -1,7 +1,7 @@
 ---
 id: skill-revenue-generation-vs-cost-reduction-the-framing-that-determines-roi-16046f75bb
 purpose: revenue generation vs cost reduction the framing that determines roi
-source: src/vibey_tools/skills/plugins/ai-chatbot-strategy/skills/chatbot-business-value/SKILL.md
+source: plugins/ai-chatbot-strategy/skills/chatbot-business-value/SKILL.md
 requires: ["skill-industry-roi-case-studies-7ceb70e74c"]
 links: ["skill-cost-tiers-and-budget-framework-b9ebd938e6"]
 ---

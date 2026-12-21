@@ -1,7 +1,7 @@
 ---
 id: skill-error-messages-270856393a
 purpose: error messages
-source: src/vibey_tools/skills/plugins/developer-experience/skills/devex-cli-and-errors/SKILL.md
+source: plugins/developer-experience/skills/devex-cli-and-errors/SKILL.md
 requires: ["skill-cli-89b494e62e"]
 links: []
 ---

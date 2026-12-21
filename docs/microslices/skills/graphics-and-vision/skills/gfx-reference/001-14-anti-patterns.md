@@ -1,7 +1,7 @@
 ---
 id: skill-14-anti-patterns-589685f54e
 purpose: 14 anti patterns
-source: src/vibey_tools/skills/plugins/graphics-and-vision/skills/gfx-reference/SKILL.md
+source: plugins/graphics-and-vision/skills/gfx-reference/SKILL.md
 requires: []
 links: ["skill-15-numbers-ed3426537d"]
 ---

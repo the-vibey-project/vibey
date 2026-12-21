@@ -1,7 +1,7 @@
 ---
 id: skill-5-design-patterns-the-working-set-8fbe7463ae
 purpose: 5 design patterns the working set
-source: src/vibey_tools/skills/plugins/embedded-iot-controls/skills/embedded-languages-realtime-and-patterns/SKILL.md
+source: plugins/embedded-iot-controls/skills/embedded-languages-realtime-and-patterns/SKILL.md
 requires: ["skill-4-concurrency-timing-and-real-time-correctness-0b441e02f0"]
 links: []
 ---

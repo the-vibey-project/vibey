@@ -14,7 +14,7 @@ refer to that commit.
 feat(deploy)!: the deployment scope's provider follows [deploy].target
 
 ## Why
-Sub-doctrine 8.b (src/vibey_tools/gh/docs/doctrines.md:109-121) makes self-hosted OpenStack
+Sub-doctrine 8.b (docs/governance/doctrines.md:109-121) makes self-hosted OpenStack
 the cloud default and Azure declared-only. ADR-0042
 (docs/architecture/decisions/0042-sovereign-self-hosted-defaults-and-declared-paid-relays.md:58-64)
 makes the target scope carry its provider "so the digest differs per provider". These gaps

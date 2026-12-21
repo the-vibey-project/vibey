@@ -1,7 +1,7 @@
 ---
 id: skill-15-hand-sewing-d01f0e9764
 purpose: 15 hand sewing
-source: src/vibey_tools/skills/plugins/making-fabric-clothing-furniture-laundering/skills/making-garment-drafting-seams-and-construction/SKILL.md
+source: plugins/making-fabric-clothing-furniture-laundering/skills/making-garment-drafting-seams-and-construction/SKILL.md
 requires: ["skill-14-machines-needles-and-thread-b8672865ee"]
 links: []
 ---

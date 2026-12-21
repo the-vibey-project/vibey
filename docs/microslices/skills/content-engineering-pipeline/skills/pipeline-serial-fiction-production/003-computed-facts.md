@@ -1,7 +1,7 @@
 ---
 id: skill-computed-facts-bb6216686c
 purpose: computed facts
-source: src/vibey_tools/skills/plugins/content-engineering-pipeline/skills/pipeline-serial-fiction-production/SKILL.md
+source: plugins/content-engineering-pipeline/skills/pipeline-serial-fiction-production/SKILL.md
 requires: ["skill-the-per-unit-manifest-0dfb94338d"]
 links: ["skill-canon-is-searched-before-it-is-written-40f81ac2cd"]
 ---

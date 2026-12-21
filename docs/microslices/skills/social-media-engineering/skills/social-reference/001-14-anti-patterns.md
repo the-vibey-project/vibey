@@ -1,7 +1,7 @@
 ---
 id: skill-14-anti-patterns-c40c7780f9
 purpose: 14 anti patterns
-source: src/vibey_tools/skills/plugins/social-media-engineering/skills/social-reference/SKILL.md
+source: plugins/social-media-engineering/skills/social-reference/SKILL.md
 requires: []
 links: ["skill-15-contested-questions-40bfb9b7ba"]
 ---

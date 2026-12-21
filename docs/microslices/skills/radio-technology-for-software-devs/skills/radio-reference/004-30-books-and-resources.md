@@ -1,7 +1,7 @@
 ---
 id: skill-30-books-and-resources-0d4b737530
 purpose: 30 books and resources
-source: src/vibey_tools/skills/plugins/radio-technology-for-software-devs/skills/radio-reference/SKILL.md
+source: plugins/radio-technology-for-software-devs/skills/radio-reference/SKILL.md
 requires: ["skill-29-numbers-60a7429ef0"]
 links: ["skill-31-quick-reference-f09b0dbc77"]
 ---

@@ -3,11 +3,7 @@
 
 import pytest
 
-from vibey.domain.gate_auto_answer import (
-    AUTO_ANSWERS,
-    DEFAULT_AUTO_ANSWER_LIMIT,
-    GateAutoAnswerPolicy,
-)
+from vibey.domain.engine.services.gate_auto_answer_policy import GateAutoAnswerPolicy
 
 
 @pytest.mark.parametrize(
@@ -47,7 +43,9 @@ def test_everything_else_waits_for_a_person_and_a_spending_gate_always_does(kind
 
 def test_no_gate_kind_that_spends_money_is_ever_in_the_table() -> None:
     """A guard on the table itself, so a later addition cannot quietly widen it."""
-    assert not [kind for kind in AUTO_ANSWERS if "budget" in kind or "spend" in kind]
+    assert not [
+        kind for kind in GateAutoAnswerPolicy.AUTO_ANSWERS if "budget" in kind or "spend" in kind
+    ]
 
 
 def test_the_answer_is_a_copy_a_caller_cannot_use_to_change_the_table() -> None:
@@ -58,7 +56,7 @@ def test_the_answer_is_a_copy_a_caller_cannot_use_to_change_the_table() -> None:
 
 
 def test_the_limit_defaults_and_must_be_at_least_one() -> None:
-    assert GateAutoAnswerPolicy().limit == DEFAULT_AUTO_ANSWER_LIMIT == 30
+    assert GateAutoAnswerPolicy().limit == GateAutoAnswerPolicy.DEFAULT_AUTO_ANSWER_LIMIT == 30
     assert GateAutoAnswerPolicy(limit=1).limit == 1
     for bad in (0, -3, True):
         with pytest.raises(ValueError, match="at least 1"):

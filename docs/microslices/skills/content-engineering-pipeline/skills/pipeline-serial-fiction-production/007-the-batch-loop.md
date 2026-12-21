@@ -1,7 +1,7 @@
 ---
 id: skill-the-batch-loop-2dd20e9856
 purpose: the batch loop
-source: src/vibey_tools/skills/plugins/content-engineering-pipeline/skills/pipeline-serial-fiction-production/SKILL.md
+source: plugins/content-engineering-pipeline/skills/pipeline-serial-fiction-production/SKILL.md
 requires: ["skill-found-document-forms-823f666858"]
 links: ["skill-determinism-across-machines-16872cc4bc"]
 ---

@@ -2,7 +2,7 @@
 feat(test-harness): vibey test-harness serve runs the machine's harness service, and drains on SIGTERM
 
 ## Why
-Sub-doctrine 8.e (ratified, `src/vibey_tools/gh/docs/doctrines.md:271-277`): the harness runs as a
+Sub-doctrine 8.e (ratified, `docs/governance/doctrines.md:271-277`): the harness runs as a
 single instance per deployment, fed by a queue. Draft ADR-0045 §1 gives the `rabbitmq` backend's
 instance a command a laptop or a chart can run: `vibey test-harness serve`, which starts the
 service harness-T25b composes and drains on SIGTERM. It copies the worker's shutdown

@@ -1,7 +1,7 @@
 ---
 id: skill-4-market-structure-and-the-rules-of-the-game-us-oct-2026-c47043821f
 purpose: 4 market structure and the rules of the game us oct 2026
-source: src/vibey_tools/skills/plugins/home-valuation/skills/homeval-concepts-methods-and-market-structure/SKILL.md
+source: plugins/home-valuation/skills/homeval-concepts-methods-and-market-structure/SKILL.md
 requires: ["skill-3-who-produces-value-opinions-and-what-each-is-good-for-1f3d1552cc"]
 links: ["skill-4a-checklist-before-you-quote-any-value-d1d256b32c"]
 ---

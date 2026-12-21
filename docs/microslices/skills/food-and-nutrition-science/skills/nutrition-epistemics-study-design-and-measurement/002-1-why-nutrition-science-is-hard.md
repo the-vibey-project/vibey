@@ -1,7 +1,7 @@
 ---
 id: skill-1-why-nutrition-science-is-hard-4816fb3a26
 purpose: 1 why nutrition science is hard
-source: src/vibey_tools/skills/plugins/food-and-nutrition-science/skills/nutrition-epistemics-study-design-and-measurement/SKILL.md
+source: plugins/food-and-nutrition-science/skills/nutrition-epistemics-study-design-and-measurement/SKILL.md
 requires: ["skill-0-routing-11898a4145"]
 links: ["skill-2-confounding-and-study-design-60e06a4da9"]
 ---

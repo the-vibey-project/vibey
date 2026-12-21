@@ -1,7 +1,7 @@
 ---
 id: skill-modern-framework-updates-2024-2026-358ff98161
 purpose: modern framework updates 2024 2026
-source: src/vibey_tools/skills/plugins/security-principles/skills/cybersecurity-principles/SKILL.md
+source: plugins/security-principles/skills/cybersecurity-principles/SKILL.md
 requires: ["skill-defense-in-depth-e93f580d0c"]
 links: ["skill-financial-context-why-principles-violations-are-expensive-8a52bf8367"]
 ---

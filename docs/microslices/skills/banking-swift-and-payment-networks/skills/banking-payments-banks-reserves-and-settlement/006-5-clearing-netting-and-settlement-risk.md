@@ -1,7 +1,7 @@
 ---
 id: skill-5-clearing-netting-and-settlement-risk-2fd7a7e9dc
 purpose: 5 clearing netting and settlement risk
-source: src/vibey_tools/skills/plugins/banking-swift-and-payment-networks/skills/banking-payments-banks-reserves-and-settlement/SKILL.md
+source: plugins/banking-swift-and-payment-networks/skills/banking-payments-banks-reserves-and-settlement/SKILL.md
 requires: ["skill-4-the-payment-system-taxonomy-d6abd02f7b"]
 links: []
 ---

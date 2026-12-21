@@ -31,9 +31,6 @@ skip_unchanged = ["schedule"]
 [areas.python]
 paths = ["src/vibey/**", "tests/**"]
 
-[areas.tools]
-paths = ["src/vibey_tools/**", "src/vibey_runners/**"]
-
 [areas.deploy]
 paths = ["deploy/**"]
 
@@ -87,9 +84,9 @@ paths = [
   "research/**",
   "changelog.d/**",
   # --- the classifier itself, and what pins its rows
-  "src/vibey_tools/gh/vibey_gh/ci_areas.py",
-  "src/vibey_tools/gh/vibey_gh/interfaces/ci_areas_interface.py",
-  "src/vibey_tools/gh/test/test_ci_areas.py",
+  "src/vibey/infrastructure/gh/ci_areas.py",
+  "src/vibey/infrastructure/gh/interfaces/ci_areas_interface.py",
+  "tests/infrastructure/gh/test_ci_areas.py",
   "tests/meta/ci_matrix_snapshot.json",
   # --- the agent surfaces: skills, rules and hooks that a test and a gate both read
   ".claude/**",
@@ -109,18 +106,20 @@ paths = [
   "googleebf918639d02415d.html",  # the search-console verification file, published by release-surfaces.yml
   "CODE_OF_CONDUCT.md",        # a root markdown that is not on the docs list; linked from the PR template
   "packaging/**",              # the declared release channels; tests/meta/test_packaging_channels.py (root suite, every diff) reads them
+  "plugins/**",                # the shipped skills and plugins: force-included in the wheel, rendered into the marketplace, read by tests/meta
+  "examples/**",               # the shipped examples; tests/meta reads them
+  ".vscode/**",                # the committed editor settings; tests/meta pins them
 ]
 
 # Which areas select which area-skippable job of ci.yml. The workflow's `if:` expressions are
 # held to this table by tests/meta/test_ci_tiers_keep_every_row.py (a typo such as 'vscod' in
-# an `if:` fails there). For the three matrix jobs it must equal what .github/ci-matrices.toml
+# an `if:` fails there). For the matrix job it must equal what .github/ci-matrices.toml
 # selects on (`areas` plus `select_on`), which a test also pins.
 [jobs]
 noloss = ["python"]
 postgres-compatibility = ["python", "deploy"]
-tools = ["tools", "docs"]
-tools-lint = ["tools", "python"]
+python-compatibility = ["python"]
 docs = ["docs"]
-image = ["python", "tools", "deploy"]
-cluster-smoke = ["python", "tools", "deploy"]
-chart = ["python", "tools", "deploy"]
+image = ["python", "deploy"]
+cluster-smoke = ["python", "deploy"]
+chart = ["python", "deploy"]

@@ -1,7 +1,7 @@
 ---
 id: skill-20-permissions-413e85f726
 purpose: 20 permissions
-source: src/vibey_tools/skills/plugins/github-jira-deep-dive/skills/ghjira-jira-boards-automation-permissions-and-hygiene/SKILL.md
+source: plugins/github-jira-deep-dive/skills/ghjira-jira-boards-automation-permissions-and-hygiene/SKILL.md
 requires: ["skill-19-automation-09e62e97a3"]
 links: ["skill-21-jira-service-management-c4c3f6fbcd"]
 ---

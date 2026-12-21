@@ -12,27 +12,30 @@ from tests.application.test_engine_selector import (
     FakeRotationCursorRepository,
     _healthy_record,
 )
-from vibey.application.dto import StopSummary
-from vibey.application.engine_health_service import EngineHealthService
-from vibey.application.engine_selector import EngineSelector
-from vibey.application.rotation_handoff import RotationHandoffService
-from vibey.application.wind_down import WindDownOrchestrator, budget_from_events
-from vibey.application.worker import Park, Success
-from vibey.domain.effort import Effort
-from vibey.domain.engine import EngineId
-from vibey.domain.handoff import HandoffEnvelope, HandoffReason, LedgerRef
-from vibey.domain.job import JobState
-from vibey.domain.ledger import (
-    EventKind,
-    LedgerEvent,
-    Provenance,
-    UnrecognizedEventKind,
-    digest_event,
-    digest_range,
+from vibey.application.engine.contracts.stop_summary import StopSummary
+from vibey.application.engine.models.park import Park
+from vibey.application.engine.models.success import Success
+from vibey.application.engine.services.engine_health_service import EngineHealthService
+from vibey.application.engine.services.engine_selector import EngineSelector
+from vibey.application.engine.services.rotation_handoff_service import RotationHandoffService
+from vibey.application.engine.services.wind_down_orchestrator import WindDownOrchestrator
+from vibey.domain.engine.contracts.handoff_envelope import HandoffEnvelope
+from vibey.domain.engine.models.effort import Effort
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.handoff_reason import HandoffReason
+from vibey.domain.engine.models.job_state import JobState
+from vibey.domain.engine.models.ledger_event import LedgerEvent
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.models.unrecognized_event_kind import UnrecognizedEventKind
+from vibey.domain.engine.services.ledger import Ledger
+from vibey.domain.engine.services.ledger_ref import LedgerRef
+from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
+    ClaudeloopLocalDescriptors,
 )
-from vibey.domain.phase import Phase
-from vibey.infrastructure.engines.descriptors import BY_ENGINE_ID
-from vibey.infrastructure.otel import TelemetryMetrics, TelemetryTracer
+from vibey.infrastructure.engine.services.telemetry_metrics import TelemetryMetrics
+from vibey.infrastructure.engine.services.telemetry_tracer import TelemetryTracer
 
 NOW = datetime(2026, 8, 19, tzinfo=UTC)
 
@@ -57,7 +60,7 @@ def _event(project_id: UUID, seq: int, kind: EventKind, payload: dict[str, objec
         provenance=Provenance.AGENT,
         produced_at=NOW,
         payload=payload,
-        digest=digest_event(payload),
+        digest=Ledger.digest_event(payload),
     )
 
 
@@ -123,7 +126,7 @@ class _RecordingLedgerWriter:
             from_seq=ordered[0].seq,
             to_seq=ordered[-1].seq,
             event_count=len(ordered),
-            digest=digest_range(ordered),
+            digest=Ledger.digest_range(ordered),
         )
 
 
@@ -140,7 +143,7 @@ async def _orchestrator(
     selector = EngineSelector(
         health_service=EngineHealthService(health_repo),
         cursor_repository=FakeRotationCursorRepository(),
-        descriptors=BY_ENGINE_ID,
+        descriptors=ClaudeloopLocalDescriptors.by_engine_id(),
     )
     handoffs = _FakeHandoffStore()
     jobs = FakeJobRepository()
@@ -344,7 +347,7 @@ def test_budget_from_events_ignores_non_numeric_payloads() -> None:
     events = _ledger_events(project_id, question_text="q") + (
         _event(project_id, 7, EventKind.BUDGET_SPENT, {"dollars": "bad", "turns": "bad"}),
     )
-    budget = budget_from_events(events)
+    budget = WindDownOrchestrator.budget_from_events(events)
     assert budget.dollars_spent == 0.25
     assert budget.turns_spent == 3
     assert budget.max_turns is None
@@ -381,7 +384,7 @@ async def test_a_kind_this_vibey_does_not_know_is_handed_on_whole(tmp_path: Path
     assert len(writer.written) == len(events)
     (envelope,) = handoffs.envelopes
     assert envelope.gate.ok
-    assert envelope.ledger_ref.digest == digest_range(events)
+    assert envelope.ledger_ref.digest == Ledger.digest_range(events)
     # The spend-shaped payload is not spend this vibey can account for.
     assert envelope.budget.dollars_spent == 0.25
     assert envelope.budget.turns_spent == 3
@@ -446,7 +449,7 @@ async def test_a_run_given_no_inputs_pins_an_empty_list(tmp_path: Path) -> None:
 
 
 async def test_the_seed_prompt_bytes_are_unchanged_by_the_pin(tmp_path: Path) -> None:
-    from vibey.application.seed_prompt import render_seed_prompt
+    from vibey.application.engine.services.seed_prompt import SeedPrompt
 
     project_id = uuid4()
     job = _wind_down_job(project_id)
@@ -457,7 +460,7 @@ async def test_the_seed_prompt_bytes_are_unchanged_by_the_pin(tmp_path: Path) ->
     (envelope,) = handoffs.envelopes
     assert envelope.gate.ok
     follow_up = next(j for j in jobs._jobs.values() if j.state is JobState.READY)
-    assert follow_up.payload["seed_prompt"] == render_seed_prompt(envelope.brief)
+    assert follow_up.payload["seed_prompt"] == SeedPrompt.render_seed_prompt(envelope.brief)
     assert D_PASTE not in follow_up.payload["seed_prompt"]
 
 

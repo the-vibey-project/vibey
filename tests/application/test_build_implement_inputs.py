@@ -24,35 +24,35 @@ from tests.application.test_build_implement_handler import (
     FakeWorktrees,
     FixedClock,
 )
-from vibey.application.build_implement_handler import BuildImplementHandler
-from vibey.application.dto import (
-    EngineEvent,
-    JobRecord,
-    ProjectRecord,
-    RunHandle,
-    RunInputs,
-    RunSpec,
+from vibey.application.engine.contracts.engine_event import EngineEvent
+from vibey.application.engine.contracts.job_record import JobRecord
+from vibey.application.engine.contracts.project_record import ProjectRecord
+from vibey.application.engine.contracts.run_handle import RunHandle
+from vibey.application.engine.contracts.run_inputs import RunInputs
+from vibey.application.engine.contracts.run_spec import RunSpec
+from vibey.application.engine.models.failure import Failure
+from vibey.application.engine.models.park import Park
+from vibey.application.engine.models.success import Success
+from vibey.application.engine.services.build_implement_handler import BuildImplementHandler
+from vibey.application.engine.services.run_inputs_service import RunInputsService
+from vibey.domain.engine.models.config_error import ConfigError
+from vibey.domain.engine.models.failure_class import FailureClass
+from vibey.domain.engine.models.input_listing import InputListing
+from vibey.domain.engine.models.input_store_error import InputStoreError
+from vibey.domain.engine.models.input_store_unavailable import InputStoreUnavailable
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.recorded_inputs import RecordedInputs
+from vibey.domain.engine.models.run_inputs_settings import RunInputsSettings
+from vibey.domain.engine.services.input_ledger import InputLedger
+from vibey.domain.engine.services.run_input import RunInput
+from vibey.infrastructure.engine.repositories.hash_addressed_input_store import (
+    HashAddressedInputStore,
 )
-from vibey.application.interfaces.run_inputs_interface import RunInputsInterface
-from vibey.application.run_inputs_service import RunInputsService
-from vibey.application.worker import Failure, Park, Success
-from vibey.domain.config import ConfigError
-from vibey.domain.errors import InputStoreError, InputStoreUnavailable
-from vibey.domain.input_ledger import INPUT_LEDGER, RecordedInputs
-from vibey.domain.job import FailureClass
-from vibey.domain.phase import Phase
-from vibey.domain.run_input import (
-    GIVEN_ARTIFACT_TYPE,
-    HANDOFF_INPUTS_KEY,
-    InputKind,
-    InputListing,
-    RunInput,
-    RunInputsSettings,
+from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
+    ClaudeloopLocalDescriptors,
 )
-from vibey.infrastructure.engines.descriptors import CLAUDELOOP
-from vibey.infrastructure.engines.scripted import ScriptedEngine
-from vibey.infrastructure.inputs.hash_addressed_input_store import HashAddressedInputStore
-from vibey.infrastructure.inputs.no_follow_files import NoFollowFiles
+from vibey.infrastructure.engine.services.no_follow_files import NoFollowFiles
+from vibey.infrastructure.engine.services.scripted_engine import ScriptedEngine
 
 AT = datetime(2026, 11, 23, tzinfo=UTC)
 
@@ -87,7 +87,7 @@ class _Ledger:
         self.payloads.append(dict(event.payload))
 
     async def added(self, project_id: UUID) -> RecordedInputs:
-        return INPUT_LEDGER.recorded(enumerate(self.payloads))
+        return InputLedger.input_ledger().recorded(enumerate(self.payloads))
 
 
 class _World:
@@ -121,13 +121,15 @@ class _World:
             writer=NoFollowFiles(),
         )
 
-    async def add(self, kind: InputKind, name: str, data: bytes) -> None:
+    async def add(self, kind: RunInput.InputKind, name: str, data: bytes) -> None:
         await self.inputs.add(self.job.project_id, kind, name, data)
 
     async def run(
-        self, *, inputs: RunInputsInterface | None, payload: dict[str, object] | None = None
+        self, *, inputs: RunInputs | None, payload: dict[str, object] | None = None
     ) -> tuple[object, _PromptEngine, Path]:
-        engine = _PromptEngine(descriptor=CLAUDELOOP, base_dir=self.tmp / "engine")
+        engine = _PromptEngine(
+            descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=self.tmp / "engine"
+        )
         worktrees = FakeWorktrees(self.tmp / "worktrees")
         handler = BuildImplementHandler(
             worktrees=worktrees,
@@ -191,7 +193,7 @@ async def test_a_wind_down_seed_is_the_byte_exact_prefix_and_the_pinned_section_
     pin = await _pin_of(world)
 
     outcome, engine, worktree = await world.run(
-        inputs=world.inputs, payload={"seed_prompt": SEED, HANDOFF_INPUTS_KEY: pin}
+        inputs=world.inputs, payload={"seed_prompt": SEED, RunInput.HANDOFF_INPUTS_KEY: pin}
     )
 
     assert isinstance(outcome, Success)
@@ -226,7 +228,7 @@ async def test_an_empty_pin_gives_the_seed_byte_for_byte(tmp_path: Path) -> None
     world = _World(tmp_path)
     await world.add("paste", "paste", b"added after the handoff")
     outcome, engine, worktree = await world.run(
-        inputs=world.inputs, payload={"seed_prompt": SEED, HANDOFF_INPUTS_KEY: []}
+        inputs=world.inputs, payload={"seed_prompt": SEED, RunInput.HANDOFF_INPUTS_KEY: []}
     )
     assert isinstance(outcome, Success)
     assert engine.specs[0].prompt == SEED
@@ -241,11 +243,13 @@ async def test_an_input_added_after_the_handoff_is_not_given_to_the_incoming_run
     pin = await _pin_of(world)
     await world.add("paste", "paste", b"after the handoff")
     outcome, engine, _ = await world.run(
-        inputs=world.inputs, payload={"seed_prompt": SEED, HANDOFF_INPUTS_KEY: pin}
+        inputs=world.inputs, payload={"seed_prompt": SEED, RunInput.HANDOFF_INPUTS_KEY: pin}
     )
     assert isinstance(outcome, Success)
     assert "after the handoff" not in engine.specs[0].prompt
-    given = [p for p in world.ledger.payloads if p.get("artifact_type") == GIVEN_ARTIFACT_TYPE]
+    given = [
+        p for p in world.ledger.payloads if p.get("artifact_type") == RunInput.GIVEN_ARTIFACT_TYPE
+    ]
     assert tuple(given[-1]["digests"]) == tuple(pin)
 
 
@@ -265,7 +269,7 @@ async def test_limits_lowered_after_the_handoff_do_not_withhold_a_pinned_input(
         writer=NoFollowFiles(),
     )
     outcome, engine, _ = await world.run(
-        inputs=lowered, payload={"seed_prompt": SEED, HANDOFF_INPUTS_KEY: pin}
+        inputs=lowered, payload={"seed_prompt": SEED, RunInput.HANDOFF_INPUTS_KEY: pin}
     )
     assert isinstance(outcome, Success)
     assert "one" in engine.specs[0].prompt and "two" in engine.specs[0].prompt
@@ -287,7 +291,7 @@ async def test_a_pinned_input_missing_from_the_store_parks_the_job_for_a_person(
         writer=NoFollowFiles(),
     )
     outcome, engine, _ = await world.run(
-        inputs=empty, payload={"seed_prompt": SEED, HANDOFF_INPUTS_KEY: pin}
+        inputs=empty, payload={"seed_prompt": SEED, RunInput.HANDOFF_INPUTS_KEY: pin}
     )
     assert isinstance(outcome, Park)
     assert outcome.request.kind == "handoff_inputs_missing"
@@ -304,7 +308,7 @@ async def test_a_pinned_object_that_no_longer_matches_parks_the_job(tmp_path: Pa
     ]
     obj.write_bytes(b"BYTES")
     outcome, engine, _ = await world.run(
-        inputs=world.inputs, payload={"seed_prompt": SEED, HANDOFF_INPUTS_KEY: pin}
+        inputs=world.inputs, payload={"seed_prompt": SEED, RunInput.HANDOFF_INPUTS_KEY: pin}
     )
     assert isinstance(outcome, Park)
     assert outcome.request.kind == "handoff_inputs_missing"
@@ -317,7 +321,7 @@ async def test_a_pin_that_is_not_a_list_of_digests_parks_the_job(
 ) -> None:
     world = _World(tmp_path)
     outcome, engine, _ = await world.run(
-        inputs=world.inputs, payload={"seed_prompt": SEED, HANDOFF_INPUTS_KEY: pin}
+        inputs=world.inputs, payload={"seed_prompt": SEED, RunInput.HANDOFF_INPUTS_KEY: pin}
     )
     assert isinstance(outcome, Park)
     assert outcome.request.kind == "handoff_inputs_missing"
@@ -327,7 +331,9 @@ async def test_a_pin_that_is_not_a_list_of_digests_parks_the_job(
 class _OtherDigestsInputs:
     """Inputs that give a handed-off run something other than its pin."""
 
-    async def add(self, project_id: UUID, kind: InputKind, name: str, data: bytes) -> RunInput:
+    async def add(
+        self, project_id: UUID, kind: RunInput.InputKind, name: str, data: bytes
+    ) -> RunInput:
         raise AssertionError("not called")
 
     async def listed(self, project_id: UUID) -> InputListing:
@@ -350,7 +356,8 @@ class _OtherDigestsInputs:
 async def test_given_digests_other_than_the_pin_park_the_job(tmp_path: Path) -> None:
     world = _World(tmp_path)
     outcome, engine, _ = await world.run(
-        inputs=_OtherDigestsInputs(), payload={"seed_prompt": SEED, HANDOFF_INPUTS_KEY: ["a" * 64]}
+        inputs=_OtherDigestsInputs(),
+        payload={"seed_prompt": SEED, RunInput.HANDOFF_INPUTS_KEY: ["a" * 64]},
     )
     assert isinstance(outcome, Park)
     assert outcome.request.kind == "handoff_inputs_missing"
@@ -368,7 +375,8 @@ async def test_an_unreachable_store_on_a_handed_off_run_is_a_retry_not_a_park(
 ) -> None:
     world = _World(tmp_path)
     outcome, engine, _ = await world.run(
-        inputs=_UnreachableInputs(), payload={"seed_prompt": SEED, HANDOFF_INPUTS_KEY: ["a" * 64]}
+        inputs=_UnreachableInputs(),
+        payload={"seed_prompt": SEED, RunInput.HANDOFF_INPUTS_KEY: ["a" * 64]},
     )
     assert isinstance(outcome, Failure)
     assert outcome.failure_class is FailureClass.VIBEY
@@ -379,7 +387,9 @@ async def test_an_unreachable_store_on_a_handed_off_run_is_a_retry_not_a_park(
 class _RefusingInputs:
     """Inputs that cannot be given: a worktree whose `.vibey` is a symlink, say."""
 
-    async def add(self, project_id: UUID, kind: InputKind, name: str, data: bytes) -> RunInput:
+    async def add(
+        self, project_id: UUID, kind: RunInput.InputKind, name: str, data: bytes
+    ) -> RunInput:
         raise AssertionError("not called")
 
     async def listed(self, project_id: UUID) -> InputListing:
@@ -514,12 +524,12 @@ async def test_a_broken_inputs_table_fails_only_runs_that_have_inputs(
     credentials; a BUILD job with no inputs runs, and one with inputs fails naming the cause."""
     from types import SimpleNamespace
 
-    from vibey import bootstrap
+    from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
 
     config = tmp_path / "config" / "vibey.toml"
     config.parent.mkdir()
     config.write_text(table)
-    monkeypatch.setattr(bootstrap, "acp_user_config", lambda: config)
+    monkeypatch.setattr(BootstrapSupport, "acp_user_config", lambda: config)
     monkeypatch.delenv("VIBEY_INPUTS_ACCESS_KEY", raising=False)
     monkeypatch.delenv("VIBEY_INPUTS_SECRET_KEY", raising=False)
     world = _World(tmp_path)
@@ -527,7 +537,7 @@ async def test_a_broken_inputs_table_fails_only_runs_that_have_inputs(
     resources = SimpleNamespace(
         clock=FixedClock(), projects=world.projects, ledger=_RepositoryLedger(payloads)
     )
-    service = bootstrap.run_inputs_service(resources, bootstrap.run_inputs_limits)  # type: ignore[arg-type]
+    service = BootstrapSupport.run_inputs_service(resources, BootstrapSupport.run_inputs_limits)  # type: ignore[arg-type]
 
     outcome, engine, _ = await world.run(inputs=service)
     assert isinstance(outcome, Success)

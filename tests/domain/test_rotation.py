@@ -5,29 +5,20 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from vibey.domain.circuit import Circuit, CircuitState
-from vibey.domain.effort import Effort
-from vibey.domain.engine import (
-    Capability,
-    EngineDescriptor,
-    EngineId,
-    EngineInvocation,
-    EngineTier,
-    IsolationLevel,
-    JobRequirement,
-)
-from vibey.domain.errors import NoEligibleEngine
-from vibey.domain.rotation import (
-    Candidate,
-    EngineRuntime,
-    affinity_factor,
-    cost_factor,
-    eligible,
-    fidelity_factor,
-    health_factor,
-    preferred_tier,
-    select,
-)
+from vibey.domain.engine.models.candidate import Candidate
+from vibey.domain.engine.models.capability import Capability
+from vibey.domain.engine.models.circuit_state import CircuitState
+from vibey.domain.engine.models.effort import Effort
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.engine_invocation import EngineInvocation
+from vibey.domain.engine.models.engine_runtime import EngineRuntime
+from vibey.domain.engine.models.engine_tier import EngineTier
+from vibey.domain.engine.models.isolation_level import IsolationLevel
+from vibey.domain.engine.models.job_requirement import JobRequirement
+from vibey.domain.engine.models.no_eligible_engine import NoEligibleEngine
+from vibey.domain.engine.services.circuit import Circuit
+from vibey.domain.engine.services.engine_descriptor import EngineDescriptor
+from vibey.domain.engine.services.rotation import Rotation
 
 ALL_ENGINES = list(EngineId)
 
@@ -74,7 +65,7 @@ def _saturating_descriptor(engine_id: EngineId, *, ceiling: Effort) -> EngineDes
 
 
 def _closed_circuit() -> Circuit:
-    from vibey.domain.capacity import Available
+    from vibey.domain.engine.models.available import Available
 
     return Circuit(state=CircuitState.CLOSED, capacity=Available(), probe=None)
 
@@ -111,27 +102,29 @@ def _candidate(
 
 def test_eligible_excludes_uninstalled_engines() -> None:
     runtimes = [_runtime(EngineId.CLAUDELOOP, installed=False)]
-    assert eligible(runtimes, requirement=JobRequirement(effort=Effort.LOW)) == ()
+    assert Rotation.eligible(runtimes, requirement=JobRequirement(effort=Effort.LOW)) == ()
 
 
 def test_eligible_excludes_open_circuit() -> None:
-    from vibey.domain.capacity import CreditsExhausted
+    from vibey.domain.engine.models.credits_exhausted import CreditsExhausted
 
     open_circuit = Circuit(state=CircuitState.OPEN, capacity=CreditsExhausted(), probe=None)
     runtimes = [_runtime(EngineId.CLAUDELOOP, circuit=open_circuit)]
-    assert eligible(runtimes, requirement=JobRequirement(effort=Effort.LOW)) == ()
+    assert Rotation.eligible(runtimes, requirement=JobRequirement(effort=Effort.LOW)) == ()
 
 
 def test_eligible_excludes_engines_in_requirement_excluded() -> None:
     runtimes = [_runtime(EngineId.CLAUDELOOP)]
     requirement = JobRequirement(effort=Effort.LOW, excluded=frozenset({EngineId.CLAUDELOOP}))
-    assert eligible(runtimes, requirement=requirement) == ()
+    assert Rotation.eligible(runtimes, requirement=requirement) == ()
 
 
 def test_eligible_respects_allow_list() -> None:
     runtimes = [_runtime(EngineId.CLAUDELOOP), _runtime(EngineId.CODEXLOOP)]
     requirement = JobRequirement(effort=Effort.LOW)
-    result = eligible(runtimes, requirement=requirement, allow_list=frozenset({EngineId.CODEXLOOP}))
+    result = Rotation.eligible(
+        runtimes, requirement=requirement, allow_list=frozenset({EngineId.CODEXLOOP})
+    )
     assert [r.engine_id for r in result] == [EngineId.CODEXLOOP]
 
 
@@ -140,12 +133,12 @@ def test_eligible_requires_capability_subset() -> None:
         EngineId.CLAUDELOOP, descriptor=_descriptor(EngineId.CLAUDELOOP, capabilities=frozenset())
     )
     requirement = JobRequirement(effort=Effort.LOW, capabilities=frozenset({Capability.SAVEPOINTS}))
-    assert eligible([runtime], requirement=requirement) == ()
+    assert Rotation.eligible([runtime], requirement=requirement) == ()
 
 
 def test_eligible_passes_a_fully_healthy_engine() -> None:
     runtime = _runtime(EngineId.CLAUDELOOP)
-    result = eligible([runtime], requirement=JobRequirement(effort=Effort.LOW))
+    result = Rotation.eligible([runtime], requirement=JobRequirement(effort=Effort.LOW))
     assert result == (runtime,)
 
 
@@ -153,56 +146,56 @@ def test_eligible_passes_a_fully_healthy_engine() -> None:
 
 
 def test_health_factor_zero_when_open() -> None:
-    from vibey.domain.capacity import CreditsExhausted
+    from vibey.domain.engine.models.credits_exhausted import CreditsExhausted
 
     circuit = Circuit(state=CircuitState.OPEN, capacity=CreditsExhausted(), probe=None)
-    assert health_factor(circuit) == 0.0
+    assert Rotation.health_factor(circuit) == 0.0
 
 
 def test_health_factor_quarter_when_half_open() -> None:
-    from vibey.domain.capacity import Available
+    from vibey.domain.engine.models.available import Available
 
     circuit = Circuit(state=CircuitState.HALF_OPEN, capacity=Available(), probe=None)
-    assert health_factor(circuit) == 0.25
+    assert Rotation.health_factor(circuit) == 0.25
 
 
 def test_health_factor_full_when_closed_with_no_failures() -> None:
-    assert health_factor(_closed_circuit()) == 1.0
+    assert Rotation.health_factor(_closed_circuit()) == 1.0
 
 
 def test_fidelity_factor_penalizes_saturation() -> None:
     descriptor = _descriptor(EngineId.CODEXLOOP)
-    assert fidelity_factor(descriptor, Effort.HIGH) == 1.0
-    assert fidelity_factor(descriptor, Effort.MAX) == 0.7
+    assert Rotation.fidelity_factor(descriptor, Effort.HIGH) == 1.0
+    assert Rotation.fidelity_factor(descriptor, Effort.MAX) == 0.7
 
 
 def test_fidelity_factor_penalizes_a_two_tier_shortfall_harder() -> None:
     """An engine that saturates far below the request is a worse answer than
     one that just misses, so the penalty needs more than a single step."""
     descriptor = _saturating_descriptor(EngineId.QWENLOOP, ceiling=Effort.STANDARD)
-    assert fidelity_factor(descriptor, Effort.STANDARD) == 1.0
-    assert fidelity_factor(descriptor, Effort.HIGH) == 0.7
-    assert fidelity_factor(descriptor, Effort.MAX) == 0.5
+    assert Rotation.fidelity_factor(descriptor, Effort.STANDARD) == 1.0
+    assert Rotation.fidelity_factor(descriptor, Effort.HIGH) == 0.7
+    assert Rotation.fidelity_factor(descriptor, Effort.MAX) == 0.5
 
 
 def test_cost_factor_disabled_returns_one() -> None:
     descriptor = _descriptor(EngineId.CLAUDELOOP)
-    assert cost_factor(descriptor, median_cost=10.0, enabled=False) == 1.0
+    assert Rotation.cost_factor(descriptor, median_cost=10.0, enabled=False) == 1.0
 
 
 def test_cost_factor_clamped_between_half_and_one_and_a_half() -> None:
     descriptor = _descriptor(EngineId.CLAUDELOOP)  # cost_per_mtok_in+out = 2.0
-    assert cost_factor(descriptor, median_cost=100.0, enabled=True) == 1.5
-    assert cost_factor(descriptor, median_cost=0.1, enabled=True) == 0.5
+    assert Rotation.cost_factor(descriptor, median_cost=100.0, enabled=True) == 1.5
+    assert Rotation.cost_factor(descriptor, median_cost=0.1, enabled=True) == 0.5
 
 
 def test_affinity_factor_forced_rotation_ignores_warm_session() -> None:
-    assert affinity_factor(holds_warm_session=True, rotation_forced=True) == 1.0
+    assert Rotation.affinity_factor(holds_warm_session=True, rotation_forced=True) == 1.0
 
 
 def test_affinity_factor_warm_session_boosts_when_not_forced() -> None:
-    assert affinity_factor(holds_warm_session=True, rotation_forced=False) == 2.0
-    assert affinity_factor(holds_warm_session=False, rotation_forced=False) == 1.0
+    assert Rotation.affinity_factor(holds_warm_session=True, rotation_forced=False) == 2.0
+    assert Rotation.affinity_factor(holds_warm_session=False, rotation_forced=False) == 1.0
 
 
 # --- select() / SWRR ---------------------------------------------------------
@@ -210,19 +203,19 @@ def test_affinity_factor_warm_session_boosts_when_not_forced() -> None:
 
 def test_select_raises_on_empty_candidates() -> None:
     with pytest.raises(NoEligibleEngine):
-        select([])
+        Rotation.select([])
 
 
 def test_select_raises_when_all_weights_zero() -> None:
     candidates = [_candidate(EngineId.CLAUDELOOP, order=0, base_weight=0)]
     with pytest.raises(NoEligibleEngine):
-        select(candidates)
+        Rotation.select(candidates)
 
 
 def test_select_excludes_zero_weight_from_winning() -> None:
     zero = _candidate(EngineId.CLAUDELOOP, order=0, base_weight=0)
     live = _candidate(EngineId.CODEXLOOP, order=1, base_weight=1)
-    selection = select([zero, live])
+    selection = Rotation.select([zero, live])
     assert selection.engine_id == EngineId.CODEXLOOP
 
 
@@ -231,8 +224,8 @@ def test_select_is_deterministic() -> None:
         _candidate(EngineId.CLAUDELOOP, order=0, base_weight=3, current=1),
         _candidate(EngineId.CODEXLOOP, order=1, base_weight=2, current=-1),
     ]
-    first = select(candidates)
-    second = select(candidates)
+    first = Rotation.select(candidates)
+    second = Rotation.select(candidates)
     assert first.engine_id == second.engine_id
     assert first.candidates == second.candidates
 
@@ -250,7 +243,7 @@ def test_select_no_starvation_over_a_full_period() -> None:
     counts: Counter[EngineId] = Counter()
     state = candidates
     for _ in range(total_weight):
-        selection = select(state)
+        selection = Rotation.select(state)
         counts[selection.engine_id] += 1
         state = list(selection.candidates)
 
@@ -273,7 +266,7 @@ def test_select_never_picks_same_candidate_twice_in_a_row_when_others_are_waitin
     previous: EngineId | None = None
     consecutive_repeats = 0
     for _ in range(20):
-        selection = select(state)
+        selection = Rotation.select(state)
         if selection.engine_id == previous:
             consecutive_repeats += 1
         previous = selection.engine_id
@@ -299,9 +292,9 @@ def test_select_totality_matches_weight_zero_rule(weights: list[int]) -> None:
     ]
     if all(c.effective_weight == 0 for c in candidates):
         with pytest.raises(NoEligibleEngine):
-            select(candidates)
+            Rotation.select(candidates)
     else:
-        selection = select(candidates)
+        selection = Rotation.select(candidates)
         winning_candidates = [c for c in candidates if c.engine_id == selection.engine_id]
         assert any(c.effective_weight > 0 for c in winning_candidates)
 
@@ -312,7 +305,7 @@ def test_select_rejects_duplicate_engine_ids() -> None:
         _candidate(EngineId.CLAUDELOOP, order=1, base_weight=1),
     ]
     with pytest.raises(ValueError, match="unique engine_id"):
-        select(duplicated)
+        Rotation.select(duplicated)
 
 
 def test_a_positive_weight_never_rounds_down_to_zero() -> None:
@@ -343,7 +336,7 @@ def test_a_positive_weight_never_rounds_down_to_zero() -> None:
     )
     assert dead.effective_weight == 0
 
-    selection = select([probe, dead])
+    selection = Rotation.select([probe, dead])
     assert selection.engine_id is EngineId.CODEXLOOP
 
 
@@ -373,21 +366,21 @@ def test_preferred_tier_offers_only_the_local_candidates_when_any_can_win() -> N
     local_too = _tiered(EngineId.CLAUDELOOP_LOCAL, EngineTier.LOCAL, order=2)
     paid = _tiered(EngineId.CLAUDELOOP, EngineTier.PAID, order=0)
 
-    assert preferred_tier([paid, local, local_too]) == (local, local_too)
+    assert Rotation.preferred_tier([paid, local, local_too]) == (local, local_too)
 
 
 def test_preferred_tier_falls_back_to_paid_when_no_local_candidate_exists() -> None:
     paid = _tiered(EngineId.CLAUDELOOP, EngineTier.PAID, order=0)
     other = _tiered(EngineId.CODEXLOOP, EngineTier.PAID, order=1)
 
-    assert preferred_tier([paid, other]) == (paid, other)
+    assert Rotation.preferred_tier([paid, other]) == (paid, other)
 
 
 def test_preferred_tier_skips_a_tier_that_cannot_win_a_round() -> None:
     decayed = _tiered(EngineId.QWENLOOP, EngineTier.LOCAL, order=1, health=0.0)
     paid = _tiered(EngineId.CLAUDELOOP, EngineTier.PAID, order=0)
 
-    assert preferred_tier([decayed, paid]) == (paid,)
+    assert Rotation.preferred_tier([decayed, paid]) == (paid,)
 
 
 def test_preferred_tier_returns_everyone_when_nobody_can_win() -> None:
@@ -395,8 +388,8 @@ def test_preferred_tier_returns_everyone_when_nobody_can_win() -> None:
     decayed = _tiered(EngineId.QWENLOOP, EngineTier.LOCAL, order=1, health=0.0)
     dead = _tiered(EngineId.CLAUDELOOP, EngineTier.PAID, order=0, health=0.0)
 
-    offered = preferred_tier([decayed, dead])
+    offered = Rotation.preferred_tier([decayed, dead])
 
     assert offered == (decayed, dead)
     with pytest.raises(NoEligibleEngine):
-        select(offered)
+        Rotation.select(offered)

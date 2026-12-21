@@ -1,7 +1,7 @@
 ---
 id: skill-14-numbers-fb12d9e49e
 purpose: 14 numbers
-source: src/vibey_tools/skills/plugins/cad-3d-printing/skills/cad-reference/SKILL.md
+source: plugins/cad-3d-printing/skills/cad-reference/SKILL.md
 requires: ["skill-13-anti-patterns-21e072011a"]
 links: ["skill-15-books-and-tools-45008b5f12"]
 ---

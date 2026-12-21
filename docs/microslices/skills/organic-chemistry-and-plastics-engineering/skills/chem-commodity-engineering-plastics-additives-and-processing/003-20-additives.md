@@ -1,7 +1,7 @@
 ---
 id: skill-20-additives-4f0eb62bac
 purpose: 20 additives
-source: src/vibey_tools/skills/plugins/organic-chemistry-and-plastics-engineering/skills/chem-commodity-engineering-plastics-additives-and-processing/SKILL.md
+source: plugins/organic-chemistry-and-plastics-engineering/skills/chem-commodity-engineering-plastics-additives-and-processing/SKILL.md
 requires: ["skill-19-engineering-and-high-performance-polymers-14722d874f"]
 links: ["skill-21-elastomers-thermosets-and-composites-3bbfcd70b8"]
 ---

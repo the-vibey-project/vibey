@@ -1,7 +1,7 @@
 ---
 id: skill-17-quick-reference-03d1680271
 purpose: 17 quick reference
-source: src/vibey_tools/skills/plugins/cad-3d-printing/skills/cad-reference/SKILL.md
+source: plugins/cad-3d-printing/skills/cad-reference/SKILL.md
 requires: ["skill-16-what-actually-moved-verified-august-2026-65fb148eab"]
 links: ["skill-18-method-4bd06f0dfe"]
 ---

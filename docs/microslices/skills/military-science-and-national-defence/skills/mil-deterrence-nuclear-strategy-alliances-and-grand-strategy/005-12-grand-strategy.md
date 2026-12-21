@@ -1,7 +1,7 @@
 ---
 id: skill-12-grand-strategy-5259d5a80c
 purpose: 12 grand strategy
-source: src/vibey_tools/skills/plugins/military-science-and-national-defence/skills/mil-deterrence-nuclear-strategy-alliances-and-grand-strategy/SKILL.md
+source: plugins/military-science-and-national-defence/skills/mil-deterrence-nuclear-strategy-alliances-and-grand-strategy/SKILL.md
 requires: ["skill-11-alliances-57d96e5ce2"]
 links: []
 ---

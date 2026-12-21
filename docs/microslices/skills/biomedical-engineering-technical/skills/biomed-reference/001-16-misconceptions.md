@@ -1,7 +1,7 @@
 ---
 id: skill-16-misconceptions-f30e0c365e
 purpose: 16 misconceptions
-source: src/vibey_tools/skills/plugins/biomedical-engineering-technical/skills/biomed-reference/SKILL.md
+source: plugins/biomedical-engineering-technical/skills/biomed-reference/SKILL.md
 requires: []
 links: ["skill-17-numbers-035eaa586b"]
 ---

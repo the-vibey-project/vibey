@@ -1,7 +1,7 @@
 ---
 id: skill-7-drilling-and-blasting-ba580a7db0
 purpose: 7 drilling and blasting
-source: src/vibey_tools/skills/plugins/resource-extraction-mining-and-oil/skills/mining-surface-underground-drilling-blasting-and-comminution/SKILL.md
+source: plugins/resource-extraction-mining-and-oil/skills/mining-surface-underground-drilling-blasting-and-comminution/SKILL.md
 requires: ["skill-6-underground-mining-38b748159e"]
 links: ["skill-8-comminution-cd7b426cfb"]
 ---

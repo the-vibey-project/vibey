@@ -1,7 +1,7 @@
 ---
 id: skill-13-embedded-analytics-a55dbe1fb9
 purpose: 13 embedded analytics
-source: src/vibey_tools/skills/plugins/reporting-and-dashboards/skills/reporting-access-control-embedded-and-testing/SKILL.md
+source: plugins/reporting-and-dashboards/skills/reporting-access-control-embedded-and-testing/SKILL.md
 requires: ["skill-12-access-control-ee3beb9a79"]
 links: ["skill-14-testing-analytics-b1dc9113f1"]
 ---

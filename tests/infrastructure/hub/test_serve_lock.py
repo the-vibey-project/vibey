@@ -7,13 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from vibey.infrastructure.hub.interfaces.serve_lock_interface import ServeLockInterface
-from vibey.infrastructure.hub.serve_lock import (
-    ACP_BOOTSTRAP_LOCK_FILE,
-    CONTENTION_PAUSE_SECONDS,
-    LOCK_FILE,
-    ServeLock,
-)
+from vibey.infrastructure.engine.controllers.serve_lock import ServeLock
+from vibey.infrastructure.engine.services.interfaces.serve_lock_interface import ServeLockInterface
 
 
 def test_the_lock_meets_its_declared_seam(tmp_path: Path) -> None:
@@ -36,15 +31,15 @@ def test_the_holder_writes_its_process_id_for_the_message_a_second_hub_prints(
     assert lock.holder() is None
     assert lock.acquire() is True
     assert lock.holder() == os.getpid()
-    assert (tmp_path / LOCK_FILE).stat().st_mode & 0o077 == 0
+    assert (tmp_path / ServeLock.LOCK_FILE).stat().st_mode & 0o077 == 0
     lock.release()
 
 
 def test_a_lock_file_that_names_no_process_has_no_holder(tmp_path: Path) -> None:
     lock = ServeLock(tmp_path)
-    (tmp_path / LOCK_FILE).write_text("not a number")
+    (tmp_path / ServeLock.LOCK_FILE).write_text("not a number")
     assert lock.holder() is None
-    (tmp_path / LOCK_FILE).write_bytes(b"\xff\xfe")
+    (tmp_path / ServeLock.LOCK_FILE).write_bytes(b"\xff\xfe")
     assert lock.holder() is None
 
 
@@ -53,20 +48,20 @@ def test_releasing_without_holding_is_a_no_op(tmp_path: Path) -> None:
 
     assert lock.release() is None
     assert lock.holder() is None
-    assert not (tmp_path / LOCK_FILE).exists()
+    assert not (tmp_path / ServeLock.LOCK_FILE).exists()
 
 
 def test_another_job_takes_its_own_lock_beside_the_hubs(tmp_path: Path) -> None:
     hub = ServeLock(tmp_path)
-    first = ServeLock(tmp_path, lock_file=ACP_BOOTSTRAP_LOCK_FILE)
-    second = ServeLock(tmp_path, lock_file=ACP_BOOTSTRAP_LOCK_FILE)
+    first = ServeLock(tmp_path, lock_file=ServeLock.ACP_BOOTSTRAP_LOCK_FILE)
+    second = ServeLock(tmp_path, lock_file=ServeLock.ACP_BOOTSTRAP_LOCK_FILE)
 
     assert hub.acquire() is True
     assert first.acquire() is True  # a different file: the hub's lock does not hold it
     assert second.acquire() is False
     first.release()
     assert second.acquire() is True
-    assert (tmp_path / ACP_BOOTSTRAP_LOCK_FILE).exists()
+    assert (tmp_path / ServeLock.ACP_BOOTSTRAP_LOCK_FILE).exists()
     second.release()
     hub.release()
 
@@ -80,7 +75,7 @@ def test_held_by_asks_the_lock_itself(tmp_path: Path) -> None:
     hub = ServeLock(state)
     assert hub.acquire() is True
     assert probe.held_by() == os.getpid()
-    os.truncate(state / LOCK_FILE, 0)  # held, before its holder has written a pid
+    os.truncate(state / ServeLock.LOCK_FILE, 0)  # held, before its holder has written a pid
     assert probe.held_by() == 0
     hub.release()
     assert probe.held_by() is None  # the file is there, nobody holds it
@@ -93,7 +88,7 @@ def test_held_by_never_follows_a_link(tmp_path: Path) -> None:
     state.mkdir()
     elsewhere = tmp_path / "elsewhere.lock"
     elsewhere.write_text("4242")
-    (state / LOCK_FILE).symlink_to(elsewhere)
+    (state / ServeLock.LOCK_FILE).symlink_to(elsewhere)
     assert ServeLock(state).held_by() is None
 
 
@@ -105,10 +100,10 @@ def test_a_released_lock_leaves_no_process_id_behind(tmp_path: Path) -> None:
     hub = ServeLock(state)
     assert hub.acquire() is True
     hub.release()
-    assert (state / LOCK_FILE).read_bytes() == b""
+    assert (state / ServeLock.LOCK_FILE).read_bytes() == b""
     assert hub.holder() is None
     next_hub = ServeLock(state)
-    taken = os.open(state / LOCK_FILE, os.O_RDWR)
+    taken = os.open(state / ServeLock.LOCK_FILE, os.O_RDWR)
     try:
         fcntl.flock(taken, fcntl.LOCK_EX | fcntl.LOCK_NB)  # held, nothing written yet
         assert next_hub.held_by() == 0  # "starting", never the departed hub's pid
@@ -123,7 +118,7 @@ def test_a_probe_in_the_instant_a_hub_starts_never_costs_it_the_lock(tmp_path: P
     pause the lock takes -- no thread, no real sleep."""
     state = tmp_path / "state"
     state.mkdir(mode=0o700)
-    probe = os.open(state / LOCK_FILE, os.O_RDWR | os.O_CREAT, 0o600)
+    probe = os.open(state / ServeLock.LOCK_FILE, os.O_RDWR | os.O_CREAT, 0o600)
     fcntl.flock(probe, fcntl.LOCK_SH | fcntl.LOCK_NB)
     pauses: list[float] = []
 
@@ -134,7 +129,7 @@ def test_a_probe_in_the_instant_a_hub_starts_never_costs_it_the_lock(tmp_path: P
     hub = ServeLock(state, sleep=pause)
     try:
         assert hub.acquire() is True
-        assert pauses == [CONTENTION_PAUSE_SECONDS]
+        assert pauses == [ServeLock.CONTENTION_PAUSE_SECONDS]
         assert hub.holder() == os.getpid()
     finally:
         hub.release()
@@ -173,7 +168,7 @@ def test_a_release_whose_truncate_fails_still_lets_the_lock_go(
 ) -> None:
     """Task 11b review N-4: emptying the pid is best kept, but it must never keep the lock held.
     The module's own `os` is stood in for (never the process's), raising on `ftruncate` only."""
-    from vibey.infrastructure.hub import serve_lock as module
+    import vibey.infrastructure.engine.controllers.serve_lock as module
 
     class _Os:
         def __getattr__(self, name: str) -> object:

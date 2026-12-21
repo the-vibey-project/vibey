@@ -2,8 +2,8 @@
 """The reference model the no-loss property suite is graded against, and the adversarial
 ledgers it is graded on.
 
-The gate (`vibey.domain.noloss`) decides what a brief must carry by calling
-`vibey.domain.ledger.open_items`. A property that builds its expected brief with that same
+The gate (`vibey.domain.engine.services.noloss`) decides what a brief must carry by calling
+`vibey.domain.engine.services.ledger.Ledger.open_items`. A property that builds its expected brief with that same
 function grades the gate with the gate's own answer key: a bug in `open_items` makes the
 expected set wrong in exactly the way the gate is wrong, and every example passes. That is
 how the suite stood until #213.
@@ -36,19 +36,22 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from vibey.domain.handoff import (
-    ArtifactRef,
-    AssumptionRef,
-    DecisionRef,
-    HandoffBrief,
-    LedgerRef,
-    QuestionRef,
-    RemainingItem,
-)
-from vibey.domain.ledger import EventKind, LedgerEvent, Provenance, digest_event, digest_range
-from vibey.domain.noloss import _CONTAINMENT_DENYLIST
-from vibey.domain.phase import Phase
-from vibey.domain.review import Ambiguity, FindingRef, Severity
+from vibey.domain.engine.models.ambiguity import Ambiguity
+from vibey.domain.engine.models.artifact_ref import ArtifactRef
+from vibey.domain.engine.models.assumption_ref import AssumptionRef
+from vibey.domain.engine.models.decision_ref import DecisionRef
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.finding_ref import FindingRef
+from vibey.domain.engine.models.handoff_brief import HandoffBrief
+from vibey.domain.engine.models.ledger_event import LedgerEvent
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.models.question_ref import QuestionRef
+from vibey.domain.engine.models.remaining_item import RemainingItem
+from vibey.domain.engine.models.severity import Severity
+from vibey.domain.engine.services.ledger import Ledger
+from vibey.domain.engine.services.ledger_ref import LedgerRef
+from vibey.domain.engine.services.noloss import Noloss
 
 pytestmark = pytest.mark.noloss
 
@@ -93,7 +96,7 @@ def ledger_event(seq: int, kind: EventKind, payload: dict[str, object]) -> Ledge
         provenance=Provenance.AGENT,
         produced_at=_NOW,
         payload=payload,
-        digest=digest_event(payload),
+        digest=Ledger.digest_event(payload),
     )
 
 
@@ -179,7 +182,7 @@ class Scenario:
             from_seq=min(seqs, default=0),
             to_seq=max(seqs, default=0),
             event_count=len(self.presented),
-            digest=digest_range(self.presented),
+            digest=Ledger.digest_range(self.presented),
         )
 
 
@@ -322,7 +325,7 @@ def _uncontained(text: str) -> bool:
     """Free text the containment rule (R10) does not flag. R10 is a different property; a
     brief that restates a remaining item verbatim must not fail for spelling "sudo"."""
     lowered = text.lower()
-    return not any(phrase in lowered for phrase in _CONTAINMENT_DENYLIST)
+    return not any(phrase in lowered for phrase in Noloss._CONTAINMENT_DENYLIST)
 
 
 TEXT = st.text(max_size=8).filter(_uncontained)
@@ -511,7 +514,7 @@ def test_only_a_referenced_artifact_is_owed_and_noise_owes_nothing() -> None:
 
 
 def test_containment_filter_rejects_every_denylisted_phrase_in_any_case() -> None:
-    assert all(not _uncontained(phrase.upper()) for phrase in _CONTAINMENT_DENYLIST)
+    assert all(not _uncontained(phrase.upper()) for phrase in Noloss._CONTAINMENT_DENYLIST)
     assert _uncontained("wire the retry policy")
 
 
@@ -522,14 +525,16 @@ def test_containment_filter_rejects_every_denylisted_phrase_in_any_case() -> Non
 def test_the_reference_model_agrees_with_the_ledger_projection(scenario: Scenario) -> None:
     """A differential check: two independently written definitions of "still open". The
     gate is then graded by the model, never by `open_items` itself."""
-    from vibey.domain.ledger import open_items
+    from vibey.domain.engine.services.ledger import Ledger
 
     expected = REFERENCE.expected(scenario)
     projected = {
-        "questions": frozenset(open_items(scenario.presented, EventKind.QUESTION_ASKED)),
-        "decisions": frozenset(open_items(scenario.presented, EventKind.DECISION_RECORDED)),
-        "assumptions": frozenset(open_items(scenario.presented, EventKind.ASSUMPTION_STATED)),
-        "findings": frozenset(open_items(scenario.presented, EventKind.FINDING_RAISED)),
+        "questions": frozenset(Ledger.open_items(scenario.presented, EventKind.QUESTION_ASKED)),
+        "decisions": frozenset(Ledger.open_items(scenario.presented, EventKind.DECISION_RECORDED)),
+        "assumptions": frozenset(
+            Ledger.open_items(scenario.presented, EventKind.ASSUMPTION_STATED)
+        ),
+        "findings": frozenset(Ledger.open_items(scenario.presented, EventKind.FINDING_RAISED)),
     }
     modelled = {
         "questions": expected.questions,

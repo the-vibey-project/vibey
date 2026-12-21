@@ -1,7 +1,7 @@
 ---
 id: skill-phase-1-problem-identification-8c77533cef
 purpose: phase 1 problem identification
-source: src/vibey_tools/skills/plugins/content-engineering-pipeline/skills/pipeline-thesis-development/SKILL.md
+source: plugins/content-engineering-pipeline/skills/pipeline-thesis-development/SKILL.md
 requires: ["skill-before-phase-1-state-your-governing-postulates-9b908c2b10"]
 links: ["skill-phase-2-terrain-mapping-70301b3a4f"]
 ---

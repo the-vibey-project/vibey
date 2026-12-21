@@ -1,7 +1,7 @@
 ---
 id: skill-13-secondaries-and-exits-d047ad78e5
 purpose: 13 secondaries and exits
-source: src/vibey_tools/skills/plugins/fundraising-fundamentals/skills/fundraising-diligence-valuation-and-exits/SKILL.md
+source: plugins/fundraising-fundamentals/skills/fundraising-diligence-valuation-and-exits/SKILL.md
 requires: ["skill-12-valuation-of-private-companies-22c95e1c32"]
 links: []
 ---

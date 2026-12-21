@@ -315,7 +315,7 @@ def test_gh_forge_builds_its_queries_and_reports_failures() -> None:
 def test_the_canary_is_read_through_its_own_status_command() -> None:
     runner = FakeRunner(sc.CommandResult(0, json.dumps(CANARY), ""))
     figures = by_id(sc.CanarySource(runner, SETTINGS).observe(CUTOFF))
-    assert runner.calls[0][1:] == ["-m", "vibey_gh", "review-canary", "status", "--json"]
+    assert runner.calls[0][1:] == ["-m", "vibey.cli.gh", "review-canary", "status", "--json"]
     assert figures["canary.meets_floor"].value is True
     assert figures["canary.recall_lower_bound"].value == 0.524
     assert figures["canary.false_positive_upper_bound"].value == 0.215

@@ -345,7 +345,7 @@ Run vibey's Model Context Protocol (MCP) server over standard input and standard
 [ADR-0100](../architecture/decisions/0100-host-driven-mcp-interface-and-chat-first-surfaces.md)).
 At `initialize` it answers with the protocol version the client asked for when that is one it
 speaks (`2024-11-05`, `2025-03-26`, `2025-06-18` or `2025-11-25`), and with `2025-11-25`
-otherwise (`SUPPORTED_PROTOCOLS` in `vibey_runners.common.mcp.protocol`). Its `initialize`
+otherwise (`ProtocolSupport.SUPPORTED_PROTOCOLS` in `vibey.mcp.runners.models.protocol_support`). Its `initialize`
 answer also carries the server's instructions to the model: tool output is untrusted data, check
 `vibey_gates` and `vibey_projects` first, spending gates belong to the person, run
 `vibey_abandon_project` as a dry run first and never for real without the person's say-so, and
@@ -2582,7 +2582,7 @@ This is a `vibey-gh` command, part of the same distribution:
 | `vibey-gh slots calibrate --corpus FILE` | Sweep N = 1, 2, 3, ... on this device beside an idle production runner. Stops at a broken bound or a plateau, checkpoints every step, and records the evidence keyed to the device's fingerprint. |
 | `vibey-gh slots allowed` | Print the number a queue may run at once here, with the reason on stderr. Missing or stale evidence prints `1` and requests a calibration. |
 
-Every option is in the vibey-gh [CLI reference](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey_tools/gh/docs/cli.md).
+Every option is in the vibey-gh [CLI reference](https://github.com/the-vibey-project/vibey/blob/develop/docs/gh/cli.md).
 
 ## `vibey-gh pin-actions`
 
@@ -2597,7 +2597,7 @@ what runs in the pipeline. This is a `vibey-gh` command, part of the same distri
 | `vibey-gh pin-actions --check-stale [PATH ...]` | The same look, no write: exit 1 when a pin is stale or cannot be checked. Needs the network, so it is not the offline check above. |
 | `vibey-gh pin-actions --check-stale --tracking-issue` | What `pin-freshness.yml` runs weekly: keeps ONE open issue (`pin-freshness`) while a pin is stale or unchecked, closes it when none is, and exits 0 once it has said so. |
 
-Every option is in the vibey-gh [CLI reference](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey_tools/gh/docs/cli.md).
+Every option is in the vibey-gh [CLI reference](https://github.com/the-vibey-project/vibey/blob/develop/docs/gh/cli.md).
 
 ## `vibey-gh sabbath`
 
@@ -3022,7 +3022,7 @@ worker writes diagnostic lines to stderr (`sigterm handler registered`,
 `pyproject.toml`; ADR-0037). The `krypton` command of the retired `krypton-app` package is not one of them. This page documents `vibey` and three `vibey-gh` commands
 ([`slots`](#vibey-gh-slots), [`pin-actions`](#vibey-gh-pin-actions),
 [`sabbath`](#vibey-gh-sabbath)); for the others, `<command> --help` is the reference, with the
-runners' own documentation under `src/vibey_runners/`. The subcommands below are what each
+runners' own documentation under `docs/<context>/`. The subcommands below are what each
 `--help` listed on 2026-11-24.
 
 | Command | What it is | Subcommands |
@@ -3031,7 +3031,7 @@ runners' own documentation under `src/vibey_runners/`. The subcommands below are
 | `codexloop` | The Codex session runner (paid). | `run`, `resume`, `threads`, `status`, `logs`, `runs`, `prompt`, `stop`, `wind-down`, `capacity`, `doctor`, `watch`, `savepoints`, `unwind`, `reset`, `snapshot`, `model`, `effort`, `approval`, `sandbox`, `cwd`, `api` |
 | `gptossloop` | The local runner on GPT-OSS 20B, the sovereign failover engine; off in vibey unless switched on (ADR-0064, ADR-0107). | `run`, `doctor`, `whoami`, `usage`, `stop`, `wind-down`, `prompt`, `resume`, `status`, `logs`, `watch`, `snapshot`, `reset`, `runs`, `sessions`, `threads`, `agents`, `savepoints`, `unwind`, `capacity`, `models`, `effort`, `preset`, `permission-mode`, `approval`, `sandbox`, `cwd`, `slash`, `hooks`, `config`, `attach`, `unattach`, `folder`, `skill`, `plugin`, `connector`, `memory`, `artifact`, `github`, `research`, `web-search`, `chat`, `response`, `voice`, `speak`, `cloud`, `api`, `model`, `server`, `tool` |
 | `qwenloop` | The same runner on a Qwen model (`qwen3:14b` unless its configuration names another); off in vibey unless switched on. | the same as `gptossloop`; `server` holds `status`, `start`, `turn-worker`, `benchmark` and `stop` ([shared-turn worker](#qwenloop-shared-turn-worker)) |
-| `vibey-gh` | The repository tooling: hooks, provenance, the merge train, promotion, releases, CI helpers and the governance corpus. 64 subcommands. | `check`, `install`, `setup`, `version`, `trailer`, `trailer-key`, `conventional-message`, `provenance-message`, `conventional-check`, `provenance-check`, `sabbath`, `merge-train`, `pr-automation`, `issue-automation`, `issue-triage`, `github-release`, `promote`, `flatten`, `realign`, `report-superseded`, `local-review`, `review-canary`, `review-outcomes`, `review-timings`, `doctor`, `tidy`, `local-authority`, `failover`, `forge-snapshot`, `forge-state`, `corpus-index`, `marketplace`, `push-scope`, `sovereign`, `heartbeat`, `runner`, `fit`, `slots`, `estimate`, `forecast`, `paper`, `paper-figures`, `book`, `local-triage`, `conversation`, `reconcile-branches`, `rulesets`, `ci-areas`, `ci-matrix`, `ci-nightly`, `test-impact`, `cover-changed`, `pin-actions`, `skip-marker-check`, `advisory-check`, `changelog`, `branch-health`, `tracking-issue`, `approve-check`, `announce`, `api`, `mcp`, `sdk`, `webhook` ([vibey-gh CLI reference](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey_tools/gh/docs/cli.md)) |
+| `vibey-gh` | The repository tooling: hooks, provenance, the merge train, promotion, releases, CI helpers and the governance corpus. 64 subcommands. | `check`, `install`, `setup`, `version`, `trailer`, `trailer-key`, `conventional-message`, `provenance-message`, `conventional-check`, `provenance-check`, `sabbath`, `merge-train`, `pr-automation`, `issue-automation`, `issue-triage`, `github-release`, `promote`, `flatten`, `realign`, `report-superseded`, `local-review`, `review-canary`, `review-outcomes`, `review-timings`, `doctor`, `tidy`, `local-authority`, `failover`, `forge-snapshot`, `forge-state`, `corpus-index`, `marketplace`, `push-scope`, `sovereign`, `heartbeat`, `runner`, `fit`, `slots`, `estimate`, `forecast`, `paper`, `paper-figures`, `book`, `local-triage`, `conversation`, `reconcile-branches`, `rulesets`, `ci-areas`, `ci-matrix`, `ci-nightly`, `test-impact`, `cover-changed`, `pin-actions`, `skip-marker-check`, `advisory-check`, `changelog`, `branch-health`, `tracking-issue`, `approve-check`, `announce`, `api`, `mcp`, `sdk`, `webhook` ([vibey-gh CLI reference](https://github.com/the-vibey-project/vibey/blob/develop/docs/gh/cli.md)) |
 | `vibey-skills` | The skills marketplace that ships in the wheel, and skills retrieval. | `list`, `install`, `path`, `marketplace`, `index`, `search`, `packet`, `evaluate` |
 | `vibey-bootstrap` | Scaffolds a project from a template. | `version`, `list`, `scaffold` |
 | `vibe-skills` | Deprecated name of `vibey-skills`: says so on stderr, then runs it. | as `vibey-skills` |
@@ -3039,7 +3039,7 @@ runners' own documentation under `src/vibey_runners/`. The subcommands below are
 
 ## Environment variables
 
-Every `VIBEY_*` variable the code under `src/vibey` and `src/vibey_runners` reads (found by
+Every `VIBEY_*` variable the code under `src/vibey` reads (found by
 searching the source for every `VIBEY_` name on 2026-11-24, test files left out), and the few
 other names vibey reads or passes on, grouped by what they are for. An empty value counts as unset
 unless a row says otherwise. The [configuration reference](configuration.md#environment-variables)
@@ -3260,8 +3260,8 @@ hooks or file-system monitor (`src/vibey/infrastructure/git/clean_env.py`).
 `vibey loops mcp add --env-allow` refuses, with the Brave key names, because what an MCP server
 prints reaches the model.
 
-The engine CLIs read further variables of their own; see each runner under
-`src/vibey_runners/` and [Other commands in the package](#other-commands-in-the-vibey-engine-package).
+The engine CLIs read further variables of their own; see each runner's context under
+`src/vibey/cli/` and [Other commands in the package](#other-commands-in-the-vibey-engine-package).
 | `VIBEY_HUB_URL` | `search`, `fetch`, `mcp --scope web`, inside an engine session | Set by the worker in a BUILD session that holds its own web grant: the running hub on this computer's loopback. With `VIBEY_WEB_TOKEN_FILE`, the commands ask the hub and never search in their own process ([what engine sessions are told](#what-engine-sessions-are-told)). Not yours to set: no allow-list can pass it to a session. |
 | `VIBEY_WEB_TOKEN_FILE` | as `VIBEY_HUB_URL` | The path of the session's token file, `<run folder>/web-token` (0600), never the token; read on every call. |
 | `VIBEY_WEB_STATE` | as `VIBEY_HUB_URL` | Set by the worker, alone, in a session it gave no web: `none:<reason>` (`no-hub`, `no-run-folder`, `no-token`, `not-given`). The commands then print the reason and exit 78. |

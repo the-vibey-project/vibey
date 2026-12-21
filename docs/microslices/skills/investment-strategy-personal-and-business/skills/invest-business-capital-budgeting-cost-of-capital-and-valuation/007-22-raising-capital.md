@@ -1,7 +1,7 @@
 ---
 id: skill-22-raising-capital-275da51439
 purpose: 22 raising capital
-source: src/vibey_tools/skills/plugins/investment-strategy-personal-and-business/skills/invest-business-capital-budgeting-cost-of-capital-and-valuation/SKILL.md
+source: plugins/investment-strategy-personal-and-business/skills/invest-business-capital-budgeting-cost-of-capital-and-valuation/SKILL.md
 requires: ["skill-21-valuation-7b1fae6629"]
 links: []
 ---

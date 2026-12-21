@@ -1,7 +1,7 @@
 ---
 id: skill-11-maturity-map-1c9efd3079
 purpose: 11 maturity map
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/agricultural-machinery-robotics-technology-research/SKILL.md
+source: plugins/research-deep-dives/skills/agricultural-machinery-robotics-technology-research/SKILL.md
 requires: ["skill-10-a-technology-evaluation-protocol-7e7d06f623"]
 links: ["skill-12-common-myths-41d8b33e32"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-bf7dcaf98d
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/ecommerce-development/skills/ecommerce-payments-architecture-and-integration/SKILL.md
+source: plugins/ecommerce-development/skills/ecommerce-payments-architecture-and-integration/SKILL.md
 requires: []
 links: ["skill-1-architecture-8f41d02cf7"]
 ---

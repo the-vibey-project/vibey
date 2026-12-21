@@ -1,15 +1,15 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 import pytest
 
-from vibey.domain.command_guard import (
-    CommandClassifier,
-    CommandSecurityPolicy,
-    CommandSeverity,
-    CommandVerdict,
-    DestructiveCommandBlocked,
-    scan_command,
+from vibey.domain.engine.models.command_severity import CommandSeverity
+from vibey.domain.engine.models.destructive_command_blocked import DestructiveCommandBlocked
+from vibey.domain.engine.services.command_classifier import CommandClassifier
+from vibey.domain.engine.services.command_guard import CommandGuard
+from vibey.domain.engine.services.command_security_policy import CommandSecurityPolicy
+from vibey.domain.engine.services.command_verdict import CommandVerdict
+from vibey.domain.engine.services.interfaces.command_classifier_interface import (
+    CommandClassifierInterface,
 )
-from vibey.domain.interfaces.command_guard_interface import CommandClassifierInterface
 
 
 def test_command_guard_detects_git_destructive() -> None:
@@ -26,7 +26,7 @@ def test_command_guard_detects_git_destructive() -> None:
         "git branch -D master",
     ]
     for cmd in blocked:
-        match = scan_command(cmd)
+        match = CommandGuard.scan_command(cmd)
         assert match is not None, f"Expected {cmd} to be blocked"
         with pytest.raises(DestructiveCommandBlocked):
             policy.check_command(cmd)
@@ -47,7 +47,7 @@ def test_command_guard_detects_filesystem_destructive() -> None:
         "chmod -R 777 /",
     ]
     for cmd in blocked:
-        match = scan_command(cmd)
+        match = CommandGuard.scan_command(cmd)
         assert match is not None, f"Expected {cmd} to be blocked"
         with pytest.raises(DestructiveCommandBlocked):
             policy.check_command(cmd)
@@ -65,7 +65,7 @@ def test_command_guard_detects_system_and_sql_destructive() -> None:
         "DROP TABLE users CASCADE;",
     ]
     for cmd in blocked:
-        match = scan_command(cmd)
+        match = CommandGuard.scan_command(cmd)
         assert match is not None, f"Expected {cmd} to be blocked"
         with pytest.raises(DestructiveCommandBlocked):
             policy.check_command(cmd)
@@ -88,7 +88,7 @@ def test_command_guard_allows_safe_commands() -> None:
         "npm test",
     ]
     for cmd in safe:
-        assert scan_command(cmd) is None
+        assert CommandGuard.scan_command(cmd) is None
         policy.check_command(cmd)
         assert policy.is_allowed(cmd) is True
 

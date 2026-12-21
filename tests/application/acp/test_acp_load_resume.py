@@ -20,22 +20,22 @@ from acp.schema import (
     ResumeSessionResponse,
 )
 from acp_fakes import FakeChannel, FakeHub, build_agent, text, until
-from vibey_runners.common.jsonrpc.errors import (
-    INTERNAL_ERROR,
-    INVALID_PARAMS,
-    INVALID_REQUEST,
-    RpcError,
-)
 
 from tests.domain.acp.acp_wire import assert_wire_exact
-from vibey.application.acp.acp_agent import AcpAgent
-from vibey.application.acp.acp_session_journal import UNGRANTED
-from vibey.application.acp.dto import AcpSessionContext, HubTurn, SessionEvent, SessionRecord
-from vibey.domain.acp.protocol import RESOURCE_NOT_FOUND
-from vibey.domain.acp.session_log import InvalidSessionCursor, UnknownAcpSession
-from vibey.domain.acp.settings import AcpSettings
-from vibey.domain.hub_scope import HubScope
-from vibey.infrastructure.mcp.hub_gateway import HubGatewayError
+from vibey.application.engine.contracts.acp_session_context import AcpSessionContext
+from vibey.application.engine.contracts.hub_turn import HubTurn
+from vibey.application.engine.contracts.session_event import SessionEvent
+from vibey.application.engine.contracts.session_record import SessionRecord
+from vibey.application.engine.services.acp_agent import AcpAgent
+from vibey.application.engine.services.acp_session_journal import AcpSessionJournal
+from vibey.domain.engine.models.hub_scope import HubScope
+from vibey.domain.engine.models.invalid_session_cursor import InvalidSessionCursor
+from vibey.domain.engine.models.protocol import Protocol
+from vibey.domain.engine.models.unknown_acp_session import UnknownAcpSession
+from vibey.domain.engine.services.acp_settings import AcpSettings
+from vibey.infrastructure.engine.models.hub_gateway_error import HubGatewayError
+from vibey.jsonrpc.runners.models.errors_support import ErrorsSupport
+from vibey.jsonrpc.runners.models.rpc_error import RpcError
 
 SID = "0f6f4c1e-8d6b-4f0e-9a51-6b1f3f1f9a01"
 OTHER = "0f6f4c1e-8d6b-4f0e-9a51-6b1f3f1f9a02"
@@ -239,7 +239,7 @@ async def test_a_session_that_is_not_this_folders_is_not_found_however_it_differ
     hub.kept[SID] = ("/work", list(HISTORY))
     with pytest.raises(RpcError) as caught:
         await _load(agent, method, **params)
-    assert caught.value.code == RESOURCE_NOT_FOUND
+    assert caught.value.code == Protocol.RESOURCE_NOT_FOUND
     assert caught.value.message == "no such session for this folder"
     assert channel.updates == [] and SID not in agent.sessions
     if params.get("sessionId") not in (OTHER, None):
@@ -251,7 +251,7 @@ async def test_load_needs_an_absolute_cwd(cwd: Any) -> None:
     agent, _, _ = _agent()
     with pytest.raises(RpcError) as caught:
         await _load(agent, cwd=cwd)
-    assert caught.value.code == INVALID_PARAMS
+    assert caught.value.code == ErrorsSupport.INVALID_PARAMS
 
 
 async def test_a_hub_that_cannot_be_read_is_an_internal_error() -> None:
@@ -259,7 +259,7 @@ async def test_a_hub_that_cannot_be_read_is_an_internal_error() -> None:
     hub.session_error = HubGatewayError("the hub could not be reached")
     with pytest.raises(RpcError) as caught:
         await _load(agent)
-    assert caught.value.code == INTERNAL_ERROR
+    assert caught.value.code == ErrorsSupport.INTERNAL_ERROR
     assert "the hub could not be reached" in caught.value.message
 
 
@@ -296,7 +296,7 @@ async def test_a_live_session_is_not_found_from_another_folder() -> None:
     await agent.close()
     with pytest.raises(RpcError) as caught:
         await _load(agent, cwd="/elsewhere")
-    assert caught.value.code == RESOURCE_NOT_FOUND
+    assert caught.value.code == Protocol.RESOURCE_NOT_FOUND
     assert hub.session_calls == []  # never prompted: never kept, never read
 
 
@@ -420,7 +420,7 @@ async def test_without_the_grant_prompts_work_and_the_session_is_kept_in_memory(
     assert result == {"stopReason": "end_turn"}
     assert hub.kept == {} and hub.session_calls == []
     assert [said for said in channel.said if said.startswith("Session history")] == [
-        f"Session history: {UNGRANTED}"
+        f"Session history: {AcpSessionJournal.UNGRANTED}"
     ]
 
 
@@ -441,7 +441,7 @@ async def test_close_is_idempotent_and_unknown_close_is_empty_result() -> None:
     assert [kind for _, kind, _ in hub.log(SID)].count("closed") == 1
     with pytest.raises(RpcError) as caught:
         await agent.handle_request("session/prompt", {"sessionId": SID, "prompt": [text("x")]})
-    assert caught.value.code == RESOURCE_NOT_FOUND
+    assert caught.value.code == Protocol.RESOURCE_NOT_FOUND
 
 
 async def test_close_cancels_the_running_turn_and_withdraws_its_permission_requests() -> None:
@@ -579,14 +579,17 @@ async def test_list_refuses_malformed_params(params: dict[str, Any]) -> None:
     agent, _, hub = _agent()
     with pytest.raises(RpcError) as caught:
         await agent.handle_request("session/list", params)
-    assert caught.value.code == INVALID_PARAMS and hub.list_calls == []
+    assert caught.value.code == ErrorsSupport.INVALID_PARAMS and hub.list_calls == []
 
 
 @pytest.mark.parametrize(
     ("error", "code"),
     [
-        (InvalidSessionCursor("that cursor is not one the hub gave out"), INVALID_PARAMS),
-        (HubGatewayError("the hub could not be reached"), INTERNAL_ERROR),
+        (
+            InvalidSessionCursor("that cursor is not one the hub gave out"),
+            ErrorsSupport.INVALID_PARAMS,
+        ),
+        (HubGatewayError("the hub could not be reached"), ErrorsSupport.INTERNAL_ERROR),
     ],
 )
 async def test_a_list_the_hub_refuses_is_an_error(error: Exception, code: int) -> None:
@@ -632,7 +635,7 @@ async def test_a_close_during_a_load_never_leaves_a_closed_session_installed() -
     assert SID not in agent.sessions
     with pytest.raises(RpcError) as caught:
         await agent.handle_request("session/prompt", {"sessionId": SID, "prompt": [text("x")]})
-    assert caught.value.code == RESOURCE_NOT_FOUND
+    assert caught.value.code == Protocol.RESOURCE_NOT_FOUND
     await agent.close()
 
 
@@ -665,7 +668,7 @@ async def test_a_load_while_a_turn_runs_is_refused() -> None:
     await hub.entered.wait()
     with pytest.raises(RpcError) as caught:
         await _load(agent)
-    assert caught.value.code == INVALID_REQUEST
+    assert caught.value.code == ErrorsSupport.INVALID_REQUEST
     hub.release.set()
     await turn
     await agent.close()
@@ -766,7 +769,7 @@ async def test_a_close_that_waited_on_a_load_that_found_nothing_answers_empty() 
     hub.release_reads.set()
     with pytest.raises(RpcError) as caught:
         await loading
-    assert caught.value.code == RESOURCE_NOT_FOUND
+    assert caught.value.code == Protocol.RESOURCE_NOT_FOUND
     assert await closing == {}
     assert agent._locks == {}  # noqa: SLF001
     await agent.close()

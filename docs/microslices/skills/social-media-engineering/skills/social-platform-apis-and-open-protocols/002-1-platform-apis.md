@@ -1,7 +1,7 @@
 ---
 id: skill-1-platform-apis-eb32247b43
 purpose: 1 platform apis
-source: src/vibey_tools/skills/plugins/social-media-engineering/skills/social-platform-apis-and-open-protocols/SKILL.md
+source: plugins/social-media-engineering/skills/social-platform-apis-and-open-protocols/SKILL.md
 requires: ["skill-0-routing-f5fd29e1f5"]
 links: ["skill-2-open-protocols-02e21e1f8c"]
 ---

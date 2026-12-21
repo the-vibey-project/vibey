@@ -30,18 +30,18 @@ import pytest
 from acp_fakes import FakeChannel, context
 
 from tests.fakes.hub_lock import HubLockHolder
-from vibey.application.acp.acp_bootstrap import TOOL_SERVICES, AcpBootstrap
-from vibey.application.acp.acp_keep_alive import AcpKeepAlive
-from vibey.application.acp.dto import UnitOutcome
-from vibey.domain.acp.modes import AcpModes
-from vibey.domain.acp.settings import AcpSettings
-from vibey.domain.acp.update_mapper import AcpUpdateMapper
-from vibey.domain.errors import VibeyError
-from vibey.infrastructure.acp.acp_hub_client import AcpHubClient
-from vibey.infrastructure.acp.bootstrap_lock import BootstrapLock
-from vibey.infrastructure.acp.hub_start_router import HubStartRouter
-from vibey.infrastructure.mcp.hub_gateway import HubGateway
-from vibey.infrastructure.mcp.hub_start_policy import BoundedHubStarter
+from vibey.application.engine.contracts.unit_outcome import UnitOutcome
+from vibey.application.engine.services.acp_bootstrap import AcpBootstrap
+from vibey.application.engine.services.acp_keep_alive import AcpKeepAlive
+from vibey.domain.engine.models.vibey_error import VibeyError
+from vibey.domain.engine.services.acp_modes import AcpModes
+from vibey.domain.engine.services.acp_settings import AcpSettings
+from vibey.domain.engine.services.acp_update_mapper import AcpUpdateMapper
+from vibey.infrastructure.engine.controllers.hub_start_router import HubStartRouter
+from vibey.infrastructure.engine.services.acp_hub_client import AcpHubClient
+from vibey.infrastructure.engine.services.bootstrap_lock import BootstrapLock
+from vibey.infrastructure.engine.services.bounded_hub_starter import BoundedHubStarter
+from vibey.infrastructure.engine.services.hub_gateway import HubGateway
 
 HUB = "dev.vibey.hub"
 WORKER = "dev.vibey.worker"
@@ -332,7 +332,7 @@ async def test_step_three_never_restarts_the_hub_it_just_loaded(
 
     assert manager.calls == [("load", HUB)]
     assert fallback.starts == 0
-    final = [u for u in channel.updates if u.get("toolCallId") == TOOL_SERVICES][-1]
+    final = [u for u in channel.updates if u.get("toolCallId") == AcpBootstrap.TOOL_SERVICES][-1]
     assert final["status"] == "completed"
     await boot.close()
 
@@ -386,7 +386,7 @@ async def test_with_nothing_managed_a_read_runs_the_fallback(
 
 
 def test_the_router_is_its_interface() -> None:
-    from vibey.infrastructure.acp.interfaces.hub_start_router_interface import (
+    from vibey.infrastructure.engine.services.interfaces.hub_start_router_interface import (
         HubStartRouterInterface,
     )
 

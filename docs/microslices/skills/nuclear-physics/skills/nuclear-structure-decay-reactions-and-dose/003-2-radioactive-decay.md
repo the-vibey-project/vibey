@@ -1,7 +1,7 @@
 ---
 id: skill-2-radioactive-decay-3427f46fb7
 purpose: 2 radioactive decay
-source: src/vibey_tools/skills/plugins/nuclear-physics/skills/nuclear-structure-decay-reactions-and-dose/SKILL.md
+source: plugins/nuclear-physics/skills/nuclear-structure-decay-reactions-and-dose/SKILL.md
 requires: ["skill-1-nuclear-structure-1ac8c2ebd7"]
 links: ["skill-3-reactions-and-cross-sections-15f759a305"]
 ---

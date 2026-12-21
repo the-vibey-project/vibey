@@ -1,7 +1,7 @@
 ---
 id: skill-31-method-f67c59603f
 purpose: 31 method
-source: src/vibey_tools/skills/plugins/trip-planning-and-travel-strategies/skills/travel-reference/SKILL.md
+source: plugins/trip-planning-and-travel-strategies/skills/travel-reference/SKILL.md
 requires: ["skill-30-quick-reference-4e8e86c9bd"]
 links: []
 ---

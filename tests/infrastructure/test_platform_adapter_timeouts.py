@@ -8,11 +8,13 @@ from typing import Any
 
 import pytest
 
-from vibey.domain.config import DEFAULT_SURFACE_ADAPTER_TIMEOUT_SECONDS
-from vibey.infrastructure.blob.garage import GarageBlobAdapter
-from vibey.infrastructure.bus.management import RabbitMqManagementApi
-from vibey.infrastructure.bus.rabbitmq import RabbitMqBusAdapter
-from vibey.infrastructure.config_store.infisical import InfisicalConfigStoreAdapter
+from vibey.domain.engine.services.config import Config
+from vibey.infrastructure.engine.services.garage_blob_adapter import GarageBlobAdapter
+from vibey.infrastructure.engine.services.infisical_config_store_adapter import (
+    InfisicalConfigStoreAdapter,
+)
+from vibey.infrastructure.engine.services.rabbit_mq_bus_adapter import RabbitMqBusAdapter
+from vibey.infrastructure.engine.services.rabbit_mq_management_api import RabbitMqManagementApi
 
 
 class _Response:
@@ -48,7 +50,7 @@ class _RecordingOpener:
         return _Response(self._body)
 
 
-_CASES = [({}, DEFAULT_SURFACE_ADAPTER_TIMEOUT_SECONDS), ({"timeout": 2.5}, 2.5)]
+_CASES = [({}, Config.DEFAULT_SURFACE_ADAPTER_TIMEOUT_SECONDS), ({"timeout": 2.5}, 2.5)]
 
 
 def _all_carry(opener: _RecordingOpener, expected: float) -> None:

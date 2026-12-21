@@ -6,13 +6,13 @@
     "source": "design/web/vibey.css",
     "targets": [
       "docs/stylesheets/vibey.css",
-      "src/vibey_tools/gh/docs/stylesheets/vibey.css",
-      "src/vibey_tools/bootstrap/docs/stylesheets/vibey.css",
-      "src/vibey_runners/claude/docs/stylesheets/vibey.css",
-      "src/vibey_runners/codex/docs/stylesheets/vibey.css",
-      "src/vibey_runners/qwen/docs/stylesheets/vibey.css",
+      "docs/stylesheets/vibey.css",
+      "docs/bootstrap/stylesheets/vibey.css",
+      "docs/claudeloop/stylesheets/vibey.css",
+      "docs/codexloop/stylesheets/vibey.css",
+      "docs/qwenloop/stylesheets/vibey.css",
       ".github/vibey-gh/release/vibey.css",
-      "src/vibey_tools/gh/.github/vibey-gh/release/vibey.css"
+      ".github/vibey-gh/release/vibey.css"
     ]
   },
   "identity": "design/identity",

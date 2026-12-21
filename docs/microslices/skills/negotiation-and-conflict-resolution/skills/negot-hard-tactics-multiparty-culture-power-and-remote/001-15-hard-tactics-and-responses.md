@@ -1,7 +1,7 @@
 ---
 id: skill-15-hard-tactics-and-responses-2f44844d57
 purpose: 15 hard tactics and responses
-source: src/vibey_tools/skills/plugins/negotiation-and-conflict-resolution/skills/negot-hard-tactics-multiparty-culture-power-and-remote/SKILL.md
+source: plugins/negotiation-and-conflict-resolution/skills/negot-hard-tactics-multiparty-culture-power-and-remote/SKILL.md
 requires: []
 links: ["skill-16-multiparty-negotiation-818a60f57b"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-40-families-workplaces-and-what-the-evidence-supports-doing-395e0f6e17
 purpose: 40 families workplaces and what the evidence supports doing
-source: src/vibey_tools/skills/plugins/psychology-sociology-cultural-sciences/skills/psych-twice-exceptional-adults/SKILL.md
+source: plugins/psychology-sociology-cultural-sciences/skills/psych-twice-exceptional-adults/SKILL.md
 requires: ["skill-39-societal-context-415150bf25"]
 links: ["skill-41-claim-ledger-every-flagged-claim-at-a-glance-9719f60829"]
 ---

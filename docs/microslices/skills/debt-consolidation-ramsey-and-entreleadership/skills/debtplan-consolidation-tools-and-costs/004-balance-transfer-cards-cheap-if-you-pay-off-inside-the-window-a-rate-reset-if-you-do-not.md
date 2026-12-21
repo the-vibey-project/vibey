@@ -1,7 +1,7 @@
 ---
 id: skill-balance-transfer-cards-cheap-if-you-pay-off-inside-the-window-a-rate-reset-if-you-do-not-d3696613eb
 purpose: balance transfer cards cheap if you pay off inside the window a rate reset if you do not
-source: src/vibey_tools/skills/plugins/debt-consolidation-ramsey-and-entreleadership/skills/debtplan-consolidation-tools-and-costs/SKILL.md
+source: plugins/debt-consolidation-ramsey-and-entreleadership/skills/debtplan-consolidation-tools-and-costs/SKILL.md
 requires: ["skill-october-2026-conditions-make-borrowing-to-consolidate-more-expensive-than-a-year-ago-f3e75962a8"]
 links: ["skill-personal-loans-the-term-matters-as-much-as-the-rate-2f3ba212be"]
 ---

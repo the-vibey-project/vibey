@@ -4,14 +4,14 @@ issue #905)."""
 
 import pytest
 
-from vibey.domain.errors import (
-    MalformedSurfaceMessage,
-    SurfaceLaneUnavailable,
-    SurfaceOperationParked,
-    SurfacePayloadTooLarge,
+from vibey.domain.engine.contracts.malformed_surface_message import MalformedSurfaceMessage
+from vibey.domain.engine.models.surface_lane_unavailable import SurfaceLaneUnavailable
+from vibey.domain.engine.models.surface_operation_parked import SurfaceOperationParked
+from vibey.domain.engine.models.surface_payload_too_large import SurfacePayloadTooLarge
+from vibey.domain.engine.models.surface_transport_not_configured import (
     SurfaceTransportNotConfigured,
-    VibeyError,
 )
+from vibey.domain.engine.models.vibey_error import VibeyError
 
 
 def test_lane_unavailable_is_a_runtime_error_naming_the_serve_command() -> None:

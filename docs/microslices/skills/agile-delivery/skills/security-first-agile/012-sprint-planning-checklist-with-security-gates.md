@@ -1,7 +1,7 @@
 ---
 id: skill-sprint-planning-checklist-with-security-gates-8a5ff01814
 purpose: sprint planning checklist with security gates
-source: src/vibey_tools/skills/plugins/agile-delivery/skills/security-first-agile/SKILL.md
+source: plugins/agile-delivery/skills/security-first-agile/SKILL.md
 requires: ["skill-architecture-decision-records-adrs-e3a998da3f"]
 links: ["skill-ai-coding-governance-in-agile-64833efdea"]
 ---

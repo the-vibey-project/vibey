@@ -1,7 +1,7 @@
 ---
 id: skill-azure-mapping-994a1e3674
 purpose: azure mapping
-source: src/vibey_tools/skills/plugins/software-architecture/skills/architecture-patterns/SKILL.md
+source: plugins/software-architecture/skills/architecture-patterns/SKILL.md
 requires: ["skill-three-pillars-one-05092001b0"]
 links: ["skill-zero-trust-f3cb1ecbee"]
 ---

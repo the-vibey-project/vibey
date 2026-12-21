@@ -1,7 +1,7 @@
 ---
 id: skill-22-ir-theory-f07683e5f0
 purpose: 22 ir theory
-source: src/vibey_tools/skills/plugins/political-science-human-systems-governance/skills/polisci-regimes-state-capacity-corruption-ir-and-field-problems/SKILL.md
+source: plugins/political-science-human-systems-governance/skills/polisci-regimes-state-capacity-corruption-ir-and-field-problems/SKILL.md
 requires: ["skill-21-corruption-4ce00f44a6"]
 links: ["skill-23-conflict-security-and-cooperation-b5becbf511"]
 ---

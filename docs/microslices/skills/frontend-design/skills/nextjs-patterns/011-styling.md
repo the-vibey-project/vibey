@@ -1,7 +1,7 @@
 ---
 id: skill-styling-39ddb79577
 purpose: styling
-source: src/vibey_tools/skills/plugins/frontend-design/skills/nextjs-patterns/SKILL.md
+source: plugins/frontend-design/skills/nextjs-patterns/SKILL.md
 requires: ["skill-testing-patterns-b52d23e80f"]
 links: ["skill-performance-optimization-1cca419b17"]
 ---

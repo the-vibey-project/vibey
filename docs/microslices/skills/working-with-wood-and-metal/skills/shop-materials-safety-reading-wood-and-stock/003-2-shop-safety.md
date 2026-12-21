@@ -1,7 +1,7 @@
 ---
 id: skill-2-shop-safety-3acaef77d1
 purpose: 2 shop safety
-source: src/vibey_tools/skills/plugins/working-with-wood-and-metal/skills/shop-materials-safety-reading-wood-and-stock/SKILL.md
+source: plugins/working-with-wood-and-metal/skills/shop-materials-safety-reading-wood-and-stock/SKILL.md
 requires: ["skill-1-the-two-materials-compared-04aad9eaa4"]
 links: ["skill-3-reading-wood-c60a133b2a"]
 ---

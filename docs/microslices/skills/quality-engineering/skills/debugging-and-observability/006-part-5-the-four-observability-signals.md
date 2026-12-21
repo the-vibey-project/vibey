@@ -1,7 +1,7 @@
 ---
 id: skill-part-5-the-four-observability-signals-cd3a363134
 purpose: part 5 the four observability signals
-source: src/vibey_tools/skills/plugins/quality-engineering/skills/debugging-and-observability/SKILL.md
+source: plugins/quality-engineering/skills/debugging-and-observability/SKILL.md
 requires: ["skill-part-4-opentelemetry-cncf-graduated-may-11-2026-4ef5a9c8ef"]
 links: ["skill-part-6-ebpf-for-production-debugging-02daf74bfc"]
 ---

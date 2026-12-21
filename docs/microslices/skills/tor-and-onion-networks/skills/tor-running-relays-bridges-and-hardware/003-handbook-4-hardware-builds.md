@@ -1,7 +1,7 @@
 ---
 id: skill-handbook-4-hardware-builds-e0052f71ac
 purpose: handbook 4 hardware builds
-source: src/vibey_tools/skills/plugins/tor-and-onion-networks/skills/tor-running-relays-bridges-and-hardware/SKILL.md
+source: plugins/tor-and-onion-networks/skills/tor-running-relays-bridges-and-hardware/SKILL.md
 requires: ["skill-handbook-3-networking-patterns-048535e438"]
 links: ["skill-handbook-5-verification-monitoring-checklist-6c2221b818"]
 ---

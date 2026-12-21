@@ -1,7 +1,7 @@
 ---
 id: skill-15-other-technologies-worth-knowing-855eee8df0
 purpose: 15 other technologies worth knowing
-source: src/vibey_tools/skills/plugins/wireless-technologies-and-rf-engineering/skills/wireless-thread-matter-lora-cellular-uwb-and-choosing/SKILL.md
+source: plugins/wireless-technologies-and-rf-engineering/skills/wireless-thread-matter-lora-cellular-uwb-and-choosing/SKILL.md
 requires: ["skill-14-uwb-cf2d31e040"]
 links: ["skill-16-choosing-a-radio-4d8b5e4a2e"]
 ---

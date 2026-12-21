@@ -53,7 +53,7 @@ the database checks by patching `asyncpg.connect` (`tests/infrastructure/test_cl
 
 ### The family
 
-`vibey_bootstrap.db` (`src/vibey_tools/bootstrap/vibey_bootstrap/db/`) is the family's
+`vibey_bootstrap.db` (`src/vibey/infrastructure/bootstrap/db/`) is the family's
 relational layer: a sync SQLAlchemy engine singleton, a transactional outbox written as
 f-string `text()` over a sync session, and an Alembic harness. It has no async engine and
 no interfaces. vibey's `orm.py` built its own async engine and its own URL rewrite beside

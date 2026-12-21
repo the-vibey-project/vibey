@@ -1,7 +1,7 @@
 ---
 id: skill-upgrade-strategy-6b3449855a
 purpose: upgrade strategy
-source: src/vibey_tools/skills/plugins/azure-cloud-infra/skills/kubernetes-iac/SKILL.md
+source: plugins/azure-cloud-infra/skills/kubernetes-iac/SKILL.md
 requires: ["skill-node-pool-design-08e852584a"]
 links: ["skill-environment-promotion-pattern-176e8946c7"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-16-state-machines-0d3b707caf
 purpose: 16 state machines
-source: src/vibey_tools/skills/plugins/digital-logic-and-firmware-engineering/skills/logic-sequential-timing-metastability-cdc-and-hdl/SKILL.md
+source: plugins/digital-logic-and-firmware-engineering/skills/logic-sequential-timing-metastability-cdc-and-hdl/SKILL.md
 requires: ["skill-15-timing-and-metastability-ebeef6451d"]
 links: ["skill-17-clock-domain-crossing-70ed7c2afb"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-18-stratification-and-mobility-55237d4ab6
 purpose: 18 stratification and mobility
-source: src/vibey_tools/skills/plugins/psychology-sociology-cultural-sciences/skills/psych-sociology-institutions-culture-and-the-weird-problem/SKILL.md
+source: plugins/psychology-sociology-cultural-sciences/skills/psych-sociology-institutions-culture-and-the-weird-problem/SKILL.md
 requires: ["skill-17-theory-traditions-732b922aac"]
 links: ["skill-19-networks-f0ed8ee22c"]
 ---

@@ -2,7 +2,7 @@
 feat(config): declare the test harness's keys in vibey.toml's [test_harness] table
 
 ## Why
-Sub-doctrine 12.c (`src/vibey_tools/gh/docs/doctrines.md:455`): "a hard-coded value that could
+Sub-doctrine 12.c (`docs/governance/doctrines.md:455`): "a hard-coded value that could
 have been a key is a decision taken away from the next human adopter". Draft ADR-0045 §14 lists
 the harness's keys. This lane declares and validates them in the pure configuration model; the
 next lane (harness-T05-test-harness-config) resolves them against the environment. Nothing reads

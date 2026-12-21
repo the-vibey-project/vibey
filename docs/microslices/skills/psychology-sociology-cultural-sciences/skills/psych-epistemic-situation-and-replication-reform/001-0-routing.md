@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-b5956c0f40
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/psychology-sociology-cultural-sciences/skills/psych-epistemic-situation-and-replication-reform/SKILL.md
+source: plugins/psychology-sociology-cultural-sciences/skills/psych-epistemic-situation-and-replication-reform/SKILL.md
 requires: []
 links: ["skill-1-the-epistemic-situation-5f019647a2"]
 ---

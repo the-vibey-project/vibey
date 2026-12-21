@@ -1,7 +1,7 @@
 ---
 id: skill-14-anti-patterns-9c567e5762
 purpose: 14 anti patterns
-source: src/vibey_tools/skills/plugins/theory-of-computation/skills/toc-reference/SKILL.md
+source: plugins/theory-of-computation/skills/toc-reference/SKILL.md
 requires: []
 links: ["skill-15-contested-questions-1ef970f6be"]
 ---

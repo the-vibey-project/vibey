@@ -1,7 +1,7 @@
 ---
 id: skill-process-and-people-74f890c97f
 purpose: process and people
-source: src/vibey_tools/skills/plugins/software-architecture/skills/software-architecture/SKILL.md
+source: plugins/software-architecture/skills/software-architecture/SKILL.md
 requires: ["skill-ci-cd-010861d9fe"]
 links: ["skill-sequencing-decisions-cfd98ecb39"]
 ---

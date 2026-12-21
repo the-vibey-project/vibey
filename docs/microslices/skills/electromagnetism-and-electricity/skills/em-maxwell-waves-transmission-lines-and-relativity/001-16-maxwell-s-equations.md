@@ -1,7 +1,7 @@
 ---
 id: skill-16-maxwell-s-equations-f9dfa06e3f
 purpose: 16 maxwell s equations
-source: src/vibey_tools/skills/plugins/electromagnetism-and-electricity/skills/em-maxwell-waves-transmission-lines-and-relativity/SKILL.md
+source: plugins/electromagnetism-and-electricity/skills/em-maxwell-waves-transmission-lines-and-relativity/SKILL.md
 requires: []
 links: ["skill-17-electromagnetic-waves-97210391d8"]
 ---

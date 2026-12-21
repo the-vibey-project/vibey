@@ -1,7 +1,7 @@
 ---
 id: skill-part-2-the-four-functional-layers-f8328be3f9
 purpose: part 2 the four functional layers
-source: src/vibey_tools/skills/plugins/ai-chatbot-strategy/skills/chatbot-build-and-deploy/SKILL.md
+source: plugins/ai-chatbot-strategy/skills/chatbot-build-and-deploy/SKILL.md
 requires: ["skill-part-1-before-a-line-of-code-is-written-a4cdeaa038"]
 links: ["skill-part-3-data-foundation-and-the-knowledge-base-step-5-4324e589cf"]
 ---

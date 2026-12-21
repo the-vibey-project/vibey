@@ -1,7 +1,7 @@
 ---
 id: skill-vector-search-3bc6f56154
 purpose: vector search
-source: src/vibey_tools/skills/plugins/software-architecture/skills/architecture-patterns/SKILL.md
+source: plugins/software-architecture/skills/architecture-patterns/SKILL.md
 requires: ["skill-key-value-redis-90e5ca50cb"]
 links: ["skill-data-lakes-lakehouses-0e973d9cf5"]
 ---

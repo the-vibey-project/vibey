@@ -37,31 +37,22 @@ kind = "github"
 # `pyproject.toml` is in `code_paths` because the root manifest now decides what ships --
 # which packages, which console scripts, which extras -- so a change confined to it must
 # still reach a release. Precedent: vibey-bootstrap's own standalone .vibey-gh.toml, inert
-# here and removed under #189 (`git show 4e9adf18:src/vibey_tools/bootstrap/.vibey-gh.toml`).
+# here and removed under #189 (`git show 4e9adf18:src/vibey/infrastructure/bootstrap/.vibey-gh.toml`).
 [version]
 # CITATION.cff is here because GitHub renders it as "Cite this repository" and citation
 # managers read it directly, so it is the most visible number the project has -- and it
 # sat at 0.6.0 through two releases because nothing managed it. `apply_version` bumps the
 # top-level `version:` only, never `cff-version:`, which is the FORMAT version.
-files         = ["pyproject.toml", "src/vibey/__init__.py", "CITATION.cff"]
+files         = ["pyproject.toml", "src/vibey/domain/engine/models/vibey_version.py", "CITATION.cff"]
 # Pre-1.0 until the operator says otherwise: a breaking-change marker derives a minor
 # (0.Y.0 -> 0.(Y+1).0), never 1.0.0. Delete this key to lift the cap.
 max_major     = 0
 content_paths = [
   "src/vibey/",
-  "src/vibey_runners/claude/src/",
-  "src/vibey_runners/codex/src/",
-  "src/vibey_runners/qwen/src/",
-  "src/vibey_runners/common/src/",
-  "src/vibey_tools/gh/vibey_gh/",
-  "src/vibey_tools/gh/docs/stylesheets/",
-  "src/vibey_tools/gh/docs/javascripts/",
-  "src/vibey_tools/bootstrap/vibey_bootstrap/",
-  "src/vibey_tools/skills/src/",
-  "src/vibey_tools/skills/plugins/",
-  "src/vibey_tools/skills/.claude-plugin/marketplace.json",
-  "src/vibey_tools/skills/packaged/",
-  "src/vibey_tools/gh/plugins/",
+  "plugins/",
+  "packaging/marketplace.packaged.json",
+  "docs/stylesheets/",
+  "docs/javascripts/",
 ]
 # `clients/` was listed here while the krypton clients shipped binaries with every release; they
 # were retired (ADR-0108), so a change there is no longer releasable content.
@@ -128,10 +119,10 @@ protected_paths = [
 ]
 
 [install]
-# This repository vendors the tooling at src/vibey_tools/gh. Declared rather than
+# This repository IS the tooling (src/vibey). Declared rather than
 # discovered: a workflow that searched the tree for a pyproject declaring
-# `name = "vibey-gh"` would read a pull request's own files and install what it found.
-self_source = "src/vibey_tools/gh"
+# `name = "vibey-engine"` would read a pull request's own files and install what it found.
+self_source = "."
 # Pin every rendered template to the version that rendered it. Unpinned, a runner adopts
 # whatever is newest -- the failure mode that took vibey-skills' CI red for two days.
 pin_version = true
@@ -322,17 +313,8 @@ enabled = true
 skip_label = "no-changelog"
 require_for = [
   "src/vibey/*",
-  "src/vibey_runners/claude/src/*",
-  "src/vibey_runners/codex/src/*",
-  "src/vibey_runners/qwen/src/*",
-  "src/vibey_runners/common/src/*",
-  "src/vibey_tools/gh/vibey_gh/*",
-  "src/vibey_tools/bootstrap/vibey_bootstrap/*",
-  "src/vibey_tools/skills/src/*",
-  "src/vibey_tools/skills/plugins/*",
-  "src/vibey_tools/skills/.claude-plugin/marketplace.json",
-  "src/vibey_tools/skills/packaged/*",
-  "src/vibey_tools/gh/plugins/*",
+  "plugins/*",
+  "packaging/marketplace.packaged.json",
   "pyproject.toml",
 ]
 
@@ -343,7 +325,7 @@ changelog = "CHANGELOG.md"
 # vibey-gh's own: everything is recorded under `## Unreleased`, and the releases are the
 # GitHub Releases it links to, so a release folds fragments in and cuts nothing.
 [[changelog.files]]
-changelog = "src/vibey_tools/gh/CHANGELOG.md"
+changelog = "docs/history/gh-changelog.md"
 unreleased = "Unreleased"
 versioned = false
 
@@ -396,7 +378,7 @@ auth_secret = "CLAUDE_CODE_OAUTH_TOKEN"
 # from the trusted default-branch checkout. It used to be cloned from
 # github.com/the-vibey-project/vibey-skills, which the monorepo absorption retired; that
 # clone 404'd and failed every review with no verdict (ADR-0017: the family's own copy).
-plugin_marketplaces = ["src/vibey_tools/skills"]
+plugin_marketplaces = ["."]
 plugins = [
   "quality-engineering@vibey-skills",
   "security-principles@vibey-skills",
@@ -662,19 +644,19 @@ tag_prefix = "vibey-v"
 # Code registers one marketplace per name per user and the PyPI-packaged vibey-skills
 # still ships its manifest as `vibey-skills`.
 name = "vibey"
-members = ["src/vibey_tools/skills", "src/vibey_tools/gh"]
+members = ["plugins"]
 # The wheel's default marketplace: the same manifest with every source flattened to
 # `./plugins/<name>`, because the wheel ships both members' plugin trees side by side under
 # `vibey_skills/marketplace/plugins/`. Rendered, never hand-kept, so every install carries
 # exactly the root's plugins (SP-LOOPS Phase 3c, operator ruling OR-4). It lives under `/src`
 # because the sdist includes only `/src`, and `uv build` builds the wheel from the sdist.
-packaged = "src/vibey_tools/skills/packaged/marketplace.json"
+packaged = "packaging/marketplace.packaged.json"
 
 [documentation]
 # Governance in plain sight (sub-doctrine 7.b): the canon is published on every channel site,
 # in the book, and linked from every page, from its single source in the absorbed vibey-gh.
-governance_source = "src/vibey_tools/gh/docs"
-corpus_index = "src/vibey_tools/gh/corpus-index.json"
+governance_source = "docs/governance"
+corpus_index = "docs/governance/corpus-index.json"
 # The research paper and the architecture pages carry LaTeX; render it on the site.
 math = true
 # The named author of the published paper, the book and every page's metadata. Unset, the
@@ -684,7 +666,7 @@ author = "Adam Matthew Steinberger"
 # beside the revision it was rendered from and the time it was rendered.
 author_email = "adam@matthewsteinberger.com"
 author_affiliation = "The Vibey Project"
-# The living-roadmap doctrine (Doctrine 11, src/vibey_tools/gh/docs/doctrines.md) defaults
+# The living-roadmap doctrine (Doctrine 11, docs/governance/doctrines.md) defaults
 # require_roadmap to true.
 # The operator has twice declined roadmap drafts for this repository and owns the decision on its shape; the check stays off until they write the roadmap they want.
 # The exact-head review still judges roadmap liveness on every head.
@@ -768,8 +750,8 @@ require_all_gates = true
 
 forbidden_paths = [
   # The governance corpus, and the index that proves it has not been altered.
-  "src/vibey_tools/gh/docs/**",
-  "src/vibey_tools/gh/corpus-index.json",
+  "docs/governance/**",
+  "docs/governance/corpus-index.json",
 
   # This grant. An approver may not widen its own mandate.
   ".vibey-gh.toml",
@@ -791,17 +773,17 @@ forbidden_paths = [
   # The gates as they are WRITTEN. `.github/workflows/**` is generated from these templates,
   # so forbidding only the rendered copy leaves the gate editable through its source -- the
   # same rendering relationship that made the merge-train trigger fix non-autonomous.
-  "src/vibey_tools/gh/vibey_gh/templates/**",
+  "src/vibey/infrastructure/gh/templates/**",
 
   # The machinery that decides what a gate means: what the train requires, what a review
   # must answer, how this very grant is parsed, and what provenance is checked.
-  "src/vibey_tools/gh/vibey_gh/merge_train.py",
-  "src/vibey_tools/gh/vibey_gh/review_contract.py",
-  "src/vibey_tools/gh/vibey_gh/config.py",
-  "src/vibey_tools/gh/vibey_gh/fingerprints.py",
+  "src/vibey/infrastructure/gh/merge_train.py",
+  "src/vibey/infrastructure/gh/review_contract.py",
+  "src/vibey/infrastructure/gh/config.py",
+  "src/vibey/infrastructure/gh/fingerprints.py",
 
   # The approver's own enforcement: everything that can execute when the approver runs
-  # `python -m vibey_gh.approval_check` -- the check and the TRANSITIVE closure of the
+  # `vibey-approval-check` -- the check and the TRANSITIVE closure of the
   # vibey_gh modules it imports, interfaces and package `__init__`s included. A change to
   # any of them could make the check say yes to what this grant refuses, then weaken every
   # check after it. test_approve_check.py computes that closure from the entry point and
@@ -809,39 +791,15 @@ forbidden_paths = [
   # merge_train.py, review_contract.py and fingerprints.py are in the closure too, and are
   # listed above.) `cli.py` is deliberately NOT here: the approver never runs through it,
   # and the closure test also asserts the entry point does not reach it.
-  "src/vibey_tools/gh/vibey_gh/__init__.py",
-  "src/vibey_tools/gh/vibey_gh/approval_check.py",
-  "src/vibey_tools/gh/vibey_gh/automation_bootstrap.py",
-  "src/vibey_tools/gh/vibey_gh/bitbucket_transport.py",
-  "src/vibey_tools/gh/vibey_gh/debugging.py",
-  "src/vibey_tools/gh/vibey_gh/dependabot.py",
-  "src/vibey_tools/gh/vibey_gh/estimation.py",
-  "src/vibey_tools/gh/vibey_gh/fallback_pin.py",
-  "src/vibey_tools/gh/vibey_gh/feasibility.py",
-  "src/vibey_tools/gh/vibey_gh/fit.py",
-  "src/vibey_tools/gh/vibey_gh/flatten.py",
-  "src/vibey_tools/gh/vibey_gh/forge.py",
-  "src/vibey_tools/gh/vibey_gh/forge_bitbucket.py",
-  "src/vibey_tools/gh/vibey_gh/forge_forgejo.py",
-  "src/vibey_tools/gh/vibey_gh/forge_forgejo_facts.py",
-  "src/vibey_tools/gh/vibey_gh/forge_github.py",
-  "src/vibey_tools/gh/vibey_gh/forge_gitlab.py",
-  "src/vibey_tools/gh/vibey_gh/forge_gitlab_facts.py",
-  "src/vibey_tools/gh/vibey_gh/forge_selector.py",
-  "src/vibey_tools/gh/vibey_gh/forgejo_transport.py",
-  "src/vibey_tools/gh/vibey_gh/gh_transport.py",
-  "src/vibey_tools/gh/vibey_gh/gitlab_transport.py",
-  "src/vibey_tools/gh/vibey_gh/github_state.py",
-  "src/vibey_tools/gh/vibey_gh/hook_inspector.py",
-  "src/vibey_tools/gh/vibey_gh/hooks_self_source.py",
-  "src/vibey_tools/gh/vibey_gh/install.py",
-  "src/vibey_tools/gh/vibey_gh/issue_automation.py",
-  "src/vibey_tools/gh/vibey_gh/pr_af_local.py",
-  "src/vibey_tools/gh/vibey_gh/pr_automation.py",
-  "src/vibey_tools/gh/vibey_gh/protected_paths.py",
-  "src/vibey_tools/gh/vibey_gh/reconcile.py",
-  "src/vibey_tools/gh/vibey_gh/versioning.py",
-  "src/vibey_tools/gh/vibey_gh/interfaces/**",
+  # The tree is one package with a closed folder vocabulary (ADR-0115, ADR-0118), so the closure is
+  # named by directory, not by file: every folder of the gh context's infrastructure layer, and the
+  # runners' probe, are forbidden to the approver, `__init__`s and interfaces included.
+  "src/vibey/__init__.py",
+  # The version constant `[version] files` rewrites on a release: the approver never edits it.
+  "src/vibey/domain/engine/models/vibey_version.py",
+  "src/vibey/infrastructure/__init__.py",
+  "src/vibey/infrastructure/runners/**",
+  "src/vibey/infrastructure/gh/**",
 
   # The local gates, and the hooks that invoke them.
   ".pre-commit-config.yaml",
@@ -877,19 +835,19 @@ forbidden_paths = [
   # the sovereign lane's reviewer, how its verdict is composed and recorded, and the
   # heartbeat that decides whether the lane is offered at all. A change here changes the
   # verdict every later approval rests on, so it is a gate by another name.
-  "src/vibey_tools/gh/vibey_gh/local_review.py",
-  "src/vibey_tools/gh/vibey_gh/review_composition.py",
-  "src/vibey_tools/gh/vibey_gh/review_outcome.py",
-  "src/vibey_tools/gh/vibey_gh/sovereign_runner.py",
-  "src/vibey_tools/gh/vibey_gh/heartbeat_clone.py",
-  "src/vibey_tools/gh/vibey_gh/heartbeat_timer.py",
+  "src/vibey/infrastructure/gh/local_review.py",
+  "src/vibey/infrastructure/gh/review_composition.py",
+  "src/vibey/infrastructure/gh/review_outcome.py",
+  "src/vibey/infrastructure/gh/sovereign_runner.py",
+  "src/vibey/infrastructure/gh/heartbeat_clone.py",
+  "src/vibey/infrastructure/gh/heartbeat_timer.py",
 
   # WHAT AN AGENT MAY DO: what an engine session or a gate command sees of the worker's
   # environment and credentials (the 2026-09-30 safety scan's top gap), and claudeloop's
   # own permission defaults.
   "src/vibey/infrastructure/process/child_environment.py",
   "src/vibey/infrastructure/engines/engine_environment.py",
-  "src/vibey_runners/claude/src/claudeloop/infrastructure/config.py",
+  "src/vibey/infrastructure/claudeloop/config.py",
 
   # The non-negotiables the code holds, and the tests that prove them: the ledger's
   # append-only triggers and the credits CHECK live in the migrations; the ledger guard;
@@ -930,15 +888,9 @@ accept_draft = true
 
 [[unattended_approval.lanes.tiers]]
 name = "engine"
-paths = ["src/vibey/**", "src/vibey_runners/**"]
+paths = ["src/vibey/**"]
 max_files = 5
-paired_tests = ["tests/**", "src/vibey_runners/*/tests/**"]
-
-[[unattended_approval.lanes.tiers]]
-name = "tools"
-paths = ["src/vibey_tools/**"]
-max_files = 5
-paired_tests = ["tests/**", "src/vibey_tools/*/test/**", "src/vibey_tools/*/tests/**"]
+paired_tests = ["tests/**"]
 
 [[unattended_approval.lanes.tiers]]
 name = "scripts"
@@ -962,7 +914,7 @@ max_files = 30
 name = "everything-else"
 paths = ["**"]
 max_files = 3
-paired_tests = ["tests/**", "src/vibey_tools/*/test/**"]
+paired_tests = ["tests/**"]
 
 # The operator's standing grant, given 2026-09-30 and ratified by the operator's merge of the
 # pull request that carries it (this file is on the approver's forbidden list above, so no

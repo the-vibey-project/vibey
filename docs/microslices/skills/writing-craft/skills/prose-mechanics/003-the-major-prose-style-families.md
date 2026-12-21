@@ -1,7 +1,7 @@
 ---
 id: skill-the-major-prose-style-families-aad0661317
 purpose: the major prose style families
-source: src/vibey_tools/skills/plugins/writing-craft/skills/prose-mechanics/SKILL.md
+source: plugins/writing-craft/skills/prose-mechanics/SKILL.md
 requires: ["skill-parataxis-vs-hypotaxis-the-master-distinction-11b33dd276"]
 links: ["skill-word-level-mechanics-the-anglo-saxon-latinate-divide-33fe8dbb66"]
 ---

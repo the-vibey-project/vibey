@@ -1,7 +1,7 @@
 ---
 id: skill-33-the-neuroscience-of-high-ability-what-it-shows-and-how-far-it-reaches-c2425cb7f4
 purpose: 33 the neuroscience of high ability what it shows and how far it reaches
-source: src/vibey_tools/skills/plugins/psychology-sociology-cultural-sciences/skills/psych-twice-exceptional-adults/SKILL.md
+source: plugins/psychology-sociology-cultural-sciences/skills/psych-twice-exceptional-adults/SKILL.md
 requires: ["skill-32-what-iq-scores-show-and-hide-under-adversity-0b7d3d36c4"]
 links: ["skill-34-the-2e-concept-and-the-giftedness-autism-adhd-intersection-3640756a85"]
 ---

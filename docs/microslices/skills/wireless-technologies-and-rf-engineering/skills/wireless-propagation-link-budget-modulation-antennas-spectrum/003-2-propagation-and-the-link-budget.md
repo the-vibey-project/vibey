@@ -1,7 +1,7 @@
 ---
 id: skill-2-propagation-and-the-link-budget-9b6cd2fa09
 purpose: 2 propagation and the link budget
-source: src/vibey_tools/skills/plugins/wireless-technologies-and-rf-engineering/skills/wireless-propagation-link-budget-modulation-antennas-spectrum/SKILL.md
+source: plugins/wireless-technologies-and-rf-engineering/skills/wireless-propagation-link-budget-modulation-antennas-spectrum/SKILL.md
 requires: ["skill-1-why-wireless-is-hard-bf2d28f6a6"]
 links: ["skill-3-modulation-and-multiple-access-9520c61ee5"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-13-the-ecosystem-comparison-de9fe14b30
 purpose: 13 the ecosystem comparison
-source: src/vibey_tools/skills/plugins/package-manager-development/skills/package-manager-ux-ecosystems-and-governance/SKILL.md
+source: plugins/package-manager-development/skills/package-manager-ux-ecosystems-and-governance/SKILL.md
 requires: ["skill-12-ux-42db1816fc"]
 links: ["skill-14-governance-and-sustainability-43da3d92f3"]
 ---

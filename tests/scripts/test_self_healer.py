@@ -253,13 +253,13 @@ def test_the_documentation_lane_is_the_same_runner_with_its_own_table() -> None:
         "docs/paper_releases.toml",
         "docs/llms.txt",
         "README.md",
-        "src/vibey_tools/gh/docs/cli.md",
+        "docs/gh/cli.md",
     ):
         assert docs.refused([("M", allowed)]) == []
     for refused in (
         "uv.lock",
         "properdocs.yml",
-        "src/vibey_tools/gh/corpus-index.json",
+        "docs/governance/corpus-index.json",
         "docs/x.py",
     ):
         assert docs.refused([("M", refused)]) == [refused]

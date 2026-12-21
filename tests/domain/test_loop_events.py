@@ -9,29 +9,29 @@ from uuid import UUID
 
 import pytest
 
-from vibey.domain.interfaces import StringValueInterface
-from vibey.domain.interfaces.loop_events_interface import (
-    AdapterExclusionInterface,
-    LoopMeasurementInterface,
-    LoopRoutedRecordInterface,
-    PaidFallbackDeclarationInterface,
-)
-from vibey.domain.ledger import EVENT_KIND_PARSER, EventKind
-from vibey.domain.loop import LoopId
-from vibey.domain.loop_events import (
+from vibey.domain.engine.models.adapter_exclusion import (
     AdapterExclusion,
-    ExclusionReason,
+)
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.exclusion_reason import ExclusionReason
+from vibey.domain.engine.models.loop_measurement import (
     LoopMeasurement,
+)
+from vibey.domain.engine.models.loop_routed_record import (
     LoopRoutedRecord,
-    MeasurementSubject,
+)
+from vibey.domain.engine.models.measurement_subject import MeasurementSubject
+from vibey.domain.engine.models.paid_fallback_declaration import (
     PaidFallbackDeclaration,
 )
-from vibey.domain.publication_policy import DEFAULT_ALLOWLIST, ENGINE_CHATTER, WITHHELD_KINDS
+from vibey.domain.engine.services.engine_loop import EngineLoop
+from vibey.domain.engine.services.ledger import Ledger
+from vibey.domain.engine.services.publication_policy import PublicationPolicy
 
 NOW = datetime(2026, 9, 22, 12, 0, tzinfo=UTC)
 ROUTE_ID = UUID(int=1)
-SOVEREIGN = LoopId("sovereignloop")
-PAID = LoopId("paidloop")
+SOVEREIGN = EngineLoop.LoopId("sovereignloop")
+PAID = EngineLoop.LoopId("paidloop")
 
 
 def _exclusion() -> AdapterExclusion:
@@ -213,17 +213,18 @@ def test_the_new_event_kinds_round_trip_and_are_withheld_on_purpose() -> None:
     kinds = list(EventKind)
     assert kinds.index(EventKind.LOOP_ROUTED) + 1 == kinds.index(EventKind.PAID_FALLBACK_DECLARED)
     for kind in (EventKind.LOOP_ROUTED, EventKind.PAID_FALLBACK_DECLARED):
-        assert EVENT_KIND_PARSER.parse(kind.value) is kind
-        assert kind in WITHHELD_KINDS
-        assert kind not in DEFAULT_ALLOWLIST and kind not in ENGINE_CHATTER
+        assert Ledger.event_kind_parser().parse(kind.value) is kind
+        assert kind in PublicationPolicy.WITHHELD_KINDS
+        assert (
+            kind not in PublicationPolicy.DEFAULT_ALLOWLIST
+            and kind not in PublicationPolicy.ENGINE_CHATTER
+        )
 
 
 def test_classes_satisfy_their_interfaces() -> None:
-    assert isinstance(_exclusion(), AdapterExclusionInterface)
-    assert isinstance(
-        PaidFallbackDeclaration("claudeloop", "service", ()), PaidFallbackDeclarationInterface
-    )
-    assert isinstance(_routed(), LoopRoutedRecordInterface)
-    assert isinstance(_measurement(), LoopMeasurementInterface)
-    assert isinstance(ExclusionReason.NO_WEIGHT, StringValueInterface)
-    assert isinstance(MeasurementSubject.PROBE, StringValueInterface)
+    assert isinstance(_exclusion(), AdapterExclusion)
+    assert isinstance(PaidFallbackDeclaration("claudeloop", "service", ()), PaidFallbackDeclaration)
+    assert isinstance(_routed(), LoopRoutedRecord)
+    assert isinstance(_measurement(), LoopMeasurement)
+    assert isinstance(ExclusionReason.NO_WEIGHT, str)
+    assert isinstance(MeasurementSubject.PROBE, str)

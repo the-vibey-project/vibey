@@ -1,7 +1,7 @@
 ---
 id: skill-11-budget-intuition-from-public-numbers-verified-anchors-c7f6182f5a
 purpose: 11 budget intuition from public numbers verified anchors
-source: src/vibey_tools/skills/plugins/private-chat-engines/skills/chat-builder-and-operator-playbooks/SKILL.md
+source: plugins/private-chat-engines/skills/chat-builder-and-operator-playbooks/SKILL.md
 requires: ["skill-10-incident-playbooks-worth-pre-writing-571500c70f"]
 links: ["skill-12-the-signalgate-lesson-generalised-b2e61a8654"]
 ---

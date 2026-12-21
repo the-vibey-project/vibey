@@ -1,7 +1,7 @@
 ---
 id: skill-1-framing-a6f7c9452e
 purpose: 1 framing
-source: src/vibey_tools/skills/plugins/machine-learning/skills/ml-framing-data-and-classical/SKILL.md
+source: plugins/machine-learning/skills/ml-framing-data-and-classical/SKILL.md
 requires: ["skill-0-routing-0e84aa9eda"]
 links: ["skill-2-data-fd2352b880"]
 ---

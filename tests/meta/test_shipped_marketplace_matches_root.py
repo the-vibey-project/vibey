@@ -2,7 +2,7 @@
 """The manifest the wheel ships lists exactly the root marketplace's plugins (SP-LOOPS Phase 3c,
 Task 0; operator ruling OR-4).
 
-`src/vibey_tools/skills/packaged/marketplace.json` is rendered by `vibey-gh marketplace` from the
+`packaging/marketplace.packaged.json` is rendered by `vibey-gh marketplace` from the
 same members as the root manifest, with every source flattened to `./plugins/<folder>` because
 the wheel lays both members' plugin trees side by side. These checks run on the checkout, with no
 build: the slow wheel test (test_wheel_ships_default_marketplace.py) checks the built artifact.
@@ -19,7 +19,7 @@ from typing import Any
 
 REPO = Path(__file__).resolve().parents[2]
 ROOT_MANIFEST = REPO / ".claude-plugin" / "marketplace.json"
-PACKAGED = REPO / "src" / "vibey_tools" / "skills" / "packaged" / "marketplace.json"
+PACKAGED = REPO / "packaging" / "marketplace.packaged.json"
 
 
 def _load(path: Path) -> dict[str, Any]:
@@ -57,7 +57,7 @@ def test_the_wheel_maps_every_root_plugin_tree_and_the_packaged_manifest() -> No
         "build"
     ]["targets"]["wheel"]["force-include"]
     shipped = {source for source, target in include.items()}
-    target = "vibey_skills/marketplace/plugins"
+    target = "vibey/infrastructure/skills/marketplace/plugins"
     folders = {
         PurePosixPath(p["source"]).parent.as_posix().removeprefix("./")
         for p in _load(ROOT_MANIFEST)["plugins"]
@@ -66,18 +66,21 @@ def test_the_wheel_maps_every_root_plugin_tree_and_the_packaged_manifest() -> No
         assert include.get(folder) == target, folder
     packaged = PACKAGED.relative_to(REPO).as_posix()
     assert packaged in shipped
-    assert include[packaged] == "vibey_skills/marketplace/.claude-plugin/marketplace.json"
+    assert (
+        include[packaged]
+        == "vibey/infrastructure/skills/marketplace/.claude-plugin/marketplace.json"
+    )
 
 
 def test_the_packaged_manifest_is_exactly_the_fresh_rendering() -> None:
     """Review I5: every field, not only names and sources. A plugin's version, description or
     category changed in a member and not re-rendered fails here (and CI's Gate 0 runs
     `vibey-gh marketplace --check` over both files)."""
-    from vibey_gh.config import load_config
-    from vibey_gh.marketplace import MarketplaceRenderer
+    from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
+    from vibey.infrastructure.gh.services.marketplace_renderer import MarketplaceRenderer
 
     renderer = MarketplaceRenderer()
-    cfg = load_config(REPO)
+    cfg = InfrastructureGhConfig.load_config(REPO)
     assert _load(PACKAGED) == renderer.build_packaged(cfg)
     assert _load(ROOT_MANIFEST) == renderer.build(cfg)
     ok, message = renderer.check(cfg)
@@ -91,8 +94,9 @@ def test_ci_runs_the_marketplace_drift_check() -> None:
 
 def test_a_changed_field_is_drift(tmp_path: Path) -> None:
     """The check the gate runs compares whole files: one field changed is caught."""
-    from vibey_gh.config import GhConfig, MarketplaceConfig
-    from vibey_gh.marketplace import MarketplaceRenderer
+    from vibey.infrastructure.gh.models.gh_config import GhConfig
+    from vibey.infrastructure.gh.models.marketplace_config import MarketplaceConfig
+    from vibey.infrastructure.gh.services.marketplace_renderer import MarketplaceRenderer
 
     member = tmp_path / "m"
     (member / ".claude-plugin").mkdir(parents=True)

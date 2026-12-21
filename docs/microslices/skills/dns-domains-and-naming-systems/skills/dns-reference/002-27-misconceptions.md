@@ -1,7 +1,7 @@
 ---
 id: skill-27-misconceptions-e3974e3337
 purpose: 27 misconceptions
-source: src/vibey_tools/skills/plugins/dns-domains-and-naming-systems/skills/dns-reference/SKILL.md
+source: plugins/dns-domains-and-naming-systems/skills/dns-reference/SKILL.md
 requires: ["skill-26-what-s-live-checked-august-2026-88298d680c"]
 links: ["skill-28-numbers-and-dates-57884117c8"]
 ---

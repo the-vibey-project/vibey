@@ -1,7 +1,7 @@
 ---
 id: skill-19-third-places-2193ee1b25
 purpose: 19 third places
-source: src/vibey_tools/skills/plugins/family-and-community-building/skills/family-social-capital-community-and-program-evaluation/SKILL.md
+source: plugins/family-and-community-building/skills/family-social-capital-community-and-program-evaluation/SKILL.md
 requires: ["skill-18-loneliness-and-social-isolation-fda8362a2e"]
 links: ["skill-20-congregations-and-voluntary-associations-3eb2837251"]
 ---

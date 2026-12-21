@@ -1,7 +1,7 @@
 ---
 id: skill-3-transistors-as-switches-30fe96797c
 purpose: 3 transistors as switches
-source: src/vibey_tools/skills/plugins/digital-logic-and-firmware-engineering/skills/logic-devices-transistors-cmos-gates-and-power/SKILL.md
+source: plugins/digital-logic-and-firmware-engineering/skills/logic-devices-transistors-cmos-gates-and-power/SKILL.md
 requires: ["skill-2-diodes-4df2d0fa93"]
 links: ["skill-4-mosfet-switching-behaviour-8ebb7e8ce9"]
 ---

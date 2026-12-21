@@ -1,7 +1,7 @@
 ---
 id: skill-10-what-unconditional-security-actually-claims-5c9fe833b3
 purpose: 10 what unconditional security actually claims
-source: src/vibey_tools/skills/plugins/quantum-cryptography-and-quantum-internet/skills/qcrypto-security-claims-attacks-and-trusted-nodes/SKILL.md
+source: plugins/quantum-cryptography-and-quantum-internet/skills/qcrypto-security-claims-attacks-and-trusted-nodes/SKILL.md
 requires: []
 links: ["skill-11-attacks-on-real-qkd-systems-644c7ac985"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-the-five-systems-positioned-86d7be206d
 purpose: the five systems positioned
-source: src/vibey_tools/skills/plugins/money-on-the-internet/skills/money-start-here-and-the-five-systems/SKILL.md
+source: plugins/money-on-the-internet/skills/money-start-here-and-the-five-systems/SKILL.md
 requires: ["skill-how-this-pack-was-built-and-how-to-trust-it-18cccd4865"]
 links: ["skill-learning-paths-depending-on-what-you-want-b8b86cc82d"]
 ---

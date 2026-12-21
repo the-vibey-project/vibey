@@ -1,7 +1,7 @@
 ---
 id: skill-ai-impact-on-software-design-6285a65681
 purpose: ai impact on software design
-source: src/vibey_tools/skills/plugins/software-architecture/skills/software-design/SKILL.md
+source: plugins/software-architecture/skills/software-design/SKILL.md
 requires: ["skill-non-functional-design-b8a23c6331"]
 links: ["skill-legacy-brownfield-design-0fcfd11cf1"]
 ---

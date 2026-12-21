@@ -12,18 +12,16 @@ import re
 from pathlib import Path
 
 import pytest
-from vibey_runners.common.capabilities.defaults import (
-    DEFAULT_RESEARCH_PLUGINS,
-    DEFAULT_RESEARCH_SKILLS,
-)
 
-TENANT = Path(__file__).resolve().parents[2] / "src" / "vibey_tools" / "skills" / "plugins"
+from vibey.capabilities.runners.models.defaults import Defaults
+
+TENANT = Path(__file__).resolve().parents[2] / "plugins"
 FRONTMATTER_NAME = re.compile(r"^name:\s*(\S+)\s*$", re.MULTILINE)
 
 
 def _shipped_skill_folders() -> set[str]:
     folders: set[str] = set()
-    for plugin in DEFAULT_RESEARCH_PLUGINS:
+    for plugin in Defaults.DEFAULT_RESEARCH_PLUGINS:
         skills = TENANT / plugin / "skills"
         assert skills.is_dir(), f"{skills} is missing; the default plugin moved"
         folders |= {path.parent.name for path in skills.glob("*/SKILL.md")}
@@ -31,21 +29,22 @@ def _shipped_skill_folders() -> set[str]:
 
 
 def test_the_declared_set_is_sorted_and_free_of_duplicates() -> None:
-    assert list(DEFAULT_RESEARCH_SKILLS) == sorted(set(DEFAULT_RESEARCH_SKILLS))
+    assert list(Defaults.DEFAULT_RESEARCH_SKILLS) == sorted(set(Defaults.DEFAULT_RESEARCH_SKILLS))
 
 
 def test_the_declared_set_is_exactly_the_skills_the_default_plugins_ship() -> None:
-    assert set(DEFAULT_RESEARCH_SKILLS) == _shipped_skill_folders()
+    assert set(Defaults.DEFAULT_RESEARCH_SKILLS) == _shipped_skill_folders()
 
 
 def test_the_weekly_pull_request_skill_is_in_the_set() -> None:
-    assert "research-weekly-pull-request" in DEFAULT_RESEARCH_SKILLS
+    assert "research-weekly-pull-request" in Defaults.DEFAULT_RESEARCH_SKILLS
 
 
-@pytest.mark.parametrize("skill", DEFAULT_RESEARCH_SKILLS)
+@pytest.mark.parametrize("skill", Defaults.DEFAULT_RESEARCH_SKILLS)
 def test_each_skill_names_itself_by_its_folder(skill: str) -> None:
     folders = [
-        TENANT / plugin / "skills" / skill / "SKILL.md" for plugin in DEFAULT_RESEARCH_PLUGINS
+        TENANT / plugin / "skills" / skill / "SKILL.md"
+        for plugin in Defaults.DEFAULT_RESEARCH_PLUGINS
     ]
     (path,) = [folder for folder in folders if folder.is_file()]
     match = FRONTMATTER_NAME.search(path.read_text(encoding="utf-8"))
@@ -53,8 +52,8 @@ def test_each_skill_names_itself_by_its_folder(skill: str) -> None:
     assert match.group(1) == skill
 
 
-@pytest.mark.parametrize("plugin", DEFAULT_RESEARCH_PLUGINS)
+@pytest.mark.parametrize("plugin", Defaults.DEFAULT_RESEARCH_PLUGINS)
 def test_the_plugin_readme_lists_every_declared_skill(plugin: str) -> None:
     readme = (TENANT / plugin / "README.md").read_text(encoding="utf-8")
-    for skill in DEFAULT_RESEARCH_SKILLS:
+    for skill in Defaults.DEFAULT_RESEARCH_SKILLS:
         assert f"**{skill}**" in readme, f"{plugin}/README.md does not list {skill}"

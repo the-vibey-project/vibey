@@ -26,7 +26,9 @@ from typing import Any
 
 import pytest
 import yaml
-from vibey_gh.ci_areas import CiAreas, CiAreasCommand
+
+from vibey.infrastructure.gh.services.ci_areas import CiAreas
+from vibey.infrastructure.gh.services.ci_areas_command import CiAreasCommand
 
 from .ci_matrix_rows import CiMatrixRows
 from .test_ci_tiers_keep_every_row import AREA_JOBS, MATRIX_JOBS, ExpressionEvaluator

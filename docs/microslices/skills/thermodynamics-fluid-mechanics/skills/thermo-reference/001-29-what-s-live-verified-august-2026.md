@@ -1,7 +1,7 @@
 ---
 id: skill-29-what-s-live-verified-august-2026-6ee4e49644
 purpose: 29 what s live verified august 2026
-source: src/vibey_tools/skills/plugins/thermodynamics-fluid-mechanics/skills/thermo-reference/SKILL.md
+source: plugins/thermodynamics-fluid-mechanics/skills/thermo-reference/SKILL.md
 requires: []
 links: ["skill-30-anti-patterns-dd7d5f06db"]
 ---

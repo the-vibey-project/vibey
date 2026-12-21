@@ -1,7 +1,7 @@
 ---
 id: skill-how-to-read-a-pointer-72200fc22a
 purpose: how to read a pointer
-source: src/vibey_tools/skills/plugins/evangelism-apologetics-and-church-planting/skills/ministry-reference/SKILL.md
+source: plugins/evangelism-apologetics-and-church-planting/skills/ministry-reference/SKILL.md
 requires: []
 links: ["skill-23-the-glossary-d52c91b0bc"]
 ---

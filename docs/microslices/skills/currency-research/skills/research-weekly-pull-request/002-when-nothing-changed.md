@@ -1,7 +1,7 @@
 ---
 id: skill-when-nothing-changed-3430f94e37
 purpose: when nothing changed
-source: src/vibey_tools/skills/plugins/currency-research/skills/research-weekly-pull-request/SKILL.md
+source: plugins/currency-research/skills/research-weekly-pull-request/SKILL.md
 requires: ["skill-the-reviewer-is-the-constraint-48a2d90407"]
 links: ["skill-branch-and-commit-bdefcd18d1"]
 ---

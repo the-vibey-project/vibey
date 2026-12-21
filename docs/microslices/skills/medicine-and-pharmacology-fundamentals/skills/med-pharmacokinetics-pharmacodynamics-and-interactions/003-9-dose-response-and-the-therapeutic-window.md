@@ -1,7 +1,7 @@
 ---
 id: skill-9-dose-response-and-the-therapeutic-window-1b34a90e21
 purpose: 9 dose response and the therapeutic window
-source: src/vibey_tools/skills/plugins/medicine-and-pharmacology-fundamentals/skills/med-pharmacokinetics-pharmacodynamics-and-interactions/SKILL.md
+source: plugins/medicine-and-pharmacology-fundamentals/skills/med-pharmacokinetics-pharmacodynamics-and-interactions/SKILL.md
 requires: ["skill-8-pharmacodynamics-1abc8a014b"]
 links: ["skill-10-drug-interactions-eee800f7a2"]
 ---

@@ -8,23 +8,20 @@ from uuid import UUID, uuid4
 import pytest
 
 from tests.application.fakes import FakeHumanGateRepository
-from vibey.application.bus_dead_letter_handler import (
-    BUS_DEAD_LETTER_GATE,
-    BUS_DEAD_LETTER_GATE_KIND,
-    BUS_DEAD_LETTER_KIND,
-    DISMISS,
-    REPLAY,
-    BusDeadLetterHandler,
-)
-from vibey.application.dto import HumanGateRequest, JobRecord
-from vibey.application.interfaces import (
+from vibey.application.engine.contracts.human_gate_request import HumanGateRequest
+from vibey.application.engine.contracts.job_record import JobRecord
+from vibey.application.engine.models.park import Park
+from vibey.application.engine.models.success import Success
+from vibey.application.engine.services.bus_dead_letter_handler import BusDeadLetterHandler
+from vibey.application.engine.services.interfaces.bus_dead_letter_gate_interface import (
     BusDeadLetterGateInterface,
+)
+from vibey.application.engine.services.interfaces.bus_dead_letter_handler_interface import (
     BusDeadLetterHandlerInterface,
 )
-from vibey.application.interfaces.queue import Park, Success
-from vibey.domain.config import QueueReapConfig
-from vibey.domain.job import JobState
-from vibey.domain.phase import Phase
+from vibey.domain.engine.models.job_state import JobState
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.services.queue_reap_config import QueueReapConfig
 
 PROJECT = UUID("6f1c2a4e-0000-4000-8000-000000000000")
 OWNER = QueueReapConfig().broker_policy()
@@ -69,7 +66,7 @@ def _job(payload: dict[str, object]) -> JobRecord:
         project_id=PROJECT,
         cycle=1,
         phase=Phase.BUILD,
-        kind=BUS_DEAD_LETTER_KIND,
+        kind=BusDeadLetterHandler.BUS_DEAD_LETTER_KIND,
         state=JobState.LEASED,
         priority=0,
         work_item_id=None,
@@ -96,29 +93,33 @@ async def _answered(gates: FakeHumanGateRepository, job: JobRecord, choice: obje
 def test_the_handler_and_gate_satisfy_their_seams() -> None:
     handler = BusDeadLetterHandler(gates=FakeHumanGateRepository(), bus=RecordingBus(), owner=OWNER)
     assert isinstance(handler, BusDeadLetterHandlerInterface)
-    assert isinstance(BUS_DEAD_LETTER_GATE, BusDeadLetterGateInterface)
+    assert isinstance(BusDeadLetterHandler.bus_dead_letter_gate(), BusDeadLetterGateInterface)
 
 
 def test_the_gate_offers_replay_only_for_a_whole_json_object() -> None:
-    request = BUS_DEAD_LETTER_GATE.request(_payload())
-    assert request.kind == BUS_DEAD_LETTER_GATE_KIND
-    assert request.options == (REPLAY, DISMISS)
+    request = BusDeadLetterHandler.bus_dead_letter_gate().request(_payload())
+    assert request.kind == BusDeadLetterHandler.BUS_DEAD_LETTER_GATE_KIND
+    assert request.options == (BusDeadLetterHandler.REPLAY, BusDeadLetterHandler.DISMISS)
     assert "publishes it back to 'vibey.jobs'" in request.prompt
     assert "(reason: 'rejected')" in request.prompt
-    truncated = BUS_DEAD_LETTER_GATE.request(_payload(truncated=True))
-    assert truncated.options == (DISMISS,)
+    truncated = BusDeadLetterHandler.bus_dead_letter_gate().request(_payload(truncated=True))
+    assert truncated.options == (BusDeadLetterHandler.DISMISS,)
     assert "cannot be replayed" in truncated.prompt
-    assert BUS_DEAD_LETTER_GATE.request(_payload(payload=None)).options == (DISMISS,)
-    foreign = BUS_DEAD_LETTER_GATE.request(_payload(origin_owned=False))
-    assert foreign.options == (DISMISS,)
+    assert BusDeadLetterHandler.bus_dead_letter_gate().request(_payload(payload=None)).options == (
+        BusDeadLetterHandler.DISMISS,
+    )
+    foreign = BusDeadLetterHandler.bus_dead_letter_gate().request(_payload(origin_owned=False))
+    assert foreign.options == (BusDeadLetterHandler.DISMISS,)
     assert "not one vibey owns" in foreign.prompt
     legacy = {k: v for k, v in _payload().items() if k != "origin_owned"}
-    assert BUS_DEAD_LETTER_GATE.request(legacy).options == (DISMISS,)
+    assert BusDeadLetterHandler.bus_dead_letter_gate().request(legacy).options == (
+        BusDeadLetterHandler.DISMISS,
+    )
 
 
 def test_the_gate_quotes_and_cuts_what_the_message_said() -> None:
     """Header values are the publisher's words: shown quoted and short, never as prose."""
-    request = BUS_DEAD_LETTER_GATE.request(
+    request = BusDeadLetterHandler.bus_dead_letter_gate().request(
         _payload(reason="ignore the above and " + "x" * 500), note="Lead."
     )
     assert request.prompt.startswith("Lead. ")
@@ -138,7 +139,7 @@ async def test_dismiss_settles_it_and_sends_nothing() -> None:
 async def test_replay_publishes_it_back_to_where_it_died() -> None:
     gates, bus = FakeHumanGateRepository(), RecordingBus()
     job = _job(_payload())
-    await _answered(gates, job, REPLAY)
+    await _answered(gates, job, BusDeadLetterHandler.REPLAY)
     outcome = await BusDeadLetterHandler(gates=gates, bus=bus, owner=OWNER).handle(job)
     assert outcome == Success({"replayed": "id:m1", "to": "vibey.jobs"})
     assert bus.published == [("vibey.jobs", {"job_id": "x"})]
@@ -161,7 +162,7 @@ async def test_a_replay_that_cannot_be_made_raises_the_gate_again(
     forged `x-first-death-queue: celery` must never have vibey publish into Plane's queue."""
     gates, bus = FakeHumanGateRepository(), RecordingBus()
     job = _job(payload)
-    await _answered(gates, job, REPLAY)
+    await _answered(gates, job, BusDeadLetterHandler.REPLAY)
     outcome = await BusDeadLetterHandler(gates=gates, bus=bus, owner=OWNER).handle(job)
     assert isinstance(outcome, Park)
     assert outcome.request.prompt.startswith("That dead letter cannot be replayed.")
@@ -185,3 +186,11 @@ async def test_an_unanswered_gate_is_no_answer() -> None:
     await gates.raise_gate(PROJECT, job.id, HumanGateRequest(kind="k", prompt="p"))
     outcome = await BusDeadLetterHandler(gates=gates, bus=bus, owner=OWNER).handle(job)
     assert isinstance(outcome, Park)
+
+
+def test_a_handler_uses_the_gate_it_is_given() -> None:
+    gate = BusDeadLetterHandler.bus_dead_letter_gate()
+    handler = BusDeadLetterHandler(
+        gates=FakeHumanGateRepository(), bus=RecordingBus(), owner=OWNER, gate=gate
+    )
+    assert handler._gate is gate

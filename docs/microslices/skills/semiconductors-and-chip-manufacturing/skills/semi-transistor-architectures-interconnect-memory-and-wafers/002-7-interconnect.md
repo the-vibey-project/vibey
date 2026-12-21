@@ -1,7 +1,7 @@
 ---
 id: skill-7-interconnect-4968b8a435
 purpose: 7 interconnect
-source: src/vibey_tools/skills/plugins/semiconductors-and-chip-manufacturing/skills/semi-transistor-architectures-interconnect-memory-and-wafers/SKILL.md
+source: plugins/semiconductors-and-chip-manufacturing/skills/semi-transistor-architectures-interconnect-memory-and-wafers/SKILL.md
 requires: ["skill-6-transistor-architectures-a07aa81560"]
 links: ["skill-8-memory-d71cdea313"]
 ---

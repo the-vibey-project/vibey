@@ -1,7 +1,7 @@
 ---
 id: skill-sources-and-caveats-e3e71b0ac1
 purpose: sources and caveats
-source: src/vibey_tools/skills/plugins/consumer-bankruptcy/skills/chapter-7-bankruptcy-south-carolina/SKILL.md
+source: plugins/consumer-bankruptcy/skills/chapter-7-bankruptcy-south-carolina/SKILL.md
 requires: ["skill-12-questions-that-decide-the-path-eb53d22e2f"]
 links: []
 ---

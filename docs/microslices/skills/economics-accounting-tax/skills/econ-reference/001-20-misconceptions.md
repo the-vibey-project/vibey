@@ -1,7 +1,7 @@
 ---
 id: skill-20-misconceptions-9db3593717
 purpose: 20 misconceptions
-source: src/vibey_tools/skills/plugins/economics-accounting-tax/skills/econ-reference/SKILL.md
+source: plugins/economics-accounting-tax/skills/econ-reference/SKILL.md
 requires: []
 links: ["skill-21-what-moved-verified-august-2026-8d88bc19b4"]
 ---

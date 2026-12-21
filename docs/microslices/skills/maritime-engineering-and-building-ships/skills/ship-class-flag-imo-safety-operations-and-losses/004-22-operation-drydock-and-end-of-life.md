@@ -1,7 +1,7 @@
 ---
 id: skill-22-operation-drydock-and-end-of-life-36890c4640
 purpose: 22 operation drydock and end of life
-source: src/vibey_tools/skills/plugins/maritime-engineering-and-building-ships/skills/ship-class-flag-imo-safety-operations-and-losses/SKILL.md
+source: plugins/maritime-engineering-and-building-ships/skills/ship-class-flag-imo-safety-operations-and-losses/SKILL.md
 requires: ["skill-21-small-craft-and-boatbuilding-9d9119c7ca"]
 links: ["skill-23-why-ships-are-lost-ce7704446b"]
 ---

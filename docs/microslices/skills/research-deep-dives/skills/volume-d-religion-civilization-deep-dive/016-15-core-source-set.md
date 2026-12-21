@@ -1,7 +1,7 @@
 ---
 id: skill-15-core-source-set-1beb2b6e15
 purpose: 15 core source set
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-d-religion-civilization-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-d-religion-civilization-deep-dive/SKILL.md
 requires: ["skill-14-common-errors-89efb92b20"]
 links: ["skill-limits-b6e2f7125e"]
 ---

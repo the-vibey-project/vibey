@@ -6,13 +6,13 @@ Issue #136 (rewrite: `issue-audit/updates/136.md`, "Proposed child issues" 2, sl
 for two classes the snapshot names as excluded today:
 `("commit-comment", "Comments on commits are not read.")` and
 `("repository-metadata", "The repository object and its settings are not read.")`
-(`src/vibey_tools/gh/vibey_gh/forge_snapshot.py:148` and `:156`). #145 wants settings
+(`src/vibey/infrastructure/gh/forge_snapshot.py:148` and `:156`). #145 wants settings
 "read back" to detect drift against the declared profile (`issue-audit/updates/145.md`, Scope
 §3). The coordinator places every capture of both issues here, in the snapshot.
 
 Ratified law: 7.c, "What the ledger does not hold is a gap to be closed", and "secrets,
 credentials and people's private details are redacted where they would appear, and the
-redaction is itself recorded — never a silent omission" (`src/vibey_tools/gh/docs/doctrines.md:82-91`);
+redaction is itself recorded — never a silent omission" (`docs/governance/doctrines.md:82-91`);
 10.f, a class the forge would not answer for is "could not look", never "nothing there"
 (`doctrines.md:419`); 12.c, declared and configurable (`doctrines.md:455`). GitHub's
 repository object carries `temp_clone_token` (a short-lived clone credential) for private
@@ -23,7 +23,7 @@ the same way. No host-specific code: the suite runs unchanged on Arch Linux and 
 `doctrines.md:326-333`).
 
 ## Required behaviour
-All in `src/vibey_tools/gh/vibey_gh/forge_snapshot.py` unless named otherwise.
+All in `src/vibey/infrastructure/gh/forge_snapshot.py` unless named otherwise.
 1. `import copy` (before `import hashlib`, `:31`). A module constant, after `RESUME = "resume"`
    (`:73`):
    ```python
@@ -101,7 +101,7 @@ All in `src/vibey_tools/gh/vibey_gh/forge_snapshot.py` unless named otherwise.
 7. `_observed` (`:311-329`): the append becomes
    `observations.append((str(native_id), GithubForgeReader._redacted(item, spec.redact)))`.
    Every class passes through it; a class with no `redact` gets an equal copy.
-8. `src/vibey_tools/gh/docs/forge-snapshot.md`: `test/test_forge_snapshot.py:1143-1153`
+8. `docs/gh/forge-snapshot.md`: `test/test_forge_snapshot.py:1143-1153`
    (`test_the_schema_document_names_every_class_and_every_exclusion`) makes two table rows a
    code-owned contract, so edit exactly these rows and no other text:
    - append two rows to the end of "The files" table (it ends with the `tag.jsonl` row, `:138`).
@@ -116,10 +116,10 @@ All in `src/vibey_tools/gh/vibey_gh/forge_snapshot.py` unless named otherwise.
      `| `repository-metadata` | Not read. The settings vibey-gh manages are declared in `[repository_profile]`. |` (`:298`).
 
 ## Where to change
-- `src/vibey_tools/gh/vibey_gh/forge_snapshot.py` (behaviour 1-7).
-- `src/vibey_tools/gh/vibey_gh/interfaces/class_contracts.py` (behaviour 2, three lines).
-- `src/vibey_tools/gh/docs/forge-snapshot.md` (behaviour 8, four table rows only).
-- `src/vibey_tools/gh/test/test_forge_snapshot.py`: the fixture edits below, then append the
+- `src/vibey/infrastructure/gh/forge_snapshot.py` (behaviour 1-7).
+- `src/vibey/infrastructure/gh/interfaces/class_contracts.py` (behaviour 2, three lines).
+- `docs/gh/forge-snapshot.md` (behaviour 8, four table rows only).
+- `tests/infrastructure/gh/test_forge_snapshot.py`: the fixture edits below, then append the
   tests. Add `REDACTED` to the `from vibey_gh.forge_snapshot import (` block (`:30-45`).
   Fixture edits (use `edit_file`; each anchor is unique):
   1. `World` fields: directly above `\n    @classmethod\n    def seeded(cls, per_page: int = 100) -> World:`
@@ -188,7 +188,7 @@ All in `src/vibey_tools/gh/vibey_gh/forge_snapshot.py` unless named otherwise.
      `    }\n    for name in NAMES:\n        records = lines(snap / f"{name}.jsonl")` with
      `        "repository-metadata": (1, 0, 1),\n        "commit-comment": (1, 0, 1),\n    }\n    for name in NAMES:\n        records = lines(snap / f"{name}.jsonl")`.
   Change no other existing test.
-- Then run `python -m black vibey_gh test` and `isort vibey_gh test` from `src/vibey_tools/gh`.
+- Then run `python -m black vibey_gh test` and `isort vibey_gh test` from `src/vibey/infrastructure/gh`.
 
 ## Acceptance criteria
 - [ ] `repository-metadata` and `commit-comment` are in `CLASSES` and not in `EXCLUDED`;
@@ -199,12 +199,12 @@ All in `src/vibey_tools/gh/vibey_gh/forge_snapshot.py` unless named otherwise.
 - [ ] A `temp_clone_token` value is stored as `"[REDACTED]"`, never as the token; a null one stays null.
 - [ ] A 404 on the repository object is `could-not-look` with the forge's words, and nothing is written.
 - [ ] Every existing test passes with only the fixture edits listed above.
-- [ ] `cd src/vibey_tools/gh && python -m pytest -q` passes with the 100% line and branch floor
+- [ ] `cd src/vibey/infrastructure/gh && python -m pytest -q` passes with the 100% line and branch floor
       (`pyproject.toml:64-70`).
 
 ## Tests to write first (TDD)
 No test leaves the machine or patches an import: every test drives the reader through the file's `World` and the `fake_gh` fixture, a scripted `gh` executable behind the `GhTransport` injected into `GithubForgeReader` (`test/conftest.py:87-156`). No `mock.patch`, no `monkeypatch.setattr`, no `MagicMock`.
-Append to `src/vibey_tools/gh/test/test_forge_snapshot.py`:
+Append to `tests/infrastructure/gh/test_forge_snapshot.py`:
 - `test_repository_metadata_is_one_record_of_the_repository_object` —
   `capture(classes=["repository-metadata"])`: one record, `native_id == "42"`,
   `native_class == "repository"`, `payload == world.repository`, and
@@ -232,7 +232,7 @@ Append to `src/vibey_tools/gh/test/test_forge_snapshot.py`:
 
 ## Checks the lane must run (all must pass)
 ```bash
-cd src/vibey_tools/gh
+cd src/vibey/infrastructure/gh
 python -c "import vibey_gh, black, isort, yaml" || python -m pip install -e ".[dev]"
 python -m pytest -q --no-cov test/test_forge_snapshot.py test/test_forge_adapters.py
 python -m pytest -q          # the whole suite; pyproject.toml:64-70 fails it under 100% line+branch

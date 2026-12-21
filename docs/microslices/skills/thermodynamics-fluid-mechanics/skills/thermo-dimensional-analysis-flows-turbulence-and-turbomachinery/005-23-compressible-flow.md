@@ -1,7 +1,7 @@
 ---
 id: skill-23-compressible-flow-e6a1406c98
 purpose: 23 compressible flow
-source: src/vibey_tools/skills/plugins/thermodynamics-fluid-mechanics/skills/thermo-dimensional-analysis-flows-turbulence-and-turbomachinery/SKILL.md
+source: plugins/thermodynamics-fluid-mechanics/skills/thermo-dimensional-analysis-flows-turbulence-and-turbomachinery/SKILL.md
 requires: ["skill-22-turbulence-294ce32103"]
 links: ["skill-24-turbomachinery-8afba2a973"]
 ---

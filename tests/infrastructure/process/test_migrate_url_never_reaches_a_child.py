@@ -12,13 +12,19 @@ from pathlib import Path
 
 import pytest
 
-from vibey.infrastructure.azure.az_cli import AzCliSubprocessExecutor
-from vibey.infrastructure.build.gate_runner import SubprocessGateRunner
-from vibey.infrastructure.engines.descriptors import BY_ENGINE_ID
-from vibey.infrastructure.engines.engine_environment import EngineEnvironmentPolicy
-from vibey.infrastructure.git.clean_env import CleanGitEnvSubprocessExecutor
-from vibey.infrastructure.skills_context import VibeySkillsContextCompiler
-from vibey.infrastructure.workflows.gh_workflows import GhCliSubprocessExecutor
+from vibey.infrastructure.engine.services.az_cli_subprocess_executor import AzCliSubprocessExecutor
+from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
+    ClaudeloopLocalDescriptors,
+)
+from vibey.infrastructure.engine.services.clean_git_env_subprocess_executor import (
+    CleanGitEnvSubprocessExecutor,
+)
+from vibey.infrastructure.engine.services.engine_environment_policy import EngineEnvironmentPolicy
+from vibey.infrastructure.engine.services.gh_cli_subprocess_executor import GhCliSubprocessExecutor
+from vibey.infrastructure.engine.services.subprocess_gate_runner import SubprocessGateRunner
+from vibey.infrastructure.engine.services.vibey_skills_context_compiler import (
+    VibeySkillsContextCompiler,
+)
 
 _NAME = "VIBEY_PG_MIGRATE_URL"
 
@@ -28,9 +34,11 @@ def _worker_holds_the_owner_dsn(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv(_NAME, "postgresql://vibey_owner:secret@db/vibey")
 
 
-@pytest.mark.parametrize("engine", sorted(BY_ENGINE_ID, key=lambda e: e.value))
+@pytest.mark.parametrize(
+    "engine", sorted(ClaudeloopLocalDescriptors.by_engine_id(), key=lambda e: e.value)
+)
 def test_no_engine_session_receives_it(engine: object) -> None:
-    descriptor = BY_ENGINE_ID[engine]  # type: ignore[index]
+    descriptor = ClaudeloopLocalDescriptors.by_engine_id()[engine]  # type: ignore[index]
     env = EngineEnvironmentPolicy().environment(descriptor).build()
     assert _NAME not in env
 

@@ -5,17 +5,15 @@ from typing import Any
 
 import pytest
 
-from vibey.application.conformance import ConformanceReport, run_conformance
-from vibey.domain.capacity import CreditsExhausted
-from vibey.domain.engine import EngineId
-from vibey.infrastructure.engines.classify import CREDITS_FIXTURES
-from vibey.infrastructure.engines.descriptors import (
-    ALL_DESCRIPTORS,
-    CLAUDELOOP,
-    GPTOSSLOOP,
-    QWENLOOP,
+from vibey.application.engine.contracts.conformance_report import ConformanceReport
+from vibey.application.engine.services.conformance import Conformance
+from vibey.domain.engine.models.credits_exhausted import CreditsExhausted
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.infrastructure.engine.services.classify_support import ClassifySupport
+from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
+    ClaudeloopLocalDescriptors,
 )
-from vibey.infrastructure.engines.scripted import ScriptedEngine
+from vibey.infrastructure.engine.services.scripted_engine import ScriptedEngine
 
 
 async def _conformance(adapter: Any, **kwargs: Any) -> ConformanceReport:
@@ -25,17 +23,19 @@ async def _conformance(adapter: Any, **kwargs: Any) -> ConformanceReport:
     file they are ten and thirty seconds of nothing, per test. A test of a window passes its own."""
     kwargs.setdefault("verdict_poll_seconds", 0.1)
     kwargs.setdefault("run_dir_poll_seconds", 1.0)
-    return await run_conformance(adapter, **kwargs)
+    return await Conformance.run_conformance(adapter, **kwargs)
 
 
 def _fixtures_for(engine_id: EngineId) -> list[tuple[str, dict[str, object], type]]:
-    return [("credits", CREDITS_FIXTURES[engine_id], CreditsExhausted)]
+    return [("credits", ClassifySupport.CREDITS_FIXTURES[engine_id], CreditsExhausted)]
 
 
 async def test_scripted_engine_passes_full_conformance(tmp_path: Path) -> None:
-    engine = ScriptedEngine(descriptor=CLAUDELOOP, base_dir=tmp_path)
+    engine = ScriptedEngine(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path)
 
-    report = await _conformance(engine, capacity_fixtures=_fixtures_for(CLAUDELOOP.engine_id))
+    report = await _conformance(
+        engine, capacity_fixtures=_fixtures_for(ClaudeloopLocalDescriptors.CLAUDELOOP.engine_id)
+    )
 
     assert report.ok, [c for c in report.checks if not c.ok]
     assert {c.name for c in report.checks} == {
@@ -51,7 +51,9 @@ async def test_scripted_engine_passes_full_conformance(tmp_path: Path) -> None:
     }
 
 
-@pytest.mark.parametrize("descriptor", ALL_DESCRIPTORS, ids=lambda d: d.engine_id.value)
+@pytest.mark.parametrize(
+    "descriptor", ClaudeloopLocalDescriptors.all_descriptors(), ids=lambda d: d.engine_id.value
+)
 async def test_all_four_scripted_descriptors_pass_conformance(descriptor, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
     engine = ScriptedEngine(descriptor=descriptor, base_dir=tmp_path)
 
@@ -62,12 +64,12 @@ async def test_all_four_scripted_descriptors_pass_conformance(descriptor, tmp_pa
 
 async def test_explicit_trivial_worktree_is_used(tmp_path: Path) -> None:
     """Passing an explicit trivial_worktree covers the False branch at line 38."""
-    engine = ScriptedEngine(descriptor=CLAUDELOOP, base_dir=tmp_path)
+    engine = ScriptedEngine(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path)
     custom_worktree = str(tmp_path / "custom-conformance")
 
     report = await _conformance(
         engine,
-        capacity_fixtures=_fixtures_for(CLAUDELOOP.engine_id),
+        capacity_fixtures=_fixtures_for(ClaudeloopLocalDescriptors.CLAUDELOOP.engine_id),
         trivial_worktree=custom_worktree,
     )
 
@@ -75,7 +77,7 @@ async def test_explicit_trivial_worktree_is_used(tmp_path: Path) -> None:
 
 
 async def test_existing_trivial_worktree_refreshes_local_git_identity(tmp_path: Path) -> None:
-    engine = ScriptedEngine(descriptor=CLAUDELOOP, base_dir=tmp_path)
+    engine = ScriptedEngine(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path)
     existing_worktree = tmp_path / "existing-conformance"
     existing_worktree.mkdir()
     subprocess.run(("git", "init", "-q", str(existing_worktree)), check=True)
@@ -90,7 +92,7 @@ async def test_existing_trivial_worktree_refreshes_local_git_identity(tmp_path: 
 
     report = await _conformance(
         engine,
-        capacity_fixtures=_fixtures_for(CLAUDELOOP.engine_id),
+        capacity_fixtures=_fixtures_for(ClaudeloopLocalDescriptors.CLAUDELOOP.engine_id),
         trivial_worktree=str(existing_worktree),
     )
 
@@ -116,7 +118,9 @@ async def test_existing_trivial_worktree_refreshes_local_git_identity(tmp_path: 
 
 
 async def test_not_installed_fails_binary_check_without_crashing(tmp_path: Path) -> None:
-    engine = ScriptedEngine(descriptor=CLAUDELOOP, base_dir=tmp_path, installed=False)
+    engine = ScriptedEngine(
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path, installed=False
+    )
 
     report = await _conformance(engine)
 
@@ -131,7 +135,7 @@ async def test_a_deliberately_broken_descriptor_is_detected_not_crashed_on(
     """The M3 exit condition, verbatim: a deliberately-broken descriptor is
     detected, not crashed on."""
     engine = ScriptedEngine(
-        descriptor=CLAUDELOOP,
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP,
         base_dir=tmp_path,
         help_text="--preset low",  # missing most of the claimed flags
     )
@@ -150,7 +154,7 @@ async def test_a_plan_flag_is_a_claimed_flag_the_help_must_show(tmp_path: Path) 
     lists it, and a help text without it fails the check naming it."""
     from dataclasses import replace
 
-    flagged = replace(CLAUDELOOP, plan_flag="--plan")
+    flagged = replace(ClaudeloopLocalDescriptors.CLAUDELOOP, plan_flag="--plan")
 
     shown = await _conformance(ScriptedEngine(descriptor=flagged, base_dir=tmp_path / "a"))
     assert next(c for c in shown.checks if c.name == "flags").ok is True
@@ -158,7 +162,9 @@ async def test_a_plan_flag_is_a_claimed_flag_the_help_must_show(tmp_path: Path) 
     without = ScriptedEngine(
         descriptor=flagged,
         base_dir=tmp_path / "b",
-        help_text=ScriptedEngine(descriptor=CLAUDELOOP, base_dir=tmp_path / "c").help_text,
+        help_text=ScriptedEngine(
+            descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "c"
+        ).help_text,
     )
     flags = next(c for c in (await _conformance(without)).checks if c.name == "flags")
     assert flags.ok is False
@@ -166,7 +172,13 @@ async def test_a_plan_flag_is_a_claimed_flag_the_help_must_show(tmp_path: Path) 
 
 
 @pytest.mark.parametrize(
-    "descriptor", [CLAUDELOOP, GPTOSSLOOP, QWENLOOP], ids=lambda d: d.engine_id.value
+    "descriptor",
+    [
+        ClaudeloopLocalDescriptors.CLAUDELOOP,
+        ClaudeloopLocalDescriptors.GPTOSSLOOP,
+        ClaudeloopLocalDescriptors.QWENLOOP,
+    ],
+    ids=lambda d: d.engine_id.value,
 )
 async def test_capabilities_flag_is_checked_against_help(descriptor, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
     """The flag a runner takes its capability document by (SP-LOOPS Phase 4, R1; Phase 5, R3
@@ -192,11 +204,13 @@ async def test_capabilities_flag_is_checked_against_help(descriptor, tmp_path: P
 
 
 async def test_wrong_capacity_mapping_is_caught_by_capacity_map_check(tmp_path: Path) -> None:
-    engine = ScriptedEngine(descriptor=CLAUDELOOP, base_dir=tmp_path)
+    engine = ScriptedEngine(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path)
     # Deliberately assert the wrong expected type for a real credits fixture.
-    from vibey.domain.capacity import WindowExhausted
+    from vibey.domain.engine.models.window_exhausted import WindowExhausted
 
-    bad_fixtures = [("credits", CREDITS_FIXTURES[EngineId.CLAUDELOOP], WindowExhausted)]
+    bad_fixtures = [
+        ("credits", ClassifySupport.CREDITS_FIXTURES[EngineId.CLAUDELOOP], WindowExhausted)
+    ]
 
     report = await _conformance(engine, capacity_fixtures=bad_fixtures)
 
@@ -206,7 +220,7 @@ async def test_wrong_capacity_mapping_is_caught_by_capacity_map_check(tmp_path: 
 
 async def test_missing_done_marker_fails_that_check_only(tmp_path: Path) -> None:
     engine = ScriptedEngine(
-        descriptor=CLAUDELOOP,
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP,
         base_dir=tmp_path,
         script=[
             {"kind": "SessionSeeded", "at": "2026-01-01T00:00:00+00:00", "payload": {}},
@@ -226,7 +240,7 @@ async def test_adapter_without_help_text_fails_the_flags_check(tmp_path: Path) -
     class _NoHelpTextAdapter(ScriptedEngine):
         pass
 
-    engine = _NoHelpTextAdapter(descriptor=CLAUDELOOP, base_dir=tmp_path)
+    engine = _NoHelpTextAdapter(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path)
     del engine.help_text  # slotted dataclass: remove the attribute entirely
 
     report = await _conformance(engine)
@@ -237,13 +251,13 @@ async def test_adapter_without_help_text_fails_the_flags_check(tmp_path: Path) -
 
 
 async def test_version_below_minimum_fails_the_binary_check(tmp_path: Path) -> None:
-    from vibey.application.dto import PreflightResult
+    from vibey.application.engine.contracts.preflight_result import PreflightResult
 
     class _OldVersionAdapter(ScriptedEngine):
         async def preflight(self) -> PreflightResult:
             return PreflightResult(installed=True, version="0.0.1", auth_ok=True)
 
-    engine = _OldVersionAdapter(descriptor=CLAUDELOOP, base_dir=tmp_path)
+    engine = _OldVersionAdapter(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path)
 
     report = await _conformance(engine)
 
@@ -259,7 +273,9 @@ async def test_adapter_start_raising_fails_downstream_checks_without_crashing(
         async def start(self, spec):  # type: ignore[no-untyped-def, override]
             raise RuntimeError("disk full")
 
-    engine = _BrokenStartAdapter(descriptor=CLAUDELOOP, base_dir=tmp_path)
+    engine = _BrokenStartAdapter(
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path
+    )
 
     report = await _conformance(engine)
 
@@ -280,7 +296,7 @@ async def test_run_dir_shape_waits_for_a_slow_real_engine_instead_of_racing_it(
     import asyncio
     import json
 
-    from vibey.application.dto import RunHandle
+    from vibey.application.engine.contracts.run_handle import RunHandle
 
     class _SlowToWriteAdapter(ScriptedEngine):
         async def start(self, spec):  # type: ignore[no-untyped-def, override]
@@ -302,7 +318,9 @@ async def test_run_dir_shape_waits_for_a_slow_real_engine_instead_of_racing_it(
                 run_id=spec.run_id, engine_id=self.descriptor.engine_id, run_dir=run_dir, pid=None
             )
 
-    engine = _SlowToWriteAdapter(descriptor=CLAUDELOOP, base_dir=tmp_path)
+    engine = _SlowToWriteAdapter(
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path
+    )
 
     report = await _conformance(engine)
 
@@ -315,7 +333,7 @@ async def test_missing_snapshot_fails_snapshot_schema_check(tmp_path: Path) -> N
         async def snapshot(self, handle):  # type: ignore[no-untyped-def, override]
             return None
 
-    engine = _NoSnapshotAdapter(descriptor=CLAUDELOOP, base_dir=tmp_path)
+    engine = _NoSnapshotAdapter(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path)
 
     report = await _conformance(engine)
 
@@ -326,7 +344,7 @@ async def test_missing_snapshot_fails_snapshot_schema_check(tmp_path: Path) -> N
 
 async def test_structured_verdict_claimed_but_missing_fails_that_check(tmp_path: Path) -> None:
     engine = ScriptedEngine(
-        descriptor=CLAUDELOOP,
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP,
         base_dir=tmp_path,
         script=[
             {
@@ -345,11 +363,15 @@ async def test_structured_verdict_claimed_but_missing_fails_that_check(tmp_path:
 
 
 async def test_structured_verdict_not_claimed_is_ok(tmp_path: Path) -> None:
-    from vibey.infrastructure.engines.descriptors import CLAUDELOOP_LOCAL
+    from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
+        ClaudeloopLocalDescriptors,
+    )
 
     # claudeloop-local's descriptor omits STRUCTURED_VERDICT until conformance proves it
     # for the configured local model (§1: "partial").
-    engine = ScriptedEngine(descriptor=CLAUDELOOP_LOCAL, base_dir=tmp_path)
+    engine = ScriptedEngine(
+        descriptor=ClaudeloopLocalDescriptors.claudeloop_local(), base_dir=tmp_path
+    )
 
     report = await _conformance(engine)
 
@@ -370,7 +392,7 @@ async def test_a_missing_snapshot_fails_the_run_dir_shape_check(tmp_path: Path) 
             return handle
 
     engine = _NoSnapshot(
-        descriptor=CLAUDELOOP,
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP,
         base_dir=tmp_path,
         script=[{"kind": "SessionSeeded", "at": "2026-01-01T00:00:00+00:00", "payload": {}}],
     )
@@ -393,7 +415,7 @@ async def test_an_adapter_that_raises_fails_the_control_plane_check_rather_than_
             raise RuntimeError("inbox is not writable")
 
     engine = _RaisingInbox(
-        descriptor=CLAUDELOOP,
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP,
         base_dir=tmp_path,
         script=[{"kind": "SessionSeeded", "at": "2026-01-01T00:00:00+00:00", "payload": {}}],
     )
@@ -413,7 +435,7 @@ async def test_late_verdict_is_found_by_the_bounded_re_tail(tmp_path: Path) -> N
     import json as _json
 
     engine = ScriptedEngine(
-        descriptor=CLAUDELOOP,
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP,
         base_dir=tmp_path,
         script=[
             {
@@ -445,7 +467,7 @@ async def test_late_verdict_is_found_by_the_bounded_re_tail(tmp_path: Path) -> N
                                 "at": "2026-01-01T00:00:01+00:00",
                                 "payload": {
                                     "complete": True,
-                                    "done_marker": CLAUDELOOP.done_marker,
+                                    "done_marker": ClaudeloopLocalDescriptors.CLAUDELOOP.done_marker,
                                 },
                             }
                         )
@@ -470,7 +492,7 @@ async def test_terminal_meta_status_is_accepted_as_completion_evidence(tmp_path:
     itself trusts to stop reading. Requiring the event alone once marked a
     fully working engine ineligible for rotation."""
     engine = ScriptedEngine(
-        descriptor=CLAUDELOOP,
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP,
         base_dir=tmp_path,
         script=[
             {"kind": "SessionSeeded", "at": "2026-01-01T00:00:00+00:00", "payload": {}},
@@ -488,7 +510,7 @@ async def test_terminal_meta_status_is_accepted_as_completion_evidence(tmp_path:
 async def test_a_non_finished_meta_status_is_not_completion_evidence(tmp_path: Path) -> None:
     """ "failed" and "stopped" are terminal but are not completion."""
     engine = ScriptedEngine(
-        descriptor=CLAUDELOOP,
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP,
         base_dir=tmp_path,
         script=[
             {"kind": "SessionSeeded", "at": "2026-01-01T00:00:00+00:00", "payload": {}},
@@ -520,7 +542,7 @@ class _MetaMangling(ScriptedEngine):
 
 async def test_absent_meta_json_leaves_the_done_marker_check_failing(tmp_path: Path) -> None:
     engine = _MetaMangling(
-        descriptor=CLAUDELOOP,
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP,
         base_dir=tmp_path,
         script=[{"kind": "SessionSeeded", "at": "2026-01-01T00:00:00+00:00", "payload": {}}],
     )
@@ -534,7 +556,7 @@ async def test_absent_meta_json_leaves_the_done_marker_check_failing(tmp_path: P
 async def test_unreadable_meta_json_is_treated_as_no_evidence_not_a_crash(tmp_path: Path) -> None:
     """A half-written meta.json must fail the check, never the suite."""
     engine = _MetaMangling(
-        descriptor=CLAUDELOOP,
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP,
         base_dir=tmp_path,
         script=[{"kind": "SessionSeeded", "at": "2026-01-01T00:00:00+00:00", "payload": {}}],
     )

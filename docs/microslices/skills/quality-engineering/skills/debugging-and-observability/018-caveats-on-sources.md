@@ -1,7 +1,7 @@
 ---
 id: skill-caveats-on-sources-4a67fc72c3
 purpose: caveats on sources
-source: src/vibey_tools/skills/plugins/quality-engineering/skills/debugging-and-observability/SKILL.md
+source: plugins/quality-engineering/skills/debugging-and-observability/SKILL.md
 requires: ["skill-quick-reference-decision-thresholds-1b12b8a372"]
 links: []
 ---

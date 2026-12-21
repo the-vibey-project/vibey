@@ -1,7 +1,7 @@
 ---
 id: skill-7-construction-sequencing-codes-and-permitting-723e9e9178
 purpose: 7 construction sequencing codes and permitting
-source: src/vibey_tools/skills/plugins/building-a-homestead/skills/homestead-services-sequencing-and-codes/SKILL.md
+source: plugins/building-a-homestead/skills/homestead-services-sequencing-and-codes/SKILL.md
 requires: ["skill-6-building-services-mep-and-fire-safety-8bf3a323cc"]
 links: []
 ---

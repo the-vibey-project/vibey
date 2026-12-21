@@ -228,7 +228,7 @@ for it within a bound and then find the other window's work already done.
 
 This decision binds how every surface a model drives may act on a person's computer, so
 ADR-0020 requires a proposed sub-doctrine alongside it. It is proposed in its own change to
-`src/vibey_tools/gh/docs/doctrines.md`; only the operator's merge ratifies it (Article II.3;
+`docs/governance/doctrines.md`; only the operator's merge ratifies it (Article II.3;
 SD-01):
 
 > **12.q — a driven surface acts within a declared grant** *(proposed; ratification requires

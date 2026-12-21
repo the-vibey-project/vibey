@@ -1,7 +1,7 @@
 ---
 id: skill-5-prior-knowledge-schemas-and-expertise-8795b765ee
 purpose: 5 prior knowledge schemas and expertise
-source: src/vibey_tools/skills/plugins/pedagogy-and-the-study-of-learning/skills/pedagogy-reliability-memory-cognitive-load-and-robust-effects/SKILL.md
+source: plugins/pedagogy-and-the-study-of-learning/skills/pedagogy-reliability-memory-cognitive-load-and-robust-effects/SKILL.md
 requires: ["skill-4-the-robust-effects-b8515e41df"]
 links: ["skill-6-motivation-cba20938fb"]
 ---

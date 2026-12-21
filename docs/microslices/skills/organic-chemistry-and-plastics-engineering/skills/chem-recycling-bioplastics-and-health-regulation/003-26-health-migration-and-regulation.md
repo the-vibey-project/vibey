@@ -1,7 +1,7 @@
 ---
 id: skill-26-health-migration-and-regulation-76308bb03e
 purpose: 26 health migration and regulation
-source: src/vibey_tools/skills/plugins/organic-chemistry-and-plastics-engineering/skills/chem-recycling-bioplastics-and-health-regulation/SKILL.md
+source: plugins/organic-chemistry-and-plastics-engineering/skills/chem-recycling-bioplastics-and-health-regulation/SKILL.md
 requires: ["skill-25-bioplastics-honestly-5a0917309a"]
 links: []
 ---

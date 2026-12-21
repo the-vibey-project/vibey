@@ -1,7 +1,7 @@
 ---
 id: skill-5-the-electronics-you-actually-need-46edae03cc
 purpose: 5 the electronics you actually need
-source: src/vibey_tools/skills/plugins/diy-kit-dev/skills/maker-power-electronics-and-io/SKILL.md
+source: plugins/diy-kit-dev/skills/maker-power-electronics-and-io/SKILL.md
 requires: ["skill-4-power-read-this-section-4bf4b0ad9d"]
 links: ["skill-6-sensors-and-inputs-36883d5d02"]
 ---

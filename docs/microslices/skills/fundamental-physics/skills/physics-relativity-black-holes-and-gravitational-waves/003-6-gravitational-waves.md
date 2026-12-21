@@ -1,7 +1,7 @@
 ---
 id: skill-6-gravitational-waves-2214faac0b
 purpose: 6 gravitational waves
-source: src/vibey_tools/skills/plugins/fundamental-physics/skills/physics-relativity-black-holes-and-gravitational-waves/SKILL.md
+source: plugins/fundamental-physics/skills/physics-relativity-black-holes-and-gravitational-waves/SKILL.md
 requires: ["skill-5-black-holes-3ff236d34b"]
 links: []
 ---

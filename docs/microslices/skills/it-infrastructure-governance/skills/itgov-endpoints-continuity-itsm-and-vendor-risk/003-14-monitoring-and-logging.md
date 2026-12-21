@@ -1,7 +1,7 @@
 ---
 id: skill-14-monitoring-and-logging-fb711fd2cd
 purpose: 14 monitoring and logging
-source: src/vibey_tools/skills/plugins/it-infrastructure-governance/skills/itgov-endpoints-continuity-itsm-and-vendor-risk/SKILL.md
+source: plugins/it-infrastructure-governance/skills/itgov-endpoints-continuity-itsm-and-vendor-risk/SKILL.md
 requires: ["skill-13-backup-dr-and-continuity-1f63342bae"]
 links: ["skill-15-itsm-and-change-management-cb4cca018a"]
 ---

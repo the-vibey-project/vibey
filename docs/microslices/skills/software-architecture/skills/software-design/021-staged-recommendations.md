@@ -1,7 +1,7 @@
 ---
 id: skill-staged-recommendations-4d477ee724
 purpose: staged recommendations
-source: src/vibey_tools/skills/plugins/software-architecture/skills/software-design/SKILL.md
+source: plugins/software-architecture/skills/software-design/SKILL.md
 requires: ["skill-cross-cutting-themes-53baf2e4b3"]
 links: ["skill-expert-s-diagnostic-questions-8f19f04847"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-part-10-phase-6-logging-and-observability-563c95eaba
 purpose: part 10 phase 6 logging and observability
-source: src/vibey_tools/skills/plugins/security-first-dev/skills/codebase-modernization/SKILL.md
+source: plugins/security-first-dev/skills/codebase-modernization/SKILL.md
 requires: ["skill-part-9-phase-5-test-coverage-and-security-tests-dfa732e247"]
 links: ["skill-part-11-phase-7-devsecops-pipeline-installation-270a561894"]
 ---

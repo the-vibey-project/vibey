@@ -1,7 +1,7 @@
 ---
 id: skill-11-password-storage-and-kdfs-d663c948e2
 purpose: 11 password storage and kdfs
-source: src/vibey_tools/skills/plugins/cryptography-and-encryption/skills/crypto-passwords-tls-pki-messaging-and-disk-encryption/SKILL.md
+source: plugins/cryptography-and-encryption/skills/crypto-passwords-tls-pki-messaging-and-disk-encryption/SKILL.md
 requires: []
 links: ["skill-12-tls-c7dfa7b3e8"]
 ---

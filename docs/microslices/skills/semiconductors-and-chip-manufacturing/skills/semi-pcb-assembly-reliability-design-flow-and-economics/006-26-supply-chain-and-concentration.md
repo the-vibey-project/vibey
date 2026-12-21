@@ -1,7 +1,7 @@
 ---
 id: skill-26-supply-chain-and-concentration-f475ce4f12
 purpose: 26 supply chain and concentration
-source: src/vibey_tools/skills/plugins/semiconductors-and-chip-manufacturing/skills/semi-pcb-assembly-reliability-design-flow-and-economics/SKILL.md
+source: plugins/semiconductors-and-chip-manufacturing/skills/semi-pcb-assembly-reliability-design-flow-and-economics/SKILL.md
 requires: ["skill-25-economics-7d519aa5d1"]
 links: []
 ---

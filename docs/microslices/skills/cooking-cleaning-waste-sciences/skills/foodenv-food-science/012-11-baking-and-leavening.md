@@ -1,7 +1,7 @@
 ---
 id: skill-11-baking-and-leavening-e11adab656
 purpose: 11 baking and leavening
-source: src/vibey_tools/skills/plugins/cooking-cleaning-waste-sciences/skills/foodenv-food-science/SKILL.md
+source: plugins/cooking-cleaning-waste-sciences/skills/foodenv-food-science/SKILL.md
 requires: ["skill-10-fermentation-4aab5b0ae8"]
 links: []
 ---

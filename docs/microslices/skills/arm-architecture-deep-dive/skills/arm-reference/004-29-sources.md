@@ -1,7 +1,7 @@
 ---
 id: skill-29-sources-ea6514bdf3
 purpose: 29 sources
-source: src/vibey_tools/skills/plugins/arm-architecture-deep-dive/skills/arm-reference/SKILL.md
+source: plugins/arm-architecture-deep-dive/skills/arm-reference/SKILL.md
 requires: ["skill-28-numbers-45f0df2400"]
 links: ["skill-30-quick-reference-dc70ff65d0"]
 ---

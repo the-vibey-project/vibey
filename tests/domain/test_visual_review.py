@@ -3,16 +3,13 @@
 
 import pytest
 
-from vibey.domain.media import MediaAssetRecord, MediaAssetState
-from vibey.domain.visual_review import (
-    AssetDecision,
-    AssetStatus,
-    MediaDecisionRecord,
-    ReviewAnswerError,
-    parse_review_answer,
-    revised_prompt,
-    unresolved,
-)
+from vibey.domain.engine.models.asset_decision import AssetDecision
+from vibey.domain.engine.models.media_asset_record import MediaAssetRecord
+from vibey.domain.engine.models.media_asset_state import MediaAssetState
+from vibey.domain.engine.models.media_decision_record import MediaDecisionRecord
+from vibey.domain.engine.models.review_answer_error import ReviewAnswerError
+from vibey.domain.engine.services.asset_status import AssetStatus
+from vibey.domain.engine.services.visual_review import VisualReview
 
 IDS = ("home.hero", "home.chime")
 
@@ -79,8 +76,8 @@ def test_only_accepted_or_waived_resolves_an_asset() -> None:
     waived = AssetStatus("home.hero", ready, _decision(AssetDecision.WAIVED))
     regenerate = AssetStatus("home.hero", ready, _decision(AssetDecision.REGENERATE))
     assert accepted.resolved and waived.resolved and not regenerate.resolved
-    assert unresolved([accepted, waived]) == ()
-    assert len(unresolved([accepted, regenerate])) == 1
+    assert VisualReview.unresolved([accepted, waived]) == ()
+    assert len(VisualReview.unresolved([accepted, regenerate])) == 1
 
 
 def test_an_accepted_old_revision_does_not_cover_a_new_one() -> None:
@@ -89,7 +86,7 @@ def test_an_accepted_old_revision_does_not_cover_a_new_one() -> None:
 
 
 def test_an_answer_can_decide_assets_by_word_or_by_object() -> None:
-    parsed = parse_review_answer(
+    parsed = VisualReview.parse_review_answer(
         {
             "assets": {
                 "home.hero": {"decision": "Regenerate", "feedback": "  more red  "},
@@ -107,7 +104,7 @@ def test_an_answer_can_decide_assets_by_word_or_by_object() -> None:
 
 
 def test_accept_all_accepts_every_asset_and_a_named_one_overrides_it() -> None:
-    parsed = parse_review_answer(
+    parsed = VisualReview.parse_review_answer(
         {"accept_all": True, "assets": {"home.chime": "waive"}}, IDS, max_feedback_chars=50
     )
     assert not isinstance(parsed, ReviewAnswerError)
@@ -116,7 +113,7 @@ def test_accept_all_accepts_every_asset_and_a_named_one_overrides_it() -> None:
 
 
 def test_an_answer_may_arrive_nested_under_answers() -> None:
-    parsed = parse_review_answer(
+    parsed = VisualReview.parse_review_answer(
         {"answers": {"assets": {"home.hero": "accept"}}}, IDS, max_feedback_chars=50
     )
     assert not isinstance(parsed, ReviewAnswerError)
@@ -124,7 +121,7 @@ def test_an_answer_may_arrive_nested_under_answers() -> None:
 
 
 def test_rejecting_the_direction_carries_bounded_feedback() -> None:
-    parsed = parse_review_answer(
+    parsed = VisualReview.parse_review_answer(
         {"direction": "REJECT", "feedback": "x" * 99}, IDS, max_feedback_chars=10
     )
     assert not isinstance(parsed, ReviewAnswerError)
@@ -143,23 +140,25 @@ def test_rejecting_the_direction_carries_bounded_feedback() -> None:
     ],
 )
 def test_an_answer_with_anything_unknown_is_refused_whole(answer: dict[str, object]) -> None:
-    assert isinstance(parse_review_answer(answer, IDS, max_feedback_chars=50), ReviewAnswerError)
+    assert isinstance(
+        VisualReview.parse_review_answer(answer, IDS, max_feedback_chars=50), ReviewAnswerError
+    )
 
 
 def test_an_empty_answer_decides_nothing() -> None:
-    parsed = parse_review_answer({}, IDS, max_feedback_chars=50)
+    parsed = VisualReview.parse_review_answer({}, IDS, max_feedback_chars=50)
     assert not isinstance(parsed, ReviewAnswerError)
     assert parsed.intents == {} and not parsed.reject_direction
 
 
 def test_a_prompt_with_no_feedback_is_the_manifests_own() -> None:
-    assert revised_prompt("a red door", [], max_chars=100) == "a red door"
+    assert VisualReview.revised_prompt("a red door", [], max_chars=100) == "a red door"
 
 
 def test_feedback_is_appended_in_order_and_bounded_to_the_newest() -> None:
-    both = revised_prompt("a door", ["first", "second"], max_chars=100)
+    both = VisualReview.revised_prompt("a door", ["first", "second"], max_chars=100)
     assert both.index("first") < both.index("second") and both.startswith("a door")
-    bounded = revised_prompt("a door", ["first note", "second note"], max_chars=12)
+    bounded = VisualReview.revised_prompt("a door", ["first note", "second note"], max_chars=12)
     assert "second note" in bounded and "first note" not in bounded
-    clipped = revised_prompt("a door", ["y" * 50], max_chars=5)
+    clipped = VisualReview.revised_prompt("a door", ["y" * 50], max_chars=5)
     assert "yyyyy" in clipped and "yyyyyy" not in clipped

@@ -1,7 +1,7 @@
 ---
 id: skill-service-retirements-act-now-9f7d89fd95
 purpose: service retirements act now
-source: src/vibey_tools/skills/plugins/azure-cloud-infra/skills/azure-services-catalog/SKILL.md
+source: plugins/azure-cloud-infra/skills/azure-services-catalog/SKILL.md
 requires: ["skill-identity-zero-trust-85a9a15185"]
 links: ["skill-production-staging-roadmap-a102c1539d"]
 ---

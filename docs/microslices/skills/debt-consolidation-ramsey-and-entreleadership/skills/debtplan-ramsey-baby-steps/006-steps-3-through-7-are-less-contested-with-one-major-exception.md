@@ -1,7 +1,7 @@
 ---
 id: skill-steps-3-through-7-are-less-contested-with-one-major-exception-9a99453f5c
 purpose: steps 3 through 7 are less contested with one major exception
-source: src/vibey_tools/skills/plugins/debt-consolidation-ramsey-and-entreleadership/skills/debtplan-ramsey-baby-steps/SKILL.md
+source: plugins/debt-consolidation-ramsey-and-entreleadership/skills/debtplan-ramsey-baby-steps/SKILL.md
 requires: ["skill-when-income-stops-ramsey-s-pages-say-to-protect-the-four-walls-and-slow-the-plan-e03d4c7674"]
 links: ["skill-the-evidence-strong-on-behavior-weak-on-investment-math-6379bc0501"]
 ---

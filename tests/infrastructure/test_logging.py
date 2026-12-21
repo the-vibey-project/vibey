@@ -6,16 +6,10 @@ from pathlib import Path
 import pytest
 import structlog
 
-from vibey.domain.verbosity import LogPlan
-from vibey.infrastructure.logging import (
-    NullAppLogger,
-    StructlogAppLogger,
-    _redact_processor,
-    _tagged_json,
-    apply_third_party_level,
-    configure_logging,
-    get_logger,
-)
+from vibey.domain.engine.models.log_plan import LogPlan
+from vibey.infrastructure.engine.services.engine_logging import EngineLogging
+from vibey.infrastructure.engine.services.null_app_logger import NullAppLogger
+from vibey.infrastructure.engine.services.structlog_app_logger import StructlogAppLogger
 
 
 def _reset_logging() -> None:
@@ -27,7 +21,7 @@ def _reset_logging() -> None:
 def test_configure_logging_with_human_console(tmp_path: Path) -> None:
     _reset_logging()
     plan = LogPlan(level="DEBUG", include_third_party=False, include_payloads=False)
-    configure_logging(plan, human_console=True)
+    EngineLogging.configure_logging(plan, human_console=True)
 
     root = logging.getLogger()
     assert len(root.handlers) == 2  # human + json
@@ -36,7 +30,7 @@ def test_configure_logging_with_human_console(tmp_path: Path) -> None:
 def test_configure_logging_without_human_console(tmp_path: Path) -> None:
     _reset_logging()
     plan = LogPlan(level="INFO", include_third_party=False, include_payloads=False)
-    configure_logging(plan, human_console=False)
+    EngineLogging.configure_logging(plan, human_console=False)
 
     root = logging.getLogger()
     assert len(root.handlers) == 1  # json only
@@ -46,7 +40,7 @@ def test_configure_logging_with_log_file(tmp_path: Path) -> None:
     _reset_logging()
     log_file = tmp_path / "sub" / "test.log"
     plan = LogPlan(level="INFO", include_third_party=False, include_payloads=False)
-    configure_logging(plan, log_file=log_file, human_console=False)
+    EngineLogging.configure_logging(plan, log_file=log_file, human_console=False)
 
     root = logging.getLogger()
     assert len(root.handlers) == 2  # json + file
@@ -58,23 +52,23 @@ def test_configure_logging_with_log_file(tmp_path: Path) -> None:
 
 def test_apply_third_party_level_includes() -> None:
     plan = LogPlan(level="DEBUG", include_third_party=True, include_payloads=False)
-    apply_third_party_level(plan)
+    EngineLogging.apply_third_party_level(plan)
     assert logging.getLogger("asyncpg").level == logging.DEBUG
 
 
 def test_apply_third_party_level_excludes() -> None:
     plan = LogPlan(level="DEBUG", include_third_party=False, include_payloads=False)
-    apply_third_party_level(plan)
+    EngineLogging.apply_third_party_level(plan)
     assert logging.getLogger("asyncpg").level >= logging.WARNING
 
 
 def test_redact_processor() -> None:
-    result = _redact_processor(None, "info", {"event": "test", "key": "value"})
+    result = EngineLogging._redact_processor(None, "info", {"event": "test", "key": "value"})
     assert "event" in result
 
 
 def test_tagged_json() -> None:
-    renderer = _tagged_json("test_transport")
+    renderer = EngineLogging._tagged_json("test_transport")
     output = renderer(None, "info", {"event": "hello"})
     assert "test_transport" in output
     assert "hello" in output
@@ -83,17 +77,17 @@ def test_tagged_json() -> None:
 def test_get_logger() -> None:
     _reset_logging()
     plan = LogPlan(level="INFO", include_third_party=False, include_payloads=False)
-    configure_logging(plan, human_console=False)
-    logger = get_logger(component="test")
+    EngineLogging.configure_logging(plan, human_console=False)
+    logger = EngineLogging.get_logger(component="test")
     assert logger is not None
 
 
 def test_structlog_app_logger_with_bound() -> None:
     _reset_logging()
     plan = LogPlan(level="DEBUG", include_third_party=False, include_payloads=False)
-    configure_logging(plan, human_console=False)
+    EngineLogging.configure_logging(plan, human_console=False)
 
-    bound = get_logger(component="test")
+    bound = EngineLogging.get_logger(component="test")
     logger = StructlogAppLogger(bound=bound)
     logger.debug("d")
     logger.info("i")
@@ -107,7 +101,7 @@ def test_structlog_app_logger_with_bound() -> None:
 def test_structlog_app_logger_without_bound(capsys: pytest.CaptureFixture[str]) -> None:
     _reset_logging()
     plan = LogPlan(level="DEBUG", include_third_party=False, include_payloads=False)
-    configure_logging(plan, human_console=False)
+    EngineLogging.configure_logging(plan, human_console=False)
 
     logger = StructlogAppLogger(component="auto")
     logger.info("test")

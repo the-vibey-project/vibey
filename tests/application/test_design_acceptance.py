@@ -7,13 +7,17 @@ from uuid import UUID, uuid4
 import pytest
 
 from tests.application.fakes import FakeJobRepository
-from vibey.application.design import DesignEvent
-from vibey.application.design_acceptance import DesignAcceptanceService
-from vibey.application.dto import EnqueueRequest, ProjectRecord
-from vibey.domain.job import JobState
-from vibey.domain.ledger import EventKind, Provenance
-from vibey.domain.phase import Phase, VisualDecision
-from vibey.domain.spec import AcceptanceCriterion, DesignSpec
+from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
+from vibey.application.engine.contracts.project_record import ProjectRecord
+from vibey.application.engine.models.design_event import DesignEvent
+from vibey.application.engine.services.design_acceptance_service import DesignAcceptanceService
+from vibey.domain.engine.models.acceptance_criterion import AcceptanceCriterion
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.job_state import JobState
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.models.visual_decision import VisualDecision
+from vibey.domain.engine.services.design_spec import DesignSpec
 
 
 def spec() -> DesignSpec:

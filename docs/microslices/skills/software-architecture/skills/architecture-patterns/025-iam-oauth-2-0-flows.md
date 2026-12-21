@@ -1,7 +1,7 @@
 ---
 id: skill-iam-oauth-2-0-flows-3d72903975
 purpose: iam oauth 2 0 flows
-source: src/vibey_tools/skills/plugins/software-architecture/skills/architecture-patterns/SKILL.md
+source: plugins/software-architecture/skills/architecture-patterns/SKILL.md
 requires: ["skill-zero-trust-f3cb1ecbee"]
 links: ["skill-encryption-eb57256b0d"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-10-marketplaces-and-multi-party-payments-da2bffdb03
 purpose: 10 marketplaces and multi party payments
-source: src/vibey_tools/skills/plugins/ecommerce-development/skills/ecommerce-billing-tax-platforms-and-checkout/SKILL.md
+source: plugins/ecommerce-development/skills/ecommerce-billing-tax-platforms-and-checkout/SKILL.md
 requires: ["skill-9-subscriptions-and-billing-f3165c31c5"]
 links: ["skill-11-tax-and-cross-border-c9972da7e1"]
 ---

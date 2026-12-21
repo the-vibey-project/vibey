@@ -1,7 +1,7 @@
 ---
 id: skill-1-why-wireless-is-hard-bf2d28f6a6
 purpose: 1 why wireless is hard
-source: src/vibey_tools/skills/plugins/wireless-technologies-and-rf-engineering/skills/wireless-propagation-link-budget-modulation-antennas-spectrum/SKILL.md
+source: plugins/wireless-technologies-and-rf-engineering/skills/wireless-propagation-link-budget-modulation-antennas-spectrum/SKILL.md
 requires: ["skill-0-routing-4ec2d39d17"]
 links: ["skill-2-propagation-and-the-link-budget-9b6cd2fa09"]
 ---

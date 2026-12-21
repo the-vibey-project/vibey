@@ -1,7 +1,7 @@
 ---
 id: skill-research-brief-c57da9488e
 purpose: research brief
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/farm-building-business-preservation-research/SKILL.md
+source: plugins/research-deep-dives/skills/farm-building-business-preservation-research/SKILL.md
 requires: []
 links: ["skill-1-the-farm-as-an-engineered-production-system-377cd42789"]
 ---

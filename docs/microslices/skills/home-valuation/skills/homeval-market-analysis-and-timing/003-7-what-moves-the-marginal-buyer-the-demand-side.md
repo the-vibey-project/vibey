@@ -1,7 +1,7 @@
 ---
 id: skill-7-what-moves-the-marginal-buyer-the-demand-side-ab20dbc11e
 purpose: 7 what moves the marginal buyer the demand side
-source: src/vibey_tools/skills/plugins/home-valuation/skills/homeval-market-analysis-and-timing/SKILL.md
+source: plugins/home-valuation/skills/homeval-market-analysis-and-timing/SKILL.md
 requires: ["skill-6-indicators-exact-definitions-and-how-each-one-lies-b4c978d0c8"]
 links: ["skill-8-segmentation-never-average-across-tiers-2bd3d9cd88"]
 ---

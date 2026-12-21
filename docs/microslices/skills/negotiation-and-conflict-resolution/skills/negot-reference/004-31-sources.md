@@ -1,7 +1,7 @@
 ---
 id: skill-31-sources-ffa3f8adb9
 purpose: 31 sources
-source: src/vibey_tools/skills/plugins/negotiation-and-conflict-resolution/skills/negot-reference/SKILL.md
+source: plugins/negotiation-and-conflict-resolution/skills/negot-reference/SKILL.md
 requires: ["skill-30-concepts-14f6482f15"]
 links: ["skill-32-quick-reference-cf880f5423"]
 ---

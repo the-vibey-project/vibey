@@ -11,7 +11,7 @@
 schema = 1
 repository = "the-vibey-project/vibey"
 governance_url = "https://the-vibey-project.github.io/vibey/main/governance/constitution/"
-governance_path = "src/vibey_tools/gh/docs/constitution.md"
+governance_path = "docs/governance/constitution.md"
 release_tag = "vibey-v{version}"
 release_url = "https://github.com/the-vibey-project/vibey/releases/download/vibey-v{version}"
 committer_name = "vibey[bot]"
@@ -24,7 +24,20 @@ publisher = "workflow"
 workflow = ".github/workflows/vibey-engine.yml"
 job = "pypi"
 branches = ["main"]
-definition = ["pyproject.toml", ".github/workflows/vibey-engine.yml"]
+definition = [
+  "pyproject.toml",
+  ".github/workflows/vibey-engine.yml",
+  # The distribution's packaging inputs, moved to the root with the one tree (ADR-0115): the
+  # packaged marketplace manifest the wheel force-includes, the tenant sdist manifest and pip
+  # configuration, the runner requirement pins, and the typed sources the release pages compile.
+  "packaging/marketplace.packaged.json",
+  "packaging/bootstrap/MANIFEST.in",
+  "packaging/bootstrap/pip.ini",
+  "packaging/claudeloop/requirements.txt",
+  "packaging/gh-web/analytics.ts",
+  "packaging/gh-web/consent.ts",
+  "packaging/gh-web/math.ts",
+]
 excludes = "PostgreSQL, Ollama and its model, and the vendor engine CLIs (Claude Code, Codex); vibey doctor reports what is missing."
 grace_hours = 2
 probe = { url = "https://pypi.org/pypi/vibey-engine/{version}/json" }
@@ -37,7 +50,20 @@ publisher = "workflow"
 workflow = ".github/workflows/vibey-engine.yml"
 job = "testpypi"
 branches = ["develop"]
-definition = ["pyproject.toml", ".github/workflows/vibey-engine.yml"]
+definition = [
+  "pyproject.toml",
+  ".github/workflows/vibey-engine.yml",
+  # The distribution's packaging inputs, moved to the root with the one tree (ADR-0115): the
+  # packaged marketplace manifest the wheel force-includes, the tenant sdist manifest and pip
+  # configuration, the runner requirement pins, and the typed sources the release pages compile.
+  "packaging/marketplace.packaged.json",
+  "packaging/bootstrap/MANIFEST.in",
+  "packaging/bootstrap/pip.ini",
+  "packaging/claudeloop/requirements.txt",
+  "packaging/gh-web/analytics.ts",
+  "packaging/gh-web/consent.ts",
+  "packaging/gh-web/math.ts",
+]
 excludes = "The rehearsal build, the same vibey-engine distribution on TestPyPI: PostgreSQL, Ollama and its model, and the vendor engine CLIs are not included."
 grace_hours = 2
 probe = { url = "https://test.pypi.org/pypi/vibey-engine/{version}/json" }

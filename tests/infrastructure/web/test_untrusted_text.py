@@ -4,8 +4,10 @@ survives, and words, tabs and newlines are left as they were."""
 
 import pytest
 
-from vibey.infrastructure.web.interfaces import UntrustedTextInterface
-from vibey.infrastructure.web.untrusted_text import UntrustedText
+from vibey.infrastructure.engine.services.interfaces.untrusted_text_interface import (
+    UntrustedTextInterface,
+)
+from vibey.infrastructure.engine.services.untrusted_text import UntrustedText
 
 
 def test_the_class_honours_its_interface() -> None:

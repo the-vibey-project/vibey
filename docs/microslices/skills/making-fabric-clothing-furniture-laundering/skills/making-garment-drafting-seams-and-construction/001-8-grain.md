@@ -1,7 +1,7 @@
 ---
 id: skill-8-grain-3d6c60cdd8
 purpose: 8 grain
-source: src/vibey_tools/skills/plugins/making-fabric-clothing-furniture-laundering/skills/making-garment-drafting-seams-and-construction/SKILL.md
+source: plugins/making-fabric-clothing-furniture-laundering/skills/making-garment-drafting-seams-and-construction/SKILL.md
 requires: []
 links: ["skill-9-pattern-drafting-and-ease-f64c04987e"]
 ---

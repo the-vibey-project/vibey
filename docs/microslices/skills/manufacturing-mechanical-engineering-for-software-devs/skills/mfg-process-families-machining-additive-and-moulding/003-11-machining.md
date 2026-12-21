@@ -1,7 +1,7 @@
 ---
 id: skill-11-machining-55ef8929f3
 purpose: 11 machining
-source: src/vibey_tools/skills/plugins/manufacturing-mechanical-engineering-for-software-devs/skills/mfg-process-families-machining-additive-and-moulding/SKILL.md
+source: plugins/manufacturing-mechanical-engineering-for-software-devs/skills/mfg-process-families-machining-additive-and-moulding/SKILL.md
 requires: ["skill-10-casting-and-forming-47bbbcb21f"]
 links: ["skill-12-joining-f46c479225"]
 ---

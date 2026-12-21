@@ -82,9 +82,9 @@ def test_the_committed_javascript_is_what_the_typescript_compiles_to() -> None:
 
 
 WORKFLOW_FILES = (
-    "src/vibey_tools/gh/vibey_gh/templates/workflows",
+    "src/vibey/infrastructure/gh/templates/workflows",
     ".github/workflows",
-    "src/vibey_tools/gh/.github/workflows",
+    ".github/workflows",
 )
 
 
@@ -124,7 +124,7 @@ def test_no_inlined_asset_can_end_its_own_script_element() -> None:
     """
     import re
 
-    template = REPO / "src/vibey_tools/gh/vibey_gh/templates/workflows/release-surfaces.yml"
+    template = REPO / "src/vibey/infrastructure/gh/templates/workflows/release-surfaces.yml"
     lines = template.read_text(encoding="utf-8").splitlines()
     inlined: set[str] = set()
     for at, line in enumerate(lines):
@@ -135,7 +135,7 @@ def test_no_inlined_asset_can_end_its_own_script_element() -> None:
     assert {"analytics.js", "consent.js"} <= inlined, (
         f"expected the workflow to inline both, found {inlined}"
     )
-    assets = REPO / "src/vibey_tools/gh/docs/javascripts"
+    assets = REPO / "docs/javascripts"
     forbidden = re.compile(r"</script|<script|<!--", re.IGNORECASE)
     offenders = [
         f"{name}:{n}: {text.strip()[:70]}"

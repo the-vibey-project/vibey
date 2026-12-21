@@ -1,7 +1,7 @@
 ---
 id: skill-38-the-interpersonal-cost-of-cognitive-outliers-341d20e123
 purpose: 38 the interpersonal cost of cognitive outliers
-source: src/vibey_tools/skills/plugins/psychology-sociology-cultural-sciences/skills/psych-twice-exceptional-adults/SKILL.md
+source: plugins/psychology-sociology-cultural-sciences/skills/psych-twice-exceptional-adults/SKILL.md
 requires: ["skill-37-the-psychological-landscape-existential-distress-perfectionism-impostor-feelings-burnout-f1cc434a24"]
 links: ["skill-39-societal-context-415150bf25"]
 ---

@@ -2,7 +2,7 @@
 feat(measure): measurements are appended to the ledger, in their project or in the fleet ledger
 
 ## Why
-Sub-doctrine 8.g (`src/vibey_tools/gh/docs/doctrines.md:316-324`): "Measurements join the ledger
+Sub-doctrine 8.g (`docs/governance/doctrines.md:316-324`): "Measurements join the ledger
 (7.c)". 7.c (`:82-91`): the ledger holds "measurement (8.g) … with its time, its actor and its
 evidence, written as it happens", append-only, redactions recorded. This lane implements
 `MeasurementPort` (lane `gap-measure-port`) over the ledger's declared seam,

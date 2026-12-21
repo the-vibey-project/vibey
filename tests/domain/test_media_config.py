@@ -5,7 +5,9 @@ from typing import Any
 
 import pytest
 
-from vibey.domain.config import ConfigError, MediaConfig, parse_config
+from vibey.domain.engine.models.config_error import ConfigError
+from vibey.domain.engine.services.config import Config
+from vibey.domain.engine.services.media_config import MediaConfig
 
 
 def _media(**table: Any) -> MediaConfig:
@@ -154,10 +156,10 @@ def test_stored_media_that_is_not_a_table_is_refused() -> None:
 
 
 def test_parse_config_validates_media() -> None:
-    parsed = parse_config({"project": {"name": "x"}, "media": {"poll_seconds": 7}})
+    parsed = Config.parse_config({"project": {"name": "x"}, "media": {"poll_seconds": 7}})
     assert parsed.media.poll_seconds == 7
     with pytest.raises(ConfigError, match="media.poll_seconds"):
-        parse_config({"project": {"name": "x"}, "media": {"poll_seconds": 0}})
+        Config.parse_config({"project": {"name": "x"}, "media": {"poll_seconds": 0}})
 
 
 @pytest.mark.parametrize(

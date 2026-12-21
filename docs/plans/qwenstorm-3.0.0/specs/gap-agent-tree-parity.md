@@ -116,7 +116,7 @@ In `tests/meta/test_agent_tree_parity.py`:
 - The fifth, VS Code tree (`gap-vscode-agent-tree`).
 - The tenants' own trees (`src/vibey_runners/{agy,claude,codex,cursor}/.claude/skills` and
   siblings, and those under `src/vibey_tools/*`): they follow their own conventions (ADR-0022),
-  and at `4317cff6` they are not name-aligned (for example `src/vibey_runners/claude/.cursor/rules`
+  and at `4317cff6` they are not name-aligned (for example `.cursor/rules`
   has `claudeloop-router.mdc`, which its `.claude/skills` lacks). A follow-up can declare them.
 - Any tree file, CHANGELOG.md, docs/, ADRs, CLAUDE.md, AGENTS.md and GEMINI.md.
 

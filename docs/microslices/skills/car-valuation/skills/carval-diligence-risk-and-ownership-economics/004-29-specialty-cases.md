@@ -1,7 +1,7 @@
 ---
 id: skill-29-specialty-cases-ee0de2a1ec
 purpose: 29 specialty cases
-source: src/vibey_tools/skills/plugins/car-valuation/skills/carval-diligence-risk-and-ownership-economics/SKILL.md
+source: plugins/car-valuation/skills/carval-diligence-risk-and-ownership-economics/SKILL.md
 requires: ["skill-28-ownership-economics-67f7c5c5b2"]
 links: ["skill-30-remedies-complaints-and-when-things-go-wrong-2d817db74a"]
 ---

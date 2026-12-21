@@ -4,27 +4,35 @@ from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 from tests.application.fakes import FakeJobRepository
-from vibey.application.dto import JobRecord
-from vibey.application.ports import Clock
-from vibey.application.review_demo_handler import DesignSpecReader
-from vibey.application.review_triage_handler import PhaseLedger, ReviewTriageHandler
-from vibey.application.worker import Failure, Success
-from vibey.domain.effort import Effort
-from vibey.domain.engine import EngineId
-from vibey.domain.job import FailureClass, JobState
-from vibey.domain.ledger import EventKind, LedgerEvent, Provenance
-from vibey.domain.phase import Phase
-from vibey.domain.spec import AcceptanceCriterion, DesignSpec
+from vibey.application.engine.contracts.job_record import JobRecord
+from vibey.application.engine.models.failure import Failure
+from vibey.application.engine.models.success import Success
+from vibey.application.engine.services.interfaces.clock_interface import ClockInterface
+from vibey.application.engine.services.interfaces.design_spec_reader_interface import (
+    DesignSpecReaderInterface,
+)
+from vibey.application.engine.services.interfaces.phase_ledger_interface import PhaseLedgerInterface
+from vibey.application.engine.services.review_triage_handler import ReviewTriageHandler
+from vibey.domain.engine.models.acceptance_criterion import AcceptanceCriterion
+from vibey.domain.engine.models.effort import Effort
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.failure_class import FailureClass
+from vibey.domain.engine.models.job_state import JobState
+from vibey.domain.engine.models.ledger_event import LedgerEvent
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.services.design_spec import DesignSpec
 
 NOW = datetime(2026, 8, 15, tzinfo=UTC)
 
 
-class FixedClock(Clock):
+class FixedClock(ClockInterface):
     def now(self) -> datetime:
         return NOW
 
 
-class FakeReviewTriageLedger(PhaseLedger):
+class FakeReviewTriageLedger(PhaseLedgerInterface):
     def __init__(self, events: Sequence[LedgerEvent] = ()) -> None:
         self._events: list[LedgerEvent] = list(events)
         self.appended: list[tuple[EventKind, Mapping[str, object]]] = []
@@ -43,7 +51,7 @@ class FakeReviewTriageLedger(PhaseLedger):
         self.appended.append((kind, payload))
 
 
-class FakeSpecRepo(DesignSpecReader):
+class FakeSpecRepo(DesignSpecReaderInterface):
     def __init__(self, spec: DesignSpec | None = None) -> None:
         self.spec = spec
 

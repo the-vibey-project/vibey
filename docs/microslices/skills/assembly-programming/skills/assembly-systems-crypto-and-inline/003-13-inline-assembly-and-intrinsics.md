@@ -1,7 +1,7 @@
 ---
 id: skill-13-inline-assembly-and-intrinsics-ead05708cd
 purpose: 13 inline assembly and intrinsics
-source: src/vibey_tools/skills/plugins/assembly-programming/skills/assembly-systems-crypto-and-inline/SKILL.md
+source: plugins/assembly-programming/skills/assembly-systems-crypto-and-inline/SKILL.md
 requires: ["skill-12-cryptographic-and-constant-time-assembly-d972d30722"]
 links: ["skill-14-debugging-testing-and-verification-c04e45f162"]
 ---

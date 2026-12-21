@@ -3,9 +3,9 @@
 
 import pytest
 
-from vibey.domain.engine import EngineId
-from vibey.domain.ledger import EventKind
-from vibey.infrastructure.engines.loop_events import LOOP_EVENT_MAP, translate_event_type
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.infrastructure.engine.services.loop_events import LoopEvents
 
 
 def test_all_engines_have_mappings() -> None:
@@ -14,8 +14,8 @@ def test_all_engines_have_mappings() -> None:
         EngineId.CLAUDELOOP,
         EngineId.CODEXLOOP,
     ]:
-        assert engine_id in LOOP_EVENT_MAP, f"{engine_id} missing from LOOP_EVENT_MAP"
-        assert len(LOOP_EVENT_MAP[engine_id]) > 0, f"{engine_id} map is empty"
+        assert engine_id in LoopEvents.LOOP_EVENT_MAP, f"{engine_id} missing from LOOP_EVENT_MAP"
+        assert len(LoopEvents.LOOP_EVENT_MAP[engine_id]) > 0, f"{engine_id} map is empty"
 
 
 def test_claudeloop_event_mapping_coverage() -> None:
@@ -35,7 +35,7 @@ def test_claudeloop_event_mapping_coverage() -> None:
         "finished",
     ]
 
-    claudeloop_map = LOOP_EVENT_MAP[EngineId.CLAUDELOOP]
+    claudeloop_map = LoopEvents.LOOP_EVENT_MAP[EngineId.CLAUDELOOP]
 
     for event_type in real_claudeloop_events:
         assert event_type in claudeloop_map, f"Real claudeloop event '{event_type}' not mapped"
@@ -43,7 +43,7 @@ def test_claudeloop_event_mapping_coverage() -> None:
 
 def test_claudeloop_finished_maps_to_verdict_rendered() -> None:
     """The 'finished' event must map to VerdictRendered for structured_verdict check."""
-    result = translate_event_type(EngineId.CLAUDELOOP, "finished")
+    result = LoopEvents.translate_event_type(EngineId.CLAUDELOOP, "finished")
     assert result == EventKind.VERDICT_RENDERED, (
         f"'finished' must map to VerdictRendered, got {result}"
     )
@@ -54,13 +54,20 @@ def test_claudeloop_turn_events() -> None:
     log_chatter=summary, chatter.prompt and chatter.assistant fire every turn
     beside turn.starting and turn.completed -- mapping them to turn kinds
     counted every turn twice."""
-    assert translate_event_type(EngineId.CLAUDELOOP, "turn.starting") == EventKind.TURN_REQUESTED
-    assert translate_event_type(EngineId.CLAUDELOOP, "turn.completed") == EventKind.TURN_COMPLETED
     assert (
-        translate_event_type(EngineId.CLAUDELOOP, "chatter.prompt") == EventKind.TRANSCRIPT_RECORDED
+        LoopEvents.translate_event_type(EngineId.CLAUDELOOP, "turn.starting")
+        == EventKind.TURN_REQUESTED
     )
     assert (
-        translate_event_type(EngineId.CLAUDELOOP, "chatter.assistant")
+        LoopEvents.translate_event_type(EngineId.CLAUDELOOP, "turn.completed")
+        == EventKind.TURN_COMPLETED
+    )
+    assert (
+        LoopEvents.translate_event_type(EngineId.CLAUDELOOP, "chatter.prompt")
+        == EventKind.TRANSCRIPT_RECORDED
+    )
+    assert (
+        LoopEvents.translate_event_type(EngineId.CLAUDELOOP, "chatter.assistant")
         == EventKind.TRANSCRIPT_RECORDED
     )
 
@@ -69,18 +76,27 @@ def test_claudeloop_stream_deltas_stay_unmapped() -> None:
     """chatter.delta is a streamed fragment; chatter.assistant already
     carries the assembled text, so deltas are skipped rather than appended
     to the ledger one row per fragment."""
-    assert translate_event_type(EngineId.CLAUDELOOP, "chatter.delta") is None
+    assert LoopEvents.translate_event_type(EngineId.CLAUDELOOP, "chatter.delta") is None
 
 
 def test_claudeloop_session_events() -> None:
     """Verify session initialization events map to SESSION_SEEDED."""
-    assert translate_event_type(EngineId.CLAUDELOOP, "run.started") == EventKind.SESSION_SEEDED
-    assert translate_event_type(EngineId.CLAUDELOOP, "preflight") == EventKind.SESSION_SEEDED
+    assert (
+        LoopEvents.translate_event_type(EngineId.CLAUDELOOP, "run.started")
+        == EventKind.SESSION_SEEDED
+    )
+    assert (
+        LoopEvents.translate_event_type(EngineId.CLAUDELOOP, "preflight")
+        == EventKind.SESSION_SEEDED
+    )
 
 
 def test_claudeloop_savepoint_event() -> None:
     """Verify the savepoint event maps correctly."""
-    assert translate_event_type(EngineId.CLAUDELOOP, "savepoint") == EventKind.SAVEPOINT_CREATED
+    assert (
+        LoopEvents.translate_event_type(EngineId.CLAUDELOOP, "savepoint")
+        == EventKind.SAVEPOINT_CREATED
+    )
 
 
 def test_claudeloop_capacity_event() -> None:
@@ -88,19 +104,25 @@ def test_claudeloop_capacity_event() -> None:
     capacity IS available (see runner.py::_project_capacity) -- it must not
     map to CAPACITY_REJECTED, or
     every normal successful run would look capacity-constrained."""
-    assert translate_event_type(EngineId.CLAUDELOOP, "capacity.forecast") == EventKind.BUDGET_SPENT
+    assert (
+        LoopEvents.translate_event_type(EngineId.CLAUDELOOP, "capacity.forecast")
+        == EventKind.BUDGET_SPENT
+    )
 
 
 def test_claudeloop_tool_invocation() -> None:
     """Verify chatter.tool maps to TOOL_INVOKED."""
-    assert translate_event_type(EngineId.CLAUDELOOP, "chatter.tool") == EventKind.TOOL_INVOKED
+    assert (
+        LoopEvents.translate_event_type(EngineId.CLAUDELOOP, "chatter.tool")
+        == EventKind.TOOL_INVOKED
+    )
 
 
 def test_claudeloop_unknown_event_returns_none() -> None:
     """Unknown event types (including the old fabricated mapping's own
     entries, now removed) return None and are gracefully skipped."""
-    assert translate_event_type(EngineId.CLAUDELOOP, "unknown.event.type") is None
-    assert translate_event_type(EngineId.CLAUDELOOP, "session.started") is None
+    assert LoopEvents.translate_event_type(EngineId.CLAUDELOOP, "unknown.event.type") is None
+    assert LoopEvents.translate_event_type(EngineId.CLAUDELOOP, "session.started") is None
 
 
 def test_codexloop_event_mapping_coverage() -> None:
@@ -121,7 +143,7 @@ def test_codexloop_event_mapping_coverage() -> None:
         "rate_limits.updated",
     ]
 
-    codexloop_map = LOOP_EVENT_MAP[EngineId.CODEXLOOP]
+    codexloop_map = LoopEvents.LOOP_EVENT_MAP[EngineId.CODEXLOOP]
 
     for event_type in real_codexloop_events:
         assert event_type in codexloop_map, f"Real codexloop event '{event_type}' not mapped"
@@ -129,53 +151,90 @@ def test_codexloop_event_mapping_coverage() -> None:
 
 def test_codexloop_session_and_turn_events() -> None:
     """Verify session/turn events map correctly."""
-    assert translate_event_type(EngineId.CODEXLOOP, "thread.started") == EventKind.SESSION_SEEDED
-    assert translate_event_type(EngineId.CODEXLOOP, "turn.started") == EventKind.TURN_REQUESTED
-    assert translate_event_type(EngineId.CODEXLOOP, "turn.completed") == EventKind.TURN_COMPLETED
-    assert translate_event_type(EngineId.CODEXLOOP, "turn.failed") == EventKind.TURN_COMPLETED
+    assert (
+        LoopEvents.translate_event_type(EngineId.CODEXLOOP, "thread.started")
+        == EventKind.SESSION_SEEDED
+    )
+    assert (
+        LoopEvents.translate_event_type(EngineId.CODEXLOOP, "turn.started")
+        == EventKind.TURN_REQUESTED
+    )
+    assert (
+        LoopEvents.translate_event_type(EngineId.CODEXLOOP, "turn.completed")
+        == EventKind.TURN_COMPLETED
+    )
+    assert (
+        LoopEvents.translate_event_type(EngineId.CODEXLOOP, "turn.failed")
+        == EventKind.TURN_COMPLETED
+    )
 
 
 def test_codexloop_item_events_map_to_tool_invoked() -> None:
     """Verify item.started/item.completed map to TOOL_INVOKED."""
-    assert translate_event_type(EngineId.CODEXLOOP, "item.started") == EventKind.TOOL_INVOKED
-    assert translate_event_type(EngineId.CODEXLOOP, "item.completed") == EventKind.TOOL_INVOKED
+    assert (
+        LoopEvents.translate_event_type(EngineId.CODEXLOOP, "item.started")
+        == EventKind.TOOL_INVOKED
+    )
+    assert (
+        LoopEvents.translate_event_type(EngineId.CODEXLOOP, "item.completed")
+        == EventKind.TOOL_INVOKED
+    )
 
 
 def test_codexloop_rate_limits_event() -> None:
     """rate_limits.updated is proactive plan/window telemetry folded into
     TurnSignals for classification (domain/classify.py) -- it is never
     itself a rejection, so it must not map to CAPACITY_REJECTED."""
-    assert translate_event_type(EngineId.CODEXLOOP, "rate_limits.updated") == EventKind.BUDGET_SPENT
+    assert (
+        LoopEvents.translate_event_type(EngineId.CODEXLOOP, "rate_limits.updated")
+        == EventKind.BUDGET_SPENT
+    )
 
 
 def test_codexloop_ambiguous_events_are_unmapped() -> None:
     """ "error" and "event_msg" carry payload-dependent meaning this
     string-keyed map can't resolve -- they must be skipped, not guessed."""
-    assert translate_event_type(EngineId.CODEXLOOP, "error") is None
-    assert translate_event_type(EngineId.CODEXLOOP, "event_msg") is None
+    assert LoopEvents.translate_event_type(EngineId.CODEXLOOP, "error") is None
+    assert LoopEvents.translate_event_type(EngineId.CODEXLOOP, "event_msg") is None
 
 
 def test_codexloop_unknown_event_returns_none() -> None:
     """Unknown event types (including the old fabricated mapping's own
     entries, now removed) return None and are gracefully skipped."""
-    assert translate_event_type(EngineId.CODEXLOOP, "unknown.event.type") is None
-    assert translate_event_type(EngineId.CODEXLOOP, "thread.message.user") is None
-    assert translate_event_type(EngineId.CODEXLOOP, "output.verdict") is None
+    assert LoopEvents.translate_event_type(EngineId.CODEXLOOP, "unknown.event.type") is None
+    assert LoopEvents.translate_event_type(EngineId.CODEXLOOP, "thread.message.user") is None
+    assert LoopEvents.translate_event_type(EngineId.CODEXLOOP, "output.verdict") is None
 
 
 def test_gptossloop_reads_through_qwenloops_one_map() -> None:
     """ADR-0064: one runner, one map -- an alias, not a copy that could drift from it."""
-    assert LOOP_EVENT_MAP[EngineId.GPTOSSLOOP] is LOOP_EVENT_MAP[EngineId.QWENLOOP]
+    assert (
+        LoopEvents.LOOP_EVENT_MAP[EngineId.GPTOSSLOOP]
+        is LoopEvents.LOOP_EVENT_MAP[EngineId.QWENLOOP]
+    )
 
 
 def test_qwenloop_turn_and_delta_events() -> None:
     """text_delta is one streamed fragment of an answer -- many per turn --
     so it is transcript; qwenloop's own turn.completed is the turn."""
-    assert translate_event_type(EngineId.QWENLOOP, "turn.completed") == EventKind.TURN_COMPLETED
-    assert translate_event_type(EngineId.QWENLOOP, "text_delta") == EventKind.TRANSCRIPT_RECORDED
-    assert translate_event_type(EngineId.QWENLOOP, "tool_result") == EventKind.TOOL_INVOKED
-    assert translate_event_type(EngineId.QWENLOOP, "completed") == EventKind.VERDICT_RENDERED
-    assert translate_event_type(EngineId.QWENLOOP, "failed") == EventKind.VERDICT_RENDERED
+    assert (
+        LoopEvents.translate_event_type(EngineId.QWENLOOP, "turn.completed")
+        == EventKind.TURN_COMPLETED
+    )
+    assert (
+        LoopEvents.translate_event_type(EngineId.QWENLOOP, "text_delta")
+        == EventKind.TRANSCRIPT_RECORDED
+    )
+    assert (
+        LoopEvents.translate_event_type(EngineId.QWENLOOP, "tool_result") == EventKind.TOOL_INVOKED
+    )
+    assert (
+        LoopEvents.translate_event_type(EngineId.QWENLOOP, "completed")
+        == EventKind.VERDICT_RENDERED
+    )
+    assert (
+        LoopEvents.translate_event_type(EngineId.QWENLOOP, "failed") == EventKind.VERDICT_RENDERED
+    )
 
 
 # The whole table, engine by engine. Exact equality on purpose: a new entry
@@ -233,13 +292,13 @@ _EXPECTED_MAPS[EngineId.GPTOSSLOOP] = _EXPECTED_MAPS[EngineId.QWENLOOP]
 
 
 def test_every_engine_has_a_mapping_table() -> None:
-    assert set(LOOP_EVENT_MAP) == set(EngineId)
+    assert set(LoopEvents.LOOP_EVENT_MAP) == set(EngineId)
     assert set(_EXPECTED_MAPS) == set(EngineId)
 
 
 @pytest.mark.parametrize("engine_id", list(EngineId), ids=lambda e: e.value)
 def test_mapping_table_is_exactly_the_expected_one(engine_id: EngineId) -> None:
-    assert LOOP_EVENT_MAP[engine_id] == _EXPECTED_MAPS[engine_id]
+    assert LoopEvents.LOOP_EVENT_MAP[engine_id] == _EXPECTED_MAPS[engine_id]
 
 
 # The one event type per engine that closes a real turn. codexloop has two
@@ -261,7 +320,7 @@ def test_only_a_turn_boundary_maps_to_turn_completed(engine_id: EngineId) -> Non
     to it -- not chatter, not stream deltas."""
     turn_types = {
         event_type
-        for event_type, kind in LOOP_EVENT_MAP[engine_id].items()
+        for event_type, kind in LoopEvents.LOOP_EVENT_MAP[engine_id].items()
         if kind is EventKind.TURN_COMPLETED
     }
     assert turn_types == _TURN_BOUNDARIES[engine_id]
@@ -271,7 +330,7 @@ def test_only_a_turn_boundary_maps_to_turn_completed(engine_id: EngineId) -> Non
 def test_at_most_one_event_type_requests_a_turn(engine_id: EngineId) -> None:
     requested = [
         event_type
-        for event_type, kind in LOOP_EVENT_MAP[engine_id].items()
+        for event_type, kind in LoopEvents.LOOP_EVENT_MAP[engine_id].items()
         if kind is EventKind.TURN_REQUESTED
     ]
     assert len(requested) <= 1
@@ -281,11 +340,11 @@ def test_no_loop_event_type_maps_to_capabilities_snapshotted() -> None:
     """`LoopCapabilitiesSnapshotted` is vibey's record of what a run was given, written before
     the engine starts (SP-LOOPS Phase 4). No runner event may translate onto it, so an engine
     can never claim, or overwrite, the snapshot it was handed."""
-    for engine_id, table in LOOP_EVENT_MAP.items():
+    for engine_id, table in LoopEvents.LOOP_EVENT_MAP.items():
         assert EventKind.LOOP_CAPABILITIES_SNAPSHOTTED not in table.values(), engine_id
         for event_type in table:
             assert (
-                translate_event_type(engine_id, event_type)
+                LoopEvents.translate_event_type(engine_id, event_type)
                 is not EventKind.LOOP_CAPABILITIES_SNAPSHOTTED
             )
-        assert translate_event_type(engine_id, "LoopCapabilitiesSnapshotted") is None
+        assert LoopEvents.translate_event_type(engine_id, "LoopCapabilitiesSnapshotted") is None

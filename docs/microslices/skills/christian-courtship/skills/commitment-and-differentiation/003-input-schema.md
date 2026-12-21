@@ -1,7 +1,7 @@
 ---
 id: skill-input-schema-6952f9cd32
 purpose: input schema
-source: src/vibey_tools/skills/plugins/christian-courtship/skills/commitment-and-differentiation/SKILL.md
+source: plugins/christian-courtship/skills/commitment-and-differentiation/SKILL.md
 requires: ["skill-invocation-triggers-e7ca008a97"]
 links: ["skill-key-empirical-models-b38a8b3b33"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-gitops-the-operational-model-b0bab2a443
 purpose: gitops the operational model
-source: src/vibey_tools/skills/plugins/azure-cloud-infra/skills/kubernetes-iac/SKILL.md
+source: plugins/azure-cloud-infra/skills/kubernetes-iac/SKILL.md
 requires: ["skill-core-principle-separation-of-concerns-19153397de"]
 links: ["skill-helm-chart-design-c98e31b83c"]
 ---

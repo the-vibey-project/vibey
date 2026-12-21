@@ -162,7 +162,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install vibey (the runner and its tools)
-        run: python -m pip install --quiet -e . -e src/vibey_tools/gh
+        run: python -m pip install --quiet -e .
       - name: Start an open-weights model, with every declared fallback
         id: model
         run: |

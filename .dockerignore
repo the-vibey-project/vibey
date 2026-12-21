@@ -31,3 +31,27 @@
 **/node_modules
 packages/*/dist
 packages/*/coverage
+
+# The image copies only what its Dockerfile names (pyproject, the lock, the package, the plugins,
+# the marketplace manifests and four docs assets). Everything else is context that is sent to the
+# builder and thrown away -- 70 MB and 10,000 files that, through the classic builder into
+# minikube's daemon, are streamed over an ssh pipe that can fail partway.
+# tests/meta/test_container_context.py checks that none of what the Dockerfile copies is dropped.
+/tests
+/research
+/design
+/clients
+/examples
+/scripts
+/changelog.d
+/docs-src
+/docs-theme
+/packages
+/.claude
+/.agent
+/.agents
+/.cursor
+/.github
+/docs/*
+!/docs/stylesheets
+!/docs/javascripts

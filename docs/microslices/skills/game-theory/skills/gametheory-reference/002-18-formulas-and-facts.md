@@ -1,7 +1,7 @@
 ---
 id: skill-18-formulas-and-facts-39cc1816e4
 purpose: 18 formulas and facts
-source: src/vibey_tools/skills/plugins/game-theory/skills/gametheory-reference/SKILL.md
+source: plugins/game-theory/skills/gametheory-reference/SKILL.md
 requires: ["skill-17-misconceptions-61db452df3"]
 links: ["skill-19-books-e90aa8d8b5"]
 ---

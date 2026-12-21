@@ -1,7 +1,7 @@
 ---
 id: skill-19-integrated-pest-management-ipm-7caf277a98
 purpose: 19 integrated pest management ipm
-source: src/vibey_tools/skills/plugins/building-a-homestead/skills/homestead-crops-rotation-pests-and-water/SKILL.md
+source: plugins/building-a-homestead/skills/homestead-crops-rotation-pests-and-water/SKILL.md
 requires: ["skill-18-crop-rotation-multiple-jobs-at-once-306a4abdd7"]
 links: ["skill-20-water-and-irrigation-2080a7b9fc"]
 ---

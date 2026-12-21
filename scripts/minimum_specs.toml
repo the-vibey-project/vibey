@@ -43,7 +43,7 @@ install_timeout_s = 900
 admin_url_env = "VIBEY_SPECS_PG_ADMIN_URL"
 scratch_database = "vibey_specs_scratch"
 # Where the floor is declared in code; read, never duplicated here.
-floor_source = "src/vibey/infrastructure/postgres.py"
+floor_source = "src/vibey/infrastructure/engine/services/postgres.py"
 floor_constant = "POSTGRES_MIN_MAJOR"
 
 [minimum_specs.ollama]
@@ -95,8 +95,8 @@ command_timeout_s = 300
 # Where the client floors are declared; the probe reads them, it never restates them.
 engine_pyproject = "pyproject.toml"
 # vibey's own limits the throughput thresholds are held against, read from the code.
-conductor_source = "src/vibey/infrastructure/engines/ollama_chat.py"
-runner_config_source = "src/vibey_runners/qwen/src/qwenloop/domain/config.py"
+conductor_source = "src/vibey/infrastructure/engine/services/ollama_chat.py"
+runner_config_source = "src/vibey/domain/qwenloop/models/qwen_config.py"
 
 [minimum_specs.assumptions]
 # Assumptions, not measurements. Each derived figure that uses one names it as an input.

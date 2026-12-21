@@ -1,7 +1,7 @@
 ---
 id: skill-3-the-core-protocol-cells-circuits-and-the-telescoping-handshake-a8a916a770
 purpose: 3 the core protocol cells circuits and the telescoping handshake
-source: src/vibey_tools/skills/plugins/tor-and-onion-networks/skills/tor-protocol-circuits-and-cell-cryptography/SKILL.md
+source: plugins/tor-and-onion-networks/skills/tor-protocol-circuits-and-cell-cryptography/SKILL.md
 requires: ["skill-2-history-and-lineage-c8a8e66c92"]
 links: ["skill-4-circuit-cryptography-from-tap-to-ntor-to-cgo-c06d91466d"]
 ---

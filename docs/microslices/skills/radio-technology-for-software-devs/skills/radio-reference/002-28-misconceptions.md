@@ -1,7 +1,7 @@
 ---
 id: skill-28-misconceptions-e9944ffe13
 purpose: 28 misconceptions
-source: src/vibey_tools/skills/plugins/radio-technology-for-software-devs/skills/radio-reference/SKILL.md
+source: plugins/radio-technology-for-software-devs/skills/radio-reference/SKILL.md
 requires: ["skill-27-anti-patterns-5c699a83fa"]
 links: ["skill-29-numbers-60a7429ef0"]
 ---

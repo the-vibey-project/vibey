@@ -1,7 +1,7 @@
 ---
 id: skill-15-doctrine-and-institutional-learning-c13fc9e7c5
 purpose: 15 doctrine and institutional learning
-source: src/vibey_tools/skills/plugins/military-science-and-national-defence/skills/mil-force-structure-logistics-doctrine-intel-and-procurement/SKILL.md
+source: plugins/military-science-and-national-defence/skills/mil-force-structure-logistics-doctrine-intel-and-procurement/SKILL.md
 requires: ["skill-14-logistics-906bf26ba2"]
 links: ["skill-16-intelligence-d9ba3b3a8e"]
 ---

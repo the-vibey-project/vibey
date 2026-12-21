@@ -1,7 +1,7 @@
 ---
 id: skill-17-theory-traditions-732b922aac
 purpose: 17 theory traditions
-source: src/vibey_tools/skills/plugins/psychology-sociology-cultural-sciences/skills/psych-sociology-institutions-culture-and-the-weird-problem/SKILL.md
+source: plugins/psychology-sociology-cultural-sciences/skills/psych-sociology-institutions-culture-and-the-weird-problem/SKILL.md
 requires: ["skill-16-sociological-thinking-630ce103be"]
 links: ["skill-18-stratification-and-mobility-55237d4ab6"]
 ---

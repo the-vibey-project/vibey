@@ -1,7 +1,7 @@
 ---
 id: skill-11-combustion-74ddec69cd
 purpose: 11 combustion
-source: src/vibey_tools/skills/plugins/thermodynamics-fluid-mechanics/skills/thermo-cycles-exergy-combustion-and-psychrometrics/SKILL.md
+source: plugins/thermodynamics-fluid-mechanics/skills/thermo-cycles-exergy-combustion-and-psychrometrics/SKILL.md
 requires: ["skill-10-exergy-24f618d16e"]
 links: ["skill-12-psychrometrics-2abd531279"]
 ---

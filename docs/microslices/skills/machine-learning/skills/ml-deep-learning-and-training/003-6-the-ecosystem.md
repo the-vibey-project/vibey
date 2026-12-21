@@ -1,7 +1,7 @@
 ---
 id: skill-6-the-ecosystem-60b0974906
 purpose: 6 the ecosystem
-source: src/vibey_tools/skills/plugins/machine-learning/skills/ml-deep-learning-and-training/SKILL.md
+source: plugins/machine-learning/skills/ml-deep-learning-and-training/SKILL.md
 requires: ["skill-5-architectures-fddc6c82c9"]
 links: ["skill-7-training-at-scale-9b995b1d59"]
 ---

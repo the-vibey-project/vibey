@@ -1,7 +1,7 @@
 ---
 id: skill-design-as-decision-making-96593e366c
 purpose: design as decision making
-source: src/vibey_tools/skills/plugins/software-architecture/skills/software-design/SKILL.md
+source: plugins/software-architecture/skills/software-design/SKILL.md
 requires: ["skill-core-philosophy-4dcd0a67f5"]
 links: ["skill-design-process-by-scale-c476d426c3"]
 ---

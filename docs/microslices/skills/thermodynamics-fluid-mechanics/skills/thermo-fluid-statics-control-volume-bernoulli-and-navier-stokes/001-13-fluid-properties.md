@@ -1,7 +1,7 @@
 ---
 id: skill-13-fluid-properties-b3adcf22db
 purpose: 13 fluid properties
-source: src/vibey_tools/skills/plugins/thermodynamics-fluid-mechanics/skills/thermo-fluid-statics-control-volume-bernoulli-and-navier-stokes/SKILL.md
+source: plugins/thermodynamics-fluid-mechanics/skills/thermo-fluid-statics-control-volume-bernoulli-and-navier-stokes/SKILL.md
 requires: []
 links: ["skill-14-statics-08206264b4"]
 ---

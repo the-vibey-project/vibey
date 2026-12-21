@@ -1,7 +1,7 @@
 ---
 id: skill-five-different-tools-share-one-name-and-only-two-reduce-what-you-owe-e8a9abcae5
 purpose: five different tools share one name and only two reduce what you owe
-source: src/vibey_tools/skills/plugins/debt-consolidation-ramsey-and-entreleadership/skills/debtplan-consolidation-tools-and-costs/SKILL.md
+source: plugins/debt-consolidation-ramsey-and-entreleadership/skills/debtplan-consolidation-tools-and-costs/SKILL.md
 requires: ["skill-part-1-debt-consolidation-620af75781"]
 links: ["skill-october-2026-conditions-make-borrowing-to-consolidate-more-expensive-than-a-year-ago-f3e75962a8"]
 ---

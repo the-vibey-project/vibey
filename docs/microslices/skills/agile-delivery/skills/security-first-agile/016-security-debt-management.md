@@ -1,7 +1,7 @@
 ---
 id: skill-security-debt-management-d46814b4c3
 purpose: security debt management
-source: src/vibey_tools/skills/plugins/agile-delivery/skills/security-first-agile/SKILL.md
+source: plugins/agile-delivery/skills/security-first-agile/SKILL.md
 requires: ["skill-owasp-samm-integration-7057e84fe8"]
 links: []
 ---

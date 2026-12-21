@@ -1,7 +1,7 @@
 ---
 id: skill-phase-10-hub-architecture-4ca884051a
 purpose: phase 10 hub architecture
-source: src/vibey_tools/skills/plugins/content-engineering-pipeline/skills/pipeline-ai-film-production/SKILL.md
+source: plugins/content-engineering-pipeline/skills/pipeline-ai-film-production/SKILL.md
 requires: ["skill-overview-what-these-four-phases-accomplish-49c8e87060"]
 links: ["skill-phase-11-hub-draft-f32ce24081"]
 ---

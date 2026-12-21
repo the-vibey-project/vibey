@@ -1,7 +1,7 @@
 ---
 id: skill-18-quick-reference-793df50c98
 purpose: 18 quick reference
-source: src/vibey_tools/skills/plugins/theory-of-computation/skills/toc-reference/SKILL.md
+source: plugins/theory-of-computation/skills/toc-reference/SKILL.md
 requires: ["skill-17-the-canon-9b3cddd875"]
 links: ["skill-19-sources-and-method-ed1b6e5dd9"]
 ---

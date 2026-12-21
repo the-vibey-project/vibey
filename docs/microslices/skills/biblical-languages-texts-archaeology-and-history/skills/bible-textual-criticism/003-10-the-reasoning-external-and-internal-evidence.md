@@ -1,7 +1,7 @@
 ---
 id: skill-10-the-reasoning-external-and-internal-evidence-09313a602d
 purpose: 10 the reasoning external and internal evidence
-source: src/vibey_tools/skills/plugins/biblical-languages-texts-archaeology-and-history/skills/bible-textual-criticism/SKILL.md
+source: plugins/biblical-languages-texts-archaeology-and-history/skills/bible-textual-criticism/SKILL.md
 requires: ["skill-9-how-copying-errors-happen-d19d8cb4c6"]
 links: ["skill-11-new-testament-textual-criticism-the-story-0b4a50e284"]
 ---

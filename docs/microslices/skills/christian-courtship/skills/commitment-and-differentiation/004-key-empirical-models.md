@@ -1,7 +1,7 @@
 ---
 id: skill-key-empirical-models-b38a8b3b33
 purpose: key empirical models
-source: src/vibey_tools/skills/plugins/christian-courtship/skills/commitment-and-differentiation/SKILL.md
+source: plugins/christian-courtship/skills/commitment-and-differentiation/SKILL.md
 requires: ["skill-input-schema-6952f9cd32"]
 links: ["skill-operational-checklist-c9ed8ee3de"]
 ---

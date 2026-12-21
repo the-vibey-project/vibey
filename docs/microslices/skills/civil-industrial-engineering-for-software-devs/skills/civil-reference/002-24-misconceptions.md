@@ -1,7 +1,7 @@
 ---
 id: skill-24-misconceptions-55ea9e899a
 purpose: 24 misconceptions
-source: src/vibey_tools/skills/plugins/civil-industrial-engineering-for-software-devs/skills/civil-reference/SKILL.md
+source: plugins/civil-industrial-engineering-for-software-devs/skills/civil-reference/SKILL.md
 requires: ["skill-23-what-s-live-verified-august-2026-0e930df786"]
 links: ["skill-25-numbers-9d93346e35"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-3-reading-wood-c60a133b2a
 purpose: 3 reading wood
-source: src/vibey_tools/skills/plugins/working-with-wood-and-metal/skills/shop-materials-safety-reading-wood-and-stock/SKILL.md
+source: plugins/working-with-wood-and-metal/skills/shop-materials-safety-reading-wood-and-stock/SKILL.md
 requires: ["skill-2-shop-safety-3acaef77d1"]
 links: ["skill-4-stock-selection-and-preparation-37352e3c73"]
 ---

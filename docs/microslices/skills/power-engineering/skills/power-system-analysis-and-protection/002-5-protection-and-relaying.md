@@ -1,7 +1,7 @@
 ---
 id: skill-5-protection-and-relaying-03fa27ac86
 purpose: 5 protection and relaying
-source: src/vibey_tools/skills/plugins/power-engineering/skills/power-system-analysis-and-protection/SKILL.md
+source: plugins/power-engineering/skills/power-system-analysis-and-protection/SKILL.md
 requires: ["skill-4-power-system-analysis-e9d8115bb5"]
 links: []
 ---

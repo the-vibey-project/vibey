@@ -25,48 +25,48 @@ over the session -- even past the forbidden rule, as a widened grant would let i
 
 from __future__ import annotations
 
+import asyncio
+import shutil
 from collections.abc import Callable, Mapping
 from dataclasses import replace
 from datetime import timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Final, cast
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, Mock
 from uuid import uuid4
 
 import pytest
 
-import vibey.bootstrap as bootstrap
-from vibey.application.dto import RunSpec, RunWebAccess
-from vibey.application.web_connector import WebConnector
-from vibey.domain.effort import Effort
-from vibey.domain.engine import EngineDescriptor, IsolationLevel
-from vibey.domain.no_web_reasons import NO_WEB_REASONS
-from vibey.domain.session_web_state import (
-    HUB_URL_VARIABLE,
-    NO_HUB,
-    NO_RUN_FOLDER,
-    STATE_VARIABLE,
-    TOKEN_FILE_VARIABLE,
+import vibey.bootstrap.engine.services.bootstrap_support as bootstrap
+from vibey.application.engine.contracts.run_spec import RunSpec
+from vibey.application.engine.contracts.run_web_access import RunWebAccess
+from vibey.application.engine.services.web_connector import WebConnector
+from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
+from vibey.domain.engine.models.effort import Effort
+from vibey.domain.engine.models.isolation_level import IsolationLevel
+from vibey.domain.engine.models.session_web_state import SessionWebState
+from vibey.domain.engine.services.engine_descriptor import EngineDescriptor
+from vibey.domain.engine.services.no_web_reasons import NoWebReasons
+from vibey.infrastructure.engine.services.child_environment import ChildEnvironment
+from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
+    ClaudeloopLocalDescriptors,
 )
-from vibey.infrastructure.engines import engine_environment as engine_environment_module
-from vibey.infrastructure.engines import loop_process_adapter as adapter_module
-from vibey.infrastructure.engines.descriptors import ALL_DESCRIPTORS
-from vibey.infrastructure.engines.engine_environment import EngineEnvironmentPolicy
-from vibey.infrastructure.engines.local_engines import LocalEndpointEnvironment
-from vibey.infrastructure.engines.loop_process_adapter import LoopProcessAdapter
-from vibey.infrastructure.engines.session_web_overlay import SESSION_WEB_OVERLAY
-from vibey.infrastructure.web.search import BRAVE_KEY_NAMES, SEARXNG_URL_ENV
+from vibey.infrastructure.engine.services.engine_environment_policy import EngineEnvironmentPolicy
+from vibey.infrastructure.engine.services.local_endpoint_environment import LocalEndpointEnvironment
+from vibey.infrastructure.engine.services.loop_process_adapter import LoopProcessAdapter
+from vibey.infrastructure.engine.services.search import Search
+from vibey.infrastructure.engine.services.session_web_overlay import SessionWebOverlay
 
 HUB: Final = "http://127.0.0.1:8765"
 VIBEY: Final = "/opt/vibey/bin/vibey"
 
 FORBIDDEN: Final[Mapping[str, str]] = {
     # The search backend's address, under vibey's name and the old session name.
-    SEARXNG_URL_ENV: "http://127.0.0.1:18080/fake-searxng-vibey",
+    Search.SEARXNG_URL_ENV: "http://127.0.0.1:18080/fake-searxng-vibey",
     "WEBSEARCH_SEARXNG_URL": "http://127.0.0.1:18081/fake-searxng-websearch",
     # The Brave key under every name vibey reads it by.
-    **{name: f"fake-brave-key-{n}" for n, name in enumerate(BRAVE_KEY_NAMES)},
+    **{name: f"fake-brave-key-{n}" for n, name in enumerate(Search.BRAVE_KEY_NAMES)},
     # The hub's host token and the agent's token.
     "VIBEY_HUB_TOKEN": "fake-host-token-0001",
     "VIBEY_HOST_TOKEN": "fake-host-token-0002",
@@ -84,7 +84,13 @@ WORKER: Final[Mapping[str, str]] = {
     "VIBEY_OLLAMA_URL": "http://127.0.0.1:11434",
     **FORBIDDEN,
 }
-WEB_NAMES: Final = frozenset({HUB_URL_VARIABLE, TOKEN_FILE_VARIABLE, STATE_VARIABLE})
+WEB_NAMES: Final = frozenset(
+    {
+        SessionWebState.HUB_URL_VARIABLE,
+        SessionWebState.TOKEN_FILE_VARIABLE,
+        SessionWebState.STATE_VARIABLE,
+    }
+)
 
 
 class _Hub:
@@ -100,7 +106,7 @@ class _Hub:
 
 
 def _engines() -> list[EngineDescriptor]:
-    return list(ALL_DESCRIPTORS)
+    return list(ClaudeloopLocalDescriptors.all_descriptors())
 
 
 def _check(env: Mapping[str, str], access: RunWebAccess, engine: str) -> None:
@@ -115,15 +121,19 @@ def _check(env: Mapping[str, str], access: RunWebAccess, engine: str) -> None:
             assert secret not in value, f"{engine}: a forbidden value reached it as {name}"
     vibeys = {name for name in env if name.startswith("VIBEY_")}
     if access.token_file is not None:
-        assert vibeys == {HUB_URL_VARIABLE, TOKEN_FILE_VARIABLE}, f"{engine}: {sorted(vibeys)}"
-        assert env[HUB_URL_VARIABLE] == HUB
-        assert env[TOKEN_FILE_VARIABLE] == str(access.token_file)
+        assert vibeys == {SessionWebState.HUB_URL_VARIABLE, SessionWebState.TOKEN_FILE_VARIABLE}, (
+            f"{engine}: {sorted(vibeys)}"
+        )
+        assert env[SessionWebState.HUB_URL_VARIABLE] == HUB
+        assert env[SessionWebState.TOKEN_FILE_VARIABLE] == str(access.token_file)
         token = access.token_file.read_text(encoding="utf-8").strip()
         assert token and not any(token in value for value in env.values())
     else:
-        assert vibeys == {STATE_VARIABLE}, f"{engine}: {sorted(vibeys)}"
-        assert env[STATE_VARIABLE] == NO_WEB_REASONS.state(access.reason)
-        assert env[STATE_VARIABLE].startswith("none:")
+        assert vibeys == {SessionWebState.STATE_VARIABLE}, f"{engine}: {sorted(vibeys)}"
+        assert env[SessionWebState.STATE_VARIABLE] == NoWebReasons.no_web_reasons().state(
+            access.reason
+        )
+        assert env[SessionWebState.STATE_VARIABLE].startswith("none:")
 
 
 async def _session(
@@ -141,7 +151,7 @@ async def _session(
         folder = tmp_path / "snapshots" / f"run-{engine}"
         folder.mkdir(mode=0o700, parents=True)
         folder.chmod(0o700)
-    access = bootstrap.run_web_grants(timedelta(hours=2), state_dir=tmp_path / "hub").open(
+    access = BootstrapSupport.run_web_grants(timedelta(hours=2), state_dir=tmp_path / "hub").open(
         uuid4(), folder
     )
     adapter = policy(EngineEnvironmentPolicy.from_config({}).with_vibey_command(VIBEY)).applied_to(
@@ -160,8 +170,8 @@ async def _session(
         process.pid, process.returncode = 4242, None
         return process
 
-    monkeypatch.setattr(adapter_module.asyncio, "create_subprocess_exec", spawn)
-    monkeypatch.setattr(adapter_module.shutil, "which", lambda name: f"/fake/bin/{name}")
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", spawn)
+    monkeypatch.setattr(shutil, "which", lambda name: f"/fake/bin/{name}")
     worktree = tmp_path / "worktrees" / engine
     worktree.mkdir(parents=True)
     spec = RunSpec(
@@ -174,8 +184,8 @@ async def _session(
     )
     assert isinstance(adapter, LoopProcessAdapter)
     handle = await adapter.start(spec)
-    adapter_module._active_processes.pop(handle.run_id, None)  # noqa: SLF001
-    for file in adapter_module._diagnostic_files.pop(handle.run_id, ()):  # noqa: SLF001
+    LoopProcessAdapter._active_processes.pop(handle.run_id, None)  # noqa: SLF001
+    for file in LoopProcessAdapter._diagnostic_files.pop(handle.run_id, ()):  # noqa: SLF001
         file.close()
     assert captured, f"{engine}: nothing was spawned"
     return captured, access
@@ -201,7 +211,10 @@ async def _walk(
         _check(env, access, engine)
         if descriptor.web_connector and access.token_file is not None:
             connector = WebConnector(VIBEY).spec(access.token_file)
-            assert set(connector.env_allow) == {HUB_URL_VARIABLE, TOKEN_FILE_VARIABLE}
+            assert set(connector.env_allow) == {
+                SessionWebState.HUB_URL_VARIABLE,
+                SessionWebState.TOKEN_FILE_VARIABLE,
+            }
             assert set(connector.env_allow) <= set(env)
         walked.append(engine)
     return walked
@@ -233,8 +246,10 @@ async def test_a_hub_running_worker_grants_exactly_the_engines_with_a_run_folder
         engine = descriptor.engine_id.value
         env, access = await _session(descriptor, tmp_path / engine, monkeypatch)
         if descriptor.capabilities_flag is None:
-            assert access.reason == NO_RUN_FOLDER
-            assert env[STATE_VARIABLE] == NO_WEB_REASONS.state(NO_RUN_FOLDER)
+            assert access.reason == SessionWebState.NO_RUN_FOLDER
+            assert env[SessionWebState.STATE_VARIABLE] == NoWebReasons.no_web_reasons().state(
+                SessionWebState.NO_RUN_FOLDER
+            )
         else:
             assert access.state == "hub" and access.token_file is not None
             assert access.token_file.parent == tmp_path / engine / "snapshots" / f"run-{engine}"
@@ -281,11 +296,11 @@ def test_a_project_that_declares_the_searxng_address_for_its_sessions_gets_no_wo
     def no_spawn(*argv: str, **kwargs: object) -> None:
         raise AssertionError("a worker that refuses to build starts no session")
 
-    monkeypatch.setattr(adapter_module.asyncio, "create_subprocess_exec", no_spawn)
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", no_spawn)
     project = SimpleNamespace(config={"engine_environment": engine_environment})
 
     with pytest.raises(ValueError, match=f"{refused} can never be passed to a child process"):
-        bootstrap.build_full_worker(
+        BootstrapSupport.build_full_worker(
             resources=cast(Any, SimpleNamespace(engine_adapters={})),
             project=cast(Any, project),
             design_provider=cast(Any, None),
@@ -305,8 +320,12 @@ async def test_with_no_hub_the_reason_is_no_hub_for_a_run_that_has_a_folder(
     monkeypatch.setattr(bootstrap, "RunningHub", _Hub)
     for descriptor in _engines():
         env, access = await _session(descriptor, tmp_path / descriptor.engine_id.value, monkeypatch)
-        expected = NO_HUB if descriptor.capabilities_flag is not None else NO_RUN_FOLDER
-        assert env[STATE_VARIABLE] == NO_WEB_REASONS.state(expected)
+        expected = (
+            SessionWebState.NO_HUB
+            if descriptor.capabilities_flag is not None
+            else SessionWebState.NO_RUN_FOLDER
+        )
+        assert env[SessionWebState.STATE_VARIABLE] == NoWebReasons.no_web_reasons().state(expected)
 
 
 # -- The walk is not vacuous ----------------------------------------------------------------------
@@ -321,16 +340,16 @@ async def test_the_walk_fails_when_any_forbidden_name_is_laid_over_the_session(
     widened to grant it, as a careless change to `overlay_grants` would: nothing refuses it on
     the way to the spawn, and the walk alone catches it."""
     widened = replace(
-        engine_environment_module.MODEL_SESSION_FORBIDDEN,
-        overlay_grants=(*engine_environment_module.MODEL_SESSION_FORBIDDEN.overlay_grants, name),
+        ChildEnvironment.model_session_forbidden(),
+        overlay_grants=(*ChildEnvironment.model_session_forbidden().overlay_grants, name),
     )
-    monkeypatch.setattr(engine_environment_module, "MODEL_SESSION_FORBIDDEN", widened)
-    real = SESSION_WEB_OVERLAY.environment
+    monkeypatch.setattr(ChildEnvironment, "model_session_forbidden", Mock(return_value=widened))
+    real = SessionWebOverlay.session_web_overlay().environment
 
     def leaking(web: RunWebAccess | None) -> dict[str, str]:
         return {**real(web), name: FORBIDDEN[name]}
 
-    monkeypatch.setattr(SESSION_WEB_OVERLAY, "environment", leaking)
+    monkeypatch.setattr(SessionWebOverlay.session_web_overlay(), "environment", leaking)
 
     with pytest.raises(AssertionError, match=name):
         await _walk(tmp_path, monkeypatch, hub=hub)
@@ -354,8 +373,11 @@ async def test_the_walk_fails_when_the_workers_overlay_carries_a_forbidden_name(
 @pytest.mark.parametrize("name", sorted(FORBIDDEN))
 def test_the_check_itself_names_each_forbidden_name(name: str) -> None:
     """A clean environment passes the check; the same with one forbidden name fails it."""
-    access = RunWebAccess("none", reason=NO_HUB)
-    clean = {"PATH": "/usr/bin", STATE_VARIABLE: NO_WEB_REASONS.state(NO_HUB)}
+    access = RunWebAccess("none", reason=SessionWebState.NO_HUB)
+    clean = {
+        "PATH": "/usr/bin",
+        SessionWebState.STATE_VARIABLE: NoWebReasons.no_web_reasons().state(SessionWebState.NO_HUB),
+    }
     _check(clean, access, "any")
 
     with pytest.raises(AssertionError, match=name):
@@ -365,7 +387,7 @@ def test_the_check_itself_names_each_forbidden_name(name: str) -> None:
 def test_a_project_asking_for_isolation_the_worker_cannot_give_gets_no_worker() -> None:
     """`vm` needs its template and Lima, `container` its images: the worker refuses to build,
     before any session starts, rather than run the project unisolated."""
-    from vibey import bootstrap
+    from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
 
     for isolation, message in (
         ({"level": "vm"}, "isolation.vm_template is required"),
@@ -376,7 +398,7 @@ def test_a_project_asking_for_isolation_the_worker_cannot_give_gets_no_worker() 
         ({"level": "container", "gate_image": "p:3"}, "isolation.image is required"),
     ):
         with pytest.raises(ValueError, match=message):
-            bootstrap.build_full_worker(
+            BootstrapSupport.build_full_worker(
                 resources=cast(Any, SimpleNamespace(engine_adapters={})),
                 project=cast(Any, SimpleNamespace(config={"isolation": isolation})),
                 design_provider=cast(Any, None),

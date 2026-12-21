@@ -1,7 +1,7 @@
 ---
 id: skill-6-architecture-e022c8b192
 purpose: 6 architecture
-source: src/vibey_tools/skills/plugins/editors-ide-extension-development/skills/editor-vscode-architecture-and-the-protocol-layer/SKILL.md
+source: plugins/editors-ide-extension-development/skills/editor-vscode-architecture-and-the-protocol-layer/SKILL.md
 requires: []
 links: ["skill-7-configuration-and-workspaces-a321bfcd88"]
 ---

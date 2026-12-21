@@ -1,7 +1,7 @@
 ---
 id: skill-11-what-industrial-engineering-actually-is-5694cadd39
 purpose: 11 what industrial engineering actually is
-source: src/vibey_tools/skills/plugins/civil-industrial-engineering-for-software-devs/skills/civil-industrial-engineering-queueing-toc-and-lean/SKILL.md
+source: plugins/civil-industrial-engineering-for-software-devs/skills/civil-industrial-engineering-queueing-toc-and-lean/SKILL.md
 requires: []
 links: ["skill-12-queueing-theory-and-little-s-law-8f0aad9790"]
 ---

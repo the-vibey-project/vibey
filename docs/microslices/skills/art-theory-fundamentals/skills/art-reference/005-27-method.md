@@ -1,7 +1,7 @@
 ---
 id: skill-27-method-db8a61b0b0
 purpose: 27 method
-source: src/vibey_tools/skills/plugins/art-theory-fundamentals/skills/art-reference/SKILL.md
+source: plugins/art-theory-fundamentals/skills/art-reference/SKILL.md
 requires: ["skill-26-quick-reference-54d4c8afa9"]
 links: []
 ---

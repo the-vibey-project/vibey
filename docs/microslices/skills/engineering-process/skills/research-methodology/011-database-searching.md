@@ -1,7 +1,7 @@
 ---
 id: skill-database-searching-e7e48d444d
 purpose: database searching
-source: src/vibey_tools/skills/plugins/engineering-process/skills/research-methodology/SKILL.md
+source: plugins/engineering-process/skills/research-methodology/SKILL.md
 requires: ["skill-source-evaluation-f82d189f89"]
 links: ["skill-data-collection-and-analysis-00eff202f2"]
 ---

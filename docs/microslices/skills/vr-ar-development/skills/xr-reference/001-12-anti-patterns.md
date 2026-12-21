@@ -1,7 +1,7 @@
 ---
 id: skill-12-anti-patterns-1b9eb809f2
 purpose: 12 anti patterns
-source: src/vibey_tools/skills/plugins/vr-ar-development/skills/xr-reference/SKILL.md
+source: plugins/vr-ar-development/skills/xr-reference/SKILL.md
 requires: []
 links: ["skill-13-numbers-bb47899ed0"]
 ---

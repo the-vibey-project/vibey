@@ -63,34 +63,45 @@ from tests.application.test_review_demo_handler import (
 from tests.application.test_review_deployment_choice import FakeProjectRepo
 from tests.application.test_review_publish_handler import _Publisher, _spec, _Specs
 from tests.application.test_visual_handler import FakeInventories, FakeProducer, inventory
-from vibey.application.deploy_acceptance_handler import DeployAcceptanceHandler
-from vibey.application.deploy_design_bridge import DeployDesignBridgeHandler
-from vibey.application.deploy_design_handler import DeployInterviewHandler, DeploySynthesizeHandler
-from vibey.application.deploy_execute_handler import DeployExecuteHandler, DeployStep
-from vibey.application.deploy_review_handler import (
-    DeployReviewDemoHandler,
-    DeployReviewTriageHandler,
+from vibey.application.engine.contracts.job_record import JobRecord
+from vibey.application.engine.contracts.project_record import ProjectRecord
+from vibey.application.engine.models.automated_finding import AutomatedFinding
+from vibey.application.engine.models.deploy_step import DeployStep
+from vibey.application.engine.models.design_event import DesignEvent
+from vibey.application.engine.models.park import Park
+from vibey.application.engine.services.deploy_acceptance_handler import DeployAcceptanceHandler
+from vibey.application.engine.services.deploy_design_bridge_handler import DeployDesignBridgeHandler
+from vibey.application.engine.services.deploy_execute_handler import DeployExecuteHandler
+from vibey.application.engine.services.deploy_interview_handler import DeployInterviewHandler
+from vibey.application.engine.services.deploy_review_demo_handler import DeployReviewDemoHandler
+from vibey.application.engine.services.deploy_review_routing_handler import (
+    DeployReviewRoutingHandler,
 )
-from vibey.application.deploy_review_routing import DeployReviewRoutingHandler
-from vibey.application.design import DesignEvent
-from vibey.application.design_research_handler import DesignResearchHandler
-from vibey.application.design_synthesis_handler import DesignSpecHandler, DesignSynthesizeHandler
-from vibey.application.dto import JobRecord, ProjectRecord
-from vibey.application.interfaces import AutomatedFinding
-from vibey.application.research_gaps import RESEARCH_GAP_RECORDS
-from vibey.application.review_collect_handler import ReviewCollectHandler
-from vibey.application.review_demo_handler import ReviewDemoHandler
-from vibey.application.review_deployment_choice_handler import ReviewDeploymentChoiceHandler
-from vibey.application.review_publish_handler import ReviewPublishHandler
-from vibey.application.review_triage_handler import ReviewTriageHandler
-from vibey.application.visual_handler import VisualInventoryHandler, VisualPlanHandler
-from vibey.application.worker import Park
-from vibey.domain.deployment import DeploymentConsent
-from vibey.domain.engine import EngineId
-from vibey.domain.ledger import EventKind, LedgerEvent, Provenance, digest_event
-from vibey.domain.phase import Phase
-from vibey.domain.research_gap import ResearchGap, ResearchOnUnavailable
-from vibey.domain.review import Severity
+from vibey.application.engine.services.deploy_review_triage_handler import DeployReviewTriageHandler
+from vibey.application.engine.services.deploy_synthesize_handler import DeploySynthesizeHandler
+from vibey.application.engine.services.design_research_handler import DesignResearchHandler
+from vibey.application.engine.services.design_spec_handler import DesignSpecHandler
+from vibey.application.engine.services.design_synthesize_handler import DesignSynthesizeHandler
+from vibey.application.engine.services.research_gap_records import ResearchGapRecords
+from vibey.application.engine.services.review_collect_handler import ReviewCollectHandler
+from vibey.application.engine.services.review_demo_handler import ReviewDemoHandler
+from vibey.application.engine.services.review_deployment_choice_handler import (
+    ReviewDeploymentChoiceHandler,
+)
+from vibey.application.engine.services.review_publish_handler import ReviewPublishHandler
+from vibey.application.engine.services.review_triage_handler import ReviewTriageHandler
+from vibey.application.engine.services.visual_inventory_handler import VisualInventoryHandler
+from vibey.application.engine.services.visual_plan_handler import VisualPlanHandler
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.ledger_event import LedgerEvent
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.models.research_on_unavailable import ResearchOnUnavailable
+from vibey.domain.engine.models.severity import Severity
+from vibey.domain.engine.services.deployment_consent import DeploymentConsent
+from vibey.domain.engine.services.ledger import Ledger
+from vibey.domain.engine.services.research_gap import ResearchGap
 
 NOW = datetime(2026, 11, 11, tzinfo=UTC)
 
@@ -158,7 +169,7 @@ class PhaseEntries(EntryBatches):
             provenance=Provenance.TRUSTED,
             produced_at=NOW,
             payload=dict(payload),
-            digest=digest_event(payload),
+            digest=Ledger.digest_event(payload),
         )
 
 
@@ -629,7 +640,9 @@ def _design_research(*, gap: bool) -> Callable[[Path], ReplayRig]:
 def _design_synthesize(scratch: Path) -> ReplayRig:
     job = _job("design.synthesize", Phase.DESIGN)
     jobs = FakeJobRepository([job])
-    gap = RESEARCH_GAP_RECORDS.event(ResearchGap("prior-art", "no web"), now=NOW, cycle=1)
+    gap = ResearchGapRecords.research_gap_records().event(
+        ResearchGap("prior-art", "no web"), now=NOW, cycle=1
+    )
     ledger = DesignEntries(seeded=[gap])
     specs = FakeSpecs()
 
@@ -978,12 +991,12 @@ CASES = (
     ),
     ReplayCase(
         name="an answered interview enqueues the synthesis",
-        kind="deploy_design",
+        kind="deploy_interview",
         build=_deploy_interview,
     ),
     ReplayCase(
         name="the synthesis saves the spec and enqueues it",
-        kind="deploy_design",
+        kind="deploy_synthesize",
         build=_deploy_synthesize,
     ),
     ReplayCase(
@@ -998,17 +1011,17 @@ CASES = (
     ),
     ReplayCase(
         name="a demo waiting for a person",
-        kind="deploy_review",
+        kind="deploy_review_demo",
         build=_deploy_review("deploy.demo", None),
     ),
     ReplayCase(
         name="an approved demo enqueues the routing",
-        kind="deploy_review",
+        kind="deploy_review_demo",
         build=_deploy_review("deploy.demo", {"verdict": "approve"}, seeded=True),
     ),
     ReplayCase(
         name="an answered triage enqueues the routing",
-        kind="deploy_review",
+        kind="deploy_review_triage",
         build=_deploy_review("deploy.triage", {"choice": "RETRY_DEPLOY_EXECUTE"}, seeded=True),
     ),
     ReplayCase(
@@ -1052,9 +1065,11 @@ CASES = (
         build=_design_research(gap=True),
     ),
     ReplayCase(
-        name="a synthesized spec states the gaps", kind="design_synthesis", build=_design_synthesize
+        name="a synthesized spec states the gaps",
+        kind="design_synthesize",
+        build=_design_synthesize,
     ),
-    ReplayCase(name="a spec is published", kind="design_synthesis", build=_design_spec),
+    ReplayCase(name="a spec is published", kind="design_spec", build=_design_spec),
     ReplayCase(
         name="a review waiting for a verdict",
         kind="review_collect",
@@ -1116,8 +1131,10 @@ CASES = (
         kind="review_triage",
         build=_review_triage(findings=True, replay_is_noop=True),
     ),
-    ReplayCase(name="the inventory and its plan job", kind="visual", build=_visual_inventory),
-    ReplayCase(name="the published plan", kind="visual", build=_visual_plan),
+    ReplayCase(
+        name="the inventory and its plan job", kind="visual_inventory", build=_visual_inventory
+    ),
+    ReplayCase(name="the published plan", kind="visual_plan", build=_visual_plan),
 )
 
 

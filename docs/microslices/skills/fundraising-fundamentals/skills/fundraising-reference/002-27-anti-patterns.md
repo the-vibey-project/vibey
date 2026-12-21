@@ -1,7 +1,7 @@
 ---
 id: skill-27-anti-patterns-975629f82f
 purpose: 27 anti patterns
-source: src/vibey_tools/skills/plugins/fundraising-fundamentals/skills/fundraising-reference/SKILL.md
+source: plugins/fundraising-fundamentals/skills/fundraising-reference/SKILL.md
 requires: ["skill-26-what-moved-verified-august-2026-ad8335a59c"]
 links: ["skill-28-misconceptions-55fb168a44"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-network-devices-roles-and-layers-e7d53f5d8a
 purpose: network devices roles and layers
-source: src/vibey_tools/skills/plugins/network-engineering/skills/network-fundamentals/SKILL.md
+source: plugins/network-engineering/skills/network-fundamentals/SKILL.md
 requires: ["skill-layers-5-7-tls-http-dns-d019076848"]
 links: ["skill-vpns-site-to-site-vs-client-5b81299002"]
 ---

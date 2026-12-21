@@ -1,7 +1,7 @@
 ---
 id: skill-common-cmmc-cui-implementation-gaps-ea235e56b8
 purpose: common cmmc cui implementation gaps
-source: src/vibey_tools/skills/plugins/compliance-frameworks/skills/cmmc-cui/SKILL.md
+source: plugins/compliance-frameworks/skills/cmmc-cui/SKILL.md
 requires: ["skill-assessment-types-in-detail-fa308c70e4"]
 links: []
 ---

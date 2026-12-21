@@ -1,7 +1,7 @@
 ---
 id: skill-16-sociological-thinking-630ce103be
 purpose: 16 sociological thinking
-source: src/vibey_tools/skills/plugins/psychology-sociology-cultural-sciences/skills/psych-sociology-institutions-culture-and-the-weird-problem/SKILL.md
+source: plugins/psychology-sociology-cultural-sciences/skills/psych-sociology-institutions-culture-and-the-weird-problem/SKILL.md
 requires: []
 links: ["skill-17-theory-traditions-732b922aac"]
 ---

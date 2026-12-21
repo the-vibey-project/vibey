@@ -1,7 +1,7 @@
 ---
 id: skill-where-to-go-next-5d7eb5d549
 purpose: where to go next
-source: src/vibey_tools/skills/plugins/evangelism-apologetics-and-church-planting/skills/ministry-reference/SKILL.md
+source: plugins/evangelism-apologetics-and-church-planting/skills/ministry-reference/SKILL.md
 requires: ["skill-24-further-reading-1138c6d0de"]
 links: []
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-11-deep-learning-for-vision-4ba4602bbd
 purpose: 11 deep learning for vision
-source: src/vibey_tools/skills/plugins/graphics-and-vision/skills/gfx-deep-learning-neural-rendering-and-performance/SKILL.md
+source: plugins/graphics-and-vision/skills/gfx-deep-learning-neural-rendering-and-performance/SKILL.md
 requires: []
 links: ["skill-12-neural-rendering-where-the-fields-meet-ce54d7908d"]
 ---

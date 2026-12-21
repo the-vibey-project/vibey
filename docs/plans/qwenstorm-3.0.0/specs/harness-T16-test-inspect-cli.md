@@ -2,7 +2,7 @@
 feat(cli): vibey test status, dead-letters and requeue — see the harness and grant a parked run
 
 ## Why
-Sub-doctrine 8.e (ratified, `src/vibey_tools/gh/docs/doctrines.md:283-286`): a dead-lettered run is
+Sub-doctrine 8.e (ratified, `docs/governance/doctrines.md:283-286`): a dead-lettered run is
 kept "with its evidence, where a human or a repair lane can see it". Draft ADR-0045 §9 makes
 `vibey test requeue` the grant that answers a park — ADR-0024's "every bounded ladder parks with a
 grant" — and never the automatic retry 8.e forbids. `vibey test status` says who holds the

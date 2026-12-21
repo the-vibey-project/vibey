@@ -1,7 +1,7 @@
 ---
 id: skill-4-concurrency-timing-and-real-time-correctness-0b441e02f0
 purpose: 4 concurrency timing and real time correctness
-source: src/vibey_tools/skills/plugins/embedded-iot-controls/skills/embedded-languages-realtime-and-patterns/SKILL.md
+source: plugins/embedded-iot-controls/skills/embedded-languages-realtime-and-patterns/SKILL.md
 requires: ["skill-3-languages-737593fbec"]
 links: ["skill-5-design-patterns-the-working-set-8fbe7463ae"]
 ---

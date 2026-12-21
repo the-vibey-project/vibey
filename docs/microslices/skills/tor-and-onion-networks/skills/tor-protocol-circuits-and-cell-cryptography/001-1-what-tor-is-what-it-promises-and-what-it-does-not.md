@@ -1,7 +1,7 @@
 ---
 id: skill-1-what-tor-is-what-it-promises-and-what-it-does-not-5471d94b00
 purpose: 1 what tor is what it promises and what it does not
-source: src/vibey_tools/skills/plugins/tor-and-onion-networks/skills/tor-protocol-circuits-and-cell-cryptography/SKILL.md
+source: plugins/tor-and-onion-networks/skills/tor-protocol-circuits-and-cell-cryptography/SKILL.md
 requires: []
 links: ["skill-2-history-and-lineage-c8a8e66c92"]
 ---

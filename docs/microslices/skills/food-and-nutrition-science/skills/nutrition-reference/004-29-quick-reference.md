@@ -1,7 +1,7 @@
 ---
 id: skill-29-quick-reference-325ac9af9f
 purpose: 29 quick reference
-source: src/vibey_tools/skills/plugins/food-and-nutrition-science/skills/nutrition-reference/SKILL.md
+source: plugins/food-and-nutrition-science/skills/nutrition-reference/SKILL.md
 requires: ["skill-28-sources-c0f0633936"]
 links: ["skill-30-method-303cd24a21"]
 ---

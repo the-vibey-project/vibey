@@ -1,7 +1,7 @@
 ---
 id: skill-7-differential-equations-and-simulation-8466f9074a
 purpose: 7 differential equations and simulation
-source: src/vibey_tools/skills/plugins/math-science-programming/skills/sci-linear-algebra-differential-equations-and-optimization/SKILL.md
+source: plugins/math-science-programming/skills/sci-linear-algebra-differential-equations-and-optimization/SKILL.md
 requires: ["skill-6-linear-algebra-a33ab9478a"]
 links: ["skill-8-optimization-f687e43c41"]
 ---

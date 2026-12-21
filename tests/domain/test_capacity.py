@@ -1,12 +1,10 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 from datetime import UTC, datetime
 
-from vibey.domain.capacity import (
-    AuthenticationFailed,
-    Available,
-    CreditsExhausted,
-    WindowExhausted,
-)
+from vibey.domain.engine.models.authentication_failed import AuthenticationFailed
+from vibey.domain.engine.models.available import Available
+from vibey.domain.engine.models.credits_exhausted import CreditsExhausted
+from vibey.domain.engine.models.window_exhausted import WindowExhausted
 
 
 def test_available_constructs() -> None:

@@ -4,7 +4,7 @@ feat(domain): a surface lane's read concurrency chosen from its measured read la
 ## Why
 ADR-0047 (`specs/ADR-surface-lanes.md:86`) says: "Capacity inside the instance is a key; the
 instance count is not. Reads run concurrently up to `read_prefetch` (default 64)". That default
-is fixed. 8.g (`src/vibey_tools/gh/docs/doctrines.md:316-324`) names "lane capacity" among the
+is fixed. 8.g (`docs/governance/doctrines.md:316-324`) names "lane capacity" among the
 settings "chosen from live evidence" (`issue-audit/gaps.md` D2). `gap-measure-surfaces-*`
 records per-surface latency. This lane is the pure rule; `-2` wires it into the lane host
 (placeholder `surfaces-lane-host`).

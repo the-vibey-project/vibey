@@ -1,7 +1,7 @@
 ---
 id: skill-16-contested-questions-e9b03d7d84
 purpose: 16 contested questions
-source: src/vibey_tools/skills/plugins/robotics-software/skills/robotics-reference/SKILL.md
+source: plugins/robotics-software/skills/robotics-reference/SKILL.md
 requires: ["skill-15-anti-patterns-87eeba3c05"]
 links: ["skill-17-currency-snapshot-verified-august-2026-41a96e5e78"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-23-other-systems-3660c0249f
 purpose: 23 other systems
-source: src/vibey_tools/skills/plugins/dns-domains-and-naming-systems/skills/dns-blockchain-naming-alternatives-assessed/SKILL.md
+source: plugins/dns-domains-and-naming-systems/skills/dns-blockchain-naming-alternatives-assessed/SKILL.md
 requires: ["skill-22-ens-8341303122"]
 links: ["skill-24-honest-assessment-c2115a0a60"]
 ---

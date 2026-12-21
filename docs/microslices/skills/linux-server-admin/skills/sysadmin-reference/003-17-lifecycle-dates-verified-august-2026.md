@@ -1,7 +1,7 @@
 ---
 id: skill-17-lifecycle-dates-verified-august-2026-0f96ff4415
 purpose: 17 lifecycle dates verified august 2026
-source: src/vibey_tools/skills/plugins/linux-server-admin/skills/sysadmin-reference/SKILL.md
+source: plugins/linux-server-admin/skills/sysadmin-reference/SKILL.md
 requires: ["skill-16-numbers-and-limits-1898cb6bf7"]
 links: ["skill-18-books-59ff0a57ae"]
 ---

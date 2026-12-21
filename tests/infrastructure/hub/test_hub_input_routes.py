@@ -12,25 +12,28 @@ import httpx
 import pytest
 from fastapi import FastAPI
 
-from vibey.application.dto import HubPrincipal
-from vibey.application.hub.hub_inputs_service import HubInputsService
-from vibey.application.hub.interfaces.hub_inputs_service_interface import (
+from vibey.application.engine.contracts.hub_principal import HubPrincipal
+from vibey.application.engine.services.hub_inputs_service import HubInputsService
+from vibey.application.engine.services.interfaces.hub_inputs_service_interface import (
     HubInputsServiceInterface,
 )
-from vibey.domain.errors import (
-    InputStoreError,
-    InputStoreUnavailable,
-    RunInputRefused,
-    UnknownProject,
-)
-from vibey.domain.hub_binding import HUB_BINDING
-from vibey.domain.hub_scope import AGENT_DEFAULT_SCOPES, HubForbidden, HubScope
-from vibey.domain.run_input import InputKind, InputListing, RunInput
-from vibey.infrastructure.hub.app import HubAppFactory
-from vibey.infrastructure.hub.authenticator import (
+from vibey.domain.engine.models.hub_forbidden import HubForbidden
+from vibey.domain.engine.models.hub_scope import HubScope
+from vibey.domain.engine.models.input_listing import InputListing
+from vibey.domain.engine.models.input_store_error import InputStoreError
+from vibey.domain.engine.models.input_store_unavailable import InputStoreUnavailable
+from vibey.domain.engine.models.run_input_refused import RunInputRefused
+from vibey.domain.engine.models.unknown_project import UnknownProject
+from vibey.domain.engine.services.hub_binding import HubBinding
+from vibey.domain.engine.services.hub_scope_support import HubScopeSupport
+from vibey.domain.engine.services.run_input import RunInput
+from vibey.infrastructure.engine.contracts.hub_request import HubRequest
+from vibey.infrastructure.engine.controllers.agent_token_authenticator import (
     AgentTokenAuthenticator,
-    FirstOf,
-    HubRequest,
+)
+from vibey.infrastructure.engine.controllers.first_of import FirstOf
+from vibey.infrastructure.engine.controllers.hub_app_factory import HubAppFactory
+from vibey.infrastructure.engine.controllers.local_token_authenticator import (
     LocalTokenAuthenticator,
 )
 
@@ -53,9 +56,11 @@ class FakeInputs:
 
     def __init__(self, *, error: Exception | None = None) -> None:
         self.error = error
-        self.added: list[tuple[UUID, InputKind, str, bytes]] = []
+        self.added: list[tuple[UUID, RunInput.InputKind, str, bytes]] = []
 
-    async def add(self, project_id: UUID, kind: InputKind, name: str, data: bytes) -> RunInput:
+    async def add(
+        self, project_id: UUID, kind: RunInput.InputKind, name: str, data: bytes
+    ) -> RunInput:
         if self.error is not None:
             raise self.error
         self.added.append((project_id, kind, name, data))
@@ -90,11 +95,11 @@ def _app(*, inputs: HubInputsServiceInterface | None) -> FastAPI:
         authenticator=FirstOf(
             [
                 LocalTokenAuthenticator("t0ken"),
-                AgentTokenAuthenticator("ag3nt", AGENT_DEFAULT_SCOPES),
+                AgentTokenAuthenticator("ag3nt", HubScopeSupport.AGENT_DEFAULT_SCOPES),
                 Viewer(),
             ]
         ),
-        allowed_hosts=HUB_BINDING.allowed_hosts(8765, frozenset()),
+        allowed_hosts=HubBinding.hub_binding().allowed_hosts(8765, frozenset()),
         ready=ready,
         live=Quiet(),  # type: ignore[arg-type]
         inputs=inputs,

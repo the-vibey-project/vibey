@@ -19,7 +19,7 @@ smallest slice that ships on its own: tested, reviewed, and honest about what is
 
 - **Mode when GitHub runs it daily:** act — may open a draft pull request; never merges, approves, releases or deletes.
 - **What it is for:** Take this run's backlog item and land its smallest shippable, tested slice.
-- **Decision records:** 114, the newest 0114 — One paper and one book, each from one tracked source.
+- **Decision records:** 119, the newest 0119 — Nothing but code under `src/`.
 - **Lanes it keeps usable:** [Backlog killer](https://github.com/the-vibey-project/vibey/actions/workflows/backlog-killer.yml), [Backlog splitter](https://github.com/the-vibey-project/vibey/actions/workflows/backlog-splitter.yml).
 <!-- END GENERATED continuation:state -->
 
@@ -91,7 +91,7 @@ Your working directory is a clone of the integration branch. Assume you remember
    and `./.venv/bin/ruff check <path>`, as one plain command (a command with `;`, `|`, `&&` or
    a redirect is not read as a test run). The repository's test session wants a PostgreSQL this
    machine does not give you, so add `--noconftest` for anything under tests/scripts or
-   tests/meta, and for the tools under src/vibey_tools/gh use `-c src/vibey_tools/gh/pyproject.toml
+   tests/meta, and for the tools under src/vibey/infrastructure/gh use `-c pyproject.toml
    --no-cov <test file>`. A test that needs the database (most of tests/domain, application and
    infrastructure) cannot run here: say so. Say only what you ran and saw: never that tests pass
    if you did not run them. A slice whose test does not pass is not

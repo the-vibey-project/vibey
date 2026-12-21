@@ -11,17 +11,24 @@ from uuid import uuid4
 
 import pytest
 
-from vibey.application.dto import EngineEvent
-from vibey.application.interfaces.run_input_ledger_interface import RunInputLedgerInterface
-from vibey.domain.correlation import DELIVERY_CORRELATION
-from vibey.domain.ledger import EventKind, Provenance
-from vibey.domain.phase import Phase
-from vibey.infrastructure.db.ledger_repository import PostgresLedgerRepository
-from vibey.infrastructure.engines.tailer import LedgerEventDraft
-from vibey.infrastructure.inputs.interfaces.run_input_ledger_interface import (
+from vibey.application.engine.contracts.engine_event import EngineEvent
+from vibey.application.engine.services.interfaces.run_input_ledger_interface import (
+    RunInputLedgerInterface,
+)
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.services.correlation import Correlation
+from vibey.infrastructure.engine.models.ledger_event_draft import LedgerEventDraft
+from vibey.infrastructure.engine.repositories.postgres_ledger_repository import (
+    PostgresLedgerRepository,
+)
+from vibey.infrastructure.engine.repositories.postgres_run_input_ledger import (
+    PostgresRunInputLedger,
+)
+from vibey.infrastructure.engine.services.interfaces.postgres_run_input_ledger_interface import (
     PostgresRunInputLedgerInterface,
 )
-from vibey.infrastructure.inputs.run_input_ledger import PostgresRunInputLedger
 
 AT = datetime(2026, 11, 23, 12, 0, tzinfo=UTC)
 
@@ -49,7 +56,7 @@ def test_an_input_event_is_one_trusted_build_event_with_no_job_and_no_engine() -
     assert (draft.kind, draft.job_id, draft.engine_id) == (EventKind.ARTIFACT_PRODUCED, None, None)
     assert draft.causation_id is None
     assert draft.provenance is Provenance.TRUSTED
-    assert draft.correlation_id == DELIVERY_CORRELATION.for_project(project_id).value
+    assert draft.correlation_id == Correlation.delivery_correlation().for_project(project_id).value
     assert draft.payload == payload
     assert draft.produced_at == AT
 
@@ -90,7 +97,7 @@ class _ReadingLedger(_Ledger):
 def test_added_is_the_live_adds_in_ledger_order() -> None:
     from types import SimpleNamespace
 
-    from vibey.domain.input_ledger import RecordedInput
+    from vibey.domain.engine.services.recorded_input import RecordedInput
 
     project_id = uuid4()
     add = {"artifact_type": "vibey_run_input", "kind": "paste", "size": 1}

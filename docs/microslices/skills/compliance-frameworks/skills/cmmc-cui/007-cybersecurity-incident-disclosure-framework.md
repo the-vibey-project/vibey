@@ -1,7 +1,7 @@
 ---
 id: skill-cybersecurity-incident-disclosure-framework-674b15fdab
 purpose: cybersecurity incident disclosure framework
-source: src/vibey_tools/skills/plugins/compliance-frameworks/skills/cmmc-cui/SKILL.md
+source: plugins/compliance-frameworks/skills/cmmc-cui/SKILL.md
 requires: ["skill-sprs-score-submission-e7ddd5f015"]
 links: ["skill-scoping-system-boundaries-for-cui-149f73e955"]
 ---

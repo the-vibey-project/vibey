@@ -1,7 +1,7 @@
 ---
 id: skill-27-the-industry-critique-7e693e22aa
 purpose: 27 the industry critique
-source: src/vibey_tools/skills/plugins/wellbeing-purpose-and-drive/skills/wb-interventions-burnout-limits-and-the-industry-critique/SKILL.md
+source: plugins/wellbeing-purpose-and-drive/skills/wb-interventions-burnout-limits-and-the-industry-critique/SKILL.md
 requires: ["skill-26-the-limits-a1cb1ed957"]
 links: []
 ---

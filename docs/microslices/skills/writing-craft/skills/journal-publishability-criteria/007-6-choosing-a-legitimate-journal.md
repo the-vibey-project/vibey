@@ -1,7 +1,7 @@
 ---
 id: skill-6-choosing-a-legitimate-journal-46acd6999f
 purpose: 6 choosing a legitimate journal
-source: src/vibey_tools/skills/plugins/writing-craft/skills/journal-publishability-criteria/SKILL.md
+source: plugins/writing-craft/skills/journal-publishability-criteria/SKILL.md
 requires: ["skill-5-transparency-and-open-science-f70c06b9ab"]
 links: ["skill-7-if-you-re-submitting-without-an-institution-da512a5600"]
 ---

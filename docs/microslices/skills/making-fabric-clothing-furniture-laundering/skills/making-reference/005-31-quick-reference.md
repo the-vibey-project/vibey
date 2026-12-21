@@ -1,7 +1,7 @@
 ---
 id: skill-31-quick-reference-2cefda69b2
 purpose: 31 quick reference
-source: src/vibey_tools/skills/plugins/making-fabric-clothing-furniture-laundering/skills/making-reference/SKILL.md
+source: plugins/making-fabric-clothing-furniture-laundering/skills/making-reference/SKILL.md
 requires: ["skill-30-books-and-resources-737aa4e4f2"]
 links: ["skill-32-method-1fc71d8003"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-13-technology-governance-security-and-privacy-78117e53d0
 purpose: 13 technology governance security and privacy
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-e-politics-philosophy-science-engineering-tech-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-e-politics-philosophy-science-engineering-tech-deep-dive/SKILL.md
 requires: ["skill-12-measurement-and-standards-3fa112a197"]
 links: ["skill-14-interdisciplinary-integration-6cc31afe07"]
 ---

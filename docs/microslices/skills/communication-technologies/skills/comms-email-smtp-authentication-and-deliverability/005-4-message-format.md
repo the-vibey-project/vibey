@@ -1,7 +1,7 @@
 ---
 id: skill-4-message-format-978595998d
 purpose: 4 message format
-source: src/vibey_tools/skills/plugins/communication-technologies/skills/comms-email-smtp-authentication-and-deliverability/SKILL.md
+source: plugins/communication-technologies/skills/comms-email-smtp-authentication-and-deliverability/SKILL.md
 requires: ["skill-3-retrieval-protocols-6a55ccaa33"]
 links: ["skill-5-spf-dkim-dmarc-d6bab0af3e"]
 ---

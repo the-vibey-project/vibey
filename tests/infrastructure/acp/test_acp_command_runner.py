@@ -18,19 +18,16 @@ from typing import Any
 
 import pytest
 
-from vibey.application.acp.interfaces.postgres_installer_interface import (
+from vibey.application.engine.services.interfaces.postgres_installer_interface import (
     PostgresInstallerInterface,
 )
-from vibey.infrastructure.acp.acp_command_runner import (
-    STILL_RUNNING,
-    TIMED_OUT,
-    AcpCommandRunner,
-)
-from vibey.infrastructure.acp.acp_postgres_installer import AcpPostgresInstaller
-from vibey.infrastructure.acp.interfaces.acp_command_runner_interface import (
+from vibey.infrastructure.engine.models.postgres_command_result import PostgresCommandResult
+from vibey.infrastructure.engine.services.acp_command_runner import AcpCommandRunner
+from vibey.infrastructure.engine.services.acp_postgres_installer import AcpPostgresInstaller
+from vibey.infrastructure.engine.services.interfaces.acp_command_runner_interface import (
     AcpCommandRunnerInterface,
 )
-from vibey.infrastructure.postgres import PostgresCommandResult, PostgresLocalService
+from vibey.infrastructure.engine.services.postgres_local_service import PostgresLocalService
 
 
 class FakeProcess:
@@ -154,7 +151,10 @@ def test_an_overrun_stops_the_whole_group_with_sigterm_first() -> None:
     )(("brew", "install", "postgresql@18"))
 
     assert signals == [(4242, signal.SIGTERM)]
-    assert result.returncode == TIMED_OUT and "within 7 s and was stopped" in result.stderr
+    assert (
+        result.returncode == AcpCommandRunner.TIMED_OUT
+        and "within 7 s and was stopped" in result.stderr
+    )
 
 
 def test_a_group_that_ignores_sigterm_gets_sigkill() -> None:
@@ -164,7 +164,7 @@ def test_a_group_that_ignores_sigterm_gets_sigkill() -> None:
     result = _runner(started, kill_group=lambda pid, sig: signals.append(sig))(("brew",))
 
     assert signals == [signal.SIGTERM, signal.SIGKILL]
-    assert result.returncode == TIMED_OUT
+    assert result.returncode == AcpCommandRunner.TIMED_OUT
 
 
 def test_a_group_already_gone_is_reaped_not_signalled_again() -> None:
@@ -173,7 +173,7 @@ def test_a_group_already_gone_is_reaped_not_signalled_again() -> None:
 
     result = _runner(Started(hangs=1), kill_group=gone)(("brew",))
 
-    assert result.returncode == TIMED_OUT
+    assert result.returncode == AcpCommandRunner.TIMED_OUT
 
 
 @pytest.mark.parametrize("hangs", [3, 1], ids=["never-ends", "may-not-be-signalled"])
@@ -190,7 +190,7 @@ def test_a_group_that_cannot_be_confirmed_stopped_is_still_running_not_failed(
 
     result = _runner(started, kill_group=refuse_when_asked)(("sudo", "apt-get", "update"))
 
-    assert result.returncode == STILL_RUNNING
+    assert result.returncode == AcpCommandRunner.STILL_RUNNING
     assert AcpCommandRunner.still_running(result)
     assert "may still be running" in result.stderr
     process = started.processes[0]
@@ -225,7 +225,7 @@ def test_a_real_overrun_stops_the_grandchild_too(tmp_path: Path) -> None:
 
     result = AcpCommandRunner(timeout_seconds=1.5, stop_grace_seconds=5)(tree)
 
-    assert result.returncode == TIMED_OUT
+    assert result.returncode == AcpCommandRunner.TIMED_OUT
     grandchild = int(pid_file.read_text())
     for _ in range(200):
         if not _alive(grandchild):
@@ -250,7 +250,7 @@ def test_a_real_group_that_may_not_be_signalled_is_left_running_without_a_wait()
     try:
         result = AcpCommandRunner(timeout_seconds=0.5, popen=popen, kill_group=refuse)(sleeper)
         assert time.monotonic() - started_at < 10
-        assert result.returncode == STILL_RUNNING
+        assert result.returncode == AcpCommandRunner.STILL_RUNNING
         assert processes[0].poll() is None  # not killed, not waited for, its pipes still open
     finally:
         os.killpg(processes[0].pid, signal.SIGKILL)
@@ -394,7 +394,9 @@ def test_the_default_installer_uses_the_acp_runner() -> None:
 
 
 def test_an_install_command_that_may_still_run_is_reported_so() -> None:
-    running = PostgresCommandResult(STILL_RUNNING, "", "apt-get may still be running")
+    running = PostgresCommandResult(
+        AcpCommandRunner.STILL_RUNNING, "", "apt-get may still be running"
+    )
     outcome = _linux(_Runner({("sudo", "apt-get", "update"): running})).install()
 
     assert outcome.ok is False and outcome.still_running is True

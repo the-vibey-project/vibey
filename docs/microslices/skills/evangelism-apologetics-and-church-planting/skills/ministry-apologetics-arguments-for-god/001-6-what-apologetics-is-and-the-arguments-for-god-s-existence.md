@@ -1,7 +1,7 @@
 ---
 id: skill-6-what-apologetics-is-and-the-arguments-for-god-s-existence-3bc92e5860
 purpose: 6 what apologetics is and the arguments for god s existence
-source: src/vibey_tools/skills/plugins/evangelism-apologetics-and-church-planting/skills/ministry-apologetics-arguments-for-god/SKILL.md
+source: plugins/evangelism-apologetics-and-church-planting/skills/ministry-apologetics-arguments-for-god/SKILL.md
 requires: []
 links: ["skill-where-the-rest-of-this-lives-eb47b53dd7"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-mobile-design-patterns-81b7e03e06
 purpose: mobile design patterns
-source: src/vibey_tools/skills/plugins/mobile-development/skills/mobile-ux-and-patterns/SKILL.md
+source: plugins/mobile-development/skills/mobile-ux-and-patterns/SKILL.md
 requires: ["skill-accessibility-is-now-a-legal-requirement-not-optional-171f33df18"]
 links: ["skill-offline-first-persistence-libraries-7ad3214e06"]
 ---

@@ -8,59 +8,63 @@ from typing import Any
 
 import pytest
 
-from vibey.application.interfaces.blob import BlobPort
-from vibey.application.interfaces.cache import CachePort
-from vibey.application.interfaces.config_store import ConfigStorePort
-from vibey.application.interfaces.docs import DocsPort
-from vibey.application.interfaces.email import EmailPort
-from vibey.application.interfaces.files import FilesPort
-from vibey.application.interfaces.messaging import MessagingPort
-from vibey.application.interfaces.secrets import SecretsPort
-from vibey.application.interfaces.siem import SiemPort
-from vibey.application.interfaces.sms import SmsPort
-from vibey.application.interfaces.tracker import IssueTrackerPort
-from vibey.domain.interfaces import SurfaceCatalogueInterface
-from vibey.domain.surface_catalogue import (
-    BUS_EXEMPT_MESSAGE,
-    CATALOGUE,
-    OPERATIONS,
-    PING_OPERATION,
-    IdempotencyClass,
-    OperationSpec,
-    ParamKind,
-    ParamSpec,
-    ReplyMode,
-    ResultKind,
-    SurfaceCatalogue,
-    SurfaceName,
+from vibey.application.engine.services.interfaces.blob_port_interface import BlobPortInterface
+from vibey.application.engine.services.interfaces.cache_port_interface import CachePortInterface
+from vibey.application.engine.services.interfaces.config_store_port_interface import (
+    ConfigStorePortInterface,
 )
+from vibey.application.engine.services.interfaces.docs_port_interface import DocsPortInterface
+from vibey.application.engine.services.interfaces.email_port_interface import EmailPortInterface
+from vibey.application.engine.services.interfaces.files_port_interface import FilesPortInterface
+from vibey.application.engine.services.interfaces.issue_tracker_port_interface import (
+    IssueTrackerPortInterface,
+)
+from vibey.application.engine.services.interfaces.messaging_port_interface import (
+    MessagingPortInterface,
+)
+from vibey.application.engine.services.interfaces.secrets_port_interface import SecretsPortInterface
+from vibey.application.engine.services.interfaces.siem_port_interface import SiemPortInterface
+from vibey.application.engine.services.interfaces.sms_port_interface import SmsPortInterface
+from vibey.domain.engine.models.idempotency_class import IdempotencyClass
+from vibey.domain.engine.models.operation_spec import OperationSpec
+from vibey.domain.engine.models.param_kind import ParamKind
+from vibey.domain.engine.models.param_spec import ParamSpec
+from vibey.domain.engine.models.reply_mode import ReplyMode
+from vibey.domain.engine.models.result_kind import ResultKind
+from vibey.domain.engine.models.surface_name import SurfaceName
+from vibey.domain.engine.services.interfaces.surface_catalogue_interface import (
+    SurfaceCatalogueInterface,
+)
+from vibey.domain.engine.services.surface_catalogue import SurfaceCatalogue
 
 PORTS: dict[SurfaceName, Any] = {
-    SurfaceName.TRACKER: IssueTrackerPort,
-    SurfaceName.DOCS: DocsPort,
-    SurfaceName.SECRETS: SecretsPort,
-    SurfaceName.FILES: FilesPort,
-    SurfaceName.EMAIL: EmailPort,
-    SurfaceName.SMS: SmsPort,
-    SurfaceName.MESSAGING: MessagingPort,
-    SurfaceName.CONFIGURATION: ConfigStorePort,
-    SurfaceName.CACHE: CachePort,
-    SurfaceName.BLOB: BlobPort,
-    SurfaceName.SIEM: SiemPort,
+    SurfaceName.TRACKER: IssueTrackerPortInterface,
+    SurfaceName.DOCS: DocsPortInterface,
+    SurfaceName.SECRETS: SecretsPortInterface,
+    SurfaceName.FILES: FilesPortInterface,
+    SurfaceName.EMAIL: EmailPortInterface,
+    SurfaceName.SMS: SmsPortInterface,
+    SurfaceName.MESSAGING: MessagingPortInterface,
+    SurfaceName.CONFIGURATION: ConfigStorePortInterface,
+    SurfaceName.CACHE: CachePortInterface,
+    SurfaceName.BLOB: BlobPortInterface,
+    SurfaceName.SIEM: SiemPortInterface,
 }
 
 
 def _row(surface: SurfaceName, operation: str) -> OperationSpec:
-    return CATALOGUE.get(surface, operation)
+    return SurfaceCatalogue.catalogue().get(surface, operation)
 
 
 def test_the_table_has_nineteen_rows_in_a_known_shape() -> None:
-    assert len(OPERATIONS) == 19
-    assert {spec.surface for spec in OPERATIONS} == set(SurfaceName)
-    assert len({(spec.surface, spec.operation) for spec in OPERATIONS}) == 19
+    assert len(SurfaceCatalogue.OPERATIONS) == 19
+    assert {spec.surface for spec in SurfaceCatalogue.OPERATIONS} == set(SurfaceName)
+    assert len({(spec.surface, spec.operation) for spec in SurfaceCatalogue.OPERATIONS}) == 19
 
 
-@pytest.mark.parametrize("spec", OPERATIONS, ids=lambda spec: f"{spec.surface}.{spec.operation}")
+@pytest.mark.parametrize(
+    "spec", SurfaceCatalogue.OPERATIONS, ids=lambda spec: f"{spec.surface}.{spec.operation}"
+)
 def test_every_row_names_a_port_method_with_the_same_parameters(spec: OperationSpec) -> None:
     port = PORTS[spec.surface]
     assert hasattr(port, spec.operation), f"{port.__name__} has no {spec.operation}"
@@ -73,7 +77,9 @@ def test_every_row_names_a_port_method_with_the_same_parameters(spec: OperationS
 
 
 def test_a_row_accepts_a_key_only_where_a_replay_must_be_recognised() -> None:
-    keyed = {(spec.surface, spec.operation) for spec in OPERATIONS if spec.accepts_key}
+    keyed = {
+        (spec.surface, spec.operation) for spec in SurfaceCatalogue.OPERATIONS if spec.accepts_key
+    }
     assert keyed == {
         (SurfaceName.TRACKER, "create_ticket"),
         (SurfaceName.DOCS, "create_page"),
@@ -82,39 +88,47 @@ def test_a_row_accepts_a_key_only_where_a_replay_must_be_recognised() -> None:
         (SurfaceName.MESSAGING, "send_message"),
         (SurfaceName.SIEM, "send_event"),
     }
-    assert all(not spec.accepts_key for spec in OPERATIONS if spec.is_read)
+    assert all(not spec.accepts_key for spec in SurfaceCatalogue.OPERATIONS if spec.is_read)
 
 
 def test_guarded_and_native_rows_are_exactly_the_adr_s() -> None:
     guarded = {
         f"{s.surface}.{s.operation}"
-        for s in OPERATIONS
+        for s in SurfaceCatalogue.OPERATIONS
         if s.idempotency is IdempotencyClass.GUARDED
     }
     native = {
-        f"{s.surface}.{s.operation}" for s in OPERATIONS if s.idempotency is IdempotencyClass.NATIVE
+        f"{s.surface}.{s.operation}"
+        for s in SurfaceCatalogue.OPERATIONS
+        if s.idempotency is IdempotencyClass.NATIVE
     }
     assert guarded == {"docs.create_page", "email.send_email", "sms.send_sms"}
     assert native == {"tracker.create_ticket", "messaging.send_message", "siem.send_event"}
 
 
 def test_sends_are_the_rows_that_only_accept() -> None:
-    sends = {f"{s.surface}.{s.operation}" for s in OPERATIONS if s.is_send}
+    sends = {f"{s.surface}.{s.operation}" for s in SurfaceCatalogue.OPERATIONS if s.is_send}
     assert sends == {
         "email.send_email",
         "sms.send_sms",
         "messaging.send_message",
         "siem.send_event",
     }
-    assert all(s.reply is ReplyMode.ANSWER for s in OPERATIONS if s.is_read)
+    assert all(s.reply is ReplyMode.ANSWER for s in SurfaceCatalogue.OPERATIONS if s.is_read)
 
 
 def test_sensitive_and_personal_parameters() -> None:
     sensitive = {
-        f"{s.surface}.{s.operation}.{p.name}" for s in OPERATIONS for p in s.params if p.sensitive
+        f"{s.surface}.{s.operation}.{p.name}"
+        for s in SurfaceCatalogue.OPERATIONS
+        for p in s.params
+        if p.sensitive
     }
     personal = {
-        f"{s.surface}.{s.operation}.{p.name}" for s in OPERATIONS for p in s.params if p.personal
+        f"{s.surface}.{s.operation}.{p.name}"
+        for s in SurfaceCatalogue.OPERATIONS
+        for p in s.params
+        if p.personal
     }
     assert sensitive == {
         "secrets.set_secret.value",
@@ -130,11 +144,15 @@ def test_sensitive_and_personal_parameters() -> None:
         "messaging.send_message.message",
         "siem.send_event.event",
     }
-    assert not any(p.sensitive and p.personal for s in OPERATIONS for p in s.params)
+    assert not any(
+        p.sensitive and p.personal for s in SurfaceCatalogue.OPERATIONS for p in s.params
+    )
 
 
 def test_a_result_is_sensitive_where_it_returns_a_stored_value() -> None:
-    sensitive = {f"{s.surface}.{s.operation}" for s in OPERATIONS if s.result_sensitive}
+    sensitive = {
+        f"{s.surface}.{s.operation}" for s in SurfaceCatalogue.OPERATIONS if s.result_sensitive
+    }
     assert sensitive == {"secrets.get_secret", "configuration.get_config", "cache.get"}
 
 
@@ -150,41 +168,50 @@ def test_a_param_and_a_result_have_the_declared_kinds() -> None:
 
 @pytest.mark.parametrize("surface", list(SurfaceName))
 def test_ping_is_answered_for_every_surface(surface: SurfaceName) -> None:
-    ping = CATALOGUE.get(surface, PING_OPERATION)
+    ping = SurfaceCatalogue.catalogue().get(surface, SurfaceCatalogue.PING_OPERATION)
     assert ping.reply is ReplyMode.ANSWER
     assert ping.idempotency is IdempotencyClass.READ and ping.is_read
     assert ping.result is ResultKind.MAPPING
     assert ping.params == ()
     assert ping.surface is surface
-    assert all(spec.operation != PING_OPERATION for spec in CATALOGUE.for_surface(surface))
+    assert all(
+        spec.operation != SurfaceCatalogue.PING_OPERATION
+        for spec in SurfaceCatalogue.catalogue().for_surface(surface)
+    )
 
 
 def test_unknown_operation_is_a_key_error_naming_the_surface() -> None:
     with pytest.raises(KeyError) as raised:
-        CATALOGUE.get(SurfaceName.CACHE, "flush")
+        SurfaceCatalogue.catalogue().get(SurfaceName.CACHE, "flush")
     assert "cache" in str(raised.value) and "flush" in str(raised.value)
     with pytest.raises(KeyError):
-        CATALOGUE.get(SurfaceName.DOCS, "get")  # a real name, on the wrong surface
+        SurfaceCatalogue.catalogue().get(
+            SurfaceName.DOCS, "get"
+        )  # a real name, on the wrong surface
 
 
 def test_for_surface_and_surfaces() -> None:
-    assert [spec.operation for spec in CATALOGUE.for_surface(SurfaceName.CACHE)] == [
+    assert [
+        spec.operation for spec in SurfaceCatalogue.catalogue().for_surface(SurfaceName.CACHE)
+    ] == [
         "get",
         "set",
         "delete",
     ]
-    assert CATALOGUE.surfaces() == tuple(SurfaceName)
-    assert len(CATALOGUE.surfaces()) == 11
-    assert sum(len(CATALOGUE.for_surface(surface)) for surface in SurfaceName) == 19
+    assert SurfaceCatalogue.catalogue().surfaces() == tuple(SurfaceName)
+    assert len(SurfaceCatalogue.catalogue().surfaces()) == 11
+    assert (
+        sum(len(SurfaceCatalogue.catalogue().for_surface(surface)) for surface in SurfaceName) == 19
+    )
 
 
 def test_parse_surface_refuses_the_bus_and_unknown_names() -> None:
-    assert CATALOGUE.parse_surface(" Tracker ") is SurfaceName.TRACKER
+    assert SurfaceCatalogue.catalogue().parse_surface(" Tracker ") is SurfaceName.TRACKER
     with pytest.raises(ValueError) as bus:
-        CATALOGUE.parse_surface(" Bus ")
-    assert str(bus.value) == BUS_EXEMPT_MESSAGE
+        SurfaceCatalogue.catalogue().parse_surface(" Bus ")
+    assert str(bus.value) == SurfaceCatalogue.BUS_EXEMPT_MESSAGE
     with pytest.raises(ValueError) as unknown:
-        CATALOGUE.parse_surface("nope")
+        SurfaceCatalogue.catalogue().parse_surface("nope")
     message = str(unknown.value)
     assert "nope" in message and all(surface.value in message for surface in SurfaceName)
 
@@ -196,15 +223,15 @@ def test_config_table_names_the_vibey_toml_table() -> None:
 
 def test_duplicate_rows_are_refused() -> None:
     with pytest.raises(ValueError, match="two rows"):
-        SurfaceCatalogue((OPERATIONS[0], OPERATIONS[0]))
+        SurfaceCatalogue((SurfaceCatalogue.OPERATIONS[0], SurfaceCatalogue.OPERATIONS[0]))
 
 
 def test_a_smaller_table_is_served_as_given() -> None:
-    catalogue = SurfaceCatalogue((OPERATIONS[0],))
-    assert catalogue.for_surface(SurfaceName.TRACKER) == (OPERATIONS[0],)
+    catalogue = SurfaceCatalogue((SurfaceCatalogue.OPERATIONS[0],))
+    assert catalogue.for_surface(SurfaceName.TRACKER) == (SurfaceCatalogue.OPERATIONS[0],)
     assert catalogue.for_surface(SurfaceName.CACHE) == ()
 
 
 def test_catalogue_satisfies_its_interface() -> None:
-    assert isinstance(CATALOGUE, SurfaceCatalogueInterface)
+    assert isinstance(SurfaceCatalogue.catalogue(), SurfaceCatalogueInterface)
     assert isinstance(SurfaceCatalogue(), SurfaceCatalogueInterface)

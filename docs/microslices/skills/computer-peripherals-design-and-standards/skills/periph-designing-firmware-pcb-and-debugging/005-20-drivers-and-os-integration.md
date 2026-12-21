@@ -1,7 +1,7 @@
 ---
 id: skill-20-drivers-and-os-integration-e4838fa83e
 purpose: 20 drivers and os integration
-source: src/vibey_tools/skills/plugins/computer-peripherals-design-and-standards/skills/periph-designing-firmware-pcb-and-debugging/SKILL.md
+source: plugins/computer-peripherals-design-and-standards/skills/periph-designing-firmware-pcb-and-debugging/SKILL.md
 requires: ["skill-19-enumeration-and-debugging-5b93883665"]
 links: ["skill-21-measuring-latency-64bb759a23"]
 ---

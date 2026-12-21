@@ -1,7 +1,7 @@
 ---
 id: skill-10-concurrency-patterns-7ddc3dad7f
 purpose: 10 concurrency patterns
-source: src/vibey_tools/skills/plugins/design-patterns/skills/patterns-distributed-concurrency-and-messaging/SKILL.md
+source: plugins/design-patterns/skills/patterns-distributed-concurrency-and-messaging/SKILL.md
 requires: ["skill-9-resilience-patterns-ce5e37b7f5"]
 links: ["skill-11-integration-and-messaging-a44a5701fe"]
 ---

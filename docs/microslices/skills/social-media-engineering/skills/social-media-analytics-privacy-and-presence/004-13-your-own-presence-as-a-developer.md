@@ -1,7 +1,7 @@
 ---
 id: skill-13-your-own-presence-as-a-developer-b6dbd8a998
 purpose: 13 your own presence as a developer
-source: src/vibey_tools/skills/plugins/social-media-engineering/skills/social-media-analytics-privacy-and-presence/SKILL.md
+source: plugins/social-media-engineering/skills/social-media-analytics-privacy-and-presence/SKILL.md
 requires: ["skill-12-privacy-and-data-ed5850248d"]
 links: []
 ---

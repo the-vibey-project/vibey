@@ -1,7 +1,7 @@
 ---
 id: skill-5-money-2bfbdcc2d4
 purpose: 5 money
-source: src/vibey_tools/skills/plugins/wellbeing-purpose-and-drive/skills/wb-traditions-measurement-adaptation-money-and-replication/SKILL.md
+source: plugins/wellbeing-purpose-and-drive/skills/wb-traditions-measurement-adaptation-money-and-replication/SKILL.md
 requires: ["skill-4-adaptation-and-the-set-point-85ab7b9ace"]
 links: ["skill-6-the-replication-problem-395285dfdc"]
 ---

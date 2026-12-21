@@ -1,7 +1,7 @@
 ---
 id: skill-core-doctrinal-principles-36b514746d
 purpose: core doctrinal principles
-source: src/vibey_tools/skills/plugins/christian-marriage-and-family/skills/feminine-honor-and-homemaking/SKILL.md
+source: plugins/christian-marriage-and-family/skills/feminine-honor-and-homemaking/SKILL.md
 requires: []
 links: ["skill-practical-homemaking-applications-16bce51690"]
 ---

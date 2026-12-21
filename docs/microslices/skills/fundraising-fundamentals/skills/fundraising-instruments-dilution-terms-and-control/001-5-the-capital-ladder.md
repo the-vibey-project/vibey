@@ -1,7 +1,7 @@
 ---
 id: skill-5-the-capital-ladder-48f616fc50
 purpose: 5 the capital ladder
-source: src/vibey_tools/skills/plugins/fundraising-fundamentals/skills/fundraising-instruments-dilution-terms-and-control/SKILL.md
+source: plugins/fundraising-fundamentals/skills/fundraising-instruments-dilution-terms-and-control/SKILL.md
 requires: []
 links: ["skill-6-instruments-70534dcea5"]
 ---

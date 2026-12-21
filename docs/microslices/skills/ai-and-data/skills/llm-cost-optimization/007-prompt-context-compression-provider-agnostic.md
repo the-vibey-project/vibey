@@ -1,7 +1,7 @@
 ---
 id: skill-prompt-context-compression-provider-agnostic-608d6a96ce
 purpose: prompt context compression provider agnostic
-source: src/vibey_tools/skills/plugins/ai-and-data/skills/llm-cost-optimization/SKILL.md
+source: plugins/ai-and-data/skills/llm-cost-optimization/SKILL.md
 requires: ["skill-context-window-engineering-d9607b02e3"]
 links: ["skill-model-routing-cascades-d39b8daf17"]
 ---

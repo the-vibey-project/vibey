@@ -3,9 +3,9 @@
 feat(gh): ruleset reconciliation reaches the forge only through the adapter
 
 ## Why
-Sub-doctrine 8.b (`src/vibey_tools/gh/docs/doctrines.md:138-139`) makes self-hosted Forgejo the default forge, with GitHub and GitLab declared-only; `[platform] kind` defaults to `forgejo` (`vibey_gh/config.py:288`). `vibey_gh/rulesets.py` reconciles branch rulesets through a private `gh api` runner, `_api` (`rulesets.py:179-196`), called by `fetch_ruleset` (`:198-209`), `create_ruleset` (`:212-213`) and `update_ruleset` (`:216-222`), each naming the repository with `github_state.repository()`; it ignores `[platform]`. A rule a forge cannot express must come back as a problem, never be dropped: `reconcile_one` already refuses to skip silently (`rulesets.py:226-230`), and #338 (forge-0g) makes the Forgejo adapter refuse what `branch_protections` cannot express with a NotSupported sentence. The default `[rulesets]` policy asks for rules Forgejo refuses (merge queue, linear history, review-thread resolution, code-owner review, bypass actors), so on the sovereign default `vibey-gh rulesets` fails loudly until the operator chooses an expressible policy, which is honest (10.f), and this lane must keep it that way. When a paid forge is declared, 8.b says it "relays through the sovereign host rather than replacing it" (`doctrines.md:179-184`); that relay belongs behind `ForgeAdapterInterface`, and this lane keeps every call on the interface.
+Sub-doctrine 8.b (`docs/governance/doctrines.md:138-139`) makes self-hosted Forgejo the default forge, with GitHub and GitLab declared-only; `[platform] kind` defaults to `forgejo` (`vibey_gh/config.py:288`). `vibey_gh/rulesets.py` reconciles branch rulesets through a private `gh api` runner, `_api` (`rulesets.py:179-196`), called by `fetch_ruleset` (`:198-209`), `create_ruleset` (`:212-213`) and `update_ruleset` (`:216-222`), each naming the repository with `github_state.repository()`; it ignores `[platform]`. A rule a forge cannot express must come back as a problem, never be dropped: `reconcile_one` already refuses to skip silently (`rulesets.py:226-230`), and #338 (forge-0g) makes the Forgejo adapter refuse what `branch_protections` cannot express with a NotSupported sentence. The default `[rulesets]` policy asks for rules Forgejo refuses (merge queue, linear history, review-thread resolution, code-owner review, bypass actors), so on the sovereign default `vibey-gh rulesets` fails loudly until the operator chooses an expressible policy, which is honest (10.f), and this lane must keep it that way. When a paid forge is declared, 8.b says it "relays through the sovereign host rather than replacing it" (`doctrines.md:179-184`); that relay belongs behind `ForgeAdapterInterface`, and this lane keeps every call on the interface.
 
-#344 was split: this lane covers `rulesets.py` only; `flatten.py`'s review-thread walk is `split-344-2-flatten`. Every path below is relative to `src/vibey_tools/gh/` (package `vibey_gh`) unless it starts with `src/`.
+#344 was split: this lane covers `rulesets.py` only; `flatten.py`'s review-thread walk is `split-344-2-flatten`. Every path below is relative to `src/vibey/infrastructure/gh/` (package `vibey_gh`) unless it starts with `src/`.
 
 ## Required behaviour
 1. Delete `_api` (`rulesets.py:179-196`) and the imports that become unused: `import json`, `import subprocess`, `cast` (from `from typing import Any, cast`, which becomes `from typing import Any`) and `from vibey_gh import github_state`. Rename the section banner at `rulesets.py:176` from `gh adapters` to `forge adapter`.
@@ -60,7 +60,7 @@ In `test/test_rulesets.py`, add `from forge_doubles import RecordingForge` (thir
 
 ## Checks the lane must run (all must pass)
 ```bash
-cd src/vibey_tools/gh
+cd src/vibey/infrastructure/gh
 python -c "import vibey_gh" || python -m pip install -e ".[dev]"
 python -m pytest -q --no-cov test/test_rulesets.py test/test_gh_cli.py test/test_forge_branch_rules.py
 python -m pytest -q                                   # whole suite, 100% line+branch of vibey_gh
@@ -68,8 +68,8 @@ python -m black --line-length 100 --check vibey_gh test
 isort --check-only vibey_gh test
 python -m mypy vibey_gh
 cd ../../..
-UV_CACHE_DIR=$TMPDIR/uvcache uv run ruff check src/vibey_tools/gh
-UV_CACHE_DIR=$TMPDIR/uvcache uv run ruff format --check src/vibey_tools/gh
+UV_CACHE_DIR=$TMPDIR/uvcache uv run ruff check src/vibey/infrastructure/gh
+UV_CACHE_DIR=$TMPDIR/uvcache uv run ruff format --check src/vibey/infrastructure/gh
 git diff --stat   # only vibey_gh/rulesets.py and test/test_rulesets.py
 ```
 Nothing here is platform-specific: the same commands prove the change on macOS (the lane host) and on Linux (CI's `tools` job), per 8.h.
@@ -89,7 +89,7 @@ Nothing here is platform-specific: the same commands prove the change on macOS (
 **C6 — how this module calls the adapter.** Each public function gains a keyword-only last parameter `forge: ForgeAdapterInterface | None = None` and resolves with `ForgeSelector().resolve(forge, cfg)` (or `.resolve(forge)` without a `cfg`): it returns the injected forge, else `select(cfg)`, else `select(load_config())`. Bind where today's code called `github_state.repository()`: `name, problem = forge.repository_name()`; `if problem: raise RuntimeError(problem)`; `bound = forge.for_repository(name)`. A site that raised keeps raising with the problem as its message.
 
 **C7 — tests (amended for 9.b and the fakes standard).**
-- 100% line and branch coverage of `vibey_gh` (`src/vibey_tools/gh/pyproject.toml:64-71`). Focused runs need `--no-cov`.
+- 100% line and branch coverage of `vibey_gh` (`pyproject.toml:64-71`). Focused runs need `--no-cov`.
 - Substitute only at a declared seam: pass `forge=`. Never `monkeypatch.setattr` a module or class attribute (`rs._api`, `rs.fetch_ruleset`, `subprocess.run`), never `mock.patch`, `MagicMock` or `AsyncMock`. `monkeypatch.setenv/delenv/chdir` are fine.
 - `RecordingForge` (`test/forge_doubles.py`, from `split-332-4-selector-resolve`): `RecordingForge(branch_rules=(document, ""), create_branch_rules=(True, ""))` scripts each verb by keyword; each scripted verb returns its value, or calls it with the verb's arguments if it is callable (so a callable returns the whole `(value, problem)` tuple); `repository_name()` defaults to `("o/r", "")`; `for_repository(name)` records the call and returns the same double; `.calls` lists `(verb, *args, *sorted(kwargs.items()))`; an unscripted verb raises `AttributeError`. Read its class docstring before the first test.
 - GitHub argv proofs: the conftest `fake_gh` fixture (`test/conftest.py:87-156`; a real `gh` executable first on `PATH`; `script({...})` keyed by the space-joined argv, with `"read_stdin": true` to capture a body; `calls()` the joined argv lines; `invocations()` with `argv`, `cwd` and `stdin`; an unscripted argv exits 3 with `no scripted answer`).

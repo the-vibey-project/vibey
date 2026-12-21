@@ -1,7 +1,7 @@
 ---
 id: skill-3-the-substrate-blas-and-lapack-ab1bc3bcc7
 purpose: 3 the substrate blas and lapack
-source: src/vibey_tools/skills/plugins/math-science-programming/skills/sci-floating-point-and-numerical-foundations/SKILL.md
+source: plugins/math-science-programming/skills/sci-floating-point-and-numerical-foundations/SKILL.md
 requires: ["skill-2-conditioning-and-stability-1e68a18599"]
 links: []
 ---

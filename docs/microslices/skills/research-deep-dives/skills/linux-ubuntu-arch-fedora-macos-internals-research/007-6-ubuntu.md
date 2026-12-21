@@ -1,7 +1,7 @@
 ---
 id: skill-6-ubuntu-700fe1b587
 purpose: 6 ubuntu
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/linux-ubuntu-arch-fedora-macos-internals-research/SKILL.md
+source: plugins/research-deep-dives/skills/linux-ubuntu-arch-fedora-macos-internals-research/SKILL.md
 requires: ["skill-5-linux-filesystems-devices-security-and-containers-c89caa2e52"]
 links: ["skill-7-arch-linux-d6adb95c1e"]
 ---

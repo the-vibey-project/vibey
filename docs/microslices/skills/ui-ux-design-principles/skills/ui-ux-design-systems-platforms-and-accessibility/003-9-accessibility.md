@@ -1,7 +1,7 @@
 ---
 id: skill-9-accessibility-e78062161b
 purpose: 9 accessibility
-source: src/vibey_tools/skills/plugins/ui-ux-design-principles/skills/ui-ux-design-systems-platforms-and-accessibility/SKILL.md
+source: plugins/ui-ux-design-principles/skills/ui-ux-design-systems-platforms-and-accessibility/SKILL.md
 requires: ["skill-8-platform-conventions-99ec8151b2"]
 links: []
 ---

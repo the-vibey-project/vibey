@@ -1,7 +1,7 @@
 ---
 id: skill-3-robots-txt-and-the-permission-layer-f89de208c4
 purpose: 3 robots txt and the permission layer
-source: src/vibey_tools/skills/plugins/web-scraping/skills/scraping-legal-landscape-and-permissions/SKILL.md
+source: plugins/web-scraping/skills/scraping-legal-landscape-and-permissions/SKILL.md
 requires: ["skill-2-should-you-scrape-at-all-f54a732a92"]
 links: []
 ---

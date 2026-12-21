@@ -1,7 +1,7 @@
 ---
 id: skill-2-the-approaches-f10907c803
 purpose: 2 the approaches
-source: src/vibey_tools/skills/plugins/business-valuation/skills/bizval-concepts-standards-and-market-structure/SKILL.md
+source: plugins/business-valuation/skills/bizval-concepts-standards-and-market-structure/SKILL.md
 requires: ["skill-1-what-value-means-bc08bb9566"]
 links: ["skill-3-who-values-and-by-what-standards-fb3a12f501"]
 ---

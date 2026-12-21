@@ -1,7 +1,7 @@
 ---
 id: skill-25-quick-reference-566e38b952
 purpose: 25 quick reference
-source: src/vibey_tools/skills/plugins/calculus-geometry-algebra/skills/math-reference/SKILL.md
+source: plugins/calculus-geometry-algebra/skills/math-reference/SKILL.md
 requires: ["skill-24-books-a80dd8c174"]
 links: ["skill-26-method-67af4155b8"]
 ---

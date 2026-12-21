@@ -1,7 +1,7 @@
 ---
 id: skill-19-anti-patterns-758bf8cf72
 purpose: 19 anti patterns
-source: src/vibey_tools/skills/plugins/aws-gcp-azure-deep-dive/skills/hyperscaler-reference/SKILL.md
+source: plugins/aws-gcp-azure-deep-dive/skills/hyperscaler-reference/SKILL.md
 requires: []
 links: ["skill-20-service-equivalence-f4861e878c"]
 ---

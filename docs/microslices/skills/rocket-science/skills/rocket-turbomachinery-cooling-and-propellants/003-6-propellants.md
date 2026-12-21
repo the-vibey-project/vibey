@@ -1,7 +1,7 @@
 ---
 id: skill-6-propellants-cd15890d4a
 purpose: 6 propellants
-source: src/vibey_tools/skills/plugins/rocket-science/skills/rocket-turbomachinery-cooling-and-propellants/SKILL.md
+source: plugins/rocket-science/skills/rocket-turbomachinery-cooling-and-propellants/SKILL.md
 requires: ["skill-5-heat-transfer-and-cooling-8143ab0d31"]
 links: []
 ---

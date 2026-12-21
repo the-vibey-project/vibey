@@ -1,7 +1,7 @@
 ---
 id: skill-18-method-4bd06f0dfe
 purpose: 18 method
-source: src/vibey_tools/skills/plugins/cad-3d-printing/skills/cad-reference/SKILL.md
+source: plugins/cad-3d-printing/skills/cad-reference/SKILL.md
 requires: ["skill-17-quick-reference-03d1680271"]
 links: []
 ---

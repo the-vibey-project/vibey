@@ -1,7 +1,7 @@
 ---
 id: skill-9-regimes-tactics-and-timing-humility-f52877f95d
 purpose: 9 regimes tactics and timing humility
-source: src/vibey_tools/skills/plugins/home-valuation/skills/homeval-market-analysis-and-timing/SKILL.md
+source: plugins/home-valuation/skills/homeval-market-analysis-and-timing/SKILL.md
 requires: ["skill-8-segmentation-never-average-across-tiers-2bd3d9cd88"]
 links: ["skill-9a-market-diagnosis-template-fill-in-one-paragraph-b8e0c0cc9c"]
 ---

@@ -21,11 +21,12 @@ from dataclasses import dataclass
 import pytest
 import pytest_asyncio
 
-from vibey.domain.config import QueueReapConfig
-from vibey.infrastructure.bus.dispatch import BusDispatchBenchmark
-from vibey.infrastructure.bus.management import RabbitMqApiError, RabbitMqManagementApi
-from vibey.infrastructure.bus.rabbitmq import RabbitMqBusAdapter
-from vibey.infrastructure.bus.rabbitmq_inspector import RabbitMqBusInspector
+from vibey.domain.engine.services.queue_reap_config import QueueReapConfig
+from vibey.infrastructure.engine.models.rabbit_mq_api_error import RabbitMqApiError
+from vibey.infrastructure.engine.services.bus_dispatch_benchmark import BusDispatchBenchmark
+from vibey.infrastructure.engine.services.rabbit_mq_bus_adapter import RabbitMqBusAdapter
+from vibey.infrastructure.engine.services.rabbit_mq_bus_inspector import RabbitMqBusInspector
+from vibey.infrastructure.engine.services.rabbit_mq_management_api import RabbitMqManagementApi
 
 URL = os.environ.get("VIBEY_TEST_RABBITMQ_URL", "")
 USER = os.environ.get("VIBEY_TEST_RABBITMQ_USER", "vibey")

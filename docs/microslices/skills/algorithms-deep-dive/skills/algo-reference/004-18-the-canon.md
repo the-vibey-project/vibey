@@ -1,7 +1,7 @@
 ---
 id: skill-18-the-canon-46b017ee1d
 purpose: 18 the canon
-source: src/vibey_tools/skills/plugins/algorithms-deep-dive/skills/algo-reference/SKILL.md
+source: plugins/algorithms-deep-dive/skills/algo-reference/SKILL.md
 requires: ["skill-17-currency-snapshot-verified-august-2026-37e644c50e"]
 links: ["skill-19-quick-reference-868ab365c5"]
 ---

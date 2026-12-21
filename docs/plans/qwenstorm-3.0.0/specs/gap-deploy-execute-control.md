@@ -21,7 +21,7 @@ gap-C5 behaviours (`issue-audit/gaps.md:232-241`) must meet the running deploy:
    `gap-deploy-rollback-2`). The verification artifact (`:96-106`) records only `deployment_id` and
    `outputs`; it now also records the spec, through `DeploymentSpecCodec` (lane
    `gap-deploy-rollback-1`). The spec holds secret *references*, never values (7.c,
-   `src/vibey_tools/gh/docs/doctrines.md:82-91` at `d3b4a388`).
+   `docs/governance/doctrines.md:82-91` at `d3b4a388`).
 
 Everything new is opt-in by constructor, so the protected `tests/system/test_delivery_stage_set.py`
 (which builds the handler directly, `:1022-1030`) is unchanged; production turns the plan check on

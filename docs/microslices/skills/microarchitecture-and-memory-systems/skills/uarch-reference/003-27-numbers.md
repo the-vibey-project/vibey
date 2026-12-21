@@ -1,7 +1,7 @@
 ---
 id: skill-27-numbers-9e32cc603a
 purpose: 27 numbers
-source: src/vibey_tools/skills/plugins/microarchitecture-and-memory-systems/skills/uarch-reference/SKILL.md
+source: plugins/microarchitecture-and-memory-systems/skills/uarch-reference/SKILL.md
 requires: ["skill-26-misconceptions-899ab93eb3"]
 links: ["skill-28-books-39bfe10959"]
 ---

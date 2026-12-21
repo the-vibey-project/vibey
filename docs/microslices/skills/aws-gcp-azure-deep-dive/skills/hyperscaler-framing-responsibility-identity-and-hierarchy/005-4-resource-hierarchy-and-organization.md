@@ -1,7 +1,7 @@
 ---
 id: skill-4-resource-hierarchy-and-organization-c86da8c67a
 purpose: 4 resource hierarchy and organization
-source: src/vibey_tools/skills/plugins/aws-gcp-azure-deep-dive/skills/hyperscaler-framing-responsibility-identity-and-hierarchy/SKILL.md
+source: plugins/aws-gcp-azure-deep-dive/skills/hyperscaler-framing-responsibility-identity-and-hierarchy/SKILL.md
 requires: ["skill-3-identity-and-access-where-they-genuinely-differ-a654d76446"]
 links: []
 ---

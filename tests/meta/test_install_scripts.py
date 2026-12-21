@@ -56,9 +56,9 @@ def test_every_full_step_is_a_command_and_option_vibey_ships() -> None:
     person's fresh machine."""
     import typer.main
 
-    from vibey.cli.main import app
+    from vibey.cli.engine.controllers.main import Main
 
-    cli = typer.main.get_command(app)
+    cli = typer.main.get_command(Main.app)
     steps = FULL_STEP.findall(INSTALL)
     assert [name for name, _, _ in steps] == ["postgres", "database", "migrate", "model", "connect"]
     for _, command, options in steps:
@@ -75,10 +75,10 @@ def test_every_full_step_is_a_command_and_option_vibey_ships() -> None:
 def test_the_line_full_reads_is_the_line_vibey_install_database_prints() -> None:
     """The script keeps the `export VIBEY_PG_URL=...` line `vibey install --database` prints;
     that command printing it differently would leave the doctor and the closing lines without it."""
-    from vibey.cli import local_install
+    import vibey.cli.engine.services.local_install_command as local_install
 
-    printed = (REPO / "src/vibey/cli/local_install.py").read_text(encoding="utf-8")
-    assert 'f"  export VIBEY_PG_URL={names.app_dsn}"' in printed, local_install.__file__
+    printed = Path(local_install.__file__).read_text(encoding="utf-8")
+    assert 'f"  export VIBEY_PG_URL={names.app_dsn}"' in printed
     assert "s/^ *\\(export VIBEY_PG_URL=[^ ]*\\)$/\\1/p" in INSTALL
 
 
@@ -91,7 +91,7 @@ def test_the_engine_is_installed_with_the_extras_the_hub_needs() -> None:
 
 
 def test_full_reads_the_owner_dsn_vibey_migrate_reads() -> None:
-    from vibey.infrastructure.db.ledger_guard import DatabaseEndpoints
+    from vibey.infrastructure.engine.models.database_endpoints import DatabaseEndpoints
 
     assert f"${{{DatabaseEndpoints.MIGRATE_ENV}:-}}" in INSTALL
 

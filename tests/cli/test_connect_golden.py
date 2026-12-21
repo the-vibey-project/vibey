@@ -18,14 +18,14 @@ from pathlib import Path
 
 import pytest
 
-from vibey.cli.connect import ConnectCommand
-from vibey.domain.host_clients import HOST_CLIENTS
-from vibey.infrastructure.mcp.host_installer import HostInstaller
+from vibey.cli.engine.services.connect_command import ConnectCommand
+from vibey.domain.engine.services.host_clients import HostClients
+from vibey.infrastructure.engine.services.host_installer import HostInstaller
 
 GOLDEN_DIR = Path(__file__).parent / "golden" / "connect"
 UPDATE_GOLDENS = "VIBEY_UPDATE_GOLDENS"
 FAKE_VIBEY = "/opt/vibey/bin/vibey"
-CLIENT_IDS = [spec.client_id for spec in HOST_CLIENTS]
+CLIENT_IDS = [spec.client_id for spec in HostClients.host_clients()]
 
 
 def _installer(root: Path) -> tuple[HostInstaller, Path, Path]:

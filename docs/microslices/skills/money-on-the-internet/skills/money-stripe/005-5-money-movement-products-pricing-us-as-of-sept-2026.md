@@ -1,7 +1,7 @@
 ---
 id: skill-5-money-movement-products-pricing-us-as-of-sept-2026-9a5b731519
 purpose: 5 money movement products pricing us as of sept 2026
-source: src/vibey_tools/skills/plugins/money-on-the-internet/skills/money-stripe/SKILL.md
+source: plugins/money-on-the-internet/skills/money-stripe/SKILL.md
 requires: ["skill-4-compliance-reality-us-eu-as-of-2026-af5c1666a1"]
 links: ["skill-6-the-stablecoin-stack-bridge-privy-tempo-versioned-fast-moving-45b1497ada"]
 ---

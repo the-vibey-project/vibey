@@ -18,7 +18,7 @@ from pathlib import Path
 
 import pytest
 
-from .agent_surfaces import AGENT_SURFACE_TREES, SkillTree, TreeLayout
+from .agent_surfaces import AGENT_SURFACE_TREES, NATIVE_EXTRAS, SkillTree, TreeLayout
 
 # ---------------------------------------------------------------------------
 # Helper utilities
@@ -69,7 +69,9 @@ def test_each_tree_has_exactly_source_skills(tree: SkillTree):
         # rule files – ignore standing rule stems
         stems = {p.stem for p in path.iterdir() if p.is_file() and p.suffix == tree.suffix}
         tree_names = {s for s in stems if s not in {"sd-01-counterparties-trust-verification"}}
-    assert tree_names == source, f"{tree.root} differs from source"
+    extras = NATIVE_EXTRAS.get(tree.root, frozenset())
+    assert tree_names - extras == source, f"{tree.root} differs from source"
+    assert tree_names & extras == extras, f"{tree.root} lost a declared native entry"
 
 
 @pytest.mark.parametrize(

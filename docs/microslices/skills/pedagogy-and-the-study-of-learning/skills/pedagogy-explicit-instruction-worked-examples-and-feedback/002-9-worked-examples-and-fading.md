@@ -1,7 +1,7 @@
 ---
 id: skill-9-worked-examples-and-fading-9f6e709819
 purpose: 9 worked examples and fading
-source: src/vibey_tools/skills/plugins/pedagogy-and-the-study-of-learning/skills/pedagogy-explicit-instruction-worked-examples-and-feedback/SKILL.md
+source: plugins/pedagogy-and-the-study-of-learning/skills/pedagogy-explicit-instruction-worked-examples-and-feedback/SKILL.md
 requires: ["skill-8-explicit-instruction-vs-discovery-47d1f7c981"]
 links: ["skill-10-explaining-and-modelling-2ff04d6c12"]
 ---

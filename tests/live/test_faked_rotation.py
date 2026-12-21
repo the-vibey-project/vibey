@@ -9,17 +9,19 @@ from uuid import uuid4
 
 import pytest
 
-from vibey.application.dto import EngineHealthRecord, RotationCursor
-from vibey.application.engine_health_service import EngineHealthService
-from vibey.application.engine_selector import EngineSelector
-from vibey.application.rotation_handoff import (
-    HandoffDecision,
-    RotationHandoffService,
-    TooManyWindDowns,
+from vibey.application.engine.contracts.engine_health_record import EngineHealthRecord
+from vibey.application.engine.contracts.rotation_cursor import RotationCursor
+from vibey.application.engine.models.handoff_decision import HandoffDecision
+from vibey.application.engine.models.too_many_wind_downs import TooManyWindDowns
+from vibey.application.engine.services.engine_health_service import EngineHealthService
+from vibey.application.engine.services.engine_selector import EngineSelector
+from vibey.application.engine.services.rotation_handoff_service import RotationHandoffService
+from vibey.domain.engine.models.effort import Effort
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.job_requirement import JobRequirement
+from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
+    ClaudeloopLocalDescriptors,
 )
-from vibey.domain.effort import Effort
-from vibey.domain.engine import EngineId, JobRequirement
-from vibey.infrastructure.engines.descriptors import BY_ENGINE_ID
 
 
 class _FakeEngineHealthRepository:
@@ -110,7 +112,7 @@ async def _build_stack(
     selector = EngineSelector(
         health_service=svc,
         cursor_repository=cursor_repo,
-        descriptors=BY_ENGINE_ID,
+        descriptors=ClaudeloopLocalDescriptors.by_engine_id(),
     )
     handoff = RotationHandoffService(selector)
     return handoff, selector, project_id

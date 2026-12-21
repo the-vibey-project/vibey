@@ -1,7 +1,7 @@
 ---
 id: skill-validity-and-reliability-3f700ce694
 purpose: validity and reliability
-source: src/vibey_tools/skills/plugins/engineering-process/skills/research-methodology/SKILL.md
+source: plugins/engineering-process/skills/research-methodology/SKILL.md
 requires: ["skill-sampling-b5cfc8085c"]
 links: ["skill-ethics-and-irb-add163b44f"]
 ---

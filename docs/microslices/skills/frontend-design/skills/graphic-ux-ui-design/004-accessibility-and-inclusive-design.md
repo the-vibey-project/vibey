@@ -1,7 +1,7 @@
 ---
 id: skill-accessibility-and-inclusive-design-797cb256bc
 purpose: accessibility and inclusive design
-source: src/vibey_tools/skills/plugins/frontend-design/skills/graphic-ux-ui-design/SKILL.md
+source: plugins/frontend-design/skills/graphic-ux-ui-design/SKILL.md
 requires: ["skill-component-and-interaction-patterns-8ecf9a6773"]
 links: ["skill-ux-research-methods-d447f3d3aa"]
 ---

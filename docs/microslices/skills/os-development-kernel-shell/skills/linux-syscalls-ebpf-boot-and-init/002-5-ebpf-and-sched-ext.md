@@ -1,7 +1,7 @@
 ---
 id: skill-5-ebpf-and-sched-ext-770664002c
 purpose: 5 ebpf and sched ext
-source: src/vibey_tools/skills/plugins/os-development-kernel-shell/skills/linux-syscalls-ebpf-boot-and-init/SKILL.md
+source: plugins/os-development-kernel-shell/skills/linux-syscalls-ebpf-boot-and-init/SKILL.md
 requires: ["skill-4-syscalls-and-the-userspace-abi-614d890180"]
 links: ["skill-6-boot-8ee5a95db5"]
 ---

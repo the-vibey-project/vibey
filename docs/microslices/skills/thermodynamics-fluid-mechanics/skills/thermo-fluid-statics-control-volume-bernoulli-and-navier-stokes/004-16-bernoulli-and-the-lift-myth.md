@@ -1,7 +1,7 @@
 ---
 id: skill-16-bernoulli-and-the-lift-myth-5d87c07053
 purpose: 16 bernoulli and the lift myth
-source: src/vibey_tools/skills/plugins/thermodynamics-fluid-mechanics/skills/thermo-fluid-statics-control-volume-bernoulli-and-navier-stokes/SKILL.md
+source: plugins/thermodynamics-fluid-mechanics/skills/thermo-fluid-statics-control-volume-bernoulli-and-navier-stokes/SKILL.md
 requires: ["skill-15-the-control-volume-5fcd89c0f1"]
 links: ["skill-17-navier-stokes-7401d82682"]
 ---

@@ -6,15 +6,15 @@ Issue #134 (rewrite: `issue-audit/updates/134.md`, Acceptance: "`vibey-gh estima
 18/18 coordinates measured on a machine where every probe can look. Each `unknown` names its
 missing source"). `roadmap-134-software-probe-p1` gave `OperationEstimator` a `probes` seam and
 `roadmap-134-software-probe-p2` built the first probe, but the command still constructs the
-estimator with no probes (`src/vibey_tools/gh/vibey_gh/cli.py:803-810`), so nothing new reaches the
-report. Sub-doctrine 8.g (`src/vibey_tools/gh/docs/doctrines.md:316-324`: every measurement runs,
+estimator with no probes (`src/vibey/cli/gh/cli.py:803-810`), so nothing new reaches the
+report. Sub-doctrine 8.g (`docs/governance/doctrines.md:316-324`: every measurement runs,
 always) and 9.b (`doctrines.md:349`: the composition is a class behind a declared seam, so a test
 states exactly which probes run instead of patching the handler) bind this lane. It adds one
 composition class, `EstimateProbes`, whose `build()` the handler calls; the network, hardware and
 agency lanes each add their probe to `build()` and never edit the handler again. 12.c
 (`doctrines.md:455`): every probe is built from `[estimate]`.
 
-Every path below is relative to `src/vibey_tools/gh/` unless it starts with `src/`.
+Every path below is relative to `src/vibey/infrastructure/gh/` unless it starts with `src/`.
 
 ## Required behaviour
 1. **New module `vibey_gh/estimate_probes.py`** (provenance line 1 from
@@ -145,11 +145,11 @@ Append to `test/test_fakes.py`:
 - `test_probe_set_fake_hands_back_its_probes_or_raises` — `FixedProbeSet("p").build(None, stage_names=["a"], journal=None) == ("p",)` with `calls == [(None, ("a",), None)]`; with `error=ValueError("x")` it raises.
 
 ## Checks the lane must run (all must pass)
-    cd src/vibey_tools/gh && (python -c "import vibey_gh" || python -m pip install -e ".[dev]")
-    cd src/vibey_tools/gh && python -m pytest -q --no-cov test/test_operation_estimate.py test/test_gh_cli.py test/test_fakes.py test/test_port_parity.py
-    cd src/vibey_tools/gh && python -m pytest -q      # whole suite: --cov-fail-under=100 --cov-branch (pyproject.toml:66-70)
-    cd src/vibey_tools/gh && python -m black --check vibey_gh test && isort --check-only vibey_gh test && python -m mypy vibey_gh
-    cd src/vibey_tools/gh && PYTHONSAFEPATH=1 PYTHONPATH="$PWD" python3 -S -c "import vibey_gh.cli"   # the self-hosted hook's stdlib-only import
+    cd src/vibey/infrastructure/gh && (python -c "import vibey_gh" || python -m pip install -e ".[dev]")
+    cd src/vibey/infrastructure/gh && python -m pytest -q --no-cov test/test_operation_estimate.py test/test_gh_cli.py test/test_fakes.py test/test_port_parity.py
+    cd src/vibey/infrastructure/gh && python -m pytest -q      # whole suite: --cov-fail-under=100 --cov-branch (pyproject.toml:66-70)
+    cd src/vibey/infrastructure/gh && python -m black --check vibey_gh test && isort --check-only vibey_gh test && python -m mypy vibey_gh
+    cd src/vibey/infrastructure/gh && PYTHONSAFEPATH=1 PYTHONPATH="$PWD" python3 -S -c "import vibey_gh.cli"   # the self-hosted hook's stdlib-only import
     uv run ruff check . && uv run ruff format --check .
     uv run lint-imports
     git diff --stat   # exactly the files named under "Where to change"

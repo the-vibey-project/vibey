@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-13dabb5a44
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/robotics-software/skills/robotics-stack-ros2-and-perception/SKILL.md
+source: plugins/robotics-software/skills/robotics-stack-ros2-and-perception/SKILL.md
 requires: []
 links: ["skill-1-the-stack-1b347a9e06"]
 ---

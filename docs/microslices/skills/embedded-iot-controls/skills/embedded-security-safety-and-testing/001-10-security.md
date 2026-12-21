@@ -1,7 +1,7 @@
 ---
 id: skill-10-security-e8b2a6af03
 purpose: 10 security
-source: src/vibey_tools/skills/plugins/embedded-iot-controls/skills/embedded-security-safety-and-testing/SKILL.md
+source: plugins/embedded-iot-controls/skills/embedded-security-safety-and-testing/SKILL.md
 requires: []
 links: ["skill-11-functional-safety-37c9804c6f"]
 ---

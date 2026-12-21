@@ -5,30 +5,29 @@ from pathlib import Path
 
 import pytest
 
-from vibey.domain.config import ConfigError
-from vibey.domain.engine import Effort, EngineId
-from vibey.domain.sovereign_model import DEFAULT_SOVEREIGN_TAG
-from vibey.infrastructure.engines.descriptors import CLAUDELOOP, GPTOSSLOOP, QWENLOOP
-from vibey.infrastructure.engines.interfaces import (
+from vibey.domain.engine.models.config_error import ConfigError
+from vibey.domain.engine.models.effort import Effort
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.services.sovereign_model import SovereignModel
+from vibey.infrastructure.engine.models.local_engine_switch import (
+    LocalEngineSwitch,
+)
+from vibey.infrastructure.engine.models.local_runner_variables import (
+    LocalRunnerVariables,
+)
+from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
+    ClaudeloopLocalDescriptors,
+)
+from vibey.infrastructure.engine.services.interfaces.local_endpoint_environment_interface import (
     LocalEndpointEnvironmentInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.local_engine_settings_interface import (
     LocalEngineSettingsInterface,
 )
-from vibey.infrastructure.engines.local_engines import (
-    LOCAL_ENGINE_SWITCHES,
-    LOCAL_MAX_TURNS_ENV,
-    QWENLOOP_SWITCH_NOTICE,
-    RUNNER_VARIABLES,
-    UNLIMITED_TURNS,
-    LocalEndpointEnvironment,
-    LocalEngineSettings,
-    apply_local_max_turns,
-    parse_local_max_turns,
-)
-from vibey.infrastructure.engines.loop_process_adapter import LoopProcessAdapter
-from vibey.infrastructure.interfaces import (
-    LocalEngineSwitchInterface,
-    LocalRunnerVariablesInterface,
-)
+from vibey.infrastructure.engine.services.local_endpoint_environment import LocalEndpointEnvironment
+from vibey.infrastructure.engine.services.local_engine_settings import LocalEngineSettings
+from vibey.infrastructure.engine.services.local_engines import LocalEngines
+from vibey.infrastructure.engine.services.loop_process_adapter import LoopProcessAdapter
 
 GPTOSS_SWITCH = "VIBEY_FEATURE_GPTOSSLOOP"
 QWEN_SWITCH = "VIBEY_FEATURE_QWENLOOP"
@@ -44,13 +43,14 @@ def _settings(environ: dict[str, str] | None = None, **config: object) -> LocalE
 
 def test_there_is_one_switch_per_local_engine_named_after_its_feature_key() -> None:
     assert [
-        (s.engine_id, s.feature_key, s.env_var, s.on_by_default) for s in LOCAL_ENGINE_SWITCHES
+        (s.engine_id, s.feature_key, s.env_var, s.on_by_default)
+        for s in LocalEngines.LOCAL_ENGINE_SWITCHES
     ] == [
         (EngineId.GPTOSSLOOP, "gptossloop", GPTOSS_SWITCH, False),
         (EngineId.QWENLOOP, "qwenloop", QWEN_SWITCH, False),
         (EngineId.CLAUDELOOP_LOCAL, "claudeloop_local", CLAUDE_LOCAL_SWITCH, False),
     ]
-    assert all(isinstance(s, LocalEngineSwitchInterface) for s in LOCAL_ENGINE_SWITCHES)
+    assert all(isinstance(s, LocalEngineSwitch) for s in LocalEngines.LOCAL_ENGINE_SWITCHES)
 
 
 def test_no_local_engine_is_on_by_default() -> None:
@@ -94,9 +94,9 @@ def test_only_a_real_boolean_counts_in_the_config() -> None:
 def test_a_qwenloop_switch_is_told_what_it_now_means() -> None:
     """ADR-0064: an operator who switched qwenloop on for gpt-oss hears it is Qwen now."""
     assert _settings().notices == ()
-    assert _settings({QWEN_SWITCH: "1"}).notices == (QWENLOOP_SWITCH_NOTICE,)
-    assert _settings(features={"qwenloop": True}).notices == (QWENLOOP_SWITCH_NOTICE,)
-    assert "gptossloop" in QWENLOOP_SWITCH_NOTICE
+    assert _settings({QWEN_SWITCH: "1"}).notices == (LocalEngines.QWENLOOP_SWITCH_NOTICE,)
+    assert _settings(features={"qwenloop": True}).notices == (LocalEngines.QWENLOOP_SWITCH_NOTICE,)
+    assert "gptossloop" in LocalEngines.QWENLOOP_SWITCH_NOTICE
 
 
 @pytest.mark.parametrize(
@@ -201,9 +201,9 @@ def test_claudeloop_local_is_built_from_the_configured_profile_others_are_static
     settings = _settings(engines={"claudeloop_local": {"profile": "gpu"}})
 
     assert settings.descriptor(EngineId.CLAUDELOOP_LOCAL).doctor_args == ("--profile", "gpu")
-    assert settings.descriptor(EngineId.QWENLOOP) is QWENLOOP
-    assert settings.descriptor(EngineId.GPTOSSLOOP) is GPTOSSLOOP
-    assert settings.descriptor(EngineId.CLAUDELOOP) is CLAUDELOOP
+    assert settings.descriptor(EngineId.QWENLOOP) is ClaudeloopLocalDescriptors.QWENLOOP
+    assert settings.descriptor(EngineId.GPTOSSLOOP) is ClaudeloopLocalDescriptors.GPTOSSLOOP
+    assert settings.descriptor(EngineId.CLAUDELOOP) is ClaudeloopLocalDescriptors.CLAUDELOOP
 
 
 def test_descriptors_are_only_the_enabled_local_engines() -> None:
@@ -233,7 +233,7 @@ def test_a_paid_engine_adapter_is_the_plain_one() -> None:
     adapter = _settings().adapter(EngineId.CLAUDELOOP, LocalEndpointEnvironment({}))
 
     assert isinstance(adapter, LoopProcessAdapter)
-    assert adapter.descriptor is CLAUDELOOP
+    assert adapter.descriptor is ClaudeloopLocalDescriptors.CLAUDELOOP
     assert adapter.env_overlay == {}
 
 
@@ -254,8 +254,8 @@ def test_without_vibey_ollama_url_a_runner_keeps_its_own_backend_selection(
 
 
 def test_each_runner_reads_its_own_endpoint_variables() -> None:
-    assert all(isinstance(v, LocalRunnerVariablesInterface) for v in RUNNER_VARIABLES.values())
-    assert {e: (v.base_url, v.model) for e, v in RUNNER_VARIABLES.items()} == {
+    assert all(isinstance(v, LocalRunnerVariables) for v in LocalEngines.RUNNER_VARIABLES.values())
+    assert {e: (v.base_url, v.model) for e, v in LocalEngines.RUNNER_VARIABLES.items()} == {
         EngineId.GPTOSSLOOP: ("GPTOSSLOOP_BASE_URL", "GPTOSSLOOP_MODEL"),
         EngineId.QWENLOOP: ("QWENLOOP_BASE_URL", "QWENLOOP_MODEL"),
     }
@@ -268,7 +268,7 @@ def test_vibey_ollama_url_becomes_each_runners_openai_compat_endpoint() -> None:
 
     assert endpoint.overlay_for(EngineId.GPTOSSLOOP) == {
         "GPTOSSLOOP_BASE_URL": "http://10.0.0.5:11434/v1",
-        "GPTOSSLOOP_MODEL": DEFAULT_SOVEREIGN_TAG,
+        "GPTOSSLOOP_MODEL": SovereignModel.default_sovereign_tag(),
     }
     assert endpoint.overlay_for(EngineId.QWENLOOP) == {
         "QWENLOOP_BASE_URL": "http://10.0.0.5:11434/v1",
@@ -293,7 +293,7 @@ def test_what_the_operator_set_for_a_runner_directly_is_kept() -> None:
     }
 
     assert LocalEndpointEnvironment(environ).overlay_for(EngineId.GPTOSSLOOP) == {
-        "GPTOSSLOOP_MODEL": DEFAULT_SOVEREIGN_TAG
+        "GPTOSSLOOP_MODEL": SovereignModel.default_sovereign_tag()
     }
     assert LocalEndpointEnvironment(environ).overlay_for(EngineId.QWENLOOP) == {}
 
@@ -340,7 +340,10 @@ def test_without_the_endpoint_setting_vibey_hands_gptossloop_no_model() -> None:
 
 
 def test_with_the_endpoint_setting_gptossloops_model_is_the_one_the_overlay_hands_it() -> None:
-    assert LocalEndpointEnvironment(URL).model_for(EngineId.GPTOSSLOOP) == DEFAULT_SOVEREIGN_TAG
+    assert (
+        LocalEndpointEnvironment(URL).model_for(EngineId.GPTOSSLOOP)
+        == SovereignModel.default_sovereign_tag()
+    )
     environ = {**URL, "VIBEY_OLLAMA_MODEL": "qwen3-coder"}
     assert LocalEndpointEnvironment(environ).model_for(EngineId.GPTOSSLOOP) == "qwen3-coder"
     chosen = LocalEndpointEnvironment(environ, model="gemma3:27b")
@@ -384,12 +387,12 @@ def _turns(settings: LocalEngineSettings, engine_id: EngineId) -> dict[Effort, t
 def test_with_no_setting_a_local_runner_keeps_its_per_effort_turn_limits() -> None:
     settings = _settings()
     assert settings.max_turns is None
-    assert settings.descriptor(EngineId.GPTOSSLOOP) is GPTOSSLOOP
+    assert settings.descriptor(EngineId.GPTOSSLOOP) is ClaudeloopLocalDescriptors.GPTOSSLOOP
     assert _turns(settings, EngineId.GPTOSSLOOP)[Effort.LOW] == ("--max-turns", "16")
 
 
 def test_a_set_limit_replaces_every_efforts_turn_limit_on_the_local_runners() -> None:
-    settings = _settings({LOCAL_MAX_TURNS_ENV: "250"})
+    settings = _settings({LocalEngines.LOCAL_MAX_TURNS_ENV: "250"})
     assert settings.max_turns == 250
     for engine_id in (EngineId.GPTOSSLOOP, EngineId.QWENLOOP):
         limits = _turns(settings, engine_id)
@@ -406,31 +409,31 @@ def test_a_set_limit_replaces_every_efforts_turn_limit_on_the_local_runners() ->
 
 
 def test_unlimited_is_a_count_no_session_reaches() -> None:
-    settings = _settings({LOCAL_MAX_TURNS_ENV: " Unlimited "})
-    assert settings.max_turns == UNLIMITED_TURNS
+    settings = _settings({LocalEngines.LOCAL_MAX_TURNS_ENV: " Unlimited "})
+    assert settings.max_turns == LocalEngines.UNLIMITED_TURNS
     assert _turns(settings, EngineId.GPTOSSLOOP)[Effort.HIGH] == (
         "--max-turns",
-        str(UNLIMITED_TURNS),
+        str(LocalEngines.UNLIMITED_TURNS),
     )
 
 
 def test_the_setting_leaves_engines_that_are_not_local_runners_alone() -> None:
-    settings = _settings({LOCAL_MAX_TURNS_ENV: "250"})
-    assert settings.descriptor(EngineId.CLAUDELOOP) is CLAUDELOOP
+    settings = _settings({LocalEngines.LOCAL_MAX_TURNS_ENV: "250"})
+    assert settings.descriptor(EngineId.CLAUDELOOP) is ClaudeloopLocalDescriptors.CLAUDELOOP
 
 
 @pytest.mark.parametrize("bad", ["0", "-3", "many", "1.5", "unlimted"])
 def test_a_limit_that_is_not_a_positive_whole_number_or_unlimited_is_refused(bad: str) -> None:
     with pytest.raises(ConfigError, match="whole number of turns or 'unlimited'"):
-        parse_local_max_turns(bad)
+        LocalEngines.parse_local_max_turns(bad)
     with pytest.raises(ConfigError):
-        _settings({LOCAL_MAX_TURNS_ENV: bad}).max_turns  # noqa: B018
+        _settings({LocalEngines.LOCAL_MAX_TURNS_ENV: bad}).max_turns  # noqa: B018
 
 
 def test_applying_the_worker_flag_checks_the_value_then_sets_the_variable() -> None:
     environ: dict[str, str] = {}
-    apply_local_max_turns(" unlimited ", environ)
-    assert environ == {LOCAL_MAX_TURNS_ENV: "unlimited"}
+    LocalEngines.apply_local_max_turns(" unlimited ", environ)
+    assert environ == {LocalEngines.LOCAL_MAX_TURNS_ENV: "unlimited"}
     with pytest.raises(ConfigError):
-        apply_local_max_turns("0", environ)
-    assert environ == {LOCAL_MAX_TURNS_ENV: "unlimited"}  # a bad value changes nothing
+        LocalEngines.apply_local_max_turns("0", environ)
+    assert environ == {LocalEngines.LOCAL_MAX_TURNS_ENV: "unlimited"}  # a bad value changes nothing

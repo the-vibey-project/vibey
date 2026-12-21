@@ -9,9 +9,11 @@ import sys
 
 import pytest
 
-from vibey.infrastructure.engines.loop_process_adapter import isolate_python_env
-from vibey.infrastructure.process import OrchestratorPythonEnv
-from vibey.infrastructure.process.interfaces import OrchestratorPythonEnvInterface
+from vibey.infrastructure.engine.services.interfaces.orchestrator_python_env_interface import (
+    OrchestratorPythonEnvInterface,
+)
+from vibey.infrastructure.engine.services.loop_process_adapter import LoopProcessAdapter
+from vibey.infrastructure.engine.services.orchestrator_python_env import OrchestratorPythonEnv
 
 _SYSTEM_PATH = "/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 
@@ -36,7 +38,9 @@ def test_a_system_interpreter_is_not_a_venv_and_keeps_the_system_path(
 
     assert python_env.interpreter_venv() is None
     assert python_env.venv_prefixes() == (None, None)
-    stripped = isolate_python_env({"PATH": _SYSTEM_PATH}, venv_prefixes=python_env.venv_prefixes())
+    stripped = LoopProcessAdapter.isolate_python_env(
+        {"PATH": _SYSTEM_PATH}, venv_prefixes=python_env.venv_prefixes()
+    )
     assert stripped["PATH"] == _SYSTEM_PATH
 
 

@@ -4,7 +4,7 @@ feat(ledger): `vibey ledger export --billing` writes the billing ledger `vibey-g
 ## Why
 Issue #134, "Proposed child issues" 6, and issue #88, "Proposed child issues" 1: one lane
 (rewrites `issue-audit/updates/134.md` and `issue-audit/updates/88.md`). This is cost
-*accounting*, what a run cost vibey. Sub-doctrine 8.g (`src/vibey_tools/gh/docs/doctrines.md:316-324`)
+*accounting*, what a run cost vibey. Sub-doctrine 8.g (`docs/governance/doctrines.md:316-324`)
 says nothing runs unmeasured, and 10.f (`doctrines.md:419`) keeps unknown as unknown. So the
 published forecast says `source problem: billing ledger unavailable at .vibey/billing-ledger.jsonl`
 (`docs/estimate.md:19`), and every billing dimension reads `unknown`.
@@ -13,7 +13,7 @@ The projection already exists. `vibey ledger export PROJECT --out FILE --billing
 (`src/vibey/cli/ledger_publication.py:200-222`, flag at `:211-217`) applies `BILLING_POLICY`
 (`src/vibey/domain/publication_policy.py:392-410`). It keeps `TurnCompleted.cost_usd`,
 `BudgetSpent.dollars/turns` and the counted kinds. It also writes the shard format that
-`BillingLedgerReader` reads (`src/vibey_tools/gh/vibey_gh/estimate_ledger.py:51-156`). The reader skips
+`BillingLedgerReader` reads (`src/vibey/infrastructure/gh/estimate_ledger.py:51-156`). The reader skips
 every `{"shard": …}` header line (`:72-73`) and sums `kind`, `payload` and `produced_at`, the
 fields `LedgerLines` writes. But nothing puts the file where the forecast looks:
 - `vibey-gh forecast` reads `[estimate.forecast] billing_ledger` (`.vibey-gh.toml:211`; default

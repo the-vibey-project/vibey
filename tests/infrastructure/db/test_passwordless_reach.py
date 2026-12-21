@@ -15,13 +15,11 @@ from typing import Any
 import asyncpg
 import pytest
 
-from vibey.infrastructure.db.interfaces.passwordless_reach_interface import (
+from vibey.infrastructure.engine.models.passwordless_reach import PasswordlessReach
+from vibey.infrastructure.engine.models.reach_verdict import ReachVerdict
+from vibey.infrastructure.engine.repositories.passwordless_reach_probe import PasswordlessReachProbe
+from vibey.infrastructure.engine.services.interfaces.passwordless_reach_probe_interface import (
     PasswordlessReachProbeInterface,
-)
-from vibey.infrastructure.db.passwordless_reach import (
-    DEFAULT_SOCKET_DIRS,
-    PasswordlessReachProbe,
-    ReachVerdict,
 )
 
 
@@ -66,7 +64,11 @@ def test_it_knocks_on_the_dsns_host_and_on_the_local_sockets_when_that_host_is_l
     )
     # No host at all: libpq's default is the local socket.
     assert probe.endpoints("postgresql:///app") == (("/sock", 5432),)
-    assert DEFAULT_SOCKET_DIRS == ("/tmp", "/var/run/postgresql", "/run/postgresql")  # nosec B108
+    assert PasswordlessReach.DEFAULT_SOCKET_DIRS == (
+        "/tmp",
+        "/var/run/postgresql",
+        "/run/postgresql",
+    )  # nosec B108
 
 
 def test_it_tries_the_dsns_role_and_the_os_user_against_the_dsns_database() -> None:

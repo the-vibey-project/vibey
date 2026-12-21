@@ -1,7 +1,7 @@
 ---
 id: skill-24-civil-military-relations-e00820d297
 purpose: 24 civil military relations
-source: src/vibey_tools/skills/plugins/military-science-and-national-defence/skills/mil-modern-conflict-irregular-warfare-resilience-and-the-law/SKILL.md
+source: plugins/military-science-and-national-defence/skills/mil-modern-conflict-irregular-warfare-resilience-and-the-law/SKILL.md
 requires: ["skill-23-total-defence-and-societal-resilience-842176c14a"]
 links: ["skill-25-the-law-of-armed-conflict-2eac2249cd"]
 ---

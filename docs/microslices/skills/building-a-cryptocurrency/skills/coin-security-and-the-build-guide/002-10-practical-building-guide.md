@@ -1,7 +1,7 @@
 ---
 id: skill-10-practical-building-guide-200a436140
 purpose: 10 practical building guide
-source: src/vibey_tools/skills/plugins/building-a-cryptocurrency/skills/coin-security-and-the-build-guide/SKILL.md
+source: plugins/building-a-cryptocurrency/skills/coin-security-and-the-build-guide/SKILL.md
 requires: ["skill-9-security-what-actually-loses-money-15b470d80e"]
 links: []
 ---

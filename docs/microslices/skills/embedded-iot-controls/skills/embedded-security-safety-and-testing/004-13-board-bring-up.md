@@ -1,7 +1,7 @@
 ---
 id: skill-13-board-bring-up-03ee099e9a
 purpose: 13 board bring up
-source: src/vibey_tools/skills/plugins/embedded-iot-controls/skills/embedded-security-safety-and-testing/SKILL.md
+source: plugins/embedded-iot-controls/skills/embedded-security-safety-and-testing/SKILL.md
 requires: ["skill-12-testing-verification-and-debugging-534af92c27"]
 links: []
 ---

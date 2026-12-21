@@ -7,7 +7,7 @@ between runs. It switches when another seat's oldest request has waited
 `residency_max_wait_seconds` (default 900) and at least `residency_min_hold_runs` (default 1)
 runs have finished since the last switch. A switch costs a model load, "13–16 GB (tens of
 seconds)" (`:434`). Both bounds are fixed defaults. 8.g
-(`src/vibey_tools/gh/docs/doctrines.md:316-324`) names "model residency" among the settings
+(`docs/governance/doctrines.md:316-324`) names "model residency" among the settings
 "chosen from live evidence, never from assumption" (`issue-audit/gaps.md` D2).
 
 `gap-measure-models-1` records each local model call's `LOAD_SECONDS` and `LATENCY_SECONDS`.

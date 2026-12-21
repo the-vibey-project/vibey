@@ -1,7 +1,7 @@
 ---
 id: skill-part-4-cross-cutting-concerns-a623125fdd
 purpose: part 4 cross cutting concerns
-source: src/vibey_tools/skills/plugins/devsecops-cicd/skills/github-atlassian/SKILL.md
+source: plugins/devsecops-cicd/skills/github-atlassian/SKILL.md
 requires: ["skill-part-3-github-atlassian-integration-efa2182f68"]
 links: ["skill-staged-implementation-roadmap-e9b8287e07"]
 ---

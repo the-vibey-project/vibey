@@ -1,7 +1,7 @@
 ---
 id: skill-3-refrigerants-properties-and-classification-4854506300
 purpose: 3 refrigerants properties and classification
-source: src/vibey_tools/skills/plugins/refrigeration-ac-climate-control-food-water/skills/hvacr-cycle-components-refrigerants-and-diagnosis/SKILL.md
+source: plugins/refrigeration-ac-climate-control-food-water/skills/hvacr-cycle-components-refrigerants-and-diagnosis/SKILL.md
 requires: ["skill-2-components-5120f88214"]
 links: ["skill-4-charge-evacuation-and-leaks-3e9e5ac36a"]
 ---

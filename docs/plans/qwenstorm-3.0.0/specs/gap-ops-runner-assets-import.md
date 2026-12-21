@@ -2,7 +2,7 @@
 chore(runners): import the sovereign review runner's supervisor, heartbeat loop and image into the tree
 
 ## Why
-Sub-doctrine 12.c (`src/vibey_tools/gh/docs/doctrines.md:455`) says the test for declared
+Sub-doctrine 12.c (`docs/governance/doctrines.md:455`) says the test for declared
 state is "whether a stranger with a clone and admin rights can restore the state from the
 tree". The sovereign review runner exists only on the operator's machine
 (`issue-audit/gaps.md` L3, lines 544-554):

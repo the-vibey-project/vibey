@@ -1,7 +1,7 @@
 ---
 id: skill-11-holy-roman-empire-4520d092e0
 purpose: 11 holy roman empire
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-d-religion-civilization-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-d-religion-civilization-deep-dive/SKILL.md
 requires: ["skill-10-german-history-and-culture-5ac9d0b223"]
 links: ["skill-12-aryan-history-and-the-nazi-racial-invention-85adcf0e3d"]
 ---

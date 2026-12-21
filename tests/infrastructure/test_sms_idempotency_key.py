@@ -9,9 +9,9 @@ from typing import Any
 
 import pytest
 
-from vibey.domain.config import DEFAULT_SURFACE_ADAPTER_TIMEOUT_SECONDS
-from vibey.infrastructure.sms.in_memory import InMemorySms
-from vibey.infrastructure.sms.kannel import KannelSmsAdapter
+from vibey.domain.engine.services.config import Config
+from vibey.infrastructure.engine.services.in_memory_sms import InMemorySms
+from vibey.infrastructure.engine.services.kannel_sms_adapter import KannelSmsAdapter
 
 
 class _Response:
@@ -52,7 +52,7 @@ def _kannel(opener: _RecordingOpener, **kwargs: float) -> KannelSmsAdapter:
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     ("kwargs", "expected"),
-    [({}, DEFAULT_SURFACE_ADAPTER_TIMEOUT_SECONDS), ({"timeout": 2.5}, 2.5)],
+    [({}, Config.DEFAULT_SURFACE_ADAPTER_TIMEOUT_SECONDS), ({"timeout": 2.5}, 2.5)],
 )
 async def test_kannel_passes_the_timeout(kwargs: dict[str, float], expected: float) -> None:
     opener = _RecordingOpener()

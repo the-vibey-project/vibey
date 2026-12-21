@@ -1,7 +1,7 @@
 ---
 id: skill-10-multi-robot-and-fleets-7933322c6d
 purpose: 10 multi robot and fleets
-source: src/vibey_tools/skills/plugins/robotics-software/skills/robotics-learning-simulation-and-fleets/SKILL.md
+source: plugins/robotics-software/skills/robotics-learning-simulation-and-fleets/SKILL.md
 requires: ["skill-9-simulation-and-sim-to-real-42fee9aa6e"]
 links: []
 ---

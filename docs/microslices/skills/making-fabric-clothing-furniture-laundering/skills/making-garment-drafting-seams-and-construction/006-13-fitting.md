@@ -1,7 +1,7 @@
 ---
 id: skill-13-fitting-94d64b2f81
 purpose: 13 fitting
-source: src/vibey_tools/skills/plugins/making-fabric-clothing-furniture-laundering/skills/making-garment-drafting-seams-and-construction/SKILL.md
+source: plugins/making-fabric-clothing-furniture-laundering/skills/making-garment-drafting-seams-and-construction/SKILL.md
 requires: ["skill-12-construction-order-306761e8db"]
 links: ["skill-14-machines-needles-and-thread-b8672865ee"]
 ---

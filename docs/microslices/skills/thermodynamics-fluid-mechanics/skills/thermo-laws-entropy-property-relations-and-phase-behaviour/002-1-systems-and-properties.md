@@ -1,7 +1,7 @@
 ---
 id: skill-1-systems-and-properties-3dcd1cfeaf
 purpose: 1 systems and properties
-source: src/vibey_tools/skills/plugins/thermodynamics-fluid-mechanics/skills/thermo-laws-entropy-property-relations-and-phase-behaviour/SKILL.md
+source: plugins/thermodynamics-fluid-mechanics/skills/thermo-laws-entropy-property-relations-and-phase-behaviour/SKILL.md
 requires: ["skill-0-routing-ae8b7261d3"]
 links: ["skill-2-the-zeroth-law-and-temperature-856a74221e"]
 ---

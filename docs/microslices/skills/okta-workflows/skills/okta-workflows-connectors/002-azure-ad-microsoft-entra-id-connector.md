@@ -1,7 +1,7 @@
 ---
 id: skill-azure-ad-microsoft-entra-id-connector-531e51af99
 purpose: azure ad microsoft entra id connector
-source: src/vibey_tools/skills/plugins/okta-workflows/skills/okta-workflows-connectors/SKILL.md
+source: plugins/okta-workflows/skills/okta-workflows-connectors/SKILL.md
 requires: ["skill-okta-connector-fc8833e9b9"]
 links: []
 ---

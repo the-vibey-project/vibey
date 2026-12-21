@@ -10,20 +10,20 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from vibey.domain.errors import MalformedSurfaceMessage
-from vibey.domain.interfaces import SurfaceProtocolCodecInterface
-from vibey.domain.surface_catalogue import CATALOGUE, SurfaceName
-from vibey.domain.surface_protocol import (
-    DETAIL_MAX,
-    SURFACE_PROTOCOL,
-    DeadLetterReason,
-    ReplyStatus,
-    SurfaceCaller,
-    SurfaceDeadLetter,
-    SurfaceProtocolCodec,
-    SurfaceReply,
-    SurfaceRequest,
+from vibey.domain.engine.contracts.malformed_surface_message import MalformedSurfaceMessage
+from vibey.domain.engine.contracts.surface_request import SurfaceRequest
+from vibey.domain.engine.models.dead_letter_reason import DeadLetterReason
+from vibey.domain.engine.models.reply_status import ReplyStatus
+from vibey.domain.engine.models.surface_caller import SurfaceCaller
+from vibey.domain.engine.models.surface_dead_letter import SurfaceDeadLetter
+from vibey.domain.engine.models.surface_name import SurfaceName
+from vibey.domain.engine.models.surface_reply import SurfaceReply
+from vibey.domain.engine.services.interfaces.surface_protocol_codec_interface import (
+    SurfaceProtocolCodecInterface,
 )
+from vibey.domain.engine.services.surface_catalogue import SurfaceCatalogue
+from vibey.domain.engine.services.surface_protocol import SurfaceProtocol
+from vibey.domain.engine.services.surface_protocol_codec import SurfaceProtocolCodec
 
 T0 = datetime(2026, 12, 20, 12, 0, tzinfo=UTC)
 PID = UUID(int=1)
@@ -31,7 +31,9 @@ JID = UUID(int=2)
 CODEC = SurfaceProtocolCodec()
 
 _OPERATIONS = [
-    (surface, spec.operation) for surface in SurfaceName for spec in CATALOGUE.for_surface(surface)
+    (surface, spec.operation)
+    for surface in SurfaceName
+    for spec in SurfaceCatalogue.catalogue().for_surface(surface)
 ] + [(SurfaceName.CACHE, "_ping")]
 
 _json = st.recursive(
@@ -245,7 +247,7 @@ _BAD_REPLIES: list[tuple[str, dict[str, object]]] = [
     ("extra capacity", _mutated(REPLY, ("capacity",), "x")),
     ("extra success", _mutated(REPLY, ("success",), True)),
     ("unknown status", _mutated(REPLY, ("status",), "done")),
-    ("detail too long", _mutated(REPLY, ("detail",), "x" * (DETAIL_MAX + 1))),
+    ("detail too long", _mutated(REPLY, ("detail",), "x" * (SurfaceProtocol.DETAIL_MAX + 1))),
     ("empty instance", _mutated(REPLY, ("instance",), "")),
     ("naive finished_at", _mutated(REPLY, ("finished_at",), NAIVE)),
     ("bool where str", _mutated(REPLY, ("instance",), True)),
@@ -334,8 +336,8 @@ def test_dataclasses_validate_their_fields() -> None:
         _request(start_by=datetime(2026, 12, 21))
     assert _request(start_by=T0).start_by == T0
     with pytest.raises(ValueError, match="detail"):
-        _reply(detail="x" * (DETAIL_MAX + 1))
-    assert len(_reply(detail="x" * DETAIL_MAX).detail) == DETAIL_MAX
+        _reply(detail="x" * (SurfaceProtocol.DETAIL_MAX + 1))
+    assert len(_reply(detail="x" * SurfaceProtocol.DETAIL_MAX).detail) == SurfaceProtocol.DETAIL_MAX
     with pytest.raises(ValueError, match="instance"):
         _reply(instance="")
     with pytest.raises(ValueError, match="finished_at"):
@@ -356,9 +358,9 @@ def test_dead_letter_message_id_is_request_and_reason() -> None:
 
 def test_clip_cuts_a_detail_to_the_most_a_message_may_carry() -> None:
     assert CODEC.clip("short") == "short"
-    assert CODEC.clip("x" * (DETAIL_MAX + 50)) == "x" * DETAIL_MAX
+    assert CODEC.clip("x" * (SurfaceProtocol.DETAIL_MAX + 50)) == "x" * SurfaceProtocol.DETAIL_MAX
 
 
 def test_codec_satisfies_its_interface() -> None:
     assert isinstance(SurfaceProtocolCodec(), SurfaceProtocolCodecInterface)
-    assert isinstance(SURFACE_PROTOCOL, SurfaceProtocolCodecInterface)
+    assert isinstance(SurfaceProtocol.surface_protocol(), SurfaceProtocolCodecInterface)

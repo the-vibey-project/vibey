@@ -1,7 +1,7 @@
 ---
 id: skill-9-resilience-patterns-ce5e37b7f5
 purpose: 9 resilience patterns
-source: src/vibey_tools/skills/plugins/design-patterns/skills/patterns-distributed-concurrency-and-messaging/SKILL.md
+source: plugins/design-patterns/skills/patterns-distributed-concurrency-and-messaging/SKILL.md
 requires: ["skill-8-distributed-data-patterns-1e9acbef75"]
 links: ["skill-10-concurrency-patterns-7ddc3dad7f"]
 ---

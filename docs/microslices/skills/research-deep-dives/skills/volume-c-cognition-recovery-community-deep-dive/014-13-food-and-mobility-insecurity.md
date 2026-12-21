@@ -1,7 +1,7 @@
 ---
 id: skill-13-food-and-mobility-insecurity-a30cd60ebb
 purpose: 13 food and mobility insecurity
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-c-cognition-recovery-community-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-c-cognition-recovery-community-deep-dive/SKILL.md
 requires: ["skill-12-social-death-and-reintegration-2c475e0c2a"]
 links: ["skill-14-community-health-and-engagement-0053b0f6c4"]
 ---

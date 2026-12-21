@@ -1,7 +1,7 @@
 ---
 id: skill-2-should-you-scrape-at-all-f54a732a92
 purpose: 2 should you scrape at all
-source: src/vibey_tools/skills/plugins/web-scraping/skills/scraping-legal-landscape-and-permissions/SKILL.md
+source: plugins/web-scraping/skills/scraping-legal-landscape-and-permissions/SKILL.md
 requires: ["skill-1-the-legal-landscape-f177756e39"]
 links: ["skill-3-robots-txt-and-the-permission-layer-f89de208c4"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-quick-reference-research-citations-2f1c0ca97c
 purpose: quick reference research citations
-source: src/vibey_tools/skills/plugins/writing-craft/skills/legal-brief-writing/SKILL.md
+source: plugins/writing-craft/skills/legal-brief-writing/SKILL.md
 requires: ["skill-brief-structure-template-16e3ef75e0"]
 links: []
 ---

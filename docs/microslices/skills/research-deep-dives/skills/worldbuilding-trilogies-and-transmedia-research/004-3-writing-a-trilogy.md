@@ -1,7 +1,7 @@
 ---
 id: skill-3-writing-a-trilogy-ac657ddf3b
 purpose: 3 writing a trilogy
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/worldbuilding-trilogies-and-transmedia-research/SKILL.md
+source: plugins/research-deep-dives/skills/worldbuilding-trilogies-and-transmedia-research/SKILL.md
 requires: ["skill-2-from-setting-to-story-c09d594aeb"]
 links: ["skill-4-medium-specific-worldbuilding-296786b60f"]
 ---

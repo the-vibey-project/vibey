@@ -6,12 +6,12 @@ Issue #134, "Proposed child issues" 5, and Scope 1 "information: required inputs
 fresh (spec, docs, credential validity through the secrets surface)" (rewrite
 `issue-audit/updates/134.md`). vibey-gh's own vocabulary says what measures this coordinate:
 information availability is "required inputs at hand: specification, docs, credentials"
-(`src/vibey_tools/gh/vibey_gh/feasibility.py:110`). The default path needs it at
+(`src/vibey/infrastructure/gh/feasibility.py:110`). The default path needs it at
 `interview`, `feature-branch`, `develop-validation` and `main-validation` (`:262-320`). Today
 the conductor bridge never measures it, so it is `unknown` on every run.
 
 Sub-doctrines:
-- 8.g (`src/vibey_tools/gh/docs/doctrines.md:316-324`): measure it.
+- 8.g (`docs/governance/doctrines.md:316-324`): measure it.
 - 10.f (`:419`): what cannot be read stays `unknown` with its reason.
 - 9.b (`:349`): the probe is a class with its interface beside it, reading only declared ports.
 

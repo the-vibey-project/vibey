@@ -1,7 +1,7 @@
 ---
 id: skill-where-to-go-next-c292fa5d91
 purpose: where to go next
-source: src/vibey_tools/skills/plugins/tor-and-onion-networks/skills/tor-protocol-circuits-and-cell-cryptography/SKILL.md
+source: plugins/tor-and-onion-networks/skills/tor-protocol-circuits-and-cell-cryptography/SKILL.md
 requires: ["skill-5-flow-control-congestion-control-and-conflux-f5b8edc8e7"]
 links: []
 ---

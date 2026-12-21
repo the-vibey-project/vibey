@@ -1,7 +1,7 @@
 ---
 id: skill-34-quick-reference-cc5b6d3cd9
 purpose: 34 quick reference
-source: src/vibey_tools/skills/plugins/home-valuation/skills/homeval-reference/SKILL.md
+source: plugins/home-valuation/skills/homeval-reference/SKILL.md
 requires: ["skill-33-the-canon-and-the-data-sources-76171af397"]
 links: ["skill-35-method-a7dc1d8ac6"]
 ---

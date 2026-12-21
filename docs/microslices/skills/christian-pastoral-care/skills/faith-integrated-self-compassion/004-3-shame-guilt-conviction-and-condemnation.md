@@ -1,7 +1,7 @@
 ---
 id: skill-3-shame-guilt-conviction-and-condemnation-99e09eae42
 purpose: 3 shame guilt conviction and condemnation
-source: src/vibey_tools/skills/plugins/christian-pastoral-care/skills/faith-integrated-self-compassion/SKILL.md
+source: plugins/christian-pastoral-care/skills/faith-integrated-self-compassion/SKILL.md
 requires: ["skill-2-gospel-self-grace-and-secular-self-compassion-618c116524"]
 links: ["skill-4-identity-in-christ-as-a-counter-narrative-to-shame-685d9aae39"]
 ---

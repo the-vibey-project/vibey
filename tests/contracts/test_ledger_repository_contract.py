@@ -31,14 +31,21 @@ import pytest
 
 from tests.db_roles import TestDatabaseRoles
 from tests.fakes.ledger_repository import InMemoryLedgerRepository, LedgerRepository
-from vibey.domain.engine import EngineId
-from vibey.domain.ledger import EventKind, LedgerEvent, Provenance, digest_event, open_items
-from vibey.domain.ledger_chain import LedgerChain
-from vibey.domain.phase import Phase
-from vibey.infrastructure.db.ledger_repository import PostgresLedgerRepository
-from vibey.infrastructure.engines.tailer import LedgerEventDraft
-from vibey.infrastructure.interfaces.class_contracts import PostgresLedgerRepositoryInterface
-from vibey.infrastructure.ledger.redact import REDACTED
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.ledger_event import LedgerEvent
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.services.ledger import Ledger as LedgerHost
+from vibey.domain.engine.services.ledger_chain import LedgerChain
+from vibey.infrastructure.engine.models.ledger_event_draft import LedgerEventDraft
+from vibey.infrastructure.engine.repositories.postgres_ledger_repository import (
+    PostgresLedgerRepository,
+)
+from vibey.infrastructure.engine.services.interfaces.postgres_ledger_repository_interface import (
+    PostgresLedgerRepositoryInterface,
+)
+from vibey.infrastructure.runners.services.credential_shapes import CredentialShapes
 
 ROLES = TestDatabaseRoles.from_environ(os.environ)
 AT = datetime(2026, 11, 11, 9, 30, 15, 123456, tzinfo=UTC)
@@ -111,7 +118,7 @@ def draft(
         "provenance": Provenance.AGENT,
         "produced_at": produced_at,
         "payload": body,
-        "digest": digest_event(body),
+        "digest": LedgerHost.digest_event(body),
     }
     values.update(overrides)
     return LedgerEventDraft(**values)  # type: ignore[arg-type]
@@ -358,8 +365,12 @@ async def test_the_stored_digest_is_the_redacted_payloads_never_the_drafts(
     secret = "sk-" + "A" * 24
     sent = draft(project, {"api_key": "hunter2", "note": f"key {secret}", "n": 1})
     event = await ledger.repo.append(sent)
-    assert event.payload == {"api_key": REDACTED, "note": f"key {REDACTED}", "n": 1}
-    assert event.digest == digest_event(event.payload)
+    assert event.payload == {
+        "api_key": CredentialShapes.REDACTED,
+        "note": f"key {CredentialShapes.REDACTED}",
+        "n": 1,
+    }
+    assert event.digest == LedgerHost.digest_event(event.payload)
     assert event.digest != sent.digest
 
 
@@ -499,5 +510,5 @@ async def test_a_correction_supersedes_without_mutating_the_original(ledger: Led
     )
     events = await ledger.repo.all_for_project(project)
     assert events == (original, correction)
-    assert open_items(events, EventKind.DECISION_RECORDED) == ("d2",)
+    assert LedgerHost.open_items(events, EventKind.DECISION_RECORDED) == ("d2",)
     assert LedgerChain().verify(project, events).ok

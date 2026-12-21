@@ -1,7 +1,7 @@
 ---
 id: skill-part-9-identity-authentication-and-authorization-5295d6273f
 purpose: part 9 identity authentication and authorization
-source: src/vibey_tools/skills/plugins/security-first-dev/skills/security-first-scrum/SKILL.md
+source: plugins/security-first-dev/skills/security-first-scrum/SKILL.md
 requires: ["skill-part-8-middleware-pipeline-order-net-8-never-deviate-4c83a526e5"]
 links: ["skill-part-10-api-security-net-8-39282394b9"]
 ---

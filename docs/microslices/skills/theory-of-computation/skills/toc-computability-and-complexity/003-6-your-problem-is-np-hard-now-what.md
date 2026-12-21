@@ -1,7 +1,7 @@
 ---
 id: skill-6-your-problem-is-np-hard-now-what-26f15bc1fa
 purpose: 6 your problem is np hard now what
-source: src/vibey_tools/skills/plugins/theory-of-computation/skills/toc-computability-and-complexity/SKILL.md
+source: plugins/theory-of-computation/skills/toc-computability-and-complexity/SKILL.md
 requires: ["skill-5-complexity-classes-a018974ce3"]
 links: ["skill-7-sat-smt-and-solvers-853b252172"]
 ---

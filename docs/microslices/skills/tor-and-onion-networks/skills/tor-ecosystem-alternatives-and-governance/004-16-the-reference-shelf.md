@@ -1,7 +1,7 @@
 ---
 id: skill-16-the-reference-shelf-4ee5cf37c1
 purpose: 16 the reference shelf
-source: src/vibey_tools/skills/plugins/tor-and-onion-networks/skills/tor-ecosystem-alternatives-and-governance/SKILL.md
+source: plugins/tor-and-onion-networks/skills/tor-ecosystem-alternatives-and-governance/SKILL.md
 requires: ["skill-15-governance-funding-and-the-human-network-9585c31b09"]
 links: ["skill-where-to-go-next-acddf0085c"]
 ---

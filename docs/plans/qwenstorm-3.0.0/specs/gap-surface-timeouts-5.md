@@ -2,7 +2,7 @@
 fix(surfaces): the SMTP email adapter opens every connection with a timeout
 
 ## Why
-Doctrine 10 (`src/vibey_tools/gh/docs/doctrines.md:366-369`): never assumed, always self-healed
+Doctrine 10 (`docs/governance/doctrines.md:366-369`): never assumed, always self-healed
 around. `ForwardEmailAdapter` opens `smtplib.SMTP_SSL(host, port)` and `smtplib.SMTP(host, port)`
 with no timeout (`src/vibey/infrastructure/email/forward_email.py:45`, `:50` at integration
 `d3b4a388`), so a relay that accepts the TCP connection and never greets blocks the thread

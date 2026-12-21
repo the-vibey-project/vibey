@@ -1,7 +1,7 @@
 ---
 id: skill-5-steam-engines-in-detail-5df95aaa2e
 purpose: 5 steam engines in detail
-source: src/vibey_tools/skills/plugins/engines-generators-and-fuels/skills/engines-rankine-steam-engines-and-turbines/SKILL.md
+source: plugins/engines-generators-and-fuels/skills/engines-rankine-steam-engines-and-turbines/SKILL.md
 requires: ["skill-4-the-rankine-cycle-09e4fc9c1c"]
 links: ["skill-6-practical-steam-design-dd2ecac840"]
 ---

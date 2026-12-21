@@ -1,7 +1,7 @@
 ---
 id: skill-19-scale-economics-da7d972fa4
 purpose: 19 scale economics
-source: src/vibey_tools/skills/plugins/manufacturing-mechanical-engineering-for-software-devs/skills/mfg-dfm-metrology-plm-npi-and-what-transfers/SKILL.md
+source: plugins/manufacturing-mechanical-engineering-for-software-devs/skills/mfg-dfm-metrology-plm-npi-and-what-transfers/SKILL.md
 requires: ["skill-18-metrology-and-quality-75c95c2eaf"]
 links: ["skill-20-cad-cae-and-simulation-e1fad5f2a0"]
 ---

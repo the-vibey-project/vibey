@@ -1,7 +1,7 @@
 ---
 id: skill-1-scope-micro-sociology-and-macro-governance-c6effafd0d
 purpose: 1 scope micro sociology and macro governance
-source: src/vibey_tools/skills/plugins/individual-social-philosophy/skills/foundations-and-methodology/SKILL.md
+source: plugins/individual-social-philosophy/skills/foundations-and-methodology/SKILL.md
 requires: []
 links: ["skill-2-anthropological-baseline-universal-fallenness-76957f3446"]
 ---

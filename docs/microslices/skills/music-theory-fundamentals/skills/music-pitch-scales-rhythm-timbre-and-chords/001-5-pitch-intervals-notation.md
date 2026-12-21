@@ -1,7 +1,7 @@
 ---
 id: skill-5-pitch-intervals-notation-ebe86228d1
 purpose: 5 pitch intervals notation
-source: src/vibey_tools/skills/plugins/music-theory-fundamentals/skills/music-pitch-scales-rhythm-timbre-and-chords/SKILL.md
+source: plugins/music-theory-fundamentals/skills/music-pitch-scales-rhythm-timbre-and-chords/SKILL.md
 requires: []
 links: ["skill-6-scales-and-modes-aa027cef12"]
 ---

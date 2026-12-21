@@ -1,7 +1,7 @@
 ---
 id: skill-12-testing-and-verification-e923e8e202
 purpose: 12 testing and verification
-source: src/vibey_tools/skills/plugins/programming-language-development/skills/language-diagnostics-tooling-and-evolution/SKILL.md
+source: plugins/programming-language-development/skills/language-diagnostics-tooling-and-evolution/SKILL.md
 requires: ["skill-11-incremental-compilation-and-ide-support-617ae6487f"]
 links: ["skill-13-standard-library-and-ecosystem-7936c14b56"]
 ---

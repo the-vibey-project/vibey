@@ -17,8 +17,10 @@ from tests.application.replay.harness import (
     jobs_content,
 )
 from tests.application.test_media_handler import ASSET, World, world
-from vibey.application.media_handler import POLL_KIND
-from vibey.domain.media import MediaAssetRecord, MediaAssetState, MediaJobState
+from vibey.application.engine.services.media_handler import MediaHandler
+from vibey.domain.engine.models.media_asset_record import MediaAssetRecord
+from vibey.domain.engine.models.media_asset_state import MediaAssetState
+from vibey.domain.engine.models.media_job_state import MediaJobState
 
 
 def _snapshot(w: World, provider: FakeProvider, delivered):  # type: ignore[no-untyped-def]
@@ -64,7 +66,7 @@ def _poll(scratch: Path) -> ReplayRig:
             operation_id="op-1",
         )
 
-    w, provider, job = _rig(lambda base: base.job(POLL_KIND), running)
+    w, provider, job = _rig(lambda base: base.job(MediaHandler.POLL_KIND), running)
     return ReplayRig(
         handler=w.poll(),
         job=job,
@@ -77,9 +79,11 @@ def _poll(scratch: Path) -> ReplayRig:
 # The census reads `kind="..."` of each ReplayCase( inside CASES by AST (see the design/deploy
 # replay module): a string literal, in the tuple the parametrized test runs.
 CASES = (
-    ReplayCase(name="an asset is selected, reserved and submitted", kind="media", build=_generate),
     ReplayCase(
-        name="a running operation is polled and its file written", kind="media", build=_poll
+        name="an asset is selected, reserved and submitted", kind="media_generate", build=_generate
+    ),
+    ReplayCase(
+        name="a running operation is polled and its file written", kind="media_poll", build=_poll
     ),
 )
 

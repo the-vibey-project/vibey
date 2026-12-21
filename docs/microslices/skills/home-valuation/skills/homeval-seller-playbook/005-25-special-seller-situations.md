@@ -1,7 +1,7 @@
 ---
 id: skill-25-special-seller-situations-4dc106a247
 purpose: 25 special seller situations
-source: src/vibey_tools/skills/plugins/home-valuation/skills/homeval-seller-playbook/SKILL.md
+source: plugins/home-valuation/skills/homeval-seller-playbook/SKILL.md
 requires: ["skill-24-marketing-offers-and-closing-33ded787d2"]
 links: ["skill-25a-seller-checklists-3ac4e362ae"]
 ---

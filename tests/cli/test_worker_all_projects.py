@@ -14,11 +14,12 @@ import asyncpg
 import pytest
 from typer.testing import CliRunner
 
-from vibey.application.dto import EnqueueRequest
-from vibey.bootstrap import build_app, database_url
-from vibey.cli.main import app
-from vibey.domain.job import JobState, idempotency_key
-from vibey.domain.phase import Phase
+from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
+from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
+from vibey.cli.engine.controllers.main import Main
+from vibey.domain.engine.models.job_state import JobState
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.services.job import Job
 
 pytestmark = pytest.mark.integration
 runner = CliRunner(env={"_TYPER_FORCE_DISABLE_TERMINAL": "1"})
@@ -31,7 +32,7 @@ async def _use_test_database(monkeypatch: pytest.MonkeyPatch) -> None:
         f"postgresql://{os.environ.get('USER', 'postgres')}@localhost:5432/vibey_test",
     )
     monkeypatch.setenv("VIBEY_PG_URL", url)
-    conn = await asyncpg.connect(database_url())
+    conn = await asyncpg.connect(BootstrapSupport.database_url())
     await conn.execute("DROP SCHEMA IF EXISTS public CASCADE")
     await conn.execute("CREATE SCHEMA IF NOT EXISTS public")
     await conn.close()
@@ -40,10 +41,10 @@ async def _use_test_database(monkeypatch: pytest.MonkeyPatch) -> None:
 @pytest.fixture(autouse=True)
 def _fast_engine_preflight() -> Iterator[None]:
     """The startup sweep would otherwise spawn real engine subprocesses."""
-    from vibey.application.dto import PreflightResult
+    from vibey.application.engine.contracts.preflight_result import PreflightResult
 
     with patch(
-        "vibey.infrastructure.engines.loop_process_adapter.LoopProcessAdapter.preflight",
+        "vibey.infrastructure.engine.services.loop_process_adapter.LoopProcessAdapter.preflight",
         new=AsyncMock(return_value=PreflightResult(installed=True, version="1.0.0", auth_ok=True)),
     ):
         yield
@@ -53,7 +54,9 @@ def _fast_engine_preflight() -> Iterator[None]:
 def notifier() -> Iterator[AsyncMock]:
     """The LISTEN connection, mocked; its wait raises KeyboardInterrupt to end a
     continuous run once the worker goes idle."""
-    with patch("vibey.infrastructure.db.notifier.PostgresJobReadyNotifier") as cls:
+    with patch(
+        "vibey.infrastructure.engine.repositories.postgres_job_ready_notifier.PostgresJobReadyNotifier"
+    ) as cls:
         mock = AsyncMock()
         mock.wait_for_job_ready = AsyncMock(side_effect=KeyboardInterrupt)
         cls.return_value = mock
@@ -63,7 +66,7 @@ def notifier() -> Iterator[AsyncMock]:
 def _seed(tmp_path: Path, names: tuple[str, ...], *, jobs: bool = True) -> list[UUID]:
     async def seed() -> list[UUID]:
         ids: list[UUID] = []
-        async with build_app() as resources:
+        async with BootstrapSupport.build_app() as resources:
             for name in names:
                 repo = tmp_path / name
                 repo.mkdir()
@@ -76,7 +79,7 @@ def _seed(tmp_path: Path, names: tuple[str, ...], *, jobs: bool = True) -> list[
                             cycle=p.cycle,
                             phase=Phase.INTAKE,
                             kind="test.work",
-                            idempotency_key=idempotency_key(p.project_id, p.cycle, "t", name),
+                            idempotency_key=Job.idempotency_key(p.project_id, p.cycle, "t", name),
                             requirement={},
                         )
                     )
@@ -87,7 +90,7 @@ def _seed(tmp_path: Path, names: tuple[str, ...], *, jobs: bool = True) -> list[
 
 def _states(project_ids: list[UUID]) -> dict[UUID, set[JobState]]:
     async def read() -> dict[UUID, set[JobState]]:
-        async with build_app() as resources:
+        async with BootstrapSupport.build_app() as resources:
             found: dict[UUID, set[JobState]] = {}
             for pid in project_ids:
                 depth = await resources.jobs.queue_depth(pid)
@@ -103,7 +106,7 @@ def _states(project_ids: list[UUID]) -> dict[UUID, set[JobState]]:
     "extra", [["--project", "00000000-0000-0000-0000-000000000001"], ["--wait-for-project", "1"]]
 )
 def test_all_projects_refuses_a_single_project_flag(extra: list[str]) -> None:
-    res = runner.invoke(app, ["worker", "--all-projects", *extra])
+    res = runner.invoke(Main.app, ["worker", "--all-projects", *extra])
     assert res.exit_code == 2
     assert "--all-projects serves every project" in res.output
 
@@ -114,7 +117,7 @@ def test_all_projects_with_nothing_queued_waits_instead_of_exiting(
     """No project at all is not an error for a worker that serves whatever arrives: the
     single-project worker's `no projects found` exit is exactly the restart loop a
     supervised worker must not fall into."""
-    res = runner.invoke(app, ["worker", "--all-projects", "--once"])
+    res = runner.invoke(Main.app, ["worker", "--all-projects", "--once"])
     assert res.exit_code == 0, res.output
     assert "worker started: all projects" in res.output
     assert "no ready job" in res.output
@@ -122,13 +125,15 @@ def test_all_projects_with_nothing_queued_waits_instead_of_exiting(
 
 
 def test_all_projects_serves_the_next_job_whichever_project_holds_it(tmp_path: Path) -> None:
-    with patch("vibey.infrastructure.db.notifier.PostgresJobReadyNotifier") as cls:
+    with patch(
+        "vibey.infrastructure.engine.repositories.postgres_job_ready_notifier.PostgresJobReadyNotifier"
+    ) as cls:
         cls.return_value = AsyncMock()
         first, second = _seed(tmp_path, ("alpha", "beta"))
-        res = runner.invoke(app, ["worker", "--all-projects", "--once"])
+        res = runner.invoke(Main.app, ["worker", "--all-projects", "--once"])
         assert res.exit_code == 0, res.output
         assert "processed one job" in res.output
-        res = runner.invoke(app, ["worker", "--all-projects", "--once"])
+        res = runner.invoke(Main.app, ["worker", "--all-projects", "--once"])
         assert res.exit_code == 0, res.output
         assert "processed one job" in res.output
 
@@ -143,8 +148,10 @@ def test_all_projects_continuous_idles_on_any_projects_notification(
     tmp_path: Path, notifier: AsyncMock
 ) -> None:
     (only,) = _seed(tmp_path, ("gamma",))
-    with patch("vibey.application.queue_reaper.QueueReaper.run_if_due", new=AsyncMock()) as reaper:
-        res = runner.invoke(app, ["worker", "--all-projects"])
+    with patch(
+        "vibey.application.engine.services.queue_reaper.QueueReaper.run_if_due", new=AsyncMock()
+    ) as reaper:
+        res = runner.invoke(Main.app, ["worker", "--all-projects"])
 
     assert "processed one job" in res.output
     # Woken by any project, not one.
@@ -161,9 +168,9 @@ def test_all_projects_sweeps_every_projects_gates_not_the_last_one_served(
     gates of one project and leave every other project's waiting unannounced."""
     _seed(tmp_path, ("kappa",))
     with patch(
-        "vibey.application.gate_notices.GateReminder.run_if_due", new=AsyncMock()
+        "vibey.application.engine.services.gate_reminder.GateReminder.run_if_due", new=AsyncMock()
     ) as reminder:
-        runner.invoke(app, ["worker", "--all-projects"])
+        runner.invoke(Main.app, ["worker", "--all-projects"])
     reminder.assert_awaited_with(None)
 
 
@@ -172,18 +179,20 @@ def test_a_failing_gate_sweep_is_reported_under_all_projects(
 ) -> None:
     _seed(tmp_path, ("lambda",))
     with patch(
-        "vibey.application.gate_notices.GateReminder.run_if_due",
+        "vibey.application.engine.services.gate_reminder.GateReminder.run_if_due",
         new=AsyncMock(side_effect=RuntimeError("no gates table")),
     ):
-        res = runner.invoke(app, ["worker", "--all-projects"])
+        res = runner.invoke(Main.app, ["worker", "--all-projects"])
     assert "gate reminders failed: no gates table" in res.output
 
 
 def test_all_projects_skips_the_queue_reap_until_it_has_served_a_project(
     notifier: AsyncMock,
 ) -> None:
-    with patch("vibey.application.queue_reaper.QueueReaper.run_if_due", new=AsyncMock()) as reaper:
-        runner.invoke(app, ["worker", "--all-projects"])
+    with patch(
+        "vibey.application.engine.services.queue_reaper.QueueReaper.run_if_due", new=AsyncMock()
+    ) as reaper:
+        runner.invoke(Main.app, ["worker", "--all-projects"])
     reaper.assert_not_awaited()
     notifier.wait_for_job_ready.assert_awaited()
 
@@ -193,10 +202,10 @@ def test_a_failing_queue_reap_is_reported_under_all_projects(
 ) -> None:
     _seed(tmp_path, ("delta",))
     with patch(
-        "vibey.application.queue_reaper.QueueReaper.run_if_due",
+        "vibey.application.engine.services.queue_reaper.QueueReaper.run_if_due",
         new=AsyncMock(side_effect=RuntimeError("the broker went away")),
     ):
-        res = runner.invoke(app, ["worker", "--all-projects"])
+        res = runner.invoke(Main.app, ["worker", "--all-projects"])
     assert "queue reap failed: the broker went away" in res.output
 
 
@@ -208,9 +217,13 @@ def test_a_project_it_cannot_serve_is_refused_and_its_jobs_stay_queued(
     for a worker that can take it, and the worker itself keeps running."""
     monkeypatch.delenv("VIBEY_FEATURE_QWENLOOP", raising=False)
     (project_id,) = _seed(tmp_path, ("epsilon",))
-    with patch("vibey.infrastructure.db.notifier.PostgresJobReadyNotifier") as cls:
+    with patch(
+        "vibey.infrastructure.engine.repositories.postgres_job_ready_notifier.PostgresJobReadyNotifier"
+    ) as cls:
         cls.return_value = AsyncMock()
-        res = runner.invoke(app, ["worker", "--all-projects", "--once", "--engines", "qwenloop"])
+        res = runner.invoke(
+            Main.app, ["worker", "--all-projects", "--once", "--engines", "qwenloop"]
+        )
 
     assert res.exit_code == 0, res.output
     assert "project epsilon refused: its jobs stay queued" in res.output
@@ -222,7 +235,7 @@ def test_a_project_with_a_malformed_config_is_refused_with_its_reason(tmp_path: 
     (project_id,) = _seed(tmp_path, ("iota",))
 
     async def break_config() -> None:
-        conn = await asyncpg.connect(database_url())
+        conn = await asyncpg.connect(BootstrapSupport.database_url())
         try:
             await conn.execute(
                 """UPDATE project SET config = '{"engine_environment": 3}'::jsonb WHERE id = $1""",
@@ -232,9 +245,11 @@ def test_a_project_with_a_malformed_config_is_refused_with_its_reason(tmp_path: 
             await conn.close()
 
     asyncio.run(break_config())
-    with patch("vibey.infrastructure.db.notifier.PostgresJobReadyNotifier") as cls:
+    with patch(
+        "vibey.infrastructure.engine.repositories.postgres_job_ready_notifier.PostgresJobReadyNotifier"
+    ) as cls:
         cls.return_value = AsyncMock()
-        res = runner.invoke(app, ["worker", "--all-projects", "--once"])
+        res = runner.invoke(Main.app, ["worker", "--all-projects", "--once"])
 
     assert res.exit_code == 0, res.output
     assert "project iota refused (engine_environment project config must be an object)" in (
@@ -246,14 +261,16 @@ def test_a_project_with_a_malformed_config_is_refused_with_its_reason(tmp_path: 
 def test_a_project_gone_between_listing_and_lookup_is_passed_over(tmp_path: Path) -> None:
     _seed(tmp_path, ("zeta",))
     with (
-        patch("vibey.infrastructure.db.notifier.PostgresJobReadyNotifier") as cls,
         patch(
-            "vibey.infrastructure.db.project_repository.PostgresProjectRepository.get",
+            "vibey.infrastructure.engine.repositories.postgres_job_ready_notifier.PostgresJobReadyNotifier"
+        ) as cls,
+        patch(
+            "vibey.infrastructure.engine.repositories.postgres_project_repository.PostgresProjectRepository.get",
             new=AsyncMock(return_value=None),
         ),
     ):
         cls.return_value = AsyncMock()
-        res = runner.invoke(app, ["worker", "--all-projects", "--once"])
+        res = runner.invoke(Main.app, ["worker", "--all-projects", "--once"])
     assert res.exit_code == 0, res.output
     assert "no ready job" in res.output
 
@@ -270,7 +287,7 @@ def test_all_projects_parallel_loops_share_one_worker(tmp_path: Path, notifier: 
 
     notifier.wait_for_job_ready.side_effect = sigterm
     with patch("os.cpu_count", return_value=4):
-        res = runner.invoke(app, ["worker", "--all-projects", "-j", "2"])
+        res = runner.invoke(Main.app, ["worker", "--all-projects", "-j", "2"])
     assert res.exit_code == 0, res.output
     assert "worker started: all projects" in res.output
     assert "parallelism=2" in res.output
@@ -314,9 +331,12 @@ def test_a_failing_loop_stops_its_siblings_before_the_worker_closes_anything(
     notifier.close.side_effect = close
     with (
         patch("os.cpu_count", return_value=4),
-        patch("vibey.application.multi_project_worker.MultiProjectWorker.run_once", new=run_once),
+        patch(
+            "vibey.application.engine.services.multi_project_worker.MultiProjectWorker.run_once",
+            new=run_once,
+        ),
     ):
-        res = runner.invoke(app, ["worker", "--all-projects", "-j", "2"])
+        res = runner.invoke(Main.app, ["worker", "--all-projects", "-j", "2"])
 
     assert isinstance(res.exception, RuntimeError), res.output
     assert order == ["sibling cancelled", "notifier closed"]
@@ -330,10 +350,10 @@ def test_the_worker_sweeps_loop_snapshots_with_every_project_before_it_starts(
     the worker says it started and so before anything is claimed."""
     import typer
 
-    import vibey.cli.main as main
+    from vibey.cli.engine.controllers.main import Main
 
     async def seed() -> None:
-        async with build_app() as resources:
+        async with BootstrapSupport.build_app() as resources:
             repo = tmp_path / "long"
             repo.mkdir()
             config = {"engines": {"max_run_minutes": 2880}}
@@ -350,10 +370,10 @@ def test_the_worker_sweeps_loop_snapshots_with_every_project_before_it_starts(
         typer.echo("swept session registry")
 
     with (
-        patch.object(main, "_sweep_loop_snapshots", new=sweep),
-        patch.object(main, "_sweep_session_registry", new=sessions),
+        patch.object(Main, "_sweep_loop_snapshots", new=sweep),
+        patch.object(Main, "_sweep_session_registry", new=sessions),
     ):
-        res = runner.invoke(app, ["worker", "--all-projects", "--once"])
+        res = runner.invoke(Main.app, ["worker", "--all-projects", "--once"])
 
     assert res.exit_code == 0, res.output
     assert seen == [[{"engines": {"max_run_minutes": 2880}}]]

@@ -1,7 +1,7 @@
 ---
 id: skill-17-scope-note-47240c6e1c
 purpose: 17 scope note
-source: src/vibey_tools/skills/plugins/nuclear-physics/skills/nuclear-reference/SKILL.md
+source: plugins/nuclear-physics/skills/nuclear-reference/SKILL.md
 requires: ["skill-16-what-moved-verified-august-2026-d357a1e0f2"]
 links: ["skill-18-numbers-cd310af79a"]
 ---

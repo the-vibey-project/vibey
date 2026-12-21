@@ -1,7 +1,7 @@
 ---
 id: skill-8-how-to-evaluate-a-weather-management-vendor-or-program-95ffb527b5
 purpose: 8 how to evaluate a weather management vendor or program
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/weather-management-cloud-seeding-agriculture-research/SKILL.md
+source: plugins/research-deep-dives/skills/weather-management-cloud-seeding-agriculture-research/SKILL.md
 requires: ["skill-7-opportunity-map-for-farms-47a8bae3f1"]
 links: ["skill-9-practical-research-and-implementation-agenda-64450cdb76"]
 ---

@@ -24,12 +24,9 @@ from tests.ledger_strategies import (
     json_payloads,
     plain_payloads,
 )
-from vibey.infrastructure.ledger.redact import (
-    REDACTED,
-    SecretTextRedactor,
-    contains_secret,
-    redact_payload,
-)
+from vibey.infrastructure.engine.services.credential_redactor import CredentialRedactor
+from vibey.infrastructure.runners.services.credential_shapes import CredentialShapes
+from vibey.infrastructure.runners.services.secret_text_redactor import SecretTextRedactor
 
 _ALNUM = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
 _B64URL = _ALNUM + "_-"
@@ -108,8 +105,8 @@ def _sensitive_payloads(draw: st.DrawFn) -> dict[str, object]:
     )
 )
 def test_redacting_twice_is_redacting_once(payload: dict[str, object]) -> None:
-    once = redact_payload(payload)
-    assert redact_payload(once) == once
+    once = CredentialRedactor.redact_payload(payload)
+    assert CredentialRedactor.redact_payload(once) == once
 
 
 @given(planted=_planted())
@@ -120,12 +117,12 @@ def test_a_planted_secret_is_replaced_whole_and_nothing_else_is_touched(
     planted: tuple[dict[str, object], str, str, str],
 ) -> None:
     payload, before, after, secret = planted
-    assert contains_secret(payload)
-    redacted = redact_payload(payload)
+    assert CredentialRedactor.contains_secret(payload)
+    redacted = CredentialRedactor.redact_payload(payload)
     # The whole secret is replaced, not a prefix of it: no fragment of the tail survives.
-    assert before + REDACTED + after in _leaves(redacted)
+    assert before + CredentialShapes.REDACTED + after in _leaves(redacted)
     assert secret not in repr(redacted)
-    assert not contains_secret(redacted)
+    assert not CredentialRedactor.contains_secret(redacted)
 
 
 @st.composite
@@ -266,13 +263,15 @@ def test_a_payload_with_no_secret_comes_back_unchanged(
     payload: dict[str, object], near_miss: str, pad: str
 ) -> None:
     payload["near"] = [near_miss, pad + " " + near_miss]
-    assert redact_payload(payload) == payload
-    assert not contains_secret(payload)
+    assert CredentialRedactor.redact_payload(payload) == payload
+    assert not CredentialRedactor.contains_secret(payload)
 
 
 def test_every_secret_in_one_string_is_replaced_and_whitespace_may_be_a_tab() -> None:
     text = "a sk-" + "A" * 16 + " b AKIA" + "B" * 16 + " c Bearer\t" + "c" * 12 + " d"
-    assert redact_payload({"t": text}) == {"t": f"a {REDACTED} b {REDACTED} c {REDACTED} d"}
+    assert CredentialRedactor.redact_payload({"t": text}) == {
+        "t": f"a {CredentialShapes.REDACTED} b {CredentialShapes.REDACTED} c {CredentialShapes.REDACTED} d"
+    }
 
 
 @given(
@@ -280,5 +279,7 @@ def test_every_secret_in_one_string_is_replaced_and_whitespace_may_be_a_tab() ->
     value=JSON_TEXT | st.integers() | st.lists(JSON_TEXT, max_size=3),
 )
 def test_a_value_under_a_sensitive_key_is_redacted_whatever_it_is(key: str, value: object) -> None:
-    assert redact_payload({key: value}) == {key: REDACTED}
-    assert redact_payload({"outer": {key: value}}) == {"outer": {key: REDACTED}}
+    assert CredentialRedactor.redact_payload({key: value}) == {key: CredentialShapes.REDACTED}
+    assert CredentialRedactor.redact_payload({"outer": {key: value}}) == {
+        "outer": {key: CredentialShapes.REDACTED}
+    }

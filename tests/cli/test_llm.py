@@ -9,9 +9,9 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-from vibey.cli.llm import wire_log_path
-from vibey.cli.main import app
-from vibey.infrastructure.engines.wire_log import WIRE_LOG_ENV, default_wire_log_path
+from vibey.cli.engine.controllers.main import Main
+from vibey.cli.engine.services.llm import Llm
+from vibey.infrastructure.engine.services.wire_log import WireLog
 
 runner = CliRunner()
 TS = "2026-10-10T22:04:11+00:00"
@@ -35,7 +35,7 @@ def _two_calls(path: Path) -> Path:
 
 def test_tail_shows_the_latest_call_and_stops_when_not_following(tmp_path: Path) -> None:
     path = _two_calls(tmp_path / "wire.jsonl")
-    result = runner.invoke(app, ["llm", "tail", "--file", str(path), "--no-follow"])
+    result = runner.invoke(Main.app, ["llm", "tail", "--file", str(path), "--no-follow"])
     assert result.exit_code == 0, result.output
     assert "request newb222" in result.output
     assert "answer: the answer" in result.output
@@ -44,14 +44,14 @@ def test_tail_shows_the_latest_call_and_stops_when_not_following(tmp_path: Path)
 
 def test_tail_all_starts_from_the_beginning(tmp_path: Path) -> None:
     path = _two_calls(tmp_path / "wire.jsonl")
-    result = runner.invoke(app, ["llm", "tail", "--file", str(path), "--no-follow", "--all"])
+    result = runner.invoke(Main.app, ["llm", "tail", "--file", str(path), "--no-follow", "--all"])
     assert "request olda111" in result.output and "request newb222" in result.output
 
 
 def test_tail_raw_prints_the_lines_as_written(tmp_path: Path) -> None:
     path = _two_calls(tmp_path / "wire.jsonl")
     result = runner.invoke(
-        app, ["llm", "tail", "--file", str(path), "--no-follow", "--raw", "--max-chars", "5"]
+        Main.app, ["llm", "tail", "--file", str(path), "--no-follow", "--raw", "--max-chars", "5"]
     )
     kinds = [json.loads(line)["kind"] for line in result.output.splitlines()]
     assert kinds == ["request", "chunk", "response"]
@@ -61,7 +61,7 @@ def test_tail_without_a_log_says_how_to_make_one_and_fails_when_not_following(
     tmp_path: Path,
 ) -> None:
     result = runner.invoke(
-        app, ["llm", "tail", "--file", str(tmp_path / "none.jsonl"), "--no-follow"]
+        Main.app, ["llm", "tail", "--file", str(tmp_path / "none.jsonl"), "--no-follow"]
     )
     assert result.exit_code == 1
     assert "no wire log at" in result.output and "-ddd" in result.output
@@ -77,8 +77,11 @@ def test_tail_following_a_log_that_does_not_exist_yet_waits_for_it(
         raise KeyboardInterrupt
         yield "wire", {}, None
 
-    monkeypatch.setattr("vibey.cli.llm.follow_live", interrupted)
-    result = runner.invoke(app, ["llm", "tail", "--file", str(tmp_path / "later.jsonl")])
+    monkeypatch.setattr(
+        "vibey.infrastructure.engine.services.wire_log_reader.WireLogReader.follow_live",
+        interrupted,
+    )
+    result = runner.invoke(Main.app, ["llm", "tail", "--file", str(tmp_path / "later.jsonl")])
     assert result.exit_code == 0
     assert "waiting for" in result.output
 
@@ -100,8 +103,10 @@ def test_tail_follows_new_records_after_the_snapshot_until_interrupted(
         )
         raise KeyboardInterrupt
 
-    monkeypatch.setattr("vibey.cli.llm.follow_live", later)
-    result = runner.invoke(app, ["llm", "tail", "--file", str(path)])
+    monkeypatch.setattr(
+        "vibey.infrastructure.engine.services.wire_log_reader.WireLogReader.follow_live", later
+    )
+    result = runner.invoke(Main.app, ["llm", "tail", "--file", str(path)])
     assert result.exit_code == 0
     assert offsets == [path.stat().st_size]
     assert "the answer" in result.output and "and more" in result.output
@@ -110,48 +115,51 @@ def test_tail_follows_new_records_after_the_snapshot_until_interrupted(
 def test_the_log_is_found_from_the_flag_then_the_environment_then_the_default(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv(WIRE_LOG_ENV, "x")
-    monkeypatch.delenv(WIRE_LOG_ENV)
-    assert wire_log_path(None) == default_wire_log_path()
-    monkeypatch.setenv(WIRE_LOG_ENV, str(tmp_path / "env.jsonl"))
-    assert wire_log_path(None) == tmp_path / "env.jsonl"
-    assert wire_log_path(tmp_path / "flag.jsonl") == tmp_path / "flag.jsonl"
-    monkeypatch.setenv(WIRE_LOG_ENV, "  ")
-    assert wire_log_path(None) == default_wire_log_path()
+    monkeypatch.setenv(WireLog.WIRE_LOG_ENV, "x")
+    monkeypatch.delenv(WireLog.WIRE_LOG_ENV)
+    assert Llm.wire_log_path(None) == WireLog.default_wire_log_path()
+    monkeypatch.setenv(WireLog.WIRE_LOG_ENV, str(tmp_path / "env.jsonl"))
+    assert Llm.wire_log_path(None) == tmp_path / "env.jsonl"
+    assert Llm.wire_log_path(tmp_path / "flag.jsonl") == tmp_path / "flag.jsonl"
+    monkeypatch.setenv(WireLog.WIRE_LOG_ENV, "  ")
+    assert Llm.wire_log_path(None) == WireLog.default_wire_log_path()
 
 
 def test_vvv_switches_the_wire_log_on_and_says_where_it_is(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setenv(WIRE_LOG_ENV, "x")
-    monkeypatch.delenv(WIRE_LOG_ENV)
-    result = runner.invoke(app, ["-ddd", "sabbath"])
-    assert os.environ[WIRE_LOG_ENV] == str(default_wire_log_path())
+    monkeypatch.setenv(WireLog.WIRE_LOG_ENV, "x")
+    monkeypatch.delenv(WireLog.WIRE_LOG_ENV)
+    result = runner.invoke(Main.app, ["-ddd", "sabbath"])
+    assert os.environ[WireLog.WIRE_LOG_ENV] == str(WireLog.default_wire_log_path())
     assert "vibey llm tail" in result.output
-    assert str(default_wire_log_path()) in result.output
+    assert str(WireLog.default_wire_log_path()) in result.output
 
 
 def test_a_log_the_operator_named_is_never_overridden_and_vv_does_not_switch_it_on(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     chosen = str(tmp_path / "mine.jsonl")
-    monkeypatch.setenv(WIRE_LOG_ENV, chosen)
-    result = runner.invoke(app, ["-ddd", "sabbath"])
-    assert os.environ[WIRE_LOG_ENV] == chosen
+    monkeypatch.setenv(WireLog.WIRE_LOG_ENV, chosen)
+    result = runner.invoke(Main.app, ["-ddd", "sabbath"])
+    assert os.environ[WireLog.WIRE_LOG_ENV] == chosen
     assert "wire log" not in result.output
 
-    monkeypatch.setenv(WIRE_LOG_ENV, "x")
-    monkeypatch.delenv(WIRE_LOG_ENV)
-    runner.invoke(app, ["-dd", "sabbath"])
-    assert WIRE_LOG_ENV not in os.environ
+    monkeypatch.setenv(WireLog.WIRE_LOG_ENV, "x")
+    monkeypatch.delenv(WireLog.WIRE_LOG_ENV)
+    runner.invoke(Main.app, ["-dd", "sabbath"])
+    assert WireLog.WIRE_LOG_ENV not in os.environ
 
 
 def test_tail_ends_cleanly_if_the_follower_does(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     path = _two_calls(tmp_path / "wire.jsonl")
-    monkeypatch.setattr("vibey.cli.llm.follow_live", lambda file, offset, **_: iter(()))
-    result = runner.invoke(app, ["llm", "tail", "--file", str(path)])
+    monkeypatch.setattr(
+        "vibey.infrastructure.engine.services.wire_log_reader.WireLogReader.follow_live",
+        lambda file, offset, **_: iter(()),
+    )
+    result = runner.invoke(Main.app, ["llm", "tail", "--file", str(path)])
     assert result.exit_code == 0
 
 
@@ -197,7 +205,7 @@ def test_tail_shows_the_build_session_that_follows_the_latest_call(tmp_path: Pat
         _session_record(events),
     )
 
-    result = runner.invoke(app, ["llm", "tail", "--file", str(path), "--no-follow"])
+    result = runner.invoke(Main.app, ["llm", "tail", "--file", str(path), "--no-follow"])
 
     assert result.exit_code == 0, result.output
     assert "=== gptossloop session - work item ws - run fb316537 ===" in result.output
@@ -216,7 +224,7 @@ def test_a_call_newer_than_the_last_session_is_what_the_tail_starts_at(tmp_path:
         {"kind": "request", "call": "later9", "attempt": 1, "payload": {"model": "m"}},
     )
 
-    result = runner.invoke(app, ["llm", "tail", "--file", str(path), "--no-follow"])
+    result = runner.invoke(Main.app, ["llm", "tail", "--file", str(path), "--no-follow"])
 
     assert "request later9" in result.output and "session" not in result.output
 
@@ -231,7 +239,7 @@ def test_all_shows_every_call_and_every_session_in_order(tmp_path: Path) -> None
         _session_record(two, "run-two", "pages"),
     )
 
-    result = runner.invoke(app, ["llm", "tail", "--file", str(path), "--no-follow", "--all"])
+    result = runner.invoke(Main.app, ["llm", "tail", "--file", str(path), "--no-follow", "--all"])
 
     order = [
         result.output.index(marker)
@@ -252,9 +260,11 @@ def test_a_session_whose_runner_has_not_written_yet_shows_its_banner_and_is_foll
         raise KeyboardInterrupt
         yield
 
-    monkeypatch.setattr("vibey.cli.llm.follow_live", follow)
+    monkeypatch.setattr(
+        "vibey.infrastructure.engine.services.wire_log_reader.WireLogReader.follow_live", follow
+    )
 
-    result = runner.invoke(app, ["llm", "tail", "--file", str(path)])
+    result = runner.invoke(Main.app, ["llm", "tail", "--file", str(path)])
 
     assert "work item docs - run soon1234" in result.output
     assert got["session"] is not None and got["session_offset"] == 0
@@ -273,9 +283,11 @@ def test_following_carries_on_from_the_end_of_what_the_session_has_already_shown
         yield "run", {"type": "tool.call", "turn": 2, "name": "shell", "arguments": {}}, session
         raise KeyboardInterrupt
 
-    monkeypatch.setattr("vibey.cli.llm.follow_live", follow)
+    monkeypatch.setattr(
+        "vibey.infrastructure.engine.services.wire_log_reader.WireLogReader.follow_live", follow
+    )
 
-    result = runner.invoke(app, ["llm", "tail", "--file", str(path)])
+    result = runner.invoke(Main.app, ["llm", "tail", "--file", str(path)])
 
     assert got["session_offset"] == events.stat().st_size
     assert "turn 2 -> shell" in result.output
@@ -297,9 +309,11 @@ def test_output_that_moves_between_streams_ends_the_open_answer_first(
         yield "wire", {"kind": "request", "call": "next3", "attempt": 1, "payload": {}}, None
         raise KeyboardInterrupt
 
-    monkeypatch.setattr("vibey.cli.llm.follow_live", follow)
+    monkeypatch.setattr(
+        "vibey.infrastructure.engine.services.wire_log_reader.WireLogReader.follow_live", follow
+    )
 
-    result = runner.invoke(app, ["llm", "tail", "--file", str(path)])
+    result = runner.invoke(Main.app, ["llm", "tail", "--file", str(path)])
 
     assert "streaming \n  turn 1 -> find {}" in result.output
     assert "answer: engine says\n[" in result.output and "request next3" in result.output
@@ -314,8 +328,10 @@ def test_raw_prints_an_engine_event_as_it_was_written(
         yield "run", {"type": "tool.call", "name": "find"}, None
         raise KeyboardInterrupt
 
-    monkeypatch.setattr("vibey.cli.llm.follow_live", follow)
+    monkeypatch.setattr(
+        "vibey.infrastructure.engine.services.wire_log_reader.WireLogReader.follow_live", follow
+    )
 
-    result = runner.invoke(app, ["llm", "tail", "--file", str(path), "--raw"])
+    result = runner.invoke(Main.app, ["llm", "tail", "--file", str(path), "--raw"])
 
     assert '{"type": "tool.call", "name": "find"}' in result.output

@@ -4,7 +4,7 @@ feat(domain): SeatChooser, the loop's own smooth-weighted round robin over the c
 ADR-0046 lane L05 (slug `loops-seat-chooser`).
 
 ## Why
-- **The law.** Sub-doctrine 8.c (`src/vibey_tools/gh/docs/doctrines.md:196-234`) puts the inner
+- **The law.** Sub-doctrine 8.c (`docs/governance/doctrines.md:196-234`) puts the inner
   rotation layer inside each loop, "fed by a queue", running "its own round robin across its
   adapters and models". ADR-0005 (cited throughout ADR-0046 §2) is nginx's smooth weighted round
   robin: `current += weight` for every candidate, pick the largest `current`, subtract the total

@@ -3,7 +3,7 @@
 feat(bootstrap): AmqpClient, the aio-pika transport behind vibey_bootstrap.amqp
 
 ## Why
-Sub-doctrine 10.e (`src/vibey_tools/gh/docs/doctrines.md:417`) and ADR-0044 §14
+Sub-doctrine 10.e (`docs/governance/doctrines.md:417`) and ADR-0044 §14
 (`docs/architecture/decisions/0044-job-queue-port-and-loop-services.md:511-515`) ask `vibey_bootstrap.amqp` for a robust connection, a confirming
 publisher, a prefetching consumer and an `AmqpDelivery` whose settles mirror Service Bus (`complete` =
 `basic.ack`, `abandon` = `basic.nack(requeue=True)`, `dead_letter` = `basic.reject(requeue=False)`).
@@ -15,7 +15,7 @@ never patch `aio_pika`. Verified at integration `4317cff6`; the aio-pika facts b
 aio-pika 10.0.1, aiormq 7.0.0 and pamqp 4.0.1 wheels.
 
 ## Required behaviour
-All paths are under `src/vibey_tools/bootstrap/vibey_bootstrap/amqp/`.
+All paths are under `src/vibey/infrastructure/bootstrap/amqp/`.
 
 1. **`delivery.py`:** `class AmqpDelivery` implements `AmqpDeliveryInterface`. Its constructor takes
    one `aio_pika.abc.AbstractIncomingMessage` and sets:
@@ -102,14 +102,14 @@ All paths are under `src/vibey_tools/bootstrap/vibey_bootstrap/amqp/`.
    floor, `pyproject.toml:402`).
 
 ## Where to change
-- New `src/vibey_tools/bootstrap/vibey_bootstrap/amqp/client.py` (`AmqpClient`) and
-  `src/vibey_tools/bootstrap/vibey_bootstrap/amqp/delivery.py` (`AmqpDelivery`). Their interfaces
+- New `src/vibey/infrastructure/bootstrap/amqp/client.py` (`AmqpClient`) and
+  `src/vibey/infrastructure/bootstrap/amqp/delivery.py` (`AmqpDelivery`). Their interfaces
   already exist beside them: `vibey_bootstrap/amqp/interfaces/client_interface.py` (child 1). Do not
   change that file.
-- `src/vibey_tools/bootstrap/vibey_bootstrap/amqp/__init__.py`: the two exports and the docstring
+- `src/vibey/infrastructure/bootstrap/amqp/__init__.py`: the two exports and the docstring
   sentence only.
-- New tests `src/vibey_tools/bootstrap/test/amqp/test_client_unit.py` and
-  `src/vibey_tools/bootstrap/test/amqp/test_client_integration.py`.
+- New tests `tests/infrastructure/bootstrap/amqp/test_client_unit.py` and
+  `tests/infrastructure/bootstrap/amqp/test_client_integration.py`.
 - Why two source files: the audit splits the delivery (a per-message wrapper) from the client (the
   connection owner), matching the two Protocols child 1 declared. No `packages` entry changes:
   both files live in the `vibey_bootstrap.amqp` package child 1 declared.
@@ -128,10 +128,10 @@ All paths are under `src/vibey_tools/bootstrap/vibey_bootstrap/amqp/`.
       satisfies `AmqpDeliveryInterface`.
 - [ ] The whole tenant suite keeps its 100% line floor; the tenant's mypy and bandit pass; root
       `ruff check` and `ruff format --check` pass.
-- [ ] `grep -nE "monkeypatch|mock\.patch|MagicMock|AsyncMock" src/vibey_tools/bootstrap/test/amqp/*.py` prints nothing.
+- [ ] `grep -nE "monkeypatch|mock\.patch|MagicMock|AsyncMock" tests/infrastructure/bootstrap/amqp/*.py` prints nothing.
 
 ## Tests to write first (TDD)
-`src/vibey_tools/bootstrap/test/amqp/test_client_unit.py` (no service). Write the doubles as small
+`tests/infrastructure/bootstrap/amqp/test_client_unit.py` (no service). Write the doubles as small
 plain classes in the test module and hand them to the client through `connector=`:
 - `FakeConnector` — an object with `async __call__(self, url: str)` that records `url` and returns a
   `FakeConnection`.
@@ -193,7 +193,7 @@ Tests:
   give `0`, `"application/json"`, `2` and `""`.
 - `test_the_client_and_its_delivery_satisfy_their_interfaces`.
 
-`src/vibey_tools/bootstrap/test/amqp/test_client_integration.py`, with
+`tests/infrastructure/bootstrap/amqp/test_client_integration.py`, with
 `pytestmark = [pytest.mark.integration, pytest.mark.skipif(not os.environ.get("VIBEY_TEST_AMQP_URL"), reason="set VIBEY_TEST_AMQP_URL to run against a real RabbitMQ")]`:
 - `test_round_trip_against_a_real_broker`: declare the topic exchange `vibey.test.amqp`, a server-named
   `exclusive=True, auto_delete=True` queue bound on `f"t.{suffix}"` (`suffix = uuid4().hex[:8]`);
@@ -219,17 +219,17 @@ export VIBEY_TEST_DATABASE_URL="${VIBEY_TEST_DATABASE_URL:-postgresql://$USER@lo
 export VIBEY_PG_URL="$VIBEY_TEST_DATABASE_URL"
 uv run pytest -q -p no:cacheprovider tests/meta
 # The tenant's own environment, installed the way CI's floor row does (.github/workflows/ci.yml:278-281); only when missing
-(cd src/vibey_tools/bootstrap && { test -x .venv/bin/python || python3.12 -m venv .venv || python3 -m venv .venv; })
-(cd src/vibey_tools/bootstrap && { .venv/bin/python -m pip show vibey-bootstrap vibey-gh aio-pika pytest-asyncio mongomock mypy bandit >/dev/null 2>&1 || { .venv/bin/python -m pip install -e ../gh && .venv/bin/python -m pip install -e ".[test,all,dev]"; }; })
+(cd src/vibey/infrastructure/bootstrap && { test -x .venv/bin/python || python3.12 -m venv .venv || python3 -m venv .venv; })
+(cd src/vibey/infrastructure/bootstrap && { .venv/bin/python -m pip show vibey-bootstrap vibey-gh aio-pika pytest-asyncio mongomock mypy bandit >/dev/null 2>&1 || { .venv/bin/python -m pip install -e ../gh && .venv/bin/python -m pip install -e ".[test,all,dev]"; }; })
 # Focused run: a partial run needs --no-cov, because [tool.coverage.report] fail_under = 100 applies to every run
-(cd src/vibey_tools/bootstrap && .venv/bin/python -m pytest -q -p no:cacheprovider --no-cov test/amqp test/test_packaging.py)
+(cd src/vibey/infrastructure/bootstrap && .venv/bin/python -m pytest -q -p no:cacheprovider --no-cov test/amqp test/test_packaging.py)
 # The real broker, only when one is configured
-(cd src/vibey_tools/bootstrap && if [ -n "${VIBEY_TEST_AMQP_URL:-}" ]; then .venv/bin/python -m pytest -q -p no:cacheprovider --no-cov -m integration test/amqp/test_client_integration.py; fi)
+(cd src/vibey/infrastructure/bootstrap && if [ -n "${VIBEY_TEST_AMQP_URL:-}" ]; then .venv/bin/python -m pytest -q -p no:cacheprovider --no-cov -m integration test/amqp/test_client_integration.py; fi)
 # The whole tenant suite at its 100% line floor (CI's `test` command, verbatim)
-(cd src/vibey_tools/bootstrap && .venv/bin/python -m pytest test/ -m "not integration" --cov=vibey_bootstrap --cov-report=term)
+(cd src/vibey/infrastructure/bootstrap && .venv/bin/python -m pytest test/ -m "not integration" --cov=vibey_bootstrap --cov-report=term)
 # The tenant's static gates (CI's `static` command, verbatim)
-(cd src/vibey_tools/bootstrap && .venv/bin/python -m mypy vibey_bootstrap/ && .venv/bin/python -m bandit -r vibey_bootstrap/ -ll -q)
-! grep -nE "monkeypatch|mock\.patch|MagicMock|AsyncMock" src/vibey_tools/bootstrap/test/amqp/*.py
+(cd src/vibey/infrastructure/bootstrap && .venv/bin/python -m mypy vibey_bootstrap/ && .venv/bin/python -m bandit -r vibey_bootstrap/ -ll -q)
+! grep -nE "monkeypatch|mock\.patch|MagicMock|AsyncMock" tests/infrastructure/bootstrap/amqp/*.py
 git diff --stat
 ```
 
@@ -300,7 +300,7 @@ keys are `last_sb_settle_age_seconds` and `last_consumer_iteration_age_seconds` 
 - **Wave:** 2, after R03 (aio-pika locked, the `amqp` extra) and child 1.
 - **Files touched:** `vibey_bootstrap/amqp/{client,delivery}.py` (new), `vibey_bootstrap/amqp/__init__.py`
   (two exports, one docstring sentence), `test/amqp/{test_client_unit,test_client_integration}.py` (new),
-  all under `src/vibey_tools/bootstrap/`.
+  all under `src/vibey/infrastructure/bootstrap/`.
 - **Must keep passing unchanged:** child 1's `test/amqp/test_settings.py` and `test_memory_client.py`,
   the whole vibey-bootstrap suite, the root suite, all protected tests.
 

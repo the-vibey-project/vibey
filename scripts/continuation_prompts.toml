@@ -45,6 +45,9 @@ covers = [
   "conventional-commits.yml", "changelog.yml", "skip-markers.yml", "automation-bootstrap.yml",
   "vibey-architecture", "vibey-domain-model", "vibey-engine-adapters", "vibey-testing",
   "typesafe-ai",
+  "claudeloop-architecture", "claudeloop-domain-model", "claudeloop-agent-sdk",
+  "claudeloop-rest-surface", "codexloop-architecture", "codexloop-completion",
+  "codexloop-quota-and-capacity", "codexloop-rest-surface", "codexloop-run",
 ]
 
 [[prompt]]
@@ -61,7 +64,8 @@ gather = [
 ]
 covers = [
   "ci.yml", "branch-health.yml", "ruleset-drift.yml", "repository-profile.yml",
-  "documentation-deep-scan.yml", "self-healer.yml", "pin-freshness.yml", "vibey-quality-gates",
+  "documentation-deep-scan.yml", "self-healer.yml", "pin-freshness.yml", "api-drift.yml",
+  "vibey-quality-gates", "claudeloop-quality-gates", "claudeloop-testing", "codexloop-testing",
 ]
 
 [[prompt]]
@@ -73,13 +77,14 @@ purpose = "Derive the version, promote develop to main, and verify every channel
 gather = [
   "git log --oneline -1 origin/main",
   "git log --oneline -1 origin/develop",
-  "python -m vibey_gh version --since origin/main --explain",
+  "python -m vibey.cli.gh version --since origin/main --explain",
   "git log origin/main..origin/develop --format=%B | grep -ciE \"skip ci|ci skip|no ci|skip actions|actions skip|skip-checks\" || true",
   "gh release list --limit 3",
 ]
 covers = [
   "promote-to-main.yml", "vibey-engine.yml", "github-release.yml",
   "release-binaries.yml", "release-surfaces.yml", "vibey-releasing",
+  "claudeloop-releasing", "codexloop-releasing",
 ]
 
 [[prompt]]
@@ -107,7 +112,7 @@ gather = [
   "python scripts/paper_evidence.py",
   "git log --oneline -15 origin/develop -- docs README.md properdocs.yml",
 ]
-covers = ["docs-updater.yml"]
+covers = ["docs-updater.yml", "claudeloop-docs", "codexloop-docs"]
 
 # The backlog killer's prompt (ADR-0083): run every `[backlog_killer] interval_minutes` (90)
 # for the one issue `scripts/backlog_killer.py pick` chooses, never by the weekly run's whole
@@ -183,8 +188,8 @@ drill_only = ["release", "succession", "rebuild"]
 # run and the chat), checked by `continuation_prompts.py guard` on a runner where no agent ran.
 protected = [
   '^\.github/',
-  '^src/vibey_tools/gh/docs/(doctrines|constitution)\.md$',
-  '^src/vibey_tools/gh/corpus-index\.json$',
+  '^docs/gh/(doctrines|constitution)\.md$',
+  '^src/vibey/infrastructure/gh/corpus-index\.json$',
   '^\.vibey-gh\.toml$',
   '^scripts/continuation_prompts\.toml$',
   # `python -m pytest` imports the working directory first: a file that shadows the runner
@@ -302,6 +307,11 @@ heartbeat_max_age_minutes = 15
 
 # A workflow or skill no prompt covers, with the reason it needs none. Empty is the goal.
 [exempt]
+
+# A diagnostic stub (2026-12-21): proves whether a pull_request_target workflow starts at all, since
+# "Conventional Commits" and "PR evaluate" end in startup_failure. It does nothing, so no prompt
+# continues it. Delete it, and this line, once the cause is known.
+"probe-pull-request-target.yml" = "a startup-failure diagnostic with no behaviour; deleted once the cause is known"
 
 # The chat (#1384): `/vibey <request>` in an issue or pull-request comment, or a run of
 # .github/workflows/chat.yml from the Actions tab. `/vibey act <request>` may answer with a

@@ -1,7 +1,7 @@
 ---
 id: skill-15-numbers-ed3426537d
 purpose: 15 numbers
-source: src/vibey_tools/skills/plugins/graphics-and-vision/skills/gfx-reference/SKILL.md
+source: plugins/graphics-and-vision/skills/gfx-reference/SKILL.md
 requires: ["skill-14-anti-patterns-589685f54e"]
 links: ["skill-16-what-actually-moved-verified-august-2026-52866c42c4"]
 ---

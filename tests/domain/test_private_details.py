@@ -3,14 +3,13 @@
 
 import pytest
 
-from vibey.domain import publication_policy
-from vibey.domain.interfaces.private_details_interface import PrivateDetailPatternsInterface
-from vibey.domain.private_details import (
-    EMAIL_PATTERN,
-    PRIVATE_DETAILS,
-    PrivateDetailClass,
-    PrivateDetailPatterns,
+from vibey.domain.engine.models.private_detail_class import PrivateDetailClass
+from vibey.domain.engine.services.interfaces.private_detail_patterns_interface import (
+    PrivateDetailPatternsInterface,
 )
+from vibey.domain.engine.services.private_detail_patterns import PrivateDetailPatterns
+from vibey.domain.engine.services.private_details import PrivateDetails
+from vibey.domain.engine.services.publication_policy import PublicationPolicy
 
 PATTERNS = PrivateDetailPatterns()
 
@@ -126,9 +125,9 @@ def test_replace_without_a_match_returns_the_text_unchanged() -> None:
 
 
 def test_the_publication_policy_shares_the_email_pattern() -> None:
-    assert publication_policy._EMAIL is EMAIL_PATTERN
+    assert PublicationPolicy._EMAIL is PrivateDetails.EMAIL_PATTERN
 
 
 def test_the_default_patterns_satisfy_their_interface() -> None:
-    assert isinstance(PRIVATE_DETAILS, PrivateDetailPatternsInterface)
+    assert isinstance(PrivateDetails.private_details(), PrivateDetailPatternsInterface)
     assert isinstance(PATTERNS, PrivateDetailPatternsInterface)

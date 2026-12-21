@@ -18,19 +18,27 @@ from uuid import UUID, uuid4
 
 from tests.application.fakes import make_job
 from tests.application.test_wind_down import _STOP, _ledger_events, _orchestrator
-from vibey.application.dto import EngineEvent, ProjectRecord
-from vibey.application.run_inputs_service import RunInputsService
-from vibey.application.seed_prompt import render_seed_prompt
-from vibey.application.worker import Success
-from vibey.domain.effort import Effort
-from vibey.domain.engine import EngineId
-from vibey.domain.input_ledger import INPUT_LEDGER, RecordedInputs
-from vibey.domain.job import JobState
-from vibey.domain.ledger import EventKind, LedgerEvent, Provenance, digest_event
-from vibey.domain.phase import Phase
-from vibey.domain.run_input import HANDOFF_INPUTS_KEY, RunInputsSettings
-from vibey.infrastructure.inputs.hash_addressed_input_store import HashAddressedInputStore
-from vibey.infrastructure.inputs.no_follow_files import NoFollowFiles
+from vibey.application.engine.contracts.engine_event import EngineEvent
+from vibey.application.engine.contracts.project_record import ProjectRecord
+from vibey.application.engine.models.success import Success
+from vibey.application.engine.services.run_inputs_service import RunInputsService
+from vibey.application.engine.services.seed_prompt import SeedPrompt
+from vibey.domain.engine.models.effort import Effort
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.job_state import JobState
+from vibey.domain.engine.models.ledger_event import LedgerEvent
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.models.recorded_inputs import RecordedInputs
+from vibey.domain.engine.models.run_inputs_settings import RunInputsSettings
+from vibey.domain.engine.services.input_ledger import InputLedger
+from vibey.domain.engine.services.ledger import Ledger
+from vibey.domain.engine.services.run_input import RunInput
+from vibey.infrastructure.engine.repositories.hash_addressed_input_store import (
+    HashAddressedInputStore,
+)
+from vibey.infrastructure.engine.services.no_follow_files import NoFollowFiles
 
 AT = datetime(2026, 11, 23, 12, 0, tzinfo=UTC)
 
@@ -66,12 +74,12 @@ class _SharedLedger:
                 provenance=Provenance.TRUSTED,
                 produced_at=AT,
                 payload=payload,
-                digest=digest_event(payload),
+                digest=Ledger.digest_event(payload),
             )
         )
 
     async def added(self, project_id: UUID) -> RecordedInputs:
-        return INPUT_LEDGER.recorded((e.seq, e.payload) for e in self.events)
+        return InputLedger.input_ledger().recorded((e.seq, e.payload) for e in self.events)
 
 
 class _Projects:
@@ -143,8 +151,8 @@ async def test_a_handed_off_run_sees_the_same_input_section_as_the_run_it_replac
     (envelope,) = handoffs.envelopes
     assert envelope.gate.ok  # the gate passed with the input events in its range
     follow_up = next(j for j in jobs._jobs.values() if j.state is JobState.READY)
-    assert follow_up.payload["seed_prompt"] == render_seed_prompt(envelope.brief)
-    pin = follow_up.payload[HANDOFF_INPUTS_KEY]
+    assert follow_up.payload["seed_prompt"] == SeedPrompt.render_seed_prompt(envelope.brief)
+    pin = follow_up.payload[RunInput.HANDOFF_INPUTS_KEY]
     assert pin == list(outgoing.digests)
 
     incoming_tree = tmp_path / "incoming"

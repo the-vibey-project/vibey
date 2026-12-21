@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-eefcab1569
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/trip-planning-and-travel-strategies/skills/travel-trip-type-destination-constraints-and-budget/SKILL.md
+source: plugins/trip-planning-and-travel-strategies/skills/travel-trip-type-destination-constraints-and-budget/SKILL.md
 requires: []
 links: ["skill-1-what-kind-of-trip-54deda4169"]
 ---

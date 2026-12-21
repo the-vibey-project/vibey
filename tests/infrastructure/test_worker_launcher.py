@@ -1,14 +1,15 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """Starting a detached `vibey worker`, and where its log goes."""
 
+import shutil
 import subprocess
+import sys
 from pathlib import Path
 from uuid import UUID
 
 import pytest
 
-from vibey.infrastructure import worker_launcher
-from vibey.infrastructure.worker_launcher import WorkerLauncher, default_executable, default_log
+from vibey.infrastructure.engine.services.worker_launcher import WorkerLauncher
 
 PROJECT = UUID("6b45e169-4653-4a8d-941c-7440249dc8ef")
 
@@ -55,14 +56,14 @@ def test_the_log_is_appended_to_not_replaced(tmp_path: Path) -> None:
 
 
 def test_the_default_log_is_per_project_under_the_state_dir() -> None:
-    assert default_log(PROJECT, environ={"XDG_STATE_HOME": "/state"}) == Path(
+    assert WorkerLauncher.default_log(PROJECT, environ={"XDG_STATE_HOME": "/state"}) == Path(
         "/state/vibey/worker-6b45e169.log"
     )
 
 
 def test_the_default_log_falls_back_to_the_home_state_dir(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(Path, "home", lambda: Path("/home/me"))
-    assert default_log(PROJECT, environ={}) == Path(
+    assert WorkerLauncher.default_log(PROJECT, environ={}) == Path(
         "/home/me/.local/state/vibey/worker-6b45e169.log"
     )
 
@@ -71,30 +72,33 @@ def test_the_default_log_reads_the_real_environment_when_none_is_given(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setenv("XDG_STATE_HOME", "/xdg")
-    assert default_log(PROJECT) == Path("/xdg/vibey/worker-6b45e169.log")
+    assert WorkerLauncher.default_log(PROJECT) == Path("/xdg/vibey/worker-6b45e169.log")
 
 
 def test_the_executable_is_the_one_on_path_else_the_one_that_was_started(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(worker_launcher.shutil, "which", lambda name: "/venv/bin/vibey")
-    assert default_executable() == "/venv/bin/vibey"
-    monkeypatch.setattr(worker_launcher.shutil, "which", lambda name: None)
-    monkeypatch.setattr(worker_launcher.sys, "argv", ["/started/vibey"])
-    assert default_executable() == "/started/vibey"
+    monkeypatch.setattr(shutil, "which", lambda name: "/venv/bin/vibey")
+    assert WorkerLauncher.default_executable() == "/venv/bin/vibey"
+    monkeypatch.setattr(shutil, "which", lambda name: None)
+    monkeypatch.setattr(sys, "argv", ["/started/vibey"])
+    assert WorkerLauncher.default_executable() == "/started/vibey"
 
 
 def test_the_shared_worker_log_is_one_file_under_the_state_dir() -> None:
-    from vibey.infrastructure.worker_launcher import default_shared_log
+    from vibey.infrastructure.engine.services.worker_launcher import WorkerLauncher
 
-    assert default_shared_log(environ={"XDG_STATE_HOME": "/state"}) == Path(
+    assert WorkerLauncher.default_shared_log(environ={"XDG_STATE_HOME": "/state"}) == Path(
         "/state/vibey/worker.log"
     )
-    assert default_shared_log(environ={}) == Path.home() / ".local/state/vibey/worker.log"
+    assert (
+        WorkerLauncher.default_shared_log(environ={})
+        == Path.home() / ".local/state/vibey/worker.log"
+    )
 
 
 def test_the_shared_worker_log_reads_the_real_environment(monkeypatch: pytest.MonkeyPatch) -> None:
-    from vibey.infrastructure.worker_launcher import default_shared_log
+    from vibey.infrastructure.engine.services.worker_launcher import WorkerLauncher
 
     monkeypatch.setenv("XDG_STATE_HOME", "/xdg")
-    assert default_shared_log() == Path("/xdg/vibey/worker.log")
+    assert WorkerLauncher.default_shared_log() == Path("/xdg/vibey/worker.log")

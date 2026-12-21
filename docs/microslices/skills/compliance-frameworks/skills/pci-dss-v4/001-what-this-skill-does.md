@@ -1,7 +1,7 @@
 ---
 id: skill-what-this-skill-does-3ae253518d
 purpose: what this skill does
-source: src/vibey_tools/skills/plugins/compliance-frameworks/skills/pci-dss-v4/SKILL.md
+source: plugins/compliance-frameworks/skills/pci-dss-v4/SKILL.md
 requires: []
 links: ["skill-framework-overview-19adde3b28"]
 ---

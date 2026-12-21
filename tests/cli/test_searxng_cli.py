@@ -9,23 +9,27 @@ import dataclasses
 from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
+from unittest.mock import Mock
 
 import pytest
 from typer.testing import CliRunner
 
-from vibey.application.acp.dto import SearxngOffer, SearxngPrepared, UnitOutcome
-from vibey.bootstrap import AcpMachine
-from vibey.cli.interfaces.searxng_interface import SearxngCommandInterface
-from vibey.cli.main import app
-from vibey.cli.searxng import SearxngCommand
-from vibey.domain.acp.settings import AcpSettings
-from vibey.domain.config import ConfigError
-from vibey.domain.searxng import SEARXNG_IMAGE, SearxngProvision
+from vibey.application.engine.contracts.searxng_offer import SearxngOffer
+from vibey.application.engine.contracts.searxng_prepared import SearxngPrepared
+from vibey.application.engine.contracts.unit_outcome import UnitOutcome
+from vibey.bootstrap.engine.models.acp_machine import AcpMachine
+from vibey.cli.engine.controllers.main import Main
+from vibey.cli.engine.services.interfaces.searxng_command_interface import SearxngCommandInterface
+from vibey.cli.engine.services.searxng_command import SearxngCommand
+from vibey.domain.engine.models.config_error import ConfigError
+from vibey.domain.engine.models.searxng_provision import SearxngProvision
+from vibey.domain.engine.services.acp_settings import AcpSettings
+from vibey.domain.engine.services.searxng import Searxng
 
 LABEL = "dev.vibey.searxng"
 UNIT = "/home/op/Library/LaunchAgents/dev.vibey.searxng.plist"
 RUNTIME = "/opt/homebrew/bin/podman"
-RECORD = SearxngProvision(SEARXNG_IMAGE, 28180, "vibey-" + "1" * 32, LABEL, RUNTIME)
+RECORD = SearxngProvision(Searxng.SEARXNG_IMAGE, 28180, "vibey-" + "1" * 32, LABEL, RUNTIME)
 USER = Path("/home/op/.config/vibey/vibey.toml")
 runner = CliRunner(env={"_TYPER_FORCE_DISABLE_TERMINAL": "1"})
 
@@ -512,12 +516,12 @@ def test_doctor_warns_when_vibey_installed_none() -> None:
 
 def test_doctor_says_how_to_fix_a_recorded_runtime_that_is_gone() -> None:
     """9d N-j (SP-ACP Task 11a): the whole remedy reaches the line, not cut at 200 characters."""
-    from vibey.infrastructure.searxng.searxng_provisioner import RUNTIME_GONE_REMEDY
+    from vibey.infrastructure.engine.services.searxng_provisioner import SearxngProvisioner
 
     provisioner = Provisioner(provisioned=True)
-    provisioner.refused = f"{RUNTIME} is not there; {RUNTIME_GONE_REMEDY}"
+    provisioner.refused = f"{RUNTIME} is not there; {SearxngProvisioner.RUNTIME_GONE_REMEDY}"
     line = World(provisioner).command.doctor_line()
-    assert line.startswith("WARN searxng") and line.endswith(RUNTIME_GONE_REMEDY)
+    assert line.startswith("WARN searxng") and line.endswith(SearxngProvisioner.RUNTIME_GONE_REMEDY)
 
 
 def test_doctor_says_unknown_for_the_persons_own() -> None:
@@ -589,13 +593,16 @@ def test_the_commands_reach_the_command_object(
 
             return method
 
-    monkeypatch.setattr("vibey.cli.searxng.SEARXNG_COMMAND", Recorder())
-    result = runner.invoke(app, argv)
+    monkeypatch.setattr(
+        "vibey.cli.engine.services.searxng_command.SearxngCommand.searxng_command",
+        Mock(return_value=Recorder()),
+    )
+    result = runner.invoke(Main.app, argv)
     assert result.exit_code == 3 and calls == [called]
 
 
 def test_serve_is_hidden_from_help() -> None:
-    result = runner.invoke(app, ["searxng", "--help"])
+    result = runner.invoke(Main.app, ["searxng", "--help"])
     assert result.exit_code == 0
     assert "install" in result.output and "uninstall" in result.output
     assert "serve" not in result.output
@@ -610,15 +617,18 @@ def test_doctor_with_no_user_level_services_says_unknown_quietly() -> None:
 def test_doctors_section_asks_the_searxng_command_for_its_line(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from vibey.cli import web_search_doctor
+    from vibey.cli.engine.services.web_search_doctor import WebSearchDoctor
 
     class Line:
         def doctor_line(self) -> str:
             return "WARN searxng  stand-in"
 
-    monkeypatch.setattr("vibey.cli.searxng.SEARXNG_COMMAND", Line())
-    assert web_search_doctor._searxng_line() == "WARN searxng  stand-in"
-    lines, ok = web_search_doctor.WEB_SEARCH_DOCTOR.doctor_lines()
+    monkeypatch.setattr(
+        "vibey.cli.engine.services.searxng_command.SearxngCommand.searxng_command",
+        Mock(return_value=Line()),
+    )
+    assert WebSearchDoctor._searxng_line() == "WARN searxng  stand-in"
+    lines, ok = WebSearchDoctor.web_search_doctor().doctor_lines()
     # The hub's `web-tools` line (ADR-0102, Task 9b) comes after it, added last.
     assert ok and lines[-2] == "WARN searxng  stand-in"
     assert [line.split()[1] for line in lines] == [

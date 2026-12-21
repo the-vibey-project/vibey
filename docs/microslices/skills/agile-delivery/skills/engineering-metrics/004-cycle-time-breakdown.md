@@ -1,7 +1,7 @@
 ---
 id: skill-cycle-time-breakdown-62f0c013db
 purpose: cycle time breakdown
-source: src/vibey_tools/skills/plugins/agile-delivery/skills/engineering-metrics/SKILL.md
+source: plugins/agile-delivery/skills/engineering-metrics/SKILL.md
 requires: ["skill-space-framework-a9c5d7b5a3"]
 links: ["skill-okr-structure-for-engineering-acd02f29ea"]
 ---

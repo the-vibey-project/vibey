@@ -7,14 +7,21 @@ from uuid import uuid4
 
 import pytest
 
-from vibey.domain.interfaces.ledger_tier_interface import LedgerTierManagerInterface
-from vibey.domain.ledger import EventKind, LedgerEvent, Provenance, digest_event
-from vibey.domain.ledger_record import LEDGER_RECORDS
-from vibey.domain.ledger_tier import TierConfig
-from vibey.domain.phase import Phase
-from vibey.infrastructure.ledger.compression import DEFAULT_CODEC
-from vibey.infrastructure.ledger.tier_manager import TierManager
-from vibey.infrastructure.ledger.tier_store import InMemoryLedgerTierStore
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.ledger_event import LedgerEvent
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.models.tier_config import TierConfig
+from vibey.domain.engine.services.interfaces.ledger_tier_manager_interface import (
+    LedgerTierManagerInterface,
+)
+from vibey.domain.engine.services.ledger import Ledger
+from vibey.domain.engine.services.ledger_record import LedgerRecord
+from vibey.infrastructure.engine.repositories.in_memory_ledger_tier_store import (
+    InMemoryLedgerTierStore,
+)
+from vibey.infrastructure.engine.services.tier_manager import TierManager
+from vibey.infrastructure.engine.services.zlib_codec import ZlibCodec
 
 
 def test_tier_manager_satisfies_its_interface() -> None:
@@ -46,7 +53,7 @@ def test_reconciliation_verifies_compressed_copies_before_removing_raw_events() 
             provenance=Provenance.AGENT,
             produced_at=datetime(2026, 1, 1, tzinfo=UTC),
             payload={"seq": seq},
-            digest=digest_event({"seq": seq}),
+            digest=Ledger.digest_event({"seq": seq}),
         )
         for seq in range(1, 4)
     )
@@ -83,7 +90,7 @@ def test_reconciliation_keeps_raw_event_when_verification_fails() -> None:
         provenance=Provenance.AGENT,
         produced_at=datetime(2026, 1, 1, tzinfo=UTC),
         payload={},
-        digest=digest_event({}),
+        digest=Ledger.digest_event({}),
     )
     store = InMemoryLedgerTierStore()
     store.put_raw(event)
@@ -131,13 +138,13 @@ def test_tier_manager_rejects_corrupt_and_misidentified_compressed_records() -> 
         provenance=Provenance.AGENT,
         produced_at=datetime(2026, 1, 1, tzinfo=UTC),
         payload={},
-        digest=digest_event({}),
+        digest=Ledger.digest_event({}),
     )
-    fields = LEDGER_RECORDS.to_fields(event)
+    fields = LedgerRecord.ledger_records().to_fields(event)
     store.put_compressed(
         project_id,
         2,
-        DEFAULT_CODEC.compress(json.dumps(fields).encode("utf-8")),
+        ZlibCodec.default_codec().compress(json.dumps(fields).encode("utf-8")),
     )
     with pytest.raises(ValueError, match="identity mismatch"):
         manager.get_event(project_id, 2)

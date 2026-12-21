@@ -1,7 +1,7 @@
 ---
 id: skill-20-ev-architecture-daa7dff761
 purpose: 20 ev architecture
-source: src/vibey_tools/skills/plugins/how-cars-work-and-how-mechanics-work/skills/car-electrical-networks-adas-ev-and-high-voltage-safety/SKILL.md
+source: plugins/how-cars-work-and-how-mechanics-work/skills/car-electrical-networks-adas-ev-and-high-voltage-safety/SKILL.md
 requires: ["skill-19-air-conditioning-f126bb37fd"]
 links: ["skill-21-batteries-and-degradation-eeb5036a77"]
 ---

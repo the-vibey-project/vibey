@@ -1,7 +1,7 @@
 ---
 id: skill-14-creating-a-new-os-cb0f6986ba
 purpose: 14 creating a new os
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/linux-ubuntu-arch-fedora-macos-internals-research/SKILL.md
+source: plugins/research-deep-dives/skills/linux-ubuntu-arch-fedora-macos-internals-research/SKILL.md
 requires: ["skill-13-comparative-architecture-463771aae3"]
 links: ["skill-15-programming-workflows-521e5ba9a5"]
 ---

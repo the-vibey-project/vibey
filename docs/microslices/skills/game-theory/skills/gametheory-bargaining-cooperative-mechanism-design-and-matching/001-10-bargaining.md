@@ -1,7 +1,7 @@
 ---
 id: skill-10-bargaining-5af17d095b
 purpose: 10 bargaining
-source: src/vibey_tools/skills/plugins/game-theory/skills/gametheory-bargaining-cooperative-mechanism-design-and-matching/SKILL.md
+source: plugins/game-theory/skills/gametheory-bargaining-cooperative-mechanism-design-and-matching/SKILL.md
 requires: []
 links: ["skill-11-cooperative-game-theory-67e7a68c7b"]
 ---

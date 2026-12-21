@@ -4,15 +4,17 @@ environment names, and a Brave backup only when a key is set. Every key here is 
 
 import pytest
 
-from vibey.infrastructure.engines.gptossloop_design import GptossloopDesignProvider
-from vibey.infrastructure.web.local_first import LocalFirstSearch
-from vibey.infrastructure.web.search import SEARXNG_URL_ENV, BraveBackend, SearxngBackend
+from vibey.infrastructure.engine.services.brave_backend import BraveBackend
+from vibey.infrastructure.engine.services.gptossloop_design_provider import GptossloopDesignProvider
+from vibey.infrastructure.engine.services.local_first_search import LocalFirstSearch
+from vibey.infrastructure.engine.services.search import Search
+from vibey.infrastructure.engine.services.searxng_backend import SearxngBackend
 
 
 @pytest.fixture
 def dummy_env(monkeypatch: pytest.MonkeyPatch) -> dict[str, str]:
-    monkeypatch.setenv(SEARXNG_URL_ENV, "http://dummy")
-    return {SEARXNG_URL_ENV: "http://dummy"}
+    monkeypatch.setenv(Search.SEARXNG_URL_ENV, "http://dummy")
+    return {Search.SEARXNG_URL_ENV: "http://dummy"}
 
 
 def test_gptossloop_design_web_search_configured(dummy_env: dict[str, str]) -> None:

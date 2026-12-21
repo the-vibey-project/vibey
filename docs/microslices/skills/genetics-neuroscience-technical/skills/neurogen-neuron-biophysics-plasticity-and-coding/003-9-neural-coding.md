@@ -1,7 +1,7 @@
 ---
 id: skill-9-neural-coding-dfa2e30272
 purpose: 9 neural coding
-source: src/vibey_tools/skills/plugins/genetics-neuroscience-technical/skills/neurogen-neuron-biophysics-plasticity-and-coding/SKILL.md
+source: plugins/genetics-neuroscience-technical/skills/neurogen-neuron-biophysics-plasticity-and-coding/SKILL.md
 requires: ["skill-8-plasticity-f49ae19a33"]
 links: []
 ---

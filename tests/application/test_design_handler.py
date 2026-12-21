@@ -4,12 +4,17 @@ from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 from tests.application.fakes import FakeHumanGateRepository, FakeJobRepository, make_job
-from vibey.application.design import DESIGN_STAGES, DesignEvent, DesignQuestion, QuestionBatch
-from vibey.application.design_handler import DesignInterviewHandler
-from vibey.application.worker import Park, Success
-from vibey.domain.engine import EngineId
-from vibey.domain.ledger import EventKind, Provenance
-from vibey.domain.phase import Phase
+from vibey.application.engine.models.design_event import DesignEvent
+from vibey.application.engine.models.design_question import DesignQuestion
+from vibey.application.engine.models.park import Park
+from vibey.application.engine.models.success import Success
+from vibey.application.engine.services.design import Design
+from vibey.application.engine.services.design_interview_handler import DesignInterviewHandler
+from vibey.application.engine.services.question_batch import QuestionBatch
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
 
 
 class FixedClock:
@@ -39,7 +44,7 @@ class FakeDesignLedger:
 
 class ScriptedQuestionProvider:
     async def batch(self, stage, prior_events):  # type: ignore[no-untyped-def]
-        number = DESIGN_STAGES.index(stage) + 1
+        number = Design.DESIGN_STAGES.index(stage) + 1
         return QuestionBatch(
             stage,
             (
@@ -77,7 +82,7 @@ async def test_scripted_user_completes_all_seven_stages_and_enqueues_design_jobs
         interviewer=EngineId.CLAUDELOOP,
     )
 
-    for index, stage in enumerate(DESIGN_STAGES):
+    for index, stage in enumerate(Design.DESIGN_STAGES):
         outcome = await handler.handle(job)
         assert isinstance(outcome, Park)
         assert stage.value in outcome.request.prompt
@@ -355,7 +360,7 @@ async def test_an_interview_no_engine_ran_names_none_and_excludes_none() -> None
         interviewer=None,
     )
 
-    for index, _stage in enumerate(DESIGN_STAGES):
+    for index, _stage in enumerate(Design.DESIGN_STAGES):
         outcome = await handler.handle(job)
         assert isinstance(outcome, Park)
         raised = await gates.raise_gate(project_id, job.id, outcome.request)
@@ -382,7 +387,7 @@ class QuietQuestionProvider:
 
     async def batch(self, stage, prior_events):  # type: ignore[no-untyped-def]
         self.calls.append(stage)
-        if stage is DESIGN_STAGES[0]:
+        if stage is Design.DESIGN_STAGES[0]:
             return QuestionBatch(
                 stage, (DesignQuestion("q-1", "Stage 1?", "default-1", blocking=False),)
             )
@@ -421,9 +426,9 @@ async def test_a_stage_with_nothing_to_ask_is_recorded_as_settled_with_no_gate()
     assert isinstance(second, Success)  # the six quiet stages never raised a gate
     kinds = [event.kind for event in ledger.events]
     assert kinds.count(EventKind.QUESTION_ASKED) == 1
-    assert kinds.count(EventKind.STAGE_SETTLED) == len(DESIGN_STAGES) - 1
+    assert kinds.count(EventKind.STAGE_SETTLED) == len(Design.DESIGN_STAGES) - 1
     settled = [e for e in ledger.events if e.kind is EventKind.STAGE_SETTLED]
-    assert {e.payload["stage"] for e in settled} == {s.value for s in DESIGN_STAGES[1:]}
+    assert {e.payload["stage"] for e in settled} == {s.value for s in Design.DESIGN_STAGES[1:]}
     assert all(e.payload["cycle"] == job.cycle for e in settled)
     assert all(e.provenance is Provenance.AGENT for e in settled)
 
@@ -445,7 +450,7 @@ async def test_a_settled_stage_is_not_asked_about_again_on_replay() -> None:
 
     assert isinstance(again, Success)
     assert len(provider.calls) == asked  # without the record, every replay asked them all again
-    assert asked == len(DESIGN_STAGES)  # once per stage, ever
+    assert asked == len(Design.DESIGN_STAGES)  # once per stage, ever
 
 
 async def test_an_interview_with_nothing_to_ask_anywhere_finishes_without_a_gate() -> None:
@@ -460,4 +465,4 @@ async def test_an_interview_with_nothing_to_ask_anywhere_finishes_without_a_gate
     outcome = await handler.handle(job)
 
     assert isinstance(outcome, Success)
-    assert [e.kind for e in ledger.events] == [EventKind.STAGE_SETTLED] * len(DESIGN_STAGES)
+    assert [e.kind for e in ledger.events] == [EventKind.STAGE_SETTLED] * len(Design.DESIGN_STAGES)

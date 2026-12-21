@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-965104c790
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/logistics-software-optimization/skills/logistics-why-projects-fail-complexity-and-modeling/SKILL.md
+source: plugins/logistics-software-optimization/skills/logistics-why-projects-fail-complexity-and-modeling/SKILL.md
 requires: []
 links: ["skill-1-why-optimization-projects-fail-2d0be2898b"]
 ---

@@ -26,29 +26,24 @@ from tests.application.media_fakes import (
     descriptor,
     inventory,
 )
-from vibey.application.dto import JobRecord
-from vibey.application.media_handler import (
-    GENERATE_KIND,
-    NO_PROVIDER_GATE_KIND,
-    POLL_KIND,
-    PROMPT_KIND,
-    SPEND_GATE_KIND,
-    MediaGenerateHandler,
-    MediaPlanFanout,
-    MediaPollHandler,
-    media_job_key,
-)
-from vibey.application.media_selection import MediaProviderSelector
-from vibey.application.worker import Defer, Failure, Park, Success
-from vibey.domain.job import FailureClass
-from vibey.domain.media import (
-    MediaAssetRecord,
-    MediaAssetState,
-    MediaJobState,
-    ModerationVerdict,
-)
-from vibey.domain.phase import Phase
-from vibey.domain.visual import MediaManifestEntry, MediaModality
+from vibey.application.engine.contracts.job_record import JobRecord
+from vibey.application.engine.models.defer import Defer
+from vibey.application.engine.models.failure import Failure
+from vibey.application.engine.models.park import Park
+from vibey.application.engine.models.success import Success
+from vibey.application.engine.services.media_generate_handler import MediaGenerateHandler
+from vibey.application.engine.services.media_handler import MediaHandler
+from vibey.application.engine.services.media_plan_fanout import MediaPlanFanout
+from vibey.application.engine.services.media_poll_handler import MediaPollHandler
+from vibey.application.engine.services.media_provider_selector import MediaProviderSelector
+from vibey.domain.engine.models.failure_class import FailureClass
+from vibey.domain.engine.models.media_asset_record import MediaAssetRecord
+from vibey.domain.engine.models.media_asset_state import MediaAssetState
+from vibey.domain.engine.models.media_job_state import MediaJobState
+from vibey.domain.engine.models.media_manifest_entry import MediaManifestEntry
+from vibey.domain.engine.models.media_modality import MediaModality
+from vibey.domain.engine.models.moderation_verdict import ModerationVerdict
+from vibey.domain.engine.models.phase import Phase
 
 ASSET = "home.hero"
 
@@ -91,7 +86,7 @@ class World:
             clock=FakeClock(),
         )
 
-    def job(self, kind: str = GENERATE_KIND, **payload: object) -> JobRecord:
+    def job(self, kind: str = MediaHandler.GENERATE_KIND, **payload: object) -> JobRecord:
         body: dict[str, object] = {"asset_id": ASSET, "revision": 1}
         body.update(payload)
         return replace(make_job(self.project), kind=kind, phase=Phase.VISUAL_DESIGN, payload=body)
@@ -131,7 +126,7 @@ async def test_a_free_local_asset_is_selected_submitted_and_a_poll_is_queued() -
     assert record.state is MediaAssetState.RUNNING and record.provider_id == "fake"
     assert record.operation_id.startswith("op-")
     assert not record.spend_recorded or w.spend.calls == 0
-    assert _kinds(w) == [POLL_KIND]
+    assert _kinds(w) == [MediaHandler.POLL_KIND]
     queued = next(iter(w.jobs._jobs.values()))
     assert queued.run_after < datetime.now(UTC) + timedelta(
         seconds=29
@@ -168,7 +163,7 @@ async def test_replaying_the_job_never_submits_or_rotates_twice() -> None:
     await handler.handle(job)
     assert len(provider.generated) == 1
     assert w.cursors.saves == 1
-    assert _kinds(w) == [POLL_KIND]
+    assert _kinds(w) == [MediaHandler.POLL_KIND]
 
 
 async def test_a_replay_after_a_crash_mid_submission_resends_the_same_key() -> None:
@@ -236,7 +231,7 @@ async def test_paid_media_without_a_cap_parks_and_spends_nothing() -> None:
         }
     }
     outcome = await w.generate().handle(w.job())
-    assert isinstance(outcome, Park) and outcome.request.kind == SPEND_GATE_KIND
+    assert isinstance(outcome, Park) and outcome.request.kind == MediaHandler.SPEND_GATE_KIND
     assert "no dollar cap" in outcome.request.prompt
     assert paid.generated == [] and w.spend.calls == 0
     # The choice is pinned, so answering does not rotate again.
@@ -296,7 +291,7 @@ async def test_a_gate_answer_that_grants_nothing_keeps_the_cap() -> None:
 async def test_no_declared_provider_parks_for_a_person_not_a_worker() -> None:
     w = world(FakeProvider(descriptor("audio", modalities=frozenset({MediaModality.AUDIO}))))
     outcome = await w.generate().handle(w.job())
-    assert isinstance(outcome, Park) and outcome.request.kind == NO_PROVIDER_GATE_KIND
+    assert isinstance(outcome, Park) and outcome.request.kind == MediaHandler.NO_PROVIDER_GATE_KIND
     assert "[media.providers]" in outcome.request.prompt
 
 
@@ -376,41 +371,41 @@ async def _running(provider: FakeProvider) -> World:
 
 async def test_poll_downloads_moderates_and_stores_the_asset() -> None:
     w = await _running(FakeProvider())
-    outcome = await w.poll().handle(w.job(POLL_KIND))
+    outcome = await w.poll().handle(w.job(MediaHandler.POLL_KIND))
     assert isinstance(outcome, Success) and outcome.result["state"] == "ready"
     record = w.assets.records[(w.project, 1, ASSET, 1)]
     assert record.state is MediaAssetState.READY
     assert record.artifact_path.endswith(".png") and record.artifact_digest
     assert record.moderation is not None and record.moderation.verdict is ModerationVerdict.ALLOWED
-    again = await w.poll().handle(w.job(POLL_KIND))
+    again = await w.poll().handle(w.job(MediaHandler.POLL_KIND))
     assert isinstance(again, Success)  # replay is a no-op
 
 
 async def test_poll_waits_while_the_provider_is_working() -> None:
     w = await _running(FakeProvider(poll_states=[MediaJobState.RUNNING, MediaJobState.PENDING]))
     for _ in range(2):
-        assert isinstance(await w.poll().handle(w.job(POLL_KIND)), Defer)
-    assert isinstance(await w.poll().handle(w.job(POLL_KIND)), Success)
+        assert isinstance(await w.poll().handle(w.job(MediaHandler.POLL_KIND)), Defer)
+    assert isinstance(await w.poll().handle(w.job(MediaHandler.POLL_KIND)), Success)
 
 
 async def test_a_blocked_asset_is_recorded_and_never_written() -> None:
     w = await _running(FakeProvider(verdict=ModerationVerdict.BLOCKED))
-    outcome = await w.poll().handle(w.job(POLL_KIND))
+    outcome = await w.poll().handle(w.job(MediaHandler.POLL_KIND))
     assert isinstance(outcome, Success) and outcome.result["state"] == "blocked"
     assert w.assets.files == {}
     record = w.assets.records[(w.project, 1, ASSET, 1)]
     assert record.state is MediaAssetState.BLOCKED and record.artifact_path == ""
-    again = await w.poll().handle(w.job(POLL_KIND))  # a redelivery says the same thing
+    again = await w.poll().handle(w.job(MediaHandler.POLL_KIND))  # a redelivery says the same thing
     assert isinstance(again, Success) and again.result == outcome.result
     bare = replace(record, moderation=None, detail="by hand")
     w.assets.records[(w.project, 1, ASSET, 1)] = bare
-    settled = await w.poll().handle(w.job(POLL_KIND))
+    settled = await w.poll().handle(w.job(MediaHandler.POLL_KIND))
     assert isinstance(settled, Success) and settled.result["reason"] == "by hand"
 
 
 async def test_a_failed_operation_marks_the_record_and_fails_the_job() -> None:
     w = await _running(FakeProvider(poll_states=[MediaJobState.FAILED], poll_detail="oom"))
-    outcome = await w.poll().handle(w.job(POLL_KIND))
+    outcome = await w.poll().handle(w.job(MediaHandler.POLL_KIND))
     assert isinstance(outcome, Failure) and "oom" in outcome.detail
     assert w.assets.records[(w.project, 1, ASSET, 1)].state is MediaAssetState.FAILED
 
@@ -418,15 +413,15 @@ async def test_a_failed_operation_marks_the_record_and_fails_the_job() -> None:
 async def test_poll_errors_defer_or_fail_by_kind() -> None:
     provider = FakeProvider(poll_error=UNAVAILABLE("down"))
     w = await _running(provider)
-    assert isinstance(await w.poll().handle(w.job(POLL_KIND)), Defer)
+    assert isinstance(await w.poll().handle(w.job(MediaHandler.POLL_KIND)), Defer)
     provider.poll_error = REFUSED("gone")
-    failure = await w.poll().handle(w.job(POLL_KIND))
+    failure = await w.poll().handle(w.job(MediaHandler.POLL_KIND))
     assert isinstance(failure, Failure) and failure.failure_class is FailureClass.WORK
 
 
 async def test_an_empty_file_is_a_failure_not_an_asset() -> None:
     w = await _running(FakeProvider(content=b""))
-    outcome = await w.poll().handle(w.job(POLL_KIND))
+    outcome = await w.poll().handle(w.job(MediaHandler.POLL_KIND))
     assert isinstance(outcome, Failure) and "empty" in outcome.detail
     assert w.assets.files == {}
 
@@ -434,7 +429,7 @@ async def test_an_empty_file_is_a_failure_not_an_asset() -> None:
 async def test_changed_bytes_for_an_existing_revision_are_our_bug_not_the_providers() -> None:
     w = await _running(FakeProvider())
     w.assets.write_error = FileExistsError("revision 1 of home.hero differs")
-    outcome = await w.poll().handle(w.job(POLL_KIND))
+    outcome = await w.poll().handle(w.job(MediaHandler.POLL_KIND))
     assert isinstance(outcome, Failure) and outcome.failure_class is FailureClass.VIBEY
 
 
@@ -442,17 +437,17 @@ async def test_poll_refuses_what_it_cannot_do() -> None:
     w = world()
     assert (await w.poll().handle(w.job())).failure_class is FailureClass.VIBEY  # type: ignore[union-attr]
     assert (
-        await w.poll().handle(replace(w.job(POLL_KIND), payload={}))
+        await w.poll().handle(replace(w.job(MediaHandler.POLL_KIND), payload={}))
     ).failure_class is FailureClass.VIBEY  # type: ignore[union-attr]
     w.projects.missing = True
-    assert "unknown project" in (await w.poll().handle(w.job(POLL_KIND))).detail  # type: ignore[union-attr]
+    assert "unknown project" in (await w.poll().handle(w.job(MediaHandler.POLL_KIND))).detail  # type: ignore[union-attr]
     w = world()
-    outcome = await w.poll().handle(w.job(POLL_KIND))
+    outcome = await w.poll().handle(w.job(MediaHandler.POLL_KIND))
     assert isinstance(outcome, Failure) and "no submitted operation" in outcome.detail
     w.assets.records[(w.project, 1, ASSET, 1)] = MediaAssetRecord(
         ASSET, 1, "gone", "d", MediaAssetState.RUNNING, operation_id="op"
     )
-    gone = await w.poll().handle(w.job(POLL_KIND))
+    gone = await w.poll().handle(w.job(MediaHandler.POLL_KIND))
     assert isinstance(gone, Failure) and "no longer declared" in gone.detail
 
 
@@ -468,9 +463,9 @@ async def test_fanout_enqueues_one_idempotent_job_per_manifest_entry() -> None:
     assert await fanout.enqueue(project, 1, plan) == 2
     queued = list(jobs._jobs.values())
     assert sorted(j.work_item_id or "" for j in queued) == ["home.chime", "home.hero"]
-    assert {j.kind for j in queued} == {PROMPT_KIND}
-    assert queued[0].idempotency_key == media_job_key(
-        project, 1, PROMPT_KIND, revision=1, asset_id=queued[0].work_item_id or ""
+    assert {j.kind for j in queued} == {MediaHandler.PROMPT_KIND}
+    assert queued[0].idempotency_key == MediaHandler.media_job_key(
+        project, 1, MediaHandler.PROMPT_KIND, revision=1, asset_id=queued[0].work_item_id or ""
     )
 
 
@@ -485,6 +480,6 @@ async def test_fanout_does_nothing_when_off_or_the_project_is_unknown() -> None:
     assert jobs._jobs == {}
 
 
-@pytest.mark.parametrize("kind", [GENERATE_KIND, POLL_KIND])
+@pytest.mark.parametrize("kind", [MediaHandler.GENERATE_KIND, MediaHandler.POLL_KIND])
 def test_the_kinds_are_the_documented_ones(kind: str) -> None:
     assert kind.startswith("visual.media.")

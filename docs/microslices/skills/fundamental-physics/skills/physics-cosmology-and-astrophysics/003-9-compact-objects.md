@@ -1,7 +1,7 @@
 ---
 id: skill-9-compact-objects-b7c7e679a3
 purpose: 9 compact objects
-source: src/vibey_tools/skills/plugins/fundamental-physics/skills/physics-cosmology-and-astrophysics/SKILL.md
+source: plugins/fundamental-physics/skills/physics-cosmology-and-astrophysics/SKILL.md
 requires: ["skill-8-stellar-astrophysics-adbed39b83"]
 links: ["skill-10-galaxies-dark-matter-structure-c3f662e9c9"]
 ---

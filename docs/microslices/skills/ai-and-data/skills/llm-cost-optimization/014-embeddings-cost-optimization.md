@@ -1,7 +1,7 @@
 ---
 id: skill-embeddings-cost-optimization-476dec2c3e
 purpose: embeddings cost optimization
-source: src/vibey_tools/skills/plugins/ai-and-data/skills/llm-cost-optimization/SKILL.md
+source: plugins/ai-and-data/skills/llm-cost-optimization/SKILL.md
 requires: ["skill-fine-tuning-for-cost-distillation-pattern-649f1c9380"]
 links: ["skill-rate-limiting-429-handling-e5f510eca5"]
 ---

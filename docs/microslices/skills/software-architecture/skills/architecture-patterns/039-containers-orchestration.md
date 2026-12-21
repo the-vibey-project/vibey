@@ -1,7 +1,7 @@
 ---
 id: skill-containers-orchestration-539c50bde7
 purpose: containers orchestration
-source: src/vibey_tools/skills/plugins/software-architecture/skills/architecture-patterns/SKILL.md
+source: plugins/software-architecture/skills/architecture-patterns/SKILL.md
 requires: ["skill-hybrid-integration-b59461eb2c"]
 links: ["skill-gitops-a3842ff806"]
 ---

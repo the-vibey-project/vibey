@@ -1,7 +1,7 @@
 ---
 id: skill-invocation-triggers-5ebaa2000e
 purpose: invocation triggers
-source: src/vibey_tools/skills/plugins/loving-people-well/skills/release-and-surrender/SKILL.md
+source: plugins/loving-people-well/skills/release-and-surrender/SKILL.md
 requires: ["skill-overview-d075ae1903"]
 links: ["skill-input-schema-b64facb9c6"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-29-quick-reference-1fc0adf64b
 purpose: 29 quick reference
-source: src/vibey_tools/skills/plugins/computer-peripherals-design-and-standards/skills/periph-reference/SKILL.md
+source: plugins/computer-peripherals-design-and-standards/skills/periph-reference/SKILL.md
 requires: ["skill-28-sources-2f308513ef"]
 links: ["skill-30-method-921b1b66a7"]
 ---

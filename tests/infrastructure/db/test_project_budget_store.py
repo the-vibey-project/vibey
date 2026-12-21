@@ -16,22 +16,32 @@ from uuid import UUID, uuid4
 import asyncpg
 import pytest
 
-from vibey.domain.budget_caps import CAP_CHANGE_PLANNER, CapChange, CapField
-from vibey.domain.errors import UnknownProject, WrongPhase
-from vibey.domain.ledger import EventKind
-from vibey.infrastructure.db.interfaces import (
-    BudgetCapDraftBuilderInterface,
-    PostgresProjectBudgetStoreInterface,
+from vibey.domain.engine.models.cap_field import CapField
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.unknown_project import UnknownProject
+from vibey.domain.engine.models.wrong_phase import WrongPhase
+from vibey.domain.engine.services.budget_caps import BudgetCaps
+from vibey.domain.engine.services.cap_change import CapChange
+from vibey.infrastructure.engine.models.ledger_event_draft import LedgerEventDraft
+from vibey.infrastructure.engine.repositories.postgres_ledger_repository import (
+    PostgresLedgerRepository,
 )
-from vibey.infrastructure.db.ledger_repository import PostgresLedgerRepository
-from vibey.infrastructure.db.project_budget_store import (
-    _LOCK_PROJECT,
-    BUDGET_CAP_DRAFTS,
+from vibey.infrastructure.engine.repositories.postgres_project_budget_store import (
     PostgresProjectBudgetStore,
 )
-from vibey.infrastructure.db.project_repository import PostgresProjectRepository
-from vibey.infrastructure.engines.loop_events import LOOP_EVENT_MAP
-from vibey.infrastructure.engines.tailer import LedgerEventDraft
+from vibey.infrastructure.engine.repositories.postgres_project_repository import (
+    PostgresProjectRepository,
+)
+from vibey.infrastructure.engine.repositories.project_budget_store_support import (
+    ProjectBudgetStoreSupport,
+)
+from vibey.infrastructure.engine.services.interfaces.budget_cap_draft_builder_interface import (
+    BudgetCapDraftBuilderInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.postgres_project_budget_store_interface import (
+    PostgresProjectBudgetStoreInterface,
+)
+from vibey.infrastructure.engine.services.loop_events import LoopEvents
 
 AT = datetime(2026, 9, 24, 19, 2, tzinfo=UTC)
 DOLLARS = CapField.MAX_CYCLE_DOLLARS
@@ -72,13 +82,13 @@ async def _set_config(pool: asyncpg.Pool, project_id: UUID, config: dict[str, ob
 
 
 def test_the_store_and_its_draft_builder_satisfy_their_seams() -> None:
-    assert isinstance(BUDGET_CAP_DRAFTS, BudgetCapDraftBuilderInterface)
+    assert isinstance(ProjectBudgetStoreSupport.budget_cap_drafts(), BudgetCapDraftBuilderInterface)
     assert isinstance(PostgresProjectBudgetStore(pool=None), PostgresProjectBudgetStoreInterface)  # type: ignore[arg-type]
 
 
 def test_no_engine_event_is_ever_translated_into_a_cap_change() -> None:
     """Only vibey's own command writes the kind: no loop's event type maps onto it."""
-    for engine_map in LOOP_EVENT_MAP.values():
+    for engine_map in LoopEvents.LOOP_EVENT_MAP.values():
         assert EventKind.BUDGET_CAP_CHANGED not in engine_map.values()
 
 
@@ -91,7 +101,7 @@ async def test_setting_a_cap_writes_the_config_and_its_event_in_one_step(
 
     outcome = await store.apply(
         project_id,
-        CAP_CHANGE_PLANNER.setting(max_dollars=15),
+        BudgetCaps.cap_change_planner().setting(max_dollars=15),
         by="vibey-vscode",
         account="adam",
         at=AT,
@@ -121,7 +131,7 @@ async def test_both_caps_are_two_events_dollars_first_in_one_transaction(
 
     outcome = await PostgresProjectBudgetStore(migrated_pool).apply(
         project_id,
-        CAP_CHANGE_PLANNER.setting(max_turns=200, max_dollars=2.5),
+        BudgetCaps.cap_change_planner().setting(max_turns=200, max_dollars=2.5),
         by="adam",
         account="adam",
         at=AT,
@@ -143,7 +153,7 @@ async def test_a_replayed_change_writes_nothing(
     migrated_pool: asyncpg.Pool, project_id: UUID
 ) -> None:
     store = PostgresProjectBudgetStore(migrated_pool)
-    request = CAP_CHANGE_PLANNER.setting(max_dollars=15, max_turns=40)
+    request = BudgetCaps.cap_change_planner().setting(max_dollars=15, max_turns=40)
     await store.apply(project_id, request, by="adam", account="adam", at=AT)
     settled = await _row(migrated_pool, project_id)
 
@@ -163,10 +173,18 @@ async def test_clearing_removes_the_key_so_the_project_is_as_if_never_capped(
     store = PostgresProjectBudgetStore(migrated_pool)
 
     outcome = await store.apply(
-        project_id, CAP_CHANGE_PLANNER.clearing([DOLLARS]), by="adam", account="adam", at=AT
+        project_id,
+        BudgetCaps.cap_change_planner().clearing([DOLLARS]),
+        by="adam",
+        account="adam",
+        at=AT,
     )
     nothing = await store.apply(
-        project_id, CAP_CHANGE_PLANNER.clearing([DOLLARS]), by="adam", account="adam", at=AT
+        project_id,
+        BudgetCaps.cap_change_planner().clearing([DOLLARS]),
+        by="adam",
+        account="adam",
+        at=AT,
     )
 
     assert outcome.changes == (CapChange(DOLLARS, 15.0, None),)
@@ -183,7 +201,11 @@ async def test_an_unknown_project_is_refused_and_nothing_is_written(
 
     with pytest.raises(UnknownProject, match=str(missing)):
         await PostgresProjectBudgetStore(migrated_pool).apply(
-            missing, CAP_CHANGE_PLANNER.setting(max_dollars=1), by="a", account="a", at=AT
+            missing,
+            BudgetCaps.cap_change_planner().setting(max_dollars=1),
+            by="a",
+            account="a",
+            at=AT,
         )
 
     assert await _events(migrated_pool, missing) == []
@@ -201,7 +223,11 @@ async def test_a_project_in_a_phase_this_vibey_does_not_know_is_left_untouched(
 
     with pytest.raises(WrongPhase, match="'hyperdrive'"):
         await PostgresProjectBudgetStore(migrated_pool).apply(
-            project_id, CAP_CHANGE_PLANNER.setting(max_dollars=1), by="a", account="a", at=AT
+            project_id,
+            BudgetCaps.cap_change_planner().setting(max_dollars=1),
+            by="a",
+            account="a",
+            at=AT,
         )
 
     assert await _row(migrated_pool, project_id) == before
@@ -223,7 +249,11 @@ async def test_a_change_whose_event_cannot_be_appended_leaves_the_caps_as_they_w
 
     with pytest.raises(RuntimeError, match="unreachable"):
         await store.apply(
-            project_id, CAP_CHANGE_PLANNER.clearing(CapField), by="a", account="a", at=AT
+            project_id,
+            BudgetCaps.cap_change_planner().clearing(CapField),
+            by="a",
+            account="a",
+            at=AT,
         )
 
     assert await _row(migrated_pool, project_id) == before
@@ -239,7 +269,7 @@ async def test_changes_to_one_project_serialise_and_each_records_what_it_replace
         *(
             store.apply(
                 project_id,
-                CAP_CHANGE_PLANNER.setting(max_dollars=10 + n),
+                BudgetCaps.cap_change_planner().setting(max_dollars=10 + n),
                 by=f"writer-{n}",
                 account="adam",
                 at=AT + timedelta(seconds=n),
@@ -262,8 +292,8 @@ async def test_the_row_lock_never_holds_up_the_ledger_or_the_queue(
     its row is not blocked by the lock -- a worker keeps writing its ledger."""
     ledger = PostgresLedgerRepository(migrated_pool)
     async with migrated_pool.acquire() as conn, conn.transaction():
-        await conn.fetchrow(_LOCK_PROJECT, project_id)
-        draft = BUDGET_CAP_DRAFTS.build(
+        await conn.fetchrow(ProjectBudgetStoreSupport._LOCK_PROJECT, project_id)
+        draft = ProjectBudgetStoreSupport.budget_cap_drafts().build(
             (await PostgresProjectRepository(migrated_pool).get(project_id)),  # type: ignore[arg-type]
             CapChange(TURNS, None, 5),
             by="elsewhere",

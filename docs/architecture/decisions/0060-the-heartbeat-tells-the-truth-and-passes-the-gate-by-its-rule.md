@@ -9,7 +9,7 @@
 - **a sub-doctrine.** Two rules here bind future decisions and are conduct, so under ADR-0020
   they belong in the canon. This record applies them; it does not ratify them. #1121 merged
   this record without them; they are drafted as sub-doctrine **10.i — the signal is read
-  before it is sent** in `src/vibey_tools/gh/docs/doctrines.md` by the pull request that
+  before it is sent** in `docs/governance/doctrines.md` by the pull request that
   follows it, and become law only when the operator's merge of that pull request ratifies them
   (Article II.3).
 

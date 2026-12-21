@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-f2679346f1
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/quantum-computing/skills/quantum-foundations-and-algorithms/SKILL.md
+source: plugins/quantum-computing/skills/quantum-foundations-and-algorithms/SKILL.md
 requires: []
 links: ["skill-1-foundations-83d68260c0"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-17-design-for-manufacture-and-assembly-23a2257d93
 purpose: 17 design for manufacture and assembly
-source: src/vibey_tools/skills/plugins/manufacturing-mechanical-engineering-for-software-devs/skills/mfg-dfm-metrology-plm-npi-and-what-transfers/SKILL.md
+source: plugins/manufacturing-mechanical-engineering-for-software-devs/skills/mfg-dfm-metrology-plm-npi-and-what-transfers/SKILL.md
 requires: []
 links: ["skill-18-metrology-and-quality-75c95c2eaf"]
 ---

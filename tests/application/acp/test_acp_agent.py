@@ -12,25 +12,22 @@ from typing import Any
 import pytest
 from acp.schema import InitializeResponse, NewSessionResponse, PromptResponse
 from acp_fakes import FakeChannel, FakeHub, build_agent, text, until
-from vibey_runners.common.jsonrpc.errors import (
-    INVALID_PARAMS,
-    INVALID_REQUEST,
-    METHOD_NOT_FOUND,
-    RpcError,
-)
 
 from tests.domain.acp.acp_wire import assert_wire_exact
-from vibey.application.acp.acp_agent import AcpAgent
-from vibey.application.acp.acp_live_feed import AcpLiveFeed
-from vibey.application.acp.acp_session_journal import AcpSessionJournal
-from vibey.application.acp.dto import AcpSessionContext
-from vibey.application.acp.interfaces.acp_agent_interface import AcpAgentInterface
-from vibey.domain.acp.modes import AcpModes
-from vibey.domain.acp.protocol import RESOURCE_NOT_FOUND, StopReason
-from vibey.domain.acp.settings import AcpSettings
-from vibey.domain.acp.update_mapper import AcpUpdateMapper
-from vibey.domain.host_tools import HOST_TOOL_CATALOG
-from vibey.domain.hub_chat import HUB_CHAT
+from vibey.application.engine.contracts.acp_session_context import AcpSessionContext
+from vibey.application.engine.services.acp_agent import AcpAgent
+from vibey.application.engine.services.acp_live_feed import AcpLiveFeed
+from vibey.application.engine.services.acp_session_journal import AcpSessionJournal
+from vibey.application.engine.services.interfaces.acp_agent_interface import AcpAgentInterface
+from vibey.domain.engine.models.protocol import Protocol
+from vibey.domain.engine.models.stop_reason import StopReason
+from vibey.domain.engine.services.acp_modes import AcpModes
+from vibey.domain.engine.services.acp_settings import AcpSettings
+from vibey.domain.engine.services.acp_update_mapper import AcpUpdateMapper
+from vibey.domain.engine.services.host_tools import HostTools
+from vibey.domain.engine.services.hub_chat import HubChat
+from vibey.jsonrpc.runners.models.errors_support import ErrorsSupport
+from vibey.jsonrpc.runners.models.rpc_error import RpcError
 
 INITIALIZE_RESULT = {
     "protocolVersion": 1,
@@ -94,7 +91,7 @@ async def test_authenticate_answers_empty() -> None:
 async def test_an_unknown_method_is_method_not_found() -> None:
     with pytest.raises(RpcError) as caught:
         await build_agent(FakeChannel(), FakeHub()).handle_request("session/fly", {})
-    assert caught.value.code == METHOD_NOT_FOUND
+    assert caught.value.code == ErrorsSupport.METHOD_NOT_FOUND
 
 
 @pytest.mark.parametrize("cwd", ["relative/dir", "", None, 3])
@@ -104,7 +101,7 @@ async def test_session_new_refuses_a_relative_cwd(cwd: object) -> None:
     with pytest.raises(RpcError) as caught:
         await agent.handle_request("session/new", {"cwd": cwd, "mcpServers": []})
 
-    assert caught.value.code == INVALID_PARAMS
+    assert caught.value.code == ErrorsSupport.INVALID_PARAMS
     assert "absolute" in caught.value.message
     assert agent.sessions == {}
 
@@ -174,7 +171,7 @@ async def test_unknown_session_is_resource_not_found() -> None:
             await agent.handle_request(
                 "session/prompt", {"sessionId": session_id, "prompt": [text("/projects")]}
             )
-        assert caught.value.code == RESOURCE_NOT_FOUND
+        assert caught.value.code == Protocol.RESOURCE_NOT_FOUND
 
 
 @pytest.mark.parametrize("prompt", [None, "hello", [text("a"), "b"]])
@@ -185,7 +182,7 @@ async def test_a_malformed_prompt_is_invalid_params_and_opens_no_turn(prompt: ob
     with pytest.raises(RpcError) as caught:
         await agent.handle_request("session/prompt", {"sessionId": "s", "prompt": prompt})
 
-    assert caught.value.code == INVALID_PARAMS
+    assert caught.value.code == ErrorsSupport.INVALID_PARAMS
     assert not agent.sessions["s"].turn_active
 
 
@@ -216,7 +213,7 @@ async def test_second_prompt_while_running_is_invalid_request() -> None:
     with pytest.raises(RpcError) as caught:
         await agent.handle_request("session/prompt", params)
 
-    assert caught.value.code == INVALID_REQUEST
+    assert caught.value.code == ErrorsSupport.INVALID_REQUEST
     assert caught.value.message == "a turn is already running in this session"
     hub.release.set()
     assert await first == {"stopReason": "end_turn"}
@@ -293,8 +290,8 @@ def _agent_with(turn: _ScriptedTurn) -> AcpAgent:
         settings,
         AcpModes(settings),
         AcpUpdateMapper(),
-        HUB_CHAT,
-        HOST_TOOL_CATALOG,
+        HubChat.hub_chat(),
+        HostTools.host_tool_catalog(),
         lambda: turn,
         feed=AcpLiveFeed(FakeHub(), FakeChannel(), AcpUpdateMapper(), settings),
         journal=AcpSessionJournal(FakeHub(), settings, FakeChannel(), AcpUpdateMapper()),

@@ -1,7 +1,7 @@
 ---
 id: skill-12-feedback-b32f83481c
 purpose: 12 feedback
-source: src/vibey_tools/skills/plugins/pedagogy-and-the-study-of-learning/skills/pedagogy-explicit-instruction-worked-examples-and-feedback/SKILL.md
+source: plugins/pedagogy-and-the-study-of-learning/skills/pedagogy-explicit-instruction-worked-examples-and-feedback/SKILL.md
 requires: ["skill-11-questioning-and-checking-understanding-a7112f5b62"]
 links: ["skill-13-assessment-703a8c9c65"]
 ---

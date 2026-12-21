@@ -1,7 +1,7 @@
 ---
 id: skill-2-the-six-empirical-observation-vectors-b687a3165f
 purpose: 2 the six empirical observation vectors
-source: src/vibey_tools/skills/plugins/individual-social-philosophy/skills/objective-risk-calculus/SKILL.md
+source: plugins/individual-social-philosophy/skills/objective-risk-calculus/SKILL.md
 requires: ["skill-1-the-social-risk-index-r-s-d620fe4994"]
 links: ["skill-3-threat-typology-52aa11efee"]
 ---

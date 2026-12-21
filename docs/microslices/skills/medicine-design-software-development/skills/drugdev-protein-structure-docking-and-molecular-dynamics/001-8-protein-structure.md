@@ -1,7 +1,7 @@
 ---
 id: skill-8-protein-structure-c7160378f2
 purpose: 8 protein structure
-source: src/vibey_tools/skills/plugins/medicine-design-software-development/skills/drugdev-protein-structure-docking-and-molecular-dynamics/SKILL.md
+source: plugins/medicine-design-software-development/skills/drugdev-protein-structure-docking-and-molecular-dynamics/SKILL.md
 requires: []
 links: ["skill-9-structure-prediction-235c3dc197"]
 ---

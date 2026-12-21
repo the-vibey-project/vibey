@@ -1,7 +1,7 @@
 ---
 id: skill-4-plant-nutrition-d093f4f638
 purpose: 4 plant nutrition
-source: src/vibey_tools/skills/plugins/hunting-botany-livestock-agriculture/skills/agri-botany-and-plant-science/SKILL.md
+source: plugins/hunting-botany-livestock-agriculture/skills/agri-botany-and-plant-science/SKILL.md
 requires: ["skill-3-water-relations-1548bef966"]
 links: ["skill-5-reproduction-and-pollination-619b5c8ced"]
 ---

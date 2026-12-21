@@ -2,7 +2,7 @@
 feat(measure): measurement logs are forwarded into the ledger, once each, from a verified cursor
 
 ## Why
-Sub-doctrine 7.c (`src/vibey_tools/gh/docs/doctrines.md:82-91`) and 8.g (`:316-324`): measurements
+Sub-doctrine 7.c (`docs/governance/doctrines.md:82-91`) and 8.g (`:316-324`): measurements
 join the ledger. Two kinds of writer cannot reach it directly and append to the family
 measurement log instead (lane `gap-measure-gh-1`): vibey-gh's delivery commands (lane
 `gap-measure-gh-2`) and vibey's database-less processes, the test harness first (lanes

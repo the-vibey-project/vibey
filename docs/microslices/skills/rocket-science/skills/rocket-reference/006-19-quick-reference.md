@@ -1,7 +1,7 @@
 ---
 id: skill-19-quick-reference-9fea30388f
 purpose: 19 quick reference
-source: src/vibey_tools/skills/plugins/rocket-science/skills/rocket-reference/SKILL.md
+source: plugins/rocket-science/skills/rocket-reference/SKILL.md
 requires: ["skill-18-textbooks-479e7680a1"]
 links: ["skill-20-method-227005a0ba"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-input-schema-1a86c2a14f
 purpose: input schema
-source: src/vibey_tools/skills/plugins/christian-courtship/skills/risk-calculus-and-quarantine/SKILL.md
+source: plugins/christian-courtship/skills/risk-calculus-and-quarantine/SKILL.md
 requires: ["skill-invocation-triggers-d2c9f86ca1"]
 links: ["skill-mathematical-formulations-1e6fa017b2"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-7-honest-verdict-1ba9b423e2
 purpose: 7 honest verdict
-source: src/vibey_tools/skills/plugins/private-chat-engines/skills/chat-telegram/SKILL.md
+source: plugins/private-chat-engines/skills/chat-telegram/SKILL.md
 requires: ["skill-6-developer-perspective-the-richest-ecosystem-with-a-leash-e260655397"]
 links: ["skill-sources-this-file-24b42e9848"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-14-predictability-and-chaos-5e7e4101f4
 purpose: 14 predictability and chaos
-source: src/vibey_tools/skills/plugins/weather-science/skills/weather-observation-nwp-verification-and-machine-learning/SKILL.md
+source: plugins/weather-science/skills/weather-observation-nwp-verification-and-machine-learning/SKILL.md
 requires: ["skill-13-forecast-verification-3cdc572a23"]
 links: ["skill-15-machine-learning-weather-prediction-24aae19645"]
 ---

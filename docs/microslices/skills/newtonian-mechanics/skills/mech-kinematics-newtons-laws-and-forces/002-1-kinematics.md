@@ -1,7 +1,7 @@
 ---
 id: skill-1-kinematics-5c770f960e
 purpose: 1 kinematics
-source: src/vibey_tools/skills/plugins/newtonian-mechanics/skills/mech-kinematics-newtons-laws-and-forces/SKILL.md
+source: plugins/newtonian-mechanics/skills/mech-kinematics-newtons-laws-and-forces/SKILL.md
 requires: ["skill-0-routing-2a0bf50fb4"]
 links: ["skill-2-newton-s-laws-ea158a6436"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-39-societal-context-415150bf25
 purpose: 39 societal context
-source: src/vibey_tools/skills/plugins/psychology-sociology-cultural-sciences/skills/psych-twice-exceptional-adults/SKILL.md
+source: plugins/psychology-sociology-cultural-sciences/skills/psych-twice-exceptional-adults/SKILL.md
 requires: ["skill-38-the-interpersonal-cost-of-cognitive-outliers-341d20e123"]
 links: ["skill-40-families-workplaces-and-what-the-evidence-supports-doing-395e0f6e17"]
 ---

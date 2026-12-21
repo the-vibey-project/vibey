@@ -1,7 +1,7 @@
 ---
 id: skill-vibe-coding-ai-generated-code-risks-29ad309f77
 purpose: vibe coding ai generated code risks
-source: src/vibey_tools/skills/plugins/security-principles/skills/ai-security-practices/SKILL.md
+source: plugins/security-principles/skills/ai-security-practices/SKILL.md
 requires: ["skill-supply-chain-security-sbom-sigstore-provenance-cfd3213d9f"]
 links: ["skill-ai-threat-modeling-frameworks-6d52cddeff"]
 ---

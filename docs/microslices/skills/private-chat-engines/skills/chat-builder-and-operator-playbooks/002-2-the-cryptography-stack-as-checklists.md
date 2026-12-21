@@ -1,7 +1,7 @@
 ---
 id: skill-2-the-cryptography-stack-as-checklists-ae51596a6c
 purpose: 2 the cryptography stack as checklists
-source: src/vibey_tools/skills/plugins/private-chat-engines/skills/chat-builder-and-operator-playbooks/SKILL.md
+source: plugins/private-chat-engines/skills/chat-builder-and-operator-playbooks/SKILL.md
 requires: ["skill-1-choose-the-protocol-shape-before-touching-crypto-de285f9273"]
 links: ["skill-2-5-the-server-you-have-to-write-anyway-fundamentals-stable-20c7089dc8"]
 ---

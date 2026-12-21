@@ -1,7 +1,7 @@
 ---
 id: skill-7-sat-smt-and-solvers-853b252172
 purpose: 7 sat smt and solvers
-source: src/vibey_tools/skills/plugins/theory-of-computation/skills/toc-computability-and-complexity/SKILL.md
+source: plugins/theory-of-computation/skills/toc-computability-and-complexity/SKILL.md
 requires: ["skill-6-your-problem-is-np-hard-now-what-26f15bc1fa"]
 links: []
 ---

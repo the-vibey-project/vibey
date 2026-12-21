@@ -2,7 +2,7 @@
 feat(ledger): direct local-model calls are TurnRequested and TurnCompleted events with tokens, timings and cost
 
 ## Why
-Sub-doctrine 7.c (`src/vibey_tools/gh/docs/doctrines.md:82-91`) asks for "every … turn … cost,
+Sub-doctrine 7.c (`docs/governance/doctrines.md:82-91`) asks for "every … turn … cost,
 measurement … with its time, its actor and its evidence". The sovereign DESIGN, DECOMPOSE and
 VISUAL calls write no turn at all (gap E5): `QwenloopDesignProvider` emits design events but no
 `TurnRequested`/`TurnCompleted` (`src/vibey/infrastructure/engines/qwenloop_design.py:205-363`).
@@ -10,7 +10,7 @@ VISUAL calls write no turn at all (gap E5): `QwenloopDesignProvider` emits desig
 `ModelTurnRecorderInterface`, that sees each exchange. This lane implements it over the ledger.
 
 The engine paths already write these kinds with qwenloop's field names
-(`src/vibey_runners/qwen/src/qwenloop/application/runner.py:326-339`: `input_tokens`,
+(`src/vibey/application/qwenloop/runner.py:326-339`: `input_tokens`,
 `output_tokens`, `started_at`, `ended_at`, `duration_ms`, `server_timings`), so the direct path uses
 the same names, and readers (`LedgerSpendRule`, `src/vibey/domain/phase_timing.py:123-163`; the
 budget brake) treat both alike. A local model costs no dollars, and the event says so explicitly:

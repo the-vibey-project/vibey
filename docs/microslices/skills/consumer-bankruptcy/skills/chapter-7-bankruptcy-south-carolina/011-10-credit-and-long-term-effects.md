@@ -1,7 +1,7 @@
 ---
 id: skill-10-credit-and-long-term-effects-b95f0bc3f5
 purpose: 10 credit and long term effects
-source: src/vibey_tools/skills/plugins/consumer-bankruptcy/skills/chapter-7-bankruptcy-south-carolina/SKILL.md
+source: plugins/consumer-bankruptcy/skills/chapter-7-bankruptcy-south-carolina/SKILL.md
 requires: ["skill-9-before-filing-what-to-avoid-9e6e22db7a"]
 links: ["skill-11-alternatives-7083dc69e1"]
 ---

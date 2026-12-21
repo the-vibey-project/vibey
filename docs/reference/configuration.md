@@ -1137,7 +1137,7 @@ ADR-0064, ADR-0107).
 ### The local runner's own `config.toml` { #the-local-runners-own-configtoml }
 
 The runner reads its settings from its own file, not from `vibey.toml`
-(`src/vibey_runners/qwen/src/qwenloop/infrastructure/settings.py`):
+(`src/vibey/infrastructure/qwenloop/settings.py`):
 
 | Engine | File | Environment that overrides the file |
 |---|---|---|
@@ -1146,7 +1146,7 @@ The runner reads its settings from its own file, not from `vibey.toml`
 
 A `*_CONFIG` that names a missing file is an error; with no variable and no file, the defaults
 apply. An unknown top-level key is refused. The keys (`QwenConfig` in
-`src/vibey_runners/qwen/src/qwenloop/domain/config.py`) sit at the top level of the file:
+`src/vibey/domain/qwenloop/config.py`) sit at the top level of the file:
 
 | Key | Default | Meaning |
 |---|---|---|
@@ -1171,7 +1171,7 @@ apply. An unknown top-level key is refused. The keys (`QwenConfig` in
 | `[tools]` | see the runner's README | What one tool call may read or return. |
 | `[mcp]` | see the runner's README | How the runner's MCP client treats the servers a run reaches (request timeout `60` s, `1` restart, `64` `tools/call` requests per remote server). |
 
-`qwenloop`'s README (`src/vibey_runners/qwen/README.md`) lists the `[tools]` and `[mcp]` keys.
+`qwenloop`'s README (`docs/qwenloop/README.md`) lists the `[tools]` and `[mcp]` keys.
 
 ### Shared model turns
 
@@ -1490,7 +1490,7 @@ credential, no environment, no proxy), keeps one session for the run and is clos
 ends, however it ends. A server that will not start, dies, hangs or answers with an error is a
 tool error the model reads, never the end of the run. The runner's own `[mcp]` table bounds the
 sessions (request timeout, restarts, close grace, and `tools/call` requests per remote server,
-`64` by default); qwenloop's README (`src/vibey_runners/qwen/README.md`) lists its keys.
+`64` by default); qwenloop's README (`docs/qwenloop/README.md`) lists its keys.
 A document the runner refuses exits 78 before any model is called, and an
 [`engine_misconfigured`](cli.md#vibey-gates-project_id) gate parks the job. Without
 `--capabilities` (a standalone run) the runner keeps its earlier behaviour: the stdio servers
@@ -1921,7 +1921,7 @@ runner version, model digest, memory or context window) means one, and a calibra
 requested. The storm runner reads the answer from `vibey-gh slots allowed`, and the queue
 runs one lane at a time until it says more. Every key, the bounds and the calibration
 are documented in the vibey-gh
-[configuration reference](https://github.com/the-vibey-project/vibey/blob/main/src/vibey_tools/gh/docs/configuration.md#local_models-and-vibey-gh-slots).
+[configuration reference](https://github.com/the-vibey-project/vibey/blob/main/docs/gh/configuration.md#local_models-and-vibey-gh-slots).
 
 ```toml
 # .vibey-gh.toml

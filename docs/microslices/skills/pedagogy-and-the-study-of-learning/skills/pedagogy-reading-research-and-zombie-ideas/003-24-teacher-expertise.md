@@ -1,7 +1,7 @@
 ---
 id: skill-24-teacher-expertise-190acbfd98
 purpose: 24 teacher expertise
-source: src/vibey_tools/skills/plugins/pedagogy-and-the-study-of-learning/skills/pedagogy-reading-research-and-zombie-ideas/SKILL.md
+source: plugins/pedagogy-and-the-study-of-learning/skills/pedagogy-reading-research-and-zombie-ideas/SKILL.md
 requires: ["skill-23-zombie-ideas-1cd2d56eec"]
 links: []
 ---

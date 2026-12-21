@@ -1,7 +1,7 @@
 ---
 id: skill-standards-compliance-5df1938753
 purpose: standards compliance
-source: src/vibey_tools/skills/plugins/mobile-development/skills/mobile-security/SKILL.md
+source: plugins/mobile-development/skills/mobile-security/SKILL.md
 requires: []
 links: ["skill-secure-storage-hardware-backed-everywhere-369a4ff15c"]
 ---

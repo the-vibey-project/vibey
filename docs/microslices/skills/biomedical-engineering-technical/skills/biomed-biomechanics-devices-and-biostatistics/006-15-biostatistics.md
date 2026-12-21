@@ -1,7 +1,7 @@
 ---
 id: skill-15-biostatistics-afbf74cfb6
 purpose: 15 biostatistics
-source: src/vibey_tools/skills/plugins/biomedical-engineering-technical/skills/biomed-biomechanics-devices-and-biostatistics/SKILL.md
+source: plugins/biomedical-engineering-technical/skills/biomed-biomechanics-devices-and-biostatistics/SKILL.md
 requires: ["skill-14-lab-automation-and-instrumentation-841743ba70"]
 links: []
 ---

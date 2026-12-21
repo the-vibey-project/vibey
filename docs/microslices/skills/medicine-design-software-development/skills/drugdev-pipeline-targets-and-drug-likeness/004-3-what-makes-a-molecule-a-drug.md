@@ -1,7 +1,7 @@
 ---
 id: skill-3-what-makes-a-molecule-a-drug-b0c816b08e
 purpose: 3 what makes a molecule a drug
-source: src/vibey_tools/skills/plugins/medicine-design-software-development/skills/drugdev-pipeline-targets-and-drug-likeness/SKILL.md
+source: plugins/medicine-design-software-development/skills/drugdev-pipeline-targets-and-drug-likeness/SKILL.md
 requires: ["skill-2-targets-and-modalities-3dbb671865"]
 links: []
 ---

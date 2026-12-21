@@ -1,7 +1,7 @@
 ---
 id: skill-assessment-types-in-detail-fa308c70e4
 purpose: assessment types in detail
-source: src/vibey_tools/skills/plugins/compliance-frameworks/skills/cmmc-cui/SKILL.md
+source: plugins/compliance-frameworks/skills/cmmc-cui/SKILL.md
 requires: ["skill-scoping-system-boundaries-for-cui-149f73e955"]
 links: ["skill-common-cmmc-cui-implementation-gaps-ea235e56b8"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-1-threat-modeling-for-the-physical-world-149e052d9e
 purpose: 1 threat modeling for the physical world
-source: src/vibey_tools/skills/plugins/physical-security-self-defense-and-firearms/skills/physsec-foundations-and-threat-modeling/SKILL.md
+source: plugins/physical-security-self-defense-and-firearms/skills/physsec-foundations-and-threat-modeling/SKILL.md
 requires: ["skill-0-how-to-read-this-e832b07d16"]
 links: ["skill-2-the-security-mindset-translated-from-information-security-79d8016026"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-20-herd-health-and-biosecurity-cfb846f5f1
 purpose: 20 herd health and biosecurity
-source: src/vibey_tools/skills/plugins/hunting-botany-livestock-agriculture/skills/agri-livestock-nutrition-health-and-welfare/SKILL.md
+source: plugins/hunting-botany-livestock-agriculture/skills/agri-livestock-nutrition-health-and-welfare/SKILL.md
 requires: ["skill-19-reproduction-f82616dcf8"]
 links: ["skill-21-livestock-genetics-2cac5c73ed"]
 ---

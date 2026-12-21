@@ -61,21 +61,22 @@ from hypothesis.stateful import (
 )
 
 from tests.fakes.ledger_repository import InMemoryLedgerRepository, LedgerRepository
-from vibey.domain.engine import EngineId, StoredEngineId
-from vibey.domain.ledger import (
-    EventKind,
-    LedgerEvent,
-    LedgerEventKind,
-    Provenance,
-    StoredProvenance,
-    canonical_bytes,
-    digest_event,
-    open_items,
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.ledger_event import LedgerEvent
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.services.engine import StoredEngineId
+from vibey.domain.engine.services.ledger import Ledger, LedgerEventKind, StoredProvenance
+from vibey.domain.engine.services.ledger_chain import LedgerChain
+from vibey.domain.engine.services.phase_support import StoredPhase
+from vibey.infrastructure.engine.models.ledger_event_draft import LedgerEventDraft
+from vibey.infrastructure.engine.repositories.ledger_repository import (
+    LedgerRepository as RealLedgerRepository,
 )
-from vibey.domain.ledger_chain import LedgerChain
-from vibey.domain.phase import Phase, StoredPhase
-from vibey.infrastructure.db.ledger_repository import EVENT_ROWS, PostgresLedgerRepository
-from vibey.infrastructure.engines.tailer import LedgerEventDraft
+from vibey.infrastructure.engine.repositories.postgres_ledger_repository import (
+    PostgresLedgerRepository,
+)
 
 WRITTEN = 2
 """Projects the machine appends to; one more, never written, is only ever read."""
@@ -279,7 +280,7 @@ class AmendingLedger(InMemoryLedgerRepository):
         for at, old in enumerate(rows):
             if superseded is not None and old.payload.get("decision_id") == superseded:
                 payload = {**old.payload, "superseded_by": draft.payload["decision_id"]}
-                rows[at] = replace(old, payload=payload, digest=digest_event(payload))
+                rows[at] = replace(old, payload=payload, digest=Ledger.digest_event(payload))
         return event
 
 
@@ -289,7 +290,7 @@ class SupersedesDroppingLedger(InMemoryLedgerRepository):
 
     async def append(self, draft: LedgerEventDraft) -> LedgerEvent:
         kept = {key: value for key, value in draft.payload.items() if key != "supersedes"}
-        return await super().append(replace(draft, payload=kept, digest=digest_event(kept)))
+        return await super().append(replace(draft, payload=kept, digest=Ledger.digest_event(kept)))
 
 
 # -- the machine -----------------------------------------------------------------------------
@@ -330,7 +331,7 @@ class LedgerRepositoryMachine(RuleBasedStateMachine):
             correlation_id=event.correlation_id,
             provenance=event.provenance,
             produced_at=event.produced_at.isoformat(),
-            payload=canonical_bytes(event.payload).decode(),
+            payload=Ledger.canonical_bytes(event.payload).decode(),
             digest=event.digest,
         )
 
@@ -377,7 +378,7 @@ class LedgerRepositoryMachine(RuleBasedStateMachine):
             provenance=provenance,
             produced_at=produced_at,
             payload=payload,
-            digest=digest_event(payload),
+            digest=Ledger.digest_event(payload),
         )
 
     def _instant(self, zone: timezone) -> datetime:
@@ -536,7 +537,7 @@ class LedgerRepositoryMachine(RuleBasedStateMachine):
                 expected = tuple(
                     d for d in self.decisions[project] if d not in self.superseded[project]
                 )
-                found = open_items(events, EventKind.DECISION_RECORDED)
+                found = Ledger.open_items(events, EventKind.DECISION_RECORDED)
                 assert found == expected, (
                     f"{side.name}: project {project}'s open decisions are {found}, not {expected}"
                 )
@@ -583,7 +584,7 @@ async def test_the_fake_and_postgres_agree_through_random_operation_sequences(
         rows = await migrated_pool.fetch(
             "SELECT * FROM event WHERE project_id = $1 ORDER BY seq", project_id
         )
-        return tuple(EVENT_ROWS.to_event(row) for row in rows)
+        return tuple(RealLedgerRepository.event_rows().to_event(row) for row in rows)
 
     async def project() -> UUID:
         name = f"ledger-machine-{uuid4()}"

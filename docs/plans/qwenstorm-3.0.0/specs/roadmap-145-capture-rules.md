@@ -9,10 +9,10 @@ classes; the coordinator places them in the snapshot. Repository metadata is alr
 by `roadmap-136-capture-repo-metadata`, so this lane does not touch it. Today both are excluded:
 `("ruleset", "Repository rulesets are not read.")` and
 `("branch-protection", "Classic branch protection needs administration permission.")`
-(`src/vibey_tools/gh/vibey_gh/forge_snapshot.py:154-155` at integration `4317cff6`).
+(`src/vibey/infrastructure/gh/forge_snapshot.py:154-155` at integration `4317cff6`).
 
 12.c says repository settings are declared in the repository and "reality is checked against
-it" (`src/vibey_tools/gh/docs/doctrines.md:455`); vibey-gh reconciles rulesets into the forge
+it" (`docs/governance/doctrines.md:455`); vibey-gh reconciles rulesets into the forge
 (`.vibey-gh.toml` `[rulesets]`, `vibey-gh rulesets`) but nothing reads them back. Two GitHub
 facts shape the walk:
 - `GET /repos/{repo}/rulesets` lists summaries only; each ruleset's rules, conditions and
@@ -24,12 +24,12 @@ facts shape the walk:
   "could not look" with the reason, never a branch recorded as unprotected (10.f,
   `doctrines.md:419`). A branch name can hold `/`, so it is percent-encoded
   (`urllib.parse.quote(name, safe="")`, stdlib: vibey-gh stays `dependencies = []`,
-  `src/vibey_tools/gh/pyproject.toml:30`).
+  `pyproject.toml:30`).
 
 No host-specific code: the suite runs unchanged on Arch Linux and macOS (8.h, `doctrines.md:326-333`).
 
 ## Required behaviour
-All in `src/vibey_tools/gh/vibey_gh/forge_snapshot.py` unless named otherwise. This lane runs
+All in `src/vibey/infrastructure/gh/forge_snapshot.py` unless named otherwise. This lane runs
 after `roadmap-145-capture-workflow-runs`; anchors are text.
 1. `from urllib.parse import quote` directly after `from typing import Any`.
 2. `CLASSES`: replace `)\n\nEXCLUDED: tuple[tuple[str, str], ...] = (` with
@@ -122,7 +122,7 @@ after `roadmap-145-capture-workflow-runs`; anchors are text.
                observations.append((name, protection))
            return ForgeRead(spec.name, spec.native_class, tuple(observations))
    ```
-6. `src/vibey_tools/gh/docs/forge-snapshot.md` (rows only; the schema-document test
+6. `docs/gh/forge-snapshot.md` (rows only; the schema-document test
    `test/test_forge_snapshot.py:1143-1153` owns them):
    - replace `\n\nA few things about GitHub that the files keep rather than hide:` with a newline,
      these two rows, and the same text:
@@ -135,9 +135,9 @@ after `roadmap-145-capture-workflow-runs`; anchors are text.
      and `| `branch-protection` | Needs administration permission to read. |`.
 
 ## Where to change
-- `src/vibey_tools/gh/vibey_gh/forge_snapshot.py` (behaviour 1-5).
-- `src/vibey_tools/gh/docs/forge-snapshot.md` (behaviour 6, four rows only).
-- `src/vibey_tools/gh/test/test_forge_snapshot.py` — add `from urllib.parse import quote`
+- `src/vibey/infrastructure/gh/forge_snapshot.py` (behaviour 1-5).
+- `docs/gh/forge-snapshot.md` (behaviour 6, four rows only).
+- `tests/infrastructure/gh/test_forge_snapshot.py` — add `from urllib.parse import quote`
   directly after `from typing import Any` (`:24`), the fixture edits below, then append the
   tests. Use `edit_file`; each anchor is unique:
   1. `World` fields: directly above `\n    @classmethod\n    def seeded(cls, per_page: int = 100) -> World:` insert
@@ -201,7 +201,7 @@ after `roadmap-145-capture-workflow-runs`; anchors are text.
      `    }\n    for name in NAMES:\n        records = lines(snap / f"{name}.jsonl")` with
      `        "ruleset": (1, 0, 1),\n        "branch-protection": (1, 0, 1),\n    }\n    for name in NAMES:\n        records = lines(snap / f"{name}.jsonl")`.
   Change no other existing test.
-- Then run `python -m black vibey_gh test` and `isort vibey_gh test` from `src/vibey_tools/gh`.
+- Then run `python -m black vibey_gh test` and `isort vibey_gh test` from `src/vibey/infrastructure/gh`.
 
 ## Acceptance criteria
 - [ ] `ruleset` and `branch-protection` are captured classes, gone from `EXCLUDED`, and in the docs table.
@@ -214,12 +214,12 @@ after `roadmap-145-capture-workflow-runs`; anchors are text.
       protected branches is `captured` with `observed == 0`.
 - [ ] Failed listings, a failed detail read, a ruleset with no `id` and a branch with no `name`
       are each `could-not-look` with the exact message.
-- [ ] `cd src/vibey_tools/gh && python -m pytest -q` passes with the 100% line and branch floor
+- [ ] `cd src/vibey/infrastructure/gh && python -m pytest -q` passes with the 100% line and branch floor
       (`pyproject.toml:64-70`).
 
 ## Tests to write first (TDD)
 No test leaves the machine or patches an import: every test drives the reader through the file's `World` and the `fake_gh` fixture, a scripted `gh` executable behind the `GhTransport` injected into `GithubForgeReader` (`test/conftest.py:87-156`). No `mock.patch`, no `monkeypatch.setattr`, no `MagicMock`.
-Append to `src/vibey_tools/gh/test/test_forge_snapshot.py`:
+Append to `tests/infrastructure/gh/test_forge_snapshot.py`:
 - `test_each_ruleset_is_captured_in_full_not_as_its_listing_summary` —
   `capture(classes=["ruleset"])`: payloads equal `world.rulesets`, native id `"5001"`, `"rules"`
   in the payload, and `fake_gh.calls() == [World.listing(world.path("ruleset")),
@@ -248,7 +248,7 @@ Append to `src/vibey_tools/gh/test/test_forge_snapshot.py`:
 
 ## Checks the lane must run (all must pass)
 ```bash
-cd src/vibey_tools/gh
+cd src/vibey/infrastructure/gh
 python -c "import vibey_gh, black, isort, yaml" || python -m pip install -e ".[dev]"
 python -m pytest -q --no-cov test/test_forge_snapshot.py test/test_forge_adapters.py
 python -m pytest -q          # the whole suite; pyproject.toml:64-70 fails it under 100% line+branch

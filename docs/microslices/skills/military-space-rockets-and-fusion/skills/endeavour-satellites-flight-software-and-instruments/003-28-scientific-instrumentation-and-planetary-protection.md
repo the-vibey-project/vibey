@@ -1,7 +1,7 @@
 ---
 id: skill-28-scientific-instrumentation-and-planetary-protection-9b8c0e136b
 purpose: 28 scientific instrumentation and planetary protection
-source: src/vibey_tools/skills/plugins/military-space-rockets-and-fusion/skills/endeavour-satellites-flight-software-and-instruments/SKILL.md
+source: plugins/military-space-rockets-and-fusion/skills/endeavour-satellites-flight-software-and-instruments/SKILL.md
 requires: ["skill-27-flight-software-fdir-command-and-telemetry-and-in-flight-update-559741efc0"]
 links: []
 ---

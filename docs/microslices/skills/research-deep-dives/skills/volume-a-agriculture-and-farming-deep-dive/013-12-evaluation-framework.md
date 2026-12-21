@@ -1,7 +1,7 @@
 ---
 id: skill-12-evaluation-framework-199938db33
 purpose: 12 evaluation framework
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-a-agriculture-and-farming-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-a-agriculture-and-farming-deep-dive/SKILL.md
 requires: ["skill-11-people-culture-and-institutions-2c4efa04e2"]
 links: ["skill-13-integrated-farm-design-72bd92326f"]
 ---

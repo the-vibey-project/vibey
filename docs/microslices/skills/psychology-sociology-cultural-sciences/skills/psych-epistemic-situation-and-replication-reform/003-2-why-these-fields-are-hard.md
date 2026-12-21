@@ -1,7 +1,7 @@
 ---
 id: skill-2-why-these-fields-are-hard-3fe1250632
 purpose: 2 why these fields are hard
-source: src/vibey_tools/skills/plugins/psychology-sociology-cultural-sciences/skills/psych-epistemic-situation-and-replication-reform/SKILL.md
+source: plugins/psychology-sociology-cultural-sciences/skills/psych-epistemic-situation-and-replication-reform/SKILL.md
 requires: ["skill-1-the-epistemic-situation-5f019647a2"]
 links: ["skill-3-what-reform-changed-700eec5223"]
 ---

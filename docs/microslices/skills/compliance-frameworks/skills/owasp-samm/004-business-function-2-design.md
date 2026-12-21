@@ -1,7 +1,7 @@
 ---
 id: skill-business-function-2-design-cf53d1a630
 purpose: business function 2 design
-source: src/vibey_tools/skills/plugins/compliance-frameworks/skills/owasp-samm/SKILL.md
+source: plugins/compliance-frameworks/skills/owasp-samm/SKILL.md
 requires: ["skill-business-function-1-governance-1ec3586e42"]
 links: ["skill-business-function-3-implementation-29f089687d"]
 ---

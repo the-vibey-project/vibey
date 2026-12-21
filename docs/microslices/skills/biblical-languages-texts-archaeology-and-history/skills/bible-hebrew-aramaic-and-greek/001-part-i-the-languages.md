@@ -1,7 +1,7 @@
 ---
 id: skill-part-i-the-languages-787a3cf871
 purpose: part i the languages
-source: src/vibey_tools/skills/plugins/biblical-languages-texts-archaeology-and-history/skills/bible-hebrew-aramaic-and-greek/SKILL.md
+source: plugins/biblical-languages-texts-archaeology-and-history/skills/bible-hebrew-aramaic-and-greek/SKILL.md
 requires: []
 links: ["skill-1-biblical-hebrew-and-biblical-aramaic-f0da8ef5a2"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-3-operations-and-organization-fefc7fc977
 purpose: 3 operations and organization
-source: src/vibey_tools/skills/plugins/business-marketing-sales-law/skills/biz-models-strategy-operations-and-financing/SKILL.md
+source: plugins/business-marketing-sales-law/skills/biz-models-strategy-operations-and-financing/SKILL.md
 requires: ["skill-2-strategy-7679d67ef5"]
 links: ["skill-4-financing-ffd4f917d3"]
 ---

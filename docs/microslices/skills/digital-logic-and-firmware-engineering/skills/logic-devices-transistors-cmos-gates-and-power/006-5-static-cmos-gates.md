@@ -1,7 +1,7 @@
 ---
 id: skill-5-static-cmos-gates-adb0daf92c
 purpose: 5 static cmos gates
-source: src/vibey_tools/skills/plugins/digital-logic-and-firmware-engineering/skills/logic-devices-transistors-cmos-gates-and-power/SKILL.md
+source: plugins/digital-logic-and-firmware-engineering/skills/logic-devices-transistors-cmos-gates-and-power/SKILL.md
 requires: ["skill-4-mosfet-switching-behaviour-8ebb7e8ce9"]
 links: ["skill-6-sizing-and-drive-strength-36127acc66"]
 ---

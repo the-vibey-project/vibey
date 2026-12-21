@@ -22,33 +22,32 @@ class RunnerFact:
     needle: str
 
 
-_CLAUDE = "src/vibey_runners/claude/src/claudeloop"
-_CLAUDE_RUN = f"{_CLAUDE}/cli/commands/run.py"
-_CLAUDE_PROMPT = f"{_CLAUDE}/cli/commands/prompt.py"
-_CLAUDE_RESOURCES = f"{_CLAUDE}/infrastructure/resources/adapter.py"
+_CLAUDE_RUN = "src/vibey/cli/claudeloop/services/run.py"
+_CLAUDE_PROMPT = "src/vibey/cli/claudeloop/services/prompt_support.py"
+_CLAUDE_RESOURCES = "src/vibey/infrastructure/claudeloop/services/resource_port_adapter.py"
 # SP-LOOPS Phase 4: the overlay that lays the run's snapshot over every connect, and the MCP
 # transports its servers are given.
-_CLAUDE_OVERLAY = f"{_CLAUDE}/infrastructure/agent/capability_overlay.py"
-_CLAUDE_MCP = f"{_CLAUDE}/domain/mcp_config.py"
-_CODEX_ARGV = "src/vibey_runners/codex/src/codexloop/infrastructure/agent/argv.py"
-_CODEX_PROMPT = "src/vibey_runners/codex/src/codexloop/cli/commands/prompt.py"
-_LOCAL_TOOLS = "src/vibey_runners/qwen/src/qwenloop/infrastructure/tools.py"
-_LOCAL_RUNNER = "src/vibey_runners/qwen/src/qwenloop/application/runner.py"
+_CLAUDE_OVERLAY = "src/vibey/infrastructure/claudeloop/services/capability_options_overlay.py"
+_CLAUDE_MCP = "src/vibey/domain/claudeloop/services/mcp_config_translator.py"
+_CODEX_ARGV = "src/vibey/infrastructure/codexloop/services/exec_opts.py"
+_CODEX_PROMPT = "src/vibey/cli/codexloop/services/codexloop_prompt.py"
+_LOCAL_TOOLS = "src/vibey/infrastructure/qwenloop/services/sandbox_tools.py"
+_LOCAL_RUNNER = "src/vibey/application/qwenloop/services/autonomous_runner.py"
 # SP-LOOPS Phase 5: the flag the local runner takes its snapshot by, and the MCP client in common
 # its servers are reached through -- the HTTP transport's session and the scrubbed launcher argv
 # a stdio server is started with.
-_LOCAL_APP = "src/vibey_runners/qwen/src/qwenloop/cli/app.py"
-_COMMON_MCP = "src/vibey_runners/common/src/vibey_runners/common/mcp"
+_LOCAL_APP = "src/vibey/cli/qwenloop/controllers/qwenloop_app.py"
+_COMMON_MCP = "src/vibey/mcp/runners/services"
 _COMMON_HTTP = f"{_COMMON_MCP}/http_transport.py"
 _COMMON_TRANSPORTS = f"{_COMMON_MCP}/mcp_transport_factory.py"
 # `plugins: skills-context` is vibey's own code, not a runner's: the BUILD handler appends the
 # vibey-skills context packet to the plan's text, whichever engine then runs it.
-_SKILLS_CONTEXT_SOURCE = "src/vibey/application/build_implement_handler.py"
+_SKILLS_CONTEXT_SOURCE = "src/vibey/application/engine/services/build_implement_handler.py"
 # SP-LOOPS Phase 6, Task 6: claudeloop's web search is the `vibey-web` connector vibey's BUILD
 # handler adds to the run's snapshot, and the web-only `vibey mcp --scope web` it starts.
 _BUILD_HANDLER = _SKILLS_CONTEXT_SOURCE
-_WEB_CONNECTOR = "src/vibey/application/web_connector.py"
-_WEB_SCOPE = "src/vibey/cli/mcp.py"
+_WEB_CONNECTOR = "src/vibey/application/engine/services/web_connector.py"
+_WEB_SCOPE = "src/vibey/cli/engine/services/mcp.py"
 _SKILLS_CONTEXT_NEEDLE = 'prompt = f"{prompt.rstrip()}\\n\\n{context.markdown.lstrip()}"'
 
 

@@ -11,11 +11,13 @@ from pathlib import Path
 
 import pytest
 
-from vibey.domain.searxng import SEARXNG_IMAGE, SearxngProvision
-from vibey.infrastructure.searxng.searxng_files import SearxngFiles
-from vibey.infrastructure.web.search import DEFAULT_SEARXNG_URL, WebSearchSettings
+from vibey.domain.engine.models.searxng_provision import SearxngProvision
+from vibey.domain.engine.services.searxng import Searxng
+from vibey.infrastructure.engine.models.web_search_settings import WebSearchSettings
+from vibey.infrastructure.engine.services.search import Search
+from vibey.infrastructure.engine.services.searxng_files import SearxngFiles
 
-IMAGE = SEARXNG_IMAGE
+IMAGE = Searxng.SEARXNG_IMAGE
 _REAL_PERSONAL = SearxngFiles.__dict__["personal"]
 """Read at import, before the suite's hermetic fixture stands in for it."""
 MINE = SearxngProvision(IMAGE, 28199, "vibey-" + "1" * 32, "dev.vibey.searxng", "/usr/bin/podman")
@@ -53,7 +55,7 @@ def test_with_nothing_provisioned_search_asks_the_default(
 ) -> None:
     _person(tmp_path, monkeypatch)
     settings = WebSearchSettings.from_environment({})
-    assert (settings.searxng_url, settings.searxng_instance) == (DEFAULT_SEARXNG_URL, None)
+    assert (settings.searxng_url, settings.searxng_instance) == (Search.DEFAULT_SEARXNG_URL, None)
     assert not settings.provisioned
 
 
@@ -73,8 +75,8 @@ def test_the_persons_record_gives_the_url_and_the_marker(
     [
         ({"VIBEY_SEARXNG_URL": "http://127.0.0.1:9999"}, "http://127.0.0.1:9999", None),
         ({"WEBSEARCH_SEARXNG_URL": "http://127.0.0.1:9999"}, "http://127.0.0.1:9999", None),
-        ({"VIBEY_SEARXNG_INSTANCE": "their-own"}, DEFAULT_SEARXNG_URL, "their-own"),
-        ({"WEBSEARCH_SEARXNG_INSTANCE": "their-own"}, DEFAULT_SEARXNG_URL, "their-own"),
+        ({"VIBEY_SEARXNG_INSTANCE": "their-own"}, Search.DEFAULT_SEARXNG_URL, "their-own"),
+        ({"WEBSEARCH_SEARXNG_INSTANCE": "their-own"}, Search.DEFAULT_SEARXNG_URL, "their-own"),
     ],
 )
 def test_the_persons_environment_wins_over_the_record(
@@ -99,7 +101,7 @@ def test_a_record_vibey_would_not_have_written_is_ignored(
         json.dumps({"image": IMAGE, "port": "80@evil.example", "marker": "x"}), "utf-8"
     )
     settings = WebSearchSettings.from_environment({})
-    assert (settings.searxng_url, settings.provisioned) == (DEFAULT_SEARXNG_URL, False)
+    assert (settings.searxng_url, settings.provisioned) == (Search.DEFAULT_SEARXNG_URL, False)
 
 
 def test_a_hostile_project_cannot_stand_in_for_the_persons_record(
@@ -125,7 +127,8 @@ def test_the_default_reader_is_the_persons_own_folder(
     """Put back what the suite's hermetic fixture stands in for, and look where it looks."""
     monkeypatch.setattr(SearxngFiles, "personal", _REAL_PERSONAL)
     monkeypatch.setattr(
-        "vibey.infrastructure.user_config_folder.user_config_path", lambda name: tmp_path / name
+        "vibey.infrastructure.engine.services.user_config_folder.user_config_path",
+        lambda name: tmp_path / name,
     )
     _provision(SearxngFiles(tmp_path / "vibey" / "searxng"))
     assert WebSearchSettings.from_environment({}).searxng_instance == MINE.marker
@@ -140,4 +143,4 @@ def test_a_fifo_for_a_record_never_hangs_search(
     files.folder.mkdir(parents=True, mode=0o700)
     os.mkfifo(files.folder / "provision.json", 0o600)
     settings = WebSearchSettings.from_environment({})
-    assert (settings.searxng_url, settings.provisioned) == (DEFAULT_SEARXNG_URL, False)
+    assert (settings.searxng_url, settings.provisioned) == (Search.DEFAULT_SEARXNG_URL, False)

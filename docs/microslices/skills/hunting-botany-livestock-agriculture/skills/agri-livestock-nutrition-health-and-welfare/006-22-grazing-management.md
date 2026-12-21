@@ -1,7 +1,7 @@
 ---
 id: skill-22-grazing-management-ba1e2fa3e2
 purpose: 22 grazing management
-source: src/vibey_tools/skills/plugins/hunting-botany-livestock-agriculture/skills/agri-livestock-nutrition-health-and-welfare/SKILL.md
+source: plugins/hunting-botany-livestock-agriculture/skills/agri-livestock-nutrition-health-and-welfare/SKILL.md
 requires: ["skill-21-livestock-genetics-2cac5c73ed"]
 links: ["skill-23-welfare-0c7c553b13"]
 ---

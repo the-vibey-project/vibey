@@ -1,7 +1,7 @@
 ---
 id: skill-the-one-rule-that-matters-most-f75d5c2005
 purpose: the one rule that matters most
-source: src/vibey_tools/skills/plugins/currency-research/skills/research-search-and-source-quality/SKILL.md
+source: plugins/currency-research/skills/research-search-and-source-quality/SKILL.md
 requires: []
 links: ["skill-constructing-the-search-1458ae774e"]
 ---

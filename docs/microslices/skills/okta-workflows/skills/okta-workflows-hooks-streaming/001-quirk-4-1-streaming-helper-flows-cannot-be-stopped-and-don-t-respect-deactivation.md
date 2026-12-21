@@ -1,7 +1,7 @@
 ---
 id: skill-quirk-4-1-streaming-helper-flows-cannot-be-stopped-and-don-t-respect-deactivation-f508bad04d
 purpose: quirk 4 1 streaming helper flows cannot be stopped and don t respect deactivation
-source: src/vibey_tools/skills/plugins/okta-workflows/skills/okta-workflows-hooks-streaming/SKILL.md
+source: plugins/okta-workflows/skills/okta-workflows-hooks-streaming/SKILL.md
 requires: []
 links: ["skill-quirk-4-2-streaming-helper-flow-contract-is-rigid-inputs-must-be-named-record-and-state-both-object-6d3f511981"]
 ---

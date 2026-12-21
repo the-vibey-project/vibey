@@ -1,7 +1,7 @@
 ---
 id: skill-23-high-speed-rail-9c51e55ef7
 purpose: 23 high speed rail
-source: src/vibey_tools/skills/plugins/locomotion-and-train-technologies/skills/rail-rolling-stock-braking-capacity-and-service-types/SKILL.md
+source: plugins/locomotion-and-train-technologies/skills/rail-rolling-stock-braking-capacity-and-service-types/SKILL.md
 requires: ["skill-22-maintenance-f2a356e58b"]
 links: ["skill-24-urban-rail-f5df14b4e9"]
 ---

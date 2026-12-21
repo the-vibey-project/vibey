@@ -1,7 +1,7 @@
 ---
 id: skill-5-carbohydrates-and-fibre-1798abbd40
 purpose: 5 carbohydrates and fibre
-source: src/vibey_tools/skills/plugins/food-and-nutrition-science/skills/nutrition-macronutrients-vitamins-minerals-and-supplements/SKILL.md
+source: plugins/food-and-nutrition-science/skills/nutrition-macronutrients-vitamins-minerals-and-supplements/SKILL.md
 requires: ["skill-4-protein-and-amino-acids-335f5af680"]
 links: ["skill-6-fats-and-lipids-484c9b28d4"]
 ---

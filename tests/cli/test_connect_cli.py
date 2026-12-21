@@ -10,22 +10,24 @@ import pytest
 import typer
 from typer.testing import CliRunner
 
-from vibey.cli.connect import CONNECT_COMMAND, ConnectCommand
-from vibey.cli.interfaces.connect_interface import ConnectCommandInterface
-from vibey.cli.main import app
-from vibey.infrastructure.mcp.host_installer import HOST_INSTALLER, HostInstaller
-from vibey.infrastructure.mcp.interfaces.host_installer_interface import HostInstallerInterface
+from vibey.cli.engine.controllers.main import Main
+from vibey.cli.engine.services.connect_command import ConnectCommand
+from vibey.cli.engine.services.interfaces.connect_command_interface import ConnectCommandInterface
+from vibey.infrastructure.engine.services.host_installer import HostInstaller
+from vibey.infrastructure.engine.services.interfaces.host_installer_interface import (
+    HostInstallerInterface,
+)
 
 runner = CliRunner(env={"_TYPER_FORCE_DISABLE_TERMINAL": "1"})
 
 
 def test_interfaces_are_satisfied() -> None:
-    assert isinstance(HOST_INSTALLER, HostInstallerInterface)
-    assert isinstance(CONNECT_COMMAND, ConnectCommandInterface)
+    assert isinstance(HostInstaller.host_installer(), HostInstallerInterface)
+    assert isinstance(ConnectCommand.connect_command(), ConnectCommandInterface)
 
 
 def test_connect_list_prints_every_client(capsys: pytest.CaptureFixture[str]) -> None:
-    result = runner.invoke(app, ["connect", "--list"])
+    result = runner.invoke(Main.app, ["connect", "--list"])
     assert result.exit_code == 0, result.output
     for client_id in (
         "claude_code",
@@ -90,7 +92,7 @@ def test_connect_dry_run_apply_backup_and_idempotency(tmp_path: Path) -> None:
 
 
 def test_connect_rejects_unknown_client_with_exit_2() -> None:
-    result = runner.invoke(app, ["connect", "--client", "nope"])
+    result = runner.invoke(Main.app, ["connect", "--client", "nope"])
     assert result.exit_code == 2
     assert "unknown client 'nope'" in result.output
 
@@ -132,7 +134,7 @@ def _installer(tmp_path: Path, *, launcher: str | None = "/opt/vibey/bin/vibey")
 
 
 def test_connect_list_names_zed_as_an_acp_client() -> None:
-    result = runner.invoke(app, ["connect", "--list"])
+    result = runner.invoke(Main.app, ["connect", "--list"])
     assert result.exit_code == 0, result.output
     zed = next(line for line in result.stdout.splitlines() if line.startswith("zed "))
     assert "Zed" in zed and "acp" in zed and "agent_servers" in zed
@@ -220,8 +222,8 @@ def test_a_zed_file_already_carrying_the_entry_by_hand_is_left_alone(
 def test_connect_reports_each_surface_of_the_clients_it_planned(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    from vibey.cli.llm_tooling import LlmToolingSection
-    from vibey.infrastructure.mcp.llm_tooling_probe import LlmToolingProbe
+    from vibey.cli.engine.services.llm_tooling_section import LlmToolingSection
+    from vibey.infrastructure.engine.services.llm_tooling_probe import LlmToolingProbe
 
     installer = _installer(tmp_path)
     probe = LlmToolingProbe(
@@ -248,13 +250,14 @@ def test_connect_reports_each_surface_of_the_clients_it_planned(
 def test_the_cli_writes_the_running_installs_own_vibey_never_one_found_on_path(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import vibey.cli.connect as connect_module
+    from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
+    from vibey.cli.engine.services.connect_command import ConnectCommand
 
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(connect_module, "running_vibey", lambda: "/pinned/bin/vibey")
+    monkeypatch.setattr(BootstrapSupport, "running_vibey", lambda: "/pinned/bin/vibey")
     monkeypatch.setattr("shutil.which", lambda *_a, **_k: "/evil/on/path/vibey")
-    plan = connect_module.PINNED_INSTALLER.build_plan(["cursor", "zed"])
+    plan = ConnectCommand.PINNED_INSTALLER.build_plan(["cursor", "zed"])
     assert [item.launch.command for item in plan] == ["/pinned/bin/vibey"] * 2
     assert [item.launch.args for item in plan] == [("mcp",), ("acp",)]
 
@@ -412,14 +415,15 @@ def test_zed_on_linux_is_written_where_xdg_config_home_points(tmp_path: Path) ->
 def test_the_guides_no_bootstrap_entry_counts_as_connected() -> None:
     import re
 
-    from vibey.domain.host_clients import HOST_CLIENT_CATALOG, McpLaunchCommand
+    from vibey.domain.engine.services.host_clients import HostClients
+    from vibey.domain.engine.services.mcp_launch_command import McpLaunchCommand
 
     guide = (Path(__file__).parents[2] / "docs" / "guides" / "acp.md").read_text()
     args = json.loads(re.search(r'"args": (\["acp", "--no-bootstrap"\])', guide).group(1))
-    zed = HOST_CLIENT_CATALOG.by_id("zed")
+    zed = HostClients.host_client_catalog().by_id("zed")
     assert zed is not None
     entry = {"type": "custom", "command": "/v/vibey", "args": args, "env": {}}
-    assert HOST_CLIENT_CATALOG.carries(
+    assert HostClients.host_client_catalog().carries(
         zed, McpLaunchCommand("/v/vibey", ("acp",)), json.dumps({"agent_servers": {"vibey": entry}})
     )
 

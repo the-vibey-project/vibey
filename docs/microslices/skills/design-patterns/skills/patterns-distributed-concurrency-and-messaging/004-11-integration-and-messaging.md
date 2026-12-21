@@ -1,7 +1,7 @@
 ---
 id: skill-11-integration-and-messaging-a44a5701fe
 purpose: 11 integration and messaging
-source: src/vibey_tools/skills/plugins/design-patterns/skills/patterns-distributed-concurrency-and-messaging/SKILL.md
+source: plugins/design-patterns/skills/patterns-distributed-concurrency-and-messaging/SKILL.md
 requires: ["skill-10-concurrency-patterns-7ddc3dad7f"]
 links: []
 ---

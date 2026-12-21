@@ -8,7 +8,7 @@ its idempotency class. "The client, the lane, the codec and the redaction all re
 is the one definition of the surface wire, and the lane validates every request against it
 before calling anything ("Security impact", last bullet: "The operation names a method from a
 fixed table, never an attribute taken from a message"). The surfaces are 8.f's list
-(`src/vibey_tools/gh/docs/doctrines.md`, "8.f"); the bus is exempt by that same text ("The
+(`docs/governance/doctrines.md`, "8.f"); the bus is exempt by that same text ("The
 bus itself, RabbitMQ, is the one surface that cannot be driven by itself"). The ports are
 `src/vibey/application/interfaces/{tracker,docs,secrets,files,email,sms,messaging,config_store,cache,blob,siem}.py`.
 ADR-0047 lane S02.

@@ -1,7 +1,7 @@
 ---
 id: skill-3-shading-and-pbr-9a061209f6
 purpose: 3 shading and pbr
-source: src/vibey_tools/skills/plugins/graphics-and-vision/skills/gfx-transforms-rasterization-and-rendering/SKILL.md
+source: plugins/graphics-and-vision/skills/gfx-transforms-rasterization-and-rendering/SKILL.md
 requires: ["skill-2-rasterization-330f988324"]
 links: ["skill-4-ray-tracing-and-the-rendering-equation-0089667957"]
 ---

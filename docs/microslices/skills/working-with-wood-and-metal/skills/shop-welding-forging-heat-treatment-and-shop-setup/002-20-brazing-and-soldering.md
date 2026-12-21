@@ -1,7 +1,7 @@
 ---
 id: skill-20-brazing-and-soldering-698479f19e
 purpose: 20 brazing and soldering
-source: src/vibey_tools/skills/plugins/working-with-wood-and-metal/skills/shop-welding-forging-heat-treatment-and-shop-setup/SKILL.md
+source: plugins/working-with-wood-and-metal/skills/shop-welding-forging-heat-treatment-and-shop-setup/SKILL.md
 requires: ["skill-19-welding-processes-daf9e327dd"]
 links: ["skill-21-forming-and-forging-1215ee924f"]
 ---

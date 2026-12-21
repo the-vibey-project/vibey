@@ -1,7 +1,7 @@
 ---
 id: skill-22-misconceptions-9add343b62
 purpose: 22 misconceptions
-source: src/vibey_tools/skills/plugins/calculus-geometry-algebra/skills/math-reference/SKILL.md
+source: plugins/calculus-geometry-algebra/skills/math-reference/SKILL.md
 requires: []
 links: ["skill-23-formulas-b9f90779e1"]
 ---

@@ -7,17 +7,16 @@ from collections.abc import Sequence
 
 import pytest
 
-from vibey.infrastructure.interfaces.worker_processes_interface import (
-    ProcessTableInterface,
+from vibey.infrastructure.engine.models.process_info import ProcessInfo
+from vibey.infrastructure.engine.services.interfaces.ps_process_table_interface import (
+    PsProcessTableInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.worker_stopper_interface import (
     WorkerStopperInterface,
 )
-from vibey.infrastructure.worker_processes import (
-    ProcessInfo,
-    PsProcessTable,
-    WorkerStopper,
-    is_vibey_worker,
-    worker_scope,
-)
+from vibey.infrastructure.engine.services.ps_process_table import PsProcessTable
+from vibey.infrastructure.engine.services.worker_processes import WorkerProcesses
+from vibey.infrastructure.engine.services.worker_stopper import WorkerStopper
 
 ME = 501
 WORKER = ("/x/.venv/bin/vibey", "-vvv", "worker", "--project", "p")
@@ -35,12 +34,12 @@ def _row(
         WORKER,
         ("uv", "run", "vibey", "worker"),
         ("caffeinate", "-i", "uv", "run", "vibey", "-vvv", "worker", "--ignore-sabbath"),
-        ("python", "-m", "vibey.cli.main", "worker"),
+        ("python", "-m", "vibey.cli.engine.controllers.main", "worker"),
         ("python", "-m", "vibey", "worker"),
     ],
 )
 def test_a_vibey_command_line_whose_command_is_worker_is_a_worker(argv: tuple[str, ...]) -> None:
-    assert is_vibey_worker(argv)
+    assert WorkerProcesses.is_vibey_worker(argv)
 
 
 @pytest.mark.parametrize(
@@ -57,7 +56,7 @@ def test_a_vibey_command_line_whose_command_is_worker_is_a_worker(argv: tuple[st
     ],
 )
 def test_other_commands_that_merely_mention_the_words_are_not(argv: tuple[str, ...]) -> None:
-    assert not is_vibey_worker(argv)
+    assert not WorkerProcesses.is_vibey_worker(argv)
 
 
 def test_the_process_table_is_read_through_ps_and_odd_rows_are_skipped() -> None:
@@ -244,7 +243,7 @@ def test_a_zero_grace_goes_straight_to_sigkill_for_what_is_left() -> None:
 
 def test_the_real_table_and_stopper_keep_their_declared_seams() -> None:
     table = PsProcessTable()
-    assert isinstance(table, ProcessTableInterface)
+    assert isinstance(table, PsProcessTableInterface)
     assert isinstance(WorkerStopper(table=table, uid=ME, pid=1), WorkerStopperInterface)
 
 
@@ -265,7 +264,7 @@ def test_the_real_table_and_stopper_keep_their_declared_seams() -> None:
 def test_a_workers_scope_is_what_follows_the_word_worker(
     argv: tuple[str, ...], scope: str | None
 ) -> None:
-    assert worker_scope(argv) == scope
+    assert WorkerProcesses.worker_scope(argv) == scope
 
 
 def _scoped_machine() -> list[ProcessInfo]:

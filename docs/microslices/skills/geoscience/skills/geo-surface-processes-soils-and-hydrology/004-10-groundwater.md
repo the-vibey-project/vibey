@@ -1,7 +1,7 @@
 ---
 id: skill-10-groundwater-152e6e01f4
 purpose: 10 groundwater
-source: src/vibey_tools/skills/plugins/geoscience/skills/geo-surface-processes-soils-and-hydrology/SKILL.md
+source: plugins/geoscience/skills/geo-surface-processes-soils-and-hydrology/SKILL.md
 requires: ["skill-9-surface-hydrology-a56b250101"]
 links: []
 ---

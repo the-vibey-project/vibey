@@ -1,7 +1,7 @@
 ---
 id: skill-cross-references-78ff51f6b5
 purpose: cross references
-source: src/vibey_tools/skills/plugins/military-space-rockets-and-fusion/skills/endeavour-the-martian-environment-and-in-situ-resources/SKILL.md
+source: plugins/military-space-rockets-and-fusion/skills/endeavour-the-martian-environment-and-in-situ-resources/SKILL.md
 requires: ["skill-30-mars-resources-and-in-situ-resource-utilisation-861d2a4f7b"]
 links: []
 ---

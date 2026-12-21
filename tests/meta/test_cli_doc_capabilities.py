@@ -9,16 +9,9 @@ row does not name is a key a reader of the document has no description of.
 from dataclasses import fields
 from pathlib import Path
 
-from vibey_runners.common.capabilities.bundle import (
-    CAPABILITY_ANSWER_TOKENS_CEILING,
-    CAPABILITY_ANSWER_TOKENS_FLOOR,
-    CAPABILITY_PROMPT_TOKENS_CEILING,
-    CAPABILITY_PROMPT_TOKENS_FLOOR,
-    DEFAULT_CAPABILITY_ANSWER_TOKENS,
-    DEFAULT_CAPABILITY_PROMPT_TOKENS,
-)
-
-from vibey.domain.engine import EngineAffordances, PluginSystem
+from vibey.capabilities.runners.services.bundle_spec import BundleSpec
+from vibey.domain.engine.models.plugin_system import PluginSystem
+from vibey.domain.engine.services.engine_affordances import EngineAffordances
 
 REPO = Path(__file__).resolve().parents[2]
 CLI_DOC = REPO / "docs" / "reference" / "cli.md"
@@ -102,21 +95,24 @@ def test_the_configuration_doc_names_both_token_budgets_with_their_defaults() ->
     for key, default, floor, ceiling in (
         (
             "capability_prompt_tokens",
-            DEFAULT_CAPABILITY_PROMPT_TOKENS,
-            CAPABILITY_PROMPT_TOKENS_FLOOR,
-            CAPABILITY_PROMPT_TOKENS_CEILING,
+            BundleSpec.DEFAULT_CAPABILITY_PROMPT_TOKENS,
+            BundleSpec.CAPABILITY_PROMPT_TOKENS_FLOOR,
+            BundleSpec.CAPABILITY_PROMPT_TOKENS_CEILING,
         ),
         (
             "capability_answer_tokens",
-            DEFAULT_CAPABILITY_ANSWER_TOKENS,
-            CAPABILITY_ANSWER_TOKENS_FLOOR,
-            CAPABILITY_ANSWER_TOKENS_CEILING,
+            BundleSpec.DEFAULT_CAPABILITY_ANSWER_TOKENS,
+            BundleSpec.CAPABILITY_ANSWER_TOKENS_FLOOR,
+            BundleSpec.CAPABILITY_ANSWER_TOKENS_CEILING,
         ),
     ):
         row = _row(CONFIGURATION_DOC, f"| `{key}` | `{default}` |")
         assert f"from {floor} to {ceiling}" in row, row
         assert "claudeloop ignores" in row, row
-    assert (DEFAULT_CAPABILITY_PROMPT_TOKENS, DEFAULT_CAPABILITY_ANSWER_TOKENS) == (3072, 3000)
+    assert (
+        BundleSpec.DEFAULT_CAPABILITY_PROMPT_TOKENS,
+        BundleSpec.DEFAULT_CAPABILITY_ANSWER_TOKENS,
+    ) == (3072, 3000)
 
 
 def test_adr_0092_carries_the_2026_11_25_amendment_and_marks_both_bullets() -> None:

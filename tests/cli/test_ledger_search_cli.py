@@ -12,31 +12,30 @@ import asyncpg
 import pytest
 from typer.testing import CliRunner
 
-from vibey.bootstrap import build_app, database_url
-from vibey.cli.interfaces import (
+from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
+from vibey.cli.engine.controllers.main import Main
+from vibey.cli.engine.services.interfaces.ledger_search_command_interface import (
     LedgerSearchCommandInterface,
+)
+from vibey.cli.engine.services.interfaces.ledger_search_presenter_interface import (
     LedgerSearchPresenterInterface,
+)
+from vibey.cli.engine.services.interfaces.time_bound_parser_interface import (
     TimeBoundParserInterface,
 )
-from vibey.cli.ledger_search import (
-    LEDGER_SEARCH,
-    PRESENTER,
-    TIME_BOUNDS,
-    LedgerSearchPresenter,
-    TimeBoundParser,
-)
-from vibey.cli.main import app
-from vibey.domain.engine import EngineId
-from vibey.domain.ledger import (
-    EventKind,
-    LedgerEvent,
-    Provenance,
-    UnrecognizedEventKind,
-    digest_event,
-)
-from vibey.domain.ledger_query import InvalidLedgerQuery, LedgerSearchResult
-from vibey.domain.phase import Phase
-from vibey.infrastructure.engines.tailer import LedgerEventDraft
+from vibey.cli.engine.services.ledger_search_presenter import LedgerSearchPresenter
+from vibey.cli.engine.services.ledger_search_support import LedgerSearchSupport
+from vibey.cli.engine.services.time_bound_parser import TimeBoundParser
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.invalid_ledger_query import InvalidLedgerQuery
+from vibey.domain.engine.models.ledger_event import LedgerEvent
+from vibey.domain.engine.models.ledger_search_result import LedgerSearchResult
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.models.unrecognized_event_kind import UnrecognizedEventKind
+from vibey.domain.engine.services.ledger import Ledger
+from vibey.infrastructure.engine.models.ledger_event_draft import LedgerEventDraft
 
 pytestmark = pytest.mark.integration
 # See tests/cli/test_operational_commands.py: CI's GITHUB_ACTIONS makes typer
@@ -52,7 +51,7 @@ async def _use_test_database(monkeypatch: pytest.MonkeyPatch) -> None:
         f"postgresql://{os.environ.get('USER', 'postgres')}@localhost:5432/vibey_test",
     )
     monkeypatch.setenv("VIBEY_PG_URL", url)
-    conn = await asyncpg.connect(database_url())
+    conn = await asyncpg.connect(BootstrapSupport.database_url())
     await conn.execute("DROP SCHEMA IF EXISTS public CASCADE")
     await conn.execute("CREATE SCHEMA IF NOT EXISTS public")
     await conn.close()
@@ -72,14 +71,14 @@ def _draft(project_id: UUID, minute: int, **overrides: object) -> LedgerEventDra
         "provenance": Provenance.TRUSTED,
         "produced_at": T0 + timedelta(minutes=minute),
         "payload": payload,
-        "digest": digest_event(payload),  # type: ignore[arg-type]
+        "digest": Ledger.digest_event(payload),  # type: ignore[arg-type]
     }
     fields.update(overrides)
     return LedgerEventDraft(**fields)  # type: ignore[arg-type]
 
 
 async def _seed(tmp_path: Path, name: str = "search-proj") -> tuple[UUID, list[LedgerEvent]]:
-    async with build_app() as resources:
+    async with BootstrapSupport.build_app() as resources:
         project = await resources.projects.create(
             name, tmp_path, max_cycles=5, config={"project": {"name": name}}
         )
@@ -102,7 +101,7 @@ async def _seed(tmp_path: Path, name: str = "search-proj") -> tuple[UUID, list[L
 
 
 def _search(*args: str) -> tuple[int, str]:
-    result = runner.invoke(app, ["ledger", "search", *args])
+    result = runner.invoke(Main.app, ["ledger", "search", *args])
     return result.exit_code, result.output
 
 
@@ -213,7 +212,7 @@ def test_json_carries_every_field_of_every_event(tmp_path: Path) -> None:
 async def _seed_with_a_newer_kind(tmp_path: Path) -> UUID:
     pid, _ = await _seed(tmp_path)
     payload = {"transcript_ref": "runs/1/t.jsonl"}
-    async with build_app() as resources, resources.ledger._pool.acquire() as conn:
+    async with BootstrapSupport.build_app() as resources, resources.ledger._pool.acquire() as conn:
         # A newer vibey's appender, through the same SQL function.
         await conn.execute(
             "SELECT append_event($1, 1, 'build', 'FutureKindX', 'claudeloop', NULL, NULL, "
@@ -221,7 +220,7 @@ async def _seed_with_a_newer_kind(tmp_path: Path) -> UUID:
             pid,
             T0 + timedelta(minutes=3),
             json.dumps(payload),
-            digest_event(payload),
+            Ledger.digest_event(payload),
         )
     return pid
 
@@ -240,7 +239,7 @@ def test_the_ledger_stays_searchable_with_a_kind_this_vibey_does_not_know(
 def test_a_kind_this_vibey_does_not_know_is_found_by_its_exact_text(tmp_path: Path) -> None:
     pid = asyncio.run(_seed_with_a_newer_kind(tmp_path))
 
-    result = runner.invoke(app, ["ledger", "search", str(pid), "--kind", "FutureKindX"])
+    result = runner.invoke(Main.app, ["ledger", "search", str(pid), "--kind", "FutureKindX"])
     assert result.exit_code == 0, result.output
     assert "#4 " in result.stdout
     assert result.stdout.strip().endswith("1 matching event")
@@ -253,7 +252,9 @@ def test_a_kind_this_vibey_does_not_know_is_found_by_its_exact_text(tmp_path: Pa
 def test_json_stays_one_document_when_a_kind_is_matched_literally(tmp_path: Path) -> None:
     pid = asyncio.run(_seed_with_a_newer_kind(tmp_path))
 
-    result = runner.invoke(app, ["ledger", "search", str(pid), "--kind", "FutureKindX", "--json"])
+    result = runner.invoke(
+        Main.app, ["ledger", "search", str(pid), "--kind", "FutureKindX", "--json"]
+    )
     assert result.exit_code == 0, result.output
     document = json.loads(result.stdout)
     assert [record["kind"] for record in document["events"]] == ["FutureKindX"]
@@ -313,7 +314,7 @@ def test_a_limit_below_one_is_refused_by_typer() -> None:
 
 
 def test_search_is_listed_under_ledger() -> None:
-    result = runner.invoke(app, ["ledger", "--help"])
+    result = runner.invoke(Main.app, ["ledger", "--help"])
     assert result.exit_code == 0
     assert "search" in result.output
 
@@ -344,7 +345,7 @@ def test_the_digest_width_is_configurable() -> None:
         provenance=Provenance.AGENT,
         produced_at=T0,
         payload={},
-        digest=digest_event({}),
+        digest=Ledger.digest_event({}),
     )
     result = LedgerSearchResult(events=(event,), truncated=False)
     line = LedgerSearchPresenter(digest_width=4).human(result)[0]
@@ -355,6 +356,6 @@ def test_the_digest_width_is_configurable() -> None:
 
 
 def test_the_classes_satisfy_their_declared_seams() -> None:
-    assert isinstance(LEDGER_SEARCH, LedgerSearchCommandInterface)
-    assert isinstance(PRESENTER, LedgerSearchPresenterInterface)
-    assert isinstance(TIME_BOUNDS, TimeBoundParserInterface)
+    assert isinstance(LedgerSearchSupport.ledger_search_instance(), LedgerSearchCommandInterface)
+    assert isinstance(LedgerSearchSupport.presenter(), LedgerSearchPresenterInterface)
+    assert isinstance(LedgerSearchSupport.time_bounds(), TimeBoundParserInterface)

@@ -2,7 +2,7 @@
 test(claudeloop): `claudeloop run` takes its logging, config, plan parser and bootstrap from a typer-context composition, and test_run_cmd.py patches nothing
 
 ## Why
-claudeloop (`src/vibey_runners/claude`) has 219 `patch` calls and 212 mocks. One file carries
+claudeloop (`src/vibey/domain/claudeloop`) has 219 `patch` calls and 212 mocks. One file carries
 the most: `tests/cli/test_run_cmd.py` (109). It patches the names that
 `claudeloop/cli/commands/run.py` imports:
 - `configure_logging` ×13;
@@ -49,7 +49,7 @@ establishes the composition seam for the CLI, and converts the `run` command.
   `tests/patching_baseline.json`, `tests/cli/test_run_cmd.py`.
 
 ## Acceptance criteria
-- [ ] `grep -cE "patch\(|MagicMock|monkeypatch.setattr" src/vibey_runners/claude/tests/cli/test_run_cmd.py` prints `0`.
+- [ ] `grep -cE "patch\(|MagicMock|monkeypatch.setattr" tests/claudeloop/cli/test_run_cmd.py` prints `0`.
 - [ ] claudeloop's CI row passes on 3.12 (its floor): `mypy --strict`, `lint-imports`, `bandit`, the suite, and the frontmatter check.
 
 ## Tests to write first (TDD)
@@ -59,8 +59,8 @@ establishes the composition seam for the CLI, and converts the `run` command.
 - `test_run_reads_every_collaborator_from_the_composition`
 
 ## Checks the lane must run (all must pass)
-    cd src/vibey_runners/claude && pip install -e ../common && pip install -e ".[dev]" && python -m pytest -q
-    cd src/vibey_runners/claude && mypy --strict src/claudeloop && lint-imports && bandit -q -r src/claudeloop
+    cd src/vibey/domain/claudeloop && pip install -e ../common && pip install -e ".[dev]" && python -m pytest -q
+    cd src/vibey/domain/claudeloop && mypy --strict src/claudeloop && lint-imports && bandit -q -r src/claudeloop
     uv run ruff check . && uv run ruff format --check .
 
 ## Out of scope

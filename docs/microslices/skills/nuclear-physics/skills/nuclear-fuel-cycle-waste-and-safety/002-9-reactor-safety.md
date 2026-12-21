@@ -1,7 +1,7 @@
 ---
 id: skill-9-reactor-safety-cc64e0214d
 purpose: 9 reactor safety
-source: src/vibey_tools/skills/plugins/nuclear-physics/skills/nuclear-fuel-cycle-waste-and-safety/SKILL.md
+source: plugins/nuclear-physics/skills/nuclear-fuel-cycle-waste-and-safety/SKILL.md
 requires: ["skill-8-fuel-cycle-and-waste-10503d441a"]
 links: []
 ---

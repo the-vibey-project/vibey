@@ -56,21 +56,30 @@ from uuid import UUID
 
 from fastapi.testclient import TestClient
 
-from vibey.application.acp.acp_session_service import AcpSessionService
-from vibey.application.acp.dto import SessionEvent, SessionRecord, SessionSummary
-from vibey.application.dto import GateAnswerOutcome, HumanGateRecord, ProjectRecord
-from vibey.application.hub.hub_service import HubService
-from vibey.cli.serve import CliHubDocuments
-from vibey.domain.acp.session_log import AcpSessionLimitReached, SessionEventConflict
-from vibey.domain.errors import GateAlreadyAnswered, UnknownGate
-from vibey.domain.hub_binding import HUB_BINDING
-from vibey.domain.hub_scope import AGENT_DEFAULT_SCOPES, HUB_SCOPES
-from vibey.domain.ledger import LedgerEvent
-from vibey.infrastructure.hub.app import HubAppFactory
-from vibey.infrastructure.hub.authenticator import AgentTokenAuthenticator
-from vibey.infrastructure.hub.live import LedgerAnnouncements
-from vibey.infrastructure.hub.local_token import LocalTokenStore, ServingRecord
-from vibey.infrastructure.hub.serve_lock import ServeLock
+from vibey.application.engine.contracts.gate_answer_outcome import GateAnswerOutcome
+from vibey.application.engine.contracts.human_gate_record import HumanGateRecord
+from vibey.application.engine.contracts.project_record import ProjectRecord
+from vibey.application.engine.contracts.session_event import SessionEvent
+from vibey.application.engine.contracts.session_record import SessionRecord
+from vibey.application.engine.contracts.session_summary import SessionSummary
+from vibey.application.engine.services.acp_session_service import AcpSessionService
+from vibey.application.engine.services.hub_service import HubService
+from vibey.cli.engine.services.cli_hub_documents import CliHubDocuments
+from vibey.domain.engine.models.acp_session_limit_reached import AcpSessionLimitReached
+from vibey.domain.engine.models.gate_already_answered import GateAlreadyAnswered
+from vibey.domain.engine.models.ledger_event import LedgerEvent
+from vibey.domain.engine.models.session_event_conflict import SessionEventConflict
+from vibey.domain.engine.models.unknown_gate import UnknownGate
+from vibey.domain.engine.services.hub_binding import HubBinding
+from vibey.domain.engine.services.hub_scope_support import HubScopeSupport
+from vibey.infrastructure.engine.controllers.agent_token_authenticator import (
+    AgentTokenAuthenticator,
+)
+from vibey.infrastructure.engine.controllers.hub_app_factory import HubAppFactory
+from vibey.infrastructure.engine.controllers.ledger_announcements import LedgerAnnouncements
+from vibey.infrastructure.engine.controllers.serve_lock import ServeLock
+from vibey.infrastructure.engine.models.serving_record import ServingRecord
+from vibey.infrastructure.engine.repositories.local_token_store import LocalTokenStore
 
 HOLD_SECONDS: Final = 10.0
 """The longest a held chat turn waits: below `HubGateway`'s 15 s, so the agent never sees a
@@ -158,11 +167,13 @@ class StubHub:
         self._server.daemon_threads = True
         app = HubAppFactory().build(
             self._service(),
-            authenticator=AgentTokenAuthenticator(self._token, AGENT_DEFAULT_SCOPES),
-            allowed_hosts=HUB_BINDING.allowed_hosts(self.port, frozenset()),
+            authenticator=AgentTokenAuthenticator(
+                self._token, HubScopeSupport.AGENT_DEFAULT_SCOPES
+            ),
+            allowed_hosts=HubBinding.hub_binding().allowed_hosts(self.port, frozenset()),
             ready=self._ready,
             live=LedgerAnnouncements(self._no_listen),
-            acp_sessions=AcpSessionService(self._session_store(), HUB_SCOPES),
+            acp_sessions=AcpSessionService(self._session_store(), HubScopeSupport.hub_scopes()),
         )
         self._client = TestClient(
             app, base_url=f"http://127.0.0.1:{self.port}", raise_server_exceptions=False

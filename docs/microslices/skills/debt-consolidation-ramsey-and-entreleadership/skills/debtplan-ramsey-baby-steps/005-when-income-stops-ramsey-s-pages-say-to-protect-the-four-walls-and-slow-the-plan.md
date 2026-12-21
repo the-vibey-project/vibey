@@ -1,7 +1,7 @@
 ---
 id: skill-when-income-stops-ramsey-s-pages-say-to-protect-the-four-walls-and-slow-the-plan-e03d4c7674
 purpose: when income stops ramsey s pages say to protect the four walls and slow the plan
-source: src/vibey_tools/skills/plugins/debt-consolidation-ramsey-and-entreleadership/skills/debtplan-ramsey-baby-steps/SKILL.md
+source: plugins/debt-consolidation-ramsey-and-entreleadership/skills/debtplan-ramsey-baby-steps/SKILL.md
 requires: ["skill-step-2-the-snowball-is-smallest-to-largest-and-tax-debt-jumps-the-line-0b115979cb"]
 links: ["skill-steps-3-through-7-are-less-contested-with-one-major-exception-9a99453f5c"]
 ---

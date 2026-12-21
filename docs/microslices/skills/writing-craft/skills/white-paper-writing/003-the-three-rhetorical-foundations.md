@@ -1,7 +1,7 @@
 ---
 id: skill-the-three-rhetorical-foundations-a5ea70abbb
 purpose: the three rhetorical foundations
-source: src/vibey_tools/skills/plugins/writing-craft/skills/white-paper-writing/SKILL.md
+source: plugins/writing-craft/skills/white-paper-writing/SKILL.md
 requires: ["skill-how-white-papers-differ-from-neighboring-genres-fd04a11117"]
 links: ["skill-audience-types-and-how-to-adapt-57903469e0"]
 ---

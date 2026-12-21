@@ -1,7 +1,7 @@
 ---
 id: skill-governing-principles-f351e977d5
 purpose: governing principles
-source: src/vibey_tools/skills/plugins/loving-people-well/skills/presence-and-focused-attention/SKILL.md
+source: plugins/loving-people-well/skills/presence-and-focused-attention/SKILL.md
 requires: ["skill-input-schema-7ee99519a1"]
 links: ["skill-operational-checklist-6bd597ff38"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-8-thunderstorms-and-severe-weather-406f3e4613
 purpose: 8 thunderstorms and severe weather
-source: src/vibey_tools/skills/plugins/weather-science/skills/weather-severe-storms-cyclones-and-boundary-layer/SKILL.md
+source: plugins/weather-science/skills/weather-severe-storms-cyclones-and-boundary-layer/SKILL.md
 requires: []
 links: ["skill-9-tropical-cyclones-b60258f10e"]
 ---

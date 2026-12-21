@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-8606fab7bb
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/manufacturing-mechanical-engineering-for-software-devs/skills/mfg-mechanics-stress-fatigue-and-materials/SKILL.md
+source: plugins/manufacturing-mechanical-engineering-for-software-devs/skills/mfg-mechanics-stress-fatigue-and-materials/SKILL.md
 requires: []
 links: ["skill-1-what-mechanical-engineers-actually-do-518a698d4d"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-the-evidence-strong-on-behavior-weak-on-investment-math-6379bc0501
 purpose: the evidence strong on behavior weak on investment math
-source: src/vibey_tools/skills/plugins/debt-consolidation-ramsey-and-entreleadership/skills/debtplan-ramsey-baby-steps/SKILL.md
+source: plugins/debt-consolidation-ramsey-and-entreleadership/skills/debtplan-ramsey-baby-steps/SKILL.md
 requires: ["skill-steps-3-through-7-are-less-contested-with-one-major-exception-9a99453f5c"]
 links: ["skill-controversies-allegations-and-procedural-rulings-not-findings-5738449684"]
 ---

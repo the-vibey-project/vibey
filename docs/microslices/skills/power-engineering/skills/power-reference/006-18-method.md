@@ -1,7 +1,7 @@
 ---
 id: skill-18-method-ee087900f4
 purpose: 18 method
-source: src/vibey_tools/skills/plugins/power-engineering/skills/power-reference/SKILL.md
+source: plugins/power-engineering/skills/power-reference/SKILL.md
 requires: ["skill-17-quick-reference-a25bd2d8a3"]
 links: []
 ---

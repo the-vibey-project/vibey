@@ -73,7 +73,7 @@ surfaces_workflow = "release-surfaces.yml"
 # Measured figures (the autonomy scorecard, the minimum specs, host health, the delivery
 # forecast) are measured by their own lanes; these re-render what those lanes recorded, so a
 # page can never sit behind its own record. Generated indexes the documentation deep scan
-# keeps (src/vibey_tools/gh/corpus-index.json) stay its own.
+# keeps (docs/governance/corpus-index.json) stay its own.
 # First, so the figures below are drawn from a ledger that already holds every release: a tag is
 # read here once to propose an entry, and the figures never read a tag (docs/paper_releases.toml).
 [[docs_updater.repair]]
@@ -119,7 +119,7 @@ allowed_paths = [
   '^docs/llms\.txt$',
   '^README\.md$',
   '^CONTRIBUTING\.md$',
-  '^src/vibey_tools/gh/docs/.+\.md$',
+  '^docs/gh/.+\.md$',
 ]
 
 [backlog_killer]

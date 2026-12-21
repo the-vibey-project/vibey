@@ -1,7 +1,7 @@
 ---
 id: skill-quirk-2-1-unbounded-for-each-async-concurrency-floods-downstream-rate-limits-3966088057
 purpose: quirk 2 1 unbounded for each async concurrency floods downstream rate limits
-source: src/vibey_tools/skills/plugins/okta-workflows/skills/okta-workflows-loops/SKILL.md
+source: plugins/okta-workflows/skills/okta-workflows-loops/SKILL.md
 requires: []
 links: ["skill-quirk-2-2-for-each-ignore-errors-only-ignores-errors-from-the-parent-s-perspective-30413b3f3c"]
 ---

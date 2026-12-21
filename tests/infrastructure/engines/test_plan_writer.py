@@ -2,10 +2,10 @@
 from pathlib import Path
 from uuid import UUID
 
-from vibey.application.dto import RunSpec
-from vibey.domain.effort import Effort
-from vibey.domain.engine import IsolationLevel
-from vibey.infrastructure.engines.plan_writer import write_plan
+from vibey.application.engine.contracts.run_spec import RunSpec
+from vibey.domain.engine.models.effort import Effort
+from vibey.domain.engine.models.isolation_level import IsolationLevel
+from vibey.infrastructure.engine.services.plan_writer import PlanWriter
 
 
 def test_write_plan_materializes_the_prompt_at_the_argv_contract_path(tmp_path: Path) -> None:
@@ -17,7 +17,7 @@ def test_write_plan_materializes_the_prompt_at_the_argv_contract_path(tmp_path: 
         isolation=IsolationLevel.WORKTREE,
     )
 
-    path = write_plan(spec)
+    path = PlanWriter.write_plan(spec)
 
     assert path == tmp_path / ".vibey" / "plans" / f"{spec.run_id}.md"
     assert path.read_text() == spec.prompt
@@ -36,6 +36,6 @@ def test_write_plan_replaces_stale_content_atomically(tmp_path: Path) -> None:
         isolation=IsolationLevel.WORKTREE,
     )
 
-    assert write_plan(spec) == path
+    assert PlanWriter.write_plan(spec) == path
     assert path.read_text() == "fresh"
     assert not path.with_suffix(".md.tmp").exists()

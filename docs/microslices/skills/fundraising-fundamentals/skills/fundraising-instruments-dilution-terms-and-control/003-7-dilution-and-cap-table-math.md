@@ -1,7 +1,7 @@
 ---
 id: skill-7-dilution-and-cap-table-math-68de035488
 purpose: 7 dilution and cap table math
-source: src/vibey_tools/skills/plugins/fundraising-fundamentals/skills/fundraising-instruments-dilution-terms-and-control/SKILL.md
+source: plugins/fundraising-fundamentals/skills/fundraising-instruments-dilution-terms-and-control/SKILL.md
 requires: ["skill-6-instruments-70534dcea5"]
 links: ["skill-8-term-sheet-economics-fbeeecf170"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-19-braking-21dc848b7a
 purpose: 19 braking
-source: src/vibey_tools/skills/plugins/locomotion-and-train-technologies/skills/rail-rolling-stock-braking-capacity-and-service-types/SKILL.md
+source: plugins/locomotion-and-train-technologies/skills/rail-rolling-stock-braking-capacity-and-service-types/SKILL.md
 requires: ["skill-18-rolling-stock-and-bogies-5f9eeb81fe"]
 links: ["skill-20-capacity-7305d575ac"]
 ---

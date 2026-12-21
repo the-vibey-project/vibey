@@ -1,7 +1,7 @@
 ---
 id: skill-11-power-and-speed-e6c2df9f37
 purpose: 11 power and speed
-source: src/vibey_tools/skills/plugins/exercise-science-physiology/skills/exercise-training-principles-strength-endurance-and-recovery/SKILL.md
+source: plugins/exercise-science-physiology/skills/exercise-training-principles-strength-endurance-and-recovery/SKILL.md
 requires: ["skill-10-endurance-d3287c3286"]
 links: ["skill-12-flexibility-and-mobility-f3bef859b6"]
 ---

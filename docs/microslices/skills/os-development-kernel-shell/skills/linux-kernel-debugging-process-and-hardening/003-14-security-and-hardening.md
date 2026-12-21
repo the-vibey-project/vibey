@@ -1,7 +1,7 @@
 ---
 id: skill-14-security-and-hardening-434cf64a8e
 purpose: 14 security and hardening
-source: src/vibey_tools/skills/plugins/os-development-kernel-shell/skills/linux-kernel-debugging-process-and-hardening/SKILL.md
+source: plugins/os-development-kernel-shell/skills/linux-kernel-debugging-process-and-hardening/SKILL.md
 requires: ["skill-13-the-kernel-development-process-bdd52622a5"]
 links: []
 ---

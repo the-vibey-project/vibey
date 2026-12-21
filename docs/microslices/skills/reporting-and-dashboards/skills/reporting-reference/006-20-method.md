@@ -1,7 +1,7 @@
 ---
 id: skill-20-method-333bae37a2
 purpose: 20 method
-source: src/vibey_tools/skills/plugins/reporting-and-dashboards/skills/reporting-reference/SKILL.md
+source: plugins/reporting-and-dashboards/skills/reporting-reference/SKILL.md
 requires: ["skill-19-quick-reference-bb6e6ec4cc"]
 links: []
 ---

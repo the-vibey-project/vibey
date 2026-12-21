@@ -1,7 +1,7 @@
 ---
 id: skill-okta-connector-fc8833e9b9
 purpose: okta connector
-source: src/vibey_tools/skills/plugins/okta-workflows/skills/okta-workflows-connectors/SKILL.md
+source: plugins/okta-workflows/skills/okta-workflows-connectors/SKILL.md
 requires: []
 links: ["skill-azure-ad-microsoft-entra-id-connector-531e51af99"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-10-structures-df4fb486f4
 purpose: 10 structures
-source: src/vibey_tools/skills/plugins/rocket-science/skills/rocket-aerodynamics-structures-guidance-and-reentry/SKILL.md
+source: plugins/rocket-science/skills/rocket-aerodynamics-structures-guidance-and-reentry/SKILL.md
 requires: ["skill-9-aerodynamics-and-loads-02ebf59191"]
 links: ["skill-11-guidance-and-control-dec9815c71"]
 ---

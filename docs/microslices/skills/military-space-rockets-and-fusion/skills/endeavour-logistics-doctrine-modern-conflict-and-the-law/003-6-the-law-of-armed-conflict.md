@@ -1,7 +1,7 @@
 ---
 id: skill-6-the-law-of-armed-conflict-a0fc06efb2
 purpose: 6 the law of armed conflict
-source: src/vibey_tools/skills/plugins/military-space-rockets-and-fusion/skills/endeavour-logistics-doctrine-modern-conflict-and-the-law/SKILL.md
+source: plugins/military-space-rockets-and-fusion/skills/endeavour-logistics-doctrine-modern-conflict-and-the-law/SKILL.md
 requires: ["skill-5-modern-conflict-6924d12566"]
 links: ["skill-where-the-rest-of-part-i-lives-ed77f54f44"]
 ---

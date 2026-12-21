@@ -1,7 +1,7 @@
 ---
 id: skill-12-floating-point-and-numerics-99f75889ce
 purpose: 12 floating point and numerics
-source: src/vibey_tools/skills/plugins/arm-architecture-deep-dive/skills/arm-vectors-atomics-numerics-and-security-architecture/SKILL.md
+source: plugins/arm-architecture-deep-dive/skills/arm-vectors-atomics-numerics-and-security-architecture/SKILL.md
 requires: ["skill-11-atomics-and-synchronization-e0d96328c9"]
 links: ["skill-13-trustzone-ffaeb2124b"]
 ---

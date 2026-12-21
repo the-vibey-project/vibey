@@ -1,7 +1,7 @@
 ---
 id: skill-15-kitchen-organization-12a7565efd
 purpose: 15 kitchen organization
-source: src/vibey_tools/skills/plugins/cooking-cleaning-waste-sciences/skills/foodenv-food-safety-and-food-service/SKILL.md
+source: plugins/cooking-cleaning-waste-sciences/skills/foodenv-food-safety-and-food-service/SKILL.md
 requires: ["skill-14-cross-contamination-and-allergens-e3043f020e"]
 links: ["skill-16-restaurant-economics-0de0c8a087"]
 ---

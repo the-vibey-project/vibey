@@ -41,9 +41,9 @@ session on Kubernetes. Two consumers:
 
 | Package | Path | Version | Python | Console script | Vendor binary |
 |---|---|---|---|---|---|
-| `claudeloop` | `src/vibey_runners/claude` | 0.8.0 | >=3.12 | `claudeloop` | `claude` |
-| `codexloop` | `src/vibey_runners/codex` | 0.4.0 | >=3.12 | `codexloop` | `codex` |
-| `qwenloop` | `src/vibey_runners/qwen` | 0.3.0 | >=3.12 | `gptossloop`, `qwenloop` | none (local Ollama / llama.cpp / vLLM model) |
+| `claudeloop` | `src/vibey/domain/claudeloop` | 0.8.0 | >=3.12 | `claudeloop` | `claude` |
+| `codexloop` | `src/vibey/domain/codexloop` | 0.4.0 | >=3.12 | `codexloop` | `codex` |
+| `qwenloop` | `src/vibey/domain/qwenloop` | 0.3.0 | >=3.12 | `gptossloop`, `qwenloop` | none (local Ollama / llama.cpp / vLLM model) |
 
 - All three are workspace members of this repository, share vibey's onion
   layout (`domain/application/infrastructure/cli`), and ship inside the one

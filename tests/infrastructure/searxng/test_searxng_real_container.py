@@ -29,11 +29,12 @@ from pathlib import Path
 
 import pytest
 
-from vibey.domain.searxng import SEARXNG_IMAGE, SearxngPlan
-from vibey.infrastructure.acp.acp_command_runner import AcpCommandRunner
-from vibey.infrastructure.searxng.container_runtime import CONTAINER_VARIABLES, ContainerRuntime
-from vibey.infrastructure.searxng.searxng_files import SearxngFiles
-from vibey.infrastructure.searxng.searxng_provisioner import SearxngProvisioner
+from vibey.domain.engine.services.searxng import Searxng
+from vibey.domain.engine.services.searxng_plan import SearxngPlan
+from vibey.infrastructure.engine.services.acp_command_runner import AcpCommandRunner
+from vibey.infrastructure.engine.services.container_runtime import ContainerRuntime
+from vibey.infrastructure.engine.services.searxng_files import SearxngFiles
+from vibey.infrastructure.engine.services.searxng_provisioner import SearxngProvisioner
 
 pytestmark = [
     pytest.mark.skipif(
@@ -50,11 +51,11 @@ LABEL = "dev.vibey.searxng-test"
 SERVE = """
 import sys
 from pathlib import Path
-from vibey.domain.searxng import SearxngPlan
-from vibey.infrastructure.acp.acp_command_runner import AcpCommandRunner
-from vibey.infrastructure.searxng.container_runtime import CONTAINER_VARIABLES, ContainerRuntime
-from vibey.infrastructure.searxng.searxng_files import SearxngFiles
-from vibey.infrastructure.searxng.searxng_serve import SearxngServe
+from vibey.domain.engine.services.searxng import SearxngPlan
+from vibey.infrastructure.engine.services.acp_command_runner import AcpCommandRunner
+from vibey.infrastructure.engine.services.container_runtime import CONTAINER_VARIABLES, ContainerRuntime
+from vibey.infrastructure.engine.services.searxng_files import SearxngFiles
+from vibey.infrastructure.engine.services.searxng_serve import SearxngServe
 plan = SearxngPlan(prefix=sys.argv[2])
 runner = AcpCommandRunner(timeout_seconds=120, kept=CONTAINER_VARIABLES)
 runtime = ContainerRuntime(runner=runner, pull_runner=runner, plan=plan)
@@ -83,7 +84,7 @@ def _reachable(host: str) -> bool:
 
 def test_the_real_image_runs_as_the_unit_runs_it_and_goes_when_stopped(tmp_path: Path) -> None:
     plan = SearxngPlan(prefix=PREFIX)
-    runner = AcpCommandRunner(timeout_seconds=1800, kept=CONTAINER_VARIABLES)
+    runner = AcpCommandRunner(timeout_seconds=1800, kept=ContainerRuntime.CONTAINER_VARIABLES)
     runtime = ContainerRuntime(runner=runner, pull_runner=runner, plan=plan)
     files = SearxngFiles(tmp_path / "searxng", plan=plan)
     provisioner = SearxngProvisioner(runtime, files, label=lambda: LABEL, plan=plan, port=PORT)
@@ -101,7 +102,7 @@ def test_the_real_image_runs_as_the_unit_runs_it_and_goes_when_stopped(tmp_path:
     try:
         assert _until(provisioner.answering, 180), "SearXNG never answered as vibey's own"
         record = provisioner.record()
-        assert record is not None and record.image == SEARXNG_IMAGE
+        assert record is not None and record.image == Searxng.SEARXNG_IMAGE
         # Published on 127.0.0.1 only: this machine's own non-loopback address must not answer.
         outward = socket.gethostbyname(socket.gethostname())
         if not outward.startswith("127."):

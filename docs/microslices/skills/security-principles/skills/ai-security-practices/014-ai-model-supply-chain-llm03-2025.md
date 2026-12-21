@@ -1,7 +1,7 @@
 ---
 id: skill-ai-model-supply-chain-llm03-2025-0f0cf804e1
 purpose: ai model supply chain llm03 2025
-source: src/vibey_tools/skills/plugins/security-principles/skills/ai-security-practices/SKILL.md
+source: plugins/security-principles/skills/ai-security-practices/SKILL.md
 requires: ["skill-typescript-next-js-security-patterns-29d8bad069"]
 links: ["skill-supply-chain-security-sbom-sigstore-provenance-cfd3213d9f"]
 ---

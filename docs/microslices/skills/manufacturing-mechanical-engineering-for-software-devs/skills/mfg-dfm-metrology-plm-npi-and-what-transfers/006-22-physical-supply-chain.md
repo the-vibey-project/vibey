@@ -1,7 +1,7 @@
 ---
 id: skill-22-physical-supply-chain-bf1127fc91
 purpose: 22 physical supply chain
-source: src/vibey_tools/skills/plugins/manufacturing-mechanical-engineering-for-software-devs/skills/mfg-dfm-metrology-plm-npi-and-what-transfers/SKILL.md
+source: plugins/manufacturing-mechanical-engineering-for-software-devs/skills/mfg-dfm-metrology-plm-npi-and-what-transfers/SKILL.md
 requires: ["skill-21-plm-version-control-for-atoms-7c800c9e20"]
 links: ["skill-23-new-product-introduction-2d9e56ba92"]
 ---

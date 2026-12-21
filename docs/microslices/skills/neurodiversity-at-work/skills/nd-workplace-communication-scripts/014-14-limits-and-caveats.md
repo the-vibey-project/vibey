@@ -1,7 +1,7 @@
 ---
 id: skill-14-limits-and-caveats-23200c6704
 purpose: 14 limits and caveats
-source: src/vibey_tools/skills/plugins/neurodiversity-at-work/skills/nd-workplace-communication-scripts/SKILL.md
+source: plugins/neurodiversity-at-work/skills/nd-workplace-communication-scripts/SKILL.md
 requires: ["skill-13-for-managers-and-colleagues-4e4550b175"]
 links: ["skill-15-sources-f4ff577eea"]
 ---

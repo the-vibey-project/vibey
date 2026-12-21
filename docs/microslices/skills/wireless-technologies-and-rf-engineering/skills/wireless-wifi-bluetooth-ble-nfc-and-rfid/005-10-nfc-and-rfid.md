@@ -1,7 +1,7 @@
 ---
 id: skill-10-nfc-and-rfid-15098ee9bb
 purpose: 10 nfc and rfid
-source: src/vibey_tools/skills/plugins/wireless-technologies-and-rf-engineering/skills/wireless-wifi-bluetooth-ble-nfc-and-rfid/SKILL.md
+source: plugins/wireless-technologies-and-rf-engineering/skills/wireless-wifi-bluetooth-ble-nfc-and-rfid/SKILL.md
 requires: ["skill-9-ble-programming-c4a14d643e"]
 links: []
 ---

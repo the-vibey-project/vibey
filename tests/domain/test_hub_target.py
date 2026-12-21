@@ -6,13 +6,15 @@ Module-level test functions rather than a class with an interface beside it (ADR
 
 import pytest
 
-from vibey.domain.hub_target import HUB_TARGETS
-from vibey.domain.interfaces.hub_target_interface import HubTargetPolicyInterface
-from vibey.infrastructure.web.guarded_opener import GuardedOpener
+from vibey.domain.engine.services.hub_target_policy import HubTargetPolicy
+from vibey.domain.engine.services.interfaces.hub_target_policy_interface import (
+    HubTargetPolicyInterface,
+)
+from vibey.infrastructure.engine.services.guarded_opener import GuardedOpener
 
 
 def test_the_policy_meets_its_seam() -> None:
-    assert isinstance(HUB_TARGETS, HubTargetPolicyInterface)
+    assert isinstance(HubTargetPolicy.hub_targets(), HubTargetPolicyInterface)
 
 
 @pytest.mark.parametrize(
@@ -30,7 +32,7 @@ def test_the_policy_meets_its_seam() -> None:
     ],
 )
 def test_this_computer_is_reached_by_a_fixed_loopback_literal(host: str, connect: str) -> None:
-    assert HUB_TARGETS.loopback_address(host) == connect
+    assert HubTargetPolicy.hub_targets().loopback_address(host) == connect
 
 
 @pytest.mark.parametrize(
@@ -56,7 +58,7 @@ def test_this_computer_is_reached_by_a_fixed_loopback_literal(host: str, connect
     ],
 )
 def test_anything_else_is_not_a_place_to_send_a_credential(host: str) -> None:
-    assert HUB_TARGETS.loopback_address(host) is None
+    assert HubTargetPolicy.hub_targets().loopback_address(host) is None
 
 
 def test_the_search_proxy_bypass_keeps_its_own_wider_forms() -> None:
@@ -64,7 +66,7 @@ def test_the_search_proxy_bypass_keeps_its_own_wider_forms() -> None:
     count as local for search, and are still never a place to send a hub credential."""
     for host in ("evil.localhost", "localhost."):
         assert GuardedOpener.is_loopback(f"http://{host}:28180/")
-        assert HUB_TARGETS.loopback_address(host) is None
+        assert HubTargetPolicy.hub_targets().loopback_address(host) is None
 
 
 @pytest.mark.parametrize(
@@ -82,7 +84,7 @@ def test_the_search_proxy_bypass_keeps_its_own_wider_forms() -> None:
     ],
 )
 def test_a_host_the_person_names_may_be_a_private_network_literal(host: str, connect: str) -> None:
-    assert HUB_TARGETS.lan_address(host) == connect
+    assert HubTargetPolicy.hub_targets().lan_address(host) == connect
 
 
 @pytest.mark.parametrize(
@@ -106,4 +108,4 @@ def test_a_host_the_person_names_may_be_a_private_network_literal(host: str, con
     ],
 )
 def test_a_name_or_a_public_link_local_or_odd_spelling_is_never_a_lan_hub(host: str) -> None:
-    assert HUB_TARGETS.lan_address(host) is None
+    assert HubTargetPolicy.hub_targets().lan_address(host) is None

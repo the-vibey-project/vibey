@@ -1,7 +1,7 @@
 ---
 id: skill-pytest-the-complete-reference-dd27bcd55e
 purpose: pytest the complete reference
-source: src/vibey_tools/skills/plugins/quality-engineering/skills/python-quality-testing/SKILL.md
+source: plugins/quality-engineering/skills/python-quality-testing/SKILL.md
 requires: ["skill-black-box-test-design-techniques-1d068a0615"]
 links: ["skill-tdd-red-green-refactor-72bf781e1e"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-15-dram-internals-509a82c954
 purpose: 15 dram internals
-source: src/vibey_tools/skills/plugins/microarchitecture-and-memory-systems/skills/uarch-dram-memory-controllers-power-and-security/SKILL.md
+source: plugins/microarchitecture-and-memory-systems/skills/uarch-dram-memory-controllers-power-and-security/SKILL.md
 requires: []
 links: ["skill-16-memory-controllers-f61118b65c"]
 ---

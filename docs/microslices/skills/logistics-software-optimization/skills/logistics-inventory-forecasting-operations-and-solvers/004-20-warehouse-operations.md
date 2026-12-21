@@ -1,7 +1,7 @@
 ---
 id: skill-20-warehouse-operations-0caaec109d
 purpose: 20 warehouse operations
-source: src/vibey_tools/skills/plugins/logistics-software-optimization/skills/logistics-inventory-forecasting-operations-and-solvers/SKILL.md
+source: plugins/logistics-software-optimization/skills/logistics-inventory-forecasting-operations-and-solvers/SKILL.md
 requires: ["skill-19-the-landscape-0cc4cb5c6a"]
 links: ["skill-21-last-mile-828124ef3f"]
 ---

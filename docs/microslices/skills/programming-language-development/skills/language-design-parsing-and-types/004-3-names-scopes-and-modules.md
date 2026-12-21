@@ -1,7 +1,7 @@
 ---
 id: skill-3-names-scopes-and-modules-4c018a1049
 purpose: 3 names scopes and modules
-source: src/vibey_tools/skills/plugins/programming-language-development/skills/language-design-parsing-and-types/SKILL.md
+source: plugins/programming-language-development/skills/language-design-parsing-and-types/SKILL.md
 requires: ["skill-2-lexing-and-parsing-c4d4991752"]
 links: ["skill-4-type-systems-36543252d2"]
 ---

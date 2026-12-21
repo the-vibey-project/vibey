@@ -1,7 +1,7 @@
 ---
 id: skill-33-terraforming-theory-and-the-three-habitability-thresholds-9dc6425ee4
 purpose: 33 terraforming theory and the three habitability thresholds
-source: src/vibey_tools/skills/plugins/military-space-rockets-and-fusion/skills/endeavour-terraforming-warming-and-the-magnetic-field-problem/SKILL.md
+source: plugins/military-space-rockets-and-fusion/skills/endeavour-terraforming-warming-and-the-magnetic-field-problem/SKILL.md
 requires: []
 links: ["skill-34-atmospheric-thickening-and-warming-strategies-361d0e1a40"]
 ---

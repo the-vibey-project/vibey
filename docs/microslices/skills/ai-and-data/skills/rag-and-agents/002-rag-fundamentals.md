@@ -1,7 +1,7 @@
 ---
 id: skill-rag-fundamentals-6f3492eac5
 purpose: rag fundamentals
-source: src/vibey_tools/skills/plugins/ai-and-data/skills/rag-and-agents/SKILL.md
+source: plugins/ai-and-data/skills/rag-and-agents/SKILL.md
 requires: ["skill-the-decision-framework-1601e239ac"]
 links: ["skill-document-parsing-honest-comparison-b0d0c2ee35"]
 ---

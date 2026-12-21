@@ -1,7 +1,7 @@
 ---
 id: skill-30-valuation-in-disputes-and-legal-contexts-7129b93764
 purpose: 30 valuation in disputes and legal contexts
-source: src/vibey_tools/skills/plugins/business-valuation/skills/bizval-diligence-startups-public-and-disputes/SKILL.md
+source: plugins/business-valuation/skills/bizval-diligence-startups-public-and-disputes/SKILL.md
 requires: ["skill-29-public-companies-financial-reporting-and-esops-6c110a98f0"]
 links: ["skill-30a-diligence-and-dispute-checklist-one-page-1bc1390edf"]
 ---

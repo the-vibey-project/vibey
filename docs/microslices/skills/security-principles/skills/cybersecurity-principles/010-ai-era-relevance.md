@@ -1,7 +1,7 @@
 ---
 id: skill-ai-era-relevance-bb9f736e95
 purpose: ai era relevance
-source: src/vibey_tools/skills/plugins/security-principles/skills/cybersecurity-principles/SKILL.md
+source: plugins/security-principles/skills/cybersecurity-principles/SKILL.md
 requires: ["skill-building-the-mental-model-the-threat-landscape-b0d2fc1d3e"]
 links: ["skill-the-three-structural-realities-of-all-security-work-872f6a0961"]
 ---

@@ -11,9 +11,12 @@ import base64
 import hashlib
 import re
 
-from tests.infrastructure.hub.test_hub_app import HOST, SECURITY_HEADERS, _app, _client
-from vibey.infrastructure.hub.interfaces.landing_interface import HubLandingPageInterface
-from vibey.infrastructure.hub.landing import HUB_LANDING_PAGE, STYLE, HubLandingPage
+from tests.infrastructure.hub.test_hub_app import HOST, _app, _client
+from vibey.infrastructure.engine.controllers.engine_app import EngineApp
+from vibey.infrastructure.engine.controllers.hub_landing_page import HubLandingPage
+from vibey.infrastructure.engine.services.interfaces.hub_landing_page_interface import (
+    HubLandingPageInterface,
+)
 
 CSP = "content-security-policy"
 
@@ -47,7 +50,7 @@ def test_the_page_carries_no_script_and_loads_nothing() -> None:
 
 def test_the_policy_admits_this_pages_one_style_block_by_hash_and_nothing_else() -> None:
     policy = HubLandingPage().content_security_policy()
-    digest = base64.b64encode(hashlib.sha256(STYLE.encode()).digest()).decode()
+    digest = base64.b64encode(hashlib.sha256(HubLandingPage.STYLE.encode()).digest()).decode()
     assert f"style-src 'sha256-{digest}'" in policy
     assert "unsafe-inline" not in policy
     assert "unsafe-eval" not in policy
@@ -57,11 +60,11 @@ def test_the_policy_admits_this_pages_one_style_block_by_hash_and_nothing_else()
     # One style element, and it is the one hashed.
     page = HubLandingPage().render()
     assert page.count("<style>") == 1
-    assert f"<style>{STYLE}</style>" in page
+    assert f"<style>{HubLandingPage.STYLE}</style>" in page
 
 
 def test_the_page_is_a_hub_landing_page() -> None:
-    assert isinstance(HUB_LANDING_PAGE, HubLandingPageInterface)
+    assert isinstance(HubLandingPage.hub_landing_page(), HubLandingPageInterface)
 
 
 async def test_a_browser_gets_the_page_with_no_credential() -> None:
@@ -71,8 +74,8 @@ async def test_a_browser_gets_the_page_with_no_credential() -> None:
     assert response.headers["content-type"].startswith("text/html")
     assert "The vibey hub is running" in response.text
     # Its own, narrower-than-default-for-styling policy; every other hardening header stays.
-    assert response.headers[CSP] == HUB_LANDING_PAGE.content_security_policy()
-    for name, value in SECURITY_HEADERS.items():
+    assert response.headers[CSP] == HubLandingPage.hub_landing_page().content_security_policy()
+    for name, value in EngineApp.SECURITY_HEADERS.items():
         if name != CSP:
             assert response.headers[name] == value
 
@@ -83,14 +86,14 @@ async def test_the_front_door_holds_no_data_and_the_api_still_needs_a_credential
         api = await client.get("/api/v1/projects", headers={"host": HOST})
     assert door.status_code == 200 and api.status_code == 401
     # Every route that is not the front door keeps the hub's own policy, refusals included.
-    assert api.headers[CSP] == SECURITY_HEADERS[CSP]
+    assert api.headers[CSP] == EngineApp.SECURITY_HEADERS[CSP]
 
 
 async def test_the_page_answers_only_a_host_the_hub_answers() -> None:
     async with _client(_app()) as client:
         response = await client.get("/", headers={"host": "evil.example"})
     assert response.status_code == 421
-    assert response.headers[CSP] == SECURITY_HEADERS[CSP]
+    assert response.headers[CSP] == EngineApp.SECURITY_HEADERS[CSP]
 
 
 async def test_the_front_door_is_not_part_of_the_contract() -> None:

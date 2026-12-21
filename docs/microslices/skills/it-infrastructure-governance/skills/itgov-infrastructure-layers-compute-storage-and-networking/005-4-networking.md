@@ -1,7 +1,7 @@
 ---
 id: skill-4-networking-93a6cbf897
 purpose: 4 networking
-source: src/vibey_tools/skills/plugins/it-infrastructure-governance/skills/itgov-infrastructure-layers-compute-storage-and-networking/SKILL.md
+source: plugins/it-infrastructure-governance/skills/itgov-infrastructure-layers-compute-storage-and-networking/SKILL.md
 requires: ["skill-3-storage-6c9137c57a"]
 links: []
 ---

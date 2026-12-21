@@ -1,7 +1,7 @@
 ---
 id: skill-1-the-stack-1b347a9e06
 purpose: 1 the stack
-source: src/vibey_tools/skills/plugins/robotics-software/skills/robotics-stack-ros2-and-perception/SKILL.md
+source: plugins/robotics-software/skills/robotics-stack-ros2-and-perception/SKILL.md
 requires: ["skill-0-routing-13dabb5a44"]
 links: ["skill-2-ros-2-and-middleware-22e45f3041"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-18-what-actually-persuades-ae6dca66a9
 purpose: 18 what actually persuades
-source: src/vibey_tools/skills/plugins/speaking-influence-and-community/skills/speaking-persuasion-and-the-ethics-of-influence/SKILL.md
+source: plugins/speaking-influence-and-community/skills/speaking-persuasion-and-the-ethics-of-influence/SKILL.md
 requires: []
 links: ["skill-19-the-ethics-of-influence-4e8e64ce4f"]
 ---

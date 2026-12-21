@@ -1,7 +1,7 @@
 ---
 id: skill-6-fats-and-emulsions-776c283865
 purpose: 6 fats and emulsions
-source: src/vibey_tools/skills/plugins/cooking-cleaning-waste-sciences/skills/foodenv-food-science/SKILL.md
+source: plugins/cooking-cleaning-waste-sciences/skills/foodenv-food-science/SKILL.md
 requires: ["skill-5-starch-gluten-and-gels-5064f4fe13"]
 links: ["skill-7-salt-water-and-brining-f89f4506ca"]
 ---

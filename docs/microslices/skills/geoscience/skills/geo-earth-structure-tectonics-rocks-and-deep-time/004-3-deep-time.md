@@ -1,7 +1,7 @@
 ---
 id: skill-3-deep-time-cf2fad30f2
 purpose: 3 deep time
-source: src/vibey_tools/skills/plugins/geoscience/skills/geo-earth-structure-tectonics-rocks-and-deep-time/SKILL.md
+source: plugins/geoscience/skills/geo-earth-structure-tectonics-rocks-and-deep-time/SKILL.md
 requires: ["skill-2-minerals-and-rocks-94912e4ba5"]
 links: ["skill-4-deformation-and-structure-060813dfa8"]
 ---

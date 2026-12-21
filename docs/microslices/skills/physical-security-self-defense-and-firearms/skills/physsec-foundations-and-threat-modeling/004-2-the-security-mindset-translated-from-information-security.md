@@ -1,7 +1,7 @@
 ---
 id: skill-2-the-security-mindset-translated-from-information-security-79d8016026
 purpose: 2 the security mindset translated from information security
-source: src/vibey_tools/skills/plugins/physical-security-self-defense-and-firearms/skills/physsec-foundations-and-threat-modeling/SKILL.md
+source: plugins/physical-security-self-defense-and-firearms/skills/physsec-foundations-and-threat-modeling/SKILL.md
 requires: ["skill-1-threat-modeling-for-the-physical-world-149e052d9e"]
 links: ["skill-3-layered-defense-the-5-ds-r-5988dbbea9"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-where-to-go-next-pack-navigation-not-source-text-1181027b39
 purpose: where to go next pack navigation not source text
-source: src/vibey_tools/skills/plugins/physical-security-self-defense-and-firearms/skills/physsec-firearms-and-self-defense-law/SKILL.md
+source: plugins/physical-security-self-defense-and-firearms/skills/physsec-firearms-and-self-defense-law/SKILL.md
 requires: ["skill-18-south-carolina-firearms-and-self-defense-law-law-2026-d8c0dfc9b3"]
 links: []
 ---

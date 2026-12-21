@@ -1,7 +1,7 @@
 ---
 id: skill-13-accumulation-790cc290dd
 purpose: 13 accumulation
-source: src/vibey_tools/skills/plugins/investment-strategy-personal-and-business/skills/invest-rebalancing-vehicles-accumulation-decumulation-behaviour/SKILL.md
+source: plugins/investment-strategy-personal-and-business/skills/invest-rebalancing-vehicles-accumulation-decumulation-behaviour/SKILL.md
 requires: ["skill-12-vehicle-selection-6aec9692c4"]
 links: ["skill-14-decumulation-a5e8e0a5fc"]
 ---

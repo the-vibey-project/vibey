@@ -1,7 +1,7 @@
 ---
 id: skill-workflow-orchestration-8fb0d8af62
 purpose: workflow orchestration
-source: src/vibey_tools/skills/plugins/software-architecture/skills/architecture-patterns/SKILL.md
+source: plugins/software-architecture/skills/architecture-patterns/SKILL.md
 requires: ["skill-enterprise-integration-patterns-eip-hohpe-woolf-eb1b4e5096"]
 links: ["skill-hybrid-integration-b59461eb2c"]
 ---

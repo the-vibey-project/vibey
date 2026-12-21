@@ -1,7 +1,7 @@
 ---
 id: skill-4-materials-7f5a409273
 purpose: 4 materials
-source: src/vibey_tools/skills/plugins/civil-industrial-engineering-for-software-devs/skills/civil-loads-safety-factors-materials-and-foundations/SKILL.md
+source: plugins/civil-industrial-engineering-for-software-devs/skills/civil-loads-safety-factors-materials-and-foundations/SKILL.md
 requires: ["skill-3-factor-of-safety-40821c80fa"]
 links: ["skill-5-foundations-and-soil-40f065b793"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-the-transformer-attention-395a2de8eb
 purpose: the transformer attention
-source: src/vibey_tools/skills/plugins/ai-and-data/skills/ai-ml-landscape/SKILL.md
+source: plugins/ai-and-data/skills/ai-ml-landscape/SKILL.md
 requires: ["skill-deep-learning-foundations-22ae3d1ed1"]
 links: ["skill-llm-training-post-training-9c06115b4d"]
 ---

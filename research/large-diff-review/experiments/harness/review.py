@@ -1,7 +1,7 @@
 """The arms: how each method turns a case into model requests and a verdict.
 
 Research code. Everything a production request carries is built by production's own code
-(`vibey_gh.local_review`): the chunker, the source excerpts, the prompts, the check-code
+(`vibey.infrastructure.gh.services.local_review`): the chunker, the source excerpts, the prompts, the check-code
 seal and the answer validation. What an arm changes is said where it changes it.
 """
 
@@ -14,6 +14,7 @@ import io
 import json
 import math
 import os
+import secrets
 import tempfile
 import urllib.error
 from dataclasses import dataclass, field
@@ -23,9 +24,18 @@ from typing import Any
 
 from cases import Case
 from client import Model
-from vibey_gh import local_review as lr
-from vibey_gh import review_outcome as oc
-from vibey_gh.review_canary import CanaryScorer, ReviewCanary
+
+from vibey.infrastructure.gh.models.chunk_too_large import ChunkTooLarge
+from vibey.infrastructure.gh.models.diff_part import DiffPart
+from vibey.infrastructure.gh.models.review_refused import ReviewRefused
+from vibey.infrastructure.gh.services.canary_scorer import CanaryScorer
+from vibey.infrastructure.gh.services.diff_chunker import DiffChunker
+from vibey.infrastructure.gh.services.local_review import LocalReview
+from vibey.infrastructure.gh.services.review_canary import ReviewCanary
+from vibey.infrastructure.gh.services.review_outcome import ReviewOutcome
+from vibey.infrastructure.gh.services.sized_chat import SizedChat
+from vibey.infrastructure.gh.services.slot_wait import SlotWait
+from vibey.infrastructure.gh.services.sovereign_review import SovereignReview
 
 
 def pinned_settings() -> dict[str, Any]:
@@ -39,9 +49,10 @@ def pinned_settings() -> dict[str, Any]:
     drift before the first request after it.
     """
     from corpus import CORPUS
-    from vibey_gh.config import load_config
 
-    now = ReviewCanary.settings(load_config())
+    from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
+
+    now = ReviewCanary.settings(InfrastructureGhConfig.load_config())
     registered = json.loads((CORPUS / "hosts.json").read_text())["production_settings"]
     deadline_rates = {"prompt_tokens_per_second", "output_tokens_per_second"}
     non_deadline_now = {key: value for key, value in now.items() if key not in deadline_rates}
@@ -94,7 +105,7 @@ def schema_with_line(schema: dict[str, Any]) -> dict[str, Any]:
     return schema
 
 
-DEFECT_SCHEMA = schema_with_line(lr.REVIEW_SCHEMA)
+DEFECT_SCHEMA = schema_with_line(LocalReview.REVIEW_SCHEMA)
 
 
 def findings_first(schema: dict[str, Any]) -> dict[str, Any]:
@@ -151,7 +162,7 @@ class Asker:
 
     def sealed(self, payload: dict[str, Any]) -> tuple[dict[str, Any], tuple[str, str]]:
         codes = seeded_codes(payload)
-        body = lr.SIZED_CHAT.seal(payload, *codes)
+        body = LocalReview.sized_chat().seal(payload, *codes)
         body["options"]["num_ctx"] = num_ctx_for(str(payload.get("model", "")))
         return body, codes
 
@@ -191,8 +202,8 @@ class Asker:
             and rec.get("done_reason") == "stop"
             and code
             in (
-                oc.ANSWER_INCOMPLETE,
-                oc.ANSWER_UNUSABLE,
+                ReviewOutcome.ANSWER_INCOMPLETE,
+                ReviewOutcome.ANSWER_UNUSABLE,
             )
         )
         stopped_in_thought = stopped_in_thought or escaped
@@ -211,7 +222,7 @@ class Asker:
         """Phase 2 of budget forcing: the record, and the prefix its content continues."""
         tag = {**tag, "phase": f"force-{mode}"}
         if mode == "prefill":
-            prefix = '{"' + lr.CANARY_FIELD + '": "'
+            prefix = '{"' + LocalReview.CANARY_FIELD + '": "'
             body2 = dict(body)
             body2["messages"] = [
                 *body["messages"],
@@ -263,7 +274,11 @@ class Asker:
         if rec is None:
             return None
         if rec.get("outcome") != "ok":
-            code = oc.MODEL_TIMEOUT if rec["outcome"] == "timeout" else oc.MODEL_REFUSED
+            code = (
+                ReviewOutcome.MODEL_TIMEOUT
+                if rec["outcome"] == "timeout"
+                else ReviewOutcome.MODEL_REFUSED
+            )
             return rec, None, code, rec.get("error", "")
         content = prefix + (rec.get("content") or "")
         fake = {
@@ -277,11 +292,11 @@ class Asker:
     def judge(self, rec: dict[str, Any], num_predict: int, codes) -> tuple[Any, str, str]:
         outcome = rec.get("outcome")
         if outcome == "timeout":
-            return None, oc.MODEL_TIMEOUT, f"deadline {rec.get('deadline_s')}s"
+            return None, ReviewOutcome.MODEL_TIMEOUT, f"deadline {rec.get('deadline_s')}s"
         if outcome == "http_error":
-            return None, oc.MODEL_REFUSED, rec.get("error", "")
+            return None, ReviewOutcome.MODEL_REFUSED, rec.get("error", "")
         if outcome != "ok":
-            return None, oc.MODEL_UNREACHABLE, rec.get("error", "")
+            return None, ReviewOutcome.MODEL_UNREACHABLE, rec.get("error", "")
         body = {
             "prompt_eval_count": rec.get("prompt_tokens"),
             "done_reason": rec.get("done_reason"),
@@ -291,28 +306,28 @@ class Asker:
             },
         }
         try:
-            verdict = lr.SIZED_CHAT.answer(
+            verdict = LocalReview.sized_chat().answer(
                 body,
                 num_ctx=num_ctx_for(str(rec.get("model", ""))),
                 reserve=num_predict,
                 codes=codes,
             )
-        except lr.ReviewRefused as refused:
+        except ReviewRefused as refused:
             return None, refused.code, str(refused)[:300]
         except (TypeError, ValueError) as error:
-            return None, oc.ANSWER_UNUSABLE, str(error)[:300]
-        return verdict, oc.REVIEWED, ""
+            return None, ReviewOutcome.ANSWER_UNUSABLE, str(error)[:300]
+        return verdict, ReviewOutcome.REVIEWED, ""
 
     def validate(self, body, codes):
         try:
-            verdict = lr.SIZED_CHAT.answer(body, num_ctx=NUM_CTX, reserve=0, codes=codes)
-        except lr.ReviewRefused as refused:
+            verdict = LocalReview.sized_chat().answer(body, num_ctx=NUM_CTX, reserve=0, codes=codes)
+        except ReviewRefused as refused:
             return None, refused.code, str(refused)[:300]
         except (TypeError, ValueError) as error:
-            return None, oc.ANSWER_UNUSABLE, str(error)[:300]
+            return None, ReviewOutcome.ANSWER_UNUSABLE, str(error)[:300]
         if "pass" not in verdict or "findings" not in verdict:
-            return None, oc.ANSWER_UNUSABLE, "forced answer lacks pass/findings"
-        return verdict, oc.REVIEWED, ""
+            return None, ReviewOutcome.ANSWER_UNUSABLE, "forced answer lacks pass/findings"
+        return verdict, ReviewOutcome.REVIEWED, ""
 
 
 # ---------------------------------------------------------------------- production (A0-A2)
@@ -359,7 +374,7 @@ class ProductionArm:
             rec = arm.model.ask(endpoint, body, timeout, tag=tag, offline=arm.offline)
             if rec is None:
                 flags["missing"] = True
-                raise lr.ReviewRefused("not asked (offline)", code="missing")
+                raise ReviewRefused("not asked (offline)", code="missing")
             keys.append(rec["key"])
             if rec["outcome"] == "timeout":
                 raise TimeoutError("timed out")
@@ -389,7 +404,7 @@ class ProductionArm:
                 rec2, prefix = arm.asker.force_request(body, message["thinking"], arm.force, tag)
                 if rec2 is None:
                     flags["missing"] = True
-                    raise lr.ReviewRefused("not asked (offline)", code="missing")
+                    raise ReviewRefused("not asked (offline)", code="missing")
                 keys.append(rec2["key"])
                 flags["forced"] += 1
                 message = {
@@ -405,16 +420,16 @@ class ProductionArm:
     def review(self, case: Case) -> Result:
         keys: list[str] = []
         flags: dict[str, Any] = {"missing": False, "forced": 0}
-        real_post, real_wait, real_token_hex = lr._post, lr.SlotWait.wait, lr.secrets.token_hex
-        real_ask = lr.SizedChat.ask
+        real_post, real_wait, real_token_hex = LocalReview._post, SlotWait.wait, secrets.token_hex
+        real_ask = SizedChat.ask
 
         def ask(self_, base_url, payload, **kw):  # deterministic codes per request content
             codes = iter(seeded_codes(payload))
-            lr.secrets.token_hex = lambda n: next(codes)  # noqa: B023 - used immediately
+            secrets.token_hex = lambda n: next(codes)  # noqa: B023 - used immediately
             try:
                 return real_ask(self_, base_url, payload, **kw)
             finally:
-                lr.secrets.token_hex = real_token_hex
+                secrets.token_hex = real_token_hex
 
         with tempfile.TemporaryDirectory(prefix="ldr-") as scratch:
             root = Path(scratch)
@@ -436,15 +451,15 @@ class ProductionArm:
                 source_dir=root / "sources",
             )
             said, complained = io.StringIO(), io.StringIO()
-            lr._post = self._post_factory(case, keys, flags)
-            lr.SlotWait.wait = lambda self_, base_url, model, num_ctx: 0.0
-            lr.SizedChat.ask = ask
+            LocalReview._post = self._post_factory(case, keys, flags)
+            SlotWait.wait = lambda self_, base_url, model, num_ctx: 0.0
+            SizedChat.ask = ask
             try:
                 with contextlib.redirect_stdout(said), contextlib.redirect_stderr(complained):
-                    status = lr.review(argv)
+                    status = LocalReview.review(argv)
             finally:
-                lr._post, lr.SlotWait.wait, lr.SizedChat.ask = real_post, real_wait, real_ask
-                lr.secrets.token_hex = real_token_hex
+                LocalReview._post, SlotWait.wait, SizedChat.ask = real_post, real_wait, real_ask
+                secrets.token_hex = real_token_hex
             record = (
                 json.loads((root / "outcome.json").read_text())
                 if (root / "outcome.json").is_file()
@@ -456,7 +471,7 @@ class ProductionArm:
         if status == 0:
             return Result(
                 json.loads(said.getvalue()),
-                oc.REVIEWED,
+                ReviewOutcome.REVIEWED,
                 keys=keys,
                 wall_s=wall,
                 forced=flags["forced"] > 0,
@@ -464,7 +479,7 @@ class ProductionArm:
         lines = [ln for ln in complained.getvalue().splitlines() if ln.strip()]
         return Result(
             None,
-            str(record.get("code") or oc.UNKNOWN),
+            str(record.get("code") or ReviewOutcome.UNKNOWN),
             (lines[-1] if lines else "")[:300],
             keys=keys,
             wall_s=wall,
@@ -509,7 +524,7 @@ class DecoupledConfig:
     chars_per_token: int = 3
 
 
-class LenientChunker(lr.DiffChunker):
+class LenientChunker(DiffChunker):
     """Production's chunker, except a hunk that can be neither fitted nor split (one with
     context or removed lines, larger than a part) becomes a part of its own, over budget,
     instead of refusing the diff; a section with no hunk boundary likewise. Counted in the
@@ -524,10 +539,8 @@ class LenientChunker(lr.DiffChunker):
     def parts(self, diff, budget):
         try:
             return super().parts(diff, budget)
-        except lr.ChunkTooLarge:
-            return [
-                lr.DiffPart(text, (path,) if path else ()) for path, text in self.sections(diff)
-            ]
+        except ChunkTooLarge:
+            return [DiffPart(text, (path,) if path else ()) for path, text in self.sections(diff)]
 
 
 class DecoupledArm:
@@ -560,9 +573,13 @@ class DecoupledArm:
     def defect_payload(
         self, text: str, paths, sources: dict[str, str], index: int, count: int, extra: str = ""
     ) -> dict[str, Any]:
-        system = lr.SYSTEM_PROMPT
+        system = LocalReview.SYSTEM_PROMPT
         user = f"Review this part of a pull request diff.\n\n<diff>\n{text}\n</diff>"
-        own = lr.SOURCE_CONTEXT.select(sources, list(paths)) if self.cfg.context != "none" else {}
+        own = (
+            LocalReview.source_context().select(sources, list(paths))
+            if self.cfg.context != "none"
+            else {}
+        )
         if own:
             # Never past the window: the prompt must leave the 16,384-token reserve free.
             room = (NUM_CTX - 16384) * self.cfg.chars_per_token - len(text) - len(system) - 9000
@@ -571,11 +588,11 @@ class DecoupledArm:
                 if self.cfg.context == "excerpt"
                 else room
             )
-            kept, cut, dropped = lr.SOURCE_CONTEXT.trim(
-                own, max(0, budget), lr.SOURCE_CONTEXT.changed(text)
+            kept, cut, dropped = LocalReview.source_context().trim(
+                own, max(0, budget), LocalReview.source_context().changed(text)
             )
-            system += lr.SOURCE_CONTEXT.rules()
-            user += lr.SOURCE_CONTEXT.block(kept, cut, dropped)
+            system += LocalReview.source_context().rules()
+            user += LocalReview.source_context().block(kept, cut, dropped)
         if extra:
             user += extra
         if count > 1:
@@ -612,19 +629,19 @@ class DecoupledArm:
         return out[:budget]
 
     def contract_payload(self, case: Case) -> dict[str, Any]:
-        system = lr.WHOLE_REVIEW.system_prompt() + CONTRACT_NOTE
+        system = LocalReview.whole_review().system_prompt() + CONTRACT_NOTE
         documents = {k: v for k, v in case.documents.items()}
         user = (
             "Judge this pull request against the documentation contract.\n\n<diff-digest>\n"
             + self.digest(case.diff)
             + "\n</diff-digest>"
         )
-        parts = [lr.DOCUMENT_FRAME.format(name=n, text=t) for n, t in documents.items()]
-        user += lr.DOCUMENTS_OPEN + "\n".join(parts) + lr.DOCUMENTS_CLOSE
+        parts = [LocalReview.DOCUMENT_FRAME.format(name=n, text=t) for n, t in documents.items()]
+        user += LocalReview.DOCUMENTS_OPEN + "\n".join(parts) + LocalReview.DOCUMENTS_CLOSE
         payload = {
             "model": self.cfg.model,
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
-            "format": lr.WHOLE_REVIEW.schema(),
+            "format": LocalReview.whole_review().schema(),
             "stream": False,
             "options": dict(self.cfg.options),
         }
@@ -758,7 +775,7 @@ def compose(results, contract: Result) -> dict[str, Any]:
         "pass": all(r.verdict.get("pass") is True for r in all_results),
         "findings": findings,
     }
-    out.update(verdict=verdict, code=oc.REVIEWED)
+    out.update(verdict=verdict, code=ReviewOutcome.REVIEWED)
     return out
 
 
@@ -766,7 +783,8 @@ def score(case: Case, verdict: dict[str, Any] | None, code: str) -> dict[str, An
     """The canary's own scorer and matching rule, on a case of ours."""
     built = case.built
     if built is None:  # a host control: build a stand-in with no planted lines
-        from vibey_gh.interfaces.review_canary_interface import BuiltCase, CanaryCase
+        from vibey.infrastructure.gh.models.built_case import BuiltCase
+        from vibey.infrastructure.gh.models.canary_case import CanaryCase
 
         cc = CanaryCase(
             id=case.case_id,
@@ -800,7 +818,7 @@ class ProductionPart:
         self.model = model
         self.options = options or {}
         self.offline = offline
-        from vibey_gh.fit import ContextSizer
+        from vibey.infrastructure.gh.services.context_sizer import ContextSizer
 
         self.settings = pinned_settings()
         st = self.settings
@@ -810,29 +828,29 @@ class ProductionPart:
             chars_per_token=st["chars_per_token"],
         )
 
-    def review(self, case: Case) -> lr.SovereignReview:
+    def review(self, case: Case) -> SovereignReview:
         st = self.settings
-        return lr.SovereignReview(
+        return SovereignReview(
             "http://127.0.0.1:11434",
             st["model"],
             st["max_diff_chars"],
             st["timeout_seconds"],
             self.sizer,
             max_chunks=st["max_chunks"],
-            whole=lr.WHOLE_REVIEW,
-            documents=lr.WHOLE_REVIEW.documents  # placeholder replaced below
+            whole=LocalReview.whole_review(),
+            documents=LocalReview.whole_review().documents  # placeholder replaced below
             if False
             else case.documents,
             max_document_chars=st["max_document_chars"],
             think=st["think"],
-            chunker=lr.DiffChunker(split_added_hunks=st["split_added_hunks"]),
+            chunker=DiffChunker(split_added_hunks=st["split_added_hunks"]),
             sources=case.sources,
             max_source_chars=st["max_source_chars"],
         )
 
     def bodies(self, case: Case) -> list[dict[str, Any]]:
         sovereign = self.review(case)
-        declared, _cut, _dropped = lr.WHOLE_REVIEW.trim(
+        declared, _cut, _dropped = LocalReview.whole_review().trim(
             case.documents, self.settings["max_document_chars"]
         )
         # The documents as production orders them (`--context-paths`).
@@ -843,17 +861,17 @@ class ProductionPart:
         parts = sovereign.plan(case.diff, declared)
         if parts is None:
             return []
-        sources = lr.SOURCE_CONTEXT.select(
+        sources = LocalReview.source_context().select(
             case.sources, [p for p, _ in sovereign.chunker.sections(case.diff) if p]
         )
         out = []
         count = len(parts)
         for index, part in enumerate(parts, 1):
-            own = lr.SOURCE_CONTEXT.select(sources, part.paths)
+            own = LocalReview.source_context().select(sources, part.paths)
             shown, cut, dropped = sovereign.fit_sources(
                 part.text, own, documents=declared, part=(index, count)
             )
-            payload = lr.review_payload(
+            payload = LocalReview.review_payload(
                 sovereign.model,
                 part.text,
                 sovereign.max_chars,
@@ -866,7 +884,7 @@ class ProductionPart:
                 sources_dropped=dropped,
             )
             head, tail = seeded_codes(payload)
-            body = lr.SIZED_CHAT.seal(payload, head, tail)
+            body = LocalReview.sized_chat().seal(payload, head, tail)
             system, user = (m["content"] for m in body["messages"])
             total = len(system) + len(user) + len(json.dumps(body["format"]))
             body["options"]["num_ctx"] = self.sizer.num_ctx(total)
@@ -937,7 +955,7 @@ class StaticAnalysis:
         return found
 
     def block(self, text: str, sources: dict[str, str]) -> str:
-        changed = lr.SOURCE_CONTEXT.changed(text)
+        changed = LocalReview.source_context().changed(text)
         lines = []
         for path, ranges in changed.items():
             if not path.endswith(".py") or path not in sources:
@@ -990,7 +1008,7 @@ class Verifier:
             ranges = next(
                 (
                     r
-                    for p, r in lr.SOURCE_CONTEXT.changed(part_text).items()
+                    for p, r in LocalReview.source_context().changed(part_text).items()
                     if p == path or p.endswith(path)
                 ),
                 [(1, 1)],
@@ -1101,8 +1119,8 @@ class ProductionParts:
         verdict, code, reason = self._judge(rec, body["options"]["num_ctx"], reserve, codes)
         keys, wall = [rec["key"]], rec["wall_s"]
         escaped = rec.get("done_reason") == "stop" and code in (
-            oc.ANSWER_INCOMPLETE,
-            oc.ANSWER_UNUSABLE,
+            ReviewOutcome.ANSWER_INCOMPLETE,
+            ReviewOutcome.ANSWER_UNUSABLE,
         )
         stopped = rec.get("done_reason") == "length" or not rec.get("answer_chars")
         if (
@@ -1122,9 +1140,9 @@ class ProductionParts:
 
     def _judge(self, rec, num_ctx, reserve, codes):
         if rec.get("outcome") == "timeout":
-            return None, oc.MODEL_TIMEOUT, "deadline"
+            return None, ReviewOutcome.MODEL_TIMEOUT, "deadline"
         if rec.get("outcome") != "ok":
-            return None, oc.MODEL_REFUSED, rec.get("error", "")
+            return None, ReviewOutcome.MODEL_REFUSED, rec.get("error", "")
         body = {
             "prompt_eval_count": rec.get("prompt_tokens"),
             "done_reason": rec.get("done_reason"),
@@ -1132,11 +1150,13 @@ class ProductionParts:
         }
         try:
             return (
-                lr.SIZED_CHAT.answer(body, num_ctx=num_ctx, reserve=reserve, codes=codes),
-                oc.REVIEWED,
+                LocalReview.sized_chat().answer(
+                    body, num_ctx=num_ctx, reserve=reserve, codes=codes
+                ),
+                ReviewOutcome.REVIEWED,
                 "",
             )
-        except lr.ReviewRefused as refused:
+        except ReviewRefused as refused:
             return None, refused.code, str(refused)[:300]
         except (TypeError, ValueError) as error:
-            return None, oc.ANSWER_UNUSABLE, str(error)[:300]
+            return None, ReviewOutcome.ANSWER_UNUSABLE, str(error)[:300]

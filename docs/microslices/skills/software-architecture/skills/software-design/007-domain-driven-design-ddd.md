@@ -1,7 +1,7 @@
 ---
 id: skill-domain-driven-design-ddd-ea51814190
 purpose: domain driven design ddd
-source: src/vibey_tools/skills/plugins/software-architecture/skills/software-design/SKILL.md
+source: plugins/software-architecture/skills/software-design/SKILL.md
 requires: ["skill-monolith-first-doctrine-64ccf8665a"]
 links: ["skill-architecture-decision-records-adrs-049a181753"]
 ---

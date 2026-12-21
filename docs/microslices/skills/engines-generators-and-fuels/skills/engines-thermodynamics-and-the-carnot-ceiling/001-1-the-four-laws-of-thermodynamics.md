@@ -1,7 +1,7 @@
 ---
 id: skill-1-the-four-laws-of-thermodynamics-14c635f97b
 purpose: 1 the four laws of thermodynamics
-source: src/vibey_tools/skills/plugins/engines-generators-and-fuels/skills/engines-thermodynamics-and-the-carnot-ceiling/SKILL.md
+source: plugins/engines-generators-and-fuels/skills/engines-thermodynamics-and-the-carnot-ceiling/SKILL.md
 requires: []
 links: ["skill-2-the-carnot-efficiency-ceiling-419b437e89"]
 ---

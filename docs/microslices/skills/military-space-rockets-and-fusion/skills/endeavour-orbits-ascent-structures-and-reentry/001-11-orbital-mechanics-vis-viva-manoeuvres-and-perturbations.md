@@ -1,7 +1,7 @@
 ---
 id: skill-11-orbital-mechanics-vis-viva-manoeuvres-and-perturbations-325f2023fb
 purpose: 11 orbital mechanics vis viva manoeuvres and perturbations
-source: src/vibey_tools/skills/plugins/military-space-rockets-and-fusion/skills/endeavour-orbits-ascent-structures-and-reentry/SKILL.md
+source: plugins/military-space-rockets-and-fusion/skills/endeavour-orbits-ascent-structures-and-reentry/SKILL.md
 requires: []
 links: ["skill-12-the-ascent-trajectory-and-the-v-budget-eadd2b2c32"]
 ---

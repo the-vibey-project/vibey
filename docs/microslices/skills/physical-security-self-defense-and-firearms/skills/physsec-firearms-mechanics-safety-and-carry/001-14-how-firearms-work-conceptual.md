@@ -1,7 +1,7 @@
 ---
 id: skill-14-how-firearms-work-conceptual-48c717319e
 purpose: 14 how firearms work conceptual
-source: src/vibey_tools/skills/plugins/physical-security-self-defense-and-firearms/skills/physsec-firearms-mechanics-safety-and-carry/SKILL.md
+source: plugins/physical-security-self-defense-and-firearms/skills/physsec-firearms-mechanics-safety-and-carry/SKILL.md
 requires: []
 links: ["skill-15-safety-storage-and-the-honest-risk-ledger-604feaf510"]
 ---

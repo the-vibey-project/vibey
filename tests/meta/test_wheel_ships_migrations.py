@@ -32,7 +32,7 @@ import pytest
 from tests.meta.wheel_artifact import build_wheel, unpack
 
 REPO = Path(__file__).resolve().parents[2]
-PACKAGED = "vibey/infrastructure/db/migrations"
+PACKAGED = "vibey/infrastructure/engine/db/migrations"
 SOURCE = REPO / "src" / PACKAGED
 
 pytestmark = pytest.mark.slow
@@ -88,7 +88,7 @@ def test_code_imported_from_the_wheel_finds_the_packaged_migrations(
     unpacked = unpack(wheel, tmp_path / "site-packages")
     probe = (
         "import json\n"
-        "from vibey.infrastructure.db.migration_catalog import MigrationCatalog\n"
+        "from vibey.infrastructure.engine.repositories.migration_catalog import MigrationCatalog\n"
         "catalog = MigrationCatalog.packaged()\n"
         "print(json.dumps({'directory': str(catalog.directory),"
         " 'versions': [m.version for m in catalog.migrations()]}))\n"

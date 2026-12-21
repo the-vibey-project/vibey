@@ -1,7 +1,7 @@
 ---
 id: skill-1-the-two-layers-44e3cd10bb
 purpose: 1 the two layers
-source: src/vibey_tools/skills/plugins/digital-logic-and-firmware-engineering/skills/logic-devices-transistors-cmos-gates-and-power/SKILL.md
+source: plugins/digital-logic-and-firmware-engineering/skills/logic-devices-transistors-cmos-gates-and-power/SKILL.md
 requires: ["skill-0-routing-dcea3e799a"]
 links: ["skill-2-diodes-4df2d0fa93"]
 ---

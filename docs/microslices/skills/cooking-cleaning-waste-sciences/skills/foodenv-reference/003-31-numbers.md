@@ -1,7 +1,7 @@
 ---
 id: skill-31-numbers-3381cc780f
 purpose: 31 numbers
-source: src/vibey_tools/skills/plugins/cooking-cleaning-waste-sciences/skills/foodenv-reference/SKILL.md
+source: plugins/cooking-cleaning-waste-sciences/skills/foodenv-reference/SKILL.md
 requires: ["skill-30-misconceptions-4ce6a6161e"]
 links: ["skill-32-books-8d0925dc9b"]
 ---

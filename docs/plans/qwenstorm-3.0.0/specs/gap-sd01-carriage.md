@@ -2,17 +2,17 @@
 docs(agents): SD-01 is carried verbatim in every agent router and rule tree, and a meta-test keeps it there
 
 ## Why
-SD-01 §8 (`src/vibey_tools/gh/docs/sd-01-counterparties-trust-verification.md:75-77`): "Carry
+SD-01 §8 (`docs/governance/sd-01-counterparties-trust-verification.md:75-77`): "Carry
 this text verbatim in the system prompt or CLAUDE.md of every agent it governs … Do not
-paraphrase it". 7.b (`src/vibey_tools/gh/docs/doctrines.md:80`) puts governance on every agent
+paraphrase it". 7.b (`docs/governance/doctrines.md:80`) puts governance on every agent
 guide. At integration HEAD `4317cff6` the text is carried by root `CLAUDE.md:247-312` and ten
 tenant files, and is **missing from 14 tracked router files**: `AGENTS.md`, `GEMINI.md`,
 `src/vibey_runners/{agy,claude,codex}/{AGENTS,GEMINI}.md`,
-`src/vibey_runners/cursor/{AGENTS,CURSOR,GEMINI}.md`, `src/vibey_tools/gh/GEMINI.md`,
-`src/vibey_tools/skills/{AGENTS,GEMINI}.md`. `.cursor/rules/` and `.agent/rules/` carry nothing,
+`src/vibey_runners/cursor/{AGENTS,CURSOR,GEMINI}.md`, `src/vibey/infrastructure/gh/GEMINI.md`,
+`src/vibey/infrastructure/skills/{AGENTS,GEMINI}.md`. `.cursor/rules/` and `.agent/rules/` carry nothing,
 and no test checks carriage (gap N1, `issue-audit/gaps.md:705-712`).
 
-**The canonical source** is one file: `src/vibey_tools/gh/docs/sd-01-counterparties-trust-verification.md`,
+**The canonical source** is one file: `docs/governance/sd-01-counterparties-trust-verification.md`,
 from the line `# Subdoctrine SD-01 — Counterparties, Trust, and Verification` (`:14`) to the end
 (`:77`). Every carried copy at HEAD equals it byte for byte, so the test compares against that
 file and holds no copy of its own.
@@ -33,7 +33,7 @@ names that file per engine: `CLAUDE.md`, `AGENTS.md`, `CURSOR.md`, `GEMINI.md`, 
   files would not make the text always present, and it would add 24 places where §8's
   "paraphrase drifts" can happen. Claude Code and Codex, which read `.claude/skills` and
   `.agents/skills`, always load `CLAUDE.md` and `AGENTS.md`.
-- **Tenants with no router file** (`src/vibey_runners/opencode`, `src/vibey_runners/common`) get
+- **Tenants with no router file** (`src/vibey_runners/opencode`, `src/vibey/capabilities/runners`) get
   none. An agent working there loads the repository-root routers, which all carry SD-01 after
   this lane.
 
@@ -48,12 +48,12 @@ as root `CLAUDE.md` already does (`:245-247`). The test proves both facts.
 ```python
 from pathlib import Path
 from vibey.domain.provision import ProvisionSpec, render_block
-SRC = Path("src/vibey_tools/gh/docs/sd-01-counterparties-trust-verification.md").read_text(encoding="utf-8")
+SRC = Path("docs/governance/sd-01-counterparties-trust-verification.md").read_text(encoding="utf-8")
 CANON = SRC[SRC.index("# Subdoctrine SD-01 — Counterparties, Trust, and Verification"):].rstrip("\n")
 SECTION = "\n## Standing subdoctrine SD-01 (carried verbatim per its §8)\n\n" + CANON + "\n"
 ROUTER_INTRO = {
-    "CURSOR.md": "# CURSOR.md\n\nThe router file `cursorloop` reads in this repository (ADR-0011). The facts and the\nnon-negotiables are in [AGENTS.md](AGENTS.md); procedures are in `.cursor/rules/`; the governing\nlaw is in [the Twelve Doctrines](src/vibey_tools/gh/docs/doctrines.md).\n\n",
-    "QWEN.md": "# QWEN.md\n\nThe router file `qwenloop` reads in this repository (ADR-0011). The facts and the\nnon-negotiables are in [AGENTS.md](AGENTS.md); procedures are in `.agents/skills/`; the governing\nlaw is in [the Twelve Doctrines](src/vibey_tools/gh/docs/doctrines.md).\n\n",
+    "CURSOR.md": "# CURSOR.md\n\nThe router file `cursorloop` reads in this repository (ADR-0011). The facts and the\nnon-negotiables are in [AGENTS.md](AGENTS.md); procedures are in `.cursor/rules/`; the governing\nlaw is in [the Twelve Doctrines](docs/governance/doctrines.md).\n\n",
+    "QWEN.md": "# QWEN.md\n\nThe router file `qwenloop` reads in this repository (ADR-0011). The facts and the\nnon-negotiables are in [AGENTS.md](AGENTS.md); procedures are in `.agents/skills/`; the governing\nlaw is in [the Twelve Doctrines](docs/governance/doctrines.md).\n\n",
 }
 BLOCK = render_block(ProvisionSpec(non_negotiables=(), plugins=()))
 for name, intro in ROUTER_INTRO.items():
@@ -62,11 +62,11 @@ for name, intro in ROUTER_INTRO.items():
 APPEND = [
     "AGENTS.md", "GEMINI.md",
     "src/vibey_runners/agy/AGENTS.md", "src/vibey_runners/agy/GEMINI.md",
-    "src/vibey_runners/claude/AGENTS.md", "src/vibey_runners/claude/GEMINI.md",
-    "src/vibey_runners/codex/AGENTS.md", "src/vibey_runners/codex/GEMINI.md",
+    "src/vibey/domain/claudeloop/AGENTS.md", "src/vibey/domain/claudeloop/GEMINI.md",
+    "src/vibey/domain/codexloop/AGENTS.md", "src/vibey/domain/codexloop/GEMINI.md",
     "src/vibey_runners/cursor/AGENTS.md", "src/vibey_runners/cursor/CURSOR.md",
-    "src/vibey_runners/cursor/GEMINI.md", "src/vibey_tools/gh/GEMINI.md",
-    "src/vibey_tools/skills/AGENTS.md", "src/vibey_tools/skills/GEMINI.md",
+    "src/vibey_runners/cursor/GEMINI.md", "src/vibey/infrastructure/gh/GEMINI.md",
+    "src/vibey/infrastructure/skills/AGENTS.md", "src/vibey/infrastructure/skills/GEMINI.md",
 ]
 for name in APPEND:
     path = Path(name)
@@ -75,10 +75,10 @@ for name in APPEND:
     path.write_text(text + ("" if text.endswith("\n") else "\n") + SECTION, encoding="utf-8")
 Path(".cursor/rules/sd-01-counterparties-trust-verification.mdc").write_text(
     "---\ndescription: Standing subdoctrine SD-01 v1.0 — counterparties, trust, and verification, carried verbatim in every session per its §8.\nalwaysApply: true\n---\n\n"
-    "> **Standing rule**, carried verbatim from `src/vibey_tools/gh/docs/sd-01-counterparties-trust-verification.md`. It changes only by the operator's amendment of that file.\n\n"
+    "> **Standing rule**, carried verbatim from `docs/governance/sd-01-counterparties-trust-verification.md`. It changes only by the operator's amendment of that file.\n\n"
     + CANON + "\n", encoding="utf-8")
 Path(".agent/rules/sd-01-counterparties-trust-verification.md").write_text(
-    "# sd-01-counterparties-trust-verification (standing rule, carried verbatim from `src/vibey_tools/gh/docs/sd-01-counterparties-trust-verification.md`)\n\n"
+    "# sd-01-counterparties-trust-verification (standing rule, carried verbatim from `docs/governance/sd-01-counterparties-trust-verification.md`)\n\n"
     + CANON + "\n", encoding="utf-8")
 ```
    Every appended file ends with the section, after any `<!-- vibey:end -->` it has (root
@@ -101,10 +101,10 @@ Path(".agent/rules/sd-01-counterparties-trust-verification.md").write_text(
 - [ ] `git diff --numstat` shows only added lines (deletions `0`) in the 14 appended files.
 - [ ] `uv run pytest -q -p no:cacheprovider tests/meta` passes, including
       `test_agent_tree_parity.py`: the carrier files' stem is in `STANDING_RULE_STEMS`.
-- [ ] By hand (then revert): changing one word of SD-01 §3 in `src/vibey_runners/codex/GEMINI.md`
+- [ ] By hand (then revert): changing one word of SD-01 §3 in `src/vibey/domain/codexloop/GEMINI.md`
       fails `test_every_tracked_router_file_carries_sd01_verbatim` naming that file.
 - [ ] The skills tenant's checks pass (its `AGENTS.md` is a catalogue-count surface,
-      `src/vibey_tools/skills/tests/test_catalogue_counts.py:76`).
+      `tests/infrastructure/skills/test_catalogue_counts.py:76`).
 
 ## Tests to write first (TDD)
 Write these before running the script. Each fails until it runs, except the first, the
@@ -131,15 +131,15 @@ outside-the-block test and the partial-copy test, which pass before and after:
 ## Checks the lane must run (all must pass)
     uv run ruff check . && uv run ruff format --check .
     uv run pytest -q -p no:cacheprovider tests/meta tests/domain/test_provision.py
-    cd src/vibey_tools/skills && python3 tools/check_links.py && PYTHONPATH=src python3 -m unittest discover -s tests
+    cd src/vibey/infrastructure/skills && python3 tools/check_links.py && PYTHONPATH=src python3 -m unittest discover -s tests
     git diff --numstat
 
 ## Out of scope
 - Putting SD-01 into `render_block`'s generated block, and into the runners' runtime system
-  prompts (`src/vibey_runners/claude/src/claudeloop/infrastructure/agent/options.py:40`,
+  prompts (`src/vibey/infrastructure/claudeloop/agent/options.py:40`,
   qwenloop's prompt). That would carry this operator's standing doctrine into adopters' projects:
   an operator decision, listed in the lane report, not taken here.
-- Router files for `src/vibey_runners/opencode` and `src/vibey_runners/common` (see Why).
+- Router files for `src/vibey_runners/opencode` and `src/vibey/capabilities/runners` (see Why).
 - The tenants' own rule trees (for example `src/vibey_runners/agy/.cursor/rules`): the tenant
   router files carry SD-01 for agents working there. Adding them to `AGENT_SURFACE_TREES` is a
   follow-up.

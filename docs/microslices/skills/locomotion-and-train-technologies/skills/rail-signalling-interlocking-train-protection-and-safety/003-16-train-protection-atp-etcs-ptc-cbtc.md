@@ -1,7 +1,7 @@
 ---
 id: skill-16-train-protection-atp-etcs-ptc-cbtc-d9af39c4cc
 purpose: 16 train protection atp etcs ptc cbtc
-source: src/vibey_tools/skills/plugins/locomotion-and-train-technologies/skills/rail-signalling-interlocking-train-protection-and-safety/SKILL.md
+source: plugins/locomotion-and-train-technologies/skills/rail-signalling-interlocking-train-protection-and-safety/SKILL.md
 requires: ["skill-15-interlocking-c82835b84d"]
 links: ["skill-17-safety-and-failure-modes-6f1adbc2d3"]
 ---

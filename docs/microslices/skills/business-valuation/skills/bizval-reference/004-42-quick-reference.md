@@ -1,7 +1,7 @@
 ---
 id: skill-42-quick-reference-984daa27bb
 purpose: 42 quick reference
-source: src/vibey_tools/skills/plugins/business-valuation/skills/bizval-reference/SKILL.md
+source: plugins/business-valuation/skills/bizval-reference/SKILL.md
 requires: ["skill-41-canon-and-data-sources-3289842821"]
 links: ["skill-43-method-5be6deffd1"]
 ---

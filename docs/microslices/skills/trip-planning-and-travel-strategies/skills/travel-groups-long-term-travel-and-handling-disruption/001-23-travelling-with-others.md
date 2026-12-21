@@ -1,7 +1,7 @@
 ---
 id: skill-23-travelling-with-others-eb58b34c16
 purpose: 23 travelling with others
-source: src/vibey_tools/skills/plugins/trip-planning-and-travel-strategies/skills/travel-groups-long-term-travel-and-handling-disruption/SKILL.md
+source: plugins/trip-planning-and-travel-strategies/skills/travel-groups-long-term-travel-and-handling-disruption/SKILL.md
 requires: []
 links: ["skill-24-long-term-travel-45731a1044"]
 ---

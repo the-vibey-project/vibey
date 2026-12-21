@@ -1,7 +1,7 @@
 ---
 id: skill-12-debugging-and-observability-65da5206a8
 purpose: 12 debugging and observability
-source: src/vibey_tools/skills/plugins/os-development-kernel-shell/skills/linux-kernel-debugging-process-and-hardening/SKILL.md
+source: plugins/os-development-kernel-shell/skills/linux-kernel-debugging-process-and-hardening/SKILL.md
 requires: []
 links: ["skill-13-the-kernel-development-process-bdd52622a5"]
 ---

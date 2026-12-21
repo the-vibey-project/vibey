@@ -1,7 +1,7 @@
 ---
 id: skill-8-macos-setup-and-test-method-ed9c28a504
 purpose: 8 macos setup and test method
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-g-egpu-linux-macos-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-g-egpu-linux-macos-deep-dive/SKILL.md
 requires: ["skill-7-linux-setup-and-test-method-fe5478ce57"]
 links: ["skill-9-cost-model-093841fb62"]
 ---

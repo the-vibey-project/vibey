@@ -1,7 +1,7 @@
 ---
 id: skill-22-law-and-policy-dc576c9e89
 purpose: 22 law and policy
-source: src/vibey_tools/skills/plugins/cryptography-and-encryption/skills/crypto-advanced-constructions-blockchain-and-policy/SKILL.md
+source: plugins/cryptography-and-encryption/skills/crypto-advanced-constructions-blockchain-and-policy/SKILL.md
 requires: ["skill-21-blockchain-cryptography-9fd0b38522"]
 links: []
 ---

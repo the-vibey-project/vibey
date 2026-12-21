@@ -9,9 +9,11 @@ from uuid import uuid4
 import pytest
 
 from tests.test_bootstrap_surface_timeouts import _database
-from vibey.bootstrap import build_app
-from vibey.domain.config import ProjectConfig, TelemetryConfig, VibeyConfig
-from vibey.domain.phase import Phase
+from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.project_config import ProjectConfig
+from vibey.domain.engine.models.telemetry_config import TelemetryConfig
+from vibey.domain.engine.models.vibey_config import VibeyConfig
 
 
 @pytest.mark.asyncio
@@ -22,7 +24,7 @@ async def test_build_app_gives_the_tracer_and_metrics_the_declared_caps() -> Non
     )
     a, b, c, d = _database()
     with a, b, c, d:  # type: ignore[attr-defined]
-        async with build_app(config=cfg) as resources:
+        async with BootstrapSupport.build_app(config=cfg) as resources:
             tracer = resources.telemetry_tracer
             for index in range(5):
                 with tracer.start_span(f"s{index}"):
@@ -43,7 +45,7 @@ async def test_build_app_uses_the_default_caps_when_config_omits_them() -> None:
     cfg = VibeyConfig(project=ProjectConfig(name="demo"))
     a, b, c, d = _database()
     with a, b, c, d:  # type: ignore[attr-defined]
-        async with build_app(config=cfg) as resources:
+        async with BootstrapSupport.build_app(config=cfg) as resources:
             tracer = resources.telemetry_tracer
             for index in range(10_001):
                 with tracer.start_span(f"s{index}"):
@@ -57,12 +59,12 @@ async def test_build_app_uses_the_default_caps_when_no_configuration_resolves(
 ) -> None:
     """The resolver finds neither a vibey.toml nor environment settings: `resolved_config`
     is None, and the tracer and metrics get the documented defaults (10_000 and 1_000)."""
-    from vibey.infrastructure.config_loader import StartupConfigResolver
+    from vibey.infrastructure.engine.services.startup_config_resolver import StartupConfigResolver
 
     monkeypatch.setattr(StartupConfigResolver, "resolve", lambda self, directory: None)
     a, b, c, d = _database()
     with a, b, c, d:  # type: ignore[attr-defined]
-        async with build_app() as resources:
+        async with BootstrapSupport.build_app() as resources:
             tracer = resources.telemetry_tracer
             for index in range(10_001):
                 with tracer.start_span(f"s{index}"):

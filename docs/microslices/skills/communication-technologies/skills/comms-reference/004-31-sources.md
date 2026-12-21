@@ -1,7 +1,7 @@
 ---
 id: skill-31-sources-bd1492832c
 purpose: 31 sources
-source: src/vibey_tools/skills/plugins/communication-technologies/skills/comms-reference/SKILL.md
+source: plugins/communication-technologies/skills/comms-reference/SKILL.md
 requires: ["skill-30-numbers-and-dates-41ba844fff"]
 links: ["skill-32-quick-reference-fd540a58a0"]
 ---

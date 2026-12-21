@@ -18,26 +18,43 @@ from uuid import UUID
 import asyncpg
 import pytest
 
-from vibey.application.dto import HumanGateRecord, HumanGateRequest, ProjectRecord
-from vibey.domain.errors import AbandonmentRefused, GateAlreadyAnswered, UnknownProject
-from vibey.domain.job import JobState
-from vibey.domain.ledger import EventKind, Provenance
-from vibey.domain.phase import Phase
-from vibey.infrastructure.db.human_gate_repository import PostgresHumanGateRepository
-from vibey.infrastructure.db.interfaces import (
-    GateWithdrawnDraftBuilderInterface,
-    PostgresProjectAbandonmentStoreInterface,
-    ProjectTransitionOnConnectionInterface,
+from vibey.application.engine.contracts.human_gate_record import HumanGateRecord
+from vibey.application.engine.contracts.human_gate_request import HumanGateRequest
+from vibey.application.engine.contracts.project_record import ProjectRecord
+from vibey.domain.engine.models.abandonment_refused import AbandonmentRefused
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.gate_already_answered import GateAlreadyAnswered
+from vibey.domain.engine.models.job_state import JobState
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.models.unknown_project import UnknownProject
+from vibey.infrastructure.engine.models.ledger_event_draft import LedgerEventDraft
+from vibey.infrastructure.engine.repositories.postgres_human_gate_repository import (
+    PostgresHumanGateRepository,
 )
-from vibey.infrastructure.db.job_repository import PostgresJobRepository
-from vibey.infrastructure.db.ledger_repository import PostgresLedgerRepository
-from vibey.infrastructure.db.project_abandonment_store import (
-    GATE_WITHDRAWN_DRAFTS,
+from vibey.infrastructure.engine.repositories.postgres_job_repository import PostgresJobRepository
+from vibey.infrastructure.engine.repositories.postgres_ledger_repository import (
+    PostgresLedgerRepository,
+)
+from vibey.infrastructure.engine.repositories.postgres_project_abandonment_store import (
     PostgresProjectAbandonmentStore,
 )
-from vibey.infrastructure.db.project_repository import PostgresProjectRepository
-from vibey.infrastructure.engines.loop_events import LOOP_EVENT_MAP
-from vibey.infrastructure.engines.tailer import LedgerEventDraft
+from vibey.infrastructure.engine.repositories.postgres_project_repository import (
+    PostgresProjectRepository,
+)
+from vibey.infrastructure.engine.repositories.project_abandonment_store_support import (
+    ProjectAbandonmentStoreSupport,
+)
+from vibey.infrastructure.engine.services.interfaces.gate_withdrawn_draft_builder_interface import (
+    GateWithdrawnDraftBuilderInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.postgres_project_abandonment_store_interface import (
+    PostgresProjectAbandonmentStoreInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.project_transition_on_connection_interface import (
+    ProjectTransitionOnConnectionInterface,
+)
+from vibey.infrastructure.engine.services.loop_events import LoopEvents
 
 from .test_job_repository import LEASE, _request
 
@@ -134,7 +151,9 @@ async def _a_project_mid_build(pool: asyncpg.Pool, project_id: UUID) -> dict[str
 
 
 def test_the_store_and_its_draft_builder_satisfy_their_seams() -> None:
-    assert isinstance(GATE_WITHDRAWN_DRAFTS, GateWithdrawnDraftBuilderInterface)
+    assert isinstance(
+        ProjectAbandonmentStoreSupport.gate_withdrawn_drafts(), GateWithdrawnDraftBuilderInterface
+    )
     assert isinstance(_store(pool=None), PostgresProjectAbandonmentStoreInterface)  # type: ignore[arg-type]
     assert isinstance(
         PostgresProjectRepository(pool=None),  # type: ignore[arg-type]
@@ -144,7 +163,7 @@ def test_the_store_and_its_draft_builder_satisfy_their_seams() -> None:
 
 def test_no_engine_event_is_ever_translated_into_a_withdrawal() -> None:
     """Only vibey's own command writes the kind: no loop's event type maps onto it."""
-    for engine_map in LOOP_EVENT_MAP.values():
+    for engine_map in LoopEvents.LOOP_EVENT_MAP.values():
         assert EventKind.GATE_WITHDRAWN not in engine_map.values()
 
 
@@ -502,7 +521,9 @@ def test_the_withdrawal_draft_is_filed_under_abandoned_at_the_move_s_own_time(
     project_record: ProjectRecord,
 ) -> None:
     gate = _gate_record(project_record.project_id)
-    draft = GATE_WITHDRAWN_DRAFTS.build(project_record, gate, by="adam", account="adam")
+    draft = ProjectAbandonmentStoreSupport.gate_withdrawn_drafts().build(
+        project_record, gate, by="adam", account="adam"
+    )
 
     assert draft.kind is EventKind.GATE_WITHDRAWN
     assert (draft.phase, draft.cycle, draft.produced_at) == (

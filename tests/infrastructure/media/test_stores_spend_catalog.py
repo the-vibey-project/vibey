@@ -9,16 +9,22 @@ from uuid import UUID, uuid4
 
 import pytest
 
-from vibey.application.dto import ProjectRecord
-from vibey.domain.config import MediaConfig
-from vibey.domain.ledger import EventKind, LedgerEvent
-from vibey.domain.media import MediaArtifact, MediaAssetRecord, MediaAssetState
-from vibey.domain.phase import Phase
-from vibey.domain.visual import MediaModality
-from vibey.infrastructure.engines.worktree_files import UntrustedPathError
-from vibey.infrastructure.media.catalog import ConfiguredMediaCatalog
-from vibey.infrastructure.media.spend import LedgerMediaSpendRecorder
-from vibey.infrastructure.media.stores import FileMediaAssetStore, FileMediaCursorStore
+from vibey.application.engine.contracts.project_record import ProjectRecord
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.ledger_event import LedgerEvent
+from vibey.domain.engine.models.media_artifact import MediaArtifact
+from vibey.domain.engine.models.media_asset_record import MediaAssetRecord
+from vibey.domain.engine.models.media_asset_state import MediaAssetState
+from vibey.domain.engine.models.media_modality import MediaModality
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.services.media_config import MediaConfig
+from vibey.infrastructure.engine.models.untrusted_path_error import UntrustedPathError
+from vibey.infrastructure.engine.repositories.file_media_asset_store import FileMediaAssetStore
+from vibey.infrastructure.engine.repositories.file_media_cursor_store import FileMediaCursorStore
+from vibey.infrastructure.engine.services.configured_media_catalog import ConfiguredMediaCatalog
+from vibey.infrastructure.engine.services.ledger_media_spend_recorder import (
+    LedgerMediaSpendRecorder,
+)
 
 PROJECT = uuid4()
 NOW = datetime.now(UTC)

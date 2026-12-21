@@ -1,7 +1,7 @@
 ---
 id: skill-23-the-glossary-a66511fef7
 purpose: 23 the glossary
-source: src/vibey_tools/skills/plugins/building-a-homestead/skills/homestead-reference/SKILL.md
+source: plugins/building-a-homestead/skills/homestead-reference/SKILL.md
 requires: ["skill-how-to-read-a-pointer-71be88d721"]
 links: ["skill-24-further-reading-89eaa6d370"]
 ---

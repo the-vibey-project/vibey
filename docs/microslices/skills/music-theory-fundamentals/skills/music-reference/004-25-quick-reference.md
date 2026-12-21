@@ -1,7 +1,7 @@
 ---
 id: skill-25-quick-reference-67fa9703b6
 purpose: 25 quick reference
-source: src/vibey_tools/skills/plugins/music-theory-fundamentals/skills/music-reference/SKILL.md
+source: plugins/music-theory-fundamentals/skills/music-reference/SKILL.md
 requires: ["skill-24-books-7b99eea08f"]
 links: ["skill-26-method-f4bf8d2535"]
 ---

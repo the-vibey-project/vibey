@@ -1,7 +1,7 @@
 ---
 id: skill-2-usb-architecture-2e23bf19bb
 purpose: 2 usb architecture
-source: src/vibey_tools/skills/plugins/computer-peripherals-design-and-standards/skills/periph-stack-usb-thunderbolt-and-wireless/SKILL.md
+source: plugins/computer-peripherals-design-and-standards/skills/periph-stack-usb-thunderbolt-and-wireless/SKILL.md
 requires: ["skill-1-the-peripheral-stack-cc98cad3df"]
 links: ["skill-3-usb-c-and-power-delivery-5719929265"]
 ---

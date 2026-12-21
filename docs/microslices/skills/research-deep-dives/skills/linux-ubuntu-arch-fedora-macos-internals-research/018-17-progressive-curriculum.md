@@ -1,7 +1,7 @@
 ---
 id: skill-17-progressive-curriculum-1f8a6eac31
 purpose: 17 progressive curriculum
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/linux-ubuntu-arch-fedora-macos-internals-research/SKILL.md
+source: plugins/research-deep-dives/skills/linux-ubuntu-arch-fedora-macos-internals-research/SKILL.md
 requires: ["skill-16-reproducibility-and-release-engineering-0d47221884"]
 links: ["skill-18-investigation-checklist-58ba8be378"]
 ---

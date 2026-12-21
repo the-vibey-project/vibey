@@ -1,7 +1,7 @@
 ---
 id: skill-18-quick-reference-e41f8c5e7b
 purpose: 18 quick reference
-source: src/vibey_tools/skills/plugins/cryptocurrency-development/skills/blockchain-reference/SKILL.md
+source: plugins/cryptocurrency-development/skills/blockchain-reference/SKILL.md
 requires: ["skill-17-the-canon-600cf8c87f"]
 links: ["skill-19-sources-and-method-adb0500e48"]
 ---

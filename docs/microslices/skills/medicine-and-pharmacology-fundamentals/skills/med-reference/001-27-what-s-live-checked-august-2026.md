@@ -1,7 +1,7 @@
 ---
 id: skill-27-what-s-live-checked-august-2026-418d0f293c
 purpose: 27 what s live checked august 2026
-source: src/vibey_tools/skills/plugins/medicine-and-pharmacology-fundamentals/skills/med-reference/SKILL.md
+source: plugins/medicine-and-pharmacology-fundamentals/skills/med-reference/SKILL.md
 requires: []
 links: ["skill-28-misconceptions-100f5c03b6"]
 ---

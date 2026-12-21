@@ -14,7 +14,7 @@ processes that run their own shell tools. vibey launches them (`infrastructure/e
 loop_process_adapter.py`, `argv.py`) and reads their events afterwards (`loop_events.py` maps
 `chatter.tool` to `TOOL_INVOKED`); it never sees a command before the engine runs it. The only
 point that mediates a tool call is inside the runner: claudeloop's `ToolApprovalGate.can_use_tool`
-(`src/vibey_runners/claude/src/claudeloop/infrastructure/tool_approval.py`), used in `manual`
+(`src/vibey/infrastructure/claudeloop/tool_approval.py`), used in `manual`
 permission mode only. A runner may not import `vibey`, so it cannot call `domain/` directly.
 
 **Built.** `CommandClassifier` (class) + `CommandClassifierInterface`, pure, returning a typed

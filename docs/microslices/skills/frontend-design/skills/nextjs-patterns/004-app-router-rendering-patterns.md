@@ -1,7 +1,7 @@
 ---
 id: skill-app-router-rendering-patterns-f9e4cb6371
 purpose: app router rendering patterns
-source: src/vibey_tools/skills/plugins/frontend-design/skills/nextjs-patterns/SKILL.md
+source: plugins/frontend-design/skills/nextjs-patterns/SKILL.md
 requires: ["skill-architecture-and-project-structure-49107bf3a4"]
 links: ["skill-data-fetching-patterns-1434db77f6"]
 ---

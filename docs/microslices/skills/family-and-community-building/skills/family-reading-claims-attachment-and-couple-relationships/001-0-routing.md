@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-5abe096d66
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/family-and-community-building/skills/family-reading-claims-attachment-and-couple-relationships/SKILL.md
+source: plugins/family-and-community-building/skills/family-reading-claims-attachment-and-couple-relationships/SKILL.md
 requires: []
 links: ["skill-1-how-to-read-claims-in-this-field-088c4323fa"]
 ---

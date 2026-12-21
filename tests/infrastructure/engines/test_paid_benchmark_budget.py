@@ -1,10 +1,10 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 import pytest
 
-from vibey.infrastructure.engines.paid_benchmark_budget import (
-    PaidBenchmarkBudget,
+from vibey.infrastructure.engine.repositories.paid_benchmark_budget_store import (
     PaidBenchmarkBudgetStore,
 )
+from vibey.infrastructure.engine.services.paid_benchmark_budget import PaidBenchmarkBudget
 
 
 def test_budget_authorizes_only_within_remaining_cap() -> None:

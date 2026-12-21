@@ -18,7 +18,7 @@ The job runs on the worker, where the cloud client is (`src/vibey/bootstrap.py:3
 without blocking, for an in-flight `deploy.execute` to release its lease (a `Defer`), and lane
 `gap-deploy-execute-control` makes a queued `deploy.execute` stand down once this job exists. Every
 effect is idempotent under replay (CLAUDE.md), and every step is in the ledger (7.c,
-`src/vibey_tools/gh/docs/doctrines.md:82-91` at `d3b4a388`).
+`docs/governance/doctrines.md:82-91` at `d3b4a388`).
 
 ## Required behaviour
 1. New `src/vibey/application/deploy_cancel_handler.py` declares

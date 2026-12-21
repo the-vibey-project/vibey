@@ -6,27 +6,20 @@ from collections.abc import Sequence
 import pytest
 import typer
 
-from vibey.domain.effort import Effort
-from vibey.domain.engine import (
-    Capability,
-    EngineAffordances,
-    EngineControls,
-    EngineId,
-    EngineTier,
-    EventEnvelope,
-    EventLog,
-    IsolationLevel,
-    PluginSystem,
+from vibey.domain.engine.contracts.event_envelope import EventEnvelope
+from vibey.domain.engine.models.capability import Capability
+from vibey.domain.engine.models.effort import Effort
+from vibey.domain.engine.models.engine_controls import EngineControls
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.engine_tier import EngineTier
+from vibey.domain.engine.models.event_log import EventLog
+from vibey.domain.engine.models.isolation_level import IsolationLevel
+from vibey.domain.engine.models.plugin_system import PluginSystem
+from vibey.domain.engine.services.engine_affordances import EngineAffordances
+from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
+    ClaudeloopLocalDescriptors,
 )
-from vibey.infrastructure.engines.argv import EFFORT_ARGV, PLAN_FLAG, RUN_ARGV_TEMPLATE
-from vibey.infrastructure.engines.descriptors import (
-    ALL_DESCRIPTORS,
-    BY_ENGINE_ID,
-    CLAUDELOOP,
-    CODEXLOOP,
-    GPTOSSLOOP,
-    QWENLOOP,
-)
+from vibey.infrastructure.engine.services.run_argv_template import RunArgvTemplate
 
 ALL_EFFORTS = list(Effort)
 
@@ -36,7 +29,7 @@ ALL_EFFORTS = list(Effort)
 # CLI-level effort control at all -- see test_codexloop_has_no_cli_level_
 # effort_control below for its own, deliberately different invariant.
 DESCRIPTORS_WITH_REAL_EFFORT_FLAGS = [
-    d for d in ALL_DESCRIPTORS if d.engine_id is not EngineId.CODEXLOOP
+    d for d in ClaudeloopLocalDescriptors.all_descriptors() if d.engine_id is not EngineId.CODEXLOOP
 ]
 
 
@@ -54,20 +47,22 @@ def test_invoke_covers_every_effort_level(descriptor, effort) -> None:  # type: 
 
 
 def test_all_descriptors_have_unique_engine_ids() -> None:
-    ids = [d.engine_id for d in ALL_DESCRIPTORS]
+    ids = [d.engine_id for d in ClaudeloopLocalDescriptors.all_descriptors()]
     assert len(ids) == len(set(ids))
     assert set(ids) == set(EngineId)
 
 
 def test_by_engine_id_matches_all_descriptors() -> None:
-    assert set(BY_ENGINE_ID) == {d.engine_id for d in ALL_DESCRIPTORS}
-    for descriptor in ALL_DESCRIPTORS:
-        assert BY_ENGINE_ID[descriptor.engine_id] is descriptor
+    assert set(ClaudeloopLocalDescriptors.by_engine_id()) == {
+        d.engine_id for d in ClaudeloopLocalDescriptors.all_descriptors()
+    }
+    for descriptor in ClaudeloopLocalDescriptors.all_descriptors():
+        assert ClaudeloopLocalDescriptors.by_engine_id()[descriptor.engine_id] is descriptor
 
 
 def test_claudeloop_achieves_the_full_five_level_range() -> None:
     for effort in ALL_EFFORTS:
-        assert CLAUDELOOP.invoke(effort).achieved is effort
+        assert ClaudeloopLocalDescriptors.CLAUDELOOP.invoke(effort).achieved is effort
 
 
 def test_codexloop_has_no_cli_level_effort_control() -> None:
@@ -80,17 +75,19 @@ def test_codexloop_has_no_cli_level_effort_control() -> None:
     equivalent) -- vibey's own effort request has no effect on codexloop
     today, so requesting anything above STANDARD saturates."""
     for effort in ALL_EFFORTS:
-        invocation = CODEXLOOP.invoke(effort)
+        invocation = ClaudeloopLocalDescriptors.CODEXLOOP.invoke(effort)
         assert invocation.argv == ()
         assert invocation.achieved is Effort.STANDARD
-    assert CODEXLOOP.saturates_at(Effort.TRIVIAL) is False
-    assert CODEXLOOP.saturates_at(Effort.LOW) is False
-    assert CODEXLOOP.saturates_at(Effort.STANDARD) is False
-    assert CODEXLOOP.saturates_at(Effort.HIGH) is True
-    assert CODEXLOOP.saturates_at(Effort.MAX) is True
+    assert ClaudeloopLocalDescriptors.CODEXLOOP.saturates_at(Effort.TRIVIAL) is False
+    assert ClaudeloopLocalDescriptors.CODEXLOOP.saturates_at(Effort.LOW) is False
+    assert ClaudeloopLocalDescriptors.CODEXLOOP.saturates_at(Effort.STANDARD) is False
+    assert ClaudeloopLocalDescriptors.CODEXLOOP.saturates_at(Effort.HIGH) is True
+    assert ClaudeloopLocalDescriptors.CODEXLOOP.saturates_at(Effort.MAX) is True
 
 
-@pytest.mark.parametrize("descriptor", ALL_DESCRIPTORS, ids=lambda d: d.engine_id.value)
+@pytest.mark.parametrize(
+    "descriptor", ClaudeloopLocalDescriptors.all_descriptors(), ids=lambda d: d.engine_id.value
+)
 def test_saturates_at_truth_table(descriptor) -> None:  # type: ignore[no-untyped-def]
     for effort in ALL_EFFORTS:
         achieved = descriptor.invoke(effort).achieved
@@ -101,23 +98,41 @@ def test_saturates_at_truth_table(descriptor) -> None:  # type: ignore[no-untype
 
 
 def test_claudeloop_local_is_the_claudeloop_binary_on_a_profile_at_no_cost() -> None:
-    from vibey.domain.engine import EngineTier
-    from vibey.infrastructure.engines.descriptors import CLAUDELOOP_LOCAL
+    from vibey.domain.engine.models.engine_tier import EngineTier
+    from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
+        ClaudeloopLocalDescriptors,
+    )
 
-    assert CLAUDELOOP_LOCAL.engine_id is EngineId.CLAUDELOOP_LOCAL
-    assert CLAUDELOOP_LOCAL.binary == CLAUDELOOP.binary
-    assert CLAUDELOOP_LOCAL.state_dir == CLAUDELOOP.state_dir
-    assert CLAUDELOOP_LOCAL.done_marker == CLAUDELOOP.done_marker
-    assert CLAUDELOOP_LOCAL.auth_env == ()
-    assert (CLAUDELOOP_LOCAL.cost_per_mtok_in, CLAUDELOOP_LOCAL.cost_per_mtok_out) == (0.0, 0.0)
-    assert CLAUDELOOP_LOCAL.tier is EngineTier.LOCAL
-    assert CLAUDELOOP_LOCAL.doctor_args == ("--profile", "local")
+    assert ClaudeloopLocalDescriptors.claudeloop_local().engine_id is EngineId.CLAUDELOOP_LOCAL
+    assert (
+        ClaudeloopLocalDescriptors.claudeloop_local().binary
+        == ClaudeloopLocalDescriptors.CLAUDELOOP.binary
+    )
+    assert (
+        ClaudeloopLocalDescriptors.claudeloop_local().state_dir
+        == ClaudeloopLocalDescriptors.CLAUDELOOP.state_dir
+    )
+    assert (
+        ClaudeloopLocalDescriptors.claudeloop_local().done_marker
+        == ClaudeloopLocalDescriptors.CLAUDELOOP.done_marker
+    )
+    assert ClaudeloopLocalDescriptors.claudeloop_local().auth_env == ()
+    assert (
+        ClaudeloopLocalDescriptors.claudeloop_local().cost_per_mtok_in,
+        ClaudeloopLocalDescriptors.claudeloop_local().cost_per_mtok_out,
+    ) == (0.0, 0.0)
+    assert ClaudeloopLocalDescriptors.claudeloop_local().tier is EngineTier.LOCAL
+    assert ClaudeloopLocalDescriptors.claudeloop_local().doctor_args == ("--profile", "local")
 
 
 def test_claudeloop_local_honest_ceiling_is_standard_even_at_max() -> None:
-    from vibey.infrastructure.engines.descriptors import CLAUDELOOP_LOCAL
+    from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
+        ClaudeloopLocalDescriptors,
+    )
 
-    assert [CLAUDELOOP_LOCAL.invoke(e).achieved for e in ALL_EFFORTS] == [
+    assert [
+        ClaudeloopLocalDescriptors.claudeloop_local().invoke(e).achieved for e in ALL_EFFORTS
+    ] == [
         Effort.TRIVIAL,
         Effort.LOW,
         Effort.STANDARD,
@@ -125,16 +140,20 @@ def test_claudeloop_local_honest_ceiling_is_standard_even_at_max() -> None:
         Effort.STANDARD,
         Effort.STANDARD,
     ]
-    assert CLAUDELOOP_LOCAL.saturates_at(Effort.HIGH)
-    assert CLAUDELOOP_LOCAL.saturates_at(Effort.MAX)
-    assert "ceiling" in CLAUDELOOP_LOCAL.invoke(Effort.MAX).notes
-    assert CLAUDELOOP_LOCAL.invoke(Effort.STANDARD).notes == ""
+    assert ClaudeloopLocalDescriptors.claudeloop_local().saturates_at(Effort.HIGH)
+    assert ClaudeloopLocalDescriptors.claudeloop_local().saturates_at(Effort.MAX)
+    assert "ceiling" in ClaudeloopLocalDescriptors.claudeloop_local().invoke(Effort.MAX).notes
+    assert ClaudeloopLocalDescriptors.claudeloop_local().invoke(Effort.STANDARD).notes == ""
 
 
 def test_claudeloop_local_is_built_from_its_configured_profile() -> None:
-    from vibey.domain.config import ClaudeloopLocalConfig
-    from vibey.infrastructure.engines.descriptors import ClaudeloopLocalDescriptors
-    from vibey.infrastructure.engines.interfaces import ClaudeloopLocalDescriptorsInterface
+    from vibey.domain.engine.models.claudeloop_local_config import ClaudeloopLocalConfig
+    from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
+        ClaudeloopLocalDescriptors,
+    )
+    from vibey.infrastructure.engine.services.interfaces.claudeloop_local_descriptors_interface import (
+        ClaudeloopLocalDescriptorsInterface,
+    )
 
     factory = ClaudeloopLocalDescriptors()
     built = factory.build(ClaudeloopLocalConfig(profile="gpu-box", context_window=65_536))
@@ -148,14 +167,16 @@ def test_claudeloop_local_is_built_from_its_configured_profile() -> None:
 def test_claudeloop_local_claims_a_structured_verdict_only_when_configured_to() -> None:
     """A local model has to prove it can make the tool call a verdict is. Unclaimed by
     default; claimed, conformance must prove it or the engine is ineligible."""
-    from vibey.domain.config import ClaudeloopLocalConfig
-    from vibey.domain.engine import Capability
-    from vibey.infrastructure.engines.descriptors import (
-        CLAUDELOOP_LOCAL,
+    from vibey.domain.engine.models.capability import Capability
+    from vibey.domain.engine.models.claudeloop_local_config import ClaudeloopLocalConfig
+    from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
         ClaudeloopLocalDescriptors,
     )
 
-    assert Capability.STRUCTURED_VERDICT not in CLAUDELOOP_LOCAL.capabilities
+    assert (
+        Capability.STRUCTURED_VERDICT
+        not in ClaudeloopLocalDescriptors.claudeloop_local().capabilities
+    )
     claimed = ClaudeloopLocalDescriptors().build(ClaudeloopLocalConfig(structured_verdict=True))
     assert Capability.STRUCTURED_VERDICT in claimed.capabilities
     # A local profile does not forward --effort, so effort cannot change mid-run either.
@@ -163,11 +184,13 @@ def test_claudeloop_local_claims_a_structured_verdict_only_when_configured_to() 
 
 
 def test_the_local_descriptors_are_exactly_the_local_tier() -> None:
-    from vibey.domain.engine import EngineTier
-    from vibey.infrastructure.engines.descriptors import DEFAULT_DESCRIPTORS, LOCAL_DESCRIPTORS
+    from vibey.domain.engine.models.engine_tier import EngineTier
+    from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
+        ClaudeloopLocalDescriptors,
+    )
 
-    assert {d.tier for d in LOCAL_DESCRIPTORS} == {EngineTier.LOCAL}
-    assert {d.tier for d in DEFAULT_DESCRIPTORS} == {EngineTier.PAID}
+    assert {d.tier for d in ClaudeloopLocalDescriptors.local_descriptors()} == {EngineTier.LOCAL}
+    assert {d.tier for d in ClaudeloopLocalDescriptors.DEFAULT_DESCRIPTORS} == {EngineTier.PAID}
 
 
 # -- what `vibey loops` reports about each engine ---------------------------------------------
@@ -187,11 +210,11 @@ AFFORDANCE_FIELDS = (
     "web_search",
 )
 RUNNER_CLI = {
-    EngineId.CLAUDELOOP: "claudeloop.cli.app",
-    EngineId.CLAUDELOOP_LOCAL: "claudeloop.cli.app",
-    EngineId.CODEXLOOP: "codexloop.cli.app",
-    EngineId.GPTOSSLOOP: "qwenloop.cli.app",
-    EngineId.QWENLOOP: "qwenloop.cli.app",
+    EngineId.CLAUDELOOP: "vibey.cli.claudeloop.controllers.app",
+    EngineId.CLAUDELOOP_LOCAL: "vibey.cli.claudeloop.controllers.app",
+    EngineId.CODEXLOOP: "vibey.cli.codexloop.controllers.app_support",
+    EngineId.GPTOSSLOOP: "vibey.cli.qwenloop.controllers.qwenloop_app",
+    EngineId.QWENLOOP: "vibey.cli.qwenloop.controllers.qwenloop_app",
 }
 VERBS = {"stop": "stop", "wind_down": "wind-down", "prompt": "prompt"}
 
@@ -199,7 +222,13 @@ VERBS = {"stop": "stop", "wind_down": "wind-down", "prompt": "prompt"}
 def _runner_commands(engine_id: EngineId) -> dict[str, object]:
     """The runner's own verbs, read from its Typer app. Typer carries its own click, so
     the parameters are told apart by `param_type_name`, not by class."""
-    app = importlib.import_module(RUNNER_CLI[engine_id]).app
+    module = importlib.import_module(RUNNER_CLI[engine_id])
+    host = next(
+        value
+        for value in vars(module).values()
+        if isinstance(value, type) and value.__module__ == module.__name__ and hasattr(value, "app")
+    )
+    app = host.app
     return dict(typer.main.get_command(app).commands)  # type: ignore[attr-defined]
 
 
@@ -302,7 +331,9 @@ def test_the_unknown_prefix_is_reserved_for_an_unknown_value() -> None:
     assert _evidence_problems(bare) == ["mcp"]
 
 
-@pytest.mark.parametrize("descriptor", ALL_DESCRIPTORS, ids=lambda d: d.engine_id.value)
+@pytest.mark.parametrize(
+    "descriptor", ClaudeloopLocalDescriptors.all_descriptors(), ids=lambda d: d.engine_id.value
+)
 def test_every_capability_that_is_set_names_its_proof(descriptor) -> None:  # type: ignore[no-untyped-def]
     """A value that is set names where it is shown. An unknown value may say why it is unknown
     -- a withdrawn claim keeps the reason it was withdrawn -- and then says so first."""
@@ -311,7 +342,9 @@ def test_every_capability_that_is_set_names_its_proof(descriptor) -> None:  # ty
     assert set(affordances.evidence) <= set(AFFORDANCE_FIELDS)
 
 
-@pytest.mark.parametrize("descriptor", ALL_DESCRIPTORS, ids=lambda d: d.engine_id.value)
+@pytest.mark.parametrize(
+    "descriptor", ClaudeloopLocalDescriptors.all_descriptors(), ids=lambda d: d.engine_id.value
+)
 def test_each_capability_claimed_agrees_with_the_facts_that_prove_it(descriptor) -> None:  # type: ignore[no-untyped-def]
     """The coarse capabilities and the facts `vibey loops` shows cannot disagree: a mid-run
     prompt exactly where a prompt control is declared, attachments only where the engine is
@@ -332,15 +365,21 @@ def test_no_runner_claims_what_its_own_code_does_not_back() -> None:
     """The claims the #1131 review found unbacked, withdrawn: qwenloop's `attach` and
     `web-search` only echo. codexloop and qwenloop act on a prompt (qwenloop since #1133),
     and say so."""
-    assert not {Capability.ATTACHMENTS, Capability.WEB_SEARCH} & QWENLOOP.capabilities
-    acting = CODEXLOOP.capabilities & QWENLOOP.capabilities
+    assert (
+        not {Capability.ATTACHMENTS, Capability.WEB_SEARCH}
+        & ClaudeloopLocalDescriptors.QWENLOOP.capabilities
+    )
+    acting = (
+        ClaudeloopLocalDescriptors.CODEXLOOP.capabilities
+        & ClaudeloopLocalDescriptors.QWENLOOP.capabilities
+    )
     assert Capability.MID_RUN_PROMPT in acting
 
 
 def test_the_capabilities_each_runner_shows() -> None:
     shown = {
         d.engine_id.value: tuple(getattr(d.affordances, name) for name in AFFORDANCE_FIELDS)
-        for d in ALL_DESCRIPTORS
+        for d in ClaudeloopLocalDescriptors.all_descriptors()
     }
     claude = (None, True, True, None, PluginSystem.CLAUDE_PLUGINS, True, True)
     context = PluginSystem.SKILLS_CONTEXT
@@ -365,7 +404,10 @@ def test_the_gaps_between_each_lane_and_full_access_are_pinned() -> None:
     search with the research tools (#1666). What each engine is not shown to have is pinned,
     so a gap can only close because a runner's code was read and can never widen unseen. Each
     entry here is a capability gap to close in the runner, not a fact to accept."""
-    gaps = {d.engine_id.value: d.affordances.full_access_gaps() for d in ALL_DESCRIPTORS}
+    gaps = {
+        d.engine_id.value: d.affordances.full_access_gaps()
+        for d in ClaudeloopLocalDescriptors.all_descriptors()
+    }
     assert gaps == {
         "claudeloop": (),
         "codexloop": ("skills", "plugins", "mcp", "web_search"),
@@ -377,14 +419,14 @@ def test_the_gaps_between_each_lane_and_full_access_are_pinned() -> None:
 
 @pytest.mark.parametrize(
     "paid",
-    [d for d in ALL_DESCRIPTORS if d.tier is EngineTier.PAID],
+    [d for d in ClaudeloopLocalDescriptors.all_descriptors() if d.tier is EngineTier.PAID],
     ids=lambda d: d.engine_id.value,
 )
 def test_the_sovereign_default_has_every_capability_a_paid_loop_has(paid) -> None:  # type: ignore[no-untyped-def]
     """The acceptance in data (SP-LOOPS Phase 5): whatever full access a paid loop is shown to
     have, the sovereign default is shown to have too -- its gaps are a subset of every paid
     loop's."""
-    sovereign = set(GPTOSSLOOP.affordances.full_access_gaps())
+    sovereign = set(ClaudeloopLocalDescriptors.GPTOSSLOOP.affordances.full_access_gaps())
     assert sovereign <= set(paid.affordances.full_access_gaps()), paid.engine_id.value
 
 
@@ -418,7 +460,7 @@ def test_local_runner_snapshot_evidence_says_the_real_run_probe_is_pending(
     """SP-LOOPS Phase 5: no real `gptossloop` or MCP server has run a snapshot yet, so what it
     gives a local run is unit-proven only, and each claim ends saying so. Each also names the
     code it rests on. Remove the phrase when the operator records the probe."""
-    for descriptor in (GPTOSSLOOP, QWENLOOP):
+    for descriptor in (ClaudeloopLocalDescriptors.GPTOSSLOOP, ClaudeloopLocalDescriptors.QWENLOOP):
         evidence = descriptor.affordances.evidence[affordance]
         assert evidence.endswith("unit-proven; real-run probe pending"), (
             descriptor.engine_id,
@@ -435,13 +477,17 @@ def test_claudeloop_searches_the_hub_through_its_connector_and_its_own_web_tools
     `WebSearch` and `WebFetch` stay disallowed (`[loops] builtin_web` is off unless a person sets
     it, R4), and on a local backend whatever the key (R11). The same binary takes the same
     snapshot, so claudeloop-local is given the same connector."""
-    from vibey_runners.common.capabilities.bundle import BundleSpec
-
-    from vibey.infrastructure.engines.descriptors import CLAUDELOOP_LOCAL
+    from vibey.capabilities.runners.services.bundle_spec import BundleSpec
+    from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
+        ClaudeloopLocalDescriptors,
+    )
 
     assert BundleSpec.default().builtin_web is False
     assert BundleSpec.from_mapping({}).builtin_web is False
-    for descriptor in (CLAUDELOOP, CLAUDELOOP_LOCAL):
+    for descriptor in (
+        ClaudeloopLocalDescriptors.CLAUDELOOP,
+        ClaudeloopLocalDescriptors.claudeloop_local(),
+    ):
         evidence = descriptor.affordances.evidence["web_search"]
         assert descriptor.affordances.web_search is True, descriptor.engine_id
         assert descriptor.web_connector is True, descriptor.engine_id
@@ -463,17 +509,28 @@ def test_claudeloop_searches_the_hub_through_its_connector_and_its_own_web_tools
             assert cite in evidence, (descriptor.engine_id, cite)
         assert evidence.endswith("unit-proven; real-run probe pending"), descriptor.engine_id
         assert "Every loop gets" not in evidence  # the promise is kept, not repeated
-    assert "R11" in CLAUDELOOP_LOCAL.affordances.evidence["web_search"]
-    assert "--web-search" not in CLAUDELOOP.launch_flags
+    assert "R11" in ClaudeloopLocalDescriptors.claudeloop_local().affordances.evidence["web_search"]
+    assert "--web-search" not in ClaudeloopLocalDescriptors.CLAUDELOOP.launch_flags
 
 
 def test_only_a_loop_without_web_tools_of_its_own_is_given_the_connector() -> None:
-    from vibey.infrastructure.engines.descriptors import CLAUDELOOP_LOCAL
+    from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
+        ClaudeloopLocalDescriptors,
+    )
 
-    given = {d.engine_id.value for d in ALL_DESCRIPTORS if d.web_connector}
+    given = {
+        d.engine_id.value for d in ClaudeloopLocalDescriptors.all_descriptors() if d.web_connector
+    }
     assert given == {"claudeloop", "claudeloop-local"}
-    assert all(d.capabilities_flag is not None for d in ALL_DESCRIPTORS if d.web_connector)
-    assert CLAUDELOOP_LOCAL.web_connector is CLAUDELOOP.web_connector
+    assert all(
+        d.capabilities_flag is not None
+        for d in ClaudeloopLocalDescriptors.all_descriptors()
+        if d.web_connector
+    )
+    assert (
+        ClaudeloopLocalDescriptors.claudeloop_local().web_connector
+        is ClaudeloopLocalDescriptors.CLAUDELOOP.web_connector
+    )
 
 
 @pytest.mark.parametrize("affordance", ["files", "plugins", "mcp", "skills"])
@@ -483,14 +540,21 @@ def test_claudeloops_snapshot_evidence_says_the_real_run_probe_is_pending(
     """The plan's Verification step 5 (SP-LOOPS Phase 4): until the operator's real-run probe
     has run against a real `claude`, what the snapshot gives a run is unit-proven only, and
     the evidence says so. Remove the phrase when the probe's outcome is recorded."""
-    from vibey.infrastructure.engines.descriptors import CLAUDELOOP_LOCAL
+    from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
+        ClaudeloopLocalDescriptors,
+    )
 
-    for descriptor in (CLAUDELOOP, CLAUDELOOP_LOCAL):
+    for descriptor in (
+        ClaudeloopLocalDescriptors.CLAUDELOOP,
+        ClaudeloopLocalDescriptors.claudeloop_local(),
+    ):
         evidence = descriptor.affordances.evidence[affordance]
         assert "unit-proven; real-run probe pending" in evidence, (descriptor.engine_id, evidence)
 
 
-@pytest.mark.parametrize("descriptor", ALL_DESCRIPTORS, ids=lambda d: d.engine_id.value)
+@pytest.mark.parametrize(
+    "descriptor", ClaudeloopLocalDescriptors.all_descriptors(), ids=lambda d: d.engine_id.value
+)
 def test_every_launch_flag_is_one_the_runners_run_defines(descriptor) -> None:  # type: ignore[no-untyped-def]
     run = _runner_commands(descriptor.engine_id)["run"]
     defined = {opt for p in run.params for opt in p.opts}  # type: ignore[attr-defined]
@@ -510,7 +574,7 @@ def test_no_engine_is_launched_narrower_than_its_runner_allows() -> None:
         "--disable-slash-commands",
         "--tools",
     }
-    for descriptor in ALL_DESCRIPTORS:
+    for descriptor in ClaudeloopLocalDescriptors.all_descriptors():
         flags = {
             *descriptor.launch_flags,
             *(f for flags in descriptor.isolation_flags.values() for f in flags),
@@ -519,7 +583,9 @@ def test_no_engine_is_launched_narrower_than_its_runner_allows() -> None:
         assert not narrowing & flags, descriptor.engine_id.value
 
 
-@pytest.mark.parametrize("descriptor", ALL_DESCRIPTORS, ids=lambda d: d.engine_id.value)
+@pytest.mark.parametrize(
+    "descriptor", ClaudeloopLocalDescriptors.all_descriptors(), ids=lambda d: d.engine_id.value
+)
 def test_every_declared_control_is_a_verb_the_runner_defines_as_the_template_uses_it(
     descriptor,  # type: ignore[no-untyped-def]
 ) -> None:
@@ -532,23 +598,25 @@ def test_every_declared_control_is_a_verb_the_runner_defines_as_the_template_use
         _read_as_click_would(commands[verb], template[1:], f"{descriptor.engine_id} {verb}")
 
 
-@pytest.mark.parametrize("descriptor", ALL_DESCRIPTORS, ids=lambda d: d.engine_id.value)
+@pytest.mark.parametrize(
+    "descriptor", ClaudeloopLocalDescriptors.all_descriptors(), ids=lambda d: d.engine_id.value
+)
 @pytest.mark.parametrize("effort", ALL_EFFORTS, ids=lambda e: e.name)
 def test_the_run_template_and_every_effort_flag_are_ones_the_runner_takes(  # type: ignore[no-untyped-def]
     descriptor, effort
 ) -> None:
     """The `run` template `vibey loops` publishes, filled as its caller fills it, at every
     effort and every isolation level, is a command line the runner's own `run` accepts."""
-    template = RUN_ARGV_TEMPLATE.template(descriptor)
+    template = RunArgvTemplate.run_argv_template().template(descriptor)
     assert template[:2] == ("{binary}", "run")
     run = _runner_commands(descriptor.engine_id)["run"]
     for isolation in IsolationLevel:
         words: list[str] = []
         for word in template[2:]:
-            if word == PLAN_FLAG:
+            if word == RunArgvTemplate.PLAN_FLAG:
                 assert descriptor.plan_flag is not None
                 words.append(descriptor.plan_flag)
-            elif word == EFFORT_ARGV:
+            elif word == RunArgvTemplate.EFFORT_ARGV:
                 words += descriptor.invoke(effort).argv
                 words += descriptor.isolation_flags.get(isolation, ())
             else:
@@ -557,45 +625,48 @@ def test_the_run_template_and_every_effort_flag_are_ones_the_runner_takes(  # ty
 
 
 def test_the_controls_each_runner_defines() -> None:
-    assert CLAUDELOOP.controls == EngineControls(
+    assert ClaudeloopLocalDescriptors.CLAUDELOOP.controls == EngineControls(
         stop=("stop", "--run-id", "{run_id}", "--cwd", "{cwd}"),
         wind_down=("wind-down", "--run-id", "{run_id}", "--cwd", "{cwd}"),
         prompt=("prompt", "{text}", "--now", "--run-id", "{run_id}", "--cwd", "{cwd}"),
     )
-    assert CODEXLOOP.controls == EngineControls(
+    assert ClaudeloopLocalDescriptors.CODEXLOOP.controls == EngineControls(
         stop=("stop", "--run-id", "{run_id}"),
         wind_down=("wind-down", "--run-id", "{run_id}"),
         prompt=("prompt", "{text}", "--now", "--run-id", "{run_id}"),
     )
-    assert QWENLOOP.controls == EngineControls(
+    assert ClaudeloopLocalDescriptors.QWENLOOP.controls == EngineControls(
         stop=("stop", "{run_id}", "--cwd", "{cwd}"),
         wind_down=("wind-down", "{run_id}", "--cwd", "{cwd}"),
         prompt=("prompt", "{run_id}", "{text}", "--cwd", "{cwd}"),
     )
-    assert BY_ENGINE_ID[EngineId.CLAUDELOOP_LOCAL].controls == CLAUDELOOP.controls
+    assert (
+        ClaudeloopLocalDescriptors.by_engine_id()[EngineId.CLAUDELOOP_LOCAL].controls
+        == ClaudeloopLocalDescriptors.CLAUDELOOP.controls
+    )
 
 
 def test_gptossloop_is_the_qwenloop_runner_under_its_own_name_and_settings() -> None:
     """ADR-0064: gptossloop differs from qwenloop in its id, its binary, the runner version
     that first shipped it and the settings it reads -- never in how a run is laid out."""
-    gptoss = BY_ENGINE_ID[EngineId.GPTOSSLOOP]
+    gptoss = ClaudeloopLocalDescriptors.by_engine_id()[EngineId.GPTOSSLOOP]
     assert (gptoss.binary, gptoss.min_version, gptoss.env_passthrough) == (
         "gptossloop",
         "0.3.0",
         ("GPTOSSLOOP_*",),
     )
     assert (gptoss.state_dir, gptoss.done_marker, gptoss.controls, gptoss.events) == (
-        QWENLOOP.state_dir,
-        QWENLOOP.done_marker,
-        QWENLOOP.controls,
-        QWENLOOP.events,
+        ClaudeloopLocalDescriptors.QWENLOOP.state_dir,
+        ClaudeloopLocalDescriptors.QWENLOOP.done_marker,
+        ClaudeloopLocalDescriptors.QWENLOOP.controls,
+        ClaudeloopLocalDescriptors.QWENLOOP.events,
     )
-    assert gptoss.tier is QWENLOOP.tier is EngineTier.LOCAL
+    assert gptoss.tier is ClaudeloopLocalDescriptors.QWENLOOP.tier is EngineTier.LOCAL
 
 
 def test_every_runner_writes_its_events_in_its_own_run_directory() -> None:
     path = "{cwd}/{state_dir}/runs/{run_id}/events.jsonl"
-    envelopes = {d.engine_id.value: d.events for d in ALL_DESCRIPTORS}
+    envelopes = {d.engine_id.value: d.events for d in ClaudeloopLocalDescriptors.all_descriptors()}
     assert envelopes == {
         "claudeloop": EventLog(path, EventEnvelope.EVENT_TYPE_PAYLOAD),
         "codexloop": EventLog(path, EventEnvelope.TYPE),

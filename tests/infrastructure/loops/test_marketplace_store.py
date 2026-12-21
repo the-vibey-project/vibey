@@ -13,18 +13,19 @@ from collections.abc import Collection, Sequence
 from pathlib import Path
 
 import pytest
-from vibey_runners.common.capabilities.lock import CapabilityLock
-from vibey_runners.common.capabilities.lock_entry import LockEntry
-from vibey_runners.common.capabilities.lock_error import LockError
-from vibey_runners.common.capabilities.marketplace_spec import MarketplaceSpec
 
-from vibey.domain.marketplace_source import MarketplaceSource, MarketplaceSourceError
-from vibey.infrastructure.loops.interfaces.marketplace_store_interface import (
+from vibey.capabilities.runners.models.lock_entry import LockEntry
+from vibey.capabilities.runners.models.lock_error import LockError
+from vibey.capabilities.runners.models.marketplace_spec import MarketplaceSpec
+from vibey.capabilities.runners.services.capability_lock import CapabilityLock
+from vibey.domain.engine.models.marketplace_source_error import MarketplaceSourceError
+from vibey.domain.engine.services.marketplace_source import MarketplaceSource
+from vibey.infrastructure.engine.models.fetch_result import FetchResult
+from vibey.infrastructure.engine.models.marketplace_fetch_error import MarketplaceFetchError
+from vibey.infrastructure.engine.repositories.marketplace_store import MarketplaceStore
+from vibey.infrastructure.engine.services.interfaces.marketplace_store_interface import (
     MarketplaceStoreInterface,
 )
-from vibey.infrastructure.loops.marketplace_fetch_error import MarketplaceFetchError
-from vibey.infrastructure.loops.marketplace_store import MarketplaceStore
-from vibey.infrastructure.loops.records import FetchResult
 
 ACME = MarketplaceSpec("acme", "https://example.test/acme.git", "v1")
 COMMIT = "a" * 40
@@ -312,7 +313,7 @@ def test_an_update_that_meets_another_holding_the_lock_waits_then_gives_up(
     """A holds the lock's file lock from placing its copy to pruning; B, a second store with
     its own lock, tries to commit meanwhile (driven from inside A's lock write, no threads):
     it waits the bounded time by a fake clock and fails, placing nothing, and A's copy stays."""
-    from vibey_runners.common.capabilities.sidecar_lock import SidecarLock
+    from vibey.capabilities.runners.services.sidecar_lock import SidecarLock
 
     now = [0.0]
 

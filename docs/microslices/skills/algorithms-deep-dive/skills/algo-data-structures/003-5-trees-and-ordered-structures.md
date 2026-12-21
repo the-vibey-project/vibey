@@ -1,7 +1,7 @@
 ---
 id: skill-5-trees-and-ordered-structures-804ed6ec93
 purpose: 5 trees and ordered structures
-source: src/vibey_tools/skills/plugins/algorithms-deep-dive/skills/algo-data-structures/SKILL.md
+source: plugins/algorithms-deep-dive/skills/algo-data-structures/SKILL.md
 requires: ["skill-4-hash-tables-300dc0e57b"]
 links: ["skill-6-heaps-and-priority-queues-b0c0aaaba3"]
 ---

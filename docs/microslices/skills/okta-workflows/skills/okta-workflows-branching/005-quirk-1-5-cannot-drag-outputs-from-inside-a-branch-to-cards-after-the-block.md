@@ -1,7 +1,7 @@
 ---
 id: skill-quirk-1-5-cannot-drag-outputs-from-inside-a-branch-to-cards-after-the-block-e2d6298459
 purpose: quirk 1 5 cannot drag outputs from inside a branch to cards after the block
-source: src/vibey_tools/skills/plugins/okta-workflows/skills/okta-workflows-branching/SKILL.md
+source: plugins/okta-workflows/skills/okta-workflows-branching/SKILL.md
 requires: ["skill-quirk-1-4-return-continue-if-behave-differently-inside-if-elseif-and-if-error-blocks-9af16d60f0"]
 links: ["skill-quirk-1-6-if-else-supports-only-one-condition-07915c6db7"]
 ---

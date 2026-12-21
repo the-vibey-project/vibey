@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-3f1a244029
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/investment-strategy-personal-and-business/skills/invest-foundations-risk-compounding-diversification-efficiency/SKILL.md
+source: plugins/investment-strategy-personal-and-business/skills/invest-foundations-risk-compounding-diversification-efficiency/SKILL.md
 requires: []
 links: ["skill-1-what-comes-before-investing-d756e087d0"]
 ---

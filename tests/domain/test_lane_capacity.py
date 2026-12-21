@@ -6,10 +6,15 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from vibey.domain.interfaces import LaneCapacityTuningInterface
-from vibey.domain.lane_capacity import LANE_CAPACITY, LaneCapacityBand, LaneCapacityTuning
-from vibey.domain.ledger import EVENT_KIND_PARSER, EventKind
-from vibey.domain.publication_policy import WITHHELD_KINDS
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.lane_capacity_band import LaneCapacityBand
+from vibey.domain.engine.services.interfaces.lane_capacity_tuning_interface import (
+    LaneCapacityTuningInterface,
+)
+from vibey.domain.engine.services.lane_capacity import LaneCapacity
+from vibey.domain.engine.services.lane_capacity_tuning import LaneCapacityTuning
+from vibey.domain.engine.services.ledger import Ledger
+from vibey.domain.engine.services.publication_policy import PublicationPolicy
 
 T = LaneCapacityTuning()
 
@@ -94,10 +99,10 @@ def test_the_event_kind_is_appended_and_withheld_on_purpose() -> None:
     kind = EventKind.LANE_CAPACITY_CHANGED
     assert kind.value == "LaneCapacityChanged"
     assert list(EventKind)[-1] is kind
-    assert EVENT_KIND_PARSER.parse(kind.value) is kind
-    assert kind in WITHHELD_KINDS
+    assert Ledger.event_kind_parser().parse(kind.value) is kind
+    assert kind in PublicationPolicy.WITHHELD_KINDS
 
 
 def test_tuning_satisfies_its_interface() -> None:
     assert isinstance(LaneCapacityTuning(), LaneCapacityTuningInterface)
-    assert isinstance(LANE_CAPACITY, LaneCapacityTuningInterface)
+    assert isinstance(LaneCapacity.lane_capacity(), LaneCapacityTuningInterface)

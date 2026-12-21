@@ -1,7 +1,7 @@
 ---
 id: skill-limits-b6e2f7125e
 purpose: limits
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-d-religion-civilization-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-d-religion-civilization-deep-dive/SKILL.md
 requires: ["skill-15-core-source-set-1beb2b6e15"]
 links: []
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-17-public-opinion-and-measurement-a25347c0b0
 purpose: 17 public opinion and measurement
-source: src/vibey_tools/skills/plugins/political-science-human-systems-governance/skills/polisci-bureaucracy-parties-voter-behaviour-and-polarization/SKILL.md
+source: plugins/political-science-human-systems-governance/skills/polisci-bureaucracy-parties-voter-behaviour-and-polarization/SKILL.md
 requires: ["skill-16-voter-behaviour-a48453636e"]
 links: ["skill-18-polarization-48c0cb462e"]
 ---

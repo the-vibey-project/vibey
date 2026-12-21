@@ -1,7 +1,7 @@
 ---
 id: skill-9-the-table-saw-be53142ced
 purpose: 9 the table saw
-source: src/vibey_tools/skills/plugins/working-with-wood-and-metal/skills/shop-woodworking-tools-sharpening-joinery-and-finishing/SKILL.md
+source: plugins/working-with-wood-and-metal/skills/shop-woodworking-tools-sharpening-joinery-and-finishing/SKILL.md
 requires: ["skill-8-machines-ad8819ef2d"]
 links: ["skill-10-joinery-technique-9160a1c06c"]
 ---

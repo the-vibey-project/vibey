@@ -46,8 +46,8 @@ module functions anyway.
 - `test/fakes.py`, `test/test_fakes.py`, `test/test_port_parity.py`, `test/patching_baseline.json`, and the listed test modules.
 
 ## Acceptance criteria
-- [ ] `python -c "import json; print(json.load(open('src/vibey_tools/gh/test/patching_baseline.json')))"` prints `{}`, or only entries with a `reason`.
-- [ ] `(cd src/vibey_tools/gh && python -m pytest -q)` passes at 100%, offline.
+- [ ] `python -c "import json; print(json.load(open('tests/infrastructure/gh/patching_baseline.json')))"` prints `{}`, or only entries with a `reason`.
+- [ ] `(cd src/vibey/infrastructure/gh && python -m pytest -q)` passes at 100%, offline.
 - [ ] black, isort and mypy pass. The drift check passes.
 
 ## Tests to write first (TDD)
@@ -56,8 +56,8 @@ module functions anyway.
 - `test_command_runner_scripts_which_and_run`
 
 ## Checks the lane must run (all must pass)
-    cd src/vibey_tools/gh && python -m pytest -q
-    cd src/vibey_tools/gh && python -m black --check vibey_gh test && isort --check-only vibey_gh test && python -m mypy vibey_gh
+    cd src/vibey/infrastructure/gh && python -m pytest -q
+    cd src/vibey/infrastructure/gh && python -m black --check vibey_gh test && isort --check-only vibey_gh test && python -m mypy vibey_gh
     uv run ruff check . && uv run ruff format --check .
 
 ## Out of scope

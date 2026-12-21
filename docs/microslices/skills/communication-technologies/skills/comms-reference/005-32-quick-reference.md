@@ -1,7 +1,7 @@
 ---
 id: skill-32-quick-reference-fd540a58a0
 purpose: 32 quick reference
-source: src/vibey_tools/skills/plugins/communication-technologies/skills/comms-reference/SKILL.md
+source: plugins/communication-technologies/skills/comms-reference/SKILL.md
 requires: ["skill-31-sources-bd1492832c"]
 links: ["skill-33-method-83fec8af7e"]
 ---

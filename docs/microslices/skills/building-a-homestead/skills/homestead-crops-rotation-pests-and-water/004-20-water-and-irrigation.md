@@ -1,7 +1,7 @@
 ---
 id: skill-20-water-and-irrigation-2080a7b9fc
 purpose: 20 water and irrigation
-source: src/vibey_tools/skills/plugins/building-a-homestead/skills/homestead-crops-rotation-pests-and-water/SKILL.md
+source: plugins/building-a-homestead/skills/homestead-crops-rotation-pests-and-water/SKILL.md
 requires: ["skill-19-integrated-pest-management-ipm-7caf277a98"]
 links: ["skill-21-farming-systems-honestly-c1cf0d2f67"]
 ---

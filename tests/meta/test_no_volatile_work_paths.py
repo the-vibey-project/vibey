@@ -56,7 +56,7 @@ EXEMPT: tuple[tuple[str, str], ...] = (
     ("*.jsonl", "append-only records of what happened (7.c); rewriting them falsifies them"),
     ("*.log", "append-only records of what happened (7.c); rewriting them falsifies them"),
     (
-        "src/vibey_tools/skills/plugins/*",
+        "plugins/*",
         "third-party domain skills describing an OS's own directories, not this project's work",
     ),
     ("uv.lock", "a generated lock file"),
@@ -73,7 +73,7 @@ RULE_TEXTS = (
     # The one source those three are generated from (scripts/agent_instructions.py), so it
     # carries the same sentences.
     "docs/agents/instructions.toml",
-    "src/vibey_tools/gh/docs/doctrines.md",
+    "docs/governance/doctrines.md",
     "docs/plans/qwenstorm-3.0.0/README.md",
     "docs/plans/qwenstorm-3.0.0/STORM-CONTEXT.md",
     "docs/plans/qwenstorm-3.0.0/tools/storm_durability.py",
@@ -108,13 +108,13 @@ ALLOWED: tuple[tuple[str, str, str], ...] = (
         "a comment recording why the pool replays specs, the payloads having gone with /private/tmp; not a path in use",
     ),
     (
-        "src/vibey/infrastructure/db/local_auth.py",
+        "src/vibey/infrastructure/engine/repositories/local_auth_probe.py",
         r"`/tmp`",
         "the Postgres unix socket directory, as a DSN's libpq host names it: where the server"
         " listens, not where work is kept",
     ),
     (
-        "src/vibey/domain/searxng.py",
+        "src/vibey/domain/engine/services/searxng.py",
         r'"/tmp"\)',
         "a tmpfs mounted at /tmp inside vibey's SearXNG container (ADR-0102): memory the"
         " container scratches in and loses on exit by design, never a host path, never work",
@@ -142,12 +142,7 @@ ALLOWED: tuple[tuple[str, str, str], ...] = (
         "a CI runner's scratch: the runner is destroyed after the job, whose product is published",
     ),
     (
-        "src/vibey_tools/gh/.github/workflows/*.yml",
-        r"/tmp/",
-        "a CI runner's scratch, as above (vibey-gh's managed copy)",
-    ),
-    (
-        "src/vibey_tools/gh/vibey_gh/templates/workflows/*.yml",
+        "src/vibey/infrastructure/gh/templates/workflows/*.yml",
         r"/tmp/",
         "a CI runner's scratch, as above (the template vibey-gh renders)",
     ),
@@ -177,7 +172,7 @@ ALLOWED: tuple[tuple[str, str, str], ...] = (
         "generated mirrors of authoritative skills; volatile-path examples are source content",
     ),
     (
-        "src/vibey_tools/bootstrap/examples/07_local_settings.py",
+        "examples/bootstrap/07_local_settings.py",
         r"/tmp/nonexistent\.json",
         "a path chosen because it does not exist",
     ),
@@ -202,7 +197,7 @@ ALLOWED: tuple[tuple[str, str, str], ...] = (
         "a finished spec whose checks forbid the path: it removed it from ADRs 0045-0049",
     ),
     (
-        "src/vibey/infrastructure/container/config.py",
+        "src/vibey/infrastructure/engine/models/container_config.py",
         r'"/tmp:rw,noexec,nosuid',
         "the sandboxed container's own tmpfs mount, which by design holds nothing past the run",
     ),
@@ -217,13 +212,13 @@ ALLOWED: tuple[tuple[str, str, str], ...] = (
         "the container sandbox's tmpfs in the architecture diagram, which outlives nothing",
     ),
     (
-        "src/vibey/infrastructure/db/*.py",
+        "src/vibey/infrastructure/engine/models/*.py",
         r"DEFAULT_SOCKET_DIRS",
         "PostgreSQL's socket directories, probed read-only; a socket is recreated at start",
     ),
     (
-        "src/vibey_tools/gh/vibey_gh/heartbeat_timer.py",
-        r'^\s+"(?:/private)?/(?:tmp|var/tmp|var/folders|dev/shm|run/user)",$',
+        "src/vibey/infrastructure/gh/services/heartbeat_timer.py",
+        r'^\s+"(?:/private)?/(?:tmp|var/tmp|var/folders|dev/shm|run/user)",(?:\s+# nosec B108.*)?$',
         "the directories the heartbeat timer refuses to run from (ADR-0060): named to forbid them",
     ),
     (

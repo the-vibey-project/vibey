@@ -1,7 +1,7 @@
 ---
 id: skill-17-crop-production-484ca7ec74
 purpose: 17 crop production
-source: src/vibey_tools/skills/plugins/building-a-homestead/skills/homestead-crops-rotation-pests-and-water/SKILL.md
+source: plugins/building-a-homestead/skills/homestead-crops-rotation-pests-and-water/SKILL.md
 requires: []
 links: ["skill-18-crop-rotation-multiple-jobs-at-once-306a4abdd7"]
 ---

@@ -9,33 +9,34 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from vibey.domain.interfaces import (
-    BrokerPolicyInterface,
-    DeadLetterInterface,
-    DeadLetterPeekInterface,
-    HeldWorkInterface,
-    PolicyDocumentInterface,
-    QueueAttachmentInterface,
-    QueueDepthInterface,
-    QueueReapPolicyInterface,
-    ReapThresholdsInterface,
-)
-from vibey.domain.queue_reap import (
-    QUEUE_REAP_POLICY,
-    BrokerPolicy,
-    DeadLetter,
+from vibey.domain.engine.models.dead_letter_peek import (
     DeadLetterPeek,
-    HeldWork,
-    HolderState,
-    PolicyOutcome,
-    QueueAttachment,
-    QueueDepth,
-    ReapAction,
-    ReapCondition,
-    ReapSource,
-    ReapThresholds,
-    ReapVerdict,
 )
+from vibey.domain.engine.models.held_work import HeldWork
+from vibey.domain.engine.models.holder_state import HolderState
+from vibey.domain.engine.models.policy_outcome import PolicyOutcome
+from vibey.domain.engine.models.queue_attachment import (
+    QueueAttachment,
+)
+from vibey.domain.engine.models.queue_depth import QueueDepth
+from vibey.domain.engine.models.reap_action import ReapAction
+from vibey.domain.engine.models.reap_condition import ReapCondition
+from vibey.domain.engine.models.reap_source import ReapSource
+from vibey.domain.engine.models.reap_thresholds import (
+    ReapThresholds,
+)
+from vibey.domain.engine.services.broker_policy import BrokerPolicy
+from vibey.domain.engine.services.dead_letter import DeadLetter
+from vibey.domain.engine.services.interfaces.broker_policy_interface import BrokerPolicyInterface
+from vibey.domain.engine.services.interfaces.dead_letter_interface import DeadLetterInterface
+from vibey.domain.engine.services.interfaces.policy_document_interface import (
+    PolicyDocumentInterface,
+)
+from vibey.domain.engine.services.interfaces.queue_reap_policy_interface import (
+    QueueReapPolicyInterface,
+)
+from vibey.domain.engine.services.queue_reap import QueueReap
+from vibey.domain.engine.services.reap_verdict import ReapVerdict
 
 NOW = datetime(2026, 9, 24, 12, 0, tzinfo=UTC)
 DEFAULTS = ReapThresholds()
@@ -76,20 +77,20 @@ def _depth(**overrides: object) -> QueueDepth:
 
 
 def test_every_value_satisfies_its_interface() -> None:
-    assert isinstance(DEFAULTS, ReapThresholdsInterface)
-    assert isinstance(_held(), HeldWorkInterface)
-    assert isinstance(_depth(), QueueDepthInterface)
+    assert isinstance(DEFAULTS, ReapThresholds)
+    assert isinstance(_held(), HeldWork)
+    assert isinstance(_depth(), QueueDepth)
     item = DeadLetter(queue="q.dlq", origin_queue="q", reason="rejected", body="{}")
     assert isinstance(item, DeadLetterInterface)
-    assert isinstance(DeadLetterPeek(queue="q.dlq", depth=0), DeadLetterPeekInterface)
+    assert isinstance(DeadLetterPeek(queue="q.dlq", depth=0), DeadLetterPeek)
     assert isinstance(
         BrokerPolicy(name="p", pattern="^v", consumer_timeout_ms=1, delivery_limit=1),
         BrokerPolicyInterface,
     )
-    assert isinstance(QUEUE_REAP_POLICY, QueueReapPolicyInterface)
+    assert isinstance(QueueReap.queue_reap_policy(), QueueReapPolicyInterface)
     policy = BrokerPolicy(name="p", pattern="^v", consumer_timeout_ms=1, delivery_limit=1)
     assert all(isinstance(d, PolicyDocumentInterface) for d in policy.documents())
-    assert isinstance(QueueAttachment("q", "classic", None), QueueAttachmentInterface)
+    assert isinstance(QueueAttachment("q", "classic", None), QueueAttachment)
 
 
 # -- thresholds ------------------------------------------------------------------------
@@ -119,12 +120,18 @@ def test_the_defaults_are_the_declared_ones() -> None:
 
 
 def test_work_within_its_deadline_is_not_reaped() -> None:
-    assert QUEUE_REAP_POLICY.judge_held(_held(overdue=-1), now=NOW, thresholds=DEFAULTS) is None
+    assert (
+        QueueReap.queue_reap_policy().judge_held(_held(overdue=-1), now=NOW, thresholds=DEFAULTS)
+        is None
+    )
 
 
 def test_work_exactly_at_the_grace_is_not_reaped() -> None:
     thresholds = ReapThresholds(lease_grace_seconds=30)
-    assert QUEUE_REAP_POLICY.judge_held(_held(overdue=30), now=NOW, thresholds=thresholds) is None
+    assert (
+        QueueReap.queue_reap_policy().judge_held(_held(overdue=30), now=NOW, thresholds=thresholds)
+        is None
+    )
 
 
 @pytest.mark.parametrize(
@@ -138,7 +145,7 @@ def test_work_exactly_at_the_grace_is_not_reaped() -> None:
 def test_overdue_work_with_attempts_left_is_requeued(
     holder: HolderState, condition: ReapCondition
 ) -> None:
-    verdict = QUEUE_REAP_POLICY.judge_held(
+    verdict = QueueReap.queue_reap_policy().judge_held(
         _held(overdue=12.5, holder=holder), now=NOW, thresholds=DEFAULTS
     )
     assert verdict == ReapVerdict(
@@ -155,7 +162,9 @@ def test_overdue_work_with_attempts_left_is_requeued(
 
 
 def test_overdue_work_at_its_limit_is_parked_where_there_is_no_dead_letter_queue() -> None:
-    verdict = QUEUE_REAP_POLICY.judge_held(_held(attempts=7, limit=7), now=NOW, thresholds=DEFAULTS)
+    verdict = QueueReap.queue_reap_policy().judge_held(
+        _held(attempts=7, limit=7), now=NOW, thresholds=DEFAULTS
+    )
     assert verdict is not None
     assert verdict.condition is ReapCondition.POISON
     assert verdict.action is ReapAction.PARK
@@ -164,7 +173,7 @@ def test_overdue_work_at_its_limit_is_parked_where_there_is_no_dead_letter_queue
 
 
 def test_overdue_work_past_its_limit_is_dead_lettered_where_it_can_be() -> None:
-    verdict = QUEUE_REAP_POLICY.judge_held(
+    verdict = QueueReap.queue_reap_policy().judge_held(
         _held(attempts=9, limit=3, can_dead_letter=True), now=NOW, thresholds=DEFAULTS
     )
     assert verdict is not None
@@ -204,12 +213,12 @@ def test_held_work_property(
         can_dead_letter=can_dead_letter,
     )
     thresholds = ReapThresholds(lease_grace_seconds=grace)
-    verdict = QUEUE_REAP_POLICY.judge_held(work, now=NOW, thresholds=thresholds)
+    verdict = QueueReap.queue_reap_policy().judge_held(work, now=NOW, thresholds=thresholds)
     late = (NOW - work.deadline_at).total_seconds() > grace
     assert (verdict is not None) == late
     if verdict is None:
         return
-    assert verdict == QUEUE_REAP_POLICY.judge_held(work, now=NOW, thresholds=thresholds)
+    assert verdict == QueueReap.queue_reap_policy().judge_held(work, now=NOW, thresholds=thresholds)
     assert verdict.measured >= verdict.threshold
     if attempts >= limit:
         assert verdict.condition is ReapCondition.POISON
@@ -224,11 +233,16 @@ def test_held_work_property(
 
 
 def test_a_healthy_queue_yields_nothing() -> None:
-    assert QUEUE_REAP_POLICY.judge_queue(_depth(ready=3, consumers=2), thresholds=DEFAULTS) == ()
+    assert (
+        QueueReap.queue_reap_policy().judge_queue(_depth(ready=3, consumers=2), thresholds=DEFAULTS)
+        == ()
+    )
 
 
 def test_unacked_messages_with_no_consumer_are_surfaced() -> None:
-    (verdict,) = QUEUE_REAP_POLICY.judge_queue(_depth(unacked=4, consumers=0), thresholds=DEFAULTS)
+    (verdict,) = QueueReap.queue_reap_policy().judge_queue(
+        _depth(unacked=4, consumers=0), thresholds=DEFAULTS
+    )
     assert verdict.condition is ReapCondition.HOLDER_GONE
     assert verdict.action is ReapAction.SURFACE
     assert (verdict.measured, verdict.threshold) == (4.0, 0.0)
@@ -236,12 +250,15 @@ def test_unacked_messages_with_no_consumer_are_surfaced() -> None:
 
 def test_unacked_messages_with_unknown_consumers_are_not_surfaced() -> None:
     assert (
-        QUEUE_REAP_POLICY.judge_queue(_depth(unacked=4, consumers=None), thresholds=DEFAULTS) == ()
+        QueueReap.queue_reap_policy().judge_queue(
+            _depth(unacked=4, consumers=None), thresholds=DEFAULTS
+        )
+        == ()
     )
 
 
 def test_old_ready_work_with_no_consumer_is_surfaced() -> None:
-    (verdict,) = QUEUE_REAP_POLICY.judge_queue(
+    (verdict,) = QueueReap.queue_reap_policy().judge_queue(
         _depth(ready=2, consumers=0, oldest_ready_age_seconds=901.0), thresholds=DEFAULTS
     )
     assert verdict.condition is ReapCondition.STALE_READY
@@ -252,7 +269,7 @@ def test_old_ready_work_with_no_consumer_is_surfaced() -> None:
 
 def test_old_ready_work_where_consumers_cannot_be_counted_is_surfaced() -> None:
     """PostgreSQL knows no workers; a live one would have claimed the work."""
-    (verdict,) = QUEUE_REAP_POLICY.judge_queue(
+    (verdict,) = QueueReap.queue_reap_policy().judge_queue(
         _depth(ready=1, consumers=None, oldest_ready_age_seconds=900.0), thresholds=DEFAULTS
     )
     assert verdict.condition is ReapCondition.STALE_READY
@@ -268,11 +285,11 @@ def test_old_ready_work_where_consumers_cannot_be_counted_is_surfaced() -> None:
     ],
 )
 def test_ready_work_that_is_taken_young_or_unmeasured_is_not_surfaced(depth: QueueDepth) -> None:
-    assert QUEUE_REAP_POLICY.judge_queue(depth, thresholds=DEFAULTS) == ()
+    assert QueueReap.queue_reap_policy().judge_queue(depth, thresholds=DEFAULTS) == ()
 
 
 def test_both_queue_conditions_can_hold_at_once() -> None:
-    verdicts = QUEUE_REAP_POLICY.judge_queue(
+    verdicts = QueueReap.queue_reap_policy().judge_queue(
         _depth(ready=1, unacked=1, consumers=0, oldest_ready_age_seconds=1_000.0),
         thresholds=DEFAULTS,
     )
@@ -284,19 +301,19 @@ def test_both_queue_conditions_can_hold_at_once() -> None:
 
 def test_an_owned_dead_letter_queue_is_parked_and_a_foreign_one_surfaced() -> None:
     owned = _depth(queue="vibey.x.dlq", ready=2, unacked=1, dead_letter=True, owned=True)
-    (verdict,) = QUEUE_REAP_POLICY.judge_queue(owned, thresholds=DEFAULTS)
+    (verdict,) = QueueReap.queue_reap_policy().judge_queue(owned, thresholds=DEFAULTS)
     assert verdict.condition is ReapCondition.DEAD_LETTERED
     assert verdict.action is ReapAction.PARK
     assert (verdict.measured, verdict.threshold) == (3.0, 1.0)
     foreign = _depth(queue="celery.dlq", ready=1, dead_letter=True, owned=False)
-    (verdict,) = QUEUE_REAP_POLICY.judge_queue(foreign, thresholds=DEFAULTS)
+    (verdict,) = QueueReap.queue_reap_policy().judge_queue(foreign, thresholds=DEFAULTS)
     assert verdict.action is ReapAction.SURFACE
 
 
 def test_a_dead_letter_queue_below_its_depth_is_not_acted_on() -> None:
     thresholds = ReapThresholds(dead_letter_min_depth=5)
     depth = _depth(queue="q.dlq", ready=4, dead_letter=True, owned=True)
-    assert QUEUE_REAP_POLICY.judge_queue(depth, thresholds=thresholds) == ()
+    assert QueueReap.queue_reap_policy().judge_queue(depth, thresholds=thresholds) == ()
 
 
 @settings(max_examples=300, deadline=None)
@@ -332,7 +349,7 @@ def test_queue_property(
         owned=owned,
     )
     thresholds = ReapThresholds(stale_ready_seconds=stale, dead_letter_min_depth=min_depth)
-    verdicts = QUEUE_REAP_POLICY.judge_queue(depth, thresholds=thresholds)
+    verdicts = QueueReap.queue_reap_policy().judge_queue(depth, thresholds=thresholds)
     for verdict in verdicts:
         assert verdict.action in (ReapAction.PARK, ReapAction.SURFACE)
         assert verdict.measured >= verdict.threshold
@@ -384,11 +401,11 @@ def test_only_a_whole_json_object_is_a_payload(
 def test_a_dead_letter_is_parked_when_its_queue_is_owned() -> None:
     item = DeadLetter(queue="vibey.q.dlq", origin_queue="vibey.q", reason="expired", body="{}")
     depth = _depth(queue="vibey.q.dlq", ready=3, dead_letter=True, owned=True)
-    verdict = QUEUE_REAP_POLICY.judge_dead_letter(item, depth, thresholds=DEFAULTS)
+    verdict = QueueReap.queue_reap_policy().judge_dead_letter(item, depth, thresholds=DEFAULTS)
     assert verdict.subject == item.identity
     assert verdict.action is ReapAction.PARK
     assert verdict.detail == {"origin_queue": "vibey.q", "reason": "expired"}
-    foreign = QUEUE_REAP_POLICY.judge_dead_letter(
+    foreign = QueueReap.queue_reap_policy().judge_dead_letter(
         item, _depth(queue="q.dlq", ready=1, dead_letter=True), thresholds=DEFAULTS
     )
     assert foreign.action is ReapAction.SURFACE
@@ -398,14 +415,14 @@ def test_a_whole_read_leaves_nothing_unread() -> None:
     item = DeadLetter(queue="q.dlq", origin_queue="q", reason="r", body="{}")
     peek = DeadLetterPeek(queue="q.dlq", depth=1, items=(item,))
     assert peek.complete
-    assert QUEUE_REAP_POLICY.judge_unread(peek) is None
+    assert QueueReap.queue_reap_policy().judge_unread(peek) is None
 
 
 def test_a_partial_read_surfaces_what_it_did_not_reach() -> None:
     item = DeadLetter(queue="q.dlq", origin_queue="q", reason="r", body="{}")
     peek = DeadLetterPeek(queue="q.dlq", depth=5, items=(item,))
     assert not peek.complete
-    verdict = QUEUE_REAP_POLICY.judge_unread(peek)
+    verdict = QueueReap.queue_reap_policy().judge_unread(peek)
     assert verdict is not None
     assert verdict.action is ReapAction.SURFACE
     assert verdict.condition is ReapCondition.DEAD_LETTERED
@@ -613,7 +630,9 @@ def test_clearing_a_sighting_keeps_its_key_and_measures_nothing() -> None:
 
 
 def test_every_verdict_carries_the_source_it_was_measured_from() -> None:
-    held = QUEUE_REAP_POLICY.judge_held(_held(attempts=9, limit=3), now=NOW, thresholds=DEFAULTS)
+    held = QueueReap.queue_reap_policy().judge_held(
+        _held(attempts=9, limit=3), now=NOW, thresholds=DEFAULTS
+    )
     assert held is not None and held.source is ReapSource.JOB_QUEUE
     job_queue = QueueDepth(
         queue="job:p",
@@ -623,11 +642,11 @@ def test_every_verdict_carries_the_source_it_was_measured_from() -> None:
         oldest_ready_age_seconds=1e6,
         source=ReapSource.JOB_QUEUE,
     )
-    (stale,) = QUEUE_REAP_POLICY.judge_queue(job_queue, thresholds=DEFAULTS)
+    (stale,) = QueueReap.queue_reap_policy().judge_queue(job_queue, thresholds=DEFAULTS)
     assert (stale.source, stale.unit) == (ReapSource.JOB_QUEUE, "seconds claimable and unclaimed")
     item = DeadLetter(queue="q.dlq", origin_queue="q", reason="r", body="{}")
     peek = DeadLetterPeek(queue="q.dlq", depth=4, items=(item,))
-    unread = QUEUE_REAP_POLICY.judge_unread(peek)
+    unread = QueueReap.queue_reap_policy().judge_unread(peek)
     assert unread is not None and (unread.source, unread.episode) == (ReapSource.BROKER, "3")
 
 

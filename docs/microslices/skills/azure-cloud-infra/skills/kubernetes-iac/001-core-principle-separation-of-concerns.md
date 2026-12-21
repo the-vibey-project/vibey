@@ -1,7 +1,7 @@
 ---
 id: skill-core-principle-separation-of-concerns-19153397de
 purpose: core principle separation of concerns
-source: src/vibey_tools/skills/plugins/azure-cloud-infra/skills/kubernetes-iac/SKILL.md
+source: plugins/azure-cloud-infra/skills/kubernetes-iac/SKILL.md
 requires: []
 links: ["skill-gitops-the-operational-model-b0bab2a443"]
 ---

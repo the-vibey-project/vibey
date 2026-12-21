@@ -1,7 +1,7 @@
 ---
 id: skill-4-gospel-presentations-5792bb072c
 purpose: 4 gospel presentations
-source: src/vibey_tools/skills/plugins/evangelism-apologetics-and-church-planting/skills/ministry-evangelism-methods-and-presentations/SKILL.md
+source: plugins/evangelism-apologetics-and-church-planting/skills/ministry-evangelism-methods-and-presentations/SKILL.md
 requires: ["skill-3-methods-and-approaches-compared-5783d04a72"]
 links: ["skill-choosing-in-practice-f3a90585a0"]
 ---

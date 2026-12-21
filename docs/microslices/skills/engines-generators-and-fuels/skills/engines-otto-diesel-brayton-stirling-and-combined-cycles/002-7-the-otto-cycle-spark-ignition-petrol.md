@@ -1,7 +1,7 @@
 ---
 id: skill-7-the-otto-cycle-spark-ignition-petrol-2dbdd53aa8
 purpose: 7 the otto cycle spark ignition petrol
-source: src/vibey_tools/skills/plugins/engines-generators-and-fuels/skills/engines-otto-diesel-brayton-stirling-and-combined-cycles/SKILL.md
+source: plugins/engines-generators-and-fuels/skills/engines-otto-diesel-brayton-stirling-and-combined-cycles/SKILL.md
 requires: ["skill-the-universal-design-principle-923b2c19ec"]
 links: ["skill-8-the-diesel-cycle-compression-ignition-ef289f5eb4"]
 ---

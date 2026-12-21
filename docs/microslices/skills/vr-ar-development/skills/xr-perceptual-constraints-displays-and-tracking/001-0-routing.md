@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-7eba785dfa
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/vr-ar-development/skills/xr-perceptual-constraints-displays-and-tracking/SKILL.md
+source: plugins/vr-ar-development/skills/xr-perceptual-constraints-displays-and-tracking/SKILL.md
 requires: []
 links: ["skill-1-the-perceptual-constraints-c277bfa210"]
 ---

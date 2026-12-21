@@ -1,7 +1,7 @@
 ---
 id: skill-15-controllers-and-haptics-e7d35579b6
 purpose: 15 controllers and haptics
-source: src/vibey_tools/skills/plugins/computer-peripherals-design-and-standards/skills/periph-audio-printers-storage-controllers-and-haptics/SKILL.md
+source: plugins/computer-peripherals-design-and-standards/skills/periph-audio-printers-storage-controllers-and-haptics/SKILL.md
 requires: ["skill-14-storage-capture-and-everything-else-4fb324bfba"]
 links: []
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-5-directory-services-and-hybrid-identity-3ebd44d2fd
 purpose: 5 directory services and hybrid identity
-source: src/vibey_tools/skills/plugins/it-infrastructure-governance/skills/itgov-directory-authn-authz-and-privileged-access/SKILL.md
+source: plugins/it-infrastructure-governance/skills/itgov-directory-authn-authz-and-privileged-access/SKILL.md
 requires: []
 links: ["skill-6-authentication-3057a2c23a"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-2-food-safety-as-a-production-system-35edf8d1f6
 purpose: 2 food safety as a production system
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/actual-food-production-farm-to-food-research/SKILL.md
+source: plugins/research-deep-dives/skills/actual-food-production-farm-to-food-research/SKILL.md
 requires: ["skill-1-the-farm-to-food-chain-0df06c8c3f"]
 links: ["skill-3-livestock-slaughter-and-butchering-986a6bc0be"]
 ---

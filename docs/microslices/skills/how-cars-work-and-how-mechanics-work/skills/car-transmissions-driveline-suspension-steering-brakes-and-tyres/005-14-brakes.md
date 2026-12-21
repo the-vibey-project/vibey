@@ -1,7 +1,7 @@
 ---
 id: skill-14-brakes-5dba5f2e3a
 purpose: 14 brakes
-source: src/vibey_tools/skills/plugins/how-cars-work-and-how-mechanics-work/skills/car-transmissions-driveline-suspension-steering-brakes-and-tyres/SKILL.md
+source: plugins/how-cars-work-and-how-mechanics-work/skills/car-transmissions-driveline-suspension-steering-brakes-and-tyres/SKILL.md
 requires: ["skill-13-steering-and-alignment-dd29f508a0"]
 links: ["skill-15-tyres-cf5ebbacd3"]
 ---

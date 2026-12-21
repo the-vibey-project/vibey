@@ -4,7 +4,7 @@
 CLAUDE.md: "Every job is idempotent under replay. Workers die; the lease expires and another
 worker picks it up." A handler is held to that by a ``ReplayCase`` under
 ``tests/application/replay/`` (``assert_replay_is_idempotent``). This census walks
-``src/vibey/application/*.py`` for the classes that are job handlers (an ``async def handle``
+``src/vibey/application/engine/services/*.py`` for the classes that are job handlers (an ``async def handle``
 taking a ``JobRecord``: the registered handlers in ``bootstrap.py``, ``deploy_design_bridge``
 and ``deploy_review_routing`` among them, not only the modules named ``*_handler.py``), keys each
 by its module name without a ``_handler`` suffix, and requires each handler to be named by the ``kind``
@@ -23,7 +23,7 @@ from collections.abc import Iterable
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-HANDLERS = REPO / "src" / "vibey" / "application"
+HANDLERS = REPO / "src" / "vibey" / "application" / "engine" / "services"
 REPLAY = REPO / "tests" / "application" / "replay"
 EXEMPTIONS = Path(__file__).with_name("handler_replay_exemptions.toml")
 
@@ -170,7 +170,7 @@ def test_a_handler_with_a_case_leaves_the_exemptions() -> None:
 
 def test_every_replay_case_names_a_real_handler() -> None:
     assert committed().cases_for_no_handler() == [], (
-        "these ReplayCase kinds are not src/vibey/application/<kind>_handler.py modules"
+        "these ReplayCase kinds are not src/vibey/application/engine/services/<kind>_handler.py modules"
     )
 
 
@@ -185,8 +185,8 @@ def test_the_exemptions_are_unique_and_the_ceiling_is_exactly_their_number() -> 
 
 EXEMPT_FOR_A_STATED_REASON = {
     "bus_dead_letter": "at-least-once",
-    "build_dependency_wait": "Defer",
-    "engine_selection": "wraps",
+    "deferring": "Defer",
+    "rotation_recording": "wraps",
     "job_dispatcher": "routes",
 }
 
@@ -216,10 +216,10 @@ def test_every_exemption_carries_a_reason() -> None:
 
 def test_the_census_sees_the_handlers_it_is_meant_to() -> None:
     names = handler_names()
-    assert {"build_implement", "design", "visual"} <= set(names)
+    assert {"build_implement", "design_interview", "visual_plan"} <= set(names)
     # Job handlers that are not named *_handler.py are in it too.
     assert {"deploy_design_bridge", "deploy_review_routing", "job_dispatcher"} <= set(names)
-    assert len(names) >= 23
+    assert len(names) >= 33
 
 
 def test_a_module_defining_a_job_handler_is_recognised_by_its_signature_not_its_name() -> None:

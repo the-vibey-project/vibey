@@ -1,7 +1,7 @@
 ---
 id: skill-0-how-to-use-this-dossier-5547acde83
 purpose: 0 how to use this dossier
-source: src/vibey_tools/skills/plugins/private-chat-engines/skills/chat-orientation-threat-models-and-landscape/SKILL.md
+source: plugins/private-chat-engines/skills/chat-orientation-threat-models-and-landscape/SKILL.md
 requires: []
 links: ["skill-1-the-three-architectural-families-fe4009a21b"]
 ---

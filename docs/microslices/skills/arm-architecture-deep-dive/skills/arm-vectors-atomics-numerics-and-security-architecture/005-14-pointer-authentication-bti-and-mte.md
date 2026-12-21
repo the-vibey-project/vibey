@@ -1,7 +1,7 @@
 ---
 id: skill-14-pointer-authentication-bti-and-mte-06b0de8b99
 purpose: 14 pointer authentication bti and mte
-source: src/vibey_tools/skills/plugins/arm-architecture-deep-dive/skills/arm-vectors-atomics-numerics-and-security-architecture/SKILL.md
+source: plugins/arm-architecture-deep-dive/skills/arm-vectors-atomics-numerics-and-security-architecture/SKILL.md
 requires: ["skill-13-trustzone-ffaeb2124b"]
 links: ["skill-15-cca-and-realms-ad1d3faa2e"]
 ---

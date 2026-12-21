@@ -1,7 +1,7 @@
 ---
 id: skill-15-natural-hazards-a28d07a39d
 purpose: 15 natural hazards
-source: src/vibey_tools/skills/plugins/geoscience/skills/geo-oceans-cryosphere-cycles-hazards-and-observation/SKILL.md
+source: plugins/geoscience/skills/geo-oceans-cryosphere-cycles-hazards-and-observation/SKILL.md
 requires: ["skill-14-resources-28d16d3257"]
 links: ["skill-16-observation-and-geophysics-b775aac502"]
 ---

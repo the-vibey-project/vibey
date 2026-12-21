@@ -1,7 +1,7 @@
 ---
 id: skill-33-valuation-methods-in-non-profit-transactions-c745605767
 purpose: 33 valuation methods in non profit transactions
-source: src/vibey_tools/skills/plugins/business-valuation/skills/bizval-nonprofit-valuation-and-transactions/SKILL.md
+source: plugins/business-valuation/skills/bizval-nonprofit-valuation-and-transactions/SKILL.md
 requires: ["skill-32-transaction-types-9361925ac8"]
 links: ["skill-34-process-diligence-and-integration-36043bba07"]
 ---

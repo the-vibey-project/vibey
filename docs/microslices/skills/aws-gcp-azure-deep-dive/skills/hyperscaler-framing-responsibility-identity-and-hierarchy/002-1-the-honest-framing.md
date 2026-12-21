@@ -1,7 +1,7 @@
 ---
 id: skill-1-the-honest-framing-2a24e726cf
 purpose: 1 the honest framing
-source: src/vibey_tools/skills/plugins/aws-gcp-azure-deep-dive/skills/hyperscaler-framing-responsibility-identity-and-hierarchy/SKILL.md
+source: plugins/aws-gcp-azure-deep-dive/skills/hyperscaler-framing-responsibility-identity-and-hierarchy/SKILL.md
 requires: ["skill-0-routing-4e43d3db5c"]
 links: ["skill-2-shared-responsibility-f384841a8e"]
 ---

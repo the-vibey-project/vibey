@@ -8,9 +8,9 @@ opencodeloop is the only runner in the family without the shared runner core:
   writes `done_marker` whenever `RunResult.succeeded` (`T/domain/model.py:53-56`: FINISHED and exit 0).
   vibey then adds the done marker and `complete: True` to that event (`src/vibey/infrastructure/engines/loop_process_adapter.py:506-524`),
   and `src/vibey/application/build_engine_run.py:114` counts the run as complete. The rest of the family requires
-  the model to claim completion: codexloop wants the marker on a line of its own (`src/vibey_runners/codex/src/codexloop/domain/completion.py:128-131`),
-  and qwenloop wants the marker plus a verdict (`src/vibey_runners/qwen/src/qwenloop/application/runner.py:273-284`).
-  Sub-doctrine 10.f (`src/vibey_tools/gh/docs/doctrines.md:248`): "a verdict is not completion". Here even a
+  the model to claim completion: codexloop wants the marker on a line of its own (`src/vibey/domain/codexloop/completion.py:128-131`),
+  and qwenloop wants the marker plus a verdict (`src/vibey/application/qwenloop/runner.py:273-284`).
+  Sub-doctrine 10.f (`docs/governance/doctrines.md:248`): "a verdict is not completion". Here even a
   verdict is missing.
 - **No bounds.** The tenant's CLI has no turn, time or stall bound (`T/cli/app.py:52-91`). vibey's DESIGN
   path checks its caps (`src/vibey/infrastructure/engines/opencodeloop_process.py:72-73`) but never sends them
@@ -111,7 +111,7 @@ This part follows that meaning exactly.
 15. **CI.** The three `opencodeloop` rows install the shared package first:
     `pip install -e ../common && pip install -e ".[dev]"`, which is the same as the codexloop rows.
     Do **not** add `vibey-runners-common` to the tenant's `dependencies`: it is not on any package index
-    (ADR-0037; see the comment at `src/vibey_runners/claude/pyproject.toml:53-56`).
+    (ADR-0037; see the comment at `pyproject.toml:53-56`).
 
 ## Where to change
 Tenant, domain: `T/domain/model.py` (keep `DONE_MARKER` at `:8`; extend `RunStatus` at `:35-41` and `RunResult` at `:44-56`)

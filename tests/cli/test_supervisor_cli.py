@@ -6,15 +6,18 @@ import stat
 import sys
 from collections.abc import Mapping, Sequence
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 from typer.testing import CliRunner
 
-import vibey.cli.supervisor as supervisor_module
-from vibey.cli.interfaces.supervisor_interface import SupervisorCommandInterface
-from vibey.cli.main import app
-from vibey.cli.supervisor import ENV_TEMPLATE, STATE_ENV_TEMPLATE, SupervisorCommand
-from vibey.infrastructure.supervisor import SupervisorHost
+from vibey.cli.engine.controllers.main import Main
+from vibey.cli.engine.services.interfaces.supervisor_command_interface import (
+    SupervisorCommandInterface,
+)
+from vibey.cli.engine.services.supervisor_command import SupervisorCommand
+from vibey.infrastructure.engine.services.supervisor_host import SupervisorHost
+from vibey.infrastructure.engine.services.supervisor_installer import SupervisorInstaller
 
 runner = CliRunner(env={"_TYPER_FORCE_DISABLE_TERMINAL": "1"})
 
@@ -126,7 +129,7 @@ def test_install_writes_both_launchd_agents_the_env_template_and_the_log_dir(
         "--interval",
         "300",
     ]
-    assert env_file.read_text() == ENV_TEMPLATE
+    assert env_file.read_text() == SupervisorInstaller.ENV_TEMPLATE
     assert stat.S_IMODE(env_file.stat().st_mode) == 0o600
     assert (tmp_path / "home" / "Library" / "Logs" / "vibey").is_dir()
 
@@ -273,9 +276,9 @@ def test_install_with_the_state_sync_gives_it_its_own_private_env_file(
 
     support = tmp_path / "home" / "Library" / "Application Support" / "vibey"
     state_env = support / "state-sync.env"
-    assert state_env.read_text() == STATE_ENV_TEMPLATE
+    assert state_env.read_text() == SupervisorInstaller.STATE_ENV_TEMPLATE
     assert stat.S_IMODE(state_env.stat().st_mode) == 0o600
-    assert (support / "supervisor.env").read_text() == ENV_TEMPLATE
+    assert (support / "supervisor.env").read_text() == SupervisorInstaller.ENV_TEMPLATE
     agents = tmp_path / "home" / "Library" / "LaunchAgents"
     assert sorted(p.name for p in agents.iterdir()) == [
         "dev.vibey.delivery.plist",
@@ -380,7 +383,7 @@ def test_status_refuses_an_unreadable_table(tmp_path: Path) -> None:
 
 def test_doctor_passes_running_services(tmp_path: Path, repo: Path) -> None:
     manager = _Manager(running={"dev.vibey.worker", "dev.vibey.delivery"})
-    _installed(tmp_path, repo, manager, platform=supervisor_module.DEFAULT_PLATFORM)
+    _installed(tmp_path, repo, manager, platform=SupervisorCommand.DEFAULT_PLATFORM)
     lines, ok = _command(tmp_path, manager).doctor_lines()
     assert ok
     assert [line.split()[0] for line in lines] == ["PASS", "PASS"]
@@ -397,7 +400,7 @@ def test_doctor_fails_a_required_supervisor_that_is_missing_or_stopped(
     tmp_path: Path, repo: Path
 ) -> None:
     manager = _Manager(stopped={"dev.vibey.worker"})
-    _installed(tmp_path, repo, manager, platform=supervisor_module.DEFAULT_PLATFORM)
+    _installed(tmp_path, repo, manager, platform=SupervisorCommand.DEFAULT_PLATFORM)
     (tmp_path / "vibey.toml").write_text("[supervisor]\nrequired = true\n")
 
     lines, ok = _command(tmp_path, manager).doctor_lines()
@@ -410,7 +413,7 @@ def test_doctor_fails_a_required_supervisor_that_is_missing_or_stopped(
 
 def test_doctor_warns_on_a_stopped_service_it_does_not_require(tmp_path: Path, repo: Path) -> None:
     manager = _Manager(stopped={"dev.vibey.worker", "dev.vibey.delivery"})
-    _installed(tmp_path, repo, manager, platform=supervisor_module.DEFAULT_PLATFORM)
+    _installed(tmp_path, repo, manager, platform=SupervisorCommand.DEFAULT_PLATFORM)
     lines, ok = _command(tmp_path, manager).doctor_lines()
     assert ok
     assert lines[0].startswith("WARN supervisor-worker")
@@ -513,15 +516,17 @@ class _Recorder:
 @pytest.fixture()
 def recorder(monkeypatch: pytest.MonkeyPatch) -> _Recorder:
     recording = _Recorder()
-    monkeypatch.setattr(supervisor_module, "SUPERVISOR", recording)
+    monkeypatch.setattr(SupervisorCommand, "supervisor", Mock(return_value=recording))
     return recording
 
 
 def test_the_subcommands_reach_the_command(recorder: _Recorder) -> None:
-    assert runner.invoke(app, ["supervisor", "install", "--platform", "systemd"]).exit_code == 0
-    assert runner.invoke(app, ["supervisor", "status"]).exit_code == 1
+    assert (
+        runner.invoke(Main.app, ["supervisor", "install", "--platform", "systemd"]).exit_code == 0
+    )
+    assert runner.invoke(Main.app, ["supervisor", "status"]).exit_code == 1
     res = runner.invoke(
-        app,
+        Main.app,
         ["supervisor", "exec", "--env-file", "e.env", "--", "vibey", "worker", "--all-projects"],
     )
     assert res.exit_code == 78
@@ -534,7 +539,7 @@ def test_the_subcommands_reach_the_command(recorder: _Recorder) -> None:
 
 
 def test_exec_with_nothing_after_the_separator_reaches_the_command(recorder: _Recorder) -> None:
-    runner.invoke(app, ["supervisor", "exec", "--env-file", "e.env"])
+    runner.invoke(Main.app, ["supervisor", "exec", "--env-file", "e.env"])
     assert recorder.calls == [("exec", (Path("e.env"), []))]
 
 

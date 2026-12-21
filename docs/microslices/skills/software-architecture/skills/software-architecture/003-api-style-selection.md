@@ -1,7 +1,7 @@
 ---
 id: skill-api-style-selection-8790618ccd
 purpose: api style selection
-source: src/vibey_tools/skills/plugins/software-architecture/skills/software-architecture/SKILL.md
+source: plugins/software-architecture/skills/software-architecture/SKILL.md
 requires: ["skill-architecture-style-decision-df0882945e"]
 links: ["skill-python-backend-architecture-7c85633100"]
 ---

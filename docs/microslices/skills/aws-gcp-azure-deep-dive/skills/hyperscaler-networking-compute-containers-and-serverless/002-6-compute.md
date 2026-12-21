@@ -1,7 +1,7 @@
 ---
 id: skill-6-compute-ebfbe0e368
 purpose: 6 compute
-source: src/vibey_tools/skills/plugins/aws-gcp-azure-deep-dive/skills/hyperscaler-networking-compute-containers-and-serverless/SKILL.md
+source: plugins/aws-gcp-azure-deep-dive/skills/hyperscaler-networking-compute-containers-and-serverless/SKILL.md
 requires: ["skill-5-networking-d0d3745678"]
 links: ["skill-7-containers-and-kubernetes-5a6b6757bd"]
 ---

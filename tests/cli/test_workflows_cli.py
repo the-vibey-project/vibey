@@ -3,21 +3,22 @@
 
 import io
 from collections.abc import Mapping, Sequence
+from unittest.mock import Mock
 
 import pytest
 from typer.testing import CliRunner
 
-from vibey.application.remote_command import RemoteCommandService
-from vibey.cli import main as cli_main
-from vibey.cli.interfaces.workflows_interface import WorkflowsCommandInterface
-from vibey.cli.workflows import TIMED_OUT, WORKFLOWS, WorkflowsCommand
-from vibey.domain.remote_command import (
-    RemoteCommand,
-    RemoteCommandRefused,
-    RemoteState,
-    RemoteStatus,
+from vibey.application.engine.services.remote_command_service import RemoteCommandService
+from vibey.cli.engine.controllers.main import Main
+from vibey.cli.engine.services.interfaces.workflows_command_interface import (
+    WorkflowsCommandInterface,
 )
-from vibey.infrastructure.workflows.gh_workflows import GhWorkflowsError
+from vibey.cli.engine.services.workflows_command import WorkflowsCommand
+from vibey.domain.engine.models.remote_command_refused import RemoteCommandRefused
+from vibey.domain.engine.models.remote_state import RemoteState
+from vibey.domain.engine.services.remote_command import RemoteCommand
+from vibey.domain.engine.services.remote_status import RemoteStatus
+from vibey.infrastructure.engine.models.gh_workflows_error import GhWorkflowsError
 
 ID = "0123456789abcdef"
 
@@ -54,7 +55,7 @@ def command(
 
 
 def test_the_command_satisfies_its_interface() -> None:
-    assert isinstance(WORKFLOWS, WorkflowsCommandInterface)
+    assert isinstance(WorkflowsCommand.workflows(), WorkflowsCommandInterface)
 
 
 def test_a_finished_command_prints_as_it_would_have_and_exits_with_its_code() -> None:
@@ -78,7 +79,7 @@ def test_a_run_that_handed_back_nothing_exits_1_and_says_so() -> None:
 
 def test_a_wait_that_ran_out_exits_124() -> None:
     cmd, _, _, err = command(RemoteStatus(ID, RemoteState.QUEUED))
-    assert cmd.run(["doctor"]) == TIMED_OUT
+    assert cmd.run(["doctor"]) == WorkflowsCommand.TIMED_OUT
     assert err.getvalue() == "vibey -w: queued\n"
 
 
@@ -121,9 +122,9 @@ def test_the_entry_point_sends_a_w_command_line_to_the_workflows(
             sent.append(tuple(argv))
             return 5
 
-    monkeypatch.setattr(cli_main, "WORKFLOWS", Recording())
+    monkeypatch.setattr(WorkflowsCommand, "workflows", Mock(return_value=Recording()))
     with pytest.raises(SystemExit) as exited:
-        cli_main.run(["-d", "-w", "status", "--json"])
+        Main.run(["-d", "-w", "status", "--json"])
     assert exited.value.code == 5
     assert sent == [("-d", "status", "--json")]
 
@@ -133,13 +134,13 @@ def test_the_entry_point_runs_everything_else_here(
 ) -> None:
     monkeypatch.setattr("sys.argv", ["vibey", "--version"])
     with pytest.raises(SystemExit) as exited:
-        cli_main.run()
+        Main.run()
     assert exited.value.code == 0
     assert capsys.readouterr().out.startswith("vibey-engine ")
 
 
 def test_the_flag_reaching_the_parser_is_refused_not_ignored() -> None:
-    result = CliRunner().invoke(cli_main.app, ["-w", "status"])
+    result = CliRunner().invoke(Main.app, ["-w", "status"])
     assert result.exit_code == 2
     assert "read by the `vibey` command itself" in result.output
 
@@ -147,7 +148,7 @@ def test_the_flag_reaching_the_parser_is_refused_not_ignored() -> None:
 def test_the_hub_gets_the_same_service_or_says_why_it_is_off(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    from vibey.cli.serve import ServeCommand
+    from vibey.cli.engine.services.serve_command import ServeCommand
 
     assert isinstance(ServeCommand.workflows({}), RemoteCommandService)
     assert ServeCommand.workflows({"VIBEY_WORKFLOWS_TIMEOUT_SECONDS": "never"}) is None
@@ -159,9 +160,9 @@ def test_every_read_command_and_safe_option_the_hub_names_exists_on_the_cli() ->
     here instead of silently widening or narrowing what `view` may run (ADR-0085)."""
     import typer
 
-    from vibey.domain.hub_scope import COMMAND_ACTIONS, READ_COMMANDS, RESERVED_COMMANDS
+    from vibey.domain.engine.services.hub_scope_support import HubScopeSupport
 
-    root = typer.main.get_command(cli_main.app)
+    root = typer.main.get_command(Main.app)
 
     def command(words: tuple[str, ...]) -> object:
         found: object = root
@@ -169,7 +170,7 @@ def test_every_read_command_and_safe_option_the_hub_names_exists_on_the_cli() ->
             found = found.commands[word]  # type: ignore[attr-defined]
         return found
 
-    for words, safe in READ_COMMANDS.items():
+    for words, safe in HubScopeSupport.READ_COMMANDS.items():
         if not words:
             continue
         params = command(words).params  # type: ignore[attr-defined]
@@ -177,6 +178,6 @@ def test_every_read_command_and_safe_option_the_hub_names_exists_on_the_cli() ->
             o for p in params if p.param_type_name == "option" for o in (*p.opts, *p.secondary_opts)
         }
         assert safe <= options, (words, safe - options)
-    for words in (*COMMAND_ACTIONS, *RESERVED_COMMANDS):
+    for words in (*HubScopeSupport.command_actions(), *HubScopeSupport.RESERVED_COMMANDS):
         if words:
             command(words)

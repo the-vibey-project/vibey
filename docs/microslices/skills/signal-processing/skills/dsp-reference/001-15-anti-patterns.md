@@ -1,7 +1,7 @@
 ---
 id: skill-15-anti-patterns-3bb9109b0a
 purpose: 15 anti patterns
-source: src/vibey_tools/skills/plugins/signal-processing/skills/dsp-reference/SKILL.md
+source: plugins/signal-processing/skills/dsp-reference/SKILL.md
 requires: []
 links: ["skill-16-contested-questions-73effb9b78"]
 ---

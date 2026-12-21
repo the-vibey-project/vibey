@@ -1,7 +1,7 @@
 ---
 id: skill-39-misconceptions-53155871d0
 purpose: 39 misconceptions
-source: src/vibey_tools/skills/plugins/business-valuation/skills/bizval-reference/SKILL.md
+source: plugins/business-valuation/skills/bizval-reference/SKILL.md
 requires: []
 links: ["skill-40-what-moved-verified-october-6-2026-9df040b99f"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-where-to-go-next-pack-navigation-not-source-text-4f9a7ea5ef
 purpose: where to go next pack navigation not source text
-source: src/vibey_tools/skills/plugins/physical-security-self-defense-and-firearms/skills/physsec-firearms-mechanics-safety-and-carry/SKILL.md
+source: plugins/physical-security-self-defense-and-firearms/skills/physsec-firearms-mechanics-safety-and-carry/SKILL.md
 requires: ["skill-16-choosing-training-carrying-9b29227758"]
 links: []
 ---

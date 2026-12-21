@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-61d5b9f4a1
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/math-science-programming/skills/sci-floating-point-and-numerical-foundations/SKILL.md
+source: plugins/math-science-programming/skills/sci-floating-point-and-numerical-foundations/SKILL.md
 requires: []
 links: ["skill-1-floating-point-59b31b9f68"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-4-the-xr-rendering-pipeline-ca2256c541
 purpose: 4 the xr rendering pipeline
-source: src/vibey_tools/skills/plugins/vr-ar-development/skills/xr-rendering-input-and-spatial-understanding/SKILL.md
+source: plugins/vr-ar-development/skills/xr-rendering-input-and-spatial-understanding/SKILL.md
 requires: []
 links: ["skill-5-input-and-interaction-17085c4c8b"]
 ---

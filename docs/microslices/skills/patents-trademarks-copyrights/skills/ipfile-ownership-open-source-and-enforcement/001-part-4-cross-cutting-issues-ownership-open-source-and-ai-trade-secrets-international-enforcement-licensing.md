@@ -1,7 +1,7 @@
 ---
 id: skill-part-4-cross-cutting-issues-ownership-open-source-and-ai-trade-secrets-international-enforcement-licensing-c04f317bd7
 purpose: part 4 cross cutting issues ownership open source and ai trade secrets international enforcement licensing
-source: src/vibey_tools/skills/plugins/patents-trademarks-copyrights/skills/ipfile-ownership-open-source-and-enforcement/SKILL.md
+source: plugins/patents-trademarks-copyrights/skills/ipfile-ownership-open-source-and-enforcement/SKILL.md
 requires: []
 links: []
 ---

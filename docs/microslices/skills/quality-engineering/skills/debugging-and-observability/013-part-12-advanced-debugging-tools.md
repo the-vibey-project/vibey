@@ -1,7 +1,7 @@
 ---
 id: skill-part-12-advanced-debugging-tools-55f1401baf
 purpose: part 12 advanced debugging tools
-source: src/vibey_tools/skills/plugins/quality-engineering/skills/debugging-and-observability/SKILL.md
+source: plugins/quality-engineering/skills/debugging-and-observability/SKILL.md
 requires: ["skill-part-11-language-specific-debugging-patterns-c92bdf3bc2"]
 links: ["skill-part-13-testing-for-debuggability-66932570f0"]
 ---

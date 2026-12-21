@@ -1,7 +1,7 @@
 ---
 id: skill-18-imessage-and-facetime-2c4813ad78
 purpose: 18 imessage and facetime
-source: src/vibey_tools/skills/plugins/communication-technologies/skills/comms-sms-rcs-signal-protocol-and-messaging-apps/SKILL.md
+source: plugins/communication-technologies/skills/comms-sms-rcs-signal-protocol-and-messaging-apps/SKILL.md
 requires: ["skill-17-the-messaging-landscape-ea19aee3ca"]
 links: []
 ---

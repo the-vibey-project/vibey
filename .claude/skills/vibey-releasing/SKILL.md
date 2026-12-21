@@ -14,7 +14,7 @@ applies that answer. The changelog is written as fragments, one file per change,
 and the release commit folds them in.
 
 Every workflow on the release path installs the tree's own `vibey-gh` from the
-declared `[install] self_source = "src/vibey_tools/gh"`, and falls back to
+declared `[install] self_source = "src/vibey/infrastructure/gh"`, and falls back to
 installing `vibey-engine` from PyPI -- which carries `vibey-gh` (ADR-0037) -- only when
 that path does not hold the package. A change to `vibey-gh` therefore changes the
 release path on the next push.
@@ -55,13 +55,13 @@ repository already builds. npm, Maven, Cargo and the rest cannot carry a Python
 library at all -- only a wrapper that fetches the CLI, which is a different
 promise and has to say so. See ADR-0019 for the grouping and the order.
 
-The workspace tenants (`claudeloop`, `codexloop`,
+The former tenants (`claudeloop`, `codexloop`,
 `qwenloop` — which ships the `gptossloop` and `qwenloop` scripts — `vibey-gh`,
 `vibey-skills`, `vibey-bootstrap`) are no longer separate
-PyPI distributions. Their source lives in this repository (ADR-0021) and they ship
+PyPI distributions. They are contexts of the one `vibey` package (ADR-0115) and they ship
 inside the `vibey-engine` wheel (ADR-0037, ADR-0069), so `vibey-engine.yml` publishes
-`vibey-engine` and that one package is the whole engine family. A tenant's own version in its
-`pyproject.toml` is an in-tree marker, not a release.
+`vibey-engine` and that one package is the whole engine family. There is one version, held in
+`vibey.domain.engine.models.vibey_version.VibeyVersion`; no context carries a version of its own.
 
 ## Conventional Commits (enforced)
 
@@ -134,12 +134,12 @@ break is a promise about an interface somebody installed and a range that ships
 nothing has no interface to break.
 
 Since the whole tree ships as one package, `vibey-engine` (ADR-0037, ADR-0069), `content_paths` must
-cover every prefix whose content reaches an installed user: `src/vibey/`, each
-runner's and tool's package root, and the skills marketplace tree. It deliberately
-does *not* cover a tenant's `docs/` or `tests/`, which change nothing a user
+cover every prefix whose content reaches an installed user: `src/vibey/` (every
+context is under it) and the skills marketplace tree. It deliberately
+does *not* cover `docs/` or `tests/`, which change nothing a user
 installs. `code_paths` must include `pyproject.toml`, because the root manifest now
 decides what ships (`clients/` was listed while the krypton clients shipped binaries with
-every release; they are retired, ADR-0108). Left narrower than that, a release that touches only tenants
+every release; they are retired, ADR-0108). Left narrower than that, a release that touches only a shipped context
 classifies as "nothing to release" and republishes the current version into
 `skip-existing` — a green run that publishes nothing. The literal prefixes are in
 `.vibey-gh.toml`; read them there rather than from memory, because `startswith`
@@ -209,7 +209,7 @@ To preview what the next promotion will do, run
 `promote-to-main.yml` with `dry_run`.
 
 A ratified change to the doctrine canon is also a release event: Article V.4 of
-the constitution (`src/vibey_tools/gh/docs/constitution.md`) requires every prior
+the constitution (`docs/governance/constitution.md`) requires every prior
 release to be yanked. See the `vibey-architecture` skill.
 
 ## The changelog
@@ -220,7 +220,7 @@ release to be yanked. See the `vibey-architecture` skill.
 it. The changelog is written as fragments instead (`[changelog]` in
 `.vibey-gh.toml`): the PR that lands a user-visible change adds one new file,
 `changelog.d/<slug>.<type>.md` beside the changelog it belongs to
-(`src/vibey_tools/gh/changelog.d/` for vibey-gh's own), holding the entry exactly
+(`changelog.d/` for vibey-gh's own), holding the entry exactly
 as it should read, bullet included:
 
 ```markdown

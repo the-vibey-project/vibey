@@ -1,7 +1,7 @@
 ---
 id: skill-phase-8-quality-gate-9799467e0c
 purpose: phase 8 quality gate
-source: src/vibey_tools/skills/plugins/content-engineering-pipeline/skills/pipeline-screenplay-conversion/SKILL.md
+source: plugins/content-engineering-pipeline/skills/pipeline-screenplay-conversion/SKILL.md
 requires: ["skill-architecture-documents-required-before-drafting-7642475e22"]
 links: ["skill-file-structure-for-phase-8-070872278c"]
 ---

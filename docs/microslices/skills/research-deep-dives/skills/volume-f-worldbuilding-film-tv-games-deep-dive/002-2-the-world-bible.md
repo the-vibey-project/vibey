@@ -1,7 +1,7 @@
 ---
 id: skill-2-the-world-bible-6fbd9ab95e
 purpose: 2 the world bible
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-f-worldbuilding-film-tv-games-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-f-worldbuilding-film-tv-games-deep-dive/SKILL.md
 requires: ["skill-1-worldbuilding-is-a-causal-system-47fe78be01"]
 links: ["skill-3-history-institutions-and-lived-texture-77d0e80c4b"]
 ---

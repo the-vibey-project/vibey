@@ -1,7 +1,7 @@
 ---
 id: skill-31-method-95ce896a33
 purpose: 31 method
-source: src/vibey_tools/skills/plugins/electromagnetism-and-electricity/skills/em-reference/SKILL.md
+source: plugins/electromagnetism-and-electricity/skills/em-reference/SKILL.md
 requires: ["skill-30-quick-reference-5a51faf466"]
 links: []
 ---

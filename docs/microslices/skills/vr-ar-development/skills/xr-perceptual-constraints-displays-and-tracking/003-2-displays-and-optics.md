@@ -1,7 +1,7 @@
 ---
 id: skill-2-displays-and-optics-f374770dd2
 purpose: 2 displays and optics
-source: src/vibey_tools/skills/plugins/vr-ar-development/skills/xr-perceptual-constraints-displays-and-tracking/SKILL.md
+source: plugins/vr-ar-development/skills/xr-perceptual-constraints-displays-and-tracking/SKILL.md
 requires: ["skill-1-the-perceptual-constraints-c277bfa210"]
 links: ["skill-3-tracking-f3ef506358"]
 ---

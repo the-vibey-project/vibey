@@ -1,7 +1,7 @@
 ---
 id: skill-reliability-as-the-fifth-dora-metric-7c66b5facd
 purpose: reliability as the fifth dora metric
-source: src/vibey_tools/skills/plugins/agile-delivery/skills/engineering-metrics/SKILL.md
+source: plugins/agile-delivery/skills/engineering-metrics/SKILL.md
 requires: ["skill-using-metrics-to-identify-systemic-problems-not-blame-61171d686b"]
 links: []
 ---

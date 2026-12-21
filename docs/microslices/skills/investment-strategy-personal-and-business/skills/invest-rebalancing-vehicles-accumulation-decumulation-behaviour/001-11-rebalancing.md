@@ -1,7 +1,7 @@
 ---
 id: skill-11-rebalancing-3810268478
 purpose: 11 rebalancing
-source: src/vibey_tools/skills/plugins/investment-strategy-personal-and-business/skills/invest-rebalancing-vehicles-accumulation-decumulation-behaviour/SKILL.md
+source: plugins/investment-strategy-personal-and-business/skills/invest-rebalancing-vehicles-accumulation-decumulation-behaviour/SKILL.md
 requires: []
 links: ["skill-12-vehicle-selection-6aec9692c4"]
 ---

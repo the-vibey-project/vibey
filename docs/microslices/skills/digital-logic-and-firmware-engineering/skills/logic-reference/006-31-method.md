@@ -1,7 +1,7 @@
 ---
 id: skill-31-method-4a8ab76477
 purpose: 31 method
-source: src/vibey_tools/skills/plugins/digital-logic-and-firmware-engineering/skills/logic-reference/SKILL.md
+source: plugins/digital-logic-and-firmware-engineering/skills/logic-reference/SKILL.md
 requires: ["skill-30-quick-reference-b696dfabf0"]
 links: []
 ---

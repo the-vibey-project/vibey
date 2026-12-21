@@ -2,7 +2,7 @@
   {
     "id": "skill-13-cardiovascular-abdc215348",
     "purpose": "13 cardiovascular",
-    "source": "src/vibey_tools/skills/plugins/medicine-and-pharmacology-fundamentals/skills/med-drug-classes-cardiovascular-anti-infective-and-analgesia/SKILL.md",
+    "source": "plugins/medicine-and-pharmacology-fundamentals/skills/med-drug-classes-cardiovascular-anti-infective-and-analgesia/SKILL.md",
     "output": "docs/microslices/skills/medicine-and-pharmacology-fundamentals/skills/med-drug-classes-cardiovascular-anti-infective-and-analgesia/001-13-cardiovascular.md",
     "requires": [],
     "links": [
@@ -12,7 +12,7 @@
   {
     "id": "skill-14-anti-infectives-315f95d3af",
     "purpose": "14 anti infectives",
-    "source": "src/vibey_tools/skills/plugins/medicine-and-pharmacology-fundamentals/skills/med-drug-classes-cardiovascular-anti-infective-and-analgesia/SKILL.md",
+    "source": "plugins/medicine-and-pharmacology-fundamentals/skills/med-drug-classes-cardiovascular-anti-infective-and-analgesia/SKILL.md",
     "output": "docs/microslices/skills/medicine-and-pharmacology-fundamentals/skills/med-drug-classes-cardiovascular-anti-infective-and-analgesia/002-14-anti-infectives.md",
     "requires": [
       "skill-13-cardiovascular-abdc215348"
@@ -24,7 +24,7 @@
   {
     "id": "skill-15-analgesia-e83840870f",
     "purpose": "15 analgesia",
-    "source": "src/vibey_tools/skills/plugins/medicine-and-pharmacology-fundamentals/skills/med-drug-classes-cardiovascular-anti-infective-and-analgesia/SKILL.md",
+    "source": "plugins/medicine-and-pharmacology-fundamentals/skills/med-drug-classes-cardiovascular-anti-infective-and-analgesia/SKILL.md",
     "output": "docs/microslices/skills/medicine-and-pharmacology-fundamentals/skills/med-drug-classes-cardiovascular-anti-infective-and-analgesia/003-15-analgesia.md",
     "requires": [
       "skill-14-anti-infectives-315f95d3af"

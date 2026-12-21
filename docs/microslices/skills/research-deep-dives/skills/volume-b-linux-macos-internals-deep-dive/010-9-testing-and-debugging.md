@@ -1,7 +1,7 @@
 ---
 id: skill-9-testing-and-debugging-b5348bd2c8
 purpose: 9 testing and debugging
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-b-linux-macos-internals-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-b-linux-macos-internals-deep-dive/SKILL.md
 requires: ["skill-8-languages-and-toolchains-899c26e659"]
 links: ["skill-10-macos-architecture-f5c0d0844a"]
 ---

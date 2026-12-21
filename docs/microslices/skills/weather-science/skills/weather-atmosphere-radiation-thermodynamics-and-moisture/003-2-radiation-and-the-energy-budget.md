@@ -1,7 +1,7 @@
 ---
 id: skill-2-radiation-and-the-energy-budget-4b686c3b3f
 purpose: 2 radiation and the energy budget
-source: src/vibey_tools/skills/plugins/weather-science/skills/weather-atmosphere-radiation-thermodynamics-and-moisture/SKILL.md
+source: plugins/weather-science/skills/weather-atmosphere-radiation-thermodynamics-and-moisture/SKILL.md
 requires: ["skill-1-structure-of-the-atmosphere-fd7c2c95c3"]
 links: ["skill-3-thermodynamics-and-stability-9b4b3a7b25"]
 ---

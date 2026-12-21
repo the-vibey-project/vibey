@@ -1,7 +1,7 @@
 ---
 id: skill-2-memory-architecture-72a029430d
 purpose: 2 memory architecture
-source: src/vibey_tools/skills/plugins/pedagogy-and-the-study-of-learning/skills/pedagogy-reliability-memory-cognitive-load-and-robust-effects/SKILL.md
+source: plugins/pedagogy-and-the-study-of-learning/skills/pedagogy-reliability-memory-cognitive-load-and-robust-effects/SKILL.md
 requires: ["skill-1-the-reliability-gradient-8f0c73c37f"]
 links: ["skill-3-cognitive-load-theory-f4060e7528"]
 ---

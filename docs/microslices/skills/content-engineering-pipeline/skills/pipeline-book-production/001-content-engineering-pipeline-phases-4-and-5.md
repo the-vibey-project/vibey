@@ -1,7 +1,7 @@
 ---
 id: skill-content-engineering-pipeline-phases-4-and-5-947ba24cb6
 purpose: content engineering pipeline phases 4 and 5
-source: src/vibey_tools/skills/plugins/content-engineering-pipeline/skills/pipeline-book-production/SKILL.md
+source: plugins/content-engineering-pipeline/skills/pipeline-book-production/SKILL.md
 requires: []
 links: ["skill-your-governing-postulates-2d62bb740b"]
 ---

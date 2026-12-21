@@ -7,8 +7,11 @@ from pathlib import Path
 
 import pytest
 
-from vibey.infrastructure.git.checkpoint import GitCheckpoint, GitCheckpointError
-from vibey.infrastructure.git.interfaces import GitCheckpointInterface
+from vibey.infrastructure.engine.models.git_checkpoint_error import GitCheckpointError
+from vibey.infrastructure.engine.services.git_checkpoint import GitCheckpoint
+from vibey.infrastructure.engine.services.interfaces.git_checkpoint_interface import (
+    GitCheckpointInterface,
+)
 
 
 def _repo(tmp_path: Path) -> Path:

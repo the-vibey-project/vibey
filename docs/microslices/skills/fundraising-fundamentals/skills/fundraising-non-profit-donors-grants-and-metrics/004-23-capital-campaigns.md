@@ -1,7 +1,7 @@
 ---
 id: skill-23-capital-campaigns-af407fe6ad
 purpose: 23 capital campaigns
-source: src/vibey_tools/skills/plugins/fundraising-fundamentals/skills/fundraising-non-profit-donors-grants-and-metrics/SKILL.md
+source: plugins/fundraising-fundamentals/skills/fundraising-non-profit-donors-grants-and-metrics/SKILL.md
 requires: ["skill-22-grants-b02105fcd8"]
 links: ["skill-24-individual-and-recurring-giving-eb07dafd3d"]
 ---

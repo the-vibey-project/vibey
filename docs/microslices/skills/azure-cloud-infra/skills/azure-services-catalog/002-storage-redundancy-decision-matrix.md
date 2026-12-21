@@ -1,7 +1,7 @@
 ---
 id: skill-storage-redundancy-decision-matrix-a79219fb84
 purpose: storage redundancy decision matrix
-source: src/vibey_tools/skills/plugins/azure-cloud-infra/skills/azure-services-catalog/SKILL.md
+source: plugins/azure-cloud-infra/skills/azure-services-catalog/SKILL.md
 requires: ["skill-the-four-highest-leverage-decision-clusters-454da6b97d"]
 links: ["skill-ai-microsoft-foundry-145aa80e22"]
 ---

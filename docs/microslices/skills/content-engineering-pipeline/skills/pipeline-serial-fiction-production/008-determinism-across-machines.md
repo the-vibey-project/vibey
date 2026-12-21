@@ -1,7 +1,7 @@
 ---
 id: skill-determinism-across-machines-16872cc4bc
 purpose: determinism across machines
-source: src/vibey_tools/skills/plugins/content-engineering-pipeline/skills/pipeline-serial-fiction-production/SKILL.md
+source: plugins/content-engineering-pipeline/skills/pipeline-serial-fiction-production/SKILL.md
 requires: ["skill-the-batch-loop-2dd20e9856"]
 links: ["skill-retrospective-lessons-made-executable-da1e7b396b"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-22-preservation-without-refrigeration-16eff8ac59
 purpose: 22 preservation without refrigeration
-source: src/vibey_tools/skills/plugins/refrigeration-ac-climate-control-food-water/skills/hvacr-preservation-water-storage-and-treatment/SKILL.md
+source: plugins/refrigeration-ac-climate-control-food-water/skills/hvacr-preservation-water-storage-and-treatment/SKILL.md
 requires: []
 links: ["skill-23-water-storage-301218a5c6"]
 ---

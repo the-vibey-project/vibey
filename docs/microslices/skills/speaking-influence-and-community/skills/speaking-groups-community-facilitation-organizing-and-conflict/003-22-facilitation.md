@@ -1,7 +1,7 @@
 ---
 id: skill-22-facilitation-dddff58dd4
 purpose: 22 facilitation
-source: src/vibey_tools/skills/plugins/speaking-influence-and-community/skills/speaking-groups-community-facilitation-organizing-and-conflict/SKILL.md
+source: plugins/speaking-influence-and-community/skills/speaking-groups-community-facilitation-organizing-and-conflict/SKILL.md
 requires: ["skill-21-building-a-community-04633c3c81"]
 links: ["skill-23-organizing-and-mobilizing-72eb493acf"]
 ---

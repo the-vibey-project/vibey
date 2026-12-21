@@ -1,7 +1,7 @@
 ---
 id: skill-20-provisioning-and-onboarding-3d234737af
 purpose: 20 provisioning and onboarding
-source: src/vibey_tools/skills/plugins/wireless-technologies-and-rf-engineering/skills/wireless-antenna-integration-certification-low-power-debugging/SKILL.md
+source: plugins/wireless-technologies-and-rf-engineering/skills/wireless-antenna-integration-certification-low-power-debugging/SKILL.md
 requires: ["skill-19-low-power-design-63b45be52d"]
 links: ["skill-21-rf-debugging-b021b1f8a0"]
 ---

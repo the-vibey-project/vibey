@@ -1,7 +1,7 @@
 ---
 id: skill-security-as-definition-of-done-7e172ba8c3
 purpose: security as definition of done
-source: src/vibey_tools/skills/plugins/agile-delivery/skills/security-first-agile/SKILL.md
+source: plugins/agile-delivery/skills/security-first-agile/SKILL.md
 requires: ["skill-scrum-fundamentals-f233a9bb68"]
 links: ["skill-threat-modeling-in-sprint-planning-4832aabe55"]
 ---

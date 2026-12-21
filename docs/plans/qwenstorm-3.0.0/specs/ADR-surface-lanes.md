@@ -12,7 +12,7 @@ The operator's decision of 2026-09-22, final, to be ratified as sub-doctrine 8.f
 
 > Every sovereign surface runs in a single lane, driven by RabbitMQ.
 
-It names the surfaces of 8.b's list (`src/vibey_tools/gh/docs/doctrines.md:125-151`) and explicitly includes the Redis cache: tracker (Plane), docs (BookStack), secrets (OpenBao), files (Nextcloud), email (SMTP/Postfix), SMS (Kannel), messaging (Matrix/Synapse), configuration (Infisical), cache (Redis), blob storage (Garage) and security events (Wazuh). "Single lane" means one consumer instance per surface per deployment, as 8.c holds for loops (`doctrines.md:173-198`). "Driven by RabbitMQ" means every operation on the surface is a message on its queue, with dead-letter queues and idempotency, as 8.e holds for the test harness (`doctrines.md:222-242`).
+It names the surfaces of 8.b's list (`docs/governance/doctrines.md:125-151`) and explicitly includes the Redis cache: tracker (Plane), docs (BookStack), secrets (OpenBao), files (Nextcloud), email (SMTP/Postfix), SMS (Kannel), messaging (Matrix/Synapse), configuration (Infisical), cache (Redis), blob storage (Garage) and security events (Wazuh). "Single lane" means one consumer instance per surface per deployment, as 8.c holds for loops (`doctrines.md:173-198`). "Driven by RabbitMQ" means every operation on the surface is a message on its queue, with dead-letter queues and idempotency, as 8.e holds for the test harness (`doctrines.md:222-242`).
 
 ### The surfaces today
 

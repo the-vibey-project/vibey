@@ -1,7 +1,7 @@
 ---
 id: skill-cross-references-9c6cd819cd
 purpose: cross references
-source: src/vibey_tools/skills/plugins/evangelism-apologetics-and-church-planting/skills/ministry-evangelism-ethics/SKILL.md
+source: plugins/evangelism-apologetics-and-church-planting/skills/ministry-evangelism-ethics/SKILL.md
 requires: ["skill-what-this-section-is-not-saying-8d4fdb740e"]
 links: []
 ---

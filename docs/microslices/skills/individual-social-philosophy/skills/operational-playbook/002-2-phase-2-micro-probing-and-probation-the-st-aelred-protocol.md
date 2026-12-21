@@ -1,7 +1,7 @@
 ---
 id: skill-2-phase-2-micro-probing-and-probation-the-st-aelred-protocol-787aad4279
 purpose: 2 phase 2 micro probing and probation the st aelred protocol
-source: src/vibey_tools/skills/plugins/individual-social-philosophy/skills/operational-playbook/SKILL.md
+source: plugins/individual-social-philosophy/skills/operational-playbook/SKILL.md
 requires: ["skill-1-phase-1-entry-and-peripheral-engagement-ed072d57ab"]
 links: ["skill-3-phase-3-the-immediate-revocation-protocol-matthew-18-d2afc2eb63"]
 ---

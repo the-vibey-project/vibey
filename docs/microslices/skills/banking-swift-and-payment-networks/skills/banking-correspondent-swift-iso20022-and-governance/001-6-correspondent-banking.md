@@ -1,7 +1,7 @@
 ---
 id: skill-6-correspondent-banking-40b7e2cf3d
 purpose: 6 correspondent banking
-source: src/vibey_tools/skills/plugins/banking-swift-and-payment-networks/skills/banking-correspondent-swift-iso20022-and-governance/SKILL.md
+source: plugins/banking-swift-and-payment-networks/skills/banking-correspondent-swift-iso20022-and-governance/SKILL.md
 requires: []
 links: ["skill-7-what-swift-actually-is-705edb21f4"]
 ---

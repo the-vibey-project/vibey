@@ -1,7 +1,7 @@
 ---
 id: skill-3-stability-and-linearization-6e637cca70
 purpose: 3 stability and linearization
-source: src/vibey_tools/skills/plugins/chaos-theory/skills/chaos-foundations-dynamical-systems-and-bifurcations/SKILL.md
+source: plugins/chaos-theory/skills/chaos-foundations-dynamical-systems-and-bifurcations/SKILL.md
 requires: ["skill-2-dynamical-systems-bc9348511c"]
 links: ["skill-4-bifurcations-a0af6760ea"]
 ---

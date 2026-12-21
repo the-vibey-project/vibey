@@ -1,7 +1,7 @@
 ---
 id: skill-12-suspension-4d9873c9dd
 purpose: 12 suspension
-source: src/vibey_tools/skills/plugins/how-cars-work-and-how-mechanics-work/skills/car-transmissions-driveline-suspension-steering-brakes-and-tyres/SKILL.md
+source: plugins/how-cars-work-and-how-mechanics-work/skills/car-transmissions-driveline-suspension-steering-brakes-and-tyres/SKILL.md
 requires: ["skill-11-driveline-and-differentials-56b4d06004"]
 links: ["skill-13-steering-and-alignment-dd29f508a0"]
 ---

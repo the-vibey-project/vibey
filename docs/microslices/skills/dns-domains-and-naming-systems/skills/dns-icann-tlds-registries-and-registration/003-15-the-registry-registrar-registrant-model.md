@@ -1,7 +1,7 @@
 ---
 id: skill-15-the-registry-registrar-registrant-model-c33c4795d6
 purpose: 15 the registry registrar registrant model
-source: src/vibey_tools/skills/plugins/dns-domains-and-naming-systems/skills/dns-icann-tlds-registries-and-registration/SKILL.md
+source: plugins/dns-domains-and-naming-systems/skills/dns-icann-tlds-registries-and-registration/SKILL.md
 requires: ["skill-14-tld-types-d5bad7f0d3"]
 links: ["skill-16-registration-mechanics-087b2f7db9"]
 ---

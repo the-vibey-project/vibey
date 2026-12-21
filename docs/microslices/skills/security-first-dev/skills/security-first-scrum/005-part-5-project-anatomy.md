@@ -1,7 +1,7 @@
 ---
 id: skill-part-5-project-anatomy-c6ec05eefa
 purpose: part 5 project anatomy
-source: src/vibey_tools/skills/plugins/security-first-dev/skills/security-first-scrum/SKILL.md
+source: plugins/security-first-dev/skills/security-first-scrum/SKILL.md
 requires: ["skill-part-4-spec-driven-development-7e7a48e97d"]
 links: ["skill-part-6-onion-architecture-strict-layer-rules-d550544859"]
 ---

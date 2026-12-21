@@ -78,7 +78,7 @@ false positives, and what does the evidence say?
 | 42 | WebFetch | research.google/blog/resolving-code-review-comments-with-ml/ | 1 | INC (52% addressed at 50% target precision) |
 | 43 | Firecrawl developer_search | "gpt-oss-20b endless reasoning loop repetition never produces final answer" | 9 | INC: 2509.23882 reasoning blackholes; INC-A: Artificial Analysis verbosity; EXC-2 vendor pages |
 | 44 | alphaXiv answer_pdf_queries | 2509.23882 | 1 | INC (81% loops under greedy decoding) |
-| 45 | Bash grep (local, read-only) | vibey `src/vibey_tools/gh/vibey_gh/config.py` sovereign review settings | 1 file | INC as context (temperature 0, reasoning_reserve 16,384, think empty, max_chunks 6) |
+| 45 | Bash grep (local, read-only) | vibey `src/vibey/infrastructure/gh/config.py` sovereign review settings | 1 file | INC as context (temperature 0, reasoning_reserve 16,384, think empty, max_chunks 6) |
 | 46 | HF hf_fs + Bash curl | hf://models/openai/gpt-oss-20b README + generation_config.json; github openai/gpt-oss README; ollama.com gpt-oss params | 4 | INC (recommended temperature 1.0, top_p 1.0; EOS ids; Ollama ships `temperature 1`) |
 | 47 | Exa web_search | "Microsoft AI-powered code review at scale; Graphite Diamond false-positive rate; Sourcery" | 8 | INC: Microsoft devblog 2025-07-14, GitHub blog "60 million Copilot code reviews" 2026-03-05, Graphite launch (vendor <3% FP claim), Braintrust/Graphite case study (INC-A); EXC-2 Sourcery comparison page; EXC-1 Coral reviewer recommendation |
 | 48 | Firecrawl research_search_papers | overthinking / inverse scaling / efficient reasoning survey (2024-12 to 2025-09) | 8 | INC-A: 2506.04210, 2504.15895, 2502.12215, 2507.14417, 2412.21187, 2503.16419; EXC-1: 2502.10954 (vision RNN) |

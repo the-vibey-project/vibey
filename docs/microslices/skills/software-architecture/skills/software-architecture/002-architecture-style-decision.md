@@ -1,7 +1,7 @@
 ---
 id: skill-architecture-style-decision-df0882945e
 purpose: architecture style decision
-source: src/vibey_tools/skills/plugins/software-architecture/skills/software-architecture/SKILL.md
+source: plugins/software-architecture/skills/software-architecture/SKILL.md
 requires: ["skill-core-philosophy-7bc657bf23"]
 links: ["skill-api-style-selection-8790618ccd"]
 ---

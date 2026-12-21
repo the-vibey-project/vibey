@@ -1,7 +1,7 @@
 ---
 id: skill-prompt-injection-llm01-2025-the-unfixable-risk-0bac2abfd2
 purpose: prompt injection llm01 2025 the unfixable risk
-source: src/vibey_tools/skills/plugins/security-principles/skills/ai-security-practices/SKILL.md
+source: plugins/security-principles/skills/ai-security-practices/SKILL.md
 requires: ["skill-owasp-llm-top-10-2025-edition-6ec23902cb"]
 links: ["skill-output-sanitization-llm05-2025-improper-output-handling-dbb59d9f40"]
 ---

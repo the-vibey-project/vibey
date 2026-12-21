@@ -1,7 +1,7 @@
 ---
 id: skill-23-does-the-program-actually-work-62ce3890eb
 purpose: 23 does the program actually work
-source: src/vibey_tools/skills/plugins/family-and-community-building/skills/family-social-capital-community-and-program-evaluation/SKILL.md
+source: plugins/family-and-community-building/skills/family-social-capital-community-and-program-evaluation/SKILL.md
 requires: ["skill-22-collective-efficacy-a16f112112"]
 links: []
 ---

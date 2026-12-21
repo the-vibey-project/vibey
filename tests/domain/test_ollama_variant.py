@@ -3,13 +3,12 @@
 
 import pytest
 
-from vibey.domain.interfaces.ollama_variant_interface import OllamaVariantPolicyInterface
-from vibey.domain.ollama_variant import (
-    ARCH_OLLAMA_PACKAGES,
-    OLLAMA_VARIANTS,
-    GpuVendor,
-    OllamaVariantPolicy,
+from vibey.domain.engine.models.gpu_vendor import GpuVendor
+from vibey.domain.engine.services.interfaces.ollama_variant_policy_interface import (
+    OllamaVariantPolicyInterface,
 )
+from vibey.domain.engine.services.ollama_variant import OllamaVariant
+from vibey.domain.engine.services.ollama_variant_policy import OllamaVariantPolicy
 
 POLICY = OllamaVariantPolicy()
 N, A, INTEL, NO, U = (
@@ -44,7 +43,7 @@ def test_nvidia_wins_on_a_mixed_machine() -> None:
 
 def test_override_wins_and_is_validated() -> None:
     assert POLICY.arch_package((N,), "ollama") == "ollama"
-    for package in ARCH_OLLAMA_PACKAGES:
+    for package in OllamaVariant.ARCH_OLLAMA_PACKAGES:
         assert POLICY.arch_package((), package) == package
     assert POLICY.arch_package((N,), "") == "ollama-cuda"
     assert POLICY.arch_package((N,), None) == "ollama-cuda"
@@ -69,5 +68,5 @@ def test_reason_lines() -> None:
 
 
 def test_policy_satisfies_its_interface() -> None:
-    assert isinstance(OLLAMA_VARIANTS, OllamaVariantPolicyInterface)
+    assert isinstance(OllamaVariant.ollama_variants(), OllamaVariantPolicyInterface)
     assert isinstance(POLICY, OllamaVariantPolicyInterface)

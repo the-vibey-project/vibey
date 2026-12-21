@@ -17,11 +17,6 @@ from typing import Any
 from uuid import UUID, uuid4
 
 import pytest
-from vibey_runners.common.capabilities.lock_mismatch_error import LockMismatchError
-from vibey_runners.common.capabilities.snapshot_document_error import SnapshotDocumentError
-from vibey_runners.common.capabilities.unlocked_marketplace_error import (
-    UnlockedMarketplaceError,
-)
 
 from tests.application.fakes import FakeJobRepository, handle_leased, make_job
 from tests.application.test_build_implement_handler import (
@@ -32,31 +27,31 @@ from tests.application.test_build_implement_handler import (
     _wind_down_script,
 )
 from tests.application.test_build_implement_inputs import _World as _InputsWorld
-from vibey.application.build_implement_handler import BuildImplementHandler
-from vibey.application.dto import (
-    EngineEvent,
-    PreparedCapabilities,
-    PruneReport,
-    RunHandle,
-    RunSpec,
-    RunWebAccess,
+from vibey.application.engine.contracts.engine_event import EngineEvent
+from vibey.application.engine.contracts.prepared_capabilities import PreparedCapabilities
+from vibey.application.engine.contracts.prune_report import PruneReport
+from vibey.application.engine.contracts.run_handle import RunHandle
+from vibey.application.engine.contracts.run_inputs import RunInputs
+from vibey.application.engine.contracts.run_spec import RunSpec
+from vibey.application.engine.contracts.run_web_access import RunWebAccess
+from vibey.application.engine.models.failure import Failure
+from vibey.application.engine.models.park import Park
+from vibey.application.engine.models.success import Success
+from vibey.application.engine.services.build_implement_handler import BuildImplementHandler
+from vibey.capabilities.runners.models.lock_mismatch_error import LockMismatchError
+from vibey.capabilities.runners.models.snapshot_document_error import SnapshotDocumentError
+from vibey.capabilities.runners.models.unlocked_marketplace_error import UnlockedMarketplaceError
+from vibey.domain.engine.models.config_error import ConfigError
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.failure_class import FailureClass
+from vibey.domain.engine.services.engine_descriptor import EngineDescriptor
+from vibey.domain.engine.services.job import Job
+from vibey.domain.engine.services.loop_capabilities_record import LoopCapabilitiesRecord
+from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
+    ClaudeloopLocalDescriptors,
 )
-from vibey.application.interfaces.run_inputs_interface import RunInputsInterface
-from vibey.application.worker import Failure, Park, Success
-from vibey.domain.config import ConfigError
-from vibey.domain.engine import EngineDescriptor
-from vibey.domain.job import LOOP_CAPABILITIES_GATE_KIND, FailureClass
-from vibey.domain.ledger import EventKind
-from vibey.domain.loop_capabilities import LOOP_CAPABILITIES_RECORD
-from vibey.infrastructure.engines.argv import build_argv
-from vibey.infrastructure.engines.descriptors import (
-    CLAUDELOOP,
-    CLAUDELOOP_LOCAL,
-    CODEXLOOP,
-    GPTOSSLOOP,
-    QWENLOOP,
-)
-from vibey.infrastructure.engines.scripted import ScriptedEngine
+from vibey.infrastructure.engine.services.run_argv_template import RunArgvTemplate
+from vibey.infrastructure.engine.services.scripted_engine import ScriptedEngine
 
 DIGEST = "sha256:" + "a" * 64
 SNAPSHOTTED = EventKind.LOOP_CAPABILITIES_SNAPSHOTTED.value
@@ -143,7 +138,10 @@ class _Engine(ScriptedEngine):
     async def start(self, spec: RunSpec) -> RunHandle:
         self.log.append("start")
         self.specs = [*getattr(self, "specs", []), spec]
-        self.argvs = [*getattr(self, "argvs", []), build_argv(self.descriptor, spec)]
+        self.argvs = [
+            *getattr(self, "argvs", []),
+            RunArgvTemplate.build_argv(self.descriptor, spec),
+        ]
         return await super().start(spec)
 
 
@@ -152,10 +150,10 @@ class _Harness:
         self,
         tmp_path: Path,
         *,
-        descriptor: EngineDescriptor = CLAUDELOOP,
+        descriptor: EngineDescriptor = ClaudeloopLocalDescriptors.CLAUDELOOP,
         error: BaseException | None = None,
         engine: ScriptedEngine | None = None,
-        inputs: RunInputsInterface | None = None,
+        inputs: RunInputs | None = None,
         wind_down: Any = None,
     ) -> None:
         self.tmp = tmp_path
@@ -203,9 +201,9 @@ async def test_the_event_is_recorded_before_the_engine_starts(tmp_path: Path) ->
     assert harness.log[-1] == "release"
     [call] = harness.ledger.of(SNAPSHOTTED)
     [spec] = harness.engine.specs  # type: ignore[attr-defined]
-    assert call["engine_id"] == CLAUDELOOP.engine_id
+    assert call["engine_id"] == ClaudeloopLocalDescriptors.CLAUDELOOP.engine_id
     assert call["causation_id"] == spec.run_id
-    assert call["event"].payload == LOOP_CAPABILITIES_RECORD.payload(
+    assert call["event"].payload == LoopCapabilitiesRecord.loop_capabilities_record().payload(
         run_id=spec.run_id,
         digest=DIGEST,
         plugins=2,
@@ -221,7 +219,11 @@ async def test_the_event_is_recorded_before_the_engine_starts(tmp_path: Path) ->
     assert harness.capabilities.calls == [(harness.worktree / "vibey.toml", ())]
 
 
-@pytest.mark.parametrize("descriptor", [CLAUDELOOP, CLAUDELOOP_LOCAL], ids=lambda d: d.binary)
+@pytest.mark.parametrize(
+    "descriptor",
+    [ClaudeloopLocalDescriptors.CLAUDELOOP, ClaudeloopLocalDescriptors.claudeloop_local()],
+    ids=lambda d: d.binary,
+)
 async def test_the_argv_carries_the_capabilities_flag_and_document(
     tmp_path: Path, descriptor: EngineDescriptor
 ) -> None:
@@ -250,7 +252,7 @@ async def test_an_unresolvable_snapshot_parks_and_never_starts_the_engine(
     outcome = await harness.run()
 
     assert isinstance(outcome, Park)
-    assert outcome.request.kind == LOOP_CAPABILITIES_GATE_KIND
+    assert outcome.request.kind == Job.LOOP_CAPABILITIES_GATE_KIND
     assert str(error) in outcome.request.prompt
     assert "vibey loops marketplace update acme" in outcome.request.prompt
     assert "start" not in harness.log
@@ -272,7 +274,7 @@ async def test_a_bad_loops_table_parks(tmp_path: Path, error: Exception) -> None
     outcome = await harness.run()
 
     assert isinstance(outcome, Park)
-    assert outcome.request.kind == LOOP_CAPABILITIES_GATE_KIND
+    assert outcome.request.kind == Job.LOOP_CAPABILITIES_GATE_KIND
     assert str(error) in outcome.request.prompt
     assert "start" not in harness.log
 
@@ -288,7 +290,11 @@ async def test_a_snapshot_that_cannot_be_written_for_the_os_is_a_retry(tmp_path:
     assert "start" not in harness.log
 
 
-@pytest.mark.parametrize("descriptor", [GPTOSSLOOP, QWENLOOP], ids=lambda d: d.binary)
+@pytest.mark.parametrize(
+    "descriptor",
+    [ClaudeloopLocalDescriptors.GPTOSSLOOP, ClaudeloopLocalDescriptors.QWENLOOP],
+    ids=lambda d: d.binary,
+)
 async def test_a_local_runner_is_given_the_snapshot_and_records_it_before_it_starts(
     tmp_path: Path, descriptor: EngineDescriptor
 ) -> None:
@@ -315,7 +321,9 @@ async def test_a_local_runner_is_given_the_snapshot_and_records_it_before_it_sta
     assert not prepared.folder.exists()
 
 
-@pytest.mark.parametrize("descriptor", [CODEXLOOP], ids=lambda d: d.binary)
+@pytest.mark.parametrize(
+    "descriptor", [ClaudeloopLocalDescriptors.CODEXLOOP], ids=lambda d: d.binary
+)
 async def test_an_engine_without_the_flag_is_given_no_snapshot_and_no_event(
     tmp_path: Path, descriptor: EngineDescriptor
 ) -> None:
@@ -335,7 +343,7 @@ async def test_an_engine_without_the_flag_is_given_no_snapshot_and_no_event(
 async def test_without_a_capability_service_a_claudeloop_run_is_as_before(
     tmp_path: Path,
 ) -> None:
-    engine = _Engine(descriptor=CLAUDELOOP, base_dir=tmp_path / "engine")
+    engine = _Engine(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine")
     engine.log = []
     handler = BuildImplementHandler(
         worktrees=FakeWorktrees(tmp_path / "worktrees"),
@@ -366,7 +374,7 @@ async def test_the_snapshot_folder_is_removed_on_success_failure_and_wind_down(
     failing = _Harness(
         tmp_path / "failure",
         engine=_Engine(
-            descriptor=CLAUDELOOP,
+            descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP,
             base_dir=tmp_path / "failure-engine",
             script=_wind_down_script(),
             exit_code_script=[1],
@@ -378,7 +386,7 @@ async def test_the_snapshot_folder_is_removed_on_success_failure_and_wind_down(
     winding = _Harness(
         tmp_path / "wind-down",
         engine=_Engine(
-            descriptor=CLAUDELOOP,
+            descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP,
             base_dir=tmp_path / "wind-down-engine",
             script=_wind_down_script(),
             exit_code_script=[75],
@@ -399,7 +407,10 @@ async def test_the_snapshot_folder_is_removed_when_the_engine_cannot_start(
     tmp_path: Path,
 ) -> None:
     harness = _Harness(
-        tmp_path, engine=_FailingStart(descriptor=CLAUDELOOP, base_dir=tmp_path / "engine")
+        tmp_path,
+        engine=_FailingStart(
+            descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
+        ),
     )
     with pytest.raises(RuntimeError, match="could not be spawned"):
         await harness.run()

@@ -1,7 +1,7 @@
 ---
 id: skill-1-phase-1-entry-and-peripheral-engagement-ed072d57ab
 purpose: 1 phase 1 entry and peripheral engagement
-source: src/vibey_tools/skills/plugins/individual-social-philosophy/skills/operational-playbook/SKILL.md
+source: plugins/individual-social-philosophy/skills/operational-playbook/SKILL.md
 requires: []
 links: ["skill-2-phase-2-micro-probing-and-probation-the-st-aelred-protocol-787aad4279"]
 ---

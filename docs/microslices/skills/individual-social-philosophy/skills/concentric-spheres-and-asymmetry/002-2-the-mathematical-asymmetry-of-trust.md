@@ -1,7 +1,7 @@
 ---
 id: skill-2-the-mathematical-asymmetry-of-trust-dd7717d504
 purpose: 2 the mathematical asymmetry of trust
-source: src/vibey_tools/skills/plugins/individual-social-philosophy/skills/concentric-spheres-and-asymmetry/SKILL.md
+source: plugins/individual-social-philosophy/skills/concentric-spheres-and-asymmetry/SKILL.md
 requires: ["skill-1-the-five-concentric-spheres-cf1b2e8c9f"]
 links: ["skill-3-the-presentation-spectrum-public-decorum-and-covenantal-vulnerability-4b61375f76"]
 ---

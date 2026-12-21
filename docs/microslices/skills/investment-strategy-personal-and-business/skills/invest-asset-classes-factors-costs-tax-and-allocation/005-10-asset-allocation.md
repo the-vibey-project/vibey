@@ -1,7 +1,7 @@
 ---
 id: skill-10-asset-allocation-588a4ab645
 purpose: 10 asset allocation
-source: src/vibey_tools/skills/plugins/investment-strategy-personal-and-business/skills/invest-asset-classes-factors-costs-tax-and-allocation/SKILL.md
+source: plugins/investment-strategy-personal-and-business/skills/invest-asset-classes-factors-costs-tax-and-allocation/SKILL.md
 requires: ["skill-9-tax-concepts-cedabc91e8"]
 links: []
 ---

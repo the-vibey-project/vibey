@@ -1,7 +1,7 @@
 ---
 id: skill-1-engines-2a88518910
 purpose: 1 engines
-source: src/vibey_tools/skills/plugins/video-game-development/skills/game-engines-loop-and-architecture/SKILL.md
+source: plugins/video-game-development/skills/game-engines-loop-and-architecture/SKILL.md
 requires: ["skill-0-routing-07c121212d"]
 links: ["skill-2-the-game-loop-52f0d8cfc2"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-3-apple-imessage-the-post-quantum-pacesetter-3c0dc9effc
 purpose: 3 apple imessage the post quantum pacesetter
-source: src/vibey_tools/skills/plugins/private-chat-engines/skills/chat-the-wider-field/SKILL.md
+source: plugins/private-chat-engines/skills/chat-the-wider-field/SKILL.md
 requires: ["skill-2-whatsapp-the-default-e2ee-of-the-planet-now-partially-pried-open-3a3336804e"]
 links: ["skill-4-threema-the-swiss-paid-model-now-under-new-ownership-a84a5d480c"]
 ---

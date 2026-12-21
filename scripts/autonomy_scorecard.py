@@ -30,7 +30,7 @@ count of declared stages, never a percentage that hides what it is made of.
 
 Each measurement is appended, digest-chained, to the record
 (`docs/architecture/evidence/autonomy-scorecard.jsonl`) through the family's own ledger
-(`vibey_gh.review_canary.CanaryLedger`, 10.e), and the documents' GENERATED blocks are
+(`vibey.infrastructure.gh.repositories.canary_ledger.CanaryLedger`, 10.e), and the documents' GENERATED blocks are
 rendered from the latest line. `check` re-verifies the chain, re-judges the latest line,
 compares its stage definitions with the TOML, and fails when any block disagrees
 (sub-doctrine 12.e: the check that says out loud when the step was missed).
@@ -54,7 +54,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
-from vibey_gh.review_canary import CanaryLedger
+from vibey.infrastructure.gh.repositories.canary_ledger import CanaryLedger
 
 try:
     from scripts.interfaces.autonomy_scorecard_interface import (

@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-128ae0e67e
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/biology-chemistry-foundations/skills/biochem-atoms-bonding-and-intermolecular-forces/SKILL.md
+source: plugins/biology-chemistry-foundations/skills/biochem-atoms-bonding-and-intermolecular-forces/SKILL.md
 requires: []
 links: ["skill-1-atoms-and-periodicity-1a9326490d"]
 ---

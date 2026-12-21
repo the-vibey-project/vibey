@@ -1,7 +1,7 @@
 ---
 id: skill-7-query-performance-ddc69f6aec
 purpose: 7 query performance
-source: src/vibey_tools/skills/plugins/reporting-and-dashboards/skills/reporting-semantic-layer-time-and-performance/SKILL.md
+source: plugins/reporting-and-dashboards/skills/reporting-semantic-layer-time-and-performance/SKILL.md
 requires: ["skill-6-time-handling-b541e8aed2"]
 links: ["skill-8-caching-and-freshness-cc07085fc7"]
 ---

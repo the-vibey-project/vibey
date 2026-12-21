@@ -2,7 +2,7 @@
 docs(canon): draft the owed sub-doctrines 8.i, 9.e, 10.g and 12.d for the operator's ratification
 
 ## Why
-12.b (`src/vibey_tools/gh/docs/doctrines.md:435-447` at integration HEAD `4317cff6`) and ADR-0020
+12.b (`docs/governance/doctrines.md:435-447` at integration HEAD `4317cff6`) and ADR-0020
 (`docs/architecture/decisions/0020-governing-rules-are-ratified-subdoctrines.md:35-78`): a rule
 that binds future decisions, survives a rewrite and is about conduct is a ratified sub-doctrine,
 or it is not a rule. "A machine may draft, a human ratifies" (Constitution Article II.3,
@@ -31,13 +31,13 @@ The entries are single paragraphs in the established form, as ADR-0020 `:70-72` 
 The index is rebuilt in the same change (`:75-76`).
 
 ## Required behaviour
-1. Apply these four checked insertions to `src/vibey_tools/gh/docs/doctrines.md` **after**
+1. Apply these four checked insertions to `docs/governance/doctrines.md` **after**
    `gap-canon-rulings-amendment` has landed. Use edit_file, one call per insertion (`old` →
    `new`), or run this block as a checked script from the repository root. Each `old` occurs
    exactly once, and no existing line changes.
 ```python
 from pathlib import Path
-p = Path("src/vibey_tools/gh/docs/doctrines.md"); s = p.read_text(encoding="utf-8")
+p = Path("docs/governance/doctrines.md"); s = p.read_text(encoding="utf-8")
 E8I = "**8.i — sovereignty follows the model and the tool** *(ratified by the merge that carried this entry)*: an engine is sovereign only when both of its halves are free and run on the operator's own hardware — the model it drives, whose weights anyone may run (8.d), and the tool that drives it, under a free licence, with no account and no subscription. Either half paid makes the whole a paid adapter: the same free tool pointed at a paid provider is a different adapter, in `paidloop`, declared before it runs (8.b), and a tool that is not free is paid-side even when its model is local. A runner the family adds is placed by this rule as an adapter of one of the two loops of 8.c — never a third loop, and never a loop of its own."
 E9E = "**9.e — one logic behind every entry point** *(ratified by the merge that carried this entry)*: a second entry point — an operator, an HTTP API, a bot, a scheduler, another command — never grows its own copy of logic an existing entry point already reaches. It calls the one implementation through its declared seam (9.b) and adds only what its own surface needs: parsing its input, presenting its output, and translating its native events into the shared call. Two copies of a rule drift, and the copy nobody tested is the one a user meets; where an entry point cannot reach the shared logic, the logic moves to where every entry point can, and none keeps a private fork of it."
 E10G = "**10.g — forward-compatible readers, strict writers** *(ratified by the merge that carried this entry)*: whatever vibey stores may be read back by an older or a newer version of itself — during a rolling upgrade, after a rollback, across a fleet on mixed releases — so every reader of stored data is forward compatible and every writer is strict. A reader that meets a value it has no name for keeps that value's text verbatim, reports it as unrecognized and carries on: it never raises on it, never drops it and never rewrites it, because one unfamiliar row must never make a project unreadable to the rest of the fleet, and the append-only ledger (7.c) keeps every byte it was given. A writer writes only the values its own version knows."
@@ -68,12 +68,12 @@ p.write_text(s, encoding="utf-8")
      `gap-canon-owed-drafts-2` in one release yanks once.
 
 ## Where to change
-- `src/vibey_tools/gh/docs/doctrines.md` (four insertions) and `src/vibey_tools/gh/corpus-index.json`
+- `docs/governance/doctrines.md` (four insertions) and `docs/governance/corpus-index.json`
   (regenerated). Nothing else.
 
 ## Acceptance criteria
 - [ ] `git diff --numstat` shows `doctrines.md` with 8 added and 0 deleted lines.
-- [ ] `grep -c "^\*\*8.i — \|^\*\*9.e — \|^\*\*10.g — \|^\*\*12.d — " src/vibey_tools/gh/docs/doctrines.md` prints 4.
+- [ ] `grep -c "^\*\*8.i — \|^\*\*9.e — \|^\*\*10.g — \|^\*\*12.d — " docs/governance/doctrines.md` prints 4.
 - [ ] `uv run vibey-gh corpus-index --check` exits 0.
 - [ ] `tests/meta/test_corpus_index_is_current.py` (from `gap-canon-rulings-amendment`) passes.
 
@@ -84,7 +84,7 @@ step 1 and passes after step 2.
 ## Checks the lane must run (all must pass)
     uv run vibey-gh corpus-index --check
     uv run pytest -q -p no:cacheprovider tests/meta
-    cd src/vibey_tools/gh && python -m pytest -q test/test_corpus.py
+    cd src/vibey/infrastructure/gh && python -m pytest -q test/test_corpus.py
     git diff --numstat
 
 ## Out of scope

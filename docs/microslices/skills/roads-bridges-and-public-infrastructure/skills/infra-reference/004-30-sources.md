@@ -1,7 +1,7 @@
 ---
 id: skill-30-sources-5bb0007b9d
 purpose: 30 sources
-source: src/vibey_tools/skills/plugins/roads-bridges-and-public-infrastructure/skills/infra-reference/SKILL.md
+source: plugins/roads-bridges-and-public-infrastructure/skills/infra-reference/SKILL.md
 requires: ["skill-29-numbers-4a12612fb3"]
 links: ["skill-31-quick-reference-fe55e78e8a"]
 ---

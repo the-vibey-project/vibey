@@ -1,7 +1,7 @@
 ---
 id: skill-30-misconceptions-4ce6a6161e
 purpose: 30 misconceptions
-source: src/vibey_tools/skills/plugins/cooking-cleaning-waste-sciences/skills/foodenv-reference/SKILL.md
+source: plugins/cooking-cleaning-waste-sciences/skills/foodenv-reference/SKILL.md
 requires: ["skill-29-what-s-live-verified-august-2026-94a1109cb8"]
 links: ["skill-31-numbers-3381cc780f"]
 ---

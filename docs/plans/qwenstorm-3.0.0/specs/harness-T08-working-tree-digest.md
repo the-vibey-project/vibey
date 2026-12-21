@@ -2,7 +2,7 @@
 feat(test-harness): a digest of the working tree a test run reads
 
 ## Why
-Sub-doctrine 8.e (ratified, `src/vibey_tools/gh/docs/doctrines.md:279-282`) keys a run by "the
+Sub-doctrine 8.e (ratified, `docs/governance/doctrines.md:279-282`) keys a run by "the
 tree" it tests. Draft ADR-0045 §5 defines that as what `git add -A` would record: the index,
 plus each modified, deleted and untracked-but-not-ignored path. That is what a storm lane
 actually tests (uncommitted edits, and new test files it never added), which a HEAD tree id
@@ -14,7 +14,7 @@ would miss. The digest must:
   it is used (10.e).
 
 `.hypothesis/` is not in the root `.gitignore` (`.gitignore:1-20`), although the runner
-tenants ignore it (for example `src/vibey_runners/claude/.gitignore:22`). A Hypothesis run writes
+tenants ignore it (for example `src/vibey/domain/claudeloop/.gitignore:22`). A Hypothesis run writes
 there, so without an exclusion every run would look as if it had changed the tree it tested.
 
 ## Required behaviour

@@ -1,7 +1,7 @@
 ---
 id: skill-8-the-questions-cd92b472cd
 purpose: 8 the questions
-source: src/vibey_tools/skills/plugins/art-theory-fundamentals/skills/art-aesthetics-and-philosophy-of-art/SKILL.md
+source: plugins/art-theory-fundamentals/skills/art-aesthetics-and-philosophy-of-art/SKILL.md
 requires: []
 links: ["skill-9-beauty-and-the-sublime-df3ed4547c"]
 ---

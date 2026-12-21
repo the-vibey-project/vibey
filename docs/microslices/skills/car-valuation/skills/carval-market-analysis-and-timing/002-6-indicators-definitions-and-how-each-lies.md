@@ -1,7 +1,7 @@
 ---
 id: skill-6-indicators-definitions-and-how-each-lies-736ac4d1af
 purpose: 6 indicators definitions and how each lies
-source: src/vibey_tools/skills/plugins/car-valuation/skills/carval-market-analysis-and-timing/SKILL.md
+source: plugins/car-valuation/skills/carval-market-analysis-and-timing/SKILL.md
 requires: ["skill-5-the-market-research-procedure-the-funnel-a74db68079"]
 links: ["skill-7-what-moves-prices-and-how-to-read-the-chain-4a2e62d913"]
 ---

@@ -2,7 +2,7 @@
 feat(openstack): the OpenStack client previews a plan by comparing the rendered Heat template with the stack's resources
 
 ## Why
-OpenStack is the cloud default (sub-doctrine 8.b, `src/vibey_tools/gh/docs/doctrines.md:136-137`
+OpenStack is the cloud default (sub-doctrine 8.b, `docs/governance/doctrines.md:136-137`
 at `d3b4a388`), so the default deploy must be plannable (gap C5, `issue-audit/gaps.md:232-241`;
 ADR-0013's "what-if before mutation",
 `docs/architecture/decisions/0013-deployment-is-a-three-phase-stage-set.md:64-66`). Lane

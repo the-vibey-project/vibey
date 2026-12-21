@@ -1,9 +1,12 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """Research evidence from the web: queries, quoting, and what is left out."""
 
-from vibey.infrastructure.web.fetch import FetchedPage, WebFetchError
-from vibey.infrastructure.web.research import BANNER, WebResearch, clean_context
-from vibey.infrastructure.web.search import SearchAnswer, SearchHit
+from vibey.infrastructure.engine.models.fetched_page import FetchedPage
+from vibey.infrastructure.engine.models.search_answer import SearchAnswer
+from vibey.infrastructure.engine.models.search_hit import SearchHit
+from vibey.infrastructure.engine.models.web_fetch_error import WebFetchError
+from vibey.infrastructure.engine.services.research import Research
+from vibey.infrastructure.engine.services.web_research import WebResearch
 
 
 class FakeBackend:
@@ -42,7 +45,7 @@ def test_the_context_loses_file_paths_backticks_and_markdown_but_keeps_a_route_a
     None
 ):
     raw = "# Fold `/ministry` from /Users/adam/git/humbleberger into this Next.js site " + "x" * 400
-    cleaned = clean_context(raw)
+    cleaned = Research.clean_context(raw)
     assert "/Users" not in cleaned and "`" not in cleaned and "#" not in cleaned
     assert cleaned.startswith("Fold /ministry from into this Next.js site") and len(cleaned) <= 160
 
@@ -69,7 +72,7 @@ def test_pages_are_fetched_and_quoted_with_their_urls_not_summarized() -> None:
     assert fetcher.asked == [("https://a.example/1", 900), ("https://b.example/2", 900)]
     assert found.title == "Web research: libraries"
     assert found.source == "web search (searxng): https://a.example/1, https://b.example/2"
-    assert found.content.startswith(BANNER)
+    assert found.content.startswith(Research.BANNER)
     assert "Source: https://a.example/1\nTitle: Title 1\n\nAlpha text" in found.content
     assert "---" in found.content and "Beta text" in found.content
 
@@ -112,7 +115,7 @@ def test_the_evidence_is_cut_to_the_total_budget() -> None:
     found = WebResearch(FakeBackend(_hits("https://a.example")), fetcher, total_chars=300).research(
         "prior-art", "c"
     )
-    assert found is not None and len(found.content) == len(BANNER) + 2 + 300
+    assert found is not None and len(found.content) == len(Research.BANNER) + 2 + 300
 
 
 def test_fetching_stops_once_enough_pages_are_in_even_when_the_search_found_more() -> None:

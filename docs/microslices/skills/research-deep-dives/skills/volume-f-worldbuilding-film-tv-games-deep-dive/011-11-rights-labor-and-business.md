@@ -1,7 +1,7 @@
 ---
 id: skill-11-rights-labor-and-business-34e259fb06
 purpose: 11 rights labor and business
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-f-worldbuilding-film-tv-games-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-f-worldbuilding-film-tv-games-deep-dive/SKILL.md
 requires: ["skill-10-production-pipeline-bdf9ff3414"]
 links: ["skill-12-continuity-and-change-control-343482d075"]
 ---

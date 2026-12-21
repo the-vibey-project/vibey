@@ -1,7 +1,7 @@
 ---
 id: skill-4-risc-v-158f761c5f
 purpose: 4 risc v
-source: src/vibey_tools/skills/plugins/assembly-programming/skills/assembly-fundamentals-and-isas/SKILL.md
+source: plugins/assembly-programming/skills/assembly-fundamentals-and-isas/SKILL.md
 requires: ["skill-3-aarch64-arm64-637d2f7098"]
 links: ["skill-5-other-isas-worth-knowing-4a37752128"]
 ---

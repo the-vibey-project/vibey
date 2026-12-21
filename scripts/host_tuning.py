@@ -421,7 +421,7 @@ class EnvironmentBackend(Backend):
 class LaunchctlEnvironment(EnvironmentBackend):
     """macOS: the launchd session environment the Ollama app hands its server at launch.
 
-    Not `vibey_gh.slots.MacOSAppParallelism`, though it is the same mechanism (10.e: the
+    Not `vibey.infrastructure.gh.services.mac_os_app_parallelism.MacOSAppParallelism`, though it is the same mechanism (10.e: the
     reason is a capability gap, written here): the weekly host-health unit runs this module
     under `uv run --no-project`, stdlib only, where vibey_gh cannot be imported; and that
     class owns one variable and restarts the app, where this one must journal each prior
@@ -501,7 +501,7 @@ class LaunchctlEnvironment(EnvironmentBackend):
 class SystemdEnvironment(EnvironmentBackend):
     """Linux: a systemd drop-in with `Environment=` lines. The drop-in lives under /etc and
     needs root, so the tool stages it in a durable directory and prints the commands that
-    install it; it never runs sudo (the convention `vibey_gh.slots.SystemdParallelism` and
+    install it; it never runs sudo (the convention `vibey.infrastructure.gh.services.systemd_parallelism.SystemdParallelism` and
     `scripts/host_health.py tools` keep too)."""
 
     def _environment(self, item: TuningItem) -> dict[str, str]:

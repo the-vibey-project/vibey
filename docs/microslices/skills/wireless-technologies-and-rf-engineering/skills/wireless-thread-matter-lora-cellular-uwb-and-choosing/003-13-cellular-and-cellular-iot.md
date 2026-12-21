@@ -1,7 +1,7 @@
 ---
 id: skill-13-cellular-and-cellular-iot-0507224d7b
 purpose: 13 cellular and cellular iot
-source: src/vibey_tools/skills/plugins/wireless-technologies-and-rf-engineering/skills/wireless-thread-matter-lora-cellular-uwb-and-choosing/SKILL.md
+source: plugins/wireless-technologies-and-rf-engineering/skills/wireless-thread-matter-lora-cellular-uwb-and-choosing/SKILL.md
 requires: ["skill-12-lora-and-lpwan-3b01307934"]
 links: ["skill-14-uwb-cf2d31e040"]
 ---

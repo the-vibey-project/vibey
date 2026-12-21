@@ -1,7 +1,7 @@
 ---
 id: skill-6-interconnect-348ceebf77
 purpose: 6 interconnect
-source: src/vibey_tools/skills/plugins/computer-hardware-and-data-centers/skills/hw-interconnect-power-thermals-and-networking/SKILL.md
+source: plugins/computer-hardware-and-data-centers/skills/hw-interconnect-power-thermals-and-networking/SKILL.md
 requires: []
 links: ["skill-7-power-supplies-a2ed6be438"]
 ---

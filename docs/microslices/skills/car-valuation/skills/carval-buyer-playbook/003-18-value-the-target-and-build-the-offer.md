@@ -1,7 +1,7 @@
 ---
 id: skill-18-value-the-target-and-build-the-offer-4c3b78076f
 purpose: 18 value the target and build the offer
-source: src/vibey_tools/skills/plugins/car-valuation/skills/carval-buyer-playbook/SKILL.md
+source: plugins/car-valuation/skills/carval-buyer-playbook/SKILL.md
 requires: ["skill-17-search-and-shortlist-82beeff8cf"]
 links: ["skill-19-under-contract-f-i-inspection-and-closing-d175b1a228"]
 ---

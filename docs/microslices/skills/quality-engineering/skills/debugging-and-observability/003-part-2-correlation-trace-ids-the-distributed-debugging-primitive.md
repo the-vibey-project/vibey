@@ -1,7 +1,7 @@
 ---
 id: skill-part-2-correlation-trace-ids-the-distributed-debugging-primitive-3d8a572a13
 purpose: part 2 correlation trace ids the distributed debugging primitive
-source: src/vibey_tools/skills/plugins/quality-engineering/skills/debugging-and-observability/SKILL.md
+source: plugins/quality-engineering/skills/debugging-and-observability/SKILL.md
 requires: ["skill-part-1-the-debugging-mindset-and-process-712bb7067b"]
 links: ["skill-part-3-structured-logging-deb8d5dabc"]
 ---

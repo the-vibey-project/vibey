@@ -1,7 +1,7 @@
 ---
 id: skill-11-biomaterials-5d07363d2e
 purpose: 11 biomaterials
-source: src/vibey_tools/skills/plugins/biomedical-engineering-technical/skills/biomed-biomechanics-devices-and-biostatistics/SKILL.md
+source: plugins/biomedical-engineering-technical/skills/biomed-biomechanics-devices-and-biostatistics/SKILL.md
 requires: ["skill-10-biomechanics-5edaa27425"]
 links: ["skill-12-tissue-engineering-586d86e0b2"]
 ---

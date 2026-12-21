@@ -1,7 +1,7 @@
 ---
 id: skill-1-what-an-egpu-is-52de06731c
 purpose: 1 what an egpu is
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-g-egpu-linux-macos-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-g-egpu-linux-macos-deep-dive/SKILL.md
 requires: []
 links: ["skill-2-interface-and-enclosure-constraints-ab596c36d6"]
 ---

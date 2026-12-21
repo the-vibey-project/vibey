@@ -15,7 +15,7 @@
 #
 # Migrations ship in the image because the worker applies them at startup,
 # so a chart install never depends on someone running SQL by hand first.
-# They are package data of `vibey` (src/vibey/infrastructure/db/migrations/),
+# They are package data of `vibey` (src/vibey/infrastructure/engine/db/migrations/),
 # so the `COPY src/vibey/` below carries them and the worker reads them
 # there, exactly as an installed wheel does. /app/migrations is a symlink to
 # that directory, kept so the path the image has always offered still lists
@@ -102,9 +102,8 @@ ENV UV_COMPILE_BYTECODE=1 \
 COPY pyproject.toml uv.lock README.md ./
 # No workspace member is needed here any more. It used to be: `vibey[skills]` required
 # `vibey-skills`, uv had to BUILD that member to satisfy it, and the sync failed with
-# "Distribution not found at: .../src/vibey_tools/skills" without the subtree. Since
-# ADR-0037 no family package is a REQUIREMENT of anything -- they are packages of this
-# wheel -- so `--no-install-project` resolves third-party dependencies alone and this
+# "Distribution not found" without the subtree. Since ADR-0115 there is no workspace
+# member at all -- every family package is a package of this wheel -- so `--no-install-project` resolves third-party dependencies alone and this
 # layer caches on the lockfile by itself.
 # --extra operator: the same image serves the worker and the operator
 # Deployment, so kopf has to be present. --extra skills is now an empty compatibility
@@ -112,52 +111,28 @@ COPY pyproject.toml uv.lock README.md ./
 # would be a silent behaviour change to every chart and script that passes it.
 RUN uv sync --frozen --no-install-project --no-dev --extra operator --extra skills
 
-# What the root wheel is built from. ADR-0021 cut this back to `src/vibey` because
-# `COPY src/ ./src/` shipped roughly 160 MB of tests, docs and marketplace Markdown into
-# a runtime image that could not execute any of it. ADR-0037 reverses the premise, not
-# the discipline: the runners and tools are now PACKAGES of this wheel, so the final
-# `uv sync` below builds the project and hatchling demands every path
-# `[tool.hatch.build.targets.wheel]` names -- a missing one fails the build outright
-# ("Forced include not found: .../gh/docs/javascripts/channel.js"), which is how this
-# was found. So the list grew to exactly those paths and no further: eight package roots,
-# five force-include sources, and the seven tenant manifests uv's workspace globs
-# (`src/vibey_runners/*`, `src/vibey_tools/*`) require of any member directory that
-# exists in the context at all. Each tenant's tests/, docs/ and README still stay out.
+# What the wheel is built from (ADR-0115: one package, one wheel). `src/vibey/` is every
+# context of every layer, and the build demands exactly the other paths
+# `[tool.hatch.build.targets.wheel.force-include]` names -- the plugins tree, its packaged
+# manifest and vibey-gh's five release assets -- so the list is those and no further: a missing
+# one fails the build outright ("Forced include not found"). Tests, the rest of docs/ and the
+# scripts stay out of a runtime image that could not execute any of them.
 #
-# tests/meta/test_shipped_trees_are_reachable.py binds this list to the
-# pyproject, so adding a package root without a COPY line fails in CI rather than in the
-# `image` job's build log.
+# tests/meta/test_shipped_trees_are_reachable.py binds this list to the pyproject, so adding a
+# force-include without a COPY line fails in CI rather than in the `image` job's build log.
 COPY src/vibey/ ./src/vibey/
-COPY src/vibey_runners/claude/pyproject.toml ./src/vibey_runners/claude/
-COPY src/vibey_runners/codex/pyproject.toml ./src/vibey_runners/codex/
-COPY src/vibey_runners/qwen/pyproject.toml ./src/vibey_runners/qwen/
-COPY src/vibey_runners/common/pyproject.toml ./src/vibey_runners/common/
-COPY src/vibey_tools/gh/pyproject.toml ./src/vibey_tools/gh/
-COPY src/vibey_tools/bootstrap/pyproject.toml ./src/vibey_tools/bootstrap/
-COPY src/vibey_tools/skills/pyproject.toml ./src/vibey_tools/skills/
-COPY src/vibey_runners/claude/src/claudeloop/ ./src/vibey_runners/claude/src/claudeloop/
-COPY src/vibey_runners/codex/src/codexloop/ ./src/vibey_runners/codex/src/codexloop/
-COPY src/vibey_runners/qwen/src/qwenloop/ ./src/vibey_runners/qwen/src/qwenloop/
-COPY src/vibey_runners/common/src/vibey_runners/ ./src/vibey_runners/common/src/vibey_runners/
-COPY src/vibey_tools/gh/vibey_gh/ ./src/vibey_tools/gh/vibey_gh/
-COPY src/vibey_tools/bootstrap/vibey_bootstrap/ ./src/vibey_tools/bootstrap/vibey_bootstrap/
-COPY src/vibey_tools/skills/src/vibey_skills/ ./src/vibey_tools/skills/src/vibey_skills/
-COPY src/vibey_tools/skills/plugins/ ./src/vibey_tools/skills/plugins/
-COPY src/vibey_tools/gh/plugins/ ./src/vibey_tools/gh/plugins/
-COPY src/vibey_tools/skills/packaged/marketplace.json ./src/vibey_tools/skills/packaged/
-# The image installs the project EDITABLE, so `vibey_skills` imports from the source tree, not
-# from the wheel's `vibey_skills/marketplace/`. Its `marketplace_root()` then needs the skills
-# tenant's own manifest beside `plugins/`, and the shipped marketplace vibey locks
-# (`bootstrap.loops_shipped_root()`) is the repository root's manifest, which lists both
-# members' plugins (SP-LOOPS Phase 3c). Both manifests come along; the image contract step
-# "the shipped marketplace is found" asserts the lookup and its plugin count.
-COPY src/vibey_tools/skills/.claude-plugin/marketplace.json ./src/vibey_tools/skills/.claude-plugin/
+COPY plugins/ ./plugins/
+COPY packaging/marketplace.packaged.json ./packaging/
+COPY docs/stylesheets/vibey.css ./docs/stylesheets/
+COPY docs/javascripts/channel.js ./docs/javascripts/
+COPY docs/javascripts/math.js ./docs/javascripts/
+COPY docs/javascripts/analytics.js ./docs/javascripts/
+COPY docs/javascripts/consent.js ./docs/javascripts/
+# The image installs the project EDITABLE, so the shipped marketplace vibey locks
+# (`bootstrap.loops_shipped_root()`) is the repository root's manifest beside `plugins/`
+# (SP-LOOPS Phase 3c). The image contract step "the shipped marketplace is found" asserts the
+# lookup and its plugin count.
 COPY .claude-plugin/marketplace.json ./.claude-plugin/
-COPY src/vibey_tools/gh/docs/stylesheets/vibey.css ./src/vibey_tools/gh/docs/stylesheets/
-COPY src/vibey_tools/gh/docs/javascripts/channel.js ./src/vibey_tools/gh/docs/javascripts/
-COPY src/vibey_tools/gh/docs/javascripts/math.js ./src/vibey_tools/gh/docs/javascripts/
-COPY src/vibey_tools/gh/docs/javascripts/analytics.js ./src/vibey_tools/gh/docs/javascripts/
-COPY src/vibey_tools/gh/docs/javascripts/consent.js ./src/vibey_tools/gh/docs/javascripts/
 RUN uv sync --frozen --no-dev --extra operator --extra skills
 
 
@@ -204,7 +179,10 @@ WORKDIR /app
 COPY --from=build /app/.venv /app/.venv
 COPY --from=build /app/src /app/src
 COPY --from=build /app/.claude-plugin /app/.claude-plugin
-RUN ln -s /app/src/vibey/infrastructure/db/migrations /app/migrations
+# The shipped marketplace's plugin folders sit at the repository root beside its manifest, so the
+# runtime image carries them as the repository does (the Image contract step checks every one).
+COPY --from=build /app/plugins /app/plugins
+RUN ln -s /app/src/vibey/infrastructure/engine/db/migrations /app/migrations
 
 # The codex executable alone, plus the license and notice it ships under.
 # Nothing it was fetched with -- curl, the tarball -- follows it here.

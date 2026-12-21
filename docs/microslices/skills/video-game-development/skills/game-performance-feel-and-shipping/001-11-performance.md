@@ -1,7 +1,7 @@
 ---
 id: skill-11-performance-bc6ed17f80
 purpose: 11 performance
-source: src/vibey_tools/skills/plugins/video-game-development/skills/game-performance-feel-and-shipping/SKILL.md
+source: plugins/video-game-development/skills/game-performance-feel-and-shipping/SKILL.md
 requires: []
 links: ["skill-12-game-feel-988ec6f0e7"]
 ---

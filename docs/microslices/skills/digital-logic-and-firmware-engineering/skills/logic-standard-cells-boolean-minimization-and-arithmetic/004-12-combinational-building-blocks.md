@@ -1,7 +1,7 @@
 ---
 id: skill-12-combinational-building-blocks-018455c32e
 purpose: 12 combinational building blocks
-source: src/vibey_tools/skills/plugins/digital-logic-and-firmware-engineering/skills/logic-standard-cells-boolean-minimization-and-arithmetic/SKILL.md
+source: plugins/digital-logic-and-firmware-engineering/skills/logic-standard-cells-boolean-minimization-and-arithmetic/SKILL.md
 requires: ["skill-11-minimization-8b7ee9f5cc"]
 links: ["skill-13-arithmetic-circuits-5ba49f85b1"]
 ---

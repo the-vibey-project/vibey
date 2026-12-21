@@ -5,12 +5,19 @@ import json
 
 import pytest
 
-from vibey.domain import cdd
-from vibey.domain.interfaces import CddDistanceInterface, TrajectoryClassifierInterface
-from vibey.domain.ledger import EventKind
+from vibey.domain.engine.models.cdd_scope import CddScope
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.trajectory import Trajectory
+from vibey.domain.engine.services.cdd import Cdd
+from vibey.domain.engine.services.cdd_distance import CddDistance
+from vibey.domain.engine.services.interfaces.cdd_distance_interface import CddDistanceInterface
+from vibey.domain.engine.services.interfaces.trajectory_classifier_interface import (
+    TrajectoryClassifierInterface,
+)
+from vibey.domain.engine.services.trajectory_classifier import TrajectoryClassifier
 
-D = cdd.CddDistance
-CLASSIFIER = cdd.TrajectoryClassifier()
+D = CddDistance
+CLASSIFIER = TrajectoryClassifier()
 
 
 def test_known_total_and_unknowns() -> None:
@@ -48,7 +55,7 @@ _GOOD = {
     "distance",
     [D(2, 1, 0, None), D(0, 0, 0, 0), D(None, None, None, None), D(5, None, 3, 1)],
 )
-def test_the_payload_round_trips(distance: cdd.CddDistance) -> None:
+def test_the_payload_round_trips(distance: CddDistance) -> None:
     payload = distance.to_payload()
     assert list(payload) == [
         "unverified_criteria",
@@ -56,8 +63,8 @@ def test_the_payload_round_trips(distance: cdd.CddDistance) -> None:
         "unresolved_blockers",
         "unrelated_changes",
     ]
-    assert cdd.CddDistance.from_payload(payload) == distance
-    assert cdd.CddDistance.from_payload(json.loads(json.dumps(payload))) == distance
+    assert CddDistance.from_payload(payload) == distance
+    assert CddDistance.from_payload(json.loads(json.dumps(payload))) == distance
 
 
 @pytest.mark.parametrize(
@@ -86,31 +93,31 @@ def test_the_payload_round_trips(distance: cdd.CddDistance) -> None:
     ],
 )
 def test_payload_reader_is_forward_compatible_and_strict(
-    payload: dict[str, object], expected: cdd.CddDistance | None
+    payload: dict[str, object], expected: CddDistance | None
 ) -> None:
-    assert cdd.CddDistance.from_payload(payload) == expected
+    assert CddDistance.from_payload(payload) == expected
 
 
 def test_first_measurement_is_neutral() -> None:
     for current in (D(0, 0, 0, 0), D(9, 9, 9, 9), D(None, None, None, None)):
-        assert CLASSIFIER.classify(None, current) is cdd.Trajectory.NEUTRAL
+        assert CLASSIFIER.classify(None, current) is Trajectory.NEUTRAL
 
 
 @pytest.mark.parametrize(
     ("previous", "current", "expected"),
     [
-        (D(2, 1, 0, None), D(2, 0, 0, None), cdd.Trajectory.CONVERGING),
-        (D(2, 0, 0, None), D(2, 1, 0, None), cdd.Trajectory.DIVERGING),
-        (D(2, 0, 0, None), D(2, 0, 0, None), cdd.Trajectory.NEUTRAL),
-        (D(2, None, 0, None), D(2, 0, 0, None), cdd.Trajectory.CONVERGING),
-        (D(2, 0, 0, None), D(2, None, 0, None), cdd.Trajectory.DIVERGING),
-        (D(2, None, 0, None), D(1, 3, 0, None), cdd.Trajectory.CONVERGING),
-        (D(None, None, None, None), D(None, None, None, None), cdd.Trajectory.NEUTRAL),
-        (D(1, 1, 1, 1), D(0, 0, 0, 0), cdd.Trajectory.CONVERGING),
-        (D(0, 0, 0, 0), D(0, 0, 0, 1), cdd.Trajectory.DIVERGING),
-        (D(3, 0, 0, 0), D(2, 1, 0, 0), cdd.Trajectory.NEUTRAL),
-        (D(1, None, None, None), D(1, 1, None, None), cdd.Trajectory.CONVERGING),
-        (D(1, None, None, None), D(2, 1, None, None), cdd.Trajectory.DIVERGING),
+        (D(2, 1, 0, None), D(2, 0, 0, None), Trajectory.CONVERGING),
+        (D(2, 0, 0, None), D(2, 1, 0, None), Trajectory.DIVERGING),
+        (D(2, 0, 0, None), D(2, 0, 0, None), Trajectory.NEUTRAL),
+        (D(2, None, 0, None), D(2, 0, 0, None), Trajectory.CONVERGING),
+        (D(2, 0, 0, None), D(2, None, 0, None), Trajectory.DIVERGING),
+        (D(2, None, 0, None), D(1, 3, 0, None), Trajectory.CONVERGING),
+        (D(None, None, None, None), D(None, None, None, None), Trajectory.NEUTRAL),
+        (D(1, 1, 1, 1), D(0, 0, 0, 0), Trajectory.CONVERGING),
+        (D(0, 0, 0, 0), D(0, 0, 0, 1), Trajectory.DIVERGING),
+        (D(3, 0, 0, 0), D(2, 1, 0, 0), Trajectory.NEUTRAL),
+        (D(1, None, None, None), D(1, 1, None, None), Trajectory.CONVERGING),
+        (D(1, None, None, None), D(2, 1, None, None), Trajectory.DIVERGING),
     ],
     ids=[
         "3 less distance converges",
@@ -128,7 +135,7 @@ def test_first_measurement_is_neutral() -> None:
     ],
 )
 def test_classifier_rules(
-    previous: cdd.CddDistance, current: cdd.CddDistance, expected: cdd.Trajectory
+    previous: CddDistance, current: CddDistance, expected: Trajectory
 ) -> None:
     assert CLASSIFIER.classify(previous, current) is expected
 
@@ -136,19 +143,12 @@ def test_classifier_rules(
 def test_a_lost_fact_outranks_a_better_total() -> None:
     previous = D(5, 0, 0, 0)
     current = D(0, None, 0, 0)
-    assert CLASSIFIER.classify(previous, current) is cdd.Trajectory.DIVERGING
+    assert CLASSIFIER.classify(previous, current) is Trajectory.DIVERGING
 
 
 def test_the_scopes_and_trajectories_are_the_documented_vocabulary() -> None:
-    assert [s.value for s in cdd.CddScope] == ["project", "phase", "epic", "item"]
-    assert [t.value for t in cdd.Trajectory] == ["converging", "neutral", "diverging"]
-    assert set(cdd.__all__) == {
-        "CddDistance",
-        "CddScope",
-        "Trajectory",
-        "TrajectoryClassifier",
-        "TRAJECTORIES",
-    }
+    assert [s.value for s in CddScope] == ["project", "phase", "epic", "item"]
+    assert [t.value for t in Trajectory] == ["converging", "neutral", "diverging"]
 
 
 def test_the_trajectory_kind_is_a_ledger_event_kind() -> None:
@@ -156,6 +156,6 @@ def test_the_trajectory_kind_is_a_ledger_event_kind() -> None:
 
 
 def test_values_and_classifier_satisfy_their_interfaces() -> None:
-    assert isinstance(cdd.TRAJECTORIES, TrajectoryClassifierInterface)
-    assert isinstance(cdd.TrajectoryClassifier(), TrajectoryClassifierInterface)
+    assert isinstance(Cdd.trajectories(), TrajectoryClassifierInterface)
+    assert isinstance(TrajectoryClassifier(), TrajectoryClassifierInterface)
     assert isinstance(D(0, 0, 0, 0), CddDistanceInterface)

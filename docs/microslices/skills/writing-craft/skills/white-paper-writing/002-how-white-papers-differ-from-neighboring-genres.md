@@ -1,7 +1,7 @@
 ---
 id: skill-how-white-papers-differ-from-neighboring-genres-fd04a11117
 purpose: how white papers differ from neighboring genres
-source: src/vibey_tools/skills/plugins/writing-craft/skills/white-paper-writing/SKILL.md
+source: plugins/writing-craft/skills/white-paper-writing/SKILL.md
 requires: ["skill-what-a-white-paper-actually-is-8d9df92d1f"]
 links: ["skill-the-three-rhetorical-foundations-a5ea70abbb"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-benchmarks-that-should-change-your-approach-4b199a0b89
 purpose: benchmarks that should change your approach
-source: src/vibey_tools/skills/plugins/software-architecture/skills/software-design/SKILL.md
+source: plugins/software-architecture/skills/software-design/SKILL.md
 requires: ["skill-refactoring-and-evolution-63da9eabd9"]
 links: ["skill-cross-cutting-themes-53baf2e4b3"]
 ---

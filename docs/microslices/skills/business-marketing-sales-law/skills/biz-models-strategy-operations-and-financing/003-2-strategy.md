@@ -1,7 +1,7 @@
 ---
 id: skill-2-strategy-7679d67ef5
 purpose: 2 strategy
-source: src/vibey_tools/skills/plugins/business-marketing-sales-law/skills/biz-models-strategy-operations-and-financing/SKILL.md
+source: plugins/business-marketing-sales-law/skills/biz-models-strategy-operations-and-financing/SKILL.md
 requires: ["skill-1-business-models-and-unit-economics-cf95bf215a"]
 links: ["skill-3-operations-and-organization-fefc7fc977"]
 ---

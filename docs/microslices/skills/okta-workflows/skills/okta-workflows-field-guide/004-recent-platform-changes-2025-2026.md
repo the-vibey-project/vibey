@@ -1,7 +1,7 @@
 ---
 id: skill-recent-platform-changes-2025-2026-d2c6e03cc2
 purpose: recent platform changes 2025 2026
-source: src/vibey_tools/skills/plugins/okta-workflows/skills/okta-workflows-field-guide/SKILL.md
+source: plugins/okta-workflows/skills/okta-workflows-field-guide/SKILL.md
 requires: ["skill-recommendations-c339ad9224"]
 links: ["skill-caveats-b51642095f"]
 ---

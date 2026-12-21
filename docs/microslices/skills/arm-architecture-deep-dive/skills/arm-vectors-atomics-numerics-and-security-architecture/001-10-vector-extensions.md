@@ -1,7 +1,7 @@
 ---
 id: skill-10-vector-extensions-b317a92a3c
 purpose: 10 vector extensions
-source: src/vibey_tools/skills/plugins/arm-architecture-deep-dive/skills/arm-vectors-atomics-numerics-and-security-architecture/SKILL.md
+source: plugins/arm-architecture-deep-dive/skills/arm-vectors-atomics-numerics-and-security-architecture/SKILL.md
 requires: []
 links: ["skill-11-atomics-and-synchronization-e0d96328c9"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-4a-checklist-before-you-quote-any-car-value-b9a19f7bbb
 purpose: 4a checklist before you quote any car value
-source: src/vibey_tools/skills/plugins/car-valuation/skills/carval-concepts-methods-and-market-structure/SKILL.md
+source: plugins/car-valuation/skills/carval-concepts-methods-and-market-structure/SKILL.md
 requires: ["skill-4-market-structure-and-the-rules-of-the-game-us-oct-2026-86615d3242"]
 links: []
 ---

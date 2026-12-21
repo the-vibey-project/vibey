@@ -1,7 +1,7 @@
 ---
 id: skill-25-misconceptions-b7496a030b
 purpose: 25 misconceptions
-source: src/vibey_tools/skills/plugins/maritime-engineering-and-building-ships/skills/ship-reference/SKILL.md
+source: plugins/maritime-engineering-and-building-ships/skills/ship-reference/SKILL.md
 requires: ["skill-24-what-s-live-checked-august-2026-69d26ebbb8"]
 links: ["skill-26-numbers-7026707cdd"]
 ---

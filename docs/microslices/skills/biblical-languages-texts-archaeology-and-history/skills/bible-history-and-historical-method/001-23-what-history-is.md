@@ -1,7 +1,7 @@
 ---
 id: skill-23-what-history-is-b108601973
 purpose: 23 what history is
-source: src/vibey_tools/skills/plugins/biblical-languages-texts-archaeology-and-history/skills/bible-history-and-historical-method/SKILL.md
+source: plugins/biblical-languages-texts-archaeology-and-history/skills/bible-history-and-historical-method/SKILL.md
 requires: []
 links: ["skill-24-how-the-discipline-developed-the-ideas-that-still-matter-e30945bb0b"]
 ---

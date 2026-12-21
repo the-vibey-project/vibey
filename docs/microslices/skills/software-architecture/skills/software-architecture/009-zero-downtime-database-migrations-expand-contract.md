@@ -1,7 +1,7 @@
 ---
 id: skill-zero-downtime-database-migrations-expand-contract-0fdb3b3664
 purpose: zero downtime database migrations expand contract
-source: src/vibey_tools/skills/plugins/software-architecture/skills/software-architecture/SKILL.md
+source: plugins/software-architecture/skills/software-architecture/SKILL.md
 requires: ["skill-observability-54fe73659e"]
 links: ["skill-ci-cd-010861d9fe"]
 ---

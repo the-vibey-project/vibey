@@ -1,7 +1,7 @@
 ---
 id: skill-5-collective-action-problems-75c9a51e3c
 purpose: 5 collective action problems
-source: src/vibey_tools/skills/plugins/political-science-human-systems-governance/skills/polisci-collective-action-commons-social-choice-and-voting/SKILL.md
+source: plugins/political-science-human-systems-governance/skills/polisci-collective-action-commons-social-choice-and-voting/SKILL.md
 requires: []
 links: ["skill-6-the-commons-and-ostrom-s-correction-1ebe2be328"]
 ---

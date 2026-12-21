@@ -1,7 +1,7 @@
 ---
 id: skill-2-how-deposits-form-d69e450a8a
 purpose: 2 how deposits form
-source: src/vibey_tools/skills/plugins/resource-extraction-mining-and-oil/skills/mining-grade-deposits-exploration-and-reserves/SKILL.md
+source: plugins/resource-extraction-mining-and-oil/skills/mining-grade-deposits-exploration-and-reserves/SKILL.md
 requires: ["skill-1-grade-tonnage-and-the-nature-of-ore-e9763f6f53"]
 links: ["skill-3-exploration-19b4b5568d"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-failure-modes-0641d7ef3f
 purpose: failure modes
-source: src/vibey_tools/skills/plugins/christian-courtship/skills/concentric-boundaries-and-chastity/SKILL.md
+source: plugins/christian-courtship/skills/concentric-boundaries-and-chastity/SKILL.md
 requires: ["skill-operational-checklist-e8a4b5ce17"]
 links: []
 ---

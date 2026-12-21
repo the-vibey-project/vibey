@@ -55,7 +55,7 @@ DESIGN-phase seed.
 
 vibey today conducts five engines over three runner packages: `claudeloop` and `codexloop`
 (the PAID tier), and `gptossloop`, `qwenloop` and `claudeloop-local` (the LOCAL tier). The
-local runner (`src/vibey_runners/qwen`) ships as two engines: `gptossloop`, the sovereign
+local runner (`src/vibey/domain/qwenloop`) ships as two engines: `gptossloop`, the sovereign
 failover on the Heretic v2 build of GPT-OSS 20B (ADR-0064, ADR-0099, ADR-0107), and `qwenloop`
 on Qwen, both opt-in; the Claude Code CLI is the default engine (ADR-0107). cursorloop and agyloop were retired and their runners removed (ADR-0078).
 

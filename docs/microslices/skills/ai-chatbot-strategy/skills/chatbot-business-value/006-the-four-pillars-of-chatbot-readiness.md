@@ -1,7 +1,7 @@
 ---
 id: skill-the-four-pillars-of-chatbot-readiness-458e0953a1
 purpose: the four pillars of chatbot readiness
-source: src/vibey_tools/skills/plugins/ai-chatbot-strategy/skills/chatbot-business-value/SKILL.md
+source: plugins/ai-chatbot-strategy/skills/chatbot-business-value/SKILL.md
 requires: ["skill-cost-tiers-and-budget-framework-b9ebd938e6"]
 links: ["skill-when-not-to-build-a-chatbot-ba3e0d6c93"]
 ---

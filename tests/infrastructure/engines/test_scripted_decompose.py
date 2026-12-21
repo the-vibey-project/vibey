@@ -1,11 +1,11 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """ScriptedWorkPlanProducer: deterministic, structurally valid by construction."""
 
-from vibey.domain.effort import Effort
-from vibey.domain.plan import validate_decomposition
-from vibey.domain.spec import AcceptanceCriterion, DesignSpec
-from vibey.infrastructure.engines.scripted_decompose import (
-    WALKING_SKELETON_ITEM_ID,
+from vibey.domain.engine.models.acceptance_criterion import AcceptanceCriterion
+from vibey.domain.engine.models.effort import Effort
+from vibey.domain.engine.services.design_spec import DesignSpec
+from vibey.domain.engine.services.engine_plan import EnginePlan
+from vibey.infrastructure.engine.services.scripted_work_plan_producer import (
     ScriptedWorkPlanProducer,
 )
 
@@ -33,7 +33,7 @@ def _spec(criteria_count: int = 2) -> DesignSpec:
 async def test_walking_skeleton_goes_first_alone() -> None:
     items = await ScriptedWorkPlanProducer().decompose(_spec())
 
-    assert items[0].item_id == WALKING_SKELETON_ITEM_ID
+    assert items[0].item_id == ScriptedWorkPlanProducer.WALKING_SKELETON_ITEM_ID
     assert items[0].depends_on == ()
     assert items[0].est_effort is Effort.STANDARD
 
@@ -46,7 +46,10 @@ async def test_every_criterion_maps_to_exactly_one_item() -> None:
     assert len(items) == 4
     mapped = [item.acceptance_ids for item in items[1:]]
     assert mapped == [("ac-1",), ("ac-2",), ("ac-3",)]
-    assert all(item.depends_on == (WALKING_SKELETON_ITEM_ID,) for item in items[1:])
+    assert all(
+        item.depends_on == (ScriptedWorkPlanProducer.WALKING_SKELETON_ITEM_ID,)
+        for item in items[1:]
+    )
 
 
 async def test_output_passes_validate_decomposition() -> None:
@@ -54,7 +57,7 @@ async def test_output_passes_validate_decomposition() -> None:
 
     items = await ScriptedWorkPlanProducer().decompose(spec)
 
-    violations = validate_decomposition(
+    violations = EnginePlan.validate_decomposition(
         items,
         criteria_ids=[c.criterion_id for c in spec.criteria],
         walking_skeleton_item_id=items[0].item_id,

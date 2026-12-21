@@ -1,7 +1,7 @@
 ---
 id: skill-8-the-pstn-1dbd7e1790
 purpose: 8 the pstn
-source: src/vibey_tools/skills/plugins/communication-technologies/skills/comms-telephony-pstn-ss7-voip-and-caller-id/SKILL.md
+source: plugins/communication-technologies/skills/comms-telephony-pstn-ss7-voip-and-caller-id/SKILL.md
 requires: []
 links: ["skill-9-ss7-and-its-security-problem-814eaa106d"]
 ---

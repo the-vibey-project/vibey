@@ -2,7 +2,7 @@
 ci: the seven-gate sweep runs on macOS on every change
 
 ## Why
-Sub-doctrine 8.h (`src/vibey_tools/gh/docs/doctrines.md:326-333`) makes macOS the default paid
+Sub-doctrine 8.h (`docs/governance/doctrines.md:326-333`) makes macOS the default paid
 operating system "with the same standing, so a change that works on one but not the other is
 not done". vibey's gates never run on macOS. Only codexloop's tenant rows do
 (`.github/workflows/ci.yml:405-440`; `issue-audit/gaps.md` F2, lines 349-354). GitHub's macOS

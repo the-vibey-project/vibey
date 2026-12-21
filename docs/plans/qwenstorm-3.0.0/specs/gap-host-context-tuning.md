@@ -2,7 +2,7 @@
 feat(engines): choose the local context window from measured host memory, not a constant
 
 ## Why
-Sub-doctrine **8.g — always measured** (`src/vibey_tools/gh/docs/doctrines.md:336-344`):
+Sub-doctrine **8.g — always measured** (`docs/governance/doctrines.md:336-344`):
 "rotation weights, model residency, lane capacity and **defaults** are chosen from live
 evidence, never from assumption." Sub-doctrine **12.c** (`doctrines.md:493`): "a hard-coded
 value that could have been a key is a decision taken away from the next human adopter,

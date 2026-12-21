@@ -1,7 +1,7 @@
 ---
 id: skill-19-air-conditioning-f126bb37fd
 purpose: 19 air conditioning
-source: src/vibey_tools/skills/plugins/how-cars-work-and-how-mechanics-work/skills/car-electrical-networks-adas-ev-and-high-voltage-safety/SKILL.md
+source: plugins/how-cars-work-and-how-mechanics-work/skills/car-electrical-networks-adas-ev-and-high-voltage-safety/SKILL.md
 requires: ["skill-18-adas-adaed10b9f"]
 links: ["skill-20-ev-architecture-daa7dff761"]
 ---

@@ -2,7 +2,7 @@
 feat(test-harness): the environment overlay that routes an engine's pytest to the harness
 
 ## Why
-Sub-doctrine 8.e (ratified, `src/vibey_tools/gh/docs/doctrines.md:274-276`) covers "a storm lane",
+Sub-doctrine 8.e (ratified, `docs/governance/doctrines.md:274-276`) covers "a storm lane",
 which is a model running `uv run pytest` through its shell. Draft ADR-0045 §10 routes that through
 the pytest plugin (harness-T07, T17), which reads `VIBEY_HARNESS_ROUTE` from its environment, so every
 engine vibey launches must carry the route in its environment. It also carries

@@ -1,7 +1,7 @@
 ---
 id: skill-24-positioning-and-sensing-12ef0f723b
 purpose: 24 positioning and sensing
-source: src/vibey_tools/skills/plugins/wireless-technologies-and-rf-engineering/skills/wireless-security-coexistence-and-positioning/SKILL.md
+source: plugins/wireless-technologies-and-rf-engineering/skills/wireless-security-coexistence-and-positioning/SKILL.md
 requires: ["skill-23-coexistence-0935160e1d"]
 links: []
 ---

@@ -32,8 +32,8 @@ If something here is unclear, or you hit a situation it does not cover, that is 
 this page: open an issue or a pull request that fixes it.
 
 The project governs itself by written law: the
-[Constitution](src/vibey_tools/gh/docs/constitution.md) and
-[the Twelve Doctrines](src/vibey_tools/gh/docs/doctrines.md). Every hard technical call is
+[Constitution](docs/governance/constitution.md) and
+[the Twelve Doctrines](docs/governance/doctrines.md). Every hard technical call is
 argued in a [decision record](docs/architecture/decisions/).
 
 ## How a change travels: a short lesson
@@ -113,7 +113,7 @@ book exporter, one of the tools that ships inside vibey. `--no-cov` because one 
 its own cannot meet that package's 100% coverage floor, which counts the whole package.
 
 ```bash
-uv run pytest src/vibey_tools/gh/test/test_book.py -q --no-cov
+uv run pytest tests/infrastructure/gh/test_book.py -q --no-cov
 ```
 
 You should see a row of dots and a `passed` count, with no failures.
@@ -373,14 +373,14 @@ merge.
 
 ## The changelog
 
-Never edit `CHANGELOG.md` (or `src/vibey_tools/gh/CHANGELOG.md`) by hand: every
+Never edit `CHANGELOG.md` (or `docs/history/gh-changelog.md`) by hand: every
 pull request editing the same `## [Unreleased]` lines conflicted with every other
 one. Add a **fragment** instead — one new file per change, in the `changelog.d/`
 directory beside the changelog it belongs to, named `<slug>.<type>.md`:
 
 ```text
 changelog.d/1303.feature.md                    # the engine's CHANGELOG.md
-src/vibey_tools/gh/changelog.d/1303.fix.md     # vibey-gh's own
+changelog.d/1303.fix.md     # vibey-gh's own
 ```
 
 The slug is letters, digits, `-` and `_` — the pull request's number or a short
@@ -527,46 +527,45 @@ check it with `schedule-status`. Where neither launchd nor systemd exists,
 nothing pushes from inside the cluster, and a reaper can only see the processes on its own
 machine. The rules the reaper acts on are in `docs/plans/qwenstorm-3.0.0/README.md`.
 
-## The workspace tenants
+## One package, nine layers, eight contexts
 
-This repository is a uv workspace (ADR-0021). `src/vibey` is the conductor;
-`src/vibey_runners/{claude,codex,qwen,common}` are the `*loop` runners (claudeloop,
-codexloop, and the local runner that ships as `gptossloop` and `qwenloop`) and their shared
-library; `src/vibey_tools/{gh,skills,bootstrap}` are vibey-gh, vibey-skills and
-vibey-bootstrap. The cursorloop and agyloop runners were retired and removed (ADR-0078).
-Each tenant was imported with its history, and each ships inside the `vibey-engine` package
-rather than under its own PyPI name (ADR-0037, ADR-0069).
+This repository is one package, `vibey-engine`, and one `pyproject.toml` (ADR-0115). The tree is
+`src/vibey/<layer>/<context>/<folder>/<module>.py`: the layers are `domain`, `application`,
+`infrastructure`, `cli`, `tui`, `capabilities`, `jsonrpc`, `mcp` and `bootstrap`, and the contexts
+are `engine` (the conductor), `claudeloop`, `codexloop`, `qwenloop` (one package, two engines:
+`gptossloop` and `qwenloop`), `runners` (what the loops share), `gh` (vibey-gh), `skills`
+(vibey-skills) and `bootstrap` (vibey-bootstrap). Each former tenant arrived with its history and is
+now a context, so there is one set of gates and no per-tenant command. The cursorloop and agyloop
+runners were retired and removed (ADR-0078).
 
-The root gates above cover `src/vibey` only. A tenant keeps every gate it was
-already held to (ADR-0022), run from its own directory with its own command,
-across the common supported Python range 3.12–3.14 — exactly as ci.yml's
-`tools` and `tools-lint` jobs do (the rows are declared in `.github/ci-matrices.toml`). Nothing
-in that matrix may reach an index for a family package: a tenant that needs a sibling installs
-it from the tree first.
+A context's code lives only in the closed folder vocabulary: `models` and `contracts` (shells),
+`services`, `repositories` and `controllers` (behaviour), and an `interfaces/` folder beside each
+(ADR-0118). A file holds one class and is named for it; every behaving class subclasses the Protocol
+in the `interfaces/` folder beside it; there is no module-level function, and every `__init__.py`
+holds only the provenance header (ADR-0117). `python scripts/source_shape.py` reports every
+violation and is silent when the tree is clean. Tests mirror the tree under `tests/`; scripts, docs,
+agent guidance and every other meta file live at the repository root, once (ADR-0119).
 
-| Tenant | Checks |
-|---|---|
-| `src/vibey_tools/gh` | `pip install -e ../../vibey_runners/common` (it imports the runners-common memory probe), `pip install -e ".[dev]"`, `python -m pytest -q` (100% branch floor); `mypy vibey_gh` on the 3.12 row; in `tools-lint`, `black --check vibey_gh test`, `isort --check-only vibey_gh test`, `mypy vibey_gh` and the managed-automation drift check; Python 3.12–3.14 |
-| `src/vibey_tools/skills` | `pip install -e ".[dev]"`, `python3 tools/sync_catalogue_surfaces.py --check`, `python3 tools/validate_manifests.py`, `python3 tools/check_links.py`, `PYTHONPATH=src python3 -m unittest discover -s tests`; Python 3.12–3.14. On the 3.12 row, also `mypy --strict --explicit-package-bases src` and its own strict docs build: `pip install -e ".[docs]"`, `mkdocs build --strict`, and a check that every plugin and skill produced a page |
-| `src/vibey_tools/bootstrap` | `pip install -e ../gh` (it imports `vibey_gh`), `pip install -e ".[test,all]"`, `pytest test/ -m "not integration" --cov=vibey_bootstrap` (100% line floor); Python 3.12–3.14. On the 3.12 row, it installs `.[test,all,dev]` and also runs its own pre-commit hook's `python -m mypy vibey_bootstrap/` and `python -m bandit -r vibey_bootstrap/ -ll -q` |
-| `src/vibey_runners/common` | `pip install -e ".[dev]"`, `mypy --strict src/vibey_runners/common` and `lint-imports`, and its pytest suite with a 100% branch floor over its `infrastructure`, `capabilities`, `jsonrpc` and `mcp` packages; every check on every row, Python 3.12–3.14 |
-| `src/vibey_runners/{claude,codex,qwen}` | `pip install -e ../common` first; the suite with the four per-layer 100% branch floors (qwenloop: one whole-package floor, in its addopts) on Python 3.12, 3.13, and 3.14. On the 3.12 row, also its own `mypy --strict src/<pkg>`, `lint-imports` and `bandit -q -r src/<pkg>`, plus claudeloop's skill-frontmatter check. codexloop also runs its static gates on ubuntu 3.13 and on every macOS row, and `properdocs build --strict` (properdocs 1.6.7) on ubuntu 3.12 |
+Which context may import which is the edge table `[tool.vibey.layout.context_imports]` in
+`pyproject.toml`. The import contracts in `.importlinter` are generated from it:
 
-A tenant carries no `.github/`, `.githooks/` or `.vibey-gh.toml` of its own.
-GitHub reads only the root's workflows and templates, git runs only the root's
-hooks (`core.hooksPath`), and vibey-gh stops at the nearest `.vibey-gh.toml`
-walking upward — so a leftover tenant copy fires nothing and can only
-misdirect a `vibey-gh` command run from inside that tenant. The copies the
-absorbed repositories arrived with were removed under #189 and stay in git
-history. `src/vibey_tools/gh` is the one exception: it is vibey-gh itself,
-and ci.yml's `tools-lint` job verifies its rendered copy has no drift.
+```bash
+uv run python scripts/importlinter_contracts.py render   # rewrite .importlinter
+uv run python scripts/importlinter_contracts.py check    # fails on drift
+```
 
-A change to a vibey-gh template (`src/vibey_tools/gh/vibey_gh/templates/`)
-must be re-rendered at both roots, or the drift check fails:
+The eight layers `domain`, `application`, `infrastructure`, `cli`, `capabilities`, `jsonrpc`, `mcp`
+and `bootstrap` each hold a 100% branch-coverage floor; `tui` is the one recorded exemption. CI runs
+the whole suite on Python 3.12, and on 3.13 and 3.14 in `python-compatibility`.
+
+Nothing under `src/` is anything but code: no `.github/`, `.githooks/`, `.vibey-gh.toml`, tests or
+docs. GitHub reads only the root's workflows and templates, and git runs only the root's hooks
+(`core.hooksPath`). A change to a vibey-gh template
+(`src/vibey/infrastructure/gh/templates/`) must be re-rendered at the root, or the drift check
+fails:
 
 ```bash
 uv run vibey-gh install
-(cd src/vibey_tools/gh && uv run vibey-gh install)
 ```
 
 ## The onion architecture import rule
@@ -631,13 +630,13 @@ fails otherwise.
 
 A **governing rule** — one that binds future decisions, survives a rewrite,
 and is about conduct rather than mechanism — is not law until it is a
-sub-doctrine in `src/vibey_tools/gh/docs/doctrines.md`, filed under one of the
+sub-doctrine in `docs/governance/doctrines.md`, filed under one of the
 sealed Twelve, and ratified by the operator's merge (ADR-0020; Constitution
 Article II.3). Propose one per pull request, as a draft, regenerate the index
 in the same change, and cite it from the ADR that argues it:
 
 ```bash
-(cd src/vibey_tools/gh && uv run vibey-gh corpus-index && uv run vibey-gh corpus-index --check)
+(cd src/vibey/infrastructure/gh && uv run vibey-gh corpus-index && uv run vibey-gh corpus-index --check)
 ```
 
 ## The paper and the book
@@ -677,9 +676,9 @@ copies of everything are published under `/develop/`.
 - [ ] `uv run vibey-gh check` passes (file headers and `Made-With:` trailers)
 - [ ] `uv run pre-commit run --all-files --hook-stage pre-push` passes
 - [ ] Every line and branch you added or changed is covered (`uv run --extra dev vibey-gh cover-changed`); CI holds the four 100% branch-coverage floors at the full tier
-- [ ] If a tenant under `src/vibey_runners/` or `src/vibey_tools/` changed, its own checks pass
-- [ ] New or changed classes have an interface beside them (ADR-0016)
-- [ ] A new `VibeyError` subclass has an entry in `src/vibey/cli/error_codes.toml` (a permanent code, its cause and fix), and `python scripts/error_catalog.py render` has been run; CI fails otherwise
+- [ ] `uv run python scripts/source_shape.py` is silent and `uv run lint-imports` passes (the shape of ADR-0117 to ADR-0119)
+- [ ] New or changed classes are one per file, each behind the interface beside it (ADR-0117)
+- [ ] A new `VibeyError` subclass has an entry in `src/vibey/cli/engine/error_codes.toml` (a permanent code, its cause and fix), and `python scripts/error_catalog.py render` has been run; CI fails otherwise
 - [ ] Protected tests untouched (or sign-off obtained and noted)
 - [ ] Agent-surface trees updated if a procedure changed
 - [ ] Docs updated if behavior changed; a new ADR bumps the count and the nav

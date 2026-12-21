@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-de5017eeab
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/economics-accounting-tax/skills/econ-methodology-and-microeconomics/SKILL.md
+source: plugins/economics-accounting-tax/skills/econ-methodology-and-microeconomics/SKILL.md
 requires: []
 links: ["skill-1-how-economics-knows-what-it-claims-0291548472"]
 ---

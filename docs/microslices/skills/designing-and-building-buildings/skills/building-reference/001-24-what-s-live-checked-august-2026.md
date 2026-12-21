@@ -1,7 +1,7 @@
 ---
 id: skill-24-what-s-live-checked-august-2026-f21b7b38d0
 purpose: 24 what s live checked august 2026
-source: src/vibey_tools/skills/plugins/designing-and-building-buildings/skills/building-reference/SKILL.md
+source: plugins/designing-and-building-buildings/skills/building-reference/SKILL.md
 requires: []
 links: ["skill-25-misconceptions-d2d869c60a"]
 ---

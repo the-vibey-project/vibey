@@ -20,8 +20,9 @@ import fcntl
 import os
 from pathlib import Path
 
-from vibey.infrastructure.hub.local_token import LocalTokenStore, ServingRecord
-from vibey.infrastructure.hub.serve_lock import LOCK_FILE
+from vibey.infrastructure.engine.controllers.serve_lock import ServeLock
+from vibey.infrastructure.engine.models.serving_record import ServingRecord
+from vibey.infrastructure.engine.repositories.local_token_store import LocalTokenStore
 
 
 class HubLockHolder:
@@ -42,7 +43,9 @@ class HubLockHolder:
         fd = self._held.get(state_dir)
         if fd is None:
             state_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
-            fd = os.open(state_dir / LOCK_FILE, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+            fd = os.open(
+                state_dir / ServeLock.LOCK_FILE, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600
+            )
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
             self._held[state_dir] = fd
         os.ftruncate(fd, 0)

@@ -1,7 +1,7 @@
 ---
 id: skill-azure-monitor-metrics-reference-690c72d795
 purpose: azure monitor metrics reference
-source: src/vibey_tools/skills/plugins/ai-and-data/skills/llm-cost-optimization/SKILL.md
+source: plugins/ai-and-data/skills/llm-cost-optimization/SKILL.md
 requires: ["skill-rate-limiting-429-handling-e5f510eca5"]
 links: ["skill-cost-unit-economics-ae3f1aaa90"]
 ---

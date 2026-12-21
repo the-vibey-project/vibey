@@ -7,13 +7,12 @@ from pathlib import Path
 import pytest
 
 from tests.infrastructure.media.test_stores_spend_catalog import PROJECT, _Projects, _record
-from vibey.domain.visual_review import AssetDecision, MediaDecisionRecord
-from vibey.infrastructure.engines.worktree_files import UntrustedPathError
-from vibey.infrastructure.media.stores import (
-    FileMediaAssetStore,
-    FileMediaPromptStore,
-    FileMediaReviewStore,
-)
+from vibey.domain.engine.models.asset_decision import AssetDecision
+from vibey.domain.engine.models.media_decision_record import MediaDecisionRecord
+from vibey.infrastructure.engine.models.untrusted_path_error import UntrustedPathError
+from vibey.infrastructure.engine.repositories.file_media_asset_store import FileMediaAssetStore
+from vibey.infrastructure.engine.repositories.file_media_prompt_store import FileMediaPromptStore
+from vibey.infrastructure.engine.repositories.file_media_review_store import FileMediaReviewStore
 
 
 async def test_latest_is_the_highest_revision_and_none_before_any(tmp_path: Path) -> None:

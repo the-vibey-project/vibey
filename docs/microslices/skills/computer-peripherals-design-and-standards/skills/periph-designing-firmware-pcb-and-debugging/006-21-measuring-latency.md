@@ -1,7 +1,7 @@
 ---
 id: skill-21-measuring-latency-64bb759a23
 purpose: 21 measuring latency
-source: src/vibey_tools/skills/plugins/computer-peripherals-design-and-standards/skills/periph-designing-firmware-pcb-and-debugging/SKILL.md
+source: plugins/computer-peripherals-design-and-standards/skills/periph-designing-firmware-pcb-and-debugging/SKILL.md
 requires: ["skill-20-drivers-and-os-integration-e4838fa83e"]
 links: []
 ---

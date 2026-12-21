@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-3027fc0e91
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/programming-language-development/skills/language-design-parsing-and-types/SKILL.md
+source: plugins/programming-language-development/skills/language-design-parsing-and-types/SKILL.md
 requires: []
 links: ["skill-1-language-design-aaccd13d29"]
 ---

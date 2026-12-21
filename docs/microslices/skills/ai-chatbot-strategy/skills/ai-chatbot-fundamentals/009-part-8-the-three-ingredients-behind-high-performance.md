@@ -1,7 +1,7 @@
 ---
 id: skill-part-8-the-three-ingredients-behind-high-performance-0a359831bc
 purpose: part 8 the three ingredients behind high performance
-source: src/vibey_tools/skills/plugins/ai-chatbot-strategy/skills/ai-chatbot-fundamentals/SKILL.md
+source: plugins/ai-chatbot-strategy/skills/ai-chatbot-fundamentals/SKILL.md
 requires: ["skill-part-7-how-chatbots-process-language-nlp-mechanics-90e584bd61"]
 links: ["skill-part-9-business-value-of-chatbots-2010309458"]
 ---

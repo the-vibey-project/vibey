@@ -1,7 +1,7 @@
 ---
 id: skill-phase-6-entry-conditions-b3fdf491be
 purpose: phase 6 entry conditions
-source: src/vibey_tools/skills/plugins/content-engineering-pipeline/skills/pipeline-novel-conversion/SKILL.md
+source: plugins/content-engineering-pipeline/skills/pipeline-novel-conversion/SKILL.md
 requires: ["skill-the-conversion-rationale-87a6fb48dc"]
 links: ["skill-the-four-phase-inputs-b2cb4493e2"]
 ---

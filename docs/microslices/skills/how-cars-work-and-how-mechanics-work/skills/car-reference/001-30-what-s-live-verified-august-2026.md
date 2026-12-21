@@ -1,7 +1,7 @@
 ---
 id: skill-30-what-s-live-verified-august-2026-1944fa6ed6
 purpose: 30 what s live verified august 2026
-source: src/vibey_tools/skills/plugins/how-cars-work-and-how-mechanics-work/skills/car-reference/SKILL.md
+source: plugins/how-cars-work-and-how-mechanics-work/skills/car-reference/SKILL.md
 requires: []
 links: ["skill-31-misconceptions-d6fd96247a"]
 ---

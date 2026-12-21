@@ -1,7 +1,7 @@
 ---
 id: skill-14-injection-moulding-f1de7646f9
 purpose: 14 injection moulding
-source: src/vibey_tools/skills/plugins/manufacturing-mechanical-engineering-for-software-devs/skills/mfg-process-families-machining-additive-and-moulding/SKILL.md
+source: plugins/manufacturing-mechanical-engineering-for-software-devs/skills/mfg-process-families-machining-additive-and-moulding/SKILL.md
 requires: ["skill-13-additive-manufacturing-36a35baf34"]
 links: ["skill-15-sheet-metal-b3605ceb2a"]
 ---

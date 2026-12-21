@@ -170,9 +170,9 @@ unknown_factor = 1.0
 size_weights = { xs = 0.5, s = 1.0, m = 3.0, l = 6.0, xl = 12.0 }
 ```
 
-The code is [`vibey_gh/delivery_estimate.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey_tools/gh/vibey_gh/delivery_estimate.py),
-[`delivery_sources.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey_tools/gh/vibey_gh/delivery_sources.py)
-and [`estimate_ledger.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey_tools/gh/vibey_gh/estimate_ledger.py).
+The code is [`vibey_gh/delivery_estimate.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/infrastructure/gh/delivery_estimate.py),
+[`delivery_sources.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/infrastructure/gh/delivery_sources.py)
+and [`estimate_ledger.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/infrastructure/gh/estimate_ledger.py).
 
 ## The published estimate, and its state today
 

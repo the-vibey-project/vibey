@@ -2,7 +2,7 @@
 feat(test-harness): the RabbitMQ topology of one machine's test queue
 
 ## Why
-Sub-doctrine 8.e (ratified, `src/vibey_tools/gh/docs/doctrines.md:271-277`): the harness "takes its
+Sub-doctrine 8.e (ratified, `docs/governance/doctrines.md:271-277`): the harness "takes its
 work from a queue on the bus surface", which 8.b makes RabbitMQ. Draft ADR-0045 §12 names each object:
 - one quorum queue per machine, so each machine's runs execute where their worktrees are;
 - `x-single-active-consumer`, so a second service on a machine is a standby that executes nothing

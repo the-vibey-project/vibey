@@ -7,21 +7,23 @@ from datetime import timedelta
 from uuid import UUID, uuid4
 
 from tests.application.fakes import FakeHumanGateRepository, FakeJobRepository, make_job
-from vibey.application.dto import JobRecord
-from vibey.application.interfaces.worker_interface import (
+from vibey.application.engine.contracts.job_record import JobRecord
+from vibey.application.engine.models.queue import Queue
+from vibey.application.engine.models.success import Success
+from vibey.application.engine.services.interfaces.multi_project_worker_interface import (
     MultiProjectWorkerInterface,
-    WorkerLoopInterface,
 )
-from vibey.application.multi_project_worker import MultiProjectWorker
-from vibey.application.worker import Outcome, Success, WorkerLoop
-from vibey.domain.job import JobState
+from vibey.application.engine.services.interfaces.worker_loop_interface import WorkerLoopInterface
+from vibey.application.engine.services.multi_project_worker import MultiProjectWorker
+from vibey.application.engine.services.worker_loop import WorkerLoop
+from vibey.domain.engine.models.job_state import JobState
 
 
 class _Recording:
     def __init__(self) -> None:
         self.handled: list[JobRecord] = []
 
-    async def handle(self, job: JobRecord) -> Outcome:
+    async def handle(self, job: JobRecord) -> Queue.Outcome:
         self.handled.append(job)
         return Success()
 

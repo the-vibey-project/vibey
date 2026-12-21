@@ -1,7 +1,7 @@
 ---
 id: skill-failure-modes-d852596e0e
 purpose: failure modes
-source: src/vibey_tools/skills/plugins/christian-courtship/skills/foundations-and-theology/SKILL.md
+source: plugins/christian-courtship/skills/foundations-and-theology/SKILL.md
 requires: ["skill-operational-checklist-aa434fbfd9"]
 links: []
 ---

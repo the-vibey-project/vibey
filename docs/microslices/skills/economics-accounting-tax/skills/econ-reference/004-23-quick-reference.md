@@ -1,7 +1,7 @@
 ---
 id: skill-23-quick-reference-4fc4ebe2e5
 purpose: 23 quick reference
-source: src/vibey_tools/skills/plugins/economics-accounting-tax/skills/econ-reference/SKILL.md
+source: plugins/economics-accounting-tax/skills/econ-reference/SKILL.md
 requires: ["skill-22-books-7639887cd2"]
 links: ["skill-24-method-87972a062e"]
 ---

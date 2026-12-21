@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-c13b78ab3f
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/electromagnetism-and-electricity/skills/em-electrostatics-fields-potential-and-dielectrics/SKILL.md
+source: plugins/electromagnetism-and-electricity/skills/em-electrostatics-fields-potential-and-dielectrics/SKILL.md
 requires: []
 links: ["skill-1-the-abstraction-ladder-1f8f1ff37c"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-5-the-unglamorous-80-b86b84f9aa
 purpose: 5 the unglamorous 80
-source: src/vibey_tools/skills/plugins/private-chat-engines/skills/chat-builder-and-operator-playbooks/SKILL.md
+source: plugins/private-chat-engines/skills/chat-builder-and-operator-playbooks/SKILL.md
 requires: ["skill-4-abuse-trust-and-safety-under-e2ee-the-part-everyone-forgets-to-design-6d5499f734"]
 links: ["skill-5-5-voice-video-and-real-time-the-webrtc-layer-you-inherit-fundamentals-stable-6b873310b7"]
 ---

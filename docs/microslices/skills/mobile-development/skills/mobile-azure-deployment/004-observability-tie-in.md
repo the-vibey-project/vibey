@@ -1,7 +1,7 @@
 ---
 id: skill-observability-tie-in-32be950088
 purpose: observability tie in
-source: src/vibey_tools/skills/plugins/mobile-development/skills/mobile-azure-deployment/SKILL.md
+source: plugins/mobile-development/skills/mobile-azure-deployment/SKILL.md
 requires: ["skill-ci-cd-after-app-center-retired-march-31-2025-49e257290b"]
 links: ["skill-recommended-staging-1f9166e358"]
 ---

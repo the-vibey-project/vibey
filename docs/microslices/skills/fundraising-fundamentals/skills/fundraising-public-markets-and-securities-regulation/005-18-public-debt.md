@@ -1,7 +1,7 @@
 ---
 id: skill-18-public-debt-fffbe89f4d
 purpose: 18 public debt
-source: src/vibey_tools/skills/plugins/fundraising-fundamentals/skills/fundraising-public-markets-and-securities-regulation/SKILL.md
+source: plugins/fundraising-fundamentals/skills/fundraising-public-markets-and-securities-regulation/SKILL.md
 requires: ["skill-17-post-ipo-raising-07e01c5ed9"]
 links: ["skill-19-securities-regulation-7a82d80c43"]
 ---

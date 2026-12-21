@@ -1,7 +1,7 @@
 ---
 id: skill-7-reactor-types-70582a2380
 purpose: 7 reactor types
-source: src/vibey_tools/skills/plugins/nuclear-physics/skills/nuclear-fission-reactor-physics-and-reactor-types/SKILL.md
+source: plugins/nuclear-physics/skills/nuclear-fission-reactor-physics-and-reactor-types/SKILL.md
 requires: ["skill-6-reactor-physics-526157a5af"]
 links: []
 ---

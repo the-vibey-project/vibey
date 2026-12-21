@@ -1,7 +1,7 @@
 ---
 id: skill-the-three-durability-tiers-ae599ef06b
 purpose: the three durability tiers
-source: src/vibey_tools/skills/plugins/currency-research/skills/research-currency-audit-method/SKILL.md
+source: plugins/currency-research/skills/research-currency-audit-method/SKILL.md
 requires: ["skill-the-default-answer-is-no-change-bdce511c63"]
 links: ["skill-what-counts-as-a-finding-e29459d6e8"]
 ---

@@ -2,7 +2,7 @@
 feat(models)!: GPT-OSS 20B on Ollama is the default local model
 
 ## Why
-Sub-doctrine 8.d requires the default local model to be the gold standard for the machine, with the evidence and date recorded. The operator decided on 2026-09-22 that the default FOSS model is **GPT-OSS 20B on Ollama**. Evidence (M5, 24 GB, one 10-turn agent session): GPT-OSS 20B via Ollama took 86 s with a 131k context in 13.1 GB, against 215 s for Qwen2.5-Coder-14B on llama.cpp at 32k; in a live storm lane it averaged about 13 s per turn. Ollama loads it with its full 131072-token context. Note: Ollama's GPT-OSS GGUF does not load in llama.cpp (architecture `gptoss` vs `gpt-oss`), so the llama.cpp side waits for a pinned GGUF under #383; this issue changes the Ollama default only. Today the default is `qwen2.5-coder:14b` in src/vibey/infrastructure/engines/ollama_chat.py:39 (`DEFAULT_OLLAMA_MODEL`), src/vibey_runners/qwen/src/qwenloop/domain/config.py:15 (`DEFAULT_ENDPOINT_MODEL`, with the help text at src/vibey_runners/qwen/src/qwenloop/cli/app.py:75), and the chart's in-cluster Ollama (deploy/helm/vibey/values.yaml:127, with a sizing comment at :134 written for a ~9 GB model).
+Sub-doctrine 8.d requires the default local model to be the gold standard for the machine, with the evidence and date recorded. The operator decided on 2026-09-22 that the default FOSS model is **GPT-OSS 20B on Ollama**. Evidence (M5, 24 GB, one 10-turn agent session): GPT-OSS 20B via Ollama took 86 s with a 131k context in 13.1 GB, against 215 s for Qwen2.5-Coder-14B on llama.cpp at 32k; in a live storm lane it averaged about 13 s per turn. Ollama loads it with its full 131072-token context. Note: Ollama's GPT-OSS GGUF does not load in llama.cpp (architecture `gptoss` vs `gpt-oss`), so the llama.cpp side waits for a pinned GGUF under #383; this issue changes the Ollama default only. Today the default is `qwen2.5-coder:14b` in src/vibey/infrastructure/engines/ollama_chat.py:39 (`DEFAULT_OLLAMA_MODEL`), src/vibey/domain/qwenloop/config.py:15 (`DEFAULT_ENDPOINT_MODEL`, with the help text at src/vibey/cli/qwenloop/app.py:75), and the chart's in-cluster Ollama (deploy/helm/vibey/values.yaml:127, with a sizing comment at :134 written for a ~9 GB model).
 
 ## Required behaviour
 1. `DEFAULT_OLLAMA_MODEL` and `DEFAULT_ENDPOINT_MODEL` are `"gpt-oss:20b"`; qwenloop's help text says so.
@@ -23,7 +23,7 @@ tests/infrastructure/engines/ (ollama_chat and qwenloop_design tests): the recor
 ## Checks the lane must run (all must pass)
     uv run ruff check . && uv run ruff format --check . && uv run mypy --strict src/vibey && uv run lint-imports
     uv run pytest -q -p no:cacheprovider tests/infrastructure/engines tests/cli
-    (cd src/vibey_runners/qwen && python -m pytest -q -p no:cacheprovider)
+    (cd src/vibey/domain/qwenloop && python -m pytest -q -p no:cacheprovider)
     bash deploy/helm/golden/render.sh
 
 ## Out of scope

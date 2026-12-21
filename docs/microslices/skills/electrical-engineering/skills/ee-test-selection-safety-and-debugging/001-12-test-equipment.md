@@ -1,7 +1,7 @@
 ---
 id: skill-12-test-equipment-984b6f376a
 purpose: 12 test equipment
-source: src/vibey_tools/skills/plugins/electrical-engineering/skills/ee-test-selection-safety-and-debugging/SKILL.md
+source: plugins/electrical-engineering/skills/ee-test-selection-safety-and-debugging/SKILL.md
 requires: []
 links: ["skill-13-datasheets-and-selection-1877b5a1af"]
 ---

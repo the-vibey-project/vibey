@@ -1,7 +1,7 @@
 ---
 id: skill-16-evolution-026c0e917a
 purpose: 16 evolution
-source: src/vibey_tools/skills/plugins/biology-chemistry-foundations/skills/biochem-biomolecules-cells-and-evolution/SKILL.md
+source: plugins/biology-chemistry-foundations/skills/biochem-biomolecules-cells-and-evolution/SKILL.md
 requires: ["skill-15-cell-cycle-and-signalling-574678ff11"]
 links: []
 ---

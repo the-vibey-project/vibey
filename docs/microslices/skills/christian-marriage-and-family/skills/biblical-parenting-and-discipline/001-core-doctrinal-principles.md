@@ -1,7 +1,7 @@
 ---
 id: skill-core-doctrinal-principles-729de8da03
 purpose: core doctrinal principles
-source: src/vibey_tools/skills/plugins/christian-marriage-and-family/skills/biblical-parenting-and-discipline/SKILL.md
+source: plugins/christian-marriage-and-family/skills/biblical-parenting-and-discipline/SKILL.md
 requires: []
 links: ["skill-implementation-protocols-8dbcd40acd"]
 ---

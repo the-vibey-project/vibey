@@ -231,7 +231,7 @@
         {
           "grep_hit": {
             "paths": [
-              "src/vibey_runners/qwen"
+              "src/vibey/domain/qwenloop"
             ],
             "pattern": "class WebSearch|def web_search|WebSearchTool"
           }
@@ -430,7 +430,7 @@
         {
           "grep_hit": {
             "paths": [
-              "src/vibey_tools/gh"
+              "src/vibey/infrastructure/gh"
             ],
             "pattern": "loop ask\\b|loop_ask|LoopAsk"
           }
@@ -446,7 +446,7 @@
         {
           "grep_hit": {
             "paths": [
-              "src/vibey_tools/gh"
+              "src/vibey/infrastructure/gh"
             ],
             "pattern": "forecast_billing_ledger"
           }
@@ -454,7 +454,7 @@
         {
           "grep_hit": {
             "paths": [
-              "src/vibey_tools/gh"
+              "src/vibey/infrastructure/gh"
             ],
             "pattern": "SoftwareProbe"
           }
@@ -488,7 +488,7 @@
         {
           "grep_hit": {
             "paths": [
-              "src/vibey_tools/gh"
+              "src/vibey/infrastructure/gh"
             ],
             "pattern": "ForgeStateLedger|forge_state_ledger|forge-state ledger"
           }
@@ -542,7 +542,7 @@
         {
           "grep_hit": {
             "paths": [
-              "src/vibey_tools/gh/vibey_gh/forge.py"
+              "src/vibey/infrastructure/gh/forge.py"
             ],
             "pattern": "NotSupported"
           }
@@ -550,7 +550,7 @@
         {
           "grep_hit": {
             "paths": [
-              "src/vibey_tools/gh"
+              "src/vibey/infrastructure/gh"
             ],
             "pattern": "comment_on_issue|ISSUE_FACT_KEYS"
           }
@@ -603,13 +603,13 @@
         {
           "grep_hit": {
             "paths": [
-              "src/vibey_tools/gh/vibey_gh/pr_automation.py"
+              "src/vibey/infrastructure/gh/pr_automation.py"
             ],
             "pattern": "review repair budget is exhausted"
           }
         },
         {
-          "path_exists": "src/vibey_tools/gh/test/test_sovereign_repair.py"
+          "path_exists": "tests/infrastructure/gh/test_sovereign_repair.py"
         }
       ]
     },
@@ -660,7 +660,7 @@
         {
           "grep_hit": {
             "paths": [
-              "src/vibey_tools/gh/vibey_gh/forge_snapshot.py"
+              "src/vibey/infrastructure/gh/forge_snapshot.py"
             ],
             "pattern": "def verify"
           }
@@ -941,7 +941,7 @@
         {
           "grep_hit": {
             "paths": [
-              "src/vibey_tools/gh"
+              "src/vibey/infrastructure/gh"
             ],
             "pattern": "BitbucketAdapter|bitbucket_adapter|BitbucketForge"
           }
@@ -1003,7 +1003,7 @@
         {
           "grep_hit": {
             "paths": [
-              "src/vibey_tools/gh/vibey_gh/forge.py"
+              "src/vibey/infrastructure/gh/forge.py"
             ],
             "pattern": "NotSupported"
           }
@@ -1011,7 +1011,7 @@
         {
           "grep_hit": {
             "paths": [
-              "src/vibey_tools/gh"
+              "src/vibey/infrastructure/gh"
             ],
             "pattern": "review_thread_page"
           }
@@ -1027,7 +1027,7 @@
         {
           "grep_hit": {
             "paths": [
-              "src/vibey_tools/gh"
+              "src/vibey/infrastructure/gh"
             ],
             "pattern": "change_request_text|CHANGE_REQUEST_FACT_KEYS"
           }
@@ -1043,7 +1043,7 @@
         {
           "grep_hit": {
             "paths": [
-              "src/vibey_tools/gh"
+              "src/vibey/infrastructure/gh"
             ],
             "pattern": "open_change_request_numbers|wait_for_checks"
           }
@@ -1059,7 +1059,7 @@
         {
           "grep_hit": {
             "paths": [
-              "src/vibey_tools/gh"
+              "src/vibey/infrastructure/gh"
             ],
             "pattern": "comment_on_change_request|create_change_request"
           }
@@ -1075,7 +1075,7 @@
         {
           "grep_hit": {
             "paths": [
-              "src/vibey_tools/gh"
+              "src/vibey/infrastructure/gh"
             ],
             "pattern": "ISSUE_FACT_KEYS|comment_on_issue"
           }
@@ -1110,7 +1110,7 @@
       "next": "decide family client vs src/vibey bus",
       "probes": [
         {
-          "path_exists": "src/vibey_tools/bootstrap/vibey_bootstrap/amqp"
+          "path_exists": "src/vibey/infrastructure/bootstrap/amqp"
         }
       ]
     },
@@ -1187,7 +1187,7 @@
         {
           "grep_hit": {
             "paths": [
-              "src/vibey_runners/qwen"
+              "src/vibey/domain/qwenloop"
             ],
             "pattern": "gpt-oss:20b"
           }

@@ -1,7 +1,7 @@
 ---
 id: skill-1-the-perceptual-constraints-c277bfa210
 purpose: 1 the perceptual constraints
-source: src/vibey_tools/skills/plugins/vr-ar-development/skills/xr-perceptual-constraints-displays-and-tracking/SKILL.md
+source: plugins/vr-ar-development/skills/xr-perceptual-constraints-displays-and-tracking/SKILL.md
 requires: ["skill-0-routing-7eba785dfa"]
 links: ["skill-2-displays-and-optics-f374770dd2"]
 ---

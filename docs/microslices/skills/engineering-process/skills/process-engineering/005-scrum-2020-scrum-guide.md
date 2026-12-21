@@ -1,7 +1,7 @@
 ---
 id: skill-scrum-2020-scrum-guide-a69b0172b4
 purpose: scrum 2020 scrum guide
-source: src/vibey_tools/skills/plugins/engineering-process/skills/process-engineering/SKILL.md
+source: plugins/engineering-process/skills/process-engineering/SKILL.md
 requires: ["skill-agile-foundations-ec9f1a0149"]
 links: ["skill-kanban-and-flow-metrics-321305dfed"]
 ---

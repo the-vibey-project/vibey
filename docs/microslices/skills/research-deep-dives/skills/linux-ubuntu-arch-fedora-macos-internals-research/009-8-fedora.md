@@ -1,7 +1,7 @@
 ---
 id: skill-8-fedora-45ba7a30a8
 purpose: 8 fedora
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/linux-ubuntu-arch-fedora-macos-internals-research/SKILL.md
+source: plugins/research-deep-dives/skills/linux-ubuntu-arch-fedora-macos-internals-research/SKILL.md
 requires: ["skill-7-arch-linux-d6adb95c1e"]
 links: ["skill-9-shared-linux-testing-b7f5917393"]
 ---

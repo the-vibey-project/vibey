@@ -1,7 +1,7 @@
 ---
 id: skill-operational-checklist-aa434fbfd9
 purpose: operational checklist
-source: src/vibey_tools/skills/plugins/christian-courtship/skills/foundations-and-theology/SKILL.md
+source: plugins/christian-courtship/skills/foundations-and-theology/SKILL.md
 requires: ["skill-theological-principles-044de69842"]
 links: ["skill-failure-modes-d852596e0e"]
 ---

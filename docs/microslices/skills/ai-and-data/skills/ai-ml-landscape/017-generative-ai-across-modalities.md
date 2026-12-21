@@ -1,7 +1,7 @@
 ---
 id: skill-generative-ai-across-modalities-0275672725
 purpose: generative ai across modalities
-source: src/vibey_tools/skills/plugins/ai-and-data/skills/ai-ml-landscape/SKILL.md
+source: plugins/ai-and-data/skills/ai-ml-landscape/SKILL.md
 requires: ["skill-agent-stack-mcp-ed82f9638f"]
 links: ["skill-mlops-infrastructure-65bf7541d8"]
 ---

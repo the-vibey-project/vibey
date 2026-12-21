@@ -1,7 +1,7 @@
 ---
 id: skill-1-the-platform-landscape-775d8a4035
 purpose: 1 the platform landscape
-source: src/vibey_tools/skills/plugins/smart-tv-app-development/skills/smart-tv-platforms-and-10-foot-ui/SKILL.md
+source: plugins/smart-tv-app-development/skills/smart-tv-platforms-and-10-foot-ui/SKILL.md
 requires: ["skill-0-routing-56841de476"]
 links: ["skill-2-the-10-foot-ui-ba1b6789fc"]
 ---

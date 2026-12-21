@@ -1,7 +1,7 @@
 ---
 id: skill-5-developing-on-ethereum-8b99c151b8
 purpose: 5 developing on ethereum
-source: src/vibey_tools/skills/plugins/money-on-the-internet/skills/money-ethereum/SKILL.md
+source: plugins/money-on-the-internet/skills/money-ethereum/SKILL.md
 requires: ["skill-4-using-ethereum-cec8448ef7"]
 links: ["skill-sources-as-of-16-sep-2026-8abb461292"]
 ---

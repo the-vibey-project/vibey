@@ -1,7 +1,7 @@
 ---
 id: skill-failure-and-partial-results-470445eadf
 purpose: failure and partial results
-source: src/vibey_tools/skills/plugins/currency-research/skills/research-weekly-pull-request/SKILL.md
+source: plugins/currency-research/skills/research-weekly-pull-request/SKILL.md
 requires: ["skill-scope-limits-for-an-unattended-run-8f24808388"]
 links: []
 ---

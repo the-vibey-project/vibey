@@ -1,7 +1,7 @@
 ---
 id: skill-three-generations-of-rag-architecture-3e1541e503
 purpose: three generations of rag architecture
-source: src/vibey_tools/skills/plugins/ai-chatbot-strategy/skills/rag-architecture-business/SKILL.md
+source: plugins/ai-chatbot-strategy/skills/rag-architecture-business/SKILL.md
 requires: ["skill-the-four-ai-memory-types-dd049fa661"]
 links: ["skill-rag-vs-alternatives-93c8f8cf91"]
 ---

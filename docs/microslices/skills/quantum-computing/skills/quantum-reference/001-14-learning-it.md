@@ -1,7 +1,7 @@
 ---
 id: skill-14-learning-it-b9d7607d1d
 purpose: 14 learning it
-source: src/vibey_tools/skills/plugins/quantum-computing/skills/quantum-reference/SKILL.md
+source: plugins/quantum-computing/skills/quantum-reference/SKILL.md
 requires: []
 links: ["skill-15-myths-and-anti-patterns-4afb01dfd9"]
 ---

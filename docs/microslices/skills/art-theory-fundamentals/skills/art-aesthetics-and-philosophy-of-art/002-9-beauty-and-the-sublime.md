@@ -1,7 +1,7 @@
 ---
 id: skill-9-beauty-and-the-sublime-df3ed4547c
 purpose: 9 beauty and the sublime
-source: src/vibey_tools/skills/plugins/art-theory-fundamentals/skills/art-aesthetics-and-philosophy-of-art/SKILL.md
+source: plugins/art-theory-fundamentals/skills/art-aesthetics-and-philosophy-of-art/SKILL.md
 requires: ["skill-8-the-questions-cd92b472cd"]
 links: ["skill-10-taste-and-judgement-c20ee3b9ec"]
 ---

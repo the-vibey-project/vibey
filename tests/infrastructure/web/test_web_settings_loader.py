@@ -8,12 +8,12 @@ from pathlib import Path
 
 import pytest
 
-from vibey.domain.config import ConfigError
-from vibey.domain.web_tools import WebToolSettings
-from vibey.infrastructure.web.interfaces.web_settings_loader_interface import (
+from vibey.domain.engine.models.config_error import ConfigError
+from vibey.domain.engine.models.web_tool_settings import WebToolSettings
+from vibey.infrastructure.engine.services.interfaces.web_tool_settings_loader_interface import (
     WebToolSettingsLoaderInterface,
 )
-from vibey.infrastructure.web.web_settings_loader import WEB_SETTINGS, WebToolSettingsLoader
+from vibey.infrastructure.engine.services.web_tool_settings_loader import WebToolSettingsLoader
 
 
 def _file(folder: Path, name: str, text: str) -> Path:
@@ -24,13 +24,13 @@ def _file(folder: Path, name: str, text: str) -> Path:
 
 
 def test_the_loader_meets_its_seam() -> None:
-    assert isinstance(WEB_SETTINGS, WebToolSettingsLoaderInterface)
+    assert isinstance(WebToolSettingsLoader.web_settings(), WebToolSettingsLoaderInterface)
 
 
 def test_no_file_and_no_table_are_the_defaults(tmp_path: Path) -> None:
-    assert WEB_SETTINGS.load(tmp_path / "missing.toml") == WebToolSettings()
+    assert WebToolSettingsLoader.web_settings().load(tmp_path / "missing.toml") == WebToolSettings()
     plain = _file(tmp_path, "vibey.toml", "[hub]\nport = 8765\n")
-    assert WEB_SETTINGS.load(plain) == WebToolSettings()
+    assert WebToolSettingsLoader.web_settings().load(plain) == WebToolSettings()
 
 
 def test_every_key_is_read(tmp_path: Path) -> None:
@@ -52,7 +52,7 @@ max_redirects = 1
 content_types = ["text/html", "text/plain"]
 """,
     )
-    assert WEB_SETTINGS.load(path) == WebToolSettings(
+    assert WebToolSettingsLoader.web_settings().load(path) == WebToolSettings(
         searches_per_hour=10,
         fetches_per_hour=4,
         session_searches=12,
@@ -87,7 +87,7 @@ def test_a_wrong_value_is_refused_naming_the_file_and_the_key(
 ) -> None:
     path = _file(tmp_path, "vibey.toml", text)
     with pytest.raises(ConfigError) as raised:
-        WEB_SETTINGS.load(path)
+        WebToolSettingsLoader.web_settings().load(path)
     assert needle in str(raised.value)
 
 
@@ -95,7 +95,7 @@ def test_an_unreadable_file_is_refused(tmp_path: Path) -> None:
     folder = tmp_path / "a-folder.toml"
     folder.mkdir()
     with pytest.raises(ConfigError, match="cannot be read"):
-        WEB_SETTINGS.load(folder)
+        WebToolSettingsLoader.web_settings().load(folder)
 
 
 def test_a_project_may_only_narrow_what_the_person_set(tmp_path: Path) -> None:
@@ -110,7 +110,7 @@ def test_a_project_may_only_narrow_what_the_person_set(tmp_path: Path) -> None:
         "[web]\nsearches_per_hour = 5000\nfetches_per_hour = 2\n"
         "deny_hosts = []\nallow_hosts = ['example.com']\n",
     )
-    merged = WEB_SETTINGS.load_trusted(user, project)
+    merged = WebToolSettingsLoader.web_settings().load_trusted(user, project)
     assert merged.searches_per_hour == 20  # the project cannot raise it
     assert merged.fetches_per_hour == 2  # but it can lower one
     assert merged.deny_hosts == ("tracker.example",)  # nor clear a denied host
@@ -122,20 +122,25 @@ def test_a_project_may_lower_a_sessions_caps_and_never_raise_them(tmp_path: Path
     project = _file(
         tmp_path / "repo", "vibey.toml", "[web]\nsession_searches = 800\nsession_fetches = 2\n"
     )
-    merged = WEB_SETTINGS.load_trusted(user, project)
+    merged = WebToolSettingsLoader.web_settings().load_trusted(user, project)
     assert (merged.session_searches, merged.session_fetches) == (8, 2)
 
 
 def test_a_session_cap_that_is_not_a_whole_number_is_refused_naming_it(tmp_path: Path) -> None:
     path = _file(tmp_path, "vibey.toml", "[web]\nsession_fetches = 'lots'\n")
     with pytest.raises(ConfigError, match="session_fetches"):
-        WEB_SETTINGS.load(path)
+        WebToolSettingsLoader.web_settings().load(path)
 
 
 def test_with_no_project_file_or_the_same_file_the_person_s_settings_stand(tmp_path: Path) -> None:
     user = _file(tmp_path / "me", "vibey.toml", "[web]\nfetches_per_hour = 9\n")
-    assert WEB_SETTINGS.load_trusted(user, tmp_path / "none" / "vibey.toml").fetches_per_hour == 9
-    assert WEB_SETTINGS.load_trusted(user, user).fetches_per_hour == 9
+    assert (
+        WebToolSettingsLoader.web_settings()
+        .load_trusted(user, tmp_path / "none" / "vibey.toml")
+        .fetches_per_hour
+        == 9
+    )
+    assert WebToolSettingsLoader.web_settings().load_trusted(user, user).fetches_per_hour == 9
 
 
 def test_a_project_file_that_cannot_be_read_is_refused_rather_than_ignored(tmp_path: Path) -> None:

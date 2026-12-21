@@ -1,7 +1,7 @@
 ---
 id: skill-32-quick-reference-cf880f5423
 purpose: 32 quick reference
-source: src/vibey_tools/skills/plugins/negotiation-and-conflict-resolution/skills/negot-reference/SKILL.md
+source: plugins/negotiation-and-conflict-resolution/skills/negot-reference/SKILL.md
 requires: ["skill-31-sources-ffa3f8adb9"]
 links: ["skill-33-method-97c14af4dd"]
 ---

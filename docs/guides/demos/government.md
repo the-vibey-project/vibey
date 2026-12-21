@@ -16,8 +16,8 @@ description: A walk-through for a small software team in a government's armed fo
 Governments, with their militaries, are the fourth of the six audiences vibey names, and the
 constitution places honouring governments directly after the standard above the standard, with
 the armed forces of such a government standing exactly where it stands
-([Article I.2](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey_tools/gh/docs/constitution.md);
-[sub-doctrine 2.a](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey_tools/gh/docs/doctrines.md);
+([Article I.2](https://github.com/the-vibey-project/vibey/blob/develop/docs/governance/constitution.md);
+[sub-doctrine 2.a](https://github.com/the-vibey-project/vibey/blob/develop/docs/governance/doctrines.md);
 [ADR-0087](../../architecture/decisions/0087-the-six-audiences-in-order.md)). Whether a government
 qualifies is judged by that canon and its trust rules, not by this page. This page follows one
 small, invented project from an empty machine to a finished build and a record you can hand to

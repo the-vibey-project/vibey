@@ -1,7 +1,7 @@
 ---
 id: skill-13-forecast-verification-3cdc572a23
 purpose: 13 forecast verification
-source: src/vibey_tools/skills/plugins/weather-science/skills/weather-observation-nwp-verification-and-machine-learning/SKILL.md
+source: plugins/weather-science/skills/weather-observation-nwp-verification-and-machine-learning/SKILL.md
 requires: ["skill-12-numerical-weather-prediction-23f2b2eb55"]
 links: ["skill-14-predictability-and-chaos-5e7e4101f4"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-what-rag-is-d7d256ff04
 purpose: what rag is
-source: src/vibey_tools/skills/plugins/ai-chatbot-strategy/skills/rag-architecture-business/SKILL.md
+source: plugins/ai-chatbot-strategy/skills/rag-architecture-business/SKILL.md
 requires: ["skill-the-core-problem-rag-solves-fc47fee80d"]
 links: ["skill-the-business-case-hallucination-reduction-49c7479c83"]
 ---

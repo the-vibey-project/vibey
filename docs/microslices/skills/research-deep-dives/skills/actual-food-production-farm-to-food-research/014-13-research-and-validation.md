@@ -1,7 +1,7 @@
 ---
 id: skill-13-research-and-validation-370c24efd2
 purpose: 13 research and validation
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/actual-food-production-farm-to-food-research/SKILL.md
+source: plugins/research-deep-dives/skills/actual-food-production-farm-to-food-research/SKILL.md
 requires: ["skill-12-farm-processing-integration-75d89d22e6"]
 links: ["skill-14-common-myths-b221a00ad8"]
 ---

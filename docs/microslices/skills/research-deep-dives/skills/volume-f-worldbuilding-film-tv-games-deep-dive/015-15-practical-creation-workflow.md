@@ -1,7 +1,7 @@
 ---
 id: skill-15-practical-creation-workflow-5458212b13
 purpose: 15 practical creation workflow
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-f-worldbuilding-film-tv-games-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-f-worldbuilding-film-tv-games-deep-dive/SKILL.md
 requires: ["skill-14-common-failures-6464c416a4"]
 links: ["skill-sources-1bf89fd023"]
 ---

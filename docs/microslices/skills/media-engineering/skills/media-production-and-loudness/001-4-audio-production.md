@@ -1,7 +1,7 @@
 ---
 id: skill-4-audio-production-b8575d9dad
 purpose: 4 audio production
-source: src/vibey_tools/skills/plugins/media-engineering/skills/media-production-and-loudness/SKILL.md
+source: plugins/media-engineering/skills/media-production-and-loudness/SKILL.md
 requires: []
 links: ["skill-5-video-production-fa47cb0483"]
 ---

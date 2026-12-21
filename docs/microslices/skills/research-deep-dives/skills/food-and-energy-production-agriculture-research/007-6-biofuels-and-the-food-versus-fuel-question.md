@@ -1,7 +1,7 @@
 ---
 id: skill-6-biofuels-and-the-food-versus-fuel-question-c4d3f6354a
 purpose: 6 biofuels and the food versus fuel question
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/food-and-energy-production-agriculture-research/SKILL.md
+source: plugins/research-deep-dives/skills/food-and-energy-production-agriculture-research/SKILL.md
 requires: ["skill-5-renewable-energy-on-farms-43b030b9dd"]
 links: ["skill-7-food-loss-storage-and-energy-b9a4de7707"]
 ---

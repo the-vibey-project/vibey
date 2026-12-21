@@ -1,7 +1,7 @@
 ---
 id: skill-the-full-6-job-github-actions-pipeline-b6e5ccb08a
 purpose: the full 6 job github actions pipeline
-source: src/vibey_tools/skills/plugins/devsecops-cicd/skills/devsecops-pipeline/SKILL.md
+source: plugins/devsecops-cicd/skills/devsecops-pipeline/SKILL.md
 requires: []
 links: ["skill-job-by-job-breakdown-a1bcf6b459"]
 ---

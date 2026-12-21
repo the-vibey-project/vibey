@@ -151,7 +151,7 @@ def test_the_repository_itself_is_clean() -> None:
 
 
 def test_the_scan_reads_the_families_one_catalogue() -> None:
-    from vibey_runners.common.infrastructure.secret_text_redactor import SecretTextRedactor
+    from vibey.infrastructure.runners.services.secret_text_redactor import SecretTextRedactor
 
     scanner = ss.SecretScanner(ss.SecretScanSettings.load(ss.DEFAULT_CONFIG))
     for shape in SecretTextRedactor.DEFAULT_SHAPES:

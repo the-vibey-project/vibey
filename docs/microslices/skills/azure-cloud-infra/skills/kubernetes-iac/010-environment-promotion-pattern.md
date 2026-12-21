@@ -1,7 +1,7 @@
 ---
 id: skill-environment-promotion-pattern-176e8946c7
 purpose: environment promotion pattern
-source: src/vibey_tools/skills/plugins/azure-cloud-infra/skills/kubernetes-iac/SKILL.md
+source: plugins/azure-cloud-infra/skills/kubernetes-iac/SKILL.md
 requires: ["skill-upgrade-strategy-6b3449855a"]
 links: ["skill-production-workload-checklist-0c887abb40"]
 ---

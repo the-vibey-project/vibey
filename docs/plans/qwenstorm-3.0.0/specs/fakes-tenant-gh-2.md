@@ -49,8 +49,8 @@ They have not moved onto the transport yet.
 - `test/test_gh_cli.py`, `test/test_pr_automation.py`, `test/test_issue_automation.py`, `test/test_port_parity.py`, `test/patching_baseline.json`.
 
 ## Acceptance criteria
-- [ ] `grep -cE "monkeypatch.setattr\((merge_train|pa|pr_automation|issue_automation|subprocess)" src/vibey_tools/gh/test/test_gh_cli.py src/vibey_tools/gh/test/test_pr_automation.py src/vibey_tools/gh/test/test_issue_automation.py` prints `0` for each.
-- [ ] `(cd src/vibey_tools/gh && python -m pytest -q)` passes at 100%. The merge train's CLI output is byte-identical in every existing assertion.
+- [ ] `grep -cE "monkeypatch.setattr\((merge_train|pa|pr_automation|issue_automation|subprocess)" tests/infrastructure/gh/test_gh_cli.py tests/infrastructure/gh/test_pr_automation.py tests/infrastructure/gh/test_issue_automation.py` prints `0` for each.
+- [ ] `(cd src/vibey/infrastructure/gh && python -m pytest -q)` passes at 100%. The merge train's CLI output is byte-identical in every existing assertion.
 - [ ] black, isort and mypy pass. The managed-automation drift check passes.
 
 ## Tests to write first (TDD)
@@ -60,8 +60,8 @@ They have not moved onto the transport yet.
   These pin the transport shape before the conversion.
 
 ## Checks the lane must run (all must pass)
-    cd src/vibey_tools/gh && python -m pytest -q
-    cd src/vibey_tools/gh && python -m black --check vibey_gh test && isort --check-only vibey_gh test && python -m mypy vibey_gh
+    cd src/vibey/infrastructure/gh && python -m pytest -q
+    cd src/vibey/infrastructure/gh && python -m black --check vibey_gh test && isort --check-only vibey_gh test && python -m mypy vibey_gh
     uv run ruff check . && uv run ruff format --check .
 
 ## Out of scope

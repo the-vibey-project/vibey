@@ -19,18 +19,28 @@ from uuid import UUID
 import asyncpg
 import pytest
 
-from vibey.application.design_acceptance import DesignAcceptanceService
-from vibey.application.dto import EnqueueRequest
-from vibey.bootstrap import build_app, build_full_worker, database_url
-from vibey.domain.job import JobState, idempotency_key
-from vibey.domain.phase import Phase, VisualDecision
-from vibey.infrastructure.azure.adapter import InMemoryAzureClientAdapter
-from vibey.infrastructure.deploy.state_repository import FileDeploymentStateRepository
-from vibey.infrastructure.engines.descriptors import BY_ENGINE_ID
-from vibey.infrastructure.engines.scripted import ScriptedEngine
-from vibey.infrastructure.engines.scripted_decompose import ScriptedWorkPlanProducer
-from vibey.infrastructure.engines.scripted_design import ScriptedDesignProvider
-from vibey.infrastructure.engines.scripted_visual import ScriptedVisualProvider
+from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
+from vibey.application.engine.services.design_acceptance_service import DesignAcceptanceService
+from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
+from vibey.domain.engine.models.job_state import JobState
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.visual_decision import VisualDecision
+from vibey.domain.engine.services.job import Job
+from vibey.infrastructure.engine.repositories.file_deployment_state_repository import (
+    FileDeploymentStateRepository,
+)
+from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
+    ClaudeloopLocalDescriptors,
+)
+from vibey.infrastructure.engine.services.in_memory_azure_client_adapter import (
+    InMemoryAzureClientAdapter,
+)
+from vibey.infrastructure.engine.services.scripted_design_provider import ScriptedDesignProvider
+from vibey.infrastructure.engine.services.scripted_engine import ScriptedEngine
+from vibey.infrastructure.engine.services.scripted_visual_provider import ScriptedVisualProvider
+from vibey.infrastructure.engine.services.scripted_work_plan_producer import (
+    ScriptedWorkPlanProducer,
+)
 
 pytestmark = pytest.mark.system
 
@@ -42,7 +52,7 @@ async def _use_test_database(monkeypatch: pytest.MonkeyPatch) -> None:
         f"postgresql://{os.environ.get('USER', 'postgres')}@localhost:5432/vibey_test",
     )
     monkeypatch.setenv("VIBEY_PG_URL", url)
-    conn = await asyncpg.connect(database_url())
+    conn = await asyncpg.connect(BootstrapSupport.database_url())
     await conn.execute("DROP SCHEMA IF EXISTS public CASCADE")
     await conn.execute("CREATE SCHEMA IF NOT EXISTS public")
     await conn.close()
@@ -101,7 +111,7 @@ def _make_repo(root: Path) -> Path:
 
 
 async def _open_gate(project_id: UUID) -> tuple[UUID, str, str] | None:
-    conn = await asyncpg.connect(database_url())
+    conn = await asyncpg.connect(BootstrapSupport.database_url())
     try:
         row = await conn.fetchrow(
             """
@@ -136,7 +146,7 @@ def _answer_for(kind: str, prompt: str, *, deploy: bool) -> dict[str, object]:
 async def test_full_worker_drives_a_project_to_done_local(tmp_path: Path) -> None:
     repo = _make_repo(tmp_path)
 
-    async with build_app() as resources:
+    async with BootstrapSupport.build_app() as resources:
         project = await resources.projects.create(
             "faked-e2e", repo, max_cycles=3, config=_REVIEW_CONFIG
         )
@@ -148,7 +158,7 @@ async def test_full_worker_drives_a_project_to_done_local(tmp_path: Path) -> Non
                 cycle=project.cycle,
                 phase=Phase.DESIGN,
                 kind="design.interview",
-                idempotency_key=idempotency_key(
+                idempotency_key=Job.idempotency_key(
                     project_id, project.cycle, "design.interview", "interactive"
                 ),
                 requirement={"effort": "high"},
@@ -159,7 +169,7 @@ async def test_full_worker_drives_a_project_to_done_local(tmp_path: Path) -> Non
             engine_id: ScriptedEngine(
                 descriptor=descriptor, base_dir=tmp_path / "engines" / engine_id.value
             )
-            for engine_id, descriptor in BY_ENGINE_ID.items()
+            for engine_id, descriptor in ClaudeloopLocalDescriptors.by_engine_id().items()
         }
         # Engine-driven jobs now select via the real rotation stack, which
         # requires populated health records -- the faked-harness equivalent
@@ -168,7 +178,7 @@ async def test_full_worker_drives_a_project_to_done_local(tmp_path: Path) -> Non
             await resources.engine_health_service.update_from_preflight(
                 project_id, engine_id, await adapter.preflight(), conformance_ok=True
             )
-        worker = build_full_worker(
+        worker = BootstrapSupport.build_full_worker(
             resources=resources,
             project=project,
             design_provider=ScriptedDesignProvider(),
@@ -217,7 +227,7 @@ async def test_full_worker_drives_a_project_to_done_local(tmp_path: Path) -> Non
         assert depth[JobState.READY] == 0
         assert depth[JobState.AWAITING_HUMAN] == 0
 
-        conn = await asyncpg.connect(database_url())
+        conn = await asyncpg.connect(BootstrapSupport.database_url())
         try:
             kinds = {
                 (row["kind"], row["state"]): row["count"]
@@ -243,7 +253,7 @@ async def test_full_worker_drives_a_project_to_done_local(tmp_path: Path) -> Non
         # Real per-job rotation: every engine-driven job durably recorded
         # its selected engine, and each verify's reviewer differs from its
         # item's implementer.
-        conn = await asyncpg.connect(database_url())
+        conn = await asyncpg.connect(BootstrapSupport.database_url())
         try:
             engine_rows = await conn.fetch(
                 "SELECT kind, work_item_id, assigned_engine, requirement FROM job "
@@ -292,7 +302,7 @@ async def test_full_worker_drives_the_deploy_stage_set_to_done_deployed(tmp_path
     repo = _make_repo(tmp_path)
     azure = InMemoryAzureClientAdapter()
 
-    async with build_app() as resources:
+    async with BootstrapSupport.build_app() as resources:
         project = await resources.projects.create(
             "faked-e2e-deploy", repo, max_cycles=3, config=_REVIEW_CONFIG
         )
@@ -304,7 +314,7 @@ async def test_full_worker_drives_the_deploy_stage_set_to_done_deployed(tmp_path
                 cycle=project.cycle,
                 phase=Phase.DESIGN,
                 kind="design.interview",
-                idempotency_key=idempotency_key(
+                idempotency_key=Job.idempotency_key(
                     project_id, project.cycle, "design.interview", "interactive"
                 ),
                 requirement={"effort": "high"},
@@ -315,7 +325,7 @@ async def test_full_worker_drives_the_deploy_stage_set_to_done_deployed(tmp_path
             engine_id: ScriptedEngine(
                 descriptor=descriptor, base_dir=tmp_path / "engines" / engine_id.value
             )
-            for engine_id, descriptor in BY_ENGINE_ID.items()
+            for engine_id, descriptor in ClaudeloopLocalDescriptors.by_engine_id().items()
         }
         # Engine-driven jobs now select via the real rotation stack, which
         # requires populated health records -- the faked-harness equivalent
@@ -324,7 +334,7 @@ async def test_full_worker_drives_the_deploy_stage_set_to_done_deployed(tmp_path
             await resources.engine_health_service.update_from_preflight(
                 project_id, engine_id, await adapter.preflight(), conformance_ok=True
             )
-        worker = build_full_worker(
+        worker = BootstrapSupport.build_full_worker(
             resources=resources,
             project=project,
             design_provider=ScriptedDesignProvider(),
@@ -366,7 +376,7 @@ async def test_full_worker_drives_the_deploy_stage_set_to_done_deployed(tmp_path
         assert final is not None
         assert final.phase is Phase.DONE, f"ended in {final.phase} (cycle {final.cycle})"
 
-        conn = await asyncpg.connect(database_url())
+        conn = await asyncpg.connect(BootstrapSupport.database_url())
         try:
             kinds = {
                 (row["kind"], row["state"]): row["count"]
@@ -460,7 +470,7 @@ async def test_full_worker_survives_a_forced_wind_down_rotation(tmp_path: Path) 
     closable id verbatim, and the project must still reach DONE(local)."""
     repo = _make_repo(tmp_path)
 
-    async with build_app() as resources:
+    async with BootstrapSupport.build_app() as resources:
         project = await resources.projects.create(
             "faked-e2e-wind", repo, max_cycles=3, config=_REVIEW_CONFIG
         )
@@ -472,7 +482,7 @@ async def test_full_worker_survives_a_forced_wind_down_rotation(tmp_path: Path) 
                 cycle=project.cycle,
                 phase=Phase.DESIGN,
                 kind="design.interview",
-                idempotency_key=idempotency_key(
+                idempotency_key=Job.idempotency_key(
                     project_id, project.cycle, "design.interview", "interactive"
                 ),
                 requirement={"effort": "high"},
@@ -487,13 +497,13 @@ async def test_full_worker_survives_a_forced_wind_down_rotation(tmp_path: Path) 
                     stop_remaining=("carry the skeleton forward from the snapshot",),
                 )
             )
-            for engine_id, descriptor in BY_ENGINE_ID.items()
+            for engine_id, descriptor in ClaudeloopLocalDescriptors.by_engine_id().items()
         }
         for engine_id, adapter in adapters.items():
             await resources.engine_health_service.update_from_preflight(
                 project_id, engine_id, await adapter.preflight(), conformance_ok=True
             )
-        worker = build_full_worker(
+        worker = BootstrapSupport.build_full_worker(
             resources=resources,
             project=project,
             design_provider=ScriptedDesignProvider(),
@@ -536,7 +546,7 @@ async def test_full_worker_survives_a_forced_wind_down_rotation(tmp_path: Path) 
 
         import json as _json
 
-        conn = await asyncpg.connect(database_url())
+        conn = await asyncpg.connect(BootstrapSupport.database_url())
         try:
             handoffs = await conn.fetch(
                 "SELECT from_engine, to_engine, reason, accepted, gate_mode, envelope "
@@ -598,7 +608,7 @@ async def test_a_project_that_declares_vibeys_dsn_for_its_engines_gets_no_worker
     stops it there -- before any session could start with it."""
     repo = _make_repo(tmp_path)
 
-    async with build_app() as resources:
+    async with BootstrapSupport.build_app() as resources:
         project = await resources.projects.create(
             "engine-env-refused",
             repo,
@@ -606,7 +616,7 @@ async def test_a_project_that_declares_vibeys_dsn_for_its_engines_gets_no_worker
             config={"engine_environment": {"engines": {"claudeloop": ["VIBEY_PG_URL"]}}},
         )
         with pytest.raises(ValueError, match="VIBEY_PG_URL can never be passed"):
-            build_full_worker(
+            BootstrapSupport.build_full_worker(
                 resources=resources,
                 project=project,
                 design_provider=ScriptedDesignProvider(),

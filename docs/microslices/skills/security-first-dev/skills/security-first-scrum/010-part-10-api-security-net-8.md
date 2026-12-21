@@ -1,7 +1,7 @@
 ---
 id: skill-part-10-api-security-net-8-39282394b9
 purpose: part 10 api security net 8
-source: src/vibey_tools/skills/plugins/security-first-dev/skills/security-first-scrum/SKILL.md
+source: plugins/security-first-dev/skills/security-first-scrum/SKILL.md
 requires: ["skill-part-9-identity-authentication-and-authorization-5295d6273f"]
 links: ["skill-part-11-frontend-security-3693f41d54"]
 ---

@@ -19,7 +19,7 @@ name below still exists where it says, and changes nothing.
 
 - **Mode when GitHub runs it weekly:** drill — verifies and reports; changes nothing.
 - **What it is for:** Hand the project to a new steward: what they must hold, where it is declared, and how to verify it.
-- **Decision records:** 114, the newest 0114 — One paper and one book, each from one tracked source.
+- **Decision records:** 119, the newest 0119 — Nothing but code under `src/`.
 <!-- END GENERATED continuation:state -->
 
 ## The prompt
@@ -32,8 +32,8 @@ store or transmit a secret's value: name secrets only.
 Produce a succession checklist, each line verified against the repository:
 
 1. Governance: the operator's authority and how law changes —
-   src/vibey_tools/gh/docs/constitution.md (Article II.3: a sub-doctrine is ratified by the
-   operator's merge) and src/vibey_tools/gh/docs/doctrines.md. The standing grant for
+   docs/governance/constitution.md (Article II.3: a sub-doctrine is ratified by the
+   operator's merge) and docs/governance/doctrines.md. The standing grant for
    unattended work is [autonomy] in .vibey-gh.toml; a new steward re-grants it or not.
 2. The forge: the GitHub organisation the-vibey-project; branch protection is declared in
    [rulesets] in .vibey-gh.toml and reconciled by `vibey-gh rulesets`, checked weekly by

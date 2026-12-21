@@ -1,7 +1,7 @@
 ---
 id: skill-re-platform-off-app-center-retired-march-31-2025-9a1ae5aec4
 purpose: re platform off app center retired march 31 2025
-source: src/vibey_tools/skills/plugins/mobile-development/skills/mobile-react-native/SKILL.md
+source: plugins/mobile-development/skills/mobile-react-native/SKILL.md
 requires: ["skill-crash-observability-7be21867b0"]
 links: ["skill-cross-cutting-9dec0f69b3"]
 ---

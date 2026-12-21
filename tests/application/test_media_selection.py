@@ -3,10 +3,11 @@ from collections import Counter
 from uuid import uuid4
 
 from tests.application.media_fakes import FakeCursors, FakeProvider, descriptor
-from vibey.application.media_selection import MediaProviderSelector, NoProvider
-from vibey.domain.config import MediaConfig
-from vibey.domain.media import MediaRequirement
-from vibey.domain.visual import MediaModality
+from vibey.application.engine.models.no_provider import NoProvider
+from vibey.application.engine.services.media_provider_selector import MediaProviderSelector
+from vibey.domain.engine.models.media_modality import MediaModality
+from vibey.domain.engine.models.media_requirement import MediaRequirement
+from vibey.domain.engine.services.media_config import MediaConfig
 
 IMAGE = MediaRequirement(MediaModality.IMAGE)
 

@@ -1,7 +1,7 @@
 ---
 id: skill-30-method-5ffdc9ffa9
 purpose: 30 method
-source: src/vibey_tools/skills/plugins/wireless-technologies-and-rf-engineering/skills/wireless-reference/SKILL.md
+source: plugins/wireless-technologies-and-rf-engineering/skills/wireless-reference/SKILL.md
 requires: ["skill-29-quick-reference-1d33d4b6a2"]
 links: []
 ---

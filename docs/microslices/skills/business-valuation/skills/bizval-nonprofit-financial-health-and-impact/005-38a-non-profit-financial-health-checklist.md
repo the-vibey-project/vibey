@@ -1,7 +1,7 @@
 ---
 id: skill-38a-non-profit-financial-health-checklist-b1e18e4312
 purpose: 38a non profit financial health checklist
-source: src/vibey_tools/skills/plugins/business-valuation/skills/bizval-nonprofit-financial-health-and-impact/SKILL.md
+source: plugins/business-valuation/skills/bizval-nonprofit-financial-health-and-impact/SKILL.md
 requires: ["skill-38-playbooks-bd6d67c40c"]
 links: []
 ---

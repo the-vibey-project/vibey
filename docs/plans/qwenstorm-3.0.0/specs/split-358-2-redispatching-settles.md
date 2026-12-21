@@ -13,7 +13,7 @@ Today `DispatchingJobRecords` (#357) inherits all three unchanged from `Postgres
 `JOB_SQL.nack`, `JOB_SQL.defer` and `JOB_SQL.reap` through `PostgresOrmInterface`), so a nacked job in
 that backend would sit `ready` with no message ever sent for it. Each statement here is the ORM wave's
 own with `.values(...)` and `.returning(...)` added, never restated (the operator's ORM standard), and
-the in-memory fake learns the same behaviour (sub-doctrine 9.b, `src/vibey_tools/gh/docs/doctrines.md:349`).
+the in-memory fake learns the same behaviour (sub-doctrine 9.b, `docs/governance/doctrines.md:349`).
 Verified at integration `4317cff6`; `dispatch_statements.py`, `dispatch_records.py`, their interfaces,
 `tests/fakes/queue.py` and the three test files do not exist there yet — the dependency lanes create them.
 

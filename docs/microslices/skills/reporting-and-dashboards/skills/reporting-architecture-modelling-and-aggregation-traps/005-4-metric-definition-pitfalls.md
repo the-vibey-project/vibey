@@ -1,7 +1,7 @@
 ---
 id: skill-4-metric-definition-pitfalls-c5891211cc
 purpose: 4 metric definition pitfalls
-source: src/vibey_tools/skills/plugins/reporting-and-dashboards/skills/reporting-architecture-modelling-and-aggregation-traps/SKILL.md
+source: plugins/reporting-and-dashboards/skills/reporting-architecture-modelling-and-aggregation-traps/SKILL.md
 requires: ["skill-3-the-aggregation-traps-6b8b4375cd"]
 links: []
 ---

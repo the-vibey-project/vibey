@@ -1,7 +1,7 @@
 ---
 id: skill-11-oceanography-36e198de4a
 purpose: 11 oceanography
-source: src/vibey_tools/skills/plugins/geoscience/skills/geo-oceans-cryosphere-cycles-hazards-and-observation/SKILL.md
+source: plugins/geoscience/skills/geo-oceans-cryosphere-cycles-hazards-and-observation/SKILL.md
 requires: []
 links: ["skill-12-cryosphere-68b43fb647"]
 ---

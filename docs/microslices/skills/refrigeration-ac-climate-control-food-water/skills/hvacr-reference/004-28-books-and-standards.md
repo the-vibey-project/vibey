@@ -1,7 +1,7 @@
 ---
 id: skill-28-books-and-standards-cabeb684b9
 purpose: 28 books and standards
-source: src/vibey_tools/skills/plugins/refrigeration-ac-climate-control-food-water/skills/hvacr-reference/SKILL.md
+source: plugins/refrigeration-ac-climate-control-food-water/skills/hvacr-reference/SKILL.md
 requires: ["skill-27-numbers-facdcb484a"]
 links: ["skill-29-quick-reference-53a2320991"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-23-fraud-and-red-flags-41e6a9ac21
 purpose: 23 fraud and red flags
-source: src/vibey_tools/skills/plugins/investment-strategy-personal-and-business/skills/invest-fraud-alternatives-and-advisor-conflicts/SKILL.md
+source: plugins/investment-strategy-personal-and-business/skills/invest-fraud-alternatives-and-advisor-conflicts/SKILL.md
 requires: []
 links: ["skill-24-alternatives-honestly-4e633d650a"]
 ---

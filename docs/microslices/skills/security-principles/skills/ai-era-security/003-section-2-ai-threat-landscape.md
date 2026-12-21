@@ -1,7 +1,7 @@
 ---
 id: skill-section-2-ai-threat-landscape-aabc5d33bb
 purpose: section 2 ai threat landscape
-source: src/vibey_tools/skills/plugins/security-principles/skills/ai-era-security/SKILL.md
+source: plugins/security-principles/skills/ai-era-security/SKILL.md
 requires: ["skill-section-1-modern-framework-updates-what-changed-2024-2025-6e9007474a"]
 links: ["skill-section-3-ai-security-frameworks-2024-2026-canon-d88b25468b"]
 ---

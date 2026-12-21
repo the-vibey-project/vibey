@@ -1,7 +1,7 @@
 ---
 id: skill-visual-design-fundamentals-d7d4e76546
 purpose: visual design fundamentals
-source: src/vibey_tools/skills/plugins/frontend-design/skills/graphic-ux-ui-design/SKILL.md
+source: plugins/frontend-design/skills/graphic-ux-ui-design/SKILL.md
 requires: ["skill-evidence-summary-cb007730a9"]
 links: ["skill-component-and-interaction-patterns-8ecf9a6773"]
 ---

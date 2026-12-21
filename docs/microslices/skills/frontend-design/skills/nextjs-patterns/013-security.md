@@ -1,7 +1,7 @@
 ---
 id: skill-security-b1e2d1e835
 purpose: security
-source: src/vibey_tools/skills/plugins/frontend-design/skills/nextjs-patterns/SKILL.md
+source: plugins/frontend-design/skills/nextjs-patterns/SKILL.md
 requires: ["skill-performance-optimization-1cca419b17"]
 links: ["skill-deployment-d1209b2eda"]
 ---

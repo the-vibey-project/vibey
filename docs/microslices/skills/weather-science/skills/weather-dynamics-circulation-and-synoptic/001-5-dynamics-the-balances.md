@@ -1,7 +1,7 @@
 ---
 id: skill-5-dynamics-the-balances-61b91f6ba7
 purpose: 5 dynamics the balances
-source: src/vibey_tools/skills/plugins/weather-science/skills/weather-dynamics-circulation-and-synoptic/SKILL.md
+source: plugins/weather-science/skills/weather-dynamics-circulation-and-synoptic/SKILL.md
 requires: []
 links: ["skill-6-general-circulation-fd2200e57a"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-5-performance-c681b4c5c3
 purpose: 5 performance
-source: src/vibey_tools/skills/plugins/aerospace-engineering/skills/aero-performance-stability-and-propulsion/SKILL.md
+source: plugins/aerospace-engineering/skills/aero-performance-stability-and-propulsion/SKILL.md
 requires: []
 links: ["skill-6-stability-and-control-ea2fc7e91a"]
 ---

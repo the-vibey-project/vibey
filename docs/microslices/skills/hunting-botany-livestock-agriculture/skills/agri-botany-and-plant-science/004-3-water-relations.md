@@ -1,7 +1,7 @@
 ---
 id: skill-3-water-relations-1548bef966
 purpose: 3 water relations
-source: src/vibey_tools/skills/plugins/hunting-botany-livestock-agriculture/skills/agri-botany-and-plant-science/SKILL.md
+source: plugins/hunting-botany-livestock-agriculture/skills/agri-botany-and-plant-science/SKILL.md
 requires: ["skill-2-photosynthesis-and-the-three-pathways-a8f9ee4131"]
 links: ["skill-4-plant-nutrition-d093f4f638"]
 ---

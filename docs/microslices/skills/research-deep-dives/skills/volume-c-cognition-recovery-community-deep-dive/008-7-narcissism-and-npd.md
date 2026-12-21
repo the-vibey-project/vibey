@@ -1,7 +1,7 @@
 ---
 id: skill-7-narcissism-and-npd-cf62e16363
 purpose: 7 narcissism and npd
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-c-cognition-recovery-community-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-c-cognition-recovery-community-deep-dive/SKILL.md
 requires: ["skill-6-double-empathy-2fd54cb6f3"]
 links: ["skill-8-abuse-recovery-11f4cc3eeb"]
 ---

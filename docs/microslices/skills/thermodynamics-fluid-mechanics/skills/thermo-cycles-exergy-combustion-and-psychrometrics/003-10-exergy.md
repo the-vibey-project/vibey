@@ -1,7 +1,7 @@
 ---
 id: skill-10-exergy-24f618d16e
 purpose: 10 exergy
-source: src/vibey_tools/skills/plugins/thermodynamics-fluid-mechanics/skills/thermo-cycles-exergy-combustion-and-psychrometrics/SKILL.md
+source: plugins/thermodynamics-fluid-mechanics/skills/thermo-cycles-exergy-combustion-and-psychrometrics/SKILL.md
 requires: ["skill-9-refrigeration-and-heat-pumps-2c4a00abe5"]
 links: ["skill-11-combustion-74ddec69cd"]
 ---

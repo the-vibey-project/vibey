@@ -1,7 +1,7 @@
 ---
 id: skill-13-tuning-and-overclocking-honestly-24770cb634
 purpose: 13 tuning and overclocking honestly
-source: src/vibey_tools/skills/plugins/computer-hardware-and-data-centers/skills/hw-specifying-assembly-firmware-tuning-and-benchmarking/SKILL.md
+source: plugins/computer-hardware-and-data-centers/skills/hw-specifying-assembly-firmware-tuning-and-benchmarking/SKILL.md
 requires: ["skill-12-firmware-and-boot-8e5651ffe5"]
 links: ["skill-14-troubleshooting-ad1ed73cf4"]
 ---

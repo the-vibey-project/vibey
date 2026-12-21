@@ -1,7 +1,7 @@
 ---
 id: skill-19-sources-and-method-7160b9248c
 purpose: 19 sources and method
-source: src/vibey_tools/skills/plugins/embedded-iot-controls/skills/embedded-reference/SKILL.md
+source: plugins/embedded-iot-controls/skills/embedded-reference/SKILL.md
 requires: ["skill-18-quick-reference-cards-65d850090c"]
 links: []
 ---

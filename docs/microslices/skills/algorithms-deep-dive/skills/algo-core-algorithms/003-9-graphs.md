@@ -1,7 +1,7 @@
 ---
 id: skill-9-graphs-501de76684
 purpose: 9 graphs
-source: src/vibey_tools/skills/plugins/algorithms-deep-dive/skills/algo-core-algorithms/SKILL.md
+source: plugins/algorithms-deep-dive/skills/algo-core-algorithms/SKILL.md
 requires: ["skill-8-searching-and-indexing-aad33f628c"]
 links: ["skill-10-strings-and-text-3706ed1403"]
 ---

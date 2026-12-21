@@ -4,7 +4,7 @@
   arm below was observed. Committed to `research/large-diff-review` and pushed before the
   first experimental request; the commit that adds this file is the registration.
 - **Track:** EXPERIMENT (sibling tracks PRIOR-ART and EVIDENCE feed in; see §10).
-- **Code under study:** `src/vibey_tools/gh/vibey_gh/local_review.py` at `3293528`
+- **Code under study:** `src/vibey/infrastructure/gh/local_review.py` at `3293528`
   (develop after #1325), configuration `[pr_automation.fallback]` in `.vibey-gh.toml`.
 - **Host:** Apple M5, 10 cores, 24 GB, Ollama 0.35.0, `gpt-oss:20b` (MXFP4), one slot
   (`n_slots = 1`), shared with live pull-request reviews and the review-canary lane.

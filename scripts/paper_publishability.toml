@@ -5,7 +5,7 @@
 # list and path the mechanical publishability checks apply is here, so an adopter with a
 # different paper, a different citation record or a different venue changes this file and
 # not the script. The criteria themselves are the `journal-publishability-criteria` skill
-# (src/vibey_tools/skills/plugins/writing-craft); the section each check cites is in the
+# (plugins/writing-craft); the section each check cites is in the
 # script, beside the check.
 
 [paper_publishability]

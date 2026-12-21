@@ -1,7 +1,7 @@
 ---
 id: skill-7-audio-e6fb999462
 purpose: 7 audio
-source: src/vibey_tools/skills/plugins/video-game-development/skills/game-rendering-physics-animation-and-audio/SKILL.md
+source: plugins/video-game-development/skills/game-rendering-physics-animation-and-audio/SKILL.md
 requires: ["skill-6-animation-e0bfe0c01b"]
 links: []
 ---

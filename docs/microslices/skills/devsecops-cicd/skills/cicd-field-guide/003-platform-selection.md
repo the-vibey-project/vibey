@@ -1,7 +1,7 @@
 ---
 id: skill-platform-selection-1a8ec9df4f
 purpose: platform selection
-source: src/vibey_tools/skills/plugins/devsecops-cicd/skills/cicd-field-guide/SKILL.md
+source: plugins/devsecops-cicd/skills/cicd-field-guide/SKILL.md
 requires: ["skill-dora-metrics-the-evidence-base-ee785c9856"]
 links: ["skill-branching-strategy-a377b868dd"]
 ---

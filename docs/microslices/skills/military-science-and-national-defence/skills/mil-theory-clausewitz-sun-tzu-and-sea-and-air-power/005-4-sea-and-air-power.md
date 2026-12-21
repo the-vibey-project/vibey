@@ -1,7 +1,7 @@
 ---
 id: skill-4-sea-and-air-power-b5f87ad32b
 purpose: 4 sea and air power
-source: src/vibey_tools/skills/plugins/military-science-and-national-defence/skills/mil-theory-clausewitz-sun-tzu-and-sea-and-air-power/SKILL.md
+source: plugins/military-science-and-national-defence/skills/mil-theory-clausewitz-sun-tzu-and-sea-and-air-power/SKILL.md
 requires: ["skill-3-sun-tzu-and-other-traditions-8c14602d3e"]
 links: []
 ---

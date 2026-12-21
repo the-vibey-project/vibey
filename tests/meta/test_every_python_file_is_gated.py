@@ -5,13 +5,10 @@ A tracked `.py` that no gate sees is one nobody is checking (the reason `scripts
 storm tools joined `[tool.ruff] include`). The rule, per file from `git ls-files '*.py'` plus
 untracked files git does not ignore (so a new file fails locally, before CI):
 
-  (a) ruff checks it: the set is whatever `ruff check --show-files .` lists, so the tenants' own
-      `[tool.ruff]` tables (claudeloop excludes `legacy`; krypton-app has its own) are honoured
-      rather than modelled, AND
-  (b) it is under a tree checked with `mypy`: `src/vibey` (`[tool.mypy]`, strict), a
-      `[[tool.vibey.static_gates]]` path (strict), or a tenant tree named by the `static` command
-      of its `tools` rows in `.github/ci-matrices.toml` (the tenants' own mypy settings; gh and
-      bootstrap are looser than `--strict`),
+  (a) ruff checks it: the set is whatever `ruff check --show-files .` lists, so the one
+      `[tool.ruff]` table is honoured rather than modelled, AND
+  (b) it is under a tree checked with `mypy`: `src/vibey` (`[tool.mypy]`, strict, the one
+      package every context lives in) or a `[[tool.vibey.static_gates]]` path (strict),
 
 or it is under a prefix recorded in `tests/meta/ungated_python.toml` with a reason. A prefix ends
 in `/` or names one tracked file, and its reason is at least `MIN_REASON` characters. The list is
@@ -34,7 +31,7 @@ EXEMPTIONS = Path(__file__).with_name("ungated_python.toml")
 MIN_REASON = 20
 """A reason shorter than this says nothing a reviewer can weigh."""
 
-CEILING = 43
+CEILING = 34
 """The most prefixes that may be recorded as ungated. Lower it in the same change that gates a
 tree; never raise it without a written reason in review."""
 
@@ -123,35 +120,13 @@ def ruff_files() -> set[str]:
     return files
 
 
-def tenant_trees(matrices: Mapping[str, object]) -> set[str]:
-    """`<dir>/<path>` for each path a tenant's `static` command hands to mypy."""
-    trees: set[str] = set()
-    tools = matrices["tools"]
-    assert isinstance(tools, dict)
-    for rows in tools.values():
-        if not isinstance(rows, list):
-            continue
-        for row in rows:
-            if not isinstance(row, dict):
-                continue
-            for segment in row.get("static", "").split("&&"):
-                tokens = segment.split()
-                if "mypy" not in tokens:
-                    continue
-                for token in tokens[tokens.index("mypy") + 1 :]:
-                    if not token.startswith("-"):
-                        trees.add(f"{row['dir']}/{token.rstrip('/')}")
-    return trees
-
-
 def gated_roots() -> set[str]:
     project = tomllib.loads((REPO / "pyproject.toml").read_text(encoding="utf-8"))
     mypy = project["tool"]["mypy"]
     roots = {f"{mypy['mypy_path']}/{package}" for package in mypy["packages"]}
     for gate in project["tool"]["vibey"]["static_gates"]:
         roots.update(gate["paths"])
-    matrices = tomllib.loads((REPO / ".github" / "ci-matrices.toml").read_text(encoding="utf-8"))
-    return roots | tenant_trees(matrices)
+    return roots
 
 
 def recorded() -> dict[str, str]:
@@ -208,19 +183,13 @@ def test_the_ceiling_is_exactly_the_number_of_recorded_prefixes() -> None:
 def test_the_census_sees_the_trees_it_is_meant_to() -> None:
     roots = gated_roots()
     assert {"src/vibey", "scripts", "docs/plans/qwenstorm-3.0.0/tools"} <= roots
-    assert "src/vibey_tools/gh/vibey_gh" in roots
-    assert "src/vibey_runners/claude/src/claudeloop" in roots
     files = tracked_python()
     assert "scripts/typescript_artifacts.py" in files
     assert len(files) > 1500
     linted = ruff_files()
     assert "scripts/typescript_artifacts.py" in linted
-    assert "src/vibey_runners/claude/src/claudeloop/__init__.py" in linted, (
-        "a tenant's own [tool.ruff]"
-    )
-    assert not any(f.startswith("src/vibey_runners/claude/legacy/") for f in linted), (
-        "extend-exclude"
-    )
+    assert "src/vibey/infrastructure/claudeloop/__init__.py" in linted, "every context is linted"
+    assert "scripts/claudeloop/legacy/claude_autoresume.py" in linted, "no nested extend-exclude"
 
 
 # --------------------------------------------------------------- the census, on synthetic input
@@ -300,18 +269,3 @@ def test_a_bare_prefix_is_malformed_unless_it_is_one_tracked_file() -> None:
     files = ["tests/a.py", "tests_new/b.py", "tests/conftest.py"]
     exempt = {"tests": REASON, "tests/conftest.py": REASON, "tests/": REASON}
     assert census(files, exempt).malformed() == ["tests"]
-
-
-def test_tenant_trees_are_read_from_the_static_commands() -> None:
-    matrices = {
-        "tools": {
-            "pr": [
-                {"dir": "t/gh", "static": "python -m mypy vibey_gh"},
-                {"dir": "t/b", "static": "python -m mypy vibey_b/ && python -m bandit -r vibey_b/"},
-                {"dir": "t/c", "static": "mypy --strict src/c && lint-imports"},
-                {"dir": "t/skills"},
-            ],
-            "select_on": {"docs": ["x"]},
-        }
-    }
-    assert tenant_trees(matrices) == {"t/gh/vibey_gh", "t/b/vibey_b", "t/c/src/c"}

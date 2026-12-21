@@ -1,7 +1,7 @@
 ---
 id: skill-october-2026-conditions-make-borrowing-to-consolidate-more-expensive-than-a-year-ago-f3e75962a8
 purpose: october 2026 conditions make borrowing to consolidate more expensive than a year ago
-source: src/vibey_tools/skills/plugins/debt-consolidation-ramsey-and-entreleadership/skills/debtplan-consolidation-tools-and-costs/SKILL.md
+source: plugins/debt-consolidation-ramsey-and-entreleadership/skills/debtplan-consolidation-tools-and-costs/SKILL.md
 requires: ["skill-five-different-tools-share-one-name-and-only-two-reduce-what-you-owe-e8a9abcae5"]
 links: ["skill-balance-transfer-cards-cheap-if-you-pay-off-inside-the-window-a-rate-reset-if-you-do-not-d3696613eb"]
 ---

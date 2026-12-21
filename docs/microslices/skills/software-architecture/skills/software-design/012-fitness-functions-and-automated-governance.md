@@ -1,7 +1,7 @@
 ---
 id: skill-fitness-functions-and-automated-governance-e5fe64ec6f
 purpose: fitness functions and automated governance
-source: src/vibey_tools/skills/plugins/software-architecture/skills/software-design/SKILL.md
+source: plugins/software-architecture/skills/software-design/SKILL.md
 requires: ["skill-architecture-advice-process-6c5ac4a74a"]
 links: ["skill-api-design-a88fb9e9ea"]
 ---

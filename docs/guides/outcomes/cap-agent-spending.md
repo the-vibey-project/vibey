@@ -73,7 +73,7 @@ resume with `--raw '{}'`.
 Through the hub, only a device paired with the `spend` scope can
 (`vibey hub pair --scope view --scope spend`), checked again on every action. An LLM driving
 vibey over MCP never holds `spend`, so the hub refuses it. Changing a cap is never offered
-through the hub at all ([`hub_scope.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/domain/hub_scope.py)).
+through the hub at all ([`hub_scope.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/domain/engine/models/hub_scope.py)).
 
 **5. Keep paid engines out unless you mean them.** Local engines are chosen first and cost
 nothing; a paid engine needs installing, signing in and a passing
@@ -99,9 +99,9 @@ vibey ledger export PROJECT_ID --billing -o billing.jsonl   # JSON Lines, for vi
 A rate limit is a window that may say when it resets. Exhausted credits have no clock: only a
 person topping up changes them, so vibey never schedules a wait for them. The rule is held three
 times: the `CreditsExhausted` type has no reset time
-([`capacity.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/domain/capacity.py)),
+([`credits_exhausted.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/domain/engine/models/credits_exhausted.py)),
 a test fails if it gains one ([`test_capacity.py`](https://github.com/the-vibey-project/vibey/blob/develop/tests/domain/test_capacity.py)),
-and a database `CHECK` refuses one ([migration 0007](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/infrastructure/db/migrations/0007_engine_health_rotation.sql)).
+and a database `CHECK` refuses one ([migration 0007](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/infrastructure/engine/db/migrations/0007_engine_health_rotation.sql)).
 A credit-exhausted engine is probed again on a backoff. Work it winds down moves to another
 engine with a handoff brief that must pass the no-loss check first
 ([ADR-0004](../../architecture/decisions/0004-no-loss-gate-on-handoff.md)).
@@ -119,10 +119,10 @@ session, not the current one.
 
 | Claim | Where it is proved |
 |---|---|
-| Caps are read at every BUILD session, from the project's stored config | [Per-cycle caps](../../reference/configuration.md#per-cycle-caps-max_cycle_dollars-max_cycle_turns); [`budget_caps.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/domain/budget_caps.py) |
+| Caps are read at every BUILD session, from the project's stored config | [Per-cycle caps](../../reference/configuration.md#per-cycle-caps-max_cycle_dollars-max_cycle_turns); [`budget_caps.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/domain/engine/services/budget_caps.py) |
 | Spend is summed from the ledger | [`[budget]`](../../reference/configuration.md#budget) |
 | A tripped cap parks a gate that can grant more | [ADR-0024](../../architecture/decisions/0024-every-bounded-ladder-parks-with-a-grant.md) |
-| Spending answers need the `spend` scope | [`hub_scope.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/domain/hub_scope.py); [ADR-0071](../../architecture/decisions/0071-hub-pairing-and-trust.md) |
+| Spending answers need the `spend` scope | [`hub_scope.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/domain/engine/models/hub_scope.py); [ADR-0071](../../architecture/decisions/0071-hub-pairing-and-trust.md) |
 | Local engines first | [ADR-0038](../../architecture/decisions/0038-local-engines-are-preferred-first.md) |
 | Credits and rate limits differ | [Capacity verdicts](../../paper.md#capacity-verdicts), in the paper |
 

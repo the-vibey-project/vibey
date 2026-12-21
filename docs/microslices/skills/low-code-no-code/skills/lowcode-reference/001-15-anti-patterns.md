@@ -1,7 +1,7 @@
 ---
 id: skill-15-anti-patterns-07301b4f77
 purpose: 15 anti patterns
-source: src/vibey_tools/skills/plugins/low-code-no-code/skills/lowcode-reference/SKILL.md
+source: plugins/low-code-no-code/skills/lowcode-reference/SKILL.md
 requires: []
 links: ["skill-16-contested-questions-578663929e"]
 ---

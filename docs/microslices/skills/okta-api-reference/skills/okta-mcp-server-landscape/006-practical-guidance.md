@@ -1,7 +1,7 @@
 ---
 id: skill-practical-guidance-f8534fb6b5
 purpose: practical guidance
-source: src/vibey_tools/skills/plugins/okta-api-reference/skills/okta-mcp-server-landscape/SKILL.md
+source: plugins/okta-api-reference/skills/okta-mcp-server-landscape/SKILL.md
 requires: ["skill-no-okta-affiliated-iga-mcp-server-exists-58da8cc08c"]
 links: []
 ---

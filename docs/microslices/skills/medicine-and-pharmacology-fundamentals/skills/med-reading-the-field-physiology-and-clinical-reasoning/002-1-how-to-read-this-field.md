@@ -1,7 +1,7 @@
 ---
 id: skill-1-how-to-read-this-field-18131a2441
 purpose: 1 how to read this field
-source: src/vibey_tools/skills/plugins/medicine-and-pharmacology-fundamentals/skills/med-reading-the-field-physiology-and-clinical-reasoning/SKILL.md
+source: plugins/medicine-and-pharmacology-fundamentals/skills/med-reading-the-field-physiology-and-clinical-reasoning/SKILL.md
 requires: ["skill-0-routing-e4193acb02"]
 links: ["skill-2-homeostasis-and-physiological-organization-e0552cba12"]
 ---

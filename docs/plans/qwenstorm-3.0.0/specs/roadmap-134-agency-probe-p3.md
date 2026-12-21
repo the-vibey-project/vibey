@@ -5,13 +5,13 @@ feat(gh): the agency probe — merge rights on the integration and release branc
 Issue #134 (rewrite: `issue-audit/updates/134.md`, Scope 1 *agency*: "merge rights and token scopes
 through the forge adapter (#138), ruleset bypass"; Scope 5: "Agency shortfalls come first, and an
 impossible job names its coordinate immediately"; "Proposed child issues" 1). Sub-doctrines: 10
-(`src/vibey_tools/gh/docs/doctrines.md:371-383`: fail loudly at the floor, naming it) and 10.d
+(`docs/governance/doctrines.md:371-383`: fail loudly at the floor, naming it) and 10.d
 (`doctrines.md:395-410`: clearance is re-verified at every transition, naming what is missing),
 10.f (`doctrines.md:419`: what cannot be read is unknown), 12.c (`doctrines.md:455`: which stage
 merges into which branch, and which scopes a run needs, are declared).
 
 Verified gap (integration clone): `agency.availability` is required at six of the nine default
-stages (`src/vibey_tools/gh/vibey_gh/feasibility.py:253-321`: install, feature-branch, develop,
+stages (`src/vibey/infrastructure/gh/feasibility.py:253-321`: install, feature-branch, develop,
 develop-deployment, main, main-deployment) and is never measured, so every default estimate is
 `UNKNOWN` at best — the very coordinate the evaluator reports first
 (`feasibility.py:88`, `:504-506`). The forge verbs it needs exist after
@@ -28,7 +28,7 @@ acceptable that `estimate` goes online only behind `--online` / `[estimate] offl
 today?") is **recorded, not answered**: this lane keeps today's gate, which is what the question
 proposes; if the operator answers otherwise, only the gate changes.
 
-Every path below is relative to `src/vibey_tools/gh/` unless it starts with `src/`.
+Every path below is relative to `src/vibey/infrastructure/gh/` unless it starts with `src/`.
 
 ## Required behaviour
 1. **Configuration.** `EstimateConfig` (`vibey_gh/config.py`), appended after the fields and checks
@@ -195,10 +195,10 @@ Helpers: `def access(branch, merge=True, rules=True, bypass=None) -> BranchAcces
   `AgencyProbe`.
 
 ## Checks the lane must run (all must pass)
-    cd src/vibey_tools/gh && (python -c "import vibey_gh" || python -m pip install -e ".[dev]")
-    cd src/vibey_tools/gh && python -m pytest -q --no-cov test/test_agency_probe.py test/test_operation_estimate.py test/test_delivery_config.py test/test_feasibility.py test/test_port_parity.py
-    cd src/vibey_tools/gh && python -m pytest -q      # whole suite: --cov-fail-under=100 --cov-branch (pyproject.toml:66-70)
-    cd src/vibey_tools/gh && python -m black --check vibey_gh test && isort --check-only vibey_gh test && python -m mypy vibey_gh
+    cd src/vibey/infrastructure/gh && (python -c "import vibey_gh" || python -m pip install -e ".[dev]")
+    cd src/vibey/infrastructure/gh && python -m pytest -q --no-cov test/test_agency_probe.py test/test_operation_estimate.py test/test_delivery_config.py test/test_feasibility.py test/test_port_parity.py
+    cd src/vibey/infrastructure/gh && python -m pytest -q      # whole suite: --cov-fail-under=100 --cov-branch (pyproject.toml:66-70)
+    cd src/vibey/infrastructure/gh && python -m black --check vibey_gh test && isort --check-only vibey_gh test && python -m mypy vibey_gh
     uv run ruff check . && uv run ruff format --check .
     uv run lint-imports
     git diff --stat   # exactly the files named under "Where to change"

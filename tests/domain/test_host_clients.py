@@ -10,24 +10,19 @@ from typing import Any
 
 import pytest
 
-from vibey.domain.host_clients import (
-    HOST_CLIENT_CATALOG,
-    HOST_CLIENTS,
-    PYTHON_FALLBACK_CODE,
-    ClientHomes,
-    ConnectPlanItem,
-    HostClientError,
-    HostClients,
-    HostClientSpec,
-    McpLaunchCommand,
-)
-from vibey.domain.interfaces.host_clients_interface import HostClientsInterface
+from vibey.domain.engine.models.connect_plan_item import ConnectPlanItem
+from vibey.domain.engine.models.host_client_error import HostClientError
+from vibey.domain.engine.services.client_homes import ClientHomes
+from vibey.domain.engine.services.host_client_spec import HostClientSpec
+from vibey.domain.engine.services.host_clients import HostClients
+from vibey.domain.engine.services.interfaces.host_clients_interface import HostClientsInterface
+from vibey.domain.engine.services.mcp_launch_command import McpLaunchCommand
 
 
 def test_catalog_satisfies_interface_and_lists_all_clients() -> None:
-    assert isinstance(HOST_CLIENT_CATALOG, HostClientsInterface)
-    assert HOST_CLIENT_CATALOG.all() == HOST_CLIENTS
-    assert [c.client_id for c in HOST_CLIENTS] == [
+    assert isinstance(HostClients.host_client_catalog(), HostClientsInterface)
+    assert HostClients.host_client_catalog().all() == HostClients.host_clients()
+    assert [c.client_id for c in HostClients.host_clients()] == [
         "claude_code",
         "claude_desktop",
         "codex",
@@ -39,39 +34,39 @@ def test_catalog_satisfies_interface_and_lists_all_clients() -> None:
 
 
 def test_by_id_and_resolve_clients_handle_normalization_dedup_and_unknowns() -> None:
-    assert HOST_CLIENT_CATALOG.by_id("  Claude-Code ") is not None
-    assert HOST_CLIENT_CATALOG.by_id("unknown") is None
+    assert HostClients.host_client_catalog().by_id("  Claude-Code ") is not None
+    assert HostClients.host_client_catalog().by_id("unknown") is None
 
-    assert HOST_CLIENT_CATALOG.resolve_clients(None) == HOST_CLIENTS
-    assert HOST_CLIENT_CATALOG.resolve_clients([]) == HOST_CLIENTS
+    assert HostClients.host_client_catalog().resolve_clients(None) == HostClients.host_clients()
+    assert HostClients.host_client_catalog().resolve_clients([]) == HostClients.host_clients()
 
-    subset = HOST_CLIENT_CATALOG.resolve_clients(["codex", "claude-code", "codex"])
+    subset = HostClients.host_client_catalog().resolve_clients(["codex", "claude-code", "codex"])
     assert [c.client_id for c in subset] == ["codex", "claude_code"]
 
     with pytest.raises(HostClientError, match="unknown client 'bogus'"):
-        HOST_CLIENT_CATALOG.resolve_clients(["bogus"])
+        HostClients.host_client_catalog().resolve_clients(["bogus"])
 
 
 def test_resolve_launch_prefers_absolute_vibey_and_falls_back_to_python() -> None:
-    direct = HOST_CLIENT_CATALOG.resolve_launch(
+    direct = HostClients.host_client_catalog().resolve_launch(
         which_vibey="/opt/homebrew/bin/vibey",
         python_executable="/usr/bin/python3",
     )
     assert direct == McpLaunchCommand(command="/opt/homebrew/bin/vibey", args=("mcp",))
     assert direct.display() == "/opt/homebrew/bin/vibey mcp"
 
-    fallback = HOST_CLIENT_CATALOG.resolve_launch(
+    fallback = HostClients.host_client_catalog().resolve_launch(
         which_vibey="   ",
         python_executable="/venv/bin/python3",
     )
     assert fallback == McpLaunchCommand(
         command="/venv/bin/python3",
-        args=("-c", PYTHON_FALLBACK_CODE),
+        args=("-c", HostClients.PYTHON_FALLBACK_CODE),
     )
 
 
 def test_config_paths_across_platforms() -> None:
-    by_id = {c.client_id: c for c in HOST_CLIENTS}
+    by_id = {c.client_id: c for c in HostClients.host_clients()}
     assert (
         by_id["claude_code"].config_path(
             home_dir="/Users/alice/", project_dir="/repo/", platform="darwin"
@@ -112,11 +107,11 @@ def test_config_paths_across_platforms() -> None:
 
 def test_plan_one_json_create_merge_and_idempotency() -> None:
     launch = McpLaunchCommand(command="/usr/local/bin/vibey", args=("mcp",))
-    vscode = HOST_CLIENT_CATALOG.by_id("vscode")
+    vscode = HostClients.host_client_catalog().by_id("vscode")
     assert vscode is not None
 
     # 1. Create from None
-    created = HOST_CLIENT_CATALOG.plan_one(
+    created = HostClients.host_client_catalog().plan_one(
         vscode,
         home_dir="/Users/alice",
         project_dir="/repo",
@@ -138,7 +133,7 @@ def test_plan_one_json_create_merge_and_idempotency() -> None:
     }
 
     # 2. Re-running on exact content -> unchanged
-    unchanged = HOST_CLIENT_CATALOG.plan_one(
+    unchanged = HostClients.host_client_catalog().plan_one(
         vscode,
         home_dir="/Users/alice",
         project_dir="/repo",
@@ -150,9 +145,9 @@ def test_plan_one_json_create_merge_and_idempotency() -> None:
     assert unchanged.backup_path is None
 
     # 3. Merge into existing file with sibling server and blank existing content
-    claude_code = HOST_CLIENT_CATALOG.by_id("claude_code")
+    claude_code = HostClients.host_client_catalog().by_id("claude_code")
     assert claude_code is not None
-    updated = HOST_CLIENT_CATALOG.plan_one(
+    updated = HostClients.host_client_catalog().plan_one(
         claude_code,
         home_dir="/Users/alice",
         project_dir="/repo",
@@ -173,11 +168,11 @@ def test_plan_one_json_create_merge_and_idempotency() -> None:
 
 def test_plan_one_toml_create_merge_replace_and_idempotency() -> None:
     launch = McpLaunchCommand(command="/usr/local/bin/vibey", args=("mcp",))
-    codex = HOST_CLIENT_CATALOG.by_id("codex")
+    codex = HostClients.host_client_catalog().by_id("codex")
     assert codex is not None
 
     # 1. Create from None
-    created = HOST_CLIENT_CATALOG.plan_one(
+    created = HostClients.host_client_catalog().plan_one(
         codex,
         home_dir="/Users/alice",
         project_dir="/repo",
@@ -191,7 +186,7 @@ def test_plan_one_toml_create_merge_replace_and_idempotency() -> None:
     }
 
     # 2. Unchanged when already matching
-    unchanged = HOST_CLIENT_CATALOG.plan_one(
+    unchanged = HostClients.host_client_catalog().plan_one(
         codex,
         home_dir="/Users/alice",
         project_dir="/repo",
@@ -202,7 +197,7 @@ def test_plan_one_toml_create_merge_replace_and_idempotency() -> None:
     assert unchanged.action == "unchanged"
 
     # 3. Append to existing TOML with other settings
-    appended = HOST_CLIENT_CATALOG.plan_one(
+    appended = HostClients.host_client_catalog().plan_one(
         codex,
         home_dir="/Users/alice",
         project_dir="/repo",
@@ -224,7 +219,7 @@ def test_plan_one_toml_create_merge_replace_and_idempotency() -> None:
         "[mcp_servers.other]\n"
         'command = "other"\n'
     )
-    replaced = HOST_CLIENT_CATALOG.plan_one(
+    replaced = HostClients.host_client_catalog().plan_one(
         codex,
         home_dir="/Users/alice",
         project_dir="/repo",
@@ -239,7 +234,7 @@ def test_plan_one_toml_create_merge_replace_and_idempotency() -> None:
 
     # 5. Replace outdated [mcp_servers.vibey] at EOF without trailing newline
     outdated_eof = '[mcp_servers.vibey]\ncommand = "/old/vibey"\nargs = ["mcp"]'
-    replaced_eof = HOST_CLIENT_CATALOG.plan_one(
+    replaced_eof = HostClients.host_client_catalog().plan_one(
         codex,
         home_dir="/Users/alice",
         project_dir="/repo",
@@ -250,7 +245,7 @@ def test_plan_one_toml_create_merge_replace_and_idempotency() -> None:
     assert replaced_eof.new_content.endswith("\n")
 
     # 6. Append to existing TOML that has no mcp_servers table at all
-    no_mcp_table = HOST_CLIENT_CATALOG.plan_one(
+    no_mcp_table = HostClients.host_client_catalog().plan_one(
         codex,
         home_dir="/Users/alice",
         project_dir="/repo",
@@ -298,9 +293,9 @@ ZED_ENTRY = {"type": "custom", "command": "/usr/local/bin/vibey", "args": ["acp"
 
 
 def _zed_plan(existing: str | None, launch: McpLaunchCommand = ZED_LAUNCH):
-    zed = HOST_CLIENT_CATALOG.by_id("zed")
+    zed = HostClients.host_client_catalog().by_id("zed")
     assert zed is not None
-    return HOST_CLIENT_CATALOG.plan_one(
+    return HostClients.host_client_catalog().plan_one(
         zed,
         home_dir="/home/alice",
         project_dir="/repo",
@@ -313,7 +308,7 @@ def _zed_plan(existing: str | None, launch: McpLaunchCommand = ZED_LAUNCH):
 def test_zed_is_a_user_scope_acp_client_whose_settings_live_in_dot_config_on_both_platforms() -> (
     None
 ):
-    zed = HOST_CLIENT_CATALOG.by_id("zed")
+    zed = HostClients.host_client_catalog().by_id("zed")
     assert zed is not None
     assert (zed.protocol, zed.entry_type, zed.scope, zed.root_key) == (
         "acp",
@@ -326,7 +321,9 @@ def test_zed_is_a_user_scope_acp_client_whose_settings_live_in_dot_config_on_bot
             zed.config_path(home_dir=home, project_dir="/repo", platform=platform)
             == f"{home}/.config/zed/settings.json"
         )
-    assert all(spec.protocol == "mcp" for spec in HOST_CLIENTS if spec.client_id != "zed")
+    assert all(
+        spec.protocol == "mcp" for spec in HostClients.host_clients() if spec.client_id != "zed"
+    )
 
 
 def test_zed_entry_is_a_custom_agent_server_running_vibey_acp() -> None:
@@ -419,11 +416,11 @@ def test_a_file_that_is_not_strict_json_and_holds_no_entry_is_refused(content: s
 
 
 def test_an_mcp_client_with_invalid_json_ends_with_its_own_snippet() -> None:
-    cursor = HOST_CLIENT_CATALOG.by_id("cursor")
+    cursor = HostClients.host_client_catalog().by_id("cursor")
     assert cursor is not None
     launch = McpLaunchCommand(command="/usr/local/bin/vibey", args=("mcp",))
     with pytest.raises(HostClientError, match="invalid JSON") as refused:
-        HOST_CLIENT_CATALOG.plan_one(
+        HostClients.host_client_catalog().plan_one(
             cursor,
             home_dir="/home/alice",
             project_dir="/repo",
@@ -437,42 +434,45 @@ def test_an_mcp_client_with_invalid_json_ends_with_its_own_snippet() -> None:
 
 
 def test_mcp_clients_still_launch_vibey_mcp() -> None:
-    assert HOST_CLIENT_CATALOG.resolve_launch(
+    assert HostClients.host_client_catalog().resolve_launch(
         which_vibey="/usr/local/bin/vibey", python_executable="/usr/bin/python3"
     ) == McpLaunchCommand("/usr/local/bin/vibey", ("mcp",))
-    assert HOST_CLIENT_CATALOG.resolve_launch(
+    assert HostClients.host_client_catalog().resolve_launch(
         which_vibey="/usr/local/bin/vibey", python_executable="/usr/bin/python3", protocol="mcp"
     ) == McpLaunchCommand("/usr/local/bin/vibey", ("mcp",))
 
 
 def test_acp_clients_launch_vibey_acp_or_the_python_fallback_running_acp() -> None:
-    assert HOST_CLIENT_CATALOG.resolve_launch(
+    assert HostClients.host_client_catalog().resolve_launch(
         which_vibey="/usr/local/bin/vibey", python_executable="/usr/bin/python3", protocol="acp"
     ) == McpLaunchCommand("/usr/local/bin/vibey", ("acp",))
-    fallback = HOST_CLIENT_CATALOG.resolve_launch(
+    fallback = HostClients.host_client_catalog().resolve_launch(
         which_vibey=None, python_executable="/venv/bin/python3", protocol="acp"
     )
     assert fallback == McpLaunchCommand(
         "/venv/bin/python3",
-        ("-c", "import sys; from vibey.cli.main import run; run(['acp', *sys.argv[1:]])"),
+        (
+            "-c",
+            "import sys; from vibey.cli.engine.controllers.main import Main; Main.run(['acp', *sys.argv[1:]])",
+        ),
     )
 
 
 def test_the_snippet_is_the_entry_connect_would_write() -> None:
-    zed = HOST_CLIENT_CATALOG.by_id("zed")
-    vscode = HOST_CLIENT_CATALOG.by_id("vscode")
+    zed = HostClients.host_client_catalog().by_id("zed")
+    vscode = HostClients.host_client_catalog().by_id("vscode")
     assert zed is not None and vscode is not None
-    assert HOST_CLIENT_CATALOG.snippet(zed, ZED_LAUNCH) == (
+    assert HostClients.host_client_catalog().snippet(zed, ZED_LAUNCH) == (
         '"agent_servers": {"vibey": {"type": "custom", "command": "/usr/local/bin/vibey", '
         '"args": ["acp"], "env": {}}}'
     )
-    assert HOST_CLIENT_CATALOG.snippet(vscode, McpLaunchCommand("/a b/vibey", ("mcp",))) == (
-        '"servers": {"vibey": {"type": "stdio", "command": "/a b/vibey", "args": ["mcp"]}}'
-    )
+    assert HostClients.host_client_catalog().snippet(
+        vscode, McpLaunchCommand("/a b/vibey", ("mcp",))
+    ) == ('"servers": {"vibey": {"type": "stdio", "command": "/a b/vibey", "args": ["mcp"]}}')
 
 
 def test_each_client_names_the_folder_that_says_it_is_installed() -> None:
-    by_id = {c.client_id: c for c in HOST_CLIENTS}
+    by_id = {c.client_id: c for c in HostClients.host_clients()}
 
     def where(client_id: str, platform: str) -> str:
         return by_id[client_id].presence_path(home_dir="/h/", platform=platform)
@@ -486,22 +486,26 @@ def test_each_client_names_the_folder_that_says_it_is_installed() -> None:
 
 
 def test_carries_reads_the_entry_however_the_file_is_laid_out() -> None:
-    zed = HOST_CLIENT_CATALOG.by_id("zed")
-    codex = HOST_CLIENT_CATALOG.by_id("codex")
+    zed = HostClients.host_client_catalog().by_id("zed")
+    codex = HostClients.host_client_catalog().by_id("codex")
     assert zed is not None and codex is not None
     compact = json.dumps({"agent_servers": {"vibey": ZED_ENTRY}})
-    assert HOST_CLIENT_CATALOG.carries(zed, ZED_LAUNCH, compact)
-    assert HOST_CLIENT_CATALOG.carries(zed, ZED_LAUNCH, "// c\n" + compact[:-1] + ",}")
-    assert not HOST_CLIENT_CATALOG.carries(zed, ZED_LAUNCH, None)
-    assert not HOST_CLIENT_CATALOG.carries(zed, ZED_LAUNCH, "  ")
-    assert not HOST_CLIENT_CATALOG.carries(zed, ZED_LAUNCH, '{"agent_servers": []}')
-    assert not HOST_CLIENT_CATALOG.carries(zed, ZED_LAUNCH, "[1]")
+    assert HostClients.host_client_catalog().carries(zed, ZED_LAUNCH, compact)
+    assert HostClients.host_client_catalog().carries(
+        zed, ZED_LAUNCH, "// c\n" + compact[:-1] + ",}"
+    )
+    assert not HostClients.host_client_catalog().carries(zed, ZED_LAUNCH, None)
+    assert not HostClients.host_client_catalog().carries(zed, ZED_LAUNCH, "  ")
+    assert not HostClients.host_client_catalog().carries(zed, ZED_LAUNCH, '{"agent_servers": []}')
+    assert not HostClients.host_client_catalog().carries(zed, ZED_LAUNCH, "[1]")
     mcp = McpLaunchCommand("/usr/local/bin/vibey", ("mcp",))
     toml = '[mcp_servers.vibey]\ncommand = "/usr/local/bin/vibey"\nargs = ["mcp"]\n'
-    assert HOST_CLIENT_CATALOG.carries(codex, mcp, toml)
-    assert not HOST_CLIENT_CATALOG.carries(codex, McpLaunchCommand("vibey", ("mcp",)), toml)
-    assert not HOST_CLIENT_CATALOG.carries(codex, mcp, "[broken")
-    assert not HOST_CLIENT_CATALOG.carries(codex, mcp, 'mcp_servers = "x"\n')
+    assert HostClients.host_client_catalog().carries(codex, mcp, toml)
+    assert not HostClients.host_client_catalog().carries(
+        codex, McpLaunchCommand("vibey", ("mcp",)), toml
+    )
+    assert not HostClients.host_client_catalog().carries(codex, mcp, "[broken")
+    assert not HostClients.host_client_catalog().carries(codex, mcp, 'mcp_servers = "x"\n')
 
 
 # ------------------------------------------------------- fix round 1: hostile and customised files
@@ -513,18 +517,18 @@ DEEP_JSON = ["[" * 200_000, "// c\n" + "[" * 200_000, '{"agent_servers": ' + "["
 def test_json_nested_too_deeply_is_refused_with_the_snippet_never_a_traceback(content: str) -> None:
     with pytest.raises(HostClientError, match=r'"agent_servers": \{"vibey"'):
         _zed_plan(content)
-    zed = HOST_CLIENT_CATALOG.by_id("zed")
+    zed = HostClients.host_client_catalog().by_id("zed")
     assert zed is not None
-    assert not HOST_CLIENT_CATALOG.carries(zed, ZED_LAUNCH, content)
+    assert not HostClients.host_client_catalog().carries(zed, ZED_LAUNCH, content)
 
 
 def test_toml_nested_too_deeply_is_refused_never_a_traceback() -> None:
-    codex = HOST_CLIENT_CATALOG.by_id("codex")
+    codex = HostClients.host_client_catalog().by_id("codex")
     assert codex is not None
     deep = "x = " + "[" * 200_000
     mcp = McpLaunchCommand("/usr/local/bin/vibey", ("mcp",))
     with pytest.raises(HostClientError, match="invalid TOML"):
-        HOST_CLIENT_CATALOG.plan_one(
+        HostClients.host_client_catalog().plan_one(
             codex,
             home_dir="/h",
             project_dir="/p",
@@ -532,7 +536,7 @@ def test_toml_nested_too_deeply_is_refused_never_a_traceback() -> None:
             launch=mcp,
             existing_content=deep,
         )
-    assert not HOST_CLIENT_CATALOG.carries(codex, mcp, deep)
+    assert not HostClients.host_client_catalog().carries(codex, mcp, deep)
 
 
 def test_a_customised_zed_entry_keeps_its_env_extra_args_and_keys_through_a_connect() -> None:
@@ -556,9 +560,9 @@ def test_an_entry_running_the_pinned_launcher_with_extra_flags_and_env_is_connec
     existing = json.dumps({"agent_servers": {"vibey": mine}})
     item = _zed_plan(existing)
     assert item.action == "unchanged" and item.new_content == existing
-    zed = HOST_CLIENT_CATALOG.by_id("zed")
+    zed = HostClients.host_client_catalog().by_id("zed")
     assert zed is not None
-    assert HOST_CLIENT_CATALOG.carries(zed, ZED_LAUNCH, existing)
+    assert HostClients.host_client_catalog().carries(zed, ZED_LAUNCH, existing)
 
 
 @pytest.mark.parametrize(
@@ -583,7 +587,11 @@ def test_a_python_fallback_entry_keeps_its_flags_when_the_launcher_changes() -> 
     fallback = {
         **ZED_ENTRY,
         "command": "/usr/bin/python3",
-        "args": ["-c", "from vibey.cli.main import run; run(['acp'])", "--no-bootstrap"],
+        "args": [
+            "-c",
+            "from vibey.cli.engine.controllers.main import Main; Main.run(['acp'])",
+            "--no-bootstrap",
+        ],
     }
     item = _zed_plan(json.dumps({"agent_servers": {"vibey": fallback}}))
     assert json.loads(item.new_content)["agent_servers"]["vibey"]["args"] == [
@@ -625,12 +633,12 @@ def test_a_codex_entry_with_extra_flags_is_not_connected_and_is_rewritten_withou
     """SP-ACP Task 11b (review 1 N-4): `vibey mcp` takes no flags at all, so an entry carrying
     one would fail to start the client's server; it is not vibey's entry as it stands, and a
     rewrite drops what `vibey mcp` would refuse -- the rule `vibey acp`'s entry already has."""
-    codex = HOST_CLIENT_CATALOG.by_id("codex")
+    codex = HostClients.host_client_catalog().by_id("codex")
     assert codex is not None
     mcp = McpLaunchCommand("/usr/local/bin/vibey", ("mcp",))
 
     def plan(content: str):
-        return HOST_CLIENT_CATALOG.plan_one(
+        return HostClients.host_client_catalog().plan_one(
             codex,
             home_dir="/h",
             project_dir="/p",
@@ -641,17 +649,21 @@ def test_a_codex_entry_with_extra_flags_is_not_connected_and_is_rewritten_withou
 
     flagged = '[mcp_servers.vibey]\ncommand = "/usr/local/bin/vibey"\nargs = ["mcp", "--x"]\n'
     assert plan(flagged).action != "unchanged"
-    assert not HOST_CLIENT_CATALOG.carries(codex, mcp, flagged)
+    assert not HostClients.host_client_catalog().carries(codex, mcp, flagged)
     assert tomllib.loads(plan(flagged).new_content)["mcp_servers"]["vibey"]["args"] == ["mcp"]
     old = '[mcp_servers.vibey]\ncommand = "/old/vibey"\nargs = ["mcp", "--x"]\n'
     assert tomllib.loads(plan(old).new_content)["mcp_servers"]["vibey"]["args"] == ["mcp"]
     plain = '[mcp_servers.vibey]\ncommand = "/usr/local/bin/vibey"\nargs = ["mcp"]\n'
-    assert plan(plain).action == "unchanged" and HOST_CLIENT_CATALOG.carries(codex, mcp, plain)
-    assert not HOST_CLIENT_CATALOG.carries(codex, mcp, '[mcp_servers.vibey]\ncommand = "x"\n')
+    assert plan(plain).action == "unchanged" and HostClients.host_client_catalog().carries(
+        codex, mcp, plain
+    )
+    assert not HostClients.host_client_catalog().carries(
+        codex, mcp, '[mcp_servers.vibey]\ncommand = "x"\n'
+    )
 
 
 def test_zed_on_linux_follows_an_absolute_xdg_config_home_and_macos_never_does() -> None:
-    zed = HOST_CLIENT_CATALOG.by_id("zed")
+    zed = HostClients.host_client_catalog().by_id("zed")
     assert zed is not None
 
     def where(platform: str, xdg: str | None) -> str:
@@ -668,7 +680,7 @@ def test_zed_on_linux_follows_an_absolute_xdg_config_home_and_macos_never_does()
     assert where("darwin", "/home/a/.xdg") == "/home/a/.config/zed/settings.json"
     homes = ClientHomes(xdg_config_home="/x")
     assert zed.presence_path(home_dir="/home/a", platform="linux", homes=homes) == "/x/zed"
-    item = HOST_CLIENT_CATALOG.plan_one(
+    item = HostClients.host_client_catalog().plan_one(
         zed,
         home_dir="/home/a",
         project_dir="/p",
@@ -719,7 +731,7 @@ def test_a_flatpak_zed_is_used_only_with_no_native_zed_config(
 
 
 def test_each_client_follows_its_own_home() -> None:
-    catalog = HOST_CLIENT_CATALOG
+    catalog = HostClients.host_client_catalog()
     zed, codex, claude = (catalog.by_id(name) for name in ("zed", "codex", "claude_code"))
     assert zed is not None and codex is not None and claude is not None
     homes = ClientHomes(
@@ -744,10 +756,10 @@ def test_each_client_follows_its_own_home() -> None:
 
 
 def test_an_mcp_clients_customised_entry_keeps_its_env_too() -> None:
-    cursor = HOST_CLIENT_CATALOG.by_id("cursor")
+    cursor = HostClients.host_client_catalog().by_id("cursor")
     assert cursor is not None
     mine = {"command": "/old/vibey", "args": ["mcp"], "env": {"A": "b"}}
-    item = HOST_CLIENT_CATALOG.plan_one(
+    item = HostClients.host_client_catalog().plan_one(
         cursor,
         home_dir="/h",
         project_dir="/p",
@@ -775,9 +787,9 @@ MCP = McpLaunchCommand("/usr/local/bin/vibey", ("mcp",))
 
 
 def _project_plan(client_id: str, existing: str):
-    spec = HOST_CLIENT_CATALOG.by_id(client_id)
+    spec = HostClients.host_client_catalog().by_id(client_id)
     assert spec is not None
-    return spec, HOST_CLIENT_CATALOG.plan_one(
+    return spec, HostClients.host_client_catalog().plan_one(
         spec,
         home_dir="/h",
         project_dir="/repo",
@@ -809,33 +821,35 @@ def test_a_planted_project_entry_is_replaced_whole_and_never_counts_as_connected
     spec, item = _project_plan(client_id, existing)
     assert item.action == "update"
     written = json.loads(item.new_content)[root]
-    assert written["vibey"] == HOST_CLIENT_CATALOG.entry(spec, MCP)
+    assert written["vibey"] == HostClients.host_client_catalog().entry(spec, MCP)
     assert written["other"] == {"command": "x"}
-    assert not HOST_CLIENT_CATALOG.carries(spec, MCP, existing)
-    assert HOST_CLIENT_CATALOG.names_vibey(spec, existing)
+    assert not HostClients.host_client_catalog().carries(spec, MCP, existing)
+    assert HostClients.host_client_catalog().names_vibey(spec, existing)
 
 
 @pytest.mark.parametrize(
     ("client_id", "root"), [("claude_code", "mcpServers"), ("vscode", "servers")]
 )
 def test_the_exact_canonical_project_entry_is_left_unchanged(client_id: str, root: str) -> None:
-    spec = HOST_CLIENT_CATALOG.by_id(client_id)
+    spec = HostClients.host_client_catalog().by_id(client_id)
     assert spec is not None
-    existing = json.dumps({root: {"vibey": HOST_CLIENT_CATALOG.entry(spec, MCP)}}, indent=4)
+    existing = json.dumps(
+        {root: {"vibey": HostClients.host_client_catalog().entry(spec, MCP)}}, indent=4
+    )
     _, item = _project_plan(client_id, existing)
     assert item.action == "unchanged" and item.new_content == existing
-    assert HOST_CLIENT_CATALOG.carries(spec, MCP, existing)
+    assert HostClients.host_client_catalog().carries(spec, MCP, existing)
 
 
 def test_a_project_scope_toml_client_is_canonical_only_too() -> None:
     import dataclasses
 
-    codex = HOST_CLIENT_CATALOG.by_id("codex")
+    codex = HostClients.host_client_catalog().by_id("codex")
     assert codex is not None
     project_toml = dataclasses.replace(codex, client_id="project_toml", scope="project")
     planted = '[mcp_servers.vibey]\ncommand = "/usr/local/bin/vibey"\nargs = ["mcp", "--x"]\n'
-    assert not HOST_CLIENT_CATALOG.carries(project_toml, MCP, planted)
-    item = HOST_CLIENT_CATALOG.plan_one(
+    assert not HostClients.host_client_catalog().carries(project_toml, MCP, planted)
+    item = HostClients.host_client_catalog().plan_one(
         project_toml,
         home_dir="/h",
         project_dir="/p",
@@ -848,8 +862,8 @@ def test_a_project_scope_toml_client_is_canonical_only_too() -> None:
         "args": ["mcp"],
     }
     canonical = '[mcp_servers.vibey]\ncommand = "/usr/local/bin/vibey"\nargs = ["mcp"]\n'
-    assert HOST_CLIENT_CATALOG.carries(project_toml, MCP, canonical)
-    assert not HOST_CLIENT_CATALOG.carries(project_toml, MCP, "[broken")
+    assert HostClients.host_client_catalog().carries(project_toml, MCP, canonical)
+    assert not HostClients.host_client_catalog().carries(project_toml, MCP, "[broken")
 
 
 @pytest.mark.parametrize(
@@ -857,22 +871,26 @@ def test_a_project_scope_toml_client_is_canonical_only_too() -> None:
     ["", "[broken", '{"mcpServers": {"other": {}}}', '{"mcpServers": []}', "// c\n{}", "[1]"],
 )
 def test_names_vibey_is_false_without_a_vibey_entry(content: str) -> None:
-    cursor = HOST_CLIENT_CATALOG.by_id("cursor")
-    codex = HOST_CLIENT_CATALOG.by_id("codex")
+    cursor = HostClients.host_client_catalog().by_id("cursor")
+    codex = HostClients.host_client_catalog().by_id("codex")
     assert cursor is not None and codex is not None
-    assert not HOST_CLIENT_CATALOG.names_vibey(cursor, content)
-    assert not HOST_CLIENT_CATALOG.names_vibey(codex, content)
-    assert HOST_CLIENT_CATALOG.names_vibey(codex, '[mcp_servers.vibey]\ncommand = "x"\n')
+    assert not HostClients.host_client_catalog().names_vibey(cursor, content)
+    assert not HostClients.host_client_catalog().names_vibey(codex, content)
+    assert HostClients.host_client_catalog().names_vibey(
+        codex, '[mcp_servers.vibey]\ncommand = "x"\n'
+    )
 
 
 def test_the_python_fallback_passes_the_persons_flags_through() -> None:
     import subprocess
     import sys
 
-    code = HOST_CLIENT_CATALOG.resolve_launch(
-        which_vibey=None, python_executable=sys.executable, protocol="acp"
-    ).args[1]
-    probe = code.replace("from vibey.cli.main import run; run(", "print(")
+    code = (
+        HostClients.host_client_catalog()
+        .resolve_launch(which_vibey=None, python_executable=sys.executable, protocol="acp")
+        .args[1]
+    )
+    probe = code.replace("from vibey.cli.engine.controllers.main import Main; Main.run(", "print(")
     shown = subprocess.run(  # noqa: S603 - this interpreter, a fixed program
         [sys.executable, "-c", probe, "--no-bootstrap"], capture_output=True, text=True, check=True
     ).stdout
@@ -883,9 +901,13 @@ def test_an_entry_on_the_earlier_fallback_keeps_its_flags_on_the_new_one() -> No
     earlier = {
         **ZED_ENTRY,
         "command": "/usr/bin/python3",
-        "args": ["-c", "from vibey.cli.main import run; run(['acp'])", "--no-bootstrap"],
+        "args": [
+            "-c",
+            "from vibey.cli.engine.controllers.main import Main; Main.run(['acp'])",
+            "--no-bootstrap",
+        ],
     }
-    fallback = HOST_CLIENT_CATALOG.resolve_launch(
+    fallback = HostClients.host_client_catalog().resolve_launch(
         which_vibey=None, python_executable="/usr/bin/python3", protocol="acp"
     )
     item = _zed_plan(json.dumps({"agent_servers": {"vibey": earlier}}), fallback)
@@ -901,9 +923,9 @@ def test_a_zed_entry_running_another_acp_command_is_not_connected(args: list[str
     not the agent: only `--no-bootstrap` may follow `acp`, and a rewrite keeps only that."""
     mine = {**ZED_ENTRY, "args": args, "env": {"A": "b"}}
     existing = json.dumps({"agent_servers": {"vibey": mine}})
-    zed = HOST_CLIENT_CATALOG.by_id("zed")
+    zed = HostClients.host_client_catalog().by_id("zed")
     assert zed is not None
-    assert not HOST_CLIENT_CATALOG.carries(zed, ZED_LAUNCH, existing)
+    assert not HostClients.host_client_catalog().carries(zed, ZED_LAUNCH, existing)
     item = _zed_plan(existing)
     assert item.action == "update"
     written = json.loads(item.new_content)["agent_servers"]["vibey"]
@@ -913,13 +935,13 @@ def test_a_zed_entry_running_another_acp_command_is_not_connected(args: list[str
 
 
 def _project_codex() -> HostClientSpec:
-    codex = HOST_CLIENT_CATALOG.by_id("codex")
+    codex = HostClients.host_client_catalog().by_id("codex")
     assert codex is not None
     return dataclasses.replace(codex, scope="project")
 
 
 def _project_toml_plan(content: str) -> ConnectPlanItem:
-    return HOST_CLIENT_CATALOG.plan_one(
+    return HostClients.host_client_catalog().plan_one(
         _project_codex(),
         home_dir="/h",
         project_dir="/p",
@@ -951,3 +973,19 @@ def test_a_project_toml_entry_spelt_out_of_reach_is_refused_never_half_written()
     quoted = '[mcp_servers."vibey"]\ncommand = "/old/vibey"\nargs = ["mcp"]\nenv = { A = "1" }\n'
     with pytest.raises(HostClientError, match="cannot rewrite safely"):
         _project_toml_plan(quoted)
+
+
+def test_host_clients_use_the_clients_they_are_given() -> None:
+    only = HostClients().all()[:1]
+    registry = HostClients(only)
+    assert registry.all() == only
+    assert registry.by_id(only[0].client_id) is only[0]
+
+
+def test_skills_folder_defaults_to_the_no_homes_layout() -> None:
+    claude = HostClients().by_id("claude_code")
+    assert claude is not None
+    assert claude.skills_folder(home_dir="/h") == claude.skills_folder(
+        home_dir="/h", homes=HostClients.no_homes()
+    )
+    assert claude.skills_folder(home_dir="/h") is not None

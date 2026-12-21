@@ -1,7 +1,7 @@
 ---
 id: skill-what-this-section-is-not-saying-8d4fdb740e
 purpose: what this section is not saying
-source: src/vibey_tools/skills/plugins/evangelism-apologetics-and-church-planting/skills/ministry-evangelism-ethics/SKILL.md
+source: plugins/evangelism-apologetics-and-church-planting/skills/ministry-evangelism-ethics/SKILL.md
 requires: ["skill-5-the-ethics-of-evangelistic-influence-55abf6d468"]
 links: ["skill-cross-references-9c6cd819cd"]
 ---

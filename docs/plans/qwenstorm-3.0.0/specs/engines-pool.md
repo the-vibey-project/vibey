@@ -2,7 +2,7 @@
 feat(engines)!: each project's engine pool follows ratified sub-doctrine 8.b
 
 ## Why
-Sub-doctrine 8.b (src/vibey_tools/gh/docs/doctrines.md, "8.b", ratified by the merge of #319)
+Sub-doctrine 8.b (docs/governance/doctrines.md, "8.b", ratified by the merge of #319)
 makes `qwenloop` and `opencode` always on and the paid engines (`claudeloop`, `codexloop`,
 `cursorloop`, `agyloop`) declared-only. The config schema already says so
 (src/vibey/domain/config.py:21 `DEFAULT_ENGINES = ("qwenloop", "opencode")`, :405-409 always

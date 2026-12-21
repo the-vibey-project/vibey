@@ -1,7 +1,7 @@
 ---
 id: skill-19-boot-and-firmware-on-arm-5425cd273b
 purpose: 19 boot and firmware on arm
-source: src/vibey_tools/skills/plugins/arm-architecture-deep-dive/skills/arm-system-architecture-boot-and-virtualization/SKILL.md
+source: plugins/arm-architecture-deep-dive/skills/arm-system-architecture-boot-and-virtualization/SKILL.md
 requires: ["skill-18-interconnect-57bd56eacf"]
 links: ["skill-20-virtualization-cb041ab467"]
 ---

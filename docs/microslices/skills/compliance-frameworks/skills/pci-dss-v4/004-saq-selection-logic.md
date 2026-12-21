@@ -1,7 +1,7 @@
 ---
 id: skill-saq-selection-logic-77fc1baf16
 purpose: saq selection logic
-source: src/vibey_tools/skills/plugins/compliance-frameworks/skills/pci-dss-v4/SKILL.md
+source: plugins/compliance-frameworks/skills/pci-dss-v4/SKILL.md
 requires: ["skill-the-12-requirements-6-goals-d9c3f07f60"]
 links: ["skill-key-new-requirements-in-pci-dss-v4-0-a080aded5a"]
 ---

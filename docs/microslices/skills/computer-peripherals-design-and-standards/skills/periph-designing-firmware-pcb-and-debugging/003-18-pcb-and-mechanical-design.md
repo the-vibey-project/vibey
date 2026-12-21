@@ -1,7 +1,7 @@
 ---
 id: skill-18-pcb-and-mechanical-design-60162855c8
 purpose: 18 pcb and mechanical design
-source: src/vibey_tools/skills/plugins/computer-peripherals-design-and-standards/skills/periph-designing-firmware-pcb-and-debugging/SKILL.md
+source: plugins/computer-peripherals-design-and-standards/skills/periph-designing-firmware-pcb-and-debugging/SKILL.md
 requires: ["skill-17-firmware-b57ef2da16"]
 links: ["skill-19-enumeration-and-debugging-5b93883665"]
 ---

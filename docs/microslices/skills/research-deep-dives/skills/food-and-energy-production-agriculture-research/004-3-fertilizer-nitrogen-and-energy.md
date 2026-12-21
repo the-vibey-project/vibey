@@ -1,7 +1,7 @@
 ---
 id: skill-3-fertilizer-nitrogen-and-energy-760f452c5a
 purpose: 3 fertilizer nitrogen and energy
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/food-and-energy-production-agriculture-research/SKILL.md
+source: plugins/research-deep-dives/skills/food-and-energy-production-agriculture-research/SKILL.md
 requires: ["skill-2-food-production-and-energy-demand-d1b1dfbb8c"]
 links: ["skill-4-farm-energy-efficiency-6ab4988965"]
 ---

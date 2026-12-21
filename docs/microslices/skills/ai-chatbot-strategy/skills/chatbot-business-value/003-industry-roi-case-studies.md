@@ -1,7 +1,7 @@
 ---
 id: skill-industry-roi-case-studies-7ceb70e74c
 purpose: industry roi case studies
-source: src/vibey_tools/skills/plugins/ai-chatbot-strategy/skills/chatbot-business-value/SKILL.md
+source: plugins/ai-chatbot-strategy/skills/chatbot-business-value/SKILL.md
 requires: ["skill-five-core-findings-on-chatbot-performance-4731507e2e"]
 links: ["skill-revenue-generation-vs-cost-reduction-the-framing-that-determines-roi-16046f75bb"]
 ---

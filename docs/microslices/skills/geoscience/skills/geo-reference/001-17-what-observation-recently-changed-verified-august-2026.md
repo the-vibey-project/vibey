@@ -1,7 +1,7 @@
 ---
 id: skill-17-what-observation-recently-changed-verified-august-2026-9368c67b72
 purpose: 17 what observation recently changed verified august 2026
-source: src/vibey_tools/skills/plugins/geoscience/skills/geo-reference/SKILL.md
+source: plugins/geoscience/skills/geo-reference/SKILL.md
 requires: []
 links: ["skill-18-misconceptions-c6b4d1624e"]
 ---

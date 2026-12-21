@@ -1,7 +1,7 @@
 ---
 id: skill-documentation-64c297e083
 purpose: documentation
-source: src/vibey_tools/skills/plugins/developer-experience/skills/devex-api-sdk-and-docs/SKILL.md
+source: plugins/developer-experience/skills/devex-api-sdk-and-docs/SKILL.md
 requires: ["skill-api-and-sdk-design-cf8d7a15ef"]
 links: []
 ---

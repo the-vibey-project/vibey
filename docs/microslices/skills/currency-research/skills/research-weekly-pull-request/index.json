@@ -2,7 +2,7 @@
   {
     "id": "skill-the-reviewer-is-the-constraint-48a2d90407",
     "purpose": "the reviewer is the constraint",
-    "source": "src/vibey_tools/skills/plugins/currency-research/skills/research-weekly-pull-request/SKILL.md",
+    "source": "plugins/currency-research/skills/research-weekly-pull-request/SKILL.md",
     "output": "docs/microslices/skills/currency-research/skills/research-weekly-pull-request/001-the-reviewer-is-the-constraint.md",
     "requires": [],
     "links": [
@@ -12,7 +12,7 @@
   {
     "id": "skill-when-nothing-changed-3430f94e37",
     "purpose": "when nothing changed",
-    "source": "src/vibey_tools/skills/plugins/currency-research/skills/research-weekly-pull-request/SKILL.md",
+    "source": "plugins/currency-research/skills/research-weekly-pull-request/SKILL.md",
     "output": "docs/microslices/skills/currency-research/skills/research-weekly-pull-request/002-when-nothing-changed.md",
     "requires": [
       "skill-the-reviewer-is-the-constraint-48a2d90407"
@@ -24,7 +24,7 @@
   {
     "id": "skill-branch-and-commit-bdefcd18d1",
     "purpose": "branch and commit",
-    "source": "src/vibey_tools/skills/plugins/currency-research/skills/research-weekly-pull-request/SKILL.md",
+    "source": "plugins/currency-research/skills/research-weekly-pull-request/SKILL.md",
     "output": "docs/microslices/skills/currency-research/skills/research-weekly-pull-request/003-branch-and-commit.md",
     "requires": [
       "skill-when-nothing-changed-3430f94e37"
@@ -36,7 +36,7 @@
   {
     "id": "skill-the-pull-request-body-3b66f6bf25",
     "purpose": "the pull request body",
-    "source": "src/vibey_tools/skills/plugins/currency-research/skills/research-weekly-pull-request/SKILL.md",
+    "source": "plugins/currency-research/skills/research-weekly-pull-request/SKILL.md",
     "output": "docs/microslices/skills/currency-research/skills/research-weekly-pull-request/004-the-pull-request-body.md",
     "requires": [
       "skill-branch-and-commit-bdefcd18d1"
@@ -48,7 +48,7 @@
   {
     "id": "skill-scope-limits-for-an-unattended-run-8f24808388",
     "purpose": "scope limits for an unattended run",
-    "source": "src/vibey_tools/skills/plugins/currency-research/skills/research-weekly-pull-request/SKILL.md",
+    "source": "plugins/currency-research/skills/research-weekly-pull-request/SKILL.md",
     "output": "docs/microslices/skills/currency-research/skills/research-weekly-pull-request/005-scope-limits-for-an-unattended-run.md",
     "requires": [
       "skill-the-pull-request-body-3b66f6bf25"
@@ -60,7 +60,7 @@
   {
     "id": "skill-failure-and-partial-results-470445eadf",
     "purpose": "failure and partial results",
-    "source": "src/vibey_tools/skills/plugins/currency-research/skills/research-weekly-pull-request/SKILL.md",
+    "source": "plugins/currency-research/skills/research-weekly-pull-request/SKILL.md",
     "output": "docs/microslices/skills/currency-research/skills/research-weekly-pull-request/006-failure-and-partial-results.md",
     "requires": [
       "skill-scope-limits-for-an-unattended-run-8f24808388"

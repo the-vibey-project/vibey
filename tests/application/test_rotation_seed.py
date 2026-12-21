@@ -11,8 +11,8 @@ from tests.application.test_wind_down import (
     _ledger_events,
     _RecordingLedgerWriter,
 )
-from vibey.application.rotation_seed import ROTATION_SEED_GATE_KIND, RotationSeedService
-from vibey.domain.engine import EngineId
+from vibey.application.engine.services.rotation_seed_service import RotationSeedService
+from vibey.domain.engine.models.engine_id import EngineId
 
 
 def _job(project_id: UUID, assigned: str | None):  # type: ignore[no-untyped-def]
@@ -76,7 +76,7 @@ async def test_a_gate_that_fails_even_in_full_transcript_mode_is_a_human_gate(
     )
 
     assert seed is not None and seed.prompt == ""
-    assert seed.gate is not None and seed.gate.kind == ROTATION_SEED_GATE_KIND
+    assert seed.gate is not None and seed.gate.kind == RotationSeedService.ROTATION_SEED_GATE_KIND
     assert "claudeloop" in seed.gate.prompt and "gptossloop" in seed.gate.prompt
     assert seed.gate_mode == "human"
 

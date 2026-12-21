@@ -6,7 +6,7 @@ build(hooks): a push runs the suite once, as one harness request with its four c
   (`.pre-commit-config.yaml:11-24`) and `coverage-gates` (`:40-45`). The file's own comment says a
   push once ran it three times (`:20-23`), and that `test-suite` survives only so that a plain test
   failure is reported as itself.
-- **Under 8.e** (ratified, `src/vibey_tools/gh/docs/doctrines.md:274-277`) those are two
+- **Under 8.e** (ratified, `docs/governance/doctrines.md:274-277`) those are two
   selections, so two runs, one after the other, on a machine that allows one at a time.
 - **Under draft ADR-0045 §8 and §10,** one request carries the four gates, and its answer reports
   test failures and gate failures separately (harness-T15b's report), so `test-suite`'s one reason
@@ -15,7 +15,7 @@ build(hooks): a push runs the suite once, as one harness request with its four c
   `pre-push.local` → `framework-hook.sh` → the pre-commit framework (`.githooks/pre-push:116-118`,
   `.githooks/pre-push.local:5`, `.githooks/framework-hook.sh:55-58`). So the routing belongs in the
   framework config the chain reaches, and **no vibey-gh template changes**: vibey-gh manages
-  `commit-msg` and `pre-push` only (`src/vibey_tools/gh/vibey_gh/install.py:34`) and compares them
+  `commit-msg` and `pre-push` only (`src/vibey/infrastructure/gh/install.py:34`) and compares them
   with their templates (`:639`).
 
 ## Required behaviour
@@ -66,7 +66,7 @@ build(hooks): a push runs the suite once, as one harness request with its four c
     uv run pre-commit validate-config
     uv run ruff check . && uv run ruff format --check .
     uv run pytest -q -p no:cacheprovider tests/meta tests/infrastructure/test_worktree_hooks.py
-    (cd src/vibey_tools/gh && uv run python -m pytest -q -p no:cacheprovider)
+    (cd src/vibey/infrastructure/gh && uv run python -m pytest -q -p no:cacheprovider)
     uv run pre-commit run coverage-gates --hook-stage pre-push
 
 ## Out of scope

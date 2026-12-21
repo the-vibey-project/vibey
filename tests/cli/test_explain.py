@@ -5,10 +5,10 @@ from __future__ import annotations
 
 from typer.testing import CliRunner
 
-from vibey.cli.error_catalog import ErrorCatalog
-from vibey.cli.explain import PAGE, ErrorExplainer
-from vibey.cli.interfaces.explainer_interface import ErrorExplainerInterface
-from vibey.cli.main import app
+from vibey.cli.engine.controllers.main import Main
+from vibey.cli.engine.services.error_catalog import ErrorCatalog
+from vibey.cli.engine.services.error_explainer import ErrorExplainer
+from vibey.cli.engine.services.interfaces.error_explainer_interface import ErrorExplainerInterface
 
 runner = CliRunner(env={"_TYPER_FORCE_DISABLE_TERMINAL": "1"})
 
@@ -30,7 +30,7 @@ def test_a_code_prints_its_title_cause_fix_and_page() -> None:
     assert text.splitlines()[0] == "E0001  One"
     assert "Raised as a.One" in text and "  It broke.\n\n  Twice." in text
     assert "What to do\n  Mend it." in text
-    assert text.endswith(f"{PAGE}#e0001")
+    assert text.endswith(f"{ErrorExplainer.PAGE}#e0001")
     assert "retired" not in text
 
 
@@ -52,13 +52,13 @@ def test_listing_names_every_coded_entry_and_no_abstract_base() -> None:
 
 def test_the_command_explains_without_a_database(monkeypatch) -> None:
     monkeypatch.delenv("VIBEY_PG_URL", raising=False)
-    done = runner.invoke(app, ["explain", "E0003"])
+    done = runner.invoke(Main.app, ["explain", "E0003"])
     assert done.exit_code == 0 and "VIBEY_PG_URL" in done.output
 
 
 def test_the_command_lists_and_rejects_bad_input() -> None:
-    assert "E0001" in runner.invoke(app, ["explain", "--list"]).output
-    nothing = runner.invoke(app, ["explain"])
+    assert "E0001" in runner.invoke(Main.app, ["explain", "--list"]).output
+    nothing = runner.invoke(Main.app, ["explain"])
     assert nothing.exit_code == 2 and "give a code" in nothing.output
-    unknown = runner.invoke(app, ["explain", "E9999"])
+    unknown = runner.invoke(Main.app, ["explain", "E9999"])
     assert unknown.exit_code == 2 and "no error has the code" in unknown.output

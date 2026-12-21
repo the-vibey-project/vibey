@@ -1,7 +1,7 @@
 ---
 id: skill-14-major-recurring-errors-9906ea784c
 purpose: 14 major recurring errors
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-a-agriculture-and-farming-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-a-agriculture-and-farming-deep-dive/SKILL.md
 requires: ["skill-13-integrated-farm-design-72bd92326f"]
 links: ["skill-15-core-source-set-62586c28bd"]
 ---

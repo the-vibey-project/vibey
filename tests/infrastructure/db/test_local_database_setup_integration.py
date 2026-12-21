@@ -16,10 +16,12 @@ import asyncpg
 import pytest
 
 from tests.db_roles import ClusterParameterAclLock
-from vibey.domain.local_database import LocalDatabaseNames, PgPass, PgPassEntry
-from vibey.infrastructure.db.local_database_setup import LocalDatabaseSetup
-from vibey.infrastructure.db.pgpass_file import PgPassFile
-from vibey.infrastructure.db.postgres_admin import PostgresAdmin
+from vibey.domain.engine.models.pg_pass_entry import PgPassEntry
+from vibey.domain.engine.services.local_database_names import LocalDatabaseNames
+from vibey.domain.engine.services.pg_pass import PgPass
+from vibey.infrastructure.engine.repositories.local_database_setup import LocalDatabaseSetup
+from vibey.infrastructure.engine.repositories.pg_pass_file import PgPassFile
+from vibey.infrastructure.engine.repositories.postgres_admin import PostgresAdmin
 
 pytestmark = pytest.mark.skipif(shutil.which("psql") is None, reason="psql is not installed")
 

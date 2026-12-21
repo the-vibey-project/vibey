@@ -1,7 +1,7 @@
 ---
 id: skill-11-macos-boot-launch-storage-and-security-b2733bc5f1
 purpose: 11 macos boot launch storage and security
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-b-linux-macos-internals-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-b-linux-macos-internals-deep-dive/SKILL.md
 requires: ["skill-10-macos-architecture-f5c0d0844a"]
 links: ["skill-12-drivers-and-system-extensions-650eeda3a2"]
 ---

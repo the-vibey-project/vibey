@@ -1,7 +1,7 @@
 ---
 id: skill-architecture-decision-records-adrs-e3a998da3f
 purpose: architecture decision records adrs
-source: src/vibey_tools/skills/plugins/agile-delivery/skills/security-first-agile/SKILL.md
+source: plugins/agile-delivery/skills/security-first-agile/SKILL.md
 requires: ["skill-team-health-checks-3c85ebd381"]
 links: ["skill-sprint-planning-checklist-with-security-gates-8a5ff01814"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-3-eastern-orthodox-asceticism-hesychasm-and-sobriety-670aebe962
 purpose: 3 eastern orthodox asceticism hesychasm and sobriety
-source: src/vibey_tools/skills/plugins/individual-social-philosophy/skills/theological-and-historical-sources/SKILL.md
+source: plugins/individual-social-philosophy/skills/theological-and-historical-sources/SKILL.md
 requires: ["skill-2-catholic-scholasticism-and-monasticism-aquinas-and-aelred-eb10d63c40"]
 links: ["skill-4-protestant-casuistry-and-ecclesiology-bonhoeffer-and-lewis-3d9d9e2302"]
 ---

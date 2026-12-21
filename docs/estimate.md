@@ -4,7 +4,7 @@ description: "The last published delivery forecast for this repository: a genera
 
 <!-- Everything above "## Current estimate" except the two "Recorded at" and "Source
 fingerprint" lines is written by hand. `vibey-gh forecast` rewrites this whole file
-(`DeliveryEstimateLedger.write_report` in src/vibey_tools/gh/vibey_gh/estimate_ledger.py), so
+(`DeliveryEstimateLedger.write_report` in src/vibey/infrastructure/gh/estimate_ledger.py), so
 this header is lost at the next refresh unless the generator learns to emit it. -->
 
 # Read the current delivery estimate, and its date

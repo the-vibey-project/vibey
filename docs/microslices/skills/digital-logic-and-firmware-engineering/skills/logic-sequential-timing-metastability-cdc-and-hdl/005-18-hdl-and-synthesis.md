@@ -1,7 +1,7 @@
 ---
 id: skill-18-hdl-and-synthesis-14bb09b7b7
 purpose: 18 hdl and synthesis
-source: src/vibey_tools/skills/plugins/digital-logic-and-firmware-engineering/skills/logic-sequential-timing-metastability-cdc-and-hdl/SKILL.md
+source: plugins/digital-logic-and-firmware-engineering/skills/logic-sequential-timing-metastability-cdc-and-hdl/SKILL.md
 requires: ["skill-17-clock-domain-crossing-70ed7c2afb"]
 links: ["skill-19-test-and-dft-d86b5ec164"]
 ---

@@ -2,7 +2,7 @@
 fix(surfaces): the Matrix, Wazuh and Kannel send adapters bound every call with a timeout
 
 ## Why
-Doctrine 10 (`src/vibey_tools/gh/docs/doctrines.md:366-369`): never assumed, always self-healed
+Doctrine 10 (`docs/governance/doctrines.md:366-369`): never assumed, always self-healed
 around. The three one-way send adapters call their opener with no timeout (gap K3; ADR-0047
 `specs/ADR-surface-lanes.md:562`). Anchors at integration `d3b4a388`:
 - `src/vibey/infrastructure/messaging/matrix.py:44`

@@ -1,0 +1,68 @@
+# Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
+
+import json
+
+import asyncpg
+
+from vibey.application.engine.contracts.job_record import JobRecord
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.services.failure_signature import FailureSignature
+from vibey.infrastructure.engine.repositories.interfaces.postgres_job_failure_history_interface import (
+    PostgresJobFailureHistoryInterface,
+)
+from vibey.infrastructure.engine.repositories.job_failure_history_support import (
+    JobFailureHistorySupport,
+)
+from vibey.infrastructure.engine.repositories.ledger_repository import LedgerRepository
+from vibey.infrastructure.engine.services.interfaces.event_appender_interface import (
+    EventAppenderInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.job_failed_draft_builder_interface import (
+    JobFailedDraftBuilderInterface,
+)
+
+
+class PostgresJobFailureHistory(PostgresJobFailureHistoryInterface):
+    """Records a job's failures and reads its most recent ones back."""
+
+    def __init__(
+        self,
+        pool: asyncpg.Pool,
+        *,
+        drafts: JobFailedDraftBuilderInterface | None = None,
+        appender: EventAppenderInterface = LedgerRepository.default_event_appender(),
+    ) -> None:
+        if drafts is None:
+            drafts = JobFailureHistorySupport.job_failed_drafts()
+        self._pool = pool
+        self._drafts = drafts
+        self._appender = appender
+
+    async def record(self, job: JobRecord, signature: FailureSignature, *, detail: str) -> None:
+        if not isinstance(job.phase, Phase):
+            # The claim never hands out a job whose phase this vibey does not know
+            # (vibey#287), so nothing reaches here with one; writers stay strict anyway.
+            raise ValueError(f"job {job.id} is in phase {job.phase.value!r}, unknown here")
+        async with self._pool.acquire() as conn, conn.transaction():
+            now = await conn.fetchval("SELECT now()")
+            await self._appender.append(
+                conn, self._drafts.draft(job, signature, detail=detail, phase=job.phase, at=now)
+            )
+
+    async def recent(self, job: JobRecord, *, limit: int) -> tuple[FailureSignature, ...]:
+
+        async with self._pool.acquire() as conn:
+            rows = await conn.fetch(
+                JobFailureHistorySupport._RECENT,
+                job.project_id,
+                EventKind.JOB_FAILED.value,
+                job.id,
+                limit,
+            )
+        found: list[FailureSignature] = []
+        for row in rows:
+            signature = FailureSignature.from_payload(json.loads(row["payload"]))
+            if signature is not None:
+                found.append(signature)
+        return tuple(found)

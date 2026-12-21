@@ -8,11 +8,13 @@ import pytest
 import typer
 from typer.testing import CliRunner
 
-from vibey.bootstrap import DatabaseNotConfigured
-from vibey.cli import main as cli_main
-from vibey.cli.up import UpCommand
-from vibey.infrastructure.postgres import PostgresInstallResult, PostgresStatus
-from vibey.infrastructure.worker_processes import ProcessInfo, StopPlan
+from vibey.bootstrap.engine.models.database_not_configured import DatabaseNotConfigured
+from vibey.cli.engine.controllers.main import Main
+from vibey.cli.engine.services.up_command import UpCommand
+from vibey.infrastructure.engine.models.postgres_install_result import PostgresInstallResult
+from vibey.infrastructure.engine.models.postgres_status import PostgresStatus
+from vibey.infrastructure.engine.models.process_info import ProcessInfo
+from vibey.infrastructure.engine.models.stop_plan import StopPlan
 
 LOG = Path("/state/vibey/worker.log")
 
@@ -349,10 +351,10 @@ def test_the_cli_wires_up_to_the_command(monkeypatch: pytest.MonkeyPatch) -> Non
         def run(self, **kwargs: object) -> None:
             calls.append(kwargs)
 
-    monkeypatch.setattr(cli_main, "UP", Recorder())
+    monkeypatch.setattr(Main, "UP", Recorder())
 
     result = CliRunner().invoke(
-        cli_main.app,
+        Main.app,
         [
             "up",
             "--timeout",
@@ -388,9 +390,9 @@ def test_the_cli_renders_an_unset_dsn_as_a_message(monkeypatch: pytest.MonkeyPat
         def run(self, **kwargs: object) -> None:
             raise DatabaseNotConfigured
 
-    monkeypatch.setattr(cli_main, "UP", Refuses())
+    monkeypatch.setattr(Main, "UP", Refuses())
 
-    result = CliRunner().invoke(cli_main.app, ["up"])
+    result = CliRunner().invoke(Main.app, ["up"])
 
     assert result.exit_code != 0
     assert "VIBEY_PG_URL" in result.output

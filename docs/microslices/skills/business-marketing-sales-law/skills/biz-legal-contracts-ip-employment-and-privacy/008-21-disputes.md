@@ -1,7 +1,7 @@
 ---
 id: skill-21-disputes-ccd2ccca70
 purpose: 21 disputes
-source: src/vibey_tools/skills/plugins/business-marketing-sales-law/skills/biz-legal-contracts-ip-employment-and-privacy/SKILL.md
+source: plugins/business-marketing-sales-law/skills/biz-legal-contracts-ip-employment-and-privacy/SKILL.md
 requires: ["skill-20-consumer-protection-and-marketing-law-df7d02739d"]
 links: []
 ---

@@ -11,10 +11,10 @@ from uuid import UUID
 
 import pytest
 
-from vibey.domain.interfaces.loop_capabilities_interface import (
+from vibey.domain.engine.services.interfaces.loop_capabilities_record_interface import (
     LoopCapabilitiesRecordInterface,
 )
-from vibey.domain.loop_capabilities import LOOP_CAPABILITIES_RECORD, LoopCapabilitiesRecord
+from vibey.domain.engine.services.loop_capabilities_record import LoopCapabilitiesRecord
 
 RUN_ID = UUID("6b1f9c2e-0d3a-4c55-9a8e-2f7b1c3d4e5f")
 DIGEST = "sha256:" + "0f" * 32
@@ -29,12 +29,16 @@ COUNTS: dict[str, int] = {
 
 
 def test_the_record_satisfies_its_interface() -> None:
-    assert isinstance(LOOP_CAPABILITIES_RECORD, LoopCapabilitiesRecordInterface)
-    assert isinstance(LOOP_CAPABILITIES_RECORD, LoopCapabilitiesRecord)
+    assert isinstance(
+        LoopCapabilitiesRecord.loop_capabilities_record(), LoopCapabilitiesRecordInterface
+    )
+    assert isinstance(LoopCapabilitiesRecord.loop_capabilities_record(), LoopCapabilitiesRecord)
 
 
 def test_the_payload_holds_only_the_digest_ids_and_counts() -> None:
-    payload = LOOP_CAPABILITIES_RECORD.payload(run_id=RUN_ID, digest=DIGEST, **COUNTS)
+    payload = LoopCapabilitiesRecord.loop_capabilities_record().payload(
+        run_id=RUN_ID, digest=DIGEST, **COUNTS
+    )
 
     assert payload == {
         "run_id": str(RUN_ID),
@@ -48,14 +52,18 @@ def test_the_payload_holds_only_the_digest_ids_and_counts() -> None:
     }
     # A server's command, URL and environment are never passed in, so no value can carry
     # them: the signature names only the run, the digest and the counts.
-    parameters = set(inspect.signature(LOOP_CAPABILITIES_RECORD.payload).parameters)
+    parameters = set(
+        inspect.signature(LoopCapabilitiesRecord.loop_capabilities_record().payload).parameters
+    )
     assert parameters == {"run_id", "digest", *COUNTS}
     assert not parameters & {"command", "url", "env", "env_allow", "args", "headers"}
 
 
 def test_zero_counts_are_a_record_of_an_empty_snapshot() -> None:
     zeros = dict.fromkeys(COUNTS, 0)
-    payload = LOOP_CAPABILITIES_RECORD.payload(run_id=RUN_ID, digest=DIGEST, **zeros)
+    payload = LoopCapabilitiesRecord.loop_capabilities_record().payload(
+        run_id=RUN_ID, digest=DIGEST, **zeros
+    )
     assert [payload[key] for key in payload if key not in {"run_id", "digest"}] == [0] * 6
 
 
@@ -80,7 +88,9 @@ def test_a_malformed_digest_or_negative_count_is_refused(
     digest: str, counts: dict[str, int], names: str
 ) -> None:
     with pytest.raises(ValueError, match=names):
-        LOOP_CAPABILITIES_RECORD.payload(run_id=RUN_ID, digest=digest, **counts)
+        LoopCapabilitiesRecord.loop_capabilities_record().payload(
+            run_id=RUN_ID, digest=digest, **counts
+        )
 
 
 @pytest.mark.parametrize("name", sorted(COUNTS))
@@ -88,4 +98,6 @@ def test_a_malformed_digest_or_negative_count_is_refused(
 def test_a_boolean_is_not_a_count(name: str, value: bool) -> None:
     counts = {**COUNTS, name: value}
     with pytest.raises(ValueError, match=name):
-        LOOP_CAPABILITIES_RECORD.payload(run_id=RUN_ID, digest=DIGEST, **counts)
+        LoopCapabilitiesRecord.loop_capabilities_record().payload(
+            run_id=RUN_ID, digest=DIGEST, **counts
+        )

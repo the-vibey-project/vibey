@@ -1,7 +1,7 @@
 ---
 id: skill-21-conflict-analysis-and-escalation-70c084821b
 purpose: 21 conflict analysis and escalation
-source: src/vibey_tools/skills/plugins/negotiation-and-conflict-resolution/skills/negot-conflict-analysis-mediation-adr-workplace-and-ethics/SKILL.md
+source: plugins/negotiation-and-conflict-resolution/skills/negot-conflict-analysis-mediation-adr-workplace-and-ethics/SKILL.md
 requires: []
 links: ["skill-22-mediation-360073fabc"]
 ---

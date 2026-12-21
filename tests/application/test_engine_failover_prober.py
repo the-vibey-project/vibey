@@ -7,26 +7,23 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid4
 
-from vibey.application.dto import (
-    EngineFailoverDecision,
-    EngineProbeOutcome,
-    HumanGateRecord,
-    HumanGateRequest,
-    ProcessResult,
-)
-from vibey.application.engine_failover_prober import EngineFailoverProber
-from vibey.application.failover_handoff_gate import FailoverHandoffGate
-from vibey.application.interfaces.engine_failover_coordinator_interface import (
+from vibey.application.engine.contracts.engine_failover_decision import EngineFailoverDecision
+from vibey.application.engine.contracts.engine_probe_outcome import EngineProbeOutcome
+from vibey.application.engine.contracts.human_gate_record import HumanGateRecord
+from vibey.application.engine.contracts.human_gate_request import HumanGateRequest
+from vibey.application.engine.contracts.process_result import ProcessResult
+from vibey.application.engine.services.engine_failover_prober import EngineFailoverProber
+from vibey.application.engine.services.failover_handoff_gate import FailoverHandoffGate
+from vibey.application.engine.services.interfaces.engine_failover_prober_interface import (
     EngineFailoverProberInterface,
 )
-from vibey.domain.engine import EngineId
-from vibey.domain.failover import (
-    FailoverKind,
-    FailoverRecord,
-    FailoverSettings,
-    FailoverStatus,
-)
-from vibey.domain.handoff import GateMode, GateResult
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.failover_kind import FailoverKind
+from vibey.domain.engine.models.failover_record import FailoverRecord
+from vibey.domain.engine.models.failover_settings import FailoverSettings
+from vibey.domain.engine.models.gate_mode import GateMode
+from vibey.domain.engine.models.gate_result import GateResult
+from vibey.domain.engine.services.failover_status import FailoverStatus
 
 NOW = datetime(2026, 12, 18, 9, 0, tzinfo=UTC)
 PROJECT = uuid4()
@@ -64,9 +61,9 @@ class Service:
         self.records.append(FailoverRecord(FailoverKind.FAILED_OVER, NOW, payload))
 
     async def status(self, project_id: UUID) -> FailoverStatus:
-        from vibey.domain.failover import FAILOVER_POLICY
+        from vibey.domain.engine.services.failover import Failover
 
-        return FAILOVER_POLICY.status(self.records)
+        return Failover.failover_policy().status(self.records)
 
     async def record_probe(
         self, project_id: UUID, *, engine: EngineId, ok: bool, detail: str = ""

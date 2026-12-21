@@ -1,7 +1,7 @@
 ---
 id: skill-advanced-architectures-9d808ee3d6
 purpose: advanced architectures
-source: src/vibey_tools/skills/plugins/ai-and-data/skills/ai-ml-landscape/SKILL.md
+source: plugins/ai-and-data/skills/ai-ml-landscape/SKILL.md
 requires: ["skill-mlops-infrastructure-65bf7541d8"]
 links: ["skill-safety-alignment-governance-f1d8565664"]
 ---

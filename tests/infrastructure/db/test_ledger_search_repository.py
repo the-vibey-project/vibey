@@ -9,34 +9,38 @@ from uuid import UUID, uuid4
 import asyncpg
 import pytest
 
-from vibey.application.interfaces import LedgerSearch
-from vibey.domain.engine import EngineId
-from vibey.domain.ledger import (
-    EventKind,
-    LedgerEvent,
-    Provenance,
-    UnrecognizedEventKind,
-    digest_event,
+from vibey.application.engine.services.interfaces.ledger_search_interface import (
+    LedgerSearchInterface,
 )
-from vibey.domain.ledger_query import (
-    SELF_ACTOR,
-    Actor,
-    ActorScope,
-    LedgerQuery,
+from vibey.domain.engine.models.actor import Actor
+from vibey.domain.engine.models.actor_scope import ActorScope
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.ledger_event import LedgerEvent
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.models.unrecognized_event_kind import UnrecognizedEventKind
+from vibey.domain.engine.services.ledger import Ledger
+from vibey.domain.engine.services.ledger_query import LedgerQuery
+from vibey.infrastructure.engine.models.event_row_mapper import (
+    EventRowMapper,
 )
-from vibey.domain.phase import Phase
-from vibey.infrastructure.db.interfaces import (
-    EventRowMapperInterface,
-    LedgerSearchCompilerInterface,
-    SearchStatementInterface,
+from vibey.infrastructure.engine.models.ledger_event_draft import LedgerEventDraft
+from vibey.infrastructure.engine.models.search_statement import (
+    SearchStatement,
 )
-from vibey.infrastructure.db.ledger_repository import EVENT_ROWS, PostgresLedgerRepository
-from vibey.infrastructure.db.ledger_search_repository import (
-    LEDGER_SEARCH_SQL,
-    LedgerSearchCompiler,
+from vibey.infrastructure.engine.repositories.ledger_repository import LedgerRepository
+from vibey.infrastructure.engine.repositories.ledger_search_compiler import LedgerSearchCompiler
+from vibey.infrastructure.engine.repositories.ledger_search_repository import LedgerSearchRepository
+from vibey.infrastructure.engine.repositories.postgres_ledger_repository import (
+    PostgresLedgerRepository,
+)
+from vibey.infrastructure.engine.repositories.postgres_ledger_search_repository import (
     PostgresLedgerSearchRepository,
 )
-from vibey.infrastructure.engines.tailer import LedgerEventDraft
+from vibey.infrastructure.engine.services.interfaces.ledger_search_compiler_interface import (
+    LedgerSearchCompilerInterface,
+)
 
 T0 = datetime(2026, 9, 18, 12, 0, tzinfo=UTC)
 
@@ -63,7 +67,7 @@ def _draft(
         provenance=provenance,
         produced_at=T0 + timedelta(minutes=at),
         payload=body,
-        digest=digest_event(body),
+        digest=Ledger.digest_event(body),
     )
 
 
@@ -101,7 +105,7 @@ def test_no_criteria_is_the_project_newest_first() -> None:
 
 def test_every_criterion_is_a_placeholder_and_every_value_an_argument() -> None:
     project_id, event_id = uuid4(), uuid4()
-    digest = digest_event({})
+    digest = Ledger.digest_event({})
     query = LedgerQuery(
         event_id=event_id,
         digest=digest,
@@ -174,17 +178,17 @@ def test_nothing_a_searcher_types_reaches_the_sql_text() -> None:
 
 
 def test_the_seams_are_satisfied() -> None:
-    statement = LEDGER_SEARCH_SQL.compile(uuid4(), LedgerQuery(), fetch=1)
-    assert isinstance(LEDGER_SEARCH_SQL, LedgerSearchCompilerInterface)
-    assert isinstance(statement, SearchStatementInterface)
-    assert isinstance(EVENT_ROWS, EventRowMapperInterface)
+    statement = LedgerSearchRepository.ledger_search_sql().compile(uuid4(), LedgerQuery(), fetch=1)
+    assert isinstance(LedgerSearchRepository.ledger_search_sql(), LedgerSearchCompilerInterface)
+    assert isinstance(statement, SearchStatement)
+    assert isinstance(LedgerRepository.event_rows(), EventRowMapper)
 
 
 # -- against Postgres -------------------------------------------------------
 
 
 async def test_the_repository_is_the_application_port(migrated_pool: asyncpg.Pool) -> None:
-    assert isinstance(PostgresLedgerSearchRepository(migrated_pool), LedgerSearch)
+    assert isinstance(PostgresLedgerSearchRepository(migrated_pool), LedgerSearchInterface)
 
 
 async def test_no_criteria_returns_the_latest_events_oldest_first(
@@ -222,7 +226,7 @@ async def test_a_digest_matches_every_record_with_that_payload(
     migrated_pool: asyncpg.Pool, project_id: UUID
 ) -> None:
     await _seed(migrated_pool, project_id)
-    empty = LedgerQuery(digest=digest_event({}))
+    empty = LedgerQuery(digest=Ledger.digest_event({}))
     assert await _seqs(migrated_pool, project_id, empty) == [2, 5]
 
 
@@ -231,7 +235,7 @@ async def test_a_digest_matches_every_record_with_that_payload(
     [
         (Actor(ActorScope.ENGINE, "claudeloop"), [4, 5, 6]),
         (Actor(ActorScope.ENGINE, "codexloop"), [3]),
-        (Actor(ActorScope.SELF, SELF_ACTOR), [1, 2]),
+        (Actor(ActorScope.SELF, LedgerQuery.SELF_ACTOR), [1, 2]),
         (Actor(ActorScope.PROVENANCE, "trusted"), [1, 2]),
         (Actor(ActorScope.PROVENANCE, "untrusted"), [5]),
     ],
@@ -284,7 +288,7 @@ async def test_a_kind_a_newer_vibey_wrote_is_found_and_read_back(
             project_id,
             T0 + timedelta(minutes=6),
             json.dumps(payload),
-            digest_event(payload),
+            Ledger.digest_event(payload),
         )
 
     everything = await PostgresLedgerSearchRepository(migrated_pool).search(
@@ -341,7 +345,7 @@ async def test_a_search_never_crosses_into_another_project(
     await _seed(migrated_pool, other_id)
 
     everything = await PostgresLedgerSearchRepository(migrated_pool).search(
-        project_id, LedgerQuery(digest=digest_event({}))
+        project_id, LedgerQuery(digest=Ledger.digest_event({}))
     )
     assert {e.project_id for e in everything.events} == {project_id}
 
@@ -366,12 +370,10 @@ async def test_a_substituted_compiler_and_row_mapper_are_used(
     class _Rows:
         def to_event(self, row: asyncpg.Record) -> LedgerEvent:
             seen.append(str(row["event_id"]))
-            return EVENT_ROWS.to_event(row)
+            return LedgerRepository.event_rows().to_event(row)
 
     class _OnlyTheFirst:
-        def compile(
-            self, project_id: UUID, query: LedgerQuery, *, fetch: int
-        ) -> SearchStatementInterface:
+        def compile(self, project_id: UUID, query: LedgerQuery, *, fetch: int) -> SearchStatement:
             return LedgerSearchCompiler().compile(
                 project_id, LedgerQuery(event_id=events[0].event_id), fetch=fetch
             )

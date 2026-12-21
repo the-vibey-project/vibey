@@ -8,33 +8,30 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 from uuid import UUID, uuid4
 
-from vibey.application.dto import ProjectRecord
-from vibey.application.interfaces.media import MediaProviderError, MediaProviderUnavailable
-from vibey.domain.budget import BudgetLedger
-from vibey.domain.config import MediaConfig
-from vibey.domain.media import (
-    CostEstimate,
-    MediaArtifact,
-    MediaAssetRecord,
-    MediaGenerationRequest,
-    MediaJob,
-    MediaJobState,
-    MediaProviderDescriptor,
-    ModerationResult,
-    ModerationVerdict,
-)
-from vibey.domain.phase import Phase
-from vibey.domain.visual import (
-    MediaManifestEntry,
-    MediaModality,
-    ScreenSurface,
-    SurfaceAction,
-    VisualInventory,
-)
-from vibey.domain.visual_review import MediaDecisionRecord
+from vibey.application.engine.contracts.project_record import ProjectRecord
+from vibey.application.engine.models.media_provider_error import MediaProviderError
+from vibey.application.engine.models.media_provider_unavailable import MediaProviderUnavailable
+from vibey.domain.engine.models.cost_estimate import CostEstimate
+from vibey.domain.engine.models.media_artifact import MediaArtifact
+from vibey.domain.engine.models.media_asset_record import MediaAssetRecord
+from vibey.domain.engine.models.media_decision_record import MediaDecisionRecord
+from vibey.domain.engine.models.media_job import MediaJob
+from vibey.domain.engine.models.media_job_state import MediaJobState
+from vibey.domain.engine.models.media_manifest_entry import MediaManifestEntry
+from vibey.domain.engine.models.media_modality import MediaModality
+from vibey.domain.engine.models.media_provider_descriptor import MediaProviderDescriptor
+from vibey.domain.engine.models.moderation_result import ModerationResult
+from vibey.domain.engine.models.moderation_verdict import ModerationVerdict
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.screen_surface import ScreenSurface
+from vibey.domain.engine.models.surface_action import SurfaceAction
+from vibey.domain.engine.services.budget_ledger import BudgetLedger
+from vibey.domain.engine.services.media_config import MediaConfig
+from vibey.domain.engine.services.media_generation_request import MediaGenerationRequest
+from vibey.domain.engine.services.visual_inventory import VisualInventory
 
 if TYPE_CHECKING:
-    from vibey.application.visual_asset_evidence import VisualAssetEvidence
+    from vibey.application.engine.services.visual_asset_evidence import VisualAssetEvidence
 
 NOW = datetime.now(UTC)
 
@@ -305,7 +302,7 @@ class FakeGates:
     async def latest_for_job(self, job_id: UUID, *, include_queue_gates: bool = False):  # type: ignore[no-untyped-def]
         if not self.exists:
             return None
-        from vibey.application.dto import HumanGateRecord
+        from vibey.application.engine.contracts.human_gate_record import HumanGateRecord
 
         return HumanGateRecord(
             gate_id=uuid4(),
@@ -331,8 +328,8 @@ def asset_evidence(
     assets: FakeAssets | None = None, reviews: FakeReviews | None = None
 ) -> "VisualAssetEvidence":
     """The visual-ready guard's asset evidence over in-memory stores."""
-    from vibey.application.media_review_handler import MediaReviewState
-    from vibey.application.visual_asset_evidence import VisualAssetEvidence
+    from vibey.application.engine.services.media_review_state import MediaReviewState
+    from vibey.application.engine.services.visual_asset_evidence import VisualAssetEvidence
 
     return VisualAssetEvidence(
         state=MediaReviewState(assets=assets or FakeAssets(), reviews=reviews or FakeReviews())

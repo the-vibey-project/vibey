@@ -1,7 +1,7 @@
 ---
 id: skill-the-default-answer-is-no-change-bdce511c63
 purpose: the default answer is no change
-source: src/vibey_tools/skills/plugins/currency-research/skills/research-currency-audit-method/SKILL.md
+source: plugins/currency-research/skills/research-currency-audit-method/SKILL.md
 requires: []
 links: ["skill-the-three-durability-tiers-ae599ef06b"]
 ---

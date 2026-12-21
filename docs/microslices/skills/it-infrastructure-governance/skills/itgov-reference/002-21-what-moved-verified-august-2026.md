@@ -1,7 +1,7 @@
 ---
 id: skill-21-what-moved-verified-august-2026-8c0fdd1272
 purpose: 21 what moved verified august 2026
-source: src/vibey_tools/skills/plugins/it-infrastructure-governance/skills/itgov-reference/SKILL.md
+source: plugins/it-infrastructure-governance/skills/itgov-reference/SKILL.md
 requires: ["skill-20-anti-patterns-fd49d45826"]
 links: ["skill-22-misconceptions-6ceb4cacbe"]
 ---

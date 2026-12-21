@@ -1,7 +1,7 @@
 ---
 id: skill-16-recommended-learning-sequence-a9e4f70e4a
 purpose: 16 recommended learning sequence
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-b-linux-macos-internals-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-b-linux-macos-internals-deep-dive/SKILL.md
 requires: ["skill-15-common-errors-f91d98f028"]
 links: ["skill-limits-and-next-pass-f3a2aaac25"]
 ---

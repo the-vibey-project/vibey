@@ -1,7 +1,7 @@
 ---
 id: skill-30-sources-3812fbf3de
 purpose: 30 sources
-source: src/vibey_tools/skills/plugins/speaking-influence-and-community/skills/speaking-reference/SKILL.md
+source: plugins/speaking-influence-and-community/skills/speaking-reference/SKILL.md
 requires: ["skill-29-numbers-and-claims-c3ab103fb4"]
 links: ["skill-31-quick-reference-76095e8ac7"]
 ---

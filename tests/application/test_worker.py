@@ -9,30 +9,33 @@ from uuid import UUID, uuid4
 import pytest
 
 from tests.application.fakes import FakeHumanGateRepository, FakeJobRepository, make_job
-from vibey.application.dto import HumanGateRecord, HumanGateRequest, JobRecord
-from vibey.application.interfaces.worker_interface import WorkerLoopInterface
-from vibey.application.worker import (
-    CapacityDeferred,
-    Defer,
-    Failure,
-    Outcome,
-    Park,
-    Success,
-    WorkerLoop,
-)
-from vibey.domain.errors import ModelAnswerRejected, OutputBudgetExhausted
-from vibey.domain.job import FailureClass, JobState
-from vibey.infrastructure.otel import TelemetryMetrics, TelemetryTracer
+from vibey.application.engine.contracts.human_gate_record import HumanGateRecord
+from vibey.application.engine.contracts.human_gate_request import HumanGateRequest
+from vibey.application.engine.contracts.job_record import JobRecord
+from vibey.application.engine.models.capacity_deferred import CapacityDeferred
+from vibey.application.engine.models.defer import Defer
+from vibey.application.engine.models.failure import Failure
+from vibey.application.engine.models.park import Park
+from vibey.application.engine.models.queue import Queue
+from vibey.application.engine.models.success import Success
+from vibey.application.engine.services.interfaces.worker_loop_interface import WorkerLoopInterface
+from vibey.application.engine.services.worker_loop import WorkerLoop
+from vibey.domain.engine.models.failure_class import FailureClass
+from vibey.domain.engine.models.job_state import JobState
+from vibey.domain.engine.models.model_answer_rejected import ModelAnswerRejected
+from vibey.domain.engine.models.output_budget_exhausted import OutputBudgetExhausted
+from vibey.infrastructure.engine.services.telemetry_metrics import TelemetryMetrics
+from vibey.infrastructure.engine.services.telemetry_tracer import TelemetryTracer
 
 PROJECT_ID = uuid4()
 
 
 class _FixedHandler:
-    def __init__(self, outcome: Outcome | Exception) -> None:
+    def __init__(self, outcome: Queue.Outcome | Exception) -> None:
         self._outcome = outcome
         self.received: JobRecord | None = None
 
-    async def handle(self, job: JobRecord) -> Outcome:
+    async def handle(self, job: JobRecord) -> Queue.Outcome:
         self.received = job
         if isinstance(self._outcome, Exception):
             raise self._outcome
@@ -40,11 +43,11 @@ class _FixedHandler:
 
 
 class _SlowHandler:
-    def __init__(self, delay: float, outcome: Outcome) -> None:
+    def __init__(self, delay: float, outcome: Queue.Outcome) -> None:
         self._delay = delay
         self._outcome = outcome
 
-    async def handle(self, job: JobRecord) -> Outcome:
+    async def handle(self, job: JobRecord) -> Queue.Outcome:
         await asyncio.sleep(self._delay)
         return self._outcome
 
@@ -584,7 +587,7 @@ async def test_park_does_not_duplicate_a_handler_raised_gate() -> None:
     notifications = _RecordingNotifications()
 
     class _SelfRaisingHandler:
-        async def handle(self, handled: JobRecord) -> Outcome:
+        async def handle(self, handled: JobRecord) -> Queue.Outcome:
             request = HumanGateRequest(kind="approval", prompt="ok?", options=("yes",))
             raised = await gates.raise_gate(handled.project_id, handled.id, request)
             return Park(request, gate=raised)
@@ -761,7 +764,7 @@ async def test_a_worker_with_no_injected_logger_still_speaks(
         owner="w1",
     )
 
-    with caplog.at_level(logging.WARNING, logger="vibey.application.worker"):
+    with caplog.at_level(logging.WARNING, logger="vibey.application.engine.models.worker"):
         await loop.run_once(PROJECT_ID)
 
     assert len(caplog.records) == 1
@@ -829,12 +832,12 @@ class _UntilBeaten:
     """Returns its outcome only once the loop has heartbeat ``beats`` times, so
     a test waits on the behaviour it asserts rather than on the wall clock."""
 
-    def __init__(self, jobs: FakeJobRepository, *, beats: int, outcome: Outcome) -> None:
+    def __init__(self, jobs: FakeJobRepository, *, beats: int, outcome: Queue.Outcome) -> None:
         self._jobs = jobs
         self._beats = beats
         self._outcome = outcome
 
-    async def handle(self, job: JobRecord) -> Outcome:
+    async def handle(self, job: JobRecord) -> Queue.Outcome:
         while self._jobs.calls.count("heartbeat") < self._beats:
             await asyncio.sleep(0.001)
         return self._outcome
@@ -920,7 +923,7 @@ async def test_a_refused_heartbeat_stops_beating_and_the_refused_ack_is_said() -
     logger = _RecordingLogger()
 
     class _OutlivesTheLease:
-        async def handle(self, handled: JobRecord) -> Outcome:
+        async def handle(self, handled: JobRecord) -> Queue.Outcome:
             while "heartbeat" not in jobs.calls:
                 await asyncio.sleep(0.001)
             # Ten more beat intervals: a loop that kept beating would show it.

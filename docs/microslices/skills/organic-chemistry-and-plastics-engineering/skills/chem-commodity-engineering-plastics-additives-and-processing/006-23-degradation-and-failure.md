@@ -1,7 +1,7 @@
 ---
 id: skill-23-degradation-and-failure-3e1133a642
 purpose: 23 degradation and failure
-source: src/vibey_tools/skills/plugins/organic-chemistry-and-plastics-engineering/skills/chem-commodity-engineering-plastics-additives-and-processing/SKILL.md
+source: plugins/organic-chemistry-and-plastics-engineering/skills/chem-commodity-engineering-plastics-additives-and-processing/SKILL.md
 requires: ["skill-22-processing-417752ba7d"]
 links: []
 ---

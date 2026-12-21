@@ -1,7 +1,7 @@
 ---
 id: skill-12-containers-and-namespaces-f5fa36b2a7
 purpose: 12 containers and namespaces
-source: src/vibey_tools/skills/plugins/linux-server-admin/skills/sysadmin-observability-troubleshooting-and-operations/SKILL.md
+source: plugins/linux-server-admin/skills/sysadmin-observability-troubleshooting-and-operations/SKILL.md
 requires: ["skill-11-troubleshooting-methodology-97d77938b6"]
 links: ["skill-13-automation-and-configuration-management-e8adcfc970"]
 ---

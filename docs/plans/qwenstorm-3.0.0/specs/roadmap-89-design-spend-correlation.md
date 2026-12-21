@@ -3,7 +3,7 @@ fix(cli): DESIGN spend events join their delivery and name the engine that actua
 
 ## Why
 Issue #89 (rewrite: `issue-audit/updates/89.md`, Scope 7 "one correlation ID on every ledger event",
-"Proposed child issues" 1). Sub-doctrine 7.c (`src/vibey_tools/gh/docs/doctrines.md:82-91`) asks the
+"Proposed child issues" 1). Sub-doctrine 7.c (`docs/governance/doctrines.md:82-91`) asks the
 ledger to hold what happened, with its actor; 10.f (`doctrines.md:419`) forbids a larger claim than
 the evidence. `src/vibey/domain/correlation.py` derives one uuid5 per delivery
 (`DeliveryCorrelation.for_project`, `correlation.py:55-66`; the shared deriver `DELIVERY_CORRELATION`

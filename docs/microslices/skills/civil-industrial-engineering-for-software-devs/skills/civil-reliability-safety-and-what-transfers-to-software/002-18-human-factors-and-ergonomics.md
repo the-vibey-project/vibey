@@ -1,7 +1,7 @@
 ---
 id: skill-18-human-factors-and-ergonomics-bc131ff60b
 purpose: 18 human factors and ergonomics
-source: src/vibey_tools/skills/plugins/civil-industrial-engineering-for-software-devs/skills/civil-reliability-safety-and-what-transfers-to-software/SKILL.md
+source: plugins/civil-industrial-engineering-for-software-devs/skills/civil-reliability-safety-and-what-transfers-to-software/SKILL.md
 requires: ["skill-17-scheduling-inventory-and-supply-chain-dab8c099fd"]
 links: ["skill-19-reliability-engineering-e11d53ceff"]
 ---

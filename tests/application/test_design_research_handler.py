@@ -4,19 +4,19 @@ from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 from tests.application.fakes import make_job
-from vibey.application.design import DesignEvent, ResearchResult
-from vibey.application.design_research_handler import (
-    EVIDENCE_DIR_ENV,
-    RESEARCH_EVIDENCE_GATE_KIND,
-    DesignResearchHandler,
-)
-from vibey.application.dto import JobRecord
-from vibey.application.worker import Failure, Park, Success
-from vibey.domain.engine import EngineId
-from vibey.domain.errors import SovereignResearchUnavailable
-from vibey.domain.job import FailureClass
-from vibey.domain.ledger import EventKind, Provenance
-from vibey.domain.research_gap import ResearchOnUnavailable
+from vibey.application.engine.contracts.job_record import JobRecord
+from vibey.application.engine.models.design_event import DesignEvent
+from vibey.application.engine.models.failure import Failure
+from vibey.application.engine.models.park import Park
+from vibey.application.engine.models.research_result import ResearchResult
+from vibey.application.engine.models.success import Success
+from vibey.application.engine.services.design_research_handler import DesignResearchHandler
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.failure_class import FailureClass
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.models.research_on_unavailable import ResearchOnUnavailable
+from vibey.domain.engine.models.sovereign_research_unavailable import SovereignResearchUnavailable
 
 
 class FixedClock:
@@ -108,12 +108,19 @@ async def test_a_research_refusal_parks_a_dedicated_gate_on_the_first_attempt() 
     outcome = await handler.handle(_research_job("OAuth device flow"))
 
     assert isinstance(outcome, Park)
-    assert outcome.request.kind == RESEARCH_EVIDENCE_GATE_KIND == "research_evidence"
+    assert (
+        outcome.request.kind
+        == DesignResearchHandler.RESEARCH_EVIDENCE_GATE_KIND
+        == "research_evidence"
+    )
     prompt = outcome.request.prompt
     assert "'OAuth device flow'" in prompt
     assert "a local model has no web access." in prompt
     assert "`oauthdeviceflow.md`" in prompt
-    assert EVIDENCE_DIR_ENV in prompt and EVIDENCE_DIR_ENV == "VIBEY_EVIDENCE_DIR"
+    assert (
+        DesignResearchHandler.EVIDENCE_DIR_ENV in prompt
+        and DesignResearchHandler.EVIDENCE_DIR_ENV == "VIBEY_EVIDENCE_DIR"
+    )
     assert "source: <where it came from>" in prompt
     # The answer that retries is spelled out; `vibey answer` needs exactly one mode.
     assert "vibey answer GATE_ID --raw '{}'" in prompt
@@ -136,10 +143,10 @@ async def test_a_topic_no_evidence_file_can_match_points_at_a_retrieving_provide
     outcome = await handler.handle(_research_job("???"))
 
     assert isinstance(outcome, Park)
-    assert outcome.request.kind == RESEARCH_EVIDENCE_GATE_KIND
+    assert outcome.request.kind == DesignResearchHandler.RESEARCH_EVIDENCE_GATE_KIND
     assert "No evidence file can match this topic" in outcome.request.prompt
     assert "--provider claudeloop" in outcome.request.prompt
-    assert EVIDENCE_DIR_ENV not in outcome.request.prompt
+    assert DesignResearchHandler.EVIDENCE_DIR_ENV not in outcome.request.prompt
 
 
 # -- [design.research] on_unavailable ------------------------------------------------------
@@ -177,7 +184,7 @@ async def test_by_default_absence_of_evidence_still_waits_for_a_person() -> None
         _research_job("prior-art")
     )
     assert isinstance(outcome, Park)
-    assert outcome.request.kind == RESEARCH_EVIDENCE_GATE_KIND
+    assert outcome.request.kind == DesignResearchHandler.RESEARCH_EVIDENCE_GATE_KIND
     assert ledger.events == []
     # The gate names the other way on, so the knob is discoverable where it is needed.
     assert 'on_unavailable = "record_gap"' in outcome.request.prompt
@@ -214,7 +221,7 @@ async def test_record_gap_never_sets_aside_reading_the_operator_supplied() -> No
         ledger, UnusableEvidenceResearcher(), ResearchOnUnavailable.RECORD_GAP
     ).handle(_research_job("prior-art"))
     assert isinstance(outcome, Park)
-    assert outcome.request.kind == RESEARCH_EVIDENCE_GATE_KIND
+    assert outcome.request.kind == DesignResearchHandler.RESEARCH_EVIDENCE_GATE_KIND
     assert "record_gap" not in outcome.request.prompt
     assert ledger.events == []
 

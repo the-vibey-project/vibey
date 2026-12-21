@@ -1,7 +1,7 @@
 ---
 id: skill-reasoning-models-test-time-compute-68e64b76c1
 purpose: reasoning models test time compute
-source: src/vibey_tools/skills/plugins/ai-and-data/skills/ai-ml-landscape/SKILL.md
+source: plugins/ai-and-data/skills/ai-ml-landscape/SKILL.md
 requires: ["skill-build-pattern-for-llm-applications-0189a87f68"]
 links: ["skill-classical-ml-tabular-data-44244ce7bd"]
 ---

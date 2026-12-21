@@ -1,7 +1,7 @@
 ---
 id: skill-governing-principles-167e721ef5
 purpose: governing principles
-source: src/vibey_tools/skills/plugins/loving-people-well/skills/mercy-and-trust-edges/SKILL.md
+source: plugins/loving-people-well/skills/mercy-and-trust-edges/SKILL.md
 requires: ["skill-input-schema-5aea5f5f2f"]
 links: ["skill-operational-checklist-ebd1d1f608"]
 ---

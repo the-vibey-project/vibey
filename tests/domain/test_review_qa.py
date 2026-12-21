@@ -2,10 +2,12 @@
 from datetime import UTC, datetime
 from uuid import uuid4
 
-from vibey.domain.engine import EngineId
-from vibey.domain.ledger import EventKind, LedgerEvent, Provenance
-from vibey.domain.phase import Phase
-from vibey.domain.projections import answer_why_question
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.ledger_event import LedgerEvent
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.services.projections import Projections
 
 NOW = datetime(2026, 8, 15, tzinfo=UTC)
 
@@ -58,7 +60,7 @@ def test_answer_why_question_finds_decision_by_keyword() -> None:
     )
 
     # Ask why sqlite was chosen
-    answer = answer_why_question(events, "Why did you use sqlite?")
+    answer = Projections.answer_why_question(events, "Why did you use sqlite?")
     assert "dec-1" in answer
     assert "sqlite" in answer.lower()
     assert "zero-dependency local offline usage" in answer
@@ -76,7 +78,7 @@ def test_answer_why_question_finds_assumption() -> None:
         ),
     )
 
-    answer = answer_why_question(events, "Why target macOS?")
+    answer = Projections.answer_why_question(events, "Why target macOS?")
     assert "assump-1" in answer
     assert "Target platform is macOS / Linux" in answer
 
@@ -95,11 +97,11 @@ def test_answer_why_question_fallback_summarizes_available_ledger_context() -> N
         ),
     )
 
-    answer = answer_why_question(events, "Why something completely unrelated?")
+    answer = Projections.answer_why_question(events, "Why something completely unrelated?")
     assert "dec-2" in answer
     assert "typer" in answer.lower()
 
 
 def test_answer_why_question_empty_ledger() -> None:
-    answer = answer_why_question((), "Why anything?")
+    answer = Projections.answer_why_question((), "Why anything?")
     assert "No decisions or assumptions recorded" in answer

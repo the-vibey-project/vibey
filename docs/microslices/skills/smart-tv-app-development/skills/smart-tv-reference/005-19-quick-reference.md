@@ -1,7 +1,7 @@
 ---
 id: skill-19-quick-reference-4a63153f92
 purpose: 19 quick reference
-source: src/vibey_tools/skills/plugins/smart-tv-app-development/skills/smart-tv-reference/SKILL.md
+source: plugins/smart-tv-app-development/skills/smart-tv-reference/SKILL.md
 requires: ["skill-18-the-canon-0a92840fb3"]
 links: ["skill-20-sources-and-method-b161936671"]
 ---

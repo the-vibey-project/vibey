@@ -1,7 +1,7 @@
 ---
 id: skill-14-admet-prediction-ac76d820b0
 purpose: 14 admet prediction
-source: src/vibey_tools/skills/plugins/medicine-design-software-development/skills/drugdev-qsar-admet-generative-models-and-validation/SKILL.md
+source: plugins/medicine-design-software-development/skills/drugdev-qsar-admet-generative-models-and-validation/SKILL.md
 requires: ["skill-13-qsar-and-property-prediction-bb75f51752"]
 links: ["skill-15-generative-models-52158818bf"]
 ---

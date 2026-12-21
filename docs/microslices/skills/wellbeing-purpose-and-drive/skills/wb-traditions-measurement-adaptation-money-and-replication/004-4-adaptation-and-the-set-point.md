@@ -1,7 +1,7 @@
 ---
 id: skill-4-adaptation-and-the-set-point-85ab7b9ace
 purpose: 4 adaptation and the set point
-source: src/vibey_tools/skills/plugins/wellbeing-purpose-and-drive/skills/wb-traditions-measurement-adaptation-money-and-replication/SKILL.md
+source: plugins/wellbeing-purpose-and-drive/skills/wb-traditions-measurement-adaptation-money-and-replication/SKILL.md
 requires: ["skill-3-measurement-afc33103c5"]
 links: ["skill-5-money-2bfbdcc2d4"]
 ---

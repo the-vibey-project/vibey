@@ -1,7 +1,7 @@
 ---
 id: skill-20-adult-and-workplace-learning-6db681d49d
 purpose: 20 adult and workplace learning
-source: src/vibey_tools/skills/plugins/pedagogy-and-the-study-of-learning/skills/pedagogy-subject-instruction-curriculum-and-classroom-practice/SKILL.md
+source: plugins/pedagogy-and-the-study-of-learning/skills/pedagogy-subject-instruction-curriculum-and-classroom-practice/SKILL.md
 requires: ["skill-19-higher-education-2862fa35a8"]
 links: ["skill-21-educational-technology-30b790a90e"]
 ---

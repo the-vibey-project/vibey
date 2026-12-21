@@ -1,7 +1,7 @@
 ---
 id: skill-11-radiation-environments-and-shielding-36c93afb91
 purpose: 11 radiation environments and shielding
-source: src/vibey_tools/skills/plugins/space-exploration/skills/space-human-factors-life-support-and-reliability/SKILL.md
+source: plugins/space-exploration/skills/space-human-factors-life-support-and-reliability/SKILL.md
 requires: ["skill-10-life-support-and-isru-31aaac84dd"]
 links: ["skill-12-instrumentation-806bb6e354"]
 ---

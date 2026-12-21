@@ -1,7 +1,7 @@
 ---
 id: skill-compute-decision-ladder-2026-default-fe76b03cac
 purpose: compute decision ladder 2026 default
-source: src/vibey_tools/skills/plugins/software-architecture/skills/architecture-patterns/SKILL.md
+source: plugins/software-architecture/skills/architecture-patterns/SKILL.md
 requires: ["skill-core-principle-3aa446b8c0"]
 links: ["skill-monolithic-architecture-33981d97e4"]
 ---

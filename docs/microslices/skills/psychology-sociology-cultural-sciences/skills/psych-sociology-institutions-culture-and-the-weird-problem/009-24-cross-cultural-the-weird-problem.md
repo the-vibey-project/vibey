@@ -1,7 +1,7 @@
 ---
 id: skill-24-cross-cultural-the-weird-problem-559a5857ca
 purpose: 24 cross cultural the weird problem
-source: src/vibey_tools/skills/plugins/psychology-sociology-cultural-sciences/skills/psych-sociology-institutions-culture-and-the-weird-problem/SKILL.md
+source: plugins/psychology-sociology-cultural-sciences/skills/psych-sociology-institutions-culture-and-the-weird-problem/SKILL.md
 requires: ["skill-23-culture-and-anthropology-6a0783cd45"]
 links: []
 ---

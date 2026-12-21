@@ -3,15 +3,18 @@
 
 import pytest
 
-from vibey.application.interfaces import RemoteCommandServiceInterface, RemoteWorkflowForge
-from vibey.application.remote_command import RemoteCommandService
-from vibey.domain.remote_command import (
-    RemoteCommand,
-    RemoteCommandRefused,
-    RemoteReport,
-    RemoteState,
-    WorkflowRun,
+from vibey.application.engine.services.interfaces.remote_command_service_interface import (
+    RemoteCommandServiceInterface,
 )
+from vibey.application.engine.services.interfaces.remote_workflow_forge_interface import (
+    RemoteWorkflowForgeInterface,
+)
+from vibey.application.engine.services.remote_command_service import RemoteCommandService
+from vibey.domain.engine.models.remote_command_refused import RemoteCommandRefused
+from vibey.domain.engine.models.remote_report import RemoteReport
+from vibey.domain.engine.models.remote_state import RemoteState
+from vibey.domain.engine.models.workflow_run import WorkflowRun
+from vibey.domain.engine.services.remote_command import RemoteCommand
 
 ID = "0123456789abcdef"
 
@@ -55,7 +58,7 @@ def service(forge: FakeForge, **kwargs: float) -> tuple[RemoteCommandService, li
 
 def test_the_service_and_its_forge_satisfy_their_interfaces() -> None:
     assert isinstance(service(FakeForge([None]))[0], RemoteCommandServiceInterface)
-    assert isinstance(FakeForge([None]), RemoteWorkflowForge)
+    assert isinstance(FakeForge([None]), RemoteWorkflowForgeInterface)
 
 
 def test_settings_must_be_positive() -> None:

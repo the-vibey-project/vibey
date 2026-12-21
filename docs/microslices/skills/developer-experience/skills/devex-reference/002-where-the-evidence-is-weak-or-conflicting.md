@@ -1,7 +1,7 @@
 ---
 id: skill-where-the-evidence-is-weak-or-conflicting-09e0c9d019
 purpose: where the evidence is weak or conflicting
-source: src/vibey_tools/skills/plugins/developer-experience/skills/devex-reference/SKILL.md
+source: plugins/developer-experience/skills/devex-reference/SKILL.md
 requires: ["skill-measurement-and-launch-checklist-62a27cbbe2"]
 links: ["skill-sources-41d8f8d0b2"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-11-lithography-c07bf1feed
 purpose: 11 lithography
-source: src/vibey_tools/skills/plugins/semiconductors-and-chip-manufacturing/skills/semi-cleanroom-lithography-deposition-etch-and-cmp/SKILL.md
+source: plugins/semiconductors-and-chip-manufacturing/skills/semi-cleanroom-lithography-deposition-etch-and-cmp/SKILL.md
 requires: ["skill-10-the-cleanroom-3fd0cb40a2"]
 links: ["skill-12-deposition-5e196b5f9c"]
 ---

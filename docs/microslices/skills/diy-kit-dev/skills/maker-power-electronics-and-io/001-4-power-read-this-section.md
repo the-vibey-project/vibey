@@ -1,7 +1,7 @@
 ---
 id: skill-4-power-read-this-section-4bf4b0ad9d
 purpose: 4 power read this section
-source: src/vibey_tools/skills/plugins/diy-kit-dev/skills/maker-power-electronics-and-io/SKILL.md
+source: plugins/diy-kit-dev/skills/maker-power-electronics-and-io/SKILL.md
 requires: []
 links: ["skill-5-the-electronics-you-actually-need-46edae03cc"]
 ---

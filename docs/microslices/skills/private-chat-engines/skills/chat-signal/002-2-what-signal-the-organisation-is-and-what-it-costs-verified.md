@@ -1,7 +1,7 @@
 ---
 id: skill-2-what-signal-the-organisation-is-and-what-it-costs-verified-78128f03fa
 purpose: 2 what signal the organisation is and what it costs verified
-source: src/vibey_tools/skills/plugins/private-chat-engines/skills/chat-signal/SKILL.md
+source: plugins/private-chat-engines/skills/chat-signal/SKILL.md
 requires: ["skill-1-the-protocol-stack-fundamentals-stable-8e7c57b845"]
 links: ["skill-3-the-legal-political-posture-verified-highlights-c8e61a34ef"]
 ---

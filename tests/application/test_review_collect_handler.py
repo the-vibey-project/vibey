@@ -4,25 +4,36 @@ from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 from tests.application.fakes import FakeJobRepository
-from vibey.application.dto import HumanGateRecord, HumanGateRequest, JobRecord
-from vibey.application.ports import Clock, HumanGateRepository
-from vibey.application.review_collect_handler import PhaseLedger, ReviewCollectHandler
-from vibey.application.worker import Failure, Park, Success
-from vibey.domain.effort import Effort
-from vibey.domain.engine import EngineId
-from vibey.domain.job import FailureClass, JobState
-from vibey.domain.ledger import EventKind, LedgerEvent, Provenance
-from vibey.domain.phase import Phase
+from vibey.application.engine.contracts.human_gate_record import HumanGateRecord
+from vibey.application.engine.contracts.human_gate_request import HumanGateRequest
+from vibey.application.engine.contracts.job_record import JobRecord
+from vibey.application.engine.models.failure import Failure
+from vibey.application.engine.models.park import Park
+from vibey.application.engine.models.success import Success
+from vibey.application.engine.services.interfaces.clock_interface import ClockInterface
+from vibey.application.engine.services.interfaces.human_gate_repository_interface import (
+    HumanGateRepositoryInterface,
+)
+from vibey.application.engine.services.interfaces.phase_ledger_interface import PhaseLedgerInterface
+from vibey.application.engine.services.review_collect_handler import ReviewCollectHandler
+from vibey.domain.engine.models.effort import Effort
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.failure_class import FailureClass
+from vibey.domain.engine.models.job_state import JobState
+from vibey.domain.engine.models.ledger_event import LedgerEvent
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
 
 NOW = datetime(2026, 8, 15, tzinfo=UTC)
 
 
-class FixedClock(Clock):
+class FixedClock(ClockInterface):
     def now(self) -> datetime:
         return NOW
 
 
-class FakeReviewCollectLedger(PhaseLedger):
+class FakeReviewCollectLedger(PhaseLedgerInterface):
     def __init__(self, events: Sequence[LedgerEvent] = ()) -> None:
         self._events: list[LedgerEvent] = list(events)
         self.appended: list[tuple[EventKind, Mapping[str, object]]] = []
@@ -41,7 +52,7 @@ class FakeReviewCollectLedger(PhaseLedger):
         self.appended.append((kind, payload))
 
 
-class FakeGateRepo(HumanGateRepository):
+class FakeGateRepo(HumanGateRepositoryInterface):
     def __init__(self, answer: dict[str, object] | None = None) -> None:
         self._answer = answer
         self.raised: list[HumanGateRequest] = []

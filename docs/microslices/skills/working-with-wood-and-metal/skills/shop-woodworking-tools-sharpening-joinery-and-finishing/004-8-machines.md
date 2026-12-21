@@ -1,7 +1,7 @@
 ---
 id: skill-8-machines-ad8819ef2d
 purpose: 8 machines
-source: src/vibey_tools/skills/plugins/working-with-wood-and-metal/skills/shop-woodworking-tools-sharpening-joinery-and-finishing/SKILL.md
+source: plugins/working-with-wood-and-metal/skills/shop-woodworking-tools-sharpening-joinery-and-finishing/SKILL.md
 requires: ["skill-7-sharpening-1de68cba1b"]
 links: ["skill-9-the-table-saw-be53142ced"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-10-arbitrage-real-vs-apparent-cb8fd0a07f
 purpose: 10 arbitrage real vs apparent
-source: src/vibey_tools/skills/plugins/trading-mechanics/skills/trading-styles-arbitrage-forex-and-defi/SKILL.md
+source: plugins/trading-mechanics/skills/trading-styles-arbitrage-forex-and-defi/SKILL.md
 requires: ["skill-9-day-trading-d6ef257b70"]
 links: ["skill-11-forex-acf0791b23"]
 ---

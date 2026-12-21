@@ -1,7 +1,7 @@
 ---
 id: skill-business-function-5-operations-4b93a3d6a8
 purpose: business function 5 operations
-source: src/vibey_tools/skills/plugins/compliance-frameworks/skills/owasp-samm/SKILL.md
+source: plugins/compliance-frameworks/skills/owasp-samm/SKILL.md
 requires: ["skill-business-function-4-verification-b5146729bb"]
 links: ["skill-assessment-methodology-93648ccda6"]
 ---

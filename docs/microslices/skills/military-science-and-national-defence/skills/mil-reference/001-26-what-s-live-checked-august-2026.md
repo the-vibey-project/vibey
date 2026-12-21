@@ -1,7 +1,7 @@
 ---
 id: skill-26-what-s-live-checked-august-2026-dee39c5892
 purpose: 26 what s live checked august 2026
-source: src/vibey_tools/skills/plugins/military-science-and-national-defence/skills/mil-reference/SKILL.md
+source: plugins/military-science-and-national-defence/skills/mil-reference/SKILL.md
 requires: []
 links: ["skill-27-misconceptions-56711de1df"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-1-the-abstraction-stack-85e546c595
 purpose: 1 the abstraction stack
-source: src/vibey_tools/skills/plugins/semiconductors-and-chip-manufacturing/skills/semi-carriers-doping-junctions-mosfet-and-scaling/SKILL.md
+source: plugins/semiconductors-and-chip-manufacturing/skills/semi-carriers-doping-junctions-mosfet-and-scaling/SKILL.md
 requires: ["skill-0-routing-b06595423a"]
 links: ["skill-2-carriers-doping-and-silicon-aac4d413b4"]
 ---

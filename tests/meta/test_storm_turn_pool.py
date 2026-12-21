@@ -22,9 +22,11 @@ from types import ModuleType
 
 import pytest
 
+from tests.support.isolated_interfaces import isolated_interfaces
+
 REPO = Path(__file__).resolve().parents[2]
 TOOLS = REPO / "docs/plans/qwenstorm-3.0.0/tools"
-QWENLOOP = REPO / "src/vibey_runners/qwen/src"
+QWENLOOP = REPO / "src"
 if str(TOOLS) not in sys.path:
     sys.path.insert(0, str(TOOLS))
 
@@ -34,7 +36,8 @@ def _load(name: str, filename: str) -> ModuleType:
     assert spec and spec.loader
     module = importlib.util.module_from_spec(spec)
     sys.modules[name] = module
-    spec.loader.exec_module(module)
+    with isolated_interfaces(first=TOOLS):
+        spec.loader.exec_module(module)
     return module
 
 
@@ -173,9 +176,9 @@ def test_the_specs_pool_reads_real_files_and_never_overflows_the_window() -> Non
 
 
 def test_the_pool_estimate_is_the_fit_calculus_own() -> None:
-    from vibey_gh.fit import DEFAULT_CHARS_PER_TOKEN
+    from vibey.infrastructure.gh.services.fit_support import FitSupport
 
-    assert storm_turn_pool.CHARS_PER_TOKEN == DEFAULT_CHARS_PER_TOKEN
+    assert storm_turn_pool.CHARS_PER_TOKEN == FitSupport.DEFAULT_CHARS_PER_TOKEN
 
 
 def test_each_builder_honours_the_interface_declared_beside_it() -> None:

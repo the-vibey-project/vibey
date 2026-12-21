@@ -1,7 +1,7 @@
 ---
 id: skill-6-python-end-to-end-recipes-10f02ecb06
 purpose: 6 python end to end recipes
-source: src/vibey_tools/skills/plugins/vibey-bootstrap/skills/vibey-bootstrap-subpackages/SKILL.md
+source: plugins/vibey-bootstrap/skills/vibey-bootstrap-subpackages/SKILL.md
 requires: ["skill-5-python-v2-tier-2-tier-3-subpackages-opt-in-62e6334ff0"]
 links: ["skill-7-python-v4-0-0-runtime-modules-opt-in-820fde5df1"]
 ---

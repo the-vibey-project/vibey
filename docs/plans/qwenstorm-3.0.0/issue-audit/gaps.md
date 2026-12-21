@@ -115,7 +115,7 @@ Also recorded: stale issues that ratified law now contradicts (Appendix A), spec
 - **Source:** 8.c ("vibey's workers, storms and the command line put work on the loop's queue"); 10.e (family first, in CI and in operations).
 - **Requirement:** The review lanes put their work on sovereignloop's queue (sovereign) or paidloop's (paid). They do not open private model paths.
 - **Evidence:**
-  - `src/vibey_tools/gh/vibey_gh/local_review.py:128-160` (`call_ollama` → `/api/chat`) and `:277-302` (triage).
+  - `src/vibey/infrastructure/gh/local_review.py:128-160` (`call_ollama` → `/api/chat`) and `:277-302` (triage).
   - `vibey_gh/fit.py:123` (`DEFAULT_OLLAMA_URL`).
   - The paid review runs outside paidloop (`pr-review.yml`).
 - **Coverage:** none. #389 changes only the model default. #133 changes only the ordering.
@@ -131,7 +131,7 @@ Also recorded: stale issues that ratified law now contradicts (Appendix A), spec
   - `STORM/{qwenlane.py,storm-queue.sh,lane-setup.sh,file-issue.py,EDITING-RULES.md}`.
   - `qwenlane.py:19-26` imports qwenloop internals (`_run_plan`, `_server_for`).
   - Lane clones have no pre-commit hooks (memory, 10:00 EDT).
-  - In-tree, only `qwenloop run --storm` exists: `src/vibey_runners/qwen/src/qwenloop/application/storm.py`.
+  - In-tree, only `qwenloop run --storm` exists: `src/vibey/application/qwenloop/storm.py`.
 - **Coverage:** none.
 - **Proposed:** EPIC `feat(storm): lane storms are a family command`. Children:
   1. `lane setup`: an isolated clone with no remote and the framework hooks installed.
@@ -190,7 +190,7 @@ Also recorded: stale issues that ratified law now contradicts (Appendix A), spec
 - **Source:** 8.b paid defaults: "where a human declares a paid counterparty without naming which, the default is fixed".
 - **Requirement:** One `paid` declaration resolves to Claude (engines, via `claudeloop`), VS Code (IDE), AWS (cloud) and GitHub (forge).
 - **Evidence:**
-  - `PlatformConfig.kind` accepts only concrete forge kinds (`src/vibey_tools/gh/vibey_gh/config.py:288-296`).
+  - `PlatformConfig.kind` accepts only concrete forge kinds (`src/vibey/infrastructure/gh/config.py:288-296`).
   - `deploy.target` accepts only concrete targets.
   - ADR-0046 handles engines only (`paidloop` → `claudeloop`).
 - **Coverage:** partial (A1 covers engines).
@@ -416,7 +416,7 @@ Also recorded: stale issues that ratified law now contradicts (Appendix A), spec
 ### G4. No release-channel conductor, and stale channels go unseen
 - **Source:** 2.b ("nothing is added that is not published by the same automation … a stale package installs an old version silently"); ADR-0019 (vibey-gh conducts it).
 - **Requirement:** vibey-gh publishes every channel from one release, and a check fails when a channel lags the canonical version.
-- **Evidence:** no channel logic in `src/vibey_tools/gh/vibey_gh/`.
+- **Evidence:** no channel logic in `src/vibey/infrastructure/gh/`.
 - **Coverage:** none.
 - **Proposed:** 20B ×2.
   - `feat(gh): vibey-gh release-channels publishes every declared channel`.
@@ -597,7 +597,7 @@ Largely covered by about 25 `fakes-*` specs, still being written (Appendix B).
 - **Source:** Constitution V.4 ("Any RATIFIED change … immediately yanks all previous versions … where an index offers no yank API the demand falls to the maintainer as their immediate next act").
 - **Requirement:** Every ratifying merge produces the list of versions to yank and a tracked checklist for the maintainer.
 - **Evidence:**
-  - `src/vibey_tools/gh/vibey_gh/yank.py:1-30` reports only.
+  - `src/vibey/infrastructure/gh/yank.py:1-30` reports only.
   - `report-superseded` appears in no workflow (`grep` of `.github/workflows/` returns nothing).
   - #325, #384, #385 and #392 were ratified on 2026-09-22.
 - **Coverage:** none.
@@ -706,7 +706,7 @@ Partial coverage exists: R35 in `specs/rabbitmq-lanes.md:3932` (ADR-0044's part 
 - **Source:** SD-01 §8 ("Carry this text verbatim in the system prompt or CLAUDE.md of every agent it governs").
 - **Evidence:**
   - "Subdoctrine SD-01" appears in root `CLAUDE.md` and several tenant CLAUDE.md files.
-  - It is absent from root `AGENTS.md`, `GEMINI.md`, `.cursor/rules/*`, `.agent/rules/*`, `.agents/skills/*`, `src/vibey_runners/opencode` and `src/vibey_runners/common`.
+  - It is absent from root `AGENTS.md`, `GEMINI.md`, `.cursor/rules/*`, `.agent/rules/*`, `.agents/skills/*`, `src/vibey_runners/opencode` and `src/vibey/capabilities/runners`.
   - No meta-test checks carriage.
 - **Coverage:** none.
 - **Proposed:** 20B. `test(meta): SD-01 is carried verbatim in every agent surface, and the missing ones get it`.

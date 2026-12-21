@@ -1,7 +1,7 @@
 ---
 id: skill-academic-white-paper-structure-working-paper-technical-report-3b402eda96
 purpose: academic white paper structure working paper technical report
-source: src/vibey_tools/skills/plugins/writing-craft/skills/white-paper-writing/SKILL.md
+source: plugins/writing-craft/skills/white-paper-writing/SKILL.md
 requires: ["skill-classic-structure-for-the-corporate-white-paper-problem-solution-format-04b4a6047c"]
 links: ["skill-evidence-standards-and-citation-538cc9f4dc"]
 ---

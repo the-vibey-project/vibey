@@ -1,7 +1,7 @@
 ---
 id: skill-8-the-software-stack-f9f382acb5
 purpose: 8 the software stack
-source: src/vibey_tools/skills/plugins/quantum-computing/skills/quantum-software-and-resource-estimation/SKILL.md
+source: plugins/quantum-computing/skills/quantum-software-and-resource-estimation/SKILL.md
 requires: []
 links: ["skill-9-resource-estimation-70f570ca43"]
 ---

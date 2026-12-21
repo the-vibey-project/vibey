@@ -1,7 +1,7 @@
 ---
 id: skill-8-transparency-logs-reproducible-builds-and-binary-transparency-dadaab3f53
 purpose: 8 transparency logs reproducible builds and binary transparency
-source: src/vibey_tools/skills/plugins/security-principles/skills/confidential-ai-inference/SKILL.md
+source: plugins/security-principles/skills/confidential-ai-inference/SKILL.md
 requires: ["skill-7-oblivious-http-and-relays-separating-who-you-are-from-what-you-ask-db90ee5e2d"]
 links: ["skill-9-verifiable-inference-beyond-tees-6972b55a95"]
 ---

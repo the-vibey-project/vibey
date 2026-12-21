@@ -1,7 +1,7 @@
 ---
 id: skill-24-peripheral-security-056e6d1850
 purpose: 24 peripheral security
-source: src/vibey_tools/skills/plugins/computer-peripherals-design-and-standards/skills/periph-compliance-accessibility-and-security/SKILL.md
+source: plugins/computer-peripherals-design-and-standards/skills/periph-compliance-accessibility-and-security/SKILL.md
 requires: ["skill-23-accessibility-3b77d53865"]
 links: []
 ---

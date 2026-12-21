@@ -1,7 +1,7 @@
 ---
 id: skill-23-coexistence-0935160e1d
 purpose: 23 coexistence
-source: src/vibey_tools/skills/plugins/wireless-technologies-and-rf-engineering/skills/wireless-security-coexistence-and-positioning/SKILL.md
+source: plugins/wireless-technologies-and-rf-engineering/skills/wireless-security-coexistence-and-positioning/SKILL.md
 requires: ["skill-22-wireless-security-339d0f6975"]
 links: ["skill-24-positioning-and-sensing-12ef0f723b"]
 ---

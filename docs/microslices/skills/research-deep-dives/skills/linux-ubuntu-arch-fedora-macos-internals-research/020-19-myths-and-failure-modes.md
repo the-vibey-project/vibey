@@ -1,7 +1,7 @@
 ---
 id: skill-19-myths-and-failure-modes-52de210112
 purpose: 19 myths and failure modes
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/linux-ubuntu-arch-fedora-macos-internals-research/SKILL.md
+source: plugins/research-deep-dives/skills/linux-ubuntu-arch-fedora-macos-internals-research/SKILL.md
 requires: ["skill-18-investigation-checklist-58ba8be378"]
 links: ["skill-research-note-f85839a7ec"]
 ---

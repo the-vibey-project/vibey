@@ -1,7 +1,7 @@
 ---
 id: skill-18-employment-d1a64c1076
 purpose: 18 employment
-source: src/vibey_tools/skills/plugins/business-marketing-sales-law/skills/biz-legal-contracts-ip-employment-and-privacy/SKILL.md
+source: plugins/business-marketing-sales-law/skills/biz-legal-contracts-ip-employment-and-privacy/SKILL.md
 requires: ["skill-17-intellectual-property-9d2b850195"]
 links: ["skill-19-privacy-and-data-9a911aac3d"]
 ---

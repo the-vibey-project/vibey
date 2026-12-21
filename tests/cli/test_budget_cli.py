@@ -21,18 +21,30 @@ import pytest
 from typer.testing import CliRunner
 
 from tests.db_roles import TestDatabaseRoles
-from vibey.application.dto import HumanGateRequest
-from vibey.application.interfaces import ProjectBudgetServiceInterface, ProjectBudgetStore
-from vibey.bootstrap import AppResources, build_app, migrations_dir
-from vibey.cli.budget import BUDGET, BUDGET_PRESENTER
-from vibey.cli.interfaces.budget_interface import BudgetCommandInterface, BudgetPresenterInterface
-from vibey.cli.main import app
-from vibey.domain.engine import EngineId
-from vibey.domain.ledger import EventKind, LedgerEvent, Provenance, digest_event
-from vibey.domain.phase import Phase
-from vibey.infrastructure.db.project_budget_store import PostgresProjectBudgetStore
-from vibey.infrastructure.engines.tailer import LedgerEventDraft
-from vibey.infrastructure.queue_priority_grant import ProcessCaller
+from vibey.application.engine.contracts.human_gate_request import HumanGateRequest
+from vibey.application.engine.services.interfaces.project_budget_service_interface import (
+    ProjectBudgetServiceInterface,
+)
+from vibey.application.engine.services.interfaces.project_budget_store_interface import (
+    ProjectBudgetStoreInterface,
+)
+from vibey.bootstrap.engine.models.app_resources import AppResources
+from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
+from vibey.cli.engine.controllers.main import Main
+from vibey.cli.engine.services.budget_support import BudgetSupport
+from vibey.cli.engine.services.interfaces.budget_command_interface import BudgetCommandInterface
+from vibey.cli.engine.services.interfaces.budget_presenter_interface import BudgetPresenterInterface
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.ledger_event import LedgerEvent
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.services.ledger import Ledger
+from vibey.infrastructure.engine.models.ledger_event_draft import LedgerEventDraft
+from vibey.infrastructure.engine.repositories.postgres_project_budget_store import (
+    PostgresProjectBudgetStore,
+)
+from vibey.infrastructure.engine.services.process_caller import ProcessCaller
 
 pytestmark = pytest.mark.integration
 # CI's GITHUB_ACTIONS makes typer embed ANSI codes; plain substring checks need them off.
@@ -57,14 +69,14 @@ def _an_empty_schema_the_application_role_runs_on(monkeypatch: pytest.MonkeyPatc
             await conn.close()
         # Dropping `public` dropped the application role's grants with it: put the
         # schema back as `vibey migrate` leaves it before the role touches it.
-        await ROLES.restore(_owner(), migrations_dir())
+        await ROLES.restore(_owner(), BootstrapSupport.migrations_dir())
 
     asyncio.run(fresh())
     monkeypatch.setenv("VIBEY_PG_URL", ROLES.app_dsn(_owner()))
 
 
 def _run(*args: str) -> tuple[int, str]:
-    result = runner.invoke(app, ["budget", *args])
+    result = runner.invoke(Main.app, ["budget", *args])
     return result.exit_code, result.output
 
 
@@ -77,7 +89,7 @@ def _json(*args: str) -> object:
 async def _create(
     repo: Path, name: str, config: dict[str, object] | None = None, *, spend: float = 0.0
 ) -> UUID:
-    async with build_app() as resources:
+    async with BootstrapSupport.build_app() as resources:
         project = await resources.projects.create(name, repo, max_cycles=3, config=config or {})
         if spend:
             for kind, payload in (
@@ -97,7 +109,7 @@ async def _create(
                         provenance=Provenance.AGENT,
                         produced_at=datetime.now(UTC),
                         payload=dict(payload),
-                        digest=digest_event(dict(payload)),
+                        digest=Ledger.digest_event(dict(payload)),
                     )
                 )
         return project.project_id
@@ -110,7 +122,7 @@ def _project(tmp_path: Path, name: str = "greeter", **kwargs: object) -> UUID:
 
 
 async def _changes(project_id: UUID) -> list[LedgerEvent]:
-    async with build_app() as resources:
+    async with BootstrapSupport.build_app() as resources:
         return [
             e
             for e in await resources.ledger.all_for_project(project_id)
@@ -119,7 +131,7 @@ async def _changes(project_id: UUID) -> list[LedgerEvent]:
 
 
 async def _config(project_id: UUID) -> dict[str, object]:
-    async with build_app() as resources:
+    async with BootstrapSupport.build_app() as resources:
         project = await resources.projects.get(project_id)
         assert project is not None
         return dict(project.config)
@@ -129,24 +141,24 @@ async def _config(project_id: UUID) -> dict[str, object]:
 
 
 def test_the_shared_instances_satisfy_their_interfaces() -> None:
-    assert isinstance(BUDGET, BudgetCommandInterface)
-    assert isinstance(BUDGET_PRESENTER, BudgetPresenterInterface)
+    assert isinstance(BudgetSupport.budget(), BudgetCommandInterface)
+    assert isinstance(BudgetSupport.budget_presenter(), BudgetPresenterInterface)
 
 
 def test_app_resources_offer_no_way_to_write_a_budget_but_the_service() -> None:
     async def inspect() -> None:
-        async with build_app() as resources:
+        async with BootstrapSupport.build_app() as resources:
             assert isinstance(resources.project_budgets, ProjectBudgetServiceInterface)
             for field in dataclasses.fields(AppResources):
                 value = getattr(resources, field.name)
-                assert not isinstance(value, ProjectBudgetStore), field.name
+                assert not isinstance(value, ProjectBudgetStoreInterface), field.name
                 assert not isinstance(value, PostgresProjectBudgetStore), field.name
 
     asyncio.run(inspect())
 
 
 def test_budget_is_a_command_group_whose_bare_form_shows() -> None:
-    top = runner.invoke(app, ["--help"])
+    top = runner.invoke(Main.app, ["--help"])
     code, out = _run("--help")
 
     assert "budget" in top.output
@@ -379,7 +391,7 @@ def test_a_job_parked_on_a_budget_gate_is_named_with_the_answer_that_resumes_it(
     pid = _project(tmp_path, config={"max_cycle_dollars": 2.0}, spend=3.21)
 
     async def park() -> UUID:
-        async with build_app() as resources:
+        async with BootstrapSupport.build_app() as resources:
             gate = await resources.gates.raise_gate(
                 pid, None, HumanGateRequest(kind="budget_exhausted", prompt="grant more?")
             )
@@ -408,7 +420,7 @@ def test_the_ledger_export_withholds_every_cap_change_and_counts_it(
     shard = tmp_path / "shard.jsonl"
 
     result = runner.invoke(
-        app,
+        Main.app,
         ["ledger", "export", str(pid), "--out", str(shard), *(["--billing"] if billing else [])],
     )
 
@@ -426,7 +438,7 @@ def test_vibey_cost_reports_the_cap_budget_set_wrote(tmp_path: Path) -> None:
     _project(tmp_path, spend=3.21)
     assert _run("set", "--max-cycle-dollars", "3")[0] == 0
 
-    result = runner.invoke(app, ["cost"])
+    result = runner.invoke(Main.app, ["cost"])
 
     assert result.exit_code == 0, result.output
     assert "Cycle spend:      $3.21 (3 turns)" in result.output
@@ -455,7 +467,7 @@ def test_a_project_in_a_phase_this_vibey_does_not_know_is_shown_but_not_changed(
         "max_cycle_dollars": None,
         "max_cycle_turns": 40,
     }
-    result = runner.invoke(app, ["budget", "set", str(pid), "--max-cycle-turns", "5"])
+    result = runner.invoke(Main.app, ["budget", "set", str(pid), "--max-cycle-turns", "5"])
     assert result.exit_code == 3
     assert "which this vibey does not know" in result.output
     assert asyncio.run(_config(pid)) == {"max_cycle_turns": 40}

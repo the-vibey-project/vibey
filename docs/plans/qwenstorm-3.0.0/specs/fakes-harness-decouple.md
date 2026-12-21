@@ -37,7 +37,7 @@ Today no root test can start without PostgreSQL:
    `any(item.get_closest_marker("integration") is not None for item in session.items)`.
    `pytest_unconfigure` calls `WORKER_DATABASE.teardown()`. Keep the three hooks as module
    functions, each with this comment: `# Module-level: pytest resolves conftest hooks by name
-   at module scope (as src/vibey_tools/gh/test/conftest.py:32-33 says).`
+   at module scope (as tests/infrastructure/gh/conftest.py:32-33 says).`
 4. **The two directory markers are scoped to their directory.** In
    `tests/infrastructure/db/conftest.py` and `tests/contracts/conftest.py`, add
    `_HERE = Path(__file__).resolve().parent` and only mark items with

@@ -1,7 +1,7 @@
 ---
 id: skill-6-the-replication-problem-395285dfdc
 purpose: 6 the replication problem
-source: src/vibey_tools/skills/plugins/wellbeing-purpose-and-drive/skills/wb-traditions-measurement-adaptation-money-and-replication/SKILL.md
+source: plugins/wellbeing-purpose-and-drive/skills/wb-traditions-measurement-adaptation-money-and-replication/SKILL.md
 requires: ["skill-5-money-2bfbdcc2d4"]
 links: []
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-18-migration-7bae3ab2fc
 purpose: 18 migration
-source: src/vibey_tools/skills/plugins/aws-gcp-azure-deep-dive/skills/hyperscaler-cost-reliability-iac-lock-in-and-migration/SKILL.md
+source: plugins/aws-gcp-azure-deep-dive/skills/hyperscaler-cost-reliability-iac-lock-in-and-migration/SKILL.md
 requires: ["skill-17-lock-in-and-multi-cloud-honestly-c1fde39884"]
 links: []
 ---

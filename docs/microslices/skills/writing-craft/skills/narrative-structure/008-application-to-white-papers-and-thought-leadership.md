@@ -1,7 +1,7 @@
 ---
 id: skill-application-to-white-papers-and-thought-leadership-1ae928b26f
 purpose: application to white papers and thought leadership
-source: src/vibey_tools/skills/plugins/writing-craft/skills/narrative-structure/SKILL.md
+source: plugins/writing-craft/skills/narrative-structure/SKILL.md
 requires: ["skill-storybrand-the-correct-non-fiction-adaptation-7397a88945"]
 links: ["skill-common-failure-modes-1db2f5ed52"]
 ---

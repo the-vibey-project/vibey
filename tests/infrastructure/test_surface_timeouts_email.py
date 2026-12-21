@@ -20,8 +20,8 @@ from contextlib import closing, contextmanager
 
 import pytest
 
-from vibey.domain.config import DEFAULT_SURFACE_ADAPTER_TIMEOUT_SECONDS
-from vibey.infrastructure.email.forward_email import ForwardEmailAdapter
+from vibey.domain.engine.services.config import Config
+from vibey.infrastructure.engine.services.forward_email_adapter import ForwardEmailAdapter
 
 
 @contextmanager
@@ -47,5 +47,5 @@ def test_a_silent_relay_ends_a_submission_at_the_timeout(password: str | None) -
 
 def test_the_adapter_defaults_to_the_surface_timeout() -> None:
     parameter = inspect.signature(ForwardEmailAdapter.__init__).parameters["timeout"]
-    assert parameter.default == DEFAULT_SURFACE_ADAPTER_TIMEOUT_SECONDS
+    assert parameter.default == Config.DEFAULT_SURFACE_ADAPTER_TIMEOUT_SECONDS
     assert parameter.kind is inspect.Parameter.KEYWORD_ONLY

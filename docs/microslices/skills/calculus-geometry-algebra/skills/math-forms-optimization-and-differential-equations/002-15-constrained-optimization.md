@@ -1,7 +1,7 @@
 ---
 id: skill-15-constrained-optimization-b8623736d5
 purpose: 15 constrained optimization
-source: src/vibey_tools/skills/plugins/calculus-geometry-algebra/skills/math-forms-optimization-and-differential-equations/SKILL.md
+source: plugins/calculus-geometry-algebra/skills/math-forms-optimization-and-differential-equations/SKILL.md
 requires: ["skill-14-differential-forms-9e8062eada"]
 links: ["skill-16-differential-equations-b484159deb"]
 ---

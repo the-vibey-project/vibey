@@ -1,10 +1,10 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 import pytest
 
-from vibey.infrastructure.container.isolation import ContainerIsolation
-from vibey.infrastructure.vm.config import VmRuntimeUnavailable
-from vibey.infrastructure.vm.engine_launcher import VmEngineLauncher
-from vibey.infrastructure.vm.isolation import VmIsolation
+from vibey.infrastructure.engine.models.vm_runtime_unavailable import VmRuntimeUnavailable
+from vibey.infrastructure.engine.services.container_isolation import ContainerIsolation
+from vibey.infrastructure.engine.services.vm_engine_launcher import VmEngineLauncher
+from vibey.infrastructure.engine.services.vm_isolation import VmIsolation
 
 
 async def _runner(argv: list[str]) -> tuple[int, str, str]:

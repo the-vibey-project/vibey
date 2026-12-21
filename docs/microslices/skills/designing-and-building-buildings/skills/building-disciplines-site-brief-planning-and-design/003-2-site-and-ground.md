@@ -1,7 +1,7 @@
 ---
 id: skill-2-site-and-ground-e12dfe25bd
 purpose: 2 site and ground
-source: src/vibey_tools/skills/plugins/designing-and-building-buildings/skills/building-disciplines-site-brief-planning-and-design/SKILL.md
+source: plugins/designing-and-building-buildings/skills/building-disciplines-site-brief-planning-and-design/SKILL.md
 requires: ["skill-1-the-disciplines-and-the-lifecycle-50248c678e"]
 links: ["skill-3-brief-and-programming-f760a2b0e2"]
 ---

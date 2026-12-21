@@ -9,41 +9,33 @@ from decimal import Decimal
 
 import pytest
 
-from vibey.domain.errors import VibeyError
-from vibey.domain.interfaces.state_sync_interface import (
-    CanonicalJsonInterface,
-    ConflictRulesInterface,
-    SnapshotCodecInterface,
+from vibey.domain.engine.models.conflict_rule import ConflictRule
+from vibey.domain.engine.models.exported import Exported
+from vibey.domain.engine.models.remote_moved import RemoteMoved
+from vibey.domain.engine.models.row_change import RowChange
+from vibey.domain.engine.models.schema_mismatch import SchemaMismatch
+from vibey.domain.engine.models.snapshot_unreadable import SnapshotUnreadable
+from vibey.domain.engine.models.state_moved import StateMoved
+from vibey.domain.engine.models.state_sync_refused import StateSyncRefused
+from vibey.domain.engine.models.sync_state import SyncState
+from vibey.domain.engine.models.vibey_error import VibeyError
+from vibey.domain.engine.services.conflict import Conflict
+from vibey.domain.engine.services.conflict_rules import ConflictRules
+from vibey.domain.engine.services.interfaces.canonical_json_interface import CanonicalJsonInterface
+from vibey.domain.engine.services.interfaces.conflict_rules_interface import ConflictRulesInterface
+from vibey.domain.engine.services.interfaces.snapshot_codec_interface import SnapshotCodecInterface
+from vibey.domain.engine.services.interfaces.snapshot_differ_interface import (
     SnapshotDifferInterface,
-    StateMergerInterface,
 )
-from vibey.domain.state_sync import (
-    CANONICAL,
-    EXPORT_FORMAT,
-    FORMAT,
-    NOT_SYNCED,
-    TABLES,
-    Conflict,
-    ConflictRule,
-    ConflictRules,
-    Exported,
-    JsonValue,
-    RemoteMoved,
-    Row,
-    RowChange,
-    SchemaMismatch,
-    Snapshot,
-    SnapshotCodec,
-    SnapshotDiff,
-    SnapshotDiffer,
-    SnapshotUnreadable,
-    StateMerger,
-    StateMoved,
-    StateSyncRefused,
-    SyncReport,
-    SyncState,
-    TableSpec,
-)
+from vibey.domain.engine.services.interfaces.state_merger_interface import StateMergerInterface
+from vibey.domain.engine.services.snapshot import Snapshot
+from vibey.domain.engine.services.snapshot_codec import SnapshotCodec
+from vibey.domain.engine.services.snapshot_diff import SnapshotDiff
+from vibey.domain.engine.services.snapshot_differ import SnapshotDiffer
+from vibey.domain.engine.services.state_merger import StateMerger
+from vibey.domain.engine.services.state_sync_support import JsonValue, Row, StateSyncSupport
+from vibey.domain.engine.services.sync_report import SyncReport
+from vibey.domain.engine.services.table_spec import TableSpec
 
 SCHEMA = ("0001_initial", "0002_more")
 
@@ -74,7 +66,7 @@ def event(seq: int, kind: str) -> Row:
 
 
 def test_each_satisfies_its_interface() -> None:
-    assert isinstance(CANONICAL, CanonicalJsonInterface)
+    assert isinstance(StateSyncSupport.canonical(), CanonicalJsonInterface)
     assert isinstance(SnapshotCodec(), SnapshotCodecInterface)
     assert isinstance(StateMerger(), StateMergerInterface)
     assert isinstance(SnapshotDiffer(), SnapshotDifferInterface)
@@ -90,12 +82,12 @@ def test_every_refusal_is_a_vibey_error_and_the_retryable_ones_are_not_refusals(
 
 
 def test_the_synced_tables_are_unique_keyed_and_disjoint_from_the_unsynced() -> None:
-    names = [spec.name for spec in TABLES]
+    names = [spec.name for spec in StateSyncSupport.TABLES]
     assert len(names) == len(set(names))
-    assert not set(names) & NOT_SYNCED
-    assert all(spec.key for spec in TABLES)
+    assert not set(names) & StateSyncSupport.NOT_SYNCED
+    assert all(spec.key for spec in StateSyncSupport.TABLES)
     # The ledger is the one append-only table, and it is never resolved by a rule.
-    assert [spec.name for spec in TABLES if spec.append_only] == ["event"]
+    assert [spec.name for spec in StateSyncSupport.TABLES if spec.append_only] == ["event"]
 
 
 # --- CanonicalJson --------------------------------------------------------------------------
@@ -121,29 +113,29 @@ def test_the_synced_tables_are_unique_keyed_and_disjoint_from_the_unsynced() -> 
     ],
 )
 def test_dumps_has_one_encoding_per_value(value: JsonValue, text: str) -> None:
-    assert CANONICAL.dumps(value) == text
+    assert StateSyncSupport.canonical().dumps(value) == text
 
 
 @pytest.mark.parametrize("value", [Decimal("NaN"), Decimal("Infinity"), Decimal("-Infinity")])
 def test_dumps_refuses_a_number_json_cannot_hold(value: Decimal) -> None:
     with pytest.raises(ValueError, match="has no JSON form"):
-        CANONICAL.dumps(value)
+        StateSyncSupport.canonical().dumps(value)
 
 
 @pytest.mark.parametrize("value", [1.5, (1, 2), {1, 2}, b"bytes"])
 def test_dumps_refuses_what_is_not_a_json_value(value: object) -> None:
     with pytest.raises(TypeError, match="is not a JSON value"):
-        CANONICAL.dumps(value)  # type: ignore[arg-type]
+        StateSyncSupport.canonical().dumps(value)  # type: ignore[arg-type]
 
 
 def test_loads_keeps_every_fraction_an_exact_decimal() -> None:
-    loaded = CANONICAL.loads(b'{"cost":0.1,"big":1e2,"n":3,"s":"x","z":null}')
+    loaded = StateSyncSupport.canonical().loads(b'{"cost":0.1,"big":1e2,"n":3,"s":"x","z":null}')
     assert loaded == {"cost": Decimal("0.1"), "big": Decimal("1e2"), "n": 3, "s": "x", "z": None}
     assert isinstance(loaded, dict)
     assert type(loaded["cost"]) is Decimal
     assert type(loaded["n"]) is int
     # The round trip through text is the identity on the exact value.
-    assert CANONICAL.dumps(CANONICAL.loads("0.30")) == "0.30"
+    assert StateSyncSupport.canonical().dumps(StateSyncSupport.canonical().loads("0.30")) == "0.30"
 
 
 # --- TableSpec ------------------------------------------------------------------------------
@@ -215,7 +207,7 @@ def test_row_count_counts_every_row_of_every_table() -> None:
 
 
 def test_the_codec_defaults_to_every_synced_table() -> None:
-    assert SnapshotCodec().specs == TABLES
+    assert SnapshotCodec().specs == StateSyncSupport.TABLES
     assert CODEC.specs == SPECS
 
 
@@ -266,7 +258,7 @@ def test_the_document_lists_tables_parents_first_and_rows_by_key() -> None:
     snapshot = snap(plain=[row(2, "b"), row(1, "a")], dated=[row(5, "d", "2026-01-01")])
     encoded = CODEC.encode(snapshot)
     assert encoded.startswith(b'{"format":"vibey-state/1","schema":["0001_initial","0002_more"]')
-    document = CANONICAL.loads(encoded)
+    document = StateSyncSupport.canonical().loads(encoded)
     assert isinstance(document, dict)
     tables = document["tables"]
     assert isinstance(tables, dict)
@@ -302,10 +294,13 @@ def test_an_empty_snapshot_round_trips() -> None:
     [
         (b"not json", "is not JSON"),
         (b"\xff\xfe", "is not JSON"),
-        (b"[]", f"not a {FORMAT} snapshot"),
-        (b'"vibey-state/1"', f"not a {FORMAT} snapshot"),
-        (b'{"format":"vibey-state/2","schema":[],"tables":{}}', f"not a {FORMAT} snapshot"),
-        (b'{"schema":[],"tables":{}}', f"not a {FORMAT} snapshot"),
+        (b"[]", f"not a {StateSyncSupport.FORMAT} snapshot"),
+        (b'"vibey-state/1"', f"not a {StateSyncSupport.FORMAT} snapshot"),
+        (
+            b'{"format":"vibey-state/2","schema":[],"tables":{}}',
+            f"not a {StateSyncSupport.FORMAT} snapshot",
+        ),
+        (b'{"schema":[],"tables":{}}', f"not a {StateSyncSupport.FORMAT} snapshot"),
         (b'{"format":"vibey-state/1","tables":{}}', "schema is not a list"),
         (b'{"format":"vibey-state/1","schema":"0001","tables":{}}', "schema is not a list"),
         (b'{"format":"vibey-state/1","schema":["0001",2],"tables":{}}', "schema is not a list"),
@@ -327,7 +322,7 @@ def test_an_export_round_trips_with_its_remote_and_base(base: str | None) -> Non
     exported = Exported(snap(plain=[row(1, "a")]), "origin#vibey-state", base)
     data = CODEC.encode_export(exported)
     assert data.startswith(b'{"base":')
-    assert f'"format":"{EXPORT_FORMAT}"'.encode() in data
+    assert f'"format":"{StateSyncSupport.EXPORT_FORMAT}"'.encode() in data
     assert CODEC.decode_export(data) == exported
 
 
@@ -335,8 +330,8 @@ def test_an_export_round_trips_with_its_remote_and_base(base: str | None) -> Non
     ("data", "message"),
     [
         (b"{", "the export is not JSON"),
-        (b"[]", f"not a {EXPORT_FORMAT} file"),
-        (b'{"format":"vibey-state/1"}', f"not a {EXPORT_FORMAT} file"),
+        (b"[]", f"not a {StateSyncSupport.EXPORT_FORMAT} file"),
+        (b'{"format":"vibey-state/1"}', f"not a {StateSyncSupport.EXPORT_FORMAT} file"),
         (b'{"format":"vibey-state-export/1","base":null}', "which remote it came from"),
         (b'{"format":"vibey-state-export/1","remote":7,"base":null}', "which remote"),
         (b'{"format":"vibey-state-export/1","remote":"r","base":7}', "which remote"),
@@ -698,7 +693,7 @@ def test_a_conflict_report_names_every_conflict_and_that_nothing_changed() -> No
 
 
 def test_no_overrides_leaves_every_table_as_declared() -> None:
-    assert ConflictRules().apply("") == TABLES
+    assert ConflictRules().apply("") == StateSyncSupport.TABLES
     assert ConflictRules().apply(" , ,", SPECS) == SPECS
 
 
@@ -725,7 +720,7 @@ def test_an_override_that_is_not_table_equals_rule_for_a_synced_table_is_refused
     text: str,
 ) -> None:
     with pytest.raises(ValueError, match="is not table=rule for a synced table"):
-        ConflictRules().apply(text, SPECS if text != "event_seq=mine" else TABLES)
+        ConflictRules().apply(text, SPECS if text != "event_seq=mine" else StateSyncSupport.TABLES)
 
 
 @pytest.mark.parametrize("rule", ["", "MINE", "oldest"])

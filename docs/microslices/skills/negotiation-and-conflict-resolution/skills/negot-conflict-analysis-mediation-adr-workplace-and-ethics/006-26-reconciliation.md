@@ -1,7 +1,7 @@
 ---
 id: skill-26-reconciliation-4e19081d42
 purpose: 26 reconciliation
-source: src/vibey_tools/skills/plugins/negotiation-and-conflict-resolution/skills/negot-conflict-analysis-mediation-adr-workplace-and-ethics/SKILL.md
+source: plugins/negotiation-and-conflict-resolution/skills/negot-conflict-analysis-mediation-adr-workplace-and-ethics/SKILL.md
 requires: ["skill-25-workplace-and-interpersonal-conflict-acc3d426f7"]
 links: ["skill-27-ethics-bbcb5b60c7"]
 ---

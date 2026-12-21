@@ -1,7 +1,7 @@
 ---
 id: skill-17-sequencing-and-temporary-works-e2ed78632b
 purpose: 17 sequencing and temporary works
-source: src/vibey_tools/skills/plugins/designing-and-building-buildings/skills/building-procurement-cost-sequencing-materials-and-quality/SKILL.md
+source: plugins/designing-and-building-buildings/skills/building-procurement-cost-sequencing-materials-and-quality/SKILL.md
 requires: ["skill-16-cost-fac6cc743c"]
 links: ["skill-18-materials-in-construction-d8f6840747"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-22-how-laundering-actually-works-dd21727a30
 purpose: 22 how laundering actually works
-source: src/vibey_tools/skills/plugins/making-fabric-clothing-furniture-laundering/skills/making-laundering-stain-removal-care-and-mending/SKILL.md
+source: plugins/making-fabric-clothing-furniture-laundering/skills/making-laundering-stain-removal-care-and-mending/SKILL.md
 requires: []
 links: ["skill-23-fibre-specific-care-5b4893b6a3"]
 ---

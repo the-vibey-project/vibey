@@ -1,7 +1,7 @@
 ---
 id: skill-40-further-reading-3fbbca2bd7
 purpose: 40 further reading
-source: src/vibey_tools/skills/plugins/military-space-rockets-and-fusion/skills/endeavour-reference/SKILL.md
+source: plugins/military-space-rockets-and-fusion/skills/endeavour-reference/SKILL.md
 requires: ["skill-39-the-glossary-2d6896b621"]
 links: ["skill-where-to-go-next-ea80861a10"]
 ---

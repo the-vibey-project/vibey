@@ -1,7 +1,7 @@
 ---
 id: skill-what-it-is-a-2011-book-a-brand-and-a-business-arm-of-ramsey-solutions-c58c48cde0
 purpose: what it is a 2011 book a brand and a business arm of ramsey solutions
-source: src/vibey_tools/skills/plugins/debt-consolidation-ramsey-and-entreleadership/skills/debtplan-entreleadership-and-solo-llc/SKILL.md
+source: plugins/debt-consolidation-ramsey-and-entreleadership/skills/debtplan-entreleadership-and-solo-llc/SKILL.md
 requires: ["skill-part-3-entreleadership-87e859a15f"]
 links: ["skill-the-15-chapters-verified-against-multiple-tables-of-contents-eb20623727"]
 ---

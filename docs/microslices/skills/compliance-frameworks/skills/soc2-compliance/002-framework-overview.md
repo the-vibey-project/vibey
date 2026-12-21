@@ -1,7 +1,7 @@
 ---
 id: skill-framework-overview-779e8826ea
 purpose: framework overview
-source: src/vibey_tools/skills/plugins/compliance-frameworks/skills/soc2-compliance/SKILL.md
+source: plugins/compliance-frameworks/skills/soc2-compliance/SKILL.md
 requires: ["skill-what-this-skill-does-5e9bbaab0a"]
 links: ["skill-the-five-trust-service-categories-tsc-8e68da9dbf"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-input-schema-5aea5f5f2f
 purpose: input schema
-source: src/vibey_tools/skills/plugins/loving-people-well/skills/mercy-and-trust-edges/SKILL.md
+source: plugins/loving-people-well/skills/mercy-and-trust-edges/SKILL.md
 requires: ["skill-invocation-triggers-3bd5dfa888"]
 links: ["skill-governing-principles-167e721ef5"]
 ---

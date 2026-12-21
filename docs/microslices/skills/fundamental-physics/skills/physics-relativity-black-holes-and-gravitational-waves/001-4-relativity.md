@@ -1,7 +1,7 @@
 ---
 id: skill-4-relativity-73dd6ae7cf
 purpose: 4 relativity
-source: src/vibey_tools/skills/plugins/fundamental-physics/skills/physics-relativity-black-holes-and-gravitational-waves/SKILL.md
+source: plugins/fundamental-physics/skills/physics-relativity-black-holes-and-gravitational-waves/SKILL.md
 requires: []
 links: ["skill-5-black-holes-3ff236d34b"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-29-currency-notes-what-will-go-stale-first-c8efbd0023
 purpose: 29 currency notes what will go stale first
-source: src/vibey_tools/skills/plugins/physical-security-self-defense-and-firearms/skills/physsec-reference/SKILL.md
+source: plugins/physical-security-self-defense-and-firearms/skills/physsec-reference/SKILL.md
 requires: ["skill-28-glossary-08fd91639e"]
 links: ["skill-30-sources-primary-and-high-quality-secondary-7dd75ec96a"]
 ---

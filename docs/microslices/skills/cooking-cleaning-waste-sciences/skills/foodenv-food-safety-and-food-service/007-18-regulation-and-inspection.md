@@ -1,7 +1,7 @@
 ---
 id: skill-18-regulation-and-inspection-9caec1a81a
 purpose: 18 regulation and inspection
-source: src/vibey_tools/skills/plugins/cooking-cleaning-waste-sciences/skills/foodenv-food-safety-and-food-service/SKILL.md
+source: plugins/cooking-cleaning-waste-sciences/skills/foodenv-food-safety-and-food-service/SKILL.md
 requires: ["skill-17-menu-engineering-0989763c07"]
 links: []
 ---

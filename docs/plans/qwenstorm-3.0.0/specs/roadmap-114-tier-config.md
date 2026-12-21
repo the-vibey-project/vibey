@@ -13,7 +13,7 @@ compensates: `TierManager.reconcile_tiers` computes `keep_raw = max(config.stand
 compresses **every** raw record when it is 0 (`src/vibey/infrastructure/ledger/tier_manager.py:56-57`),
 so the newest event can leave the hot tier. Keeping the newest record raw also keeps
 `latest_seq` answerable from the raw table once rotation exists (the rotation ADR relies on it).
-Sub-doctrine 12.c (`src/vibey_tools/gh/docs/doctrines.md:455`: "A default is configurability
+Sub-doctrine 12.c (`docs/governance/doctrines.md:455`: "A default is configurability
 with an opinion") and 10 (`doctrines.md:366-383`, no guarantees: storage is never assumed)
 bind the defaults; 7.c (`doctrines.md:82-91`) is why the tiers exist at all.
 

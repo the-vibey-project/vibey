@@ -59,7 +59,7 @@ argv = ["uv", "run", "vibey", "--version"]
 name = "first test"
 guide_step = "2"
 cwd = "clone"
-argv = ["uv", "run", "pytest", "src/vibey_tools/gh/test/test_book.py", "-q", "--no-cov"]
+argv = ["uv", "run", "pytest", "tests/infrastructure/gh/test_book.py", "-q", "--no-cov"]
 
 [[first_hour.steps]]
 name = "chaos test"

@@ -1,7 +1,7 @@
 ---
 id: skill-28-numbers-1ea9d4e624
 purpose: 28 numbers
-source: src/vibey_tools/skills/plugins/digital-logic-and-firmware-engineering/skills/logic-reference/SKILL.md
+source: plugins/digital-logic-and-firmware-engineering/skills/logic-reference/SKILL.md
 requires: ["skill-27-misconceptions-4eac353a50"]
 links: ["skill-29-sources-940bdb0e3f"]
 ---

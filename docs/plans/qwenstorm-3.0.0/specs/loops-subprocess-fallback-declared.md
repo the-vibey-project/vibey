@@ -10,7 +10,7 @@ why that adapter could not take the job … The event is written in both invocat
 closes ADR-0038's *Bad* point 'the paid fallback is not yet declared' (8.a: 'declared loudly to
 a human')." And §2's last paragraph (`:138`): subprocess invocation keeps "`preferred_tier` then
 `select`, unchanged, plus the fallback declaration". Sub-doctrine 8.a
-(`src/vibey_tools/gh/docs/doctrines.md:99-112`) and 7.c (`:82`) are the rules.
+(`docs/governance/doctrines.md:99-112`) and 7.c (`:82`) are the rules.
 
 At integration `d3b4a388` the production BUILD selector, `SelectingEngineProvider.select_for`
 (`src/vibey/application/engine_selection.py:206-248`), calls `select_engine` (`:226-231`),

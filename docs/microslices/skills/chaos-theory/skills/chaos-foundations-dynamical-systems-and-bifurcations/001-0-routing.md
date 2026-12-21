@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-3d3746ba62
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/chaos-theory/skills/chaos-foundations-dynamical-systems-and-bifurcations/SKILL.md
+source: plugins/chaos-theory/skills/chaos-foundations-dynamical-systems-and-bifurcations/SKILL.md
 requires: []
 links: ["skill-1-what-chaos-is-d3df5c872f"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-3-layered-defense-the-5-ds-r-5988dbbea9
 purpose: 3 layered defense the 5 ds r
-source: src/vibey_tools/skills/plugins/physical-security-self-defense-and-firearms/skills/physsec-foundations-and-threat-modeling/SKILL.md
+source: plugins/physical-security-self-defense-and-firearms/skills/physsec-foundations-and-threat-modeling/SKILL.md
 requires: ["skill-2-the-security-mindset-translated-from-information-security-79d8016026"]
 links: ["skill-4-cpted-crime-prevention-through-environmental-design-38d45e2924"]
 ---

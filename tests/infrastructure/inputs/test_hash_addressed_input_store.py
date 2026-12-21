@@ -15,14 +15,13 @@ from uuid import UUID, uuid4
 
 import pytest
 
-from vibey.application.interfaces.input_store_interface import InputStoreInterface
-from vibey.domain.errors import InputStoreError
-from vibey.domain.run_input import RunInput, digest_of
-from vibey.infrastructure.inputs.hash_addressed_input_store import (
-    MAX_INDEX_LINE_BYTES,
+from vibey.application.engine.services.interfaces.input_store_interface import InputStoreInterface
+from vibey.domain.engine.models.input_store_error import InputStoreError
+from vibey.domain.engine.services.run_input import RunInput
+from vibey.infrastructure.engine.repositories.hash_addressed_input_store import (
     HashAddressedInputStore,
 )
-from vibey.infrastructure.inputs.interfaces.input_store_interface import (
+from vibey.infrastructure.engine.services.interfaces.hash_addressed_input_store_interface import (
     HashAddressedInputStoreInterface,
 )
 
@@ -76,7 +75,7 @@ def test_put_twice_with_the_same_bytes_makes_one_object_and_two_index_lines(
     store = _store(tmp_path)
     first = store.put(PID, "file", "spec.md", b"same bytes")
     second = store.put(PID, "file", "copy.md", b"same bytes")
-    assert first.digest == second.digest == digest_of(b"same bytes")
+    assert first.digest == second.digest == RunInput.digest_of_instance()(b"same bytes")
     assert _objects(tmp_path) == [_folder(tmp_path) / "objects" / first.digest[:2] / first.digest]
     lines = [json.loads(line) for line in _index_lines(tmp_path)]
     assert lines == [
@@ -124,7 +123,7 @@ def test_a_symlink_at_the_object_path_is_refused_and_nothing_is_written(
 ) -> None:
     store = _store(tmp_path)
     data = b"the bytes"
-    digest = digest_of(data)
+    digest = RunInput.digest_of_instance()(data)
     shard = _folder(tmp_path) / "objects" / digest[:2]
     shard.mkdir(parents=True)
     elsewhere = tmp_path / "elsewhere"
@@ -149,10 +148,10 @@ def test_an_index_line_longer_than_the_limit_is_refused_before_anything_is_writt
 ) -> None:
     store = _store(tmp_path)
     with pytest.raises(InputStoreError, match="index line"):
-        store.put(PID, "file", "n" * MAX_INDEX_LINE_BYTES, b"x")
+        store.put(PID, "file", "n" * HashAddressedInputStore.MAX_INDEX_LINE_BYTES, b"x")
     assert _objects(tmp_path) == []
     assert _index_lines(tmp_path) == []
-    assert MAX_INDEX_LINE_BYTES == 4096
+    assert HashAddressedInputStore.MAX_INDEX_LINE_BYTES == 4096
 
 
 def test_the_line_limit_is_a_setting(tmp_path: Path) -> None:
@@ -236,7 +235,7 @@ def test_get_of_a_digest_that_is_not_one_is_refused(tmp_path: Path) -> None:
 def test_get_of_a_missing_object_is_refused(tmp_path: Path) -> None:
     store = _store(tmp_path)
     with pytest.raises(InputStoreError, match="no stored input"):
-        store.get(PID, digest_of(b"never stored"), size=12)
+        store.get(PID, RunInput.digest_of_instance()(b"never stored"), size=12)
     item = store.put(PID, "paste", "paste", b"something")
     with pytest.raises(InputStoreError, match="no stored input"):
         store.get(PID, item.digest[:2] + "0" * 62, size=1)  # its shard exists, the object not

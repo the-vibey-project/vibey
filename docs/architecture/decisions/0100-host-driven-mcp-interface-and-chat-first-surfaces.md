@@ -64,7 +64,7 @@ At the same time, two architectural constraints from ADR-0068 and SD-01 bind eve
   applies idempotent MCP server registrations across `claude_code`, `claude_desktop`,
   `codex`, `cursor`, `vscode`, and `gemini_cli`, creating `.vibey.bak` backups before
   updating existing files and supporting `--dry-run`, `--yes`, and `--list`.
-- **Plugin and skill packaging:** `src/vibey_tools/skills/plugins/vibey/` packages the
+- **Plugin and skill packaging:** `plugins/vibey/` packages the
   `.mcp.json` entry and the `vibey-chat-driver` skill, mirrored across `.claude/skills/`,
   `.agents/skills/`, `.cursor/rules/`, and `.agent/rules/`.
 
@@ -115,7 +115,7 @@ At the same time, two architectural constraints from ADR-0068 and SD-01 bind eve
 
 This decision establishes how people and host LLMs drive vibey across every interface, so
 ADR-0020 requires a proposed sub-doctrine alongside the decision record. Only the
-operator's merge into `src/vibey_tools/gh/docs/doctrines.md` ratifies it (Article II.3;
+operator's merge into `docs/governance/doctrines.md` ratifies it (Article II.3;
 SD-01):
 
 > **12.p — the conversation is the control plane** *(proposed; ratification requires the

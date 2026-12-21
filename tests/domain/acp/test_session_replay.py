@@ -21,12 +21,16 @@ from acp.schema import (
 )
 from acp_wire import assert_wire_exact
 
-from vibey.domain.acp.interfaces.session_replay_interface import AcpSessionReplayInterface
-from vibey.domain.acp.protocol import ToolCallStatus, ToolKind
-from vibey.domain.acp.session_log import STORED_EVENT_BYTES, SessionEventKind
-from vibey.domain.acp.session_replay import SESSION_REPLAY, AcpSessionReplay
-from vibey.domain.acp.untrusted_text import UNTRUSTED_TEXT
-from vibey.domain.acp.update_mapper import AcpUpdateMapper
+from vibey.domain.engine.models.session_event_kind import SessionEventKind
+from vibey.domain.engine.models.session_log_support import SessionLogSupport
+from vibey.domain.engine.models.tool_call_status import ToolCallStatus
+from vibey.domain.engine.models.tool_kind import ToolKind
+from vibey.domain.engine.services.acp_session_replay import AcpSessionReplay
+from vibey.domain.engine.services.acp_update_mapper import AcpUpdateMapper
+from vibey.domain.engine.services.interfaces.acp_session_replay_interface import (
+    AcpSessionReplayInterface,
+)
+from vibey.domain.engine.services.untrusted_text import UntrustedText
 
 REPLAY = AcpSessionReplay()
 MAPPER = AcpUpdateMapper()
@@ -37,7 +41,7 @@ LINK = re.compile(r"(?<!\\)\[[^\]]*(?<!\\)\]\(")
 
 
 def test_the_replay_satisfies_its_interface() -> None:
-    assert isinstance(SESSION_REPLAY, AcpSessionReplayInterface)
+    assert isinstance(AcpSessionReplay.session_replay(), AcpSessionReplayInterface)
 
 
 # -- what is kept ---------------------------------------------------------------------------
@@ -45,7 +49,7 @@ def test_the_replay_satisfies_its_interface() -> None:
 
 def test_a_message_is_kept_as_the_text_it_read_not_the_markdown_it_was_sent_as() -> None:
     raw = "projects:\n- [demo](https://x.example) budget_exhausted\n\nnext"
-    sent = MAPPER.agent_text(UNTRUSTED_TEXT.block(raw, limit=10_000))
+    sent = MAPPER.agent_text(UntrustedText.untrusted_text().block(raw, limit=10_000))
     kept = REPLAY.recordable(sent)
     assert kept is not None
     kind, payload = kept
@@ -58,7 +62,7 @@ def test_a_message_is_kept_as_the_text_it_read_not_the_markdown_it_was_sent_as()
 
 def test_a_replayed_message_reads_as_it_did_live() -> None:
     raw = "a *b* `c` [d](e) 1. f\n# g\n\nh_i \\ j"
-    live = UNTRUSTED_TEXT.block(raw, limit=10_000)
+    live = UntrustedText.untrusted_text().block(raw, limit=10_000)
     kept = REPLAY.recordable(MAPPER.agent_text(live))
     assert kept is not None
     replayed = REPLAY.replay(kept[0], kept[1], modes=MODES)
@@ -68,7 +72,7 @@ def test_a_replayed_message_reads_as_it_did_live() -> None:
 def test_a_tool_result_shown_as_code_is_kept_as_its_body_and_replays_as_code() -> None:
     body = '{"projects": [{"name": "[x](y)"}]}'
     update = MAPPER.tool_call_update(
-        "t1-1", ToolCallStatus.COMPLETED, UNTRUSTED_TEXT.code(body, limit=10_000)
+        "t1-1", ToolCallStatus.COMPLETED, UntrustedText.untrusted_text().code(body, limit=10_000)
     )
     kept = REPLAY.recordable(update)
     assert kept == (
@@ -98,7 +102,7 @@ def test_a_failed_update_with_a_title_and_kind_keeps_them() -> None:
     update = MAPPER.tool_call_update(
         "t1-1",
         ToolCallStatus.FAILED,
-        UNTRUSTED_TEXT.line("hub refused (403): no", limit=400),
+        UntrustedText.untrusted_text().line("hub refused (403): no", limit=400),
         title="Answer",
         kind=ToolKind.OTHER,
     )
@@ -168,23 +172,28 @@ def test_odd_content_on_an_update_is_kept_without_text() -> None:
 
 
 def test_a_payload_too_large_for_the_hub_is_cut_until_it_fits() -> None:
-    huge = "é" * (STORED_EVENT_BYTES * 2)
+    huge = "é" * (SessionLogSupport.STORED_EVENT_BYTES * 2)
     payload = REPLAY.user_message(huge)
-    assert len(json.dumps(payload).encode()) <= STORED_EVENT_BYTES
+    assert len(json.dumps(payload).encode()) <= SessionLogSupport.STORED_EVENT_BYTES
     assert payload["text"].endswith("...")
-    titled = REPLAY.fit({"title": "t" * STORED_EVENT_BYTES, "text": "x" * STORED_EVENT_BYTES})
-    assert len(json.dumps(titled).encode()) <= STORED_EVENT_BYTES
+    titled = REPLAY.fit(
+        {
+            "title": "t" * SessionLogSupport.STORED_EVENT_BYTES,
+            "text": "x" * SessionLogSupport.STORED_EVENT_BYTES,
+        }
+    )
+    assert len(json.dumps(titled).encode()) <= SessionLogSupport.STORED_EVENT_BYTES
 
 
 def test_a_plan_too_large_loses_its_last_entries() -> None:
     entries = [{"content": "x" * 1000, "status": "pending", "priority": "low"} for _ in range(200)]
     fitted = REPLAY.fit({"entries": entries})
-    assert len(json.dumps(fitted).encode()) <= STORED_EVENT_BYTES
+    assert len(json.dumps(fitted).encode()) <= SessionLogSupport.STORED_EVENT_BYTES
     assert 0 < len(fitted["entries"]) < 200
 
 
 def test_a_payload_with_nothing_to_cut_is_kept_empty_rather_than_refused() -> None:
-    assert REPLAY.fit({"other": "x" * (STORED_EVENT_BYTES * 2)}) == {}
+    assert REPLAY.fit({"other": "x" * (SessionLogSupport.STORED_EVENT_BYTES * 2)}) == {}
 
 
 def test_a_title_is_the_first_line_that_is_not_blank_as_one_bounded_line() -> None:
@@ -213,7 +222,9 @@ def test_a_stored_message_replays_as_text_never_as_markdown(text: str) -> None:
         replayed = REPLAY.replay(kind, {"text": text}, modes=MODES)
         assert replayed is not None
         shown = replayed["content"]["text"]
-        assert shown == UNTRUSTED_TEXT.block(text, limit=STORED_EVENT_BYTES)
+        assert shown == UntrustedText.untrusted_text().block(
+            text, limit=SessionLogSupport.STORED_EVENT_BYTES
+        )
         assert not LINK.search(shown)
         assert " " not in shown and "‮" not in shown
         assert not shown.startswith("#") and "```" not in shown
@@ -289,16 +300,22 @@ def test_a_stored_title_status_kind_and_result_are_each_checked() -> None:
     )
     assert replayed is not None
     assert "kind" not in replayed
-    assert replayed["title"] == UNTRUSTED_TEXT.line("[x](y)", limit=STORED_EVENT_BYTES)
+    assert replayed["title"] == UntrustedText.untrusted_text().line(
+        "[x](y)", limit=SessionLogSupport.STORED_EVENT_BYTES
+    )
     shown = replayed["content"][0]["content"]["text"]
-    assert shown == UNTRUSTED_TEXT.line("# boom [z](w)", limit=STORED_EVENT_BYTES)
+    assert shown == UntrustedText.untrusted_text().line(
+        "# boom [z](w)", limit=SessionLogSupport.STORED_EVENT_BYTES
+    )
     call = REPLAY.replay(
         "tool_call", {"toolCallId": "t1-1", "title": "# [t](u)", "status": "nope"}, modes=MODES
     )
     assert call == {
         "sessionUpdate": "tool_call",
         "toolCallId": "t1-1",
-        "title": UNTRUSTED_TEXT.line("# [t](u)", limit=STORED_EVENT_BYTES),
+        "title": UntrustedText.untrusted_text().line(
+            "# [t](u)", limit=SessionLogSupport.STORED_EVENT_BYTES
+        ),
     }
     assert call["title"] == "\\# \\[t\\]\\(u\\)"
 

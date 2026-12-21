@@ -1,7 +1,7 @@
 ---
 id: skill-15-cross-cutting-errors-326d64b514
 purpose: 15 cross cutting errors
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-c-cognition-recovery-community-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-c-cognition-recovery-community-deep-dive/SKILL.md
 requires: ["skill-14-community-health-and-engagement-0053b0f6c4"]
 links: ["skill-core-sources-71a043be88"]
 ---

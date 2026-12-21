@@ -1,7 +1,7 @@
 ---
 id: skill-24-recycling-honestly-712179ec79
 purpose: 24 recycling honestly
-source: src/vibey_tools/skills/plugins/organic-chemistry-and-plastics-engineering/skills/chem-recycling-bioplastics-and-health-regulation/SKILL.md
+source: plugins/organic-chemistry-and-plastics-engineering/skills/chem-recycling-bioplastics-and-health-regulation/SKILL.md
 requires: []
 links: ["skill-25-bioplastics-honestly-5a0917309a"]
 ---

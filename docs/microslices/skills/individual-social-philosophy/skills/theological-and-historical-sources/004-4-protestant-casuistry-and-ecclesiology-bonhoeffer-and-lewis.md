@@ -1,7 +1,7 @@
 ---
 id: skill-4-protestant-casuistry-and-ecclesiology-bonhoeffer-and-lewis-3d9d9e2302
 purpose: 4 protestant casuistry and ecclesiology bonhoeffer and lewis
-source: src/vibey_tools/skills/plugins/individual-social-philosophy/skills/theological-and-historical-sources/SKILL.md
+source: plugins/individual-social-philosophy/skills/theological-and-historical-sources/SKILL.md
 requires: ["skill-3-eastern-orthodox-asceticism-hesychasm-and-sobriety-670aebe962"]
 links: []
 ---

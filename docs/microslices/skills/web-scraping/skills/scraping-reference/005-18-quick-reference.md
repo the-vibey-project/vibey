@@ -1,7 +1,7 @@
 ---
 id: skill-18-quick-reference-7f5b4b8ee6
 purpose: 18 quick reference
-source: src/vibey_tools/skills/plugins/web-scraping/skills/scraping-reference/SKILL.md
+source: plugins/web-scraping/skills/scraping-reference/SKILL.md
 requires: ["skill-17-the-canon-49201cac0f"]
 links: ["skill-19-sources-and-method-c19bee759f"]
 ---

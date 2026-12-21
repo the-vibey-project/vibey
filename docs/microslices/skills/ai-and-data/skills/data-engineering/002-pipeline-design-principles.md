@@ -1,7 +1,7 @@
 ---
 id: skill-pipeline-design-principles-9989b94a83
 purpose: pipeline design principles
-source: src/vibey_tools/skills/plugins/ai-and-data/skills/data-engineering/SKILL.md
+source: plugins/ai-and-data/skills/data-engineering/SKILL.md
 requires: ["skill-elt-vs-etl-decision-framework-cfd0885cd3"]
 links: ["skill-incremental-loads-cdc-b74db18ed6"]
 ---

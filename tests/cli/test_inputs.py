@@ -14,25 +14,29 @@ from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from pathlib import Path
+from unittest.mock import Mock
 from uuid import UUID, uuid4
 
 import pytest
 from typer.testing import CliRunner
 
-import vibey.cli.inputs as inputs_module
-from vibey.application.dto import EngineEvent, ProjectRecord
-from vibey.application.interfaces.run_inputs_interface import RunInputsInterface
-from vibey.application.run_inputs_service import RunInputsService
-from vibey.application.run_inputs_settings import RunInputsSettingsLoader
-from vibey.cli.inputs import EXIT_CONFIG, EXIT_REFUSED, EXIT_UNKNOWN, InputsCommands
-from vibey.cli.interfaces.inputs_interface import InputsCommandsInterface
-from vibey.cli.main import app
-from vibey.domain.input_ledger import INPUT_LEDGER, RecordedInputs
-from vibey.domain.phase import Phase
-from vibey.domain.run_input import RunInputsSettings
-from vibey.infrastructure.inputs.hash_addressed_input_store import HashAddressedInputStore
-from vibey.infrastructure.inputs.no_follow_files import NoFollowFiles
-from vibey.infrastructure.trusted_table_reader import TomlTrustedTableReader
+from vibey.application.engine.contracts.engine_event import EngineEvent
+from vibey.application.engine.contracts.project_record import ProjectRecord
+from vibey.application.engine.contracts.run_inputs import RunInputs
+from vibey.application.engine.services.run_inputs_service import RunInputsService
+from vibey.application.engine.services.run_inputs_settings_loader import RunInputsSettingsLoader
+from vibey.cli.engine.controllers.main import Main
+from vibey.cli.engine.services.inputs_commands import InputsCommands
+from vibey.cli.engine.services.interfaces.inputs_commands_interface import InputsCommandsInterface
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.recorded_inputs import RecordedInputs
+from vibey.domain.engine.models.run_inputs_settings import RunInputsSettings
+from vibey.domain.engine.services.input_ledger import InputLedger
+from vibey.infrastructure.engine.repositories.hash_addressed_input_store import (
+    HashAddressedInputStore,
+)
+from vibey.infrastructure.engine.services.no_follow_files import NoFollowFiles
+from vibey.infrastructure.engine.services.toml_trusted_table_reader import TomlTrustedTableReader
 
 runner = CliRunner(env={"_TYPER_FORCE_DISABLE_TERMINAL": "1"})
 AT = datetime(2026, 11, 23, 12, 0, tzinfo=UTC)
@@ -61,7 +65,9 @@ class _Ledger:
         self.events.append(event)
 
     async def added(self, project_id: UUID) -> RecordedInputs:
-        return INPUT_LEDGER.recorded((seq, e.payload) for seq, e in enumerate(self.events))
+        return InputLedger.input_ledger().recorded(
+            (seq, e.payload) for seq, e in enumerate(self.events)
+        )
 
 
 class _World:
@@ -90,7 +96,7 @@ class _World:
         self.opened_with: list[RunInputsSettings] = []
 
     @asynccontextmanager
-    async def open_service(self, settings: RunInputsSettings) -> AsyncIterator[RunInputsInterface]:
+    async def open_service(self, settings: RunInputsSettings) -> AsyncIterator[RunInputs]:
         self.opened_with.append(settings)
         yield RunInputsService(
             store=HashAddressedInputStore(self.store_root, _Clock()),
@@ -117,17 +123,17 @@ class _World:
 @pytest.fixture
 def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[_World]:
     made = _World(tmp_path)
-    monkeypatch.setattr(inputs_module, "INPUTS", made.commands())
+    monkeypatch.setattr(InputsCommands, "inputs", Mock(return_value=made.commands()))
     yield made
 
 
 def _run(*args: str, input: str | bytes | None = None) -> tuple[int, str]:
-    result = runner.invoke(app, ["inputs", *args], input=input)
+    result = runner.invoke(Main.app, ["inputs", *args], input=input)
     return result.exit_code, result.output
 
 
 def test_the_commands_meet_their_interface() -> None:
-    assert isinstance(inputs_module.INPUTS, InputsCommandsInterface)
+    assert isinstance(InputsCommands.inputs(), InputsCommandsInterface)
 
 
 def test_add_a_paste_then_list_it_as_json(world: _World) -> None:
@@ -173,7 +179,7 @@ def test_a_symlink_given_as_a_file_is_refused_and_nothing_is_written(world: _Wor
     link = world.tmp / "link.md"
     link.symlink_to(target)
     code, output = _run("add", str(world.project_id), "--file", str(link))
-    assert code == EXIT_REFUSED == 2
+    assert code == InputsCommands.EXIT_REFUSED == 2
     assert "symlink" in output
     assert world.store_files() == []
     assert world.ledger.events == []
@@ -257,7 +263,7 @@ def test_a_refusal_from_the_service_is_exit_2(world: _World) -> None:
 def test_an_unknown_project_is_exit_1(world: _World) -> None:
     stranger = uuid4()
     code, output = _run("add", str(stranger), "--paste", "hi")
-    assert code == EXIT_UNKNOWN == 1
+    assert code == InputsCommands.EXIT_UNKNOWN == 1
     assert f"unknown project {stranger}" in output
     code, output = _run("list", str(stranger))
     assert code == 1
@@ -267,7 +273,7 @@ def test_a_store_that_cannot_be_made_is_exit_78(world: _World) -> None:
     world.store_root.parent.mkdir()
     world.store_root.write_bytes(b"a file where the store folder belongs")
     code, output = _run("add", str(world.project_id), "--paste", "hi")
-    assert code == EXIT_CONFIG == 78
+    assert code == InputsCommands.EXIT_CONFIG == 78
     assert output.startswith("vibey inputs: ")
     assert world.ledger.events == []
 
@@ -322,12 +328,12 @@ def test_the_human_list_counts_skipped_index_lines(world: _World) -> None:
 
 
 def test_the_default_seams_are_the_composition_roots() -> None:
-    from vibey import bootstrap
+    from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
 
     commands = InputsCommands()
-    assert commands._open_service is bootstrap.run_inputs_app  # noqa: SLF001
+    assert commands._open_service is BootstrapSupport.run_inputs_app  # noqa: SLF001
     assert isinstance(commands._settings, RunInputsSettingsLoader)  # noqa: SLF001
-    assert commands._user_config() == bootstrap.acp_user_config()  # noqa: SLF001
+    assert commands._user_config() == BootstrapSupport.acp_user_config()  # noqa: SLF001
     assert commands._project_config() == Path.cwd() / "vibey.toml"  # noqa: SLF001
 
 
@@ -363,7 +369,7 @@ class _UnreachableStore:
     """A network store that does not answer."""
 
     def __getattr__(self, name: str) -> object:
-        from vibey.domain.errors import InputStoreUnavailable
+        from vibey.domain.engine.models.input_store_unavailable import InputStoreUnavailable
 
         def fail(*args: object, **kwargs: object) -> object:
             raise InputStoreUnavailable(
@@ -378,12 +384,12 @@ class _UnreachableStore:
 def test_an_unreachable_store_is_exit_69_and_names_the_store_not_the_key(
     world: _World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from vibey.cli.inputs import EXIT_UNAVAILABLE
+    from vibey.cli.engine.services.inputs_commands import InputsCommands
 
     monkeypatch.setenv("VIBEY_INPUTS_SECRET_KEY", "s3cr3t-sentinel")
 
     @asynccontextmanager
-    async def unreachable(settings: RunInputsSettings) -> AsyncIterator[RunInputsInterface]:
+    async def unreachable(settings: RunInputsSettings) -> AsyncIterator[RunInputs]:
         yield RunInputsService(
             store=_UnreachableStore(),  # type: ignore[arg-type]
             projects=_Projects(world.record),
@@ -394,18 +400,20 @@ def test_an_unreachable_store_is_exit_69_and_names_the_store_not_the_key(
         )
 
     monkeypatch.setattr(
-        inputs_module,
-        "INPUTS",
-        InputsCommands(
-            open_service=unreachable,
-            settings=RunInputsSettingsLoader(TomlTrustedTableReader()),
-            user_config=lambda: world.user_config,
-            project_config=lambda: world.project_config,
+        InputsCommands,
+        "inputs",
+        Mock(
+            return_value=InputsCommands(
+                open_service=unreachable,
+                settings=RunInputsSettingsLoader(TomlTrustedTableReader()),
+                user_config=lambda: world.user_config,
+                project_config=lambda: world.project_config,
+            )
         ),
     )
     for args in (("add", str(world.project_id), "--paste", "hi"), ("list", str(world.project_id))):
         code, output = _run(*args)
-        assert code == EXIT_UNAVAILABLE == 69
+        assert code == InputsCommands.EXIT_UNAVAILABLE == 69
         assert "seaweedfs store https://files.example.test:8333/b/p" in output
         assert "not reachable" in output
         assert "s3cr3t-sentinel" not in output
@@ -421,17 +429,17 @@ def test_list_reads_the_store_from_your_own_file(world: _World) -> None:
 def test_a_list_with_an_unreadable_inputs_table_is_exit_78(world: _World) -> None:
     world.user_config.write_text('[inputs]\nsecret_key = "s3cr3t-sentinel"\n')
     code, output = _run("list", str(world.project_id))
-    assert code == EXIT_CONFIG
+    assert code == InputsCommands.EXIT_CONFIG
     assert "holds no credential" in output and "s3cr3t-sentinel" not in output
 
 
 def test_credentials_missing_at_composition_are_exit_78(
     world: _World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from vibey.domain.config import ConfigError
+    from vibey.domain.engine.models.config_error import ConfigError
 
     class _Refusing:
-        async def __aenter__(self) -> RunInputsInterface:
+        async def __aenter__(self) -> RunInputs:
             raise ConfigError(
                 str(world.user_config), "reads its credentials from X, which is not set"
             )
@@ -443,16 +451,18 @@ def test_credentials_missing_at_composition_are_exit_78(
         return _Refusing()
 
     monkeypatch.setattr(
-        inputs_module,
-        "INPUTS",
-        InputsCommands(
-            open_service=refusing,
-            settings=RunInputsSettingsLoader(TomlTrustedTableReader()),
-            user_config=lambda: world.user_config,
-            project_config=lambda: world.project_config,
+        InputsCommands,
+        "inputs",
+        Mock(
+            return_value=InputsCommands(
+                open_service=refusing,
+                settings=RunInputsSettingsLoader(TomlTrustedTableReader()),
+                user_config=lambda: world.user_config,
+                project_config=lambda: world.project_config,
+            )
         ),
     )
     for args in (("add", str(world.project_id), "--paste", "hi"), ("list", str(world.project_id))):
         code, output = _run(*args)
-        assert code == EXIT_CONFIG
+        assert code == InputsCommands.EXIT_CONFIG
         assert "reads its credentials from X" in output

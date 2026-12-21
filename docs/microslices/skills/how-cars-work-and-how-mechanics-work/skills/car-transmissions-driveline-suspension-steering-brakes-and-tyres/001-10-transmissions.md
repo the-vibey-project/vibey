@@ -1,7 +1,7 @@
 ---
 id: skill-10-transmissions-4ed4112168
 purpose: 10 transmissions
-source: src/vibey_tools/skills/plugins/how-cars-work-and-how-mechanics-work/skills/car-transmissions-driveline-suspension-steering-brakes-and-tyres/SKILL.md
+source: plugins/how-cars-work-and-how-mechanics-work/skills/car-transmissions-driveline-suspension-steering-brakes-and-tyres/SKILL.md
 requires: []
 links: ["skill-11-driveline-and-differentials-56b4d06004"]
 ---

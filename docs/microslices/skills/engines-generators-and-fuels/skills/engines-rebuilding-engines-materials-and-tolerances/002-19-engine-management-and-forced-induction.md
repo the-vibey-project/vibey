@@ -1,7 +1,7 @@
 ---
 id: skill-19-engine-management-and-forced-induction-17f5911b32
 purpose: 19 engine management and forced induction
-source: src/vibey_tools/skills/plugins/engines-generators-and-fuels/skills/engines-rebuilding-engines-materials-and-tolerances/SKILL.md
+source: plugins/engines-generators-and-fuels/skills/engines-rebuilding-engines-materials-and-tolerances/SKILL.md
 requires: ["skill-18-engine-anatomy-and-the-rebuild-process-c525d46130"]
 links: ["skill-20-materials-manufacturing-and-tolerances-f7ed44b9ed"]
 ---

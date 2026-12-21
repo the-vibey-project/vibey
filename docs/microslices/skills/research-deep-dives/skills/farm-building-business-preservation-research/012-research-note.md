@@ -1,7 +1,7 @@
 ---
 id: skill-research-note-3e49eb8f81
 purpose: research note
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/farm-building-business-preservation-research/SKILL.md
+source: plugins/research-deep-dives/skills/farm-building-business-preservation-research/SKILL.md
 requires: ["skill-10-common-mistakes-and-myths-12449a1e4b"]
 links: []
 ---

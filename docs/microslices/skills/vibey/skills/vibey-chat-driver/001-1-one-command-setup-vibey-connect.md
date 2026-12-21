@@ -1,7 +1,7 @@
 ---
 id: skill-1-one-command-setup-vibey-connect-9fa75fbd59
 purpose: 1 one command setup vibey connect
-source: src/vibey_tools/skills/plugins/vibey/skills/vibey-chat-driver/SKILL.md
+source: plugins/vibey/skills/vibey-chat-driver/SKILL.md
 requires: []
 links: ["skill-2-security-boundary-the-scoped-agent-principal-046fb6537a"]
 ---

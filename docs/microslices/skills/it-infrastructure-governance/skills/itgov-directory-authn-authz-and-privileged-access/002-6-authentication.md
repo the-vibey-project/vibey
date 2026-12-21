@@ -1,7 +1,7 @@
 ---
 id: skill-6-authentication-3057a2c23a
 purpose: 6 authentication
-source: src/vibey_tools/skills/plugins/it-infrastructure-governance/skills/itgov-directory-authn-authz-and-privileged-access/SKILL.md
+source: plugins/it-infrastructure-governance/skills/itgov-directory-authn-authz-and-privileged-access/SKILL.md
 requires: ["skill-5-directory-services-and-hybrid-identity-3ebd44d2fd"]
 links: ["skill-7-authorization-rbac-and-beyond-2e5c316348"]
 ---

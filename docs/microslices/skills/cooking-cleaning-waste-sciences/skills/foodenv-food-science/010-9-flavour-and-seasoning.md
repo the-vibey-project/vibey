@@ -1,7 +1,7 @@
 ---
 id: skill-9-flavour-and-seasoning-fc5dc66bc2
 purpose: 9 flavour and seasoning
-source: src/vibey_tools/skills/plugins/cooking-cleaning-waste-sciences/skills/foodenv-food-science/SKILL.md
+source: plugins/cooking-cleaning-waste-sciences/skills/foodenv-food-science/SKILL.md
 requires: ["skill-8-acid-and-ph-bcb6e3fd86"]
 links: ["skill-10-fermentation-4aab5b0ae8"]
 ---

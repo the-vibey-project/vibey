@@ -1,7 +1,7 @@
 ---
 id: skill-3-operator-workflow-in-chat-b1e30cb405
 purpose: 3 operator workflow in chat
-source: src/vibey_tools/skills/plugins/vibey/skills/vibey-chat-driver/SKILL.md
+source: plugins/vibey/skills/vibey-chat-driver/SKILL.md
 requires: ["skill-2-security-boundary-the-scoped-agent-principal-046fb6537a"]
 links: ["skill-4-driving-vibey-over-acp-zed-and-other-acp-clients-9cb332ba44"]
 ---

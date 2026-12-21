@@ -10,13 +10,15 @@ from uuid import uuid4
 
 import pytest
 
-from vibey.application.interfaces.input_store_interface import InputStoreInterface
-from vibey.domain.config import ConfigError
-from vibey.infrastructure.inputs.hash_addressed_input_store import HashAddressedInputStore
-from vibey.infrastructure.inputs.interfaces.lazy_input_store_interface import (
+from vibey.application.engine.services.interfaces.input_store_interface import InputStoreInterface
+from vibey.domain.engine.models.config_error import ConfigError
+from vibey.infrastructure.engine.repositories.hash_addressed_input_store import (
+    HashAddressedInputStore,
+)
+from vibey.infrastructure.engine.repositories.lazy_input_store import LazyInputStore
+from vibey.infrastructure.engine.services.interfaces.lazy_input_store_interface import (
     LazyInputStoreInterface,
 )
-from vibey.infrastructure.inputs.lazy_input_store import LazyInputStore
 
 
 class _Clock:

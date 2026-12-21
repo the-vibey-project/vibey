@@ -1,7 +1,7 @@
 ---
 id: skill-relationship-to-cmmc-level-2-4241d6dc39
 purpose: relationship to cmmc level 2
-source: src/vibey_tools/skills/plugins/compliance-frameworks/skills/nist-800-171/SKILL.md
+source: plugins/compliance-frameworks/skills/nist-800-171/SKILL.md
 requires: ["skill-common-control-deficiencies-and-remediation-patterns-062bdb33e0"]
 links: ["skill-quick-reference-all-110-controls-by-family-28f742e013"]
 ---

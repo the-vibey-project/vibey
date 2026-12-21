@@ -1,7 +1,7 @@
 ---
 id: skill-1-the-legal-landscape-f177756e39
 purpose: 1 the legal landscape
-source: src/vibey_tools/skills/plugins/web-scraping/skills/scraping-legal-landscape-and-permissions/SKILL.md
+source: plugins/web-scraping/skills/scraping-legal-landscape-and-permissions/SKILL.md
 requires: ["skill-0-routing-97ee6e04c1"]
 links: ["skill-2-should-you-scrape-at-all-f54a732a92"]
 ---

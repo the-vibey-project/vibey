@@ -1,7 +1,7 @@
 ---
 id: skill-9-appendices-9b27bb150b
 purpose: 9 appendices
-source: src/vibey_tools/skills/plugins/vibey-bootstrap/skills/vibey-bootstrap-typescript/SKILL.md
+source: plugins/vibey-bootstrap/skills/vibey-bootstrap-typescript/SKILL.md
 requires: ["skill-8-typescript-next-js-b-porting-the-patterns-to-typescript-2ee86b186b"]
 links: []
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-24-stain-removal-10b2499129
 purpose: 24 stain removal
-source: src/vibey_tools/skills/plugins/making-fabric-clothing-furniture-laundering/skills/making-laundering-stain-removal-care-and-mending/SKILL.md
+source: plugins/making-fabric-clothing-furniture-laundering/skills/making-laundering-stain-removal-care-and-mending/SKILL.md
 requires: ["skill-23-fibre-specific-care-5b4893b6a3"]
 links: ["skill-25-drying-ironing-and-storage-0947047e4c"]
 ---

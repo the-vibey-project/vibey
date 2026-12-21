@@ -1,7 +1,7 @@
 ---
 id: skill-14-the-platform-landscape-verified-august-2026-540cff073f
 purpose: 14 the platform landscape verified august 2026
-source: src/vibey_tools/skills/plugins/vr-ar-development/skills/xr-reference/SKILL.md
+source: plugins/vr-ar-development/skills/xr-reference/SKILL.md
 requires: ["skill-13-numbers-bb47899ed0"]
 links: ["skill-15-resources-30822dfa67"]
 ---

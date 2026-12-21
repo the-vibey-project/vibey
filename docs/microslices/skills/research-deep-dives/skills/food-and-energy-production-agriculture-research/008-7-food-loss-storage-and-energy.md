@@ -1,7 +1,7 @@
 ---
 id: skill-7-food-loss-storage-and-energy-b9a4de7707
 purpose: 7 food loss storage and energy
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/food-and-energy-production-agriculture-research/SKILL.md
+source: plugins/research-deep-dives/skills/food-and-energy-production-agriculture-research/SKILL.md
 requires: ["skill-6-biofuels-and-the-food-versus-fuel-question-c4d3f6354a"]
 links: ["skill-8-food-security-energy-access-and-rural-development-7fcd6c3a75"]
 ---

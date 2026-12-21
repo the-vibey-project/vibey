@@ -1,7 +1,7 @@
 ---
 id: skill-9-comfort-safety-accessibility-8dc168e9f4
 purpose: 9 comfort safety accessibility
-source: src/vibey_tools/skills/plugins/vr-ar-development/skills/xr-platforms-audio-and-comfort/SKILL.md
+source: plugins/vr-ar-development/skills/xr-platforms-audio-and-comfort/SKILL.md
 requires: ["skill-8-spatial-audio-fe755091ef"]
 links: []
 ---

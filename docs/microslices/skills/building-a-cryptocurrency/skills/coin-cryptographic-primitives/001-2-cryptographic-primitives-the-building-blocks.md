@@ -1,7 +1,7 @@
 ---
 id: skill-2-cryptographic-primitives-the-building-blocks-cd47e1f0bc
 purpose: 2 cryptographic primitives the building blocks
-source: src/vibey_tools/skills/plugins/building-a-cryptocurrency/skills/coin-cryptographic-primitives/SKILL.md
+source: plugins/building-a-cryptocurrency/skills/coin-cryptographic-primitives/SKILL.md
 requires: []
 links: []
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-15-willpower-8e15b0c162
 purpose: 15 willpower
-source: src/vibey_tools/skills/plugins/wellbeing-purpose-and-drive/skills/wb-self-determination-motivation-goals-habits-and-willpower/SKILL.md
+source: plugins/wellbeing-purpose-and-drive/skills/wb-self-determination-motivation-goals-habits-and-willpower/SKILL.md
 requires: ["skill-14-habits-and-behaviour-change-77eb6fe90f"]
 links: []
 ---

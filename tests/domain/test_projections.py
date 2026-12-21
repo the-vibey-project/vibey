@@ -2,18 +2,14 @@
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
-from vibey.domain.correlation import DeliveryCorrelation
-from vibey.domain.engine import EngineId
-from vibey.domain.ledger import EventKind, LedgerEvent, Provenance, digest_event
-from vibey.domain.phase import Phase
-from vibey.domain.projections import (
-    answer_why_question,
-    build_cost_report,
-    build_decision_log,
-    build_deltas,
-    build_open_items,
-    build_work_ledger,
-)
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.ledger_event import LedgerEvent
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.services.delivery_correlation import DeliveryCorrelation
+from vibey.domain.engine.services.ledger import Ledger
+from vibey.domain.engine.services.projections import Projections
 
 PROJECT_ID = uuid4()
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
@@ -45,7 +41,7 @@ def _event(
         provenance=Provenance.AGENT,
         produced_at=NOW,
         payload=payload,
-        digest=digest_event(payload),
+        digest=Ledger.digest_event(payload),
     )
 
 
@@ -61,7 +57,7 @@ def test_build_open_items_reflects_open_items_across_all_kinds() -> None:
         _event(4, EventKind.FINDING_RAISED, {"finding_id": "f1", "severity": "low", "text": "x"}),
     ]
 
-    view = build_open_items(events)
+    view = Projections.build_open_items(events)
 
     assert view.questions == ("q1",)
     assert view.decisions == ("d1",)
@@ -70,8 +66,8 @@ def test_build_open_items_reflects_open_items_across_all_kinds() -> None:
 
 
 def test_build_open_items_empty_ledger() -> None:
-    view = build_open_items([])
-    assert view == build_open_items([])
+    view = Projections.build_open_items([])
+    assert view == Projections.build_open_items([])
 
 
 def test_build_decision_log_includes_every_decision_ever_recorded() -> None:
@@ -100,7 +96,7 @@ def test_build_decision_log_includes_every_decision_ever_recorded() -> None:
         ),
     ]
 
-    log = build_decision_log(events)
+    log = Projections.build_decision_log(events)
 
     assert len(log) == 2
     assert log[0].decision_id == "d1"
@@ -112,7 +108,7 @@ def test_build_decision_log_includes_every_decision_ever_recorded() -> None:
 
 def test_build_decision_log_ignores_non_decision_events() -> None:
     events = [_event(1, EventKind.TURN_REQUESTED, {"prompt_digest": "x"})]
-    assert build_decision_log(events) == ()
+    assert Projections.build_decision_log(events) == ()
 
 
 def test_build_cost_report_aggregates_by_phase_and_engine() -> None:
@@ -140,7 +136,7 @@ def test_build_cost_report_aggregates_by_phase_and_engine() -> None:
         ),
     ]
 
-    report = build_cost_report(events)
+    report = Projections.build_cost_report(events)
 
     by_key = {(e.phase, e.engine_id): e for e in report}
     claudeloop_build = by_key[(Phase.BUILD, EngineId.CLAUDELOOP)]
@@ -154,7 +150,7 @@ def test_build_cost_report_aggregates_by_phase_and_engine() -> None:
 
 def test_build_cost_report_ignores_non_budget_events() -> None:
     events = [_event(1, EventKind.TURN_COMPLETED, {"cost_usd": 5.0})]
-    assert build_cost_report(events) == ()
+    assert Projections.build_cost_report(events) == ()
 
 
 def test_build_cost_report_ignores_malformed_numeric_fields() -> None:
@@ -166,7 +162,7 @@ def test_build_cost_report_ignores_malformed_numeric_fields() -> None:
             engine_id=EngineId.CLAUDELOOP,
         )
     ]
-    report = build_cost_report(events)
+    report = Projections.build_cost_report(events)
     assert report[0].turns == 0
     assert report[0].dollars == 0.0
 
@@ -188,7 +184,7 @@ def test_build_work_ledger_uses_latest_verdict_per_causation_id() -> None:
         ),
     ]
 
-    ledger = build_work_ledger(events)
+    ledger = Projections.build_work_ledger(events)
 
     assert len(ledger) == 1
     assert ledger[0].complete is True
@@ -218,14 +214,14 @@ def test_build_work_ledger_tracks_multiple_causation_ids_independently() -> None
 
     assert {e.correlation_id for e in events} == {CORRELATION_ID}
 
-    ledger = build_work_ledger(events)
+    ledger = Projections.build_work_ledger(events)
 
     assert {e.causation_id for e in ledger} == {str(run1), str(run2)}
 
 
 def test_build_work_ledger_ignores_non_verdict_events() -> None:
     events = [_event(1, EventKind.TURN_COMPLETED, {"cost_usd": 1.0})]
-    assert build_work_ledger(events) == ()
+    assert Projections.build_work_ledger(events) == ()
 
 
 def test_build_work_ledger_ignores_verdicts_with_no_causing_run() -> None:
@@ -237,7 +233,7 @@ def test_build_work_ledger_ignores_verdicts_with_no_causing_run() -> None:
         _event(2, EventKind.VERDICT_RENDERED, {"complete": True, "remaining_work": []}),
     ]
 
-    assert build_work_ledger(events) == ()
+    assert Projections.build_work_ledger(events) == ()
 
 
 def test_rebuild_from_replay_is_idempotent_and_deterministic() -> None:
@@ -264,10 +260,18 @@ def test_rebuild_from_replay_is_idempotent_and_deterministic() -> None:
         ),
     ]
 
-    assert build_open_items(events) == build_open_items(list(reversed(events)))
-    assert build_decision_log(events) == build_decision_log(list(reversed(events)))
-    assert build_cost_report(events) == build_cost_report(list(reversed(events)))
-    assert build_work_ledger(events) == build_work_ledger(list(reversed(events)))
+    assert Projections.build_open_items(events) == Projections.build_open_items(
+        list(reversed(events))
+    )
+    assert Projections.build_decision_log(events) == Projections.build_decision_log(
+        list(reversed(events))
+    )
+    assert Projections.build_cost_report(events) == Projections.build_cost_report(
+        list(reversed(events))
+    )
+    assert Projections.build_work_ledger(events) == Projections.build_work_ledger(
+        list(reversed(events))
+    )
 
 
 def test_build_deltas_skips_unrelated_event_kinds() -> None:
@@ -275,7 +279,7 @@ def test_build_deltas_skips_unrelated_event_kinds() -> None:
         _event(1, EventKind.TURN_REQUESTED, {"prompt_digest": "x"}),
         _event(2, EventKind.ASSUMPTION_STATED, {"assumption_id": "a1", "text": "recorded"}),
     ]
-    deltas = build_deltas(events)
+    deltas = Projections.build_deltas(events)
     assert len(deltas.assumptions) == 1
 
 
@@ -286,7 +290,7 @@ def test_build_deltas_ignores_assumptions_with_empty_id() -> None:
         _event(2, EventKind.ASSUMPTION_STATED, {"assumption_id": "a1", "text": "recorded"}),
     ]
 
-    deltas = build_deltas(events)
+    deltas = Projections.build_deltas(events)
 
     assert len(deltas.assumptions) == 1
     assert deltas.assumptions[0].assumption_id == "a1"
@@ -299,7 +303,7 @@ def test_build_deltas_ignores_findings_with_empty_id() -> None:
         _event(2, EventKind.FINDING_RAISED, {"finding_id": "f1", "text": "recorded"}),
     ]
 
-    deltas = build_deltas(events)
+    deltas = Projections.build_deltas(events)
 
     assert len(deltas.findings) == 1
     assert deltas.findings[0].finding_id == "f1"
@@ -313,7 +317,7 @@ def test_build_deltas_ignores_finding_resolved_with_empty_id() -> None:
         _event(3, EventKind.FINDING_RESOLVED, {"finding_id": "f1"}),
     ]
 
-    deltas = build_deltas(events)
+    deltas = Projections.build_deltas(events)
 
     assert len(deltas.findings) == 1
     assert deltas.findings[0].resolved is True
@@ -326,7 +330,7 @@ def test_build_deltas_handles_finding_resolved_before_raised() -> None:
         _event(2, EventKind.FINDING_RAISED, {"finding_id": "f1", "text": "late"}),
     ]
 
-    deltas = build_deltas(events)
+    deltas = Projections.build_deltas(events)
 
     # The finding should appear and be marked as resolved
     assert len(deltas.findings) == 1
@@ -356,11 +360,11 @@ def test_answer_why_question_includes_assumptions_in_search() -> None:
     ]
 
     # Question matching the decision
-    answer = answer_why_question(events, "Why PostgreSQL?")
+    answer = Projections.answer_why_question(events, "Why PostgreSQL?")
     assert "postgres" in answer.lower() or "decision" in answer.lower()
 
     # Question matching the assumption
-    answer2 = answer_why_question(events, "What about traffic?")
+    answer2 = Projections.answer_why_question(events, "What about traffic?")
     assert (
         "traffic" in answer2.lower() or "1000" in answer2.lower() or "assumption" in answer2.lower()
     )

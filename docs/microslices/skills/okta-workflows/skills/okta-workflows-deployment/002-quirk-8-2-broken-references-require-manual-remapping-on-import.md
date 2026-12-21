@@ -1,7 +1,7 @@
 ---
 id: skill-quirk-8-2-broken-references-require-manual-remapping-on-import-e64441aad4
 purpose: quirk 8 2 broken references require manual remapping on import
-source: src/vibey_tools/skills/plugins/okta-workflows/skills/okta-workflows-deployment/SKILL.md
+source: plugins/okta-workflows/skills/okta-workflows-deployment/SKILL.md
 requires: ["skill-quirk-8-1-export-strips-connections-and-table-data-schema-only-cf719000c0"]
 links: ["skill-quirk-8-3-flopack-template-schema-rules-a1e74216ae"]
 ---

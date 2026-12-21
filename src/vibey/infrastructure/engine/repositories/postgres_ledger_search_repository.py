@@ -1,0 +1,50 @@
+# Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
+
+from uuid import UUID
+
+import asyncpg
+
+from vibey.domain.engine.models.ledger_search_result import LedgerSearchResult
+from vibey.domain.engine.services.interfaces.ledger_query_interface import LedgerQueryInterface
+from vibey.infrastructure.engine.models.event_row_mapper import (
+    EventRowMapper,
+)
+from vibey.infrastructure.engine.repositories.interfaces.postgres_ledger_search_repository_interface import (
+    PostgresLedgerSearchRepositoryInterface,
+)
+from vibey.infrastructure.engine.repositories.ledger_repository import LedgerRepository
+from vibey.infrastructure.engine.repositories.ledger_search_repository import LedgerSearchRepository
+from vibey.infrastructure.engine.services.interfaces.ledger_search_compiler_interface import (
+    LedgerSearchCompilerInterface,
+)
+
+
+class PostgresLedgerSearchRepository(PostgresLedgerSearchRepositoryInterface):
+    """`LedgerSearch` over the Postgres ledger.
+
+    Fetches one row past the limit: that row is how the result can say, honestly,
+    that older matches were left out, without a second `count(*)` query.
+    """
+
+    def __init__(
+        self,
+        pool: asyncpg.Pool,
+        *,
+        compiler: LedgerSearchCompilerInterface | None = None,
+        rows: EventRowMapper = LedgerRepository.event_rows(),
+    ) -> None:
+        if compiler is None:
+            compiler = LedgerSearchRepository.ledger_search_sql()
+        self._pool = pool
+        self._compiler = compiler
+        self._rows = rows
+
+    async def search(self, project_id: UUID, query: LedgerQueryInterface) -> LedgerSearchResult:
+        statement = self._compiler.compile(project_id, query, fetch=query.limit + 1)
+        async with self._pool.acquire() as conn:
+            newest_first = await conn.fetch(statement.sql, *statement.args)
+        kept = newest_first[: query.limit]
+        return LedgerSearchResult(
+            events=tuple(self._rows.to_event(row) for row in reversed(kept)),
+            truncated=len(newest_first) > query.limit,
+        )

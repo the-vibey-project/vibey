@@ -1,7 +1,7 @@
 ---
 id: skill-failure-modes-02d18c11fa
 purpose: failure modes
-source: src/vibey_tools/skills/plugins/christian-courtship/skills/risk-calculus-and-quarantine/SKILL.md
+source: plugins/christian-courtship/skills/risk-calculus-and-quarantine/SKILL.md
 requires: ["skill-operational-checklist-b4fbba4db4"]
 links: []
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-input-schema-01071265a6
 purpose: input schema
-source: src/vibey_tools/skills/plugins/christian-courtship/skills/concentric-boundaries-and-chastity/SKILL.md
+source: plugins/christian-courtship/skills/concentric-boundaries-and-chastity/SKILL.md
 requires: ["skill-invocation-triggers-2999bc1d8d"]
 links: ["skill-the-five-concentric-spheres-1151c566de"]
 ---

@@ -15,15 +15,16 @@ from typing import Any
 
 import pytest
 
-from vibey.application.hub.interfaces.web_tools_service_interface import WebFetchPortInterface
-from vibey.domain.web_tools import (
-    WEB_TOOL_POLICY,
-    WebTarget,
-    WebToolFailed,
-    WebToolRefused,
-    WebToolSettings,
+from vibey.application.engine.services.interfaces.web_fetch_port_interface import (
+    WebFetchPortInterface,
 )
-from vibey.infrastructure.web.guarded_fetch import USER_AGENT, GuardedPageFetch
+from vibey.domain.engine.models.web_target import WebTarget
+from vibey.domain.engine.models.web_tool_failed import WebToolFailed
+from vibey.domain.engine.models.web_tool_refused import WebToolRefused
+from vibey.domain.engine.models.web_tool_settings import WebToolSettings
+from vibey.domain.engine.services.web_tools import WebTools
+from vibey.infrastructure.engine.services.fetch import Fetch
+from vibey.infrastructure.engine.services.guarded_page_fetch import GuardedPageFetch
 
 SETTINGS = WebToolSettings()
 PUBLIC = "93.184.216.34"
@@ -32,7 +33,7 @@ SYSTEM_ADDRESSES = GuardedPageFetch.system_addresses
 
 
 def _target(url: str, settings: WebToolSettings = SETTINGS) -> WebTarget:
-    return WEB_TOOL_POLICY.target(url, settings)
+    return WebTools.web_tool_policy().target(url, settings)
 
 
 class Response:
@@ -119,7 +120,7 @@ def test_a_page_is_read_over_the_address_that_was_checked_with_fixed_headers_onl
     ((method, path, headers),) = conn.requests
     assert (method, path) == ("GET", "/a?b=c")
     assert headers == {
-        "User-Agent": USER_AGENT,
+        "User-Agent": Fetch.USER_AGENT,
         "Accept": "text/html,text/plain;q=0.9,*/*;q=0.1",
         "Accept-Encoding": "identity",
     }
@@ -716,9 +717,9 @@ def test_the_real_lazy_connection_sends_nothing_once_the_caller_gave_up(
 
 def test_a_text_codec_that_still_raises_falls_back_to_utf8(monkeypatch: pytest.MonkeyPatch) -> None:
     """The allowlist is the first guard; the decode itself is the second."""
-    import vibey.infrastructure.web.guarded_fetch as guarded
+    from vibey.infrastructure.engine.models.guarded_fetch import GuardedFetch
 
-    monkeypatch.setattr(guarded, "TEXT_CODECS", guarded.TEXT_CODECS | {"idna"})
+    monkeypatch.setattr(GuardedFetch, "TEXT_CODECS", GuardedFetch.TEXT_CODECS | {"idna"})
     assert GuardedPageFetch.decoded(b"\x80ok", "text/plain; charset=idna") == "�ok"
 
 
@@ -736,12 +737,12 @@ def test_an_unexpected_failure_after_a_redirect_keeps_both_hosts(
 ) -> None:
     """Text extraction (or anything else the hub did not expect) failing after the page answered
     is a failure that still names every host the fetch reached."""
-    import vibey.infrastructure.web.guarded_fetch as guarded
+    from vibey.infrastructure.engine.services.fetch import Fetch
 
     def broken(markup: str) -> tuple[str, str]:
         raise RecursionError("too deep")
 
-    monkeypatch.setattr(guarded, "html_to_text", broken)
+    monkeypatch.setattr(Fetch, "html_to_text", broken)
     hop = Connection(Response(302, {"Location": "https://cdn.example/x"}))
     world = World([hop, _page()])
     reached: list[str] = []

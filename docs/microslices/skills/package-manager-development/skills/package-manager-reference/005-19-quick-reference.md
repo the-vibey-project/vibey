@@ -1,7 +1,7 @@
 ---
 id: skill-19-quick-reference-bd73541889
 purpose: 19 quick reference
-source: src/vibey_tools/skills/plugins/package-manager-development/skills/package-manager-reference/SKILL.md
+source: plugins/package-manager-development/skills/package-manager-reference/SKILL.md
 requires: ["skill-18-the-canon-933053fc02"]
 links: ["skill-20-sources-and-method-6e2756f787"]
 ---

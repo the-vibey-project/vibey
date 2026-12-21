@@ -25,7 +25,7 @@
 #   scripts/ci_cost_baseline.py reports wall time per workflow, not per job, so it could not
 #   set these; the read was a throwaway script, not committed.
 #
-#   The managed workflows (the 29 jobs rendered from src/vibey_tools/gh/vibey_gh/templates/
+#   The managed workflows (the 29 jobs rendered from src/vibey/infrastructure/gh/templates/
 #   workflows/) were read the same way, also on 2026-11-16, in a second pass. For the nine
 #   workflows below the 20 newest runs hold every job at least 17 times and are used as they
 #   are: branch-health, changelog, conventional-commits, merge-train, promote-to-main,
@@ -40,8 +40,8 @@
 # THE CEILING
 #   `ceiling` is the count of jobs still without a limit. It is 0: the hand-written workflows
 #   carry theirs in the file, and the managed ones carry theirs in the template they are rendered
-#   from (src/vibey_tools/gh/vibey_gh/templates/workflows/, then `vibey-gh install` in the
-#   repository root and in src/vibey_tools/gh). A job that is a reusable-workflow call (`uses:`
+#   from (src/vibey/infrastructure/gh/templates/workflows/, then `vibey-gh install` in the
+#   repository root and in src/vibey/infrastructure/gh). A job that is a reusable-workflow call (`uses:`
 #   at job level) is exempt.
 #
 # Each entry: timeout_minutes (what the workflow must say) and basis (measured | unmeasured |
@@ -52,6 +52,13 @@ default_timeout_minutes = 30
 
 # Jobs still without a limit.
 ceiling = 0
+
+[jobs."api-drift.yml.parity"]
+# No history here: the workflow came to the repository root from the vibey-gh tenant with the one
+# tree (ADR-0115), where nothing recorded its durations. It installs the package and runs one
+# registry comparison, so 30 (default_timeout_minutes) is a floor until it has been measured.
+timeout_minutes = 30
+basis = "unmeasured"
 
 [jobs."autonomy-scorecard.yml.publish"]
 # n=5 p90=0.35 max=0.35, "Open the scorecard pull request". 2 x p90 = 0.7; rule 10.
@@ -143,7 +150,7 @@ basis = "measured"
 timeout_minutes = 10
 basis = "measured"
 
-# --- Managed workflows (templates under src/vibey_tools/gh/vibey_gh/templates/workflows/) ---
+# --- Managed workflows (templates under src/vibey/infrastructure/gh/templates/workflows/) ---
 
 [jobs."automation-bootstrap.yml.merge"]
 # n=0, "Verify and bootstrap automation repair": the workflow has never run (workflow_dispatch

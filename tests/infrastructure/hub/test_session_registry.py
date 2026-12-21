@@ -19,18 +19,19 @@ from uuid import UUID
 
 import pytest
 
-from vibey.application.dto import SessionRegistryEntry, SessionRegistryListing
-from vibey.application.interfaces.session_registry_sweep_interface import (
+from vibey.application.engine.contracts.session_registry_entry import SessionRegistryEntry
+from vibey.application.engine.contracts.session_registry_listing import SessionRegistryListing
+from vibey.application.engine.services.interfaces.session_principal_listing_interface import (
     SessionPrincipalListingInterface,
 )
-from vibey.application.interfaces.session_web_principals_interface import (
+from vibey.application.engine.services.interfaces.session_principal_registry_interface import (
     SessionPrincipalRegistryInterface,
 )
-from vibey.domain.session_principal import SessionPrincipal
-from vibey.infrastructure.hub.interfaces.session_registry_interface import (
+from vibey.domain.engine.services.session_principal import SessionPrincipal
+from vibey.infrastructure.engine.controllers.session_registry import SessionRegistry
+from vibey.infrastructure.engine.services.interfaces.session_registry_interface import (
     SessionRegistryInterface,
 )
-from vibey.infrastructure.hub.session_registry import SESSIONS_FOLDER, SessionRegistry
 
 pytestmark = pytest.mark.skipif(os.name != "posix", reason="file modes are POSIX")
 
@@ -76,9 +77,9 @@ def test_the_entry_is_owner_only_and_holds_no_token(tmp_path: Path) -> None:
     finally:
         os.umask(old)
 
-    folder = state / SESSIONS_FOLDER
+    folder = state / SessionRegistry.SESSIONS_FOLDER
     entry = folder / f"{DIGEST}.json"
-    assert SESSIONS_FOLDER == "sessions"
+    assert SessionRegistry.SESSIONS_FOLDER == "sessions"
     assert _mode(folder) == 0o700
     assert _mode(entry) == 0o600
     assert sorted(os.listdir(folder)) == [f"{DIGEST}.json"]  # no staged file left behind
@@ -96,7 +97,7 @@ def test_the_state_folder_is_made_owner_only_when_missing(tmp_path: Path) -> Non
 
     SessionRegistry(state).record(DIGEST, PRINCIPAL)
 
-    assert _mode(state / SESSIONS_FOLDER) == 0o700
+    assert _mode(state / SessionRegistry.SESSIONS_FOLDER) == 0o700
     assert SessionRegistry(state).find(DIGEST) == PRINCIPAL
 
 
@@ -139,7 +140,7 @@ def test_forget_never_follows_a_symlink(tmp_path: Path) -> None:
     registry.record("1" * 64, PRINCIPAL)  # makes the folder
     target = tmp_path / "precious"
     target.write_text("keep me")
-    (state / SESSIONS_FOLDER / f"{DIGEST}.json").symlink_to(target)
+    (state / SessionRegistry.SESSIONS_FOLDER / f"{DIGEST}.json").symlink_to(target)
 
     assert registry.forget(DIGEST) is True  # the link is removed, never what it points at
     assert target.read_text() == "keep me"
@@ -149,7 +150,7 @@ def test_an_entry_open_to_other_accounts_is_refused(tmp_path: Path) -> None:
     state = _state(tmp_path)
     registry = SessionRegistry(state)
     registry.record(DIGEST, PRINCIPAL)
-    os.chmod(state / SESSIONS_FOLDER / f"{DIGEST}.json", 0o644)
+    os.chmod(state / SessionRegistry.SESSIONS_FOLDER / f"{DIGEST}.json", 0o644)
 
     with pytest.raises(PermissionError, match="open to other accounts"):
         registry.find(DIGEST)
@@ -175,7 +176,7 @@ def test_an_entry_that_is_a_symlink_is_never_read(tmp_path: Path) -> None:
     planted = tmp_path / "planted.json"
     planted.write_text(json.dumps({"name": "session:x", "run_id": str(RUN), "expires_at": 1.0}))
     os.chmod(planted, 0o600)
-    (state / SESSIONS_FOLDER / f"{DIGEST}.json").symlink_to(planted)
+    (state / SessionRegistry.SESSIONS_FOLDER / f"{DIGEST}.json").symlink_to(planted)
 
     with pytest.raises(OSError):
         registry.find(DIGEST)
@@ -186,7 +187,7 @@ def test_a_sessions_folder_open_to_other_accounts_is_refused(tmp_path: Path, mod
     state = _state(tmp_path)
     registry = SessionRegistry(state)
     registry.record(DIGEST, PRINCIPAL)
-    os.chmod(state / SESSIONS_FOLDER, mode)
+    os.chmod(state / SessionRegistry.SESSIONS_FOLDER, mode)
 
     with pytest.raises(PermissionError, match="open to other accounts"):
         registry.find(DIGEST)
@@ -199,7 +200,7 @@ def test_a_sessions_folder_that_is_a_symlink_is_refused(tmp_path: Path) -> None:
     elsewhere = tmp_path / "elsewhere"
     elsewhere.mkdir(mode=0o700)
     os.chmod(elsewhere, 0o700)
-    (state / SESSIONS_FOLDER).symlink_to(elsewhere)
+    (state / SessionRegistry.SESSIONS_FOLDER).symlink_to(elsewhere)
     registry = SessionRegistry(state)
 
     with pytest.raises(PermissionError, match="not a folder"):
@@ -228,7 +229,7 @@ def test_a_malformed_entry_is_not_the_same_fact_as_none(tmp_path: Path, content:
     state = _state(tmp_path)
     registry = SessionRegistry(state)
     registry.record("1" * 64, PRINCIPAL)
-    entry = state / SESSIONS_FOLDER / f"{DIGEST}.json"
+    entry = state / SessionRegistry.SESSIONS_FOLDER / f"{DIGEST}.json"
     fd = os.open(entry, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(fd, "w") as handle:
         handle.write(content)
@@ -241,7 +242,7 @@ def test_an_entry_that_is_not_a_regular_file_is_refused(tmp_path: Path) -> None:
     state = _state(tmp_path)
     registry = SessionRegistry(state)
     registry.record("1" * 64, PRINCIPAL)
-    (state / SESSIONS_FOLDER / f"{DIGEST}.json").mkdir(mode=0o700)
+    (state / SessionRegistry.SESSIONS_FOLDER / f"{DIGEST}.json").mkdir(mode=0o700)
 
     with pytest.raises(PermissionError, match="not a regular file"):
         registry.find(DIGEST)
@@ -260,7 +261,7 @@ def test_an_entry_that_cannot_be_put_in_place_leaves_no_staged_file(
     with pytest.raises(OSError, match="read-only"):
         SessionRegistry(state).record(DIGEST, PRINCIPAL)
 
-    assert os.listdir(state / SESSIONS_FOLDER) == []
+    assert os.listdir(state / SessionRegistry.SESSIONS_FOLDER) == []
 
 
 # -- The listing the start-up sweep and the hub's counters read (SP-LOOPS Phase 6, Task 7) --
@@ -301,7 +302,7 @@ def test_a_staged_write_and_a_stray_name_are_not_entries(tmp_path: Path) -> None
     state = _state(tmp_path)
     registry = SessionRegistry(state)
     registry.record(DIGEST, PRINCIPAL)
-    folder = state / SESSIONS_FOLDER
+    folder = state / SessionRegistry.SESSIONS_FOLDER
     for stray in (f".{DIGEST}.abc.tmp", "notes.txt", "A" * 64 + ".json"):
         (folder / stray).write_text("{}")
 
@@ -317,7 +318,7 @@ def test_an_unreadable_entry_is_reported_by_path_and_never_trusted(tmp_path: Pat
     state = _state(tmp_path)
     registry = SessionRegistry(state)
     registry.record(DIGEST, PRINCIPAL)
-    folder = state / SESSIONS_FOLDER
+    folder = state / SessionRegistry.SESSIONS_FOLDER
     malformed, loose, linked, nested = ("1" * 64, "2" * 64, "3" * 64, "4" * 64)
     (folder / f"{malformed}.json").write_text("not json")
     os.chmod(folder / f"{malformed}.json", 0o600)
@@ -365,7 +366,7 @@ def test_a_sessions_folder_open_to_other_accounts_is_never_listed(
     state = _state(tmp_path)
     registry = SessionRegistry(state)
     registry.record(DIGEST, PRINCIPAL)
-    os.chmod(state / SESSIONS_FOLDER, mode)
+    os.chmod(state / SessionRegistry.SESSIONS_FOLDER, mode)
 
     with pytest.raises(PermissionError, match="open to other accounts"):
         registry.entries()

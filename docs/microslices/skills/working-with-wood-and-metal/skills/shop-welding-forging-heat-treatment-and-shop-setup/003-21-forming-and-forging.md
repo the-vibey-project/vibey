@@ -1,7 +1,7 @@
 ---
 id: skill-21-forming-and-forging-1215ee924f
 purpose: 21 forming and forging
-source: src/vibey_tools/skills/plugins/working-with-wood-and-metal/skills/shop-welding-forging-heat-treatment-and-shop-setup/SKILL.md
+source: plugins/working-with-wood-and-metal/skills/shop-welding-forging-heat-treatment-and-shop-setup/SKILL.md
 requires: ["skill-20-brazing-and-soldering-698479f19e"]
 links: ["skill-22-heat-treatment-0304715c68"]
 ---

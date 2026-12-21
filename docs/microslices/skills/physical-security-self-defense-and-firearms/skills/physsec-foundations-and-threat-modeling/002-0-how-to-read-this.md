@@ -1,7 +1,7 @@
 ---
 id: skill-0-how-to-read-this-e832b07d16
 purpose: 0 how to read this
-source: src/vibey_tools/skills/plugins/physical-security-self-defense-and-firearms/skills/physsec-foundations-and-threat-modeling/SKILL.md
+source: plugins/physical-security-self-defense-and-firearms/skills/physsec-foundations-and-threat-modeling/SKILL.md
 requires: ["skill-about-the-source-4547599d19"]
 links: ["skill-1-threat-modeling-for-the-physical-world-149e052d9e"]
 ---

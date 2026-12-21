@@ -1,7 +1,7 @@
 ---
 id: skill-context-window-engineering-d9607b02e3
 purpose: context window engineering
-source: src/vibey_tools/skills/plugins/ai-and-data/skills/llm-cost-optimization/SKILL.md
+source: plugins/ai-and-data/skills/llm-cost-optimization/SKILL.md
 requires: ["skill-prompt-caching-the-cache-golden-rule-a106b67d1b"]
 links: ["skill-prompt-context-compression-provider-agnostic-608d6a96ce"]
 ---

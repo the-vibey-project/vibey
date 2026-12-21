@@ -12,20 +12,16 @@ from pathlib import Path
 
 import pytest
 
-from vibey.domain.searxng import SEARXNG_IMAGE, TRUSTED_RUNTIME_DIRS
-from vibey.infrastructure.acp.acp_command_runner import STILL_RUNNING, TIMED_OUT
-from vibey.infrastructure.postgres import PostgresCommandResult
-from vibey.infrastructure.searxng.container_runtime import (
-    CONTAINER_VARIABLES,
-    DAEMON_VARIABLES,
-    ContainerRuntime,
-    RuntimeProblem,
-)
-from vibey.infrastructure.searxng.interfaces.container_runtime_interface import (
+from vibey.domain.engine.services.searxng import Searxng
+from vibey.infrastructure.engine.models.postgres_command_result import PostgresCommandResult
+from vibey.infrastructure.engine.models.runtime_problem import RuntimeProblem
+from vibey.infrastructure.engine.services.acp_command_runner import AcpCommandRunner
+from vibey.infrastructure.engine.services.container_runtime import ContainerRuntime
+from vibey.infrastructure.engine.services.interfaces.container_runtime_interface import (
     ContainerRuntimeInterface,
 )
 
-IMAGE = SEARXNG_IMAGE
+IMAGE = Searxng.SEARXNG_IMAGE
 _REAL_LOOKUP = ContainerRuntime.__dict__["_lookup"]
 """Read at import, before the suite's guard stands in for it."""
 
@@ -46,7 +42,7 @@ class FakeRunner:
 
     @staticmethod
     def still_running(result: PostgresCommandResult) -> bool:
-        return result.returncode == STILL_RUNNING
+        return result.returncode == AcpCommandRunner.STILL_RUNNING
 
     @staticmethod
     def password_refused(argv: tuple[str, ...], result: PostgresCommandResult) -> bool:
@@ -239,7 +235,12 @@ def test_pull_runs_on_the_install_bound_runner(trusted: Trusted) -> None:
     ("result", "still"),
     [
         (PostgresCommandResult(125, stderr="podman did not finish; it may still be running"), True),
-        (PostgresCommandResult(TIMED_OUT, stderr="podman pull did not finish, stopped"), False),
+        (
+            PostgresCommandResult(
+                AcpCommandRunner.TIMED_OUT, stderr="podman pull did not finish, stopped"
+            ),
+            False,
+        ),
         (PostgresCommandResult(1, stderr="first\nError: \x1b[31mdenied\x1b[0m\n\n"), False),
     ],
 )
@@ -318,15 +319,15 @@ def test_remove_image_runs_rmi_and_counts_a_missing_image_as_removed(trusted: Tr
 def test_the_default_folders_are_the_platforms_and_never_the_path() -> None:
     mac = ContainerRuntime(runner=FakeRunner(), pull_runner=FakeRunner(), platform="darwin")
     linux = ContainerRuntime(runner=FakeRunner(), pull_runner=FakeRunner(), platform="linux")
-    assert mac._dirs == TRUSTED_RUNTIME_DIRS["darwin"]  # type: ignore[attr-defined]
-    assert linux._dirs == TRUSTED_RUNTIME_DIRS["linux"]  # type: ignore[attr-defined]
-    assert "/opt/homebrew/bin" in TRUSTED_RUNTIME_DIRS["darwin"]
+    assert mac._dirs == Searxng.TRUSTED_RUNTIME_DIRS["darwin"]  # type: ignore[attr-defined]
+    assert linux._dirs == Searxng.TRUSTED_RUNTIME_DIRS["linux"]  # type: ignore[attr-defined]
+    assert "/opt/homebrew/bin" in Searxng.TRUSTED_RUNTIME_DIRS["darwin"]
 
 
 def test_the_runtime_sees_no_daemon_variable_and_no_secret() -> None:
-    assert {"XDG_RUNTIME_DIR", "HOME"} <= set(CONTAINER_VARIABLES)
-    for name in (*DAEMON_VARIABLES, "VIBEY_PG_URL", "VIBEY_BRAVE_API_KEY", "PATH"):
-        assert name not in CONTAINER_VARIABLES
+    assert {"XDG_RUNTIME_DIR", "HOME"} <= set(ContainerRuntime.CONTAINER_VARIABLES)
+    for name in (*ContainerRuntime.DAEMON_VARIABLES, "VIBEY_PG_URL", "VIBEY_BRAVE_API_KEY", "PATH"):
+        assert name not in ContainerRuntime.CONTAINER_VARIABLES
 
 
 def test_the_suite_refuses_to_run_a_real_container_runtime(tmp_path: Path) -> None:
@@ -343,7 +344,7 @@ def test_the_suite_refuses_to_run_a_real_container_runtime(tmp_path: Path) -> No
 
 
 def test_the_bootstraps_stop_check_names_only_vibeys_searxng(tmp_path: Path) -> None:
-    from vibey.bootstrap import searxng_stopped
+    from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
 
     class Units:
         def __init__(self, error: bool = False) -> None:
@@ -358,10 +359,10 @@ def test_the_bootstraps_stop_check_names_only_vibeys_searxng(tmp_path: Path) -> 
         def disabled(self) -> bool:
             return True
 
-    assert searxng_stopped(Units(), Searxng(), "dev.vibey.searxng")  # type: ignore[arg-type]
-    assert not searxng_stopped(Units(), Searxng(), "dev.vibey.hub")  # type: ignore[arg-type]
-    assert not searxng_stopped(Units(True), Searxng(), "dev.vibey.searxng")  # type: ignore[arg-type]
-    assert not searxng_stopped(None, Searxng(), "dev.vibey.searxng")  # type: ignore[arg-type]
+    assert BootstrapSupport.searxng_stopped(Units(), Searxng(), "dev.vibey.searxng")  # type: ignore[arg-type]
+    assert not BootstrapSupport.searxng_stopped(Units(), Searxng(), "dev.vibey.hub")  # type: ignore[arg-type]
+    assert not BootstrapSupport.searxng_stopped(Units(True), Searxng(), "dev.vibey.searxng")  # type: ignore[arg-type]
+    assert not BootstrapSupport.searxng_stopped(None, Searxng(), "dev.vibey.searxng")  # type: ignore[arg-type]
 
 
 def test_a_runtime_inside_a_trusted_root_but_not_a_trusted_folder_is_refused(

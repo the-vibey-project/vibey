@@ -1,7 +1,7 @@
 ---
 id: skill-operational-checklist-c9ed8ee3de
 purpose: operational checklist
-source: src/vibey_tools/skills/plugins/christian-courtship/skills/commitment-and-differentiation/SKILL.md
+source: plugins/christian-courtship/skills/commitment-and-differentiation/SKILL.md
 requires: ["skill-key-empirical-models-b38a8b3b33"]
 links: ["skill-failure-modes-df2a676137"]
 ---

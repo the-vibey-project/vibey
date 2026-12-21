@@ -40,7 +40,7 @@ full = [
   ".coveragerc",
   ".pre-commit-config.yaml",
   ".github/**",
-  "src/vibey/infrastructure/db/migrations/**",
+  "src/vibey/infrastructure/engine/db/migrations/**",
 ]
 # Needs no test of its own: a document is read by the tests that name it, and by tests/meta.
 inert = ["docs/**", "**/*.md", "changelog.d/**"]

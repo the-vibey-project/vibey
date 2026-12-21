@@ -1,7 +1,7 @@
 ---
 id: skill-29-method-90a72b885f
 purpose: 29 method
-source: src/vibey_tools/skills/plugins/exercise-science-physiology/skills/exercise-reference/SKILL.md
+source: plugins/exercise-science-physiology/skills/exercise-reference/SKILL.md
 requires: ["skill-28-quick-reference-d824120962"]
 links: []
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-defense-in-depth-e93f580d0c
 purpose: defense in depth
-source: src/vibey_tools/skills/plugins/security-principles/skills/cybersecurity-principles/SKILL.md
+source: plugins/security-principles/skills/cybersecurity-principles/SKILL.md
 requires: ["skill-zero-trust-philosophy-history-and-what-it-is-not-153984fad2"]
 links: ["skill-modern-framework-updates-2024-2026-358ff98161"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-6-simplex-the-no-identifiers-radical-94387cb375
 purpose: 6 simplex the no identifiers radical
-source: src/vibey_tools/skills/plugins/private-chat-engines/skills/chat-the-wider-field/SKILL.md
+source: plugins/private-chat-engines/skills/chat-the-wider-field/SKILL.md
 requires: ["skill-5-olvid-the-certification-play-e1adad2131"]
 links: ["skill-7-session-onion-routed-messenger-on-crypto-incentivised-nodes-d47cd8f62d"]
 ---

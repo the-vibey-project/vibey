@@ -1,7 +1,7 @@
 ---
 id: skill-20-method-a71adc6e9a
 purpose: 20 method
-source: src/vibey_tools/skills/plugins/linux-server-admin/skills/sysadmin-reference/SKILL.md
+source: plugins/linux-server-admin/skills/sysadmin-reference/SKILL.md
 requires: ["skill-19-command-reference-2bc6732222"]
 links: []
 ---

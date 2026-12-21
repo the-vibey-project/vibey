@@ -1,7 +1,7 @@
 ---
 id: skill-25-what-s-live-checked-august-2026-feff1b3f24
 purpose: 25 what s live checked august 2026
-source: src/vibey_tools/skills/plugins/wireless-technologies-and-rf-engineering/skills/wireless-reference/SKILL.md
+source: plugins/wireless-technologies-and-rf-engineering/skills/wireless-reference/SKILL.md
 requires: []
 links: ["skill-26-misconceptions-600f2d2076"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-anti-patterns-e78c541806
 purpose: anti patterns
-source: src/vibey_tools/skills/plugins/frontend-design/skills/nextjs-patterns/SKILL.md
+source: plugins/frontend-design/skills/nextjs-patterns/SKILL.md
 requires: ["skill-deployment-d1209b2eda"]
 links: ["skill-staged-setup-recommendations-67e62b022d"]
 ---

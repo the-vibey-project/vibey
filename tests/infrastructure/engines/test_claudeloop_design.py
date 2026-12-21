@@ -4,9 +4,11 @@ from pathlib import Path
 
 import pytest
 
-from vibey.application.design import DesignStage
-from vibey.infrastructure.engines.claudeloop_design import ClaudeLoopDesignProvider
-from vibey.infrastructure.engines.claudeloop_process import ClaudeLoopResult
+from vibey.application.engine.models.design_stage import DesignStage
+from vibey.infrastructure.engine.models.claude_loop_result import ClaudeLoopResult
+from vibey.infrastructure.engine.services.claude_loop_design_provider import (
+    ClaudeLoopDesignProvider,
+)
 
 
 class FakeProcess:
@@ -163,23 +165,23 @@ async def test_object_parser_rejects_non_dict_json(tmp_path: Path) -> None:
 
 
 async def test_list_helper_rejects_non_list() -> None:
-    from vibey.infrastructure.engines.design_json import as_list
+    from vibey.infrastructure.engine.services.work_plan_decoder import WorkPlanDecoder
 
     with pytest.raises(ValueError, match="must be a list"):
-        as_list("not-a-list", "field_name")
+        WorkPlanDecoder.as_list("not-a-list", "field_name")
 
 
 async def test_object_list_rejects_non_dict_items() -> None:
-    from vibey.infrastructure.engines.design_json import as_object_list
+    from vibey.infrastructure.engine.services.work_plan_decoder import WorkPlanDecoder
 
     with pytest.raises(ValueError, match="must be an object"):
-        as_object_list([1, 2], "items")
+        WorkPlanDecoder.as_object_list([1, 2], "items")
 
 
 async def test_the_provider_asks_its_process_for_the_isolation_it_was_given(
     tmp_path: Path,
 ) -> None:
-    from vibey.domain.engine import IsolationLevel
+    from vibey.domain.engine.models.isolation_level import IsolationLevel
 
     process = FakeProcess(["not json"])
     provider = ClaudeLoopDesignProvider(

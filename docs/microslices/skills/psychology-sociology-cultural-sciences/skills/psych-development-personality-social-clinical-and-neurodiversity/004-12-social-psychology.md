@@ -1,7 +1,7 @@
 ---
 id: skill-12-social-psychology-73dfdb52dc
 purpose: 12 social psychology
-source: src/vibey_tools/skills/plugins/psychology-sociology-cultural-sciences/skills/psych-development-personality-social-clinical-and-neurodiversity/SKILL.md
+source: plugins/psychology-sociology-cultural-sciences/skills/psych-development-personality-social-clinical-and-neurodiversity/SKILL.md
 requires: ["skill-11-motivation-0c1ecb5c81"]
 links: ["skill-13-clinical-psychology-and-what-actually-works-179e431370"]
 ---

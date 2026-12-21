@@ -5,12 +5,20 @@ from uuid import UUID
 import asyncpg
 import pytest
 
-from vibey.application.dto import EngineHealthRecord, RotationCursor
-from vibey.domain.capacity import CreditsExhausted, WindowExhausted
-from vibey.domain.circuit import BackoffProbe, DeadlineProbe, schedule_probe
-from vibey.domain.engine import EngineId
-from vibey.infrastructure.db.engine_health_repository import PostgresEngineHealthRepository
-from vibey.infrastructure.db.rotation_cursor_repository import PostgresRotationCursorRepository
+from vibey.application.engine.contracts.engine_health_record import EngineHealthRecord
+from vibey.application.engine.contracts.rotation_cursor import RotationCursor
+from vibey.domain.engine.models.backoff_probe import BackoffProbe
+from vibey.domain.engine.models.credits_exhausted import CreditsExhausted
+from vibey.domain.engine.models.deadline_probe import DeadlineProbe
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.window_exhausted import WindowExhausted
+from vibey.domain.engine.services.circuit import Circuit
+from vibey.infrastructure.engine.repositories.postgres_engine_health_repository import (
+    PostgresEngineHealthRepository,
+)
+from vibey.infrastructure.engine.repositories.postgres_rotation_cursor_repository import (
+    PostgresRotationCursorRepository,
+)
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
 
@@ -151,7 +159,7 @@ async def test_probe_scheduling_round_trip_for_window_exhausted(
     resets_at = NOW + timedelta(minutes=10)
     capacity = WindowExhausted(resets_at=resets_at, rate_limit_type="rpm")
 
-    probe = schedule_probe(capacity, now=NOW, attempt=0)
+    probe = Circuit.schedule_probe(capacity, now=NOW, attempt=0)
     assert isinstance(probe, DeadlineProbe)
 
     written = await repo.upsert(
@@ -198,7 +206,7 @@ async def test_probe_scheduling_round_trip_for_credits_exhausted_never_persists_
     repo = PostgresEngineHealthRepository(migrated_pool)
     capacity = CreditsExhausted(can_purchase=True)
 
-    probe = schedule_probe(capacity, now=NOW, attempt=2)
+    probe = Circuit.schedule_probe(capacity, now=NOW, attempt=2)
     assert isinstance(probe, BackoffProbe)
 
     written = await repo.upsert(

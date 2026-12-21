@@ -27,12 +27,15 @@ import asyncpg
 import pytest
 
 from tests.application.fakes import FakeJobRepository
-from vibey.application.dto import EnqueueRequest, JobRecord
-from vibey.application.interfaces.queue import JobRepository
-from vibey.domain.engine import EngineId
-from vibey.domain.job import JobState
-from vibey.domain.phase import Phase
-from vibey.infrastructure.db.job_repository import PostgresJobRepository
+from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
+from vibey.application.engine.contracts.job_record import JobRecord
+from vibey.application.engine.services.interfaces.job_repository_interface import (
+    JobRepositoryInterface,
+)
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.job_state import JobState
+from vibey.domain.engine.models.phase import Phase
+from vibey.infrastructure.engine.repositories.postgres_job_repository import PostgresJobRepository
 
 LIVE = timedelta(hours=1)
 LAPSED = timedelta(seconds=-1)
@@ -43,7 +46,7 @@ ERROR: dict[str, object] = {"reason": "boom"}
 class Queue:
     """One repository plus the setup moves the interface deliberately lacks."""
 
-    repo: JobRepository
+    repo: JobRepositoryInterface
     set_priority: Callable[[UUID, int], Awaitable[None]]
     set_bump: Callable[[UUID], Awaitable[None]]
     new_project: Callable[[], Awaitable[UUID]]

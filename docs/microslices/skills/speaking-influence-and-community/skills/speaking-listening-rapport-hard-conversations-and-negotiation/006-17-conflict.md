@@ -1,7 +1,7 @@
 ---
 id: skill-17-conflict-bf8677ad8f
 purpose: 17 conflict
-source: src/vibey_tools/skills/plugins/speaking-influence-and-community/skills/speaking-listening-rapport-hard-conversations-and-negotiation/SKILL.md
+source: plugins/speaking-influence-and-community/skills/speaking-listening-rapport-hard-conversations-and-negotiation/SKILL.md
 requires: ["skill-16-feedback-c2e9aa4634"]
 links: []
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-27-misconceptions-5ee43cf33f
 purpose: 27 misconceptions
-source: src/vibey_tools/skills/plugins/logistics-software-optimization/skills/logistics-reference/SKILL.md
+source: plugins/logistics-software-optimization/skills/logistics-reference/SKILL.md
 requires: ["skill-26-anti-patterns-b8c3562f0a"]
 links: ["skill-28-numbers-f2602bb9ec"]
 ---

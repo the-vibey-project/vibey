@@ -1,7 +1,7 @@
 ---
 id: skill-1-atoms-and-periodicity-1a9326490d
 purpose: 1 atoms and periodicity
-source: src/vibey_tools/skills/plugins/biology-chemistry-foundations/skills/biochem-atoms-bonding-and-intermolecular-forces/SKILL.md
+source: plugins/biology-chemistry-foundations/skills/biochem-atoms-bonding-and-intermolecular-forces/SKILL.md
 requires: ["skill-0-routing-128ae0e67e"]
 links: ["skill-2-bonding-and-geometry-76db2be63f"]
 ---

@@ -1,0 +1,74 @@
+# Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from vibey.infrastructure.gh.models.forge_kind import ForgeKind
+from vibey.infrastructure.gh.services.interfaces.platform_config_interface import (
+    PlatformConfigInterface,
+)
+
+
+@dataclass(frozen=True)
+class PlatformConfig(PlatformConfigInterface):
+    """Which forge this repository lives on, and where (#138).
+
+    `kind` selects the forge adapter, which is the only code allowed to know what platform
+    it is speaking to. The sovereign, self-hosted default is `forgejo` (ADR 0002); `github`,
+    `gitlab` and `bitbucket` are declared-only — an adopter writes the kind explicitly. `host` is that
+    forge's host. With `forgejo` it defaults to the adapter's own `forgejo.local` (a bare
+    self-hosted instance); with `github` the `gh` client's own `github.com` is assumed when
+    `host` is empty, so the default changes neither the argv nor the environment of any
+    `gh` call. Any other host is handed to the transport it belongs to, so every call the
+    adapter makes goes there.
+
+    Only the calls that have moved onto the adapter read this — today the clean-repo
+    survey's two forge reads. Every other command still runs `gh` the way it always has,
+    which is exactly why a kind without an adapter is refused rather than half-honoured.
+    """
+
+    kind: str = ForgeKind.FORGEJO.value
+    host: str = ""
+    repository: str = ""
+    token_env: str = ""
+
+    def __post_init__(self) -> None:
+        from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
+
+        kinds = tuple(kind.value for kind in ForgeKind)
+        if self.kind not in kinds:
+            raise ValueError(f"platform.kind must be one of {', '.join(kinds)}: {self.kind!r}")
+        if (
+            self.kind not in InfrastructureGhConfig.ADAPTED_PLATFORM_KINDS
+        ):  # pragma: no cover - enum and adapters move together
+            raise ValueError(self.not_adapted(self.kind))
+        if not isinstance(self.host, str) or not (
+            self.host == "" or InfrastructureGhConfig._HOST_RE.fullmatch(self.host)
+        ):
+            raise ValueError(
+                "platform.host must be empty (the adapter's own default) or a bare host name,"
+                f" optionally with a port (no scheme or path): {self.host!r}"
+            )
+        if self.repository and (
+            self.repository.startswith("/")
+            or self.repository.endswith("/")
+            or any(part == "" for part in self.repository.split("/"))
+            or any(char.isspace() for char in self.repository)
+        ):
+            raise ValueError("platform.repository must be a forge namespace such as 'owner/name'")
+        if self.token_env and not InfrastructureGhConfig.SECRET_NAME_PATTERN.fullmatch(
+            self.token_env
+        ):
+            raise ValueError(
+                "platform.token_env must be an environment variable name, not a secret"
+            )
+
+    @staticmethod
+    def not_adapted(kind: str) -> str:
+        """The one sentence for a forge the standard names but no adapter drives yet."""
+        from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
+
+        return (
+            f"platform.kind = {kind!r}: the {kind} adapter is not implemented yet; "
+            f"vibey-gh drives {', '.join(InfrastructureGhConfig.ADAPTED_PLATFORM_KINDS)} only (#138)"
+        )

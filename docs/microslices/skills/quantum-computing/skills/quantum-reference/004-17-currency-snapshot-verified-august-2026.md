@@ -1,7 +1,7 @@
 ---
 id: skill-17-currency-snapshot-verified-august-2026-e0ebc6b3b2
 purpose: 17 currency snapshot verified august 2026
-source: src/vibey_tools/skills/plugins/quantum-computing/skills/quantum-reference/SKILL.md
+source: plugins/quantum-computing/skills/quantum-reference/SKILL.md
 requires: ["skill-16-contested-questions-ce782b808c"]
 links: ["skill-18-the-canon-d4393d5958"]
 ---

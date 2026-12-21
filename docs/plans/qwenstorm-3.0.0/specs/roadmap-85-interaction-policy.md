@@ -5,7 +5,7 @@ refactor(gh): the interaction rules every emitting surface shares move behind `I
 Issue #85 (rewrite: `issue-audit/updates/85.md`, Scope 1 and "Proposed child issues" 1): the
 operator's one design principle for every emitting surface is "**Interactive, never
 broadcast-only** … rate limits, identity labelling, and per-repo opt-in". Today those rules exist
-on exactly one surface, as private helpers of `src/vibey_tools/gh/vibey_gh/conversation.py`:
+on exactly one surface, as private helpers of `src/vibey/infrastructure/gh/conversation.py`:
 
 - the loop guard (self-exclusion) `_is_own_comment` (`conversation.py:219-226`);
 - trust `_trusted` (`:229-234`: `trusted_authors` plus the owner, normalised by
@@ -15,15 +15,15 @@ on exactly one surface, as private helpers of `src/vibey_tools/gh/vibey_gh/conve
 - text-is-data: every contributor string is bounded by `issue_automation.sanitize`
   (`issue_automation.py:107-116`) before it reaches a summary (`request_of`, `:111-120`).
 
-Sub-doctrine 10.e (`src/vibey_tools/gh/docs/doctrines.md:417`) says a capability the family has is
+Sub-doctrine 10.e (`docs/governance/doctrines.md:417`) says a capability the family has is
 reused, never re-implemented; 9.b (`doctrines.md:349`) says it lives in a class with an interface.
 Matrix replies (#85), Moltbook (#139), OpenClaw (#297) and `@vibey` on forges (#145) will all need
-these rules. vibey-gh is dependency-free (`src/vibey_tools/gh/pyproject.toml:30`), so the
+these rules. vibey-gh is dependency-free (`pyproject.toml:30`), so the
 conductor may import it later (CLAUDE.md, the `domain/` import rule). This lane only extracts:
 behaviour is byte-for-byte unchanged.
 
 ## Required behaviour
-1. New `src/vibey_tools/gh/vibey_gh/interaction_policy.py`, class
+1. New `src/vibey/infrastructure/gh/interaction_policy.py`, class
    `InteractionPolicy(InteractionPolicyInterface)`:
    - `__init__(self, *, ignore_actors: tuple[str, ...], trusted_actors: tuple[str, ...], respond_to_untrusted: bool, max_interactions: int) -> None`.
      Stores the normalised sets (`normalise_actor`) once.
@@ -39,7 +39,7 @@ behaviour is byte-for-byte unchanged.
    - `as_data(self, text: str, *, limit: int = 300) -> str` — `issue_automation.sanitize(text, limit=limit)`
      (text is data: bounded, flattened, control characters removed).
    - Class docstring: the four rules and why (copy the reasoning from `conversation.py:1-24`).
-2. New `src/vibey_tools/gh/vibey_gh/interfaces/interaction_policy_interface.py`:
+2. New `src/vibey/infrastructure/gh/interfaces/interaction_policy_interface.py`:
    `InteractionPolicyInterface`, a `runtime_checkable` Protocol declaring the five methods above
    with docstrings (no `from_config`, which is construction). It imports nothing from
    `vibey_gh` outside `interfaces/`.
@@ -61,7 +61,7 @@ behaviour is byte-for-byte unchanged.
 - New: `vibey_gh/interaction_policy.py`, `vibey_gh/interfaces/interaction_policy_interface.py`
   (provenance header copied from `vibey_gh/interfaces/text_file_reader_interface.py:1`).
 - Edit: `vibey_gh/conversation.py` (`evaluate`, delete the two helpers). Use `edit_file`.
-- New test file `src/vibey_tools/gh/test/test_interaction_policy.py`. Do not edit
+- New test file `tests/infrastructure/gh/test_interaction_policy.py`. Do not edit
   `test/test_conversation.py`: every existing test there must pass unchanged — that is the proof
   of "byte-for-byte".
 
@@ -76,7 +76,7 @@ behaviour is byte-for-byte unchanged.
 - [ ] vibey-gh's suite passes with its 100% branch floor; black, isort, mypy, ruff clean.
 
 ## Tests to write first (TDD)
-`src/vibey_tools/gh/test/test_interaction_policy.py`:
+`tests/infrastructure/gh/test_interaction_policy.py`:
 - `test_the_automation_never_counts_as_a_stranger_or_a_peer` — `is_own` is True for each
   ignore-actor spelling (`vibey[bot]`, `app/vibey`, `vibey`) and False for `owner`.
 - `test_trust_is_the_named_authors_plus_the_owner` — owner and `trusted[bot]`/`app/trusted`
@@ -93,9 +93,9 @@ behaviour is byte-for-byte unchanged.
 - `test_the_policy_satisfies_its_interface` — `isinstance(InteractionPolicy.from_config(cfg), InteractionPolicyInterface)`.
 
 ## Checks the lane must run (all must pass)
-    cd src/vibey_tools/gh && python -m pytest -q --no-cov test/test_interaction_policy.py test/test_conversation.py test/test_gh_cli.py
-    cd src/vibey_tools/gh && python -m pytest -q
-    cd src/vibey_tools/gh && python -m black --check vibey_gh test && isort --check-only vibey_gh test && python -m mypy vibey_gh
+    cd src/vibey/infrastructure/gh && python -m pytest -q --no-cov test/test_interaction_policy.py test/test_conversation.py test/test_gh_cli.py
+    cd src/vibey/infrastructure/gh && python -m pytest -q
+    cd src/vibey/infrastructure/gh && python -m black --check vibey_gh test && isort --check-only vibey_gh test && python -m mypy vibey_gh
     uv run ruff check . && uv run ruff format --check .
 
 ## Out of scope

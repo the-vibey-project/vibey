@@ -16,16 +16,15 @@ from typing import Any
 
 import pytest
 
-from vibey.application.acp.interfaces.service_loader_interface import ServiceLoaderInterface
-from vibey.infrastructure.acp.interfaces.service_manager_runner_interface import (
+from vibey.application.engine.services.interfaces.service_loader_interface import (
+    ServiceLoaderInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.service_manager_runner_interface import (
     ServiceManagerRunnerInterface,
 )
-from vibey.infrastructure.acp.service_loader import ServiceLoader
-from vibey.infrastructure.acp.service_manager_runner import (
-    OUTPUT_LIMIT,
-    ServiceManagerRunner,
-)
-from vibey.infrastructure.supervisor import SupervisorHost
+from vibey.infrastructure.engine.services.service_loader import ServiceLoader
+from vibey.infrastructure.engine.services.service_manager_runner import ServiceManagerRunner
+from vibey.infrastructure.engine.services.supervisor_host import SupervisorHost
 
 
 class Runner:
@@ -409,9 +408,9 @@ def test_the_runner_runs_each_command_vibey_issues(argv: tuple[str, ...]) -> Non
 
 
 def test_the_runner_bounds_what_it_reads() -> None:
-    run = Run(Completed(0, "x" * (OUTPUT_LIMIT * 3)))
+    run = Run(Completed(0, "x" * (ServiceManagerRunner.OUTPUT_LIMIT * 3)))
     _, out = _runner(run)(("launchctl", "print", "gui/501"))
-    assert len(out) == OUTPUT_LIMIT
+    assert len(out) == ServiceManagerRunner.OUTPUT_LIMIT
 
 
 def test_a_command_that_overruns_is_an_unknown_answer_never_not_loaded(tmp_path: Path) -> None:

@@ -1,7 +1,7 @@
 ---
 id: skill-14-tor-vs-the-alternatives-i2p-mixnets-vpns-9309c7745e
 purpose: 14 tor vs the alternatives i2p mixnets vpns
-source: src/vibey_tools/skills/plugins/tor-and-onion-networks/skills/tor-ecosystem-alternatives-and-governance/SKILL.md
+source: plugins/tor-and-onion-networks/skills/tor-ecosystem-alternatives-and-governance/SKILL.md
 requires: ["skill-12-the-software-ecosystem-in-2026-cd28e53516"]
 links: ["skill-15-governance-funding-and-the-human-network-9585c31b09"]
 ---

@@ -2,7 +2,7 @@
 feat(measure): every test-harness answer records its latency, wait, load and outcome for the ledger
 
 ## Why
-Sub-doctrine 8.g (`src/vibey_tools/gh/docs/doctrines.md:316-324`) names "test run" among what is
+Sub-doctrine 8.g (`docs/governance/doctrines.md:316-324`) names "test run" among what is
 always measured, and 8.e runs the test harness as one queue-fed instance. Lane T04's records
 (`specs/test-harness-lanes.md:567-711`) keep each attempt's evidence in the harness's own file
 store (T10), "although these records are not the ledger" (T04 *Why*). This lane measures every

@@ -1,7 +1,7 @@
 ---
 id: skill-35-the-magnetic-field-problem-9033dda042
 purpose: 35 the magnetic field problem
-source: src/vibey_tools/skills/plugins/military-space-rockets-and-fusion/skills/endeavour-terraforming-warming-and-the-magnetic-field-problem/SKILL.md
+source: plugins/military-space-rockets-and-fusion/skills/endeavour-terraforming-warming-and-the-magnetic-field-problem/SKILL.md
 requires: ["skill-34-atmospheric-thickening-and-warming-strategies-361d0e1a40"]
 links: ["skill-quick-reference-630f6f17c5"]
 ---

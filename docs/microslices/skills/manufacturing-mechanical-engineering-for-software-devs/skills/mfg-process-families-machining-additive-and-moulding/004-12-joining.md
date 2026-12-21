@@ -1,7 +1,7 @@
 ---
 id: skill-12-joining-f46c479225
 purpose: 12 joining
-source: src/vibey_tools/skills/plugins/manufacturing-mechanical-engineering-for-software-devs/skills/mfg-process-families-machining-additive-and-moulding/SKILL.md
+source: plugins/manufacturing-mechanical-engineering-for-software-devs/skills/mfg-process-families-machining-additive-and-moulding/SKILL.md
 requires: ["skill-11-machining-55ef8929f3"]
 links: ["skill-13-additive-manufacturing-36a35baf34"]
 ---

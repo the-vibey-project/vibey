@@ -1,7 +1,7 @@
 ---
 id: skill-the-cross-reference-rule-a7168b3a36
 purpose: the cross reference rule
-source: src/vibey_tools/skills/plugins/currency-research/skills/research-editing-a-reference-skill/SKILL.md
+source: plugins/currency-research/skills/research-editing-a-reference-skill/SKILL.md
 requires: ["skill-anatomy-of-a-generated-skill-md-d79fb44212"]
 links: ["skill-byte-discipline-325139ec26"]
 ---

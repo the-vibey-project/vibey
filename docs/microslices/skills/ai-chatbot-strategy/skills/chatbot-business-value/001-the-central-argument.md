@@ -1,7 +1,7 @@
 ---
 id: skill-the-central-argument-2f5544eb5b
 purpose: the central argument
-source: src/vibey_tools/skills/plugins/ai-chatbot-strategy/skills/chatbot-business-value/SKILL.md
+source: plugins/ai-chatbot-strategy/skills/chatbot-business-value/SKILL.md
 requires: []
 links: ["skill-five-core-findings-on-chatbot-performance-4731507e2e"]
 ---

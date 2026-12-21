@@ -1,7 +1,7 @@
 ---
 id: skill-3-the-first-law-00d548ab88
 purpose: 3 the first law
-source: src/vibey_tools/skills/plugins/thermodynamics-fluid-mechanics/skills/thermo-laws-entropy-property-relations-and-phase-behaviour/SKILL.md
+source: plugins/thermodynamics-fluid-mechanics/skills/thermo-laws-entropy-property-relations-and-phase-behaviour/SKILL.md
 requires: ["skill-2-the-zeroth-law-and-temperature-856a74221e"]
 links: ["skill-4-the-second-law-and-entropy-4954e7540e"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-4-hash-tables-300dc0e57b
 purpose: 4 hash tables
-source: src/vibey_tools/skills/plugins/algorithms-deep-dive/skills/algo-data-structures/SKILL.md
+source: plugins/algorithms-deep-dive/skills/algo-data-structures/SKILL.md
 requires: ["skill-3-arrays-and-sequences-fb56bba55a"]
 links: ["skill-5-trees-and-ordered-structures-804ed6ec93"]
 ---

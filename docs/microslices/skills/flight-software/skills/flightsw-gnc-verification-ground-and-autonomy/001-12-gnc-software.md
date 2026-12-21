@@ -1,7 +1,7 @@
 ---
 id: skill-12-gnc-software-69c4c07d58
 purpose: 12 gnc software
-source: src/vibey_tools/skills/plugins/flight-software/skills/flightsw-gnc-verification-ground-and-autonomy/SKILL.md
+source: plugins/flight-software/skills/flightsw-gnc-verification-ground-and-autonomy/SKILL.md
 requires: []
 links: ["skill-13-verification-and-validation-d6a52a674f"]
 ---

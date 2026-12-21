@@ -5,7 +5,7 @@ fix(qwenloop): retry a turn when the server cannot parse the model's tool call
 On 2026-09-22 a storm lane on GPT-OSS 20B served by Ollama (openai-compat) lost a whole attempt to
 `HTTP 500: error parsing tool call: raw='The search tool doesn't exist, only read_file, write_file,
 shell. So can't search...'`: the model wrote reasoning text where Ollama's parser expected a tool
-call. `OpenAIServer.chat_stream` (src/vibey_runners/qwen/src/qwenloop/infrastructure/inference.py
+call. `OpenAIServer.chat_stream` (src/vibey/infrastructure/qwenloop/inference.py
 ~133-136) turns every HTTPError into `RuntimeError(_http_error_detail(exc))`, which ends the run.
 Sub-doctrine 8.d requires vibey to support the gold-standard free models on both backends; a
 recoverable per-turn parse failure must not end a run.
@@ -14,7 +14,7 @@ recoverable per-turn parse failure must not end a run.
 1. An HTTP 500 whose body says the server could not parse a tool call (match `error parsing tool
    call`, case-insensitive) raises a dedicated `ToolCallParseError` (new, in the domain or the
    inference module, with an interface if it is a class with behaviour) carrying the raw text.
-2. The runner (src/vibey_runners/qwen/src/qwenloop/application/runner.py, the turn loop ~190-260)
+2. The runner (src/vibey/application/qwenloop/runner.py, the turn loop ~190-260)
    catches it, appends a user message: "Your last reply was not a valid tool call. Call exactly one
    of the tools read_file, write_file, edit_file or shell, with JSON arguments, and no other
    text.", records a `turn.retried` event with the reason, and retries the turn.
@@ -32,7 +32,7 @@ tests/test_inference.py (the 500 body → ToolCallParseError; other 500 → Runt
 tests/test_runner.py (retry-then-success, retry bound, event recorded).
 
 ## Checks the lane must run (all must pass)
-    cd src/vibey_runners/qwen
+    cd src/vibey/domain/qwenloop
     python -m pytest -q -p no:cacheprovider
     python -m mypy --strict src/qwenloop
     cd ../../.. && uv run ruff check . && uv run ruff format --check .

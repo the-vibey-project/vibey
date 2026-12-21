@@ -1,7 +1,7 @@
 ---
 id: skill-30-sources-primary-and-high-quality-secondary-7dd75ec96a
 purpose: 30 sources primary and high quality secondary
-source: src/vibey_tools/skills/plugins/physical-security-self-defense-and-firearms/skills/physsec-reference/SKILL.md
+source: plugins/physical-security-self-defense-and-firearms/skills/physsec-reference/SKILL.md
 requires: ["skill-29-currency-notes-what-will-go-stale-first-c8efbd0023"]
 links: ["skill-where-to-go-next-pack-navigation-not-source-text-d32c5dcb35"]
 ---

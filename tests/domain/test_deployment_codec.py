@@ -7,23 +7,21 @@ import json
 
 import pytest
 
-from vibey.domain.deployment import (
-    AzureTargetScope,
-    CostBoundary,
-    DeploymentSpec,
-    IdentityAuthority,
-    RecoveryPolicy,
-    TopologyConfig,
-    VerificationContract,
+from vibey.domain.engine.contracts.invalid_deployment_payload import InvalidDeploymentPayload
+from vibey.domain.engine.models.cost_boundary import CostBoundary
+from vibey.domain.engine.models.identity_authority import IdentityAuthority
+from vibey.domain.engine.models.recovery_policy import RecoveryPolicy
+from vibey.domain.engine.models.topology_config import TopologyConfig
+from vibey.domain.engine.models.verification_contract import VerificationContract
+from vibey.domain.engine.models.vibey_error import VibeyError
+from vibey.domain.engine.services.azure_target_scope import AzureTargetScope
+from vibey.domain.engine.services.deployment_codec import DeploymentCodec
+from vibey.domain.engine.services.deployment_spec import DeploymentSpec
+from vibey.domain.engine.services.deployment_spec_codec import DeploymentSpecCodec
+from vibey.domain.engine.services.interfaces.deployment_spec_codec_interface import (
+    DeploymentSpecCodecInterface,
 )
-from vibey.domain.deployment_codec import (
-    DEPLOYMENT_SPEC_CODEC,
-    DeploymentSpecCodec,
-    InvalidDeploymentPayload,
-)
-from vibey.domain.errors import VibeyError
-from vibey.domain.interfaces import DeploymentSpecCodecInterface
-from vibey.domain.ledger import digest_event
+from vibey.domain.engine.services.ledger import Ledger
 
 CODEC = DeploymentSpecCodec()
 
@@ -67,7 +65,7 @@ def test_the_payload_is_plain_json() -> None:
 
 
 def test_the_digest_is_the_ledgers_hash_of_the_payload() -> None:
-    assert CODEC.digest(_spec()) == digest_event(CODEC.to_payload(_spec()))
+    assert CODEC.digest(_spec()) == Ledger.digest_event(CODEC.to_payload(_spec()))
 
 
 def test_the_digest_tells_same_id_specs_apart() -> None:
@@ -176,5 +174,5 @@ def test_integer_budgets_become_floats() -> None:
 
 
 def test_the_codec_satisfies_its_interface() -> None:
-    assert isinstance(DEPLOYMENT_SPEC_CODEC, DeploymentSpecCodecInterface)
+    assert isinstance(DeploymentCodec.deployment_spec_codec(), DeploymentSpecCodecInterface)
     assert isinstance(DeploymentSpecCodec(), DeploymentSpecCodecInterface)

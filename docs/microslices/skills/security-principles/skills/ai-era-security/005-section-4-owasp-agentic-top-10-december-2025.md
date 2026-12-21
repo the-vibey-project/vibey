@@ -1,7 +1,7 @@
 ---
 id: skill-section-4-owasp-agentic-top-10-december-2025-f698dac083
 purpose: section 4 owasp agentic top 10 december 2025
-source: src/vibey_tools/skills/plugins/security-principles/skills/ai-era-security/SKILL.md
+source: plugins/security-principles/skills/ai-era-security/SKILL.md
 requires: ["skill-section-3-ai-security-frameworks-2024-2026-canon-d88b25468b"]
 links: ["skill-section-5-documented-real-world-agentic-incidents-2025-2026-aecc3404b8"]
 ---

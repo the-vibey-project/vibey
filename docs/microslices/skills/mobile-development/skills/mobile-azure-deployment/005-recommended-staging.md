@@ -1,7 +1,7 @@
 ---
 id: skill-recommended-staging-1f9166e358
 purpose: recommended staging
-source: src/vibey_tools/skills/plugins/mobile-development/skills/mobile-azure-deployment/SKILL.md
+source: plugins/mobile-development/skills/mobile-azure-deployment/SKILL.md
 requires: ["skill-observability-tie-in-32be950088"]
 links: []
 ---

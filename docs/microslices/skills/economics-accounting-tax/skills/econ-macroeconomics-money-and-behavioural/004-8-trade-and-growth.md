@@ -1,7 +1,7 @@
 ---
 id: skill-8-trade-and-growth-f943ac4106
 purpose: 8 trade and growth
-source: src/vibey_tools/skills/plugins/economics-accounting-tax/skills/econ-macroeconomics-money-and-behavioural/SKILL.md
+source: plugins/economics-accounting-tax/skills/econ-macroeconomics-money-and-behavioural/SKILL.md
 requires: ["skill-7-fiscal-policy-and-debt-6bb2021479"]
 links: ["skill-9-behavioural-findings-176a7b7b8c"]
 ---

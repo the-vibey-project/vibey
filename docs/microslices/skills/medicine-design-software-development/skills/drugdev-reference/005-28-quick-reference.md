@@ -1,7 +1,7 @@
 ---
 id: skill-28-quick-reference-633c11751a
 purpose: 28 quick reference
-source: src/vibey_tools/skills/plugins/medicine-design-software-development/skills/drugdev-reference/SKILL.md
+source: plugins/medicine-design-software-development/skills/drugdev-reference/SKILL.md
 requires: ["skill-27-tools-and-resources-67a142893d"]
 links: ["skill-29-method-1cefc60924"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-flow-engineering-and-delivery-metrics-a9b03e6530
 purpose: flow engineering and delivery metrics
-source: src/vibey_tools/skills/plugins/engineering-process/skills/process-engineering/SKILL.md
+source: plugins/engineering-process/skills/process-engineering/SKILL.md
 requires: ["skill-modern-product-and-delivery-frameworks-b5a6772f04"]
 links: ["skill-team-dynamics-and-organizational-design-fdc7f9a0f0"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-19-quick-reference-27582997f6
 purpose: 19 quick reference
-source: src/vibey_tools/skills/plugins/chaos-theory/skills/chaos-reference/SKILL.md
+source: plugins/chaos-theory/skills/chaos-reference/SKILL.md
 requires: ["skill-18-books-e981b5566f"]
 links: ["skill-20-method-907b7ec620"]
 ---

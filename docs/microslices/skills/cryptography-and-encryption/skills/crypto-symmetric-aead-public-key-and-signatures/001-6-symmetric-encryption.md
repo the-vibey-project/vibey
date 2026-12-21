@@ -1,7 +1,7 @@
 ---
 id: skill-6-symmetric-encryption-e53319d970
 purpose: 6 symmetric encryption
-source: src/vibey_tools/skills/plugins/cryptography-and-encryption/skills/crypto-symmetric-aead-public-key-and-signatures/SKILL.md
+source: plugins/cryptography-and-encryption/skills/crypto-symmetric-aead-public-key-and-signatures/SKILL.md
 requires: []
 links: ["skill-7-aead-af3e1a31c4"]
 ---

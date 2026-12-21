@@ -1,7 +1,7 @@
 ---
 id: skill-8-thermals-c3bcc151e5
 purpose: 8 thermals
-source: src/vibey_tools/skills/plugins/computer-hardware-and-data-centers/skills/hw-interconnect-power-thermals-and-networking/SKILL.md
+source: plugins/computer-hardware-and-data-centers/skills/hw-interconnect-power-thermals-and-networking/SKILL.md
 requires: ["skill-7-power-supplies-a2ed6be438"]
 links: ["skill-9-networking-591a6c17a0"]
 ---

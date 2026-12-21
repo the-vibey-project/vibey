@@ -1,7 +1,7 @@
 ---
 id: skill-5-openings-and-closings-64146d9877
 purpose: 5 openings and closings
-source: src/vibey_tools/skills/plugins/speaking-influence-and-community/skills/speaking-what-the-field-knows-anxiety-audience-and-structure/SKILL.md
+source: plugins/speaking-influence-and-community/skills/speaking-what-the-field-knows-anxiety-audience-and-structure/SKILL.md
 requires: ["skill-4-structure-f14b345b04"]
 links: []
 ---

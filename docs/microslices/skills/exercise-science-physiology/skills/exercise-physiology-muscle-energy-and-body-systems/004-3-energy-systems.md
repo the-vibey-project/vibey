@@ -1,7 +1,7 @@
 ---
 id: skill-3-energy-systems-91e5d5766b
 purpose: 3 energy systems
-source: src/vibey_tools/skills/plugins/exercise-science-physiology/skills/exercise-physiology-muscle-energy-and-body-systems/SKILL.md
+source: plugins/exercise-science-physiology/skills/exercise-physiology-muscle-energy-and-body-systems/SKILL.md
 requires: ["skill-2-muscle-structure-0b0f7adafe"]
 links: ["skill-4-cardiovascular-and-respiratory-518c2c48d0"]
 ---

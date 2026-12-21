@@ -22,39 +22,21 @@ from uuid import UUID, uuid4
 
 import pytest
 
-from vibey.domain.briefing import build_deterministic_brief
-from vibey.domain.handoff import BudgetSnapshot, LedgerRef
-from vibey.domain.ledger import (
-    CLOSABLE,
-    EVENT_KIND_PARSER,
-    EventKind,
-    LedgerEvent,
-    Provenance,
-    digest_event,
-    digest_range,
-    open_items,
-)
-from vibey.domain.ledger_query import EVENT_KINDS
-from vibey.domain.ledger_record import LEDGER_RECORDS
-from vibey.domain.noloss import verify
-from vibey.domain.phase import Phase
-from vibey.domain.phase_timing import LEDGER_SPEND_RULE, PHASE_TIMING
-from vibey.domain.projections import (
-    answer_why_question,
-    build_cost_report,
-    build_decision_log,
-    build_deltas,
-    build_open_items,
-    build_work_ledger,
-)
-from vibey.domain.publication_policy import (
-    BILLING_POLICY,
-    DEFAULT_ALLOWLIST,
-    DEFAULT_POLICY,
-    ENGINE_CHATTER,
-    WITHHELD_KINDS,
-    WithheldReason,
-)
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.ledger_event import LedgerEvent
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.models.withheld_reason import WithheldReason
+from vibey.domain.engine.services.briefing import Briefing
+from vibey.domain.engine.services.budget_ledger import BudgetLedger as BudgetSnapshot
+from vibey.domain.engine.services.ledger import Ledger
+from vibey.domain.engine.services.ledger_query import LedgerQuery
+from vibey.domain.engine.services.ledger_record import LedgerRecord
+from vibey.domain.engine.services.ledger_ref import LedgerRef
+from vibey.domain.engine.services.noloss import Noloss
+from vibey.domain.engine.services.phase_timing import PhaseTiming
+from vibey.domain.engine.services.projections import Projections
+from vibey.domain.engine.services.publication_policy import PublicationPolicy
 
 PROJECT = UUID("6f1c2a0e-0000-4000-8000-00000000cab5")
 T0 = datetime(2026, 9, 24, 12, 0, tzinfo=UTC)
@@ -97,7 +79,7 @@ def _event(
         provenance=Provenance.TRUSTED,
         produced_at=T0 + timedelta(minutes=seq),
         payload=payload,
-        digest=digest_event(payload),
+        digest=Ledger.digest_event(payload),
     )
 
 
@@ -133,7 +115,11 @@ def _with_cap_change(at: int) -> tuple[list[LedgerEvent], list[LedgerEvent]]:
 
 
 def test_every_kind_is_published_withheld_as_chatter_or_withheld_on_purpose_exactly_once() -> None:
-    allowed, chatter, withheld = set(DEFAULT_ALLOWLIST), set(ENGINE_CHATTER), set(WITHHELD_KINDS)
+    allowed, chatter, withheld = (
+        set(PublicationPolicy.DEFAULT_ALLOWLIST),
+        set(PublicationPolicy.ENGINE_CHATTER),
+        set(PublicationPolicy.WITHHELD_KINDS),
+    )
 
     assert allowed | chatter | withheld == set(EventKind), "a kind nobody classified"
     assert not allowed & chatter and not allowed & withheld and not chatter & withheld
@@ -144,20 +130,23 @@ def test_a_cap_change_is_withheld_whole_from_the_public_shard() -> None:
     public shard carries neither, as it carries no `BudgetSpent`."""
     event = _event(1, EventKind.BUDGET_CAP_CHANGED, dict(LOOKALIKE))
 
-    decision = DEFAULT_POLICY.decide(event)
-    outcome = DEFAULT_POLICY.apply([event])
+    decision = PublicationPolicy.default_policy().decide(event)
+    outcome = PublicationPolicy.default_policy().apply([event])
 
     assert decision.record is None
     assert decision.withheld is WithheldReason.KIND_NOT_ALLOWLISTED
     assert outcome.records == ()
     assert outcome.withheld[WithheldReason.KIND_NOT_ALLOWLISTED] == 1
-    assert EventKind.BUDGET_CAP_CHANGED in WITHHELD_KINDS
+    assert EventKind.BUDGET_CAP_CHANGED in PublicationPolicy.WITHHELD_KINDS
 
 
 def test_a_cap_change_is_not_spend_so_the_billing_shard_withholds_it_too() -> None:
     event = _event(1, EventKind.BUDGET_CAP_CHANGED, dict(LOOKALIKE))
 
-    assert BILLING_POLICY.decide(event).withheld is WithheldReason.KIND_NOT_ALLOWLISTED
+    assert (
+        PublicationPolicy.billing_policy().decide(event).withheld
+        is WithheldReason.KIND_NOT_ALLOWLISTED
+    )
 
 
 # -- projections, the brief and the no-loss gate -------------------------------------------
@@ -167,14 +156,16 @@ def test_a_cap_change_is_not_spend_so_the_billing_shard_withholds_it_too() -> No
 def test_no_projection_is_moved_by_a_cap_change(at: int) -> None:
     events, without = _with_cap_change(at)
 
-    for closable in CLOSABLE:
-        assert open_items(events, closable) == open_items(without, closable)
-    assert build_open_items(events) == build_open_items(without)
-    assert build_decision_log(events) == build_decision_log(without)
-    assert build_cost_report(events) == build_cost_report(without)
-    assert build_work_ledger(events) == build_work_ledger(without)
-    assert build_deltas(events) == build_deltas(without)
-    assert answer_why_question(events, "why outbox?") == answer_why_question(without, "why outbox?")
+    for closable in Ledger.CLOSABLE:
+        assert Ledger.open_items(events, closable) == Ledger.open_items(without, closable)
+    assert Projections.build_open_items(events) == Projections.build_open_items(without)
+    assert Projections.build_decision_log(events) == Projections.build_decision_log(without)
+    assert Projections.build_cost_report(events) == Projections.build_cost_report(without)
+    assert Projections.build_work_ledger(events) == Projections.build_work_ledger(without)
+    assert Projections.build_deltas(events) == Projections.build_deltas(without)
+    assert Projections.answer_why_question(
+        events, "why outbox?"
+    ) == Projections.answer_why_question(without, "why outbox?")
 
 
 @pytest.mark.parametrize("at", range(9))
@@ -182,23 +173,23 @@ def test_the_gate_passes_a_range_holding_a_cap_change_and_folds_it_into_the_dige
     at: int,
 ) -> None:
     events, without = _with_cap_change(at)
-    brief = build_deterministic_brief(events)
+    brief = Briefing.build_deterministic_brief(events)
     ref = LedgerRef(
         uri="handoff/ledger.jsonl",
         from_seq=1,
         to_seq=len(events),
         event_count=len(events),
-        digest=digest_range(events),
+        digest=Ledger.digest_range(events),
     )
     # R8 sums the BudgetSpent events and nothing else: the cap change's numbers are not
     # spend, whatever its payload says.
     budget = BudgetSnapshot(turns_spent=3, dollars_spent=0.25, max_turns=None, max_dollars=None)
 
-    result = verify(ledger=events, brief=brief, ref=ref, budget=budget)
+    result = Noloss.verify(ledger=events, brief=brief, ref=ref, budget=budget)
 
     assert result.ok, result.violations
-    assert brief == build_deterministic_brief(without)
-    assert digest_range(events) != digest_range(without)
+    assert brief == Briefing.build_deterministic_brief(without)
+    assert Ledger.digest_range(events) != Ledger.digest_range(without)
 
 
 # -- the brake and the phase timeline -----------------------------------------------------
@@ -207,8 +198,13 @@ def test_the_gate_passes_a_range_holding_a_cap_change_and_folds_it_into_the_dige
 def test_the_brake_counts_nothing_for_a_cap_change() -> None:
     event = _event(1, EventKind.BUDGET_CAP_CHANGED, dict(LOOKALIKE))
 
-    assert LEDGER_SPEND_RULE.spend_of(event) is None
-    assert LEDGER_SPEND_RULE.spend_of_payload(EventKind.BUDGET_CAP_CHANGED.value, LOOKALIKE) is None
+    assert PhaseTiming.ledger_spend_rule().spend_of(event) is None
+    assert (
+        PhaseTiming.ledger_spend_rule().spend_of_payload(
+            EventKind.BUDGET_CAP_CHANGED.value, LOOKALIKE
+        )
+        is None
+    )
 
 
 @pytest.mark.parametrize("at", range(1, 9))
@@ -217,7 +213,7 @@ def test_the_phase_timeline_is_the_same_with_a_cap_change_in_it(at: int) -> None
     an unobserved visit at that event, whatever its kind -- a cap change included."""
     events, without = _with_cap_change(at)
 
-    assert PHASE_TIMING.project(events) == PHASE_TIMING.project(without)
+    assert PhaseTiming.phase_timing().project(events) == PhaseTiming.phase_timing().project(without)
 
 
 # -- reading it back ----------------------------------------------------------------------
@@ -226,12 +222,15 @@ def test_the_phase_timeline_is_the_same_with_a_cap_change_in_it(at: int) -> None
 def test_the_record_codec_the_kind_parser_and_the_kind_filter_read_it_as_the_member() -> None:
     event = _event(1, EventKind.BUDGET_CAP_CHANGED, dict(LOOKALIKE))
 
-    assert LEDGER_RECORDS.from_fields(LEDGER_RECORDS.to_fields(event)) == event
-    assert EVENT_KIND_PARSER.parse("BudgetCapChanged") is EventKind.BUDGET_CAP_CHANGED
+    assert (
+        LedgerRecord.ledger_records().from_fields(LedgerRecord.ledger_records().to_fields(event))
+        == event
+    )
+    assert Ledger.event_kind_parser().parse("BudgetCapChanged") is EventKind.BUDGET_CAP_CHANGED
     for label in (
         "BudgetCapChanged",
         "budgetcapchanged",
         "BUDGET_CAP_CHANGED",
         " budget_cap_changed ",
     ):
-        assert EVENT_KINDS.resolve(label) is EventKind.BUDGET_CAP_CHANGED
+        assert LedgerQuery.event_kinds().resolve(label) is EventKind.BUDGET_CAP_CHANGED

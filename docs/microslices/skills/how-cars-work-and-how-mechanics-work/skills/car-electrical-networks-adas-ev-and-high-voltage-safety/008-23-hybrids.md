@@ -1,7 +1,7 @@
 ---
 id: skill-23-hybrids-2299fd053e
 purpose: 23 hybrids
-source: src/vibey_tools/skills/plugins/how-cars-work-and-how-mechanics-work/skills/car-electrical-networks-adas-ev-and-high-voltage-safety/SKILL.md
+source: plugins/how-cars-work-and-how-mechanics-work/skills/car-electrical-networks-adas-ev-and-high-voltage-safety/SKILL.md
 requires: ["skill-22-high-voltage-safety-aeeee4f1a6"]
 links: ["skill-24-body-and-corrosion-acc7e3c4b5"]
 ---

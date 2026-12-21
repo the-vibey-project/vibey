@@ -1,7 +1,7 @@
 ---
 id: skill-navigation-0682fa5546
 purpose: navigation
-source: src/vibey_tools/skills/plugins/mobile-development/skills/mobile-react-native/SKILL.md
+source: plugins/mobile-development/skills/mobile-react-native/SKILL.md
 requires: ["skill-project-structure-state-management-180c0db662"]
 links: ["skill-performance-d958701aa0"]
 ---

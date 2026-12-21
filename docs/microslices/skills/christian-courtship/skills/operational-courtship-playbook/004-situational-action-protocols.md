@@ -1,7 +1,7 @@
 ---
 id: skill-situational-action-protocols-d2200979b0
 purpose: situational action protocols
-source: src/vibey_tools/skills/plugins/christian-courtship/skills/operational-courtship-playbook/SKILL.md
+source: plugins/christian-courtship/skills/operational-courtship-playbook/SKILL.md
 requires: ["skill-input-schema-ef4b6f042e"]
 links: ["skill-operational-checklist-27618b8f18"]
 ---

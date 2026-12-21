@@ -741,7 +741,7 @@ See STORM/SPEC-TEMPLATE.md.
 feat(config): declare the test harness's keys and resolve them without a vibey.toml
 
 ## Why
-Sub-doctrine 12.c (`src/vibey_tools/gh/docs/doctrines.md:320`) says every tunable is a key.
+Sub-doctrine 12.c (`docs/governance/doctrines.md:320`) says every tunable is a key.
 ADR-0045 §14 lists the harness's keys.
 
 The harness must also run where no `vibey.toml` exists, which includes this repository's
@@ -1191,7 +1191,7 @@ added. A HEAD tree id would miss both. The digest must also:
 already does that. It is the family's, so it is used (10.e).
 
 `.hypothesis/` is not in the root `.gitignore` (`.gitignore:1-20`), although the four
-runner tenants ignore it (for example `src/vibey_runners/claude/.gitignore:22`). A
+runner tenants ignore it (for example `src/vibey/domain/claudeloop/.gitignore:22`). A
 Hypothesis run writes there, so without an exclusion every run would look as if it had
 changed the tree it tested.
 
@@ -1592,7 +1592,7 @@ not a new one (10.e). The machine lock's descriptor is passed to the child
 - [ ] A descriptor in `pass_fds` is valid in the child.
 - [ ] The child's environment is exactly the built one: no `GIT_*`, no name outside `base_env` or the request.
 - [ ] pytest-cov honours `COVERAGE_FILE` under xdist with `parallel = true`. In a scratch project with `[tool.coverage.run] parallel = true`, run `(sys.executable, "-m", "pytest", "-p", "no:cacheprovider", "-n", "2", "--cov=pkg")` with the built environment. The combined data file exists at `COVERAGE_FILE`, and the scratch directory holds no `.coverage*` file.
-- [ ] `uv run --no-sync python -c "import sys; print(sys.prefix)"`, run in `src/vibey_runners/qwen`, prints the repository's `.venv`. This test skips when `uv` or `<repo>/.venv` is absent.
+- [ ] `uv run --no-sync python -c "import sys; print(sys.prefix)"`, run in `src/vibey/domain/qwenloop`, prints the repository's `.venv`. This test skips when `uv` or `<repo>/.venv` is absent.
 - [ ] 100% infrastructure coverage.
 
 ## Tests to write first (TDD)
@@ -1919,7 +1919,7 @@ requirement). With the `local` backend, the requester writes its request and spa
 request. It then waits for the answer.
 
 The supervisor is detached for a concrete reason. qwenloop's shell kills a command after
-120 s (`src/vibey_runners/qwen/src/qwenloop/infrastructure/tools.py:55-59`), and a full
+120 s (`src/vibey/infrastructure/qwenloop/tools.py:55-59`), and a full
 suite does not fit in that. A requester's death must never cancel or orphan an
 unrecorded run: the run finishes, and the next identical request is answered from its
 record.
@@ -2407,7 +2407,7 @@ See STORM/SPEC-TEMPLATE.md.
 - **Must keep passing unchanged:**
   - `tests/meta/test_githooks_reach_the_framework.py`
   - `tests/infrastructure/test_worktree_hooks.py`
-  - the vibey-gh suite, `(cd src/vibey_tools/gh && python -m pytest -q)`: `installed()` compares only `.githooks/commit-msg` and `.githooks/pre-push` (`src/vibey_tools/gh/vibey_gh/install.py:34`, `:639`), and neither changes
+  - the vibey-gh suite, `(cd src/vibey/infrastructure/gh && python -m pytest -q)`: `installed()` compares only `.githooks/commit-msg` and `.githooks/pre-push` (`src/vibey/infrastructure/gh/install.py:34`, `:639`), and neither changes
   - all protected tests
 - **Standing constraints:** see the header list. Do not edit anything under `.githooks/`, nor vibey-gh's templates.
 
@@ -2478,7 +2478,7 @@ build(hooks): a push runs the suite once, as one harness request with its four c
     uv run pre-commit validate-config
     uv run ruff check . && uv run ruff format --check .
     uv run pytest -q -p no:cacheprovider tests/meta tests/infrastructure/test_worktree_hooks.py
-    (cd src/vibey_tools/gh && uv run python -m pytest -q -p no:cacheprovider)
+    (cd src/vibey/infrastructure/gh && uv run python -m pytest -q -p no:cacheprovider)
     uv run pre-commit run coverage-gates --hook-stage pre-push
 
 ## Out of scope
@@ -2597,14 +2597,14 @@ See STORM/SPEC-TEMPLATE.md.
 - **Depends on:** none.
 - **Wave:** 1.
 - **Files touched:**
-  - `src/vibey_runners/qwen/src/qwenloop/domain/config.py`
-  - `src/vibey_runners/qwen/src/qwenloop/infrastructure/settings.py`
-  - `src/vibey_runners/qwen/src/qwenloop/infrastructure/tools.py`
-  - `src/vibey_runners/qwen/src/qwenloop/cli/app.py`
-  - `src/vibey_runners/qwen/tests/test_domain.py`, `test_settings.py` and `test_runner.py` (new tests, appended)
+  - `src/vibey/domain/qwenloop/config.py`
+  - `src/vibey/infrastructure/qwenloop/settings.py`
+  - `src/vibey/infrastructure/qwenloop/tools.py`
+  - `src/vibey/cli/qwenloop/app.py`
+  - `tests/qwenloop/test_domain.py`, `test_settings.py` and `test_runner.py` (new tests, appended)
 - **Shares a file with:** none.
 - **Must keep passing unchanged:**
-  - the whole qwenloop suite, `(cd src/vibey_runners/qwen && uv run python -m pytest -q)`. Its addopts carry `--cov-fail-under=100` (`src/vibey_runners/qwen/pyproject.toml:68`)
+  - the whole qwenloop suite, `(cd src/vibey/domain/qwenloop && uv run python -m pytest -q)`. Its addopts carry `--cov-fail-under=100` (`pyproject.toml:68`)
   - the storm driver's call, `_run_plan(server, profile, lane, run_id, text, max_turns, startup_timeout_seconds=..., desktop_notifications=True)` (`STORM/qwenlane.py:90-100`). The new parameter must be keyword-only with a default
   - all protected tests
 - **Standing constraints:** see the header list. This lane changes a runner tenant, and runs that tenant's own gates (ADR-0022).
@@ -2657,8 +2657,8 @@ that an operator can let a lane wait for its run.
   - `test_run_plan_passes_the_shell_timeout` (monkeypatch `SandboxTools` in `qwenloop.cli.app` to record its kwargs)
 
 ## Checks the lane must run (all must pass)
-    (cd src/vibey_runners/qwen && uv run python -m pytest -q -p no:cacheprovider)
-    (cd src/vibey_runners/qwen && uv run mypy --strict src/qwenloop && uv run lint-imports && uv run bandit -q -r src/qwenloop)
+    (cd src/vibey/domain/qwenloop && uv run python -m pytest -q -p no:cacheprovider)
+    (cd src/vibey/domain/qwenloop && uv run mypy --strict src/qwenloop && uv run lint-imports && uv run bandit -q -r src/qwenloop)
     uv run ruff check . && uv run ruff format --check .
 
 ## Out of scope
@@ -2680,14 +2680,14 @@ See STORM/SPEC-TEMPLATE.md.
 - **Depends on:** **R04** (`vibey_bootstrap.amqp`).
 - **Wave:** 1 (after R04).
 - **Files touched:**
-  - `src/vibey_tools/bootstrap/vibey_bootstrap/amqp/client.py`
-  - `src/vibey_tools/bootstrap/vibey_bootstrap/amqp/memory.py`
-  - `src/vibey_tools/bootstrap/vibey_bootstrap/amqp/interfaces/client_interface.py`
-  - `src/vibey_tools/bootstrap/test/amqp/test_memory_client.py`, `test_client_unit.py` and `test_client_integration.py` (new tests, appended)
+  - `src/vibey/infrastructure/bootstrap/amqp/client.py`
+  - `src/vibey/infrastructure/bootstrap/amqp/memory.py`
+  - `src/vibey/infrastructure/bootstrap/amqp/interfaces/client_interface.py`
+  - `tests/infrastructure/bootstrap/amqp/test_memory_client.py`, `test_client_unit.py` and `test_client_integration.py` (new tests, appended)
 - **Shares a file with:** R04's module (it lands first).
 - **Must keep passing unchanged:**
   - every R04 test
-  - the whole vibey-bootstrap suite, `(cd src/vibey_tools/bootstrap && pytest test/ -m "not integration")`
+  - the whole vibey-bootstrap suite, `(cd src/vibey/infrastructure/bootstrap && pytest test/ -m "not integration")`
   - all protected tests
 - **Standing constraints:** see the header list. This lane changes the vibey-bootstrap tenant and runs its own gates (ADR-0022).
 
@@ -2732,8 +2732,8 @@ says a capability gap is closed by teaching the family, not by a private copy in
 
 ## Checks the lane must run (all must pass)
     uv run ruff check . && uv run ruff format --check .
-    (cd src/vibey_tools/bootstrap && uv run python -m pytest -q -p no:cacheprovider test/amqp -m "not integration")
-    (cd src/vibey_tools/bootstrap && uv run python -m mypy vibey_bootstrap/ && uv run python -m bandit -r vibey_bootstrap/ -ll -q)
+    (cd src/vibey/infrastructure/bootstrap && uv run python -m pytest -q -p no:cacheprovider test/amqp -m "not integration")
+    (cd src/vibey/infrastructure/bootstrap && uv run python -m mypy vibey_bootstrap/ && uv run python -m bandit -r vibey_bootstrap/ -ll -q)
     uv run lint-imports
 
 ## Out of scope

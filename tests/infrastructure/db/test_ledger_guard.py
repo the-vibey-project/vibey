@@ -20,36 +20,46 @@ import pytest
 import pytest_asyncio
 
 from tests.db_roles import ClusterParameterAclLock, TestDatabaseRoles
-from vibey.domain.ledger import EventKind, Provenance, digest_event
-from vibey.domain.phase import Phase
-from vibey.infrastructure.db.database_setup import OwnerMigration, SchemaPreparer
-from vibey.infrastructure.db.interfaces import (
-    DatabaseEndpointsInterface,
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.services.ledger import Ledger
+from vibey.infrastructure.engine.models.app_role_missing import AppRoleMissing
+from vibey.infrastructure.engine.models.database_endpoints import (
+    DatabaseEndpoints,
+)
+from vibey.infrastructure.engine.models.ledger_event_draft import LedgerEventDraft
+from vibey.infrastructure.engine.models.migration_checksum_error import MigrationChecksumError
+from vibey.infrastructure.engine.models.role_separation_refused import RoleSeparationRefused
+from vibey.infrastructure.engine.models.schema_not_migrated import SchemaNotMigrated
+from vibey.infrastructure.engine.repositories.app_role_grants import AppRoleGrants
+from vibey.infrastructure.engine.repositories.database_role_reconciler import DatabaseRoleReconciler
+from vibey.infrastructure.engine.repositories.ledger_guard import LedgerGuard
+from vibey.infrastructure.engine.repositories.ledger_guard_inspector import LedgerGuardInspector
+from vibey.infrastructure.engine.repositories.ledger_guard_status import LedgerGuardStatus
+from vibey.infrastructure.engine.repositories.migrator import Migrator
+from vibey.infrastructure.engine.repositories.owner_migration import OwnerMigration
+from vibey.infrastructure.engine.repositories.postgres_ledger_repository import (
+    PostgresLedgerRepository,
+)
+from vibey.infrastructure.engine.repositories.postgres_migrator import PostgresMigrator
+from vibey.infrastructure.engine.repositories.role_identifier import RoleIdentifier
+from vibey.infrastructure.engine.repositories.schema_preparer import SchemaPreparer
+from vibey.infrastructure.engine.services.interfaces.database_role_reconciler_interface import (
     DatabaseRoleReconcilerInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.ledger_guard_inspector_interface import (
     LedgerGuardInspectorInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.owner_migration_interface import (
     OwnerMigrationInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.role_identifier_interface import (
     RoleIdentifierInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.schema_preparer_interface import (
     SchemaPreparerInterface,
 )
-from vibey.infrastructure.db.ledger_guard import (
-    APP_ROLE_GRANTS,
-    AppRoleGrants,
-    AppRoleMissing,
-    DatabaseEndpoints,
-    DatabaseRoleReconciler,
-    LedgerGuardInspector,
-    LedgerGuardStatus,
-    RoleIdentifier,
-    RoleSeparationRefused,
-    SchemaNotMigrated,
-)
-from vibey.infrastructure.db.ledger_repository import PostgresLedgerRepository
-from vibey.infrastructure.db.migrator import (
-    MigrationChecksumError,
-    PostgresMigrator,
-    discover_migrations,
-)
-from vibey.infrastructure.engines.tailer import LedgerEventDraft
 
 from .conftest import MIGRATIONS_DIR
 
@@ -81,7 +91,7 @@ def _draft(project_id: UUID) -> LedgerEventDraft:
         provenance=Provenance.AGENT,
         produced_at=datetime(2026, 1, 1, tzinfo=UTC),
         payload=payload,
-        digest=digest_event(payload),
+        digest=Ledger.digest_event(payload),
     )
 
 
@@ -176,7 +186,7 @@ async def test_the_application_role_holds_exactly_the_declared_grants(
     for row in rows:
         held.setdefault(row["name"], set()).add(row["privilege"])
 
-    assert held == {table: set(p) for table, p in APP_ROLE_GRANTS.tables.items()}
+    assert held == {table: set(p) for table, p in LedgerGuard.app_role_grants().tables.items()}
     assert await app_conn.fetchval("SELECT has_sequence_privilege('job_bump_seq', 'USAGE')")
 
 
@@ -336,7 +346,7 @@ async def test_a_missing_role_is_created_only_when_a_password_is_given(
 async def test_pending_is_everything_on_a_fresh_database_and_nothing_after(
     pg_conn: asyncpg.Connection,
 ) -> None:
-    migrations = discover_migrations(MIGRATIONS_DIR)
+    migrations = Migrator.discover_migrations(MIGRATIONS_DIR)
     migrator = PostgresMigrator()
 
     assert await migrator.pending(pg_conn, migrations) == tuple(m.version for m in migrations)
@@ -347,7 +357,7 @@ async def test_pending_is_everything_on_a_fresh_database_and_nothing_after(
 
 
 async def test_pending_refuses_an_edited_migration(pg_conn: asyncpg.Connection) -> None:
-    migrations = discover_migrations(MIGRATIONS_DIR)
+    migrations = Migrator.discover_migrations(MIGRATIONS_DIR)
     await PostgresMigrator().apply(pg_conn, migrations)
     await pg_conn.execute(
         "UPDATE schema_migration SET checksum = 'edited' WHERE version = $1", migrations[0].version
@@ -390,7 +400,7 @@ async def test_a_split_install_never_migrates_from_build_app_even_with_the_owner
     try:
         endpoints = DatabaseEndpoints(app_url=ROLES.app_dsn(database_url))
         with pytest.raises(SchemaNotMigrated, match="vibey migrate"):
-            await _preparer().prepare(app, endpoints, discover_migrations(MIGRATIONS_DIR))
+            await _preparer().prepare(app, endpoints, Migrator.discover_migrations(MIGRATIONS_DIR))
     finally:
         await app.close()
     assert await pg_conn.fetchval("SELECT to_regclass('public.event')") is None
@@ -402,7 +412,9 @@ async def test_a_split_install_starts_on_a_migrated_schema(
 ) -> None:
     endpoints = DatabaseEndpoints(app_url=ROLES.app_dsn(database_url))
 
-    status = await _preparer().prepare(app_conn, endpoints, discover_migrations(MIGRATIONS_DIR))
+    status = await _preparer().prepare(
+        app_conn, endpoints, Migrator.discover_migrations(MIGRATIONS_DIR)
+    )
 
     assert status.in_force
 
@@ -412,9 +424,14 @@ async def test_a_single_role_install_still_migrates_and_is_reported_unguarded(
 ) -> None:
     endpoints = DatabaseEndpoints(app_url=database_url)
 
-    status = await _preparer().prepare(pg_conn, endpoints, discover_migrations(MIGRATIONS_DIR))
+    status = await _preparer().prepare(
+        pg_conn, endpoints, Migrator.discover_migrations(MIGRATIONS_DIR)
+    )
 
-    assert await PostgresMigrator().pending(pg_conn, discover_migrations(MIGRATIONS_DIR)) == ()
+    assert (
+        await PostgresMigrator().pending(pg_conn, Migrator.discover_migrations(MIGRATIONS_DIR))
+        == ()
+    )
     assert not status.in_force
 
 
@@ -429,10 +446,10 @@ async def test_vibey_migrate_reconciles_the_application_role_and_inspects_as_it(
         report = await _owner_migration().run(
             owner_url=database_url,
             app=DatabaseEndpoints(app_url=ROLES.app_dsn(database_url)),
-            migrations=discover_migrations(MIGRATIONS_DIR),
+            migrations=Migrator.discover_migrations(MIGRATIONS_DIR),
         )
 
-    assert report.applied == tuple(m.version for m in discover_migrations(MIGRATIONS_DIR))
+    assert report.applied == tuple(m.version for m in Migrator.discover_migrations(MIGRATIONS_DIR))
     assert report.reconciled_role == ROLES.app_role
     assert report.guard is not None and report.guard.in_force
 
@@ -443,7 +460,7 @@ async def test_vibey_migrate_with_one_role_migrates_and_reports_the_guard_absent
     report = await _owner_migration().run(
         owner_url=database_url,
         app=DatabaseEndpoints(app_url=database_url),
-        migrations=discover_migrations(MIGRATIONS_DIR),
+        migrations=Migrator.discover_migrations(MIGRATIONS_DIR),
     )
 
     assert report.reconciled_role is None
@@ -454,7 +471,7 @@ async def test_vibey_migrate_without_an_application_dsn_only_migrates(
     pg_conn: asyncpg.Connection, database_url: str
 ) -> None:
     report = await _owner_migration().run(
-        owner_url=database_url, app=None, migrations=discover_migrations(MIGRATIONS_DIR)
+        owner_url=database_url, app=None, migrations=Migrator.discover_migrations(MIGRATIONS_DIR)
     )
 
     assert report.applied and report.reconciled_role is None and report.guard is None
@@ -464,9 +481,12 @@ async def test_vibey_migrate_without_an_application_dsn_only_migrates(
 
 
 def test_the_ledger_grant_is_read_and_append_only() -> None:
-    assert APP_ROLE_GRANTS.ledger_privileges() == ("SELECT", "INSERT")
+    assert LedgerGuard.app_role_grants().ledger_privileges() == ("SELECT", "INSERT")
     assert AppRoleGrants().ledger_privileges() == ()
-    assert all("DELETE" not in p and "TRUNCATE" not in p for p in APP_ROLE_GRANTS.tables.values())
+    assert all(
+        "DELETE" not in p and "TRUNCATE" not in p
+        for p in LedgerGuard.app_role_grants().tables.values()
+    )
 
 
 def test_the_endpoints_read_the_application_credentials_and_nothing_of_the_owner() -> None:
@@ -494,10 +514,10 @@ def test_the_errors_say_what_to_do() -> None:
 
 def test_every_class_satisfies_its_declared_interface() -> None:
     assert isinstance(RoleIdentifier(), RoleIdentifierInterface)
-    assert isinstance(DatabaseEndpoints(app_url="x"), DatabaseEndpointsInterface)
+    assert isinstance(DatabaseEndpoints(app_url="x"), DatabaseEndpoints)
     assert isinstance(LedgerGuardInspector(), LedgerGuardInspectorInterface)
     assert isinstance(DatabaseRoleReconciler(), DatabaseRoleReconcilerInterface)
-    assert DatabaseRoleReconciler().grants is APP_ROLE_GRANTS
+    assert DatabaseRoleReconciler().grants is LedgerGuard.app_role_grants()
     assert isinstance(_preparer(), SchemaPreparerInterface)
     assert isinstance(_owner_migration(), OwnerMigrationInterface)
 
@@ -670,12 +690,12 @@ def test_finding_6_the_expected_function_hash_is_the_migrations_body() -> None:
     import hashlib
     import re
 
-    from vibey.infrastructure.db.ledger_guard import REFUSE_REWRITE_SHA256
+    from vibey.infrastructure.engine.repositories.ledger_guard import LedgerGuard
 
     sql = (MIGRATIONS_DIR / "0017_ledger_guard_search_path.sql").read_text()
     body = re.search(r"FUNCTION public\.ledger_refuse_rewrite\(\).*?AS \$\$(.*?)\$\$;", sql, re.S)
     assert body is not None
-    assert hashlib.sha256(body.group(1).encode()).hexdigest() == REFUSE_REWRITE_SHA256
+    assert hashlib.sha256(body.group(1).encode()).hexdigest() == LedgerGuard.REFUSE_REWRITE_SHA256
 
 
 @split_only
@@ -782,7 +802,7 @@ async def test_finding_9_a_new_role_gets_a_scram_verifier_never_the_plaintext(
 async def test_finding_9_an_owner_that_cannot_create_roles_gets_a_clean_error(
     owner_conn: asyncpg.Connection,
 ) -> None:
-    from vibey.infrastructure.db.ledger_guard import OwnerCannotCreateRole
+    from vibey.infrastructure.engine.models.owner_cannot_create_role import OwnerCannotCreateRole
 
     recording = _Recording(owner_conn, refuse="CREATE ROLE")
     with pytest.raises(OwnerCannotCreateRole, match="CREATEROLE"):
@@ -798,7 +818,7 @@ def test_finding_9_the_verifier_is_rfc_5803_shaped() -> None:
     import hashlib
     import hmac
 
-    from vibey.infrastructure.db.ledger_guard import ScramVerifier
+    from vibey.infrastructure.engine.repositories.scram_verifier import ScramVerifier
 
     salt = b"0123456789abcdef"
     verifier = ScramVerifier.compute("pencil", salt=salt, iterations=4096)

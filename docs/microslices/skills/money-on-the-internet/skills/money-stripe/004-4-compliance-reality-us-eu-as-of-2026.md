@@ -1,7 +1,7 @@
 ---
 id: skill-4-compliance-reality-us-eu-as-of-2026-af5c1666a1
 purpose: 4 compliance reality us eu as of 2026
-source: src/vibey_tools/skills/plugins/money-on-the-internet/skills/money-stripe/SKILL.md
+source: plugins/money-on-the-internet/skills/money-stripe/SKILL.md
 requires: ["skill-3-integration-patterns-easiest-most-control-d7482527af"]
 links: ["skill-5-money-movement-products-pricing-us-as-of-sept-2026-9a5b731519"]
 ---

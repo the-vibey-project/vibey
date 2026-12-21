@@ -89,7 +89,7 @@ graph (`domain/slicing.py`), so validation, the queue and idempotency are unchan
 ## Amendment, 2026-11-22: codexloop's MCP claim is withdrawn
 
 The bullet "**codexloop MCP** is shown" above was wrong, and SP-LOOPS Task 1 withdrew it. Nothing
-under `src/vibey_runners/codex/` mounts an MCP server. Its exec argv
+under `src/vibey/domain/codexloop/` mounts an MCP server. Its exec argv
 (`infrastructure/agent/argv.py`) carries only the model, approval, sandbox, network, effort,
 `--add-dir` and output options. Its doctor (`infrastructure/doctor_env.py`) never discovers servers
 from Codex's configuration: it only lists the OAuth servers a caller names, and its bootstrap names

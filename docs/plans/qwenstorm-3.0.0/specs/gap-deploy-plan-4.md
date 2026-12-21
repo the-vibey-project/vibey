@@ -2,7 +2,7 @@
 feat(azure): the az client previews a plan with ARM what-if, normalized by the existing IacValidator
 
 ## Why
-Azure is a declared-only cloud (sub-doctrine 8.b, `src/vibey_tools/gh/docs/doctrines.md:136-137` at
+Azure is a declared-only cloud (sub-doctrine 8.b, `docs/governance/doctrines.md:136-137` at
 `d3b4a388`), and a declared cloud must be plannable like the default (gap C5,
 `issue-audit/gaps.md:232-241`). ADR-0013 names the Azure mechanism outright: "Run static IaC
 checks, ARM preflight validation, and `what-if` before mutation"

@@ -22,43 +22,38 @@ source = "design/web/channel.ts"
 module = "script"
 targets = [
   "docs/javascripts/channel.js",
-  "src/vibey_tools/gh/docs/javascripts/channel.js",
-  "src/vibey_tools/bootstrap/docs/javascripts/channel.js",
-  "src/vibey_runners/claude/docs/javascripts/channel.js",
-  "src/vibey_runners/codex/docs/javascripts/channel.js",
-  "src/vibey_runners/qwen/docs/javascripts/channel.js",
+  "docs/bootstrap/javascripts/channel.js",
+  "docs/claudeloop/javascripts/channel.js",
+  "docs/codexloop/javascripts/channel.js",
+  "docs/qwenloop/javascripts/channel.js",
   ".github/vibey-gh/release/channel.js",
-  "src/vibey_tools/gh/.github/vibey-gh/release/channel.js",
 ]
 
 # LaTeX on the documentation site (vibey-gh's managed release asset and its packaged copy).
 [[artifact]]
-source = "src/vibey_tools/gh/web/math.ts"
+source = "packaging/gh-web/math.ts"
 module = "script"
 targets = [
-  "src/vibey_tools/gh/docs/javascripts/math.js",
+  "docs/javascripts/math.js",
   ".github/vibey-gh/release/math.js",
-  "src/vibey_tools/gh/.github/vibey-gh/release/math.js",
 ]
 
 # Google Analytics and the cookie-consent banner, inlined into every published page by the
 # release-surfaces workflow (vibey-gh's managed release assets, packaged beside math.js).
 [[artifact]]
-source = "src/vibey_tools/gh/web/analytics.ts"
+source = "packaging/gh-web/analytics.ts"
 module = "script"
 targets = [
-  "src/vibey_tools/gh/docs/javascripts/analytics.js",
+  "docs/javascripts/analytics.js",
   ".github/vibey-gh/release/analytics.js",
-  "src/vibey_tools/gh/.github/vibey-gh/release/analytics.js",
 ]
 
 [[artifact]]
-source = "src/vibey_tools/gh/web/consent.ts"
+source = "packaging/gh-web/consent.ts"
 module = "script"
 targets = [
-  "src/vibey_tools/gh/docs/javascripts/consent.js",
+  "docs/javascripts/consent.js",
   ".github/vibey-gh/release/consent.js",
-  "src/vibey_tools/gh/.github/vibey-gh/release/consent.js",
 ]
 
 # The ledger explorer (docs/explorer/).

@@ -1,7 +1,7 @@
 ---
 id: skill-3-the-aggregation-traps-6b8b4375cd
 purpose: 3 the aggregation traps
-source: src/vibey_tools/skills/plugins/reporting-and-dashboards/skills/reporting-architecture-modelling-and-aggregation-traps/SKILL.md
+source: plugins/reporting-and-dashboards/skills/reporting-architecture-modelling-and-aggregation-traps/SKILL.md
 requires: ["skill-2-dimensional-modelling-0fe3e94485"]
 links: ["skill-4-metric-definition-pitfalls-c5891211cc"]
 ---

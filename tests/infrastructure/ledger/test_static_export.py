@@ -13,37 +13,44 @@ from uuid import UUID
 
 import pytest
 
-from vibey.application.interfaces import LedgerShardStore, LedgerSiteWriter
-from vibey.application.ledger_publication import (
-    InvalidLedgerShard,
-    LedgerExporter,
-    LedgerShard,
-    LedgerSiteBuilder,
-    LedgerSitePlan,
+from vibey.application.engine.models.invalid_ledger_shard import InvalidLedgerShard
+from vibey.application.engine.models.ledger_shard import LedgerShard
+from vibey.application.engine.models.ledger_site_plan import LedgerSitePlan
+from vibey.application.engine.services.interfaces.ledger_shard_store_interface import (
+    LedgerShardStoreInterface,
 )
-from vibey.domain.engine import EngineId
-from vibey.domain.ledger import EventKind, LedgerEvent, Provenance, digest_event
-from vibey.domain.ledger_chain import LEDGER_CHAIN
-from vibey.domain.phase import Phase
-from vibey.domain.publication_policy import PublicationPolicy
-from vibey.infrastructure.ledger.full_ledger_writer import LEDGER_LINES
-from vibey.infrastructure.ledger.interfaces import HtmlSafeJsonInterface, ShardHeaderCodecInterface
-from vibey.infrastructure.ledger.redact import CREDENTIAL_REDACTOR
-from vibey.infrastructure.ledger.static_export import (
-    DEFAULT_HEADER_KEY,
-    HTML_SAFE_JSON,
-    SHARD_HEADERS,
-    HtmlSafeJson,
-    JsonlShardStore,
-    ShardHeaderCodec,
-    StaticSiteWriter,
+from vibey.application.engine.services.interfaces.ledger_site_writer_interface import (
+    LedgerSiteWriterInterface,
 )
+from vibey.application.engine.services.ledger_exporter import LedgerExporter
+from vibey.application.engine.services.ledger_site_builder import LedgerSiteBuilder
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.ledger_event import LedgerEvent
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.services.ledger import Ledger
+from vibey.domain.engine.services.ledger_chain import LedgerChain
+from vibey.domain.engine.services.publication_policy import PublicationPolicy
+from vibey.infrastructure.engine.repositories.jsonl_shard_store import JsonlShardStore
+from vibey.infrastructure.engine.services.credential_redactor import CredentialRedactor
+from vibey.infrastructure.engine.services.html_safe_json import HtmlSafeJson
+from vibey.infrastructure.engine.services.interfaces.html_safe_json_interface import (
+    HtmlSafeJsonInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.shard_header_codec_interface import (
+    ShardHeaderCodecInterface,
+)
+from vibey.infrastructure.engine.services.ledger_lines import LedgerLines
+from vibey.infrastructure.engine.services.shard_header_codec import ShardHeaderCodec
+from vibey.infrastructure.engine.services.static_export import StaticExport
+from vibey.infrastructure.engine.services.static_site_writer import StaticSiteWriter
 
 PROJECT = UUID("6f1c2a0e-0000-4000-8000-000000000005")
 T0 = datetime(2026, 9, 18, 12, 0, tzinfo=UTC)
 SCRIPT = "<script>alert('pwned')</script> & </p>"
 REPO = "/Users/operator/private/checkout"
-POLICY = PublicationPolicy(redactor=CREDENTIAL_REDACTOR)
+POLICY = PublicationPolicy(redactor=CredentialRedactor.credential_redactor())
 
 
 def _event(seq: int, **overrides: object) -> LedgerEvent:
@@ -62,7 +69,7 @@ def _event(seq: int, **overrides: object) -> LedgerEvent:
         "provenance": Provenance.TRUSTED,
         "produced_at": T0 + timedelta(minutes=seq),
         "payload": payload,
-        "digest": digest_event(payload),  # type: ignore[arg-type]
+        "digest": Ledger.digest_event(payload),  # type: ignore[arg-type]
     }
     fields.update(overrides)
     return LedgerEvent(**fields)  # type: ignore[arg-type]
@@ -114,10 +121,10 @@ def _files(directory: Path) -> dict[str, bytes]:
 
 
 def test_the_adapters_satisfy_their_seams() -> None:
-    assert isinstance(JsonlShardStore(), LedgerShardStore)
-    assert isinstance(StaticSiteWriter(), LedgerSiteWriter)
-    assert isinstance(SHARD_HEADERS, ShardHeaderCodecInterface)
-    assert isinstance(HTML_SAFE_JSON, HtmlSafeJsonInterface)
+    assert isinstance(JsonlShardStore(), LedgerShardStoreInterface)
+    assert isinstance(StaticSiteWriter(), LedgerSiteWriterInterface)
+    assert isinstance(StaticExport.shard_headers(), ShardHeaderCodecInterface)
+    assert isinstance(StaticExport.html_safe_json(), HtmlSafeJsonInterface)
 
 
 # -- the shard file ------------------------------------------------------------------
@@ -132,8 +139,8 @@ def test_a_shard_is_a_header_line_then_one_record_line_each(tmp_path: Path) -> N
     lines = text.splitlines()
 
     assert text.endswith("\n")
-    assert set(json.loads(lines[0])) == {DEFAULT_HEADER_KEY}
-    assert lines[1:] == [LEDGER_LINES.encode(record) for record in shard.records]
+    assert set(json.loads(lines[0])) == {StaticExport.DEFAULT_HEADER_KEY}
+    assert lines[1:] == [LedgerLines.ledger_lines().encode(record) for record in shard.records]
 
 
 def test_a_shard_reads_back_as_it_was_written(tmp_path: Path) -> None:
@@ -145,7 +152,9 @@ def test_a_shard_reads_back_as_it_was_written(tmp_path: Path) -> None:
     read = store.read(path)
 
     assert read.records == shard.records
-    assert SHARD_HEADERS.to_document(read.header) == SHARD_HEADERS.to_document(shard.header)
+    assert StaticExport.shard_headers().to_document(
+        read.header
+    ) == StaticExport.shard_headers().to_document(shard.header)
     assert read.header.trims == shard.header.trims
 
 
@@ -288,7 +297,7 @@ def test_the_manifest_chain_head_is_the_ledgers(tmp_path: Path) -> None:
     _site(tmp_path / "shard.jsonl", tmp_path / "site")
     manifest = json.loads((tmp_path / "site" / "manifest.json").read_text())
 
-    assert manifest["chain"]["head"] == LEDGER_CHAIN.verify(PROJECT, _ledger()).head
+    assert manifest["chain"]["head"] == LedgerChain.ledger_chain().verify(PROJECT, _ledger()).head
     assert manifest["chain"]["head_seq"] == 4
     assert manifest["withheld"] == {
         "events": 1,

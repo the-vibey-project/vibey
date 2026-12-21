@@ -1,7 +1,7 @@
 ---
 id: skill-9-xmpp-omemo-the-original-federation-quietly-maintained-a2f7ebb1a2
 purpose: 9 xmpp omemo the original federation quietly maintained
-source: src/vibey_tools/skills/plugins/private-chat-engines/skills/chat-the-wider-field/SKILL.md
+source: plugins/private-chat-engines/skills/chat-the-wider-field/SKILL.md
 requires: ["skill-8-nostr-the-pub-sub-protocol-that-accidentally-wants-to-be-a-messenger-7361d5f0a2"]
 links: ["skill-10-briar-the-no-network-messenger-in-maintenance-mode-f7995e5b83"]
 ---

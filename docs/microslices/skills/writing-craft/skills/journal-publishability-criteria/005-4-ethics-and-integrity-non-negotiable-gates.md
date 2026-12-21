@@ -1,7 +1,7 @@
 ---
 id: skill-4-ethics-and-integrity-non-negotiable-gates-a5f134a187
 purpose: 4 ethics and integrity non negotiable gates
-source: src/vibey_tools/skills/plugins/writing-craft/skills/journal-publishability-criteria/SKILL.md
+source: plugins/writing-craft/skills/journal-publishability-criteria/SKILL.md
 requires: ["skill-3-reporting-guidelines-4a0dd706e2"]
 links: ["skill-5-transparency-and-open-science-f70c06b9ab"]
 ---

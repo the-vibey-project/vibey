@@ -1,7 +1,7 @@
 ---
 id: skill-11-market-approach-ee2503b983
 purpose: 11 market approach
-source: src/vibey_tools/skills/plugins/business-valuation/skills/bizval-valuing-a-private-company/SKILL.md
+source: plugins/business-valuation/skills/bizval-valuing-a-private-company/SKILL.md
 requires: ["skill-10-normalizing-earnings-8a3a60c967"]
 links: ["skill-12-income-approach-3a5fbb17f7"]
 ---

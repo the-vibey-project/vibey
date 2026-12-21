@@ -78,7 +78,7 @@ jobs:
       sovereign_whole: ${{ steps.lane.outputs.sovereign_whole }}
       human_reason: ${{ steps.lane.outputs.human_reason }}
       human_retry: ${{ steps.lane.outputs.human_retry }}
-      # The same decision in `vibey_gh.review_outcome`'s closed vocabulary, for the gate's
+      # The same decision in `vibey.infrastructure.gh.services.review_outcome`'s closed vocabulary, for the gate's
       # record: who reviews this head, and -- when the sovereign lane was not offered --
       # why not, as a code a program can count rather than a sentence it cannot.
       lane_decision: ${{ steps.lane.outputs.lane_decision }}
@@ -110,15 +110,15 @@ jobs:
           set -euo pipefail
           # Where this repository keeps its own copy of the tooling, from
           # `[install] self_source` in .vibey-gh.toml -- a DECLARED path, never a search.
-          # Searching the tree for a pyproject declaring `name = "vibey-gh"` would read a
+          # Searching the tree for a pyproject declaring `name = "vibey-engine"` would read a
           # pull request's own files: a branch that adds one anywhere gets it installed
           # here, with this job's permissions, and hands the provenance gate a tool of the
           # contributor's choosing. The path is verified below before anything runs.
-          self="src/vibey_tools/gh"
+          self="."
           # Verified, not assumed: a misconfigured path must fall back to the published
           # release rather than install whatever happens to sit there. That release is
           # `vibey`: `vibey_gh` ships inside it, not as a project of its own (ADR-0037).
-          grep -qE '^name = "vibey-gh"' "$self/pyproject.toml" 2>/dev/null || self=""
+          grep -qE '^name = "vibey-engine"' "$self/pyproject.toml" 2>/dev/null || self=""
           if [ -n "$self" ]; then
             python -m pip install --quiet -e "$self"
           else
@@ -270,7 +270,7 @@ jobs:
           whole=false
           human_reason=""
           human_retry=false
-          # Why the sovereign lane was not offered, coded (vibey_gh.review_outcome): empty
+          # Why the sovereign lane was not offered, coded (vibey.infrastructure.gh.services.review_outcome): empty
           # when it was. On the declared path the same order the offer above tests.
           lane_code=""
           if [ "$ENABLED" != true ]; then
@@ -350,7 +350,7 @@ jobs:
             echo "### ${said}" >> "$GITHUB_STEP_SUMMARY"
           fi
 
-      # The evaluation's record (`vibey_gh.review_outcome`), left by every run: it is all
+      # The evaluation's record (`vibey.infrastructure.gh.services.review_outcome`), left by every run: it is all
       # there is when the gate never runs -- scans still pending, a merge conflict, a run
       # cancelled first -- and the gate's own record supersedes it when the gate does.
       # `vibey-gh review-outcomes` tabulates both.
@@ -447,7 +447,7 @@ jobs:
       # Why there is no verdict, when there is none: an unreachable model, an unusable
       # answer, a diff or a document that could not be fetched. Named, never inferred.
       reason: ${{ steps.why.outputs.reason }}
-      # The same outcome as a code from `vibey_gh.review_outcome` -- `reviewed`, or why
+      # The same outcome as a code from `vibey.infrastructure.gh.services.review_outcome` -- `reviewed`, or why
       # not -- and how many parts a diff too large for one request was reviewed in.
       code: ${{ steps.coded.outputs.code }}
       parts: ${{ steps.result.outputs.parts }}
@@ -466,16 +466,16 @@ jobs:
           set -euo pipefail
           # Where this repository keeps its own copy of the tooling, from
           # `[install] self_source` in .vibey-gh.toml -- a DECLARED path, never a search.
-          # Searching the tree for a pyproject declaring `name = "vibey-gh"` would read a
+          # Searching the tree for a pyproject declaring `name = "vibey-engine"` would read a
           # pull request's own files: a branch that adds one anywhere gets it installed
           # here, with this job's permissions, and hands the provenance gate a tool of the
           # contributor's choosing. The path is verified below before anything runs.
-          self="automation/src/vibey_tools/gh"
+          self="automation/."
           self="${self%/.}"
           # Verified, not assumed: a misconfigured path must fall back to the published
           # release rather than install whatever happens to sit there. That release is
           # `vibey`: `vibey_gh` ships inside it, not as a project of its own (ADR-0037).
-          grep -qE '^name = "vibey-gh"' "$self/pyproject.toml" 2>/dev/null || self=""
+          grep -qE '^name = "vibey-engine"' "$self/pyproject.toml" 2>/dev/null || self=""
           if [ -n "$self" ]; then
             python -m pip install --quiet -e "$self"
           else
@@ -886,8 +886,8 @@ jobs:
         if: steps.preflight.outputs.skip != 'true'
         run: |
           set -euo pipefail
-          self="automation/src/vibey_tools/gh"
-          grep -qE '^name = "vibey-gh"' "$self/pyproject.toml" 2>/dev/null || self=""
+          self="automation/."
+          grep -qE '^name = "vibey-engine"' "$self/pyproject.toml" 2>/dev/null || self=""
           if [ -n "$self" ]; then
             python -m pip install --quiet -e "$self"
           else
@@ -931,7 +931,7 @@ jobs:
           GITHUB_SERVER_URL: ${{ github.server_url }}
           PR_AF_SERVER: http://127.0.0.1:8080
           PR_AF_VENUE: hosted
-        run: python -m vibey_gh.pr_af
+        run: python -c "from vibey.infrastructure.gh.services.pr_af_command import PrAfCommand; raise SystemExit(PrAfCommand.main())"
 
       - name: Stop pr-af
         if: always() && steps.preflight.outputs.skip != 'true'
@@ -1027,8 +1027,8 @@ jobs:
         if: steps.preflight.outputs.skip != 'true'
         run: |
           set -euo pipefail
-          self="automation/src/vibey_tools/gh"
-          grep -qE '^name = "vibey-gh"' "$self/pyproject.toml" 2>/dev/null || self=""
+          self="automation/."
+          grep -qE '^name = "vibey-engine"' "$self/pyproject.toml" 2>/dev/null || self=""
           if [ -n "$self" ]; then
             python -m pip install --quiet -e "$self"
           else
@@ -1047,7 +1047,7 @@ jobs:
       - name: Point pr-af at the local model
         if: steps.preflight.outputs.skip != 'true' && env.PR_AF_HOST_PROVIDER == 'local'
         working-directory: automation
-        run: python -m vibey_gh.pr_af_local --directory ../pr-af
+        run: python -c "from vibey.infrastructure.gh.services.pr_af_local import PrAfLocal; raise SystemExit(PrAfLocal.main())" --directory ../pr-af
 
       - name: Start pr-af
         if: steps.preflight.outputs.skip != 'true'
@@ -1077,7 +1077,7 @@ jobs:
           GITHUB_SERVER_URL: ${{ github.server_url }}
           PR_AF_SERVER: http://127.0.0.1:8080
           PR_AF_VENUE: host
-        run: python -m vibey_gh.pr_af
+        run: python -c "from vibey.infrastructure.gh.services.pr_af_command import PrAfCommand; raise SystemExit(PrAfCommand.main())"
 
       - name: Stop pr-af
         if: always() && steps.preflight.outputs.skip != 'true'
@@ -1192,7 +1192,7 @@ jobs:
             actions: read
             checks: read
           plugin_marketplaces: |
-            ${{ github.workspace }}/automation/src/vibey_tools/skills
+            ${{ github.workspace }}/automation/.
           plugins: |
             quality-engineering@vibey-skills
             security-principles@vibey-skills
@@ -1375,16 +1375,16 @@ jobs:
           set -euo pipefail
           # Where this repository keeps its own copy of the tooling, from
           # `[install] self_source` in .vibey-gh.toml -- a DECLARED path, never a search.
-          # Searching the tree for a pyproject declaring `name = "vibey-gh"` would read a
+          # Searching the tree for a pyproject declaring `name = "vibey-engine"` would read a
           # pull request's own files: a branch that adds one anywhere gets it installed
           # here, with this job's permissions, and hands the provenance gate a tool of the
           # contributor's choosing. The path is verified below before anything runs.
-          self="automation/src/vibey_tools/gh"
+          self="automation/."
           self="${self%/.}"
           # Verified, not assumed: a misconfigured path must fall back to the published
           # release rather than install whatever happens to sit there. That release is
           # `vibey`: `vibey_gh` ships inside it, not as a project of its own (ADR-0037).
-          grep -qE '^name = "vibey-gh"' "$self/pyproject.toml" 2>/dev/null || self=""
+          grep -qE '^name = "vibey-engine"' "$self/pyproject.toml" 2>/dev/null || self=""
           if [ -n "$self" ]; then
             python -m pip install --quiet -e "$self"
           else
@@ -1402,7 +1402,7 @@ jobs:
           SOVEREIGN: ${{ needs.review-sovereign.outputs.verdict }}
         run: |
           set -euo pipefail
-          # What "passed" means is decided in one place, `vibey_gh.review_composition`,
+          # What "passed" means is decided in one place, `vibey.infrastructure.gh.services.review_composer`,
           # which reads the judgments from the review contract rather than from a list
           # spelt out here. With the whole review from one reviewer it is the old rule
           # exactly: every documentation judgment true and no findings. With the halves
@@ -1537,16 +1537,16 @@ jobs:
           set -euo pipefail
           # Where this repository keeps its own copy of the tooling, from
           # `[install] self_source` in .vibey-gh.toml -- a DECLARED path, never a search.
-          # Searching the tree for a pyproject declaring `name = "vibey-gh"` would read a
+          # Searching the tree for a pyproject declaring `name = "vibey-engine"` would read a
           # pull request's own files: a branch that adds one anywhere gets it installed
           # here, with this job's permissions, and hands the provenance gate a tool of the
           # contributor's choosing. The path is verified below before anything runs.
-          self="automation/src/vibey_tools/gh"
+          self="automation/."
           self="${self%/.}"
           # Verified, not assumed: a misconfigured path must fall back to the published
           # release rather than install whatever happens to sit there. That release is
           # `vibey`: `vibey_gh` ships inside it, not as a project of its own (ADR-0037).
-          grep -qE '^name = "vibey-gh"' "$self/pyproject.toml" 2>/dev/null || self=""
+          grep -qE '^name = "vibey-engine"' "$self/pyproject.toml" 2>/dev/null || self=""
           if [ -n "$self" ]; then
             python -m pip install --quiet -e "$self"
           else
@@ -1662,16 +1662,16 @@ jobs:
           set -euo pipefail
           # Where this repository keeps its own copy of the tooling, from
           # `[install] self_source` in .vibey-gh.toml -- a DECLARED path, never a search.
-          # Searching the tree for a pyproject declaring `name = "vibey-gh"` would read a
+          # Searching the tree for a pyproject declaring `name = "vibey-engine"` would read a
           # pull request's own files: a branch that adds one anywhere gets it installed
           # here, with this job's permissions, and hands the provenance gate a tool of the
           # contributor's choosing. The path is verified below before anything runs.
-          self="automation/src/vibey_tools/gh"
+          self="automation/."
           self="${self%/.}"
           # Verified, not assumed: a misconfigured path must fall back to the published
           # release rather than install whatever happens to sit there. That release is
           # `vibey`: `vibey_gh` ships inside it, not as a project of its own (ADR-0037).
-          grep -qE '^name = "vibey-gh"' "$self/pyproject.toml" 2>/dev/null || self=""
+          grep -qE '^name = "vibey-engine"' "$self/pyproject.toml" 2>/dev/null || self=""
           if [ -n "$self" ]; then
             python -m pip install --quiet -e "$self"
           else
@@ -1738,7 +1738,7 @@ jobs:
             actions: read
             checks: read
           plugin_marketplaces: |
-            ${{ github.workspace }}/automation/src/vibey_tools/skills
+            ${{ github.workspace }}/automation/.
           plugins: |
             quality-engineering@vibey-skills
             security-principles@vibey-skills
@@ -1890,16 +1890,16 @@ jobs:
           set -euo pipefail
           # Where this repository keeps its own copy of the tooling, from
           # `[install] self_source` in .vibey-gh.toml -- a DECLARED path, never a search.
-          # Searching the tree for a pyproject declaring `name = "vibey-gh"` would read a
+          # Searching the tree for a pyproject declaring `name = "vibey-engine"` would read a
           # pull request's own files: a branch that adds one anywhere gets it installed
           # here, with this job's permissions, and hands the provenance gate a tool of the
           # contributor's choosing. The path is verified below before anything runs.
-          self="automation/src/vibey_tools/gh"
+          self="automation/."
           self="${self%/.}"
           # Verified, not assumed: a misconfigured path must fall back to the published
           # release rather than install whatever happens to sit there. That release is
           # `vibey`: `vibey_gh` ships inside it, not as a project of its own (ADR-0037).
-          grep -qE '^name = "vibey-gh"' "$self/pyproject.toml" 2>/dev/null || self=""
+          grep -qE '^name = "vibey-engine"' "$self/pyproject.toml" 2>/dev/null || self=""
           if [ -n "$self" ]; then
             python -m pip install --quiet -e "$self"
           else
@@ -2037,9 +2037,9 @@ jobs:
           PR: ${{ needs.evaluate.outputs.pr }}
         run: |
           set -euo pipefail
-          self="automation/src/vibey_tools/gh"
+          self="automation/."
           self="${self%/.}"
-          grep -qE '^name = "vibey-gh"' "$self/pyproject.toml" 2>/dev/null || self=""
+          grep -qE '^name = "vibey-engine"' "$self/pyproject.toml" 2>/dev/null || self=""
           if [ -n "$self" ]; then
             python -m pip install --quiet -e "$self"
           else
@@ -2191,9 +2191,9 @@ jobs:
       - name: Install the tooling
         run: |
           set -euo pipefail
-          self="automation/src/vibey_tools/gh"
+          self="automation/."
           self="${self%/.}"
-          grep -qE '^name = "vibey-gh"' "$self/pyproject.toml" 2>/dev/null || self=""
+          grep -qE '^name = "vibey-engine"' "$self/pyproject.toml" 2>/dev/null || self=""
           if [ -n "$self" ]; then
             python -m pip install --quiet -e "$self"
           else
@@ -2380,7 +2380,7 @@ jobs:
           track_progress: ${{ true && (github.event_name == 'pull_request' || github.event_name == 'issues' || github.event_name == 'issue_comment' || github.event_name == 'pull_request_review_comment' || github.event_name == 'pull_request_review') }}
           show_full_output: ${{ inputs.full_claude_output && github.event_name == 'workflow_dispatch' && github.event.repository.visibility == 'private' && false }}
           plugin_marketplaces: |
-            ${{ github.workspace }}/automation/src/vibey_tools/skills
+            ${{ github.workspace }}/automation/.
           plugins: |
             quality-engineering@vibey-skills
             security-principles@vibey-skills
@@ -2476,16 +2476,16 @@ jobs:
           fi
           # Where this repository keeps its own copy of the tooling, from
           # `[install] self_source` in .vibey-gh.toml -- a DECLARED path, never a search.
-          # Searching the tree for a pyproject declaring `name = "vibey-gh"` would read a
+          # Searching the tree for a pyproject declaring `name = "vibey-engine"` would read a
           # pull request's own files: a branch that adds one anywhere gets it installed
           # here, with this job's permissions, and hands the provenance gate a tool of the
           # contributor's choosing. The path is verified below before anything runs.
-          self="automation/src/vibey_tools/gh"
+          self="automation/."
           self="${self%/.}"
           # Verified, not assumed: a misconfigured path must fall back to the published
           # release rather than install whatever happens to sit there. That release is
           # `vibey`: `vibey_gh` ships inside it, not as a project of its own (ADR-0037).
-          grep -qE '^name = "vibey-gh"' "$self/pyproject.toml" 2>/dev/null || self=""
+          grep -qE '^name = "vibey-engine"' "$self/pyproject.toml" 2>/dev/null || self=""
           if [ -n "$self" ]; then
             python -m pip install --quiet -e "$self"
           else
@@ -2691,7 +2691,7 @@ jobs:
           conclusion=failure
           title="PR review: ${STATE}"
           summary="${REASON}."
-          # The outcome, coded (`vibey_gh.review_outcome`): every branch below says why
+          # The outcome, coded (`vibey.infrastructure.gh.services.review_outcome`): every branch below says why
           # there is a verdict or why there is none, and the record written after them
           # carries it -- into the check run and the `pr-review-outcome` artifact.
           code=unknown
@@ -2904,7 +2904,7 @@ jobs:
               parts: (($parts | tonumber?) // null)}' \
             > "${RUNNER_TEMP}/review-outcome/record.json"
           record=$(jq -c . "${RUNNER_TEMP}/review-outcome/record.json")
-          text=$(printf 'Review outcome (vibey_gh.review_outcome):\n\n```json\n%s\n```' "$record")
+          text=$(printf 'Review outcome (vibey.infrastructure.gh.services.review_outcome):\n\n```json\n%s\n```' "$record")
           printf '### Review outcome\n\n%s\n' "$text" >> "$GITHUB_STEP_SUMMARY"
           gh api "repos/${REPO}/check-runs" --method POST \
             -f name='PR review / gate' -f head_sha="$HEAD_SHA" \

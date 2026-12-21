@@ -1,7 +1,7 @@
 ---
 id: skill-decision-map-one-page-39f2864e65
 purpose: decision map one page
-source: src/vibey_tools/skills/plugins/patents-trademarks-copyrights/skills/ipfile-overview-and-decision-map/SKILL.md
+source: plugins/patents-trademarks-copyrights/skills/ipfile-overview-and-decision-map/SKILL.md
 requires: ["skill-executive-summary-fd6c438451"]
 links: []
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-part-7-slo-based-burn-rate-alerting-040b76deff
 purpose: part 7 slo based burn rate alerting
-source: src/vibey_tools/skills/plugins/quality-engineering/skills/debugging-and-observability/SKILL.md
+source: plugins/quality-engineering/skills/debugging-and-observability/SKILL.md
 requires: ["skill-part-6-ebpf-for-production-debugging-02daf74bfc"]
 links: ["skill-part-8-error-handling-design-and-patterns-8d895d7b4d"]
 ---

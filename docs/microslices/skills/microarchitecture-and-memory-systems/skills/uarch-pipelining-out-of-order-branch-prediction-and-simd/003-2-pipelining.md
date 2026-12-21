@@ -1,7 +1,7 @@
 ---
 id: skill-2-pipelining-6ffdd3e794
 purpose: 2 pipelining
-source: src/vibey_tools/skills/plugins/microarchitecture-and-memory-systems/skills/uarch-pipelining-out-of-order-branch-prediction-and-simd/SKILL.md
+source: plugins/microarchitecture-and-memory-systems/skills/uarch-pipelining-out-of-order-branch-prediction-and-simd/SKILL.md
 requires: ["skill-1-architecture-versus-microarchitecture-72f3eeb537"]
 links: ["skill-3-out-of-order-execution-1711d24fb2"]
 ---

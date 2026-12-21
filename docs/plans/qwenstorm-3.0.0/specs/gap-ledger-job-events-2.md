@@ -2,7 +2,7 @@
 feat(ledger): job enqueue, claim and completion are ledger events, written in the job row's transaction
 
 ## Why
-Sub-doctrine 7.c (`src/vibey_tools/gh/docs/doctrines.md:82-91`): "every job … with its time,
+Sub-doctrine 7.c (`docs/governance/doctrines.md:82-91`): "every job … with its time,
 its actor and its evidence, written as it happens rather than reconstructed after". Today the
 queue writes only the mutable `job` row (`src/vibey/infrastructure/db/job_repository.py:49-160`
 enqueue, `:178` claim, `:223` ack). `gap-ledger-job-events-1` added the kinds and

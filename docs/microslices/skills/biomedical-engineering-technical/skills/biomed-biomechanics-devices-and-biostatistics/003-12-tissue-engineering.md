@@ -1,7 +1,7 @@
 ---
 id: skill-12-tissue-engineering-586d86e0b2
 purpose: 12 tissue engineering
-source: src/vibey_tools/skills/plugins/biomedical-engineering-technical/skills/biomed-biomechanics-devices-and-biostatistics/SKILL.md
+source: plugins/biomedical-engineering-technical/skills/biomed-biomechanics-devices-and-biostatistics/SKILL.md
 requires: ["skill-11-biomaterials-5d07363d2e"]
 links: ["skill-13-neural-interfaces-and-prosthetics-86bf595f85"]
 ---

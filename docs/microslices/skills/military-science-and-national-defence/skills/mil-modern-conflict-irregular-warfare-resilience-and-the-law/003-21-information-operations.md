@@ -1,7 +1,7 @@
 ---
 id: skill-21-information-operations-78e3f1b4a2
 purpose: 21 information operations
-source: src/vibey_tools/skills/plugins/military-science-and-national-defence/skills/mil-modern-conflict-irregular-warfare-resilience-and-the-law/SKILL.md
+source: plugins/military-science-and-national-defence/skills/mil-modern-conflict-irregular-warfare-resilience-and-the-law/SKILL.md
 requires: ["skill-20-cyber-and-space-b784f61734"]
 links: ["skill-22-irregular-warfare-3916cee5b7"]
 ---

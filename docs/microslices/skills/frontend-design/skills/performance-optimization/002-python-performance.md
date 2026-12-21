@@ -1,7 +1,7 @@
 ---
 id: skill-python-performance-059ab084a9
 purpose: python performance
-source: src/vibey_tools/skills/plugins/frontend-design/skills/performance-optimization/SKILL.md
+source: plugins/frontend-design/skills/performance-optimization/SKILL.md
 requires: ["skill-core-principle-3f97d4b15f"]
 links: ["skill-next-js-typescript-performance-341b4ed557"]
 ---

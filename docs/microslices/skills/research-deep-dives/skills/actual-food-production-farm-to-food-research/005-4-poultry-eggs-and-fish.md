@@ -1,7 +1,7 @@
 ---
 id: skill-4-poultry-eggs-and-fish-9dc2613d23
 purpose: 4 poultry eggs and fish
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/actual-food-production-farm-to-food-research/SKILL.md
+source: plugins/research-deep-dives/skills/actual-food-production-farm-to-food-research/SKILL.md
 requires: ["skill-3-livestock-slaughter-and-butchering-986a6bc0be"]
 links: ["skill-5-grain-and-cereal-production-ebaa7db4f7"]
 ---

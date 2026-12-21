@@ -1,7 +1,7 @@
 ---
 id: skill-event-streaming-kafka-pattern-e7ec7e8967
 purpose: event streaming kafka pattern
-source: src/vibey_tools/skills/plugins/software-architecture/skills/architecture-patterns/SKILL.md
+source: plugins/software-architecture/skills/architecture-patterns/SKILL.md
 requires: ["skill-message-queues-d9471f62fa"]
 links: ["skill-relational-rdbms-b5902985cf"]
 ---

@@ -5,9 +5,9 @@ docs(design): draft the ADR for rendering vibey-gh's managed workflow set per fo
 Issue #138 (rewrite: `issue-audit/updates/138.md`, Scope 4 and "Proposed child issues" 3, marked
 "Design needed first"): "The managed automation (workflow templates) is rendered per forge from
 the same doctrine-bearing sources: GitHub Actions (today), Forgejo Actions, and GitLab CI."
-Sub-doctrine 8.b (`src/vibey_tools/gh/docs/doctrines.md:138-139`) makes self-hosted Forgejo the
+Sub-doctrine 8.b (`docs/governance/doctrines.md:138-139`) makes self-hosted Forgejo the
 default forge, and `:168-177` requires one vibey-owned protocol per surface. Today every managed
-template is GitHub Actions only: the 17 files in `src/vibey_tools/gh/vibey_gh/templates/workflows/`,
+template is GitHub Actions only: the 17 files in `src/vibey/infrastructure/gh/templates/workflows/`,
 rendered by `install.render_workflow` (`vibey_gh/install.py:198-300`, placeholder substitution such
 as `__VIBEY_GH_CONVERSATION_TRIGGER__` at `:287`) into `.github/workflows/`, and drift-checked by
 `install.installed` (`install.py:620`; CI at `.github/workflows/ci.yml:712-727`). The forge wave's

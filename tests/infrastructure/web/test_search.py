@@ -13,17 +13,13 @@ from typing import Any
 import pytest
 
 from tests.infrastructure.web.searxng_fakes import SEARXNG_CONFIG, FakeResponse, is_config
-from vibey.domain.config import ConfigError
-from vibey.infrastructure.web.guarded_opener import GuardedOpener
-from vibey.infrastructure.web.search import (
-    DEFAULT_SEARXNG_URL,
-    IMPOSTOR,
-    BraveBackend,
-    SearxngBackend,
-    WebSearchError,
-    WebSearchSettings,
-    display_url,
-)
+from vibey.domain.engine.models.config_error import ConfigError
+from vibey.infrastructure.engine.models.web_search_error import WebSearchError
+from vibey.infrastructure.engine.models.web_search_settings import WebSearchSettings
+from vibey.infrastructure.engine.services.brave_backend import BraveBackend
+from vibey.infrastructure.engine.services.guarded_opener import GuardedOpener
+from vibey.infrastructure.engine.services.search import Search
+from vibey.infrastructure.engine.services.searxng_backend import SearxngBackend
 
 
 class _Response:
@@ -69,15 +65,15 @@ def _raising(error: BaseException) -> Any:
 
 def test_with_nothing_set_search_is_the_local_searxng_on_loopback() -> None:
     settings = WebSearchSettings.from_environment({})
-    assert DEFAULT_SEARXNG_URL == "http://127.0.0.1:28180"
-    assert settings.searxng_url == DEFAULT_SEARXNG_URL
+    assert Search.DEFAULT_SEARXNG_URL == "http://127.0.0.1:28180"
+    assert settings.searxng_url == Search.DEFAULT_SEARXNG_URL
     assert settings.searxng_url_env is None
     assert settings.brave_key is None and settings.brave_key_env is None
     assert not settings.has_backup
     blank = WebSearchSettings.from_environment(
         {"VIBEY_SEARXNG_URL": "  ", "VIBEY_BRAVE_API_KEY": ""}
     )
-    assert blank.searxng_url == DEFAULT_SEARXNG_URL and not blank.has_backup
+    assert blank.searxng_url == Search.DEFAULT_SEARXNG_URL and not blank.has_backup
 
 
 def test_a_configured_url_replaces_the_default_and_says_where_it_came_from() -> None:
@@ -88,14 +84,14 @@ def test_a_configured_url_replaces_the_default_and_says_where_it_came_from() -> 
 
 def test_a_brave_key_is_a_backup_and_never_the_primary() -> None:
     settings = WebSearchSettings.from_environment({"VIBEY_BRAVE_API_KEY": "fake-k"})
-    assert settings.searxng_url == DEFAULT_SEARXNG_URL
+    assert settings.searxng_url == Search.DEFAULT_SEARXNG_URL
     assert settings.has_backup and settings.brave_key_env == "VIBEY_BRAVE_API_KEY"
 
 
 @pytest.mark.parametrize("value", ["", "searxng", " SearXNG "])
 def test_the_provider_setting_accepts_searxng_or_nothing(value: str) -> None:
     settings = WebSearchSettings.from_environment({"VIBEY_SEARCH_PROVIDER": value})
-    assert settings.searxng_url == DEFAULT_SEARXNG_URL
+    assert settings.searxng_url == Search.DEFAULT_SEARXNG_URL
 
 
 @pytest.mark.parametrize("environ", [{}, {"VIBEY_BRAVE_API_KEY": "fake-k"}])
@@ -184,7 +180,7 @@ def test_the_vibey_name_wins_over_its_websearch_alias() -> None:
     ],
 )
 def test_a_url_is_shown_without_credentials_a_query_or_a_fragment(url: str, shown: str) -> None:
-    assert display_url(url) == shown
+    assert Search.display_url(url) == shown
 
 
 # -- the backends ---------------------------------------------------------------------------
@@ -517,13 +513,14 @@ def test_the_identity_marker_and_ttl_are_read_from_the_environment() -> None:
 
 # -- review fix round 1 ------------------------------------------------------------------------
 
-DEEP = b"[" * 100_000 + b"]" * 100_000
-"""JSON nested deeper than Python's parser will go: it raises RecursionError, not ValueError."""
+DEEP = b"[" * 1_000_000 + b"]" * 1_000_000
+"""JSON nested deeper than Python's parser will go: it raises RecursionError, not ValueError. A million
+levels, because 3.14 parses 100,000 (its limit follows the C stack) where 3.12 stops at about 10,000."""
 
 
 def test_deeply_nested_json_at_config_is_not_searxng_and_never_raises() -> None:
     backend = SearxngBackend("http://h", opener=_site(DEEP))
-    assert backend.health() == f"{IMPOSTOR} (its /config is not JSON)"
+    assert backend.health() == f"{Search.IMPOSTOR} (its /config is not JSON)"
     with pytest.raises(WebSearchError, match="its /config is not JSON"):
         backend.search("q", 1)
 
@@ -597,7 +594,7 @@ def test_every_identity_key_and_its_type_is_checked(key: str, wrong: object) -> 
     else:
         config[key] = wrong
     assert SearxngBackend("http://h", opener=_site(config)).health() == (
-        f"{IMPOSTOR} (its /config is not SearXNG's)"
+        f"{Search.IMPOSTOR} (its /config is not SearXNG's)"
     )
 
 
@@ -626,7 +623,7 @@ def test_a_searxng_url_vibey_cannot_use_as_given_is_refused_without_echoing_it(
 
 @pytest.mark.parametrize("url", ["http://127.0.0.1:abc/x", "http://127.0.0.1:99999", "nonsense"])
 def test_showing_a_url_never_raises(url: str) -> None:
-    assert display_url(url).startswith(("http://127.0.0.1/", "http://127.0.0.1", ":"))
+    assert Search.display_url(url).startswith(("http://127.0.0.1/", "http://127.0.0.1", ":"))
 
 
 def test_a_result_carries_no_terminal_control_and_a_dirty_url_is_dropped() -> None:

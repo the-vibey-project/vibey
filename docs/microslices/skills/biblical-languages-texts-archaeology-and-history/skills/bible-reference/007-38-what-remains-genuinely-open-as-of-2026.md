@@ -1,7 +1,7 @@
 ---
 id: skill-38-what-remains-genuinely-open-as-of-2026-35c3f7c16a
 purpose: 38 what remains genuinely open as of 2026
-source: src/vibey_tools/skills/plugins/biblical-languages-texts-archaeology-and-history/skills/bible-reference/SKILL.md
+source: plugins/biblical-languages-texts-archaeology-and-history/skills/bible-reference/SKILL.md
 requires: ["skill-37-glossary-72272baabd"]
 links: ["skill-sources-consulted-live-september-2026-37bbf4e4cb"]
 ---

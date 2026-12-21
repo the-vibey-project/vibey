@@ -1,7 +1,7 @@
 ---
 id: skill-9-encrypted-dns-936017aa21
 purpose: 9 encrypted dns
-source: src/vibey_tools/skills/plugins/dns-domains-and-naming-systems/skills/dns-attacks-dnssec-encrypted-dns-and-operations/SKILL.md
+source: plugins/dns-domains-and-naming-systems/skills/dns-attacks-dnssec-encrypted-dns-and-operations/SKILL.md
 requires: ["skill-8-dnssec-25e814d0dc"]
 links: ["skill-10-modern-extensions-43b4004523"]
 ---

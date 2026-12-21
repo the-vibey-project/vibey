@@ -1,7 +1,7 @@
 ---
 id: skill-tl-dr-decision-guide-02c53ea61c
 purpose: tl dr decision guide
-source: src/vibey_tools/skills/plugins/devsecops-cicd/skills/bitbucket-azure/SKILL.md
+source: plugins/devsecops-cicd/skills/bitbucket-azure/SKILL.md
 requires: []
 links: ["skill-the-critical-azure-oidc-gap-e299adaabb"]
 ---

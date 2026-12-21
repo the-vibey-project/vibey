@@ -1,7 +1,7 @@
 ---
 id: skill-3-who-values-and-by-what-standards-fb3a12f501
 purpose: 3 who values and by what standards
-source: src/vibey_tools/skills/plugins/business-valuation/skills/bizval-concepts-standards-and-market-structure/SKILL.md
+source: plugins/business-valuation/skills/bizval-concepts-standards-and-market-structure/SKILL.md
 requires: ["skill-2-the-approaches-f10907c803"]
 links: ["skill-4-market-structure-us-oct-2026-ed0cecf075"]
 ---

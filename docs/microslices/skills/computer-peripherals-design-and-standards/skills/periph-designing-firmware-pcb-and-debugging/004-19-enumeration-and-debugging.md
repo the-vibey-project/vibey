@@ -1,7 +1,7 @@
 ---
 id: skill-19-enumeration-and-debugging-5b93883665
 purpose: 19 enumeration and debugging
-source: src/vibey_tools/skills/plugins/computer-peripherals-design-and-standards/skills/periph-designing-firmware-pcb-and-debugging/SKILL.md
+source: plugins/computer-peripherals-design-and-standards/skills/periph-designing-firmware-pcb-and-debugging/SKILL.md
 requires: ["skill-18-pcb-and-mechanical-design-60162855c8"]
 links: ["skill-20-drivers-and-os-integration-e4838fa83e"]
 ---

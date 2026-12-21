@@ -1,7 +1,7 @@
 ---
 id: skill-11-series-and-taylor-approximation-64c180bbe8
 purpose: 11 series and taylor approximation
-source: src/vibey_tools/skills/plugins/calculus-geometry-algebra/skills/math-calculus-and-vector-calculus/SKILL.md
+source: plugins/calculus-geometry-algebra/skills/math-calculus-and-vector-calculus/SKILL.md
 requires: ["skill-10-integration-78fd6c9f2f"]
 links: ["skill-12-multivariable-calculus-87d6860d6f"]
 ---

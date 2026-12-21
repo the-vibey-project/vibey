@@ -1,7 +1,7 @@
 ---
 id: skill-2-personal-dimensions-e58af629ad
 purpose: 2 personal dimensions
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/social-cultural-agriculture-farming-research/SKILL.md
+source: plugins/research-deep-dives/skills/social-cultural-agriculture-farming-research/SKILL.md
 requires: ["skill-1-a-multi-level-map-9407543261"]
 links: ["skill-3-household-and-family-farming-4de6b9a5ff"]
 ---

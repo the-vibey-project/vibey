@@ -1,7 +1,7 @@
 ---
 id: skill-9-cloud-fleet-and-lifecycle-63d7208431
 purpose: 9 cloud fleet and lifecycle
-source: src/vibey_tools/skills/plugins/embedded-iot-controls/skills/embedded-industrial-control-connectivity-and-cloud/SKILL.md
+source: plugins/embedded-iot-controls/skills/embedded-industrial-control-connectivity-and-cloud/SKILL.md
 requires: ["skill-8-connectivity-3055df089c"]
 links: []
 ---

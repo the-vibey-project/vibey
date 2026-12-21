@@ -1,7 +1,7 @@
 ---
 id: skill-14-why-food-spoils-7da36d7273
 purpose: 14 why food spoils
-source: src/vibey_tools/skills/plugins/refrigeration-ac-climate-control-food-water/skills/hvacr-cold-chain-temperature-limits-and-validation/SKILL.md
+source: plugins/refrigeration-ac-climate-control-food-water/skills/hvacr-cold-chain-temperature-limits-and-validation/SKILL.md
 requires: []
 links: ["skill-15-the-chain-as-a-system-f3ef28dcee"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-25-spending-priorities-rough-expected-value-order-for-a-typical-us-household-e3edaf21e5
 purpose: 25 spending priorities rough expected value order for a typical us household
-source: src/vibey_tools/skills/plugins/physical-security-self-defense-and-firearms/skills/physsec-decision-tools-and-contested-questions/SKILL.md
+source: plugins/physical-security-self-defense-and-firearms/skills/physsec-decision-tools-and-contested-questions/SKILL.md
 requires: ["skill-24-personal-security-plan-fill-in-template-1401440678"]
 links: ["skill-26-organizational-checklist-bcd82926e9"]
 ---

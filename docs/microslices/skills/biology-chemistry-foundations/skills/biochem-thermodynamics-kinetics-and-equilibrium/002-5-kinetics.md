@@ -1,7 +1,7 @@
 ---
 id: skill-5-kinetics-b5ed0c30d7
 purpose: 5 kinetics
-source: src/vibey_tools/skills/plugins/biology-chemistry-foundations/skills/biochem-thermodynamics-kinetics-and-equilibrium/SKILL.md
+source: plugins/biology-chemistry-foundations/skills/biochem-thermodynamics-kinetics-and-equilibrium/SKILL.md
 requires: ["skill-4-thermodynamics-683f09e075"]
 links: ["skill-6-equilibrium-and-acid-base-6b427f6150"]
 ---

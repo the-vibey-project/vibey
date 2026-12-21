@@ -1,7 +1,7 @@
 ---
 id: skill-grpc-597c16112c
 purpose: grpc
-source: src/vibey_tools/skills/plugins/software-architecture/skills/architecture-patterns/SKILL.md
+source: plugins/software-architecture/skills/architecture-patterns/SKILL.md
 requires: ["skill-rest-101447aef9"]
 links: ["skill-graphql-90c2bd8eea"]
 ---

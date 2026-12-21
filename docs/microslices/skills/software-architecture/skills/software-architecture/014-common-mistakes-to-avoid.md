@@ -1,7 +1,7 @@
 ---
 id: skill-common-mistakes-to-avoid-25a04a1937
 purpose: common mistakes to avoid
-source: src/vibey_tools/skills/plugins/software-architecture/skills/software-architecture/SKILL.md
+source: plugins/software-architecture/skills/software-architecture/SKILL.md
 requires: ["skill-staged-rollout-thresholds-96f6d9d637"]
 links: []
 ---

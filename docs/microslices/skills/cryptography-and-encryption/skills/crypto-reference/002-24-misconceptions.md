@@ -1,7 +1,7 @@
 ---
 id: skill-24-misconceptions-317781149b
 purpose: 24 misconceptions
-source: src/vibey_tools/skills/plugins/cryptography-and-encryption/skills/crypto-reference/SKILL.md
+source: plugins/cryptography-and-encryption/skills/crypto-reference/SKILL.md
 requires: ["skill-23-what-s-live-checked-august-2026-a719c82920"]
 links: ["skill-25-numbers-b90dd5f1d6"]
 ---

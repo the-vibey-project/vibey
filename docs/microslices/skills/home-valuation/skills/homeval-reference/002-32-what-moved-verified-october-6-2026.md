@@ -1,7 +1,7 @@
 ---
 id: skill-32-what-moved-verified-october-6-2026-2478128f2a
 purpose: 32 what moved verified october 6 2026
-source: src/vibey_tools/skills/plugins/home-valuation/skills/homeval-reference/SKILL.md
+source: plugins/home-valuation/skills/homeval-reference/SKILL.md
 requires: ["skill-31-misconceptions-7ee6d1d7aa"]
 links: ["skill-33-the-canon-and-the-data-sources-76171af397"]
 ---

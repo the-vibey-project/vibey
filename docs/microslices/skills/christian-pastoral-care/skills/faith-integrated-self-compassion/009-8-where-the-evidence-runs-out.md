@@ -1,7 +1,7 @@
 ---
 id: skill-8-where-the-evidence-runs-out-b7de0fe741
 purpose: 8 where the evidence runs out
-source: src/vibey_tools/skills/plugins/christian-pastoral-care/skills/faith-integrated-self-compassion/SKILL.md
+source: plugins/christian-pastoral-care/skills/faith-integrated-self-compassion/SKILL.md
 requires: ["skill-7-what-the-clinical-evidence-shows-bc15f4ab46"]
 links: ["skill-9-working-alongside-professional-care-051b90a7ee"]
 ---

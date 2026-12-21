@@ -1,7 +1,7 @@
 ---
 id: skill-23-environmental-review-and-permitting-8c90c3297d
 purpose: 23 environmental review and permitting
-source: src/vibey_tools/skills/plugins/roads-bridges-and-public-infrastructure/skills/infra-procurement-cost-asset-management-funding-and-equity/SKILL.md
+source: plugins/roads-bridges-and-public-infrastructure/skills/infra-procurement-cost-asset-management-funding-and-equity/SKILL.md
 requires: ["skill-22-funding-and-finance-502a6654e3"]
 links: ["skill-24-resilience-and-climate-adaptation-2989133899"]
 ---

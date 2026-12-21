@@ -1,7 +1,7 @@
 ---
 id: skill-10-sources-4cc9683d7f
 purpose: 10 sources
-source: src/vibey_tools/skills/plugins/neurodiversity-at-work/skills/nd-accommodation-and-disclosure/SKILL.md
+source: plugins/neurodiversity-at-work/skills/nd-accommodation-and-disclosure/SKILL.md
 requires: ["skill-9-limits-and-caveats-ce6c06e01d"]
 links: []
 ---

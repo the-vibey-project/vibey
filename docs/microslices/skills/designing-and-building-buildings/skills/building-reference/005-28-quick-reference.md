@@ -1,7 +1,7 @@
 ---
 id: skill-28-quick-reference-29fa2d1eba
 purpose: 28 quick reference
-source: src/vibey_tools/skills/plugins/designing-and-building-buildings/skills/building-reference/SKILL.md
+source: plugins/designing-and-building-buildings/skills/building-reference/SKILL.md
 requires: ["skill-27-sources-040e124670"]
 links: ["skill-29-method-f4e1cc7f32"]
 ---

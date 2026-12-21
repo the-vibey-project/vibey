@@ -1,7 +1,7 @@
 ---
 id: skill-8-remote-development-a120d18a0e
 purpose: 8 remote development
-source: src/vibey_tools/skills/plugins/editors-ide-extension-development/skills/editor-vscode-architecture-and-the-protocol-layer/SKILL.md
+source: plugins/editors-ide-extension-development/skills/editor-vscode-architecture-and-the-protocol-layer/SKILL.md
 requires: ["skill-7-configuration-and-workspaces-a321bfcd88"]
 links: ["skill-9-lsp-the-change-that-mattered-7f98230fe6"]
 ---

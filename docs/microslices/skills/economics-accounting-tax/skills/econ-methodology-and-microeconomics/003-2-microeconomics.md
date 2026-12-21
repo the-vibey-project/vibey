@@ -1,7 +1,7 @@
 ---
 id: skill-2-microeconomics-a0081cbea1
 purpose: 2 microeconomics
-source: src/vibey_tools/skills/plugins/economics-accounting-tax/skills/econ-methodology-and-microeconomics/SKILL.md
+source: plugins/economics-accounting-tax/skills/econ-methodology-and-microeconomics/SKILL.md
 requires: ["skill-1-how-economics-knows-what-it-claims-0291548472"]
 links: ["skill-3-firms-and-market-structure-895c15fa68"]
 ---

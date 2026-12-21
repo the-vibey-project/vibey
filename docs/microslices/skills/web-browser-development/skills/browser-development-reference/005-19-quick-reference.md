@@ -1,7 +1,7 @@
 ---
 id: skill-19-quick-reference-184e7caa88
 purpose: 19 quick reference
-source: src/vibey_tools/skills/plugins/web-browser-development/skills/browser-development-reference/SKILL.md
+source: plugins/web-browser-development/skills/browser-development-reference/SKILL.md
 requires: ["skill-18-the-canon-8ee59aa692"]
 links: ["skill-20-sources-and-method-451c88ada2"]
 ---

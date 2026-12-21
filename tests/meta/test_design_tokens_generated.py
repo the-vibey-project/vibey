@@ -12,6 +12,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.support.isolated_interfaces import isolated_interfaces  # noqa: E402
+
 REPO = Path(__file__).resolve().parents[2]
 
 
@@ -24,9 +26,10 @@ def _load_design() -> tuple[type, type, type]:
     before = set(sys.modules)
     sys.path.insert(0, str(REPO / "scripts"))
     try:
-        from design.generate import DesignGenerator  # noqa: PLC0415
+        with isolated_interfaces():
+            from design.generate import DesignGenerator  # noqa: PLC0415
 
-        from design.tokens import Colour, TokenSet  # noqa: PLC0415
+            from design.tokens import Colour, TokenSet  # noqa: PLC0415
     finally:
         while str(REPO / "scripts") in sys.path:  # generate.py inserts it a second time
             sys.path.remove(str(REPO / "scripts"))
@@ -161,11 +164,11 @@ def test_the_paper_palette_is_the_one_the_paper_always_drew_with() -> None:
     ]
     import importlib.util  # noqa: PLC0415
 
-    spec = importlib.util.find_spec("vibey_gh.paper")
+    spec = importlib.util.find_spec("vibey.infrastructure.gh.services.paper")
     assert spec is not None, "vibey_gh must be importable (it is a workspace member)"
-    from vibey_gh import paper  # noqa: PLC0415
+    from vibey.infrastructure.gh.services.paper import Paper  # noqa: PLC0415
 
-    lines = [line for line in paper.PREAMBLE if line.startswith(r"\definecolor")]
+    lines = [line for line in Paper.PREAMBLE if line.startswith(r"\definecolor")]
     assert lines == [
         rf"\definecolor{{vibey{n}}}{{HTML}}{{{h}}}" for n, h in zip(names, expected, strict=True)
     ]

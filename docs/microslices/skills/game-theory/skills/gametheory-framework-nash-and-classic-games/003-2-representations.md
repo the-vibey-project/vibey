@@ -1,7 +1,7 @@
 ---
 id: skill-2-representations-261d2c5048
 purpose: 2 representations
-source: src/vibey_tools/skills/plugins/game-theory/skills/gametheory-framework-nash-and-classic-games/SKILL.md
+source: plugins/game-theory/skills/gametheory-framework-nash-and-classic-games/SKILL.md
 requires: ["skill-1-the-framework-075795fe51"]
 links: ["skill-3-dominance-e50d2256fa"]
 ---

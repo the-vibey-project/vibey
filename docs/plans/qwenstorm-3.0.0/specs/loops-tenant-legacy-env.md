@@ -10,13 +10,13 @@ keeping each old one "read when the new name is unset", through all of 3.x:
 - `<config>/qwenloop/config.toml` becomes `<config>/sovereignloop/config.toml`, the old one
   "read when the new file is absent".
 
-12.c (`src/vibey_tools/gh/docs/doctrines.md:455`) makes this a rename, never a removal: every
+12.c (`docs/governance/doctrines.md:455`) makes this a rename, never a removal: every
 setting keeps working under both names until `vibey doctor` shows no use (lane L07). Nothing
 is moved (ADR-0015 #5: an operator's file stays where they put it).
 
 After lane `loops-tenant-rename` (L18a) the tenant is `src/vibey_runners/sovereign`, package
 `sovereignloop`. At integration `d3b4a388` (paths before L18a's move):
-- `src/vibey_runners/qwen/src/qwenloop/infrastructure/settings.py:15-22` declares
+- `src/vibey/infrastructure/qwenloop/settings.py:15-22` declares
   `ENV_CONFIG = "QWENLOOP_CONFIG"`, `ENV_BASE_URL`, `ENV_MODEL`, `ENV_API_KEY`, and `:44` the
   default path `user_config_path("qwenloop") / "config.toml"`;
 - `infrastructure/tools.py:46-47` writes `QWENLOOP_NETWORK=disabled` into a sandboxed shell's

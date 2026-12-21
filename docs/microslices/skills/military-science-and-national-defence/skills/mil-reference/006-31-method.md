@@ -1,7 +1,7 @@
 ---
 id: skill-31-method-c4e12941b7
 purpose: 31 method
-source: src/vibey_tools/skills/plugins/military-science-and-national-defence/skills/mil-reference/SKILL.md
+source: plugins/military-science-and-national-defence/skills/mil-reference/SKILL.md
 requires: ["skill-30-quick-reference-a30a71a995"]
 links: []
 ---

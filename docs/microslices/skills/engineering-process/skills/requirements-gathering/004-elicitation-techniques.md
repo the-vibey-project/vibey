@@ -1,7 +1,7 @@
 ---
 id: skill-elicitation-techniques-b12fcc9423
 purpose: elicitation techniques
-source: src/vibey_tools/skills/plugins/engineering-process/skills/requirements-gathering/SKILL.md
+source: plugins/engineering-process/skills/requirements-gathering/SKILL.md
 requires: ["skill-stakeholder-analysis-1398bb22b6"]
 links: ["skill-domain-modeling-6572b20258"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-10-the-cleanroom-3fd0cb40a2
 purpose: 10 the cleanroom
-source: src/vibey_tools/skills/plugins/semiconductors-and-chip-manufacturing/skills/semi-cleanroom-lithography-deposition-etch-and-cmp/SKILL.md
+source: plugins/semiconductors-and-chip-manufacturing/skills/semi-cleanroom-lithography-deposition-etch-and-cmp/SKILL.md
 requires: []
 links: ["skill-11-lithography-c07bf1feed"]
 ---

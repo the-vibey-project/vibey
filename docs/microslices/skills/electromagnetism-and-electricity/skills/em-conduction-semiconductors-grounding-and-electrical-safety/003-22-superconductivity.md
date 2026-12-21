@@ -1,7 +1,7 @@
 ---
 id: skill-22-superconductivity-d5869f012c
 purpose: 22 superconductivity
-source: src/vibey_tools/skills/plugins/electromagnetism-and-electricity/skills/em-conduction-semiconductors-grounding-and-electrical-safety/SKILL.md
+source: plugins/electromagnetism-and-electricity/skills/em-conduction-semiconductors-grounding-and-electrical-safety/SKILL.md
 requires: ["skill-21-semiconductors-08daa405cd"]
 links: ["skill-23-plasma-ea19d4b836"]
 ---

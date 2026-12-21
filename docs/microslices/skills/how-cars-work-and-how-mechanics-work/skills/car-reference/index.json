@@ -2,7 +2,7 @@
   {
     "id": "skill-30-what-s-live-verified-august-2026-1944fa6ed6",
     "purpose": "30 what s live verified august 2026",
-    "source": "src/vibey_tools/skills/plugins/how-cars-work-and-how-mechanics-work/skills/car-reference/SKILL.md",
+    "source": "plugins/how-cars-work-and-how-mechanics-work/skills/car-reference/SKILL.md",
     "output": "docs/microslices/skills/how-cars-work-and-how-mechanics-work/skills/car-reference/001-30-what-s-live-verified-august-2026.md",
     "requires": [],
     "links": [
@@ -12,7 +12,7 @@
   {
     "id": "skill-31-misconceptions-d6fd96247a",
     "purpose": "31 misconceptions",
-    "source": "src/vibey_tools/skills/plugins/how-cars-work-and-how-mechanics-work/skills/car-reference/SKILL.md",
+    "source": "plugins/how-cars-work-and-how-mechanics-work/skills/car-reference/SKILL.md",
     "output": "docs/microslices/skills/how-cars-work-and-how-mechanics-work/skills/car-reference/002-31-misconceptions.md",
     "requires": [
       "skill-30-what-s-live-verified-august-2026-1944fa6ed6"
@@ -24,7 +24,7 @@
   {
     "id": "skill-32-numbers-8fae6db136",
     "purpose": "32 numbers",
-    "source": "src/vibey_tools/skills/plugins/how-cars-work-and-how-mechanics-work/skills/car-reference/SKILL.md",
+    "source": "plugins/how-cars-work-and-how-mechanics-work/skills/car-reference/SKILL.md",
     "output": "docs/microslices/skills/how-cars-work-and-how-mechanics-work/skills/car-reference/003-32-numbers.md",
     "requires": [
       "skill-31-misconceptions-d6fd96247a"
@@ -36,7 +36,7 @@
   {
     "id": "skill-33-books-and-resources-2d89a3116f",
     "purpose": "33 books and resources",
-    "source": "src/vibey_tools/skills/plugins/how-cars-work-and-how-mechanics-work/skills/car-reference/SKILL.md",
+    "source": "plugins/how-cars-work-and-how-mechanics-work/skills/car-reference/SKILL.md",
     "output": "docs/microslices/skills/how-cars-work-and-how-mechanics-work/skills/car-reference/004-33-books-and-resources.md",
     "requires": [
       "skill-32-numbers-8fae6db136"
@@ -48,7 +48,7 @@
   {
     "id": "skill-34-quick-reference-c954abca9c",
     "purpose": "34 quick reference",
-    "source": "src/vibey_tools/skills/plugins/how-cars-work-and-how-mechanics-work/skills/car-reference/SKILL.md",
+    "source": "plugins/how-cars-work-and-how-mechanics-work/skills/car-reference/SKILL.md",
     "output": "docs/microslices/skills/how-cars-work-and-how-mechanics-work/skills/car-reference/005-34-quick-reference.md",
     "requires": [
       "skill-33-books-and-resources-2d89a3116f"
@@ -60,7 +60,7 @@
   {
     "id": "skill-35-method-4e411f26a1",
     "purpose": "35 method",
-    "source": "src/vibey_tools/skills/plugins/how-cars-work-and-how-mechanics-work/skills/car-reference/SKILL.md",
+    "source": "plugins/how-cars-work-and-how-mechanics-work/skills/car-reference/SKILL.md",
     "output": "docs/microslices/skills/how-cars-work-and-how-mechanics-work/skills/car-reference/006-35-method.md",
     "requires": [
       "skill-34-quick-reference-c954abca9c"

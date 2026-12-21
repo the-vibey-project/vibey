@@ -1,7 +1,7 @@
 ---
 id: skill-25-misconceptions-1fb9ca2159
 purpose: 25 misconceptions
-source: src/vibey_tools/skills/plugins/quantum-cryptography-and-quantum-internet/skills/qcrypto-reference/SKILL.md
+source: plugins/quantum-cryptography-and-quantum-internet/skills/qcrypto-reference/SKILL.md
 requires: ["skill-24-what-s-live-checked-august-2026-0c8ff4161b"]
 links: ["skill-26-numbers-b1b8e53c15"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-special-contexts-018af83196
 purpose: special contexts
-source: src/vibey_tools/skills/plugins/engineering-process/skills/requirements-gathering/SKILL.md
+source: plugins/engineering-process/skills/requirements-gathering/SKILL.md
 requires: ["skill-documentation-standards-0b0f1bcfe4"]
 links: ["skill-continuous-discovery-teresa-torres-ae4963bfc2"]
 ---

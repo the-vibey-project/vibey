@@ -1,7 +1,7 @@
 ---
 id: skill-1-why-optimization-projects-fail-2d0be2898b
 purpose: 1 why optimization projects fail
-source: src/vibey_tools/skills/plugins/logistics-software-optimization/skills/logistics-why-projects-fail-complexity-and-modeling/SKILL.md
+source: plugins/logistics-software-optimization/skills/logistics-why-projects-fail-complexity-and-modeling/SKILL.md
 requires: ["skill-0-routing-965104c790"]
 links: ["skill-2-complexity-honestly-fcb56ba9f5"]
 ---

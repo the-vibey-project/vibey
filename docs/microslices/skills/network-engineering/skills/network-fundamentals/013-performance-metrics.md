@@ -1,7 +1,7 @@
 ---
 id: skill-performance-metrics-b09b968337
 purpose: performance metrics
-source: src/vibey_tools/skills/plugins/network-engineering/skills/network-fundamentals/SKILL.md
+source: plugins/network-engineering/skills/network-fundamentals/SKILL.md
 requires: ["skill-cloud-networking-fundamentals-95561870b7"]
 links: ["skill-troubleshooting-toolkit-755d8d90b7"]
 ---

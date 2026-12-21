@@ -20,10 +20,15 @@ from tests.application.replay.harness import (
     jobs_content,
     outcome_content,
 )
-from vibey.application.dto import EngineEvent, EnqueueRequest, HumanGateRequest, JobRecord
-from vibey.application.worker import Defer, Park, Success
-from vibey.domain.job import idempotency_key
-from vibey.domain.phase import Phase
+from vibey.application.engine.contracts.engine_event import EngineEvent
+from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
+from vibey.application.engine.contracts.human_gate_request import HumanGateRequest
+from vibey.application.engine.contracts.job_record import JobRecord
+from vibey.application.engine.models.defer import Defer
+from vibey.application.engine.models.park import Park
+from vibey.application.engine.models.success import Success
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.services.job import Job
 
 
 class _ToyHandler:
@@ -36,7 +41,7 @@ class _ToyHandler:
 
     async def handle(self, job: JobRecord) -> Success:
         key = (
-            idempotency_key(job.project_id, job.cycle, "toy.follow", str(job.id))
+            Job.idempotency_key(job.project_id, job.cycle, "toy.follow", str(job.id))
             if self._idempotent
             else f"toy-{uuid4()}"
         )

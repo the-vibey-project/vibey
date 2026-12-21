@@ -19,34 +19,38 @@ from tests.application.test_engine_selector import (
     FakeRotationCursorRepository,
     _healthy_record,
 )
-from vibey.application.dto import JobRecord, PreflightResult
-from vibey.application.engine_dispatch_service import EngineDispatchService
-from vibey.application.engine_health_service import EngineHealthService
-from vibey.application.engine_selection import SelectingEngineProvider
-from vibey.application.engine_selector import EngineSelector
-from vibey.application.interfaces import (
+from vibey.application.engine.contracts.job_record import JobRecord
+from vibey.application.engine.contracts.preflight_result import PreflightResult
+from vibey.application.engine.models.capacity_deferred import CapacityDeferred
+from vibey.application.engine.services.engine_dispatch_service import EngineDispatchService
+from vibey.application.engine.services.engine_health_service import EngineHealthService
+from vibey.application.engine.services.engine_selector import EngineSelector
+from vibey.application.engine.services.interfaces.engine_dispatch_service_interface import (
     EngineDispatchServiceInterface,
-    EngineDispatchStorePort,
 )
-from vibey.application.worker import CapacityDeferred
-from vibey.domain.config import EngineDispatchConfig
-from vibey.domain.effort import Effort
-from vibey.domain.engine import EngineId, JobRequirement
-from vibey.domain.engine_dispatch import (
-    DISPATCH_MEASUREMENT_JUDGE,
-    DispatchLoad,
-    DispatchMeasurement,
-    DispatchMode,
-    EngineDispatchPolicy,
-    LocalSession,
-    ModeSource,
-    OverflowGrounds,
-    SlotHeld,
-    SlotHold,
-    SlotOccupancy,
+from vibey.application.engine.services.interfaces.engine_dispatch_store_port_interface import (
+    EngineDispatchStorePortInterface,
 )
-from vibey.domain.job import JobState
-from vibey.infrastructure.engines.descriptors import BY_ENGINE_ID
+from vibey.application.engine.services.selecting_engine_provider import SelectingEngineProvider
+from vibey.domain.engine.models.dispatch_load import DispatchLoad
+from vibey.domain.engine.models.dispatch_mode import DispatchMode
+from vibey.domain.engine.models.effort import Effort
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.job_requirement import JobRequirement
+from vibey.domain.engine.models.job_state import JobState
+from vibey.domain.engine.models.local_session import LocalSession
+from vibey.domain.engine.models.mode_source import ModeSource
+from vibey.domain.engine.models.slot_held import SlotHeld
+from vibey.domain.engine.models.slot_hold import SlotHold
+from vibey.domain.engine.models.slot_occupancy import SlotOccupancy
+from vibey.domain.engine.services.dispatch_measurement import DispatchMeasurement
+from vibey.domain.engine.services.engine_dispatch import EngineDispatch
+from vibey.domain.engine.services.engine_dispatch_config import EngineDispatchConfig
+from vibey.domain.engine.services.engine_dispatch_policy import EngineDispatchPolicy
+from vibey.domain.engine.services.overflow_grounds import OverflowGrounds
+from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
+    ClaudeloopLocalDescriptors,
+)
 
 NOW = datetime(2026, 10, 3, 12, 0, tzinfo=UTC)
 LOCAL = EngineId.GPTOSSLOOP
@@ -180,7 +184,7 @@ def _session(minutes: float, length: float) -> LocalSession:
 
 def test_the_fake_and_the_service_satisfy_their_seams() -> None:
     store = FakeDispatchStore()
-    assert isinstance(store, EngineDispatchStorePort)
+    assert isinstance(store, EngineDispatchStorePortInterface)
     assert isinstance(_service(store), EngineDispatchServiceInterface)
 
 
@@ -373,7 +377,7 @@ async def _selector(
     selector = EngineSelector(
         health_service=EngineHealthService(repo),
         cursor_repository=cursors,
-        descriptors=BY_ENGINE_ID,
+        descriptors=ClaudeloopLocalDescriptors.by_engine_id(),
     )
     return selector, cursors, project_id
 
@@ -416,7 +420,7 @@ async def test_a_dispatched_overflow_picks_paid_and_says_why() -> None:
 
 class _Adapter:
     def __init__(self, engine_id: EngineId) -> None:
-        self.descriptor = BY_ENGINE_ID[engine_id]
+        self.descriptor = ClaudeloopLocalDescriptors.by_engine_id()[engine_id]
 
     async def preflight(self) -> PreflightResult:
         return PreflightResult(installed=True, version="0.1.0", auth_ok=True)
@@ -520,4 +524,4 @@ async def test_a_refused_reservation_defers_and_assigns_nothing() -> None:
 
 def test_the_shared_judge_is_the_services_default() -> None:
     service = _service(FakeDispatchStore())
-    assert service._judge is DISPATCH_MEASUREMENT_JUDGE
+    assert service._judge is EngineDispatch.dispatch_measurement_judge()

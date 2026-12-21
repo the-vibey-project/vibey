@@ -1,7 +1,7 @@
 ---
 id: skill-23-integrating-github-and-jira-1474eb96e8
 purpose: 23 integrating github and jira
-source: src/vibey_tools/skills/plugins/github-jira-deep-dive/skills/ghjira-integration-metrics-and-anti-patterns/SKILL.md
+source: plugins/github-jira-deep-dive/skills/ghjira-integration-metrics-and-anti-patterns/SKILL.md
 requires: []
 links: ["skill-24-metrics-088aa36fcd"]
 ---

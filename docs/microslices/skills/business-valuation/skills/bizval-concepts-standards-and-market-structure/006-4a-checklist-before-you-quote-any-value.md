@@ -1,7 +1,7 @@
 ---
 id: skill-4a-checklist-before-you-quote-any-value-22c8c2de88
 purpose: 4a checklist before you quote any value
-source: src/vibey_tools/skills/plugins/business-valuation/skills/bizval-concepts-standards-and-market-structure/SKILL.md
+source: plugins/business-valuation/skills/bizval-concepts-standards-and-market-structure/SKILL.md
 requires: ["skill-4-market-structure-us-oct-2026-ed0cecf075"]
 links: []
 ---

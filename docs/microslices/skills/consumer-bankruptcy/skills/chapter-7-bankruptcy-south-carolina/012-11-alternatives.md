@@ -1,7 +1,7 @@
 ---
 id: skill-11-alternatives-7083dc69e1
 purpose: 11 alternatives
-source: src/vibey_tools/skills/plugins/consumer-bankruptcy/skills/chapter-7-bankruptcy-south-carolina/SKILL.md
+source: plugins/consumer-bankruptcy/skills/chapter-7-bankruptcy-south-carolina/SKILL.md
 requires: ["skill-10-credit-and-long-term-effects-b95f0bc3f5"]
 links: ["skill-12-questions-that-decide-the-path-eb53d22e2f"]
 ---

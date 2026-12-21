@@ -5,16 +5,26 @@ from dataclasses import dataclass, field
 
 import pytest
 
-from vibey.application.interfaces.local_install import DependencyInstaller
-from vibey.domain.local_stack import DependencyReport, DependencyState
-from vibey.infrastructure.interfaces.local_service_installer_interface import (
-    LocalServiceInstallerInterface,
-    LocalServiceInstallResultLike,
-    LocalServiceLike,
-    LocalServiceStatusLike,
+from vibey.application.engine.services.interfaces.dependency_installer_interface import (
+    DependencyInstallerInterface,
 )
-from vibey.infrastructure.local_service_installer import LocalServiceInstaller
-from vibey.infrastructure.postgres import PostgresCommandResult, PostgresLocalService
+from vibey.domain.engine.models.dependency_report import DependencyReport
+from vibey.domain.engine.models.dependency_state import DependencyState
+from vibey.infrastructure.engine.models.postgres_command_result import PostgresCommandResult
+from vibey.infrastructure.engine.services.interfaces.local_service_install_result_like_interface import (
+    LocalServiceInstallResultLikeInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.local_service_installer_interface import (
+    LocalServiceInstallerInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.local_service_like_interface import (
+    LocalServiceLikeInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.local_service_status_like_interface import (
+    LocalServiceStatusLikeInterface,
+)
+from vibey.infrastructure.engine.services.local_service_installer import LocalServiceInstaller
+from vibey.infrastructure.engine.services.postgres_local_service import PostgresLocalService
 
 
 @dataclass(frozen=True)
@@ -113,11 +123,11 @@ def test_adapts_a_real_postgres_local_service_without_running_commands() -> None
 
 def test_adapter_and_postgres_satisfy_the_protocols() -> None:
     adapter = _adapter(FakeService())
-    assert isinstance(adapter, DependencyInstaller)
+    assert isinstance(adapter, DependencyInstallerInterface)
     assert isinstance(adapter, LocalServiceInstallerInterface)
     assert adapter.key == "postgres" and adapter.title == "PostgreSQL"
     postgres = PostgresLocalService(which=lambda _name: None, platform="linux")
-    assert isinstance(postgres, LocalServiceLike)
+    assert isinstance(postgres, LocalServiceLikeInterface)
     status = postgres.status()
-    assert isinstance(status, LocalServiceStatusLike)
-    assert isinstance(FakeResult(True, False, ""), LocalServiceInstallResultLike)
+    assert isinstance(status, LocalServiceStatusLikeInterface)
+    assert isinstance(FakeResult(True, False, ""), LocalServiceInstallResultLikeInterface)

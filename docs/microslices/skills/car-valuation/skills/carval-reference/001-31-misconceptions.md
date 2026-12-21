@@ -1,7 +1,7 @@
 ---
 id: skill-31-misconceptions-5a4747b32c
 purpose: 31 misconceptions
-source: src/vibey_tools/skills/plugins/car-valuation/skills/carval-reference/SKILL.md
+source: plugins/car-valuation/skills/carval-reference/SKILL.md
 requires: []
 links: ["skill-32-what-moved-verified-october-6-2026-469b08c94a"]
 ---

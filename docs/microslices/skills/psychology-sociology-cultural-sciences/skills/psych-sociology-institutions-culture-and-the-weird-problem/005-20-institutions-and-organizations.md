@@ -1,7 +1,7 @@
 ---
 id: skill-20-institutions-and-organizations-8fbc1860ea
 purpose: 20 institutions and organizations
-source: src/vibey_tools/skills/plugins/psychology-sociology-cultural-sciences/skills/psych-sociology-institutions-culture-and-the-weird-problem/SKILL.md
+source: plugins/psychology-sociology-cultural-sciences/skills/psych-sociology-institutions-culture-and-the-weird-problem/SKILL.md
 requires: ["skill-19-networks-f0ed8ee22c"]
 links: ["skill-21-deviance-and-social-control-6ba3e158aa"]
 ---

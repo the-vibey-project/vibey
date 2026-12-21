@@ -5,12 +5,12 @@ feat(gh): the network probe — declared endpoints per stage, sampled for reacha
 Issue #134 (rewrite: `issue-audit/updates/134.md`, Scope 1 *network*: "reachability, latency and
 loss to each required endpoint (declared per stage in `[estimate]`)"; Scope 2: "Stability and
 reliability are computed from series (variance, success rate), not from single readings";
-"Proposed child issues" 3). Sub-doctrines: 8.g (`src/vibey_tools/gh/docs/doctrines.md:316-324`),
+"Proposed child issues" 3). Sub-doctrines: 8.g (`docs/governance/doctrines.md:316-324`),
 10.f (`doctrines.md:419`: missing evidence is reported as unknown), 12.c (`doctrines.md:455`: the
 endpoints are declared, and a default never invents an operator decision).
 
 Verified gap (integration clone): all three network coordinates are always "unmeasured"
-(`src/vibey_tools/gh/vibey_gh/feasibility.py:94-96`), yet the default path requires
+(`src/vibey/infrastructure/gh/feasibility.py:94-96`), yet the default path requires
 `network.availability` at seven of its nine stages (`feasibility.py:253-321`). `[estimate]` has no
 endpoints key (`vibey_gh/config.py:1344-1366`). Which endpoints each stage needs is #134 open
 question 3 ("Which endpoints define "network" for each stage (forge, package index, model runner,
@@ -21,7 +21,7 @@ machine is read even offline, anything else only with `--online` or `[estimate] 
 (`vibey_gh/operation_estimate.py:106-117`, `:128`; `vibey_gh/cli.py:806`), and the same rule is
 applied to each endpoint through `OperationEstimator.is_local`.
 
-Every path below is relative to `src/vibey_tools/gh/` unless it starts with `src/`.
+Every path below is relative to `src/vibey/infrastructure/gh/` unless it starts with `src/`.
 
 ## Required behaviour
 1. **Configuration.** `EstimateConfig` (`vibey_gh/config.py`), each addition appended after the
@@ -202,10 +202,10 @@ endpoint is declared for the stage `develop`, the path is `Pipeline().path("deve
   `build` raises `ValueError`.
 
 ## Checks the lane must run (all must pass)
-    cd src/vibey_tools/gh && (python -c "import vibey_gh" || python -m pip install -e ".[dev]")
-    cd src/vibey_tools/gh && python -m pytest -q --no-cov test/test_network_probe.py test/test_operation_estimate.py test/test_delivery_config.py test/test_feasibility.py test/test_port_parity.py
-    cd src/vibey_tools/gh && python -m pytest -q      # whole suite: --cov-fail-under=100 --cov-branch (pyproject.toml:66-70)
-    cd src/vibey_tools/gh && python -m black --check vibey_gh test && isort --check-only vibey_gh test && python -m mypy vibey_gh
+    cd src/vibey/infrastructure/gh && (python -c "import vibey_gh" || python -m pip install -e ".[dev]")
+    cd src/vibey/infrastructure/gh && python -m pytest -q --no-cov test/test_network_probe.py test/test_operation_estimate.py test/test_delivery_config.py test/test_feasibility.py test/test_port_parity.py
+    cd src/vibey/infrastructure/gh && python -m pytest -q      # whole suite: --cov-fail-under=100 --cov-branch (pyproject.toml:66-70)
+    cd src/vibey/infrastructure/gh && python -m black --check vibey_gh test && isort --check-only vibey_gh test && python -m mypy vibey_gh
     uv run ruff check . && uv run ruff format --check .
     uv run lint-imports
     git diff --stat   # exactly the files named under "Where to change"

@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-a1b02158e8
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/designing-and-building-buildings/skills/building-disciplines-site-brief-planning-and-design/SKILL.md
+source: plugins/designing-and-building-buildings/skills/building-disciplines-site-brief-planning-and-design/SKILL.md
 requires: []
 links: ["skill-1-the-disciplines-and-the-lifecycle-50248c678e"]
 ---

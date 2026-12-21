@@ -1,7 +1,7 @@
 ---
 id: skill-what-to-eliminate-41a9561f7f
 purpose: what to eliminate
-source: src/vibey_tools/skills/plugins/agile-delivery/skills/delivery-velocity/SKILL.md
+source: plugins/agile-delivery/skills/delivery-velocity/SKILL.md
 requires: ["skill-decision-latency-the-1-delivery-killer-4164f4ab7a"]
 links: ["skill-contract-structure-for-velocity-06707ba4b7"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-the-three-structural-realities-of-all-security-work-872f6a0961
 purpose: the three structural realities of all security work
-source: src/vibey_tools/skills/plugins/security-principles/skills/cybersecurity-principles/SKILL.md
+source: plugins/security-principles/skills/cybersecurity-principles/SKILL.md
 requires: ["skill-ai-era-relevance-bb9f736e95"]
 links: ["skill-quick-reference-principles-to-scenarios-4685eeb41d"]
 ---

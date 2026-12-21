@@ -1,7 +1,7 @@
 ---
 id: skill-9-how-copying-errors-happen-d19d8cb4c6
 purpose: 9 how copying errors happen
-source: src/vibey_tools/skills/plugins/biblical-languages-texts-archaeology-and-history/skills/bible-textual-criticism/SKILL.md
+source: plugins/biblical-languages-texts-archaeology-and-history/skills/bible-textual-criticism/SKILL.md
 requires: ["skill-8-the-basic-problem-46677257b9"]
 links: ["skill-10-the-reasoning-external-and-internal-evidence-09313a602d"]
 ---

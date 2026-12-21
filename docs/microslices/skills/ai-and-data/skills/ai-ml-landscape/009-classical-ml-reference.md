@@ -1,7 +1,7 @@
 ---
 id: skill-classical-ml-reference-3f394cc82a
 purpose: classical ml reference
-source: src/vibey_tools/skills/plugins/ai-and-data/skills/ai-ml-landscape/SKILL.md
+source: plugins/ai-and-data/skills/ai-ml-landscape/SKILL.md
 requires: ["skill-mathematical-foundations-c6ba07b729"]
 links: ["skill-deep-learning-foundations-22ae3d1ed1"]
 ---

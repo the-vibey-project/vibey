@@ -1,7 +1,7 @@
 ---
 id: skill-iso-iec-25010-2023-quality-characteristics-1d07042353
 purpose: iso iec 25010 2023 quality characteristics
-source: src/vibey_tools/skills/plugins/quality-engineering/skills/python-quality-testing/SKILL.md
+source: plugins/quality-engineering/skills/python-quality-testing/SKILL.md
 requires: ["skill-smurf-evaluating-test-portfolio-health-e5e2ac8235"]
 links: ["skill-black-box-test-design-techniques-1d068a0615"]
 ---

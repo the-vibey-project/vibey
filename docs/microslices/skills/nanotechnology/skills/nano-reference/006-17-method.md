@@ -1,7 +1,7 @@
 ---
 id: skill-17-method-36d1470c34
 purpose: 17 method
-source: src/vibey_tools/skills/plugins/nanotechnology/skills/nano-reference/SKILL.md
+source: plugins/nanotechnology/skills/nano-reference/SKILL.md
 requires: ["skill-16-quick-reference-677a52471a"]
 links: []
 ---

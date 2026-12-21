@@ -21,12 +21,15 @@ from uuid import uuid4
 
 import pytest
 
-import vibey.bootstrap
-import vibey.cli.main as main
-from vibey.application.dto import ProjectRecord, PruneReport
-from vibey.bootstrap import ENGINE_RUN_MINUTES_ENV, LOOPS_STORE, loop_capabilities_service
-from vibey.domain.config import ConfigError
-from vibey.domain.phase import Phase
+from vibey.application.engine.contracts.project_record import ProjectRecord
+from vibey.application.engine.contracts.prune_report import PruneReport
+from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
+from vibey.cli.engine.controllers.main import Main
+from vibey.domain.engine.models.config_error import ConfigError
+from vibey.domain.engine.models.phase import Phase
+
+# Taken at import, before the suite's hermetic fixture wraps it (tests/conftest.py).
+real_loop_capabilities_service = BootstrapSupport.loop_capabilities_service
 
 
 class _Logger:
@@ -88,7 +91,9 @@ class _Projects:
 
 def _serving(monkeypatch: pytest.MonkeyPatch, outcome: PruneReport | Exception) -> None:
     monkeypatch.setattr(
-        vibey.bootstrap, "loop_capabilities_service", lambda *a, **k: _Service(outcome)
+        BootstrapSupport,
+        "loop_capabilities_service",
+        lambda *a, **k: _Service(outcome),
     )
 
 
@@ -104,7 +109,7 @@ async def test_a_sweep_logs_what_it_removed_and_names_what_it_left(
     )
     logger = _Logger()
 
-    await main._sweep_loop_snapshots(logger, _Projects())  # noqa: SLF001
+    await Main._sweep_loop_snapshots(logger, _Projects())  # noqa: SLF001
 
     assert logger.lines == [
         ("info", "loop_snapshot_sweep", {"removed": 1, "refused": 1}),
@@ -131,7 +136,7 @@ async def test_a_sweep_that_cannot_run_is_logged_never_fatal(
     _serving(monkeypatch, error)
     logger = _Logger()
 
-    await main._sweep_loop_snapshots(logger, _Projects())  # noqa: SLF001
+    await Main._sweep_loop_snapshots(logger, _Projects())  # noqa: SLF001
 
     assert logger.lines == [("warning", "loop_snapshot_sweep_refused", {"error": str(error)})]
 
@@ -146,11 +151,11 @@ async def test_projects_that_cannot_be_listed_mean_no_sweep_at_all(
     def never(*args: object, **kwargs: object) -> object:
         raise AssertionError("no service is built without the projects' deadlines")
 
-    monkeypatch.setattr(vibey.bootstrap, "loop_capabilities_service", never)
+    monkeypatch.setattr(BootstrapSupport, "loop_capabilities_service", never)
     logger = _Logger()
     failure = ConnectionError("the database is unreachable")
 
-    await main._sweep_loop_snapshots(logger, _Projects(fails=failure))  # noqa: SLF001
+    await Main._sweep_loop_snapshots(logger, _Projects(fails=failure))  # noqa: SLF001
 
     assert logger.lines == [("warning", "loop_snapshot_sweep_refused", {"error": str(failure)})]
 
@@ -169,11 +174,11 @@ async def test_a_deadline_that_cannot_be_computed_means_no_sweep_never_a_crash(
     def never(*args: object, **kwargs: object) -> object:
         raise AssertionError("no service is built without a deadline")
 
-    monkeypatch.setattr(vibey.bootstrap, "longest_engine_run_deadline", overflowing)
-    monkeypatch.setattr(vibey.bootstrap, "loop_capabilities_service", never)
+    monkeypatch.setattr(BootstrapSupport, "longest_engine_run_deadline", overflowing)
+    monkeypatch.setattr(BootstrapSupport, "loop_capabilities_service", never)
     logger = _Logger()
 
-    await main._sweep_loop_snapshots(  # noqa: SLF001
+    await Main._sweep_loop_snapshots(  # noqa: SLF001
         logger, _Projects({"engines": {"max_run_minutes": 10**15}})
     )
 
@@ -205,21 +210,21 @@ async def test_a_project_deadline_longer_than_the_default_keeps_its_live_snapsho
     and an hour is shorter) but inside the project's (two days and an hour), so it may be a live
     session's and stays; a 50-hour-old one is past both and goes. Under the default alone, the
     30-hour folder goes too, so the test is not vacuous."""
-    monkeypatch.delenv(ENGINE_RUN_MINUTES_ENV, raising=False)
+    monkeypatch.delenv(BootstrapSupport.ENGINE_RUN_MINUTES_ENV, raising=False)
     person = tmp_path / "config" / "vibey.toml"
     person.parent.mkdir()
     person.write_text("[loops]\nsnapshot_max_age_days = 1\n", encoding="utf-8")
 
     def composed(run_deadline: timedelta | None = None, **kwargs: object) -> object:
-        return loop_capabilities_service(run_deadline, user_config=person)
+        return real_loop_capabilities_service(run_deadline, user_config=person)
 
-    monkeypatch.setattr(vibey.bootstrap, "loop_capabilities_service", composed)
-    snapshots = person.parent / LOOPS_STORE / "snapshots"
+    monkeypatch.setattr(BootstrapSupport, "loop_capabilities_service", composed)
+    snapshots = person.parent / BootstrapSupport.LOOPS_STORE / "snapshots"
     live = _aged(snapshots / "run-live", hours=30)
     dead = _aged(snapshots / "run-dead", hours=50)
     logger = _Logger()
 
-    await main._sweep_loop_snapshots(logger, _Projects(*configs))  # noqa: SLF001
+    await Main._sweep_loop_snapshots(logger, _Projects(*configs))  # noqa: SLF001
 
     assert live.exists() is kept
     assert not dead.exists()

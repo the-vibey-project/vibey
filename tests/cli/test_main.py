@@ -6,10 +6,10 @@ from uuid import uuid4
 import pytest
 from typer.testing import CliRunner
 
-from vibey import __version__
-from vibey.cli import main as cli_main
-from vibey.cli.main import app
-from vibey.domain.errors import InvalidAnswer
+from vibey.cli.engine.controllers.main import Main
+from vibey.domain.engine.models.invalid_answer import InvalidAnswer
+from vibey.domain.engine.models.vibey_version import VibeyVersion
+from vibey.domain.engine.services.engine_verbosity import EngineVerbosity
 
 # Typer force-enables rich ANSI styling whenever GITHUB_ACTIONS is set
 # (typer/rich_utils.py), which CI always has and a local shell never does.
@@ -20,18 +20,18 @@ runner = CliRunner(env={"_TYPER_FORCE_DISABLE_TERMINAL": "1"})
 
 @pytest.mark.parametrize("flag", ["--version", "-v"])
 def test_version_and_dash_v_print_the_engine_version(flag: str) -> None:
-    result = runner.invoke(app, [flag])
+    result = runner.invoke(Main.app, [flag])
 
     assert result.exit_code == 0
-    assert result.stdout.splitlines() == [f"vibey-engine {__version__}"]
+    assert result.stdout.splitlines() == [f"vibey-engine {VibeyVersion.CURRENT}"]
 
 
 def test_dash_v_with_a_subcommand_prints_the_version_and_stops() -> None:
     """`-v` is eager like `--version`: it answers before the subcommand is parsed or run."""
-    result = runner.invoke(app, ["-v", "status", "--help"])
+    result = runner.invoke(Main.app, ["-v", "status", "--help"])
 
     assert result.exit_code == 0
-    assert result.stdout.splitlines() == [f"vibey-engine {__version__}"]
+    assert result.stdout.splitlines() == [f"vibey-engine {VibeyVersion.CURRENT}"]
 
 
 @pytest.mark.parametrize(
@@ -42,28 +42,28 @@ def test_dash_d_counts_like_the_old_verbose(
     argv: list[str], level_args: int, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     seen: list[int] = []
-    real = cli_main.resolve_log_plan
+    real = EngineVerbosity.resolve_log_plan
 
     def spy(*, verbose: int, quiet: bool, log_level: str | None) -> object:
         seen.append(verbose)
         return real(verbose=verbose, quiet=quiet, log_level=log_level)
 
-    monkeypatch.setattr(cli_main, "resolve_log_plan", spy)
+    monkeypatch.setattr(EngineVerbosity, "resolve_log_plan", spy)
     monkeypatch.setenv("VIBEY_LLM_WIRE_LOG", "x")
 
-    result = runner.invoke(app, [*argv, "sabbath"])
+    result = runner.invoke(Main.app, [*argv, "sabbath"])
 
     assert seen == [level_args], result.output
 
 
 def test_no_args_shows_help() -> None:
-    result = runner.invoke(app, [])
+    result = runner.invoke(Main.app, [])
 
     assert "vibey" in result.stdout
 
 
 def test_cli_commands_are_exposed() -> None:
-    result = runner.invoke(app, ["--help"])
+    result = runner.invoke(Main.app, ["--help"])
     assert result.exit_code == 0
     assert "new" in result.stdout
     assert "design" in result.stdout
@@ -85,8 +85,8 @@ def test_design_command_enqueues_interview(monkeypatch) -> None:  # type: ignore
         assert priority is False
         return "job-1"
 
-    monkeypatch.setattr(cli_main, "_enqueue_design", fake_enqueue)
-    result = runner.invoke(app, ["design", "resume", str(project_id)])
+    monkeypatch.setattr(Main, "_enqueue_design", fake_enqueue)
+    result = runner.invoke(Main.app, ["design", "resume", str(project_id)])
     assert result.exit_code == 0
     assert "design job job-1" in result.stdout
 
@@ -104,8 +104,8 @@ def test_work_command_runs_one_queue_item(monkeypatch) -> None:  # type: ignore[
         assert ollama_model is None
         return True
 
-    monkeypatch.setattr(cli_main, "_work_once", fake_work)
-    result = runner.invoke(app, ["work", str(project_id)])
+    monkeypatch.setattr(Main, "_work_once", fake_work)
+    result = runner.invoke(Main.app, ["work", str(project_id)])
     assert result.exit_code == 0
     assert "processed one job" in result.stdout
 
@@ -132,7 +132,7 @@ def test_load_spec_json(tmp_path: Path) -> None:
             }
         )
     )
-    spec = cli_main._load_spec(path)
+    spec = Main._load_spec(path)
     assert spec.is_buildable() == ()
     assert spec.hard_constraints() == ("Offline",)
 
@@ -151,7 +151,7 @@ def test_load_spec_json_keeps_the_research_gaps_it_was_given(tmp_path: Path) -> 
             }
         )
     )
-    spec = cli_main._load_spec(path)
+    spec = Main._load_spec(path)
     assert [gap.statement() for gap in spec.research_gaps] == [
         "prior-art: not researched. no web access"
     ]
@@ -159,7 +159,7 @@ def test_load_spec_json_keeps_the_research_gaps_it_was_given(tmp_path: Path) -> 
     path.write_text(
         json.dumps({"objective": "Ship", "criteria": [criterion], "walking_skeleton": "one"})
     )
-    assert cli_main._load_spec(path).research_gaps == ()
+    assert Main._load_spec(path).research_gaps == ()
 
 
 def test_load_spec_json_refuses_a_research_gap_that_gives_no_reason(tmp_path: Path) -> None:
@@ -177,11 +177,11 @@ def test_load_spec_json_refuses_a_research_gap_that_gives_no_reason(tmp_path: Pa
         )
     )
     with pytest.raises(ValueError, match="says why"):
-        cli_main._load_spec(path)
+        Main._load_spec(path)
 
 
 def test_parse_question_answers_builds_the_handler_payload() -> None:
-    assert cli_main._parse_question_answers(("q-1=Ship it", "q-2=default=allowed")) == {
+    assert Main._parse_question_answers(("q-1=Ship it", "q-2=default=allowed")) == {
         "answers": {"q-1": "Ship it", "q-2": "default=allowed"}
     }
 
@@ -190,4 +190,4 @@ def test_parse_question_answers_rejects_unkeyed_text() -> None:
     """A VibeyError, not a bare ValueError, so the CLI guard can render it as
     a sentence instead of an asyncio traceback."""
     with pytest.raises(InvalidAnswer, match="QUESTION_ID=ANSWER"):
-        cli_main._parse_question_answers(("Ship it",))
+        Main._parse_question_answers(("Ship it",))

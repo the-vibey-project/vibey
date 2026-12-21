@@ -3,7 +3,7 @@
 feat(cli)!: VISUAL_DESIGN follows --provider, and every provider but scripted runs it on the local model
 
 ## Why
-Sub-doctrine 8.b (`src/vibey_tools/gh/docs/doctrines.md:120-194`) keeps the sovereign loop "always
+Sub-doctrine 8.b (`docs/governance/doctrines.md:120-194`) keeps the sovereign loop "always
 on, never needing declaration, for every phase" (line 131), and a declared paid platform "relays
 through the sovereign host rather than replacing it" (line 181). Lane `split-324-1-visual-provider`
 adds `QwenloopVisualProvider`, but nothing calls it: `vibey work` still refuses every provider but

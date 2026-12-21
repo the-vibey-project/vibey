@@ -1,7 +1,7 @@
 ---
 id: skill-found-document-forms-823f666858
 purpose: found document forms
-source: src/vibey_tools/skills/plugins/content-engineering-pipeline/skills/pipeline-serial-fiction-production/SKILL.md
+source: plugins/content-engineering-pipeline/skills/pipeline-serial-fiction-production/SKILL.md
 requires: ["skill-standing-rules-are-gates-8680a34756"]
 links: ["skill-the-batch-loop-2dd20e9856"]
 ---

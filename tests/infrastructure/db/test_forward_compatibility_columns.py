@@ -5,13 +5,23 @@ from uuid import uuid4
 
 import pytest
 
-from vibey.application.dto import ProjectRecord, RotationCursor
-from vibey.domain.engine import EngineId, UnrecognizedEngineId
-from vibey.domain.ledger import EventKind, LedgerEvent, Provenance, UnrecognizedProvenance
-from vibey.domain.phase import Phase, UnrecognizedPhase
-from vibey.infrastructure.db.ledger_repository import to_drafts
-from vibey.infrastructure.db.project_repository import PhaseTransitionedDraftBuilder
-from vibey.infrastructure.db.rotation_cursor_repository import PostgresRotationCursorRepository
+from vibey.application.engine.contracts.project_record import ProjectRecord
+from vibey.application.engine.contracts.rotation_cursor import RotationCursor
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.ledger_event import LedgerEvent
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.models.unrecognized_engine_id import UnrecognizedEngineId
+from vibey.domain.engine.models.unrecognized_phase import UnrecognizedPhase
+from vibey.domain.engine.models.unrecognized_provenance import UnrecognizedProvenance
+from vibey.infrastructure.engine.repositories.ledger_repository import LedgerRepository
+from vibey.infrastructure.engine.repositories.phase_transitioned_draft_builder import (
+    PhaseTransitionedDraftBuilder,
+)
+from vibey.infrastructure.engine.repositories.postgres_rotation_cursor_repository import (
+    PostgresRotationCursorRepository,
+)
 
 NOW = datetime(2026, 9, 18, 12, 0, tzinfo=UTC)
 
@@ -39,7 +49,7 @@ def test_ledger_repository_to_drafts_refuses_unrecognized_columns() -> None:
     with pytest.raises(
         ValueError, match="carries a phase, engine id or provenance this vibey does not know"
     ):
-        to_drafts([bad_phase_event])
+        LedgerRepository.to_drafts([bad_phase_event])
 
     bad_engine_event = LedgerEvent(
         event_id=uuid4(),
@@ -61,7 +71,7 @@ def test_ledger_repository_to_drafts_refuses_unrecognized_columns() -> None:
     with pytest.raises(
         ValueError, match="carries a phase, engine id or provenance this vibey does not know"
     ):
-        to_drafts([bad_engine_event])
+        LedgerRepository.to_drafts([bad_engine_event])
 
     bad_prov_event = LedgerEvent(
         event_id=uuid4(),
@@ -83,7 +93,7 @@ def test_ledger_repository_to_drafts_refuses_unrecognized_columns() -> None:
     with pytest.raises(
         ValueError, match="carries a phase, engine id or provenance this vibey does not know"
     ):
-        to_drafts([bad_prov_event])
+        LedgerRepository.to_drafts([bad_prov_event])
 
 
 def test_phase_transitioned_draft_builder_refuses_unrecognized_phase() -> None:
@@ -134,9 +144,12 @@ async def test_rotation_cursor_repository_refuses_unrecognized_engine_id() -> No
 
 @pytest.mark.asyncio
 async def test_engine_health_repository_refuses_unrecognized_circuit_and_engine() -> None:
-    from vibey.application.dto import EngineHealthRecord
-    from vibey.domain.circuit import CircuitState, UnrecognizedCircuitState
-    from vibey.infrastructure.db.engine_health_repository import PostgresEngineHealthRepository
+    from vibey.application.engine.contracts.engine_health_record import EngineHealthRecord
+    from vibey.domain.engine.models.circuit_state import CircuitState
+    from vibey.domain.engine.models.unrecognized_circuit_state import UnrecognizedCircuitState
+    from vibey.infrastructure.engine.repositories.postgres_engine_health_repository import (
+        PostgresEngineHealthRepository,
+    )
 
     repo = PostgresEngineHealthRepository(None)  # type: ignore[arg-type]
     project_id = uuid4()

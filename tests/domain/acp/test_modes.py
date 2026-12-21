@@ -5,16 +5,19 @@ import pytest
 from acp.schema import SessionModeState
 from acp_wire import assert_wire_exact
 
-from vibey.domain.acp.interfaces.modes_interface import AcpModesInterface
-from vibey.domain.acp.modes import AcpMode, AcpModes, UnknownMode
-from vibey.domain.acp.settings import AcpSettings
-from vibey.domain.errors import VibeyError
-from vibey.domain.hub_scope import AGENT_DEFAULT_SCOPES, HubScope
+from vibey.domain.engine.models.acp_mode import AcpMode
+from vibey.domain.engine.models.hub_scope import HubScope
+from vibey.domain.engine.models.unknown_mode import UnknownMode
+from vibey.domain.engine.models.vibey_error import VibeyError
+from vibey.domain.engine.services.acp_modes import AcpModes
+from vibey.domain.engine.services.acp_settings import AcpSettings
+from vibey.domain.engine.services.hub_scope_support import HubScopeSupport
+from vibey.domain.engine.services.interfaces.acp_modes_interface import AcpModesInterface
 
 
 def test_observe_is_view_only_and_drive_never_contains_spend() -> None:
     modes = AcpModes(AcpSettings())
-    assert modes.scopes_for("observe", AGENT_DEFAULT_SCOPES) == {HubScope.VIEW}
+    assert modes.scopes_for("observe", HubScopeSupport.AGENT_DEFAULT_SCOPES) == {HubScope.VIEW}
     assert HubScope.SPEND not in modes.scopes_for("drive", frozenset(HubScope))
     # A mode governs what a prompt turn may do; keeping the session's own log is not a turn's
     # action, so `acp_sessions` is in no mode (the journal checks the hub's grant itself).
@@ -24,7 +27,9 @@ def test_observe_is_view_only_and_drive_never_contains_spend() -> None:
         HubScope.RUN,
     }
     # Nor is `web` (ADR-0102): no mode holds it, so no session fetches (see below).
-    assert AGENT_DEFAULT_SCOPES - modes.scopes_for("drive", frozenset(HubScope)) == {
+    assert HubScopeSupport.AGENT_DEFAULT_SCOPES - modes.scopes_for(
+        "drive", frozenset(HubScope)
+    ) == {
         HubScope.ACP_SESSIONS,
         HubScope.WEB,
     }
@@ -38,7 +43,10 @@ def test_a_search_is_a_read_to_a_mode_and_a_fetch_needs_web_in_the_mode_itself()
     web = HubScope.WEB
     for mode in ("observe", "drive"):
         assert modes.admits(
-            mode, scope=web, session_scope=HubScope.VIEW, agent_scopes=AGENT_DEFAULT_SCOPES
+            mode,
+            scope=web,
+            session_scope=HubScope.VIEW,
+            agent_scopes=HubScopeSupport.AGENT_DEFAULT_SCOPES,
         )
         assert not modes.admits(
             mode, scope=web, session_scope=web, agent_scopes=frozenset(HubScope)
@@ -48,15 +56,20 @@ def test_a_search_is_a_read_to_a_mode_and_a_fetch_needs_web_in_the_mode_itself()
             mode,
             scope=web,
             session_scope=HubScope.VIEW,
-            agent_scopes=AGENT_DEFAULT_SCOPES - {web},
+            agent_scopes=HubScopeSupport.AGENT_DEFAULT_SCOPES - {web},
         )
     for scope in HubScope:
         for mode in ("observe", "drive"):
             assert modes.admits(
-                mode, scope=scope, session_scope=scope, agent_scopes=AGENT_DEFAULT_SCOPES
-            ) == (scope in modes.scopes_for(mode, AGENT_DEFAULT_SCOPES))
+                mode,
+                scope=scope,
+                session_scope=scope,
+                agent_scopes=HubScopeSupport.AGENT_DEFAULT_SCOPES,
+            ) == (scope in modes.scopes_for(mode, HubScopeSupport.AGENT_DEFAULT_SCOPES))
     with pytest.raises(UnknownMode):
-        modes.admits("root", scope=web, session_scope=web, agent_scopes=AGENT_DEFAULT_SCOPES)
+        modes.admits(
+            "root", scope=web, session_scope=web, agent_scopes=HubScopeSupport.AGENT_DEFAULT_SCOPES
+        )
 
 
 def test_no_mode_ever_grants_spend_bump_or_workflows() -> None:
@@ -106,7 +119,7 @@ def test_available_follows_the_settings_in_their_order() -> None:
 def test_a_mode_the_settings_do_not_offer_is_unknown() -> None:
     modes = AcpModes(AcpSettings(modes=("observe",), default_mode="observe"))
     with pytest.raises(UnknownMode):
-        modes.scopes_for("drive", AGENT_DEFAULT_SCOPES)
+        modes.scopes_for("drive", HubScopeSupport.AGENT_DEFAULT_SCOPES)
     with pytest.raises(UnknownMode):
         modes.session_modes("drive")
 
@@ -114,7 +127,7 @@ def test_a_mode_the_settings_do_not_offer_is_unknown() -> None:
 def test_an_unknown_mode_id_is_refused_by_name() -> None:
     modes = AcpModes(AcpSettings())
     with pytest.raises(UnknownMode, match="spend") as error:
-        modes.scopes_for("spend", AGENT_DEFAULT_SCOPES)
+        modes.scopes_for("spend", HubScopeSupport.AGENT_DEFAULT_SCOPES)
     assert isinstance(error.value, VibeyError)
     with pytest.raises(UnknownMode):
         modes.session_modes("spend")

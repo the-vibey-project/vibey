@@ -1,7 +1,7 @@
 ---
 id: skill-spine-leaf-dominance-and-east-west-traffic-4fa9b06328
 purpose: spine leaf dominance and east west traffic
-source: src/vibey_tools/skills/plugins/network-engineering/skills/network-modern-stack/SKILL.md
+source: plugins/network-engineering/skills/network-modern-stack/SKILL.md
 requires: ["skill-the-protocol-stack-in-2026-301e97ecd3"]
 links: ["skill-ebpf-the-kernel-programmable-network-primitive-58e3bd207f"]
 ---

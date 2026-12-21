@@ -1,7 +1,7 @@
 ---
 id: skill-23-the-self-medication-problem-all-three-substances-b7c58974f1
 purpose: 23 the self medication problem all three substances
-source: src/vibey_tools/skills/plugins/physical-security-self-defense-and-firearms/skills/physsec-alcohol-tobacco-and-cannabis/SKILL.md
+source: plugins/physical-security-self-defense-and-firearms/skills/physsec-alcohol-tobacco-and-cannabis/SKILL.md
 requires: ["skill-22-tobacco-and-nicotine-f82870ddbe"]
 links: ["skill-where-to-go-next-pack-navigation-not-source-text-20f700094a"]
 ---

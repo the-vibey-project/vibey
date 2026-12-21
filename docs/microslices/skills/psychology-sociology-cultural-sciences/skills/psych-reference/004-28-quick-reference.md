@@ -1,7 +1,7 @@
 ---
 id: skill-28-quick-reference-1c4084e5cc
 purpose: 28 quick reference
-source: src/vibey_tools/skills/plugins/psychology-sociology-cultural-sciences/skills/psych-reference/SKILL.md
+source: plugins/psychology-sociology-cultural-sciences/skills/psych-reference/SKILL.md
 requires: ["skill-27-books-fca5835763"]
 links: ["skill-29-method-bafdfcca4d"]
 ---

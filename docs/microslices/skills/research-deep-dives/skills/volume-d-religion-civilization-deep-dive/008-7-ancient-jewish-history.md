@@ -1,7 +1,7 @@
 ---
 id: skill-7-ancient-jewish-history-26e316a1bc
 purpose: 7 ancient jewish history
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-d-religion-civilization-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-d-religion-civilization-deep-dive/SKILL.md
 requires: ["skill-6-protestant-history-and-culture-9280522226"]
 links: ["skill-8-the-first-200-300-years-of-christianity-f8b83c5595"]
 ---

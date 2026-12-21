@@ -1,7 +1,7 @@
 ---
 id: skill-3-stability-8073d7f5ca
 purpose: 3 stability
-source: src/vibey_tools/skills/plugins/maritime-engineering-and-building-ships/skills/ship-design-spiral-hydrostatics-stability-and-hull-form/SKILL.md
+source: plugins/maritime-engineering-and-building-ships/skills/ship-design-spiral-hydrostatics-stability-and-hull-form/SKILL.md
 requires: ["skill-2-buoyancy-and-hydrostatics-8e7d75234a"]
 links: ["skill-4-hull-form-de5eeaa61e"]
 ---

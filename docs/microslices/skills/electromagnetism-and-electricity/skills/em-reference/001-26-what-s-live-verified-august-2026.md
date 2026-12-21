@@ -1,7 +1,7 @@
 ---
 id: skill-26-what-s-live-verified-august-2026-1edda19ada
 purpose: 26 what s live verified august 2026
-source: src/vibey_tools/skills/plugins/electromagnetism-and-electricity/skills/em-reference/SKILL.md
+source: plugins/electromagnetism-and-electricity/skills/em-reference/SKILL.md
 requires: []
 links: ["skill-27-misconceptions-cec75af1c4"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-23-prep-and-renovation-roi-17df870c4a
 purpose: 23 prep and renovation roi
-source: src/vibey_tools/skills/plugins/home-valuation/skills/homeval-seller-playbook/SKILL.md
+source: plugins/home-valuation/skills/homeval-seller-playbook/SKILL.md
 requires: ["skill-22-pricing-strategy-19f77c4af2"]
 links: ["skill-24-marketing-offers-and-closing-33ded787d2"]
 ---

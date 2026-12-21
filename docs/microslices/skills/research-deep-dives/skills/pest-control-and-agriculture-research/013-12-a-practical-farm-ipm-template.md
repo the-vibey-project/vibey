@@ -1,7 +1,7 @@
 ---
 id: skill-12-a-practical-farm-ipm-template-c20b6cf44a
 purpose: 12 a practical farm ipm template
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/pest-control-and-agriculture-research/SKILL.md
+source: plugins/research-deep-dives/skills/pest-control-and-agriculture-research/SKILL.md
 requires: ["skill-11-common-myths-and-bad-practices-e702cb9339"]
 links: ["skill-bottom-line-b78047c755"]
 ---

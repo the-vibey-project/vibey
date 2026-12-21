@@ -1,7 +1,7 @@
 ---
 id: skill-mutation-testing-validating-your-test-suite-93dbce25ed
 purpose: mutation testing validating your test suite
-source: src/vibey_tools/skills/plugins/quality-engineering/skills/test-strategy/SKILL.md
+source: plugins/quality-engineering/skills/test-strategy/SKILL.md
 requires: ["skill-property-based-testing-with-hypothesis-00be087fe4"]
 links: ["skill-test-doubles-mock-vs-stub-vs-spy-vs-fake-08d5f98e2d"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-10-packaging-traceability-and-cold-chains-0a6dff16dc
 purpose: 10 packaging traceability and cold chains
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/actual-food-production-farm-to-food-research/SKILL.md
+source: plugins/research-deep-dives/skills/actual-food-production-farm-to-food-research/SKILL.md
 requires: ["skill-9-fermentation-preservation-and-cooking-c023b076e3"]
 links: ["skill-11-co-products-waste-and-circular-systems-dc06670cc9"]
 ---

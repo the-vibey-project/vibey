@@ -9,19 +9,18 @@ a CI step.
 
 import pytest
 
-from vibey.domain.config import ConfigError, DesignConfig, DesignInterviewConfig, parse_config
-from vibey.domain.design_default_scope import (
-    DEFAULT_SCOPE,
-    DESIGN_DEFAULT_SCOPE,
-    NARROWEST_DEFAULT,
-    DefaultScope,
-    DesignDefaultScopeGuard,
-    ScopedDefault,
+from vibey.domain.engine.models.config_error import ConfigError
+from vibey.domain.engine.models.default_scope import DefaultScope
+from vibey.domain.engine.models.design_config import DesignConfig
+from vibey.domain.engine.models.design_interview_config import (
+    DesignInterviewConfig,
 )
-from vibey.domain.interfaces import (
-    DesignConfigInterface,
+from vibey.domain.engine.models.scoped_default import ScopedDefault
+from vibey.domain.engine.services.config import Config
+from vibey.domain.engine.services.design_default_scope import DesignDefaultScope
+from vibey.domain.engine.services.design_default_scope_guard import DesignDefaultScopeGuard
+from vibey.domain.engine.services.interfaces.design_default_scope_guard_interface import (
     DesignDefaultScopeGuardInterface,
-    DesignInterviewConfigInterface,
 )
 
 INTAKE_998 = "docs(readme): add a table of contents to README.md"
@@ -53,7 +52,7 @@ def test_each_widening_question_from_998_defaults_to_no(question: str, model_def
     scoped = GUARD.scope(question, model_default, intake=INTAKE_998, policy=DefaultScope.NARROWEST)
 
     assert scoped.rewritten
-    assert scoped.default == NARROWEST_DEFAULT
+    assert scoped.default == DesignDefaultScope.NARROWEST_DEFAULT
     assert scoped.model_default == model_default
     assert scoped.reason is not None
     assert repr(model_default) in scoped.reason
@@ -220,8 +219,8 @@ def test_no_998_widening_question_is_mistaken_for_the_deliverable(
 
 
 def test_the_shared_guard_is_the_interface() -> None:
-    assert isinstance(DESIGN_DEFAULT_SCOPE, DesignDefaultScopeGuardInterface)
-    assert DEFAULT_SCOPE is DefaultScope.NARROWEST
+    assert isinstance(DesignDefaultScope.design_default_scope(), DesignDefaultScopeGuardInterface)
+    assert DesignDefaultScope.DEFAULT_SCOPE is DefaultScope.NARROWEST
 
 
 # -- [design.interview] default_scope ---------------------------------------------------
@@ -231,12 +230,12 @@ def test_nothing_declared_means_narrowest() -> None:
     config = DesignConfig.from_data({})
 
     assert config.interview.default_scope is DefaultScope.NARROWEST
-    assert isinstance(config, DesignConfigInterface)
-    assert isinstance(config.interview, DesignInterviewConfigInterface)
+    assert isinstance(config, DesignConfig)
+    assert isinstance(config.interview, DesignInterviewConfig)
 
 
 def test_the_model_scope_is_declared_in_the_design_interview_table() -> None:
-    config = parse_config(
+    config = Config.parse_config(
         {"project": {"name": "p"}, "design": {"interview": {"default_scope": "model"}}}
     )
 

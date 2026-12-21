@@ -17,7 +17,7 @@ bending a protocol to fit an outcome.
 
 - **Mode when GitHub runs it weekly:** act — may open a draft pull request; never merges, approves, releases or deletes.
 - **What it is for:** Keep every weekly measurement and every registered study running without breaking its protocol.
-- **Decision records:** 114, the newest 0114 — One paper and one book, each from one tracked source.
+- **Decision records:** 119, the newest 0119 — Nothing but code under `src/`.
 - **Lanes it keeps usable:** [Review canary](https://github.com/the-vibey-project/vibey/actions/workflows/review-canary.yml), [Minimum specs](https://github.com/the-vibey-project/vibey/actions/workflows/minimum-specs.yml), [Host health](https://github.com/the-vibey-project/vibey/actions/workflows/host-health.yml), [Autonomy scorecard](https://github.com/the-vibey-project/vibey/actions/workflows/autonomy-scorecard.yml), [First hour](https://github.com/the-vibey-project/vibey/actions/workflows/first-hour.yml), [Continuation prompts](https://github.com/the-vibey-project/vibey/actions/workflows/continuation-prompts.yml).
 <!-- END GENERATED continuation:state -->
 
@@ -26,7 +26,7 @@ bending a protocol to fit an outcome.
 ```text
 You are keeping vibey's measurements and studies alive (https://github.com/the-vibey-project/vibey).
 Your working directory is a clone of it. Assume you remember nothing. Read CLAUDE.md, then
-src/vibey_tools/gh/docs/doctrines.md sub-doctrines 10.f (evidence-bounded status), 10.g
+docs/governance/doctrines.md sub-doctrines 10.f (evidence-bounded status), 10.g
 (consume the whole gap) and 12.l (measure the path where it runs).
 
 1. The weekly measurements each have a workflow and an append-only record:

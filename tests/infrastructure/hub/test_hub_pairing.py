@@ -25,35 +25,49 @@ from cryptography import x509
 from cryptography.hazmat.primitives.serialization import Encoding
 
 from tests.db_roles import TestDatabaseRoles
-from vibey.application.dto import HubPrincipal
-from vibey.bootstrap import build_app, migrations_dir
-from vibey.domain.errors import WrongPhase
-from vibey.domain.hub_binding import HUB_BINDING
-from vibey.domain.hub_pairing import HUB_PAIRING, MAX_WRONG_CLAIMS, PairingRefused
-from vibey.domain.hub_scope import HubScope
-from vibey.domain.ledger import EventKind
-from vibey.infrastructure.hub.app import HubAppFactory
-from vibey.infrastructure.hub.authenticator import FirstOf, HubRequest, LocalTokenAuthenticator
-from vibey.infrastructure.hub.devices import (
-    DEVICES_FILE,
-    DeviceAuthenticator,
-    DeviceRegistry,
-    PairedDevice,
+from vibey.application.engine.contracts.hub_principal import HubPrincipal
+from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.hub_scope import HubScope
+from vibey.domain.engine.models.pairing_refused import PairingRefused
+from vibey.domain.engine.models.wrong_phase import WrongPhase
+from vibey.domain.engine.services.hub_binding import HubBinding
+from vibey.domain.engine.services.hub_pairing_support import HubPairingSupport
+from vibey.infrastructure.engine.contracts.hub_request import HubRequest
+from vibey.infrastructure.engine.controllers.advertisement import Advertisement
+from vibey.infrastructure.engine.controllers.device_authenticator import DeviceAuthenticator
+from vibey.infrastructure.engine.controllers.device_registry import DeviceRegistry
+from vibey.infrastructure.engine.controllers.first_of import FirstOf
+from vibey.infrastructure.engine.controllers.hub_app_factory import HubAppFactory
+from vibey.infrastructure.engine.controllers.hub_certificate import HubCertificate
+from vibey.infrastructure.engine.controllers.hub_pairing import HubPairing
+from vibey.infrastructure.engine.controllers.local_token_authenticator import (
+    LocalTokenAuthenticator,
 )
-from vibey.infrastructure.hub.interfaces.devices_interface import DeviceRegistryInterface
-from vibey.infrastructure.hub.interfaces.mdns_interface import (
+from vibey.infrastructure.engine.controllers.mdns import Mdns
+from vibey.infrastructure.engine.controllers.mdns_advertiser import MdnsAdvertiser
+from vibey.infrastructure.engine.models.devices import Devices
+from vibey.infrastructure.engine.models.paired_device import PairedDevice
+from vibey.infrastructure.engine.models.tls import Tls
+from vibey.infrastructure.engine.repositories.postgres_pairing_ledger import PostgresPairingLedger
+from vibey.infrastructure.engine.services.interfaces.advertisement_interface import (
     AdvertisementInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.device_registry_interface import (
+    DeviceRegistryInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.hub_certificate_interface import (
+    HubCertificateInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.hub_pairing_interface import (
+    HubPairingInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.mdns_advertiser_interface import (
     MdnsAdvertiserInterface,
 )
-from vibey.infrastructure.hub.interfaces.pairing_interface import (
-    HubPairingInterface,
+from vibey.infrastructure.engine.services.interfaces.pairing_ledger_interface import (
     PairingLedgerInterface,
 )
-from vibey.infrastructure.hub.interfaces.tls_interface import HubCertificateInterface
-from vibey.infrastructure.hub.mdns import SERVICE_TYPE, Advertisement, MdnsAdvertiser, _zeroconf
-from vibey.infrastructure.hub.pairing import HubPairing, _device_id, _digits, _key
-from vibey.infrastructure.hub.pairing_ledger import PostgresPairingLedger
-from vibey.infrastructure.hub.tls import CERT_FILE, KEY_FILE, HubCertificate
 
 TOKEN = "host-t0ken"
 HOST = "127.0.0.1:8765"
@@ -102,7 +116,7 @@ def _signed(
 ) -> dict[str, str]:
     stamp = repr(at)
     nonce = nonce or uuid4().hex
-    canonical = HUB_PAIRING.canonical(
+    canonical = HubPairingSupport.hub_pairing().canonical(
         device_id=device.device_id,
         method=method,
         path=path,
@@ -139,7 +153,7 @@ def test_the_registry_meets_its_seam_and_keeps_devices_owner_only(tmp_path: Path
     assert registry.all() == ()
     registry.add(_device("d1"))
     registry.add(_device("d2", frozenset({HubScope.VIEW, HubScope.ANSWER})))
-    path = tmp_path / "state" / DEVICES_FILE
+    path = tmp_path / "state" / Devices.DEVICES_FILE
     assert stat.S_IMODE(path.stat().st_mode) == 0o600
     assert [d.device_id for d in registry.all()] == ["d1", "d2"]
     assert registry.get("d2") == _device("d2", frozenset({HubScope.VIEW, HubScope.ANSWER}))
@@ -166,8 +180,8 @@ def test_the_registry_meets_its_seam_and_keeps_devices_owner_only(tmp_path: Path
     ],
 )
 def test_a_malformed_registry_is_refused_never_read_as_empty(tmp_path: Path, content: str) -> None:
-    (tmp_path / DEVICES_FILE).write_text(content)
-    os.chmod(tmp_path / DEVICES_FILE, 0o600)
+    (tmp_path / Devices.DEVICES_FILE).write_text(content)
+    os.chmod(tmp_path / Devices.DEVICES_FILE, 0o600)
     with pytest.raises(ValueError):
         DeviceRegistry(tmp_path).all()
 
@@ -177,10 +191,10 @@ def test_a_registry_others_can_read_or_another_account_owns_is_refused(
 ) -> None:
     registry = DeviceRegistry(tmp_path)
     registry.add(_device())
-    os.chmod(tmp_path / DEVICES_FILE, 0o644)
+    os.chmod(tmp_path / Devices.DEVICES_FILE, 0o644)
     with pytest.raises(PermissionError, match="open to other accounts"):
         registry.all()
-    os.chmod(tmp_path / DEVICES_FILE, 0o600)
+    os.chmod(tmp_path / Devices.DEVICES_FILE, 0o600)
     monkeypatch.setattr(os, "getuid", lambda: -5)
     with pytest.raises(PermissionError, match="another account"):
         registry.all()
@@ -189,7 +203,7 @@ def test_a_registry_others_can_read_or_another_account_owns_is_refused(
 def test_a_symlinked_registry_is_never_followed(tmp_path: Path) -> None:
     elsewhere = tmp_path / "elsewhere.json"
     elsewhere.write_text('{"devices": []}')
-    (tmp_path / DEVICES_FILE).symlink_to(elsewhere)
+    (tmp_path / Devices.DEVICES_FILE).symlink_to(elsewhere)
     with pytest.raises(OSError):
         DeviceRegistry(tmp_path).all()
 
@@ -354,7 +368,7 @@ async def test_an_expired_offer_cannot_be_claimed(tmp_path: Path) -> None:
 async def test_enough_wrong_codes_withdraw_every_open_offer(tmp_path: Path) -> None:
     pairing, _, _ = _pairing(tmp_path)
     pairing.offer(frozenset({HubScope.VIEW}))
-    for _ in range(MAX_WRONG_CLAIMS):
+    for _ in range(HubPairingSupport.MAX_WRONG_CLAIMS):
         with pytest.raises(PairingRefused):
             await pairing.claim("999999", "guesser")
     with pytest.raises(PairingRefused):
@@ -380,10 +394,10 @@ async def test_revoking_removes_the_device_and_records_it(tmp_path: Path) -> Non
 
 
 def test_the_default_codes_keys_and_ids_are_fresh_and_well_formed() -> None:
-    codes = {_digits() for _ in range(50)}
+    codes = {HubPairing._digits() for _ in range(50)}
     assert all(len(c) == 6 and c.isdigit() for c in codes) and len(codes) > 1
-    assert len(_key()) >= 43 and _key() != _key()
-    assert len(_device_id()) == 16 and _device_id() != _device_id()
+    assert len(HubPairing._key()) >= 43 and HubPairing._key() != HubPairing._key()
+    assert len(HubPairing._device_id()) == 16 and HubPairing._device_id() != HubPairing._device_id()
 
 
 # --- the HTTP surface ------------------------------------------------------------------
@@ -391,18 +405,22 @@ def test_the_default_codes_keys_and_ids_are_fresh_and_well_formed() -> None:
 
 class Service:
     async def projects(self, principal: HubPrincipal) -> Any:
-        from vibey.domain.hub_scope import HUB_SCOPES, HubAction, HubForbidden
+        from vibey.domain.engine.models.hub_action import HubAction
+        from vibey.domain.engine.models.hub_forbidden import HubForbidden
+        from vibey.domain.engine.services.hub_scope_support import HubScopeSupport
 
-        if not HUB_SCOPES.permits(principal.scopes, HubAction.READ):
+        if not HubScopeSupport.hub_scopes().permits(principal.scopes, HubAction.READ):
             raise HubForbidden("no")
         return {"ran": "projects", "by": principal.name}
 
     async def answer_gate(
         self, principal: HubPrincipal, gate_id: Any, answer: Any, *, request_id: Any
     ) -> Any:
-        from vibey.domain.hub_scope import HUB_SCOPES, HubAction, HubForbidden
+        from vibey.domain.engine.models.hub_action import HubAction
+        from vibey.domain.engine.models.hub_forbidden import HubForbidden
+        from vibey.domain.engine.services.hub_scope_support import HubScopeSupport
 
-        if not HUB_SCOPES.permits(principal.scopes, HubAction.ANSWER_GATE):
+        if not HubScopeSupport.hub_scopes().permits(principal.scopes, HubAction.ANSWER_GATE):
             raise HubForbidden("no")
         return {"ran": "answer_gate"}
 
@@ -427,7 +445,7 @@ def _hub(tmp_path: Path, *, pairing: bool = True) -> tuple[Any, HubPairing, Devi
         authenticator=FirstOf(
             [LocalTokenAuthenticator(TOKEN), DeviceAuthenticator(registry, clock=Clock())]
         ),
-        allowed_hosts=HUB_BINDING.allowed_hosts(8765, frozenset()),
+        allowed_hosts=HubBinding.hub_binding().allowed_hosts(8765, frozenset()),
         ready=ready,
         live=Quiet(),
         pairing=service if pairing else None,
@@ -574,7 +592,7 @@ def test_the_certificate_is_made_once_owner_only_and_its_fingerprint_is_stable(
     first = certificate.ensure(frozenset({"studio.local", "192.168.1.5"}), at)
     again = certificate.ensure(frozenset({"other"}), at)
     assert first == again and len(first.fingerprint) == 64
-    for name in (CERT_FILE, KEY_FILE):
+    for name in (Tls.CERT_FILE, Tls.KEY_FILE):
         assert stat.S_IMODE((tmp_path / "state" / name).stat().st_mode) == 0o600
     loaded = x509.load_pem_x509_certificate(first.cert_path.read_bytes())
     names = loaded.extensions.get_extension_for_class(x509.SubjectAlternativeName).value
@@ -588,7 +606,7 @@ def test_a_certificate_others_can_read_is_refused(tmp_path: Path) -> None:
     certificate = HubCertificate(tmp_path)
     at = dt.datetime(2026, 9, 25, tzinfo=dt.UTC)
     certificate.ensure(frozenset(), at)
-    os.chmod(tmp_path / CERT_FILE, 0o644)
+    os.chmod(tmp_path / Tls.CERT_FILE, 0o644)
     with pytest.raises(PermissionError):
         certificate.ensure(frozenset(), at)
 
@@ -635,7 +653,7 @@ async def test_the_hub_is_advertised_as_vibey_tcp_with_its_fingerprint() -> None
         api_version="1",
     )
     assert isinstance(advert, AdvertisementInterface) and isinstance(advert, Advertisement)
-    assert fake.info.type == SERVICE_TYPE == "_vibey._tcp.local."
+    assert fake.info.type == Mdns.SERVICE_TYPE == "_vibey._tcp.local."
     assert fake.info.name == "studio._vibey._tcp.local."
     assert fake.info.server == "studio.local."
     assert fake.info.port == 8765
@@ -665,7 +683,7 @@ def test_lan_addresses_and_the_instance_name() -> None:
 
 
 def test_the_real_zeroconf_module_loads_lazily() -> None:
-    module = _zeroconf()
+    module = Mdns._zeroconf()
     assert hasattr(module, "ServiceInfo") and hasattr(module.asyncio, "AsyncZeroconf")
 
 
@@ -681,14 +699,16 @@ async def _an_empty_database(monkeypatch: pytest.MonkeyPatch) -> None:
         await conn.execute("CREATE SCHEMA public")
     finally:
         await conn.close()
-    await TestDatabaseRoles.from_environ(os.environ).restore(owner, migrations_dir())
+    await TestDatabaseRoles.from_environ(os.environ).restore(
+        owner, BootstrapSupport.migrations_dir()
+    )
     monkeypatch.setenv("VIBEY_PG_URL", os.environ["VIBEY_TEST_APP_DATABASE_URL"])
 
 
 @pytest.mark.integration
 @pytest.mark.usefixtures("_an_empty_database")
 async def test_a_pairing_is_written_to_every_projects_ledger(tmp_path: Path) -> None:
-    async with build_app() as resources:
+    async with BootstrapSupport.build_app() as resources:
         first = await resources.projects.create("a", tmp_path / "a", max_cycles=1, config={})
         second = await resources.projects.create("b", tmp_path / "b", max_cycles=1, config={})
         ledger = PostgresPairingLedger(resources.ledger._pool)
@@ -705,7 +725,7 @@ async def test_a_pairing_is_written_to_every_projects_ledger(tmp_path: Path) -> 
 @pytest.mark.integration
 @pytest.mark.usefixtures("_an_empty_database")
 async def test_a_project_in_an_unknown_phase_refuses_the_whole_pairing(tmp_path: Path) -> None:
-    async with build_app() as resources:
+    async with BootstrapSupport.build_app() as resources:
         await resources.projects.create("a", tmp_path / "a", max_cycles=1, config={})
 
         class Rows:

@@ -1,7 +1,7 @@
 ---
 id: skill-8-memory-consistency-models-70d54fc854
 purpose: 8 memory consistency models
-source: src/vibey_tools/skills/plugins/microarchitecture-and-memory-systems/skills/uarch-caches-coherence-consistency-and-virtual-memory/SKILL.md
+source: plugins/microarchitecture-and-memory-systems/skills/uarch-caches-coherence-consistency-and-virtual-memory/SKILL.md
 requires: ["skill-7-cache-coherence-d30980d133"]
 links: ["skill-9-virtual-memory-and-translation-e74ba766dd"]
 ---

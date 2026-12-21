@@ -164,7 +164,7 @@ Three related `must`s, all of which decay silently rather than break.
 
 **Currency.** Every workspace member resolves `vibey-skills` and, where
 it applies, `vibey-bootstrap` from this repository (vibey declares
-`vibey-skills>=2.18,<3`, sourced from `src/vibey_tools/skills` via
+`vibey-skills>=2.18,<3`, sourced from `src/vibey/infrastructure/skills` via
 `tool.uv.sources`); and every AI request a run issues does so with the
 current skills loaded (`infrastructure/skills_context.py`, ADR-0031), not
 whatever was vendored months ago. The check is a pin-range diff against

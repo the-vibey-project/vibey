@@ -1,7 +1,7 @@
 ---
 id: skill-11-common-myths-and-bad-practices-e702cb9339
 purpose: 11 common myths and bad practices
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/pest-control-and-agriculture-research/SKILL.md
+source: plugins/research-deep-dives/skills/pest-control-and-agriculture-research/SKILL.md
 requires: ["skill-10-research-and-extension-workflow-8e6c4104c6"]
 links: ["skill-12-a-practical-farm-ipm-template-c20b6cf44a"]
 ---

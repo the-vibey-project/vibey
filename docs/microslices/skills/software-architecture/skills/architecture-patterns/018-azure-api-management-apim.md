@@ -1,7 +1,7 @@
 ---
 id: skill-azure-api-management-apim-8ef604f319
 purpose: azure api management apim
-source: src/vibey_tools/skills/plugins/software-architecture/skills/architecture-patterns/SKILL.md
+source: plugins/software-architecture/skills/architecture-patterns/SKILL.md
 requires: ["skill-data-lakes-lakehouses-0e973d9cf5"]
 links: ["skill-load-balancing-decision-matrix-75537f2ba4"]
 ---

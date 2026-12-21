@@ -1,7 +1,7 @@
 ---
 id: skill-22-heat-treatment-0304715c68
 purpose: 22 heat treatment
-source: src/vibey_tools/skills/plugins/working-with-wood-and-metal/skills/shop-welding-forging-heat-treatment-and-shop-setup/SKILL.md
+source: plugins/working-with-wood-and-metal/skills/shop-welding-forging-heat-treatment-and-shop-setup/SKILL.md
 requires: ["skill-21-forming-and-forging-1215ee924f"]
 links: ["skill-23-metal-finishing-676619ae72"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-document-cosmos-db-for-nosql-4cac6b32b5
 purpose: document cosmos db for nosql
-source: src/vibey_tools/skills/plugins/software-architecture/skills/architecture-patterns/SKILL.md
+source: plugins/software-architecture/skills/architecture-patterns/SKILL.md
 requires: ["skill-relational-rdbms-b5902985cf"]
 links: ["skill-key-value-redis-90e5ca50cb"]
 ---

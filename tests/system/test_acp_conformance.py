@@ -60,10 +60,16 @@ from tests.system.interfaces.acp_conformance_client_interface import (
 )
 from tests.system.interfaces.acp_isolated_agent_interface import IsolatedAcpAgentInterface
 from tests.system.interfaces.acp_stub_hub_interface import StubHubInterface
-from vibey.application.dto import HumanGateRecord, ProjectRecord
-from vibey.domain.gate_notice import GateNotice
-from vibey.domain.ledger import EventKind, LedgerEvent, Provenance, digest_event
-from vibey.domain.phase import Phase
+from vibey.application.engine.contracts.human_gate_record import HumanGateRecord
+from vibey.application.engine.contracts.project_record import ProjectRecord
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.ledger_event import LedgerEvent
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.services.gate_notice import GateNotice
+from vibey.domain.engine.services.ledger import Ledger
+
+pytestmark = pytest.mark.real_acp_user_config
 
 WAIT: Final = 30.0
 """The bound on every wait: met in well under a second on a healthy machine; only a broken
@@ -175,7 +181,7 @@ def _event(seq: int, kind: EventKind, phase: Phase, payload: Mapping[str, Any]) 
         provenance=Provenance.TRUSTED,
         produced_at=datetime.now(UTC),
         payload=dict(payload),
-        digest=digest_event(dict(payload)),
+        digest=Ledger.digest_event(dict(payload)),
     )
 
 

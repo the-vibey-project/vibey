@@ -6,9 +6,9 @@ from pathlib import Path
 
 import pytest
 
-from vibey.cli.interfaces.isolation_doctor_interface import IsolationDoctorInterface
-from vibey.cli.isolation_doctor import ISOLATION_DOCTOR, IsolationDoctor
-from vibey.domain.config import ConfigError
+from vibey.cli.engine.services.interfaces.isolation_doctor_interface import IsolationDoctorInterface
+from vibey.cli.engine.services.isolation_doctor import IsolationDoctor
+from vibey.domain.engine.models.config_error import ConfigError
 
 CONTAINER: dict[str, object] = {
     "isolation": {
@@ -66,7 +66,7 @@ def test_the_default_is_a_pass_that_says_what_it_means() -> None:
 
 
 def test_it_is_the_declared_interface() -> None:
-    assert isinstance(ISOLATION_DOCTOR, IsolationDoctorInterface)
+    assert isinstance(IsolationDoctor.isolation_doctor(), IsolationDoctorInterface)
 
 
 def test_a_level_with_no_runtime_fails() -> None:
@@ -178,11 +178,9 @@ def test_it_reads_the_folders_vibey_toml(tmp_path: Path, monkeypatch: pytest.Mon
 
 
 def test_the_runtime_defaults_to_the_one_on_path(monkeypatch: pytest.MonkeyPatch) -> None:
-    from vibey.infrastructure.container import runtime as module
+    import shutil
 
-    monkeypatch.setattr(
-        module.shutil, "which", lambda name: "/bin/podman" if name == "podman" else None
-    )
+    monkeypatch.setattr(shutil, "which", lambda name: "/bin/podman" if name == "podman" else None)
     runtime = Runtime()
     doctor = IsolationDoctor(config=lambda: CONTAINER, runner=runtime)
     lines, ok = doctor.doctor_lines()

@@ -1,7 +1,7 @@
 ---
 id: skill-4-asking-others-about-their-preferences-710ca9af0d
 purpose: 4 asking others about their preferences
-source: src/vibey_tools/skills/plugins/neurodiversity-at-work/skills/nd-workplace-communication-scripts/SKILL.md
+source: plugins/neurodiversity-at-work/skills/nd-workplace-communication-scripts/SKILL.md
 requires: ["skill-3-stating-your-own-preferences-50b6cf1002"]
 links: ["skill-5-getting-instructions-clear-and-in-writing-8698f535c4"]
 ---

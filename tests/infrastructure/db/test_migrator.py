@@ -8,17 +8,18 @@ import asyncpg
 import pytest
 import pytest_asyncio
 
-from vibey.infrastructure.db.interfaces import MigratorInterface
-from vibey.infrastructure.db.migration_catalog import MigrationCatalog
-from vibey.infrastructure.db.migrator import (
+from vibey.infrastructure.engine.models.invalid_migration_lock_timeout import (
     InvalidMigrationLockTimeout,
-    MigrationChecksumError,
-    MigrationInsideTransaction,
-    MigrationLockTimeout,
-    PostgresMigrator,
-    apply_migrations,
-    discover_migrations,
 )
+from vibey.infrastructure.engine.models.migration_checksum_error import MigrationChecksumError
+from vibey.infrastructure.engine.models.migration_inside_transaction import (
+    MigrationInsideTransaction,
+)
+from vibey.infrastructure.engine.models.migration_lock_timeout import MigrationLockTimeout
+from vibey.infrastructure.engine.repositories.migration_catalog import MigrationCatalog
+from vibey.infrastructure.engine.repositories.migrator import Migrator
+from vibey.infrastructure.engine.repositories.postgres_migrator import PostgresMigrator
+from vibey.infrastructure.engine.services.interfaces.migrator_interface import MigratorInterface
 
 MIGRATIONS_DIR = MigrationCatalog.packaged().directory
 LOCK_KEY = PostgresMigrator.LOCK_KEY
@@ -31,7 +32,7 @@ def _write_migration(tmp_path: Path, name: str, sql: str) -> Path:
 
 
 async def test_discover_migrations_returns_real_migrations_in_lexical_order() -> None:
-    migrations = discover_migrations(MIGRATIONS_DIR)
+    migrations = Migrator.discover_migrations(MIGRATIONS_DIR)
 
     versions = [m.version for m in migrations]
     assert versions == sorted(versions)
@@ -40,9 +41,9 @@ async def test_discover_migrations_returns_real_migrations_in_lexical_order() ->
 
 
 async def test_apply_all_real_migrations_to_a_fresh_database(pg_conn: asyncpg.Connection) -> None:
-    migrations = discover_migrations(MIGRATIONS_DIR)
+    migrations = Migrator.discover_migrations(MIGRATIONS_DIR)
 
-    applied = await apply_migrations(pg_conn, migrations)
+    applied = await Migrator.apply_migrations(pg_conn, migrations)
 
     assert applied == tuple(m.version for m in migrations)
 
@@ -71,8 +72,8 @@ async def test_apply_all_real_migrations_to_a_fresh_database(pg_conn: asyncpg.Co
 async def test_event_partition_migration_preserves_append_only_live_schema(
     pg_conn: asyncpg.Connection,
 ) -> None:
-    migrations = discover_migrations(MIGRATIONS_DIR)
-    await apply_migrations(pg_conn, tuple(m for m in migrations if m.version < "0013"))
+    migrations = Migrator.discover_migrations(MIGRATIONS_DIR)
+    await Migrator.apply_migrations(pg_conn, tuple(m for m in migrations if m.version < "0013"))
     project_id = await pg_conn.fetchval(
         "INSERT INTO project (name, repo_path, config) VALUES ($1, $2, '{}'::jsonb) RETURNING id",
         "partitioned",
@@ -89,7 +90,7 @@ async def test_event_partition_migration_preserves_append_only_live_schema(
     )
     assert old_seq == 1
 
-    await apply_migrations(pg_conn, migrations)
+    await Migrator.apply_migrations(pg_conn, migrations)
     assert (
         await pg_conn.fetchval("SELECT relkind FROM pg_class WHERE oid = 'event'::regclass") == b"p"
     )
@@ -130,18 +131,18 @@ async def test_event_partition_migration_preserves_append_only_live_schema(
 
 
 async def test_applying_migrations_twice_is_a_no_op(pg_conn: asyncpg.Connection) -> None:
-    migrations = discover_migrations(MIGRATIONS_DIR)
+    migrations = Migrator.discover_migrations(MIGRATIONS_DIR)
 
-    first = await apply_migrations(pg_conn, migrations)
-    second = await apply_migrations(pg_conn, migrations)
+    first = await Migrator.apply_migrations(pg_conn, migrations)
+    second = await Migrator.apply_migrations(pg_conn, migrations)
 
     assert first == tuple(m.version for m in migrations)
     assert second == ()
 
 
 async def test_applying_migrations_over_seeded_fixture_data(pg_conn: asyncpg.Connection) -> None:
-    migrations = discover_migrations(MIGRATIONS_DIR)
-    await apply_migrations(pg_conn, migrations)
+    migrations = Migrator.discover_migrations(MIGRATIONS_DIR)
+    await Migrator.apply_migrations(pg_conn, migrations)
 
     project_id = await pg_conn.fetchval(
         "INSERT INTO project (name, repo_path, config) VALUES ($1, $2, $3::jsonb) RETURNING id",
@@ -153,7 +154,7 @@ async def test_applying_migrations_over_seeded_fixture_data(pg_conn: asyncpg.Con
 
     # Re-applying over a database with real rows must still be a no-op, not
     # a destructive re-run.
-    applied_again = await apply_migrations(pg_conn, migrations)
+    applied_again = await Migrator.apply_migrations(pg_conn, migrations)
     assert applied_again == ()
 
     name = await pg_conn.fetchval("SELECT name FROM project WHERE id = $1", project_id)
@@ -165,15 +166,15 @@ async def test_edited_migration_fails_the_checksum_guard(
 ) -> None:
     original_sql = "CREATE TABLE t (id serial PRIMARY KEY);"
     path = _write_migration(tmp_path, "0001_t.sql", original_sql)
-    migrations = discover_migrations(tmp_path)
-    await apply_migrations(pg_conn, migrations)
+    migrations = Migrator.discover_migrations(tmp_path)
+    await Migrator.apply_migrations(pg_conn, migrations)
 
     # Edit the already-applied migration on disk.
     path.write_text("CREATE TABLE t (id serial PRIMARY KEY, extra text);")
-    edited_migrations = discover_migrations(tmp_path)
+    edited_migrations = Migrator.discover_migrations(tmp_path)
 
     with pytest.raises(MigrationChecksumError) as exc_info:
-        await apply_migrations(pg_conn, edited_migrations)
+        await Migrator.apply_migrations(pg_conn, edited_migrations)
 
     assert exc_info.value.version == "0001_t"
 
@@ -182,9 +183,9 @@ async def test_check_only_mode_does_not_apply_pending_migrations(
     pg_conn: asyncpg.Connection, tmp_path: Path
 ) -> None:
     _write_migration(tmp_path, "0001_t.sql", "CREATE TABLE t (id serial PRIMARY KEY);")
-    migrations = discover_migrations(tmp_path)
+    migrations = Migrator.discover_migrations(tmp_path)
 
-    applied = await apply_migrations(pg_conn, migrations, check_only=True)
+    applied = await Migrator.apply_migrations(pg_conn, migrations, check_only=True)
 
     assert applied == ()
     exists = await pg_conn.fetchval("SELECT EXISTS (SELECT 1 FROM pg_tables WHERE tablename = 't')")
@@ -195,14 +196,14 @@ async def test_check_only_mode_still_catches_a_checksum_mismatch(
     pg_conn: asyncpg.Connection, tmp_path: Path
 ) -> None:
     path = _write_migration(tmp_path, "0001_t.sql", "CREATE TABLE t (id serial PRIMARY KEY);")
-    migrations = discover_migrations(tmp_path)
-    await apply_migrations(pg_conn, migrations)
+    migrations = Migrator.discover_migrations(tmp_path)
+    await Migrator.apply_migrations(pg_conn, migrations)
 
     path.write_text("CREATE TABLE t (id serial PRIMARY KEY, extra text);")
-    edited_migrations = discover_migrations(tmp_path)
+    edited_migrations = Migrator.discover_migrations(tmp_path)
 
     with pytest.raises(MigrationChecksumError):
-        await apply_migrations(pg_conn, edited_migrations, check_only=True)
+        await Migrator.apply_migrations(pg_conn, edited_migrations, check_only=True)
 
 
 # --- The migration lock (#114): replicas that start together take turns. ---
@@ -265,11 +266,11 @@ async def test_two_starts_racing_on_one_database_apply_each_migration_once(
     # Slow enough that, unserialized, both starts read an empty applied set and
     # both try to create the table: without the lock this raises instead.
     _write_migration(tmp_path, "0001_slow.sql", "CREATE TABLE t (id int); SELECT pg_sleep(0.5);")
-    migrations = discover_migrations(tmp_path)
+    migrations = Migrator.discover_migrations(tmp_path)
 
     results = await asyncio.gather(
-        apply_migrations(pg_conn, migrations),
-        apply_migrations(other_conn, migrations),
+        Migrator.apply_migrations(pg_conn, migrations),
+        Migrator.apply_migrations(other_conn, migrations),
     )
 
     assert sorted(results) == [(), ("0001_slow",)]
@@ -281,7 +282,7 @@ async def test_a_second_start_waits_for_the_first_then_finds_the_schema_settled(
     pg_conn: asyncpg.Connection, other_conn: asyncpg.Connection, tmp_path: Path
 ) -> None:
     _write_migration(tmp_path, "0001_t.sql", "CREATE TABLE t (id int);")
-    migrations = discover_migrations(tmp_path)
+    migrations = Migrator.discover_migrations(tmp_path)
     waiter_pid = await _backend_pid(other_conn)
     await pg_conn.execute("SELECT pg_advisory_lock($1)", LOCK_KEY)
 
@@ -306,7 +307,7 @@ async def test_a_wedged_holder_fails_the_waiter_loudly_and_names_it(
     # 0.0001s is the case that matters: rounded down it would be 0ms, which
     # Postgres reads as "wait forever", and only the 10s guard would end it.
     _write_migration(tmp_path, "0001_t.sql", "CREATE TABLE t (id int);")
-    migrations = discover_migrations(tmp_path)
+    migrations = Migrator.discover_migrations(tmp_path)
     await pg_conn.execute("SELECT pg_advisory_lock($1)", LOCK_KEY)
     holder = await _backend_pid(pg_conn)
 
@@ -341,7 +342,7 @@ def test_the_timeout_names_no_holder_when_it_let_go_as_the_wait_ended() -> None:
 async def test_the_lock_is_released_after_a_run(
     pg_conn: asyncpg.Connection, other_conn: asyncpg.Connection
 ) -> None:
-    await apply_migrations(pg_conn, discover_migrations(MIGRATIONS_DIR))
+    await Migrator.apply_migrations(pg_conn, Migrator.discover_migrations(MIGRATIONS_DIR))
 
     assert await other_conn.fetchval("SELECT pg_try_advisory_lock($1)", LOCK_KEY) is True
     await other_conn.execute("SELECT pg_advisory_unlock($1)", LOCK_KEY)
@@ -353,7 +354,7 @@ async def test_the_lock_is_released_when_a_migration_fails(
     _write_migration(tmp_path, "0001_broken.sql", "SELECT * FROM no_such_table;")
 
     with pytest.raises(asyncpg.exceptions.UndefinedTableError):
-        await apply_migrations(pg_conn, discover_migrations(tmp_path))
+        await Migrator.apply_migrations(pg_conn, Migrator.discover_migrations(tmp_path))
 
     # A failed migration must not wedge every later start behind it.
     assert await other_conn.fetchval("SELECT pg_try_advisory_lock($1)", LOCK_KEY) is True
@@ -371,7 +372,9 @@ async def test_migrations_do_not_run_under_the_lock_wait_bound(
         "CREATE TABLE seen AS SELECT current_setting('lock_timeout') AS v;",
     )
 
-    await PostgresMigrator(lock_timeout_seconds=7).apply(pg_conn, discover_migrations(tmp_path))
+    await PostgresMigrator(lock_timeout_seconds=7).apply(
+        pg_conn, Migrator.discover_migrations(tmp_path)
+    )
 
     assert await pg_conn.fetchval("SELECT v FROM seen") == "0"
 
@@ -385,7 +388,7 @@ async def test_a_connection_inside_a_transaction_is_refused(
 
     async with pg_conn.transaction():
         with pytest.raises(MigrationInsideTransaction):
-            await apply_migrations(pg_conn, discover_migrations(tmp_path))
+            await Migrator.apply_migrations(pg_conn, Migrator.discover_migrations(tmp_path))
 
     assert await _table_exists(pg_conn, "t") is False
 

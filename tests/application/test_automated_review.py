@@ -5,33 +5,41 @@ from pathlib import Path
 from uuid import UUID, uuid4
 
 from tests.application.fakes import FakeJobRepository
-from vibey.application.dto import JobRecord
-from vibey.application.ports import Clock
-from vibey.application.review_demo_handler import (
-    AutomatedFinding,
-    AutomatedReviewRunner,
-    DesignSpecReader,
-    PhaseLedger,
-    ReviewArtifactWriter,
-    ReviewDemoHandler,
+from vibey.application.engine.contracts.job_record import JobRecord
+from vibey.application.engine.models.automated_finding import AutomatedFinding
+from vibey.application.engine.models.success import Success
+from vibey.application.engine.services.interfaces.automated_review_runner_interface import (
+    AutomatedReviewRunnerInterface,
 )
-from vibey.application.worker import Success
-from vibey.domain.effort import Effort
-from vibey.domain.job import JobState
-from vibey.domain.ledger import EventKind, LedgerEvent, Provenance
-from vibey.domain.phase import Phase
-from vibey.domain.review import Ambiguity, Severity
-from vibey.domain.spec import AcceptanceCriterion, DesignSpec
+from vibey.application.engine.services.interfaces.clock_interface import ClockInterface
+from vibey.application.engine.services.interfaces.design_spec_reader_interface import (
+    DesignSpecReaderInterface,
+)
+from vibey.application.engine.services.interfaces.phase_ledger_interface import PhaseLedgerInterface
+from vibey.application.engine.services.interfaces.review_artifact_writer_interface import (
+    ReviewArtifactWriterInterface,
+)
+from vibey.application.engine.services.review_demo_handler import ReviewDemoHandler
+from vibey.domain.engine.models.acceptance_criterion import AcceptanceCriterion
+from vibey.domain.engine.models.ambiguity import Ambiguity
+from vibey.domain.engine.models.effort import Effort
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.job_state import JobState
+from vibey.domain.engine.models.ledger_event import LedgerEvent
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.models.severity import Severity
+from vibey.domain.engine.services.design_spec import DesignSpec
 
 NOW = datetime(2026, 8, 15, tzinfo=UTC)
 
 
-class FixedClock(Clock):
+class FixedClock(ClockInterface):
     def now(self) -> datetime:
         return NOW
 
 
-class FakeSpecRepo(DesignSpecReader):
+class FakeSpecRepo(DesignSpecReaderInterface):
     def __init__(self, spec: DesignSpec | None = None) -> None:
         self.spec = spec
 
@@ -39,7 +47,7 @@ class FakeSpecRepo(DesignSpecReader):
         return self.spec
 
 
-class FakeReviewLedger(PhaseLedger):
+class FakeReviewLedger(PhaseLedgerInterface):
     def __init__(self, events: Sequence[LedgerEvent] = ()) -> None:
         self._events: list[LedgerEvent] = list(events)
         self.appended: list[tuple[EventKind, Mapping[str, object]]] = []
@@ -77,7 +85,7 @@ class FakeReviewLedger(PhaseLedger):
         )
 
 
-class FakeReviewArtifactWriter(ReviewArtifactWriter):
+class FakeReviewArtifactWriter(ReviewArtifactWriterInterface):
     def __init__(self) -> None:
         self.written: dict[str, str] = {}
         self.executables: list[str] = []
@@ -95,7 +103,7 @@ class FakeReviewArtifactWriter(ReviewArtifactWriter):
         return {k: Path(f"/mock/.vibey/runs/{cycle}/review/{k}") for k in artifacts}
 
 
-class FakeAutomatedReviewRunner(AutomatedReviewRunner):
+class FakeAutomatedReviewRunner(AutomatedReviewRunnerInterface):
     def __init__(self, findings: Sequence[AutomatedFinding] = ()) -> None:
         self.findings = tuple(findings)
 

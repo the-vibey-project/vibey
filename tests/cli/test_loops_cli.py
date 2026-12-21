@@ -15,28 +15,26 @@ from typing import Any
 import pytest
 from typer.testing import CliRunner
 
-from vibey.application.dto import EngineContext
-from vibey.application.loops import LoopCatalog
-from vibey.cli.interfaces.loops_interface import LoopsCommandInterface, LoopsPresenterInterface
-from vibey.cli.loops import (
-    LOOPS,
-    LOOPS_PRESENTER,
-    MALFORMED_SETTING,
-    LoopsCommand,
-    LoopsPresenter,
+from vibey.application.engine.contracts.engine_context import EngineContext
+from vibey.application.engine.services.loop_catalog import LoopCatalog
+from vibey.cli.engine.controllers.main import Main
+from vibey.cli.engine.services.interfaces.loops_command_interface import LoopsCommandInterface
+from vibey.cli.engine.services.interfaces.loops_presenter_interface import LoopsPresenterInterface
+from vibey.cli.engine.services.loops import Loops
+from vibey.cli.engine.services.loops_command import LoopsCommand
+from vibey.cli.engine.services.loops_presenter import LoopsPresenter
+from vibey.domain.engine.models.effort import Effort
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.engine_invocation import EngineInvocation
+from vibey.domain.engine.models.engine_tier import EngineTier
+from vibey.domain.engine.services.engine import Engine
+from vibey.domain.engine.services.engine_descriptor import EngineDescriptor
+from vibey.domain.engine.services.sovereign_model import SovereignModel
+from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
+    ClaudeloopLocalDescriptors,
 )
-from vibey.cli.main import app
-from vibey.domain.effort import Effort
-from vibey.domain.engine import (
-    RENAMED_ENGINES,
-    EngineDescriptor,
-    EngineId,
-    EngineInvocation,
-    EngineTier,
-)
-from vibey.domain.sovereign_model import DEFAULT_SOVEREIGN_TAG
-from vibey.infrastructure.engines.descriptors import CLAUDELOOP
-from vibey.infrastructure.engines.local_engines import LocalEndpointEnvironment, LocalEngineSettings
+from vibey.infrastructure.engine.services.local_endpoint_environment import LocalEndpointEnvironment
+from vibey.infrastructure.engine.services.local_engine_settings import LocalEngineSettings
 
 runner = CliRunner(env={"_TYPER_FORCE_DISABLE_TERMINAL": "1"})
 
@@ -99,7 +97,7 @@ def _in_a_directory_without_vibey_toml(tmp_path: Path, monkeypatch: pytest.Monke
 
 
 def _document(**env: str) -> dict[str, Any]:
-    result = runner.invoke(app, ["loops", "--json"], env={**CLEAN, **env})
+    result = runner.invoke(Main.app, ["loops", "--json"], env={**CLEAN, **env})
     assert result.exit_code == 0, result.output
     document: dict[str, Any] = json.loads(result.stdout)
     return document
@@ -112,8 +110,8 @@ def _engine(document: dict[str, Any], engine_id: str) -> dict[str, Any]:
 
 
 def test_the_shared_instances_satisfy_their_interfaces() -> None:
-    assert isinstance(LOOPS, LoopsCommandInterface)
-    assert isinstance(LOOPS_PRESENTER, LoopsPresenterInterface)
+    assert isinstance(Loops.loops(), LoopsCommandInterface)
+    assert isinstance(Loops.loops_presenter(), LoopsPresenterInterface)
 
 
 def test_the_document_has_the_contracts_shape_without_a_database() -> None:
@@ -225,7 +223,7 @@ def test_qwenloop_reads_as_the_contract_shows_it() -> None:
         "VIBEY_FEATURE_QWENLOOP",
         False,
     )
-    assert qwenloop["notes"] == [RENAMED_ENGINES[EngineId.QWENLOOP]]
+    assert qwenloop["notes"] == [Engine.renamed_engines()[EngineId.QWENLOOP]]
     assert qwenloop["repealed"] is False
     assert (qwenloop["cost_per_mtok_in"], qwenloop["cost_per_mtok_out"]) == (0.0, 0.0)
     assert qwenloop["default_model"] is None
@@ -415,7 +413,11 @@ def test_gptossloops_model_mirrors_how_the_model_reaches_it() -> None:
     nothing = (None, {None}, {OWN_CHOICE})
     assert _models() == nothing
     assert _models(VIBEY_OLLAMA_MODEL="qwen3-coder") == nothing
-    assert _models(**ENDPOINT) == (DEFAULT_SOVEREIGN_TAG, {DEFAULT_SOVEREIGN_TAG}, {""})
+    assert _models(**ENDPOINT) == (
+        SovereignModel.default_sovereign_tag(),
+        {SovereignModel.default_sovereign_tag()},
+        {""},
+    )
     assert _models(**ENDPOINT, VIBEY_OLLAMA_MODEL="qwen3-coder") == (
         "qwen3-coder",
         {"qwen3-coder"},
@@ -437,7 +439,7 @@ def test_qwenloops_model_is_its_own_unless_qwenloop_model_names_one() -> None:
 
 def test_environment_names_are_copied_and_never_their_values() -> None:
     result = runner.invoke(
-        app, ["loops", "--json"], env={**CLEAN, "ANTHROPIC_API_KEY": "sk-never-printed"}
+        Main.app, ["loops", "--json"], env={**CLEAN, "ANTHROPIC_API_KEY": "sk-never-printed"}
     )
 
     assert "sk-never-printed" not in result.stdout
@@ -449,7 +451,7 @@ def test_environment_names_are_copied_and_never_their_values() -> None:
 
 
 def test_the_table_says_what_each_effort_passes_and_how_to_switch_a_local_engine_on() -> None:
-    result = runner.invoke(app, ["loops"], env=CLEAN)
+    result = runner.invoke(Main.app, ["loops"], env=CLEAN)
 
     assert result.exit_code == 0, result.output
     lines = result.stdout.splitlines()
@@ -484,7 +486,7 @@ def test_the_table_says_what_each_effort_passes_and_how_to_switch_a_local_engine
         "web_search; no images, paste_images"
     ) in lines
     assert [line for line in lines if line.startswith("  note on ")] == [
-        f"  note on qwenloop: {RENAMED_ENGINES[EngineId.QWENLOOP]}"
+        f"  note on qwenloop: {Engine.renamed_engines()[EngineId.QWENLOOP]}"
     ]
     assert lines[-1] == (
         "Canon 8.b names claudeloop the paid default; the selector does not apply it yet, and "
@@ -536,7 +538,9 @@ def test_an_engine_that_declares_nothing_reports_every_fact_as_null() -> None:
 
 
 def test_a_loop_without_engines_says_so() -> None:
-    report = LoopCatalog().report([EngineContext(descriptor=CLAUDELOOP, enabled=True, run=())])
+    report = LoopCatalog().report(
+        [EngineContext(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, enabled=True, run=())]
+    )
 
     lines = LoopsPresenter().lines(report)
 
@@ -596,10 +600,10 @@ def test_a_malformed_setting_is_named_and_its_value_never_shown(
     if toml:
         (tmp_path / "vibey.toml").write_text(toml)
 
-    result = runner.invoke(app, ["loops", "--json"], env={**CLEAN, **env})
+    result = runner.invoke(Main.app, ["loops", "--json"], env={**CLEAN, **env})
 
     assert result.exit_code == 3
-    assert result.stderr.startswith(f"Error: {setting}: {MALFORMED_SETTING}")
+    assert result.stderr.startswith(f"Error: {setting}: {Loops.MALFORMED_SETTING}")
     for value in (SECRET, "424242"):
         assert value not in result.stdout and value not in result.stderr
 
@@ -614,7 +618,7 @@ def test_the_committed_golden_is_what_the_command_prints_in_its_fixed_environmen
 
         VIBEY_UPDATE_GOLDENS=1 uv run pytest tests/cli/test_loops_cli.py -k golden
     """
-    result = runner.invoke(app, ["loops", "--json"], env={**CLEAN, **GOLDEN_ENVIRONMENT})
+    result = runner.invoke(Main.app, ["loops", "--json"], env={**CLEAN, **GOLDEN_ENVIRONMENT})
     assert result.exit_code == 0, result.output
 
     if os.environ.get(UPDATE_GOLDENS) == "1":

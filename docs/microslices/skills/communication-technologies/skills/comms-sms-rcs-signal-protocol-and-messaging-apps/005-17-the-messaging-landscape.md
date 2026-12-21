@@ -1,7 +1,7 @@
 ---
 id: skill-17-the-messaging-landscape-ea19aee3ca
 purpose: 17 the messaging landscape
-source: src/vibey_tools/skills/plugins/communication-technologies/skills/comms-sms-rcs-signal-protocol-and-messaging-apps/SKILL.md
+source: plugins/communication-technologies/skills/comms-sms-rcs-signal-protocol-and-messaging-apps/SKILL.md
 requires: ["skill-16-the-signal-protocol-55e2dcd3cc"]
 links: ["skill-18-imessage-and-facetime-2c4813ad78"]
 ---

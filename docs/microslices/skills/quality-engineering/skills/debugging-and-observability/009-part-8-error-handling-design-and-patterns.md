@@ -1,7 +1,7 @@
 ---
 id: skill-part-8-error-handling-design-and-patterns-8d895d7b4d
 purpose: part 8 error handling design and patterns
-source: src/vibey_tools/skills/plugins/quality-engineering/skills/debugging-and-observability/SKILL.md
+source: plugins/quality-engineering/skills/debugging-and-observability/SKILL.md
 requires: ["skill-part-7-slo-based-burn-rate-alerting-040b76deff"]
 links: ["skill-part-9-distributed-debugging-f5a7245715"]
 ---

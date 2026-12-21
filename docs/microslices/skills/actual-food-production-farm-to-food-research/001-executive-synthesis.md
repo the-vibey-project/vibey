@@ -1,7 +1,7 @@
 ---
 id: skill-executive-synthesis-fff5451253
 purpose: executive synthesis
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/actual-food-production-farm-to-food-research/SKILL.md
+source: plugins/research-deep-dives/skills/actual-food-production-farm-to-food-research/SKILL.md
 requires: []
 links: ["skill-1-the-farm-to-food-chain-0df06c8c3f"]
 ---

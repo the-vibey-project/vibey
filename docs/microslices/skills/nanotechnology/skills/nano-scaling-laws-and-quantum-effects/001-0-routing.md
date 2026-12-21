@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-b60e061b68
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/nanotechnology/skills/nano-scaling-laws-and-quantum-effects/SKILL.md
+source: plugins/nanotechnology/skills/nano-scaling-laws-and-quantum-effects/SKILL.md
 requires: []
 links: ["skill-1-scaling-laws-d0b5b36f3c"]
 ---

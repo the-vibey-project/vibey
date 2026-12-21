@@ -15,32 +15,36 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
+import asyncpg
 import pytest
 
-from vibey.domain.local_database import LocalDatabaseNames, PgPass
-from vibey.infrastructure.db import local_database_setup as database_setup_module
-from vibey.infrastructure.db import postgres_admin as admin_module
-from vibey.infrastructure.db.database_setup import MigrationReport, OwnerMigration
-from vibey.infrastructure.db.interfaces.local_database_setup_interface import (
-    LocalDatabaseSetupInterface,
-    PassfileConnectorInterface,
-)
-from vibey.infrastructure.db.interfaces.pgpass_file_interface import PgPassFileInterface
-from vibey.infrastructure.db.interfaces.postgres_admin_interface import PostgresAdminInterface
-from vibey.infrastructure.db.ledger_guard import DatabaseEndpoints, LedgerGuardStatus
-from vibey.infrastructure.db.local_database_setup import (
-    DatabaseSetupRefused,
-    LocalDatabaseSetup,
+from vibey.domain.engine.services.local_database_names import LocalDatabaseNames
+from vibey.domain.engine.services.pg_pass import PgPass
+from vibey.infrastructure.engine.models.database_endpoints import DatabaseEndpoints
+from vibey.infrastructure.engine.models.database_setup_refused import DatabaseSetupRefused
+from vibey.infrastructure.engine.models.migration import Migration
+from vibey.infrastructure.engine.models.migration_report import MigrationReport
+from vibey.infrastructure.engine.models.passfile_connector import (
     PassfileConnector,
 )
-from vibey.infrastructure.db.migrator import Migration
-from vibey.infrastructure.db.pgpass_file import PgPassFile
-from vibey.infrastructure.db.postgres_admin import (
-    PostgresAdmin,
-    PostgresAdminFailed,
-    PostgresAdminUnavailable,
+from vibey.infrastructure.engine.models.postgres_admin_failed import PostgresAdminFailed
+from vibey.infrastructure.engine.models.postgres_admin_unavailable import PostgresAdminUnavailable
+from vibey.infrastructure.engine.models.postgres_command_result import PostgresCommandResult
+from vibey.infrastructure.engine.repositories.ledger_guard_status import LedgerGuardStatus
+from vibey.infrastructure.engine.repositories.local_database_setup import LocalDatabaseSetup
+from vibey.infrastructure.engine.repositories.owner_migration import OwnerMigration
+from vibey.infrastructure.engine.repositories.pg_pass_file import PgPassFile
+from vibey.infrastructure.engine.repositories.postgres_admin import PostgresAdmin
+from vibey.infrastructure.engine.services.interfaces.local_database_setup_interface import (
+    LocalDatabaseSetupInterface,
 )
-from vibey.infrastructure.postgres import PostgresCommandResult, PostgresLocalService
+from vibey.infrastructure.engine.services.interfaces.pg_pass_file_interface import (
+    PgPassFileInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.postgres_admin_interface import (
+    PostgresAdminInterface,
+)
+from vibey.infrastructure.engine.services.postgres_local_service import PostgresLocalService
 
 NAMES = LocalDatabaseNames("vibey", "vibey", "vibey_app", "localhost", 5432)
 SECRETS = ("owner-secret-1", "app-secret-2")
@@ -218,14 +222,14 @@ def test_the_default_runner_feeds_stdin_and_never_raises(monkeypatch: pytest.Mon
         seen.update(kwargs, argv=argv)
         return subprocess.CompletedProcess(argv, 0, stdout="out", stderr="err")
 
-    monkeypatch.setattr(admin_module.subprocess, "run", run)
+    monkeypatch.setattr(subprocess, "run", run)
     assert PostgresAdmin.run(("psql",), "SELECT 1") == PostgresCommandResult(0, "out", "err")
     assert seen["input"] == "SELECT 1" and seen["cwd"] == "/" and seen["text"] is True
 
     def fail(*_args: object, **_kwargs: object) -> object:
         raise subprocess.TimeoutExpired(cmd="psql", timeout=1)
 
-    monkeypatch.setattr(admin_module.subprocess, "run", fail)
+    monkeypatch.setattr(subprocess, "run", fail)
     assert PostgresAdmin.run(("psql",), "").returncode == 1
 
 
@@ -389,7 +393,7 @@ def test_an_unrecognised_survey_line_is_ignored() -> None:
 
 
 def _entry(user: str, password: str) -> Any:
-    from vibey.domain.local_database import PgPassEntry
+    from vibey.domain.engine.models.pg_pass_entry import PgPassEntry
 
     return PgPassEntry("localhost", 5432, "vibey", user, password)
 
@@ -410,9 +414,9 @@ def test_the_default_migration_reads_the_password_file_it_was_given(
         seen.update(kwargs, dsn=dsn)
         return "connection"
 
-    monkeypatch.setattr(database_setup_module.asyncpg, "connect", connect)
+    monkeypatch.setattr(asyncpg, "connect", connect)
     connector = PassfileConnector(Path("/p/.pgpass"))
-    assert isinstance(connector, PassfileConnectorInterface)
+    assert isinstance(connector, PassfileConnector)
     import asyncio
 
     assert asyncio.run(connector("postgresql://vibey@localhost:5432/vibey")) == "connection"

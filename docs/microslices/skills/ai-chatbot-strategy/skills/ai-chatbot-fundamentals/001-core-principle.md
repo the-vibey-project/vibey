@@ -1,7 +1,7 @@
 ---
 id: skill-core-principle-2dd54967bd
 purpose: core principle
-source: src/vibey_tools/skills/plugins/ai-chatbot-strategy/skills/ai-chatbot-fundamentals/SKILL.md
+source: plugins/ai-chatbot-strategy/skills/ai-chatbot-fundamentals/SKILL.md
 requires: []
 links: ["skill-part-1-what-ai-actually-is-93651246a1"]
 ---

@@ -14,17 +14,21 @@ from pathlib import Path
 
 import pytest
 
-from vibey.application.interfaces.session_web_principals_interface import (
+from vibey.application.engine.services.interfaces.session_token_files_interface import (
     SessionTokenFilesInterface,
+)
+from vibey.application.engine.services.interfaces.session_token_source_interface import (
     SessionTokenSourceInterface,
 )
-from vibey.domain.errors import SessionGrantRefused
-from vibey.infrastructure.hub.interfaces.session_token_store_interface import (
+from vibey.domain.engine.models.session_grant_refused import SessionGrantRefused
+from vibey.infrastructure.engine.controllers.secrets_session_token_source import (
+    SecretsSessionTokenSource,
+)
+from vibey.infrastructure.engine.models.local_token import LocalToken
+from vibey.infrastructure.engine.repositories.session_token_store import SessionTokenStore
+from vibey.infrastructure.engine.services.interfaces.session_token_store_interface import (
     SessionTokenStoreInterface,
 )
-from vibey.infrastructure.hub.local_token import TOKEN_BYTES
-from vibey.infrastructure.hub.session_token_source import SecretsSessionTokenSource
-from vibey.infrastructure.hub.session_token_store import WEB_TOKEN_FILE, SessionTokenStore
 
 pytestmark = pytest.mark.skipif(os.name != "posix", reason="file modes are POSIX")
 
@@ -56,7 +60,7 @@ def test_write_makes_an_owner_only_file_in_an_owner_only_folder(tmp_path: Path) 
     finally:
         os.umask(old)
 
-    assert path == folder / WEB_TOKEN_FILE == folder / "web-token"
+    assert path == folder / SessionTokenStore.WEB_TOKEN_FILE == folder / "web-token"
     assert path.read_text() == TOKEN
     assert _mode(path) == 0o600
     assert _mode(folder) == 0o700
@@ -71,7 +75,7 @@ def test_write_refuses_a_file_that_is_already_there_and_leaves_it(tmp_path: Path
     with pytest.raises(SessionGrantRefused, match="already") as refused:
         store.write(folder, "tok-other")
 
-    assert (folder / WEB_TOKEN_FILE).read_text() == TOKEN
+    assert (folder / SessionTokenStore.WEB_TOKEN_FILE).read_text() == TOKEN
     assert TOKEN not in str(refused.value)
     assert "tok-other" not in str(refused.value)
 
@@ -79,7 +83,9 @@ def test_write_refuses_a_file_that_is_already_there_and_leaves_it(tmp_path: Path
 def test_write_refuses_a_symlink_where_the_file_goes(tmp_path: Path) -> None:
     folder = _run_folder(tmp_path)
     target = tmp_path / "elsewhere"
-    (folder / WEB_TOKEN_FILE).symlink_to(target)  # dangling: O_EXCL still refuses it
+    (folder / SessionTokenStore.WEB_TOKEN_FILE).symlink_to(
+        target
+    )  # dangling: O_EXCL still refuses it
 
     with pytest.raises(SessionGrantRefused, match="already"):
         SessionTokenStore().write(folder, TOKEN)
@@ -95,7 +101,7 @@ def test_write_refuses_a_folder_open_to_other_accounts(tmp_path: Path, mode: int
     with pytest.raises(SessionGrantRefused, match="open to other accounts"):
         SessionTokenStore().write(folder, TOKEN)
 
-    assert not (folder / WEB_TOKEN_FILE).exists()
+    assert not (folder / SessionTokenStore.WEB_TOKEN_FILE).exists()
 
 
 def test_write_refuses_a_folder_that_is_a_symlink(tmp_path: Path) -> None:
@@ -106,7 +112,7 @@ def test_write_refuses_a_folder_that_is_a_symlink(tmp_path: Path) -> None:
     with pytest.raises(SessionGrantRefused, match="not a folder"):
         SessionTokenStore().write(link, TOKEN)
 
-    assert not (real / WEB_TOKEN_FILE).exists()
+    assert not (real / SessionTokenStore.WEB_TOKEN_FILE).exists()
 
 
 def test_write_refuses_a_file_where_the_folder_should_be(tmp_path: Path) -> None:
@@ -140,7 +146,7 @@ def test_a_short_write_takes_the_file_away_and_names_only_the_path(tmp_path: Pat
     with pytest.raises(OSError, match="short write") as failed:
         store.write(folder, TOKEN)
 
-    assert not (folder / WEB_TOKEN_FILE).exists()
+    assert not (folder / SessionTokenStore.WEB_TOKEN_FILE).exists()
     assert TOKEN not in str(failed.value)
 
 
@@ -153,7 +159,7 @@ def test_a_failing_write_takes_the_file_away(tmp_path: Path) -> None:
     with pytest.raises(OSError, match="no space"):
         SessionTokenStore(write=broken).write(folder, TOKEN)
 
-    assert not (folder / WEB_TOKEN_FILE).exists()
+    assert not (folder / SessionTokenStore.WEB_TOKEN_FILE).exists()
 
 
 def test_read_refuses_a_file_open_to_other_accounts(tmp_path: Path) -> None:
@@ -191,7 +197,7 @@ def test_read_refuses_a_symlink(tmp_path: Path) -> None:
 
 def test_read_refuses_something_that_is_not_a_regular_file(tmp_path: Path) -> None:
     folder = _run_folder(tmp_path)
-    inner = folder / WEB_TOKEN_FILE
+    inner = folder / SessionTokenStore.WEB_TOKEN_FILE
     inner.mkdir(mode=0o700)
 
     with pytest.raises(SessionGrantRefused, match="not a regular file"):
@@ -200,12 +206,12 @@ def test_read_refuses_something_that_is_not_a_regular_file(tmp_path: Path) -> No
 
 def test_read_of_a_missing_file_is_a_missing_file(tmp_path: Path) -> None:
     with pytest.raises(FileNotFoundError):
-        SessionTokenStore().read(tmp_path / WEB_TOKEN_FILE)
+        SessionTokenStore().read(tmp_path / SessionTokenStore.WEB_TOKEN_FILE)
 
 
 def test_read_refuses_an_empty_file(tmp_path: Path) -> None:
     folder = _run_folder(tmp_path)
-    path = folder / WEB_TOKEN_FILE
+    path = folder / SessionTokenStore.WEB_TOKEN_FILE
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     os.close(fd)
 
@@ -227,7 +233,7 @@ def test_remove_leaves_a_symlink_and_what_it_points_at(tmp_path: Path) -> None:
     folder = _run_folder(tmp_path)
     target = tmp_path / "precious"
     target.write_text("keep me")
-    link = folder / WEB_TOKEN_FILE
+    link = folder / SessionTokenStore.WEB_TOKEN_FILE
     link.symlink_to(target)
 
     assert SessionTokenStore().remove(link) is False
@@ -237,7 +243,7 @@ def test_remove_leaves_a_symlink_and_what_it_points_at(tmp_path: Path) -> None:
 
 def test_remove_leaves_a_folder(tmp_path: Path) -> None:
     folder = _run_folder(tmp_path)
-    inner = folder / WEB_TOKEN_FILE
+    inner = folder / SessionTokenStore.WEB_TOKEN_FILE
     inner.mkdir()
 
     assert SessionTokenStore().remove(inner) is False
@@ -266,7 +272,7 @@ def test_remove_of_a_path_that_cannot_be_looked_at_says_so(
 
     monkeypatch.setattr(os, "lstat", refuse)
 
-    assert SessionTokenStore().remove(tmp_path / WEB_TOKEN_FILE) is False
+    assert SessionTokenStore().remove(tmp_path / SessionTokenStore.WEB_TOKEN_FILE) is False
 
 
 def test_the_token_source_asks_for_the_hub_token_strength() -> None:
@@ -279,8 +285,8 @@ def test_the_token_source_asks_for_the_hub_token_strength() -> None:
     source = SecretsSessionTokenSource(make=make)
 
     assert isinstance(source, SessionTokenSourceInterface)
-    assert source.token() == f"fixed-{TOKEN_BYTES}"
-    assert asked == [TOKEN_BYTES] == [32]
+    assert source.token() == f"fixed-{LocalToken.TOKEN_BYTES}"
+    assert asked == [LocalToken.TOKEN_BYTES] == [32]
 
 
 def test_remove_of_a_file_removed_meanwhile_counts_as_gone(

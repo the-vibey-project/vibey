@@ -1,7 +1,7 @@
 ---
 id: skill-failure-modes-f720f77f5f
 purpose: failure modes
-source: src/vibey_tools/skills/plugins/loving-people-well/skills/release-and-surrender/SKILL.md
+source: plugins/loving-people-well/skills/release-and-surrender/SKILL.md
 requires: ["skill-operational-checklist-ded220eea8"]
 links: []
 ---

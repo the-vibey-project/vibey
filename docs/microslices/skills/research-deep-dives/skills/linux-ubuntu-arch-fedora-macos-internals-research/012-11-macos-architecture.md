@@ -1,7 +1,7 @@
 ---
 id: skill-11-macos-architecture-5d8323ef3a
 purpose: 11 macos architecture
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/linux-ubuntu-arch-fedora-macos-internals-research/SKILL.md
+source: plugins/research-deep-dives/skills/linux-ubuntu-arch-fedora-macos-internals-research/SKILL.md
 requires: ["skill-10-creating-a-linux-distribution-989269e9ff"]
 links: ["skill-12-macos-system-extensions-security-and-testing-ffe1d44418"]
 ---

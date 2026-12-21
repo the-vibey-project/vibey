@@ -1,7 +1,7 @@
 ---
 id: skill-1-ac-power-fundamentals-de6d548b4f
 purpose: 1 ac power fundamentals
-source: src/vibey_tools/skills/plugins/power-engineering/skills/power-ac-fundamentals-generation-and-grid/SKILL.md
+source: plugins/power-engineering/skills/power-ac-fundamentals-generation-and-grid/SKILL.md
 requires: ["skill-0-routing-b206ad1044"]
 links: ["skill-2-generation-368d484124"]
 ---

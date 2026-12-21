@@ -1,7 +1,7 @@
 ---
 id: skill-4-epistemic-method-triangulation-and-verification-5fd1923fbd
 purpose: 4 epistemic method triangulation and verification
-source: src/vibey_tools/skills/plugins/individual-social-philosophy/skills/foundations-and-methodology/SKILL.md
+source: plugins/individual-social-philosophy/skills/foundations-and-methodology/SKILL.md
 requires: ["skill-3-the-christological-precedent-john-2-23-25-88e9be9b25"]
 links: []
 ---

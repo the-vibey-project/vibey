@@ -1,7 +1,7 @@
 ---
 id: skill-8-the-learning-layer-1149b8d707
 purpose: 8 the learning layer
-source: src/vibey_tools/skills/plugins/robotics-software/skills/robotics-learning-simulation-and-fleets/SKILL.md
+source: plugins/robotics-software/skills/robotics-learning-simulation-and-fleets/SKILL.md
 requires: []
 links: ["skill-9-simulation-and-sim-to-real-42fee9aa6e"]
 ---

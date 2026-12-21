@@ -1,7 +1,7 @@
 ---
 id: skill-15-governance-funding-and-the-human-network-9585c31b09
 purpose: 15 governance funding and the human network
-source: src/vibey_tools/skills/plugins/tor-and-onion-networks/skills/tor-ecosystem-alternatives-and-governance/SKILL.md
+source: plugins/tor-and-onion-networks/skills/tor-ecosystem-alternatives-and-governance/SKILL.md
 requires: ["skill-14-tor-vs-the-alternatives-i2p-mixnets-vpns-9309c7745e"]
 links: ["skill-16-the-reference-shelf-4ee5cf37c1"]
 ---

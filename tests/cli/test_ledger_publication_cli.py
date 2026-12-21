@@ -15,31 +15,34 @@ import asyncpg
 import pytest
 from typer.testing import CliRunner
 
-from vibey.application.ledger_publication import (
-    LedgerShard,
-    LedgerSitePlan,
-    ShardHeader,
-    ShardHolding,
-)
-from vibey.bootstrap import AppResources, build_app, database_url
-from vibey.cli.interfaces import (
+from vibey.application.engine.models.ledger_shard import LedgerShard
+from vibey.application.engine.models.ledger_site_plan import LedgerSitePlan
+from vibey.application.engine.models.shard_header import ShardHeader
+from vibey.application.engine.models.shard_holding import ShardHolding
+from vibey.bootstrap.engine.models.app_resources import AppResources
+from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
+from vibey.cli.engine.controllers.main import Main
+from vibey.cli.engine.services.interfaces.ledger_export_command_interface import (
     LedgerExportCommandInterface,
+)
+from vibey.cli.engine.services.interfaces.ledger_site_command_interface import (
     LedgerSiteCommandInterface,
+)
+from vibey.cli.engine.services.interfaces.publication_presenter_interface import (
     PublicationPresenterInterface,
 )
-from vibey.cli.ledger_publication import (
-    LEDGER_EXPORT,
-    LEDGER_SITE,
-    PRESENTER,
-    LedgerExportCommand,
-)
-from vibey.cli.main import app
-from vibey.domain.engine import EngineId
-from vibey.domain.ledger import EventKind, LedgerEvent, Provenance, digest_event
-from vibey.domain.ledger_chain import LEDGER_CHAIN
-from vibey.domain.phase import Phase
-from vibey.domain.publication_policy import TrimCounts, WithheldReason
-from vibey.infrastructure.engines.tailer import LedgerEventDraft
+from vibey.cli.engine.services.ledger_export_command import LedgerExportCommand
+from vibey.cli.engine.services.ledger_publication_support import LedgerPublicationSupport
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.ledger_event import LedgerEvent
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.models.withheld_reason import WithheldReason
+from vibey.domain.engine.services.ledger import Ledger
+from vibey.domain.engine.services.ledger_chain import LedgerChain
+from vibey.domain.engine.services.trim_counts import TrimCounts
+from vibey.infrastructure.engine.models.ledger_event_draft import LedgerEventDraft
 
 # See tests/cli/test_operational_commands.py: CI's GITHUB_ACTIONS makes typer
 # embed ANSI codes in help and errors; plain substring checks need it off.
@@ -55,7 +58,7 @@ async def database(monkeypatch: pytest.MonkeyPatch) -> None:
         f"postgresql://{os.environ.get('USER', 'postgres')}@localhost:5432/vibey_test",
     )
     monkeypatch.setenv("VIBEY_PG_URL", url)
-    conn = await asyncpg.connect(database_url())
+    conn = await asyncpg.connect(BootstrapSupport.database_url())
     await conn.execute("DROP SCHEMA IF EXISTS public CASCADE")
     await conn.execute("CREATE SCHEMA IF NOT EXISTS public")
     await conn.close()
@@ -75,14 +78,14 @@ def _draft(project_id: UUID, minute: int, **overrides: object) -> LedgerEventDra
         "provenance": Provenance.TRUSTED,
         "produced_at": T0 + timedelta(minutes=minute),
         "payload": payload,
-        "digest": digest_event(payload),  # type: ignore[arg-type]
+        "digest": Ledger.digest_event(payload),  # type: ignore[arg-type]
     }
     fields.update(overrides)
     return LedgerEventDraft(**fields)  # type: ignore[arg-type]
 
 
 async def _seed(repo: Path) -> tuple[UUID, tuple[LedgerEvent, ...]]:
-    async with build_app() as resources:
+    async with BootstrapSupport.build_app() as resources:
         project = await resources.projects.create(
             "greeter", repo, max_cycles=5, config={"project": {"name": "greeter"}}
         )
@@ -110,14 +113,16 @@ async def _seed(repo: Path) -> tuple[UUID, tuple[LedgerEvent, ...]]:
 
 
 def _run(*args: str) -> tuple[int, str]:
-    result = runner.invoke(app, ["ledger", *args])
+    result = runner.invoke(Main.app, ["ledger", *args])
     return result.exit_code, result.output
 
 
 def test_the_commands_satisfy_their_seams() -> None:
-    assert isinstance(LEDGER_EXPORT, LedgerExportCommandInterface)
-    assert isinstance(LEDGER_SITE, LedgerSiteCommandInterface)
-    assert isinstance(PRESENTER, PublicationPresenterInterface)
+    assert isinstance(
+        LedgerPublicationSupport.ledger_export_instance(), LedgerExportCommandInterface
+    )
+    assert isinstance(LedgerPublicationSupport.ledger_site_instance(), LedgerSiteCommandInterface)
+    assert isinstance(LedgerPublicationSupport.presenter(), PublicationPresenterInterface)
 
 
 # -- export, then site ------------------------------------------------------------------
@@ -143,7 +148,7 @@ def test_export_then_site_publishes_the_policys_projection(tmp_path: Path) -> No
         "from published records: 1 field(s) withheld, 1 absolute path(s) and 0 email "
         "address(es) stripped, 0 record(s) with a credential redacted"
     )
-    head = LEDGER_CHAIN.verify(pid, events).head
+    head = LedgerChain.ledger_chain().verify(pid, events).head
     assert lines[3] == f"chain head {head} at seq 3, verified"
 
     site = tmp_path / "site"
@@ -198,7 +203,7 @@ def _shard_file(tmp_path: Path) -> Path:
             provenance=Provenance.TRUSTED,
             produced_at=T0,
             payload={"title": "t"},
-            digest=digest_event({"title": "t"}),
+            digest=Ledger.digest_event({"title": "t"}),
         ),
     )
 
@@ -235,7 +240,7 @@ def test_operator_billing_export_keeps_metered_usage_for_forecast(tmp_path: Path
             provenance=Provenance.AGENT,
             produced_at=T0,
             payload={"cost_usd": 2.5, "text": "private output"},
-            digest=digest_event({"cost_usd": 2.5, "text": "private output"}),
+            digest=Ledger.digest_event({"cost_usd": 2.5, "text": "private output"}),
         ),
         LedgerEvent(
             event_id=UUID(int=12),
@@ -251,7 +256,7 @@ def test_operator_billing_export_keeps_metered_usage_for_forecast(tmp_path: Path
             provenance=Provenance.TRUSTED,
             produced_at=T0 + timedelta(seconds=5),
             payload={"dollars": 1.5, "turns": 3},
-            digest=digest_event({"dollars": 1.5, "turns": 3}),
+            digest=Ledger.digest_event({"dollars": 1.5, "turns": 3}),
         ),
     )
 
@@ -351,7 +356,9 @@ def _header(**changes: object) -> ShardHeader:
 
 
 def test_the_presenter_counts_every_reason_and_every_trim() -> None:
-    lines = PRESENTER.exported(LedgerShard(header=_header(), records=()), Path("s.jsonl"))
+    lines = LedgerPublicationSupport.presenter().exported(
+        LedgerShard(header=_header(), records=()), Path("s.jsonl")
+    )
     assert lines == [
         f"exported 4 of 9 ledger event(s) of project greeter ({PROJECT}) to s.jsonl",
         "5 events withheld by policy (2 untrusted provenance, 2 engine chatter, "
@@ -364,7 +371,7 @@ def test_the_presenter_counts_every_reason_and_every_trim() -> None:
 
 def test_the_presenter_says_when_the_chain_walk_disagreed() -> None:
     shard = LedgerShard(header=_header(chain_findings=2), records=())
-    assert PRESENTER.exported(shard, Path("s"))[-1] == (
+    assert LedgerPublicationSupport.presenter().exported(shard, Path("s"))[-1] == (
         f"chain head {'ab' * 32} at seq 9: the ledger's chain walk found 2 disagreement(s), "
         "so the head is published unverified"
     )
@@ -373,7 +380,7 @@ def test_the_presenter_says_when_the_chain_walk_disagreed() -> None:
 def test_the_presenter_says_an_empty_ledger_is_anchored_at_genesis() -> None:
     header = _header(ledger_first_seq=None, ledger_last_seq=None, ledger_event_count=0)
     shard = LedgerShard(header=header, records=())
-    assert PRESENTER.exported(shard, Path("s"))[-1] == (
+    assert LedgerPublicationSupport.presenter().exported(shard, Path("s"))[-1] == (
         f"chain head {'ab' * 32} at genesis (the ledger is empty), verified"
     )
 
@@ -382,7 +389,7 @@ def test_the_presenter_describes_a_built_site() -> None:
     plan = LedgerSitePlan(
         shard=LedgerShard(header=_header(), records=()), documents=MappingProxyType({})
     )
-    assert PRESENTER.built(plan, Path("site"))[0] == (
+    assert LedgerPublicationSupport.presenter().built(plan, Path("site"))[0] == (
         f"built the JSON surface of project greeter ({PROJECT}) in site: 4 record "
         "document(s), an index and a manifest"
     )

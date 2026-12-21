@@ -1,7 +1,7 @@
 ---
 id: skill-15-debugging-hardware-4fc0818311
 purpose: 15 debugging hardware
-source: src/vibey_tools/skills/plugins/electrical-engineering/skills/ee-test-selection-safety-and-debugging/SKILL.md
+source: plugins/electrical-engineering/skills/ee-test-selection-safety-and-debugging/SKILL.md
 requires: ["skill-14-safety-41d60f128d"]
 links: []
 ---

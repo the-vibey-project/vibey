@@ -1,7 +1,7 @@
 ---
 id: skill-28-sources-2f308513ef
 purpose: 28 sources
-source: src/vibey_tools/skills/plugins/computer-peripherals-design-and-standards/skills/periph-reference/SKILL.md
+source: plugins/computer-peripherals-design-and-standards/skills/periph-reference/SKILL.md
 requires: ["skill-27-numbers-b27dd0ed80"]
 links: ["skill-29-quick-reference-1fc0adf64b"]
 ---

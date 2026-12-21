@@ -1,7 +1,7 @@
 ---
 id: skill-12-capstone-research-questions-670e1113f4
 purpose: 12 capstone research questions
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-h-integrated-systems-synthesis/SKILL.md
+source: plugins/research-deep-dives/skills/volume-h-integrated-systems-synthesis/SKILL.md
 requires: ["skill-11-research-architecture-82cb22aa6e"]
 links: ["skill-13-final-synthesis-9b3e859b4d"]
 ---

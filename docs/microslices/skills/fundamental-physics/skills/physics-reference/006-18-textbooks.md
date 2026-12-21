@@ -1,7 +1,7 @@
 ---
 id: skill-18-textbooks-9a4b2edbef
 purpose: 18 textbooks
-source: src/vibey_tools/skills/plugins/fundamental-physics/skills/physics-reference/SKILL.md
+source: plugins/fundamental-physics/skills/physics-reference/SKILL.md
 requires: ["skill-17-what-s-actually-open-82eb340dfd"]
 links: ["skill-19-quick-reference-afa00c3f9a"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-4-gradients-curves-and-cant-df4cca0bcc
 purpose: 4 gradients curves and cant
-source: src/vibey_tools/skills/plugins/locomotion-and-train-technologies/skills/rail-adhesion-resistance-traction-physics-and-geometry/SKILL.md
+source: plugins/locomotion-and-train-technologies/skills/rail-adhesion-resistance-traction-physics-and-geometry/SKILL.md
 requires: ["skill-3-the-wheel-rail-interface-2b8fe97ba9"]
 links: []
 ---

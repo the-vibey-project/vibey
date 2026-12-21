@@ -1,7 +1,7 @@
 ---
 id: skill-5-integration-and-ipaas-197b2880bf
 purpose: 5 integration and ipaas
-source: src/vibey_tools/skills/plugins/low-code-no-code/skills/lowcode-integration-data-and-app-builders/SKILL.md
+source: plugins/low-code-no-code/skills/lowcode-integration-data-and-app-builders/SKILL.md
 requires: []
 links: ["skill-6-data-pipelines-and-etl-3bb0780c08"]
 ---

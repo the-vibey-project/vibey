@@ -1,7 +1,7 @@
 ---
 id: skill-3-psychoacoustics-0e45ef9737
 purpose: 3 psychoacoustics
-source: src/vibey_tools/skills/plugins/music-theory-fundamentals/skills/music-claims-harmonic-series-psychoacoustics-and-tuning/SKILL.md
+source: plugins/music-theory-fundamentals/skills/music-claims-harmonic-series-psychoacoustics-and-tuning/SKILL.md
 requires: ["skill-2-the-harmonic-series-d5f9f28fb3"]
 links: ["skill-4-tuning-and-temperament-7efb376ffd"]
 ---

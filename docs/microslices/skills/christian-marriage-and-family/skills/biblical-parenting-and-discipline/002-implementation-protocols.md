@@ -1,7 +1,7 @@
 ---
 id: skill-implementation-protocols-8dbcd40acd
 purpose: implementation protocols
-source: src/vibey_tools/skills/plugins/christian-marriage-and-family/skills/biblical-parenting-and-discipline/SKILL.md
+source: plugins/christian-marriage-and-family/skills/biblical-parenting-and-discipline/SKILL.md
 requires: ["skill-core-doctrinal-principles-729de8da03"]
 links: []
 ---

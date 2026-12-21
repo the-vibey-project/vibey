@@ -1,7 +1,7 @@
 ---
 id: skill-2-python-the-v1-core-4-phase-bootstrap-eeab716b7e
 purpose: 2 python the v1 core 4 phase bootstrap
-source: src/vibey_tools/skills/plugins/vibey-bootstrap/skills/vibey-bootstrap-core/SKILL.md
+source: plugins/vibey-bootstrap/skills/vibey-bootstrap-core/SKILL.md
 requires: ["skill-1-installation-extras-8ce6dcebe6"]
 links: []
 ---

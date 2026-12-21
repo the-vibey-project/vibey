@@ -1,7 +1,7 @@
 ---
 id: skill-7-what-the-clinical-evidence-shows-bc15f4ab46
 purpose: 7 what the clinical evidence shows
-source: src/vibey_tools/skills/plugins/christian-pastoral-care/skills/faith-integrated-self-compassion/SKILL.md
+source: plugins/christian-pastoral-care/skills/faith-integrated-self-compassion/SKILL.md
 requires: ["skill-6-neurodivergent-believers-what-the-emerging-theology-says-b0a80e6875"]
 links: ["skill-8-where-the-evidence-runs-out-b7de0fe741"]
 ---

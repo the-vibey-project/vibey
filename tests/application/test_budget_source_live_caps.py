@@ -15,17 +15,27 @@ from pathlib import Path
 from uuid import UUID, uuid4
 
 from tests.application.fakes import FakeJobRepository, handle_leased, make_job
-from vibey.application.budget_source import LedgerBudgetSource
-from vibey.application.build_implement_handler import BuildImplementHandler
-from vibey.application.dto import EngineEvent, JobRecord, ProjectRecord
-from vibey.application.interfaces import ProjectLookup
-from vibey.application.project_budget import BUDGET_GATE_KIND
-from vibey.application.worker import Park, Success
-from vibey.domain.ledger import EventKind, LedgerEvent, Provenance, digest_event
-from vibey.domain.phase import Phase
-from vibey.domain.provision import ProvisionSpec
-from vibey.infrastructure.engines.descriptors import CLAUDELOOP
-from vibey.infrastructure.engines.scripted import ScriptedEngine
+from vibey.application.engine.contracts.engine_event import EngineEvent
+from vibey.application.engine.contracts.job_record import JobRecord
+from vibey.application.engine.contracts.project_record import ProjectRecord
+from vibey.application.engine.models.park import Park
+from vibey.application.engine.models.project_budget_support import ProjectBudgetSupport
+from vibey.application.engine.models.success import Success
+from vibey.application.engine.services.build_implement_handler import BuildImplementHandler
+from vibey.application.engine.services.interfaces.project_lookup_interface import (
+    ProjectLookupInterface,
+)
+from vibey.application.engine.services.ledger_budget_source import LedgerBudgetSource
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.ledger_event import LedgerEvent
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.models.provision_spec import ProvisionSpec
+from vibey.domain.engine.services.ledger import Ledger
+from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
+    ClaudeloopLocalDescriptors,
+)
+from vibey.infrastructure.engine.services.scripted_engine import ScriptedEngine
 
 NOW = datetime(2026, 9, 24, 12, 0, tzinfo=UTC)
 
@@ -84,12 +94,12 @@ def _spend(project_id: UUID, dollars: float) -> LedgerEvent:
         provenance=Provenance.AGENT,
         produced_at=NOW,
         payload=payload,
-        digest=digest_event(payload),
+        digest=Ledger.digest_event(payload),
     )
 
 
 def test_a_project_lookup_is_the_narrow_seam_the_brake_reads_through() -> None:
-    assert isinstance(_Projects(None), ProjectLookup)
+    assert isinstance(_Projects(None), ProjectLookupInterface)
 
 
 async def test_the_caps_are_read_from_the_stored_config_at_every_check() -> None:
@@ -163,7 +173,9 @@ async def test_a_worker_built_uncapped_parks_the_next_session_once_a_cap_is_set(
     handler = BuildImplementHandler(
         worktrees=_Worktrees(tmp_path),
         provisioner=_Provisioner(),
-        engine=ScriptedEngine(descriptor=CLAUDELOOP, base_dir=tmp_path / "engine"),
+        engine=ScriptedEngine(
+            descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
+        ),
         ledger=_BuildLedger(),
         jobs=FakeJobRepository(),
         clock=_Clock(),
@@ -176,7 +188,7 @@ async def test_a_worker_built_uncapped_parks_the_next_session_once_a_cap_is_set(
     parked = await handle_leased(handler, _job(project_id))
 
     assert isinstance(parked, Park)
-    assert parked.request.kind == BUDGET_GATE_KIND
+    assert parked.request.kind == ProjectBudgetSupport.BUDGET_GATE_KIND
     assert "$3.21 spent of $2.00 cap" in parked.request.prompt
 
     projects.configure({})

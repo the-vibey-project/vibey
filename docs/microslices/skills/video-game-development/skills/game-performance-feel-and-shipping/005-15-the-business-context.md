@@ -1,7 +1,7 @@
 ---
 id: skill-15-the-business-context-12239a706c
 purpose: 15 the business context
-source: src/vibey_tools/skills/plugins/video-game-development/skills/game-performance-feel-and-shipping/SKILL.md
+source: plugins/video-game-development/skills/game-performance-feel-and-shipping/SKILL.md
 requires: ["skill-14-production-and-scope-6b5e585b92"]
 links: []
 ---

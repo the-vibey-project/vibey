@@ -2,7 +2,7 @@
 feat(test-harness): resolve the harness's keys without a vibey.toml, environment first
 
 ## Why
-Sub-doctrine 12.c (`src/vibey_tools/gh/docs/doctrines.md:455`) makes every tunable a key, and
+Sub-doctrine 12.c (`docs/governance/doctrines.md:455`) makes every tunable a key, and
 draft ADR-0045 §14 lists the harness's. harness-T05a declared them in `[test_harness]`
 (`TestHarnessConfig`, `src/vibey/domain/config.py`). The harness must also run where no
 `vibey.toml` exists, which includes this repository's own root: a push hook has no project

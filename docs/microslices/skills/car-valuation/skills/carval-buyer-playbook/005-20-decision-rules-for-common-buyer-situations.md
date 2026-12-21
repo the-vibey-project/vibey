@@ -1,7 +1,7 @@
 ---
 id: skill-20-decision-rules-for-common-buyer-situations-1b9930c7db
 purpose: 20 decision rules for common buyer situations
-source: src/vibey_tools/skills/plugins/car-valuation/skills/carval-buyer-playbook/SKILL.md
+source: plugins/car-valuation/skills/carval-buyer-playbook/SKILL.md
 requires: ["skill-19-under-contract-f-i-inspection-and-closing-d175b1a228"]
 links: ["skill-20a-buyer-checklists-c8e07c54ab"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-6-dyeing-and-finishing-bfc3cd82d9
 purpose: 6 dyeing and finishing
-source: src/vibey_tools/skills/plugins/making-fabric-clothing-furniture-laundering/skills/making-fibres-yarn-weaving-knitting-and-dyeing/SKILL.md
+source: plugins/making-fabric-clothing-furniture-laundering/skills/making-fibres-yarn-weaving-knitting-and-dyeing/SKILL.md
 requires: ["skill-5-nonwovens-and-felt-1eced5c8eb"]
 links: ["skill-7-fabric-properties-caa995502a"]
 ---

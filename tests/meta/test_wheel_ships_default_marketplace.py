@@ -34,24 +34,19 @@ import zipfile
 from pathlib import Path
 
 import pytest
-from vibey_runners.common.capabilities.bundle import BundleSpec
-from vibey_runners.common.capabilities.defaults import (
-    DEFAULT_MARKETPLACE_NAME,
-    DEFAULT_RESEARCH_PLUGINS,
-    DEFAULT_RESEARCH_SKILLS,
-)
-from vibey_runners.common.capabilities.lock import CapabilityLock
-from vibey_runners.common.capabilities.resolver import CapabilityResolver
 
 from tests.meta.wheel_artifact import build_wheel, unpack
+from vibey.capabilities.runners.models.defaults import Defaults
+from vibey.capabilities.runners.services.bundle_spec import BundleSpec
+from vibey.capabilities.runners.services.capability_lock import CapabilityLock
+from vibey.capabilities.runners.services.capability_resolver import CapabilityResolver
 
 REPO = Path(__file__).resolve().parents[2]
-TENANT = REPO / "src" / "vibey_tools" / "skills"
-PACKAGED = TENANT / "packaged" / "marketplace.json"
+PACKAGED = REPO / "packaging" / "marketplace.packaged.json"
 ROOT_MANIFEST = REPO / ".claude-plugin" / "marketplace.json"
-ROOT = "vibey_skills/marketplace"
+ROOT = "vibey/infrastructure/skills/marketplace"
 MANIFEST = f"{ROOT}/.claude-plugin/marketplace.json"
-RESEARCH_SKILLS = set(DEFAULT_RESEARCH_SKILLS)
+RESEARCH_SKILLS = set(Defaults.DEFAULT_RESEARCH_SKILLS)
 
 SHIPPED_SOURCE = "vibey-engine 0.0.0+meta-test"
 
@@ -82,9 +77,9 @@ def unpacked(wheel: Path, tmp_path_factory: pytest.TempPathFactory) -> Path:
 
 
 def _source_plugin(name: str) -> list[str]:
-    plugin = TENANT / "plugins" / name
+    plugin = REPO / "plugins" / name
     files = sorted(
-        path.relative_to(TENANT).as_posix()
+        path.relative_to(REPO).as_posix()
         for path in plugin.rglob("*")
         if path.is_file() and "__pycache__" not in path.parts
     )
@@ -109,7 +104,7 @@ def test_the_wheel_carries_every_root_plugin_with_its_plugin_json(names: list[st
         assert f"{ROOT}/plugins/{folder}/.claude-plugin/plugin.json" in present, plugin["name"]
 
 
-@pytest.mark.parametrize("plugin", DEFAULT_RESEARCH_PLUGINS)
+@pytest.mark.parametrize("plugin", Defaults.DEFAULT_RESEARCH_PLUGINS)
 def test_the_wheel_carries_every_file_of_the_default_research_plugins(
     names: list[str], plugin: str
 ) -> None:
@@ -125,13 +120,10 @@ def test_the_marketplace_root_holds_the_marketplace_and_nothing_else(names: list
 
 def test_the_wheel_carries_one_copy_of_the_plugins_tree(names: list[str]) -> None:
     skill_files = [name for name in names if name.endswith("/SKILL.md")]
-    source = [
-        *(TENANT / "plugins").glob("*/skills/*/SKILL.md"),
-        *(REPO / "src" / "vibey_tools" / "gh" / "plugins").glob("*/skills/*/SKILL.md"),
-    ]
-    assert len(skill_files) == len(source)
+    source = (REPO / "plugins").glob("*/skills/*/SKILL.md")
+    assert len(skill_files) == len(list(source))
     assert all(name.startswith(f"{ROOT}/plugins/") for name in skill_files)
-    assert "vibey_skills/marketplace.json" not in names
+    assert "vibey/infrastructure/skills/marketplace.json" not in names
 
 
 def test_the_default_bundle_resolves_from_the_unpacked_wheel(
@@ -142,7 +134,7 @@ def test_the_default_bundle_resolves_from_the_unpacked_wheel(
         tmp_path / "loops.lock", tmp_path / "snapshots", shipped_source=SHIPPED_SOURCE
     )
     snapshot = resolver.resolve(
-        BundleSpec.default(), (), {DEFAULT_MARKETPLACE_NAME: unpacked / ROOT}
+        BundleSpec.default(), (), {Defaults.DEFAULT_MARKETPLACE_NAME: unpacked / ROOT}
     )
     assert {skill.name for skill in snapshot.skills.skills} >= RESEARCH_SKILLS
     assert all(not path.is_relative_to(unpacked) for path in snapshot.plugin_dirs)
@@ -151,17 +143,18 @@ def test_the_default_bundle_resolves_from_the_unpacked_wheel(
 def test_code_imported_from_the_wheel_finds_the_marketplace(unpacked: Path, tmp_path: Path) -> None:
     """The locators, run from the wheel's layout rather than from `src/`.
 
-    The wheel is unpacked and put first on `PYTHONPATH`, so `vibey_skills` and `vibey` import
+    The wheel is unpacked and put first on `PYTHONPATH`, so `vibey` imports
     from it and the third-party dependencies still come from this environment. Had a locator
     fallen back to the checkout, its answer would not be inside `unpacked`.
     """
     probe = (
-        "import json, vibey_skills\n"
-        "from vibey.infrastructure.mcp.llm_tooling_probe import LlmToolingProbe\n"
+        "import json\n"
+        "from vibey.bootstrap.skills.services.skill import Skill\n"
+        "from vibey.infrastructure.engine.services.llm_tooling_probe import LlmToolingProbe\n"
         "print(json.dumps({\n"
-        "    'root': str(vibey_skills.marketplace_root()),\n"
-        "    'plugins': str(vibey_skills.plugins_root()),\n"
-        "    'manifest': str(vibey_skills.marketplace_manifest_path()),\n"
+        "    'root': str(Skill.marketplace_root()),\n"
+        "    'plugins': str(Skill.plugins_root()),\n"
+        "    'manifest': str(Skill.marketplace_manifest_path()),\n"
         "    'skill': str(LlmToolingProbe.shipped_skill()),\n"
         "}))\n"
     )
@@ -201,14 +194,16 @@ def test_the_wheel_locks_the_same_plugin_files_a_checkout_locks(
     )
     checkout = {
         r.path: r
-        for r in locker.tree_records(REPO, resolver._shipped_scope(DEFAULT_MARKETPLACE_NAME, REPO))  # noqa: SLF001
+        for r in locker.tree_records(
+            REPO, resolver._shipped_scope(Defaults.DEFAULT_MARKETPLACE_NAME, REPO)
+        )  # noqa: SLF001
     }
     wheel_root = unpacked / ROOT
     wheel = {
         r.path: r
         for r in locker.tree_records(
             wheel_root,
-            resolver._shipped_scope(DEFAULT_MARKETPLACE_NAME, wheel_root),  # noqa: SLF001
+            resolver._shipped_scope(Defaults.DEFAULT_MARKETPLACE_NAME, wheel_root),  # noqa: SLF001
         )
     }
     root = json.loads(ROOT_MANIFEST.read_text(encoding="utf-8"))

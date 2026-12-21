@@ -9,18 +9,16 @@ import dataclasses
 
 import pytest
 
-from vibey.domain.errors import SovereignResearchUnavailable
-from vibey.domain.interfaces import ResearchGapInterface
-from vibey.domain.research_gap import (
-    DEFAULT_RESEARCH_ON_UNAVAILABLE,
-    ResearchGap,
-    ResearchOnUnavailable,
-)
-from vibey.domain.spec import AcceptanceCriterion, DesignSpec
+from vibey.domain.engine.models.acceptance_criterion import AcceptanceCriterion
+from vibey.domain.engine.models.research_on_unavailable import ResearchOnUnavailable
+from vibey.domain.engine.models.sovereign_research_unavailable import SovereignResearchUnavailable
+from vibey.domain.engine.services.design_spec import DesignSpec
+from vibey.domain.engine.services.interfaces.research_gap_interface import ResearchGapInterface
+from vibey.domain.engine.services.research_gap import ResearchGap
 
 
 def test_absence_of_evidence_waits_for_a_person_by_default() -> None:
-    assert DEFAULT_RESEARCH_ON_UNAVAILABLE is ResearchOnUnavailable.GATE
+    assert ResearchGap.DEFAULT_RESEARCH_ON_UNAVAILABLE is ResearchOnUnavailable.GATE
     assert [policy.value for policy in ResearchOnUnavailable] == ["gate", "record_gap"]
 
 

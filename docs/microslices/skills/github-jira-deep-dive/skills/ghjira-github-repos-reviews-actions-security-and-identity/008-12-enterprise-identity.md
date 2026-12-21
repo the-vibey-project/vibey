@@ -1,7 +1,7 @@
 ---
 id: skill-12-enterprise-identity-7a93c9386e
 purpose: 12 enterprise identity
-source: src/vibey_tools/skills/plugins/github-jira-deep-dive/skills/ghjira-github-repos-reviews-actions-security-and-identity/SKILL.md
+source: plugins/github-jira-deep-dive/skills/ghjira-github-repos-reviews-actions-security-and-identity/SKILL.md
 requires: ["skill-11-api-apps-and-webhooks-c066003226"]
 links: []
 ---

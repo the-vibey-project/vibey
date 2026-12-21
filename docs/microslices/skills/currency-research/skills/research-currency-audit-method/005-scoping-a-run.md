@@ -1,7 +1,7 @@
 ---
 id: skill-scoping-a-run-50588e8e57
 purpose: scoping a run
-source: src/vibey_tools/skills/plugins/currency-research/skills/research-currency-audit-method/SKILL.md
+source: plugins/currency-research/skills/research-currency-audit-method/SKILL.md
 requires: ["skill-the-decision-procedure-9c3879bc89"]
 links: ["skill-what-this-audit-is-not-338071cd8b"]
 ---

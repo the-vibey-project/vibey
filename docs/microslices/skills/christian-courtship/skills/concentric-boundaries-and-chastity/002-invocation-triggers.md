@@ -1,7 +1,7 @@
 ---
 id: skill-invocation-triggers-2999bc1d8d
 purpose: invocation triggers
-source: src/vibey_tools/skills/plugins/christian-courtship/skills/concentric-boundaries-and-chastity/SKILL.md
+source: plugins/christian-courtship/skills/concentric-boundaries-and-chastity/SKILL.md
 requires: ["skill-overview-04091bfeb2"]
 links: ["skill-input-schema-01071265a6"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-part-11-frontend-security-3693f41d54
 purpose: part 11 frontend security
-source: src/vibey_tools/skills/plugins/security-first-dev/skills/security-first-scrum/SKILL.md
+source: plugins/security-first-dev/skills/security-first-scrum/SKILL.md
 requires: ["skill-part-10-api-security-net-8-39282394b9"]
 links: ["skill-part-12-data-layer-security-984d1a5813"]
 ---

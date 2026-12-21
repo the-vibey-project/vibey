@@ -1,7 +1,7 @@
 ---
 id: skill-21-seating-and-frames-80a37989fd
 purpose: 21 seating and frames
-source: src/vibey_tools/skills/plugins/making-fabric-clothing-furniture-laundering/skills/making-woodworking-joinery-finishing-and-upholstery/SKILL.md
+source: plugins/making-fabric-clothing-furniture-laundering/skills/making-woodworking-joinery-finishing-and-upholstery/SKILL.md
 requires: ["skill-20-upholstery-18a9ef4776"]
 links: []
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-6-double-empathy-2fd54cb6f3
 purpose: 6 double empathy
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-c-cognition-recovery-community-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-c-cognition-recovery-community-deep-dive/SKILL.md
 requires: ["skill-5-autism-cf9076af68"]
 links: ["skill-7-narcissism-and-npd-cf62e16363"]
 ---

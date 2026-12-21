@@ -6,17 +6,16 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from vibey.domain.errors import MalformedSurfaceMessage
-from vibey.domain.interfaces import SurfaceArgsCodecInterface
-from vibey.domain.surface_args import SURFACE_ARGS, SurfaceArgsCodec
-from vibey.domain.surface_catalogue import (
-    CATALOGUE,
-    OPERATIONS,
-    OperationSpec,
-    ParamKind,
-    ResultKind,
-    SurfaceName,
+from vibey.domain.engine.contracts.malformed_surface_message import MalformedSurfaceMessage
+from vibey.domain.engine.models.operation_spec import OperationSpec
+from vibey.domain.engine.models.param_kind import ParamKind
+from vibey.domain.engine.models.result_kind import ResultKind
+from vibey.domain.engine.models.surface_name import SurfaceName
+from vibey.domain.engine.services.interfaces.surface_args_codec_interface import (
+    SurfaceArgsCodecInterface,
 )
+from vibey.domain.engine.services.surface_args_codec import SurfaceArgsCodec
+from vibey.domain.engine.services.surface_catalogue import SurfaceCatalogue
 
 CODEC = SurfaceArgsCodec()
 
@@ -47,7 +46,7 @@ _RESULT_VALUES: dict[ResultKind, st.SearchStrategy[object]] = {
 
 def _spec(*, param: ParamKind | None = None, result: ResultKind = ResultKind.NONE) -> OperationSpec:
     """The first catalogue row with the wanted parameter kind (or any row, for a result)."""
-    for spec in OPERATIONS:
+    for spec in SurfaceCatalogue.OPERATIONS:
         if param is None or any(p.kind is param for p in spec.params):
             return OperationSpec(
                 spec.surface, spec.operation, spec.params, spec.reply, spec.idempotency, result
@@ -55,7 +54,9 @@ def _spec(*, param: ParamKind | None = None, result: ResultKind = ResultKind.NON
     raise AssertionError("no row")
 
 
-@pytest.mark.parametrize("spec", OPERATIONS, ids=lambda s: f"{s.surface.value}.{s.operation}")
+@pytest.mark.parametrize(
+    "spec", SurfaceCatalogue.OPERATIONS, ids=lambda s: f"{s.surface.value}.{s.operation}"
+)
 @given(data=st.data())
 def test_every_operation_round_trips_its_arguments(
     spec: OperationSpec, data: st.DataObject
@@ -91,12 +92,12 @@ def _good_wire(spec: OperationSpec, count: int) -> dict[str, object]:
 
 
 def test_the_catalogue_uses_every_parameter_kind() -> None:
-    kinds = {p.kind for spec in OPERATIONS for p in spec.params}
+    kinds = {p.kind for spec in SurfaceCatalogue.OPERATIONS for p in spec.params}
     assert kinds == set(ParamKind)
 
 
 def _first(kind: ParamKind) -> OperationSpec:
-    return next(s for s in OPERATIONS if any(p.kind is kind for p in s.params))
+    return next(s for s in SurfaceCatalogue.OPERATIONS if any(p.kind is kind for p in s.params))
 
 
 def _good_args(spec: OperationSpec) -> dict[str, object]:
@@ -252,10 +253,10 @@ def test_result_from_wire_refuses_a_mismatch_as_malformed(kind: ResultKind, wire
 
 
 def test_a_ping_result_is_a_mapping() -> None:
-    ping = CATALOGUE.get(SurfaceName.CACHE, "_ping")
+    ping = SurfaceCatalogue.catalogue().get(SurfaceName.CACHE, "_ping")
     assert CODEC.result_from_wire(ping, CODEC.result_to_wire(ping, {"ok": True})) == {"ok": True}
 
 
 def test_codec_satisfies_its_interface() -> None:
     assert isinstance(SurfaceArgsCodec(), SurfaceArgsCodecInterface)
-    assert isinstance(SURFACE_ARGS, SurfaceArgsCodecInterface)
+    assert isinstance(SurfaceArgsCodec.surface_args(), SurfaceArgsCodecInterface)

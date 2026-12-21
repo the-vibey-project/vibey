@@ -5,24 +5,34 @@ from uuid import UUID, uuid4
 import pytest
 
 from tests.application.fakes import FakeJobRepository
-from vibey.application.dto import EngineHealthRecord, JobRecord, PreflightResult
-from vibey.application.engine_health_service import EngineHealthService
-from vibey.application.engine_selector import EngineSelector
-from vibey.application.ports import Clock
-from vibey.application.review_demo_handler import (
-    DesignSpecReader,
-    PhaseLedger,
-    ReviewArtifactWriter,
-    ReviewDemoHandler,
+from vibey.application.engine.contracts.engine_health_record import EngineHealthRecord
+from vibey.application.engine.contracts.job_record import JobRecord
+from vibey.application.engine.contracts.preflight_result import PreflightResult
+from vibey.application.engine.services.engine_health_service import EngineHealthService
+from vibey.application.engine.services.engine_selector import EngineSelector
+from vibey.application.engine.services.interfaces.clock_interface import ClockInterface
+from vibey.application.engine.services.interfaces.design_spec_reader_interface import (
+    DesignSpecReaderInterface,
 )
-from vibey.domain.capacity import Available
-from vibey.domain.circuit import CircuitState, UnrecognizedCircuitState
-from vibey.domain.effort import Effort
-from vibey.domain.engine import EngineId, UnrecognizedEngineId
-from vibey.domain.job import JobState
-from vibey.domain.ledger import EventKind, LedgerEvent, Provenance
-from vibey.domain.phase import Phase, UnrecognizedPhase
-from vibey.domain.spec import AcceptanceCriterion, DesignSpec
+from vibey.application.engine.services.interfaces.phase_ledger_interface import PhaseLedgerInterface
+from vibey.application.engine.services.interfaces.review_artifact_writer_interface import (
+    ReviewArtifactWriterInterface,
+)
+from vibey.application.engine.services.review_demo_handler import ReviewDemoHandler
+from vibey.domain.engine.models.acceptance_criterion import AcceptanceCriterion
+from vibey.domain.engine.models.available import Available
+from vibey.domain.engine.models.circuit_state import CircuitState
+from vibey.domain.engine.models.effort import Effort
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.job_state import JobState
+from vibey.domain.engine.models.ledger_event import LedgerEvent
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.models.unrecognized_circuit_state import UnrecognizedCircuitState
+from vibey.domain.engine.models.unrecognized_engine_id import UnrecognizedEngineId
+from vibey.domain.engine.models.unrecognized_phase import UnrecognizedPhase
+from vibey.domain.engine.services.design_spec import DesignSpec
 
 NOW = datetime(2026, 9, 18, 12, 0, tzinfo=UTC)
 
@@ -47,7 +57,7 @@ class FakeHealthRepo:
         return record
 
 
-class FixedClock(Clock):
+class FixedClock(ClockInterface):
     def now(self) -> datetime:
         return NOW
 
@@ -110,8 +120,10 @@ async def test_engine_health_service_preserves_unrecognized_circuits() -> None:
 
 @pytest.mark.asyncio
 async def test_engine_selector_skips_unrecognized_engines_and_circuits() -> None:
-    from vibey.domain.engine import JobRequirement
-    from vibey.infrastructure.engines.descriptors import BY_ENGINE_ID
+    from vibey.domain.engine.models.job_requirement import JobRequirement
+    from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
+        ClaudeloopLocalDescriptors,
+    )
 
     project_id = uuid4()
     # 1. Unknown engine record (line 122)
@@ -189,7 +201,7 @@ async def test_engine_selector_skips_unrecognized_engines_and_circuits() -> None
     selector = EngineSelector(
         health_service=service,
         cursor_repository=FakeCursorRepo(),  # type: ignore[arg-type]
-        descriptors=BY_ENGINE_ID,
+        descriptors=ClaudeloopLocalDescriptors.by_engine_id(),
     )
 
     selected, _ = await selector.select_engine(project_id, JobRequirement(effort=Effort.LOW))
@@ -198,7 +210,7 @@ async def test_engine_selector_skips_unrecognized_engines_and_circuits() -> None
 
 @pytest.mark.asyncio
 async def test_review_demo_handler_skips_uninterpretable_events() -> None:
-    from vibey.application.worker import Success
+    from vibey.application.engine.models.success import Success
 
     spec = DesignSpec(
         objective="Deliver notes app",
@@ -217,11 +229,11 @@ async def test_review_demo_handler_skips_uninterpretable_events() -> None:
         walking_skeleton="walking skeleton",
     )
 
-    class FakeSpecRepo(DesignSpecReader):
+    class FakeSpecRepo(DesignSpecReaderInterface):
         async def load(self, project_id: UUID, cycle: int) -> DesignSpec | None:
             return spec
 
-    class FakeReviewLedger(PhaseLedger):
+    class FakeReviewLedger(PhaseLedgerInterface):
         def __init__(self) -> None:
             self.appended: list[tuple[UUID, int, UUID, EventKind, dict[str, object]]] = []
 
@@ -316,7 +328,7 @@ async def test_review_demo_handler_skips_uninterpretable_events() -> None:
                 ),
             ]
 
-    class FakeArtifacts(ReviewArtifactWriter):
+    class FakeArtifacts(ReviewArtifactWriterInterface):
         def __init__(self):
             self.written = {}
 
@@ -372,9 +384,10 @@ async def test_review_demo_handler_skips_uninterpretable_events() -> None:
 async def test_enqueue_design_interview_transitions_and_rejects_wrong_phase() -> None:
     from pathlib import Path
 
-    from vibey.application.dto import ProjectRecord
-    from vibey.application.project_kickoff import enqueue_design_interview
-    from vibey.domain.errors import UnknownProject, WrongPhase
+    from vibey.application.engine.contracts.project_record import ProjectRecord
+    from vibey.application.engine.services.project_kickoff import ProjectKickoff
+    from vibey.domain.engine.models.unknown_project import UnknownProject
+    from vibey.domain.engine.models.wrong_phase import WrongPhase
 
     class FakeProjectStore:
         def __init__(self) -> None:
@@ -405,7 +418,7 @@ async def test_enqueue_design_interview_transitions_and_rejects_wrong_phase() ->
 
     # 1. Unknown project
     with pytest.raises(UnknownProject):
-        await enqueue_design_interview(projects=store, jobs=jobs, project_id=pid)  # type: ignore[arg-type]
+        await ProjectKickoff.enqueue_design_interview(projects=store, jobs=jobs, project_id=pid)  # type: ignore[arg-type]
 
     # 2. Project in INTAKE transitions to DESIGN
     proj = ProjectRecord(
@@ -420,12 +433,16 @@ async def test_enqueue_design_interview_transitions_and_rejects_wrong_phase() ->
         updated_at=NOW,
     )
     store.projects[pid] = proj
-    job_id = await enqueue_design_interview(projects=store, jobs=jobs, project_id=pid)  # type: ignore[arg-type]
+    job_id = await ProjectKickoff.enqueue_design_interview(
+        projects=store, jobs=jobs, project_id=pid
+    )  # type: ignore[arg-type]
     assert job_id is not None
     assert store.projects[pid].phase == Phase.DESIGN
 
     # 3. Project already in DESIGN
-    job_id2 = await enqueue_design_interview(projects=store, jobs=jobs, project_id=pid)  # type: ignore[arg-type]
+    job_id2 = await ProjectKickoff.enqueue_design_interview(
+        projects=store, jobs=jobs, project_id=pid
+    )  # type: ignore[arg-type]
     assert job_id2 is not None
 
     # 4. Project in unrecognized phase raises WrongPhase
@@ -441,4 +458,4 @@ async def test_enqueue_design_interview_transitions_and_rejects_wrong_phase() ->
         updated_at=NOW,
     )
     with pytest.raises(WrongPhase):
-        await enqueue_design_interview(projects=store, jobs=jobs, project_id=pid)  # type: ignore[arg-type]
+        await ProjectKickoff.enqueue_design_interview(projects=store, jobs=jobs, project_id=pid)  # type: ignore[arg-type]

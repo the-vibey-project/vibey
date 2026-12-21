@@ -1,7 +1,7 @@
 ---
 id: skill-operational-checklist-9b22fd5f1f
 purpose: operational checklist
-source: src/vibey_tools/skills/plugins/loving-people-well/skills/time-cadence-and-rest/SKILL.md
+source: plugins/loving-people-well/skills/time-cadence-and-rest/SKILL.md
 requires: ["skill-governing-principles-ced4ae6067"]
 links: ["skill-failure-modes-eced949496"]
 ---

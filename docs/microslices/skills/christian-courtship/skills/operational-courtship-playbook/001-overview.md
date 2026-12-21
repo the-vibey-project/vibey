@@ -1,7 +1,7 @@
 ---
 id: skill-overview-d24215ec35
 purpose: overview
-source: src/vibey_tools/skills/plugins/christian-courtship/skills/operational-courtship-playbook/SKILL.md
+source: plugins/christian-courtship/skills/operational-courtship-playbook/SKILL.md
 requires: []
 links: ["skill-invocation-triggers-5a98a48389"]
 ---

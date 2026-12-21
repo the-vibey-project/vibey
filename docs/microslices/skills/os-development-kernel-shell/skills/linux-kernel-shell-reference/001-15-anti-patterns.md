@@ -1,7 +1,7 @@
 ---
 id: skill-15-anti-patterns-3b715e7079
 purpose: 15 anti patterns
-source: src/vibey_tools/skills/plugins/os-development-kernel-shell/skills/linux-kernel-shell-reference/SKILL.md
+source: plugins/os-development-kernel-shell/skills/linux-kernel-shell-reference/SKILL.md
 requires: []
 links: ["skill-16-contested-questions-0ab2d6f525"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-16-differential-equations-b484159deb
 purpose: 16 differential equations
-source: src/vibey_tools/skills/plugins/calculus-geometry-algebra/skills/math-forms-optimization-and-differential-equations/SKILL.md
+source: plugins/calculus-geometry-algebra/skills/math-forms-optimization-and-differential-equations/SKILL.md
 requires: ["skill-15-constrained-optimization-b8623736d5"]
 links: []
 ---

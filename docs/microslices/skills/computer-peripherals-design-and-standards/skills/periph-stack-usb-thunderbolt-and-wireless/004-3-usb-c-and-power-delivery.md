@@ -1,7 +1,7 @@
 ---
 id: skill-3-usb-c-and-power-delivery-5719929265
 purpose: 3 usb c and power delivery
-source: src/vibey_tools/skills/plugins/computer-peripherals-design-and-standards/skills/periph-stack-usb-thunderbolt-and-wireless/SKILL.md
+source: plugins/computer-peripherals-design-and-standards/skills/periph-stack-usb-thunderbolt-and-wireless/SKILL.md
 requires: ["skill-2-usb-architecture-2e23bf19bb"]
 links: ["skill-4-thunderbolt-and-alternate-modes-cd7a050602"]
 ---

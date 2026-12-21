@@ -1,7 +1,7 @@
 ---
 id: skill-7-design-systems-and-tokens-87b471c0fb
 purpose: 7 design systems and tokens
-source: src/vibey_tools/skills/plugins/ui-ux-design-principles/skills/ui-ux-design-systems-platforms-and-accessibility/SKILL.md
+source: plugins/ui-ux-design-principles/skills/ui-ux-design-systems-platforms-and-accessibility/SKILL.md
 requires: []
 links: ["skill-8-platform-conventions-99ec8151b2"]
 ---

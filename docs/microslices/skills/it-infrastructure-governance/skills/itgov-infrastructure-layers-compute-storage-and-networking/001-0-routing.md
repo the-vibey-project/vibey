@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-f940dd52d3
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/it-infrastructure-governance/skills/itgov-infrastructure-layers-compute-storage-and-networking/SKILL.md
+source: plugins/it-infrastructure-governance/skills/itgov-infrastructure-layers-compute-storage-and-networking/SKILL.md
 requires: []
 links: ["skill-1-the-layers-06964e8a32"]
 ---

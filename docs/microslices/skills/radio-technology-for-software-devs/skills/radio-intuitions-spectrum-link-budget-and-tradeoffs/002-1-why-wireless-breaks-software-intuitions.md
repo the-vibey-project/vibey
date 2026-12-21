@@ -1,7 +1,7 @@
 ---
 id: skill-1-why-wireless-breaks-software-intuitions-7dda61c5b5
 purpose: 1 why wireless breaks software intuitions
-source: src/vibey_tools/skills/plugins/radio-technology-for-software-devs/skills/radio-intuitions-spectrum-link-budget-and-tradeoffs/SKILL.md
+source: plugins/radio-technology-for-software-devs/skills/radio-intuitions-spectrum-link-budget-and-tradeoffs/SKILL.md
 requires: ["skill-0-routing-fa08d539b9"]
 links: ["skill-2-spectrum-and-bands-9563eb026a"]
 ---

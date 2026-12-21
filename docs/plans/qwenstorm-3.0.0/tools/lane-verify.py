@@ -85,7 +85,7 @@ def module_of(lane: Path, path: str) -> tuple[str, Path] | None:
     """The importable dotted name for a file, and the directory to import it from.
 
     Derived by walking up while each directory is a package, rather than assuming a layout:
-    the workspace tenants nest their own package (src/vibey_tools/bootstrap/vibey_bootstrap/)
+    the workspace tenants nest their own package (src/vibey/infrastructure/bootstrap/)
     so slicing a fixed `src/` prefix invents `vibey_tools.bootstrap.vibey_bootstrap.db...`,
     which is not what anything imports.
     """

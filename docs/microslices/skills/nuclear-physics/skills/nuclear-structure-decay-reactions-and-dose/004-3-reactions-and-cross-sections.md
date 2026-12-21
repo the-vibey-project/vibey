@@ -1,7 +1,7 @@
 ---
 id: skill-3-reactions-and-cross-sections-15f759a305
 purpose: 3 reactions and cross sections
-source: src/vibey_tools/skills/plugins/nuclear-physics/skills/nuclear-structure-decay-reactions-and-dose/SKILL.md
+source: plugins/nuclear-physics/skills/nuclear-structure-decay-reactions-and-dose/SKILL.md
 requires: ["skill-2-radioactive-decay-3427f46fb7"]
 links: ["skill-4-radiation-and-dose-91a407b0bd"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-1-foundations-83d68260c0
 purpose: 1 foundations
-source: src/vibey_tools/skills/plugins/quantum-computing/skills/quantum-foundations-and-algorithms/SKILL.md
+source: plugins/quantum-computing/skills/quantum-foundations-and-algorithms/SKILL.md
 requires: ["skill-0-routing-f2679346f1"]
 links: ["skill-2-what-quantum-computers-can-and-cannot-do-9afa341e95"]
 ---

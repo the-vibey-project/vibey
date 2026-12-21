@@ -1,7 +1,7 @@
 ---
 id: skill-7-cost-engineering-and-finops-47ea9ba516
 purpose: 7 cost engineering and finops
-source: src/vibey_tools/skills/plugins/cloud-computing/skills/cloud-cost-security-and-operations/SKILL.md
+source: plugins/cloud-computing/skills/cloud-cost-security-and-operations/SKILL.md
 requires: []
 links: ["skill-8-security-and-shared-responsibility-2efeb1bbef"]
 ---

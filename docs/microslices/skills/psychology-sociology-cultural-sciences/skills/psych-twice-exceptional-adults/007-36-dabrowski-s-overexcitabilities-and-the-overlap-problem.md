@@ -1,7 +1,7 @@
 ---
 id: skill-36-dabrowski-s-overexcitabilities-and-the-overlap-problem-a5e47c9377
 purpose: 36 dabrowski s overexcitabilities and the overlap problem
-source: src/vibey_tools/skills/plugins/psychology-sociology-cultural-sciences/skills/psych-twice-exceptional-adults/SKILL.md
+source: plugins/psychology-sociology-cultural-sciences/skills/psych-twice-exceptional-adults/SKILL.md
 requires: ["skill-35-invisibility-masking-compensation-and-missed-diagnosis-b06fd2ff61"]
 links: ["skill-37-the-psychological-landscape-existential-distress-perfectionism-impostor-feelings-burnout-f1cc434a24"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-eu-ai-act-compliance-checklist-cdc9bcd4c9
 purpose: eu ai act compliance checklist
-source: src/vibey_tools/skills/plugins/security-principles/skills/ai-era-security/SKILL.md
+source: plugins/security-principles/skills/ai-era-security/SKILL.md
 requires: ["skill-rag-security-pattern-d327e92958"]
 links: ["skill-key-caveats-8679b744ae"]
 ---

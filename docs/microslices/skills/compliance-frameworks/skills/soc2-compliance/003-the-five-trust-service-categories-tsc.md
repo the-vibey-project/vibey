@@ -1,7 +1,7 @@
 ---
 id: skill-the-five-trust-service-categories-tsc-8e68da9dbf
 purpose: the five trust service categories tsc
-source: src/vibey_tools/skills/plugins/compliance-frameworks/skills/soc2-compliance/SKILL.md
+source: plugins/compliance-frameworks/skills/soc2-compliance/SKILL.md
 requires: ["skill-framework-overview-779e8826ea"]
 links: ["skill-minimum-policy-set-for-soc-2-type-2-267c32bf38"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-7-what-moves-prices-and-deal-volume-041588cb0b
 purpose: 7 what moves prices and deal volume
-source: src/vibey_tools/skills/plugins/business-valuation/skills/bizval-market-analysis-and-timing/SKILL.md
+source: plugins/business-valuation/skills/bizval-market-analysis-and-timing/SKILL.md
 requires: ["skill-6-indicators-definitions-and-how-each-lies-92989ab880"]
 links: ["skill-8-segmentation-never-average-across-segments-c107d92e44"]
 ---

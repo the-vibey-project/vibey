@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-76d3272140
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/algorithms-deep-dive/skills/algo-foundations-and-machine-model/SKILL.md
+source: plugins/algorithms-deep-dive/skills/algo-foundations-and-machine-model/SKILL.md
 requires: []
 links: ["skill-1-choosing-b2a655545d"]
 ---

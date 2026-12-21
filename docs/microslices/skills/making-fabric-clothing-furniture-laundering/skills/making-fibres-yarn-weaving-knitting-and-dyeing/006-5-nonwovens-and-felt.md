@@ -1,7 +1,7 @@
 ---
 id: skill-5-nonwovens-and-felt-1eced5c8eb
 purpose: 5 nonwovens and felt
-source: src/vibey_tools/skills/plugins/making-fabric-clothing-furniture-laundering/skills/making-fibres-yarn-weaving-knitting-and-dyeing/SKILL.md
+source: plugins/making-fabric-clothing-furniture-laundering/skills/making-fibres-yarn-weaving-knitting-and-dyeing/SKILL.md
 requires: ["skill-4-knitting-6312e3324b"]
 links: ["skill-6-dyeing-and-finishing-bfc3cd82d9"]
 ---

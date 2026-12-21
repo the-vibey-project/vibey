@@ -1,7 +1,7 @@
 ---
 id: skill-24-volunteers-and-burnout-e1886be082
 purpose: 24 volunteers and burnout
-source: src/vibey_tools/skills/plugins/speaking-influence-and-community/skills/speaking-groups-community-facilitation-organizing-and-conflict/SKILL.md
+source: plugins/speaking-influence-and-community/skills/speaking-groups-community-facilitation-organizing-and-conflict/SKILL.md
 requires: ["skill-23-organizing-and-mobilizing-72eb493acf"]
 links: ["skill-25-community-conflict-2e7a1f8f26"]
 ---

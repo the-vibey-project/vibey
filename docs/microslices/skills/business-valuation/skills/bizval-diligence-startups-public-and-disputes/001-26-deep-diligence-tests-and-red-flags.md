@@ -1,7 +1,7 @@
 ---
 id: skill-26-deep-diligence-tests-and-red-flags-2596a763f0
 purpose: 26 deep diligence tests and red flags
-source: src/vibey_tools/skills/plugins/business-valuation/skills/bizval-diligence-startups-public-and-disputes/SKILL.md
+source: plugins/business-valuation/skills/bizval-diligence-startups-public-and-disputes/SKILL.md
 requires: []
 links: ["skill-27-fraud-misrepresentation-and-protections-1d3084acaa"]
 ---

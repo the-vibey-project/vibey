@@ -1,7 +1,7 @@
 ---
 id: skill-3-the-no-cloning-theorem-3e15946e77
 purpose: 3 the no cloning theorem
-source: src/vibey_tools/skills/plugins/quantum-cryptography-and-quantum-internet/skills/qcrypto-two-different-things-qubits-no-cloning-and-entanglement/SKILL.md
+source: plugins/quantum-cryptography-and-quantum-internet/skills/qcrypto-two-different-things-qubits-no-cloning-and-entanglement/SKILL.md
 requires: ["skill-2-qubits-and-measurement-f5d23f044b"]
 links: ["skill-4-entanglement-and-bell-inequalities-d2d1b3367f"]
 ---

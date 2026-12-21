@@ -1,7 +1,7 @@
 ---
 id: skill-4-running-the-process-8ceec2eb81
 purpose: 4 running the process
-source: src/vibey_tools/skills/plugins/fundraising-fundamentals/skills/fundraising-what-it-is-narrative-and-process/SKILL.md
+source: plugins/fundraising-fundamentals/skills/fundraising-what-it-is-narrative-and-process/SKILL.md
 requires: ["skill-3-the-narrative-f710c9573b"]
 links: []
 ---

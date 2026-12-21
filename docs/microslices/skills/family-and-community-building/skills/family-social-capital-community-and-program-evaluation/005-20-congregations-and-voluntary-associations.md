@@ -1,7 +1,7 @@
 ---
 id: skill-20-congregations-and-voluntary-associations-3eb2837251
 purpose: 20 congregations and voluntary associations
-source: src/vibey_tools/skills/plugins/family-and-community-building/skills/family-social-capital-community-and-program-evaluation/SKILL.md
+source: plugins/family-and-community-building/skills/family-social-capital-community-and-program-evaluation/SKILL.md
 requires: ["skill-19-third-places-2193ee1b25"]
 links: ["skill-21-community-organizing-4cfc2e00e0"]
 ---

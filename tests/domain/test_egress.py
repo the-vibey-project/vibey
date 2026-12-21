@@ -1,8 +1,9 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 import pytest
 
-from vibey.domain.egress import EgressPolicy, EgressRuleError
-from vibey.domain.interfaces.egress_interface import EgressPolicyInterface
+from vibey.domain.engine.models.egress_rule_error import EgressRuleError
+from vibey.domain.engine.services.egress_policy import EgressPolicy
+from vibey.domain.engine.services.interfaces.egress_policy_interface import EgressPolicyInterface
 
 
 def test_an_empty_list_is_a_policy_that_allows_nothing() -> None:

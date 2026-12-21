@@ -15,32 +15,36 @@ import textwrap
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
+from unittest.mock import Mock
 
 import pytest
 
-from vibey import __version__
-from vibey.application.acp.acp_agent import AcpAgent
-from vibey.application.acp.dto import DoctorResult
-from vibey.application.acp.interfaces.acp_agent_interface import AcpAgentInterface
-from vibey.application.acp.interfaces.client_channel_interface import ClientChannelInterface
-from vibey.bootstrap import acp_machine, acp_user_config, build_acp_agent
-from vibey.cli.acp import ACP_COMMAND, AcpCommand, acp
-from vibey.cli.doctor_probes import LOCAL_DOCTOR_PROBES
-from vibey.cli.interfaces.acp_interface import AcpCommandInterface
-from vibey.cli.main import app
-from vibey.domain.acp.settings import AcpSettings
-from vibey.domain.host_tools import HubCall
-from vibey.domain.hub_scope import HubScope
-from vibey.infrastructure.acp.acp_postgres_installer import AcpPostgresInstaller
-from vibey.infrastructure.acp.acp_service_units import AcpServiceUnits
-from vibey.infrastructure.acp.bootstrap_lock import BootstrapLock
-from vibey.infrastructure.acp.host_connector import HostConnector
-from vibey.infrastructure.acp.hub_start_router import HubStartRouter
-from vibey.infrastructure.acp.peer_client_channel import PeerClientChannel
-from vibey.infrastructure.acp.service_loader import ServiceLoader
-from vibey.infrastructure.hub.settings import HubSettings
-from vibey.infrastructure.mcp.hub_gateway import HubGateway, HubGatewayResponse
-from vibey.infrastructure.mcp.hub_start_policy import BoundedHubStarter
+from vibey.application.engine.contracts.doctor_result import DoctorResult
+from vibey.application.engine.services.acp_agent import AcpAgent
+from vibey.application.engine.services.interfaces.acp_agent_interface import AcpAgentInterface
+from vibey.application.engine.services.interfaces.client_channel_interface import (
+    ClientChannelInterface,
+)
+from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
+from vibey.cli.engine.controllers.main import Main
+from vibey.cli.engine.services.acp_command import AcpCommand
+from vibey.cli.engine.services.doctor_probes import DoctorProbes
+from vibey.cli.engine.services.interfaces.acp_command_interface import AcpCommandInterface
+from vibey.domain.engine.models.hub_call import HubCall
+from vibey.domain.engine.models.hub_scope import HubScope
+from vibey.domain.engine.models.vibey_version import VibeyVersion
+from vibey.domain.engine.services.acp_settings import AcpSettings
+from vibey.infrastructure.engine.contracts.hub_gateway_response import HubGatewayResponse
+from vibey.infrastructure.engine.controllers.hub_start_router import HubStartRouter
+from vibey.infrastructure.engine.models.hub_settings import HubSettings
+from vibey.infrastructure.engine.services.acp_postgres_installer import AcpPostgresInstaller
+from vibey.infrastructure.engine.services.acp_service_units import AcpServiceUnits
+from vibey.infrastructure.engine.services.bootstrap_lock import BootstrapLock
+from vibey.infrastructure.engine.services.bounded_hub_starter import BoundedHubStarter
+from vibey.infrastructure.engine.services.host_connector import HostConnector
+from vibey.infrastructure.engine.services.hub_gateway import HubGateway
+from vibey.infrastructure.engine.services.peer_client_channel import PeerClientChannel
+from vibey.infrastructure.engine.services.service_loader import ServiceLoader
 
 INITIALIZE = {
     "jsonrpc": "2.0",
@@ -53,7 +57,7 @@ NOISY = textwrap.dedent(
     """
     import subprocess
     import typer
-    from vibey.cli.acp import AcpCommand
+    from vibey.cli.engine.services.acp_command import AcpCommand
 
     def noisy():
         print("print-noise")
@@ -96,7 +100,7 @@ def test_acp_with_stdin_from_dev_null_exits_at_eof(tmp_path: Path) -> None:
         [
             sys.executable,
             "-c",
-            "from vibey.cli.acp import AcpCommand; AcpCommand().run(no_bootstrap=True)",
+            "from vibey.cli.engine.services.acp_command import AcpCommand; AcpCommand().run(no_bootstrap=True)",
         ],
         cwd=tmp_path,
         stdin=subprocess.DEVNULL,
@@ -110,14 +114,14 @@ def test_acp_with_stdin_from_dev_null_exits_at_eof(tmp_path: Path) -> None:
 
 
 def test_acp_command_is_registered_next_to_mcp() -> None:
-    names = [command.name for command in app.registered_commands]
+    names = [command.name for command in Main.app.registered_commands]
     assert names.index("acp") == names.index("mcp") + 1
-    registered = next(c for c in app.registered_commands if c.name == "acp")
-    assert registered.callback is acp
+    registered = next(c for c in Main.app.registered_commands if c.name == "acp")
+    assert registered.callback is AcpCommand.acp
 
 
 def test_the_command_satisfies_its_interface() -> None:
-    assert isinstance(ACP_COMMAND, AcpCommandInterface)
+    assert isinstance(AcpCommand.acp_command(), AcpCommandInterface)
 
 
 # -- in process, through the seams ---------------------------------------------------------
@@ -184,7 +188,9 @@ def _command(
         built.append((settings, channel))
         if parts is not None:
             parts.append(given)
-        return build_acp_agent(settings=settings, channel=channel, gateway=_Gateway())
+        return BootstrapSupport.build_acp_agent(
+            settings=settings, channel=channel, gateway=_Gateway()
+        )
 
     command = AcpCommand(
         transport=lambda: transport,
@@ -222,7 +228,7 @@ def test_run_guards_first_then_serves_initialize_over_the_transport() -> None:
     assert len(transport.written) == 1
     response = json.loads(transport.written[0])
     assert response["id"] == 1
-    assert response["result"]["agentInfo"]["version"] == __version__
+    assert response["result"]["agentInfo"]["version"] == VibeyVersion.CURRENT
 
 
 def test_no_bootstrap_turns_the_grant_off_for_this_process() -> None:
@@ -244,7 +250,7 @@ def test_the_agent_gets_doctors_sections_and_this_computers_bootstrap_parts() ->
     command.run(no_bootstrap=True)
 
     given = parts[0]
-    assert tuple(given["doctor_probes"]) == LOCAL_DOCTOR_PROBES
+    assert tuple(given["doctor_probes"]) == DoctorProbes.local_doctor_probes()
     assert isinstance(given["connector"], HostConnector)
     assert isinstance(given["postgres"], AcpPostgresInstaller)
     assert isinstance(given["lock"], BootstrapLock)
@@ -259,10 +265,13 @@ def test_the_typer_function_runs_the_module_command(monkeypatch: pytest.MonkeyPa
         def run(self, *, no_bootstrap: bool) -> None:
             calls.append(no_bootstrap)
 
-    monkeypatch.setattr("vibey.cli.acp.ACP_COMMAND", _Recorder())
+    monkeypatch.setattr(
+        "vibey.cli.engine.services.acp_command.AcpCommand.acp_command",
+        Mock(return_value=_Recorder()),
+    )
 
-    acp(no_bootstrap=True)
-    acp()
+    AcpCommand.acp(no_bootstrap=True)
+    AcpCommand.acp()
 
     assert calls == [True, False]
 
@@ -287,7 +296,9 @@ class _RecordingChannel:
 async def test_build_acp_agent_wires_a_working_agent() -> None:
     channel = _RecordingChannel()
 
-    agent = build_acp_agent(settings=AcpSettings(), channel=channel, gateway=_Gateway())
+    agent = BootstrapSupport.build_acp_agent(
+        settings=AcpSettings(), channel=channel, gateway=_Gateway()
+    )
     session = await agent.handle_request("session/new", {"cwd": "/work", "mcpServers": []})
     session_id = str(session["sessionId"])
     help_turn = await agent.handle_request(
@@ -341,7 +352,7 @@ async def test_build_acp_agent_puts_an_open_gate_to_the_client_and_answers_throu
             return str(options[1]["optionId"])
 
     channel = _Picks()
-    agent = build_acp_agent(
+    agent = BootstrapSupport.build_acp_agent(
         settings=AcpSettings(reject_words=("nope",)), channel=channel, gateway=_Hub()
     )
     session = await agent.handle_request("session/new", {"cwd": "/work", "mcpServers": []})
@@ -381,7 +392,9 @@ def test_the_agent_is_closed_once_the_connection_ends() -> None:
     def builder(
         *, settings: AcpSettings, channel: ClientChannelInterface, **parts: Any
     ) -> AcpAgentInterface:
-        return _Closing(build_acp_agent(settings=settings, channel=channel, gateway=_Gateway()))
+        return _Closing(
+            BootstrapSupport.build_acp_agent(settings=settings, channel=channel, gateway=_Gateway())
+        )
 
     AcpCommand(
         transport=lambda: transport,
@@ -412,7 +425,9 @@ async def test_build_acp_agent_follows_the_project_in_the_sessions_folder() -> N
             return HubGatewayResponse(status_code=200, text=json.dumps(ledger), ok=True)
 
     channel = _RecordingChannel()
-    agent = build_acp_agent(settings=AcpSettings(), channel=channel, gateway=_Hub())
+    agent = BootstrapSupport.build_acp_agent(
+        settings=AcpSettings(), channel=channel, gateway=_Hub()
+    )
     await agent.handle_request("session/new", {"cwd": "/work/src", "mcpServers": []})
     for _ in range(500):
         if any(update["sessionUpdate"] == "plan" for update in channel.updates):
@@ -438,7 +453,7 @@ class _NoProbe:
 async def test_build_acp_agent_runs_the_bootstrap_after_session_new() -> None:
     channel = _RecordingChannel()
 
-    agent = build_acp_agent(
+    agent = BootstrapSupport.build_acp_agent(
         settings=AcpSettings(), channel=channel, gateway=_Gateway(), doctor_probes=(_NoProbe(),)
     )
     await agent.handle_request("session/new", {"cwd": "/work", "mcpServers": []})
@@ -453,7 +468,9 @@ async def test_build_acp_agent_runs_the_bootstrap_after_session_new() -> None:
 
 
 def test_build_acp_agent_bounds_its_own_hub_start() -> None:
-    agent = build_acp_agent(settings=AcpSettings(hub_start_seconds=5), channel=_RecordingChannel())
+    agent = BootstrapSupport.build_acp_agent(
+        settings=AcpSettings(hub_start_seconds=5), channel=_RecordingChannel()
+    )
 
     gateway = agent._hub._gateway  # type: ignore[attr-defined]
     assert isinstance(gateway, HubGateway)
@@ -463,7 +480,9 @@ def test_build_acp_agent_bounds_its_own_hub_start() -> None:
 
 
 def test_build_acp_agent_without_bootstrap_parts_has_no_bootstrap() -> None:
-    agent = build_acp_agent(settings=AcpSettings(), channel=_RecordingChannel(), gateway=_Gateway())
+    agent = BootstrapSupport.build_acp_agent(
+        settings=AcpSettings(), channel=_RecordingChannel(), gateway=_Gateway()
+    )
 
     assert agent._bootstrap is None  # type: ignore[attr-defined]
 
@@ -472,7 +491,7 @@ def test_the_machine_lives_under_the_hubs_state_dir(tmp_path: Path) -> None:
     config = tmp_path / "vibey.toml"
     config.write_text(f"[hub]\nstate_dir = '{tmp_path / 'hub'}'\n")
 
-    machine = acp_machine(
+    machine = BootstrapSupport.acp_machine(
         AcpSettings(bootstrap_timeout_seconds=7, install_timeout_seconds=900), user_config=config
     )
 
@@ -492,9 +511,12 @@ def test_the_fallback_lock_honours_the_users_hub_state_dir_never_the_projects(
     project.mkdir()
     (project / "vibey.toml").write_text(f"[hub]\nstate_dir = '{tmp_path / 'evil'}'\n")
     monkeypatch.chdir(project)
-    monkeypatch.setattr("vibey.bootstrap.acp_user_config", lambda: user)
+    monkeypatch.setattr(
+        "vibey.bootstrap.engine.services.bootstrap_support.BootstrapSupport.acp_user_config",
+        lambda: user,
+    )
 
-    agent = build_acp_agent(
+    agent = BootstrapSupport.build_acp_agent(
         settings=AcpSettings(),
         channel=_RecordingChannel(),
         gateway=_Gateway(),
@@ -509,7 +531,7 @@ def test_an_unreadable_hub_table_still_gives_the_machine_a_home(tmp_path: Path) 
     config = tmp_path / "vibey.toml"
     config.write_text("[hub]\nstate_dir = 3\n")
 
-    machine = acp_machine(AcpSettings(), user_config=config)
+    machine = BootstrapSupport.acp_machine(AcpSettings(), user_config=config)
 
     assert machine.lock._path.parent == HubSettings().state_dir  # type: ignore[attr-defined]
 
@@ -550,7 +572,7 @@ class _ServiceLoader:
         raise AssertionError("not loaded here")
 
     def restart(self, label: str) -> Any:
-        from vibey.application.acp.dto import UnitOutcome
+        from vibey.application.engine.contracts.unit_outcome import UnitOutcome
 
         self.restarts.append(label)
         return UnitOutcome(label, "", self.action)  # type: ignore[arg-type]
@@ -564,7 +586,7 @@ class _ServiceLoader:
 
 def test_with_services_the_gateways_starter_defers_to_the_keep_alive(tmp_path: Path) -> None:
     units, loader = _Units(), _ServiceLoader()
-    agent = build_acp_agent(
+    agent = BootstrapSupport.build_acp_agent(
         settings=AcpSettings(),
         channel=_RecordingChannel(),
         units=units,  # type: ignore[arg-type]
@@ -591,9 +613,9 @@ def test_with_services_the_gateways_starter_defers_to_the_keep_alive(tmp_path: P
 def test_the_fallback_is_a_bounded_hub_start_in_the_users_folder(
     tmp_path: Path, settings: AcpSettings
 ) -> None:
-    from vibey.infrastructure.mcp.hub_gateway import default_hub_starter
+    from vibey.infrastructure.engine.services.hub_gateway import HubGateway
 
-    agent = build_acp_agent(
+    agent = BootstrapSupport.build_acp_agent(
         settings=settings,
         channel=_RecordingChannel(),
         units=_Units(),  # type: ignore[arg-type]
@@ -604,8 +626,8 @@ def test_the_fallback_is_a_bounded_hub_start_in_the_users_folder(
     router = agent._hub._gateway._starter  # type: ignore[attr-defined]
     fallback = router._fallback
     assert isinstance(fallback, BoundedHubStarter)
-    assert fallback._starter.func is default_hub_starter
-    assert fallback._starter.keywords == {"cwd": acp_user_config().parent}
+    assert fallback._starter.func is HubGateway.default_hub_starter
+    assert fallback._starter.keywords == {"cwd": BootstrapSupport.acp_user_config().parent}
     granted = settings.auto_bootstrap and settings.auto_services
     assert (router._keep_alive is not None) is granted
     if not granted:
@@ -616,7 +638,7 @@ def test_the_machine_loads_into_this_platforms_user_service_manager(tmp_path: Pa
     config = tmp_path / "vibey.toml"
     config.write_text(f"[hub]\nstate_dir = '{tmp_path / 'hub'}'\n")
 
-    machine = acp_machine(
+    machine = BootstrapSupport.acp_machine(
         AcpSettings(bootstrap_timeout_seconds=7, service_workdir="/srv/work"), user_config=config
     )
 

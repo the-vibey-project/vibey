@@ -14,38 +14,41 @@ import stat
 import tomllib
 from collections.abc import Iterator
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 import typer
 from typer.testing import CliRunner
-from vibey_runners.common.capabilities.defaults import DEFAULT_RESEARCH_SKILLS
-from vibey_runners.common.capabilities.lock import CapabilityLock
-from vibey_runners.common.capabilities.resolver import CapabilityResolver
-from vibey_skills import marketplace_root
 
-import vibey.cli.loops_bundle
-from vibey.bootstrap import loops_bundle_settings
-from vibey.cli.interfaces.loops_bundle_interface import LoopsBundleCommandsInterface
-from vibey.cli.loops_bundle import LOOPS_BUNDLE, LoopsBundleCommands
-from vibey.cli.main import app
-from vibey.domain.marketplace_source import MarketplaceSource
-from vibey.infrastructure.interfaces.trusted_table_writer_interface import (
-    TrustedTableWriterInterface,
+from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
+from vibey.bootstrap.skills.services.skill import Skill
+from vibey.capabilities.runners.models.defaults import Defaults
+from vibey.capabilities.runners.services.capability_lock import CapabilityLock
+from vibey.capabilities.runners.services.capability_resolver import CapabilityResolver
+from vibey.cli.engine.controllers.main import Main
+from vibey.cli.engine.services.interfaces.loops_bundle_commands_interface import (
+    LoopsBundleCommandsInterface,
 )
-from vibey.infrastructure.loops.interfaces.marketplace_store_interface import (
+from vibey.cli.engine.services.loops_bundle import LoopsBundle
+from vibey.cli.engine.services.loops_bundle_commands import LoopsBundleCommands
+from vibey.domain.engine.services.marketplace_source import MarketplaceSource
+from vibey.infrastructure.engine.models.fetch_result import FetchResult
+from vibey.infrastructure.engine.models.marketplace_fetch_error import MarketplaceFetchError
+from vibey.infrastructure.engine.repositories.marketplace_store import MarketplaceStore
+from vibey.infrastructure.engine.services.interfaces.marketplace_store_interface import (
     MarketplaceStoreInterface,
 )
-from vibey.infrastructure.loops.marketplace_fetch_error import MarketplaceFetchError
-from vibey.infrastructure.loops.marketplace_store import MarketplaceStore
-from vibey.infrastructure.loops.records import FetchResult
-from vibey.infrastructure.loops.snapshot_pruner import SnapshotPruner
-from vibey.infrastructure.trusted_table_reader import TomlTrustedTableReader
-from vibey.infrastructure.trusted_table_writer import TomlTrustedTableWriter
+from vibey.infrastructure.engine.services.interfaces.toml_trusted_table_writer_interface import (
+    TomlTrustedTableWriterInterface,
+)
+from vibey.infrastructure.engine.services.snapshot_pruner import SnapshotPruner
+from vibey.infrastructure.engine.services.toml_trusted_table_reader import TomlTrustedTableReader
+from vibey.infrastructure.engine.services.toml_trusted_table_writer import TomlTrustedTableWriter
 
 runner = CliRunner()
 SHIPPED_SOURCE = "vibey-engine 9.9.9"
 COMMIT = "c" * 40
-RESEARCH_SKILLS = set(DEFAULT_RESEARCH_SKILLS)
+RESEARCH_SKILLS = set(Defaults.DEFAULT_RESEARCH_SKILLS)
 
 
 def _manifest(name: str, plugins: dict[str, str]) -> str:
@@ -145,7 +148,7 @@ def _commands(
     echo = echoed.append if echoed is not None else typer.echo
     return LoopsBundleCommands(
         user_config=lambda: paths.config,
-        settings=loops_bundle_settings(),
+        settings=BootstrapSupport.loops_bundle_settings(),
         reader=TomlTrustedTableReader(),
         writer=TomlTrustedTableWriter(),
         store=store,
@@ -160,7 +163,7 @@ def _commands(
 def cli(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Paths]:
     """`vibey loops ...` through the real app, its commands pointed at `tmp_path`, run from a
     project folder of its own."""
-    monkeypatch.setattr(vibey.cli.loops_bundle, "LOOPS_BUNDLE", _commands(tmp_path))
+    monkeypatch.setattr(LoopsBundle, "loops_bundle", Mock(return_value=_commands(tmp_path)))
     project = tmp_path / "project"
     project.mkdir()
     monkeypatch.chdir(project)
@@ -168,12 +171,12 @@ def cli(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Paths]:
 
 
 def _run(*args: str) -> tuple[int, str]:
-    result = runner.invoke(app, ["loops", *args])
+    result = runner.invoke(Main.app, ["loops", *args])
     return result.exit_code, result.output
 
 
 def test_the_commands_satisfy_their_interface() -> None:
-    assert isinstance(LOOPS_BUNDLE, LoopsBundleCommandsInterface)
+    assert isinstance(LoopsBundle.loops_bundle(), LoopsBundleCommandsInterface)
 
 
 # -- marketplace add / update / list -----------------------------------------------------------
@@ -435,7 +438,9 @@ def test_skills_list_lists_the_research_skills_from_the_wheel_with_no_network(
     """A fresh install: no `vibey.toml`, no lock, the real marketplace the wheel ships, and a
     fetcher that fails the test if anything asks it (Phase 2 acceptance)."""
     echoed: list[str] = []
-    commands = _commands(tmp_path, fetcher=NoNetwork(), shipped=marketplace_root(), echoed=echoed)
+    commands = _commands(
+        tmp_path, fetcher=NoNetwork(), shipped=Skill.marketplace_root(), echoed=echoed
+    )
     assert commands.skills_list(as_json=True) == 0
     document = json.loads(echoed[-1])
     skills = {row["name"]: row for row in document["skills"]}
@@ -558,7 +563,7 @@ def test_the_default_commands_read_the_persons_own_config(
         '[[loops.mcp_servers]]\nname = "mine"\ntrust = "remote"\nurl = "https://m.test/"\n',
         encoding="utf-8",
     )
-    monkeypatch.setattr(vibey.cli.loops_bundle, "acp_user_config", lambda: own)
+    monkeypatch.setattr(BootstrapSupport, "acp_user_config", lambda: own)
     monkeypatch.chdir(tmp_path)
     (tmp_path / "vibey.toml").write_text("[loops\nbroken", encoding="utf-8")
     code, out = _run("mcp", "list", "--json")
@@ -611,13 +616,13 @@ def test_a_damaged_lock_is_exit_1(cli: Paths) -> None:
 
 
 def test_the_writer_seam_is_the_trusted_table_writer() -> None:
-    assert isinstance(TomlTrustedTableWriter(), TrustedTableWriterInterface)
+    assert isinstance(TomlTrustedTableWriter(), TomlTrustedTableWriterInterface)
 
 
 def test_the_loops_group_still_lists_the_loops(cli: Paths) -> None:
     code, out = _run("--json")
     assert code == 0 and json.loads(out)["default_loop"] == "paidloop"
-    assert isinstance(app, typer.Typer)
+    assert isinstance(Main.app, typer.Typer)
 
 
 def test_marketplace_list_says_locked_and_relocking_for_each_kind(tmp_path: Path) -> None:
@@ -660,8 +665,8 @@ def test_a_path_outside_the_snapshots_is_shown_as_it_is(tmp_path: Path) -> None:
 
 
 def test_discarding_touches_only_run_folders_inside_the_snapshots(tmp_path: Path) -> None:
-    from vibey_runners.common.capabilities.skill_catalog import SkillCatalog
-    from vibey_runners.common.capabilities.snapshot import CapabilitySnapshot
+    from vibey.capabilities.runners.models.capability_snapshot import CapabilitySnapshot
+    from vibey.capabilities.runners.models.skill_catalog import SkillCatalog
 
     snapshots = tmp_path / "snapshots"
     run = snapshots / "run-1"
@@ -766,7 +771,7 @@ def test_a_change_holds_the_lock_beside_vibey_toml_while_it_writes(tmp_path: Pat
 
 
 def test_a_change_while_another_holds_the_lock_waits_then_exits_1(tmp_path: Path) -> None:
-    from vibey_runners.common.capabilities.sidecar_lock import SidecarLock
+    from vibey.capabilities.runners.services.sidecar_lock import SidecarLock
 
     paths = Paths(tmp_path)
     now = [0.0]

@@ -13,89 +13,128 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from vibey.application.interfaces import (
-    BlobPort,
-    BusPort,
-    CachePort,
-    ConfigStorePort,
-    DocsPort,
-    EmailPort,
-    FilesPort,
-    IssueTrackerPort,
-    MessagingPort,
-    QueueReaperInterface,
-    SecretsPort,
-    SiemPort,
-    SmsPort,
+from vibey.application.engine.services.interfaces.blob_port_interface import BlobPortInterface
+from vibey.application.engine.services.interfaces.bus_port_interface import BusPortInterface
+from vibey.application.engine.services.interfaces.cache_port_interface import CachePortInterface
+from vibey.application.engine.services.interfaces.config_store_port_interface import (
+    ConfigStorePortInterface,
 )
-from vibey.bootstrap import build_app
-from vibey.domain.config import DEFAULT_SURFACE_ADAPTER_TIMEOUT_SECONDS, ConfigError, parse_config
-from vibey.infrastructure.blob.garage import GarageBlobAdapter
-from vibey.infrastructure.blob.in_memory import InMemoryBlob
-from vibey.infrastructure.blob.interfaces.garage_interface import GarageBlobAdapterInterface
-from vibey.infrastructure.blob.interfaces.in_memory_interface import InMemoryBlobInterface
-from vibey.infrastructure.bus.dispatch import BusDispatchAdapter
-from vibey.infrastructure.bus.in_memory import InMemoryBus
-from vibey.infrastructure.bus.interfaces.in_memory_interface import InMemoryBusInterface
-from vibey.infrastructure.bus.interfaces.rabbitmq_interface import RabbitMqBusAdapterInterface
-from vibey.infrastructure.bus.rabbitmq import RabbitMqBusAdapter
-from vibey.infrastructure.cache.in_memory import InMemoryCache
-from vibey.infrastructure.cache.interfaces.in_memory_interface import InMemoryCacheInterface
-from vibey.infrastructure.cache.interfaces.redis_interface import RedisCacheAdapterInterface
-from vibey.infrastructure.cache.redis import RedisCacheAdapter
-from vibey.infrastructure.config_store.in_memory import InMemoryConfigStore
-from vibey.infrastructure.config_store.infisical import InfisicalConfigStoreAdapter
-from vibey.infrastructure.config_store.interfaces.in_memory_interface import (
-    InMemoryConfigStoreInterface,
+from vibey.application.engine.services.interfaces.docs_port_interface import DocsPortInterface
+from vibey.application.engine.services.interfaces.email_port_interface import EmailPortInterface
+from vibey.application.engine.services.interfaces.files_port_interface import FilesPortInterface
+from vibey.application.engine.services.interfaces.issue_tracker_port_interface import (
+    IssueTrackerPortInterface,
 )
-from vibey.infrastructure.config_store.interfaces.infisical_interface import (
-    InfisicalConfigStoreAdapterInterface,
+from vibey.application.engine.services.interfaces.messaging_port_interface import (
+    MessagingPortInterface,
 )
-from vibey.infrastructure.db.ledger_guard import LedgerGuardStatus
-from vibey.infrastructure.docs.bookstack import BookStackDocsAdapter
-from vibey.infrastructure.docs.in_memory import InMemoryDocs
-from vibey.infrastructure.docs.interfaces.bookstack_interface import (
+from vibey.application.engine.services.interfaces.queue_reaper_interface import QueueReaperInterface
+from vibey.application.engine.services.interfaces.secrets_port_interface import SecretsPortInterface
+from vibey.application.engine.services.interfaces.siem_port_interface import SiemPortInterface
+from vibey.application.engine.services.interfaces.sms_port_interface import SmsPortInterface
+from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
+from vibey.domain.engine.models.config_error import ConfigError
+from vibey.domain.engine.services.config import Config
+from vibey.infrastructure.engine.repositories.in_memory_cache import InMemoryCache
+from vibey.infrastructure.engine.repositories.in_memory_config_store import InMemoryConfigStore
+from vibey.infrastructure.engine.repositories.ledger_guard_status import LedgerGuardStatus
+from vibey.infrastructure.engine.services.book_stack_docs_adapter import BookStackDocsAdapter
+from vibey.infrastructure.engine.services.bus_dispatch_adapter import BusDispatchAdapter
+from vibey.infrastructure.engine.services.forward_email_adapter import ForwardEmailAdapter
+from vibey.infrastructure.engine.services.garage_blob_adapter import GarageBlobAdapter
+from vibey.infrastructure.engine.services.in_memory_blob import InMemoryBlob
+from vibey.infrastructure.engine.services.in_memory_bus import InMemoryBus
+from vibey.infrastructure.engine.services.in_memory_docs import InMemoryDocs
+from vibey.infrastructure.engine.services.in_memory_email import InMemoryEmail
+from vibey.infrastructure.engine.services.in_memory_files import InMemoryFiles
+from vibey.infrastructure.engine.services.in_memory_messaging import InMemoryMessaging
+from vibey.infrastructure.engine.services.in_memory_secrets import InMemorySecrets
+from vibey.infrastructure.engine.services.in_memory_siem import InMemorySiem
+from vibey.infrastructure.engine.services.in_memory_sms import InMemorySms
+from vibey.infrastructure.engine.services.in_memory_tracker import InMemoryTracker
+from vibey.infrastructure.engine.services.infisical_config_store_adapter import (
+    InfisicalConfigStoreAdapter,
+)
+from vibey.infrastructure.engine.services.interfaces.book_stack_docs_adapter_interface import (
     BookStackDocsAdapterInterface,
 )
-from vibey.infrastructure.docs.interfaces.in_memory_interface import InMemoryDocsInterface
-from vibey.infrastructure.email.forward_email import ForwardEmailAdapter
-from vibey.infrastructure.email.in_memory import InMemoryEmail
-from vibey.infrastructure.email.interfaces.forward_email_interface import (
+from vibey.infrastructure.engine.services.interfaces.forward_email_adapter_interface import (
     ForwardEmailAdapterInterface,
 )
-from vibey.infrastructure.email.interfaces.in_memory_interface import InMemoryEmailInterface
-from vibey.infrastructure.files.in_memory import InMemoryFiles
-from vibey.infrastructure.files.interfaces.in_memory_interface import InMemoryFilesInterface
-from vibey.infrastructure.files.interfaces.nextcloud_interface import (
-    NextcloudFilesAdapterInterface,
+from vibey.infrastructure.engine.services.interfaces.garage_blob_adapter_interface import (
+    GarageBlobAdapterInterface,
 )
-from vibey.infrastructure.files.nextcloud import NextcloudFilesAdapter
-from vibey.infrastructure.messaging.in_memory import InMemoryMessaging
-from vibey.infrastructure.messaging.interfaces.in_memory_interface import (
+from vibey.infrastructure.engine.services.interfaces.in_memory_blob_interface import (
+    InMemoryBlobInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.in_memory_bus_interface import (
+    InMemoryBusInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.in_memory_cache_interface import (
+    InMemoryCacheInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.in_memory_config_store_interface import (
+    InMemoryConfigStoreInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.in_memory_docs_interface import (
+    InMemoryDocsInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.in_memory_email_interface import (
+    InMemoryEmailInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.in_memory_files_interface import (
+    InMemoryFilesInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.in_memory_messaging_interface import (
     InMemoryMessagingInterface,
 )
-from vibey.infrastructure.messaging.interfaces.matrix_interface import (
+from vibey.infrastructure.engine.services.interfaces.in_memory_secrets_interface import (
+    InMemorySecretsInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.in_memory_siem_interface import (
+    InMemorySiemInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.in_memory_sms_interface import (
+    InMemorySmsInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.in_memory_tracker_interface import (
+    InMemoryTrackerInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.infisical_config_store_adapter_interface import (
+    InfisicalConfigStoreAdapterInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.kannel_sms_adapter_interface import (
+    KannelSmsAdapterInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.matrix_messaging_adapter_interface import (
     MatrixMessagingAdapterInterface,
 )
-from vibey.infrastructure.messaging.matrix import MatrixMessagingAdapter
-from vibey.infrastructure.secrets.in_memory import InMemorySecrets
-from vibey.infrastructure.secrets.interfaces.in_memory_interface import InMemorySecretsInterface
-from vibey.infrastructure.secrets.interfaces.openbao_interface import (
+from vibey.infrastructure.engine.services.interfaces.nextcloud_files_adapter_interface import (
+    NextcloudFilesAdapterInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.open_bao_secrets_adapter_interface import (
     OpenBaoSecretsAdapterInterface,
 )
-from vibey.infrastructure.secrets.openbao import OpenBaoSecretsAdapter
-from vibey.infrastructure.siem.in_memory import InMemorySiem
-from vibey.infrastructure.siem.interfaces.in_memory_interface import InMemorySiemInterface
-from vibey.infrastructure.siem.interfaces.wazuh_interface import WazuhSiemAdapterInterface
-from vibey.infrastructure.siem.wazuh import WazuhSiemAdapter
-from vibey.infrastructure.sms.in_memory import InMemorySms
-from vibey.infrastructure.sms.interfaces.in_memory_interface import InMemorySmsInterface
-from vibey.infrastructure.sms.interfaces.kannel_interface import KannelSmsAdapterInterface
-from vibey.infrastructure.sms.kannel import KannelSmsAdapter
-from vibey.infrastructure.tracker.in_memory import InMemoryTracker
-from vibey.infrastructure.tracker.interfaces.in_memory_interface import InMemoryTrackerInterface
-from vibey.infrastructure.tracker.interfaces.plane_interface import PlaneTrackerAdapterInterface
-from vibey.infrastructure.tracker.plane import PlaneTrackerAdapter
+from vibey.infrastructure.engine.services.interfaces.plane_tracker_adapter_interface import (
+    PlaneTrackerAdapterInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.rabbit_mq_bus_adapter_interface import (
+    RabbitMqBusAdapterInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.redis_cache_adapter_interface import (
+    RedisCacheAdapterInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.wazuh_siem_adapter_interface import (
+    WazuhSiemAdapterInterface,
+)
+from vibey.infrastructure.engine.services.kannel_sms_adapter import KannelSmsAdapter
+from vibey.infrastructure.engine.services.matrix_messaging_adapter import MatrixMessagingAdapter
+from vibey.infrastructure.engine.services.nextcloud_files_adapter import NextcloudFilesAdapter
+from vibey.infrastructure.engine.services.open_bao_secrets_adapter import OpenBaoSecretsAdapter
+from vibey.infrastructure.engine.services.plane_tracker_adapter import PlaneTrackerAdapter
+from vibey.infrastructure.engine.services.rabbit_mq_bus_adapter import RabbitMqBusAdapter
+from vibey.infrastructure.engine.services.redis_cache_adapter import RedisCacheAdapter
+from vibey.infrastructure.engine.services.wazuh_siem_adapter import WazuhSiemAdapter
 
 # ----------------------------------------------------
 # 1. In-memory defaults satisfy their Ports
@@ -104,7 +143,7 @@ from vibey.infrastructure.tracker.plane import PlaneTrackerAdapter
 
 @pytest.mark.asyncio
 async def test_in_memory_docs_satisfies_port() -> None:
-    docs: DocsPort = InMemoryDocs()
+    docs: DocsPortInterface = InMemoryDocs()
     assert isinstance(docs, InMemoryDocsInterface)
     page_id = await docs.create_page("Title", "<p>hello</p>")
     assert page_id == "1"
@@ -121,7 +160,7 @@ async def test_in_memory_docs_satisfies_port() -> None:
 
 @pytest.mark.asyncio
 async def test_in_memory_secrets_satisfies_port() -> None:
-    secrets: SecretsPort = InMemorySecrets()
+    secrets: SecretsPortInterface = InMemorySecrets()
     assert isinstance(secrets, InMemorySecretsInterface)
     with pytest.raises(KeyError):
         await secrets.get_secret("absent")
@@ -131,7 +170,7 @@ async def test_in_memory_secrets_satisfies_port() -> None:
 
 @pytest.mark.asyncio
 async def test_in_memory_files_satisfies_port() -> None:
-    files: FilesPort = InMemoryFiles()
+    files: FilesPortInterface = InMemoryFiles()
     assert isinstance(files, InMemoryFilesInterface)
     locator = await files.upload_file("reports/a.bin", b"payload")
     assert locator == "memory://reports/a.bin"
@@ -142,7 +181,7 @@ async def test_in_memory_files_satisfies_port() -> None:
 
 @pytest.mark.asyncio
 async def test_in_memory_email_satisfies_port() -> None:
-    email: EmailPort = InMemoryEmail()
+    email: EmailPortInterface = InMemoryEmail()
     assert isinstance(email, InMemoryEmailInterface)
     await email.send_email("ops@example.com", "Deploy", "done")
     assert email.sent == [  # type: ignore[attr-defined]
@@ -152,7 +191,7 @@ async def test_in_memory_email_satisfies_port() -> None:
 
 @pytest.mark.asyncio
 async def test_in_memory_sms_satisfies_port() -> None:
-    sms: SmsPort = InMemorySms()
+    sms: SmsPortInterface = InMemorySms()
     assert isinstance(sms, InMemorySmsInterface)
     await sms.send_sms("+15551234567", "build green")
     assert sms.sent_sms == [  # type: ignore[attr-defined]
@@ -162,7 +201,7 @@ async def test_in_memory_sms_satisfies_port() -> None:
 
 @pytest.mark.asyncio
 async def test_in_memory_messaging_satisfies_port() -> None:
-    messaging: MessagingPort = InMemoryMessaging()
+    messaging: MessagingPortInterface = InMemoryMessaging()
     assert isinstance(messaging, InMemoryMessagingInterface)
     await messaging.send_message("!room:example.com", "ship it")
     assert messaging.sent == [  # type: ignore[attr-defined]
@@ -172,7 +211,7 @@ async def test_in_memory_messaging_satisfies_port() -> None:
 
 @pytest.mark.asyncio
 async def test_in_memory_tracker_satisfies_port() -> None:
-    tracker: IssueTrackerPort = InMemoryTracker()
+    tracker: IssueTrackerPortInterface = InMemoryTracker()
     assert isinstance(tracker, InMemoryTrackerInterface)
     ticket_id = await tracker.create_ticket("Broken build", "CI is red")
     assert ticket_id == "TICKET-1"
@@ -183,7 +222,7 @@ async def test_in_memory_tracker_satisfies_port() -> None:
 
 @pytest.mark.asyncio
 async def test_in_memory_config_store_satisfies_port() -> None:
-    store: ConfigStorePort = InMemoryConfigStore()
+    store: ConfigStorePortInterface = InMemoryConfigStore()
     assert isinstance(store, InMemoryConfigStoreInterface)
     with pytest.raises(KeyError):
         await store.get_config("missing")
@@ -520,7 +559,7 @@ _MINIMAL = {"project": {"name": "demo"}}
 
 
 def test_parse_all_surface_tables() -> None:
-    cfg = parse_config(
+    cfg = Config.parse_config(
         {
             **_MINIMAL,
             "tracker": {
@@ -583,7 +622,7 @@ def test_parse_all_surface_tables() -> None:
 
 
 def test_surface_tables_default_to_none() -> None:
-    cfg = parse_config(_MINIMAL)
+    cfg = Config.parse_config(_MINIMAL)
     assert cfg.tracker.url is None
     assert cfg.config_store.url is None
     assert cfg.config_store.environment == "dev"
@@ -597,22 +636,22 @@ def test_surface_tables_default_to_none() -> None:
 
 def test_docs_book_id_rejects_non_int() -> None:
     with pytest.raises(ConfigError, match="docs.book_id"):
-        parse_config({**_MINIMAL, "docs": {"book_id": "nope"}})
+        Config.parse_config({**_MINIMAL, "docs": {"book_id": "nope"}})
 
 
 def test_docs_book_id_rejects_bool() -> None:
     with pytest.raises(ConfigError, match="docs.book_id"):
-        parse_config({**_MINIMAL, "docs": {"book_id": True}})
+        Config.parse_config({**_MINIMAL, "docs": {"book_id": True}})
 
 
 def test_email_smtp_port_rejects_non_int() -> None:
     with pytest.raises(ConfigError, match="email.smtp_port"):
-        parse_config({**_MINIMAL, "email": {"smtp_port": "nope"}})
+        Config.parse_config({**_MINIMAL, "email": {"smtp_port": "nope"}})
 
 
 def test_email_smtp_port_rejects_bool() -> None:
     with pytest.raises(ConfigError, match="email.smtp_port"):
-        parse_config({**_MINIMAL, "email": {"smtp_port": True}})
+        Config.parse_config({**_MINIMAL, "email": {"smtp_port": True}})
 
 
 # ----------------------------------------------------
@@ -648,16 +687,22 @@ async def test_build_app_defaults_to_in_memory_surfaces() -> None:
 
     with (
         patch("asyncpg.create_pool", new=AsyncMock(return_value=mock_pool)),
-        patch("vibey.bootstrap.PostgresMigrator") as migrator_cls,
-        patch("vibey.bootstrap.SchemaPreparer", new=_InForcePreparer),
-        patch("vibey.bootstrap.database_url", return_value="postgresql://x"),
+        patch("vibey.bootstrap.engine.services.bootstrap_support.PostgresMigrator") as migrator_cls,
         patch(
-            "vibey.infrastructure.config_loader.load_config_from_path",
+            "vibey.bootstrap.engine.services.bootstrap_support.SchemaPreparer",
+            new=_InForcePreparer,
+        ),
+        patch(
+            "vibey.bootstrap.engine.services.bootstrap_support.BootstrapSupport.database_url",
+            return_value="postgresql://x",
+        ),
+        patch(
+            "vibey.infrastructure.engine.services.config_loader.ConfigLoader.load_config_from_path",
             side_effect=FileNotFoundError,
         ),
     ):
         migrator_cls.from_environ.return_value = migrator
-        async with build_app() as resources:
+        async with BootstrapSupport.build_app() as resources:
             assert isinstance(resources.tracker, InMemoryTracker)
             assert isinstance(resources.docs, InMemoryDocs)
             assert isinstance(resources.secrets, InMemorySecrets)
@@ -675,23 +720,23 @@ async def test_build_app_defaults_to_in_memory_surfaces() -> None:
 
 @pytest.mark.asyncio
 async def test_build_app_wires_concrete_adapters_from_config() -> None:
-    from vibey.domain.config import (
-        BlobConfig,
-        BusConfig,
-        CacheConfig,
-        ConfigStoreConfig,
-        DocsConfig,
-        EmailConfig,
-        FilesConfig,
-        MessagingConfig,
-        ProjectConfig,
-        SecretsConfig,
-        SiemConfig,
-        SmsConfig,
-        TrackerConfig,
-        VibeyConfig,
+    from vibey.domain.engine.models.blob_config import BlobConfig
+    from vibey.domain.engine.models.bus_config import BusConfig
+    from vibey.domain.engine.models.cache_config import CacheConfig
+    from vibey.domain.engine.models.config_store_config import ConfigStoreConfig
+    from vibey.domain.engine.models.docs_config import DocsConfig
+    from vibey.domain.engine.models.email_config import EmailConfig
+    from vibey.domain.engine.models.files_config import FilesConfig
+    from vibey.domain.engine.models.messaging_config import MessagingConfig
+    from vibey.domain.engine.models.project_config import ProjectConfig
+    from vibey.domain.engine.models.secrets_config import SecretsConfig
+    from vibey.domain.engine.models.siem_config import SiemConfig
+    from vibey.domain.engine.models.sms_config import SmsConfig
+    from vibey.domain.engine.models.tracker_config import TrackerConfig
+    from vibey.domain.engine.models.vibey_config import VibeyConfig
+    from vibey.infrastructure.engine.services.infisical_config_store_adapter import (
+        InfisicalConfigStoreAdapter,
     )
-    from vibey.infrastructure.config_store.infisical import InfisicalConfigStoreAdapter
 
     mock_pool = _mock_pool()
     migrator = MagicMock()
@@ -717,12 +762,18 @@ async def test_build_app_wires_concrete_adapters_from_config() -> None:
 
     with (
         patch("asyncpg.create_pool", new=AsyncMock(return_value=mock_pool)),
-        patch("vibey.bootstrap.PostgresMigrator") as migrator_cls,
-        patch("vibey.bootstrap.SchemaPreparer", new=_InForcePreparer),
-        patch("vibey.bootstrap.database_url", return_value="postgresql://x"),
+        patch("vibey.bootstrap.engine.services.bootstrap_support.PostgresMigrator") as migrator_cls,
+        patch(
+            "vibey.bootstrap.engine.services.bootstrap_support.SchemaPreparer",
+            new=_InForcePreparer,
+        ),
+        patch(
+            "vibey.bootstrap.engine.services.bootstrap_support.BootstrapSupport.database_url",
+            return_value="postgresql://x",
+        ),
     ):
         migrator_cls.from_environ.return_value = migrator
-        async with build_app(config=cfg) as resources:
+        async with BootstrapSupport.build_app(config=cfg) as resources:
             assert isinstance(resources.tracker, PlaneTrackerAdapter)
             assert isinstance(resources.docs, BookStackDocsAdapter)
             assert isinstance(resources.secrets, OpenBaoSecretsAdapter)
@@ -752,13 +803,19 @@ async def test_build_app_composes_the_bus_and_the_reaper_from_the_environment_al
     migrator.apply = AsyncMock()
     with (
         patch("asyncpg.create_pool", new=AsyncMock(return_value=_mock_pool())),
-        patch("vibey.bootstrap.PostgresMigrator") as migrator_cls,
-        patch("vibey.bootstrap.SchemaPreparer", new=_InForcePreparer),
-        patch("vibey.bootstrap.database_url", return_value="postgresql://x"),
-        patch("vibey.bootstrap.Path.is_file", return_value=False),
+        patch("vibey.bootstrap.engine.services.bootstrap_support.PostgresMigrator") as migrator_cls,
+        patch(
+            "vibey.bootstrap.engine.services.bootstrap_support.SchemaPreparer",
+            new=_InForcePreparer,
+        ),
+        patch(
+            "vibey.bootstrap.engine.services.bootstrap_support.BootstrapSupport.database_url",
+            return_value="postgresql://x",
+        ),
+        patch("vibey.bootstrap.engine.services.bootstrap_support.Path.is_file", return_value=False),
     ):
         migrator_cls.from_environ.return_value = migrator
-        async with build_app() as resources:
+        async with BootstrapSupport.build_app() as resources:
             assert isinstance(resources.bus, (RabbitMqBusAdapter, BusDispatchAdapter))
             assert isinstance(resources.queue_reaper, QueueReaperInterface)
 
@@ -918,7 +975,9 @@ async def test_forward_email_adapter_uses_implicit_tls_on_port_465() -> None:
         patch("smtplib.SMTP") as smtp_cls,
     ):
         await adapter.send_email("to@example.com", "s", "b")
-    ssl_cls.assert_called_once_with("smtp", 465, timeout=DEFAULT_SURFACE_ADAPTER_TIMEOUT_SECONDS)
+    ssl_cls.assert_called_once_with(
+        "smtp", 465, timeout=Config.DEFAULT_SURFACE_ADAPTER_TIMEOUT_SECONDS
+    )
     smtp_cls.assert_not_called()
     mock_ssl.login.assert_called_once_with("u", "p")
     mock_ssl.send_message.assert_called_once()
@@ -1164,7 +1223,7 @@ async def test_redis_adapter_closed_connection_raises() -> None:
 
 @pytest.mark.asyncio
 async def test_in_memory_cache_satisfies_port() -> None:
-    cache: CachePort = InMemoryCache()
+    cache: CachePortInterface = InMemoryCache()
     assert isinstance(cache, InMemoryCacheInterface)
     assert await cache.get("missing") is None
     await cache.set("k", "v")
@@ -1347,7 +1406,7 @@ async def test_rabbitmq_adapter_http_error_becomes_runtime_error() -> None:
 
 @pytest.mark.asyncio
 async def test_in_memory_bus_satisfies_port() -> None:
-    bus: BusPort = InMemoryBus()
+    bus: BusPortInterface = InMemoryBus()
     assert isinstance(bus, InMemoryBusInterface)
     assert await bus.consume("empty") is None
     await bus.declare_queue("jobs")
@@ -1565,10 +1624,10 @@ async def test_garage_adapter_object_errors() -> None:
 def test_garage_signing_is_deterministic_and_shaped() -> None:
     from datetime import UTC, datetime
 
-    from vibey.infrastructure.blob.garage import _canonical_uri
-    from vibey.infrastructure.blob.s3_request_signer import S3RequestSigner
+    from vibey.infrastructure.engine.services.garage_blob_adapter import GarageBlobAdapter
+    from vibey.infrastructure.engine.services.s3_request_signer import S3RequestSigner
 
-    assert _canonical_uri("b", "a/b c") == "/b/a/b%20c"
+    assert GarageBlobAdapter._canonical_uri("b", "a/b c") == "/b/a/b%20c"
     signer = S3RequestSigner(
         "ak", "sk", "us-east-1", clock=lambda: datetime(2026, 1, 1, tzinfo=UTC)
     )
@@ -1586,7 +1645,7 @@ def test_garage_signing_is_deterministic_and_shaped() -> None:
 
 @pytest.mark.asyncio
 async def test_in_memory_blob_satisfies_port() -> None:
-    blob: BlobPort = InMemoryBlob()
+    blob: BlobPortInterface = InMemoryBlob()
     assert isinstance(blob, InMemoryBlobInterface)
     locator = await blob.put_blob("b", "k", b"v", "text/plain")
     assert locator == "memory://b/k"
@@ -1639,7 +1698,7 @@ async def test_wazuh_adapter_http_error_becomes_runtime_error() -> None:
 
 @pytest.mark.asyncio
 async def test_in_memory_siem_satisfies_port() -> None:
-    siem: SiemPort = InMemorySiem()
+    siem: SiemPortInterface = InMemorySiem()
     assert isinstance(siem, InMemorySiemInterface)
     await siem.send_event("idx", {"a": 1})
     assert siem.events == [("idx", {"a": 1})]  # type: ignore[attr-defined]
@@ -1671,7 +1730,8 @@ def test_rabbitmq_request_without_payload_omits_content_type() -> None:
 
 
 def test_resp_reader_raises_on_empty_read() -> None:
-    from vibey.infrastructure.cache.redis import RedisError, _RespReader
+    from vibey.infrastructure.engine.models.redis_error import RedisError
+    from vibey.infrastructure.engine.services._resp_reader import _RespReader
 
     sock = MagicMock()
     sock.makefile.return_value.readline.return_value = b""
@@ -1687,12 +1747,18 @@ async def _reaper_from(tmp_path: Any, monkeypatch: pytest.MonkeyPatch, toml: str
     migrator.apply = AsyncMock()
     with (
         patch("asyncpg.create_pool", new=AsyncMock(return_value=_mock_pool())),
-        patch("vibey.bootstrap.PostgresMigrator") as migrator_cls,
-        patch("vibey.bootstrap.SchemaPreparer", new=_InForcePreparer),
-        patch("vibey.bootstrap.database_url", return_value="postgresql://x"),
+        patch("vibey.bootstrap.engine.services.bootstrap_support.PostgresMigrator") as migrator_cls,
+        patch(
+            "vibey.bootstrap.engine.services.bootstrap_support.SchemaPreparer",
+            new=_InForcePreparer,
+        ),
+        patch(
+            "vibey.bootstrap.engine.services.bootstrap_support.BootstrapSupport.database_url",
+            return_value="postgresql://x",
+        ),
     ):
         migrator_cls.from_environ.return_value = migrator
-        async with build_app() as resources:
+        async with BootstrapSupport.build_app() as resources:
             return resources.queue_reaper
 
 

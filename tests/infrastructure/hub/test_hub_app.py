@@ -18,36 +18,33 @@ import httpx
 import pytest
 from fastapi import FastAPI
 
-from vibey.application.dto import HubPrincipal
-from vibey.domain.errors import (
-    GateAlreadyAnswered,
-    InvalidActorLabel,
-    InvalidAnswer,
-    LifecycleConflict,
-    LifecycleFailed,
-    LifecycleInvalid,
-    LifecycleUnavailable,
-    PriorityRefused,
-    ReorderRefused,
-    UnknownGate,
-    UnknownProject,
-)
-from vibey.domain.hub_binding import HUB_BINDING
-from vibey.domain.hub_scope import HUB_SCOPES, NEVER_FROM_THE_HUB, HubForbidden
-from vibey.domain.ledger_query import InvalidLedgerQuery
-from vibey.domain.run_ownership import RunOwnership
-from vibey.infrastructure.hub.app import (
-    HUB_API_VERSION,
-    SECURITY_HEADERS,
-    UNKNOWN_RUN,
-    HubAppFactory,
-)
-from vibey.infrastructure.hub.authenticator import (
-    FirstOf,
-    HubRequest,
+from vibey.application.engine.contracts.hub_principal import HubPrincipal
+from vibey.domain.engine.models.gate_already_answered import GateAlreadyAnswered
+from vibey.domain.engine.models.hub_forbidden import HubForbidden
+from vibey.domain.engine.models.invalid_actor_label import InvalidActorLabel
+from vibey.domain.engine.models.invalid_answer import InvalidAnswer
+from vibey.domain.engine.models.invalid_ledger_query import InvalidLedgerQuery
+from vibey.domain.engine.models.lifecycle_conflict import LifecycleConflict
+from vibey.domain.engine.models.lifecycle_failed import LifecycleFailed
+from vibey.domain.engine.models.lifecycle_invalid import LifecycleInvalid
+from vibey.domain.engine.models.lifecycle_unavailable import LifecycleUnavailable
+from vibey.domain.engine.models.priority_refused import PriorityRefused
+from vibey.domain.engine.models.reorder_refused import ReorderRefused
+from vibey.domain.engine.models.unknown_gate import UnknownGate
+from vibey.domain.engine.models.unknown_project import UnknownProject
+from vibey.domain.engine.services.hub_binding import HubBinding
+from vibey.domain.engine.services.hub_scope_support import HubScopeSupport
+from vibey.domain.engine.services.run_ownership import RunOwnership
+from vibey.infrastructure.engine.contracts.hub_request import HubRequest
+from vibey.infrastructure.engine.controllers.engine_app import EngineApp
+from vibey.infrastructure.engine.controllers.first_of import FirstOf
+from vibey.infrastructure.engine.controllers.hub_app_factory import HubAppFactory
+from vibey.infrastructure.engine.controllers.local_token_authenticator import (
     LocalTokenAuthenticator,
 )
-from vibey.infrastructure.hub.interfaces.app_interface import HubAppFactoryInterface
+from vibey.infrastructure.engine.services.interfaces.hub_app_factory_interface import (
+    HubAppFactoryInterface,
+)
 
 TOKEN = "t0ken"
 HOST = "127.0.0.1:8765"
@@ -184,7 +181,7 @@ def _app(
     return (factory or HubAppFactory()).build(
         service or Service(),  # type: ignore[arg-type]
         authenticator=authenticator or LocalTokenAuthenticator(TOKEN),
-        allowed_hosts=HUB_BINDING.allowed_hosts(8765, frozenset()),
+        allowed_hosts=HubBinding.hub_binding().allowed_hosts(8765, frozenset()),
         ready=readiness,
         live=Quiet(),
     )
@@ -240,7 +237,7 @@ async def test_every_route_runs_its_use_case_for_the_host(
         response = await client.request(method, path, headers=AUTH, json=body)
     assert response.status_code == 200, response.text
     assert response.json()["ran"] == ran
-    for name, value in SECURITY_HEADERS.items():
+    for name, value in EngineApp.SECURITY_HEADERS.items():
         assert response.headers[name] == value
 
 
@@ -388,7 +385,9 @@ async def test_the_rate_limit_answers_429_with_an_empty_body() -> None:
 async def test_the_openapi_document_is_version_one_and_3_1() -> None:
     async with _client(_app()) as client:
         document = (
-            await client.get(f"/api/v{HUB_API_VERSION}/openapi.json", headers={"host": HOST})
+            await client.get(
+                f"/api/v{EngineApp.HUB_API_VERSION}/openapi.json", headers={"host": HOST}
+            )
         ).json()
     assert document["openapi"] == "3.1.0"
     assert document["info"]["version"] == "1"
@@ -447,13 +446,13 @@ def test_no_route_offers_what_the_hub_never_offers() -> None:
         "canon": ("canon", "doctrine"),
         "state_sync": ("state",),
     }
-    assert set(words) == NEVER_FROM_THE_HUB
+    assert set(words) == HubScopeSupport.NEVER_FROM_THE_HUB
     app = _app()
     for route in app.routes:
         path = getattr(route, "path", "")
         segments = [part for part in path.lower().split("/") if part]
         for capability, fragments in words.items():
-            assert HUB_SCOPES.reserved(capability)
+            assert HubScopeSupport.hub_scopes().reserved(capability)
             assert not any(f in segment for f in fragments for segment in segments), (
                 path,
                 capability,
@@ -480,7 +479,7 @@ class Remote:
         self.polled: list[str] = []
 
     async def start(self, argv: Any, *, request_id: str | None = None) -> Any:
-        from vibey.domain.remote_command import RemoteCommand
+        from vibey.domain.engine.services.remote_command import RemoteCommand
 
         if self.error is not None:
             raise self.error
@@ -490,7 +489,8 @@ class Remote:
         return command
 
     async def poll(self, request_id: str) -> Any:
-        from vibey.domain.remote_command import RemoteState, RemoteStatus
+        from vibey.domain.engine.models.remote_state import RemoteState
+        from vibey.domain.engine.services.remote_status import RemoteStatus
 
         self.polled.append(request_id)
         return RemoteStatus(request_id, RemoteState.DONE, url="u", exit_code=0, stdout="ok\n")
@@ -503,7 +503,7 @@ class Device:
     """Names a paired device holding exactly `scopes`."""
 
     def __init__(self, *scopes: str, name: str = "device:phone") -> None:
-        self.scopes = HUB_SCOPES.parse(frozenset(scopes))
+        self.scopes = HubScopeSupport.hub_scopes().parse(frozenset(scopes))
         self.name = name
 
     async def authenticate(self, request: HubRequest) -> HubPrincipal | None:
@@ -533,7 +533,7 @@ def _workflows_app(
     return HubAppFactory().build(
         Service(),  # type: ignore[arg-type]
         authenticator=authenticator or LocalTokenAuthenticator(TOKEN),
-        allowed_hosts=HUB_BINDING.allowed_hosts(8765, frozenset()),
+        allowed_hosts=HubBinding.hub_binding().allowed_hosts(8765, frozenset()),
         ready=readiness,
         live=Quiet(),
         workflows=remote,  # type: ignore[arg-type]
@@ -673,8 +673,8 @@ async def test_another_device_cannot_read_a_run_it_did_not_start() -> None:
             f"/api/v1/workflows/runs/{'f' * 24}-{'0' * 32}", headers={"x-as": TABLET.name}
         )
     assert stolen.status_code == unknown.status_code == 404
-    assert stolen.json() == unknown.json() == {"detail": UNKNOWN_RUN}
-    for name, value in SECURITY_HEADERS.items():
+    assert stolen.json() == unknown.json() == {"detail": EngineApp.UNKNOWN_RUN}
+    for name, value in EngineApp.SECURITY_HEADERS.items():
         assert stolen.headers[name] == value
     assert remote.polled == []
 
@@ -710,7 +710,7 @@ async def test_a_tampered_request_id_is_refused(index: int) -> None:
         polled = await client.get(
             f"/api/v1/workflows/runs/{tampered}", headers={"x-as": PHONE.name}
         )
-    assert polled.status_code == 404 and polled.json() == {"detail": UNKNOWN_RUN}
+    assert polled.status_code == 404 and polled.json() == {"detail": EngineApp.UNKNOWN_RUN}
     assert remote.polled == []
 
 
@@ -745,8 +745,8 @@ async def test_an_empty_command_line_is_refused_before_the_service() -> None:
 async def test_a_refused_command_or_a_github_failure_reads_as_its_status(
     error: str, status: int
 ) -> None:
-    from vibey.domain.remote_command import RemoteCommandRefused
-    from vibey.infrastructure.workflows.gh_workflows import GhWorkflowsError
+    from vibey.domain.engine.models.remote_command_refused import RemoteCommandRefused
+    from vibey.infrastructure.engine.models.gh_workflows_error import GhWorkflowsError
 
     raised = (
         RemoteCommandRefused("cannot itself carry -w")

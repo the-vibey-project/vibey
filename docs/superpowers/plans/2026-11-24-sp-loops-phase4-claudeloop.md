@@ -77,9 +77,9 @@ The bug, read from the code: `RunResourceStore.attach` copies a file into `.clau
 The fix adds the attachments folder to the agent's folders and a fenced notice to the system prompt. Both paths use it: the start of a run and the mid-run `attach` command.
 
 **Files:**
-- Modify: `src/vibey_runners/claude/src/claudeloop/infrastructure/resources/adapter.py` (`gateway_payload`)
-- Modify: `src/vibey_runners/claude/src/claudeloop/bootstrap.py` (`build_runner` uses `gw_payload["add_dirs"]`, not `snap.folders`)
-- Test: `src/vibey_runners/claude/tests/infrastructure/test_resource_adapter.py`, `src/vibey_runners/claude/tests/infrastructure/test_agent_gateway.py`
+- Modify: `src/vibey/infrastructure/claudeloop/resources/adapter.py` (`gateway_payload`)
+- Modify: `src/vibey/domain/claudeloop/claudeloop/bootstrap.py` (`build_runner` uses `gw_payload["add_dirs"]`, not `snap.folders`)
+- Test: `tests/claudeloop/infrastructure/test_resource_adapter.py`, `tests/claudeloop/infrastructure/test_agent_gateway.py`
 
 **Interfaces:**
 - Produces: `gateway_payload()["add_dirs"]` is `[*folders, str(store.attachments_dir)]` when the attachments folder holds at least one entry, and `folders` alone otherwise. `gateway_payload()["system_prompt_append"]` gains a block when there are attachments:
@@ -93,7 +93,7 @@ The fix adds the attachments folder to the agent's folders and a fenced notice t
   - `test_no_attachments_add_no_folder_and_no_heading`.
   - `test_a_mid_run_attach_reaches_the_gateway`: a `ClaudeAgentGateway` fed `set_session_resources(**payload)` after an attach has the folder in `_options().add_dirs`.
   - `test_an_unplain_attachment_name_is_escaped_in_the_prompt`: a name with a bidi control appears only as its `ascii()` form.
-- [ ] **Step 2: Run** `(cd src/vibey_runners/claude && pytest tests/infrastructure/test_resource_adapter.py tests/infrastructure/test_agent_gateway.py -q)`. Expected: the first, second and fourth tests FAIL.
+- [ ] **Step 2: Run** `(cd src/vibey/domain/claudeloop && pytest tests/infrastructure/test_resource_adapter.py tests/infrastructure/test_agent_gateway.py -q)`. Expected: the first, second and fourth tests FAIL.
 - [ ] **Step 3: Implement.** In `bootstrap.build_runner`, pass `add_dirs=list(gw_payload["add_dirs"])`.
 - [ ] **Step 4: Run** the claudeloop infrastructure row: `pytest tests/infrastructure -n auto --cov=claudeloop.infrastructure --cov-branch --cov-fail-under=100`. Expected: PASS.
 - [ ] **Step 5: Commit** `fix(claudeloop): attached files reach the agent's folders and prompt`.
@@ -101,12 +101,12 @@ The fix adds the attachments folder to the agent's folders and a fenced notice t
 ### Task 2: The snapshot document, its writer and its strict reader (common)
 
 **Files:**
-- Modify: `src/vibey_runners/common/src/vibey_runners/common/capabilities/bundle.py`. Add the R13 keys to `_KEYS` and `BundleSpec`. The new fields go after `disabled` and carry defaults, so existing constructions keep working. `default()` gets the defaults.
+- Modify: `src/vibey/capabilities/runners/bundle.py`. Add the R13 keys to `_KEYS` and `BundleSpec`. The new fields go after `disabled` and carry defaults, so existing constructions keep working. `default()` gets the defaults.
 - Modify: `capabilities/snapshot.py`. Add `CapabilitySnapshot.folder: Path`, the run's own folder.
 - Modify: `capabilities/resolver.py`. `resolve` always makes the run folder, even when the bundle enables no plugin, and removes it on any failure as it does now. `_digest` adds `builtin_web`, `instruction_files` and `instruction_max_bytes`.
 - Create: `capabilities/snapshot_document.py` (`SnapshotDocument`), `capabilities/snapshot_document_store.py` (`SnapshotDocumentStore`), `capabilities/snapshot_document_error.py` (`SnapshotDocumentError(ValueError)`), and beside them `capabilities/interfaces/snapshot_document_interface.py` and `capabilities/interfaces/snapshot_document_store_interface.py`.
 - Modify: `src/vibey/cli/loops_bundle.py` (`_discard` removes `snapshot.folder`, not a folder derived from `plugin_dirs`)
-- Test: `src/vibey_runners/common/tests/capabilities/test_bundle.py`, `test_resolver.py`, `test_snapshot_document.py`, `test_snapshot_document_store.py`; `tests/cli/test_loops_bundle.py`
+- Test: `tests/capabilities/runners/capabilities/test_bundle.py`, `test_resolver.py`, `test_snapshot_document.py`, `test_snapshot_document_store.py`; `tests/cli/test_loops_bundle.py`
 
 **Interfaces:**
 - `BundleSpec` gains these fields:
@@ -163,16 +163,16 @@ The fix adds the attachments folder to the agent's folders and a fenced notice t
     - `test_a_secret_named_env_allow_in_a_document_is_refused` (`VIBEY_HUB_TOKEN`; `MY_API_KEY`)
     - `test_write_refuses_an_existing_document`
   - CLI: `test_skills_list_leaves_no_run_folder_behind` (the folder now always exists, so `_discard` must remove it).
-- [ ] **Step 2: Run** `(cd src/vibey_runners/common && python -m pytest -q tests/capabilities)` and `uv run pytest -q tests/cli/test_loops_bundle.py`. Expected: FAIL.
+- [ ] **Step 2: Run** `(cd src/vibey/capabilities/runners && python -m pytest -q tests/capabilities)` and `uv run pytest -q tests/cli/test_loops_bundle.py`. Expected: FAIL.
 - [ ] **Step 3: Implement.** Update every test that pins a digest value. The new bundle fields change it once, deliberately; each such update is named in the commit body.
-- [ ] **Step 4: Run** common's CI row (`--cov=vibey_runners.common.capabilities --cov-branch --cov-fail-under=100`), `mypy --strict src/vibey_runners/common` and `lint-imports`. Then run the vibey cli floor. Expected: PASS.
+- [ ] **Step 4: Run** common's CI row (`--cov=vibey_runners.common.capabilities --cov-branch --cov-fail-under=100`), `mypy --strict src/vibey/capabilities/runners` and `lint-imports`. Then run the vibey cli floor. Expected: PASS.
 - [ ] **Step 5: Commit** `feat(loops): the run's capability document, written once and read strictly`.
 
 ### Task 3: A scrubbed-environment launcher for local MCP servers (common)
 
 **Files:**
-- Create: `src/vibey_runners/common/src/vibey_runners/common/capabilities/scrubbed_exec.py` (`ScrubbedExec`) and `capabilities/interfaces/scrubbed_exec_interface.py`
-- Test: `src/vibey_runners/common/tests/capabilities/test_scrubbed_exec.py`
+- Create: `src/vibey/capabilities/runners/scrubbed_exec.py` (`ScrubbedExec`) and `capabilities/interfaces/scrubbed_exec_interface.py`
+- Test: `tests/capabilities/runners/capabilities/test_scrubbed_exec.py`
 
 **Interfaces:**
 - `ScrubbedExec(execve: Callable[[str, Sequence[str], Mapping[str, str]], NoReturn] = os.execve, which: Callable[..., str | None] = shutil.which, err: TextIO = sys.stderr)`
@@ -189,7 +189,7 @@ The fix adds the attachments folder to the agent's folders and a fenced notice t
   - `test_an_allowed_name_absent_from_the_environment_is_skipped`
   - `test_the_command_is_resolved_with_the_inherited_path_before_scrubbing`
   - `test_a_missing_separator_is_2_and_an_unknown_command_is_127`
-- [ ] **Step 2: Run** `(cd src/vibey_runners/common && python -m pytest -q tests/capabilities/test_scrubbed_exec.py)`. Expected: FAIL.
+- [ ] **Step 2: Run** `(cd src/vibey/capabilities/runners && python -m pytest -q tests/capabilities/test_scrubbed_exec.py)`. Expected: FAIL.
 - [ ] **Step 3: Implement.** The launcher never writes a value anywhere; `err` receives only names. Add `# nosec` with its reason where bandit flags `execve`.
 - [ ] **Step 4: Run** common's CI row and `bandit`. Expected: PASS.
 - [ ] **Step 5: Commit** `feat(loops): a launcher that gives a local MCP server only the variables the person allowed`.
@@ -197,17 +197,17 @@ The fix adds the attachments folder to the agent's folders and a fenced notice t
 ### Task 4: claudeloop applies the snapshot (plugins, skills, settings sources, disallowed tools, folders)
 
 **Files:**
-- Create: `src/vibey_runners/claude/src/claudeloop/domain/capabilities.py`. It holds `AppliedCapabilities`, a frozen record, and `CLAUDE_BUILTIN_WEB_TOOLS: Final = ("WebSearch", "WebFetch")`, whose reason is written beside it: these are Claude Code's own tool names, a fact of its vocabulary and not a policy (R4).
-- Modify: `src/vibey_runners/claude/src/claudeloop/domain/errors.py`. Add `CapabilitySnapshotRefused(AutoclaudeError)`, the tenant's existing base error, with `reason: str`.
-- Create: `src/vibey_runners/claude/src/claudeloop/infrastructure/capabilities/__init__.py`, `infrastructure/capabilities/snapshot_applier.py` (`CapabilitySnapshotApplier`), `infrastructure/interfaces/capability_snapshot_applier_interface.py`
+- Create: `src/vibey/domain/claudeloop/capabilities.py`. It holds `AppliedCapabilities`, a frozen record, and `CLAUDE_BUILTIN_WEB_TOOLS: Final = ("WebSearch", "WebFetch")`, whose reason is written beside it: these are Claude Code's own tool names, a fact of its vocabulary and not a policy (R4).
+- Modify: `src/vibey/domain/claudeloop/errors.py`. Add `CapabilitySnapshotRefused(AutoclaudeError)`, the tenant's existing base error, with `reason: str`.
+- Create: `src/vibey/infrastructure/claudeloop/capabilities/__init__.py`, `infrastructure/capabilities/snapshot_applier.py` (`CapabilitySnapshotApplier`), `infrastructure/interfaces/capability_snapshot_applier_interface.py`
 - Create: `infrastructure/agent/capability_overlay.py` (`CapabilityOptionsOverlay`), `infrastructure/interfaces/capability_options_overlay_interface.py`
 - Modify: `infrastructure/agent/options.py`:
   - `build_turn_options` takes `applied: AppliedCapabilities | None = None` and calls the overlay.
   - The dead "marketplace name" branch of the plugin loop goes; both of its arms built the same value.
 - Modify: `infrastructure/agent/gateway.py`. `ClaudeAgentGateway.__init__(..., applied: AppliedCapabilities | None = None)` holds the value for the session's life, and `_options()` passes it every time.
 - Modify: `cli/commands/run.py`. Add the `--capabilities PATH` option. Exit 78 on `CapabilitySnapshotRefused`, exit 2 on an R12 conflict, and emit `capabilities.applied` into the run's events.
-- Modify: `src/vibey_runners/claude/src/claudeloop/bootstrap.py`. `build_runner(..., capabilities: Path | None = None)` reads the document through the applier, checks R12, and hands `applied` to the gateway.
-- Test: `src/vibey_runners/claude/tests/domain/test_capabilities.py`, `tests/infrastructure/test_snapshot_applier.py`, `tests/infrastructure/test_options_and_bus.py`, `tests/infrastructure/test_agent_gateway.py`, `tests/cli/test_run_cmd.py`
+- Modify: `src/vibey/domain/claudeloop/claudeloop/bootstrap.py`. `build_runner(..., capabilities: Path | None = None)` reads the document through the applier, checks R12, and hands `applied` to the gateway.
+- Test: `tests/claudeloop/domain/test_capabilities.py`, `tests/infrastructure/test_snapshot_applier.py`, `tests/infrastructure/test_options_and_bus.py`, `tests/infrastructure/test_agent_gateway.py`, `tests/cli/test_run_cmd.py`
 
 **Interfaces:**
 - `@dataclass(frozen=True, slots=True) class AppliedCapabilities` has these fields:
@@ -257,9 +257,9 @@ The fix adds the attachments folder to the agent's folders and a fenced notice t
 ### Task 5: claudeloop gives MCP servers an explicit transport, through the launcher
 
 **Files:**
-- Create: `src/vibey_runners/claude/src/claudeloop/domain/mcp_config.py` (`McpConfigTranslator`), `domain/interfaces/mcp_config_translator_interface.py`
+- Create: `src/vibey/domain/claudeloop/mcp_config.py` (`McpConfigTranslator`), `domain/interfaces/mcp_config_translator_interface.py`
 - Modify: `infrastructure/capabilities/snapshot_applier.py` (fills `AppliedCapabilities.mcp_servers`), `bootstrap.py` (passes the launcher prefix `(sys.executable, "-m", LAUNCHER_MODULE)`)
-- Test: `src/vibey_runners/claude/tests/domain/test_mcp_config.py`, `tests/infrastructure/test_snapshot_applier.py`, `tests/cli/test_run_cmd.py`
+- Test: `tests/claudeloop/domain/test_mcp_config.py`, `tests/infrastructure/test_snapshot_applier.py`, `tests/cli/test_run_cmd.py`
 
 **Interfaces:**
 - `McpConfigTranslator(launcher: tuple[str, ...])` has `translate(server: McpServerSpec) -> dict[str, object]`. It is pure: no environment, no clock.
@@ -281,9 +281,9 @@ The fix adds the attachments folder to the agent's folders and a fenced notice t
 ### Task 6: claudeloop injects the repository's `CLAUDE.md` and `AGENTS.md` as text
 
 **Files:**
-- Create: `src/vibey_runners/claude/src/claudeloop/infrastructure/capabilities/instruction_files.py` (`InstructionFileReader`), `infrastructure/interfaces/instruction_file_reader_interface.py`
+- Create: `src/vibey/infrastructure/claudeloop/capabilities/instruction_files.py` (`InstructionFileReader`), `infrastructure/interfaces/instruction_file_reader_interface.py`
 - Modify: `infrastructure/capabilities/snapshot_applier.py`. `load(path, cwd=...)` fills `system_prompt_append` and the event's `instruction_files`.
-- Test: `src/vibey_runners/claude/tests/infrastructure/test_instruction_files.py`
+- Test: `tests/claudeloop/infrastructure/test_instruction_files.py`
 
 **Interfaces:**
 - `InstructionFileReader(reader: FileReaderInterface = BoundedFileReader())` has `read(cwd: Path, names: Sequence[str], max_bytes: int) -> InstructionText`.
@@ -409,7 +409,7 @@ The fix adds the attachments folder to the agent's folders and a fenced notice t
   - the four R13 keys with their defaults;
   - the closing paragraph "Nothing yet changes how a loop runs" is replaced by what Phase 4 applies and to which loops;
   - `[engine_environment]` gains a line saying an MCP server's `env_allow` variable reaches the session only if it is passed through there.
-- Modify: `src/vibey_runners/claude/docs/reference/cli.md` (the `run` reference for `--capabilities`), `src/vibey_runners/claude/CHANGELOG.md` ([Unreleased]: `--capabilities`, the `--attach` fix), `changelog.d/sp-loops-phase4-claudeloop.feature.md`, `changelog.d/claudeloop-attach-reaches-agent.fix.md`
+- Modify: `docs/claudeloop/reference/cli.md` (the `run` reference for `--capabilities`), `docs/history/claudeloop-changelog.md` ([Unreleased]: `--capabilities`, the `--attach` fix), `changelog.d/sp-loops-phase4-claudeloop.feature.md`, `changelog.d/claudeloop-attach-reaches-agent.fix.md`
 - Modify: `docs/architecture/decisions/0103-the-loop-capability-bundle.md`. Its status is unchanged. Add a "Phase 4" section recording R1 to R14, and close the two Consequences items it left to Phase 4: end-of-run removal and the sweep (R10); loading only from the snapshot's plugin folders (R5).
 - Test: `tests/meta/test_loop_capability_evidence.py`, `tests/meta/test_cli_doc_capabilities.py`, `tests/infrastructure/engines/test_descriptors.py`, `tests/infrastructure/engines/test_argv.py`, `tests/cli/test_loops_cli.py`
 
@@ -426,7 +426,7 @@ The fix adds the attachments folder to the agent's folders and a fenced notice t
 
 ## Verification (the phase is done when all of these hold)
 
-- `uv run pytest -q -p no:cacheprovider --cov=vibey --cov-branch --cov-report=` passes, and the four layer floors are 100% with an empty Missing column. claudeloop's four CI rows and common's row pass at 100%. `mypy --strict`, `lint-imports` and `bandit` are clean for `src/vibey`, `src/claudeloop` and `src/vibey_runners/common`. `uv run ruff check .`, `uv run ruff format --check .` and `uv run vibey-gh corpus-index --check` are clean.
+- `uv run pytest -q -p no:cacheprovider --cov=vibey --cov-branch --cov-report=` passes, and the four layer floors are 100% with an empty Missing column. claudeloop's four CI rows and common's row pass at 100%. `mypy --strict`, `lint-imports` and `bandit` are clean for `src/vibey`, `src/claudeloop` and `src/vibey/capabilities/runners`. `uv run ruff check .`, `uv run ruff format --check .` and `uv run vibey-gh corpus-index --check` are clean.
 - The `noloss` property suite passes at 10,000 examples with `domain/noloss.py` unchanged (`git diff origin/develop -- src/vibey/domain/noloss.py` is empty).
 - **Operator-run real-run probe (unverified until the operator runs it).**
   1. In your own `vibey.toml`, add a local MCP server with `vibey loops mcp add probe --local -- <a small stdio MCP server that exposes one tool>`, and keep the default `currency-research` plugin.

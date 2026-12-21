@@ -1,7 +1,7 @@
 ---
 id: skill-15-anti-patterns-989a3eeeb0
 purpose: 15 anti patterns
-source: src/vibey_tools/skills/plugins/ecommerce-development/skills/ecommerce-reference/SKILL.md
+source: plugins/ecommerce-development/skills/ecommerce-reference/SKILL.md
 requires: []
 links: ["skill-16-contested-questions-e3d9ce0f7a"]
 ---

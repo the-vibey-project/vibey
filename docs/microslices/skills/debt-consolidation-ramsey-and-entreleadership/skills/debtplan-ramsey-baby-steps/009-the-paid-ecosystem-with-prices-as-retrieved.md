@@ -1,7 +1,7 @@
 ---
 id: skill-the-paid-ecosystem-with-prices-as-retrieved-f86ef876c2
 purpose: the paid ecosystem with prices as retrieved
-source: src/vibey_tools/skills/plugins/debt-consolidation-ramsey-and-entreleadership/skills/debtplan-ramsey-baby-steps/SKILL.md
+source: plugins/debt-consolidation-ramsey-and-entreleadership/skills/debtplan-ramsey-baby-steps/SKILL.md
 requires: ["skill-controversies-allegations-and-procedural-rulings-not-findings-5738449684"]
 links: []
 ---

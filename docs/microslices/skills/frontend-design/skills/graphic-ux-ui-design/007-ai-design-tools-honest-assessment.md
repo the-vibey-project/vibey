@@ -1,7 +1,7 @@
 ---
 id: skill-ai-design-tools-honest-assessment-d5312f2185
 purpose: ai design tools honest assessment
-source: src/vibey_tools/skills/plugins/frontend-design/skills/graphic-ux-ui-design/SKILL.md
+source: plugins/frontend-design/skills/graphic-ux-ui-design/SKILL.md
 requires: ["skill-design-systems-a613791c3d"]
 links: ["skill-anti-patterns-and-dark-patterns-be3fb0ce0d"]
 ---

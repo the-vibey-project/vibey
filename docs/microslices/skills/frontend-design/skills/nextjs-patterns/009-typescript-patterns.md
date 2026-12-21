@@ -1,7 +1,7 @@
 ---
 id: skill-typescript-patterns-3bcffc072b
 purpose: typescript patterns
-source: src/vibey_tools/skills/plugins/frontend-design/skills/nextjs-patterns/SKILL.md
+source: plugins/frontend-design/skills/nextjs-patterns/SKILL.md
 requires: ["skill-authentication-bac6dacddc"]
 links: ["skill-testing-patterns-b52d23e80f"]
 ---

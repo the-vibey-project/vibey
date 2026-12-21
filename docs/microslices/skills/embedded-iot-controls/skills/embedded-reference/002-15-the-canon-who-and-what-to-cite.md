@@ -1,7 +1,7 @@
 ---
 id: skill-15-the-canon-who-and-what-to-cite-fbb941ba4e
 purpose: 15 the canon who and what to cite
-source: src/vibey_tools/skills/plugins/embedded-iot-controls/skills/embedded-reference/SKILL.md
+source: plugins/embedded-iot-controls/skills/embedded-reference/SKILL.md
 requires: ["skill-14-contested-questions-present-both-cases-don-t-adjudicate-2e1e69a4c2"]
 links: ["skill-16-case-studies-the-failures-everyone-should-know-7c9cd4dea9"]
 ---

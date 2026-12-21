@@ -1,7 +1,7 @@
 ---
 id: skill-23-patient-safety-c4495d0061
 purpose: 23 patient safety
-source: src/vibey_tools/skills/plugins/medicine-and-pharmacology-fundamentals/skills/med-evidence-trials-safety-screening-and-ethics/SKILL.md
+source: plugins/medicine-and-pharmacology-fundamentals/skills/med-evidence-trials-safety-screening-and-ethics/SKILL.md
 requires: ["skill-22-drug-development-and-regulation-0a76da539a"]
 links: ["skill-24-screening-23129b0be3"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-12-herd-health-and-biosecurity-760166d8b2
 purpose: 12 herd health and biosecurity
-source: src/vibey_tools/skills/plugins/building-a-homestead/skills/homestead-livestock-housing-health-and-grazing/SKILL.md
+source: plugins/building-a-homestead/skills/homestead-livestock-housing-health-and-grazing/SKILL.md
 requires: ["skill-11-housing-and-fencing-bf0064e7e5"]
 links: ["skill-13-reproduction-and-breeding-f410b6c197"]
 ---

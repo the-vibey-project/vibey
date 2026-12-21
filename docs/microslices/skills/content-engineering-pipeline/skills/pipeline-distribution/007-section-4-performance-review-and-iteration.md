@@ -1,7 +1,7 @@
 ---
 id: skill-section-4-performance-review-and-iteration-ee9b031881
 purpose: section 4 performance review and iteration
-source: src/vibey_tools/skills/plugins/content-engineering-pipeline/skills/pipeline-distribution/SKILL.md
+source: plugins/content-engineering-pipeline/skills/pipeline-distribution/SKILL.md
 requires: ["skill-section-3-in-person-delivery-2530a6e0c9"]
 links: ["skill-phase-14-quality-gates-61500ef8f7"]
 ---

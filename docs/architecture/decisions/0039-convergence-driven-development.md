@@ -1,6 +1,6 @@
 # 0039 — Convergence-Driven Development (CDD) encloses specification and test-driven development
 
-**Status:** proposed · **Date:** 2026-09-21 · **Cites:** sub-doctrine 9.c · **Related:** ADR-0016, ADR-0023, ADR-0020 · **Evidence:** the Qwen storm record at `src/vibey_tools/gh/docs/qwenloop-storm-2026-09-20.json`
+**Status:** proposed · **Date:** 2026-09-21 · **Cites:** sub-doctrine 9.c · **Related:** ADR-0016, ADR-0023, ADR-0020 · **Evidence:** the Qwen storm record at `docs/gh/qwenloop-storm-2026-09-20.json`
 
 **Owes:** the conduct rule is sub-doctrine 9.c. This record explains the
 mechanism that makes the rule operational; the rule itself is ratified only by

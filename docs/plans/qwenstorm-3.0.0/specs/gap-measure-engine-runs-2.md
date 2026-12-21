@@ -4,7 +4,7 @@ feat(measure): the BUILD handlers pass the composed measurement port to every en
 ## Why
 Lane `gap-measure-engine-runs-1` taught `run_and_record` to measure a run when it is given a
 `MeasurementPort` and a clock. Nothing gives it one yet, so every engine run is still unmeasured,
-which sub-doctrine 8.g (`src/vibey_tools/gh/docs/doctrines.md:316-324`) calls incomplete. The two
+which sub-doctrine 8.g (`docs/governance/doctrines.md:316-324`) calls incomplete. The two
 callers are `BuildImplementHandler` (`src/vibey/application/build_implement_handler.py:64-95`,
 call at `:232-239`) and `BuildVerifyHandler` (`build_verify_handler.py:163-191`, call at
 `:256-263`); both already hold a required `clock`. The composition root builds them in

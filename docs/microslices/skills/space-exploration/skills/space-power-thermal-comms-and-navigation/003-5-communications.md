@@ -1,7 +1,7 @@
 ---
 id: skill-5-communications-95cae00d64
 purpose: 5 communications
-source: src/vibey_tools/skills/plugins/space-exploration/skills/space-power-thermal-comms-and-navigation/SKILL.md
+source: plugins/space-exploration/skills/space-power-thermal-comms-and-navigation/SKILL.md
 requires: ["skill-4-thermal-control-f8b3d24d90"]
 links: ["skill-6-navigation-and-autonomy-3c0bd6faa0"]
 ---

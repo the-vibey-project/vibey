@@ -1,7 +1,7 @@
 ---
 id: skill-30-method-c6b59cac30
 purpose: 30 method
-source: src/vibey_tools/skills/plugins/editors-ide-extension-development/skills/editor-reference/SKILL.md
+source: plugins/editors-ide-extension-development/skills/editor-reference/SKILL.md
 requires: ["skill-29-quick-reference-8e6b503a97"]
 links: []
 ---

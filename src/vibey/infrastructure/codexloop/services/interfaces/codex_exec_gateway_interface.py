@@ -1,0 +1,28 @@
+# Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
+"""What `CodexExecGateway` offers: the signatures of its public methods; interfaces declare, they never consume."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
+
+if TYPE_CHECKING:
+    from vibey.application.codexloop.contracts.turn_outcome import TurnOutcome
+    from vibey.application.codexloop.models.permission_mode import PermissionMode
+
+
+@runtime_checkable
+class CodexExecGatewayInterface(Protocol):
+    async def send_turn(self, prompt: str) -> TurnOutcome: ...
+
+    async def close(self) -> None: ...
+
+    async def set_profile(self, profile: Any) -> None: ...
+
+    async def set_permission_mode(self, mode: PermissionMode) -> None: ...
+
+    async def set_cwd(self, path: str) -> None: ...
+
+    async def set_session_resources(self, resources: Mapping[str, object]) -> None: ...
+
+    def resolve_tool_approval(self, request_id: str, *, allow: bool, reason: str = ...) -> bool: ...

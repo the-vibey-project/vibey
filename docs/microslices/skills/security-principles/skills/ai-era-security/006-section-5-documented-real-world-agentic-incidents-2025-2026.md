@@ -1,7 +1,7 @@
 ---
 id: skill-section-5-documented-real-world-agentic-incidents-2025-2026-aecc3404b8
 purpose: section 5 documented real world agentic incidents 2025 2026
-source: src/vibey_tools/skills/plugins/security-principles/skills/ai-era-security/SKILL.md
+source: plugins/security-principles/skills/ai-era-security/SKILL.md
 requires: ["skill-section-4-owasp-agentic-top-10-december-2025-f698dac083"]
 links: ["skill-section-6-controls-for-agentic-systems-4eacbc54c6"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-6-technical-analysis-honestly-939d5be590
 purpose: 6 technical analysis honestly
-source: src/vibey_tools/skills/plugins/trading-mechanics/skills/trading-asset-classes-derivatives-and-analysis/SKILL.md
+source: plugins/trading-mechanics/skills/trading-asset-classes-derivatives-and-analysis/SKILL.md
 requires: ["skill-5-derivatives-de182a778a"]
 links: ["skill-7-quantitative-and-factor-approaches-6d806e5971"]
 ---

@@ -8,11 +8,14 @@ from uuid import UUID, uuid4
 
 import pytest
 
-from vibey.application.dto import ProjectRecord
-from vibey.application.project_kickoff import SUPPLIED_SPEC_ACTOR, accept_supplied_design
-from vibey.domain.errors import UnknownProject, WrongPhase
-from vibey.domain.phase import Phase, VisualDecision
-from vibey.domain.spec import AcceptanceCriterion, DesignSpec
+from vibey.application.engine.contracts.project_record import ProjectRecord
+from vibey.application.engine.services.project_kickoff import ProjectKickoff
+from vibey.domain.engine.models.acceptance_criterion import AcceptanceCriterion
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.unknown_project import UnknownProject
+from vibey.domain.engine.models.visual_decision import VisualDecision
+from vibey.domain.engine.models.wrong_phase import WrongPhase
+from vibey.domain.engine.services.design_spec import DesignSpec
 
 NOW = datetime(2026, 10, 11, tzinfo=UTC)
 
@@ -91,7 +94,7 @@ async def test_a_fresh_project_enters_design_takes_the_spec_and_is_accepted_into
     specs, acceptor = Specs(), Acceptor(projects)
     spec = _spec()
 
-    accepted = await accept_supplied_design(
+    accepted = await ProjectKickoff.accept_supplied_design(
         projects=projects,  # type: ignore[arg-type]
         specs=specs,  # type: ignore[arg-type]
         acceptor=acceptor,  # type: ignore[arg-type]
@@ -103,7 +106,7 @@ async def test_a_fresh_project_enters_design_takes_the_spec_and_is_accepted_into
     assert [(cycle, saved) for _, cycle, saved in specs.saved] == [(2, spec)]
     # Visual design is declined, as every unattended acceptance declines it, and the ledger
     # says who accepted.
-    assert acceptor.calls == [(VisualDecision.DECLINED, SUPPLIED_SPEC_ACTOR)]
+    assert acceptor.calls == [(VisualDecision.DECLINED, ProjectKickoff.SUPPLIED_SPEC_ACTOR)]
     assert accepted.phase is Phase.BUILD
 
 
@@ -111,7 +114,7 @@ async def test_a_project_already_in_design_is_not_moved_again() -> None:
     projects = Projects(_project(Phase.DESIGN))
     acceptor = Acceptor(projects)
 
-    await accept_supplied_design(
+    await ProjectKickoff.accept_supplied_design(
         projects=projects,  # type: ignore[arg-type]
         specs=Specs(),  # type: ignore[arg-type]
         acceptor=acceptor,  # type: ignore[arg-type]
@@ -127,7 +130,7 @@ async def test_a_project_already_in_design_is_not_moved_again() -> None:
 async def test_an_unknown_project_is_refused_before_anything_is_saved() -> None:
     specs = Specs()
     with pytest.raises(UnknownProject):
-        await accept_supplied_design(
+        await ProjectKickoff.accept_supplied_design(
             projects=Projects(None),  # type: ignore[arg-type]
             specs=specs,  # type: ignore[arg-type]
             acceptor=Acceptor(Projects(None)),  # type: ignore[arg-type]
@@ -141,7 +144,7 @@ async def test_an_unknown_project_is_refused_before_anything_is_saved() -> None:
 async def test_a_project_past_design_cannot_have_its_design_skipped(phase: Phase) -> None:
     projects, specs = Projects(_project(phase)), Specs()
     with pytest.raises(WrongPhase, match="not design"):
-        await accept_supplied_design(
+        await ProjectKickoff.accept_supplied_design(
             projects=projects,  # type: ignore[arg-type]
             specs=specs,  # type: ignore[arg-type]
             acceptor=Acceptor(projects),  # type: ignore[arg-type]
@@ -156,7 +159,7 @@ async def test_a_spec_the_acceptance_refuses_stays_saved_so_it_can_be_fixed_and_
     specs = Specs()
 
     with pytest.raises(ValueError, match="no acceptance criteria"):
-        await accept_supplied_design(
+        await ProjectKickoff.accept_supplied_design(
             projects=projects,  # type: ignore[arg-type]
             specs=specs,  # type: ignore[arg-type]
             acceptor=Acceptor(projects, refuses="no acceptance criteria"),  # type: ignore[arg-type]

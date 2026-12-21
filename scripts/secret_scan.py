@@ -30,7 +30,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from vibey_runners.common.infrastructure.secret_text_redactor import SecretTextRedactor
+from vibey.infrastructure.runners.services.secret_text_redactor import SecretTextRedactor
 
 try:
     from scripts.interfaces.secret_scan_interface import (

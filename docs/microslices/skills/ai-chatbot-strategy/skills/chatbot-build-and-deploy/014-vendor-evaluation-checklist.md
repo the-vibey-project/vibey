@@ -1,7 +1,7 @@
 ---
 id: skill-vendor-evaluation-checklist-c06c52532f
 purpose: vendor evaluation checklist
-source: src/vibey_tools/skills/plugins/ai-chatbot-strategy/skills/chatbot-build-and-deploy/SKILL.md
+source: plugins/ai-chatbot-strategy/skills/chatbot-build-and-deploy/SKILL.md
 requires: ["skill-part-13-five-key-findings-summary-85ff1227f7"]
 links: []
 ---

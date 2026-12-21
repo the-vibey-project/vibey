@@ -1,7 +1,7 @@
 ---
 id: skill-11-assembly-3a83a71026
 purpose: 11 assembly
-source: src/vibey_tools/skills/plugins/computer-hardware-and-data-centers/skills/hw-specifying-assembly-firmware-tuning-and-benchmarking/SKILL.md
+source: plugins/computer-hardware-and-data-centers/skills/hw-specifying-assembly-firmware-tuning-and-benchmarking/SKILL.md
 requires: ["skill-10-specifying-a-build-f9e914e585"]
 links: ["skill-12-firmware-and-boot-8e5651ffe5"]
 ---

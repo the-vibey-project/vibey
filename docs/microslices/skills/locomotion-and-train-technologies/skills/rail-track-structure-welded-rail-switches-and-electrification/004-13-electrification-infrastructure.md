@@ -1,7 +1,7 @@
 ---
 id: skill-13-electrification-infrastructure-b298acc182
 purpose: 13 electrification infrastructure
-source: src/vibey_tools/skills/plugins/locomotion-and-train-technologies/skills/rail-track-structure-welded-rail-switches-and-electrification/SKILL.md
+source: plugins/locomotion-and-train-technologies/skills/rail-track-structure-welded-rail-switches-and-electrification/SKILL.md
 requires: ["skill-12-switches-and-crossings-33ed01a795"]
 links: []
 ---

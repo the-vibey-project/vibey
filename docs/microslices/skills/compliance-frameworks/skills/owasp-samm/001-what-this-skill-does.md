@@ -1,7 +1,7 @@
 ---
 id: skill-what-this-skill-does-3d8c33b745
 purpose: what this skill does
-source: src/vibey_tools/skills/plugins/compliance-frameworks/skills/owasp-samm/SKILL.md
+source: plugins/compliance-frameworks/skills/owasp-samm/SKILL.md
 requires: []
 links: ["skill-samm-v2-structure-overview-2b58c0b11c"]
 ---

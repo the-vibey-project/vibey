@@ -1,7 +1,7 @@
 ---
 id: skill-21-method-a3178b372a
 purpose: 21 method
-source: src/vibey_tools/skills/plugins/game-theory/skills/gametheory-reference/SKILL.md
+source: plugins/game-theory/skills/gametheory-reference/SKILL.md
 requires: ["skill-20-quick-reference-88a22130fc"]
 links: []
 ---

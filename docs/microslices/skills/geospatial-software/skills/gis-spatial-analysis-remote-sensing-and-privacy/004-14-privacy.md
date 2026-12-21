@@ -1,7 +1,7 @@
 ---
 id: skill-14-privacy-4a9ac42790
 purpose: 14 privacy
-source: src/vibey_tools/skills/plugins/geospatial-software/skills/gis-spatial-analysis-remote-sensing-and-privacy/SKILL.md
+source: plugins/geospatial-software/skills/gis-spatial-analysis-remote-sensing-and-privacy/SKILL.md
 requires: ["skill-13-data-sources-b53f3c1a1c"]
 links: []
 ---

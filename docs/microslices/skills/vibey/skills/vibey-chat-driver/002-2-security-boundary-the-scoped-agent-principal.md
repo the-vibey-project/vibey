@@ -1,7 +1,7 @@
 ---
 id: skill-2-security-boundary-the-scoped-agent-principal-046fb6537a
 purpose: 2 security boundary the scoped agent principal
-source: src/vibey_tools/skills/plugins/vibey/skills/vibey-chat-driver/SKILL.md
+source: plugins/vibey/skills/vibey-chat-driver/SKILL.md
 requires: ["skill-1-one-command-setup-vibey-connect-9fa75fbd59"]
 links: ["skill-3-operator-workflow-in-chat-b1e30cb405"]
 ---

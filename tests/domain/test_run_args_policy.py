@@ -10,10 +10,11 @@ from uuid import UUID
 
 import pytest
 
-from vibey.domain.engine import Loop
-from vibey.domain.interfaces.run_args_policy_interface import RunArgsPolicyInterface
-from vibey.domain.run_args_policy import RUN_ARGS_POLICY, RunArgsPolicy
-from vibey.domain.run_protocol import RunPurpose, RunRequest
+from vibey.domain.engine.contracts.run_request import RunRequest
+from vibey.domain.engine.models.loop import Loop
+from vibey.domain.engine.models.run_purpose import RunPurpose
+from vibey.domain.engine.services.interfaces.run_args_policy_interface import RunArgsPolicyInterface
+from vibey.domain.engine.services.run_args_policy import RunArgsPolicy
 
 policy = RunArgsPolicy()
 
@@ -121,4 +122,4 @@ def test_checks_run_in_the_documented_order() -> None:
 
 def test_classes_satisfy_their_interfaces() -> None:
     assert isinstance(RunArgsPolicy(), RunArgsPolicyInterface)
-    assert isinstance(RUN_ARGS_POLICY, RunArgsPolicyInterface)
+    assert isinstance(RunArgsPolicy.run_args_policy(), RunArgsPolicyInterface)

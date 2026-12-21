@@ -1,7 +1,7 @@
 ---
 id: skill-21-exit-readiness-7caafd3e3c
 purpose: 21 exit readiness
-source: src/vibey_tools/skills/plugins/business-valuation/skills/bizval-seller-playbook/SKILL.md
+source: plugins/business-valuation/skills/bizval-seller-playbook/SKILL.md
 requires: []
 links: ["skill-22-valuation-expectations-and-pricing-aa05572b09"]
 ---

@@ -3,7 +3,9 @@
 it plants. Each test points a link at a host file holding SECRET and asserts SECRET never comes
 back, and that a file the host would have written is not written through the link."""
 
+import asyncio
 import json
+import shutil
 from pathlib import Path
 from unittest.mock import AsyncMock
 from uuid import uuid4
@@ -11,17 +13,18 @@ from uuid import uuid4
 import pytest
 from structlog.testing import capture_logs
 
-from vibey.application.dto import RunHandle, RunSpec
-from vibey.domain.effort import Effort
-from vibey.domain.engine import EngineId, IsolationLevel
-from vibey.infrastructure.engines import loop_process_adapter as module
-from vibey.infrastructure.engines.descriptors import CLAUDELOOP
-from vibey.infrastructure.engines.loop_process_adapter import LoopProcessAdapter
-from vibey.infrastructure.engines.worktree_files import (
-    ContainedFiles,
-    PlainFiles,
-    RefusingReads,
+from vibey.application.engine.contracts.run_handle import RunHandle
+from vibey.application.engine.contracts.run_spec import RunSpec
+from vibey.domain.engine.models.effort import Effort
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.isolation_level import IsolationLevel
+from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
+    ClaudeloopLocalDescriptors,
 )
+from vibey.infrastructure.engine.services.contained_files import ContainedFiles
+from vibey.infrastructure.engine.services.loop_process_adapter import LoopProcessAdapter
+from vibey.infrastructure.engine.services.plain_files import PlainFiles
+from vibey.infrastructure.engine.services.refusing_reads import RefusingReads
 
 SECRET = "TOP-SECRET-HOST-FILE"
 
@@ -38,9 +41,9 @@ class _Launcher:
 
 @pytest.fixture(autouse=True)
 def _registry():  # type: ignore[no-untyped-def]
-    module._active_processes.clear()
+    LoopProcessAdapter._active_processes.clear()
     yield
-    module._active_processes.clear()
+    LoopProcessAdapter._active_processes.clear()
 
 
 @pytest.fixture
@@ -54,7 +57,7 @@ def secret(tmp_path: Path) -> Path:
 def _handle(tmp_path: Path) -> tuple[RunHandle, Path]:
     worktree = tmp_path / "wt"
     run_id = uuid4()
-    run_dir = worktree / CLAUDELOOP.state_dir / "runs" / str(run_id)
+    run_dir = worktree / ClaudeloopLocalDescriptors.CLAUDELOOP.state_dir / "runs" / str(run_id)
     run_dir.mkdir(parents=True)
     return RunHandle(run_id=run_id, engine_id=EngineId.CLAUDELOOP, run_dir=run_dir, pid=None), (
         worktree
@@ -62,14 +65,16 @@ def _handle(tmp_path: Path) -> tuple[RunHandle, Path]:
 
 
 def _container_adapter() -> LoopProcessAdapter:
-    return LoopProcessAdapter(descriptor=CLAUDELOOP, launcher=_Launcher())
+    return LoopProcessAdapter(
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, launcher=_Launcher()
+    )
 
 
 def test_container_isolation_guards_reads_and_worktree_isolation_does_not(
     tmp_path: Path,
 ) -> None:
     assert isinstance(_container_adapter()._files(tmp_path), RefusingReads)
-    plain = LoopProcessAdapter(descriptor=CLAUDELOOP)._files(tmp_path)
+    plain = LoopProcessAdapter(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP)._files(tmp_path)
     assert isinstance(plain, PlainFiles)
     assert not isinstance(plain, (RefusingReads, ContainedFiles))
 
@@ -79,12 +84,12 @@ async def test_a_symlinked_stop_summary_is_not_read(tmp_path: Path, secret: Path
     (handle.run_dir / "stop-summary.md").symlink_to(secret)
     adapter = _container_adapter()
     module_sleep = AsyncMock()
-    original = module.asyncio.sleep
-    module.asyncio.sleep = module_sleep  # type: ignore[assignment]
+    original = asyncio.sleep
+    asyncio.sleep = module_sleep  # type: ignore[assignment]
     try:
         summary = await adapter.stop(handle)
     finally:
-        module.asyncio.sleep = original  # type: ignore[assignment]
+        asyncio.sleep = original  # type: ignore[assignment]
     assert SECRET not in summary.summary
     assert summary.complete is False
 
@@ -105,7 +110,7 @@ async def test_a_symlinked_meta_does_not_end_the_run(tmp_path: Path, secret: Pat
     adapter = _container_adapter()
     process = AsyncMock()
     process.returncode = 0  # exited, so the tail gives up after its grace instead of hanging
-    module._active_processes[handle.run_id] = process
+    LoopProcessAdapter._active_processes[handle.run_id] = process
     with capture_logs() as logs:
         events = [event async for event in adapter.tail(handle)]
     assert events == []
@@ -117,16 +122,16 @@ async def test_a_symlinked_events_file_is_never_followed(tmp_path: Path, secret:
     secret.write_text(json.dumps({"event_type": "x", "data": SECRET}) + "\n")
     (handle.run_dir / "events.jsonl").symlink_to(secret)
     adapter = _container_adapter()
-    original = module.asyncio.sleep
+    original = asyncio.sleep
 
     async def quick(_: float) -> None:
         return None
 
-    module.asyncio.sleep = quick  # type: ignore[assignment]
+    asyncio.sleep = quick  # type: ignore[assignment]
     try:
         events = [event async for event in adapter.tail(handle)]
     finally:
-        module.asyncio.sleep = original  # type: ignore[assignment]
+        asyncio.sleep = original  # type: ignore[assignment]
     assert events == [] and SECRET not in repr(events)
 
 
@@ -150,7 +155,7 @@ async def test_a_plan_and_diagnostics_are_not_written_through_a_planted_link(
     worktree.mkdir()
     outside.mkdir()
     (worktree / ".vibey").symlink_to(outside)
-    monkeypatch.setattr(module.shutil, "which", lambda name: f"/bin/{name}")
+    monkeypatch.setattr(shutil, "which", lambda name: f"/bin/{name}")
     spec = RunSpec(
         run_id=uuid4(),
         worktree_path=worktree,
@@ -186,7 +191,7 @@ async def test_diagnostic_tail_reads_the_files_the_guard_opened(tmp_path: Path) 
     out.flush()
     err.write("boom")
     err.flush()
-    module._diagnostic_files[handle.run_id] = (out, err)
+    LoopProcessAdapter._diagnostic_files[handle.run_id] = (out, err)
     try:
         tail = _container_adapter().diagnostic_tail(handle)
     finally:
@@ -214,7 +219,7 @@ def test_a_run_for_any_other_level_is_refused_never_quietly_changed(tmp_path: Pa
     for level in (IsolationLevel.WORKTREE, IsolationLevel.VM):
         with pytest.raises(ValueError, match="refusing to run it"):
             _container_adapter()._with_effective_isolation(_spec(tmp_path, level))
-    plain = LoopProcessAdapter(descriptor=CLAUDELOOP)
+    plain = LoopProcessAdapter(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP)
     for level in (IsolationLevel.CONTAINER, IsolationLevel.VM):
         with pytest.raises(ValueError, match="gives 'worktree'"):
             plain._with_effective_isolation(_spec(tmp_path, level))
@@ -222,7 +227,12 @@ def test_a_run_for_any_other_level_is_refused_never_quietly_changed(tmp_path: Pa
 
 def test_an_ordinary_worktree_run_is_untouched(tmp_path: Path) -> None:
     spec = _spec(tmp_path, IsolationLevel.WORKTREE)
-    assert LoopProcessAdapter(descriptor=CLAUDELOOP)._with_effective_isolation(spec) is spec
+    assert (
+        LoopProcessAdapter(
+            descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP
+        )._with_effective_isolation(spec)
+        is spec
+    )
 
 
 class _ProbeLauncher:
@@ -248,7 +258,9 @@ class _ProbeLauncher:
 
 async def test_the_probes_run_in_the_image_so_a_host_without_the_binary_is_not_a_failure() -> None:
     launcher = _ProbeLauncher()
-    adapter = LoopProcessAdapter(descriptor=CLAUDELOOP, launcher=launcher)
+    adapter = LoopProcessAdapter(
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, launcher=launcher
+    )
     result = await adapter.preflight()
     assert result.installed and result.version == "9.9.9" and result.auth_ok
     commands = [call[0] for call in launcher.wrapped]
@@ -263,6 +275,8 @@ async def test_the_probes_run_in_the_image_so_a_host_without_the_binary_is_not_a
 
 
 async def test_a_failing_doctor_in_the_image_is_reported_not_raised() -> None:
-    adapter = LoopProcessAdapter(descriptor=CLAUDELOOP, launcher=_ProbeLauncher(exit_code=1))
+    adapter = LoopProcessAdapter(
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, launcher=_ProbeLauncher(exit_code=1)
+    )
     result = await adapter.preflight()
     assert result.installed and not result.auth_ok

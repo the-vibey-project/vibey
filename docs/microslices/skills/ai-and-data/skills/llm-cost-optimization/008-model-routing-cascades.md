@@ -1,7 +1,7 @@
 ---
 id: skill-model-routing-cascades-d39b8daf17
 purpose: model routing cascades
-source: src/vibey_tools/skills/plugins/ai-and-data/skills/llm-cost-optimization/SKILL.md
+source: plugins/ai-and-data/skills/llm-cost-optimization/SKILL.md
 requires: ["skill-prompt-context-compression-provider-agnostic-608d6a96ce"]
 links: ["skill-apim-ai-gateway-reference-architecture-691f919943"]
 ---

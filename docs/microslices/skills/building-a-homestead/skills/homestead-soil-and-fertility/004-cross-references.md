@@ -1,7 +1,7 @@
 ---
 id: skill-cross-references-dda22276d1
 purpose: cross references
-source: src/vibey_tools/skills/plugins/building-a-homestead/skills/homestead-soil-and-fertility/SKILL.md
+source: plugins/building-a-homestead/skills/homestead-soil-and-fertility/SKILL.md
 requires: ["skill-16-fertility-management-fb1746a687"]
 links: []
 ---

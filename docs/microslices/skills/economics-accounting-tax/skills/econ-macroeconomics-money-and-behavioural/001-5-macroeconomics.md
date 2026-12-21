@@ -1,7 +1,7 @@
 ---
 id: skill-5-macroeconomics-24d6b8df82
 purpose: 5 macroeconomics
-source: src/vibey_tools/skills/plugins/economics-accounting-tax/skills/econ-macroeconomics-money-and-behavioural/SKILL.md
+source: plugins/economics-accounting-tax/skills/econ-macroeconomics-money-and-behavioural/SKILL.md
 requires: []
 links: ["skill-6-money-and-monetary-policy-27af5eedc7"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-3-reporting-guidelines-4a0dd706e2
 purpose: 3 reporting guidelines
-source: src/vibey_tools/skills/plugins/writing-craft/skills/journal-publishability-criteria/SKILL.md
+source: plugins/writing-craft/skills/journal-publishability-criteria/SKILL.md
 requires: ["skill-2-what-reviewers-judge-01545aa956"]
 links: ["skill-4-ethics-and-integrity-non-negotiable-gates-a5f134a187"]
 ---

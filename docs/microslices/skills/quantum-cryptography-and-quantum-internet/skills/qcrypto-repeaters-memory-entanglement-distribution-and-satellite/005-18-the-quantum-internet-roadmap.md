@@ -1,7 +1,7 @@
 ---
 id: skill-18-the-quantum-internet-roadmap-3b8bb43197
 purpose: 18 the quantum internet roadmap
-source: src/vibey_tools/skills/plugins/quantum-cryptography-and-quantum-internet/skills/qcrypto-repeaters-memory-entanglement-distribution-and-satellite/SKILL.md
+source: plugins/quantum-cryptography-and-quantum-internet/skills/qcrypto-repeaters-memory-entanglement-distribution-and-satellite/SKILL.md
 requires: ["skill-17-satellite-qkd-0979c930fa"]
 links: ["skill-19-other-quantum-network-applications-be8e0ca730"]
 ---

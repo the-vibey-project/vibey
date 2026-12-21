@@ -1,7 +1,7 @@
 ---
 id: skill-advanced-rag-patterns-35d40777d0
 purpose: advanced rag patterns
-source: src/vibey_tools/skills/plugins/ai-and-data/skills/rag-and-agents/SKILL.md
+source: plugins/ai-and-data/skills/rag-and-agents/SKILL.md
 requires: ["skill-context-assembly-generation-21b8339a4d"]
 links: ["skill-rag-evaluation-489316c9f0"]
 ---

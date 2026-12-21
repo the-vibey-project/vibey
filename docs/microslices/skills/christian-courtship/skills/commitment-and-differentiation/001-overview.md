@@ -1,7 +1,7 @@
 ---
 id: skill-overview-ab1f7be35d
 purpose: overview
-source: src/vibey_tools/skills/plugins/christian-courtship/skills/commitment-and-differentiation/SKILL.md
+source: plugins/christian-courtship/skills/commitment-and-differentiation/SKILL.md
 requires: []
 links: ["skill-invocation-triggers-e7ca008a97"]
 ---

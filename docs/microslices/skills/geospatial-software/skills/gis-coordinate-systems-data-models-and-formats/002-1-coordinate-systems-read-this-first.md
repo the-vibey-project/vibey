@@ -1,7 +1,7 @@
 ---
 id: skill-1-coordinate-systems-read-this-first-12c8733c5a
 purpose: 1 coordinate systems read this first
-source: src/vibey_tools/skills/plugins/geospatial-software/skills/gis-coordinate-systems-data-models-and-formats/SKILL.md
+source: plugins/geospatial-software/skills/gis-coordinate-systems-data-models-and-formats/SKILL.md
 requires: ["skill-0-routing-a7bcc3627a"]
 links: ["skill-2-data-models-772243b077"]
 ---

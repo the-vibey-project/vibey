@@ -5,16 +5,20 @@ from uuid import uuid4
 
 import asyncpg
 
-from vibey.infrastructure.db.advisory_lock import PostgresAdvisoryLock, lock_key
+from vibey.infrastructure.engine.repositories.postgres_advisory_lock import PostgresAdvisoryLock
 
 
 def test_lock_key_is_stable_and_scoped() -> None:
     project_id = uuid4()
-    assert lock_key(project_id, 1) == lock_key(project_id, 1)
-    assert lock_key(project_id, 1) != lock_key(project_id, 2)
-    assert lock_key(project_id, 1) != lock_key(uuid4(), 1)
+    assert PostgresAdvisoryLock.lock_key(project_id, 1) == PostgresAdvisoryLock.lock_key(
+        project_id, 1
+    )
+    assert PostgresAdvisoryLock.lock_key(project_id, 1) != PostgresAdvisoryLock.lock_key(
+        project_id, 2
+    )
+    assert PostgresAdvisoryLock.lock_key(project_id, 1) != PostgresAdvisoryLock.lock_key(uuid4(), 1)
     # Fits pg's signed bigint.
-    assert -(2**63) <= lock_key(project_id, 1) < 2**63
+    assert -(2**63) <= PostgresAdvisoryLock.lock_key(project_id, 1) < 2**63
 
 
 async def test_two_workers_contend_and_hand_over(migrated_pool: asyncpg.Pool) -> None:

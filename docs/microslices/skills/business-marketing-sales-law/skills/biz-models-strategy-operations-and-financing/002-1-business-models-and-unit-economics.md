@@ -1,7 +1,7 @@
 ---
 id: skill-1-business-models-and-unit-economics-cf95bf215a
 purpose: 1 business models and unit economics
-source: src/vibey_tools/skills/plugins/business-marketing-sales-law/skills/biz-models-strategy-operations-and-financing/SKILL.md
+source: plugins/business-marketing-sales-law/skills/biz-models-strategy-operations-and-financing/SKILL.md
 requires: ["skill-0-routing-fd4ca63885"]
 links: ["skill-2-strategy-7679d67ef5"]
 ---

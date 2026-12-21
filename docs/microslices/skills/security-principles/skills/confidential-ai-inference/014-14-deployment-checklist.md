@@ -1,7 +1,7 @@
 ---
 id: skill-14-deployment-checklist-28e4ad55eb
 purpose: 14 deployment checklist
-source: src/vibey_tools/skills/plugins/security-principles/skills/confidential-ai-inference/SKILL.md
+source: plugins/security-principles/skills/confidential-ai-inference/SKILL.md
 requires: ["skill-13-public-systems-as-publicly-described-5316c45f34"]
 links: ["skill-15-common-failure-modes-6ca8b1bb28"]
 ---

@@ -100,16 +100,17 @@ Discord = "https://discord.gg/Qvu8aYnVS"
 # smuggled in beside the first one. `gptossloop` is the one script no tenant published
 # before: the qwenloop tenant's second entry point, the same runner on GPT-OSS (ADR-0064).
 [project.scripts]
-vibey = "vibey.cli.main:run"
-claudeloop = "claudeloop.cli.app:main"
-codexloop = "codexloop.cli.app:main"
-gptossloop = "qwenloop.cli.app:gptoss_main"
-qwenloop = "qwenloop.cli.app:main"
-vibey-gh = "vibey_gh.cli:main"
-vibey-skills = "vibey_skills.cli:main"
-vibe-skills = "vibey_skills.cli:deprecated_alias_main"
-vibey-bootstrap = "vibey_bootstrap.contrib.scaffold:main"
-azbootstrap = "vibey_bootstrap.contrib.scaffold:main_azbootstrap"
+vibey = "vibey.cli.engine.controllers.main:Main.run"
+claudeloop = "vibey.cli.claudeloop.controllers.app:App.main"
+codexloop = "vibey.cli.codexloop.controllers.app_support:AppSupport.main"
+gptossloop = "vibey.cli.qwenloop.controllers.qwenloop_app:QwenloopApp.gptoss_main"
+qwenloop = "vibey.cli.qwenloop.controllers.qwenloop_app:QwenloopApp.main"
+vibey-gh = "vibey.cli.gh.services.cli:Cli.main"
+vibey-approval-check = "vibey.infrastructure.gh.services.approval_check:ApprovalCheck.main"
+vibey-skills = "vibey.cli.skills.services.cli_support:CliSupport.main"
+vibe-skills = "vibey.cli.skills.services.cli_support:CliSupport.deprecated_alias_main"
+vibey-bootstrap = "vibey.infrastructure.bootstrap.services.scaffold:Scaffold.main"
+azbootstrap = "vibey.infrastructure.bootstrap.services.scaffold:Scaffold.main_azbootstrap"
 
 [project.optional-dependencies]
 # kopf pulls the whole Kubernetes client stack. Nobody running `vibey
@@ -121,7 +122,7 @@ operator = [
 ]
 # Empty, and deliberately kept rather than deleted. `vibey_skills` now ships inside this
 # wheel -- infrastructure/skills_context.py spawns it as `sys.executable -m
-# vibey_skills.cli`, the same interpreter -- so the extra has nothing left to install. It
+# vibey.cli.skills.services.cli_support`, the same interpreter -- so the extra has nothing left to install. It
 # stays as a compatibility alias because removing a key is a less-configurable state
 # (sub-doctrine 12.c) and because `uv sync --extra skills` errors on an extra that is not
 # declared, where `pip install 'vibey-engine[skills]'` would only warn.
@@ -213,6 +214,27 @@ voice = [
     "openai-whisper>=20231117; platform_system != 'Windows'",
 ]
 dev = [
+    # The absorbed vibey-bootstrap suite imports every guarded optional dependency (its `test` + `all`).
+    "azure-appconfiguration-provider>=1.0.0",
+    "azure-appconfiguration>=1.9.0",
+    "azure-keyvault-secrets>=4.7.0",
+    "azure-identity>=1.15.0",
+    "azure-monitor-opentelemetry>=1.2.0",
+    "azure-servicebus>=7.11",
+    "azure-storage-blob>=12.19",
+    "azure-communication-email>=1.0",
+    "azure-eventhub>=5.11",
+    "azure-kusto-ingest>=4.0",
+    "azure-kusto-data>=4.0",
+    "azure-cosmos>=4.5",
+    "apscheduler>=3.10",
+    "tenacity>=8.0",
+    "sqlalchemy>=2.0",
+    "alembic>=1.13",
+    "pymongo>=4.6",
+    "httpx>=0.27",
+    "requests>=2.32.0",
+    "pypdf>=6.21.4",
     "pytest>=8.3",
     "pytest-asyncio>=0.24",
     "pytest-cov>=6.0",
@@ -249,6 +271,19 @@ dev = [
     "opentelemetry-sdk>=1.22.0",
     "opentelemetry-exporter-otlp-proto-http>=1.22.0",
     "opentelemetry-exporter-otlp-proto-grpc>=1.22.0",
+    # The seven tenant projects' own test and tooling requirements, unioned here when they
+    # became one project (ADR-0115): their suites now run from the root.
+    # vibey-gh's linters and workflow auditor (black and isort retire with the `tools-lint` job)
+    "black>=24.0",
+    "isort>=5.12",
+    "zizmor>=1.32,<2",
+    # vibey-bootstrap's suite
+    "pytest-mock>=3.11.1",
+    "mongomock>=4.1",
+    # the runners' release-artifact checks
+    "build>=1.2",
+    "twine>=5.0",
+    "packaging>=24.0",
 ]
 
 # The source distribution carries what a source build needs and nothing else (budget and
@@ -257,96 +292,54 @@ dev = [
 # on the wire, which filled TestPyPI's 10 GB project limit one develop push at a time.
 # `/src` holds every package and every force-included source the wheel table below names.
 [tool.hatch.build.targets.sdist]
+# `uv build` builds the wheel FROM the sdist, so the sdist must carry every path the wheel
+# force-includes below (a missing one fails the wheel build: "Forced include not found").
 include = [
     "/src",
+    "/plugins",
+    "/packaging/marketplace.packaged.json",
+    "/docs/stylesheets/vibey.css",
+    "/docs/javascripts",
     "/pyproject.toml",
     "/README.md",
     "/LICENSE",
     "/CHANGELOG.md",
 ]
 
-# Eight importable trees, one wheel (ADR-0037). `packages` rather than `force-include` for
-# every one of them, and the reason is not taste:
+# One importable tree, one wheel (ADR-0115, superseding the eight trees of ADR-0037). `packages`
+# names the one directory; every data file under it -- the migrations, vibey-gh's workflow
+# templates, bootstrap's scaffold templates, the runners' API baselines -- comes with it, and
+# an editable install exposes it, so `uv run lint-imports` and the test suite see exactly what
+# the wheel ships.
 #
-#   * `packages` maps a directory to the top-level name in its LAST path segment, so each
-#     tenant lands under the name it already publishes with no renaming, and every data
-#     file inside it (py.typed markers, vibey_gh's workflow templates, vibey_bootstrap's
-#     contrib/templates, the runners' API baselines) comes with
-#     it. A force-include would be eight hand-written path pairs that silently miss whatever
-#     is added next.
-#   * Only a `packages` entry is exposed by an EDITABLE install. `.importlinter` names
-#     `vibey_gh` a root package, so `uv run lint-imports` needs `import vibey_gh` to work
-#     in a venv built by `uv sync` -- which installs this project editable and nothing
-#     else. force-include lands in the built wheel and not on the editable path.
-#
-# The force-includes below are the other shape, and they are carried up verbatim from the
-# tenants that already used it: content that must land somewhere it does not live. The
-# plugins tree has to stay at the repository root because Claude Code requires
-# `.claude-plugin/marketplace.json` there, and vibey-gh's release assets are documentation
-# sources served as package data. In the wheel the plugins tree and its manifest land together
-# in `vibey_skills/marketplace/`, laid out as a marketplace (`.claude-plugin/marketplace.json`
-# beside `plugins/`) and holding nothing else: it is the default marketplace a run locks by
-# content (SP-LOOPS, design Decision 1), so no Python module may live in it to write
-# `__pycache__` into the locked tree (tests/meta/test_wheel_ships_default_marketplace.py).
-# Both members' plugin trees land side by side in its `plugins/`, and its manifest is the
-# packaged rendering of the root one (`[marketplace] packaged` in .vibey-gh.toml), so every
-# install carries exactly the root's plugins (SP-LOOPS Phase 3c, operator ruling OR-4).
+# The force-includes below are content that must land somewhere it does not live. The plugins
+# tree stays at the repository root because Claude Code requires `.claude-plugin/marketplace.json`
+# there, and vibey-gh's release assets are documentation sources served as package data. In the
+# wheel the plugins tree and its manifest land together in `vibey/infrastructure/skills/marketplace/`,
+# laid out as a marketplace (`.claude-plugin/marketplace.json` beside `plugins/`) and holding
+# nothing else: it is the default marketplace a run locks by content (SP-LOOPS, design Decision 1),
+# so no Python module may live in it to write `__pycache__` into the locked tree
+# (tests/meta/test_wheel_ships_default_marketplace.py). Both members' plugin trees land side by
+# side in its `plugins/`, and its manifest is the packaged rendering of the root one
+# (`[marketplace] packaged` in .vibey-gh.toml), so every install carries exactly the root's
+# plugins (SP-LOOPS Phase 3c, operator ruling OR-4).
 [tool.hatch.build.targets.wheel]
-packages = [
-    "src/vibey",
-    "src/vibey_runners/claude/src/claudeloop",
-    "src/vibey_runners/codex/src/codexloop",
-    "src/vibey_runners/qwen/src/qwenloop",
-    "src/vibey_runners/common/src/vibey_runners",
-    "src/vibey_tools/gh/vibey_gh",
-    "src/vibey_tools/bootstrap/vibey_bootstrap",
-    "src/vibey_tools/skills/src/vibey_skills",
-]
-
-# Every package root mapped explicitly, and this table is load-bearing rather than
-# redundant. `packages` alone would derive a source prefix from each entry's PARENT, giving
-# eight prefixes of which one -- plain `src`, from `src/vibey` -- is an ancestor of the other
-# seven. Hatchling sorts its sources and strips the first that matches, and `src/` sorts
-# before every longer path beginning with it, so `src/vibey_tools/gh/vibey_gh/cli.py` was
-# landing in the wheel as `vibey_tools/gh/vibey_gh/cli.py` and the editable build failed
-# outright on "src/vibey_tools is not a valid Python package". Naming each package's own
-# directory here does two things: it maps the path to the exact distribution name, and it
-# satisfies the guard in hatchling's `sources` that stops `packages` adding the parent
-# prefix at all. `src/vibey/` is not a prefix of `src/vibey_runners/` or `src/vibey_tools/`
-# -- the next character is `_`, not `/` -- so the eight no longer overlap.
-[tool.hatch.build.targets.wheel.sources]
-"src/vibey" = "vibey"
-"src/vibey_runners/claude/src/claudeloop" = "claudeloop"
-"src/vibey_runners/codex/src/codexloop" = "codexloop"
-"src/vibey_runners/qwen/src/qwenloop" = "qwenloop"
-"src/vibey_runners/common/src/vibey_runners" = "vibey_runners"
-"src/vibey_tools/gh/vibey_gh" = "vibey_gh"
-"src/vibey_tools/bootstrap/vibey_bootstrap" = "vibey_bootstrap"
-"src/vibey_tools/skills/src/vibey_skills" = "vibey_skills"
+packages = ["src/vibey"]
 
 [tool.hatch.build.targets.wheel.force-include]
-"src/vibey_tools/skills/plugins" = "vibey_skills/marketplace/plugins"
-"src/vibey_tools/gh/plugins" = "vibey_skills/marketplace/plugins"
-"src/vibey_tools/skills/packaged/marketplace.json" = "vibey_skills/marketplace/.claude-plugin/marketplace.json"
-"src/vibey_tools/gh/docs/stylesheets/vibey.css" = "vibey_gh/templates/release/vibey.css"
-"src/vibey_tools/gh/docs/javascripts/channel.js" = "vibey_gh/templates/release/channel.js"
-"src/vibey_tools/gh/docs/javascripts/math.js" = "vibey_gh/templates/release/math.js"
-"src/vibey_tools/gh/docs/javascripts/analytics.js" = "vibey_gh/templates/release/analytics.js"
-"src/vibey_tools/gh/docs/javascripts/consent.js" = "vibey_gh/templates/release/consent.js"
+"plugins" = "vibey/infrastructure/skills/marketplace/plugins"
+"packaging/marketplace.packaged.json" = "vibey/infrastructure/skills/marketplace/.claude-plugin/marketplace.json"
+"docs/stylesheets/vibey.css" = "vibey/infrastructure/gh/templates/release/vibey.css"
+"docs/javascripts/channel.js" = "vibey/infrastructure/gh/templates/release/channel.js"
+"docs/javascripts/math.js" = "vibey/infrastructure/gh/templates/release/math.js"
+"docs/javascripts/analytics.js" = "vibey/infrastructure/gh/templates/release/analytics.js"
+"docs/javascripts/consent.js" = "vibey/infrastructure/gh/templates/release/consent.js"
 
 [tool.hatch.metadata]
 allow-direct-references = true
 
-[tool.uv.workspace]
-# Two grouping directories, two globs. Both are globs so a new member registers itself,
-# which is why `common` needed no wiring when it was added after the runner import.
-members = ["src/vibey_runners/*", "src/vibey_tools/*"]
-
-# No `[tool.uv.sources]`. It held two entries, and both existed only to redirect a
-# requirement on a family package to the tree instead of to PyPI. No requirement on a
-# family package survives anywhere in this workspace (ADR-0037) -- they ship together, so
-# nothing asks an index for them -- which leaves nothing to redirect. The members are
-# still members: `[tool.uv.workspace]` above is what locks them, not this.
+# No `[tool.uv.workspace]` and no `[tool.uv.sources]`: the seven tenant projects it locked are
+# gone (ADR-0115), so there is one project, one lock and one version.
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -395,13 +388,36 @@ select = ["E", "F", "I", "UP", "B", "SIM"]
 # real code is still enforced by the formatter.
 ignore = ["E501"]
 
+[tool.ruff.lint.flake8-bugbear]
+# typer declares a CLI option as the default value of the parameter that receives it; that is
+# the library's contract, not a mutable default evaluated once by mistake (B008).
+extend-immutable-calls = ["typer.Option", "typer.Argument"]
+
 [tool.ruff.lint.per-file-ignores]
 # E402 (import not at top of file) for exactly one file, for exactly one statement.
 # `vibey/cli/main.py` arms the SIGTERM latch BEFORE importing typer and the rest of the
 # tree, because Linux discards a signal sent to PID 1 while its disposition is still
 # SIG_DFL -- every import below that line is time in which a Kubernetes scale-in would be
 # thrown away. The placement IS the fix; moving those imports up would undo it.
-"src/vibey/cli/main.py" = ["E402"]
+"src/vibey/cli/engine/main.py" = ["E402"]
+
+# B008 (a call in an argument default) under `src/vibey`: a module-level constant that built a
+# sibling class moved into its class as a cached accessor (`@classmethod @functools.cache`,
+# ADR-0117), and the argument defaults that named the constant now call the accessor. The call
+# returns the one cached object on every use, so it is the constant it replaces, not a mutable
+# default evaluated once by mistake. The two test files whose helpers default to an accessor say so.
+"src/vibey/**" = ["B008"]
+"tests/application/acp/acp_fakes.py" = ["B008"]
+"tests/domain/test_publication_policy.py" = ["B008"]
+
+# The absorbed vibey-bootstrap tenant's tests were never linted for these three style rules (its own
+# ruff configuration selected a narrower set), and its examples are runnable demos, not library code.
+# This keeps that status quo rather than lowering a rule the root enforced: nothing under
+# `src/vibey` is exempt, and no other test tree is. Each entry is to be removed as the file it
+# names is rewritten (ADR-0115); the nested `with` blocks and the `importorskip`-before-import
+# idiom are the whole of it.
+"tests/infrastructure/bootstrap/**" = ["E402", "SIM117", "SIM105"]
+"examples/bootstrap/**" = ["B015", "B904", "F401"]
 
 # Trees checked with `mypy --strict --explicit-package-bases` besides `src/vibey` (which the
 # `[tool.mypy]` table below names). The `lint` job and the every-Python-file census both read
@@ -420,17 +436,130 @@ name = "scripts"
 paths = ["scripts"]
 mypy_path = ""
 
+# The one tree's declared shape (ADR-0115, ADR-0118, ADR-0119). `scripts/source_shape.py` and
+# `tests/meta/test_source_shape.py` read it; a new layer, context or folder is a change to this
+# table and to nothing else. `shell_folders` hold classes with no behaviour (ADR-0117); the other
+# `folders` hold behaviour and each carries an `interfaces/` beside it.
+[tool.vibey.layout]
+root = "src/vibey"
+layers = ["domain", "application", "infrastructure", "cli", "tui", "capabilities", "jsonrpc", "mcp", "bootstrap"]
+contexts = ["engine", "claudeloop", "codexloop", "qwenloop", "runners", "gh", "bootstrap", "skills"]
+shell_folders = ["models", "contracts"]
+behaviour_folders = ["services", "repositories", "controllers"]
+interface_folder = "interfaces"
+# Non-Python files the wheel ships from under `src/vibey`, as globs relative to it.
+package_data = [
+    "py.typed",
+    "**/templates/**",
+    "**/data/**",
+    "**/db/migrations/*.sql",
+    "**/api/*_baseline.json",
+    "cli/engine/error_codes.toml",
+]
+
+# A context imports another only where an edge is listed here (ADR-0115). Measured from the eight
+# packages' imports on 2026-12-20; adding an edge is a change to this table. The third-party
+# packages `domain` may not import (ADR-0017) are listed beside it.
+[tool.vibey.layout.context_imports]
+engine = ["runners", "skills", "gh", "bootstrap"]
+claudeloop = ["runners"]
+codexloop = ["runners"]
+qwenloop = ["runners"]
+gh = ["runners"]
+bootstrap = ["gh"]
+runners = []
+skills = []
+
+# Imports the composition-root contract tolerates today, each a context reaching the package-root
+# facade the old project exposed (`vibey_bootstrap`, `vibey_skills`) or the operator reaching
+# `build_app`. The class conversion dissolves the facades (ADR-0117); the list only shrinks.
+[tool.vibey.layout.composition_root_debt]
+imports = [
+    "vibey.infrastructure.engine.controllers.handlers -> vibey.bootstrap.engine.services.bootstrap_support",
+    "vibey.application.skills.services.context_engine_error -> vibey.bootstrap.skills.services.skill",
+    "vibey.infrastructure.bootstrap.services.config_refresh -> vibey.bootstrap.bootstrap.services.package_facade",
+    "vibey.infrastructure.engine.controllers.handlers -> vibey.bootstrap.engine.models.app_resources",
+]
+
+# Shells that still name a repository or controller: the ORM tables reach the declarative registry in
+# `orm_models`, the request bodies and `HubSettings` reach a controller constant. Each entry one import;
+# the list only shrinks (ADR-0117).
+[tool.vibey.layout.shell_debt]
+imports = [
+    "vibey.infrastructure.engine.models.acp_session_body -> vibey.infrastructure.engine.controllers.engine_app",
+    "vibey.infrastructure.engine.models.acp_session_event_body -> vibey.infrastructure.engine.controllers.engine_app",
+    "vibey.infrastructure.engine.models.hub_settings -> vibey.infrastructure.engine.controllers.settings_support",
+    "vibey.infrastructure.engine.models.input_body -> vibey.infrastructure.engine.controllers.engine_app",
+    "vibey.infrastructure.engine.models.invalid_migration_lock_timeout -> vibey.infrastructure.engine.repositories.postgres_migrator",
+    "vibey.infrastructure.engine.models.migration_lock_timeout -> vibey.infrastructure.engine.repositories.postgres_migrator",
+    "vibey.infrastructure.engine.models.migration_report -> vibey.infrastructure.engine.repositories.ledger_guard_status",
+    "vibey.infrastructure.engine.models.postgres_failover_store -> vibey.infrastructure.engine.repositories.postgres_ultra_control_store",
+    "vibey.infrastructure.engine.models.artifact_orm -> vibey.infrastructure.engine.repositories.orm_models",
+    "vibey.infrastructure.engine.models.budget_ledger_orm -> vibey.infrastructure.engine.repositories.orm_models",
+    "vibey.infrastructure.engine.models.engine_health_orm -> vibey.infrastructure.engine.repositories.orm_models",
+    "vibey.infrastructure.engine.models.event_orm -> vibey.infrastructure.engine.repositories.orm_models",
+    "vibey.infrastructure.engine.models.handoff_orm -> vibey.infrastructure.engine.repositories.orm_models",
+    "vibey.infrastructure.engine.models.human_gate_orm -> vibey.infrastructure.engine.repositories.orm_models",
+    "vibey.infrastructure.engine.models.job_orm -> vibey.infrastructure.engine.repositories.orm_models",
+    "vibey.infrastructure.engine.models.open_item_orm -> vibey.infrastructure.engine.repositories.orm_models",
+    "vibey.infrastructure.engine.models.project_orm -> vibey.infrastructure.engine.repositories.orm_models",
+    "vibey.infrastructure.engine.models.schema_migration_orm -> vibey.infrastructure.engine.repositories.orm_models",
+    "vibey.infrastructure.engine.models.work_item_orm -> vibey.infrastructure.engine.repositories.orm_models",
+]
+
+# One class every context stamps on its output: the release number. It is a constant shell in
+# `domain`, so a context that prints its version reaches it without an edge to all of `engine`.
+[tool.vibey.layout.shared_kernel]
+modules = ["vibey.domain.engine.models.vibey_version"]
+
+[tool.vibey.layout.domain]
+forbidden_external = ["asyncpg", "psycopg", "httpx", "aio_pika", "aiormq", "pamqp", "typer", "structlog", "pydantic", "textual", "azure", "opentelemetry"]
+
 [tool.mypy]
 python_version = "3.12"
 strict = true
 packages = ["vibey"]
 mypy_path = "src"
+# vibey-gh's `templates/` hold scripts it RENDERS onto adopters' hosts (the runner's egress gate,
+# workflow helpers): standalone programs with their own import roots, not modules of this
+# package. They were never checked as part of vibey_gh either.
+exclude = ["/templates/"]
 
 [[tool.mypy.overrides]]
 module = "asyncpg.*"
+ignore_missing_imports = true
+
+# The bootstrap context keeps the two settings its own project held (ADR-0115 carries a tenant's
+# gates over, never weaker): its lazy-import sites carry `# type: ignore[import-not-found]` to
+# protect a downstream environment WITHOUT the optional extras (fastapi, apscheduler, azure,
+# opentelemetry), where the ignore IS used -- in this dev environment, where they are installed,
+# mypy would call those ignores unused -- and its optional imports of the adopting application's
+# own `src.*` modules cannot resolve here by design. Scoped to this context alone.
+[[tool.mypy.overrides]]
+module = "vibey.infrastructure.bootstrap.*"
+warn_unused_ignores = false
+
+# `ignore_missing_imports` names the module being IMPORTED, so the optional third-party and
+# application modules bootstrap's lazy imports reach are listed by name: the Azure SDK and
+# OpenTelemetry (its old project ignored both), apscheduler, and the adopter's own `src.*`.
+[[tool.mypy.overrides]]
+module = ["azure.*", "opentelemetry.*", "apscheduler.*", "src.*", "mkdocs_gen_files", "markdown.*"]
 ignore_missing_imports = true
 
 [tool.coverage.run]
 source = ["vibey"]
 branch = true
 parallel = true
+# vibey-gh's `templates/` hold programs it RENDERS onto adopters' hosts (the runner's egress gate
+# and its interfaces); they run as standalone scripts in subprocesses and containers, and were
+# never part of what vibey_gh measured. Their behaviour is asserted by tests/infrastructure/gh.
+omit = ["*/vibey/infrastructure/gh/templates/*"]
+
+[tool.bandit]
+# The posture the two absorbed tenants already declared, kept whole (9.g / ADR-0116). The gh
+# context drives `git` and `gh` by name with argv lists it builds itself: B404, B603 and B607
+# fire on every such call and say only that. The justified exceptions carry an inline
+# `# nosec` with the reason; B310 stays ON. The bootstrap context was gated at medium severity
+# and up with B101 skipped, so its run adds `-ll` (see the Gate 6 step in ci.yml).
+skips = ["B404", "B603", "B607"]
+exclude_dirs = [".venv", "build", "dist", "site"]

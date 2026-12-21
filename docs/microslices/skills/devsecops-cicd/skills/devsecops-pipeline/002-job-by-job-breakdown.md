@@ -1,7 +1,7 @@
 ---
 id: skill-job-by-job-breakdown-a1bcf6b459
 purpose: job by job breakdown
-source: src/vibey_tools/skills/plugins/devsecops-cicd/skills/devsecops-pipeline/SKILL.md
+source: plugins/devsecops-cicd/skills/devsecops-pipeline/SKILL.md
 requires: ["skill-the-full-6-job-github-actions-pipeline-b6e5ccb08a"]
 links: ["skill-semgrep-posttooluse-hook-for-real-time-scanning-f1f93ddada"]
 ---

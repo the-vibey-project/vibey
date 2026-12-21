@@ -1,7 +1,7 @@
 ---
 id: skill-16-fertility-management-fb1746a687
 purpose: 16 fertility management
-source: src/vibey_tools/skills/plugins/building-a-homestead/skills/homestead-soil-and-fertility/SKILL.md
+source: plugins/building-a-homestead/skills/homestead-soil-and-fertility/SKILL.md
 requires: ["skill-15-soil-science-09f211d521"]
 links: ["skill-cross-references-dda22276d1"]
 ---

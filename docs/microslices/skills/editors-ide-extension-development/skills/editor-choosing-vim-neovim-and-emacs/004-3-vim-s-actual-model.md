@@ -1,7 +1,7 @@
 ---
 id: skill-3-vim-s-actual-model-22c3d218fb
 purpose: 3 vim s actual model
-source: src/vibey_tools/skills/plugins/editors-ide-extension-development/skills/editor-choosing-vim-neovim-and-emacs/SKILL.md
+source: plugins/editors-ide-extension-development/skills/editor-choosing-vim-neovim-and-emacs/SKILL.md
 requires: ["skill-2-nano-047effbd42"]
 links: ["skill-4-configuring-vim-and-neovim-8cb86ecfc9"]
 ---

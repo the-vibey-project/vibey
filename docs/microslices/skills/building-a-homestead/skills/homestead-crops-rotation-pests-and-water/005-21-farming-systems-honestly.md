@@ -1,7 +1,7 @@
 ---
 id: skill-21-farming-systems-honestly-c1cf0d2f67
 purpose: 21 farming systems honestly
-source: src/vibey_tools/skills/plugins/building-a-homestead/skills/homestead-crops-rotation-pests-and-water/SKILL.md
+source: plugins/building-a-homestead/skills/homestead-crops-rotation-pests-and-water/SKILL.md
 requires: ["skill-20-water-and-irrigation-2080a7b9fc"]
 links: ["skill-22-the-crop-growing-checklist-e38c6c97fb"]
 ---

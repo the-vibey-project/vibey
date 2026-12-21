@@ -5,23 +5,23 @@ from uuid import uuid4
 
 import pytest
 
-from vibey.application.build_verify_handler import GateResult, GateRunner
-from vibey.application.dto import ProjectRecord
-from vibey.domain.phase import Phase
-from vibey.domain.review import Ambiguity, Severity
-from vibey.infrastructure.build.automated_review_runner import (
-    _DEFAULT_CODE_REVIEW,
-    _DEFAULT_SECURITY,
-    SubprocessAutomatedReviewRunner,
-)
-from vibey.infrastructure.build.interfaces import (
+from vibey.application.engine.contracts.project_record import ProjectRecord
+from vibey.application.engine.models.gate_result import GateResult
+from vibey.application.engine.services.interfaces.gate_runner_interface import GateRunnerInterface
+from vibey.domain.engine.models.ambiguity import Ambiguity
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.severity import Severity
+from vibey.infrastructure.engine.services.interfaces.configurable_automated_review_runner_interface import (
     ConfigurableAutomatedReviewRunnerInterface,
+)
+from vibey.infrastructure.engine.services.subprocess_automated_review_runner import (
+    SubprocessAutomatedReviewRunner,
 )
 
 NOW = datetime(2026, 8, 15, tzinfo=UTC)
 
 
-class FakeGateRunner(GateRunner):
+class FakeGateRunner(GateRunnerInterface):
     def __init__(self, outcomes: dict[tuple[str, ...], GateResult] | None = None) -> None:
         self.outcomes = outcomes or {}
 
@@ -29,7 +29,7 @@ class FakeGateRunner(GateRunner):
         return self.outcomes.get(argv, GateResult(0, "ok", ""))
 
 
-class RecordingGateRunner(GateRunner):
+class RecordingGateRunner(GateRunnerInterface):
     """Records every argv it is asked to run, so a test can assert on absence."""
 
     def __init__(self) -> None:
@@ -130,7 +130,7 @@ def test_default_code_review_command_excludes_vibey_machinery() -> None:
     """`ruff check .` at the repo root must never review .vibey worktrees
     or engine state dirs -- a stale worktree's dead code raised a real
     finding live and looped REVIEW back into BUILD."""
-    (command,) = _DEFAULT_CODE_REVIEW
+    (command,) = SubprocessAutomatedReviewRunner._DEFAULT_CODE_REVIEW
     assert command[:3] == ("ruff", "check", ".")
     for name in (".vibey", ".claudeloop", ".codexloop"):
         index = command.index(name)
@@ -141,7 +141,7 @@ def test_there_is_no_default_security_command() -> None:
     """No command is baked in, because any baked-in command names a tool AND a
     layout. `bandit -q -r <missing path>` exits 0, so a wrong default reports a
     passing security check that examined zero files -- worse than none at all."""
-    assert _DEFAULT_SECURITY == ()
+    assert SubprocessAutomatedReviewRunner._DEFAULT_SECURITY == ()
 
 
 async def test_an_unconfigured_project_runs_no_security_command_at_all(
@@ -165,7 +165,7 @@ async def test_an_unconfigured_project_runs_no_security_command_at_all(
         proj.config, projects=FakeProjectRepo(proj), gates=gates
     )
     assert await runner.run_automated_reviews(proj.project_id, 1) == ()
-    assert gates.argvs == list(_DEFAULT_CODE_REVIEW)
+    assert gates.argvs == list(SubprocessAutomatedReviewRunner._DEFAULT_CODE_REVIEW)
     assert not any(argv[0] == "bandit" for argv in gates.argvs)
 
 
@@ -187,14 +187,14 @@ def _runner(config: dict[str, object]) -> SubprocessAutomatedReviewRunner:
 
 def test_from_config_without_a_review_object_keeps_the_defaults() -> None:
     runner = _runner({})
-    assert runner._security_commands == _DEFAULT_SECURITY
-    assert runner._code_review_commands == _DEFAULT_CODE_REVIEW
+    assert runner._security_commands == SubprocessAutomatedReviewRunner._DEFAULT_SECURITY
+    assert runner._code_review_commands == SubprocessAutomatedReviewRunner._DEFAULT_CODE_REVIEW
 
 
 def test_from_config_with_partial_review_object_keeps_the_other_default() -> None:
     runner = _runner({"review": {"security_commands": [["bandit", "-q", "-r", "app"]]}})
     assert runner._security_commands == (("bandit", "-q", "-r", "app"),)
-    assert runner._code_review_commands == _DEFAULT_CODE_REVIEW
+    assert runner._code_review_commands == SubprocessAutomatedReviewRunner._DEFAULT_CODE_REVIEW
 
 
 def test_from_config_overrides_both_command_lists() -> None:
@@ -219,7 +219,7 @@ def test_from_config_honours_an_explicitly_empty_command_list() -> None:
     an honoured `[]` and a dropped `[]` both land on `()` and prove nothing."""
     runner = _runner({"review": {"code_review_commands": []}})
     assert runner._code_review_commands == ()
-    assert runner._security_commands == _DEFAULT_SECURITY
+    assert runner._security_commands == SubprocessAutomatedReviewRunner._DEFAULT_SECURITY
 
 
 @pytest.mark.parametrize(

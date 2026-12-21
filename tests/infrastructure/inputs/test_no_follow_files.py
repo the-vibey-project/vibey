@@ -10,12 +10,14 @@ from pathlib import Path
 
 import pytest
 
-from vibey.application.interfaces.run_folder_writer_interface import RunFolderWriterInterface
-from vibey.domain.errors import InputStoreError
-from vibey.infrastructure.inputs.interfaces.no_follow_files_interface import (
+from vibey.application.engine.services.interfaces.run_folder_writer_interface import (
+    RunFolderWriterInterface,
+)
+from vibey.domain.engine.models.input_store_error import InputStoreError
+from vibey.infrastructure.engine.services.interfaces.no_follow_files_interface import (
     NoFollowFilesInterface,
 )
-from vibey.infrastructure.inputs.no_follow_files import NoFollowFiles
+from vibey.infrastructure.engine.services.no_follow_files import NoFollowFiles
 
 FILES = NoFollowFiles()
 

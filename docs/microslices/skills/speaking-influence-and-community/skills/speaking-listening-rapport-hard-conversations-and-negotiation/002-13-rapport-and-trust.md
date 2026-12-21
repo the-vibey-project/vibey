@@ -1,7 +1,7 @@
 ---
 id: skill-13-rapport-and-trust-f702acc27a
 purpose: 13 rapport and trust
-source: src/vibey_tools/skills/plugins/speaking-influence-and-community/skills/speaking-listening-rapport-hard-conversations-and-negotiation/SKILL.md
+source: plugins/speaking-influence-and-community/skills/speaking-listening-rapport-hard-conversations-and-negotiation/SKILL.md
 requires: ["skill-12-listening-67005b0296"]
 links: ["skill-14-difficult-conversations-b0f616bdd1"]
 ---

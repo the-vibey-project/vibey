@@ -16,31 +16,48 @@ import pytest
 import uvicorn
 from fastapi import FastAPI
 
-from vibey.application.dto import HubPrincipal
-from vibey.domain.config import ConfigError
-from vibey.domain.hub_scope import AGENT_DEFAULT_SCOPES, HubScope
-from vibey.infrastructure.hub.authenticator import (
-    HOST_PRINCIPAL,
+from vibey.application.engine.contracts.hub_principal import HubPrincipal
+from vibey.domain.engine.models.config_error import ConfigError
+from vibey.domain.engine.models.hub_scope import HubScope
+from vibey.domain.engine.services.hub_scope_support import HubScopeSupport
+from vibey.infrastructure.engine.contracts.hub_request import HubRequest
+from vibey.infrastructure.engine.controllers.agent_token_authenticator import (
     AgentTokenAuthenticator,
-    HubRequest,
+)
+from vibey.infrastructure.engine.controllers.hub_exposure_check import HubExposureCheck
+from vibey.infrastructure.engine.controllers.hub_settings_loader import HubSettingsLoader
+from vibey.infrastructure.engine.controllers.lane_scanner import LaneScanner
+from vibey.infrastructure.engine.controllers.local_names import LocalNames
+from vibey.infrastructure.engine.controllers.local_token_authenticator import (
     LocalTokenAuthenticator,
 )
-from vibey.infrastructure.hub.exposure import ExposureFinding, HubExposureCheck
-from vibey.infrastructure.hub.interfaces.authenticator_interface import (
+from vibey.infrastructure.engine.controllers.settings_support import SettingsSupport
+from vibey.infrastructure.engine.controllers.uvicorn_server import UvicornServer
+from vibey.infrastructure.engine.models.authenticator import Authenticator
+from vibey.infrastructure.engine.models.exposure_finding import ExposureFinding
+from vibey.infrastructure.engine.models.hub_settings import HubSettings
+from vibey.infrastructure.engine.models.lane_engine import LaneEngine
+from vibey.infrastructure.engine.models.serving_record import ServingRecord
+from vibey.infrastructure.engine.repositories.local_token_store import LocalTokenStore
+from vibey.infrastructure.engine.services.interfaces.hub_authenticator_interface import (
     HubAuthenticatorInterface,
 )
-from vibey.infrastructure.hub.interfaces.exposure_interface import HubExposureCheckInterface
-from vibey.infrastructure.hub.interfaces.lanes_interface import LaneScannerInterface
-from vibey.infrastructure.hub.interfaces.local_token_interface import LocalTokenStoreInterface
-from vibey.infrastructure.hub.interfaces.server_interface import (
-    HubServerInterface,
+from vibey.infrastructure.engine.services.interfaces.hub_exposure_check_interface import (
+    HubExposureCheckInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.hub_server_interface import HubServerInterface
+from vibey.infrastructure.engine.services.interfaces.hub_settings_loader_interface import (
+    HubSettingsLoaderInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.lane_scanner_interface import (
+    LaneScannerInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.local_names_interface import (
     LocalNamesInterface,
 )
-from vibey.infrastructure.hub.interfaces.settings_interface import HubSettingsLoaderInterface
-from vibey.infrastructure.hub.lanes import LaneEngine, LaneScanner
-from vibey.infrastructure.hub.local_token import LocalTokenStore, ServingRecord
-from vibey.infrastructure.hub.server import LocalNames, UvicornServer
-from vibey.infrastructure.hub.settings import DEFAULT_PORT, HubSettings, HubSettingsLoader
+from vibey.infrastructure.engine.services.interfaces.local_token_store_interface import (
+    LocalTokenStoreInterface,
+)
 
 NOW = 1_800_000_000.0
 
@@ -67,7 +84,11 @@ def test_no_file_and_no_table_declare_nothing(tmp_path: Path) -> None:
     assert loader.load(tmp_path / "missing.toml") == HubSettings()
     (tmp_path / "vibey.toml").write_text('[project]\nname = "x"\n')
     settings = loader.load(tmp_path / "vibey.toml")
-    assert settings.lan is False and settings.port == DEFAULT_PORT and settings.names == frozenset()
+    assert (
+        settings.lan is False
+        and settings.port == SettingsSupport.DEFAULT_PORT
+        and settings.names == frozenset()
+    )
     assert settings.state_dir.name == "hub" and settings.lane_roots == ()
     # No device may start a project unless the host says where (ADR-0091).
     assert settings.projects_root is None
@@ -206,15 +227,15 @@ def test_a_malformed_runtime_record_is_not_read_as_none(tmp_path: Path, content:
 async def test_the_local_token_names_the_host_and_nothing_else_does() -> None:
     authenticator = LocalTokenAuthenticator("secret")
     assert await authenticator.authenticate(_request(authorization="Bearer secret")) is (
-        HOST_PRINCIPAL
+        Authenticator.HOST_PRINCIPAL
     )
     assert await authenticator.authenticate(_request(authorization="bearer  secret ")) is (
-        HOST_PRINCIPAL
+        Authenticator.HOST_PRINCIPAL
     )
     assert await authenticator.authenticate(_request(authorization="Bearer other")) is None
     assert await authenticator.authenticate(_request(authorization="Token secret")) is None
     assert await authenticator.authenticate(_request()) is None
-    assert HubPrincipal(name="host", scopes=frozenset(HubScope)) == HOST_PRINCIPAL
+    assert HubPrincipal(name="host", scopes=frozenset(HubScope)) == Authenticator.HOST_PRINCIPAL
     with pytest.raises(ValueError):
         LocalTokenAuthenticator("")
 
@@ -595,7 +616,7 @@ def test_the_host_token_does_not_open_the_agent_door_and_the_reverse() -> None:
     import asyncio
 
     host = LocalTokenAuthenticator("host-secret")
-    agent = AgentTokenAuthenticator("agent-secret", AGENT_DEFAULT_SCOPES)
+    agent = AgentTokenAuthenticator("agent-secret", HubScopeSupport.AGENT_DEFAULT_SCOPES)
     assert asyncio.run(host.authenticate(_request(authorization="Bearer agent-secret"))) is None
     assert asyncio.run(agent.authenticate(_request(authorization="Bearer host-secret"))) is None
 
@@ -609,13 +630,13 @@ def test_the_agent_ceiling_is_look_answer_and_run_and_never_spend() -> None:
         HubScope.RUN,
         HubScope.ACP_SESSIONS,
         HubScope.WEB,
-    } == AGENT_DEFAULT_SCOPES
-    assert HubSettings().agent_scopes == AGENT_DEFAULT_SCOPES
+    } == HubScopeSupport.AGENT_DEFAULT_SCOPES
+    assert HubSettings().agent_scopes == HubScopeSupport.AGENT_DEFAULT_SCOPES
 
 
 def test_agent_scopes_are_declared_narrowed_or_switched_off(tmp_path: Path) -> None:
     loader = HubSettingsLoader()
-    assert loader.from_table({}).agent_scopes == AGENT_DEFAULT_SCOPES
+    assert loader.from_table({}).agent_scopes == HubScopeSupport.AGENT_DEFAULT_SCOPES
     assert loader.from_table({"agent_scopes": ["View"]}).agent_scopes == {HubScope.VIEW}
     assert loader.from_table({"agent_scopes": []}).agent_scopes == frozenset()
     assert loader.from_table({"agent_scopes": ["view", "spend"]}).agent_scopes == {

@@ -1,7 +1,7 @@
 ---
 id: skill-9-subscriptions-and-billing-f3165c31c5
 purpose: 9 subscriptions and billing
-source: src/vibey_tools/skills/plugins/ecommerce-development/skills/ecommerce-billing-tax-platforms-and-checkout/SKILL.md
+source: plugins/ecommerce-development/skills/ecommerce-billing-tax-platforms-and-checkout/SKILL.md
 requires: []
 links: ["skill-10-marketplaces-and-multi-party-payments-da2bffdb03"]
 ---

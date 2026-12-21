@@ -39,7 +39,7 @@ currently proven.
    --cwd <tmp>` on a trivial plan; inspect `.codexloop/runs/X/` for
    meta.json presence vs events absence (is the run alive but silent, or
    dead at spawn?).
-2. Root-cause in codexloop's source (`src/vibey_runners/codex`, in this
+2. Root-cause in codexloop's source (`src/vibey/domain/codexloop`, in this
    repository) — likely suspects:
    event sink never flushed, stdout-vs-file mode flag, or an auth failure
    swallowed before the first event.

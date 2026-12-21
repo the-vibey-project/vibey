@@ -1,7 +1,7 @@
 ---
 id: skill-15-workflows-and-statuses-ff21c9755c
 purpose: 15 workflows and statuses
-source: src/vibey_tools/skills/plugins/github-jira-deep-dive/skills/ghjira-jira-configuration-workflows-and-jql/SKILL.md
+source: plugins/github-jira-deep-dive/skills/ghjira-jira-configuration-workflows-and-jql/SKILL.md
 requires: ["skill-14-team-managed-vs-company-managed-d309e6af98"]
 links: ["skill-16-jql-d026e7494a"]
 ---

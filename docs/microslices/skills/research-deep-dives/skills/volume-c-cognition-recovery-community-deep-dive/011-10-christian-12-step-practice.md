@@ -1,7 +1,7 @@
 ---
 id: skill-10-christian-12-step-practice-25a2208b63
 purpose: 10 christian 12 step practice
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-c-cognition-recovery-community-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-c-cognition-recovery-community-deep-dive/SKILL.md
 requires: ["skill-9-alcohol-use-disorder-and-recovery-b8449b0e6e"]
 links: ["skill-11-spiritual-experiences-b4627f1378"]
 ---

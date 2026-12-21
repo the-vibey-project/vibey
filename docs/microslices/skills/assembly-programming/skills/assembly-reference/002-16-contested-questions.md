@@ -1,7 +1,7 @@
 ---
 id: skill-16-contested-questions-45d015266e
 purpose: 16 contested questions
-source: src/vibey_tools/skills/plugins/assembly-programming/skills/assembly-reference/SKILL.md
+source: plugins/assembly-programming/skills/assembly-reference/SKILL.md
 requires: ["skill-15-anti-patterns-d7d96fdbe5"]
 links: ["skill-17-currency-snapshot-verified-august-2026-ae617ba534"]
 ---

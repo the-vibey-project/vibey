@@ -1,7 +1,7 @@
 ---
 id: skill-input-schema-ed5c57a36a
 purpose: input schema
-source: src/vibey_tools/skills/plugins/loving-people-well/skills/memory-and-tracking/SKILL.md
+source: plugins/loving-people-well/skills/memory-and-tracking/SKILL.md
 requires: ["skill-invocation-triggers-e74fa1fbd9"]
 links: ["skill-governing-principles-b883af49bb"]
 ---

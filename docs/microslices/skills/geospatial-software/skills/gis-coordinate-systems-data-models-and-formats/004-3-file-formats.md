@@ -1,7 +1,7 @@
 ---
 id: skill-3-file-formats-85ad4ea723
 purpose: 3 file formats
-source: src/vibey_tools/skills/plugins/geospatial-software/skills/gis-coordinate-systems-data-models-and-formats/SKILL.md
+source: plugins/geospatial-software/skills/gis-coordinate-systems-data-models-and-formats/SKILL.md
 requires: ["skill-2-data-models-772243b077"]
 links: []
 ---

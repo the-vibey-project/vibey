@@ -1,7 +1,7 @@
 ---
 id: skill-2-smtp-and-email-architecture-2dfbd07720
 purpose: 2 smtp and email architecture
-source: src/vibey_tools/skills/plugins/communication-technologies/skills/comms-email-smtp-authentication-and-deliverability/SKILL.md
+source: plugins/communication-technologies/skills/comms-email-smtp-authentication-and-deliverability/SKILL.md
 requires: ["skill-1-the-federated-proprietary-divide-55c5339e82"]
 links: ["skill-3-retrieval-protocols-6a55ccaa33"]
 ---

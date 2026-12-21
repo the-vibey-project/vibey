@@ -1,7 +1,7 @@
 ---
 id: skill-17-public-health-nutrition-de8553ca84
 purpose: 17 public health nutrition
-source: src/vibey_tools/skills/plugins/food-and-nutrition-science/skills/nutrition-digestion-energy-balance-appetite-and-food-processing/SKILL.md
+source: plugins/food-and-nutrition-science/skills/nutrition-digestion-energy-balance-appetite-and-food-processing/SKILL.md
 requires: ["skill-16-cooking-and-nutrients-8813cebe09"]
 links: ["skill-18-food-allergy-and-intolerance-b8b343b071"]
 ---

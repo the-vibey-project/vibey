@@ -1,7 +1,7 @@
 ---
 id: skill-quick-reference-framework-selection-guide-3fbec92c77
 purpose: quick reference framework selection guide
-source: src/vibey_tools/skills/plugins/writing-craft/skills/narrative-structure/SKILL.md
+source: plugins/writing-craft/skills/narrative-structure/SKILL.md
 requires: ["skill-academic-critiques-what-to-hold-lightly-341e002131"]
 links: []
 ---

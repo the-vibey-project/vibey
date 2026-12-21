@@ -1,7 +1,7 @@
 ---
 id: skill-3-linear-programming-6ab356db91
 purpose: 3 linear programming
-source: src/vibey_tools/skills/plugins/logistics-software-optimization/skills/logistics-why-projects-fail-complexity-and-modeling/SKILL.md
+source: plugins/logistics-software-optimization/skills/logistics-why-projects-fail-complexity-and-modeling/SKILL.md
 requires: ["skill-2-complexity-honestly-fcb56ba9f5"]
 links: ["skill-4-mip-and-branch-and-bound-31adb61761"]
 ---

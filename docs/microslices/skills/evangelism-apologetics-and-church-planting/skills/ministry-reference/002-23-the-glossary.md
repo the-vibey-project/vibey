@@ -1,7 +1,7 @@
 ---
 id: skill-23-the-glossary-d52c91b0bc
 purpose: 23 the glossary
-source: src/vibey_tools/skills/plugins/evangelism-apologetics-and-church-planting/skills/ministry-reference/SKILL.md
+source: plugins/evangelism-apologetics-and-church-planting/skills/ministry-reference/SKILL.md
 requires: ["skill-how-to-read-a-pointer-72200fc22a"]
 links: ["skill-24-further-reading-1138c6d0de"]
 ---

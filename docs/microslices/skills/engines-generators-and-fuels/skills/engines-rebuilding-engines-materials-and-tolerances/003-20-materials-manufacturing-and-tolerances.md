@@ -1,7 +1,7 @@
 ---
 id: skill-20-materials-manufacturing-and-tolerances-f7ed44b9ed
 purpose: 20 materials manufacturing and tolerances
-source: src/vibey_tools/skills/plugins/engines-generators-and-fuels/skills/engines-rebuilding-engines-materials-and-tolerances/SKILL.md
+source: plugins/engines-generators-and-fuels/skills/engines-rebuilding-engines-materials-and-tolerances/SKILL.md
 requires: ["skill-19-engine-management-and-forced-induction-17f5911b32"]
 links: []
 ---

@@ -20,9 +20,9 @@ import asyncpg
 import pytest
 from typer.testing import CliRunner
 
-from vibey.bootstrap import build_app, database_url
-from vibey.cli.main import app
-from vibey.domain.prompt_shield import PromptShield
+from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
+from vibey.cli.engine.controllers.main import Main
+from vibey.domain.engine.services.prompt_shield import PromptShield
 
 pytestmark = pytest.mark.integration
 
@@ -41,7 +41,7 @@ async def _use_test_database(monkeypatch: pytest.MonkeyPatch) -> None:
     )
     monkeypatch.setenv("VIBEY_PG_URL", url)
 
-    conn = await asyncpg.connect(database_url())
+    conn = await asyncpg.connect(BootstrapSupport.database_url())
     await conn.execute("DROP SCHEMA IF EXISTS public CASCADE")
     await conn.execute("CREATE SCHEMA IF NOT EXISTS public")
 
@@ -49,21 +49,21 @@ async def _use_test_database(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 async def _open_gate_id(project_id: UUID, kind: str) -> UUID:
-    async with build_app() as resources:
+    async with BootstrapSupport.build_app() as resources:
         gates = [g for g in await resources.gates.open_for_project(project_id) if g.kind == kind]
         assert len(gates) == 1, [g.kind for g in await resources.gates.open_for_project(project_id)]
         return gates[0].gate_id
 
 
 async def _latest_gate_id(job_id: UUID) -> UUID:
-    async with build_app() as resources:
+    async with BootstrapSupport.build_app() as resources:
         gate = await resources.gates.latest_for_job(job_id)
         assert gate is not None
         return gate.gate_id
 
 
 def test_new_project_creates_and_enqueues_design(tmp_path: Path) -> None:
-    result = runner.invoke(app, ["new", "widget", "--repo", str(tmp_path)])
+    result = runner.invoke(Main.app, ["new", "widget", "--repo", str(tmp_path)])
 
     assert result.exit_code == 0, result.output
     lines = result.output.strip().splitlines()
@@ -74,7 +74,7 @@ def test_new_project_creates_and_enqueues_design(tmp_path: Path) -> None:
 def test_new_project_json_is_one_stable_document(tmp_path: Path) -> None:
     """A client (the editor extension) learns the new project's id from JSON, not by scraping
     the two plain lines a person reads."""
-    result = runner.invoke(app, ["new", "widget", "--repo", str(tmp_path), "--json"])
+    result = runner.invoke(Main.app, ["new", "widget", "--repo", str(tmp_path), "--json"])
 
     assert result.exit_code == 0, result.output
     document = json.loads(result.stdout)
@@ -85,7 +85,7 @@ def test_new_project_json_is_one_stable_document(tmp_path: Path) -> None:
 
 def test_new_project_seeds_issue_intake_in_design_ledger(tmp_path: Path) -> None:
     result = runner.invoke(
-        app,
+        Main.app,
         [
             "new",
             "issue-1222",
@@ -116,7 +116,9 @@ def test_a_framed_intake_is_recorded_verbatim_and_untrusted(tmp_path: Path) -> N
         label="github_issue",
     )
     intake = "GitHub issue owner/repo#7, opened by adam.\n" + framed.framed_text
-    result = runner.invoke(app, ["new", "github#7: t", "--repo", str(tmp_path), "--intake", intake])
+    result = runner.invoke(
+        Main.app, ["new", "github#7: t", "--repo", str(tmp_path), "--intake", intake]
+    )
 
     assert result.exit_code == 0, result.output
     project_id = UUID(result.output.splitlines()[0].removeprefix("project "))
@@ -150,7 +152,7 @@ def test_new_with_a_reviewed_spec_skips_design_and_enters_build(tmp_path: Path) 
     )
 
     result = runner.invoke(
-        app, ["new", "widget", "--repo", str(tmp_path), "--accept-spec-json", str(spec)]
+        Main.app, ["new", "widget", "--repo", str(tmp_path), "--accept-spec-json", str(spec)]
     )
 
     assert result.exit_code == 0, result.output
@@ -159,7 +161,7 @@ def test_new_with_a_reviewed_spec_skips_design_and_enters_build(tmp_path: Path) 
     assert second == "design skipped; entered build"
 
     async def what_exists():  # type: ignore[no-untyped-def]
-        async with build_app() as resources:
+        async with BootstrapSupport.build_app() as resources:
             project = await resources.projects.get(project_id)
             interviews = await resources.jobs.list_for_cycle(
                 project_id, cycle=1, kind="design.interview"
@@ -176,112 +178,112 @@ def test_new_with_a_reviewed_spec_skips_design_and_enters_build(tmp_path: Path) 
 
 
 async def _design_events(project_id: UUID):
-    async with build_app() as resources:
+    async with BootstrapSupport.build_app() as resources:
         return await resources.design_ledger.all_for_project(project_id)
 
 
 def test_full_design_flow_through_the_real_cli(tmp_path: Path) -> None:
-    created = runner.invoke(app, ["new", "widget", "--repo", str(tmp_path)])
+    created = runner.invoke(Main.app, ["new", "widget", "--repo", str(tmp_path)])
     assert created.exit_code == 0, created.output
     project_line, job_line = created.output.strip().splitlines()
     project_id = UUID(project_line.removeprefix("project "))
     interview_job_id = UUID(job_line.removeprefix("design job "))
 
     for number in range(1, 8):
-        worked = runner.invoke(app, ["work", str(project_id), "--provider", "scripted"])
+        worked = runner.invoke(Main.app, ["work", str(project_id), "--provider", "scripted"])
         assert worked.exit_code == 0, worked.output
         assert "processed one job" in worked.output
 
         gate_id = asyncio.run(_latest_gate_id(interview_job_id))
-        answered = runner.invoke(app, ["answer", str(gate_id), f"q-{number}=answer-{number}"])
+        answered = runner.invoke(Main.app, ["answer", str(gate_id), f"q-{number}=answer-{number}"])
         assert answered.exit_code == 0, answered.output
         assert f"answered {gate_id}" in answered.output
 
     # Interview finalizes and enqueues research/synthesize/spec (5 more jobs).
     for _ in range(6):
-        worked = runner.invoke(app, ["work", str(project_id), "--provider", "scripted"])
+        worked = runner.invoke(Main.app, ["work", str(project_id), "--provider", "scripted"])
         assert worked.exit_code == 0, worked.output
 
-    idle = runner.invoke(app, ["work", str(project_id), "--provider", "scripted"])
+    idle = runner.invoke(Main.app, ["work", str(project_id), "--provider", "scripted"])
     assert idle.exit_code == 0, idle.output
     assert "no ready job" in idle.output
 
-    accepted = runner.invoke(app, ["design", "accept", str(project_id)])
+    accepted = runner.invoke(Main.app, ["design", "accept", str(project_id)])
     assert accepted.exit_code == 0, accepted.output
     assert f"accepted design for {project_id}" in accepted.output
     assert (tmp_path / ".vibey/context/spec.md").exists()
 
 
 def test_answer_rejects_unkeyed_text(tmp_path: Path) -> None:
-    created = runner.invoke(app, ["new", "widget", "--repo", str(tmp_path)])
+    created = runner.invoke(Main.app, ["new", "widget", "--repo", str(tmp_path)])
     assert created.exit_code == 0, created.output
 
-    result = runner.invoke(app, ["answer", str(UUID(int=0)), "not-keyed"])
+    result = runner.invoke(Main.app, ["answer", str(UUID(int=0)), "not-keyed"])
 
     assert result.exit_code != 0
 
 
 def test_design_resume_reenqueues_the_interview(tmp_path: Path) -> None:
-    created = runner.invoke(app, ["new", "widget", "--repo", str(tmp_path)])
+    created = runner.invoke(Main.app, ["new", "widget", "--repo", str(tmp_path)])
     assert created.exit_code == 0, created.output
     project_line, _ = created.output.strip().splitlines()
     project_id = UUID(project_line.removeprefix("project "))
 
-    result = runner.invoke(app, ["design", "resume", str(project_id)])
+    result = runner.invoke(Main.app, ["design", "resume", str(project_id)])
 
     assert result.exit_code == 0, result.output
     assert "design job " in result.output
 
 
 def test_design_with_no_subcommand_shows_help() -> None:
-    result = runner.invoke(app, ["design"])
+    result = runner.invoke(Main.app, ["design"])
 
     assert result.exit_code == 0, result.output
     assert "resume" in result.output.lower() or "accept" in result.output.lower()
 
 
 def test_design_accept_visual_opts_into_visual_design(tmp_path: Path) -> None:
-    created = runner.invoke(app, ["new", "widget", "--repo", str(tmp_path)])
+    created = runner.invoke(Main.app, ["new", "widget", "--repo", str(tmp_path)])
     assert created.exit_code == 0, created.output
     project_line, job_line = created.output.strip().splitlines()
     project_id = UUID(project_line.removeprefix("project "))
     interview_job_id = UUID(job_line.removeprefix("design job "))
 
     for number in range(1, 8):
-        worked = runner.invoke(app, ["work", str(project_id), "--provider", "scripted"])
+        worked = runner.invoke(Main.app, ["work", str(project_id), "--provider", "scripted"])
         assert worked.exit_code == 0, worked.output
         gate_id = asyncio.run(_latest_gate_id(interview_job_id))
-        answered = runner.invoke(app, ["answer", str(gate_id), f"q-{number}=answer-{number}"])
+        answered = runner.invoke(Main.app, ["answer", str(gate_id), f"q-{number}=answer-{number}"])
         assert answered.exit_code == 0, answered.output
 
     for _ in range(6):
-        worked = runner.invoke(app, ["work", str(project_id), "--provider", "scripted"])
+        worked = runner.invoke(Main.app, ["work", str(project_id), "--provider", "scripted"])
         assert worked.exit_code == 0, worked.output
 
-    accepted = runner.invoke(app, ["design", "accept", str(project_id), "--visual"])
+    accepted = runner.invoke(Main.app, ["design", "accept", str(project_id), "--visual"])
     assert accepted.exit_code == 0, accepted.output
     assert "entered visual_design" in accepted.output
 
 
 def test_full_visual_design_flow_through_the_real_cli(tmp_path: Path) -> None:
-    created = runner.invoke(app, ["new", "widget", "--repo", str(tmp_path)])
+    created = runner.invoke(Main.app, ["new", "widget", "--repo", str(tmp_path)])
     assert created.exit_code == 0, created.output
     project_line, job_line = created.output.strip().splitlines()
     project_id = UUID(project_line.removeprefix("project "))
     interview_job_id = UUID(job_line.removeprefix("design job "))
 
     for number in range(1, 8):
-        worked = runner.invoke(app, ["work", str(project_id), "--provider", "scripted"])
+        worked = runner.invoke(Main.app, ["work", str(project_id), "--provider", "scripted"])
         assert worked.exit_code == 0, worked.output
         gate_id = asyncio.run(_latest_gate_id(interview_job_id))
-        answered = runner.invoke(app, ["answer", str(gate_id), f"q-{number}=answer-{number}"])
+        answered = runner.invoke(Main.app, ["answer", str(gate_id), f"q-{number}=answer-{number}"])
         assert answered.exit_code == 0, answered.output
 
     for _ in range(6):
-        worked = runner.invoke(app, ["work", str(project_id), "--provider", "scripted"])
+        worked = runner.invoke(Main.app, ["work", str(project_id), "--provider", "scripted"])
         assert worked.exit_code == 0, worked.output
 
-    accepted = runner.invoke(app, ["design", "accept", str(project_id), "--visual"])
+    accepted = runner.invoke(Main.app, ["design", "accept", str(project_id), "--visual"])
     assert accepted.exit_code == 0, accepted.output
     assert "entered visual_design" in accepted.output
 
@@ -289,7 +291,7 @@ def test_full_visual_design_flow_through_the_real_cli(tmp_path: Path) -> None:
     # visual.media.poll per manifest entry, until the queue is idle.
     processed = 0
     for _ in range(20):
-        worked = runner.invoke(app, ["work", str(project_id), "--provider", "scripted"])
+        worked = runner.invoke(Main.app, ["work", str(project_id), "--provider", "scripted"])
         assert worked.exit_code == 0, worked.output
         if "no ready job" in worked.output:
             break
@@ -302,50 +304,50 @@ def test_full_visual_design_flow_through_the_real_cli(tmp_path: Path) -> None:
     assert (tmp_path / ".vibey/context/visual/previews/index.md").exists()
 
     # The generated asset is not yet accepted, so the visual-ready guard refuses the stage.
-    refused = runner.invoke(app, ["visual", "accept", str(project_id)])
+    refused = runner.invoke(Main.app, ["visual", "accept", str(project_id)])
     assert refused.exit_code != 0
     assert "awaits a decision" in str(refused.exception or refused.output)
 
     # The review is a parked job and a gate; a person accepts the gallery, and the stage settles.
     review_gate = asyncio.run(_open_gate_id(project_id, "visual_asset_review"))
-    decided = runner.invoke(app, ["answer", str(review_gate), "--raw", '{"accept_all": true}'])
+    decided = runner.invoke(Main.app, ["answer", str(review_gate), "--raw", '{"accept_all": true}'])
     assert decided.exit_code == 0, decided.output
     for _ in range(5):
-        worked = runner.invoke(app, ["work", str(project_id), "--provider", "scripted"])
+        worked = runner.invoke(Main.app, ["work", str(project_id), "--provider", "scripted"])
         assert worked.exit_code == 0, worked.output
         if "no ready job" in worked.output:
             break
     assert (tmp_path / ".vibey/context/visual/visual-review.md").exists()
 
-    settled = runner.invoke(app, ["visual", "accept", str(project_id)])
+    settled = runner.invoke(Main.app, ["visual", "accept", str(project_id)])
     assert settled.exit_code == 0, settled.output
     assert "entered build" in settled.output
 
 
 def test_visual_waive_also_reaches_build(tmp_path: Path) -> None:
-    created = runner.invoke(app, ["new", "widget", "--repo", str(tmp_path)])
+    created = runner.invoke(Main.app, ["new", "widget", "--repo", str(tmp_path)])
     assert created.exit_code == 0, created.output
     project_line, job_line = created.output.strip().splitlines()
     project_id = UUID(project_line.removeprefix("project "))
     interview_job_id = UUID(job_line.removeprefix("design job "))
 
     for number in range(1, 8):
-        runner.invoke(app, ["work", str(project_id), "--provider", "scripted"])
+        runner.invoke(Main.app, ["work", str(project_id), "--provider", "scripted"])
         gate_id = asyncio.run(_latest_gate_id(interview_job_id))
-        runner.invoke(app, ["answer", str(gate_id), f"q-{number}=answer-{number}"])
+        runner.invoke(Main.app, ["answer", str(gate_id), f"q-{number}=answer-{number}"])
     for _ in range(6):
-        runner.invoke(app, ["work", str(project_id), "--provider", "scripted"])
-    runner.invoke(app, ["design", "accept", str(project_id), "--visual"])
+        runner.invoke(Main.app, ["work", str(project_id), "--provider", "scripted"])
+    runner.invoke(Main.app, ["design", "accept", str(project_id), "--visual"])
     for _ in range(2):
-        runner.invoke(app, ["work", str(project_id), "--provider", "scripted"])
+        runner.invoke(Main.app, ["work", str(project_id), "--provider", "scripted"])
 
-    settled = runner.invoke(app, ["visual", "waive", str(project_id)])
+    settled = runner.invoke(Main.app, ["visual", "waive", str(project_id)])
     assert settled.exit_code == 0, settled.output
     assert "entered build" in settled.output
 
 
 def test_visual_with_no_subcommand_shows_help() -> None:
-    result = runner.invoke(app, ["visual"])
+    result = runner.invoke(Main.app, ["visual"])
 
     assert result.exit_code == 0, result.output
     assert "accept" in result.output.lower() or "waive" in result.output.lower()
@@ -353,9 +355,9 @@ def test_visual_with_no_subcommand_shows_help() -> None:
 
 def _raise_test_gate(tmp_path: Path, name: str) -> UUID:
     async def seed() -> UUID:
-        from vibey.application.dto import HumanGateRequest
+        from vibey.application.engine.contracts.human_gate_request import HumanGateRequest
 
-        async with build_app() as resources:
+        async with BootstrapSupport.build_app() as resources:
             project = await resources.projects.create(name, tmp_path, max_cycles=1, config={})
             gate = await resources.gates.raise_gate(
                 project.project_id,
@@ -374,7 +376,7 @@ def _raise_test_gate(tmp_path: Path, name: str) -> UUID:
 
 def _gate_answer(gate_id: UUID) -> dict[str, object]:
     async def load() -> dict[str, object]:
-        async with build_app() as resources:
+        async with BootstrapSupport.build_app() as resources:
             gate = await resources.gates.get(gate_id)
             assert gate is not None and gate.answer is not None
             return dict(gate.answer)
@@ -385,7 +387,7 @@ def _gate_answer(gate_id: UUID) -> dict[str, object]:
 def test_answer_verdict_flag_sends_verdict_shape(tmp_path: Path) -> None:
     gate_id = _raise_test_gate(tmp_path, "verdict-proj")
 
-    result = runner.invoke(app, ["answer", str(gate_id), "--verdict", "accept"])
+    result = runner.invoke(Main.app, ["answer", str(gate_id), "--verdict", "accept"])
 
     assert result.exit_code == 0, result.output
     assert _gate_answer(gate_id) == {"verdict": "accept"}
@@ -394,7 +396,7 @@ def test_answer_verdict_flag_sends_verdict_shape(tmp_path: Path) -> None:
 def test_answer_choice_flag_sends_choice_shape(tmp_path: Path) -> None:
     gate_id = _raise_test_gate(tmp_path, "choice-proj")
 
-    result = runner.invoke(app, ["answer", str(gate_id), "--choice", "local_only"])
+    result = runner.invoke(Main.app, ["answer", str(gate_id), "--choice", "local_only"])
 
     assert result.exit_code == 0, result.output
     assert _gate_answer(gate_id) == {"choice": "local_only"}
@@ -404,7 +406,7 @@ def test_answer_raw_flag_sends_arbitrary_object(tmp_path: Path) -> None:
     gate_id = _raise_test_gate(tmp_path, "raw-proj")
 
     result = runner.invoke(
-        app, ["answer", str(gate_id), "--raw", '{"verdict": "accept", "note": "ship it"}']
+        Main.app, ["answer", str(gate_id), "--raw", '{"verdict": "accept", "note": "ship it"}']
     )
 
     assert result.exit_code == 0, result.output
@@ -412,24 +414,28 @@ def test_answer_raw_flag_sends_arbitrary_object(tmp_path: Path) -> None:
 
 
 def test_answer_requires_exactly_one_mode() -> None:
-    none_given = runner.invoke(app, ["answer", str(UUID(int=1))])
+    none_given = runner.invoke(Main.app, ["answer", str(UUID(int=1))])
     assert none_given.exit_code == 2
     assert "exactly one" in none_given.output
 
-    two_given = runner.invoke(app, ["answer", str(UUID(int=1)), "--choice", "x", "--verdict", "y"])
+    two_given = runner.invoke(
+        Main.app, ["answer", str(UUID(int=1)), "--choice", "x", "--verdict", "y"]
+    )
     assert two_given.exit_code == 2
     assert "exactly one" in two_given.output
 
-    pairs_plus_flag = runner.invoke(app, ["answer", str(UUID(int=1)), "q-1=a", "--choice", "x"])
+    pairs_plus_flag = runner.invoke(
+        Main.app, ["answer", str(UUID(int=1)), "q-1=a", "--choice", "x"]
+    )
     assert pairs_plus_flag.exit_code == 2
 
 
 def test_answer_raw_rejects_invalid_json_and_non_objects() -> None:
-    bad_json = runner.invoke(app, ["answer", str(UUID(int=1)), "--raw", "{nope"])
+    bad_json = runner.invoke(Main.app, ["answer", str(UUID(int=1)), "--raw", "{nope"])
     assert bad_json.exit_code == 2
     assert "valid JSON" in bad_json.output
 
-    non_object = runner.invoke(app, ["answer", str(UUID(int=1)), "--raw", '["a"]'])
+    non_object = runner.invoke(Main.app, ["answer", str(UUID(int=1)), "--raw", '["a"]'])
     assert non_object.exit_code == 2
     assert "JSON object" in non_object.output
 
@@ -437,7 +443,7 @@ def test_answer_raw_rejects_invalid_json_and_non_objects() -> None:
 def test_answer_defaults_flag_sends_accept_defaults(tmp_path: Path) -> None:
     gate_id = _raise_test_gate(tmp_path, "defaults-proj")
 
-    result = runner.invoke(app, ["answer", str(gate_id), "--defaults"])
+    result = runner.invoke(Main.app, ["answer", str(gate_id), "--defaults"])
 
     assert result.exit_code == 0, result.output
     assert _gate_answer(gate_id) == {"answers": {}, "accept_defaults": True}
@@ -446,7 +452,7 @@ def test_answer_defaults_flag_sends_accept_defaults(tmp_path: Path) -> None:
 def test_answer_defaults_combines_with_pairs_but_not_other_modes(tmp_path: Path) -> None:
     gate_id = _raise_test_gate(tmp_path, "defaults-pairs-proj")
 
-    result = runner.invoke(app, ["answer", str(gate_id), "q-1=explicit", "--defaults"])
+    result = runner.invoke(Main.app, ["answer", str(gate_id), "q-1=explicit", "--defaults"])
 
     assert result.exit_code == 0, result.output
     assert _gate_answer(gate_id) == {
@@ -454,14 +460,16 @@ def test_answer_defaults_combines_with_pairs_but_not_other_modes(tmp_path: Path)
         "accept_defaults": True,
     }
 
-    with_choice = runner.invoke(app, ["answer", str(UUID(int=1)), "--defaults", "--choice", "x"])
+    with_choice = runner.invoke(
+        Main.app, ["answer", str(UUID(int=1)), "--defaults", "--choice", "x"]
+    )
     assert with_choice.exit_code == 2
     assert "only combines" in with_choice.output
 
 
 def test_new_project_stores_cycle_budget_caps_in_config(tmp_path: Path) -> None:
     result = runner.invoke(
-        app,
+        Main.app,
         [
             "new",
             "budgeted-proj",
@@ -480,7 +488,7 @@ def test_new_project_stores_cycle_budget_caps_in_config(tmp_path: Path) -> None:
     assert result.exit_code == 0, result.output
 
     async def load():  # type: ignore[no-untyped-def]
-        async with build_app() as resources:
+        async with BootstrapSupport.build_app() as resources:
             project = await resources.projects.get_latest()
             assert project is not None
             return project.config
@@ -499,7 +507,8 @@ def test_new_project_stores_runtime_observability_tables(
     # machine whose resolver does not answer for a reserved name. This test proves what is
     # stored, not that anything was delivered, so the resolver says the host is not routable.
     monkeypatch.setattr(
-        "vibey.infrastructure.notify.webhook._resolve_safe_target", lambda url: None
+        "vibey.infrastructure.engine.services.webhook_publisher.WebhookPublisher._resolve_safe_target",
+        lambda url: None,
     )
     (tmp_path / "vibey.toml").write_text(
         "[notifications]\nenabled = true\n\n"
@@ -507,12 +516,12 @@ def test_new_project_stores_runtime_observability_tables(
         "[telemetry]\nenabled = false\n"
     )
 
-    result = runner.invoke(app, ["new", "observable-proj", "--repo", str(tmp_path)])
+    result = runner.invoke(Main.app, ["new", "observable-proj", "--repo", str(tmp_path)])
 
     assert result.exit_code == 0, result.output
 
     async def load():  # type: ignore[no-untyped-def]
-        async with build_app() as resources:
+        async with BootstrapSupport.build_app() as resources:
             project = await resources.projects.get_latest()
             assert project is not None
             return project.config
@@ -537,12 +546,12 @@ def test_new_project_stores_the_declared_gate_and_engine_environments(tmp_path: 
         'claudeloop = ["GOOGLE_APPLICATION_CREDENTIALS", "CLOUDSDK_CONFIG"]\n'
     )
 
-    result = runner.invoke(app, ["new", "declared-env-proj", "--repo", str(tmp_path)])
+    result = runner.invoke(Main.app, ["new", "declared-env-proj", "--repo", str(tmp_path)])
 
     assert result.exit_code == 0, result.output
 
     async def load():  # type: ignore[no-untyped-def]
-        async with build_app() as resources:
+        async with BootstrapSupport.build_app() as resources:
             project = await resources.projects.get_latest()
             assert project is not None
             return project.config
@@ -563,13 +572,13 @@ def test_new_project_refuses_a_forbidden_declaration_before_creating_anything(
 ) -> None:
     (tmp_path / "vibey.toml").write_text('[engine_environment]\nallow = ["VIBEY_PG_URL"]\n')
 
-    result = runner.invoke(app, ["new", "forbidden-env-proj", "--repo", str(tmp_path)])
+    result = runner.invoke(Main.app, ["new", "forbidden-env-proj", "--repo", str(tmp_path)])
 
     assert result.exit_code != 0
     assert "VIBEY_PG_URL can never be passed" in result.output
 
     async def latest():  # type: ignore[no-untyped-def]
-        async with build_app() as resources:
+        async with BootstrapSupport.build_app() as resources:
             return await resources.projects.get_latest()
 
     assert asyncio.run(latest()) is None
@@ -577,7 +586,7 @@ def test_new_project_refuses_a_forbidden_declaration_before_creating_anything(
 
 def _latest_config() -> Mapping[str, object]:
     async def load() -> Mapping[str, object]:
-        async with build_app() as resources:
+        async with BootstrapSupport.build_app() as resources:
             project = await resources.projects.get_latest()
             assert project is not None
             return project.config
@@ -588,7 +597,7 @@ def _latest_config() -> Mapping[str, object]:
 def test_new_project_stores_the_declared_design_table(tmp_path: Path) -> None:
     (tmp_path / "vibey.toml").write_text('[design.interview]\ndefault_scope = "model"\n')
 
-    result = runner.invoke(app, ["new", "declared-design-proj", "--repo", str(tmp_path)])
+    result = runner.invoke(Main.app, ["new", "declared-design-proj", "--repo", str(tmp_path)])
 
     assert result.exit_code == 0, result.output
     assert _latest_config()["design"] == {"interview": {"default_scope": "model"}}
@@ -601,7 +610,7 @@ def test_the_design_default_scope_flag_beats_the_file(tmp_path: Path) -> None:
     (tmp_path / "vibey.toml").write_text('[design.interview]\ndefault_scope = "model"\n')
 
     result = runner.invoke(
-        app,
+        Main.app,
         [
             "new",
             "narrowest-proj",
@@ -618,7 +627,7 @@ def test_the_design_default_scope_flag_beats_the_file(tmp_path: Path) -> None:
 
 def test_the_design_default_scope_flag_needs_no_file(tmp_path: Path) -> None:
     result = runner.invoke(
-        app,
+        Main.app,
         ["new", "flag-only-proj", "--repo", str(tmp_path), "--design-default-scope", "model"],
     )
 
@@ -628,7 +637,7 @@ def test_the_design_default_scope_flag_needs_no_file(tmp_path: Path) -> None:
 
 def test_an_unknown_design_default_scope_is_refused(tmp_path: Path) -> None:
     result = runner.invoke(
-        app,
+        Main.app,
         ["new", "wide-proj", "--repo", str(tmp_path), "--design-default-scope", "widest"],
     )
 
@@ -638,7 +647,7 @@ def test_an_unknown_design_default_scope_is_refused(tmp_path: Path) -> None:
 
 def test_new_project_rejects_unknown_skills_context_mode(tmp_path: Path) -> None:
     result = runner.invoke(
-        app,
+        Main.app,
         [
             "new",
             "bad-context-mode",

@@ -1,7 +1,7 @@
 ---
 id: skill-10-the-sales-process-129e4158e3
 purpose: 10 the sales process
-source: src/vibey_tools/skills/plugins/business-marketing-sales-law/skills/biz-sales-process-qualification-and-negotiation/SKILL.md
+source: plugins/business-marketing-sales-law/skills/biz-sales-process-qualification-and-negotiation/SKILL.md
 requires: []
 links: ["skill-11-qualification-b13fee97e8"]
 ---

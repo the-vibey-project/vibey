@@ -9,7 +9,7 @@ a `DeploymentSpec` (`src/vibey/domain/deployment.py:72-158`), but nothing keeps 
 (`src/vibey/infrastructure/deploy/state_repository.py:36-47`), and `spec_id` is per cycle
 (`f"dep-{project_id.hex[:8]}-c{cycle}"`, `src/vibey/application/deploy_design_handler.py:53`), so a
 ⑥ → ④ loop in the same cycle re-synthesizes a *different* spec under the *same* id. The thorough
-ledger (7.c, `src/vibey_tools/gh/docs/doctrines.md:82-91` at `d3b4a388`) is where the accepted state
+ledger (7.c, `docs/governance/doctrines.md:82-91` at `d3b4a388`) is where the accepted state
 belongs: lane `gap-deploy-execute-control` records the verified spec in its
 `deployment_verification` artifact, and lane `gap-deploy-rollback-2` reads it back. Both need one
 pure codec and a content digest that tells two specs apart when their ids match.

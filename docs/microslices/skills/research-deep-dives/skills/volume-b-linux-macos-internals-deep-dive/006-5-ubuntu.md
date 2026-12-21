@@ -1,7 +1,7 @@
 ---
 id: skill-5-ubuntu-29ae4479f8
 purpose: 5 ubuntu
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-b-linux-macos-internals-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-b-linux-macos-internals-deep-dive/SKILL.md
 requires: ["skill-4-networking-and-security-d52cd9dfc8"]
 links: ["skill-6-fedora-3c2d3cbb02"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-20-indexing-and-code-intelligence-a3836f583c
 purpose: 20 indexing and code intelligence
-source: src/vibey_tools/skills/plugins/editors-ide-extension-development/skills/editor-internals-buffers-rendering-and-performance/SKILL.md
+source: plugins/editors-ide-extension-development/skills/editor-internals-buffers-rendering-and-performance/SKILL.md
 requires: ["skill-19-rendering-9c43e9314b"]
 links: ["skill-21-the-jetbrains-platform-f753c8d65a"]
 ---

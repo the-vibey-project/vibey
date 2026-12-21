@@ -1,7 +1,7 @@
 ---
 id: skill-7-exception-levels-901f596968
 purpose: 7 exception levels
-source: src/vibey_tools/skills/plugins/arm-architecture-deep-dive/skills/arm-aarch64-exception-levels-memory-model-and-mmu/SKILL.md
+source: plugins/arm-architecture-deep-dive/skills/arm-aarch64-exception-levels-memory-model-and-mmu/SKILL.md
 requires: ["skill-6-instruction-set-characteristics-7455ae0ad0"]
 links: ["skill-8-the-memory-model-c7464a05fc"]
 ---

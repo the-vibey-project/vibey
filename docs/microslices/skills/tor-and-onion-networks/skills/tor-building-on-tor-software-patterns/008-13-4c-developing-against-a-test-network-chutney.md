@@ -1,7 +1,7 @@
 ---
 id: skill-13-4c-developing-against-a-test-network-chutney-51d284581b
 purpose: 13 4c developing against a test network chutney
-source: src/vibey_tools/skills/plugins/tor-and-onion-networks/skills/tor-building-on-tor-software-patterns/SKILL.md
+source: plugins/tor-and-onion-networks/skills/tor-building-on-tor-software-patterns/SKILL.md
 requires: ["skill-13-4b-arti-as-a-library-and-daemon-9f9196c0d3"]
 links: ["skill-13-6-building-your-own-private-network-3d617c4fc3"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-5-dielectrics-b1dc019d8f
 purpose: 5 dielectrics
-source: src/vibey_tools/skills/plugins/electromagnetism-and-electricity/skills/em-electrostatics-fields-potential-and-dielectrics/SKILL.md
+source: plugins/electromagnetism-and-electricity/skills/em-electrostatics-fields-potential-and-dielectrics/SKILL.md
 requires: ["skill-4-potential-and-capacitance-25eba2e3bc"]
 links: []
 ---

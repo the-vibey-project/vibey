@@ -1,7 +1,7 @@
 ---
 id: skill-layer-3-ip-addressing-subnetting-routing-nat-3ad0b83185
 purpose: layer 3 ip addressing subnetting routing nat
-source: src/vibey_tools/skills/plugins/network-engineering/skills/network-fundamentals/SKILL.md
+source: plugins/network-engineering/skills/network-fundamentals/SKILL.md
 requires: ["skill-layer-1-2-physical-media-ethernet-mac-addresses-switches-arp-vlans-6927395337"]
 links: ["skill-layer-4-tcp-vs-udp-reliability-vs-speed-7f7ba1edb6"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-azure-cloud-native-testing-2e886e185f
 purpose: azure cloud native testing
-source: src/vibey_tools/skills/plugins/quality-engineering/skills/python-quality-testing/SKILL.md
+source: plugins/quality-engineering/skills/python-quality-testing/SKILL.md
 requires: ["skill-static-analysis-the-ruff-led-stack-0ac1d5e4c5"]
 links: ["skill-azure-devops-pipeline-for-python-68aa18180b"]
 ---

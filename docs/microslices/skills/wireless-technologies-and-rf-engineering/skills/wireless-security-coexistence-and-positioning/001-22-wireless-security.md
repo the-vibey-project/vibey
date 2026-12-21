@@ -1,7 +1,7 @@
 ---
 id: skill-22-wireless-security-339d0f6975
 purpose: 22 wireless security
-source: src/vibey_tools/skills/plugins/wireless-technologies-and-rf-engineering/skills/wireless-security-coexistence-and-positioning/SKILL.md
+source: plugins/wireless-technologies-and-rf-engineering/skills/wireless-security-coexistence-and-positioning/SKILL.md
 requires: []
 links: ["skill-23-coexistence-0935160e1d"]
 ---

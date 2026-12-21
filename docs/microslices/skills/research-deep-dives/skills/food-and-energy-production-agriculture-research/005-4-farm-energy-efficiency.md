@@ -1,7 +1,7 @@
 ---
 id: skill-4-farm-energy-efficiency-6ab4988965
 purpose: 4 farm energy efficiency
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/food-and-energy-production-agriculture-research/SKILL.md
+source: plugins/research-deep-dives/skills/food-and-energy-production-agriculture-research/SKILL.md
 requires: ["skill-3-fertilizer-nitrogen-and-energy-760f452c5a"]
 links: ["skill-5-renewable-energy-on-farms-43b030b9dd"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-12-enclosures-and-fabrication-fe58655272
 purpose: 12 enclosures and fabrication
-source: src/vibey_tools/skills/plugins/diy-kit-dev/skills/maker-networking-enclosures-and-productization/SKILL.md
+source: plugins/diy-kit-dev/skills/maker-networking-enclosures-and-productization/SKILL.md
 requires: ["skill-11-networking-and-home-automation-c82b8bce11"]
 links: ["skill-13-prototype-product-f9661d85a5"]
 ---

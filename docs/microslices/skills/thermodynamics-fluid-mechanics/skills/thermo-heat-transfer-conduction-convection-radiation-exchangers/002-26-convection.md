@@ -1,7 +1,7 @@
 ---
 id: skill-26-convection-40289a504c
 purpose: 26 convection
-source: src/vibey_tools/skills/plugins/thermodynamics-fluid-mechanics/skills/thermo-heat-transfer-conduction-convection-radiation-exchangers/SKILL.md
+source: plugins/thermodynamics-fluid-mechanics/skills/thermo-heat-transfer-conduction-convection-radiation-exchangers/SKILL.md
 requires: ["skill-25-conduction-dc284d7605"]
 links: ["skill-27-radiation-c400c104b0"]
 ---

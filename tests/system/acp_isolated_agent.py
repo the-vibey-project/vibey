@@ -1,7 +1,7 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """`vibey acp` run as an editor runs it, sealed off from the machine (SP-ACP, Task 10).
 
-The agent is the real command line (`vibey.cli.main.run(["acp"])`, the console script's own
+The agent is the real command line (`vibey.cli.engine.controllers.main.Main.run(["acp"])`, the console script's own
 entry point) in a child process, so everything between an editor and vibey is exercised: the
 root callback, the stdout guard, the settings' trust merge, the composition root and the stdio
 transport. Nothing is inherited from the test's environment. The child gets a temporary `HOME`,
@@ -56,11 +56,11 @@ from acp.schema import (
 from pydantic import BaseModel
 
 from tests.domain.acp.acp_wire import assert_wire_exact
-from vibey.bootstrap import acp_user_config
-from vibey.infrastructure.hub.local_token import AGENT_TOKEN_FILE, RUNTIME_FILE
-from vibey.infrastructure.hub.serve_lock import LOCK_FILE
+from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
+from vibey.infrastructure.engine.controllers.serve_lock import ServeLock
+from vibey.infrastructure.engine.models.local_token import LocalToken
 
-AGENT_CODE: Final = "from vibey.cli.main import run; run(['acp'])"
+AGENT_CODE: Final = "from vibey.cli.engine.controllers.main import Main; Main.run(['acp'])"
 """What the `vibey` console script runs, with `acp` as its arguments."""
 LINE_LIMIT: Final = 16_777_216 + 1
 """`[acp] max_message_bytes`' default and its newline: no frame vibey sends is longer."""
@@ -155,7 +155,7 @@ class IsolatedAcpAgent:
         with self._monkeypatch.context() as patched:
             for name, value in self.environment().items():
                 patched.setenv(name, value)
-            self._user_config = acp_user_config()
+            self._user_config = BootstrapSupport.acp_user_config()
         if not self._user_config.is_relative_to(self._root):
             raise AssertionError(f"the user's vibey.toml would be {self._user_config}")
         self._user_config.parent.mkdir(parents=True, mode=0o700)
@@ -351,7 +351,9 @@ class IsolatedAcpAgent:
     def assert_machine_untouched(self) -> None:
         kept = sorted(path.name for path in self._state.iterdir())
         # The stub hub's own files (token, record, its lock): nothing else in the state folder.
-        assert kept == sorted([AGENT_TOKEN_FILE, RUNTIME_FILE, LOCK_FILE]), kept
+        assert kept == sorted(
+            [LocalToken.AGENT_TOKEN_FILE, LocalToken.RUNTIME_FILE, ServeLock.LOCK_FILE]
+        ), kept
         assert not self._decoy.exists(), "the project's [hub] state_dir was used"
         self.assert_home_untouched()
 

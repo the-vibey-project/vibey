@@ -1,7 +1,7 @@
 ---
 id: skill-15-common-errors-3cc7c18129
 purpose: 15 common errors
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-e-politics-philosophy-science-engineering-tech-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-e-politics-philosophy-science-engineering-tech-deep-dive/SKILL.md
 requires: ["skill-14-interdisciplinary-integration-6cc31afe07"]
 links: ["skill-16-research-workflow-64070c4cf8"]
 ---

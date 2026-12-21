@@ -1,7 +1,7 @@
 ---
 id: skill-18-spacecraft-power-and-thermal-control-c22f9581f6
 purpose: 18 spacecraft power and thermal control
-source: src/vibey_tools/skills/plugins/military-space-rockets-and-fusion/skills/endeavour-mission-architecture-and-spacecraft-subsystems/SKILL.md
+source: plugins/military-space-rockets-and-fusion/skills/endeavour-mission-architecture-and-spacecraft-subsystems/SKILL.md
 requires: ["skill-17-mission-architecture-and-the-design-cascade-c4264fc4ce"]
 links: ["skill-19-communications-navigation-and-autonomy-bf7f34e526"]
 ---

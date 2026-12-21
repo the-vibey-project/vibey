@@ -1,7 +1,7 @@
 ---
 id: skill-18-misconceptions-f662ad6a82
 purpose: 18 misconceptions
-source: src/vibey_tools/skills/plugins/trading-mechanics/skills/trading-reference/SKILL.md
+source: plugins/trading-mechanics/skills/trading-reference/SKILL.md
 requires: []
 links: ["skill-19-numbers-84858c4e25"]
 ---

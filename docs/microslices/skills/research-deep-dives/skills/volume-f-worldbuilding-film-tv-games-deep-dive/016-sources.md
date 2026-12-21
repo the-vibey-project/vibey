@@ -1,7 +1,7 @@
 ---
 id: skill-sources-1bf89fd023
 purpose: sources
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-f-worldbuilding-film-tv-games-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-f-worldbuilding-film-tv-games-deep-dive/SKILL.md
 requires: ["skill-15-practical-creation-workflow-5458212b13"]
 links: ["skill-limits-0367a0396a"]
 ---

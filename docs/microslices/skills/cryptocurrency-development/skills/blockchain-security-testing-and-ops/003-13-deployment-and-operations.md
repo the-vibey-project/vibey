@@ -1,7 +1,7 @@
 ---
 id: skill-13-deployment-and-operations-5cbcf79699
 purpose: 13 deployment and operations
-source: src/vibey_tools/skills/plugins/cryptocurrency-development/skills/blockchain-security-testing-and-ops/SKILL.md
+source: plugins/cryptocurrency-development/skills/blockchain-security-testing-and-ops/SKILL.md
 requires: ["skill-10-security-804287b292"]
 links: []
 ---

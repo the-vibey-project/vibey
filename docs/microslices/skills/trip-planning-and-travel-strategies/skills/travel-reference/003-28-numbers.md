@@ -1,7 +1,7 @@
 ---
 id: skill-28-numbers-a654b665b4
 purpose: 28 numbers
-source: src/vibey_tools/skills/plugins/trip-planning-and-travel-strategies/skills/travel-reference/SKILL.md
+source: plugins/trip-planning-and-travel-strategies/skills/travel-reference/SKILL.md
 requires: ["skill-27-misconceptions-16cf837f74"]
 links: ["skill-29-resources-ccf57c32a2"]
 ---

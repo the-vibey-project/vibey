@@ -1,7 +1,7 @@
 ---
 id: skill-15-breeding-and-genetics-473c8322af
 purpose: 15 breeding and genetics
-source: src/vibey_tools/skills/plugins/hunting-botany-livestock-agriculture/skills/agri-soil-fertility-and-crop-production/SKILL.md
+source: plugins/hunting-botany-livestock-agriculture/skills/agri-soil-fertility-and-crop-production/SKILL.md
 requires: ["skill-14-water-and-irrigation-9668f340f4"]
 links: ["skill-16-farming-systems-honestly-d6ebe78a7f"]
 ---

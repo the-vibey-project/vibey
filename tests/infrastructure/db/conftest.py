@@ -10,8 +10,8 @@ import pytest_asyncio
 
 from tests.db_roles import TestDatabaseRoles
 from tests.infrastructure.db.query_counter import QueryCounter
-from vibey.infrastructure.db.migration_catalog import MigrationCatalog
-from vibey.infrastructure.db.migrator import apply_migrations, discover_migrations
+from vibey.infrastructure.engine.repositories.migration_catalog import MigrationCatalog
+from vibey.infrastructure.engine.repositories.migrator import Migrator
 
 MIGRATIONS_DIR = MigrationCatalog.packaged().directory
 
@@ -66,8 +66,8 @@ async def owner_pool(pg_pool: asyncpg.Pool) -> asyncpg.Pool:
     """The migrated schema, as its owner: for setting up or inspecting state the
     application itself never touches."""
     async with pg_pool.acquire() as conn:
-        migrations = discover_migrations(MIGRATIONS_DIR)
-        await apply_migrations(conn, migrations)
+        migrations = Migrator.discover_migrations(MIGRATIONS_DIR)
+        await Migrator.apply_migrations(conn, migrations)
         await TestDatabaseRoles.from_environ(os.environ).grant(conn)
     return pg_pool
 

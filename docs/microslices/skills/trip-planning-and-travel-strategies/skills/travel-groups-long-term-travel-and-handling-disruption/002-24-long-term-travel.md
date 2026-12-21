@@ -1,7 +1,7 @@
 ---
 id: skill-24-long-term-travel-45731a1044
 purpose: 24 long term travel
-source: src/vibey_tools/skills/plugins/trip-planning-and-travel-strategies/skills/travel-groups-long-term-travel-and-handling-disruption/SKILL.md
+source: plugins/trip-planning-and-travel-strategies/skills/travel-groups-long-term-travel-and-handling-disruption/SKILL.md
 requires: ["skill-23-travelling-with-others-eb58b34c16"]
 links: ["skill-25-handling-disruption-b044194e94"]
 ---

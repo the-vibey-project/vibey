@@ -33,31 +33,15 @@ from tests.infrastructure.web.session_hub_fakes import (
     replace_token,
     token_file,
 )
-from vibey.cli import web
-from vibey.cli.main import app
-from vibey.cli.web import (
-    EXIT_BUDGET,
-    EXIT_CONFIG,
-    EXIT_ENDED,
-    EXIT_FORBIDDEN,
-    EXIT_UNAVAILABLE,
-    SESSION_EXIT_CODES,
-    UNTRUSTED,
-    run_fetch,
-    run_search,
-)
-from vibey.domain.session_web_state import NO_HUB, NO_RUN_FOLDER, NO_TOKEN, NOT_GIVEN, UNSAID
-from vibey.domain.web_tools import WebToolSettings
-from vibey.infrastructure.web.fetch import FetchedPage
-from vibey.infrastructure.web.interfaces.session_web_access_interface import (
+from vibey.cli.engine.controllers.main import Main
+from vibey.cli.engine.services.web import Web
+from vibey.domain.engine.models.session_web_state import SessionWebState
+from vibey.domain.engine.models.web_tool_settings import WebToolSettings
+from vibey.infrastructure.engine.models.fetched_page import FetchedPage
+from vibey.infrastructure.engine.services.interfaces.session_web_access_interface import (
     SessionWebAccessInterface,
 )
-from vibey.infrastructure.web.session import (
-    HUB_URL_VARIABLE,
-    STATE_VARIABLE,
-    TOKEN_FILE_VARIABLE,
-)
-from vibey.infrastructure.web.session_hub_client import SessionHubClient
+from vibey.infrastructure.engine.services.session_hub_client import SessionHubClient
 
 pytestmark = pytest.mark.skipif(os.name != "posix", reason="token file modes are POSIX")
 
@@ -67,7 +51,10 @@ type HubFactory = Callable[[SessionWebAccessInterface], SessionHubClient]
 
 
 def _session(path: Path) -> dict[str, str]:
-    return {HUB_URL_VARIABLE: HUB_URL, TOKEN_FILE_VARIABLE: str(path)}
+    return {
+        SessionWebState.HUB_URL_VARIABLE: HUB_URL,
+        SessionWebState.TOKEN_FILE_VARIABLE: str(path),
+    }
 
 
 def _through(hub: StubHub) -> HubFactory:
@@ -97,7 +84,7 @@ def test_with_the_hub_a_search_prints_the_hubs_answer_as_json(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     hub = StubHub()
-    code = run_search(
+    code = Web.run_search(
         "next js",
         3,
         True,
@@ -125,12 +112,14 @@ def test_with_the_hub_a_search_prints_text_and_the_hubs_notice_on_stderr(
 ) -> None:
     notice = "local SearXNG unavailable (could not be reached); this query went to Brave Search"
     hub = StubHub(answer={**SEARCH_ANSWER, "backend": "brave", "notice": notice})
-    code = run_search("q", None, False, environ=_session(token_file(tmp_path)), hub=_through(hub))
+    code = Web.run_search(
+        "q", None, False, environ=_session(token_file(tmp_path)), hub=_through(hub)
+    )
 
     captured = capsys.readouterr()
     assert code == 0
     assert captured.out.splitlines()[:3] == [
-        UNTRUSTED,
+        Web.UNTRUSTED,
         "backend: brave (the backup: local SearXNG unavailable)",
         "1. Next.js",
     ]
@@ -141,7 +130,7 @@ def test_the_json_answer_carries_the_hubs_notice(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     hub = StubHub(answer={**SEARCH_ANSWER, "backend": "brave", "notice": "said once"})
-    run_search("q", None, True, environ=_session(token_file(tmp_path)), hub=_through(hub))
+    Web.run_search("q", None, True, environ=_session(token_file(tmp_path)), hub=_through(hub))
 
     assert json.loads(capsys.readouterr().out)["notice"] == "said once"
 
@@ -152,9 +141,9 @@ def test_the_token_is_read_fresh_on_each_call(
     path = token_file(tmp_path)
     hub = StubHub()
 
-    assert run_search("one", None, True, environ=_session(path), hub=_through(hub)) == 0
+    assert Web.run_search("one", None, True, environ=_session(path), hub=_through(hub)) == 0
     replace_token(path, OTHER_TOKEN)
-    assert run_search("two", None, True, environ=_session(path), hub=_through(hub)) == 0
+    assert Web.run_search("two", None, True, environ=_session(path), hub=_through(hub)) == 0
 
     assert [r.headers["authorization"] for r in hub.requests] == [
         f"Bearer {TOKEN}",
@@ -171,10 +160,12 @@ def test_a_missing_token_file_exits_78_and_names_the_file(
     missing = tmp_path / "run-x" / "web-token"
     hub = StubHub()
 
-    assert run_search("q", None, False, environ=_session(missing), hub=_through(hub)) == 78
+    assert Web.run_search("q", None, False, environ=_session(missing), hub=_through(hub)) == 78
     assert str(missing) in capsys.readouterr().out
     assert (
-        run_fetch("https://a.example/", None, False, environ=_session(missing), hub=_through(hub))
+        Web.run_fetch(
+            "https://a.example/", None, False, environ=_session(missing), hub=_through(hub)
+        )
         == 78
     )
     assert str(missing) in capsys.readouterr().out
@@ -186,7 +177,7 @@ def test_an_empty_token_file_exits_78_and_names_the_file(
 ) -> None:
     path = raw_token_file(tmp_path, b"")
 
-    assert run_search("q", None, False, environ=_session(path), hub=_through(StubHub())) == 78
+    assert Web.run_search("q", None, False, environ=_session(path), hub=_through(StubHub())) == 78
     out = capsys.readouterr().out
     assert str(path) in out and "holds no token" in out
 
@@ -194,12 +185,12 @@ def test_an_empty_token_file_exits_78_and_names_the_file(
 @pytest.mark.parametrize(
     ("status", "detail", "code", "said"),
     [
-        (401, "Unauthorized", EXIT_ENDED, "this session's web access has ended"),
-        (403, "session:x may not do that", EXIT_FORBIDDEN, "session:x may not do that"),
+        (401, "Unauthorized", Web.EXIT_ENDED, "this session's web access has ended"),
+        (403, "session:x may not do that", Web.EXIT_FORBIDDEN, "session:x may not do that"),
         (
             429,
             "web budget exhausted: session:x has used [web] session_searches = 30 for this session",
-            EXIT_BUDGET,
+            Web.EXIT_BUDGET,
             "web budget exhausted: session:x has used [web] session_searches = 30 for this session",
         ),
         (502, "no search backend answered", 1, "no search backend answered"),
@@ -216,10 +207,10 @@ def test_the_hubs_refusals_are_shown_plainly_with_their_own_exit_codes(
     hub = StubHub(status, {"detail": detail})
     path = token_file(tmp_path)
 
-    assert run_search("q", None, True, environ=_session(path), hub=_through(hub)) == code
+    assert Web.run_search("q", None, True, environ=_session(path), hub=_through(hub)) == code
     searched = capsys.readouterr()
     assert (
-        run_fetch("https://a.example/", None, True, environ=_session(path), hub=_through(hub))
+        Web.run_fetch("https://a.example/", None, True, environ=_session(path), hub=_through(hub))
         == code
     )
     fetched = capsys.readouterr()
@@ -235,8 +226,8 @@ def test_a_hub_that_cannot_be_reached_exits_69_with_one_line(
     hub = StubHub(fail=httpx.ConnectError("refused"))
 
     assert (
-        run_search("q", None, False, environ=_session(token_file(tmp_path)), hub=_through(hub))
-        == EXIT_UNAVAILABLE
+        Web.run_search("q", None, False, environ=_session(token_file(tmp_path)), hub=_through(hub))
+        == Web.EXIT_UNAVAILABLE
     )
     out = capsys.readouterr().out
     assert out.count("\n") == 1 and out.startswith("error: ") and "ConnectError" in out
@@ -244,16 +235,28 @@ def test_a_hub_that_cannot_be_reached_exits_69_with_one_line(
 
 
 def test_the_exit_codes_are_distinct_and_documented_in_each_commands_help() -> None:
-    codes = [EXIT_ENDED, EXIT_FORBIDDEN, EXIT_BUDGET, EXIT_UNAVAILABLE, EXIT_CONFIG]
+    codes = [
+        Web.EXIT_ENDED,
+        Web.EXIT_FORBIDDEN,
+        Web.EXIT_BUDGET,
+        Web.EXIT_UNAVAILABLE,
+        Web.EXIT_CONFIG,
+    ]
     assert len(set(codes)) == len(codes) and 0 not in codes and 1 not in codes
-    assert (EXIT_ENDED, EXIT_FORBIDDEN, EXIT_BUDGET, EXIT_UNAVAILABLE, EXIT_CONFIG) == (
+    assert (
+        Web.EXIT_ENDED,
+        Web.EXIT_FORBIDDEN,
+        Web.EXIT_BUDGET,
+        Web.EXIT_UNAVAILABLE,
+        Web.EXIT_CONFIG,
+    ) == (
         67,
         77,
         75,
         69,
         78,
     )
-    assert SESSION_EXIT_CODES == {
+    assert Web.SESSION_EXIT_CODES == {
         "unconfigured": 78,
         "refused": 2,
         "ended": 67,
@@ -263,21 +266,26 @@ def test_the_exit_codes_are_distinct_and_documented_in_each_commands_help() -> N
         "failed": 1,
     }
     for command in ("search", "fetch"):
-        shown = " ".join(runner.invoke(app, [command, "--help"], terminal_width=200).output.split())
+        shown = " ".join(
+            runner.invoke(Main.app, [command, "--help"], terminal_width=200).output.split()
+        )
         for code in (67, 69, 75, 77, 78):
             assert str(code) in shown, (command, code)
-        assert HUB_URL_VARIABLE in shown and TOKEN_FILE_VARIABLE in shown
+        assert (
+            SessionWebState.HUB_URL_VARIABLE in shown
+            and SessionWebState.TOKEN_FILE_VARIABLE in shown
+        )
 
 
 @pytest.mark.parametrize(
     ("state", "reason"),
     [
-        ("none:no-hub", NO_HUB),
-        ("none:no-run-folder", NO_RUN_FOLDER),
-        ("none:no-token", NO_TOKEN),
-        ("none:not-given", NOT_GIVEN),
-        ("none", UNSAID),
-        ("none:from-a-newer-vibey", UNSAID),
+        ("none:no-hub", SessionWebState.NO_HUB),
+        ("none:no-run-folder", SessionWebState.NO_RUN_FOLDER),
+        ("none:no-token", SessionWebState.NO_TOKEN),
+        ("none:not-given", SessionWebState.NOT_GIVEN),
+        ("none", SessionWebState.UNSAID),
+        ("none:from-a-newer-vibey", SessionWebState.UNSAID),
     ],
 )
 def test_with_no_web_search_and_fetch_say_the_workers_own_reason_and_exit_78(
@@ -285,14 +293,16 @@ def test_with_no_web_search_and_fetch_say_the_workers_own_reason_and_exit_78(
 ) -> None:
     """SP-LOOPS Phase 6, Task 6: the reason travels in `VIBEY_WEB_STATE`, so a codexloop BUILD
     session (no run folder) is never told "no hub is running" while one is."""
-    environ = {STATE_VARIABLE: state, "WEBSEARCH_PROVIDER": "searxng"}
+    environ = {SessionWebState.STATE_VARIABLE: state, "WEBSEARCH_PROVIDER": "searxng"}
 
-    assert run_search("q", None, False, environ=environ, opener=_never_opened, hub=_no_hub) == 78
+    assert (
+        Web.run_search("q", None, False, environ=environ, opener=_never_opened, hub=_no_hub) == 78
+    )
     assert capsys.readouterr().out == (
         f"error: web search is unavailable in this session: {reason}\n"
     )
     assert (
-        run_fetch(
+        Web.run_fetch(
             "https://a.example/", None, False, environ=environ, fetcher=_NeverFetches(), hub=_no_hub
         )
         == 78
@@ -303,9 +313,12 @@ def test_with_no_web_search_and_fetch_say_the_workers_own_reason_and_exit_78(
 
 
 def test_the_no_run_folder_and_no_hub_texts_are_distinct_and_neither_names_the_other() -> None:
-    assert NO_RUN_FOLDER != NO_HUB
-    assert "vibey serve" not in NO_RUN_FOLDER and "no hub" not in NO_RUN_FOLDER
-    assert "vibey serve" not in NOT_GIVEN and "no hub" not in UNSAID
+    assert SessionWebState.NO_RUN_FOLDER != SessionWebState.NO_HUB
+    assert (
+        "vibey serve" not in SessionWebState.NO_RUN_FOLDER
+        and "no hub" not in SessionWebState.NO_RUN_FOLDER
+    )
+    assert "vibey serve" not in SessionWebState.NOT_GIVEN and "no hub" not in SessionWebState.UNSAID
 
 
 @pytest.mark.parametrize(
@@ -313,17 +326,17 @@ def test_the_no_run_folder_and_no_hub_texts_are_distinct_and_neither_names_the_o
     [
         {"WEBSEARCH_PROVIDER": "searxng", "WEBSEARCH_SEARXNG_URL": "http://127.0.0.1:28180"},
         {"WEBSEARCH_COMMAND": "/opt/vibey"},
-        {HUB_URL_VARIABLE: HUB_URL},
-        {TOKEN_FILE_VARIABLE: "/runs/x/web-token"},
-        {STATE_VARIABLE: "hub"},
+        {SessionWebState.HUB_URL_VARIABLE: HUB_URL},
+        {SessionWebState.TOKEN_FILE_VARIABLE: "/runs/x/web-token"},
+        {SessionWebState.STATE_VARIABLE: "hub"},
     ],
 )
 def test_a_session_without_the_hub_never_searches_or_fetches_in_process(
     capsys: pytest.CaptureFixture[str], environ: dict[str, str]
 ) -> None:
-    assert run_search("q", None, True, environ=environ, opener=_never_opened, hub=_no_hub) == 78
+    assert Web.run_search("q", None, True, environ=environ, opener=_never_opened, hub=_no_hub) == 78
     assert (
-        run_fetch(
+        Web.run_fetch(
             "https://a.example/", None, True, environ=environ, fetcher=_NeverFetches(), hub=_no_hub
         )
         == 78
@@ -344,7 +357,7 @@ def test_with_nothing_set_a_person_still_searches_the_local_searxng(
             {"results": [{"title": "T", "url": "https://t.example", "content": "c"}]}
         )
 
-    assert run_search("q", None, True, environ={}, opener=opener, hub=_no_hub) == 0
+    assert Web.run_search("q", None, True, environ={}, opener=opener, hub=_no_hub) == 0
     assert seen == ["http://127.0.0.1:28180/search?q=q&format=json"]
     assert json.loads(capsys.readouterr().out)["backend"] == "searxng"
 
@@ -357,7 +370,8 @@ def test_with_nothing_set_a_person_still_fetches_through_the_guarded_fetch(
             return FetchedPage(url=url, title="T", text="Body", truncated=False)
 
     assert (
-        run_fetch("https://a.example/", None, True, environ={}, fetcher=Fetcher(), hub=_no_hub) == 0
+        Web.run_fetch("https://a.example/", None, True, environ={}, fetcher=Fetcher(), hub=_no_hub)
+        == 0
     )
     assert json.loads(capsys.readouterr().out)["title"] == "T"
 
@@ -369,7 +383,7 @@ def test_with_the_hub_a_fetch_keeps_its_answers_shape(
     path = token_file(tmp_path)
 
     assert (
-        run_fetch(
+        Web.run_fetch(
             "https://a.example/",
             None,
             True,
@@ -388,10 +402,11 @@ def test_with_the_hub_a_fetch_keeps_its_answers_shape(
         "text": FETCH_ANSWER["text"],
     }
     assert (
-        run_fetch("https://a.example/", None, False, environ=_session(path), hub=_through(hub)) == 0
+        Web.run_fetch("https://a.example/", None, False, environ=_session(path), hub=_through(hub))
+        == 0
     )
     out = capsys.readouterr().out
-    assert out.startswith(f"{UNTRUSTED}\nhttps://a.example/\nhttps://a.example/\n")
+    assert out.startswith(f"{Web.UNTRUSTED}\nhttps://a.example/\nhttps://a.example/\n")
     assert "Body of the page" in out and TOKEN not in out
 
 
@@ -401,7 +416,7 @@ def test_with_the_hub_max_chars_cuts_inside_the_frame(
     hub = StubHub(answer={**FETCH_ANSWER, "text": framed("x" * 500)})
 
     assert (
-        run_fetch(
+        Web.run_fetch(
             "https://a.example/",
             100,
             True,
@@ -420,7 +435,7 @@ def test_a_query_the_hub_would_refuse_exits_with_usage_and_sends_nothing(
     hub = StubHub()
 
     assert (
-        run_search(
+        Web.run_search(
             "q" * 10_000, None, False, environ=_session(token_file(tmp_path)), hub=_through(hub)
         )
         == 2
@@ -432,28 +447,32 @@ def test_the_commands_reach_the_hub_from_the_session_environment(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     hub = StubHub()
-    monkeypatch.setattr(web, "SESSION_HUB", _through(hub))
+    monkeypatch.setattr(Web, "SESSION_HUB", _through(hub))
     path = token_file(tmp_path)
 
-    searched = runner.invoke(app, ["search", "q", "--json"], env=_session(path))
-    fetched = runner.invoke(app, ["fetch", "https://a.example/", "--json"], env=_session(path))
+    searched = runner.invoke(Main.app, ["search", "q", "--json"], env=_session(path))
+    fetched = runner.invoke(Main.app, ["fetch", "https://a.example/", "--json"], env=_session(path))
     ended = StubHub(401, {"detail": "Unauthorized"})
-    monkeypatch.setattr(web, "SESSION_HUB", _through(ended))
-    refused = runner.invoke(app, ["search", "q"], env=_session(path))
-    off = runner.invoke(app, ["fetch", "https://a.example/"], env={STATE_VARIABLE: "none:no-hub"})
+    monkeypatch.setattr(Web, "SESSION_HUB", _through(ended))
+    refused = runner.invoke(Main.app, ["search", "q"], env=_session(path))
+    off = runner.invoke(
+        Main.app,
+        ["fetch", "https://a.example/"],
+        env={SessionWebState.STATE_VARIABLE: "none:no-hub"},
+    )
 
     assert searched.exit_code == 0 and json.loads(searched.output)["backend"] == "searxng"
     assert fetched.exit_code == 0 and json.loads(fetched.output)["url"] == "https://a.example/"
-    assert refused.exit_code == EXIT_ENDED and "web access has ended" in refused.output
-    assert off.exit_code == EXIT_CONFIG and NO_HUB in off.output
+    assert refused.exit_code == Web.EXIT_ENDED and "web access has ended" in refused.output
+    assert off.exit_code == Web.EXIT_CONFIG and SessionWebState.NO_HUB in off.output
     for result in (searched, fetched, refused, off):
         assert TOKEN not in result.output
 
 
 def test_the_default_hub_factory_is_the_session_client(tmp_path: Path) -> None:
-    from vibey.infrastructure.web.session import SessionWebAccess
+    from vibey.infrastructure.engine.services.session_web_access import SessionWebAccess
 
     path = token_file(tmp_path)
     access = SessionWebAccess.from_environment(_session(path))
 
-    assert isinstance(web.SESSION_HUB(access), SessionHubClient)
+    assert isinstance(Web.SESSION_HUB(access), SessionHubClient)

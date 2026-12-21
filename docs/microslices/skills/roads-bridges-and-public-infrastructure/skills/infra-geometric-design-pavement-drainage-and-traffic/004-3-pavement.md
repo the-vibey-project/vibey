@@ -1,7 +1,7 @@
 ---
 id: skill-3-pavement-30064826cb
 purpose: 3 pavement
-source: src/vibey_tools/skills/plugins/roads-bridges-and-public-infrastructure/skills/infra-geometric-design-pavement-drainage-and-traffic/SKILL.md
+source: plugins/roads-bridges-and-public-infrastructure/skills/infra-geometric-design-pavement-drainage-and-traffic/SKILL.md
 requires: ["skill-2-geometric-design-80a65dd43b"]
 links: ["skill-4-earthworks-geotechnics-and-drainage-91e11b859a"]
 ---

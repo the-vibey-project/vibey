@@ -1,7 +1,7 @@
 ---
 id: skill-common-control-deficiencies-and-remediation-patterns-062bdb33e0
 purpose: common control deficiencies and remediation patterns
-source: src/vibey_tools/skills/plugins/compliance-frameworks/skills/nist-800-171/SKILL.md
+source: plugins/compliance-frameworks/skills/nist-800-171/SKILL.md
 requires: ["skill-poa-m-structure-33060b98cc"]
 links: ["skill-relationship-to-cmmc-level-2-4241d6dc39"]
 ---

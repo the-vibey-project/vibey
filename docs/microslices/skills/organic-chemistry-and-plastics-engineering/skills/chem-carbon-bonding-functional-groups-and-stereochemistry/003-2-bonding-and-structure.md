@@ -1,7 +1,7 @@
 ---
 id: skill-2-bonding-and-structure-28bb05f22c
 purpose: 2 bonding and structure
-source: src/vibey_tools/skills/plugins/organic-chemistry-and-plastics-engineering/skills/chem-carbon-bonding-functional-groups-and-stereochemistry/SKILL.md
+source: plugins/organic-chemistry-and-plastics-engineering/skills/chem-carbon-bonding-functional-groups-and-stereochemistry/SKILL.md
 requires: ["skill-1-why-carbon-7efcc6b0a0"]
 links: ["skill-3-functional-groups-3aa268194b"]
 ---

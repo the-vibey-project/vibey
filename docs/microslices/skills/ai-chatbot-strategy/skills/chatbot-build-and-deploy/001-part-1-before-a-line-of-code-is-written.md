@@ -1,7 +1,7 @@
 ---
 id: skill-part-1-before-a-line-of-code-is-written-a4cdeaa038
 purpose: part 1 before a line of code is written
-source: src/vibey_tools/skills/plugins/ai-chatbot-strategy/skills/chatbot-build-and-deploy/SKILL.md
+source: plugins/ai-chatbot-strategy/skills/chatbot-build-and-deploy/SKILL.md
 requires: []
 links: ["skill-part-2-the-four-functional-layers-f8328be3f9"]
 ---

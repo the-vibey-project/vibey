@@ -2,7 +2,7 @@
   {
     "id": "skill-4-the-rankine-cycle-09e4fc9c1c",
     "purpose": "4 the rankine cycle",
-    "source": "src/vibey_tools/skills/plugins/engines-generators-and-fuels/skills/engines-rankine-steam-engines-and-turbines/SKILL.md",
+    "source": "plugins/engines-generators-and-fuels/skills/engines-rankine-steam-engines-and-turbines/SKILL.md",
     "output": "docs/microslices/skills/engines-generators-and-fuels/skills/engines-rankine-steam-engines-and-turbines/001-4-the-rankine-cycle.md",
     "requires": [],
     "links": [
@@ -12,7 +12,7 @@
   {
     "id": "skill-5-steam-engines-in-detail-5df95aaa2e",
     "purpose": "5 steam engines in detail",
-    "source": "src/vibey_tools/skills/plugins/engines-generators-and-fuels/skills/engines-rankine-steam-engines-and-turbines/SKILL.md",
+    "source": "plugins/engines-generators-and-fuels/skills/engines-rankine-steam-engines-and-turbines/SKILL.md",
     "output": "docs/microslices/skills/engines-generators-and-fuels/skills/engines-rankine-steam-engines-and-turbines/002-5-steam-engines-in-detail.md",
     "requires": [
       "skill-4-the-rankine-cycle-09e4fc9c1c"
@@ -24,7 +24,7 @@
   {
     "id": "skill-6-practical-steam-design-dd2ecac840",
     "purpose": "6 practical steam design",
-    "source": "src/vibey_tools/skills/plugins/engines-generators-and-fuels/skills/engines-rankine-steam-engines-and-turbines/SKILL.md",
+    "source": "plugins/engines-generators-and-fuels/skills/engines-rankine-steam-engines-and-turbines/SKILL.md",
     "output": "docs/microslices/skills/engines-generators-and-fuels/skills/engines-rankine-steam-engines-and-turbines/003-6-practical-steam-design.md",
     "requires": [
       "skill-5-steam-engines-in-detail-5df95aaa2e"

@@ -1,7 +1,7 @@
 ---
 id: skill-1-worldbuilding-is-a-causal-system-47fe78be01
 purpose: 1 worldbuilding is a causal system
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-f-worldbuilding-film-tv-games-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-f-worldbuilding-film-tv-games-deep-dive/SKILL.md
 requires: []
 links: ["skill-2-the-world-bible-6fbd9ab95e"]
 ---

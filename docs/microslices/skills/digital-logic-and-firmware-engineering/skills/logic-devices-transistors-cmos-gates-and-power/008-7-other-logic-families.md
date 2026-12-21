@@ -1,7 +1,7 @@
 ---
 id: skill-7-other-logic-families-2091a99b66
 purpose: 7 other logic families
-source: src/vibey_tools/skills/plugins/digital-logic-and-firmware-engineering/skills/logic-devices-transistors-cmos-gates-and-power/SKILL.md
+source: plugins/digital-logic-and-firmware-engineering/skills/logic-devices-transistors-cmos-gates-and-power/SKILL.md
 requires: ["skill-6-sizing-and-drive-strength-36127acc66"]
 links: ["skill-8-power-in-cmos-7175d37001"]
 ---

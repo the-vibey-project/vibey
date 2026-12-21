@@ -19,8 +19,8 @@ anti-patterns.
 uv run ruff check .
 ```
 
-Root ruff covers `src/**/*.py` and `tests/**/*.py`, so it also lints the
-workspace tenants under `src/vibey_runners/` and `src/vibey_tools/`.
+Root ruff covers `src/**/*.py` and `tests/**/*.py`, so it lints every context of the one
+package.
 
 ## Gate 2: ruff format --check
 
@@ -42,8 +42,8 @@ errors, missing type annotations, and `Any` usage.
 uv run mypy --strict src/vibey
 ```
 
-Gate 3b runs the same checker over the other declared trees (`scripts/`, the storm
-tools and the tenants), read from `[[tool.vibey.static_gates]]`:
+Gate 3b runs the same checker over the other declared trees (`scripts/` and the storm
+tools), read from `[[tool.vibey.static_gates]]`:
 
 ```bash
 uv run python scripts/static_gates.py
@@ -51,8 +51,9 @@ uv run python scripts/static_gates.py
 
 ## Gate 4: pytest per-layer coverage (100%)
 
-One test run produces a combined `.coverage` file; four per-layer reports
-enforce 100% branch coverage. Each must pass or the build fails.
+One test run produces a combined `.coverage` file; eight per-layer reports
+(`domain`, `application`, `infrastructure`, `cli`, `capabilities`, `jsonrpc`, `mcp`, `bootstrap`)
+enforce 100% branch coverage; `tui` is the one recorded exemption. Each must pass or the build fails.
 
 ```bash
 uv run pytest -q -p no:cacheprovider --cov=vibey --cov-branch --cov-report=
@@ -60,6 +61,10 @@ uv run coverage report --include='src/vibey/domain/*' --fail-under=100
 uv run coverage report --include='src/vibey/application/*' --fail-under=100
 uv run coverage report --include='src/vibey/infrastructure/*' --fail-under=100
 uv run coverage report --include='src/vibey/cli/*' --fail-under=100
+uv run coverage report --include='src/vibey/capabilities/*' --fail-under=100
+uv run coverage report --include='src/vibey/jsonrpc/*' --fail-under=100
+uv run coverage report --include='src/vibey/mcp/*' --fail-under=100
+uv run coverage report --include='src/vibey/bootstrap/*' --fail-under=100
 ```
 
 **Why per-layer, not aggregate?** Because `domain/` is the safety-critical
@@ -79,13 +84,15 @@ that `domain/` imports nothing but stdlib.
 uv run lint-imports
 ```
 
-If it fails, the error names the contract and the violating import. See
-`.importlinter` for the contracts: `onion-layers`, `domain-independence`,
-`application-independence`, and the declare-only contracts that keep each
-`interfaces/` package from importing its consumers (`interfaces-declare-only`
-for `application/interfaces`, `infrastructure-interfaces-declare-only`,
-`vibey-gh-interfaces-declare-only`). The declare-only rule applies to every
-`interfaces/` package. See ADR-0016.
+If it fails, the error names the contract and the violating import. The contracts in
+`.importlinter` are **generated** from `[tool.vibey.layout]` in `pyproject.toml`
+(`uv run python scripts/importlinter_contracts.py check` fails on drift; `render` rewrites the file):
+the onion, the context edge table, and the declare-only rule that keeps each `interfaces/` folder
+from importing its consumers (ADR-0115, ADR-0118).
+
+The shape of the tree is one more gate: `uv run python scripts/source_shape.py` is silent when
+every file holds one class, every behaving class sits behind its interface, no module-level
+function remains and every `__init__.py` is empty (ADR-0117).
 
 See the `vibey-architecture` skill before fixing a violation.
 
@@ -108,7 +115,7 @@ uv run pip-audit
 ```
 
 The npm lockfiles (the root workspace) get the same gate from
-`vibey-gh advisory-check` in the `tools` job:
+`vibey-gh advisory-check` in the `lint` job:
 `npm audit` at `[advisories] audit_level` (high), less the declared exceptions in
 `.github/advisory-exceptions.toml`. An exception is never a silent skip: it names one
 advisory, package and workspace, records why the vulnerable code is not reached, and
@@ -178,10 +185,9 @@ PostgreSQL 14 to 18) and the other jobs:
 
 | Job | What it checks |
 |---|---|
-| `uv-lock` | `uv lock --check`. `gates`, `tools` and `tools-lint` depend on it. The lock carries vibey's own version, so a version bump without `uv lock` fails here first. |
+| `uv-lock` | `uv lock --check`. `gates` depends on it. The lock carries vibey's own version, so a version bump without `uv lock` fails here first. |
 | `gates` | The seven gates above, against a `postgres:17` service. `postgres-compatibility` additionally runs the database suite on PostgreSQL 14, 15, 16, 17, and 18. |
-| `tools` | Each absorbed tenant's own suite on its own Python floors, plus, on its floor row, its own static gates from the row's `static` key: its mypy, `lint-imports` and bandit. codexloop and vibey-skills also run their own strict docs builds (the `docs` key) (ADR-0022). |
-| `tools-lint` | vibey-gh's own linters and its managed-automation drift check. |
+| `python-compatibility` | The whole suite once per Python (3.13 and 3.14; `gates` is 3.12), no coverage floors. |
 | `image` | Builds `deploy/docker/Dockerfile` for amd64 and arm64 and asserts each `Image contract - …` step: the entrypoint runs, it runs as non-root uid 10001, it has no compiler/uv/pip, migrations ship in the image, and every console script is on PATH. |
 | `chart` | Render-only: `deploy/helm/golden/render.sh` runs `helm lint --strict` and `helm template` for each profile (defaults, `ollama.enabled`, the GPU + gptossloop wiring with qwenloop switched on beside it, and the KEDA query unbound and bound to a project) and diffs each render against its committed golden under `deploy/helm/golden/`, with helm pinned. After an intended chart change, regenerate with `deploy/helm/golden/render.sh --update`. |
 | `cluster-smoke` | Helm install of `deploy/helm/vibey` on minikube and four cluster contracts: a projectless worker parks instead of crash-looping, the worker picks up a project created in-cluster, the KEDA ScaledObject reconciles against real Postgres, and a worker drains promptly on SIGTERM (ADR-0025, ADR-0026). |
@@ -200,93 +206,28 @@ and `pr-evaluate.yml`, which re-evaluates a PR each time `CI` or `Provenance`
 completes and dispatches `pr-review.yml` for the review (`[pr_automation] scan_workflows` in `.vibey-gh.toml`) and hands ready
 PRs to `merge-train.yml` (see the `vibey-releasing` skill).
 
-## Workspace tenants: their own checks
+## One package: no per-tenant gates
 
-The tenants under `src/vibey_runners/` and `src/vibey_tools/` keep the gates they
-arrived with (ADR-0021, ADR-0022). The root `mypy`, `bandit` and coverage gates
-cover `src/vibey` only. Run a tenant's checks from its own directory, with plain
-pip and a Python at its floor — every tenant now shares the 3.12 floor, so the
-matrix exercises the common 3.12–3.14 range. Plain pip knows nothing
-about `[tool.uv.sources] workspace = true`, so a tenant that needs a sibling
-installs that sibling **from the tree first** -- no family package may be
-requested from an index, because none of them is published any more (ADR-0037).
-These are the `tools` and `tools-lint` commands, verbatim:
+There is one `pyproject.toml` and one gate set (ADR-0115, ADR-0116). The former tenants are
+contexts of the `vibey` package, so ruff, `mypy --strict src/vibey`, `lint-imports`, bandit and the
+eight floors above cover them, and their tests live under `tests/<layer>/<context>/`. Bandit carries
+the posture the tenants had (`[tool.bandit]` in `pyproject.toml`; the gh and bootstrap contexts run a
+second pass with `-ll`). The one Python matrix is `gates` on 3.12 plus `python-compatibility` on
+3.13 and 3.14.
 
-```bash
-# vibey-gh (CI: Python 3.12, 3.13, 3.14; 100% branch floor in its own addopts)
-cd src/vibey_tools/gh
-pip install -e ".[dev]"
-python -m pytest -q
-python -m black --check vibey_gh test
-isort --check-only vibey_gh test
-python -m mypy vibey_gh
-
-# vibey-skills (CI: Python 3.12, 3.13, 3.14)
-cd src/vibey_tools/skills
-pip install -e .
-python3 tools/validate_manifests.py && python3 tools/check_links.py \
-  && PYTHONPATH=src python3 -m unittest discover -s tests
-
-# vibey-bootstrap (CI: Python 3.12, 3.13, 3.14). It imports vibey_gh, so install that first.
-cd src/vibey_tools/bootstrap
-pip install -e ../gh && pip install -e ".[test,all]"
-pytest test/ -m "not integration" --cov=vibey_bootstrap --cov-report=term
-
-# claudeloop (CI: Python 3.12, 3.13, 3.14 -- the common library floor)
-cd src/vibey_runners/claude
-pip install -e ../common && pip install -e ".[dev]"
-pytest tests/domain --cov=claudeloop.domain --cov-branch --cov-report=term-missing --cov-fail-under=100
-pytest tests/application --cov=claudeloop.application --cov-branch --cov-report=term-missing --cov-fail-under=100
-pytest tests/infrastructure -n auto --maxprocesses=8 --cov=claudeloop.infrastructure --cov-branch --cov-report=term-missing --cov-fail-under=100
-pytest tests/cli -n auto --maxprocesses=8 --cov=claudeloop.cli --cov-branch --cov-report=term-missing --cov-fail-under=100
-
-# codexloop (CI: Python 3.12, 3.13).
-cd src/vibey_runners/codex
-pip install -e ../common && pip install -e ".[dev]"
-pytest -q --cov=codexloop --cov-branch --cov-report=
-coverage report --include='src/codexloop/domain/*' --fail-under=100
-coverage report --include='src/codexloop/application/*' --fail-under=100
-coverage report --include='src/codexloop/infrastructure/*' --fail-under=100
-coverage report --include='src/codexloop/cli/*' --fail-under=100
-
-# qwenloop (CI: Python 3.12, 3.13, 3.14; its floor is already in its addopts)
-cd src/vibey_runners/qwen
-pip install -e ".[dev]"
-python -m pytest -q
-```
-
-vibey-gh's suite drives real git history and shells out to `gh`, so it needs
-both on `PATH` and a full clone -- a shallow one fails. It does **not** need
-`uv`: the single test that drives a real `uv lock` is marked `network`, below.
-
-Tests that leave the machine (a real package index, a real remote) carry
-`@pytest.mark.network` and are **skipped unless `VIBEY_GH_NETWORK_TESTS=1`**.
-Marker and variable are two halves of one mechanism -- the marker declares, and
-`test/conftest.py` does the skipping -- so a plain offline `python -m pytest`
-reaches the package's 100% branch floor with no flag to remember, and a run that
-reports `4 skipped` is correct rather than degraded. Every branch a `network`
-test touches must also be reachable offline, or that floor fails. Where an index
-is reachable, ask for them by name:
+vibey-gh's tests drive real git history and shell out to `gh`, so they need both on `PATH` and a
+full clone -- a shallow one fails. Tests that leave the machine (a real package index, a real
+remote) carry `@pytest.mark.network` and are **skipped unless `VIBEY_GH_NETWORK_TESTS=1`**: the
+marker declares, `tests/conftest.py` does the skipping, so a plain offline run reaches the floor
+with no flag to remember. Every branch a `network` test touches must also be reachable offline.
+Ask for them by name where an index is reachable:
 
 ```bash
-cd src/vibey_tools/gh
-VIBEY_GH_NETWORK_TESTS=1 python -m pytest -q -m network --no-cov
+VIBEY_GH_NETWORK_TESTS=1 uv run pytest -q -m network --no-cov
 ```
 
-CI runs that on one matrix row with `continue-on-error`: it reports on somebody
-else's service, so it must never gate a merge.
-
-The runners (`src/vibey_runners/{claude,codex,qwen}`) carry their own
-`tests/`, ruff, mypy and import-linter configuration in their `pyproject.toml`.
-Since 2026-09-15 the root `tools` matrix runs all three, one row per runner and Python
-version (read the rows in `ci.yml`), so a runner regression turns the `tools` job red. It reports rather than blocks: `tools`
-is not named in `required_checks` in `.vibey-gh.toml`, and no tools row ever has been.
-Read a runner's `[tool.pytest.ini_options]` before running anything by hand. Only qwenloop's
-addopts carry a coverage floor. The other two deliberately leave `--cov=` and
-`--cov-fail-under` out, because pytest-cov unions every `--cov=` it sees and one baked
-in there would widen the explicitly-scoped per-layer runs back out to the whole package
--- so for them a bare `pytest` runs the tests but enforces no floor. Use the commands
-above, which are their own.
+CI runs that on one row with `continue-on-error`: it reports on somebody else's service, so it
+must never gate a merge.
 
 ## Where work lives, and how often it is saved
 

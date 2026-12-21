@@ -17,7 +17,7 @@ write segments is an application handler, and `application/` may not import `inf
 (`.importlinter` `application-independence`). The operator's fakes standard (draft amendment
 `specs/ADR-test-harness-fakes-amendment.md` A2) requires every port to have a registered,
 comprehensive in-memory fake bound by the same contract suite as the real adapter (A5);
-sub-doctrine 9.b (`src/vibey_tools/gh/docs/doctrines.md:349`) requires substitution at the
+sub-doctrine 9.b (`docs/governance/doctrines.md:349`) requires substitution at the
 declared seam. The existing sync port and `TierManager` are left alone.
 
 ## Required behaviour

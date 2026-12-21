@@ -9,7 +9,7 @@ one (harness-T24), share two pieces, so they are classes of their own, in a modu
   (harness-T09), the raw pass-through values, and the `start_by` bound (`queue_wait_seconds`);
 - **the fast path** answers a repeat straight from the store (harness-T10) without spawning a
   supervisor or touching the broker. Sub-doctrine 8.e (ratified,
-  `src/vibey_tools/gh/docs/doctrines.md:279-283`): "a repeat request receives the recorded result,
+  `docs/governance/doctrines.md:279-283`): "a repeat request receives the recorded result,
   while that result is still valid, instead of a second execution". It skips any fresh, granted or
   coverage-collecting request, so `.coverage` is only ever restored under the machine lock (§8), and
   it **writes nothing**.

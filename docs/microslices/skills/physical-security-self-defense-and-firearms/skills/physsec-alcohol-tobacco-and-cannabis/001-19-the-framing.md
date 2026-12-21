@@ -1,7 +1,7 @@
 ---
 id: skill-19-the-framing-509001c16d
 purpose: 19 the framing
-source: src/vibey_tools/skills/plugins/physical-security-self-defense-and-firearms/skills/physsec-alcohol-tobacco-and-cannabis/SKILL.md
+source: plugins/physical-security-self-defense-and-firearms/skills/physsec-alcohol-tobacco-and-cannabis/SKILL.md
 requires: []
 links: ["skill-20-cannabis-45eb94b6eb"]
 ---

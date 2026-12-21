@@ -9,15 +9,11 @@ from pathlib import Path
 
 import pytest
 
-from vibey.infrastructure.engines.interfaces.ollama_chat_interface import WireLogInterface
-from vibey.infrastructure.engines.wire_log import (
-    WIRE_LOG_ENV,
-    WIRE_LOG_VERSION,
-    JsonlWireLog,
-    NullWireLog,
-    StreamRedactor,
-    default_wire_log_path,
-)
+from vibey.infrastructure.engine.services.interfaces.wire_log_interface import WireLogInterface
+from vibey.infrastructure.engine.services.jsonl_wire_log import JsonlWireLog
+from vibey.infrastructure.engine.services.null_wire_log import NullWireLog
+from vibey.infrastructure.engine.services.stream_redactor import StreamRedactor
+from vibey.infrastructure.engine.services.wire_log import WireLog
 
 SECRET = "sk-" + "a1B2c3D4e5F6g7H8i9J0"
 NOW = datetime(2026, 10, 10, 22, 4, 11, tzinfo=UTC)
@@ -32,8 +28,8 @@ def _log(path: Path) -> JsonlWireLog:
 
 
 def test_the_default_path_sits_beside_the_sovereign_fit_record() -> None:
-    assert default_wire_log_path() == Path.home() / ".local/state/vibey/llm-wire.jsonl"
-    assert WIRE_LOG_ENV == "VIBEY_LLM_WIRE_LOG"
+    assert WireLog.default_wire_log_path() == Path.home() / ".local/state/vibey/llm-wire.jsonl"
+    assert WireLog.WIRE_LOG_ENV == "VIBEY_LLM_WIRE_LOG"
 
 
 def test_text_is_released_only_up_to_the_last_whitespace() -> None:
@@ -62,7 +58,7 @@ def test_a_request_is_written_whole_and_redacted(tmp_path: Path) -> None:
     log.request("c1", 1, "http://x/api/chat", {"model": "m", "api_key": "hunter2", "text": SECRET})
 
     (record,) = _records(path)
-    assert record["v"] == WIRE_LOG_VERSION
+    assert record["v"] == WireLog.WIRE_LOG_VERSION
     assert record["ts"] == NOW.isoformat()
     assert (record["kind"], record["call"], record["attempt"]) == ("request", "c1", 1)
     assert record["url"] == "http://x/api/chat"

@@ -1,7 +1,7 @@
 ---
 id: skill-31-misconceptions-27ee3c0006
 purpose: 31 misconceptions
-source: src/vibey_tools/skills/plugins/thermodynamics-fluid-mechanics/skills/thermo-reference/SKILL.md
+source: plugins/thermodynamics-fluid-mechanics/skills/thermo-reference/SKILL.md
 requires: ["skill-30-anti-patterns-dd7d5f06db"]
 links: ["skill-32-numbers-39feabc59d"]
 ---

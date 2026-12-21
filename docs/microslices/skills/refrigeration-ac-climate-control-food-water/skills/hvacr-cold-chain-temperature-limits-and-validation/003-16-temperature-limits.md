@@ -1,7 +1,7 @@
 ---
 id: skill-16-temperature-limits-ff045be24b
 purpose: 16 temperature limits
-source: src/vibey_tools/skills/plugins/refrigeration-ac-climate-control-food-water/skills/hvacr-cold-chain-temperature-limits-and-validation/SKILL.md
+source: plugins/refrigeration-ac-climate-control-food-water/skills/hvacr-cold-chain-temperature-limits-and-validation/SKILL.md
 requires: ["skill-15-the-chain-as-a-system-f3ef28dcee"]
 links: ["skill-17-chilling-and-freezing-f1b9a46130"]
 ---

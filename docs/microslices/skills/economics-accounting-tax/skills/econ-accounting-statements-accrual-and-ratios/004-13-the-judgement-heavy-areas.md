@@ -1,7 +1,7 @@
 ---
 id: skill-13-the-judgement-heavy-areas-95eb0eb54a
 purpose: 13 the judgement heavy areas
-source: src/vibey_tools/skills/plugins/economics-accounting-tax/skills/econ-accounting-statements-accrual-and-ratios/SKILL.md
+source: plugins/economics-accounting-tax/skills/econ-accounting-statements-accrual-and-ratios/SKILL.md
 requires: ["skill-12-accrual-accounting-and-revenue-recognition-984c242f6d"]
 links: ["skill-14-ratio-analysis-1b0306ed89"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-11-diligence-66caac28f6
 purpose: 11 diligence
-source: src/vibey_tools/skills/plugins/fundraising-fundamentals/skills/fundraising-diligence-valuation-and-exits/SKILL.md
+source: plugins/fundraising-fundamentals/skills/fundraising-diligence-valuation-and-exits/SKILL.md
 requires: ["skill-10-non-dilutive-and-debt-56b93b4041"]
 links: ["skill-12-valuation-of-private-companies-22c95e1c32"]
 ---

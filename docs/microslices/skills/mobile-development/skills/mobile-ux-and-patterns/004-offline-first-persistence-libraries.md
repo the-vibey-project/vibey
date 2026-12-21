@@ -1,7 +1,7 @@
 ---
 id: skill-offline-first-persistence-libraries-7ad3214e06
 purpose: offline first persistence libraries
-source: src/vibey_tools/skills/plugins/mobile-development/skills/mobile-ux-and-patterns/SKILL.md
+source: plugins/mobile-development/skills/mobile-ux-and-patterns/SKILL.md
 requires: ["skill-mobile-design-patterns-81b7e03e06"]
 links: []
 ---

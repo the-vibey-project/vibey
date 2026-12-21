@@ -1,7 +1,7 @@
 ---
 id: skill-16-define-the-decision-budget-financing-and-total-cost-b85404b265
 purpose: 16 define the decision budget financing and total cost
-source: src/vibey_tools/skills/plugins/car-valuation/skills/carval-buyer-playbook/SKILL.md
+source: plugins/car-valuation/skills/carval-buyer-playbook/SKILL.md
 requires: []
 links: ["skill-17-search-and-shortlist-82beeff8cf"]
 ---

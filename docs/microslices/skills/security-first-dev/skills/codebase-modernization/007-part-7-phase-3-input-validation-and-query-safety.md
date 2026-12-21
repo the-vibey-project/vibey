@@ -1,7 +1,7 @@
 ---
 id: skill-part-7-phase-3-input-validation-and-query-safety-6353a6aa6c
 purpose: part 7 phase 3 input validation and query safety
-source: src/vibey_tools/skills/plugins/security-first-dev/skills/codebase-modernization/SKILL.md
+source: plugins/security-first-dev/skills/codebase-modernization/SKILL.md
 requires: ["skill-part-6-phase-2-authentication-and-authorization-migration-c1fc0705c7"]
 links: ["skill-part-8-phase-4-architecture-refactoring-p3-priority-b2c74c9f61"]
 ---

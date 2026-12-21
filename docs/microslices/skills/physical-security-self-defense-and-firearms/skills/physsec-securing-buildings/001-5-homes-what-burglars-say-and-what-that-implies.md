@@ -1,7 +1,7 @@
 ---
 id: skill-5-homes-what-burglars-say-and-what-that-implies-d96501dd8e
 purpose: 5 homes what burglars say and what that implies
-source: src/vibey_tools/skills/plugins/physical-security-self-defense-and-firearms/skills/physsec-securing-buildings/SKILL.md
+source: plugins/physical-security-self-defense-and-firearms/skills/physsec-securing-buildings/SKILL.md
 requires: []
 links: ["skill-6-home-hardening-prioritized-by-cost-effectiveness-14e4a31162"]
 ---

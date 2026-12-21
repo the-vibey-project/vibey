@@ -26,12 +26,11 @@ eligible. gptossloop's model is also the sovereign DESIGN/DECOMPOSE provider
 (`gptossloop_design.py`, `gptossloop_decompose.py`, ADR-0027), selected by
 `--provider gptossloop` (`--provider qwenloop` is read as gptossloop); with no
 `--provider`, DESIGN and DECOMPOSE run on `claudeloop`. The runners' source lives in this
-repository under `src/vibey_runners/{claude,codex,qwen,common}`
-(ADR-0021); vibey drives the installed binaries, not those packages' Python
+repository as the `claudeloop`, `codexloop`, `qwenloop` and `runners` contexts of `src/vibey/`
+(ADR-0115); vibey drives the installed binaries, not those packages' Python
 APIs. Each has its own CLI surface, effort vocabulary,
 state directory, and done marker. Vibey abstracts these differences via
-`EngineAdapter`, a `Protocol` defined in `application/interfaces/engines.py`
-and re-exported from `application/ports.py`.
+`EngineAdapter`, a `Protocol` declared in the `interfaces/` folder of the engine context's application layer.
 
 ## The adapter pattern
 
@@ -107,7 +106,7 @@ by descriptors, not one class per engine.
 
 Engine choice for engine-driven BUILD jobs goes through
 `SelectingEngineProvider → application/engine_selector.py::EngineSelector`
-(SWRR over `domain/rotation.py`), wired in `bootstrap.py`. The selector builds a
+(SWRR over `domain/rotation.py`), wired in the `bootstrap/` layer. The selector builds a
 candidate per eligible engine and `domain/rotation.py::preferred_tier` offers SWRR
 only the first tier in `TIER_PREFERENCE` (LOCAL, PAID) holding a candidate that
 can win. The provider passes its pool (adapters ∩ `--engines`) as the allow-list,

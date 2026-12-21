@@ -15,18 +15,18 @@ from typing import Any
 import pytest
 
 from tests.infrastructure.web.searxng_fakes import SEARXNG_CONFIG
-from vibey.infrastructure.web.backup_notice import PROCESS_BACKUP_NOTICE, BackupNotice
-from vibey.infrastructure.web.interfaces import (
+from vibey.infrastructure.engine.models.search_answer import SearchAnswer
+from vibey.infrastructure.engine.models.search_hit import SearchHit
+from vibey.infrastructure.engine.models.web_search_error import WebSearchError
+from vibey.infrastructure.engine.models.web_search_settings import WebSearchSettings
+from vibey.infrastructure.engine.services.backup_notice import BackupNotice
+from vibey.infrastructure.engine.services.interfaces.backup_notice_interface import (
     BackupNoticeInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.local_first_search_interface import (
     LocalFirstSearchInterface,
 )
-from vibey.infrastructure.web.local_first import LocalFirstSearch
-from vibey.infrastructure.web.search import (
-    SearchAnswer,
-    SearchHit,
-    WebSearchError,
-    WebSearchSettings,
-)
+from vibey.infrastructure.engine.services.local_first_search import LocalFirstSearch
 
 FAKE_KEY = "fake-brave-key-7a1b"
 QUERY = "acme merger codename bluebird"
@@ -80,7 +80,7 @@ def test_the_classes_honour_their_interfaces() -> None:
     log: list[str] = []
     assert isinstance(_search(_Backend("searxng"), None, log), LocalFirstSearchInterface)
     assert isinstance(BackupNotice(write=log.append), BackupNoticeInterface)
-    assert isinstance(PROCESS_BACKUP_NOTICE, BackupNoticeInterface)
+    assert isinstance(BackupNotice.process_backup_notice(), BackupNoticeInterface)
 
 
 # -- the policy table -----------------------------------------------------------------------
@@ -331,7 +331,7 @@ def test_from_the_settings_without_a_key_there_is_no_backup() -> None:
 
 def test_from_the_settings_the_process_notice_is_the_default() -> None:
     search = LocalFirstSearch.from_settings(WebSearchSettings.from_environment({}))
-    assert search._notice is PROCESS_BACKUP_NOTICE
+    assert search._notice is BackupNotice.process_backup_notice()
 
 
 def test_from_the_settings_a_squatter_is_unavailable_and_the_backup_answers() -> None:
@@ -362,7 +362,7 @@ def test_from_the_settings_a_squatter_is_unavailable_and_the_backup_answers() ->
         plain.answer(QUERY, 2)
 
 
-DEEP = b"[" * 100_000 + b"]" * 100_000
+DEEP = b"[" * 1_000_000 + b"]" * 1_000_000
 
 
 @pytest.mark.parametrize("where", ["/config", "/search"])

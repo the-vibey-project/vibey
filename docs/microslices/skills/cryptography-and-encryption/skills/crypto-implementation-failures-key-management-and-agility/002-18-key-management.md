@@ -1,7 +1,7 @@
 ---
 id: skill-18-key-management-e7c3b326bc
 purpose: 18 key management
-source: src/vibey_tools/skills/plugins/cryptography-and-encryption/skills/crypto-implementation-failures-key-management-and-agility/SKILL.md
+source: plugins/cryptography-and-encryption/skills/crypto-implementation-failures-key-management-and-agility/SKILL.md
 requires: ["skill-17-implementation-failure-modes-437bbf838d"]
 links: ["skill-19-crypto-agility-1bf2251582"]
 ---

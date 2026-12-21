@@ -1,7 +1,7 @@
 ---
 id: skill-30-quick-reference-4e8e86c9bd
 purpose: 30 quick reference
-source: src/vibey_tools/skills/plugins/trip-planning-and-travel-strategies/skills/travel-reference/SKILL.md
+source: plugins/trip-planning-and-travel-strategies/skills/travel-reference/SKILL.md
 requires: ["skill-29-resources-ccf57c32a2"]
 links: ["skill-31-method-f67c59603f"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-1-the-three-architectural-families-fe4009a21b
 purpose: 1 the three architectural families
-source: src/vibey_tools/skills/plugins/private-chat-engines/skills/chat-orientation-threat-models-and-landscape/SKILL.md
+source: plugins/private-chat-engines/skills/chat-orientation-threat-models-and-landscape/SKILL.md
 requires: ["skill-0-how-to-use-this-dossier-5547acde83"]
 links: ["skill-2-threat-model-taxonomy-the-questions-that-decide-everything-418ce14054"]
 ---

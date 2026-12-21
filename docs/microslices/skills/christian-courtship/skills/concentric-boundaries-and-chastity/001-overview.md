@@ -1,7 +1,7 @@
 ---
 id: skill-overview-04091bfeb2
 purpose: overview
-source: src/vibey_tools/skills/plugins/christian-courtship/skills/concentric-boundaries-and-chastity/SKILL.md
+source: plugins/christian-courtship/skills/concentric-boundaries-and-chastity/SKILL.md
 requires: []
 links: ["skill-invocation-triggers-2999bc1d8d"]
 ---

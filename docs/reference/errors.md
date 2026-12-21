@@ -94,7 +94,7 @@ places do not carry codes yet:
 
 ## Two hints that are out of date
 
-These rows are generated from `src/vibey/cli/error_codes.toml`, so this page cannot correct them
+These rows are generated from `src/vibey/cli/engine/error_codes.toml`, so this page cannot correct them
 in place. Until the catalog is fixed, read them with these corrections:
 
 | Code | The table says | What is true |
@@ -104,7 +104,7 @@ in place. Until the catalog is fixed, read them with these corrections:
 
 ## Where the table comes from
 
-The table below is **generated** from `src/vibey/cli/error_codes.toml` by
+The table below is **generated** from `src/vibey/cli/engine/error_codes.toml` by
 `scripts/error_catalog.py` (its settings are in `scripts/error_catalog.toml`). Do not edit
 between the markers: run `python scripts/error_catalog.py render` after changing the catalog.
 A new error type cannot merge without a catalog entry, and CI fails when the page and the

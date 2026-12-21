@@ -1,7 +1,7 @@
 ---
 id: skill-9-aerodynamics-and-loads-02ebf59191
 purpose: 9 aerodynamics and loads
-source: src/vibey_tools/skills/plugins/rocket-science/skills/rocket-aerodynamics-structures-guidance-and-reentry/SKILL.md
+source: plugins/rocket-science/skills/rocket-aerodynamics-structures-guidance-and-reentry/SKILL.md
 requires: []
 links: ["skill-10-structures-df4fb486f4"]
 ---

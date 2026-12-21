@@ -1,7 +1,7 @@
 ---
 id: skill-7-guard-selection-and-path-restrictions-588016dc49
 purpose: 7 guard selection and path restrictions
-source: src/vibey_tools/skills/plugins/tor-and-onion-networks/skills/tor-network-consensus-guards-and-paths/SKILL.md
+source: plugins/tor-and-onion-networks/skills/tor-network-consensus-guards-and-paths/SKILL.md
 requires: ["skill-6-the-network-itself-relays-authorities-consensus-weights-444e9d6cf9"]
 links: ["skill-where-to-go-next-d4fb69bc1a"]
 ---

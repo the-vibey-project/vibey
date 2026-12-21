@@ -1,7 +1,7 @@
 ---
 id: skill-8-reading-disassembly-d0b146299d
 purpose: 8 reading disassembly
-source: src/vibey_tools/skills/plugins/assembly-programming/skills/assembly-toolchain-performance-and-simd/SKILL.md
+source: plugins/assembly-programming/skills/assembly-toolchain-performance-and-simd/SKILL.md
 requires: ["skill-7-assemblers-and-toolchain-ac83728c71"]
 links: ["skill-9-performance-9943efcadf"]
 ---

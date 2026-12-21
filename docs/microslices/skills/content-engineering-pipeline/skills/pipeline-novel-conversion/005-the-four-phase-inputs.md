@@ -1,7 +1,7 @@
 ---
 id: skill-the-four-phase-inputs-b2cb4493e2
 purpose: the four phase inputs
-source: src/vibey_tools/skills/plugins/content-engineering-pipeline/skills/pipeline-novel-conversion/SKILL.md
+source: plugins/content-engineering-pipeline/skills/pipeline-novel-conversion/SKILL.md
 requires: ["skill-phase-6-entry-conditions-b3fdf491be"]
 links: ["skill-phase-6-novel-architecture-e86e8e2bcd"]
 ---

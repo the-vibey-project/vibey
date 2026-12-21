@@ -25,22 +25,28 @@ import asyncpg
 import pytest
 
 from tests.db_roles import TestDatabaseRoles
-from vibey.application.dto import EnqueueRequest, JobRecord, ProjectRecord
-from vibey.application.engine_health_service import EngineHealthService
-from vibey.application.engine_selection import RotationRecordingHandler, SelectingEngineProvider
-from vibey.application.engine_selector import EngineSelector
-from vibey.application.interfaces.engine_failover_coordinator_interface import (
-    EngineFailoverWiring,
+from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
+from vibey.application.engine.contracts.job_record import JobRecord
+from vibey.application.engine.contracts.project_record import ProjectRecord
+from vibey.application.engine.models.defer import Defer
+from vibey.application.engine.models.engine_failover_wiring import EngineFailoverWiring
+from vibey.application.engine.models.queue import Queue
+from vibey.application.engine.services.engine_health_service import EngineHealthService
+from vibey.application.engine.services.engine_selector import EngineSelector
+from vibey.application.engine.services.rotation_recording_handler import RotationRecordingHandler
+from vibey.application.engine.services.selecting_engine_provider import SelectingEngineProvider
+from vibey.bootstrap.engine.models.app_resources import AppResources
+from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
+from vibey.domain.engine.models.effort import Effort
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.job_requirement import JobRequirement
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.services.job import Job
+from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
+    ClaudeloopLocalDescriptors,
 )
-from vibey.application.worker import Defer, Outcome
-from vibey.bootstrap import ENGINE_FAILOVER_SEAMS, AppResources, build_app, migrations_dir
-from vibey.domain.effort import Effort
-from vibey.domain.engine import EngineId, JobRequirement
-from vibey.domain.job import idempotency_key
-from vibey.domain.ledger import EventKind
-from vibey.domain.phase import Phase
-from vibey.infrastructure.engines.descriptors import BY_ENGINE_ID
-from vibey.infrastructure.engines.scripted import ScriptedEngine
+from vibey.infrastructure.engine.services.scripted_engine import ScriptedEngine
 
 pytestmark = pytest.mark.system
 ROLES = TestDatabaseRoles.from_environ(os.environ)
@@ -58,7 +64,7 @@ def _an_empty_schema_the_application_role_runs_on(monkeypatch: pytest.MonkeyPatc
             await conn.execute("CREATE SCHEMA public")
         finally:
             await conn.close()
-        await ROLES.restore(owner, migrations_dir())
+        await ROLES.restore(owner, BootstrapSupport.migrations_dir())
 
     asyncio.run(fresh())
     monkeypatch.setenv("VIBEY_PG_URL", ROLES.app_dsn(owner))
@@ -82,7 +88,7 @@ class CapacityRejectedInner:
     def __init__(self, retry_at: datetime) -> None:
         self.retry_at = retry_at
 
-    async def handle(self, job: JobRecord) -> Outcome:
+    async def handle(self, job: JobRecord) -> Queue.Outcome:
         return Defer(self.retry_at, "capacity rejection", capacity=True)
 
 
@@ -113,7 +119,8 @@ async def _rig(resources: AppResources, tmp_path: Path, engines: tuple[EngineId,
     clock = TestClock()
     adapters = {
         engine_id: ScriptedEngine(
-            descriptor=BY_ENGINE_ID[engine_id], base_dir=tmp_path / engine_id.value
+            descriptor=ClaudeloopLocalDescriptors.by_engine_id()[engine_id],
+            base_dir=tmp_path / engine_id.value,
         )
         for engine_id in engines
     }
@@ -125,9 +132,9 @@ async def _rig(resources: AppResources, tmp_path: Path, engines: tuple[EngineId,
     selector = EngineSelector(
         health_service=health,
         cursor_repository=resources.rotation_cursors,
-        descriptors=BY_ENGINE_ID,
+        descriptors=ClaudeloopLocalDescriptors.by_engine_id(),
     )
-    wiring = ENGINE_FAILOVER_SEAMS.compose(
+    wiring = BootstrapSupport.engine_failover_seams().compose(
         store=resources.failover_store,
         ledger=resources.ledger,
         gates=resources.gates,
@@ -172,7 +179,7 @@ async def _claim(rig: Rig, item: str) -> JobRecord:
             cycle=rig.project.cycle,
             phase=Phase.BUILD,
             kind="build.implement",
-            idempotency_key=idempotency_key(pid, rig.project.cycle, "build.implement", item),
+            idempotency_key=Job.idempotency_key(pid, rig.project.cycle, "build.implement", item),
             work_item_id=item,
             payload={"title": item, "base_ref": "HEAD"},
             requirement={"effort": "medium"},
@@ -191,7 +198,7 @@ async def _kinds(rig: Rig) -> list[EventKind]:
     return [event.kind for event in events if event.kind.name.startswith("ENGINE_")]
 
 
-async def _reject_paid(rig: Rig, job: JobRecord, window: timedelta) -> Outcome:
+async def _reject_paid(rig: Rig, job: JobRecord, window: timedelta) -> Queue.Outcome:
     assert rig.wiring.coordinator is not None
     handler = RotationRecordingHandler(
         inner=CapacityRejectedInner(rig.clock.now() + window),
@@ -213,7 +220,7 @@ async def test_a_paid_capacity_rejection_fails_over_to_the_sovereign_engine_and_
     tmp_path: Path,
 ) -> None:
     engines = (EngineId.CLAUDELOOP, EngineId.CODEXLOOP, EngineId.GPTOSSLOOP)
-    async with build_app() as resources:
+    async with BootstrapSupport.build_app() as resources:
         rig = await _rig(resources, tmp_path, engines)
         first = await _claim(rig, "item-1")
 
@@ -253,7 +260,7 @@ async def test_a_paid_capacity_rejection_fails_over_to_the_sovereign_engine_and_
         selector = EngineSelector(
             health_service=rig.health,
             cursor_repository=resources.rotation_cursors,
-            descriptors=BY_ENGINE_ID,
+            descriptors=ClaudeloopLocalDescriptors.by_engine_id(),
         )
         await asyncio.sleep(2.5)  # the selector reads the real clock; the 2 s window must pass
         chosen, _ = await selector.select_engine(
@@ -267,7 +274,7 @@ async def test_a_paid_capacity_rejection_fails_over_to_the_sovereign_engine_and_
 async def test_with_the_sovereign_engine_switched_off_nothing_is_recorded_and_rotation_is_unchanged(
     tmp_path: Path,
 ) -> None:
-    async with build_app() as resources:
+    async with BootstrapSupport.build_app() as resources:
         rig = await _rig(resources, tmp_path, (EngineId.CLAUDELOOP, EngineId.CODEXLOOP))
         first = await _claim(rig, "item-1")
 

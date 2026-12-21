@@ -1,7 +1,7 @@
 ---
 id: skill-full-threat-model-document-structure-ce10b37165
 purpose: full threat model document structure
-source: src/vibey_tools/skills/plugins/security-principles/skills/threat-modeling-playbook/SKILL.md
+source: plugins/security-principles/skills/threat-modeling-playbook/SKILL.md
 requires: ["skill-practical-stride-in-agile-sprints-a8bb621a6a"]
 links: ["skill-risk-rating-using-cvss-and-epss-together-c875d533c2"]
 ---

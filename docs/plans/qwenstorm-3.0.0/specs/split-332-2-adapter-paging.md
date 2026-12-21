@@ -5,7 +5,7 @@ fix(gh): the Forgejo and GitLab adapters page every listing and read Forgejo's r
 
 ## Why
 Sub-doctrine 8.b makes self-hosted Forgejo the default forge
-(`src/vibey_tools/gh/docs/doctrines.md:138`), and vibey-gh's own default is
+(`docs/governance/doctrines.md:138`), and vibey-gh's own default is
 `[platform] kind = "forgejo"` (`vibey_gh/config.py:288`). The clean-repo survey already asks the
 Forgejo adapter for open heads and releases (`vibey_gh/tidy.py:130`, `:151`), and that adapter
 reads the wrong fields and never pages:
@@ -206,9 +206,9 @@ lane adds, and on the adapter knowing its host (the selector knows it at
    `test/test_platform.py` pass unmodified.
 
 ## Where to change
-Every path in this spec is relative to `src/vibey_tools/gh/` (the vibey-gh tenant, package
+Every path in this spec is relative to `src/vibey/infrastructure/gh/` (the vibey-gh tenant, package
 `vibey_gh`) unless it starts with `src/` or `.github/`; the check block starts with
-`cd src/vibey_tools/gh`. Line anchors are those of the storm integration branch at `4317cff6`;
+`cd src/vibey/infrastructure/gh`. Line anchors are those of the storm integration branch at `4317cff6`;
 child lane 1 (`split-332-1-transport-seams`) changed only the transports, `forge.py`, the
 interfaces and the tests, so every anchor in the adapters and the selector still holds (test-file
 anchors are handled where they are named).
@@ -236,7 +236,7 @@ with the provenance header line, copied byte for byte from `vibey_gh/forge.py:1`
 `# Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).`
 
 ## Acceptance criteria
-- [ ] `python -m pytest -q` (run in `src/vibey_tools/gh`) passes with 100% line and branch
+- [ ] `python -m pytest -q` (run in `src/vibey/infrastructure/gh`) passes with 100% line and branch
       coverage of `vibey_gh`.
 - [ ] `test/test_forge_github.py`, `test/test_tidy.py` and `test/test_platform.py` pass and
       `git diff --stat` shows none of them.
@@ -446,7 +446,7 @@ The GitLab assertions in `test_gitlab_adapter_covers_list_and_mutation_paths` ne
 
 ## Checks the lane must run (all must pass)
 ```bash
-cd src/vibey_tools/gh
+cd src/vibey/infrastructure/gh
 python -c "import vibey_gh" || python -m pip install -e ".[dev]"
 python -m pytest -q --no-cov test/test_forge_foundation.py test/test_forge_adapters.py test/test_platform.py test/test_forge_github.py test/test_tidy.py
 python -m pytest -q                                   # whole suite, 100% line+branch of vibey_gh

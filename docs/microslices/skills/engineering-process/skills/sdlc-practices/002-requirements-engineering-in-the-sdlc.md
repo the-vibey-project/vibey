@@ -1,7 +1,7 @@
 ---
 id: skill-requirements-engineering-in-the-sdlc-f1b5518a27
 purpose: requirements engineering in the sdlc
-source: src/vibey_tools/skills/plugins/engineering-process/skills/sdlc-practices/SKILL.md
+source: plugins/engineering-process/skills/sdlc-practices/SKILL.md
 requires: ["skill-model-selection-d0917f5661"]
 links: ["skill-architecture-as-a-continuous-concern-05f42ce907"]
 ---

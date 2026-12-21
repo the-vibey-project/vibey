@@ -39,7 +39,7 @@ and its packaging; the run store, runner, CLI, driver and doctor follow in their
    integration `d3b4a388`) and change: `name = "vscodeloop"`; `description = "A contract-preserving Vibey runner that drives Code - OSS (VSCodium) agent sessions."`;
    keywords `["ai-agent", "coding-agent", "vscode", "vscodium", "vibey"]`; `dependencies =
    ["typer>=0.12"]` (NO `vibey-runners-common`: it is not on an index, ADR-0037 — see the
-   comment at `src/vibey_runners/claude/pyproject.toml:53-56`, copy it); dev extras add
+   comment at `pyproject.toml:53-56`, copy it); dev extras add
    `"pytest-asyncio>=0.24"`; **no `[project.scripts]` yet** (lane `loops-vscodeloop-cli` adds
    it with the CLI); `packages = ["src/vscodeloop"]`; mypy `packages = ["vscodeloop"]`;
    `addopts = "--cov=vscodeloop --cov-branch --cov-report=term-missing --cov-fail-under=100"`;
@@ -122,14 +122,14 @@ and its packaging; the run store, runner, CLI, driver and doctor follow in their
        test: 'python -m pytest -q'
      ```
      (the 3.13 and 3.14 rows have no `static`, like qwen's).
-   - `src/vibey_runners/common/pyproject.toml` "Shared code depends on no concrete runner"
+   - `pyproject.toml` "Shared code depends on no concrete runner"
      `forbidden_modules`: add `"vscodeloop"`.
    - Run `uv lock` (the workspace glob `src/vibey_runners/*` registers the member,
      `pyproject.toml:251`), and commit `uv.lock`.
 
 ## Where to change
 The new tenant files in behaviour 1; `pyproject.toml`; `deploy/docker/Dockerfile`;
-`.github/workflows/ci.yml`; `src/vibey_runners/common/pyproject.toml`; `uv.lock`.
+`.github/workflows/ci.yml`; `pyproject.toml`; `uv.lock`.
 
 ## Acceptance criteria
 - [ ] `cd src/vibey_runners/vscode && pip install -e ../common && pip install -e ".[dev]" && python -m pytest -q` passes at 100% branch coverage (the addopts floor).

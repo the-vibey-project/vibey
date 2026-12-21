@@ -1,7 +1,7 @@
 ---
 id: skill-16-intelligence-d9ba3b3a8e
 purpose: 16 intelligence
-source: src/vibey_tools/skills/plugins/military-science-and-national-defence/skills/mil-force-structure-logistics-doctrine-intel-and-procurement/SKILL.md
+source: plugins/military-science-and-national-defence/skills/mil-force-structure-logistics-doctrine-intel-and-procurement/SKILL.md
 requires: ["skill-15-doctrine-and-institutional-learning-c13fc9e7c5"]
 links: ["skill-17-command-and-control-77b699fe69"]
 ---

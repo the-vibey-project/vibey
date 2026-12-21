@@ -1,7 +1,7 @@
 ---
 id: skill-19-rendering-9c43e9314b
 purpose: 19 rendering
-source: src/vibey_tools/skills/plugins/editors-ide-extension-development/skills/editor-internals-buffers-rendering-and-performance/SKILL.md
+source: plugins/editors-ide-extension-development/skills/editor-internals-buffers-rendering-and-performance/SKILL.md
 requires: ["skill-18-text-buffer-data-structures-47a1c4ed3f"]
 links: ["skill-20-indexing-and-code-intelligence-a3836f583c"]
 ---

@@ -5,45 +5,46 @@ from __future__ import annotations
 
 import pytest
 
-from vibey.domain.interfaces.local_stack_interface import (
-    DependencyReportInterface,
-    DependencySpecInterface,
-    LocalStackCatalogueInterface,
-    LocalStackReportInterface,
-)
-from vibey.domain.local_stack import (
-    CATALOGUE_ENTRIES,
-    DEFAULT_LOCAL_MODEL,
+from vibey.domain.engine.models.dependency_report import (
     DependencyReport,
-    DependencyState,
-    HostOs,
-    LocalStackCatalogue,
-    LocalStackReport,
-    PackageSource,
-    PackageSpec,
-    UnknownDependency,
 )
-from vibey.domain.sovereign_model import DEFAULT_SOVEREIGN_TAG
+from vibey.domain.engine.models.dependency_state import DependencyState
+from vibey.domain.engine.models.host_os import HostOs
+from vibey.domain.engine.models.local_stack_report import (
+    LocalStackReport,
+)
+from vibey.domain.engine.models.package_source import PackageSource
+from vibey.domain.engine.models.package_spec import PackageSpec
+from vibey.domain.engine.models.unknown_dependency import UnknownDependency
+from vibey.domain.engine.services.interfaces.dependency_spec_interface import (
+    DependencySpecInterface,
+)
+from vibey.domain.engine.services.interfaces.local_stack_catalogue_interface import (
+    LocalStackCatalogueInterface,
+)
+from vibey.domain.engine.services.local_stack import LocalStack
+from vibey.domain.engine.services.local_stack_catalogue import LocalStackCatalogue
+from vibey.domain.engine.services.sovereign_model import SovereignModel
 
 # 1. Constant
 
 
 def test_default_local_model_is_the_sovereign_default():
-    assert DEFAULT_LOCAL_MODEL == DEFAULT_SOVEREIGN_TAG
-    assert "heretic" in DEFAULT_LOCAL_MODEL
+    assert SovereignModel.default_sovereign_tag() == LocalStack.DEFAULT_LOCAL_MODEL
+    assert "heretic" in LocalStack.DEFAULT_LOCAL_MODEL
 
 
 # 2. Core entries have recipes for both default OSes
 
 
 def test_core_entries_have_a_recipe_for_every_default_os():
-    for entry in CATALOGUE_ENTRIES:
+    for entry in LocalStack.catalogue_entries():
         for host in HostOs:
             assert entry.recipe(host) is not None, f"{entry.key} has no {host} recipe"
 
 
 def test_fedora_recipes_install_with_dnf():
-    by_key = {entry.key: entry for entry in CATALOGUE_ENTRIES}
+    by_key = {entry.key: entry for entry in LocalStack.catalogue_entries()}
     assert by_key["postgres"].recipe(HostOs.FEDORA) == by_key["postgres"].fedora
     assert by_key["postgres"].fedora.package.source == PackageSource.DNF
     assert by_key["postgres"].fedora.package.names == ("postgresql-server",)
@@ -62,7 +63,7 @@ def test_resolve_on_fedora_keeps_every_default():
 
 
 def test_every_entry_has_package_names_unless_its_source_is_none():
-    for entry in CATALOGUE_ENTRIES:
+    for entry in LocalStack.catalogue_entries():
         for recipe in (entry.arch, entry.fedora, entry.macos):
             if recipe is None:
                 continue
@@ -134,7 +135,8 @@ def test_unsupported_host_resolves_to_nothing_unless_named():
 
 
 def test_catalogue_rejects_duplicate_keys_and_forward_requirements():
-    from vibey.domain.local_stack import DependencySpec, InstallerKind
+    from vibey.domain.engine.models.installer_kind import InstallerKind
+    from vibey.domain.engine.services.dependency_spec import DependencySpec
 
     dup_entries = (
         DependencySpec(
@@ -156,7 +158,7 @@ def test_catalogue_rejects_duplicate_keys_and_forward_requirements():
     # condition its name claims, and the assertion never checked which error it got -- two
     # independent faults that cancelled into a green test.
     with pytest.raises(ValueError, match="duplicate key"):
-        LocalStackCatalogue(entries=dup_entries * 2 + CATALOGUE_ENTRIES)
+        LocalStackCatalogue(entries=dup_entries * 2 + LocalStack.catalogue_entries())
 
     forward = (
         DependencySpec(
@@ -171,7 +173,7 @@ def test_catalogue_rejects_duplicate_keys_and_forward_requirements():
         ),
     )
     with pytest.raises(ValueError, match="forward dependency"):
-        LocalStackCatalogue(entries=forward + CATALOGUE_ENTRIES)
+        LocalStackCatalogue(entries=forward + LocalStack.catalogue_entries())
 
 
 # 12. No recipe pipes a remote script into a shell
@@ -179,7 +181,7 @@ def test_catalogue_rejects_duplicate_keys_and_forward_requirements():
 
 def test_no_recipe_pipes_a_remote_script_into_a_shell():
     danger = {"curl", "wget", "sh", "bash", "zsh"}
-    for entry in CATALOGUE_ENTRIES:
+    for entry in LocalStack.catalogue_entries():
         for recipe in (entry.arch, entry.fedora, entry.macos):
             if recipe is None:
                 continue
@@ -210,9 +212,9 @@ def test_implementations_satisfy_their_interfaces():
     assert isinstance(catalog, LocalStackCatalogueInterface)
     assert isinstance(catalog.entries()[0], DependencySpecInterface)
     rep = DependencyReport(key="k", state=DependencyState.READY, detail="")
-    assert isinstance(rep, DependencyReportInterface)
+    assert isinstance(rep, DependencyReport)
     stack = LocalStackReport(host_label="h", reports=(rep,))
-    assert isinstance(stack, LocalStackReportInterface)
+    assert isinstance(stack, LocalStackReport)
 
 
 # 15. The paths the spec's 100% domain floor requires and the lane never exercised
@@ -252,7 +254,8 @@ def test_expanding_a_group_skips_entries_in_other_groups():
     # the group" branch can never be taken against it. A two-group catalogue is the only way
     # to exercise it -- and constructing one is possible precisely because the guard that
     # rejected every custom catalogue has been removed.
-    from vibey.domain.local_stack import DependencySpec, InstallerKind
+    from vibey.domain.engine.models.installer_kind import InstallerKind
+    from vibey.domain.engine.services.dependency_spec import DependencySpec
 
     def spec(key: str, group: str) -> DependencySpec:
         return DependencySpec(

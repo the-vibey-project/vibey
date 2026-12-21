@@ -1,7 +1,7 @@
 ---
 id: skill-component-and-interaction-patterns-8ecf9a6773
 purpose: component and interaction patterns
-source: src/vibey_tools/skills/plugins/frontend-design/skills/graphic-ux-ui-design/SKILL.md
+source: plugins/frontend-design/skills/graphic-ux-ui-design/SKILL.md
 requires: ["skill-visual-design-fundamentals-d7d4e76546"]
 links: ["skill-accessibility-and-inclusive-design-797cb256bc"]
 ---

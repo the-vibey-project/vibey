@@ -1,7 +1,7 @@
 ---
 id: skill-1-boot-and-initialization-6e057344a9
 purpose: 1 boot and initialization
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-b-linux-macos-internals-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-b-linux-macos-internals-deep-dive/SKILL.md
 requires: ["skill-scope-2d3e18b68f"]
 links: ["skill-2-linux-kernel-e506b9d569"]
 ---

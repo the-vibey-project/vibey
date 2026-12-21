@@ -1,7 +1,7 @@
 ---
 id: skill-21-alcohol-ethanol-23bca96aa5
 purpose: 21 alcohol ethanol
-source: src/vibey_tools/skills/plugins/physical-security-self-defense-and-firearms/skills/physsec-alcohol-tobacco-and-cannabis/SKILL.md
+source: plugins/physical-security-self-defense-and-firearms/skills/physsec-alcohol-tobacco-and-cannabis/SKILL.md
 requires: ["skill-20-cannabis-45eb94b6eb"]
 links: ["skill-22-tobacco-and-nicotine-f82870ddbe"]
 ---

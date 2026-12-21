@@ -1,7 +1,7 @@
 ---
 id: skill-8-fine-tuning-and-adaptation-fc6de13deb
 purpose: 8 fine tuning and adaptation
-source: src/vibey_tools/skills/plugins/machine-learning/skills/ml-deep-learning-and-training/SKILL.md
+source: plugins/machine-learning/skills/ml-deep-learning-and-training/SKILL.md
 requires: ["skill-7-training-at-scale-9b995b1d59"]
 links: []
 ---

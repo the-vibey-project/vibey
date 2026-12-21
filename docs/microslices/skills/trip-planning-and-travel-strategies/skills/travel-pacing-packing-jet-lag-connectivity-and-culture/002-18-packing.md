@@ -1,7 +1,7 @@
 ---
 id: skill-18-packing-2e3ca28ccb
 purpose: 18 packing
-source: src/vibey_tools/skills/plugins/trip-planning-and-travel-strategies/skills/travel-pacing-packing-jet-lag-connectivity-and-culture/SKILL.md
+source: plugins/trip-planning-and-travel-strategies/skills/travel-pacing-packing-jet-lag-connectivity-and-culture/SKILL.md
 requires: ["skill-17-itinerary-pacing-3b688aca7c"]
 links: ["skill-19-jet-lag-f5fd37ad8a"]
 ---

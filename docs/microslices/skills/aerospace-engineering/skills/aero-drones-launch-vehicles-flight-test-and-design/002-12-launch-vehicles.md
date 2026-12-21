@@ -1,7 +1,7 @@
 ---
 id: skill-12-launch-vehicles-8f651432d9
 purpose: 12 launch vehicles
-source: src/vibey_tools/skills/plugins/aerospace-engineering/skills/aero-drones-launch-vehicles-flight-test-and-design/SKILL.md
+source: plugins/aerospace-engineering/skills/aero-drones-launch-vehicles-flight-test-and-design/SKILL.md
 requires: ["skill-11-drones-and-uas-da120ed3aa"]
 links: ["skill-13-flight-test-and-certification-76d2ba78e8"]
 ---

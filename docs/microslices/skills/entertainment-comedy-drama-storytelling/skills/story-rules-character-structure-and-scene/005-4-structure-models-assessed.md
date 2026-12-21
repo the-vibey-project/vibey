@@ -1,7 +1,7 @@
 ---
 id: skill-4-structure-models-assessed-68c5beca8a
 purpose: 4 structure models assessed
-source: src/vibey_tools/skills/plugins/entertainment-comedy-drama-storytelling/skills/story-rules-character-structure-and-scene/SKILL.md
+source: plugins/entertainment-comedy-drama-storytelling/skills/story-rules-character-structure-and-scene/SKILL.md
 requires: ["skill-3-character-and-desire-02bda03997"]
 links: ["skill-5-the-scene-58faf02f05"]
 ---

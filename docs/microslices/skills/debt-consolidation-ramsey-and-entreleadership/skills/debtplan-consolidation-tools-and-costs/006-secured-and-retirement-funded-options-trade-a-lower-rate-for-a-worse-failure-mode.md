@@ -1,7 +1,7 @@
 ---
 id: skill-secured-and-retirement-funded-options-trade-a-lower-rate-for-a-worse-failure-mode-f3c2614665
 purpose: secured and retirement funded options trade a lower rate for a worse failure mode
-source: src/vibey_tools/skills/plugins/debt-consolidation-ramsey-and-entreleadership/skills/debtplan-consolidation-tools-and-costs/SKILL.md
+source: plugins/debt-consolidation-ramsey-and-entreleadership/skills/debtplan-consolidation-tools-and-costs/SKILL.md
 requires: ["skill-personal-loans-the-term-matters-as-much-as-the-rate-2f3ba212be"]
 links: ["skill-nonprofit-debt-management-plans-real-rate-relief-with-south-carolina-price-caps-cdc0296c36"]
 ---

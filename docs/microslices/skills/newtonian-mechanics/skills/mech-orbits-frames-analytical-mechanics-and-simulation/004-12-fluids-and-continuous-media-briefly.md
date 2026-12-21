@@ -1,7 +1,7 @@
 ---
 id: skill-12-fluids-and-continuous-media-briefly-000b91a9ec
 purpose: 12 fluids and continuous media briefly
-source: src/vibey_tools/skills/plugins/newtonian-mechanics/skills/mech-orbits-frames-analytical-mechanics-and-simulation/SKILL.md
+source: plugins/newtonian-mechanics/skills/mech-orbits-frames-analytical-mechanics-and-simulation/SKILL.md
 requires: ["skill-11-lagrangian-and-hamiltonian-mechanics-b2f24e954f"]
 links: ["skill-13-chaos-and-the-limits-of-prediction-7cad17b655"]
 ---

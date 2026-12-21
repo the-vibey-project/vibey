@@ -1,7 +1,7 @@
 ---
 id: skill-rag-security-pattern-d327e92958
 purpose: rag security pattern
-source: src/vibey_tools/skills/plugins/security-principles/skills/ai-era-security/SKILL.md
+source: plugins/security-principles/skills/ai-era-security/SKILL.md
 requires: ["skill-threat-modeling-reference-stride-applied-to-ai-agents-6b9d6c6fee"]
 links: ["skill-eu-ai-act-compliance-checklist-cdc9bcd4c9"]
 ---

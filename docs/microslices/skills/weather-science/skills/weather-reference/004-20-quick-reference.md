@@ -1,7 +1,7 @@
 ---
 id: skill-20-quick-reference-da80c0ac31
 purpose: 20 quick reference
-source: src/vibey_tools/skills/plugins/weather-science/skills/weather-reference/SKILL.md
+source: plugins/weather-science/skills/weather-reference/SKILL.md
 requires: ["skill-19-books-329d58ab1a"]
 links: ["skill-21-method-1524cfa121"]
 ---

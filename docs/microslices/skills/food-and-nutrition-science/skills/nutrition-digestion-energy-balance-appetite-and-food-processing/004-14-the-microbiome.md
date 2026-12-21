@@ -1,7 +1,7 @@
 ---
 id: skill-14-the-microbiome-c1f243d49e
 purpose: 14 the microbiome
-source: src/vibey_tools/skills/plugins/food-and-nutrition-science/skills/nutrition-digestion-energy-balance-appetite-and-food-processing/SKILL.md
+source: plugins/food-and-nutrition-science/skills/nutrition-digestion-energy-balance-appetite-and-food-processing/SKILL.md
 requires: ["skill-13-appetite-regulation-6b0a5b6e36"]
 links: ["skill-15-food-composition-and-processing-5efad90a77"]
 ---

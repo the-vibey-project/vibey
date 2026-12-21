@@ -321,4 +321,4 @@ three files `install` wrote; it also unloads the heartbeat timer and moves its p
 Edit `[runners]` (or `[pr_automation.fallback]`) in a pull request, then after it merges
 repeat steps 4 and 6. `uv run vibey-gh runner check` reports a host that has not caught up
 as `drift:`. The supervisor, Dockerfile and entrypoint templates live in
-`src/vibey_tools/gh/vibey_gh/templates/runner/`. Do not edit the installed copies.
+`src/vibey/infrastructure/gh/templates/runner/`. Do not edit the installed copies.

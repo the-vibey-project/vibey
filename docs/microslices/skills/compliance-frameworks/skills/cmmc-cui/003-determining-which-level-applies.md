@@ -1,7 +1,7 @@
 ---
 id: skill-determining-which-level-applies-6f5fabfa5e
 purpose: determining which level applies
-source: src/vibey_tools/skills/plugins/compliance-frameworks/skills/cmmc-cui/SKILL.md
+source: plugins/compliance-frameworks/skills/cmmc-cui/SKILL.md
 requires: ["skill-cmmc-2-0-model-overview-64693050f9"]
 links: ["skill-cui-identification-and-handling-4cebfae025"]
 ---

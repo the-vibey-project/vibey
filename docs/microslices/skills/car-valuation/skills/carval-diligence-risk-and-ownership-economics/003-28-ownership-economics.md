@@ -1,7 +1,7 @@
 ---
 id: skill-28-ownership-economics-67f7c5c5b2
 purpose: 28 ownership economics
-source: src/vibey_tools/skills/plugins/car-valuation/skills/carval-diligence-risk-and-ownership-economics/SKILL.md
+source: plugins/car-valuation/skills/carval-diligence-risk-and-ownership-economics/SKILL.md
 requires: ["skill-27-fraud-and-scam-patterns-f184046b16"]
 links: ["skill-29-specialty-cases-ee0de2a1ec"]
 ---

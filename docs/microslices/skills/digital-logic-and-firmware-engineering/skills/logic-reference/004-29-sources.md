@@ -1,7 +1,7 @@
 ---
 id: skill-29-sources-940bdb0e3f
 purpose: 29 sources
-source: src/vibey_tools/skills/plugins/digital-logic-and-firmware-engineering/skills/logic-reference/SKILL.md
+source: plugins/digital-logic-and-firmware-engineering/skills/logic-reference/SKILL.md
 requires: ["skill-28-numbers-1ea9d4e624"]
 links: ["skill-30-quick-reference-b696dfabf0"]
 ---

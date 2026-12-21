@@ -1,7 +1,7 @@
 ---
 id: skill-13-comparative-architecture-463771aae3
 purpose: 13 comparative architecture
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/linux-ubuntu-arch-fedora-macos-internals-research/SKILL.md
+source: plugins/research-deep-dives/skills/linux-ubuntu-arch-fedora-macos-internals-research/SKILL.md
 requires: ["skill-12-macos-system-extensions-security-and-testing-ffe1d44418"]
 links: ["skill-14-creating-a-new-os-cb0f6986ba"]
 ---

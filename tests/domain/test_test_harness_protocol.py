@@ -13,32 +13,43 @@ from uuid import UUID
 
 import pytest
 
-from vibey.domain import test_harness as th
-from vibey.domain import test_harness_protocol as thp
-from vibey.domain.errors import VibeyError
-from vibey.domain.interfaces import test_harness_protocol_interface as ti
+from vibey.domain.engine.contracts.malformed_test_harness_message import MalformedTestHarnessMessage
+from vibey.domain.engine.contracts.test_run_request import TestRunRequest
+from vibey.domain.engine.models.answer_status import AnswerStatus
+from vibey.domain.engine.models.gate_report import GateReport
+from vibey.domain.engine.models.test_environment import TestEnvironment
+from vibey.domain.engine.models.test_outcome import TestOutcome
+from vibey.domain.engine.models.test_run_result import TestRunResult
+from vibey.domain.engine.models.test_selection import TestSelection
+from vibey.domain.engine.models.vibey_error import VibeyError
+from vibey.domain.engine.services.coverage_gate import CoverageGate
+from vibey.domain.engine.services.interfaces.test_harness_codec_interface import (
+    TestHarnessCodecInterface,
+)
+from vibey.domain.engine.services.test_harness_codec import TestHarnessCodec
+from vibey.domain.engine.services.test_harness_protocol import TestHarnessProtocol
 
-CODEC = thp.TestHarnessCodec()
+CODEC = TestHarnessCodec()
 T0 = datetime(2026, 9, 22, 12, 0, tzinfo=UTC)
 RID = UUID("11111111-1111-1111-1111-111111111111")
 RUN = UUID("22222222-2222-2222-2222-222222222222")
 ENV = (("VIBEY_TEST_DATABASE_URL", "postgresql://u@h/db"),)
 
 
-def _environment(values: tuple[tuple[str, str], ...]) -> th.TestEnvironment:
-    return th.TestEnvironment.from_values(
+def _environment(values: tuple[tuple[str, str], ...]) -> TestEnvironment:
+    return TestEnvironment.from_values(
         python="cpython-3.12.7", distributions="dddd", database="17.2", values=list(values)
     )
 
 
-def _request(**change: object) -> thp.TestRunRequest:
+def _request(**change: object) -> TestRunRequest:
     fields: dict[str, object] = {
         "request_id": RID,
         "cwd": "/abs/tree",
-        "selection": th.TestSelection(
+        "selection": TestSelection(
             ("uv", "run", "--no-sync", "pytest"),
             ("-q",),
-            (th.CoverageGate("src/vibey/domain/*", 100),),
+            (CoverageGate("src/vibey/domain/*", 100),),
         ),
         "environment": _environment(ENV),
         "env": ENV,
@@ -48,34 +59,34 @@ def _request(**change: object) -> thp.TestRunRequest:
         "start_by": T0 + timedelta(hours=1),
         "requester": "adam@laptop:4242",
     }
-    return thp.TestRunRequest(**{**fields, **change})  # type: ignore[arg-type]
+    return TestRunRequest(**{**fields, **change})  # type: ignore[arg-type]
 
 
-def _result(**change: object) -> thp.TestRunResult:
+def _result(**change: object) -> TestRunResult:
     fields: dict[str, object] = {
         "request_id": RID,
-        "status": thp.AnswerStatus.EXECUTED,
+        "status": AnswerStatus.EXECUTED,
         "backend": "local",
         "run_id": RUN,
         "key": "kkkk",
-        "outcome": th.TestOutcome.PASSED,
+        "outcome": TestOutcome.PASSED,
         "exit_code": 0,
         "flaky": False,
         "flaky_runs": (),
         "recorded_at": T0,
         "tested_tree": "wt1:abc",
         "output_tail": "ok",
-        "gate_reports": (thp.GateReport("src/vibey/domain/*", 100, True, 0, "100%"),),
+        "gate_reports": (GateReport("src/vibey/domain/*", 100, True, 0, "100%"),),
         "detail": "",
         "log_path": "/logs/x.log",
     }
-    return thp.TestRunResult(**{**fields, **change})  # type: ignore[arg-type]
+    return TestRunResult(**{**fields, **change})  # type: ignore[arg-type]
 
 
-def _empty_result() -> thp.TestRunResult:
+def _empty_result() -> TestRunResult:
     """Every optional field `None`, as a saturated answer carries them."""
     return _result(
-        status=thp.AnswerStatus.SATURATED,
+        status=AnswerStatus.SATURATED,
         run_id=None,
         key=None,
         outcome=None,
@@ -112,14 +123,14 @@ def test_the_encoded_request_has_the_documented_shape() -> None:
     "result",
     [
         _result(),
-        _result(status=thp.AnswerStatus.REUSED, flaky=True, flaky_runs=("a", "b"), exit_code=1),
-        _result(status=thp.AnswerStatus.PARKED, key=None, outcome=None, exit_code=None),
+        _result(status=AnswerStatus.REUSED, flaky=True, flaky_runs=("a", "b"), exit_code=1),
+        _result(status=AnswerStatus.PARKED, key=None, outcome=None, exit_code=None),
         _empty_result(),
-        _result(status=thp.AnswerStatus.STILL_RUNNING, outcome=None, key=None, exit_code=None),
+        _result(status=AnswerStatus.STILL_RUNNING, outcome=None, key=None, exit_code=None),
     ],
     ids=["executed", "reused", "parked", "saturated", "still_running"],
 )
-def test_result_round_trip_for_each_status(result: thp.TestRunResult) -> None:
+def test_result_round_trip_for_each_status(result: TestRunResult) -> None:
     assert CODEC.from_bytes(CODEC.to_bytes(result)) == result
     assert CODEC.decode(CODEC.encode(result)) == result
 
@@ -147,7 +158,7 @@ def test_the_public_helpers_round_trip() -> None:
     assert CODEC.decode_selection(CODEC.encode_selection(request.selection)) == request.selection
     environment = CODEC.decode_environment(CODEC.encode_environment(request.environment))
     assert environment == request.environment
-    report = thp.GateReport("a", 1, False, 2, "x")
+    report = GateReport("a", 1, False, 2, "x")
     assert CODEC.decode_gate_report(CODEC.encode_gate_report(report)) == report
 
 
@@ -174,7 +185,7 @@ def _drop(raw: dict[str, object], path: str) -> dict[str, object]:
 
 _REQ = CODEC.encode(_request())
 _RES = CODEC.encode(_result())
-_REPORT = CODEC.encode_gate_report(thp.GateReport("a", 1, True, 0, ""))
+_REPORT = CODEC.encode_gate_report(GateReport("a", 1, True, 0, ""))
 
 _MALFORMED: list[tuple[str, dict[str, object]]] = [
     ("unknown schema", _set(_REQ, "schema", "vibey.test.request/2")),
@@ -227,14 +238,14 @@ _MALFORMED: list[tuple[str, dict[str, object]]] = [
     "raw", [raw for _, raw in _MALFORMED], ids=[name for name, _ in _MALFORMED]
 )
 def test_decode_rejects_each_malformation(raw: dict[str, object]) -> None:
-    with pytest.raises(thp.MalformedTestHarnessMessage):
+    with pytest.raises(MalformedTestHarnessMessage):
         CODEC.decode(raw)
-    with pytest.raises(thp.MalformedTestHarnessMessage):
+    with pytest.raises(MalformedTestHarnessMessage):
         CODEC.from_bytes(json.dumps(raw).encode())
 
 
 def test_a_constructor_error_is_chained_as_the_cause() -> None:
-    with pytest.raises(thp.MalformedTestHarnessMessage) as raised:
+    with pytest.raises(MalformedTestHarnessMessage) as raised:
         CODEC.decode(_set(_REQ, "cwd", "relative"))
     assert isinstance(raised.value.__cause__, ValueError)
     assert "absolute" in str(raised.value)
@@ -242,7 +253,7 @@ def test_a_constructor_error_is_chained_as_the_cause() -> None:
 
 
 def test_the_public_decoders_wrap_constructor_errors_too() -> None:
-    with pytest.raises(thp.MalformedTestHarnessMessage):
+    with pytest.raises(MalformedTestHarnessMessage):
         CODEC.decode_selection({"command": [], "argv": [], "gates": []})
     unsorted = {
         "python": "p",
@@ -250,9 +261,9 @@ def test_the_public_decoders_wrap_constructor_errors_too() -> None:
         "database": "db",
         "env": [["B", "x"], ["A", "y"]],
     }
-    with pytest.raises(thp.MalformedTestHarnessMessage):
+    with pytest.raises(MalformedTestHarnessMessage):
         CODEC.decode_environment(unsorted)
-    with pytest.raises(thp.MalformedTestHarnessMessage):
+    with pytest.raises(MalformedTestHarnessMessage):
         CODEC.decode_gate_report("not an object")
 
 
@@ -290,11 +301,11 @@ def test_request_other_invariants() -> None:
         ({"run_id": None}, "executed needs"),
         ({"key": None}, "executed needs"),
         ({"outcome": None}, "executed needs"),
-        ({"status": thp.AnswerStatus.REUSED, "run_id": None}, "reused needs"),
-        ({"status": thp.AnswerStatus.REUSED, "outcome": None}, "reused needs"),
-        ({"status": thp.AnswerStatus.PARKED, "run_id": None}, "parked needs run_id"),
-        ({"status": thp.AnswerStatus.SATURATED}, "saturated has no outcome"),
-        ({"status": thp.AnswerStatus.STILL_RUNNING}, "still_running has no outcome"),
+        ({"status": AnswerStatus.REUSED, "run_id": None}, "reused needs"),
+        ({"status": AnswerStatus.REUSED, "outcome": None}, "reused needs"),
+        ({"status": AnswerStatus.PARKED, "run_id": None}, "parked needs run_id"),
+        ({"status": AnswerStatus.SATURATED}, "saturated has no outcome"),
+        ({"status": AnswerStatus.STILL_RUNNING}, "still_running has no outcome"),
         ({"backend": ""}, "backend"),
         ({"recorded_at": datetime(2026, 9, 22, 12, 0)}, "recorded_at"),
     ],
@@ -306,10 +317,10 @@ def test_result_status_consistency(change: dict[str, object], match: str) -> Non
 
 def test_from_bytes_rejects_invalid_json_and_utf8() -> None:
     for data in (b"\xff\xfe", b"{not json", b"", b"[]", b"7", b"null", b'"text"'):
-        with pytest.raises(thp.MalformedTestHarnessMessage):
+        with pytest.raises(MalformedTestHarnessMessage):
             CODEC.from_bytes(data)
 
 
 def test_codec_satisfies_its_interface() -> None:
-    assert isinstance(CODEC, ti.TestHarnessCodecInterface)
-    assert isinstance(thp.TEST_HARNESS_CODEC, ti.TestHarnessCodecInterface)
+    assert isinstance(CODEC, TestHarnessCodecInterface)
+    assert isinstance(TestHarnessProtocol.test_harness_codec(), TestHarnessCodecInterface)

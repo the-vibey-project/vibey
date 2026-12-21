@@ -1,7 +1,7 @@
 ---
 id: skill-9-hardening-onion-services-vanguards-proof-of-work-load-balancing-a0718aa37d
 purpose: 9 hardening onion services vanguards proof of work load balancing
-source: src/vibey_tools/skills/plugins/tor-and-onion-networks/skills/tor-onion-services-and-hardening/SKILL.md
+source: plugins/tor-and-onion-networks/skills/tor-onion-services-and-hardening/SKILL.md
 requires: ["skill-8-onion-services-v3-end-to-end-1df9fb0a83"]
 links: ["skill-where-to-go-next-3478343df8"]
 ---

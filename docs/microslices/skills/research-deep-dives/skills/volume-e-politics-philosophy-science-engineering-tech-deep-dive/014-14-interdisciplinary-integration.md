@@ -1,7 +1,7 @@
 ---
 id: skill-14-interdisciplinary-integration-6cc31afe07
 purpose: 14 interdisciplinary integration
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-e-politics-philosophy-science-engineering-tech-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-e-politics-philosophy-science-engineering-tech-deep-dive/SKILL.md
 requires: ["skill-13-technology-governance-security-and-privacy-78117e53d0"]
 links: ["skill-15-common-errors-3cc7c18129"]
 ---

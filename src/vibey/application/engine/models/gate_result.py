@@ -1,0 +1,17 @@
+# Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True, slots=True)
+class GateResult:
+    """A verification gate's raw subprocess outcome.
+
+    Distinct from `domain.handoff.GateResult`, which is the no-loss gate's
+    verdict -- same word, unrelated concepts.
+    """
+
+    returncode: int
+    stdout: str
+    stderr: str

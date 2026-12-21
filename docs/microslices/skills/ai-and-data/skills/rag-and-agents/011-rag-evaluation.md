@@ -1,7 +1,7 @@
 ---
 id: skill-rag-evaluation-489316c9f0
 purpose: rag evaluation
-source: src/vibey_tools/skills/plugins/ai-and-data/skills/rag-and-agents/SKILL.md
+source: plugins/ai-and-data/skills/rag-and-agents/SKILL.md
 requires: ["skill-advanced-rag-patterns-35d40777d0"]
 links: ["skill-azure-ai-search-deep-dive-91a7480313"]
 ---

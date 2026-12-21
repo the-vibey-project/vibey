@@ -12,13 +12,14 @@ from typing import Any
 
 import pytest
 
-from vibey.application.dto import TrustedRunInputsSettings
-from vibey.application.interfaces.run_inputs_settings_interface import (
+from vibey.application.engine.contracts.trusted_run_inputs_settings import TrustedRunInputsSettings
+from vibey.application.engine.services.interfaces.run_inputs_settings_loader_interface import (
     RunInputsSettingsLoaderInterface,
 )
-from vibey.application.run_inputs_settings import RunInputsSettings, RunInputsSettingsLoader
-from vibey.domain.config import ConfigError
-from vibey.infrastructure.trusted_table_reader import TomlTrustedTableReader
+from vibey.application.engine.services.run_inputs_settings_loader import RunInputsSettingsLoader
+from vibey.domain.engine.models.config_error import ConfigError
+from vibey.domain.engine.models.run_inputs_settings import RunInputsSettings
+from vibey.infrastructure.engine.services.toml_trusted_table_reader import TomlTrustedTableReader
 
 USER = Path("/home/person/.config/vibey/vibey.toml")
 PROJECT = Path("/work/repo/vibey.toml")

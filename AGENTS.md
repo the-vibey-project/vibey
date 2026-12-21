@@ -7,11 +7,11 @@ Built on PostgreSQL and three `*loop` autonomous session runners (claudeloop,
 codexloop, and the local runner that ships as two engines:
 `gptossloop`, the sovereign failover on GPT-OSS 20B, and the opt-in `qwenloop` on
 Qwen), which live in this
-repository under `src/vibey_runners/`. It orchestrates design → build → review with
+repository as the `claudeloop`, `codexloop` and `qwenloop` contexts of `src/vibey/`. It orchestrates design → build → review with
 an optional visual-design interstitial, plus an opt-in deployment stage set
 (`[deploy] enabled = false` by default; default target `openstack`). One package —
 `pip install vibey-engine` delivers the whole engine family, engines and tools
-included (ADR-0037, ADR-0069); the apps it once shipped beside are removed from the tree (ADR-0108). Python 3.12+. The version
+included (ADR-0037, ADR-0069, ADR-0115); the apps it once shipped beside are removed from the tree (ADR-0108). Python 3.12+. The version
 is held below 1.0 by `[version] max_major = 0` in `.vibey-gh.toml`: a breaking change
 derives a minor release, never 1.0.0.
 
@@ -32,17 +32,17 @@ small identified slices, explicit links, measured budgets, and no silent truncat
   type definition, a property test, and a database CHECK constraint.
 - **A capacity rejection always outranks a completion claim.**
 - **`domain/` stays pure.** No I/O, no async, no clock, no network — enforced by
-  `tests/domain/test_domain_purity.py`, which walks the AST. On imports: stdlib,
-  itself, and **any family package that is itself dependency-free** (`vibey-gh`,
-  `vibey-skills`, `vibey-runners-common` all declare `dependencies = []`, so they
-  add nothing stdlib-only did not already allow). `vibey_bootstrap` is forbidden
-  here by name, not by category — it carries the Azure SDK and OpenTelemetry, so
-  it would pull a third-party graph in transitively. Use it from
-  `infrastructure/`. Enforced by `import-linter` in CI, not convention. ADR-0017.
+  `tests/domain/test_domain_purity.py`, which walks the AST. On imports: stdlib
+  and `vibey.domain` itself, nothing else. `vibey.bootstrap` and
+  `vibey.infrastructure.bootstrap` carry the Azure SDK and OpenTelemetry, so the import
+  contract keeps them out of `domain/` (the third-party names `domain` may not import
+  are `[tool.vibey.layout.domain] forbidden_external` in `pyproject.toml`). Use the
+  bootstrap context from `infrastructure/`. Enforced by `import-linter` in CI, not
+  convention. ADR-0017, ADR-0115.
 - **Dogfood the family, always.** If a capability exists inside this family, use
   it — do not reimplement it and do not reach for a third-party equivalent. The
   bar is not "is ours better", it is "does ours do this at all". Between using
-  `vibey_bootstrap`'s retry or dead-letter routing and hand-rolling one, use
+  `vibey.infrastructure.bootstrap`'s retry or dead-letter routing and hand-rolling one, use
   ours. A new implementation of something the family already ships needs a
   written reason at the call site, and the reason must be a capability gap — in
   which case the fix is to add it to ours. ADR-0017; sub-doctrine 10.e.
@@ -57,7 +57,7 @@ small identified slices, explicit links, measured budgets, and no silent truncat
 - **A governing rule is a ratified sub-doctrine, or it is not a rule.** Anything
   that can be spelled out explicitly as a sub-doctrine in the governance corpus
   must be — filed under one of the sealed Twelve in
-  `src/vibey_tools/gh/docs/doctrines.md`, and ratified by the operator's merge per
+  `docs/governance/doctrines.md`, and ratified by the operator's merge per
   Article II.3, under the authority Article I.1 places above every other. No
   exceptions. The test: it binds future decisions, it survives a rewrite, and it
   is about conduct rather than mechanism. An ADR records the decision; the canon
@@ -132,12 +132,21 @@ small identified slices, explicit links, measured budgets, and no silent truncat
   `~/.local/share/vibey/storm` on Linux), never under `/tmp` or `$TMPDIR`, and
   the storm tools refuse volatile paths with exit 78. Push work in progress
   to a draft PR at least every 30–45 minutes. ADR-0057; sub-doctrine 10.h.
-- **Code lives in classes, and every class has an interface beside it.** A
-  module-level function is the method of last resort, and its reason is written
-  at the definition. `src/<pkg>/services/github_service.py` implies
-  `src/<pkg>/services/interfaces/github_service_interface.py`. Interfaces
-  declare; they never consume. New and changed code from 2026-09-15; the
-  existing tree converges module by module. ADR-0016; sub-doctrine 9.b.
+- **Code lives in classes: one class per file, every behaving class behind its
+  interface.** `src/vibey/<layer>/<context>/services/github_service.py` defines
+  `GithubService(GithubServiceInterface)`; the interface is the one Protocol in
+  `services/interfaces/github_service_interface.py`. Only a shell -- a model or
+  contract with fields and (de)serialisers, no behaviour -- has no interface.
+  No module-level function (a console-script target is a class method); every
+  `__init__.py` is empty. Interfaces declare; they never consume. ADR-0117;
+  sub-doctrine 9.b.
+- **One package, layers first, a closed folder vocabulary, nothing but code under
+  `src/`.** `src/vibey/<layer>/<context>/{models,contracts,services,repositories,controllers}/`
+  with `interfaces/` beside each; tests mirror it under `tests/`; scripts, docs,
+  meta files and agent guidance live at the root, once. ADR-0115, ADR-0116,
+  ADR-0118, ADR-0119; sub-doctrines 9.j, 9.k, 9.l.
+- **Every new architecture rule is an ADR and a sub-doctrine.** Both, in the change
+  that introduces the rule; the operator ratifies by merging. ADR-0020.
 - **TypeScript, never JavaScript.** Every line of JavaScript this project writes is
   written in TypeScript — no exemption for configuration, scripts, tests or a file a tool
   insists on reading as `.js`. A `.js` that must exist is an artifact: compiled by `tsc`
@@ -186,13 +195,14 @@ small identified slices, explicit links, measured budgets, and no silent truncat
 ```
 domain → application → infrastructure → cli, tui
                                   ▲
-                          bootstrap.py
+                    vibey.bootstrap (layer)
                    (the sole composition root)
 ```
 
-Dependencies point inward only, enforced by `import-linter` in CI. Four of the
-five layers carry a **100% branch coverage floor** enforced in CI as separate
-gates: `domain/`, `application/`, `infrastructure/`, `cli/` each fail the build
+Dependencies point inward only, enforced by `import-linter` in CI. Eight of the
+nine layers carry a **100% branch coverage floor**, enforced in CI as separate
+gates (4a-4h) over one full-suite run: `domain/`, `application/`, `infrastructure/`,
+`cli/`, `capabilities/`, `jsonrpc/`, `mcp/` and `bootstrap/` each fail the build
 under 100%. `tui/` is outside the floor, a recorded exemption. The floors are
 held at the full tier (a push to `develop` or `main`, the nightly, a dispatch, and
 any pull request the affected-tests selection cannot narrow); a push and a
@@ -200,22 +210,25 @@ narrowed pull request into `develop` run the tests the change can affect and fai
 on any changed line or branch nothing covers (`vibey-gh cover-changed`, which an
 agent runs after editing a file under `src/vibey/`). ADR-0023, amended 2026-12-19.
 
-**Workspace tenants.** The map above covers `src/vibey` only. The repository is a
-uv workspace (`[tool.uv.workspace] members = ["src/vibey_runners/*",
-"src/vibey_tools/*"]`, ADR-0021) whose other members are absorbed with history:
-
-- `src/vibey_runners/{claude,codex,qwen}` — claudeloop, codexloop,
-  gptossloop and qwenloop (one package, two engines — ADR-0064);
-  `src/vibey_runners/common` — vibey-runners-common.
-- `src/vibey_tools/gh` — vibey-gh (provenance, merge train, promotion, release,
-  and the governance canon under `docs/`); `src/vibey_tools/skills` —
-  vibey-skills; `src/vibey_tools/bootstrap` — vibey-bootstrap.
-
-Each tenant keeps its own `pyproject.toml`, version, Python floor (3.12+ for
-every library; CI's `tools` matrix runs each on 3.12, 3.13 and 3.14), test
-suite and gates (ADR-0022). The old sibling GitHub repositories are gone, and so
-are the old PyPI names: the whole tree ships as the single `vibey-engine` package
-(ADR-0037, ADR-0069).
+**One package, layers first.** The tree is `src/vibey/<layer>/<context>/` with the
+layers `domain`, `application`, `infrastructure`, `cli`, `tui`, `capabilities`,
+`jsonrpc`, `mcp` and `bootstrap` (the composition roots), and the contexts `engine`,
+`claudeloop`, `codexloop`, `qwenloop`, `runners`, `gh`, `bootstrap` and `skills`
+(`[tool.vibey.layout]` in `pyproject.toml`, ADR-0115). There is one `pyproject.toml`
+and no uv workspace: the former tenants are contexts — claudeloop, codexloop,
+gptossloop and qwenloop (one package, two engines — ADR-0064) are the `claudeloop`,
+`codexloop` and `qwenloop` contexts; vibey-runners-common is `runners`
+(`src/vibey/capabilities/runners`, `jsonrpc`, `mcp`); vibey-gh (provenance, merge
+train, promotion, release, and the governance canon under `docs/`) is `gh`;
+vibey-skills is `skills`; vibey-bootstrap is `bootstrap`. Which context may import
+which is the edge table `[tool.vibey.layout.context_imports]`; the import contracts in
+`.importlinter` are generated from it (`python scripts/importlinter_contracts.py render`,
+verified by `check`). Tests live under `tests/` mirroring `src/`, scripts under
+`scripts/`. The console scripts keep their names (`vibey`, `claudeloop`, `codexloop`,
+`gptossloop`, `qwenloop`, `vibey-gh`, `vibey-skills`, `vibe-skills`, `vibey-bootstrap`,
+`azbootstrap`). The old sibling GitHub repositories and PyPI names are gone: the whole
+tree ships as the single `vibey-engine` package (ADR-0037, ADR-0069, ADR-0115,
+ADR-0116, ADR-0118, ADR-0119).
 
 ## The six-phase model
 
@@ -263,7 +276,7 @@ explicit opt-in; declining deployment records a successful local completion.
   drives the LOCAL tier and is opt-in. `vibey loops` shows them and their engines; their skills,
   plugins and MCP servers are one declared, locked capability bundle (ADR-0103).
 - **Rotation:** `domain/rotation.py::select()` implements smooth-weighted
-  round-robin selection (ADR-0005) and is wired in production: `bootstrap.py`
+  round-robin selection (ADR-0005) and is wired in production: `vibey.bootstrap`
   builds `EngineSelector`, and BUILD jobs pick their engine per job through
   `SelectingEngineProvider` → `EngineSelector`.
 - **Handoff:** when an engine hits `CreditsExhausted`, vibey produces a
@@ -322,13 +335,13 @@ uv run lint-imports
 
 # What `git push` runs (tier T1, scripts/prepush_tier.py): the tests the change can affect, with
 # branch coverage on the changed lines, then lint-imports and mypy where Python changed. Not the
-# four floors, bandit or pip-audit. `VIBEY_PREPUSH_FULL=1 git push` forces the full tier. The
+# eight floors, bandit or pip-audit. `VIBEY_PREPUSH_FULL=1 git push` forces the full tier. The
 # affected-tests map it reads is built once with `uv run --extra dev vibey-gh test-impact build`;
 # without one the selection is the full suite. After editing a file under src/vibey/, run
 # `uv run --extra dev vibey-gh cover-changed --files <file>` and cover what it prints.
 # CI job `gates`: the test run, the per-layer 100% gates (Gate 4), bandit and pip-audit
 # (services: postgres:17 and rabbitmq; the broker tests skip without it). A pull request into
-# develop runs the selected tests and `vibey-gh cover-changed` instead of the next five lines when
+# develop runs the selected tests and `vibey-gh cover-changed` instead of the coverage lines below when
 # the selection can narrow its change (any doubt runs them); everything else runs them.
 # Single test run with coverage, then per-layer 100% gates
 uv run pytest -q -p no:cacheprovider --cov=vibey --cov-branch --cov-report=
@@ -336,23 +349,23 @@ uv run coverage report --include='src/vibey/domain/*' --fail-under=100
 uv run coverage report --include='src/vibey/application/*' --fail-under=100
 uv run coverage report --include='src/vibey/infrastructure/*' --fail-under=100
 uv run coverage report --include='src/vibey/cli/*' --fail-under=100
+uv run coverage report --include='src/vibey/capabilities/*' --fail-under=100
+uv run coverage report --include='src/vibey/jsonrpc/*' --fail-under=100
+uv run coverage report --include='src/vibey/mcp/*' --fail-under=100
+uv run coverage report --include='src/vibey/bootstrap/*' --fail-under=100
 
 uv run bandit -q -r src/vibey
 uv run pip-audit --skip-editable
 
-# CI job `tools`: each tool's own suite, plain pip, on Python 3.12, 3.13 and 3.14
-# (rows: the plan job's `tools_matrix`, from .github/ci-matrices.toml)
-(cd src/vibey_tools/gh && pip install -e ../../vibey_runners/common && pip install -e ".[dev]" && python -m pytest -q)
-(cd src/vibey_tools/skills && pip install -e ".[dev]" && python3 tools/sync_catalogue_surfaces.py --check && python3 tools/validate_manifests.py && python3 tools/check_links.py && PYTHONPATH=src python3 -m unittest discover -s tests)
-(cd src/vibey_tools/bootstrap && pip install -e ../gh && pip install -e ".[test,all]" && pytest test/ -m "not integration" --cov=vibey_bootstrap --cov-report=term)
-(cd src/vibey_runners/common && pip install -e ".[dev]" && mypy --strict src/vibey_runners/common && lint-imports && python -m pytest -q -p no:cacheprovider --cov=vibey_runners.common.infrastructure --cov=vibey_runners.common.capabilities --cov=vibey_runners.common.jsonrpc --cov=vibey_runners.common.mcp --cov-branch --cov-fail-under=100)
-# ...and on each tenant's floor row, its own static gates (the row's `static` key), e.g.
-(cd src/vibey_runners/claude && pip install -e ../common && pip install -e ".[dev]" && mypy --strict src/claudeloop && lint-imports && bandit -q -r src/claudeloop)
-# (3.12 rows also: skills `mypy --strict --explicit-package-bases src`; bootstrap `.[test,all,dev]`,
-# `mypy vibey_bootstrap/` and `bandit -r vibey_bootstrap/ -ll -q`)
+# CI job `python-compatibility` (Python 3.13 and 3.14; the `gates` job above is 3.12): the whole
+# suite, once per version, no coverage floors
+uv sync --extra dev --python 3.13
+uv run --python 3.13 pytest -q -p no:cacheprovider
 
-# CI job `tools-lint`: vibey-gh's own linters
-(cd src/vibey_tools/gh && python -m black --check vibey_gh test && isort --check-only vibey_gh test && python -m mypy vibey_gh)
+# The shape gate (ADR-0117..0119; red by design until the class conversion lands) and the
+# generated import contracts (`render` rewrites `.importlinter`; `check` fails on drift)
+uv run python scripts/source_shape.py
+uv run python scripts/importlinter_contracts.py check
 ```
 
 CI (`.github/workflows/ci.yml`) also runs `noloss` (the no-loss property suite
@@ -360,9 +373,8 @@ at 10,000 examples), `postgres-compatibility` (the database suite on PostgreSQL
 14–18), `image` (amd64 and arm64 builds; each `Image contract - …`
 step asserts one claim the Dockerfile makes), `chart` (Helm lint and golden
 render of every profile) and `cluster-smoke` (Helm install on minikube; each
-`Contract - …` step asserts one cluster behaviour). `tools-lint` additionally
-checks that both rendered copies of vibey-gh's managed automation — vibey-gh's
-own and the repository root's — have no drift. `docs` builds the site with
+`Contract - …` step asserts one cluster behaviour). `python-compatibility` runs the
+whole suite on Python 3.13 and 3.14. `docs` builds the site with
 `properdocs build --strict`, and `ci-result` ("CI result") fails unless every job
 succeeded or was skipped. The develop ruleset requires `gates`, `Lint and static gates`,
 `No-loss property suite (10,000 examples)`, `No skip markers`
@@ -383,7 +395,7 @@ the last green nightly, and a red one keeps one tracking issue open (`nightly-re
 | Comprehensive architecture diagram (layers, phases, data flow, security boundary, release channels) | `docs/project.mmd` |
 | The formal model: ledger invariant, queue semantics, gate soundness | The research paper — source `docs/paper.md`; published at https://the-vibey-project.github.io/vibey/main/paper/ and https://the-vibey-project.github.io/vibey/main/paper.pdf |
 | The whole documentation, offline, in reading order | The book — https://the-vibey-project.github.io/vibey/main/book.pdf · https://the-vibey-project.github.io/vibey/main/book.epub · https://the-vibey-project.github.io/vibey/main/book-print.html (built from `properdocs.yml` nav on every release) |
-| The governing law: the Twelve Doctrines, sub-doctrines, the Constitution | `src/vibey_tools/gh/docs/doctrines.md`, `constitution.md` (index: `src/vibey_tools/gh/corpus-index.json`) |
+| The governing law: the Twelve Doctrines, sub-doctrines, the Constitution | `docs/governance/doctrines.md`, `constitution.md` (index: `docs/governance/corpus-index.json`) |
 | Picking the project up cold: self-contained prompts to resume, keep green, release, triage, research, hand over or rebuild it (sub-doctrine 10.l) | `docs/continuation/` |
 | Every CLI command, subcommand, flag, default | `docs/reference/cli.md` |
 | Full `vibey.toml` schema | `docs/reference/configuration.md` |
@@ -396,7 +408,7 @@ the last green nightly, and a red one keeps one tracking issue open (`nightly-re
 | Rotation & engines | `docs/plans/rotation-and-engines.md` |
 | Phase protocols | `docs/plans/phase-protocols.md` |
 | Implementation plan | `docs/plans/implementation-plan.md` |
-| System design and why each hard call was made | `docs/architecture/decisions/` (114 ADRs) |
+| System design and why each hard call was made | `docs/architecture/decisions/` (119 ADRs) |
 | User-facing docs | `README.md` Quickstart, `docs/guides/` |
 | Expansion workstreams (JIRA, clouds, k8s, clients, …) | `docs/runbooks/expansion/` (22 runbooks, `00-master-plan.md` first) |
 | Contribution workflow, hooks, branch flow, PR expectations | `CONTRIBUTING.md` |

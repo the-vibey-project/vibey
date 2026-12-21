@@ -1,7 +1,7 @@
 ---
 id: skill-29-resources-ccf57c32a2
 purpose: 29 resources
-source: src/vibey_tools/skills/plugins/trip-planning-and-travel-strategies/skills/travel-reference/SKILL.md
+source: plugins/trip-planning-and-travel-strategies/skills/travel-reference/SKILL.md
 requires: ["skill-28-numbers-a654b665b4"]
 links: ["skill-30-quick-reference-4e8e86c9bd"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-30-mars-resources-and-in-situ-resource-utilisation-861d2a4f7b
 purpose: 30 mars resources and in situ resource utilisation
-source: src/vibey_tools/skills/plugins/military-space-rockets-and-fusion/skills/endeavour-the-martian-environment-and-in-situ-resources/SKILL.md
+source: plugins/military-space-rockets-and-fusion/skills/endeavour-the-martian-environment-and-in-situ-resources/SKILL.md
 requires: ["skill-29-the-martian-environment-engineering-parameters-34a90f1f1b"]
 links: ["skill-cross-references-78ff51f6b5"]
 ---

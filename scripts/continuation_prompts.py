@@ -309,7 +309,9 @@ class ReferenceProbe(ReferenceProbeInterface):
 
     def _command_exists(self, sub: str) -> bool:
         if sub not in self._commands:
-            code, _ = self._runner.run(f"{sys.executable} -m vibey_gh {sub} --help", timeout_s=60)
+            # The console script sits beside the interpreter; no module has a __main__ guard.
+            script = Path(sys.executable).parent / "vibey-gh"
+            code, _ = self._runner.run(f"{script} {sub} --help", timeout_s=60)
             self._commands[sub] = code == 0
         return self._commands[sub]
 
@@ -609,12 +611,12 @@ class GroundingRule(GroundingRuleInterface):
     )
     # Options that let the command choose what a "run" means: another ini (`-c`, `-o`) can
     # rewrite the collection, and `-p <module>` imports a plugin the patch may have written to
-    # skip everything. The one config allowed is the tools' own; `-p no:<plugin>` only turns
+    # skip everything. The one config allowed is the repository's own `pyproject.toml`; `-p no:<plugin>` only turns
     # one off.
     REWRITES_THE_RUN = re.compile(
         r"(^|\s)(-o|--override-ini)(\s|=)"
         r"|(^|\s)-p\s*(?!no:)\S"
-        r"|(^|\s)(-c|--config-file)(\s|=)(?!src/vibey_tools/gh/pyproject\.toml(\s|$))"
+        r"|(^|\s)(-c|--config-file)(\s|=)(?!pyproject\.toml(\s|$))"
         r"|(^|\s)--rootdir"
     )
 

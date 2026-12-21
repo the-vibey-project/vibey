@@ -1,7 +1,7 @@
 ---
 id: skill-the-protocol-stack-in-2026-301e97ecd3
 purpose: the protocol stack in 2026
-source: src/vibey_tools/skills/plugins/network-engineering/skills/network-modern-stack/SKILL.md
+source: plugins/network-engineering/skills/network-modern-stack/SKILL.md
 requires: []
 links: ["skill-spine-leaf-dominance-and-east-west-traffic-4fa9b06328"]
 ---

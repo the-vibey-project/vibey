@@ -1,7 +1,7 @@
 ---
 id: skill-41-canon-and-data-sources-3289842821
 purpose: 41 canon and data sources
-source: src/vibey_tools/skills/plugins/business-valuation/skills/bizval-reference/SKILL.md
+source: plugins/business-valuation/skills/bizval-reference/SKILL.md
 requires: ["skill-40-what-moved-verified-october-6-2026-9df040b99f"]
 links: ["skill-42-quick-reference-984daa27bb"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-1-what-a-pattern-is-443befc37a
 purpose: 1 what a pattern is
-source: src/vibey_tools/skills/plugins/design-patterns/skills/patterns-foundations-gof-and-alternatives/SKILL.md
+source: plugins/design-patterns/skills/patterns-foundations-gof-and-alternatives/SKILL.md
 requires: ["skill-0-routing-03eb98c976"]
 links: ["skill-2-the-honest-critique-of-gof-9b4c8fde81"]
 ---

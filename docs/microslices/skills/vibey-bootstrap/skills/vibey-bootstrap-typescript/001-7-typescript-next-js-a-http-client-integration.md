@@ -1,7 +1,7 @@
 ---
 id: skill-7-typescript-next-js-a-http-client-integration-2452dfb35c
 purpose: 7 typescript next js a http client integration
-source: src/vibey_tools/skills/plugins/vibey-bootstrap/skills/vibey-bootstrap-typescript/SKILL.md
+source: plugins/vibey-bootstrap/skills/vibey-bootstrap-typescript/SKILL.md
 requires: []
 links: ["skill-8-typescript-next-js-b-porting-the-patterns-to-typescript-2ee86b186b"]
 ---

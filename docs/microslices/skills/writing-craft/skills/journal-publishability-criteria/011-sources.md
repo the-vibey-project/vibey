@@ -1,7 +1,7 @@
 ---
 id: skill-sources-cea2570306
 purpose: sources
-source: src/vibey_tools/skills/plugins/writing-craft/skills/journal-publishability-criteria/SKILL.md
+source: plugins/writing-craft/skills/journal-publishability-criteria/SKILL.md
 requires: ["skill-caveats-on-these-sources-16ea421198"]
 links: []
 ---

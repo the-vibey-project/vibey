@@ -59,7 +59,7 @@ Designing two loops turned up two defects in §13, recorded here so that the rep
 
 ### Residency is a hard constraint on a laptop
 
-8.c was learned by measurement (`src/vibey_tools/gh/docs/doctrines.md:188-194`): three qwenloop sessions sharing one model server overflowed its context, and all three timed out. The model sizes behind the default decision:
+8.c was learned by measurement (`docs/governance/doctrines.md:188-194`): three qwenloop sessions sharing one model server overflowed its context, and all three timed out. The model sizes behind the default decision:
 
 | model | memory | context | source |
 |---|---|---|---|
@@ -72,7 +72,7 @@ A 24 GB machine therefore holds one model at a time. An inner rotation that chan
 
 | surface | where today |
 |---|---|
-| tenant | `src/vibey_runners/qwen` (`pyproject.toml:6`, script `:38`) |
+| tenant | `src/vibey/domain/qwenloop` (`pyproject.toml:6`, script `:38`) |
 | root console scripts | `pyproject.toml:69-76` |
 | root packages | `pyproject.toml:200-207`, `:227-232` |
 | container image | `deploy/docker/Dockerfile:142` |
@@ -82,7 +82,7 @@ A 24 GB machine therefore holds one model at a time. An inner rotation that chan
 | config | `DEFAULT_ENGINES`, `LOCAL_ENGINE_FEATURES`, `KNOWN_ENGINES` (`src/vibey/domain/config.py:21-33`); `[features] qwenloop` (`:174-181`); the `[qwenloop]` table (`:184-191`, `:505-530`) |
 | engine switch | `VIBEY_FEATURE_QWENLOOP`, built by `LocalEngineSwitch.env_var` (`src/vibey/infrastructure/engines/local_engines.py:48-57`) |
 | endpoint overlay | `QWENLOOP_BASE_URL` / `QWENLOOP_MODEL` (`local_engines.py:43-45`, `:180-188`) |
-| tenant settings | its own environment names (`src/vibey_runners/qwen/src/qwenloop/infrastructure/settings.py:15-22`); config path (`:44`); model cache (`model_cache.py:25`, `inference.py:48`); run directory (`run_store.py:11`; `cli/app.py:548`, `:557`, `:575`); done marker (`domain/model.py:9`) |
+| tenant settings | its own environment names (`src/vibey/infrastructure/qwenloop/settings.py:15-22`); config path (`:44`); model cache (`model_cache.py:25`, `inference.py:48`); run directory (`run_store.py:11`; `cli/app.py:548`, `:557`, `:575`); done marker (`domain/model.py:9`) |
 | CLI | `--provider qwenloop` (`src/vibey/cli/main.py:365`, `:389`) |
 | CRD | engine enum (`deploy/helm/vibey/templates/crd-vibeyproject.yaml:78`), bound to `EngineId` by `tests/meta/test_crd_engine_enum.py:21-24` |
 | chart | `ollama.qwenloopFeature` (`values.yaml:186-190`); the `QWENLOOP_*` worker environment (`templates/worker.yaml:105-114`); the golden profile `ollama-gpu-qwenloop` (`golden/render.sh:82-85`) |
@@ -398,7 +398,7 @@ The broker stays an execution capability (ADR-0044's security section), with the
 | stored engine id `qwenloop` (ledger, `handoff`, `budget_ledger`, `job.requirement`) | `sovereignloop` for new writes | read verbatim; `known()` resolves it | **forever** (append-only history) |
 | stored engine id `opencode` | — (retired by L38) | read verbatim; never written | **forever** |
 | `EngineId.QWENLOOP` (Python) | `EngineId.SOVEREIGNLOOP` | enum alias | removed by L09, in the same release wave |
-| package and tenant `qwenloop`, `src/vibey_runners/qwen` | `sovereignloop`, `src/vibey_runners/sovereign` | none: a clean import rename | — |
+| package and tenant `qwenloop`, `src/vibey/domain/qwenloop` | `sovereignloop`, `src/vibey_runners/sovereign` | none: a clean import rename | — |
 | console script `qwenloop` | `sovereignloop` | same entry point; a deprecation line on stderr | all of 3.x; removed no earlier than 4.0.0, by a recorded decision after `vibey doctor` reports no use |
 | `QWENLOOP_BASE_URL`, `_MODEL`, `_API_KEY`, `_CONFIG`, `_NETWORK` | `SOVEREIGNLOOP_*` | read when the new name is unset | all of 3.x, as above |
 | `<config>/qwenloop/config.toml` | `<config>/sovereignloop/config.toml` | read when the new file is absent | all of 3.x |

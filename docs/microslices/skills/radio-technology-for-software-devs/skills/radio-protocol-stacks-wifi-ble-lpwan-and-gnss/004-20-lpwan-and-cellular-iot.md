@@ -1,7 +1,7 @@
 ---
 id: skill-20-lpwan-and-cellular-iot-4a54bbb8fa
 purpose: 20 lpwan and cellular iot
-source: src/vibey_tools/skills/plugins/radio-technology-for-software-devs/skills/radio-protocol-stacks-wifi-ble-lpwan-and-gnss/SKILL.md
+source: plugins/radio-technology-for-software-devs/skills/radio-protocol-stacks-wifi-ble-lpwan-and-gnss/SKILL.md
 requires: ["skill-19-bluetooth-and-ble-87f7d48fa0"]
 links: ["skill-21-802-15-4-zigbee-thread-matter-ef24979a81"]
 ---

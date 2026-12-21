@@ -5,7 +5,7 @@ feat(loops): sovereignloop's residency schedule uses measured bounds and ledgers
 `gap-residency-tuning-1` added the pure rule. ADR-0046's lane (placeholder `loops-residency`)
 adds `ResidencySchedule`, with configured `residency_max_wait_seconds` and
 `residency_min_hold_runs` (`specs/ADR-two-loops.md:201-205`). 8.g
-(`src/vibey_tools/gh/docs/doctrines.md:316-324`) requires those bounds from live evidence, with
+(`docs/governance/doctrines.md:316-324`) requires those bounds from live evidence, with
 each derivation published. The model measurements come from `gap-measure-models-1`
 (`SubjectKind.MODEL`, readings `LOAD_SECONDS` and `LATENCY_SECONDS`).
 

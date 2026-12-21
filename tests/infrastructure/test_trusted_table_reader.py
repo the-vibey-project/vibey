@@ -7,14 +7,11 @@ from pathlib import Path
 
 import pytest
 
-from vibey.application.interfaces.trusted_table_reader_interface import (
+from vibey.application.engine.services.interfaces.trusted_table_reader_interface import (
     TrustedTableReaderInterface,
 )
-from vibey.domain.config import ConfigError
-from vibey.infrastructure.trusted_table_reader import (
-    MAX_CONFIG_BYTES,
-    TomlTrustedTableReader,
-)
+from vibey.domain.engine.models.config_error import ConfigError
+from vibey.infrastructure.engine.services.toml_trusted_table_reader import TomlTrustedTableReader
 
 
 def _write(path: Path, text: str) -> Path:
@@ -57,8 +54,10 @@ def test_bytes_that_are_not_utf8_are_a_config_error(tmp_path: Path) -> None:
 
 def test_an_oversized_file_is_a_config_error(tmp_path: Path) -> None:
     path = tmp_path / "vibey.toml"
-    path.write_bytes(b"#" * (MAX_CONFIG_BYTES + 1))
-    with pytest.raises(ConfigError, match=f"larger than {MAX_CONFIG_BYTES} bytes"):
+    path.write_bytes(b"#" * (TomlTrustedTableReader.MAX_CONFIG_BYTES + 1))
+    with pytest.raises(
+        ConfigError, match=f"larger than {TomlTrustedTableReader.MAX_CONFIG_BYTES} bytes"
+    ):
         TomlTrustedTableReader().read_table(path, "loops")
 
 

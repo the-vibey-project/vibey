@@ -1,7 +1,7 @@
 ---
 id: skill-5-market-efficiency-honestly-9dc099ae0f
 purpose: 5 market efficiency honestly
-source: src/vibey_tools/skills/plugins/investment-strategy-personal-and-business/skills/invest-foundations-risk-compounding-diversification-efficiency/SKILL.md
+source: plugins/investment-strategy-personal-and-business/skills/invest-foundations-risk-compounding-diversification-efficiency/SKILL.md
 requires: ["skill-4-diversification-281f7e2d17"]
 links: []
 ---

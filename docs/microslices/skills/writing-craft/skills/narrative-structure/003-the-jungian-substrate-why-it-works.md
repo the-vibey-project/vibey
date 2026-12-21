@@ -1,7 +1,7 @@
 ---
 id: skill-the-jungian-substrate-why-it-works-21e04858fc
 purpose: the jungian substrate why it works
-source: src/vibey_tools/skills/plugins/writing-craft/skills/narrative-structure/SKILL.md
+source: plugins/writing-craft/skills/narrative-structure/SKILL.md
 requires: ["skill-campbell-s-17-stages-the-psychological-grammar-46420eb22e"]
 links: ["skill-vogler-s-12-stages-and-8-archetypes-the-working-version-ceb3c90054"]
 ---

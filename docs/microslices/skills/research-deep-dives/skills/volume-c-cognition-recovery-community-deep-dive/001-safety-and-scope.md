@@ -1,7 +1,7 @@
 ---
 id: skill-safety-and-scope-68f0a3313c
 purpose: safety and scope
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-c-cognition-recovery-community-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-c-cognition-recovery-community-deep-dive/SKILL.md
 requires: []
 links: ["skill-1-system-1-system-2-and-judgment-40afdaac87"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-5-olvid-the-certification-play-e1adad2131
 purpose: 5 olvid the certification play
-source: src/vibey_tools/skills/plugins/private-chat-engines/skills/chat-the-wider-field/SKILL.md
+source: plugins/private-chat-engines/skills/chat-the-wider-field/SKILL.md
 requires: ["skill-4-threema-the-swiss-paid-model-now-under-new-ownership-a84a5d480c"]
 links: ["skill-6-simplex-the-no-identifiers-radical-94387cb375"]
 ---

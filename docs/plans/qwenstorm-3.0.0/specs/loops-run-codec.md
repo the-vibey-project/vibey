@@ -6,7 +6,7 @@ ADR-0046 lane L04b (slug `loops-run-codec`).
 ## Why
 - **The law.** Non-negotiable 2 (CLAUDE.md): `CreditsExhausted` never acquires a `resets_at`
   (`src/vibey/domain/capacity.py:20-24`). Non-negotiable 3: a capacity rejection outranks a
-  completion claim. Sub-doctrine 8.c (`src/vibey_tools/gh/docs/doctrines.md:196-234`) puts both
+  completion claim. Sub-doctrine 8.c (`docs/governance/doctrines.md:196-234`) puts both
   rotation layers on the bus, so messages now cross a process boundary where either rule could
   leak.
 - **The decision.** ADR-0046 §3 "Messages" (`specs/ADR-two-loops.md:158`): "pure dataclasses with

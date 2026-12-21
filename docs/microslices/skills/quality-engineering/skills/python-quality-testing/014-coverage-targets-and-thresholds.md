@@ -1,7 +1,7 @@
 ---
 id: skill-coverage-targets-and-thresholds-55251a4804
 purpose: coverage targets and thresholds
-source: src/vibey_tools/skills/plugins/quality-engineering/skills/python-quality-testing/SKILL.md
+source: plugins/quality-engineering/skills/python-quality-testing/SKILL.md
 requires: ["skill-azure-devops-pipeline-for-python-68aa18180b"]
 links: []
 ---

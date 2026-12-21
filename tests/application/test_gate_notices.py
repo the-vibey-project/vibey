@@ -11,15 +11,23 @@ from uuid import UUID, uuid4
 import pytest
 
 from tests.application.fakes import FakeHumanGateRepository
-from vibey.application.dto import GateReminderReport, HumanGateRecord, ProjectRecord
-from vibey.application.gate_notices import GateNoticeService, GateReminder
-from vibey.application.interfaces import (
+from vibey.application.engine.contracts.gate_reminder_report import GateReminderReport
+from vibey.application.engine.contracts.human_gate_record import HumanGateRecord
+from vibey.application.engine.contracts.project_record import ProjectRecord
+from vibey.application.engine.services.gate_notice_service import GateNoticeService
+from vibey.application.engine.services.gate_reminder import GateReminder
+from vibey.application.engine.services.interfaces.gate_notice_service_interface import (
     GateNoticeServiceInterface,
-    GateNoticeStore,
+)
+from vibey.application.engine.services.interfaces.gate_notice_store_interface import (
+    GateNoticeStoreInterface,
+)
+from vibey.application.engine.services.interfaces.gate_reminder_interface import (
     GateReminderInterface,
 )
-from vibey.domain.gate_notice import GateNotice, NoticeReason
-from vibey.domain.phase import Phase
+from vibey.domain.engine.models.notice_reason import NoticeReason
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.services.gate_notice import GateNotice
 
 NOW = datetime(2026, 9, 29, 12, 0, tzinfo=UTC)
 DAY = timedelta(days=1)
@@ -150,7 +158,7 @@ def _gate(
 def test_the_service_satisfies_its_declared_seam() -> None:
     service = GateNoticeService(sink=None, store=None, logger=_Logger())
     assert isinstance(service, GateNoticeServiceInterface)
-    assert isinstance(_Store(), GateNoticeStore)
+    assert isinstance(_Store(), GateNoticeStoreInterface)
 
 
 async def test_a_delivered_notice_is_recorded_and_said() -> None:

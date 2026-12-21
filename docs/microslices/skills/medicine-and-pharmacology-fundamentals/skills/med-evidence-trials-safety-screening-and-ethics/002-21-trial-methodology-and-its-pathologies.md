@@ -1,7 +1,7 @@
 ---
 id: skill-21-trial-methodology-and-its-pathologies-79630c8a4e
 purpose: 21 trial methodology and its pathologies
-source: src/vibey_tools/skills/plugins/medicine-and-pharmacology-fundamentals/skills/med-evidence-trials-safety-screening-and-ethics/SKILL.md
+source: plugins/medicine-and-pharmacology-fundamentals/skills/med-evidence-trials-safety-screening-and-ethics/SKILL.md
 requires: ["skill-20-evidence-based-medicine-5edb5fe7a7"]
 links: ["skill-22-drug-development-and-regulation-0a76da539a"]
 ---

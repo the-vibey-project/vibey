@@ -10,8 +10,8 @@ from pathlib import Path
 
 import pytest
 
-from vibey.cli.host_health import HostHealthDoctor
-from vibey.domain.host_health import COMMITTED_RECORD, DEFAULT_LOCAL_RECORD, SCHEMA
+from vibey.cli.engine.services.host_health_doctor import HostHealthDoctor
+from vibey.domain.engine.models.host_health import HostHealth
 
 NOW = datetime(2026, 10, 8, 12, 0, tzinfo=UTC)
 
@@ -19,7 +19,7 @@ NOW = datetime(2026, 10, 8, 12, 0, tzinfo=UTC)
 def record(measured_at: str = "2026-10-05T06:41:00.000Z") -> str:
     return json.dumps(
         {
-            "schema": SCHEMA,
+            "schema": HostHealth.SCHEMA,
             "measured_at": measured_at,
             "host": {"fingerprint": "sha256:abc", "model": "Mac17,2"},
             "figures": [{"id": "a", "status": "measured"}],
@@ -44,15 +44,15 @@ def test_nothing_anywhere_is_a_warning_naming_where_it_looked(dirs: tuple[Path, 
     lines, ok = doctor(*dirs).doctor_lines()
     assert ok
     assert lines[0].startswith("WARN host-health")
-    assert DEFAULT_LOCAL_RECORD in lines[0] and COMMITTED_RECORD in lines[0]
+    assert HostHealth.DEFAULT_LOCAL_RECORD in lines[0] and HostHealth.COMMITTED_RECORD in lines[0]
 
 
 def test_the_hosts_own_record_wins_over_the_committed_one(dirs: tuple[Path, Path]) -> None:
     root, home = dirs
-    local = home / DEFAULT_LOCAL_RECORD[2:]
+    local = home / HostHealth.DEFAULT_LOCAL_RECORD[2:]
     local.parent.mkdir(parents=True)
     local.write_text(record("2026-10-05T06:41:00.000Z") + "\n", encoding="utf-8")
-    committed = root / COMMITTED_RECORD
+    committed = root / HostHealth.COMMITTED_RECORD
     committed.parent.mkdir(parents=True)
     committed.write_text(record("2026-09-01T06:41:00.000Z") + "\n", encoding="utf-8")
     probe = doctor(root, home)

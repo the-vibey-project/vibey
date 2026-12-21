@@ -1,7 +1,7 @@
 ---
 id: skill-9-incomplete-information-ff86740fbd
 purpose: 9 incomplete information
-source: src/vibey_tools/skills/plugins/game-theory/skills/gametheory-zero-sum-sequential-repeated-and-information/SKILL.md
+source: plugins/game-theory/skills/gametheory-zero-sum-sequential-repeated-and-information/SKILL.md
 requires: ["skill-8-repeated-games-d5454f07a3"]
 links: []
 ---

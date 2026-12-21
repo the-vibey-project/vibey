@@ -86,9 +86,10 @@ def test_sdist_ships_no_forbidden_tree(sdist: tuple[dict[str, int], int]) -> Non
 
 
 def _tree(path: str) -> str:
-    """The tree a file counts toward: three segments under src/, else the first segment."""
+    """The tree a file counts toward: a layer's context under src/ (`src/vibey/<layer>/<context>`,
+    four segments), else the first segment."""
     parts = path.split("/")
-    depth = 3 if parts[0] == "src" else 1
+    depth = 4 if parts[0] == "src" else 1
     return "/".join(parts[:depth]) if len(parts) > depth else path
 
 
@@ -115,12 +116,12 @@ def test_budget_failure_names_the_nested_tree() -> None:
     synthetic = {
         "pyproject.toml": 2_000,
         "src/vibey/cli/main.py": 1 * MIB,
-        "src/vibey_tools/gh/assets/blob.bin": 20 * MIB,
-        "src/vibey_tools/skills/plugins/x.md": 2 * MIB,
+        "src/vibey/infrastructure/gh/assets/blob.bin": 20 * MIB,
+        "plugins/x.md": 2 * MIB,
     }
     message = _budget_message(synthetic, 30 * MIB)
-    assert "src/vibey_tools/gh 20.0 MiB" in message
-    assert message.index("src/vibey_tools/gh") < message.index("src/vibey_tools/skills")
+    assert "src/vibey/infrastructure/gh 20.0 MiB" in message
+    assert message.index("src/vibey/infrastructure/gh") < message.index("plugins")
     assert "src 2" not in message  # never the bare `src` bucket
 
 
@@ -139,4 +140,5 @@ def test_the_budget_has_no_unused_prefix() -> None:
 
 def test_a_wheel_builds_from_the_sdist_and_carries_the_packages(wheel_names: list[str]) -> None:
     assert "vibey/__init__.py" in wheel_names
-    assert "vibey_gh/__init__.py" in wheel_names
+    assert "vibey/infrastructure/gh/__init__.py" in wheel_names
+    assert "vibey/infrastructure/claudeloop/__init__.py" in wheel_names

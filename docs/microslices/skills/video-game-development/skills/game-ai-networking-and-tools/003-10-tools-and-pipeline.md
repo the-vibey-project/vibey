@@ -1,7 +1,7 @@
 ---
 id: skill-10-tools-and-pipeline-1d1fd9c6ac
 purpose: 10 tools and pipeline
-source: src/vibey_tools/skills/plugins/video-game-development/skills/game-ai-networking-and-tools/SKILL.md
+source: plugins/video-game-development/skills/game-ai-networking-and-tools/SKILL.md
 requires: ["skill-9-networking-0486640ecc"]
 links: []
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-monolithic-architecture-33981d97e4
 purpose: monolithic architecture
-source: src/vibey_tools/skills/plugins/software-architecture/skills/architecture-patterns/SKILL.md
+source: plugins/software-architecture/skills/architecture-patterns/SKILL.md
 requires: ["skill-compute-decision-ladder-2026-default-fe76b03cac"]
 links: ["skill-microservices-architecture-62fbe9e8e4"]
 ---

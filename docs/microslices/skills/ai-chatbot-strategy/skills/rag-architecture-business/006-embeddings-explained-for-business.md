@@ -1,7 +1,7 @@
 ---
 id: skill-embeddings-explained-for-business-7822da01d8
 purpose: embeddings explained for business
-source: src/vibey_tools/skills/plugins/ai-chatbot-strategy/skills/rag-architecture-business/SKILL.md
+source: plugins/ai-chatbot-strategy/skills/rag-architecture-business/SKILL.md
 requires: ["skill-vector-databases-explained-for-business-d108639c4a"]
 links: ["skill-the-four-ai-memory-types-dd049fa661"]
 ---

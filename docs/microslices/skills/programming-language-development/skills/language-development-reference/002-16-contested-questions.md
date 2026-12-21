@@ -1,7 +1,7 @@
 ---
 id: skill-16-contested-questions-09580a9a30
 purpose: 16 contested questions
-source: src/vibey_tools/skills/plugins/programming-language-development/skills/language-development-reference/SKILL.md
+source: plugins/programming-language-development/skills/language-development-reference/SKILL.md
 requires: ["skill-15-anti-patterns-c5d6743c0f"]
 links: ["skill-17-currency-snapshot-verified-august-2026-195d089bbe"]
 ---

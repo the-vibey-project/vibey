@@ -1,7 +1,7 @@
 ---
 id: skill-5-protestant-doctrine-b2ee988e3a
 purpose: 5 protestant doctrine
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-d-religion-civilization-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-d-religion-civilization-deep-dive/SKILL.md
 requires: ["skill-4-greek-orthodox-history-and-social-life-1ef7ba8e0e"]
 links: ["skill-6-protestant-history-and-culture-9280522226"]
 ---

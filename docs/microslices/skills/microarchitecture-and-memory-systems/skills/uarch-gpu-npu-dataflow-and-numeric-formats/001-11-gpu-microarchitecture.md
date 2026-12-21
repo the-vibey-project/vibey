@@ -1,7 +1,7 @@
 ---
 id: skill-11-gpu-microarchitecture-b7d127b156
 purpose: 11 gpu microarchitecture
-source: src/vibey_tools/skills/plugins/microarchitecture-and-memory-systems/skills/uarch-gpu-npu-dataflow-and-numeric-formats/SKILL.md
+source: plugins/microarchitecture-and-memory-systems/skills/uarch-gpu-npu-dataflow-and-numeric-formats/SKILL.md
 requires: []
 links: ["skill-12-gpu-memory-systems-f3c1f929b2"]
 ---

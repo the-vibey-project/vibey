@@ -337,7 +337,7 @@ L38/L39 use the marker `V-VS CONFORMANCE: PASS` (the operator records it after r
       Error paths name `sovereignloop.<key>` (or `qwenloop.<key>` when read from the legacy table).
     - deps: `loops-config-engine-names`.
 
-12. `loops-tenant-rename` — L18a — `git mv src/vibey_runners/qwen src/vibey_runners/sovereign`,
+12. `loops-tenant-rename` — L18a — `git mv src/vibey/domain/qwenloop src/vibey_runners/sovereign`,
     `git mv …/src/qwenloop …/src/sovereignloop`; a checked Python script (given in full in
     the spec) rewrites ONLY `from qwenloop`/`import qwenloop`/`"qwenloop.` module paths/`--cov=qwenloop`
     in the tenant's .py/.toml files; tenant pyproject (name `sovereignloop`, script
@@ -347,7 +347,7 @@ L38/L39 use the marker `V-VS CONFORMANCE: PASS` (the operator records it after r
     root `pyproject.toml` (scripts :69-76 add `sovereignloop`, keep `qwenloop` → legacy_main;
     packages :200-207; sources :227-232); `deploy/docker/Dockerfile:142`; `.github/workflows/ci.yml`
     tenant rows :531-546 (package `sovereignloop`, dir, static paths) and the console-script
-    contract list :827 (add `sovereignloop`); `src/vibey_runners/common/pyproject.toml`
+    contract list :827 (add `sovereignloop`); `pyproject.toml`
     forbidden list (`qwenloop` → `sovereignloop`); `uv lock`. Env names, config/cache/run-dir
     literals, and the done marker are NOT touched here (next lanes).
     Test: `src/vibey_runners/sovereign/tests/test_legacy_entry_point.py`.
@@ -591,9 +591,9 @@ L38/L39 use the marker `V-VS CONFORMANCE: PASS` (the operator records it after r
       narrows to claudeloop (D12).
     - deps: `loops-claudeloop-local-paid`, `loops-domain-loop-id`.
 
-29. `loops-runid-common` — L19 — `src/vibey_runners/common/src/vibey_runners/common/domain/__init__.py`,
+29. `loops-runid-common` — L19 — `src/vibey/capabilities/runners/src/vibey/capabilities/runners/domain/__init__.py`,
     `.../domain/run_id.py`, `.../domain/interfaces/__init__.py`, `.../domain/interfaces/run_id_interface.py`,
-    `src/vibey_runners/common/tests/test_run_id.py` (NEW tests dir), CI rows for
+    `tests/capabilities/runners/test_run_id.py` (NEW tests dir), CI rows for
     vibey-runners-common gain `test: 'python -m pytest -q'` (ci.yml :321-335; fix the "ships no
     suite" comment). `RunId.parse(raw) -> RunId` exactly as `opencodeloop/domain/model.py:14-33`
     (pattern `\A[A-Za-z0-9][A-Za-z0-9._-]{0,127}\Z`, same message). Pure; `dependencies = []` kept.
@@ -601,7 +601,7 @@ L38/L39 use the marker `V-VS CONFORMANCE: PASS` (the operator records it after r
 
 ### Family AMQP (10.e: taught to vibey_bootstrap.amqp)
 
-30. `loops-amqp-queue-depth` — L21a — tenant `src/vibey_tools/bootstrap/vibey_bootstrap/amqp/client.py`,
+30. `loops-amqp-queue-depth` — L21a — tenant `src/vibey/infrastructure/bootstrap/amqp/client.py`,
     `memory.py`, `interfaces/client_interface.py`; tests appended to `test/amqp/test_memory_client.py`,
     `test_client_unit.py`, `test_client_integration.py` (the T21 layout).
     - `queue_depth(queue: str) -> int | None`: temporary channel, `declare_queue(queue, passive=True)`,
@@ -1020,10 +1020,10 @@ L38/L39 use the marker `V-VS CONFORMANCE: PASS` (the operator records it after r
     `uv lock`; test `tests/cli/test_retired_opencodeloop.py`. BREAKING CHANGE footer.
     - deps: `loops-retire-opencode-id`, `loops-vscodeloop-scaffold`.
 
-70. `loops-gh-failover-seats` — L39b — `src/vibey_tools/gh/vibey_gh/failover.py` default
+70. `loops-gh-failover-seats` — L39b — `src/vibey/infrastructure/gh/failover.py` default
     seats `Seat(name="sovereignloop", launch="sovereignloop run")`,
     `Seat(name="vscodeloop", launch="vscodeloop run")` (docstring updated); tenant test
-    `src/vibey_tools/gh/test/test_failover.py` (append); vibey-gh gates (black/isort/mypy/pytest).
+    `tests/infrastructure/gh/test_failover.py` (append); vibey-gh gates (black/isort/mypy/pytest).
     - deps: `loops-remove-opencode-tenant`, `loops-tenant-rename`.
 
 ## Filed issues whose rewritten bodies reference these lanes (for the coordinator)

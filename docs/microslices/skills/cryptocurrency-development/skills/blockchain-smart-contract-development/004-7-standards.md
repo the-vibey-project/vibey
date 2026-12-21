@@ -1,7 +1,7 @@
 ---
 id: skill-7-standards-c0759fdcf2
 purpose: 7 standards
-source: src/vibey_tools/skills/plugins/cryptocurrency-development/skills/blockchain-smart-contract-development/SKILL.md
+source: plugins/cryptocurrency-development/skills/blockchain-smart-contract-development/SKILL.md
 requires: ["skill-6-contract-architecture-6e0a379add"]
 links: ["skill-8-defi-primitives-and-mev-1b32e4d00f"]
 ---

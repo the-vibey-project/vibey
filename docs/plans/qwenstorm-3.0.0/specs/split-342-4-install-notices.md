@@ -4,7 +4,7 @@
 feat(gh): install notices list secrets through the adapter
 
 ## Why
-Sub-doctrine 8.b (`src/vibey_tools/gh/docs/doctrines.md:138-139`) makes self-hosted Forgejo the
+Sub-doctrine 8.b (`docs/governance/doctrines.md:138-139`) makes self-hosted Forgejo the
 default forge, with GitHub and GitLab declared-only, and `[platform] kind` defaults to `forgejo`
 (`vibey_gh/config.py:288`). `install.installation_notices` (`vibey_gh/install.py:465-487`)
 inventories secrets with a raw `gh secret list --json name`, reports `"gh not found; skipping
@@ -17,7 +17,7 @@ never by patching an import") moves the tests off the faked `subprocess.run` ont
 seam, the same seam `_install` already uses for its `resolver`.
 
 ## Required behaviour
-Every path is relative to `src/vibey_tools/gh/` (the vibey-gh tenant, package `vibey_gh`).
+Every path is relative to `src/vibey/infrastructure/gh/` (the vibey-gh tenant, package `vibey_gh`).
 
 1. `installation_notices` lists secrets through the adapter:
    ```python
@@ -93,7 +93,7 @@ Every path is relative to `src/vibey_tools/gh/` (the vibey-gh tenant, package `v
   `test/test_gh_cli.py` (the `repo` fixture at 32-55 and two new tests),
   `test/test_marketplace.py` (the `repo` fixture at 283-305). All three are longer than 100
   lines: `edit_file` only.
-- Once the edits are in, format the touched files once from `src/vibey_tools/gh`:
+- Once the edits are in, format the touched files once from `src/vibey/infrastructure/gh`:
   `python -m black --line-length 100 vibey_gh/install.py vibey_gh/cli.py test/test_pr_automation.py test/test_gh_cli.py test/test_marketplace.py` then
   `isort vibey_gh/install.py vibey_gh/cli.py test/test_pr_automation.py test/test_gh_cli.py test/test_marketplace.py`; then run the check block. If `ruff format --check` still
   disagrees on a line, restructure that line (C8); never alternate formatters.
@@ -103,7 +103,7 @@ Every path is relative to `src/vibey_tools/gh/` (the vibey-gh tenant, package `v
   interface.
 
 ## Acceptance criteria
-- [ ] `cd src/vibey_tools/gh && grep -n '"gh"' vibey_gh/install.py` prints nothing, and
+- [ ] `cd src/vibey/infrastructure/gh && grep -n '"gh"' vibey_gh/install.py` prints nothing, and
   `grep -rn 'gh not found' vibey_gh test` prints nothing.
 - [ ] `grep -c 'monkeypatch.setattr' test/test_pr_automation.py` is exactly 3 lower than before
   this lane (the three `subprocess.run` patches of the install-notice tests go; nothing is added).
@@ -214,7 +214,7 @@ the text before `[marketplace]`.
 
 ## Checks the lane must run (all must pass)
 ```bash
-cd src/vibey_tools/gh
+cd src/vibey/infrastructure/gh
 python -m pytest -q --no-cov test/test_pr_automation.py test/test_gh_cli.py test/test_marketplace.py test/test_tidy.py
 python -c "import vibey_gh.install, vibey_gh.cli, vibey_gh.forge_selector"
 python -m pytest -q
@@ -222,8 +222,8 @@ python -m black --line-length 100 --check vibey_gh test
 isort --check-only vibey_gh test
 python -m mypy vibey_gh
 cd ../../..
-UV_CACHE_DIR=$TMPDIR/uvcache uv run ruff check src/vibey_tools/gh
-UV_CACHE_DIR=$TMPDIR/uvcache uv run ruff format --check src/vibey_tools/gh
+UV_CACHE_DIR=$TMPDIR/uvcache uv run ruff check src/vibey/infrastructure/gh
+UV_CACHE_DIR=$TMPDIR/uvcache uv run ruff format --check src/vibey/infrastructure/gh
 git diff --stat
 ```
 `python -m pytest -q` (no `--no-cov`) is the whole suite at 100% line and branch coverage of
@@ -280,7 +280,7 @@ problem (10.f).
   `projects/{P}/variables`.
 
 **C7 — tests (amended for 9.b and the fakes standard).**
-- 100% line and branch coverage of `vibey_gh` (`src/vibey_tools/gh/pyproject.toml:64-71`).
+- 100% line and branch coverage of `vibey_gh` (`pyproject.toml:64-71`).
   Focused runs need `--no-cov`.
 - Substitute only at a declared seam: pass `forge=`. Never `monkeypatch.setattr` a module or
   class attribute (`subprocess.run`, a module function), never `mock.patch`, `MagicMock` or

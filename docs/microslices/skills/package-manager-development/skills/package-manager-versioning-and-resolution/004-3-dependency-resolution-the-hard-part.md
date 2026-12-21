@@ -1,7 +1,7 @@
 ---
 id: skill-3-dependency-resolution-the-hard-part-d02d370a89
 purpose: 3 dependency resolution the hard part
-source: src/vibey_tools/skills/plugins/package-manager-development/skills/package-manager-versioning-and-resolution/SKILL.md
+source: plugins/package-manager-development/skills/package-manager-versioning-and-resolution/SKILL.md
 requires: ["skill-2-the-manifest-273a55ce0c"]
 links: ["skill-4-lockfiles-0d030f855d"]
 ---

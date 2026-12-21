@@ -19,6 +19,7 @@ delete it in the same commit that deletes them.
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import importlib.util
 import json
@@ -27,8 +28,10 @@ import sys
 from pathlib import Path
 
 import pytest
-from qwenloop.domain.config import ToolLimits
-from qwenloop.domain.model import RunState, RunStatus
+
+from vibey.domain.qwenloop.models.run_state import RunState
+from vibey.domain.qwenloop.models.run_status import RunStatus
+from vibey.domain.qwenloop.models.tool_limits import ToolLimits
 
 TOOL = Path(__file__).resolve().parents[2] / "docs/plans/qwenstorm-3.0.0/tools/qwenlane.py"
 # qwenlane imports its sibling tools (storm_paths, lane_watchdog) by name, as it does when run
@@ -57,8 +60,10 @@ def test_the_storm_config_tools_table_reaches_every_lane_run(
         calls.append(kwargs)
         return RunState("run", status=RunStatus.FAILED, turns=1)
 
-    monkeypatch.setattr(qwenlane, "_run_plan", run_plan)
-    monkeypatch.setattr(qwenlane, "_server_for", lambda _config: (object(), object()))
+    monkeypatch.setattr(qwenlane.QwenloopApp, "_run_plan", staticmethod(run_plan))
+    monkeypatch.setattr(
+        qwenlane.QwenloopApp, "_server_for", staticmethod(lambda _config: (object(), object()))
+    )
     spec = tmp_path / "spec.json"
     spec.write_text(
         json.dumps(
@@ -71,6 +76,8 @@ def test_the_storm_config_tools_table_reaches_every_lane_run(
             }
         )
     )
+    # run_attempt wraps asyncio.create_subprocess_exec for the process's life; undo it here.
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", asyncio.create_subprocess_exec)
     monkeypatch.setenv(qwenlane.SPEC_SHA256_ENV, hashlib.sha256(spec.read_bytes()).hexdigest())
     read_end, write_end = os.pipe()
     monkeypatch.setenv(qwenlane.REPORT_FD_ENV, str(write_end))
@@ -103,8 +110,10 @@ def test_the_storm_config_recording_bounds_reach_every_lane_run(
         calls.append(kwargs)
         return RunState("run", status=RunStatus.FAILED, turns=1)
 
-    monkeypatch.setattr(qwenlane, "_run_plan", run_plan)
-    monkeypatch.setattr(qwenlane, "_server_for", lambda _config: (object(), object()))
+    monkeypatch.setattr(qwenlane.QwenloopApp, "_run_plan", staticmethod(run_plan))
+    monkeypatch.setattr(
+        qwenlane.QwenloopApp, "_server_for", staticmethod(lambda _config: (object(), object()))
+    )
     spec = tmp_path / "spec.json"
     spec.write_text(
         json.dumps(
@@ -117,6 +126,8 @@ def test_the_storm_config_recording_bounds_reach_every_lane_run(
             }
         )
     )
+    # run_attempt wraps asyncio.create_subprocess_exec for the process's life; undo it here.
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", asyncio.create_subprocess_exec)
     monkeypatch.setenv(qwenlane.SPEC_SHA256_ENV, hashlib.sha256(spec.read_bytes()).hexdigest())
     read_end, write_end = os.pipe()
     monkeypatch.setenv(qwenlane.REPORT_FD_ENV, str(write_end))

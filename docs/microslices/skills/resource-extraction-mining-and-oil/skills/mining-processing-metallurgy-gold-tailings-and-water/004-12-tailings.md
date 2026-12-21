@@ -1,7 +1,7 @@
 ---
 id: skill-12-tailings-d19dcbf9b2
 purpose: 12 tailings
-source: src/vibey_tools/skills/plugins/resource-extraction-mining-and-oil/skills/mining-processing-metallurgy-gold-tailings-and-water/SKILL.md
+source: plugins/resource-extraction-mining-and-oil/skills/mining-processing-metallurgy-gold-tailings-and-water/SKILL.md
 requires: ["skill-11-gold-0e7fbea977"]
 links: ["skill-13-water-and-drainage-d7ada6ba73"]
 ---

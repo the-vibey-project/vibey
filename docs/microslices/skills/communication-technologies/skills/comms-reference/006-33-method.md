@@ -1,7 +1,7 @@
 ---
 id: skill-33-method-83fec8af7e
 purpose: 33 method
-source: src/vibey_tools/skills/plugins/communication-technologies/skills/comms-reference/SKILL.md
+source: plugins/communication-technologies/skills/comms-reference/SKILL.md
 requires: ["skill-32-quick-reference-fd540a58a0"]
 links: []
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-7-cooling-and-lubrication-15ffd9790b
 purpose: 7 cooling and lubrication
-source: src/vibey_tools/skills/plugins/how-cars-work-and-how-mechanics-work/skills/car-engine-cycle-fuel-ignition-management-and-emissions/SKILL.md
+source: plugins/how-cars-work-and-how-mechanics-work/skills/car-engine-cycle-fuel-ignition-management-and-emissions/SKILL.md
 requires: ["skill-6-engine-management-and-closed-loop-control-436f37558f"]
 links: ["skill-8-emissions-aftertreatment-d53589ef6c"]
 ---

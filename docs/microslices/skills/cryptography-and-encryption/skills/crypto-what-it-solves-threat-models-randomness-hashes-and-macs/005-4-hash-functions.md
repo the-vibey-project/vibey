@@ -1,7 +1,7 @@
 ---
 id: skill-4-hash-functions-9043ab7b66
 purpose: 4 hash functions
-source: src/vibey_tools/skills/plugins/cryptography-and-encryption/skills/crypto-what-it-solves-threat-models-randomness-hashes-and-macs/SKILL.md
+source: plugins/cryptography-and-encryption/skills/crypto-what-it-solves-threat-models-randomness-hashes-and-macs/SKILL.md
 requires: ["skill-3-randomness-96ff7fb286"]
 links: ["skill-5-macs-68b1c6e114"]
 ---

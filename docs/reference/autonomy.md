@@ -276,7 +276,7 @@ a week's run cannot reach keeps its last value, marked stale with its date, and 
 weeks shows as unknown.
 
 The record is append-only: each line carries its sequence number, the digest of the line
-before it and its own, through the family's ledger (`vibey_gh.review_canary.CanaryLedger`).
+before it and its own, through the family's ledger (`vibey.infrastructure.gh.repositories.canary_ledger.CanaryLedger`).
 `python scripts/autonomy_scorecard.py check` runs in CI. It fails when a line has been
 edited, when the latest verdicts do not follow from its figures, when the stages in the TOML
 differ from the ones the latest line was judged by (`reevaluate` re-judges the same figures
@@ -308,4 +308,4 @@ status), [ADR-0046](../architecture/decisions/0046-unattended-authority-is-bound
 [ADR-0047](../architecture/decisions/0047-the-toil-is-automated.md) (the toil is automated),
 [ADR-0049](../architecture/decisions/0049-the-delegated-approver.md) (the delegated
 approver), and sub-doctrines 10.f, 12.d, 12.e and 12.f in
-[the Twelve Doctrines](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey_tools/gh/docs/doctrines.md).
+[the Twelve Doctrines](https://github.com/the-vibey-project/vibey/blob/develop/docs/governance/doctrines.md).

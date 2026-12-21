@@ -13,22 +13,26 @@ from uuid import UUID
 
 import pytest
 
-from vibey.application.acp.dto import HubToolResult, HubTurn, LedgerPage, SessionSummary
-from vibey.application.acp.interfaces.acp_hub_port_interface import AcpHubPortInterface
-from vibey.domain.acp.session_log import (
-    SESSION_PAGE,
-    AcpSessionLimitReached,
-    InvalidSessionCursor,
-    SessionEventConflict,
-    SessionRequestRefused,
-    SessionWritesThrottled,
-    UnknownAcpSession,
-)
-from vibey.domain.errors import UnknownProject, VibeyError
-from vibey.domain.host_tools import HostToolError, HubCall
-from vibey.domain.hub_scope import HubScope
-from vibey.infrastructure.acp.acp_hub_client import AcpHubClient
-from vibey.infrastructure.mcp.hub_gateway import HubGatewayError, HubGatewayResponse
+from vibey.application.engine.contracts.hub_tool_result import HubToolResult
+from vibey.application.engine.contracts.hub_turn import HubTurn
+from vibey.application.engine.contracts.ledger_page import LedgerPage
+from vibey.application.engine.contracts.session_summary import SessionSummary
+from vibey.application.engine.services.interfaces.acp_hub_port_interface import AcpHubPortInterface
+from vibey.domain.engine.models.acp_session_limit_reached import AcpSessionLimitReached
+from vibey.domain.engine.models.host_tool_error import HostToolError
+from vibey.domain.engine.models.hub_call import HubCall
+from vibey.domain.engine.models.hub_scope import HubScope
+from vibey.domain.engine.models.invalid_session_cursor import InvalidSessionCursor
+from vibey.domain.engine.models.session_event_conflict import SessionEventConflict
+from vibey.domain.engine.models.session_log_support import SessionLogSupport
+from vibey.domain.engine.models.session_request_refused import SessionRequestRefused
+from vibey.domain.engine.models.session_writes_throttled import SessionWritesThrottled
+from vibey.domain.engine.models.unknown_acp_session import UnknownAcpSession
+from vibey.domain.engine.models.unknown_project import UnknownProject
+from vibey.domain.engine.models.vibey_error import VibeyError
+from vibey.infrastructure.engine.contracts.hub_gateway_response import HubGatewayResponse
+from vibey.infrastructure.engine.models.hub_gateway_error import HubGatewayError
+from vibey.infrastructure.engine.services.acp_hub_client import AcpHubClient
 
 PROJECT = UUID("7d6c2a8e-0c41-4c1e-9d0e-2f4b8f0a1b2c")
 
@@ -322,12 +326,19 @@ def _page(first: int, count: int) -> dict[str, Any]:
 
 
 async def test_session_events_pages_until_a_short_page() -> None:
-    gateway = _Gateway(_ok(_page(1, SESSION_PAGE)), _ok(_page(SESSION_PAGE + 1, 2)))
+    gateway = _Gateway(
+        _ok(_page(1, SessionLogSupport.SESSION_PAGE)),
+        _ok(_page(SessionLogSupport.SESSION_PAGE + 1, 2)),
+    )
     events = await AcpHubClient(gateway=gateway).session_events(SID, 0, cwd="/work dir")
-    assert [event.seq for event in events] == list(range(1, SESSION_PAGE + 3))
+    assert [event.seq for event in events] == list(range(1, SessionLogSupport.SESSION_PAGE + 3))
     assert [call.query for call in gateway.calls] == [
-        (("after", "0"), ("limit", str(SESSION_PAGE)), ("cwd", "/work dir")),
-        (("after", str(SESSION_PAGE)), ("limit", str(SESSION_PAGE)), ("cwd", "/work dir")),
+        (("after", "0"), ("limit", str(SessionLogSupport.SESSION_PAGE)), ("cwd", "/work dir")),
+        (
+            ("after", str(SessionLogSupport.SESSION_PAGE)),
+            ("limit", str(SessionLogSupport.SESSION_PAGE)),
+            ("cwd", "/work dir"),
+        ),
     ]
 
 
@@ -368,7 +379,11 @@ async def test_list_sessions_reads_a_page_and_its_cursor() -> None:
     }
     gateway = _Gateway(_ok(document))
     records, cursor = await AcpHubClient(gateway=gateway).list_sessions(cwd="/w", cursor="x")
-    assert gateway.calls[0].query == (("limit", str(SESSION_PAGE)), ("cwd", "/w"), ("cursor", "x"))
+    assert gateway.calls[0].query == (
+        ("limit", str(SessionLogSupport.SESSION_PAGE)),
+        ("cwd", "/w"),
+        ("cursor", "x"),
+    )
     assert [(r.title, r.closed) for r in records] == [("t", True), (None, False)]
     assert records[0].updated_at.isoformat() == stamp
     assert cursor == "abc"
@@ -377,7 +392,7 @@ async def test_list_sessions_reads_a_page_and_its_cursor() -> None:
 async def test_the_last_list_page_has_no_cursor() -> None:
     gateway = _Gateway(_ok({"sessions": [], "next_cursor": None}))
     assert await AcpHubClient(gateway=gateway).list_sessions(cwd=None, cursor=None) == ((), None)
-    assert gateway.calls[0].query == (("limit", str(SESSION_PAGE)),)
+    assert gateway.calls[0].query == (("limit", str(SessionLogSupport.SESSION_PAGE)),)
 
 
 async def test_a_cursor_the_hub_refuses_is_an_invalid_cursor() -> None:
@@ -398,16 +413,19 @@ async def test_a_write_the_rate_limit_refused_is_throttled_not_lost() -> None:
 async def test_a_full_page_with_a_malformed_entry_still_reads_on() -> None:
     """The end of the log is a short page as the hub sent it, not after malformed entries are
     passed over: otherwise the read stops early and the next seq collides."""
-    first = _page(1, SESSION_PAGE)
+    first = _page(1, SessionLogSupport.SESSION_PAGE)
     first["events"][5] = {"seq": 6, "kind": 3, "payload": {}}
-    gateway = _Gateway(_ok(first), _ok(_page(SESSION_PAGE + 1, 1)))
+    gateway = _Gateway(_ok(first), _ok(_page(SessionLogSupport.SESSION_PAGE + 1, 1)))
     events = await AcpHubClient(gateway=gateway).session_events(SID, 0, cwd="/w")
     assert len(gateway.calls) == 2
-    assert events[-1].seq == SESSION_PAGE + 1 and len(events) == SESSION_PAGE
+    assert (
+        events[-1].seq == SessionLogSupport.SESSION_PAGE + 1
+        and len(events) == SessionLogSupport.SESSION_PAGE
+    )
 
 
 async def test_a_full_page_that_moves_nowhere_ends_the_read() -> None:
-    stale = {"events": [{"seq": 1, "kind": "plan", "payload": {}}] * SESSION_PAGE}
+    stale = {"events": [{"seq": 1, "kind": "plan", "payload": {}}] * SessionLogSupport.SESSION_PAGE}
     gateway = _Gateway(_ok(stale))
     assert await AcpHubClient(gateway=gateway).session_events(SID, 5, cwd="/w") == ()
     assert len(gateway.calls) == 1

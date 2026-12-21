@@ -70,7 +70,7 @@ jobs:
 
   plan:
     # SP1-B. Says which areas a diff touches and which tier it earns; the jobs below read its
-    # outputs in their job-level `if:` and, for `tools`, and `postgres-compatibility`,
+    # outputs in their job-level `if:` and, for `postgres-compatibility`,
     # in `strategy.matrix`. A skipped required check passes on GitHub, so this job is built so
     # that it can never be the reason anything is skipped: a failing step does not cut a
     # dependant (`continue-on-error`: the job's own check run still concludes `failure`, and the
@@ -99,9 +99,7 @@ jobs:
       areas: ${{ steps.cli.outputs.areas || steps.defaults.outputs.areas }}
       full: ${{ steps.cli.outputs.full || steps.defaults.outputs.full }}
       tier: ${{ steps.cli.outputs.tier || steps.defaults.outputs.tier }}
-      tools_any: ${{ steps.cli.outputs.tools_any || steps.defaults.outputs.tools_any }}
       postgres_any: ${{ steps.cli.outputs.postgres_any || steps.defaults.outputs.postgres_any }}
-      tools_matrix: ${{ steps.cli.outputs.tools_matrix || steps.defaults.outputs.tools_matrix }}
       postgres_matrix: ${{ steps.cli.outputs.postgres_matrix || steps.defaults.outputs.postgres_matrix }}
     steps:
       - name: Default to the full tier
@@ -111,14 +109,12 @@ jobs:
             echo "areas=[]"
             echo "full=true"
             echo "tier=full"
-            echo "tools_any=true"
             echo "postgres_any=true"
           } >> "$GITHUB_OUTPUT"
           # The FULL matrices, as literals: a plan that dies before the `cli` step still hands
           # every matrix job its whole matrix. Generated from .github/ci-matrices.toml and held
           # to `vibey-gh ci-matrix --job <job> --tier full` by tests/meta/test_ci_tiers_keep_every_row.py.
           cat >> "$GITHUB_OUTPUT" <<'MATRICES'
-          tools_matrix={"include":[{"package":"vibey-gh","dir":"src/vibey_tools/gh","python":"3.12","install":"pip install -e ../../vibey_runners/common && pip install -e \".[dev]\"","static":"python -m mypy vibey_gh","test":"python -m pytest -q","network_test":"python -m pytest -q -m network --no-cov"},{"package":"vibey-gh","dir":"src/vibey_tools/gh","python":"3.13","install":"pip install -e ../../vibey_runners/common && pip install -e \".[dev]\"","test":"python -m pytest -q"},{"package":"vibey-gh","dir":"src/vibey_tools/gh","python":"3.14","install":"pip install -e ../../vibey_runners/common && pip install -e \".[dev]\"","test":"python -m pytest -q"},{"package":"vibey-gh","dir":"src/vibey_tools/gh","python":"3.12","os":"macos-latest","install":"pip install -e ../../vibey_runners/common && pip install -e \".[dev]\"","static":"python -m mypy vibey_gh","test":"python -m pytest -q"},{"package":"vibey-skills","dir":"src/vibey_tools/skills","python":"3.12","install":"pip install -e \".[dev]\"","static":"python -m mypy --strict --explicit-package-bases src","test":"python3 tools/sync_catalogue_surfaces.py --check && python3 tools/validate_manifests.py && python3 tools/check_links.py && PYTHONPATH=src python3 -m unittest discover -s tests","docs":"pip install -e \".[docs]\"\nmkdocs build --strict\nplugins=$(python3 -c \"import json;print(len(json.load(open('.claude-plugin/marketplace.json'))['plugins']))\")\nskills=$(find plugins -name SKILL.md | wc -l | tr -d ' ')\nbuilt_plugins=$(find site/reference -mindepth 2 -maxdepth 2 -name index.html | wc -l | tr -d ' ')\nbuilt_skills=$(find site/reference -mindepth 3 -maxdepth 3 -name index.html | wc -l | tr -d ' ')\necho \"plugins $plugins -> $built_plugins ; skills $skills -> $built_skills\"\ntest \"$plugins\" = \"$built_plugins\"\ntest \"$skills\" = \"$built_skills\"\n"},{"package":"vibey-skills","dir":"src/vibey_tools/skills","python":"3.13","install":"pip install -e \".[dev]\"","test":"python3 tools/sync_catalogue_surfaces.py --check && python3 tools/validate_manifests.py && python3 tools/check_links.py && PYTHONPATH=src python3 -m unittest discover -s tests"},{"package":"vibey-skills","dir":"src/vibey_tools/skills","python":"3.14","install":"pip install -e \".[dev]\"","test":"python3 tools/sync_catalogue_surfaces.py --check && python3 tools/validate_manifests.py && python3 tools/check_links.py && PYTHONPATH=src python3 -m unittest discover -s tests"},{"package":"vibey-skills","dir":"src/vibey_tools/skills","python":"3.12","os":"macos-latest","install":"pip install -e \".[dev]\"","static":"python -m mypy --strict --explicit-package-bases src","test":"python3 tools/sync_catalogue_surfaces.py --check && python3 tools/validate_manifests.py && python3 tools/check_links.py && PYTHONPATH=src python3 -m unittest discover -s tests"},{"package":"vibey-bootstrap","dir":"src/vibey_tools/bootstrap","python":"3.12","install":"pip install -e ../gh && pip install -e \".[test,all,dev]\"","static":"python -m mypy vibey_bootstrap/ && python -m bandit -r vibey_bootstrap/ -ll -q","test":"pytest test/ -m \"not integration\" --cov=vibey_bootstrap --cov-report=term"},{"package":"vibey-bootstrap","dir":"src/vibey_tools/bootstrap","python":"3.13","install":"pip install -e ../gh && pip install -e \".[test,all]\"","test":"pytest test/ -m \"not integration\" --cov=vibey_bootstrap --cov-report=term"},{"package":"vibey-bootstrap","dir":"src/vibey_tools/bootstrap","python":"3.14","install":"pip install -e ../gh && pip install -e \".[test,all]\"","test":"pytest test/ -m \"not integration\" --cov=vibey_bootstrap --cov-report=term"},{"package":"vibey-bootstrap","dir":"src/vibey_tools/bootstrap","python":"3.12","os":"macos-latest","install":"pip install -e ../gh && pip install -e \".[test,all,dev]\"","static":"python -m mypy vibey_bootstrap/ && python -m bandit -r vibey_bootstrap/ -ll -q","test":"pytest test/ -m \"not integration\" --cov=vibey_bootstrap --cov-report=term"},{"package":"vibey-runners-common","dir":"src/vibey_runners/common","python":"3.12","install":"pip install -e \".[dev]\"","static":"mypy --strict src/vibey_runners/common && lint-imports","test":"python -m pytest -q -p no:cacheprovider --cov=vibey_runners.common.domain --cov=vibey_runners.common.infrastructure --cov=vibey_runners.common.capabilities --cov=vibey_runners.common.jsonrpc --cov=vibey_runners.common.mcp --cov-branch --cov-report=term-missing --cov-fail-under=100"},{"package":"vibey-runners-common","dir":"src/vibey_runners/common","python":"3.13","install":"pip install -e \".[dev]\"","static":"mypy --strict src/vibey_runners/common && lint-imports","test":"python -m pytest -q -p no:cacheprovider --cov=vibey_runners.common.domain --cov=vibey_runners.common.infrastructure --cov=vibey_runners.common.capabilities --cov=vibey_runners.common.jsonrpc --cov=vibey_runners.common.mcp --cov-branch --cov-report=term-missing --cov-fail-under=100"},{"package":"vibey-runners-common","dir":"src/vibey_runners/common","python":"3.14","install":"pip install -e \".[dev]\"","static":"mypy --strict src/vibey_runners/common && lint-imports","test":"python -m pytest -q -p no:cacheprovider --cov=vibey_runners.common.domain --cov=vibey_runners.common.infrastructure --cov=vibey_runners.common.capabilities --cov=vibey_runners.common.jsonrpc --cov=vibey_runners.common.mcp --cov-branch --cov-report=term-missing --cov-fail-under=100"},{"package":"vibey-runners-common","dir":"src/vibey_runners/common","python":"3.12","os":"macos-latest","install":"pip install -e \".[dev]\"","static":"mypy --strict src/vibey_runners/common && lint-imports","test":"python -m pytest -q -p no:cacheprovider --cov=vibey_runners.common.domain --cov=vibey_runners.common.infrastructure --cov=vibey_runners.common.capabilities --cov=vibey_runners.common.jsonrpc --cov=vibey_runners.common.mcp --cov-branch --cov-report=term-missing --cov-fail-under=100"},{"package":"claudeloop","dir":"src/vibey_runners/claude","python":"3.12","install":"pip install -e ../common && pip install -e \".[dev]\"","static":"mypy --strict src/claudeloop && lint-imports && bandit -q -r src/claudeloop && python scripts/check_skill_frontmatter.py","test":"pytest tests/domain --cov=claudeloop.domain --cov-branch --cov-report=term-missing --cov-fail-under=100 && pytest tests/application --cov=claudeloop.application --cov-branch --cov-report=term-missing --cov-fail-under=100 && pytest tests/infrastructure -n auto --maxprocesses=8 --cov=claudeloop.infrastructure --cov-branch --cov-report=term-missing --cov-fail-under=100 && pytest tests/cli -n auto --maxprocesses=8 --cov=claudeloop.cli --cov-branch --cov-report=term-missing --cov-fail-under=100"},{"package":"claudeloop","dir":"src/vibey_runners/claude","python":"3.13","install":"pip install -e ../common && pip install -e \".[dev]\"","test":"pytest tests/domain --cov=claudeloop.domain --cov-branch --cov-report=term-missing --cov-fail-under=100 && pytest tests/application --cov=claudeloop.application --cov-branch --cov-report=term-missing --cov-fail-under=100 && pytest tests/infrastructure -n auto --maxprocesses=8 --cov=claudeloop.infrastructure --cov-branch --cov-report=term-missing --cov-fail-under=100 && pytest tests/cli -n auto --maxprocesses=8 --cov=claudeloop.cli --cov-branch --cov-report=term-missing --cov-fail-under=100"},{"package":"claudeloop","dir":"src/vibey_runners/claude","python":"3.14","install":"pip install -e ../common && pip install -e \".[dev]\"","test":"pytest tests/domain --cov=claudeloop.domain --cov-branch --cov-report=term-missing --cov-fail-under=100 && pytest tests/application --cov=claudeloop.application --cov-branch --cov-report=term-missing --cov-fail-under=100 && pytest tests/infrastructure -n auto --maxprocesses=8 --cov=claudeloop.infrastructure --cov-branch --cov-report=term-missing --cov-fail-under=100 && pytest tests/cli -n auto --maxprocesses=8 --cov=claudeloop.cli --cov-branch --cov-report=term-missing --cov-fail-under=100"},{"package":"claudeloop","dir":"src/vibey_runners/claude","python":"3.12","os":"macos-latest","install":"pip install -e ../common && pip install -e \".[dev]\"","static":"mypy --strict src/claudeloop && lint-imports && bandit -q -r src/claudeloop && python scripts/check_skill_frontmatter.py","test":"pytest tests/domain --cov=claudeloop.domain --cov-branch --cov-report=term-missing --cov-fail-under=100 && pytest tests/application --cov=claudeloop.application --cov-branch --cov-report=term-missing --cov-fail-under=100 && pytest tests/infrastructure -n auto --maxprocesses=8 --cov=claudeloop.infrastructure --cov-branch --cov-report=term-missing --cov-fail-under=100 && pytest tests/cli -n auto --maxprocesses=8 --cov=claudeloop.cli --cov-branch --cov-report=term-missing --cov-fail-under=100"},{"package":"codexloop","dir":"src/vibey_runners/codex","python":"3.12","install":"pip install -e ../common && pip install -e \".[dev]\"","static":"mypy --strict src/codexloop && lint-imports && bandit -q -r src/codexloop","docs":"pip install 'properdocs==1.6.7' 'properdocs-theme-mkdocs==1.6.7' && properdocs build --strict","test":"pytest -q --cov=codexloop --cov-branch --cov-report= && coverage report --include='src/codexloop/domain/*' --fail-under=100 && coverage report --include='src/codexloop/application/*' --fail-under=100 && coverage report --include='src/codexloop/infrastructure/*' --fail-under=100 && coverage report --include='src/codexloop/cli/*' --fail-under=100"},{"package":"codexloop","dir":"src/vibey_runners/codex","python":"3.13","install":"pip install -e ../common && pip install -e \".[dev]\"","static":"mypy --strict src/codexloop && lint-imports && bandit -q -r src/codexloop","test":"pytest -q --cov=codexloop --cov-branch --cov-report= && coverage report --include='src/codexloop/domain/*' --fail-under=100 && coverage report --include='src/codexloop/application/*' --fail-under=100 && coverage report --include='src/codexloop/infrastructure/*' --fail-under=100 && coverage report --include='src/codexloop/cli/*' --fail-under=100"},{"package":"codexloop","dir":"src/vibey_runners/codex","python":"3.14","install":"pip install -e ../common && pip install -e \".[dev]\"","test":"pytest -q --cov=codexloop --cov-branch --cov-report= && coverage report --include='src/codexloop/domain/*' --fail-under=100 && coverage report --include='src/codexloop/application/*' --fail-under=100 && coverage report --include='src/codexloop/infrastructure/*' --fail-under=100 && coverage report --include='src/codexloop/cli/*' --fail-under=100"},{"package":"codexloop","dir":"src/vibey_runners/codex","python":"3.12","os":"macos-latest","install":"pip install -e ../common && pip install -e \".[dev]\"","static":"mypy --strict src/codexloop && lint-imports && bandit -q -r src/codexloop","test":"pytest -q --cov=codexloop --cov-branch --cov-report= && coverage report --include='src/codexloop/domain/*' --fail-under=100 && coverage report --include='src/codexloop/application/*' --fail-under=100 && coverage report --include='src/codexloop/infrastructure/*' --fail-under=100 && coverage report --include='src/codexloop/cli/*' --fail-under=100"},{"package":"codexloop","dir":"src/vibey_runners/codex","python":"3.13","os":"macos-latest","install":"pip install -e ../common && pip install -e \".[dev]\"","static":"mypy --strict src/codexloop && lint-imports && bandit -q -r src/codexloop","test":"pytest -q --cov=codexloop --cov-branch --cov-report= && coverage report --include='src/codexloop/domain/*' --fail-under=100 && coverage report --include='src/codexloop/application/*' --fail-under=100 && coverage report --include='src/codexloop/infrastructure/*' --fail-under=100 && coverage report --include='src/codexloop/cli/*' --fail-under=100"},{"package":"codexloop","dir":"src/vibey_runners/codex","python":"3.14","os":"macos-latest","install":"pip install -e ../common && pip install -e \".[dev]\"","static":"mypy --strict src/codexloop && lint-imports && bandit -q -r src/codexloop","test":"pytest -q --cov=codexloop --cov-branch --cov-report= && coverage report --include='src/codexloop/domain/*' --fail-under=100 && coverage report --include='src/codexloop/application/*' --fail-under=100 && coverage report --include='src/codexloop/infrastructure/*' --fail-under=100 && coverage report --include='src/codexloop/cli/*' --fail-under=100"},{"package":"qwenloop","dir":"src/vibey_runners/qwen","python":"3.12","install":"pip install -e ../common && pip install -e \".[dev]\"","static":"mypy --strict src/qwenloop && lint-imports && bandit -q -r src/qwenloop","test":"python -m pytest -q"},{"package":"qwenloop","dir":"src/vibey_runners/qwen","python":"3.13","install":"pip install -e ../common && pip install -e \".[dev]\"","test":"python -m pytest -q"},{"package":"qwenloop","dir":"src/vibey_runners/qwen","python":"3.14","install":"pip install -e ../common && pip install -e \".[dev]\"","test":"python -m pytest -q"},{"package":"qwenloop","dir":"src/vibey_runners/qwen","python":"3.12","os":"macos-latest","install":"pip install -e ../common && pip install -e \".[dev]\"","static":"mypy --strict src/qwenloop && lint-imports && bandit -q -r src/qwenloop","test":"python -m pytest -q"}]}
           postgres_matrix={"include":[{"postgres":14},{"postgres":15},{"postgres":16},{"postgres":17},{"postgres":18}]}
           MATRICES
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -130,7 +126,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install vibey-gh
-        run: pip install -e src/vibey_tools/gh
+        run: pip install -e .
       # The nightly's watermark: the head commit of the last GREEN scheduled run of this
       # workflow, from the Actions API (a position, never a time). It prints `last_green=` on
       # any doubt and exits 0, and an empty watermark runs the nightly in full; if the step
@@ -265,12 +261,12 @@ jobs:
         run: uv sync --extra dev
 
       # zizmor audits .github/ for template injection, excessive permissions and unpinned refs.
-      # Installed from the lock with hashes (the gh tenant's `dev` extra), never downloaded
+      # Installed from the lock with hashes (the `dev` extra), never downloaded
       # unlocked; its finding count is a two-sided ratchet in tests/meta/workflow_lint_baseline.toml.
       - name: Audit the workflows with zizmor
         run: |
           set -euo pipefail
-          uv export --frozen --package vibey-gh --extra dev --no-emit-workspace \
+          uv export --frozen --extra dev --no-emit-project \
             | uv pip install --require-hashes -r -
           uv run --no-sync python scripts/workflow_lint.py
 
@@ -494,6 +490,22 @@ jobs:
         if: steps.select.outputs.narrow != 'true'
         run: uv run coverage report --include='src/vibey/cli/*' --fail-under=100
 
+      - name: Gate 4e - pytest capabilities layer (100% coverage)
+        if: steps.select.outputs.narrow != 'true'
+        run: uv run coverage report --include='src/vibey/capabilities/*' --fail-under=100
+
+      - name: Gate 4f - pytest JSON-RPC layer (100% coverage)
+        if: steps.select.outputs.narrow != 'true'
+        run: uv run coverage report --include='src/vibey/jsonrpc/*' --fail-under=100
+
+      - name: Gate 4g - pytest MCP layer (100% coverage)
+        if: steps.select.outputs.narrow != 'true'
+        run: uv run coverage report --include='src/vibey/mcp/*' --fail-under=100
+
+      - name: Gate 4h - pytest bootstrap (composition roots) layer (100% coverage)
+        if: steps.select.outputs.narrow != 'true'
+        run: uv run coverage report --include='src/vibey/bootstrap/*' --fail-under=100
+
       # The map of what the full run just proved, for the next pull request's T2. Develop's own
       # push and the nightly only: a pull request's run is never the source of a map.
       - name: Write the affected-tests map
@@ -508,7 +520,13 @@ jobs:
           key: test-impact-${{ github.sha }}
 
       - name: Gate 6 - bandit
-        run: uv run bandit -q -r src/vibey
+        # The engine at every severity; the gh and bootstrap contexts keep the posture their
+        # tenants declared (medium and up, `[tool.bandit]` skips) -- ADR-0116, 9.g.
+        run: |
+          uv run bandit -q -c pyproject.toml -r src/vibey \
+            --exclude src/vibey/infrastructure/gh,src/vibey/cli/gh,src/vibey/infrastructure/bootstrap
+          uv run bandit -q -c pyproject.toml -ll -s B101,B404,B603,B607 \
+            -r src/vibey/infrastructure/gh src/vibey/cli/gh src/vibey/infrastructure/bootstrap
 
       - name: Gate 7 - pip-audit
         # The workspace contains editable unpublished packages; audit the
@@ -654,288 +672,6 @@ jobs:
           tests/infrastructure/test_cluster_preflight.py
           tests/cli/test_main_integration.py
 
-  tools:
-    # A row runs on ubuntu unless it names another `os`; only a row that does gets the
-    # suffix, so every ubuntu row keeps the check name it already had.
-    name: ${{ matrix.package }} on ${{ matrix.python }}${{ matrix.os && format(' ({0})', matrix.os) || '' }}
-    needs: [plan, uv-lock, lint]
-    # The matrix is the plan's `tools_matrix` (rows: .github/ci-matrices.toml); `tools_any` is the
-    # area test (the CLI folds the tools area and `select_on` into it) and keeps an empty matrix away
-    # from `strategy`.
-    # Skipped by the diff, never by the plan: `!cancelled()` replaces the implicit `success()` so a
-    # failed, timed-out or cancelled `plan` cannot skip this job, and the named results keep a failed
-    # `uv-lock` or `lint` skipping it. An absent or empty output runs it (`!= 'false'` fails open).
-    if: ${{ !cancelled() && needs.uv-lock.result == 'success' && needs.lint.result == 'success' && needs.plan.outputs.tools_any != 'false' }}
-    runs-on: ${{ matrix.os || 'ubuntu-latest' }}
-    timeout-minutes: 15
-    # The rows, with the reasons each is what it is (declared in .github/ci-matrices.toml):
-    # Plain pip and setup-python, NOT `uv sync --package`. The workspace lock
-    # resolves at requires-python >=3.12 -- the common floor of every library --
-    # and the tenant rows below exercise that common range through Python 3.14.
-    #
-    # ADR-0037 retired the per-tenant distributions; the tenants themselves stay
-    # exactly as ADR-0021 and ADR-0022 left them, each with its own pyproject,
-    # suite and Python floor. So these rows are now the ONLY thing that runs a
-    # tenant on its own floor -- every library publishes at >=3.12.
-    #
-    # And the other half of ADR-0037: no family package exists on any index any
-    # more, so a plain-pip row that names one in its dependencies cannot install at
-    # all. Every family package a tenant needs is installed from the tree first,
-    # below -- the same resolution the workspace gives it, not a substitution --
-    # and the step after the install proves nothing came from an index.
-    #
-    # Each command is the repository's own, ported verbatim. Absorbing a package
-    # must not quietly lower what it was already held to: vibey-gh carries a 100%
-    # BRANCH floor over 984 tests and vibey-bootstrap a 100% LINE floor over 1057,
-    # and both are enforced by their own pyproject addopts, not by anything here.
-    #
-    # `static` is the other half of what a tenant arrived with: its own mypy,
-    # lint-imports and bandit, from its own directory against its own configuration.
-    # The root gates never reach this code -- their mypy, bandit and .importlinter are
-    # scoped to src/vibey -- and the tenants' nested workflows, the only place these
-    # ever ran, never fired in this repository (#263). A tenant's `static` runs once,
-    # on its floor row: every tenant pins `[tool.mypy] python_version`, so another
-    # interpreter repeats the same verdict. codexloop is the exception, because its
-    # own CI ran these on every cell, macOS included, and a `sys.platform` branch
-    # type-checks differently per OS. vibey-gh's full formatting/import checks stay in
-    # `tools-lint`, while its mypy gate also runs on the declared 3.12 floor below.
-    # vibey-skills' static gate is `mypy --strict` over `src` (SP4-B), run from its own directory;
-    # it has no import config or bandit. Its manifest and link validators stay in `test`.
-    # Its own `docs` job, verbatim: --strict is what makes 700-odd generated pages
-    # trustworthy, and the counts prove every plugin and skill produced one.
-    # vibey-bootstrap's nested CI never ran a static gate at all. Its own pre-commit
-    # hook did, and these are that hook's commands, verbatim: its configured
-    # (non-strict) mypy, and bandit at medium severity and up. `dev` joins the floor
-    # row's install because that is where the hook's tools are declared. The hook's
-    # black and isort are not ported: root `ruff format --check .` already owns this
-    # tree's formatting, and holding one file to two formatters is the trap vibey-gh
-    # already lives with.
-    #
-    # The five session runners (ADR-0021 absorbed them; ADR-0022 says they keep every
-    # gate they arrived with). Their floors are NOT in their addopts the way vibey-gh's
-    # and vibey-bootstrap's are: each of them deliberately leaves --cov= and
-    # --cov-fail-under out of pytest's addopts, because pytest-cov UNIONS every --cov=
-    # it sees and one baked in there would silently widen the explicitly-scoped
-    # per-layer runs back out to the whole package. Their four 100% floors lived in
-    # each runner's own nested .github/workflows/ci.yml, which never fired in this
-    # repository (ADR-0022) and was removed with the rest of the tenants' inert
-    # automation under #189 (`git show 4e9adf18:src/vibey_runners/<r>/.github/workflows/ci.yml`)
-    # -- so for these packages the command below IS the floor, ported from that
-    # workflow rather than re-derived. Those files also ran each runner's own mypy,
-    # lint-imports and bandit, which are NOT ported: the root gates' mypy, bandit and
-    # .importlinter scope is src/vibey, so that half is still an open ADR-0022 gap.
-    # qwenloop is the exception: its floor is a single whole-package
-    # --cov-fail-under=100 in its addopts, so `pytest -q` carries it, exactly as its
-    # own CI relied on.
-    #
-    # claudeloop and codexloop import vibey_runners.common, so `../common` is
-    # installed from the tree before their own install: plain pip knows nothing
-    # about `[tool.uv.sources] workspace = true` and would otherwise go to an index
-    # for a distribution that no longer exists. vibey-bootstrap gets `../gh` the
-    # same way, for the same reason -- vibey_bootstrap.gh re-exports vibey_gh and
-    # its suite asserts the two are the same objects. An already-installed local
-    # package satisfies the requirement, so pip never reaches the index.
-    #
-    # Every absorbed library now shares the >=3.12 floor, so each tenant below runs
-    # on the common supported range: Python 3.12, 3.13, and 3.14.
-    #
-    # vibey-runners-common's suite covers its infrastructure (the family memory probe, #383)
-    # and the loop capability layer (SP-LOOPS: bundle, manifests, skills, lock) at a 100%
-    # branch floor. Its static gate runs a strict mypy and its import contracts.
-    # claudeloop's own CI ran these on 3.12; that is now the common library floor. The
-    # frontmatter check was its `skills` job: Claude Code loads a malformed SKILL.md
-    # silently, so nothing else would notice.
-    # codexloop replaced four instrumented runs with one, then filters the single data
-    # file per layer -- `coverage report --include` keeps each floor's verdict
-    # independent, so this is its command, not a cheaper one.
-    # codexloop's own matrix was {ubuntu, macos} x {3.12, 3.13}, with every gate in every
-    # cell, so all four cells are here. The macOS pair was dropped at the absorption and
-    # restored under #263; Python 3.14 is now included on both operating systems.
-    # qwenloop is the standby runner (ADR-0015) and the only one whose floor is already
-    # in its addopts: --cov=qwenloop --cov-branch --cov-fail-under=100, whole package,
-    # so a bare `pytest -q` is the entire gate. Its own CI drove that through `uv run`;
-    # pip and setup-python are what let 3.14 -- which it publishes and the workspace
-    # lock cannot reach -- actually run.
-    # qwenloop's own CI reached 3.14 through astral-sh/setup-uv instead; setup-python@v5
-    # is used here for the same reason every other row uses it, and its manifest has
-    # carried 3.14 on ubuntu since the 3.14.0 release in October 2025. pytest, pytest-cov
-    # and pytest-asyncio all publish py3-none-any wheels, so there is no wheel gap either.
-    strategy:
-      fail-fast: false
-      matrix: ${{ fromJSON(needs.plan.outputs.tools_matrix) }}
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          # vibey-gh's suite drives real git history.
-          fetch-depth: 0
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
-        with:
-          python-version: ${{ matrix.python }}
-      # Only the network step below drives a real `uv`, in the one test that verifies a
-      # version bump also re-locks: `test_a_real_uv_lock_rewrites_the_pinned_version`. That
-      # test is marked `network`, so the offline step needs no binary -- measured, not
-      # assumed: with `uv` off PATH entirely the suite is 1019 passed, 4 skipped, 100%
-      # branch. So the install is scoped to the row that actually asks for it, instead of
-      # being paid by all seven.
-      - uses: astral-sh/setup-uv@caf0cab7a618c569241d31dcd442f54681755d39 # v3
-        if: matrix.network_test
-      - name: Install
-        working-directory: ${{ matrix.dir }}
-        run: ${{ matrix.install }}
-      # The contract the rows above are shaped around, asserted instead of assumed.
-      # ADR-0037 leaves one published distribution, so a family package that arrived
-      # from an index is not this tree's code: a stale wheel, a squatted name, or a
-      # resurrection nobody voted for. pip records where every distribution came from
-      # in direct_url.json -- present with a file:// url for an install from a path,
-      # absent for one resolved from an index -- which is the difference, exactly.
-      #
-      # The names are read from the tenants' own pyprojects rather than listed here: a
-      # hard-coded list is the same defect one layer up (ADR-0018), and the tenant added
-      # next month would be the one nobody remembered to add.
-      - name: Every family package came from this tree, not from an index
-        run: |
-          python - <<'PY'
-          import json
-          import re
-          import sys
-          from importlib.metadata import PackageNotFoundError, distribution
-          from pathlib import Path
-
-          root = Path.cwd().resolve()
-
-
-          def declared_name(pyproject):
-              if not pyproject.is_file():
-                  return None
-              for table in re.split(r"^\[", pyproject.read_text(encoding="utf-8"), flags=re.M):
-                  if table.startswith("project]"):
-                      found = re.search(r'^name\s*=\s*"([^"]+)"', table, re.M)
-                      return found.group(1) if found else None
-              return None
-
-
-          manifests = [root / "pyproject.toml", *sorted(root.glob("src/vibey_*/*/pyproject.toml"))]
-          family = {name for name in map(declared_name, manifests) if name}
-          # A check that cannot fail is worse than no check: if the layout moves and the
-          # glob stops matching, this step would pass forever while proving nothing.
-          if len(family) < 2:
-              raise SystemExit(f"::error::read {sorted(family)} from {len(manifests)} manifests")
-          print(f"{len(family)} family distributions declared in this tree")
-
-          strays = []
-          for name in sorted(family):
-              try:
-                  dist = distribution(name)
-              except PackageNotFoundError:
-                  continue
-              recorded = dist.read_text("direct_url.json") or ""
-              url = json.loads(recorded).get("url", "") if recorded else ""
-              where = Path(url[len("file://") :]).resolve() if url.startswith("file://") else None
-              if where is None or not (where == root or root in where.parents):
-                  strays.append(f"{name} {dist.version} <- {url or 'an index'}")
-              else:
-                  print(f"{name} {dist.version} <- {where}")
-          if strays:
-              print("::error::family packages not installed from this tree:")
-              print(*strays, sep="\n")
-              sys.exit(1)
-          PY
-      # A row's own mypy, lint-imports and bandit, run before its suite because they fail
-      # in seconds. Keyed like `network_test`, so a row without `static` skips the step.
-      # tests/meta/test_tools_matrix_covers_every_package.py derives from each tenant's
-      # own pyproject which of these it configures, and fails if no row runs one.
-      - name: Its own static gates
-        if: matrix.static
-        working-directory: ${{ matrix.dir }}
-        run: ${{ matrix.static }}
-      # VIBEY_GH_NETWORK_TESTS is unset here, so every `network` test is skipped and the
-      # package's own --cov-fail-under=100 is enforced on what remains. That makes this
-      # step the gate on a property the package would otherwise only assert: its 100%
-      # branch floor is reachable with no index, no remote and no socket. Put a branch
-      # behind a network-only test again and this fails, which is the whole point.
-      #
-      # Conditional only so that a static-only row (vibey-runners-common, which ships no
-      # suite) can exist. A tenant that has a suite and no row carrying `test` fails the
-      # membership test in tests/meta, so the condition cannot quietly drop one.
-      - name: Its own suite, unchanged
-        if: matrix.test
-        working-directory: ${{ matrix.dir }}
-        run: ${{ matrix.test }}
-      # A tenant's own strict docs build, for the two whose CI had one: codexloop
-      # (properdocs, pinned as it pinned it) and vibey-skills (mkdocs). It runs
-      # after the suite and installs its own toolchain, so the suite's environment is the
-      # row's `install` and nothing else. One row per tenant, on ubuntu 3.12, as theirs did.
-      - name: Its own docs build
-        if: matrix.docs
-        working-directory: ${{ matrix.dir }}
-        run: ${{ matrix.docs }}
-      # And the other half: the tests that DO leave the machine. These observe the world
-      # rather than this repository -- that PyPI still has no yank API, that a real `uv
-      # lock` still rewrites the pin -- so a failure here is news about someone else's
-      # service, and nothing a pull request author can fix. `continue-on-error` keeps that
-      # news visible without letting a PyPI outage or a rate-limit block an unrelated
-      # merge; the floor above is the gate, and this is the report.
-      #
-      # Declared as a row's own command, like `install` and `test`, so any tenant can opt
-      # in by adding the key -- and scoped to one row, because this posts unauthenticated
-      # to a third party's upload endpoint and running it on all three Python rows tripled
-      # that for no extra signal.
-      #
-      # Coverage is off because this selection is partial by construction; asking a subset
-      # to meet the floor would only teach us to lower it.
-      - name: The tests that leave the machine
-        if: matrix.network_test
-        continue-on-error: true
-        working-directory: ${{ matrix.dir }}
-        env:
-          VIBEY_GH_NETWORK_TESTS: "1"
-        run: ${{ matrix.network_test }}
-
-  tools-lint:
-    name: Absorbed tools - their own linters
-    needs: [plan, uv-lock, lint]
-    # Skipped by the diff, never by the plan: `!cancelled()` replaces the implicit `success()` so a
-    # failed, timed-out or cancelled `plan` cannot skip this job, and the named results keep a failed
-    # `uv-lock` or `lint` skipping it. An absent or empty output runs it (`!= 'false'` fails open).
-    if: ${{ !cancelled() && needs.uv-lock.result == 'success' && needs.lint.result == 'success' && (needs.plan.outputs.full != 'false' || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'tools') || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'python')) }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
-        with: { python-version: "3.12" }
-      - name: vibey-gh - black, isort, mypy
-        working-directory: src/vibey_tools/gh
-        run: |
-          python -m pip install --quiet -e ../../vibey_runners/common
-          python -m pip install --quiet -e ".[dev]"
-          python -m black --check vibey_gh test
-          isort --check-only vibey_gh test
-          python -m mypy vibey_gh
-      # Both deployed copies, not one. This repository CONTAINS vibey-gh and also
-      # ADOPTS it, so there are two rendered sets: gh's own, and the repository root's.
-      # Only gh's was checked, which left root drift able to ship silently -- and the
-      # root's rendered pin now moves with every release (`[install] pin_version` pins
-      # the fallback to this repository's own `[project] version`), so the one copy CI
-      # never looked at is the one most likely to lag. Everything-as-code, ADR-0018.
-      - name: vibey-gh - it installs its own managed automation without drift
-        working-directory: src/vibey_tools/gh
-        run: |
-          python - <<'PY'
-          from vibey_gh.config import load_config
-          from vibey_gh.install import installed
-          ok, problems = installed(load_config(), local=False)
-          raise SystemExit("managed automation drift: " + "; ".join(problems) if not ok else 0)
-          PY
-      - name: The repository root - its own rendered automation has no drift
-        run: |
-          python - <<'PY'
-          from vibey_gh.config import load_config
-          from vibey_gh.install import installed
-          ok, problems = installed(load_config(), local=False)
-          raise SystemExit("root automation drift: " + "; ".join(problems) if not ok else 0)
-          PY
-
   docs:
     name: Documentation - strict build
     needs: [plan, uv-lock, lint]
@@ -967,7 +703,7 @@ jobs:
     # Skipped by the diff, never by the plan: `!cancelled()` replaces the implicit `success()` so a
     # failed, timed-out or cancelled `plan` cannot skip this job, and the named results keep a failed
     # `uv-lock` or `lint` skipping it. An absent or empty output runs it (`!= 'false'` fails open).
-    if: ${{ !cancelled() && needs.lint.result == 'success' && (needs.plan.outputs.full != 'false' || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'python') || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'tools') || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'deploy')) }}
+    if: ${{ !cancelled() && needs.lint.result == 'success' && (needs.plan.outputs.full != 'false' || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'python') || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'deploy')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -1074,8 +810,8 @@ jobs:
           got=$(docker run --rm -i --entrypoint python vibey:ci - <<'PY'
           import json
           import sys
-          from vibey.bootstrap import loops_shipped_root
-          root = loops_shipped_root()
+          from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
+          root = BootstrapSupport.loops_shipped_root()
           plugins = json.load(open(root / ".claude-plugin" / "marketplace.json"))["plugins"]
           missing = [
               p["name"]
@@ -1130,7 +866,7 @@ jobs:
     name: Helm chart lint and golden render
     needs: [plan]
     # As the other jobs that read the plan: `!cancelled()` and an `!= 'false'` test, so only the diff skips it.
-    if: ${{ !cancelled() && (needs.plan.outputs.full != 'false' || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'python') || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'tools') || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'deploy')) }}
+    if: ${{ !cancelled() && (needs.plan.outputs.full != 'false' || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'python') || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'deploy')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -1152,7 +888,7 @@ jobs:
     # Skipped by the diff, never by the plan: `!cancelled()` replaces the implicit `success()` so a
     # failed, timed-out or cancelled `plan` cannot skip this job, and the named results keep a failed
     # `uv-lock` or `lint` skipping it. An absent or empty output runs it (`!= 'false'` fails open).
-    if: ${{ !cancelled() && needs.lint.result == 'success' && (needs.plan.outputs.full != 'false' || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'python') || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'tools') || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'deploy')) }}
+    if: ${{ !cancelled() && needs.lint.result == 'success' && (needs.plan.outputs.full != 'false' || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'python') || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'deploy')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -1397,6 +1133,66 @@ jobs:
   # instead of being skipped along with them: a SKIPPED required check counts as passing,
   # so `!cancelled()` would let a cancelled run leave this one skipped and green. It is a
   # required check on develop ([rulesets.integration] in .vibey-gh.toml), so every job above counts.
+  # Sub-doctrine 9.g: every interpreter a package declared is still run. The tenants carried 3.12,
+  # 3.13 and 3.14 in the old `tools` matrix; the one package carries the same three, the suite
+  # itself on the two newer ones (the `gates` job above is 3.12 with the coverage floors).
+  python-compatibility:
+    name: Python ${{ matrix.python }} compatibility
+    needs: [plan, uv-lock, lint]
+    # Skipped by the diff, never by the plan (see `docs` above).
+    if: ${{ !cancelled() && needs.uv-lock.result == 'success' && needs.lint.result == 'success' && (needs.plan.outputs.full != 'false' || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'python')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.13", "3.14"]
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: vibey
+          POSTGRES_PASSWORD: vibey
+          POSTGRES_DB: vibey_test
+          POSTGRES_HOST_AUTH_METHOD: scram-sha-256
+          POSTGRES_INITDB_ARGS: --auth-local=scram-sha-256 --auth-host=scram-sha-256
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      VIBEY_TEST_DATABASE_URL: postgresql://vibey:vibey@localhost:5432/vibey_test
+    steps:
+      # The whole history: the review canary and the paper figures read commits by sha.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+        with:
+          enable-cache: true
+
+      - name: Install dependencies on Python ${{ matrix.python }}
+        run: uv sync --extra dev --python ${{ matrix.python }}
+
+      # The TypeScript-artifact meta test recompiles the committed JavaScript and fails, rather
+      # than skips, without the compiler (sub-doctrine 9.f).
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install the TypeScript compiler
+        run: npm ci
+
+      - name: Run the suite on Python ${{ matrix.python }}
+        run: uv run --python ${{ matrix.python }} pytest -q -p no:cacheprovider
+
   ci-result:
     name: CI result
     if: always()
@@ -1407,8 +1203,7 @@ jobs:
       - gates
       - noloss
       - postgres-compatibility
-      - tools
-      - tools-lint
+      - python-compatibility
       - docs
       - image
       - chart
@@ -1466,7 +1261,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install vibey-gh
-        run: pip install -e src/vibey_tools/gh
+        run: pip install -e .
       - name: Open, update or close the nightly's tracking issue
         env:
           GH_TOKEN: ${{ github.token }}

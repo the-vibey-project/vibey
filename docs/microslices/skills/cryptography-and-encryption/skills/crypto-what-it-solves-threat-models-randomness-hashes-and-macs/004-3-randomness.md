@@ -1,7 +1,7 @@
 ---
 id: skill-3-randomness-96ff7fb286
 purpose: 3 randomness
-source: src/vibey_tools/skills/plugins/cryptography-and-encryption/skills/crypto-what-it-solves-threat-models-randomness-hashes-and-macs/SKILL.md
+source: plugins/cryptography-and-encryption/skills/crypto-what-it-solves-threat-models-randomness-hashes-and-macs/SKILL.md
 requires: ["skill-2-threat-models-a9bfdedc85"]
 links: ["skill-4-hash-functions-9043ab7b66"]
 ---

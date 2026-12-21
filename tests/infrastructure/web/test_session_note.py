@@ -5,13 +5,16 @@ a session searches only through the hub, with its own grant)."""
 from pathlib import Path
 from uuid import UUID
 
-from vibey.application.dto import RunWebAccess, SessionGrant
-from vibey.domain.session_principal import SessionPrincipal
-from vibey.domain.session_web_state import NO_HUB
-from vibey.infrastructure.engines.descriptors import CLAUDELOOP, CODEXLOOP
-from vibey.infrastructure.engines.engine_environment import EngineEnvironmentPolicy
-from vibey.infrastructure.engines.loop_process_adapter import MODEL_VOICE_CONTRACT, _render_plan
-from vibey.infrastructure.web.session import web_access_note
+from vibey.application.engine.contracts.run_web_access import RunWebAccess
+from vibey.application.engine.contracts.session_grant import SessionGrant
+from vibey.domain.engine.models.session_web_state import SessionWebState
+from vibey.domain.engine.services.session_principal import SessionPrincipal
+from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
+    ClaudeloopLocalDescriptors,
+)
+from vibey.infrastructure.engine.services.engine_environment_policy import EngineEnvironmentPolicy
+from vibey.infrastructure.engine.services.loop_process_adapter import LoopProcessAdapter
+from vibey.infrastructure.engine.services.session_web_access import SessionWebAccess
 
 RUN = UUID("00000000-0000-4000-8000-000000000008")
 THROUGH_HUB = RunWebAccess(
@@ -26,7 +29,7 @@ THROUGH_HUB = RunWebAccess(
 
 
 def test_the_note_names_the_exact_command_and_calls_pages_untrusted() -> None:
-    note = web_access_note("/opt/vibey bin/vibey")
+    note = SessionWebAccess.web_access_note("/opt/vibey bin/vibey")
 
     assert "'/opt/vibey bin/vibey' search" in note
     assert "'/opt/vibey bin/vibey' fetch" in note
@@ -35,7 +38,9 @@ def test_the_note_names_the_exact_command_and_calls_pages_untrusted() -> None:
 
 
 def test_a_plain_path_is_not_quoted() -> None:
-    assert "`/usr/local/bin/vibey search" in web_access_note("/usr/local/bin/vibey")
+    assert "`/usr/local/bin/vibey search" in SessionWebAccess.web_access_note(
+        "/usr/local/bin/vibey"
+    )
 
 
 def test_the_command_is_the_bare_name_until_the_worker_names_its_own() -> None:
@@ -48,8 +53,10 @@ def test_the_command_is_the_bare_name_until_the_worker_names_its_own() -> None:
 
 
 def test_a_plan_with_a_grant_ends_with_the_note_for_every_engine() -> None:
-    for descriptor in (CLAUDELOOP, CODEXLOOP):
-        rendered = _render_plan(descriptor, "do the work\n", web=THROUGH_HUB, vibey="/a/vibey")
+    for descriptor in (ClaudeloopLocalDescriptors.CLAUDELOOP, ClaudeloopLocalDescriptors.CODEXLOOP):
+        rendered = LoopProcessAdapter._render_plan(
+            descriptor, "do the work\n", web=THROUGH_HUB, vibey="/a/vibey"
+        )
 
         assert "do the work" in rendered
         assert "`/a/vibey search" in rendered
@@ -57,11 +64,18 @@ def test_a_plan_with_a_grant_ends_with_the_note_for_every_engine() -> None:
 
 
 def test_a_plan_without_web_says_search_is_unavailable_and_why() -> None:
-    rendered = _render_plan(CLAUDELOOP, "plain", web=RunWebAccess("none", reason=NO_HUB))
+    rendered = LoopProcessAdapter._render_plan(
+        ClaudeloopLocalDescriptors.CLAUDELOOP,
+        "plain",
+        web=RunWebAccess("none", reason=SessionWebState.NO_HUB),
+    )
 
     assert "no hub is running; start one with `vibey serve`" in rendered
     assert "vibey search" not in rendered
 
 
 def test_a_plan_whose_run_says_nothing_has_voice_but_no_web_note() -> None:
-    assert _render_plan(CLAUDELOOP, "plain") == f"{MODEL_VOICE_CONTRACT}\n\nplain"
+    assert (
+        LoopProcessAdapter._render_plan(ClaudeloopLocalDescriptors.CLAUDELOOP, "plain")
+        == f"{LoopProcessAdapter.MODEL_VOICE_CONTRACT}\n\nplain"
+    )

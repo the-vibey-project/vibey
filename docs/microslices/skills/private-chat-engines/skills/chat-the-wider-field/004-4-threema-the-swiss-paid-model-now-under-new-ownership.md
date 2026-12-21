@@ -1,7 +1,7 @@
 ---
 id: skill-4-threema-the-swiss-paid-model-now-under-new-ownership-a84a5d480c
 purpose: 4 threema the swiss paid model now under new ownership
-source: src/vibey_tools/skills/plugins/private-chat-engines/skills/chat-the-wider-field/SKILL.md
+source: plugins/private-chat-engines/skills/chat-the-wider-field/SKILL.md
 requires: ["skill-3-apple-imessage-the-post-quantum-pacesetter-3c0dc9effc"]
 links: ["skill-5-olvid-the-certification-play-e1adad2131"]
 ---

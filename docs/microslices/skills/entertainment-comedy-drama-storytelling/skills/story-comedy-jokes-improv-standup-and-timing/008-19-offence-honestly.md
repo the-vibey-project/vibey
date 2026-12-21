@@ -1,7 +1,7 @@
 ---
 id: skill-19-offence-honestly-cb13ed449a
 purpose: 19 offence honestly
-source: src/vibey_tools/skills/plugins/entertainment-comedy-drama-storytelling/skills/story-comedy-jokes-improv-standup-and-timing/SKILL.md
+source: plugins/entertainment-comedy-drama-storytelling/skills/story-comedy-jokes-improv-standup-and-timing/SKILL.md
 requires: ["skill-18-timing-17343997d5"]
 links: []
 ---

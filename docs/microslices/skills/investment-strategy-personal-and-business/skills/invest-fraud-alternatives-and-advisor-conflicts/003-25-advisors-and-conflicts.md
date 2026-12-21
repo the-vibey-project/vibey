@@ -1,7 +1,7 @@
 ---
 id: skill-25-advisors-and-conflicts-906c560914
 purpose: 25 advisors and conflicts
-source: src/vibey_tools/skills/plugins/investment-strategy-personal-and-business/skills/invest-fraud-alternatives-and-advisor-conflicts/SKILL.md
+source: plugins/investment-strategy-personal-and-business/skills/invest-fraud-alternatives-and-advisor-conflicts/SKILL.md
 requires: ["skill-24-alternatives-honestly-4e633d650a"]
 links: []
 ---

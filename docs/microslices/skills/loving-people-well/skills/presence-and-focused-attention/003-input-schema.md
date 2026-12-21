@@ -1,7 +1,7 @@
 ---
 id: skill-input-schema-7ee99519a1
 purpose: input schema
-source: src/vibey_tools/skills/plugins/loving-people-well/skills/presence-and-focused-attention/SKILL.md
+source: plugins/loving-people-well/skills/presence-and-focused-attention/SKILL.md
 requires: ["skill-invocation-triggers-b60cb45b16"]
 links: ["skill-governing-principles-f351e977d5"]
 ---

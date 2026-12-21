@@ -1,7 +1,7 @@
 ---
 id: skill-operational-checklist-27618b8f18
 purpose: operational checklist
-source: src/vibey_tools/skills/plugins/christian-courtship/skills/operational-courtship-playbook/SKILL.md
+source: plugins/christian-courtship/skills/operational-courtship-playbook/SKILL.md
 requires: ["skill-situational-action-protocols-d2200979b0"]
 links: ["skill-failure-modes-81911ee508"]
 ---

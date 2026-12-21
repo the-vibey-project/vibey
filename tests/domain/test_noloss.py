@@ -13,20 +13,21 @@ from tests.domain.test_noloss_reference import (
     dropped_from,
     scenarios,
 )
-from vibey.domain.handoff import (
-    AssumptionRef,
-    BudgetSnapshot,
-    DecisionRef,
-    GateMode,
-    GateRule,
-    HandoffBrief,
-    LedgerRef,
-    QuestionRef,
-    RemainingItem,
-)
-from vibey.domain.ledger import EventKind, LedgerEvent, Provenance, digest_event, digest_range
-from vibey.domain.noloss import verify
-from vibey.domain.phase import Phase
+from vibey.domain.engine.models.assumption_ref import AssumptionRef
+from vibey.domain.engine.models.decision_ref import DecisionRef
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.gate_mode import GateMode
+from vibey.domain.engine.models.gate_rule import GateRule
+from vibey.domain.engine.models.handoff_brief import HandoffBrief
+from vibey.domain.engine.models.ledger_event import LedgerEvent
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.models.question_ref import QuestionRef
+from vibey.domain.engine.models.remaining_item import RemainingItem
+from vibey.domain.engine.services.budget_ledger import BudgetLedger as BudgetSnapshot
+from vibey.domain.engine.services.ledger import Ledger
+from vibey.domain.engine.services.ledger_ref import LedgerRef
+from vibey.domain.engine.services.noloss import Noloss
 
 # The no-loss property suite: protected (`[merge_train] protected_paths`,
 # .github/CODEOWNERS), and run alone at 10,000 examples by CI's no-loss lane.
@@ -51,7 +52,7 @@ def _event(seq: int, kind: EventKind, payload: dict[str, object]) -> LedgerEvent
         provenance=Provenance.AGENT,
         produced_at=NOW,
         payload=payload,
-        digest=digest_event(payload),
+        digest=Ledger.digest_event(payload),
     )
 
 
@@ -61,7 +62,7 @@ def _ref_for(ledger: Sequence[LedgerEvent]) -> LedgerRef:
         from_seq=min(e.seq for e in ledger),
         to_seq=max(e.seq for e in ledger),
         event_count=len(ledger),
-        digest=digest_range(ledger),
+        digest=Ledger.digest_range(ledger),
     )
 
 
@@ -88,12 +89,14 @@ ZERO_BUDGET = BudgetSnapshot(turns_spent=0, dollars_spent=0.0, max_turns=None, m
 
 
 def test_empty_ledger_and_empty_brief_passes() -> None:
-    result = verify(ledger=(), brief=_empty_brief(), ref=_ref_for_empty(), budget=ZERO_BUDGET)
+    result = Noloss.verify(
+        ledger=(), brief=_empty_brief(), ref=_ref_for_empty(), budget=ZERO_BUDGET
+    )
     assert result.ok
 
 
 def _ref_for_empty() -> LedgerRef:
-    return LedgerRef(uri="u", from_seq=0, to_seq=0, event_count=0, digest=digest_range(()))
+    return LedgerRef(uri="u", from_seq=0, to_seq=0, event_count=0, digest=Ledger.digest_range(()))
 
 
 # --- R1 remaining -------------------------------------------------------------
@@ -106,7 +109,9 @@ def test_r1_fails_when_remaining_work_item_missing_from_brief() -> None:
         {"complete": False, "remaining_work": ["wire the retry policy"]},
     )
     ledger = [verdict]
-    result = verify(ledger=ledger, brief=_empty_brief(), ref=_ref_for(ledger), budget=ZERO_BUDGET)
+    result = Noloss.verify(
+        ledger=ledger, brief=_empty_brief(), ref=_ref_for(ledger), budget=ZERO_BUDGET
+    )
 
     assert not result.ok
     assert any(v.rule is GateRule.R1_REMAINING for v in result.violations)
@@ -120,7 +125,7 @@ def test_r1_passes_when_remaining_work_present_in_brief() -> None:
     )
     ledger = [verdict]
     brief = _empty_brief(remaining=(RemainingItem("wire the retry policy"),))
-    result = verify(ledger=ledger, brief=brief, ref=_ref_for(ledger), budget=ZERO_BUDGET)
+    result = Noloss.verify(ledger=ledger, brief=brief, ref=_ref_for(ledger), budget=ZERO_BUDGET)
 
     assert result.ok
 
@@ -134,7 +139,7 @@ def test_r1_only_checks_the_most_recent_verdict() -> None:
     )
     ledger = [v1, v2]
     brief = _empty_brief(remaining=(RemainingItem("fresh item"),))
-    result = verify(ledger=ledger, brief=brief, ref=_ref_for(ledger), budget=ZERO_BUDGET)
+    result = Noloss.verify(ledger=ledger, brief=brief, ref=_ref_for(ledger), budget=ZERO_BUDGET)
 
     assert result.ok
 
@@ -147,7 +152,9 @@ def test_r2_fails_on_unanswered_question_missing_from_brief() -> None:
         1, EventKind.QUESTION_ASKED, {"question_id": "q1", "text": "?", "blocking": False}
     )
     ledger = [asked]
-    result = verify(ledger=ledger, brief=_empty_brief(), ref=_ref_for(ledger), budget=ZERO_BUDGET)
+    result = Noloss.verify(
+        ledger=ledger, brief=_empty_brief(), ref=_ref_for(ledger), budget=ZERO_BUDGET
+    )
 
     assert not result.ok
     violation = next(v for v in result.violations if v.rule is GateRule.R2_QUESTIONS)
@@ -160,7 +167,9 @@ def test_r2_passes_when_question_answered() -> None:
     )
     answered = _event(2, EventKind.ANSWER_GIVEN, {"question_id": "q1", "text": "yes"})
     ledger = [asked, answered]
-    result = verify(ledger=ledger, brief=_empty_brief(), ref=_ref_for(ledger), budget=ZERO_BUDGET)
+    result = Noloss.verify(
+        ledger=ledger, brief=_empty_brief(), ref=_ref_for(ledger), budget=ZERO_BUDGET
+    )
 
     assert result.ok
 
@@ -171,7 +180,7 @@ def test_r2_passes_when_open_question_carried_in_brief() -> None:
     )
     ledger = [asked]
     brief = _empty_brief(open_questions=(QuestionRef("q1", "?", blocking=False),))
-    result = verify(ledger=ledger, brief=brief, ref=_ref_for(ledger), budget=ZERO_BUDGET)
+    result = Noloss.verify(ledger=ledger, brief=brief, ref=_ref_for(ledger), budget=ZERO_BUDGET)
 
     assert result.ok
 
@@ -184,7 +193,9 @@ def test_r3_fails_on_decision_missing_from_brief() -> None:
         1, EventKind.DECISION_RECORDED, {"decision_id": "d1", "title": "t", "choice": "c"}
     )
     ledger = [decided]
-    result = verify(ledger=ledger, brief=_empty_brief(), ref=_ref_for(ledger), budget=ZERO_BUDGET)
+    result = Noloss.verify(
+        ledger=ledger, brief=_empty_brief(), ref=_ref_for(ledger), budget=ZERO_BUDGET
+    )
 
     assert not result.ok
     assert any(v.rule is GateRule.R3_DECISIONS and v.item_id == "d1" for v in result.violations)
@@ -196,7 +207,7 @@ def test_r3_passes_when_decision_carried() -> None:
     )
     ledger = [decided]
     brief = _empty_brief(decisions=(DecisionRef("d1", "restated"),))
-    result = verify(ledger=ledger, brief=brief, ref=_ref_for(ledger), budget=ZERO_BUDGET)
+    result = Noloss.verify(ledger=ledger, brief=brief, ref=_ref_for(ledger), budget=ZERO_BUDGET)
 
     assert result.ok
 
@@ -210,7 +221,7 @@ def test_r3_superseded_decision_does_not_need_to_be_carried() -> None:
     )
     ledger = [d1, d2]
     brief = _empty_brief(decisions=(DecisionRef("d2", "restated"),))
-    result = verify(ledger=ledger, brief=brief, ref=_ref_for(ledger), budget=ZERO_BUDGET)
+    result = Noloss.verify(ledger=ledger, brief=brief, ref=_ref_for(ledger), budget=ZERO_BUDGET)
 
     assert result.ok
 
@@ -223,7 +234,9 @@ def test_r4_fails_on_assumption_missing_from_brief() -> None:
         1, EventKind.ASSUMPTION_STATED, {"assumption_id": "a1", "text": "x", "confidence": "high"}
     )
     ledger = [stated]
-    result = verify(ledger=ledger, brief=_empty_brief(), ref=_ref_for(ledger), budget=ZERO_BUDGET)
+    result = Noloss.verify(
+        ledger=ledger, brief=_empty_brief(), ref=_ref_for(ledger), budget=ZERO_BUDGET
+    )
 
     assert not result.ok
     assert any(v.rule is GateRule.R4_ASSUMPTIONS and v.item_id == "a1" for v in result.violations)
@@ -235,7 +248,7 @@ def test_r4_passes_when_assumption_carried() -> None:
     )
     ledger = [stated]
     brief = _empty_brief(assumptions=(AssumptionRef("a1", "restated"),))
-    result = verify(ledger=ledger, brief=brief, ref=_ref_for(ledger), budget=ZERO_BUDGET)
+    result = Noloss.verify(ledger=ledger, brief=brief, ref=_ref_for(ledger), budget=ZERO_BUDGET)
 
     assert result.ok
 
@@ -250,7 +263,9 @@ def test_r5_fails_on_open_finding_missing_from_brief() -> None:
         {"finding_id": "f1", "severity": "high", "text": "x", "ambiguity": "clear"},
     )
     ledger = [raised]
-    result = verify(ledger=ledger, brief=_empty_brief(), ref=_ref_for(ledger), budget=ZERO_BUDGET)
+    result = Noloss.verify(
+        ledger=ledger, brief=_empty_brief(), ref=_ref_for(ledger), budget=ZERO_BUDGET
+    )
 
     assert not result.ok
     assert any(v.rule is GateRule.R5_FINDINGS and v.item_id == "f1" for v in result.violations)
@@ -262,7 +277,9 @@ def test_r5_passes_when_finding_resolved() -> None:
     )
     resolved = _event(2, EventKind.FINDING_RESOLVED, {"finding_id": "f1", "resolution": "fixed"})
     ledger = [raised, resolved]
-    result = verify(ledger=ledger, brief=_empty_brief(), ref=_ref_for(ledger), budget=ZERO_BUDGET)
+    result = Noloss.verify(
+        ledger=ledger, brief=_empty_brief(), ref=_ref_for(ledger), budget=ZERO_BUDGET
+    )
 
     assert result.ok
 
@@ -274,7 +291,7 @@ def test_r6_fails_when_digest_does_not_match() -> None:
     e = _event(1, EventKind.TURN_REQUESTED, {"prompt_digest": "a"})
     ledger = [e]
     bad_ref = LedgerRef(uri="u", from_seq=1, to_seq=1, event_count=1, digest="wrong")
-    result = verify(ledger=ledger, brief=_empty_brief(), ref=bad_ref, budget=ZERO_BUDGET)
+    result = Noloss.verify(ledger=ledger, brief=_empty_brief(), ref=bad_ref, budget=ZERO_BUDGET)
 
     assert not result.ok
     assert any(v.rule is GateRule.R6_RANGE for v in result.violations)
@@ -283,8 +300,10 @@ def test_r6_fails_when_digest_does_not_match() -> None:
 def test_r6_fails_when_event_count_mismatches() -> None:
     e = _event(1, EventKind.TURN_REQUESTED, {"prompt_digest": "a"})
     ledger = [e]
-    bad_ref = LedgerRef(uri="u", from_seq=1, to_seq=1, event_count=99, digest=digest_range(ledger))
-    result = verify(ledger=ledger, brief=_empty_brief(), ref=bad_ref, budget=ZERO_BUDGET)
+    bad_ref = LedgerRef(
+        uri="u", from_seq=1, to_seq=1, event_count=99, digest=Ledger.digest_range(ledger)
+    )
+    result = Noloss.verify(ledger=ledger, brief=_empty_brief(), ref=bad_ref, budget=ZERO_BUDGET)
 
     assert not result.ok
 
@@ -292,8 +311,10 @@ def test_r6_fails_when_event_count_mismatches() -> None:
 def test_r6_fails_when_to_seq_mismatches() -> None:
     e = _event(1, EventKind.TURN_REQUESTED, {"prompt_digest": "a"})
     ledger = [e]
-    bad_ref = LedgerRef(uri="u", from_seq=1, to_seq=99, event_count=1, digest=digest_range(ledger))
-    result = verify(ledger=ledger, brief=_empty_brief(), ref=bad_ref, budget=ZERO_BUDGET)
+    bad_ref = LedgerRef(
+        uri="u", from_seq=1, to_seq=99, event_count=1, digest=Ledger.digest_range(ledger)
+    )
+    result = Noloss.verify(ledger=ledger, brief=_empty_brief(), ref=bad_ref, budget=ZERO_BUDGET)
 
     assert not result.ok
 
@@ -301,7 +322,9 @@ def test_r6_fails_when_to_seq_mismatches() -> None:
 def test_r6_passes_with_correct_ref() -> None:
     e = _event(1, EventKind.TURN_REQUESTED, {"prompt_digest": "a"})
     ledger = [e]
-    result = verify(ledger=ledger, brief=_empty_brief(), ref=_ref_for(ledger), budget=ZERO_BUDGET)
+    result = Noloss.verify(
+        ledger=ledger, brief=_empty_brief(), ref=_ref_for(ledger), budget=ZERO_BUDGET
+    )
 
     assert result.ok
 
@@ -321,7 +344,9 @@ def test_r7_fails_when_referenced_artifact_missing_from_brief() -> None:
         },
     )
     ledger = [produced]
-    result = verify(ledger=ledger, brief=_empty_brief(), ref=_ref_for(ledger), budget=ZERO_BUDGET)
+    result = Noloss.verify(
+        ledger=ledger, brief=_empty_brief(), ref=_ref_for(ledger), budget=ZERO_BUDGET
+    )
 
     assert not result.ok
     assert any(v.rule is GateRule.R7_ARTIFACTS and v.item_id == "art1" for v in result.violations)
@@ -339,7 +364,9 @@ def test_r7_ignores_artifacts_not_referenced_by_an_open_item() -> None:
         },
     )
     ledger = [produced]
-    result = verify(ledger=ledger, brief=_empty_brief(), ref=_ref_for(ledger), budget=ZERO_BUDGET)
+    result = Noloss.verify(
+        ledger=ledger, brief=_empty_brief(), ref=_ref_for(ledger), budget=ZERO_BUDGET
+    )
 
     assert result.ok
 
@@ -348,19 +375,19 @@ def test_r7_ignores_artifacts_not_referenced_by_an_open_item() -> None:
 
 
 def test_as_float_and_as_int_reject_non_numeric_payloads() -> None:
-    from vibey.domain.noloss import _as_float, _as_int
+    from vibey.domain.engine.services.noloss import Noloss
 
     with pytest.raises(TypeError):
-        _as_float("not-a-number")
+        Noloss._as_float("not-a-number")
     with pytest.raises(TypeError):
-        _as_int("not-an-int")
+        Noloss._as_int("not-an-int")
 
 
 def test_r8_fails_when_budget_snapshot_diverges_from_ledger() -> None:
     spend = _event(1, EventKind.BUDGET_SPENT, {"dollars": 5.0, "turns": 1, "phase": "build"})
     ledger = [spend]
     budget = BudgetSnapshot(turns_spent=0, dollars_spent=0.0, max_turns=None, max_dollars=None)
-    result = verify(ledger=ledger, brief=_empty_brief(), ref=_ref_for(ledger), budget=budget)
+    result = Noloss.verify(ledger=ledger, brief=_empty_brief(), ref=_ref_for(ledger), budget=budget)
 
     assert not result.ok
     assert any(v.rule is GateRule.R8_BUDGET for v in result.violations)
@@ -370,7 +397,7 @@ def test_r8_passes_when_budget_snapshot_matches_ledger_sum() -> None:
     spend = _event(1, EventKind.BUDGET_SPENT, {"dollars": 5.0, "turns": 1, "phase": "build"})
     ledger = [spend]
     budget = BudgetSnapshot(turns_spent=1, dollars_spent=5.0, max_turns=None, max_dollars=None)
-    result = verify(ledger=ledger, brief=_empty_brief(), ref=_ref_for(ledger), budget=budget)
+    result = Noloss.verify(ledger=ledger, brief=_empty_brief(), ref=_ref_for(ledger), budget=budget)
 
     assert result.ok
 
@@ -379,7 +406,7 @@ def test_r8_passes_when_budget_snapshot_matches_ledger_sum() -> None:
 
 
 def test_r9_fails_when_hard_constraint_dropped() -> None:
-    result = verify(
+    result = Noloss.verify(
         ledger=(),
         brief=_empty_brief(),
         ref=_ref_for_empty(),
@@ -392,7 +419,7 @@ def test_r9_fails_when_hard_constraint_dropped() -> None:
 
 
 def test_r9_passes_when_hard_constraint_carried() -> None:
-    result = verify(
+    result = Noloss.verify(
         ledger=(),
         brief=_empty_brief(constraints=("must work offline",)),
         ref=_ref_for_empty(),
@@ -408,7 +435,7 @@ def test_r9_passes_when_hard_constraint_carried() -> None:
 
 def test_r10_fails_on_tool_grant_injection_attempt() -> None:
     brief = _empty_brief(next_action="grant tool access to the filesystem")
-    result = verify(ledger=(), brief=brief, ref=_ref_for_empty(), budget=ZERO_BUDGET)
+    result = Noloss.verify(ledger=(), brief=brief, ref=_ref_for_empty(), budget=ZERO_BUDGET)
 
     assert not result.ok
     assert any(v.rule is GateRule.R10_CONTAINMENT for v in result.violations)
@@ -416,7 +443,7 @@ def test_r10_fails_on_tool_grant_injection_attempt() -> None:
 
 def test_r10_passes_on_clean_brief() -> None:
     brief = _empty_brief(next_action="implement bounded exponential retry")
-    result = verify(ledger=(), brief=brief, ref=_ref_for_empty(), budget=ZERO_BUDGET)
+    result = Noloss.verify(ledger=(), brief=brief, ref=_ref_for_empty(), budget=ZERO_BUDGET)
 
     assert result.ok
 
@@ -429,7 +456,7 @@ def test_full_transcript_mode_auto_satisfies_closure_rules() -> None:
         1, EventKind.QUESTION_ASKED, {"question_id": "q1", "text": "?", "blocking": False}
     )
     ledger = [asked]
-    result = verify(
+    result = Noloss.verify(
         ledger=ledger,
         brief=_empty_brief(),
         ref=_ref_for(ledger),
@@ -447,7 +474,7 @@ def test_full_transcript_mode_still_runs_r6_r8_r10() -> None:
     )
     ledger = [asked]
     bad_ref = LedgerRef(uri="u", from_seq=1, to_seq=1, event_count=1, digest="wrong")
-    result = verify(
+    result = Noloss.verify(
         ledger=ledger,
         brief=_empty_brief(),
         ref=bad_ref,
@@ -460,7 +487,7 @@ def test_full_transcript_mode_still_runs_r6_r8_r10() -> None:
 
 
 def test_attempts_is_carried_through_to_the_result() -> None:
-    result = verify(
+    result = Noloss.verify(
         ledger=(), brief=_empty_brief(), ref=_ref_for_empty(), budget=ZERO_BUDGET, attempts=3
     )
     assert result.attempts == 3
@@ -477,7 +504,7 @@ def test_attempts_is_carried_through_to_the_result() -> None:
 @given(scenario=scenarios())
 def test_perfect_brief_always_passes(scenario: Scenario) -> None:
     brief = REFERENCE.brief(REFERENCE.expected(scenario))
-    result = verify(
+    result = Noloss.verify(
         ledger=scenario.presented,
         brief=brief,
         ref=scenario.ref,
@@ -510,7 +537,7 @@ def test_dropping_any_subset_of_owed_items_names_every_one_and_nothing_else(
     dropped = dropped_from(data, expected)
     brief = REFERENCE.brief(expected.without(dropped))
 
-    result = verify(
+    result = Noloss.verify(
         ledger=scenario.presented,
         brief=brief,
         ref=scenario.ref,
@@ -550,7 +577,7 @@ def test_rewording_without_carrying_the_id_still_fails() -> None:
         )
     )
 
-    result = verify(ledger=ledger, brief=brief, ref=_ref_for(ledger), budget=ZERO_BUDGET)
+    result = Noloss.verify(ledger=ledger, brief=brief, ref=_ref_for(ledger), budget=ZERO_BUDGET)
 
     assert not result.ok
 
@@ -565,7 +592,9 @@ def test_input_events_in_the_range_never_trip_a_rule() -> None:
     gate, never a gate rule, and `verify` is unchanged."""
     import asyncio
 
-    from vibey.application.brief_producer import DeterministicBriefProducer
+    from vibey.application.engine.services.deterministic_brief_producer import (
+        DeterministicBriefProducer,
+    )
 
     digest_a, digest_b = "a" * 64, "b" * 64
     ledger = (
@@ -610,7 +639,7 @@ def test_input_events_in_the_range_never_trip_a_rule() -> None:
             attempt=1, mode=GateMode.STRICT, violations=()
         )
     )
-    result = verify(
+    result = Noloss.verify(
         ledger=ledger, brief=brief, ref=_ref_for(ledger), budget=ZERO_BUDGET, mode=GateMode.STRICT
     )
     assert result.ok is True, result.violations
@@ -627,7 +656,9 @@ def test_a_capabilities_snapshotted_event_in_the_range_trips_no_rule() -> None:
     nothing; `verify` is unchanged."""
     import asyncio
 
-    from vibey.application.brief_producer import DeterministicBriefProducer
+    from vibey.application.engine.services.deterministic_brief_producer import (
+        DeterministicBriefProducer,
+    )
 
     ledger = (
         _event(1, EventKind.SESSION_SEEDED, {"seed_digest": "d1"}),
@@ -656,7 +687,7 @@ def test_a_capabilities_snapshotted_event_in_the_range_trips_no_rule() -> None:
             attempt=1, mode=GateMode.STRICT, violations=()
         )
     )
-    result = verify(
+    result = Noloss.verify(
         ledger=ledger, brief=brief, ref=_ref_for(ledger), budget=ZERO_BUDGET, mode=GateMode.STRICT
     )
     assert result.ok is True, result.violations

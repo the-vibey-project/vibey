@@ -8,38 +8,36 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from vibey.domain.capacity import (
-    AuthenticationFailed,
-    Available,
-    CreditsExhausted,
-    WindowExhausted,
-)
-from vibey.domain.effort import Effort
-from vibey.domain.failover import (
-    CAPACITY_SIGNALS,
-    FAILOVER_POLICY,
-    PROBE_VERDICTS,
-    FailoverCause,
-    FailoverKind,
-    FailoverRecord,
-    FailoverSettings,
-    FailoverStatus,
-    ProbeVerdict,
-)
-from vibey.domain.interfaces.failover_interface import (
+from vibey.domain.engine.models.authentication_failed import AuthenticationFailed
+from vibey.domain.engine.models.available import Available
+from vibey.domain.engine.models.credits_exhausted import CreditsExhausted
+from vibey.domain.engine.models.effort import Effort
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.failover_cause import FailoverCause
+from vibey.domain.engine.models.failover_kind import FailoverKind
+from vibey.domain.engine.models.failover_record import FailoverRecord
+from vibey.domain.engine.models.failover_settings import FailoverSettings
+from vibey.domain.engine.models.probe_verdict import ProbeVerdict
+from vibey.domain.engine.models.window_exhausted import WindowExhausted
+from vibey.domain.engine.services.failover import Failover
+from vibey.domain.engine.services.failover_status import FailoverStatus
+from vibey.domain.engine.services.interfaces.capacity_signal_classifier_interface import (
     CapacitySignalClassifierInterface,
+)
+from vibey.domain.engine.services.interfaces.failover_policy_interface import (
     FailoverPolicyInterface,
+)
+from vibey.domain.engine.services.interfaces.probe_verdict_reader_interface import (
     ProbeVerdictReaderInterface,
 )
-from vibey.domain.ledger import EventKind
 
 NOW = datetime(2026, 9, 25, 18, 0, tzinfo=UTC)
 SETTINGS = FailoverSettings()
 
 
 def test_the_singletons_satisfy_their_interfaces() -> None:
-    assert isinstance(FAILOVER_POLICY, FailoverPolicyInterface)
-    assert isinstance(CAPACITY_SIGNALS, CapacitySignalClassifierInterface)
+    assert isinstance(Failover.failover_policy(), FailoverPolicyInterface)
+    assert isinstance(Failover.capacity_signals(), CapacitySignalClassifierInterface)
 
 
 def test_the_kinds_are_the_ledgers_own() -> None:
@@ -60,11 +58,13 @@ def test_the_kinds_are_the_ledgers_own() -> None:
     ],
 )
 def test_stopfailure_error_types_classify(error: str, expected: object) -> None:
-    assert CAPACITY_SIGNALS.classify(error) == expected
+    assert Failover.capacity_signals().classify(error) == expected
 
 
 def test_an_auth_error_keeps_its_detail() -> None:
-    assert CAPACITY_SIGNALS.classify("account_on_hold", "held") == AuthenticationFailed("held")
+    assert Failover.capacity_signals().classify("account_on_hold", "held") == AuthenticationFailed(
+        "held"
+    )
 
 
 def test_credits_never_carry_a_clock() -> None:
@@ -72,7 +72,7 @@ def test_credits_never_carry_a_clock() -> None:
 
 
 def test_a_window_without_a_reset_probes_after_the_interval() -> None:
-    plan = FAILOVER_POLICY.plan(WindowExhausted(), now=NOW, settings=SETTINGS)
+    plan = Failover.failover_policy().plan(WindowExhausted(), now=NOW, settings=SETTINGS)
     assert plan is not None
     assert plan.cause is FailoverCause.WINDOW
     assert plan.target_engine == "gptossloop"
@@ -82,14 +82,16 @@ def test_a_window_without_a_reset_probes_after_the_interval() -> None:
 
 def test_a_stated_reset_only_schedules_the_probe() -> None:
     resets = NOW + timedelta(days=4)
-    plan = FAILOVER_POLICY.plan(WindowExhausted(resets_at=resets), now=NOW, settings=SETTINGS)
+    plan = Failover.failover_policy().plan(
+        WindowExhausted(resets_at=resets), now=NOW, settings=SETTINGS
+    )
     assert plan is not None and plan.probe_not_before == resets
 
 
 @given(st.integers(min_value=1, max_value=10**7))
 def test_credits_probe_on_the_interval_never_on_a_reset(seconds: int) -> None:
     settings = FailoverSettings(probe_interval=timedelta(seconds=seconds))
-    plan = FAILOVER_POLICY.plan(CreditsExhausted(), now=NOW, settings=settings)
+    plan = Failover.failover_policy().plan(CreditsExhausted(), now=NOW, settings=settings)
     assert plan is not None
     assert plan.cause is FailoverCause.CREDITS
     assert plan.probe_not_before == NOW + timedelta(seconds=seconds)
@@ -97,12 +99,12 @@ def test_credits_probe_on_the_interval_never_on_a_reset(seconds: int) -> None:
 
 @pytest.mark.parametrize("state", [Available(), AuthenticationFailed()])
 def test_no_failover_without_a_capacity_rejection(state: object) -> None:
-    assert FAILOVER_POLICY.plan(state, now=NOW, settings=SETTINGS) is None  # type: ignore[arg-type]
+    assert Failover.failover_policy().plan(state, now=NOW, settings=SETTINGS) is None  # type: ignore[arg-type]
 
 
 def test_a_switched_off_failover_plans_nothing() -> None:
     off = FailoverSettings(enabled=False)
-    assert FAILOVER_POLICY.plan(CreditsExhausted(), now=NOW, settings=off) is None
+    assert Failover.failover_policy().plan(CreditsExhausted(), now=NOW, settings=off) is None
 
 
 def test_settings_refuse_nonsense() -> None:
@@ -113,9 +115,9 @@ def test_settings_refuse_nonsense() -> None:
 
 
 def test_capacity_outranks_a_completion_claim() -> None:
-    assert FAILOVER_POLICY.outranks_completion(CreditsExhausted())
-    assert FAILOVER_POLICY.outranks_completion(WindowExhausted())
-    assert not FAILOVER_POLICY.outranks_completion(Available())
+    assert Failover.failover_policy().outranks_completion(CreditsExhausted())
+    assert Failover.failover_policy().outranks_completion(WindowExhausted())
+    assert not Failover.failover_policy().outranks_completion(Available())
 
 
 def _rec(kind: FailoverKind, minutes: int, **payload: object) -> FailoverRecord:
@@ -123,7 +125,7 @@ def _rec(kind: FailoverKind, minutes: int, **payload: object) -> FailoverRecord:
 
 
 def test_status_with_no_records_is_idle() -> None:
-    status = FAILOVER_POLICY.status(())
+    status = Failover.failover_policy().status(())
     assert status == FailoverStatus(active=False, failover=None, probe_ok=None)
     assert not status.may_hand_back
     assert not status.probe_due(NOW)
@@ -132,11 +134,11 @@ def test_status_with_no_records_is_idle() -> None:
 def test_handback_needs_a_successful_probe_after_the_failover() -> None:
     failover = _rec(FailoverKind.FAILED_OVER, 0, probe_not_before=NOW.isoformat())
     failed_probe = _rec(FailoverKind.PROBED, 1, ok=False)
-    status = FAILOVER_POLICY.status([failover, failed_probe])
+    status = Failover.failover_policy().status([failover, failed_probe])
     assert status.active and not status.may_hand_back
     ok_probe = _rec(FailoverKind.PROBED, 2, ok=True)
     later_ok = _rec(FailoverKind.PROBED, 3, ok=True)
-    status = FAILOVER_POLICY.status([failover, failed_probe, ok_probe, later_ok])
+    status = Failover.failover_policy().status([failover, failed_probe, ok_probe, later_ok])
     assert status.may_hand_back and status.probe_ok == ok_probe
 
 
@@ -144,7 +146,7 @@ def test_a_probe_before_any_failover_counts_for_nothing() -> None:
     early = _rec(FailoverKind.PROBED, -1, ok=True)
     stray = _rec(FailoverKind.HANDED_BACK, -1)
     failover = _rec(FailoverKind.FAILED_OVER, 0)
-    status = FAILOVER_POLICY.status([early, stray, failover])
+    status = Failover.failover_policy().status([early, stray, failover])
     assert status.active and status.probe_ok is None
 
 
@@ -154,25 +156,25 @@ def test_a_new_failover_resets_the_probe() -> None:
         _rec(FailoverKind.PROBED, 1, ok=True),
         _rec(FailoverKind.HANDED_BACK, 2),
     ]
-    assert not FAILOVER_POLICY.status(records).active
+    assert not Failover.failover_policy().status(records).active
     records.append(_rec(FailoverKind.FAILED_OVER, 3))
-    status = FAILOVER_POLICY.status(records)
+    status = Failover.failover_policy().status(records)
     assert status.active and status.probe_ok is None
 
 
 def test_untrusted_records_are_ignored() -> None:
     forged = FailoverRecord(FailoverKind.FAILED_OVER, NOW, {}, trusted=False)
-    assert not FAILOVER_POLICY.status([forged]).active
+    assert not Failover.failover_policy().status([forged]).active
 
 
 def test_probe_due_follows_the_schedule() -> None:
     later = NOW + timedelta(hours=1)
-    status = FAILOVER_POLICY.status(
+    status = Failover.failover_policy().status(
         [_rec(FailoverKind.FAILED_OVER, 0, probe_not_before=later.isoformat())]
     )
     assert not status.probe_due(NOW)
     assert status.probe_due(later)
-    unscheduled = FAILOVER_POLICY.status([_rec(FailoverKind.FAILED_OVER, 0)])
+    unscheduled = Failover.failover_policy().status([_rec(FailoverKind.FAILED_OVER, 0)])
     assert unscheduled.probe_due(NOW)
 
 
@@ -184,7 +186,7 @@ def test_rows_read_into_records_and_skip_what_is_unknown() -> None:
         {"kind": "EngineProbed", "at": 5, "payload": {}},
         {"kind": "EngineProbed", "at": NOW.isoformat(), "payload": []},
     ]
-    records = FAILOVER_POLICY.read_rows(rows)
+    records = Failover.failover_policy().read_rows(rows)
     assert records == (
         FailoverRecord(FailoverKind.FAILED_OVER, NOW, {"a": 1}, True),
         FailoverRecord(FailoverKind.PROBED, NOW, {}, False),
@@ -194,28 +196,30 @@ def test_rows_read_into_records_and_skip_what_is_unknown() -> None:
 def test_only_a_probe_of_the_exhausted_engine_counts() -> None:
     failover = _rec(FailoverKind.FAILED_OVER, 0, from_engine="claudeloop")
     wrong = _rec(FailoverKind.PROBED, 1, ok=True, engine="gptossloop")
-    assert not FAILOVER_POLICY.status([failover, wrong]).may_hand_back
+    assert not Failover.failover_policy().status([failover, wrong]).may_hand_back
     right = _rec(FailoverKind.PROBED, 2, ok=True, engine="claudeloop")
-    assert FAILOVER_POLICY.status([failover, wrong, right]).probe_ok == right
+    assert Failover.failover_policy().status([failover, wrong, right]).probe_ok == right
 
 
 def test_the_last_probe_is_the_latest_one_whether_or_not_it_succeeded() -> None:
     failover = _rec(FailoverKind.FAILED_OVER, 0)
     failed = _rec(FailoverKind.PROBED, 1, ok=False)
-    status = FAILOVER_POLICY.status([failover, failed])
+    status = Failover.failover_policy().status([failover, failed])
     assert status.last_probe == failed and status.probe_ok is None
     later = _rec(FailoverKind.PROBED, 2, ok=True)
-    assert FAILOVER_POLICY.status([failover, failed, later]).last_probe == later
+    assert Failover.failover_policy().status([failover, failed, later]).last_probe == later
     # A new failover forgets the earlier failover's probes.
-    renewed = FAILOVER_POLICY.status([failover, failed, _rec(FailoverKind.FAILED_OVER, 3)])
+    renewed = Failover.failover_policy().status(
+        [failover, failed, _rec(FailoverKind.FAILED_OVER, 3)]
+    )
     assert renewed.last_probe is None
 
 
 def test_a_probe_interval_postpones_the_next_probe_after_a_failed_one() -> None:
     interval = timedelta(minutes=30)
     failover = _rec(FailoverKind.FAILED_OVER, 0, probe_not_before=NOW.isoformat())
-    assert FAILOVER_POLICY.status([failover]).probe_due(NOW, interval=interval)
-    status = FAILOVER_POLICY.status([failover, _rec(FailoverKind.PROBED, 5, ok=False)])
+    assert Failover.failover_policy().status([failover]).probe_due(NOW, interval=interval)
+    status = Failover.failover_policy().status([failover, _rec(FailoverKind.PROBED, 5, ok=False)])
     assert status.probe_due(NOW + timedelta(minutes=10))  # no interval: the schedule only
     assert not status.probe_due(NOW + timedelta(minutes=34), interval=interval)
     assert status.probe_due(NOW + timedelta(minutes=35), interval=interval)
@@ -235,11 +239,11 @@ def test_a_probe_interval_postpones_the_next_probe_after_a_failed_one() -> None:
 def test_a_probe_succeeds_only_on_exit_zero_and_an_error_free_json_result(
     exit_code: int, stdout: str, ok: bool, detail: str
 ) -> None:
-    assert PROBE_VERDICTS.read(exit_code, stdout) == ProbeVerdict(ok, detail)
+    assert Failover.probe_verdicts().read(exit_code, stdout) == ProbeVerdict(ok, detail)
 
 
 def test_the_probe_verdict_reader_satisfies_its_interface() -> None:
-    assert isinstance(PROBE_VERDICTS, ProbeVerdictReaderInterface)
+    assert isinstance(Failover.probe_verdicts(), ProbeVerdictReaderInterface)
 
 
 def test_the_default_probe_loads_no_project_or_local_settings_and_no_ambient_mcp_servers() -> None:

@@ -1,7 +1,7 @@
 ---
 id: skill-10-images-and-video-ba9cf5a77e
 purpose: 10 images and video
-source: src/vibey_tools/skills/plugins/signal-processing/skills/dsp-audio-rf-and-images/SKILL.md
+source: plugins/signal-processing/skills/dsp-audio-rf-and-images/SKILL.md
 requires: ["skill-9-rf-and-communications-44d4f48b46"]
 links: []
 ---

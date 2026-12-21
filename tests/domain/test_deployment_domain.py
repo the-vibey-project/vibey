@@ -1,19 +1,17 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 from datetime import UTC, datetime
 
-from vibey.domain.deployment import (
-    AzureTargetScope,
-    CostBoundary,
-    DeploymentConsent,
-    DeploymentFailureClass,
-    DeploymentRoute,
-    DeploymentSpec,
-    IdentityAuthority,
-    RecoveryPolicy,
-    TopologyConfig,
-    VerificationContract,
-    classify_deployment_failure,
-)
+from vibey.domain.engine.models.cost_boundary import CostBoundary
+from vibey.domain.engine.models.deployment_failure_class import DeploymentFailureClass
+from vibey.domain.engine.models.deployment_route import DeploymentRoute
+from vibey.domain.engine.models.identity_authority import IdentityAuthority
+from vibey.domain.engine.models.recovery_policy import RecoveryPolicy
+from vibey.domain.engine.models.topology_config import TopologyConfig
+from vibey.domain.engine.models.verification_contract import VerificationContract
+from vibey.domain.engine.services.azure_target_scope import AzureTargetScope
+from vibey.domain.engine.services.deployment import Deployment
+from vibey.domain.engine.services.deployment_consent import DeploymentConsent
+from vibey.domain.engine.services.deployment_spec import DeploymentSpec
 
 NOW = datetime(2026, 8, 15, tzinfo=UTC)
 
@@ -155,42 +153,42 @@ def test_deployment_consent_verification() -> None:
 def test_failure_taxonomy_routing_policy() -> None:
     # Transient / capacity stays in execute with backoff
     assert (
-        classify_deployment_failure(DeploymentFailureClass.TRANSIENT_CAPACITY)
+        Deployment.classify_deployment_failure(DeploymentFailureClass.TRANSIENT_CAPACITY)
         is DeploymentRoute.STAY_IN_EXECUTE
     )
     assert (
-        classify_deployment_failure(DeploymentFailureClass.IDEMPOTENT_CONFLICT)
+        Deployment.classify_deployment_failure(DeploymentFailureClass.IDEMPOTENT_CONFLICT)
         is DeploymentRoute.STAY_IN_EXECUTE
     )
 
     # Authority / caps / policy enters review
     assert (
-        classify_deployment_failure(DeploymentFailureClass.MISSING_AUTHORITY)
+        Deployment.classify_deployment_failure(DeploymentFailureClass.MISSING_AUTHORITY)
         is DeploymentRoute.ENTER_REVIEW
     )
     assert (
-        classify_deployment_failure(DeploymentFailureClass.CAP_EXHAUSTED)
+        Deployment.classify_deployment_failure(DeploymentFailureClass.CAP_EXHAUSTED)
         is DeploymentRoute.ENTER_REVIEW
     )
     assert (
-        classify_deployment_failure(DeploymentFailureClass.POLICY_DENIAL)
+        Deployment.classify_deployment_failure(DeploymentFailureClass.POLICY_DENIAL)
         is DeploymentRoute.ENTER_REVIEW
     )
     assert (
-        classify_deployment_failure(DeploymentFailureClass.AMBIGUOUS_CONFIGURATION)
+        Deployment.classify_deployment_failure(DeploymentFailureClass.AMBIGUOUS_CONFIGURATION)
         is DeploymentRoute.ENTER_REVIEW
     )
     assert (
-        classify_deployment_failure(DeploymentFailureClass.DESTRUCTIVE_DATA_MIGRATION)
+        Deployment.classify_deployment_failure(DeploymentFailureClass.DESTRUCTIVE_DATA_MIGRATION)
         is DeploymentRoute.ENTER_REVIEW
     )
     assert (
-        classify_deployment_failure(DeploymentFailureClass.RECOVERY_OUTSIDE_RUNBOOK)
+        Deployment.classify_deployment_failure(DeploymentFailureClass.RECOVERY_OUTSIDE_RUNBOOK)
         is DeploymentRoute.ENTER_REVIEW
     )
 
     # Application / spec defect routes back to delivery
     assert (
-        classify_deployment_failure(DeploymentFailureClass.APPLICATION_DEFECT)
+        Deployment.classify_deployment_failure(DeploymentFailureClass.APPLICATION_DEFECT)
         is DeploymentRoute.ROUTE_TO_DESIGN
     )

@@ -1,7 +1,7 @@
 ---
 id: skill-15-practical-farm-to-food-workflow-67c43ace9f
 purpose: 15 practical farm to food workflow
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/actual-food-production-farm-to-food-research/SKILL.md
+source: plugins/research-deep-dives/skills/actual-food-production-farm-to-food-research/SKILL.md
 requires: ["skill-14-common-myths-b221a00ad8"]
 links: ["skill-bottom-line-ff42e13584"]
 ---

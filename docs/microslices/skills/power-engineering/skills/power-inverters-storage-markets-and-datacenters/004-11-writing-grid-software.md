@@ -1,7 +1,7 @@
 ---
 id: skill-11-writing-grid-software-9ca191716a
 purpose: 11 writing grid software
-source: src/vibey_tools/skills/plugins/power-engineering/skills/power-inverters-storage-markets-and-datacenters/SKILL.md
+source: plugins/power-engineering/skills/power-inverters-storage-markets-and-datacenters/SKILL.md
 requires: ["skill-10-markets-and-dispatch-585a2594d2"]
 links: ["skill-12-datacenter-power-5f6143729d"]
 ---

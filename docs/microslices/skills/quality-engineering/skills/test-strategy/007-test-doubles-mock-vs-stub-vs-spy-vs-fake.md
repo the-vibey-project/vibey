@@ -1,7 +1,7 @@
 ---
 id: skill-test-doubles-mock-vs-stub-vs-spy-vs-fake-08d5f98e2d
 purpose: test doubles mock vs stub vs spy vs fake
-source: src/vibey_tools/skills/plugins/quality-engineering/skills/test-strategy/SKILL.md
+source: plugins/quality-engineering/skills/test-strategy/SKILL.md
 requires: ["skill-mutation-testing-validating-your-test-suite-93dbce25ed"]
 links: ["skill-anti-patterns-1327788ce4"]
 ---

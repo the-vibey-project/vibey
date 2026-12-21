@@ -1,7 +1,7 @@
 ---
 id: skill-15-timing-and-metastability-ebeef6451d
 purpose: 15 timing and metastability
-source: src/vibey_tools/skills/plugins/digital-logic-and-firmware-engineering/skills/logic-sequential-timing-metastability-cdc-and-hdl/SKILL.md
+source: plugins/digital-logic-and-firmware-engineering/skills/logic-sequential-timing-metastability-cdc-and-hdl/SKILL.md
 requires: ["skill-14-latches-and-flip-flops-cf61d674e2"]
 links: ["skill-16-state-machines-0d3b707caf"]
 ---

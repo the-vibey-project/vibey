@@ -1,7 +1,7 @@
 ---
 id: skill-quirk-3-5-no-native-upsert-concurrent-write-race-risk-theory-722d313726
 purpose: quirk 3 5 no native upsert concurrent write race risk theory
-source: src/vibey_tools/skills/plugins/okta-workflows/skills/okta-workflows-tables/SKILL.md
+source: plugins/okta-workflows/skills/okta-workflows-tables/SKILL.md
 requires: ["skill-quirk-3-4-where-expression-json-quirk-when-testing-with-variables-35aa4c1134"]
 links: ["skill-quirk-3-6-high-frequency-table-requests-trigger-throttling-9df8d29629"]
 ---

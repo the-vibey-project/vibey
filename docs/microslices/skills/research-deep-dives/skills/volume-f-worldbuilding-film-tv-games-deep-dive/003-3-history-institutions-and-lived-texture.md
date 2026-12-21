@@ -1,7 +1,7 @@
 ---
 id: skill-3-history-institutions-and-lived-texture-77d0e80c4b
 purpose: 3 history institutions and lived texture
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-f-worldbuilding-film-tv-games-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-f-worldbuilding-film-tv-games-deep-dive/SKILL.md
 requires: ["skill-2-the-world-bible-6fbd9ab95e"]
 links: ["skill-4-characters-as-agents-in-systems-4749c6cc89"]
 ---

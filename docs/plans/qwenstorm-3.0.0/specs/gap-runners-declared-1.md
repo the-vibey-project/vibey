@@ -6,7 +6,7 @@ The sovereign review runner's registration URL, unit names, image and model endp
 only in the operator's launchd plists. When the repository moved to
 `the-vibey-project/vibey`, those plists kept `VIBEY_REPO_URL=https://github.com/adammatthewsteinberger/<repo>`,
 and registration has returned 404 since 2026-08-31 (`issue-audit/gaps.md` L2, L3).
-12.c (`src/vibey_tools/gh/docs/doctrines.md:455`) requires that state to be declared and
+12.c (`docs/governance/doctrines.md:455`) requires that state to be declared and
 reconciled from the tree. This lane adds the configuration table. `gap-runners-declared-2`
 renders units from it, and `-3` adds the command.
 
@@ -15,7 +15,7 @@ The runner's **label** is already declared, as `[pr_automation.fallback] runner_
 reused here and never declared twice (10.e).
 
 ## Required behaviour
-1. `src/vibey_tools/gh/vibey_gh/config.py` gains
+1. `src/vibey/infrastructure/gh/config.py` gains
    `@dataclass(frozen=True) class RunnersConfig`, placed after `PrAutomationConfig`. Each
    field has a comment giving its reason:
    - `repo_url: str = ""`: empty means derive from `[platform]`, as `https://github.com/{platform.repository}` when `kind == "github"`.
@@ -53,10 +53,10 @@ reused here and never declared twice (10.e).
    keys yet. Say so in the commit body.
 
 ## Where to change
-- `src/vibey_tools/gh/vibey_gh/config.py` (large; edit_file only).
-- `src/vibey_tools/gh/vibey_gh/doctor.py`, only if the unknown-key check needs the new table registered.
+- `src/vibey/infrastructure/gh/config.py` (large; edit_file only).
+- `src/vibey/infrastructure/gh/doctor.py`, only if the unknown-key check needs the new table registered.
 - `.vibey-gh.toml` (root).
-- Tests: append to `src/vibey_tools/gh/test/test_config.py`.
+- Tests: append to `tests/infrastructure/gh/test_config.py`.
 - There is no new interface: `RunnersConfig` is a frozen configuration value, like its
   neighbours `PrAutomationFallbackConfig` and `PlatformConfig`.
 
@@ -70,15 +70,15 @@ reused here and never declared twice (10.e).
 - [ ] vibey-gh's gates pass.
 
 ## Tests to write first (TDD)
-Append to `src/vibey_tools/gh/test/test_config.py`:
+Append to `tests/infrastructure/gh/test_config.py`:
 - `test_runners_table_defaults`
 - `test_runners_registration_url_is_declared_or_derived` (parametrized)
 - `test_runners_invalid_fields_are_refused` (parametrized)
 - `test_repository_declares_its_runner_registration`
 
 ## Checks the lane must run (all must pass)
-    cd src/vibey_tools/gh && python -m pytest -q -p no:cacheprovider
-    cd src/vibey_tools/gh && python -m black --check vibey_gh test && isort --check-only vibey_gh test && python -m mypy vibey_gh
+    cd src/vibey/infrastructure/gh && python -m pytest -q -p no:cacheprovider
+    cd src/vibey/infrastructure/gh && python -m black --check vibey_gh test && isort --check-only vibey_gh test && python -m mypy vibey_gh
     uv run ruff check . && uv run ruff format --check .
 
 ## Out of scope

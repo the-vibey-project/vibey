@@ -1,7 +1,7 @@
 ---
 id: skill-iac-terraform-patterns-1411762fb4
 purpose: iac terraform patterns
-source: src/vibey_tools/skills/plugins/azure-cloud-infra/skills/azure-rbac/SKILL.md
+source: plugins/azure-cloud-infra/skills/azure-rbac/SKILL.md
 requires: ["skill-iac-bicep-patterns-for-role-assignments-c10e66a27f"]
 links: ["skill-azure-cli-quick-reference-6a9569eb18"]
 ---

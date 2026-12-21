@@ -1,7 +1,7 @@
 ---
 id: skill-4-charge-evacuation-and-leaks-3e9e5ac36a
 purpose: 4 charge evacuation and leaks
-source: src/vibey_tools/skills/plugins/refrigeration-ac-climate-control-food-water/skills/hvacr-cycle-components-refrigerants-and-diagnosis/SKILL.md
+source: plugins/refrigeration-ac-climate-control-food-water/skills/hvacr-cycle-components-refrigerants-and-diagnosis/SKILL.md
 requires: ["skill-3-refrigerants-properties-and-classification-4854506300"]
 links: ["skill-5-diagnosis-superheat-and-subcooling-d3c61b8593"]
 ---

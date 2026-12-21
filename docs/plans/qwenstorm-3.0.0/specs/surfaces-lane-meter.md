@@ -2,7 +2,7 @@
 feat(surfaces): every surface lane measures each operation and, each interval, its throughput, latency, queue depth and consumers
 
 ## Why
-Sub-doctrine 8.g (`src/vibey_tools/gh/docs/doctrines.md`, "8.g — always measured"): "Every
+Sub-doctrine 8.g (`docs/governance/doctrines.md`, "8.g — always measured"): "Every
 loop, lane, queue, surface, test run and model records its latency, throughput, queue depth and
 waiting time, resource use and outcome as it works, continuously and in real time … A component
 that cannot report its measurements is incomplete." `issue-audit/gaps.md` D1 records that
@@ -44,7 +44,7 @@ uses the family's latency histogram (`vibey_bootstrap.tracing`, 10.e).
 ## Required behaviour
 In the new `src/vibey/infrastructure/surface_lanes/meter.py`:
 
-1. **Precondition.** `grep -n "async def inspect_queue" src/vibey_tools/bootstrap/vibey_bootstrap/amqp/interfaces/client_interface.py`
+1. **Precondition.** `grep -n "async def inspect_queue" src/vibey/infrastructure/bootstrap/amqp/interfaces/client_interface.py`
    must print one line. If it does not, stop and report (the T21 pair has not landed in its
    shared form); do not add a passive declare here.
 2. `class FamilyLatencyRecorder`: `record(self, operation: str, seconds: float, *, error: bool) -> None`

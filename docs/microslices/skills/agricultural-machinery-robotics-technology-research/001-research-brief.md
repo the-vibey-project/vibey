@@ -1,7 +1,7 @@
 ---
 id: skill-research-brief-11144da62c
 purpose: research brief
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/agricultural-machinery-robotics-technology-research/SKILL.md
+source: plugins/research-deep-dives/skills/agricultural-machinery-robotics-technology-research/SKILL.md
 requires: []
 links: ["skill-1-the-mechanical-foundation-65cbb0901e"]
 ---

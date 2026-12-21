@@ -13,13 +13,16 @@ from pathlib import Path
 
 import pytest
 
-from vibey.application.acp.interfaces.service_units_interface import ServiceUnitsInterface
-from vibey.domain.supervisor import SupervisorPlanner
-from vibey.infrastructure.acp.acp_service_units import UNIT_PATH, AcpServiceUnits
-from vibey.infrastructure.driver.timer_units import TimerUnitRenderer
-from vibey.infrastructure.hub.serve_lock import ServeLock
-from vibey.infrastructure.supervisor import SupervisorHost, SupervisorSettingsLoader
-from vibey.infrastructure.supervisor_installer import ENV_TEMPLATE, SupervisorInstaller
+from vibey.application.engine.services.interfaces.service_units_interface import (
+    ServiceUnitsInterface,
+)
+from vibey.domain.engine.services.supervisor_planner import SupervisorPlanner
+from vibey.infrastructure.engine.controllers.serve_lock import ServeLock
+from vibey.infrastructure.engine.services.acp_service_units import AcpServiceUnits
+from vibey.infrastructure.engine.services.supervisor_host import SupervisorHost
+from vibey.infrastructure.engine.services.supervisor_installer import SupervisorInstaller
+from vibey.infrastructure.engine.services.supervisor_settings_loader import SupervisorSettingsLoader
+from vibey.infrastructure.engine.services.timer_unit_renderer import TimerUnitRenderer
 
 LAUNCHER = "/opt/vibey/bin/vibey"
 
@@ -101,7 +104,7 @@ def test_write_plans_the_hub_and_worker_with_the_env_file_and_never_the_bridge(
         "serve",
     ]
     assert plist["KeepAlive"] is True
-    assert _env(tmp_path).read_text() == ENV_TEMPLATE
+    assert _env(tmp_path).read_text() == SupervisorInstaller.ENV_TEMPLATE
     assert stat.S_IMODE(_env(tmp_path).stat().st_mode) == 0o600
     assert (tmp_path / "home" / "Library" / "Logs" / "vibey").is_dir()
     assert sorted(p.name for p in _agents(tmp_path).iterdir()) == [
@@ -113,7 +116,7 @@ def test_write_plans_the_hub_and_worker_with_the_env_file_and_never_the_bridge(
 def test_the_unit_path_is_stable_never_the_editors(tmp_path: Path) -> None:
     (hub,) = _units(tmp_path).write(("hub",), "always")
     path = plistlib.loads(Path(hub.path).read_bytes())["EnvironmentVariables"]["PATH"]
-    assert path == f"/opt/vibey/bin:{UNIT_PATH}"
+    assert path == f"/opt/vibey/bin:{AcpServiceUnits.UNIT_PATH}"
 
 
 def test_the_hub_runs_where_vibey_acp_reads_its_hub_and_the_worker_where_it_is_told(
@@ -310,7 +313,7 @@ def test_the_worker_waits_for_a_database_in_the_env_file(tmp_path: Path) -> None
     assert units.waiting("hub") == ""
     assert "VIBEY_PG_URL" in units.waiting("worker")  # no env file yet
     _env(tmp_path).parent.mkdir(parents=True)
-    _env(tmp_path).write_text(ENV_TEMPLATE)
+    _env(tmp_path).write_text(SupervisorInstaller.ENV_TEMPLATE)
     assert str(_env(tmp_path)) in units.waiting("worker")  # only the commented template
     _env(tmp_path).write_text("NOT A PAIR\n")
     assert units.waiting("worker")  # unreadable: still waiting

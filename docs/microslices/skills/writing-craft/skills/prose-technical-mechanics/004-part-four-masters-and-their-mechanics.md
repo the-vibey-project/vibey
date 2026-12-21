@@ -1,7 +1,7 @@
 ---
 id: skill-part-four-masters-and-their-mechanics-f313e757cb
 purpose: part four masters and their mechanics
-source: src/vibey_tools/skills/plugins/writing-craft/skills/prose-technical-mechanics/SKILL.md
+source: plugins/writing-craft/skills/prose-technical-mechanics/SKILL.md
 requires: ["skill-part-three-paragraph-and-argument-mechanics-eaeb199c24"]
 links: ["skill-quick-reference-diagnostic-questions-02c687c129"]
 ---

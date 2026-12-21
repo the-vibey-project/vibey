@@ -1,7 +1,7 @@
 ---
 id: skill-6-data-pipelines-and-etl-3bb0780c08
 purpose: 6 data pipelines and etl
-source: src/vibey_tools/skills/plugins/low-code-no-code/skills/lowcode-integration-data-and-app-builders/SKILL.md
+source: plugins/low-code-no-code/skills/lowcode-integration-data-and-app-builders/SKILL.md
 requires: ["skill-5-integration-and-ipaas-197b2880bf"]
 links: ["skill-7-app-builders-91098e0210"]
 ---

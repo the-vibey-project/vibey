@@ -1,7 +1,7 @@
 ---
 id: skill-23-conflict-security-and-cooperation-b5becbf511
 purpose: 23 conflict security and cooperation
-source: src/vibey_tools/skills/plugins/political-science-human-systems-governance/skills/polisci-regimes-state-capacity-corruption-ir-and-field-problems/SKILL.md
+source: plugins/political-science-human-systems-governance/skills/polisci-regimes-state-capacity-corruption-ir-and-field-problems/SKILL.md
 requires: ["skill-22-ir-theory-f07683e5f0"]
 links: ["skill-24-the-policy-process-6760af0879"]
 ---

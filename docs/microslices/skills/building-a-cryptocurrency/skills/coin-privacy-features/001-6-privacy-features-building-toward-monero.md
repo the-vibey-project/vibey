@@ -1,7 +1,7 @@
 ---
 id: skill-6-privacy-features-building-toward-monero-b52315b4af
 purpose: 6 privacy features building toward monero
-source: src/vibey_tools/skills/plugins/building-a-cryptocurrency/skills/coin-privacy-features/SKILL.md
+source: plugins/building-a-cryptocurrency/skills/coin-privacy-features/SKILL.md
 requires: []
 links: []
 ---

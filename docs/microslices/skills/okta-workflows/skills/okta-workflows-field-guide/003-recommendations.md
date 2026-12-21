@@ -1,7 +1,7 @@
 ---
 id: skill-recommendations-c339ad9224
 purpose: recommendations
-source: src/vibey_tools/skills/plugins/okta-workflows/skills/okta-workflows-field-guide/SKILL.md
+source: plugins/okta-workflows/skills/okta-workflows-field-guide/SKILL.md
 requires: ["skill-key-findings-8d4ee09083"]
 links: ["skill-recent-platform-changes-2025-2026-d2c6e03cc2"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-18-completion-and-hydraulic-fracturing-434c7401f1
 purpose: 18 completion and hydraulic fracturing
-source: src/vibey_tools/skills/plugins/resource-extraction-mining-and-oil/skills/mining-petroleum-geology-drilling-well-control-and-fracturing/SKILL.md
+source: plugins/resource-extraction-mining-and-oil/skills/mining-petroleum-geology-drilling-well-control-and-fracturing/SKILL.md
 requires: ["skill-17-well-control-d1da061524"]
 links: []
 ---

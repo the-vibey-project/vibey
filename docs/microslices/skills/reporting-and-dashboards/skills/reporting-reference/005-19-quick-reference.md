@@ -1,7 +1,7 @@
 ---
 id: skill-19-quick-reference-bb6e6ec4cc
 purpose: 19 quick reference
-source: src/vibey_tools/skills/plugins/reporting-and-dashboards/skills/reporting-reference/SKILL.md
+source: plugins/reporting-and-dashboards/skills/reporting-reference/SKILL.md
 requires: ["skill-18-books-438c4b4ea3"]
 links: ["skill-20-method-333bae37a2"]
 ---

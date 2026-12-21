@@ -4,8 +4,10 @@
 import pytest
 
 from tests.fakes.postgres_probe import InMemoryPostgresServer
-from vibey.infrastructure.db.connector import ASYNCPG_CONNECTOR
-from vibey.infrastructure.db.interfaces import PostgresConnectorInterface
+from vibey.infrastructure.engine.repositories.asyncpg_connector import AsyncpgConnector
+from vibey.infrastructure.engine.services.interfaces.postgres_connector_interface import (
+    PostgresConnectorInterface,
+)
 
 
 async def test_probe_answers_version_and_migrations() -> None:
@@ -48,5 +50,5 @@ async def test_unreachable_probe_raises_oserror() -> None:
 
 
 def test_asyncpg_connector_satisfies_the_seam() -> None:
-    assert isinstance(ASYNCPG_CONNECTOR, PostgresConnectorInterface)
+    assert isinstance(AsyncpgConnector.asyncpg_connector(), PostgresConnectorInterface)
     assert isinstance(InMemoryPostgresServer().connector(), PostgresConnectorInterface)

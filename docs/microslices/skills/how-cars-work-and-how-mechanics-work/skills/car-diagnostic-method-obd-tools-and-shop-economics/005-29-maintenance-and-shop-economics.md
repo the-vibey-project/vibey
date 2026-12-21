@@ -1,7 +1,7 @@
 ---
 id: skill-29-maintenance-and-shop-economics-8c172438cc
 purpose: 29 maintenance and shop economics
-source: src/vibey_tools/skills/plugins/how-cars-work-and-how-mechanics-work/skills/car-diagnostic-method-obd-tools-and-shop-economics/SKILL.md
+source: plugins/how-cars-work-and-how-mechanics-work/skills/car-diagnostic-method-obd-tools-and-shop-economics/SKILL.md
 requires: ["skill-28-common-misdiagnoses-c0af85612d"]
 links: []
 ---

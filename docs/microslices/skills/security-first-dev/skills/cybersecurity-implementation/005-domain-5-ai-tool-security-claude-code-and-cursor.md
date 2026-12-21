@@ -1,7 +1,7 @@
 ---
 id: skill-domain-5-ai-tool-security-claude-code-and-cursor-96de2a1c8a
 purpose: domain 5 ai tool security claude code and cursor
-source: src/vibey_tools/skills/plugins/security-first-dev/skills/cybersecurity-implementation/SKILL.md
+source: plugins/security-first-dev/skills/cybersecurity-implementation/SKILL.md
 requires: ["skill-domain-4-data-layer-security-cosmosdb-postgresql-databricks-156b32d5f8"]
 links: ["skill-domain-6-azure-infrastructure-and-devsecops-c998879c2a"]
 ---

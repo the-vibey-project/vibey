@@ -40,7 +40,7 @@ Two Phase 3c additions, which the constraints above do not already say: credenti
 ## Operator rulings this plan needs (surfaced, not decided)
 
 - **OR-1 (D2a): scope.** Spec Decisions 5 and 6 say v1 is one machine and inputs do not follow a job to another machine. `RunInputsService`'s docstring says the same. A shared SeaweedFS store makes a project's inputs readable by every worker that has the endpoint and the credentials, so in practice they follow the job. It also means a run reads from the network (constraint 2 above). The plan builds the adapter behind the `local` default and changes no doctrine text. The PR that adds the `"seaweedfs"` value does not merge until the operator either amends Decisions 5 and 6 (recorded in ADR-0105) or rules that `seaweedfs` is for a store on the same machine only.
-- **OR-2 (D2b): canon.** The repository names SeaweedFS nowhere (searched 2026-11-23). Sub-doctrine 8.b (`src/vibey_tools/gh/docs/doctrines.md`) already enumerates **Files → self-hosted Nextcloud** and **blob storage → Garage (the S3 protocol)**. Both surfaces exist in code: `[files]` with `NextcloudFilesAdapter`, and `[blob]` with `GarageBlobAdapter`. A SeaweedFS input store is a third storage surface beside them, so it touches 8.b (the enumerated sovereign defaults) and 12.c (generic and configurable). ADR-0105 (proposed) sets out three choices:
+- **OR-2 (D2b): canon.** The repository names SeaweedFS nowhere (searched 2026-11-23). Sub-doctrine 8.b (`docs/governance/doctrines.md`) already enumerates **Files → self-hosted Nextcloud** and **blob storage → Garage (the S3 protocol)**. Both surfaces exist in code: `[files]` with `NextcloudFilesAdapter`, and `[blob]` with `GarageBlobAdapter`. A SeaweedFS input store is a third storage surface beside them, so it touches 8.b (the enumerated sovereign defaults) and 12.c (generic and configurable). ADR-0105 (proposed) sets out three choices:
   - (i) SeaweedFS is a sibling sovereign option for object storage, as OpenProject is beside Plane, and Garage stays the blob default;
   - (ii) SeaweedFS replaces Garage as the blob default;
   - (iii) the value is generic (`store = "s3"`), with SeaweedFS as the first verified target, since the adapter speaks S3 and so would Garage.
@@ -50,7 +50,7 @@ Two Phase 3c additions, which the constraints above do not already say: credenti
   - The same adapter then reaches Garage, which keeps the store generic (12.c).
   - SeaweedFS's S3 gateway holds access-key identities natively.
   The other option is the filer HTTP API. Its native append (`op=append`) would suit `index.jsonl`, and its listing is JSON rather than XML. My understanding, which I have not checked against a real SeaweedFS, is that the filer authenticates with a JWT signed by a shared key and has no native basic auth, so "basic credentials" would need a reverse proxy in front of it. The operator confirms S3, or rules filer HTTP. If the ruling is filer, only Task 4 changes.
-- **OR-4 (D3): the four vibey-gh plugins in the wheel.** `vibey-gh-development`, `-documentation`, `-pr-automation` and `-release-security` are repository-workflow plugins (`src/vibey_tools/gh/plugins/`, 88 KB, no Python). The `vibey_gh` package that they serve already ships in the wheel. Task 0 ships them because the operator ruled that 157 is correct. Two things still need confirming:
+- **OR-4 (D3): the four vibey-gh plugins in the wheel.** `vibey-gh-development`, `-documentation`, `-pr-automation` and `-release-security` are repository-workflow plugins (`plugins/`, 88 KB, no Python). The `vibey_gh` package that they serve already ships in the wheel. Task 0 ships them because the operator ruled that 157 is correct. Two things still need confirming:
   - that they belong in every install's default bundle;
   - that the shipped manifest's name changes from `vibey-skills` to `vibey`, the root's name and `DEFAULT_MARKETPLACE_NAME`. A person who runs `/plugin marketplace add` with the path `vibey-skills` prints from the wheel then registers it as `vibey`.
 - **OR-5 (D1): promoting the input pin into the gate.** The plan leaves `domain/noloss.verify` and its ten rules unchanged and enforces the input pin beside the gate (Task 7). Handoff-protocol §9 says a new gate rule needs a minor version bump and one release in a `WARN` mode, and that mode does not exist yet (`GateMode` has STRICT, FULL_TRANSCRIPT, HUMAN and FORCED). Making the pin rule R11 is a later ruling that comes with building `WARN`.
@@ -78,18 +78,18 @@ The N7 limit from Phase 3 was this: a worker whose `XDG_STATE_HOME` differs from
 ### Task 0: The shipped default marketplace carries all 157 plugins
 
 What ships today, measured 2026-11-23:
-- The root `.claude-plugin/marketplace.json` lists 157 plugins under the name `vibey`. Its sources are `./src/vibey_tools/skills/plugins/<x>` and `./src/vibey_tools/gh/plugins/<y>`.
-- The wheel (`pyproject.toml [tool.hatch.build.targets.wheel.force-include]`) maps `src/vibey_tools/skills/plugins` and the tenant manifest `src/vibey_tools/skills/.claude-plugin/marketplace.json` to `vibey_skills/marketplace/`. That manifest lists 153 plugins under the name `vibey-skills`, with sources `./plugins/<x>`. Nothing maps `src/vibey_tools/gh/plugins`.
+- The root `.claude-plugin/marketplace.json` lists 157 plugins under the name `vibey`. Its sources are `./plugins/<x>` and `./plugins/<y>`.
+- The wheel (`pyproject.toml [tool.hatch.build.targets.wheel.force-include]`) maps `plugins` and the tenant manifest `src/vibey/infrastructure/skills/.claude-plugin/marketplace.json` to `vibey_skills/marketplace/`. That manifest lists 153 plugins under the name `vibey-skills`, with sources `./plugins/<x>`. Nothing maps `plugins`.
 - From a checkout, `vibey_skills.marketplace_root()` falls back to the tenant root, which also has 153.
 
 What must change: the wheel needs a manifest whose sources match the wheel's flat `plugins/` layout, and the four gh plugin trees. The tenant's own 153-plugin manifest stays as it is, because it describes its own tree and its validators check it.
 
 **Files:**
-- Modify: `src/vibey_tools/gh/vibey_gh/marketplace.py` (`MarketplaceRenderer`) and its interface; `src/vibey_tools/gh/vibey_gh/config.py` (`MarketplaceConfig.packaged`); `.vibey-gh.toml [marketplace]` (`packaged = "src/vibey_tools/skills/packaged/marketplace.json"`)
-- Create (generated, committed): `src/vibey_tools/skills/packaged/marketplace.json`. It lives under `/src` because the sdist includes only `/src`, and `uv build` builds the wheel from the sdist.
-- Modify: `pyproject.toml` force-include. Map the packaged manifest to `vibey_skills/marketplace/.claude-plugin/marketplace.json`, and add `"src/vibey_tools/gh/plugins" = "vibey_skills/marketplace/plugins"` beside the skills mapping. If hatchling refuses two sources into one target folder, use one entry per gh plugin directory, with the test below guarding against a missed plugin.
+- Modify: `src/vibey/infrastructure/gh/marketplace.py` (`MarketplaceRenderer`) and its interface; `src/vibey/infrastructure/gh/config.py` (`MarketplaceConfig.packaged`); `.vibey-gh.toml [marketplace]` (`packaged = "packaging/marketplace.packaged.json"`)
+- Create (generated, committed): `packaging/marketplace.packaged.json`. It lives under `/src` because the sdist includes only `/src`, and `uv build` builds the wheel from the sdist.
+- Modify: `pyproject.toml` force-include. Map the packaged manifest to `vibey_skills/marketplace/.claude-plugin/marketplace.json`, and add `"plugins" = "vibey_skills/marketplace/plugins"` beside the skills mapping. If hatchling refuses two sources into one target folder, use one entry per gh plugin directory, with the test below guarding against a missed plugin.
 - Modify: `src/vibey/bootstrap.py` (`loops_shipped_root()`: in a checkout, where `marketplace_root()` is the tenant root, use the repository root. The resolver's shipped lock is already scoped to the manifest and the folders it lists, in `CapabilityResolver._shipped_scope`.)
-- Test: `src/vibey_tools/gh/test/test_marketplace.py`, `tests/meta/test_shipped_marketplace_matches_root.py`, `tests/meta/test_wheel_ships_default_marketplace.py` (slow), `tests/unit/test_bootstrap_loops_shipped_root.py`
+- Test: `tests/infrastructure/gh/test_marketplace.py`, `tests/meta/test_shipped_marketplace_matches_root.py`, `tests/meta/test_wheel_ships_default_marketplace.py` (slow), `tests/unit/test_bootstrap_loops_shipped_root.py`
 
 **Interfaces:**
 - `MarketplaceConfig.packaged: str = ""`. Empty means nothing is rendered or checked, so standalone adopters are unaffected.
@@ -109,7 +109,7 @@ What must change: the wheel needs a manifest whose sources match the wheel's fla
     - `test_the_wheel_carries_every_root_plugin_with_its_plugin_json`: for every root name, `vibey_skills/marketplace/plugins/<name>/.claude-plugin/plugin.json` is in the wheel.
     - `test_the_marketplace_root_holds_the_marketplace_and_nothing_else`, kept, still `{".claude-plugin", "plugins"}`.
   - Bootstrap: `test_a_checkout_locks_the_root_marketplace_with_every_plugin`: the plugin count of `loops_shipped_root()`'s manifest equals the root's.
-- [ ] **Step 2: Run them.** `(cd src/vibey_tools/gh && python -m pytest -q test/test_marketplace.py)`; `uv run pytest -q tests/meta/test_shipped_marketplace_matches_root.py tests/unit/test_bootstrap_loops_shipped_root.py`; `uv run pytest -q -m slow tests/meta/test_wheel_ships_default_marketplace.py`. Expected: FAIL.
+- [ ] **Step 2: Run them.** `(cd src/vibey/infrastructure/gh && python -m pytest -q test/test_marketplace.py)`; `uv run pytest -q tests/meta/test_shipped_marketplace_matches_root.py tests/unit/test_bootstrap_loops_shipped_root.py`; `uv run pytest -q -m slow tests/meta/test_wheel_ships_default_marketplace.py`. Expected: FAIL.
 - [ ] **Step 3: Implement.** Render with `uv run vibey-gh marketplace`. Do not hand-edit the generated file.
 - [ ] **Step 4: Run them, and the drift check.** Expected: PASS. `uv run vibey-gh marketplace --check` reports both outputs current. The tenant's own `validate_manifests.py` and `check_links.py` still pass against its 153-plugin manifest.
 - [ ] **Step 5: Commit** `feat(loops): the wheel's default marketplace carries every root plugin`.

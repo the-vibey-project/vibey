@@ -1,7 +1,7 @@
 ---
 id: skill-dora-elite-benchmarks-b632e5b0cf
 purpose: dora elite benchmarks
-source: src/vibey_tools/skills/plugins/agile-delivery/skills/delivery-velocity/SKILL.md
+source: plugins/agile-delivery/skills/delivery-velocity/SKILL.md
 requires: ["skill-contract-structure-for-velocity-06707ba4b7"]
 links: ["skill-the-delivery-first-operating-model-seven-principles-1eca58a55c"]
 ---

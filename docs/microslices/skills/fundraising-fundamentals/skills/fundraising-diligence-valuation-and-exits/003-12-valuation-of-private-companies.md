@@ -1,7 +1,7 @@
 ---
 id: skill-12-valuation-of-private-companies-22c95e1c32
 purpose: 12 valuation of private companies
-source: src/vibey_tools/skills/plugins/fundraising-fundamentals/skills/fundraising-diligence-valuation-and-exits/SKILL.md
+source: plugins/fundraising-fundamentals/skills/fundraising-diligence-valuation-and-exits/SKILL.md
 requires: ["skill-11-diligence-66caac28f6"]
 links: ["skill-13-secondaries-and-exits-d047ad78e5"]
 ---

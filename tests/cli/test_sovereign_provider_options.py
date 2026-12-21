@@ -20,15 +20,17 @@ import asyncpg
 import pytest
 from typer.testing import CliRunner
 
-from vibey.application.build_kickoff import enqueue_build_decompose
-from vibey.application.dto import EnqueueRequest, PreflightResult
-from vibey.application.project_kickoff import enqueue_design_interview
-from vibey.bootstrap import build_app, database_url
-from vibey.cli.main import _resolve_provider, app
-from vibey.domain.job import idempotency_key
-from vibey.domain.phase import Phase
-from vibey.domain.sovereign_model import DEFAULT_SOVEREIGN_TAG
-from vibey.domain.spec import AcceptanceCriterion, DesignSpec
+from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
+from vibey.application.engine.contracts.preflight_result import PreflightResult
+from vibey.application.engine.services.build_kickoff import BuildKickoff
+from vibey.application.engine.services.project_kickoff import ProjectKickoff
+from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
+from vibey.cli.engine.controllers.main import Main
+from vibey.domain.engine.models.acceptance_criterion import AcceptanceCriterion
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.services.design_spec import DesignSpec
+from vibey.domain.engine.services.job import Job
+from vibey.domain.engine.services.sovereign_model import SovereignModel
 
 pytestmark = pytest.mark.integration
 runner = CliRunner(env={"_TYPER_FORCE_DISABLE_TERMINAL": "1"})
@@ -114,7 +116,7 @@ async def _use_test_database(monkeypatch: pytest.MonkeyPatch) -> None:
         f"postgresql://{os.environ.get('USER', 'postgres')}@localhost:5432/vibey_test",
     )
     monkeypatch.setenv("VIBEY_PG_URL", url)
-    conn = await asyncpg.connect(database_url())
+    conn = await asyncpg.connect(BootstrapSupport.database_url())
     await conn.execute("DROP SCHEMA IF EXISTS public CASCADE")
     await conn.execute("CREATE SCHEMA IF NOT EXISTS public")
     await conn.close()
@@ -141,12 +143,14 @@ def _quiet_worker() -> Iterator[None]:
     """No real engine doctor runs at startup, and no LISTEN connection."""
     with (
         patch(
-            "vibey.infrastructure.engines.loop_process_adapter.LoopProcessAdapter.preflight",
+            "vibey.infrastructure.engine.services.loop_process_adapter.LoopProcessAdapter.preflight",
             new=AsyncMock(
                 return_value=PreflightResult(installed=True, version="1.0.0", auth_ok=True)
             ),
         ),
-        patch("vibey.infrastructure.db.notifier.PostgresJobReadyNotifier") as notifier,
+        patch(
+            "vibey.infrastructure.engine.repositories.postgres_job_ready_notifier.PostgresJobReadyNotifier"
+        ) as notifier,
     ):
         notifier.return_value = AsyncMock()
         yield
@@ -173,15 +177,15 @@ def _spec() -> DesignSpec:
 
 
 async def _seed_decompose(tmp_path: Path) -> UUID:
-    async with build_app() as resources:
+    async with BootstrapSupport.build_app() as resources:
         project = await resources.projects.create("sovereign", tmp_path, max_cycles=1, config={})
         await resources.design_specs.save(project.project_id, project.cycle, _spec())
-        await enqueue_build_decompose(resources.jobs, project)
+        await BuildKickoff.enqueue_build_decompose(resources.jobs, project)
         return project.project_id
 
 
 async def _seed_research(tmp_path: Path) -> UUID:
-    async with build_app() as resources:
+    async with BootstrapSupport.build_app() as resources:
         project = await resources.projects.create(
             "sovereign-research", tmp_path, max_cycles=1, config={}
         )
@@ -194,7 +198,7 @@ async def _seed_research(tmp_path: Path) -> UUID:
                 cycle=project.cycle,
                 phase=Phase.DESIGN,
                 kind="design.research",
-                idempotency_key=idempotency_key(
+                idempotency_key=Job.idempotency_key(
                     project.project_id, project.cycle, "design.research", "prior-art"
                 ),
                 payload={"topic": "prior-art"},
@@ -204,7 +208,7 @@ async def _seed_research(tmp_path: Path) -> UUID:
 
 
 async def _rows(query: str, *args: object) -> list[asyncpg.Record]:
-    conn = await asyncpg.connect(database_url())
+    conn = await asyncpg.connect(BootstrapSupport.database_url())
     try:
         return list(await conn.fetch(query, *args))
     finally:
@@ -220,7 +224,7 @@ def test_the_worker_decomposes_on_the_local_model(tmp_path: Path) -> None:
 
     with FakeOllama(PLAN) as ollama, patch.dict(os.environ, {"VIBEY_OLLAMA_URL": ollama.url + "/"}):
         res = runner.invoke(
-            app,
+            Main.app,
             ["worker", "--once", "--provider", "gptossloop", "--ollama-model", "sovereign:test"],
         )
 
@@ -252,10 +256,10 @@ def test_an_invalid_plan_leaves_nothing_enqueued(tmp_path: Path) -> None:
     partial = {"items": [PLAN["items"][0]]}  # type: ignore[index]
 
     with FakeOllama(partial) as ollama, patch.dict(os.environ, {"VIBEY_OLLAMA_URL": ollama.url}):
-        res = runner.invoke(app, ["worker", "--once", "--provider", "gptossloop"])
+        res = runner.invoke(Main.app, ["worker", "--once", "--provider", "gptossloop"])
 
     assert res.exit_code == 0, res.output
-    assert ollama.requests[0]["model"] == DEFAULT_SOVEREIGN_TAG
+    assert ollama.requests[0]["model"] == SovereignModel.default_sovereign_tag()
     rows = asyncio.run(
         _rows(
             "SELECT kind, state, last_error FROM job WHERE project_id = $1 ORDER BY created_at",
@@ -272,7 +276,7 @@ def test_research_without_evidence_parks_a_research_evidence_gate(tmp_path: Path
     a gate that asks for the reading by name, and no retry loop behind it."""
     project_id = asyncio.run(_seed_research(tmp_path))
 
-    res = runner.invoke(app, ["work", str(project_id), "--provider", "gptossloop"])
+    res = runner.invoke(Main.app, ["work", str(project_id), "--provider", "gptossloop"])
 
     assert res.exit_code == 0, res.output
     assert "processed one job" in res.output
@@ -301,7 +305,7 @@ def test_research_without_evidence_parks_a_research_evidence_gate(tmp_path: Path
     (evidence / "prior-art.md").write_text(
         "source: https://example.test/greeters\n\nGreeters greet.", encoding="utf-8"
     )
-    answered = runner.invoke(app, ["answer", str(gate["gate_id"]), "--raw", "{}"])
+    answered = runner.invoke(Main.app, ["answer", str(gate["gate_id"]), "--raw", "{}"])
     assert answered.exit_code == 0, answered.output
 
     summary = {"title": "Prior art", "content": "Greeters greet."}
@@ -311,7 +315,7 @@ def test_research_without_evidence_parks_a_research_evidence_gate(tmp_path: Path
             os.environ, {"VIBEY_OLLAMA_URL": ollama.url, "VIBEY_EVIDENCE_DIR": str(evidence)}
         ),
     ):
-        rerun = runner.invoke(app, ["work", str(project_id), "--provider", "gptossloop"])
+        rerun = runner.invoke(Main.app, ["work", str(project_id), "--provider", "gptossloop"])
 
     assert rerun.exit_code == 0, rerun.output
     assert "processed one job" in rerun.output
@@ -337,7 +341,7 @@ def test_work_defaults_to_claudeloop_once_a_local_engine_is_on(
     Code CLI: the default is claudeloop, and a local engine never changes the default."""
     monkeypatch.setenv("VIBEY_FEATURE_CLAUDELOOP_LOCAL", "1")
 
-    assert _resolve_provider(None) == "claudeloop"
+    assert Main._resolve_provider(None) == "claudeloop"
 
 
 @pytest.mark.usefixtures("_sovereign_env")
@@ -347,7 +351,7 @@ def test_an_explicit_provider_beats_the_sovereign_default_on_work(
     monkeypatch.setenv("VIBEY_FEATURE_QWENLOOP", "1")
     project_id = asyncio.run(_seed_research(tmp_path))
 
-    res = runner.invoke(app, ["work", str(project_id), "--provider", "scripted"])
+    res = runner.invoke(Main.app, ["work", str(project_id), "--provider", "scripted"])
 
     assert res.exit_code == 0, res.output
     (job,) = asyncio.run(_rows("SELECT state FROM job WHERE project_id = $1", project_id))
@@ -357,7 +361,7 @@ def test_an_explicit_provider_beats_the_sovereign_default_on_work(
 def test_the_deleted_opencode_provider_is_refused_on_work(tmp_path: Path) -> None:
     """The OpenCode provider was deleted with its engine (sub-doctrine 8.b)."""
     project_id = asyncio.run(_seed_research(tmp_path))
-    res = runner.invoke(app, ["work", str(project_id), "--provider", "opencode"])
+    res = runner.invoke(Main.app, ["work", str(project_id), "--provider", "opencode"])
     assert res.exit_code != 0
     assert "provider must be 'scripted', 'claudeloop', or 'gptossloop'" in res.output
 
@@ -370,14 +374,14 @@ def test_the_visual_phase_keeps_the_scripted_default_when_local_engines_are_on(
     monkeypatch.setenv("VIBEY_FEATURE_QWENLOOP", "1")
 
     async def seed() -> UUID:
-        async with build_app() as resources:
+        async with BootstrapSupport.build_app() as resources:
             project = await resources.projects.create("visual", tmp_path, max_cycles=1, config={})
             await resources.projects.transition(
                 project.project_id, expected=Phase.INTAKE, to=Phase.VISUAL_DESIGN
             )
             return project.project_id
 
-    res = runner.invoke(app, ["work", str(asyncio.run(seed()))])
+    res = runner.invoke(Main.app, ["work", str(asyncio.run(seed()))])
 
     assert res.exit_code == 0, res.output
     assert "no ready job" in res.output
@@ -387,7 +391,7 @@ def test_the_visual_phase_keeps_the_scripted_default_when_local_engines_are_on(
 def test_work_refuses_a_non_http_ollama_endpoint(tmp_path: Path) -> None:
     project_id = asyncio.run(_seed_research(tmp_path))
     with patch.dict(os.environ, {"VIBEY_OLLAMA_URL": "file:///etc/passwd"}):
-        res = runner.invoke(app, ["work", str(project_id), "--provider", "gptossloop"])
+        res = runner.invoke(Main.app, ["work", str(project_id), "--provider", "gptossloop"])
     assert res.exit_code == 3, res.output
     assert "VIBEY_OLLAMA_URL" in res.output
     assert "http(s) URL with a host" in res.output
@@ -397,7 +401,7 @@ def test_work_refuses_a_non_http_ollama_endpoint(tmp_path: Path) -> None:
 def test_worker_refuses_a_non_http_ollama_endpoint(tmp_path: Path) -> None:
     asyncio.run(_seed_decompose(tmp_path))
     with patch.dict(os.environ, {"VIBEY_OLLAMA_URL": "ftp://127.0.0.1:11434"}):
-        res = runner.invoke(app, ["worker", "--once", "--provider", "gptossloop"])
+        res = runner.invoke(Main.app, ["worker", "--once", "--provider", "gptossloop"])
     assert res.exit_code == 3, res.output
     assert "VIBEY_OLLAMA_URL" in res.output
 
@@ -411,11 +415,11 @@ def test_work_passes_the_chosen_model_to_the_design_provider(tmp_path: Path) -> 
     }
 
     async def seed() -> UUID:
-        async with build_app() as resources:
+        async with BootstrapSupport.build_app() as resources:
             project = await resources.projects.create(
                 "model-pick", tmp_path, max_cycles=1, config={}
             )
-            await enqueue_design_interview(
+            await ProjectKickoff.enqueue_design_interview(
                 projects=resources.projects, jobs=resources.jobs, project_id=project.project_id
             )
             return project.project_id
@@ -423,7 +427,7 @@ def test_work_passes_the_chosen_model_to_the_design_provider(tmp_path: Path) -> 
     project_id = asyncio.run(seed())
     with FakeOllama(answer) as ollama, patch.dict(os.environ, {"VIBEY_OLLAMA_URL": ollama.url}):
         res = runner.invoke(
-            app,
+            Main.app,
             ["work", str(project_id), "--provider", "gptossloop", "--ollama-model", "picked:1"],
         )
 
@@ -433,7 +437,7 @@ def test_work_passes_the_chosen_model_to_the_design_provider(tmp_path: Path) -> 
 
 def test_both_commands_document_the_model_option() -> None:
     for command in ("work", "worker"):
-        res = runner.invoke(app, [command, "--help"])
+        res = runner.invoke(Main.app, [command, "--help"])
         assert res.exit_code == 0
         assert "--ollama-model" in res.output
         assert "VIBEY_OLLAMA_MODEL" in res.output
@@ -441,20 +445,20 @@ def test_both_commands_document_the_model_option() -> None:
 
 def test_work_defaults_to_claudeloop_with_no_local_switch() -> None:
     """The default provider is the Claude Code CLI; no local engine needs to be on."""
-    assert _resolve_provider(None) == "claudeloop"
+    assert Main._resolve_provider(None) == "claudeloop"
 
 
 def test_the_unknown_provider_message_names_every_provider() -> None:
-    from vibey.cli.main import _PROVIDERS, _UNKNOWN_PROVIDER
+    from vibey.cli.engine.controllers.main import Main
 
-    assert _UNKNOWN_PROVIDER == "provider must be 'scripted', 'claudeloop', or 'gptossloop'"
-    assert all(f"'{name}'" in _UNKNOWN_PROVIDER for name in _PROVIDERS)
+    assert Main._UNKNOWN_PROVIDER == "provider must be 'scripted', 'claudeloop', or 'gptossloop'"
+    assert all(f"'{name}'" in Main._UNKNOWN_PROVIDER for name in Main._PROVIDERS)
 
 
 def test_work_names_every_provider_when_the_provider_is_unknown(tmp_path: Path) -> None:
     project_id = asyncio.run(_seed_research(tmp_path))
 
-    res = runner.invoke(app, ["work", str(project_id), "--provider", "bogus"])
+    res = runner.invoke(Main.app, ["work", str(project_id), "--provider", "bogus"])
 
     assert res.exit_code != 0
     assert "provider must be 'scripted', 'claudeloop', or 'gptossloop'" in res.output

@@ -1,7 +1,7 @@
 ---
 id: skill-ai-agent-fundamentals-b3879d5844
 purpose: ai agent fundamentals
-source: src/vibey_tools/skills/plugins/ai-and-data/skills/rag-and-agents/SKILL.md
+source: plugins/ai-and-data/skills/rag-and-agents/SKILL.md
 requires: ["skill-azure-ai-search-deep-dive-91a7480313"]
 links: ["skill-agent-frameworks-c7f465a44d"]
 ---

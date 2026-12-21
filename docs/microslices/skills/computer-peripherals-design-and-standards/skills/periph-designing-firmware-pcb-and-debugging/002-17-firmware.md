@@ -1,7 +1,7 @@
 ---
 id: skill-17-firmware-b57ef2da16
 purpose: 17 firmware
-source: src/vibey_tools/skills/plugins/computer-peripherals-design-and-standards/skills/periph-designing-firmware-pcb-and-debugging/SKILL.md
+source: plugins/computer-peripherals-design-and-standards/skills/periph-designing-firmware-pcb-and-debugging/SKILL.md
 requires: ["skill-16-designing-a-custom-peripheral-afaea6c199"]
 links: ["skill-18-pcb-and-mechanical-design-60162855c8"]
 ---
