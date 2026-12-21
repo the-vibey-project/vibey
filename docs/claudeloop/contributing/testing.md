@@ -108,7 +108,7 @@ unclamped `interval * factor**probe_count` overflowing `timedelta`'s maximum
 magnitude, at a probe count well within what a real multi-day wait could
 reach. No example-based test at any specific, hand-picked `probe_count`
 would have caught this before it happened in production. See
-[ADR 0004](../architecture/decisions/0004-adaptive-waiting-with-probes-not-sleep.md#consequences)
+[ADR 0004](../../architecture/decisions/claudeloop/0004-adaptive-waiting-with-probes-not-sleep.md#consequences)
 for the fix.
 
 When adding a numeric config field (an interval, a ceiling, a factor, a

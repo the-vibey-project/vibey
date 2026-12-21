@@ -8,7 +8,7 @@
 3.0.0 adds **seven optional logging transports** (`panther`, `file`, `blob`, `sql`,
 `nosql`, `adx`, `event_hubs`), a **DB/outbox/email** stack, **hardened HTTP**,
 **AKS runtime helpers**, **governance**, and a **`vibey-bootstrap scaffold` CLI**.
-Everything is opt-in behind pip extras. See [MIGRATING-TO-V3.md](../MIGRATING-TO-V3.md).
+Everything is opt-in behind pip extras. See [MIGRATING-TO-V3.md](migrating/to-v3.md).
 
 | Extra | Purpose |
 |-------|---------|
@@ -96,7 +96,7 @@ urllib3>=2.7.0         # CVE-2026-21441 + CVE-2026-44431/44432
 
 ### Optional extras matrix
 
-Source of truth: [`pyproject.toml`](../pyproject.toml). Many extras are empty
+Source of truth: [`pyproject.toml`](https://github.com/the-vibey-project/vibey/blob/develop/pyproject.toml). Many extras are empty
 markers (`[]`): the code is **stdlib-only** and already importable without the
 extra — the extra exists for discoverability / intent, and only pulls real
 dependencies where a third-party package is genuinely required.
@@ -329,7 +329,7 @@ from vibey_bootstrap import (
 
 Everything else is reachable via its subpackage (e.g.
 `from vibey_bootstrap.alerts import alert_dev_team`). The authoritative list is
-[`vibey_bootstrap/__init__.py`](../vibey_bootstrap/__init__.py).
+[`vibey_bootstrap/__init__.py`](https://github.com/the-vibey-project/vibey/blob/develop/tests/__init__.py).
 
 ---
 
@@ -656,7 +656,7 @@ configure_transports(
 )
 ```
 
-See [examples/39_v3_transports.py](../examples/39_v3_transports.py). Install all deps
+See [examples/39_v3_transports.py](https://github.com/the-vibey-project/vibey/blob/develop/examples/bootstrap/39_v3_transports.py). Install all deps
 with `pip install 'vibey-engine[bootstrap-all]'`.
 
 ### v3.0.0 runtime modules (non-transport)
@@ -672,8 +672,8 @@ with `pip install 'vibey-engine[bootstrap-all]'`.
 | `vibey_bootstrap.governance` | `[governance]` | `budget_guard()`, `track_usage()` |
 | `vibey_bootstrap.contrib.scaffold` | core | `vibey-bootstrap list`, `vibey-bootstrap scaffold` |
 
-Examples: [44](../examples/44_db_outbox_email.py), [45](../examples/45_http_client.py),
-[46](../examples/46_scaffold_cli.py).
+Examples: [44](https://github.com/the-vibey-project/vibey/blob/develop/examples/bootstrap/44_db_outbox_email.py), [45](https://github.com/the-vibey-project/vibey/blob/develop/examples/bootstrap/45_http_client.py),
+[46](https://github.com/the-vibey-project/vibey/blob/develop/examples/bootstrap/46_scaffold_cli.py).
 
 ---
 
@@ -891,10 +891,10 @@ reader = sanitize_pdf_for_passthrough(reader)   # removes OpenAction/AA/JavaScri
 
 These mirror the runnable skeletons in [`examples/`](../examples/) — the canonical,
 tested source. Each runs offline with `USE_MOCK_BOOTSTRAP=true ... --dry-run`. Start
-at [`examples/README.md`](../examples/README.md) for the full numbered reading order
+at [`examples/README.md`](README.md) for the full numbered reading order
 (`01_quickstart.py` … `38_logging_transports.py`).
 
-### 6.1 Azure Function ([`examples/e2e_azure_function.py`](../examples/e2e_azure_function.py))
+### 6.1 Azure Function ([`examples/e2e_azure_function.py`](https://github.com/the-vibey-project/vibey/blob/develop/examples/bootstrap/e2e_azure_function.py))
 
 Lazy idempotent startup, per-request correlation, a fully traced handler, audit lines:
 
@@ -939,7 +939,7 @@ def http_handler(request_id: str | None, body: dict) -> dict:
 > Note: stdlib `LogRecord` reserves the key `name` — use a different `extra` key
 > (e.g. `payload_name`) when forwarding caller values.
 
-### 6.2 FastAPI pipeline ([`examples/e2e_fastapi_pipeline.py`](../examples/e2e_fastapi_pipeline.py))
+### 6.2 FastAPI pipeline ([`examples/e2e_fastapi_pipeline.py`](https://github.com/the-vibey-project/vibey/blob/develop/examples/bootstrap/e2e_fastapi_pipeline.py))
 
 Bootstrap + alerts + middleware + webhook + health + API-key admin + `/api/metrics`:
 
@@ -982,7 +982,7 @@ def metrics() -> dict:
     return build_metrics_snapshot()
 ```
 
-### 6.3 AKS Service Bus worker ([`examples/e2e_aks_sb_worker.py`](../examples/e2e_aks_sb_worker.py))
+### 6.3 AKS Service Bus worker ([`examples/e2e_aks_sb_worker.py`](https://github.com/the-vibey-project/vibey/blob/develop/examples/bootstrap/e2e_aks_sb_worker.py))
 
 Consumer loop, heartbeat + watchdog, lock-per-message, SIGTERM-clean shutdown:
 
@@ -1359,7 +1359,7 @@ export function compareSecrets(a?: string, b?: string): boolean {
 Subpackages with global state (counters, latency histograms, alert dispatcher,
 transports, webhook dedup, …) expose `reset_state()` / `_reset_*` helpers **gated by
 `AZURE_BOOTSTRAP_ALLOW_RESET=1`**. The test suite sets it once in
-[`test/conftest.py`](../test/conftest.py); **production code must never set it.** For
+[`test/conftest.py`](https://github.com/the-vibey-project/vibey/blob/develop/tests/conftest.py); **production code must never set it.** For
 local/dev runs without Azure, set `USE_MOCK_BOOTSTRAP=true` to make `ensure_bootstrap()`
 a no-op and the health/identity probes return `{"status":"ok","mock":true}`.
 
@@ -1376,7 +1376,7 @@ a no-op and the health/identity probes return `{"status":"ok","mock":true}`.
 
 ### 9.4 Further reading
 
-- [`README.md`](../README.md) — overview + extras matrix
-- [`examples/README.md`](../examples/README.md) — numbered reading order (01 → 38 + e2e_*)
-- [`CHANGELOG.md`](../CHANGELOG.md) — release-by-release surface
-- [`MIGRATING-FROM-V1.md`](../MIGRATING-FROM-V1.md) — v1 → v2 adoption
+- [`README.md`](README.md) — overview + extras matrix
+- [`examples/README.md`](README.md) — numbered reading order (01 → 38 + e2e_*)
+- [`CHANGELOG.md`](https://github.com/the-vibey-project/vibey/blob/develop/CHANGELOG.md) — release-by-release surface
+- [`MIGRATING-FROM-V1.md`](migrating/from-v1.md) — v1 → v2 adoption

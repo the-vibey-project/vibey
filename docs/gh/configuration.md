@@ -48,7 +48,7 @@ defaults below. Paths are repository-relative unless stated otherwise.
 
 Which forge the repository lives on, and where. `kind` chooses the forge adapter: the only
 code that knows which platform it is speaking to, so everything above it asks forge-neutral
-questions ([ADR 0001](adr/0001-forge-neutral-nouns.md), #138).
+questions ([ADR 0001](../architecture/decisions/gh/0001-forge-neutral-nouns.md), #138).
 
 | Field | Type / default | Meaning |
 |---|---|---|
@@ -189,7 +189,7 @@ a gate change wearing a dependency's clothes.
 | `normalise_commit_subjects` | boolean / `true` | Whether `Conventional Commits` REWRITES a nonconforming subject or only reports it. The automatic form is `chore: <the original subject>`, which conforms without choosing a type — so a fix normalised this way is filed as a chore. Set it `false` where the author should pick the type; the check still runs and still fails the pull request. |
 | `plugin_marketplaces` | string list / empty | Claude Code plugin marketplaces loaded by the review, repair, and conflict-resolution jobs. Each entry is an `https://` Git URL, or a repository-relative path resolved inside the trusted checkout of the default branch (never the pull request's own tree). Empty by default: a marketplace that cannot be cloned fails the review outright. |
 | `plugins` | string list / empty | Plugins those jobs install, each `<plugin>@<marketplace>`. Requires at least one `plugin_marketplaces` entry. |
-| `paid_review` | boolean / `false` | The declaration [sub-doctrine 8.b](doctrines.md) asks for before the exact-head review reaches a paid model: may the `review` job call `anthropics/claude-code-action` with `[ai] auth_secret` (by default `ANTHROPIC_API_KEY`)? **False by default**, because 8.b makes a paid counterparty declared-only — undeclared means sovereign only. See [the paid-review declaration](#the-paid-review-declaration-paid_review) below. Must be a TOML boolean; a string or a number is refused when the file is loaded. |
+| `paid_review` | boolean / `false` | The declaration [sub-doctrine 8.b](../governance/doctrines.md) asks for before the exact-head review reaches a paid model: may the `review` job call `anthropics/claude-code-action` with `[ai] auth_secret` (by default `ANTHROPIC_API_KEY`)? **False by default**, because 8.b makes a paid counterparty declared-only — undeclared means sovereign only. See [the paid-review declaration](#the-paid-review-declaration-paid_review) below. Must be a TOML boolean; a string or a number is refused when the file is loaded. |
 | `paid_repair` | boolean / `false` | The same declaration for the `repair` job, which hands failing scans (or a declared paid review's findings) to the paid model to edit the branch. Undeclared, the job — and `mirror-fork`'s repair case — is never scheduled, and the gate reports failing scans as `PR review: needs a human (failing scans)`, ending `needs a human: automated repair needs a paid model, and none is declared (8.b).` A declared paid review's findings are then reported with that sentence too, never with a promise that repair will address them. |
 | `paid_conflict_resolution` | boolean / `false` | The same declaration for the `resolve-conflict` job, which hands a merge conflict to the paid model. Undeclared, the job — and `mirror-fork`'s conflict case — is never scheduled, and the evaluation's step summary says `needs a human: automated conflict resolution needs a paid model, and none is declared (8.b)` (the gate publishes nothing for a conflict). |
 
@@ -792,7 +792,7 @@ saturation knee, past which added load buys queueing rather than work.
 
 The fit calculus answers one question for one machine: should it take this work now?
 `vibey-gh estimate` (#134) asks the wider question from the paper's six-materials
-calculus ([The mechanics of the governance dilemma](paper.md)). Before a run, it asks
+calculus ([The mechanics of the governance dilemma](../paper.md)). Before a run, it asks
 whether the run can get through **every stage it must pass**, how long it will take,
 what it will cost, and how far each of the eighteen coordinates sits from peak.
 

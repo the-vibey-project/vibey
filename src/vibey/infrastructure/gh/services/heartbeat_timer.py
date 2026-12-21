@@ -215,9 +215,9 @@ class HeartbeatTimer(HeartbeatTimerInterface):
         temporary directory holds the test tree can say so."""
         roots = (
             tempfile.gettempdir(),
-            "/tmp",
-            "/var/tmp",
-            "/private/tmp",
+            "/tmp",  # nosec B108 - a deny-list entry: the paths work must NEVER live under
+            "/var/tmp",  # nosec B108 - same deny-list
+            "/private/tmp",  # nosec B108 - same deny-list
             "/private/var/tmp",
             "/var/folders",
             "/private/var/folders",

@@ -25,7 +25,7 @@ the case where you top up your account's credits while it's mid-wait.
 | Understand why it can never get stuck waiting on me | [Never blocking](guides/never-blocking.md) |
 | Operate mid-run (attachments, permissions, chat, …) | [Run resources and chat ops](guides/run-resources-and-chat-ops.md) |
 | See the full system design | [Architecture overview](architecture/overview.md) |
-| See *why* a specific hard call was made | [Architecture decision records](architecture/decisions/0001-onion-architecture-with-import-linter.md) |
+| See *why* a specific hard call was made | [Architecture decision records](../architecture/decisions/claudeloop/0001-onion-architecture-with-import-linter.md) |
 | Contribute code | [Development guide](contributing/development.md) |
 | See the original plans this project was built from | [Plans](plans/architecture-and-roadmap.md) |
 

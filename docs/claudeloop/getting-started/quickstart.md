@@ -66,7 +66,7 @@ claudeloop doctor
 
 Verifies Claude Code is installed and authenticated, checks any configured
 MCP servers up front (since MCP OAuth can't complete unattended — see
-[`../architecture/decisions/0007-ask-user-question-denied-with-guidance.md`](../architecture/decisions/0007-ask-user-question-denied-with-guidance.md)),
+[`../architecture/decisions/0007-ask-user-question-denied-with-guidance.md`](../../architecture/decisions/claudeloop/0007-ask-user-question-denied-with-guidance.md)),
 and confirms the working directory is safe to bypass permissions in.
 
 ## Configuration

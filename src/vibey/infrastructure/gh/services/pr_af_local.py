@@ -33,7 +33,7 @@ class PrAfLocal(PrAfLocalInterface):
 
     _HOST_ALIAS = "host.docker.internal"
 
-    _LOOPBACK = frozenset({"127.0.0.1", "localhost", "0.0.0.0", "::1"})
+    _LOOPBACK = frozenset({"127.0.0.1", "localhost", "0.0.0.0", "::1"})  # nosec B104 - a loopback allow-list, not a bind
 
     _PROVIDER_ID = "ollama"
 

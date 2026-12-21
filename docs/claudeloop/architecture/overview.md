@@ -55,7 +55,7 @@ forbidden_modules = ["claudeloop.infrastructure"]
 A PR that adds `from claudeloop.infrastructure.agent import gateway` inside
 `domain/loop.py` fails CI with a specific, named contract violation — not a
 code-review nit someone might miss. See
-[`decisions/0001-onion-architecture-with-import-linter.md`](decisions/0001-onion-architecture-with-import-linter.md)
+[`decisions/0001-onion-architecture-with-import-linter.md`](../../architecture/decisions/claudeloop/0001-onion-architecture-with-import-linter.md)
 for why this was chosen over convention-only layering.
 
 ## Where new code belongs — a quick test

@@ -520,7 +520,13 @@ jobs:
           key: test-impact-${{ github.sha }}
 
       - name: Gate 6 - bandit
-        run: uv run bandit -q -r src/vibey
+        # The engine at every severity; the gh and bootstrap contexts keep the posture their
+        # tenants declared (medium and up, `[tool.bandit]` skips) -- ADR-0116, 9.g.
+        run: |
+          uv run bandit -q -c pyproject.toml -r src/vibey \
+            --exclude src/vibey/infrastructure/gh,src/vibey/cli/gh,src/vibey/infrastructure/bootstrap
+          uv run bandit -q -c pyproject.toml -ll -s B101,B404,B603,B607 \
+            -r src/vibey/infrastructure/gh src/vibey/cli/gh src/vibey/infrastructure/bootstrap
 
       - name: Gate 7 - pip-audit
         # The workspace contains editable unpublished packages; audit the

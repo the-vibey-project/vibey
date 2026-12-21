@@ -12,7 +12,7 @@ one that fails loudly — at least a failure shows up in monitoring.
 | Mid-run Manual mode | Maps to SDK `default` + `can_use_tool`. Approvals are **control-plane only**: the runner emits `tool.approval_needed`; the operator runs `claudeloop tool approve\|deny ID`. A timeout **auto-denies** with autonomy guidance — never waits on stdin/TTY. |
 | Accept-edits / plan / auto | SDK `acceptEdits` / `plan` / `auto` via `claudeloop permission-mode` or `--permission-mode`. |
 | An unexpected permission path slipping through anyway | Autonomy hooks deny human-gated tools (e.g. `AskUserQuestion`) with guidance; Manual mode still times out rather than blocking. |
-| `AskUserQuestion` | Intercepted and **denied with guidance** — not auto-answered. See [ADR 0007](../architecture/decisions/0007-ask-user-question-denied-with-guidance.md). |
+| `AskUserQuestion` | Intercepted and **denied with guidance** — not auto-answered. See [ADR 0007](../../architecture/decisions/claudeloop/0007-ask-user-question-denied-with-guidance.md). |
 | `ExitPlanMode` | Auto-approved, so a plan-mode turn can't park waiting for confirmation |
 | `Notification` hooks | Logged, never awaited |
 | The model asking "Shall I proceed?" in plain text | No tool call exists to intercept here — handled by an appended system-prompt fragment establishing autonomous operation, and by the completion evaluator treating an incomplete-with-no-progress turn as a continuation, not a stop |

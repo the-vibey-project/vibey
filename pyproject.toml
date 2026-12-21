@@ -554,3 +554,12 @@ parallel = true
 # and its interfaces); they run as standalone scripts in subprocesses and containers, and were
 # never part of what vibey_gh measured. Their behaviour is asserted by tests/infrastructure/gh.
 omit = ["*/vibey/infrastructure/gh/templates/*"]
+
+[tool.bandit]
+# The posture the two absorbed tenants already declared, kept whole (9.g / ADR-0116). The gh
+# context drives `git` and `gh` by name with argv lists it builds itself: B404, B603 and B607
+# fire on every such call and say only that. The justified exceptions carry an inline
+# `# nosec` with the reason; B310 stays ON. The bootstrap context was gated at medium severity
+# and up with B101 skipped, so its run adds `-ll` (see the Gate 6 step in ci.yml).
+skips = ["B404", "B603", "B607"]
+exclude_dirs = [".venv", "build", "dist", "site"]

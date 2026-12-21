@@ -43,7 +43,7 @@ SDK's typed fields rather than parsing text.
   never depends on `RateLimitEvent` alone — it also reads
   `ResultMessage.api_error_status` and `AssistantMessage.error` as
   independent corroborating signals. See
-  [`../domain-model.md`](../domain-model.md#classifypy-turnsignals-capacitystate).
+  [`../domain-model.md`](../../../claudeloop/architecture/domain-model.md#classifypy-turnsignals-capacitystate).
 - `ClaudeSDKClient` (streaming-input mode) stays alive across error results,
   where single-shot `query()` raises a plain `Exception` after yielding the
   error and exits the process. This collapses the legacy respawn-and-resume

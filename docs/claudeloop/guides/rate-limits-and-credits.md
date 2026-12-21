@@ -36,7 +36,7 @@ single point of failure in the one function that decides "should I wait or
 give up" is not acceptable. See
 [`../architecture/domain-model.md#classifypy-turnsignals-capacitystate`](../architecture/domain-model.md#classifypy-turnsignals-capacitystate)
 for the exact precedence rules, and
-[ADR 0003](../architecture/decisions/0003-credits-exhausted-distinct-from-window-exhausted.md)
+[ADR 0003](../../architecture/decisions/claudeloop/0003-credits-exhausted-distinct-from-window-exhausted.md)
 for why credit signals outrank a stray reset timestamp if both happen to be
 present.
 
@@ -48,7 +48,7 @@ deadline, because there isn't one to wait for. The probe cadence
 (`--credits-probe-interval`, default 120s, backing off to
 `--credits-probe-ceiling`, default 600s) is what bounds how long it takes to
 notice; see
-[ADR 0004](../architecture/decisions/0004-adaptive-waiting-with-probes-not-sleep.md)
+[ADR 0004](../../architecture/decisions/claudeloop/0004-adaptive-waiting-with-probes-not-sleep.md)
 for why this is a scheduled probe loop rather than a single sleep, and
 [`../architecture/run-loop-state-machine.md`](../architecture/run-loop-state-machine.md#worked-example-the-credit-top-up-scenario)
 for the exact state sequence, which is directly covered by a test.

@@ -101,7 +101,7 @@ pip install 'azure-bootstrap[all]'
 The [examples/](examples/) directory holds 38 numbered single-concept
 files and 3 end-to-end app templates. Each numbered file demonstrates
 one v2 primitive in 50–200 lines. See
-[examples/README.md](examples/README.md) for the reading order; the
+[examples/README.md](../README.md) for the reading order; the
 suggested adoption order below cross-references the relevant examples.
 
 ## Behavior changes you might notice
@@ -141,7 +141,7 @@ suggested adoption order below cross-references the relevant examples.
 ## Suggested adoption order (Parts 2 + 3)
 
 After landing the v2 quick-start (see
-[examples/01_quickstart.py](examples/01_quickstart.py)), adopt the
+[examples/01_quickstart.py](https://github.com/the-vibey-project/vibey/blob/develop/examples/bootstrap/01_quickstart.py)), adopt the
 defensive/security primitives in this order — each step is
 independently valuable so you can stop whenever the next module isn't
 relevant to your project:
@@ -149,48 +149,48 @@ relevant to your project:
 1. **`azure_bootstrap.failclose`** — Replace `os.environ.get(...) or raise
    ConfigurationError(...)` patterns with `require_env(name)`. Lowest
    friction, immediate clarity. See
-   [examples/24_failclose.py](examples/24_failclose.py).
+   [examples/24_failclose.py](https://github.com/the-vibey-project/vibey/blob/develop/examples/bootstrap/24_failclose.py).
 2. **`azure_bootstrap.exceptions`** — Subclass `UnrecoverableError` for
    your dead-letter-worthy errors; let everything else fall under
    `TransientError`. The `is_unrecoverable(exc)` classifier then drives
    the consumer wrapper's routing. See
-   [examples/08_exception_hierarchy.py](examples/08_exception_hierarchy.py).
+   [examples/08_exception_hierarchy.py](https://github.com/the-vibey-project/vibey/blob/develop/examples/bootstrap/08_exception_hierarchy.py).
 3. **`azure_bootstrap.softfail`** — Wrap optional sub-features (AI
    summarization, third-party enrichment) so a single failure produces a
    degraded result rather than killing the pipeline. See
-   [examples/09_soft_fail.py](examples/09_soft_fail.py).
+   [examples/09_soft_fail.py](https://github.com/the-vibey-project/vibey/blob/develop/examples/bootstrap/09_soft_fail.py).
 4. **`azure_bootstrap.validation`** — Replace ad-hoc queue payload
    parsing with `queue_message_schema(...)`. Catches poison messages
    cheaply at the consumer entry point. See
-   [examples/11_validation.py](examples/11_validation.py).
+   [examples/11_validation.py](https://github.com/the-vibey-project/vibey/blob/develop/examples/bootstrap/11_validation.py).
 5. **`azure_bootstrap.path_safety` + `azure_bootstrap.ingress`** — If
    your pipeline touches user-supplied filenames or attachment bytes,
    the bidi-stripping segment sanitizer + four-gate classifier are the
-   minimum bar. See [examples/12_path_safety.py](examples/12_path_safety.py)
-   and [examples/15_ingress_classifier.py](examples/15_ingress_classifier.py).
+   minimum bar. See [examples/12_path_safety.py](https://github.com/the-vibey-project/vibey/blob/develop/examples/bootstrap/12_path_safety.py)
+   and [examples/15_ingress_classifier.py](https://github.com/the-vibey-project/vibey/blob/develop/examples/bootstrap/15_ingress_classifier.py).
 6. **`azure_bootstrap.retry`** — Replace ad-hoc tenacity wrappers with
    `retry_azure_transient(...)` / `retry_ai_transient(...)`. Free
    counter wiring + `before_sleep_log`. See
-   [examples/14_retry.py](examples/14_retry.py).
+   [examples/14_retry.py](https://github.com/the-vibey-project/vibey/blob/develop/examples/bootstrap/14_retry.py).
 7. **`azure_bootstrap.audit.build_audit_extra`** — Replace `extra={...}`
    at audit log sites with the helper. Single source of masking +
    truncation conventions. See
-   [examples/23_audit_logs.py](examples/23_audit_logs.py).
+   [examples/23_audit_logs.py](https://github.com/the-vibey-project/vibey/blob/develop/examples/bootstrap/23_audit_logs.py).
 8. **`azure_bootstrap.identity.build_credential`** — Replace ad-hoc
    `DefaultAzureCredential()` instantiation. Prefers Workload Identity
    without any code changes on your part. See
-   [examples/22_identity.py](examples/22_identity.py).
+   [examples/22_identity.py](https://github.com/the-vibey-project/vibey/blob/develop/examples/bootstrap/22_identity.py).
 9. **`azure_bootstrap.auth.install_graph_webhook_route`** — Replace
    hand-rolled Graph webhook handlers. Validation handshake, clientState
    verification, dedup, rate limiting, background dispatch — all wired.
-   See [examples/25_webhook_route.py](examples/25_webhook_route.py).
+   See [examples/25_webhook_route.py](https://github.com/the-vibey-project/vibey/blob/develop/examples/bootstrap/25_webhook_route.py).
 10. **`azure_bootstrap.sb_lock.lock_for_process`** + Service Bus
     `handle_message` — Wrap existing consumers; the wrapper handles
     schema validation, correlation scoping, and dead-letter routing.
-    See [examples/26_sb_lock.py](examples/26_sb_lock.py) and
-    [examples/21_consumer_wrapper.py](examples/21_consumer_wrapper.py).
+    See [examples/26_sb_lock.py](https://github.com/the-vibey-project/vibey/blob/develop/examples/bootstrap/26_sb_lock.py) and
+    [examples/21_consumer_wrapper.py](https://github.com/the-vibey-project/vibey/blob/develop/examples/bootstrap/21_consumer_wrapper.py).
 
 For complete app skeletons see the three end-to-end templates:
-[examples/e2e_azure_function.py](examples/e2e_azure_function.py),
-[examples/e2e_fastapi_pipeline.py](examples/e2e_fastapi_pipeline.py),
-[examples/e2e_aks_sb_worker.py](examples/e2e_aks_sb_worker.py).
+[examples/e2e_azure_function.py](https://github.com/the-vibey-project/vibey/blob/develop/examples/bootstrap/e2e_azure_function.py),
+[examples/e2e_fastapi_pipeline.py](https://github.com/the-vibey-project/vibey/blob/develop/examples/bootstrap/e2e_fastapi_pipeline.py),
+[examples/e2e_aks_sb_worker.py](https://github.com/the-vibey-project/vibey/blob/develop/examples/bootstrap/e2e_aks_sb_worker.py).

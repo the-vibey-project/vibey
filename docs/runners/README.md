@@ -127,11 +127,11 @@ python -m pytest -q -p no:cacheprovider --cov=vibey_runners.common.infrastructur
 
 ## Where next
 
-- [ADR-0103](../../../docs/architecture/decisions/0103-the-loop-capability-bundle.md): the loop
+- [ADR-0103](../architecture/decisions/0103-the-loop-capability-bundle.md): the loop
   capability bundle this package implements.
-- [The local runner's README](../qwen/README.md): how a run uses the skill shelf and the MCP
+- [The local runner's README](README.md): how a run uses the skill shelf and the MCP
   client.
-- [ADR-0017](../../../docs/architecture/decisions/0017-dogfood-the-family-first.md): why the
+- [ADR-0017](../architecture/decisions/0017-dogfood-the-family-first.md): why the
   family uses this code rather than writing its own.
 
 ## Say it in one line

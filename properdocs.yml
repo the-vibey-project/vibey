@@ -44,6 +44,13 @@ markdown_extensions:
 exclude_docs: |
   plans/**
   superpowers/**
+  # A context's README is the long reference the repository shows on GitHub; its site page is
+  # its index.md, and the two would claim one URL. Pages link to the README by its GitHub URL.
+  /claudeloop/README.md
+  /codexloop/README.md
+  /gh/README.md
+  /qwenloop/README.md
+  /skills/README.md
 
 # ADRs legitimately reference the excluded plans; those links resolve on GitHub, and
 # failing the build over a deliberate exclusion would just re-publish the drafts.

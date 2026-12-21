@@ -37,5 +37,5 @@ review to catch violations.
   tested, and pure functions are the cheapest thing in Python to exhaustively
   test.
 
-See [`../overview.md`](../overview.md) for the layer table and the enforced
+See [`../overview.md`](../../../claudeloop/architecture/overview.md) for the layer table and the enforced
 contracts.

@@ -22,7 +22,7 @@ inspector can read it later.
 ## Mission assurance, claim by claim
 
 - **Chain of custody is total.** Every source file carries a provenance header and every
-  change a provenance trailer ([the fingerprint](../README.md)),
+  change a provenance trailer ([the fingerprint](https://github.com/the-vibey-project/vibey/blob/develop/README.md)),
   enforced by a required check — not by directive. An artifact of unknown origin cannot
   enter the chain.
 - **Decisions bind to evidence — configuration control by construction.** A review
@@ -56,8 +56,8 @@ inspector can read it later.
 
 Each claim above is checkable from a clean, disconnected machine with public materials:
 install the pinned release, run `vibey-gh check --ci`, read the rulesets, replay a
-release run's logs against its tag. [The configuration reference](configuration.md)
-names every policy knob; [the CLI reference](cli.md) names every operation; the formal
+release run's logs against its tag. [The configuration reference](../gh/configuration.md)
+names every policy knob; [the CLI reference](../gh/cli.md) names every operation; the formal
 statements — soundness, termination, monotone releases, the supersession invariant —
 are in [the research paper](https://the-vibey-project.github.io/vibey/main/paper/) with proofs or proof sketches.
 
@@ -65,4 +65,4 @@ An institution that adopts this gets what the opening promised: attributable art
 reconstructible decisions, continuity under denial, and an exit that never closes. The
 concrete next step is one command — `pip install vibey-engine`, the distribution that carries
 `vibey-gh` — followed by
-[the adoption guide](adoption.md) on a repository that matters to the mission.
+[the adoption guide](../gh/adoption.md) on a repository that matters to the mission.

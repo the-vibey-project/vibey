@@ -48,5 +48,5 @@ pip install -e ".[docs]"
 mkdocs serve
 ```
 
-The [Skills reference](reference/index.md) is generated from `plugins/**` at build time by
+The [Skills reference](index.md) is generated from `plugins/**` at build time by
 `docs/gen_reference.py` — never edit those pages directly; edit the `SKILL.md` they come from.

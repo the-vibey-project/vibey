@@ -40,7 +40,7 @@ class PrAf(PrAfInterface):
 
     @staticmethod
     def _urlopen(request: urllib.request.Request, timeout: float) -> Any:
-        return urllib.request.urlopen(request, timeout=timeout)
+        return urllib.request.urlopen(request, timeout=timeout)  # nosec B310 - the pr-af server URL is operator-declared http(s)
 
     @staticmethod
     def _as_int(value: object, default: int = 0) -> int:

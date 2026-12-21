@@ -53,7 +53,7 @@ by state:
   backoff in float seconds and clamps to the ceiling *before* constructing
   a `timedelta`. This is exactly the class of bug example-based tests tend
   to miss — see
-  [`../../contributing/testing.md`](../../contributing/testing.md) for why
+  [`../../contributing/testing.md`](../../../claudeloop/contributing/testing.md) for why
   property tests are mandatory for anything with a numeric or time-based
   invariant.
 - `config.max_wait`, when set, bounds the total time a run will spend

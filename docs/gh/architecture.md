@@ -32,7 +32,7 @@ unchanged. The remaining runners move onto it one module at a time.
 Above the transport sits the forge adapter layer (#138), which is what will let vibey-gh
 reach forges other than GitHub. `vibey.infrastructure.gh.models.forge` defines the forge-neutral nouns —
 `ChangeRequest`, `ForgeRelease`, `CheckResult`, `ProtectedRef` and the rest, recorded in
-[ADR 0001](adr/0001-forge-neutral-nouns.md), which is proposed and awaits the operator's
+[ADR 0001](../architecture/decisions/gh/0001-forge-neutral-nouns.md), which is proposed and awaits the operator's
 ratification. `vibey_gh/interfaces/forge_adapter_interface.py` declares the verbs, and every
 verb answers `(value, problem)`, so "could not look" never reads as "nothing there".
 `vibey.infrastructure.gh.services.git_hub_forge.GitHubForge` implements them on the `gh` transport, and

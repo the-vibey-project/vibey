@@ -3,7 +3,7 @@
 4.0.0 is a **rename-only** major release. `azure-bootstrap` is now
 **`vibey-bootstrap`**, published under
 [adammatthewsteinberger/vibey-bootstrap](https://github.com/the-vibey-project/vibey-bootstrap)
-(see [NOTICE.md](NOTICE.md) for the attribution history). No function, class,
+(see [NOTICE.md](../notice.md) for the attribution history). No function, class,
 signature, default, or environment variable changed — only the names you type
 to install and import it.
 

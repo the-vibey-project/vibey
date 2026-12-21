@@ -373,7 +373,9 @@ class Gate:
         proxy = ConnectProxy(HostPolicy(patterns))
         servers = [
             await asyncio.start_server(
-                proxy.handle, "0.0.0.0", int(self._env.get("EGRESS_PROXY_PORT", "3128"))
+                proxy.handle,
+                "0.0.0.0",
+                int(self._env.get("EGRESS_PROXY_PORT", "3128")),  # nosec B104 - inside the gate container only
             )
         ]
         # `EGRESS_MODEL_GATE=off` leaves the model server unreachable: a job that only needs
@@ -384,7 +386,9 @@ class Gate:
             model = ModelGate((host, int(port)))
             servers.append(
                 await asyncio.start_server(
-                    model.handle, "0.0.0.0", int(self._env.get("EGRESS_MODEL_PORT", "11434"))
+                    model.handle,
+                    "0.0.0.0",
+                    int(self._env.get("EGRESS_MODEL_PORT", "11434")),  # nosec B104 - inside the gate container only
                 )
             )
             model_line = f"{host}:{port}"

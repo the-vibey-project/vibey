@@ -14,7 +14,7 @@
   `model_low` / `model_medium` / `model_high`, `small_fast_model`, `subagent_model`,
   `context_window`, `max_output_tokens`, `cost_mode`, `pass_effort`,
   `disable_nonessential_traffic`, `cli_path`, `extra_env`. See
-  [the local-backend guide](docs/guides/local-backend.md) (the-vibey-project/vibey#236)
+  [the local-backend guide](../claudeloop/guides/local-backend.md) (the-vibey-project/vibey#236)
 * **capacity:** `BackendMisconfigured` — a terminal capacity state for a backend that
   cannot serve the run as configured (unreachable, model not found, model failed to load,
   or a context window too small for Claude Code's prompt — "Prompt is too long").
@@ -198,7 +198,7 @@ All notable changes to this project are documented in this file.
 This file is maintained automatically by
 [release-please](https://github.com/googleapis/release-please) from
 [Conventional Commits](https://www.conventionalcommits.org/) history — see
-[`docs/contributing/release-process.md`](docs/contributing/release-process.md).
+[`docs/contributing/release-process.md`](../claudeloop/contributing/release-process.md).
 **Do not hand-edit entries below this line**; release-please will overwrite
 manual changes on its next run.
 

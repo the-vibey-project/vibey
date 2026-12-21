@@ -32,7 +32,7 @@ The documentation is ordered like a career: this tier assumes nothing; the
 [Adoption](../adoption.md) onward is the practitioner's reference, from your
 first repository to fleet-scale operation; and the scholarly tier at the end —
 [Threat model](../threat-model.md) and
-[Architecture decisions](../adr/README.md) — holds the formal treatment.
+[Architecture decisions](https://github.com/the-vibey-project/vibey/blob/develop/README.md) — holds the formal treatment.
 
 ---
 

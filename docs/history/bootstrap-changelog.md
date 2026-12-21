@@ -10,10 +10,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 **Breaking — rename only.** `azure-bootstrap` is now **`vibey-bootstrap`**,
 republished under
 [adammatthewsteinberger/vibey-bootstrap](https://github.com/the-vibey-project/vibey-bootstrap)
-with the permission of The Vizius Group (see [NOTICE.md](NOTICE.md)). No
+with the permission of The Vizius Group (see [NOTICE.md](../bootstrap/notice.md)). No
 runtime behaviour, symbol, signature, default, or environment variable changed;
 the major bump exists because the import path changed. Upgrade path:
-[MIGRATING-TO-V4.md](MIGRATING-TO-V4.md).
+[MIGRATING-TO-V4.md](../bootstrap/migrating/to-v4.md).
 
 ### Changed
 
@@ -237,7 +237,7 @@ the extra.
   enabled transports receive records at the configured level.
 - New extras: `transports` (stdlib-only, `= []`) and `sumologic`
   (`["requests>=2.32.0"]`).
-- Example [38_logging_transports.py](examples/38_logging_transports.py).
+- Example [38_logging_transports.py](https://github.com/the-vibey-project/vibey/blob/develop/examples/bootstrap/38_logging_transports.py).
 - Test-only `_reset_transports()` gated by `AZURE_BOOTSTRAP_ALLOW_RESET=1`.
 
 ## [2.0.0] — 2026-05-18
@@ -447,12 +447,12 @@ their own deploy tooling.
   `e2e_fastapi_pipeline.py`, `e2e_aks_sb_worker.py`). Every example is
   runnable with `USE_MOCK_BOOTSTRAP=true` (no real Azure required) and
   ends with an `# ── Expected output ──` block. See
-  [examples/README.md](examples/README.md) for the reading order +
+  [examples/README.md](https://github.com/the-vibey-project/vibey/blob/develop/README.md) for the reading order +
   per-example pip-extra requirements.
-- New [MIGRATING-FROM-V1.md](MIGRATING-FROM-V1.md) with the v1 → v2
+- New [MIGRATING-FROM-V1.md](../bootstrap/migrating/from-v1.md) with the v1 → v2
   upgrade path + extras matrix.
-- [README.md](README.md), [CLAUDE.md](CLAUDE.md),
-  [CONTRIBUTING.md](CONTRIBUTING.md) refreshed for the v2 surface
+- [README.md](https://github.com/the-vibey-project/vibey/blob/develop/README.md), [CLAUDE.md](https://github.com/the-vibey-project/vibey/blob/develop/CLAUDE.md),
+  [CONTRIBUTING.md](https://github.com/the-vibey-project/vibey/blob/develop/CONTRIBUTING.md) refreshed for the v2 surface
   (extras matrix, repository structure, coverage thresholds, version
   references).
 
@@ -472,11 +472,11 @@ lives at `azure_bootstrap.logging.formatter.ExtraFieldsFormatter`),
 `SecretsRepositoryInterface`, `RepositoryError`, `ConfigurationError`,
 `KeyVaultError`, `__version__`.
 
-See [MIGRATING-FROM-V1.md](MIGRATING-FROM-V1.md) for the opt-in upgrade path.
+See [MIGRATING-FROM-V1.md](../bootstrap/migrating/from-v1.md) for the opt-in upgrade path.
 
 ---
 
 ## [1.0.0] — 2026-04-09
 
-Initial public release. See [CLAUDE.md](CLAUDE.md) § Version History for
+Initial public release. See [CLAUDE.md](https://github.com/the-vibey-project/vibey/blob/develop/CLAUDE.md) § Version History for
 details.

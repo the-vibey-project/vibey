@@ -4,7 +4,7 @@
 This page documents the actual port shapes and their concrete adapters —
 for the design rationale behind choosing this pattern, see
 [`../plans/architecture-and-roadmap.md`](../plans/architecture-and-roadmap.md)
-and [ADR 0001](decisions/0001-onion-architecture-with-import-linter.md).
+and [ADR 0001](../../architecture/decisions/claudeloop/0001-onion-architecture-with-import-linter.md).
 
 ## Why ports are `Protocol`, not `ABC`
 
@@ -29,7 +29,7 @@ abstract base class. Two reasons:
 
 | Port | Responsibility | Real adapter | Fake (`tests/application/fakes.py`) |
 |---|---|---|---|
-| `AgentGateway` | Drive a live `ClaudeSDKClient` session — never `query()`, which raises after an error result and exits the process (see [ADR 0002](decisions/0002-agent-sdk-over-subprocess.md)) | `infrastructure/agent/gateway.py::ClaudeAgentGateway` (production); `infrastructure/agent/scripted.py::ScriptedAgentGateway` (test-only, via bootstrap env gate) | `FakeAgentGateway` — replays a scripted list of `TurnOutcome`s |
+| `AgentGateway` | Drive a live `ClaudeSDKClient` session — never `query()`, which raises after an error result and exits the process (see [ADR 0002](../../architecture/decisions/claudeloop/0002-agent-sdk-over-subprocess.md)) | `infrastructure/agent/gateway.py::ClaudeAgentGateway` (production); `infrastructure/agent/scripted.py::ScriptedAgentGateway` (test-only, via bootstrap env gate) | `FakeAgentGateway` — replays a scripted list of `TurnOutcome`s |
 | `CapacityProbe` | Run the cheap, throwaway turn used while waiting | `infrastructure/agent/gateway.py::ClaudeCapacityProbe` | `FakeCapacityProbe` — replays scripted `TurnSignals` |
 | `SessionCatalog` | List/resolve sessions via the SDK's `list_sessions()` | `infrastructure/agent/catalog.py::SdkSessionCatalog` | a plain stub class in `tests/application/test_usecases.py` |
 | `ApiGateway` | Invoke a generated REST command against `anthropic.Anthropic()` | `infrastructure/api/gateway.py::AnthropicApiGateway` | — |

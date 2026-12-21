@@ -218,7 +218,7 @@ ALLOWED: tuple[tuple[str, str, str], ...] = (
     ),
     (
         "src/vibey/infrastructure/gh/services/heartbeat_timer.py",
-        r'^\s+"(?:/private)?/(?:tmp|var/tmp|var/folders|dev/shm|run/user)",$',
+        r'^\s+"(?:/private)?/(?:tmp|var/tmp|var/folders|dev/shm|run/user)",(?:\s+# nosec B108.*)?$',
         "the directories the heartbeat timer refuses to run from (ADR-0060): named to forbid them",
     ),
     (

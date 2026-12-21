@@ -35,7 +35,7 @@ assemble budgeted context packets for an agent.
     that reads `SKILL.md`.
 
 See [Installation](installation.md) for both routes in full, [Usage](usage.md) for the CLI,
-and the [Skills reference](reference/index.md) for all 826 skills.
+and the [Skills reference](index.md) for all 826 skills.
 
 ## What makes a skill here different
 

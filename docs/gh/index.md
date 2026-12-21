@@ -11,7 +11,7 @@ stopping only when a human decision is genuinely required.
 welcome, a guided first session, and a glossary bridge. Then [Adoption](adoption.md) — it assumes nothing and
 walks one repository from bare to fully automated. The pages after it are the
 engineering reference; the formal material ([Threat model](threat-model.md),
-[Governance](governance.md), [Architecture decisions](adr/README.md)) comes last.
+[Governance](../governance/governance.md), [Architecture decisions](https://github.com/the-vibey-project/vibey/blob/develop/README.md)) comes last.
 
 <div class="feature-grid" markdown>
 

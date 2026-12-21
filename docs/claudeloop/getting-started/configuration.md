@@ -33,7 +33,7 @@ CLI flag yet (noted below).
 | Deep research | `--deep-research` (`run`) | `CLAUDELOOP_DEEP_RESEARCH` | off | Local research job under `resources/research/` (not a fake Anthropic deep-research product API) |
 | Log level | `--log-level` (`run`, `resume`) | `CLAUDELOOP_LOG_LEVEL` | `INFO` | dual console + optional file (see [logging guide](../guides/logging-and-observability.md)) |
 | Structlog file | `--log-file` (`run`, `resume`) | `CLAUDELOOP_LOG_FILE` | unset | optional JSON file transport — never the audit JSONL path |
-| Use Claude Code's built-in retry watchdog instead of probing | config file/env only | `CLAUDELOOP_RETRY_WATCHDOG` | off | see [ADR 0005](../architecture/decisions/0005-retry-watchdog-off-by-default.md) |
+| Use Claude Code's built-in retry watchdog instead of probing | config file/env only | `CLAUDELOOP_RETRY_WATCHDOG` | off | see [ADR 0005](../../architecture/decisions/claudeloop/0005-retry-watchdog-off-by-default.md) |
 | Backend profile | `--profile` (`run`, `resume`, `doctor`) | `CLAUDELOOP_PROFILE` | unset (Anthropic) | names a `[profiles.<name>]` table — see [Backend profiles](#backend-profiles) |
 
 Per-run **audit** and **events** always live under
