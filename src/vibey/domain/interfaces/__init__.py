@@ -47,6 +47,7 @@ from vibey.domain.interfaces.integration_evidence_interface import (
     IntegrationEvidenceInterface,
     ItemEvidenceInterface,
 )
+from vibey.domain.interfaces.lane_capacity_interface import LaneCapacityTuningInterface
 from vibey.domain.interfaces.ledger_chain_interface import (
     ChainFindingInterface,
     ChainLinkInterface,
@@ -278,6 +279,7 @@ __all__ = [
     "NoticeChannelsInterface",
     "ReminderScheduleInterface",
     "OllamaVariantPolicyInterface",
+    "LaneCapacityTuningInterface",
     "ResidencyTuningInterface",
     "PaidDefaultInterface",
     "PaidDefaultsInterface",

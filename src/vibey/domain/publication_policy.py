@@ -232,6 +232,8 @@ WITHHELD_KINDS: Final[frozenset[EventKind]] = frozenset(
         # refused and why: the operator's own fleet and hardware.
         EventKind.LOOP_ROUTED,
         EventKind.PAID_FALLBACK_DECLARED,
+        # A lane's read concurrency, tuned from the latency of the operator's own services.
+        EventKind.LANE_CAPACITY_CHANGED,
     }
 )
 """Every kind the default rules withhold whole, named so that none is withheld -- or
