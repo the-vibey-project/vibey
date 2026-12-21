@@ -228,6 +228,10 @@ WITHHELD_KINDS: Final[frozenset[EventKind]] = frozenset(
         # The residency bounds a tuning pass settled on: derived from how long the operator's
         # own hardware took to load and run a model.
         EventKind.RESIDENCY_TUNED,
+        # Which engine, seat and model a job was routed to, and which adapters the pool
+        # refused and why: the operator's own fleet and hardware.
+        EventKind.LOOP_ROUTED,
+        EventKind.PAID_FALLBACK_DECLARED,
     }
 )
 """Every kind the default rules withhold whole, named so that none is withheld -- or

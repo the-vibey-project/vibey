@@ -83,9 +83,11 @@ def test_tuning_satisfies_its_interface() -> None:
     assert isinstance(RESIDENCY_TUNING, ResidencyTuningInterface)
 
 
-def test_the_tuned_event_kind_is_the_last_member() -> None:
-    assert list(EventKind)[-1] is EventKind.RESIDENCY_TUNED
+def test_the_tuned_event_kind_keeps_its_value_and_its_place() -> None:
+    # Kinds are only ever appended, so a later kind sits behind this one.
+    kinds = list(EventKind)
     assert EventKind.RESIDENCY_TUNED.value == "ResidencyTuned"
+    assert kinds.index(EventKind.RESIDENCY_TUNED) < kinds.index(EventKind.LOOP_ROUTED)
 
 
 def test_the_tuned_event_kind_round_trips_and_is_withheld_on_purpose() -> None:

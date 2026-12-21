@@ -177,6 +177,14 @@ class EventKind(StrEnum):
     # The residency bounds a tuning pass settled on (ADR-0046 section 4, `domain/residency_tuning.py`):
     # recorded by vibey, never by a runner. Trusted only. It opens, closes and spends nothing.
     RESIDENCY_TUNED = "ResidencyTuned"
+    # The route a loop's selection settled on, with its measurements (ADR-0046 section 3,
+    # `domain/loop_events.py`): recorded by vibey, never by a runner. Trusted only. It opens,
+    # closes and spends nothing.
+    LOOP_ROUTED = "LoopRouted"
+    # Whenever the choice is paidloop, vibey declares it loudly (8.a, ADR-0046 section 2): the
+    # paid engine chosen and every sovereign adapter in the pool with why it could not take
+    # the job. Trusted only. It opens, closes and spends nothing.
+    PAID_FALLBACK_DECLARED = "PaidFallbackDeclared"
 
 
 _KNOWN_KIND_VALUES: Final = frozenset(kind.value for kind in EventKind)
