@@ -56,7 +56,7 @@ def test_every_section_the_loader_reads_is_a_section_doctor_knows():
     Asserted against the loader itself rather than a second hand-written list, because a
     hand-written list is the thing that broke.
     """
-    source = (Path(doctor.__file__).parent / "config.py").read_text()
+    source = (Path(doctor.__file__).parent / "infrastructure_gh_config.py").read_text()
     # `(?<![A-Za-z_])` so `rulesets_data.get(...)` — a nested table — is not mistaken for a
     # top-level section.
     loader_sections = set(re.findall(r'(?<![A-Za-z_])data\.get\("([a-z_]+)"', source))
@@ -72,7 +72,7 @@ def test_every_key_the_loader_reads_from_a_hand_written_section_is_a_key_doctor_
 
     The keys come from the loader's source, section by section, through the local names it
     binds each table to (`ver = data.get("version", {})` ... `ver.get("regenerate")`)."""
-    source = (Path(doctor.__file__).parent / "config.py").read_text()
+    source = (Path(doctor.__file__).parent / "infrastructure_gh_config.py").read_text()
     sections = {
         alias: section
         for alias, section in re.findall(

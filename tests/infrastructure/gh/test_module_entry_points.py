@@ -1,45 +1,37 @@
-"""`python -m <module>` guards: each runs the module as `__main__` and exits with the
-status its entry point returns, so the guard is exercised rather than assumed."""
+"""The class entries the console scripts and the workflows call: each exits with the status its
+`main` returns (no module runs as `__main__` any more, ADR-0117)."""
 
 from __future__ import annotations
 
-import runpy
-import sys
+import importlib
 from pathlib import Path
 
 import pytest
 
 
-def _run_as_main(module: str, argv: list[str], monkeypatch: pytest.MonkeyPatch) -> int:
-    monkeypatch.setattr(sys, "argv", [module, *argv])
-    sys.modules.pop(module, None)
-    with pytest.raises(SystemExit) as exited:
-        runpy.run_module(module, run_name="__main__")
-    code = exited.value.code
-    assert isinstance(code, int)
-    return code
-
-
 @pytest.mark.parametrize(
-    "module",
+    ("module", "name"),
     [
-        "vibey.infrastructure.gh.services.pr_af_local",
-        "vibey.infrastructure.gh.services.local_review",
-        "vibey.infrastructure.gh.services.approval_check",
+        ("vibey.infrastructure.gh.services.pr_af_local", "PrAfLocal"),
+        ("vibey.infrastructure.gh.services.approval_check", "ApprovalCheck"),
     ],
 )
-def test_help_exits_zero_through_the_main_guard(
-    module: str, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+def test_help_exits_zero_through_the_class_entry(
+    module: str, name: str, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    assert _run_as_main(module, ["--help"], monkeypatch) == 0
+    entry = getattr(importlib.import_module(module), name)
+    with pytest.raises(SystemExit) as exited:
+        entry.main(["--help"])
+    assert exited.value.code == 0
     assert "usage:" in capsys.readouterr().out
 
 
-def test_pr_af_main_guard_exits_with_the_commands_status(
+def test_pr_af_command_main_returns_the_commands_status(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
+    from vibey.infrastructure.gh.services.pr_af_command import PrAfCommand
+
     for name in ("PR_URL", "PR", "GITHUB_REPOSITORY", "GITHUB_OUTPUT", "GITHUB_STEP_SUMMARY"):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.chdir(tmp_path)
-    code = _run_as_main("vibey.infrastructure.gh.services.pr_af", [], monkeypatch)
-    assert code in (0, 1)
+    assert PrAfCommand.main() in (0, 1)

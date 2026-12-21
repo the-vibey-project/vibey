@@ -10,7 +10,7 @@ from vibey.infrastructure.gh.models.gh_config import GhConfig
 from vibey.infrastructure.gh.services.action import Action
 from vibey.infrastructure.gh.services.dependabot import Dependabot
 
-WORKFLOWS = Path(install.__file__).parent / "templates" / "workflows"
+WORKFLOWS = Path(install.__file__).parent.parent / "templates" / "workflows"
 
 
 def test_the_ignore_list_is_derived_from_the_templates_not_hand_maintained():

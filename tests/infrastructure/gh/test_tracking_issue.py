@@ -179,7 +179,9 @@ def test_a_paginated_listing_that_is_not_an_array_is_refused():
 
 def test_the_cli_raises_and_resolves_through_the_class(monkeypatch, capsys):
     forge = FakeForge()
-    monkeypatch.setattr("vibey.infrastructure.gh.services.gh_transport.GhTransport", lambda: forge)
+    monkeypatch.setattr(
+        "vibey.infrastructure.gh.services.tracking_issue.GhTransport", lambda: forge
+    )
     monkeypatch.setenv("GH_REPO", REPO)
     assert (
         Cli.main(

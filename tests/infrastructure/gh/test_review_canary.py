@@ -1156,12 +1156,13 @@ def test_a_failed_review_falls_back_to_the_records_reason(tmp_path):
 def test_the_default_reviewer_is_local_review_and_the_default_client_is_ollama(
     tmp_path, monkeypatch
 ):
-    import vibey.infrastructure.gh.services.slots as slots
     from vibey.infrastructure.gh.services.local_review import LocalReview
 
     reviewer = FakeReviewer(answer_by_diff)
     monkeypatch.setattr(LocalReview, "review", reviewer)
-    monkeypatch.setattr(slots, "OllamaClient", lambda url: FakeClient(url))
+    monkeypatch.setattr(
+        "vibey.infrastructure.gh.services.ollama_client.OllamaClient", lambda url: FakeClient(url)
+    )
     git = FakeGit()
     canary = ReviewCanary(
         config=lambda: repository(tmp_path),

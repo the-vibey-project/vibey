@@ -629,7 +629,6 @@ def test_a_dry_run_decides_without_touching_anything(monkeypatch, tmp_path):
 def test_a_realign_stands_even_when_reconciliation_cannot_reach_github(monkeypatch, tmp_path):
     """The realign has already happened; a follow-up that needs credentials this context
     lacks must not report it as failed and leave the caller thinking it never converged."""
-    from vibey.infrastructure.gh import reconcile
     from vibey.infrastructure.gh.services.realign import Realign
 
     def run(args, **kwargs):
@@ -642,7 +641,7 @@ def test_a_realign_stands_even_when_reconciliation_cannot_reach_github(monkeypat
     def unreachable(cfg):
         raise RuntimeError("gh repo view: no credentials in this context")
 
-    monkeypatch.setattr(reconcile, "reconcile", unreachable)
+    monkeypatch.setattr(Reconcile, "reconcile", staticmethod(unreachable))
     changed, message = Realign.realign(cfg(tmp_path))
     assert changed, "the realign itself succeeded and must be reported as such"
     assert "realigned to main" in message
@@ -651,7 +650,6 @@ def test_a_realign_stands_even_when_reconciliation_cannot_reach_github(monkeypat
 
 
 def test_realign_reconciles_the_branches_its_rewrite_stranded(monkeypatch, tmp_path):
-    from vibey.infrastructure.gh import reconcile
     from vibey.infrastructure.gh.services.realign import Realign
 
     config = cfg(tmp_path)
@@ -664,9 +662,11 @@ def test_realign_reconciles_the_branches_its_rewrite_stranded(monkeypatch, tmp_p
 
     monkeypatch.setattr(subprocess, "run", run)
     monkeypatch.setattr(
-        reconcile,
+        Reconcile,
         "reconcile",
-        lambda c: [{"pr": 9, "branch": "vibey-gh/issue/x", "action": Reconcile.CLOSE}],
+        staticmethod(
+            lambda c: [{"pr": 9, "branch": "vibey-gh/issue/x", "action": Reconcile.CLOSE}]
+        ),
     )
     changed, message = Realign.realign(config)
     assert changed

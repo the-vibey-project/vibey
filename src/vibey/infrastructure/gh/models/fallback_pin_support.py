@@ -41,4 +41,4 @@ class FallbackPinSupport:
        key that silently does nothing is the defect this module exists to end.
     """
 
-    RUNNING_PACKAGE = Path(__file__).with_name("__init__.py")
+    RUNNING_PACKAGE = Path(__file__).parent.parent / "__init__.py"

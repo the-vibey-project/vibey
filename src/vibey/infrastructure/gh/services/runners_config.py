@@ -85,7 +85,7 @@ class RunnersConfig(RunnersConfigInterface):
     # heartbeat_max_age_minutes`; anything over half is refused at install, so one missed
     # beat never stales the lane.
     heartbeat_interval_minutes: int = 0
-    # The interpreter the timer runs `python -m vibey.cli.gh.cli` with, and the one the clone's
+    # The interpreter the timer runs `python -c "from vibey.cli.gh.services.cli import Cli; raise SystemExit(Cli.main())"` with, and the one the clone's
     # pre-push hook asks for its scope decision. The default is where `uv tool install vibey-engine`
     # puts it on macOS and Linux alike; empty is the one running the install. Either way it,
     # and the vibey_gh it imports, must live outside any temporary directory and any git work

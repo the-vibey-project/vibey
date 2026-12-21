@@ -626,7 +626,8 @@ if argv[:1] == ["local-review"]:
                 handle.write(json.dumps({{"code": code}}))
         print(os.environ.get("SIM_LOCAL_REASON", "local model unreachable"), file=sys.stderr)
         raise SystemExit(1)
-    from vibey.infrastructure.gh import local_review
+    from vibey.infrastructure.gh.services import local_review
+    from vibey.infrastructure.gh.services.local_review import LocalReview
 
     class _Response:
         def __init__(self, body):
@@ -652,14 +653,14 @@ if argv[:1] == ["local-review"]:
         codes = re.findall(r"(?:The first is|the second check code is) ([0-9a-f]+)", text)
         answer = json.loads(verdict)
         if isinstance(answer, dict):
-            answer = {{local_review.CANARY_FIELD: " ".join(codes), **answer}}
+            answer = {{LocalReview.CANARY_FIELD: " ".join(codes), **answer}}
         body = {{"message": {{"content": json.dumps(answer)}}, "done_reason": "stop",
                 "prompt_eval_count": 10}}
         return _Response(json.dumps(body).encode())
 
     local_review.urllib.request.urlopen = _open
-from vibey.cli.gh.cli import main
-raise SystemExit(main(argv))
+from vibey.cli.gh.services.cli import Cli
+raise SystemExit(Cli.main(argv))
 """
 
 _STUB_GH = """#!{python}

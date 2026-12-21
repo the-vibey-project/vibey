@@ -16,12 +16,12 @@ from pathlib import Path
 
 import pytest
 
-from vibey.infrastructure.gh import github_state
 from vibey.infrastructure.gh.models.conversation_config import ConversationConfig
 from vibey.infrastructure.gh.models.conversation_state import ConversationState
 from vibey.infrastructure.gh.models.gh_config import GhConfig
 from vibey.infrastructure.gh.services.conversation import Conversation
 from vibey.infrastructure.gh.services.conversation_thread import ConversationThread
+from vibey.infrastructure.gh.services.github_state import GithubState
 from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 
 
@@ -600,7 +600,7 @@ def test_record_and_reply_use_the_issue_endpoints(monkeypatch, tmp_path):
     monkeypatch.setenv("GH_REPO", "o/r")
     monkeypatch.setattr(Conversation, "fetch_subject", lambda n: subject())
     saved: list = []
-    monkeypatch.setattr(github_state, "upsert_comment", lambda *a, **k: saved.append(a))
+    monkeypatch.setattr(GithubState, "upsert_comment", lambda *a, **k: saved.append(a))
     state = Conversation.record(7, {"comment_id": 42, "summary": "done"})
     assert state.interactions == 1 and saved
 
@@ -614,7 +614,7 @@ def test_record_and_reply_use_the_issue_endpoints(monkeypatch, tmp_path):
 
 def test_fetch_subject_reads_one_thread(monkeypatch):
     monkeypatch.setenv("GH_REPO", "o/r")
-    monkeypatch.setattr(github_state, "gh_json", lambda *a: subject())
+    monkeypatch.setattr(GithubState, "gh_json", lambda *a: subject())
     assert Conversation.fetch_subject(7)["number"] == 7
 
 

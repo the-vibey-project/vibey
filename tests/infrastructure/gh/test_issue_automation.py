@@ -15,12 +15,12 @@ from pathlib import Path
 
 import pytest
 
-from vibey.infrastructure.gh import github_state
 from vibey.infrastructure.gh.models.gh_config import GhConfig
 from vibey.infrastructure.gh.models.issue_automation_config import IssueAutomationConfig
 from vibey.infrastructure.gh.models.issue_state import IssueState
 from vibey.infrastructure.gh.services.action import Action
 from vibey.infrastructure.gh.services.git_hub_forge import GitHubForge
+from vibey.infrastructure.gh.services.github_state import GithubState
 from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 from vibey.infrastructure.gh.services.issue_automation import IssueAutomation
 
@@ -388,7 +388,7 @@ def test_a_pathological_issue_body_cannot_dominate_the_prompt():
 
 def test_fetch_and_evaluate_read_one_issue(monkeypatch):
     monkeypatch.setenv("GH_REPO", "o/r")
-    monkeypatch.setattr(github_state, "gh_json", lambda *a: issue())
+    monkeypatch.setattr(GithubState, "gh_json", lambda *a: issue())
     assert IssueAutomation.fetch_issue(55)["number"] == 55
     assert IssueAutomation.evaluate_issue(55, InfrastructureGhConfig.load_config()).state in {
         "solve",
@@ -400,10 +400,10 @@ def test_fetch_and_evaluate_read_one_issue(monkeypatch):
 def test_a_recovery_sweep_dispatches_only_eligible_issues(monkeypatch, tmp_path):
     monkeypatch.setenv("GH_REPO", "o/r")
     listing = [issue(), issue(number=56, state="CLOSED")]
-    monkeypatch.setattr(github_state, "gh_json", lambda *a: listing)
+    monkeypatch.setattr(GithubState, "gh_json", lambda *a: listing)
     assert [item.issue for item in IssueAutomation.eligible_issues(cfg(tmp_path))] == [55]
 
-    monkeypatch.setattr(github_state, "gh_json", lambda *a: None)
+    monkeypatch.setattr(GithubState, "gh_json", lambda *a: None)
     assert IssueAutomation.eligible_issues(cfg(tmp_path)) == []
 
 

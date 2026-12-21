@@ -201,7 +201,10 @@ def test_the_clone_gets_its_own_gate_and_the_declared_configuration(tmp_path):
     plan = _plan(_timer(tmp_path, python="/opt/a b/python"))
     hook, config, _unit = plan.files
     assert hook.path == _clone(tmp_path) / ".git/hooks/pre-push" and hook.executable
-    assert "PYTHONSAFEPATH=1 '/opt/a b/python' -m vibey.cli.gh.services.cli push-scope" in hook.text
+    assert (
+        "PYTHONSAFEPATH=1 '/opt/a b/python' -c "
+        '"from vibey.cli.gh.services.cli import Cli; raise SystemExit(Cli.main())" push-scope'
+    ) in hook.text
     assert 'if [ "$scope" = "carries-no-code" ]; then' in hook.text
     assert "--no-verify" not in hook.text.split("set -e", 1)[1]
     assert config.path == _clone(tmp_path) / ".vibey-gh.toml" and config.text == SOURCE

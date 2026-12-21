@@ -8,4 +8,7 @@ from typing import Protocol, runtime_checkable
 
 @runtime_checkable
 class PrAfCommandInterface(Protocol):
+    @classmethod
+    def main(cls) -> int: ...
+
     def run(self) -> int: ...

@@ -279,7 +279,7 @@ def test_the_run_is_read_for_its_branch_and_commit() -> None:
 
 
 def wire(monkeypatch, forge: FakeForge) -> None:
-    monkeypatch.setattr("vibey.infrastructure.gh.services.gh_transport.GhTransport", lambda: forge)
+    monkeypatch.setattr("vibey.infrastructure.gh.services.ci_nightly.GhTransport", lambda: forge)
     monkeypatch.setenv("GH_REPO", REPO)
 
 

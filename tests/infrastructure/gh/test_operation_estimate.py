@@ -9,7 +9,6 @@ from pathlib import Path
 
 import pytest
 
-import vibey.infrastructure.gh.services.fit_support as fit
 from vibey.cli.gh.services.cli import Cli
 from vibey.infrastructure.gh.models.machine import Machine
 from vibey.infrastructure.gh.models.model import Model
@@ -336,7 +335,9 @@ def repo(monkeypatch, tmp_path):
     monkeypatch.delenv("VIBEY_OLLAMA_URL", raising=False)
     models = Models()
     monkeypatch.setattr(FitSupport, "machine_sampler", lambda: Machines())
-    monkeypatch.setattr(fit, "OllamaModelSampler", _StubRunner(models))
+    stub = _StubRunner(models)
+    for module in ("ollama_model_sampler", "fit_loop", "operation_estimator"):
+        monkeypatch.setattr(f"vibey.infrastructure.gh.services.{module}.OllamaModelSampler", stub)
     return tmp_path, models
 
 
@@ -399,7 +400,9 @@ def test_a_configuration_that_cannot_be_judged_is_a_usage_error(repo, capsys):
 
 def test_the_model_and_runner_follow_the_local_lane_unless_told_otherwise(repo, monkeypatch):
     root, models = repo
-    runner = OllamaModelSampler
+    import vibey.infrastructure.gh.services.fit_loop as fit_loop
+
+    runner = fit_loop.OllamaModelSampler
     (root / ".vibey-gh.toml").write_text(
         '[pr_automation.fallback]\nmodel = "qwen3:14b"\nbase_url = "http://localhost:9999"\n'
     )

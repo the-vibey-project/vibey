@@ -931,7 +931,7 @@ jobs:
           GITHUB_SERVER_URL: ${{ github.server_url }}
           PR_AF_SERVER: http://127.0.0.1:8080
           PR_AF_VENUE: hosted
-        run: python -m vibey.infrastructure.gh.services.pr_af
+        run: python -c "from vibey.infrastructure.gh.services.pr_af_command import PrAfCommand; raise SystemExit(PrAfCommand.main())"
 
       - name: Stop pr-af
         if: always() && steps.preflight.outputs.skip != 'true'
@@ -1047,7 +1047,7 @@ jobs:
       - name: Point pr-af at the local model
         if: steps.preflight.outputs.skip != 'true' && env.PR_AF_HOST_PROVIDER == 'local'
         working-directory: automation
-        run: python -m vibey.infrastructure.gh.services.pr_af_local --directory ../pr-af
+        run: python -c "from vibey.infrastructure.gh.services.pr_af_local import PrAfLocal; raise SystemExit(PrAfLocal.main())" --directory ../pr-af
 
       - name: Start pr-af
         if: steps.preflight.outputs.skip != 'true'
@@ -1077,7 +1077,7 @@ jobs:
           GITHUB_SERVER_URL: ${{ github.server_url }}
           PR_AF_SERVER: http://127.0.0.1:8080
           PR_AF_VENUE: host
-        run: python -m vibey.infrastructure.gh.services.pr_af
+        run: python -c "from vibey.infrastructure.gh.services.pr_af_command import PrAfCommand; raise SystemExit(PrAfCommand.main())"
 
       - name: Stop pr-af
         if: always() && steps.preflight.outputs.skip != 'true'

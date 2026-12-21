@@ -109,7 +109,7 @@ allow_private_full_output = true
 
 
 def test_rendered_workflow_uses_config_and_is_valid_yaml_shape(tmp_path):
-    split = Path(pa.__file__).parent / "templates/workflows"
+    split = Path(pa.__file__).parent.parent / "templates/workflows"
     evaluate_source = split / "pr-evaluate.yml"
     review_source = split / "pr-review.yml"
     rendered = Action.render_workflow(

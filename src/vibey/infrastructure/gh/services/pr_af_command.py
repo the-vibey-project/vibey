@@ -33,6 +33,11 @@ class PrAfCommand(PrAfCommandInterface):
         self._env = env if env is not None else os.environ
         self._out = out
 
+    @classmethod
+    def main(cls) -> int:
+        """The workflow's entry: `python -c` of this, the form that needs no module of its own."""
+        return cls().run()
+
     def run(self) -> int:
         cfg = self._cfg.pr_automation.pr_af
         venue = self._env.get("PR_AF_VENUE", "hosted")

@@ -50,11 +50,17 @@ def canary(root: Path, log: Path) -> None:
     """A foreign branch's own vibey source: importing its gh cli proves it was run."""
     (root / "pyproject.toml").write_text('[project]\nname = "vibey-engine"\n', encoding="utf-8")
     package = root / "src" / "vibey"
-    (package / "cli" / "gh").mkdir(parents=True)
-    for directory in (package, package / "cli", package / "cli" / "gh"):
+    (package / "cli" / "gh" / "services").mkdir(parents=True)
+    for directory in (
+        package,
+        package / "cli",
+        package / "cli" / "gh",
+        package / "cli" / "gh" / "services",
+    ):
         (directory / "__init__.py").write_text("", encoding="utf-8")
-    (package / "cli" / "gh" / "cli.py").write_text(
-        f"open({str(log)!r}, 'a').write('ran\\n')\n", encoding="utf-8"
+    (package / "cli" / "gh" / "services" / "cli.py").write_text(
+        f"open({str(log)!r}, 'a').write('ran\\n')\nclass Cli:\n    @staticmethod\n    def main(argv=None):\n        return 0\n",
+        encoding="utf-8",
     )
 
 

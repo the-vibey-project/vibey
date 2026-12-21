@@ -34,7 +34,7 @@ class DarwinMemorySampler(DarwinMemorySamplerInterface, MemorySamplerInterface):
 
         probe = self._probe
         if probe is None:
-            # Imported here, not at the top: `import vibey.cli.gh.cli` must keep working with only
+            # Imported here, not at the top: `import vibey.cli.gh.services.cli` must keep working with only
             # this package on PYTHONPATH -- the self-hosted pre-push hook runs exactly that
             # (vibey_gh/templates/githooks/pre-push, `vibey_gh_self`).
             from vibey.infrastructure.runners.services.memory_probe import MemoryProbe

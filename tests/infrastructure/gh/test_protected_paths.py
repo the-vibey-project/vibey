@@ -13,7 +13,6 @@ from pathlib import Path
 
 import pytest
 
-from vibey.infrastructure.gh import versioning
 from vibey.infrastructure.gh.models.gh_config import GhConfig
 from vibey.infrastructure.gh.models.pr_automation_config import PrAutomationConfig
 from vibey.infrastructure.gh.services.finding import Finding
@@ -23,6 +22,7 @@ from vibey.infrastructure.gh.services.interfaces.protected_paths_interface impor
 )
 from vibey.infrastructure.gh.services.protected_paths_guard import ProtectedPathsGuard
 from vibey.infrastructure.gh.services.verdict import Verdict
+from vibey.infrastructure.gh.services.versioning import Versioning
 
 GUARD: ProtectedPathsInterface = ProtectedPathsGuard()
 PATTERNS = ("tests/domain/test_noloss*.py", "tests/live/*")
@@ -232,7 +232,7 @@ def test_an_earlier_obstacle_keeps_its_own_reason(tmp_path):
 
 
 def test_a_promotion_is_not_held_for_paths_already_merged_under_review(tmp_path, monkeypatch):
-    monkeypatch.setattr(versioning, "owed_at", lambda cfg, base, head: (None, ""))
+    monkeypatch.setattr(Versioning, "owed_at", lambda cfg, base, head: (None, ""))
     promotion = ready_pr(baseRefName="main", headRefName="develop", **listed("tests/live/a.py"))
     assert Verdict.judge(promotion, cfg_for(tmp_path)).ready
     hotfix = ready_pr(baseRefName="main", headRefName="fix/x", **listed("tests/live/a.py"))

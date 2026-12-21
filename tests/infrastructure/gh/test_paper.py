@@ -13,7 +13,6 @@ from pathlib import Path
 
 import pytest
 
-import vibey.infrastructure.gh.services.paper as paper
 from vibey.infrastructure.gh.models.paper_error import PaperError
 from vibey.infrastructure.gh.models.provenance import Provenance
 from vibey.infrastructure.gh.services.interfaces.paper_document_interface import (
@@ -397,7 +396,7 @@ def test_the_cli_states_provenance_from_the_revision_reader(tmp_path, capsys, mo
             return "feedface" * 5, "2026-09-23T13:28:00Z", 1790170080
 
     original = RevisionReader
-    monkeypatch.setattr(paper, "RevisionReader", Reader)
+    monkeypatch.setattr("vibey.infrastructure.gh.services.revision_reader.RevisionReader", Reader)
     src = tmp_path / "paper.md"
     src.write_text(MD_WITH_MARKER)
     out = tmp_path / "paper.tex"
@@ -461,7 +460,7 @@ def test_the_cli_states_provenance_from_the_revision_reader(tmp_path, capsys, mo
     )
     assert r"\thanks" not in out.read_text()
     # A revision git cannot read is an actionable refusal, not a traceback.
-    monkeypatch.setattr(paper, "RevisionReader", original)
+    monkeypatch.setattr("vibey.infrastructure.gh.services.revision_reader.RevisionReader", original)
     assert (
         Cli.main(
             [

@@ -554,11 +554,14 @@ def test_announce_builds_its_own_tracking_issue_when_none_is_given(
     built: list[object] = []
 
     class Built(FakeIssues):
+        _MARKER = "vibey-gh:tracking"
+        _EVENT_MARKER = "vibey-gh:tracking-event"
+
         def __init__(self) -> None:
             super().__init__()
             built.append(self)
 
-    monkeypatch.setattr("vibey.infrastructure.gh.services.tracking_issue.TrackingIssue", Built)
+    monkeypatch.setattr("vibey.infrastructure.gh.services.pin_actions.TrackingIssue", Built)
     workflow = tmp_path / "w.yml"
     workflow.write_text(f"  - uses: a/b@{NEW} # v4\n")
     forge = FakeForge({"a/b/commits/v4": {"sha": NEW}})

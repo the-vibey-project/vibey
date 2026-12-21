@@ -17,7 +17,6 @@ from typing import Any
 
 import pytest
 
-import vibey.infrastructure.gh.services.review_outcome as review_outcome
 from vibey.infrastructure.gh.services.outcome_table import OutcomeTable
 from vibey.infrastructure.gh.services.outcome_vocabulary import OutcomeVocabulary
 from vibey.infrastructure.gh.services.review_outcome import ReviewOutcome
@@ -349,7 +348,9 @@ def test_the_cli_prints_the_table_and_its_json(monkeypatch, capsys):
             built.append((repository, workflow))
             super().__init__(repository, workflow=workflow, transport=forge)
 
-    monkeypatch.setattr(review_outcome, "ReviewOutcomeReader", _Reader)
+    monkeypatch.setattr(
+        "vibey.infrastructure.gh.services.review_outcome_reader.ReviewOutcomeReader", _Reader
+    )
 
     assert Cli.main(["review-outcomes", "--runs", "1", "--repo", "o/r"]) == 0
     assert "Outcome code:" in capsys.readouterr().out
@@ -365,7 +366,9 @@ def test_the_cli_says_why_it_could_not_read(monkeypatch, capsys):
         def tabulate(self, limit: int) -> OutcomeTable:
             raise RuntimeError("gh api: HTTP 401: Bad credentials")
 
-    monkeypatch.setattr(review_outcome, "ReviewOutcomeReader", _Broken)
+    monkeypatch.setattr(
+        "vibey.infrastructure.gh.services.review_outcome_reader.ReviewOutcomeReader", _Broken
+    )
 
     assert Cli.main(["review-outcomes"]) == 1
     assert "vibey-gh review-outcomes: gh api: HTTP 401" in capsys.readouterr().err

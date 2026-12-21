@@ -473,7 +473,9 @@ def test_a_real_heartbeat_passes_the_clones_gate_by_the_gates_own_rule(clone):
     )
     first = heartbeat.beat(SERVING)
     assert first.ready, first.reason
-    assert clone.scope_calls() == ["-m vibey.cli.gh.services.cli push-scope"]
+    assert clone.scope_calls() == [
+        "-c from vibey.cli.gh.services.cli import Cli; raise SystemExit(Cli.main()) push-scope"
+    ]
     published = clone.remote_holds()
     assert published
     # The next beat replaces the first by compare-and-swap, still through the gate.
@@ -491,7 +493,9 @@ def test_the_clones_gate_refuses_anything_that_is_not_a_heartbeat(clone):
     assert code != 0
     assert "publishes only the sovereign heartbeat" in said
     assert clone.remote_holds() == ""
-    assert clone.scope_calls() == ["-m vibey.cli.gh.services.cli push-scope"]
+    assert clone.scope_calls() == [
+        "-c from vibey.cli.gh.services.cli import Cli; raise SystemExit(Cli.main()) push-scope"
+    ]
 
 
 def test_a_real_ref_holding_code_is_never_replaced_by_a_beat(clone):

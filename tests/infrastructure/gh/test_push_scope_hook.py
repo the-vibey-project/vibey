@@ -39,7 +39,7 @@ case "$1" in
   trailer) echo "Made-With: the stub in test_push_scope_hook"; exit 0 ;;
   check) exit 0 ;;
   push-scope) echo "push-scope" >> "{scope_log}"
-    PYTHONPATH="{tenant}" exec "{python}" -m vibey.cli.gh.services.cli "$@" ;;
+    PYTHONPATH="{tenant}/src" exec "{python}" -c 'from vibey.cli.gh.services.cli import Cli; raise SystemExit(Cli.main())' "$@" ;;
 esac
 exit 0
 """

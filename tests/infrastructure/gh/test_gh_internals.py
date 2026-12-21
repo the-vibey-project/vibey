@@ -8,6 +8,7 @@ A mock cannot tell you that the argument order is wrong.
 
 from __future__ import annotations
 
+import inspect
 import json
 import os
 import stat
@@ -1372,7 +1373,7 @@ def test_installed_compares_hooks_against_the_rendered_template_not_the_raw_one(
     from vibey.infrastructure.gh.services.action import Action
 
     cfg = GhConfig(root=repo, fallback_package="acme-conductor")
-    Action(cfg, hooks_path=False)
+    Action.install(cfg, hooks_path=False)
     assert "pip install acme-conductor" in (repo / ".githooks" / "pre-push").read_text()
     assert Action.installed(cfg, local=False)[0] is True
     # The RAW template would not match, so a comparison against it would report drift
@@ -1396,7 +1397,7 @@ def test_a_bump_rerenders_every_workflow_whose_pin_the_version_decides(repo):
         '[project]\nname = "vibey-engine"\nversion = "1.0.0"\n', encoding="utf-8"
     )
     cfg = GhConfig(root=repo, pin_version=True, version_files=("pyproject.toml",))
-    Action(cfg, hooks_path=False)
+    Action.install(cfg, hooks_path=False)
     assert 'python -m pip install --quiet "vibey-engine==1.0.0"' in (
         repo / ".github" / "workflows" / "merge-train.yml"
     ).read_text(encoding="utf-8")
@@ -1419,7 +1420,7 @@ def test_a_bump_rerenders_nothing_where_the_version_pins_nothing(repo):
         '[project]\nname = "vibey-engine"\nversion = "1.0.0"\n', encoding="utf-8"
     )
     cfg = GhConfig(root=repo, version_files=("pyproject.toml",))
-    Action(cfg, hooks_path=False)
+    Action.install(cfg, hooks_path=False)
     written = Versioning.apply_version(cfg, "1.1.0")
     assert written == ["pyproject.toml"]
 
@@ -1811,7 +1812,10 @@ def test_the_promotion_template_carries_the_declared_schedules():
 
 def test_the_shipped_promotion_template_spells_the_default_it_rewrites():
     template = (
-        Path(Action.install.__file__).parent / "templates" / "workflows" / "promote-to-main.yml"
+        Path(inspect.getfile(Action)).parent.parent
+        / "templates"
+        / "workflows"
+        / "promote-to-main.yml"
     )
     assert Action.PROMOTION_SCHEDULE in template.read_text(encoding="utf-8")
 

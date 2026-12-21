@@ -24,10 +24,10 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from vibey.infrastructure.gh.services.interfaces.break_interface import BreakInterface
 
 from vibey.cli.gh.services.cli import Cli
 from vibey.infrastructure.gh.models.break_model import BreakModel
+from vibey.infrastructure.gh.models.break_model import BreakModel as BreakInterface
 from vibey.infrastructure.gh.models.chain_head import ChainHead
 from vibey.infrastructure.gh.models.forge_read import ForgeRead
 from vibey.infrastructure.gh.models.snapshot_store_error import SnapshotStoreError
@@ -556,7 +556,7 @@ def test_the_canonical_form_is_the_ledgers_and_stable():
 
 
 def test_the_canonical_form_matches_vibeys_ledger_byte_for_byte():
-    ledger = pytest.importorskip("vibey.domain.engine.services.ledger")
+    ledger = pytest.importorskip("vibey.domain.engine.services.ledger").Ledger
     for value in ({"b": 1, "a": [None, "é", 2.5]}, {"payload": {"✨": {"x": [True]}}}, {}):
         assert ForgeSnapshot.canonical_bytes(value) == ledger.canonical_bytes(value)
         assert ForgeSnapshot.digest(value) == ledger.digest_event(value)

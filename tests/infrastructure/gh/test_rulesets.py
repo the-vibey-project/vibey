@@ -225,7 +225,7 @@ def template_check_names() -> set[str]:
     new dependency.
     """
     names: set[str] = set()
-    for path in sorted((Path(rs.__file__).parent / "templates" / "workflows").glob("*.yml")):
+    for path in sorted((Path(rs.__file__).parent.parent / "templates" / "workflows").glob("*.yml")):
         text = Action.render_workflow(path, GhConfig(root=Path(".")))
         workflow = re.search(r"(?m)^name: *(.+)$", text)
         workflow_name = workflow.group(1).strip().strip("\"'") if workflow else ""
