@@ -14,6 +14,7 @@ from uuid import uuid4
 
 import pytest
 
+from tests.infrastructure.process.escapes import WAIT_HOLDS_THE_PIPES
 from vibey.application.engine.contracts.engine_event import EngineEvent
 from vibey.application.engine.contracts.run_handle import RunHandle
 from vibey.domain.engine.models.credits_exhausted import CreditsExhausted
@@ -2260,6 +2261,9 @@ async def test_a_timed_out_doctor_dies_with_its_whole_group(
     assert not [entry for entry in logs if entry["event"] == "engine_process_not_reaped"]
 
 
+@pytest.mark.skipif(
+    not WAIT_HOLDS_THE_PIPES, reason="wait() ignores held pipes on this interpreter"
+)
 async def test_a_doctor_whose_escaped_child_holds_the_pipes_is_abandoned_after_the_grace(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
