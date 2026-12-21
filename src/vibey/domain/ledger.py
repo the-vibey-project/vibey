@@ -185,6 +185,10 @@ class EventKind(StrEnum):
     # paid engine chosen and every sovereign adapter in the pool with why it could not take
     # the job. Trusted only. It opens, closes and spends nothing.
     PAID_FALLBACK_DECLARED = "PaidFallbackDeclared"
+    # The read prefetch a surface lane's capacity rule settled on, from its measured read
+    # latencies (8.g, `domain/lane_capacity.py`). Trusted only. It opens, closes and spends
+    # nothing.
+    LANE_CAPACITY_CHANGED = "LaneCapacityChanged"
 
 
 _KNOWN_KIND_VALUES: Final = frozenset(kind.value for kind in EventKind)

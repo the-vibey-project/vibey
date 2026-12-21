@@ -210,7 +210,8 @@ def test_no_record_carries_a_capacity_time_or_completion_field() -> None:
 def test_the_new_event_kinds_round_trip_and_are_withheld_on_purpose() -> None:
     assert EventKind.LOOP_ROUTED.value == "LoopRouted"
     assert EventKind.PAID_FALLBACK_DECLARED.value == "PaidFallbackDeclared"
-    assert list(EventKind)[-2:] == [EventKind.LOOP_ROUTED, EventKind.PAID_FALLBACK_DECLARED]
+    kinds = list(EventKind)
+    assert kinds.index(EventKind.LOOP_ROUTED) + 1 == kinds.index(EventKind.PAID_FALLBACK_DECLARED)
     for kind in (EventKind.LOOP_ROUTED, EventKind.PAID_FALLBACK_DECLARED):
         assert EVENT_KIND_PARSER.parse(kind.value) is kind
         assert kind in WITHHELD_KINDS
