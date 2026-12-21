@@ -1,0 +1,1 @@
+The dispatch-miss policy (`vibey.domain.dispatch_policy.DispatchMissPolicy`, ADR-0044): when a worker's claim on a delivered job misses, a pure decision to drop the delivery (unknown, stale, terminal, parked or blocked) or redelay it (a live lease, not yet due, or a lost race), always with a `not_before` no earlier than now. Nothing acts on it yet.
