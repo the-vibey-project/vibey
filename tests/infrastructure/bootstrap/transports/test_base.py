@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import logging
+import threading
 
 from vibey.infrastructure.bootstrap.models.ship_result import ShipResult
 from vibey.infrastructure.bootstrap.services._buffered_shipper import _BufferedShipper
@@ -83,3 +84,62 @@ def test_close_after_the_flush_thread_has_already_stopped_still_drains() -> None
     h.emit(_record("late"))
     h.close()
     assert h.shipped == [["late"]]
+
+
+class _GatedShipper(_BufferedShipper):
+    """Holds its first ship open until `gate` is set, to stage two drainers."""
+
+    def __init__(self, **kw) -> None:
+        self.entered = threading.Event()
+        self.gate = threading.Event()
+        self.shipped: list[str] = []
+        self._first = True
+        super().__init__(counter_prefix="gated", **kw)
+
+    def _ship(self, batch: list[str]) -> ShipResult:
+        if self._first:
+            self._first = False
+            self.entered.set()
+            self.gate.wait(timeout=30.0)
+        self.shipped.extend(batch)
+        return ShipResult(ok=True, count=len(batch))
+
+
+def test_flush_waits_for_the_batch_in_flight_and_keeps_emit_order() -> None:
+    """A `flush` racing the flush thread must not overtake the batch already being shipped."""
+    h = _GatedShipper(batch_size=2, flush_interval=3600.0)
+    flusher = threading.Thread(target=h.flush, daemon=True)
+    try:
+        h.emit(_record("a"))
+        h.emit(_record("b"))  # a full batch: the flush thread takes it and blocks in `_ship`
+        assert h.entered.wait(timeout=5.0)
+        h.emit(_record("c"))
+        flusher.start()
+        flusher.join(timeout=0.5)
+        assert flusher.is_alive(), "flush() returned while an earlier batch was still in flight"
+    finally:
+        h.gate.set()
+        if flusher.ident is not None:
+            flusher.join(timeout=5.0)
+        h.close()
+    assert h.shipped == ["a", "b", "c"]
+
+
+def test_flush_gives_up_on_a_stuck_ship_and_keeps_the_records_buffered() -> None:
+    """A hung sink must not hang `flush` forever, and what it did not ship stays queued."""
+    before = Counters.counter_snapshot().get("gated.transport.drain_timeout", 0)
+    h = _GatedShipper(batch_size=2, flush_interval=3600.0, drain_wait=0.05)
+    try:
+        h.emit(_record("a"))
+        h.emit(_record("b"))
+        assert h.entered.wait(timeout=5.0)
+        h.emit(_record("c"))
+        h.flush()
+        assert h.shipped == []
+        assert list(h._buffer) == ["c"]
+        assert Counters.counter_snapshot()["gated.transport.drain_timeout"] == before + 1
+    finally:
+        h.gate.set()
+        h._flush_thread.join(timeout=0.5)
+        h.close()
+    assert h.shipped == ["a", "b", "c"]

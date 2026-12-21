@@ -37,6 +37,14 @@ class _BufferedShipper(logging.Handler, BufferedShipperInterface):
         Maximum number of records held in memory.  When the buffer is full,
         the oldest record is silently evicted (``deque(maxlen=…)`` semantics)
         and the dropped counter is incremented.
+    drain_wait:
+        Longest a drain waits for another drain to finish shipping before it
+        gives up, leaving its records buffered.  ``None`` means
+        ``max(flush_interval, 2.0) + 1.0``, the bound ``close()`` also gives the
+        flush thread to exit.
+
+    One drain ships at a time, so batches reach the sink in the order their
+    records were emitted and ``_ship`` is never called concurrently.
     """
 
     # Subclasses may override the thread name for easier debugging.
@@ -50,6 +58,7 @@ class _BufferedShipper(logging.Handler, BufferedShipperInterface):
         max_batch_bytes: int | None = None,
         flush_interval: float = 5.0,
         max_buffer: int = 10_000,
+        drain_wait: float | None = None,
     ) -> None:
         super().__init__()
 
@@ -59,10 +68,16 @@ class _BufferedShipper(logging.Handler, BufferedShipperInterface):
             max(1, max_batch_bytes) if max_batch_bytes and max_batch_bytes > 0 else None
         )
         self._flush_interval = max(0.1, flush_interval)
+        self._drain_wait = (
+            max(self._flush_interval, 2.0) + 1.0 if drain_wait is None else max(0.0, drain_wait)
+        )
 
         max_buffer = max(1, max_buffer)
         self._buffer: deque[str] = deque(maxlen=max_buffer)
         self._lock = threading.Lock()
+        # Held from taking a batch until it has shipped. Reentrant, so a `_ship`
+        # that flushes its own handler does not wait on itself.
+        self._drain_lock = threading.RLock()
 
         self._flush_now = threading.Event()
         self._stop_event = threading.Event()
@@ -132,8 +147,7 @@ class _BufferedShipper(logging.Handler, BufferedShipperInterface):
                 self._flush_thread.is_alive()
                 and self._flush_thread is not threading.current_thread()
             ):
-                join_timeout = max(self._flush_interval, 2.0) + 1.0
-                self._flush_thread.join(timeout=join_timeout)
+                self._flush_thread.join(timeout=self._drain_wait)
             # Final synchronous drain — anything the thread didn't pick up.
             self._drain_and_ship()
         except Exception:
@@ -170,7 +184,22 @@ class _BufferedShipper(logging.Handler, BufferedShipperInterface):
         Respects both ``batch_size`` and ``max_batch_bytes`` (if set).  Loops
         until the buffer is empty so a single ``flush()`` call empties it even
         when it holds more than one batch worth of data.
+
+        Waits for any drain already in progress, so this returns only once the
+        earlier batches have shipped too.  The wait is bounded: ``logging.shutdown``
+        flushes while holding the handler lock, which a sink that logs from
+        ``_ship`` also needs.
         """
+        if not self._drain_lock.acquire(timeout=self._drain_wait):
+            Counters.bump_counter(f"{self._counter_prefix}.transport.drain_timeout")
+            return
+        try:
+            self._ship_until_empty()
+        finally:
+            self._drain_lock.release()
+
+    def _ship_until_empty(self) -> None:
+        """Ship batch after batch until the buffer is empty. Call with the drain lock held."""
         while True:
             batch = self._take_batch()
             if not batch:
