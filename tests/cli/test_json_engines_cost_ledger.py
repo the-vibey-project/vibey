@@ -19,7 +19,12 @@ import pytest
 import typer
 from typer.testing import CliRunner
 
-from tests.cli.test_operational_commands import _seed_cost_project, _seed_engines_project
+from tests.cli.test_operational_commands import (  # noqa: F401 -- the two autouse fixtures are the point
+    _database_security_passes,
+    _seed_cost_project,
+    _seed_engines_project,
+    _use_test_database,
+)
 from vibey.bootstrap.engine.models.database_not_configured import DatabaseNotConfigured
 from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
 from vibey.cli.engine.controllers.main import Main
