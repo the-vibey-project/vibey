@@ -92,6 +92,9 @@ class SourceShape(SourceShapeInterface):
         for path in sorted(self._root.rglob("*.py")):
             if "__pycache__" in path.parts:
                 continue
+            relative = path.relative_to(self._root).as_posix()
+            if any(fnmatch.fnmatch(relative, glob) for glob in self._package_data):
+                continue  # package data ships verbatim, whatever its suffix
             found.extend(self._file(path))
         return sorted(found)
 
@@ -230,7 +233,7 @@ class SourceShape(SourceShapeInterface):
             and cls.name not in self._port_names()
         ):
             found.append(
-                f"S005 {relative}: no {implementation.name} beside {self._interfaces}/, and nothing outside it uses {cls.name}"
+                f"S005 {relative}: no {implementation.name} beside {self._interfaces}/, and nothing imports or subclasses {cls.name}"
             )
         found.extend(self._interface_imports(relative, tree))
         return found
@@ -272,8 +275,6 @@ class SourceShape(SourceShapeInterface):
             for source in self._root.rglob("*.py"):
                 if "__pycache__" in source.parts:
                     continue
-                if source.parent.name == self._interfaces:
-                    continue  # a port is used from outside the interfaces folder
                 for node in ast.walk(ast.parse(source.read_text(encoding="utf-8"))):
                     if isinstance(node, ast.ClassDef):
                         names.update(
