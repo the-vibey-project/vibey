@@ -13,6 +13,7 @@ if TYPE_CHECKING:
     from vibey.domain.residency import (
         ModelChoice,
         ModelDeclaration,
+        SeatLoad,
     )
 
 
@@ -52,3 +53,31 @@ class ResidencyPolicyInterface(Protocol):
         model_pin: str | None,
         min_context: int | None,
     ) -> ModelChoice | None: ...
+
+
+@runtime_checkable
+class SeatLoadInterface(Protocol):
+    """One seat's measured backlog."""
+
+    @property
+    def seat(self) -> str: ...
+    @property
+    def depth(self) -> int: ...
+    @property
+    def oldest_wait_seconds(self) -> float | None: ...
+
+
+@runtime_checkable
+class ResidencyScheduleInterface(Protocol):
+    """When to change the resident seat; pure, every age is an argument."""
+
+    def next_seat(
+        self,
+        *,
+        resident: str,
+        resident_busy: bool,
+        runs_since_switch: int,
+        loads: Sequence[SeatLoad],
+        max_wait_seconds: float,
+        min_hold_runs: int,
+    ) -> str | None: ...
