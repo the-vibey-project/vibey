@@ -118,69 +118,33 @@ prefix = "docs/plans/qwenstorm-3.0.0/bench/"
 reason = "Benchmark scripts beside the storm tools (the tools directory itself is gated as `storm-tools`); outside the ruff include and the mypy tree."
 
 [[ungated]]
-prefix = "scripts/claudeloop/legacy/"
-reason = "claudeloop's original single-file script, a frozen reference implementation: excluded from ruff by the tenant's own `extend-exclude = [legacy]` and outside `mypy src/claudeloop`."
-
-[[ungated]]
-prefix = "scripts/claudeloop/"
-reason = "claudeloop's skill-frontmatter checker: ruff-checked, outside the tenant's `mypy src/claudeloop`."
-
-[[ungated]]
-prefix = "tests/claudeloop/"
-reason = "claudeloop's own suite: ruff-checked, not type-checked (its static gate names `src/claudeloop` only)."
-
-[[ungated]]
-prefix = "tests/codexloop/"
-reason = "codexloop's own suite: ruff-checked, not type-checked (its static gate names `src/codexloop` only)."
-
-[[ungated]]
-prefix = "scripts/codexloop/"
-reason = "codexloop's API-baseline refresher: ruff-checked, outside the tenant's `mypy src/codexloop`."
-
-[[ungated]]
-prefix = "tests/capabilities/runners/"
-reason = "vibey-runners-common's own suite: ruff-checked, not type-checked (its static gate names `src/vibey/capabilities/runners`)."
-
-[[ungated]]
-prefix = "src/vibey/capabilities/runners/src/vibey_runners/__init__.py"
-reason = "The namespace-parent `__init__` above the gated `common` package; empty of logic, outside the tenant's mypy path."
-
-[[ungated]]
-prefix = "scripts/qwenloop/"
-reason = "qwenloop's quantisation evaluation script: ruff-checked, outside the tenant's `mypy src/qwenloop`."
-
-[[ungated]]
-prefix = "tests/qwenloop/"
-reason = "qwenloop's own suite: ruff-checked, not type-checked (its static gate names `src/qwenloop` only)."
-
-[[ungated]]
-prefix = "docs/bootstrap/"
-reason = "vibey-bootstrap's documentation page generator: ruff-checked, outside its `mypy vibey_bootstrap/`."
+prefix = "tests/capabilities/"
+reason = "tests/capabilities: The repository's own suite: ruff-checked, not type-checked (`mypy --strict` covers `src/vibey`, and the suite is not annotated to that standard)."
 
 [[ungated]]
 prefix = "examples/bootstrap/"
 reason = "vibey-bootstrap's runnable examples: ruff-checked, not type-checked (its static gate names `vibey_bootstrap/` only)."
 
 [[ungated]]
-prefix = "tests/infrastructure/bootstrap/"
-reason = "vibey-bootstrap's own suite: ruff-checked, not type-checked (its static gate names `vibey_bootstrap/` only)."
-
-[[ungated]]
-prefix = "tests/infrastructure/gh/"
-reason = "vibey-gh's own suite: ruff-checked, not type-checked (its static gate names `vibey_gh` only)."
-
-[[ungated]]
-prefix = "tests/infrastructure/skills/"
-reason = "vibey-skills' mypy gate (`mypy --strict --explicit-package-bases src`, its 3.12 `tools` row) covers `src` only, and its [tool.ruff] include covers src, tools, tests and docs but not `plugins/`. This prefix is its own test suite; one entry per directory because the former whole-tenant prefix now covers the gated `src/` tree (SP4-B)."
-
-[[ungated]]
-prefix = "scripts/skills/"
-reason = "Same gate as the sibling entries: mypy covers `src` only. This prefix is its manifest, link and catalogue validators; one entry per directory because the former whole-tenant prefix now covers the gated `src/` tree (SP4-B)."
-
-[[ungated]]
-prefix = "docs/skills/"
-reason = "Same gate as the sibling entries: mypy covers `src` only. This prefix is its doc-generator hooks; one entry per directory because the former whole-tenant prefix now covers the gated `src/` tree (SP4-B)."
-
-[[ungated]]
 prefix = "plugins/"
 reason = "Same gate as the sibling entries: mypy covers `src` only, and `plugins/` is outside the [tool.ruff] include. This prefix is the plugin helper scripts; one entry per directory because the former whole-tenant prefix now covers the gated `src/` tree (SP4-B)."
+
+[[ungated]]
+prefix = "tests/fixtures/"
+reason = "tests/fixtures: The repository's own suite: ruff-checked, not type-checked (`mypy --strict` covers `src/vibey`, and the suite is not annotated to that standard)."
+
+[[ungated]]
+prefix = "tests/golden/"
+reason = "tests/golden: The repository's own suite: ruff-checked, not type-checked (`mypy --strict` covers `src/vibey`, and the suite is not annotated to that standard)."
+
+[[ungated]]
+prefix = "tests/jsonrpc/"
+reason = "tests/jsonrpc: The repository's own suite: ruff-checked, not type-checked (`mypy --strict` covers `src/vibey`, and the suite is not annotated to that standard)."
+
+[[ungated]]
+prefix = "tests/mcp/"
+reason = "tests/mcp: The repository's own suite: ruff-checked, not type-checked (`mypy --strict` covers `src/vibey`, and the suite is not annotated to that standard)."
+
+[[ungated]]
+prefix = "tests/support/"
+reason = "tests/support: The repository's own suite: ruff-checked, not type-checked (`mypy --strict` covers `src/vibey`, and the suite is not annotated to that standard)."

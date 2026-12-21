@@ -1,3 +1,5 @@
+# (The `root` of each package below is its location BEFORE the move: this table is replayed on
+# a rebased pre-restructure branch, so it is never rewritten to the new paths.)
 # Where every package of the eight lands in the one tree (ADR-0115). Read by
 # scripts/restructure.py; rerunnable on a rebased branch via `--plan` (dry run) and `--apply`.
 #
@@ -17,31 +19,31 @@ root_init = "keep"  # src/vibey/__init__.py stays: it is the one package's own r
 
 [[package]]
 import_name = "claudeloop"
-root = "src/vibey/domain/claudeloop/claudeloop"
+root = "src/vibey_runners/claude/src/claudeloop"
 context = "claudeloop"
 kind = "layered"
 
 [[package]]
 import_name = "codexloop"
-root = "src/vibey/domain/codexloop/codexloop"
+root = "src/vibey_runners/codex/src/codexloop"
 context = "codexloop"
 kind = "layered"
 
 [[package]]
 import_name = "qwenloop"
-root = "src/vibey/domain/qwenloop/qwenloop"
+root = "src/vibey_runners/qwen/src/qwenloop"
 context = "qwenloop"
 kind = "layered"
 
 [[package]]
 import_name = "vibey_runners.common"
-root = "src/vibey/capabilities/runners/src/vibey/capabilities/runners"
+root = "src/vibey_runners/common/src/vibey_runners/common"
 context = "runners"
 kind = "layered"
 
 [[package]]
 import_name = "vibey_gh"
-root = "src/vibey/infrastructure/gh"
+root = "src/vibey_tools/gh/vibey_gh"
 context = "gh"
 kind = "flat"
 default_layer = "infrastructure"
@@ -49,14 +51,14 @@ layer_overrides = { "cli.py" = "cli", "__main__.py" = "cli" }
 
 [[package]]
 import_name = "vibey_bootstrap"
-root = "src/vibey/infrastructure/bootstrap"
+root = "src/vibey_tools/bootstrap/vibey_bootstrap"
 context = "bootstrap"
 kind = "flat"
 default_layer = "infrastructure"
 
 [[package]]
 import_name = "vibey_skills"
-root = "src/vibey/infrastructure/skills"
+root = "src/vibey_tools/skills/src/vibey_skills"
 context = "skills"
 kind = "flat"
 default_layer = "infrastructure"

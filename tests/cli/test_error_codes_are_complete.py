@@ -30,9 +30,13 @@ def _import_everything() -> None:
 
 
 def _subclasses(base: type) -> set[type]:
+    """Every error the product defines: a class a test declares inline (a `class Unlisted`
+    in a test body lives until the cycle collector runs) is the test's, not the catalogue's."""
     found: set[type] = set()
     for child in base.__subclasses__():
-        found |= {child} | _subclasses(child)
+        if child.__module__.startswith("vibey."):
+            found |= {child}
+        found |= _subclasses(child)
     return found
 
 

@@ -242,7 +242,7 @@ def test_close_is_idempotent() -> None:
     h, _rec = _handler()
     h.emit(_record())
     h.close()
-    h.close()  # second close must be a no-op, not raise
+    assert h.close() is None  # second close must be a no-op, not raise
 
 
 def test_close_does_final_flush() -> None:

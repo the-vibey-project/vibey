@@ -14,7 +14,7 @@ from vibey.domain.codexloop.errors import ConfigurationError
 
 def test_request_drain_noop_without_drain(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(cli_asyncio, "current_drain", lambda: None)
-    cli_asyncio._request_drain()
+    assert cli_asyncio._request_drain() is None
 
 
 def test_signal_handler_requests_drain(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -91,4 +91,4 @@ def test_async_command_keyboard_interrupt(monkeypatch: pytest.MonkeyPatch) -> No
 
 
 def test_raise_for_result_ignores_non_run_result() -> None:
-    cli_asyncio._raise_for_result(SimpleNamespace())
+    assert cli_asyncio._raise_for_result(SimpleNamespace()) is None

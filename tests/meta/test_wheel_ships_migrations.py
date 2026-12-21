@@ -32,7 +32,7 @@ import pytest
 from tests.meta.wheel_artifact import build_wheel, unpack
 
 REPO = Path(__file__).resolve().parents[2]
-PACKAGED = "vibey/infrastructure/db/migrations"
+PACKAGED = "vibey/infrastructure/engine/db/migrations"
 SOURCE = REPO / "src" / PACKAGED
 
 pytestmark = pytest.mark.slow

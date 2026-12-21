@@ -18,7 +18,7 @@ from vibey.capabilities.runners.defaults import (
     DEFAULT_RESEARCH_SKILLS,
 )
 
-TENANT = Path(__file__).resolve().parents[2] / "src" / "vibey_tools" / "skills" / "plugins"
+TENANT = Path(__file__).resolve().parents[2] / "plugins"
 FRONTMATTER_NAME = re.compile(r"^name:\s*(\S+)\s*$", re.MULTILINE)
 
 

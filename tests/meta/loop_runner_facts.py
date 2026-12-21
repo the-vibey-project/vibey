@@ -22,14 +22,13 @@ class RunnerFact:
     needle: str
 
 
-_CLAUDE = "src/vibey/domain/claudeloop/claudeloop"
-_CLAUDE_RUN = f"{_CLAUDE}/cli/commands/run.py"
-_CLAUDE_PROMPT = f"{_CLAUDE}/cli/commands/prompt.py"
-_CLAUDE_RESOURCES = f"{_CLAUDE}/infrastructure/resources/adapter.py"
+_CLAUDE_RUN = "src/vibey/cli/claudeloop/commands/run.py"
+_CLAUDE_PROMPT = "src/vibey/cli/claudeloop/commands/prompt.py"
+_CLAUDE_RESOURCES = "src/vibey/infrastructure/claudeloop/resources/adapter.py"
 # SP-LOOPS Phase 4: the overlay that lays the run's snapshot over every connect, and the MCP
 # transports its servers are given.
-_CLAUDE_OVERLAY = f"{_CLAUDE}/infrastructure/agent/capability_overlay.py"
-_CLAUDE_MCP = f"{_CLAUDE}/domain/mcp_config.py"
+_CLAUDE_OVERLAY = "src/vibey/infrastructure/claudeloop/agent/capability_overlay.py"
+_CLAUDE_MCP = "src/vibey/domain/claudeloop/mcp_config.py"
 _CODEX_ARGV = "src/vibey/infrastructure/codexloop/agent/argv.py"
 _CODEX_PROMPT = "src/vibey/cli/codexloop/commands/prompt.py"
 _LOCAL_TOOLS = "src/vibey/infrastructure/qwenloop/tools.py"
@@ -43,12 +42,12 @@ _COMMON_HTTP = f"{_COMMON_MCP}/http_transport.py"
 _COMMON_TRANSPORTS = f"{_COMMON_MCP}/mcp_transport_factory.py"
 # `plugins: skills-context` is vibey's own code, not a runner's: the BUILD handler appends the
 # vibey-skills context packet to the plan's text, whichever engine then runs it.
-_SKILLS_CONTEXT_SOURCE = "src/vibey/application/build_implement_handler.py"
+_SKILLS_CONTEXT_SOURCE = "src/vibey/application/engine/build_implement_handler.py"
 # SP-LOOPS Phase 6, Task 6: claudeloop's web search is the `vibey-web` connector vibey's BUILD
 # handler adds to the run's snapshot, and the web-only `vibey mcp --scope web` it starts.
 _BUILD_HANDLER = _SKILLS_CONTEXT_SOURCE
-_WEB_CONNECTOR = "src/vibey/application/web_connector.py"
-_WEB_SCOPE = "src/vibey/cli/mcp.py"
+_WEB_CONNECTOR = "src/vibey/application/engine/web_connector.py"
+_WEB_SCOPE = "src/vibey/cli/engine/mcp.py"
 _SKILLS_CONTEXT_NEEDLE = 'prompt = f"{prompt.rstrip()}\\n\\n{context.markdown.lstrip()}"'
 
 

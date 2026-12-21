@@ -345,7 +345,7 @@ class TestStreamAppTickLive:
         f = _write_events(tmp_path, [])
         app = _make_app(f, follow=True)
         async with app.run_test(size=(120, 40)):
-            app._tick_live()
+            assert app._tick_live() is None
 
     @pytest.mark.asyncio
     async def test_tick_live_drains_assistants_without_prior_delta(self, tmp_path: Path) -> None:
@@ -540,14 +540,14 @@ class TestStreamAppActions:
         f = _write_events(tmp_path, [])
         app = _make_app(f, follow=True)
         async with app.run_test(size=(120, 40)):
-            app.action_prev_turn()
+            assert app.action_prev_turn() is None
 
     @pytest.mark.asyncio
     async def test_next_turn_not_replay(self, tmp_path: Path) -> None:
         f = _write_events(tmp_path, [])
         app = _make_app(f, follow=True)
         async with app.run_test(size=(120, 40)):
-            app.action_next_turn()
+            assert app.action_next_turn() is None
 
     @pytest.mark.asyncio
     async def test_prev_turn_replay(self, tmp_path: Path) -> None:
@@ -620,7 +620,7 @@ class TestStreamAppPartialBranches:
         f = _write_events(tmp_path, [])
         app = _make_app(f, follow=False)
         async with app.run_test(size=(120, 40)):
-            app._append_assistant("")
+            assert app._append_assistant("") is None
 
     @pytest.mark.asyncio
     async def test_apply_chat_update_header_not_dirty(self, tmp_path: Path) -> None:
@@ -633,7 +633,7 @@ class TestStreamAppPartialBranches:
                 saw_delta=True,
                 header_dirty=False,
             )
-            app._apply_chat_update(update)
+            assert app._apply_chat_update(update) is None
 
     @pytest.mark.asyncio
     async def test_apply_record_turn_starting_no_attempt(self, tmp_path: Path) -> None:

@@ -337,7 +337,7 @@ def test_an_annotation_list_item_that_cannot_be_scrubbed_is_skipped():
     reader = MagicMock()
     reader.trailer = {"/Root": {}}
     reader.pages = [{"/Annots": [HostileAnnot()]}]
-    pdf_safety.sanitize_pdf_for_passthrough(reader)  # must not raise
+    assert pdf_safety.sanitize_pdf_for_passthrough(reader) is reader  # returned, not raised
 
 
 # ═══════════════════════════════════════════════════════════ path_safety
@@ -416,7 +416,7 @@ def test_recording_latency_never_raises_even_when_the_store_is_broken(monkeypatc
     broken.__enter__ = MagicMock(side_effect=RuntimeError("lock is wedged"))
     broken.__exit__ = MagicMock(return_value=False)
     monkeypatch.setattr(latency_mod, "_HIST_LOCK", broken)
-    latency_mod._record_latency("op", 1.0, error=False, slow=False)  # must not raise
+    assert latency_mod._record_latency("op", 1.0, error=False, slow=False) is None  # must not raise
 
 
 def test_the_percentile_of_nothing_is_zero():

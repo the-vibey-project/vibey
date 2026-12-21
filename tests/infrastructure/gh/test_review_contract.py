@@ -298,18 +298,11 @@ def test_the_template_carries_placeholders_and_never_a_hand_written_schema():
 
 
 def _deployed_copies() -> list:
-    """Every rendered `pr-review.yml` this checkout carries: the tenant's own and, inside
-    the monorepo, the workspace root's -- rendered with a different configuration, which is
-    exactly why both are read rather than assumed to agree. A standalone sdist has only the
-    first."""
-    tenant = Path(__file__).resolve().parents[3]
-    copies = [pytest.param(tenant / ".github/workflows/pr-review.yml", id="tenant")]
-    for parent in tenant.parents:
-        candidate = parent / ".github/workflows/pr-review.yml"
-        if candidate.is_file():
-            copies.append(pytest.param(candidate, id="workspace"))
-            break
-    return copies
+    """Every rendered `pr-review.yml` this checkout carries: the repository's one copy. There
+    is no tenant's copy beside a workspace root's any more, and no walk up out of the checkout
+    (a worktree inside another checkout would read that checkout's copy)."""
+    root = Path(__file__).resolve().parents[3]
+    return [pytest.param(root / ".github/workflows/pr-review.yml", id="repository")]
 
 
 @pytest.mark.parametrize("path", _deployed_copies())

@@ -103,7 +103,7 @@ def test_close_survives_a_session_that_refuses_to_close():
             api_host="https://p", log_source_id="s", log_source_token="t", flush_interval=3600.0
         )
     h.close()  # must not raise
-    session.close.assert_called_once()
+    assert session.close.assert_called_once() is None
 
 
 def test_a_buffered_line_that_is_not_json_still_ships_as_an_event(panther):
@@ -159,7 +159,7 @@ class TestPantherSearch:
     def test_close_survives_a_session_that_refuses_to_close(self, client):
         c, session = client
         session.close.side_effect = RuntimeError("already closed")
-        c.close()  # must not raise
+        assert c.close() is None  # must not raise
 
     def test_the_factory_needs_both_a_host_and_a_key(self, monkeypatch):
         assert make_panther_search_client() is None

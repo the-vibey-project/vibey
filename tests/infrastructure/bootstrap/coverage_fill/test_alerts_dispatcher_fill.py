@@ -164,7 +164,7 @@ def test_the_sync_hook_survives_both_halves_failing(monkeypatch, restore_excepth
     monkeypatch.setattr(
         dispatcher, "alert_dev_team", MagicMock(side_effect=RuntimeError("alerting is broken"))
     )
-    sys.excepthook(ValueError, ValueError("x"), None)  # must not raise
+    assert sys.excepthook(ValueError, ValueError("x"), None) is None  # must not raise
 
 
 async def test_the_asyncio_handler_alerts_and_chains(monkeypatch):
@@ -211,7 +211,7 @@ async def test_the_asyncio_handler_survives_both_halves_failing(monkeypatch):
         MagicMock(side_effect=RuntimeError("chained handler is broken")),
     )
     handler(loop, {"exception": KeyError("missing")})  # must not raise
-    loop.set_exception_handler(None)
+    assert loop.set_exception_handler(None) is None
 
 
 def test_reset_state_refuses_outside_a_test_environment(monkeypatch):
@@ -241,7 +241,7 @@ def test_the_dispatcher_survives_even_its_own_error_logging_failing(monkeypatch)
     broken.exception.side_effect = RuntimeError("logging is down too")
     monkeypatch.setattr(dispatcher, "_logger", broken)
     monkeypatch.setattr(dispatcher, "_redact", MagicMock(side_effect=RuntimeError("boom")))
-    alert_dev_team(AlertSeverity.CRITICAL, "everything is broken")  # must not raise
+    assert alert_dev_team(AlertSeverity.CRITICAL, "everything is broken") is None  # must not raise
 
 
 def test_send_critical_survives_even_its_own_error_logging_failing(monkeypatch):
@@ -250,7 +250,7 @@ def test_send_critical_survives_even_its_own_error_logging_failing(monkeypatch):
     broken.exception.side_effect = RuntimeError("logging is down too")
     monkeypatch.setattr(dispatcher, "_logger", broken)
     monkeypatch.setattr(dispatcher, "_render_alert_html", MagicMock(side_effect=RuntimeError("x")))
-    dispatcher._send_critical(a_record())  # must not raise
+    assert dispatcher._send_critical(a_record()) is None  # must not raise
 
 
 # ── the escalation ladder ──────────────────────────────────────────────────

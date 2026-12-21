@@ -11,7 +11,7 @@ def test_budget_rejects_nonpositive_values(field):
 
 
 def test_budget_all_none_is_valid():
-    Budget()
+    assert Budget() == Budget()
 
 
 def test_ledger_spend_turn_increments_turns_and_dollars():

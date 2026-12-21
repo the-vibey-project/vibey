@@ -1,38 +1,64 @@
 # claudeloop-rest-surface (Antigravity mirror of `.claude/skills/claudeloop-rest-surface/SKILL.md`)
 
+# claudeloop REST surface (generated, not hand-written)
 
-# claudeloop REST surface (generated)
+`claudeloop api ...` covers all of the `anthropic` Python SDK's endpoint
+methods without a single one being hand-written. This is the load-bearing
+constraint of the whole subsystem — see ADR 0006 for why (short version:
+Anthropic's own `ant` CLI already exists and covers this surface from the
+same OpenAPI spec; a hand-written duplicate would silently rot the moment
+anyone stopped tracking upstream SDK changes by hand).
 
-`claudeloop api ...` covers all `anthropic` SDK endpoints, generated from
-SDK introspection. No hand-written commands in this namespace — the drift
-gate enforces 1:1 parity.
+## How discovery works — no live client needed
 
-## Discovery (zero credentials)
+Walk the **class tree** under `anthropic.resources` via its
+`cached_property` descriptors, not an instantiated `anthropic.Anthropic()`
+client. This means discovery works with zero credentials configured — the
+drift-gate CI test can run without any API key secret. Each leaf yields a
+resource path, a method name, and its `inspect.signature`.
 
-Walk class tree under `anthropic.resources` via `cached_property`
-descriptors. Works with no API key configured.
+## Command binding rules
 
-## Command binding
+- **Path/scalar parameters** → real, typed Typer options.
+- **Request body** → `--json <inline>` / `--json-file <path>` with `@path`
+  file inlining, matching `ant`'s own approach — do not flatten every
+  nested `TypedDict` field into individual flags; `ant` independently
+  reached the same conclusion for the same reason (the request shapes are
+  too deeply nested for that to stay usable).
+- **`--raw`** selects the SDK's `with_raw_response` variant.
+- **`--stream`** selects `with_streaming_response` where the method
+  supports it.
+- **`--max-items N`** bounds auto-pagination on list endpoints.
+- **`--provider`** selects an alternate SDK client
+  (`AnthropicAWS`/`AnthropicVertex`/`AnthropicBedrock`/
+  `AnthropicBedrockMantle`/`AnthropicGoogleCloud`/`AnthropicFoundry`).
+  **Only `AnthropicAWS`, `AnthropicGoogleCloud`, and `AnthropicFoundry`
+  carry the SDK's full resource tree** — the others expose Messages and
+  Beta only. The binder must reflect this per-provider difference; do not
+  generate a command for a provider that would simply fail at runtime.
 
-- Path/scalar params → Typer options
-- Request body → `--json <inline>` / `--json-file <path>` with `@path`
-  inlining
-- `--raw` → `with_raw_response`
-- `--stream` → `with_streaming_response`
-- `--max-items N` → auto-pagination bound
-- `--provider` → alternate SDK client (`AnthropicAWS`, `AnthropicGoogleCloud`,
-  `AnthropicFoundry`, etc.). Only `AnthropicAWS`, `AnthropicGoogleCloud`,
-  `AnthropicFoundry` carry full resource tree.
+## The drift gate — what makes "no gaps" a real claim
 
-## Drift gate (CI test)
+A CI test enumerates every endpoint-backed method the installed `anthropic`
+SDK exposes and asserts each has a registered `claudeloop api` command.
+It also asserts the discovered method **count** against a committed
+baseline, so a method disappearing from a newer SDK release is caught too,
+not just additions. If you add a new hand-bound command (for one of the six
+local helpers below), update the baseline deliberately — don't let the test
+silently pass with a stale count.
 
-Enumerates every endpoint-backed method in installed `anthropic` SDK,
-asserts each has a registered command. Also asserts discovered method count
-vs committed baseline — catches disappearing methods too.
+## The six local helpers with no HTTP endpoint
 
-Six local helpers with no HTTP endpoint (`messages.stream`,
-`messages.parse`, `beta.messages.stream`, `beta.messages.parse`,
-`beta.messages.tool_runner`, `beta.webhooks.unwrap`) must be explicitly
-enumerated in drift test.
+`messages.stream`, `messages.parse`, `beta.messages.stream`,
+`beta.messages.parse`, `beta.messages.tool_runner`, `beta.webhooks.unwrap`
+— none of these map to a discoverable `cached_property` endpoint, so
+introspection alone won't find them. Each must be **explicitly enumerated**
+in the drift test as either hand-bound to a command or deliberately
+exempted with a stated reason — never silently forgotten. If you're adding
+support for one of these, add it to that explicit list, not just a new
+Typer command.
 
-See ADR 0006.
+## Full reference
+
+`docs/architecture/decisions/0006-generated-rest-surface-not-hand-written.md`,
+`docs/guides/rest-api-surface.md`.

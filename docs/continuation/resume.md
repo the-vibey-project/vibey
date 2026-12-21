@@ -18,9 +18,9 @@ prompt to reach for when nobody remembers where things were.
 
 - **Mode when GitHub runs it weekly:** act — may open a draft pull request; never merges, approves, releases or deletes.
 - **What it is for:** Orient in the repository as it stands and continue delivery where it left off.
-- **Decision records:** 114, the newest 0114 — One paper and one book, each from one tracked source.
+- **Decision records:** 119, the newest 0119 — Nothing but code under `src/`.
 - **Lanes it keeps usable:** [Merge train](https://github.com/the-vibey-project/vibey/actions/workflows/merge-train.yml), [PR evaluate](https://github.com/the-vibey-project/vibey/actions/workflows/pr-evaluate.yml), [PR review](https://github.com/the-vibey-project/vibey/actions/workflows/pr-review.yml), [Provenance](https://github.com/the-vibey-project/vibey/actions/workflows/provenance.yml), [Conventional Commits](https://github.com/the-vibey-project/vibey/actions/workflows/conventional-commits.yml), [Changelog](https://github.com/the-vibey-project/vibey/actions/workflows/changelog.yml), [Skip markers](https://github.com/the-vibey-project/vibey/actions/workflows/skip-markers.yml), [Automation bootstrap](https://github.com/the-vibey-project/vibey/actions/workflows/automation-bootstrap.yml).
-- **Agent skills it relies on:** `.claude/skills/vibey-architecture/SKILL.md`, `.claude/skills/vibey-domain-model/SKILL.md`, `.claude/skills/vibey-engine-adapters/SKILL.md`, `.claude/skills/vibey-testing/SKILL.md`, `.claude/skills/typesafe-ai/SKILL.md`.
+- **Agent skills it relies on:** `.claude/skills/vibey-architecture/SKILL.md`, `.claude/skills/vibey-domain-model/SKILL.md`, `.claude/skills/vibey-engine-adapters/SKILL.md`, `.claude/skills/vibey-testing/SKILL.md`, `.claude/skills/typesafe-ai/SKILL.md`, `.claude/skills/claudeloop-architecture/SKILL.md`, `.claude/skills/claudeloop-domain-model/SKILL.md`, `.claude/skills/claudeloop-agent-sdk/SKILL.md`, `.claude/skills/claudeloop-rest-surface/SKILL.md`, `.claude/skills/codexloop-architecture/SKILL.md`, `.claude/skills/codexloop-completion/SKILL.md`, `.claude/skills/codexloop-quota-and-capacity/SKILL.md`, `.claude/skills/codexloop-rest-surface/SKILL.md`, `.claude/skills/codexloop-run/SKILL.md`.
 <!-- END GENERATED continuation:state -->
 
 ## The prompt

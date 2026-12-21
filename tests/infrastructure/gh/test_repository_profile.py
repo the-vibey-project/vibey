@@ -126,7 +126,8 @@ def test_a_squash_message_the_forge_would_refuse_is_refused_at_load(kwargs, mess
 
 
 def test_githubs_own_default_pairing_is_still_declarable():
-    RepositoryProfileConfig(
+    config = RepositoryProfileConfig(
         squash_merge_commit_title="COMMIT_OR_PR_TITLE",
         squash_merge_commit_message="COMMIT_MESSAGES",
     )
+    assert config.squash_merge_commit_title == "COMMIT_OR_PR_TITLE"

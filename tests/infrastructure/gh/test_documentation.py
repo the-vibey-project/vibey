@@ -260,7 +260,7 @@ def test_this_repository_documentation_contract_is_complete():
     # it ended with the tenant (ADR-0115). What is pinned here is the declaration that
     # remains, so dropping the key cannot turn the check into a vacuous pass.
     assert cfg.documentation.enabled is False
-    assert cfg.documentation.governance_source == "docs/gh"
+    assert cfg.documentation.governance_source == "docs/governance"
     marketplace = json.loads((root / ".claude-plugin/marketplace.json").read_text())
     assert len(marketplace["plugins"]) >= 4
     for plugin in marketplace["plugins"]:

@@ -4,7 +4,7 @@
 CLAUDE.md: "Every job is idempotent under replay. Workers die; the lease expires and another
 worker picks it up." A handler is held to that by a ``ReplayCase`` under
 ``tests/application/replay/`` (``assert_replay_is_idempotent``). This census walks
-``src/vibey/application/*.py`` for the classes that are job handlers (an ``async def handle``
+``src/vibey/application/engine/*.py`` for the classes that are job handlers (an ``async def handle``
 taking a ``JobRecord``: the registered handlers in ``bootstrap.py``, ``deploy_design_bridge``
 and ``deploy_review_routing`` among them, not only the modules named ``*_handler.py``), keys each
 by its module name without a ``_handler`` suffix, and requires each handler to be named by the ``kind``
@@ -23,7 +23,7 @@ from collections.abc import Iterable
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-HANDLERS = REPO / "src" / "vibey" / "application"
+HANDLERS = REPO / "src" / "vibey" / "application" / "engine"
 REPLAY = REPO / "tests" / "application" / "replay"
 EXEMPTIONS = Path(__file__).with_name("handler_replay_exemptions.toml")
 
@@ -170,7 +170,7 @@ def test_a_handler_with_a_case_leaves_the_exemptions() -> None:
 
 def test_every_replay_case_names_a_real_handler() -> None:
     assert committed().cases_for_no_handler() == [], (
-        "these ReplayCase kinds are not src/vibey/application/<kind>_handler.py modules"
+        "these ReplayCase kinds are not src/vibey/application/engine/<kind>_handler.py modules"
     )
 
 

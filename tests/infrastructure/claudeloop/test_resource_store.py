@@ -172,7 +172,7 @@ class TestRunResourceStore:
         store = RunResourceStore(root)
         store.ensure()
         store.add_plugin("p1")
-        store.remove_plugin("p1")
+        assert store.remove_plugin("p1") is None
 
     def test_set_and_remove_connector(self, tmp_path: Path) -> None:
         root = tmp_path / "run" / "resources"

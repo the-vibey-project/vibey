@@ -322,7 +322,7 @@ async def test_stop_ignores_missing_process(
 
     monkeypatch.setattr("os.killpg", missing)
     server = LlamaCppServer(tmp_path)
-    await server.stop(ServerInfo(Backend.LLAMA_CPP, "p", "x", True, True, 99))
+    assert (await server.stop(ServerInfo(Backend.LLAMA_CPP, "p", "x", True, True, 99))) is None
 
 
 @pytest.mark.asyncio

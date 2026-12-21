@@ -52,7 +52,7 @@ def test_lock_release_without_acquire(tmp_path: Path) -> None:
     lock_dir = tmp_path / "locks"
     lock = FileSessionLock(lock_dir)
     # Should not raise an exception
-    lock.release("sess-nonexistent")
+    assert lock.release("sess-nonexistent") is None
 
 
 def test_lock_multiple_sessions_independently(tmp_path: Path) -> None:
@@ -139,7 +139,7 @@ def test_lock_release_handles_missing_file(tmp_path: Path) -> None:
     lock_path.unlink()
 
     # Should not raise an exception
-    lock.release("sess-deleted")
+    assert lock.release("sess-deleted") is None
 
 
 def test_lock_multiple_instances_same_directory(tmp_path: Path) -> None:

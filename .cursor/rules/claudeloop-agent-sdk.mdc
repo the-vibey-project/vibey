@@ -1,13 +1,12 @@
 ---
 description: Explains how claudeloop integrates with claude-agent-sdk (ClaudeAgentOptions, ClaudeSDKClient vs query(), RateLimitEvent, ResultMessage, AssistantMessage, session discovery via list_sessions()) and the never-block-on-a-human design (permission_mode, can_use_tool, AskUserQuestion handling, hooks). Use this whenever building or modifying src/claudeloop/infrastructure/agent/ (the M2+ agent gateway, options builder, message translation, session catalog, capacity probe), whenever the user asks about the Claude Agent SDK, ClaudeAgentOptions fields, session resumption, rate-limit events, or why a run might block on a human. Make sure to consult this before writing any code that calls claude_agent_sdk directly — infrastructure/agent/ is the ONLY place that import is allowed, per the onion architecture (see the claudeloop-architecture skill), and getting the never-block guarantees wrong here defeats the entire purpose of this project.
-globs: src/claudeloop/infrastructure/agent/**
+globs: src/vibey/infrastructure/claudeloop/**
 alwaysApply: false
 ---
 
+> **Cursor rule mirror** of `.claude/skills/claudeloop-agent-sdk/SKILL.md`. When this guidance changes, update Claude, Cursor, Codex, and Antigravity in the same PR.
+
 # claudeloop + claude-agent-sdk integration
-
-
-> **Cursor rule mirror** of `.claude/skills/claudeloop-agent-sdk/SKILL.md`. When this guidance changes, update Claude skill, Cursor rule, and `.agents/skills/` in the same PR.
 
 `infrastructure/agent/` is the only place `claude_agent_sdk`
 may be imported — see the `claudeloop-architecture` skill for the enforced

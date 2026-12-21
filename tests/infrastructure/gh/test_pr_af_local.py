@@ -101,7 +101,8 @@ def test_the_local_verdict_switch_must_be_a_boolean() -> None:
 
 
 def test_an_undeclared_table_validates_nothing_else() -> None:
-    PrAfConfig(host_provider="gemini", hosted_enabled=False)
+    config = PrAfConfig(host_provider="gemini", hosted_enabled=False)
+    assert config.host_provider == "gemini"
 
 
 def test_the_table_reads_the_new_keys() -> None:

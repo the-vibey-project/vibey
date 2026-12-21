@@ -5,9 +5,6 @@ description: Explains claudeloop's testing philosophy and pytest layout — fake
 
 # claudeloop testing philosophy
 
-
-> **Codex skill mirror** of `.claude/skills/claudeloop-testing/SKILL.md`. When this guidance changes, update Claude skill, Cursor rule, and `.agents/skills/` in the same PR.
-
 ## Layout
 
 ```

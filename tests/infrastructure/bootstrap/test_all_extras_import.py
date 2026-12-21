@@ -37,7 +37,7 @@ def _import(module: str) -> None:
     ],
 )
 def test_v3_modules_import(module: str) -> None:
-    _import(module)
+    assert _import(module) is None
 
 
 def test_all_transport_factories_soft_noop() -> None:

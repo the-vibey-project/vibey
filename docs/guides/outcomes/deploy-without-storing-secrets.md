@@ -82,14 +82,14 @@ vibey deploy status      # phase, endpoints and verification state
 The worker checks `az account show` first and exits if you are not signed in. Each `az`
 command gets a short allow-list of Azure CLI settings and none of the worker's variables, so no
 vibey or database secret reaches it
-([`az_cli.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/infrastructure/azure/az_cli.py)).
+([`az_cli.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/infrastructure/engine/azure/az_cli.py)).
 
 ## Which clouds are real
 
 Ratified sub-doctrine 8.b names self-hosted OpenStack as the sovereign default cloud and Azure,
 AWS and GCP as declared-only. Today only Azure has a working adapter. No OpenStack adapter
 exists; the AWS adapter is a contract-testing stub
-([`aws/adapter.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/infrastructure/aws/adapter.py)),
+([`aws/adapter.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/infrastructure/engine/aws/adapter.py)),
 and [ADR-0095](../../architecture/decisions/0095-opentofu-is-the-infrastructure-as-code-tool-for-aws.md),
 which picks OpenTofu for AWS, is proposed.
 
@@ -113,7 +113,7 @@ real subscription.
 | No mutation without digest-bound consent | `test_mutations_are_refused_without_digest_bound_consent` in [`test_az_cli.py`](https://github.com/the-vibey-project/vibey/blob/develop/tests/infrastructure/azure/test_az_cli.py) |
 | `az` sees none of the worker's secrets | `test_a_real_az_process_sees_none_of_the_workers_secrets`, same file |
 | Deployment is opt-in and declining finishes locally | [ADR-0014](../../architecture/decisions/0014-optional-visual-design-and-deployment-opt-in.md) |
-| The digest covers provider, tenant, subscription, resource group and environment | [`deployment.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/domain/deployment.py) |
+| The digest covers provider, tenant, subscription, resource group and environment | [`deployment.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/domain/engine/deployment.py) |
 
 ## Limits
 

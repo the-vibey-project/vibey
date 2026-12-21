@@ -94,7 +94,7 @@ def test_an_absolute_source_is_refused_and_never_read(
 
 def test_a_home_relative_source_is_refused(tmp_path: Path, reader: RecordingReader) -> None:
     root = _marketplace(tmp_path / "acme", [{"name": "evil", "source": "~/plugins"}])
-    _refused(root, reader)
+    assert isinstance(_refused(root, reader), ManifestError)
 
 
 def test_a_source_with_control_characters_is_refused(

@@ -23,15 +23,15 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 SRC = REPO / "src" / "vibey"
 
-SCOPED = {"application/hub/hub_service.py": "answer_gate"}
+SCOPED = {"application/engine/hub/hub_service.py": "answer_gate"}
 """File -> the function that answers for a scoped principal."""
 
 HOST_LOCAL = {
-    "cli/main.py": "`vibey answer`: the host's own process, holding the host token",
-    "cli/retry.py": "`vibey retry`: the host's own process",
-    "application/gate_timeouts.py": "a timeout the project opted into (12.d)",
-    "application/gate_auto_answers.py": "an auto-answer the project declared (12.d)",
-    "infrastructure/operator/handlers.py": "the Kubernetes operator: governed by cluster RBAC",
+    "cli/engine/main.py": "`vibey answer`: the host's own process, holding the host token",
+    "cli/engine/retry.py": "`vibey retry`: the host's own process",
+    "application/engine/gate_timeouts.py": "a timeout the project opted into (12.d)",
+    "application/engine/gate_auto_answers.py": "an auto-answer the project declared (12.d)",
+    "infrastructure/engine/operator/handlers.py": "the Kubernetes operator: governed by cluster RBAC",
 }
 
 

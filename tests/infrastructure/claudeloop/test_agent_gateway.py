@@ -284,7 +284,7 @@ class TestReconnect:
     @pytest.mark.asyncio
     async def test_reconnect_no_client(self) -> None:
         gw = _make_gateway()
-        await gw._reconnect()
+        assert (await gw._reconnect()) is None
         # No error when _client is None
 
 
@@ -301,7 +301,7 @@ class TestClose:
     @pytest.mark.asyncio
     async def test_close_without_client(self) -> None:
         gw = _make_gateway()
-        await gw.close()
+        assert (await gw.close()) is None
 
 
 class TestSendTurn:

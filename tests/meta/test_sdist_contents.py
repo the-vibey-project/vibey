@@ -86,9 +86,10 @@ def test_sdist_ships_no_forbidden_tree(sdist: tuple[dict[str, int], int]) -> Non
 
 
 def _tree(path: str) -> str:
-    """The tree a file counts toward: three segments under src/, else the first segment."""
+    """The tree a file counts toward: a layer's context under src/ (`src/vibey/<layer>/<context>`,
+    four segments), else the first segment."""
     parts = path.split("/")
-    depth = 3 if parts[0] == "src" else 1
+    depth = 4 if parts[0] == "src" else 1
     return "/".join(parts[:depth]) if len(parts) > depth else path
 
 
@@ -120,9 +121,7 @@ def test_budget_failure_names_the_nested_tree() -> None:
     }
     message = _budget_message(synthetic, 30 * MIB)
     assert "src/vibey/infrastructure/gh 20.0 MiB" in message
-    assert message.index("src/vibey/infrastructure/gh") < message.index(
-        "src/vibey/infrastructure/skills"
-    )
+    assert message.index("src/vibey/infrastructure/gh") < message.index("plugins")
     assert "src 2" not in message  # never the bare `src` bucket
 
 
@@ -141,4 +140,5 @@ def test_the_budget_has_no_unused_prefix() -> None:
 
 def test_a_wheel_builds_from_the_sdist_and_carries_the_packages(wheel_names: list[str]) -> None:
     assert "vibey/__init__.py" in wheel_names
-    assert "vibey_gh/__init__.py" in wheel_names
+    assert "vibey/infrastructure/gh/__init__.py" in wheel_names
+    assert "vibey/infrastructure/claudeloop/__init__.py" in wheel_names

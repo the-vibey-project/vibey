@@ -4,8 +4,8 @@
 The cap is the project's pre-1.0 rule. The release derivation honours it (a breaking change
 bumps the minor), and this test holds every *declared* number to it: each version in
 `[version] files`, plus every package and client the repository versions on its own: the
-four runners, vibey-gh, vibey-bootstrap and vibey-skills, in the manifest, the
-module constant or the lock entry that carries each one. A file above the cap must be
+one package's manifest, its `__version__`, each context's facade constant and the plugin
+member manifest that carry the number. A file above the cap must be
 recorded in `EXEMPT` with a reason of at least `MIN_REASON` characters; an exemption whose
 file is no longer above the cap is stale and fails. Lifting the cap (deleting `max_major`)
 turns the check off.
@@ -26,18 +26,14 @@ MIN_REASON = 20
 # A path may carry a `#a>b>c` suffix: the key path into a JSON file (`>` separates keys).
 EXTRA_FILES = (
     "pyproject.toml",
-    "src/vibey/domain/claudeloop/claudeloop/__init__.py",
-    "pyproject.toml",
-    "src/vibey/domain/codexloop/codexloop/__init__.py",
-    "pyproject.toml",
-    "pyproject.toml",
-    "src/vibey/domain/qwenloop/qwenloop/__init__.py",
-    "pyproject.toml",
-    "src/vibey/infrastructure/bootstrap/__init__.py",
-    "pyproject.toml",
-    "src/vibey/infrastructure/gh/__init__.py",
-    "src/vibey/infrastructure/skills/__init__.py",
-    "src/vibey/infrastructure/skills/.claude-plugin/marketplace.json#metadata>version",
+    "src/vibey/__init__.py",
+    "src/vibey/bootstrap/claudeloop/package_facade.py",
+    "src/vibey/bootstrap/codexloop/package_facade.py",
+    "src/vibey/bootstrap/qwenloop/package_facade.py",
+    "src/vibey/bootstrap/bootstrap/package_facade.py",
+    "src/vibey/bootstrap/gh/package_facade.py",
+    "src/vibey/bootstrap/skills/package_facade.py",
+    "plugins/.claude-plugin/marketplace.json#metadata>version",
 )
 
 # path -> why it is allowed above the cap. Empty: nothing is.
@@ -128,33 +124,18 @@ def test_max_major_lifted_means_no_check() -> None:
 
 
 @pytest.mark.parametrize(
-    ("manifest", "constant"),
+    "constant",
     [
-        (
-            "pyproject.toml",
-            "src/vibey/infrastructure/gh/__init__.py",
-        ),
-        (
-            "pyproject.toml",
-            "src/vibey/infrastructure/bootstrap/__init__.py",
-        ),
-        # The runners assert this themselves in their own suites (codexloop's
-        # tests/test_packaging.py), but those run only in the tenant CI jobs, after a merge;
-        # a stale constant reached develop that way once (the 0.3.0 move missed codexloop's).
-        (
-            "pyproject.toml",
-            "src/vibey/domain/claudeloop/claudeloop/__init__.py",
-        ),
-        (
-            "pyproject.toml",
-            "src/vibey/domain/codexloop/codexloop/__init__.py",
-        ),
-        (
-            "pyproject.toml",
-            "src/vibey/domain/qwenloop/qwenloop/__init__.py",
-        ),
-        ("pyproject.toml", "src/vibey/__init__.py"),
+        "src/vibey/__init__.py",
+        # One package, one version: each context's facade re-exposes the manifest's number, and a
+        # stale constant must not reach develop (the 0.3.0 move once missed codexloop's).
+        "src/vibey/bootstrap/gh/package_facade.py",
+        "src/vibey/bootstrap/bootstrap/package_facade.py",
+        "src/vibey/bootstrap/skills/package_facade.py",
+        "src/vibey/bootstrap/claudeloop/package_facade.py",
+        "src/vibey/bootstrap/codexloop/package_facade.py",
+        "src/vibey/bootstrap/qwenloop/package_facade.py",
     ],
 )
-def test_a_manifest_and_the_constant_that_exposes_it_agree(manifest: str, constant: str) -> None:
-    assert read_version(REPO / manifest) == read_version(REPO / constant)
+def test_a_manifest_and_the_constant_that_exposes_it_agree(constant: str) -> None:
+    assert read_version(REPO / "pyproject.toml") == read_version(REPO / constant)

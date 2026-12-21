@@ -49,7 +49,7 @@ import re
 import sys
 from pathlib import Path
 
-from interfaces.check_links_interface import LinkCheckerInterface
+from skills_interfaces.check_links_interface import LinkCheckerInterface
 
 TENANT = Path(__file__).resolve().parents[2]
 # The canonical repository this tree actually lives in. It was

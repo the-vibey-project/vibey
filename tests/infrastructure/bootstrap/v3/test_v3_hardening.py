@@ -46,7 +46,7 @@ def test_event_hubs_on_close_swallows_errors() -> None:
     producer = MagicMock()
     producer.close.side_effect = RuntimeError("close failed")
     h._producer = producer
-    h.close()  # must not raise
+    assert h.close() is None  # must not raise
 
 
 # --- ADX factory + failure paths ---

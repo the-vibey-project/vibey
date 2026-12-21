@@ -321,7 +321,7 @@ def test_scan_string_with_keywords() -> None:
 
 def test_scan_invalid_json() -> None:
     acc = TurnAccumulator()
-    acc._scan_credit_blob("not json {")  # Should not crash
+    assert acc._scan_credit_blob("not json {") is None  # Should not crash
 
 
 # Test _stream_delta_text

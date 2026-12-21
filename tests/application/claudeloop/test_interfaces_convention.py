@@ -119,4 +119,4 @@ def test_interface_annotations_all_resolve() -> None:
         for method_name, method in vars(proto).items():
             if method_name.startswith("_") or not callable(method):
                 continue
-            get_type_hints(method)
+            assert get_type_hints(method) is not None

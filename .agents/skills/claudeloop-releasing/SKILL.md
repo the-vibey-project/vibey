@@ -5,9 +5,6 @@ description: Explains the gitflow branch model (feature/* -> develop -> main), C
 
 # claudeloop releasing — gitflow + Conventional Commits + Trusted Publishing
 
-
-> **Codex skill mirror** of `.claude/skills/claudeloop-releasing/SKILL.md`. When this guidance changes, update Claude skill, Cursor rule, and `.agents/skills/` in the same PR.
-
 ## Branch model
 
 ```

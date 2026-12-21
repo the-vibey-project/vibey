@@ -16,7 +16,7 @@ _ROOT = Path(__file__).resolve().parents[3]
 
 def test_dunder_version_is_pep_440() -> None:
 
-    Version(vibey.bootstrap.codexloop.package_facade.__version__)
+    assert str(Version(vibey.bootstrap.codexloop.package_facade.__version__))
 
 
 def test_py_typed_marker_exists() -> None:

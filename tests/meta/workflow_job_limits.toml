@@ -53,6 +53,13 @@ default_timeout_minutes = 30
 # Jobs still without a limit.
 ceiling = 0
 
+[jobs."api-drift.yml.parity"]
+# No history here: the workflow came to the repository root from the vibey-gh tenant with the one
+# tree (ADR-0115), where nothing recorded its durations. It installs the package and runs one
+# registry comparison, so 30 (default_timeout_minutes) is a floor until it has been measured.
+timeout_minutes = 30
+basis = "unmeasured"
+
 [jobs."autonomy-scorecard.yml.publish"]
 # n=5 p90=0.35 max=0.35, "Open the scorecard pull request". 2 x p90 = 0.7; rule 10.
 timeout_minutes = 10

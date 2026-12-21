@@ -64,7 +64,10 @@ def test_a_phase_failure_is_recorded_even_when_alerting_is_broken(broken_alertin
 
 
 def test_a_subscription_alert_that_fails_does_not_propagate(broken_alerting):
-    subscription_mod._fire_critical_alert("sub.renew", RuntimeError("gone"), "resource gone")
+    assert (
+        subscription_mod._fire_critical_alert("sub.renew", RuntimeError("gone"), "resource gone")
+        is None
+    )
 
 
 def test_a_watchdog_alert_that_fails_still_stamps_the_last_alert_time(monkeypatch, broken_alerting):

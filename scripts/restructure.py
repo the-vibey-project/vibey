@@ -118,7 +118,7 @@ class Restructure(RestructureInterface):
             for package in self._packages:
                 root = str(package["root"])
                 base = str(package["import_name"]).split(".")
-                facade = f"vibey.bootstrap.engine.bootstrap.{package['context']}.{self._facade}"
+                facade = f"vibey.bootstrap.{package['context']}.{self._facade}"
                 if package.get("root_init") != "keep":
                     mapping[str(package["import_name"])] = facade
                 for old_path, new_path in self.file_moves().items():

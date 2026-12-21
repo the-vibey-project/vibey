@@ -3,10 +3,9 @@ description: Covers how to run and FIX every quality gate in this repo — ruff 
 alwaysApply: true
 ---
 
+> **Cursor rule mirror** of `.claude/skills/claudeloop-quality-gates/SKILL.md`. When this guidance changes, update Claude, Cursor, Codex, and Antigravity in the same PR.
+
 # claudeloop quality gates — run and fix
-
-
-> **Cursor rule mirror** of `.claude/skills/claudeloop-quality-gates/SKILL.md`. When this guidance changes, update Claude skill, Cursor rule, and `.agents/skills/` in the same PR.
 
 ## The full set, in the order CI runs them
 

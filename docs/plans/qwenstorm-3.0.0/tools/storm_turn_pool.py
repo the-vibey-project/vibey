@@ -16,7 +16,7 @@ Two sources, one output (`vibey-gh/turn-pool/1`, JSON lines):
   followed by `read_file` turns with their real arguments whose results are the repository's
   real files, truncated as the runner truncates them -- the work 96.7% of lane time went to,
   reading code into context. Depth is recorded as characters / 3, the fit calculus's own
-  conservative characters-per-token (`vibey_gh.fit.DEFAULT_CHARS_PER_TOKEN`), and runs stop
+  conservative characters-per-token (`vibey.infrastructure.gh.fit.DEFAULT_CHARS_PER_TOKEN`), and runs stop
   before that estimate reaches the window, so no payload the pool holds can overflow it. The
   runner's own token count on replay is the measurement; this estimate only stratifies.
 
@@ -67,7 +67,7 @@ SPECS_NOTE = (
     " characters / 3 (conservative); the runner's prompt_eval_count on replay is the"
     " measured depth."
 )
-#: `vibey_gh.fit.DEFAULT_CHARS_PER_TOKEN`: the family's conservative estimate, restated here
+#: `vibey.infrastructure.gh.fit.DEFAULT_CHARS_PER_TOKEN`: the family's conservative estimate, restated here
 #: because the storm's tools do not import vibey-gh; `test_storm_turn_pool.py` holds the two
 #: equal so they cannot drift.
 CHARS_PER_TOKEN = 3
@@ -77,11 +77,12 @@ class QwenloopRunner:
     """qwenloop's own runner pieces, imported from the given source tree."""
 
     def __init__(self, qwenloop_src: Path) -> None:
+        # The source root that holds the one `vibey` package.
         if str(qwenloop_src) not in sys.path:
             sys.path.insert(0, str(qwenloop_src))
-        from qwenloop.application import runner  # the lanes' own runner, not a copy
-        from qwenloop.domain.model import DONE_MARKER, ChatMessage
-        from qwenloop.infrastructure.inference import _CODING_TOOLS
+        from vibey.application.qwenloop import runner  # the lanes' own runner, not a copy
+        from vibey.domain.qwenloop.model import DONE_MARKER, ChatMessage
+        from vibey.infrastructure.qwenloop.inference import _CODING_TOOLS
 
         self.runner = runner
         self.message = ChatMessage
@@ -257,8 +258,8 @@ class SpecTurnPool(SpecTurnPoolInterface):
         max_tool_result_chars: int | None = None,
     ) -> None:
         self._q = QwenloopRunner(qwenloop_src)
-        from qwenloop.application.storm import build_plan
-        from qwenloop.domain.model import RepoItem
+        from vibey.application.qwenloop.storm import build_plan
+        from vibey.domain.qwenloop.model import RepoItem
 
         self._build_plan = build_plan
         self._item = RepoItem
@@ -368,11 +369,11 @@ def main() -> None:
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     if args.source == "lanes":
-        src = args.qwenloop_src or storm / "integration/src/vibey/domain/qwenloop"
+        src = args.qwenloop_src or storm / "integration/src"
         pool = QwenloopTurnPool(src)
         lines: Iterable[dict[str, Any]] = pool.build(pool.runs(args.lanes))
     else:
-        src = args.qwenloop_src or args.repo / "src/vibey/domain/qwenloop"
+        src = args.qwenloop_src or args.repo / "src"
         specs = sorted((args.repo / "docs/plans/qwenstorm-3.0.0/specs").glob("*.md"))
         random.Random(args.seed).shuffle(specs)
         lines = SpecTurnPool(src, args.repo, seed=args.seed).build(specs[: args.runs])

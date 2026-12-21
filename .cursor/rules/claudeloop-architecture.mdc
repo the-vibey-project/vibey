@@ -1,13 +1,12 @@
 ---
 description: Explains claudeloop's onion architecture — the four layers (domain, application, infrastructure, cli), the import-linter contract enforcing them, and exactly where new code belongs. Use this whenever adding a new file, class, or function to src/claudeloop/, whenever unsure which layer something belongs in, whenever import-linter or lint-imports fails, or when the user mentions "onion architecture", "layers", "ports and adapters", "bootstrap.py", "composition root", or asks "where should this go". Make sure to consult this before writing any new module under src/claudeloop/ — placing code in the wrong layer is the most common mistake in this codebase and import-linter will reject it in CI regardless.
-globs: src/claudeloop/**/*.py
+globs: src/vibey/*/claudeloop/**/*.py
 alwaysApply: false
 ---
 
+> **Cursor rule mirror** of `.claude/skills/claudeloop-architecture/SKILL.md`. When this guidance changes, update Claude, Cursor, Codex, and Antigravity in the same PR.
+
 # claudeloop architecture
-
-
-> **Cursor rule mirror** of `.claude/skills/claudeloop-architecture/SKILL.md`. When this guidance changes, update Claude skill, Cursor rule, and `.agents/skills/` in the same PR.
 
 `claudeloop` is a strict onion / ports-and-adapters design. Dependencies
 point inward only. This is enforced in CI and pre-commit by `import-linter`,

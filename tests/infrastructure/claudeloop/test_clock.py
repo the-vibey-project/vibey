@@ -29,7 +29,7 @@ async def test_sleeper_skips_when_already_past() -> None:
     clock = SystemClock()
     sleeper = AnyioSleeper(clock)
     past = clock.now() - timedelta(seconds=10)
-    await sleeper.sleep_until(past)  # should not block
+    assert (await sleeper.sleep_until(past)) is None  # should not block
 
 
 @pytest.mark.asyncio

@@ -4,10 +4,9 @@ globs: docs/contributing/**,CHANGELOG*,.github/workflows/**
 alwaysApply: false
 ---
 
+> **Cursor rule mirror** of `.claude/skills/claudeloop-releasing/SKILL.md`. When this guidance changes, update Claude, Cursor, Codex, and Antigravity in the same PR.
+
 # claudeloop releasing — gitflow + Conventional Commits + Trusted Publishing
-
-
-> **Cursor rule mirror** of `.claude/skills/claudeloop-releasing/SKILL.md`. When this guidance changes, update Claude skill, Cursor rule, and `.agents/skills/` in the same PR.
 
 ## Branch model
 

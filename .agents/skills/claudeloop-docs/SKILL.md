@@ -5,9 +5,6 @@ description: Explains where different kinds of content belong in this repo (CLAU
 
 # claudeloop documentation
 
-
-> **Codex skill mirror** of `.claude/skills/claudeloop-docs/SKILL.md`. When this guidance changes, update Claude skill, Cursor rule, and `.agents/skills/` in the same PR.
-
 ## Where content belongs — the decision table
 
 | Content | Goes in |

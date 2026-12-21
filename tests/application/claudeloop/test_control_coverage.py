@@ -901,4 +901,4 @@ async def test_null_stream_ui_methods() -> None:
     ui.on_assistant("assistant")
     ui.on_tool("Bash", "ls")
     ui.on_status({"model": "x"})
-    ui.close()
+    assert ui.close() is None

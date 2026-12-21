@@ -90,7 +90,7 @@ Each event's link is the SHA-256 of the link before it and every stored field: p
 sequence number, id, cycle, phase, kind, engine, job, causation, correlation, provenance, the
 time in UTC, and the payload's digest. The first link starts from a hash of the project's id,
 so no event can move between projects
-([`ledger_chain.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/domain/ledger_chain.py)).
+([`ledger_chain.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/domain/engine/ledger_chain.py)).
 
 ## Daniel's teach-back
 
@@ -104,7 +104,7 @@ into one head. I keep heads elsewhere, because the owner could still rebind the 
 
 | Claim | Where it is proved |
 |---|---|
-| The database refuses `UPDATE`, `DELETE` and `TRUNCATE`, partitions included | [Migration 0016](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/infrastructure/db/migrations/0016_ledger_append_only_guard.sql); [`test_ledger_guard.py`](https://github.com/the-vibey-project/vibey/blob/develop/tests/infrastructure/db/test_ledger_guard.py) |
+| The database refuses `UPDATE`, `DELETE` and `TRUNCATE`, partitions included | [Migration 0016](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/infrastructure/engine/db/migrations/0016_ledger_append_only_guard.sql); [`test_ledger_guard.py`](https://github.com/the-vibey-project/vibey/blob/develop/tests/infrastructure/db/test_ledger_guard.py) |
 | The application role cannot switch the guard off | `test_the_application_role_cannot_switch_the_guard_off`, same file |
 | The whole test suite runs as the restricted role | [`tests/db_roles.py`](https://github.com/the-vibey-project/vibey/blob/develop/tests/db_roles.py) |
 | Changing any field of any event breaks the chain | [`test_ledger_chain.py`](https://github.com/the-vibey-project/vibey/blob/develop/tests/domain/test_ledger_chain.py) |

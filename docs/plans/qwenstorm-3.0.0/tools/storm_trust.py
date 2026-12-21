@@ -160,7 +160,7 @@ class ReviewedGrant:
             root = Path(tmp)
             config = self._load_at(sha, root)
             approval = config.unattended_approval
-            from vibey_gh.config import expand_authors
+            from vibey.infrastructure.gh.config import expand_authors
 
             # Read whether or not the approver's grant is `enabled`: that switch arms a
             # delegated APPROVER, and the storm is a different actor asking the same question
@@ -173,7 +173,7 @@ class ReviewedGrant:
     def forbidden_touched(self, paths: Iterable[str]) -> tuple[str, ...]:
         """Matched by vibey-gh's own `ProtectedPathsGuard`, not a second matcher (10.e)."""
         patterns = self.read().forbidden_paths
-        from vibey_gh.protected_paths import ProtectedPathsGuard
+        from vibey.infrastructure.gh.protected_paths import ProtectedPathsGuard
 
         return ProtectedPathsGuard().touched(patterns, paths)
 
@@ -201,11 +201,12 @@ class ReviewedGrant:
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(self._git("show", f"{ref}:{name}"), encoding="utf-8")
         # The repository's own vibey-gh, stdlib-only as it is (ADR-0017): the parser that
-        # ships beside the configuration it parses, as qwenlane reads qwenloop from the tree.
-        source = self.repo / "src/vibey/infrastructure/gh"
+        # ships beside the configuration it parses, as qwenlane reads qwenloop from the tree
+        # (the one `vibey` package under src/).
+        source = self.repo / "src"
         if source.is_dir() and str(source) not in sys.path:
             sys.path.insert(0, str(source))
-        from vibey_gh.config import load_config
+        from vibey.infrastructure.gh.config import load_config
 
         return load_config(scratch)
 
@@ -402,7 +403,7 @@ class IssueGate:
             if not isinstance(name, str):
                 return "a label event names no label", ()
             applied[name] = self._login(node.get("actor"))
-        from vibey_gh.config import normalise_actor
+        from vibey.infrastructure.gh.config import normalise_actor
 
         trusted = {normalise_actor(login) for login in allowed}
         actors: list[str] = []

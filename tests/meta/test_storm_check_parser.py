@@ -64,8 +64,8 @@ def test_cd_sets_the_directory_for_every_later_check(tmp_path: Path) -> None:
 
 
 def test_cd_back_out_of_a_tenant_returns_to_the_lane(tmp_path: Path) -> None:
-    """`cd ../../..` is how every tenant spec closes, and it must land on the lane root."""
-    lane = lane_with(tmp_path, "cd src/vibey/infrastructure/gh\ncd ../../..\nruff check .")
+    """`cd ../../../..` is how every context spec closes, and it must land on the lane root."""
+    lane = lane_with(tmp_path, "cd src/vibey/infrastructure/gh\ncd ../../../..\nruff check .")
     checks = lane_publish.checks_of(lane)
     assert checks[0].cwd == lane.resolve()
 

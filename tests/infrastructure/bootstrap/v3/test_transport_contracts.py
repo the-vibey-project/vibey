@@ -79,7 +79,7 @@ def test_http_close_idempotent(http_handler) -> None:
     h, rec, _ = http_handler
     h.emit(log_record())
     h.close()
-    h.close()
+    assert h.close() is None
 
 
 def test_http_overflow_drops(http_handler) -> None:
@@ -222,7 +222,7 @@ def test_sql_ship_failure_bumps_error(sql_handler) -> None:
 
 
 def test_sql_ensure_table(sql_handler) -> None:
-    sql_handler.ensure_table()
+    assert sql_handler.ensure_table() is None
 
 
 # ---------------------------------------------------------------------------

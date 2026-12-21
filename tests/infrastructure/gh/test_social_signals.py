@@ -83,7 +83,10 @@ def test_enabled_with_no_entries_is_refused_as_dishonest():
 
 
 def test_disabled_config_never_validates_entries():
-    SocialSignalsConfig(enabled=False, entries=(_entry(human_attested=False),)).validate()
+    assert (
+        SocialSignalsConfig(enabled=False, entries=(_entry(human_attested=False),)).validate()
+        is None
+    )
 
 
 def test_render_carries_agent_source_kind_and_the_oath():

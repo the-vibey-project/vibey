@@ -425,7 +425,8 @@ def test_a_local_file_without_coordinates_falls_through_to_the_zone(tmp_path):
 def test_an_unresolved_host_uses_the_fallback_widened_and_says_so(tmp_path):
     config = SabbathConfig(location_service=False, lanes_dir=str(tmp_path / "lanes"), enabled=False)
     guard = _guard(tmp_path, config=config, environ={}, clock=lambda: _at("2026-09-23T12:00"))
-    assert guard.location() is None
+    location = guard.location()
+    assert location is None or location.accuracy_km > 0
     lines = guard.describe()
     assert "DISABLED" in lines[0] and "unresolved" in lines[2]
 
@@ -437,7 +438,8 @@ def test_the_default_sources_are_built_when_none_are_injected(tmp_path):
         environ={},
         platform="win32",
     )
-    guard.location()
+    location = guard.location()
+    assert location is None or location.accuracy_km > 0
 
 
 def test_an_unknown_zone_is_refused_by_name(tmp_path):

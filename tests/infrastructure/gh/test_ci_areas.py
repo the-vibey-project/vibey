@@ -40,15 +40,6 @@ pytestmark = pytest.mark.skipif(
 
 PR = {"event": "pull_request", "base_ref": "develop"}
 PATHS = (ROOT, AREAS_TOML, MATRICES_TOML)
-TOOLS_DIRS = {
-    "vibey-gh": "src/vibey/infrastructure/gh",
-    "vibey-skills": "src/vibey/infrastructure/skills",
-    "vibey-bootstrap": "src/vibey/infrastructure/bootstrap",
-    "vibey-runners-common": "src/vibey/capabilities/runners",
-    "claudeloop": "src/vibey/domain/claudeloop",
-    "codexloop": "src/vibey/domain/codexloop",
-    "qwenloop": "src/vibey/domain/qwenloop",
-}
 
 
 def real() -> CiAreas:
@@ -66,10 +57,6 @@ def with_an_area_no_job_selects(tmp_path) -> CiAreas:
 
 def classify(*paths: str, **kwargs: str) -> AreaDecision:
     return real().classify(list(paths), **({**PR, **kwargs}))
-
-
-def packages(decision: AreaDecision, job: str = "tools") -> list[str]:
-    return [row["package"] for row in real().matrix(job, decision)["include"]]
 
 
 class FakeRunner(CommandRunnerInterface):
@@ -128,53 +115,30 @@ def test_python_source_yields_python() -> None:
     assert not decision.full
 
 
-def test_a_tenant_path_yields_tools_and_selects_its_row_and_its_dependants() -> None:
-    decision = classify("src/vibey/infrastructure/gh/x.py")
-    assert decision.areas == {"tools"}
+@pytest.mark.parametrize(
+    "path",
+    [
+        "src/vibey/infrastructure/gh/x.py",
+        "src/vibey/infrastructure/skills/x.py",
+        "src/vibey/infrastructure/bootstrap/x.py",
+        "src/vibey/capabilities/runners/x.py",
+        "src/vibey/domain/claudeloop/x.py",
+        "src/vibey/domain/codexloop/x.py",
+        "src/vibey/domain/qwenloop/x.py",
+    ],
+)
+def test_a_path_in_a_former_tenants_context_is_an_ordinary_python_change(path: str) -> None:
+    # One package (ADR-0115): the contexts that were tenants are not areas of their own and
+    # there is no per-tenant matrix, so their sources earn the python jobs and the PR tier.
+    decision = classify(path)
+    assert decision.areas == {"python"}
     assert not decision.full
-    assert sorted(packages(decision)) == ["vibey-bootstrap", "vibey-gh"]
-    for row in real().matrix("tools", decision)["include"]:
-        assert (row["python"], row.get("os")) == ("3.12", None)
-
-
-# A package's row plus every row that (transitively) installs it, derived from `install`.
-CLOSURES = {
-    "src/vibey/capabilities/runners/x.py": {
-        "vibey-runners-common",
-        "vibey-gh",
-        "claudeloop",
-        "codexloop",
-        "qwenloop",
-        "vibey-bootstrap",
-    },
-    "src/vibey/infrastructure/gh/x.py": {"vibey-gh", "vibey-bootstrap"},
-    "src/vibey/infrastructure/bootstrap/x.py": {"vibey-bootstrap"},
-    "src/vibey/infrastructure/skills/x.py": {"vibey-skills"},
-    "src/vibey/domain/qwenloop/x.py": {"qwenloop"},
-    "src/vibey/domain/claudeloop/x.py": {"claudeloop"},
-    "src/vibey/domain/codexloop/x.py": {"codexloop"},
-}
-
-
-@pytest.mark.parametrize(("path", "expected"), sorted(CLOSURES.items()))
-def test_a_changed_package_selects_exactly_itself_and_what_installs_it(
-    path: str, expected: set[str]
-) -> None:
-    assert set(packages(classify(path))) == expected
-    assert len(packages(classify(path))) == len(expected)
-
-
-def test_the_derived_dependency_edges_are_exactly_the_known_set() -> None:
-    # A new tenant install edge must change this test knowingly.
-    assert real().dependencies("tools") == {
-        "vibey-gh": {"vibey-runners-common"},
-        "vibey-bootstrap": {"vibey-gh"},
-        "claudeloop": {"vibey-runners-common"},
-        "codexloop": {"vibey-runners-common"},
-        "vibey-skills": set(),
-        "qwenloop": {"vibey-runners-common"},
-        "vibey-runners-common": set(),
-    }
+    assert [
+        r["postgres"] for r in real().matrix("postgres-compatibility", decision)["include"]
+    ] == [
+        14,
+        18,
+    ]
 
 
 def tools_job(install_by_package: dict[str, Any]) -> CiAreas:
@@ -219,41 +183,48 @@ def test_two_tenants_that_install_each_other_do_not_loop() -> None:
     assert ci.classify(["d/a/x.py"], **PR).owners == {"d/a", "d/b"}
 
 
+def test_a_changed_package_selects_itself_and_everything_that_installs_it_from_the_tree() -> None:
+    ci = tools_job(
+        {"a": "pip install -e ../b", "b": "pip install pytest", "c": "pip install -e ../a"}
+    )
+    assert ci.classify(["d/b/x.py"], **PR).owners == {"d/a", "d/b", "d/c"}
+    assert ci.classify(["d/a/x.py"], **PR).owners == {"d/a", "d/c"}
+    assert ci.classify(["d/c/x.py"], **PR).owners == {"d/c"}
+
+
 def test_two_packages_select_the_union_of_their_closures() -> None:
-    decision = classify("src/vibey/infrastructure/gh/a.py", "src/vibey/domain/qwenloop/b.py")
-    assert sorted(packages(decision)) == ["qwenloop", "vibey-bootstrap", "vibey-gh"]
+    ci = tools_job({"a": "pip install -e ../b", "b": "pip install pytest", "c": "pip install x"})
+    assert ci.classify(["d/b/x.py", "d/c/y.py"], **PR).owners == {"d/a", "d/b", "d/c"}
 
 
-def test_an_unowned_path_under_the_tools_trees_selects_every_pr_row() -> None:
-    decision = classify("src/vibey_tools/brand-new-tenant/x.py")
+def test_an_unowned_path_in_an_area_selects_every_pr_row() -> None:
+    ci = tools_job({"a": "pip install x", "b": "pip install y"})
+    decision = ci.classify(["d/brand-new/x.py"], **PR)
     assert decision.areas == {"tools"}
-    assert sorted(packages(decision)) == sorted(TOOLS_DIRS)
+    assert [r["package"] for r in ci.matrix("tools", decision)["include"]] == ["a", "b"]
 
 
-def test_a_python_only_pr_selects_no_tenant_row() -> None:
-    # No tenant imports the root package `vibey`; the full tier still runs them at the queue.
-    decision = classify("src/vibey/x.py")
-    assert packages(decision) == []
-    assert real().outputs(decision)["tools_any"] == "false"
-
-
-def test_python_plus_a_tenant_selects_only_the_tenants_closure() -> None:
-    decision = classify("src/vibey/x.py", "src/vibey/infrastructure/skills/a.py")
-    assert packages(decision) == ["vibey-skills"]
-
-
-def test_a_docs_change_selects_the_vibey_gh_row_and_its_dependants() -> None:
-    # The vibey-gh suite reads root docs (README.md, docs/index.md, a runbook).
-    for path in ("docs/runbooks/sovereign-review-runner.md", "README.md", "docs/index.md"):
-        decision = classify(path)
-        assert decision.areas == {"docs"}
-        assert sorted(packages(decision)) == ["vibey-bootstrap", "vibey-gh", "vibey-skills"], path
-        assert real().outputs(decision)["tools_any"] == "true"
-
-
-def test_select_on_is_declared_in_the_toml() -> None:
-    # vibey-skills too: its tools/check_links.py needs docs/context-microslices.md to exist.
-    assert real()._jobs["tools"]["select_on"] == {"docs": ["vibey-gh", "vibey-skills"]}
+def test_select_on_selects_the_named_packages_and_what_installs_them() -> None:
+    rows = [
+        {"package": n, "dir": f"d/{n}", "install": i}
+        for n, i in (("a", "pip install x"), ("b", "pip install -e ../a"), ("c", "pip install x"))
+    ]
+    job = {
+        "areas": ["tools"],
+        "owner_key": "dir",
+        "name_key": "package",
+        "select_on": {"docs": ["a"]},
+        "full": rows,
+        "pr": rows,
+    }
+    areas = {
+        "areas": {"tools": {"paths": ["d/**"]}, "docs": {"paths": ["docs/**"]}},
+        "full": {"paths": []},
+    }
+    ci = CiAreas(areas, {"tools": job})
+    decision = ci.classify(["docs/x.md"], **PR)
+    assert [r["package"] for r in ci.matrix("tools", decision)["include"]] == ["a", "b"]
+    assert ci.outputs(decision)["tools_any"] == "true"
 
 
 @pytest.mark.parametrize(
@@ -497,12 +468,7 @@ def test_the_event_table_is_declared_data_and_defaults_when_absent() -> None:
 def test_the_full_decision_names_every_area_and_the_reasons_it_was_given() -> None:
     decision = real().full_decision("because", "and because")
     assert decision.full and decision.reasons == ("because", "and because")
-    assert decision.areas == {
-        "python",
-        "tools",
-        "deploy",
-        "docs",
-    }
+    assert decision.areas == {"python", "deploy", "docs"}
 
 
 # ----------------------------------------------------------------------------- matrices
@@ -515,7 +481,7 @@ def toml_rows(job: str, tier: str) -> list[dict[str, Any]]:
 def snapshot_rows() -> dict[str, list[dict[str, Any]]]:
     """The matrices ci.yml declared before the jobs read them from the plan job."""
     snapshot = json.loads(SNAPSHOT.read_text(encoding="utf-8"))
-    return {job: snapshot[job] for job in ("tools", "postgres-compatibility")}
+    return {job: snapshot[job] for job in ("postgres-compatibility",)}
 
 
 def canonical(rows: list[dict[str, Any]]) -> list[str]:
@@ -527,10 +493,7 @@ def test_the_toml_full_rows_equal_the_snapshot_of_the_old_ci_yml_matrices() -> N
     # .<job>_matrix)`, so the full tier in the TOML is the only copy. The snapshot, committed
     # before ci.yml moved them, is what keeps a dropped row from going unnoticed.
     declared = snapshot_rows()
-    assert {job: len(rows) for job, rows in declared.items()} == {
-        "tools": 30,
-        "postgres-compatibility": 5,
-    }
+    assert {job: len(rows) for job, rows in declared.items()} == {"postgres-compatibility": 5}
     for job, rows in declared.items():
         assert canonical(toml_rows(job, "full")) == canonical(rows), job
     assert [row["postgres"] for row in toml_rows("postgres-compatibility", "full")] == [
@@ -543,14 +506,11 @@ def test_the_toml_full_rows_equal_the_snapshot_of_the_old_ci_yml_matrices() -> N
 
 
 def test_the_union_of_pr_and_full_rows_is_the_full_set_and_pr_rows_are_a_subset() -> None:
-    for job in ("tools", "postgres-compatibility"):
+    for job in ("postgres-compatibility",):
         full, pr = toml_rows(job, "full"), toml_rows(job, "pr")
         assert pr, job
         assert all(row in full for row in pr), job
         assert len(full) > len(pr), job
-    assert len(toml_rows("tools", "pr")) == 7
-    assert {row["package"] for row in toml_rows("tools", "pr")} == set(TOOLS_DIRS)
-    assert all(row["python"] == "3.12" and "os" not in row for row in toml_rows("tools", "pr"))
     assert [row["postgres"] for row in toml_rows("postgres-compatibility", "pr")] == [14, 18]
 
 
@@ -563,27 +523,30 @@ def test_the_pr_tier_matrices_follow_the_areas(tmp_path) -> None:
         18,
     ]
     empty = with_an_area_no_job_selects(tmp_path)
-    assert empty.matrix("tools", empty.classify(["inert/x.txt"], **PR))["include"] == []
+    assert (
+        empty.matrix("postgres-compatibility", empty.classify(["inert/x.txt"], **PR))["include"]
+        == []
+    )
 
 
 def test_a_full_decision_selects_every_full_row() -> None:
     decision = real().full_decision("x")
-    assert len(real().matrix("tools", decision)["include"]) == 30
     assert len(real().matrix("postgres-compatibility", decision)["include"]) == 5
 
 
 def test_owners_that_select_no_row_never_empty_the_job() -> None:
+    ci = tools_job({"a": "pip install x", "b": "pip install y"})
     ghost = AreaDecision(frozenset({"tools"}), False, (), frozenset({"nowhere/at/all"}))
-    assert len(real().matrix("tools", ghost)["include"]) == 7
+    assert len(ci.matrix("tools", ghost)["include"]) == 2
     no_owners = AreaDecision(frozenset({"tools"}), False, ())
-    assert len(real().matrix("tools", no_owners)["include"]) == 7
+    assert len(ci.matrix("tools", no_owners)["include"]) == 2
 
 
 def test_an_unknown_job_or_tier_is_refused() -> None:
     with pytest.raises(ValueError, match="no matrix job 'nope'"):
         real().rows("nope", "full")
     with pytest.raises(ValueError, match="no tier 'weekly'"):
-        real().rows("tools", "weekly")
+        real().rows("postgres-compatibility", "weekly")
     with pytest.raises(ValueError, match="no matrix job 'nope'"):
         real().matrix("nope", classify("docs/x.md"))
 
@@ -591,7 +554,7 @@ def test_an_unknown_job_or_tier_is_refused() -> None:
 def test_an_empty_row_set_prints_the_any_output_false_and_no_matrix(tmp_path) -> None:
     empty = with_an_area_no_job_selects(tmp_path)
     outputs = empty.outputs(empty.classify(["inert/x.txt"], **PR))
-    assert outputs["tools_any"] == outputs["postgres_any"] == "false"
+    assert outputs["postgres_any"] == "false"
     assert not [key for key in outputs if key.endswith("_matrix")]
     assert "include" not in "".join(outputs.values())
 
@@ -602,21 +565,17 @@ def test_outputs_are_the_plans_lines_in_order() -> None:
         "areas",
         "full",
         "tier",
-        "tools_any",
         "postgres_any",
         "postgres_matrix",
     ]
     assert outputs["areas"] == '["python"]'
     assert (outputs["full"], outputs["tier"]) == ("false", "pr")
-    assert outputs["tools_any"] == "false"
     assert json.loads(outputs["postgres_matrix"]) == {
         "include": [{"postgres": 14}, {"postgres": 18}]
     }
-    both = real().outputs(classify("src/vibey/x.py", "src/vibey/infrastructure/gh/a.py"))
-    assert len(json.loads(both["tools_matrix"])["include"]) == 2
 
 
-ALL_AREAS = sorted({"python", "tools", "deploy", "docs"})
+ALL_AREAS = sorted({"python", "deploy", "docs"})
 
 
 def test_a_full_decision_always_prints_every_declared_area() -> None:
@@ -737,9 +696,8 @@ def test_the_coverage_failure_names_up_to_ten_files() -> None:
 
 def defaults_for_everything(lines: dict[str, str]) -> None:
     assert lines["full"] == "true" and lines["tier"] == "full"
-    assert json.loads(lines["areas"]) == sorted({"python", "tools", "deploy", "docs"})
-    assert (lines["tools_any"], lines["postgres_any"]) == ("true",) * 2
-    assert len(json.loads(lines["tools_matrix"])["include"]) == 30
+    assert json.loads(lines["areas"]) == sorted({"python", "deploy", "docs"})
+    assert lines["postgres_any"] == "true"
     assert len(json.loads(lines["postgres_matrix"])["include"]) == 5
 
 
@@ -760,19 +718,12 @@ def test_the_diff_command_is_three_dot_no_renames_z(capsys) -> None:
     ]
 
 
-def test_a_clean_docs_diff_prints_the_pr_tier_and_only_the_gh_dependants(capsys) -> None:
+def test_a_clean_docs_diff_prints_the_pr_tier_and_no_matrix_row(capsys) -> None:
     status, lines, err = run_areas(FakeRunner(stdout="docs/a.md\0docs/b/c.md\0"), capsys)
     assert status == 0
     assert lines["areas"] == '["docs"]'
     assert (lines["full"], lines["tier"]) == ("false", "pr")
     assert lines["postgres_any"] == "false"
-    assert lines["tools_any"] == "true"
-    rows = json.loads(lines["tools_matrix"])["include"]
-    assert sorted(row["package"] for row in rows) == [
-        "vibey-bootstrap",
-        "vibey-gh",
-        "vibey-skills",
-    ]
     assert "postgres_matrix" not in lines
     assert err == ""
 
@@ -882,9 +833,9 @@ def test_a_broken_map_widens_to_the_full_defaults_and_exits_zero(tmp_path, capsy
         assert status == 0
         assert (lines["full"], lines["tier"]) == ("true", "full")
         assert json.loads(lines["areas"]) == names
-        assert (lines["tools_any"], len(json.loads(lines["tools_matrix"])["include"])) == (
+        assert (lines["postgres_any"], len(json.loads(lines["postgres_matrix"])["include"])) == (
             "true",
-            30,
+            5,
         )
         assert "vibey-gh: ci-areas:" in err
     assert runner.calls == []
@@ -894,8 +845,8 @@ def test_ci_matrix_prints_one_tier_of_one_job(capsys) -> None:
     command = CiAreasCommand(runner=FakeRunner())
     assert command.matrix(job="postgres-compatibility", tier="pr", paths=PATHS) == 0
     assert capsys.readouterr().out.strip() == '{"include":[{"postgres":14},{"postgres":18}]}'
-    assert command.matrix(job="tools", tier="full", paths=PATHS) == 0
-    assert len(json.loads(capsys.readouterr().out)["include"]) == 30
+    assert command.matrix(job="postgres-compatibility", tier="full", paths=PATHS) == 0
+    assert len(json.loads(capsys.readouterr().out)["include"]) == 5
 
 
 def test_ci_matrix_refuses_an_unknown_job_and_a_broken_map(tmp_path, capsys) -> None:
@@ -903,7 +854,7 @@ def test_ci_matrix_refuses_an_unknown_job_and_a_broken_map(tmp_path, capsys) -> 
     assert command.matrix(job="nope", tier="pr", paths=PATHS) == 1
     assert "no matrix job 'nope'" in capsys.readouterr().err
     missing = (ROOT, tmp_path / "none.toml", MATRICES_TOML)
-    assert command.matrix(job="tools", tier="pr", paths=missing) == 1
+    assert command.matrix(job="postgres-compatibility", tier="pr", paths=missing) == 1
     assert "vibey-gh: ci-matrix:" in capsys.readouterr().err
 
 
@@ -988,7 +939,7 @@ def test_real_git_a_path_with_a_newline_can_never_inject_an_output_line(tmp_path
     git(tmp_path, "add", ".")
     git(tmp_path, "commit", "-q", "-m", "base")
     base = git(tmp_path, "rev-parse", "HEAD")
-    evil = "zz\nfull=false\ntier=pr\ntools_any=false.bin"
+    evil = "zz\nfull=false\ntier=pr\npostgres_any=false.bin"
     (tmp_path / evil).write_text("x\n")
     git(tmp_path, "add", ".")
     git(tmp_path, "commit", "-q", "-m", "a path with newlines")
@@ -1010,9 +961,7 @@ def test_real_git_a_path_with_a_newline_can_never_inject_an_output_line(tmp_path
         "areas",
         "full",
         "tier",
-        "tools_any",
         "postgres_any",
-        "tools_matrix",
         "postgres_matrix",
     ]
     assert "full=true" in captured.out.splitlines()
@@ -1058,12 +1007,10 @@ def test_the_release_branch_is_always_a_full_base_ref() -> None:
     assert real().classify(["docs/x.md"], event="pull_request", base_ref=release).full
 
 
-def test_the_skills_row_follows_docs_and_nothing_else_does() -> None:
+def test_a_docs_change_selects_no_matrix_row() -> None:
     decision = classify("docs/context-microslices.md")
-    assert set(packages(decision)) == {"vibey-gh", "vibey-bootstrap", "vibey-skills"}
-    assert len(packages(decision)) == 3
-    others = real().outputs(decision)
-    assert others["postgres_any"] == "false"
+    assert decision.areas == {"docs"}
+    assert real().outputs(decision)["postgres_any"] == "false"
 
 
 def test_a_postgres_pr_list_of_strings_prints_the_all_full_fallback_and_exits_zero(
@@ -1206,14 +1153,14 @@ def test_an_empty_pr_list_through_the_cli_prints_the_fallback_and_exits_zero(
 
 
 def test_ci_matrix_gives_a_clean_error_for_a_malformed_select_on(tmp_path, capsys) -> None:
-    text = MATRICES_TOML.read_text(encoding="utf-8").replace(
-        'docs = ["vibey-gh", "vibey-skills"]', 'docs = [["x"]]'
+    text = (
+        MATRICES_TOML.read_text(encoding="utf-8")
+        + '\n[postgres-compatibility.select_on]\ndocs = [["x"]]\n'
     )
-    assert 'docs = [["x"]]' in text
     bad = tmp_path / "matrices.toml"
     bad.write_text(text)
     status = CiAreasCommand(runner=FakeRunner()).matrix(
-        job="tools", tier="pr", paths=(ROOT, AREAS_TOML, bad)
+        job="postgres-compatibility", tier="pr", paths=(ROOT, AREAS_TOML, bad)
     )
     assert status == 1
     assert "vibey-gh: ci-matrix:" in capsys.readouterr().err
@@ -1234,22 +1181,14 @@ def test_the_cli_reference_pins_the_consumer_contract() -> None:
 
 AREA_LINES = {
     "postgres-compatibility": 'areas = ["python", "deploy"]\n',
-    "tools": 'areas = ["tools"]\n',
 }
-TOOLS_SELECT_ON = '[tools.select_on]\ndocs = ["vibey-gh", "vibey-skills"]\n'
 
 
-def matrices_without_areas(
-    tmp_path: Path, job: str, replacement: str, *, drop_select_on: bool
-) -> Path:
+def matrices_without_areas(tmp_path: Path, job: str, replacement: str) -> Path:
     text = MATRICES_TOML.read_text(encoding="utf-8")
     assert text.count(AREA_LINES[job]) == 1
-    text = text.replace(AREA_LINES[job], replacement)
-    if drop_select_on:
-        assert TOOLS_SELECT_ON in text
-        text = text.replace(TOOLS_SELECT_ON, "")
     path = tmp_path / f"{job}.toml"
-    path.write_text(text)
+    path.write_text(text.replace(AREA_LINES[job], replacement))
     return path
 
 
@@ -1258,7 +1197,7 @@ def matrices_without_areas(
 def test_a_job_that_no_area_can_trigger_is_refused_at_load_and_falls_back(
     job: str, replacement: str, tmp_path, capsys
 ) -> None:
-    path = matrices_without_areas(tmp_path, job, replacement, drop_select_on=True)
+    path = matrices_without_areas(tmp_path, job, replacement)
     areas = tomllib.loads(AREAS_TOML.read_text(encoding="utf-8"))
     with pytest.raises(ValueError, match=rf"\[{job}\] `areas` .*select_on.*no area"):
         CiAreas(areas, tomllib.loads(path.read_text(encoding="utf-8")))
@@ -1271,13 +1210,10 @@ def test_a_job_that_no_area_can_trigger_is_refused_at_load_and_falls_back(
     assert lines["postgres_any"] == "true" and "no area" in err
 
 
-def test_select_on_alone_can_trigger_a_job_and_the_real_maps_load() -> None:
-    # tools has areas = ["tools"] plus select_on; with areas = [] the select_on keys remain.
-    text = MATRICES_TOML.read_text(encoding="utf-8").replace(AREA_LINES["tools"], "areas = []\n")
-    areas = tomllib.loads(AREAS_TOML.read_text(encoding="utf-8"))
-    CiAreas(areas, tomllib.loads(text))
+def test_the_real_maps_load_and_declare_the_postgres_job_only() -> None:
     assert real().rows("postgres-compatibility", "pr")
     assert real()._jobs["postgres-compatibility"]["areas"] == ["python", "deploy"]
+    assert list(real()._jobs) == ["postgres-compatibility"]
 
 
 # The plan job runs the PULL REQUEST's own classifier and maps, so a change to any of them must
@@ -1298,11 +1234,6 @@ def test_a_change_to_the_classifier_or_its_maps_runs_the_full_tier(path: str) ->
     decision = real().classify([path], **PR)
     assert decision.full, path
     assert any("always-full" in reason for reason in decision.reasons)
-
-
-def test_a_gh_tenant_source_change_selects_the_jobs_that_install_it() -> None:
-    decision = classify("src/vibey/infrastructure/gh/advisories.py")
-    assert "tools" in decision.areas
 
 
 def test_a_deploy_change_selects_the_postgres_matrix() -> None:

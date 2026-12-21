@@ -24,7 +24,7 @@ import pytest
 
 REPO = Path(__file__).resolve().parents[2]
 TOOLS = REPO / "docs/plans/qwenstorm-3.0.0/tools"
-QWENLOOP = REPO / "src/vibey/domain/qwenloop"
+QWENLOOP = REPO / "src"
 if str(TOOLS) not in sys.path:
     sys.path.insert(0, str(TOOLS))
 

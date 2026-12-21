@@ -53,7 +53,7 @@ def test_adx_ship_with_kusto_mock() -> None:
                 h.setFormatter(logging.Formatter("%(message)s"))
                 h.emit(rec)
                 h.flush()
-    h.close()
+    assert h.close() is None
 
 
 def test_event_hubs_ship_batch() -> None:

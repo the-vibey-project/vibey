@@ -1414,7 +1414,7 @@ def test_a_server_the_runner_did_not_build_is_left_alone() -> None:
     from vibey.cli.qwenloop.app import _choose_tool_protocol
     from vibey.domain.qwenloop.model import ToolProtocol
 
-    _choose_tool_protocol(object(), ToolProtocol.TEXT)  # type: ignore[arg-type]
+    assert _choose_tool_protocol(object(), ToolProtocol.TEXT) is None  # type: ignore[arg-type]
 
 
 def test_a_run_on_a_model_without_tools_says_it_is_using_the_text_protocol(

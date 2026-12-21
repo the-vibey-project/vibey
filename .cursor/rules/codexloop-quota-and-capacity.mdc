@@ -14,12 +14,12 @@ waitable.
 ## CapacityState variants
 
 ```python
-Available                # green light
-ThrottleExhausted        # retry_after: timedelta | None
-WindowExhausted          # resets_at: datetime | None, window: str
-QuotaExhausted           # reason: str — TERMINAL, never waitable
-AuthFailed               # reason: str — TERMINAL
-TransientBackendError    # retry_after: timedelta | None
+Available  # green light
+ThrottleExhausted  # retry_after: timedelta | None
+WindowExhausted  # resets_at: datetime | None, window: str
+QuotaExhausted  # reason: str — TERMINAL, never waitable
+AuthFailed  # reason: str — TERMINAL
+TransientBackendError  # retry_after: timedelta | None
 ```
 
 `is_waitable(state)` returns `False` only for `QuotaExhausted` and

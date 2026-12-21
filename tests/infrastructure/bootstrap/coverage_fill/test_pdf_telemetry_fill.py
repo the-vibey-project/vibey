@@ -80,7 +80,8 @@ def test_an_annotation_that_cannot_be_resolved_is_scrubbed_directly():
     annot.get_object.side_effect = RuntimeError("broken xref")
     annot.__contains__ = lambda self, key: False
     page = {"/Annots": [annot]}
-    sanitize_pdf_for_passthrough(reader(pages=[page]))  # must not raise
+    scrubbed = reader(pages=[page])
+    assert sanitize_pdf_for_passthrough(scrubbed) is scrubbed  # returned, not raised
 
 
 def test_a_page_that_cannot_be_read_does_not_stop_the_next_one():

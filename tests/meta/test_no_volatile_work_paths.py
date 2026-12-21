@@ -108,13 +108,13 @@ ALLOWED: tuple[tuple[str, str, str], ...] = (
         "a comment recording why the pool replays specs, the payloads having gone with /private/tmp; not a path in use",
     ),
     (
-        "src/vibey/infrastructure/db/local_auth.py",
+        "src/vibey/infrastructure/engine/db/local_auth.py",
         r"`/tmp`",
         "the Postgres unix socket directory, as a DSN's libpq host names it: where the server"
         " listens, not where work is kept",
     ),
     (
-        "src/vibey/domain/searxng.py",
+        "src/vibey/domain/engine/searxng.py",
         r'"/tmp"\)',
         "a tmpfs mounted at /tmp inside vibey's SearXNG container (ADR-0102): memory the"
         " container scratches in and loses on exit by design, never a host path, never work",
@@ -140,11 +140,6 @@ ALLOWED: tuple[tuple[str, str, str], ...] = (
         ".github/workflows/*.yml",
         r"/tmp/",
         "a CI runner's scratch: the runner is destroyed after the job, whose product is published",
-    ),
-    (
-        ".github/workflows/*.yml",
-        r"/tmp/",
-        "a CI runner's scratch, as above (vibey-gh's managed copy)",
     ),
     (
         "src/vibey/infrastructure/gh/templates/workflows/*.yml",
@@ -202,7 +197,7 @@ ALLOWED: tuple[tuple[str, str, str], ...] = (
         "a finished spec whose checks forbid the path: it removed it from ADRs 0045-0049",
     ),
     (
-        "src/vibey/infrastructure/container/config.py",
+        "src/vibey/infrastructure/engine/container/config.py",
         r'"/tmp:rw,noexec,nosuid',
         "the sandboxed container's own tmpfs mount, which by design holds nothing past the run",
     ),
@@ -217,7 +212,7 @@ ALLOWED: tuple[tuple[str, str, str], ...] = (
         "the container sandbox's tmpfs in the architecture diagram, which outlives nothing",
     ),
     (
-        "src/vibey/infrastructure/db/*.py",
+        "src/vibey/infrastructure/engine/db/*.py",
         r"DEFAULT_SOCKET_DIRS",
         "PostgreSQL's socket directories, probed read-only; a socket is recreated at start",
     ),

@@ -34,7 +34,7 @@ def test_documentdb_client_from_env(monkeypatch) -> None:
     from vibey.infrastructure.bootstrap.documentdb import mongo_client_from_env
 
     client = mongo_client_from_env()
-    client.close()
+    assert client.close() is None
 
 
 def test_migrations_write_and_template() -> None:

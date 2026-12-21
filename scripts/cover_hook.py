@@ -18,7 +18,7 @@ map it does not start one, it names the one command that builds it.
 Cursor, Codex and Antigravity have no such hook. They run the same command by hand, as a step after
 editing a source file; the pre-push hook and the `gates` job run it for them (docs/guides, the
 vibey-testing skill). The files outside src/vibey/ are outside this suite's coverage
-configuration: each vibey-tools and vibey-runners tenant has its own suite and its own floor.
+configuration: scripts/, plugins/ and the rest of the repository root are checked by their own gates.
 """
 
 from __future__ import annotations

@@ -67,7 +67,7 @@ mkdir -p "$Q/scratch"
 # runner that is down -- is one. The reason vibey-gh gives goes to scratch/slots.log.
 slots() {
   local n
-  n="$(cd "$MAIN" && "$PY" -m vibey_gh slots allowed 2>>"$Q/scratch/slots.log")" || n=""
+  n="$(cd "$MAIN" && "$PY" -m vibey.cli.gh slots allowed 2>>"$Q/scratch/slots.log")" || n=""
   case "$n" in ''|*[!0-9]*|0) echo 1 ;; *) echo "$n" ;; esac
 }
 # Lanes running now: this storm's `running` marks (written before a lane starts, so a lane just
@@ -102,10 +102,10 @@ calibrate_if_requested() {
       "$PY" "$Q/tools/storm_turn_pool.py" lanes --out "$Q/scratch/turn-pool.jsonl"
       [ -s "$Q/scratch/turn-pool.jsonl" ] \
         || "$PY" "$Q/tools/storm_turn_pool.py" specs --repo "$MAIN" --out "$Q/scratch/turn-pool.jsonl"
-      (cd "$MAIN" && "$PY" -m vibey_gh slots corpus --pool "$Q/scratch/turn-pool.jsonl" \
+      (cd "$MAIN" && "$PY" -m vibey.cli.gh slots corpus --pool "$Q/scratch/turn-pool.jsonl" \
         --out "$Q/scratch/slot-corpus.json")
     fi
-    (cd "$MAIN" && "$PY" -m vibey_gh slots calibrate --if-requested \
+    (cd "$MAIN" && "$PY" -m vibey.cli.gh slots calibrate --if-requested \
       --corpus "$Q/scratch/slot-corpus.json")
   } >> "$Q/scratch/slots-calibrate.log" 2>&1 \
     || echo "$(date -u +%FT%TZ) calibration did not finish; see scratch/slots-calibrate.log" | tee -a "$Q/progress.log"

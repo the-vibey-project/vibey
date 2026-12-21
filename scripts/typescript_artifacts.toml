@@ -22,12 +22,10 @@ source = "design/web/channel.ts"
 module = "script"
 targets = [
   "docs/javascripts/channel.js",
-  "docs/javascripts/channel.js",
   "docs/bootstrap/javascripts/channel.js",
   "docs/claudeloop/javascripts/channel.js",
   "docs/codexloop/javascripts/channel.js",
   "docs/qwenloop/javascripts/channel.js",
-  ".github/vibey-gh/release/channel.js",
   ".github/vibey-gh/release/channel.js",
 ]
 
@@ -37,7 +35,6 @@ source = "packaging/gh-web/math.ts"
 module = "script"
 targets = [
   "docs/javascripts/math.js",
-  ".github/vibey-gh/release/math.js",
   ".github/vibey-gh/release/math.js",
 ]
 
@@ -49,7 +46,6 @@ module = "script"
 targets = [
   "docs/javascripts/analytics.js",
   ".github/vibey-gh/release/analytics.js",
-  ".github/vibey-gh/release/analytics.js",
 ]
 
 [[artifact]]
@@ -57,7 +53,6 @@ source = "packaging/gh-web/consent.ts"
 module = "script"
 targets = [
   "docs/javascripts/consent.js",
-  ".github/vibey-gh/release/consent.js",
   ".github/vibey-gh/release/consent.js",
 ]
 

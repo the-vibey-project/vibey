@@ -89,29 +89,32 @@ def test_the_excluded_checks_are_the_gates_this_path_routes_around():
 
 def test_the_standalone_scope_is_the_historical_pattern_plus_this_module():
     assert GATE.scope_pattern(_config()) == (
-        r"^(\.github/workflows/|vibey_gh/templates/workflows/"
-        r"|vibey_gh/(automation_bootstrap|cli|install|merge_train|pr_automation)\.py$|test/)"
+        r"^(\.github/workflows/|src/vibey/infrastructure/gh/templates/workflows/"
+        r"|src/vibey/infrastructure/gh/(automation_bootstrap|install|merge_train|pr_automation)\.py$"
+        r"|src/vibey/cli/gh/cli\.py$|tests/infrastructure/gh/)"
     )
 
 
 def test_a_vendored_scope_is_anchored_at_self_source():
-    pattern = re.compile(GATE.scope_pattern(_config(self_source="src/vibey/infrastructure/gh")))
+    """A vendored copy carries the same one-package tree beneath its own prefix."""
+    pattern = re.compile(GATE.scope_pattern(_config(self_source="vendor/vibey")))
     for admitted in (
         ".github/workflows/ci.yml",
-        ".github/workflows/automation-bootstrap.yml",
-        "src/vibey/infrastructure/gh/templates/workflows/automation-bootstrap.yml",
-        "src/vibey/infrastructure/gh/automation_bootstrap.py",
-        "src/vibey/infrastructure/gh/install.py",
-        "tests/infrastructure/gh/test_templates.py",
+        "vendor/vibey/.github/workflows/automation-bootstrap.yml",
+        "vendor/vibey/src/vibey/infrastructure/gh/templates/workflows/automation-bootstrap.yml",
+        "vendor/vibey/src/vibey/infrastructure/gh/automation_bootstrap.py",
+        "vendor/vibey/src/vibey/infrastructure/gh/install.py",
+        "vendor/vibey/src/vibey/cli/gh/cli.py",
+        "vendor/vibey/tests/infrastructure/gh/test_templates.py",
     ):
         assert pattern.match(admitted), admitted
     for refused in (
-        "vibey_gh/install.py",
-        "test/test_templates.py",
-        "src/vibey/infrastructure/gh/install.pyc",
-        "src/vibey/infrastructure/gh/versioning.py",
-        "src/vibey_tools/ghost/test/test_x.py",
-        "src/vibey/cli/main.py",
+        "src/vibey/infrastructure/gh/install.py",
+        "tests/infrastructure/gh/test_templates.py",
+        "vendor/vibey/src/vibey/infrastructure/gh/install.pyc",
+        "vendor/vibey/src/vibey/infrastructure/gh/versioning.py",
+        "vendor/vibeyx/tests/infrastructure/gh/test_x.py",
+        "vendor/vibey/src/vibey/cli/main.py",
     ):
         assert not pattern.match(refused), refused
 
@@ -119,9 +122,9 @@ def test_a_vendored_scope_is_anchored_at_self_source():
 def test_every_ere_metacharacter_in_self_source_is_matched_literally():
     source = "tools/a.b+c[1](x)*?|^$"
     pattern = re.compile(GATE.scope_pattern(_config(self_source=source)))
-    assert pattern.match(f"{source}/test/test_x.py")
-    assert not pattern.match("tools/aXb+c[1](x)*?|^$/test/test_x.py")
-    assert not pattern.match("tools/a.bbc1x/test/test_x.py")
+    assert pattern.match(f"{source}/tests/infrastructure/gh/test_x.py")
+    assert not pattern.match("tools/aXb+c[1](x)*?|^$/tests/infrastructure/gh/test_x.py")
+    assert not pattern.match("tools/a.bbc1x/tests/infrastructure/gh/test_x.py")
 
 
 def test_self_source_cannot_open_a_github_expression_in_the_rendered_scope():

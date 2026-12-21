@@ -1,13 +1,12 @@
 ---
 description: Explains the design of the generated `claudeloop api ...` command tree — introspecting the anthropic SDK's resource class tree, binding methods to Typer commands, the --raw/--stream/--provider modifiers, and the CI drift gate that enforces 1:1 parity with the SDK. Use this whenever building or modifying src/claudeloop/infrastructure/api/ (introspect.py, binder, gateway, providers) or the generated CLI sub-app, whenever the user asks about the REST API surface, the anthropic SDK's endpoints, or "1:1 parity" / "drift gate" / "no gaps". Make sure to consult this before hand-writing any command under claudeloop api — every command in that namespace must be generated from SDK introspection, never hand-written one at a time, or the drift gate becomes meaningless and the "no gaps" claim becomes false.
-globs: src/claudeloop/infrastructure/api/**,src/claudeloop/cli/commands/**
+globs: src/vibey/infrastructure/claudeloop/**,src/vibey/cli/claudeloop/**
 alwaysApply: false
 ---
 
+> **Cursor rule mirror** of `.claude/skills/claudeloop-rest-surface/SKILL.md`. When this guidance changes, update Claude, Cursor, Codex, and Antigravity in the same PR.
+
 # claudeloop REST surface (generated, not hand-written)
-
-
-> **Cursor rule mirror** of `.claude/skills/claudeloop-rest-surface/SKILL.md`. When this guidance changes, update Claude skill, Cursor rule, and `.agents/skills/` in the same PR.
 
 `claudeloop api ...` covers all of the `anthropic` Python SDK's endpoint
 methods without a single one being hand-written. This is the load-bearing

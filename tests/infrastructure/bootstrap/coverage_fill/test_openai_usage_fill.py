@@ -67,7 +67,7 @@ def test_a_rate_limit_event_is_counted_even_when_alerting_is_broken(monkeypatch)
 
 def test_a_rate_limit_event_survives_its_own_bookkeeping_failing(monkeypatch):
     monkeypatch.setattr(ai, "bump_counter", MagicMock(side_effect=RuntimeError("counters down")))
-    ai.record_rate_limit_event("gpt-4o", source="header")  # must not raise
+    assert ai.record_rate_limit_event("gpt-4o", source="header") is None  # must not raise
 
 
 # ── TPM limits ─────────────────────────────────────────────────────────────
@@ -121,7 +121,7 @@ def test_acquire_lets_the_call_through_even_when_the_alert_fails(monkeypatch):
     monkeypatch.setattr(
         alerts, "alert_dev_team", MagicMock(side_effect=RuntimeError("alerting is down"))
     )
-    ai.acquire("gpt-4o", estimated_tokens=50, timeout=0.0)  # must not raise
+    assert ai.acquire("gpt-4o", estimated_tokens=50, timeout=0.0) is None  # must not raise
 
 
 def test_acquire_waits_then_gives_up_recording_the_wait_only_once(monkeypatch):
@@ -141,7 +141,7 @@ def test_acquire_never_propagates_a_failure_from_its_own_machinery(monkeypatch):
     monkeypatch.setattr(
         ai, "_tokens_in_window", MagicMock(side_effect=RuntimeError("state is corrupt"))
     )
-    ai.acquire("gpt-4o", estimated_tokens=50)  # must not raise
+    assert ai.acquire("gpt-4o", estimated_tokens=50) is None  # must not raise
 
 
 # ── pruning + snapshot ─────────────────────────────────────────────────────

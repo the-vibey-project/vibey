@@ -45,6 +45,9 @@ covers = [
   "conventional-commits.yml", "changelog.yml", "skip-markers.yml", "automation-bootstrap.yml",
   "vibey-architecture", "vibey-domain-model", "vibey-engine-adapters", "vibey-testing",
   "typesafe-ai",
+  "claudeloop-architecture", "claudeloop-domain-model", "claudeloop-agent-sdk",
+  "claudeloop-rest-surface", "codexloop-architecture", "codexloop-completion",
+  "codexloop-quota-and-capacity", "codexloop-rest-surface", "codexloop-run",
 ]
 
 [[prompt]]
@@ -61,7 +64,8 @@ gather = [
 ]
 covers = [
   "ci.yml", "branch-health.yml", "ruleset-drift.yml", "repository-profile.yml",
-  "documentation-deep-scan.yml", "self-healer.yml", "pin-freshness.yml", "vibey-quality-gates",
+  "documentation-deep-scan.yml", "self-healer.yml", "pin-freshness.yml", "api-drift.yml",
+  "vibey-quality-gates", "claudeloop-quality-gates", "claudeloop-testing", "codexloop-testing",
 ]
 
 [[prompt]]
@@ -80,6 +84,7 @@ gather = [
 covers = [
   "promote-to-main.yml", "vibey-engine.yml", "github-release.yml",
   "release-binaries.yml", "release-surfaces.yml", "vibey-releasing",
+  "claudeloop-releasing", "codexloop-releasing",
 ]
 
 [[prompt]]
@@ -107,7 +112,7 @@ gather = [
   "python scripts/paper_evidence.py",
   "git log --oneline -15 origin/develop -- docs README.md properdocs.yml",
 ]
-covers = ["docs-updater.yml"]
+covers = ["docs-updater.yml", "claudeloop-docs", "codexloop-docs"]
 
 # The backlog killer's prompt (ADR-0083): run every `[backlog_killer] interval_minutes` (90)
 # for the one issue `scripts/backlog_killer.py pick` chooses, never by the weekly run's whole

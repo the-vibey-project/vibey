@@ -24,7 +24,7 @@ def test_default_pair_is_exactly_never_workspace_write() -> None:
 
 
 def test_never_workspace_write_is_valid() -> None:
-    validate(ApprovalPolicy.NEVER, SandboxMode.WORKSPACE_WRITE)
+    assert validate(ApprovalPolicy.NEVER, SandboxMode.WORKSPACE_WRITE) is None
 
 
 def test_enum_values_are_codex_cli_strings() -> None:
@@ -46,7 +46,7 @@ def test_enum_values_are_codex_cli_strings() -> None:
 def test_non_dangerous_sandbox_is_valid_for_every_policy(
     policy: ApprovalPolicy, sandbox: SandboxMode
 ) -> None:
-    validate(policy, sandbox)
+    assert validate(policy, sandbox) is None
 
 
 @pytest.mark.parametrize("policy", list(ApprovalPolicy))

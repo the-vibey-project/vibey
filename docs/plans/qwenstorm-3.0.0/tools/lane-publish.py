@@ -358,7 +358,7 @@ def provenance_trailer() -> str:
     """
     code, out = run(["vibey-gh", "trailer"], MAIN, timeout=120)
     if code or not out.strip():
-        code, out = run([sys.executable, "-m", "vibey_gh", "trailer"], MAIN, timeout=120)
+        code, out = run([sys.executable, "-m", "vibey.cli.gh", "trailer"], MAIN, timeout=120)
     line = out.strip().splitlines()[-1] if out.strip() else ""
     return line if line.startswith("Made-With:") else ""
 

@@ -10,10 +10,17 @@ on:
 permissions:
   contents: read
 
+# A superseded pull-request commit's run is measurement nobody will read (12.g); a push to a
+# protected branch is never cancelled, so a merged commit always carries this conclusion.
+concurrency:
+  group: api-drift-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   parity:
     name: MCP, API, CLI, SDK, and webhook parity
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5

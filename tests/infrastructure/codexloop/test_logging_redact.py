@@ -135,7 +135,7 @@ async def test_sleeper_is_noop_when_target_is_in_the_past() -> None:
 
 async def test_sleeper_defaults_to_system_clock() -> None:
     sleeper = AnyioSleeper()
-    await sleeper.sleep_until(datetime.now(UTC) - timedelta(seconds=1))
+    assert (await sleeper.sleep_until(datetime.now(UTC) - timedelta(seconds=1))) is None
 
 
 def test_configure_logging_writes_json_file(tmp_path: Path) -> None:
@@ -160,7 +160,7 @@ def test_structlog_app_logger_bind_and_levels() -> None:
         logger.info("info.event")
         logger.warning("warn.event")
         logger.error("error.event")
-        bound.info("bound.event")
+        assert bound.info("bound.event") is None
     finally:
         logging.getLogger().handlers.clear()
 

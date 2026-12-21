@@ -66,7 +66,7 @@ class TestStructlogAppLogger:
             adapter.debug("d")
             adapter.info("i")
             adapter.warning("w")
-            adapter.error("e")
+            assert adapter.error("e") is None
         finally:
             logging.getLogger().handlers.clear()
 
@@ -87,7 +87,7 @@ class TestNullAppLogger:
         logger.debug("d")
         logger.info("i")
         logger.warning("w")
-        logger.error("e")
+        assert logger.error("e") is None
 
     def test_bind_returns_same_type(self) -> None:
         logger = NullAppLogger()

@@ -5,9 +5,6 @@ description: Explains how claudeloop integrates with claude-agent-sdk (ClaudeAge
 
 # claudeloop + claude-agent-sdk integration
 
-
-> **Codex skill mirror** of `.claude/skills/claudeloop-agent-sdk/SKILL.md`. When this guidance changes, update Claude skill, Cursor rule, and `.agents/skills/` in the same PR.
-
 `infrastructure/agent/` is the only place `claude_agent_sdk`
 may be imported — see the `claudeloop-architecture` skill for the enforced
 onion rule. This skill covers the SDK integration specifics; consult

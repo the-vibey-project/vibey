@@ -45,15 +45,12 @@ MATRICES_TOML = REPO / ".github" / "ci-matrices.toml"
 AREA_JOBS: dict[str, tuple[str, ...]] = {
     "noloss": ("uv-lock", "lint"),
     "postgres-compatibility": ("uv-lock", "lint"),
-    "tools": ("uv-lock", "lint"),
-    "tools-lint": ("uv-lock", "lint"),
     "docs": ("uv-lock", "lint"),
     "image": ("lint",),
     "cluster-smoke": ("lint",),
     "chart": (),
 }
 MATRIX_JOBS = {
-    "tools": "tools",
     "postgres-compatibility": "postgres",
 }
 # `ci-result` is the one job that must run after a failure: its `always()` is the point.
@@ -66,9 +63,7 @@ PLAN_OUTPUTS = (
     "areas",
     "full",
     "tier",
-    "tools_any",
     "postgres_any",
-    "tools_matrix",
     "postgres_matrix",
 )
 
@@ -433,14 +428,10 @@ def test_the_job_reads_its_matrix_from_the_plan(job: str) -> None:
     output = MATRIX_JOBS[job]
     strategy = _jobs()[job]["strategy"]
     reads = f"fromJSON(needs.plan.outputs.{output}_matrix"
-    if job == "tools":
-        # Too long to repeat as a literal fallback (the expression limit is 21,000 characters).
-        assert strategy["matrix"] == f"${{{{ {reads}) }}}}"
-    else:
-        # A plan that dies before its first step leaves the output empty and `fromJSON('')`
-        # fails the job: fall back to the full literal, the one the defaults step writes.
-        literal = json.dumps({"include": CiMatrixRows.full(job)}, separators=(",", ":"))
-        assert strategy["matrix"] == f"${{{{ {reads} || '{literal}') }}}}"
+    # A plan that dies before its first step leaves the output empty and `fromJSON('')`
+    # fails the job: fall back to the full literal, the one the defaults step writes.
+    literal = json.dumps({"include": CiMatrixRows.full(job)}, separators=(",", ":"))
+    assert strategy["matrix"] == f"${{{{ {reads} || '{literal}') }}}}"
     assert strategy["fail-fast"] is False
 
 
@@ -523,7 +514,7 @@ def test_the_if_replaces_the_implicit_success_without_losing_the_chain(job: str)
     assert area, f"{job}: no area clause"
     if job in MATRIX_JOBS:
         # The `<job>_any` output IS the area test of a matrix job: the CLI folds the areas and
-        # `select_on` into it (a docs change selects the tools whose suites read the docs), and
+        # `select_on` into it and
         # it is the guard that keeps an empty matrix away from `strategy`.
         guard = f"(needs.plan.outputs.{MATRIX_JOBS[job]}_any != 'false')"
         assert guard in area, f"{job}: the `_any` guard is missing ({area})"
@@ -560,7 +551,7 @@ def test_with_the_default_outputs_every_dependant_runs(job: str) -> None:
 @pytest.mark.parametrize("job", sorted(AREA_JOBS))
 def test_a_partial_plan_still_fails_open(job: str) -> None:
     # The CLI printed some keys and not others (a crash mid-write).
-    for keep in ("full", "areas", "tools_any"):
+    for keep in ("full", "areas", "postgres_any"):
         partial = {keep: _default_outputs()[keep]}
         assert _runs(job, partial), f"{job} with only {keep!r}"
 
@@ -633,7 +624,7 @@ def test_every_job_runs_when_and_only_when_a_declared_area_of_it_changed(path: s
     )
 
 
-@pytest.mark.parametrize("pair", [("python", "docs"), ("tools", "deploy")])
+@pytest.mark.parametrize("pair", [("python", "docs"), ("python", "deploy")])
 def test_the_union_of_two_areas_runs_the_union_of_their_jobs(pair: tuple[str, str]) -> None:
     samples = {area: _declared()["areas"][area]["paths"][0].replace("**", "s.txt") for area in pair}
     outputs = _outputs_for(list(samples.values()))
@@ -642,10 +633,22 @@ def test_the_union_of_two_areas_runs_the_union_of_their_jobs(pair: tuple[str, st
     assert _would_run(outputs) == expected
 
 
-def test_a_gh_tenant_change_selects_the_tools_jobs() -> None:
-    outputs = _outputs_for(["src/vibey/infrastructure/gh/advisories.py"])
+@pytest.mark.parametrize(
+    "path",
+    [
+        "src/vibey/infrastructure/gh/advisories.py",
+        "src/vibey/domain/qwenloop/x.py",
+        "src/vibey/infrastructure/skills/x.py",
+        "src/vibey/capabilities/runners/x.py",
+    ],
+)
+def test_a_change_inside_a_former_tenants_context_is_an_ordinary_python_change(path: str) -> None:
+    # There is one package (ADR-0115): the contexts that were tenants are not areas of their
+    # own, and no per-tenant job exists, so their sources run the python jobs like any other.
+    outputs = _outputs_for([path])
     assert outputs["full"] == "false"
-    assert {"tools", "tools-lint"} <= _would_run(outputs)
+    assert json.loads(outputs["areas"]) == ["python"]
+    assert {"noloss", "postgres-compatibility"} <= _would_run(outputs)
 
 
 def test_a_deploy_only_diff_runs_the_postgres_matrix() -> None:
@@ -673,17 +676,9 @@ def test_the_dockerfiles_copied_files_exist() -> None:
 def test_a_docs_only_diff_skips_the_heavy_jobs() -> None:
     outputs = _outputs_for(["docs/guides/getting-started.md"])
     assert outputs["full"] == "false"
-    ran = _would_run(outputs)
-    # `tools` runs three PR rows: the suites of vibey-gh and vibey-skills read the root docs,
-    # so the area map selects them on a docs change (.github/ci-matrices.toml `select_on`), and
-    # vibey-bootstrap installs vibey-gh from the tree, so it rides along. `docs` is the strict
-    # site build, the one job that exists to check exactly this diff.
-    assert ran == {"tools", "docs"}
-    assert [row["package"] for row in json.loads(outputs["tools_matrix"])["include"]] == [
-        "vibey-gh",
-        "vibey-skills",
-        "vibey-bootstrap",
-    ]
+    # `docs` is the strict site build, the one job that exists to check exactly this diff.
+    assert _would_run(outputs) == {"docs"}
+    assert outputs["postgres_any"] == "false"
 
 
 def test_a_python_only_diff_runs_the_python_jobs_and_the_image() -> None:
@@ -692,7 +687,6 @@ def test_a_python_only_diff_runs_the_python_jobs_and_the_image() -> None:
     assert _would_run(outputs) == {
         "noloss",
         "postgres-compatibility",
-        "tools-lint",
         "image",
         "cluster-smoke",
         "chart",
@@ -700,28 +694,6 @@ def test_a_python_only_diff_runs_the_python_jobs_and_the_image() -> None:
     assert [row["postgres"] for row in json.loads(outputs["postgres_matrix"])["include"]] == [
         14,
         18,
-    ]
-
-
-def test_a_tools_only_diff_runs_the_tools_jobs_and_not_the_rest() -> None:
-    outputs = _outputs_for(["src/vibey/domain/qwenloop/qwenloop/x.py"])
-    assert outputs["full"] == "false"
-    ran = _would_run(outputs)
-    assert {"tools", "tools-lint", "image", "cluster-smoke", "chart"} <= ran
-    assert not ran & {"noloss", "postgres-compatibility"}
-    assert [row["package"] for row in json.loads(outputs["tools_matrix"])["include"]] == [
-        "qwenloop"
-    ]
-
-
-def test_a_gh_only_diff_adds_the_client_jobs_that_install_vibey_gh() -> None:
-    outputs = _outputs_for(["src/vibey/infrastructure/gh/x.py"])
-    ran = _would_run(outputs)
-    assert {"tools", "tools-lint"} <= ran
-    # vibey-bootstrap installs vibey-gh from the tree, so a vibey-gh change selects both.
-    assert [row["package"] for row in json.loads(outputs["tools_matrix"])["include"]] == [
-        "vibey-gh",
-        "vibey-bootstrap",
     ]
 
 

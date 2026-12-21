@@ -5,9 +5,6 @@ description: Covers how to run and FIX every quality gate in this repo — ruff 
 
 # claudeloop quality gates — run and fix
 
-
-> **Codex skill mirror** of `.claude/skills/claudeloop-quality-gates/SKILL.md`. When this guidance changes, update Claude skill, Cursor rule, and `.agents/skills/` in the same PR.
-
 ## The full set, in the order CI runs them
 
 ```bash

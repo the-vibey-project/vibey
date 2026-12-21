@@ -317,7 +317,7 @@ class CheckParser:
 
         Every path a check block names is resolved through here, so a spec can move a check
         around inside its own lane and nowhere else. `..` is allowed precisely because it is
-        checked afterwards: `cd ../../..` out of a tenant lands back on the lane root, which is
+        checked afterwards: `cd ../../../..` out of src/vibey/infrastructure/gh lands back on the lane root, which is
         the whole point, while one `..` too many lands outside and is refused.
         """
         candidate = (base / target).resolve()

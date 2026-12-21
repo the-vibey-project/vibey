@@ -13,8 +13,8 @@ NO_PLURAL_SELF = "for yourself alone"
 THINKING_CHANNEL = "hidden thinking and reasoning channel"
 RUNTIME_BOUNDARIES = (
     "scripts/continuation_prompts.py",
-    "src/vibey/infrastructure/engines/ollama_chat.py",
-    "src/vibey/infrastructure/engines/loop_process_adapter.py",
+    "src/vibey/infrastructure/engine/engines/ollama_chat.py",
+    "src/vibey/infrastructure/engine/engines/loop_process_adapter.py",
     "src/vibey/infrastructure/claudeloop/agent/options.py",
     "src/vibey/application/codexloop/runner.py",
     "src/vibey/application/qwenloop/runner.py",
@@ -22,11 +22,7 @@ RUNTIME_BOUNDARIES = (
 )
 WORKFLOW_PROMPTS = (
     ".github/workflows/pr-review.yml",
-    ".github/workflows/conversation.yml",
-    ".github/workflows/documentation.yml",
-    ".github/workflows/issue-automation.yml",
     ".github/workflows/pr-review.yml",
-    ".github/workflows/release-repair.yml",
     "src/vibey/infrastructure/gh/templates/workflows/conversation.yml",
     "src/vibey/infrastructure/gh/templates/workflows/documentation.yml",
     "src/vibey/infrastructure/gh/templates/workflows/issue-automation.yml",

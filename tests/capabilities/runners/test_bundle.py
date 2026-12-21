@@ -389,8 +389,10 @@ _VALUES = st.recursive(
 @settings(max_examples=300, deadline=None)
 @given(raw=st.dictionaries(st.sampled_from(KEYS), _VALUES, max_size=5))
 def test_any_table_is_a_bundle_or_a_bundle_error(raw: dict[str, object]) -> None:
+    spec = None
     with contextlib.suppress(BundleError):  # anything else escaping fails the property
-        BundleSpec.from_mapping(raw)
+        spec = BundleSpec.from_mapping(raw)
+    assert spec is None or isinstance(spec, BundleSpec)
 
 
 @pytest.mark.parametrize(

@@ -4,10 +4,9 @@ globs: docs/**,README.md,**/man_page.py,CLAUDE.md,AGENTS.md
 alwaysApply: false
 ---
 
+> **Cursor rule mirror** of `.claude/skills/claudeloop-docs/SKILL.md`. When this guidance changes, update Claude, Cursor, Codex, and Antigravity in the same PR.
+
 # claudeloop documentation
-
-
-> **Cursor rule mirror** of `.claude/skills/claudeloop-docs/SKILL.md`. When this guidance changes, update Claude skill, Cursor rule, and `.agents/skills/` in the same PR.
 
 ## Where content belongs — the decision table
 

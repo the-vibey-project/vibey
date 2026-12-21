@@ -78,22 +78,40 @@ SCRIPT = "scripts/paper_figures.py"
 BRANCHES_CONFIG = ".vibey-gh.toml"
 DEFAULT_INTEGRATION_BRANCH = "develop"
 DEFAULT_REMOTE = "origin"
-# Each package as (name, source directory, project directory). The project directory holds
-# the package's pyproject.toml, whose pytest `testpaths` say where its suite lives: for the
-# orchestrator that is the repository root's `tests/`, outside `src/vibey`, and a count taken
-# from the source directory alone would credit it with no tests at all.
-PACKAGES: tuple[tuple[str, str, str], ...] = (
+# Each package as (name, source directory, project directory) at a revision from before the
+# one-package tree (ADR-0115), when each was a workspace member of its own. The project
+# directory holds the package's pyproject.toml, whose pytest `testpaths` say where its suite
+# lives: for the orchestrator that is the repository root's `tests/`, outside `src/vibey`, and
+# a count taken from the source directory alone would credit it with no tests at all. The
+# history figures are pinned to a revision, so a revision from that era is read with this table.
+TENANT_PACKAGES: tuple[tuple[str, str, str], ...] = (
     ("vibey", "src/vibey", ""),
-    ("vibey-gh", "src/vibey/infrastructure/gh", "src/vibey/infrastructure/gh"),
-    ("claudeloop", "src/vibey/domain/claudeloop", "src/vibey/domain/claudeloop"),
-    ("vibey-bootstrap", "src/vibey/infrastructure/bootstrap", "src/vibey/infrastructure/bootstrap"),
+    ("vibey-gh", "src/vibey_tools/gh", "src/vibey_tools/gh"),
+    ("claudeloop", "src/vibey_runners/claude", "src/vibey_runners/claude"),
+    ("vibey-bootstrap", "src/vibey_tools/bootstrap", "src/vibey_tools/bootstrap"),
     ("agyloop", "src/vibey_runners/agy", "src/vibey_runners/agy"),
-    ("codexloop", "src/vibey/domain/codexloop", "src/vibey/domain/codexloop"),
+    ("codexloop", "src/vibey_runners/codex", "src/vibey_runners/codex"),
     ("cursorloop", "src/vibey_runners/cursor", "src/vibey_runners/cursor"),
-    ("qwenloop", "src/vibey/domain/qwenloop", "src/vibey/domain/qwenloop"),
-    ("vibey-skills", "src/vibey/infrastructure/skills", "src/vibey/infrastructure/skills"),
-    ("runners-common", "src/vibey/capabilities/runners", "src/vibey/capabilities/runners"),
+    ("qwenloop", "src/vibey_runners/qwen", "src/vibey_runners/qwen"),
+    ("vibey-skills", "src/vibey_tools/skills", "src/vibey_tools/skills"),
+    ("runners-common", "src/vibey_runners/common", "src/vibey_runners/common"),
 )
+# From the one-package tree on, a package is a context: `src/vibey/<layer>/<context>/` and its
+# mirror `tests/<layer>/<context>/`, as (name, context). The tests sit beside the code in the
+# one `tests/` tree, so no package carries a suite of its own; what no other context claims
+# (`tests/` beside the layers' own folders) is the orchestrator's.
+CONTEXT_PACKAGES: tuple[tuple[str, str], ...] = (
+    ("vibey", "engine"),
+    ("vibey-gh", "gh"),
+    ("claudeloop", "claudeloop"),
+    ("vibey-bootstrap", "bootstrap"),
+    ("codexloop", "codexloop"),
+    ("qwenloop", "qwenloop"),
+    ("vibey-skills", "skills"),
+    ("runners-common", "runners"),
+)
+# A revision belongs to the one-package era when the claudeloop context exists as a directory.
+_ONE_TREE_MARKER = "src/vibey/domain/claudeloop/"
 LAYERS: tuple[str, ...] = ("domain", "application", "infrastructure", "cli", "tui")
 _MARKER = re.compile(
     r"<!-- BEGIN GENERATED figure:(?P<name>[a-z0-9-]+) rev:(?P<rev>[0-9a-f]+)"
@@ -524,17 +542,41 @@ class CodebaseShape(FigureSourceInterface):
             if re.search(r"(^|/)tests?/", path):
                 tests_by_path[path] = len(_TEST_DEF.findall(content))
         packages = []
-        for name, source, project in PACKAGES:
-            roots = [source, *self._test_roots(project)]
-            inside = [p for p in paths if any(p.startswith(root + "/") for root in roots)]
-            packages.append(
-                {
-                    "package": name,
-                    "lines": sum(lines_by_path[p] for p in inside),
-                    "tests": sum(tests_by_path.get(p, 0) for p in inside),
-                    "suites": [root for root in roots[1:] if not root.startswith(source + "/")],
-                }
+        if any(p.startswith(_ONE_TREE_MARKER) for p in paths):
+            others = re.compile(
+                "^(?:src/vibey|tests)/[a-z]+/(?:"
+                + "|".join(re.escape(c) for _, c in CONTEXT_PACKAGES if c != "engine")
+                + ")/"
             )
+            for name, context in CONTEXT_PACKAGES:
+                belongs = re.compile(rf"^(?:src/vibey|tests)/[a-z]+/{re.escape(context)}/")
+                # The orchestrator's own tests sit in `tests/` outside any other context.
+                inside = [
+                    p
+                    for p in paths
+                    if belongs.match(p)
+                    or (context == "engine" and p.startswith("tests/") and not others.match(p))
+                ]
+                packages.append(
+                    {
+                        "package": name,
+                        "lines": sum(lines_by_path[p] for p in inside),
+                        "tests": sum(tests_by_path.get(p, 0) for p in inside),
+                        "suites": [],
+                    }
+                )
+        else:
+            for name, source, project in TENANT_PACKAGES:
+                roots = [source, *self._test_roots(project)]
+                inside = [p for p in paths if any(p.startswith(root + "/") for root in roots)]
+                packages.append(
+                    {
+                        "package": name,
+                        "lines": sum(lines_by_path[p] for p in inside),
+                        "tests": sum(tests_by_path.get(p, 0) for p in inside),
+                        "suites": [root for root in roots[1:] if not root.startswith(source + "/")],
+                    }
+                )
         layers = {
             layer: sum(lines_by_path[p] for p in paths if p.startswith(f"src/vibey/{layer}/"))
             for layer in LAYERS

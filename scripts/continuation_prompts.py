@@ -611,12 +611,12 @@ class GroundingRule(GroundingRuleInterface):
     )
     # Options that let the command choose what a "run" means: another ini (`-c`, `-o`) can
     # rewrite the collection, and `-p <module>` imports a plugin the patch may have written to
-    # skip everything. The one config allowed is the tools' own; `-p no:<plugin>` only turns
+    # skip everything. The one config allowed is the repository's own `pyproject.toml`; `-p no:<plugin>` only turns
     # one off.
     REWRITES_THE_RUN = re.compile(
         r"(^|\s)(-o|--override-ini)(\s|=)"
         r"|(^|\s)-p\s*(?!no:)\S"
-        r"|(^|\s)(-c|--config-file)(\s|=)(?!src/vibey/infrastructure/gh/pyproject\.toml(\s|$))"
+        r"|(^|\s)(-c|--config-file)(\s|=)(?!pyproject\.toml(\s|$))"
         r"|(^|\s)--rootdir"
     )
 

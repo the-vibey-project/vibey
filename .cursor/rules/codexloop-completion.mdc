@@ -13,9 +13,9 @@ alwaysApply: false
 ## CompletionVerdict variants
 
 ```python
-Done                     # task fully complete
-Continue                 # remaining: list[str]
-Blocked                  # reason: str — human intervention needed
+Done  # task fully complete
+Continue  # remaining: list[str]
+Blocked  # reason: str — human intervention needed
 ```
 
 ## Three-layer evaluation

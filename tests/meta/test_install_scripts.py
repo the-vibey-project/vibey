@@ -77,8 +77,8 @@ def test_the_line_full_reads_is_the_line_vibey_install_database_prints() -> None
     that command printing it differently would leave the doctor and the closing lines without it."""
     from vibey.cli.engine import local_install
 
-    printed = (REPO / "src/vibey/cli/local_install.py").read_text(encoding="utf-8")
-    assert 'f"  export VIBEY_PG_URL={names.app_dsn}"' in printed, local_install.__file__
+    printed = Path(local_install.__file__).read_text(encoding="utf-8")
+    assert 'f"  export VIBEY_PG_URL={names.app_dsn}"' in printed
     assert "s/^ *\\(export VIBEY_PG_URL=[^ ]*\\)$/\\1/p" in INSTALL
 
 

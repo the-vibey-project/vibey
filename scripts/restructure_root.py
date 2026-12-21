@@ -209,6 +209,7 @@ class RestructureRoot(RestructureRootInterface):
         ]
 
     def _git(self, *args: str) -> None:
+        # push-gate: not a push (only ever run with local, history-rewriting-free subcommands)
         subprocess.run(["git", *args], cwd=self._repository, check=True, capture_output=True)  # noqa: S603,S607
 
     def _rewrite(self, moves: Mapping[str, str]) -> None:

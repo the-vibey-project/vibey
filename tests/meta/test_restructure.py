@@ -47,10 +47,10 @@ CONFIG = {
 
 FILES = {
     "src/vibey/__init__.py": '__version__ = "1"\n',
-    "src/vibey/bootstrap.py": "from vibey.domain.engine import plan\n\n\ndef build():\n    return plan\n",
+    "src/vibey/bootstrap.py": "from vibey.domain import plan\n\n\ndef build():\n    return plan\n",
     "src/vibey/domain/__init__.py": "",
     "src/vibey/domain/plan.py": "class Plan:\n    pass\n",
-    "src/vibey/application/run.py": "from vibey.domain.engine.plan import Plan\nTARGET = 'vibey.domain.engine.plan.Plan'\n",
+    "src/vibey/application/run.py": "from vibey.domain.plan import Plan\nTARGET = 'vibey.domain.plan.Plan'\n",
     "src/loop/loop/__init__.py": '"""loop."""\n\n__version__ = "9"\n',
     "src/loop/loop/domain/__init__.py": "",
     "src/loop/loop/domain/plan.py": "class LoopPlan:\n    pass\n",
@@ -108,12 +108,12 @@ def test_new_package_directories_get_empty_inits(applied: tuple[Path, list[str]]
 def test_dotted_names_are_renamed_in_code_and_strings(applied: tuple[Path, list[str]]) -> None:
     root, _ = applied
     run = (root / "src/vibey/application/engine/run.py").read_text()
-    assert "from vibey.domain.engine.engine.plan import Plan" in run
-    assert "'vibey.domain.engine.engine.plan.Plan'" in run
+    assert "from vibey.domain.engine.plan import Plan" in run
+    assert "'vibey.domain.engine.plan.Plan'" in run
     test = (root / "tests/test_x.py").read_text()
-    assert "import vibey.domain.engine.loop.plan as p" in test
-    assert "mock.patch('vibey.infrastructure.engine.tool.checks.VALUE')" in test
-    assert 'loop = "vibey.cli.engine.loop.app:main"' in (root / "pyproject.toml").read_text()
+    assert "import vibey.domain.loop.plan as p" in test
+    assert "mock.patch('vibey.infrastructure.tool.checks.VALUE')" in test
+    assert 'loop = "vibey.cli.loop.app:main"' in (root / "pyproject.toml").read_text()
 
 
 def test_a_from_root_import_is_split_by_where_each_name_lands(
@@ -121,12 +121,12 @@ def test_a_from_root_import_is_split_by_where_each_name_lands(
 ) -> None:
     root, _ = applied
     cli = (root / "src/vibey/cli/tool/cli.py").read_text()
-    assert "from vibey.infrastructure.engine.tool import checks, cli_helpers" in cli
-    assert "from vibey.bootstrap.engine.bootstrap.tool.package_facade import VALUE" in cli
-    assert "from vibey.domain.engine.loop import plan" not in cli
+    assert "from vibey.infrastructure.tool import checks, cli_helpers" in cli
+    assert "from vibey.bootstrap.tool.package_facade import VALUE" in cli
+    assert "from vibey.domain.loop import plan" not in cli
     assert "from loop import __version__" not in (root / "src/vibey/cli/loop/app.py").read_text()
     assert (
-        "from vibey.bootstrap.engine.bootstrap.loop.package_facade import __version__"
+        "from vibey.bootstrap.loop.package_facade import __version__"
         in (root / "src/vibey/cli/loop/app.py").read_text()
     )
 
@@ -134,10 +134,8 @@ def test_a_from_root_import_is_split_by_where_each_name_lands(
 def test_relative_imports_are_made_absolute_then_renamed(applied: tuple[Path, list[str]]) -> None:
     root, _ = applied
     bootstrap = (root / "src/vibey/bootstrap/loop/bootstrap.py").read_text()
-    assert (
-        "from vibey.bootstrap.engine.bootstrap.loop.package_facade import __version__" in bootstrap
-    )
-    assert "from vibey.domain.engine.loop import plan" in bootstrap
+    assert "from vibey.bootstrap.loop.package_facade import __version__" in bootstrap
+    assert "from vibey.domain.loop import plan" in bootstrap
 
 
 def test_a_package_name_in_prose_that_is_not_an_attribute_is_left_alone(
@@ -146,7 +144,7 @@ def test_a_package_name_in_prose_that_is_not_an_attribute_is_left_alone(
     root, _ = applied
     helpers = (root / "src/vibey/infrastructure/tool/cli_helpers.py").read_text()
     assert "'loop.toml and tool.checks'" in helpers.replace(
-        "vibey.infrastructure.engine.tool.checks", "tool.checks"
+        "vibey.infrastructure.tool.checks", "tool.checks"
     )
     assert "loop.toml" in helpers
 
@@ -162,7 +160,7 @@ def test_historical_records_and_prose_are_not_rewritten(applied: tuple[Path, lis
 def test_the_engine_root_keeps_its_own_attribute_imports(applied: tuple[Path, list[str]]) -> None:
     root, _ = applied
     assert (root / "src/vibey/bootstrap/engine/bootstrap.py").read_text().splitlines()[0] == (
-        "from vibey.domain.engine.engine import plan"
+        "from vibey.domain.engine import plan"
     )
 
 

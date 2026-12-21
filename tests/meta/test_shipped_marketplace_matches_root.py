@@ -19,7 +19,7 @@ from typing import Any
 
 REPO = Path(__file__).resolve().parents[2]
 ROOT_MANIFEST = REPO / ".claude-plugin" / "marketplace.json"
-PACKAGED = REPO / "src" / "vibey_tools" / "skills" / "packaged" / "marketplace.json"
+PACKAGED = REPO / "packaging" / "marketplace.packaged.json"
 
 
 def _load(path: Path) -> dict[str, Any]:
@@ -57,7 +57,7 @@ def test_the_wheel_maps_every_root_plugin_tree_and_the_packaged_manifest() -> No
         "build"
     ]["targets"]["wheel"]["force-include"]
     shipped = {source for source, target in include.items()}
-    target = "vibey_skills/marketplace/plugins"
+    target = "vibey/infrastructure/skills/marketplace/plugins"
     folders = {
         PurePosixPath(p["source"]).parent.as_posix().removeprefix("./")
         for p in _load(ROOT_MANIFEST)["plugins"]
@@ -66,7 +66,10 @@ def test_the_wheel_maps_every_root_plugin_tree_and_the_packaged_manifest() -> No
         assert include.get(folder) == target, folder
     packaged = PACKAGED.relative_to(REPO).as_posix()
     assert packaged in shipped
-    assert include[packaged] == "vibey_skills/marketplace/.claude-plugin/marketplace.json"
+    assert (
+        include[packaged]
+        == "vibey/infrastructure/skills/marketplace/.claude-plugin/marketplace.json"
+    )
 
 
 def test_the_packaged_manifest_is_exactly_the_fresh_rendering() -> None:

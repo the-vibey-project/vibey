@@ -16,6 +16,7 @@ import pytest
 from vibey.domain.engine.engine import EngineAffordances, EngineDescriptor, EngineId, PluginSystem
 from vibey.infrastructure.engine.engines.descriptors import ALL_DESCRIPTORS, BY_ENGINE_ID
 
+from .loop_runner_facts import _SKILLS_CONTEXT_SOURCE as SKILLS_CONTEXT_SOURCE
 from .loop_runner_facts import RUNNER_FACTS, RunnerFact
 
 REPO = Path(__file__).resolve().parents[2]
@@ -104,7 +105,11 @@ def test_gptossloop_and_qwenloop_share_every_snapshot_fact() -> None:
     for capability in ("plugins", "skills", "mcp"):
         needles = {needle for cap, _, needle in gptoss if cap == capability}
         assert '"--capabilities"' in needles, capability
-    assert all(not source.startswith("src/vibey/") for cap, source, _ in gptoss if cap == "plugins")
+    assert all(
+        source != SKILLS_CONTEXT_SOURCE and "/qwenloop/" in source
+        for cap, source, _ in gptoss
+        if cap == "plugins"
+    )
     for engine in (EngineId.GPTOSSLOOP, EngineId.QWENLOOP):
         assert BY_ENGINE_ID[engine].affordances.plugins is PluginSystem.VIBEY_BUNDLE
 

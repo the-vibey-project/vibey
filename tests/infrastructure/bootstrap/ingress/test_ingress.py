@@ -82,7 +82,7 @@ class TestSizeCap:
             enforce_size_cap(size_bytes=200_000_000, cap_bytes=150_000_000, filename="x.pdf")
 
     def test_under_cap_passes(self) -> None:
-        enforce_size_cap(size_bytes=100, cap_bytes=200, filename="x.pdf")
+        assert enforce_size_cap(size_bytes=100, cap_bytes=200, filename="x.pdf") is None
 
     def test_bumps_counter(self) -> None:
         with pytest.raises(OversizedAttachmentError):
@@ -122,7 +122,7 @@ class TestZipSafety:
 
     def test_under_limits_passes(self) -> None:
         zf = self._zip_with_entries(3)
-        enforce_zip_safety_limits(zf, filename="x.zip")
+        assert enforce_zip_safety_limits(zf, filename="x.zip") is None
 
 
 class TestClassifierPipeline:

@@ -114,7 +114,7 @@ good ones.
 |---|---|
 | A review waits for a recorded answer and never blocks a worker | [ADR-0009](../../architecture/decisions/0009-human-gates-are-parked-jobs.md) |
 | Evidence for one commit never authorizes another | [Exact-head evaluation](../../paper.md#exact-head-evaluation-and-the-release-calculus); [vibey-gh's theory](https://github.com/the-vibey-project/vibey/blob/develop/docs/gh/theory.md#the-exact-head-invariant) |
-| vibey opens a draft pull request only when `[publish]` says so | [`[publish]`](../../reference/configuration.md#publish); [`publish.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/domain/publish.py) |
+| vibey opens a draft pull request only when `[publish]` says so | [`[publish]`](../../reference/configuration.md#publish); [`publish.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/domain/engine/publish.py) |
 | Strangers' pull requests are never merged unattended | [ADR-0053](../../architecture/decisions/0053-the-unattended-run-admits-no-stranger.md); [`merge_train.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/infrastructure/gh/merge_train.py) |
 | Branch rules are declared in the repository | [ADR-0036](../../architecture/decisions/0036-the-merge-queue-is-declared-not-clicked.md) |
 | vibey's own layers merge only at 100% branch coverage | [ADR-0023](../../architecture/decisions/0023-four-layers-four-floors.md) |

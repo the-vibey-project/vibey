@@ -655,7 +655,7 @@ packaged = "packaging/marketplace.packaged.json"
 [documentation]
 # Governance in plain sight (sub-doctrine 7.b): the canon is published on every channel site,
 # in the book, and linked from every page, from its single source in the absorbed vibey-gh.
-governance_source = "docs/gh"
+governance_source = "docs/governance"
 corpus_index = "docs/governance/corpus-index.json"
 # The research paper and the architecture pages carry LaTeX; render it on the site.
 math = true
@@ -750,7 +750,7 @@ require_all_gates = true
 
 forbidden_paths = [
   # The governance corpus, and the index that proves it has not been altered.
-  "docs/gh/**",
+  "docs/governance/**",
   "docs/governance/corpus-index.json",
 
   # This grant. An approver may not widen its own mandate.

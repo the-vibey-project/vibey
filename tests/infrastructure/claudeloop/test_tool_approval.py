@@ -106,4 +106,4 @@ class TestToolApprovalGate:
 
     def test_resolve_deny_with_empty_reason(self) -> None:
         gate = ToolApprovalGate()
-        gate.resolve("r1", allow=False)
+        assert gate.resolve("r1", allow=False) is True

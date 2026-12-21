@@ -5,9 +5,6 @@ description: Explains claudeloop's onion architecture — the four layers (domai
 
 # claudeloop architecture
 
-
-> **Codex skill mirror** of `.claude/skills/claudeloop-architecture/SKILL.md`. When this guidance changes, update Claude skill, Cursor rule, and `.agents/skills/` in the same PR.
-
 `claudeloop` is a strict onion / ports-and-adapters design. Dependencies
 point inward only. This is enforced in CI and pre-commit by `import-linter`,
 not by convention — a violation fails with a named contract error, not a

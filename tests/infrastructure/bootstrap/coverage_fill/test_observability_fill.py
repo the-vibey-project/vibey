@@ -62,7 +62,7 @@ def test_recording_progress_survives_a_broken_state_lock(monkeypatch):
     broken.__enter__ = MagicMock(side_effect=RuntimeError("lock is wedged"))
     monkeypatch.setattr(hb, "_state_lock", broken)
     hb.record_message_settled()  # must not raise
-    hb.record_consumer_iteration()  # must not raise
+    assert hb.record_consumer_iteration() is None  # must not raise
 
 
 def test_recording_an_iteration_logs_at_debug(caplog):
@@ -247,14 +247,17 @@ def test_the_error_alert_never_breaks_the_raising_path(monkeypatch):
     monkeypatch.setattr(
         alerts, "alert_dev_team", MagicMock(side_effect=RuntimeError("alerting is down"))
     )
-    tracing._maybe_alert_error("op", ValueError("x"), "error", logging.getLogger(__name__))
+    assert (
+        tracing._maybe_alert_error("op", ValueError("x"), "error", logging.getLogger(__name__))
+        is None
+    )
 
 
 def test_the_slow_alert_never_breaks_the_calling_path(monkeypatch):
     monkeypatch.setattr(
         alerts, "alert_dev_team", MagicMock(side_effect=RuntimeError("alerting is down"))
     )
-    tracing._slow_alert("op", 9.0, 1.0)
+    assert tracing._slow_alert("op", 9.0, 1.0) is None
 
 
 async def test_an_async_call_is_traced_at_debug_with_masked_arguments(caplog):

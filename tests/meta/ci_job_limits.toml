@@ -17,8 +17,8 @@
 #   job in any of them ran longer than in the passing sample (longest 10.8 minutes).
 #   The `gates` figure is the OLD gates job (the static gates have since moved to `lint`), so
 #   it is conservative. Minutes are rounded to one decimal.
-#   No limit is within 50% of its observed max; the closest are gates (8.2 of 20, in a failed
-#   run) and tools (6.4 of 15).
+#   No limit is within 50% of its observed max; the closest is gates (8.2 of 20, in a failed
+#   run). The `tools` and `tools-lint` jobs were removed with the tenants (ADR-0115).
 #
 # Each entry: timeout_minutes (what ci.yml must say), basis (measured | unmeasured | kept),
 # and, when measured, the evidence beside it.
@@ -58,16 +58,6 @@ basis = "measured"
 [jobs.postgres-compatibility]
 # n=12 p90=1.5 max=1.6, slowest cell: "PostgreSQL 18 compatibility" (5 cells). Test-suite floor 15.
 timeout_minutes = 15
-basis = "measured"
-
-[jobs.tools]
-# n=12 p90=6.1 max=6.4, slowest cell: "vibey-gh on 3.12" (24 cells). 2 x 6.1 = 12.2 -> 15.
-timeout_minutes = 15
-basis = "measured"
-
-[jobs.tools-lint]
-# n=12 p90=0.6 max=0.6, slowest cell: "Absorbed tools - their own linters". 2 x p90 < 10.
-timeout_minutes = 10
 basis = "measured"
 
 [jobs.docs]

@@ -1038,19 +1038,14 @@ def test_the_position_marker_runs_only_when_the_post_was_accepted(tmp_path):
     assert docs["permissions"]["actions"] == "read"
 
 
-def test_both_deployed_copies_match_the_template():
-    """The drift check, for this workflow: the tenant's copy and the workspace root's are
-    exactly what their own configuration renders."""
-    tenant = Path(__file__).resolve().parents[3]
-    roots = [tenant]
-    for parent in tenant.parents:
-        if (parent / ".vibey-gh.toml").is_file() and (parent / ".github/workflows").is_dir():
-            roots.append(parent)
-            break
-    for root in roots:
-        cfg = load_config(root)
-        deployed = root / ".github/workflows/release-surfaces.yml"
-        assert deployed.read_text(encoding="utf-8") == render_workflow(WORKFLOW, cfg), root
+def test_the_deployed_copy_matches_the_template():
+    """The drift check, for this workflow: the repository's copy is exactly what its own
+    configuration renders. One tree, one copy -- no tenant's copy beside a workspace root's,
+    and no walk up out of the checkout (a worktree inside another checkout would find that)."""
+    root = Path(__file__).resolve().parents[3]
+    cfg = load_config(root)
+    deployed = root / ".github/workflows/release-surfaces.yml"
+    assert deployed.read_text(encoding="utf-8") == render_workflow(WORKFLOW, cfg), root
 
 
 # ---------------------------------------------------------------------------------------

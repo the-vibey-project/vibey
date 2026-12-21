@@ -37,7 +37,7 @@ def test_missing_refresh_setting_is_ok(monkeypatch: pytest.MonkeyPatch) -> None:
         # Remove the attribute temporarily
         if hasattr(vibey_bootstrap, "refresh_setting"):
             delattr(vibey_bootstrap, "refresh_setting")
-        refresh_log_flags()
+        assert refresh_log_flags() is None
     finally:
         if saved is not None:
             vibey.bootstrap.bootstrap.package_facade.refresh_setting = saved  # type: ignore[attr-defined]

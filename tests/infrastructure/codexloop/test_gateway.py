@@ -105,7 +105,7 @@ async def test_close_is_idempotent(
 ) -> None:
     gateway = _gateway(tmp_path)
     await gateway.close()
-    await gateway.close()
+    assert (await gateway.close()) is None
 
 
 async def test_failed_turn_returns_turn_outcome_rather_than_raising(

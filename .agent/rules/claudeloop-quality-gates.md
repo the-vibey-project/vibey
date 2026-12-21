@@ -1,9 +1,8 @@
 # claudeloop-quality-gates (Antigravity mirror of `.claude/skills/claudeloop-quality-gates/SKILL.md`)
 
+# claudeloop quality gates — run and fix
 
-# claudeloop quality gates
-
-## Full set (CI order)
+## The full set, in the order CI runs them
 
 ```bash
 ruff check src tests
@@ -15,7 +14,7 @@ bandit -q -r src/claudeloop
 pip-audit
 ```
 
-Or via pre-commit:
+Or the pre-commit-wired subset against your working tree:
 
 ```bash
 pre-commit run --all-files
@@ -23,17 +22,37 @@ pre-commit run --all-files
 
 ## Fixing each gate
 
-| Gate | Fix |
-|---|---|
-| `ruff check` | `ruff check --fix src tests` |
-| `ruff format --check` | `ruff format src tests` |
-| `mypy` | Add/correct annotations. `strict = true` repo-wide |
-| `pytest` | See `claudeloop-testing` — add test or justified `# pragma: no cover` |
-| `lint-imports` | See `claudeloop-architecture` — move code to correct layer |
-| `bandit` | Fix issue or `# nosec B1xx` with inline justification (see existing examples in `domain/loop.py`) |
-| `pip-audit` | Bump dependency. No fix? Surface explicitly in PR/issue — this project handles credentials |
+| Gate | Symptom | Fix |
+|---|---|---|
+| `ruff check` | Lint error | `ruff check --fix src tests` for auto-fixable rules; hand-edit the rest. Rule set: `E, F, I, UP, B, SIM, C4` (see `[tool.ruff.lint]` in `pyproject.toml`). |
+| `ruff format --check` | Formatting diff | `ruff format src tests` |
+| `mypy` | Type error | Add/correct annotations. `strict = true` repo-wide — no bare `Any` without a documented reason. `domain/` and `application/` in particular must type-check cleanly with zero suppressions. |
+| `pytest` | Test failure or coverage below the per-layer floor | See the `claudeloop-testing` skill — check whether a branch is genuinely untested (add a test) vs. genuinely unreachable (a justified `# pragma: no cover`) |
+| `lint-imports` | Onion-layering violation | See the `claudeloop-architecture` skill — the fix is almost always moving the offending code to the correct layer, not suppressing the contract |
+| `bandit` | Flagged security pattern | Either fix the underlying issue, or — for a genuine false positive like an exhaustiveness `assert` on a closed union — add `# nosec B1xx` with an inline comment stating *why* it's safe. Two real examples exist in `src/claudeloop/domain/loop.py`; match that level of justification, don't just silence the warning. |
+| `pip-audit` | Known CVE in a dependency | Bump the dependency. If no fix is available yet, this needs to be surfaced explicitly (in the PR description or an issue), not silently ignored — this project handles API credentials and bypasses permission prompts by design, so dependency CVEs are higher-stakes than usual. See `SECURITY.md`. |
 
-## Bandit nosec bar
+## Bandit `# nosec` — the bar for using it
 
-Only for verified false positive. Comment must explain the specific reason
-the pattern is safe here. See existing examples in `src/claudeloop/domain/loop.py`.
+Only for a verified false positive, never to silence a real finding faster.
+The comment must explain the specific reason the pattern is safe *here*,
+matching this repo's existing style:
+
+```python
+# Precondition, not a security gate: CompletionVerdict is the closed union
+# {Done, Blocked, Continue} and both other members are handled above, so this
+# is exhaustive by construction — asserted here to fail loudly if a future
+# variant is added to the union without a matching branch here.
+assert isinstance(verdict, Continue)  # nosec B101
+```
+
+## Before opening a PR
+
+Run the full gate set (not just the pre-commit subset — `pytest` with
+coverage and `pip-audit` aren't pre-commit hooks) once locally. A PR that
+fails CI on a gate that would have caught locally wastes a review round.
+
+## Full reference
+
+`docs/contributing/development.md#running-the-quality-gates-locally`,
+`CONTRIBUTING.md#quality-gates`.

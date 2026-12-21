@@ -23,18 +23,18 @@ from pathlib import Path
 
 # Dogfood the latest *verified* qwenloop: the integration branch's own source, not the
 # installed release. A lane's edit_file tool (#346) exists only there.
-sys.path.insert(0, str(Path(__file__).parent.parent / "integration/src/vibey/domain/qwenloop"))
+sys.path.insert(0, str(Path(__file__).parent.parent / "integration/src"))
 
 import storm_paths
 
 # Beside this file; a script's own directory is on sys.path when it is run.
 from lane_environment import ForeignEnvironment, LaneEnvironment
 from lane_watchdog import REPORT_FD_ENV, SPEC_SHA256_ENV, ChildGuard, LaneAttempts, LaneLimits
-from qwenloop.cli.app import _load_config, _run_plan, _server_for, _tracked_repository_context
-from qwenloop.domain.model import RepoItem, RunStatus
 from storm_trust import NEUTRAL_TITLE, Admission, PromptFence, Refused
 
 from vibey.application.qwenloop.storm import build_plan
+from vibey.cli.qwenloop.app import _load_config, _run_plan, _server_for, _tracked_repository_context
+from vibey.domain.qwenloop.model import RepoItem, RunStatus
 
 # The storm root, for storm.toml's `[lane]` limits and progress.log. .absolute(), never
 # .resolve(): tools/ is a symlink, and storm_paths explains what resolving it costs.

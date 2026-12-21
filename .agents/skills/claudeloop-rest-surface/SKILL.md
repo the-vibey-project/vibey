@@ -5,9 +5,6 @@ description: Explains the design of the generated `claudeloop api ...` command t
 
 # claudeloop REST surface (generated, not hand-written)
 
-
-> **Codex skill mirror** of `.claude/skills/claudeloop-rest-surface/SKILL.md`. When this guidance changes, update Claude skill, Cursor rule, and `.agents/skills/` in the same PR.
-
 `claudeloop api ...` covers all of the `anthropic` Python SDK's endpoint
 methods without a single one being hand-written. This is the load-bearing
 constraint of the whole subsystem — see ADR 0006 for why (short version:

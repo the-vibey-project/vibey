@@ -70,7 +70,7 @@ def test_an_explicit_flush_swallows_a_shipping_failure():
     try:
         h.emit(record())
         h.ship_error = RuntimeError("endpoint down")
-        h.flush()  # must not raise
+        assert h.flush() is None  # must not raise
     finally:
         h.ship_error = None
         h.close()
@@ -87,19 +87,19 @@ def test_close_survives_a_final_drain_that_fails_and_still_runs_on_close():
 def test_close_survives_its_own_on_close_hook_failing():
     h = Shipper()
     h.close_error = RuntimeError("resource already released")
-    h.close()  # must not raise
+    assert h.close() is None  # must not raise
 
 
 def test_close_survives_an_atexit_hook_that_was_already_unregistered(monkeypatch):
     h = Shipper()
     monkeypatch.setattr(atexit, "unregister", MagicMock(side_effect=RuntimeError("gone")))
-    h.close()  # must not raise
+    assert h.close() is None  # must not raise
 
 
 def test_close_is_idempotent():
     h = Shipper()
     h.close()
-    h.close()  # the second call returns immediately
+    assert h.close() is None  # the second call returns immediately
 
 
 def test_the_background_loop_survives_a_shipping_failure():
@@ -209,7 +209,7 @@ def test_the_file_wrapper_survives_an_inner_handler_that_fails_on_every_call():
 
     handler.handleError(record())  # must not raise
     handler.flush()  # must not raise
-    handler.close()  # must not raise
+    assert handler.close() is None  # must not raise
 
 
 def test_a_log_path_that_cannot_be_opened_disables_the_file_transport(
@@ -302,7 +302,7 @@ class BrittleShipper(Shipper):
 def test_flush_survives_a_drain_that_cannot_even_read_the_buffer():
     h = BrittleShipper()
     try:
-        h.flush()  # must not raise
+        assert h.flush() is None  # must not raise
     finally:
         h.close()  # nor must this
 

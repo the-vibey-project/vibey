@@ -64,7 +64,7 @@ def test_starting_a_managed_lock_twice_registers_once(monkeypatch):
 
 
 def test_closing_a_managed_lock_that_never_started_is_a_no_op():
-    ManagedLock(MagicMock(), MagicMock()).close()
+    assert ManagedLock(MagicMock(), MagicMock()).close() is None
 
 
 def test_a_renewer_that_will_not_close_is_still_released(monkeypatch, caplog):

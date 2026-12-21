@@ -384,7 +384,7 @@ jobs:
           # first, as the order of authority; then the doctrines, the commandments, the bill
           # of rights, and every standing subdoctrine. A title keeps no colon, because the
           # book's nav reader ends a title at the first one.
-          governance_source = "docs/gh"
+          governance_source = "docs/governance"
           if governance_source:
               source = pathlib.Path(governance_source)
               names = ["constitution.md", "doctrines.md", "commandments.md", "bill-of-rights.md"]

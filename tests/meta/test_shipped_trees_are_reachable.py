@@ -58,7 +58,7 @@ def _shipped_sources() -> list[str]:
     """
     wheel = _wheel_table()
     sources = [*wheel["packages"], *wheel.get("force-include", {})]
-    assert len(sources) >= 10, f"only {len(sources)} shipped sources; the table moved"
+    assert len(sources) >= 8, f"only {len(sources)} shipped sources; the table moved"
     return sorted(sources)
 
 

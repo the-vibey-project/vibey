@@ -59,7 +59,7 @@ def test_an_edit_of_a_source_file_is_the_target(root: Path, tool: str) -> None:
         event("src/vibey/domain/test_x.py"),
         event("src/vibey/domain/x_test.py"),
         event("src/vibey/conftest.py"),
-        event("src/vibey/cli/gh/cli.py"),
+        event("scripts/cover_hook.py"),
         event("/somewhere/else/src/vibey/domain/x.py"),
     ],
 )

@@ -207,7 +207,7 @@ def test_each_vibey_gh_command_is_probed_once(tmp_path: Path) -> None:
     root = sound(tmp_path)
     runner = FakeRunner()
     prompts(root, runner).problems()
-    assert sum("vibey_gh version" in c for c in runner.calls) == 1
+    assert sum("vibey.cli.gh version" in c for c in runner.calls) == 1
 
 
 def test_an_uncovered_lane_or_skill_fails_until_covered_or_exempted(tmp_path: Path) -> None:

@@ -46,10 +46,9 @@ from vibey.capabilities.runners.lock import CapabilityLock
 from vibey.capabilities.runners.resolver import CapabilityResolver
 
 REPO = Path(__file__).resolve().parents[2]
-TENANT = REPO / "src" / "vibey_tools" / "skills"
-PACKAGED = TENANT / "packaged" / "marketplace.json"
+PACKAGED = REPO / "packaging" / "marketplace.packaged.json"
 ROOT_MANIFEST = REPO / ".claude-plugin" / "marketplace.json"
-ROOT = "vibey_skills/marketplace"
+ROOT = "vibey/infrastructure/skills/marketplace"
 MANIFEST = f"{ROOT}/.claude-plugin/marketplace.json"
 RESEARCH_SKILLS = set(DEFAULT_RESEARCH_SKILLS)
 
@@ -82,9 +81,9 @@ def unpacked(wheel: Path, tmp_path_factory: pytest.TempPathFactory) -> Path:
 
 
 def _source_plugin(name: str) -> list[str]:
-    plugin = TENANT / "plugins" / name
+    plugin = REPO / "plugins" / name
     files = sorted(
-        path.relative_to(TENANT).as_posix()
+        path.relative_to(REPO).as_posix()
         for path in plugin.rglob("*")
         if path.is_file() and "__pycache__" not in path.parts
     )
@@ -125,13 +124,10 @@ def test_the_marketplace_root_holds_the_marketplace_and_nothing_else(names: list
 
 def test_the_wheel_carries_one_copy_of_the_plugins_tree(names: list[str]) -> None:
     skill_files = [name for name in names if name.endswith("/SKILL.md")]
-    source = [
-        *(TENANT / "plugins").glob("*/skills/*/SKILL.md"),
-        *(REPO / "src" / "vibey_tools" / "gh" / "plugins").glob("*/skills/*/SKILL.md"),
-    ]
-    assert len(skill_files) == len(source)
+    source = (REPO / "plugins").glob("*/skills/*/SKILL.md")
+    assert len(skill_files) == len(list(source))
     assert all(name.startswith(f"{ROOT}/plugins/") for name in skill_files)
-    assert "vibey_skills/marketplace.json" not in names
+    assert "vibey/infrastructure/skills/marketplace.json" not in names
 
 
 def test_the_default_bundle_resolves_from_the_unpacked_wheel(
@@ -151,17 +147,18 @@ def test_the_default_bundle_resolves_from_the_unpacked_wheel(
 def test_code_imported_from_the_wheel_finds_the_marketplace(unpacked: Path, tmp_path: Path) -> None:
     """The locators, run from the wheel's layout rather than from `src/`.
 
-    The wheel is unpacked and put first on `PYTHONPATH`, so `vibey_skills` and `vibey` import
+    The wheel is unpacked and put first on `PYTHONPATH`, so `vibey` imports
     from it and the third-party dependencies still come from this environment. Had a locator
     fallen back to the checkout, its answer would not be inside `unpacked`.
     """
     probe = (
-        "import json, vibey_skills\n"
+        "import json\n"
+        "from vibey.bootstrap.skills import package_facade\n"
         "from vibey.infrastructure.engine.mcp.llm_tooling_probe import LlmToolingProbe\n"
         "print(json.dumps({\n"
-        "    'root': str(vibey.bootstrap.skills.package_facade.marketplace_root()),\n"
-        "    'plugins': str(vibey.bootstrap.skills.package_facade.plugins_root()),\n"
-        "    'manifest': str(vibey.bootstrap.skills.package_facade.marketplace_manifest_path()),\n"
+        "    'root': str(package_facade.marketplace_root()),\n"
+        "    'plugins': str(package_facade.plugins_root()),\n"
+        "    'manifest': str(package_facade.marketplace_manifest_path()),\n"
         "    'skill': str(LlmToolingProbe.shipped_skill()),\n"
         "}))\n"
     )
