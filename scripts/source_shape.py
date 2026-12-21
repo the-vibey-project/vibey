@@ -58,6 +58,7 @@ class SourceShape(SourceShapeInterface):
         self._interfaces = str(layout["interface_folder"])
         self._package_data = list(layout.get("package_data", []))
         self._stdlib = set(sys.stdlib_module_names)
+        self._ports: set[str] | None = None
 
     @classmethod
     def from_repository(cls, repository: Path = REPO) -> SourceShape:
@@ -149,16 +150,14 @@ class SourceShape(SourceShapeInterface):
                 f"S009 {relative}: {cls.name} has no behaviour; it is a shell and belongs in models/ or contracts/"
             )
             return found
-        expected = f"{cls.name}Interface"
-        if expected not in {ast.unparse(base) for base in cls.bases}:
+        expected = f"{self._camel(path.stem)}Interface"
+        if expected not in {ast.unparse(base).split("[")[0] for base in cls.bases}:
             found.append(
                 f"S007 {relative}: {cls.name} does not name {expected} as a base (ADR-0117)"
             )
-        sibling = path.parent / self._interfaces / f"{path.stem}_interface.py"
-        if not sibling.exists():
-            found.append(
-                f"S007 {relative}: no {self._interfaces}/{path.stem}_interface.py beside it"
-            )
+        wanted = f"{path.stem.lstrip('_')}_interface.py"
+        if not (path.parent / self._interfaces / wanted).exists():
+            found.append(f"S007 {relative}: no {self._interfaces}/{wanted} beside it")
         return found
 
     def _place(self, parts: tuple[str, ...]) -> tuple[str, bool] | None:
@@ -222,9 +221,17 @@ class SourceShape(SourceShapeInterface):
             )
         if not any("Protocol" in ast.unparse(base) for base in cls.bases):
             found.append(f"S010 {relative}: {cls.name} is not a Protocol")
-        implementation = path.parent.parent / f"{path.stem.removesuffix('_interface')}.py"
-        if folder not in self._shell_folders and not implementation.exists():
-            found.append(f"S005 {relative}: no {implementation.name} beside {self._interfaces}/")
+        implemented = path.stem.removesuffix("_interface")
+        implementation = path.parent.parent / f"{implemented}.py"
+        if (
+            folder not in self._shell_folders
+            and not implementation.exists()
+            and not (path.parent.parent / f"_{implemented}.py").exists()
+            and cls.name not in self._port_names()
+        ):
+            found.append(
+                f"S005 {relative}: no {implementation.name} beside {self._interfaces}/, and nothing outside it uses {cls.name}"
+            )
         found.extend(self._interface_imports(relative, tree))
         return found
 
@@ -253,18 +260,66 @@ class SourceShape(SourceShapeInterface):
                 )
         return found
 
+    def _port_names(self) -> set[str]:
+        """Every simple name some class lists as a base, or some module imports: the ports in use.
+
+        An interface with no class beside it is legitimate when the seam is used elsewhere, which is
+        dependency inversion: the inner layer declares the port, an outer layer supplies it, and
+        the consumer depends on the port, not on the implementation.
+        """
+        if self._ports is None:
+            names: set[str] = set()
+            for source in self._root.rglob("*.py"):
+                if "__pycache__" in source.parts:
+                    continue
+                if source.parent.name == self._interfaces:
+                    continue  # a port is used from outside the interfaces folder
+                for node in ast.walk(ast.parse(source.read_text(encoding="utf-8"))):
+                    if isinstance(node, ast.ClassDef):
+                        names.update(
+                            ast.unparse(base).split("[")[0].split(".")[-1] for base in node.bases
+                        )
+                    elif isinstance(node, ast.ImportFrom):
+                        names.update(alias.name for alias in node.names)
+            self._ports = names
+        return self._ports
+
     # -- classification -------------------------------------------------------------------------
 
     @staticmethod
     def _behaves(cls: ast.ClassDef) -> bool:
-        """True when `cls` has a method that is not a dunder, a property or a (de)serialiser."""
+        """True when `cls` has a method that is not a dunder, a property or a (de)serialiser.
+
+        An enumeration, a named tuple or a typed dict is a value, never a behaving class: its
+        metaclass cannot take a Protocol base, and the predicates and hooks it carries are part of
+        the value it names.
+        """
+        if {ast.unparse(base).split("[")[0].split(".")[-1] for base in cls.bases} & {
+            "Enum",
+            "StrEnum",
+            "IntEnum",
+            "Flag",
+            "IntFlag",
+            "NamedTuple",
+            "TypedDict",
+        }:
+            return False
         for node in cls.body:
             if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 continue
-            decorators = {ast.unparse(d).split(".")[-1] for d in node.decorator_list}
+            decorators = {ast.unparse(d).split("(")[0].split(".")[-1] for d in node.decorator_list}
             if node.name.startswith("__") and node.name.endswith("__"):
                 continue
-            if "property" in decorators or "cached_property" in decorators:
+            if decorators & {
+                "property",
+                "cached_property",
+                "field_validator",
+                "model_validator",
+                "validator",
+                "field_serializer",
+                "model_serializer",
+                "computed_field",
+            }:
                 continue
             if node.name.startswith(("from_", "to_")):
                 continue
