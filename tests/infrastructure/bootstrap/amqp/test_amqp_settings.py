@@ -26,3 +26,27 @@ def test_redacted_url_hides_the_password() -> None:
 @pytest.mark.parametrize("url", ["amqp://broker/", "amqp://vibey@broker/"])
 def test_redacted_url_without_a_password_is_unchanged(url: str) -> None:
     assert AmqpSettings(url).to_redacted_url() == url
+
+
+@pytest.mark.parametrize(
+    "password", ["s3/cret", "s3?cret", "s3#cret", "s3:cr/et", "s3@cr#et", "[s3/cret"]
+)
+def test_an_unencoded_delimiter_in_the_password_never_leaks(password: str) -> None:
+    redacted = AmqpSettings(f"amqps://vibey:{password}@broker:5672/vhost").to_redacted_url()
+
+    assert "s3" not in redacted
+    assert "cr" not in redacted
+    assert redacted.startswith("amqps://")
+
+
+def test_the_query_and_fragment_are_masked() -> None:
+    redacted = AmqpSettings("amqp://broker/v?password=s3cret#s3cret").to_redacted_url()
+
+    assert redacted == "amqp://broker/v?***#***"
+
+
+def test_repr_never_shows_the_url() -> None:
+    text = repr(AmqpSettings("amqp://vibey:s3cret@broker/"))
+
+    assert "s3cret" not in text
+    assert "connection_name" in text

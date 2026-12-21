@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from urllib.parse import urlsplit, urlunsplit
 
 
@@ -11,7 +11,7 @@ from urllib.parse import urlsplit, urlunsplit
 class AmqpSettings:
     """Connection settings for an AMQP 0-9-1 broker."""
 
-    url: str
+    url: str = field(repr=False)  # it can carry a password
     connection_name: str = "vibey"
     heartbeat_seconds: int = 60
     publish_timeout_seconds: float = 10.0
@@ -22,10 +22,22 @@ class AmqpSettings:
             raise ValueError("AmqpSettings.url must start with amqp:// or amqps://")
 
     def to_redacted_url(self) -> str:
-        """The URL with its password replaced by ``***``, safe to log."""
-        parts = urlsplit(self.url)
+        """The URL with anything secret replaced by ``***``, safe to log.
+
+        A password holding an unencoded ``/``, ``?`` or ``#`` ends the netloc early and leaves
+        its ``@`` further along, so such a URL shows only its scheme: what cannot be located
+        cannot be masked.
+        """
+        hidden = f"{self.url.partition('://')[0]}://***"
+        try:
+            parts = urlsplit(self.url)
+        except ValueError:
+            return hidden
+        if "@" in f"{parts.path}{parts.query}{parts.fragment}":
+            return hidden
         userinfo, at, host = parts.netloc.rpartition("@")
         user, colon, _ = userinfo.partition(":")
-        if not colon:
-            return self.url
-        return urlunsplit(parts._replace(netloc=f"{user}:***{at}{host}"))
+        netloc = f"{user}:***{at}{host}" if colon and at else parts.netloc
+        query = "***" if parts.query else ""
+        fragment = "***" if parts.fragment else ""
+        return urlunsplit(parts._replace(netloc=netloc, query=query, fragment=fragment))
