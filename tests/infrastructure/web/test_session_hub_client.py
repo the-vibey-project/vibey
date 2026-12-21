@@ -240,7 +240,7 @@ def test_the_default_certificate_is_the_persons_own_hubs(
             return ssl.create_default_context()
 
     monkeypatch.setattr(
-        "vibey.infrastructure.engine.controllers.hub_certificate.HubCertificate", Certificate
+        "vibey.infrastructure.engine.services.session_hub_client.HubCertificate", Certificate
     )
 
     assert isinstance(SessionHubClient.own_certificate(), ssl.SSLContext)

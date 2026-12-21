@@ -1,6 +1,8 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """Contract tests for the Pydantic-backed SQLModel database projection."""
 
+import importlib
+import pathlib
 from uuid import UUID, uuid4
 
 import asyncpg
@@ -87,6 +89,10 @@ async def test_orm_session_round_trips_a_project(
 async def test_orm_columns_match_every_migrated_relation(
     owner_pool: asyncpg.Pool,
 ) -> None:
+    # One class per file: the tables exist in the metadata only once their modules are imported.
+    for module in sorted(pathlib.Path("src/vibey").rglob("*.py")):
+        if "table=True" in module.read_text(encoding="utf-8"):
+            importlib.import_module(".".join(module.with_suffix("").parts[1:]))
     rows = await owner_pool.fetch(
         """
         SELECT table_name, column_name

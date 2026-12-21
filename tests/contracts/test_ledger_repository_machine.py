@@ -71,6 +71,9 @@ from vibey.domain.engine.services.ledger import Ledger, LedgerEventKind, StoredP
 from vibey.domain.engine.services.ledger_chain import LedgerChain
 from vibey.domain.engine.services.phase_support import StoredPhase
 from vibey.infrastructure.engine.models.ledger_event_draft import LedgerEventDraft
+from vibey.infrastructure.engine.repositories.ledger_repository import (
+    LedgerRepository as RealLedgerRepository,
+)
 from vibey.infrastructure.engine.repositories.postgres_ledger_repository import (
     PostgresLedgerRepository,
 )
@@ -581,7 +584,7 @@ async def test_the_fake_and_postgres_agree_through_random_operation_sequences(
         rows = await migrated_pool.fetch(
             "SELECT * FROM event WHERE project_id = $1 ORDER BY seq", project_id
         )
-        return tuple(LedgerRepository.event_rows().to_event(row) for row in rows)
+        return tuple(RealLedgerRepository.event_rows().to_event(row) for row in rows)
 
     async def project() -> UUID:
         name = f"ledger-machine-{uuid4()}"

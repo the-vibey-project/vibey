@@ -16,6 +16,8 @@ from typing import Protocol, runtime_checkable
 class S3RequestSignerInterface(Protocol):
     """Signs one S3 request with Signature Version 4 for one access key, secret and region."""
 
+    __slots__ = ()
+
     @property
     def access_key(self) -> str:
         """The access key id the signature names (not a secret: it is in every request)."""
