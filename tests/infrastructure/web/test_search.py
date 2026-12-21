@@ -513,8 +513,9 @@ def test_the_identity_marker_and_ttl_are_read_from_the_environment() -> None:
 
 # -- review fix round 1 ------------------------------------------------------------------------
 
-DEEP = b"[" * 100_000 + b"]" * 100_000
-"""JSON nested deeper than Python's parser will go: it raises RecursionError, not ValueError."""
+DEEP = b"[" * 1_000_000 + b"]" * 1_000_000
+"""JSON nested deeper than Python's parser will go: it raises RecursionError, not ValueError. A million
+levels, because 3.14 parses 100,000 (its limit follows the C stack) where 3.12 stops at about 10,000."""
 
 
 def test_deeply_nested_json_at_config_is_not_searxng_and_never_raises() -> None:

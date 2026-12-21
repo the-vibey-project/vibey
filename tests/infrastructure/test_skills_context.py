@@ -11,6 +11,7 @@ from uuid import uuid4
 import pytest
 
 from tests.application.fakes import make_job
+from tests.infrastructure.process.escapes import WAIT_HOLDS_THE_PIPES
 from vibey.infrastructure.engine.services.vibey_skills_context_compiler import (
     VibeySkillsContextCompiler,
 )
@@ -217,6 +218,7 @@ async def test_run_kills_the_clis_whole_group_on_timeout_and_reraises(tmp_path: 
     assert not [e for e in logs if e["event"] == "skills_context_process_not_reaped"]
 
 
+@pytest.mark.skipif(not WAIT_HOLDS_THE_PIPES, reason="wait() ignores held pipes from 3.13")
 async def test_run_abandons_the_reap_after_the_grace_when_an_escaped_child_holds_the_pipes(
     tmp_path: Path,
 ) -> None:

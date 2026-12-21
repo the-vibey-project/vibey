@@ -362,7 +362,7 @@ def test_from_the_settings_a_squatter_is_unavailable_and_the_backup_answers() ->
         plain.answer(QUERY, 2)
 
 
-DEEP = b"[" * 100_000 + b"]" * 100_000
+DEEP = b"[" * 1_000_000 + b"]" * 1_000_000
 
 
 @pytest.mark.parametrize("where", ["/config", "/search"])

@@ -29,7 +29,10 @@ class JsonRpcCodec(JsonRpcCodecInterface):
         try:
             parsed = json.loads(line.strip())
         except json.JSONDecodeError as exc:
-            raise RpcError(ErrorsSupport.PARSE_ERROR, f"Parse error: {exc.msg}") from exc
+            # A fixed message, not `exc.msg`: the stdlib words that differently from one Python to
+            # the next ("Expecting property name..." became "Illegal trailing comma..." in 3.13),
+            # and this text is on the wire, where it is pinned byte for byte.
+            raise RpcError(ErrorsSupport.PARSE_ERROR, "Parse error: invalid JSON") from exc
         if not isinstance(parsed, Mapping):
             raise RpcError(ErrorsSupport.INVALID_REQUEST, "Invalid Request: expected JSON object")
         return parsed

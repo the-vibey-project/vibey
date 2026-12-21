@@ -10,7 +10,13 @@ import contextlib
 import os
 import shlex
 import signal
+import sys
 from pathlib import Path
+
+WAIT_HOLDS_THE_PIPES = sys.version_info < (3, 13)
+"""On CPython 3.12 a `process.wait()` that starts before the process exits resolves only once every
+pipe has closed, so a child that escaped the group and kept stdout stalls the reap (#212, #283).
+From 3.13 `wait()` returns as soon as the process is gone and the stall does not happen."""
 
 ESCAPE = (
     "import os, subprocess, sys, time\n"

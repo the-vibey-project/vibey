@@ -23,6 +23,7 @@ from pathlib import Path
 import pytest
 from structlog.testing import capture_logs
 
+from tests.infrastructure.process.escapes import WAIT_HOLDS_THE_PIPES
 from vibey.application.engine.services.interfaces.gate_runner_interface import GateRunnerInterface
 from vibey.infrastructure.engine.services.interfaces.configurable_gate_runner_interface import (
     ConfigurableGateRunnerInterface,
@@ -276,6 +277,7 @@ async def test_cancelling_after_the_gate_exited_does_not_wait_on_its_escaped_chi
         await _release(escaped)
 
 
+@pytest.mark.skipif(not WAIT_HOLDS_THE_PIPES, reason="wait() ignores held pipes from 3.13")
 async def test_the_reap_is_bounded_when_an_escaped_child_holds_the_pipes(tmp_path: Path) -> None:
     """Measured on CPython 3.12: after the kill, `process.wait()` does not
     return while a child that escaped the group holds stdout, though the gate

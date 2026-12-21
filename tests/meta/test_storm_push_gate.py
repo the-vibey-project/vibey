@@ -801,7 +801,9 @@ def _real_reaper(cfg: PushGateConfig):  # noqa: ANN202 - a Reaper
     )
 
 
-SLEEPER = ["python3", "-c", "import time; print('gate running', flush=True); time.sleep(120)"]
+# A plain `sleep`, not `python -c`: `ps` prints the whole command, whereas Python 3.14 shows a `-c`
+# command as just "python3 -c" and drops its body, so the evidence could not be matched against it.
+SLEEPER = ["sh", "-c", "echo 'gate running'; exec sleep 120"]
 
 
 def _reap_until_acted(cfg: PushGateConfig, limit: float = 30.0):  # noqa: ANN202 - a Decision
@@ -838,7 +840,7 @@ def test_a_real_sleeping_push_under_the_lock_is_reaped_as_idle(tmp_path: Path) -
         os.killpg(held_by.pgid, 0)
     [record] = [json.loads(line) for line in cfg.reap_log.read_text().splitlines()]
     assert record["condition"] == "idle"
-    assert "time.sleep(120)" in (Path(record["evidence"]) / "process-tree.txt").read_text()
+    assert "sleep 120" in (Path(record["evidence"]) / "process-tree.txt").read_text()
 
 
 @pytest.mark.skipif(

@@ -27,7 +27,7 @@ def test_parse_line_reports_parse_error_with_null_id() -> None:
         "id": None,
         "error": {
             "code": -32700,
-            "message": "Parse error: Expecting property name enclosed in double quotes",
+            "message": "Parse error: invalid JSON",
         },
     }
 

@@ -32,10 +32,10 @@
 {"config": "default", "input": "{\"jsonrpc\": \"2.0\", \"id\": 1, \"method\": \"ping\", \"params\": {\"unicode\": \"caf\\u00e9 \\u2603\"}}", "output": "{\"jsonrpc\": \"2.0\", \"id\": 1, \"result\": {}}"}
 {"config": "default", "input": "   \n", "output": null}
 {"config": "default", "input": "", "output": null}
-{"config": "default", "input": "{bad json", "output": "{\"jsonrpc\": \"2.0\", \"id\": null, \"error\": {\"code\": -32700, \"message\": \"Parse error: Expecting property name enclosed in double quotes\"}}"}
-{"config": "default", "input": "{\"a\": 1,}", "output": "{\"jsonrpc\": \"2.0\", \"id\": null, \"error\": {\"code\": -32700, \"message\": \"Parse error: Expecting property name enclosed in double quotes\"}}"}
+{"config": "default", "input": "{bad json", "output": "{\"jsonrpc\": \"2.0\", \"id\": null, \"error\": {\"code\": -32700, \"message\": \"Parse error: invalid JSON\"}}"}
+{"config": "default", "input": "{\"a\": 1,}", "output": "{\"jsonrpc\": \"2.0\", \"id\": null, \"error\": {\"code\": -32700, \"message\": \"Parse error: invalid JSON\"}}"}
 {"config": "default", "input": "[1, 2, 3]", "output": "{\"jsonrpc\": \"2.0\", \"id\": null, \"error\": {\"code\": -32600, \"message\": \"Invalid Request: expected JSON object\"}}"}
 {"config": "default", "input": "42", "output": "{\"jsonrpc\": \"2.0\", \"id\": null, \"error\": {\"code\": -32600, \"message\": \"Invalid Request: expected JSON object\"}}"}
 {"config": "default", "input": "\"text\"", "output": "{\"jsonrpc\": \"2.0\", \"id\": null, \"error\": {\"code\": -32600, \"message\": \"Invalid Request: expected JSON object\"}}"}
 {"config": "default", "input": "null", "output": "{\"jsonrpc\": \"2.0\", \"id\": null, \"error\": {\"code\": -32600, \"message\": \"Invalid Request: expected JSON object\"}}"}
-{"config": "default", "serve": true, "input": "\n{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}\n{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}\n{bad\n", "output": "{\"jsonrpc\": \"2.0\", \"id\": 1, \"result\": {}}\n{\"jsonrpc\": \"2.0\", \"id\": null, \"error\": {\"code\": -32700, \"message\": \"Parse error: Expecting property name enclosed in double quotes\"}}\n"}
+{"config": "default", "serve": true, "input": "\n{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}\n{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}\n{bad\n", "output": "{\"jsonrpc\": \"2.0\", \"id\": 1, \"result\": {}}\n{\"jsonrpc\": \"2.0\", \"id\": null, \"error\": {\"code\": -32700, \"message\": \"Parse error: invalid JSON\"}}\n"}

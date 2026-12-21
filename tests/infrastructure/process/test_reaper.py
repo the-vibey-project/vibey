@@ -18,6 +18,7 @@ from structlog.testing import capture_logs
 
 from tests.infrastructure.process.escapes import (
     ESCAPE,
+    WAIT_HOLDS_THE_PIPES,
     alive,
     background_script,
     dead_within,
@@ -55,6 +56,27 @@ async def test_the_kill_reaches_the_whole_group_and_the_reap_completes(tmp_path:
     assert logs == []
 
 
+@pytest.mark.skipif(WAIT_HOLDS_THE_PIPES, reason="wait() stalls on held pipes before 3.13")
+async def test_an_escaped_child_holding_the_pipes_no_longer_stalls_the_reap(
+    tmp_path: Path,
+) -> None:
+    """From 3.13 `wait()` resolves when the process dies, whoever still holds its stdout: the reap
+    succeeds inside the grace and logs nothing."""
+    pidfile = tmp_path / "escape.pids"
+    process = await _spawn(sys.executable, "-c", ESCAPE, str(pidfile), "linger")
+    escaped, spawned = await read_pids(pidfile)
+    reaper = ProcessReaper(grace_seconds=0.2, event="probe_not_reaped")
+    try:
+        with capture_logs() as logs:
+            assert await reaper.kill_and_reap(process) is True
+        assert not logs
+        assert await dead_within(spawned, seconds=5)
+        assert alive(escaped)
+    finally:
+        await release(escaped)
+
+
+@pytest.mark.skipif(not WAIT_HOLDS_THE_PIPES, reason="wait() ignores held pipes from 3.13")
 async def test_an_escaped_child_holding_the_pipes_bounds_the_reap_and_logs_it(
     tmp_path: Path,
 ) -> None:
