@@ -236,13 +236,14 @@ class GptossloopDesignProvider(GptossloopDesignProviderInterface):
         return cls(chat=chat, evidence_dir=Path(evidence) if evidence else None, web=web)
 
     async def batch(self, stage: DesignStage, prior_events: Sequence[DesignEvent]) -> QuestionBatch:
-        return await self._ask.ask(
+        typed: QuestionBatch = await self._ask.ask(
             GptossloopDesignProvider.QUESTION_SYSTEM,
             f"Stage: {stage.value}\nPrior ledger events: {WorkPlanDecoder.events_json(prior_events)}",
             GptossloopDesignProvider.QUESTIONS_SCHEMA,
             subject=f"the DESIGN {stage.value} question batch",
             decode=lambda data: self._question_batch(stage, data),
         )
+        return typed
 
     def _question_batch(self, stage: DesignStage, data: Mapping[str, object]) -> QuestionBatch:
         raw = WorkPlanDecoder.as_object_list(data.get("questions"), "questions")
@@ -308,13 +309,14 @@ class GptossloopDesignProvider(GptossloopDesignProviderInterface):
                 evidence_name=self._evidence_name(topic),
             )
         source, body = document
-        return await self._ask.ask(
+        typed: ResearchResult = await self._ask.ask(
             GptossloopDesignProvider.RESEARCH_SYSTEM,
             f"Topic: {topic}\nSource: {source}\n\n{body}",
             GptossloopDesignProvider.RESEARCH_SCHEMA,
             subject=f"the research summary of {topic!r}",
             decode=lambda data: self._research_result(source, data),
         )
+        return typed
 
     def _research_result(self, source: str, data: Mapping[str, object]) -> ResearchResult:
         title = str(data.get("title", "")).strip()
@@ -382,13 +384,14 @@ class GptossloopDesignProvider(GptossloopDesignProviderInterface):
         return f"No {name} (or .txt) exists in {self._evidence_dir}."
 
     async def synthesize(self, events: Sequence[DesignEvent]) -> DesignSpec:
-        return await self._ask.ask(
+        typed: DesignSpec = await self._ask.ask(
             GptossloopDesignProvider.SPEC_SYSTEM,
             f"Ledger events: {WorkPlanDecoder.events_json(events)}",
             GptossloopDesignProvider.SPEC_SCHEMA,
             subject="the DesignSpec",
             decode=self._design_spec,
         )
+        return typed
 
     def _design_spec(self, data: Mapping[str, object]) -> DesignSpec:
         try:

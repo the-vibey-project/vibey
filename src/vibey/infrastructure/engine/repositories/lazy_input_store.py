@@ -42,7 +42,8 @@ class LazyInputStore(LazyInputStoreInterface):
             return self._store
 
     def put(self, project_id: UUID, kind: RunInput.InputKind, name: str, data: bytes) -> RunInput:
-        return self._inner().put(project_id, kind, name, data)
+        typed: RunInput = self._inner().put(project_id, kind, name, data)
+        return typed
 
     def restore(self, project_id: UUID, data: bytes) -> str:
         return self._inner().restore(project_id, data)

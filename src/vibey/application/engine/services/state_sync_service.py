@@ -53,7 +53,8 @@ class StateSyncService(StateSyncServiceInterface):
         self._attempts = attempts
 
     def _open(self, sealed: bytes) -> Snapshot:
-        return self._codec.decode(self._cipher.open(sealed))
+        typed: Snapshot = self._codec.decode(self._cipher.open(sealed))
+        return typed
 
     async def _base(self, head: RemoteHead | None, theirs: Snapshot | None) -> Snapshot | None:
         commit = await self._store.base(self._remote.name)

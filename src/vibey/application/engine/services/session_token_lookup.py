@@ -53,7 +53,8 @@ file, a header and a `strip()` unchanged."""
         principal = self._registry.find(self.digest(token))
         if principal is None or self._policy.expired(principal, now):
             return None
-        return principal
+        typed: SessionPrincipal | None = principal
+        return typed
 
     @staticmethod
     def usable(token: str) -> bool:

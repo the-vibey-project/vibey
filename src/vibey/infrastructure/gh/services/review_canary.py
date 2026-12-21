@@ -436,7 +436,7 @@ class ReviewCanary(ReviewCanaryInterface):
     ) -> CaseResult:
         case = built.case
         keywords = corpus.classes[case.defect_class].keywords if case.is_defect else ()
-        return scorer.score(
+        typed: CaseResult = scorer.score(
             built,
             keywords,
             review["verdict"],
@@ -446,6 +446,7 @@ class ReviewCanary(ReviewCanaryInterface):
             parts=int(review["parts"]),
             reason=str(review["reason"]),
         )
+        return typed
 
     def _progress(self, label: str, number: int, of: int, result: CaseResult) -> None:
         self._out(

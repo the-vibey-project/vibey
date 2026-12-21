@@ -345,7 +345,8 @@ rest of the message as the project's description, and neither reads a flag from 
         """The `/` command that runs `tool`, if the chat offers one."""
         for spec in self._chat.slash_commands():
             if spec.tool_name == tool.name:
-                return spec
+                typed: ChatSlashSpec | None = spec
+                return typed
         return None
 
     # -- prompt and output ----------------------------------------------------------------

@@ -86,7 +86,10 @@ class EngineFailoverService(EngineFailoverServiceInterface):
         self._gate = gate
 
     async def status(self, project_id: UUID) -> FailoverStatus:
-        return self._policy.status(self._records(await self._ledger.all_for_project(project_id)))
+        typed: FailoverStatus = self._policy.status(
+            self._records(await self._ledger.all_for_project(project_id))
+        )
+        return typed
 
     async def fail_over(
         self,

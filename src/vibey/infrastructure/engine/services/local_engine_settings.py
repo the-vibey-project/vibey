@@ -133,14 +133,16 @@ class LocalEngineSettings(LocalEngineSettingsInterface):
         descriptor = ClaudeloopLocalDescriptors.by_engine_id()[engine_id]
         turns = self.max_turns
         if turns is None or engine_id not in LocalEngines.RUNNER_VARIABLES:
-            return descriptor
-        return replace(
+            typed: EngineDescriptor = descriptor
+            return typed
+        scaled: EngineDescriptor = replace(
             descriptor,
             effort_projection={
                 effort: self._with_turns(invocation, turns)
                 for effort, invocation in descriptor.effort_projection.items()
             },
         )
+        return scaled
 
     @staticmethod
     def _with_turns(invocation: EngineInvocation, turns: int) -> EngineInvocation:

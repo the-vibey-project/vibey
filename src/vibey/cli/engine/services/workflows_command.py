@@ -85,7 +85,8 @@ class WorkflowsCommand(WorkflowsCommandInterface):
         if status.state is RemoteState.DONE and status.exit_code is not None:
             out.write(status.stdout)
             err.write(status.stderr)
-            return status.exit_code
+            typed: int = status.exit_code
+            return typed
         print(f"vibey -w: {status.detail or status.state.value}", file=err)
         return WorkflowsCommand.TIMED_OUT if not status.finished else 1
 

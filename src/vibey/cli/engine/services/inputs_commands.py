@@ -41,7 +41,7 @@ import sys
 from collections.abc import Callable
 from contextlib import AbstractAsyncContextManager
 from pathlib import Path
-from typing import Annotated, Final
+from typing import Annotated, Final, cast
 from uuid import UUID
 
 import typer
@@ -237,7 +237,8 @@ class InputsCommands(InputsCommandsInterface):
         data: bytes,
     ) -> RunInput:
         async with self._open_service(limits) as service:
-            return await service.add(project_id, kind, name, data)
+            added = cast(RunInput, await service.add(project_id, kind, name, data))
+            return added
 
     async def _listed(self, settings: RunInputsSettings, project_id: UUID) -> InputListing:
         async with self._open_service(settings) as service:

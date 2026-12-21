@@ -106,7 +106,8 @@ class DriverFailoverService(DriverFailoverServiceInterface):
         self._renderer = renderer
 
     def status(self) -> FailoverStatus:
-        return self._policy.status(self._ledger.records())
+        typed: FailoverStatus = self._policy.status(self._ledger.records())
+        return typed
 
     def fail_over(self, signal: DriverSignal) -> DriverOutcome:
         now = self._clock.now()

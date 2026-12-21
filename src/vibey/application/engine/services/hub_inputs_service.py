@@ -15,6 +15,7 @@ Declared by `interfaces/hub_inputs_service_interface.py::HubInputsServiceInterfa
 
 from __future__ import annotations
 
+from typing import cast
 from uuid import UUID
 
 from vibey.application.engine.contracts.hub_principal import HubPrincipal
@@ -49,7 +50,8 @@ class HubInputsService(HubInputsServiceInterface):
     ) -> dict[str, object]:
         self._authorise(principal, HubAction.RUN_WORK)
         stored = await self._inputs.add(project_id, "paste", name, text.encode("utf-8"))
-        return self._item(stored)
+        item = cast(RunInput, stored)
+        return self._item(item)
 
     async def listed(self, principal: HubPrincipal, project_id: UUID) -> dict[str, object]:
         self._authorise(principal, HubAction.READ)
