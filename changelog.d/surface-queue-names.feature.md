@@ -1,0 +1,1 @@
+The surface lanes' broker names (`vibey.domain.surface_names.SurfaceQueueNames`): every exchange, queue and routing key under the configurable `[bus] prefix`, all inside the reserved `<prefix>.surface` segment, with the prefix validated. Nothing declares them on a broker yet.
