@@ -50,6 +50,17 @@ class DeploymentSpec(DeploymentSpecInterface):
             errors.append("environment is required")
         if not t.region.strip():
             errors.append("region is required")
+        if not t.provider.strip():
+            errors.append("provider is required")
+        for name, value in (
+            ("provider", t.provider),
+            ("tenant_id", t.tenant_id),
+            ("subscription_id", t.subscription_id),
+            ("resource_group", t.resource_group),
+            ("environment", t.environment),
+        ):
+            if ":" in value:
+                errors.append(f"{name} must not contain ':'")
 
         ident = self.identity
         if not ident.identity_type.strip():
