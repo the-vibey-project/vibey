@@ -86,7 +86,7 @@ def test_the_excluded_checks_are_the_gates_this_path_routes_around():
 def test_the_standalone_scope_is_the_historical_pattern_plus_this_module():
     assert GATE.scope_pattern(_config()) == (
         r"^(\.github/workflows/|src/vibey/infrastructure/gh/templates/workflows/"
-        r"|src/vibey/infrastructure/gh/(automation_bootstrap|install|merge_train|pr_automation)\.py$"
+        r"|src/vibey/infrastructure/gh/services/(automation_bootstrap_gate|action|pr_automation)\.py$"
         r"|src/vibey/cli/gh/services/cli\.py$|tests/infrastructure/gh/)"
     )
 
@@ -98,16 +98,16 @@ def test_a_vendored_scope_is_anchored_at_self_source():
         ".github/workflows/ci.yml",
         "vendor/vibey/.github/workflows/automation-bootstrap.yml",
         "vendor/vibey/src/vibey/infrastructure/gh/templates/workflows/automation-bootstrap.yml",
-        "vendor/vibey/src/vibey/infrastructure/gh/automation_bootstrap.py",
-        "vendor/vibey/src/vibey/infrastructure/gh/install.py",
+        "vendor/vibey/src/vibey/infrastructure/gh/services/automation_bootstrap_gate.py",
+        "vendor/vibey/src/vibey/infrastructure/gh/services/action.py",
         "vendor/vibey/src/vibey/cli/gh/services/cli.py",
         "vendor/vibey/tests/infrastructure/gh/test_templates.py",
     ):
         assert pattern.match(admitted), admitted
     for refused in (
-        "src/vibey/infrastructure/gh/install.py",
+        "src/vibey/infrastructure/gh/services/action.py",
         "tests/infrastructure/gh/test_templates.py",
-        "vendor/vibey/src/vibey/infrastructure/gh/install.pyc",
+        "vendor/vibey/src/vibey/infrastructure/gh/services/action.pyc",
         "vendor/vibey/src/vibey/infrastructure/gh/versioning.py",
         "vendor/vibeyx/tests/infrastructure/gh/test_x.py",
         "vendor/vibey/src/vibey/cli/main.py",

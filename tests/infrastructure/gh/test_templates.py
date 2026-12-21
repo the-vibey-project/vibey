@@ -1591,7 +1591,7 @@ esac
 _STANDALONE_REPAIR = (
     ".github/workflows/automation-bootstrap.yml",
     "src/vibey/infrastructure/gh/templates/workflows/automation-bootstrap.yml",
-    "src/vibey/infrastructure/gh/automation_bootstrap.py",
+    "src/vibey/infrastructure/gh/services/automation_bootstrap_gate.py",
     "tests/infrastructure/gh/test_templates.py",
 )
 _MONOREPO_SOURCE = "vendor/vibey"
@@ -1599,7 +1599,7 @@ _MONOREPO_REPAIR = (
     ".github/workflows/automation-bootstrap.yml",
     f"{_MONOREPO_SOURCE}/.github/workflows/automation-bootstrap.yml",
     f"{_MONOREPO_SOURCE}/src/vibey/infrastructure/gh/templates/workflows/automation-bootstrap.yml",
-    f"{_MONOREPO_SOURCE}/src/vibey/infrastructure/gh/install.py",
+    f"{_MONOREPO_SOURCE}/src/vibey/infrastructure/gh/services/action.py",
     f"{_MONOREPO_SOURCE}/tests/infrastructure/gh/test_templates.py",
 )
 _DEFAULT_GATES_GREEN = (
@@ -1795,7 +1795,7 @@ def test_automation_bootstrap_matches_a_name_with_quotes_commas_and_parentheses(
         (".", "src/vibey/infrastructure/gh/versioning.py"),
         (".", "docs/workflows.md"),
         (_MONOREPO_SOURCE, "src/vibey/cli/main.py"),
-        (_MONOREPO_SOURCE, "src/vibey/infrastructure/gh/install.py"),
+        (_MONOREPO_SOURCE, "src/vibey/infrastructure/gh/services/action.py"),
         (_MONOREPO_SOURCE, f"{_MONOREPO_SOURCE}/src/vibey/infrastructure/gh/versioning.py"),
         (_MONOREPO_SOURCE, f"{_MONOREPO_SOURCE}/docs/workflows.md"),
         (_MONOREPO_SOURCE, "src/vibey_tools/ghost/test/test_x.py"),
@@ -2063,13 +2063,19 @@ def _plant(root: Path, marker: Path) -> None:
 def _stand_in_tool(root: Path, answer: str) -> None:
     """A vibey-gh source tree whose CLI prints `answer` and its arguments."""
     package = root / "src" / "vibey"
-    (package / "cli" / "gh").mkdir(parents=True)
+    (package / "cli" / "gh" / "services").mkdir(parents=True)
     (root / "pyproject.toml").write_text('name = "vibey-engine"\n', encoding="utf-8")
-    (package / "__init__.py").write_text("", encoding="utf-8")
-    (package / "cli" / "__init__.py").write_text("", encoding="utf-8")
-    (package / "cli" / "gh" / "__init__.py").write_text("", encoding="utf-8")
-    (package / "cli" / "gh" / "cli.py").write_text(
-        f"import sys\nprint({answer!r}, *sys.argv[1:])\n", encoding="utf-8"
+    for directory in (
+        package,
+        package / "cli",
+        package / "cli" / "gh",
+        package / "cli" / "gh" / "services",
+    ):
+        (directory / "__init__.py").write_text("", encoding="utf-8")
+    (package / "cli" / "gh" / "services" / "cli.py").write_text(
+        "import sys\n\nclass Cli:\n    @staticmethod\n    def main(argv=None):\n"
+        f"        print({answer!r}, *sys.argv[1:])\n        return 0\n",
+        encoding="utf-8",
     )
 
 
@@ -3140,7 +3146,8 @@ def test_cancelled_or_pending_evaluations_cannot_publish_a_gate():
 
 def test_draft_evaluation_is_nonterminal_until_ready_draft_promotes_it():
     source = (
-        Path(__file__).resolve().parents[3] / "src/vibey/infrastructure/gh/pr_automation.py"
+        Path(__file__).resolve().parents[3]
+        / "src/vibey/infrastructure/gh/services/pr_automation.py"
     ).read_text(encoding="utf-8")
     assert 'return result("pending", "pull request is a draft awaiting a stable head")' in source
 

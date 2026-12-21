@@ -52,7 +52,7 @@ class AutomationBootstrapGate(AutomationBootstrapGateInterface):
 
     _AUTOMATION_CORE = (
         r"src/vibey/infrastructure/gh/templates/workflows/"
-        r"|src/vibey/infrastructure/gh/(automation_bootstrap|install|merge_train|pr_automation)\.py$"
+        r"|src/vibey/infrastructure/gh/services/(automation_bootstrap_gate|action|pr_automation)\.py$"
         r"|src/vibey/cli/gh/services/cli\.py$"
         r"|tests/infrastructure/gh/"
     )
