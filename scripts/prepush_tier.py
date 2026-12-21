@@ -1,24 +1,22 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
-"""The pre-push hook: tier T1 of docs/plans/test-tiers.md.
+"""The pre-push hook: the `push` level of the graduated gate ladder (ADR-0120).
 
-    python3 scripts/prepush_tier.py            # what `git push` runs (the pre-commit framework calls it)
-    VIBEY_PREPUSH_FULL=1 git push              # force the full tier locally
+    uv run --extra dev python scripts/prepush_tier.py   # what `git push` runs
+    VIBEY_PREPUSH_FULL=1 git push                       # force the release level locally
 
-A push asks for what its own change can break, not for the whole repository:
+WHAT a push runs is not written here. It is `[gates]` in `.vibey-gh.toml`: the level the
+`pre-push` trigger names, and the local commands of its checks (which include every check of
+the levels below it). This script chooses among them for the change being pushed (`when` and
+`unless` globs), and runs them:
 
-- `lint-imports`, always (seconds);
-- `mypy --strict src/vibey` when a file under it (or a config) changed, `scripts/static_gates.py`
-  when any other Python changed: mypy's incremental cache keeps both to seconds on a warm tree;
-- `vibey-gh cover-changed --run-selection`: the tests the change can affect (`vibey-gh test-impact
-  select`, the FULL suite for any doubt) run with branch coverage, and every changed line or branch
-  nothing covers fails the push. `--run-selection` means a push whose diff holds no changed source
-  line (a test edited alone, a `pyproject.toml`) still runs what it selects: a push never passes
-  having run nothing.
+- checks with no `after` run at the same time, so the static checks cost no time beside the
+  tests; the check marked `stream` shows its output as it runs, the others print theirs when
+  they finish;
+- a check with `after` waits for the earlier wave to pass;
+- every failure of a wave is reported, not only the first.
 
-What is NOT here any more, and where it went: the four whole-layer 100% floors, bandit and pip-audit.
-They are enforced by the `gates` job on a merge to `main`, a push to `develop`, the nightly and a
-dispatch, and on any pull request the affected-tests selection cannot narrow (ADR-0023, amended
-2026-12-19). `VIBEY_PREPUSH_FULL=1` runs them here as well, as this hook used to on every push.
+A push never passes having run nothing: the selected tests always run, and a base that does
+not exist runs the release level.
 
 The map. `vibey-gh test-impact select` needs the affected-tests map (`.vibey/test-impact.json`, a
 gitignored cache). Without one, or with a stale one, the selection is FULL and this hook says so and
@@ -35,19 +33,25 @@ import subprocess
 import sys
 import time
 from collections.abc import Callable, Mapping, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+
+from vibey.infrastructure.gh.models.gate_check import GateCheck
+from vibey.infrastructure.gh.services.gate_ladder_service import GateLadderService
 
 try:
     from scripts.interfaces.prepush_tier_interface import (
         PrePushTierInterface,
         TierResult,
         TierRunnerInterface,
+        TierStep,
     )
 except ModuleNotFoundError:  # Direct execution keeps the script directory on sys.path.
     from interfaces.prepush_tier_interface import (  # type: ignore[import-not-found,no-redef]
         PrePushTierInterface,
         TierResult,
         TierRunnerInterface,
+        TierStep,
     )
 
 REPO = Path(__file__).resolve().parents[1]
@@ -56,7 +60,6 @@ DEFAULT_BASE = "origin/develop"
 MAP_PATH = ".vibey/test-impact.json"
 BUILD_COMMAND = "uv run --extra dev vibey-gh test-impact build"
 UV = ["uv", "run", "--extra", "dev"]
-LAYERS = ("domain", "application", "infrastructure", "cli")
 
 
 class SubprocessTierRunner(TierRunnerInterface):
@@ -87,11 +90,13 @@ class PrePushTier(PrePushTierInterface):
         env: Mapping[str, str] | None = None,
         runner: TierRunnerInterface | None = None,
         clock: Callable[[], float] | None = None,
+        ladder: GateLadderService | None = None,
     ) -> None:
         self._root = root
         self._env = os.environ if env is None else env
         self._runner = runner or SubprocessTierRunner(root)
         self._clock = clock or time.monotonic
+        self._ladder = ladder or GateLadderService.load(REPO / GateLadderService.FILE)
 
     # ------------------------------------------------------------------ what a push is measured against
 
@@ -125,76 +130,36 @@ class PrePushTier(PrePushTierInterface):
 
     # ------------------------------------------------------------------ the steps
 
-    def steps(
-        self, base: str | None, selection: Mapping[str, object] | None
-    ) -> list[tuple[str, list[str]]]:
-        if base is None or self._forced():
-            return self._full_steps()
-        changed = self._changed(selection)
-        planned: list[tuple[str, list[str]]] = [
-            ("import-linter onion contract", [*UV, "lint-imports"])
-        ]
-        if changed is None or any(
-            self._is_vibey_python(path) or path == "pyproject.toml" for path in changed
-        ):
-            planned.append(("mypy --strict src/vibey", [*UV, "mypy", "--strict", "src/vibey"]))
-        if changed is None or any(
-            path.endswith(".py") and not path.startswith("src/vibey/") or path == "pyproject.toml"
-            for path in changed
-        ):
-            planned.append(
-                (
-                    "mypy --strict on the other declared trees",
-                    [*UV, "python", "scripts/static_gates.py"],
-                )
-            )
-        # One package, one coverage configuration: every context (claudeloop, gh, skills, ...) is
-        # measured by `cover-changed` like any other path under `src/vibey` (ADR-0115), so there
-        # is no per-tenant suite to run beside it.
-        planned.append(
-            (
-                "affected tests and changed-line coverage",
-                [*UV, "vibey-gh", "cover-changed", "--base", base, "--run-selection"],
-            )
-        )
+    def steps(self, base: str | None, selection: Mapping[str, object] | None) -> list[TierStep]:
+        forced = self._forced()
+        full = base is None or forced
+        trigger = "pull-request-release" if full else "pre-push"
+        checks = self._ladder.checks(self._ladder.ladder.triggers[trigger])
+        changed = None if full else self._changed(selection)
+        stood = {name for check in checks for name in check.stands_for}
+        waves: dict[str, int] = {}
+        planned: list[TierStep] = []
+        for check in checks:
+            waves[check.id] = waves.get(check.after, -1) + 1 if check.after else 0
+            if check.id in stood or not self._ladder.applies(check, changed):
+                continue
+            planned.extend(self._commands(check, base, waves[check.id]))
         return planned
 
-    def _full_steps(self) -> list[tuple[str, list[str]]]:
-        floors = [
-            (
-                f"{layer} layer 100% floor",
-                [*UV, "coverage", "report", f"--include=src/vibey/{layer}/*", "--fail-under=100"],
-            )
-            for layer in LAYERS
-        ]
-        return [
-            ("import-linter onion contract", [*UV, "lint-imports"]),
-            ("mypy --strict src/vibey", [*UV, "mypy", "--strict", "src/vibey"]),
-            (
-                "mypy --strict on the other declared trees",
-                [*UV, "python", "scripts/static_gates.py"],
-            ),
-            (
-                "the whole suite with branch coverage",
-                [
-                    *UV,
-                    "pytest",
-                    "-q",
-                    "-p",
-                    "no:cacheprovider",
-                    "--cov=vibey",
-                    "--cov-branch",
-                    "--cov-report=",
-                ],
-            ),
-            *floors,
-            ("bandit", [*UV, "bandit", "-q", "-r", "src/vibey"]),
-            ("pip-audit", [*UV, "pip-audit", "--skip-editable"]),
-        ]
-
     @staticmethod
-    def _is_vibey_python(path: str) -> bool:
-        return path.startswith("src/vibey/") and path.endswith(".py")
+    def _commands(check: GateCheck, base: str | None, wave: int) -> list[TierStep]:
+        if base is None and any("{base}" in part for argv in check.local for part in argv):
+            return []  # there is no revision to diff against
+        several = len(check.local) > 1
+        return [
+            TierStep(
+                f"{check.id} ({number}/{len(check.local)})" if several else check.id,
+                tuple(part.replace("{base}", base or "") for part in argv),
+                wave,
+                check.stream,
+            )
+            for number, argv in enumerate(check.local, start=1)
+        ]
 
     @staticmethod
     def _changed(selection: Mapping[str, object] | None) -> list[str] | None:
@@ -210,48 +175,64 @@ class PrePushTier(PrePushTierInterface):
 
     def run(self) -> int:
         began = self._clock()
+        base, why = self.base()
         if self._forced():
-            print(f"pre-push: {FORCE_ENV} is set: the full tier (tests, floors, bandit, pip-audit)")
-            base, selection = None, None
-            plan = self._full_steps()
+            print(f"pre-push: {FORCE_ENV} is set: the release level, locally")
+            selection = None
         else:
-            base, why = self.base()
             selection = self.select(base) if base else None
             print(self._announce(base, why, selection))
-            plan = self.steps(base, selection)
-        for name, argv in plan:
-            started = self._clock()
-            print(f"pre-push: {name}", flush=True)
-            code = self._runner.run(argv).returncode
-            took = self._clock() - started
+        plan = self.steps(base, selection)
+        for wave in sorted({step.wave for step in plan}):
+            code = self._wave([step for step in plan if step.wave == wave])
             if code:
-                print(f"pre-push: {name} FAILED (exit {code}, {took:.1f}s)", file=sys.stderr)
-                if not self._forced():
-                    print(
-                        f"pre-push: {FORCE_ENV}=1 forces the full tier; `git push --no-verify` skips this hook (CI still gates)",
-                        file=sys.stderr,
-                    )
-                return code if code > 0 else 1
+                return code
         print(f"pre-push: ok ({self._clock() - began:.1f}s)")
         return 0
 
+    def _wave(self, steps: Sequence[TierStep]) -> int:
+        """Run one wave at once and report every failure in it, in plan order."""
+        print(f"pre-push: {', '.join(step.name for step in steps)}", flush=True)
+        started = self._clock()
+        with ThreadPoolExecutor(max_workers=len(steps)) as pool:
+            results = list(pool.map(self._one, steps))
+        failed = 0
+        for step, result in zip(steps, results, strict=True):
+            if result.output:
+                print(f"---- {step.name}\n{result.output.rstrip()}", flush=True)
+            if not result.returncode:
+                continue
+            took = self._clock() - started
+            print(
+                f"pre-push: {step.name} FAILED (exit {result.returncode}, {took:.1f}s)",
+                file=sys.stderr,
+            )
+            failed = failed or (result.returncode if result.returncode > 0 else 1)
+        if failed and not self._forced():
+            print(
+                f"pre-push: {FORCE_ENV}=1 forces the release level; `git push --no-verify` skips this hook (CI still gates)",
+                file=sys.stderr,
+            )
+        return failed
+
+    def _one(self, step: TierStep) -> TierResult:
+        return self._runner.run(step.argv, capture=not step.stream)
+
     def _announce(self, base: str | None, why: str, selection: Mapping[str, object] | None) -> str:
         if base is None:
-            return f"pre-push T1: {why}; running the full tier"
+            return f"pre-push: {why}; running the release level"
         if selection is None:
-            return (
-                f"pre-push T1 against {base}: the selection could not be read; the full suite runs"
-            )
+            return f"pre-push against {base}: the selection could not be read; the full suite runs"
         if selection.get("full"):
             reasons = selection.get("reasons")
             first = str(reasons[0]) if isinstance(reasons, list) and reasons else "a doubt"
             hint = ""
             if not (self._root / MAP_PATH).is_file():
                 hint = f"\n  no affected-tests map: build one so later pushes run only what they affect:\n    {BUILD_COMMAND}"
-            return f"pre-push T1 against {base}: FULL suite ({first}){hint}"
+            return f"pre-push against {base}: FULL suite ({first}){hint}"
         targets = selection.get("targets")
         count = len(targets) if isinstance(targets, list) else 0
-        return f"pre-push T1 against {base}: {count} affected test files"
+        return f"pre-push against {base}: {count} affected test files"
 
 
 # A bare function because it is this script's `__main__` entry point (ADR-0016).

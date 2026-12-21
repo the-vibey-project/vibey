@@ -536,6 +536,8 @@ subject to the human merge required by Article II.3.
 
 **9.l — src holds the code, the root holds everything else** *(ratified by the merge that carries ADR-0119)*: `src/vibey` holds Python modules, `py.typed` and declared package data. Tests, scripts, documentation, licences, changelogs, agent guidance and tooling configuration live at the repository root, once, so that no second copy of any of them can drift from the first (9.i).
 
+**9.m — the gates are a ladder** *(ratified by the merge that carries ADR-0120)*: the checks a change must pass are declared once, as levels from smallest to largest, one for each step it takes from a commit to a release, and every level holds everything the level below it holds. The hooks, the pipelines and the tooling read that one declaration; none keeps a list of its own, and a test fails when a level stops holding the one below or a trigger stops earning its level. The earliest level is the smallest, so that running it is never a reason to skip it; the level a release passes through holds every check there is. Where the level a change has earned is in doubt, it runs the larger one, because a skipped check reports as a passed one. Within a level, checks that do not depend on one another run side by side, and splitting a check over several workers changes where it runs and nothing about what it proves: a lost worker is a failure, never a smaller result. A level is made faster by parallelism and caching, never by taking a check out of the level that holds it (9.h).
+
 ## 10 — No guarantees
 
 Internet, power, the developer's laptop, and every third-party dependency: never

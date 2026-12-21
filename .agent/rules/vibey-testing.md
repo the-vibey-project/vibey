@@ -18,17 +18,22 @@ uv run coverage report --include='src/vibey/cli/*' --fail-under=100
 The build **fails** if any layer drops below 100%. This is not aspirational
 (ADR-0023). `tui/` has tests under `tests/tui/` but no floor of its own.
 
-### Where the floors are checked: the test tiers
+### Where the floors are checked: the gate ladder
 
-The floor does not move; the step that checks it does (ADR-0023, amended 2026-12-19;
-`docs/plans/test-tiers.md`). The earlier a step runs, the less it tests:
+The floor does not move; the step that checks it does (ADR-0023, amended 2026-12-19; ADR-0120,
+sub-doctrine 9.m). `[gates]` in `.vibey-gh.toml` declares it, each level holding the one below,
+and `tests/meta/test_gate_ladder.py` fails when a level loses a check or a trigger drifts.
 
-| Tier | When | Runs |
+| Level | When | Adds to the level below |
 |---|---|---|
-| T0 | `git commit` | ruff, the commit-message check |
-| T1 | `git push` | the tests the change can affect, with branch coverage on the changed lines (`vibey-gh cover-changed --run-selection`); `lint-imports`; `mypy --strict` where Python changed. No whole-layer floors, bandit or pip-audit. `VIBEY_PREPUSH_FULL=1 git push` forces the full tier locally |
-| T2 | pull request into `develop` | the `gates` job runs the selected tests and the diff-coverage gate instead of the whole suite and the four floors, when the selection can narrow the change; any doubt (no map, changed `pyproject.toml`, workflow, `conftest.py`, migration, lock file, a file the map never saw) runs the full tier |
-| T3 | push to `develop` or `main`, pull request into `main`, merge queue, nightly, dispatch | the full suite, the four 100% floors, bandit and pip-audit, unchanged |
+| `commit` | `git commit` | ruff (fix, format), the secret scan, the commit-message check |
+| `push` | `git push` | `lint-imports`, `mypy --strict`, the tests the change can affect with branch coverage on the changed lines, provenance |
+| `feature` | pull request into a feature branch | the lock check, the workflow audit, npm advisories, TypeScript artifacts, the corpus index, the marketplace |
+| `integration` | pull request into `develop` | bandit, pip-audit, skip markers, the no-loss suite, PostgreSQL and Python compatibility, docs, images, chart, cluster smoke |
+| `release` | pull request into `main`, push to `develop` or `main`, merge queue, nightly, dispatch | the full suite, the eight 100% floors, diff coverage of that run |
+
+Adding a check: give it a `[gates.check.<name>]` table and name it in one level's `adds`; the
+test then asks for the hook id or CI job and step it claims.
 
 **While you write the code,** after editing a file under `src/vibey/`, run
 

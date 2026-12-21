@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import shutil
 import subprocess
+import sys
 import zipfile
 from collections.abc import Callable
 from pathlib import Path
@@ -39,7 +40,17 @@ def build_wheel(
     uv = uv or shutil.which("uv")
     assert uv is not None, "uv is not on PATH; the release builds the wheel with it"
     result = run(  # a fixed argv; uv's path comes from shutil.which
-        [uv, "build", "--wheel", "--offline", "--out-dir", str(out), str(repo)],
+        [
+            uv,
+            "build",
+            "--wheel",
+            "--offline",
+            "--python",
+            sys.executable,
+            "--out-dir",
+            str(out),
+            str(repo),
+        ],
         check=False,
         capture_output=True,
         text=True,

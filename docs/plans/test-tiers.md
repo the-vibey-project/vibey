@@ -1,5 +1,9 @@
 # Test tiers: how much testing each step of the pipeline asks for
 
+**Superseded in its levels by [ADR-0120](../architecture/decisions/0120-the-gates-are-a-declared-ladder.md)**
+(2026-12-21): the ladder has five levels declared in `[gates]`, and the CI shards it proposed are built. What follows is
+the plan as written.
+
 **Status:** proposed plan, 2026-12-19. Not ratified; it amends the way ADR-0023 is enforced (the 100% floor stays; where
 it is checked moves), so the operator's merge is the decision. **Evidence:** `develop` @ `b3aec1f8a`, one full run on a
 10-core Mac (`pytest -n auto --no-cov`): 19,782 tests, 208 s wall, 651 s CPU. The measurement is one machine under

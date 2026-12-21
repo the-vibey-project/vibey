@@ -204,6 +204,7 @@ This index is generated from the documentation's navigation by `scripts/llms_txt
 - [0117 — Shells and seams: one class per file, every behaving class behind its interface](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0117-shells-and-seams-one-class-per-file/)
 - [0118 — The folder vocabulary](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0118-the-folder-vocabulary/)
 - [0119 — Nothing but code under src/](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0119-nothing-but-code-under-src/)
+- [0120 — The gates are a declared ladder, run in parallel](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0120-the-gates-are-a-declared-ladder/)
 
 ## Governance
 
