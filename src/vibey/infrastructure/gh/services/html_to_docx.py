@@ -4,7 +4,7 @@ from __future__ import annotations
 import html.parser
 from collections.abc import Mapping, Sequence
 
-from vibey.infrastructure.gh.models.docx_interface import DocxInterface
+from vibey.infrastructure.gh.models.docx_types import DocxTypes
 from vibey.infrastructure.gh.services.docx import Docx
 from vibey.infrastructure.gh.services.interfaces.html_to_docx_interface import HtmlToDocxInterface
 
@@ -13,7 +13,7 @@ class HtmlToDocx(html.parser.HTMLParser, HtmlToDocxInterface):
     """Convert the sanitized chapter HTML into blocks the writer can serialize."""
 
     def __init__(self) -> None:
-        self._blocks: list[DocxInterface.DocxBlock] = []
+        self._blocks: list[DocxTypes.DocxBlock] = []
         self._current: list[Mapping[str, object]] = []
         self._current_kind: str | None = None
         self._current_level = 0
@@ -29,7 +29,7 @@ class HtmlToDocx(html.parser.HTMLParser, HtmlToDocxInterface):
         self._cell: list[Mapping[str, object]] | None = None
         super().__init__(convert_charrefs=True)
 
-    def convert(self, body: str, *, leading_title: str = "") -> Sequence[DocxInterface.DocxBlock]:
+    def convert(self, body: str, *, leading_title: str = "") -> Sequence[DocxTypes.DocxBlock]:
         self.reset()
         self.feed(body)
         self.close()

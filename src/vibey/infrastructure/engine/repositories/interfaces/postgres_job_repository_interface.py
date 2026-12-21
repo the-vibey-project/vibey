@@ -12,8 +12,9 @@ if TYPE_CHECKING:
     from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
     from vibey.application.engine.contracts.job_record import JobRecord
     from vibey.domain.engine.models.engine_id import EngineId
+    from vibey.domain.engine.models.job_state import JobState
     from vibey.domain.engine.models.phase import Phase
-    from vibey.domain.engine.services.interfaces.job_interface import JobInterface
+    from vibey.domain.engine.models.unrecognized_job_state import UnrecognizedJobState
 
 
 @runtime_checkable
@@ -56,6 +57,8 @@ class PostgresJobRepositoryInterface(Protocol):
         self, project_id: UUID, *, cycle: int, phase: Phase, exclude: UUID | None = ...
     ) -> int: ...
 
-    async def queue_depth(self, project_id: UUID) -> Mapping[JobInterface, int]: ...
+    async def queue_depth(
+        self, project_id: UUID
+    ) -> Mapping[JobState | UnrecognizedJobState, int]: ...
 
     async def get(self, job_id: UUID) -> JobRecord | None: ...

@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
     pass
@@ -12,7 +12,7 @@ if TYPE_CHECKING:
 @runtime_checkable
 class OrmModelsInterface(Protocol):
     @classmethod
-    def orm_table_models(cls) -> tuple[type, ...]: ...
+    def orm_table_models(cls) -> tuple[type[Any], ...]: ...
 
     @classmethod
     def orm_table_names(cls) -> frozenset[str]: ...

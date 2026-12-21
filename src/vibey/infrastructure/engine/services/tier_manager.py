@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import json
 from collections.abc import Sequence
-from typing import cast
 from uuid import UUID
 
 from vibey.domain.engine.models.ledger_event import LedgerEvent
@@ -104,5 +103,5 @@ class TierManager(TierManagerInterface, LedgerTierManagerInterface):
         return tuple(events[seq] for seq in sorted(events))
 
     def _encode(self, event: LedgerEvent) -> bytes:
-        fields = self._records.to_fields(cast(LedgerEvent, event))
+        fields = self._records.to_fields(event)
         return json.dumps(fields, sort_keys=True, separators=(",", ":")).encode("utf-8")

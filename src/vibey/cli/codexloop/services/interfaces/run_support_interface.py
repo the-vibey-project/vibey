@@ -10,7 +10,7 @@ from typing import Protocol, runtime_checkable
 @runtime_checkable
 class RunSupportInterface(Protocol):
     @staticmethod
-    async def run(
+    def run(
         plan: Path = ...,
         run_id: str | None = ...,
         transport: str = ...,

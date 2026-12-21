@@ -172,7 +172,7 @@ class Handlers(HandlersInterface):
 
     @staticmethod
     @kopf.on.create(GROUP, VERSION, PLURAL)
-    async def on_create(
+    async def on_create(  # type: ignore[override]  # kopf's decorator re-types the handler
         spec: Mapping[str, Any],
         name: str | None,
         patch: kopf.Patch,
@@ -191,7 +191,7 @@ class Handlers(HandlersInterface):
 
     @staticmethod
     @kopf.timer(GROUP, VERSION, PLURAL, interval=RECONCILE_INTERVAL)
-    async def reconcile(
+    async def reconcile(  # type: ignore[override]  # kopf's decorator re-types the handler
         spec: Mapping[str, Any],
         status: Mapping[str, Any],
         name: str | None,
@@ -296,7 +296,7 @@ class Handlers(HandlersInterface):
 
     @staticmethod
     @kopf.on.create(GROUP, VERSION, SURFACE_PLURAL)
-    async def on_surface_create(
+    async def on_surface_create(  # type: ignore[override]  # kopf's decorator re-types the handler
         spec: Mapping[str, Any],
         name: str | None,
         namespace: str | None,
@@ -309,7 +309,7 @@ class Handlers(HandlersInterface):
 
     @staticmethod
     @kopf.timer(GROUP, VERSION, SURFACE_PLURAL, interval=SURFACE_RECONCILE_INTERVAL)
-    async def reconcile_surface_cron(
+    async def reconcile_surface_cron(  # type: ignore[override]  # kopf's decorator re-types the handler
         spec: Mapping[str, Any],
         name: str | None,
         namespace: str | None,

@@ -45,14 +45,14 @@ from vibey.domain.engine.services.interfaces.marketplace_source_rule_interface i
 )
 from vibey.domain.engine.services.marketplace_source import MarketplaceSource
 from vibey.infrastructure.engine.models.marketplace_fetch_error import MarketplaceFetchError
-from vibey.infrastructure.engine.models.trusted_table_writer import (
-    TrustedTableWriter,
-)
 from vibey.infrastructure.engine.services.interfaces.marketplace_store_interface import (
     MarketplaceStoreInterface,
 )
 from vibey.infrastructure.engine.services.interfaces.snapshot_pruner_interface import (
     SnapshotPrunerInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.toml_trusted_table_writer_interface import (
+    TomlTrustedTableWriterInterface,
 )
 
 
@@ -66,7 +66,7 @@ class LoopsBundleCommands(LoopsBundleCommandsInterface):
         user_config: Callable[[], Path] = lambda: BootstrapSupport.acp_user_config(),
         settings: LoopsBundleSettingsInterface | None = None,
         reader: TrustedTableReaderInterface | None = None,
-        writer: TrustedTableWriter | None = None,
+        writer: TomlTrustedTableWriterInterface | None = None,
         store: Callable[
             [Path], MarketplaceStoreInterface
         ] = BootstrapSupport.loops_marketplace_store,

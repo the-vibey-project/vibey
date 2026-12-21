@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, Protocol, TypeVar, runtime_checkable
+from typing import Protocol, TypeVar, runtime_checkable
 
 CommandT_contra = TypeVar("CommandT_contra", contravariant=True)
 
@@ -12,4 +12,4 @@ CommandT_contra = TypeVar("CommandT_contra", contravariant=True)
 class ControlInboxInterface(Protocol[CommandT_contra]):
     """Where an out-of-band command is dropped for a live run to pick up."""
 
-    def enqueue(self, command: Any) -> Path: ...
+    def enqueue(self, command: CommandT_contra) -> Path: ...

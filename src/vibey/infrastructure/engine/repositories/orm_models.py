@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import functools
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from sqlalchemy.dialects.postgresql import ENUM
 
@@ -111,7 +111,7 @@ class OrmModels(OrmModelsInterface):
 
     @classmethod
     @functools.cache
-    def orm_table_models(cls) -> tuple[type, ...]:
+    def orm_table_models(cls) -> tuple[type[Any], ...]:
         from vibey.infrastructure.engine.models.artifact_orm import ArtifactOrm
         from vibey.infrastructure.engine.models.budget_ledger_orm import BudgetLedgerOrm
         from vibey.infrastructure.engine.models.engine_health_orm import EngineHealthOrm

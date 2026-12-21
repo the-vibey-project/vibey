@@ -17,8 +17,8 @@ from pathlib import Path
 import pytest
 
 from vibey.domain.engine.models.config_error import ConfigError
-from vibey.infrastructure.engine.models.trusted_table_writer import (
-    TrustedTableWriter,
+from vibey.infrastructure.engine.services.interfaces.toml_trusted_table_writer_interface import (
+    TomlTrustedTableWriterInterface,
 )
 from vibey.infrastructure.engine.services.toml_trusted_table_writer import TomlTrustedTableWriter
 
@@ -42,7 +42,7 @@ def _read(path: Path) -> dict[str, object]:
 
 
 def test_the_writer_satisfies_its_interface() -> None:
-    assert isinstance(TomlTrustedTableWriter(), TrustedTableWriter)
+    assert isinstance(TomlTrustedTableWriter(), TomlTrustedTableWriterInterface)
 
 
 def test_a_missing_file_and_folder_are_made_private_and_hold_only_the_table(

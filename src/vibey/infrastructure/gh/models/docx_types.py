@@ -4,7 +4,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 
 
-class DocxInterface:
+class DocxTypes:
     """The dependency-free DOCX seams used by the paper and book exporters."""
 
     DocxBlock = Mapping[str, object]

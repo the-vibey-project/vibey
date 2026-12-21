@@ -55,18 +55,18 @@ class SoftFailResult[T](SoftFailResultInterface[T]):
             pass
 
     @staticmethod
-    def soft_fail_with[T](
-        fn: Callable[..., T],
+    def soft_fail_with[R](
+        fn: Callable[..., R],
         *args: Any,
-        fallback: T,
+        fallback: R,
         catch: type[BaseException] | tuple[type[BaseException], ...] = Exception,
         operation: str,
         alert_severity: str | None = "error",
         counter_name: str | None = None,
-        fallback_fn: Callable[[BaseException], T] | None = None,
+        fallback_fn: Callable[[BaseException], R] | None = None,
         re_raise_unrecoverable: bool = True,
         **kwargs: Any,
-    ) -> SoftFailResult[T]:
+    ) -> SoftFailResult[R]:
         """Call ``fn(*args, **kwargs)``; soft-fail with ``fallback`` on caught error.
 
         Unrecoverable exceptions (per :func:`is_unrecoverable`) propagate by

@@ -8,7 +8,7 @@ from pathlib import Path
 
 from vibey.domain.engine.models.config_error import ConfigError
 from vibey.infrastructure.engine.models._scan import _Scan
-from vibey.infrastructure.engine.models.trusted_table_writer import TrustedTableWriter
+from vibey.infrastructure.engine.models.trusted_table_syntax import TrustedTableSyntax
 from vibey.infrastructure.engine.services.interfaces.toml_trusted_table_writer_interface import (
     TomlTrustedTableWriterInterface,
 )
@@ -64,7 +64,7 @@ class TomlTrustedTableWriter(TomlTrustedTableWriterInterface):
                 raise ConfigError(
                     str(path),
                     f"holds comments inside [{table}], which a rewrite would drop; vibey changes "
-                    f"nothing: {TrustedTableWriter._HAND_EDIT}",
+                    f"nothing: {TrustedTableSyntax._HAND_EDIT}",
                 )
             spans.append((start, end))
         return spans
@@ -120,7 +120,7 @@ class TomlTrustedTableWriter(TomlTrustedTableWriterInterface):
                 index += 1
                 continue
             else:
-                match = TrustedTableWriter._BARE_KEY.match(text, index)
+                match = TrustedTableSyntax._BARE_KEY.match(text, index)
                 key = match.group() if match else char
                 index = match.end() if match else index + 1
             first = key if first is None else first
@@ -143,7 +143,7 @@ class TomlTrustedTableWriter(TomlTrustedTableWriterInterface):
         """One past the end of the string that starts at `index` (any of TOML's four kinds; a
         multi-line one may end in up to two extra quotes, which are its content). The text was
         parsed as TOML before it is scanned, so every string is closed."""
-        match = TrustedTableWriter._STRING.match(text, index)
+        match = TrustedTableSyntax._STRING.match(text, index)
         return match.end() if match else len(text)
 
     # -- checking and writing ----------------------------------------------------------------
@@ -161,7 +161,7 @@ class TomlTrustedTableWriter(TomlTrustedTableWriterInterface):
         except ConfigError as exc:
             raise ConfigError(
                 str(path),
-                f"[{table}] cannot be rewritten exactly ({exc}); {TrustedTableWriter._HAND_EDIT}",
+                f"[{table}] cannot be rewritten exactly ({exc}); {TrustedTableSyntax._HAND_EDIT}",
             ) from exc
         others = {key: value for key, value in before.items() if key != table}
         rest = {key: value for key, value in after.items() if key != table}
@@ -169,7 +169,7 @@ class TomlTrustedTableWriter(TomlTrustedTableWriterInterface):
             raise ConfigError(
                 str(path),
                 f"[{table}] is spelt in a way vibey cannot rewrite exactly (dotted keys or an "
-                f"inline table); {TrustedTableWriter._HAND_EDIT}",
+                f"inline table); {TrustedTableSyntax._HAND_EDIT}",
             )
 
     def _plain(self, value: object) -> object:
@@ -238,7 +238,7 @@ class TomlTrustedTableWriter(TomlTrustedTableWriterInterface):
         )
 
     def _key(self, key: str) -> str:
-        return key if TrustedTableWriter._BARE_KEY.fullmatch(key) else self._string(key)
+        return key if TrustedTableSyntax._BARE_KEY.fullmatch(key) else self._string(key)
 
     def _value(self, value: object) -> str:
         if isinstance(value, bool):
@@ -261,8 +261,8 @@ class TomlTrustedTableWriter(TomlTrustedTableWriterInterface):
             code = ord(char)
             if 0xD800 <= code <= 0xDFFF:
                 raise TypeError("a string holding a lone surrogate is not one TOML holds")
-            if char in TrustedTableWriter._ESCAPES:
-                out.append(TrustedTableWriter._ESCAPES[char])
+            if char in TrustedTableSyntax._ESCAPES:
+                out.append(TrustedTableSyntax._ESCAPES[char])
             elif code < 0x20 or code == 0x7F:
                 out.append(f"\\u{code:04x}")
             else:

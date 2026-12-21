@@ -5,7 +5,7 @@ import re
 from typing import Final
 
 
-class TrustedTableWriter:
+class TrustedTableSyntax:
     """Writes one table of the person's own `vibey.toml` and nothing else (SP-LOOPS Task 7).
 
     vibey had a trusted-config reader (`TomlTrustedTableReader`, ADR-0101) but no writer: until the

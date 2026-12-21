@@ -7,6 +7,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
+    from vibey.domain.engine.services.acp_settings import AcpSettings
+
     pass
 
 
@@ -14,7 +16,7 @@ if TYPE_CHECKING:
 class AcpSettingsTrustInterface(Protocol):
     """Merges the user's `[acp]` (the powers) with a project's (restrictions only). Pure."""
 
-    def merge(self, user: Any, project: Any, project_keys: frozenset[str]) -> Any:
+    def merge(self, user: Any, project: Any, project_keys: frozenset[str]) -> AcpSettings:
         """The user's settings, narrowed by each key in `project_keys` in its only stricter
         direction: a switch turned off, PostgreSQL refused, services or modes dropped, a rate
         slower, a timeout or cap lower. Nothing the project says widens, raises or loosens a

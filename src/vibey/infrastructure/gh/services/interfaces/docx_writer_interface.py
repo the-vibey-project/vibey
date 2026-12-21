@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
-    from vibey.infrastructure.gh.models.docx_interface import DocxInterface
+    from vibey.infrastructure.gh.models.docx_types import DocxTypes
 
 
 @runtime_checkable
@@ -19,7 +19,7 @@ class DocxWriterInterface(Protocol):
         *,
         title: str,
         author: str,
-        blocks: Sequence[DocxInterface.DocxBlock],
+        blocks: Sequence[DocxTypes.DocxBlock],
         page_width_twips: int = ...,
         page_height_twips: int = ...,
     ) -> bytes:
@@ -31,7 +31,7 @@ class DocxWriterInterface(Protocol):
         *,
         title: str,
         author: str,
-        blocks: Sequence[DocxInterface.DocxBlock],
+        blocks: Sequence[DocxTypes.DocxBlock],
         page_width_twips: int = ...,
         page_height_twips: int = ...,
     ) -> None:

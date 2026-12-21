@@ -91,16 +91,16 @@ class HubPairing(HubPairingInterface):
         self._fingerprint = fingerprint
         self._address = address
         self._policy = policy
-        self._digits = digits
-        self._key = key
-        self._device_id = device_id
+        self._digits_seam = digits
+        self._key_seam = key
+        self._device_id_seam = device_id
         self._offers: list[PairingOffer] = []
         self._wrong = 0
 
     def offer(self, scopes: frozenset[HubScope]) -> dict[str, object]:
         """A new offer of `scopes`: its code, when it expires, and the pairing URI."""
         now = self._clock()
-        offer = self._policy.offer(self._digits(), scopes, now)
+        offer = self._policy.offer(self._digits_seam(), scopes, now)
         self._offers = [o for o in self._offers if o.expires_at > now and o.code != offer.code]
         self._offers.append(offer)
         host, port = self._address
@@ -130,10 +130,10 @@ class HubPairing(HubPairingInterface):
             raise PairingRefused("that code is not one this hub is offering")
         self._offers.remove(offer)
         device = PairedDevice(
-            device_id=self._device_id(),
+            device_id=self._device_id_seam(),
             name=name,
             scopes=offer.scopes,
-            key=self._key(),
+            key=self._key_seam(),
             paired_at=now,
         )
         self._registry.add(device)

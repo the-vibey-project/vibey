@@ -7,7 +7,7 @@ from collections.abc import Mapping
 from pathlib import Path
 
 from vibey.infrastructure.gh.models._doc import _Doc
-from vibey.infrastructure.gh.models.docx_interface import DocxInterface
+from vibey.infrastructure.gh.models.docx_types import DocxTypes
 from vibey.infrastructure.gh.models.figure import Figure
 from vibey.infrastructure.gh.models.paper_error import PaperError
 from vibey.infrastructure.gh.models.paper_palette import PaperPalette
@@ -743,9 +743,9 @@ class Paper(PaperInterface):
         return re.sub(r"\\([A-Za-z]+)", r"\1", text).replace("mathsf", "").strip()
 
     @staticmethod
-    def _paper_docx_blocks(markdown: str) -> tuple[DocxInterface.DocxBlock, ...]:
+    def _paper_docx_blocks(markdown: str) -> tuple[DocxTypes.DocxBlock, ...]:
         """Build an editable, single-column reading form of the paper."""
-        blocks: list[DocxInterface.DocxBlock] = []
+        blocks: list[DocxTypes.DocxBlock] = []
         lines = markdown.splitlines()
         in_references = False
         paragraph_lines: list[str] = []

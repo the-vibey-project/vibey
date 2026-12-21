@@ -9,7 +9,7 @@ from pathlib import Path
 
 from vibey.infrastructure.gh.models.book_chapter import BookChapter
 from vibey.infrastructure.gh.models.book_error import BookError
-from vibey.infrastructure.gh.models.docx_interface import DocxInterface
+from vibey.infrastructure.gh.models.docx_types import DocxTypes
 from vibey.infrastructure.gh.services.chapter_sanitizer import ChapterSanitizer
 from vibey.infrastructure.gh.services.docx_writer import DocxWriter
 from vibey.infrastructure.gh.services.html_to_docx import HtmlToDocx
@@ -255,14 +255,14 @@ nav span{display:block;font-weight:bold;margin-top:.5em}
         chapters: Sequence[BookChapter],
         bodies: Mapping[str, str],
         year: int,
-    ) -> tuple[DocxInterface.DocxBlock, ...]:
+    ) -> tuple[DocxTypes.DocxBlock, ...]:
         """Build the editable book's front matter, contents and chapter blocks.
 
         This is a stateless assembly façade, not a second renderer: the chapter markup is
         still the sanitized HTML already used by EPUB and print HTML, then ``HtmlToDocx``
         maps that shared source to Word's semantic blocks.
         """
-        blocks: list[DocxInterface.DocxBlock] = []
+        blocks: list[DocxTypes.DocxBlock] = []
         if meta.get("subtitle"):
             blocks.append(
                 {

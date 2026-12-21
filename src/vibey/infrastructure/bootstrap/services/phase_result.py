@@ -51,15 +51,15 @@ class PhaseResult[T](PhaseResultInterface[T]):
             pass
 
     @staticmethod
-    def run_phase[T](
+    def run_phase[R](
         name: str,
-        fn: Callable[..., T],
+        fn: Callable[..., R],
         *args: Any,
         namespace: str = "phase",
         alert_severity: str | None = "error",
         aggregate_counter: str | None = None,
         **kwargs: Any,
-    ) -> PhaseResult[T]:
+    ) -> PhaseResult[R]:
         """Run ``fn`` under a try/except. NEVER re-raises.
 
         Counters bumped (best-effort):

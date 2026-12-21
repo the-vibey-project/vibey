@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import functools
+import importlib
 import logging
 import os
 from typing import Any, ClassVar
@@ -26,8 +27,11 @@ class TelemetryManager(TelemetryManagerInterface):
     _LOG = logging.getLogger(__name__)
 
     try:
-        from azure.monitor.opentelemetry import configure_azure_monitor
-        from opentelemetry import trace
+        # Resolved by name: a class body cannot hold a `from ... import` that type checkers accept.
+        configure_azure_monitor = importlib.import_module(
+            "azure.monitor.opentelemetry"
+        ).configure_azure_monitor
+        trace = importlib.import_module("opentelemetry").trace
 
         TELEMETRY_AVAILABLE = True
     except ImportError:
@@ -45,11 +49,9 @@ class TelemetryManager(TelemetryManagerInterface):
     AzureFunctionsInstrumentor = None
 
     try:
-        from opentelemetry.instrumentation.azure_functions import (
-            AzureFunctionsInstrumentor as _AzureFunctionsInstrumentor,
-        )
-
-        AzureFunctionsInstrumentor = _AzureFunctionsInstrumentor
+        AzureFunctionsInstrumentor = importlib.import_module(
+            "opentelemetry.instrumentation.azure_functions"
+        ).AzureFunctionsInstrumentor
         AZURE_FUNCTIONS_INSTRUMENTOR_AVAILABLE = True
     except ImportError:
         pass  # Azure Functions instrumentation not available - this is optional

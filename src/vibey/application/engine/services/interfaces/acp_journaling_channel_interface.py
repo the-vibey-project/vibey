@@ -9,7 +9,8 @@ from typing import Any, Protocol, runtime_checkable
 
 @runtime_checkable
 class AcpJournalingChannelInterface(Protocol):
-    def client_capabilities(self, value: Mapping[str, Any]) -> None: ...
+    @property
+    def client_capabilities(self) -> Mapping[str, Any]: ...
 
     async def notify_update(self, session_id: str, update: Mapping[str, Any]) -> None: ...
 

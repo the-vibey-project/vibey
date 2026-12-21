@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any, cast
 
 from vibey.infrastructure.gh.models.docx_error import DocxError
-from vibey.infrastructure.gh.models.docx_interface import DocxInterface
+from vibey.infrastructure.gh.models.docx_types import DocxTypes
 from vibey.infrastructure.gh.services.interfaces.docx_writer_interface import DocxWriterInterface
 
 
@@ -20,7 +20,7 @@ class DocxWriter(DocxWriterInterface):
         *,
         title: str,
         author: str,
-        blocks: Sequence[DocxInterface.DocxBlock],
+        blocks: Sequence[DocxTypes.DocxBlock],
         page_width_twips: int = 12240,
         page_height_twips: int = 15840,
     ) -> bytes:
@@ -62,7 +62,7 @@ class DocxWriter(DocxWriterInterface):
         *,
         title: str,
         author: str,
-        blocks: Sequence[DocxInterface.DocxBlock],
+        blocks: Sequence[DocxTypes.DocxBlock],
         page_width_twips: int = 12240,
         page_height_twips: int = 15840,
     ) -> None:
@@ -81,7 +81,7 @@ class DocxWriter(DocxWriterInterface):
         self,
         title: str,
         author: str,
-        blocks: Sequence[DocxInterface.DocxBlock],
+        blocks: Sequence[DocxTypes.DocxBlock],
         page_width_twips: int,
         page_height_twips: int,
         relationships: list[tuple[str, str]],
@@ -106,7 +106,7 @@ class DocxWriter(DocxWriterInterface):
             f"<w:body>{''.join(body)}</w:body></w:document>"
         )
 
-    def _block(self, block: DocxInterface.DocxBlock, relationships: list[tuple[str, str]]) -> str:
+    def _block(self, block: DocxTypes.DocxBlock, relationships: list[tuple[str, str]]) -> str:
         from vibey.infrastructure.gh.services.docx import Docx
 
         kind = str(block.get("kind", "paragraph"))
@@ -195,7 +195,7 @@ class DocxWriter(DocxWriterInterface):
             nodes.append(f'<w:t xml:space="preserve">{Docx._xml_text(piece)}</w:t>')
         return "".join(nodes)
 
-    def _table(self, block: DocxInterface.DocxBlock, relationships: list[tuple[str, str]]) -> str:
+    def _table(self, block: DocxTypes.DocxBlock, relationships: list[tuple[str, str]]) -> str:
         from vibey.infrastructure.gh.services.docx import Docx
 
         raw_rows = block.get("rows", ())

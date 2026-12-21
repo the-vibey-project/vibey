@@ -6,6 +6,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from xml.sax.saxutils import escape
 
+from vibey.infrastructure.gh.models.docx_types import DocxTypes
 from vibey.infrastructure.gh.services.interfaces.docx_interface import DocxInterface
 from vibey.infrastructure.gh.services.interfaces.docx_writer_interface import DocxWriterInterface
 
@@ -144,7 +145,7 @@ class Docx(DocxInterface):
         *,
         title: str,
         author: str,
-        blocks: Sequence[DocxInterface.DocxBlock],
+        blocks: Sequence[DocxTypes.DocxBlock],
         page_width_twips: int = 12240,
         page_height_twips: int = 15840,
         writer: DocxWriterInterface | None = None,

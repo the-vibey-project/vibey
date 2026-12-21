@@ -26,6 +26,8 @@ class TuiMeta(type(App), type(Protocol)):  # type: ignore[misc]
                 getattr(base, "_is_protocol", False)
                 and getattr(init, "__name__", "") == "_no_init_or_replace_init"
             ):
-                base.__init__ = lambda self, *args, _b=base, **kw: super(_b, self).__init__(
-                    *args, **kw
-                )  # type: ignore[misc,assignment]
+                type.__setattr__(
+                    base,
+                    "__init__",
+                    lambda self, *args, _b=base, **kw: super(_b, self).__init__(*args, **kw),
+                )

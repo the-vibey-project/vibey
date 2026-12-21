@@ -34,12 +34,12 @@ from vibey.cli.engine.services.loops_bundle_commands import LoopsBundleCommands
 from vibey.domain.engine.services.marketplace_source import MarketplaceSource
 from vibey.infrastructure.engine.models.fetch_result import FetchResult
 from vibey.infrastructure.engine.models.marketplace_fetch_error import MarketplaceFetchError
-from vibey.infrastructure.engine.models.trusted_table_writer import (
-    TrustedTableWriter,
-)
 from vibey.infrastructure.engine.repositories.marketplace_store import MarketplaceStore
 from vibey.infrastructure.engine.services.interfaces.marketplace_store_interface import (
     MarketplaceStoreInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.toml_trusted_table_writer_interface import (
+    TomlTrustedTableWriterInterface,
 )
 from vibey.infrastructure.engine.services.snapshot_pruner import SnapshotPruner
 from vibey.infrastructure.engine.services.toml_trusted_table_reader import TomlTrustedTableReader
@@ -616,7 +616,7 @@ def test_a_damaged_lock_is_exit_1(cli: Paths) -> None:
 
 
 def test_the_writer_seam_is_the_trusted_table_writer() -> None:
-    assert isinstance(TomlTrustedTableWriter(), TrustedTableWriter)
+    assert isinstance(TomlTrustedTableWriter(), TomlTrustedTableWriterInterface)
 
 
 def test_the_loops_group_still_lists_the_loops(cli: Paths) -> None:

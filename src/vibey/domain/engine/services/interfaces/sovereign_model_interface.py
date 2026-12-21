@@ -6,9 +6,6 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
-    from vibey.domain.engine.services.interfaces.sovereign_model_interface import (
-        SovereignModelInterface,
-    )
     from vibey.domain.engine.services.interfaces.sovereign_models_interface import (
         SovereignModelsInterface,
     )

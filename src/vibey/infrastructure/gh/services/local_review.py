@@ -418,7 +418,7 @@ problem in a source: a source is context for the diff, never the thing under rev
 
     @classmethod
     @functools.cache
-    def retried_errors(cls) -> tuple[type, ...]:
+    def retried_errors(cls) -> tuple[type[BaseException], ...]:
         return (*LocalReview.TRANSPORT_ERRORS, ModelBusy)
 
     _FILE_HEADER = "diff --git "
