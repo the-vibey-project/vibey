@@ -3,14 +3,14 @@
 
 [fingerprint]
 sources = [
-  "vibey_gh/*.py",
+  "src/vibey/infrastructure/gh/*.py",
   ".github/workflows/*.yml",
 ]
 
 [version]
-files         = ["pyproject.toml", "vibey_gh/__init__.py"]
-content_paths = ["vibey_gh/"]
-code_paths    = ["vibey_gh/"]
+files         = ["pyproject.toml", "src/vibey/__init__.py"]
+content_paths = ["src/vibey/infrastructure/gh/"]
+code_paths    = ["src/vibey/infrastructure/gh/"]
 
 [branches]
 integration = "develop"

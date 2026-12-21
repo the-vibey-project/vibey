@@ -31,6 +31,7 @@ import json
 import re
 import sys
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
 MARKETPLACE = ROOT / ".claude-plugin" / "marketplace.json"
@@ -89,9 +90,10 @@ def rel(path: Path) -> str:
         return str(path)
 
 
-def load_json(path: Path, report: Report) -> dict | None:
+def load_json(path: Path, report: Report) -> dict[str, Any] | None:
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
+        data: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
+        return data
     except FileNotFoundError:
         report.fail(f"{rel(path)}: file not found")
     except json.JSONDecodeError as exc:

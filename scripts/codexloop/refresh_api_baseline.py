@@ -20,20 +20,21 @@ from __future__ import annotations
 import json
 import sys
 from pathlib import Path
+from typing import Any
 
 import openai
 
 from vibey.infrastructure.codexloop.api.introspect import discover_surface
 
-BASELINE = Path(__file__).resolve().parents[1] / (
-    "src/codexloop/infrastructure/api/api_baseline.json"
+BASELINE = Path(__file__).resolve().parents[2] / (
+    "src/vibey/infrastructure/codexloop/api/api_baseline.json"
 )
 
 
 def main() -> int:
     previous = json.loads(BASELINE.read_text(encoding="utf-8"))
     surface = discover_surface()
-    current = {
+    current: dict[str, Any] = {
         "openai_version": openai.__version__,
         "method_count": len(surface),
         "local_helpers": sorted(spec.path for spec in surface if spec.is_local_helper),

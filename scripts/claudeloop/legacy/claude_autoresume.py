@@ -100,8 +100,10 @@ import re
 import subprocess
 import sys
 import time
+from collections.abc import Callable, Iterator
 from datetime import datetime, timedelta
 from pathlib import Path
+from typing import Any
 
 # Text phrases applied ONLY to trusted surfaces (final result text / API-error
 # assistant messages) — never to the raw stream, which routinely contains repo
@@ -268,7 +270,7 @@ def _text_looks_like_limit(text: str) -> bool:
     return any(re.search(p, lowered) for p in LIMIT_TEXT_PATTERNS)
 
 
-def _assistant_text(event: dict) -> str:
+def _assistant_text(event: dict[str, Any]) -> str:
     parts: list[str] = []
     for block in event.get("message", {}).get("content", []) or []:
         if isinstance(block, dict) and block.get("type") == "text":
@@ -276,7 +278,7 @@ def _assistant_text(event: dict) -> str:
     return "\n".join(parts)
 
 
-def iter_stream_events(output: str):
+def iter_stream_events(output: str) -> Iterator[dict[str, Any]]:
     """Yield parsed JSON objects from a stream-json capture; skip non-JSON lines."""
     for line in output.splitlines():
         line = line.strip()
@@ -462,7 +464,7 @@ def build_resume_cmd(session_id: str, prompt_text: str) -> list[str]:
 
 
 def preflight_wait(
-    resume_cmd_builder,
+    resume_cmd_builder: Callable[[str], list[str]],
     log_path: str,
     wait_minutes: int,
 ) -> None:

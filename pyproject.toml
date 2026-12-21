@@ -495,7 +495,7 @@ warn_unused_ignores = false
 # application modules bootstrap's lazy imports reach are listed by name: the Azure SDK and
 # OpenTelemetry (its old project ignored both), apscheduler, and the adopter's own `src.*`.
 [[tool.mypy.overrides]]
-module = ["azure.*", "opentelemetry.*", "apscheduler.*", "src.*"]
+module = ["azure.*", "opentelemetry.*", "apscheduler.*", "src.*", "mkdocs_gen_files", "markdown.*"]
 ignore_missing_imports = true
 
 [tool.coverage.run]

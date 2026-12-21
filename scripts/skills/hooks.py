@@ -25,6 +25,7 @@ from __future__ import annotations
 import logging
 import shutil
 from pathlib import Path
+from typing import Any
 
 log = logging.getLogger("mkdocs.hooks")
 
@@ -33,7 +34,7 @@ log = logging.getLogger("mkdocs.hooks")
 NAV_STEMS = (".nav", "SUMMARY")
 
 
-def on_post_build(config, **kwargs) -> None:
+def on_post_build(config: dict[str, Any], **kwargs: Any) -> None:
     site = Path(config["site_dir"])
     removed = []
     for stem in NAV_STEMS:

@@ -49,7 +49,13 @@ import re
 import sys
 from pathlib import Path
 
-from skills_interfaces.check_links_interface import LinkCheckerInterface
+try:
+    from scripts.interfaces.check_links_interface import LinkCheckerInterface
+except ModuleNotFoundError:  # Direct execution keeps only this directory on sys.path.
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    from interfaces.check_links_interface import (  # type: ignore[import-not-found,no-redef]
+        LinkCheckerInterface,
+    )
 
 TENANT = Path(__file__).resolve().parents[2]
 # The canonical repository this tree actually lives in. It was

@@ -48,17 +48,17 @@ def test_an_installed_marketplace_root_is_used_as_it_is(
     assert bootstrap.loops_shipped_root() == installed
 
 
-def test_a_checkout_without_a_root_manifest_keeps_the_tenant(
+def test_a_packaged_root_is_kept_even_when_no_root_manifest_exists(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A source tree that carries no root manifest (an sdist unpacked) keeps the tenant's."""
-    tenant = REPO / "src" / "vibey_tools" / "skills"
+    """A resolved marketplace root is used as it is, whatever the repository root carries."""
+    tenant = REPO / "plugins"
     monkeypatch.setattr(bootstrap, "marketplace_root", lambda: tenant)
     monkeypatch.setattr(bootstrap, "LOOPS_MANIFEST", Path("no-such") / "marketplace.json")
     assert bootstrap.loops_shipped_root() == tenant
 
 
-def test_a_tenant_without_its_manifest_still_finds_the_root_one(
+def test_an_install_without_a_packaged_marketplace_still_finds_the_root_one(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Review B1: in the editable image `marketplace_root()` can raise; the repository root's

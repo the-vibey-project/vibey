@@ -118,6 +118,7 @@ paths = [
 [jobs]
 noloss = ["python"]
 postgres-compatibility = ["python", "deploy"]
+python-compatibility = ["python"]
 docs = ["docs"]
 image = ["python", "deploy"]
 cluster-smoke = ["python", "deploy"]

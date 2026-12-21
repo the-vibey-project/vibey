@@ -15,6 +15,7 @@ import time
 import urllib.error
 import urllib.request
 from pathlib import Path
+from typing import Any
 
 
 def free_port() -> int:
@@ -23,7 +24,7 @@ def free_port() -> int:
         return int(sock.getsockname()[1])
 
 
-def request(url: str, token: str, payload: dict[str, object] | None = None) -> dict:
+def request(url: str, token: str, payload: dict[str, object] | None = None) -> dict[str, Any]:
     body = None if payload is None else json.dumps(payload).encode()
     req = urllib.request.Request(
         url,
@@ -31,7 +32,8 @@ def request(url: str, token: str, payload: dict[str, object] | None = None) -> d
         headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
     )
     with urllib.request.urlopen(req, timeout=120) as response:
-        return json.loads(response.read())
+        answer: dict[str, Any] = json.loads(response.read())
+        return answer
 
 
 def wait_ready(endpoint: str, token: str) -> float:

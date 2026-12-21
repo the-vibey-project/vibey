@@ -45,6 +45,7 @@ MATRICES_TOML = REPO / ".github" / "ci-matrices.toml"
 AREA_JOBS: dict[str, tuple[str, ...]] = {
     "noloss": ("uv-lock", "lint"),
     "postgres-compatibility": ("uv-lock", "lint"),
+    "python-compatibility": ("uv-lock", "lint"),
     "docs": ("uv-lock", "lint"),
     "image": ("lint",),
     "cluster-smoke": ("lint",),
@@ -687,6 +688,7 @@ def test_a_python_only_diff_runs_the_python_jobs_and_the_image() -> None:
     assert _would_run(outputs) == {
         "noloss",
         "postgres-compatibility",
+        "python-compatibility",
         "image",
         "cluster-smoke",
         "chart",

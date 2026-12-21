@@ -2168,30 +2168,23 @@ def loops_shipped_source() -> str:
 def loops_shipped_root() -> Path:
     """The folder the shipped marketplace is read and locked from.
 
-    Installed, it is the wheel's `vibey_skills/marketplace/`, whose manifest is the packaged
-    rendering of the repository's root manifest (every plugin, SP-LOOPS Phase 3c). From a
-    source checkout `vibey.bootstrap.skills.package_facade.marketplace_root()` falls back to the skills tenant, whose
-    own manifest lists only that tenant's plugins; the repository root's manifest lists every
-    member's, so a checkout locks that one instead. The resolver's shipped lock covers only the
+    Installed, it is the wheel's `vibey/infrastructure/skills/marketplace/`, whose manifest is the
+    packaged rendering of the repository's root manifest (every plugin, SP-LOOPS Phase 3c). From a
+    source checkout `vibey.bootstrap.skills.package_facade.marketplace_root()` is the repository
+    root itself, whose manifest lists every plugin. The resolver's shipped lock covers only the
     manifest and the folders it lists (`CapabilityResolver._shipped_scope`), so the rest of the
     checkout is not read."""
     repository = Path(__file__).resolve().parents[4]
-    tenant = repository / "src" / "vibey_tools" / "skills"
     try:
-        root: Path | None = marketplace_root()
+        return marketplace_root()
     except FileNotFoundError:
-        # An editable install whose skills tenant carries no manifest of its own (review B1):
-        # the repository root's, when it is there, is still the shipped marketplace.
-        root = None
-    in_checkout = root is None or root.resolve() == tenant.resolve()
-    if in_checkout and (repository / LOOPS_MANIFEST).is_file():
-        return repository
-    if root is None:
+        # An install with no packaged marketplace: the repository root's, when it is there, is
+        # still the shipped marketplace.
+        if (repository / LOOPS_MANIFEST).is_file():
+            return repository
         raise FileNotFoundError(
-            f"no shipped marketplace: neither the skills tenant nor {repository} carries "
-            f"{LOOPS_MANIFEST}"
-        )
-    return root
+            f"no shipped marketplace: no packaged copy and {repository} carries no {LOOPS_MANIFEST}"
+        ) from None
 
 
 def loops_marketplace_store(user_config: Path) -> MarketplaceStoreInterface:

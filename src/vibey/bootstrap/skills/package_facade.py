@@ -10,9 +10,9 @@ exactly one copy of every skill file.
 
 That means the data lives in two different places depending on how the code is running:
 
-* installed from a wheel  -> ``<site-packages>/vibey_skills/marketplace/`` (``plugins/`` and
+* installed from a wheel  -> ``<site-packages>/vibey/infrastructure/skills/marketplace/`` (``plugins/`` and
   ``.claude-plugin/marketplace.json``, and nothing else)
-* run from a source checkout -> ``<repo-root>/`` (the same two, beside this tenant's sources)
+* run from a source checkout -> ``<repo-root>/`` (the same two, beside the sources)
 
 :func:`marketplace_root` resolves both, and :func:`plugins_root` and
 :func:`marketplace_manifest_path` are inside it, so the CLI works either way without the caller

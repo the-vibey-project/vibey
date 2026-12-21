@@ -13,6 +13,7 @@ import logging
 import posixpath
 import re
 import tomllib
+from collections.abc import Iterator
 from pathlib import Path
 
 import mkdocs_gen_files
@@ -46,7 +47,7 @@ LINK_RE = re.compile(r"(?<=\]\()([^)\s]+)(?=\))")
 MD_LINK_IN_TEXT_RE = re.compile(r"\[([^\]]*)\]\([^)]*\)")
 
 
-def iter_lines(text: str):
+def iter_lines(text: str) -> Iterator[tuple[str, bool]]:
     """Yield (line, in_fence) for every line, tracking ``` / ~~~ fences."""
     fence: str | None = None
     for line in text.split("\n"):
@@ -116,7 +117,9 @@ def translate_anchor(anchor: str, amap: dict[str, str], where: str) -> str:
     return "#" + guess
 
 
-def rewrite_target(t: str, base: str, self_map, anchors, where: str) -> str:
+def rewrite_target(
+    t: str, base: str, self_map: dict[str, str], anchors: dict[str, dict[str, str]], where: str
+) -> str:
     if t.startswith("#"):
         return translate_anchor(t, self_map, where)
 
@@ -146,7 +149,9 @@ def rewrite_target(t: str, base: str, self_map, anchors, where: str) -> str:
     return BLOB + path + anchor  # GitHub slug preserved
 
 
-def rewrite(text: str, base: str, self_map, anchors, where: str) -> str:
+def rewrite(
+    text: str, base: str, self_map: dict[str, str], anchors: dict[str, dict[str, str]], where: str
+) -> str:
     out = []
     for line, in_fence in iter_lines(text):
         if in_fence:

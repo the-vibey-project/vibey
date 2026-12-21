@@ -55,6 +55,12 @@ basis = "measured"
 timeout_minutes = 15
 basis = "measured"
 
+[jobs.python-compatibility]
+# The whole suite on Python 3.13 and 3.14 (sub-doctrine 9.g keeps every interpreter a package declared).
+# No measurement yet: the first runs set it; 30 is the floor for a full-suite job.
+timeout_minutes = 30
+basis = "unmeasured"
+
 [jobs.postgres-compatibility]
 # n=12 p90=1.5 max=1.6, slowest cell: "PostgreSQL 18 compatibility" (5 cells). Test-suite floor 15.
 timeout_minutes = 15
