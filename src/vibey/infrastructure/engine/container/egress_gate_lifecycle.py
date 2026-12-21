@@ -1,7 +1,7 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """Starts the runner's egress gate for container jobs and proves the network is closed.
 
-The gate itself is not new: it is `vibey_gh/templates/runner/egress/egress_gate.py` (ADR-0083),
+The gate itself is not new: it is `vibey/infrastructure/gh/templates/runner/egress/egress_gate.py` (ADR-0083),
 the `CONNECT`-only HTTPS proxy that resolves each name itself and refuses a non-public address.
 This class only runs it for a worker: an `--internal` Docker network, the gate container on that
 network and on the default one, started with `EGRESS_ALLOW` from `[isolation] egress` and
@@ -71,7 +71,14 @@ class EgressGateLifecycle:
     @staticmethod
     def _shipped_gate_dir() -> Path:
         # The gate ships inside vibey-gh's templates; reading it from there keeps one copy.
-        return Path(str(importlib.resources.files("vibey_gh") / "templates" / "runner" / "egress"))
+        return Path(
+            str(
+                importlib.resources.files("vibey.infrastructure.gh")
+                / "templates"
+                / "runner"
+                / "egress"
+            )
+        )
 
     async def ensure(self) -> GateEndpoint:
         if self._endpoint is not None:

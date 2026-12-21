@@ -46,7 +46,7 @@ class HostEgressGate:
         self._policy = policy
         self._script = gate_script or Path(
             str(
-                importlib.resources.files("vibey_gh")
+                importlib.resources.files("vibey.infrastructure.gh")
                 / "templates"
                 / "runner"
                 / "egress"

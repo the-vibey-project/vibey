@@ -5,7 +5,7 @@ import yaml
 
 
 def test_delivery_estimate_publish_is_limited_to_trusted_events() -> None:
-    root = Path(__file__).resolve().parents[4]
+    root = Path(__file__).resolve().parents[3]
     workflow = yaml.safe_load(
         (root / ".github/workflows/delivery-estimate.yml").read_text(encoding="utf-8")
     )
@@ -27,7 +27,7 @@ def _workflow(root: Path) -> dict:
 
 def test_the_estimate_refreshes_once_an_hour_and_by_hand_only() -> None:
     """The operator's rule (2026-09-24): hourly, never per push, pull request or issue."""
-    root = Path(__file__).resolve().parents[4]
+    root = Path(__file__).resolve().parents[3]
     workflow = _workflow(root)
     # YAML 1.1 reads the bare key `on` as True.
     triggers = workflow.get("on", workflow.get(True))
@@ -43,7 +43,7 @@ def test_the_estimate_pull_request_runs_every_ci_gate() -> None:
     With it, #1125 merged a ledger record that broke develop's paper-figure check, because
     no check ran on the pull request at all.
     """
-    root = Path(__file__).resolve().parents[4]
+    root = Path(__file__).resolve().parents[3]
     publish = _workflow(root)["jobs"]["publish"]
     script = "\n".join(step.get("run", "") for step in publish["steps"])
     commit = [line for line in script.splitlines() if "git commit" in line]
@@ -53,7 +53,7 @@ def test_the_estimate_pull_request_runs_every_ci_gate() -> None:
 
 
 def test_delivery_estimate_publishes_through_a_pull_request() -> None:
-    root = Path(__file__).resolve().parents[4]
+    root = Path(__file__).resolve().parents[3]
     workflow = yaml.safe_load(
         (root / ".github/workflows/delivery-estimate.yml").read_text(encoding="utf-8")
     )

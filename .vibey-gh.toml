@@ -49,19 +49,10 @@ files         = ["pyproject.toml", "src/vibey/__init__.py", "CITATION.cff"]
 max_major     = 0
 content_paths = [
   "src/vibey/",
-  "src/vibey/domain/claudeloop/",
-  "src/vibey/domain/codexloop/",
-  "src/vibey/domain/qwenloop/",
-  "src/vibey/capabilities/runners/src/",
-  "src/vibey/infrastructure/gh/",
+  "plugins/",
+  "packaging/marketplace.packaged.json",
   "docs/stylesheets/",
   "docs/javascripts/",
-  "src/vibey/infrastructure/bootstrap/",
-  "src/vibey/infrastructure/skills/src/",
-  "plugins/",
-  "src/vibey/infrastructure/skills/.claude-plugin/marketplace.json",
-  "src/vibey/infrastructure/skills/packaged/",
-  "plugins/",
 ]
 # `clients/` was listed here while the krypton clients shipped binaries with every release; they
 # were retired (ADR-0108), so a change there is no longer releasable content.
@@ -322,17 +313,8 @@ enabled = true
 skip_label = "no-changelog"
 require_for = [
   "src/vibey/*",
-  "src/vibey/domain/claudeloop/*",
-  "src/vibey/domain/codexloop/*",
-  "src/vibey/domain/qwenloop/*",
-  "src/vibey/capabilities/runners/src/*",
-  "src/vibey/infrastructure/gh/*",
-  "src/vibey/infrastructure/bootstrap/*",
-  "src/vibey/infrastructure/skills/src/*",
   "plugins/*",
-  "src/vibey/infrastructure/skills/.claude-plugin/marketplace.json",
-  "src/vibey/infrastructure/skills/packaged/*",
-  "plugins/*",
+  "packaging/marketplace.packaged.json",
   "pyproject.toml",
 ]
 
@@ -396,7 +378,7 @@ auth_secret = "CLAUDE_CODE_OAUTH_TOKEN"
 # from the trusted default-branch checkout. It used to be cloned from
 # github.com/the-vibey-project/vibey-skills, which the monorepo absorption retired; that
 # clone 404'd and failed every review with no verdict (ADR-0017: the family's own copy).
-plugin_marketplaces = ["src/vibey/infrastructure/skills"]
+plugin_marketplaces = ["."]
 plugins = [
   "quality-engineering@vibey-skills",
   "security-principles@vibey-skills",
@@ -662,7 +644,7 @@ tag_prefix = "vibey-v"
 # Code registers one marketplace per name per user and the PyPI-packaged vibey-skills
 # still ships its manifest as `vibey-skills`.
 name = "vibey"
-members = ["src/vibey/infrastructure/skills", "src/vibey/infrastructure/gh"]
+members = ["plugins"]
 # The wheel's default marketplace: the same manifest with every source flattened to
 # `./plugins/<name>`, because the wheel ships both members' plugin trees side by side under
 # `vibey_skills/marketplace/plugins/`. Rendered, never hand-kept, so every install carries
@@ -809,6 +791,11 @@ forbidden_paths = [
   # merge_train.py, review_contract.py and fingerprints.py are in the closure too, and are
   # listed above.) `cli.py` is deliberately NOT here: the approver never runs through it,
   # and the closure test also asserts the entry point does not reach it.
+  "src/vibey/__init__.py",
+  "src/vibey/infrastructure/__init__.py",
+  "src/vibey/infrastructure/runners/__init__.py",
+  "src/vibey/infrastructure/runners/memory_probe.py",
+  "src/vibey/infrastructure/runners/interfaces/**",
   "src/vibey/infrastructure/gh/__init__.py",
   "src/vibey/infrastructure/gh/approval_check.py",
   "src/vibey/infrastructure/gh/automation_bootstrap.py",
@@ -930,15 +917,9 @@ accept_draft = true
 
 [[unattended_approval.lanes.tiers]]
 name = "engine"
-paths = ["src/vibey/**", "src/vibey_runners/**"]
+paths = ["src/vibey/**"]
 max_files = 5
-paired_tests = ["tests/**", "src/vibey_runners/*/tests/**"]
-
-[[unattended_approval.lanes.tiers]]
-name = "tools"
-paths = ["src/vibey_tools/**"]
-max_files = 5
-paired_tests = ["tests/**", "src/vibey_tools/*/test/**", "src/vibey_tools/*/tests/**"]
+paired_tests = ["tests/**"]
 
 [[unattended_approval.lanes.tiers]]
 name = "scripts"
@@ -962,7 +943,7 @@ max_files = 30
 name = "everything-else"
 paths = ["**"]
 max_files = 3
-paired_tests = ["tests/**", "src/vibey_tools/*/test/**"]
+paired_tests = ["tests/**"]
 
 # The operator's standing grant, given 2026-09-30 and ratified by the operator's merge of the
 # pull request that carries it (this file is on the approver's forbidden list above, so no

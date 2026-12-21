@@ -13,7 +13,7 @@ from tests.application.codexloop.fakes import FakeLogger
 from vibey.domain.codexloop.capacity import PlanWindows
 from vibey.infrastructure.codexloop.appserver.client import DEFAULT_ARGV, AppServerClient
 
-SHIM = Path(__file__).resolve().parents[1] / "shim" / "fake_appserver.py"
+SHIM = Path(__file__).resolve().parents[2] / "system" / "codexloop" / "shim" / "fake_appserver.py"
 CONSUME = "account/rateLimitResetCredit/consume"
 RATE_LIMITS = "account/rateLimits/read"
 NOW = datetime(2026, 8, 13, 12, 0, tzinfo=UTC)

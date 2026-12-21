@@ -23,7 +23,7 @@ from vibey.infrastructure.gh.interfaces.impact_interface import (
     ImpactMapStoreInterface,
 )
 
-ROOT = Path(__file__).resolve().parents[4]
+ROOT = Path(__file__).resolve().parents[3]
 MAP = ImpactMap(
     commit="a" * 40,
     dirty=False,

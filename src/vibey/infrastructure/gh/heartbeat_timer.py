@@ -340,10 +340,10 @@ class HeartbeatTimer(HeartbeatTimerInterface):
         origin = self._origin(interpreter, self._home)
         if not origin:
             return None, (
-                f"{interpreter} cannot import vibey_gh; install vibey into it first (for"
+                f"{interpreter} cannot import vibey.infrastructure.gh; install vibey into it first (for"
                 " example `uv tool install --force --from . vibey-engine`)"
             )
-        problem = self._placement("the vibey_gh it runs", Path(origin), "heartbeat_python")
+        problem = self._placement("the vibey-gh it runs", Path(origin), "heartbeat_python")
         if problem:
             return None, problem
         log_dir = self._log_dir(scheduler)
@@ -691,7 +691,10 @@ class HeartbeatTimer(HeartbeatTimerInterface):
     def _module_origin(python: str, cwd: Path) -> str | None:
         """Where `python` imports vibey_gh from, asked of that interpreter exactly as the
         timer will run it: with the working directory kept off sys.path and no PYTHONPATH."""
-        probe = "import os, vibey_gh; print(os.path.dirname(os.path.abspath(vibey_gh.__file__)))"
+        probe = (
+            "import os, vibey.infrastructure.gh as gh; "
+            "print(os.path.dirname(os.path.abspath(gh.__file__)))"
+        )
         env = {**os.environ, "PYTHONSAFEPATH": "1"}
         env.pop("PYTHONPATH", None)
         try:

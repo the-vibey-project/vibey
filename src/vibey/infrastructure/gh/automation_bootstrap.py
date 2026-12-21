@@ -58,9 +58,10 @@ EXCLUDED_CHECKS = (
 # so a repair of the bootstrap's own gate must not be refused by that gate.
 _WORKFLOWS = r"\.github/workflows/"
 _AUTOMATION_CORE = (
-    r"vibey_gh/templates/workflows/"
-    r"|vibey_gh/(automation_bootstrap|cli|install|merge_train|pr_automation)\.py$"
-    r"|test/"
+    r"src/vibey/infrastructure/gh/templates/workflows/"
+    r"|src/vibey/infrastructure/gh/(automation_bootstrap|install|merge_train|pr_automation)\.py$"
+    r"|src/vibey/cli/gh/cli\.py$"
+    r"|tests/infrastructure/gh/"
 )
 # POSIX's own list of ERE special characters. `]` and `}` are ordinary outside a bracket
 # or an interval, and escaping them is undefined -- GNU grep warns about a stray `\`.

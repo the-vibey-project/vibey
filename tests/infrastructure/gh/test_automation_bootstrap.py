@@ -164,7 +164,13 @@ def test_an_empty_ruleset_renders_an_empty_list_for_the_step_to_refuse():
 
 _JQ = re.compile(r"jq -e (?P<flags>.*?)'\n(?P<program>.*?)\n\s*' <<<\"\$checks\"", re.DOTALL)
 _TEMPLATE = (
-    Path(__file__).resolve().parents[1] / "vibey_gh" / "templates" / "workflows"
+    Path(__file__).resolve().parents[3]
+    / "src"
+    / "vibey"
+    / "infrastructure"
+    / "gh"
+    / "templates"
+    / "workflows"
 ) / "automation-bootstrap.yml"
 
 

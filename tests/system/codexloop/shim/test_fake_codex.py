@@ -17,7 +17,7 @@ from pathlib import Path
 import pytest
 
 SHIM = Path(__file__).resolve().parent / "fake_codex.py"
-JSONL = Path(__file__).resolve().parents[1] / "fixtures" / "jsonl"
+JSONL = Path(__file__).resolve().parents[3] / "fixtures" / "codexloop" / "jsonl"
 HUGE_LINE_MIN_BYTES = 2 * 1024 * 1024
 PID_LINE = re.compile(r"parent_pid=(\d+)\s+child_pid=(\d+)")
 

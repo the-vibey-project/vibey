@@ -1456,7 +1456,7 @@ def test_a_window_flag_the_configuration_would_refuse_is_refused(capsys, tmp_pat
 # verdict claimed the diff half alone, and every pull request's gate went red.
 # ---------------------------------------------------------------------------
 
-_REPO_ROOT = pathlib.Path(__file__).resolve().parents[4]
+_REPO_ROOT = pathlib.Path(__file__).resolve().parents[3]
 
 
 def test_the_real_pages_grown_past_the_diff_limit_are_still_shown_whole(

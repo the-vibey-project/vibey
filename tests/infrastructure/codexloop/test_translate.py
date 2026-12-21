@@ -26,7 +26,7 @@ from vibey.infrastructure.codexloop.agent.events import (
 from vibey.infrastructure.codexloop.agent.schema import write_output_schema
 from vibey.infrastructure.codexloop.agent.translate import to_turn_signals
 
-JSONL = Path(__file__).resolve().parents[1] / "fixtures" / "jsonl"
+JSONL = Path(__file__).resolve().parents[2] / "fixtures" / "codexloop" / "jsonl"
 NOW = datetime(2026, 8, 13, 12, 0, tzinfo=UTC)
 
 FIXTURES = (

@@ -10,7 +10,7 @@ from pathlib import Path
 
 from packaging.requirements import Requirement
 
-_ROOT = Path(__file__).resolve().parents[1]
+_ROOT = Path(__file__).resolve().parents[3]
 _SRC = _ROOT / "src"
 _PYPROJECT = _ROOT / "pyproject.toml"
 

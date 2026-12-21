@@ -683,7 +683,7 @@ class _Workflow:
         self.tmp = tmp_path
         bin_dir = tmp_path / "bin"
         bin_dir.mkdir()
-        source = str(Path(__file__).resolve().parent.parent)
+        source = str(Path(__file__).resolve().parents[3] / "src")
         for name, stub in (("vibey-gh", _STUB_VIBEY_GH), ("gh", _STUB_GH)):
             path = bin_dir / name
             path.write_text(stub.format(python=sys.executable, paths=[source]), encoding="utf-8")
@@ -1423,25 +1423,15 @@ def test_every_paid_call_in_pr_automation_is_declared_only(tmp_path, key):
         load_config(tmp_path)
 
 
-@pytest.mark.parametrize("root", ["tenant", "workspace"])
-def test_this_repository_declares_no_paid_pr_automation(root):
+def test_this_repository_declares_no_paid_pr_automation():
     """The operator's instruction: the sovereign lanes INSTEAD OF ANTHROPIC_API_KEY."""
     from vibey.infrastructure.gh.config import load_config
 
-    tenant = Path(__file__).resolve().parent.parent
-    where = (
-        tenant
-        if root == "tenant"
-        else next(
-            (parent for parent in tenant.parents if (parent / ".vibey-gh.toml").is_file()), None
-        )
-    )
-    if where is None:  # pragma: no cover - a standalone sdist has no workspace
-        pytest.skip("no workspace configuration outside the tenant")
+    where = Path(__file__).resolve().parents[3]
     text = (where / ".vibey-gh.toml").read_text(encoding="utf-8")
     cfg = load_config(where)
     for key in PAID_DECLARATIONS:
-        if root == "workspace" and key == "paid_review":
+        if key == "paid_review":
             # ADR-0107 supersedes the 2026-09-24 instruction for the REVIEW only: the Claude
             # Code CLI is the default engine, so this repository declares a paid review. It
             # must be declared aloud (8.b) and must authenticate with the operator's

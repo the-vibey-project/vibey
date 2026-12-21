@@ -280,7 +280,7 @@ def test_reviewer_argv_is_the_agent_with_a_subset_of_the_agents_tools(tmp_path: 
     assert f"--head {HEAD}" in argv[2] and "#5" in argv[2]
     granted = argv[argv.index("--allowedTools") + 1].split(",")
     agent = (
-        Path(__file__).resolve().parents[4] / ".claude/agents/unattended-approver.md"
+        Path(__file__).resolve().parents[3] / ".claude/agents/unattended-approver.md"
     ).read_text()
     tools_line = next(ln for ln in agent.splitlines() if ln.startswith("tools:"))
     allowed = {t.strip() for t in tools_line.removeprefix("tools:").split(", ")}

@@ -94,7 +94,7 @@ def test_every_configuration_this_repository_ships_passes_its_own_doctor():
     """`vibey-gh doctor` reported an error on develop's own `.vibey-gh.toml` for a key the
     loader reads (#1665): the tool that checks every adopter's configuration was wrong about
     its author's, and a doctor that cries wolf at its author stops being believed."""
-    repo = Path(__file__).resolve().parents[4]
+    repo = Path(__file__).resolve().parents[3]
     configs = sorted(repo.rglob(".vibey-gh.toml"))
     configs = [c for c in configs if not {".venv", "node_modules"} & set(c.parts)]
     assert configs, "no .vibey-gh.toml found; the repository layout changed"

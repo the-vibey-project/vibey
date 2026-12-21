@@ -55,7 +55,7 @@ from vibey.infrastructure.gh.sovereign_runner import (
     SovereignRunner,
 )
 
-REPO_ROOT = Path(__file__).resolve().parents[4]
+REPO_ROOT = Path(__file__).resolve().parents[3]
 SUPERVISOR = TEMPLATES / "vibey-runner.sh"
 SECRET = "github_pat_NEVERPRINTME0123456789"
 UID = 501

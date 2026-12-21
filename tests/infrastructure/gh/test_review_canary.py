@@ -61,7 +61,7 @@ from vibey.infrastructure.gh.review_canary import (
     WilsonInterval,
 )
 
-REPO = Path(__file__).resolve().parents[4]
+REPO = Path(__file__).resolve().parents[3]
 PIN = "a" * 40
 HEAD = "b" * 40
 

@@ -558,7 +558,7 @@ def test_source_context_is_off_by_default_and_declared_in_configuration(tmp_path
 
 
 def test_this_repository_declares_source_context_on():
-    root = pathlib.Path(__file__).resolve().parents[4]
+    root = pathlib.Path(__file__).resolve().parents[3]
     assert load_config(root).pr_automation.fallback.source_context is True
 
 

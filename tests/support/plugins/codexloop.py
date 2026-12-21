@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-_SHIM = Path(__file__).resolve().parent / "shim" / "fake_codex.py"
+_SHIM = Path(__file__).resolve().parents[2] / "system" / "codexloop" / "shim" / "fake_codex.py"
 
 
 def configure_fake_codex(

@@ -39,7 +39,7 @@ from vibey.infrastructure.gh.interfaces.approval_check_interface import (
 )
 from vibey.infrastructure.gh.protected_paths import CHANGED_PATHS_KEY, LISTED_FILES_KEY
 
-REPO_ROOT = Path(__file__).resolve().parents[4]
+REPO_ROOT = Path(__file__).resolve().parents[3]
 HEAD = "a" * 40
 OPERATOR = "adammatthewsteinberger"
 APPROVER = "vibey-approver"
@@ -658,21 +658,21 @@ def test_this_repository_forbids_the_approver_its_own_machinery(path: str) -> No
     assert f"forbidden path: touches {path}" in subject.evaluate(7).refusals
 
 
-PACKAGE = Path(approval_check.__file__).resolve().parent
+SOURCE = REPO_ROOT / "src"
 # The approver's entry point: what its agent definition is allowed to run.
 ENTRY_POINT = "vibey.infrastructure.gh.approval_check"
 
 
 def _source_of(module: str) -> Path | None:
     """The file `module` executes from, or None for a name that is not a module."""
-    here = PACKAGE.joinpath(*module.split(".")[1:])
+    here = SOURCE.joinpath(*module.split("."))
     if (here / "__init__.py").is_file():
         return here / "__init__.py"
     return here.with_suffix(".py") if here.with_suffix(".py").is_file() else None
 
 
 def _closure(entry: str) -> list[str]:
-    """Every `vibey_gh` module that can execute when `entry` runs, followed recursively.
+    """Every `vibey` module that can execute when `entry` runs, followed recursively.
 
     Conservative on purpose: every import anywhere in a module counts -- inside a function,
     under `TYPE_CHECKING`, behind a branch -- and importing `a.b.c` counts `a` and `a.b`
@@ -696,11 +696,11 @@ def _closure(entry: str) -> list[str]:
                 # A relative import would escape the scan below; there are none, and a new
                 # one fails here rather than silently shrinking the closure.
                 assert node.level == 0, f"relative import in {module}"
-                if node.module and node.module.split(".")[0] == "vibey_gh":
+                if node.module and node.module.split(".")[0] == "vibey":
                     named.append(node.module)
                     named += [f"{node.module}.{alias.name}" for alias in node.names]
             elif isinstance(node, ast.Import):
-                named += [a.name for a in node.names if a.name.split(".")[0] == "vibey_gh"]
+                named += [a.name for a in node.names if a.name.split(".")[0] == "vibey"]
             pending += [name for name in named if _source_of(name) is not None]
     return sorted(seen)
 
@@ -710,7 +710,7 @@ def test_the_closure_reaches_what_the_check_is_built_from_and_not_the_cli() -> N
     approver's entry point must not reach `cli.py` -- which is why `cli.py` is not forbidden."""
     modules = _closure(ENTRY_POINT)
     for expected in (
-        "vibey_gh",
+        "vibey.infrastructure.gh",
         "vibey.infrastructure.gh.merge_train",
         "vibey.infrastructure.gh.pr_automation",
         "vibey.infrastructure.gh.gh_transport",

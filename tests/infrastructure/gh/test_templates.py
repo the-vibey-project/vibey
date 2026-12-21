@@ -47,9 +47,7 @@ from vibey.infrastructure.gh.install import (
 )
 
 WORKFLOW_TEMPLATES = sorted(WORKFLOWS.glob("*.yml"))
-REPO_WORKFLOWS = sorted(
-    (Path(__file__).resolve().parent.parent / ".github/workflows").glob("*.yml")
-)
+REPO_WORKFLOWS = sorted((Path(__file__).resolve().parents[3] / ".github/workflows").glob("*.yml"))
 
 
 def _workspace_workflows() -> list[Path]:
@@ -61,7 +59,7 @@ def _workspace_workflows() -> list[Path]:
     rejected was the workspace root's copy, rendered from this tenant's template with the
     ROOT repository's configuration, which substitutes longer values than the tenant's own.
     """
-    tenant = Path(__file__).resolve().parent.parent
+    tenant = Path(__file__).resolve().parents[2]
     for parent in tenant.parents:
         candidate = parent / ".github/workflows"
         if candidate.is_dir():
@@ -356,7 +354,7 @@ def test_this_repository_s_own_workflows_parse(path):
 def test_release_environments_are_disjoint_by_branch():
     """main must never request TestPyPI, whose environment permits only develop."""
     release = yaml.safe_load(
-        (Path(__file__).resolve().parent.parent / ".github/workflows/release.yml").read_text(
+        (Path(__file__).resolve().parents[3] / ".github/workflows/release.yml").read_text(
             encoding="utf-8"
         )
     )
@@ -557,7 +555,7 @@ def test_the_five_surface_self_test_is_this_project_s_own_and_ships_to_nobody():
     """
     assert not (WORKFLOWS / "api-drift.yml").exists()
     assert "API drift (Cloud Agents OpenAPI)" not in DEFAULT_SCAN_WORKFLOWS
-    drift = Path(__file__).resolve().parent.parent / ".github/workflows/api-drift.yml"
+    drift = Path(__file__).resolve().parents[3] / ".github/workflows/api-drift.yml"
     assert drift.is_file(), "this repository still needs its own five-surface self-test"
     text = drift.read_text(encoding="utf-8")
     assert "name: API drift (Cloud Agents OpenAPI)" in text
@@ -2154,7 +2152,7 @@ def test_a_self_hosted_hook_still_runs_the_source_it_declares(hook, tmp_path):
 
 def _repositories_that_host_vibey_gh() -> list[Path]:
     """This tenant, and the workspace root that declares it when checked out inside one."""
-    tenant = Path(__file__).resolve().parent.parent
+    tenant = Path(__file__).resolve().parents[2]
     roots = [tenant]
     for parent in tenant.parents:
         if (parent / ".vibey-gh.toml").is_file():
@@ -2330,7 +2328,7 @@ def test_code_blocks_are_legible_against_the_background_this_theme_forces():
 def test_properdocs_theme_is_channel_aware_and_accessible():
     # The one published book is the repository root's (tests/meta/test_one_book_one_paper.py);
     # the tenant's own properdocs.yml was retired, so the theme is asserted where it ships.
-    root = Path(__file__).resolve().parents[4]
+    root = Path(__file__).resolve().parents[3]
     config = (root / "properdocs.yml").read_text(encoding="utf-8")
     css = (root / "docs/stylesheets/vibey.css").read_text(encoding="utf-8")
     script = (root / "docs/javascripts/channel.js").read_text(encoding="utf-8")
@@ -3750,7 +3748,7 @@ def _restore_decision_block() -> str:
     what actually runs, and extracted by its own markers so that a rewrite of the block
     fails this extraction loudly instead of silently testing nothing.
     """
-    rendered = Path(__file__).resolve().parent.parent / ".github/workflows/release-surfaces.yml"
+    rendered = Path(__file__).resolve().parents[3] / ".github/workflows/release-surfaces.yml"
     parsed = yaml.safe_load(rendered.read_text(encoding="utf-8"))
     script = next(
         step["run"]
@@ -3861,7 +3859,7 @@ def test_this_repositorys_paid_review_never_waits_unbounded_behind_the_cpu_sover
     The lane may be on only with a declared cap on the whole job, which is then the most it
     can delay the paid review, and the paid review keeps its `always()` guard so a lane that
     hits the cap does not stop it."""
-    root = Path(__file__).resolve().parents[4]
+    root = Path(__file__).resolve().parents[3]
     cfg = load_config(root)
     fallback = cfg.pr_automation.fallback
     assert cfg.pr_automation.paid_review is True

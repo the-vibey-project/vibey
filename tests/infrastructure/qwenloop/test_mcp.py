@@ -21,7 +21,7 @@ from vibey.infrastructure.qwenloop.mcp import CONFIG_ENV, McpGateway
 from vibey.infrastructure.qwenloop.tools import ANSWER_ENVELOPE_CHARS, SandboxTools
 from vibey.mcp.runners.mcp_errors import McpToolError
 
-SERVER = str(Path(__file__).parent / "fixtures" / "fake_mcp_server.py")
+SERVER = str(Path(__file__).resolve().parents[2] / "fixtures" / "qwenloop" / "fake_mcp_server.py")
 LIMITS = McpLimits(request_timeout_seconds=20.0, close_grace_seconds=0.0)
 CLIENT = ("qwenloop", "test")
 BASE_ENV = {"PATH": "/usr/bin:/bin"}

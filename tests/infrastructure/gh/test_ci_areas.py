@@ -29,7 +29,7 @@ from vibey.infrastructure.gh.interfaces.command_runner_interface import (
     CommandRunnerInterface,
 )
 
-ROOT = Path(__file__).resolve().parents[4]
+ROOT = Path(__file__).resolve().parents[3]
 AREAS_TOML = ROOT / ".github" / "ci-areas.toml"
 MATRICES_TOML = ROOT / ".github" / "ci-matrices.toml"
 SNAPSHOT = ROOT / "tests" / "meta" / "ci_matrix_snapshot.json"
@@ -1219,7 +1219,7 @@ def test_ci_matrix_gives_a_clean_error_for_a_malformed_select_on(tmp_path, capsy
     assert "vibey-gh: ci-matrix:" in capsys.readouterr().err
 
 
-CLI_DOC = Path(__file__).resolve().parents[1] / "docs" / "cli.md"
+CLI_DOC = Path(__file__).resolve().parents[3] / "docs" / "gh" / "cli.md"
 
 
 def test_the_cli_reference_pins_the_consumer_contract() -> None:

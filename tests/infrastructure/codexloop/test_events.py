@@ -23,7 +23,7 @@ from vibey.infrastructure.codexloop.agent.events import (
     UnknownEvent,
 )
 
-JSONL = Path(__file__).resolve().parents[1] / "fixtures" / "jsonl"
+JSONL = Path(__file__).resolve().parents[2] / "fixtures" / "codexloop" / "jsonl"
 
 CLEAN_THREAD_ID = "0199a213-81c0-7800-8aa1-bbab2a035a53"
 

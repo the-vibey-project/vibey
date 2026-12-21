@@ -16,7 +16,7 @@ from vibey.infrastructure.codexloop.appserver.gateway import (
     probe_app_server_transport,
 )
 
-SHIM = Path(__file__).resolve().parents[1] / "shim" / "fake_appserver.py"
+SHIM = Path(__file__).resolve().parents[2] / "system" / "codexloop" / "shim" / "fake_appserver.py"
 
 
 def _argv() -> list[str]:
