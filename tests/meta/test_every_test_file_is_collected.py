@@ -39,14 +39,25 @@ ROOT = Path(__file__).resolve().parents[2]
 TEST_FILE = ("test_*.py", "*_test.py")  # pytest's default `python_files`
 # Path components that mark a tree as somebody else's code, never this repository's tests.
 FOREIGN = {"site-packages", "node_modules", "vendor", "_vendor", "vendored", "venv", ".venv"}
-#: Test files that are DATA, not suites, and why. Each is judged by something other than
-#: collection, and an entry that no longer matches a tracked file fails below (12.e).
+#: Files named like tests that are NOT suites, and why: DATA judged by something other than
+#: collection, or library modules whose names are the test harness's vocabulary. An entry that no
+#: longer matches a tracked file fails below (12.e).
 FIXTURES: tuple[tuple[str, str], ...] = (
     (
         "research/model-quality/tasks/*/*/*",
         "the model-quality corpus: a task's hidden tests MUST fail against its seed, so collecting"
         " them would fail the build; tests/scripts/test_model_quality_corpus.py runs every one"
         " against its seed and its reference solution (MQ_VALIDATE_CORPUS=1)",
+    ),
+    (
+        "src/vibey/domain/test_*.py",
+        "domain modules that model the test harness (`test_harness`, `test_reuse`, ...): library"
+        " code, not suites. ADR-0045 and sub-doctrine 8.e name the vocabulary `Test*`, so the"
+        " modules do too; their tests live in tests/domain/",
+    ),
+    (
+        "src/vibey/domain/interfaces/test_*.py",
+        "the interface modules beside those domain modules (ADR-0016): Protocols, not suites",
     ),
 )
 
