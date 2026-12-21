@@ -13,9 +13,11 @@ import asyncpg
 import pytest
 
 from tests.fakes import FakeRotationCursorRepository
-from vibey.application.dto import RotationCursor
-from vibey.domain.engine import EngineId
-from vibey.infrastructure.db.rotation_cursor_repository import PostgresRotationCursorRepository
+from vibey.application.engine.dto import RotationCursor
+from vibey.domain.engine.engine import EngineId
+from vibey.infrastructure.engine.db.rotation_cursor_repository import (
+    PostgresRotationCursorRepository,
+)
 
 
 @pytest.fixture()

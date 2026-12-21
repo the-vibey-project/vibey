@@ -5,7 +5,7 @@ from pathlib import Path
 
 import yaml
 
-from vibey.infrastructure.postgres import POSTGRES_SUPPORTED_MAJORS
+from vibey.infrastructure.engine.postgres import POSTGRES_SUPPORTED_MAJORS
 
 from .ci_matrix_rows import CiMatrixRows
 

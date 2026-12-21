@@ -6,16 +6,16 @@ import math
 
 import pytest
 
-from vibey.domain.acp.modes import MODE_CATALOGUE, MODE_SCOPES
-from vibey.domain.acp.settings import (
+from vibey.domain.engine.acp.modes import MODE_CATALOGUE, MODE_SCOPES
+from vibey.domain.engine.acp.settings import (
     FLOAT_MINIMA,
     INTEGER_MINIMA,
     KNOWN_MODES,
     AcpSettings,
     InvalidAcpSettings,
 )
-from vibey.domain.errors import VibeyError
-from vibey.domain.hub_scope import HubScope
+from vibey.domain.engine.errors import VibeyError
+from vibey.domain.engine.hub_scope import HubScope
 
 
 def test_the_defaults_are_valid() -> None:

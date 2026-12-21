@@ -16,11 +16,11 @@ from pathlib import Path
 
 import pytest
 
-from vibey.domain.config import ConfigError
-from vibey.infrastructure.interfaces.trusted_table_writer_interface import (
+from vibey.domain.engine.config import ConfigError
+from vibey.infrastructure.engine.interfaces.trusted_table_writer_interface import (
     TrustedTableWriterInterface,
 )
-from vibey.infrastructure.trusted_table_writer import TomlTrustedTableWriter
+from vibey.infrastructure.engine.trusted_table_writer import TomlTrustedTableWriter
 
 LOOPS = {
     "plugins": ["currency-research@vibey", "lint@acme"],
@@ -302,7 +302,7 @@ def test_an_unclosed_header_or_string_is_left_to_toml_to_refuse(tmp_path: Path) 
 def test_a_rewrite_that_would_not_read_back_as_intended_is_refused(tmp_path: Path) -> None:
     """The safety net under the scan: whatever the scan missed, the new text is parsed first and
     must hold the new table and everything else the file held, or nothing is written."""
-    from vibey.infrastructure.trusted_table_reader import TomlTrustedTableReader
+    from vibey.infrastructure.engine.trusted_table_reader import TomlTrustedTableReader
 
     class Losing(TomlTrustedTableReader):
         def __init__(self) -> None:

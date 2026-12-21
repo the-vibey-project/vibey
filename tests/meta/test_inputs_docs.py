@@ -17,8 +17,8 @@ from pathlib import Path
 
 import typer.main
 
-from vibey.cli.inputs import inputs_app
-from vibey.domain.run_input import InputStoreLocation, RunInputsSettings
+from vibey.cli.engine.inputs import inputs_app
+from vibey.domain.engine.run_input import InputStoreLocation, RunInputsSettings
 
 DOCS = Path(__file__).resolve().parents[2] / "docs" / "reference"
 CLI_DOC = DOCS / "cli.md"
@@ -101,7 +101,7 @@ def test_the_configuration_reference_states_each_default() -> None:
 def test_the_cli_reference_gives_exit_69_in_both_exit_tables() -> None:
     """Phase 3c Task 8 (fix round 1, review I6): `vibey inputs` exits 69 when the store does not
     answer, and both the global table and the command's own list say so."""
-    from vibey.cli.inputs import EXIT_UNAVAILABLE
+    from vibey.cli.engine.inputs import EXIT_UNAVAILABLE
 
     assert EXIT_UNAVAILABLE == 69
     exits = _section(CLI_DOC, "## Exit codes and errors")
@@ -111,7 +111,7 @@ def test_the_cli_reference_gives_exit_69_in_both_exit_tables() -> None:
 
 
 def test_the_cli_reference_describes_the_run_inputs_doctor_line() -> None:
-    from vibey.cli.run_inputs_doctor import NAME
+    from vibey.cli.engine.run_inputs_doctor import NAME
 
     text = CLI_DOC.read_text(encoding="utf-8")
     assert f"The `{NAME}` line" in text
@@ -129,7 +129,7 @@ def test_the_cli_reference_no_longer_says_a_handed_off_run_gets_no_section() -> 
 
 def test_the_cli_reference_documents_the_correction_events_and_what_unblocks_a_project() -> None:
     """Fix review M4: the sentence the error says is the one the reference says."""
-    from vibey.application.run_inputs_service import BLOCKED_UNTIL_READDED
+    from vibey.application.engine.run_inputs_service import BLOCKED_UNTIL_READDED
 
     inputs = " ".join(_section(CLI_DOC, "## `vibey inputs").split())
     assert "`vibey_run_input_failed`" in inputs and "`vibey_run_input_repaired`" in inputs

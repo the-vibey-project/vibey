@@ -9,16 +9,16 @@ from uuid import UUID
 
 import pytest
 
-from vibey.domain.interfaces import StringValueInterface
-from vibey.domain.interfaces.loop_events_interface import (
+from vibey.domain.engine.interfaces import StringValueInterface
+from vibey.domain.engine.interfaces.loop_events_interface import (
     AdapterExclusionInterface,
     LoopMeasurementInterface,
     LoopRoutedRecordInterface,
     PaidFallbackDeclarationInterface,
 )
-from vibey.domain.ledger import EVENT_KIND_PARSER, EventKind
-from vibey.domain.loop import LoopId
-from vibey.domain.loop_events import (
+from vibey.domain.engine.ledger import EVENT_KIND_PARSER, EventKind
+from vibey.domain.engine.loop import LoopId
+from vibey.domain.engine.loop_events import (
     AdapterExclusion,
     ExclusionReason,
     LoopMeasurement,
@@ -26,7 +26,7 @@ from vibey.domain.loop_events import (
     MeasurementSubject,
     PaidFallbackDeclaration,
 )
-from vibey.domain.publication_policy import DEFAULT_ALLOWLIST, ENGINE_CHATTER, WITHHELD_KINDS
+from vibey.domain.engine.publication_policy import DEFAULT_ALLOWLIST, ENGINE_CHATTER, WITHHELD_KINDS
 
 NOW = datetime(2026, 9, 22, 12, 0, tzinfo=UTC)
 ROUTE_ID = UUID(int=1)

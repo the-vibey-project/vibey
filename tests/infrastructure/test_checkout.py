@@ -6,9 +6,9 @@ from pathlib import Path
 from types import SimpleNamespace
 from uuid import UUID, uuid4
 
-from vibey.application.interfaces import CheckoutLocator, CheckoutView
-from vibey.infrastructure.build.checkout import FilesystemCheckout, ProjectCheckoutLocator
-from vibey.infrastructure.build.interfaces import (
+from vibey.application.engine.interfaces import CheckoutLocator, CheckoutView
+from vibey.infrastructure.engine.build.checkout import FilesystemCheckout, ProjectCheckoutLocator
+from vibey.infrastructure.engine.build.interfaces import (
     FilesystemCheckoutInterface,
     ProjectCheckoutLocatorInterface,
 )

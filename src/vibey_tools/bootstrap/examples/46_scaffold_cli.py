@@ -6,7 +6,7 @@ from __future__ import annotations
 import subprocess
 import sys
 
-from vibey_bootstrap.contrib.scaffold import list_templates, main, scaffold
+from vibey.infrastructure.bootstrap.contrib.scaffold import list_templates, main
 
 
 def demo_python_api() -> None:
@@ -30,5 +30,6 @@ if __name__ == "__main__":
     #   vibey-bootstrap scaffold helm/worker/Chart.yaml.template ./out --var app_name=my-worker
     if len(sys.argv) > 1 and sys.argv[1] == "--subprocess":
         subprocess.run(
-            [sys.executable, "-m", "vibey_bootstrap.contrib.scaffold", "list"], check=False
+            [sys.executable, "-m", "vibey.infrastructure.bootstrap.contrib.scaffold", "list"],
+            check=False,
         )

@@ -3,12 +3,12 @@ from uuid import UUID
 
 import pytest
 
-from vibey.domain.errors import ForeignBranchRefused
-from vibey.domain.interfaces.worktree_interface import (
+from vibey.domain.engine.errors import ForeignBranchRefused
+from vibey.domain.engine.interfaces.worktree_interface import (
     BranchOwnershipInterface,
     WorktreeNamingInterface,
 )
-from vibey.domain.worktree import (
+from vibey.domain.engine.worktree import (
     BranchOwnership,
     WorktreeNaming,
     validate_item_id,

@@ -20,13 +20,13 @@ from uuid import UUID
 
 import pytest
 
-import vibey.bootstrap
-import vibey.cli.main as main
-from vibey.application.dto import SessionSweepReport
-from vibey.bootstrap import session_registry_sweep
-from vibey.domain.config import ConfigError
-from vibey.domain.session_principal import SessionPrincipal
-from vibey.infrastructure.hub.session_registry import SESSIONS_FOLDER, SessionRegistry
+import vibey.bootstrap.engine.bootstrap
+import vibey.cli.engine.main as main
+from vibey.application.engine.dto import SessionSweepReport
+from vibey.bootstrap.engine.bootstrap import session_registry_sweep
+from vibey.domain.engine.config import ConfigError
+from vibey.domain.engine.session_principal import SessionPrincipal
+from vibey.infrastructure.engine.hub.session_registry import SESSIONS_FOLDER, SessionRegistry
 
 pytestmark = pytest.mark.skipif(os.name != "posix", reason="file modes are POSIX")
 
@@ -63,7 +63,7 @@ def _principal(n: int, expires_at: float) -> SessionPrincipal:
 def _registry_in(monkeypatch: pytest.MonkeyPatch, state: Path) -> SessionRegistry:
     """The worker's sweep reads `state`, as it would read the person's `[hub] state_dir`."""
     monkeypatch.setattr(
-        vibey.bootstrap,
+        vibey.bootstrap.engine.bootstrap,
         "session_registry_sweep",
         lambda **_: session_registry_sweep(state_dir=state),
     )
@@ -145,7 +145,9 @@ class _Sweep:
 def test_a_sweep_that_cannot_run_is_logged_never_fatal(
     monkeypatch: pytest.MonkeyPatch, error: Exception
 ) -> None:
-    monkeypatch.setattr(vibey.bootstrap, "session_registry_sweep", lambda **_: _Sweep(error))
+    monkeypatch.setattr(
+        vibey.bootstrap.engine.bootstrap, "session_registry_sweep", lambda **_: _Sweep(error)
+    )
     logger = _Logger()
 
     main._sweep_session_registry(logger)  # noqa: SLF001
@@ -161,7 +163,7 @@ def test_the_composition_sweeps_the_persons_own_hub_state_folder(
     person.parent.mkdir()
     state = tmp_path / "persons-hub"
     person.write_text(f'[hub]\nstate_dir = "{state}"\n', encoding="utf-8")
-    monkeypatch.setattr(vibey.bootstrap, "acp_user_config", lambda: person)
+    monkeypatch.setattr(vibey.bootstrap.engine.bootstrap, "acp_user_config", lambda: person)
     registry = SessionRegistry(state)
     registry.record(_digest(1), _principal(1, time.time() - 1))
 

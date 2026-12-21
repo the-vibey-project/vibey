@@ -5,7 +5,7 @@ import hashlib
 
 import pytest
 
-from vibey.domain.media import (
+from vibey.domain.engine.media import (
     CostEstimate,
     MediaArtifact,
     MediaAssetRecord,
@@ -22,7 +22,7 @@ from vibey.domain.media import (
     media_asset_id,
     media_job_subject,
 )
-from vibey.domain.visual import MediaModality
+from vibey.domain.engine.visual import MediaModality
 
 
 def _descriptor(**overrides: object) -> MediaProviderDescriptor:

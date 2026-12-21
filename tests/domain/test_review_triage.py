@@ -1,7 +1,7 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
-from vibey.domain.effort import Effort, triage_required_effort
-from vibey.domain.projections import DecisionLogEntry
-from vibey.domain.review import (
+from vibey.domain.engine.effort import Effort, triage_required_effort
+from vibey.domain.engine.projections import DecisionLogEntry
+from vibey.domain.engine.review import (
     Ambiguity,
     FindingRef,
     Severity,
@@ -9,7 +9,7 @@ from vibey.domain.review import (
     classify_finding_severity,
     triage_finding,
 )
-from vibey.domain.spec import AcceptanceCriterion, DesignSpec
+from vibey.domain.engine.spec import AcceptanceCriterion, DesignSpec
 
 
 def _make_spec() -> DesignSpec:

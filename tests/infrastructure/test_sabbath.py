@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from vibey.infrastructure.interfaces.sabbath_interface import HostSabbathGateInterface
-from vibey.infrastructure.sabbath import HostSabbathGate
+from vibey.infrastructure.engine.interfaces.sabbath_interface import HostSabbathGateInterface
+from vibey.infrastructure.engine.sabbath import HostSabbathGate
 
 EXAMPLE = 'latitude = 34.97\nlongitude = -82.44\ntimezone = "America/New_York"\n'
 

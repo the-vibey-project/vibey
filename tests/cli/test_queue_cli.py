@@ -17,17 +17,20 @@ import asyncpg
 import pytest
 from typer.testing import CliRunner
 
-from vibey.application.dto import EnqueueRequest, JobRecord, QueueEntry
-from vibey.application.interfaces import JobPriorityStore, QueuePriorityServiceInterface
-from vibey.bootstrap import AppResources, build_app, database_url
-from vibey.cli.interfaces.queue_interface import QueueCommandInterface, QueuePresenterInterface
-from vibey.cli.main import app
-from vibey.cli.queue import QUEUE, QUEUE_PRESENTER, QueuePresenter
-from vibey.domain.job import JobState
-from vibey.domain.ledger import EventKind, LedgerEvent, Provenance
-from vibey.domain.phase import Phase
-from vibey.domain.queue_priority import MovedJob, PriorityAction, PriorityChange
-from vibey.infrastructure.db.job_priority_repository import PostgresJobPriorityStore
+from vibey.application.engine.dto import EnqueueRequest, JobRecord, QueueEntry
+from vibey.application.engine.interfaces import JobPriorityStore, QueuePriorityServiceInterface
+from vibey.bootstrap.engine.bootstrap import AppResources, build_app, database_url
+from vibey.cli.engine.interfaces.queue_interface import (
+    QueueCommandInterface,
+    QueuePresenterInterface,
+)
+from vibey.cli.engine.main import app
+from vibey.cli.engine.queue import QUEUE, QUEUE_PRESENTER, QueuePresenter
+from vibey.domain.engine.job import JobState
+from vibey.domain.engine.ledger import EventKind, LedgerEvent, Provenance
+from vibey.domain.engine.phase import Phase
+from vibey.domain.engine.queue_priority import MovedJob, PriorityAction, PriorityChange
+from vibey.infrastructure.engine.db.job_priority_repository import PostgresJobPriorityStore
 
 pytestmark = pytest.mark.integration
 # See tests/cli/test_operational_commands.py: CI's GITHUB_ACTIONS makes typer
@@ -484,8 +487,8 @@ def test_the_presenter_counts_what_a_job_waits_on() -> None:
 
 
 def test_a_row_this_vibey_cannot_claim_is_marked_and_given_no_place() -> None:
-    from vibey.domain.job import UnrecognizedJobState
-    from vibey.domain.phase import UnrecognizedPhase
+    from vibey.domain.engine.job import UnrecognizedJobState
+    from vibey.domain.engine.phase import UnrecognizedPhase
 
     now = datetime.now(UTC)
 

@@ -192,16 +192,16 @@ class Triage:
 
 
 def production_settings() -> dict:
-    from vibey_gh.config import load_config
-    from vibey_gh.review_canary import ReviewCanary
+    from vibey.infrastructure.gh.config import load_config
+    from vibey.infrastructure.gh.review_canary import ReviewCanary
 
     return ReviewCanary.settings(load_config())
 
 
 def production_room(documents: dict[str, str], settings: dict) -> int:
     """Characters of diff ONE production request can carry beside the documents."""
-    from vibey_gh import local_review as lr
-    from vibey_gh.fit import ContextSizer
+    from vibey.infrastructure.gh import local_review as lr
+    from vibey.infrastructure.gh.fit import ContextSizer
 
     sizer = ContextSizer(
         ceiling_tokens=settings["context_window"],

@@ -20,8 +20,8 @@ from contextlib import closing, contextmanager
 
 import pytest
 
-from vibey.domain.config import DEFAULT_SURFACE_ADAPTER_TIMEOUT_SECONDS
-from vibey.infrastructure.email.forward_email import ForwardEmailAdapter
+from vibey.domain.engine.config import DEFAULT_SURFACE_ADAPTER_TIMEOUT_SECONDS
+from vibey.infrastructure.engine.email.forward_email import ForwardEmailAdapter
 
 
 @contextmanager

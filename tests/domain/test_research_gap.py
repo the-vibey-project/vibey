@@ -9,14 +9,14 @@ import dataclasses
 
 import pytest
 
-from vibey.domain.errors import SovereignResearchUnavailable
-from vibey.domain.interfaces import ResearchGapInterface
-from vibey.domain.research_gap import (
+from vibey.domain.engine.errors import SovereignResearchUnavailable
+from vibey.domain.engine.interfaces import ResearchGapInterface
+from vibey.domain.engine.research_gap import (
     DEFAULT_RESEARCH_ON_UNAVAILABLE,
     ResearchGap,
     ResearchOnUnavailable,
 )
-from vibey.domain.spec import AcceptanceCriterion, DesignSpec
+from vibey.domain.engine.spec import AcceptanceCriterion, DesignSpec
 
 
 def test_absence_of_evidence_waits_for_a_person_by_default() -> None:

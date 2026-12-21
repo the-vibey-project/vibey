@@ -18,11 +18,11 @@ from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 from opentelemetry.trace import StatusCode
 
-from vibey.domain.effort import Effort
-from vibey.domain.engine import EngineId
-from vibey.domain.phase import Phase
-from vibey.infrastructure.otel import TelemetryMetrics, TelemetryTracer
-from vibey.infrastructure.otel_export import OtlpTelemetryExporter
+from vibey.domain.engine.effort import Effort
+from vibey.domain.engine.engine import EngineId
+from vibey.domain.engine.phase import Phase
+from vibey.infrastructure.engine.otel import TelemetryMetrics, TelemetryTracer
+from vibey.infrastructure.engine.otel_export import OtlpTelemetryExporter
 
 
 @dataclass
@@ -245,7 +245,7 @@ def test_a_broken_exporter_never_breaks_the_tracer_and_is_logged(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     tracer = TelemetryTracer(exporter=_Exploding())  # type: ignore[arg-type]
-    with caplog.at_level(logging.WARNING, logger="vibey.infrastructure.otel"):
+    with caplog.at_level(logging.WARNING, logger="vibey.infrastructure.engine.otel"):
         with tracer.start_span("survives"):
             pass
         with tracer.start_span("survives again"):
@@ -261,7 +261,7 @@ def test_a_broken_exporter_never_breaks_the_tracer_and_is_logged(
 def test_a_broken_exporter_never_breaks_the_metrics(caplog: pytest.LogCaptureFixture) -> None:
     metrics = TelemetryMetrics(exporter=_Exploding())  # type: ignore[arg-type]
     project = uuid4()
-    with caplog.at_level(logging.WARNING, logger="vibey.infrastructure.otel"):
+    with caplog.at_level(logging.WARNING, logger="vibey.infrastructure.engine.otel"):
         metrics.record_engine_selection(project, EngineId.CLAUDELOOP)
         metrics.record_engine_selection(project, EngineId.CLAUDELOOP)
 
@@ -288,7 +288,7 @@ def test_without_an_exporter_the_new_records_still_land_in_process() -> None:
 
 
 def test_ending_a_span_the_exporter_never_saw_is_a_no_op(rig: Rig) -> None:
-    from vibey.infrastructure.otel import Span
+    from vibey.infrastructure.engine.otel import Span
 
     rig.exporter.span_ended(Span(span_id="neverstarted", name="ghost"))
     assert rig.finished() == []

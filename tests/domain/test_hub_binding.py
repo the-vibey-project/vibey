@@ -3,8 +3,8 @@
 
 import pytest
 
-from vibey.domain.hub_binding import HUB_BINDING, Exposure, UndeclaredExposure
-from vibey.domain.interfaces.hub_binding_interface import HubBindingPolicyInterface
+from vibey.domain.engine.hub_binding import HUB_BINDING, Exposure, UndeclaredExposure
+from vibey.domain.engine.interfaces.hub_binding_interface import HubBindingPolicyInterface
 
 
 def test_the_policy_meets_its_seam() -> None:

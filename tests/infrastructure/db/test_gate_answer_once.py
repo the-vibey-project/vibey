@@ -11,21 +11,21 @@ from uuid import UUID, uuid4
 import asyncpg
 import pytest
 
-from vibey.application.dto import HumanGateRequest, ProjectRecord
-from vibey.domain.errors import GateAlreadyAnswered, UnknownGate, WrongPhase
-from vibey.domain.job import JobState
-from vibey.domain.ledger import EventKind, Provenance, digest_event
-from vibey.domain.phase import Phase, UnrecognizedPhase
-from vibey.infrastructure.db.human_gate_repository import (
+from vibey.application.engine.dto import HumanGateRequest, ProjectRecord
+from vibey.domain.engine.errors import GateAlreadyAnswered, UnknownGate, WrongPhase
+from vibey.domain.engine.job import JobState
+from vibey.domain.engine.ledger import EventKind, Provenance, digest_event
+from vibey.domain.engine.phase import Phase, UnrecognizedPhase
+from vibey.infrastructure.engine.db.human_gate_repository import (
     GATE_ANSWERED_DRAFTS,
     PostgresHumanGateRepository,
 )
-from vibey.infrastructure.db.interfaces import (
+from vibey.infrastructure.engine.db.interfaces import (
     GateAnsweredDraftBuilderInterface,
     PostgresHumanGateRepositoryInterface,
 )
-from vibey.infrastructure.db.job_repository import PostgresJobRepository
-from vibey.infrastructure.db.ledger_repository import PostgresLedgerRepository
+from vibey.infrastructure.engine.db.job_repository import PostgresJobRepository
+from vibey.infrastructure.engine.db.ledger_repository import PostgresLedgerRepository
 
 from .test_job_repository import LEASE, _request
 
@@ -255,7 +255,7 @@ def test_the_draft_is_trusted_and_filed_under_the_project() -> None:
 
 
 def _gate_record(project_id: UUID, at: datetime):  # type: ignore[no-untyped-def]
-    from vibey.application.dto import HumanGateRecord
+    from vibey.application.engine.dto import HumanGateRecord
 
     return HumanGateRecord(
         gate_id=uuid4(),
@@ -278,7 +278,7 @@ def test_a_missing_row_is_a_lookup_error_naming_its_context() -> None:
     """The guard `_record` puts on the project read: the gate's foreign key holds the
     project for as long as the answer's transaction holds the gate, so only a broken
     schema could make it fire -- and then it names what was missing, not a None error."""
-    from vibey.infrastructure.db.human_gate_repository import _require
+    from vibey.infrastructure.engine.db.human_gate_repository import _require
 
     with pytest.raises(LookupError, match="answer: no project p: expected a row"):
         _require(None, context="answer: no project p")

@@ -1,12 +1,12 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 import pytest
 
-from vibey.application.interfaces.local_install import (
+from vibey.application.engine.interfaces.local_install import (
     DependencyInstaller,
     LocalStackInstallerInterface,
 )
-from vibey.application.local_install import LocalStackInstaller
-from vibey.domain.local_stack import (
+from vibey.application.engine.local_install import LocalStackInstaller
+from vibey.domain.engine.local_stack import (
     DependencyReport,
     DependencySpec,
     DependencyState,

@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import pytest
 
-from vibey.domain.config import ConfigError, OtlpConfig, load_config_from_string
+from vibey.domain.engine.config import ConfigError, OtlpConfig, load_config_from_string
 
 _PROJECT = '[project]\nname = "x"\n\n'
 

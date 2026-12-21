@@ -4,12 +4,12 @@ import os
 
 import pytest
 
-from vibey.infrastructure.git.clean_env import (
+from vibey.infrastructure.engine.git.clean_env import (
     GIT_ENVIRONMENT_OVERLAY,
     NEUTRALISING_OPTIONS,
     CleanGitEnvSubprocessExecutor,
 )
-from vibey.infrastructure.git.interfaces import GitExecutorInterface
+from vibey.infrastructure.engine.git.interfaces import GitExecutorInterface
 
 
 async def test_cancelled_error_terminates_and_reaps_subprocess(

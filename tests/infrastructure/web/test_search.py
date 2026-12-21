@@ -13,9 +13,9 @@ from typing import Any
 import pytest
 
 from tests.infrastructure.web.searxng_fakes import SEARXNG_CONFIG, FakeResponse, is_config
-from vibey.domain.config import ConfigError
-from vibey.infrastructure.web.guarded_opener import GuardedOpener
-from vibey.infrastructure.web.search import (
+from vibey.domain.engine.config import ConfigError
+from vibey.infrastructure.engine.web.guarded_opener import GuardedOpener
+from vibey.infrastructure.engine.web.search import (
     DEFAULT_SEARXNG_URL,
     IMPOSTOR,
     BraveBackend,

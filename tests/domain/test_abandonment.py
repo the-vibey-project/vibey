@@ -7,7 +7,7 @@ from uuid import UUID
 
 import pytest
 
-from vibey.domain.abandonment import (
+from vibey.domain.engine.abandonment import (
     ABANDONMENT_POLICY,
     GUARD,
     UNSETTLED_JOB_STATES,
@@ -15,10 +15,10 @@ from vibey.domain.abandonment import (
     AbandonmentPolicy,
     AbandonmentVerdict,
 )
-from vibey.domain.errors import AbandonmentRefused, InvalidAbandonment
-from vibey.domain.interfaces import AbandonmentPolicyInterface
-from vibey.domain.job import JobState
-from vibey.domain.phase import TERMINAL, Phase, PhaseState, UnrecognizedPhase
+from vibey.domain.engine.errors import AbandonmentRefused, InvalidAbandonment
+from vibey.domain.engine.interfaces import AbandonmentPolicyInterface
+from vibey.domain.engine.job import JobState
+from vibey.domain.engine.phase import TERMINAL, Phase, PhaseState, UnrecognizedPhase
 
 AT = datetime(2026, 9, 29, 12, 0, tzinfo=UTC)
 PROJECT = UUID("9692abab-0000-4000-8000-000000000001")

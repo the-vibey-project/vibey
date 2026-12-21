@@ -10,11 +10,11 @@ from typing import Any
 from uuid import uuid4
 
 from vibey import __version__
-from vibey.application.dto import ProjectRecord
-from vibey.application.engine_dispatch_service import EngineDispatchService
-from vibey.bootstrap import _engine_dispatch
-from vibey.domain.engine import EngineId
-from vibey.domain.phase import Phase
+from vibey.application.engine.dto import ProjectRecord
+from vibey.application.engine.engine_dispatch_service import EngineDispatchService
+from vibey.bootstrap.engine.bootstrap import _engine_dispatch
+from vibey.domain.engine.engine import EngineId
+from vibey.domain.engine.phase import Phase
 
 NOW = datetime(2026, 10, 3, tzinfo=UTC)
 

@@ -17,14 +17,14 @@ from tests.application.replay.harness import (
     jobs_content,
 )
 from tests.application.test_media_review_handlers import ASSET, Projects, Rig, decide, rig
-from vibey.application.dto import JobRecord
-from vibey.application.media_handler import (
+from vibey.application.engine.dto import JobRecord
+from vibey.application.engine.media_handler import (
     PREVIEW_KIND,
     PROMPT_KIND,
     REGENERATE_KIND,
 )
-from vibey.application.worker import JobHandler
-from vibey.domain.visual_review import AssetDecision
+from vibey.application.engine.worker import JobHandler
+from vibey.domain.engine.visual_review import AssetDecision
 
 
 def _snapshot(r: Rig, delivered):  # type: ignore[no-untyped-def]

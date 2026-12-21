@@ -7,11 +7,11 @@ from uuid import UUID
 
 from tests.application.test_design_acceptance import Projects, Specs, project, spec
 from tests.application.test_gate_notices import _Logger
-from vibey.application.design_auto_accept import DESIGN_AUTO_ACCEPT_ACTOR, DesignAutoAccept
-from vibey.application.dto import ProjectRecord
-from vibey.application.interfaces import DesignAutoAcceptInterface
-from vibey.domain.phase import Phase, VisualDecision
-from vibey.domain.spec import DesignSpec
+from vibey.application.engine.design_auto_accept import DESIGN_AUTO_ACCEPT_ACTOR, DesignAutoAccept
+from vibey.application.engine.dto import ProjectRecord
+from vibey.application.engine.interfaces import DesignAutoAcceptInterface
+from vibey.domain.engine.phase import Phase, VisualDecision
+from vibey.domain.engine.spec import DesignSpec
 
 
 class _Jobs:

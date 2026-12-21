@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import json
 
-from vibey.domain.hub_digest import (
+from vibey.domain.engine.hub_digest import (
     DIGEST_EVENT_LIMIT,
     DIGEST_GATE_LIMIT,
     HUB_DIGEST,
@@ -16,9 +16,9 @@ from vibey.domain.hub_digest import (
     DigestProject,
     HubDigest,
 )
-from vibey.domain.hub_scope import SPEND_GATE_KINDS
-from vibey.domain.interfaces.hub_digest_interface import HubDigestInterface
-from vibey.domain.ledger import EventKind
+from vibey.domain.engine.hub_scope import SPEND_GATE_KINDS
+from vibey.domain.engine.interfaces.hub_digest_interface import HubDigestInterface
+from vibey.domain.engine.ledger import EventKind
 
 GATE = "33333333-3333-4333-8333-333333333333"
 

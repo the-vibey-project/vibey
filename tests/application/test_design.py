@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from vibey.application.design import (
+from vibey.application.engine.design import (
     DESIGN_STAGES,
     DesignQuestion,
     InterviewSession,
@@ -14,9 +14,9 @@ from vibey.application.design import (
     research_event,
     synthesizer_requirement,
 )
-from vibey.domain.effort import Effort
-from vibey.domain.engine import EngineId
-from vibey.domain.ledger import EventKind, Provenance
+from vibey.domain.engine.effort import Effort
+from vibey.domain.engine.engine import EngineId
+from vibey.domain.engine.ledger import EventKind, Provenance
 
 
 def question(number: int, *, blocking: bool = False) -> DesignQuestion:

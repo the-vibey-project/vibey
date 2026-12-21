@@ -16,16 +16,16 @@ from typing import Any
 
 import pytest
 
-from vibey.application.acp.interfaces.service_loader_interface import ServiceLoaderInterface
-from vibey.infrastructure.acp.interfaces.service_manager_runner_interface import (
+from vibey.application.engine.acp.interfaces.service_loader_interface import ServiceLoaderInterface
+from vibey.infrastructure.engine.acp.interfaces.service_manager_runner_interface import (
     ServiceManagerRunnerInterface,
 )
-from vibey.infrastructure.acp.service_loader import ServiceLoader
-from vibey.infrastructure.acp.service_manager_runner import (
+from vibey.infrastructure.engine.acp.service_loader import ServiceLoader
+from vibey.infrastructure.engine.acp.service_manager_runner import (
     OUTPUT_LIMIT,
     ServiceManagerRunner,
 )
-from vibey.infrastructure.supervisor import SupervisorHost
+from vibey.infrastructure.engine.supervisor import SupervisorHost
 
 
 class Runner:

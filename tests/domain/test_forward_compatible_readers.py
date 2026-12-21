@@ -16,9 +16,9 @@ from uuid import UUID, uuid4
 from hypothesis import given
 from hypothesis import strategies as st
 
-from vibey.domain.briefing import build_deterministic_brief
-from vibey.domain.handoff import BudgetSnapshot, LedgerRef
-from vibey.domain.ledger import (
+from vibey.domain.engine.briefing import build_deterministic_brief
+from vibey.domain.engine.handoff import BudgetSnapshot, LedgerRef
+from vibey.domain.engine.ledger import (
     CLOSABLE,
     EVENT_KIND_PARSER,
     EventKind,
@@ -29,10 +29,10 @@ from vibey.domain.ledger import (
     digest_range,
     open_items,
 )
-from vibey.domain.ledger_chain import LedgerChain
-from vibey.domain.noloss import verify
-from vibey.domain.phase import Phase
-from vibey.domain.projections import (
+from vibey.domain.engine.ledger_chain import LedgerChain
+from vibey.domain.engine.noloss import verify
+from vibey.domain.engine.phase import Phase
+from vibey.domain.engine.projections import (
     answer_why_question,
     build_cost_report,
     build_decision_log,

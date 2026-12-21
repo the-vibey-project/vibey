@@ -20,11 +20,11 @@ import typer
 from typer.testing import CliRunner
 
 from tests.fakes.tls_handshake import TlsHandshake
-from vibey.cli import hub_pair as module
-from vibey.cli.hub_pair import HUB_PAIR, HubPairCommand, _render_qr
-from vibey.cli.interfaces.hub_pair_interface import HubPairCommandInterface
-from vibey.cli.main import app
-from vibey.infrastructure.hub.local_token import LocalTokenStore, ServingRecord
+from vibey.cli.engine import hub_pair as module
+from vibey.cli.engine.hub_pair import HUB_PAIR, HubPairCommand, _render_qr
+from vibey.cli.engine.interfaces.hub_pair_interface import HubPairCommandInterface
+from vibey.cli.engine.main import app
+from vibey.infrastructure.engine.hub.local_token import LocalTokenStore, ServingRecord
 
 runner = CliRunner()
 _OWN_CONFIG = module.own_config
@@ -410,7 +410,7 @@ def test_the_token_and_record_are_the_persons_own_never_the_folders(
 
 
 def test_the_persons_own_vibey_toml_is_in_their_configuration_folder() -> None:
-    from vibey.infrastructure.user_config_folder import UserConfigFolder
+    from vibey.infrastructure.engine.user_config_folder import UserConfigFolder
 
     assert _OWN_CONFIG() == UserConfigFolder().path() / "vibey.toml"
 
@@ -432,7 +432,7 @@ def test_a_stale_record_whose_lock_nobody_holds_is_sent_nothing(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """A real lock probe: no process holds `serve.lock`, so the record's port may be anyone's."""
-    from vibey.infrastructure.hub.serve_lock import ServeLock
+    from vibey.infrastructure.engine.hub.serve_lock import ServeLock
 
     hub = Hub([])
     command = _command(tmp_path, hub, record=RUNNING)
@@ -446,7 +446,7 @@ def test_a_stale_record_whose_lock_nobody_holds_is_sent_nothing(
 
 def test_the_hub_holding_its_lock_is_sent_the_request(tmp_path: Path) -> None:
     """A real flock taken in this process, its pid written as a hub writes it."""
-    from vibey.infrastructure.hub.serve_lock import ServeLock
+    from vibey.infrastructure.engine.hub.serve_lock import ServeLock
 
     hub = Hub([])
     command = _command(tmp_path, hub, record=RUNNING)  # RUNNING names this process's pid

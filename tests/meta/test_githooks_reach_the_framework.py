@@ -19,7 +19,7 @@ where it ran, whether `GIT_DIR` reached it, and what it read on stdin.
 `GIT_DIR` matters as much as the path. git exports it to a linked worktree's hooks and
 not to a plain clone's, and the framework passes it to everything it starts. The first
 push this fix enabled ran the suite with it set, and a `git init <scratch>` in
-`vibey.application.conformance` rewrote the SHARED git config to `core.bare = true`,
+`vibey.application.engine.conformance` rewrote the SHARED git config to `core.bare = true`,
 which broke the main checkout for every worktree, while its `git commit --allow-empty`
 landed on the pushing branch. `framework-hook.sh` now hands the framework a plain
 clone's environment, and a test below reproduces that damage and proves it cannot land.
@@ -68,7 +68,7 @@ FAKE_FRAMEWORK_HOOK = """#!/bin/sh
 exit 0
 """
 
-# A framework pre-push hook that does what `vibey.application.conformance` does to make a
+# A framework pre-push hook that does what `vibey.application.engine.conformance` does to make a
 # scratch repository: `git init` a directory, then commit to it. With an inherited GIT_DIR
 # both land on the repository being pushed instead.
 SCRATCH_REPO_HOOK = """#!/bin/sh

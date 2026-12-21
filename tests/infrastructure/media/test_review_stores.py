@@ -7,9 +7,9 @@ from pathlib import Path
 import pytest
 
 from tests.infrastructure.media.test_stores_spend_catalog import PROJECT, _Projects, _record
-from vibey.domain.visual_review import AssetDecision, MediaDecisionRecord
-from vibey.infrastructure.engines.worktree_files import UntrustedPathError
-from vibey.infrastructure.media.stores import (
+from vibey.domain.engine.visual_review import AssetDecision, MediaDecisionRecord
+from vibey.infrastructure.engine.engines.worktree_files import UntrustedPathError
+from vibey.infrastructure.engine.media.stores import (
     FileMediaAssetStore,
     FileMediaPromptStore,
     FileMediaReviewStore,

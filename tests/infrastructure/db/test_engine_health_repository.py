@@ -5,12 +5,14 @@ from uuid import UUID
 import asyncpg
 import pytest
 
-from vibey.application.dto import EngineHealthRecord, RotationCursor
-from vibey.domain.capacity import CreditsExhausted, WindowExhausted
-from vibey.domain.circuit import BackoffProbe, DeadlineProbe, schedule_probe
-from vibey.domain.engine import EngineId
-from vibey.infrastructure.db.engine_health_repository import PostgresEngineHealthRepository
-from vibey.infrastructure.db.rotation_cursor_repository import PostgresRotationCursorRepository
+from vibey.application.engine.dto import EngineHealthRecord, RotationCursor
+from vibey.domain.engine.capacity import CreditsExhausted, WindowExhausted
+from vibey.domain.engine.circuit import BackoffProbe, DeadlineProbe, schedule_probe
+from vibey.domain.engine.engine import EngineId
+from vibey.infrastructure.engine.db.engine_health_repository import PostgresEngineHealthRepository
+from vibey.infrastructure.engine.db.rotation_cursor_repository import (
+    PostgresRotationCursorRepository,
+)
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
 

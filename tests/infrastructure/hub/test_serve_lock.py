@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from vibey.infrastructure.hub.interfaces.serve_lock_interface import ServeLockInterface
-from vibey.infrastructure.hub.serve_lock import (
+from vibey.infrastructure.engine.hub.interfaces.serve_lock_interface import ServeLockInterface
+from vibey.infrastructure.engine.hub.serve_lock import (
     ACP_BOOTSTRAP_LOCK_FILE,
     CONTENTION_PAUSE_SECONDS,
     LOCK_FILE,
@@ -173,7 +173,7 @@ def test_a_release_whose_truncate_fails_still_lets_the_lock_go(
 ) -> None:
     """Task 11b review N-4: emptying the pid is best kept, but it must never keep the lock held.
     The module's own `os` is stood in for (never the process's), raising on `ftruncate` only."""
-    from vibey.infrastructure.hub import serve_lock as module
+    from vibey.infrastructure.engine.hub import serve_lock as module
 
     class _Os:
         def __getattr__(self, name: str) -> object:

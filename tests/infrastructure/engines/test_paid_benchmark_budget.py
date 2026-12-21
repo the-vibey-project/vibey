@@ -1,7 +1,7 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 import pytest
 
-from vibey.infrastructure.engines.paid_benchmark_budget import (
+from vibey.infrastructure.engine.engines.paid_benchmark_budget import (
     PaidBenchmarkBudget,
     PaidBenchmarkBudgetStore,
 )

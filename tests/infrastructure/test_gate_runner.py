@@ -23,9 +23,9 @@ from pathlib import Path
 import pytest
 from structlog.testing import capture_logs
 
-from vibey.application.interfaces import GateRunner
-from vibey.infrastructure.build.gate_runner import SubprocessGateRunner
-from vibey.infrastructure.build.interfaces import ConfigurableGateRunnerInterface
+from vibey.application.engine.interfaces import GateRunner
+from vibey.infrastructure.engine.build.gate_runner import SubprocessGateRunner
+from vibey.infrastructure.engine.build.interfaces import ConfigurableGateRunnerInterface
 
 # Prints only the variables under test, one per line -- never the whole
 # environment, which would put the worker's credentials into a failure diff.

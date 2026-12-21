@@ -1,7 +1,7 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 from pathlib import Path
 
-from vibey.infrastructure.context_writer import write_context_artifacts
+from vibey.infrastructure.engine.context_writer import write_context_artifacts
 
 
 def test_writes_context_artifacts_and_is_idempotent(tmp_path: Path) -> None:

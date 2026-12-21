@@ -25,9 +25,9 @@ except ImportError:
     print("apscheduler not installed — run `pip install 'vibey[bootstrap-all]'`")
     raise SystemExit(0)
 
-from vibey_bootstrap.alerts import register_dispatcher
-from vibey_bootstrap.alerts import reset_state as reset_alerts
-from vibey_bootstrap.scheduler import parse_cron_trigger
+from vibey.infrastructure.bootstrap.alerts import register_dispatcher
+from vibey.infrastructure.bootstrap.alerts import reset_state as reset_alerts
+from vibey.infrastructure.bootstrap.scheduler import parse_cron_trigger
 
 
 def main() -> None:

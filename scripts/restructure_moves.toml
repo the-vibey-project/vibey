@@ -75,3 +75,48 @@ skip_prefixes = [
   "changelog.d/", "node_modules/",
 ]
 skip_names = ["uv.lock", "CHANGELOG.md"]
+
+# Where each tenant's tests land (ADR-0116: tests mirror src under tests/). `layered` tenants
+# already have `<layer>/` test folders; `flat` ones are placed by the module each test names,
+# found in the already-moved `src/vibey/<layer>/<context>/`, defaulting to `default_layer`.
+# A tenant-wide `conftest.py` becomes `tests/support/plugins/<context>.py` and every directory
+# its tests land in gets a generated shim that re-exports its fixtures, so a tenant's autouse
+# fixtures stay scoped to that tenant's tests.
+[[tests]]
+root = "src/vibey_runners/claude/tests"
+context = "claudeloop"
+kind = "layered"
+
+[[tests]]
+root = "src/vibey_runners/codex/tests"
+context = "codexloop"
+kind = "layered"
+
+[[tests]]
+root = "src/vibey_runners/common/tests"
+context = "runners"
+kind = "layered"
+
+[[tests]]
+root = "src/vibey_runners/qwen/tests"
+context = "qwenloop"
+kind = "flat"
+default_layer = "infrastructure"
+
+[[tests]]
+root = "src/vibey_tools/gh/test"
+context = "gh"
+kind = "flat"
+default_layer = "infrastructure"
+
+[[tests]]
+root = "src/vibey_tools/bootstrap/test"
+context = "bootstrap"
+kind = "flat"
+default_layer = "infrastructure"
+
+[[tests]]
+root = "src/vibey_tools/skills/tests"
+context = "skills"
+kind = "flat"
+default_layer = "infrastructure"

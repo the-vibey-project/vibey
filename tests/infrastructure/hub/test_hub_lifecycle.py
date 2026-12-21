@@ -12,18 +12,18 @@ from uuid import UUID
 
 import pytest
 
-from vibey.application.hub.interfaces.lifecycle_interface import ProjectLifecycleInterface
-from vibey.domain.errors import (
+from vibey.application.engine.hub.interfaces.lifecycle_interface import ProjectLifecycleInterface
+from vibey.domain.engine.errors import (
     LifecycleConflict,
     LifecycleFailed,
     LifecycleInvalid,
     LifecycleUnavailable,
 )
-from vibey.infrastructure.hub.interfaces.lifecycle_interface import (
+from vibey.infrastructure.engine.hub.interfaces.lifecycle_interface import (
     ProjectFoldersInterface,
     VibeyCommandRunnerInterface,
 )
-from vibey.infrastructure.hub.lifecycle import (
+from vibey.infrastructure.engine.hub.lifecycle import (
     COMMAND_SECONDS,
     SHOWN_CHARS,
     CliProjectLifecycle,

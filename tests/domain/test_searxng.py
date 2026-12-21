@@ -8,15 +8,15 @@ import re
 
 import pytest
 
-from vibey.domain.interfaces.searxng_interface import SearxngPlanInterface
-from vibey.domain.searxng import (
+from vibey.domain.engine.interfaces.searxng_interface import SearxngPlanInterface
+from vibey.domain.engine.searxng import (
     IMAGE_REF,
     MARKER,
     SEARXNG_IMAGE,
     SearxngPlan,
     SearxngProvision,
 )
-from vibey.domain.supervisor import SupervisorPaths, SupervisorPlanner, SupervisorSettings
+from vibey.domain.engine.supervisor import SupervisorPaths, SupervisorPlanner, SupervisorSettings
 
 PLAN = SearxngPlan()
 DIGEST = "sha256:" + "ab" * 32

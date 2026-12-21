@@ -15,13 +15,13 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from vibey.domain.config import (
+from vibey.domain.engine.config import (
     DEFAULT_LOCAL_ENGINE_SLOTS,
     DEFAULT_PAID_ENGINE_SLOTS,
     EngineDispatchConfig,
 )
-from vibey.domain.engine import EngineId, EngineTier
-from vibey.domain.engine_dispatch import (
+from vibey.domain.engine.engine import EngineId, EngineTier
+from vibey.domain.engine.engine_dispatch import (
     DISPATCH_MEASUREMENT_JUDGE,
     ENGINE_DISPATCHER,
     MEASUREMENT_ALGORITHM,
@@ -42,13 +42,13 @@ from vibey.domain.engine_dispatch import (
     SlotOccupancy,
     UtcDay,
 )
-from vibey.domain.interfaces.engine_dispatch_interface import (
+from vibey.domain.engine.interfaces.engine_dispatch_interface import (
     DispatchMeasurementJudgeInterface,
     EngineDispatcherInterface,
     EngineDispatchPolicyInterface,
     UtcDayInterface,
 )
-from vibey.domain.rotation import Candidate, preferred_tier, select
+from vibey.domain.engine.rotation import Candidate, preferred_tier, select
 
 LOCAL = EngineId.GPTOSSLOOP
 LOCAL_TOO = EngineId.QWENLOOP

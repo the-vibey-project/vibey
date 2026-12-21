@@ -3,15 +3,15 @@
 
 import pytest
 
-from vibey.domain.media import (
+from vibey.domain.engine.media import (
     MediaArtifact,
     MediaGenerationRequest,
     MediaJobState,
     ModerationVerdict,
 )
-from vibey.domain.visual import MediaModality
-from vibey.infrastructure.media.moderation import ArtifactInspector
-from vibey.infrastructure.media.placeholder import PLACEHOLDER_ID, PlaceholderMediaProvider
+from vibey.domain.engine.visual import MediaModality
+from vibey.infrastructure.engine.media.moderation import ArtifactInspector
+from vibey.infrastructure.engine.media.placeholder import PLACEHOLDER_ID, PlaceholderMediaProvider
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 20
 

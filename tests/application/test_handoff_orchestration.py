@@ -2,17 +2,23 @@
 from datetime import UTC, datetime
 from uuid import uuid4
 
-from vibey.application.handoff_orchestration import produce_and_verify_handoff
-from vibey.domain.briefing import build_deterministic_brief
-from vibey.domain.handoff import (
+from vibey.application.engine.handoff_orchestration import produce_and_verify_handoff
+from vibey.domain.engine.briefing import build_deterministic_brief
+from vibey.domain.engine.handoff import (
     BudgetSnapshot,
     GateMode,
     HandoffBrief,
     LedgerRef,
     Violation,
 )
-from vibey.domain.ledger import EventKind, LedgerEvent, Provenance, digest_event, digest_range
-from vibey.domain.phase import Phase
+from vibey.domain.engine.ledger import (
+    EventKind,
+    LedgerEvent,
+    Provenance,
+    digest_event,
+    digest_range,
+)
+from vibey.domain.engine.phase import Phase
 
 PROJECT_ID = uuid4()
 NOW = datetime(2026, 1, 1, tzinfo=UTC)

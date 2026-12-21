@@ -31,18 +31,18 @@ from tests.application.test_build_integrate_handler import FakeIntegration, Fake
 from tests.application.test_build_verify_handler import FakeGateRunner as VerifyGates
 from tests.application.test_build_verify_handler import FakeWorktrees as VerifyWorktrees
 from tests.application.test_design_handler import FakeDesignLedger, ScriptedQuestionProvider
-from vibey.application.build_decompose_handler import BuildDecomposeHandler
-from vibey.application.build_implement_handler import BuildImplementHandler
-from vibey.application.build_integrate_handler import BuildIntegrateHandler, MergeOutcome
-from vibey.application.build_verify_handler import BuildVerifyHandler, VerifyRepairPolicy
-from vibey.application.design import DESIGN_STAGES
-from vibey.application.design_handler import DesignInterviewHandler
-from vibey.application.worker import Park
-from vibey.domain.engine import EngineId
-from vibey.domain.ledger import EventKind, LedgerEvent, Provenance, digest_event
-from vibey.domain.phase import Phase
-from vibey.infrastructure.engines.descriptors import CLAUDELOOP
-from vibey.infrastructure.engines.scripted import ScriptedEngine
+from vibey.application.engine.build_decompose_handler import BuildDecomposeHandler
+from vibey.application.engine.build_implement_handler import BuildImplementHandler
+from vibey.application.engine.build_integrate_handler import BuildIntegrateHandler, MergeOutcome
+from vibey.application.engine.build_verify_handler import BuildVerifyHandler, VerifyRepairPolicy
+from vibey.application.engine.design import DESIGN_STAGES
+from vibey.application.engine.design_handler import DesignInterviewHandler
+from vibey.application.engine.worker import Park
+from vibey.domain.engine.engine import EngineId
+from vibey.domain.engine.ledger import EventKind, LedgerEvent, Provenance, digest_event
+from vibey.domain.engine.phase import Phase
+from vibey.infrastructure.engine.engines.descriptors import CLAUDELOOP
+from vibey.infrastructure.engine.engines.scripted import ScriptedEngine
 
 
 class _Clock:

@@ -3,11 +3,11 @@
 
 import pytest
 
-from vibey.domain.interfaces.supervisor_interface import (
+from vibey.domain.engine.interfaces.supervisor_interface import (
     EnvFileParserInterface,
     SupervisorPlannerInterface,
 )
-from vibey.domain.supervisor import (
+from vibey.domain.engine.supervisor import (
     EnvFileParser,
     SupervisorPaths,
     SupervisorPlanner,

@@ -15,28 +15,34 @@ from typing import Any
 import pytest
 from typer.testing import CliRunner
 
-from vibey.application.dto import EngineContext
-from vibey.application.loops import LoopCatalog
-from vibey.cli.interfaces.loops_interface import LoopsCommandInterface, LoopsPresenterInterface
-from vibey.cli.loops import (
+from vibey.application.engine.dto import EngineContext
+from vibey.application.engine.loops import LoopCatalog
+from vibey.cli.engine.interfaces.loops_interface import (
+    LoopsCommandInterface,
+    LoopsPresenterInterface,
+)
+from vibey.cli.engine.loops import (
     LOOPS,
     LOOPS_PRESENTER,
     MALFORMED_SETTING,
     LoopsCommand,
     LoopsPresenter,
 )
-from vibey.cli.main import app
-from vibey.domain.effort import Effort
-from vibey.domain.engine import (
+from vibey.cli.engine.main import app
+from vibey.domain.engine.effort import Effort
+from vibey.domain.engine.engine import (
     RENAMED_ENGINES,
     EngineDescriptor,
     EngineId,
     EngineInvocation,
     EngineTier,
 )
-from vibey.domain.sovereign_model import DEFAULT_SOVEREIGN_TAG
-from vibey.infrastructure.engines.descriptors import CLAUDELOOP
-from vibey.infrastructure.engines.local_engines import LocalEndpointEnvironment, LocalEngineSettings
+from vibey.domain.engine.sovereign_model import DEFAULT_SOVEREIGN_TAG
+from vibey.infrastructure.engine.engines.descriptors import CLAUDELOOP
+from vibey.infrastructure.engine.engines.local_engines import (
+    LocalEndpointEnvironment,
+    LocalEngineSettings,
+)
 
 runner = CliRunner(env={"_TYPER_FORCE_DISABLE_TERMINAL": "1"})
 

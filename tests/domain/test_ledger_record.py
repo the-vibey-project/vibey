@@ -6,9 +6,9 @@ from uuid import UUID, uuid4
 
 import pytest
 
-from vibey.domain.engine import EngineId, UnrecognizedEngineId
-from vibey.domain.interfaces import LedgerRecordCodecInterface
-from vibey.domain.ledger import (
+from vibey.domain.engine.engine import EngineId, UnrecognizedEngineId
+from vibey.domain.engine.interfaces import LedgerRecordCodecInterface
+from vibey.domain.engine.ledger import (
     EventKind,
     LedgerEvent,
     Provenance,
@@ -16,13 +16,13 @@ from vibey.domain.ledger import (
     UnrecognizedProvenance,
     digest_event,
 )
-from vibey.domain.ledger_record import (
+from vibey.domain.engine.ledger_record import (
     LEDGER_RECORDS,
     RECORD_FIELDS,
     InvalidLedgerRecord,
     LedgerRecordCodec,
 )
-from vibey.domain.phase import Phase, UnrecognizedPhase
+from vibey.domain.engine.phase import Phase, UnrecognizedPhase
 
 PROJECT = UUID("6f1c2a0e-0000-4000-8000-000000000002")
 

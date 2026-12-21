@@ -25,13 +25,16 @@ from uuid import uuid4
 
 import pytest
 
-import vibey.bootstrap as bootstrap
-from vibey.application.loop_capabilities_service import DEADLINE_MARGIN, LoopCapabilitiesService
-from vibey.application.run_web_grants import RunWebGrants
-from vibey.application.session_registry_sweep import SessionRegistrySweep
-from vibey.bootstrap import loop_capabilities_service, run_web_grants
-from vibey.infrastructure.hub.session_registry import SessionRegistry
-from vibey.infrastructure.hub.session_token_store import WEB_TOKEN_FILE
+import vibey.bootstrap.engine.bootstrap as bootstrap
+from vibey.application.engine.loop_capabilities_service import (
+    DEADLINE_MARGIN,
+    LoopCapabilitiesService,
+)
+from vibey.application.engine.run_web_grants import RunWebGrants
+from vibey.application.engine.session_registry_sweep import SessionRegistrySweep
+from vibey.bootstrap.engine.bootstrap import loop_capabilities_service, run_web_grants
+from vibey.infrastructure.engine.hub.session_registry import SessionRegistry
+from vibey.infrastructure.engine.hub.session_token_store import WEB_TOKEN_FILE
 
 pytestmark = pytest.mark.skipif(os.name != "posix", reason="file modes are POSIX")
 

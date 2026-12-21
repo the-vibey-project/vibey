@@ -6,9 +6,9 @@ Module-level test functions rather than a class with an interface beside it (ADR
 
 import pytest
 
-from vibey.domain.hub_target import HUB_TARGETS
-from vibey.domain.interfaces.hub_target_interface import HubTargetPolicyInterface
-from vibey.infrastructure.web.guarded_opener import GuardedOpener
+from vibey.domain.engine.hub_target import HUB_TARGETS
+from vibey.domain.engine.interfaces.hub_target_interface import HubTargetPolicyInterface
+from vibey.infrastructure.engine.web.guarded_opener import GuardedOpener
 
 
 def test_the_policy_meets_its_seam() -> None:

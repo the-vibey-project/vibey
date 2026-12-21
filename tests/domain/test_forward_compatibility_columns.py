@@ -4,17 +4,17 @@ from uuid import uuid4
 
 import pytest
 
-from vibey.domain.circuit import UnrecognizedCircuitState
-from vibey.domain.engine import EngineId, UnrecognizedEngineId
-from vibey.domain.job import UnrecognizedJobState
-from vibey.domain.ledger import (
+from vibey.domain.engine.circuit import UnrecognizedCircuitState
+from vibey.domain.engine.engine import EngineId, UnrecognizedEngineId
+from vibey.domain.engine.job import UnrecognizedJobState
+from vibey.domain.engine.ledger import (
     EventKind,
     LedgerEvent,
     Provenance,
     UnrecognizedProvenance,
     open_items,
 )
-from vibey.domain.phase import (
+from vibey.domain.engine.phase import (
     Denied,
     Phase,
     PhaseState,
@@ -22,8 +22,8 @@ from vibey.domain.phase import (
     UnrecognizedPhase,
     evaluate_transition,
 )
-from vibey.domain.projections import answer_why_question, build_deltas
-from vibey.domain.stored_value import StoredValueParser
+from vibey.domain.engine.projections import answer_why_question, build_deltas
+from vibey.domain.engine.stored_value import StoredValueParser
 
 NOW = datetime(2026, 9, 18, 12, 0, tzinfo=UTC)
 

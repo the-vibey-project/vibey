@@ -8,12 +8,12 @@ from uuid import UUID
 
 import pytest
 
-from vibey.domain.errors import ForeignBranchRefused
-from vibey.infrastructure.engines.claudeloop_process import CommandResult
-from vibey.infrastructure.git.branch_ownership import PROJECT_KEY, GitBranchOwnership
-from vibey.infrastructure.git.clean_env import CleanGitEnvSubprocessExecutor
-from vibey.infrastructure.git.errors import WorktreeError
-from vibey.infrastructure.git.interfaces import GitBranchOwnershipInterface
+from vibey.domain.engine.errors import ForeignBranchRefused
+from vibey.infrastructure.engine.engines.claudeloop_process import CommandResult
+from vibey.infrastructure.engine.git.branch_ownership import PROJECT_KEY, GitBranchOwnership
+from vibey.infrastructure.engine.git.clean_env import CleanGitEnvSubprocessExecutor
+from vibey.infrastructure.engine.git.errors import WorktreeError
+from vibey.infrastructure.engine.git.interfaces import GitBranchOwnershipInterface
 
 PROJECT = UUID("893c4fc1-542e-411e-a10a-3aef784b1540")
 BRANCH = "vibey/893c4fc1/1/ws"

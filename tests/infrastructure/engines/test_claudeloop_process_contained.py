@@ -13,19 +13,19 @@ from uuid import UUID
 import pytest
 from structlog.testing import capture_logs
 
-from vibey.application.dto import RunSpec
-from vibey.domain.effort import Effort
-from vibey.domain.engine import IsolationLevel
-from vibey.infrastructure.container import runtime as container_runtime
-from vibey.infrastructure.engines.claudeloop_process import (
+from vibey.application.engine.dto import RunSpec
+from vibey.domain.engine.effort import Effort
+from vibey.domain.engine.engine import IsolationLevel
+from vibey.infrastructure.engine.container import runtime as container_runtime
+from vibey.infrastructure.engine.engines.claudeloop_process import (
     AsyncSubprocessExecutor,
     ClaudeLoopProcess,
     CommandResult,
 )
-from vibey.infrastructure.engines.claudeloop_process_factory import ClaudeLoopProcessFactory
-from vibey.infrastructure.engines.descriptors import CLAUDELOOP
-from vibey.infrastructure.engines.engine_environment import EngineEnvironmentPolicy
-from vibey.infrastructure.process.interfaces import ChildEnvironmentInterface
+from vibey.infrastructure.engine.engines.claudeloop_process_factory import ClaudeLoopProcessFactory
+from vibey.infrastructure.engine.engines.descriptors import CLAUDELOOP
+from vibey.infrastructure.engine.engines.engine_environment import EngineEnvironmentPolicy
+from vibey.infrastructure.engine.process.interfaces import ChildEnvironmentInterface
 
 RUN_ID = "20260814T120000Z-abcd1234"
 
@@ -180,7 +180,7 @@ async def test_a_capacity_rejection_and_a_structured_answer_are_read_the_same_wa
         )
         + "\n"
     )
-    from vibey.application.worker import CapacityDeferred
+    from vibey.application.engine.worker import CapacityDeferred
 
     with pytest.raises(CapacityDeferred):
         await _process(Executor(CommandResult(1, "", stderr), tmp_path), Launcher()).run(
@@ -280,7 +280,7 @@ async def test_an_unreadable_meta_file_is_skipped_not_fatal(tmp_path: Path) -> N
 
 
 def test_a_vm_project_keeps_design_on_the_host(monkeypatch: pytest.MonkeyPatch) -> None:
-    from vibey.infrastructure.container import isolation as isolation_module
+    from vibey.infrastructure.engine.container import isolation as isolation_module
 
     class VmLauncher(Launcher):
         level = IsolationLevel.VM

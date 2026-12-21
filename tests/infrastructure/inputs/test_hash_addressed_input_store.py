@@ -15,14 +15,14 @@ from uuid import UUID, uuid4
 
 import pytest
 
-from vibey.application.interfaces.input_store_interface import InputStoreInterface
-from vibey.domain.errors import InputStoreError
-from vibey.domain.run_input import RunInput, digest_of
-from vibey.infrastructure.inputs.hash_addressed_input_store import (
+from vibey.application.engine.interfaces.input_store_interface import InputStoreInterface
+from vibey.domain.engine.errors import InputStoreError
+from vibey.domain.engine.run_input import RunInput, digest_of
+from vibey.infrastructure.engine.inputs.hash_addressed_input_store import (
     MAX_INDEX_LINE_BYTES,
     HashAddressedInputStore,
 )
-from vibey.infrastructure.inputs.interfaces.input_store_interface import (
+from vibey.infrastructure.engine.inputs.interfaces.input_store_interface import (
     HashAddressedInputStoreInterface,
 )
 

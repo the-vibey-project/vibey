@@ -24,8 +24,8 @@ from tests.infrastructure.process.escapes import (
     read_pids,
     release,
 )
-from vibey.infrastructure.process import DEFAULT_KILL_GRACE_SECONDS, ProcessReaper
-from vibey.infrastructure.process.interfaces import ProcessReaperInterface
+from vibey.infrastructure.engine.process import DEFAULT_KILL_GRACE_SECONDS, ProcessReaper
+from vibey.infrastructure.engine.process.interfaces import ProcessReaperInterface
 
 
 async def _spawn(*argv: str) -> asyncio.subprocess.Process:

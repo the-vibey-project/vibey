@@ -3,8 +3,8 @@
 
 import pytest
 
-from vibey.domain.interfaces import RemoteCommandInterface, WorkflowsInvocationInterface
-from vibey.domain.remote_command import (
+from vibey.domain.engine.interfaces import RemoteCommandInterface, WorkflowsInvocationInterface
+from vibey.domain.engine.remote_command import (
     WORKFLOWS_INVOCATION,
     RemoteCommand,
     RemoteCommandRefused,

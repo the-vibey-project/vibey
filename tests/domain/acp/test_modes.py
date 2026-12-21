@@ -5,11 +5,11 @@ import pytest
 from acp.schema import SessionModeState
 from acp_wire import assert_wire_exact
 
-from vibey.domain.acp.interfaces.modes_interface import AcpModesInterface
-from vibey.domain.acp.modes import AcpMode, AcpModes, UnknownMode
-from vibey.domain.acp.settings import AcpSettings
-from vibey.domain.errors import VibeyError
-from vibey.domain.hub_scope import AGENT_DEFAULT_SCOPES, HubScope
+from vibey.domain.engine.acp.interfaces.modes_interface import AcpModesInterface
+from vibey.domain.engine.acp.modes import AcpMode, AcpModes, UnknownMode
+from vibey.domain.engine.acp.settings import AcpSettings
+from vibey.domain.engine.errors import VibeyError
+from vibey.domain.engine.hub_scope import AGENT_DEFAULT_SCOPES, HubScope
 
 
 def test_observe_is_view_only_and_drive_never_contains_spend() -> None:

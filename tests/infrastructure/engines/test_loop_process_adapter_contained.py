@@ -11,13 +11,13 @@ from uuid import uuid4
 import pytest
 from structlog.testing import capture_logs
 
-from vibey.application.dto import RunHandle, RunSpec
-from vibey.domain.effort import Effort
-from vibey.domain.engine import EngineId, IsolationLevel
-from vibey.infrastructure.engines import loop_process_adapter as module
-from vibey.infrastructure.engines.descriptors import CLAUDELOOP
-from vibey.infrastructure.engines.loop_process_adapter import LoopProcessAdapter
-from vibey.infrastructure.engines.worktree_files import (
+from vibey.application.engine.dto import RunHandle, RunSpec
+from vibey.domain.engine.effort import Effort
+from vibey.domain.engine.engine import EngineId, IsolationLevel
+from vibey.infrastructure.engine.engines import loop_process_adapter as module
+from vibey.infrastructure.engine.engines.descriptors import CLAUDELOOP
+from vibey.infrastructure.engine.engines.loop_process_adapter import LoopProcessAdapter
+from vibey.infrastructure.engine.engines.worktree_files import (
     ContainedFiles,
     PlainFiles,
     RefusingReads,

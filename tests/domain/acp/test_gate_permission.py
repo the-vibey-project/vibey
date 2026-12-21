@@ -17,18 +17,24 @@ import pytest
 from acp.schema import PermissionOption
 from acp_wire import assert_wire_exact
 
-from vibey.domain.acp.gate_permission import LEAVE_OPEN, GatePermissionMapper, PermissionChoice
-from vibey.domain.acp.interfaces.gate_permission_interface import GatePermissionMapperInterface
-from vibey.domain.acp.protocol import PermissionKind
-from vibey.domain.acp.settings import AcpSettings
-from vibey.domain.hub_chat import (
+from vibey.domain.engine.acp.gate_permission import (
+    LEAVE_OPEN,
+    GatePermissionMapper,
+    PermissionChoice,
+)
+from vibey.domain.engine.acp.interfaces.gate_permission_interface import (
+    GatePermissionMapperInterface,
+)
+from vibey.domain.engine.acp.protocol import PermissionKind
+from vibey.domain.engine.acp.settings import AcpSettings
+from vibey.domain.engine.hub_chat import (
     ANY_ANSWER_GATE_KINDS,
     CHOICE_GATE_KINDS,
     GRANT_GATE_KEYS,
     HUB_CHAT,
     VERDICT_GATE_KINDS,
 )
-from vibey.domain.hub_scope import (
+from vibey.domain.engine.hub_scope import (
     DEPLOYMENT_OPT_IN_OPTIONS,
     DEPLOYMENT_OPT_IN_PROMPT,
     SPEND_GATE_KINDS,

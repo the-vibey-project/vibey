@@ -25,35 +25,44 @@ from cryptography import x509
 from cryptography.hazmat.primitives.serialization import Encoding
 
 from tests.db_roles import TestDatabaseRoles
-from vibey.application.dto import HubPrincipal
-from vibey.bootstrap import build_app, migrations_dir
-from vibey.domain.errors import WrongPhase
-from vibey.domain.hub_binding import HUB_BINDING
-from vibey.domain.hub_pairing import HUB_PAIRING, MAX_WRONG_CLAIMS, PairingRefused
-from vibey.domain.hub_scope import HubScope
-from vibey.domain.ledger import EventKind
-from vibey.infrastructure.hub.app import HubAppFactory
-from vibey.infrastructure.hub.authenticator import FirstOf, HubRequest, LocalTokenAuthenticator
-from vibey.infrastructure.hub.devices import (
+from vibey.application.engine.dto import HubPrincipal
+from vibey.bootstrap.engine.bootstrap import build_app, migrations_dir
+from vibey.domain.engine.errors import WrongPhase
+from vibey.domain.engine.hub_binding import HUB_BINDING
+from vibey.domain.engine.hub_pairing import HUB_PAIRING, MAX_WRONG_CLAIMS, PairingRefused
+from vibey.domain.engine.hub_scope import HubScope
+from vibey.domain.engine.ledger import EventKind
+from vibey.infrastructure.engine.hub.app import HubAppFactory
+from vibey.infrastructure.engine.hub.authenticator import (
+    FirstOf,
+    HubRequest,
+    LocalTokenAuthenticator,
+)
+from vibey.infrastructure.engine.hub.devices import (
     DEVICES_FILE,
     DeviceAuthenticator,
     DeviceRegistry,
     PairedDevice,
 )
-from vibey.infrastructure.hub.interfaces.devices_interface import DeviceRegistryInterface
-from vibey.infrastructure.hub.interfaces.mdns_interface import (
+from vibey.infrastructure.engine.hub.interfaces.devices_interface import DeviceRegistryInterface
+from vibey.infrastructure.engine.hub.interfaces.mdns_interface import (
     AdvertisementInterface,
     MdnsAdvertiserInterface,
 )
-from vibey.infrastructure.hub.interfaces.pairing_interface import (
+from vibey.infrastructure.engine.hub.interfaces.pairing_interface import (
     HubPairingInterface,
     PairingLedgerInterface,
 )
-from vibey.infrastructure.hub.interfaces.tls_interface import HubCertificateInterface
-from vibey.infrastructure.hub.mdns import SERVICE_TYPE, Advertisement, MdnsAdvertiser, _zeroconf
-from vibey.infrastructure.hub.pairing import HubPairing, _device_id, _digits, _key
-from vibey.infrastructure.hub.pairing_ledger import PostgresPairingLedger
-from vibey.infrastructure.hub.tls import CERT_FILE, KEY_FILE, HubCertificate
+from vibey.infrastructure.engine.hub.interfaces.tls_interface import HubCertificateInterface
+from vibey.infrastructure.engine.hub.mdns import (
+    SERVICE_TYPE,
+    Advertisement,
+    MdnsAdvertiser,
+    _zeroconf,
+)
+from vibey.infrastructure.engine.hub.pairing import HubPairing, _device_id, _digits, _key
+from vibey.infrastructure.engine.hub.pairing_ledger import PostgresPairingLedger
+from vibey.infrastructure.engine.hub.tls import CERT_FILE, KEY_FILE, HubCertificate
 
 TOKEN = "host-t0ken"
 HOST = "127.0.0.1:8765"
@@ -391,7 +400,7 @@ def test_the_default_codes_keys_and_ids_are_fresh_and_well_formed() -> None:
 
 class Service:
     async def projects(self, principal: HubPrincipal) -> Any:
-        from vibey.domain.hub_scope import HUB_SCOPES, HubAction, HubForbidden
+        from vibey.domain.engine.hub_scope import HUB_SCOPES, HubAction, HubForbidden
 
         if not HUB_SCOPES.permits(principal.scopes, HubAction.READ):
             raise HubForbidden("no")
@@ -400,7 +409,7 @@ class Service:
     async def answer_gate(
         self, principal: HubPrincipal, gate_id: Any, answer: Any, *, request_id: Any
     ) -> Any:
-        from vibey.domain.hub_scope import HUB_SCOPES, HubAction, HubForbidden
+        from vibey.domain.engine.hub_scope import HUB_SCOPES, HubAction, HubForbidden
 
         if not HUB_SCOPES.permits(principal.scopes, HubAction.ANSWER_GATE):
             raise HubForbidden("no")

@@ -20,10 +20,10 @@ import pytest
 import pytest_asyncio
 
 from tests.db_roles import ClusterParameterAclLock, TestDatabaseRoles
-from vibey.domain.ledger import EventKind, Provenance, digest_event
-from vibey.domain.phase import Phase
-from vibey.infrastructure.db.database_setup import OwnerMigration, SchemaPreparer
-from vibey.infrastructure.db.interfaces import (
+from vibey.domain.engine.ledger import EventKind, Provenance, digest_event
+from vibey.domain.engine.phase import Phase
+from vibey.infrastructure.engine.db.database_setup import OwnerMigration, SchemaPreparer
+from vibey.infrastructure.engine.db.interfaces import (
     DatabaseEndpointsInterface,
     DatabaseRoleReconcilerInterface,
     LedgerGuardInspectorInterface,
@@ -31,7 +31,7 @@ from vibey.infrastructure.db.interfaces import (
     RoleIdentifierInterface,
     SchemaPreparerInterface,
 )
-from vibey.infrastructure.db.ledger_guard import (
+from vibey.infrastructure.engine.db.ledger_guard import (
     APP_ROLE_GRANTS,
     AppRoleGrants,
     AppRoleMissing,
@@ -43,13 +43,13 @@ from vibey.infrastructure.db.ledger_guard import (
     RoleSeparationRefused,
     SchemaNotMigrated,
 )
-from vibey.infrastructure.db.ledger_repository import PostgresLedgerRepository
-from vibey.infrastructure.db.migrator import (
+from vibey.infrastructure.engine.db.ledger_repository import PostgresLedgerRepository
+from vibey.infrastructure.engine.db.migrator import (
     MigrationChecksumError,
     PostgresMigrator,
     discover_migrations,
 )
-from vibey.infrastructure.engines.tailer import LedgerEventDraft
+from vibey.infrastructure.engine.engines.tailer import LedgerEventDraft
 
 from .conftest import MIGRATIONS_DIR
 
@@ -670,7 +670,7 @@ def test_finding_6_the_expected_function_hash_is_the_migrations_body() -> None:
     import hashlib
     import re
 
-    from vibey.infrastructure.db.ledger_guard import REFUSE_REWRITE_SHA256
+    from vibey.infrastructure.engine.db.ledger_guard import REFUSE_REWRITE_SHA256
 
     sql = (MIGRATIONS_DIR / "0017_ledger_guard_search_path.sql").read_text()
     body = re.search(r"FUNCTION public\.ledger_refuse_rewrite\(\).*?AS \$\$(.*?)\$\$;", sql, re.S)
@@ -782,7 +782,7 @@ async def test_finding_9_a_new_role_gets_a_scram_verifier_never_the_plaintext(
 async def test_finding_9_an_owner_that_cannot_create_roles_gets_a_clean_error(
     owner_conn: asyncpg.Connection,
 ) -> None:
-    from vibey.infrastructure.db.ledger_guard import OwnerCannotCreateRole
+    from vibey.infrastructure.engine.db.ledger_guard import OwnerCannotCreateRole
 
     recording = _Recording(owner_conn, refuse="CREATE ROLE")
     with pytest.raises(OwnerCannotCreateRole, match="CREATEROLE"):
@@ -798,7 +798,7 @@ def test_finding_9_the_verifier_is_rfc_5803_shaped() -> None:
     import hashlib
     import hmac
 
-    from vibey.infrastructure.db.ledger_guard import ScramVerifier
+    from vibey.infrastructure.engine.db.ledger_guard import ScramVerifier
 
     salt = b"0123456789abcdef"
     verifier = ScramVerifier.compute("pencil", salt=salt, iterations=4096)

@@ -12,13 +12,13 @@ from pathlib import Path
 
 import pytest
 
-from vibey.infrastructure.azure.az_cli import AzCliSubprocessExecutor
-from vibey.infrastructure.build.gate_runner import SubprocessGateRunner
-from vibey.infrastructure.engines.descriptors import BY_ENGINE_ID
-from vibey.infrastructure.engines.engine_environment import EngineEnvironmentPolicy
-from vibey.infrastructure.git.clean_env import CleanGitEnvSubprocessExecutor
-from vibey.infrastructure.skills_context import VibeySkillsContextCompiler
-from vibey.infrastructure.workflows.gh_workflows import GhCliSubprocessExecutor
+from vibey.infrastructure.engine.azure.az_cli import AzCliSubprocessExecutor
+from vibey.infrastructure.engine.build.gate_runner import SubprocessGateRunner
+from vibey.infrastructure.engine.engines.descriptors import BY_ENGINE_ID
+from vibey.infrastructure.engine.engines.engine_environment import EngineEnvironmentPolicy
+from vibey.infrastructure.engine.git.clean_env import CleanGitEnvSubprocessExecutor
+from vibey.infrastructure.engine.skills_context import VibeySkillsContextCompiler
+from vibey.infrastructure.engine.workflows.gh_workflows import GhCliSubprocessExecutor
 
 _NAME = "VIBEY_PG_MIGRATE_URL"
 

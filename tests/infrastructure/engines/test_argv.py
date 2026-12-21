@@ -5,10 +5,10 @@ from uuid import UUID
 
 import pytest
 
-from vibey.application.dto import RunSpec
-from vibey.domain.effort import Effort
-from vibey.domain.engine import IsolationLevel
-from vibey.infrastructure.engines.argv import (
+from vibey.application.engine.dto import RunSpec
+from vibey.domain.engine.effort import Effort
+from vibey.domain.engine.engine import IsolationLevel
+from vibey.infrastructure.engine.engines.argv import (
     BINARY,
     CWD,
     EFFORT_ARGV,
@@ -17,9 +17,9 @@ from vibey.infrastructure.engines.argv import (
     RUN_ARGV_TEMPLATE,
     build_argv,
 )
-from vibey.infrastructure.engines.argv import RUN_ID as RUN_ID_PLACEHOLDER
-from vibey.infrastructure.engines.descriptors import ALL_DESCRIPTORS
-from vibey.infrastructure.engines.interfaces.argv_interface import RunArgvTemplateInterface
+from vibey.infrastructure.engine.engines.argv import RUN_ID as RUN_ID_PLACEHOLDER
+from vibey.infrastructure.engine.engines.descriptors import ALL_DESCRIPTORS
+from vibey.infrastructure.engine.engines.interfaces.argv_interface import RunArgvTemplateInterface
 
 GOLDEN_DIR = Path(__file__).parent / "golden"
 RUN_ID = UUID("00000000-0000-0000-0000-000000000001")
@@ -58,7 +58,7 @@ def test_one_golden_file_per_engine_and_effort_exists() -> None:
 def test_claudeloop_local_passes_its_profile_and_a_preset_never_effort() -> None:
     """A local profile does not forward `--effort` (claudeloop's `pass_effort` is off
     there); the tier is picked by `--preset`, and the profile rides on every run."""
-    from vibey.infrastructure.engines.descriptors import CLAUDELOOP_LOCAL
+    from vibey.infrastructure.engine.engines.descriptors import CLAUDELOOP_LOCAL
 
     for effort in ALL_EFFORTS:
         argv = build_argv(CLAUDELOOP_LOCAL, _spec(effort))
@@ -70,7 +70,7 @@ def test_claudeloop_local_passes_its_profile_and_a_preset_never_effort() -> None
 
 
 def test_claudeloop_local_resumes_on_its_profile_too() -> None:
-    from vibey.infrastructure.engines.descriptors import CLAUDELOOP_LOCAL
+    from vibey.infrastructure.engine.engines.descriptors import CLAUDELOOP_LOCAL
 
     spec = RunSpec(
         run_id=RUN_ID,
@@ -119,7 +119,7 @@ def test_a_resume_run_id_flag_keeps_the_vibey_run_id() -> None:
     run id on resume through its descriptor's `resume_run_id_flag`."""
     from dataclasses import replace
 
-    from vibey.infrastructure.engines.descriptors import QWENLOOP
+    from vibey.infrastructure.engine.engines.descriptors import QWENLOOP
 
     descriptor = replace(QWENLOOP, resume_run_id_flag="--run-id")
     spec = RunSpec(
@@ -171,7 +171,7 @@ def test_plan_flag_engines_pass_the_plan_as_a_flag_not_a_positional() -> None:
     snapshot). No shipped descriptor takes a plan flag today, so one is made here."""
     from dataclasses import replace
 
-    from vibey.infrastructure.engines.descriptors import CLAUDELOOP
+    from vibey.infrastructure.engine.engines.descriptors import CLAUDELOOP
 
     spec = _spec(Effort.STANDARD)
 
@@ -269,7 +269,8 @@ def _claudeloop_run_params(argv: tuple[str, ...]) -> dict[str, object]:
     """`argv` read by claudeloop's own `run` command, as click would parse it. Resilient, so the
     plan file need not exist: only the flags are read."""
     import typer
-    from claudeloop.cli.app import app
+
+    from vibey.cli.claudeloop.app import app
 
     run = typer.main.get_command(app).commands["run"]  # type: ignore[attr-defined]
     assert argv[:2] == ("claudeloop", "run")
@@ -280,12 +281,14 @@ def _claudeloop_run_params(argv: tuple[str, ...]) -> dict[str, object]:
 def _check_flags_against_a_web_off_snapshot(params: dict[str, object], *, local: bool) -> None:
     """claudeloop's own check of `run`'s flags against a snapshot with `[loops] builtin_web =
     false`, the default (claudeloop bootstrap.py runs it before any run folder exists)."""
-    from claudeloop.domain.capabilities import CLAUDE_BUILTIN_WEB_TOOLS, AppliedCapabilities
-    from claudeloop.domain.mcp_config import McpConfigTranslator
-    from claudeloop.infrastructure.capabilities.snapshot_applier import CapabilitySnapshotApplier
-    from claudeloop.infrastructure.logging import StructlogAppLogger
-    from vibey_runners.common.capabilities.instruction_files import InstructionFileReader
-    from vibey_runners.common.capabilities.snapshot_document_store import SnapshotDocumentStore
+    from vibey.capabilities.runners.instruction_files import InstructionFileReader
+    from vibey.capabilities.runners.snapshot_document_store import SnapshotDocumentStore
+    from vibey.domain.claudeloop.capabilities import CLAUDE_BUILTIN_WEB_TOOLS, AppliedCapabilities
+    from vibey.domain.claudeloop.mcp_config import McpConfigTranslator
+    from vibey.infrastructure.claudeloop.capabilities.snapshot_applier import (
+        CapabilitySnapshotApplier,
+    )
+    from vibey.infrastructure.claudeloop.logging import StructlogAppLogger
 
     web_off = AppliedCapabilities(
         digest="sha256:" + "0" * 64,
@@ -330,7 +333,7 @@ def test_a_build_argv_passes_claudeloops_own_flag_check(engine: str, effort: Eff
 
 def test_the_flag_check_refuses_the_web_search_flag_a_descriptor_used_to_pass() -> None:
     """The check above can fail: `--web-search` beside a web-off snapshot is refused."""
-    from claudeloop.domain.errors import CapabilityFlagConflict
+    from vibey.domain.claudeloop.errors import CapabilityFlagConflict
 
     params = _claudeloop_run_params(
         ("claudeloop", "run", "/plan.md", "--web-search", "--capabilities", str(DOCUMENT))
@@ -389,7 +392,8 @@ def _local_run_params(argv: tuple[str, ...]) -> dict[str, object]:
     """`argv` read by the local runner's own `run` command, as click would parse it. One
     package serves both binaries (ADR-0064), so one Typer app reads both."""
     import typer
-    from qwenloop.cli.app import app
+
+    from vibey.cli.qwenloop.app import app
 
     run = typer.main.get_command(app).commands["run"]  # type: ignore[attr-defined]
     assert argv[0] in LOCAL_ENGINES and argv[1] == "run"

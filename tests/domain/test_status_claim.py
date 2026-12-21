@@ -5,10 +5,10 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from vibey.domain.interfaces import StatusClaimInterface, StatusPolicyInterface
-from vibey.domain.job import JobState, UnrecognizedJobState
-from vibey.domain.phase import Phase, UnrecognizedPhase
-from vibey.domain.status_claim import (
+from vibey.domain.engine.interfaces import StatusClaimInterface, StatusPolicyInterface
+from vibey.domain.engine.job import JobState, UnrecognizedJobState
+from vibey.domain.engine.phase import Phase, UnrecognizedPhase
+from vibey.domain.engine.status_claim import (
     STATUS_POLICY,
     EvidenceSource,
     EvidenceStatus,

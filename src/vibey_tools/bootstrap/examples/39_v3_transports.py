@@ -6,7 +6,7 @@ from __future__ import annotations
 import logging
 import os
 
-from vibey_bootstrap import configure_transports
+from vibey.bootstrap.bootstrap.package_facade import configure_transports
 
 # Enable transports via env flags or explicit kwargs.
 # Each transport soft no-ops when unconfigured or missing its pip extra.

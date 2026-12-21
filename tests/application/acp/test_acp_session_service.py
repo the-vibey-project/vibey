@@ -13,18 +13,18 @@ from typing import Any
 
 import pytest
 
-from vibey.application.acp.acp_session_service import AcpSessionService
-from vibey.application.acp.dto import SessionEvent, SessionRecord, SessionSummary
-from vibey.application.acp.interfaces.acp_session_service_interface import (
+from vibey.application.engine.acp.acp_session_service import AcpSessionService
+from vibey.application.engine.acp.dto import SessionEvent, SessionRecord, SessionSummary
+from vibey.application.engine.acp.interfaces.acp_session_service_interface import (
     AcpSessionServiceInterface,
 )
-from vibey.application.dto import HubPrincipal
-from vibey.domain.acp.session_log import (
+from vibey.application.engine.dto import HubPrincipal
+from vibey.domain.engine.acp.session_log import (
     AcpSessionLimitReached,
     InvalidSessionCursor,
     SessionEventConflict,
 )
-from vibey.domain.hub_scope import HUB_SCOPES, HubForbidden, HubScope
+from vibey.domain.engine.hub_scope import HUB_SCOPES, HubForbidden, HubScope
 
 AGENT = HubPrincipal(
     name="agent", scopes=frozenset({HubScope.VIEW, HubScope.ANSWER, HubScope.ACP_SESSIONS})

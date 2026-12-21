@@ -5,9 +5,9 @@ from uuid import UUID
 
 import pytest
 
-from vibey.domain.errors import InvalidAnswer
-from vibey.domain.gate_answer import GATE_ANSWER_REQUEST_IDS, GateAnswerRequestIds
-from vibey.domain.interfaces import GateAnswerRequestIdsInterface
+from vibey.domain.engine.errors import InvalidAnswer
+from vibey.domain.engine.gate_answer import GATE_ANSWER_REQUEST_IDS, GateAnswerRequestIds
+from vibey.domain.engine.interfaces import GateAnswerRequestIdsInterface
 
 GATE = UUID("00000000-0000-4000-8000-000000000001")
 OTHER = UUID("00000000-0000-4000-8000-000000000002")

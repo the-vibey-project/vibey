@@ -11,13 +11,13 @@ import pytest
 from hypothesis import assume, given
 from hypothesis import strategies as st
 
-from vibey.domain.interfaces.residency_interface import (
+from vibey.domain.engine.interfaces.residency_interface import (
     ModelChoiceInterface,
     ModelDeclarationInterface,
     ResidencyPolicyInterface,
     SeatSlugInterface,
 )
-from vibey.domain.residency import (
+from vibey.domain.engine.residency import (
     CHOSEN_DEFAULT,
     CHOSEN_FIRST_DECLARED,
     CHOSEN_RESIDENT,

@@ -13,13 +13,13 @@ import httpx
 import pytest
 
 from tests.fakes.hub_lock import HubLockHolder
-from vibey.domain.config import ConfigError
-from vibey.domain.host_tools import HubCall
-from vibey.domain.hub_scope import HubScope
-from vibey.infrastructure.hub.local_token import LocalTokenStore, ServingRecord
-from vibey.infrastructure.hub.settings import HUB_SETTINGS
-from vibey.infrastructure.mcp import hub_gateway as hub_gateway_module
-from vibey.infrastructure.mcp.hub_gateway import HubGateway, HubGatewayError
+from vibey.domain.engine.config import ConfigError
+from vibey.domain.engine.host_tools import HubCall
+from vibey.domain.engine.hub_scope import HubScope
+from vibey.infrastructure.engine.hub.local_token import LocalTokenStore, ServingRecord
+from vibey.infrastructure.engine.hub.settings import HUB_SETTINGS
+from vibey.infrastructure.engine.mcp import hub_gateway as hub_gateway_module
+from vibey.infrastructure.engine.mcp.hub_gateway import HubGateway, HubGatewayError
 
 CALL = HubCall(tool="vibey_projects", method="GET", route="/api/v1/projects")
 

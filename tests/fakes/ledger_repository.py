@@ -38,9 +38,9 @@ from uuid import UUID, uuid4
 
 import asyncpg
 
-from vibey.domain.ledger import EventKind, LedgerEvent, digest_event
-from vibey.infrastructure.engines.tailer import LedgerEventDraft
-from vibey.infrastructure.ledger.redact import redact_payload
+from vibey.domain.engine.ledger import EventKind, LedgerEvent, digest_event
+from vibey.infrastructure.engine.engines.tailer import LedgerEventDraft
+from vibey.infrastructure.engine.ledger.redact import redact_payload
 
 _NON_FINITE = object()
 """Stands in, while a payload is checked, for a NaN or infinity ``json.dumps`` wrote."""

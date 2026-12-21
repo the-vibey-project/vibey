@@ -12,11 +12,11 @@ from pathlib import Path
 
 import pytest
 
-from vibey.domain.errors import VibeyError
-from vibey.infrastructure.state.aes_gcm_cipher import KEY_BYTES, StateKey
-from vibey.infrastructure.state.interfaces.state_key_interface import StateKeyStoreInterface
-from vibey.infrastructure.state.settings import StateSyncSettings
-from vibey.infrastructure.state.state_key import (
+from vibey.domain.engine.errors import VibeyError
+from vibey.infrastructure.engine.state.aes_gcm_cipher import KEY_BYTES, StateKey
+from vibey.infrastructure.engine.state.interfaces.state_key_interface import StateKeyStoreInterface
+from vibey.infrastructure.engine.state.settings import StateSyncSettings
+from vibey.infrastructure.engine.state.state_key import (
     KEYCHAIN_SERVICE,
     SECURITY,
     StateKeyMissing,

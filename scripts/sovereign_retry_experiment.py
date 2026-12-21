@@ -61,23 +61,25 @@ else:
         SovereignRetryExperimentInterface,
     )
 
-from vibey.application.design import DesignEvent, DesignStage  # noqa: E402
-from vibey.domain.ledger import EventKind, Provenance  # noqa: E402
-from vibey.domain.spec import (  # noqa: E402
+from vibey.application.engine.design import DesignEvent, DesignStage  # noqa: E402
+from vibey.domain.engine.ledger import EventKind, Provenance  # noqa: E402
+from vibey.domain.engine.spec import (  # noqa: E402
     AcceptanceCriterion,
     Constraint,
     ConstraintKind,
     DesignSpec,
     NonFunctionalRequirement,
 )
-from vibey.infrastructure.engines.gptossloop_decompose import (  # noqa: E402
+from vibey.infrastructure.engine.engines.gptossloop_decompose import (  # noqa: E402
     GptossloopWorkPlanProducer,
 )
-from vibey.infrastructure.engines.gptossloop_design import GptossloopDesignProvider  # noqa: E402
-from vibey.infrastructure.engines.interfaces.ollama_chat_interface import (  # noqa: E402
+from vibey.infrastructure.engine.engines.gptossloop_design import (
+    GptossloopDesignProvider,  # noqa: E402
+)
+from vibey.infrastructure.engine.engines.interfaces.ollama_chat_interface import (  # noqa: E402
     OllamaTransportInterface,
 )
-from vibey.infrastructure.engines.ollama_chat import (  # noqa: E402
+from vibey.infrastructure.engine.engines.ollama_chat import (  # noqa: E402
     OllamaChatClient,
     UrllibOllamaTransport,
 )

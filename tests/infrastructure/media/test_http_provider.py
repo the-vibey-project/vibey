@@ -7,16 +7,16 @@ from collections.abc import Mapping
 
 import pytest
 
-from vibey.application.interfaces.media import MediaProviderError, MediaProviderUnavailable
-from vibey.domain.config import MediaConfig
-from vibey.domain.media import (
+from vibey.application.engine.interfaces.media import MediaProviderError, MediaProviderUnavailable
+from vibey.domain.engine.config import MediaConfig
+from vibey.domain.engine.media import (
     MediaGenerationRequest,
     MediaJob,
     MediaJobState,
     ModerationVerdict,
 )
-from vibey.domain.visual import MediaModality
-from vibey.infrastructure.media.http_provider import (
+from vibey.domain.engine.visual import MediaModality
+from vibey.infrastructure.engine.media.http_provider import (
     HttpMediaProvider,
     MediaTransportError,
     TransportResponse,
@@ -264,6 +264,6 @@ async def test_the_urllib_transport_maps_success_http_errors_and_failures(monkey
 
 
 def test_the_transport_never_follows_a_redirect() -> None:
-    from vibey.infrastructure.media.http_provider import _NoRedirect
+    from vibey.infrastructure.engine.media.http_provider import _NoRedirect
 
     assert _NoRedirect().redirect_request() is None

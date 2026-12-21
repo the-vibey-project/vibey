@@ -16,9 +16,9 @@ import pytest
 
 from tests.db_roles import TestDatabaseRoles
 from tests.fakes.postgres_probe import InMemoryPostgresServer
-from vibey.bootstrap import build_app, migrations_dir
-from vibey.domain.engine import EngineId
-from vibey.infrastructure.cluster_preflight import (
+from vibey.bootstrap.engine.bootstrap import build_app, migrations_dir
+from vibey.domain.engine.engine import EngineId
+from vibey.infrastructure.engine.cluster_preflight import (
     ENGINE_API_KEY_ENVS,
     ClusterCheck,
     ClusterPreflight,
@@ -30,8 +30,11 @@ from vibey.infrastructure.cluster_preflight import (
     check_not_root,
     check_workspace_writable,
 )
-from vibey.infrastructure.db.migrator import discover_migrations
-from vibey.infrastructure.interfaces import ClusterPreflightInterface, EngineAuthCheckInterface
+from vibey.infrastructure.engine.db.migrator import discover_migrations
+from vibey.infrastructure.engine.interfaces import (
+    ClusterPreflightInterface,
+    EngineAuthCheckInterface,
+)
 
 
 def _test_dsn() -> str:
@@ -404,8 +407,8 @@ async def test_full_preflight_against_a_live_database(tmp_path: Path) -> None:
     # ADR-0037 image, which must pass the whole sweep. The sweep connects as the
     # application role, as the chart's workloads do (ADR-0055); whether the server
     # admits a password-less owner depends on the machine, so that probe is stubbed.
-    from vibey.infrastructure.cluster_preflight import DatabaseSecurityChecks
-    from vibey.infrastructure.db.local_auth import AuthVerdict, LocalAuthFinding
+    from vibey.infrastructure.engine.cluster_preflight import DatabaseSecurityChecks
+    from vibey.infrastructure.engine.db.local_auth import AuthVerdict, LocalAuthFinding
 
     class _Refused:
         def endpoints(self, app_url: str) -> tuple[tuple[str, int], ...]:

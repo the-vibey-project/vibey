@@ -15,17 +15,17 @@ from pathlib import Path
 from uuid import UUID, uuid4
 
 from tests.application.fakes import FakeJobRepository, handle_leased, make_job
-from vibey.application.budget_source import LedgerBudgetSource
-from vibey.application.build_implement_handler import BuildImplementHandler
-from vibey.application.dto import EngineEvent, JobRecord, ProjectRecord
-from vibey.application.interfaces import ProjectLookup
-from vibey.application.project_budget import BUDGET_GATE_KIND
-from vibey.application.worker import Park, Success
-from vibey.domain.ledger import EventKind, LedgerEvent, Provenance, digest_event
-from vibey.domain.phase import Phase
-from vibey.domain.provision import ProvisionSpec
-from vibey.infrastructure.engines.descriptors import CLAUDELOOP
-from vibey.infrastructure.engines.scripted import ScriptedEngine
+from vibey.application.engine.budget_source import LedgerBudgetSource
+from vibey.application.engine.build_implement_handler import BuildImplementHandler
+from vibey.application.engine.dto import EngineEvent, JobRecord, ProjectRecord
+from vibey.application.engine.interfaces import ProjectLookup
+from vibey.application.engine.project_budget import BUDGET_GATE_KIND
+from vibey.application.engine.worker import Park, Success
+from vibey.domain.engine.ledger import EventKind, LedgerEvent, Provenance, digest_event
+from vibey.domain.engine.phase import Phase
+from vibey.domain.engine.provision import ProvisionSpec
+from vibey.infrastructure.engine.engines.descriptors import CLAUDELOOP
+from vibey.infrastructure.engine.engines.scripted import ScriptedEngine
 
 NOW = datetime(2026, 9, 24, 12, 0, tzinfo=UTC)
 

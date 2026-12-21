@@ -17,10 +17,10 @@ from pathlib import Path
 
 import pytest
 
-from vibey.cli.interfaces.web_tools_doctor_interface import WebToolsDoctorInterface
-from vibey.cli.web_search_doctor import WebSearchDoctor
-from vibey.cli.web_tools_doctor import WEB_TOOLS_DOCTOR, WebToolsDoctor
-from vibey.infrastructure.hub.local_token import LocalTokenStore, ServingRecord
+from vibey.cli.engine.interfaces.web_tools_doctor_interface import WebToolsDoctorInterface
+from vibey.cli.engine.web_search_doctor import WebSearchDoctor
+from vibey.cli.engine.web_tools_doctor import WEB_TOOLS_DOCTOR, WebToolsDoctor
+from vibey.infrastructure.engine.hub.local_token import LocalTokenStore, ServingRecord
 
 DOCUMENT = json.dumps({"paths": {"/api/v1/web/search": {}, "/api/v1/web/fetch": {}}}).encode()
 LOOPBACK_DOCUMENT = WebToolsDoctor.loopback_document
@@ -325,9 +325,9 @@ def test_the_real_probe_never_goes_through_a_proxy(
 def test_the_line_and_the_mcp_tools_list_agree(tmp_path: Path, folder: str, offered: bool) -> None:
     """P-9b-11 (SP-ACP Task 11a): doctor's PASS and what `vibey mcp` offers in `tools/list` are
     read by one rule -- the person's `[hub]`, narrowed by the folder's -- so they never disagree."""
-    from vibey.domain.host_tools import HOST_TOOL_CATALOG
-    from vibey.domain.hub_scope import HubScope
-    from vibey.infrastructure.mcp.hub_gateway import HubGateway
+    from vibey.domain.engine.host_tools import HOST_TOOL_CATALOG
+    from vibey.domain.engine.hub_scope import HubScope
+    from vibey.infrastructure.engine.mcp.hub_gateway import HubGateway
 
     world = World(tmp_path)
     world.folder(folder)

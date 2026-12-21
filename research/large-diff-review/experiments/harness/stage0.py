@@ -15,7 +15,8 @@ import sys
 
 from client import Model
 from review import DEFECT_SCHEMA, Asker, render_harmony
-from vibey_gh import local_review as lr
+
+from vibey.infrastructure.gh import local_review as lr
 
 TOY_DIFF = '''diff --git a/toy/limits.py b/toy/limits.py
 --- a/toy/limits.py

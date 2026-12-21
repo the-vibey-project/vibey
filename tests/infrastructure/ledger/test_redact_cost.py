@@ -17,8 +17,8 @@ from collections.abc import Callable
 
 import pytest
 
-from vibey.infrastructure.ledger.interfaces import RunCursorInterface
-from vibey.infrastructure.ledger.redact import REDACTED, RunCursor, SecretTextRedactor
+from vibey.infrastructure.engine.ledger.interfaces import RunCursorInterface
+from vibey.infrastructure.engine.ledger.redact import REDACTED, RunCursor, SecretTextRedactor
 
 _N = 400_000
 _ADVERSARIAL = {

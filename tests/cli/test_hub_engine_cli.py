@@ -13,11 +13,11 @@ import pytest
 import typer
 from typer.testing import CliRunner
 
-from vibey.cli import hub_engine as module
-from vibey.cli.hub_engine import HUB_ENGINE, HubEngineCommand
-from vibey.cli.interfaces.hub_engine_interface import HubEngineCommandInterface
-from vibey.cli.main import app
-from vibey.infrastructure.hub.local_token import LocalTokenStore, ServingRecord
+from vibey.cli.engine import hub_engine as module
+from vibey.cli.engine.hub_engine import HUB_ENGINE, HubEngineCommand
+from vibey.cli.engine.interfaces.hub_engine_interface import HubEngineCommandInterface
+from vibey.cli.engine.main import app
+from vibey.infrastructure.engine.hub.local_token import LocalTokenStore, ServingRecord
 
 runner = CliRunner()
 
@@ -401,7 +401,7 @@ def test_stop_signals_the_process_holding_the_hubs_lock(
 ) -> None:
     import os
 
-    from vibey.infrastructure.hub.serve_lock import ServeLock
+    from vibey.infrastructure.engine.hub.serve_lock import ServeLock
 
     command, processes, store = _real_lock(tmp_path)
     store.record_serving(ServingRecord("127.0.0.1", 8765, os.getpid()))
@@ -422,7 +422,7 @@ def test_a_lock_held_by_another_pid_than_the_record_names_is_refused(
 ) -> None:
     import os
 
-    from vibey.infrastructure.hub.serve_lock import ServeLock
+    from vibey.infrastructure.engine.hub.serve_lock import ServeLock
 
     command, processes, store = _real_lock(tmp_path)
     processes.live.add(4242)

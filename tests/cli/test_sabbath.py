@@ -10,10 +10,10 @@ import pytest
 import typer
 from typer.testing import CliRunner
 
-from vibey.cli.interfaces.sabbath_interface import SabbathCommandInterface
-from vibey.cli.main import app
-from vibey.cli.sabbath import EXIT_RESTING, SABBATH, SabbathCommand
-from vibey.domain.sabbath import RestWindow
+from vibey.cli.engine.interfaces.sabbath_interface import SabbathCommandInterface
+from vibey.cli.engine.main import app
+from vibey.cli.engine.sabbath import EXIT_RESTING, SABBATH, SabbathCommand
+from vibey.domain.engine.sabbath import RestWindow
 
 REST = RestWindow(
     datetime(2026, 9, 25, 23, 23, tzinfo=UTC),
@@ -116,7 +116,7 @@ def test_the_flag_is_a_choice_for_one_command_and_never_sticks(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(SABBATH, "_factory", lambda: _Gate(REST))
-    monkeypatch.setattr("vibey.cli.main._work_once", AsyncMock(return_value=False))
+    monkeypatch.setattr("vibey.cli.engine.main._work_once", AsyncMock(return_value=False))
     argv = ["work", "00000000-0000-0000-0000-000000000001"]
     assert CliRunner().invoke(app, argv).exit_code == 75
     ignored = CliRunner().invoke(app, [*argv, "--ignore-sabbath"])

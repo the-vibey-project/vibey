@@ -25,8 +25,8 @@ import os
 os.environ.setdefault("USE_MOCK_BOOTSTRAP", "true")
 os.environ.setdefault("AZURE_BOOTSTRAP_ALLOW_RESET", "1")
 
-from vibey_bootstrap.counters import _reset_counters, counter_snapshot
-from vibey_bootstrap.pdf_safety import sanitize_pdf_for_passthrough
+from vibey.infrastructure.bootstrap.counters import _reset_counters, counter_snapshot
+from vibey.infrastructure.bootstrap.pdf_safety import sanitize_pdf_for_passthrough
 
 
 # ── Minimal mock PdfReader shape (mirrors the pypdf interface enough

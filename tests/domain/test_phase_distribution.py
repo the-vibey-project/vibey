@@ -7,14 +7,14 @@ from uuid import UUID, uuid4
 
 import pytest
 
-from vibey.domain.interfaces.phase_timing_interface import (
+from vibey.domain.engine.interfaces.phase_timing_interface import (
     DistributionInterface,
     PhaseDistributionInterface,
     PhaseDistributionProjectionInterface,
 )
-from vibey.domain.ledger import EventKind, LedgerEvent, Provenance, digest_event
-from vibey.domain.phase import Phase, StoredPhase, UnrecognizedPhase
-from vibey.domain.phase_timing import (
+from vibey.domain.engine.ledger import EventKind, LedgerEvent, Provenance, digest_event
+from vibey.domain.engine.phase import Phase, StoredPhase, UnrecognizedPhase
+from vibey.domain.engine.phase_timing import (
     PHASE_DISTRIBUTIONS,
     PHASE_TIMING,
     Distribution,

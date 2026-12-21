@@ -15,23 +15,23 @@ from tests.application.test_review_deployment_choice import (
     FakeReviewDeploymentLedger,
     _make_job,
 )
-from vibey.application.dto import HumanGateRecord, HumanGateRequest, ProjectRecord
-from vibey.application.review_publish_handler import (
+from vibey.application.engine.dto import HumanGateRecord, HumanGateRequest, ProjectRecord
+from vibey.application.engine.review_publish_handler import (
     PUBLISH_INTERVIEW_GATE_KIND,
     ReviewPublishHandler,
 )
-from vibey.application.worker import Failure, Park, Success
-from vibey.domain.job import FailureClass
-from vibey.domain.ledger import EventKind
-from vibey.domain.phase import Phase
-from vibey.domain.publish import (
+from vibey.application.engine.worker import Failure, Park, Success
+from vibey.domain.engine.job import FailureClass
+from vibey.domain.engine.ledger import EventKind
+from vibey.domain.engine.phase import Phase
+from vibey.domain.engine.publish import (
     PublishFailed,
     PublishKind,
     PublishPlan,
     PublishResult,
     PublishTarget,
 )
-from vibey.domain.spec import AcceptanceCriterion, DesignSpec
+from vibey.domain.engine.spec import AcceptanceCriterion, DesignSpec
 
 REMOTE = "git@github.com:me/x.git"
 

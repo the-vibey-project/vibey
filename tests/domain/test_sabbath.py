@@ -7,11 +7,11 @@ at random, or are the labelled EXAMPLE fixture (Greenville, SC) and nothing more
 
 from datetime import UTC, date, datetime, timedelta, timezone
 
-import vibey_gh.sabbath
 from hypothesis import given
 from hypothesis import strategies as st
 
-from vibey.domain import sabbath
+import vibey.infrastructure.gh.sabbath
+from vibey.domain.engine import sabbath
 
 LATITUDES = st.floats(min_value=-60.0, max_value=60.0)
 LONGITUDES = st.floats(min_value=-179.0, max_value=179.0)
@@ -27,7 +27,7 @@ def _window(lat: float, lon: float) -> sabbath.SabbathWindow:
 
 
 def test_the_domain_uses_the_one_implementation_in_the_family() -> None:
-    assert sabbath.SabbathWindow is vibey_gh.sabbath.SabbathWindow
+    assert sabbath.SabbathWindow is vibey.infrastructure.gh.sabbath.SabbathWindow
     assert sabbath.OFFICIAL_ZENITH == 90.833
 
 

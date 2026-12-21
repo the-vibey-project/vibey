@@ -6,13 +6,13 @@ from collections.abc import Mapping
 
 import pytest
 
-from vibey.domain.errors import ModelAnswerRejected
-from vibey.domain.job import FailureClass
-from vibey.infrastructure.engines.interfaces import (
+from vibey.domain.engine.errors import ModelAnswerRejected
+from vibey.domain.engine.job import FailureClass
+from vibey.infrastructure.engine.engines.interfaces import (
     JsonShapeCheckerInterface,
     ValidatedAskInterface,
 )
-from vibey.infrastructure.engines.validated_ask import (
+from vibey.infrastructure.engine.engines.validated_ask import (
     REASK_INSTRUCTION,
     SCHEMA_INSTRUCTION,
     JsonShapeChecker,

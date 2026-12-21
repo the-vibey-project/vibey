@@ -17,7 +17,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from vibey_gh.paper import convert
+from vibey.infrastructure.gh.paper import convert
 
 REPO = Path(__file__).resolve().parents[2]
 PAPER = REPO / "docs" / "paper.md"

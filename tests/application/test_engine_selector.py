@@ -7,14 +7,14 @@ from uuid import uuid4
 
 import pytest
 
-from vibey.application.dto import EngineHealthRecord, RotationCursor
-from vibey.application.engine_health_service import EngineHealthService
-from vibey.application.engine_selector import EngineSelector
-from vibey.application.interfaces.engines import EngineSelectorInterface
-from vibey.domain.effort import Effort
-from vibey.domain.engine import EngineId, JobRequirement
-from vibey.domain.errors import NoEligibleEngine
-from vibey.infrastructure.engines.descriptors import BY_ENGINE_ID
+from vibey.application.engine.dto import EngineHealthRecord, RotationCursor
+from vibey.application.engine.engine_health_service import EngineHealthService
+from vibey.application.engine.engine_selector import EngineSelector
+from vibey.application.engine.interfaces.engines import EngineSelectorInterface
+from vibey.domain.engine.effort import Effort
+from vibey.domain.engine.engine import EngineId, JobRequirement
+from vibey.domain.engine.errors import NoEligibleEngine
+from vibey.infrastructure.engine.engines.descriptors import BY_ENGINE_ID
 
 
 class FakeEngineHealthRepository:
@@ -358,7 +358,7 @@ async def test_an_open_circuit_before_its_deadline_stays_excluded() -> None:
 
     import pytest as _pytest
 
-    from vibey.domain.errors import NoEligibleEngine
+    from vibey.domain.engine.errors import NoEligibleEngine
 
     repo = FakeEngineHealthRepository()
     project_id = uuid4()
@@ -495,7 +495,7 @@ async def test_a_recorded_credit_exhaustion_is_probed_again_without_a_hand_edit(
     from dataclasses import replace as _replace
     from datetime import UTC, datetime, timedelta
 
-    from vibey.domain.capacity import CreditsExhausted
+    from vibey.domain.engine.capacity import CreditsExhausted
 
     repo = FakeEngineHealthRepository()
     project_id = uuid4()
@@ -701,10 +701,10 @@ async def test_a_circuit_state_this_vibey_cannot_read_is_named_not_swallowed(
 
 
 def test_an_engine_that_lacks_a_capability_the_job_needs_is_said_to() -> None:
-    from vibey.domain.capacity import Available
-    from vibey.domain.circuit import Circuit, CircuitState
-    from vibey.domain.engine import Capability
-    from vibey.domain.rotation import EngineRuntime, rejections
+    from vibey.domain.engine.capacity import Available
+    from vibey.domain.engine.circuit import Circuit, CircuitState
+    from vibey.domain.engine.engine import Capability
+    from vibey.domain.engine.rotation import EngineRuntime, rejections
 
     descriptor = BY_ENGINE_ID[EngineId.GPTOSSLOOP]
     runtime = EngineRuntime(

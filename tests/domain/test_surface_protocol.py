@@ -10,10 +10,10 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from vibey.domain.errors import MalformedSurfaceMessage
-from vibey.domain.interfaces import SurfaceProtocolCodecInterface
-from vibey.domain.surface_catalogue import CATALOGUE, SurfaceName
-from vibey.domain.surface_protocol import (
+from vibey.domain.engine.errors import MalformedSurfaceMessage
+from vibey.domain.engine.interfaces import SurfaceProtocolCodecInterface
+from vibey.domain.engine.surface_catalogue import CATALOGUE, SurfaceName
+from vibey.domain.engine.surface_protocol import (
     DETAIL_MAX,
     SURFACE_PROTOCOL,
     DeadLetterReason,

@@ -62,25 +62,32 @@ from acp.schema import ClientCapabilities, Implementation, TextContentBlock
 from tests.db_roles import TestDatabaseRoles
 from tests.system.acp_conformance_client import AcpConformanceClient
 from tests.system.acp_isolated_agent import IsolatedAcpAgent
-from vibey.application.design_acceptance import DesignAcceptanceService
-from vibey.bootstrap import AppResources, build_app, build_full_worker, migrations_dir
-from vibey.cli.serve import ServeCommand
-from vibey.domain.engine import EngineId
-from vibey.domain.hub_scope import AGENT_PRINCIPAL, HubScope
-from vibey.domain.ledger import EventKind, Provenance, digest_event
-from vibey.domain.phase import Phase, VisualDecision
-from vibey.infrastructure.engines.descriptors import BY_ENGINE_ID
-from vibey.infrastructure.engines.scripted import ScriptedEngine
-from vibey.infrastructure.engines.scripted_decompose import ScriptedWorkPlanProducer
-from vibey.infrastructure.engines.scripted_design import ScriptedDesignProvider
-from vibey.infrastructure.engines.scripted_visual import ScriptedVisualProvider
-from vibey.infrastructure.engines.tailer import LedgerEventDraft
-from vibey.infrastructure.hub import lifecycle as hub_lifecycle
-from vibey.infrastructure.hub.authenticator import HubRequest
-from vibey.infrastructure.hub.interfaces.authenticator_interface import HubAuthenticatorInterface
-from vibey.infrastructure.hub.lifecycle import CommandResult
-from vibey.infrastructure.hub.local_token import LocalTokenStore
-from vibey.infrastructure.hub.server import UvicornServer
+from vibey.application.engine.design_acceptance import DesignAcceptanceService
+from vibey.bootstrap.engine.bootstrap import (
+    AppResources,
+    build_app,
+    build_full_worker,
+    migrations_dir,
+)
+from vibey.cli.engine.serve import ServeCommand
+from vibey.domain.engine.engine import EngineId
+from vibey.domain.engine.hub_scope import AGENT_PRINCIPAL, HubScope
+from vibey.domain.engine.ledger import EventKind, Provenance, digest_event
+from vibey.domain.engine.phase import Phase, VisualDecision
+from vibey.infrastructure.engine.engines.descriptors import BY_ENGINE_ID
+from vibey.infrastructure.engine.engines.scripted import ScriptedEngine
+from vibey.infrastructure.engine.engines.scripted_decompose import ScriptedWorkPlanProducer
+from vibey.infrastructure.engine.engines.scripted_design import ScriptedDesignProvider
+from vibey.infrastructure.engine.engines.scripted_visual import ScriptedVisualProvider
+from vibey.infrastructure.engine.engines.tailer import LedgerEventDraft
+from vibey.infrastructure.engine.hub import lifecycle as hub_lifecycle
+from vibey.infrastructure.engine.hub.authenticator import HubRequest
+from vibey.infrastructure.engine.hub.interfaces.authenticator_interface import (
+    HubAuthenticatorInterface,
+)
+from vibey.infrastructure.engine.hub.lifecycle import CommandResult
+from vibey.infrastructure.engine.hub.local_token import LocalTokenStore
+from vibey.infrastructure.engine.hub.server import UvicornServer
 
 pytestmark = pytest.mark.system
 ROLES = TestDatabaseRoles.from_environ(os.environ)
@@ -100,7 +107,7 @@ REVIEW_CONFIG: Final[dict[str, object]] = {
 }
 """REVIEW ships no default security command, and a scratch project has no tooling of its own;
 `test_full_worker_faked.py` configures the same two things for the same reasons."""
-CHILD: Final = "import sys; from vibey.cli.main import run; run(sys.argv[1:])"
+CHILD: Final = "import sys; from vibey.cli.engine.main import run; run(sys.argv[1:])"
 """What the `vibey` console script runs, with the arguments after it."""
 UNSPENDABLE: Final = frozenset({HubScope.SPEND, HubScope.BUMP, HubScope.WORKFLOWS})
 """What the agent principal must never hold (ADR-0100)."""
@@ -361,7 +368,7 @@ async def host(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> AsyncIterator
         f'[hub]\nstate_dir = "{agent.state_dir}"\nprojects_root = "{projects_root}"\n'
     )
     seen: list[tuple[str, frozenset[Any]]] = []
-    from vibey.cli.serve import DEFERRED_HUB_APP
+    from vibey.cli.engine.serve import DEFERRED_HUB_APP
 
     server = StoppableServer()
     command = ServeCommand(
@@ -637,7 +644,7 @@ class McpChat(Chat):
         self._process = await asyncio.create_subprocess_exec(
             sys.executable,
             "-c",
-            "from vibey.cli.main import run; run(['mcp'])",
+            "from vibey.cli.engine.main import run; run(['mcp'])",
             cwd=agent.workdir,
             env=agent.environment(),
             stdin=asyncio.subprocess.PIPE,

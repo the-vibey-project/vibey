@@ -8,8 +8,8 @@ from pathlib import Path
 
 import pytest
 
-from vibey.infrastructure.hub.interfaces.processes_interface import HubProcessesInterface
-from vibey.infrastructure.hub.processes import HUB_PROCESSES, HubProcesses
+from vibey.infrastructure.engine.hub.interfaces.processes_interface import HubProcessesInterface
+from vibey.infrastructure.engine.hub.processes import HUB_PROCESSES, HubProcesses
 
 
 def test_the_processes_meet_their_declared_seam() -> None:

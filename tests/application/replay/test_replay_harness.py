@@ -20,10 +20,10 @@ from tests.application.replay.harness import (
     jobs_content,
     outcome_content,
 )
-from vibey.application.dto import EngineEvent, EnqueueRequest, HumanGateRequest, JobRecord
-from vibey.application.worker import Defer, Park, Success
-from vibey.domain.job import idempotency_key
-from vibey.domain.phase import Phase
+from vibey.application.engine.dto import EngineEvent, EnqueueRequest, HumanGateRequest, JobRecord
+from vibey.application.engine.worker import Defer, Park, Success
+from vibey.domain.engine.job import idempotency_key
+from vibey.domain.engine.phase import Phase
 
 
 class _ToyHandler:

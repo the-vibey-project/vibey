@@ -19,24 +19,24 @@ from typing import Any
 import pytest
 from acp_fakes import FakeChannel, FakeHub, build_agent, text, until
 
-from vibey.application.acp.acp_bootstrap import (
+from vibey.application.engine.acp.acp_bootstrap import (
     INSTALL_COMMAND,
     INSTALL_OPTION,
     NOT_NOW_OPTION,
     AcpBootstrap,
 )
-from vibey.application.acp.doctor_checks import DoctorChecks
-from vibey.application.acp.dto import (
+from vibey.application.engine.acp.doctor_checks import DoctorChecks
+from vibey.application.engine.acp.dto import (
     AcpSessionContext,
     DoctorResult,
     PostgresInstallOutcome,
     PostgresReadiness,
 )
-from vibey.application.acp.interfaces.acp_bootstrap_interface import AcpBootstrapInterface
-from vibey.domain.acp.modes import AcpModes
-from vibey.domain.acp.session_state import AcpSessionState
-from vibey.domain.acp.settings import AcpSettings
-from vibey.domain.acp.update_mapper import AcpUpdateMapper
+from vibey.application.engine.acp.interfaces.acp_bootstrap_interface import AcpBootstrapInterface
+from vibey.domain.engine.acp.modes import AcpModes
+from vibey.domain.engine.acp.session_state import AcpSessionState
+from vibey.domain.engine.acp.settings import AcpSettings
+from vibey.domain.engine.acp.update_mapper import AcpUpdateMapper
 
 # -- doubles -------------------------------------------------------------------------------
 

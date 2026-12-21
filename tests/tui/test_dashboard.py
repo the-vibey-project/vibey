@@ -5,12 +5,12 @@ from uuid import uuid4
 
 import pytest
 
-from vibey.application.dto import EngineHealthRecord
-from vibey.domain.circuit import CircuitState
-from vibey.domain.job import JobState
-from vibey.domain.ledger import EventKind, LedgerEvent, Provenance, UnrecognizedEventKind
-from vibey.domain.phase import Phase
-from vibey.tui.dashboard import (
+from vibey.application.engine.dto import EngineHealthRecord
+from vibey.domain.engine.circuit import CircuitState
+from vibey.domain.engine.job import JobState
+from vibey.domain.engine.ledger import EventKind, LedgerEvent, Provenance, UnrecognizedEventKind
+from vibey.domain.engine.phase import Phase
+from vibey.tui.engine.dashboard import (
     DashboardState,
     VibeyDashboardApp,
     format_circuit_summary,
@@ -155,12 +155,14 @@ async def test_fetch_dashboard_state_from_db(
 
     import asyncpg
 
-    from vibey.application.dto import EnqueueRequest
-    from vibey.bootstrap import build_app, database_url
-    from vibey.domain.job import idempotency_key
-    from vibey.infrastructure.db.engine_health_repository import PostgresEngineHealthRepository
-    from vibey.infrastructure.engines.tailer import LedgerEventDraft
-    from vibey.tui.dashboard import fetch_dashboard_state
+    from vibey.application.engine.dto import EnqueueRequest
+    from vibey.bootstrap.engine.bootstrap import build_app, database_url
+    from vibey.domain.engine.job import idempotency_key
+    from vibey.infrastructure.engine.db.engine_health_repository import (
+        PostgresEngineHealthRepository,
+    )
+    from vibey.infrastructure.engine.engines.tailer import LedgerEventDraft
+    from vibey.tui.engine.dashboard import fetch_dashboard_state
 
     url = os.environ.get(
         "VIBEY_TEST_DATABASE_URL",
@@ -293,8 +295,8 @@ async def test_dashboard_refresh_action() -> None:
 
 @pytest.mark.asyncio
 async def test_build_replay_states_and_replay_app() -> None:
-    from vibey.application.dto import ProjectRecord
-    from vibey.tui.dashboard import VibeyReplayApp, build_replay_states
+    from vibey.application.engine.dto import ProjectRecord
+    from vibey.tui.engine.dashboard import VibeyReplayApp, build_replay_states
 
     project_id = uuid4()
     project = ProjectRecord(
@@ -375,8 +377,8 @@ async def test_build_replay_states_and_replay_app() -> None:
 def test_the_dashboard_shows_and_steps_past_a_kind_this_vibey_does_not_know() -> None:
     """vibey#275: a newer vibey's event appears in the tail under its own kind
     and moves none of the decisions the dashboard derives from known kinds."""
-    from vibey.application.dto import ProjectRecord
-    from vibey.tui.dashboard import build_replay_states
+    from vibey.application.engine.dto import ProjectRecord
+    from vibey.tui.engine.dashboard import build_replay_states
 
     project_id = uuid4()
     project = ProjectRecord(

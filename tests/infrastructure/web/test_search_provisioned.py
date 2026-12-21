@@ -11,9 +11,9 @@ from pathlib import Path
 
 import pytest
 
-from vibey.domain.searxng import SEARXNG_IMAGE, SearxngProvision
-from vibey.infrastructure.searxng.searxng_files import SearxngFiles
-from vibey.infrastructure.web.search import DEFAULT_SEARXNG_URL, WebSearchSettings
+from vibey.domain.engine.searxng import SEARXNG_IMAGE, SearxngProvision
+from vibey.infrastructure.engine.searxng.searxng_files import SearxngFiles
+from vibey.infrastructure.engine.web.search import DEFAULT_SEARXNG_URL, WebSearchSettings
 
 IMAGE = SEARXNG_IMAGE
 _REAL_PERSONAL = SearxngFiles.__dict__["personal"]
@@ -125,7 +125,8 @@ def test_the_default_reader_is_the_persons_own_folder(
     """Put back what the suite's hermetic fixture stands in for, and look where it looks."""
     monkeypatch.setattr(SearxngFiles, "personal", _REAL_PERSONAL)
     monkeypatch.setattr(
-        "vibey.infrastructure.user_config_folder.user_config_path", lambda name: tmp_path / name
+        "vibey.infrastructure.engine.user_config_folder.user_config_path",
+        lambda name: tmp_path / name,
     )
     _provision(SearxngFiles(tmp_path / "vibey" / "searxng"))
     assert WebSearchSettings.from_environment({}).searxng_instance == MINE.marker

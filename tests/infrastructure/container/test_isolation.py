@@ -5,20 +5,20 @@ from pathlib import Path
 
 import pytest
 
-from vibey.domain.egress import EgressPolicy
-from vibey.infrastructure.container import ContainerNetworkError
-from vibey.infrastructure.container.docker_cli import DockerCli
-from vibey.infrastructure.container.egress_gate_lifecycle import (
+from vibey.domain.engine.egress import EgressPolicy
+from vibey.infrastructure.engine.container import ContainerNetworkError
+from vibey.infrastructure.engine.container.docker_cli import DockerCli
+from vibey.infrastructure.engine.container.egress_gate_lifecycle import (
     EgressGateError,
     EgressGateLifecycle,
 )
-from vibey.infrastructure.container.engine_launcher import EngineContainerLauncher
-from vibey.infrastructure.container.interfaces.container_interfaces import (
+from vibey.infrastructure.engine.container.engine_launcher import EngineContainerLauncher
+from vibey.infrastructure.engine.container.interfaces.container_interfaces import (
     EgressGateLifecycleInterface,
     EngineLauncherInterface,
     GateEndpoint,
 )
-from vibey.infrastructure.container.isolation import ContainerIsolation
+from vibey.infrastructure.engine.container.isolation import ContainerIsolation
 
 
 class FakeDocker:
@@ -229,8 +229,8 @@ def test_a_bad_isolation_record_stops_the_worker(record: object, message: str) -
 
 
 def test_only_loop_process_adapters_are_moved_into_a_container() -> None:
-    from vibey.infrastructure.engines.descriptors import CLAUDELOOP
-    from vibey.infrastructure.engines.loop_process_adapter import LoopProcessAdapter
+    from vibey.infrastructure.engine.engines.descriptors import CLAUDELOOP
+    from vibey.infrastructure.engine.engines.loop_process_adapter import LoopProcessAdapter
 
     config = {"isolation": {"level": "container", "image": "i", "gate_image": "p"}}
     on = ContainerIsolation.from_config(config, runner=FakeDocker())
@@ -334,7 +334,7 @@ async def test_close_never_raises_even_when_docker_does(tmp_path: Path) -> None:
 
 
 async def test_close_all_closes_every_launcher_in_the_process(tmp_path: Path) -> None:
-    from vibey.infrastructure.container import engine_launcher as module
+    from vibey.infrastructure.engine.container import engine_launcher as module
 
     module._launchers.clear()
     docker = FakeDocker()
@@ -348,7 +348,7 @@ async def test_close_all_closes_every_launcher_in_the_process(tmp_path: Path) ->
 
 
 def test_the_runtime_is_the_one_on_path(monkeypatch: pytest.MonkeyPatch) -> None:
-    from vibey.infrastructure.container import runtime as module
+    from vibey.infrastructure.engine.container import runtime as module
 
     for present, expected in (({"docker"}, "docker"), ({"podman"}, "podman"), (set(), "docker")):
         monkeypatch.setattr(
@@ -392,7 +392,7 @@ class _Daemon:
 
 
 def _reaper(daemon: _Daemon, alive: set[int]):  # type: ignore[no-untyped-def]
-    from vibey.infrastructure.container.orphan_reaper import OrphanReaper
+    from vibey.infrastructure.engine.container.orphan_reaper import OrphanReaper
 
     return OrphanReaper(daemon, runtime="docker", alive=lambda pid: pid in alive)
 
@@ -418,7 +418,7 @@ async def test_a_failed_removal_is_reported_and_the_rest_still_go() -> None:
             seen.append("b")
         return await original(argv)
 
-    from vibey.infrastructure.container.orphan_reaper import OrphanReaper
+    from vibey.infrastructure.engine.container.orphan_reaper import OrphanReaper
 
     assert await OrphanReaper(flaky, alive=lambda _: False).reap() == 1
     assert seen == ["b"]
@@ -441,7 +441,7 @@ async def test_a_removal_that_raises_is_skipped() -> None:
             raise OSError("gone")
         return await daemon(argv)
 
-    from vibey.infrastructure.container.orphan_reaper import OrphanReaper
+    from vibey.infrastructure.engine.container.orphan_reaper import OrphanReaper
 
     assert await OrphanReaper(explodes, alive=lambda _: False).reap() == 0
 
@@ -451,7 +451,7 @@ def test_a_process_that_exists_is_alive_and_one_that_does_not_is_not(
 ) -> None:
     import os
 
-    from vibey.infrastructure.container.orphan_reaper import OrphanReaper
+    from vibey.infrastructure.engine.container.orphan_reaper import OrphanReaper
 
     assert OrphanReaper._process_exists(os.getpid())
 
@@ -481,14 +481,14 @@ async def test_every_resource_a_worker_creates_is_labelled_with_its_owner(
 
 
 async def test_reap_all_orphans_asks_each_runtime_once(monkeypatch: pytest.MonkeyPatch) -> None:
-    from vibey.infrastructure.container import engine_launcher as module
+    from vibey.infrastructure.engine.container import engine_launcher as module
 
     module._launchers.clear()
     docker = _Daemon({"a": "1"}, {})
     one = EngineContainerLauncher(_gate(FakeDocker(), Path("/tmp")), image="j", runner=docker)
     EngineContainerLauncher(_gate(FakeDocker(), Path("/tmp")), image="j", runner=docker)
     monkeypatch.setattr(
-        "vibey.infrastructure.container.orphan_reaper.OrphanReaper._process_exists",
+        "vibey.infrastructure.engine.container.orphan_reaper.OrphanReaper._process_exists",
         staticmethod(lambda pid: False),
     )
     assert await EngineContainerLauncher.reap_all_orphans() == 1

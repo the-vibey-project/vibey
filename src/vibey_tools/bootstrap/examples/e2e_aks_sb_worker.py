@@ -34,21 +34,21 @@ if "--dry-run" in sys.argv:
     os.environ.setdefault("USE_MOCK_BOOTSTRAP", "true")
     os.environ.setdefault("AZURE_BOOTSTRAP_ALLOW_RESET", "1")
 
-from vibey_bootstrap.alerts import (
+from vibey.infrastructure.bootstrap.alerts import (
     install_global_exception_hooks,
     register_dispatcher,
 )
-from vibey_bootstrap.bootstrap import ensure_bootstrap
-from vibey_bootstrap.counters import counter_snapshot
-from vibey_bootstrap.heartbeat import (
+from vibey.infrastructure.bootstrap.bootstrap import ensure_bootstrap
+from vibey.infrastructure.bootstrap.counters import counter_snapshot
+from vibey.infrastructure.bootstrap.heartbeat import (
     record_consumer_iteration,
     start_background_monitors,
 )
-from vibey_bootstrap.identity import build_credential, credential_kind
-from vibey_bootstrap.logging import configure_logging
-from vibey_bootstrap.sb_lock import lock_for_process
-from vibey_bootstrap.servicebus import handle_message
-from vibey_bootstrap.validation import queue_message_schema
+from vibey.infrastructure.bootstrap.identity import build_credential, credential_kind
+from vibey.infrastructure.bootstrap.logging import configure_logging
+from vibey.infrastructure.bootstrap.sb_lock import lock_for_process
+from vibey.infrastructure.bootstrap.servicebus import handle_message
+from vibey.infrastructure.bootstrap.validation import queue_message_schema
 
 
 # ── Project's MessageProcessor ───────────────────────────────────────────
@@ -194,7 +194,7 @@ def main_pod() -> None:
         recipients=["dev-alerts@example.com"],
     )
 
-    credential = build_credential()  # WorkloadIdentity in cluster
+    build_credential()  # WorkloadIdentity in cluster
     # ... use credential to create your azure.servicebus.ServiceBusClient
     # ... then iterate receiver.receive_messages() inside main_loop(...)
 

@@ -1,7 +1,7 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """`vibey acp` run as an editor runs it, sealed off from the machine (SP-ACP, Task 10).
 
-The agent is the real command line (`vibey.cli.main.run(["acp"])`, the console script's own
+The agent is the real command line (`vibey.cli.engine.main.run(["acp"])`, the console script's own
 entry point) in a child process, so everything between an editor and vibey is exercised: the
 root callback, the stdout guard, the settings' trust merge, the composition root and the stdio
 transport. Nothing is inherited from the test's environment. The child gets a temporary `HOME`,
@@ -56,11 +56,11 @@ from acp.schema import (
 from pydantic import BaseModel
 
 from tests.domain.acp.acp_wire import assert_wire_exact
-from vibey.bootstrap import acp_user_config
-from vibey.infrastructure.hub.local_token import AGENT_TOKEN_FILE, RUNTIME_FILE
-from vibey.infrastructure.hub.serve_lock import LOCK_FILE
+from vibey.bootstrap.engine.bootstrap import acp_user_config
+from vibey.infrastructure.engine.hub.local_token import AGENT_TOKEN_FILE, RUNTIME_FILE
+from vibey.infrastructure.engine.hub.serve_lock import LOCK_FILE
 
-AGENT_CODE: Final = "from vibey.cli.main import run; run(['acp'])"
+AGENT_CODE: Final = "from vibey.cli.engine.main import run; run(['acp'])"
 """What the `vibey` console script runs, with `acp` as its arguments."""
 LINE_LIMIT: Final = 16_777_216 + 1
 """`[acp] max_message_bytes`' default and its newline: no frame vibey sends is longer."""

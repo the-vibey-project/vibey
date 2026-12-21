@@ -31,14 +31,14 @@ import pytest
 
 from tests.db_roles import TestDatabaseRoles
 from tests.fakes.ledger_repository import InMemoryLedgerRepository, LedgerRepository
-from vibey.domain.engine import EngineId
-from vibey.domain.ledger import EventKind, LedgerEvent, Provenance, digest_event, open_items
-from vibey.domain.ledger_chain import LedgerChain
-from vibey.domain.phase import Phase
-from vibey.infrastructure.db.ledger_repository import PostgresLedgerRepository
-from vibey.infrastructure.engines.tailer import LedgerEventDraft
-from vibey.infrastructure.interfaces.class_contracts import PostgresLedgerRepositoryInterface
-from vibey.infrastructure.ledger.redact import REDACTED
+from vibey.domain.engine.engine import EngineId
+from vibey.domain.engine.ledger import EventKind, LedgerEvent, Provenance, digest_event, open_items
+from vibey.domain.engine.ledger_chain import LedgerChain
+from vibey.domain.engine.phase import Phase
+from vibey.infrastructure.engine.db.ledger_repository import PostgresLedgerRepository
+from vibey.infrastructure.engine.engines.tailer import LedgerEventDraft
+from vibey.infrastructure.engine.interfaces.class_contracts import PostgresLedgerRepositoryInterface
+from vibey.infrastructure.engine.ledger.redact import REDACTED
 
 ROLES = TestDatabaseRoles.from_environ(os.environ)
 AT = datetime(2026, 11, 11, 9, 30, 15, 123456, tzinfo=UTC)

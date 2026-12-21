@@ -5,16 +5,16 @@ from uuid import uuid4
 
 import pytest
 
-from vibey.application.build_verify_handler import GateResult, GateRunner
-from vibey.application.dto import ProjectRecord
-from vibey.domain.phase import Phase
-from vibey.domain.review import Ambiguity, Severity
-from vibey.infrastructure.build.automated_review_runner import (
+from vibey.application.engine.build_verify_handler import GateResult, GateRunner
+from vibey.application.engine.dto import ProjectRecord
+from vibey.domain.engine.phase import Phase
+from vibey.domain.engine.review import Ambiguity, Severity
+from vibey.infrastructure.engine.build.automated_review_runner import (
     _DEFAULT_CODE_REVIEW,
     _DEFAULT_SECURITY,
     SubprocessAutomatedReviewRunner,
 )
-from vibey.infrastructure.build.interfaces import (
+from vibey.infrastructure.engine.build.interfaces import (
     ConfigurableAutomatedReviewRunnerInterface,
 )
 

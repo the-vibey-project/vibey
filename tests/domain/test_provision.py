@@ -1,5 +1,5 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
-from vibey.domain.provision import (
+from vibey.domain.engine.provision import (
     BEGIN_MARKER,
     END_MARKER,
     ProvisionSpec,

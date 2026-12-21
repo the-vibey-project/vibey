@@ -36,7 +36,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from vibey_gh.review_canary import CanaryLedger, WilsonInterval
+from vibey.infrastructure.gh.review_canary import CanaryLedger, WilsonInterval
 
 # The storm's tools sit under docs/plans; the durability gate that refuses volatile storage
 # (10.h, exit 78) lives there, and is reused rather than reimplemented (10.e).
@@ -349,7 +349,7 @@ class OllamaApi:
 
     def probe(self, tag: str) -> frozenset[str] | None:
         if self._probe is None:
-            from qwenloop.infrastructure.ollama_probe import OllamaModelProbe
+            from vibey.infrastructure.qwenloop.ollama_probe import OllamaModelProbe
 
             self._probe = OllamaModelProbe()
         return self._probe.capabilities(self._url + "/v1", tag)  # type: ignore[no-any-return]

@@ -28,20 +28,24 @@ from acp_fakes import (
     unfenced,
     until,
 )
-from vibey_runners.common.jsonrpc.codec import CODEC
-from vibey_runners.common.jsonrpc.peer import JsonRpcPeer
 
 from tests.domain.acp.acp_wire import assert_wire_exact
-from vibey.application.acp.dto import HubToolResult, HubTurn
-from vibey.application.acp.interfaces.acp_gate_prompter_interface import (
+from vibey.application.engine.acp.dto import HubToolResult, HubTurn
+from vibey.application.engine.acp.interfaces.acp_gate_prompter_interface import (
     AcpGatePrompterInterface,
 )
-from vibey.domain.acp.gate_permission import GatePermissionMapper
-from vibey.domain.acp.settings import AcpSettings
-from vibey.domain.hub_chat import HUB_CHAT
-from vibey.domain.hub_scope import DEPLOYMENT_OPT_IN_OPTIONS, DEPLOYMENT_OPT_IN_PROMPT, HubScope
-from vibey.infrastructure.acp.peer_client_channel import PeerClientChannel
-from vibey.infrastructure.mcp.hub_gateway import HubGatewayError
+from vibey.domain.engine.acp.gate_permission import GatePermissionMapper
+from vibey.domain.engine.acp.settings import AcpSettings
+from vibey.domain.engine.hub_chat import HUB_CHAT
+from vibey.domain.engine.hub_scope import (
+    DEPLOYMENT_OPT_IN_OPTIONS,
+    DEPLOYMENT_OPT_IN_PROMPT,
+    HubScope,
+)
+from vibey.infrastructure.engine.acp.peer_client_channel import PeerClientChannel
+from vibey.infrastructure.engine.mcp.hub_gateway import HubGatewayError
+from vibey.jsonrpc.runners.codec import CODEC
+from vibey.jsonrpc.runners.peer import JsonRpcPeer
 
 PROJECT = "7d6c2a8e-0c41-4c1e-9d0e-2f4b8f0a1b2c"
 G = "3f1d2c4b-5a6e-4f70-8a9b-0c1d2e3f4a5b"

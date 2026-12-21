@@ -4,10 +4,13 @@ import json
 import pytest
 from typer.testing import CliRunner
 
-from vibey.cli.interfaces.models_interface import ModelsCommandInterface, ModelsPresenterInterface
-from vibey.cli.main import app
-from vibey.cli.models import MODELS, ModelsCommand, ModelsPresenter
-from vibey.infrastructure.ollama_models import InstalledModel, OllamaUnavailable
+from vibey.cli.engine.interfaces.models_interface import (
+    ModelsCommandInterface,
+    ModelsPresenterInterface,
+)
+from vibey.cli.engine.main import app
+from vibey.cli.engine.models import MODELS, ModelsCommand, ModelsPresenter
+from vibey.infrastructure.engine.ollama_models import InstalledModel, OllamaUnavailable
 
 runner = CliRunner()
 

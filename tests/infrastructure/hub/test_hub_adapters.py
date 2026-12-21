@@ -16,31 +16,33 @@ import pytest
 import uvicorn
 from fastapi import FastAPI
 
-from vibey.application.dto import HubPrincipal
-from vibey.domain.config import ConfigError
-from vibey.domain.hub_scope import AGENT_DEFAULT_SCOPES, HubScope
-from vibey.infrastructure.hub.authenticator import (
+from vibey.application.engine.dto import HubPrincipal
+from vibey.domain.engine.config import ConfigError
+from vibey.domain.engine.hub_scope import AGENT_DEFAULT_SCOPES, HubScope
+from vibey.infrastructure.engine.hub.authenticator import (
     HOST_PRINCIPAL,
     AgentTokenAuthenticator,
     HubRequest,
     LocalTokenAuthenticator,
 )
-from vibey.infrastructure.hub.exposure import ExposureFinding, HubExposureCheck
-from vibey.infrastructure.hub.interfaces.authenticator_interface import (
+from vibey.infrastructure.engine.hub.exposure import ExposureFinding, HubExposureCheck
+from vibey.infrastructure.engine.hub.interfaces.authenticator_interface import (
     HubAuthenticatorInterface,
 )
-from vibey.infrastructure.hub.interfaces.exposure_interface import HubExposureCheckInterface
-from vibey.infrastructure.hub.interfaces.lanes_interface import LaneScannerInterface
-from vibey.infrastructure.hub.interfaces.local_token_interface import LocalTokenStoreInterface
-from vibey.infrastructure.hub.interfaces.server_interface import (
+from vibey.infrastructure.engine.hub.interfaces.exposure_interface import HubExposureCheckInterface
+from vibey.infrastructure.engine.hub.interfaces.lanes_interface import LaneScannerInterface
+from vibey.infrastructure.engine.hub.interfaces.local_token_interface import (
+    LocalTokenStoreInterface,
+)
+from vibey.infrastructure.engine.hub.interfaces.server_interface import (
     HubServerInterface,
     LocalNamesInterface,
 )
-from vibey.infrastructure.hub.interfaces.settings_interface import HubSettingsLoaderInterface
-from vibey.infrastructure.hub.lanes import LaneEngine, LaneScanner
-from vibey.infrastructure.hub.local_token import LocalTokenStore, ServingRecord
-from vibey.infrastructure.hub.server import LocalNames, UvicornServer
-from vibey.infrastructure.hub.settings import DEFAULT_PORT, HubSettings, HubSettingsLoader
+from vibey.infrastructure.engine.hub.interfaces.settings_interface import HubSettingsLoaderInterface
+from vibey.infrastructure.engine.hub.lanes import LaneEngine, LaneScanner
+from vibey.infrastructure.engine.hub.local_token import LocalTokenStore, ServingRecord
+from vibey.infrastructure.engine.hub.server import LocalNames, UvicornServer
+from vibey.infrastructure.engine.hub.settings import DEFAULT_PORT, HubSettings, HubSettingsLoader
 
 NOW = 1_800_000_000.0
 

@@ -10,8 +10,10 @@ from __future__ import annotations
 
 import pytest
 
-from vibey.domain.interfaces.marketplace_source_interface import MarketplaceSourceRuleInterface
-from vibey.domain.marketplace_source import (
+from vibey.domain.engine.interfaces.marketplace_source_interface import (
+    MarketplaceSourceRuleInterface,
+)
+from vibey.domain.engine.marketplace_source import (
     MARKETPLACE_SOURCE_RULE,
     MarketplaceSource,
     MarketplaceSourceError,

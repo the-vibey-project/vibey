@@ -17,18 +17,18 @@ import asyncpg
 import pytest
 
 from tests.db_roles import TestDatabaseRoles
-from vibey.application.dto import EnqueueRequest
-from vibey.bootstrap import build_app, build_full_worker, migrations_dir
-from vibey.domain.engine import EngineId
-from vibey.domain.job import JobState, idempotency_key
-from vibey.domain.ledger import EventKind, Provenance, digest_event
-from vibey.domain.phase import Phase
-from vibey.infrastructure.engines.descriptors import BY_ENGINE_ID
-from vibey.infrastructure.engines.scripted import ScriptedEngine
-from vibey.infrastructure.engines.scripted_decompose import ScriptedWorkPlanProducer
-from vibey.infrastructure.engines.scripted_design import ScriptedDesignProvider
-from vibey.infrastructure.engines.scripted_visual import ScriptedVisualProvider
-from vibey.infrastructure.engines.tailer import LedgerEventDraft
+from vibey.application.engine.dto import EnqueueRequest
+from vibey.bootstrap.engine.bootstrap import build_app, build_full_worker, migrations_dir
+from vibey.domain.engine.engine import EngineId
+from vibey.domain.engine.job import JobState, idempotency_key
+from vibey.domain.engine.ledger import EventKind, Provenance, digest_event
+from vibey.domain.engine.phase import Phase
+from vibey.infrastructure.engine.engines.descriptors import BY_ENGINE_ID
+from vibey.infrastructure.engine.engines.scripted import ScriptedEngine
+from vibey.infrastructure.engine.engines.scripted_decompose import ScriptedWorkPlanProducer
+from vibey.infrastructure.engine.engines.scripted_design import ScriptedDesignProvider
+from vibey.infrastructure.engine.engines.scripted_visual import ScriptedVisualProvider
+from vibey.infrastructure.engine.engines.tailer import LedgerEventDraft
 
 pytestmark = pytest.mark.system
 ROLES = TestDatabaseRoles.from_environ(os.environ)

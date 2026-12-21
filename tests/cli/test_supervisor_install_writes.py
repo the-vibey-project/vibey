@@ -12,8 +12,8 @@ from pathlib import Path
 
 import pytest
 
-from vibey.cli.supervisor import EXIT_CONFIG, SupervisorCommand
-from vibey.infrastructure.supervisor import SupervisorHost
+from vibey.cli.engine.supervisor import EXIT_CONFIG, SupervisorCommand
+from vibey.infrastructure.engine.supervisor import SupervisorHost
 
 
 def _no_manager(argv: Sequence[str]) -> tuple[int, str]:

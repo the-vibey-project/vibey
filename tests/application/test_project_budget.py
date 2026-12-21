@@ -11,25 +11,25 @@ from uuid import UUID, uuid4
 import pytest
 
 from tests.application.fakes import FakeHumanGateRepository
-from vibey.application.budget_source import LedgerBudgetSource
-from vibey.application.dto import CapChangeOutcome, HumanGateRequest, ProjectRecord
-from vibey.application.interfaces import (
+from vibey.application.engine.budget_source import LedgerBudgetSource
+from vibey.application.engine.dto import CapChangeOutcome, HumanGateRequest, ProjectRecord
+from vibey.application.engine.interfaces import (
     OpenGateReader,
     ProjectBudgetServiceInterface,
     ProjectBudgetStore,
     ProjectReader,
 )
-from vibey.application.project_budget import (
+from vibey.application.engine.project_budget import (
     BUDGET_GATE_KIND,
     LedgerSnapshot,
     ProjectBudgetService,
 )
-from vibey.domain.budget_caps import CAP_CHANGE_PLANNER, CapChange, CapField, CycleCaps
-from vibey.domain.errors import InvalidBudgetChange, UnknownProject
-from vibey.domain.interfaces.budget_caps_interface import CapRequestInterface
-from vibey.domain.ledger import EventKind, LedgerEvent, Provenance, digest_event
-from vibey.domain.phase import Phase
-from vibey.domain.queue_priority import Caller
+from vibey.domain.engine.budget_caps import CAP_CHANGE_PLANNER, CapChange, CapField, CycleCaps
+from vibey.domain.engine.errors import InvalidBudgetChange, UnknownProject
+from vibey.domain.engine.interfaces.budget_caps_interface import CapRequestInterface
+from vibey.domain.engine.ledger import EventKind, LedgerEvent, Provenance, digest_event
+from vibey.domain.engine.phase import Phase
+from vibey.domain.engine.queue_priority import Caller
 
 NOW = datetime(2026, 9, 24, 19, 2, tzinfo=UTC)
 DOLLARS = CapField.MAX_CYCLE_DOLLARS

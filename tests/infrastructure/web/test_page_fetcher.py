@@ -13,13 +13,13 @@ from typing import Any
 
 import pytest
 
-from vibey.domain.config import ConfigError
-from vibey.domain.web_tools import WebToolSettings
-from vibey.infrastructure.web import page_fetcher as module
-from vibey.infrastructure.web.fetch import WebFetchError
-from vibey.infrastructure.web.guarded_fetch import GuardedPageFetch
-from vibey.infrastructure.web.interfaces.page_fetcher_interface import PageFetcherInterface
-from vibey.infrastructure.web.page_fetcher import PageFetcher
+from vibey.domain.engine.config import ConfigError
+from vibey.domain.engine.web_tools import WebToolSettings
+from vibey.infrastructure.engine.web import page_fetcher as module
+from vibey.infrastructure.engine.web.fetch import WebFetchError
+from vibey.infrastructure.engine.web.guarded_fetch import GuardedPageFetch
+from vibey.infrastructure.engine.web.interfaces.page_fetcher_interface import PageFetcherInterface
+from vibey.infrastructure.engine.web.page_fetcher import PageFetcher
 
 PUBLIC = "93.184.216.34"
 _OWN_WEB_SETTINGS = module.own_web_settings

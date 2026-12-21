@@ -13,8 +13,8 @@ from pathlib import Path
 
 import pytest
 
-from vibey.infrastructure.loops.bounded_process_runner import BoundedProcessRunner
-from vibey.infrastructure.loops.interfaces.bounded_process_runner_interface import (
+from vibey.infrastructure.engine.loops.bounded_process_runner import BoundedProcessRunner
+from vibey.infrastructure.engine.loops.interfaces.bounded_process_runner_interface import (
     BoundedProcessRunnerInterface,
 )
 

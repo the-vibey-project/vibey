@@ -18,29 +18,29 @@ from typing import Any
 import pytest
 import typer
 
-from vibey.application.acp.doctor_checks import DoctorChecks
-from vibey.application.acp.dto import DoctorResult
-from vibey.application.acp.interfaces.doctor_probe_interface import DoctorProbeInterface
-from vibey.cli.doctor_output import JsonDoctorOutput, TextDoctorOutput
-from vibey.cli.doctor_probes import (
+from vibey.application.engine.acp.doctor_checks import DoctorChecks
+from vibey.application.engine.acp.dto import DoctorResult
+from vibey.application.engine.acp.interfaces.doctor_probe_interface import DoctorProbeInterface
+from vibey.cli.engine.doctor_output import JsonDoctorOutput, TextDoctorOutput
+from vibey.cli.engine.doctor_probes import (
     LOCAL_DATABASE_DOCTOR,
     LOCAL_DOCTOR,
     LOCAL_DOCTOR_PROBES,
     LocalDatabaseDoctor,
     SectionProbe,
 )
-from vibey.cli.interfaces.doctor_probes_interface import (
+from vibey.cli.engine.interfaces.doctor_probes_interface import (
     LocalDatabaseDoctorInterface,
     LocalDoctorProbeInterface,
     LocalDoctorProbesInterface,
 )
-from vibey.infrastructure.cluster_preflight import ClusterCheck
-from vibey.infrastructure.db.passwordless_reach import (
+from vibey.infrastructure.engine.cluster_preflight import ClusterCheck
+from vibey.infrastructure.engine.db.passwordless_reach import (
     PasswordlessReachFinding,
     PasswordlessReachProbe,
     ReachVerdict,
 )
-from vibey.infrastructure.engines.ollama_residency import OllamaResidency
+from vibey.infrastructure.engine.engines.ollama_residency import OllamaResidency
 
 
 def _quiet_ollama(monkeypatch: pytest.MonkeyPatch) -> list[int]:
@@ -400,7 +400,7 @@ def test_the_editor_set_swaps_stdout_for_no_section(monkeypatch: pytest.MonkeyPa
 def test_the_section_is_in_doctor_and_in_the_editor_probes() -> None:
     """`vibey doctor` runs the run-inputs section when it is handed one, right after host
     health; the editor's set always has it (SP-LOOPS Phase 3c, Task 6)."""
-    from vibey.cli.doctor_probes import LOCAL_DOCTOR, RUN_INPUTS
+    from vibey.cli.engine.doctor_probes import LOCAL_DOCTOR, RUN_INPUTS
 
     async def section() -> bool:
         return True

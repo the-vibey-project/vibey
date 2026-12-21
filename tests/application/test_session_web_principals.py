@@ -18,15 +18,15 @@ from uuid import UUID
 
 import pytest
 
-from vibey.application.dto import SessionGrant
-from vibey.application.interfaces.session_web_principals_interface import (
+from vibey.application.engine.dto import SessionGrant
+from vibey.application.engine.interfaces.session_web_principals_interface import (
     SessionWebPrincipalsInterface,
 )
-from vibey.application.loop_capabilities_service import DEADLINE_MARGIN
-from vibey.application.session_web_principals import SessionWebPrincipals
-from vibey.domain.errors import SessionGrantRefused
-from vibey.domain.hub_scope import HubScope
-from vibey.domain.session_principal import SessionPrincipal
+from vibey.application.engine.loop_capabilities_service import DEADLINE_MARGIN
+from vibey.application.engine.session_web_principals import SessionWebPrincipals
+from vibey.domain.engine.errors import SessionGrantRefused
+from vibey.domain.engine.hub_scope import HubScope
+from vibey.domain.engine.session_principal import SessionPrincipal
 
 RUN = UUID("00000000-0000-4000-8000-000000000001")
 OTHER_RUN = UUID("00000000-0000-4000-8000-000000000002")

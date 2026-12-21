@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from vibey.domain.deployment import (
+from vibey.domain.engine.deployment import (
     AzureTargetScope,
     CostBoundary,
     DeploymentConsent,
@@ -13,7 +13,7 @@ from vibey.domain.deployment import (
     TopologyConfig,
     VerificationContract,
 )
-from vibey.infrastructure.aws.adapter import InMemoryAWSClientAdapter
+from vibey.infrastructure.engine.aws.adapter import InMemoryAWSClientAdapter
 
 
 @pytest.mark.asyncio

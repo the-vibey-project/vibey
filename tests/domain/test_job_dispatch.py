@@ -10,13 +10,13 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from vibey.domain.errors import MalformedDispatch, VibeyError
-from vibey.domain.interfaces.job_dispatch_interface import (
+from vibey.domain.engine.errors import MalformedDispatch, VibeyError
+from vibey.domain.engine.interfaces.job_dispatch_interface import (
     JobDispatchCodecInterface,
     QueueNamesInterface,
     WaitTierPlanInterface,
 )
-from vibey.domain.job_dispatch import (
+from vibey.domain.engine.job_dispatch import (
     JOB_DISPATCH_CODEC,
     JOB_DISPATCH_SCHEMA,
     JobDispatch,

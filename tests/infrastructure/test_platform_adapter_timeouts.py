@@ -8,11 +8,11 @@ from typing import Any
 
 import pytest
 
-from vibey.domain.config import DEFAULT_SURFACE_ADAPTER_TIMEOUT_SECONDS
-from vibey.infrastructure.blob.garage import GarageBlobAdapter
-from vibey.infrastructure.bus.management import RabbitMqManagementApi
-from vibey.infrastructure.bus.rabbitmq import RabbitMqBusAdapter
-from vibey.infrastructure.config_store.infisical import InfisicalConfigStoreAdapter
+from vibey.domain.engine.config import DEFAULT_SURFACE_ADAPTER_TIMEOUT_SECONDS
+from vibey.infrastructure.engine.blob.garage import GarageBlobAdapter
+from vibey.infrastructure.engine.bus.management import RabbitMqManagementApi
+from vibey.infrastructure.engine.bus.rabbitmq import RabbitMqBusAdapter
+from vibey.infrastructure.engine.config_store.infisical import InfisicalConfigStoreAdapter
 
 
 class _Response:

@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 
-from vibey.infrastructure.web.fetch import html_to_text, pinned_connect
+from vibey.infrastructure.engine.web.fetch import html_to_text, pinned_connect
 
 HTML = (
     "<html><head><title> The  Page </title><style>p{color:red}</style></head><body>"

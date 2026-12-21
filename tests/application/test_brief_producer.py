@@ -4,10 +4,10 @@
 from datetime import UTC, datetime
 from uuid import uuid4
 
-from vibey.application.brief_producer import DeterministicBriefProducer
-from vibey.domain.handoff import GateMode
-from vibey.domain.ledger import EventKind, LedgerEvent, Provenance, digest_event
-from vibey.domain.phase import Phase
+from vibey.application.engine.brief_producer import DeterministicBriefProducer
+from vibey.domain.engine.handoff import GateMode
+from vibey.domain.engine.ledger import EventKind, LedgerEvent, Provenance, digest_event
+from vibey.domain.engine.phase import Phase
 
 NOW = datetime(2026, 8, 19, tzinfo=UTC)
 PROJECT_ID = uuid4()

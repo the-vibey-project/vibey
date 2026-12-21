@@ -4,7 +4,7 @@
 This is a silent failure, which is why it is worth a test. `**/build` looks like an
 obviously correct thing to ignore -- until it matches `src/vibey/infrastructure/build/`,
 which is a package. The image then builds perfectly clean and dies at runtime on
-`vibey --version` with `ModuleNotFoundError: No module named 'vibey.infrastructure.build'`,
+`vibey --version` with `ModuleNotFoundError: No module named 'vibey.infrastructure.engine.build'`,
 and nothing between the pattern and the crash mentions the pattern.
 
 Docker resolves these patterns itself, so this re-implements just enough of that matching

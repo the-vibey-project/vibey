@@ -19,7 +19,7 @@ from urllib.parse import quote, urlsplit, urlunsplit
 
 import asyncpg
 
-from vibey.infrastructure.db.ledger_guard import DatabaseRoleReconciler
+from vibey.infrastructure.engine.db.ledger_guard import DatabaseRoleReconciler
 
 
 class ClusterParameterAclLock:
@@ -117,7 +117,7 @@ class TestDatabaseRoles:
         role after one of those puts them back first."""
         from pathlib import Path
 
-        from vibey.infrastructure.db.migrator import apply_migrations, discover_migrations
+        from vibey.infrastructure.engine.db.migrator import apply_migrations, discover_migrations
 
         owner = await asyncpg.connect(owner_dsn)
         try:

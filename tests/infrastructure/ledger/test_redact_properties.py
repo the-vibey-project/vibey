@@ -24,7 +24,7 @@ from tests.ledger_strategies import (
     json_payloads,
     plain_payloads,
 )
-from vibey.infrastructure.ledger.redact import (
+from vibey.infrastructure.engine.ledger.redact import (
     REDACTED,
     SecretTextRedactor,
     contains_secret,

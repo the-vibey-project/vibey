@@ -12,11 +12,11 @@ import json
 from pathlib import Path
 
 import pytest
-from vibey_runners.common.capabilities.bundle import BundleSpec
-from vibey_runners.common.capabilities.defaults import DEFAULT_MARKETPLACE_NAME
-from vibey_runners.common.capabilities.resolver import CapabilityResolver
 
-from vibey import bootstrap
+from vibey.bootstrap.engine import bootstrap
+from vibey.capabilities.runners.bundle import BundleSpec
+from vibey.capabilities.runners.defaults import DEFAULT_MARKETPLACE_NAME
+from vibey.capabilities.runners.resolver import CapabilityResolver
 
 REPO = Path(__file__).resolve().parents[2]
 MANIFEST = Path(".claude-plugin") / "marketplace.json"

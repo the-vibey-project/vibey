@@ -60,10 +60,10 @@ from tests.system.interfaces.acp_conformance_client_interface import (
 )
 from tests.system.interfaces.acp_isolated_agent_interface import IsolatedAcpAgentInterface
 from tests.system.interfaces.acp_stub_hub_interface import StubHubInterface
-from vibey.application.dto import HumanGateRecord, ProjectRecord
-from vibey.domain.gate_notice import GateNotice
-from vibey.domain.ledger import EventKind, LedgerEvent, Provenance, digest_event
-from vibey.domain.phase import Phase
+from vibey.application.engine.dto import HumanGateRecord, ProjectRecord
+from vibey.domain.engine.gate_notice import GateNotice
+from vibey.domain.engine.ledger import EventKind, LedgerEvent, Provenance, digest_event
+from vibey.domain.engine.phase import Phase
 
 WAIT: Final = 30.0
 """The bound on every wait: met in well under a second on a healthy machine; only a broken

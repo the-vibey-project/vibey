@@ -9,9 +9,9 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from vibey.domain.interfaces.no_web_reasons_interface import NoWebReasonsInterface
-from vibey.domain.no_web_reasons import NO_WEB_REASONS, REASON_NAMES, NoWebReasons
-from vibey.domain.session_web_state import (
+from vibey.domain.engine.interfaces.no_web_reasons_interface import NoWebReasonsInterface
+from vibey.domain.engine.no_web_reasons import NO_WEB_REASONS, REASON_NAMES, NoWebReasons
+from vibey.domain.engine.session_web_state import (
     HUB_URL_VARIABLE,
     NO_HUB,
     NO_RUN_FOLDER,
@@ -28,7 +28,7 @@ def test_it_meets_its_seam() -> None:
 
 
 def test_the_session_names_are_the_familys_own() -> None:
-    from vibey_runners.common.capabilities import web_grant_names as names
+    from vibey.capabilities.runners import web_grant_names as names
 
     assert (HUB_URL_VARIABLE, TOKEN_FILE_VARIABLE, STATE_VARIABLE) == (
         names.HUB_URL_NAME,

@@ -19,19 +19,19 @@ import pytest
 from typer.testing import CliRunner
 
 from tests.db_roles import TestDatabaseRoles
-from vibey.application.dto import AbandonmentReport, EnqueueRequest, HumanGateRequest
-from vibey.application.interfaces import ProjectAbandonmentInterface
-from vibey.bootstrap import AppResources, build_app, migrations_dir
-from vibey.cli.abandon import ABANDON, ABANDON_PRESENTER
-from vibey.cli.interfaces.abandon_interface import (
+from vibey.application.engine.dto import AbandonmentReport, EnqueueRequest, HumanGateRequest
+from vibey.application.engine.interfaces import ProjectAbandonmentInterface
+from vibey.bootstrap.engine.bootstrap import AppResources, build_app, migrations_dir
+from vibey.cli.engine.abandon import ABANDON, ABANDON_PRESENTER
+from vibey.cli.engine.interfaces.abandon_interface import (
     AbandonCommandInterface,
     AbandonPresenterInterface,
 )
-from vibey.cli.main import app
-from vibey.domain.ledger import EventKind
-from vibey.domain.phase import Phase
-from vibey.infrastructure.db.project_abandonment_store import PostgresProjectAbandonmentStore
-from vibey.infrastructure.queue_priority_grant import ProcessCaller
+from vibey.cli.engine.main import app
+from vibey.domain.engine.ledger import EventKind
+from vibey.domain.engine.phase import Phase
+from vibey.infrastructure.engine.db.project_abandonment_store import PostgresProjectAbandonmentStore
+from vibey.infrastructure.engine.queue_priority_grant import ProcessCaller
 
 pytestmark = pytest.mark.integration
 # CI's GITHUB_ACTIONS makes typer embed ANSI codes; plain substring checks need them off.

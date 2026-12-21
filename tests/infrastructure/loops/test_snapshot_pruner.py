@@ -13,11 +13,11 @@ from pathlib import Path
 
 import pytest
 
-from vibey.infrastructure.loops.interfaces.snapshot_pruner_interface import (
+from vibey.infrastructure.engine.loops.interfaces.snapshot_pruner_interface import (
     SnapshotPrunerInterface,
 )
-from vibey.infrastructure.loops.records import PruneReport
-from vibey.infrastructure.loops.snapshot_pruner import SnapshotPruner
+from vibey.infrastructure.engine.loops.records import PruneReport
+from vibey.infrastructure.engine.loops.snapshot_pruner import SnapshotPruner
 
 DAY = 86_400.0
 NOW = 1_000 * DAY
@@ -136,7 +136,7 @@ def test_a_run_folder_that_cannot_be_listed_is_left_and_named(tmp_path: Path) ->
 def test_a_run_folder_that_vanishes_before_it_is_looked_at_is_skipped(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import vibey.infrastructure.loops.snapshot_pruner as module
+    import vibey.infrastructure.engine.loops.snapshot_pruner as module
 
     snapshots = tmp_path / "snapshots"
     gone = _run(snapshots, "run-gone", 30)

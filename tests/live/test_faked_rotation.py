@@ -9,17 +9,17 @@ from uuid import uuid4
 
 import pytest
 
-from vibey.application.dto import EngineHealthRecord, RotationCursor
-from vibey.application.engine_health_service import EngineHealthService
-from vibey.application.engine_selector import EngineSelector
-from vibey.application.rotation_handoff import (
+from vibey.application.engine.dto import EngineHealthRecord, RotationCursor
+from vibey.application.engine.engine_health_service import EngineHealthService
+from vibey.application.engine.engine_selector import EngineSelector
+from vibey.application.engine.rotation_handoff import (
     HandoffDecision,
     RotationHandoffService,
     TooManyWindDowns,
 )
-from vibey.domain.effort import Effort
-from vibey.domain.engine import EngineId, JobRequirement
-from vibey.infrastructure.engines.descriptors import BY_ENGINE_ID
+from vibey.domain.engine.effort import Effort
+from vibey.domain.engine.engine import EngineId, JobRequirement
+from vibey.infrastructure.engine.engines.descriptors import BY_ENGINE_ID
 
 
 class _FakeEngineHealthRepository:

@@ -26,7 +26,7 @@ import pytest
 from scripts import host_health as hh
 from scripts import minimum_specs as ms
 from scripts.interfaces import host_health_interface as contracts
-from vibey.domain.host_health import DEFAULT_LOCAL_RECORD
+from vibey.domain.engine.host_health import DEFAULT_LOCAL_RECORD
 
 REPO = Path(__file__).resolve().parents[2]
 SETTINGS = hh.HealthSettings.load(REPO / hh.DEFAULT_CONFIG)

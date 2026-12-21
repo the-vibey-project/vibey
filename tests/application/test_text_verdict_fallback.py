@@ -1,8 +1,8 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 from datetime import UTC, datetime
 
-from vibey.application.text_verdict_fallback import extract_verdict_from_text
-from vibey.application.verdict_extraction import extract_events
+from vibey.application.engine.text_verdict_fallback import extract_verdict_from_text
+from vibey.application.engine.verdict_extraction import extract_events
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
 

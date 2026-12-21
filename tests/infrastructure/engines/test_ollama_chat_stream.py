@@ -12,15 +12,15 @@ from typing import Any
 
 import pytest
 
-from vibey.infrastructure.engines.interfaces.ollama_chat_interface import (
+from vibey.infrastructure.engine.engines.interfaces.ollama_chat_interface import (
     OllamaStreamTransportInterface,
 )
-from vibey.infrastructure.engines.ollama_chat import (
+from vibey.infrastructure.engine.engines.ollama_chat import (
     OllamaChatClient,
     UrllibOllamaTransport,
     _abort,
 )
-from vibey.infrastructure.engines.wire_log import WIRE_LOG_ENV
+from vibey.infrastructure.engine.engines.wire_log import WIRE_LOG_ENV
 
 Line = dict[str, object]
 

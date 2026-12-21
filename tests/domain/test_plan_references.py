@@ -5,13 +5,13 @@ from dataclasses import replace
 
 import pytest
 
-from vibey.domain.effort import Effort
-from vibey.domain.interfaces.plan_references_interface import (
+from vibey.domain.engine.effort import Effort
+from vibey.domain.engine.interfaces.plan_references_interface import (
     PlanReferenceCheckerInterface,
     ReferencingItemInterface,
 )
-from vibey.domain.plan import VerificationSpec, WorkItem
-from vibey.domain.plan_references import (
+from vibey.domain.engine.plan import VerificationSpec, WorkItem
+from vibey.domain.engine.plan_references import (
     PLAN_REFERENCE_CHECKER,
     FileReference,
     PlanReferenceChecker,

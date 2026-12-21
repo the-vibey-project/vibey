@@ -13,17 +13,17 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from vibey.application.budget_source import LedgerBudgetSource
-from vibey.application.interfaces import LedgerBudgetSourceInterface
-from vibey.domain.ledger import (
+from vibey.application.engine.budget_source import LedgerBudgetSource
+from vibey.application.engine.interfaces import LedgerBudgetSourceInterface
+from vibey.domain.engine.ledger import (
     EventKind,
     LedgerEvent,
     Provenance,
     UnrecognizedEventKind,
     digest_event,
 )
-from vibey.domain.phase import Phase
-from vibey.domain.phase_timing import PhaseSpend
+from vibey.domain.engine.phase import Phase
+from vibey.domain.engine.phase_timing import PhaseSpend
 
 NOW = datetime(2026, 8, 19, tzinfo=UTC)
 

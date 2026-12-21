@@ -22,15 +22,15 @@ import asyncpg
 import pytest
 from typer.testing import CliRunner
 
-import vibey.bootstrap
-import vibey.cli.inputs as inputs_module
+import vibey.bootstrap.engine.bootstrap
+import vibey.cli.engine.inputs as inputs_module
 from tests.db_roles import TestDatabaseRoles
-from vibey.bootstrap import build_app, migrations_dir
-from vibey.cli.inputs import InputsCommands
-from vibey.cli.main import app
-from vibey.domain.ledger import EventKind
-from vibey.domain.phase import Phase
-from vibey.domain.run_input import digest_of
+from vibey.bootstrap.engine.bootstrap import build_app, migrations_dir
+from vibey.cli.engine.inputs import InputsCommands
+from vibey.cli.engine.main import app
+from vibey.domain.engine.ledger import EventKind
+from vibey.domain.engine.phase import Phase
+from vibey.domain.engine.run_input import digest_of
 
 pytestmark = pytest.mark.integration
 runner = CliRunner(env={"_TYPER_FORCE_DISABLE_TERMINAL": "1"})
@@ -61,7 +61,9 @@ def commands(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     config = tmp_path / "config"
     config.mkdir()
     # The person's state folder stands in under pytest's folder: never the real one.
-    monkeypatch.setattr(vibey.bootstrap, "run_inputs_root", lambda: tmp_path / "state" / "inputs")
+    monkeypatch.setattr(
+        vibey.bootstrap.engine.bootstrap, "run_inputs_root", lambda: tmp_path / "state" / "inputs"
+    )
     monkeypatch.setattr(
         inputs_module,
         "INPUTS",

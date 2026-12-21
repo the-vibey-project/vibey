@@ -5,14 +5,14 @@ from __future__ import annotations
 
 import pytest
 
-from vibey.cli.error_catalog import ErrorCatalog
-from vibey.cli.interfaces.error_catalog_interface import ErrorCatalogInterface, ErrorEntry
-from vibey.domain.errors import UnknownGate, UnknownProject, VibeyError
+from vibey.cli.engine.error_catalog import ErrorCatalog
+from vibey.cli.engine.interfaces.error_catalog_interface import ErrorCatalogInterface, ErrorEntry
+from vibey.domain.engine.errors import UnknownGate, UnknownProject, VibeyError
 
 
 def entry(**changes) -> ErrorEntry:
     base = dict(
-        qualname="vibey.domain.errors.UnknownProject",
+        qualname="vibey.domain.engine.errors.UnknownProject",
         title="No project has that id",
         cause="No project exists.",
         fix="List them.",
@@ -38,7 +38,7 @@ def test_a_code_is_found_whatever_its_case_or_padding() -> None:
 
 
 def test_an_abstract_base_has_no_code_and_is_never_found_by_one() -> None:
-    base = entry(qualname="vibey.domain.errors.VibeyError", code=None, abstract=True, fix="")
+    base = entry(qualname="vibey.domain.engine.errors.VibeyError", code=None, abstract=True, fix="")
     catalog = ErrorCatalog([base])
     assert catalog.entry_for(VibeyError) == base
     assert catalog.by_code("") is None

@@ -5,11 +5,11 @@ import json
 from datetime import UTC, datetime
 from uuid import UUID
 
-from vibey.application.dto import BudgetChange, HumanGateRecord, ProjectBudget
-from vibey.cli.budget import RESUME_UNDER_THE_STORED_CAPS, BudgetPresenter
-from vibey.cli.gate_answers import GATE_ANSWERS
-from vibey.domain.budget import BudgetLedger
-from vibey.domain.budget_caps import CapChange, CapField, CapHistoryEntry
+from vibey.application.engine.dto import BudgetChange, HumanGateRecord, ProjectBudget
+from vibey.cli.engine.budget import RESUME_UNDER_THE_STORED_CAPS, BudgetPresenter
+from vibey.cli.engine.gate_answers import GATE_ANSWERS
+from vibey.domain.engine.budget import BudgetLedger
+from vibey.domain.engine.budget_caps import CapChange, CapField, CapHistoryEntry
 
 PID = UUID("6f1c2a0e-0000-4000-8000-00000000b1d6")
 AT = datetime(2026, 9, 24, 15, 2, tzinfo=UTC)

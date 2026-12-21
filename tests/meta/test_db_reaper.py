@@ -468,7 +468,7 @@ def test_this_sessions_own_database_is_marked_and_held() -> None:
 
 def test_a_test_that_patches_asyncio_sleep_never_reaches_the_hold() -> None:
     """The worker's `--wait-for-project` test patches `asyncio.sleep` through
-    `vibey.cli.main.asyncio`, which is the module itself, to create a project. The hold's
+    `vibey.cli.engine.main.asyncio`, which is the module itself, to create a project. The hold's
     poll called it too: the project was created twice, and a side effect that raised ended
     the hold and freed the lock that keeps the reaper away from the session's database."""
     name = _worker_name()

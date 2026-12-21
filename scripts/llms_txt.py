@@ -36,8 +36,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from vibey_gh.book import NavReader
-from vibey_gh.config import load_config
+from vibey.infrastructure.gh.book import NavReader
+from vibey.infrastructure.gh.config import load_config
 
 try:
     from scripts.interfaces.llms_txt_interface import (

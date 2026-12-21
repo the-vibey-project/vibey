@@ -9,16 +9,16 @@ from uuid import UUID, uuid4
 
 import pytest
 
-from vibey.application.dto import ProjectRecord
-from vibey.domain.config import MediaConfig
-from vibey.domain.ledger import EventKind, LedgerEvent
-from vibey.domain.media import MediaArtifact, MediaAssetRecord, MediaAssetState
-from vibey.domain.phase import Phase
-from vibey.domain.visual import MediaModality
-from vibey.infrastructure.engines.worktree_files import UntrustedPathError
-from vibey.infrastructure.media.catalog import ConfiguredMediaCatalog
-from vibey.infrastructure.media.spend import LedgerMediaSpendRecorder
-from vibey.infrastructure.media.stores import FileMediaAssetStore, FileMediaCursorStore
+from vibey.application.engine.dto import ProjectRecord
+from vibey.domain.engine.config import MediaConfig
+from vibey.domain.engine.ledger import EventKind, LedgerEvent
+from vibey.domain.engine.media import MediaArtifact, MediaAssetRecord, MediaAssetState
+from vibey.domain.engine.phase import Phase
+from vibey.domain.engine.visual import MediaModality
+from vibey.infrastructure.engine.engines.worktree_files import UntrustedPathError
+from vibey.infrastructure.engine.media.catalog import ConfiguredMediaCatalog
+from vibey.infrastructure.engine.media.spend import LedgerMediaSpendRecorder
+from vibey.infrastructure.engine.media.stores import FileMediaAssetStore, FileMediaCursorStore
 
 PROJECT = uuid4()
 NOW = datetime.now(UTC)

@@ -24,12 +24,12 @@ os.environ.setdefault("USE_MOCK_BOOTSTRAP", "true")
 os.environ.setdefault("AZURE_BOOTSTRAP_ALLOW_RESET", "1")
 os.environ.setdefault("GRAPH_WEBHOOK_CLIENT_STATE", "demo-client-state-secret")
 
-from vibey_bootstrap.auth import (
+from vibey.infrastructure.bootstrap.auth import (
     WebhookDedup,
     install_graph_webhook_route,
 )
-from vibey_bootstrap.counters import _reset_counters, counter_snapshot
-from vibey_bootstrap.ratelimit import webhook_bucket
+from vibey.infrastructure.bootstrap.counters import _reset_counters, counter_snapshot
+from vibey.infrastructure.bootstrap.ratelimit import webhook_bucket
 
 
 def main() -> None:

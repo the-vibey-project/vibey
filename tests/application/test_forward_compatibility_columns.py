@@ -5,24 +5,24 @@ from uuid import UUID, uuid4
 import pytest
 
 from tests.application.fakes import FakeJobRepository
-from vibey.application.dto import EngineHealthRecord, JobRecord, PreflightResult
-from vibey.application.engine_health_service import EngineHealthService
-from vibey.application.engine_selector import EngineSelector
-from vibey.application.ports import Clock
-from vibey.application.review_demo_handler import (
+from vibey.application.engine.dto import EngineHealthRecord, JobRecord, PreflightResult
+from vibey.application.engine.engine_health_service import EngineHealthService
+from vibey.application.engine.engine_selector import EngineSelector
+from vibey.application.engine.ports import Clock
+from vibey.application.engine.review_demo_handler import (
     DesignSpecReader,
     PhaseLedger,
     ReviewArtifactWriter,
     ReviewDemoHandler,
 )
-from vibey.domain.capacity import Available
-from vibey.domain.circuit import CircuitState, UnrecognizedCircuitState
-from vibey.domain.effort import Effort
-from vibey.domain.engine import EngineId, UnrecognizedEngineId
-from vibey.domain.job import JobState
-from vibey.domain.ledger import EventKind, LedgerEvent, Provenance
-from vibey.domain.phase import Phase, UnrecognizedPhase
-from vibey.domain.spec import AcceptanceCriterion, DesignSpec
+from vibey.domain.engine.capacity import Available
+from vibey.domain.engine.circuit import CircuitState, UnrecognizedCircuitState
+from vibey.domain.engine.effort import Effort
+from vibey.domain.engine.engine import EngineId, UnrecognizedEngineId
+from vibey.domain.engine.job import JobState
+from vibey.domain.engine.ledger import EventKind, LedgerEvent, Provenance
+from vibey.domain.engine.phase import Phase, UnrecognizedPhase
+from vibey.domain.engine.spec import AcceptanceCriterion, DesignSpec
 
 NOW = datetime(2026, 9, 18, 12, 0, tzinfo=UTC)
 
@@ -110,8 +110,8 @@ async def test_engine_health_service_preserves_unrecognized_circuits() -> None:
 
 @pytest.mark.asyncio
 async def test_engine_selector_skips_unrecognized_engines_and_circuits() -> None:
-    from vibey.domain.engine import JobRequirement
-    from vibey.infrastructure.engines.descriptors import BY_ENGINE_ID
+    from vibey.domain.engine.engine import JobRequirement
+    from vibey.infrastructure.engine.engines.descriptors import BY_ENGINE_ID
 
     project_id = uuid4()
     # 1. Unknown engine record (line 122)
@@ -198,7 +198,7 @@ async def test_engine_selector_skips_unrecognized_engines_and_circuits() -> None
 
 @pytest.mark.asyncio
 async def test_review_demo_handler_skips_uninterpretable_events() -> None:
-    from vibey.application.worker import Success
+    from vibey.application.engine.worker import Success
 
     spec = DesignSpec(
         objective="Deliver notes app",
@@ -372,9 +372,9 @@ async def test_review_demo_handler_skips_uninterpretable_events() -> None:
 async def test_enqueue_design_interview_transitions_and_rejects_wrong_phase() -> None:
     from pathlib import Path
 
-    from vibey.application.dto import ProjectRecord
-    from vibey.application.project_kickoff import enqueue_design_interview
-    from vibey.domain.errors import UnknownProject, WrongPhase
+    from vibey.application.engine.dto import ProjectRecord
+    from vibey.application.engine.project_kickoff import enqueue_design_interview
+    from vibey.domain.engine.errors import UnknownProject, WrongPhase
 
     class FakeProjectStore:
         def __init__(self) -> None:

@@ -7,12 +7,12 @@ from uuid import UUID
 
 import pytest
 
-from vibey.domain.errors import ForeignBranchRefused
-from vibey.domain.worktree import WorktreeNaming
-from vibey.infrastructure.git.clean_env import CleanGitEnvSubprocessExecutor
-from vibey.infrastructure.git.integration_branch import IntegrationBranch
-from vibey.infrastructure.git.interfaces import GitIntegrationBranchInterface
-from vibey.infrastructure.git.worktree_manager import GitWorktreeManager
+from vibey.domain.engine.errors import ForeignBranchRefused
+from vibey.domain.engine.worktree import WorktreeNaming
+from vibey.infrastructure.engine.git.clean_env import CleanGitEnvSubprocessExecutor
+from vibey.infrastructure.engine.git.integration_branch import IntegrationBranch
+from vibey.infrastructure.engine.git.interfaces import GitIntegrationBranchInterface
+from vibey.infrastructure.engine.git.worktree_manager import GitWorktreeManager
 
 PROJECT = UUID("893c4fc1-542e-411e-a10a-3aef784b1540")
 OTHER = UUID("11111111-2222-3333-4444-555555555555")

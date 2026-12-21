@@ -14,13 +14,13 @@ from uuid import uuid4
 
 import pytest
 
-from vibey.application.dto import EngineEvent, RunHandle
-from vibey.domain.capacity import CreditsExhausted
-from vibey.domain.engine import EngineDescriptor, EngineId, IsolationLevel
-from vibey.domain.job import FailureClass
-from vibey.infrastructure.engines.classify import CREDITS_FIXTURES
-from vibey.infrastructure.engines.descriptors import CLAUDELOOP, CODEXLOOP, QWENLOOP
-from vibey.infrastructure.engines.loop_process_adapter import (
+from vibey.application.engine.dto import EngineEvent, RunHandle
+from vibey.domain.engine.capacity import CreditsExhausted
+from vibey.domain.engine.engine import EngineDescriptor, EngineId, IsolationLevel
+from vibey.domain.engine.job import FailureClass
+from vibey.infrastructure.engine.engines.classify import CREDITS_FIXTURES
+from vibey.infrastructure.engine.engines.descriptors import CLAUDELOOP, CODEXLOOP, QWENLOOP
+from vibey.infrastructure.engine.engines.loop_process_adapter import (
     EXIT_CODE_WIND_DOWN,
     MODEL_VOICE_CONTRACT,
     LoopProcessAdapter,
@@ -216,7 +216,7 @@ async def test_stop_detects_done_marker(tmp_path: Path) -> None:
 
 
 async def test_preflight_not_installed(tmp_path: Path) -> None:
-    from vibey.infrastructure.engines.descriptors import EngineDescriptor, EngineId
+    from vibey.infrastructure.engine.engines.descriptors import EngineDescriptor, EngineId
 
     fake_desc = EngineDescriptor(
         engine_id=EngineId.CLAUDELOOP,
@@ -653,7 +653,7 @@ async def test_tail_reads_once_more_at_terminal_status_so_a_final_line_is_not_lo
     Deterministic form of the race: the first read_new returns nothing, but by the time
     it returns the engine has appended a complete line and written the terminal status.
     """
-    from vibey.infrastructure.engines.events_tail import EventsTail
+    from vibey.infrastructure.engine.engines.events_tail import EventsTail
 
     adapter = LoopProcessAdapter(descriptor=CLAUDELOOP)
     run_dir = tmp_path / "test-run"
@@ -999,10 +999,10 @@ def test_stop_grace_must_be_a_real_bound() -> None:
 
 
 async def test_start_raises_process_error_on_spawn_failure(tmp_path: Path) -> None:
-    from vibey.application.dto import RunSpec
-    from vibey.domain.effort import Effort
-    from vibey.domain.engine import IsolationLevel
-    from vibey.infrastructure.engines.loop_process_adapter import ProcessError
+    from vibey.application.engine.dto import RunSpec
+    from vibey.domain.engine.effort import Effort
+    from vibey.domain.engine.engine import IsolationLevel
+    from vibey.infrastructure.engine.engines.loop_process_adapter import ProcessError
 
     fake_desc = CLAUDELOOP.__class__(
         engine_id=EngineId.CLAUDELOOP,
@@ -1270,9 +1270,9 @@ async def test_preflight_doctor_exception_falls_back_to_env(tmp_path: Path) -> N
 async def test_start_writes_plan_and_returns_handle(tmp_path: Path) -> None:
     import os
 
-    from vibey.application.dto import RunSpec
-    from vibey.domain.effort import Effort
-    from vibey.domain.engine import IsolationLevel
+    from vibey.application.engine.dto import RunSpec
+    from vibey.domain.engine.effort import Effort
+    from vibey.domain.engine.engine import IsolationLevel
 
     bin_dir = _make_fake_binary(tmp_path, "fakecli3", "sleep 60")
     old_path = os.environ.get("PATH", "")
@@ -1334,9 +1334,9 @@ async def test_start_writes_plan_and_returns_handle(tmp_path: Path) -> None:
 async def test_start_skips_plan_for_resume(tmp_path: Path) -> None:
     import os
 
-    from vibey.application.dto import RunSpec
-    from vibey.domain.effort import Effort
-    from vibey.domain.engine import IsolationLevel
+    from vibey.application.engine.dto import RunSpec
+    from vibey.domain.engine.effort import Effort
+    from vibey.domain.engine.engine import IsolationLevel
 
     bin_dir = _make_fake_binary(tmp_path, "fakecli4", "sleep 60")
     old_path = os.environ.get("PATH", "")
@@ -1637,7 +1637,7 @@ async def test_stop_writes_the_runner_control_contract(
 
 async def test_stop_handles_corrupt_snapshot_gracefully(tmp_path: Path) -> None:
     """When snapshot exists but re-read fails, stop() still returns."""
-    from vibey.application.dto import SnapshotRef
+    from vibey.application.engine.dto import SnapshotRef
 
     run_dir = tmp_path / "test-run"
     run_dir.mkdir(parents=True)
@@ -1822,7 +1822,7 @@ async def test_tail_reads_sovereign_completed_and_failed_as_the_verdict(tmp_path
     or {"type": "failed"}: the event's name is the verdict. Caught live by
     the ULTRA proof run -- every sovereign BUILD session read as "did not
     report completion"."""
-    from vibey.infrastructure.engines.descriptors import QWENLOOP
+    from vibey.infrastructure.engine.engines.descriptors import QWENLOOP
 
     adapter = LoopProcessAdapter(descriptor=QWENLOOP)
     run_dir = tmp_path / "test-run"
@@ -1868,7 +1868,7 @@ async def test_tail_never_overwrites_an_explicit_complete_key(tmp_path: Path) ->
 def test_isolate_python_env_strips_the_orchestrator_venv() -> None:
     """Engine sessions inheriting vibey's env pip-installed INTO vibey's
     own venv, twice, live -- shadowing modules for every later gate run."""
-    from vibey.infrastructure.engines.loop_process_adapter import isolate_python_env
+    from vibey.infrastructure.engine.engines.loop_process_adapter import isolate_python_env
 
     env = {
         "VIRTUAL_ENV": "/repo/.venv",
@@ -1893,7 +1893,7 @@ def test_isolate_python_env_strips_the_orchestrator_venv() -> None:
 
 
 def test_isolate_python_env_handles_missing_path_and_no_prefixes() -> None:
-    from vibey.infrastructure.engines.loop_process_adapter import isolate_python_env
+    from vibey.infrastructure.engine.engines.loop_process_adapter import isolate_python_env
 
     no_path = isolate_python_env({"VIRTUAL_ENV": "/v"}, venv_prefixes=("/v",))
     assert "PATH" not in no_path
@@ -1914,10 +1914,10 @@ async def test_start_spawns_the_engine_with_an_isolated_env(
 ) -> None:
     from unittest.mock import AsyncMock
 
-    from vibey.application.dto import RunSpec
-    from vibey.domain.effort import Effort
-    from vibey.domain.engine import IsolationLevel
-    from vibey.infrastructure.engines import loop_process_adapter as module
+    from vibey.application.engine.dto import RunSpec
+    from vibey.domain.engine.effort import Effort
+    from vibey.domain.engine.engine import IsolationLevel
+    from vibey.infrastructure.engine.engines import loop_process_adapter as module
 
     captured: dict[str, object] = {}
 
@@ -1956,10 +1956,10 @@ async def test_start_keeps_the_binary_name_when_it_is_not_on_path(
 ) -> None:
     from unittest.mock import AsyncMock
 
-    from vibey.application.dto import RunSpec
-    from vibey.domain.effort import Effort
-    from vibey.domain.engine import IsolationLevel
-    from vibey.infrastructure.engines import loop_process_adapter as module
+    from vibey.application.engine.dto import RunSpec
+    from vibey.domain.engine.effort import Effort
+    from vibey.domain.engine.engine import IsolationLevel
+    from vibey.infrastructure.engine.engines import loop_process_adapter as module
 
     captured: dict[str, object] = {}
 
@@ -2028,11 +2028,11 @@ async def test_start_layers_the_env_overlay_over_the_isolated_environment(
     an inherited value of the same name."""
     from unittest.mock import AsyncMock
 
-    from vibey.application.dto import RunSpec
-    from vibey.domain.effort import Effort
-    from vibey.domain.engine import IsolationLevel
-    from vibey.infrastructure.engines import loop_process_adapter as module
-    from vibey.infrastructure.engines.descriptors import QWENLOOP
+    from vibey.application.engine.dto import RunSpec
+    from vibey.domain.engine.effort import Effort
+    from vibey.domain.engine.engine import IsolationLevel
+    from vibey.infrastructure.engine.engines import loop_process_adapter as module
+    from vibey.infrastructure.engine.engines.descriptors import QWENLOOP
 
     captured: dict[str, object] = {}
 
@@ -2163,8 +2163,8 @@ async def test_preflight_uses_the_resolved_binary_and_isolated_environment(
 
 
 def test_claudeloop_local_classifies_through_claudeloops_own_vocabulary() -> None:
-    from vibey.domain.capacity import AuthenticationFailed
-    from vibey.infrastructure.engines.descriptors import CLAUDELOOP_LOCAL
+    from vibey.domain.engine.capacity import AuthenticationFailed
+    from vibey.infrastructure.engine.engines.descriptors import CLAUDELOOP_LOCAL
 
     adapter = LoopProcessAdapter(descriptor=CLAUDELOOP_LOCAL)
 
@@ -2272,10 +2272,10 @@ async def _captured_start_kwargs(
 ) -> dict[str, object]:
     from unittest.mock import AsyncMock
 
-    from vibey.application.dto import RunSpec
-    from vibey.domain.effort import Effort
-    from vibey.domain.engine import IsolationLevel
-    from vibey.infrastructure.engines import loop_process_adapter as module
+    from vibey.application.engine.dto import RunSpec
+    from vibey.domain.engine.effort import Effort
+    from vibey.domain.engine.engine import IsolationLevel
+    from vibey.infrastructure.engine.engines import loop_process_adapter as module
 
     captured: dict[str, object] = {}
 
@@ -2366,7 +2366,7 @@ def _worker_with_secrets(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.mark.parametrize(
     "descriptor",
-    __import__("vibey.infrastructure.engines.descriptors", fromlist=["x"]).ALL_DESCRIPTORS,
+    __import__("vibey.infrastructure.engine.engines.descriptors", fromlist=["x"]).ALL_DESCRIPTORS,
     ids=lambda d: d.engine_id.value,
 )
 async def test_every_spawn_of_every_engine_goes_through_the_one_builder(
@@ -2377,10 +2377,10 @@ async def test_every_spawn_of_every_engine_goes_through_the_one_builder(
     import subprocess
     from unittest.mock import AsyncMock, patch
 
-    from vibey.application.dto import RunSpec
-    from vibey.domain.effort import Effort
-    from vibey.domain.engine import EngineDescriptor, IsolationLevel
-    from vibey.infrastructure.engines import loop_process_adapter as module
+    from vibey.application.engine.dto import RunSpec
+    from vibey.domain.engine.effort import Effort
+    from vibey.domain.engine.engine import EngineDescriptor, IsolationLevel
+    from vibey.infrastructure.engine.engines import loop_process_adapter as module
 
     assert isinstance(descriptor, EngineDescriptor)
     _worker_with_secrets(monkeypatch)
@@ -2443,9 +2443,9 @@ async def test_a_real_engine_process_never_sees_the_queue_dsn(
     import os
     from dataclasses import replace
 
-    from vibey.application.dto import RunSpec
-    from vibey.domain.effort import Effort
-    from vibey.domain.engine import IsolationLevel
+    from vibey.application.engine.dto import RunSpec
+    from vibey.domain.engine.effort import Effort
+    from vibey.domain.engine.engine import IsolationLevel
 
     record = tmp_path / "env.names"
     bin_dir = _make_fake_binary(
@@ -2511,7 +2511,7 @@ def test_an_overlay_carrying_a_forbidden_name_is_refused_when_built() -> None:
 def test_applying_a_project_policy_rechecks_the_descriptor() -> None:
     from dataclasses import replace
 
-    from vibey.infrastructure.engines.engine_environment import EngineEnvironmentPolicy
+    from vibey.infrastructure.engine.engines.engine_environment import EngineEnvironmentPolicy
 
     adapter = LoopProcessAdapter(descriptor=CLAUDELOOP)
     applied = EngineEnvironmentPolicy(allow=("JAVA_HOME",)).applied_to(adapter)
@@ -2596,7 +2596,7 @@ async def test_a_reap_that_fails_is_reported_and_the_others_still_end(
 ) -> None:
     from structlog.testing import capture_logs
 
-    from vibey.infrastructure.process import ProcessReaper
+    from vibey.infrastructure.engine.process import ProcessReaper
 
     adapter = LoopProcessAdapter(descriptor=CLAUDELOOP)
     process, _child = await _session(adapter, tmp_path, "wait")
@@ -2627,7 +2627,7 @@ async def test_a_reap_that_fails_is_reported_and_the_others_still_end(
 def _fake_spawn(monkeypatch: pytest.MonkeyPatch) -> None:
     from unittest.mock import AsyncMock
 
-    from vibey.infrastructure.engines import loop_process_adapter as module
+    from vibey.infrastructure.engine.engines import loop_process_adapter as module
 
     async def fake_exec(*argv, **kwargs):  # type: ignore[no-untyped-def]
         process = AsyncMock()
@@ -2650,9 +2650,9 @@ class _RecordingSessionLog:
 async def test_start_tells_the_session_log_where_the_run_writes_its_events(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from vibey.application.dto import RunSpec
-    from vibey.domain.effort import Effort
-    from vibey.domain.engine import IsolationLevel
+    from vibey.application.engine.dto import RunSpec
+    from vibey.domain.engine.effort import Effort
+    from vibey.domain.engine.engine import IsolationLevel
 
     _fake_spawn(monkeypatch)
     sessions = _RecordingSessionLog()
@@ -2689,10 +2689,10 @@ async def test_the_default_session_log_writes_to_the_wire_log_only_when_it_is_on
 ) -> None:
     import json
 
-    from vibey.application.dto import RunSpec
-    from vibey.domain.effort import Effort
-    from vibey.domain.engine import IsolationLevel
-    from vibey.infrastructure.engines.wire_log import WIRE_LOG_ENV
+    from vibey.application.engine.dto import RunSpec
+    from vibey.domain.engine.effort import Effort
+    from vibey.domain.engine.engine import IsolationLevel
+    from vibey.infrastructure.engine.engines.wire_log import WIRE_LOG_ENV
 
     _fake_spawn(monkeypatch)
     wire = tmp_path / "wire.jsonl"
@@ -2741,7 +2741,7 @@ _SEARCH_WORKER = {
 def _capturing_spawn(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, object]]:
     from unittest.mock import AsyncMock
 
-    from vibey.infrastructure.engines import loop_process_adapter as module
+    from vibey.infrastructure.engine.engines import loop_process_adapter as module
 
     spawns: list[dict[str, object]] = []
 
@@ -2761,9 +2761,9 @@ def _capturing_spawn(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, object]]
 
 
 def _web_spec(tmp_path: Path, web: object):  # type: ignore[no-untyped-def]
-    from vibey.application.dto import RunSpec
-    from vibey.domain.effort import Effort
-    from vibey.domain.engine import IsolationLevel
+    from vibey.application.engine.dto import RunSpec
+    from vibey.domain.engine.effort import Effort
+    from vibey.domain.engine.engine import IsolationLevel
 
     return RunSpec(
         run_id=uuid4(),
@@ -2788,9 +2788,9 @@ def _no_search_backend(env: dict[str, str]) -> None:
 async def test_a_run_with_its_own_grant_gets_the_hub_and_its_token_file_and_nothing_else(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, descriptor: EngineDescriptor
 ) -> None:
-    from vibey.application.dto import RunWebAccess, SessionGrant
-    from vibey.domain.session_principal import SessionPrincipal
-    from vibey.infrastructure.engines.engine_environment import EngineEnvironmentPolicy
+    from vibey.application.engine.dto import RunWebAccess, SessionGrant
+    from vibey.domain.engine.session_principal import SessionPrincipal
+    from vibey.infrastructure.engine.engines.engine_environment import EngineEnvironmentPolicy
 
     spawns = _capturing_spawn(monkeypatch)
     run = uuid4()
@@ -2830,8 +2830,8 @@ async def test_a_run_with_its_own_grant_gets_the_hub_and_its_token_file_and_noth
 async def test_a_run_with_no_hub_is_marked_none_and_its_plan_says_why(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from vibey.application.dto import RunWebAccess
-    from vibey.domain.session_web_state import NO_HUB
+    from vibey.application.engine.dto import RunWebAccess
+    from vibey.domain.engine.session_web_state import NO_HUB
 
     spawns = _capturing_spawn(monkeypatch)
     spec = _web_spec(tmp_path, RunWebAccess("none", reason=NO_HUB))
@@ -2886,10 +2886,10 @@ async def test_a_launcher_runs_the_session_in_a_container_and_removes_it_on_stop
 ) -> None:
     from unittest.mock import AsyncMock
 
-    from vibey.application.dto import RunSpec
-    from vibey.domain.effort import Effort
-    from vibey.domain.engine import IsolationLevel
-    from vibey.infrastructure.engines import loop_process_adapter as module
+    from vibey.application.engine.dto import RunSpec
+    from vibey.domain.engine.effort import Effort
+    from vibey.domain.engine.engine import IsolationLevel
+    from vibey.infrastructure.engine.engines import loop_process_adapter as module
 
     captured: dict[str, object] = {}
 
@@ -2926,11 +2926,11 @@ async def test_a_launcher_runs_the_session_in_a_container_and_removes_it_on_stop
 async def test_a_spawn_that_fails_after_the_launcher_wrapped_removes_what_it_started(
     monkeypatch, tmp_path
 ) -> None:  # type: ignore[no-untyped-def]
-    from vibey.application.dto import RunSpec
-    from vibey.domain.effort import Effort
-    from vibey.domain.engine import IsolationLevel
-    from vibey.infrastructure.engines import loop_process_adapter as module
-    from vibey.infrastructure.engines.loop_process_adapter import ProcessError
+    from vibey.application.engine.dto import RunSpec
+    from vibey.domain.engine.effort import Effort
+    from vibey.domain.engine.engine import IsolationLevel
+    from vibey.infrastructure.engine.engines import loop_process_adapter as module
+    from vibey.infrastructure.engine.engines.loop_process_adapter import ProcessError
 
     async def refuses(*argv, **kwargs):  # type: ignore[no-untyped-def]
         raise OSError("no such file")
@@ -2954,11 +2954,11 @@ async def test_a_spawn_that_fails_after_the_launcher_wrapped_removes_what_it_sta
 async def test_a_launcher_that_cannot_kill_does_not_hide_the_spawn_failure(
     monkeypatch, tmp_path
 ) -> None:  # type: ignore[no-untyped-def]
-    from vibey.application.dto import RunSpec
-    from vibey.domain.effort import Effort
-    from vibey.domain.engine import IsolationLevel
-    from vibey.infrastructure.engines import loop_process_adapter as module
-    from vibey.infrastructure.engines.loop_process_adapter import ProcessError
+    from vibey.application.engine.dto import RunSpec
+    from vibey.domain.engine.effort import Effort
+    from vibey.domain.engine.engine import IsolationLevel
+    from vibey.infrastructure.engine.engines import loop_process_adapter as module
+    from vibey.infrastructure.engine.engines.loop_process_adapter import ProcessError
 
     async def refuses(*argv, **kwargs):  # type: ignore[no-untyped-def]
         raise OSError("no such file")

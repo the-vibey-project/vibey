@@ -15,31 +15,31 @@ import asyncpg
 import pytest
 from typer.testing import CliRunner
 
-from vibey.application.ledger_publication import (
+from vibey.application.engine.ledger_publication import (
     LedgerShard,
     LedgerSitePlan,
     ShardHeader,
     ShardHolding,
 )
-from vibey.bootstrap import AppResources, build_app, database_url
-from vibey.cli.interfaces import (
+from vibey.bootstrap.engine.bootstrap import AppResources, build_app, database_url
+from vibey.cli.engine.interfaces import (
     LedgerExportCommandInterface,
     LedgerSiteCommandInterface,
     PublicationPresenterInterface,
 )
-from vibey.cli.ledger_publication import (
+from vibey.cli.engine.ledger_publication import (
     LEDGER_EXPORT,
     LEDGER_SITE,
     PRESENTER,
     LedgerExportCommand,
 )
-from vibey.cli.main import app
-from vibey.domain.engine import EngineId
-from vibey.domain.ledger import EventKind, LedgerEvent, Provenance, digest_event
-from vibey.domain.ledger_chain import LEDGER_CHAIN
-from vibey.domain.phase import Phase
-from vibey.domain.publication_policy import TrimCounts, WithheldReason
-from vibey.infrastructure.engines.tailer import LedgerEventDraft
+from vibey.cli.engine.main import app
+from vibey.domain.engine.engine import EngineId
+from vibey.domain.engine.ledger import EventKind, LedgerEvent, Provenance, digest_event
+from vibey.domain.engine.ledger_chain import LEDGER_CHAIN
+from vibey.domain.engine.phase import Phase
+from vibey.domain.engine.publication_policy import TrimCounts, WithheldReason
+from vibey.infrastructure.engine.engines.tailer import LedgerEventDraft
 
 # See tests/cli/test_operational_commands.py: CI's GITHUB_ACTIONS makes typer
 # embed ANSI codes in help and errors; plain substring checks need it off.

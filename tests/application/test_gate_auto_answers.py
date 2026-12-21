@@ -10,9 +10,9 @@ from uuid import UUID, uuid4
 from tests.application.fakes import FakeHumanGateRepository
 from tests.application.test_gate_notices import NOW, _Clock, _gate, _gates, _Logger
 from tests.application.test_gate_timeouts import _Answers
-from vibey.application.gate_auto_answers import GATE_AUTO_ANSWER_ACTOR, GateAutoAnswerSweep
-from vibey.application.interfaces import GateAutoAnswerSweepInterface
-from vibey.domain.gate_auto_answer import GateAutoAnswerPolicy
+from vibey.application.engine.gate_auto_answers import GATE_AUTO_ANSWER_ACTOR, GateAutoAnswerSweep
+from vibey.application.engine.interfaces import GateAutoAnswerSweepInterface
+from vibey.domain.engine.gate_auto_answer import GateAutoAnswerPolicy
 
 PROJECT = uuid4()
 

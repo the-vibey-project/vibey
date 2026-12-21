@@ -5,14 +5,14 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from vibey.domain.capacity import (
+from vibey.domain.engine.capacity import (
     AuthenticationFailed,
     Available,
     CapacityState,
     CreditsExhausted,
     WindowExhausted,
 )
-from vibey.domain.circuit import (
+from vibey.domain.engine.circuit import (
     ENGINE_FAILURE_POLICY,
     ENGINE_FAILURE_PROBE_BASE,
     ENGINE_FAILURE_PROBE_CAP,
@@ -22,7 +22,7 @@ from vibey.domain.circuit import (
     EngineFailurePolicy,
     schedule_probe,
 )
-from vibey.domain.interfaces import EngineFailurePolicyInterface
+from vibey.domain.engine.interfaces import EngineFailurePolicyInterface
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
 

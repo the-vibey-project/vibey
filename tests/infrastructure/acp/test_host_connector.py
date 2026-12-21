@@ -16,10 +16,10 @@ from pathlib import Path
 
 import pytest
 
-from vibey.application.acp.interfaces.host_connector_interface import HostConnectorInterface
-from vibey.domain.host_clients import HOST_CLIENT_CATALOG
-from vibey.infrastructure.acp.host_connector import HostConnector
-from vibey.infrastructure.mcp.host_installer import HostInstaller
+from vibey.application.engine.acp.interfaces.host_connector_interface import HostConnectorInterface
+from vibey.domain.engine.host_clients import HOST_CLIENT_CATALOG
+from vibey.infrastructure.engine.acp.host_connector import HostConnector
+from vibey.infrastructure.engine.mcp.host_installer import HostInstaller
 
 VERSION = "9.9.9"
 

@@ -9,14 +9,14 @@ from uuid import uuid4
 
 import pytest
 
-from vibey.application.dto import ProjectRecord
-from vibey.domain.errors import WrongPhase
-from vibey.domain.ledger import EventKind
-from vibey.domain.phase import Phase, UnrecognizedPhase
-from vibey.infrastructure.db.interfaces.ultra_control_store_interface import (
+from vibey.application.engine.dto import ProjectRecord
+from vibey.domain.engine.errors import WrongPhase
+from vibey.domain.engine.ledger import EventKind
+from vibey.domain.engine.phase import Phase, UnrecognizedPhase
+from vibey.infrastructure.engine.db.interfaces.ultra_control_store_interface import (
     PostgresUltraControlStoreInterface,
 )
-from vibey.infrastructure.db.ultra_control_store import PostgresUltraControlStore
+from vibey.infrastructure.engine.db.ultra_control_store import PostgresUltraControlStore
 
 NOW = datetime(2026, 9, 25, tzinfo=UTC)
 

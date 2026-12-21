@@ -7,11 +7,11 @@ from pathlib import Path
 
 import pytest
 
-from vibey.application.interfaces.trusted_table_reader_interface import (
+from vibey.application.engine.interfaces.trusted_table_reader_interface import (
     TrustedTableReaderInterface,
 )
-from vibey.domain.config import ConfigError
-from vibey.infrastructure.trusted_table_reader import (
+from vibey.domain.engine.config import ConfigError
+from vibey.infrastructure.engine.trusted_table_reader import (
     MAX_CONFIG_BYTES,
     TomlTrustedTableReader,
 )

@@ -11,10 +11,10 @@ from __future__ import annotations
 import typer
 from typer.testing import CliRunner
 
-from vibey.cli.command_examples import EXAMPLES, REQUIRED, CommandExamples, Example
-from vibey.cli.help_layout import EPILOG
-from vibey.cli.interfaces.command_examples_interface import CommandExamplesInterface
-from vibey.cli.main import app
+from vibey.cli.engine.command_examples import EXAMPLES, REQUIRED, CommandExamples, Example
+from vibey.cli.engine.help_layout import EPILOG
+from vibey.cli.engine.interfaces.command_examples_interface import CommandExamplesInterface
+from vibey.cli.engine.main import app
 
 runner = CliRunner(env={"_TYPER_FORCE_DISABLE_TERMINAL": "1", "COLUMNS": "120", "NO_COLOR": "1"})
 

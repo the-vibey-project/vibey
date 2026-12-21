@@ -1,7 +1,7 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 import pytest
 
-from vibey.domain.command_guard import (
+from vibey.domain.engine.command_guard import (
     CommandClassifier,
     CommandSecurityPolicy,
     CommandSeverity,
@@ -9,7 +9,7 @@ from vibey.domain.command_guard import (
     DestructiveCommandBlocked,
     scan_command,
 )
-from vibey.domain.interfaces.command_guard_interface import CommandClassifierInterface
+from vibey.domain.engine.interfaces.command_guard_interface import CommandClassifierInterface
 
 
 def test_command_guard_detects_git_destructive() -> None:

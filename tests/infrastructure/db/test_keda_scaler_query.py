@@ -26,8 +26,8 @@ import asyncpg
 import pytest
 import yaml
 
-from vibey.infrastructure.db.job_repository import _CLAIMABLE, PostgresJobRepository
-from vibey.infrastructure.db.project_repository import PostgresProjectRepository
+from vibey.infrastructure.engine.db.job_repository import _CLAIMABLE, PostgresJobRepository
+from vibey.infrastructure.engine.db.project_repository import PostgresProjectRepository
 
 GOLDEN = Path(__file__).resolve().parents[3] / "deploy" / "helm" / "golden"
 # The project id the keda-project profile binds (render.sh's PROJECT).
@@ -150,7 +150,7 @@ def test_the_scaler_counts_exactly_the_phases_the_claim_takes() -> None:
     two together so a new phase cannot reach one and not the other."""
     import re
 
-    from vibey.infrastructure.db.job_repository import KNOWN_PHASES
+    from vibey.infrastructure.engine.db.job_repository import KNOWN_PHASES
 
     for profile in ("keda-project", "keda-latest"):
         listed = re.search(r"j\.phase::text IN \(([^)]*)\)", _scaler_query(profile))

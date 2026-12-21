@@ -9,16 +9,16 @@ from collections.abc import Sequence
 from pathlib import Path, PurePosixPath
 
 import pytest
-from vibey_runners.common.capabilities.lock import CapabilityLock
-from vibey_runners.common.capabilities.tree_record import TreeRecord
 
-from vibey.domain.marketplace_source import MARKETPLACE_SOURCE_RULE
-from vibey.infrastructure.loops.interfaces.marketplace_fetcher_interface import (
+from vibey.capabilities.runners.lock import CapabilityLock
+from vibey.capabilities.runners.tree_record import TreeRecord
+from vibey.domain.engine.marketplace_source import MARKETPLACE_SOURCE_RULE
+from vibey.infrastructure.engine.loops.interfaces.marketplace_fetcher_interface import (
     MarketplaceFetcherInterface,
 )
-from vibey.infrastructure.loops.local_marketplace_copier import LocalMarketplaceCopier
-from vibey.infrastructure.loops.marketplace_fetch_error import MarketplaceFetchError
-from vibey.infrastructure.loops.records import FetchResult
+from vibey.infrastructure.engine.loops.local_marketplace_copier import LocalMarketplaceCopier
+from vibey.infrastructure.engine.loops.marketplace_fetch_error import MarketplaceFetchError
+from vibey.infrastructure.engine.loops.records import FetchResult
 
 
 def _marketplace(root: Path) -> Path:

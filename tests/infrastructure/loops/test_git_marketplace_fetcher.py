@@ -14,16 +14,16 @@ from pathlib import Path
 
 import pytest
 
-from vibey.domain.marketplace_source import MARKETPLACE_SOURCE_RULE, MarketplaceSource
-from vibey.infrastructure.loops.git_marketplace_fetcher import (
+from vibey.domain.engine.marketplace_source import MARKETPLACE_SOURCE_RULE, MarketplaceSource
+from vibey.infrastructure.engine.loops.git_marketplace_fetcher import (
     ALLOWED_PROTOCOLS,
     GitMarketplaceFetcher,
 )
-from vibey.infrastructure.loops.interfaces.marketplace_fetcher_interface import (
+from vibey.infrastructure.engine.loops.interfaces.marketplace_fetcher_interface import (
     MarketplaceFetcherInterface,
 )
-from vibey.infrastructure.loops.marketplace_fetch_error import MarketplaceFetchError
-from vibey.infrastructure.loops.records import FetchResult
+from vibey.infrastructure.engine.loops.marketplace_fetch_error import MarketplaceFetchError
+from vibey.infrastructure.engine.loops.records import FetchResult
 
 COMMIT = "0123456789abcdef0123456789abcdef01234567"
 HTTPS = MARKETPLACE_SOURCE_RULE.classify("https://example.test/acme.git")
@@ -285,7 +285,7 @@ def test_a_staging_folder_that_already_exists_is_refused(tmp_path: Path) -> None
 
 
 def test_the_default_runner_is_the_bounded_one() -> None:
-    from vibey.infrastructure.loops.bounded_process_runner import BoundedProcessRunner
+    from vibey.infrastructure.engine.loops.bounded_process_runner import BoundedProcessRunner
 
     runner = GitMarketplaceFetcher()._runner  # noqa: SLF001
     assert isinstance(getattr(runner, "__self__", None), BoundedProcessRunner)

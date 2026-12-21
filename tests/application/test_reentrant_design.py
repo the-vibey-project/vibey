@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 from tests.application.fakes import FakeHumanGateRepository, FakeJobRepository, make_job
-from vibey.application.design import (
+from vibey.application.engine.design import (
     DESIGN_STAGES,
     REENTRANT_DESIGN_STAGES,
     DesignEvent,
@@ -12,10 +12,10 @@ from vibey.application.design import (
     QuestionBatch,
     stages_for_cycle,
 )
-from vibey.application.design_handler import DesignInterviewHandler
-from vibey.application.worker import Park, Success
-from vibey.domain.engine import EngineId
-from vibey.domain.phase import Phase
+from vibey.application.engine.design_handler import DesignInterviewHandler
+from vibey.application.engine.worker import Park, Success
+from vibey.domain.engine.engine import EngineId
+from vibey.domain.engine.phase import Phase
 
 
 class FixedClock:

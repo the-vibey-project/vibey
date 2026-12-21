@@ -14,15 +14,15 @@ from pathlib import Path
 import pytest
 
 from tests.fakes.host import FakeCommandExecutor
-from vibey.domain.local_stack import PackageSource, PackageSpec
-from vibey.infrastructure.host_packages import (
+from vibey.domain.engine.local_stack import PackageSource, PackageSpec
+from vibey.infrastructure.engine.host_packages import (
     HOMEBREW_REQUIRED,
     CommandResult,
     HostOs,
     HostPackageRunner,
     SubprocessCommandExecutor,
 )
-from vibey.infrastructure.interfaces.host_packages_interface import (
+from vibey.infrastructure.engine.interfaces.host_packages_interface import (
     CommandExecutorInterface,
     HostPackageRunnerInterface,
 )

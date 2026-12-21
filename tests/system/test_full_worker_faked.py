@@ -19,18 +19,18 @@ from uuid import UUID
 import asyncpg
 import pytest
 
-from vibey.application.design_acceptance import DesignAcceptanceService
-from vibey.application.dto import EnqueueRequest
-from vibey.bootstrap import build_app, build_full_worker, database_url
-from vibey.domain.job import JobState, idempotency_key
-from vibey.domain.phase import Phase, VisualDecision
-from vibey.infrastructure.azure.adapter import InMemoryAzureClientAdapter
-from vibey.infrastructure.deploy.state_repository import FileDeploymentStateRepository
-from vibey.infrastructure.engines.descriptors import BY_ENGINE_ID
-from vibey.infrastructure.engines.scripted import ScriptedEngine
-from vibey.infrastructure.engines.scripted_decompose import ScriptedWorkPlanProducer
-from vibey.infrastructure.engines.scripted_design import ScriptedDesignProvider
-from vibey.infrastructure.engines.scripted_visual import ScriptedVisualProvider
+from vibey.application.engine.design_acceptance import DesignAcceptanceService
+from vibey.application.engine.dto import EnqueueRequest
+from vibey.bootstrap.engine.bootstrap import build_app, build_full_worker, database_url
+from vibey.domain.engine.job import JobState, idempotency_key
+from vibey.domain.engine.phase import Phase, VisualDecision
+from vibey.infrastructure.engine.azure.adapter import InMemoryAzureClientAdapter
+from vibey.infrastructure.engine.deploy.state_repository import FileDeploymentStateRepository
+from vibey.infrastructure.engine.engines.descriptors import BY_ENGINE_ID
+from vibey.infrastructure.engine.engines.scripted import ScriptedEngine
+from vibey.infrastructure.engine.engines.scripted_decompose import ScriptedWorkPlanProducer
+from vibey.infrastructure.engine.engines.scripted_design import ScriptedDesignProvider
+from vibey.infrastructure.engine.engines.scripted_visual import ScriptedVisualProvider
 
 pytestmark = pytest.mark.system
 

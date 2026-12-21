@@ -8,12 +8,12 @@ from pathlib import Path
 
 import pytest
 
-from vibey.domain.config import ConfigError
-from vibey.domain.web_tools import WebToolSettings
-from vibey.infrastructure.web.interfaces.web_settings_loader_interface import (
+from vibey.domain.engine.config import ConfigError
+from vibey.domain.engine.web_tools import WebToolSettings
+from vibey.infrastructure.engine.web.interfaces.web_settings_loader_interface import (
     WebToolSettingsLoaderInterface,
 )
-from vibey.infrastructure.web.web_settings_loader import WEB_SETTINGS, WebToolSettingsLoader
+from vibey.infrastructure.engine.web.web_settings_loader import WEB_SETTINGS, WebToolSettingsLoader
 
 
 def _file(folder: Path, name: str, text: str) -> Path:

@@ -11,8 +11,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 from tests.infrastructure.test_sovereign_surfaces import _InForcePreparer, _mock_pool
-from vibey.bootstrap import AppResources, build_app
-from vibey.domain.config import (
+from vibey.bootstrap.engine.bootstrap import AppResources, build_app
+from vibey.domain.engine.config import (
     DEFAULT_SURFACE_ADAPTER_TIMEOUT_SECONDS,
     BlobConfig,
     BusConfig,
@@ -77,9 +77,12 @@ def _database() -> tuple[object, ...]:
     migrator.apply = AsyncMock()
     return (
         patch("asyncpg.create_pool", new=AsyncMock(return_value=_mock_pool())),
-        patch("vibey.bootstrap.PostgresMigrator", **{"from_environ.return_value": migrator}),
-        patch("vibey.bootstrap.SchemaPreparer", new=_InForcePreparer),
-        patch("vibey.bootstrap.database_url", return_value="postgresql://x"),
+        patch(
+            "vibey.bootstrap.engine.bootstrap.PostgresMigrator",
+            **{"from_environ.return_value": migrator},
+        ),
+        patch("vibey.bootstrap.engine.bootstrap.SchemaPreparer", new=_InForcePreparer),
+        patch("vibey.bootstrap.engine.bootstrap.database_url", return_value="postgresql://x"),
     )
 
 

@@ -21,12 +21,12 @@ from acp.schema import (
 )
 from acp_wire import assert_wire_exact
 
-from vibey.domain.acp.interfaces.session_replay_interface import AcpSessionReplayInterface
-from vibey.domain.acp.protocol import ToolCallStatus, ToolKind
-from vibey.domain.acp.session_log import STORED_EVENT_BYTES, SessionEventKind
-from vibey.domain.acp.session_replay import SESSION_REPLAY, AcpSessionReplay
-from vibey.domain.acp.untrusted_text import UNTRUSTED_TEXT
-from vibey.domain.acp.update_mapper import AcpUpdateMapper
+from vibey.domain.engine.acp.interfaces.session_replay_interface import AcpSessionReplayInterface
+from vibey.domain.engine.acp.protocol import ToolCallStatus, ToolKind
+from vibey.domain.engine.acp.session_log import STORED_EVENT_BYTES, SessionEventKind
+from vibey.domain.engine.acp.session_replay import SESSION_REPLAY, AcpSessionReplay
+from vibey.domain.engine.acp.untrusted_text import UNTRUSTED_TEXT
+from vibey.domain.engine.acp.update_mapper import AcpUpdateMapper
 
 REPLAY = AcpSessionReplay()
 MAPPER = AcpUpdateMapper()

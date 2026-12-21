@@ -22,8 +22,8 @@ from unittest.mock import MagicMock, patch
 os.environ.setdefault("USE_MOCK_BOOTSTRAP", "true")
 os.environ.setdefault("AZURE_BOOTSTRAP_ALLOW_RESET", "1")
 
-from vibey_bootstrap.counters import _reset_counters, counter_snapshot
-from vibey_bootstrap.sb_lock import (
+from vibey.infrastructure.bootstrap.counters import _reset_counters, counter_snapshot
+from vibey.infrastructure.bootstrap.sb_lock import (
     DEFAULT_MAX_LOCK_RENEWAL_SECONDS,
     ManagedLock,
     lock_for_process,
@@ -45,19 +45,21 @@ def main() -> None:
             renewer_calls.append("close()")
 
     # ── 1. Context-manager form ────────────────────────────────────────
-    with patch(
-        "vibey_bootstrap.sb_lock._new_auto_lock_renewer",
-        return_value=FakeRenewer(),
+    with (
+        patch(
+            "vibey.infrastructure.bootstrap.sb_lock._new_auto_lock_renewer",
+            return_value=FakeRenewer(),
+        ),
+        lock_for_process(MagicMock(name="receiver"), MagicMock(name="msg")),
     ):
-        with lock_for_process(MagicMock(name="receiver"), MagicMock(name="msg")):
-            # Imagine a 30+ second AI call here
-            pass
+        # Imagine a 30+ second AI call here
+        pass
     print(f"ctx-manager:  renewer calls = {renewer_calls}")
 
     # ── 2. Closes on exception too ─────────────────────────────────────
     renewer_calls.clear()
     with patch(
-        "vibey_bootstrap.sb_lock._new_auto_lock_renewer",
+        "vibey.infrastructure.bootstrap.sb_lock._new_auto_lock_renewer",
         return_value=FakeRenewer(),
     ):
         try:
@@ -69,7 +71,7 @@ def main() -> None:
 
     # ── 3. Construction failure swallowed ──────────────────────────────
     with patch(
-        "vibey_bootstrap.sb_lock._new_auto_lock_renewer",
+        "vibey.infrastructure.bootstrap.sb_lock._new_auto_lock_renewer",
         side_effect=RuntimeError("AutoLockRenewer init failed"),
     ):
         # Block must still run even though renewer setup failed
@@ -81,7 +83,7 @@ def main() -> None:
     # ── 4. ManagedLock OO variant ──────────────────────────────────────
     renewer_calls.clear()
     with patch(
-        "vibey_bootstrap.sb_lock._new_auto_lock_renewer",
+        "vibey.infrastructure.bootstrap.sb_lock._new_auto_lock_renewer",
         return_value=FakeRenewer(),
     ):
         lock = ManagedLock(

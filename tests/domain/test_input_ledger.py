@@ -6,14 +6,14 @@ from __future__ import annotations
 
 import pytest
 
-from vibey.domain.input_ledger import (
+from vibey.domain.engine.input_ledger import (
     INPUT_LEDGER,
     InputLedger,
     RecordedInput,
     RecordedInputs,
 )
-from vibey.domain.interfaces.input_ledger_interface import InputLedgerInterface
-from vibey.domain.run_input import RUN_INPUT_RULE, RunInput, digest_of
+from vibey.domain.engine.interfaces.input_ledger_interface import InputLedgerInterface
+from vibey.domain.engine.run_input import RUN_INPUT_RULE, RunInput, digest_of
 
 D1, D2 = digest_of(b"one"), digest_of(b"two")
 

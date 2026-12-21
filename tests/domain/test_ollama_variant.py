@@ -3,8 +3,8 @@
 
 import pytest
 
-from vibey.domain.interfaces.ollama_variant_interface import OllamaVariantPolicyInterface
-from vibey.domain.ollama_variant import (
+from vibey.domain.engine.interfaces.ollama_variant_interface import OllamaVariantPolicyInterface
+from vibey.domain.engine.ollama_variant import (
     ARCH_OLLAMA_PACKAGES,
     OLLAMA_VARIANTS,
     GpuVendor,

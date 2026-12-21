@@ -22,13 +22,13 @@ from uuid import UUID, uuid4
 import pytest
 from platformdirs import user_state_path
 
-import vibey.bootstrap as bootstrap
-from vibey.application.dto import ProjectRecord
-from vibey.application.run_inputs_service import RunInputsService
-from vibey.domain.config import ConfigError
-from vibey.domain.phase import Phase
-from vibey.domain.run_input import RunInputsSettings
-from vibey.infrastructure.user_state_folder import UserStateFolder
+import vibey.bootstrap.engine.bootstrap as bootstrap
+from vibey.application.engine.dto import ProjectRecord
+from vibey.application.engine.run_inputs_service import RunInputsService
+from vibey.domain.engine.config import ConfigError
+from vibey.domain.engine.phase import Phase
+from vibey.domain.engine.run_input import RunInputsSettings
+from vibey.infrastructure.engine.user_state_folder import UserStateFolder
 
 AT = datetime(2026, 11, 23, tzinfo=UTC)
 
@@ -140,7 +140,7 @@ def test_vibey_inputs_composes_through_run_inputs_service(
 def test_the_location_is_the_persons_own_inputs_table(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from vibey.domain.run_input import InputStoreLocation
+    from vibey.domain.engine.run_input import InputStoreLocation
 
     config = tmp_path / "vibey.toml"
     monkeypatch.setattr(bootstrap, "acp_user_config", lambda: config)
@@ -150,8 +150,10 @@ def test_the_location_is_the_persons_own_inputs_table(
 
 
 def test_store_local_with_store_dir_uses_that_folder(tmp_path: Path) -> None:
-    from vibey.domain.run_input import InputStoreLocation
-    from vibey.infrastructure.inputs.hash_addressed_input_store import HashAddressedInputStore
+    from vibey.domain.engine.run_input import InputStoreLocation
+    from vibey.infrastructure.engine.inputs.hash_addressed_input_store import (
+        HashAddressedInputStore,
+    )
 
     resources, _ = _resources(tmp_path)
     folder = tmp_path / "named" / "inputs"
@@ -163,7 +165,9 @@ def test_store_local_with_store_dir_uses_that_folder(tmp_path: Path) -> None:
 def test_store_local_without_store_dir_is_the_state_folder(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from vibey.infrastructure.inputs.hash_addressed_input_store import HashAddressedInputStore
+    from vibey.infrastructure.engine.inputs.hash_addressed_input_store import (
+        HashAddressedInputStore,
+    )
 
     root = tmp_path / "state" / "inputs"
     monkeypatch.setattr(bootstrap, "run_inputs_root", lambda: root)
@@ -178,7 +182,7 @@ SEAWEED_ENDPOINT = "https://files.example.test:8333"
 
 
 def _seaweed() -> Any:
-    from vibey.domain.run_input import InputStoreLocation
+    from vibey.domain.engine.run_input import InputStoreLocation
 
     return InputStoreLocation(
         kind="seaweedfs",
@@ -194,8 +198,8 @@ def _seaweed() -> Any:
 def test_store_seaweedfs_composes_the_seaweedfs_store_with_the_shared_signer(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from vibey.infrastructure.blob.s3_request_signer import S3RequestSigner
-    from vibey.infrastructure.inputs.seaweedfs_input_store import SeaweedFsInputStore
+    from vibey.infrastructure.engine.blob.s3_request_signer import S3RequestSigner
+    from vibey.infrastructure.engine.inputs.seaweedfs_input_store import SeaweedFsInputStore
 
     monkeypatch.setenv("P3C_TEST_ACCESS", "FAKEACCESS")
     monkeypatch.setenv("P3C_TEST_SECRET", "fake-secret-sentinel")

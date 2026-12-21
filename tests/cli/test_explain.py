@@ -5,10 +5,10 @@ from __future__ import annotations
 
 from typer.testing import CliRunner
 
-from vibey.cli.error_catalog import ErrorCatalog
-from vibey.cli.explain import PAGE, ErrorExplainer
-from vibey.cli.interfaces.explainer_interface import ErrorExplainerInterface
-from vibey.cli.main import app
+from vibey.cli.engine.error_catalog import ErrorCatalog
+from vibey.cli.engine.explain import PAGE, ErrorExplainer
+from vibey.cli.engine.interfaces.explainer_interface import ErrorExplainerInterface
+from vibey.cli.engine.main import app
 
 runner = CliRunner(env={"_TYPER_FORCE_DISABLE_TERMINAL": "1"})
 

@@ -4,11 +4,11 @@ from uuid import uuid4
 
 import asyncpg
 
-from vibey.domain.ledger import EventKind
-from vibey.domain.phase import Phase
-from vibey.infrastructure.db.ledger_repository import PostgresLedgerRepository
-from vibey.infrastructure.db.project_repository import PostgresProjectRepository
-from vibey.infrastructure.db.review_ledger import PostgresReviewLedger
+from vibey.domain.engine.ledger import EventKind
+from vibey.domain.engine.phase import Phase
+from vibey.infrastructure.engine.db.ledger_repository import PostgresLedgerRepository
+from vibey.infrastructure.engine.db.project_repository import PostgresProjectRepository
+from vibey.infrastructure.engine.db.review_ledger import PostgresReviewLedger
 
 
 async def test_postgres_review_ledger(migrated_pool: asyncpg.Pool, tmp_path: Path) -> None:

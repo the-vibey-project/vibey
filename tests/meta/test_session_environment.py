@@ -36,27 +36,27 @@ from uuid import uuid4
 
 import pytest
 
-import vibey.bootstrap as bootstrap
-from vibey.application.dto import RunSpec, RunWebAccess
-from vibey.application.web_connector import WebConnector
-from vibey.domain.effort import Effort
-from vibey.domain.engine import EngineDescriptor, IsolationLevel
-from vibey.domain.no_web_reasons import NO_WEB_REASONS
-from vibey.domain.session_web_state import (
+import vibey.bootstrap.engine.bootstrap as bootstrap
+from vibey.application.engine.dto import RunSpec, RunWebAccess
+from vibey.application.engine.web_connector import WebConnector
+from vibey.domain.engine.effort import Effort
+from vibey.domain.engine.engine import EngineDescriptor, IsolationLevel
+from vibey.domain.engine.no_web_reasons import NO_WEB_REASONS
+from vibey.domain.engine.session_web_state import (
     HUB_URL_VARIABLE,
     NO_HUB,
     NO_RUN_FOLDER,
     STATE_VARIABLE,
     TOKEN_FILE_VARIABLE,
 )
-from vibey.infrastructure.engines import engine_environment as engine_environment_module
-from vibey.infrastructure.engines import loop_process_adapter as adapter_module
-from vibey.infrastructure.engines.descriptors import ALL_DESCRIPTORS
-from vibey.infrastructure.engines.engine_environment import EngineEnvironmentPolicy
-from vibey.infrastructure.engines.local_engines import LocalEndpointEnvironment
-from vibey.infrastructure.engines.loop_process_adapter import LoopProcessAdapter
-from vibey.infrastructure.engines.session_web_overlay import SESSION_WEB_OVERLAY
-from vibey.infrastructure.web.search import BRAVE_KEY_NAMES, SEARXNG_URL_ENV
+from vibey.infrastructure.engine.engines import engine_environment as engine_environment_module
+from vibey.infrastructure.engine.engines import loop_process_adapter as adapter_module
+from vibey.infrastructure.engine.engines.descriptors import ALL_DESCRIPTORS
+from vibey.infrastructure.engine.engines.engine_environment import EngineEnvironmentPolicy
+from vibey.infrastructure.engine.engines.local_engines import LocalEndpointEnvironment
+from vibey.infrastructure.engine.engines.loop_process_adapter import LoopProcessAdapter
+from vibey.infrastructure.engine.engines.session_web_overlay import SESSION_WEB_OVERLAY
+from vibey.infrastructure.engine.web.search import BRAVE_KEY_NAMES, SEARXNG_URL_ENV
 
 HUB: Final = "http://127.0.0.1:8765"
 VIBEY: Final = "/opt/vibey/bin/vibey"
@@ -365,7 +365,7 @@ def test_the_check_itself_names_each_forbidden_name(name: str) -> None:
 def test_a_project_asking_for_isolation_the_worker_cannot_give_gets_no_worker() -> None:
     """`vm` needs its template and Lima, `container` its images: the worker refuses to build,
     before any session starts, rather than run the project unisolated."""
-    from vibey import bootstrap
+    from vibey.bootstrap.engine import bootstrap
 
     for isolation, message in (
         ({"level": "vm"}, "isolation.vm_template is required"),

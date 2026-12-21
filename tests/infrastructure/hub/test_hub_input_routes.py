@@ -12,22 +12,22 @@ import httpx
 import pytest
 from fastapi import FastAPI
 
-from vibey.application.dto import HubPrincipal
-from vibey.application.hub.hub_inputs_service import HubInputsService
-from vibey.application.hub.interfaces.hub_inputs_service_interface import (
+from vibey.application.engine.dto import HubPrincipal
+from vibey.application.engine.hub.hub_inputs_service import HubInputsService
+from vibey.application.engine.hub.interfaces.hub_inputs_service_interface import (
     HubInputsServiceInterface,
 )
-from vibey.domain.errors import (
+from vibey.domain.engine.errors import (
     InputStoreError,
     InputStoreUnavailable,
     RunInputRefused,
     UnknownProject,
 )
-from vibey.domain.hub_binding import HUB_BINDING
-from vibey.domain.hub_scope import AGENT_DEFAULT_SCOPES, HubForbidden, HubScope
-from vibey.domain.run_input import InputKind, InputListing, RunInput
-from vibey.infrastructure.hub.app import HubAppFactory
-from vibey.infrastructure.hub.authenticator import (
+from vibey.domain.engine.hub_binding import HUB_BINDING
+from vibey.domain.engine.hub_scope import AGENT_DEFAULT_SCOPES, HubForbidden, HubScope
+from vibey.domain.engine.run_input import InputKind, InputListing, RunInput
+from vibey.infrastructure.engine.hub.app import HubAppFactory
+from vibey.infrastructure.engine.hub.authenticator import (
     AgentTokenAuthenticator,
     FirstOf,
     HubRequest,

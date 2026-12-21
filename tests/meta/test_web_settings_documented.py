@@ -8,8 +8,8 @@ import dataclasses
 import re
 from pathlib import Path
 
-from vibey.domain.web_tools import WebToolSettings
-from vibey.infrastructure.web.web_settings_loader import KEYS
+from vibey.domain.engine.web_tools import WebToolSettings
+from vibey.infrastructure.engine.web.web_settings_loader import KEYS
 
 DOC = Path(__file__).resolve().parents[2] / "docs" / "reference" / "configuration.md"
 

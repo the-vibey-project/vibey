@@ -9,12 +9,12 @@ from uuid import UUID, uuid4
 import asyncpg
 import pytest
 
-from vibey.domain.gate_notice import GateNotice, NoticeReason
-from vibey.infrastructure.db.gate_notice_store import (
+from vibey.domain.engine.gate_notice import GateNotice, NoticeReason
+from vibey.infrastructure.engine.db.gate_notice_store import (
     GATE_NOTICE_DRAFTS,
     PostgresGateNoticeStore,
 )
-from vibey.infrastructure.db.interfaces import (
+from vibey.infrastructure.engine.db.interfaces import (
     GateNoticeDraftBuilderInterface,
     PostgresGateNoticeStoreInterface,
 )

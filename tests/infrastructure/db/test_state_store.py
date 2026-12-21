@@ -15,8 +15,8 @@ from uuid import UUID, uuid4
 import asyncpg
 import pytest
 
-from vibey.bootstrap import migrations_dir
-from vibey.domain.state_sync import (
+from vibey.bootstrap.engine.bootstrap import migrations_dir
+from vibey.domain.engine.state_sync import (
     NOT_SYNCED,
     TABLES,
     RowChange,
@@ -25,8 +25,8 @@ from vibey.domain.state_sync import (
     SnapshotDiffer,
     StateMoved,
 )
-from vibey.infrastructure.db.migrator import apply_migrations, discover_migrations
-from vibey.infrastructure.state.postgres_state_store import PostgresStateStore, quote
+from vibey.infrastructure.engine.db.migrator import apply_migrations, discover_migrations
+from vibey.infrastructure.engine.state.postgres_state_store import PostgresStateStore, quote
 
 pytestmark = pytest.mark.asyncio
 

@@ -20,8 +20,8 @@ import fcntl
 import os
 from pathlib import Path
 
-from vibey.infrastructure.hub.local_token import LocalTokenStore, ServingRecord
-from vibey.infrastructure.hub.serve_lock import LOCK_FILE
+from vibey.infrastructure.engine.hub.local_token import LocalTokenStore, ServingRecord
+from vibey.infrastructure.engine.hub.serve_lock import LOCK_FILE
 
 
 class HubLockHolder:

@@ -7,9 +7,9 @@ import asyncpg
 import pytest
 from sqlmodel import SQLModel, select
 
-from vibey.infrastructure.db.interfaces import PostgresOrmInterface
-from vibey.infrastructure.db.orm import PostgresOrm, _asyncpg_url
-from vibey.infrastructure.db.orm_models import (
+from vibey.infrastructure.engine.db.interfaces import PostgresOrmInterface
+from vibey.infrastructure.engine.db.orm import PostgresOrm, _asyncpg_url
+from vibey.infrastructure.engine.db.orm_models import (
     ORM_TABLE_MODELS,
     ORM_TABLE_NAMES,
     ProjectOrm,

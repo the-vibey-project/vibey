@@ -3,9 +3,9 @@
 
 import pytest
 
-from vibey.application.interfaces import RemoteCommandServiceInterface, RemoteWorkflowForge
-from vibey.application.remote_command import RemoteCommandService
-from vibey.domain.remote_command import (
+from vibey.application.engine.interfaces import RemoteCommandServiceInterface, RemoteWorkflowForge
+from vibey.application.engine.remote_command import RemoteCommandService
+from vibey.domain.engine.remote_command import (
     RemoteCommand,
     RemoteCommandRefused,
     RemoteReport,

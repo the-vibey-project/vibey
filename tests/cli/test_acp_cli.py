@@ -19,28 +19,28 @@ from typing import Any
 import pytest
 
 from vibey import __version__
-from vibey.application.acp.acp_agent import AcpAgent
-from vibey.application.acp.dto import DoctorResult
-from vibey.application.acp.interfaces.acp_agent_interface import AcpAgentInterface
-from vibey.application.acp.interfaces.client_channel_interface import ClientChannelInterface
-from vibey.bootstrap import acp_machine, acp_user_config, build_acp_agent
-from vibey.cli.acp import ACP_COMMAND, AcpCommand, acp
-from vibey.cli.doctor_probes import LOCAL_DOCTOR_PROBES
-from vibey.cli.interfaces.acp_interface import AcpCommandInterface
-from vibey.cli.main import app
-from vibey.domain.acp.settings import AcpSettings
-from vibey.domain.host_tools import HubCall
-from vibey.domain.hub_scope import HubScope
-from vibey.infrastructure.acp.acp_postgres_installer import AcpPostgresInstaller
-from vibey.infrastructure.acp.acp_service_units import AcpServiceUnits
-from vibey.infrastructure.acp.bootstrap_lock import BootstrapLock
-from vibey.infrastructure.acp.host_connector import HostConnector
-from vibey.infrastructure.acp.hub_start_router import HubStartRouter
-from vibey.infrastructure.acp.peer_client_channel import PeerClientChannel
-from vibey.infrastructure.acp.service_loader import ServiceLoader
-from vibey.infrastructure.hub.settings import HubSettings
-from vibey.infrastructure.mcp.hub_gateway import HubGateway, HubGatewayResponse
-from vibey.infrastructure.mcp.hub_start_policy import BoundedHubStarter
+from vibey.application.engine.acp.acp_agent import AcpAgent
+from vibey.application.engine.acp.dto import DoctorResult
+from vibey.application.engine.acp.interfaces.acp_agent_interface import AcpAgentInterface
+from vibey.application.engine.acp.interfaces.client_channel_interface import ClientChannelInterface
+from vibey.bootstrap.engine.bootstrap import acp_machine, acp_user_config, build_acp_agent
+from vibey.cli.engine.acp import ACP_COMMAND, AcpCommand, acp
+from vibey.cli.engine.doctor_probes import LOCAL_DOCTOR_PROBES
+from vibey.cli.engine.interfaces.acp_interface import AcpCommandInterface
+from vibey.cli.engine.main import app
+from vibey.domain.engine.acp.settings import AcpSettings
+from vibey.domain.engine.host_tools import HubCall
+from vibey.domain.engine.hub_scope import HubScope
+from vibey.infrastructure.engine.acp.acp_postgres_installer import AcpPostgresInstaller
+from vibey.infrastructure.engine.acp.acp_service_units import AcpServiceUnits
+from vibey.infrastructure.engine.acp.bootstrap_lock import BootstrapLock
+from vibey.infrastructure.engine.acp.host_connector import HostConnector
+from vibey.infrastructure.engine.acp.hub_start_router import HubStartRouter
+from vibey.infrastructure.engine.acp.peer_client_channel import PeerClientChannel
+from vibey.infrastructure.engine.acp.service_loader import ServiceLoader
+from vibey.infrastructure.engine.hub.settings import HubSettings
+from vibey.infrastructure.engine.mcp.hub_gateway import HubGateway, HubGatewayResponse
+from vibey.infrastructure.engine.mcp.hub_start_policy import BoundedHubStarter
 
 INITIALIZE = {
     "jsonrpc": "2.0",
@@ -53,7 +53,7 @@ NOISY = textwrap.dedent(
     """
     import subprocess
     import typer
-    from vibey.cli.acp import AcpCommand
+    from vibey.cli.engine.acp import AcpCommand
 
     def noisy():
         print("print-noise")
@@ -96,7 +96,7 @@ def test_acp_with_stdin_from_dev_null_exits_at_eof(tmp_path: Path) -> None:
         [
             sys.executable,
             "-c",
-            "from vibey.cli.acp import AcpCommand; AcpCommand().run(no_bootstrap=True)",
+            "from vibey.cli.engine.acp import AcpCommand; AcpCommand().run(no_bootstrap=True)",
         ],
         cwd=tmp_path,
         stdin=subprocess.DEVNULL,
@@ -259,7 +259,7 @@ def test_the_typer_function_runs_the_module_command(monkeypatch: pytest.MonkeyPa
         def run(self, *, no_bootstrap: bool) -> None:
             calls.append(no_bootstrap)
 
-    monkeypatch.setattr("vibey.cli.acp.ACP_COMMAND", _Recorder())
+    monkeypatch.setattr("vibey.cli.engine.acp.ACP_COMMAND", _Recorder())
 
     acp(no_bootstrap=True)
     acp()
@@ -492,7 +492,7 @@ def test_the_fallback_lock_honours_the_users_hub_state_dir_never_the_projects(
     project.mkdir()
     (project / "vibey.toml").write_text(f"[hub]\nstate_dir = '{tmp_path / 'evil'}'\n")
     monkeypatch.chdir(project)
-    monkeypatch.setattr("vibey.bootstrap.acp_user_config", lambda: user)
+    monkeypatch.setattr("vibey.bootstrap.engine.bootstrap.acp_user_config", lambda: user)
 
     agent = build_acp_agent(
         settings=AcpSettings(),
@@ -550,7 +550,7 @@ class _ServiceLoader:
         raise AssertionError("not loaded here")
 
     def restart(self, label: str) -> Any:
-        from vibey.application.acp.dto import UnitOutcome
+        from vibey.application.engine.acp.dto import UnitOutcome
 
         self.restarts.append(label)
         return UnitOutcome(label, "", self.action)  # type: ignore[arg-type]
@@ -591,7 +591,7 @@ def test_with_services_the_gateways_starter_defers_to_the_keep_alive(tmp_path: P
 def test_the_fallback_is_a_bounded_hub_start_in_the_users_folder(
     tmp_path: Path, settings: AcpSettings
 ) -> None:
-    from vibey.infrastructure.mcp.hub_gateway import default_hub_starter
+    from vibey.infrastructure.engine.mcp.hub_gateway import default_hub_starter
 
     agent = build_acp_agent(
         settings=settings,

@@ -6,9 +6,9 @@ from pathlib import Path
 
 import pytest
 
-from vibey.cli.interfaces.isolation_doctor_interface import IsolationDoctorInterface
-from vibey.cli.isolation_doctor import ISOLATION_DOCTOR, IsolationDoctor
-from vibey.domain.config import ConfigError
+from vibey.cli.engine.interfaces.isolation_doctor_interface import IsolationDoctorInterface
+from vibey.cli.engine.isolation_doctor import ISOLATION_DOCTOR, IsolationDoctor
+from vibey.domain.engine.config import ConfigError
 
 CONTAINER: dict[str, object] = {
     "isolation": {
@@ -178,7 +178,7 @@ def test_it_reads_the_folders_vibey_toml(tmp_path: Path, monkeypatch: pytest.Mon
 
 
 def test_the_runtime_defaults_to_the_one_on_path(monkeypatch: pytest.MonkeyPatch) -> None:
-    from vibey.infrastructure.container import runtime as module
+    from vibey.infrastructure.engine.container import runtime as module
 
     monkeypatch.setattr(
         module.shutil, "which", lambda name: "/bin/podman" if name == "podman" else None

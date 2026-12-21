@@ -73,8 +73,8 @@ def test_the_packaged_manifest_is_exactly_the_fresh_rendering() -> None:
     """Review I5: every field, not only names and sources. A plugin's version, description or
     category changed in a member and not re-rendered fails here (and CI's Gate 0 runs
     `vibey-gh marketplace --check` over both files)."""
-    from vibey_gh.config import load_config
-    from vibey_gh.marketplace import MarketplaceRenderer
+    from vibey.infrastructure.gh.config import load_config
+    from vibey.infrastructure.gh.marketplace import MarketplaceRenderer
 
     renderer = MarketplaceRenderer()
     cfg = load_config(REPO)
@@ -91,8 +91,8 @@ def test_ci_runs_the_marketplace_drift_check() -> None:
 
 def test_a_changed_field_is_drift(tmp_path: Path) -> None:
     """The check the gate runs compares whole files: one field changed is caught."""
-    from vibey_gh.config import GhConfig, MarketplaceConfig
-    from vibey_gh.marketplace import MarketplaceRenderer
+    from vibey.infrastructure.gh.config import GhConfig, MarketplaceConfig
+    from vibey.infrastructure.gh.marketplace import MarketplaceRenderer
 
     member = tmp_path / "m"
     (member / ".claude-plugin").mkdir(parents=True)

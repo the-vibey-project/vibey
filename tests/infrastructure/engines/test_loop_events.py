@@ -3,9 +3,9 @@
 
 import pytest
 
-from vibey.domain.engine import EngineId
-from vibey.domain.ledger import EventKind
-from vibey.infrastructure.engines.loop_events import LOOP_EVENT_MAP, translate_event_type
+from vibey.domain.engine.engine import EngineId
+from vibey.domain.engine.ledger import EventKind
+from vibey.infrastructure.engine.engines.loop_events import LOOP_EVENT_MAP, translate_event_type
 
 
 def test_all_engines_have_mappings() -> None:

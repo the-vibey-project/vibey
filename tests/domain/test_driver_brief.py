@@ -3,14 +3,14 @@
 
 from dataclasses import replace
 
-from vibey.domain.driver_brief import (
+from vibey.domain.engine.driver_brief import (
     DRIVER_BRIEF_RENDERER,
     DRIVER_GATE,
     DriverBrief,
     DriverDirection,
 )
-from vibey.domain.handoff import GateMode, GateRule
-from vibey.domain.interfaces.driver_brief_interface import (
+from vibey.domain.engine.handoff import GateMode, GateRule
+from vibey.domain.engine.interfaces.driver_brief_interface import (
     DriverBriefRendererInterface,
     DriverGateInterface,
 )

@@ -15,28 +15,28 @@ from uuid import UUID, uuid4
 
 import pytest
 
-from vibey.application.dto import (
+from vibey.application.engine.dto import (
     GateAnswerOutcome,
     HubPrincipal,
     HumanGateRecord,
     ProjectRecord,
 )
-from vibey.application.hub.hub_service import (
+from vibey.application.engine.hub.hub_service import (
     HUB_QUEUE_SOURCE,
     MAX_INTAKE,
     MAX_REASON,
     HubService,
 )
-from vibey.application.hub.interfaces.hub_service_interface import (
+from vibey.application.engine.hub.interfaces.hub_service_interface import (
     HubDocumentsInterface,
     HubProbesInterface,
     HubServiceInterface,
 )
-from vibey.application.hub.interfaces.lifecycle_interface import ProjectLifecycleInterface
-from vibey.domain.errors import LifecycleInvalid, UnknownGate, UnknownProject
-from vibey.domain.hub_scope import DEPLOYMENT_OPT_IN_OPTIONS, HubForbidden, HubScope
-from vibey.domain.ledger import EventKind
-from vibey.domain.phase import Phase
+from vibey.application.engine.hub.interfaces.lifecycle_interface import ProjectLifecycleInterface
+from vibey.domain.engine.errors import LifecycleInvalid, UnknownGate, UnknownProject
+from vibey.domain.engine.hub_scope import DEPLOYMENT_OPT_IN_OPTIONS, HubForbidden, HubScope
+from vibey.domain.engine.ledger import EventKind
+from vibey.domain.engine.phase import Phase
 
 AT = datetime(2026, 9, 25, 12, 0, tzinfo=UTC)
 EVERYTHING = HubPrincipal(name="host", scopes=frozenset(HubScope))

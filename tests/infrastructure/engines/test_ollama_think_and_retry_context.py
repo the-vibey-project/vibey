@@ -5,8 +5,8 @@ and a retry that opens a larger window when the window was what ran out."""
 import pytest
 
 from tests.infrastructure.engines.test_ollama_chat import SequenceTransport, _cut_short
-from vibey.domain.config import ConfigError
-from vibey.infrastructure.engines.ollama_chat import (
+from vibey.domain.engine.config import ConfigError
+from vibey.infrastructure.engine.engines.ollama_chat import (
     DEFAULT_OLLAMA_RETRY_CONTEXT,
     OLLAMA_RETRY_CONTEXT_ENV,
     OLLAMA_THINK_ENV,

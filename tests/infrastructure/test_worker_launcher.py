@@ -7,8 +7,12 @@ from uuid import UUID
 
 import pytest
 
-from vibey.infrastructure import worker_launcher
-from vibey.infrastructure.worker_launcher import WorkerLauncher, default_executable, default_log
+from vibey.infrastructure.engine import worker_launcher
+from vibey.infrastructure.engine.worker_launcher import (
+    WorkerLauncher,
+    default_executable,
+    default_log,
+)
 
 PROJECT = UUID("6b45e169-4653-4a8d-941c-7440249dc8ef")
 
@@ -85,7 +89,7 @@ def test_the_executable_is_the_one_on_path_else_the_one_that_was_started(
 
 
 def test_the_shared_worker_log_is_one_file_under_the_state_dir() -> None:
-    from vibey.infrastructure.worker_launcher import default_shared_log
+    from vibey.infrastructure.engine.worker_launcher import default_shared_log
 
     assert default_shared_log(environ={"XDG_STATE_HOME": "/state"}) == Path(
         "/state/vibey/worker.log"
@@ -94,7 +98,7 @@ def test_the_shared_worker_log_is_one_file_under_the_state_dir() -> None:
 
 
 def test_the_shared_worker_log_reads_the_real_environment(monkeypatch: pytest.MonkeyPatch) -> None:
-    from vibey.infrastructure.worker_launcher import default_shared_log
+    from vibey.infrastructure.engine.worker_launcher import default_shared_log
 
     monkeypatch.setenv("XDG_STATE_HOME", "/xdg")
     assert default_shared_log() == Path("/xdg/vibey/worker.log")

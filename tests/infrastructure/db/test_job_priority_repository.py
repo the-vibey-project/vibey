@@ -11,9 +11,9 @@ from uuid import UUID, uuid4
 import asyncpg
 import pytest
 
-from vibey.application.dto import EnqueueRequest, JobRecord
-from vibey.application.interfaces import JobPriorityStore
-from vibey.domain.errors import (
+from vibey.application.engine.dto import EnqueueRequest, JobRecord
+from vibey.application.engine.interfaces import JobPriorityStore
+from vibey.domain.engine.errors import (
     DependencyCannotFinish,
     DependencyCycle,
     DependentsStillBumped,
@@ -21,10 +21,10 @@ from vibey.domain.errors import (
     ReorderConflict,
     UnknownJob,
 )
-from vibey.domain.job import JobState, UnrecognizedJobState
-from vibey.domain.ledger import EventKind, LedgerEvent, Provenance
-from vibey.domain.phase import Phase, UnrecognizedPhase
-from vibey.domain.queue_priority import (
+from vibey.domain.engine.job import JobState, UnrecognizedJobState
+from vibey.domain.engine.ledger import EventKind, LedgerEvent, Provenance
+from vibey.domain.engine.phase import Phase, UnrecognizedPhase
+from vibey.domain.engine.queue_priority import (
     CLAIM_ORDER,
     PriorityAction,
     PriorityChange,
@@ -32,20 +32,24 @@ from vibey.domain.queue_priority import (
     PriorityRefusal,
     QueuedJob,
 )
-from vibey.infrastructure.db.interfaces import (
+from vibey.infrastructure.engine.db.interfaces import (
     JobRowMapperInterface,
     PriorityEventDraftBuilderInterface,
 )
-from vibey.infrastructure.db.job_priority_repository import (
+from vibey.infrastructure.engine.db.job_priority_repository import (
     PRIORITY_EVENT_DRAFTS,
     PostgresJobPriorityStore,
 )
-from vibey.infrastructure.db.job_repository import JOB_ROWS, STRICT_JOB_ROWS, PostgresJobRepository
-from vibey.infrastructure.db.ledger_repository import (
+from vibey.infrastructure.engine.db.job_repository import (
+    JOB_ROWS,
+    STRICT_JOB_ROWS,
+    PostgresJobRepository,
+)
+from vibey.infrastructure.engine.db.ledger_repository import (
     DEFAULT_EVENT_APPENDER,
     PostgresLedgerRepository,
 )
-from vibey.infrastructure.engines.tailer import LedgerEventDraft
+from vibey.infrastructure.engine.engines.tailer import LedgerEventDraft
 
 LEASE = timedelta(seconds=30)
 AT = datetime(2026, 9, 24, 12, 0, tzinfo=UTC)

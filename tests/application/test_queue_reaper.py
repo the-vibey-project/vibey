@@ -11,23 +11,23 @@ from uuid import UUID, uuid4
 
 import pytest
 
-from vibey.application.dto import QueueReapReport
-from vibey.application.interfaces import (
+from vibey.application.engine.dto import QueueReapReport
+from vibey.application.engine.interfaces import (
     BusInspectorPort,
     DeliveryExhaustedGateInterface,
     QueueReaperInterface,
     QueueReapStore,
 )
-from vibey.application.queue_reaper import (
+from vibey.application.engine.queue_reaper import (
     DELIVERY_EXHAUSTED_GATE,
     MAX_DEAD_LETTER_READ,
     QueueReaper,
 )
-from vibey.domain.config import QueueReapConfig
-from vibey.domain.errors import LeaseReapIncomplete
-from vibey.domain.interfaces.queue_reap_interface import BrokerPolicyInterface
-from vibey.domain.job import DELIVERY_EXHAUSTED_GATE_KIND
-from vibey.domain.queue_reap import (
+from vibey.domain.engine.config import QueueReapConfig
+from vibey.domain.engine.errors import LeaseReapIncomplete
+from vibey.domain.engine.interfaces.queue_reap_interface import BrokerPolicyInterface
+from vibey.domain.engine.job import DELIVERY_EXHAUSTED_GATE_KIND
+from vibey.domain.engine.queue_reap import (
     DeadLetter,
     DeadLetterPeek,
     PolicyOutcome,

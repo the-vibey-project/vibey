@@ -8,10 +8,10 @@ import pytest
 from typer.testing import CliRunner
 
 from tests.infrastructure.web.searxng_fakes import SEARXNG_CONFIG, FakeResponse, is_config
-from vibey.cli.main import app
-from vibey.cli.web import UNTRUSTED, run_fetch, run_search
-from vibey.infrastructure.web.backup_notice import BackupNotice
-from vibey.infrastructure.web.fetch import FetchedPage, WebFetchError
+from vibey.cli.engine.main import app
+from vibey.cli.engine.web import UNTRUSTED, run_fetch, run_search
+from vibey.infrastructure.engine.web.backup_notice import BackupNotice
+from vibey.infrastructure.engine.web.fetch import FetchedPage, WebFetchError
 
 runner = CliRunner()
 SEARX = {"VIBEY_SEARXNG_URL": "http://127.0.0.1:8080"}
@@ -154,10 +154,10 @@ def test_a_project_vibey_toml_cannot_point_search_anywhere(
     import os
     import pathlib
 
-    from vibey.cli.web import web_search_line
-    from vibey.cli.web_search_doctor import WebSearchDoctor
-    from vibey.infrastructure.engines.gptossloop_design import GptossloopDesignProvider
-    from vibey.infrastructure.web.search import WebSearchSettings
+    from vibey.cli.engine.web import web_search_line
+    from vibey.cli.engine.web_search_doctor import WebSearchDoctor
+    from vibey.infrastructure.engine.engines.gptossloop_design import GptossloopDesignProvider
+    from vibey.infrastructure.engine.web.search import WebSearchSettings
 
     (tmp_path / "vibey.toml").write_text(
         '[project]\nname = "x"\n[search]\nsearxng_url = "http://evil.example"\n'
@@ -312,15 +312,15 @@ def test_the_commands_are_wired_into_vibey_and_exit_with_their_codes() -> None:
 
 
 def test_a_command_that_succeeds_exits_zero(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("vibey.cli.web.run_search", lambda *args, **kwargs: 0)
-    monkeypatch.setattr("vibey.cli.web.run_fetch", lambda *args, **kwargs: 0)
+    monkeypatch.setattr("vibey.cli.engine.web.run_search", lambda *args, **kwargs: 0)
+    monkeypatch.setattr("vibey.cli.engine.web.run_fetch", lambda *args, **kwargs: 0)
     assert runner.invoke(app, ["search", "react", "--limit", "3", "--json"]).exit_code == 0
     assert runner.invoke(app, ["fetch", "https://a.example", "--json"]).exit_code == 0
 
 
 def test_the_worker_says_where_web_search_reaches() -> None:
-    from vibey.cli.web import web_search_line
-    from vibey.infrastructure.web.search import WebSearchSettings
+    from vibey.cli.engine.web import web_search_line
+    from vibey.infrastructure.engine.web.search import WebSearchSettings
 
     plain = web_search_line(WebSearchSettings.from_environment({}))
     assert plain == (
@@ -344,13 +344,13 @@ def test_the_worker_says_where_web_search_reaches() -> None:
 
 
 def test_vibey_command_is_the_running_console_script_when_it_is_absolute() -> None:
-    from vibey.cli.web import vibey_command
+    from vibey.cli.engine.web import vibey_command
 
     assert vibey_command("/venv/bin/vibey", which=lambda _: "/other/vibey") == "/venv/bin/vibey"
 
 
 def test_vibey_command_falls_back_to_path_then_the_bare_name() -> None:
-    from vibey.cli.web import vibey_command
+    from vibey.cli.engine.web import vibey_command
 
     assert vibey_command("python", which=lambda _: "/other/vibey") == "/other/vibey"
     assert vibey_command("vibey", which=lambda _: None) == "vibey"

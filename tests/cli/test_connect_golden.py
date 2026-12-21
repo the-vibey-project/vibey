@@ -18,9 +18,9 @@ from pathlib import Path
 
 import pytest
 
-from vibey.cli.connect import ConnectCommand
-from vibey.domain.host_clients import HOST_CLIENTS
-from vibey.infrastructure.mcp.host_installer import HostInstaller
+from vibey.cli.engine.connect import ConnectCommand
+from vibey.domain.engine.host_clients import HOST_CLIENTS
+from vibey.infrastructure.engine.mcp.host_installer import HostInstaller
 
 GOLDEN_DIR = Path(__file__).parent / "golden" / "connect"
 UPDATE_GOLDENS = "VIBEY_UPDATE_GOLDENS"

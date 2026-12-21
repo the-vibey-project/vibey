@@ -5,7 +5,7 @@ from uuid import uuid4
 from hypothesis import given
 from hypothesis import strategies as st
 
-from vibey.domain.job import FailureClass, JobState, backoff, idempotency_key
+from vibey.domain.engine.job import FailureClass, JobState, backoff, idempotency_key
 
 
 def test_job_state_values() -> None:

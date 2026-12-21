@@ -7,10 +7,10 @@ from typing import Any
 from uuid import uuid4
 
 from tests.application.fakes import FakeHumanGateRepository, FakeJobRepository, make_job
-from vibey.application.interfaces import Outcome, Success
-from vibey.application.worker import WorkerLoop
-from vibey.domain.job import JobState
-from vibey.domain.sabbath import RestWindow
+from vibey.application.engine.interfaces import Outcome, Success
+from vibey.application.engine.worker import WorkerLoop
+from vibey.domain.engine.job import JobState
+from vibey.domain.engine.sabbath import RestWindow
 
 PROJECT_ID = uuid4()
 REST = RestWindow(

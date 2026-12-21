@@ -9,11 +9,11 @@ from uuid import UUID, uuid4
 
 import pytest
 
-from vibey.domain.handoff_inputs import HANDOFF_INPUTS, HandoffInputs
-from vibey.domain.interfaces.handoff_inputs_interface import HandoffInputsInterface
-from vibey.domain.ledger import EventKind, LedgerEvent, Provenance, digest_event
-from vibey.domain.phase import Phase
-from vibey.domain.run_input import GIVEN_ARTIFACT_TYPE, HANDOFF_INPUTS_KEY
+from vibey.domain.engine.handoff_inputs import HANDOFF_INPUTS, HandoffInputs
+from vibey.domain.engine.interfaces.handoff_inputs_interface import HandoffInputsInterface
+from vibey.domain.engine.ledger import EventKind, LedgerEvent, Provenance, digest_event
+from vibey.domain.engine.phase import Phase
+from vibey.domain.engine.run_input import GIVEN_ARTIFACT_TYPE, HANDOFF_INPUTS_KEY
 
 NOW = datetime(2026, 11, 23, tzinfo=UTC)
 A, B, C = "a" * 64, "b" * 64, "c" * 64

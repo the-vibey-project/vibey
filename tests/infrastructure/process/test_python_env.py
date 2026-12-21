@@ -9,9 +9,9 @@ import sys
 
 import pytest
 
-from vibey.infrastructure.engines.loop_process_adapter import isolate_python_env
-from vibey.infrastructure.process import OrchestratorPythonEnv
-from vibey.infrastructure.process.interfaces import OrchestratorPythonEnvInterface
+from vibey.infrastructure.engine.engines.loop_process_adapter import isolate_python_env
+from vibey.infrastructure.engine.process import OrchestratorPythonEnv
+from vibey.infrastructure.engine.process.interfaces import OrchestratorPythonEnvInterface
 
 _SYSTEM_PATH = "/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 

@@ -2,10 +2,10 @@
 from datetime import UTC, datetime
 from uuid import uuid4
 
-from vibey.domain.engine import EngineId
-from vibey.domain.ledger import EventKind, LedgerEvent, Provenance
-from vibey.domain.phase import Phase
-from vibey.domain.projections import answer_why_question
+from vibey.domain.engine.engine import EngineId
+from vibey.domain.engine.ledger import EventKind, LedgerEvent, Provenance
+from vibey.domain.engine.phase import Phase
+from vibey.domain.engine.projections import answer_why_question
 
 NOW = datetime(2026, 8, 15, tzinfo=UTC)
 

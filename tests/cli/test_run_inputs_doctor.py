@@ -18,11 +18,11 @@ import httpx
 import pytest
 
 from tests.fakes.s3 import ACCESS, BUCKET, ENDPOINT, SECRET, FakeS3
-from vibey.application.run_inputs_settings import RunInputsSettingsLoader
-from vibey.cli.interfaces.run_inputs_doctor_interface import RunInputsDoctorInterface
-from vibey.cli.run_inputs_doctor import RUN_INPUTS_DOCTOR, RunInputsDoctor
-from vibey.domain.run_input import InputStoreLocation
-from vibey.infrastructure.trusted_table_reader import TomlTrustedTableReader
+from vibey.application.engine.run_inputs_settings import RunInputsSettingsLoader
+from vibey.cli.engine.interfaces.run_inputs_doctor_interface import RunInputsDoctorInterface
+from vibey.cli.engine.run_inputs_doctor import RUN_INPUTS_DOCTOR, RunInputsDoctor
+from vibey.domain.engine.run_input import InputStoreLocation
+from vibey.infrastructure.engine.trusted_table_reader import TomlTrustedTableReader
 
 SEAWEED = f'[inputs]\nstore = "seaweedfs"\nendpoint = "{ENDPOINT}"\nbucket = "{BUCKET}"\n'
 ENV = {"VIBEY_INPUTS_ACCESS_KEY": ACCESS, "VIBEY_INPUTS_SECRET_KEY": SECRET}
@@ -226,7 +226,7 @@ def test_an_exception_in_the_probe_is_unknown_never_a_crash(tmp_path: Path) -> N
 def test_the_default_store_is_the_composition_roots(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from vibey.infrastructure.inputs.seaweedfs_input_store import SeaweedFsInputStore
+    from vibey.infrastructure.engine.inputs.seaweedfs_input_store import SeaweedFsInputStore
 
     location = InputStoreLocation(kind="seaweedfs", endpoint=ENDPOINT, bucket=BUCKET)
     doctor = RunInputsDoctor(environ=lambda: ENV)
@@ -238,7 +238,7 @@ def test_the_default_store_is_the_composition_roots(
 def test_the_default_seams_read_your_own_file(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    from vibey import bootstrap
+    from vibey.bootstrap.engine import bootstrap
 
     doctor = RunInputsDoctor()
     assert doctor._user_config() == bootstrap.acp_user_config()  # noqa: SLF001
@@ -262,11 +262,11 @@ def test_a_secret_in_secret_key_env_never_reaches_any_output(
 
     from typer.testing import CliRunner
 
-    import vibey.cli.inputs as inputs_module
-    from vibey import bootstrap
-    from vibey.cli.inputs import InputsCommands
-    from vibey.cli.main import app
-    from vibey.domain.config import ConfigError
+    import vibey.cli.engine.inputs as inputs_module
+    from vibey.bootstrap.engine import bootstrap
+    from vibey.cli.engine.inputs import InputsCommands
+    from vibey.cli.engine.main import app
+    from vibey.domain.engine.config import ConfigError
 
     table = SEAWEED + f'secret_key_env = "{secret}"\n'
     config = tmp_path / "config" / "vibey.toml"

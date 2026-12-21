@@ -1,7 +1,7 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """The declared release channels hold to the tree (sub-doctrines 2.b and 7.b).
 
-`packaging/channels.toml` is loaded through `vibey_gh.channels.CHANNEL_REGISTRY_LOADER`, so
+`packaging/channels.toml` is loaded through `vibey.infrastructure.gh.channels.CHANNEL_REGISTRY_LOADER`, so
 the format is checked once, by the family's own loader (10.e). This file checks the registry
 against the tree: every definition exists (2.b: every packaging definition lives in the
 repository as code), every published template carries the governance and says what the install
@@ -22,7 +22,8 @@ from pathlib import Path
 from typing import Any
 
 import yaml
-from vibey_gh.channels import CHANNEL_REGISTRY_LOADER, ChannelRegistry
+
+from vibey.infrastructure.gh.channels import CHANNEL_REGISTRY_LOADER, ChannelRegistry
 
 REPO = Path(__file__).resolve().parents[2]
 REGISTRY = REPO / "packaging" / "channels.toml"

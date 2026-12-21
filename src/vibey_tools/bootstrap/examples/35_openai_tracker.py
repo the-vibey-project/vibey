@@ -25,20 +25,18 @@ import time
 os.environ.setdefault("USE_MOCK_BOOTSTRAP", "true")
 os.environ.setdefault("AZURE_BOOTSTRAP_ALLOW_RESET", "1")
 
-from vibey_bootstrap.alerts import register_dispatcher
-from vibey_bootstrap.alerts import reset_state as reset_alerts
-from vibey_bootstrap.counters import _reset_counters, counter_snapshot
-from vibey_bootstrap.openai import (
+from vibey.infrastructure.bootstrap.alerts import register_dispatcher
+from vibey.infrastructure.bootstrap.alerts import reset_state as reset_alerts
+from vibey.infrastructure.bootstrap.counters import _reset_counters, counter_snapshot
+from vibey.infrastructure.bootstrap.openai import (
     _pricing_for,
     acquire,
     check_thresholds_and_alert,
     record_usage,
     register_pricing,
-)
-from vibey_bootstrap.openai import reset_state as reset_tracker
-from vibey_bootstrap.openai import (
     usage_snapshot,
 )
+from vibey.infrastructure.bootstrap.openai import reset_state as reset_tracker
 
 
 def main() -> None:
@@ -99,7 +97,7 @@ def main() -> None:
 
     # Second call within cooldown → suppressed
     result2 = check_thresholds_and_alert()
-    suppressed = len(result2["fired"]) == 0
+    len(result2["fired"]) == 0
     print(
         f"second call within 30-min cooldown: fired={len(result2['fired'])} (expect 0 — suppressed)"
     )

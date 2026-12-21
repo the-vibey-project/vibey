@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from vibey.domain.host_tools import (
+from vibey.domain.engine.host_tools import (
     HOST_INSTRUCTIONS,
     HOST_TOOL_CATALOG,
     HOST_TOOLS,
@@ -14,8 +14,8 @@ from vibey.domain.host_tools import (
     HostToolError,
     HostTools,
 )
-from vibey.domain.hub_scope import AGENT_DEFAULT_SCOPES, HubScope
-from vibey.domain.interfaces.host_tools_interface import HostToolsInterface
+from vibey.domain.engine.hub_scope import AGENT_DEFAULT_SCOPES, HubScope
+from vibey.domain.engine.interfaces.host_tools_interface import HostToolsInterface
 
 SAMPLE_UUID = "12345678-1234-5678-1234-567812345678"
 UPPER_UUID = "12345678-1234-5678-1234-56781234ABCD"

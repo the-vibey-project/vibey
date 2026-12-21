@@ -8,11 +8,11 @@ from uuid import UUID, uuid4
 
 import pytest
 
-from vibey.application.dto import ProjectRecord
-from vibey.application.project_kickoff import SUPPLIED_SPEC_ACTOR, accept_supplied_design
-from vibey.domain.errors import UnknownProject, WrongPhase
-from vibey.domain.phase import Phase, VisualDecision
-from vibey.domain.spec import AcceptanceCriterion, DesignSpec
+from vibey.application.engine.dto import ProjectRecord
+from vibey.application.engine.project_kickoff import SUPPLIED_SPEC_ACTOR, accept_supplied_design
+from vibey.domain.engine.errors import UnknownProject, WrongPhase
+from vibey.domain.engine.phase import Phase, VisualDecision
+from vibey.domain.engine.spec import AcceptanceCriterion, DesignSpec
 
 NOW = datetime(2026, 10, 11, tzinfo=UTC)
 

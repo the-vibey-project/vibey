@@ -23,19 +23,19 @@ from uuid import UUID, uuid4
 
 import pytest
 
-from vibey.application.budget_source import LedgerBudgetSource
-from vibey.application.dto import EngineEvent, RunHandle
-from vibey.domain.engine import EngineDescriptor, EngineId
-from vibey.domain.ledger import EventKind, LedgerEvent
-from vibey.domain.phase import Phase
-from vibey.infrastructure.engines.descriptors import (
+from vibey.application.engine.budget_source import LedgerBudgetSource
+from vibey.application.engine.dto import EngineEvent, RunHandle
+from vibey.domain.engine.engine import EngineDescriptor, EngineId
+from vibey.domain.engine.ledger import EventKind, LedgerEvent
+from vibey.domain.engine.phase import Phase
+from vibey.infrastructure.engine.engines.descriptors import (
     CLAUDELOOP,
     CLAUDELOOP_LOCAL,
     CODEXLOOP,
     QWENLOOP,
 )
-from vibey.infrastructure.engines.loop_process_adapter import LoopProcessAdapter
-from vibey.infrastructure.engines.tailer import translate_event
+from vibey.infrastructure.engine.engines.loop_process_adapter import LoopProcessAdapter
+from vibey.infrastructure.engine.engines.tailer import translate_event
 
 Record = dict[str, object]
 

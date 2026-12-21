@@ -8,9 +8,9 @@ import asyncpg
 import pytest
 import pytest_asyncio
 
-from vibey.infrastructure.db.interfaces import MigratorInterface
-from vibey.infrastructure.db.migration_catalog import MigrationCatalog
-from vibey.infrastructure.db.migrator import (
+from vibey.infrastructure.engine.db.interfaces import MigratorInterface
+from vibey.infrastructure.engine.db.migration_catalog import MigrationCatalog
+from vibey.infrastructure.engine.db.migrator import (
     InvalidMigrationLockTimeout,
     MigrationChecksumError,
     MigrationInsideTransaction,

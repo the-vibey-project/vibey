@@ -52,7 +52,7 @@ from tests.scripts.triaged_delivery_world import (
     FakeWorld,
     ScratchTickets,
 )
-from vibey.bootstrap import migrations_dir
+from vibey.bootstrap.engine.bootstrap import migrations_dir
 
 pytestmark = pytest.mark.integration
 REPOSITORY = "the-vibey-project/vibey"

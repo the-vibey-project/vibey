@@ -12,17 +12,17 @@ from tests.application.test_engine_selector import (
     FakeRotationCursorRepository,
     _healthy_record,
 )
-from vibey.application.dto import StopSummary
-from vibey.application.engine_health_service import EngineHealthService
-from vibey.application.engine_selector import EngineSelector
-from vibey.application.rotation_handoff import RotationHandoffService
-from vibey.application.wind_down import WindDownOrchestrator, budget_from_events
-from vibey.application.worker import Park, Success
-from vibey.domain.effort import Effort
-from vibey.domain.engine import EngineId
-from vibey.domain.handoff import HandoffEnvelope, HandoffReason, LedgerRef
-from vibey.domain.job import JobState
-from vibey.domain.ledger import (
+from vibey.application.engine.dto import StopSummary
+from vibey.application.engine.engine_health_service import EngineHealthService
+from vibey.application.engine.engine_selector import EngineSelector
+from vibey.application.engine.rotation_handoff import RotationHandoffService
+from vibey.application.engine.wind_down import WindDownOrchestrator, budget_from_events
+from vibey.application.engine.worker import Park, Success
+from vibey.domain.engine.effort import Effort
+from vibey.domain.engine.engine import EngineId
+from vibey.domain.engine.handoff import HandoffEnvelope, HandoffReason, LedgerRef
+from vibey.domain.engine.job import JobState
+from vibey.domain.engine.ledger import (
     EventKind,
     LedgerEvent,
     Provenance,
@@ -30,9 +30,9 @@ from vibey.domain.ledger import (
     digest_event,
     digest_range,
 )
-from vibey.domain.phase import Phase
-from vibey.infrastructure.engines.descriptors import BY_ENGINE_ID
-from vibey.infrastructure.otel import TelemetryMetrics, TelemetryTracer
+from vibey.domain.engine.phase import Phase
+from vibey.infrastructure.engine.engines.descriptors import BY_ENGINE_ID
+from vibey.infrastructure.engine.otel import TelemetryMetrics, TelemetryTracer
 
 NOW = datetime(2026, 8, 19, tzinfo=UTC)
 
@@ -446,7 +446,7 @@ async def test_a_run_given_no_inputs_pins_an_empty_list(tmp_path: Path) -> None:
 
 
 async def test_the_seed_prompt_bytes_are_unchanged_by_the_pin(tmp_path: Path) -> None:
-    from vibey.application.seed_prompt import render_seed_prompt
+    from vibey.application.engine.seed_prompt import render_seed_prompt
 
     project_id = uuid4()
     job = _wind_down_job(project_id)

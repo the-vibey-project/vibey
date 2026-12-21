@@ -1,7 +1,7 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 import pytest
 
-from vibey.domain.scope_guard import MutationScope, ScopeViolation
+from vibey.domain.engine.scope_guard import MutationScope, ScopeViolation
 
 
 def test_scope_guard_blocks_path_traversal() -> None:

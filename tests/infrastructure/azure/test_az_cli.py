@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from vibey.domain.deployment import (
+from vibey.domain.engine.deployment import (
     AzureTargetScope,
     CostBoundary,
     DeploymentConsent,
@@ -22,16 +22,20 @@ from vibey.domain.deployment import (
     TopologyConfig,
     VerificationContract,
 )
-from vibey.infrastructure.azure.arm import DEFAULT_IMAGE, UnsupportedTopology, render_template
-from vibey.infrastructure.azure.az_cli import (
+from vibey.infrastructure.engine.azure.arm import (
+    DEFAULT_IMAGE,
+    UnsupportedTopology,
+    render_template,
+)
+from vibey.infrastructure.engine.azure.az_cli import (
     AZ_CLI_ENV_ALLOW,
     AzCliClientAdapter,
     AzCliError,
     AzCliSubprocessExecutor,
     MutationNotAuthorized,
 )
-from vibey.infrastructure.azure.interfaces import AzCliExecutorInterface
-from vibey.infrastructure.engines.claudeloop_process import CommandResult
+from vibey.infrastructure.engine.azure.interfaces import AzCliExecutorInterface
+from vibey.infrastructure.engine.engines.claudeloop_process import CommandResult
 
 NOW = datetime(2026, 8, 19, tzinfo=UTC)
 

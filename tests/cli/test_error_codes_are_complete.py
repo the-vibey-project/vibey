@@ -16,10 +16,10 @@ import pkgutil
 import re
 
 import vibey
-from vibey.cli.error_catalog import ErrorCatalog
-from vibey.cli.errors import _NEXT_STEP
-from vibey.cli.main import app
-from vibey.domain.errors import VibeyError
+from vibey.cli.engine.error_catalog import ErrorCatalog
+from vibey.cli.engine.errors import _NEXT_STEP
+from vibey.cli.engine.main import app
+from vibey.domain.engine.errors import VibeyError
 
 
 def _import_everything() -> None:

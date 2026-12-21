@@ -10,21 +10,21 @@ from uuid import UUID, uuid4
 
 import asyncpg
 
-from vibey.application.dto import RunSpec
-from vibey.application.handoff_orchestration import produce_and_verify_handoff
-from vibey.application.ports import BriefProducer
-from vibey.application.seed_prompt import closable_ids_in_brief, render_seed_prompt
-from vibey.domain.briefing import build_deterministic_brief
-from vibey.domain.capacity import CreditsExhausted
-from vibey.domain.effort import Effort
-from vibey.domain.engine import IsolationLevel
-from vibey.domain.handoff import BudgetSnapshot, GateMode, HandoffBrief, Violation
-from vibey.domain.phase import Phase
-from vibey.infrastructure.db.ledger_repository import PostgresLedgerRepository
-from vibey.infrastructure.engines.descriptors import CLAUDELOOP, CODEXLOOP
-from vibey.infrastructure.engines.scripted import ScriptedEngine
-from vibey.infrastructure.engines.tailer import translate_run_iter
-from vibey.infrastructure.ledger.full_ledger_writer import write_full_ledger
+from vibey.application.engine.dto import RunSpec
+from vibey.application.engine.handoff_orchestration import produce_and_verify_handoff
+from vibey.application.engine.ports import BriefProducer
+from vibey.application.engine.seed_prompt import closable_ids_in_brief, render_seed_prompt
+from vibey.domain.engine.briefing import build_deterministic_brief
+from vibey.domain.engine.capacity import CreditsExhausted
+from vibey.domain.engine.effort import Effort
+from vibey.domain.engine.engine import IsolationLevel
+from vibey.domain.engine.handoff import BudgetSnapshot, GateMode, HandoffBrief, Violation
+from vibey.domain.engine.phase import Phase
+from vibey.infrastructure.engine.db.ledger_repository import PostgresLedgerRepository
+from vibey.infrastructure.engine.engines.descriptors import CLAUDELOOP, CODEXLOOP
+from vibey.infrastructure.engine.engines.scripted import ScriptedEngine
+from vibey.infrastructure.engine.engines.tailer import translate_run_iter
+from vibey.infrastructure.engine.ledger.full_ledger_writer import write_full_ledger
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
 
@@ -175,7 +175,7 @@ async def test_forced_rotation_after_engine_a_dies_carries_every_open_item_to_b(
     assert handle_b.run_dir.exists()
 
     # --- Zero dropped items, checked independently of the gate's own ok ---
-    from vibey.domain.projections import build_open_items
+    from vibey.domain.engine.projections import build_open_items
 
     open_before = build_open_items(ledger_events)
     still_carried = closable_ids_in_brief(outcome.brief)
@@ -196,8 +196,8 @@ async def test_forced_rotation_asserts_result_would_fail_if_an_item_were_dropped
     caught by the gate rather than silently accepted -- proof the passing
     result above is a real property, not an artifact of a gate that always
     says yes."""
-    from vibey.domain.handoff import LedgerRef
-    from vibey.domain.ledger import digest_range
+    from vibey.domain.engine.handoff import LedgerRef
+    from vibey.domain.engine.ledger import digest_range
 
     ledger_repo = PostgresLedgerRepository(migrated_pool)
     engine_a = ScriptedEngine(

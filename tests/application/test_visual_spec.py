@@ -1,8 +1,8 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 import pytest
 
-from vibey.application.visual_spec import render_visual_artifacts
-from vibey.domain.visual import (
+from vibey.application.engine.visual_spec import render_visual_artifacts
+from vibey.domain.engine.visual import (
     MediaManifestEntry,
     MediaModality,
     ScreenSurface,

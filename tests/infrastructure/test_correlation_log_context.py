@@ -7,8 +7,8 @@ from uuid import uuid4
 import pytest
 import structlog
 
-from vibey.domain.correlation import DeliveryCorrelation
-from vibey.infrastructure.logging import CORRELATION_LOG_FIELD, CorrelationLogContext
+from vibey.domain.engine.correlation import DeliveryCorrelation
+from vibey.infrastructure.engine.logging import CORRELATION_LOG_FIELD, CorrelationLogContext
 
 
 @pytest.fixture(autouse=True)

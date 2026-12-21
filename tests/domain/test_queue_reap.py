@@ -9,7 +9,7 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from vibey.domain.interfaces import (
+from vibey.domain.engine.interfaces import (
     BrokerPolicyInterface,
     DeadLetterInterface,
     DeadLetterPeekInterface,
@@ -20,7 +20,7 @@ from vibey.domain.interfaces import (
     QueueReapPolicyInterface,
     ReapThresholdsInterface,
 )
-from vibey.domain.queue_reap import (
+from vibey.domain.engine.queue_reap import (
     QUEUE_REAP_POLICY,
     BrokerPolicy,
     DeadLetter,

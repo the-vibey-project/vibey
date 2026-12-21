@@ -2,10 +2,10 @@
 from pathlib import Path
 from uuid import UUID
 
-from vibey.application.dto import RunSpec
-from vibey.domain.effort import Effort
-from vibey.domain.engine import IsolationLevel
-from vibey.infrastructure.engines.plan_writer import write_plan
+from vibey.application.engine.dto import RunSpec
+from vibey.domain.engine.effort import Effort
+from vibey.domain.engine.engine import IsolationLevel
+from vibey.infrastructure.engine.engines.plan_writer import write_plan
 
 
 def test_write_plan_materializes_the_prompt_at_the_argv_contract_path(tmp_path: Path) -> None:

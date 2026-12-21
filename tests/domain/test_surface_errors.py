@@ -4,7 +4,7 @@ issue #905)."""
 
 import pytest
 
-from vibey.domain.errors import (
+from vibey.domain.engine.errors import (
     MalformedSurfaceMessage,
     SurfaceLaneUnavailable,
     SurfaceOperationParked,

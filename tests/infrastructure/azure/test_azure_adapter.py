@@ -3,8 +3,8 @@ from datetime import UTC, datetime
 
 import pytest
 
-from vibey.application.azure_port import MutationNotAuthorizedError
-from vibey.domain.deployment import (
+from vibey.application.engine.azure_port import MutationNotAuthorizedError
+from vibey.domain.engine.deployment import (
     AzureTargetScope,
     CostBoundary,
     DeploymentConsent,
@@ -14,7 +14,7 @@ from vibey.domain.deployment import (
     TopologyConfig,
     VerificationContract,
 )
-from vibey.infrastructure.azure.adapter import AzureCliAdapter, InMemoryAzureClientAdapter
+from vibey.infrastructure.engine.azure.adapter import AzureCliAdapter, InMemoryAzureClientAdapter
 
 NOW = datetime(2026, 8, 15, tzinfo=UTC)
 

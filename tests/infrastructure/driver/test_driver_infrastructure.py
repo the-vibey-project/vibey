@@ -10,31 +10,37 @@ from pathlib import Path
 
 import pytest
 
-from vibey.application.interfaces.driver import DriverLedgerPort, DriverWorkspacePort, ProcessPort
-from vibey.domain.effort import Effort
-from vibey.domain.failover import FailoverKind, FailoverSettings
-from vibey.infrastructure.driver.file_ledger import GENESIS, JsonlDriverLedger
-from vibey.infrastructure.driver.interfaces.file_ledger_interface import (
+from vibey.application.engine.interfaces.driver import (
+    DriverLedgerPort,
+    DriverWorkspacePort,
+    ProcessPort,
+)
+from vibey.domain.engine.effort import Effort
+from vibey.domain.engine.failover import FailoverKind, FailoverSettings
+from vibey.infrastructure.engine.driver.file_ledger import GENESIS, JsonlDriverLedger
+from vibey.infrastructure.engine.driver.interfaces.file_ledger_interface import (
     JsonlDriverLedgerInterface,
 )
-from vibey.infrastructure.driver.interfaces.processes_interface import SubprocessPortInterface
-from vibey.infrastructure.driver.interfaces.settings_loader_interface import (
+from vibey.infrastructure.engine.driver.interfaces.processes_interface import (
+    SubprocessPortInterface,
+)
+from vibey.infrastructure.engine.driver.interfaces.settings_loader_interface import (
     FailoverSettingsLoaderInterface,
 )
-from vibey.infrastructure.driver.interfaces.timer_units_interface import (
+from vibey.infrastructure.engine.driver.interfaces.timer_units_interface import (
     TimerUnitRendererInterface,
 )
-from vibey.infrastructure.driver.interfaces.workspace_interface import (
+from vibey.infrastructure.engine.driver.interfaces.workspace_interface import (
     LocalDriverWorkspaceInterface,
 )
-from vibey.infrastructure.driver.processes import (
+from vibey.infrastructure.engine.driver.processes import (
     MISSING_BINARY_EXIT,
     TIMEOUT_EXIT,
     SubprocessPort,
 )
-from vibey.infrastructure.driver.settings_loader import FailoverSettingsLoader
-from vibey.infrastructure.driver.timer_units import TimerUnitRenderer
-from vibey.infrastructure.driver.workspace import LocalDriverWorkspace
+from vibey.infrastructure.engine.driver.settings_loader import FailoverSettingsLoader
+from vibey.infrastructure.engine.driver.timer_units import TimerUnitRenderer
+from vibey.infrastructure.engine.driver.workspace import LocalDriverWorkspace
 
 T0 = datetime(2026, 9, 25, 18, 0, tzinfo=UTC)
 
@@ -305,7 +311,10 @@ def test_a_repository_failover_table_that_is_not_a_table_is_refused(tmp_path: Pa
 def test_a_port_given_an_environment_runs_children_with_exactly_that_and_no_more(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from vibey.infrastructure.process.child_environment import SYSTEM_ENVIRONMENT, ChildEnvironment
+    from vibey.infrastructure.engine.process.child_environment import (
+        SYSTEM_ENVIRONMENT,
+        ChildEnvironment,
+    )
 
     monkeypatch.setenv("VIBEY_PG_URL", "postgresql://secret@db/vibey")
     monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-live")
@@ -328,7 +337,10 @@ def test_a_port_given_an_environment_spawns_with_it_too(
 ) -> None:
     import time
 
-    from vibey.infrastructure.process.child_environment import SYSTEM_ENVIRONMENT, ChildEnvironment
+    from vibey.infrastructure.engine.process.child_environment import (
+        SYSTEM_ENVIRONMENT,
+        ChildEnvironment,
+    )
 
     monkeypatch.setenv("GITHUB_TOKEN", "ghp-live")
     out = tmp_path / "seen"

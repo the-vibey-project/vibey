@@ -1,8 +1,8 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 import pytest
 
-from vibey.domain.effort import Effort
-from vibey.domain.engine import (
+from vibey.domain.engine.effort import Effort
+from vibey.domain.engine.engine import (
     Capability,
     EngineDescriptor,
     EngineId,
@@ -96,19 +96,19 @@ def test_job_requirement_excluded_carries_the_must_differ_constraint() -> None:
 
 def test_local_engines_are_preferred_before_paid_ones() -> None:
     """Sub-doctrine 8.a, as data: the sovereign tier is tried first (ADR-0038)."""
-    from vibey.domain.engine import TIER_PREFERENCE, EngineTier
+    from vibey.domain.engine.engine import TIER_PREFERENCE, EngineTier
 
     assert TIER_PREFERENCE == (EngineTier.LOCAL, EngineTier.PAID)
 
 
 def test_claudeloop_local_is_its_own_engine_id_not_a_flag() -> None:
-    from vibey.domain.engine import EngineId
+    from vibey.domain.engine.engine import EngineId
 
     assert EngineId("claudeloop-local") is EngineId.CLAUDELOOP_LOCAL
 
 
 def test_a_misconfigured_backend_exits_ex_config() -> None:
-    from vibey.domain.engine import EXIT_CODE_BACKEND_MISCONFIGURED, EXIT_CODE_WIND_DOWN
+    from vibey.domain.engine.engine import EXIT_CODE_BACKEND_MISCONFIGURED, EXIT_CODE_WIND_DOWN
 
     assert EXIT_CODE_BACKEND_MISCONFIGURED == 78
     assert EXIT_CODE_BACKEND_MISCONFIGURED != EXIT_CODE_WIND_DOWN
@@ -118,7 +118,7 @@ def test_a_misconfigured_backend_exits_ex_config() -> None:
 
 
 def test_the_family_runs_exactly_two_loops_one_per_tier() -> None:
-    from vibey.domain.engine import LOOP_BY_TIER, EngineTier, Loop
+    from vibey.domain.engine.engine import LOOP_BY_TIER, EngineTier, Loop
 
     assert [loop.value for loop in Loop] == ["sovereignloop", "paidloop"]
     assert dict(LOOP_BY_TIER) == {
@@ -128,7 +128,7 @@ def test_the_family_runs_exactly_two_loops_one_per_tier() -> None:
 
 
 def test_sovereign_is_the_default_and_claude_the_paid_default() -> None:
-    from vibey.domain.engine import DEFAULT_LOOP, PAID_DEFAULT_ENGINE, EngineId, Loop
+    from vibey.domain.engine.engine import DEFAULT_LOOP, PAID_DEFAULT_ENGINE, EngineId, Loop
 
     assert DEFAULT_LOOP is Loop.PAIDLOOP
     assert PAID_DEFAULT_ENGINE is EngineId.CLAUDELOOP
@@ -137,7 +137,7 @@ def test_sovereign_is_the_default_and_claude_the_paid_default() -> None:
 def test_the_repealed_opencode_engine_is_deleted_and_nothing_is_left_repealed() -> None:
     """Canon 8.b repealed OpenCode; its engine and runner are now deleted, so no engine
     waits between repeal and deletion."""
-    from vibey.domain.engine import REPEALED_FROM_LOOPS, EngineId
+    from vibey.domain.engine.engine import REPEALED_FROM_LOOPS, EngineId
 
     assert "opencode" not in {engine.value for engine in EngineId}
     assert frozenset() == REPEALED_FROM_LOOPS
@@ -146,7 +146,7 @@ def test_the_repealed_opencode_engine_is_deleted_and_nothing_is_left_repealed() 
 def test_a_stored_opencode_engine_id_still_reads_verbatim() -> None:
     """Rows written while opencode was an engine stay in the append-only ledger and the
     shared tables; a reader keeps the text instead of raising on it."""
-    from vibey.domain.engine import ENGINE_ID_PARSER, UnrecognizedEngineId
+    from vibey.domain.engine.engine import ENGINE_ID_PARSER, UnrecognizedEngineId
 
     assert ENGINE_ID_PARSER.parse("opencode") == UnrecognizedEngineId("opencode")
 
@@ -156,7 +156,7 @@ def test_an_engine_retired_by_adr_0078_is_gone_and_refused_by_name(retired: str)
     """ADR-0078 deleted cursorloop and agyloop with their runners. Naming one where an
     operator's word becomes an `EngineId` -- a flag, an allow-list, an engine environment --
     is refused saying so, never read as a typo (12.e)."""
-    from vibey.domain.engine import RETIRED_ENGINES, EngineId
+    from vibey.domain.engine.engine import RETIRED_ENGINES, EngineId
 
     assert retired not in {engine.value for engine in EngineId}
     assert "ADR-0078" in RETIRED_ENGINES[retired]
@@ -168,13 +168,13 @@ def test_an_engine_retired_by_adr_0078_is_gone_and_refused_by_name(retired: str)
 def test_a_stored_row_naming_a_retired_engine_still_reads_verbatim(retired: str) -> None:
     """The ledger is append-only: rows written while the engine existed stay valid history,
     read as the text they hold rather than raising."""
-    from vibey.domain.engine import ENGINE_ID_PARSER, UnrecognizedEngineId
+    from vibey.domain.engine.engine import ENGINE_ID_PARSER, UnrecognizedEngineId
 
     assert ENGINE_ID_PARSER.parse(retired) == UnrecognizedEngineId(retired)
 
 
 def test_an_engine_id_never_known_keeps_the_enums_own_refusal() -> None:
-    from vibey.domain.engine import EngineId
+    from vibey.domain.engine.engine import EngineId
 
     with pytest.raises(ValueError, match=r"^'nosuchloop' is not a valid EngineId$"):
         EngineId("nosuchloop")
@@ -185,7 +185,7 @@ def test_an_engine_id_never_known_keeps_the_enums_own_refusal() -> None:
 def test_a_descriptor_declares_nothing_it_has_not_shown() -> None:
     """Every new fact defaults to unknown, so an engine nobody has checked shows no menu,
     no control and no event log."""
-    from vibey.domain.engine import EngineAffordances, EngineControls, EventLog
+    from vibey.domain.engine.engine import EngineAffordances, EngineControls, EventLog
 
     unknown = _descriptor({})
     assert unknown.affordances == EngineAffordances()
@@ -211,7 +211,7 @@ def test_a_descriptor_declares_nothing_it_has_not_shown() -> None:
 def test_plugin_systems_are_skills_context_claude_plugins_and_vibey_bundle() -> None:
     """SP-LOOPS Phase 5 (design Decision 8): a loop that cannot run Claude Code's own plugins
     takes the person's locked snapshot as the vibey bundle."""
-    from vibey.domain.engine import PluginSystem
+    from vibey.domain.engine.engine import PluginSystem
 
     assert [system.value for system in PluginSystem] == [
         "skills-context",
@@ -224,7 +224,7 @@ def test_plugin_systems_are_skills_context_claude_plugins_and_vibey_bundle() -> 
 def test_vibey_bundle_grants_plugins_and_skills_context_does_not() -> None:
     """Claude's own plugins or vibey's bundle grant plugins; a context packet in the plan does
     not, and neither does an unknown."""
-    from vibey.domain.engine import EngineAffordances, PluginSystem
+    from vibey.domain.engine.engine import EngineAffordances, PluginSystem
 
     def gaps(plugins: PluginSystem | None) -> tuple[str, ...]:
         return EngineAffordances(
@@ -238,7 +238,7 @@ def test_vibey_bundle_grants_plugins_and_skills_context_does_not() -> None:
 
 
 def test_the_event_envelopes_are_named_as_the_contract_names_them() -> None:
-    from vibey.domain.engine import EventEnvelope
+    from vibey.domain.engine.engine import EventEnvelope
 
     assert [envelope.value for envelope in EventEnvelope] == [
         "type",
@@ -248,13 +248,13 @@ def test_the_event_envelopes_are_named_as_the_contract_names_them() -> None:
 
 
 def test_unknown_is_a_gap_not_a_grant() -> None:
-    from vibey.domain.engine import EngineAffordances
+    from vibey.domain.engine.engine import EngineAffordances
 
     assert EngineAffordances().full_access_gaps() == ("skills", "plugins", "mcp", "web_search")
 
 
 def test_a_lane_with_all_four_has_no_gap() -> None:
-    from vibey.domain.engine import EngineAffordances, PluginSystem
+    from vibey.domain.engine.engine import EngineAffordances, PluginSystem
 
     full = EngineAffordances(
         skills=True, plugins=PluginSystem.CLAUDE_PLUGINS, mcp=True, web_search=True
@@ -265,7 +265,7 @@ def test_a_lane_with_all_four_has_no_gap() -> None:
 def test_each_capability_is_its_own_gap() -> None:
     from dataclasses import replace
 
-    from vibey.domain.engine import EngineAffordances, PluginSystem
+    from vibey.domain.engine.engine import EngineAffordances, PluginSystem
 
     full = EngineAffordances(
         skills=True, plugins=PluginSystem.CLAUDE_PLUGINS, mcp=True, web_search=True

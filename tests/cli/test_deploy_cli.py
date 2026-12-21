@@ -9,9 +9,9 @@ import asyncpg
 import pytest
 from typer.testing import CliRunner
 
-from vibey.bootstrap import build_app, database_url
-from vibey.cli.main import app
-from vibey.domain.deployment import (
+from vibey.bootstrap.engine.bootstrap import build_app, database_url
+from vibey.cli.engine.main import app
+from vibey.domain.engine.deployment import (
     AzureTargetScope,
     CostBoundary,
     DeploymentSpec,
@@ -20,9 +20,9 @@ from vibey.domain.deployment import (
     TopologyConfig,
     VerificationContract,
 )
-from vibey.domain.ledger import EventKind, Provenance, digest_event
-from vibey.domain.phase import Phase
-from vibey.infrastructure.engines.tailer import LedgerEventDraft
+from vibey.domain.engine.ledger import EventKind, Provenance, digest_event
+from vibey.domain.engine.phase import Phase
+from vibey.infrastructure.engine.engines.tailer import LedgerEventDraft
 
 # Typer force-enables rich ANSI styling whenever GITHUB_ACTIONS is set
 # (typer/rich_utils.py), which CI always has and a local shell never does.

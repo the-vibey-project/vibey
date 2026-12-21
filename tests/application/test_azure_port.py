@@ -3,14 +3,14 @@ from datetime import UTC, datetime
 
 import pytest
 
-from vibey.application.azure_port import (
+from vibey.application.engine.azure_port import (
     AzureClientPort,
     AzureDiscoveryResult,
     AzureExecutionResult,
     AzureResourceStatus,
     MutationNotAuthorizedError,
 )
-from vibey.domain.deployment import (
+from vibey.domain.engine.deployment import (
     AzureTargetScope,
     CostBoundary,
     DeploymentConsent,

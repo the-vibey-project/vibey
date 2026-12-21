@@ -15,13 +15,13 @@ from typing import Any
 import pytest
 
 from tests.infrastructure.web.searxng_fakes import SEARXNG_CONFIG
-from vibey.infrastructure.web.backup_notice import PROCESS_BACKUP_NOTICE, BackupNotice
-from vibey.infrastructure.web.interfaces import (
+from vibey.infrastructure.engine.web.backup_notice import PROCESS_BACKUP_NOTICE, BackupNotice
+from vibey.infrastructure.engine.web.interfaces import (
     BackupNoticeInterface,
     LocalFirstSearchInterface,
 )
-from vibey.infrastructure.web.local_first import LocalFirstSearch
-from vibey.infrastructure.web.search import (
+from vibey.infrastructure.engine.web.local_first import LocalFirstSearch
+from vibey.infrastructure.engine.web.search import (
     SearchAnswer,
     SearchHit,
     WebSearchError,

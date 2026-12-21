@@ -11,18 +11,18 @@ from dataclasses import replace
 
 import pytest
 
-from vibey.domain.engine import EngineDescriptor, EngineId
-from vibey.infrastructure.engines.descriptors import (
+from vibey.domain.engine.engine import EngineDescriptor, EngineId
+from vibey.infrastructure.engine.engines.descriptors import (
     ALL_DESCRIPTORS,
     CLAUDELOOP,
     CODEXLOOP,
     QWENLOOP,
 )
-from vibey.infrastructure.engines.engine_environment import EngineEnvironmentPolicy
-from vibey.infrastructure.engines.interfaces import EngineEnvironmentPolicyInterface
-from vibey.infrastructure.engines.loop_process_adapter import LoopProcessAdapter
-from vibey.infrastructure.process import SYSTEM_ENVIRONMENT
-from vibey.infrastructure.process.interfaces import ChildEnvironmentInterface
+from vibey.infrastructure.engine.engines.engine_environment import EngineEnvironmentPolicy
+from vibey.infrastructure.engine.engines.interfaces import EngineEnvironmentPolicyInterface
+from vibey.infrastructure.engine.engines.loop_process_adapter import LoopProcessAdapter
+from vibey.infrastructure.engine.process import SYSTEM_ENVIRONMENT
+from vibey.infrastructure.engine.process.interfaces import ChildEnvironmentInterface
 
 # Everything credential-bearing a worker's environment can hold. None of it may reach
 # an engine session unless the project declares it -- and the first group never can.

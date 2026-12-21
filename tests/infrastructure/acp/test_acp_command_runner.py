@@ -18,19 +18,19 @@ from typing import Any
 
 import pytest
 
-from vibey.application.acp.interfaces.postgres_installer_interface import (
+from vibey.application.engine.acp.interfaces.postgres_installer_interface import (
     PostgresInstallerInterface,
 )
-from vibey.infrastructure.acp.acp_command_runner import (
+from vibey.infrastructure.engine.acp.acp_command_runner import (
     STILL_RUNNING,
     TIMED_OUT,
     AcpCommandRunner,
 )
-from vibey.infrastructure.acp.acp_postgres_installer import AcpPostgresInstaller
-from vibey.infrastructure.acp.interfaces.acp_command_runner_interface import (
+from vibey.infrastructure.engine.acp.acp_postgres_installer import AcpPostgresInstaller
+from vibey.infrastructure.engine.acp.interfaces.acp_command_runner_interface import (
     AcpCommandRunnerInterface,
 )
-from vibey.infrastructure.postgres import PostgresCommandResult, PostgresLocalService
+from vibey.infrastructure.engine.postgres import PostgresCommandResult, PostgresLocalService
 
 
 class FakeProcess:

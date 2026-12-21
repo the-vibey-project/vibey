@@ -7,11 +7,11 @@ from pathlib import Path
 
 import pytest
 
-from vibey.domain.session_web_state import NO_HUB, NO_RUN_FOLDER, UNSAID
-from vibey.infrastructure.web.interfaces.session_web_access_interface import (
+from vibey.domain.engine.session_web_state import NO_HUB, NO_RUN_FOLDER, UNSAID
+from vibey.infrastructure.engine.web.interfaces.session_web_access_interface import (
     SessionWebAccessInterface,
 )
-from vibey.infrastructure.web.session import (
+from vibey.infrastructure.engine.web.session import (
     COMMAND_VARIABLE,
     HUB_URL_VARIABLE,
     SESSION_MARKERS,

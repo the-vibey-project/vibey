@@ -9,10 +9,10 @@ from pathlib import Path
 
 import pytest
 
-from vibey.application.interfaces import RemoteWorkflowForge
-from vibey.domain.remote_command import RemoteCommand, RemoteReport, WorkflowRun
-from vibey.infrastructure.engines.claudeloop_process import CommandResult
-from vibey.infrastructure.workflows.gh_workflows import (
+from vibey.application.engine.interfaces import RemoteWorkflowForge
+from vibey.domain.engine.remote_command import RemoteCommand, RemoteReport, WorkflowRun
+from vibey.infrastructure.engine.engines.claudeloop_process import CommandResult
+from vibey.infrastructure.engine.workflows.gh_workflows import (
     GH_CLI_ENV_ALLOW,
     GhCliSubprocessExecutor,
     GhRemoteWorkflowForge,
@@ -20,7 +20,7 @@ from vibey.infrastructure.workflows.gh_workflows import (
     RemoteWorkflowsSettings,
     RemoteWorkflowsSettingsLoader,
 )
-from vibey.infrastructure.workflows.interfaces import (
+from vibey.infrastructure.engine.workflows.interfaces import (
     GhCliExecutorInterface,
     RemoteWorkflowsSettingsInterface,
     RemoteWorkflowsSettingsLoaderInterface,

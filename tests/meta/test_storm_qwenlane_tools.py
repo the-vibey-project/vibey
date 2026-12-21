@@ -27,8 +27,9 @@ import sys
 from pathlib import Path
 
 import pytest
-from qwenloop.domain.config import ToolLimits
-from qwenloop.domain.model import RunState, RunStatus
+
+from vibey.domain.qwenloop.config import ToolLimits
+from vibey.domain.qwenloop.model import RunState, RunStatus
 
 TOOL = Path(__file__).resolve().parents[2] / "docs/plans/qwenstorm-3.0.0/tools/qwenlane.py"
 # qwenlane imports its sibling tools (storm_paths, lane_watchdog) by name, as it does when run

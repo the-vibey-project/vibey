@@ -9,10 +9,10 @@ import asyncio
 
 import pytest
 
-from vibey.application.acp.doctor_checks import DoctorChecks
-from vibey.application.acp.dto import DoctorResult
-from vibey.application.acp.interfaces.doctor_checks_interface import DoctorChecksInterface
-from vibey.application.acp.interfaces.doctor_probe_interface import DoctorProbeInterface
+from vibey.application.engine.acp.doctor_checks import DoctorChecks
+from vibey.application.engine.acp.dto import DoctorResult
+from vibey.application.engine.acp.interfaces.doctor_checks_interface import DoctorChecksInterface
+from vibey.application.engine.acp.interfaces.doctor_probe_interface import DoctorProbeInterface
 
 
 class _Probe:

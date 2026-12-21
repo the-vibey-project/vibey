@@ -8,16 +8,16 @@ from uuid import uuid4
 
 import pytest
 
-from vibey.application.dto import EngineHealthRecord, PreflightResult
-from vibey.application.engine_health_service import EngineHealthService
-from vibey.application.interfaces.engines import EngineHealthServiceInterface
-from vibey.domain.capacity import (
+from vibey.application.engine.dto import EngineHealthRecord, PreflightResult
+from vibey.application.engine.engine_health_service import EngineHealthService
+from vibey.application.engine.interfaces.engines import EngineHealthServiceInterface
+from vibey.domain.engine.capacity import (
     AuthenticationFailed,
     CreditsExhausted,
     WindowExhausted,
 )
-from vibey.domain.circuit import EngineFailurePolicy
-from vibey.domain.engine import EngineId
+from vibey.domain.engine.circuit import EngineFailurePolicy
+from vibey.domain.engine.engine import EngineId
 
 
 class FakeEngineHealthRepository:
@@ -194,7 +194,7 @@ async def test_record_capacity_rejection_authentication_failed() -> None:
 
 
 async def test_capacity_rejection_with_available_is_noop() -> None:
-    from vibey.domain.capacity import Available
+    from vibey.domain.engine.capacity import Available
 
     repo = FakeEngineHealthRepository()
     svc = EngineHealthService(repo)
@@ -402,11 +402,11 @@ async def test_an_engine_opened_by_failures_half_opens_once_its_probe_time_passe
     engine out of rotation, and once `probe_next_at` is behind the selector's
     clock it is selectable again as a half-open probe -- never out for good."""
     from tests.application.test_engine_selector import FakeRotationCursorRepository
-    from vibey.application.engine_selector import EngineSelector
-    from vibey.domain.effort import Effort
-    from vibey.domain.engine import JobRequirement
-    from vibey.domain.errors import NoEligibleEngine
-    from vibey.infrastructure.engines.descriptors import BY_ENGINE_ID
+    from vibey.application.engine.engine_selector import EngineSelector
+    from vibey.domain.engine.effort import Effort
+    from vibey.domain.engine.engine import JobRequirement
+    from vibey.domain.engine.errors import NoEligibleEngine
+    from vibey.infrastructure.engine.engines.descriptors import BY_ENGINE_ID
 
     repo = FakeEngineHealthRepository()
     project_id = uuid4()
@@ -490,7 +490,7 @@ async def test_list_for_project_returns_all_records() -> None:
 async def test_record_preflight_refreshes_auth_but_preserves_conformance() -> None:
     """The worker's startup sweep must never grant or revoke conformance --
     that verdict belongs to `vibey doctor --conformance --record` alone."""
-    from vibey.application.dto import PreflightResult
+    from vibey.application.engine.dto import PreflightResult
 
     repo = FakeEngineHealthRepository()
     service = EngineHealthService(repo)
@@ -516,7 +516,7 @@ async def test_record_preflight_refreshes_auth_but_preserves_conformance() -> No
 
 
 async def test_record_preflight_keeps_prior_auth_timestamp_on_auth_failure() -> None:
-    from vibey.application.dto import PreflightResult
+    from vibey.application.engine.dto import PreflightResult
 
     repo = FakeEngineHealthRepository()
     service = EngineHealthService(repo)

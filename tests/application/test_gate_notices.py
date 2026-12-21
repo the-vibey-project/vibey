@@ -11,15 +11,15 @@ from uuid import UUID, uuid4
 import pytest
 
 from tests.application.fakes import FakeHumanGateRepository
-from vibey.application.dto import GateReminderReport, HumanGateRecord, ProjectRecord
-from vibey.application.gate_notices import GateNoticeService, GateReminder
-from vibey.application.interfaces import (
+from vibey.application.engine.dto import GateReminderReport, HumanGateRecord, ProjectRecord
+from vibey.application.engine.gate_notices import GateNoticeService, GateReminder
+from vibey.application.engine.interfaces import (
     GateNoticeServiceInterface,
     GateNoticeStore,
     GateReminderInterface,
 )
-from vibey.domain.gate_notice import GateNotice, NoticeReason
-from vibey.domain.phase import Phase
+from vibey.domain.engine.gate_notice import GateNotice, NoticeReason
+from vibey.domain.engine.phase import Phase
 
 NOW = datetime(2026, 9, 29, 12, 0, tzinfo=UTC)
 DAY = timedelta(days=1)

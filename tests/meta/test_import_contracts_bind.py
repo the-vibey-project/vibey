@@ -6,7 +6,7 @@ news a gate can give. Three ways to write one were found live in this tree (#263
 each is caught here without building an import graph:
 
 1. The root package is not top-level. grimp builds its graph from top-level packages
-   only, so `root_package = "vibey_runners.common"` raised NotATopLevelModule before any
+   only, so `root_package = "vibey.bootstrap.runners.package_facade"` raised NotATopLevelModule before any
    contract was evaluated. Both of vibey-runners-common's contracts had never been
    checked once.
 
@@ -19,7 +19,7 @@ each is caught here without building an import graph:
    modules down to those present in the graph, silently, so a typo or a rename leaves
    that line enforcing nothing.
 
-Wildcard expressions (`vibey.application.*`) are exempt from rules 2 and 3.
+Wildcard expressions (`vibey.application.engine.*`) are exempt from rules 2 and 3.
 import-linter documents the overlap skip as what makes a wildcard usable, since the
 source is often one of the modules it matches. A wildcard that matches nothing is a
 separate question, and import-linter already reports it.

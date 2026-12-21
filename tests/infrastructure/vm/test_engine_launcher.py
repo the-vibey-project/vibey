@@ -3,12 +3,12 @@ from pathlib import Path
 
 import pytest
 
-from vibey.infrastructure.container.interfaces.container_interfaces import (
+from vibey.infrastructure.engine.container.interfaces.container_interfaces import (
     EngineLauncherInterface,
     GateEndpoint,
 )
-from vibey.infrastructure.vm.config import VmRuntimeError, VmRuntimeUnavailable, VmSpec
-from vibey.infrastructure.vm.engine_launcher import VmEngineLauncher
+from vibey.infrastructure.engine.vm.config import VmRuntimeError, VmRuntimeUnavailable, VmSpec
+from vibey.infrastructure.engine.vm.engine_launcher import VmEngineLauncher
 
 
 class FakeRuntime:

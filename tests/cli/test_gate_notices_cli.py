@@ -18,9 +18,9 @@ import pytest
 from typer.testing import CliRunner, Result
 
 from tests.db_roles import TestDatabaseRoles
-from vibey.application.dto import HumanGateRequest, ProjectRecord
-from vibey.bootstrap import build_app, migrations_dir
-from vibey.cli.main import app
+from vibey.application.engine.dto import HumanGateRequest, ProjectRecord
+from vibey.bootstrap.engine.bootstrap import build_app, migrations_dir
+from vibey.cli.engine.main import app
 
 pytestmark = pytest.mark.integration
 runner = CliRunner(env={"_TYPER_FORCE_DISABLE_TERMINAL": "1"})
@@ -105,7 +105,7 @@ def test_dry_run_applies_only_with_remind() -> None:
 
 def test_the_doctor_counts_the_gates_nobody_will_be_told_about(tmp_path: Path) -> None:
     """Read over a pool of its own, as the application role: no build_app, no migration."""
-    from vibey.cli.gate_notices import GATE_NOTICE_DOCTOR
+    from vibey.cli.engine.gate_notices import GATE_NOTICE_DOCTOR
 
     asyncio.run(_seed(tmp_path))
     line = asyncio.run(GATE_NOTICE_DOCTOR.line())

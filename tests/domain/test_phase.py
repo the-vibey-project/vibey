@@ -5,8 +5,8 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from vibey.domain.errors import InvalidPhaseError
-from vibey.domain.phase import (
+from vibey.domain.engine.errors import InvalidPhaseError
+from vibey.domain.engine.phase import (
     ALLOWED,
     INTERACTIVE,
     TERMINAL,
@@ -20,7 +20,7 @@ from vibey.domain.phase import (
     next_phase_after_design,
     next_phase_after_review,
 )
-from vibey.domain.review import Ambiguity, FindingRef, Severity, UserVerdict
+from vibey.domain.engine.review import Ambiguity, FindingRef, Severity, UserVerdict
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
 
@@ -540,7 +540,7 @@ def test_evaluate_transition_never_raises(
 
 
 def test_every_phase_reaches_done_from_intake() -> None:
-    from vibey.domain.phase import _EDGES  # noqa: PLC0415 - internal test of the edge table
+    from vibey.domain.engine.phase import _EDGES  # noqa: PLC0415 - internal test of the edge table
 
     reachable: set[Phase] = set()
     frontier = [Phase.INTAKE]
@@ -558,7 +558,7 @@ def test_every_phase_reaches_done_from_intake() -> None:
 
 
 def test_terminal_phases_have_no_outgoing_edges_except_done_deploy_loop() -> None:
-    from vibey.domain.phase import _EDGES  # noqa: PLC0415
+    from vibey.domain.engine.phase import _EDGES  # noqa: PLC0415
 
     assert _EDGES[Phase.ABANDONED] == frozenset()
 
@@ -575,7 +575,7 @@ def test_intake_may_move_to_abandoned_unguarded() -> None:
 
 
 def test_every_non_terminal_phase_has_an_edge_to_abandoned() -> None:
-    from vibey.domain.phase import _EDGES  # noqa: PLC0415 - internal test of the edge table
+    from vibey.domain.engine.phase import _EDGES  # noqa: PLC0415 - internal test of the edge table
 
     missing = [
         phase for phase in Phase if phase not in TERMINAL and Phase.ABANDONED not in _EDGES[phase]

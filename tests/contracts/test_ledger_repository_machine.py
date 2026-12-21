@@ -61,8 +61,8 @@ from hypothesis.stateful import (
 )
 
 from tests.fakes.ledger_repository import InMemoryLedgerRepository, LedgerRepository
-from vibey.domain.engine import EngineId, StoredEngineId
-from vibey.domain.ledger import (
+from vibey.domain.engine.engine import EngineId, StoredEngineId
+from vibey.domain.engine.ledger import (
     EventKind,
     LedgerEvent,
     LedgerEventKind,
@@ -72,10 +72,10 @@ from vibey.domain.ledger import (
     digest_event,
     open_items,
 )
-from vibey.domain.ledger_chain import LedgerChain
-from vibey.domain.phase import Phase, StoredPhase
-from vibey.infrastructure.db.ledger_repository import EVENT_ROWS, PostgresLedgerRepository
-from vibey.infrastructure.engines.tailer import LedgerEventDraft
+from vibey.domain.engine.ledger_chain import LedgerChain
+from vibey.domain.engine.phase import Phase, StoredPhase
+from vibey.infrastructure.engine.db.ledger_repository import EVENT_ROWS, PostgresLedgerRepository
+from vibey.infrastructure.engine.engines.tailer import LedgerEventDraft
 
 WRITTEN = 2
 """Projects the machine appends to; one more, never written, is only ever read."""

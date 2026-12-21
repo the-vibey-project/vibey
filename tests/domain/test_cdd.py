@@ -5,9 +5,9 @@ import json
 
 import pytest
 
-from vibey.domain import cdd
-from vibey.domain.interfaces import CddDistanceInterface, TrajectoryClassifierInterface
-from vibey.domain.ledger import EventKind
+from vibey.domain.engine import cdd
+from vibey.domain.engine.interfaces import CddDistanceInterface, TrajectoryClassifierInterface
+from vibey.domain.engine.ledger import EventKind
 
 D = cdd.CddDistance
 CLASSIFIER = cdd.TrajectoryClassifier()

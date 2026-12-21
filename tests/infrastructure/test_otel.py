@@ -5,10 +5,10 @@ from uuid import uuid4
 
 import pytest
 
-from vibey.domain.effort import Effort
-from vibey.domain.engine import EngineId
-from vibey.domain.phase import Phase
-from vibey.infrastructure.otel import (
+from vibey.domain.engine.effort import Effort
+from vibey.domain.engine.engine import EngineId
+from vibey.domain.engine.phase import Phase
+from vibey.infrastructure.engine.otel import (
     TelemetryMetrics,
     TelemetryTracer,
     calculate_rotation_fairness,

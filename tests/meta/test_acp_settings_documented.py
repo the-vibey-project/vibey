@@ -5,7 +5,7 @@ import dataclasses
 import re
 from pathlib import Path
 
-from vibey.domain.acp.settings import AcpSettings
+from vibey.domain.engine.acp.settings import AcpSettings
 
 DOC = Path(__file__).resolve().parents[2] / "docs" / "reference" / "configuration.md"
 

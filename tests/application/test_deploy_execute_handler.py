@@ -7,17 +7,17 @@ from uuid import UUID, uuid4
 import pytest
 
 from tests.application.fakes import FakeJobRepository, make_job
-from vibey.application.azure_port import (
+from vibey.application.engine.azure_port import (
     AzureDiscoveryResult,
     AzureExecutionResult,
     AzureResourceStatus,
 )
-from vibey.application.deploy_execute_handler import (
+from vibey.application.engine.deploy_execute_handler import (
     DeployExecuteHandler,
     DeployStep,
 )
-from vibey.application.worker import Failure, Success
-from vibey.domain.deployment import (
+from vibey.application.engine.worker import Failure, Success
+from vibey.domain.engine.deployment import (
     AzureTargetScope,
     CostBoundary,
     DeploymentConsent,
@@ -27,9 +27,9 @@ from vibey.domain.deployment import (
     TopologyConfig,
     VerificationContract,
 )
-from vibey.domain.engine import EngineId
-from vibey.domain.ledger import EventKind, LedgerEvent, Provenance, digest_event
-from vibey.domain.phase import Phase
+from vibey.domain.engine.engine import EngineId
+from vibey.domain.engine.ledger import EventKind, LedgerEvent, Provenance, digest_event
+from vibey.domain.engine.phase import Phase
 
 NOW = datetime(2026, 8, 15, tzinfo=UTC)
 

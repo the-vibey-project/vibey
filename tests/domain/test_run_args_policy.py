@@ -10,10 +10,10 @@ from uuid import UUID
 
 import pytest
 
-from vibey.domain.engine import Loop
-from vibey.domain.interfaces.run_args_policy_interface import RunArgsPolicyInterface
-from vibey.domain.run_args_policy import RUN_ARGS_POLICY, RunArgsPolicy
-from vibey.domain.run_protocol import RunPurpose, RunRequest
+from vibey.domain.engine.engine import Loop
+from vibey.domain.engine.interfaces.run_args_policy_interface import RunArgsPolicyInterface
+from vibey.domain.engine.run_args_policy import RUN_ARGS_POLICY, RunArgsPolicy
+from vibey.domain.engine.run_protocol import RunPurpose, RunRequest
 
 policy = RunArgsPolicy()
 

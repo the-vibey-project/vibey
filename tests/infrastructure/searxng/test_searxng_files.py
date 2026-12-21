@@ -11,9 +11,11 @@ from pathlib import Path
 
 import pytest
 
-from vibey.domain.searxng import SEARXNG_IMAGE, SearxngProvision
-from vibey.infrastructure.searxng.interfaces.searxng_files_interface import SearxngFilesInterface
-from vibey.infrastructure.searxng.searxng_files import (
+from vibey.domain.engine.searxng import SEARXNG_IMAGE, SearxngProvision
+from vibey.infrastructure.engine.searxng.interfaces.searxng_files_interface import (
+    SearxngFilesInterface,
+)
+from vibey.infrastructure.engine.searxng.searxng_files import (
     DISABLED_FILE,
     RECORD_FILE,
     SETTINGS_FILE,
@@ -208,7 +210,8 @@ def test_the_personal_folder_is_in_the_persons_configuration_folder(
 ) -> None:
     monkeypatch.setattr(SearxngFiles, "personal", _REAL_PERSONAL)
     monkeypatch.setattr(
-        "vibey.infrastructure.user_config_folder.user_config_path", lambda name: tmp_path / name
+        "vibey.infrastructure.engine.user_config_folder.user_config_path",
+        lambda name: tmp_path / name,
     )
     assert SearxngFiles.personal().folder == tmp_path / "vibey" / "searxng"
     assert SearxngFiles.personal(tmp_path / "mine").folder == tmp_path / "mine" / "searxng"
@@ -389,7 +392,7 @@ def test_a_record_vibey_did_not_write_is_made_again_with_its_settings(tmp_path: 
 
 
 def test_a_record_of_an_earlier_pin_is_read_installed_only(tmp_path: Path) -> None:
-    from vibey.domain.searxng import SearxngPlan
+    from vibey.domain.engine.searxng import SearxngPlan
 
     earlier = "docker.io/searxng/searxng@sha256:" + "ab" * 32
     old = SearxngFiles(tmp_path / "config" / "searxng", plan=SearxngPlan(pinned=earlier))

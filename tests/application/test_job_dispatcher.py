@@ -2,9 +2,9 @@
 from uuid import uuid4
 
 from tests.application.fakes import make_job
-from vibey.application.job_dispatcher import JobDispatcher
-from vibey.application.worker import Failure, Success
-from vibey.domain.job import FailureClass
+from vibey.application.engine.job_dispatcher import JobDispatcher
+from vibey.application.engine.worker import Failure, Success
+from vibey.domain.engine.job import FailureClass
 
 
 class Handler:

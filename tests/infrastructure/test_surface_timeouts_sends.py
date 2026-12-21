@@ -15,10 +15,10 @@ from typing import Any
 import pytest
 
 from tests.fakes.recording_opener import RecordingOpener
-from vibey.domain.config import DEFAULT_SURFACE_ADAPTER_TIMEOUT_SECONDS
-from vibey.infrastructure.messaging.matrix import MatrixMessagingAdapter
-from vibey.infrastructure.siem.wazuh import WazuhSiemAdapter
-from vibey.infrastructure.sms.kannel import KannelSmsAdapter
+from vibey.domain.engine.config import DEFAULT_SURFACE_ADAPTER_TIMEOUT_SECONDS
+from vibey.infrastructure.engine.messaging.matrix import MatrixMessagingAdapter
+from vibey.infrastructure.engine.siem.wazuh import WazuhSiemAdapter
+from vibey.infrastructure.engine.sms.kannel import KannelSmsAdapter
 
 
 async def _matrix(adapter: MatrixMessagingAdapter) -> None:

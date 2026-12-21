@@ -7,15 +7,15 @@ from uuid import UUID
 
 import pytest
 
-from vibey.domain.errors import LifecycleInvalid
-from vibey.domain.hub_chat import (
+from vibey.domain.engine.errors import LifecycleInvalid
+from vibey.domain.engine.hub_chat import (
     CHAT_SLASH_COMMANDS,
     HUB_CHAT,
     MAX_CHAT_MESSAGE_CHARS,
     ChatIntent,
     HubChat,
 )
-from vibey.domain.interfaces.hub_chat_interface import HubChatInterface
+from vibey.domain.engine.interfaces.hub_chat_interface import HubChatInterface
 
 PID = UUID("11111111-1111-4111-8111-111111111111")
 OTHER_PID = UUID("22222222-2222-4222-8222-222222222222")

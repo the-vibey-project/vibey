@@ -8,19 +8,22 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
-from vibey.application.interfaces import BusInspectorPort, BusPort
-from vibey.application.observability import StandardLibraryLogger
-from vibey.application.queue_reaper import QueueReaper
-from vibey.domain.config import QueueReapConfig
-from vibey.domain.queue_reap import (
+from vibey.application.engine.interfaces import BusInspectorPort, BusPort
+from vibey.application.engine.observability import StandardLibraryLogger
+from vibey.application.engine.queue_reaper import QueueReaper
+from vibey.domain.engine.config import QueueReapConfig
+from vibey.domain.engine.queue_reap import (
     DeadLetter,
     QueueDepth,
     ReapAction,
     ReapCondition,
     ReapVerdict,
 )
-from vibey.infrastructure.bus.in_memory import InMemoryBus, InMemoryMessage
-from vibey.infrastructure.bus.interfaces import InMemoryBusInterface, InMemoryMessageInterface
+from vibey.infrastructure.engine.bus.in_memory import InMemoryBus, InMemoryMessage
+from vibey.infrastructure.engine.bus.interfaces import (
+    InMemoryBusInterface,
+    InMemoryMessageInterface,
+)
 
 PROJECT = UUID("6f1c2a4e-0000-4000-8000-000000000000")
 T0 = datetime(2026, 9, 24, 12, 0, tzinfo=UTC)

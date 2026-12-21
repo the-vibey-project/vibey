@@ -7,14 +7,14 @@ from datetime import timedelta
 from uuid import UUID, uuid4
 
 from tests.application.fakes import FakeHumanGateRepository, FakeJobRepository, make_job
-from vibey.application.dto import JobRecord
-from vibey.application.interfaces.worker_interface import (
+from vibey.application.engine.dto import JobRecord
+from vibey.application.engine.interfaces.worker_interface import (
     MultiProjectWorkerInterface,
     WorkerLoopInterface,
 )
-from vibey.application.multi_project_worker import MultiProjectWorker
-from vibey.application.worker import Outcome, Success, WorkerLoop
-from vibey.domain.job import JobState
+from vibey.application.engine.multi_project_worker import MultiProjectWorker
+from vibey.application.engine.worker import Outcome, Success, WorkerLoop
+from vibey.domain.engine.job import JobState
 
 
 class _Recording:

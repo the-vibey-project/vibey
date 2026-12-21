@@ -15,12 +15,12 @@ from tests.fakes import (
     FakeJobRepository,
     FakeRotationCursorRepository,
 )
-from vibey.application.interfaces.engines import (
+from vibey.application.engine.interfaces.engines import (
     EngineHealthRepository,
     RotationCursorRepository,
 )
-from vibey.application.interfaces.gates import HumanGateRepository
-from vibey.application.interfaces.queue import JobRepository
+from vibey.application.engine.interfaces.gates import HumanGateRepository
+from vibey.application.engine.interfaces.queue import JobRepository
 
 _PORT_TABLE: list[tuple[str, object, type]] = [
     ("JobRepository", FakeJobRepository(), JobRepository),

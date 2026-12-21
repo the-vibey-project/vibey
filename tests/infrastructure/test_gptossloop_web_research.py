@@ -5,15 +5,15 @@ from pathlib import Path
 
 import pytest
 
-from vibey.application.design import ResearchResult
-from vibey.domain.config import ConfigError
-from vibey.domain.errors import SovereignResearchUnavailable
-from vibey.infrastructure.engines.gptossloop_design import GptossloopDesignProvider
-from vibey.infrastructure.web.backup_notice import BackupNotice
-from vibey.infrastructure.web.fetch import FetchedPage, WebFetchError
-from vibey.infrastructure.web.local_first import LocalFirstSearch
-from vibey.infrastructure.web.research import WebEvidence, WebResearch
-from vibey.infrastructure.web.search import DEFAULT_SEARXNG_URL, SearchHit, WebSearchError
+from vibey.application.engine.design import ResearchResult
+from vibey.domain.engine.config import ConfigError
+from vibey.domain.engine.errors import SovereignResearchUnavailable
+from vibey.infrastructure.engine.engines.gptossloop_design import GptossloopDesignProvider
+from vibey.infrastructure.engine.web.backup_notice import BackupNotice
+from vibey.infrastructure.engine.web.fetch import FetchedPage, WebFetchError
+from vibey.infrastructure.engine.web.local_first import LocalFirstSearch
+from vibey.infrastructure.engine.web.research import WebEvidence, WebResearch
+from vibey.infrastructure.engine.web.search import DEFAULT_SEARXNG_URL, SearchHit, WebSearchError
 
 
 class FakeWeb:

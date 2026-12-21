@@ -30,18 +30,18 @@ import pytest
 from acp_fakes import FakeChannel, context
 
 from tests.fakes.hub_lock import HubLockHolder
-from vibey.application.acp.acp_bootstrap import TOOL_SERVICES, AcpBootstrap
-from vibey.application.acp.acp_keep_alive import AcpKeepAlive
-from vibey.application.acp.dto import UnitOutcome
-from vibey.domain.acp.modes import AcpModes
-from vibey.domain.acp.settings import AcpSettings
-from vibey.domain.acp.update_mapper import AcpUpdateMapper
-from vibey.domain.errors import VibeyError
-from vibey.infrastructure.acp.acp_hub_client import AcpHubClient
-from vibey.infrastructure.acp.bootstrap_lock import BootstrapLock
-from vibey.infrastructure.acp.hub_start_router import HubStartRouter
-from vibey.infrastructure.mcp.hub_gateway import HubGateway
-from vibey.infrastructure.mcp.hub_start_policy import BoundedHubStarter
+from vibey.application.engine.acp.acp_bootstrap import TOOL_SERVICES, AcpBootstrap
+from vibey.application.engine.acp.acp_keep_alive import AcpKeepAlive
+from vibey.application.engine.acp.dto import UnitOutcome
+from vibey.domain.engine.acp.modes import AcpModes
+from vibey.domain.engine.acp.settings import AcpSettings
+from vibey.domain.engine.acp.update_mapper import AcpUpdateMapper
+from vibey.domain.engine.errors import VibeyError
+from vibey.infrastructure.engine.acp.acp_hub_client import AcpHubClient
+from vibey.infrastructure.engine.acp.bootstrap_lock import BootstrapLock
+from vibey.infrastructure.engine.acp.hub_start_router import HubStartRouter
+from vibey.infrastructure.engine.mcp.hub_gateway import HubGateway
+from vibey.infrastructure.engine.mcp.hub_start_policy import BoundedHubStarter
 
 HUB = "dev.vibey.hub"
 WORKER = "dev.vibey.worker"
@@ -386,7 +386,7 @@ async def test_with_nothing_managed_a_read_runs_the_fallback(
 
 
 def test_the_router_is_its_interface() -> None:
-    from vibey.infrastructure.acp.interfaces.hub_start_router_interface import (
+    from vibey.infrastructure.engine.acp.interfaces.hub_start_router_interface import (
         HubStartRouterInterface,
     )
 

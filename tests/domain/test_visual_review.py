@@ -3,8 +3,8 @@
 
 import pytest
 
-from vibey.domain.media import MediaAssetRecord, MediaAssetState
-from vibey.domain.visual_review import (
+from vibey.domain.engine.media import MediaAssetRecord, MediaAssetState
+from vibey.domain.engine.visual_review import (
     AssetDecision,
     AssetStatus,
     MediaDecisionRecord,

@@ -8,20 +8,20 @@ from pathlib import Path
 
 import pytest
 
-from vibey.application.design import DesignEvent, DesignStage
-from vibey.domain import errors
-from vibey.domain.ledger import EventKind, Provenance
-from vibey.domain.spec import ConstraintKind
-from vibey.infrastructure.engines.gptossloop_design import (
+from vibey.application.engine.design import DesignEvent, DesignStage
+from vibey.domain.engine import errors
+from vibey.domain.engine.ledger import EventKind, Provenance
+from vibey.domain.engine.spec import ConstraintKind
+from vibey.infrastructure.engine.engines.gptossloop_design import (
     GptossloopDesignProvider,
     SovereignResearchUnavailable,
 )
-from vibey.infrastructure.engines.interfaces import (
+from vibey.infrastructure.engine.engines.interfaces import (
     GptossloopDesignProviderInterface,
     OllamaChatClientInterface,
 )
-from vibey.infrastructure.engines.ollama_chat import OllamaChatClient
-from vibey.infrastructure.engines.validated_ask import ValidatedAsk
+from vibey.infrastructure.engine.engines.ollama_chat import OllamaChatClient
+from vibey.infrastructure.engine.engines.validated_ask import ValidatedAsk
 
 SPEC_PAYLOAD = {
     "objective": "publish a heartbeat ref",
@@ -120,7 +120,7 @@ async def test_a_stage_with_nothing_left_to_ask_may_return_no_questions() -> Non
 
 
 def test_the_prompt_lets_a_stage_ask_nothing_and_forbids_filler() -> None:
-    from vibey.infrastructure.engines.gptossloop_design import QUESTION_SYSTEM
+    from vibey.infrastructure.engine.engines.gptossloop_design import QUESTION_SYSTEM
 
     assert "Ask 0 to 4" in QUESTION_SYSTEM
     assert "Ask NONE (an empty list)" in QUESTION_SYSTEM
@@ -401,7 +401,7 @@ async def test_a_gateway_that_is_not_ollama_cannot_pass_for_an_answer() -> None:
 def test_the_shared_decoders_refuse_the_wrong_shape() -> None:
     """Both providers cross the same boundary — model text becoming domain objects — so
     they refuse malformed input in one place rather than two."""
-    from vibey.infrastructure.engines.design_json import as_list, as_object_list
+    from vibey.infrastructure.engine.engines.design_json import as_list, as_object_list
 
     assert as_list([1, 2], "xs") == [1, 2]
     with pytest.raises(ValueError, match="xs must be a list"):

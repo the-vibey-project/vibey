@@ -12,9 +12,9 @@ import pytest
 import typer
 from typer.testing import CliRunner
 
-from vibey.cli.errors import _NEXT_STEP, EXIT_BLOCKED, guard, render
-from vibey.cli.main import app
-from vibey.domain.errors import (
+from vibey.cli.engine.errors import _NEXT_STEP, EXIT_BLOCKED, guard, render
+from vibey.cli.engine.main import app
+from vibey.domain.engine.errors import (
     BudgetExceeded,
     EscalationExhausted,
     HandoffRejected,
@@ -23,9 +23,9 @@ from vibey.domain.errors import (
     UnknownProject,
     VibeyError,
 )
-from vibey.domain.handoff import GateMode, GateResult
-from vibey.domain.verbosity import resolve_log_plan
-from vibey.infrastructure.logging import (
+from vibey.domain.engine.handoff import GateMode, GateResult
+from vibey.domain.engine.verbosity import resolve_log_plan
+from vibey.infrastructure.engine.logging import (
     NullAppLogger,
     StructlogAppLogger,
     configure_logging,
@@ -205,7 +205,7 @@ def test_an_error_with_no_entry_still_renders_without_a_code() -> None:
 
 
 def test_a_catalog_that_cannot_load_never_stops_the_error_printing(monkeypatch) -> None:
-    from vibey.cli.error_catalog import ErrorCatalog
+    from vibey.cli.engine.error_catalog import ErrorCatalog
 
     def broken(cls):
         raise ValueError("error catalog: damaged")

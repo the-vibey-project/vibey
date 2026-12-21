@@ -5,12 +5,12 @@ from uuid import UUID, uuid4
 import asyncpg
 import pytest
 
-from vibey.application.dto import HumanGateRequest, JobRecord
-from vibey.application.interfaces.gates import HumanGateRepository
-from vibey.application.worker import Outcome, Park, WorkerLoop
-from vibey.domain.job import JobState
-from vibey.infrastructure.db.human_gate_repository import PostgresHumanGateRepository
-from vibey.infrastructure.db.job_repository import PostgresJobRepository
+from vibey.application.engine.dto import HumanGateRequest, JobRecord
+from vibey.application.engine.interfaces.gates import HumanGateRepository
+from vibey.application.engine.worker import Outcome, Park, WorkerLoop
+from vibey.domain.engine.job import JobState
+from vibey.infrastructure.engine.db.human_gate_repository import PostgresHumanGateRepository
+from vibey.infrastructure.engine.db.job_repository import PostgresJobRepository
 
 from .test_job_repository import LEASE, _request
 

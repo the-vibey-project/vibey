@@ -3,7 +3,7 @@
 
 import pytest
 
-from vibey.domain.gate_auto_answer import (
+from vibey.domain.engine.gate_auto_answer import (
     AUTO_ANSWERS,
     DEFAULT_AUTO_ANSWER_LIMIT,
     GateAutoAnswerPolicy,

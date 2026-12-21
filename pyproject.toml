@@ -100,16 +100,16 @@ Discord = "https://discord.gg/Qvu8aYnVS"
 # smuggled in beside the first one. `gptossloop` is the one script no tenant published
 # before: the qwenloop tenant's second entry point, the same runner on GPT-OSS (ADR-0064).
 [project.scripts]
-vibey = "vibey.cli.main:run"
-claudeloop = "claudeloop.cli.app:main"
-codexloop = "codexloop.cli.app:main"
-gptossloop = "qwenloop.cli.app:gptoss_main"
-qwenloop = "qwenloop.cli.app:main"
-vibey-gh = "vibey_gh.cli:main"
-vibey-skills = "vibey_skills.cli:main"
-vibe-skills = "vibey_skills.cli:deprecated_alias_main"
-vibey-bootstrap = "vibey_bootstrap.contrib.scaffold:main"
-azbootstrap = "vibey_bootstrap.contrib.scaffold:main_azbootstrap"
+vibey = "vibey.cli.engine.main:run"
+claudeloop = "vibey.cli.claudeloop.app:main"
+codexloop = "vibey.cli.codexloop.app:main"
+gptossloop = "vibey.cli.qwenloop.app:gptoss_main"
+qwenloop = "vibey.cli.qwenloop.app:main"
+vibey-gh = "vibey.cli.gh.cli:main"
+vibey-skills = "vibey.cli.skills.cli:main"
+vibe-skills = "vibey.cli.skills.cli:deprecated_alias_main"
+vibey-bootstrap = "vibey.infrastructure.bootstrap.contrib.scaffold:main"
+azbootstrap = "vibey.infrastructure.bootstrap.contrib.scaffold:main_azbootstrap"
 
 [project.optional-dependencies]
 # kopf pulls the whole Kubernetes client stack. Nobody running `vibey
@@ -121,7 +121,7 @@ operator = [
 ]
 # Empty, and deliberately kept rather than deleted. `vibey_skills` now ships inside this
 # wheel -- infrastructure/skills_context.py spawns it as `sys.executable -m
-# vibey_skills.cli`, the same interpreter -- so the extra has nothing left to install. It
+# vibey.cli.skills.cli`, the same interpreter -- so the extra has nothing left to install. It
 # stays as a compatibility alias because removing a key is a less-configurable state
 # (sub-doctrine 12.c) and because `uv sync --extra skills` errors on an extra that is not
 # declared, where `pip install 'vibey-engine[skills]'` would only warn.
@@ -249,6 +249,19 @@ dev = [
     "opentelemetry-sdk>=1.22.0",
     "opentelemetry-exporter-otlp-proto-http>=1.22.0",
     "opentelemetry-exporter-otlp-proto-grpc>=1.22.0",
+    # The seven tenant projects' own test and tooling requirements, unioned here when they
+    # became one project (ADR-0115): their suites now run from the root.
+    # vibey-gh's linters and workflow auditor (black and isort retire with the `tools-lint` job)
+    "black>=24.0",
+    "isort>=5.12",
+    "zizmor>=1.32,<2",
+    # vibey-bootstrap's suite
+    "pytest-mock>=3.11.1",
+    "mongomock>=4.1",
+    # the runners' release-artifact checks
+    "build>=1.2",
+    "twine>=5.0",
+    "packaging>=24.0",
 ]
 
 # The source distribution carries what a source build needs and nothing else (budget and
@@ -265,88 +278,41 @@ include = [
     "/CHANGELOG.md",
 ]
 
-# Eight importable trees, one wheel (ADR-0037). `packages` rather than `force-include` for
-# every one of them, and the reason is not taste:
+# One importable tree, one wheel (ADR-0115, superseding the eight trees of ADR-0037). `packages`
+# names the one directory; every data file under it -- the migrations, vibey-gh's workflow
+# templates, bootstrap's scaffold templates, the runners' API baselines -- comes with it, and
+# an editable install exposes it, so `uv run lint-imports` and the test suite see exactly what
+# the wheel ships.
 #
-#   * `packages` maps a directory to the top-level name in its LAST path segment, so each
-#     tenant lands under the name it already publishes with no renaming, and every data
-#     file inside it (py.typed markers, vibey_gh's workflow templates, vibey_bootstrap's
-#     contrib/templates, the runners' API baselines) comes with
-#     it. A force-include would be eight hand-written path pairs that silently miss whatever
-#     is added next.
-#   * Only a `packages` entry is exposed by an EDITABLE install. `.importlinter` names
-#     `vibey_gh` a root package, so `uv run lint-imports` needs `import vibey_gh` to work
-#     in a venv built by `uv sync` -- which installs this project editable and nothing
-#     else. force-include lands in the built wheel and not on the editable path.
-#
-# The force-includes below are the other shape, and they are carried up verbatim from the
-# tenants that already used it: content that must land somewhere it does not live. The
-# plugins tree has to stay at the repository root because Claude Code requires
-# `.claude-plugin/marketplace.json` there, and vibey-gh's release assets are documentation
-# sources served as package data. In the wheel the plugins tree and its manifest land together
-# in `vibey_skills/marketplace/`, laid out as a marketplace (`.claude-plugin/marketplace.json`
-# beside `plugins/`) and holding nothing else: it is the default marketplace a run locks by
-# content (SP-LOOPS, design Decision 1), so no Python module may live in it to write
-# `__pycache__` into the locked tree (tests/meta/test_wheel_ships_default_marketplace.py).
-# Both members' plugin trees land side by side in its `plugins/`, and its manifest is the
-# packaged rendering of the root one (`[marketplace] packaged` in .vibey-gh.toml), so every
-# install carries exactly the root's plugins (SP-LOOPS Phase 3c, operator ruling OR-4).
+# The force-includes below are content that must land somewhere it does not live. The plugins
+# tree stays at the repository root because Claude Code requires `.claude-plugin/marketplace.json`
+# there, and vibey-gh's release assets are documentation sources served as package data. In the
+# wheel the plugins tree and its manifest land together in `vibey/infrastructure/skills/marketplace/`,
+# laid out as a marketplace (`.claude-plugin/marketplace.json` beside `plugins/`) and holding
+# nothing else: it is the default marketplace a run locks by content (SP-LOOPS, design Decision 1),
+# so no Python module may live in it to write `__pycache__` into the locked tree
+# (tests/meta/test_wheel_ships_default_marketplace.py). Both members' plugin trees land side by
+# side in its `plugins/`, and its manifest is the packaged rendering of the root one
+# (`[marketplace] packaged` in .vibey-gh.toml), so every install carries exactly the root's
+# plugins (SP-LOOPS Phase 3c, operator ruling OR-4).
 [tool.hatch.build.targets.wheel]
-packages = [
-    "src/vibey",
-    "src/vibey_runners/claude/src/claudeloop",
-    "src/vibey_runners/codex/src/codexloop",
-    "src/vibey_runners/qwen/src/qwenloop",
-    "src/vibey_runners/common/src/vibey_runners",
-    "src/vibey_tools/gh/vibey_gh",
-    "src/vibey_tools/bootstrap/vibey_bootstrap",
-    "src/vibey_tools/skills/src/vibey_skills",
-]
-
-# Every package root mapped explicitly, and this table is load-bearing rather than
-# redundant. `packages` alone would derive a source prefix from each entry's PARENT, giving
-# eight prefixes of which one -- plain `src`, from `src/vibey` -- is an ancestor of the other
-# seven. Hatchling sorts its sources and strips the first that matches, and `src/` sorts
-# before every longer path beginning with it, so `src/vibey_tools/gh/vibey_gh/cli.py` was
-# landing in the wheel as `vibey_tools/gh/vibey_gh/cli.py` and the editable build failed
-# outright on "src/vibey_tools is not a valid Python package". Naming each package's own
-# directory here does two things: it maps the path to the exact distribution name, and it
-# satisfies the guard in hatchling's `sources` that stops `packages` adding the parent
-# prefix at all. `src/vibey/` is not a prefix of `src/vibey_runners/` or `src/vibey_tools/`
-# -- the next character is `_`, not `/` -- so the eight no longer overlap.
-[tool.hatch.build.targets.wheel.sources]
-"src/vibey" = "vibey"
-"src/vibey_runners/claude/src/claudeloop" = "claudeloop"
-"src/vibey_runners/codex/src/codexloop" = "codexloop"
-"src/vibey_runners/qwen/src/qwenloop" = "qwenloop"
-"src/vibey_runners/common/src/vibey_runners" = "vibey_runners"
-"src/vibey_tools/gh/vibey_gh" = "vibey_gh"
-"src/vibey_tools/bootstrap/vibey_bootstrap" = "vibey_bootstrap"
-"src/vibey_tools/skills/src/vibey_skills" = "vibey_skills"
+packages = ["src/vibey"]
 
 [tool.hatch.build.targets.wheel.force-include]
-"src/vibey_tools/skills/plugins" = "vibey_skills/marketplace/plugins"
-"src/vibey_tools/gh/plugins" = "vibey_skills/marketplace/plugins"
-"src/vibey_tools/skills/packaged/marketplace.json" = "vibey_skills/marketplace/.claude-plugin/marketplace.json"
-"src/vibey_tools/gh/docs/stylesheets/vibey.css" = "vibey_gh/templates/release/vibey.css"
-"src/vibey_tools/gh/docs/javascripts/channel.js" = "vibey_gh/templates/release/channel.js"
-"src/vibey_tools/gh/docs/javascripts/math.js" = "vibey_gh/templates/release/math.js"
-"src/vibey_tools/gh/docs/javascripts/analytics.js" = "vibey_gh/templates/release/analytics.js"
-"src/vibey_tools/gh/docs/javascripts/consent.js" = "vibey_gh/templates/release/consent.js"
+"src/vibey_tools/skills/plugins" = "vibey/infrastructure/skills/marketplace/plugins"
+"src/vibey_tools/gh/plugins" = "vibey/infrastructure/skills/marketplace/plugins"
+"src/vibey_tools/skills/packaged/marketplace.json" = "vibey/infrastructure/skills/marketplace/.claude-plugin/marketplace.json"
+"src/vibey_tools/gh/docs/stylesheets/vibey.css" = "vibey/infrastructure/gh/templates/release/vibey.css"
+"src/vibey_tools/gh/docs/javascripts/channel.js" = "vibey/infrastructure/gh/templates/release/channel.js"
+"src/vibey_tools/gh/docs/javascripts/math.js" = "vibey/infrastructure/gh/templates/release/math.js"
+"src/vibey_tools/gh/docs/javascripts/analytics.js" = "vibey/infrastructure/gh/templates/release/analytics.js"
+"src/vibey_tools/gh/docs/javascripts/consent.js" = "vibey/infrastructure/gh/templates/release/consent.js"
 
 [tool.hatch.metadata]
 allow-direct-references = true
 
-[tool.uv.workspace]
-# Two grouping directories, two globs. Both are globs so a new member registers itself,
-# which is why `common` needed no wiring when it was added after the runner import.
-members = ["src/vibey_runners/*", "src/vibey_tools/*"]
-
-# No `[tool.uv.sources]`. It held two entries, and both existed only to redirect a
-# requirement on a family package to the tree instead of to PyPI. No requirement on a
-# family package survives anywhere in this workspace (ADR-0037) -- they ship together, so
-# nothing asks an index for them -- which leaves nothing to redirect. The members are
-# still members: `[tool.uv.workspace]` above is what locks them, not this.
+# No `[tool.uv.workspace]` and no `[tool.uv.sources]`: the seven tenant projects it locked are
+# gone (ADR-0115), so there is one project, one lock and one version.
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -395,13 +361,27 @@ select = ["E", "F", "I", "UP", "B", "SIM"]
 # real code is still enforced by the formatter.
 ignore = ["E501"]
 
+[tool.ruff.lint.flake8-bugbear]
+# typer declares a CLI option as the default value of the parameter that receives it; that is
+# the library's contract, not a mutable default evaluated once by mistake (B008).
+extend-immutable-calls = ["typer.Option", "typer.Argument"]
+
 [tool.ruff.lint.per-file-ignores]
 # E402 (import not at top of file) for exactly one file, for exactly one statement.
 # `vibey/cli/main.py` arms the SIGTERM latch BEFORE importing typer and the rest of the
 # tree, because Linux discards a signal sent to PID 1 while its disposition is still
 # SIG_DFL -- every import below that line is time in which a Kubernetes scale-in would be
 # thrown away. The placement IS the fix; moving those imports up would undo it.
-"src/vibey/cli/main.py" = ["E402"]
+"src/vibey/cli/engine/main.py" = ["E402"]
+
+# The absorbed vibey-bootstrap tenant's tests were never linted for these three style rules (its own
+# ruff configuration selected a narrower set), and its examples are runnable demos, not library code.
+# This keeps that status quo rather than lowering a rule the root enforced: nothing under
+# `src/vibey` is exempt, and no other test tree is. Each entry is to be removed as the file it
+# names is rewritten (ADR-0115); the nested `with` blocks and the `importorskip`-before-import
+# idiom are the whole of it.
+"tests/infrastructure/bootstrap/**" = ["E402", "SIM117", "SIM105"]
+"src/vibey_tools/bootstrap/examples/**" = ["B015", "B904", "F401"]
 
 # Trees checked with `mypy --strict --explicit-package-bases` besides `src/vibey` (which the
 # `[tool.mypy]` table below names). The `lint` job and the every-Python-file census both read

@@ -8,7 +8,7 @@ from uuid import uuid4
 
 import pytest
 
-from vibey.domain.ledger import (
+from vibey.domain.engine.ledger import (
     EventKind,
     LedgerEvent,
     Provenance,
@@ -16,15 +16,15 @@ from vibey.domain.ledger import (
     digest_event,
     digest_range,
 )
-from vibey.domain.ledger_record import InvalidLedgerRecord
-from vibey.domain.phase import Phase
-from vibey.infrastructure.ledger.full_ledger_writer import (
+from vibey.domain.engine.ledger_record import InvalidLedgerRecord
+from vibey.domain.engine.phase import Phase
+from vibey.infrastructure.engine.ledger.full_ledger_writer import (
     LEDGER_LINES,
     LedgerLines,
     read_full_ledger_line_count,
     write_full_ledger,
 )
-from vibey.infrastructure.ledger.interfaces import LedgerLinesInterface
+from vibey.infrastructure.engine.ledger.interfaces import LedgerLinesInterface
 
 PROJECT_ID = uuid4()
 NOW = datetime(2026, 1, 1, tzinfo=UTC)

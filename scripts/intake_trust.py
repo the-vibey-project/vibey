@@ -19,7 +19,7 @@ sub-doctrine 12.j), so the bridge asks the storm's seam rather than keeping a se
   verdict (`Untrusted`: the bridge holds the issue and asks a person); a grant or forge that
   cannot be read is not (`ProvenanceUnreadable`: the dispatch is retried). The text judged is
   the text dispatched: the ticket's listing copy is never used.
-- `IntakeFrame.text` quotes the admitted text through `vibey.domain.prompt_shield.PromptShield`,
+- `IntakeFrame.text` quotes the admitted text through `vibey.domain.engine.prompt_shield.PromptShield`,
   under a nonce the text cannot predict, after a provenance line the harness writes. DESIGN
   reads it as data. Nothing here judges what the text SAYS: PromptShield's phrase heuristic is
   recorded as evidence and never decides (ADR-0053, rejected alternative).
@@ -38,7 +38,7 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any
 
-from vibey.domain.prompt_shield import PromptShield
+from vibey.domain.engine.prompt_shield import PromptShield
 
 try:
     from scripts.interfaces.intake_trust_interface import IntakeVerdictInterface

@@ -20,15 +20,15 @@ import asyncpg
 import pytest
 from typer.testing import CliRunner
 
-from vibey.application.build_kickoff import enqueue_build_decompose
-from vibey.application.dto import EnqueueRequest, PreflightResult
-from vibey.application.project_kickoff import enqueue_design_interview
-from vibey.bootstrap import build_app, database_url
-from vibey.cli.main import _resolve_provider, app
-from vibey.domain.job import idempotency_key
-from vibey.domain.phase import Phase
-from vibey.domain.sovereign_model import DEFAULT_SOVEREIGN_TAG
-from vibey.domain.spec import AcceptanceCriterion, DesignSpec
+from vibey.application.engine.build_kickoff import enqueue_build_decompose
+from vibey.application.engine.dto import EnqueueRequest, PreflightResult
+from vibey.application.engine.project_kickoff import enqueue_design_interview
+from vibey.bootstrap.engine.bootstrap import build_app, database_url
+from vibey.cli.engine.main import _resolve_provider, app
+from vibey.domain.engine.job import idempotency_key
+from vibey.domain.engine.phase import Phase
+from vibey.domain.engine.sovereign_model import DEFAULT_SOVEREIGN_TAG
+from vibey.domain.engine.spec import AcceptanceCriterion, DesignSpec
 
 pytestmark = pytest.mark.integration
 runner = CliRunner(env={"_TYPER_FORCE_DISABLE_TERMINAL": "1"})
@@ -141,12 +141,12 @@ def _quiet_worker() -> Iterator[None]:
     """No real engine doctor runs at startup, and no LISTEN connection."""
     with (
         patch(
-            "vibey.infrastructure.engines.loop_process_adapter.LoopProcessAdapter.preflight",
+            "vibey.infrastructure.engine.engines.loop_process_adapter.LoopProcessAdapter.preflight",
             new=AsyncMock(
                 return_value=PreflightResult(installed=True, version="1.0.0", auth_ok=True)
             ),
         ),
-        patch("vibey.infrastructure.db.notifier.PostgresJobReadyNotifier") as notifier,
+        patch("vibey.infrastructure.engine.db.notifier.PostgresJobReadyNotifier") as notifier,
     ):
         notifier.return_value = AsyncMock()
         yield
@@ -445,7 +445,7 @@ def test_work_defaults_to_claudeloop_with_no_local_switch() -> None:
 
 
 def test_the_unknown_provider_message_names_every_provider() -> None:
-    from vibey.cli.main import _PROVIDERS, _UNKNOWN_PROVIDER
+    from vibey.cli.engine.main import _PROVIDERS, _UNKNOWN_PROVIDER
 
     assert _UNKNOWN_PROVIDER == "provider must be 'scripted', 'claudeloop', or 'gptossloop'"
     assert all(f"'{name}'" in _UNKNOWN_PROVIDER for name in _PROVIDERS)

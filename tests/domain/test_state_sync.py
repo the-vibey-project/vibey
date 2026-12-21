@@ -9,15 +9,15 @@ from decimal import Decimal
 
 import pytest
 
-from vibey.domain.errors import VibeyError
-from vibey.domain.interfaces.state_sync_interface import (
+from vibey.domain.engine.errors import VibeyError
+from vibey.domain.engine.interfaces.state_sync_interface import (
     CanonicalJsonInterface,
     ConflictRulesInterface,
     SnapshotCodecInterface,
     SnapshotDifferInterface,
     StateMergerInterface,
 )
-from vibey.domain.state_sync import (
+from vibey.domain.engine.state_sync import (
     CANONICAL,
     EXPORT_FORMAT,
     FORMAT,

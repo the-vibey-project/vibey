@@ -10,7 +10,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from dataclasses import dataclass
 
-from vibey.infrastructure.host_packages import CommandResult
+from vibey.infrastructure.engine.host_packages import CommandResult
 
 
 @dataclass

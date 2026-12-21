@@ -10,12 +10,12 @@ from pathlib import Path
 
 import pytest
 
-from vibey.infrastructure.engines.descriptors import (
+from vibey.infrastructure.engine.engines.descriptors import (
     ALL_DESCRIPTORS,
     BY_ENGINE_ID,
 )
-from vibey.infrastructure.engines.loop_process_adapter import LoopProcessAdapter
-from vibey.infrastructure.engines.scripted import ScriptedEngine
+from vibey.infrastructure.engine.engines.loop_process_adapter import LoopProcessAdapter
+from vibey.infrastructure.engine.engines.scripted import ScriptedEngine
 
 
 @pytest.fixture(params=ALL_DESCRIPTORS, ids=lambda d: d.engine_id.value)

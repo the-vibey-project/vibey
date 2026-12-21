@@ -4,7 +4,7 @@
 import ast
 from pathlib import Path
 
-from vibey.domain.sovereign_model import DEFAULT_SOVEREIGN_TAG
+from vibey.domain.engine.sovereign_model import DEFAULT_SOVEREIGN_TAG
 
 RUNNER_CONFIG = (
     Path(__file__).resolve().parents[2] / "src/vibey_runners/qwen/src/qwenloop/domain/config.py"

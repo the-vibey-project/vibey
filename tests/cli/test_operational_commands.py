@@ -14,17 +14,17 @@ import pytest
 from click.testing import Result
 from typer.testing import CliRunner
 
-from vibey.application.dto import EngineHealthRecord, EnqueueRequest
-from vibey.bootstrap import build_app, database_url
-from vibey.cli.main import app
-from vibey.domain.circuit import CircuitState
-from vibey.domain.engine import EngineId
-from vibey.domain.job import idempotency_key
-from vibey.domain.ledger import EventKind, Provenance
-from vibey.domain.phase import Phase
-from vibey.infrastructure.db.engine_health_repository import PostgresEngineHealthRepository
-from vibey.infrastructure.engines.tailer import LedgerEventDraft
-from vibey.infrastructure.postgres import PostgresStatus
+from vibey.application.engine.dto import EngineHealthRecord, EnqueueRequest
+from vibey.bootstrap.engine.bootstrap import build_app, database_url
+from vibey.cli.engine.main import app
+from vibey.domain.engine.circuit import CircuitState
+from vibey.domain.engine.engine import EngineId
+from vibey.domain.engine.job import idempotency_key
+from vibey.domain.engine.ledger import EventKind, Provenance
+from vibey.domain.engine.phase import Phase
+from vibey.infrastructure.engine.db.engine_health_repository import PostgresEngineHealthRepository
+from vibey.infrastructure.engine.engines.tailer import LedgerEventDraft
+from vibey.infrastructure.engine.postgres import PostgresStatus
 
 pytestmark = pytest.mark.integration
 # Typer force-enables rich ANSI styling whenever GITHUB_ACTIONS is set
@@ -37,7 +37,7 @@ runner = CliRunner(env={"_TYPER_FORCE_DISABLE_TERMINAL": "1"})
 @pytest.fixture(autouse=True)
 def _a_person_is_at_the_terminal(monkeypatch: pytest.MonkeyPatch) -> None:
     """`vibey watch` takes over the screen only on a terminal; these tests drive that path."""
-    monkeypatch.setattr("vibey.cli.main._on_a_terminal", lambda: True)
+    monkeypatch.setattr("vibey.cli.engine.main._on_a_terminal", lambda: True)
 
 
 @pytest.fixture(autouse=True)
@@ -45,7 +45,7 @@ def _database_security_passes(monkeypatch: pytest.MonkeyPatch) -> None:
     """These tests run as the schema's owner, and whether the local server accepts a
     password-less connection depends on the machine. ADR-0055's database checks are
     tested on their own (tests/cli/test_doctor_database.py); here they pass."""
-    from vibey.infrastructure.cluster_preflight import ClusterCheck, DatabaseSecurityChecks
+    from vibey.infrastructure.engine.cluster_preflight import ClusterCheck, DatabaseSecurityChecks
 
     async def passing(self: object, conn: object, dsn: str) -> tuple[ClusterCheck, ...]:
         return (
@@ -57,7 +57,7 @@ def _database_security_passes(monkeypatch: pytest.MonkeyPatch) -> None:
 
     # Whether the app database admits a password-less login depends on the machine too;
     # the probe is tested on its own (tests/infrastructure/db/test_passwordless_reach.py).
-    from vibey.infrastructure.db.passwordless_reach import (
+    from vibey.infrastructure.engine.db.passwordless_reach import (
         PasswordlessReachFinding,
         PasswordlessReachProbe,
         ReachVerdict,
@@ -354,7 +354,7 @@ def test_watch_command_with_no_projects() -> None:
     from unittest.mock import AsyncMock, patch
 
     # Mock the TUI app so it doesn't actually start
-    with patch("vibey.tui.dashboard.VibeyDashboardApp") as mock_app:
+    with patch("vibey.tui.engine.dashboard.VibeyDashboardApp") as mock_app:
         mock_app.return_value.run_async = AsyncMock()
         res = runner.invoke(app, ["watch"])
         assert res.exit_code == 1, res.output
@@ -367,7 +367,7 @@ def test_watch_command_with_unknown_project_id() -> None:
     from uuid import uuid4
 
     unknown_id = uuid4()
-    with patch("vibey.tui.dashboard.VibeyDashboardApp") as mock_app:
+    with patch("vibey.tui.engine.dashboard.VibeyDashboardApp") as mock_app:
         mock_app.return_value.run_async = AsyncMock()
         res = runner.invoke(app, ["watch", str(unknown_id)])
         assert res.exit_code == 1, res.output
@@ -695,8 +695,8 @@ def test_work_once_claudeloop_session_is_told_it_has_no_web_and_its_search_refus
     no web grant, so, like the worker's own DESIGN session, it is told so in exactly one name,
     `VIBEY_WEB_STATE=none:not-given`. A `vibey search` or `vibey fetch` it runs then says why and
     exits 78, rather than searching the local SearXNG in its own process as a person's would."""
-    from vibey.cli.web import run_fetch, run_search
-    from vibey.domain.session_web_state import NOT_GIVEN
+    from vibey.cli.engine.web import run_fetch, run_search
+    from vibey.domain.engine.session_web_state import NOT_GIVEN
 
     async def seed() -> UUID:
         async with build_app() as resources:
@@ -707,7 +707,7 @@ def test_work_once_claudeloop_session_is_told_it_has_no_web_and_its_search_refus
             return p.project_id
 
     environments: list[object] = []
-    from vibey.infrastructure.engines import claudeloop_process_factory as factory_module
+    from vibey.infrastructure.engine.engines import claudeloop_process_factory as factory_module
 
     real = factory_module.AsyncSubprocessExecutor
 
@@ -875,7 +875,7 @@ def test_watch_with_replay(tmp_path: Path) -> None:
     from unittest.mock import AsyncMock, patch
 
     pid = asyncio.run(_seed_ledger_project(tmp_path))
-    with patch("vibey.tui.dashboard.VibeyReplayApp") as mock_replay:
+    with patch("vibey.tui.engine.dashboard.VibeyReplayApp") as mock_replay:
         mock_replay.return_value.run_async = AsyncMock()
         res = runner.invoke(app, ["watch", str(pid), "--replay"])
         assert res.exit_code == 0, res.output
@@ -886,7 +886,7 @@ def test_watch_with_latest_project(tmp_path: Path) -> None:
     from unittest.mock import AsyncMock, patch
 
     asyncio.run(_seed_status_project(tmp_path))
-    with patch("vibey.tui.dashboard.VibeyDashboardApp") as mock_app_cls:
+    with patch("vibey.tui.engine.dashboard.VibeyDashboardApp") as mock_app_cls:
         mock_app_cls.return_value.run_async = AsyncMock()
         res = runner.invoke(app, ["watch"])
         assert res.exit_code == 0, res.output
@@ -897,7 +897,7 @@ def test_watch_with_explicit_project(tmp_path: Path) -> None:
     from unittest.mock import AsyncMock, patch
 
     pid = asyncio.run(_seed_status_project(tmp_path))
-    with patch("vibey.tui.dashboard.VibeyDashboardApp") as mock_app_cls:
+    with patch("vibey.tui.engine.dashboard.VibeyDashboardApp") as mock_app_cls:
         mock_app_cls.return_value.run_async = AsyncMock()
         res = runner.invoke(app, ["watch", str(pid)])
         assert res.exit_code == 0, res.output
@@ -984,7 +984,7 @@ def test_doctor_prints_the_supervisor_and_fails_on_its_fail(
         def doctor_lines(self) -> tuple[list[str], bool]:
             return ["FAIL supervisor-worker      installed but stopped"], False
 
-    monkeypatch.setattr("vibey.cli.main.SUPERVISOR", _Failing())
+    monkeypatch.setattr("vibey.cli.engine.main.SUPERVISOR", _Failing())
     res = runner.invoke(app, ["doctor"])
     assert res.exit_code == 1
     assert "FAIL supervisor-worker" in res.output
@@ -1002,7 +1002,7 @@ def test_doctor_prints_host_health_and_fails_on_its_fail(
         def doctor_lines(self) -> tuple[list[str], bool]:
             return ["FAIL host-health           no host-health record"], False
 
-    monkeypatch.setattr("vibey.cli.main.HOST_HEALTH", _Failing())
+    monkeypatch.setattr("vibey.cli.engine.main.HOST_HEALTH", _Failing())
     res = runner.invoke(app, ["doctor"])
     assert res.exit_code == 1
     assert "FAIL host-health" in res.output
@@ -1018,7 +1018,7 @@ def test_install_requires_an_explicit_postgres_target() -> None:
 def test_install_postgres_reports_success() -> None:
     from unittest.mock import patch
 
-    from vibey.infrastructure.postgres import PostgresInstallResult, PostgresVersion
+    from vibey.infrastructure.engine.postgres import PostgresInstallResult, PostgresVersion
 
     status = PostgresStatus(
         installed=True,
@@ -1030,7 +1030,7 @@ def test_install_postgres_reports_success() -> None:
     result = PostgresInstallResult(
         ok=True, changed=True, detail="installed", status=status, commands=()
     )
-    with patch("vibey.cli.main.PostgresLocalService") as service_cls:
+    with patch("vibey.cli.engine.main.PostgresLocalService") as service_cls:
         service_cls.return_value.install.return_value = result
         res = runner.invoke(app, ["install", "--postgres"])
 
@@ -1043,13 +1043,13 @@ def test_install_postgres_reports_success() -> None:
 def test_install_postgres_reports_failure() -> None:
     from unittest.mock import patch
 
-    from vibey.infrastructure.postgres import PostgresInstallResult
+    from vibey.infrastructure.engine.postgres import PostgresInstallResult
 
     status = PostgresStatus(False, False, False, None, "no package manager")
     result = PostgresInstallResult(
         ok=False, changed=False, detail="no package manager", status=status, commands=()
     )
-    with patch("vibey.cli.main.PostgresLocalService") as service_cls:
+    with patch("vibey.cli.engine.main.PostgresLocalService") as service_cls:
         service_cls.return_value.install.return_value = result
         res = runner.invoke(app, ["install", "--postgres"])
 
@@ -1065,7 +1065,7 @@ def test_install_postgres_reports_failure() -> None:
     ],
 )
 def test_postgres_status_line_reports_unready_states(status: PostgresStatus, expected: str) -> None:
-    from vibey.cli.main import _postgres_status_line
+    from vibey.cli.engine.main import _postgres_status_line
 
     assert expected in _postgres_status_line(status)
 
@@ -1073,8 +1073,8 @@ def test_postgres_status_line_reports_unready_states(status: PostgresStatus, exp
 def test_doctor_can_install_postgres_explicitly() -> None:
     from unittest.mock import AsyncMock, patch
 
-    from vibey.application.dto import PreflightResult
-    from vibey.infrastructure.postgres import PostgresInstallResult, PostgresVersion
+    from vibey.application.engine.dto import PreflightResult
+    from vibey.infrastructure.engine.postgres import PostgresInstallResult, PostgresVersion
 
     status = PostgresStatus(
         installed=True,
@@ -1085,9 +1085,9 @@ def test_doctor_can_install_postgres_explicitly() -> None:
     )
     result = PostgresInstallResult(True, True, "installed", status, ())
     with (
-        patch("vibey.cli.main.PostgresLocalService") as service_cls,
+        patch("vibey.cli.engine.main.PostgresLocalService") as service_cls,
         patch(
-            "vibey.infrastructure.engines.loop_process_adapter.LoopProcessAdapter.preflight",
+            "vibey.infrastructure.engine.engines.loop_process_adapter.LoopProcessAdapter.preflight",
             new=AsyncMock(return_value=PreflightResult(installed=True, version="1", auth_ok=True)),
         ),
     ):
@@ -1103,15 +1103,15 @@ def test_doctor_can_install_postgres_explicitly() -> None:
 def test_doctor_install_postgres_failure_exits_one() -> None:
     from unittest.mock import AsyncMock, patch
 
-    from vibey.application.dto import PreflightResult
-    from vibey.infrastructure.postgres import PostgresInstallResult
+    from vibey.application.engine.dto import PreflightResult
+    from vibey.infrastructure.engine.postgres import PostgresInstallResult
 
     status = PostgresStatus(False, False, False, None, "could not install")
     result = PostgresInstallResult(False, True, "could not install", status, ())
     with (
-        patch("vibey.cli.main.PostgresLocalService") as service_cls,
+        patch("vibey.cli.engine.main.PostgresLocalService") as service_cls,
         patch(
-            "vibey.infrastructure.engines.loop_process_adapter.LoopProcessAdapter.preflight",
+            "vibey.infrastructure.engine.engines.loop_process_adapter.LoopProcessAdapter.preflight",
             new=AsyncMock(return_value=PreflightResult(installed=True, version="1", auth_ok=True)),
         ),
     ):
@@ -1177,8 +1177,8 @@ def test_doctor_omits_the_sovereign_engine_when_it_is_off(
 def test_the_feature_flag_reads_the_environment_first(
     monkeypatch: pytest.MonkeyPatch, value: str, expected: bool
 ) -> None:
-    from vibey.cli.main import _local_engines_from_toml
-    from vibey.domain.engine import EngineId
+    from vibey.cli.engine.main import _local_engines_from_toml
+    from vibey.domain.engine.engine import EngineId
 
     monkeypatch.setenv("VIBEY_FEATURE_QWENLOOP", value)
     assert _local_engines_from_toml().enabled(EngineId.QWENLOOP) is expected
@@ -1189,8 +1189,8 @@ def test_the_feature_flag_falls_back_to_project_config(
 ) -> None:
     """Same resolver as the worker's, so the health check and the worker can never
     disagree about which engines exist."""
-    from vibey.cli.main import _local_engines_from_toml
-    from vibey.domain.engine import EngineId
+    from vibey.cli.engine.main import _local_engines_from_toml
+    from vibey.domain.engine.engine import EngineId
 
     def on(engine_id: EngineId) -> bool:
         return _local_engines_from_toml(tmp_path).enabled(engine_id)
@@ -1223,7 +1223,7 @@ def test_doctor_lists_claudeloop_local_when_it_is_switched_on(
     it with its profile -- the backend its runs will use, not an Anthropic login."""
     from unittest.mock import patch
 
-    from vibey.application.dto import PreflightResult
+    from vibey.application.engine.dto import PreflightResult
 
     monkeypatch.setenv("VIBEY_FEATURE_CLAUDELOOP_LOCAL", "1")
     monkeypatch.setenv("VIBEY_CLAUDELOOP_LOCAL_PROFILE", "ollama")
@@ -1234,7 +1234,7 @@ def test_doctor_lists_claudeloop_local_when_it_is_switched_on(
         return PreflightResult(installed=True, version="0.8.0", auth_ok=True)
 
     with patch(
-        "vibey.infrastructure.engines.loop_process_adapter.LoopProcessAdapter.preflight",
+        "vibey.infrastructure.engine.engines.loop_process_adapter.LoopProcessAdapter.preflight",
         new=preflight,
     ):
         res = runner.invoke(app, ["doctor"])
@@ -1248,11 +1248,11 @@ def test_doctor_lists_claudeloop_local_when_it_is_switched_on(
 def test_doctor_omits_claudeloop_local_when_it_is_off(monkeypatch: pytest.MonkeyPatch) -> None:
     from unittest.mock import AsyncMock, patch
 
-    from vibey.application.dto import PreflightResult
+    from vibey.application.engine.dto import PreflightResult
 
     monkeypatch.setenv("VIBEY_FEATURE_CLAUDELOOP_LOCAL", "0")
     with patch(
-        "vibey.infrastructure.engines.loop_process_adapter.LoopProcessAdapter.preflight",
+        "vibey.infrastructure.engine.engines.loop_process_adapter.LoopProcessAdapter.preflight",
         new=AsyncMock(return_value=PreflightResult(installed=True, version="1", auth_ok=True)),
     ):
         res = runner.invoke(app, ["doctor"])
@@ -1266,14 +1266,14 @@ def test_doctor_can_be_asked_for_claudeloop_local_by_name(
 ) -> None:
     from unittest.mock import AsyncMock, patch
 
-    from vibey.application.dto import PreflightResult
+    from vibey.application.engine.dto import PreflightResult
 
     monkeypatch.delenv("VIBEY_FEATURE_CLAUDELOOP_LOCAL", raising=False)
     # The qwenloop switch notice prints ahead of the engine line, so an ambient
     # VIBEY_FEATURE_QWENLOOP would move the start of the output this asserts on.
     monkeypatch.delenv("VIBEY_FEATURE_QWENLOOP", raising=False)
     with patch(
-        "vibey.infrastructure.engines.loop_process_adapter.LoopProcessAdapter.preflight",
+        "vibey.infrastructure.engine.engines.loop_process_adapter.LoopProcessAdapter.preflight",
         new=AsyncMock(return_value=PreflightResult(installed=True, version="1", auth_ok=True)),
     ):
         res = runner.invoke(app, ["doctor", "--engine", "claudeloop-local"])
@@ -1304,11 +1304,11 @@ def test_doctor_names_the_decision_that_retired_an_engine(retired: str) -> None:
 def test_doctor_no_detail_skips_detail_line() -> None:
     from unittest.mock import AsyncMock, patch
 
-    from vibey.application.dto import PreflightResult
+    from vibey.application.engine.dto import PreflightResult
 
     fake_result = PreflightResult(installed=True, auth_ok=True, version="1.0.0", detail="")
     with patch(
-        "vibey.infrastructure.engines.loop_process_adapter.LoopProcessAdapter.preflight",
+        "vibey.infrastructure.engine.engines.loop_process_adapter.LoopProcessAdapter.preflight",
         new=AsyncMock(return_value=fake_result),
     ):
         res = runner.invoke(app, ["doctor", "--engine", "claudeloop"])
@@ -1320,13 +1320,13 @@ def test_doctor_no_detail_skips_detail_line() -> None:
 def test_doctor_shows_detail_when_present() -> None:
     from unittest.mock import AsyncMock, patch
 
-    from vibey.application.dto import PreflightResult
+    from vibey.application.engine.dto import PreflightResult
 
     fake_result = PreflightResult(
         installed=False, auth_ok=False, version=None, detail="claude not found in PATH"
     )
     with patch(
-        "vibey.infrastructure.engines.loop_process_adapter.LoopProcessAdapter.preflight",
+        "vibey.infrastructure.engine.engines.loop_process_adapter.LoopProcessAdapter.preflight",
         new=AsyncMock(return_value=fake_result),
     ):
         res = runner.invoke(app, ["doctor", "--engine", "claudeloop"])
@@ -1338,8 +1338,12 @@ def test_doctor_shows_detail_when_present() -> None:
 def test_doctor_with_conformance() -> None:
     from unittest.mock import AsyncMock, patch
 
-    from vibey.application.dto import ConformanceCheckResult, ConformanceReport, PreflightResult
-    from vibey.domain.engine import EngineId
+    from vibey.application.engine.dto import (
+        ConformanceCheckResult,
+        ConformanceReport,
+        PreflightResult,
+    )
+    from vibey.domain.engine.engine import EngineId
 
     fake_report = ConformanceReport(
         engine_id=EngineId.CLAUDELOOP,
@@ -1354,13 +1358,13 @@ def test_doctor_with_conformance() -> None:
     # machine that happens to have claudeloop installed.
     with (
         patch(
-            "vibey.infrastructure.engines.loop_process_adapter.LoopProcessAdapter.preflight",
+            "vibey.infrastructure.engine.engines.loop_process_adapter.LoopProcessAdapter.preflight",
             new=AsyncMock(
                 return_value=PreflightResult(installed=True, version="0.5.5", auth_ok=True)
             ),
         ),
         patch(
-            "vibey.application.conformance.run_conformance",
+            "vibey.application.engine.conformance.run_conformance",
             new=AsyncMock(return_value=fake_report),
         ),
     ):
@@ -1372,8 +1376,12 @@ def test_doctor_with_conformance() -> None:
 def test_doctor_with_conformance_failure() -> None:
     from unittest.mock import AsyncMock, patch
 
-    from vibey.application.dto import ConformanceCheckResult, ConformanceReport, PreflightResult
-    from vibey.domain.engine import EngineId
+    from vibey.application.engine.dto import (
+        ConformanceCheckResult,
+        ConformanceReport,
+        PreflightResult,
+    )
+    from vibey.domain.engine.engine import EngineId
 
     fake_report = ConformanceReport(
         engine_id=EngineId.CLAUDELOOP,
@@ -1384,13 +1392,13 @@ def test_doctor_with_conformance_failure() -> None:
     )
     with (
         patch(
-            "vibey.infrastructure.engines.loop_process_adapter.LoopProcessAdapter.preflight",
+            "vibey.infrastructure.engine.engines.loop_process_adapter.LoopProcessAdapter.preflight",
             new=AsyncMock(
                 return_value=PreflightResult(installed=True, version="0.5.5", auth_ok=True)
             ),
         ),
         patch(
-            "vibey.application.conformance.run_conformance",
+            "vibey.application.engine.conformance.run_conformance",
             new=AsyncMock(return_value=fake_report),
         ),
     ):
@@ -1405,8 +1413,12 @@ def _doctor_conformance_with_poll_env(poll_env: str) -> tuple[Result, AsyncMock]
     set as given; returns the CLI result and the `run_conformance` mock it called."""
     from unittest.mock import patch
 
-    from vibey.application.dto import ConformanceCheckResult, ConformanceReport, PreflightResult
-    from vibey.domain.engine import EngineId
+    from vibey.application.engine.dto import (
+        ConformanceCheckResult,
+        ConformanceReport,
+        PreflightResult,
+    )
+    from vibey.domain.engine.engine import EngineId
 
     conformance = AsyncMock(
         return_value=ConformanceReport(
@@ -1416,12 +1428,12 @@ def _doctor_conformance_with_poll_env(poll_env: str) -> tuple[Result, AsyncMock]
     )
     with (
         patch(
-            "vibey.infrastructure.engines.loop_process_adapter.LoopProcessAdapter.preflight",
+            "vibey.infrastructure.engine.engines.loop_process_adapter.LoopProcessAdapter.preflight",
             new=AsyncMock(
                 return_value=PreflightResult(installed=True, version="0.5.5", auth_ok=True)
             ),
         ),
-        patch("vibey.application.conformance.run_conformance", new=conformance),
+        patch("vibey.application.engine.conformance.run_conformance", new=conformance),
     ):
         res = runner.invoke(
             app,
@@ -1432,7 +1444,7 @@ def _doctor_conformance_with_poll_env(poll_env: str) -> tuple[Result, AsyncMock]
 
 
 def test_doctor_conformance_waits_the_default_window_when_none_is_declared() -> None:
-    from vibey.application.conformance import DEFAULT_RUN_DIR_POLL_SECONDS
+    from vibey.application.engine.conformance import DEFAULT_RUN_DIR_POLL_SECONDS
 
     res, conformance = _doctor_conformance_with_poll_env("")
     assert res.exit_code == 0, res.output
@@ -1458,17 +1470,20 @@ def _doctor_with_ollama_line(env: dict[str, str]) -> tuple[Result, AsyncMock]:
     """Run `doctor` against a faked engine and a faked Ollama residency line."""
     from unittest.mock import patch
 
-    from vibey.application.dto import PreflightResult
+    from vibey.application.engine.dto import PreflightResult
 
     residency = AsyncMock(return_value="ollama   WARN: sentinel residency line")
     with (
         patch(
-            "vibey.infrastructure.engines.loop_process_adapter.LoopProcessAdapter.preflight",
+            "vibey.infrastructure.engine.engines.loop_process_adapter.LoopProcessAdapter.preflight",
             new=AsyncMock(
                 return_value=PreflightResult(installed=True, version="0.5.5", auth_ok=True)
             ),
         ),
-        patch("vibey.infrastructure.engines.ollama_residency.OllamaResidency.line", new=residency),
+        patch(
+            "vibey.infrastructure.engine.engines.ollama_residency.OllamaResidency.line",
+            new=residency,
+        ),
     ):
         res = runner.invoke(app, ["doctor", "--engine", "claudeloop"], env=env)
     return res, residency
@@ -1501,10 +1516,10 @@ def _fast_engine_preflight():  # type: ignore[no-untyped-def]
     engine subprocesses (doctor runs) in every worker CLI test."""
     from unittest.mock import AsyncMock, patch
 
-    from vibey.application.dto import PreflightResult
+    from vibey.application.engine.dto import PreflightResult
 
     with patch(
-        "vibey.infrastructure.engines.loop_process_adapter.LoopProcessAdapter.preflight",
+        "vibey.infrastructure.engine.engines.loop_process_adapter.LoopProcessAdapter.preflight",
         new=AsyncMock(return_value=PreflightResult(installed=True, version="1.0.0", auth_ok=True)),
     ):
         yield
@@ -1519,7 +1534,9 @@ def test_worker_once_no_job(tmp_path: Path) -> None:
     asyncio.run(seed_empty())
     from unittest.mock import AsyncMock, patch
 
-    with patch("vibey.infrastructure.db.notifier.PostgresJobReadyNotifier") as mock_notifier_cls:
+    with patch(
+        "vibey.infrastructure.engine.db.notifier.PostgresJobReadyNotifier"
+    ) as mock_notifier_cls:
         mock_notifier = AsyncMock()
         mock_notifier_cls.return_value = mock_notifier
         res = runner.invoke(app, ["worker", "--once"])
@@ -1531,8 +1548,8 @@ def test_worker_once_no_job(tmp_path: Path) -> None:
 def test_worker_ignore_sabbath_says_so_and_runs_through_the_window(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from vibey.cli.sabbath import SABBATH
-    from vibey.domain.sabbath import RestWindow
+    from vibey.cli.engine.sabbath import SABBATH
+    from vibey.domain.engine.sabbath import RestWindow
 
     window = RestWindow(
         datetime(2026, 9, 25, 23, 23, tzinfo=UTC),
@@ -1560,7 +1577,9 @@ def test_worker_ignore_sabbath_says_so_and_runs_through_the_window(
     asyncio.run(seed_empty())
     from unittest.mock import AsyncMock, patch
 
-    with patch("vibey.infrastructure.db.notifier.PostgresJobReadyNotifier") as mock_notifier_cls:
+    with patch(
+        "vibey.infrastructure.engine.db.notifier.PostgresJobReadyNotifier"
+    ) as mock_notifier_cls:
         mock_notifier_cls.return_value = AsyncMock()
         res = runner.invoke(app, ["worker", "--once", "--ignore-sabbath"])
     assert res.exit_code == 0, res.output
@@ -1583,8 +1602,10 @@ def _run_worker_with_auto_answer(tmp_path: Path, sweep: AsyncMock, *args: str) -
 
     asyncio.run(seed())
     with (
-        patch("vibey.infrastructure.db.notifier.PostgresJobReadyNotifier") as mock_notifier_cls,
-        patch("vibey.application.gate_auto_answers.GateAutoAnswerSweep.run", new=sweep),
+        patch(
+            "vibey.infrastructure.engine.db.notifier.PostgresJobReadyNotifier"
+        ) as mock_notifier_cls,
+        patch("vibey.application.engine.gate_auto_answers.GateAutoAnswerSweep.run", new=sweep),
     ):
         mock_notifier = AsyncMock()
         mock_notifier.wait_for_job_ready = AsyncMock(side_effect=KeyboardInterrupt)
@@ -1596,7 +1617,7 @@ def _run_worker_with_auto_answer(tmp_path: Path, sweep: AsyncMock, *args: str) -
 def test_worker_auto_answer_says_what_it_answered_and_when_its_limit_is_used(
     tmp_path: Path,
 ) -> None:
-    from vibey.application.dto import AutoAnsweredGate, GateAutoAnswerReport
+    from vibey.application.engine.dto import AutoAnsweredGate, GateAutoAnswerReport
 
     gate_id = uuid4()
     report = GateAutoAnswerReport(
@@ -1640,7 +1661,9 @@ def test_worker_says_where_web_search_reaches_at_startup(tmp_path: Path) -> None
     asyncio.run(seed_empty())
     from unittest.mock import AsyncMock, patch
 
-    with patch("vibey.infrastructure.db.notifier.PostgresJobReadyNotifier") as mock_notifier_cls:
+    with patch(
+        "vibey.infrastructure.engine.db.notifier.PostgresJobReadyNotifier"
+    ) as mock_notifier_cls:
         mock_notifier_cls.return_value = AsyncMock()
         configured = runner.invoke(
             app,
@@ -1684,7 +1707,7 @@ def test_worker_once_with_job(tmp_path: Path) -> None:
     async def seed() -> UUID:
         async with build_app() as resources:
             p = await resources.projects.create("worker-proj", tmp_path, max_cycles=1, config={})
-            from vibey.domain.job import idempotency_key
+            from vibey.domain.engine.job import idempotency_key
 
             await resources.jobs.enqueue(
                 EnqueueRequest(
@@ -1701,7 +1724,9 @@ def test_worker_once_with_job(tmp_path: Path) -> None:
     asyncio.run(seed())
     from unittest.mock import AsyncMock, patch
 
-    with patch("vibey.infrastructure.db.notifier.PostgresJobReadyNotifier") as mock_notifier_cls:
+    with patch(
+        "vibey.infrastructure.engine.db.notifier.PostgresJobReadyNotifier"
+    ) as mock_notifier_cls:
         mock_notifier = AsyncMock()
         mock_notifier_cls.return_value = mock_notifier
         res = runner.invoke(app, ["worker", "--once"])
@@ -1738,8 +1763,10 @@ def test_worker_drains_at_once_when_sigterm_arrived_during_startup(tmp_path: Pat
             """The real handler is installed by now; nothing to hand back in a test."""
 
     with (
-        patch("vibey.cli.main.SIGTERM_LATCH", _AlreadyFired()),
-        patch("vibey.infrastructure.db.notifier.PostgresJobReadyNotifier") as mock_notifier_cls,
+        patch("vibey.cli.engine.main.SIGTERM_LATCH", _AlreadyFired()),
+        patch(
+            "vibey.infrastructure.engine.db.notifier.PostgresJobReadyNotifier"
+        ) as mock_notifier_cls,
     ):
         mock_notifier_cls.return_value = AsyncMock()
         res = runner.invoke(app, ["worker"])
@@ -1759,7 +1786,7 @@ def test_worker_unknown_kind_burns_an_attempt(tmp_path: Path) -> None:
     async def seed() -> UUID:
         async with build_app() as resources:
             p = await resources.projects.create("poison-proj", tmp_path, max_cycles=1, config={})
-            from vibey.domain.job import idempotency_key
+            from vibey.domain.engine.job import idempotency_key
 
             job = await resources.jobs.enqueue(
                 EnqueueRequest(
@@ -1776,7 +1803,9 @@ def test_worker_unknown_kind_burns_an_attempt(tmp_path: Path) -> None:
     job_id = asyncio.run(seed())
     from unittest.mock import AsyncMock, patch
 
-    with patch("vibey.infrastructure.db.notifier.PostgresJobReadyNotifier") as mock_notifier_cls:
+    with patch(
+        "vibey.infrastructure.engine.db.notifier.PostgresJobReadyNotifier"
+    ) as mock_notifier_cls:
         mock_notifier_cls.return_value = AsyncMock()
         res = runner.invoke(app, ["worker", "--once"])
     assert res.exit_code == 0, res.output
@@ -1798,7 +1827,9 @@ def test_worker_unknown_kind_burns_an_attempt(tmp_path: Path) -> None:
 def test_worker_no_projects() -> None:
     from unittest.mock import AsyncMock, patch
 
-    with patch("vibey.infrastructure.db.notifier.PostgresJobReadyNotifier") as mock_notifier_cls:
+    with patch(
+        "vibey.infrastructure.engine.db.notifier.PostgresJobReadyNotifier"
+    ) as mock_notifier_cls:
         mock_notifier = AsyncMock()
         mock_notifier_cls.return_value = mock_notifier
         res = runner.invoke(app, ["worker", "--once"])
@@ -1811,7 +1842,7 @@ def test_worker_continuous_processes_then_waits(tmp_path: Path) -> None:
     async def seed() -> None:
         async with build_app() as resources:
             p = await resources.projects.create("cont-worker", tmp_path, max_cycles=1, config={})
-            from vibey.domain.job import idempotency_key as idem_key
+            from vibey.domain.engine.job import idempotency_key as idem_key
 
             await resources.jobs.enqueue(
                 EnqueueRequest(
@@ -1827,7 +1858,9 @@ def test_worker_continuous_processes_then_waits(tmp_path: Path) -> None:
     asyncio.run(seed())
     from unittest.mock import AsyncMock, patch
 
-    with patch("vibey.infrastructure.db.notifier.PostgresJobReadyNotifier") as mock_notifier_cls:
+    with patch(
+        "vibey.infrastructure.engine.db.notifier.PostgresJobReadyNotifier"
+    ) as mock_notifier_cls:
         mock_notifier = AsyncMock()
         mock_notifier.wait_for_job_ready = AsyncMock(side_effect=KeyboardInterrupt)
         mock_notifier_cls.return_value = mock_notifier
@@ -1848,21 +1881,23 @@ def test_a_failing_reap_is_reported_and_the_worker_keeps_going(tmp_path: Path) -
     from unittest.mock import AsyncMock, patch
 
     with (
-        patch("vibey.infrastructure.db.notifier.PostgresJobReadyNotifier") as mock_notifier_cls,
         patch(
-            "vibey.infrastructure.db.job_repository.PostgresJobRepository.reap",
+            "vibey.infrastructure.engine.db.notifier.PostgresJobReadyNotifier"
+        ) as mock_notifier_cls,
+        patch(
+            "vibey.infrastructure.engine.db.job_repository.PostgresJobRepository.reap",
             new=AsyncMock(side_effect=RuntimeError("a bad lease row")),
         ),
         patch(
-            "vibey.application.queue_reaper.QueueReaper.run_if_due",
+            "vibey.application.engine.queue_reaper.QueueReaper.run_if_due",
             new=AsyncMock(side_effect=RuntimeError("the broker went away")),
         ),
         patch(
-            "vibey.application.gate_notices.GateReminder.run_if_due",
+            "vibey.application.engine.gate_notices.GateReminder.run_if_due",
             new=AsyncMock(side_effect=RuntimeError("the ledger went away")),
         ),
         patch(
-            "vibey.application.gate_timeouts.GateTimeoutSweep.run_if_due",
+            "vibey.application.engine.gate_timeouts.GateTimeoutSweep.run_if_due",
             new=AsyncMock(side_effect=RuntimeError("the gates went away")),
         ),
     ):
@@ -1905,7 +1940,9 @@ def test_worker_project_flag_selects_that_project(tmp_path: Path) -> None:
     older_id = asyncio.run(seed())
     from unittest.mock import AsyncMock, patch
 
-    with patch("vibey.infrastructure.db.notifier.PostgresJobReadyNotifier") as mock_notifier_cls:
+    with patch(
+        "vibey.infrastructure.engine.db.notifier.PostgresJobReadyNotifier"
+    ) as mock_notifier_cls:
         mock_notifier_cls.return_value = AsyncMock()
         res = runner.invoke(app, ["worker", "--once", "--project", str(older_id)])
     assert res.exit_code == 0, res.output
@@ -1923,7 +1960,9 @@ def test_worker_unknown_project_exits_1(tmp_path: Path) -> None:
             await resources.projects.create("some-proj", tmp_path, max_cycles=1, config={})
 
     asyncio.run(seed())
-    with patch("vibey.infrastructure.db.notifier.PostgresJobReadyNotifier") as mock_notifier_cls:
+    with patch(
+        "vibey.infrastructure.engine.db.notifier.PostgresJobReadyNotifier"
+    ) as mock_notifier_cls:
         mock_notifier_cls.return_value = AsyncMock()
         res = runner.invoke(app, ["worker", "--once", "--project", str(uuid4())])
     assert res.exit_code == 1
@@ -1939,7 +1978,9 @@ def test_worker_engines_allow_list_with_claudeloop(tmp_path: Path) -> None:
     asyncio.run(seed())
     from unittest.mock import AsyncMock, patch
 
-    with patch("vibey.infrastructure.db.notifier.PostgresJobReadyNotifier") as mock_notifier_cls:
+    with patch(
+        "vibey.infrastructure.engine.db.notifier.PostgresJobReadyNotifier"
+    ) as mock_notifier_cls:
         mock_notifier_cls.return_value = AsyncMock()
         res = runner.invoke(app, ["worker", "--once", "--engines", "claudeloop,codexloop"])
     assert res.exit_code == 0, res.output
@@ -1958,7 +1999,9 @@ def test_worker_engines_allow_list_without_claudeloop(tmp_path: Path) -> None:
     asyncio.run(seed())
     from unittest.mock import AsyncMock, patch
 
-    with patch("vibey.infrastructure.db.notifier.PostgresJobReadyNotifier") as mock_notifier_cls:
+    with patch(
+        "vibey.infrastructure.engine.db.notifier.PostgresJobReadyNotifier"
+    ) as mock_notifier_cls:
         mock_notifier_cls.return_value = AsyncMock()
         res = runner.invoke(app, ["worker", "--once", "--engines", "codexloop"])
     assert res.exit_code == 0, res.output
@@ -1993,7 +2036,9 @@ def test_worker_refuses_an_allow_list_that_matches_no_engine(
     asyncio.run(seed())
     from unittest.mock import AsyncMock, patch
 
-    with patch("vibey.infrastructure.db.notifier.PostgresJobReadyNotifier") as mock_notifier_cls:
+    with patch(
+        "vibey.infrastructure.engine.db.notifier.PostgresJobReadyNotifier"
+    ) as mock_notifier_cls:
         mock_notifier_cls.return_value = AsyncMock()
         res = runner.invoke(app, ["worker", "--once", "--engines", "qwenloop"])
     assert res.exit_code == 2, res.output
@@ -2020,7 +2065,9 @@ def test_worker_sweeps_qwenloop_when_the_feature_is_on(
     asyncio.run(seed())
     from unittest.mock import AsyncMock, patch
 
-    with patch("vibey.infrastructure.db.notifier.PostgresJobReadyNotifier") as mock_notifier_cls:
+    with patch(
+        "vibey.infrastructure.engine.db.notifier.PostgresJobReadyNotifier"
+    ) as mock_notifier_cls:
         mock_notifier_cls.return_value = AsyncMock()
         res = runner.invoke(app, ["worker", "--once", "--engines", "qwenloop"])
     assert res.exit_code == 0, res.output
@@ -2054,7 +2101,9 @@ def test_worker_sweeps_claudeloop_local_when_its_feature_is_on(
     asyncio.run(seed())
     from unittest.mock import AsyncMock, patch
 
-    with patch("vibey.infrastructure.db.notifier.PostgresJobReadyNotifier") as mock_notifier_cls:
+    with patch(
+        "vibey.infrastructure.engine.db.notifier.PostgresJobReadyNotifier"
+    ) as mock_notifier_cls:
         mock_notifier_cls.return_value = AsyncMock()
         res = runner.invoke(app, ["worker", "--once", "--engines", "claudeloop-local"])
     assert res.exit_code == 0, res.output
@@ -2081,7 +2130,9 @@ def test_worker_defaults_to_the_sovereign_providers_from_the_project_config(
     asyncio.run(seed())
     from unittest.mock import AsyncMock, patch
 
-    with patch("vibey.infrastructure.db.notifier.PostgresJobReadyNotifier") as mock_notifier_cls:
+    with patch(
+        "vibey.infrastructure.engine.db.notifier.PostgresJobReadyNotifier"
+    ) as mock_notifier_cls:
         mock_notifier_cls.return_value = AsyncMock()
         res = runner.invoke(app, ["worker", "--once"])
     assert res.exit_code == 0, res.output
@@ -2101,7 +2152,9 @@ def test_an_explicit_provider_still_wins_over_the_sovereign_default(
     asyncio.run(seed())
     from unittest.mock import AsyncMock, patch
 
-    with patch("vibey.infrastructure.db.notifier.PostgresJobReadyNotifier") as mock_notifier_cls:
+    with patch(
+        "vibey.infrastructure.engine.db.notifier.PostgresJobReadyNotifier"
+    ) as mock_notifier_cls:
         mock_notifier_cls.return_value = AsyncMock()
         res = runner.invoke(app, ["worker", "--once", "--provider", "scripted"])
     assert res.exit_code == 0, res.output
@@ -2123,7 +2176,9 @@ def test_with_no_local_engine_the_default_provider_is_gptossloop(
     asyncio.run(seed())
     from unittest.mock import AsyncMock, patch
 
-    with patch("vibey.infrastructure.db.notifier.PostgresJobReadyNotifier") as mock_notifier_cls:
+    with patch(
+        "vibey.infrastructure.engine.db.notifier.PostgresJobReadyNotifier"
+    ) as mock_notifier_cls:
         mock_notifier_cls.return_value = AsyncMock()
         res = runner.invoke(app, ["worker", "--once"])
     # #322 (sub-doctrine 8.b): the sovereign pair is always on, so no switch is needed.
@@ -2143,7 +2198,9 @@ def test_worker_provider_claudeloop_constructs_live_providers(tmp_path: Path) ->
     asyncio.run(seed())
     from unittest.mock import AsyncMock, patch
 
-    with patch("vibey.infrastructure.db.notifier.PostgresJobReadyNotifier") as mock_notifier_cls:
+    with patch(
+        "vibey.infrastructure.engine.db.notifier.PostgresJobReadyNotifier"
+    ) as mock_notifier_cls:
         mock_notifier_cls.return_value = AsyncMock()
         res = runner.invoke(app, ["worker", "--once", "--provider", "claudeloop"])
     assert res.exit_code == 0, res.output
@@ -2173,7 +2230,9 @@ def test_worker_provider_gptossloop_constructs_live_providers(tmp_path: Path) ->
     from unittest.mock import AsyncMock, patch
 
     with (
-        patch("vibey.infrastructure.db.notifier.PostgresJobReadyNotifier") as mock_notifier_cls,
+        patch(
+            "vibey.infrastructure.engine.db.notifier.PostgresJobReadyNotifier"
+        ) as mock_notifier_cls,
         patch.dict(os.environ, {}, clear=False),
     ):
         os.environ.pop("VIBEY_EVIDENCE_DIR", None)
@@ -2203,7 +2262,9 @@ def test_worker_provider_qwenloop_picks_up_evidence_dir(tmp_path: Path) -> None:
     evidence_dir = tmp_path / "evidence"
     evidence_dir.mkdir()
     with (
-        patch("vibey.infrastructure.db.notifier.PostgresJobReadyNotifier") as mock_notifier_cls,
+        patch(
+            "vibey.infrastructure.engine.db.notifier.PostgresJobReadyNotifier"
+        ) as mock_notifier_cls,
         patch.dict(os.environ, {"VIBEY_EVIDENCE_DIR": str(evidence_dir)}),
     ):
         mock_notifier_cls.return_value = AsyncMock()
@@ -2232,7 +2293,9 @@ def test_worker_parallelism_spawns_gathered_loops(tmp_path: Path) -> None:
         os.kill(os.getpid(), signal.SIGTERM)
         await asyncio.sleep(0.1)
 
-    with patch("vibey.infrastructure.db.notifier.PostgresJobReadyNotifier") as mock_notifier_cls:
+    with patch(
+        "vibey.infrastructure.engine.db.notifier.PostgresJobReadyNotifier"
+    ) as mock_notifier_cls:
         mock_notifier = AsyncMock()
         mock_notifier.wait_for_job_ready = AsyncMock(side_effect=sigterm)
         mock_notifier_cls.return_value = mock_notifier
@@ -2251,7 +2314,7 @@ def test_watch_state_fetcher_is_invoked(tmp_path: Path) -> None:
     pid = asyncio.run(_seed_status_project(tmp_path))
     fetcher_called = False
 
-    with patch("vibey.tui.dashboard.VibeyDashboardApp") as mock_app_cls:
+    with patch("vibey.tui.engine.dashboard.VibeyDashboardApp") as mock_app_cls:
 
         def capture_init(**kwargs: object) -> AsyncMock:
             fetcher = kwargs.get("state_fetcher")
@@ -2291,7 +2354,9 @@ def test_worker_warns_about_engines_without_conformance(
     asyncio.run(seed())
     from unittest.mock import AsyncMock, patch
 
-    with patch("vibey.infrastructure.db.notifier.PostgresJobReadyNotifier") as mock_notifier_cls:
+    with patch(
+        "vibey.infrastructure.engine.db.notifier.PostgresJobReadyNotifier"
+    ) as mock_notifier_cls:
         mock_notifier_cls.return_value = AsyncMock()
         res = runner.invoke(app, ["worker", "--once"])
     assert res.exit_code == 0, res.output
@@ -2317,7 +2382,7 @@ def test_worker_warns_about_engines_without_conformance(
 def test_worker_stays_quiet_when_every_engine_has_conformance(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from vibey.application.dto import PreflightResult
+    from vibey.application.engine.dto import PreflightResult
 
     # Conformance is seeded for the swept set below (the defaults plus gptossloop),
     # so the opt-in qwenloop must stay off or its warning would rightly appear.
@@ -2339,7 +2404,9 @@ def test_worker_stays_quiet_when_every_engine_has_conformance(
     asyncio.run(seed())
     from unittest.mock import AsyncMock, patch
 
-    with patch("vibey.infrastructure.db.notifier.PostgresJobReadyNotifier") as mock_notifier_cls:
+    with patch(
+        "vibey.infrastructure.engine.db.notifier.PostgresJobReadyNotifier"
+    ) as mock_notifier_cls:
         mock_notifier_cls.return_value = AsyncMock()
         res = runner.invoke(app, ["worker", "--once"])
     assert res.exit_code == 0, res.output
@@ -2351,7 +2418,7 @@ def test_worker_stays_quiet_when_every_engine_has_conformance(
 def test_doctor_record_persists_preflight_only(tmp_path: Path) -> None:
     from unittest.mock import AsyncMock, patch
 
-    from vibey.application.dto import PreflightResult
+    from vibey.application.engine.dto import PreflightResult
 
     async def seed() -> None:
         async with build_app() as resources:
@@ -2359,7 +2426,7 @@ def test_doctor_record_persists_preflight_only(tmp_path: Path) -> None:
 
     asyncio.run(seed())
     with patch(
-        "vibey.infrastructure.engines.loop_process_adapter.LoopProcessAdapter.preflight",
+        "vibey.infrastructure.engine.engines.loop_process_adapter.LoopProcessAdapter.preflight",
         new=AsyncMock(return_value=PreflightResult(installed=True, version="9.9.9", auth_ok=True)),
     ):
         res = runner.invoke(app, ["doctor", "--record", "--engine", "claudeloop"])
@@ -2389,7 +2456,7 @@ def test_doctor_sovereign_fit_uses_the_current_interpreter_and_fixed_probe(
     """The portable probe must run from this environment, not an arbitrary PATH python."""
     from unittest.mock import AsyncMock
 
-    from vibey.application.dto import PreflightResult
+    from vibey.application.engine.dto import PreflightResult
 
     seen: list[list[str]] = []
 
@@ -2398,11 +2465,11 @@ def test_doctor_sovereign_fit_uses_the_current_interpreter_and_fixed_probe(
         code = probe_returncode if argv and argv[0] == sys.executable else 0
         return subprocess.CompletedProcess(argv, code, stdout="{}\n", stderr=probe_stderr)
 
-    monkeypatch.setattr("vibey.cli.main.subprocess.run", fake_run)
+    monkeypatch.setattr("vibey.cli.engine.main.subprocess.run", fake_run)
     output = tmp_path / "fit.json"
     with monkeypatch.context() as scoped:
         scoped.setattr(
-            "vibey.infrastructure.engines.loop_process_adapter.LoopProcessAdapter.preflight",
+            "vibey.infrastructure.engine.engines.loop_process_adapter.LoopProcessAdapter.preflight",
             AsyncMock(return_value=PreflightResult(installed=False, version=None, auth_ok=False)),
         )
         result = runner.invoke(
@@ -2424,7 +2491,7 @@ def test_doctor_sovereign_fit_uses_the_current_interpreter_and_fixed_probe(
 def test_doctor_record_with_conformance_grants_eligibility(tmp_path: Path) -> None:
     from unittest.mock import AsyncMock, patch
 
-    from vibey.application.dto import (
+    from vibey.application.engine.dto import (
         ConformanceCheckResult,
         ConformanceReport,
         PreflightResult,
@@ -2435,7 +2502,7 @@ def test_doctor_record_with_conformance_grants_eligibility(tmp_path: Path) -> No
             await resources.projects.create("doc-conf-proj", tmp_path, max_cycles=1, config={})
 
     asyncio.run(seed())
-    from vibey.domain.engine import EngineId
+    from vibey.domain.engine.engine import EngineId
 
     ok_report = ConformanceReport(
         engine_id=EngineId.CLAUDELOOP,
@@ -2443,13 +2510,13 @@ def test_doctor_record_with_conformance_grants_eligibility(tmp_path: Path) -> No
     )
     with (
         patch(
-            "vibey.infrastructure.engines.loop_process_adapter.LoopProcessAdapter.preflight",
+            "vibey.infrastructure.engine.engines.loop_process_adapter.LoopProcessAdapter.preflight",
             new=AsyncMock(
                 return_value=PreflightResult(installed=True, version="9.9.9", auth_ok=True)
             ),
         ),
         patch(
-            "vibey.application.conformance.run_conformance",
+            "vibey.application.engine.conformance.run_conformance",
             new=AsyncMock(return_value=ok_report),
         ),
     ):
@@ -2471,10 +2538,10 @@ def test_doctor_record_with_conformance_grants_eligibility(tmp_path: Path) -> No
 def test_doctor_record_without_projects_exits_1() -> None:
     from unittest.mock import AsyncMock, patch
 
-    from vibey.application.dto import PreflightResult
+    from vibey.application.engine.dto import PreflightResult
 
     with patch(
-        "vibey.infrastructure.engines.loop_process_adapter.LoopProcessAdapter.preflight",
+        "vibey.infrastructure.engine.engines.loop_process_adapter.LoopProcessAdapter.preflight",
         new=AsyncMock(return_value=PreflightResult(installed=True, version="1.0.0", auth_ok=True)),
     ):
         res = runner.invoke(app, ["doctor", "--record", "--engine", "claudeloop"])
@@ -2485,7 +2552,7 @@ def test_doctor_record_without_projects_exits_1() -> None:
 def test_doctor_record_specific_project(tmp_path: Path) -> None:
     from unittest.mock import AsyncMock, patch
 
-    from vibey.application.dto import PreflightResult
+    from vibey.application.engine.dto import PreflightResult
 
     async def seed() -> UUID:
         async with build_app() as resources:
@@ -2499,7 +2566,7 @@ def test_doctor_record_specific_project(tmp_path: Path) -> None:
 
     older_id = asyncio.run(seed())
     with patch(
-        "vibey.infrastructure.engines.loop_process_adapter.LoopProcessAdapter.preflight",
+        "vibey.infrastructure.engine.engines.loop_process_adapter.LoopProcessAdapter.preflight",
         new=AsyncMock(return_value=PreflightResult(installed=True, version="1.0.0", auth_ok=True)),
     ):
         res = runner.invoke(
@@ -2529,7 +2596,7 @@ def test_worker_azure_az_requires_a_logged_in_cli() -> None:
         stdout = ""
         stderr = "Please run 'az login'"
 
-    with patch("vibey.cli.main.subprocess.run", return_value=_NotLoggedIn()):
+    with patch("vibey.cli.engine.main.subprocess.run", return_value=_NotLoggedIn()):
         res = runner.invoke(app, ["worker", "--azure", "az"])
     assert res.exit_code == 1
     assert "az login" in res.output
@@ -2551,8 +2618,8 @@ def test_worker_azure_az_builds_the_real_adapter_when_logged_in(tmp_path: Path) 
         stderr = ""
 
     with (
-        patch("vibey.cli.main.subprocess.run", return_value=_LoggedIn()),
-        patch("vibey.infrastructure.db.notifier.PostgresJobReadyNotifier") as notifier_cls,
+        patch("vibey.cli.engine.main.subprocess.run", return_value=_LoggedIn()),
+        patch("vibey.infrastructure.engine.db.notifier.PostgresJobReadyNotifier") as notifier_cls,
     ):
         notifier_cls.return_value = AsyncMock()
         res = runner.invoke(app, ["worker", "--azure", "az", "--once"])
@@ -2582,8 +2649,10 @@ def test_worker_wait_for_project_polls_until_one_appears(tmp_path: Path) -> None
             await resources.projects.create("late", tmp_path, max_cycles=1, config={})
 
     with (
-        patch("vibey.cli.main.asyncio.sleep", new=AsyncMock(side_effect=create_project)) as slept,
-        patch("vibey.infrastructure.db.notifier.PostgresJobReadyNotifier") as notifier_cls,
+        patch(
+            "vibey.cli.engine.main.asyncio.sleep", new=AsyncMock(side_effect=create_project)
+        ) as slept,
+        patch("vibey.infrastructure.engine.db.notifier.PostgresJobReadyNotifier") as notifier_cls,
     ):
         notifier_cls.return_value = AsyncMock()
         res = runner.invoke(app, ["worker", "--wait-for-project", "1", "--once"])
@@ -2616,7 +2685,7 @@ def test_worker_drains_on_sigterm_rather_than_claiming_more(tmp_path: Path) -> N
         # Let the loop's signal self-pipe deliver it before the next claim.
         await asyncio.sleep(0.1)
 
-    with patch("vibey.infrastructure.db.notifier.PostgresJobReadyNotifier") as notifier_cls:
+    with patch("vibey.infrastructure.engine.db.notifier.PostgresJobReadyNotifier") as notifier_cls:
         notifier = AsyncMock()
         notifier.wait_for_job_ready = AsyncMock(side_effect=sigterm)
         notifier_cls.return_value = notifier
@@ -2724,7 +2793,7 @@ def test_doctor_cluster_exits_nonzero_when_the_database_is_unreachable(
 def test_operator_command_runs_the_operator_scoped_to_a_namespace() -> None:
     from unittest.mock import patch
 
-    with patch("vibey.infrastructure.operator.run") as run_operator:
+    with patch("vibey.infrastructure.engine.operator.run") as run_operator:
         res = runner.invoke(app, ["operator", "--namespace", "vibey"])
 
     assert res.exit_code == 0, res.output
@@ -2737,7 +2806,7 @@ def test_operator_command_explains_itself_when_the_extra_is_not_installed() -> N
     import sys
     from unittest.mock import patch
 
-    with patch.dict(sys.modules, {"vibey.infrastructure.operator": None}):
+    with patch.dict(sys.modules, {"vibey.infrastructure.engine.operator": None}):
         res = runner.invoke(app, ["operator"])
 
     assert res.exit_code == 1
@@ -2752,9 +2821,9 @@ async def test_recorded_spend_is_visible_to_the_budget_brake(tmp_path: Path) -> 
     TurnCompleted or BudgetSpent, while a single design turn had cost
     $0.44.
     """
-    from vibey.application.budget_source import LedgerBudgetSource
-    from vibey.cli.main import _build_spend_recorder
-    from vibey.domain.phase import Phase
+    from vibey.application.engine.budget_source import LedgerBudgetSource
+    from vibey.cli.engine.main import _build_spend_recorder
+    from vibey.domain.engine.phase import Phase
 
     async with build_app() as resources:
         project = await resources.projects.create("brake", tmp_path, max_cycles=1, config={})
@@ -2856,7 +2925,7 @@ def _project_with_a_leased_job(tmp_path: Path, name: str) -> UUID:
 
 class _FakeWorkerStopper:
     def __init__(self, *, survivors: tuple[int, ...] = (), workers: bool = True) -> None:
-        from vibey.infrastructure.worker_processes import ProcessInfo, StopPlan, StopReport
+        from vibey.infrastructure.engine.worker_processes import ProcessInfo, StopPlan, StopReport
 
         row = ProcessInfo(pid=4242, ppid=1, uid=501, state="S", argv=("vibey", "worker"))
         self._plan = StopPlan((row,) if workers else (), ())
@@ -2895,7 +2964,7 @@ def test_recover_stop_workers_stops_them_first_and_then_resets_the_leases(
     project_id = _project_with_a_leased_job(tmp_path, "recover-stop")
     stopper = _FakeWorkerStopper()
 
-    with patch("vibey.cli.main.WorkerStopper", new=MagicMock(return_value=stopper)):
+    with patch("vibey.cli.engine.main.WorkerStopper", new=MagicMock(return_value=stopper)):
         result = runner.invoke(
             app, ["recover", "--project", str(project_id), "--stop-workers", "--grace", "3"]
         )
@@ -2912,7 +2981,7 @@ def test_recover_stop_workers_refuses_to_reset_while_a_worker_survives(tmp_path:
     project_id = _project_with_a_leased_job(tmp_path, "recover-survivor")
     stopper = _FakeWorkerStopper(survivors=(4242,))
 
-    with patch("vibey.cli.main.WorkerStopper", new=MagicMock(return_value=stopper)):
+    with patch("vibey.cli.engine.main.WorkerStopper", new=MagicMock(return_value=stopper)):
         refused = runner.invoke(app, ["recover", "--project", str(project_id), "--stop-workers"])
 
     assert refused.exit_code == 1
@@ -2928,7 +2997,7 @@ def test_recover_stop_workers_dry_run_lists_the_workers_and_signals_none(tmp_pat
     project_id = _project_with_a_leased_job(tmp_path, "recover-stop-dry")
     stopper = _FakeWorkerStopper()
 
-    with patch("vibey.cli.main.WorkerStopper", new=MagicMock(return_value=stopper)):
+    with patch("vibey.cli.engine.main.WorkerStopper", new=MagicMock(return_value=stopper)):
         result = runner.invoke(
             app, ["recover", "--project", str(project_id), "--stop-workers", "--dry-run"]
         )
@@ -2971,7 +3040,7 @@ _DECLARED_CREDENTIALS = [
 def _probe_recorder(seen: dict[str, dict[str, str]]):  # type: ignore[no-untyped-def]
     """A stand-in `LoopProcessAdapter.preflight` that records the environment the real
     `--version`/`doctor` probes would have been started with."""
-    from vibey.application.dto import PreflightResult
+    from vibey.application.engine.dto import PreflightResult
 
     async def preflight(self):  # type: ignore[no-untyped-def]
         seen[self.descriptor.engine_id.value] = self._engine_environment()
@@ -3001,10 +3070,10 @@ def test_the_startup_preflight_probes_with_the_projects_declared_environment(
     seen: dict[str, dict[str, str]] = {}
     with (
         patch(
-            "vibey.infrastructure.engines.loop_process_adapter.LoopProcessAdapter.preflight",
+            "vibey.infrastructure.engine.engines.loop_process_adapter.LoopProcessAdapter.preflight",
             new=_probe_recorder(seen),
         ),
-        patch("vibey.infrastructure.db.notifier.PostgresJobReadyNotifier") as notifier_cls,
+        patch("vibey.infrastructure.engine.db.notifier.PostgresJobReadyNotifier") as notifier_cls,
     ):
         notifier_cls.return_value = AsyncMock()
         res = runner.invoke(app, ["worker", "--once"])
@@ -3023,7 +3092,7 @@ def test_doctor_record_probes_and_conforms_with_the_target_projects_environment(
 ) -> None:
     from unittest.mock import patch
 
-    from vibey.application.dto import ConformanceCheckResult, ConformanceReport
+    from vibey.application.engine.dto import ConformanceCheckResult, ConformanceReport
 
     monkeypatch.setenv(credential, "declared-secret")
 
@@ -3052,10 +3121,10 @@ def test_doctor_record_probes_and_conforms_with_the_target_projects_environment(
 
     with (
         patch(
-            "vibey.infrastructure.engines.loop_process_adapter.LoopProcessAdapter.preflight",
+            "vibey.infrastructure.engine.engines.loop_process_adapter.LoopProcessAdapter.preflight",
             new=_probe_recorder(probed),
         ),
-        patch("vibey.application.conformance.run_conformance", new=conformance),
+        patch("vibey.application.engine.conformance.run_conformance", new=conformance),
     ):
         res = runner.invoke(
             app,
@@ -3085,7 +3154,7 @@ def test_doctor_without_record_probes_with_the_default_environment(
     monkeypatch.setenv("OPENROUTER_API_KEY", "undeclared-secret")
     probed: dict[str, dict[str, str]] = {}
     with patch(
-        "vibey.infrastructure.engines.loop_process_adapter.LoopProcessAdapter.preflight",
+        "vibey.infrastructure.engine.engines.loop_process_adapter.LoopProcessAdapter.preflight",
         new=_probe_recorder(probed),
     ):
         res = runner.invoke(app, ["doctor", "--engine", "codexloop"])
@@ -3121,8 +3190,8 @@ def test_doctor_fails_when_the_app_database_admits_a_passwordless_login(
 ) -> None:
     from unittest.mock import AsyncMock, patch
 
-    from vibey.application.dto import PreflightResult
-    from vibey.infrastructure.db.passwordless_reach import (
+    from vibey.application.engine.dto import PreflightResult
+    from vibey.infrastructure.engine.db.passwordless_reach import (
         PasswordlessReachFinding,
         ReachVerdict,
     )
@@ -3135,10 +3204,12 @@ def test_doctor_fails_when_the_app_database_admits_a_passwordless_login(
 
     with (
         patch(
-            "vibey.infrastructure.engines.loop_process_adapter.LoopProcessAdapter.preflight",
+            "vibey.infrastructure.engine.engines.loop_process_adapter.LoopProcessAdapter.preflight",
             new=AsyncMock(return_value=PreflightResult(installed=True, version="1", auth_ok=True)),
         ),
-        patch("vibey.infrastructure.db.passwordless_reach.PasswordlessReachProbe.probe", probe),
+        patch(
+            "vibey.infrastructure.engine.db.passwordless_reach.PasswordlessReachProbe.probe", probe
+        ),
     ):
         res = runner.invoke(app, ["doctor", "--engine", "claudeloop"])
 
@@ -3152,11 +3223,11 @@ def test_doctor_fails_when_the_app_database_admits_a_passwordless_login(
 def test_doctor_says_it_could_not_check_without_a_dsn(monkeypatch: pytest.MonkeyPatch) -> None:
     from unittest.mock import AsyncMock, patch
 
-    from vibey.application.dto import PreflightResult
+    from vibey.application.engine.dto import PreflightResult
 
     monkeypatch.delenv("VIBEY_PG_URL", raising=False)
     with patch(
-        "vibey.infrastructure.engines.loop_process_adapter.LoopProcessAdapter.preflight",
+        "vibey.infrastructure.engine.engines.loop_process_adapter.LoopProcessAdapter.preflight",
         new=AsyncMock(return_value=PreflightResult(installed=True, version="1", auth_ok=True)),
     ):
         res = runner.invoke(app, ["doctor", "--engine", "claudeloop"])
@@ -3200,8 +3271,10 @@ def _run_worker_with_auto_accept(tmp_path: Path, sweep: AsyncMock, *args: str) -
 
     asyncio.run(seed())
     with (
-        patch("vibey.infrastructure.db.notifier.PostgresJobReadyNotifier") as mock_notifier_cls,
-        patch("vibey.application.design_auto_accept.DesignAutoAccept.run", new=sweep),
+        patch(
+            "vibey.infrastructure.engine.db.notifier.PostgresJobReadyNotifier"
+        ) as mock_notifier_cls,
+        patch("vibey.application.engine.design_auto_accept.DesignAutoAccept.run", new=sweep),
     ):
         mock_notifier = AsyncMock()
         mock_notifier.wait_for_job_ready = AsyncMock(side_effect=KeyboardInterrupt)
@@ -3211,7 +3284,7 @@ def _run_worker_with_auto_accept(tmp_path: Path, sweep: AsyncMock, *args: str) -
 
 @pytest.mark.usefixtures("_fast_engine_preflight")
 def test_worker_auto_accept_design_says_what_it_will_do_and_what_it_did(tmp_path: Path) -> None:
-    from vibey.application.dto import DesignAutoAcceptReport
+    from vibey.application.engine.dto import DesignAutoAcceptReport
 
     sweep = AsyncMock(
         return_value=DesignAutoAcceptReport(
@@ -3276,7 +3349,7 @@ def test_worker_auto_accept_all_takes_the_reviewed_spec_file_a_lone_flag_cannot(
 
 @pytest.mark.usefixtures("_fast_engine_preflight")
 def test_worker_says_which_acceptances_it_will_give(tmp_path: Path) -> None:
-    from vibey.application.dto import GateAutoAnswerReport
+    from vibey.application.engine.dto import GateAutoAnswerReport
 
     sweep = AsyncMock(return_value=GateAutoAnswerReport(project_id=None))
 
@@ -3299,9 +3372,11 @@ def _run_worker_with_acceptances(tmp_path: Path, sweep: AsyncMock, *args: str) -
 
     asyncio.run(seed())
     with (
-        patch("vibey.infrastructure.db.notifier.PostgresJobReadyNotifier") as mock_notifier_cls,
-        patch("vibey.application.gate_auto_answers.GateAutoAnswerSweep.run", new=sweep),
-        patch("vibey.application.design_auto_accept.DesignAutoAccept.run", new=AsyncMock()),
+        patch(
+            "vibey.infrastructure.engine.db.notifier.PostgresJobReadyNotifier"
+        ) as mock_notifier_cls,
+        patch("vibey.application.engine.gate_auto_answers.GateAutoAnswerSweep.run", new=sweep),
+        patch("vibey.application.engine.design_auto_accept.DesignAutoAccept.run", new=AsyncMock()),
     ):
         mock_notifier = AsyncMock()
         mock_notifier.wait_for_job_ready = AsyncMock(side_effect=KeyboardInterrupt)

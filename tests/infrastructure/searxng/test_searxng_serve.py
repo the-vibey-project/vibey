@@ -13,11 +13,13 @@ from pathlib import Path
 
 import pytest
 
-from vibey.domain.searxng import SEARXNG_IMAGE, SearxngPlan
-from vibey.infrastructure.searxng.container_runtime import ContainerRuntime, RuntimeOutcome
-from vibey.infrastructure.searxng.interfaces.searxng_serve_interface import SearxngServeInterface
-from vibey.infrastructure.searxng.searxng_files import SearxngFiles
-from vibey.infrastructure.searxng.searxng_serve import EXIT_CONFIG, SearxngServe
+from vibey.domain.engine.searxng import SEARXNG_IMAGE, SearxngPlan
+from vibey.infrastructure.engine.searxng.container_runtime import ContainerRuntime, RuntimeOutcome
+from vibey.infrastructure.engine.searxng.interfaces.searxng_serve_interface import (
+    SearxngServeInterface,
+)
+from vibey.infrastructure.engine.searxng.searxng_files import SearxngFiles
+from vibey.infrastructure.engine.searxng.searxng_serve import EXIT_CONFIG, SearxngServe
 
 LABEL = "dev.vibey.searxng"
 _REAL_LOOKUP = ContainerRuntime.__dict__["_lookup"]

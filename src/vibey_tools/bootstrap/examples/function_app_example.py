@@ -25,7 +25,7 @@ from datetime import UTC, datetime
 
 import azure.functions as func
 
-from vibey_bootstrap import get_bootstrap_logger, initialize_application
+from vibey.bootstrap.bootstrap.package_facade import get_bootstrap_logger, initialize_application
 
 # Global state for lazy initialization
 _bootstrap_initialized = False
@@ -189,7 +189,7 @@ def get_config(req: func.HttpRequest) -> func.HttpResponse:
         # Return list of available config keys (non-sensitive)
         config_keys = [
             k
-            for k in os.environ.keys()
+            for k in os.environ
             if not any(
                 secret_word in k.upper() for secret_word in ["PASSWORD", "SECRET", "KEY", "TOKEN"]
             )

@@ -5,9 +5,9 @@ import base64
 
 import pytest
 
-from vibey.application.interfaces.state_sync import StateCipher
-from vibey.domain.state_sync import SnapshotUnreadable
-from vibey.infrastructure.state.aes_gcm_cipher import (
+from vibey.application.engine.interfaces.state_sync import StateCipher
+from vibey.domain.engine.state_sync import SnapshotUnreadable
+from vibey.infrastructure.engine.state.aes_gcm_cipher import (
     KEY_BYTES,
     MAGIC,
     NONCE_BYTES,

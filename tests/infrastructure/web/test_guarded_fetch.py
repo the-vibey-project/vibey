@@ -15,15 +15,17 @@ from typing import Any
 
 import pytest
 
-from vibey.application.hub.interfaces.web_tools_service_interface import WebFetchPortInterface
-from vibey.domain.web_tools import (
+from vibey.application.engine.hub.interfaces.web_tools_service_interface import (
+    WebFetchPortInterface,
+)
+from vibey.domain.engine.web_tools import (
     WEB_TOOL_POLICY,
     WebTarget,
     WebToolFailed,
     WebToolRefused,
     WebToolSettings,
 )
-from vibey.infrastructure.web.guarded_fetch import USER_AGENT, GuardedPageFetch
+from vibey.infrastructure.engine.web.guarded_fetch import USER_AGENT, GuardedPageFetch
 
 SETTINGS = WebToolSettings()
 PUBLIC = "93.184.216.34"
@@ -716,7 +718,7 @@ def test_the_real_lazy_connection_sends_nothing_once_the_caller_gave_up(
 
 def test_a_text_codec_that_still_raises_falls_back_to_utf8(monkeypatch: pytest.MonkeyPatch) -> None:
     """The allowlist is the first guard; the decode itself is the second."""
-    import vibey.infrastructure.web.guarded_fetch as guarded
+    import vibey.infrastructure.engine.web.guarded_fetch as guarded
 
     monkeypatch.setattr(guarded, "TEXT_CODECS", guarded.TEXT_CODECS | {"idna"})
     assert GuardedPageFetch.decoded(b"\x80ok", "text/plain; charset=idna") == "�ok"
@@ -736,7 +738,7 @@ def test_an_unexpected_failure_after_a_redirect_keeps_both_hosts(
 ) -> None:
     """Text extraction (or anything else the hub did not expect) failing after the page answered
     is a failure that still names every host the fetch reached."""
-    import vibey.infrastructure.web.guarded_fetch as guarded
+    import vibey.infrastructure.engine.web.guarded_fetch as guarded
 
     def broken(markup: str) -> tuple[str, str]:
         raise RecursionError("too deep")

@@ -5,13 +5,13 @@ from __future__ import annotations
 
 import pytest
 
-from vibey.domain.interfaces.local_stack_interface import (
+from vibey.domain.engine.interfaces.local_stack_interface import (
     DependencyReportInterface,
     DependencySpecInterface,
     LocalStackCatalogueInterface,
     LocalStackReportInterface,
 )
-from vibey.domain.local_stack import (
+from vibey.domain.engine.local_stack import (
     CATALOGUE_ENTRIES,
     DEFAULT_LOCAL_MODEL,
     DependencyReport,
@@ -23,7 +23,7 @@ from vibey.domain.local_stack import (
     PackageSpec,
     UnknownDependency,
 )
-from vibey.domain.sovereign_model import DEFAULT_SOVEREIGN_TAG
+from vibey.domain.engine.sovereign_model import DEFAULT_SOVEREIGN_TAG
 
 # 1. Constant
 
@@ -134,7 +134,7 @@ def test_unsupported_host_resolves_to_nothing_unless_named():
 
 
 def test_catalogue_rejects_duplicate_keys_and_forward_requirements():
-    from vibey.domain.local_stack import DependencySpec, InstallerKind
+    from vibey.domain.engine.local_stack import DependencySpec, InstallerKind
 
     dup_entries = (
         DependencySpec(
@@ -252,7 +252,7 @@ def test_expanding_a_group_skips_entries_in_other_groups():
     # the group" branch can never be taken against it. A two-group catalogue is the only way
     # to exercise it -- and constructing one is possible precisely because the guard that
     # rejected every custom catalogue has been removed.
-    from vibey.domain.local_stack import DependencySpec, InstallerKind
+    from vibey.domain.engine.local_stack import DependencySpec, InstallerKind
 
     def spec(key: str, group: str) -> DependencySpec:
         return DependencySpec(

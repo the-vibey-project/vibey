@@ -11,11 +11,14 @@ from tests.application.fakes import (
     FakeJobRepository,
     make_job,
 )
-from vibey.application.deploy_acceptance_handler import DeployAcceptanceHandler
-from vibey.application.deploy_design_handler import DeployInterviewHandler, DeploySynthesizeHandler
-from vibey.application.dto import HumanGateRequest
-from vibey.application.worker import Failure, Park, Success
-from vibey.domain.deployment import (
+from vibey.application.engine.deploy_acceptance_handler import DeployAcceptanceHandler
+from vibey.application.engine.deploy_design_handler import (
+    DeployInterviewHandler,
+    DeploySynthesizeHandler,
+)
+from vibey.application.engine.dto import HumanGateRequest
+from vibey.application.engine.worker import Failure, Park, Success
+from vibey.domain.engine.deployment import (
     AzureTargetScope,
     CostBoundary,
     DeploymentSpec,
@@ -24,9 +27,9 @@ from vibey.domain.deployment import (
     TopologyConfig,
     VerificationContract,
 )
-from vibey.domain.engine import EngineId
-from vibey.domain.ledger import EventKind, LedgerEvent, Provenance, digest_event
-from vibey.domain.phase import Phase
+from vibey.domain.engine.engine import EngineId
+from vibey.domain.engine.ledger import EventKind, LedgerEvent, Provenance, digest_event
+from vibey.domain.engine.phase import Phase
 
 NOW = datetime(2026, 8, 15, tzinfo=UTC)
 
@@ -554,7 +557,7 @@ class FakeConsentStore:
 async def test_synthesize_builds_and_persists_a_valid_spec_from_answers() -> None:
     from dataclasses import replace
 
-    from vibey.domain.ledger import LedgerEvent
+    from vibey.domain.engine.ledger import LedgerEvent
 
     interview_answer = {"environment": "prod", "region": "westeurope", "sku": "dedicated"}
     job = replace(make_job(uuid4()), phase=Phase.DEPLOY_DESIGN, kind="deploy.synthesize")
@@ -596,7 +599,7 @@ async def test_synthesize_builds_and_persists_a_valid_spec_from_answers() -> Non
 async def test_synthesize_rejects_answers_that_produce_an_invalid_spec() -> None:
     from dataclasses import replace
 
-    from vibey.domain.ledger import LedgerEvent
+    from vibey.domain.engine.ledger import LedgerEvent
 
     bad_answer = {"tenant_id": "   "}
     job = replace(make_job(uuid4()), phase=Phase.DEPLOY_DESIGN, kind="deploy.synthesize")
@@ -673,7 +676,7 @@ async def test_acceptance_persists_the_consent_it_grants() -> None:
 async def test_synthesize_skips_foreign_stages_and_non_mapping_answers() -> None:
     from dataclasses import replace
 
-    from vibey.domain.ledger import LedgerEvent
+    from vibey.domain.engine.ledger import LedgerEvent
 
     job = replace(make_job(uuid4()), phase=Phase.DEPLOY_DESIGN, kind="deploy.synthesize")
     ledger = FakeDeployLedger()

@@ -11,9 +11,9 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from vibey.domain import test_harness as th
-from vibey.domain import test_reuse as tr
-from vibey.domain.interfaces import test_reuse_interface as ti
+from vibey.domain.engine import test_harness as th
+from vibey.domain.engine import test_reuse as tr
+from vibey.domain.engine.interfaces import test_reuse_interface as ti
 
 NOW = datetime(2026, 12, 20, 12, 0, tzinfo=UTC)
 POLICY = tr.TestReusePolicy(pass_ttl=timedelta(hours=24), fail_ttl=timedelta(minutes=10))

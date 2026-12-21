@@ -7,9 +7,14 @@ key and no `WEBSEARCH_*` name. Its web is the hub's, through the run's own overl
 
 import pytest
 
-from vibey.infrastructure.engines.descriptors import CLAUDELOOP, CODEXLOOP, GPTOSSLOOP, QWENLOOP
-from vibey.infrastructure.engines.engine_environment import EngineEnvironmentPolicy
-from vibey.infrastructure.web.search import BRAVE_KEY_NAMES
+from vibey.infrastructure.engine.engines.descriptors import (
+    CLAUDELOOP,
+    CODEXLOOP,
+    GPTOSSLOOP,
+    QWENLOOP,
+)
+from vibey.infrastructure.engine.engines.engine_environment import EngineEnvironmentPolicy
+from vibey.infrastructure.engine.web.search import BRAVE_KEY_NAMES
 
 TOLD = {"X_VIBEY_TOLD": "1", "X_ENDPOINT": "http://127.0.0.1:11434"}
 WORKER = {

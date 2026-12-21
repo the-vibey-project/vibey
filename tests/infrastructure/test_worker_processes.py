@@ -7,11 +7,11 @@ from collections.abc import Sequence
 
 import pytest
 
-from vibey.infrastructure.interfaces.worker_processes_interface import (
+from vibey.infrastructure.engine.interfaces.worker_processes_interface import (
     ProcessTableInterface,
     WorkerStopperInterface,
 )
-from vibey.infrastructure.worker_processes import (
+from vibey.infrastructure.engine.worker_processes import (
     ProcessInfo,
     PsProcessTable,
     WorkerStopper,
@@ -35,7 +35,7 @@ def _row(
         WORKER,
         ("uv", "run", "vibey", "worker"),
         ("caffeinate", "-i", "uv", "run", "vibey", "-vvv", "worker", "--ignore-sabbath"),
-        ("python", "-m", "vibey.cli.main", "worker"),
+        ("python", "-m", "vibey.cli.engine.main", "worker"),
         ("python", "-m", "vibey", "worker"),
     ],
 )

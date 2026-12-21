@@ -30,9 +30,9 @@ import os
 os.environ.setdefault("AZURE_BOOTSTRAP_ALLOW_RESET", "1")
 os.environ.pop("USE_MOCK_BOOTSTRAP", None)
 
-from vibey_bootstrap.config_refresh import refresh_log_flags
-from vibey_bootstrap.counters import _reset_counters, counter_snapshot
-from vibey_bootstrap.logging import configure_logging, effective_log_level
+from vibey.infrastructure.bootstrap.config_refresh import refresh_log_flags
+from vibey.infrastructure.bootstrap.counters import _reset_counters, counter_snapshot
+from vibey.infrastructure.bootstrap.logging import configure_logging, effective_log_level
 
 
 def main() -> None:

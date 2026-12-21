@@ -16,13 +16,13 @@ import asyncpg
 import pytest
 
 from tests.infrastructure.db.query_counter import QueryCounter, QueryLog
-from vibey.application.dto import EnqueueRequest
-from vibey.domain.ledger import EventKind, Provenance, digest_event
-from vibey.domain.phase import Phase
-from vibey.infrastructure.db.acp_session_repository import PostgresAcpSessionRepository
-from vibey.infrastructure.db.job_repository import PostgresJobRepository
-from vibey.infrastructure.db.ledger_repository import PostgresLedgerRepository
-from vibey.infrastructure.engines.tailer import LedgerEventDraft
+from vibey.application.engine.dto import EnqueueRequest
+from vibey.domain.engine.ledger import EventKind, Provenance, digest_event
+from vibey.domain.engine.phase import Phase
+from vibey.infrastructure.engine.db.acp_session_repository import PostgresAcpSessionRepository
+from vibey.infrastructure.engine.db.job_repository import PostgresJobRepository
+from vibey.infrastructure.engine.db.ledger_repository import PostgresLedgerRepository
+from vibey.infrastructure.engine.engines.tailer import LedgerEventDraft
 
 BUDGETS = tomllib.loads((Path(__file__).parent / "query_budgets.toml").read_text())
 LEASE = timedelta(seconds=30)

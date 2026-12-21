@@ -5,13 +5,16 @@ a session searches only through the hub, with its own grant)."""
 from pathlib import Path
 from uuid import UUID
 
-from vibey.application.dto import RunWebAccess, SessionGrant
-from vibey.domain.session_principal import SessionPrincipal
-from vibey.domain.session_web_state import NO_HUB
-from vibey.infrastructure.engines.descriptors import CLAUDELOOP, CODEXLOOP
-from vibey.infrastructure.engines.engine_environment import EngineEnvironmentPolicy
-from vibey.infrastructure.engines.loop_process_adapter import MODEL_VOICE_CONTRACT, _render_plan
-from vibey.infrastructure.web.session import web_access_note
+from vibey.application.engine.dto import RunWebAccess, SessionGrant
+from vibey.domain.engine.session_principal import SessionPrincipal
+from vibey.domain.engine.session_web_state import NO_HUB
+from vibey.infrastructure.engine.engines.descriptors import CLAUDELOOP, CODEXLOOP
+from vibey.infrastructure.engine.engines.engine_environment import EngineEnvironmentPolicy
+from vibey.infrastructure.engine.engines.loop_process_adapter import (
+    MODEL_VOICE_CONTRACT,
+    _render_plan,
+)
+from vibey.infrastructure.engine.web.session import web_access_note
 
 RUN = UUID("00000000-0000-4000-8000-000000000008")
 THROUGH_HUB = RunWebAccess(

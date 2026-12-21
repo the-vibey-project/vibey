@@ -13,13 +13,13 @@ from pathlib import Path
 
 import pytest
 
-from vibey.application.acp.interfaces.service_units_interface import ServiceUnitsInterface
-from vibey.domain.supervisor import SupervisorPlanner
-from vibey.infrastructure.acp.acp_service_units import UNIT_PATH, AcpServiceUnits
-from vibey.infrastructure.driver.timer_units import TimerUnitRenderer
-from vibey.infrastructure.hub.serve_lock import ServeLock
-from vibey.infrastructure.supervisor import SupervisorHost, SupervisorSettingsLoader
-from vibey.infrastructure.supervisor_installer import ENV_TEMPLATE, SupervisorInstaller
+from vibey.application.engine.acp.interfaces.service_units_interface import ServiceUnitsInterface
+from vibey.domain.engine.supervisor import SupervisorPlanner
+from vibey.infrastructure.engine.acp.acp_service_units import UNIT_PATH, AcpServiceUnits
+from vibey.infrastructure.engine.driver.timer_units import TimerUnitRenderer
+from vibey.infrastructure.engine.hub.serve_lock import ServeLock
+from vibey.infrastructure.engine.supervisor import SupervisorHost, SupervisorSettingsLoader
+from vibey.infrastructure.engine.supervisor_installer import ENV_TEMPLATE, SupervisorInstaller
 
 LAUNCHER = "/opt/vibey/bin/vibey"
 

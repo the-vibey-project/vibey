@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from vibey.domain.engine import EngineId
+from vibey.domain.engine.engine import EngineId
 
 REPO = Path(__file__).resolve().parents[2]
 CRD = REPO / "deploy" / "helm" / "vibey" / "templates" / "crd-vibeyproject.yaml"

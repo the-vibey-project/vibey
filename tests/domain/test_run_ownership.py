@@ -4,9 +4,9 @@ verifies it (ADR-0085)."""
 
 import pytest
 
-from vibey.domain.interfaces.run_ownership_interface import RunOwnershipInterface
-from vibey.domain.remote_command import RemoteCommand
-from vibey.domain.run_ownership import MIN_KEY_BYTES, NONCE_CHARS, TAG_CHARS, RunOwnership
+from vibey.domain.engine.interfaces.run_ownership_interface import RunOwnershipInterface
+from vibey.domain.engine.remote_command import RemoteCommand
+from vibey.domain.engine.run_ownership import MIN_KEY_BYTES, NONCE_CHARS, TAG_CHARS, RunOwnership
 
 KEY = bytes(range(32))
 NONCE = "0123456789abcdef01234567"

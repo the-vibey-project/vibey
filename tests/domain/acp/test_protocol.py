@@ -8,8 +8,8 @@ import pytest
 from acp import schema
 from acp_wire import assert_wire_exact
 
-from vibey.domain.acp import protocol
-from vibey.domain.acp.protocol import (
+from vibey.domain.engine.acp import protocol
+from vibey.domain.engine.acp.protocol import (
     NoticeSeverity,
     PermissionKind,
     PlanEntryStatus,

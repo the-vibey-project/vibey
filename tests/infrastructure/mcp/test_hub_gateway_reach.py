@@ -14,8 +14,8 @@ import httpx
 import pytest
 
 from tests.fakes.hub_lock import HubLockHolder
-from vibey.domain.host_tools import HubCall
-from vibey.infrastructure.mcp.hub_gateway import HubGateway, HubGatewayError
+from vibey.domain.engine.host_tools import HubCall
+from vibey.infrastructure.engine.mcp.hub_gateway import HubGateway, HubGatewayError
 
 LIVE = HubCall(tool="vibey_health", method="GET", route="/health/live")
 

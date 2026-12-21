@@ -23,16 +23,16 @@ from hypothesis import strategies as st
 
 from tests.fakes.ledger_repository import InMemoryLedgerRepository
 from tests.ledger_strategies import ledger_events, plain_payloads
-from vibey.domain.engine import UnrecognizedEngineId
-from vibey.domain.ledger import (
+from vibey.domain.engine.engine import UnrecognizedEngineId
+from vibey.domain.engine.ledger import (
     LedgerEvent,
     UnrecognizedEventKind,
     UnrecognizedProvenance,
     digest_event,
 )
-from vibey.domain.phase import UnrecognizedPhase
-from vibey.infrastructure.db.ledger_repository import EVENT_ROWS, to_drafts
-from vibey.infrastructure.engines.tailer import LedgerEventDraft
+from vibey.domain.engine.phase import UnrecognizedPhase
+from vibey.infrastructure.engine.db.ledger_repository import EVENT_ROWS, to_drafts
+from vibey.infrastructure.engine.engines.tailer import LedgerEventDraft
 
 PROJECT = UUID("6f1c2a0e-0000-4000-8000-000000001883")
 

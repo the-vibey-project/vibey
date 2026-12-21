@@ -20,9 +20,9 @@ import asyncpg
 import pytest
 from typer.testing import CliRunner
 
-from vibey.bootstrap import build_app, database_url
-from vibey.cli.main import app
-from vibey.domain.prompt_shield import PromptShield
+from vibey.bootstrap.engine.bootstrap import build_app, database_url
+from vibey.cli.engine.main import app
+from vibey.domain.engine.prompt_shield import PromptShield
 
 pytestmark = pytest.mark.integration
 
@@ -353,7 +353,7 @@ def test_visual_with_no_subcommand_shows_help() -> None:
 
 def _raise_test_gate(tmp_path: Path, name: str) -> UUID:
     async def seed() -> UUID:
-        from vibey.application.dto import HumanGateRequest
+        from vibey.application.engine.dto import HumanGateRequest
 
         async with build_app() as resources:
             project = await resources.projects.create(name, tmp_path, max_cycles=1, config={})
@@ -499,7 +499,7 @@ def test_new_project_stores_runtime_observability_tables(
     # machine whose resolver does not answer for a reserved name. This test proves what is
     # stored, not that anything was delivered, so the resolver says the host is not routable.
     monkeypatch.setattr(
-        "vibey.infrastructure.notify.webhook._resolve_safe_target", lambda url: None
+        "vibey.infrastructure.engine.notify.webhook._resolve_safe_target", lambda url: None
     )
     (tmp_path / "vibey.toml").write_text(
         "[notifications]\nenabled = true\n\n"

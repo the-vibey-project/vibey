@@ -17,9 +17,9 @@ import pytest
 import typer
 from typer.testing import CliRunner
 
-from vibey.cli.help_layout import EPILOG, PANELS, Entry, HelpLayout, Panel
-from vibey.cli.interfaces.help_layout_interface import HelpLayoutInterface
-from vibey.cli.main import app
+from vibey.cli.engine.help_layout import EPILOG, PANELS, Entry, HelpLayout, Panel
+from vibey.cli.engine.interfaces.help_layout_interface import HelpLayoutInterface
+from vibey.cli.engine.main import app
 
 REPO = Path(__file__).resolve().parents[2]
 runner = CliRunner()

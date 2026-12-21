@@ -15,12 +15,12 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-import vibey.cli.driver as driver_module
-from vibey.cli.driver import DriverCommand, _UtcClock
-from vibey.cli.interfaces.driver_interface import DriverCommandInterface, UtcClockInterface
-from vibey.cli.main import app
-from vibey.domain.failover import FailoverSettings
-from vibey.infrastructure.driver.file_ledger import JsonlDriverLedger
+import vibey.cli.engine.driver as driver_module
+from vibey.cli.engine.driver import DriverCommand, _UtcClock
+from vibey.cli.engine.interfaces.driver_interface import DriverCommandInterface, UtcClockInterface
+from vibey.cli.engine.main import app
+from vibey.domain.engine.failover import FailoverSettings
+from vibey.infrastructure.engine.driver.file_ledger import JsonlDriverLedger
 
 runner = CliRunner()
 
@@ -210,7 +210,7 @@ def test_an_explicit_config_path_is_read(tmp_path: Path) -> None:
 
     class Service:
         def status(self) -> object:
-            from vibey.domain.failover import FAILOVER_POLICY
+            from vibey.domain.engine.failover import FAILOVER_POLICY
 
             return FAILOVER_POLICY.status(())
 

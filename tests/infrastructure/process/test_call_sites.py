@@ -14,11 +14,11 @@ from pathlib import Path
 
 import pytest
 
-from vibey.infrastructure.build.gate_runner import SubprocessGateRunner
-from vibey.infrastructure.engines.descriptors import CLAUDELOOP
-from vibey.infrastructure.engines.loop_process_adapter import LoopProcessAdapter
-from vibey.infrastructure.process import ProcessReaper
-from vibey.infrastructure.skills_context import compiler_from_config
+from vibey.infrastructure.engine.build.gate_runner import SubprocessGateRunner
+from vibey.infrastructure.engine.engines.descriptors import CLAUDELOOP
+from vibey.infrastructure.engine.engines.loop_process_adapter import LoopProcessAdapter
+from vibey.infrastructure.engine.process import ProcessReaper
+from vibey.infrastructure.engine.skills_context import compiler_from_config
 
 
 def test_the_gate_runner_reaps_with_gates_kill_grace_seconds() -> None:

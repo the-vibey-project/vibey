@@ -26,8 +26,8 @@ except ModuleNotFoundError:  # Direct execution keeps the script directory on sy
         ErrorPageInterface,
     )
 
-from vibey.cli.error_catalog import ErrorCatalog
-from vibey.cli.interfaces.error_catalog_interface import ErrorCatalogInterface, ErrorEntry
+from vibey.cli.engine.error_catalog import ErrorCatalog
+from vibey.cli.engine.interfaces.error_catalog_interface import ErrorCatalogInterface, ErrorEntry
 
 SCRIPT = "scripts/error_catalog.py"
 DEFAULT_CONFIG = "scripts/error_catalog.toml"

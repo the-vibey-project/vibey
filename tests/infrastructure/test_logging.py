@@ -6,8 +6,8 @@ from pathlib import Path
 import pytest
 import structlog
 
-from vibey.domain.verbosity import LogPlan
-from vibey.infrastructure.logging import (
+from vibey.domain.engine.verbosity import LogPlan
+from vibey.infrastructure.engine.logging import (
     NullAppLogger,
     StructlogAppLogger,
     _redact_processor,

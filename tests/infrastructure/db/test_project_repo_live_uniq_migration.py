@@ -6,9 +6,9 @@ abandoned project lets its checkout go while a live one still holds its own (liv
 import asyncpg
 import pytest
 
-from vibey.infrastructure.db.migration_catalog import MigrationCatalog
-from vibey.infrastructure.db.migrator import apply_migrations, discover_migrations
-from vibey.infrastructure.db.project_repository import LIVE_CHECKOUT_INDEX
+from vibey.infrastructure.engine.db.migration_catalog import MigrationCatalog
+from vibey.infrastructure.engine.db.migrator import apply_migrations, discover_migrations
+from vibey.infrastructure.engine.db.project_repository import LIVE_CHECKOUT_INDEX
 
 MIGRATIONS = discover_migrations(MigrationCatalog.packaged().directory)
 VERSION = "0021_project_repo_live_uniq"

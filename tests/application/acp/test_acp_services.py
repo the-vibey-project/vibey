@@ -16,11 +16,11 @@ from typing import Any
 
 from acp_fakes import FakeChannel, FakeHub, context
 
-from vibey.application.acp.acp_bootstrap import TOOL_SERVICES, AcpBootstrap
-from vibey.application.acp.dto import AcpSessionContext, UnitOutcome
-from vibey.domain.acp.modes import AcpModes
-from vibey.domain.acp.settings import AcpSettings
-from vibey.domain.acp.update_mapper import AcpUpdateMapper
+from vibey.application.engine.acp.acp_bootstrap import TOOL_SERVICES, AcpBootstrap
+from vibey.application.engine.acp.dto import AcpSessionContext, UnitOutcome
+from vibey.domain.engine.acp.modes import AcpModes
+from vibey.domain.engine.acp.settings import AcpSettings
+from vibey.domain.engine.acp.update_mapper import AcpUpdateMapper
 
 HUB = "dev.vibey.hub"
 WORKER = "dev.vibey.worker"

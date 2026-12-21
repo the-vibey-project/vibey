@@ -10,11 +10,13 @@ import pytest
 import typer
 from typer.testing import CliRunner
 
-from vibey.cli.connect import CONNECT_COMMAND, ConnectCommand
-from vibey.cli.interfaces.connect_interface import ConnectCommandInterface
-from vibey.cli.main import app
-from vibey.infrastructure.mcp.host_installer import HOST_INSTALLER, HostInstaller
-from vibey.infrastructure.mcp.interfaces.host_installer_interface import HostInstallerInterface
+from vibey.cli.engine.connect import CONNECT_COMMAND, ConnectCommand
+from vibey.cli.engine.interfaces.connect_interface import ConnectCommandInterface
+from vibey.cli.engine.main import app
+from vibey.infrastructure.engine.mcp.host_installer import HOST_INSTALLER, HostInstaller
+from vibey.infrastructure.engine.mcp.interfaces.host_installer_interface import (
+    HostInstallerInterface,
+)
 
 runner = CliRunner(env={"_TYPER_FORCE_DISABLE_TERMINAL": "1"})
 
@@ -220,8 +222,8 @@ def test_a_zed_file_already_carrying_the_entry_by_hand_is_left_alone(
 def test_connect_reports_each_surface_of_the_clients_it_planned(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    from vibey.cli.llm_tooling import LlmToolingSection
-    from vibey.infrastructure.mcp.llm_tooling_probe import LlmToolingProbe
+    from vibey.cli.engine.llm_tooling import LlmToolingSection
+    from vibey.infrastructure.engine.mcp.llm_tooling_probe import LlmToolingProbe
 
     installer = _installer(tmp_path)
     probe = LlmToolingProbe(
@@ -248,7 +250,7 @@ def test_connect_reports_each_surface_of_the_clients_it_planned(
 def test_the_cli_writes_the_running_installs_own_vibey_never_one_found_on_path(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import vibey.cli.connect as connect_module
+    import vibey.cli.engine.connect as connect_module
 
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.chdir(tmp_path)
@@ -412,7 +414,7 @@ def test_zed_on_linux_is_written_where_xdg_config_home_points(tmp_path: Path) ->
 def test_the_guides_no_bootstrap_entry_counts_as_connected() -> None:
     import re
 
-    from vibey.domain.host_clients import HOST_CLIENT_CATALOG, McpLaunchCommand
+    from vibey.domain.engine.host_clients import HOST_CLIENT_CATALOG, McpLaunchCommand
 
     guide = (Path(__file__).parents[2] / "docs" / "guides" / "acp.md").read_text()
     args = json.loads(re.search(r'"args": (\["acp", "--no-bootstrap"\])', guide).group(1))

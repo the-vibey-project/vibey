@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from vibey.domain.config import ConfigError, PublishConfig, load_config_from_string
-from vibey.domain.publish import (
+from vibey.domain.engine.config import ConfigError, PublishConfig, load_config_from_string
+from vibey.domain.engine.publish import (
     BODY_LIMIT,
     CHOICES,
     DESCRIPTION_LIMIT,

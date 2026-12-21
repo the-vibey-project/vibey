@@ -73,12 +73,12 @@ from hypothesis.stateful import (
 )
 
 from tests.application.fakes import FakeJobRepository
-from vibey.application.dto import EnqueueRequest, JobRecord
-from vibey.application.interfaces.queue import JobRepository
-from vibey.domain.engine import EngineId
-from vibey.domain.job import JobState, StoredJobState
-from vibey.domain.phase import Phase
-from vibey.infrastructure.db.job_repository import PostgresJobRepository
+from vibey.application.engine.dto import EnqueueRequest, JobRecord
+from vibey.application.engine.interfaces.queue import JobRepository
+from vibey.domain.engine.engine import EngineId
+from vibey.domain.engine.job import JobState, StoredJobState
+from vibey.domain.engine.phase import Phase
+from vibey.infrastructure.engine.db.job_repository import PostgresJobRepository
 
 LIVE = timedelta(hours=1)
 LAPSED = timedelta(seconds=-1)

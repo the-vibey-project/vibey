@@ -18,14 +18,14 @@ from uuid import UUID
 
 import pytest
 
-import vibey.bootstrap as bootstrap
-from vibey.application.interfaces import RunWebGrantsInterface
-from vibey.application.loop_capabilities_service import DEADLINE_MARGIN
-from vibey.application.run_web_grants import RunWebGrants
-from vibey.bootstrap import run_web_grants
-from vibey.domain.session_web_state import NO_HUB
-from vibey.infrastructure.hub import running_hub
-from vibey.infrastructure.hub.local_token import LocalTokenStore, ServingRecord
+import vibey.bootstrap.engine.bootstrap as bootstrap
+from vibey.application.engine.interfaces import RunWebGrantsInterface
+from vibey.application.engine.loop_capabilities_service import DEADLINE_MARGIN
+from vibey.application.engine.run_web_grants import RunWebGrants
+from vibey.bootstrap.engine.bootstrap import run_web_grants
+from vibey.domain.engine.session_web_state import NO_HUB
+from vibey.infrastructure.engine.hub import running_hub
+from vibey.infrastructure.engine.hub.local_token import LocalTokenStore, ServingRecord
 
 RUN = UUID("00000000-0000-4000-8000-000000000009")
 

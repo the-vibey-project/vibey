@@ -26,21 +26,21 @@ from fastapi import FastAPI
 from typer.testing import CliRunner
 
 from tests.db_roles import TestDatabaseRoles
-from vibey.application.dto import EnqueueRequest, HumanGateRequest, ProjectRecord
-from vibey.application.session_token_lookup import SessionTokenLookup
-from vibey.bootstrap import AppResources, build_app, migrations_dir
-from vibey.cli.interfaces.serve_interface import ServeCommandInterface
-from vibey.cli.main import app
-from vibey.cli.serve import SERVE, CliHubProbes, ServeCommand
-from vibey.domain.phase import Phase
-from vibey.domain.session_principal import SessionPrincipal
-from vibey.infrastructure.hub.lanes import LaneScanner
-from vibey.infrastructure.hub.local_token import LocalTokenStore, ServingRecord
-from vibey.infrastructure.hub.mdns import MdnsAdvertiser
-from vibey.infrastructure.hub.serve_lock import ServeLock
-from vibey.infrastructure.hub.server import UvicornServer
-from vibey.infrastructure.hub.session_registry import SessionRegistry
-from vibey.infrastructure.hub.settings import HubSettings
+from vibey.application.engine.dto import EnqueueRequest, HumanGateRequest, ProjectRecord
+from vibey.application.engine.session_token_lookup import SessionTokenLookup
+from vibey.bootstrap.engine.bootstrap import AppResources, build_app, migrations_dir
+from vibey.cli.engine.interfaces.serve_interface import ServeCommandInterface
+from vibey.cli.engine.main import app
+from vibey.cli.engine.serve import SERVE, CliHubProbes, ServeCommand
+from vibey.domain.engine.phase import Phase
+from vibey.domain.engine.session_principal import SessionPrincipal
+from vibey.infrastructure.engine.hub.lanes import LaneScanner
+from vibey.infrastructure.engine.hub.local_token import LocalTokenStore, ServingRecord
+from vibey.infrastructure.engine.hub.mdns import MdnsAdvertiser
+from vibey.infrastructure.engine.hub.serve_lock import ServeLock
+from vibey.infrastructure.engine.hub.server import UvicornServer
+from vibey.infrastructure.engine.hub.session_registry import SessionRegistry
+from vibey.infrastructure.engine.hub.settings import HubSettings
 
 runner = CliRunner(env={"_TYPER_FORCE_DISABLE_TERMINAL": "1"})
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -152,8 +152,8 @@ def test_the_cli_imports_without_the_hub_extra() -> None:
         "import sys\n"
         "sys.modules['fastapi'] = None\n"
         "sys.modules['uvicorn'] = None\n"
-        "import vibey.cli.main\n"
-        "assert 'vibey.infrastructure.hub.app' not in sys.modules\n"
+        "import vibey.cli.engine.main\n"
+        "assert 'vibey.infrastructure.engine.hub.app' not in sys.modules\n"
     )
     result = subprocess.run(  # noqa: S603 - fixed argv, this interpreter
         [sys.executable, "-c", probe], capture_output=True, text=True, check=False
@@ -838,8 +838,8 @@ def test_the_hub_composes_the_persons_run_inputs_over_its_open_app(
     """The hub's run-input routes (ADR-0108) read the person's own `[inputs]` limits, each time
     an input is added, and the store the same table names: `run_inputs_limits` is handed over as
     the limits callable, not called when the hub starts."""
-    import vibey.cli.serve as serve_module
-    from vibey.application.hub.hub_inputs_service import HubInputsService
+    import vibey.cli.engine.serve as serve_module
+    from vibey.application.engine.hub.hub_inputs_service import HubInputsService
 
     seen: dict[str, object] = {}
     resources = AppResources.__new__(AppResources)

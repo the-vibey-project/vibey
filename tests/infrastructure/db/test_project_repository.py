@@ -7,15 +7,15 @@ from uuid import UUID
 import asyncpg
 import pytest
 
-from vibey.domain.errors import CheckoutHeld
-from vibey.domain.ledger import EventKind, LedgerEvent, Provenance
-from vibey.domain.phase import Phase, UnrecognizedPhase
-from vibey.infrastructure.db.ledger_repository import PostgresLedgerRepository
-from vibey.infrastructure.db.project_repository import (
+from vibey.domain.engine.errors import CheckoutHeld
+from vibey.domain.engine.ledger import EventKind, LedgerEvent, Provenance
+from vibey.domain.engine.phase import Phase, UnrecognizedPhase
+from vibey.infrastructure.engine.db.ledger_repository import PostgresLedgerRepository
+from vibey.infrastructure.engine.db.project_repository import (
     LIVE_CHECKOUT_INDEX,
     PostgresProjectRepository,
 )
-from vibey.infrastructure.interfaces import PostgresProjectRepositoryInterface
+from vibey.infrastructure.engine.interfaces import PostgresProjectRepositoryInterface
 
 CREATED = datetime(2026, 9, 24, 9, 0, tzinfo=UTC)
 
@@ -154,7 +154,9 @@ async def test_failed_phase_notification_is_logged_without_rolling_back(
     repo = PostgresProjectRepository(migrated_pool, notifications=_Notifications())
     created = await repo.create("logged", tmp_path, max_cycles=1, config=config)
 
-    with caplog.at_level(logging.WARNING, logger="vibey.infrastructure.db.project_repository"):
+    with caplog.at_level(
+        logging.WARNING, logger="vibey.infrastructure.engine.db.project_repository"
+    ):
         settled = await repo.transition(created.project_id, expected=Phase.INTAKE, to=Phase.DESIGN)
 
     assert settled.phase is Phase.DESIGN
@@ -177,7 +179,9 @@ async def test_notification_exception_is_logged_without_rolling_back(
     repo = PostgresProjectRepository(migrated_pool, notifications=_Notifications())
     created = await repo.create("raised", tmp_path, max_cycles=1, config={})
 
-    with caplog.at_level(logging.WARNING, logger="vibey.infrastructure.db.project_repository"):
+    with caplog.at_level(
+        logging.WARNING, logger="vibey.infrastructure.engine.db.project_repository"
+    ):
         settled = await repo.transition(created.project_id, expected=Phase.INTAKE, to=Phase.DESIGN)
 
     assert settled.phase is Phase.DESIGN

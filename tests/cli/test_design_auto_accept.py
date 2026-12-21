@@ -3,8 +3,11 @@
 
 from uuid import uuid4
 
-from vibey.application.dto import DesignAutoAcceptReport
-from vibey.cli.design_auto_accept import auto_accept_design_lines, auto_accept_design_startup_line
+from vibey.application.engine.dto import DesignAutoAcceptReport
+from vibey.cli.engine.design_auto_accept import (
+    auto_accept_design_lines,
+    auto_accept_design_startup_line,
+)
 
 
 def test_a_sweep_with_nothing_new_says_nothing_and_one_with_news_says_it_once() -> None:

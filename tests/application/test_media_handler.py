@@ -26,8 +26,8 @@ from tests.application.media_fakes import (
     descriptor,
     inventory,
 )
-from vibey.application.dto import JobRecord
-from vibey.application.media_handler import (
+from vibey.application.engine.dto import JobRecord
+from vibey.application.engine.media_handler import (
     GENERATE_KIND,
     NO_PROVIDER_GATE_KIND,
     POLL_KIND,
@@ -38,17 +38,17 @@ from vibey.application.media_handler import (
     MediaPollHandler,
     media_job_key,
 )
-from vibey.application.media_selection import MediaProviderSelector
-from vibey.application.worker import Defer, Failure, Park, Success
-from vibey.domain.job import FailureClass
-from vibey.domain.media import (
+from vibey.application.engine.media_selection import MediaProviderSelector
+from vibey.application.engine.worker import Defer, Failure, Park, Success
+from vibey.domain.engine.job import FailureClass
+from vibey.domain.engine.media import (
     MediaAssetRecord,
     MediaAssetState,
     MediaJobState,
     ModerationVerdict,
 )
-from vibey.domain.phase import Phase
-from vibey.domain.visual import MediaManifestEntry, MediaModality
+from vibey.domain.engine.phase import Phase
+from vibey.domain.engine.visual import MediaManifestEntry, MediaModality
 
 ASSET = "home.hero"
 

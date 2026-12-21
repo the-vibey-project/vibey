@@ -11,7 +11,7 @@ from uuid import uuid4
 import pytest
 
 from tests.application.fakes import make_job
-from vibey.infrastructure.skills_context import (
+from vibey.infrastructure.engine.skills_context import (
     VibeySkillsContextCompiler,
     _load_json_object,
     _provenance,

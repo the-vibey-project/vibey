@@ -14,14 +14,14 @@ from uuid import UUID
 import pytest
 from acp_fakes import FakeChannel, FakeHub, context, event, page, until
 
-from vibey.application.acp.acp_live_feed import LIVE_PAGE, AcpLiveFeed
-from vibey.application.acp.dto import AcpSessionContext
-from vibey.application.acp.interfaces.acp_live_feed_interface import AcpLiveFeedInterface
-from vibey.domain.acp.protocol import StopReason
-from vibey.domain.acp.settings import AcpSettings
-from vibey.domain.acp.update_mapper import AcpUpdateMapper
-from vibey.domain.errors import UnknownProject
-from vibey.infrastructure.mcp.hub_gateway import HubGatewayError
+from vibey.application.engine.acp.acp_live_feed import LIVE_PAGE, AcpLiveFeed
+from vibey.application.engine.acp.dto import AcpSessionContext
+from vibey.application.engine.acp.interfaces.acp_live_feed_interface import AcpLiveFeedInterface
+from vibey.domain.engine.acp.protocol import StopReason
+from vibey.domain.engine.acp.settings import AcpSettings
+from vibey.domain.engine.acp.update_mapper import AcpUpdateMapper
+from vibey.domain.engine.errors import UnknownProject
+from vibey.infrastructure.engine.mcp.hub_gateway import HubGatewayError
 
 PID = UUID("11111111-1111-4111-8111-111111111111")
 OTHER = UUID("22222222-2222-4222-8222-222222222222")

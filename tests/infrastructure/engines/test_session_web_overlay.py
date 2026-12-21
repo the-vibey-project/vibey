@@ -12,17 +12,17 @@ from uuid import UUID
 
 import pytest
 
-from vibey.application.dto import RunWebAccess, SessionGrant
-from vibey.domain.session_principal import SessionPrincipal
-from vibey.domain.session_web_state import NO_HUB, NO_RUN_FOLDER, NO_TOKEN
-from vibey.infrastructure.engines.interfaces.session_web_overlay_interface import (
+from vibey.application.engine.dto import RunWebAccess, SessionGrant
+from vibey.domain.engine.session_principal import SessionPrincipal
+from vibey.domain.engine.session_web_state import NO_HUB, NO_RUN_FOLDER, NO_TOKEN
+from vibey.infrastructure.engine.engines.interfaces.session_web_overlay_interface import (
     SessionWebOverlayInterface,
 )
-from vibey.infrastructure.engines.session_web_overlay import (
+from vibey.infrastructure.engine.engines.session_web_overlay import (
     SESSION_WEB_OVERLAY,
     SessionWebOverlay,
 )
-from vibey.infrastructure.web.session import web_access_note
+from vibey.infrastructure.engine.web.session import web_access_note
 
 RUN = UUID("00000000-0000-4000-8000-000000000007")
 HUB = "http://127.0.0.1:28100"

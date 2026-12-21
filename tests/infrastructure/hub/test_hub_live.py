@@ -26,19 +26,19 @@ from starlette.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
 from tests.db_roles import TestDatabaseRoles
-from vibey.application.dto import HubPrincipal
-from vibey.bootstrap import build_app, database_url, migrations_dir
-from vibey.domain.errors import UnknownLane, UnknownProject
-from vibey.domain.hub_binding import HUB_BINDING
-from vibey.domain.ledger import EventKind, Provenance
-from vibey.domain.phase import Phase
-from vibey.infrastructure.engines.tailer import LedgerEventDraft
-from vibey.infrastructure.hub import app as app_module
-from vibey.infrastructure.hub.app import LIVE_PAGE, POLICY_VIOLATION, HubAppFactory
-from vibey.infrastructure.hub.authenticator import HubRequest
-from vibey.infrastructure.hub.interfaces.live_interface import LedgerAnnouncementsInterface
-from vibey.infrastructure.hub.lanes import LaneEngine, LaneScanner
-from vibey.infrastructure.hub.live import LedgerAnnouncements
+from vibey.application.engine.dto import HubPrincipal
+from vibey.bootstrap.engine.bootstrap import build_app, database_url, migrations_dir
+from vibey.domain.engine.errors import UnknownLane, UnknownProject
+from vibey.domain.engine.hub_binding import HUB_BINDING
+from vibey.domain.engine.ledger import EventKind, Provenance
+from vibey.domain.engine.phase import Phase
+from vibey.infrastructure.engine.engines.tailer import LedgerEventDraft
+from vibey.infrastructure.engine.hub import app as app_module
+from vibey.infrastructure.engine.hub.app import LIVE_PAGE, POLICY_VIOLATION, HubAppFactory
+from vibey.infrastructure.engine.hub.authenticator import HubRequest
+from vibey.infrastructure.engine.hub.interfaces.live_interface import LedgerAnnouncementsInterface
+from vibey.infrastructure.engine.hub.lanes import LaneEngine, LaneScanner
+from vibey.infrastructure.engine.hub.live import LedgerAnnouncements
 
 PID = UUID("11111111-1111-4111-8111-111111111111")
 HOST = "127.0.0.1:8765"

@@ -6,10 +6,10 @@ from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
 
-from vibey.application.dto import ProjectRecord
-from vibey.domain.ledger import EventKind, LedgerEvent, Provenance, digest_event
-from vibey.domain.phase import Phase
-from vibey.tui.dashboard import build_replay_states, format_event_row
+from vibey.application.engine.dto import ProjectRecord
+from vibey.domain.engine.ledger import EventKind, LedgerEvent, Provenance, digest_event
+from vibey.domain.engine.phase import Phase
+from vibey.tui.engine.dashboard import build_replay_states, format_event_row
 
 
 def _event(

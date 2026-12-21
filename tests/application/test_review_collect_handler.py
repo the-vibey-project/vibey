@@ -4,15 +4,15 @@ from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 from tests.application.fakes import FakeJobRepository
-from vibey.application.dto import HumanGateRecord, HumanGateRequest, JobRecord
-from vibey.application.ports import Clock, HumanGateRepository
-from vibey.application.review_collect_handler import PhaseLedger, ReviewCollectHandler
-from vibey.application.worker import Failure, Park, Success
-from vibey.domain.effort import Effort
-from vibey.domain.engine import EngineId
-from vibey.domain.job import FailureClass, JobState
-from vibey.domain.ledger import EventKind, LedgerEvent, Provenance
-from vibey.domain.phase import Phase
+from vibey.application.engine.dto import HumanGateRecord, HumanGateRequest, JobRecord
+from vibey.application.engine.ports import Clock, HumanGateRepository
+from vibey.application.engine.review_collect_handler import PhaseLedger, ReviewCollectHandler
+from vibey.application.engine.worker import Failure, Park, Success
+from vibey.domain.engine.effort import Effort
+from vibey.domain.engine.engine import EngineId
+from vibey.domain.engine.job import FailureClass, JobState
+from vibey.domain.engine.ledger import EventKind, LedgerEvent, Provenance
+from vibey.domain.engine.phase import Phase
 
 NOW = datetime(2026, 8, 15, tzinfo=UTC)
 

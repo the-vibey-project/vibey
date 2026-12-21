@@ -3,9 +3,9 @@
 
 from uuid import uuid4
 
-from vibey.application.dto import AutoAnsweredGate, GateAutoAnswerReport
-from vibey.cli.gate_auto_answer import auto_answer_lines, auto_answer_startup_line
-from vibey.domain.gate_auto_answer import GateAutoAnswerPolicy
+from vibey.application.engine.dto import AutoAnsweredGate, GateAutoAnswerReport
+from vibey.cli.engine.gate_auto_answer import auto_answer_lines, auto_answer_startup_line
+from vibey.domain.engine.gate_auto_answer import GateAutoAnswerPolicy
 
 
 def test_an_empty_sweep_says_nothing() -> None:

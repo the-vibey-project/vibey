@@ -1,9 +1,9 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """Research evidence from the web: queries, quoting, and what is left out."""
 
-from vibey.infrastructure.web.fetch import FetchedPage, WebFetchError
-from vibey.infrastructure.web.research import BANNER, WebResearch, clean_context
-from vibey.infrastructure.web.search import SearchAnswer, SearchHit
+from vibey.infrastructure.engine.web.fetch import FetchedPage, WebFetchError
+from vibey.infrastructure.engine.web.research import BANNER, WebResearch, clean_context
+from vibey.infrastructure.engine.web.search import SearchAnswer, SearchHit
 
 
 class FakeBackend:

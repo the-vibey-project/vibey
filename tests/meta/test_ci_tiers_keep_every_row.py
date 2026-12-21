@@ -28,7 +28,8 @@ from typing import Any
 
 import pytest
 import yaml
-from vibey_gh.ci_areas import CiAreas
+
+from vibey.infrastructure.gh.ci_areas import CiAreas
 
 from .ci_matrix_rows import CiMatrixRows
 

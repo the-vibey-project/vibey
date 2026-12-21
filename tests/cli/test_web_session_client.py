@@ -33,9 +33,9 @@ from tests.infrastructure.web.session_hub_fakes import (
     replace_token,
     token_file,
 )
-from vibey.cli import web
-from vibey.cli.main import app
-from vibey.cli.web import (
+from vibey.cli.engine import web
+from vibey.cli.engine.main import app
+from vibey.cli.engine.web import (
     EXIT_BUDGET,
     EXIT_CONFIG,
     EXIT_ENDED,
@@ -46,18 +46,18 @@ from vibey.cli.web import (
     run_fetch,
     run_search,
 )
-from vibey.domain.session_web_state import NO_HUB, NO_RUN_FOLDER, NO_TOKEN, NOT_GIVEN, UNSAID
-from vibey.domain.web_tools import WebToolSettings
-from vibey.infrastructure.web.fetch import FetchedPage
-from vibey.infrastructure.web.interfaces.session_web_access_interface import (
+from vibey.domain.engine.session_web_state import NO_HUB, NO_RUN_FOLDER, NO_TOKEN, NOT_GIVEN, UNSAID
+from vibey.domain.engine.web_tools import WebToolSettings
+from vibey.infrastructure.engine.web.fetch import FetchedPage
+from vibey.infrastructure.engine.web.interfaces.session_web_access_interface import (
     SessionWebAccessInterface,
 )
-from vibey.infrastructure.web.session import (
+from vibey.infrastructure.engine.web.session import (
     HUB_URL_VARIABLE,
     STATE_VARIABLE,
     TOKEN_FILE_VARIABLE,
 )
-from vibey.infrastructure.web.session_hub_client import SessionHubClient
+from vibey.infrastructure.engine.web.session_hub_client import SessionHubClient
 
 pytestmark = pytest.mark.skipif(os.name != "posix", reason="token file modes are POSIX")
 
@@ -451,7 +451,7 @@ def test_the_commands_reach_the_hub_from_the_session_environment(
 
 
 def test_the_default_hub_factory_is_the_session_client(tmp_path: Path) -> None:
-    from vibey.infrastructure.web.session import SessionWebAccess
+    from vibey.infrastructure.engine.web.session import SessionWebAccess
 
     path = token_file(tmp_path)
     access = SessionWebAccess.from_environment(_session(path))

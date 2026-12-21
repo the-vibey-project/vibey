@@ -11,7 +11,7 @@ from the full tier fails them exactly as a row removed from `ci.yml` used to.
 from pathlib import Path
 from typing import Any
 
-from vibey_gh.ci_areas import CiAreas
+from vibey.infrastructure.gh.ci_areas import CiAreas
 
 REPO = Path(__file__).resolve().parents[2]
 AREAS = REPO / ".github" / "ci-areas.toml"

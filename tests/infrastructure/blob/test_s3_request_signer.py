@@ -16,12 +16,12 @@ from typing import Any
 
 import pytest
 
-from vibey.infrastructure.blob import garage as garage_module
-from vibey.infrastructure.blob.garage import GarageBlobAdapter
-from vibey.infrastructure.blob.interfaces.s3_request_signer_interface import (
+from vibey.infrastructure.engine.blob import garage as garage_module
+from vibey.infrastructure.engine.blob.garage import GarageBlobAdapter
+from vibey.infrastructure.engine.blob.interfaces.s3_request_signer_interface import (
     S3RequestSignerInterface,
 )
-from vibey.infrastructure.blob.s3_request_signer import S3RequestSigner
+from vibey.infrastructure.engine.blob.s3_request_signer import S3RequestSigner
 
 FIXED = datetime(2026, 1, 2, 3, 4, 5, tzinfo=UTC)
 ACCESS = "FAKEACCESS"

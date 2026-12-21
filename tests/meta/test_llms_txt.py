@@ -30,7 +30,7 @@ def test_the_committed_index_matches_the_navigation() -> None:
 
 def test_every_navigation_page_is_in_the_index() -> None:
     """The check compares bytes; this says which page is missing when it fails."""
-    from vibey_gh.book import NavReader
+    from vibey.infrastructure.gh.book import NavReader
 
     index = (REPO / "docs" / "llms.txt").read_text(encoding="utf-8")
     nav = (REPO / "properdocs.yml").read_text(encoding="utf-8")

@@ -12,7 +12,7 @@ from uuid import UUID
 
 import pytest
 
-from vibey.application.dto import (
+from vibey.application.engine.dto import (
     HubPrincipal,
     SessionRegistryEntry,
     SessionRegistryListing,
@@ -20,15 +20,15 @@ from vibey.application.dto import (
     WebPage,
     WebSearchAnswer,
 )
-from vibey.application.hub.interfaces.web_tools_service_interface import (
+from vibey.application.engine.hub.interfaces.web_tools_service_interface import (
     WebToolsServiceInterface,
 )
-from vibey.application.hub.web_tools_service import WebToolsService
-from vibey.domain.errors import UnknownProject
-from vibey.domain.hub_scope import HubForbidden, HubScope
-from vibey.domain.ledger import EventKind
-from vibey.domain.session_principal import SessionPrincipal
-from vibey.domain.web_tools import (
+from vibey.application.engine.hub.web_tools_service import WebToolsService
+from vibey.domain.engine.errors import UnknownProject
+from vibey.domain.engine.hub_scope import HubForbidden, HubScope
+from vibey.domain.engine.ledger import EventKind
+from vibey.domain.engine.session_principal import SessionPrincipal
+from vibey.domain.engine.web_tools import (
     UNTRUSTED_FRAMING,
     WebBudgetExhausted,
     WebTarget,

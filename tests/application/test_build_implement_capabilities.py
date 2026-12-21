@@ -17,11 +17,6 @@ from typing import Any
 from uuid import UUID, uuid4
 
 import pytest
-from vibey_runners.common.capabilities.lock_mismatch_error import LockMismatchError
-from vibey_runners.common.capabilities.snapshot_document_error import SnapshotDocumentError
-from vibey_runners.common.capabilities.unlocked_marketplace_error import (
-    UnlockedMarketplaceError,
-)
 
 from tests.application.fakes import FakeJobRepository, handle_leased, make_job
 from tests.application.test_build_implement_handler import (
@@ -32,8 +27,8 @@ from tests.application.test_build_implement_handler import (
     _wind_down_script,
 )
 from tests.application.test_build_implement_inputs import _World as _InputsWorld
-from vibey.application.build_implement_handler import BuildImplementHandler
-from vibey.application.dto import (
+from vibey.application.engine.build_implement_handler import BuildImplementHandler
+from vibey.application.engine.dto import (
     EngineEvent,
     PreparedCapabilities,
     PruneReport,
@@ -41,22 +36,27 @@ from vibey.application.dto import (
     RunSpec,
     RunWebAccess,
 )
-from vibey.application.interfaces.run_inputs_interface import RunInputsInterface
-from vibey.application.worker import Failure, Park, Success
-from vibey.domain.config import ConfigError
-from vibey.domain.engine import EngineDescriptor
-from vibey.domain.job import LOOP_CAPABILITIES_GATE_KIND, FailureClass
-from vibey.domain.ledger import EventKind
-from vibey.domain.loop_capabilities import LOOP_CAPABILITIES_RECORD
-from vibey.infrastructure.engines.argv import build_argv
-from vibey.infrastructure.engines.descriptors import (
+from vibey.application.engine.interfaces.run_inputs_interface import RunInputsInterface
+from vibey.application.engine.worker import Failure, Park, Success
+from vibey.capabilities.runners.lock_mismatch_error import LockMismatchError
+from vibey.capabilities.runners.snapshot_document_error import SnapshotDocumentError
+from vibey.capabilities.runners.unlocked_marketplace_error import (
+    UnlockedMarketplaceError,
+)
+from vibey.domain.engine.config import ConfigError
+from vibey.domain.engine.engine import EngineDescriptor
+from vibey.domain.engine.job import LOOP_CAPABILITIES_GATE_KIND, FailureClass
+from vibey.domain.engine.ledger import EventKind
+from vibey.domain.engine.loop_capabilities import LOOP_CAPABILITIES_RECORD
+from vibey.infrastructure.engine.engines.argv import build_argv
+from vibey.infrastructure.engine.engines.descriptors import (
     CLAUDELOOP,
     CLAUDELOOP_LOCAL,
     CODEXLOOP,
     GPTOSSLOOP,
     QWENLOOP,
 )
-from vibey.infrastructure.engines.scripted import ScriptedEngine
+from vibey.infrastructure.engine.engines.scripted import ScriptedEngine
 
 DIGEST = "sha256:" + "a" * 64
 SNAPSHOTTED = EventKind.LOOP_CAPABILITIES_SNAPSHOTTED.value

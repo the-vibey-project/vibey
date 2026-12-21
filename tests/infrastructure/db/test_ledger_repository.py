@@ -6,16 +6,16 @@ from uuid import UUID, uuid4
 import asyncpg
 import pytest
 
-from vibey.domain.ledger import (
+from vibey.domain.engine.ledger import (
     EventKind,
     Provenance,
     UnrecognizedEventKind,
     digest_event,
     digest_range,
 )
-from vibey.domain.phase import Phase
-from vibey.infrastructure.db.ledger_repository import PostgresLedgerRepository
-from vibey.infrastructure.engines.tailer import LedgerEventDraft
+from vibey.domain.engine.phase import Phase
+from vibey.infrastructure.engine.db.ledger_repository import PostgresLedgerRepository
+from vibey.infrastructure.engine.engines.tailer import LedgerEventDraft
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
 
@@ -178,7 +178,7 @@ async def test_a_rewrite_of_an_event_is_refused_even_for_the_owner(
 async def test_to_drafts_round_trips_persisted_events(
     migrated_pool: asyncpg.Pool, project_id: UUID
 ) -> None:
-    from vibey.infrastructure.db.ledger_repository import to_drafts
+    from vibey.infrastructure.engine.db.ledger_repository import to_drafts
 
     repo = PostgresLedgerRepository(migrated_pool)
     await repo.append(_draft(project_id))
@@ -221,7 +221,7 @@ async def test_append_raises_lookup_error_when_fetchrow_returns_none() -> None:
         async def __aexit__(self, *a: object) -> None:
             pass
 
-    from vibey.infrastructure.db.ledger_repository import PostgresLedgerRepository
+    from vibey.infrastructure.engine.db.ledger_repository import PostgresLedgerRepository
 
     repo = PostgresLedgerRepository(_NullPool())  # type: ignore[arg-type]
     with pytest.raises(LookupError, match="append_event returned seq 42"):
@@ -306,7 +306,7 @@ async def test_to_drafts_refuses_to_re_append_a_kind_this_vibey_does_not_know(
     migrated_pool: asyncpg.Pool, project_id: UUID
 ) -> None:
     """Writers stay strict: vibey reads a newer kind but never writes one."""
-    from vibey.infrastructure.db.ledger_repository import to_drafts
+    from vibey.infrastructure.engine.db.ledger_repository import to_drafts
 
     repo = PostgresLedgerRepository(migrated_pool)
     await _append_as_a_newer_vibey(migrated_pool, project_id, "FutureKindX", {})

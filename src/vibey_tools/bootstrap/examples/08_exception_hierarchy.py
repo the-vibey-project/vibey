@@ -28,7 +28,7 @@ import os
 
 os.environ.setdefault("USE_MOCK_BOOTSTRAP", "true")
 
-from vibey_bootstrap.exceptions import (
+from vibey.infrastructure.bootstrap.exceptions import (
     InvalidMessageError,
     NetworkError,
     OversizedAttachmentError,

@@ -11,8 +11,12 @@ import urllib.request
 import pytest
 
 from tests.infrastructure.web.searxng_fakes import FakeResponse
-from vibey.infrastructure.web.bounded_request import Answered, BoundedRequest, DeadlineExceeded
-from vibey.infrastructure.web.interfaces import BoundedRequestInterface
+from vibey.infrastructure.engine.web.bounded_request import (
+    Answered,
+    BoundedRequest,
+    DeadlineExceeded,
+)
+from vibey.infrastructure.engine.web.interfaces import BoundedRequestInterface
 
 REQUEST = urllib.request.Request("http://127.0.0.1:28180/config")  # noqa: S310 - never opened
 

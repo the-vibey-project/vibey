@@ -6,10 +6,10 @@ from uuid import uuid4
 
 import pytest
 
-from vibey.application.dto import EngineEvent, RunHandle
-from vibey.domain.engine import EngineId
-from vibey.infrastructure.engines.paid_benchmark_budget import PaidBenchmarkBudgetStore
-from vibey.infrastructure.engines.provider_benchmark import ProviderBenchmarkExecutor
+from vibey.application.engine.dto import EngineEvent, RunHandle
+from vibey.domain.engine.engine import EngineId
+from vibey.infrastructure.engine.engines.paid_benchmark_budget import PaidBenchmarkBudgetStore
+from vibey.infrastructure.engine.engines.provider_benchmark import ProviderBenchmarkExecutor
 
 
 class _Adapter:

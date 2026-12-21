@@ -187,7 +187,7 @@ def main() -> int:
     # headings fail in the same command contributors and CI already run.
     try:
         sys.path.insert(0, str(ROOT / "src"))
-        from vibey_skills.context_engine import ContextEngineError, build_manifest
+        from vibey.application.skills.context_engine import ContextEngineError, build_manifest
 
         build_manifest(ROOT / "plugins")
     except (ContextEngineError, OSError, ValueError) as exc:

@@ -7,14 +7,14 @@ from uuid import uuid4
 import pytest
 
 from tests.application.fakes import FakeJobRepository, make_job
-from vibey.application.build_decompose_handler import BuildDecomposeHandler
-from vibey.application.dto import EnqueueRequest, JobRecord
-from vibey.application.worker import Failure, Success
-from vibey.domain.effort import Effort
-from vibey.domain.job import FailureClass, idempotency_key
-from vibey.domain.phase import Phase
-from vibey.domain.plan import VerificationSpec, WorkItem
-from vibey.domain.spec import AcceptanceCriterion, DesignSpec
+from vibey.application.engine.build_decompose_handler import BuildDecomposeHandler
+from vibey.application.engine.dto import EnqueueRequest, JobRecord
+from vibey.application.engine.worker import Failure, Success
+from vibey.domain.engine.effort import Effort
+from vibey.domain.engine.job import FailureClass, idempotency_key
+from vibey.domain.engine.phase import Phase
+from vibey.domain.engine.plan import VerificationSpec, WorkItem
+from vibey.domain.engine.spec import AcceptanceCriterion, DesignSpec
 
 
 def spec() -> DesignSpec:
@@ -312,7 +312,7 @@ async def test_fan_out_stamps_the_integration_base_ref_on_every_item() -> None:
     """Item branches stack on integrated code when any exists -- every
     item branching from the empty base rewrote the same module in
     parallel and guaranteed add/add merge conflicts, live."""
-    from vibey.domain.worktree import WorktreeNaming
+    from vibey.domain.engine.worktree import WorktreeNaming
 
     job = replace(make_job(uuid4()), kind="build.decompose")
     items = (
@@ -499,7 +499,7 @@ async def test_a_large_plan_is_sliced_into_groups_that_run_in_order() -> None:
 
 
 async def test_an_unsound_slicing_enqueues_nothing() -> None:
-    from vibey.domain.slicing import SlicePlan
+    from vibey.domain.engine.slicing import SlicePlan
 
     class LosingSlicer:
         max_children = 8

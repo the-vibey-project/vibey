@@ -1,9 +1,9 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 import pytest
 
-from vibey.domain.config import BuildConfig, BuildSlicingConfig, ConfigError
-from vibey.domain.interfaces import BuildConfigInterface, BuildSlicingConfigInterface
-from vibey.domain.slicing import DEFAULT_MAX_CHILDREN
+from vibey.domain.engine.config import BuildConfig, BuildSlicingConfig, ConfigError
+from vibey.domain.engine.interfaces import BuildConfigInterface, BuildSlicingConfigInterface
+from vibey.domain.engine.slicing import DEFAULT_MAX_CHILDREN
 
 
 def test_an_absent_table_is_the_default() -> None:

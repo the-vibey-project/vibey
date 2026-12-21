@@ -11,7 +11,7 @@ Key invariants:
 - Async detection via ``asyncio.iscoroutinefunction`` — no manual choice.
 - When DEBUG is off, ``inspect.signature`` is skipped entirely so the hot
   path stays cheap.
-- ``alert_on_error="error"`` lazy-imports ``vibey_bootstrap.alerts`` so
+- ``alert_on_error="error"`` lazy-imports ``vibey.infrastructure.bootstrap.alerts`` so
   apps without the alerts extra still get tracing.
 """
 
@@ -24,13 +24,15 @@ import os
 os.environ.setdefault("USE_MOCK_BOOTSTRAP", "true")
 os.environ.setdefault("AZURE_BOOTSTRAP_ALLOW_RESET", "1")
 
-from vibey_bootstrap.alerts import (
+import contextlib
+
+from vibey.infrastructure.bootstrap.alerts import (
     drain_pending_alerts,
     register_dispatcher,
 )
-from vibey_bootstrap.alerts import reset_state as reset_alerts
-from vibey_bootstrap.logging import configure_logging
-from vibey_bootstrap.tracing import latency_snapshot, reset_latency_state, traced
+from vibey.infrastructure.bootstrap.alerts import reset_state as reset_alerts
+from vibey.infrastructure.bootstrap.logging import configure_logging
+from vibey.infrastructure.bootstrap.tracing import latency_snapshot, reset_latency_state, traced
 
 logger = logging.getLogger(__name__)
 
@@ -75,10 +77,8 @@ def main() -> None:
     asyncio.run(async_fetch("world"))
 
     # ── 2. Error path still records latency + fires the alert ────────────
-    try:
+    with contextlib.suppress(RuntimeError):
         authenticate("alice", password="hunter2", token="bearer-secret-xyz")
-    except RuntimeError:
-        pass
 
     pending = drain_pending_alerts()
     snap = latency_snapshot()

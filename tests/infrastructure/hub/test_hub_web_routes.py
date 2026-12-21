@@ -21,22 +21,22 @@ import pytest
 from fastapi import FastAPI
 
 from tests.infrastructure.web.searxng_fakes import SEARXNG_CONFIG, FakeResponse, is_config
-from vibey.application.dto import HubPrincipal, WebPage
-from vibey.application.hub.web_tools_service import WebToolsService
-from vibey.domain.errors import UnknownProject
-from vibey.domain.hub_binding import HUB_BINDING
-from vibey.domain.hub_scope import AGENT_DEFAULT_SCOPES, HubScope
-from vibey.domain.ledger import EventKind
-from vibey.domain.web_tools import WebTarget, WebToolSettings
-from vibey.infrastructure.hub.app import HubAppFactory
-from vibey.infrastructure.hub.authenticator import (
+from vibey.application.engine.dto import HubPrincipal, WebPage
+from vibey.application.engine.hub.web_tools_service import WebToolsService
+from vibey.domain.engine.errors import UnknownProject
+from vibey.domain.engine.hub_binding import HUB_BINDING
+from vibey.domain.engine.hub_scope import AGENT_DEFAULT_SCOPES, HubScope
+from vibey.domain.engine.ledger import EventKind
+from vibey.domain.engine.web_tools import WebTarget, WebToolSettings
+from vibey.infrastructure.engine.hub.app import HubAppFactory
+from vibey.infrastructure.engine.hub.authenticator import (
     AgentTokenAuthenticator,
     FirstOf,
     HubRequest,
     LocalTokenAuthenticator,
 )
-from vibey.infrastructure.web.backup_notice import BackupNotice
-from vibey.infrastructure.web.hub_search import HubWebSearch
+from vibey.infrastructure.engine.web.backup_notice import BackupNotice
+from vibey.infrastructure.engine.web.hub_search import HubWebSearch
 
 TOKEN = "t0ken"
 AGENT_TOKEN = "ag3nt"
@@ -86,7 +86,7 @@ class Audit:
         if project_id is not None and str(project_id) != PROJECT:
             raise UnknownProject(f"no project {project_id}")
         if not self.projects:
-            from vibey.domain.web_tools import WebToolUnavailable
+            from vibey.domain.engine.web_tools import WebToolUnavailable
 
             raise WebToolUnavailable("the hub has no project ledger to record this use in")
 

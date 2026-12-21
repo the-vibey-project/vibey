@@ -9,9 +9,9 @@ from typing import Any
 
 import pytest
 
-from vibey.domain.config import DEFAULT_SURFACE_ADAPTER_TIMEOUT_SECONDS
-from vibey.infrastructure.sms.in_memory import InMemorySms
-from vibey.infrastructure.sms.kannel import KannelSmsAdapter
+from vibey.domain.engine.config import DEFAULT_SURFACE_ADAPTER_TIMEOUT_SECONDS
+from vibey.infrastructure.engine.sms.in_memory import InMemorySms
+from vibey.infrastructure.engine.sms.kannel import KannelSmsAdapter
 
 
 class _Response:

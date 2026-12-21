@@ -8,19 +8,19 @@ from xml.etree import ElementTree
 
 import pytest
 
-from vibey.domain.integration_evidence import (
+from vibey.domain.engine.integration_evidence import (
     GATE_RESULTS_ARTIFACT_TYPE,
     GateRun,
     IntegrationEvidence,
     ItemEvidence,
 )
-from vibey.domain.interfaces import (
+from vibey.domain.engine.interfaces import (
     GateRunInterface,
     IntegrationEvidenceInterface,
     ItemEvidenceInterface,
 )
-from vibey.domain.ledger import EventKind, LedgerEvent, Provenance
-from vibey.domain.phase import Phase
+from vibey.domain.engine.ledger import EventKind, LedgerEvent, Provenance
+from vibey.domain.engine.phase import Phase
 
 NOW = datetime(2026, 9, 30, tzinfo=UTC)
 

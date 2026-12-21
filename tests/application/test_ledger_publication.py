@@ -13,7 +13,7 @@ from uuid import UUID, uuid4
 
 import pytest
 
-from vibey.application.interfaces import (
+from vibey.application.engine.interfaces import (
     LedgerReader,
     LedgerShardInterface,
     LedgerShardStore,
@@ -23,7 +23,7 @@ from vibey.application.interfaces import (
     ShardHeaderInterface,
     ShardHoldingInterface,
 )
-from vibey.application.ledger_publication import (
+from vibey.application.engine.ledger_publication import (
     SEARCH_TOKENIZER,
     SHARD_FORMAT,
     SITE_FORMAT,
@@ -35,12 +35,18 @@ from vibey.application.ledger_publication import (
     SearchTokenizer,
     ShardHolding,
 )
-from vibey.domain.engine import EngineId
-from vibey.domain.ledger import EventKind, LedgerEvent, Provenance, digest_event, digest_range
-from vibey.domain.ledger_chain import LEDGER_CHAIN
-from vibey.domain.ledger_record import LEDGER_RECORDS
-from vibey.domain.phase import Phase
-from vibey.domain.publication_policy import (
+from vibey.domain.engine.engine import EngineId
+from vibey.domain.engine.ledger import (
+    EventKind,
+    LedgerEvent,
+    Provenance,
+    digest_event,
+    digest_range,
+)
+from vibey.domain.engine.ledger_chain import LEDGER_CHAIN
+from vibey.domain.engine.ledger_record import LEDGER_RECORDS
+from vibey.domain.engine.phase import Phase
+from vibey.domain.engine.publication_policy import (
     DEFAULT_POLICY,
     DEFAULT_RULES,
     TrimCounts,

@@ -129,7 +129,7 @@ class ImportlinterContracts(ImportlinterContractsInterface):
         outer = [f"{pkg}.{layer}" for layer in layers if layer != "domain"]
         forbidden = "\n".join(f"    {m}" for m in [*outer, *self._external])
         return (
-            "# `vibey.domain` imports the standard library and itself (ADR-0017, restated by ADR-0115); the\n"
+            "# `vibey.domain.engine` imports the standard library and itself (ADR-0017, restated by ADR-0115); the\n"
             "# rest of the rule -- no I/O, no async, no clock, no network -- is tests/domain/test_domain_purity.py.\n"
             f"[importlinter:contract:domain-independence]\nname = domain imports stdlib and itself\ntype = forbidden\nsource_modules =\n    {pkg}.domain\nforbidden_modules =\n{forbidden}\n"
         )

@@ -7,20 +7,20 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from vibey.application.driver_failover import DriverFailoverService
-from vibey.application.dto import (
+from vibey.application.engine.driver_failover import DriverFailoverService
+from vibey.application.engine.dto import (
     DriverSignal,
     ProcessResult,
     RepoSnapshot,
     TranscriptDigest,
 )
-from vibey.application.interfaces.driver import (
+from vibey.application.engine.interfaces.driver import (
     DriverFailoverServiceInterface,
     DriverLedgerPort,
     DriverWorkspacePort,
     ProcessPort,
 )
-from vibey.domain.failover import FailoverKind, FailoverRecord, FailoverSettings
+from vibey.domain.engine.failover import FailoverKind, FailoverRecord, FailoverSettings
 
 T0 = datetime(2026, 9, 25, 18, 0, tzinfo=UTC)
 CWD = "/work/tree"

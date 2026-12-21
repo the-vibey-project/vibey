@@ -10,8 +10,8 @@ from uuid import UUID
 
 import pytest
 
-from vibey.domain.engine import Loop
-from vibey.domain.interfaces.run_protocol_interface import (
+from vibey.domain.engine.engine import Loop
+from vibey.domain.engine.interfaces.run_protocol_interface import (
     RouteCandidateInterface,
     RouteRequestInterface,
     RunAcceptedInterface,
@@ -23,8 +23,8 @@ from vibey.domain.interfaces.run_protocol_interface import (
     RunRoutedInterface,
     RunSupersedeInterface,
 )
-from vibey.domain.interfaces.value_objects_interface import StringValueInterface
-from vibey.domain.run_protocol import (
+from vibey.domain.engine.interfaces.value_objects_interface import StringValueInterface
+from vibey.domain.engine.run_protocol import (
     RUN_QUEUE_NAMES,
     SCHEMA_ACCEPTED,
     SCHEMA_CONTROL,

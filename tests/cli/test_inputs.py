@@ -19,20 +19,20 @@ from uuid import UUID, uuid4
 import pytest
 from typer.testing import CliRunner
 
-import vibey.cli.inputs as inputs_module
-from vibey.application.dto import EngineEvent, ProjectRecord
-from vibey.application.interfaces.run_inputs_interface import RunInputsInterface
-from vibey.application.run_inputs_service import RunInputsService
-from vibey.application.run_inputs_settings import RunInputsSettingsLoader
-from vibey.cli.inputs import EXIT_CONFIG, EXIT_REFUSED, EXIT_UNKNOWN, InputsCommands
-from vibey.cli.interfaces.inputs_interface import InputsCommandsInterface
-from vibey.cli.main import app
-from vibey.domain.input_ledger import INPUT_LEDGER, RecordedInputs
-from vibey.domain.phase import Phase
-from vibey.domain.run_input import RunInputsSettings
-from vibey.infrastructure.inputs.hash_addressed_input_store import HashAddressedInputStore
-from vibey.infrastructure.inputs.no_follow_files import NoFollowFiles
-from vibey.infrastructure.trusted_table_reader import TomlTrustedTableReader
+import vibey.cli.engine.inputs as inputs_module
+from vibey.application.engine.dto import EngineEvent, ProjectRecord
+from vibey.application.engine.interfaces.run_inputs_interface import RunInputsInterface
+from vibey.application.engine.run_inputs_service import RunInputsService
+from vibey.application.engine.run_inputs_settings import RunInputsSettingsLoader
+from vibey.cli.engine.inputs import EXIT_CONFIG, EXIT_REFUSED, EXIT_UNKNOWN, InputsCommands
+from vibey.cli.engine.interfaces.inputs_interface import InputsCommandsInterface
+from vibey.cli.engine.main import app
+from vibey.domain.engine.input_ledger import INPUT_LEDGER, RecordedInputs
+from vibey.domain.engine.phase import Phase
+from vibey.domain.engine.run_input import RunInputsSettings
+from vibey.infrastructure.engine.inputs.hash_addressed_input_store import HashAddressedInputStore
+from vibey.infrastructure.engine.inputs.no_follow_files import NoFollowFiles
+from vibey.infrastructure.engine.trusted_table_reader import TomlTrustedTableReader
 
 runner = CliRunner(env={"_TYPER_FORCE_DISABLE_TERMINAL": "1"})
 AT = datetime(2026, 11, 23, 12, 0, tzinfo=UTC)
@@ -322,7 +322,7 @@ def test_the_human_list_counts_skipped_index_lines(world: _World) -> None:
 
 
 def test_the_default_seams_are_the_composition_roots() -> None:
-    from vibey import bootstrap
+    from vibey.bootstrap.engine import bootstrap
 
     commands = InputsCommands()
     assert commands._open_service is bootstrap.run_inputs_app  # noqa: SLF001
@@ -363,7 +363,7 @@ class _UnreachableStore:
     """A network store that does not answer."""
 
     def __getattr__(self, name: str) -> object:
-        from vibey.domain.errors import InputStoreUnavailable
+        from vibey.domain.engine.errors import InputStoreUnavailable
 
         def fail(*args: object, **kwargs: object) -> object:
             raise InputStoreUnavailable(
@@ -378,7 +378,7 @@ class _UnreachableStore:
 def test_an_unreachable_store_is_exit_69_and_names_the_store_not_the_key(
     world: _World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from vibey.cli.inputs import EXIT_UNAVAILABLE
+    from vibey.cli.engine.inputs import EXIT_UNAVAILABLE
 
     monkeypatch.setenv("VIBEY_INPUTS_SECRET_KEY", "s3cr3t-sentinel")
 
@@ -428,7 +428,7 @@ def test_a_list_with_an_unreadable_inputs_table_is_exit_78(world: _World) -> Non
 def test_credentials_missing_at_composition_are_exit_78(
     world: _World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from vibey.domain.config import ConfigError
+    from vibey.domain.engine.config import ConfigError
 
     class _Refusing:
         async def __aenter__(self) -> RunInputsInterface:

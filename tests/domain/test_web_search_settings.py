@@ -4,9 +4,9 @@ environment names, and a Brave backup only when a key is set. Every key here is 
 
 import pytest
 
-from vibey.infrastructure.engines.gptossloop_design import GptossloopDesignProvider
-from vibey.infrastructure.web.local_first import LocalFirstSearch
-from vibey.infrastructure.web.search import SEARXNG_URL_ENV, BraveBackend, SearxngBackend
+from vibey.infrastructure.engine.engines.gptossloop_design import GptossloopDesignProvider
+from vibey.infrastructure.engine.web.local_first import LocalFirstSearch
+from vibey.infrastructure.engine.web.search import SEARXNG_URL_ENV, BraveBackend, SearxngBackend
 
 
 @pytest.fixture

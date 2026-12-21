@@ -22,16 +22,16 @@ from pathlib import Path
 import asyncpg
 import pytest
 
-from vibey.application.dto import EnqueueRequest
-from vibey.bootstrap import build_app, build_full_worker, database_url
-from vibey.domain.engine import EngineId
-from vibey.domain.job import JobState, idempotency_key
-from vibey.domain.phase import Phase
-from vibey.infrastructure.engines.descriptors import CLAUDELOOP
-from vibey.infrastructure.engines.loop_process_adapter import LoopProcessAdapter
-from vibey.infrastructure.engines.scripted_decompose import ScriptedWorkPlanProducer
-from vibey.infrastructure.engines.scripted_design import ScriptedDesignProvider
-from vibey.infrastructure.engines.scripted_visual import ScriptedVisualProvider
+from vibey.application.engine.dto import EnqueueRequest
+from vibey.bootstrap.engine.bootstrap import build_app, build_full_worker, database_url
+from vibey.domain.engine.engine import EngineId
+from vibey.domain.engine.job import JobState, idempotency_key
+from vibey.domain.engine.phase import Phase
+from vibey.infrastructure.engine.engines.descriptors import CLAUDELOOP
+from vibey.infrastructure.engine.engines.loop_process_adapter import LoopProcessAdapter
+from vibey.infrastructure.engine.engines.scripted_decompose import ScriptedWorkPlanProducer
+from vibey.infrastructure.engine.engines.scripted_design import ScriptedDesignProvider
+from vibey.infrastructure.engine.engines.scripted_visual import ScriptedVisualProvider
 
 
 @pytest.fixture()

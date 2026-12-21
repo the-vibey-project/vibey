@@ -13,11 +13,11 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from vibey.domain.engine import Loop
-from vibey.domain.errors import MalformedRunMessage, VibeyError
-from vibey.domain.interfaces.run_codec_interface import RunProtocolCodecInterface
-from vibey.domain.run_codec import FORBIDDEN_KEYS, RUN_CODEC, RunProtocolCodec
-from vibey.domain.run_protocol import (
+from vibey.domain.engine.engine import Loop
+from vibey.domain.engine.errors import MalformedRunMessage, VibeyError
+from vibey.domain.engine.interfaces.run_codec_interface import RunProtocolCodecInterface
+from vibey.domain.engine.run_codec import FORBIDDEN_KEYS, RUN_CODEC, RunProtocolCodec
+from vibey.domain.engine.run_protocol import (
     RouteCandidate,
     RouteRequest,
     RouteStatus,

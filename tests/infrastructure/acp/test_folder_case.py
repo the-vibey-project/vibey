@@ -8,8 +8,8 @@ import os
 
 import pytest
 
-from vibey.infrastructure.acp.folder_case import PC_CASE_SENSITIVE, FolderCase
-from vibey.infrastructure.acp.interfaces.folder_case_interface import FolderCaseInterface
+from vibey.infrastructure.engine.acp.folder_case import PC_CASE_SENSITIVE, FolderCase
+from vibey.infrastructure.engine.acp.interfaces.folder_case_interface import FolderCaseInterface
 
 
 def test_it_is_its_interface() -> None:

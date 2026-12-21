@@ -11,12 +11,12 @@ from pathlib import Path
 
 import pytest
 
-from vibey.application.conformance import run_conformance
-from vibey.domain.capacity import CreditsExhausted
-from vibey.domain.engine import EngineId
-from vibey.infrastructure.engines.classify import CREDITS_FIXTURES
-from vibey.infrastructure.engines.descriptors import ALL_DESCRIPTORS
-from vibey.infrastructure.engines.scripted import ScriptedEngine
+from vibey.application.engine.conformance import run_conformance
+from vibey.domain.engine.capacity import CreditsExhausted
+from vibey.domain.engine.engine import EngineId
+from vibey.infrastructure.engine.engines.classify import CREDITS_FIXTURES
+from vibey.infrastructure.engine.engines.descriptors import ALL_DESCRIPTORS
+from vibey.infrastructure.engine.engines.scripted import ScriptedEngine
 
 
 def _fixtures_for(engine_id: EngineId) -> list[tuple[str, dict[str, object], type]]:

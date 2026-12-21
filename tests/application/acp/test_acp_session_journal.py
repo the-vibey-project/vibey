@@ -15,8 +15,8 @@ from acp.schema import SessionUpdateNotice
 from acp_fakes import FakeChannel, FakeHub
 
 from tests.domain.acp.acp_wire import assert_wire_exact
-from vibey.application.acp.acp_journaling_channel import AcpJournalingChannel
-from vibey.application.acp.acp_session_journal import (
+from vibey.application.engine.acp.acp_journaling_channel import AcpJournalingChannel
+from vibey.application.engine.acp.acp_session_journal import (
     FORKED,
     FULL,
     OVERFLOW,
@@ -27,12 +27,12 @@ from vibey.application.acp.acp_session_journal import (
     UNSENT,
     AcpSessionJournal,
 )
-from vibey.application.acp.interfaces.acp_session_journal_interface import (
+from vibey.application.engine.acp.interfaces.acp_session_journal_interface import (
     AcpSessionJournalInterface,
 )
-from vibey.application.acp.interfaces.client_channel_interface import ClientChannelInterface
-from vibey.domain.acp.protocol import ToolCallStatus
-from vibey.domain.acp.session_log import (
+from vibey.application.engine.acp.interfaces.client_channel_interface import ClientChannelInterface
+from vibey.domain.engine.acp.protocol import ToolCallStatus
+from vibey.domain.engine.acp.session_log import (
     STORED_EVENT_BYTES,
     AcpSessionLimitReached,
     SessionEventConflict,
@@ -41,12 +41,12 @@ from vibey.domain.acp.session_log import (
     SessionWritesThrottled,
     UnknownAcpSession,
 )
-from vibey.domain.acp.session_replay import SESSION_REPLAY
-from vibey.domain.acp.settings import AcpSettings
-from vibey.domain.acp.update_mapper import AcpUpdateMapper
-from vibey.domain.hub_scope import HubScope
-from vibey.infrastructure.hub.app import MAX_BODY_BYTES
-from vibey.infrastructure.mcp.hub_gateway import HubGatewayError
+from vibey.domain.engine.acp.session_replay import SESSION_REPLAY
+from vibey.domain.engine.acp.settings import AcpSettings
+from vibey.domain.engine.acp.update_mapper import AcpUpdateMapper
+from vibey.domain.engine.hub_scope import HubScope
+from vibey.infrastructure.engine.hub.app import MAX_BODY_BYTES
+from vibey.infrastructure.engine.mcp.hub_gateway import HubGatewayError
 
 S = "0f6f4c1e-8d6b-4f0e-9a51-6b1f3f1f9a01"
 T = "0f6f4c1e-8d6b-4f0e-9a51-6b1f3f1f9a02"

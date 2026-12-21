@@ -11,8 +11,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-from vibey.application.acp.interfaces.bootstrap_lock_interface import BootstrapLockInterface
-from vibey.infrastructure.acp.bootstrap_lock import BootstrapLock
+from vibey.application.engine.acp.interfaces.bootstrap_lock_interface import BootstrapLockInterface
+from vibey.infrastructure.engine.acp.bootstrap_lock import BootstrapLock
 
 
 def test_the_lock_is_its_interface(tmp_path: Path) -> None:

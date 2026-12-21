@@ -6,7 +6,7 @@ from uuid import UUID
 import asyncpg
 import pytest
 
-from vibey.infrastructure.db.notifier import PostgresJobReadyNotifier
+from vibey.infrastructure.engine.db.notifier import PostgresJobReadyNotifier
 
 
 @pytest.fixture

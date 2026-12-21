@@ -19,20 +19,20 @@ from tests.application.test_engine_selector import (
     FakeRotationCursorRepository,
     _healthy_record,
 )
-from vibey.application.dto import JobRecord, PreflightResult
-from vibey.application.engine_dispatch_service import EngineDispatchService
-from vibey.application.engine_health_service import EngineHealthService
-from vibey.application.engine_selection import SelectingEngineProvider
-from vibey.application.engine_selector import EngineSelector
-from vibey.application.interfaces import (
+from vibey.application.engine.dto import JobRecord, PreflightResult
+from vibey.application.engine.engine_dispatch_service import EngineDispatchService
+from vibey.application.engine.engine_health_service import EngineHealthService
+from vibey.application.engine.engine_selection import SelectingEngineProvider
+from vibey.application.engine.engine_selector import EngineSelector
+from vibey.application.engine.interfaces import (
     EngineDispatchServiceInterface,
     EngineDispatchStorePort,
 )
-from vibey.application.worker import CapacityDeferred
-from vibey.domain.config import EngineDispatchConfig
-from vibey.domain.effort import Effort
-from vibey.domain.engine import EngineId, JobRequirement
-from vibey.domain.engine_dispatch import (
+from vibey.application.engine.worker import CapacityDeferred
+from vibey.domain.engine.config import EngineDispatchConfig
+from vibey.domain.engine.effort import Effort
+from vibey.domain.engine.engine import EngineId, JobRequirement
+from vibey.domain.engine.engine_dispatch import (
     DISPATCH_MEASUREMENT_JUDGE,
     DispatchLoad,
     DispatchMeasurement,
@@ -45,8 +45,8 @@ from vibey.domain.engine_dispatch import (
     SlotHold,
     SlotOccupancy,
 )
-from vibey.domain.job import JobState
-from vibey.infrastructure.engines.descriptors import BY_ENGINE_ID
+from vibey.domain.engine.job import JobState
+from vibey.infrastructure.engine.engines.descriptors import BY_ENGINE_ID
 
 NOW = datetime(2026, 10, 3, 12, 0, tzinfo=UTC)
 LOCAL = EngineId.GPTOSSLOOP

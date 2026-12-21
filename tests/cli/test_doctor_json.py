@@ -13,22 +13,22 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from typer.testing import CliRunner
 
-from vibey.application.dto import ConformanceCheckResult, ConformanceReport, PreflightResult
-from vibey.cli.doctor_output import (
+from vibey.application.engine.dto import ConformanceCheckResult, ConformanceReport, PreflightResult
+from vibey.cli.engine.doctor_output import (
     DoctorFinding,
     DoctorFormat,
     DoctorLineParser,
     JsonDoctorOutput,
     TextDoctorOutput,
 )
-from vibey.cli.interfaces.doctor_output_interface import DoctorOutputInterface
-from vibey.cli.main import app
-from vibey.domain.engine import EngineId
-from vibey.infrastructure.postgres import PostgresInstallResult, PostgresStatus
+from vibey.cli.engine.interfaces.doctor_output_interface import DoctorOutputInterface
+from vibey.cli.engine.main import app
+from vibey.domain.engine.engine import EngineId
+from vibey.infrastructure.engine.postgres import PostgresInstallResult, PostgresStatus
 
 runner = CliRunner(env={"_TYPER_FORCE_DISABLE_TERMINAL": "1"})
 
-PREFLIGHT = "vibey.infrastructure.engines.loop_process_adapter.LoopProcessAdapter.preflight"
+PREFLIGHT = "vibey.infrastructure.engine.engines.loop_process_adapter.LoopProcessAdapter.preflight"
 
 
 def preflight(**changes: object) -> AsyncMock:
@@ -173,7 +173,10 @@ def test_a_failed_conformance_check_fails_the_document_and_the_exit_code(monkeyp
     )
     with (
         patch(PREFLIGHT, new=preflight()),
-        patch("vibey.application.conformance.run_conformance", new=AsyncMock(return_value=report)),
+        patch(
+            "vibey.application.engine.conformance.run_conformance",
+            new=AsyncMock(return_value=report),
+        ),
     ):
         result = run_json("--conformance", "--engine", "claudeloop", expect=1)
     document = json.loads(result.stdout)
@@ -207,7 +210,7 @@ def test_notes_go_to_stderr_and_into_the_document(monkeypatch):
     monkeypatch.delenv("VIBEY_PG_URL", raising=False)
     from pathlib import Path
 
-    from vibey.cli.main import _local_engines_from_toml
+    from vibey.cli.engine.main import _local_engines_from_toml
 
     class WithNotices:
         """The real settings, with a notice the operator would have been given."""
@@ -222,7 +225,7 @@ def test_notes_go_to_stderr_and_into_the_document(monkeypatch):
     real = _local_engines_from_toml(Path("/nonexistent"))
     with (
         patch(PREFLIGHT, new=preflight()),
-        patch("vibey.cli.main._local_engines_from_toml", return_value=WithNotices(real)),
+        patch("vibey.cli.engine.main._local_engines_from_toml", return_value=WithNotices(real)),
     ):
         result = runner.invoke(app, ["doctor", "--json", "--engine", "claudeloop"])
     document = json.loads(result.stdout)
@@ -247,7 +250,7 @@ def test_a_postgres_install_that_failed_still_prints_a_document_saying_so(monkey
     status = PostgresStatus(False, False, False, None, "could not install")
     install = PostgresInstallResult(False, True, "could not install", status, ())
     with (
-        patch("vibey.cli.main.PostgresLocalService") as service,
+        patch("vibey.cli.engine.main.PostgresLocalService") as service,
         patch(PREFLIGHT, new=preflight()),
     ):
         service.return_value.install.return_value = install
@@ -268,10 +271,10 @@ def test_cluster_doctor_prints_its_checks_as_findings():
     ]
     with (
         patch(
-            "vibey.infrastructure.cluster_preflight.ClusterPreflight.run",
+            "vibey.infrastructure.engine.cluster_preflight.ClusterPreflight.run",
             new=AsyncMock(return_value=fake),
         ),
-        patch("vibey.infrastructure.cluster_preflight.all_ok", return_value=False),
+        patch("vibey.infrastructure.engine.cluster_preflight.all_ok", return_value=False),
     ):
         result = run_json("--cluster", expect=1)
     document = json.loads(result.stdout)

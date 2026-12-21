@@ -3,7 +3,7 @@
 
 import pytest
 
-from vibey.infrastructure.engines.conformance_window import (
+from vibey.infrastructure.engine.engines.conformance_window import (
     CONFORMANCE_POLL_ENV,
     conformance_poll_seconds,
 )

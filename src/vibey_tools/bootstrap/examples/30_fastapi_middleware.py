@@ -22,14 +22,14 @@ import os
 os.environ.setdefault("USE_MOCK_BOOTSTRAP", "true")
 os.environ.setdefault("AZURE_BOOTSTRAP_ALLOW_RESET", "1")
 
-from vibey_bootstrap.alerts import (
+from vibey.infrastructure.bootstrap.alerts import (
     drain_pending_alerts,
     register_dispatcher,
     reset_state,
 )
-from vibey_bootstrap.counters import _reset_counters
-from vibey_bootstrap.fastapi_middleware import install_middleware
-from vibey_bootstrap.logging import configure_logging
+from vibey.infrastructure.bootstrap.counters import _reset_counters
+from vibey.infrastructure.bootstrap.fastapi_middleware import install_middleware
+from vibey.infrastructure.bootstrap.logging import configure_logging
 
 
 def main() -> None:

@@ -13,10 +13,10 @@ from uuid import UUID
 
 import pytest
 
-from vibey.domain import test_harness as th
-from vibey.domain import test_harness_protocol as thp
-from vibey.domain.errors import VibeyError
-from vibey.domain.interfaces import test_harness_protocol_interface as ti
+from vibey.domain.engine import test_harness as th
+from vibey.domain.engine import test_harness_protocol as thp
+from vibey.domain.engine.errors import VibeyError
+from vibey.domain.engine.interfaces import test_harness_protocol_interface as ti
 
 CODEC = thp.TestHarnessCodec()
 T0 = datetime(2026, 9, 22, 12, 0, tzinfo=UTC)

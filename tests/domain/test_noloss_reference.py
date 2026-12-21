@@ -2,8 +2,8 @@
 """The reference model the no-loss property suite is graded against, and the adversarial
 ledgers it is graded on.
 
-The gate (`vibey.domain.noloss`) decides what a brief must carry by calling
-`vibey.domain.ledger.open_items`. A property that builds its expected brief with that same
+The gate (`vibey.domain.engine.noloss`) decides what a brief must carry by calling
+`vibey.domain.engine.ledger.open_items`. A property that builds its expected brief with that same
 function grades the gate with the gate's own answer key: a bug in `open_items` makes the
 expected set wrong in exactly the way the gate is wrong, and every example passes. That is
 how the suite stood until #213.
@@ -36,7 +36,7 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from vibey.domain.handoff import (
+from vibey.domain.engine.handoff import (
     ArtifactRef,
     AssumptionRef,
     DecisionRef,
@@ -45,10 +45,16 @@ from vibey.domain.handoff import (
     QuestionRef,
     RemainingItem,
 )
-from vibey.domain.ledger import EventKind, LedgerEvent, Provenance, digest_event, digest_range
-from vibey.domain.noloss import _CONTAINMENT_DENYLIST
-from vibey.domain.phase import Phase
-from vibey.domain.review import Ambiguity, FindingRef, Severity
+from vibey.domain.engine.ledger import (
+    EventKind,
+    LedgerEvent,
+    Provenance,
+    digest_event,
+    digest_range,
+)
+from vibey.domain.engine.noloss import _CONTAINMENT_DENYLIST
+from vibey.domain.engine.phase import Phase
+from vibey.domain.engine.review import Ambiguity, FindingRef, Severity
 
 pytestmark = pytest.mark.noloss
 
@@ -522,7 +528,7 @@ def test_containment_filter_rejects_every_denylisted_phrase_in_any_case() -> Non
 def test_the_reference_model_agrees_with_the_ledger_projection(scenario: Scenario) -> None:
     """A differential check: two independently written definitions of "still open". The
     gate is then graded by the model, never by `open_items` itself."""
-    from vibey.domain.ledger import open_items
+    from vibey.domain.engine.ledger import open_items
 
     expected = REFERENCE.expected(scenario)
     projected = {

@@ -9,15 +9,15 @@ from uuid import uuid4
 
 import pytest
 
-from vibey.application.dto import ProjectRecord
-from vibey.domain.config import ConfigError
-from vibey.domain.phase import Phase
-from vibey.domain.queue_priority import Caller
-from vibey.infrastructure.interfaces import (
+from vibey.application.engine.dto import ProjectRecord
+from vibey.domain.engine.config import ConfigError
+from vibey.domain.engine.phase import Phase
+from vibey.domain.engine.queue_priority import Caller
+from vibey.infrastructure.engine.interfaces import (
     ProcessCallerInterface,
     ProjectPriorityGrantReaderInterface,
 )
-from vibey.infrastructure.queue_priority_grant import (
+from vibey.infrastructure.engine.queue_priority_grant import (
     CONFIG_NAME,
     ProcessCaller,
     ProjectPriorityGrantReader,

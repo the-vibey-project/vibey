@@ -7,17 +7,17 @@ from collections.abc import Mapping, Sequence
 import pytest
 from typer.testing import CliRunner
 
-from vibey.application.remote_command import RemoteCommandService
-from vibey.cli import main as cli_main
-from vibey.cli.interfaces.workflows_interface import WorkflowsCommandInterface
-from vibey.cli.workflows import TIMED_OUT, WORKFLOWS, WorkflowsCommand
-from vibey.domain.remote_command import (
+from vibey.application.engine.remote_command import RemoteCommandService
+from vibey.cli.engine import main as cli_main
+from vibey.cli.engine.interfaces.workflows_interface import WorkflowsCommandInterface
+from vibey.cli.engine.workflows import TIMED_OUT, WORKFLOWS, WorkflowsCommand
+from vibey.domain.engine.remote_command import (
     RemoteCommand,
     RemoteCommandRefused,
     RemoteState,
     RemoteStatus,
 )
-from vibey.infrastructure.workflows.gh_workflows import GhWorkflowsError
+from vibey.infrastructure.engine.workflows.gh_workflows import GhWorkflowsError
 
 ID = "0123456789abcdef"
 
@@ -147,7 +147,7 @@ def test_the_flag_reaching_the_parser_is_refused_not_ignored() -> None:
 def test_the_hub_gets_the_same_service_or_says_why_it_is_off(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    from vibey.cli.serve import ServeCommand
+    from vibey.cli.engine.serve import ServeCommand
 
     assert isinstance(ServeCommand.workflows({}), RemoteCommandService)
     assert ServeCommand.workflows({"VIBEY_WORKFLOWS_TIMEOUT_SECONDS": "never"}) is None
@@ -159,7 +159,7 @@ def test_every_read_command_and_safe_option_the_hub_names_exists_on_the_cli() ->
     here instead of silently widening or narrowing what `view` may run (ADR-0085)."""
     import typer
 
-    from vibey.domain.hub_scope import COMMAND_ACTIONS, READ_COMMANDS, RESERVED_COMMANDS
+    from vibey.domain.engine.hub_scope import COMMAND_ACTIONS, READ_COMMANDS, RESERVED_COMMANDS
 
     root = typer.main.get_command(cli_main.app)
 

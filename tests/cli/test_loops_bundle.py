@@ -18,29 +18,29 @@ from pathlib import Path
 import pytest
 import typer
 from typer.testing import CliRunner
-from vibey_runners.common.capabilities.defaults import DEFAULT_RESEARCH_SKILLS
-from vibey_runners.common.capabilities.lock import CapabilityLock
-from vibey_runners.common.capabilities.resolver import CapabilityResolver
-from vibey_skills import marketplace_root
 
-import vibey.cli.loops_bundle
-from vibey.bootstrap import loops_bundle_settings
-from vibey.cli.interfaces.loops_bundle_interface import LoopsBundleCommandsInterface
-from vibey.cli.loops_bundle import LOOPS_BUNDLE, LoopsBundleCommands
-from vibey.cli.main import app
-from vibey.domain.marketplace_source import MarketplaceSource
-from vibey.infrastructure.interfaces.trusted_table_writer_interface import (
+import vibey.cli.engine.loops_bundle
+from vibey.bootstrap.engine.bootstrap import loops_bundle_settings
+from vibey.bootstrap.skills.package_facade import marketplace_root
+from vibey.capabilities.runners.defaults import DEFAULT_RESEARCH_SKILLS
+from vibey.capabilities.runners.lock import CapabilityLock
+from vibey.capabilities.runners.resolver import CapabilityResolver
+from vibey.cli.engine.interfaces.loops_bundle_interface import LoopsBundleCommandsInterface
+from vibey.cli.engine.loops_bundle import LOOPS_BUNDLE, LoopsBundleCommands
+from vibey.cli.engine.main import app
+from vibey.domain.engine.marketplace_source import MarketplaceSource
+from vibey.infrastructure.engine.interfaces.trusted_table_writer_interface import (
     TrustedTableWriterInterface,
 )
-from vibey.infrastructure.loops.interfaces.marketplace_store_interface import (
+from vibey.infrastructure.engine.loops.interfaces.marketplace_store_interface import (
     MarketplaceStoreInterface,
 )
-from vibey.infrastructure.loops.marketplace_fetch_error import MarketplaceFetchError
-from vibey.infrastructure.loops.marketplace_store import MarketplaceStore
-from vibey.infrastructure.loops.records import FetchResult
-from vibey.infrastructure.loops.snapshot_pruner import SnapshotPruner
-from vibey.infrastructure.trusted_table_reader import TomlTrustedTableReader
-from vibey.infrastructure.trusted_table_writer import TomlTrustedTableWriter
+from vibey.infrastructure.engine.loops.marketplace_fetch_error import MarketplaceFetchError
+from vibey.infrastructure.engine.loops.marketplace_store import MarketplaceStore
+from vibey.infrastructure.engine.loops.records import FetchResult
+from vibey.infrastructure.engine.loops.snapshot_pruner import SnapshotPruner
+from vibey.infrastructure.engine.trusted_table_reader import TomlTrustedTableReader
+from vibey.infrastructure.engine.trusted_table_writer import TomlTrustedTableWriter
 
 runner = CliRunner()
 SHIPPED_SOURCE = "vibey-engine 9.9.9"
@@ -160,7 +160,7 @@ def _commands(
 def cli(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Paths]:
     """`vibey loops ...` through the real app, its commands pointed at `tmp_path`, run from a
     project folder of its own."""
-    monkeypatch.setattr(vibey.cli.loops_bundle, "LOOPS_BUNDLE", _commands(tmp_path))
+    monkeypatch.setattr(vibey.cli.engine.loops_bundle, "LOOPS_BUNDLE", _commands(tmp_path))
     project = tmp_path / "project"
     project.mkdir()
     monkeypatch.chdir(project)
@@ -558,7 +558,7 @@ def test_the_default_commands_read_the_persons_own_config(
         '[[loops.mcp_servers]]\nname = "mine"\ntrust = "remote"\nurl = "https://m.test/"\n',
         encoding="utf-8",
     )
-    monkeypatch.setattr(vibey.cli.loops_bundle, "acp_user_config", lambda: own)
+    monkeypatch.setattr(vibey.cli.engine.loops_bundle, "acp_user_config", lambda: own)
     monkeypatch.chdir(tmp_path)
     (tmp_path / "vibey.toml").write_text("[loops\nbroken", encoding="utf-8")
     code, out = _run("mcp", "list", "--json")
@@ -660,8 +660,8 @@ def test_a_path_outside_the_snapshots_is_shown_as_it_is(tmp_path: Path) -> None:
 
 
 def test_discarding_touches_only_run_folders_inside_the_snapshots(tmp_path: Path) -> None:
-    from vibey_runners.common.capabilities.skill_catalog import SkillCatalog
-    from vibey_runners.common.capabilities.snapshot import CapabilitySnapshot
+    from vibey.capabilities.runners.skill_catalog import SkillCatalog
+    from vibey.capabilities.runners.snapshot import CapabilitySnapshot
 
     snapshots = tmp_path / "snapshots"
     run = snapshots / "run-1"
@@ -766,7 +766,7 @@ def test_a_change_holds_the_lock_beside_vibey_toml_while_it_writes(tmp_path: Pat
 
 
 def test_a_change_while_another_holds_the_lock_waits_then_exits_1(tmp_path: Path) -> None:
-    from vibey_runners.common.capabilities.sidecar_lock import SidecarLock
+    from vibey.capabilities.runners.sidecar_lock import SidecarLock
 
     paths = Paths(tmp_path)
     now = [0.0]

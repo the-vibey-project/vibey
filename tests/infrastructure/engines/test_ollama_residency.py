@@ -7,8 +7,8 @@ from typing import Any
 
 import pytest
 
-from vibey.domain.sovereign_model import DEFAULT_SOVEREIGN_TAG
-from vibey.infrastructure.engines.ollama_residency import OllamaResidency
+from vibey.domain.engine.sovereign_model import DEFAULT_SOVEREIGN_TAG
+from vibey.infrastructure.engine.engines.ollama_residency import OllamaResidency
 
 
 class _Response:

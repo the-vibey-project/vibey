@@ -8,7 +8,7 @@ from uuid import UUID, uuid4
 import pytest
 
 from tests.application.fakes import FakeHumanGateRepository
-from vibey.application.bus_dead_letter_handler import (
+from vibey.application.engine.bus_dead_letter_handler import (
     BUS_DEAD_LETTER_GATE,
     BUS_DEAD_LETTER_GATE_KIND,
     BUS_DEAD_LETTER_KIND,
@@ -16,15 +16,15 @@ from vibey.application.bus_dead_letter_handler import (
     REPLAY,
     BusDeadLetterHandler,
 )
-from vibey.application.dto import HumanGateRequest, JobRecord
-from vibey.application.interfaces import (
+from vibey.application.engine.dto import HumanGateRequest, JobRecord
+from vibey.application.engine.interfaces import (
     BusDeadLetterGateInterface,
     BusDeadLetterHandlerInterface,
 )
-from vibey.application.interfaces.queue import Park, Success
-from vibey.domain.config import QueueReapConfig
-from vibey.domain.job import JobState
-from vibey.domain.phase import Phase
+from vibey.application.engine.interfaces.queue import Park, Success
+from vibey.domain.engine.config import QueueReapConfig
+from vibey.domain.engine.job import JobState
+from vibey.domain.engine.phase import Phase
 
 PROJECT = UUID("6f1c2a4e-0000-4000-8000-000000000000")
 OWNER = QueueReapConfig().broker_policy()

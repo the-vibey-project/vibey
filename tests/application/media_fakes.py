@@ -8,11 +8,11 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 from uuid import UUID, uuid4
 
-from vibey.application.dto import ProjectRecord
-from vibey.application.interfaces.media import MediaProviderError, MediaProviderUnavailable
-from vibey.domain.budget import BudgetLedger
-from vibey.domain.config import MediaConfig
-from vibey.domain.media import (
+from vibey.application.engine.dto import ProjectRecord
+from vibey.application.engine.interfaces.media import MediaProviderError, MediaProviderUnavailable
+from vibey.domain.engine.budget import BudgetLedger
+from vibey.domain.engine.config import MediaConfig
+from vibey.domain.engine.media import (
     CostEstimate,
     MediaArtifact,
     MediaAssetRecord,
@@ -23,18 +23,18 @@ from vibey.domain.media import (
     ModerationResult,
     ModerationVerdict,
 )
-from vibey.domain.phase import Phase
-from vibey.domain.visual import (
+from vibey.domain.engine.phase import Phase
+from vibey.domain.engine.visual import (
     MediaManifestEntry,
     MediaModality,
     ScreenSurface,
     SurfaceAction,
     VisualInventory,
 )
-from vibey.domain.visual_review import MediaDecisionRecord
+from vibey.domain.engine.visual_review import MediaDecisionRecord
 
 if TYPE_CHECKING:
-    from vibey.application.visual_asset_evidence import VisualAssetEvidence
+    from vibey.application.engine.visual_asset_evidence import VisualAssetEvidence
 
 NOW = datetime.now(UTC)
 
@@ -305,7 +305,7 @@ class FakeGates:
     async def latest_for_job(self, job_id: UUID, *, include_queue_gates: bool = False):  # type: ignore[no-untyped-def]
         if not self.exists:
             return None
-        from vibey.application.dto import HumanGateRecord
+        from vibey.application.engine.dto import HumanGateRecord
 
         return HumanGateRecord(
             gate_id=uuid4(),
@@ -331,8 +331,8 @@ def asset_evidence(
     assets: FakeAssets | None = None, reviews: FakeReviews | None = None
 ) -> "VisualAssetEvidence":
     """The visual-ready guard's asset evidence over in-memory stores."""
-    from vibey.application.media_review_handler import MediaReviewState
-    from vibey.application.visual_asset_evidence import VisualAssetEvidence
+    from vibey.application.engine.media_review_handler import MediaReviewState
+    from vibey.application.engine.visual_asset_evidence import VisualAssetEvidence
 
     return VisualAssetEvidence(
         state=MediaReviewState(assets=assets or FakeAssets(), reviews=reviews or FakeReviews())

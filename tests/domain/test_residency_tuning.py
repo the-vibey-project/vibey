@@ -4,10 +4,10 @@
 
 import pytest
 
-from vibey.domain.interfaces.residency_tuning_interface import ResidencyTuningInterface
-from vibey.domain.ledger import EVENT_KIND_PARSER, EventKind
-from vibey.domain.publication_policy import DEFAULT_ALLOWLIST, ENGINE_CHATTER, WITHHELD_KINDS
-from vibey.domain.residency_tuning import (
+from vibey.domain.engine.interfaces.residency_tuning_interface import ResidencyTuningInterface
+from vibey.domain.engine.ledger import EVENT_KIND_PARSER, EventKind
+from vibey.domain.engine.publication_policy import DEFAULT_ALLOWLIST, ENGINE_CHATTER, WITHHELD_KINDS
+from vibey.domain.engine.residency_tuning import (
     RESIDENCY_TUNING,
     ResidencyBounds,
     ResidencyTuning,

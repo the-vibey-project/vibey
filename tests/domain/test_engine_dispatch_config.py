@@ -5,13 +5,13 @@ from __future__ import annotations
 
 import pytest
 
-from vibey.domain.config import (
+from vibey.domain.engine.config import (
     DEFAULT_PAID_DAILY_CAP,
     ConfigError,
     EngineDispatchConfig,
     load_config_from_string,
 )
-from vibey.domain.interfaces.config_interface import EngineDispatchConfigInterface
+from vibey.domain.engine.interfaces.config_interface import EngineDispatchConfigInterface
 
 
 def test_the_defaults_are_auto_with_a_bounded_overflow() -> None:

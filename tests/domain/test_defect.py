@@ -8,7 +8,7 @@ calls a job a defect only when its newest K failures share one signature.
 
 import pytest
 
-from vibey.domain.defect import (
+from vibey.domain.engine.defect import (
     DEFAULT_IDENTICAL_FAILURES,
     DEFECT_ABANDON,
     DEFECT_ANSWERS,
@@ -20,12 +20,12 @@ from vibey.domain.defect import (
     DefectVerdict,
     FailureSignature,
 )
-from vibey.domain.interfaces.defect_interface import (
+from vibey.domain.engine.interfaces.defect_interface import (
     DefectAnswerPolicyInterface,
     FailureNormalizerInterface,
     RepeatedFailurePolicyInterface,
 )
-from vibey.domain.job import ATTEMPTS_EXHAUSTED_GATE_KIND, DEFECT_GATE_KIND
+from vibey.domain.engine.job import ATTEMPTS_EXHAUSTED_GATE_KIND, DEFECT_GATE_KIND
 
 
 def test_the_shared_instances_satisfy_their_declared_seams() -> None:

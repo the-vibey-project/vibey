@@ -15,14 +15,14 @@ import httpx
 import pytest
 from fastapi import FastAPI
 
-from vibey.application.acp.acp_session_service import AcpSessionService
-from vibey.application.acp.dto import SessionEvent, SessionRecord, SessionSummary
-from vibey.application.dto import HubPrincipal
-from vibey.domain.acp.session_log import AcpSessionLimitReached, SessionEventConflict
-from vibey.domain.hub_binding import HUB_BINDING
-from vibey.domain.hub_scope import AGENT_DEFAULT_SCOPES, HUB_SCOPES, HubScope
-from vibey.infrastructure.hub.app import HubAppFactory
-from vibey.infrastructure.hub.authenticator import (
+from vibey.application.engine.acp.acp_session_service import AcpSessionService
+from vibey.application.engine.acp.dto import SessionEvent, SessionRecord, SessionSummary
+from vibey.application.engine.dto import HubPrincipal
+from vibey.domain.engine.acp.session_log import AcpSessionLimitReached, SessionEventConflict
+from vibey.domain.engine.hub_binding import HUB_BINDING
+from vibey.domain.engine.hub_scope import AGENT_DEFAULT_SCOPES, HUB_SCOPES, HubScope
+from vibey.infrastructure.engine.hub.app import HubAppFactory
+from vibey.infrastructure.engine.hub.authenticator import (
     AgentTokenAuthenticator,
     FirstOf,
     HubRequest,

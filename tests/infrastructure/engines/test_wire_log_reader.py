@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from vibey.infrastructure.engines.wire_log_reader import (
+from vibey.infrastructure.engine.engines.wire_log_reader import (
     WireFormatter,
     follow_records,
     parse_line,
@@ -258,7 +258,7 @@ def test_a_record_of_a_kind_it_does_not_know_is_shown_as_it_is() -> None:
 
 import json as _json  # noqa: E402
 
-from vibey.infrastructure.engines.wire_log_reader import (  # noqa: E402
+from vibey.infrastructure.engine.engines.wire_log_reader import (  # noqa: E402
     LineTailer,
     RunEventFormatter,
     follow_live,

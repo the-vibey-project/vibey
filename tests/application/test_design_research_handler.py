@@ -4,19 +4,19 @@ from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 from tests.application.fakes import make_job
-from vibey.application.design import DesignEvent, ResearchResult
-from vibey.application.design_research_handler import (
+from vibey.application.engine.design import DesignEvent, ResearchResult
+from vibey.application.engine.design_research_handler import (
     EVIDENCE_DIR_ENV,
     RESEARCH_EVIDENCE_GATE_KIND,
     DesignResearchHandler,
 )
-from vibey.application.dto import JobRecord
-from vibey.application.worker import Failure, Park, Success
-from vibey.domain.engine import EngineId
-from vibey.domain.errors import SovereignResearchUnavailable
-from vibey.domain.job import FailureClass
-from vibey.domain.ledger import EventKind, Provenance
-from vibey.domain.research_gap import ResearchOnUnavailable
+from vibey.application.engine.dto import JobRecord
+from vibey.application.engine.worker import Failure, Park, Success
+from vibey.domain.engine.engine import EngineId
+from vibey.domain.engine.errors import SovereignResearchUnavailable
+from vibey.domain.engine.job import FailureClass
+from vibey.domain.engine.ledger import EventKind, Provenance
+from vibey.domain.engine.research_gap import ResearchOnUnavailable
 
 
 class FixedClock:

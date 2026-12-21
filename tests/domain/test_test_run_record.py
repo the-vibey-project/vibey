@@ -14,11 +14,11 @@ from uuid import UUID
 
 import pytest
 
-from vibey.domain import test_harness as th
-from vibey.domain import test_harness_protocol as thp
-from vibey.domain import test_reuse as tr
-from vibey.domain import test_run_record as trr
-from vibey.domain.interfaces import test_run_record_interface as ti
+from vibey.domain.engine import test_harness as th
+from vibey.domain.engine import test_harness_protocol as thp
+from vibey.domain.engine import test_reuse as tr
+from vibey.domain.engine import test_run_record as trr
+from vibey.domain.engine.interfaces import test_run_record_interface as ti
 
 CODEC = trr.TestRunRecordCodec(thp.TEST_HARNESS_CODEC)
 T0 = datetime(2026, 9, 22, 12, 0, tzinfo=UTC)

@@ -9,9 +9,9 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-from vibey.cli.llm import wire_log_path
-from vibey.cli.main import app
-from vibey.infrastructure.engines.wire_log import WIRE_LOG_ENV, default_wire_log_path
+from vibey.cli.engine.llm import wire_log_path
+from vibey.cli.engine.main import app
+from vibey.infrastructure.engine.engines.wire_log import WIRE_LOG_ENV, default_wire_log_path
 
 runner = CliRunner()
 TS = "2026-10-10T22:04:11+00:00"
@@ -77,7 +77,7 @@ def test_tail_following_a_log_that_does_not_exist_yet_waits_for_it(
         raise KeyboardInterrupt
         yield "wire", {}, None
 
-    monkeypatch.setattr("vibey.cli.llm.follow_live", interrupted)
+    monkeypatch.setattr("vibey.cli.engine.llm.follow_live", interrupted)
     result = runner.invoke(app, ["llm", "tail", "--file", str(tmp_path / "later.jsonl")])
     assert result.exit_code == 0
     assert "waiting for" in result.output
@@ -100,7 +100,7 @@ def test_tail_follows_new_records_after_the_snapshot_until_interrupted(
         )
         raise KeyboardInterrupt
 
-    monkeypatch.setattr("vibey.cli.llm.follow_live", later)
+    monkeypatch.setattr("vibey.cli.engine.llm.follow_live", later)
     result = runner.invoke(app, ["llm", "tail", "--file", str(path)])
     assert result.exit_code == 0
     assert offsets == [path.stat().st_size]
@@ -150,7 +150,7 @@ def test_tail_ends_cleanly_if_the_follower_does(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     path = _two_calls(tmp_path / "wire.jsonl")
-    monkeypatch.setattr("vibey.cli.llm.follow_live", lambda file, offset, **_: iter(()))
+    monkeypatch.setattr("vibey.cli.engine.llm.follow_live", lambda file, offset, **_: iter(()))
     result = runner.invoke(app, ["llm", "tail", "--file", str(path)])
     assert result.exit_code == 0
 
@@ -252,7 +252,7 @@ def test_a_session_whose_runner_has_not_written_yet_shows_its_banner_and_is_foll
         raise KeyboardInterrupt
         yield
 
-    monkeypatch.setattr("vibey.cli.llm.follow_live", follow)
+    monkeypatch.setattr("vibey.cli.engine.llm.follow_live", follow)
 
     result = runner.invoke(app, ["llm", "tail", "--file", str(path)])
 
@@ -273,7 +273,7 @@ def test_following_carries_on_from_the_end_of_what_the_session_has_already_shown
         yield "run", {"type": "tool.call", "turn": 2, "name": "shell", "arguments": {}}, session
         raise KeyboardInterrupt
 
-    monkeypatch.setattr("vibey.cli.llm.follow_live", follow)
+    monkeypatch.setattr("vibey.cli.engine.llm.follow_live", follow)
 
     result = runner.invoke(app, ["llm", "tail", "--file", str(path)])
 
@@ -297,7 +297,7 @@ def test_output_that_moves_between_streams_ends_the_open_answer_first(
         yield "wire", {"kind": "request", "call": "next3", "attempt": 1, "payload": {}}, None
         raise KeyboardInterrupt
 
-    monkeypatch.setattr("vibey.cli.llm.follow_live", follow)
+    monkeypatch.setattr("vibey.cli.engine.llm.follow_live", follow)
 
     result = runner.invoke(app, ["llm", "tail", "--file", str(path)])
 
@@ -314,7 +314,7 @@ def test_raw_prints_an_engine_event_as_it_was_written(
         yield "run", {"type": "tool.call", "name": "find"}, None
         raise KeyboardInterrupt
 
-    monkeypatch.setattr("vibey.cli.llm.follow_live", follow)
+    monkeypatch.setattr("vibey.cli.engine.llm.follow_live", follow)
 
     result = runner.invoke(app, ["llm", "tail", "--file", str(path), "--raw"])
 

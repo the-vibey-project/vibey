@@ -7,8 +7,8 @@ import json
 from datetime import UTC, datetime
 from typing import Any
 
-from vibey.domain.host_health import SCHEMA, HostHealthReport
-from vibey.domain.interfaces.host_health_interface import HostHealthReportInterface
+from vibey.domain.engine.host_health import SCHEMA, HostHealthReport
+from vibey.domain.engine.interfaces.host_health_interface import HostHealthReportInterface
 
 NOW = datetime(2026, 10, 8, 12, 0, tzinfo=UTC)
 

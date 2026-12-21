@@ -23,7 +23,7 @@ from pathlib import Path
 
 import openai
 
-from codexloop.infrastructure.api.introspect import discover_surface
+from vibey.infrastructure.codexloop.api.introspect import discover_surface
 
 BASELINE = Path(__file__).resolve().parents[1] / (
     "src/codexloop/infrastructure/api/api_baseline.json"

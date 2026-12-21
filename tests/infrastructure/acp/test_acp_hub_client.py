@@ -13,9 +13,9 @@ from uuid import UUID
 
 import pytest
 
-from vibey.application.acp.dto import HubToolResult, HubTurn, LedgerPage, SessionSummary
-from vibey.application.acp.interfaces.acp_hub_port_interface import AcpHubPortInterface
-from vibey.domain.acp.session_log import (
+from vibey.application.engine.acp.dto import HubToolResult, HubTurn, LedgerPage, SessionSummary
+from vibey.application.engine.acp.interfaces.acp_hub_port_interface import AcpHubPortInterface
+from vibey.domain.engine.acp.session_log import (
     SESSION_PAGE,
     AcpSessionLimitReached,
     InvalidSessionCursor,
@@ -24,11 +24,11 @@ from vibey.domain.acp.session_log import (
     SessionWritesThrottled,
     UnknownAcpSession,
 )
-from vibey.domain.errors import UnknownProject, VibeyError
-from vibey.domain.host_tools import HostToolError, HubCall
-from vibey.domain.hub_scope import HubScope
-from vibey.infrastructure.acp.acp_hub_client import AcpHubClient
-from vibey.infrastructure.mcp.hub_gateway import HubGatewayError, HubGatewayResponse
+from vibey.domain.engine.errors import UnknownProject, VibeyError
+from vibey.domain.engine.host_tools import HostToolError, HubCall
+from vibey.domain.engine.hub_scope import HubScope
+from vibey.infrastructure.engine.acp.acp_hub_client import AcpHubClient
+from vibey.infrastructure.engine.mcp.hub_gateway import HubGatewayError, HubGatewayResponse
 
 PROJECT = UUID("7d6c2a8e-0c41-4c1e-9d0e-2f4b8f0a1b2c")
 

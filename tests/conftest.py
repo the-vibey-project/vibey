@@ -35,8 +35,8 @@ from hypothesis import HealthCheck, settings
 from tests.db_reaper import BackgroundReap, HoldMark, TestDatabaseHold, TestDatabaseReaper
 from tests.db_roles import TestDatabaseRoles
 from tests.fakes.hub_lock import HubLockHolder
-from vibey.infrastructure.db.migration_catalog import MigrationCatalog
-from vibey.infrastructure.db.migrator import apply_migrations, discover_migrations
+from vibey.infrastructure.engine.db.migration_catalog import MigrationCatalog
+from vibey.infrastructure.engine.db.migrator import apply_migrations, discover_migrations
 
 # The no-loss lane: `pytest -m noloss --hypothesis-profile=noloss`, the CI job "No-loss
 # property suite (10,000 examples)". 10,000 is the definition of done in
@@ -358,7 +358,7 @@ def _weekday_independent_sabbath(
     request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     if request.node.get_closest_marker("sabbath") is None:
-        from vibey.cli.sabbath import SABBATH
+        from vibey.cli.engine.sabbath import SABBATH
 
         monkeypatch.setattr(SABBATH, "_factory", _WeekdayIndependentSabbath)
 
@@ -370,8 +370,8 @@ def _hermetic_supervisor(
     """`vibey doctor` asks whether the supervised services run (#1189). Every test sees a
     host with none installed, so no outcome depends on the machine's own units and no
     test asks its real service manager. The supervisor's own tests build their own."""
-    from vibey.cli.supervisor import SUPERVISOR
-    from vibey.infrastructure.supervisor import SupervisorHost
+    from vibey.cli.engine.supervisor import SUPERVISOR
+    from vibey.infrastructure.engine.supervisor import SupervisorHost
 
     home = tmp_path_factory.getbasetemp() / "unsupervised-home"
 
@@ -390,7 +390,7 @@ def _hermetic_host_health(
     """`vibey doctor` reads the machine's weekly host-health record. Every test sees a host
     with none, so no outcome depends on this machine's own record or the checkout's
     committed one. The section's own tests build their own."""
-    from vibey.cli.host_health import HOST_HEALTH
+    from vibey.cli.engine.host_health import HOST_HEALTH
 
     empty = tmp_path_factory.getbasetemp() / "no-host-health"
     empty.mkdir(exist_ok=True)
@@ -428,9 +428,9 @@ def _hermetic_web_search(request: pytest.FixtureRequest, monkeypatch: pytest.Mon
     Brave), and the once-per-process Brave notice is fresh. A test that injects its own opener
     is unaffected; one marked `web_network` runs the real opener against its own loopback
     server."""
-    from vibey.infrastructure.web import backup_notice
-    from vibey.infrastructure.web.guarded_opener import GuardedOpener
-    from vibey.infrastructure.web.search import BRAVE_KEY_NAMES
+    from vibey.infrastructure.engine.web import backup_notice
+    from vibey.infrastructure.engine.web.guarded_opener import GuardedOpener
+    from vibey.infrastructure.engine.web.search import BRAVE_KEY_NAMES
 
     for name in (
         *BRAVE_KEY_NAMES,
@@ -456,29 +456,29 @@ def _hermetic_web_search(request: pytest.FixtureRequest, monkeypatch: pytest.Mon
     ):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setattr(backup_notice.PROCESS_BACKUP_NOTICE, "_said", False)
-    from vibey.infrastructure.web.search import SearxngBackend
+    from vibey.infrastructure.engine.web.search import SearxngBackend
 
     monkeypatch.setattr(SearxngBackend, "_verified", {})
     # Nor may a test find the developer's own provisioned SearXNG (ADR-0102): the person's
     # record is looked for in a folder that does not exist.
-    from vibey.infrastructure.searxng.searxng_files import SearxngFiles
+    from vibey.infrastructure.engine.searxng.searxng_files import SearxngFiles
 
     nowhere = SearxngFiles(Path("/nonexistent-vibey-hermetic-test") / "searxng")
     monkeypatch.setattr(SearxngFiles, "personal", classmethod(lambda cls, folder=None: nowhere))
     # Nor may the hub's `[web]` settings come from the developer's own vibey.toml (ADR-0102).
-    import vibey.cli.serve
+    import vibey.cli.engine.serve
 
     monkeypatch.setattr(
-        vibey.cli.serve,
+        vibey.cli.engine.serve,
         "acp_user_config",
         lambda: Path("/nonexistent-vibey-hermetic-test") / "vibey.toml",
     )
     # Nor may doctor's `web-tools` line read the developer's own `[web]`, or ask a hub that may
     # be running on this computer: it is told none answers.
-    import vibey.cli.web_tools_doctor
+    import vibey.cli.engine.web_tools_doctor
 
     monkeypatch.setattr(
-        vibey.cli.web_tools_doctor,
+        vibey.cli.engine.web_tools_doctor,
         "acp_user_config",
         lambda: Path("/nonexistent-vibey-hermetic-test") / "vibey.toml",
     )
@@ -486,49 +486,49 @@ def _hermetic_web_search(request: pytest.FixtureRequest, monkeypatch: pytest.Mon
     def no_hub(url: str, cafile: object) -> bytes:
         raise ConnectionRefusedError("hermetic test: no hub is reachable")
 
-    monkeypatch.setattr(vibey.cli.web_tools_doctor.WEB_TOOLS_DOCTOR, "_probe", no_hub)
+    monkeypatch.setattr(vibey.cli.engine.web_tools_doctor.WEB_TOOLS_DOCTOR, "_probe", no_hub)
     # Nor may `vibey hub start | stop | status` read the developer's own `[hub]`, or so find
     # their hub's record and lock (Task 11a fix round).
-    import vibey.cli.hub_engine
+    import vibey.cli.engine.hub_engine
 
     monkeypatch.setattr(
-        vibey.cli.hub_engine,
+        vibey.cli.engine.hub_engine,
         "acp_user_config",
         lambda: Path("/nonexistent-vibey-hermetic-test") / "vibey.toml",
     )
     # Nor may `vibey hub pair | devices | revoke` read the developer's own `[hub]` (Task 11a).
-    import vibey.cli.hub_pair
+    import vibey.cli.engine.hub_pair
 
     monkeypatch.setattr(
-        vibey.cli.hub_pair,
+        vibey.cli.engine.hub_pair,
         "own_config",
         lambda: Path("/nonexistent-vibey-hermetic-test") / "vibey.toml",
     )
     # Nor may `vibey loops marketplace | plugin | mcp | skills | snapshots` read or write the
     # developer's own `[loops]`, lock or store (SP-LOOPS Task 7): the person's file is looked
     # for in a folder that does not exist, so a write fails instead of landing there.
-    import vibey.cli.loops_bundle
+    import vibey.cli.engine.loops_bundle
 
     monkeypatch.setattr(
-        vibey.cli.loops_bundle,
+        vibey.cli.engine.loops_bundle,
         "acp_user_config",
         lambda: Path("/nonexistent-vibey-hermetic-test") / "vibey.toml",
     )
     # Nor may the MCP gateway read the developer's own `[hub]` or `[web]`.
-    import vibey.infrastructure.mcp.hub_gateway
+    import vibey.infrastructure.engine.mcp.hub_gateway
 
     monkeypatch.setattr(
-        vibey.infrastructure.mcp.hub_gateway,
+        vibey.infrastructure.engine.mcp.hub_gateway,
         "personal_config",
         lambda: Path("/nonexistent-vibey-hermetic-test") / "vibey.toml",
     )
     # Nor may `vibey fetch` or the DESIGN research read the developer's own `[web]` (Task 11a).
-    from vibey.domain.web_tools import WebToolSettings
-    from vibey.infrastructure.web import page_fetcher
+    from vibey.domain.engine.web_tools import WebToolSettings
+    from vibey.infrastructure.engine.web import page_fetcher
 
     monkeypatch.setattr(page_fetcher, "own_web_settings", WebToolSettings)
     # And no fetch the hub makes may resolve a real name: a test injects its own resolver.
-    from vibey.infrastructure.web.guarded_fetch import GuardedPageFetch
+    from vibey.infrastructure.engine.web.guarded_fetch import GuardedPageFetch
 
     if request.node.get_closest_marker("web_network") is None:
         monkeypatch.setattr(
@@ -554,32 +554,32 @@ def _hermetic_loop_capabilities(
     uses a person whose `vibey.toml` is in pytest's own folder (absent, so the default bundle),
     with the store beside it. A test that passes `user_config` keeps it; one that tests the
     composition's own default imports the function by name before this wraps it."""
-    import vibey.bootstrap
+    import vibey.bootstrap.engine.bootstrap
 
     person = tmp_path_factory.getbasetemp() / "loops-person" / "vibey.toml"
-    real = vibey.bootstrap.loop_capabilities_service
+    real = vibey.bootstrap.engine.bootstrap.loop_capabilities_service
 
     def hermetic(run_deadline: Any = None, *, user_config: Path | None = None) -> Any:
         return real(run_deadline, user_config=user_config if user_config is not None else person)
 
-    monkeypatch.setattr(vibey.bootstrap, "loop_capabilities_service", hermetic)
+    monkeypatch.setattr(vibey.bootstrap.engine.bootstrap, "loop_capabilities_service", hermetic)
     # Nor may a BUILD run find the developer's own running hub, or mint a session into its
     # registry (SP-LOOPS Phase 6): the hub's state folder is one in pytest's own folder, where no
     # hub has ever run, so every run is told it has no web. A test that passes `state_dir` keeps it.
-    real_web = vibey.bootstrap.run_web_grants
+    real_web = vibey.bootstrap.engine.bootstrap.run_web_grants
     hub_state = tmp_path_factory.getbasetemp() / "loops-person" / "hub-state"
 
     def hermetic_web(run_deadline: Any, *, state_dir: Path | None = None) -> Any:
         return real_web(run_deadline, state_dir=state_dir if state_dir is not None else hub_state)
 
-    monkeypatch.setattr(vibey.bootstrap, "run_web_grants", hermetic_web)
+    monkeypatch.setattr(vibey.bootstrap.engine.bootstrap, "run_web_grants", hermetic_web)
     # Nor may a worker's start-up sweep remove anything from the developer's registry (Task 7).
-    real_sweep = vibey.bootstrap.session_registry_sweep
+    real_sweep = vibey.bootstrap.engine.bootstrap.session_registry_sweep
 
     def hermetic_sweep(*, state_dir: Path | None = None) -> Any:
         return real_sweep(state_dir=state_dir if state_dir is not None else hub_state)
 
-    monkeypatch.setattr(vibey.bootstrap, "session_registry_sweep", hermetic_sweep)
+    monkeypatch.setattr(vibey.bootstrap.engine.bootstrap, "session_registry_sweep", hermetic_sweep)
 
 
 _RUNTIMES = frozenset({"docker", "podman"})
@@ -596,8 +596,8 @@ def _no_container_runtime(monkeypatch: pytest.MonkeyPatch) -> None:
         return
     import subprocess
 
-    from vibey.infrastructure.searxng.container_runtime import ContainerRuntime
-    from vibey.infrastructure.searxng.searxng_provisioner import SearxngProvisioner
+    from vibey.infrastructure.engine.searxng.container_runtime import ContainerRuntime
+    from vibey.infrastructure.engine.searxng.searxng_provisioner import SearxngProvisioner
 
     monkeypatch.setattr(ContainerRuntime, "_lookup", lambda self: None)
     monkeypatch.setattr(SearxngProvisioner, "_connects", staticmethod(lambda port: False))

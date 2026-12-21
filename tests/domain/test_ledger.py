@@ -9,8 +9,8 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from tests.ledger_strategies import json_payloads, json_values
-from vibey.domain.interfaces import EventKindParserInterface, UnrecognizedEventKindInterface
-from vibey.domain.ledger import (
+from vibey.domain.engine.interfaces import EventKindParserInterface, UnrecognizedEventKindInterface
+from vibey.domain.engine.ledger import (
     CLOSABLE,
     CLOSES,
     EVENT_KIND_PARSER,
@@ -24,7 +24,7 @@ from vibey.domain.ledger import (
     digest_range,
     open_items,
 )
-from vibey.domain.phase import Phase
+from vibey.domain.engine.phase import Phase
 
 PROJECT_ID = uuid4()
 NOW = datetime(2026, 1, 1, tzinfo=UTC)

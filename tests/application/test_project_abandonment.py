@@ -8,16 +8,16 @@ from uuid import UUID, uuid4
 
 import pytest
 
-from vibey.application.dto import AbandonmentReport, ProjectRecord
-from vibey.application.interfaces import (
+from vibey.application.engine.dto import AbandonmentReport, ProjectRecord
+from vibey.application.engine.interfaces import (
     CallerIdentity,
     ProjectAbandonmentInterface,
     ProjectAbandonmentStore,
 )
-from vibey.application.project_abandonment import ProjectAbandonment
-from vibey.domain.errors import InvalidAbandonment
-from vibey.domain.phase import Phase
-from vibey.domain.queue_priority import Caller
+from vibey.application.engine.project_abandonment import ProjectAbandonment
+from vibey.domain.engine.errors import InvalidAbandonment
+from vibey.domain.engine.phase import Phase
+from vibey.domain.engine.queue_priority import Caller
 
 AT = datetime(2026, 9, 29, 12, 0, tzinfo=UTC)
 PROJECT = ProjectRecord(

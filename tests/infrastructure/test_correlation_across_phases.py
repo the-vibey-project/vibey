@@ -17,17 +17,17 @@ from typing import Any
 from uuid import UUID, uuid4
 
 from tests.application.fakes import make_job
-from vibey.application.build_engine_run import run_and_record
-from vibey.application.design import DesignEvent
-from vibey.application.dto import EngineEvent, RunHandle
-from vibey.domain.correlation import DeliveryCorrelation
-from vibey.domain.ledger import EventKind, Provenance
-from vibey.domain.phase import Phase
-from vibey.infrastructure.db.build_ledger import PostgresBuildLedger
-from vibey.infrastructure.db.design_ledger import PostgresDesignLedger
-from vibey.infrastructure.db.review_ledger import PostgresReviewLedger
-from vibey.infrastructure.engines.descriptors import CLAUDELOOP
-from vibey.infrastructure.engines.tailer import LedgerEventDraft
+from vibey.application.engine.build_engine_run import run_and_record
+from vibey.application.engine.design import DesignEvent
+from vibey.application.engine.dto import EngineEvent, RunHandle
+from vibey.domain.engine.correlation import DeliveryCorrelation
+from vibey.domain.engine.ledger import EventKind, Provenance
+from vibey.domain.engine.phase import Phase
+from vibey.infrastructure.engine.db.build_ledger import PostgresBuildLedger
+from vibey.infrastructure.engine.db.design_ledger import PostgresDesignLedger
+from vibey.infrastructure.engine.db.review_ledger import PostgresReviewLedger
+from vibey.infrastructure.engine.engines.descriptors import CLAUDELOOP
+from vibey.infrastructure.engine.engines.tailer import LedgerEventDraft
 
 NOW = datetime(2026, 9, 15, tzinfo=UTC)
 

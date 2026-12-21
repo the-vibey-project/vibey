@@ -10,11 +10,11 @@ import dataclasses
 
 import pytest
 
-from vibey.domain.interfaces.web_tools_interface import (
+from vibey.domain.engine.interfaces.web_tools_interface import (
     WebToolPolicyInterface,
     WebToolTrustInterface,
 )
-from vibey.domain.web_tools import (
+from vibey.domain.engine.web_tools import (
     DEFAULT_CONTENT_TYPES,
     MAX_URL_CHARS,
     WEB_TOOL_POLICY,
@@ -515,7 +515,7 @@ def test_an_audit_record_for_an_unknown_tool_or_outcome_is_refused() -> None:
 
 
 def test_a_failure_says_which_backends_it_asked() -> None:
-    from vibey.domain.web_tools import WebToolFailed
+    from vibey.domain.engine.web_tools import WebToolFailed
 
     assert WebToolFailed("both failed", tried=("searxng", "brave")).tried == ("searxng", "brave")
     assert WebToolFailed("down").tried == ()

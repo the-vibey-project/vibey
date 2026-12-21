@@ -16,21 +16,21 @@ import pytest
 
 from tests.application.fakes import FakeHumanGateRepository, FakeJobRepository, make_job
 from tests.application.test_design_handler import FakeDesignLedger, FixedClock
-from vibey.application.design import (
+from vibey.application.engine.design import (
     QUESTION_DEFAULT_CONTRACT,
     DesignEvent,
     DesignQuestion,
     DesignStage,
     QuestionBatch,
 )
-from vibey.application.design_handler import DesignInterviewHandler
-from vibey.application.dto import JobRecord, ProjectRecord
-from vibey.application.worker import Park
-from vibey.domain.config import ConfigError
-from vibey.domain.design_default_scope import NARROWEST_DEFAULT
-from vibey.domain.engine import EngineId
-from vibey.domain.ledger import EventKind, Provenance
-from vibey.domain.phase import Phase
+from vibey.application.engine.design_handler import DesignInterviewHandler
+from vibey.application.engine.dto import JobRecord, ProjectRecord
+from vibey.application.engine.worker import Park
+from vibey.domain.engine.config import ConfigError
+from vibey.domain.engine.design_default_scope import NARROWEST_DEFAULT
+from vibey.domain.engine.engine import EngineId
+from vibey.domain.engine.ledger import EventKind, Provenance
+from vibey.domain.engine.phase import Phase
 
 NOW = datetime(2026, 9, 29, tzinfo=UTC)
 INTAKE = "docs(readme): add a table of contents to README.md"

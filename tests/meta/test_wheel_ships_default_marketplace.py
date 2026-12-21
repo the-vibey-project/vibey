@@ -34,16 +34,16 @@ import zipfile
 from pathlib import Path
 
 import pytest
-from vibey_runners.common.capabilities.bundle import BundleSpec
-from vibey_runners.common.capabilities.defaults import (
+
+from tests.meta.wheel_artifact import build_wheel, unpack
+from vibey.capabilities.runners.bundle import BundleSpec
+from vibey.capabilities.runners.defaults import (
     DEFAULT_MARKETPLACE_NAME,
     DEFAULT_RESEARCH_PLUGINS,
     DEFAULT_RESEARCH_SKILLS,
 )
-from vibey_runners.common.capabilities.lock import CapabilityLock
-from vibey_runners.common.capabilities.resolver import CapabilityResolver
-
-from tests.meta.wheel_artifact import build_wheel, unpack
+from vibey.capabilities.runners.lock import CapabilityLock
+from vibey.capabilities.runners.resolver import CapabilityResolver
 
 REPO = Path(__file__).resolve().parents[2]
 TENANT = REPO / "src" / "vibey_tools" / "skills"
@@ -157,11 +157,11 @@ def test_code_imported_from_the_wheel_finds_the_marketplace(unpacked: Path, tmp_
     """
     probe = (
         "import json, vibey_skills\n"
-        "from vibey.infrastructure.mcp.llm_tooling_probe import LlmToolingProbe\n"
+        "from vibey.infrastructure.engine.mcp.llm_tooling_probe import LlmToolingProbe\n"
         "print(json.dumps({\n"
-        "    'root': str(vibey_skills.marketplace_root()),\n"
-        "    'plugins': str(vibey_skills.plugins_root()),\n"
-        "    'manifest': str(vibey_skills.marketplace_manifest_path()),\n"
+        "    'root': str(vibey.bootstrap.skills.package_facade.marketplace_root()),\n"
+        "    'plugins': str(vibey.bootstrap.skills.package_facade.plugins_root()),\n"
+        "    'manifest': str(vibey.bootstrap.skills.package_facade.marketplace_manifest_path()),\n"
         "    'skill': str(LlmToolingProbe.shipped_skill()),\n"
         "}))\n"
     )

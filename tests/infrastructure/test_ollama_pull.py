@@ -15,8 +15,8 @@ from typing import Any
 
 import pytest
 
-from vibey.infrastructure.interfaces.ollama_pull_interface import OllamaModelPullerInterface
-from vibey.infrastructure.ollama_pull import OllamaModelPuller
+from vibey.infrastructure.engine.interfaces.ollama_pull_interface import OllamaModelPullerInterface
+from vibey.infrastructure.engine.ollama_pull import OllamaModelPuller
 
 TAG = "hf.co/mradermacher/gpt-oss-20b-heretic-v2-GGUF:MXFP4_MOE"
 

@@ -7,13 +7,13 @@ from uuid import uuid4
 
 import pytest
 
-from vibey.application.interfaces.messaging import MessagingPort
-from vibey.infrastructure.email.in_memory import InMemoryEmail
-from vibey.infrastructure.messaging.in_memory import InMemoryMessaging
-from vibey.infrastructure.messaging.matrix import MatrixMessagingAdapter
-from vibey.infrastructure.notify import NotificationService
-from vibey.infrastructure.notify.interfaces import NotificationServiceInterface
-from vibey.infrastructure.sms.in_memory import InMemorySms
+from vibey.application.engine.interfaces.messaging import MessagingPort
+from vibey.infrastructure.engine.email.in_memory import InMemoryEmail
+from vibey.infrastructure.engine.messaging.in_memory import InMemoryMessaging
+from vibey.infrastructure.engine.messaging.matrix import MatrixMessagingAdapter
+from vibey.infrastructure.engine.notify import NotificationService
+from vibey.infrastructure.engine.notify.interfaces import NotificationServiceInterface
+from vibey.infrastructure.engine.sms.in_memory import InMemorySms
 
 try:
     from tests.fakes.http import InMemoryHttpServer

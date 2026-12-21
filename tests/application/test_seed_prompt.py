@@ -1,6 +1,6 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
-from vibey.application.seed_prompt import closable_ids_in_brief, render_seed_prompt
-from vibey.domain.handoff import (
+from vibey.application.engine.seed_prompt import closable_ids_in_brief, render_seed_prompt
+from vibey.domain.engine.handoff import (
     ArtifactRef,
     AssumptionRef,
     DecisionRef,
@@ -8,7 +8,7 @@ from vibey.domain.handoff import (
     QuestionRef,
     RemainingItem,
 )
-from vibey.domain.review import Ambiguity, FindingRef, Severity
+from vibey.domain.engine.review import Ambiguity, FindingRef, Severity
 
 
 def _brief(**overrides: object) -> HandoffBrief:

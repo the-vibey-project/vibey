@@ -13,11 +13,11 @@ from datetime import UTC, datetime, timedelta
 import asyncpg
 import pytest
 
-from vibey.application.acp.interfaces.acp_session_repository_interface import (
+from vibey.application.engine.acp.interfaces.acp_session_repository_interface import (
     AcpSessionRepositoryInterface,
 )
-from vibey.domain.acp.session_log import AcpSessionLimitReached, SessionEventConflict
-from vibey.infrastructure.db.acp_session_repository import PostgresAcpSessionRepository
+from vibey.domain.engine.acp.session_log import AcpSessionLimitReached, SessionEventConflict
+from vibey.infrastructure.engine.db.acp_session_repository import PostgresAcpSessionRepository
 
 S1 = "00000000-0000-4000-8000-000000000001"
 S2 = "00000000-0000-4000-8000-000000000002"

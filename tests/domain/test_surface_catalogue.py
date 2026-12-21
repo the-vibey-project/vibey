@@ -8,19 +8,19 @@ from typing import Any
 
 import pytest
 
-from vibey.application.interfaces.blob import BlobPort
-from vibey.application.interfaces.cache import CachePort
-from vibey.application.interfaces.config_store import ConfigStorePort
-from vibey.application.interfaces.docs import DocsPort
-from vibey.application.interfaces.email import EmailPort
-from vibey.application.interfaces.files import FilesPort
-from vibey.application.interfaces.messaging import MessagingPort
-from vibey.application.interfaces.secrets import SecretsPort
-from vibey.application.interfaces.siem import SiemPort
-from vibey.application.interfaces.sms import SmsPort
-from vibey.application.interfaces.tracker import IssueTrackerPort
-from vibey.domain.interfaces import SurfaceCatalogueInterface
-from vibey.domain.surface_catalogue import (
+from vibey.application.engine.interfaces.blob import BlobPort
+from vibey.application.engine.interfaces.cache import CachePort
+from vibey.application.engine.interfaces.config_store import ConfigStorePort
+from vibey.application.engine.interfaces.docs import DocsPort
+from vibey.application.engine.interfaces.email import EmailPort
+from vibey.application.engine.interfaces.files import FilesPort
+from vibey.application.engine.interfaces.messaging import MessagingPort
+from vibey.application.engine.interfaces.secrets import SecretsPort
+from vibey.application.engine.interfaces.siem import SiemPort
+from vibey.application.engine.interfaces.sms import SmsPort
+from vibey.application.engine.interfaces.tracker import IssueTrackerPort
+from vibey.domain.engine.interfaces import SurfaceCatalogueInterface
+from vibey.domain.engine.surface_catalogue import (
     BUS_EXEMPT_MESSAGE,
     CATALOGUE,
     OPERATIONS,

@@ -12,27 +12,27 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from vibey.domain.engine import EngineId
-from vibey.domain.interfaces import (
+from vibey.domain.engine.engine import EngineId
+from vibey.domain.engine.interfaces import (
     ChainFindingInterface,
     ChainLinkInterface,
     ChainVerificationInterface,
     LedgerChainInterface,
 )
-from vibey.domain.ledger import (
+from vibey.domain.engine.ledger import (
     EventKind,
     LedgerEvent,
     Provenance,
     UnrecognizedEventKind,
     digest_event,
 )
-from vibey.domain.ledger_chain import (
+from vibey.domain.engine.ledger_chain import (
     CHAIN_SCHEME,
     LEDGER_CHAIN,
     ChainFindingKind,
     LedgerChain,
 )
-from vibey.domain.phase import Phase
+from vibey.domain.engine.phase import Phase
 
 PROJECT = UUID("6f1c2a0e-0000-4000-8000-000000000001")
 T0 = datetime(2026, 9, 18, 12, 0, tzinfo=UTC)

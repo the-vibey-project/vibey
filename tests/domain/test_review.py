@@ -2,11 +2,11 @@
 from datetime import UTC, datetime
 from uuid import uuid4
 
-from vibey.domain.engine import EngineId
-from vibey.domain.ledger import EventKind, LedgerEvent, Provenance
-from vibey.domain.phase import Phase
-from vibey.domain.projections import build_deltas
-from vibey.domain.review import (
+from vibey.domain.engine.engine import EngineId
+from vibey.domain.engine.ledger import EventKind, LedgerEvent, Provenance
+from vibey.domain.engine.phase import Phase
+from vibey.domain.engine.projections import build_deltas
+from vibey.domain.engine.review import (
     Ambiguity,
     DeltasReport,
     FindingRef,
@@ -17,7 +17,7 @@ from vibey.domain.review import (
     render_run_it_script,
     render_walkthrough_markdown,
 )
-from vibey.domain.spec import AcceptanceCriterion, DesignSpec
+from vibey.domain.engine.spec import AcceptanceCriterion, DesignSpec
 
 NOW = datetime(2026, 8, 15, tzinfo=UTC)
 

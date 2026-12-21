@@ -22,9 +22,9 @@ from typing import Any
 import pytest
 
 from tests.infrastructure.web.searxng_fakes import FakeResponse
-from vibey.infrastructure.web.bounded_request import BoundedRequest, DeadlineExceeded
-from vibey.infrastructure.web.guarded_opener import GuardedOpener
-from vibey.infrastructure.web.interfaces.guarded_opener_interface import (
+from vibey.infrastructure.engine.web.bounded_request import BoundedRequest, DeadlineExceeded
+from vibey.infrastructure.engine.web.guarded_opener import GuardedOpener
+from vibey.infrastructure.engine.web.interfaces.guarded_opener_interface import (
     AbortableOpenerInterface,
 )
 

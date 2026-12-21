@@ -3,10 +3,10 @@ from dataclasses import replace
 
 import pytest
 
-from vibey.domain.effort import Effort
-from vibey.domain.interfaces import AutoSlicerInterface
-from vibey.domain.plan import DECOMPOSITION_PLANNER, VerificationSpec, WorkItem
-from vibey.domain.slicing import (
+from vibey.domain.engine.effort import Effort
+from vibey.domain.engine.interfaces import AutoSlicerInterface
+from vibey.domain.engine.plan import DECOMPOSITION_PLANNER, VerificationSpec, WorkItem
+from vibey.domain.engine.slicing import (
     AUTO_SLICER,
     DEFAULT_MAX_CHILDREN,
     LAYERS_OUTER_TO_INNER,

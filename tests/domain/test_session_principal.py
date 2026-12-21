@@ -10,12 +10,12 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from vibey.domain.hub_scope import HUB_SCOPES, HubAction, HubScope
-from vibey.domain.interfaces.session_principal_interface import (
+from vibey.domain.engine.hub_scope import HUB_SCOPES, HubAction, HubScope
+from vibey.domain.engine.interfaces.session_principal_interface import (
     SessionPrincipalInterface,
     SessionPrincipalPolicyInterface,
 )
-from vibey.domain.session_principal import (
+from vibey.domain.engine.session_principal import (
     SESSION_PRINCIPAL_PREFIX,
     SESSION_PRINCIPALS,
     SESSION_SCOPES,

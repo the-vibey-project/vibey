@@ -13,8 +13,8 @@ from typing import Any
 import asyncpg
 import pytest
 
-from vibey.infrastructure.db.interfaces import LocalAuthProbeInterface
-from vibey.infrastructure.db.local_auth import (
+from vibey.infrastructure.engine.db.interfaces import LocalAuthProbeInterface
+from vibey.infrastructure.engine.db.local_auth import (
     DEFAULT_SOCKET_DIRS,
     AuthVerdict,
     LocalAuthProbe,

@@ -3,9 +3,9 @@
 
 from datetime import UTC, datetime
 
-from vibey.application.design import DesignEvent
-from vibey.application.research_context import research_context
-from vibey.domain.ledger import EventKind, Provenance
+from vibey.application.engine.design import DesignEvent
+from vibey.application.engine.research_context import research_context
+from vibey.domain.engine.ledger import EventKind, Provenance
 
 
 def _event(kind: EventKind, text: str = "") -> DesignEvent:

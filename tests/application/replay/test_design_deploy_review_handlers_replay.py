@@ -63,34 +63,40 @@ from tests.application.test_review_demo_handler import (
 from tests.application.test_review_deployment_choice import FakeProjectRepo
 from tests.application.test_review_publish_handler import _Publisher, _spec, _Specs
 from tests.application.test_visual_handler import FakeInventories, FakeProducer, inventory
-from vibey.application.deploy_acceptance_handler import DeployAcceptanceHandler
-from vibey.application.deploy_design_bridge import DeployDesignBridgeHandler
-from vibey.application.deploy_design_handler import DeployInterviewHandler, DeploySynthesizeHandler
-from vibey.application.deploy_execute_handler import DeployExecuteHandler, DeployStep
-from vibey.application.deploy_review_handler import (
+from vibey.application.engine.deploy_acceptance_handler import DeployAcceptanceHandler
+from vibey.application.engine.deploy_design_bridge import DeployDesignBridgeHandler
+from vibey.application.engine.deploy_design_handler import (
+    DeployInterviewHandler,
+    DeploySynthesizeHandler,
+)
+from vibey.application.engine.deploy_execute_handler import DeployExecuteHandler, DeployStep
+from vibey.application.engine.deploy_review_handler import (
     DeployReviewDemoHandler,
     DeployReviewTriageHandler,
 )
-from vibey.application.deploy_review_routing import DeployReviewRoutingHandler
-from vibey.application.design import DesignEvent
-from vibey.application.design_research_handler import DesignResearchHandler
-from vibey.application.design_synthesis_handler import DesignSpecHandler, DesignSynthesizeHandler
-from vibey.application.dto import JobRecord, ProjectRecord
-from vibey.application.interfaces import AutomatedFinding
-from vibey.application.research_gaps import RESEARCH_GAP_RECORDS
-from vibey.application.review_collect_handler import ReviewCollectHandler
-from vibey.application.review_demo_handler import ReviewDemoHandler
-from vibey.application.review_deployment_choice_handler import ReviewDeploymentChoiceHandler
-from vibey.application.review_publish_handler import ReviewPublishHandler
-from vibey.application.review_triage_handler import ReviewTriageHandler
-from vibey.application.visual_handler import VisualInventoryHandler, VisualPlanHandler
-from vibey.application.worker import Park
-from vibey.domain.deployment import DeploymentConsent
-from vibey.domain.engine import EngineId
-from vibey.domain.ledger import EventKind, LedgerEvent, Provenance, digest_event
-from vibey.domain.phase import Phase
-from vibey.domain.research_gap import ResearchGap, ResearchOnUnavailable
-from vibey.domain.review import Severity
+from vibey.application.engine.deploy_review_routing import DeployReviewRoutingHandler
+from vibey.application.engine.design import DesignEvent
+from vibey.application.engine.design_research_handler import DesignResearchHandler
+from vibey.application.engine.design_synthesis_handler import (
+    DesignSpecHandler,
+    DesignSynthesizeHandler,
+)
+from vibey.application.engine.dto import JobRecord, ProjectRecord
+from vibey.application.engine.interfaces import AutomatedFinding
+from vibey.application.engine.research_gaps import RESEARCH_GAP_RECORDS
+from vibey.application.engine.review_collect_handler import ReviewCollectHandler
+from vibey.application.engine.review_demo_handler import ReviewDemoHandler
+from vibey.application.engine.review_deployment_choice_handler import ReviewDeploymentChoiceHandler
+from vibey.application.engine.review_publish_handler import ReviewPublishHandler
+from vibey.application.engine.review_triage_handler import ReviewTriageHandler
+from vibey.application.engine.visual_handler import VisualInventoryHandler, VisualPlanHandler
+from vibey.application.engine.worker import Park
+from vibey.domain.engine.deployment import DeploymentConsent
+from vibey.domain.engine.engine import EngineId
+from vibey.domain.engine.ledger import EventKind, LedgerEvent, Provenance, digest_event
+from vibey.domain.engine.phase import Phase
+from vibey.domain.engine.research_gap import ResearchGap, ResearchOnUnavailable
+from vibey.domain.engine.review import Severity
 
 NOW = datetime(2026, 11, 11, tzinfo=UTC)
 

@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import pytest
 
-from vibey.domain.command_guard import (
+from vibey.domain.engine.command_guard import (
     CommandClassifier,
     CommandSecurityPolicy,
     DestructiveCommandBlocked,

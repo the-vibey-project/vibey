@@ -367,8 +367,8 @@ class ReleaseContext:
         # Imported here, not at the top: every other command runs on a bare interpreter in
         # the workflow (collect, pypi-fetch, flatpak-manifest), and only this one needs the
         # tree's own vibey-gh installed -- the plan job installs it, as openvsx.yml does.
-        from vibey_gh.config import load_config
-        from vibey_gh.versioning import read_version
+        from vibey.infrastructure.gh.config import load_config
+        from vibey.infrastructure.gh.versioning import read_version
 
         cfg = load_config(settings.root, settings.gh_config)
         return cls(

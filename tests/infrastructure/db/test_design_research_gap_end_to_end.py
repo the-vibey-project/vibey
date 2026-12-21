@@ -19,27 +19,30 @@ from uuid import UUID
 
 import asyncpg
 
-from vibey.application.design_research_handler import (
+from vibey.application.engine.design_research_handler import (
     RESEARCH_EVIDENCE_GATE_KIND,
     DesignResearchHandler,
 )
-from vibey.application.design_synthesis_handler import DesignSpecHandler, DesignSynthesizeHandler
-from vibey.application.dto import EnqueueRequest
-from vibey.application.job_dispatcher import JobDispatcher
-from vibey.application.worker import WorkerLoop
-from vibey.domain.engine import EngineId
-from vibey.domain.job import JobState, idempotency_key
-from vibey.domain.ledger import EventKind, Provenance
-from vibey.domain.phase import Phase
-from vibey.domain.research_gap import ResearchOnUnavailable
-from vibey.infrastructure.db.design_ledger import PostgresDesignLedger
-from vibey.infrastructure.db.design_spec_repository import FileDesignSpecRepository
-from vibey.infrastructure.db.human_gate_repository import PostgresHumanGateRepository
-from vibey.infrastructure.db.job_repository import PostgresJobRepository
-from vibey.infrastructure.db.ledger_repository import PostgresLedgerRepository
-from vibey.infrastructure.db.project_repository import PostgresProjectRepository
-from vibey.infrastructure.engines.gptossloop_design import GptossloopDesignProvider
-from vibey.infrastructure.engines.scripted_design import ScriptedDesignProvider
+from vibey.application.engine.design_synthesis_handler import (
+    DesignSpecHandler,
+    DesignSynthesizeHandler,
+)
+from vibey.application.engine.dto import EnqueueRequest
+from vibey.application.engine.job_dispatcher import JobDispatcher
+from vibey.application.engine.worker import WorkerLoop
+from vibey.domain.engine.engine import EngineId
+from vibey.domain.engine.job import JobState, idempotency_key
+from vibey.domain.engine.ledger import EventKind, Provenance
+from vibey.domain.engine.phase import Phase
+from vibey.domain.engine.research_gap import ResearchOnUnavailable
+from vibey.infrastructure.engine.db.design_ledger import PostgresDesignLedger
+from vibey.infrastructure.engine.db.design_spec_repository import FileDesignSpecRepository
+from vibey.infrastructure.engine.db.human_gate_repository import PostgresHumanGateRepository
+from vibey.infrastructure.engine.db.job_repository import PostgresJobRepository
+from vibey.infrastructure.engine.db.ledger_repository import PostgresLedgerRepository
+from vibey.infrastructure.engine.db.project_repository import PostgresProjectRepository
+from vibey.infrastructure.engine.engines.gptossloop_design import GptossloopDesignProvider
+from vibey.infrastructure.engine.engines.scripted_design import ScriptedDesignProvider
 
 TOPICS = ("prior-art", "libraries", "api-docs")
 

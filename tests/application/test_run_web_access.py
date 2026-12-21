@@ -9,11 +9,11 @@ from uuid import UUID
 
 import pytest
 
-from vibey.application.dto import RunSpec, RunWebAccess, SessionGrant
-from vibey.domain.effort import Effort
-from vibey.domain.engine import IsolationLevel
-from vibey.domain.session_principal import SessionPrincipal
-from vibey.domain.session_web_state import NO_HUB, WEB_STATES
+from vibey.application.engine.dto import RunSpec, RunWebAccess, SessionGrant
+from vibey.domain.engine.effort import Effort
+from vibey.domain.engine.engine import IsolationLevel
+from vibey.domain.engine.session_principal import SessionPrincipal
+from vibey.domain.engine.session_web_state import NO_HUB, WEB_STATES
 
 RUN = UUID("00000000-0000-4000-8000-000000000006")
 GRANT = SessionGrant(

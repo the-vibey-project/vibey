@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from vibey.infrastructure.budget_declaration import VibeyTomlBudgetDeclaration
-from vibey.infrastructure.interfaces.budget_declaration_interface import (
+from vibey.infrastructure.engine.budget_declaration import VibeyTomlBudgetDeclaration
+from vibey.infrastructure.engine.interfaces.budget_declaration_interface import (
     BudgetDeclarationInterface,
 )
 

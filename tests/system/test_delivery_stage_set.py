@@ -19,43 +19,46 @@ import pytest
 
 from tests.application.fakes import FakeHumanGateRepository, FakeJobRepository
 from tests.application.media_fakes import asset_evidence
-from vibey.application.azure_port import (
+from vibey.application.engine.azure_port import (
     AzureDiscoveryResult,
     AzureExecutionResult,
     AzureResourceStatus,
 )
-from vibey.application.build_decompose_handler import BuildDecomposeHandler
-from vibey.application.deploy_acceptance_handler import DeployAcceptanceHandler
-from vibey.application.deploy_design_handler import DeployInterviewHandler, DeploySynthesizeHandler
-from vibey.application.deploy_execute_handler import DeployExecuteHandler
-from vibey.application.deploy_review_handler import DeployReviewDemoHandler
-from vibey.application.deploy_review_routing import DeployReviewRoutingHandler
-from vibey.application.design import (
+from vibey.application.engine.build_decompose_handler import BuildDecomposeHandler
+from vibey.application.engine.deploy_acceptance_handler import DeployAcceptanceHandler
+from vibey.application.engine.deploy_design_handler import (
+    DeployInterviewHandler,
+    DeploySynthesizeHandler,
+)
+from vibey.application.engine.deploy_execute_handler import DeployExecuteHandler
+from vibey.application.engine.deploy_review_handler import DeployReviewDemoHandler
+from vibey.application.engine.deploy_review_routing import DeployReviewRoutingHandler
+from vibey.application.engine.design import (
     DesignEvent,
     stages_for_cycle,
 )
-from vibey.application.design_acceptance import DesignAcceptanceService
-from vibey.application.design_handler import DesignInterviewHandler
-from vibey.application.design_research_handler import DesignResearchHandler
-from vibey.application.design_synthesis_handler import (
+from vibey.application.engine.design_acceptance import DesignAcceptanceService
+from vibey.application.engine.design_handler import DesignInterviewHandler
+from vibey.application.engine.design_research_handler import DesignResearchHandler
+from vibey.application.engine.design_synthesis_handler import (
     DesignSpecHandler,
     DesignSynthesizeHandler,
 )
-from vibey.application.dto import JobRecord, ProjectRecord
-from vibey.application.ports import Clock
-from vibey.application.review_collect_handler import ReviewCollectHandler
-from vibey.application.review_demo_handler import (
+from vibey.application.engine.dto import JobRecord, ProjectRecord
+from vibey.application.engine.ports import Clock
+from vibey.application.engine.review_collect_handler import ReviewCollectHandler
+from vibey.application.engine.review_demo_handler import (
     AutomatedFinding,
     AutomatedReviewRunner,
     ReviewArtifactWriter,
     ReviewDemoHandler,
 )
-from vibey.application.review_deployment_choice_handler import ReviewDeploymentChoiceHandler
-from vibey.application.review_triage_handler import ReviewTriageHandler
-from vibey.application.visual_acceptance import VisualAcceptanceService
-from vibey.application.visual_handler import VisualInventoryHandler, VisualPlanHandler
-from vibey.application.worker import Park, Success
-from vibey.domain.deployment import (
+from vibey.application.engine.review_deployment_choice_handler import ReviewDeploymentChoiceHandler
+from vibey.application.engine.review_triage_handler import ReviewTriageHandler
+from vibey.application.engine.visual_acceptance import VisualAcceptanceService
+from vibey.application.engine.visual_handler import VisualInventoryHandler, VisualPlanHandler
+from vibey.application.engine.worker import Park, Success
+from vibey.domain.engine.deployment import (
     AzureTargetScope,
     CostBoundary,
     DeploymentConsent,
@@ -65,17 +68,17 @@ from vibey.domain.deployment import (
     TopologyConfig,
     VerificationContract,
 )
-from vibey.domain.effort import Effort
-from vibey.domain.engine import EngineId
-from vibey.domain.job import JobState
-from vibey.domain.ledger import EventKind, LedgerEvent, Provenance
-from vibey.domain.phase import Phase, VisualDecision
-from vibey.domain.plan import VerificationSpec, WorkItem
-from vibey.domain.review import Severity
-from vibey.domain.spec import DesignSpec
-from vibey.domain.visual import VisualInventory
-from vibey.infrastructure.engines.scripted_design import ScriptedDesignProvider
-from vibey.infrastructure.engines.scripted_visual import ScriptedVisualProvider
+from vibey.domain.engine.effort import Effort
+from vibey.domain.engine.engine import EngineId
+from vibey.domain.engine.job import JobState
+from vibey.domain.engine.ledger import EventKind, LedgerEvent, Provenance
+from vibey.domain.engine.phase import Phase, VisualDecision
+from vibey.domain.engine.plan import VerificationSpec, WorkItem
+from vibey.domain.engine.review import Severity
+from vibey.domain.engine.spec import DesignSpec
+from vibey.domain.engine.visual import VisualInventory
+from vibey.infrastructure.engine.engines.scripted_design import ScriptedDesignProvider
+from vibey.infrastructure.engine.engines.scripted_visual import ScriptedVisualProvider
 
 NOW = datetime(2026, 8, 15, tzinfo=UTC)
 

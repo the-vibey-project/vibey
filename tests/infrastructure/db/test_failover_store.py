@@ -8,12 +8,12 @@ from uuid import uuid4
 
 import pytest
 
-from vibey.application.dto import ProjectRecord
-from vibey.application.interfaces import FailoverEventStore
-from vibey.domain.ledger import EventKind, Provenance
-from vibey.domain.phase import Phase
-from vibey.infrastructure.db.failover_store import FAILOVER_KINDS, PostgresFailoverStore
-from vibey.infrastructure.db.interfaces.failover_store_interface import (
+from vibey.application.engine.dto import ProjectRecord
+from vibey.application.engine.interfaces import FailoverEventStore
+from vibey.domain.engine.ledger import EventKind, Provenance
+from vibey.domain.engine.phase import Phase
+from vibey.infrastructure.engine.db.failover_store import FAILOVER_KINDS, PostgresFailoverStore
+from vibey.infrastructure.engine.db.interfaces.failover_store_interface import (
     PostgresFailoverStoreInterface,
 )
 

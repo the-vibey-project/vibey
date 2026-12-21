@@ -14,10 +14,10 @@ from typing import Any
 import pytest
 
 from tests.fakes.recording_opener import RecordingOpener
-from vibey.domain.config import DEFAULT_SURFACE_ADAPTER_TIMEOUT_SECONDS
-from vibey.infrastructure.blob.garage import GarageBlobAdapter
-from vibey.infrastructure.bus.rabbitmq import RabbitMqBusAdapter
-from vibey.infrastructure.files.nextcloud import NextcloudFilesAdapter
+from vibey.domain.engine.config import DEFAULT_SURFACE_ADAPTER_TIMEOUT_SECONDS
+from vibey.infrastructure.engine.blob.garage import GarageBlobAdapter
+from vibey.infrastructure.engine.bus.rabbitmq import RabbitMqBusAdapter
+from vibey.infrastructure.engine.files.nextcloud import NextcloudFilesAdapter
 
 
 async def _nextcloud(adapter: NextcloudFilesAdapter) -> None:

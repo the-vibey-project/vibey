@@ -8,9 +8,9 @@ from typing import Any
 
 import pytest
 
-from vibey.domain.config import DEFAULT_SURFACE_ADAPTER_TIMEOUT_SECONDS
-from vibey.infrastructure.files.nextcloud import NextcloudFilesAdapter
-from vibey.infrastructure.secrets.openbao import OpenBaoSecretsAdapter
+from vibey.domain.engine.config import DEFAULT_SURFACE_ADAPTER_TIMEOUT_SECONDS
+from vibey.infrastructure.engine.files.nextcloud import NextcloudFilesAdapter
+from vibey.infrastructure.engine.secrets.openbao import OpenBaoSecretsAdapter
 
 
 class _Response:

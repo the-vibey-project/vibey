@@ -16,8 +16,8 @@ from typing import Any
 
 import yaml
 
-from vibey.domain.remote_command import RemoteCommand
-from vibey.infrastructure.workflows.gh_workflows import RESULT_ARTIFACT, RESULT_FILE
+from vibey.domain.engine.remote_command import RemoteCommand
+from vibey.infrastructure.engine.workflows.gh_workflows import RESULT_ARTIFACT, RESULT_FILE
 
 WORKFLOW = Path(__file__).resolve().parents[2] / ".github" / "workflows" / "vibey-remote.yml"
 

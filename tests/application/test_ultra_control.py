@@ -9,14 +9,14 @@ from uuid import UUID, uuid4
 import pytest
 
 from tests.application.test_project_budget import _Ledger, _project, _Projects
-from vibey.application.interfaces import UltraControlServiceInterface, UltraControlStore
-from vibey.application.ultra_control import UltraControlService
-from vibey.domain.engine import EngineId
-from vibey.domain.errors import InvalidBudgetChange, UnknownProject
-from vibey.domain.ledger import EventKind, LedgerEvent, Provenance, digest_event
-from vibey.domain.phase import Phase
-from vibey.domain.queue_priority import Caller
-from vibey.domain.ultra import NO_CAP_PHRASE
+from vibey.application.engine.interfaces import UltraControlServiceInterface, UltraControlStore
+from vibey.application.engine.ultra_control import UltraControlService
+from vibey.domain.engine.engine import EngineId
+from vibey.domain.engine.errors import InvalidBudgetChange, UnknownProject
+from vibey.domain.engine.ledger import EventKind, LedgerEvent, Provenance, digest_event
+from vibey.domain.engine.phase import Phase
+from vibey.domain.engine.queue_priority import Caller
+from vibey.domain.engine.ultra import NO_CAP_PHRASE
 
 NOW = datetime(2026, 9, 25, 12, tzinfo=UTC)
 

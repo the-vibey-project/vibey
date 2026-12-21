@@ -4,11 +4,11 @@ from uuid import UUID, uuid4
 
 import asyncpg
 
-from vibey.application.design import DesignEvent
-from vibey.domain.engine import EngineId
-from vibey.domain.ledger import EventKind, Provenance, UnrecognizedEventKind, digest_event
-from vibey.infrastructure.db.design_ledger import PostgresDesignLedger
-from vibey.infrastructure.db.ledger_repository import PostgresLedgerRepository
+from vibey.application.engine.design import DesignEvent
+from vibey.domain.engine.engine import EngineId
+from vibey.domain.engine.ledger import EventKind, Provenance, UnrecognizedEventKind, digest_event
+from vibey.infrastructure.engine.db.design_ledger import PostgresDesignLedger
+from vibey.infrastructure.engine.db.ledger_repository import PostgresLedgerRepository
 
 
 async def test_design_events_round_trip_through_real_append_only_ledger(

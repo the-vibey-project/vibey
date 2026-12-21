@@ -4,14 +4,14 @@ from collections.abc import AsyncIterator
 from pathlib import Path
 from uuid import uuid4
 
-from vibey.application.dto import RunSpec
-from vibey.domain.effort import Effort
-from vibey.domain.engine import IsolationLevel
-from vibey.domain.ledger import EventKind
-from vibey.domain.phase import Phase
-from vibey.infrastructure.engines.descriptors import ALL_DESCRIPTORS, CLAUDELOOP
-from vibey.infrastructure.engines.scripted import ScriptedEngine
-from vibey.infrastructure.engines.tailer import (
+from vibey.application.engine.dto import RunSpec
+from vibey.domain.engine.effort import Effort
+from vibey.domain.engine.engine import IsolationLevel
+from vibey.domain.engine.ledger import EventKind
+from vibey.domain.engine.phase import Phase
+from vibey.infrastructure.engine.engines.descriptors import ALL_DESCRIPTORS, CLAUDELOOP
+from vibey.infrastructure.engine.engines.scripted import ScriptedEngine
+from vibey.infrastructure.engine.engines.tailer import (
     translate_event,
     translate_run_iter,
 )
@@ -209,7 +209,7 @@ async def test_snapshot_returns_none_when_latest_json_missing(tmp_path: Path) ->
 
 async def test_attribute_returns_a_failure_class(tmp_path: Path) -> None:
     engine = ScriptedEngine(descriptor=CLAUDELOOP, base_dir=tmp_path)
-    from vibey.domain.job import FailureClass
+    from vibey.domain.engine.job import FailureClass
 
     fc = engine.attribute(1, "something went wrong")
     assert isinstance(fc, FailureClass)
@@ -218,7 +218,7 @@ async def test_attribute_returns_a_failure_class(tmp_path: Path) -> None:
 def test_translate_event_returns_none_on_unknown_kind() -> None:
     from datetime import UTC, datetime
 
-    from vibey.application.dto import EngineEvent
+    from vibey.application.engine.dto import EngineEvent
 
     event = EngineEvent(kind="TotallyUnknownKind", at=datetime.now(UTC), payload={})
     result = translate_event(
@@ -234,7 +234,7 @@ def test_translate_event_returns_none_on_unknown_kind() -> None:
 
 
 async def test_scripted_available_run_factory(tmp_path: Path) -> None:
-    from vibey.infrastructure.engines.scripted import scripted_available_run
+    from vibey.infrastructure.engine.engines.scripted import scripted_available_run
 
     engine = scripted_available_run(CLAUDELOOP, tmp_path)
     assert isinstance(engine, ScriptedEngine)
@@ -242,7 +242,7 @@ async def test_scripted_available_run_factory(tmp_path: Path) -> None:
 
 
 def test_unknown_event_kind_stores_kind_and_formats_message() -> None:
-    from vibey.infrastructure.engines.tailer import UnknownEventKind
+    from vibey.infrastructure.engine.engines.tailer import UnknownEventKind
 
     err = UnknownEventKind("BrandNewKind")
     assert err.kind == "BrandNewKind"
@@ -252,7 +252,7 @@ def test_unknown_event_kind_stores_kind_and_formats_message() -> None:
 async def test_translate_run_iter_skips_unrecognized_kinds() -> None:
     from datetime import UTC, datetime
 
-    from vibey.application.dto import EngineEvent
+    from vibey.application.engine.dto import EngineEvent
 
     async def _mixed_events() -> AsyncIterator[EngineEvent]:
         yield EngineEvent(kind="SessionSeeded", at=datetime.now(UTC), payload={})

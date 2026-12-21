@@ -9,8 +9,8 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from vibey.domain.budget import BudgetLedger
-from vibey.domain.effort import (
+from vibey.domain.engine.budget import BudgetLedger
+from vibey.domain.engine.effort import (
     BUILD_LADDER,
     BUILD_LADDER_EXHAUSTED,
     PHASE_BASE_EFFORT,
@@ -18,12 +18,12 @@ from vibey.domain.effort import (
     effort_for_attempt,
     triage_required_effort,
 )
-from vibey.domain.engine import EngineId
-from vibey.domain.interfaces.ultra_interface import UltraPassInterface, UltraPolicyInterface
-from vibey.domain.ledger import EventKind, LedgerEvent, Provenance, digest_event
-from vibey.domain.phase import Phase
-from vibey.domain.review import Ambiguity, FindingRef, Severity
-from vibey.domain.ultra import (
+from vibey.domain.engine.engine import EngineId
+from vibey.domain.engine.interfaces.ultra_interface import UltraPassInterface, UltraPolicyInterface
+from vibey.domain.engine.ledger import EventKind, LedgerEvent, Provenance, digest_event
+from vibey.domain.engine.phase import Phase
+from vibey.domain.engine.review import Ambiguity, FindingRef, Severity
+from vibey.domain.engine.ultra import (
     NO_CAP_PHRASE,
     ULTRA_PAYLOAD_KEY,
     ULTRA_POLICY,

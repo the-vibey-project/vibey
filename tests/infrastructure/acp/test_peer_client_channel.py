@@ -12,13 +12,13 @@ from typing import Any
 
 import pytest
 from acp.schema import RequestPermissionRequest, SessionNotification
-from vibey_runners.common.jsonrpc.codec import CODEC
-from vibey_runners.common.jsonrpc.errors import PeerCancelled, PeerClosed, RpcError
-from vibey_runners.common.jsonrpc.peer import JsonRpcPeer
 
 from tests.domain.acp.acp_wire import assert_wire_exact
-from vibey.application.acp.interfaces.client_channel_interface import ClientChannelInterface
-from vibey.infrastructure.acp.peer_client_channel import PeerClientChannel
+from vibey.application.engine.acp.interfaces.client_channel_interface import ClientChannelInterface
+from vibey.infrastructure.engine.acp.peer_client_channel import PeerClientChannel
+from vibey.jsonrpc.runners.codec import CODEC
+from vibey.jsonrpc.runners.errors import PeerCancelled, PeerClosed, RpcError
+from vibey.jsonrpc.runners.peer import JsonRpcPeer
 
 TOOL_CALL = {"toolCallId": "t1-1", "title": "Answer a gate", "kind": "other", "status": "pending"}
 OPTIONS = [
@@ -71,7 +71,7 @@ def test_the_channel_satisfies_the_application_port() -> None:
 def test_attach_is_declared_by_the_channels_own_interface() -> None:
     """SP-ACP Task 3 review B-9: `attach`, which the CLI calls, is declared beside the class
     by an interface that extends the application port, not only on the concrete class."""
-    from vibey.infrastructure.acp.interfaces.peer_client_channel_interface import (
+    from vibey.infrastructure.engine.acp.interfaces.peer_client_channel_interface import (
         PeerClientChannelInterface,
     )
 

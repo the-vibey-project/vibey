@@ -6,12 +6,12 @@ from pathlib import Path
 
 import pytest
 
-from vibey.domain.effort import Effort
-from vibey.domain.spec import AcceptanceCriterion, DesignSpec
-from vibey.infrastructure.engines.claudeloop_decompose import ClaudeLoopWorkPlanProducer
-from vibey.infrastructure.engines.claudeloop_process import ClaudeLoopResult
-from vibey.infrastructure.engines.design_json import WorkPlanDecoder
-from vibey.infrastructure.engines.interfaces import WorkPlanDecoderInterface
+from vibey.domain.engine.effort import Effort
+from vibey.domain.engine.spec import AcceptanceCriterion, DesignSpec
+from vibey.infrastructure.engine.engines.claudeloop_decompose import ClaudeLoopWorkPlanProducer
+from vibey.infrastructure.engine.engines.claudeloop_process import ClaudeLoopResult
+from vibey.infrastructure.engine.engines.design_json import WorkPlanDecoder
+from vibey.infrastructure.engine.engines.interfaces import WorkPlanDecoderInterface
 
 
 class FakeProcess:
@@ -314,7 +314,7 @@ def test_the_shared_decoder_reports_an_empty_plan_rather_than_indexing_it() -> N
 async def test_the_decomposer_asks_its_process_for_the_isolation_it_was_given(
     tmp_path: Path,
 ) -> None:
-    from vibey.domain.engine import IsolationLevel
+    from vibey.domain.engine.engine import IsolationLevel
 
     process = FakeProcess(["not json"])
     producer = ClaudeLoopWorkPlanProducer(

@@ -7,16 +7,16 @@ from collections.abc import Mapping
 
 import pytest
 
-from vibey.domain.effort import Effort
-from vibey.domain.errors import ModelAnswerRejected
-from vibey.domain.spec import AcceptanceCriterion, DesignSpec
-from vibey.infrastructure.engines.design_json import WorkPlanDecoder
-from vibey.infrastructure.engines.gptossloop_decompose import (
+from vibey.domain.engine.effort import Effort
+from vibey.domain.engine.errors import ModelAnswerRejected
+from vibey.domain.engine.spec import AcceptanceCriterion, DesignSpec
+from vibey.infrastructure.engine.engines.design_json import WorkPlanDecoder
+from vibey.infrastructure.engine.engines.gptossloop_decompose import (
     DECOMPOSE_SYSTEM,
     PLACE_SYSTEM,
     GptossloopWorkPlanProducer,
 )
-from vibey.infrastructure.engines.interfaces import (
+from vibey.infrastructure.engine.engines.interfaces import (
     GptossloopWorkPlanProducerInterface,
     OllamaChatClientInterface,
     WorkPlanDecoderInterface,

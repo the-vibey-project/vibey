@@ -12,8 +12,8 @@ from uuid import UUID, uuid4
 
 import pytest
 
-from vibey.application.dto import HumanGateRecord, ProjectRecord
-from vibey.application.operator_projection import (
+from vibey.application.engine.dto import HumanGateRecord, ProjectRecord
+from vibey.application.engine.operator_projection import (
     MAX_MESSAGE,
     SurfaceComponent,
     plan_answers,
@@ -23,7 +23,7 @@ from vibey.application.operator_projection import (
     surface_conditions,
     surface_status,
 )
-from vibey.domain.phase import Phase
+from vibey.domain.engine.phase import Phase
 
 
 def _project(phase: Phase = Phase.BUILD, cycle: int = 1) -> ProjectRecord:

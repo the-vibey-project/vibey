@@ -16,9 +16,9 @@ from tests.application.test_gate_notices import (
     _project,
     _Projects,
 )
-from vibey.application.dto import GateAnswerOutcome
-from vibey.application.gate_timeouts import GATE_TIMEOUT_ACTOR, GateTimeoutSweep
-from vibey.application.interfaces import GateTimeoutSweepInterface
+from vibey.application.engine.dto import GateAnswerOutcome
+from vibey.application.engine.gate_timeouts import GATE_TIMEOUT_ACTOR, GateTimeoutSweep
+from vibey.application.engine.interfaces import GateTimeoutSweepInterface
 
 DECLARED = {"human_gates": {"timeout_defaults": {"choice": 60}}}
 

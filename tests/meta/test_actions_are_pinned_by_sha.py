@@ -18,7 +18,7 @@ collection contract.
 import tomllib
 from pathlib import Path
 
-from vibey_gh.pin_actions import PinActions
+from vibey.infrastructure.gh.pin_actions import PinActions
 
 REPO = Path(__file__).resolve().parents[2]
 CEILING = REPO / "tests/meta/unpinned_actions.toml"

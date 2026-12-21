@@ -19,13 +19,13 @@ from pathlib import Path
 import pytest
 
 from vibey import __version__
-from vibey.domain.host_tools import HubCall
-from vibey.domain.hub_scope import AGENT_DEFAULT_SCOPES, HubScope
-from vibey.infrastructure.mcp.hub_gateway import (
+from vibey.domain.engine.host_tools import HubCall
+from vibey.domain.engine.hub_scope import AGENT_DEFAULT_SCOPES, HubScope
+from vibey.infrastructure.engine.mcp.hub_gateway import (
     HubGatewayError,
     HubGatewayResponse,
 )
-from vibey.infrastructure.mcp.stdio_server import MCP_STDIO_SERVER, McpStdioServer
+from vibey.infrastructure.engine.mcp.stdio_server import MCP_STDIO_SERVER, McpStdioServer
 
 GOLDEN = Path(__file__).parent / "golden" / "mcp_transcript.jsonl"
 _OK = HubGatewayResponse(200, '[{"id":"1"}]', True)

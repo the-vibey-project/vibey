@@ -18,9 +18,9 @@ from tests.cli.test_projects_and_gates_cli import (
     _raise,
     _run,
 )
-from vibey.bootstrap import build_app
-from vibey.cli.errors import EXIT_BLOCKED
-from vibey.domain.ledger import EventKind
+from vibey.bootstrap.engine.bootstrap import build_app
+from vibey.cli.engine.errors import EXIT_BLOCKED
+from vibey.domain.engine.ledger import EventKind
 
 pytestmark = pytest.mark.integration
 

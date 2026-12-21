@@ -2,11 +2,11 @@
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
-from vibey.domain.correlation import DeliveryCorrelation
-from vibey.domain.engine import EngineId
-from vibey.domain.ledger import EventKind, LedgerEvent, Provenance, digest_event
-from vibey.domain.phase import Phase
-from vibey.domain.projections import (
+from vibey.domain.engine.correlation import DeliveryCorrelation
+from vibey.domain.engine.engine import EngineId
+from vibey.domain.engine.ledger import EventKind, LedgerEvent, Provenance, digest_event
+from vibey.domain.engine.phase import Phase
+from vibey.domain.engine.projections import (
     answer_why_question,
     build_cost_report,
     build_decision_log,

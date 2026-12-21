@@ -5,11 +5,11 @@ from pathlib import Path
 
 import pytest
 
-from vibey.infrastructure.container.egress_gate_lifecycle import DockerRunner
-from vibey.infrastructure.container.interfaces.container_interfaces import GateEndpoint
-from vibey.infrastructure.vm.config import VmConfig, VmRuntimeError, VmSpec
-from vibey.infrastructure.vm.interfaces.vm_interfaces import VmRuntimeInterface
-from vibey.infrastructure.vm.lima_runtime import LimaRuntime
+from vibey.infrastructure.engine.container.egress_gate_lifecycle import DockerRunner
+from vibey.infrastructure.engine.container.interfaces.container_interfaces import GateEndpoint
+from vibey.infrastructure.engine.vm.config import VmConfig, VmRuntimeError, VmSpec
+from vibey.infrastructure.engine.vm.interfaces.vm_interfaces import VmRuntimeInterface
+from vibey.infrastructure.engine.vm.lima_runtime import LimaRuntime
 
 
 class FakeLima:

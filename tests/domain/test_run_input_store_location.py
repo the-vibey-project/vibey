@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 
-from vibey.domain.run_input import InputStoreLocation, RunInputsSettings
+from vibey.domain.engine.run_input import InputStoreLocation, RunInputsSettings
 
 SEAWEED: dict[str, Any] = {
     "store": "seaweedfs",

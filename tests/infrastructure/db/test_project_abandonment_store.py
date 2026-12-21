@@ -18,26 +18,26 @@ from uuid import UUID
 import asyncpg
 import pytest
 
-from vibey.application.dto import HumanGateRecord, HumanGateRequest, ProjectRecord
-from vibey.domain.errors import AbandonmentRefused, GateAlreadyAnswered, UnknownProject
-from vibey.domain.job import JobState
-from vibey.domain.ledger import EventKind, Provenance
-from vibey.domain.phase import Phase
-from vibey.infrastructure.db.human_gate_repository import PostgresHumanGateRepository
-from vibey.infrastructure.db.interfaces import (
+from vibey.application.engine.dto import HumanGateRecord, HumanGateRequest, ProjectRecord
+from vibey.domain.engine.errors import AbandonmentRefused, GateAlreadyAnswered, UnknownProject
+from vibey.domain.engine.job import JobState
+from vibey.domain.engine.ledger import EventKind, Provenance
+from vibey.domain.engine.phase import Phase
+from vibey.infrastructure.engine.db.human_gate_repository import PostgresHumanGateRepository
+from vibey.infrastructure.engine.db.interfaces import (
     GateWithdrawnDraftBuilderInterface,
     PostgresProjectAbandonmentStoreInterface,
     ProjectTransitionOnConnectionInterface,
 )
-from vibey.infrastructure.db.job_repository import PostgresJobRepository
-from vibey.infrastructure.db.ledger_repository import PostgresLedgerRepository
-from vibey.infrastructure.db.project_abandonment_store import (
+from vibey.infrastructure.engine.db.job_repository import PostgresJobRepository
+from vibey.infrastructure.engine.db.ledger_repository import PostgresLedgerRepository
+from vibey.infrastructure.engine.db.project_abandonment_store import (
     GATE_WITHDRAWN_DRAFTS,
     PostgresProjectAbandonmentStore,
 )
-from vibey.infrastructure.db.project_repository import PostgresProjectRepository
-from vibey.infrastructure.engines.loop_events import LOOP_EVENT_MAP
-from vibey.infrastructure.engines.tailer import LedgerEventDraft
+from vibey.infrastructure.engine.db.project_repository import PostgresProjectRepository
+from vibey.infrastructure.engine.engines.loop_events import LOOP_EVENT_MAP
+from vibey.infrastructure.engine.engines.tailer import LedgerEventDraft
 
 from .test_job_repository import LEASE, _request
 

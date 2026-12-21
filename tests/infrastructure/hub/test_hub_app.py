@@ -18,8 +18,8 @@ import httpx
 import pytest
 from fastapi import FastAPI
 
-from vibey.application.dto import HubPrincipal
-from vibey.domain.errors import (
+from vibey.application.engine.dto import HubPrincipal
+from vibey.domain.engine.errors import (
     GateAlreadyAnswered,
     InvalidActorLabel,
     InvalidAnswer,
@@ -32,22 +32,22 @@ from vibey.domain.errors import (
     UnknownGate,
     UnknownProject,
 )
-from vibey.domain.hub_binding import HUB_BINDING
-from vibey.domain.hub_scope import HUB_SCOPES, NEVER_FROM_THE_HUB, HubForbidden
-from vibey.domain.ledger_query import InvalidLedgerQuery
-from vibey.domain.run_ownership import RunOwnership
-from vibey.infrastructure.hub.app import (
+from vibey.domain.engine.hub_binding import HUB_BINDING
+from vibey.domain.engine.hub_scope import HUB_SCOPES, NEVER_FROM_THE_HUB, HubForbidden
+from vibey.domain.engine.ledger_query import InvalidLedgerQuery
+from vibey.domain.engine.run_ownership import RunOwnership
+from vibey.infrastructure.engine.hub.app import (
     HUB_API_VERSION,
     SECURITY_HEADERS,
     UNKNOWN_RUN,
     HubAppFactory,
 )
-from vibey.infrastructure.hub.authenticator import (
+from vibey.infrastructure.engine.hub.authenticator import (
     FirstOf,
     HubRequest,
     LocalTokenAuthenticator,
 )
-from vibey.infrastructure.hub.interfaces.app_interface import HubAppFactoryInterface
+from vibey.infrastructure.engine.hub.interfaces.app_interface import HubAppFactoryInterface
 
 TOKEN = "t0ken"
 HOST = "127.0.0.1:8765"
@@ -480,7 +480,7 @@ class Remote:
         self.polled: list[str] = []
 
     async def start(self, argv: Any, *, request_id: str | None = None) -> Any:
-        from vibey.domain.remote_command import RemoteCommand
+        from vibey.domain.engine.remote_command import RemoteCommand
 
         if self.error is not None:
             raise self.error
@@ -490,7 +490,7 @@ class Remote:
         return command
 
     async def poll(self, request_id: str) -> Any:
-        from vibey.domain.remote_command import RemoteState, RemoteStatus
+        from vibey.domain.engine.remote_command import RemoteState, RemoteStatus
 
         self.polled.append(request_id)
         return RemoteStatus(request_id, RemoteState.DONE, url="u", exit_code=0, stdout="ok\n")
@@ -745,8 +745,8 @@ async def test_an_empty_command_line_is_refused_before_the_service() -> None:
 async def test_a_refused_command_or_a_github_failure_reads_as_its_status(
     error: str, status: int
 ) -> None:
-    from vibey.domain.remote_command import RemoteCommandRefused
-    from vibey.infrastructure.workflows.gh_workflows import GhWorkflowsError
+    from vibey.domain.engine.remote_command import RemoteCommandRefused
+    from vibey.infrastructure.engine.workflows.gh_workflows import GhWorkflowsError
 
     raised = (
         RemoteCommandRefused("cannot itself carry -w")

@@ -25,22 +25,30 @@ import asyncpg
 import pytest
 
 from tests.db_roles import TestDatabaseRoles
-from vibey.application.dto import EnqueueRequest, JobRecord, ProjectRecord
-from vibey.application.engine_health_service import EngineHealthService
-from vibey.application.engine_selection import RotationRecordingHandler, SelectingEngineProvider
-from vibey.application.engine_selector import EngineSelector
-from vibey.application.interfaces.engine_failover_coordinator_interface import (
+from vibey.application.engine.dto import EnqueueRequest, JobRecord, ProjectRecord
+from vibey.application.engine.engine_health_service import EngineHealthService
+from vibey.application.engine.engine_selection import (
+    RotationRecordingHandler,
+    SelectingEngineProvider,
+)
+from vibey.application.engine.engine_selector import EngineSelector
+from vibey.application.engine.interfaces.engine_failover_coordinator_interface import (
     EngineFailoverWiring,
 )
-from vibey.application.worker import Defer, Outcome
-from vibey.bootstrap import ENGINE_FAILOVER_SEAMS, AppResources, build_app, migrations_dir
-from vibey.domain.effort import Effort
-from vibey.domain.engine import EngineId, JobRequirement
-from vibey.domain.job import idempotency_key
-from vibey.domain.ledger import EventKind
-from vibey.domain.phase import Phase
-from vibey.infrastructure.engines.descriptors import BY_ENGINE_ID
-from vibey.infrastructure.engines.scripted import ScriptedEngine
+from vibey.application.engine.worker import Defer, Outcome
+from vibey.bootstrap.engine.bootstrap import (
+    ENGINE_FAILOVER_SEAMS,
+    AppResources,
+    build_app,
+    migrations_dir,
+)
+from vibey.domain.engine.effort import Effort
+from vibey.domain.engine.engine import EngineId, JobRequirement
+from vibey.domain.engine.job import idempotency_key
+from vibey.domain.engine.ledger import EventKind
+from vibey.domain.engine.phase import Phase
+from vibey.infrastructure.engine.engines.descriptors import BY_ENGINE_ID
+from vibey.infrastructure.engine.engines.scripted import ScriptedEngine
 
 pytestmark = pytest.mark.system
 ROLES = TestDatabaseRoles.from_environ(os.environ)

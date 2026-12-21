@@ -17,13 +17,13 @@ from pathlib import Path
 
 import pytest
 
-from vibey.domain.supervisor import SupervisorPlanner, SupervisorSettings
-from vibey.infrastructure.driver.timer_units import TimerUnitRenderer
-from vibey.infrastructure.interfaces.supervisor_installer_interface import (
+from vibey.domain.engine.supervisor import SupervisorPlanner, SupervisorSettings
+from vibey.infrastructure.engine.driver.timer_units import TimerUnitRenderer
+from vibey.infrastructure.engine.interfaces.supervisor_installer_interface import (
     SupervisorInstallerInterface,
 )
-from vibey.infrastructure.supervisor import SupervisorHost
-from vibey.infrastructure.supervisor_installer import ENV_TEMPLATE, SupervisorInstaller
+from vibey.infrastructure.engine.supervisor import SupervisorHost
+from vibey.infrastructure.engine.supervisor_installer import ENV_TEMPLATE, SupervisorInstaller
 
 
 def _no_manager(argv: Sequence[str]) -> tuple[int, str]:

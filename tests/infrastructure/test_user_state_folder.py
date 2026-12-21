@@ -8,8 +8,10 @@ from pathlib import Path
 
 from platformdirs import user_state_path
 
-from vibey.infrastructure.interfaces.user_state_folder_interface import UserStateFolderInterface
-from vibey.infrastructure.user_state_folder import UserStateFolder
+from vibey.infrastructure.engine.interfaces.user_state_folder_interface import (
+    UserStateFolderInterface,
+)
+from vibey.infrastructure.engine.user_state_folder import UserStateFolder
 
 
 def test_the_folder_is_the_platforms_state_folder_for_vibey() -> None:

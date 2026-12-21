@@ -6,11 +6,11 @@ from uuid import UUID, uuid4
 import asyncpg
 import pytest
 
-from vibey.application.dto import EnqueueRequest
-from vibey.domain.engine import EngineId
-from vibey.domain.job import JobState
-from vibey.domain.phase import Phase
-from vibey.infrastructure.db.job_repository import PostgresJobRepository
+from vibey.application.engine.dto import EnqueueRequest
+from vibey.domain.engine.engine import EngineId
+from vibey.domain.engine.job import JobState
+from vibey.domain.engine.phase import Phase
+from vibey.infrastructure.engine.db.job_repository import PostgresJobRepository
 
 LEASE = timedelta(seconds=30)
 

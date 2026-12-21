@@ -3,9 +3,9 @@
 
 import pytest
 
-from vibey.domain.actor_label import ACTOR_LABELS, ActorLabelPolicy
-from vibey.domain.errors import InvalidActorLabel, InvalidBudgetChange
-from vibey.domain.interfaces import ActorLabelPolicyInterface
+from vibey.domain.engine.actor_label import ACTOR_LABELS, ActorLabelPolicy
+from vibey.domain.engine.errors import InvalidActorLabel, InvalidBudgetChange
+from vibey.domain.engine.interfaces import ActorLabelPolicyInterface
 
 
 def test_the_policy_satisfies_its_interface() -> None:

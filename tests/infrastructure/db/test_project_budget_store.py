@@ -16,22 +16,22 @@ from uuid import UUID, uuid4
 import asyncpg
 import pytest
 
-from vibey.domain.budget_caps import CAP_CHANGE_PLANNER, CapChange, CapField
-from vibey.domain.errors import UnknownProject, WrongPhase
-from vibey.domain.ledger import EventKind
-from vibey.infrastructure.db.interfaces import (
+from vibey.domain.engine.budget_caps import CAP_CHANGE_PLANNER, CapChange, CapField
+from vibey.domain.engine.errors import UnknownProject, WrongPhase
+from vibey.domain.engine.ledger import EventKind
+from vibey.infrastructure.engine.db.interfaces import (
     BudgetCapDraftBuilderInterface,
     PostgresProjectBudgetStoreInterface,
 )
-from vibey.infrastructure.db.ledger_repository import PostgresLedgerRepository
-from vibey.infrastructure.db.project_budget_store import (
+from vibey.infrastructure.engine.db.ledger_repository import PostgresLedgerRepository
+from vibey.infrastructure.engine.db.project_budget_store import (
     _LOCK_PROJECT,
     BUDGET_CAP_DRAFTS,
     PostgresProjectBudgetStore,
 )
-from vibey.infrastructure.db.project_repository import PostgresProjectRepository
-from vibey.infrastructure.engines.loop_events import LOOP_EVENT_MAP
-from vibey.infrastructure.engines.tailer import LedgerEventDraft
+from vibey.infrastructure.engine.db.project_repository import PostgresProjectRepository
+from vibey.infrastructure.engine.engines.loop_events import LOOP_EVENT_MAP
+from vibey.infrastructure.engine.engines.tailer import LedgerEventDraft
 
 AT = datetime(2026, 9, 24, 19, 2, tzinfo=UTC)
 DOLLARS = CapField.MAX_CYCLE_DOLLARS

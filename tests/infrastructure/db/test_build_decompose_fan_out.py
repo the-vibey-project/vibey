@@ -11,15 +11,15 @@ from uuid import UUID
 import asyncpg
 import pytest
 
-from vibey.application.build_decompose_handler import BuildDecomposeHandler
-from vibey.application.dto import EnqueueRequest, JobRecord
-from vibey.application.worker import Success
-from vibey.domain.effort import Effort
-from vibey.domain.job import idempotency_key
-from vibey.domain.phase import Phase
-from vibey.domain.plan import VerificationSpec, WorkItem
-from vibey.domain.spec import AcceptanceCriterion, DesignSpec
-from vibey.infrastructure.db.job_repository import PostgresJobRepository
+from vibey.application.engine.build_decompose_handler import BuildDecomposeHandler
+from vibey.application.engine.dto import EnqueueRequest, JobRecord
+from vibey.application.engine.worker import Success
+from vibey.domain.engine.effort import Effort
+from vibey.domain.engine.job import idempotency_key
+from vibey.domain.engine.phase import Phase
+from vibey.domain.engine.plan import VerificationSpec, WorkItem
+from vibey.domain.engine.spec import AcceptanceCriterion, DesignSpec
+from vibey.infrastructure.engine.db.job_repository import PostgresJobRepository
 
 LEASE = timedelta(seconds=30)
 

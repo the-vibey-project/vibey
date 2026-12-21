@@ -18,7 +18,7 @@ from xml.sax.saxutils import escape
 
 import httpx
 
-from vibey.infrastructure.blob.s3_request_signer import S3RequestSigner
+from vibey.infrastructure.engine.blob.s3_request_signer import S3RequestSigner
 
 ENDPOINT = "https://files.example.test:8333"
 BUCKET = "vibey-inputs"

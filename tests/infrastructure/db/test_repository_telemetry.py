@@ -12,14 +12,14 @@ from uuid import UUID
 import asyncpg
 import pytest
 
-from vibey.application.dto import EnqueueRequest, HumanGateRequest
-from vibey.domain.errors import VibeyError
-from vibey.domain.ledger import EventKind, Provenance, digest_event
-from vibey.domain.phase import Phase
-from vibey.infrastructure.db.human_gate_repository import PostgresHumanGateRepository
-from vibey.infrastructure.db.job_repository import PostgresJobRepository
-from vibey.infrastructure.db.ledger_repository import PostgresLedgerRepository
-from vibey.infrastructure.engines.tailer import LedgerEventDraft
+from vibey.application.engine.dto import EnqueueRequest, HumanGateRequest
+from vibey.domain.engine.errors import VibeyError
+from vibey.domain.engine.ledger import EventKind, Provenance, digest_event
+from vibey.domain.engine.phase import Phase
+from vibey.infrastructure.engine.db.human_gate_repository import PostgresHumanGateRepository
+from vibey.infrastructure.engine.db.job_repository import PostgresJobRepository
+from vibey.infrastructure.engine.db.ledger_repository import PostgresLedgerRepository
+from vibey.infrastructure.engine.engines.tailer import LedgerEventDraft
 
 EXPIRED = timedelta(seconds=-1)
 

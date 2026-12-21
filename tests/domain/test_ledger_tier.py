@@ -2,8 +2,8 @@
 
 import pytest
 
-from vibey.domain.interfaces.ledger_tier_interface import TierConfigInterface
-from vibey.domain.ledger_tier import TierConfig
+from vibey.domain.engine.interfaces.ledger_tier_interface import TierConfigInterface
+from vibey.domain.engine.ledger_tier import TierConfig
 
 
 def test_tier_config_satisfies_its_interface() -> None:

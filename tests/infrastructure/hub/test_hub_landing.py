@@ -12,8 +12,8 @@ import hashlib
 import re
 
 from tests.infrastructure.hub.test_hub_app import HOST, SECURITY_HEADERS, _app, _client
-from vibey.infrastructure.hub.interfaces.landing_interface import HubLandingPageInterface
-from vibey.infrastructure.hub.landing import HUB_LANDING_PAGE, STYLE, HubLandingPage
+from vibey.infrastructure.engine.hub.interfaces.landing_interface import HubLandingPageInterface
+from vibey.infrastructure.engine.hub.landing import HUB_LANDING_PAGE, STYLE, HubLandingPage
 
 CSP = "content-security-policy"
 

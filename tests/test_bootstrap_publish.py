@@ -3,7 +3,7 @@
 
 from datetime import timedelta
 
-from vibey.bootstrap import lease_for_kind
+from vibey.bootstrap.engine.bootstrap import lease_for_kind
 
 
 def test_publishing_has_a_lease_longer_than_the_default_for_its_network_calls() -> None:

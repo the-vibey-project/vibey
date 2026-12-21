@@ -6,7 +6,7 @@ from uuid import uuid4
 
 import pytest
 
-from vibey.infrastructure.notify import (
+from vibey.infrastructure.engine.notify import (
     NotificationEvent,
     NotificationKind,
     NotificationService,

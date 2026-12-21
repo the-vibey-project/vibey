@@ -28,20 +28,20 @@ from tests.infrastructure.web.session_hub_fakes import (
     replace_token,
     token_file,
 )
-from vibey.application.dto import WebHit
-from vibey.domain.config import ConfigError
-from vibey.domain.web_tools import WebToolSettings
-from vibey.infrastructure.mcp.hub_gateway import WEB_TIMEOUT_MARGIN
-from vibey.infrastructure.web.interfaces.session_hub_client_interface import (
+from vibey.application.engine.dto import WebHit
+from vibey.domain.engine.config import ConfigError
+from vibey.domain.engine.web_tools import WebToolSettings
+from vibey.infrastructure.engine.mcp.hub_gateway import WEB_TIMEOUT_MARGIN
+from vibey.infrastructure.engine.web.interfaces.session_hub_client_interface import (
     SessionHubClientInterface,
 )
-from vibey.infrastructure.web.search import DEFAULT_TIMEOUT_SECONDS
-from vibey.infrastructure.web.session import (
+from vibey.infrastructure.engine.web.search import DEFAULT_TIMEOUT_SECONDS
+from vibey.infrastructure.engine.web.session import (
     HUB_URL_VARIABLE,
     TOKEN_FILE_VARIABLE,
     SessionWebAccess,
 )
-from vibey.infrastructure.web.session_hub_client import SessionHubClient, SessionHubError
+from vibey.infrastructure.engine.web.session_hub_client import SessionHubClient, SessionHubError
 
 pytestmark = pytest.mark.skipif(os.name != "posix", reason="token file modes are POSIX")
 
@@ -228,7 +228,7 @@ def test_the_default_certificate_is_the_persons_own_hubs(
     config = tmp_path / "vibey.toml"
     config.write_text(f"[hub]\nstate_dir = '{state}'\n")
     monkeypatch.setattr(
-        "vibey.infrastructure.web.session_hub_client.personal_config", lambda: config
+        "vibey.infrastructure.engine.web.session_hub_client.personal_config", lambda: config
     )
     monkeypatch.chdir(tmp_path)
     seen: list[Path] = []
@@ -240,7 +240,9 @@ def test_the_default_certificate_is_the_persons_own_hubs(
         def client_context(self) -> ssl.SSLContext:
             return ssl.create_default_context()
 
-    monkeypatch.setattr("vibey.infrastructure.web.session_hub_client.HubCertificate", Certificate)
+    monkeypatch.setattr(
+        "vibey.infrastructure.engine.web.session_hub_client.HubCertificate", Certificate
+    )
 
     assert isinstance(SessionHubClient.own_certificate(), ssl.SSLContext)
     assert seen == [state]
@@ -273,7 +275,7 @@ def test_the_default_web_settings_are_the_persons_own(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(
-        "vibey.infrastructure.web.session_hub_client.own_web_settings",
+        "vibey.infrastructure.engine.web.session_hub_client.own_web_settings",
         lambda: WebToolSettings(timeout_seconds=70.0),
     )
     hub = StubHub()

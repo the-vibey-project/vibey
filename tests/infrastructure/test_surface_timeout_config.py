@@ -5,14 +5,14 @@ from __future__ import annotations
 
 import pytest
 
-from vibey.domain.config import (
+from vibey.domain.engine.config import (
     DEFAULT_SURFACE_ADAPTER_TIMEOUT_SECONDS,
     ConfigError,
     SurfacesConfig,
     load_config_from_string,
 )
-from vibey.domain.interfaces.config_interface import SurfacesConfigInterface
-from vibey.infrastructure.config_loader import apply_env_overrides
+from vibey.domain.engine.interfaces.config_interface import SurfacesConfigInterface
+from vibey.infrastructure.engine.config_loader import apply_env_overrides
 
 _PROJECT = '[project]\nname = "x"\n'
 

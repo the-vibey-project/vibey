@@ -7,15 +7,15 @@ from collections.abc import Mapping
 
 import pytest
 
-from vibey.domain.config import ConfigError
-from vibey.domain.errors import OutputBudgetExhausted
-from vibey.domain.job import FailureClass
-from vibey.domain.sovereign_model import DEFAULT_SOVEREIGN_TAG
-from vibey.infrastructure.engines.interfaces import (
+from vibey.domain.engine.config import ConfigError
+from vibey.domain.engine.errors import OutputBudgetExhausted
+from vibey.domain.engine.job import FailureClass
+from vibey.domain.engine.sovereign_model import DEFAULT_SOVEREIGN_TAG
+from vibey.infrastructure.engine.engines.interfaces import (
     OllamaChatClientInterface,
     OllamaTransportInterface,
 )
-from vibey.infrastructure.engines.ollama_chat import (
+from vibey.infrastructure.engine.engines.ollama_chat import (
     DEFAULT_OLLAMA_CONTEXT,
     DEFAULT_OLLAMA_MODEL,
     DEFAULT_OLLAMA_TIMEOUT,

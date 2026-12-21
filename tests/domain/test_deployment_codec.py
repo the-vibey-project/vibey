@@ -7,7 +7,7 @@ import json
 
 import pytest
 
-from vibey.domain.deployment import (
+from vibey.domain.engine.deployment import (
     AzureTargetScope,
     CostBoundary,
     DeploymentSpec,
@@ -16,14 +16,14 @@ from vibey.domain.deployment import (
     TopologyConfig,
     VerificationContract,
 )
-from vibey.domain.deployment_codec import (
+from vibey.domain.engine.deployment_codec import (
     DEPLOYMENT_SPEC_CODEC,
     DeploymentSpecCodec,
     InvalidDeploymentPayload,
 )
-from vibey.domain.errors import VibeyError
-from vibey.domain.interfaces import DeploymentSpecCodecInterface
-from vibey.domain.ledger import digest_event
+from vibey.domain.engine.errors import VibeyError
+from vibey.domain.engine.interfaces import DeploymentSpecCodecInterface
+from vibey.domain.engine.ledger import digest_event
 
 CODEC = DeploymentSpecCodec()
 

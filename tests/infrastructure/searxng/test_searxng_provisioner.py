@@ -8,18 +8,18 @@ from pathlib import Path
 
 import pytest
 
-from vibey.application.acp.interfaces.searxng_provisioner_interface import (
+from vibey.application.engine.acp.interfaces.searxng_provisioner_interface import (
     SearxngProvisionerInterface,
 )
-from vibey.domain.searxng import SEARXNG_IMAGE
-from vibey.infrastructure.searxng.container_runtime import (
+from vibey.domain.engine.searxng import SEARXNG_IMAGE
+from vibey.infrastructure.engine.searxng.container_runtime import (
     ContainerRuntime,
     RuntimeOutcome,
     RuntimeProblem,
     RuntimeRefusal,
 )
-from vibey.infrastructure.searxng.searxng_files import SearxngFiles
-from vibey.infrastructure.searxng.searxng_provisioner import SearxngProvisioner
+from vibey.infrastructure.engine.searxng.searxng_files import SearxngFiles
+from vibey.infrastructure.engine.searxng.searxng_provisioner import SearxngProvisioner
 
 RUNTIME = "/opt/homebrew/bin/podman"
 _REAL_CONNECTS = SearxngProvisioner.__dict__["_connects"]
@@ -369,7 +369,7 @@ EARLIER = "docker.io/searxng/searxng@sha256:" + "ab" * 32
 
 def _installed_earlier(tmp_path: Path) -> str:
     """What an earlier vibey, pinning `EARLIER`, wrote; its marker."""
-    from vibey.domain.searxng import SearxngPlan
+    from vibey.domain.engine.searxng import SearxngPlan
 
     earlier = SearxngFiles(tmp_path / "searxng", plan=SearxngPlan(pinned=EARLIER))
     return earlier.ensure(
@@ -494,7 +494,7 @@ def test_doctor_says_how_to_fix_a_recorded_runtime_that_is_gone(tmp_path: Path) 
 def test_the_remedy_follows_the_cause_and_gone_is_told_apart(tmp_path: Path) -> None:
     """Review 1 S-3: a runtime that is gone can be put back or replaced; one that is there but
     refused may still run the old container, so that is said first."""
-    from vibey.infrastructure.searxng.searxng_provisioner import (
+    from vibey.infrastructure.engine.searxng.searxng_provisioner import (
         RUNTIME_GONE_REMEDY,
         RUNTIME_REFUSED_REMEDY,
     )
@@ -519,7 +519,7 @@ def test_gone_is_told_apart_by_the_reason_never_by_the_wording(tmp_path: Path) -
     """Review 2 N2-5: the remedy and `runtime_gone` follow `vet`'s typed reason. A refusal whose
     text happens to end as a gone one's does (a runtime named so), but whose reason is another,
     is never taken for gone."""
-    from vibey.infrastructure.searxng.searxng_provisioner import RUNTIME_REFUSED_REMEDY
+    from vibey.infrastructure.engine.searxng.searxng_provisioner import RUNTIME_REFUSED_REMEDY
 
     runtime = Runtime()
     provisioner = _provisioner(tmp_path, runtime)

@@ -1,7 +1,7 @@
 """The arms: how each method turns a case into model requests and a verdict.
 
 Research code. Everything a production request carries is built by production's own code
-(`vibey_gh.local_review`): the chunker, the source excerpts, the prompts, the check-code
+(`vibey.infrastructure.gh.local_review`): the chunker, the source excerpts, the prompts, the check-code
 seal and the answer validation. What an arm changes is said where it changes it.
 """
 
@@ -23,9 +23,10 @@ from typing import Any
 
 from cases import Case
 from client import Model
-from vibey_gh import local_review as lr
-from vibey_gh import review_outcome as oc
-from vibey_gh.review_canary import CanaryScorer, ReviewCanary
+
+from vibey.infrastructure.gh import local_review as lr
+from vibey.infrastructure.gh import review_outcome as oc
+from vibey.infrastructure.gh.review_canary import CanaryScorer, ReviewCanary
 
 
 def pinned_settings() -> dict[str, Any]:
@@ -39,7 +40,8 @@ def pinned_settings() -> dict[str, Any]:
     drift before the first request after it.
     """
     from corpus import CORPUS
-    from vibey_gh.config import load_config
+
+    from vibey.infrastructure.gh.config import load_config
 
     now = ReviewCanary.settings(load_config())
     registered = json.loads((CORPUS / "hosts.json").read_text())["production_settings"]
@@ -766,7 +768,7 @@ def score(case: Case, verdict: dict[str, Any] | None, code: str) -> dict[str, An
     """The canary's own scorer and matching rule, on a case of ours."""
     built = case.built
     if built is None:  # a host control: build a stand-in with no planted lines
-        from vibey_gh.interfaces.review_canary_interface import BuiltCase, CanaryCase
+        from vibey.infrastructure.gh.interfaces.review_canary_interface import BuiltCase, CanaryCase
 
         cc = CanaryCase(
             id=case.case_id,
@@ -800,7 +802,7 @@ class ProductionPart:
         self.model = model
         self.options = options or {}
         self.offline = offline
-        from vibey_gh.fit import ContextSizer
+        from vibey.infrastructure.gh.fit import ContextSizer
 
         self.settings = pinned_settings()
         st = self.settings

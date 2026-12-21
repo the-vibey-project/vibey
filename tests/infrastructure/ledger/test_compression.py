@@ -1,7 +1,7 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 
-from vibey.infrastructure.ledger.compression import DEFAULT_CODEC, ZlibCodec
-from vibey.infrastructure.ledger.interfaces.compression_interface import (
+from vibey.infrastructure.engine.ledger.compression import DEFAULT_CODEC, ZlibCodec
+from vibey.infrastructure.engine.ledger.interfaces.compression_interface import (
     CompressionCodecInterface,
 )
 

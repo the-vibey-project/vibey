@@ -5,9 +5,9 @@ from __future__ import annotations
 
 import pytest
 
-from vibey.domain.host_clients import HOST_CLIENT_CATALOG, HostClientSpec
-from vibey.domain.interfaces.llm_tooling_interface import LlmToolingInterface
-from vibey.domain.llm_tooling import (
+from vibey.domain.engine.host_clients import HOST_CLIENT_CATALOG, HostClientSpec
+from vibey.domain.engine.interfaces.llm_tooling_interface import LlmToolingInterface
+from vibey.domain.engine.llm_tooling import (
     LLM_TOOLING,
     PLUGIN_COMMANDS,
     SURFACES,

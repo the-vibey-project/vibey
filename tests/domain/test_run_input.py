@@ -9,8 +9,8 @@ import dataclasses
 
 import pytest
 
-from vibey.domain.interfaces.run_input_interface import RunInputRuleInterface
-from vibey.domain.run_input import (
+from vibey.domain.engine.interfaces.run_input_interface import RunInputRuleInterface
+from vibey.domain.engine.run_input import (
     INPUT_KINDS,
     NAME_MAX_BYTES,
     RUN_INPUT_RULE,

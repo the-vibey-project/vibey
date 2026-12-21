@@ -21,10 +21,12 @@ from typing import Any
 import pytest
 
 from tests.fakes.smtp import InMemorySmtpServer
-from vibey.domain.config import DEFAULT_SURFACE_ADAPTER_TIMEOUT_SECONDS
-from vibey.infrastructure.email.forward_email import STDLIB_SMTP, ForwardEmailAdapter
-from vibey.infrastructure.email.in_memory import InMemoryEmail
-from vibey.infrastructure.email.interfaces.forward_email_interface import SmtpConnectorInterface
+from vibey.domain.engine.config import DEFAULT_SURFACE_ADAPTER_TIMEOUT_SECONDS
+from vibey.infrastructure.engine.email.forward_email import STDLIB_SMTP, ForwardEmailAdapter
+from vibey.infrastructure.engine.email.in_memory import InMemoryEmail
+from vibey.infrastructure.engine.email.interfaces.forward_email_interface import (
+    SmtpConnectorInterface,
+)
 
 
 def _adapter(server: InMemorySmtpServer, **kwargs: Any) -> ForwardEmailAdapter:

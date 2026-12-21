@@ -10,15 +10,15 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from vibey.domain.interfaces import SurfaceRequestRedactorInterface
-from vibey.domain.surface_catalogue import (
+from vibey.domain.engine.interfaces import SurfaceRequestRedactorInterface
+from vibey.domain.engine.surface_catalogue import (
     CATALOGUE,
     OPERATIONS,
     OperationSpec,
     ParamKind,
     SurfaceName,
 )
-from vibey.domain.surface_redaction import (
+from vibey.domain.engine.surface_redaction import (
     SURFACE_REDACTOR,
     RedactedArgs,
     Redaction,

@@ -13,15 +13,15 @@ from uuid import UUID
 import pytest
 from acp.schema import AvailableCommandsUpdate, CurrentModeUpdate, SetSessionModeResponse
 from acp_fakes import FakeChannel, FakeHub, build_agent, event, text, until
-from vibey_runners.common.jsonrpc.errors import INVALID_PARAMS, RpcError
 
 from tests.domain.acp.acp_wire import assert_wire_exact
-from vibey.application.acp.acp_agent import AcpAgent
-from vibey.application.acp.dto import HubToolResult, HubTurn
-from vibey.domain.acp.protocol import RESOURCE_NOT_FOUND
-from vibey.domain.acp.settings import AcpSettings
-from vibey.domain.hub_chat import CHAT_SLASH_COMMANDS
-from vibey.infrastructure.mcp.hub_gateway import HubGatewayError
+from vibey.application.engine.acp.acp_agent import AcpAgent
+from vibey.application.engine.acp.dto import HubToolResult, HubTurn
+from vibey.domain.engine.acp.protocol import RESOURCE_NOT_FOUND
+from vibey.domain.engine.acp.settings import AcpSettings
+from vibey.domain.engine.hub_chat import CHAT_SLASH_COMMANDS
+from vibey.infrastructure.engine.mcp.hub_gateway import HubGatewayError
+from vibey.jsonrpc.runners.errors import INVALID_PARAMS, RpcError
 
 PID = UUID("11111111-1111-4111-8111-111111111111")
 NESTED = UUID("22222222-2222-4222-8222-222222222222")

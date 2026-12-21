@@ -12,25 +12,25 @@ from typing import Any
 import pytest
 from acp.schema import InitializeResponse, NewSessionResponse, PromptResponse
 from acp_fakes import FakeChannel, FakeHub, build_agent, text, until
-from vibey_runners.common.jsonrpc.errors import (
+
+from tests.domain.acp.acp_wire import assert_wire_exact
+from vibey.application.engine.acp.acp_agent import AcpAgent
+from vibey.application.engine.acp.acp_live_feed import AcpLiveFeed
+from vibey.application.engine.acp.acp_session_journal import AcpSessionJournal
+from vibey.application.engine.acp.dto import AcpSessionContext
+from vibey.application.engine.acp.interfaces.acp_agent_interface import AcpAgentInterface
+from vibey.domain.engine.acp.modes import AcpModes
+from vibey.domain.engine.acp.protocol import RESOURCE_NOT_FOUND, StopReason
+from vibey.domain.engine.acp.settings import AcpSettings
+from vibey.domain.engine.acp.update_mapper import AcpUpdateMapper
+from vibey.domain.engine.host_tools import HOST_TOOL_CATALOG
+from vibey.domain.engine.hub_chat import HUB_CHAT
+from vibey.jsonrpc.runners.errors import (
     INVALID_PARAMS,
     INVALID_REQUEST,
     METHOD_NOT_FOUND,
     RpcError,
 )
-
-from tests.domain.acp.acp_wire import assert_wire_exact
-from vibey.application.acp.acp_agent import AcpAgent
-from vibey.application.acp.acp_live_feed import AcpLiveFeed
-from vibey.application.acp.acp_session_journal import AcpSessionJournal
-from vibey.application.acp.dto import AcpSessionContext
-from vibey.application.acp.interfaces.acp_agent_interface import AcpAgentInterface
-from vibey.domain.acp.modes import AcpModes
-from vibey.domain.acp.protocol import RESOURCE_NOT_FOUND, StopReason
-from vibey.domain.acp.settings import AcpSettings
-from vibey.domain.acp.update_mapper import AcpUpdateMapper
-from vibey.domain.host_tools import HOST_TOOL_CATALOG
-from vibey.domain.hub_chat import HUB_CHAT
 
 INITIALIZE_RESULT = {
     "protocolVersion": 1,

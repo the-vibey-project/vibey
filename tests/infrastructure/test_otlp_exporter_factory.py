@@ -12,8 +12,8 @@ from opentelemetry.sdk.metrics.export import MetricExporter, MetricExportResult,
 from opentelemetry.sdk.trace import ReadableSpan
 from opentelemetry.sdk.trace.export import SpanExporter, SpanExportResult
 
-from vibey.domain.config import OtlpConfig
-from vibey.infrastructure.otlp_exporter_factory import (
+from vibey.domain.engine.config import OtlpConfig
+from vibey.infrastructure.engine.otlp_exporter_factory import (
     OtlpExporterFactory,
     OtlpHeaderParser,
     OtlpUnavailableError,

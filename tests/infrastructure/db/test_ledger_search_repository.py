@@ -9,34 +9,34 @@ from uuid import UUID, uuid4
 import asyncpg
 import pytest
 
-from vibey.application.interfaces import LedgerSearch
-from vibey.domain.engine import EngineId
-from vibey.domain.ledger import (
+from vibey.application.engine.interfaces import LedgerSearch
+from vibey.domain.engine.engine import EngineId
+from vibey.domain.engine.ledger import (
     EventKind,
     LedgerEvent,
     Provenance,
     UnrecognizedEventKind,
     digest_event,
 )
-from vibey.domain.ledger_query import (
+from vibey.domain.engine.ledger_query import (
     SELF_ACTOR,
     Actor,
     ActorScope,
     LedgerQuery,
 )
-from vibey.domain.phase import Phase
-from vibey.infrastructure.db.interfaces import (
+from vibey.domain.engine.phase import Phase
+from vibey.infrastructure.engine.db.interfaces import (
     EventRowMapperInterface,
     LedgerSearchCompilerInterface,
     SearchStatementInterface,
 )
-from vibey.infrastructure.db.ledger_repository import EVENT_ROWS, PostgresLedgerRepository
-from vibey.infrastructure.db.ledger_search_repository import (
+from vibey.infrastructure.engine.db.ledger_repository import EVENT_ROWS, PostgresLedgerRepository
+from vibey.infrastructure.engine.db.ledger_search_repository import (
     LEDGER_SEARCH_SQL,
     LedgerSearchCompiler,
     PostgresLedgerSearchRepository,
 )
-from vibey.infrastructure.engines.tailer import LedgerEventDraft
+from vibey.infrastructure.engine.engines.tailer import LedgerEventDraft
 
 T0 = datetime(2026, 9, 18, 12, 0, tzinfo=UTC)
 

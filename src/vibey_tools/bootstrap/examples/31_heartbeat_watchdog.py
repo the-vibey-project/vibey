@@ -29,22 +29,20 @@ os.environ["WATCHDOG_INTERVAL_SECONDS"] = "0.1"
 os.environ["WATCHDOG_SB_SILENCE_SECONDS"] = "0.05"
 os.environ["WATCHDOG_RESILENCE_SECONDS"] = "10"
 
-from vibey_bootstrap.alerts import (
+from vibey.infrastructure.bootstrap.alerts import (
     drain_pending_alerts,
     register_dispatcher,
 )
-from vibey_bootstrap.alerts import reset_state as reset_alerts
-from vibey_bootstrap.counters import _reset_counters, bump_counter
-from vibey_bootstrap.heartbeat import (
+from vibey.infrastructure.bootstrap.alerts import reset_state as reset_alerts
+from vibey.infrastructure.bootstrap.counters import _reset_counters, bump_counter
+from vibey.infrastructure.bootstrap.heartbeat import (
     metrics_snapshot,
     record_consumer_iteration,
     record_message_settled,
-)
-from vibey_bootstrap.heartbeat import reset_state as reset_heartbeat
-from vibey_bootstrap.heartbeat import (
     start_background_monitors,
 )
-from vibey_bootstrap.logging import configure_logging
+from vibey.infrastructure.bootstrap.heartbeat import reset_state as reset_heartbeat
+from vibey.infrastructure.bootstrap.logging import configure_logging
 
 
 def main() -> None:
@@ -59,7 +57,7 @@ def main() -> None:
     print(f"spawned monitor threads: {[t.name for t in threads]}")
 
     # ── 1. Simulate a healthy consumer loop ─────────────────────────────
-    for i in range(3):
+    for _i in range(3):
         record_consumer_iteration()
         record_message_settled()
         bump_counter("example.messages_processed")

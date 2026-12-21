@@ -8,18 +8,18 @@ from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
-from vibey.application.dto import (
+from vibey.application.engine.dto import (
     EnqueueRequest,
     GateAnswerOutcome,
     HumanGateRecord,
     HumanGateRequest,
     JobRecord,
 )
-from vibey.application.interfaces.queue import JobHandler, JobReadyNotifier, Outcome
-from vibey.domain.engine import EngineId
-from vibey.domain.errors import GateAlreadyAnswered, UnknownGate
-from vibey.domain.job import QUEUE_GATE_KINDS, JobState, StoredJobState
-from vibey.domain.phase import Phase
+from vibey.application.engine.interfaces.queue import JobHandler, JobReadyNotifier, Outcome
+from vibey.domain.engine.engine import EngineId
+from vibey.domain.engine.errors import GateAlreadyAnswered, UnknownGate
+from vibey.domain.engine.job import QUEUE_GATE_KINDS, JobState, StoredJobState
+from vibey.domain.engine.phase import Phase
 
 
 class InMemoryJobWakeupOpener:

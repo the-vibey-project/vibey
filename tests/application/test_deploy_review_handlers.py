@@ -6,12 +6,12 @@ from uuid import UUID, uuid4
 import pytest
 
 from tests.application.fakes import FakeHumanGateRepository, make_job
-from vibey.application.deploy_review_handler import (
+from vibey.application.engine.deploy_review_handler import (
     DeployReviewDemoHandler,
     DeployReviewTriageHandler,
 )
-from vibey.application.worker import Failure, Park, Success
-from vibey.domain.deployment import (
+from vibey.application.engine.worker import Failure, Park, Success
+from vibey.domain.engine.deployment import (
     AzureTargetScope,
     CostBoundary,
     DeploymentFailureClass,
@@ -21,9 +21,9 @@ from vibey.domain.deployment import (
     TopologyConfig,
     VerificationContract,
 )
-from vibey.domain.engine import EngineId
-from vibey.domain.ledger import EventKind, LedgerEvent, Provenance, digest_event
-from vibey.domain.phase import Phase
+from vibey.domain.engine.engine import EngineId
+from vibey.domain.engine.ledger import EventKind, LedgerEvent, Provenance, digest_event
+from vibey.domain.engine.phase import Phase
 
 NOW = datetime(2026, 8, 15, tzinfo=UTC)
 
@@ -298,7 +298,7 @@ async def test_deploy_demo_answer_enqueues_a_route_job() -> None:
     from dataclasses import replace
 
     from tests.application.fakes import FakeJobRepository
-    from vibey.domain.phase import Phase
+    from vibey.domain.engine.phase import Phase
 
     gates = FakeHumanGateRepository()
     jobs = FakeJobRepository()
@@ -324,7 +324,7 @@ async def test_deploy_triage_answer_enqueues_a_route_job_with_the_choice() -> No
     from dataclasses import replace
 
     from tests.application.fakes import FakeJobRepository
-    from vibey.domain.phase import Phase
+    from vibey.domain.engine.phase import Phase
 
     gates = FakeHumanGateRepository()
     jobs = FakeJobRepository()
@@ -346,7 +346,7 @@ async def test_deploy_triage_answer_enqueues_a_route_job_with_the_choice() -> No
 
 
 async def test_gate_action_falls_back_to_first_value_then_approve() -> None:
-    from vibey.application.deploy_review_handler import _gate_action
+    from vibey.application.engine.deploy_review_handler import _gate_action
 
     assert _gate_action({"verdict": "request_changes"}) == "request_changes"
     assert _gate_action({"choice": "ABORT_DEPLOYMENT"}) == "ABORT_DEPLOYMENT"

@@ -6,10 +6,10 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from vibey.domain.interfaces import LaneCapacityTuningInterface
-from vibey.domain.lane_capacity import LANE_CAPACITY, LaneCapacityBand, LaneCapacityTuning
-from vibey.domain.ledger import EVENT_KIND_PARSER, EventKind
-from vibey.domain.publication_policy import WITHHELD_KINDS
+from vibey.domain.engine.interfaces import LaneCapacityTuningInterface
+from vibey.domain.engine.lane_capacity import LANE_CAPACITY, LaneCapacityBand, LaneCapacityTuning
+from vibey.domain.engine.ledger import EVENT_KIND_PARSER, EventKind
+from vibey.domain.engine.publication_policy import WITHHELD_KINDS
 
 T = LaneCapacityTuning()
 

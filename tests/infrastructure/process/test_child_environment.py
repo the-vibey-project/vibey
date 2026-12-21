@@ -9,7 +9,7 @@ vibey's own variables can never be put on one."""
 
 import pytest
 
-from vibey.infrastructure.process import (
+from vibey.infrastructure.engine.process import (
     GATE_FORBIDDEN,
     MODEL_SESSION_FORBIDDEN,
     SYSTEM_ENVIRONMENT,
@@ -17,7 +17,7 @@ from vibey.infrastructure.process import (
     EnvironmentAllowList,
     ForbiddenEnvironment,
 )
-from vibey.infrastructure.process.interfaces import (
+from vibey.infrastructure.engine.process.interfaces import (
     ChildEnvironmentInterface,
     EnvironmentAllowListInterface,
     ForbiddenEnvironmentInterface,

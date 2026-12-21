@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import pytest
 
-from vibey.domain.verbosity import (
+from vibey.domain.engine.verbosity import (
     Verbosity,
     parse_verbosity,
     resolve_log_plan,

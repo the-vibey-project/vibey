@@ -16,17 +16,17 @@ from tests.application.media_fakes import (
     inventory,
 )
 from tests.application.test_media_handler import ASSET, World, world
-from vibey.application.design import DesignEvent
-from vibey.application.dto import JobRecord, ProjectRecord
-from vibey.application.media_handler import (
+from vibey.application.engine.design import DesignEvent
+from vibey.application.engine.dto import JobRecord, ProjectRecord
+from vibey.application.engine.media_handler import (
     GENERATE_KIND,
     PREVIEW_KIND,
     PROMPT_KIND,
     REGENERATE_KIND,
     REVIEW_KIND,
 )
-from vibey.application.media_review_documents import MediaReviewDocuments
-from vibey.application.media_review_handler import (
+from vibey.application.engine.media_review_documents import MediaReviewDocuments
+from vibey.application.engine.media_review_handler import (
     REVIEW_GATE_KIND,
     MediaPreviewHandler,
     MediaPromptHandler,
@@ -35,19 +35,19 @@ from vibey.application.media_review_handler import (
     MediaReviewState,
     VisualSettings,
 )
-from vibey.application.visual_route_back import ROUTE_GUARD, RoutedBack, VisualRouteBack
-from vibey.application.worker import Failure, Park, Success
-from vibey.domain.job import FailureClass
-from vibey.domain.ledger import EventKind
-from vibey.domain.media import (
+from vibey.application.engine.visual_route_back import ROUTE_GUARD, RoutedBack, VisualRouteBack
+from vibey.application.engine.worker import Failure, Park, Success
+from vibey.domain.engine.job import FailureClass
+from vibey.domain.engine.ledger import EventKind
+from vibey.domain.engine.media import (
     MediaAssetRecord,
     MediaAssetState,
     ModerationResult,
     ModerationVerdict,
 )
-from vibey.domain.phase import Phase
-from vibey.domain.visual import MediaManifestEntry, MediaModality
-from vibey.domain.visual_review import AssetDecision, AssetStatus, MediaDecisionRecord
+from vibey.domain.engine.phase import Phase
+from vibey.domain.engine.visual import MediaManifestEntry, MediaModality
+from vibey.domain.engine.visual_review import AssetDecision, AssetStatus, MediaDecisionRecord
 
 CHIME = "home.chime"
 

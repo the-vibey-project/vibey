@@ -38,7 +38,7 @@ PAGES: dict[str, str] = {
 }
 
 # Alembic scaffolding — no reference value.
-REFERENCE_SKIP = {"vibey_bootstrap.db.migrations"}
+REFERENCE_SKIP = {"vibey.infrastructure.bootstrap.db.migrations"}
 
 FENCE_RE = re.compile(r"^(\s{0,3})(`{3,}|~{3,})")
 HEADING_RE = re.compile(r"^(#{1,6})\s+(.*?)\s*#*\s*$")

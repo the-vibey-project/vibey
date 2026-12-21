@@ -9,19 +9,19 @@ from uuid import UUID, uuid4
 import asyncpg
 import pytest
 
-from vibey.application.dto import JobRecord
-from vibey.domain.defect import FAILURE_NORMALIZER
-from vibey.domain.phase import UnrecognizedPhase
-from vibey.infrastructure.db.interfaces import (
+from vibey.application.engine.dto import JobRecord
+from vibey.domain.engine.defect import FAILURE_NORMALIZER
+from vibey.domain.engine.phase import UnrecognizedPhase
+from vibey.infrastructure.engine.db.interfaces import (
     JobFailedDraftBuilderInterface,
     PostgresJobFailureHistoryInterface,
 )
-from vibey.infrastructure.db.job_failure_history import (
+from vibey.infrastructure.engine.db.job_failure_history import (
     DETAIL_LIMIT,
     JOB_FAILED_DRAFTS,
     PostgresJobFailureHistory,
 )
-from vibey.infrastructure.db.job_repository import PostgresJobRepository
+from vibey.infrastructure.engine.db.job_repository import PostgresJobRepository
 
 from .test_job_repository import LEASE, _request
 

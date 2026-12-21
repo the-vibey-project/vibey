@@ -5,10 +5,10 @@ import asyncio
 from unittest.mock import AsyncMock, Mock
 from uuid import uuid4
 
-from vibey.application.bounded_preflight import bounded_preflight
-from vibey.application.dto import PreflightResult
-from vibey.application.preflight import ConductorPreflight
-from vibey.domain.engine import EngineId
+from vibey.application.engine.bounded_preflight import bounded_preflight
+from vibey.application.engine.dto import PreflightResult
+from vibey.application.engine.preflight import ConductorPreflight
+from vibey.domain.engine.engine import EngineId
 
 
 class _Hangs:

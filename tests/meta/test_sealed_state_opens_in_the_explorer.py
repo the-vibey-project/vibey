@@ -28,12 +28,12 @@ from uuid import NAMESPACE_URL, uuid5
 
 import pytest
 
-from vibey.domain.engine import EngineId
-from vibey.domain.ledger import EventKind, LedgerEvent, Provenance, digest_event
-from vibey.domain.ledger_chain import LEDGER_CHAIN
-from vibey.domain.ledger_record import LEDGER_RECORDS
-from vibey.domain.phase import Phase
-from vibey.infrastructure.state.aes_gcm_cipher import AesGcmStateCipher
+from vibey.domain.engine.engine import EngineId
+from vibey.domain.engine.ledger import EventKind, LedgerEvent, Provenance, digest_event
+from vibey.domain.engine.ledger_chain import LEDGER_CHAIN
+from vibey.domain.engine.ledger_record import LEDGER_RECORDS
+from vibey.domain.engine.phase import Phase
+from vibey.infrastructure.engine.state.aes_gcm_cipher import AesGcmStateCipher
 
 REPO = Path(__file__).resolve().parents[2]
 NODE = shutil.which("node")

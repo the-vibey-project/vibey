@@ -22,13 +22,17 @@ import httpx
 import pytest
 
 from tests.fakes.hub_lock import HubLockHolder
-from vibey.domain.host_tools import HubCall
-from vibey.domain.hub_scope import HubScope
-from vibey.infrastructure.hub.local_token import ServingRecord
-from vibey.infrastructure.hub.settings import HubSettings
-from vibey.infrastructure.mcp.hub_gateway import HubGateway, HubGatewayError, _default_starter
-from vibey.infrastructure.mcp.hub_start_policy import BoundedHubStarter
-from vibey.infrastructure.mcp.interfaces.hub_start_policy_interface import (
+from vibey.domain.engine.host_tools import HubCall
+from vibey.domain.engine.hub_scope import HubScope
+from vibey.infrastructure.engine.hub.local_token import ServingRecord
+from vibey.infrastructure.engine.hub.settings import HubSettings
+from vibey.infrastructure.engine.mcp.hub_gateway import (
+    HubGateway,
+    HubGatewayError,
+    _default_starter,
+)
+from vibey.infrastructure.engine.mcp.hub_start_policy import BoundedHubStarter
+from vibey.infrastructure.engine.mcp.interfaces.hub_start_policy_interface import (
     BoundedHubStarterInterface,
 )
 

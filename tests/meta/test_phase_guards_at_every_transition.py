@@ -21,7 +21,7 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
-from vibey.domain.phase import _GUARDS
+from vibey.domain.engine.phase import _GUARDS
 
 SRC = Path(__file__).resolve().parents[2] / "src" / "vibey"
 

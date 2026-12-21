@@ -8,9 +8,9 @@ from uuid import UUID
 
 import pytest
 
-from vibey.domain.errors import VibeyError
-from vibey.domain.interfaces.ledger_segment_interface import LedgerSegmentInterface
-from vibey.domain.ledger_segment import LedgerSegment, LedgerSegmentConflict
+from vibey.domain.engine.errors import VibeyError
+from vibey.domain.engine.interfaces.ledger_segment_interface import LedgerSegmentInterface
+from vibey.domain.engine.ledger_segment import LedgerSegment, LedgerSegmentConflict
 
 PROJECT = UUID("6f1c2a0e-0000-4000-8000-000000000114")
 

@@ -10,10 +10,10 @@ from typing import Any
 
 import pytest
 
-from vibey.application.interfaces import HubLocatorInterface
-from vibey.infrastructure.hub.interfaces.running_hub_interface import RunningHubInterface
-from vibey.infrastructure.hub.local_token import RUNTIME_FILE, LocalTokenStore, ServingRecord
-from vibey.infrastructure.hub.running_hub import RunningHub
+from vibey.application.engine.interfaces import HubLocatorInterface
+from vibey.infrastructure.engine.hub.interfaces.running_hub_interface import RunningHubInterface
+from vibey.infrastructure.engine.hub.local_token import RUNTIME_FILE, LocalTokenStore, ServingRecord
+from vibey.infrastructure.engine.hub.running_hub import RunningHub
 
 PID = 4321
 

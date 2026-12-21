@@ -8,9 +8,9 @@ import pytest
 from typer.testing import CliRunner
 
 from tests.db_roles import TestDatabaseRoles
-from vibey.bootstrap import build_app, migrations_dir
-from vibey.cli.main import _work_once, app
-from vibey.domain.errors import WrongPhase
+from vibey.bootstrap.engine.bootstrap import build_app, migrations_dir
+from vibey.cli.engine.main import _work_once, app
+from vibey.domain.engine.errors import WrongPhase
 
 runner = CliRunner()
 

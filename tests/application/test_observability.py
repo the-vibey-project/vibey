@@ -5,8 +5,8 @@ import logging
 
 import pytest
 
-from vibey.application.interfaces import Logger
-from vibey.application.observability import StandardLibraryLogger
+from vibey.application.engine.interfaces import Logger
+from vibey.application.engine.observability import StandardLibraryLogger
 
 
 def test_it_satisfies_the_logger_seam() -> None:

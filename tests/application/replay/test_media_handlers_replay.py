@@ -17,8 +17,8 @@ from tests.application.replay.harness import (
     jobs_content,
 )
 from tests.application.test_media_handler import ASSET, World, world
-from vibey.application.media_handler import POLL_KIND
-from vibey.domain.media import MediaAssetRecord, MediaAssetState, MediaJobState
+from vibey.application.engine.media_handler import POLL_KIND
+from vibey.domain.engine.media import MediaAssetRecord, MediaAssetState, MediaJobState
 
 
 def _snapshot(w: World, provider: FakeProvider, delivered):  # type: ignore[no-untyped-def]

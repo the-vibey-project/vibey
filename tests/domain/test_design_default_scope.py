@@ -9,8 +9,13 @@ a CI step.
 
 import pytest
 
-from vibey.domain.config import ConfigError, DesignConfig, DesignInterviewConfig, parse_config
-from vibey.domain.design_default_scope import (
+from vibey.domain.engine.config import (
+    ConfigError,
+    DesignConfig,
+    DesignInterviewConfig,
+    parse_config,
+)
+from vibey.domain.engine.design_default_scope import (
     DEFAULT_SCOPE,
     DESIGN_DEFAULT_SCOPE,
     NARROWEST_DEFAULT,
@@ -18,7 +23,7 @@ from vibey.domain.design_default_scope import (
     DesignDefaultScopeGuard,
     ScopedDefault,
 )
-from vibey.domain.interfaces import (
+from vibey.domain.engine.interfaces import (
     DesignConfigInterface,
     DesignDefaultScopeGuardInterface,
     DesignInterviewConfigInterface,

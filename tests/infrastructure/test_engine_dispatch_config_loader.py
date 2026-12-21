@@ -8,14 +8,16 @@ from pathlib import Path
 
 import pytest
 
-from vibey.domain.config import ConfigError, EngineDispatchConfig
-from vibey.infrastructure.config_loader import (
+from vibey.domain.engine.config import ConfigError, EngineDispatchConfig
+from vibey.infrastructure.engine.config_loader import (
     ENGINE_DISPATCH_CONFIG,
     EngineDispatchConfigLoader,
     load_config_from_path,
     load_runtime_config_from_path,
 )
-from vibey.infrastructure.interfaces.class_contracts import EngineDispatchConfigLoaderInterface
+from vibey.infrastructure.engine.interfaces.class_contracts import (
+    EngineDispatchConfigLoaderInterface,
+)
 
 
 def test_the_loader_satisfies_its_seam() -> None:

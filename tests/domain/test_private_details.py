@@ -3,9 +3,9 @@
 
 import pytest
 
-from vibey.domain import publication_policy
-from vibey.domain.interfaces.private_details_interface import PrivateDetailPatternsInterface
-from vibey.domain.private_details import (
+from vibey.domain.engine import publication_policy
+from vibey.domain.engine.interfaces.private_details_interface import PrivateDetailPatternsInterface
+from vibey.domain.engine.private_details import (
     EMAIL_PATTERN,
     PRIVATE_DETAILS,
     PrivateDetailClass,

@@ -14,10 +14,10 @@ from uuid import UUID
 import asyncpg
 import pytest
 
-from vibey.application.dto import EnqueueRequest
-from vibey.domain.job import JobState
-from vibey.domain.phase import Phase
-from vibey.domain.queue_reap import (
+from vibey.application.engine.dto import EnqueueRequest
+from vibey.domain.engine.job import JobState
+from vibey.domain.engine.phase import Phase
+from vibey.domain.engine.queue_reap import (
     DeadLetter,
     ReapAction,
     ReapCondition,
@@ -25,13 +25,13 @@ from vibey.domain.queue_reap import (
     ReapThresholds,
     ReapVerdict,
 )
-from vibey.infrastructure.db.human_gate_repository import PostgresHumanGateRepository
-from vibey.infrastructure.db.interfaces import (
+from vibey.infrastructure.engine.db.human_gate_repository import PostgresHumanGateRepository
+from vibey.infrastructure.engine.db.interfaces import (
     PostgresQueueReapStoreInterface,
     ReapEventDraftBuilderInterface,
 )
-from vibey.infrastructure.db.job_repository import PostgresJobRepository
-from vibey.infrastructure.db.queue_reap_store import (
+from vibey.infrastructure.engine.db.job_repository import PostgresJobRepository
+from vibey.infrastructure.engine.db.queue_reap_store import (
     REAP_EVENT_DRAFTS,
     PostgresQueueReapStore,
 )
@@ -584,7 +584,7 @@ class _FailingFor:
     """An appender that refuses one job's event, as a row the ledger will not take."""
 
     def __init__(self, job_id: UUID) -> None:
-        from vibey.infrastructure.db.ledger_repository import DEFAULT_EVENT_APPENDER
+        from vibey.infrastructure.engine.db.ledger_repository import DEFAULT_EVENT_APPENDER
 
         self._job_id = job_id
         self._inner = DEFAULT_EVENT_APPENDER
@@ -598,7 +598,7 @@ class _FailingFor:
 async def test_a_lease_that_cannot_be_reaped_rolls_back_alone(
     migrated_pool: asyncpg.Pool, project_id: UUID
 ) -> None:
-    from vibey.domain.errors import LeaseReapIncomplete
+    from vibey.domain.engine.errors import LeaseReapIncomplete
 
     repo = PostgresJobRepository(migrated_pool)
     bad = await repo.enqueue(_request(project_id, "bad"))

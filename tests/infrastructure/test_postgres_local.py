@@ -8,8 +8,8 @@ from pathlib import Path
 
 import pytest
 
-from vibey.infrastructure.interfaces import PostgresLocalServiceInterface
-from vibey.infrastructure.postgres import (
+from vibey.infrastructure.engine.interfaces import PostgresLocalServiceInterface
+from vibey.infrastructure.engine.postgres import (
     POSTGRES_MIN_MAJOR,
     POSTGRES_SUPPORTED_MAJORS,
     PostgresCommandResult,
@@ -572,7 +572,7 @@ def test_interface_matches_service() -> None:
 def test_subprocess_runner_handles_success_oserror_and_timeout(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from vibey.infrastructure import postgres as module
+    from vibey.infrastructure.engine import postgres as module
 
     monkeypatch.setattr(
         subprocess,

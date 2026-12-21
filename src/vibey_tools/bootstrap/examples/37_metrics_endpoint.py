@@ -8,7 +8,7 @@ without an extra installed just don't get that section (no error).
 Sections (when their module is installed):
 - ``latency``: per-operation latency histogram (p50/p95/p99/max)
 - ``alert_counters``: every ``bump_counter`` registered name
-- ``ai_usage``: ``vibey_bootstrap.openai.usage_snapshot()``
+- ``ai_usage``: ``vibey.infrastructure.bootstrap.openai.usage_snapshot()``
 - ``bootstrap_initialized``: process-local readiness flag
 - ``last_sb_settle_age_seconds``: heartbeat age (seconds since last
   Service Bus message settle)
@@ -24,16 +24,16 @@ import os
 os.environ.setdefault("USE_MOCK_BOOTSTRAP", "true")
 os.environ.setdefault("AZURE_BOOTSTRAP_ALLOW_RESET", "1")
 
-from vibey_bootstrap.counters import _reset_counters, bump_counter
-from vibey_bootstrap.heartbeat import (
+from vibey.infrastructure.bootstrap.counters import _reset_counters, bump_counter
+from vibey.infrastructure.bootstrap.heartbeat import (
     record_message_settled,
 )
-from vibey_bootstrap.heartbeat import reset_state as reset_heartbeat
-from vibey_bootstrap.metrics import build_metrics_snapshot
-from vibey_bootstrap.openai import record_usage
-from vibey_bootstrap.openai import reset_state as reset_tracker
-from vibey_bootstrap.tracing import traced
-from vibey_bootstrap.tracing.latency import reset_latency_state
+from vibey.infrastructure.bootstrap.heartbeat import reset_state as reset_heartbeat
+from vibey.infrastructure.bootstrap.metrics import build_metrics_snapshot
+from vibey.infrastructure.bootstrap.openai import record_usage
+from vibey.infrastructure.bootstrap.openai import reset_state as reset_tracker
+from vibey.infrastructure.bootstrap.tracing import traced
+from vibey.infrastructure.bootstrap.tracing.latency import reset_latency_state
 
 
 def main() -> None:

@@ -4,18 +4,18 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 from uuid import uuid4
 
-from vibey.application.dto import (
+from vibey.application.engine.dto import (
     EngineHealthRecord,
     FeasibilityAssessment,
     PreflightResult,
 )
-from vibey.application.interfaces.preflight_interface import (
+from vibey.application.engine.interfaces.preflight_interface import (
     FeasibilityAssessmentInterface,
     StartupPreflightReportInterface,
 )
-from vibey.application.preflight import ConductorPreflight
-from vibey.domain.circuit import CircuitState
-from vibey.domain.engine import EngineId
+from vibey.application.engine.preflight import ConductorPreflight
+from vibey.domain.engine.circuit import CircuitState
+from vibey.domain.engine.engine import EngineId
 
 
 def _health(engine_id: EngineId, *, conformant: bool) -> EngineHealthRecord:

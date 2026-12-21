@@ -3,8 +3,8 @@
 
 import pytest
 
-from vibey.domain.interfaces import PaidDefaultInterface, PaidDefaultsInterface
-from vibey.domain.paid_defaults import (
+from vibey.domain.engine.interfaces import PaidDefaultInterface, PaidDefaultsInterface
+from vibey.domain.engine.paid_defaults import (
     DEFAULT_PAID_DEFAULTS,
     PAID_DECLARATION,
     PAID_DEFAULTS,

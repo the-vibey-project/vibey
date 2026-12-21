@@ -3,8 +3,8 @@ import dataclasses
 from datetime import UTC, datetime
 from uuid import uuid4
 
-from vibey.domain.engine import EngineId
-from vibey.domain.handoff import (
+from vibey.domain.engine.engine import EngineId
+from vibey.domain.engine.handoff import (
     ArtifactRef,
     AssumptionRef,
     BudgetSnapshot,
@@ -21,8 +21,8 @@ from vibey.domain.handoff import (
     RepoState,
     Violation,
 )
-from vibey.domain.phase import Phase
-from vibey.domain.review import Ambiguity, FindingRef, Severity
+from vibey.domain.engine.phase import Phase
+from vibey.domain.engine.review import Ambiguity, FindingRef, Severity
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
 
@@ -124,7 +124,7 @@ def test_full_envelope_constructs_and_round_trips_via_replace() -> None:
 def test_a_ledger_ref_covers_exactly_the_events_it_is_given() -> None:
     from uuid import uuid4
 
-    from vibey.domain.ledger import EventKind, LedgerEvent, Provenance, digest_range
+    from vibey.domain.engine.ledger import EventKind, LedgerEvent, Provenance, digest_range
 
     def event(seq: int) -> LedgerEvent:
         return LedgerEvent(

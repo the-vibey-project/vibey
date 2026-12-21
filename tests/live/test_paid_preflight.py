@@ -10,8 +10,8 @@ import shutil
 
 import pytest
 
-from vibey.infrastructure.engines.descriptors import ALL_DESCRIPTORS
-from vibey.infrastructure.engines.loop_process_adapter import LoopProcessAdapter
+from vibey.infrastructure.engine.engines.descriptors import ALL_DESCRIPTORS
+from vibey.infrastructure.engine.engines.loop_process_adapter import LoopProcessAdapter
 
 
 @pytest.mark.paid

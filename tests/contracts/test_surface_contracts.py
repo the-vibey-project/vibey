@@ -15,12 +15,12 @@ import pytest
 
 from tests.fakes.recording_opener import RecordingOpener
 from tests.fakes.smtp import InMemorySmtpServer
-from vibey.application.interfaces.email import EmailPort
-from vibey.application.interfaces.sms import SmsPort
-from vibey.infrastructure.email.forward_email import ForwardEmailAdapter
-from vibey.infrastructure.email.in_memory import InMemoryEmail
-from vibey.infrastructure.sms.in_memory import InMemorySms
-from vibey.infrastructure.sms.kannel import KannelSmsAdapter
+from vibey.application.engine.interfaces.email import EmailPort
+from vibey.application.engine.interfaces.sms import SmsPort
+from vibey.infrastructure.engine.email.forward_email import ForwardEmailAdapter
+from vibey.infrastructure.engine.email.in_memory import InMemoryEmail
+from vibey.infrastructure.engine.sms.in_memory import InMemorySms
+from vibey.infrastructure.engine.sms.kannel import KannelSmsAdapter
 
 
 def _in_memory_email() -> tuple[EmailPort, Callable[[], int]]:

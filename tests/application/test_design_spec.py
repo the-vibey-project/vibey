@@ -2,14 +2,14 @@
 from dataclasses import replace
 from datetime import UTC, datetime
 
-from vibey.application.design import DesignEvent
-from vibey.application.design_spec import (
+from vibey.application.engine.design import DesignEvent
+from vibey.application.engine.design_spec import (
     build_design_evidence,
     count_open_blocking_questions,
     render_design_artifacts,
 )
-from vibey.domain.ledger import EventKind, Provenance
-from vibey.domain.phase import (
+from vibey.domain.engine.ledger import EventKind, Provenance
+from vibey.domain.engine.phase import (
     ALLOWED,
     Denied,
     Phase,
@@ -17,9 +17,9 @@ from vibey.domain.phase import (
     TransitionRequest,
     evaluate_transition,
 )
-from vibey.domain.research_gap import ResearchGap
-from vibey.domain.review import UserVerdict
-from vibey.domain.spec import (
+from vibey.domain.engine.research_gap import ResearchGap
+from vibey.domain.engine.review import UserVerdict
+from vibey.domain.engine.spec import (
     AcceptanceCriterion,
     Constraint,
     ConstraintKind,

@@ -56,21 +56,21 @@ from uuid import UUID
 
 from fastapi.testclient import TestClient
 
-from vibey.application.acp.acp_session_service import AcpSessionService
-from vibey.application.acp.dto import SessionEvent, SessionRecord, SessionSummary
-from vibey.application.dto import GateAnswerOutcome, HumanGateRecord, ProjectRecord
-from vibey.application.hub.hub_service import HubService
-from vibey.cli.serve import CliHubDocuments
-from vibey.domain.acp.session_log import AcpSessionLimitReached, SessionEventConflict
-from vibey.domain.errors import GateAlreadyAnswered, UnknownGate
-from vibey.domain.hub_binding import HUB_BINDING
-from vibey.domain.hub_scope import AGENT_DEFAULT_SCOPES, HUB_SCOPES
-from vibey.domain.ledger import LedgerEvent
-from vibey.infrastructure.hub.app import HubAppFactory
-from vibey.infrastructure.hub.authenticator import AgentTokenAuthenticator
-from vibey.infrastructure.hub.live import LedgerAnnouncements
-from vibey.infrastructure.hub.local_token import LocalTokenStore, ServingRecord
-from vibey.infrastructure.hub.serve_lock import ServeLock
+from vibey.application.engine.acp.acp_session_service import AcpSessionService
+from vibey.application.engine.acp.dto import SessionEvent, SessionRecord, SessionSummary
+from vibey.application.engine.dto import GateAnswerOutcome, HumanGateRecord, ProjectRecord
+from vibey.application.engine.hub.hub_service import HubService
+from vibey.cli.engine.serve import CliHubDocuments
+from vibey.domain.engine.acp.session_log import AcpSessionLimitReached, SessionEventConflict
+from vibey.domain.engine.errors import GateAlreadyAnswered, UnknownGate
+from vibey.domain.engine.hub_binding import HUB_BINDING
+from vibey.domain.engine.hub_scope import AGENT_DEFAULT_SCOPES, HUB_SCOPES
+from vibey.domain.engine.ledger import LedgerEvent
+from vibey.infrastructure.engine.hub.app import HubAppFactory
+from vibey.infrastructure.engine.hub.authenticator import AgentTokenAuthenticator
+from vibey.infrastructure.engine.hub.live import LedgerAnnouncements
+from vibey.infrastructure.engine.hub.local_token import LocalTokenStore, ServingRecord
+from vibey.infrastructure.engine.hub.serve_lock import ServeLock
 
 HOLD_SECONDS: Final = 10.0
 """The longest a held chat turn waits: below `HubGateway`'s 15 s, so the agent never sees a

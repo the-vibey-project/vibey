@@ -8,22 +8,22 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from vibey_runners.common.capabilities.bundle import MAX_ENTRIES, BundleSpec
-from vibey_runners.common.capabilities.marketplace_spec import MarketplaceSpec
-from vibey_runners.common.capabilities.plugin_spec import PluginSpec
 
-from vibey.application.interfaces.loops_bundle_settings_interface import (
+from vibey.application.engine.interfaces.loops_bundle_settings_interface import (
     LoopsBundleSettingsInterface,
 )
-from vibey.application.interfaces.trusted_table_reader_interface import (
+from vibey.application.engine.interfaces.trusted_table_reader_interface import (
     TrustedTableReaderInterface,
 )
-from vibey.application.loops_bundle_settings import (
+from vibey.application.engine.loops_bundle_settings import (
     MAX_NOTICE_KEY_CHARS,
     MAX_NOTICES,
     LoopsBundleSettings,
 )
-from vibey.domain.config import ConfigError
+from vibey.capabilities.runners.bundle import MAX_ENTRIES, BundleSpec
+from vibey.capabilities.runners.marketplace_spec import MarketplaceSpec
+from vibey.capabilities.runners.plugin_spec import PluginSpec
+from vibey.domain.engine.config import ConfigError
 
 USER = Path("/home/person/.config/vibey/vibey.toml")
 PROJECT = Path("/work/repo/vibey.toml")

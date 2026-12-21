@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-from vibey.cli import main as cli_main
+from vibey.cli.engine import main as cli_main
 
 
 def _new(*extra: str) -> object:

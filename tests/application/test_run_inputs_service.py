@@ -22,17 +22,17 @@ from uuid import UUID, uuid4
 
 import pytest
 
-import vibey.application.run_inputs_service as run_inputs_service_module
-from vibey.application.dto import EngineEvent, ProjectRecord, RunInputs
-from vibey.application.interfaces.run_inputs_interface import RunInputsInterface
-from vibey.application.run_inputs_service import BLOCKED_UNTIL_READDED, RunInputsService
-from vibey.domain.errors import InputStoreError, RunInputRefused, UnknownProject
-from vibey.domain.input_ledger import INPUT_LEDGER, RecordedInputs
-from vibey.domain.ledger import EventKind
-from vibey.domain.phase import Phase
-from vibey.domain.run_input import InputListing, RunInput, RunInputsSettings, digest_of
-from vibey.infrastructure.inputs.hash_addressed_input_store import HashAddressedInputStore
-from vibey.infrastructure.inputs.no_follow_files import NoFollowFiles
+import vibey.application.engine.run_inputs_service as run_inputs_service_module
+from vibey.application.engine.dto import EngineEvent, ProjectRecord, RunInputs
+from vibey.application.engine.interfaces.run_inputs_interface import RunInputsInterface
+from vibey.application.engine.run_inputs_service import BLOCKED_UNTIL_READDED, RunInputsService
+from vibey.domain.engine.errors import InputStoreError, RunInputRefused, UnknownProject
+from vibey.domain.engine.input_ledger import INPUT_LEDGER, RecordedInputs
+from vibey.domain.engine.ledger import EventKind
+from vibey.domain.engine.phase import Phase
+from vibey.domain.engine.run_input import InputListing, RunInput, RunInputsSettings, digest_of
+from vibey.infrastructure.engine.inputs.hash_addressed_input_store import HashAddressedInputStore
+from vibey.infrastructure.engine.inputs.no_follow_files import NoFollowFiles
 
 AT = datetime(2026, 11, 23, 12, 0, tzinfo=UTC)
 MIB = 1_048_576
@@ -1029,7 +1029,7 @@ def test_the_service_calls_the_store_off_the_event_loop(tmp_path: Path) -> None:
 
 class _UnavailableStore(_ThreadStore):
     def get(self, project_id: UUID, digest: str, *, size: int) -> bytes:
-        from vibey.domain.errors import InputStoreUnavailable
+        from vibey.domain.engine.errors import InputStoreUnavailable
 
         raise InputStoreUnavailable("seaweedfs store https://h.test/b/p: not reachable (X)")
 
@@ -1037,7 +1037,7 @@ class _UnavailableStore(_ThreadStore):
 def test_a_store_that_does_not_answer_during_an_add_is_not_taken_for_a_lost_object(
     tmp_path: Path,
 ) -> None:
-    from vibey.domain.errors import InputStoreUnavailable
+    from vibey.domain.engine.errors import InputStoreUnavailable
 
     world = _World(tmp_path)
     world.add("paste", "paste", b"words")
@@ -1104,7 +1104,7 @@ def test_the_same_bytes_as_a_paste_and_a_file_cannot_be_told_apart_and_say_so(
 
 
 def test_a_pinned_digest_the_ledger_never_recorded_is_missing(tmp_path: Path) -> None:
-    from vibey.domain.errors import HandoffInputsMissing
+    from vibey.domain.engine.errors import HandoffInputsMissing
 
     world = _World(tmp_path)
     world.store.put(world.project_id, "paste", "paste", b"planted")
@@ -1117,7 +1117,7 @@ def test_a_pinned_digest_the_ledger_never_recorded_is_missing(tmp_path: Path) ->
 
 
 def test_a_store_that_does_not_answer_for_a_pinned_input_is_not_missing(tmp_path: Path) -> None:
-    from vibey.domain.errors import InputStoreUnavailable
+    from vibey.domain.engine.errors import InputStoreUnavailable
 
     world = _World(tmp_path)
     world.add("paste", "paste", b"words")
@@ -1264,7 +1264,7 @@ def test_an_unavailable_store_keeps_its_class_when_the_correction_also_fails(
     tmp_path: Path,
 ) -> None:
     """The CLI's exit code follows the class (69 for a store that did not answer)."""
-    from vibey.domain.errors import InputStoreUnavailable
+    from vibey.domain.engine.errors import InputStoreUnavailable
 
     world = _World(tmp_path)
 

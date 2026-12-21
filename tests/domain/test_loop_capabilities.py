@@ -11,10 +11,10 @@ from uuid import UUID
 
 import pytest
 
-from vibey.domain.interfaces.loop_capabilities_interface import (
+from vibey.domain.engine.interfaces.loop_capabilities_interface import (
     LoopCapabilitiesRecordInterface,
 )
-from vibey.domain.loop_capabilities import LOOP_CAPABILITIES_RECORD, LoopCapabilitiesRecord
+from vibey.domain.engine.loop_capabilities import LOOP_CAPABILITIES_RECORD, LoopCapabilitiesRecord
 
 RUN_ID = UUID("6b1f9c2e-0d3a-4c55-9a8e-2f7b1c3d4e5f")
 DIGEST = "sha256:" + "0f" * 32

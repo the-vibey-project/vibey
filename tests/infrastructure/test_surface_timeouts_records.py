@@ -15,11 +15,11 @@ from typing import Any
 
 import pytest
 
-from vibey.domain.config import DEFAULT_SURFACE_ADAPTER_TIMEOUT_SECONDS
-from vibey.infrastructure.config_store.infisical import InfisicalConfigStoreAdapter
-from vibey.infrastructure.docs.bookstack import BookStackDocsAdapter
-from vibey.infrastructure.secrets.openbao import OpenBaoSecretsAdapter
-from vibey.infrastructure.tracker.plane import PlaneTrackerAdapter
+from vibey.domain.engine.config import DEFAULT_SURFACE_ADAPTER_TIMEOUT_SECONDS
+from vibey.infrastructure.engine.config_store.infisical import InfisicalConfigStoreAdapter
+from vibey.infrastructure.engine.docs.bookstack import BookStackDocsAdapter
+from vibey.infrastructure.engine.secrets.openbao import OpenBaoSecretsAdapter
+from vibey.infrastructure.engine.tracker.plane import PlaneTrackerAdapter
 
 
 class _Response:

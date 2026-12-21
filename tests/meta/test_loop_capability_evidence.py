@@ -13,8 +13,8 @@ from pathlib import Path
 
 import pytest
 
-from vibey.domain.engine import EngineAffordances, EngineDescriptor, EngineId, PluginSystem
-from vibey.infrastructure.engines.descriptors import ALL_DESCRIPTORS, BY_ENGINE_ID
+from vibey.domain.engine.engine import EngineAffordances, EngineDescriptor, EngineId, PluginSystem
+from vibey.infrastructure.engine.engines.descriptors import ALL_DESCRIPTORS, BY_ENGINE_ID
 
 from .loop_runner_facts import RUNNER_FACTS, RunnerFact
 

@@ -17,15 +17,15 @@ from uuid import UUID
 
 import pytest
 
-from vibey.application.dto import RunWebAccess, SessionGrant
-from vibey.application.interfaces import HubLocatorInterface, RunWebGrantsInterface
-from vibey.application.run_web_grants import RunWebGrants
-from vibey.application.session_web_principals import SessionWebPrincipals
-from vibey.domain.errors import SessionGrantRefused
-from vibey.domain.session_principal import SessionPrincipal
-from vibey.domain.session_web_state import NO_HUB, NO_RUN_FOLDER, NO_TOKEN
-from vibey.infrastructure.hub.session_registry import SessionRegistry
-from vibey.infrastructure.hub.session_token_store import WEB_TOKEN_FILE, SessionTokenStore
+from vibey.application.engine.dto import RunWebAccess, SessionGrant
+from vibey.application.engine.interfaces import HubLocatorInterface, RunWebGrantsInterface
+from vibey.application.engine.run_web_grants import RunWebGrants
+from vibey.application.engine.session_web_principals import SessionWebPrincipals
+from vibey.domain.engine.errors import SessionGrantRefused
+from vibey.domain.engine.session_principal import SessionPrincipal
+from vibey.domain.engine.session_web_state import NO_HUB, NO_RUN_FOLDER, NO_TOKEN
+from vibey.infrastructure.engine.hub.session_registry import SessionRegistry
+from vibey.infrastructure.engine.hub.session_token_store import WEB_TOKEN_FILE, SessionTokenStore
 
 RUN = UUID("00000000-0000-4000-8000-000000000005")
 HUB = "http://127.0.0.1:28100"

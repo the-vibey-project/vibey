@@ -24,8 +24,8 @@ from tests.application.test_build_implement_handler import (
     FakeWorktrees,
     FixedClock,
 )
-from vibey.application.build_implement_handler import BuildImplementHandler
-from vibey.application.dto import (
+from vibey.application.engine.build_implement_handler import BuildImplementHandler
+from vibey.application.engine.dto import (
     EngineEvent,
     JobRecord,
     ProjectRecord,
@@ -33,15 +33,15 @@ from vibey.application.dto import (
     RunInputs,
     RunSpec,
 )
-from vibey.application.interfaces.run_inputs_interface import RunInputsInterface
-from vibey.application.run_inputs_service import RunInputsService
-from vibey.application.worker import Failure, Park, Success
-from vibey.domain.config import ConfigError
-from vibey.domain.errors import InputStoreError, InputStoreUnavailable
-from vibey.domain.input_ledger import INPUT_LEDGER, RecordedInputs
-from vibey.domain.job import FailureClass
-from vibey.domain.phase import Phase
-from vibey.domain.run_input import (
+from vibey.application.engine.interfaces.run_inputs_interface import RunInputsInterface
+from vibey.application.engine.run_inputs_service import RunInputsService
+from vibey.application.engine.worker import Failure, Park, Success
+from vibey.domain.engine.config import ConfigError
+from vibey.domain.engine.errors import InputStoreError, InputStoreUnavailable
+from vibey.domain.engine.input_ledger import INPUT_LEDGER, RecordedInputs
+from vibey.domain.engine.job import FailureClass
+from vibey.domain.engine.phase import Phase
+from vibey.domain.engine.run_input import (
     GIVEN_ARTIFACT_TYPE,
     HANDOFF_INPUTS_KEY,
     InputKind,
@@ -49,10 +49,10 @@ from vibey.domain.run_input import (
     RunInput,
     RunInputsSettings,
 )
-from vibey.infrastructure.engines.descriptors import CLAUDELOOP
-from vibey.infrastructure.engines.scripted import ScriptedEngine
-from vibey.infrastructure.inputs.hash_addressed_input_store import HashAddressedInputStore
-from vibey.infrastructure.inputs.no_follow_files import NoFollowFiles
+from vibey.infrastructure.engine.engines.descriptors import CLAUDELOOP
+from vibey.infrastructure.engine.engines.scripted import ScriptedEngine
+from vibey.infrastructure.engine.inputs.hash_addressed_input_store import HashAddressedInputStore
+from vibey.infrastructure.engine.inputs.no_follow_files import NoFollowFiles
 
 AT = datetime(2026, 11, 23, tzinfo=UTC)
 
@@ -514,7 +514,7 @@ async def test_a_broken_inputs_table_fails_only_runs_that_have_inputs(
     credentials; a BUILD job with no inputs runs, and one with inputs fails naming the cause."""
     from types import SimpleNamespace
 
-    from vibey import bootstrap
+    from vibey.bootstrap.engine import bootstrap
 
     config = tmp_path / "config" / "vibey.toml"
     config.parent.mkdir()

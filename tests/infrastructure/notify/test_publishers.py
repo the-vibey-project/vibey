@@ -12,8 +12,8 @@ from uuid import UUID
 
 import pytest
 
-from vibey.infrastructure.notify.events import NotificationEvent, NotificationKind
-from vibey.infrastructure.notify.webhook import WebhookPublisher
+from vibey.infrastructure.engine.notify.events import NotificationEvent, NotificationKind
+from vibey.infrastructure.engine.notify.webhook import WebhookPublisher
 
 PROJECT_ID = UUID("11111111-2222-3333-4444-555555555555")
 
@@ -29,7 +29,7 @@ def _event() -> NotificationEvent:
 
 def _allow_public_dns(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
-        "vibey.infrastructure.notify.webhook.socket.getaddrinfo",
+        "vibey.infrastructure.engine.notify.webhook.socket.getaddrinfo",
         lambda *args, **kwargs: [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 0))],
     )
 
@@ -100,10 +100,10 @@ def test_a_redirect_status_is_not_counted_as_delivered(
 
     _allow_public_dns(monkeypatch)
     monkeypatch.setattr(
-        "vibey.infrastructure.notify.webhook._pinned_connection_class",
+        "vibey.infrastructure.engine.notify.webhook._pinned_connection_class",
         lambda base, ip: lambda *a, **kw: FakeConnection(),
     )
-    from vibey.infrastructure.notify.webhook import WebhookPublisher
+    from vibey.infrastructure.engine.notify.webhook import WebhookPublisher
 
     publisher = WebhookPublisher()
     assert publisher._sync_post("https://example.test/hook", b"{}", {}, 1.0) is False
@@ -125,7 +125,7 @@ def test_the_real_poster_refuses_unsafe_url_shapes(url: str) -> None:
 
 def test_the_real_poster_refuses_dns_failure(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
-        "vibey.infrastructure.notify.webhook.socket.getaddrinfo",
+        "vibey.infrastructure.engine.notify.webhook.socket.getaddrinfo",
         lambda *args, **kwargs: (_ for _ in ()).throw(OSError("DNS unavailable")),
     )
     assert WebhookPublisher()._sync_post("https://example.test/hook", b"{}", {}, 1.0) is False
@@ -133,14 +133,14 @@ def test_the_real_poster_refuses_dns_failure(monkeypatch: pytest.MonkeyPatch) ->
 
 def test_the_real_poster_refuses_empty_dns_answer(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
-        "vibey.infrastructure.notify.webhook.socket.getaddrinfo", lambda *args, **kwargs: []
+        "vibey.infrastructure.engine.notify.webhook.socket.getaddrinfo", lambda *args, **kwargs: []
     )
     assert WebhookPublisher()._sync_post("https://example.test/hook", b"{}", {}, 1.0) is False
 
 
 def test_the_real_poster_refuses_malformed_dns_answer(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
-        "vibey.infrastructure.notify.webhook.socket.getaddrinfo",
+        "vibey.infrastructure.engine.notify.webhook.socket.getaddrinfo",
         lambda *args, **kwargs: [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ())],
     )
     assert WebhookPublisher()._sync_post("https://example.test/hook", b"{}", {}, 1.0) is False
@@ -153,7 +153,7 @@ def test_the_real_poster_reports_failure_rather_than_raising(
 
     _allow_public_dns(monkeypatch)
     monkeypatch.setattr(
-        "vibey.infrastructure.notify.webhook._pinned_connection_class",
+        "vibey.infrastructure.engine.notify.webhook._pinned_connection_class",
         lambda base, ip: lambda *a, **kw: (_ for _ in ()).throw(OSError("network is down")),
     )
     publisher = WebhookPublisher()
@@ -190,7 +190,7 @@ def test_only_success_statuses_count_as_delivered(
 
     _allow_public_dns(monkeypatch)
     monkeypatch.setattr(
-        "vibey.infrastructure.notify.webhook._pinned_connection_class",
+        "vibey.infrastructure.engine.notify.webhook._pinned_connection_class",
         lambda base, ip: _Connection,
     )
     publisher = WebhookPublisher()
@@ -214,7 +214,7 @@ def test_dns_rebinding_cannot_reconnect_to_a_different_address(
 
     monkeypatch.setattr(_socket, "create_connection", spy_create_connection)
     monkeypatch.setattr(
-        "vibey.infrastructure.notify.webhook.socket.getaddrinfo",
+        "vibey.infrastructure.engine.notify.webhook.socket.getaddrinfo",
         lambda *a, **kw: [(_socket.AF_INET, _socket.SOCK_STREAM, 6, "", ("93.184.216.34", 0))],
     )
 
@@ -254,7 +254,7 @@ def test_a_url_with_query_string_is_delivered_to_the_pinned_ip(
             pass
 
     monkeypatch.setattr(
-        "vibey.infrastructure.notify.webhook._pinned_connection_class",
+        "vibey.infrastructure.engine.notify.webhook._pinned_connection_class",
         lambda base, ip: FakeConnection,
     )
     publisher = WebhookPublisher()

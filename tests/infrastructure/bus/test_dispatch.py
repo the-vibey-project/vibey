@@ -5,15 +5,15 @@ from pathlib import Path
 
 import pytest
 
-from vibey.domain.config import QueueReapConfig
-from vibey.infrastructure.bus.dispatch import (
+from vibey.domain.engine.config import QueueReapConfig
+from vibey.infrastructure.engine.bus.dispatch import (
     BusDispatchAdapter,
     BusDispatchBenchmark,
     BusDispatchSelection,
     WeeklyBusDispatchRecomputer,
 )
-from vibey.infrastructure.bus.in_memory import InMemoryBus
-from vibey.infrastructure.bus.interfaces.dispatch_interface import (
+from vibey.infrastructure.engine.bus.in_memory import InMemoryBus
+from vibey.infrastructure.engine.bus.interfaces.dispatch_interface import (
     BusDispatchAdapterInterface,
     BusDispatchBenchmarkInterface,
     BusDispatchSelectionInterface,

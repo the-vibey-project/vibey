@@ -26,9 +26,9 @@ from typing import Any
 from uuid import UUID
 
 from tests.application.fakes import FakeJobRepository
-from vibey.application.dto import EngineEvent, JobRecord
-from vibey.application.interfaces.queue import JobHandler, Outcome
-from vibey.application.worker import Defer, Failure, Park, Success
+from vibey.application.engine.dto import EngineEvent, JobRecord
+from vibey.application.engine.interfaces.queue import JobHandler, Outcome
+from vibey.application.engine.worker import Defer, Failure, Park, Success
 
 Snapshot = Mapping[str, object]
 

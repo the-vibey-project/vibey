@@ -7,8 +7,8 @@ from uuid import UUID
 
 import asyncpg
 
-from vibey.infrastructure.db.migration_catalog import MigrationCatalog
-from vibey.infrastructure.db.migrator import apply_migrations, discover_migrations
+from vibey.infrastructure.engine.db.migration_catalog import MigrationCatalog
+from vibey.infrastructure.engine.db.migrator import apply_migrations, discover_migrations
 
 MIGRATIONS = discover_migrations(MigrationCatalog.packaged().directory)
 

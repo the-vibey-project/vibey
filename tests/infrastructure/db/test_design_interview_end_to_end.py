@@ -3,24 +3,27 @@ from datetime import UTC, datetime, timedelta
 
 import asyncpg
 
-from vibey.application.design_acceptance import DesignAcceptanceService
-from vibey.application.design_handler import DesignInterviewHandler
-from vibey.application.design_research_handler import DesignResearchHandler
-from vibey.application.design_synthesis_handler import DesignSpecHandler, DesignSynthesizeHandler
-from vibey.application.dto import EnqueueRequest
-from vibey.application.job_dispatcher import JobDispatcher
-from vibey.application.worker import WorkerLoop
-from vibey.domain.engine import EngineId
-from vibey.domain.job import JobState, idempotency_key
-from vibey.domain.ledger import EventKind
-from vibey.domain.phase import Phase
-from vibey.infrastructure.db.design_ledger import PostgresDesignLedger
-from vibey.infrastructure.db.design_spec_repository import FileDesignSpecRepository
-from vibey.infrastructure.db.human_gate_repository import PostgresHumanGateRepository
-from vibey.infrastructure.db.job_repository import PostgresJobRepository
-from vibey.infrastructure.db.ledger_repository import PostgresLedgerRepository
-from vibey.infrastructure.db.project_repository import PostgresProjectRepository
-from vibey.infrastructure.engines.scripted_design import ScriptedDesignProvider
+from vibey.application.engine.design_acceptance import DesignAcceptanceService
+from vibey.application.engine.design_handler import DesignInterviewHandler
+from vibey.application.engine.design_research_handler import DesignResearchHandler
+from vibey.application.engine.design_synthesis_handler import (
+    DesignSpecHandler,
+    DesignSynthesizeHandler,
+)
+from vibey.application.engine.dto import EnqueueRequest
+from vibey.application.engine.job_dispatcher import JobDispatcher
+from vibey.application.engine.worker import WorkerLoop
+from vibey.domain.engine.engine import EngineId
+from vibey.domain.engine.job import JobState, idempotency_key
+from vibey.domain.engine.ledger import EventKind
+from vibey.domain.engine.phase import Phase
+from vibey.infrastructure.engine.db.design_ledger import PostgresDesignLedger
+from vibey.infrastructure.engine.db.design_spec_repository import FileDesignSpecRepository
+from vibey.infrastructure.engine.db.human_gate_repository import PostgresHumanGateRepository
+from vibey.infrastructure.engine.db.job_repository import PostgresJobRepository
+from vibey.infrastructure.engine.db.ledger_repository import PostgresLedgerRepository
+from vibey.infrastructure.engine.db.project_repository import PostgresProjectRepository
+from vibey.infrastructure.engine.engines.scripted_design import ScriptedDesignProvider
 
 
 class FixedClock:

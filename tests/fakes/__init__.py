@@ -19,7 +19,7 @@ class FakeEngineHealthRepository:
     """In-memory fake for EngineHealthRepository."""
 
     def __init__(self) -> None:
-        from vibey.application.dto import EngineHealthRecord
+        from vibey.application.engine.dto import EngineHealthRecord
 
         self._records: dict[tuple[object, str], EngineHealthRecord] = {}
 
@@ -27,7 +27,7 @@ class FakeEngineHealthRepository:
         return self._records.get((project_id, engine_id))
 
     async def upsert(self, record: object) -> object:
-        from vibey.application.dto import EngineHealthRecord
+        from vibey.application.engine.dto import EngineHealthRecord
 
         assert isinstance(record, EngineHealthRecord)
         self._records[(record.project_id, record.engine_id.value)] = record
@@ -41,12 +41,12 @@ class FakeRotationCursorRepository:
     """In-memory fake for RotationCursorRepository."""
 
     def __init__(self) -> None:
-        from vibey.application.dto import RotationCursor
+        from vibey.application.engine.dto import RotationCursor
 
         self._cursors: dict[tuple[object, str], RotationCursor] = {}
 
     async def get(self, project_id: object, engine_id: object) -> object:
-        from vibey.domain.engine import EngineId
+        from vibey.domain.engine.engine import EngineId
 
         assert isinstance(engine_id, EngineId)
         return self._cursors.get((project_id, engine_id.value))
@@ -56,7 +56,7 @@ class FakeRotationCursorRepository:
         return tuple(sorted(matching, key=lambda c: c.order))
 
     async def upsert(self, cursor: object) -> object:
-        from vibey.application.dto import RotationCursor
+        from vibey.application.engine.dto import RotationCursor
 
         assert isinstance(cursor, RotationCursor)
         self._cursors[(cursor.project_id, cursor.engine_id.value)] = cursor
@@ -65,7 +65,7 @@ class FakeRotationCursorRepository:
     async def update_many(
         self, project_id: object, cursors: tuple[object, ...]
     ) -> tuple[object, ...]:
-        from vibey.application.dto import RotationCursor
+        from vibey.application.engine.dto import RotationCursor
 
         for c in cursors:
             assert isinstance(c, RotationCursor)
@@ -75,8 +75,8 @@ class FakeRotationCursorRepository:
     async def initialize_for_project(
         self, project_id: object, engines: tuple[object, ...]
     ) -> tuple[object, ...]:
-        from vibey.application.dto import RotationCursor
-        from vibey.domain.engine import EngineId
+        from vibey.application.engine.dto import RotationCursor
+        from vibey.domain.engine.engine import EngineId
 
         for idx, eid in enumerate(engines):
             assert isinstance(eid, EngineId)

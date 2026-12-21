@@ -16,15 +16,15 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-import vibey.cli.state as state_module
-from vibey.application.state_sync import StateSyncService
-from vibey.cli import main as cli_main
-from vibey.cli.interfaces.state_interface import StateCommandInterface
-from vibey.cli.state import STATE, StateCommand, default_key_store, default_service
-from vibey.domain.errors import VibeyError
-from vibey.domain.state_sync import Conflict, StateSyncRefused, SyncReport, SyncState
-from vibey.infrastructure.state.aes_gcm_cipher import StateKey
-from vibey.infrastructure.state.state_key import StateKeyMissing, StateKeyStore
+import vibey.cli.engine.state as state_module
+from vibey.application.engine.state_sync import StateSyncService
+from vibey.cli.engine import main as cli_main
+from vibey.cli.engine.interfaces.state_interface import StateCommandInterface
+from vibey.cli.engine.state import STATE, StateCommand, default_key_store, default_service
+from vibey.domain.engine.errors import VibeyError
+from vibey.domain.engine.state_sync import Conflict, StateSyncRefused, SyncReport, SyncState
+from vibey.infrastructure.engine.state.aes_gcm_cipher import StateKey
+from vibey.infrastructure.engine.state.state_key import StateKeyMissing, StateKeyStore
 
 REMOTE = "o/r@vibey-state"
 COMMIT = "0123456789abcdef0123"
@@ -546,7 +546,7 @@ def test_state_alone_shows_its_help(recorder: Recording) -> None:
 
 def test_the_hub_never_runs_state_on_the_workflows() -> None:
     """`vibey -w state sync` would sync whatever database the runner declares: reserved."""
-    from vibey.domain.hub_scope import HUB_SCOPES, RESERVED_COMMANDS
+    from vibey.domain.engine.hub_scope import HUB_SCOPES, RESERVED_COMMANDS
 
     assert RESERVED_COMMANDS[("state",)] == "state_sync"
     for argv in (("state", "sync"), ("-d", "state", "key", "--show"), ("state",)):

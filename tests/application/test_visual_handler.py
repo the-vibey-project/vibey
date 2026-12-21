@@ -4,11 +4,11 @@ from datetime import timedelta
 from uuid import UUID, uuid4
 
 from tests.application.fakes import FakeJobRepository, make_job
-from vibey.application.design import DesignEvent
-from vibey.application.visual_handler import VisualInventoryHandler, VisualPlanHandler
-from vibey.application.worker import Failure, Success
-from vibey.domain.job import FailureClass
-from vibey.domain.visual import (
+from vibey.application.engine.design import DesignEvent
+from vibey.application.engine.visual_handler import VisualInventoryHandler, VisualPlanHandler
+from vibey.application.engine.worker import Failure, Success
+from vibey.domain.engine.job import FailureClass
+from vibey.domain.engine.visual import (
     MediaManifestEntry,
     MediaModality,
     ScreenSurface,
@@ -113,7 +113,7 @@ async def test_plan_handler_rejects_wrong_kind_and_missing_inventory() -> None:
 
 async def test_plan_handler_queues_the_media_jobs_when_given_a_fanout() -> None:
     from tests.application.media_fakes import FakeProjects
-    from vibey.application.media_handler import MediaPlanFanout
+    from vibey.application.engine.media_handler import MediaPlanFanout
 
     project = uuid4()
     jobs = FakeJobRepository()

@@ -4,11 +4,11 @@
 from hypothesis import given
 from hypothesis import strategies as st
 
-from vibey.domain.interfaces.residency_interface import (
+from vibey.domain.engine.interfaces.residency_interface import (
     ResidencyScheduleInterface,
     SeatLoadInterface,
 )
-from vibey.domain.residency import ResidencySchedule, SeatLoad
+from vibey.domain.engine.residency import ResidencySchedule, SeatLoad
 
 schedule = ResidencySchedule()
 

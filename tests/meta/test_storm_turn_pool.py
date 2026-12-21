@@ -173,7 +173,7 @@ def test_the_specs_pool_reads_real_files_and_never_overflows_the_window() -> Non
 
 
 def test_the_pool_estimate_is_the_fit_calculus_own() -> None:
-    from vibey_gh.fit import DEFAULT_CHARS_PER_TOKEN
+    from vibey.infrastructure.gh.fit import DEFAULT_CHARS_PER_TOKEN
 
     assert storm_turn_pool.CHARS_PER_TOKEN == DEFAULT_CHARS_PER_TOKEN
 

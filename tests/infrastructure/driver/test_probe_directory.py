@@ -7,13 +7,13 @@ from pathlib import Path
 
 import pytest
 
-from vibey.application.interfaces.engine_failover_coordinator_interface import (
+from vibey.application.engine.interfaces.engine_failover_coordinator_interface import (
     EngineProbeWorkspaceInterface,
 )
-from vibey.infrastructure.driver.interfaces.probe_directory_interface import (
+from vibey.infrastructure.engine.driver.interfaces.probe_directory_interface import (
     ProbeDirectoryInterface,
 )
-from vibey.infrastructure.driver.probe_directory import ProbeDirectory
+from vibey.infrastructure.engine.driver.probe_directory import ProbeDirectory
 
 
 def test_the_directory_is_created_private_and_empty_and_satisfies_its_interfaces(

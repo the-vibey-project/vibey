@@ -7,8 +7,8 @@ from collections.abc import Callable, Mapping, Sequence
 from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
-    from vibey.application.dto import HumanGateRecord, ProjectRecord
-    from vibey.domain.ledger import LedgerEvent
+    from vibey.application.engine.dto import HumanGateRecord, ProjectRecord
+    from vibey.domain.engine.ledger import LedgerEvent
 
 
 @runtime_checkable

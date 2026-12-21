@@ -5,8 +5,8 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from vibey.domain.errors import NoEligibleEngine
-from vibey.domain.media import (
+from vibey.domain.engine.errors import NoEligibleEngine
+from vibey.domain.engine.media import (
     MediaCandidate,
     MediaProviderDescriptor,
     MediaProviderRuntime,
@@ -14,7 +14,7 @@ from vibey.domain.media import (
     eligible,
     select,
 )
-from vibey.domain.visual import MediaModality
+from vibey.domain.engine.visual import MediaModality
 
 
 def _descriptor(provider_id: str, **overrides: object) -> MediaProviderDescriptor:

@@ -11,14 +11,14 @@ import hashlib
 
 import pytest
 
-from vibey.application.interfaces.state_sync import (
+from vibey.application.engine.interfaces.state_sync import (
     StateCipher,
     StateRemote,
     StateStore,
     StateSyncServiceInterface,
 )
-from vibey.application.state_sync import ATTEMPTS, StateSyncService
-from vibey.domain.state_sync import (
+from vibey.application.engine.state_sync import ATTEMPTS, StateSyncService
+from vibey.domain.engine.state_sync import (
     ConflictRule,
     MergeOutcome,
     RemoteHead,

@@ -215,7 +215,7 @@ def test_a_lane_command_runs_its_own_python_despite_a_foreign_venv(
 
 def test_qwenloops_shell_tool_sees_the_lane_venv_once_entered(lane: Path, foreign: Path) -> None:
     """The real seam: the shell tool hands every command this process's environment."""
-    from qwenloop.infrastructure.tools import SandboxTools
+    from vibey.infrastructure.qwenloop.tools import SandboxTools
 
     with mock.patch.dict(os.environ, inherited(foreign), clear=True):
         LaneEnvironment(lane).enter()
@@ -296,7 +296,7 @@ def drive(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, lane: Path, seen: Pat
     attempt.write_text(
         "import asyncio, json, os, sys\n"
         "from pathlib import Path\n"
-        "from qwenloop.infrastructure.tools import SandboxTools\n"
+        "from vibey.infrastructure.qwenloop.tools import SandboxTools\n"
         "spec = json.loads(Path(sys.argv[1]).read_text())\n"
         # Popped, as run_attempt pops them: the commands it starts must not see either.
         f"fd = int(os.environ.pop({qwenlane.REPORT_FD_ENV!r}))\n"

@@ -11,8 +11,8 @@ from tests.application.test_wind_down import (
     _ledger_events,
     _RecordingLedgerWriter,
 )
-from vibey.application.rotation_seed import ROTATION_SEED_GATE_KIND, RotationSeedService
-from vibey.domain.engine import EngineId
+from vibey.application.engine.rotation_seed import ROTATION_SEED_GATE_KIND, RotationSeedService
+from vibey.domain.engine.engine import EngineId
 
 
 def _job(project_id: UUID, assigned: str | None):  # type: ignore[no-untyped-def]

@@ -6,8 +6,8 @@ from collections.abc import Sequence
 import pytest
 import typer
 
-from vibey.domain.effort import Effort
-from vibey.domain.engine import (
+from vibey.domain.engine.effort import Effort
+from vibey.domain.engine.engine import (
     Capability,
     EngineAffordances,
     EngineControls,
@@ -18,8 +18,8 @@ from vibey.domain.engine import (
     IsolationLevel,
     PluginSystem,
 )
-from vibey.infrastructure.engines.argv import EFFORT_ARGV, PLAN_FLAG, RUN_ARGV_TEMPLATE
-from vibey.infrastructure.engines.descriptors import (
+from vibey.infrastructure.engine.engines.argv import EFFORT_ARGV, PLAN_FLAG, RUN_ARGV_TEMPLATE
+from vibey.infrastructure.engine.engines.descriptors import (
     ALL_DESCRIPTORS,
     BY_ENGINE_ID,
     CLAUDELOOP,
@@ -101,8 +101,8 @@ def test_saturates_at_truth_table(descriptor) -> None:  # type: ignore[no-untype
 
 
 def test_claudeloop_local_is_the_claudeloop_binary_on_a_profile_at_no_cost() -> None:
-    from vibey.domain.engine import EngineTier
-    from vibey.infrastructure.engines.descriptors import CLAUDELOOP_LOCAL
+    from vibey.domain.engine.engine import EngineTier
+    from vibey.infrastructure.engine.engines.descriptors import CLAUDELOOP_LOCAL
 
     assert CLAUDELOOP_LOCAL.engine_id is EngineId.CLAUDELOOP_LOCAL
     assert CLAUDELOOP_LOCAL.binary == CLAUDELOOP.binary
@@ -115,7 +115,7 @@ def test_claudeloop_local_is_the_claudeloop_binary_on_a_profile_at_no_cost() -> 
 
 
 def test_claudeloop_local_honest_ceiling_is_standard_even_at_max() -> None:
-    from vibey.infrastructure.engines.descriptors import CLAUDELOOP_LOCAL
+    from vibey.infrastructure.engine.engines.descriptors import CLAUDELOOP_LOCAL
 
     assert [CLAUDELOOP_LOCAL.invoke(e).achieved for e in ALL_EFFORTS] == [
         Effort.TRIVIAL,
@@ -132,9 +132,9 @@ def test_claudeloop_local_honest_ceiling_is_standard_even_at_max() -> None:
 
 
 def test_claudeloop_local_is_built_from_its_configured_profile() -> None:
-    from vibey.domain.config import ClaudeloopLocalConfig
-    from vibey.infrastructure.engines.descriptors import ClaudeloopLocalDescriptors
-    from vibey.infrastructure.engines.interfaces import ClaudeloopLocalDescriptorsInterface
+    from vibey.domain.engine.config import ClaudeloopLocalConfig
+    from vibey.infrastructure.engine.engines.descriptors import ClaudeloopLocalDescriptors
+    from vibey.infrastructure.engine.engines.interfaces import ClaudeloopLocalDescriptorsInterface
 
     factory = ClaudeloopLocalDescriptors()
     built = factory.build(ClaudeloopLocalConfig(profile="gpu-box", context_window=65_536))
@@ -148,9 +148,9 @@ def test_claudeloop_local_is_built_from_its_configured_profile() -> None:
 def test_claudeloop_local_claims_a_structured_verdict_only_when_configured_to() -> None:
     """A local model has to prove it can make the tool call a verdict is. Unclaimed by
     default; claimed, conformance must prove it or the engine is ineligible."""
-    from vibey.domain.config import ClaudeloopLocalConfig
-    from vibey.domain.engine import Capability
-    from vibey.infrastructure.engines.descriptors import (
+    from vibey.domain.engine.config import ClaudeloopLocalConfig
+    from vibey.domain.engine.engine import Capability
+    from vibey.infrastructure.engine.engines.descriptors import (
         CLAUDELOOP_LOCAL,
         ClaudeloopLocalDescriptors,
     )
@@ -163,8 +163,11 @@ def test_claudeloop_local_claims_a_structured_verdict_only_when_configured_to() 
 
 
 def test_the_local_descriptors_are_exactly_the_local_tier() -> None:
-    from vibey.domain.engine import EngineTier
-    from vibey.infrastructure.engines.descriptors import DEFAULT_DESCRIPTORS, LOCAL_DESCRIPTORS
+    from vibey.domain.engine.engine import EngineTier
+    from vibey.infrastructure.engine.engines.descriptors import (
+        DEFAULT_DESCRIPTORS,
+        LOCAL_DESCRIPTORS,
+    )
 
     assert {d.tier for d in LOCAL_DESCRIPTORS} == {EngineTier.LOCAL}
     assert {d.tier for d in DEFAULT_DESCRIPTORS} == {EngineTier.PAID}
@@ -187,11 +190,11 @@ AFFORDANCE_FIELDS = (
     "web_search",
 )
 RUNNER_CLI = {
-    EngineId.CLAUDELOOP: "claudeloop.cli.app",
-    EngineId.CLAUDELOOP_LOCAL: "claudeloop.cli.app",
-    EngineId.CODEXLOOP: "codexloop.cli.app",
-    EngineId.GPTOSSLOOP: "qwenloop.cli.app",
-    EngineId.QWENLOOP: "qwenloop.cli.app",
+    EngineId.CLAUDELOOP: "vibey.cli.claudeloop.app",
+    EngineId.CLAUDELOOP_LOCAL: "vibey.cli.claudeloop.app",
+    EngineId.CODEXLOOP: "vibey.cli.codexloop.app",
+    EngineId.GPTOSSLOOP: "vibey.cli.qwenloop.app",
+    EngineId.QWENLOOP: "vibey.cli.qwenloop.app",
 }
 VERBS = {"stop": "stop", "wind_down": "wind-down", "prompt": "prompt"}
 
@@ -435,9 +438,8 @@ def test_claudeloop_searches_the_hub_through_its_connector_and_its_own_web_tools
     `WebSearch` and `WebFetch` stay disallowed (`[loops] builtin_web` is off unless a person sets
     it, R4), and on a local backend whatever the key (R11). The same binary takes the same
     snapshot, so claudeloop-local is given the same connector."""
-    from vibey_runners.common.capabilities.bundle import BundleSpec
-
-    from vibey.infrastructure.engines.descriptors import CLAUDELOOP_LOCAL
+    from vibey.capabilities.runners.bundle import BundleSpec
+    from vibey.infrastructure.engine.engines.descriptors import CLAUDELOOP_LOCAL
 
     assert BundleSpec.default().builtin_web is False
     assert BundleSpec.from_mapping({}).builtin_web is False
@@ -468,7 +470,7 @@ def test_claudeloop_searches_the_hub_through_its_connector_and_its_own_web_tools
 
 
 def test_only_a_loop_without_web_tools_of_its_own_is_given_the_connector() -> None:
-    from vibey.infrastructure.engines.descriptors import CLAUDELOOP_LOCAL
+    from vibey.infrastructure.engine.engines.descriptors import CLAUDELOOP_LOCAL
 
     given = {d.engine_id.value for d in ALL_DESCRIPTORS if d.web_connector}
     assert given == {"claudeloop", "claudeloop-local"}
@@ -483,7 +485,7 @@ def test_claudeloops_snapshot_evidence_says_the_real_run_probe_is_pending(
     """The plan's Verification step 5 (SP-LOOPS Phase 4): until the operator's real-run probe
     has run against a real `claude`, what the snapshot gives a run is unit-proven only, and
     the evidence says so. Remove the phrase when the probe's outcome is recorded."""
-    from vibey.infrastructure.engines.descriptors import CLAUDELOOP_LOCAL
+    from vibey.infrastructure.engine.engines.descriptors import CLAUDELOOP_LOCAL
 
     for descriptor in (CLAUDELOOP, CLAUDELOOP_LOCAL):
         evidence = descriptor.affordances.evidence[affordance]

@@ -5,12 +5,12 @@ from pathlib import Path
 
 import pytest
 
-from vibey.domain.state_sync import TABLES, ConflictRule
-from vibey.infrastructure.state.interfaces.settings_interface import (
+from vibey.domain.engine.state_sync import TABLES, ConflictRule
+from vibey.infrastructure.engine.state.interfaces.settings_interface import (
     StateSyncSettingsInterface,
     StateSyncSettingsLoaderInterface,
 )
-from vibey.infrastructure.state.settings import StateSyncSettings, StateSyncSettingsLoader
+from vibey.infrastructure.engine.state.settings import StateSyncSettings, StateSyncSettingsLoader
 
 
 def load(**environ: str) -> StateSyncSettings:

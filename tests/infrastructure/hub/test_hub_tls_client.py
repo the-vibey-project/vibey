@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 
 from tests.fakes.tls_handshake import TlsHandshake
-from vibey.infrastructure.hub.tls import CERT_FILE, HubCertificate
+from vibey.infrastructure.engine.hub.tls import CERT_FILE, HubCertificate
 
 _hub = TlsHandshake.certificate
 _handshake = TlsHandshake.run

@@ -7,26 +7,26 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid4
 
-from vibey.application.dto import (
+from vibey.application.engine.dto import (
     EngineFailoverDecision,
     EngineProbeOutcome,
     HumanGateRecord,
     HumanGateRequest,
     ProcessResult,
 )
-from vibey.application.engine_failover_prober import EngineFailoverProber
-from vibey.application.failover_handoff_gate import FailoverHandoffGate
-from vibey.application.interfaces.engine_failover_coordinator_interface import (
+from vibey.application.engine.engine_failover_prober import EngineFailoverProber
+from vibey.application.engine.failover_handoff_gate import FailoverHandoffGate
+from vibey.application.engine.interfaces.engine_failover_coordinator_interface import (
     EngineFailoverProberInterface,
 )
-from vibey.domain.engine import EngineId
-from vibey.domain.failover import (
+from vibey.domain.engine.engine import EngineId
+from vibey.domain.engine.failover import (
     FailoverKind,
     FailoverRecord,
     FailoverSettings,
     FailoverStatus,
 )
-from vibey.domain.handoff import GateMode, GateResult
+from vibey.domain.engine.handoff import GateMode, GateResult
 
 NOW = datetime(2026, 12, 18, 9, 0, tzinfo=UTC)
 PROJECT = uuid4()
@@ -64,7 +64,7 @@ class Service:
         self.records.append(FailoverRecord(FailoverKind.FAILED_OVER, NOW, payload))
 
     async def status(self, project_id: UUID) -> FailoverStatus:
-        from vibey.domain.failover import FAILOVER_POLICY
+        from vibey.domain.engine.failover import FAILOVER_POLICY
 
         return FAILOVER_POLICY.status(self.records)
 

@@ -1,8 +1,8 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 import pytest
 
-from vibey.domain.interfaces.sovereign_model_interface import SovereignModelsInterface
-from vibey.domain.sovereign_model import (
+from vibey.domain.engine.interfaces.sovereign_model_interface import SovereignModelsInterface
+from vibey.domain.engine.sovereign_model import (
     DEFAULT_SOVEREIGN_TAG,
     SOVEREIGN_CATALOG,
     SOVEREIGN_FAMILY,

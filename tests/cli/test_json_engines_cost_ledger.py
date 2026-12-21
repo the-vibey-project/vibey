@@ -20,19 +20,19 @@ import typer
 from typer.testing import CliRunner
 
 from tests.cli.test_operational_commands import _seed_cost_project, _seed_engines_project
-from vibey.bootstrap import DatabaseNotConfigured, build_app
-from vibey.cli import main as cli_main
-from vibey.cli.cost import COST_PRESENTER, CostCommand
-from vibey.cli.engines import ENGINES_PRESENTER, EnginesCommand
-from vibey.cli.interfaces.cost_interface import CostCommandInterface, CostPresenterInterface
-from vibey.cli.interfaces.engines_interface import (
+from vibey.bootstrap.engine.bootstrap import DatabaseNotConfigured, build_app
+from vibey.cli.engine import main as cli_main
+from vibey.cli.engine.cost import COST_PRESENTER, CostCommand
+from vibey.cli.engine.engines import ENGINES_PRESENTER, EnginesCommand
+from vibey.cli.engine.interfaces.cost_interface import CostCommandInterface, CostPresenterInterface
+from vibey.cli.engine.interfaces.engines_interface import (
     EnginesCommandInterface,
     EnginesPresenterInterface,
 )
-from vibey.cli.interfaces.project_target_interface import ProjectTargetInterface
-from vibey.cli.main import app
-from vibey.cli.project_target import ProjectTarget
-from vibey.domain.ledger import EventKind
+from vibey.cli.engine.interfaces.project_target_interface import ProjectTargetInterface
+from vibey.cli.engine.main import app
+from vibey.cli.engine.project_target import ProjectTarget
+from vibey.domain.engine.ledger import EventKind
 
 runner = CliRunner(env={"_TYPER_FORCE_DISABLE_TERMINAL": "1"})
 

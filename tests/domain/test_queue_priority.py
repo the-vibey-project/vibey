@@ -11,7 +11,7 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 from hypothesis.stateful import RuleBasedStateMachine, initialize, invariant, rule
 
-from vibey.domain.errors import (
+from vibey.domain.engine.errors import (
     DependencyCannotFinish,
     DependencyCycle,
     DependentsStillBumped,
@@ -22,7 +22,7 @@ from vibey.domain.errors import (
     UnknownJob,
     VibeyError,
 )
-from vibey.domain.interfaces import (
+from vibey.domain.engine.interfaces import (
     BumpPlanInterface,
     BumpPlannerInterface,
     CallerInterface,
@@ -38,9 +38,9 @@ from vibey.domain.interfaces import (
     UnbumpPlanInterface,
     UnbumpPlannerInterface,
 )
-from vibey.domain.job import JobState, UnrecognizedJobState
-from vibey.domain.phase import Phase
-from vibey.domain.queue_priority import (
+from vibey.domain.engine.job import JobState, UnrecognizedJobState
+from vibey.domain.engine.phase import Phase
+from vibey.domain.engine.queue_priority import (
     BUMP_PLANNER,
     CLAIM_ORDER,
     FINISHED_STATES,
@@ -106,7 +106,7 @@ def _grant(*declared: str, owner: int | None = OWNER.uid) -> PriorityGrant:
 
 
 def test_every_shared_instance_and_value_satisfies_its_interface() -> None:
-    from vibey.domain.config import QueueConfig
+    from vibey.domain.engine.config import QueueConfig
 
     assert isinstance(CLAIM_ORDER, ClaimOrderInterface)
     assert isinstance(BUMP_PLANNER, BumpPlannerInterface)

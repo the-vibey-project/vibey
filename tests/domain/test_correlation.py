@@ -4,7 +4,7 @@
 import inspect
 from uuid import NAMESPACE_URL, UUID, uuid4, uuid5
 
-from vibey.domain.correlation import (
+from vibey.domain.engine.correlation import (
     DELIVERY_CORRELATION,
     DELIVERY_NAMESPACE,
     DELIVERY_NAMESPACE_URI,

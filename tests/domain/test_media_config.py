@@ -5,7 +5,7 @@ from typing import Any
 
 import pytest
 
-from vibey.domain.config import ConfigError, MediaConfig, parse_config
+from vibey.domain.engine.config import ConfigError, MediaConfig, parse_config
 
 
 def _media(**table: Any) -> MediaConfig:

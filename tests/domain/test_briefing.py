@@ -6,11 +6,17 @@ import pytest
 from hypothesis import given
 
 from tests.domain.test_noloss_reference import REFERENCE, Scenario, scenarios
-from vibey.domain.briefing import build_deterministic_brief
-from vibey.domain.handoff import BudgetSnapshot, LedgerRef, QuestionRef
-from vibey.domain.ledger import EventKind, LedgerEvent, Provenance, digest_event, digest_range
-from vibey.domain.noloss import verify
-from vibey.domain.phase import Phase
+from vibey.domain.engine.briefing import build_deterministic_brief
+from vibey.domain.engine.handoff import BudgetSnapshot, LedgerRef, QuestionRef
+from vibey.domain.engine.ledger import (
+    EventKind,
+    LedgerEvent,
+    Provenance,
+    digest_event,
+    digest_range,
+)
+from vibey.domain.engine.noloss import verify
+from vibey.domain.engine.phase import Phase
 
 # Part of the no-loss property suite: protected (`[merge_train] protected_paths`,
 # .github/CODEOWNERS), and run alone at 10,000 examples by CI's no-loss lane.

@@ -10,8 +10,8 @@ from pathlib import Path
 
 import pytest
 
-from vibey.cli.host_health import HostHealthDoctor
-from vibey.domain.host_health import COMMITTED_RECORD, DEFAULT_LOCAL_RECORD, SCHEMA
+from vibey.cli.engine.host_health import HostHealthDoctor
+from vibey.domain.engine.host_health import COMMITTED_RECORD, DEFAULT_LOCAL_RECORD, SCHEMA
 
 NOW = datetime(2026, 10, 8, 12, 0, tzinfo=UTC)
 

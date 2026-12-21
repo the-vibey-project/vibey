@@ -9,15 +9,15 @@ from uuid import uuid4
 import pytest
 
 from tests.application.fakes import make_job
-from vibey.application.defect_triage import DEFECT_GATE, DefectGate, DefectTriage
-from vibey.application.dto import HumanGateRequest, JobRecord
-from vibey.application.interfaces import (
+from vibey.application.engine.defect_triage import DEFECT_GATE, DefectGate, DefectTriage
+from vibey.application.engine.dto import HumanGateRequest, JobRecord
+from vibey.application.engine.interfaces import (
     DefectGateInterface,
     DefectTriageInterface,
     JobFailureHistory,
 )
-from vibey.domain.defect import FAILURE_NORMALIZER, DefectVerdict, FailureSignature
-from vibey.domain.job import (
+from vibey.domain.engine.defect import FAILURE_NORMALIZER, DefectVerdict, FailureSignature
+from vibey.domain.engine.job import (
     ATTEMPTS_EXHAUSTED_GATE_KIND,
     DEFECT_GATE_KIND,
     ESCALATION_EXHAUSTED_GATE_KIND,

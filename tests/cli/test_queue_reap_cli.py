@@ -17,13 +17,13 @@ import pytest
 import typer
 from typer.testing import CliRunner
 
-from vibey.application.dto import EnqueueRequest, JobRecord, QueueReapReport
-from vibey.bootstrap import build_app, database_url
-from vibey.cli.main import app
-from vibey.cli.queue import QUEUE_PRESENTER, QueueCommand
-from vibey.domain.job import JobState
-from vibey.domain.phase import Phase
-from vibey.domain.queue_reap import PolicyOutcome, ReapAction, ReapCondition, ReapVerdict
+from vibey.application.engine.dto import EnqueueRequest, JobRecord, QueueReapReport
+from vibey.bootstrap.engine.bootstrap import build_app, database_url
+from vibey.cli.engine.main import app
+from vibey.cli.engine.queue import QUEUE_PRESENTER, QueueCommand
+from vibey.domain.engine.job import JobState
+from vibey.domain.engine.phase import Phase
+from vibey.domain.engine.queue_reap import PolicyOutcome, ReapAction, ReapCondition, ReapVerdict
 
 pytestmark = pytest.mark.integration
 runner = CliRunner(env={"_TYPER_FORCE_DISABLE_TERMINAL": "1"})

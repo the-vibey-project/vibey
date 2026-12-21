@@ -13,8 +13,8 @@ import inspect
 import pkgutil
 from typing import Protocol, get_type_hints
 
-import vibey.application as application_pkg
-from vibey.application import interfaces, ports
+import vibey.application.engine as application_pkg
+from vibey.application.engine import interfaces, ports
 
 
 def _is_protocol(obj: object) -> bool:
@@ -82,7 +82,7 @@ def test_interfaces_exports_every_protocol_it_declares() -> None:
 
 
 def test_ports_shim_still_exports_the_same_names() -> None:
-    """The move must not break `from vibey.application.ports import X`.
+    """The move must not break `from vibey.application.engine.ports import X`.
 
     `ports.py` only ever declared a subset of the seams -- the rest were
     inline in their handlers -- so the invariant is that everything it used to
@@ -138,7 +138,7 @@ def test_interface_annotations_all_resolve() -> None:
 
 def test_infrastructure_protocols_are_declared_in_its_own_interfaces() -> None:
     """Infrastructure-internal seams follow the same rule one layer down."""
-    import vibey.infrastructure as infra_pkg
+    import vibey.infrastructure.engine as infra_pkg
 
     offenders: list[str] = []
     for _, module_name, _ in pkgutil.walk_packages(

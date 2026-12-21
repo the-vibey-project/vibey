@@ -16,12 +16,14 @@ from tests.application.fakes import (
     InMemoryJobWakeupOpener,
     make_job,
 )
-from vibey import bootstrap
-from vibey.application.design import DesignEvent
-from vibey.application.dto import ProjectRecord
-from vibey.application.interfaces.engine_failover_coordinator_interface import EngineFailoverWiring
-from vibey.application.loops_bundle_settings import LoopsBundleSettings
-from vibey.bootstrap import (
+from vibey.application.engine.design import DesignEvent
+from vibey.application.engine.dto import ProjectRecord
+from vibey.application.engine.interfaces.engine_failover_coordinator_interface import (
+    EngineFailoverWiring,
+)
+from vibey.application.engine.loops_bundle_settings import LoopsBundleSettings
+from vibey.bootstrap.engine import bootstrap
+from vibey.bootstrap.engine.bootstrap import (
     _engine_run_deadline,
     _independence_policy,
     _independent_review_required,
@@ -30,17 +32,17 @@ from vibey.bootstrap import (
     longest_engine_run_deadline,
     qwenloop_enabled,
 )
-from vibey.domain.config import ConfigError
-from vibey.domain.engine import EngineId
-from vibey.domain.job import JobState
-from vibey.domain.phase import Phase
-from vibey.domain.verbosity import LogPlan
-from vibey.infrastructure.db.migrator import InvalidMigrationLockTimeout, PostgresMigrator
-from vibey.infrastructure.engines.claudeloop_design import ClaudeLoopDesignProvider
-from vibey.infrastructure.engines.gptossloop_design import GptossloopDesignProvider
-from vibey.infrastructure.engines.scripted_design import ScriptedDesignProvider
-from vibey.infrastructure.engines.scripted_visual import ScriptedVisualProvider
-from vibey.infrastructure.logging import StructlogAppLogger, configure_logging
+from vibey.domain.engine.config import ConfigError
+from vibey.domain.engine.engine import EngineId
+from vibey.domain.engine.job import JobState
+from vibey.domain.engine.phase import Phase
+from vibey.domain.engine.verbosity import LogPlan
+from vibey.infrastructure.engine.db.migrator import InvalidMigrationLockTimeout, PostgresMigrator
+from vibey.infrastructure.engine.engines.claudeloop_design import ClaudeLoopDesignProvider
+from vibey.infrastructure.engine.engines.gptossloop_design import GptossloopDesignProvider
+from vibey.infrastructure.engine.engines.scripted_design import ScriptedDesignProvider
+from vibey.infrastructure.engine.engines.scripted_visual import ScriptedVisualProvider
+from vibey.infrastructure.engine.logging import StructlogAppLogger, configure_logging
 
 
 class FakeLedger:
@@ -378,9 +380,9 @@ async def test_the_design_worker_researches_under_the_declared_policy(
 ) -> None:
     """`[design.research] on_unavailable` as `build_app` resolved it reaches the research
     handler; a harness that resolved none gets the default, which waits for a person."""
-    from vibey.domain.config import DesignResearchConfig
-    from vibey.domain.ledger import EventKind
-    from vibey.domain.research_gap import ResearchOnUnavailable
+    from vibey.domain.engine.config import DesignResearchConfig
+    from vibey.domain.engine.ledger import EventKind
+    from vibey.domain.engine.research_gap import ResearchOnUnavailable
 
     project_id = uuid4()
     job = _research_job(project_id)
@@ -461,12 +463,12 @@ def test_every_worker_composes_its_gate_seams_from_the_resources() -> None:
     the queue's declared `[queue.defect]`; a harness with no failure history gets no triage."""
     from types import SimpleNamespace
 
-    from vibey.application.defect_triage import DefectTriage
-    from vibey.application.gate_notices import GateNoticeService
-    from vibey.bootstrap import WORKER_GATE_SEAMS
-    from vibey.bootstrap_interface import WorkerGateSeamsInterface
-    from vibey.domain.config import QueueDefectConfig
-    from vibey.infrastructure.logging import StructlogAppLogger
+    from vibey.application.engine.defect_triage import DefectTriage
+    from vibey.application.engine.gate_notices import GateNoticeService
+    from vibey.bootstrap.engine.bootstrap import WORKER_GATE_SEAMS
+    from vibey.bootstrap.engine.bootstrap_interface import WorkerGateSeamsInterface
+    from vibey.domain.engine.config import QueueDefectConfig
+    from vibey.infrastructure.engine.logging import StructlogAppLogger
 
     assert isinstance(WORKER_GATE_SEAMS, WorkerGateSeamsInterface)
     logger = StructlogAppLogger(owner="w")
@@ -538,7 +540,7 @@ def test_the_deadline_ceiling_leaves_room_for_the_sweep_margin() -> None:
     longest deadline cannot overflow either."""
     from datetime import timedelta
 
-    from vibey.application.loop_capabilities_service import DEADLINE_MARGIN
+    from vibey.application.engine.loop_capabilities_service import DEADLINE_MARGIN
 
     representable = timedelta.max // timedelta(minutes=1)
     assert representable // 2 == bootstrap.ENGINE_RUN_MINUTES_CEILING
@@ -688,14 +690,14 @@ def test_the_shipped_marketplace_is_locked_as_the_installed_release(
 
 
 def test_the_loops_table_seams_are_the_toml_reader_and_writer() -> None:
-    from vibey.infrastructure.loops.snapshot_pruner import SnapshotPruner
-    from vibey.infrastructure.trusted_table_reader import TomlTrustedTableReader
-    from vibey.infrastructure.trusted_table_writer import TomlTrustedTableWriter
+    from vibey.infrastructure.engine.loops.snapshot_pruner import SnapshotPruner
+    from vibey.infrastructure.engine.trusted_table_reader import TomlTrustedTableReader
+    from vibey.infrastructure.engine.trusted_table_writer import TomlTrustedTableWriter
 
     assert isinstance(bootstrap.loops_table_reader(), TomlTrustedTableReader)
     assert isinstance(bootstrap.loops_table_writer(), TomlTrustedTableWriter)
     assert isinstance(bootstrap.loops_snapshot_pruner(), SnapshotPruner)
-    from vibey_runners.common.capabilities.sidecar_lock import SidecarLock
+    from vibey.capabilities.runners.sidecar_lock import SidecarLock
 
     assert isinstance(bootstrap.loops_config_lock(), SidecarLock)
 
@@ -745,15 +747,15 @@ def _compose_failover(
 
 
 def test_the_engine_failover_seams_satisfy_their_interface() -> None:
-    from vibey.bootstrap_interface import EngineFailoverSeamsInterface
+    from vibey.bootstrap.engine.bootstrap_interface import EngineFailoverSeamsInterface
 
     assert isinstance(bootstrap.ENGINE_FAILOVER_SEAMS, EngineFailoverSeamsInterface)
 
 
 def test_a_switched_on_target_composes_the_whole_failover(tmp_path: Path) -> None:
-    from vibey.application.engine_failover_coordinator import EngineFailoverCoordinator
-    from vibey.application.engine_failover_guard import EngineFailoverGuard
-    from vibey.application.engine_failover_prober import EngineFailoverProber
+    from vibey.application.engine.engine_failover_coordinator import EngineFailoverCoordinator
+    from vibey.application.engine.engine_failover_guard import EngineFailoverGuard
+    from vibey.application.engine.engine_failover_prober import EngineFailoverProber
 
     wiring = _compose_failover(tmp_path)
 
@@ -823,7 +825,7 @@ def test_a_hostile_repository_failover_table_is_refused_and_runs_nothing(tmp_pat
 def test_the_probe_is_the_vetted_default_unless_the_operators_own_file_says_otherwise(
     tmp_path: Path,
 ) -> None:
-    from vibey.domain.failover import FailoverSettings
+    from vibey.domain.engine.failover import FailoverSettings
 
     default = _compose_failover(tmp_path)
     assert default.prober is not None
@@ -912,7 +914,7 @@ async def test_closing_a_wakeup_notifier_without_close_is_a_no_op() -> None:
 
 
 def test_the_wakeup_opener_is_its_declared_seam() -> None:
-    from vibey.bootstrap_interface import JobWakeupOpenerInterface
+    from vibey.bootstrap.engine.bootstrap_interface import JobWakeupOpenerInterface
 
     assert isinstance(bootstrap.JobWakeupOpener("postgresql://u@h/db"), JobWakeupOpenerInterface)
     assert isinstance(InMemoryJobWakeupOpener(_WaitOnlyNotifier()), JobWakeupOpenerInterface)
@@ -927,7 +929,7 @@ async def test_the_in_memory_wakeup_opener_counts_opens_and_closes() -> None:
 
 
 def test_the_default_notifier_is_the_postgres_one() -> None:
-    from vibey.infrastructure.db.notifier import PostgresJobReadyNotifier
+    from vibey.infrastructure.engine.db.notifier import PostgresJobReadyNotifier
 
     dsn = "postgresql://u@h/db"
     assert isinstance(

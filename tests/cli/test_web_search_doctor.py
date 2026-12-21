@@ -19,14 +19,14 @@ import pytest
 from typer.testing import CliRunner
 
 from tests.infrastructure.web.searxng_fakes import SEARXNG_CONFIG, FakeResponse
-from vibey.application.dto import PreflightResult
-from vibey.cli.doctor_output import DoctorLineParser
-from vibey.cli.interfaces.web_search_doctor_interface import WebSearchDoctorInterface
-from vibey.cli.main import app
-from vibey.cli.web_search_doctor import WEB_SEARCH_DOCTOR, WebSearchDoctor
+from vibey.application.engine.dto import PreflightResult
+from vibey.cli.engine.doctor_output import DoctorLineParser
+from vibey.cli.engine.interfaces.web_search_doctor_interface import WebSearchDoctorInterface
+from vibey.cli.engine.main import app
+from vibey.cli.engine.web_search_doctor import WEB_SEARCH_DOCTOR, WebSearchDoctor
 
 runner = CliRunner(env={"_TYPER_FORCE_DISABLE_TERMINAL": "1"})
-PREFLIGHT = "vibey.infrastructure.engines.loop_process_adapter.LoopProcessAdapter.preflight"
+PREFLIGHT = "vibey.infrastructure.engine.engines.loop_process_adapter.LoopProcessAdapter.preflight"
 FAKE = "fake-doctor-key-5e6f"
 
 
@@ -122,7 +122,7 @@ def _run_doctor(args: list[str], monkeypatch: pytest.MonkeyPatch, doctor: WebSea
     monkeypatch.delenv("VIBEY_PG_URL", raising=False)
     with (
         patch(PREFLIGHT, new=AsyncMock(return_value=PreflightResult(True, "1", True))),
-        patch("vibey.cli.main.WEB_SEARCH_DOCTOR", doctor),
+        patch("vibey.cli.engine.main.WEB_SEARCH_DOCTOR", doctor),
     ):
         return runner.invoke(app, ["doctor", "--engine", "claudeloop", *args])
 

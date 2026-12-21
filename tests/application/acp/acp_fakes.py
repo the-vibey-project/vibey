@@ -12,13 +12,13 @@ from dataclasses import dataclass
 from typing import Any
 from uuid import UUID
 
-from vibey.application.acp.acp_agent import AcpAgent
-from vibey.application.acp.acp_gate_prompter import AcpGatePrompter
-from vibey.application.acp.acp_journaling_channel import AcpJournalingChannel
-from vibey.application.acp.acp_live_feed import AcpLiveFeed
-from vibey.application.acp.acp_prompt_turn import AcpPromptTurn
-from vibey.application.acp.acp_session_journal import AcpSessionJournal
-from vibey.application.acp.dto import (
+from vibey.application.engine.acp.acp_agent import AcpAgent
+from vibey.application.engine.acp.acp_gate_prompter import AcpGatePrompter
+from vibey.application.engine.acp.acp_journaling_channel import AcpJournalingChannel
+from vibey.application.engine.acp.acp_live_feed import AcpLiveFeed
+from vibey.application.engine.acp.acp_prompt_turn import AcpPromptTurn
+from vibey.application.engine.acp.acp_session_journal import AcpSessionJournal
+from vibey.application.engine.acp.dto import (
     AcpSessionContext,
     HubToolResult,
     HubTurn,
@@ -27,19 +27,19 @@ from vibey.application.acp.dto import (
     SessionRecord,
     SessionSummary,
 )
-from vibey.application.acp.interfaces.acp_bootstrap_interface import AcpBootstrapInterface
-from vibey.domain.acp.gate_permission import GatePermissionMapper
-from vibey.domain.acp.modes import AcpModes
-from vibey.domain.acp.protocol import StopReason
-from vibey.domain.acp.session_log import SessionEventConflict, UnknownAcpSession
-from vibey.domain.acp.session_replay import SESSION_REPLAY
-from vibey.domain.acp.session_state import AcpSessionState
-from vibey.domain.acp.settings import AcpSettings
-from vibey.domain.acp.update_mapper import AcpUpdateMapper
-from vibey.domain.host_tools import HOST_TOOL_CATALOG, MAX_RESPONSE_CHARS
-from vibey.domain.hub_chat import HUB_CHAT
-from vibey.domain.hub_scope import AGENT_DEFAULT_SCOPES, HubScope
-from vibey.domain.interfaces.hub_chat_interface import HubChatInterface
+from vibey.application.engine.acp.interfaces.acp_bootstrap_interface import AcpBootstrapInterface
+from vibey.domain.engine.acp.gate_permission import GatePermissionMapper
+from vibey.domain.engine.acp.modes import AcpModes
+from vibey.domain.engine.acp.protocol import StopReason
+from vibey.domain.engine.acp.session_log import SessionEventConflict, UnknownAcpSession
+from vibey.domain.engine.acp.session_replay import SESSION_REPLAY
+from vibey.domain.engine.acp.session_state import AcpSessionState
+from vibey.domain.engine.acp.settings import AcpSettings
+from vibey.domain.engine.acp.update_mapper import AcpUpdateMapper
+from vibey.domain.engine.host_tools import HOST_TOOL_CATALOG, MAX_RESPONSE_CHARS
+from vibey.domain.engine.hub_chat import HUB_CHAT
+from vibey.domain.engine.hub_scope import AGENT_DEFAULT_SCOPES, HubScope
+from vibey.domain.engine.interfaces.hub_chat_interface import HubChatInterface
 
 
 class FakeChannel:

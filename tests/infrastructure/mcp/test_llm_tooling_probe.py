@@ -17,11 +17,11 @@ from pathlib import Path
 
 import pytest
 
-from vibey.domain.llm_tooling import ToolingFinding
-from vibey.infrastructure.mcp.interfaces.llm_tooling_probe_interface import (
+from vibey.domain.engine.llm_tooling import ToolingFinding
+from vibey.infrastructure.engine.mcp.interfaces.llm_tooling_probe_interface import (
     LlmToolingProbeInterface,
 )
-from vibey.infrastructure.mcp.llm_tooling_probe import LlmToolingProbe
+from vibey.infrastructure.engine.mcp.llm_tooling_probe import LlmToolingProbe
 
 PINNED = "/pinned/bin/vibey"
 ZED_ENTRY = {"type": "custom", "command": PINNED, "args": ["acp"], "env": {}}
@@ -107,7 +107,10 @@ def test_without_a_launcher_the_python_fallback_is_what_counts(tmp_path: Path) -
     fallback = {
         "type": "custom",
         "command": "/usr/bin/python3",
-        "args": ["-c", "import sys; from vibey.cli.main import run; run(['acp', *sys.argv[1:]])"],
+        "args": [
+            "-c",
+            "import sys; from vibey.cli.engine.main import run; run(['acp', *sys.argv[1:]])",
+        ],
         "env": {},
     }
     write_zed(home, {"agent_servers": {"vibey": fallback}})
@@ -369,7 +372,7 @@ def test_claude_codes_skill_in_the_projects_own_folder_counts(tmp_path: Path) ->
 
 
 def test_a_catalogue_that_breaks_on_a_file_is_a_refusal_never_a_raise(tmp_path: Path) -> None:
-    from vibey.domain.host_clients import HOST_CLIENT_CATALOG
+    from vibey.domain.engine.host_clients import HOST_CLIENT_CATALOG
 
     class _Breaking:
         def __getattr__(self, name: str) -> object:

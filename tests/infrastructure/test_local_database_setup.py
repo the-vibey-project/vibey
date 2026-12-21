@@ -17,30 +17,32 @@ from typing import Any
 
 import pytest
 
-from vibey.domain.local_database import LocalDatabaseNames, PgPass
-from vibey.infrastructure.db import local_database_setup as database_setup_module
-from vibey.infrastructure.db import postgres_admin as admin_module
-from vibey.infrastructure.db.database_setup import MigrationReport, OwnerMigration
-from vibey.infrastructure.db.interfaces.local_database_setup_interface import (
+from vibey.domain.engine.local_database import LocalDatabaseNames, PgPass
+from vibey.infrastructure.engine.db import local_database_setup as database_setup_module
+from vibey.infrastructure.engine.db import postgres_admin as admin_module
+from vibey.infrastructure.engine.db.database_setup import MigrationReport, OwnerMigration
+from vibey.infrastructure.engine.db.interfaces.local_database_setup_interface import (
     LocalDatabaseSetupInterface,
     PassfileConnectorInterface,
 )
-from vibey.infrastructure.db.interfaces.pgpass_file_interface import PgPassFileInterface
-from vibey.infrastructure.db.interfaces.postgres_admin_interface import PostgresAdminInterface
-from vibey.infrastructure.db.ledger_guard import DatabaseEndpoints, LedgerGuardStatus
-from vibey.infrastructure.db.local_database_setup import (
+from vibey.infrastructure.engine.db.interfaces.pgpass_file_interface import PgPassFileInterface
+from vibey.infrastructure.engine.db.interfaces.postgres_admin_interface import (
+    PostgresAdminInterface,
+)
+from vibey.infrastructure.engine.db.ledger_guard import DatabaseEndpoints, LedgerGuardStatus
+from vibey.infrastructure.engine.db.local_database_setup import (
     DatabaseSetupRefused,
     LocalDatabaseSetup,
     PassfileConnector,
 )
-from vibey.infrastructure.db.migrator import Migration
-from vibey.infrastructure.db.pgpass_file import PgPassFile
-from vibey.infrastructure.db.postgres_admin import (
+from vibey.infrastructure.engine.db.migrator import Migration
+from vibey.infrastructure.engine.db.pgpass_file import PgPassFile
+from vibey.infrastructure.engine.db.postgres_admin import (
     PostgresAdmin,
     PostgresAdminFailed,
     PostgresAdminUnavailable,
 )
-from vibey.infrastructure.postgres import PostgresCommandResult, PostgresLocalService
+from vibey.infrastructure.engine.postgres import PostgresCommandResult, PostgresLocalService
 
 NAMES = LocalDatabaseNames("vibey", "vibey", "vibey_app", "localhost", 5432)
 SECRETS = ("owner-secret-1", "app-secret-2")
@@ -389,7 +391,7 @@ def test_an_unrecognised_survey_line_is_ignored() -> None:
 
 
 def _entry(user: str, password: str) -> Any:
-    from vibey.domain.local_database import PgPassEntry
+    from vibey.domain.engine.local_database import PgPassEntry
 
     return PgPassEntry("localhost", 5432, "vibey", user, password)
 

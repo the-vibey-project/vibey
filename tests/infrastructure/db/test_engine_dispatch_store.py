@@ -16,20 +16,20 @@ from uuid import UUID, uuid4
 import asyncpg
 import pytest
 
-from vibey.application.dto import EnqueueRequest, JobRecord, ProjectRecord
-from vibey.application.interfaces import EngineDispatchStorePort
-from vibey.domain.engine import EngineId
-from vibey.domain.engine_dispatch import LocalSession
-from vibey.domain.errors import UnknownProject, WrongPhase
-from vibey.domain.ledger import EventKind, Provenance, digest_event
-from vibey.domain.phase import Phase, UnrecognizedPhase
-from vibey.infrastructure.db.engine_dispatch_store import PostgresEngineDispatchStore
-from vibey.infrastructure.db.interfaces.engine_dispatch_store_interface import (
+from vibey.application.engine.dto import EnqueueRequest, JobRecord, ProjectRecord
+from vibey.application.engine.interfaces import EngineDispatchStorePort
+from vibey.domain.engine.engine import EngineId
+from vibey.domain.engine.engine_dispatch import LocalSession
+from vibey.domain.engine.errors import UnknownProject, WrongPhase
+from vibey.domain.engine.ledger import EventKind, Provenance, digest_event
+from vibey.domain.engine.phase import Phase, UnrecognizedPhase
+from vibey.infrastructure.engine.db.engine_dispatch_store import PostgresEngineDispatchStore
+from vibey.infrastructure.engine.db.interfaces.engine_dispatch_store_interface import (
     PostgresEngineDispatchStoreInterface,
 )
-from vibey.infrastructure.db.job_repository import PostgresJobRepository
-from vibey.infrastructure.db.ledger_repository import PostgresLedgerRepository
-from vibey.infrastructure.engines.tailer import LedgerEventDraft
+from vibey.infrastructure.engine.db.job_repository import PostgresJobRepository
+from vibey.infrastructure.engine.db.ledger_repository import PostgresLedgerRepository
+from vibey.infrastructure.engine.engines.tailer import LedgerEventDraft
 
 LEASE = timedelta(minutes=10)
 EXPIRED = timedelta(seconds=-1)

@@ -18,18 +18,18 @@ from uuid import UUID, uuid4
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from vibey.application.budget_source import LedgerBudgetSource
-from vibey.cli.ledger_search import LedgerSearchPresenter
-from vibey.domain.ledger import (
+from vibey.application.engine.budget_source import LedgerBudgetSource
+from vibey.cli.engine.ledger_search import LedgerSearchPresenter
+from vibey.domain.engine.ledger import (
     EventKind,
     LedgerEvent,
     UnrecognizedEventKind,
     digest_event,
     digest_range,
 )
-from vibey.domain.ledger_query import LedgerSearchResult
-from vibey.infrastructure.db.ledger_repository import EVENT_ROWS, EventRowMapper
-from vibey.infrastructure.ledger.full_ledger_writer import write_full_ledger
+from vibey.domain.engine.ledger_query import LedgerSearchResult
+from vibey.infrastructure.engine.db.ledger_repository import EVENT_ROWS, EventRowMapper
+from vibey.infrastructure.engine.ledger.full_ledger_writer import write_full_ledger
 
 PROJECT = UUID("6f1c2a0e-0000-4000-8000-000000000275")
 T0 = datetime(2026, 9, 18, 12, 0, tzinfo=UTC)

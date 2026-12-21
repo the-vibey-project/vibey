@@ -13,10 +13,10 @@ import asyncpg
 import pytest
 from typer.testing import CliRunner
 
-from vibey.bootstrap import database_url
-from vibey.cli import main as cli_main
-from vibey.cli.main import _on_a_terminal as real_on_a_terminal
-from vibey.cli.main import app
+from vibey.bootstrap.engine.bootstrap import database_url
+from vibey.cli.engine import main as cli_main
+from vibey.cli.engine.main import _on_a_terminal as real_on_a_terminal
+from vibey.cli.engine.main import app
 
 pytestmark = pytest.mark.integration
 

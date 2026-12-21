@@ -4,16 +4,16 @@ from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 from tests.application.fakes import make_job
-from vibey.application.design import DesignEvent
-from vibey.application.design_synthesis_handler import (
+from vibey.application.engine.design import DesignEvent
+from vibey.application.engine.design_synthesis_handler import (
     DesignSpecHandler,
     DesignSynthesizeHandler,
 )
-from vibey.application.research_gaps import RESEARCH_GAP_RECORDS
-from vibey.application.worker import Failure, Success
-from vibey.domain.job import FailureClass
-from vibey.domain.research_gap import ResearchGap
-from vibey.domain.spec import AcceptanceCriterion, DesignSpec
+from vibey.application.engine.research_gaps import RESEARCH_GAP_RECORDS
+from vibey.application.engine.worker import Failure, Success
+from vibey.domain.engine.job import FailureClass
+from vibey.domain.engine.research_gap import ResearchGap
+from vibey.domain.engine.spec import AcceptanceCriterion, DesignSpec
 
 
 def spec() -> DesignSpec:

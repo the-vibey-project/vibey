@@ -5,16 +5,16 @@ from dataclasses import dataclass, field
 
 import pytest
 
-from vibey.application.interfaces.local_install import DependencyInstaller
-from vibey.domain.local_stack import DependencyReport, DependencyState
-from vibey.infrastructure.interfaces.local_service_installer_interface import (
+from vibey.application.engine.interfaces.local_install import DependencyInstaller
+from vibey.domain.engine.local_stack import DependencyReport, DependencyState
+from vibey.infrastructure.engine.interfaces.local_service_installer_interface import (
     LocalServiceInstallerInterface,
     LocalServiceInstallResultLike,
     LocalServiceLike,
     LocalServiceStatusLike,
 )
-from vibey.infrastructure.local_service_installer import LocalServiceInstaller
-from vibey.infrastructure.postgres import PostgresCommandResult, PostgresLocalService
+from vibey.infrastructure.engine.local_service_installer import LocalServiceInstaller
+from vibey.infrastructure.engine.postgres import PostgresCommandResult, PostgresLocalService
 
 
 @dataclass(frozen=True)

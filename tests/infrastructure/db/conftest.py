@@ -10,8 +10,8 @@ import pytest_asyncio
 
 from tests.db_roles import TestDatabaseRoles
 from tests.infrastructure.db.query_counter import QueryCounter
-from vibey.infrastructure.db.migration_catalog import MigrationCatalog
-from vibey.infrastructure.db.migrator import apply_migrations, discover_migrations
+from vibey.infrastructure.engine.db.migration_catalog import MigrationCatalog
+from vibey.infrastructure.engine.db.migrator import apply_migrations, discover_migrations
 
 MIGRATIONS_DIR = MigrationCatalog.packaged().directory
 

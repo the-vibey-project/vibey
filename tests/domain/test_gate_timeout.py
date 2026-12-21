@@ -5,12 +5,12 @@ from datetime import timedelta
 
 import pytest
 
-from vibey.domain.config import ConfigError
-from vibey.domain.gate_timeout import (
+from vibey.domain.engine.config import ConfigError
+from vibey.domain.engine.gate_timeout import (
     DEFAULT_ANSWER_KEYS,
     GateTimeoutPolicy,
 )
-from vibey.domain.interfaces import GateTimeoutPolicyInterface
+from vibey.domain.engine.interfaces import GateTimeoutPolicyInterface
 
 
 def _policy(**waits: object) -> GateTimeoutPolicy:

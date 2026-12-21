@@ -20,22 +20,22 @@ from acp.schema import (
     ResumeSessionResponse,
 )
 from acp_fakes import FakeChannel, FakeHub, build_agent, text, until
-from vibey_runners.common.jsonrpc.errors import (
+
+from tests.domain.acp.acp_wire import assert_wire_exact
+from vibey.application.engine.acp.acp_agent import AcpAgent
+from vibey.application.engine.acp.acp_session_journal import UNGRANTED
+from vibey.application.engine.acp.dto import AcpSessionContext, HubTurn, SessionEvent, SessionRecord
+from vibey.domain.engine.acp.protocol import RESOURCE_NOT_FOUND
+from vibey.domain.engine.acp.session_log import InvalidSessionCursor, UnknownAcpSession
+from vibey.domain.engine.acp.settings import AcpSettings
+from vibey.domain.engine.hub_scope import HubScope
+from vibey.infrastructure.engine.mcp.hub_gateway import HubGatewayError
+from vibey.jsonrpc.runners.errors import (
     INTERNAL_ERROR,
     INVALID_PARAMS,
     INVALID_REQUEST,
     RpcError,
 )
-
-from tests.domain.acp.acp_wire import assert_wire_exact
-from vibey.application.acp.acp_agent import AcpAgent
-from vibey.application.acp.acp_session_journal import UNGRANTED
-from vibey.application.acp.dto import AcpSessionContext, HubTurn, SessionEvent, SessionRecord
-from vibey.domain.acp.protocol import RESOURCE_NOT_FOUND
-from vibey.domain.acp.session_log import InvalidSessionCursor, UnknownAcpSession
-from vibey.domain.acp.settings import AcpSettings
-from vibey.domain.hub_scope import HubScope
-from vibey.infrastructure.mcp.hub_gateway import HubGatewayError
 
 SID = "0f6f4c1e-8d6b-4f0e-9a51-6b1f3f1f9a01"
 OTHER = "0f6f4c1e-8d6b-4f0e-9a51-6b1f3f1f9a02"

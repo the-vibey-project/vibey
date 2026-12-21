@@ -25,15 +25,15 @@ from tests.application.test_hub_service import (
     _gate,
     _project,
 )
-from vibey.application.dto import HubPrincipal, JobRecord, QueueEntry
-from vibey.application.hub.hub_service import HubService
-from vibey.domain.errors import UnknownProject
-from vibey.domain.hub_digest import DIGEST_EVENT_LIMIT, NOTABLE_EVENTS
-from vibey.domain.hub_scope import HubForbidden, HubScope
-from vibey.domain.job import JobState
-from vibey.domain.ledger import EventKind, LedgerEvent, Provenance
-from vibey.domain.ledger_query import LedgerSearchResult
-from vibey.domain.phase import Phase, UnrecognizedPhase
+from vibey.application.engine.dto import HubPrincipal, JobRecord, QueueEntry
+from vibey.application.engine.hub.hub_service import HubService
+from vibey.domain.engine.errors import UnknownProject
+from vibey.domain.engine.hub_digest import DIGEST_EVENT_LIMIT, NOTABLE_EVENTS
+from vibey.domain.engine.hub_scope import HubForbidden, HubScope
+from vibey.domain.engine.job import JobState
+from vibey.domain.engine.ledger import EventKind, LedgerEvent, Provenance
+from vibey.domain.engine.ledger_query import LedgerSearchResult
+from vibey.domain.engine.phase import Phase, UnrecognizedPhase
 
 VIEW_ONLY = HubPrincipal(name="viewer", scopes=frozenset({HubScope.VIEW}))
 

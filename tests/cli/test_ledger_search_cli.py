@@ -12,31 +12,31 @@ import asyncpg
 import pytest
 from typer.testing import CliRunner
 
-from vibey.bootstrap import build_app, database_url
-from vibey.cli.interfaces import (
+from vibey.bootstrap.engine.bootstrap import build_app, database_url
+from vibey.cli.engine.interfaces import (
     LedgerSearchCommandInterface,
     LedgerSearchPresenterInterface,
     TimeBoundParserInterface,
 )
-from vibey.cli.ledger_search import (
+from vibey.cli.engine.ledger_search import (
     LEDGER_SEARCH,
     PRESENTER,
     TIME_BOUNDS,
     LedgerSearchPresenter,
     TimeBoundParser,
 )
-from vibey.cli.main import app
-from vibey.domain.engine import EngineId
-from vibey.domain.ledger import (
+from vibey.cli.engine.main import app
+from vibey.domain.engine.engine import EngineId
+from vibey.domain.engine.ledger import (
     EventKind,
     LedgerEvent,
     Provenance,
     UnrecognizedEventKind,
     digest_event,
 )
-from vibey.domain.ledger_query import InvalidLedgerQuery, LedgerSearchResult
-from vibey.domain.phase import Phase
-from vibey.infrastructure.engines.tailer import LedgerEventDraft
+from vibey.domain.engine.ledger_query import InvalidLedgerQuery, LedgerSearchResult
+from vibey.domain.engine.phase import Phase
+from vibey.infrastructure.engine.engines.tailer import LedgerEventDraft
 
 pytestmark = pytest.mark.integration
 # See tests/cli/test_operational_commands.py: CI's GITHUB_ACTIONS makes typer

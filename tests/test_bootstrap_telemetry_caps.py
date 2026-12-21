@@ -9,9 +9,9 @@ from uuid import uuid4
 import pytest
 
 from tests.test_bootstrap_surface_timeouts import _database
-from vibey.bootstrap import build_app
-from vibey.domain.config import ProjectConfig, TelemetryConfig, VibeyConfig
-from vibey.domain.phase import Phase
+from vibey.bootstrap.engine.bootstrap import build_app
+from vibey.domain.engine.config import ProjectConfig, TelemetryConfig, VibeyConfig
+from vibey.domain.engine.phase import Phase
 
 
 @pytest.mark.asyncio
@@ -57,7 +57,7 @@ async def test_build_app_uses_the_default_caps_when_no_configuration_resolves(
 ) -> None:
     """The resolver finds neither a vibey.toml nor environment settings: `resolved_config`
     is None, and the tracer and metrics get the documented defaults (10_000 and 1_000)."""
-    from vibey.infrastructure.config_loader import StartupConfigResolver
+    from vibey.infrastructure.engine.config_loader import StartupConfigResolver
 
     monkeypatch.setattr(StartupConfigResolver, "resolve", lambda self, directory: None)
     a, b, c, d = _database()

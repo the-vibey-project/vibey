@@ -15,16 +15,16 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from typer.testing import CliRunner
 
-from vibey.application.dto import PreflightResult
-from vibey.cli.doctor_output import DoctorLineParser
-from vibey.cli.interfaces.llm_tooling_interface import LlmToolingSectionInterface
-from vibey.cli.llm_tooling import LLM_TOOLING_SECTION, LlmToolingSection
-from vibey.cli.main import app
-from vibey.domain.llm_tooling import ToolingFinding
-from vibey.infrastructure.mcp.llm_tooling_probe import LlmToolingProbe
+from vibey.application.engine.dto import PreflightResult
+from vibey.cli.engine.doctor_output import DoctorLineParser
+from vibey.cli.engine.interfaces.llm_tooling_interface import LlmToolingSectionInterface
+from vibey.cli.engine.llm_tooling import LLM_TOOLING_SECTION, LlmToolingSection
+from vibey.cli.engine.main import app
+from vibey.domain.engine.llm_tooling import ToolingFinding
+from vibey.infrastructure.engine.mcp.llm_tooling_probe import LlmToolingProbe
 
 runner = CliRunner(env={"_TYPER_FORCE_DISABLE_TERMINAL": "1"})
-PREFLIGHT = "vibey.infrastructure.engines.loop_process_adapter.LoopProcessAdapter.preflight"
+PREFLIGHT = "vibey.infrastructure.engine.engines.loop_process_adapter.LoopProcessAdapter.preflight"
 
 
 class _Probe:
@@ -112,7 +112,7 @@ def _doctor(args: list[str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     )
     with (
         patch(PREFLIGHT, new=AsyncMock(return_value=PreflightResult(True, "1", True))),
-        patch("vibey.cli.main.LLM_TOOLING_SECTION", section),
+        patch("vibey.cli.engine.main.LLM_TOOLING_SECTION", section),
     ):
         return runner.invoke(app, ["doctor", "--engine", "claudeloop", *args])
 

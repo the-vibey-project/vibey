@@ -1,7 +1,7 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 import pytest
 
-from vibey.domain.config import ConfigError, load_config_from_string
+from vibey.domain.engine.config import ConfigError, load_config_from_string
 
 ARCHITECTURE_DOC_EXAMPLE = """
 [project]
@@ -371,7 +371,7 @@ def test_an_egress_entry_that_widens_the_allow_list_is_rejected(entry: str) -> N
 
 
 def test_require_reports_missing_field_by_path() -> None:
-    from vibey.domain.config import _require
+    from vibey.domain.engine.config import _require
 
     with pytest.raises(ConfigError) as exc_info:
         _require({}, "name", "project.name", str)
@@ -457,7 +457,7 @@ def test_an_invalid_claudeloop_local_table_is_refused(table: str, match: str) ->
 
 
 def test_queue_priority_declares_no_source_by_default() -> None:
-    from vibey.domain.config import QueueConfig
+    from vibey.domain.engine.config import QueueConfig
 
     config = load_config_from_string('[project]\nname = "demo"\n')
     assert config.queue.priority.sources == ()
@@ -474,7 +474,7 @@ def test_queue_priority_sources_parse_in_the_order_written() -> None:
 def test_the_queue_table_parses_without_a_project_table() -> None:
     """`vibey queue` reads only `[queue]`: a vibey.toml holding nothing else is valid
     for it, so the reader must not demand `[project].name`."""
-    from vibey.domain.config import QueueConfig, parse_toml_string
+    from vibey.domain.engine.config import QueueConfig, parse_toml_string
 
     data = parse_toml_string('[queue.priority]\nsources = ["storm"]\n')
     assert QueueConfig.from_data(data).priority.sources == ("storm",)
@@ -507,9 +507,9 @@ def test_an_invalid_queue_priority_table_is_refused(fragment: str, match: str) -
 
 
 def test_queue_reap_defaults_are_the_declared_ones() -> None:
-    from vibey.domain.config import QueueReapConfig
-    from vibey.domain.interfaces import QueueReapConfigInterface
-    from vibey.domain.queue_reap import ReapThresholds
+    from vibey.domain.engine.config import QueueReapConfig
+    from vibey.domain.engine.interfaces import QueueReapConfigInterface
+    from vibey.domain.engine.queue_reap import ReapThresholds
 
     reap = load_config_from_string('[project]\nname = "demo"\n').queue.reap
     assert reap == QueueReapConfig()
@@ -640,8 +640,8 @@ def test_the_bounds_themselves_are_accepted() -> None:
 
 
 def test_gate_reminder_defaults_are_the_declared_ones() -> None:
-    from vibey.domain.gate_notice import ReminderSchedule
-    from vibey.domain.interfaces.config_interface import NotificationsConfigInterface
+    from vibey.domain.engine.gate_notice import ReminderSchedule
+    from vibey.domain.engine.interfaces.config_interface import NotificationsConfigInterface
 
     notifications = load_config_from_string('[project]\nname = "demo"\n').notifications
     assert isinstance(notifications, NotificationsConfigInterface)
@@ -669,7 +669,7 @@ def test_gate_reminders_read_every_key() -> None:
 
 
 def test_notifications_read_from_a_stored_project_configuration() -> None:
-    from vibey.domain.config import NotificationsConfig
+    from vibey.domain.engine.config import NotificationsConfig
 
     stored = {"notifications": {"enabled": True, "max_reminders": 2}, "project": {"name": "x"}}
     assert NotificationsConfig.from_data(stored).max_reminders == 2
@@ -693,8 +693,8 @@ def test_an_invalid_gate_reminder_key_is_refused(fragment: str, match: str) -> N
 
 
 def test_queue_defect_defaults_and_reads() -> None:
-    from vibey.domain.config import QueueConfig, QueueDefectConfig
-    from vibey.domain.interfaces.config_interface import (
+    from vibey.domain.engine.config import QueueConfig, QueueDefectConfig
+    from vibey.domain.engine.interfaces.config_interface import (
         QueueConfigInterface,
         QueueDefectConfigInterface,
     )
@@ -732,12 +732,12 @@ def test_a_queue_defect_that_is_not_a_table_is_refused() -> None:
 
 
 def test_design_research_waits_for_a_person_unless_told_otherwise() -> None:
-    from vibey.domain.config import DesignConfig, DesignResearchConfig
-    from vibey.domain.interfaces.config_interface import (
+    from vibey.domain.engine.config import DesignConfig, DesignResearchConfig
+    from vibey.domain.engine.interfaces.config_interface import (
         DesignConfigInterface,
         DesignResearchConfigInterface,
     )
-    from vibey.domain.research_gap import ResearchOnUnavailable
+    from vibey.domain.engine.research_gap import ResearchOnUnavailable
 
     design = load_config_from_string('[project]\nname = "demo"\n').design
     assert isinstance(design, DesignConfigInterface)
@@ -786,7 +786,7 @@ def test_a_local_engine_on_by_default_joins_the_pool_unless_its_switch_is_off(
 ) -> None:
     """The mechanism for a local engine that ships on: it joins the pool when its switch is on,
     and an explicit pool that already names it keeps it once. Nothing ships on today."""
-    import vibey.domain.config as config_module
+    import vibey.domain.engine.config as config_module
 
     monkeypatch.setattr(config_module, "LOCAL_ENGINES_ON_BY_DEFAULT", frozenset({"gptossloop"}))
     head = '[project]\nname = "x"\n\n'
@@ -856,7 +856,7 @@ def test_vm_limactl_cannot_be_empty_or_an_option(value: str) -> None:
 
 
 def test_visual_table_defaults_and_overrides() -> None:
-    from vibey.domain.config import VisualConfig  # noqa: PLC0415
+    from vibey.domain.engine.config import VisualConfig  # noqa: PLC0415
 
     assert VisualConfig.from_data({}) == VisualConfig(3, 2000, True)
     custom = VisualConfig.from_data(
@@ -883,7 +883,7 @@ def test_visual_table_defaults_and_overrides() -> None:
     ],
 )
 def test_a_bad_visual_table_names_its_key(table: object) -> None:
-    from vibey.domain.config import VisualConfig  # noqa: PLC0415
+    from vibey.domain.engine.config import VisualConfig  # noqa: PLC0415
 
     with pytest.raises(ConfigError):
         VisualConfig.from_data({"visual": table})
@@ -1005,7 +1005,7 @@ def test_rabbitmq_values_have_the_right_types_and_no_unknown_keys() -> None:
 
 
 def test_a_directly_built_rabbitmq_config_is_validated_too() -> None:
-    from vibey.domain.config import QueueRabbitMqConfig
+    from vibey.domain.engine.config import QueueRabbitMqConfig
 
     with pytest.raises(ConfigError, match=r"queue\.rabbitmq\.relay_batch"):
         QueueRabbitMqConfig(relay_batch=0)
@@ -1053,7 +1053,7 @@ def test_invocation_survives_the_default_pool_rebuild() -> None:
 
 
 def test_new_config_values_satisfy_their_interfaces() -> None:
-    from vibey.domain.interfaces.config_interface import (
+    from vibey.domain.engine.interfaces.config_interface import (
         QueueConfigInterface,
         QueueRabbitMqConfigInterface,
     )

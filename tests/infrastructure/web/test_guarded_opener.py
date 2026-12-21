@@ -16,9 +16,9 @@ from collections.abc import Iterator
 
 import pytest
 
-from vibey.infrastructure.web.guarded_opener import GuardedOpener
-from vibey.infrastructure.web.interfaces import GuardedOpenerInterface
-from vibey.infrastructure.web.search import BraveBackend, SearxngBackend, WebSearchError
+from vibey.infrastructure.engine.web.guarded_opener import GuardedOpener
+from vibey.infrastructure.engine.web.interfaces import GuardedOpenerInterface
+from vibey.infrastructure.engine.web.search import BraveBackend, SearxngBackend, WebSearchError
 
 pytestmark = pytest.mark.web_network
 

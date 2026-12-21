@@ -18,11 +18,11 @@ from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
 from tests.test_bootstrap_surface_timeouts import _database
-from vibey.bootstrap import build_app
-from vibey.domain.config import OtlpConfig, ProjectConfig, TelemetryConfig, VibeyConfig
-from vibey.domain.phase import Phase
-from vibey.infrastructure.otel_export import OtlpTelemetryExporter
-from vibey.infrastructure.otlp_exporter_factory import OtlpUnavailableError
+from vibey.bootstrap.engine.bootstrap import build_app
+from vibey.domain.engine.config import OtlpConfig, ProjectConfig, TelemetryConfig, VibeyConfig
+from vibey.domain.engine.phase import Phase
+from vibey.infrastructure.engine.otel_export import OtlpTelemetryExporter
+from vibey.infrastructure.engine.otlp_exporter_factory import OtlpUnavailableError
 
 
 class _Factory:
@@ -64,7 +64,7 @@ _ON = '[telemetry.otlp]\nenabled = true\nservice_name = "demo-svc"\n'
 @pytest.fixture
 def factory(monkeypatch: pytest.MonkeyPatch) -> _Factory:
     made = _Factory()
-    monkeypatch.setattr("vibey.bootstrap.OtlpExporterFactory", lambda: made)
+    monkeypatch.setattr("vibey.bootstrap.engine.bootstrap.OtlpExporterFactory", lambda: made)
     return made
 
 
@@ -73,7 +73,7 @@ def person(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Callable[[str], P
     """The person's own vibey.toml: absent until a test writes it."""
     path = tmp_path / "config" / "vibey.toml"
     path.parent.mkdir()
-    monkeypatch.setattr("vibey.bootstrap.acp_user_config", lambda: path)
+    monkeypatch.setattr("vibey.bootstrap.engine.bootstrap.acp_user_config", lambda: path)
 
     def write(text: str) -> Path:
         path.write_text(text)
@@ -150,7 +150,7 @@ async def test_a_projects_own_otlp_table_is_ignored_and_said_so(
     # A checkout's vibey.toml could name any endpoint and so receive the headers: only the
     # person's own file decides where telemetry goes.
     a, b, c, d = _database()
-    with caplog.at_level(logging.WARNING, logger="vibey.bootstrap"), a, b, c, d:  # type: ignore[attr-defined]
+    with caplog.at_level(logging.WARNING, logger="vibey.bootstrap.engine.bootstrap"), a, b, c, d:  # type: ignore[attr-defined]
         async with build_app(config=_config(project_otlp=True)) as app:
             assert app.telemetry_exporter is None
     assert factory.calls == []
@@ -179,7 +179,7 @@ async def test_a_project_that_is_the_persons_own_file_is_not_warned_about(
     path = person(_ON)
     monkeypatch.chdir(path.parent)
     a, b, c, d = _database()
-    with caplog.at_level(logging.WARNING, logger="vibey.bootstrap"), a, b, c, d:  # type: ignore[attr-defined]
+    with caplog.at_level(logging.WARNING, logger="vibey.bootstrap.engine.bootstrap"), a, b, c, d:  # type: ignore[attr-defined]
         async with build_app(config=_config(project_otlp=True)) as app:
             assert app.telemetry_exporter is factory.exporter
     assert not any("ignoring [telemetry.otlp]" in r.getMessage() for r in caplog.records)
@@ -191,7 +191,7 @@ async def test_an_unusable_personal_file_leaves_export_off(
 ) -> None:
     person("[telemetry.otlp]\nheaders = 'authorization=x'\n")
     a, b, c, d = _database()
-    with caplog.at_level(logging.WARNING, logger="vibey.bootstrap"), a, b, c, d:  # type: ignore[attr-defined]
+    with caplog.at_level(logging.WARNING, logger="vibey.bootstrap.engine.bootstrap"), a, b, c, d:  # type: ignore[attr-defined]
         async with build_app(config=_config()) as app:
             assert app.telemetry_exporter is None
     assert factory.calls == []
@@ -206,9 +206,9 @@ async def test_an_exporter_that_cannot_be_built_never_stops_the_app(
 ) -> None:
     person(_ON)
     broken = _Factory(fail=True)
-    monkeypatch.setattr("vibey.bootstrap.OtlpExporterFactory", lambda: broken)
+    monkeypatch.setattr("vibey.bootstrap.engine.bootstrap.OtlpExporterFactory", lambda: broken)
     a, b, c, d = _database()
-    with caplog.at_level(logging.WARNING, logger="vibey.bootstrap"), a, b, c, d:  # type: ignore[attr-defined]
+    with caplog.at_level(logging.WARNING, logger="vibey.bootstrap.engine.bootstrap"), a, b, c, d:  # type: ignore[attr-defined]
         async with build_app(config=_config()) as app:
             assert app.telemetry_exporter is None
             with app.telemetry_tracer.start_span("still works"):
@@ -232,7 +232,7 @@ def test_importing_bootstrap_never_needs_the_otlp_extra() -> None:
         "        if name == 'opentelemetry.sdk' or name.startswith('opentelemetry.sdk.'):\n"
         "            raise ModuleNotFoundError(name)\n"
         "sys.meta_path.insert(0, _Block())\n"
-        "import vibey.bootstrap\n"
+        "import vibey.bootstrap.engine.bootstrap\n"
         "assert not any(m.startswith('opentelemetry.sdk') for m in sys.modules)\n"
     )
     done = subprocess.run(  # noqa: S603 - fixed argv, no shell

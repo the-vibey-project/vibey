@@ -16,13 +16,15 @@ from datetime import timedelta
 from pathlib import Path
 
 import pytest
-from vibey_runners.common.capabilities.snapshot_document_store import SnapshotDocumentStore
 
-import vibey.bootstrap as bootstrap
-from vibey.application.dto import PruneReport
-from vibey.application.interfaces.loop_capabilities_interface import LoopCapabilitiesInterface
-from vibey.application.loop_capabilities_service import LoopCapabilitiesService
-from vibey.bootstrap import loop_capabilities_service
+import vibey.bootstrap.engine.bootstrap as bootstrap
+from vibey.application.engine.dto import PruneReport
+from vibey.application.engine.interfaces.loop_capabilities_interface import (
+    LoopCapabilitiesInterface,
+)
+from vibey.application.engine.loop_capabilities_service import LoopCapabilitiesService
+from vibey.bootstrap.engine.bootstrap import loop_capabilities_service
+from vibey.capabilities.runners.snapshot_document_store import SnapshotDocumentStore
 
 
 def _shipped(tmp_path: Path) -> Path:

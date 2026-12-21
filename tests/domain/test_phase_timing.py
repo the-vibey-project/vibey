@@ -13,8 +13,8 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from vibey.application.budget_source import LedgerBudgetSource
-from vibey.domain.interfaces import (
+from vibey.application.engine.budget_source import LedgerBudgetSource
+from vibey.domain.engine.interfaces import (
     LedgerSpendRuleInterface,
     PhaseSpendInterface,
     PhaseTimelineInterface,
@@ -23,9 +23,9 @@ from vibey.domain.interfaces import (
     PhaseVisitInterface,
     UnattributedSpendInterface,
 )
-from vibey.domain.ledger import EventKind, LedgerEvent, Provenance, digest_event
-from vibey.domain.phase import Phase
-from vibey.domain.phase_timing import (
+from vibey.domain.engine.ledger import EventKind, LedgerEvent, Provenance, digest_event
+from vibey.domain.engine.phase import Phase
+from vibey.domain.engine.phase_timing import (
     LEDGER_SPEND_RULE,
     NO_SPEND,
     PHASE_TIMING,

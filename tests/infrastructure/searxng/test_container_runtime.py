@@ -12,16 +12,16 @@ from pathlib import Path
 
 import pytest
 
-from vibey.domain.searxng import SEARXNG_IMAGE, TRUSTED_RUNTIME_DIRS
-from vibey.infrastructure.acp.acp_command_runner import STILL_RUNNING, TIMED_OUT
-from vibey.infrastructure.postgres import PostgresCommandResult
-from vibey.infrastructure.searxng.container_runtime import (
+from vibey.domain.engine.searxng import SEARXNG_IMAGE, TRUSTED_RUNTIME_DIRS
+from vibey.infrastructure.engine.acp.acp_command_runner import STILL_RUNNING, TIMED_OUT
+from vibey.infrastructure.engine.postgres import PostgresCommandResult
+from vibey.infrastructure.engine.searxng.container_runtime import (
     CONTAINER_VARIABLES,
     DAEMON_VARIABLES,
     ContainerRuntime,
     RuntimeProblem,
 )
-from vibey.infrastructure.searxng.interfaces.container_runtime_interface import (
+from vibey.infrastructure.engine.searxng.interfaces.container_runtime_interface import (
     ContainerRuntimeInterface,
 )
 
@@ -343,7 +343,7 @@ def test_the_suite_refuses_to_run_a_real_container_runtime(tmp_path: Path) -> No
 
 
 def test_the_bootstraps_stop_check_names_only_vibeys_searxng(tmp_path: Path) -> None:
-    from vibey.bootstrap import searxng_stopped
+    from vibey.bootstrap.engine.bootstrap import searxng_stopped
 
     class Units:
         def __init__(self, error: bool = False) -> None:

@@ -15,8 +15,8 @@ import os
 import signal
 import threading
 
-from vibey.cli.early_signals import SigtermLatch
-from vibey.cli.interfaces import SigtermLatchInterface
+from vibey.cli.engine.early_signals import SigtermLatch
+from vibey.cli.engine.interfaces import SigtermLatchInterface
 
 
 def _deliver_sigterm() -> None:

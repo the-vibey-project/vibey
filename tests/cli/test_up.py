@@ -8,11 +8,11 @@ import pytest
 import typer
 from typer.testing import CliRunner
 
-from vibey.bootstrap import DatabaseNotConfigured
-from vibey.cli import main as cli_main
-from vibey.cli.up import UpCommand
-from vibey.infrastructure.postgres import PostgresInstallResult, PostgresStatus
-from vibey.infrastructure.worker_processes import ProcessInfo, StopPlan
+from vibey.bootstrap.engine.bootstrap import DatabaseNotConfigured
+from vibey.cli.engine import main as cli_main
+from vibey.cli.engine.up import UpCommand
+from vibey.infrastructure.engine.postgres import PostgresInstallResult, PostgresStatus
+from vibey.infrastructure.engine.worker_processes import ProcessInfo, StopPlan
 
 LOG = Path("/state/vibey/worker.log")
 

@@ -6,10 +6,10 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from vibey.domain.errors import MalformedSurfaceMessage
-from vibey.domain.interfaces import SurfaceArgsCodecInterface
-from vibey.domain.surface_args import SURFACE_ARGS, SurfaceArgsCodec
-from vibey.domain.surface_catalogue import (
+from vibey.domain.engine.errors import MalformedSurfaceMessage
+from vibey.domain.engine.interfaces import SurfaceArgsCodecInterface
+from vibey.domain.engine.surface_args import SURFACE_ARGS, SurfaceArgsCodec
+from vibey.domain.engine.surface_catalogue import (
     CATALOGUE,
     OPERATIONS,
     OperationSpec,

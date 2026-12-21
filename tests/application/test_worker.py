@@ -9,9 +9,9 @@ from uuid import UUID, uuid4
 import pytest
 
 from tests.application.fakes import FakeHumanGateRepository, FakeJobRepository, make_job
-from vibey.application.dto import HumanGateRecord, HumanGateRequest, JobRecord
-from vibey.application.interfaces.worker_interface import WorkerLoopInterface
-from vibey.application.worker import (
+from vibey.application.engine.dto import HumanGateRecord, HumanGateRequest, JobRecord
+from vibey.application.engine.interfaces.worker_interface import WorkerLoopInterface
+from vibey.application.engine.worker import (
     CapacityDeferred,
     Defer,
     Failure,
@@ -20,9 +20,9 @@ from vibey.application.worker import (
     Success,
     WorkerLoop,
 )
-from vibey.domain.errors import ModelAnswerRejected, OutputBudgetExhausted
-from vibey.domain.job import FailureClass, JobState
-from vibey.infrastructure.otel import TelemetryMetrics, TelemetryTracer
+from vibey.domain.engine.errors import ModelAnswerRejected, OutputBudgetExhausted
+from vibey.domain.engine.job import FailureClass, JobState
+from vibey.infrastructure.engine.otel import TelemetryMetrics, TelemetryTracer
 
 PROJECT_ID = uuid4()
 
@@ -761,7 +761,7 @@ async def test_a_worker_with_no_injected_logger_still_speaks(
         owner="w1",
     )
 
-    with caplog.at_level(logging.WARNING, logger="vibey.application.worker"):
+    with caplog.at_level(logging.WARNING, logger="vibey.application.engine.worker"):
         await loop.run_once(PROJECT_ID)
 
     assert len(caplog.records) == 1

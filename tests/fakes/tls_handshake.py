@@ -9,7 +9,7 @@ import datetime as _dt
 import ssl
 from pathlib import Path
 
-from vibey.infrastructure.hub.tls import CERT_FILE, KEY_FILE, HubCertificate
+from vibey.infrastructure.engine.hub.tls import CERT_FILE, KEY_FILE, HubCertificate
 
 
 class TlsHandshake:

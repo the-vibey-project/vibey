@@ -5,15 +5,17 @@ from pathlib import Path
 
 import pytest
 
-from vibey.domain.config import ConfigError
-from vibey.infrastructure.config_loader import (
+from vibey.domain.engine.config import ConfigError
+from vibey.infrastructure.engine.config_loader import (
     RUNTIME_CONFIG_KEYS,
     StartupConfigResolver,
     load_config_from_environment,
     load_config_from_path,
     load_runtime_config_from_path,
 )
-from vibey.infrastructure.interfaces.config_loader_interface import StartupConfigResolverInterface
+from vibey.infrastructure.engine.interfaces.config_loader_interface import (
+    StartupConfigResolverInterface,
+)
 
 
 def test_load_config_from_path_reads_and_parses(tmp_path: Path) -> None:
@@ -205,8 +207,8 @@ def test_surface_env_overlay_rejects_non_table_sections(
 
 
 def test_queue_config_reads_declared_sources_without_a_project_table(tmp_path: Path) -> None:
-    from vibey.infrastructure.config_loader import QUEUE_CONFIG
-    from vibey.infrastructure.interfaces import QueueConfigLoaderInterface
+    from vibey.infrastructure.engine.config_loader import QUEUE_CONFIG
+    from vibey.infrastructure.engine.interfaces import QueueConfigLoaderInterface
 
     path = tmp_path / "vibey.toml"
     path.write_text('[queue.priority]\nsources = ["storm"]\n')
@@ -216,14 +218,14 @@ def test_queue_config_reads_declared_sources_without_a_project_table(tmp_path: P
 
 
 def test_a_missing_file_declares_no_source(tmp_path: Path) -> None:
-    from vibey.infrastructure.config_loader import QueueConfigLoader
+    from vibey.infrastructure.engine.config_loader import QueueConfigLoader
 
     assert QueueConfigLoader().load(tmp_path / "absent.toml").priority.sources == ()
 
 
 def test_a_malformed_file_is_an_error_never_an_empty_declaration(tmp_path: Path) -> None:
-    from vibey.domain.config import ConfigError
-    from vibey.infrastructure.config_loader import QueueConfigLoader
+    from vibey.domain.engine.config import ConfigError
+    from vibey.infrastructure.engine.config_loader import QueueConfigLoader
 
     path = tmp_path / "vibey.toml"
     path.write_text("[queue.priority\nsources = [")
@@ -286,7 +288,7 @@ def test_a_malformed_or_forbidden_declaration_is_refused_before_persistence(
 
 
 def test_the_queue_reap_overlay_reaches_a_nested_table_with_its_types() -> None:
-    from vibey.infrastructure.config_loader import apply_env_overrides
+    from vibey.infrastructure.engine.config_loader import apply_env_overrides
 
     data: dict[str, object] = {"queue": {"priority": {"sources": ["storm"]}}}
     apply_env_overrides(
@@ -322,14 +324,14 @@ def test_the_queue_reap_overlay_reaches_a_nested_table_with_its_types() -> None:
     ],
 )
 def test_a_malformed_queue_reap_variable_names_itself(environ: dict[str, str], match: str) -> None:
-    from vibey.infrastructure.config_loader import apply_env_overrides
+    from vibey.infrastructure.engine.config_loader import apply_env_overrides
 
     with pytest.raises(ValueError, match=match):
         apply_env_overrides({}, environ)
 
 
 def test_a_nested_overlay_refuses_a_non_table_parent() -> None:
-    from vibey.infrastructure.config_loader import apply_env_overrides
+    from vibey.infrastructure.engine.config_loader import apply_env_overrides
 
     with pytest.raises(ValueError, match="queue.reap must be a table"):
         apply_env_overrides({"queue": 3}, {"VIBEY_QUEUE_REAP_ENABLED": "1"})
@@ -337,8 +339,13 @@ def test_a_nested_overlay_refuses_a_non_table_parent() -> None:
 
 def test_the_environment_alone_declares_the_bus_and_the_reaper() -> None:
     """A cluster pod has no vibey.toml; the chart puts everything in its environment."""
-    from vibey.infrastructure.config_loader import ENVIRONMENT_CONFIG, EnvironmentConfigLoader
-    from vibey.infrastructure.interfaces.class_contracts import EnvironmentConfigLoaderInterface
+    from vibey.infrastructure.engine.config_loader import (
+        ENVIRONMENT_CONFIG,
+        EnvironmentConfigLoader,
+    )
+    from vibey.infrastructure.engine.interfaces.class_contracts import (
+        EnvironmentConfigLoaderInterface,
+    )
 
     assert isinstance(ENVIRONMENT_CONFIG, EnvironmentConfigLoaderInterface)
     config = ENVIRONMENT_CONFIG.load(
@@ -361,7 +368,7 @@ def test_the_environment_alone_declares_the_bus_and_the_reaper() -> None:
 
 
 def test_the_environment_alone_refuses_a_threshold_out_of_range() -> None:
-    from vibey.infrastructure.config_loader import ENVIRONMENT_CONFIG
+    from vibey.infrastructure.engine.config_loader import ENVIRONMENT_CONFIG
 
     with pytest.raises(ConfigError, match="queue.reap.interval_seconds"):
         ENVIRONMENT_CONFIG.load({"VIBEY_QUEUE_REAP_INTERVAL_SECONDS": "0"})
@@ -369,7 +376,7 @@ def test_the_environment_alone_refuses_a_threshold_out_of_range() -> None:
 
 def test_the_environment_alone_declares_the_defect_threshold() -> None:
     """A cluster pod has no vibey.toml; `[queue.defect]` comes from its environment."""
-    from vibey.infrastructure.config_loader import ENVIRONMENT_CONFIG
+    from vibey.infrastructure.engine.config_loader import ENVIRONMENT_CONFIG
 
     declared = ENVIRONMENT_CONFIG.load({"VIBEY_QUEUE_DEFECT_IDENTICAL_FAILURES": " 5 "})
     assert declared.queue.defect.identical_failures == 5
@@ -383,8 +390,8 @@ def test_the_environment_declares_the_design_research_policy(
 ) -> None:
     """An unattended driver opts a worker into recording research gaps without writing a
     vibey.toml; set, the variable beats the file; malformed, it fails the start."""
-    from vibey.domain.research_gap import ResearchOnUnavailable
-    from vibey.infrastructure.config_loader import ENVIRONMENT_CONFIG
+    from vibey.domain.engine.research_gap import ResearchOnUnavailable
+    from vibey.infrastructure.engine.config_loader import ENVIRONMENT_CONFIG
 
     variable = "VIBEY_DESIGN_RESEARCH_ON_UNAVAILABLE"
     assert ENVIRONMENT_CONFIG.load({}).design.research.on_unavailable is ResearchOnUnavailable.GATE
@@ -429,7 +436,7 @@ def test_vibey_new_copies_a_declared_gate_timeout(tmp_path: Path) -> None:
 def test_vibey_new_refuses_a_gate_timeout_it_cannot_honour(
     tmp_path: Path, toml: str, message: str
 ) -> None:
-    from vibey.domain.config import ConfigError
+    from vibey.domain.engine.config import ConfigError
 
     config_path = tmp_path / "vibey.toml"
     config_path.write_text(toml)
@@ -443,7 +450,7 @@ def test_a_publish_table_reaches_the_project_and_is_what_the_publisher_reads(
 ) -> None:
     """`vibey new` stores only the tables on the allow-list. Without `publish` there, a
     `[publish]` the operator wrote would be dropped and nothing would ever publish."""
-    from vibey.domain.config import PublishConfig
+    from vibey.domain.engine.config import PublishConfig
 
     config_path = tmp_path / "vibey.toml"
     config_path.write_text(
@@ -470,7 +477,7 @@ def test_a_publish_table_reaches_the_project_and_is_what_the_publisher_reads(
 def test_a_publish_table_that_is_wrong_is_refused_when_the_project_is_created(
     tmp_path: Path,
 ) -> None:
-    from vibey.domain.config import ConfigError
+    from vibey.domain.engine.config import ConfigError
 
     config_path = tmp_path / "vibey.toml"
     config_path.write_text('[publish]\nmode = "sometimes"\n')
@@ -525,7 +532,7 @@ def test_resolver_warns_and_falls_back_on_a_malformed_file(
 ) -> None:
     (tmp_path / "vibey.toml").write_text("[project\nname =")
     resolver = StartupConfigResolver(environ=_TRACKER)
-    with caplog.at_level(logging.WARNING, logger="vibey.bootstrap"):
+    with caplog.at_level(logging.WARNING, logger="vibey.bootstrap.engine.bootstrap"):
         config = resolver.resolve(tmp_path)
     assert config is not None and config.tracker.project_id == "p1"
     assert resolver.skipped_file
@@ -536,7 +543,7 @@ def test_resolver_returns_none_and_warns_on_a_bad_variable(
     tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
     resolver = StartupConfigResolver(environ={"VIBEY_DOCS_BOOK_ID": "abc"})
-    with caplog.at_level(logging.WARNING, logger="vibey.bootstrap"):
+    with caplog.at_level(logging.WARNING, logger="vibey.bootstrap.engine.bootstrap"):
         assert resolver.resolve(tmp_path) is None
     assert len(caplog.records) == 1
 
@@ -549,9 +556,9 @@ def test_resolver_uses_the_environment_when_there_is_no_file(tmp_path: Path) -> 
 def test_resolver_logs_to_the_named_logger_by_default(
     tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
-    with caplog.at_level(logging.WARNING, logger="vibey.bootstrap"):
+    with caplog.at_level(logging.WARNING, logger="vibey.bootstrap.engine.bootstrap"):
         StartupConfigResolver(environ={"VIBEY_DOCS_BOOK_ID": "abc"}).resolve(tmp_path)
-    assert caplog.records[0].name == "vibey.bootstrap"
+    assert caplog.records[0].name == "vibey.bootstrap.engine.bootstrap"
 
 
 def test_path_loader_reads_switches_from_the_given_environ(tmp_path: Path) -> None:
@@ -573,7 +580,7 @@ def test_isolation_is_a_runtime_table_the_worker_reads_off_the_record(tmp_path: 
     """`vibey new` copies `[isolation]`, so the worker (`ContainerIsolation.from_config`) can
     read it off the project record; without the key the table was dropped and container
     isolation could never be on."""
-    from vibey.infrastructure.container.isolation import ContainerIsolation
+    from vibey.infrastructure.engine.container.isolation import ContainerIsolation
 
     config_path = tmp_path / "vibey.toml"
     config_path.write_text(
@@ -602,8 +609,8 @@ def test_a_container_level_without_its_images_is_refused_when_the_project_is_cre
 def test_amqp_and_queue_env_overrides_win() -> None:
     import tomllib
 
-    from vibey.domain.config import load_config_from_string
-    from vibey.infrastructure.config_loader import apply_env_overrides
+    from vibey.domain.engine.config import load_config_from_string
+    from vibey.infrastructure.engine.config_loader import apply_env_overrides
 
     data = tomllib.loads(
         '[project]\nname = "x"\n[bus]\namqp_url = "amqp://file/"\nprefix = "fromfile"\n'
@@ -632,7 +639,7 @@ def test_amqp_and_queue_env_overrides_win() -> None:
 def test_empty_amqp_env_value_is_unset() -> None:
     import tomllib
 
-    from vibey.infrastructure.config_loader import apply_env_overrides
+    from vibey.infrastructure.engine.config_loader import apply_env_overrides
 
     data = tomllib.loads('[bus]\namqp_url = "amqp://file/"\n[queue]\nbackend = "rabbitmq"\n')
     apply_env_overrides(

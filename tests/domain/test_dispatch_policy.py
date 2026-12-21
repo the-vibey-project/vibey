@@ -7,9 +7,9 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from vibey.domain import dispatch_policy as dp
-from vibey.domain.interfaces.dispatch_policy_interface import DispatchMissPolicyInterface
-from vibey.domain.job import JobState
+from vibey.domain.engine import dispatch_policy as dp
+from vibey.domain.engine.interfaces.dispatch_policy_interface import DispatchMissPolicyInterface
+from vibey.domain.engine.job import JobState
 
 NOW = datetime(2026, 12, 20, 12, 0, tzinfo=UTC)
 POLICY = dp.DispatchMissPolicy()

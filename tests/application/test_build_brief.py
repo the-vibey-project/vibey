@@ -1,8 +1,8 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """What a BUILD job tells the engine about the work, besides its title."""
 
-from vibey.application.build_brief import MAX_BRIEF_CHARS, render_work_item_brief
-from vibey.domain.spec import AcceptanceCriterion, Constraint, ConstraintKind, DesignSpec
+from vibey.application.engine.build_brief import MAX_BRIEF_CHARS, render_work_item_brief
+from vibey.domain.engine.spec import AcceptanceCriterion, Constraint, ConstraintKind, DesignSpec
 
 SPEC = DesignSpec(
     objective="Fold the ministry into the site as a /ministry section.",

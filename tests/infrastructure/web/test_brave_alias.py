@@ -13,18 +13,18 @@ from typing import Any
 
 import pytest
 
-from vibey.cli.web import run_search, web_search_line
-from vibey.domain.config import ConfigError
-from vibey.infrastructure.process.child_environment import (
+from vibey.cli.engine.web import run_search, web_search_line
+from vibey.domain.engine.config import ConfigError
+from vibey.infrastructure.engine.process.child_environment import (
     GATE_FORBIDDEN,
     MODEL_SESSION_FORBIDDEN,
     SYSTEM_ENVIRONMENT,
     ChildEnvironment,
     EnvironmentAllowList,
 )
-from vibey.infrastructure.web.backup_notice import BackupNotice
-from vibey.infrastructure.web.local_first import LocalFirstSearch
-from vibey.infrastructure.web.search import (
+from vibey.infrastructure.engine.web.backup_notice import BackupNotice
+from vibey.infrastructure.engine.web.local_first import LocalFirstSearch
+from vibey.infrastructure.engine.web.search import (
     BRAVE_KEY_ALIAS_ENV,
     DEFAULT_SEARXNG_URL,
     BraveBackend,

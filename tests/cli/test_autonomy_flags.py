@@ -6,8 +6,8 @@ import os
 import pytest
 from typer.testing import CliRunner
 
-from vibey.cli import main as cli_main
-from vibey.infrastructure.config_loader import DESIGN_RESEARCH_ON_UNAVAILABLE_ENV
+from vibey.cli.engine import main as cli_main
+from vibey.infrastructure.engine.config_loader import DESIGN_RESEARCH_ON_UNAVAILABLE_ENV
 
 
 @pytest.mark.parametrize("flag", ["--autonomous", "--auto-record-research-gaps"])

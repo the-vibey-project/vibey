@@ -9,8 +9,8 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from tests.ledger_strategies import ledger_events
-from vibey.domain.ledger import LedgerEvent
-from vibey.domain.ledger_record import RECORD_FIELDS, LedgerRecordCodec
+from vibey.domain.engine.ledger import LedgerEvent
+from vibey.domain.engine.ledger_record import RECORD_FIELDS, LedgerRecordCodec
 
 CODEC = LedgerRecordCodec()
 

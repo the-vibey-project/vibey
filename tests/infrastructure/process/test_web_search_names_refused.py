@@ -13,18 +13,18 @@ person's own settings. Every value here is a fake."""
 from __future__ import annotations
 
 import pytest
-from vibey_runners.common.capabilities.bundle import BundleSpec
 
-from vibey.infrastructure.build.gate_runner import SubprocessGateRunner
-from vibey.infrastructure.engines.engine_environment import EngineEnvironmentPolicy
-from vibey.infrastructure.process import (
+from vibey.capabilities.runners.bundle import BundleSpec
+from vibey.infrastructure.engine.build.gate_runner import SubprocessGateRunner
+from vibey.infrastructure.engine.engines.engine_environment import EngineEnvironmentPolicy
+from vibey.infrastructure.engine.process import (
     GATE_FORBIDDEN,
     MODEL_SESSION_FORBIDDEN,
     ChildEnvironment,
     EnvironmentAllowList,
 )
-from vibey.infrastructure.searxng.searxng_provisioner import OWN_URL_NAMES
-from vibey.infrastructure.web.search import WebSearchSettings
+from vibey.infrastructure.engine.searxng.searxng_provisioner import OWN_URL_NAMES
+from vibey.infrastructure.engine.web.search import WebSearchSettings
 
 WEB_SEARCH_NAMES = (
     "WEBSEARCH_SEARXNG_URL",

@@ -23,9 +23,9 @@ import zipfile
 os.environ.setdefault("USE_MOCK_BOOTSTRAP", "true")
 os.environ.setdefault("AZURE_BOOTSTRAP_ALLOW_RESET", "1")
 
-from vibey_bootstrap.counters import _reset_counters, counter_snapshot
-from vibey_bootstrap.exceptions import ZipBombError, is_unrecoverable
-from vibey_bootstrap.ingress import (
+from vibey.infrastructure.bootstrap.counters import _reset_counters, counter_snapshot
+from vibey.infrastructure.bootstrap.exceptions import ZipBombError, is_unrecoverable
+from vibey.infrastructure.bootstrap.ingress import (
     MAX_ZIP_ENTRIES,
     MAX_ZIP_UNCOMPRESSED_BYTES,
     enforce_zip_safety_limits,

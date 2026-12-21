@@ -5,9 +5,9 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from vibey.domain.circuit import Circuit, CircuitState
-from vibey.domain.effort import Effort
-from vibey.domain.engine import (
+from vibey.domain.engine.circuit import Circuit, CircuitState
+from vibey.domain.engine.effort import Effort
+from vibey.domain.engine.engine import (
     Capability,
     EngineDescriptor,
     EngineId,
@@ -16,8 +16,8 @@ from vibey.domain.engine import (
     IsolationLevel,
     JobRequirement,
 )
-from vibey.domain.errors import NoEligibleEngine
-from vibey.domain.rotation import (
+from vibey.domain.engine.errors import NoEligibleEngine
+from vibey.domain.engine.rotation import (
     Candidate,
     EngineRuntime,
     affinity_factor,
@@ -74,7 +74,7 @@ def _saturating_descriptor(engine_id: EngineId, *, ceiling: Effort) -> EngineDes
 
 
 def _closed_circuit() -> Circuit:
-    from vibey.domain.capacity import Available
+    from vibey.domain.engine.capacity import Available
 
     return Circuit(state=CircuitState.CLOSED, capacity=Available(), probe=None)
 
@@ -115,7 +115,7 @@ def test_eligible_excludes_uninstalled_engines() -> None:
 
 
 def test_eligible_excludes_open_circuit() -> None:
-    from vibey.domain.capacity import CreditsExhausted
+    from vibey.domain.engine.capacity import CreditsExhausted
 
     open_circuit = Circuit(state=CircuitState.OPEN, capacity=CreditsExhausted(), probe=None)
     runtimes = [_runtime(EngineId.CLAUDELOOP, circuit=open_circuit)]
@@ -153,14 +153,14 @@ def test_eligible_passes_a_fully_healthy_engine() -> None:
 
 
 def test_health_factor_zero_when_open() -> None:
-    from vibey.domain.capacity import CreditsExhausted
+    from vibey.domain.engine.capacity import CreditsExhausted
 
     circuit = Circuit(state=CircuitState.OPEN, capacity=CreditsExhausted(), probe=None)
     assert health_factor(circuit) == 0.0
 
 
 def test_health_factor_quarter_when_half_open() -> None:
-    from vibey.domain.capacity import Available
+    from vibey.domain.engine.capacity import Available
 
     circuit = Circuit(state=CircuitState.HALF_OPEN, capacity=Available(), probe=None)
     assert health_factor(circuit) == 0.25

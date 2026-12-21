@@ -15,11 +15,11 @@ import pytest
 from typer.testing import CliRunner
 
 from tests.db_roles import TestDatabaseRoles
-from vibey.application.dto import PreflightResult
-from vibey.bootstrap import migrations_dir
-from vibey.cli.main import _database_security_section, app
-from vibey.infrastructure.cluster_preflight import ClusterCheck, DatabaseSecurityChecks
-from vibey.infrastructure.db.local_auth import AuthVerdict, LocalAuthFinding, LocalAuthProbe
+from vibey.application.engine.dto import PreflightResult
+from vibey.bootstrap.engine.bootstrap import migrations_dir
+from vibey.cli.engine.main import _database_security_section, app
+from vibey.infrastructure.engine.cluster_preflight import ClusterCheck, DatabaseSecurityChecks
+from vibey.infrastructure.engine.db.local_auth import AuthVerdict, LocalAuthFinding, LocalAuthProbe
 
 runner = CliRunner(env={"_TYPER_FORCE_DISABLE_TERMINAL": "1"})
 ROLES = TestDatabaseRoles.from_environ(os.environ)
@@ -152,10 +152,12 @@ def test_doctor_exits_1_when_the_database_section_fails() -> None:
     ok = PreflightResult(installed=True, auth_ok=True, version="1.0.0", detail="")
     with (
         patch(
-            "vibey.infrastructure.engines.loop_process_adapter.LoopProcessAdapter.preflight",
+            "vibey.infrastructure.engine.engines.loop_process_adapter.LoopProcessAdapter.preflight",
             new=AsyncMock(return_value=ok),
         ),
-        patch("vibey.cli.main._database_security_section", new=AsyncMock(return_value=False)),
+        patch(
+            "vibey.cli.engine.main._database_security_section", new=AsyncMock(return_value=False)
+        ),
     ):
         res = runner.invoke(app, ["doctor", "--engine", "claudeloop"])
 
@@ -196,8 +198,8 @@ def test_the_worker_says_on_stderr_when_the_guard_is_not_in_force(
 
 
 def test_the_security_checks_use_the_injected_seams() -> None:
-    from vibey.infrastructure.db.ledger_guard import LedgerGuardStatus
-    from vibey.infrastructure.interfaces import DatabaseSecurityChecksInterface
+    from vibey.infrastructure.engine.db.ledger_guard import LedgerGuardStatus
+    from vibey.infrastructure.engine.interfaces import DatabaseSecurityChecksInterface
 
     class _Inspector:
         async def inspect(self, conn: object) -> LedgerGuardStatus:
@@ -218,7 +220,10 @@ def test_the_security_checks_use_the_injected_seams() -> None:
 
 def test_migrate_reports_a_refusal_without_a_traceback(monkeypatch: pytest.MonkeyPatch) -> None:
     """Review of #1100, finding 9: an owner without CREATEROLE gets one clean line."""
-    from vibey.infrastructure.db.ledger_guard import DatabaseRoleReconciler, OwnerCannotCreateRole
+    from vibey.infrastructure.engine.db.ledger_guard import (
+        DatabaseRoleReconciler,
+        OwnerCannotCreateRole,
+    )
 
     async def refuse(self: object, owner: object, **kwargs: object) -> None:
         raise OwnerCannotCreateRole("vibey_app")
@@ -240,8 +245,8 @@ def test_migrate_refuses_an_install_that_carries_no_migrations(
     """The published 3.0.0 wheel shipped no `.sql`: `vibey migrate` printed
     `applied 0 migration(s)` over an empty set and left a database with no schema. No
     migration files is a broken install, said plainly, before any database is touched."""
-    from vibey.infrastructure.db.database_setup import OwnerMigration
-    from vibey.infrastructure.db.migration_catalog import MigrationCatalog
+    from vibey.infrastructure.engine.db.database_setup import OwnerMigration
+    from vibey.infrastructure.engine.db.migration_catalog import MigrationCatalog
 
     async def never(self: object, **kwargs: object) -> None:
         raise AssertionError("an install with no migrations must not reach the database")

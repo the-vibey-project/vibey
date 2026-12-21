@@ -3,7 +3,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from vibey.domain.effort import (
+from vibey.domain.engine.effort import (
     BUILD_LADDER,
     BUILD_LADDER_EXHAUSTED,
     PHASE_BASE_EFFORT,
@@ -11,8 +11,8 @@ from vibey.domain.effort import (
     effort_for_attempt,
     forces_rotation,
 )
-from vibey.domain.errors import EscalationExhausted
-from vibey.domain.phase import Phase
+from vibey.domain.engine.errors import EscalationExhausted
+from vibey.domain.engine.phase import Phase
 
 
 def test_phase_base_effort_matches_the_users_requirement() -> None:

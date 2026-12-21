@@ -8,9 +8,11 @@ from uuid import UUID
 
 import asyncpg
 
-from vibey.application.dto import RotationCursor
-from vibey.domain.engine import EngineId
-from vibey.infrastructure.db.rotation_cursor_repository import PostgresRotationCursorRepository
+from vibey.application.engine.dto import RotationCursor
+from vibey.domain.engine.engine import EngineId
+from vibey.infrastructure.engine.db.rotation_cursor_repository import (
+    PostgresRotationCursorRepository,
+)
 
 
 async def test_get_returns_none_when_not_initialized(

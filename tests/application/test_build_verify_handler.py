@@ -5,17 +5,17 @@ from pathlib import Path
 from uuid import UUID, uuid4
 
 from tests.application.fakes import FakeJobRepository, handle_leased, make_job
-from vibey.application.build_verify_handler import (
+from vibey.application.engine.build_verify_handler import (
     BuildVerifyHandler,
     GateResult,
     VerifyIndependencePolicy,
 )
-from vibey.application.dto import EngineEvent
-from vibey.application.worker import Defer, Failure, Success
-from vibey.domain.engine import EngineId
-from vibey.domain.job import FailureClass
-from vibey.infrastructure.engines.descriptors import CLAUDELOOP, CODEXLOOP
-from vibey.infrastructure.engines.scripted import ScriptedEngine
+from vibey.application.engine.dto import EngineEvent
+from vibey.application.engine.worker import Defer, Failure, Success
+from vibey.domain.engine.engine import EngineId
+from vibey.domain.engine.job import FailureClass
+from vibey.infrastructure.engine.engines.descriptors import CLAUDELOOP, CODEXLOOP
+from vibey.infrastructure.engine.engines.scripted import ScriptedEngine
 
 
 class FakeWorktrees:
@@ -328,8 +328,8 @@ async def test_a_reviewer_whose_backend_is_misconfigured_parks_rather_than_rejec
 ) -> None:
     """Exit 78: the reviewer never judged the diff, so recording a rejection would be
     false and retrying would repeat the same fault. The job parks for the fix."""
-    from vibey.application.worker import Park
-    from vibey.infrastructure.engines.descriptors import CLAUDELOOP_LOCAL
+    from vibey.application.engine.worker import Park
+    from vibey.infrastructure.engine.engines.descriptors import CLAUDELOOP_LOCAL
 
     now = datetime(2026, 1, 1, tzinfo=UTC).isoformat()
     reviewer = ScriptedEngine(
@@ -358,7 +358,7 @@ def test_gate_output_tail_prefers_both_streams_and_labels_stdout() -> None:
     """pytest prints the actual failure to stdout; stderr often carries
     only warnings. Both must appear (tail-capped), or the operator sees a
     deprecation warning and no failure -- caught live."""
-    from vibey.application.build_verify_handler import gate_output_tail
+    from vibey.application.engine.build_verify_handler import gate_output_tail
 
     both = gate_output_tail(GateResult(1, "FAILED test_x - assert 1 == 0", "some warning"))
     assert "some warning" in both
@@ -383,7 +383,7 @@ def test_gate_output_tail_prefers_both_streams_and_labels_stdout() -> None:
 def _repair_policy(events: list) -> "VerifyRepairPolicy":  # type: ignore[no-untyped-def]  # noqa: F821
     from datetime import UTC, datetime, timedelta
 
-    from vibey.application.build_verify_handler import VerifyRepairPolicy
+    from vibey.application.engine.build_verify_handler import VerifyRepairPolicy
 
     class _Reader:
         async def all_for_project(self, project_id):  # type: ignore[no-untyped-def]
@@ -401,8 +401,8 @@ def _repair_policy(events: list) -> "VerifyRepairPolicy":  # type: ignore[no-unt
 def _finding_event(cycle: int, kind: "EventKind", finding_id: str):  # type: ignore[no-untyped-def]  # noqa: F821
     from uuid import uuid4 as _uuid4
 
-    from vibey.domain.ledger import LedgerEvent, Provenance, digest_event
-    from vibey.domain.phase import Phase as _Phase
+    from vibey.domain.engine.ledger import LedgerEvent, Provenance, digest_event
+    from vibey.domain.engine.phase import Phase as _Phase
 
     payload = {"finding_id": finding_id}
     return LedgerEvent(
@@ -442,7 +442,7 @@ async def test_first_gate_failure_raises_a_finding_and_enqueues_a_repair(tmp_pat
 
     outcome = await handle_leased(handler, _job())
 
-    from vibey.application.worker import Defer
+    from vibey.application.engine.worker import Defer
 
     assert isinstance(outcome, Defer)
     assert outcome.retry_at == _dt(2026, 8, 19, tzinfo=_UTC) + _td(minutes=10)
@@ -460,8 +460,8 @@ async def test_first_gate_failure_raises_a_finding_and_enqueues_a_repair(tmp_pat
 
 
 async def test_gate_failure_with_a_repair_in_flight_only_defers(tmp_path: Path) -> None:
-    from vibey.application.worker import Defer
-    from vibey.domain.ledger import EventKind
+    from vibey.application.engine.worker import Defer
+    from vibey.domain.engine.ledger import EventKind
 
     job = _job()
     open_finding = _finding_event(job.cycle, EventKind.FINDING_RAISED, "f_verify_item-1_aaaa1111")
@@ -486,8 +486,8 @@ async def test_gate_failure_with_a_repair_in_flight_only_defers(tmp_path: Path) 
 
 
 async def test_exhausted_repair_rounds_park_for_a_human(tmp_path: Path) -> None:
-    from vibey.application.worker import Park
-    from vibey.domain.ledger import EventKind
+    from vibey.application.engine.worker import Park
+    from vibey.domain.engine.ledger import EventKind
 
     job = _job()
     history = []
@@ -512,7 +512,7 @@ async def test_exhausted_repair_rounds_park_for_a_human(tmp_path: Path) -> None:
 
 
 async def test_success_resolves_this_items_open_findings(tmp_path: Path) -> None:
-    from vibey.domain.ledger import EventKind
+    from vibey.domain.engine.ledger import EventKind
 
     job = _job()
     events = [
@@ -570,9 +570,9 @@ async def test_an_answered_gate_can_grant_more_repair_rounds(tmp_path: Path) -> 
     from datetime import timedelta as _td
 
     from tests.application.fakes import FakeHumanGateRepository
-    from vibey.application.build_verify_handler import VerifyRepairPolicy
-    from vibey.application.worker import Defer, Park
-    from vibey.domain.ledger import EventKind
+    from vibey.application.engine.build_verify_handler import VerifyRepairPolicy
+    from vibey.application.engine.worker import Defer, Park
+    from vibey.domain.engine.ledger import EventKind
 
     job = _job()
     history = []
@@ -685,7 +685,7 @@ async def test_a_rejected_self_review_on_a_solo_pool_records_no_waiver(tmp_path:
 
 
 def test_granted_max_rounds_parses_both_forms_and_rejects_junk() -> None:
-    from vibey.application.build_verify_handler import granted_max_rounds
+    from vibey.application.engine.build_verify_handler import granted_max_rounds
 
     assert granted_max_rounds({"max_rounds": 6}) == 6
     assert granted_max_rounds({"answers": {"max_rounds": "7"}}) == 7
@@ -695,7 +695,7 @@ def test_granted_max_rounds_parses_both_forms_and_rejects_junk() -> None:
 
 
 def test_granted_amount_parses_floats_and_rejects_junk() -> None:
-    from vibey.application.build_verify_handler import granted_amount
+    from vibey.application.engine.build_verify_handler import granted_amount
 
     assert granted_amount({"max_dollars": 12.5}, "max_dollars") == 12.5
     assert granted_amount({"answers": {"max_dollars": "7.25"}}, "max_dollars") == 7.25
@@ -773,7 +773,7 @@ async def test_a_capacity_rejected_self_review_writes_no_waiver_and_resolves_not
     item's open repair findings and, on a solo pool, records that the item
     "was verified by its own implementer". A reviewer that ran out of
     capacity verified nothing, so neither entry may be written."""
-    from vibey.domain.ledger import EventKind
+    from vibey.domain.engine.ledger import EventKind
 
     job = _job(requirement={"implementer_engine_id": "claudeloop"})
     open_finding = _finding_event(job.cycle, EventKind.FINDING_RAISED, "f_verify_item-1_aaaa1111")
@@ -865,7 +865,7 @@ NEXT_MISSING = (
 
 
 def _raised_with_text(cycle: int, finding_id: str, text: str, *, at: datetime | None = None):  # type: ignore[no-untyped-def]
-    from vibey.domain.ledger import EventKind
+    from vibey.domain.engine.ledger import EventKind
 
     event = _finding_event(cycle, EventKind.FINDING_RAISED, finding_id)
     payload = {"finding_id": finding_id, "text": text}
@@ -873,13 +873,13 @@ def _raised_with_text(cycle: int, finding_id: str, text: str, *, at: datetime | 
 
 
 def _resolved(cycle: int, finding_id: str):  # type: ignore[no-untyped-def]
-    from vibey.domain.ledger import EventKind
+    from vibey.domain.engine.ledger import EventKind
 
     return _finding_event(cycle, EventKind.FINDING_RESOLVED, finding_id)
 
 
 def _handler_for(tmp_path: Path, history: list, *, stderr: str, gates=None, ledger=None, jobs=None):  # type: ignore[no-untyped-def]
-    from vibey.application.build_verify_handler import VerifyRepairPolicy
+    from vibey.application.engine.build_verify_handler import VerifyRepairPolicy
 
     class _Reader:
         async def all_for_project(self, project_id):  # type: ignore[no-untyped-def]
@@ -928,7 +928,7 @@ def _unchanged_history(job, text: str, count: int = 2):  # type: ignore[no-untyp
 async def test_a_failure_two_repairs_left_unchanged_parks_instead_of_repairing_again(
     tmp_path: Path,
 ) -> None:
-    from vibey.application.worker import Park
+    from vibey.application.engine.worker import Park
 
     job = _job()
     text = await _failure_text(tmp_path, NEXT_MISSING)
@@ -949,7 +949,7 @@ async def test_a_failure_two_repairs_left_unchanged_parks_instead_of_repairing_a
 
 
 async def test_a_failure_that_keeps_changing_is_still_repaired(tmp_path: Path) -> None:
-    from vibey.application.worker import Defer
+    from vibey.application.engine.worker import Defer
 
     job = _job()
     text = await _failure_text(tmp_path, NEXT_MISSING)
@@ -967,7 +967,7 @@ async def test_a_failure_that_keeps_changing_is_still_repaired(tmp_path: Path) -
 
 
 async def test_one_unchanged_repair_is_not_yet_a_reason_to_stop(tmp_path: Path) -> None:
-    from vibey.application.worker import Defer
+    from vibey.application.engine.worker import Defer
 
     job = _job()
     text = await _failure_text(tmp_path, NEXT_MISSING)
@@ -980,7 +980,7 @@ async def test_a_persons_answer_gives_the_item_a_fresh_count(tmp_path: Path) -> 
     """After someone has looked (and fixed the environment), what was raised before their answer
     is not held against the item; two more unchanged repairs are needed to park again."""
     from tests.application.fakes import FakeHumanGateRepository
-    from vibey.application.worker import Defer, Park
+    from vibey.application.engine.worker import Defer, Park
 
     job = _job()
     text = await _failure_text(tmp_path, NEXT_MISSING)
@@ -1003,7 +1003,7 @@ async def test_a_persons_answer_gives_the_item_a_fresh_count(tmp_path: Path) -> 
 
 
 async def test_findings_with_no_recorded_text_never_count_as_unchanged(tmp_path: Path) -> None:
-    from vibey.application.worker import Park
+    from vibey.application.engine.worker import Park
 
     job = _job()
     history = []
@@ -1019,7 +1019,7 @@ async def test_findings_with_no_recorded_text_never_count_as_unchanged(tmp_path:
 async def test_the_review_session_asks_for_the_isolation_the_project_configured(
     tmp_path: Path,
 ) -> None:
-    from vibey.domain.engine import IsolationLevel
+    from vibey.domain.engine.engine import IsolationLevel
 
     class Recording(ScriptedEngine):
         seen: list[IsolationLevel] = []  # noqa: RUF012

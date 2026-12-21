@@ -5,8 +5,8 @@ from typing import Any
 
 import pytest
 
-from vibey.infrastructure.interfaces.ollama_models_interface import OllamaModelsInterface
-from vibey.infrastructure.ollama_models import (
+from vibey.infrastructure.engine.interfaces.ollama_models_interface import OllamaModelsInterface
+from vibey.infrastructure.engine.ollama_models import (
     InstalledModel,
     OllamaModels,
     OllamaUnavailable,

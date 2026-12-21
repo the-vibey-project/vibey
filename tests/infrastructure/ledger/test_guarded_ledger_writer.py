@@ -4,9 +4,9 @@ from pathlib import Path
 import pytest
 
 from tests.infrastructure.ledger.test_full_ledger_writer import _event
-from vibey.infrastructure.engines.worktree_files import UntrustedPathError
-from vibey.infrastructure.ledger.full_ledger_writer import write_full_ledger
-from vibey.infrastructure.ledger.guarded_ledger_writer import GuardedLedgerWriter
+from vibey.infrastructure.engine.engines.worktree_files import UntrustedPathError
+from vibey.infrastructure.engine.ledger.full_ledger_writer import write_full_ledger
+from vibey.infrastructure.engine.ledger.guarded_ledger_writer import GuardedLedgerWriter
 
 
 def test_it_writes_the_same_bytes_and_ref_as_the_plain_writer(tmp_path: Path) -> None:

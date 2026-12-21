@@ -11,10 +11,10 @@ from uuid import uuid4
 import pytest
 
 from tests.application.fakes import make_job
-from vibey.application.build_engine_run import run_and_record
-from vibey.application.dto import EngineEvent, RunHandle
-from vibey.infrastructure.engines.descriptors import CLAUDELOOP
-from vibey.infrastructure.otel import TelemetryTracer
+from vibey.application.engine.build_engine_run import run_and_record
+from vibey.application.engine.dto import EngineEvent, RunHandle
+from vibey.infrastructure.engine.engines.descriptors import CLAUDELOOP
+from vibey.infrastructure.engine.otel import TelemetryTracer
 
 
 class _NoExitCodeEngine:
@@ -147,7 +147,7 @@ async def test_turn_events_create_child_telemetry_spans() -> None:
 
 async def test_misconfiguration_gate_returns_none_for_non_78_exit() -> None:
     """misconfiguration_gate returns None for any exit except 78."""
-    from vibey.domain.engine import EXIT_CODE_BACKEND_MISCONFIGURED
+    from vibey.domain.engine.engine import EXIT_CODE_BACKEND_MISCONFIGURED
 
     class _Exit77Engine(_NoExitCodeEngine):
         def run_exit_code(self, handle: RunHandle) -> int | None:
@@ -287,7 +287,7 @@ async def test_an_engines_own_timeout_is_never_mistaken_for_the_deadline() -> No
 
 
 def test_the_deadline_detail_names_the_engine_and_the_limit() -> None:
-    from vibey.application.build_engine_run import RunOutcome
+    from vibey.application.engine.build_engine_run import RunOutcome
 
     assert RunOutcome(complete=False, capacity_rejected=False).deadline_detail(CLAUDELOOP) is None
     detail = RunOutcome(

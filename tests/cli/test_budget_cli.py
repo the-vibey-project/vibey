@@ -21,18 +21,21 @@ import pytest
 from typer.testing import CliRunner
 
 from tests.db_roles import TestDatabaseRoles
-from vibey.application.dto import HumanGateRequest
-from vibey.application.interfaces import ProjectBudgetServiceInterface, ProjectBudgetStore
-from vibey.bootstrap import AppResources, build_app, migrations_dir
-from vibey.cli.budget import BUDGET, BUDGET_PRESENTER
-from vibey.cli.interfaces.budget_interface import BudgetCommandInterface, BudgetPresenterInterface
-from vibey.cli.main import app
-from vibey.domain.engine import EngineId
-from vibey.domain.ledger import EventKind, LedgerEvent, Provenance, digest_event
-from vibey.domain.phase import Phase
-from vibey.infrastructure.db.project_budget_store import PostgresProjectBudgetStore
-from vibey.infrastructure.engines.tailer import LedgerEventDraft
-from vibey.infrastructure.queue_priority_grant import ProcessCaller
+from vibey.application.engine.dto import HumanGateRequest
+from vibey.application.engine.interfaces import ProjectBudgetServiceInterface, ProjectBudgetStore
+from vibey.bootstrap.engine.bootstrap import AppResources, build_app, migrations_dir
+from vibey.cli.engine.budget import BUDGET, BUDGET_PRESENTER
+from vibey.cli.engine.interfaces.budget_interface import (
+    BudgetCommandInterface,
+    BudgetPresenterInterface,
+)
+from vibey.cli.engine.main import app
+from vibey.domain.engine.engine import EngineId
+from vibey.domain.engine.ledger import EventKind, LedgerEvent, Provenance, digest_event
+from vibey.domain.engine.phase import Phase
+from vibey.infrastructure.engine.db.project_budget_store import PostgresProjectBudgetStore
+from vibey.infrastructure.engine.engines.tailer import LedgerEventDraft
+from vibey.infrastructure.engine.queue_priority_grant import ProcessCaller
 
 pytestmark = pytest.mark.integration
 # CI's GITHUB_ACTIONS makes typer embed ANSI codes; plain substring checks need them off.

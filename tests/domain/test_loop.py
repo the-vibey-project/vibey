@@ -6,8 +6,8 @@ import dataclasses
 
 import pytest
 
-from vibey.domain.effort import Effort
-from vibey.domain.engine import (
+from vibey.domain.engine.effort import Effort
+from vibey.domain.engine.engine import (
     LOOP_BY_TIER,
     TIER_PREFERENCE,
     Capability,
@@ -18,9 +18,9 @@ from vibey.domain.engine import (
     IsolationLevel,
     Loop,
 )
-from vibey.domain.interfaces import StringValueInterface, UnrecognizedValueInterface
-from vibey.domain.interfaces.loop_interface import LoopMembershipInterface
-from vibey.domain.loop import (
+from vibey.domain.engine.interfaces import StringValueInterface, UnrecognizedValueInterface
+from vibey.domain.engine.interfaces.loop_interface import LoopMembershipInterface
+from vibey.domain.engine.loop import (
     DEFAULT_ADAPTER,
     LOOP_ID_PARSER,
     LOOP_MEMBERSHIP,
@@ -29,7 +29,7 @@ from vibey.domain.loop import (
     LoopMembership,
     UnrecognizedLoopId,
 )
-from vibey.domain.rotation import Candidate
+from vibey.domain.engine.rotation import Candidate
 
 
 def _descriptor() -> EngineDescriptor:

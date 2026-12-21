@@ -11,13 +11,13 @@ from pathlib import Path
 
 import pytest
 
-import vibey.infrastructure.db as db_package
-from vibey.bootstrap import migrations_dir
-from vibey.domain.errors import VibeyError
-from vibey.infrastructure.db.interfaces.migration_catalog_interface import (
+import vibey.infrastructure.engine.db as db_package
+from vibey.bootstrap.engine.bootstrap import migrations_dir
+from vibey.domain.engine.errors import VibeyError
+from vibey.infrastructure.engine.db.interfaces.migration_catalog_interface import (
     MigrationCatalogInterface,
 )
-from vibey.infrastructure.db.migration_catalog import MigrationCatalog, NoMigrationsFound
+from vibey.infrastructure.engine.db.migration_catalog import MigrationCatalog, NoMigrationsFound
 
 
 def test_the_packaged_catalog_reads_the_directory_inside_the_package() -> None:

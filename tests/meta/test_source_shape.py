@@ -45,10 +45,10 @@ CLEAN = {
 
         from typing import TYPE_CHECKING
 
-        from vibey.domain.engine.services.interfaces.planner_interface import PlannerInterface
+        from vibey.domain.engine.engine.services.interfaces.planner_interface import PlannerInterface
 
         if TYPE_CHECKING:
-            from vibey.domain.engine.models.plan import Plan
+            from vibey.domain.engine.engine.models.plan import Plan
 
 
         class Planner(PlannerInterface):
@@ -63,7 +63,7 @@ CLEAN = {
         from typing import TYPE_CHECKING, Protocol
 
         if TYPE_CHECKING:
-            from vibey.domain.engine.models.plan import Plan
+            from vibey.domain.engine.engine.models.plan import Plan
 
 
         class PlannerInterface(Protocol):
@@ -149,8 +149,8 @@ def test_an_interface_may_import_only_the_standard_library_and_other_interfaces(
         from typing import Protocol
 
         import httpx
-        from vibey.domain.engine.services.interfaces.other_interface import OtherInterface
-        from vibey.domain.engine.services.thing import Thing
+        from vibey.domain.engine.engine.services.interfaces.other_interface import OtherInterface
+        from vibey.domain.engine.engine.services.thing import Thing
 
 
         class ThingInterface(Protocol):

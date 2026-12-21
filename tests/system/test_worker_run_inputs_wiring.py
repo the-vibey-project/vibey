@@ -17,13 +17,13 @@ from typing import Any
 import asyncpg
 import pytest
 
-import vibey.bootstrap as bootstrap
+import vibey.bootstrap.engine.bootstrap as bootstrap
 from tests.db_roles import TestDatabaseRoles
-from vibey.application.run_inputs_service import RunInputsService
-from vibey.domain.run_input import RunInputsSettings
-from vibey.infrastructure.engines.scripted_decompose import ScriptedWorkPlanProducer
-from vibey.infrastructure.engines.scripted_design import ScriptedDesignProvider
-from vibey.infrastructure.engines.scripted_visual import ScriptedVisualProvider
+from vibey.application.engine.run_inputs_service import RunInputsService
+from vibey.domain.engine.run_input import RunInputsSettings
+from vibey.infrastructure.engine.engines.scripted_decompose import ScriptedWorkPlanProducer
+from vibey.infrastructure.engine.engines.scripted_design import ScriptedDesignProvider
+from vibey.infrastructure.engine.engines.scripted_visual import ScriptedVisualProvider
 
 pytestmark = pytest.mark.system
 ROLES = TestDatabaseRoles.from_environ(os.environ)

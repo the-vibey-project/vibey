@@ -5,9 +5,9 @@ import inspect
 
 import pytest
 
-from vibey.domain.interfaces import SurfaceQueueNamesInterface
-from vibey.domain.surface_catalogue import SurfaceName
-from vibey.domain.surface_names import SURFACE_QUEUE_NAMES, SurfaceQueueNames
+from vibey.domain.engine.interfaces import SurfaceQueueNamesInterface
+from vibey.domain.engine.surface_catalogue import SurfaceName
+from vibey.domain.engine.surface_names import SURFACE_QUEUE_NAMES, SurfaceQueueNames
 
 PREFIXES = ("vibey", "acme")
 

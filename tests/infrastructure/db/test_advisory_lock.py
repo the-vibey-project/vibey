@@ -5,7 +5,7 @@ from uuid import uuid4
 
 import asyncpg
 
-from vibey.infrastructure.db.advisory_lock import PostgresAdvisoryLock, lock_key
+from vibey.infrastructure.engine.db.advisory_lock import PostgresAdvisoryLock, lock_key
 
 
 def test_lock_key_is_stable_and_scoped() -> None:

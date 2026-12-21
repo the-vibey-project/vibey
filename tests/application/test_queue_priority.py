@@ -9,16 +9,16 @@ from uuid import UUID, uuid4
 import pytest
 
 from tests.application.fakes import FakeJobRepository
-from vibey.application.dto import EnqueueRequest, ProjectRecord, QueueEntry
-from vibey.application.interfaces import (
+from vibey.application.engine.dto import EnqueueRequest, ProjectRecord, QueueEntry
+from vibey.application.engine.interfaces import (
     CallerIdentity,
     JobPriorityStore,
     PriorityGrantReader,
     QueuePriorityServiceInterface,
 )
-from vibey.application.queue_priority import QueuePriorityService
-from vibey.domain.config import ConfigError
-from vibey.domain.errors import (
+from vibey.application.engine.queue_priority import QueuePriorityService
+from vibey.domain.engine.config import ConfigError
+from vibey.domain.engine.errors import (
     DependencyCannotFinish,
     PriorityRefused,
     ReorderRefused,
@@ -26,8 +26,8 @@ from vibey.domain.errors import (
     UnknownProject,
     WrongPhase,
 )
-from vibey.domain.phase import Phase, StoredPhase, UnrecognizedPhase
-from vibey.domain.queue_priority import (
+from vibey.domain.engine.phase import Phase, StoredPhase, UnrecognizedPhase
+from vibey.domain.engine.queue_priority import (
     Caller,
     MovedJob,
     PriorityAction,

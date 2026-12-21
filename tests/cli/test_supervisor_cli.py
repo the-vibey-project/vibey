@@ -10,11 +10,11 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-import vibey.cli.supervisor as supervisor_module
-from vibey.cli.interfaces.supervisor_interface import SupervisorCommandInterface
-from vibey.cli.main import app
-from vibey.cli.supervisor import ENV_TEMPLATE, STATE_ENV_TEMPLATE, SupervisorCommand
-from vibey.infrastructure.supervisor import SupervisorHost
+import vibey.cli.engine.supervisor as supervisor_module
+from vibey.cli.engine.interfaces.supervisor_interface import SupervisorCommandInterface
+from vibey.cli.engine.main import app
+from vibey.cli.engine.supervisor import ENV_TEMPLATE, STATE_ENV_TEMPLATE, SupervisorCommand
+from vibey.infrastructure.engine.supervisor import SupervisorHost
 
 runner = CliRunner(env={"_TYPER_FORCE_DISABLE_TERMINAL": "1"})
 

@@ -15,8 +15,13 @@ from uuid import UUID, uuid4
 import pytest
 import typer
 
-from vibey.application.dto import GateReminderReport, HumanGateRecord, PlannedNotice, ProjectRecord
-from vibey.cli.gate_notices import (
+from vibey.application.engine.dto import (
+    GateReminderReport,
+    HumanGateRecord,
+    PlannedNotice,
+    ProjectRecord,
+)
+from vibey.cli.engine.gate_notices import (
     GATE_NOTICE_DOCTOR,
     GATE_READERS,
     GATE_REMINDERS,
@@ -25,14 +30,14 @@ from vibey.cli.gate_notices import (
     GateReaders,
     GateRemindersCommand,
 )
-from vibey.cli.interfaces import (
+from vibey.cli.engine.interfaces import (
     GateNoticeDoctorInterface,
     GateReadersOpenerInterface,
     GateRemindersCommandInterface,
     GateRemindersPresenterInterface,
 )
-from vibey.domain.gate_notice import GateNotice, NoticeReason
-from vibey.domain.phase import Phase
+from vibey.domain.engine.gate_notice import GateNotice, NoticeReason
+from vibey.domain.engine.phase import Phase
 
 AT = datetime(2026, 9, 29, 12, 0, tzinfo=UTC)
 PROJECT = uuid4()

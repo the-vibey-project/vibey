@@ -9,7 +9,7 @@ row does not name is a key a reader of the document has no description of.
 from dataclasses import fields
 from pathlib import Path
 
-from vibey_runners.common.capabilities.bundle import (
+from vibey.capabilities.runners.bundle import (
     CAPABILITY_ANSWER_TOKENS_CEILING,
     CAPABILITY_ANSWER_TOKENS_FLOOR,
     CAPABILITY_PROMPT_TOKENS_CEILING,
@@ -17,8 +17,7 @@ from vibey_runners.common.capabilities.bundle import (
     DEFAULT_CAPABILITY_ANSWER_TOKENS,
     DEFAULT_CAPABILITY_PROMPT_TOKENS,
 )
-
-from vibey.domain.engine import EngineAffordances, PluginSystem
+from vibey.domain.engine.engine import EngineAffordances, PluginSystem
 
 REPO = Path(__file__).resolve().parents[2]
 CLI_DOC = REPO / "docs" / "reference" / "cli.md"

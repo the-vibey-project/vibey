@@ -10,32 +10,32 @@ from pathlib import Path
 
 import asyncpg
 
-from vibey.application.build_decompose_handler import BuildDecomposeHandler
-from vibey.application.build_implement_handler import BuildImplementHandler
-from vibey.application.build_integrate_handler import BuildIntegrateHandler
-from vibey.application.build_verify_handler import BuildVerifyHandler
-from vibey.application.dto import EnqueueRequest
-from vibey.application.job_dispatcher import JobDispatcher
-from vibey.application.worker import WorkerLoop
-from vibey.domain.effort import Effort
-from vibey.domain.job import JobState, idempotency_key
-from vibey.domain.phase import Phase
-from vibey.domain.plan import VerificationSpec, WorkItem
-from vibey.domain.spec import AcceptanceCriterion, DesignSpec
-from vibey.domain.worktree import WorktreeNaming
-from vibey.infrastructure.build.gate_runner import SubprocessGateRunner
-from vibey.infrastructure.db.build_ledger import PostgresBuildLedger
-from vibey.infrastructure.db.design_spec_repository import FileDesignSpecRepository
-from vibey.infrastructure.db.human_gate_repository import PostgresHumanGateRepository
-from vibey.infrastructure.db.job_repository import PostgresJobRepository
-from vibey.infrastructure.db.ledger_repository import PostgresLedgerRepository
-from vibey.infrastructure.db.project_repository import PostgresProjectRepository
-from vibey.infrastructure.engines.descriptors import CLAUDELOOP, CODEXLOOP
-from vibey.infrastructure.engines.scripted import ScriptedEngine
-from vibey.infrastructure.git.clean_env import CleanGitEnvSubprocessExecutor
-from vibey.infrastructure.git.integration_branch import IntegrationBranch
-from vibey.infrastructure.git.worktree_manager import GitWorktreeManager
-from vibey.infrastructure.provision.agent_surface import AgentSurfaceProvisioner
+from vibey.application.engine.build_decompose_handler import BuildDecomposeHandler
+from vibey.application.engine.build_implement_handler import BuildImplementHandler
+from vibey.application.engine.build_integrate_handler import BuildIntegrateHandler
+from vibey.application.engine.build_verify_handler import BuildVerifyHandler
+from vibey.application.engine.dto import EnqueueRequest
+from vibey.application.engine.job_dispatcher import JobDispatcher
+from vibey.application.engine.worker import WorkerLoop
+from vibey.domain.engine.effort import Effort
+from vibey.domain.engine.job import JobState, idempotency_key
+from vibey.domain.engine.phase import Phase
+from vibey.domain.engine.plan import VerificationSpec, WorkItem
+from vibey.domain.engine.spec import AcceptanceCriterion, DesignSpec
+from vibey.domain.engine.worktree import WorktreeNaming
+from vibey.infrastructure.engine.build.gate_runner import SubprocessGateRunner
+from vibey.infrastructure.engine.db.build_ledger import PostgresBuildLedger
+from vibey.infrastructure.engine.db.design_spec_repository import FileDesignSpecRepository
+from vibey.infrastructure.engine.db.human_gate_repository import PostgresHumanGateRepository
+from vibey.infrastructure.engine.db.job_repository import PostgresJobRepository
+from vibey.infrastructure.engine.db.ledger_repository import PostgresLedgerRepository
+from vibey.infrastructure.engine.db.project_repository import PostgresProjectRepository
+from vibey.infrastructure.engine.engines.descriptors import CLAUDELOOP, CODEXLOOP
+from vibey.infrastructure.engine.engines.scripted import ScriptedEngine
+from vibey.infrastructure.engine.git.clean_env import CleanGitEnvSubprocessExecutor
+from vibey.infrastructure.engine.git.integration_branch import IntegrationBranch
+from vibey.infrastructure.engine.git.worktree_manager import GitWorktreeManager
+from vibey.infrastructure.engine.provision.agent_surface import AgentSurfaceProvisioner
 
 
 class FixedClock:

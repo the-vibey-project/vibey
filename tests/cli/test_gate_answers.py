@@ -20,8 +20,8 @@ import pytest
 from typer.testing import CliRunner
 
 import vibey
-from vibey.application.dto import HumanGateRecord
-from vibey.cli.gate_answers import (
+from vibey.application.engine.dto import HumanGateRecord
+from vibey.cli.engine.gate_answers import (
     ANSWER_RULES,
     FREE_FORM,
     GATE_ANSWERS,
@@ -29,11 +29,11 @@ from vibey.cli.gate_answers import (
     GrantAnswer,
     OptionAnswer,
 )
-from vibey.cli.interfaces.gate_answers_interface import (
+from vibey.cli.engine.interfaces.gate_answers_interface import (
     AnswerRuleInterface,
     GateAnswerCommandsInterface,
 )
-from vibey.cli.main import app
+from vibey.cli.engine.main import app
 
 runner = CliRunner(env={"_TYPER_FORCE_DISABLE_TERMINAL": "1"})
 GATE_ID = UUID("0b5c9a4e-1d4c-4c47-9a2a-3c1d2b8f9e10")
@@ -111,7 +111,7 @@ def test_loop_capabilities_unresolved_takes_a_free_form_answer() -> None:
     """A BUILD run whose capability snapshot cannot be resolved parks (SP-LOOPS Phase 4, R9).
     The fix -- `vibey loops marketplace update NAME`, or the person's `[loops]` -- happens
     outside vibey; nothing reads the answer, which retries the job."""
-    from vibey.domain.job import LOOP_CAPABILITIES_GATE_KIND
+    from vibey.domain.engine.job import LOOP_CAPABILITIES_GATE_KIND
 
     assert LOOP_CAPABILITIES_GATE_KIND == "loop_capabilities_unresolved"
     assert ANSWER_RULES[LOOP_CAPABILITIES_GATE_KIND] is FREE_FORM
@@ -266,7 +266,7 @@ def test_every_gate_kind_vibey_raises_has_exactly_one_rule() -> None:
     assert {"question", "approval", "budget_exhausted"} <= raised, "the scan found nothing"
     missing = sorted(raised - set(ANSWER_RULES))
     stale = sorted(set(ANSWER_RULES) - raised)
-    assert missing == [], f"raised with no answer rule in vibey.cli.gate_answers: {missing}"
+    assert missing == [], f"raised with no answer rule in vibey.cli.engine.gate_answers: {missing}"
     assert stale == [], f"rules for kinds nothing raises any more: {stale}"
 
 
@@ -274,8 +274,8 @@ def test_a_timed_out_gate_is_answered_the_way_vibey_answer_answers_it() -> None:
     """`domain/gate_timeout.py` turns a default into an answer for the sweep; it must use
     the same key `vibey answer` sends for that kind, or a timeout would send an answer the
     gate's handler does not read."""
-    from vibey.cli.gate_answers import ANSWER_RULES, CHOICE, VERDICT
-    from vibey.domain.gate_timeout import DEFAULT_ANSWER_KEYS
+    from vibey.cli.engine.gate_answers import ANSWER_RULES, CHOICE, VERDICT
+    from vibey.domain.engine.gate_timeout import DEFAULT_ANSWER_KEYS
 
     for kind, key in DEFAULT_ANSWER_KEYS.items():
         assert ANSWER_RULES[kind] is (VERDICT if key == "verdict" else CHOICE), kind

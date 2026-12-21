@@ -19,18 +19,18 @@ from uuid import UUID
 
 import pytest
 
-from vibey.application.dto import SessionRegistryEntry, SessionRegistryListing
-from vibey.application.interfaces.session_registry_sweep_interface import (
+from vibey.application.engine.dto import SessionRegistryEntry, SessionRegistryListing
+from vibey.application.engine.interfaces.session_registry_sweep_interface import (
     SessionPrincipalListingInterface,
 )
-from vibey.application.interfaces.session_web_principals_interface import (
+from vibey.application.engine.interfaces.session_web_principals_interface import (
     SessionPrincipalRegistryInterface,
 )
-from vibey.domain.session_principal import SessionPrincipal
-from vibey.infrastructure.hub.interfaces.session_registry_interface import (
+from vibey.domain.engine.session_principal import SessionPrincipal
+from vibey.infrastructure.engine.hub.interfaces.session_registry_interface import (
     SessionRegistryInterface,
 )
-from vibey.infrastructure.hub.session_registry import SESSIONS_FOLDER, SessionRegistry
+from vibey.infrastructure.engine.hub.session_registry import SESSIONS_FOLDER, SessionRegistry
 
 pytestmark = pytest.mark.skipif(os.name != "posix", reason="file modes are POSIX")
 

@@ -9,30 +9,36 @@ from typing import Any
 from uuid import UUID, uuid4
 
 from tests.application.fakes import make_job
-from vibey.application.dto import EngineFailoverDecision, FailoverRestriction
-from vibey.application.engine_failover_coordinator import EngineFailoverCoordinator
-from vibey.application.engine_failover_guard import EngineFailoverGuard
-from vibey.application.failover_handoff_gate import FailoverHandoffGate
-from vibey.application.interfaces.engine_failover_coordinator_interface import (
+from vibey.application.engine.dto import EngineFailoverDecision, FailoverRestriction
+from vibey.application.engine.engine_failover_coordinator import EngineFailoverCoordinator
+from vibey.application.engine.engine_failover_guard import EngineFailoverGuard
+from vibey.application.engine.failover_handoff_gate import FailoverHandoffGate
+from vibey.application.engine.interfaces.engine_failover_coordinator_interface import (
     EngineFailoverCoordinatorInterface,
     EngineFailoverGuardInterface,
 )
-from vibey.application.interfaces.failover_handoff_gate_interface import (
+from vibey.application.engine.interfaces.failover_handoff_gate_interface import (
     FailoverHandoffGateInterface,
     HandoffMaterials,
 )
-from vibey.domain.capacity import AuthenticationFailed, CreditsExhausted, WindowExhausted
-from vibey.domain.effort import Effort
-from vibey.domain.engine import EngineId, JobRequirement
-from vibey.domain.failover import (
+from vibey.domain.engine.capacity import AuthenticationFailed, CreditsExhausted, WindowExhausted
+from vibey.domain.engine.effort import Effort
+from vibey.domain.engine.engine import EngineId, JobRequirement
+from vibey.domain.engine.failover import (
     FailoverKind,
     FailoverRecord,
     FailoverSettings,
     FailoverStatus,
 )
-from vibey.domain.handoff import GateMode, GateResult, HandoffBrief
-from vibey.domain.ledger import EventKind, LedgerEvent, Provenance, digest_event, digest_range
-from vibey.domain.phase import Phase
+from vibey.domain.engine.handoff import GateMode, GateResult, HandoffBrief
+from vibey.domain.engine.ledger import (
+    EventKind,
+    LedgerEvent,
+    Provenance,
+    digest_event,
+    digest_range,
+)
+from vibey.domain.engine.phase import Phase
 
 T0 = datetime(2026, 12, 18, 9, 0, tzinfo=UTC)
 PROJECT = uuid4()

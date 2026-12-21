@@ -3,14 +3,14 @@
 
 import pytest
 
-from vibey.domain.hub_pairing import (
+from vibey.domain.engine.hub_pairing import (
     HUB_PAIRING,
     PAIRING_TTL_SECONDS,
     SIGNATURE_WINDOW_SECONDS,
     PairingRefused,
 )
-from vibey.domain.hub_scope import HubScope
-from vibey.domain.interfaces.hub_pairing_interface import HubPairingPolicyInterface
+from vibey.domain.engine.hub_scope import HubScope
+from vibey.domain.engine.interfaces.hub_pairing_interface import HubPairingPolicyInterface
 
 VIEW = frozenset({HubScope.VIEW})
 

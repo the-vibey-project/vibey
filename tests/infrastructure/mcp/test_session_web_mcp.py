@@ -30,30 +30,30 @@ from tests.infrastructure.web.session_hub_fakes import (
     StubHub,
     token_file,
 )
-from vibey.cli import mcp as mcp_module
-from vibey.cli.main import app
-from vibey.cli.mcp import McpCommand, McpScope
-from vibey.domain.host_tools import (
+from vibey.cli.engine import mcp as mcp_module
+from vibey.cli.engine.main import app
+from vibey.cli.engine.mcp import McpCommand, McpScope
+from vibey.domain.engine.host_tools import (
     HOST_TOOLS,
     SESSION_WEB_INSTRUCTIONS,
     WEB_TOOL_CATALOG,
     HubCall,
 )
-from vibey.domain.hub_scope import HubScope
-from vibey.domain.session_principal import SESSION_SCOPES
-from vibey.domain.session_web_state import NO_RUN_FOLDER, STATE_VARIABLE, TOKEN_FILE_VARIABLE
-from vibey.domain.web_tools import WebToolSettings
-from vibey.infrastructure.mcp.interfaces.hub_gateway_interface import HubGatewayInterface
-from vibey.infrastructure.mcp.interfaces.session_web_gateway_interface import (
+from vibey.domain.engine.hub_scope import HubScope
+from vibey.domain.engine.session_principal import SESSION_SCOPES
+from vibey.domain.engine.session_web_state import NO_RUN_FOLDER, STATE_VARIABLE, TOKEN_FILE_VARIABLE
+from vibey.domain.engine.web_tools import WebToolSettings
+from vibey.infrastructure.engine.mcp.interfaces.hub_gateway_interface import HubGatewayInterface
+from vibey.infrastructure.engine.mcp.interfaces.session_web_gateway_interface import (
     SessionWebGatewayInterface,
 )
-from vibey.infrastructure.mcp.session_web_gateway import SessionWebGateway
-from vibey.infrastructure.mcp.stdio_server import McpStdioServer
-from vibey.infrastructure.web.interfaces.session_web_access_interface import (
+from vibey.infrastructure.engine.mcp.session_web_gateway import SessionWebGateway
+from vibey.infrastructure.engine.mcp.stdio_server import McpStdioServer
+from vibey.infrastructure.engine.web.interfaces.session_web_access_interface import (
     SessionWebAccessInterface,
 )
-from vibey.infrastructure.web.session import HUB_URL_VARIABLE, SessionWebAccess
-from vibey.infrastructure.web.session_hub_client import SessionHubClient
+from vibey.infrastructure.engine.web.session import HUB_URL_VARIABLE, SessionWebAccess
+from vibey.infrastructure.engine.web.session_hub_client import SessionHubClient
 
 pytestmark = pytest.mark.skipif(os.name != "posix", reason="token file modes are POSIX")
 

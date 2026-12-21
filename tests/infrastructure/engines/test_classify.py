@@ -2,15 +2,15 @@
 
 import pytest
 
-from vibey.domain.capacity import (
+from vibey.domain.engine.capacity import (
     AuthenticationFailed,
     Available,
     CreditsExhausted,
     WindowExhausted,
 )
-from vibey.domain.engine import EngineId
-from vibey.domain.job import FailureClass
-from vibey.infrastructure.engines.classify import (
+from vibey.domain.engine.engine import EngineId
+from vibey.domain.engine.job import FailureClass
+from vibey.infrastructure.engine.engines.classify import (
     AUTH_FIXTURES,
     AVAILABLE_FIXTURES,
     CREDITS_FIXTURES,
@@ -134,7 +134,7 @@ def test_codexloop_fallback_available_on_unrecognized_error_code() -> None:
 
 
 def test_parse_dt_returns_none_for_non_string() -> None:
-    from vibey.infrastructure.engines.classify import _parse_dt
+    from vibey.infrastructure.engine.engines.classify import _parse_dt
 
     assert _parse_dt(None) is None
     assert _parse_dt(12345) is None

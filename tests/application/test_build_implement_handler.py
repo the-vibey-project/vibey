@@ -7,17 +7,17 @@ from uuid import UUID, uuid4
 import pytest
 
 from tests.application.fakes import FakeJobRepository, handle_leased, make_job
-from vibey.application.build_implement_handler import BuildImplementHandler
-from vibey.application.dto import EngineEvent, HumanGateRequest
-from vibey.application.interfaces import SkillsContextResult
-from vibey.application.interfaces.rotation_seed_interface import RotationSeed
-from vibey.application.worker import Defer, Failure, Park, Success
-from vibey.domain.engine import EngineId
-from vibey.domain.errors import ForeignBranchRefused
-from vibey.domain.job import FOREIGN_BRANCH_GATE_KIND, FailureClass, JobState
-from vibey.domain.provision import ProvisionSpec
-from vibey.infrastructure.engines.descriptors import CLAUDELOOP
-from vibey.infrastructure.engines.scripted import ScriptedEngine
+from vibey.application.engine.build_implement_handler import BuildImplementHandler
+from vibey.application.engine.dto import EngineEvent, HumanGateRequest
+from vibey.application.engine.interfaces import SkillsContextResult
+from vibey.application.engine.interfaces.rotation_seed_interface import RotationSeed
+from vibey.application.engine.worker import Defer, Failure, Park, Success
+from vibey.domain.engine.engine import EngineId
+from vibey.domain.engine.errors import ForeignBranchRefused
+from vibey.domain.engine.job import FOREIGN_BRANCH_GATE_KIND, FailureClass, JobState
+from vibey.domain.engine.provision import ProvisionSpec
+from vibey.infrastructure.engine.engines.descriptors import CLAUDELOOP
+from vibey.infrastructure.engine.engines.scripted import ScriptedEngine
 
 
 class FixedClock:
@@ -290,7 +290,7 @@ async def test_no_forced_rotation_at_non_crossing_attempts(tmp_path: Path, attem
 async def test_budget_exceeded_parks_before_escalation(tmp_path: Path) -> None:
     """When the projected cost of an escalated attempt would exceed the budget,
     the handler must park for a human gate instead of proceeding."""
-    from vibey.domain.budget import BudgetLedger as BudgetLedgerDC
+    from vibey.domain.engine.budget import BudgetLedger as BudgetLedgerDC
 
     class FixedBudgetSource:
         def __init__(self, ledger: BudgetLedgerDC) -> None:
@@ -325,7 +325,7 @@ async def test_budget_exceeded_parks_before_escalation(tmp_path: Path) -> None:
 
 async def test_budget_at_exact_cap_is_allowed(tmp_path: Path) -> None:
     """An escalation that lands exactly at the cap is allowed."""
-    from vibey.domain.budget import BudgetLedger as BudgetLedgerDC
+    from vibey.domain.engine.budget import BudgetLedger as BudgetLedgerDC
 
     class FixedBudgetSource:
         def __init__(self, ledger: BudgetLedgerDC) -> None:
@@ -374,7 +374,7 @@ async def test_no_budget_source_skips_check(tmp_path: Path) -> None:
 async def test_non_numeric_projected_cost_skips_budget_check(tmp_path: Path) -> None:
     """When projected_cost_per_attempt is a non-numeric value (e.g. a string),
     isinstance(projected, int | float) is False and the budget check is skipped."""
-    from vibey.domain.budget import BudgetLedger as BudgetLedgerDC
+    from vibey.domain.engine.budget import BudgetLedger as BudgetLedgerDC
 
     class FixedBudgetSource:
         def __init__(self, ledger: BudgetLedgerDC) -> None:
@@ -560,7 +560,7 @@ async def test_seed_prompt_in_the_payload_reaches_the_engine_verbatim(tmp_path: 
 
     assert isinstance(outcome, Success)
     # ScriptedEngine ignores the prompt, so prove it through the renderer.
-    from vibey.application.build_implement_handler import _render_prompt
+    from vibey.application.engine.build_implement_handler import _render_prompt
 
     assert _render_prompt("item-1", {"seed_prompt": seed}) == seed
     assert "Implement work item" in _render_prompt("item-1", {"seed_prompt": ""})
@@ -742,7 +742,7 @@ async def test_a_wind_down_seed_is_never_seeded_twice(tmp_path: Path) -> None:
 
 
 def test_render_prompt_frames_a_repair_without_weakening_checks() -> None:
-    from vibey.application.build_implement_handler import _render_prompt
+    from vibey.application.engine.build_implement_handler import _render_prompt
 
     prompt = _render_prompt(
         "item-1",
@@ -765,7 +765,7 @@ def test_every_regular_prompt_carries_the_house_rules() -> None:
     """Each rule traces to a live failure: root-level test stubs, pip
     installs into foreign envs, committed generated files. Seed prompts
     (wind-down briefs) stay verbatim and are exempt."""
-    from vibey.application.build_implement_handler import _render_prompt
+    from vibey.application.engine.build_implement_handler import _render_prompt
 
     regular = _render_prompt("item-1", {"title": "t"})
     repair = _render_prompt("item-1", {"title": "t", "repair_detail": "gate failed"})
@@ -789,8 +789,8 @@ async def test_an_answered_gate_extends_the_exhausted_ladder_at_top_effort(
     un-parked the job, attempts were still past the ladder, and it parked
     again forever."""
     from tests.application.fakes import FakeHumanGateRepository
-    from vibey.application.worker import Park
-    from vibey.domain.effort import Effort as _Effort
+    from vibey.application.engine.worker import Park
+    from vibey.domain.engine.effort import Effort as _Effort
 
     gates = FakeHumanGateRepository()
     captured: dict[str, object] = {}
@@ -832,7 +832,7 @@ async def test_an_answered_gate_extends_the_exhausted_ladder_at_top_effort(
 
 
 async def test_exhausted_ladder_without_gates_parks_as_before(tmp_path: Path) -> None:
-    from vibey.application.worker import Park
+    from vibey.application.engine.worker import Park
 
     engine = ScriptedEngine(descriptor=CLAUDELOOP, base_dir=tmp_path / "engine")
     handler, _, _ = _handler(tmp_path, engine=engine, ledger=FakeLedger())
@@ -857,8 +857,8 @@ class _FixedBudgetSource:
 async def test_an_exhausted_cycle_budget_parks_before_any_session(tmp_path: Path) -> None:
     """The runaway brake the repair storms proved missing: no session
     starts once the cycle's recorded spend crosses its cap."""
-    from vibey.application.worker import Park
-    from vibey.domain.budget import BudgetLedger
+    from vibey.application.engine.worker import Park
+    from vibey.domain.engine.budget import BudgetLedger
 
     budget = BudgetLedger(turns_spent=40, dollars_spent=12.5, max_turns=None, max_dollars=10.0)
     engine = ScriptedEngine(descriptor=CLAUDELOOP, base_dir=tmp_path / "engine")
@@ -886,8 +886,8 @@ async def test_an_exhausted_cycle_budget_parks_before_any_session(tmp_path: Path
 
 async def test_a_budget_grant_raises_the_cap_and_the_session_runs(tmp_path: Path) -> None:
     from tests.application.fakes import FakeHumanGateRepository
-    from vibey.application.worker import Park
-    from vibey.domain.budget import BudgetLedger
+    from vibey.application.engine.worker import Park
+    from vibey.domain.engine.budget import BudgetLedger
 
     budget = BudgetLedger(turns_spent=40, dollars_spent=12.5, max_turns=None, max_dollars=10.0)
     gates = FakeHumanGateRepository()
@@ -929,7 +929,7 @@ async def test_exit_78_parks_for_a_human_instead_of_failing_into_a_retry(tmp_pat
     """claudeloop exits 78 (EX_CONFIG) for `BackendMisconfigured`: an unreachable
     local server, a model not pulled, a context too small. A WORK failure would retry
     the same fault until the ladder ran out; a park asks the one party who can fix it."""
-    from vibey.infrastructure.engines.descriptors import CLAUDELOOP_LOCAL
+    from vibey.infrastructure.engine.engines.descriptors import CLAUDELOOP_LOCAL
 
     engine = ScriptedEngine(
         descriptor=CLAUDELOOP_LOCAL,
@@ -976,9 +976,9 @@ async def test_a_requeued_defect_runs_the_exhausted_ladder_at_top_effort(tmp_pat
     all failed alike. Its requeue must run the job: without it the ladder would park again,
     with no new failure to tell it apart, and the job would never run at all."""
     from tests.application.fakes import FakeHumanGateRepository
-    from vibey.application.dto import HumanGateRequest
-    from vibey.application.worker import Park
-    from vibey.domain.effort import Effort as _Effort
+    from vibey.application.engine.dto import HumanGateRequest
+    from vibey.application.engine.worker import Park
+    from vibey.domain.engine.effort import Effort as _Effort
 
     gates = FakeHumanGateRepository()
     captured: dict[str, object] = {}
@@ -1054,7 +1054,7 @@ async def test_a_session_past_its_wall_clock_limit_fails_as_the_engines(tmp_path
 def test_a_node_repository_gets_node_house_rules_and_any_other_the_python_ones(
     tmp_path: Path,
 ) -> None:
-    from vibey.application.build_implement_handler import _house_rules_for, _render_prompt
+    from vibey.application.engine.build_implement_handler import _house_rules_for, _render_prompt
 
     (tmp_path / "package.json").write_text("{}")
     node = _house_rules_for(tmp_path)
@@ -1202,7 +1202,7 @@ class _Specs:
 
 
 def _brief_spec():  # type: ignore[no-untyped-def]
-    from vibey.domain.spec import AcceptanceCriterion, Constraint, ConstraintKind, DesignSpec
+    from vibey.domain.engine.spec import AcceptanceCriterion, Constraint, ConstraintKind, DesignSpec
 
     return DesignSpec(
         objective="Fold the ministry into the site.",
@@ -1291,13 +1291,13 @@ async def test_a_project_with_no_accepted_spec_still_gets_the_items_own_brief(
 
 
 def test_a_wind_down_seed_still_reaches_the_next_engine_verbatim_whatever_the_brief() -> None:
-    from vibey.application.build_implement_handler import _render_prompt
+    from vibey.application.engine.build_implement_handler import _render_prompt
 
     assert _render_prompt("i", {"seed_prompt": "the seed"}, brief="# Your task\n") == "the seed"
 
 
 async def test_the_session_asks_for_the_isolation_the_project_configured(tmp_path: Path) -> None:
-    from vibey.domain.engine import IsolationLevel
+    from vibey.domain.engine.engine import IsolationLevel
 
     for level in (IsolationLevel.WORKTREE, IsolationLevel.CONTAINER):
         engine = _PromptRecordingEngine(descriptor=CLAUDELOOP, base_dir=tmp_path / f"e-{level}")

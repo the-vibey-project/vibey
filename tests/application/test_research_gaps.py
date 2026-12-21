@@ -7,11 +7,11 @@ pytest collects `test_*` functions, and the rule is about production code.
 
 from datetime import UTC, datetime
 
-from vibey.application.design import DesignEvent, ResearchResult, research_event
-from vibey.application.interfaces import ResearchGapRecordsInterface
-from vibey.application.research_gaps import RESEARCH_GAP_RECORDS, ResearchGapRecords
-from vibey.domain.ledger import EventKind, Provenance
-from vibey.domain.research_gap import ResearchGap
+from vibey.application.engine.design import DesignEvent, ResearchResult, research_event
+from vibey.application.engine.interfaces import ResearchGapRecordsInterface
+from vibey.application.engine.research_gaps import RESEARCH_GAP_RECORDS, ResearchGapRecords
+from vibey.domain.engine.ledger import EventKind, Provenance
+from vibey.domain.engine.research_gap import ResearchGap
 
 NOW = datetime(2026, 9, 29, tzinfo=UTC)
 

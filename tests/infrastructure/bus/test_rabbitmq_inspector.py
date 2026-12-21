@@ -18,20 +18,23 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from vibey.application.interfaces import BusInspectorPort
-from vibey.domain.queue_reap import BrokerPolicy
-from vibey.infrastructure.bus.interfaces import (
+from vibey.application.engine.interfaces import BusInspectorPort
+from vibey.domain.engine.queue_reap import BrokerPolicy
+from vibey.infrastructure.engine.bus.interfaces import (
     RabbitMqApiErrorInterface,
     RabbitMqBusInspectorInterface,
     RabbitMqManagementApiInterface,
     RabbitMqUnreachableInterface,
 )
-from vibey.infrastructure.bus.management import (
+from vibey.infrastructure.engine.bus.management import (
     RabbitMqApiError,
     RabbitMqManagementApi,
     RabbitMqUnreachable,
 )
-from vibey.infrastructure.bus.rabbitmq_inspector import PEEK_TRUNCATE_BYTES, RabbitMqBusInspector
+from vibey.infrastructure.engine.bus.rabbitmq_inspector import (
+    PEEK_TRUNCATE_BYTES,
+    RabbitMqBusInspector,
+)
 
 POLICY = BrokerPolicy(
     name="vibey-reap", pattern=r"^vibey\.", consumer_timeout_ms=21_600_000, delivery_limit=20

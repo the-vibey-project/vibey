@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from vibey.domain.deployment import (
+from vibey.domain.engine.deployment import (
     AzureTargetScope,
     CostBoundary,
     DeploymentSpec,
@@ -15,12 +15,12 @@ from vibey.domain.deployment import (
     TopologyConfig,
     VerificationContract,
 )
-from vibey.infrastructure.openstack import (
+from vibey.infrastructure.engine.openstack import (
     DEFAULT_IMAGE,
     HeatTemplateRenderer,
     UnsupportedHeatTopology,
 )
-from vibey.infrastructure.openstack.interfaces import HeatTemplateRendererInterface
+from vibey.infrastructure.engine.openstack.interfaces import HeatTemplateRendererInterface
 
 
 def _spec(**topology_changes: Any) -> DeploymentSpec:

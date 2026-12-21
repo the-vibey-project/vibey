@@ -36,12 +36,12 @@ from pathlib import Path
 
 import pytest
 
-from vibey.application.conformance import run_conformance
-from vibey.domain.capacity import CreditsExhausted
-from vibey.domain.engine import EngineId
-from vibey.infrastructure.engines.classify import CREDITS_FIXTURES
-from vibey.infrastructure.engines.descriptors import BY_ENGINE_ID
-from vibey.infrastructure.engines.loop_process_adapter import LoopProcessAdapter
+from vibey.application.engine.conformance import run_conformance
+from vibey.domain.engine.capacity import CreditsExhausted
+from vibey.domain.engine.engine import EngineId
+from vibey.infrastructure.engine.engines.classify import CREDITS_FIXTURES
+from vibey.infrastructure.engine.engines.descriptors import BY_ENGINE_ID
+from vibey.infrastructure.engine.engines.loop_process_adapter import LoopProcessAdapter
 
 _SCRIPTED_ENGINES: dict[EngineId, tuple[str, str]] = {
     EngineId.CLAUDELOOP: ("CLAUDELOOP_ALLOW_TEST_AGENT", "CLAUDELOOP_TEST_AGENT_SCRIPT"),

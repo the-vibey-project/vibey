@@ -16,22 +16,22 @@ from typing import Any
 from uuid import UUID
 
 import pytest
-from vibey_runners.common.capabilities.mcp_server_spec import McpServerSpec
-from vibey_runners.common.capabilities.scrubbed_launch import ScrubbedLaunch
-from vibey_runners.common.capabilities.snapshot_document_error import SnapshotDocumentError
-from vibey_runners.common.capabilities.snapshot_document_store import SnapshotDocumentStore
-from vibey_runners.common.capabilities.web_grant_names import WEB_GRANT_NAMES
 
 from tests.application.test_loop_capabilities_service import PERSON_WITH_SERVERS, _World
-from vibey.application.dto import RunWebAccess, SessionGrant
-from vibey.application.interfaces.web_connector_interface import WebConnectorInterface
-from vibey.application.web_connector import WEB_CONNECTOR_NAME, WebConnector
-from vibey.domain.session_principal import SessionPrincipal
-from vibey.domain.session_web_state import NO_HUB, SESSION_WEB_VARIABLES
+from vibey.application.engine.dto import RunWebAccess, SessionGrant
+from vibey.application.engine.interfaces.web_connector_interface import WebConnectorInterface
+from vibey.application.engine.web_connector import WEB_CONNECTOR_NAME, WebConnector
+from vibey.capabilities.runners.mcp_server_spec import McpServerSpec
+from vibey.capabilities.runners.scrubbed_launch import ScrubbedLaunch
+from vibey.capabilities.runners.snapshot_document_error import SnapshotDocumentError
+from vibey.capabilities.runners.snapshot_document_store import SnapshotDocumentStore
+from vibey.capabilities.runners.web_grant_names import WEB_GRANT_NAMES
+from vibey.domain.engine.session_principal import SessionPrincipal
+from vibey.domain.engine.session_web_state import NO_HUB, SESSION_WEB_VARIABLES
 
 RUN = UUID("00000000-0000-4000-8000-000000000006")
 VIBEY = "/opt/vibey/bin/vibey"
-LAUNCHER = ("/opt/vibey/bin/python", "-I", "-m", "vibey_runners.common.capabilities.scrubbed_exec")
+LAUNCHER = ("/opt/vibey/bin/python", "-I", "-m", "vibey.capabilities.runners.scrubbed_exec")
 
 
 def _hub(folder: Path) -> RunWebAccess:

@@ -26,25 +26,29 @@ if "--dry-run" in sys.argv:
     os.environ.setdefault("API_KEY", "demo-api-key")
     os.environ.setdefault("GRAPH_WEBHOOK_CLIENT_STATE", "demo-client-state")
 
-from vibey_bootstrap.alerts import (
+from vibey.infrastructure.bootstrap.alerts import (
     install_global_exception_hooks,
     register_dispatcher,
 )
-from vibey_bootstrap.auth import (
+from vibey.infrastructure.bootstrap.auth import (
     WebhookDedup,
     install_graph_webhook_route,
     verify_api_key_header,
 )
-from vibey_bootstrap.bootstrap import ensure_bootstrap
-from vibey_bootstrap.fastapi_middleware import install_middleware
-from vibey_bootstrap.health import (
+from vibey.infrastructure.bootstrap.bootstrap import ensure_bootstrap
+from vibey.infrastructure.bootstrap.fastapi_middleware import install_middleware
+from vibey.infrastructure.bootstrap.health import (
     check_app_config_health,
     check_app_insights_health,
     check_app_insights_logging,
 )
-from vibey_bootstrap.logging import configure_logging
-from vibey_bootstrap.metrics import build_metrics_snapshot
-from vibey_bootstrap.ratelimit import admin_bucket, fastapi_rate_limit, webhook_bucket
+from vibey.infrastructure.bootstrap.logging import configure_logging
+from vibey.infrastructure.bootstrap.metrics import build_metrics_snapshot
+from vibey.infrastructure.bootstrap.ratelimit import (
+    admin_bucket,
+    fastapi_rate_limit,
+    webhook_bucket,
+)
 
 
 def build_app():  # type: ignore[no-untyped-def]

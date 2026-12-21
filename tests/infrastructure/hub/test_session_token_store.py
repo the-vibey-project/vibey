@@ -14,17 +14,17 @@ from pathlib import Path
 
 import pytest
 
-from vibey.application.interfaces.session_web_principals_interface import (
+from vibey.application.engine.interfaces.session_web_principals_interface import (
     SessionTokenFilesInterface,
     SessionTokenSourceInterface,
 )
-from vibey.domain.errors import SessionGrantRefused
-from vibey.infrastructure.hub.interfaces.session_token_store_interface import (
+from vibey.domain.engine.errors import SessionGrantRefused
+from vibey.infrastructure.engine.hub.interfaces.session_token_store_interface import (
     SessionTokenStoreInterface,
 )
-from vibey.infrastructure.hub.local_token import TOKEN_BYTES
-from vibey.infrastructure.hub.session_token_source import SecretsSessionTokenSource
-from vibey.infrastructure.hub.session_token_store import WEB_TOKEN_FILE, SessionTokenStore
+from vibey.infrastructure.engine.hub.local_token import TOKEN_BYTES
+from vibey.infrastructure.engine.hub.session_token_source import SecretsSessionTokenSource
+from vibey.infrastructure.engine.hub.session_token_store import WEB_TOKEN_FILE, SessionTokenStore
 
 pytestmark = pytest.mark.skipif(os.name != "posix", reason="file modes are POSIX")
 

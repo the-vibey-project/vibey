@@ -1,7 +1,7 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 import pytest
 
-from vibey.domain.model_families import MODEL_FAMILIES, MODEL_FAMILY_CATALOG, ModelFamilies
+from vibey.domain.engine.model_families import MODEL_FAMILIES, MODEL_FAMILY_CATALOG, ModelFamilies
 
 ISSUE_1662 = (
     "qwen-coder",
@@ -86,6 +86,6 @@ def test_jobs_follow_only_what_the_model_reports() -> None:
 
 
 def test_the_catalogue_satisfies_its_interface() -> None:
-    from vibey.domain.interfaces import ModelFamiliesInterface
+    from vibey.domain.engine.interfaces import ModelFamiliesInterface
 
     assert isinstance(MODEL_FAMILY_CATALOG, ModelFamiliesInterface)

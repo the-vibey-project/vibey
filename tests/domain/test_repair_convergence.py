@@ -5,7 +5,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from vibey.domain.repair_convergence import (
+from vibey.domain.engine.repair_convergence import (
     IDENTICAL_FAILURES_BEFORE_PARKING,
     REPAIR_NOT_CONVERGING_GATE_KIND,
     failure_signature,

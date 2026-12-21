@@ -13,11 +13,11 @@ import pytest
 import typer
 from typer.testing import CliRunner
 
-from vibey.application.dto import HumanGateRecord
-from vibey.cli import main as cli_main
-from vibey.cli.retry import RetryCommand
-from vibey.domain.job import ATTEMPTS_EXHAUSTED_GATE_KIND
-from vibey.infrastructure.worker_processes import ProcessInfo, StopPlan, StopReport
+from vibey.application.engine.dto import HumanGateRecord
+from vibey.cli.engine import main as cli_main
+from vibey.cli.engine.retry import RetryCommand
+from vibey.domain.engine.job import ATTEMPTS_EXHAUSTED_GATE_KIND
+from vibey.infrastructure.engine.worker_processes import ProcessInfo, StopPlan, StopReport
 
 PROJECT = UUID("6b45e169-4653-4a8d-941c-7440249dc8ef")
 

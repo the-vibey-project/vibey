@@ -3,11 +3,16 @@
 alone: which loop each engine sits in, the model and what chooses it at every effort, the
 by-effort order, and the ladder."""
 
-from vibey.application.dto import EffortChoice, EngineContext
-from vibey.application.interfaces.loops import LoopCatalogInterface
-from vibey.application.loops import LOOP_CATALOG, LoopCatalog
-from vibey.domain.effort import BUILD_LADDER, BUILD_LADDER_EXHAUSTED, PHASE_BASE_EFFORT, Effort
-from vibey.domain.engine import (
+from vibey.application.engine.dto import EffortChoice, EngineContext
+from vibey.application.engine.interfaces.loops import LoopCatalogInterface
+from vibey.application.engine.loops import LOOP_CATALOG, LoopCatalog
+from vibey.domain.engine.effort import (
+    BUILD_LADDER,
+    BUILD_LADDER_EXHAUSTED,
+    PHASE_BASE_EFFORT,
+    Effort,
+)
+from vibey.domain.engine.engine import (
     RENAMED_ENGINES,
     EngineDescriptor,
     EngineId,

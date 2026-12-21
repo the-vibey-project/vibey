@@ -1,12 +1,12 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 import pytest
 
-from vibey.domain.interfaces import CredentialRedactorInterface
-from vibey.infrastructure.ledger.interfaces import (
+from vibey.domain.engine.interfaces import CredentialRedactorInterface
+from vibey.infrastructure.engine.ledger.interfaces import (
     CredentialShapeInterface,
     SecretTextRedactorInterface,
 )
-from vibey.infrastructure.ledger.redact import (
+from vibey.infrastructure.engine.ledger.redact import (
     CREDENTIAL_REDACTOR,
     REDACTED,
     CredentialRedactor,

@@ -5,13 +5,15 @@ from uuid import uuid4
 
 import pytest
 
-from vibey.application.dto import ProjectRecord, RotationCursor
-from vibey.domain.engine import EngineId, UnrecognizedEngineId
-from vibey.domain.ledger import EventKind, LedgerEvent, Provenance, UnrecognizedProvenance
-from vibey.domain.phase import Phase, UnrecognizedPhase
-from vibey.infrastructure.db.ledger_repository import to_drafts
-from vibey.infrastructure.db.project_repository import PhaseTransitionedDraftBuilder
-from vibey.infrastructure.db.rotation_cursor_repository import PostgresRotationCursorRepository
+from vibey.application.engine.dto import ProjectRecord, RotationCursor
+from vibey.domain.engine.engine import EngineId, UnrecognizedEngineId
+from vibey.domain.engine.ledger import EventKind, LedgerEvent, Provenance, UnrecognizedProvenance
+from vibey.domain.engine.phase import Phase, UnrecognizedPhase
+from vibey.infrastructure.engine.db.ledger_repository import to_drafts
+from vibey.infrastructure.engine.db.project_repository import PhaseTransitionedDraftBuilder
+from vibey.infrastructure.engine.db.rotation_cursor_repository import (
+    PostgresRotationCursorRepository,
+)
 
 NOW = datetime(2026, 9, 18, 12, 0, tzinfo=UTC)
 
@@ -134,9 +136,11 @@ async def test_rotation_cursor_repository_refuses_unrecognized_engine_id() -> No
 
 @pytest.mark.asyncio
 async def test_engine_health_repository_refuses_unrecognized_circuit_and_engine() -> None:
-    from vibey.application.dto import EngineHealthRecord
-    from vibey.domain.circuit import CircuitState, UnrecognizedCircuitState
-    from vibey.infrastructure.db.engine_health_repository import PostgresEngineHealthRepository
+    from vibey.application.engine.dto import EngineHealthRecord
+    from vibey.domain.engine.circuit import CircuitState, UnrecognizedCircuitState
+    from vibey.infrastructure.engine.db.engine_health_repository import (
+        PostgresEngineHealthRepository,
+    )
 
     repo = PostgresEngineHealthRepository(None)  # type: ignore[arg-type]
     project_id = uuid4()

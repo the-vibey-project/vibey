@@ -13,7 +13,7 @@ from tests.domain.test_noloss_reference import (
     dropped_from,
     scenarios,
 )
-from vibey.domain.handoff import (
+from vibey.domain.engine.handoff import (
     AssumptionRef,
     BudgetSnapshot,
     DecisionRef,
@@ -24,9 +24,15 @@ from vibey.domain.handoff import (
     QuestionRef,
     RemainingItem,
 )
-from vibey.domain.ledger import EventKind, LedgerEvent, Provenance, digest_event, digest_range
-from vibey.domain.noloss import verify
-from vibey.domain.phase import Phase
+from vibey.domain.engine.ledger import (
+    EventKind,
+    LedgerEvent,
+    Provenance,
+    digest_event,
+    digest_range,
+)
+from vibey.domain.engine.noloss import verify
+from vibey.domain.engine.phase import Phase
 
 # The no-loss property suite: protected (`[merge_train] protected_paths`,
 # .github/CODEOWNERS), and run alone at 10,000 examples by CI's no-loss lane.
@@ -348,7 +354,7 @@ def test_r7_ignores_artifacts_not_referenced_by_an_open_item() -> None:
 
 
 def test_as_float_and_as_int_reject_non_numeric_payloads() -> None:
-    from vibey.domain.noloss import _as_float, _as_int
+    from vibey.domain.engine.noloss import _as_float, _as_int
 
     with pytest.raises(TypeError):
         _as_float("not-a-number")
@@ -565,7 +571,7 @@ def test_input_events_in_the_range_never_trip_a_rule() -> None:
     gate, never a gate rule, and `verify` is unchanged."""
     import asyncio
 
-    from vibey.application.brief_producer import DeterministicBriefProducer
+    from vibey.application.engine.brief_producer import DeterministicBriefProducer
 
     digest_a, digest_b = "a" * 64, "b" * 64
     ledger = (
@@ -627,7 +633,7 @@ def test_a_capabilities_snapshotted_event_in_the_range_trips_no_rule() -> None:
     nothing; `verify` is unchanged."""
     import asyncio
 
-    from vibey.application.brief_producer import DeterministicBriefProducer
+    from vibey.application.engine.brief_producer import DeterministicBriefProducer
 
     ledger = (
         _event(1, EventKind.SESSION_SEEDED, {"seed_digest": "d1"}),

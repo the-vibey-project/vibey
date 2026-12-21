@@ -6,8 +6,8 @@ from uuid import uuid4
 
 import pytest
 
-from vibey.domain.config import NotificationsConfig, NotificationWebhookConfig
-from vibey.domain.gate_notice import (
+from vibey.domain.engine.config import NotificationsConfig, NotificationWebhookConfig
+from vibey.domain.engine.gate_notice import (
     NOTICE_CHANNELS,
     RAISED_NOTICE,
     SILENT_REASONS,
@@ -15,11 +15,11 @@ from vibey.domain.gate_notice import (
     NoticeReason,
     ReminderSchedule,
 )
-from vibey.domain.interfaces.gate_notice_interface import (
+from vibey.domain.engine.interfaces.gate_notice_interface import (
     NoticeChannelsInterface,
     ReminderScheduleInterface,
 )
-from vibey.domain.ledger import EventKind
+from vibey.domain.engine.ledger import EventKind
 
 DAY = 86_400
 

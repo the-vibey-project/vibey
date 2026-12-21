@@ -6,16 +6,16 @@ from uuid import uuid4
 
 import pytest
 
-from vibey.domain.engine import EngineId
-from vibey.domain.interfaces import (
+from vibey.domain.engine.engine import EngineId
+from vibey.domain.engine.interfaces import (
     ActorInterface,
     ActorResolverInterface,
     EventKindResolverInterface,
     LedgerQueryInterface,
     LedgerSearchResultInterface,
 )
-from vibey.domain.ledger import EventKind, Provenance, UnrecognizedEventKind, digest_event
-from vibey.domain.ledger_query import (
+from vibey.domain.engine.ledger import EventKind, Provenance, UnrecognizedEventKind, digest_event
+from vibey.domain.engine.ledger_query import (
     ACTORS,
     DEFAULT_SEARCH_LIMIT,
     DIGEST_HEX_LENGTH,

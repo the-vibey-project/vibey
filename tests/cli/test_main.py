@@ -7,9 +7,9 @@ import pytest
 from typer.testing import CliRunner
 
 from vibey import __version__
-from vibey.cli import main as cli_main
-from vibey.cli.main import app
-from vibey.domain.errors import InvalidAnswer
+from vibey.cli.engine import main as cli_main
+from vibey.cli.engine.main import app
+from vibey.domain.engine.errors import InvalidAnswer
 
 # Typer force-enables rich ANSI styling whenever GITHUB_ACTIONS is set
 # (typer/rich_utils.py), which CI always has and a local shell never does.

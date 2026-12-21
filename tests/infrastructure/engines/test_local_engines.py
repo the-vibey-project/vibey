@@ -5,15 +5,15 @@ from pathlib import Path
 
 import pytest
 
-from vibey.domain.config import ConfigError
-from vibey.domain.engine import Effort, EngineId
-from vibey.domain.sovereign_model import DEFAULT_SOVEREIGN_TAG
-from vibey.infrastructure.engines.descriptors import CLAUDELOOP, GPTOSSLOOP, QWENLOOP
-from vibey.infrastructure.engines.interfaces import (
+from vibey.domain.engine.config import ConfigError
+from vibey.domain.engine.engine import Effort, EngineId
+from vibey.domain.engine.sovereign_model import DEFAULT_SOVEREIGN_TAG
+from vibey.infrastructure.engine.engines.descriptors import CLAUDELOOP, GPTOSSLOOP, QWENLOOP
+from vibey.infrastructure.engine.engines.interfaces import (
     LocalEndpointEnvironmentInterface,
     LocalEngineSettingsInterface,
 )
-from vibey.infrastructure.engines.local_engines import (
+from vibey.infrastructure.engine.engines.local_engines import (
     LOCAL_ENGINE_SWITCHES,
     LOCAL_MAX_TURNS_ENV,
     QWENLOOP_SWITCH_NOTICE,
@@ -24,8 +24,8 @@ from vibey.infrastructure.engines.local_engines import (
     apply_local_max_turns,
     parse_local_max_turns,
 )
-from vibey.infrastructure.engines.loop_process_adapter import LoopProcessAdapter
-from vibey.infrastructure.interfaces import (
+from vibey.infrastructure.engine.engines.loop_process_adapter import LoopProcessAdapter
+from vibey.infrastructure.engine.interfaces import (
     LocalEngineSwitchInterface,
     LocalRunnerVariablesInterface,
 )

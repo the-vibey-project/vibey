@@ -22,8 +22,8 @@ from typing import Any
 import pytest
 from acp_fakes import FakeChannel, context
 
-from vibey.application.acp.acp_bootstrap import AcpBootstrap
-from vibey.application.acp.acp_searxng_step import (
+from vibey.application.engine.acp.acp_bootstrap import AcpBootstrap
+from vibey.application.engine.acp.acp_searxng_step import (
     INSTALL_OPTION,
     NO_RUNTIME,
     NOT_NOW_OPTION,
@@ -31,11 +31,13 @@ from vibey.application.acp.acp_searxng_step import (
     UPDATE_OPTION,
     AcpSearxngStep,
 )
-from vibey.application.acp.dto import SearxngOffer, SearxngPrepared, UnitOutcome
-from vibey.application.acp.interfaces.acp_searxng_step_interface import AcpSearxngStepInterface
-from vibey.domain.acp.modes import AcpModes
-from vibey.domain.acp.settings import AcpSettings
-from vibey.domain.acp.update_mapper import AcpUpdateMapper
+from vibey.application.engine.acp.dto import SearxngOffer, SearxngPrepared, UnitOutcome
+from vibey.application.engine.acp.interfaces.acp_searxng_step_interface import (
+    AcpSearxngStepInterface,
+)
+from vibey.domain.engine.acp.modes import AcpModes
+from vibey.domain.engine.acp.settings import AcpSettings
+from vibey.domain.engine.acp.update_mapper import AcpUpdateMapper
 
 LABEL = "dev.vibey.searxng"
 UNIT = "/home/op/Library/LaunchAgents/dev.vibey.searxng.plist"

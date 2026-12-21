@@ -73,7 +73,7 @@ LOCK_NAMESPACE = 0x76746462  # "vtdb"
 #: ``<pid>_<8 hex>``.
 WORKER_DB = re.compile(r"^vibey_test_(?:gw\d+|main)_(?:[0-9a-f]{32}|(?P<pid>\d+)_[0-9a-f]{8})$")
 #: The hold's poll, bound once, at import. A test may patch ``asyncio.sleep`` for its own
-#: module -- the worker's ``--wait-for-project`` test does, through ``vibey.cli.main.asyncio``,
+#: module -- the worker's ``--wait-for-project`` test does, through ``vibey.cli.engine.main.asyncio``,
 #: which is this very module -- and the hold, in its own thread, must never call the patched
 #: one: its side effect would run here, and one that raised would end the hold and free the
 #: lock that keeps the reaper away from this session's database.

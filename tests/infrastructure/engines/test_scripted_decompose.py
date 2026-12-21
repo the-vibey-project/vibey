@@ -1,10 +1,10 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """ScriptedWorkPlanProducer: deterministic, structurally valid by construction."""
 
-from vibey.domain.effort import Effort
-from vibey.domain.plan import validate_decomposition
-from vibey.domain.spec import AcceptanceCriterion, DesignSpec
-from vibey.infrastructure.engines.scripted_decompose import (
+from vibey.domain.engine.effort import Effort
+from vibey.domain.engine.plan import validate_decomposition
+from vibey.domain.engine.spec import AcceptanceCriterion, DesignSpec
+from vibey.infrastructure.engine.engines.scripted_decompose import (
     WALKING_SKELETON_ITEM_ID,
     ScriptedWorkPlanProducer,
 )

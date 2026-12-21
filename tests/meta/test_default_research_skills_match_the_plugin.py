@@ -12,7 +12,8 @@ import re
 from pathlib import Path
 
 import pytest
-from vibey_runners.common.capabilities.defaults import (
+
+from vibey.capabilities.runners.defaults import (
     DEFAULT_RESEARCH_PLUGINS,
     DEFAULT_RESEARCH_SKILLS,
 )

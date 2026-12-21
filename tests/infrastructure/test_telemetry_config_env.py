@@ -6,13 +6,16 @@ from __future__ import annotations
 
 import pytest
 
-from vibey.domain.config import (
+from vibey.domain.engine.config import (
     DEFAULT_TELEMETRY_MAX_SAMPLES,
     DEFAULT_TELEMETRY_MAX_SPANS,
     ConfigError,
     load_config_from_string,
 )
-from vibey.infrastructure.config_loader import apply_env_overrides, load_config_from_environment
+from vibey.infrastructure.engine.config_loader import (
+    apply_env_overrides,
+    load_config_from_environment,
+)
 
 _PROJECT = '[project]\nname = "x"\n'
 _CASES = [

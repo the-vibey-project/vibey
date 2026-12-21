@@ -9,9 +9,9 @@ from dataclasses import fields, replace
 
 import pytest
 
-from vibey.domain.acp.interfaces.settings_trust_interface import AcpSettingsTrustInterface
-from vibey.domain.acp.settings import AcpSettings
-from vibey.domain.acp.settings_trust import CLASSIFIED, AcpSettingsTrust
+from vibey.domain.engine.acp.interfaces.settings_trust_interface import AcpSettingsTrustInterface
+from vibey.domain.engine.acp.settings import AcpSettings
+from vibey.domain.engine.acp.settings_trust import CLASSIFIED, AcpSettingsTrust
 
 TRUST = AcpSettingsTrust()
 ALL = frozenset(item.name for item in fields(AcpSettings))

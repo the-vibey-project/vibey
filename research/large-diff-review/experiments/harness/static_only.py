@@ -12,7 +12,8 @@ from collections import Counter
 from cases import CaseBook
 from client import RESULTS
 from review import STATIC
-from vibey_gh import local_review as lr
+
+from vibey.infrastructure.gh import local_review as lr
 
 # Style/documentation families that say nothing about correctness.
 STYLE = (

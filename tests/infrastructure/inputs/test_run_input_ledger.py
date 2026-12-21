@@ -11,17 +11,17 @@ from uuid import uuid4
 
 import pytest
 
-from vibey.application.dto import EngineEvent
-from vibey.application.interfaces.run_input_ledger_interface import RunInputLedgerInterface
-from vibey.domain.correlation import DELIVERY_CORRELATION
-from vibey.domain.ledger import EventKind, Provenance
-from vibey.domain.phase import Phase
-from vibey.infrastructure.db.ledger_repository import PostgresLedgerRepository
-from vibey.infrastructure.engines.tailer import LedgerEventDraft
-from vibey.infrastructure.inputs.interfaces.run_input_ledger_interface import (
+from vibey.application.engine.dto import EngineEvent
+from vibey.application.engine.interfaces.run_input_ledger_interface import RunInputLedgerInterface
+from vibey.domain.engine.correlation import DELIVERY_CORRELATION
+from vibey.domain.engine.ledger import EventKind, Provenance
+from vibey.domain.engine.phase import Phase
+from vibey.infrastructure.engine.db.ledger_repository import PostgresLedgerRepository
+from vibey.infrastructure.engine.engines.tailer import LedgerEventDraft
+from vibey.infrastructure.engine.inputs.interfaces.run_input_ledger_interface import (
     PostgresRunInputLedgerInterface,
 )
-from vibey.infrastructure.inputs.run_input_ledger import PostgresRunInputLedger
+from vibey.infrastructure.engine.inputs.run_input_ledger import PostgresRunInputLedger
 
 AT = datetime(2026, 11, 23, 12, 0, tzinfo=UTC)
 
@@ -90,7 +90,7 @@ class _ReadingLedger(_Ledger):
 def test_added_is_the_live_adds_in_ledger_order() -> None:
     from types import SimpleNamespace
 
-    from vibey.domain.input_ledger import RecordedInput
+    from vibey.domain.engine.input_ledger import RecordedInput
 
     project_id = uuid4()
     add = {"artifact_type": "vibey_run_input", "kind": "paste", "size": 1}

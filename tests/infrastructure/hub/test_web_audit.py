@@ -16,14 +16,16 @@ import asyncpg
 import pytest
 
 from tests.db_roles import TestDatabaseRoles
-from vibey.application.hub.interfaces.web_tools_service_interface import WebAuditPortInterface
-from vibey.bootstrap import build_app, migrations_dir
-from vibey.domain.errors import UnknownProject
-from vibey.domain.ledger import EventKind, Provenance
-from vibey.domain.ledger_query import LedgerQuery
-from vibey.domain.web_tools import WebToolUnavailable
-from vibey.infrastructure.db.ledger_search_repository import PostgresLedgerSearchRepository
-from vibey.infrastructure.hub.web_audit import PostgresWebAudit
+from vibey.application.engine.hub.interfaces.web_tools_service_interface import (
+    WebAuditPortInterface,
+)
+from vibey.bootstrap.engine.bootstrap import build_app, migrations_dir
+from vibey.domain.engine.errors import UnknownProject
+from vibey.domain.engine.ledger import EventKind, Provenance
+from vibey.domain.engine.ledger_query import LedgerQuery
+from vibey.domain.engine.web_tools import WebToolUnavailable
+from vibey.infrastructure.engine.db.ledger_search_repository import PostgresLedgerSearchRepository
+from vibey.infrastructure.engine.hub.web_audit import PostgresWebAudit
 
 AT = dt.datetime(2026, 11, 22, 12, 0, tzinfo=dt.UTC)
 FETCH = {

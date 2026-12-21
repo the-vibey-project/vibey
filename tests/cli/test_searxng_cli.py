@@ -13,14 +13,14 @@ from typing import Any
 import pytest
 from typer.testing import CliRunner
 
-from vibey.application.acp.dto import SearxngOffer, SearxngPrepared, UnitOutcome
-from vibey.bootstrap import AcpMachine
-from vibey.cli.interfaces.searxng_interface import SearxngCommandInterface
-from vibey.cli.main import app
-from vibey.cli.searxng import SearxngCommand
-from vibey.domain.acp.settings import AcpSettings
-from vibey.domain.config import ConfigError
-from vibey.domain.searxng import SEARXNG_IMAGE, SearxngProvision
+from vibey.application.engine.acp.dto import SearxngOffer, SearxngPrepared, UnitOutcome
+from vibey.bootstrap.engine.bootstrap import AcpMachine
+from vibey.cli.engine.interfaces.searxng_interface import SearxngCommandInterface
+from vibey.cli.engine.main import app
+from vibey.cli.engine.searxng import SearxngCommand
+from vibey.domain.engine.acp.settings import AcpSettings
+from vibey.domain.engine.config import ConfigError
+from vibey.domain.engine.searxng import SEARXNG_IMAGE, SearxngProvision
 
 LABEL = "dev.vibey.searxng"
 UNIT = "/home/op/Library/LaunchAgents/dev.vibey.searxng.plist"
@@ -512,7 +512,7 @@ def test_doctor_warns_when_vibey_installed_none() -> None:
 
 def test_doctor_says_how_to_fix_a_recorded_runtime_that_is_gone() -> None:
     """9d N-j (SP-ACP Task 11a): the whole remedy reaches the line, not cut at 200 characters."""
-    from vibey.infrastructure.searxng.searxng_provisioner import RUNTIME_GONE_REMEDY
+    from vibey.infrastructure.engine.searxng.searxng_provisioner import RUNTIME_GONE_REMEDY
 
     provisioner = Provisioner(provisioned=True)
     provisioner.refused = f"{RUNTIME} is not there; {RUNTIME_GONE_REMEDY}"
@@ -589,7 +589,7 @@ def test_the_commands_reach_the_command_object(
 
             return method
 
-    monkeypatch.setattr("vibey.cli.searxng.SEARXNG_COMMAND", Recorder())
+    monkeypatch.setattr("vibey.cli.engine.searxng.SEARXNG_COMMAND", Recorder())
     result = runner.invoke(app, argv)
     assert result.exit_code == 3 and calls == [called]
 
@@ -610,13 +610,13 @@ def test_doctor_with_no_user_level_services_says_unknown_quietly() -> None:
 def test_doctors_section_asks_the_searxng_command_for_its_line(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from vibey.cli import web_search_doctor
+    from vibey.cli.engine import web_search_doctor
 
     class Line:
         def doctor_line(self) -> str:
             return "WARN searxng  stand-in"
 
-    monkeypatch.setattr("vibey.cli.searxng.SEARXNG_COMMAND", Line())
+    monkeypatch.setattr("vibey.cli.engine.searxng.SEARXNG_COMMAND", Line())
     assert web_search_doctor._searxng_line() == "WARN searxng  stand-in"
     lines, ok = web_search_doctor.WEB_SEARCH_DOCTOR.doctor_lines()
     # The hub's `web-tools` line (ADR-0102, Task 9b) comes after it, added last.

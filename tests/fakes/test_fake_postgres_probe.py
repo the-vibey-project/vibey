@@ -4,8 +4,8 @@
 import pytest
 
 from tests.fakes.postgres_probe import InMemoryPostgresServer
-from vibey.infrastructure.db.connector import ASYNCPG_CONNECTOR
-from vibey.infrastructure.db.interfaces import PostgresConnectorInterface
+from vibey.infrastructure.engine.db.connector import ASYNCPG_CONNECTOR
+from vibey.infrastructure.engine.db.interfaces import PostgresConnectorInterface
 
 
 async def test_probe_answers_version_and_migrations() -> None:

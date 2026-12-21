@@ -5,7 +5,7 @@ import itertools
 
 import pytest
 
-from vibey.domain.hub_scope import (
+from vibey.domain.engine.hub_scope import (
     AGENT_DEFAULT_SCOPES,
     DEPLOYMENT_OPT_IN_OPTIONS,
     HUB_SCOPES,
@@ -15,7 +15,7 @@ from vibey.domain.hub_scope import (
     HubForbidden,
     HubScope,
 )
-from vibey.domain.interfaces.hub_scope_interface import HubScopePolicyInterface
+from vibey.domain.engine.interfaces.hub_scope_interface import HubScopePolicyInterface
 
 
 def test_the_policy_meets_its_seam_and_every_action_needs_a_scope() -> None:

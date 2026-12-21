@@ -15,9 +15,9 @@ from acp.schema import (
 )
 from acp_wire import assert_wire_exact
 
-from vibey.domain.acp.untrusted_text import UNTRUSTED_TEXT
-from vibey.domain.acp.update_mapper import AcpUpdateMapper
-from vibey.domain.hub_chat import CHAT_SLASH_COMMANDS, ChatSlashSpec
+from vibey.domain.engine.acp.untrusted_text import UNTRUSTED_TEXT
+from vibey.domain.engine.acp.update_mapper import AcpUpdateMapper
+from vibey.domain.engine.hub_chat import CHAT_SLASH_COMMANDS, ChatSlashSpec
 
 MAPPER = AcpUpdateMapper()
 DEPLOY = ["Deploy design", "Deploy execute", "Deploy review"]

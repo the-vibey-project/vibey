@@ -5,8 +5,8 @@ from uuid import UUID, uuid4
 import asyncpg
 import pytest
 
-from vibey.domain.engine import EngineId
-from vibey.domain.handoff import (
+from vibey.domain.engine.engine import EngineId
+from vibey.domain.engine.handoff import (
     BudgetSnapshot,
     GateMode,
     GateResult,
@@ -18,8 +18,8 @@ from vibey.domain.handoff import (
     RepoState,
     Violation,
 )
-from vibey.domain.phase import Phase
-from vibey.infrastructure.db.handoff_repository import PostgresHandoffRepository
+from vibey.domain.engine.phase import Phase
+from vibey.infrastructure.engine.db.handoff_repository import PostgresHandoffRepository
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
 
@@ -143,7 +143,7 @@ async def test_get_returns_none_for_nonexistent_handoff(
 def test_json_default_handles_enum_values() -> None:
     from enum import StrEnum
 
-    from vibey.infrastructure.db.handoff_repository import _json_default
+    from vibey.infrastructure.engine.db.handoff_repository import _json_default
 
     class Color(StrEnum):
         RED = "red"
@@ -152,7 +152,7 @@ def test_json_default_handles_enum_values() -> None:
 
 
 def test_json_default_raises_for_unserializable_type() -> None:
-    from vibey.infrastructure.db.handoff_repository import _json_default
+    from vibey.infrastructure.engine.db.handoff_repository import _json_default
 
     with pytest.raises(TypeError, match="not JSON serializable"):
         _json_default(object())

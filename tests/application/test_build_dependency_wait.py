@@ -8,15 +8,15 @@ from uuid import UUID, uuid4
 import pytest
 
 from tests.application.fakes import FakeJobRepository, make_job
-from vibey.application.build_dependency_wait import (
+from vibey.application.engine.build_dependency_wait import (
     DEFAULT_DEPENDENCY_WAIT,
     DeferringHandler,
     DependencyWait,
     unintegrated_dependencies,
 )
-from vibey.application.dto import JobRecord
-from vibey.application.worker import Defer
-from vibey.domain.job import JobState
+from vibey.application.engine.dto import JobRecord
+from vibey.application.engine.worker import Defer
+from vibey.domain.engine.job import JobState
 
 
 class FixedClock:

@@ -14,7 +14,7 @@ from tests.application.test_engine_selector import (
     FakeRotationCursorRepository,
     _healthy_record,
 )
-from vibey.application.dto import (
+from vibey.application.engine.dto import (
     EngineEvent,
     EngineFailoverReaction,
     EngineProbeOutcome,
@@ -22,23 +22,23 @@ from vibey.application.dto import (
     HumanGateRequest,
     JobRecord,
 )
-from vibey.application.engine_health_service import EngineHealthService
-from vibey.application.engine_selection import (
+from vibey.application.engine.engine_health_service import EngineHealthService
+from vibey.application.engine.engine_selection import (
     RotationRecordingHandler,
     SelectingEngineProvider,
     SpendMeteringLedger,
     selection_inputs_for_job,
 )
-from vibey.application.engine_selector import EngineSelector
-from vibey.application.interfaces import BuildLedger, SpendMeteringLedgerInterface
-from vibey.application.worker import CapacityDeferred, Defer, Failure, Outcome, Park, Success
-from vibey.domain.capacity import CapacityState, CreditsExhausted, WindowExhausted
-from vibey.domain.effort import Effort
-from vibey.domain.engine import EngineId, JobRequirement
-from vibey.domain.job import FailureClass
-from vibey.domain.phase_timing import PhaseSpend
-from vibey.infrastructure.engines.descriptors import BY_ENGINE_ID
-from vibey.infrastructure.otel import TelemetryMetrics
+from vibey.application.engine.engine_selector import EngineSelector
+from vibey.application.engine.interfaces import BuildLedger, SpendMeteringLedgerInterface
+from vibey.application.engine.worker import CapacityDeferred, Defer, Failure, Outcome, Park, Success
+from vibey.domain.engine.capacity import CapacityState, CreditsExhausted, WindowExhausted
+from vibey.domain.engine.effort import Effort
+from vibey.domain.engine.engine import EngineId, JobRequirement
+from vibey.domain.engine.job import FailureClass
+from vibey.domain.engine.phase_timing import PhaseSpend
+from vibey.infrastructure.engine.engines.descriptors import BY_ENGINE_ID
+from vibey.infrastructure.engine.otel import TelemetryMetrics
 
 NOW = datetime(2026, 8, 19, tzinfo=UTC)
 
@@ -272,7 +272,7 @@ class _Adapter:
 
 class _StandbyAdapter(_Adapter):
     async def preflight(self):  # type: ignore[no-untyped-def]
-        from vibey.application.dto import PreflightResult
+        from vibey.application.engine.dto import PreflightResult
 
         return PreflightResult(installed=True, version="0.1.0", auth_ok=True)
 
@@ -313,7 +313,7 @@ async def _provider(
 async def test_select_for_records_selection_and_assigns_the_engine() -> None:
     provider, health, jobs, project_id = await _provider([EngineId.CLAUDELOOP])
     job = replace(make_job(project_id, attempts=1), project_id=project_id, lease_owner="w1")
-    from vibey.domain.job import JobState
+    from vibey.domain.engine.job import JobState
 
     job = replace(job, state=JobState.LEASED)
     jobs._jobs[job.id] = job
@@ -331,7 +331,7 @@ async def test_select_for_records_telemetry_when_metrics_are_configured() -> Non
     metrics = TelemetryMetrics()
     provider, _, jobs, project_id = await _provider([EngineId.CLAUDELOOP], metrics=metrics)
     job = replace(make_job(project_id, attempts=1), project_id=project_id, lease_owner="w1")
-    from vibey.domain.job import JobState
+    from vibey.domain.engine.job import JobState
 
     jobs._jobs[job.id] = replace(job, state=JobState.LEASED)
 
@@ -449,7 +449,7 @@ class _LocalAdapter(_Adapter):
         self.preflights = 0
 
     async def preflight(self):  # type: ignore[no-untyped-def]
-        from vibey.application.dto import PreflightResult
+        from vibey.application.engine.dto import PreflightResult
 
         self.preflights += 1
         return PreflightResult(installed=True, version="0.1.0", auth_ok=self.ready)
@@ -884,7 +884,7 @@ async def _select_job(
     project_id: UUID,
     **overrides: object,
 ) -> EngineId:
-    from vibey.domain.job import JobState
+    from vibey.domain.engine.job import JobState
 
     job = replace(
         make_job(project_id, attempts=1),
@@ -1086,9 +1086,9 @@ async def test_a_capacity_rejected_diff_review_opens_the_reviewers_circuit(
         _capacity_rejected_review,
     )
     from tests.application.test_build_verify_handler import _job as _verify_job
-    from vibey.application.build_verify_handler import BuildVerifyHandler
-    from vibey.infrastructure.engines.descriptors import CODEXLOOP
-    from vibey.infrastructure.engines.scripted import ScriptedEngine
+    from vibey.application.engine.build_verify_handler import BuildVerifyHandler
+    from vibey.infrastructure.engine.engines.descriptors import CODEXLOOP
+    from vibey.infrastructure.engine.engines.scripted import ScriptedEngine
 
     repo = FakeEngineHealthRepository()
     project_id = uuid4()
@@ -1132,7 +1132,7 @@ async def test_the_selecting_provider_satisfies_the_engine_provider_protocol() -
     """ADR-0016: `pool` -- the surface `BuildVerifyHandler` reads to apply the
     independence waiver -- is declared on a protocol in
     `application/interfaces/`, not invented by its one implementation."""
-    from vibey.application.interfaces.engines import EngineProvider
+    from vibey.application.engine.interfaces.engines import EngineProvider
 
     provider, _, _, _ = await _provider([EngineId.CLAUDELOOP])
 
@@ -1373,9 +1373,9 @@ async def test_a_real_implement_run_charges_its_engine_through_the_meter(
         FakeWorktrees,
     )
     from tests.application.test_build_implement_handler import _job as _implement_item
-    from vibey.application.build_implement_handler import BuildImplementHandler
-    from vibey.infrastructure.engines.descriptors import CLAUDELOOP
-    from vibey.infrastructure.engines.scripted import ScriptedEngine
+    from vibey.application.engine.build_implement_handler import BuildImplementHandler
+    from vibey.infrastructure.engine.engines.descriptors import CLAUDELOOP
+    from vibey.infrastructure.engine.engines.scripted import ScriptedEngine
 
     repo = FakeEngineHealthRepository()
     project_id = uuid4()
@@ -1428,7 +1428,7 @@ class _PaidAdapter(_Adapter):
         self.preflights = 0
 
     async def preflight(self):  # type: ignore[no-untyped-def]
-        from vibey.application.dto import PreflightResult
+        from vibey.application.engine.dto import PreflightResult
 
         self.preflights += 1
         return PreflightResult(installed=True, version="1.0.0", auth_ok=self.auth_ok)

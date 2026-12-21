@@ -4,9 +4,9 @@ SearXNG named by the environment (or the loopback default), with Brave only as a
 
 import pytest
 
-from vibey.infrastructure.engines.gptossloop_design import GptossloopDesignProvider
-from vibey.infrastructure.web.local_first import LocalFirstSearch
-from vibey.infrastructure.web.search import SEARXNG_URL_ENV, SearxngBackend
+from vibey.infrastructure.engine.engines.gptossloop_design import GptossloopDesignProvider
+from vibey.infrastructure.engine.web.local_first import LocalFirstSearch
+from vibey.infrastructure.engine.web.search import SEARXNG_URL_ENV, SearxngBackend
 
 
 def test_the_provider_asks_the_configured_searxng(monkeypatch: pytest.MonkeyPatch) -> None:

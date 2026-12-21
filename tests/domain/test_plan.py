@@ -3,9 +3,9 @@ from dataclasses import replace
 
 import pytest
 
-from vibey.domain.effort import Effort
-from vibey.domain.interfaces import DecompositionPlannerInterface, PlannedItemInterface
-from vibey.domain.plan import (
+from vibey.domain.engine.effort import Effort
+from vibey.domain.engine.interfaces import DecompositionPlannerInterface, PlannedItemInterface
+from vibey.domain.engine.plan import (
     DECOMPOSITION_PLANNER,
     DecompositionPlanner,
     VerificationSpec,

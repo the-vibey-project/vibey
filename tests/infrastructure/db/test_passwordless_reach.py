@@ -15,10 +15,10 @@ from typing import Any
 import asyncpg
 import pytest
 
-from vibey.infrastructure.db.interfaces.passwordless_reach_interface import (
+from vibey.infrastructure.engine.db.interfaces.passwordless_reach_interface import (
     PasswordlessReachProbeInterface,
 )
-from vibey.infrastructure.db.passwordless_reach import (
+from vibey.infrastructure.engine.db.passwordless_reach import (
     DEFAULT_SOCKET_DIRS,
     PasswordlessReachProbe,
     ReachVerdict,

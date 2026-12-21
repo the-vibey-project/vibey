@@ -13,12 +13,12 @@ import pytest
 from typer.testing import CliRunner
 
 from tests.db_roles import TestDatabaseRoles
-from vibey.bootstrap import build_app, migrations_dir
-from vibey.cli.main import app
-from vibey.cli.ultra import UltraCommand
-from vibey.domain.ledger import EventKind, LedgerEvent, Provenance
-from vibey.domain.ultra import NO_CAP_PHRASE
-from vibey.infrastructure.db.ultra_control_store import PostgresUltraControlStore
+from vibey.bootstrap.engine.bootstrap import build_app, migrations_dir
+from vibey.cli.engine.main import app
+from vibey.cli.engine.ultra import UltraCommand
+from vibey.domain.engine.ledger import EventKind, LedgerEvent, Provenance
+from vibey.domain.engine.ultra import NO_CAP_PHRASE
+from vibey.infrastructure.engine.db.ultra_control_store import PostgresUltraControlStore
 
 pytestmark = pytest.mark.integration
 
@@ -182,7 +182,7 @@ def test_cap_without_a_toml_records_the_withdrawal_only(tmp_path: Path) -> None:
 
 
 def test_the_measured_rate_is_shown_when_there_is_one() -> None:
-    from vibey.application.dto import UltraStatus
+    from vibey.application.engine.dto import UltraStatus
 
     status = UltraStatus(uuid4(), "p", True, False, 3, 10.0, 2.5, 1.25)
     assert UltraCommand.rate(status) == "$1.25/h"
@@ -191,7 +191,7 @@ def test_the_measured_rate_is_shown_when_there_is_one() -> None:
 def test_the_store_refuses_other_kinds_and_unknown_projects(tmp_path: Path) -> None:
     from datetime import UTC, datetime
 
-    from vibey.domain.errors import UnknownProject
+    from vibey.domain.engine.errors import UnknownProject
 
     async def check() -> None:
         pool = await asyncpg.create_pool(ROLES.app_dsn(_owner()))

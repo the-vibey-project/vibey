@@ -10,8 +10,8 @@ import pytest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from vibey.domain.engine import EngineId
-from vibey.domain.interfaces import (
+from vibey.domain.engine.engine import EngineId
+from vibey.domain.engine.interfaces import (
     CredentialRedactorInterface,
     PublicationDecisionInterface,
     PublicationOutcomeInterface,
@@ -19,10 +19,10 @@ from vibey.domain.interfaces import (
     PublicationRulesInterface,
     TrimCountsInterface,
 )
-from vibey.domain.ledger import EventKind, LedgerEvent, Provenance, digest_event
-from vibey.domain.ledger_record import LEDGER_RECORDS
-from vibey.domain.phase import Phase
-from vibey.domain.publication_policy import (
+from vibey.domain.engine.ledger import EventKind, LedgerEvent, Provenance, digest_event
+from vibey.domain.engine.ledger_record import LEDGER_RECORDS
+from vibey.domain.engine.phase import Phase
+from vibey.domain.engine.publication_policy import (
     BILLING_POLICY,
     BILLING_RULES,
     DEFAULT_ALLOWLIST,

@@ -7,14 +7,14 @@ from uuid import uuid4
 
 import pytest
 
-from vibey.domain.interfaces.ledger_tier_interface import LedgerTierManagerInterface
-from vibey.domain.ledger import EventKind, LedgerEvent, Provenance, digest_event
-from vibey.domain.ledger_record import LEDGER_RECORDS
-from vibey.domain.ledger_tier import TierConfig
-from vibey.domain.phase import Phase
-from vibey.infrastructure.ledger.compression import DEFAULT_CODEC
-from vibey.infrastructure.ledger.tier_manager import TierManager
-from vibey.infrastructure.ledger.tier_store import InMemoryLedgerTierStore
+from vibey.domain.engine.interfaces.ledger_tier_interface import LedgerTierManagerInterface
+from vibey.domain.engine.ledger import EventKind, LedgerEvent, Provenance, digest_event
+from vibey.domain.engine.ledger_record import LEDGER_RECORDS
+from vibey.domain.engine.ledger_tier import TierConfig
+from vibey.domain.engine.phase import Phase
+from vibey.infrastructure.engine.ledger.compression import DEFAULT_CODEC
+from vibey.infrastructure.engine.ledger.tier_manager import TierManager
+from vibey.infrastructure.engine.ledger.tier_store import InMemoryLedgerTierStore
 
 
 def test_tier_manager_satisfies_its_interface() -> None:

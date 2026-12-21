@@ -9,22 +9,22 @@ from uuid import UUID, uuid4
 
 import pytest
 
-from vibey.application.dto import EngineFailoverDecision
-from vibey.application.engine_failover import EngineFailoverService
-from vibey.application.handoff_orchestration import HandoffOutcome
-from vibey.application.interfaces.failover import (
+from vibey.application.engine.dto import EngineFailoverDecision
+from vibey.application.engine.engine_failover import EngineFailoverService
+from vibey.application.engine.handoff_orchestration import HandoffOutcome
+from vibey.application.engine.interfaces.failover import (
     EngineFailoverServiceInterface,
     FailoverEventStore,
 )
-from vibey.domain.budget import BudgetLedger
-from vibey.domain.capacity import AuthenticationFailed, CreditsExhausted, WindowExhausted
-from vibey.domain.effort import Effort
-from vibey.domain.engine import EngineId, JobRequirement
-from vibey.domain.errors import HandbackRefused
-from vibey.domain.failover import FailoverSettings
-from vibey.domain.handoff import GateMode, GateResult, HandoffBrief, LedgerRef
-from vibey.domain.ledger import EventKind, LedgerEvent, Provenance
-from vibey.domain.phase import Phase
+from vibey.domain.engine.budget import BudgetLedger
+from vibey.domain.engine.capacity import AuthenticationFailed, CreditsExhausted, WindowExhausted
+from vibey.domain.engine.effort import Effort
+from vibey.domain.engine.engine import EngineId, JobRequirement
+from vibey.domain.engine.errors import HandbackRefused
+from vibey.domain.engine.failover import FailoverSettings
+from vibey.domain.engine.handoff import GateMode, GateResult, HandoffBrief, LedgerRef
+from vibey.domain.engine.ledger import EventKind, LedgerEvent, Provenance
+from vibey.domain.engine.phase import Phase
 
 T0 = datetime(2026, 9, 25, 18, 0, tzinfo=UTC)
 PROJECT = uuid4()

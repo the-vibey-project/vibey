@@ -6,8 +6,8 @@ import os
 import pytest
 from typer.testing import CliRunner
 
-from vibey.cli import main as cli_main
-from vibey.infrastructure.engines.local_engines import LOCAL_MAX_TURNS_ENV
+from vibey.cli.engine import main as cli_main
+from vibey.infrastructure.engine.engines.local_engines import LOCAL_MAX_TURNS_ENV
 
 
 def test_a_value_that_is_not_a_number_or_unlimited_exits_with_a_usage_error() -> None:

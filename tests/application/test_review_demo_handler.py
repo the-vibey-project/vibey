@@ -6,22 +6,22 @@ from pathlib import Path
 from uuid import UUID, uuid4
 
 from tests.application.fakes import FakeJobRepository
-from vibey.application.dto import JobRecord
-from vibey.application.ports import Clock
-from vibey.application.review_demo_handler import (
+from vibey.application.engine.dto import JobRecord
+from vibey.application.engine.ports import Clock
+from vibey.application.engine.review_demo_handler import (
     DesignSpecReader,
     PhaseLedger,
     ReviewArtifactWriter,
     ReviewDemoHandler,
 )
-from vibey.application.worker import Failure, Success
-from vibey.domain.effort import Effort
-from vibey.domain.engine import EngineId
-from vibey.domain.integration_evidence import GateRun, ItemEvidence
-from vibey.domain.job import FailureClass, JobState
-from vibey.domain.ledger import EventKind, LedgerEvent, Provenance
-from vibey.domain.phase import Phase
-from vibey.domain.spec import AcceptanceCriterion, DesignSpec
+from vibey.application.engine.worker import Failure, Success
+from vibey.domain.engine.effort import Effort
+from vibey.domain.engine.engine import EngineId
+from vibey.domain.engine.integration_evidence import GateRun, ItemEvidence
+from vibey.domain.engine.job import FailureClass, JobState
+from vibey.domain.engine.ledger import EventKind, LedgerEvent, Provenance
+from vibey.domain.engine.phase import Phase
+from vibey.domain.engine.spec import AcceptanceCriterion, DesignSpec
 
 NOW = datetime(2026, 8, 15, tzinfo=UTC)
 

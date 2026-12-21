@@ -18,19 +18,19 @@ from uuid import UUID, uuid4
 
 from tests.application.fakes import make_job
 from tests.application.test_wind_down import _STOP, _ledger_events, _orchestrator
-from vibey.application.dto import EngineEvent, ProjectRecord
-from vibey.application.run_inputs_service import RunInputsService
-from vibey.application.seed_prompt import render_seed_prompt
-from vibey.application.worker import Success
-from vibey.domain.effort import Effort
-from vibey.domain.engine import EngineId
-from vibey.domain.input_ledger import INPUT_LEDGER, RecordedInputs
-from vibey.domain.job import JobState
-from vibey.domain.ledger import EventKind, LedgerEvent, Provenance, digest_event
-from vibey.domain.phase import Phase
-from vibey.domain.run_input import HANDOFF_INPUTS_KEY, RunInputsSettings
-from vibey.infrastructure.inputs.hash_addressed_input_store import HashAddressedInputStore
-from vibey.infrastructure.inputs.no_follow_files import NoFollowFiles
+from vibey.application.engine.dto import EngineEvent, ProjectRecord
+from vibey.application.engine.run_inputs_service import RunInputsService
+from vibey.application.engine.seed_prompt import render_seed_prompt
+from vibey.application.engine.worker import Success
+from vibey.domain.engine.effort import Effort
+from vibey.domain.engine.engine import EngineId
+from vibey.domain.engine.input_ledger import INPUT_LEDGER, RecordedInputs
+from vibey.domain.engine.job import JobState
+from vibey.domain.engine.ledger import EventKind, LedgerEvent, Provenance, digest_event
+from vibey.domain.engine.phase import Phase
+from vibey.domain.engine.run_input import HANDOFF_INPUTS_KEY, RunInputsSettings
+from vibey.infrastructure.engine.inputs.hash_addressed_input_store import HashAddressedInputStore
+from vibey.infrastructure.engine.inputs.no_follow_files import NoFollowFiles
 
 AT = datetime(2026, 11, 23, 12, 0, tzinfo=UTC)
 

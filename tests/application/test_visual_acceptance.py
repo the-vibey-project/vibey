@@ -8,12 +8,12 @@ import pytest
 
 from tests.application.fakes import FakeJobRepository
 from tests.application.media_fakes import asset_evidence
-from vibey.application.design import DesignEvent
-from vibey.application.dto import ProjectRecord
-from vibey.application.visual_acceptance import VisualAcceptanceService
-from vibey.domain.ledger import EventKind, Provenance
-from vibey.domain.phase import Phase, VisualDecision
-from vibey.domain.visual import (
+from vibey.application.engine.design import DesignEvent
+from vibey.application.engine.dto import ProjectRecord
+from vibey.application.engine.visual_acceptance import VisualAcceptanceService
+from vibey.domain.engine.ledger import EventKind, Provenance
+from vibey.domain.engine.phase import Phase, VisualDecision
+from vibey.domain.engine.visual import (
     MediaManifestEntry,
     MediaModality,
     ScreenSurface,

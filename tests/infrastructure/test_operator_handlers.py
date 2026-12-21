@@ -17,9 +17,9 @@ import asyncpg
 import kopf
 import pytest
 
-from vibey.application.dto import HumanGateRequest
-from vibey.bootstrap import build_app, database_url
-from vibey.infrastructure.operator import handlers
+from vibey.application.engine.dto import HumanGateRequest
+from vibey.bootstrap.engine.bootstrap import build_app, database_url
+from vibey.infrastructure.engine.operator import handlers
 
 pytestmark = pytest.mark.integration
 
@@ -355,7 +355,7 @@ async def test_the_operator_s_replay_of_an_answer_that_landed_is_a_no_op(
 async def test_a_gate_that_cannot_be_answered_is_reported_and_the_rest_still_apply(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from vibey.domain.errors import WrongPhase
+    from vibey.domain.engine.errors import WrongPhase
 
     async with build_app() as resources:
         project = await handlers.ensure_project(

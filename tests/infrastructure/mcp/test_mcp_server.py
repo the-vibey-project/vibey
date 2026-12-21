@@ -17,25 +17,27 @@ from typer.testing import CliRunner
 
 from tests.fakes.hub_lock import HubLockHolder
 from tests.fakes.tls_handshake import TlsHandshake
-from vibey.cli.interfaces.mcp_interface import McpCommandInterface
-from vibey.cli.mcp import MCP_COMMAND, McpCommand
-from vibey.domain.config import ConfigError
-from vibey.domain.host_tools import HubCall
-from vibey.domain.hub_scope import AGENT_DEFAULT_SCOPES, HubScope
-from vibey.infrastructure.hub.local_token import LocalTokenStore, ServingRecord
-from vibey.infrastructure.hub.settings import HubSettings
-from vibey.infrastructure.hub.tls import CERT_FILE
-from vibey.infrastructure.mcp import hub_gateway as hub_gateway_module
-from vibey.infrastructure.mcp.hub_gateway import (
+from vibey.cli.engine.interfaces.mcp_interface import McpCommandInterface
+from vibey.cli.engine.mcp import MCP_COMMAND, McpCommand
+from vibey.domain.engine.config import ConfigError
+from vibey.domain.engine.host_tools import HubCall
+from vibey.domain.engine.hub_scope import AGENT_DEFAULT_SCOPES, HubScope
+from vibey.infrastructure.engine.hub.local_token import LocalTokenStore, ServingRecord
+from vibey.infrastructure.engine.hub.settings import HubSettings
+from vibey.infrastructure.engine.hub.tls import CERT_FILE
+from vibey.infrastructure.engine.mcp import hub_gateway as hub_gateway_module
+from vibey.infrastructure.engine.mcp.hub_gateway import (
     HUB_GATEWAY,
     HubGateway,
     HubGatewayError,
     HubGatewayResponse,
     _default_starter,
 )
-from vibey.infrastructure.mcp.interfaces.hub_gateway_interface import HubGatewayInterface
-from vibey.infrastructure.mcp.interfaces.stdio_server_interface import McpStdioServerInterface
-from vibey.infrastructure.mcp.stdio_server import (
+from vibey.infrastructure.engine.mcp.interfaces.hub_gateway_interface import HubGatewayInterface
+from vibey.infrastructure.engine.mcp.interfaces.stdio_server_interface import (
+    McpStdioServerInterface,
+)
+from vibey.infrastructure.engine.mcp.stdio_server import (
     INVALID_PARAMS,
     INVALID_REQUEST,
     LATEST_PROTOCOL,
@@ -506,7 +508,7 @@ def test_mcp_cli_entrypoint_invokes_command(monkeypatch: pytest.MonkeyPatch) -> 
         called += 1
 
     monkeypatch.setattr(MCP_COMMAND, "run", fake_run)
-    from vibey.cli.mcp import mcp
+    from vibey.cli.engine.mcp import mcp
 
     mcp()
     assert called == 1
@@ -697,6 +699,6 @@ def test_a_web_call_waits_longer_than_the_hubs_own_web_deadline(
 
 
 def test_the_persons_own_vibey_toml_is_the_one_in_their_configuration_folder() -> None:
-    from vibey.infrastructure.user_config_folder import UserConfigFolder
+    from vibey.infrastructure.engine.user_config_folder import UserConfigFolder
 
     assert _PERSONAL_CONFIG() == UserConfigFolder().path() / "vibey.toml"

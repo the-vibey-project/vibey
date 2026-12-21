@@ -7,17 +7,17 @@ from pathlib import Path
 
 import pytest
 
-from vibey.domain.config import PublishConfig
-from vibey.domain.publish import (
+from vibey.domain.engine.config import PublishConfig
+from vibey.domain.engine.publish import (
     PublishFailed,
     PublishKind,
     PublishPlan,
     PublishTarget,
     default_plan,
 )
-from vibey.infrastructure.engines.claudeloop_process import CommandResult
-from vibey.infrastructure.publish.github import GitHubPublisher
-from vibey.infrastructure.publish.interfaces import ProgramRunnerInterface
+from vibey.infrastructure.engine.engines.claudeloop_process import CommandResult
+from vibey.infrastructure.engine.publish.github import GitHubPublisher
+from vibey.infrastructure.engine.publish.interfaces import ProgramRunnerInterface
 
 REPO = Path("/work/demo")
 BRANCH = "vibey/abc/1/integration"
@@ -77,7 +77,7 @@ def _plan(*, remote: str | None = URL, empty: bool = False, **settings: object) 
 
 
 def test_the_publisher_satisfies_its_runner_and_the_real_runner_satisfies_the_seam() -> None:
-    from vibey.infrastructure.publish.command_runner import ProgramRunner
+    from vibey.infrastructure.engine.publish.command_runner import ProgramRunner
 
     assert isinstance(_Runner(), ProgramRunnerInterface)
     assert isinstance(ProgramRunner(), ProgramRunnerInterface)

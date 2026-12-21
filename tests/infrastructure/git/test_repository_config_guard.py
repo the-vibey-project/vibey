@@ -8,9 +8,9 @@ from pathlib import Path
 
 import pytest
 
-from vibey.infrastructure.engines.claudeloop_process import CommandResult
-from vibey.infrastructure.git.interfaces import RepositoryConfigGuardInterface
-from vibey.infrastructure.git.repository_config_guard import (
+from vibey.infrastructure.engine.engines.claudeloop_process import CommandResult
+from vibey.infrastructure.engine.git.interfaces import RepositoryConfigGuardInterface
+from vibey.infrastructure.engine.git.repository_config_guard import (
     REFUSED_KEYS,
     REPOSITORY_SCOPES,
     RepositoryConfigGuard,

@@ -14,7 +14,7 @@ from unittest.mock import patch
 import kopf
 import pytest
 
-from vibey.infrastructure.operator import handlers
+from vibey.infrastructure.engine.operator import handlers
 
 
 def _api(*, available: int | None, desired: int | None, error: BaseException | None = None) -> Any:
@@ -109,7 +109,7 @@ def test_apps_client_loads_incluster_and_returns_client() -> None:
 async def test_on_surface_create_updates_patch() -> None:
     patch_obj = kopf.Patch()
     with patch(
-        "vibey.infrastructure.operator.handlers.reconcile_surface",
+        "vibey.infrastructure.engine.operator.handlers.reconcile_surface",
         return_value={"surface": "tracker", "conditions": []},
     ):
         await handlers.on_surface_create(
@@ -124,7 +124,7 @@ async def test_on_surface_create_updates_patch() -> None:
 async def test_reconcile_surface_cron_updates_patch() -> None:
     patch_obj = kopf.Patch()
     with patch(
-        "vibey.infrastructure.operator.handlers.reconcile_surface",
+        "vibey.infrastructure.engine.operator.handlers.reconcile_surface",
         return_value={"surface": "tracker", "conditions": []},
     ):
         await handlers.reconcile_surface_cron(

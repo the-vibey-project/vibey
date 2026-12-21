@@ -9,8 +9,8 @@ from pathlib import Path
 
 import pytest
 
-from vibey.infrastructure.engines.interfaces.ollama_chat_interface import WireLogInterface
-from vibey.infrastructure.engines.wire_log import (
+from vibey.infrastructure.engine.engines.interfaces.ollama_chat_interface import WireLogInterface
+from vibey.infrastructure.engine.engines.wire_log import (
     WIRE_LOG_ENV,
     WIRE_LOG_VERSION,
     JsonlWireLog,

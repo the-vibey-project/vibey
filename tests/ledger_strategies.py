@@ -15,8 +15,8 @@ from uuid import UUID
 
 from hypothesis import strategies as st
 
-from vibey.domain.engine import EngineId, UnrecognizedEngineId
-from vibey.domain.ledger import (
+from vibey.domain.engine.engine import EngineId, UnrecognizedEngineId
+from vibey.domain.engine.ledger import (
     EventKind,
     LedgerEvent,
     Provenance,
@@ -24,7 +24,7 @@ from vibey.domain.ledger import (
     UnrecognizedProvenance,
     digest_event,
 )
-from vibey.domain.phase import Phase, UnrecognizedPhase
+from vibey.domain.engine.phase import Phase, UnrecognizedPhase
 
 JSON_TEXT = st.text(
     alphabet=st.characters(blacklist_characters="\x00", blacklist_categories=("Cs",)), max_size=12

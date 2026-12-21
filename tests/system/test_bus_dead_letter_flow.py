@@ -9,14 +9,14 @@ from pathlib import Path
 import asyncpg
 import pytest
 
-from vibey.bootstrap import build_app, build_full_worker, database_url
-from vibey.domain.job import JobState
-from vibey.domain.queue_reap import DeadLetter, ReapAction, ReapCondition, ReapVerdict
-from vibey.infrastructure.bus.in_memory import InMemoryBus
-from vibey.infrastructure.db.queue_reap_store import PostgresQueueReapStore
-from vibey.infrastructure.engines.scripted_decompose import ScriptedWorkPlanProducer
-from vibey.infrastructure.engines.scripted_design import ScriptedDesignProvider
-from vibey.infrastructure.engines.scripted_visual import ScriptedVisualProvider
+from vibey.bootstrap.engine.bootstrap import build_app, build_full_worker, database_url
+from vibey.domain.engine.job import JobState
+from vibey.domain.engine.queue_reap import DeadLetter, ReapAction, ReapCondition, ReapVerdict
+from vibey.infrastructure.engine.bus.in_memory import InMemoryBus
+from vibey.infrastructure.engine.db.queue_reap_store import PostgresQueueReapStore
+from vibey.infrastructure.engine.engines.scripted_decompose import ScriptedWorkPlanProducer
+from vibey.infrastructure.engine.engines.scripted_design import ScriptedDesignProvider
+from vibey.infrastructure.engine.engines.scripted_visual import ScriptedVisualProvider
 
 pytestmark = pytest.mark.system
 

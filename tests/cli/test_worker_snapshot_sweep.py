@@ -21,12 +21,16 @@ from uuid import uuid4
 
 import pytest
 
-import vibey.bootstrap
-import vibey.cli.main as main
-from vibey.application.dto import ProjectRecord, PruneReport
-from vibey.bootstrap import ENGINE_RUN_MINUTES_ENV, LOOPS_STORE, loop_capabilities_service
-from vibey.domain.config import ConfigError
-from vibey.domain.phase import Phase
+import vibey.bootstrap.engine.bootstrap
+import vibey.cli.engine.main as main
+from vibey.application.engine.dto import ProjectRecord, PruneReport
+from vibey.bootstrap.engine.bootstrap import (
+    ENGINE_RUN_MINUTES_ENV,
+    LOOPS_STORE,
+    loop_capabilities_service,
+)
+from vibey.domain.engine.config import ConfigError
+from vibey.domain.engine.phase import Phase
 
 
 class _Logger:
@@ -88,7 +92,9 @@ class _Projects:
 
 def _serving(monkeypatch: pytest.MonkeyPatch, outcome: PruneReport | Exception) -> None:
     monkeypatch.setattr(
-        vibey.bootstrap, "loop_capabilities_service", lambda *a, **k: _Service(outcome)
+        vibey.bootstrap.engine.bootstrap,
+        "loop_capabilities_service",
+        lambda *a, **k: _Service(outcome),
     )
 
 
@@ -146,7 +152,7 @@ async def test_projects_that_cannot_be_listed_mean_no_sweep_at_all(
     def never(*args: object, **kwargs: object) -> object:
         raise AssertionError("no service is built without the projects' deadlines")
 
-    monkeypatch.setattr(vibey.bootstrap, "loop_capabilities_service", never)
+    monkeypatch.setattr(vibey.bootstrap.engine.bootstrap, "loop_capabilities_service", never)
     logger = _Logger()
     failure = ConnectionError("the database is unreachable")
 
@@ -169,8 +175,10 @@ async def test_a_deadline_that_cannot_be_computed_means_no_sweep_never_a_crash(
     def never(*args: object, **kwargs: object) -> object:
         raise AssertionError("no service is built without a deadline")
 
-    monkeypatch.setattr(vibey.bootstrap, "longest_engine_run_deadline", overflowing)
-    monkeypatch.setattr(vibey.bootstrap, "loop_capabilities_service", never)
+    monkeypatch.setattr(
+        vibey.bootstrap.engine.bootstrap, "longest_engine_run_deadline", overflowing
+    )
+    monkeypatch.setattr(vibey.bootstrap.engine.bootstrap, "loop_capabilities_service", never)
     logger = _Logger()
 
     await main._sweep_loop_snapshots(  # noqa: SLF001
@@ -213,7 +221,7 @@ async def test_a_project_deadline_longer_than_the_default_keeps_its_live_snapsho
     def composed(run_deadline: timedelta | None = None, **kwargs: object) -> object:
         return loop_capabilities_service(run_deadline, user_config=person)
 
-    monkeypatch.setattr(vibey.bootstrap, "loop_capabilities_service", composed)
+    monkeypatch.setattr(vibey.bootstrap.engine.bootstrap, "loop_capabilities_service", composed)
     snapshots = person.parent / LOOPS_STORE / "snapshots"
     live = _aged(snapshots / "run-live", hours=30)
     dead = _aged(snapshots / "run-dead", hours=50)

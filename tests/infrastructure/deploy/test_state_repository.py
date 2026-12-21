@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
 
-from vibey.domain.deployment import (
+from vibey.domain.engine.deployment import (
     AzureTargetScope,
     CostBoundary,
     DeploymentConsent,
@@ -16,7 +16,7 @@ from vibey.domain.deployment import (
     TopologyConfig,
     VerificationContract,
 )
-from vibey.infrastructure.deploy.state_repository import FileDeploymentStateRepository
+from vibey.infrastructure.engine.deploy.state_repository import FileDeploymentStateRepository
 
 
 def _spec(resource_group: str = "rg-one") -> DeploymentSpec:

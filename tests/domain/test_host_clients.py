@@ -10,7 +10,7 @@ from typing import Any
 
 import pytest
 
-from vibey.domain.host_clients import (
+from vibey.domain.engine.host_clients import (
     HOST_CLIENT_CATALOG,
     HOST_CLIENTS,
     PYTHON_FALLBACK_CODE,
@@ -21,7 +21,7 @@ from vibey.domain.host_clients import (
     HostClientSpec,
     McpLaunchCommand,
 )
-from vibey.domain.interfaces.host_clients_interface import HostClientsInterface
+from vibey.domain.engine.interfaces.host_clients_interface import HostClientsInterface
 
 
 def test_catalog_satisfies_interface_and_lists_all_clients() -> None:
@@ -454,7 +454,7 @@ def test_acp_clients_launch_vibey_acp_or_the_python_fallback_running_acp() -> No
     )
     assert fallback == McpLaunchCommand(
         "/venv/bin/python3",
-        ("-c", "import sys; from vibey.cli.main import run; run(['acp', *sys.argv[1:]])"),
+        ("-c", "import sys; from vibey.cli.engine.main import run; run(['acp', *sys.argv[1:]])"),
     )
 
 
@@ -583,7 +583,7 @@ def test_a_python_fallback_entry_keeps_its_flags_when_the_launcher_changes() -> 
     fallback = {
         **ZED_ENTRY,
         "command": "/usr/bin/python3",
-        "args": ["-c", "from vibey.cli.main import run; run(['acp'])", "--no-bootstrap"],
+        "args": ["-c", "from vibey.cli.engine.main import run; run(['acp'])", "--no-bootstrap"],
     }
     item = _zed_plan(json.dumps({"agent_servers": {"vibey": fallback}}))
     assert json.loads(item.new_content)["agent_servers"]["vibey"]["args"] == [
@@ -872,7 +872,7 @@ def test_the_python_fallback_passes_the_persons_flags_through() -> None:
     code = HOST_CLIENT_CATALOG.resolve_launch(
         which_vibey=None, python_executable=sys.executable, protocol="acp"
     ).args[1]
-    probe = code.replace("from vibey.cli.main import run; run(", "print(")
+    probe = code.replace("from vibey.cli.engine.main import run; run(", "print(")
     shown = subprocess.run(  # noqa: S603 - this interpreter, a fixed program
         [sys.executable, "-c", probe, "--no-bootstrap"], capture_output=True, text=True, check=True
     ).stdout
@@ -883,7 +883,7 @@ def test_an_entry_on_the_earlier_fallback_keeps_its_flags_on_the_new_one() -> No
     earlier = {
         **ZED_ENTRY,
         "command": "/usr/bin/python3",
-        "args": ["-c", "from vibey.cli.main import run; run(['acp'])", "--no-bootstrap"],
+        "args": ["-c", "from vibey.cli.engine.main import run; run(['acp'])", "--no-bootstrap"],
     }
     fallback = HOST_CLIENT_CATALOG.resolve_launch(
         which_vibey=None, python_executable="/usr/bin/python3", protocol="acp"

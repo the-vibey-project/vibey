@@ -5,9 +5,9 @@ from __future__ import annotations
 
 # Requires: pip install 'vibey[bootstrap-all]'
 # Env: DATABASE_URL, ACS_CONNECTION_STRING, ACS_SENDER_ADDRESS
-from vibey_bootstrap.db import get_sessionmaker
-from vibey_bootstrap.db.outbox import Outbox, drain_outbox
-from vibey_bootstrap.email import AcsEmailSender
+from vibey.infrastructure.bootstrap.db import get_sessionmaker
+from vibey.infrastructure.bootstrap.db.outbox import Outbox, drain_outbox
+from vibey.infrastructure.bootstrap.email import AcsEmailSender
 
 
 def main() -> None:

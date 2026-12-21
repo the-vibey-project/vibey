@@ -15,16 +15,24 @@ from uuid import UUID, uuid4
 import pytest
 import typer
 
-from vibey.application.dto import HumanGateRecord, ProjectRecord
-from vibey.cli.gate_answers import GATE_ANSWERS
-from vibey.cli.gates import GATES, GATES_PRESENTER, GatesCommand, GatesPresenter
-from vibey.cli.interfaces.gates_interface import GatesCommandInterface, GatesPresenterInterface
-from vibey.cli.interfaces.projects_interface import (
+from vibey.application.engine.dto import HumanGateRecord, ProjectRecord
+from vibey.cli.engine.gate_answers import GATE_ANSWERS
+from vibey.cli.engine.gates import GATES, GATES_PRESENTER, GatesCommand, GatesPresenter
+from vibey.cli.engine.interfaces.gates_interface import (
+    GatesCommandInterface,
+    GatesPresenterInterface,
+)
+from vibey.cli.engine.interfaces.projects_interface import (
     ProjectsCommandInterface,
     ProjectsPresenterInterface,
 )
-from vibey.cli.projects import PROJECTS, PROJECTS_PRESENTER, ProjectsCommand, ProjectsPresenter
-from vibey.domain.phase import Phase, StoredPhase, UnrecognizedPhase
+from vibey.cli.engine.projects import (
+    PROJECTS,
+    PROJECTS_PRESENTER,
+    ProjectsCommand,
+    ProjectsPresenter,
+)
+from vibey.domain.engine.phase import Phase, StoredPhase, UnrecognizedPhase
 
 AT = datetime(2026, 9, 24, 9, 30, tzinfo=UTC)
 FIRST = UUID("11111111-1111-4111-8111-111111111111")

@@ -11,13 +11,13 @@ from pathlib import Path
 
 import pytest
 
-from vibey.application.interfaces.state_sync import StateRemote
-from vibey.domain.errors import VibeyError
-from vibey.domain.state_sync import RemoteHead, RemoteMoved
-from vibey.infrastructure.engines.claudeloop_process import CommandResult
-from vibey.infrastructure.state.gh_state_remote import MESSAGE, GhStateError, GhStateRemote
-from vibey.infrastructure.state.settings import StateSyncSettings
-from vibey.infrastructure.workflows.gh_workflows import GhCliSubprocessExecutor
+from vibey.application.engine.interfaces.state_sync import StateRemote
+from vibey.domain.engine.errors import VibeyError
+from vibey.domain.engine.state_sync import RemoteHead, RemoteMoved
+from vibey.infrastructure.engine.engines.claudeloop_process import CommandResult
+from vibey.infrastructure.engine.state.gh_state_remote import MESSAGE, GhStateError, GhStateRemote
+from vibey.infrastructure.engine.state.settings import StateSyncSettings
+from vibey.infrastructure.engine.workflows.gh_workflows import GhCliSubprocessExecutor
 
 SETTINGS = StateSyncSettings(repository="o/r")
 DATA = b"VBYSTAT1 sealed bytes \x00\xff"

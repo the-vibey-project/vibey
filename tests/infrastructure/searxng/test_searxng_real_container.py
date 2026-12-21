@@ -29,11 +29,14 @@ from pathlib import Path
 
 import pytest
 
-from vibey.domain.searxng import SEARXNG_IMAGE, SearxngPlan
-from vibey.infrastructure.acp.acp_command_runner import AcpCommandRunner
-from vibey.infrastructure.searxng.container_runtime import CONTAINER_VARIABLES, ContainerRuntime
-from vibey.infrastructure.searxng.searxng_files import SearxngFiles
-from vibey.infrastructure.searxng.searxng_provisioner import SearxngProvisioner
+from vibey.domain.engine.searxng import SEARXNG_IMAGE, SearxngPlan
+from vibey.infrastructure.engine.acp.acp_command_runner import AcpCommandRunner
+from vibey.infrastructure.engine.searxng.container_runtime import (
+    CONTAINER_VARIABLES,
+    ContainerRuntime,
+)
+from vibey.infrastructure.engine.searxng.searxng_files import SearxngFiles
+from vibey.infrastructure.engine.searxng.searxng_provisioner import SearxngProvisioner
 
 pytestmark = [
     pytest.mark.skipif(
@@ -50,11 +53,11 @@ LABEL = "dev.vibey.searxng-test"
 SERVE = """
 import sys
 from pathlib import Path
-from vibey.domain.searxng import SearxngPlan
-from vibey.infrastructure.acp.acp_command_runner import AcpCommandRunner
-from vibey.infrastructure.searxng.container_runtime import CONTAINER_VARIABLES, ContainerRuntime
-from vibey.infrastructure.searxng.searxng_files import SearxngFiles
-from vibey.infrastructure.searxng.searxng_serve import SearxngServe
+from vibey.domain.engine.searxng import SearxngPlan
+from vibey.infrastructure.engine.acp.acp_command_runner import AcpCommandRunner
+from vibey.infrastructure.engine.searxng.container_runtime import CONTAINER_VARIABLES, ContainerRuntime
+from vibey.infrastructure.engine.searxng.searxng_files import SearxngFiles
+from vibey.infrastructure.engine.searxng.searxng_serve import SearxngServe
 plan = SearxngPlan(prefix=sys.argv[2])
 runner = AcpCommandRunner(timeout_seconds=120, kept=CONTAINER_VARIABLES)
 runtime = ContainerRuntime(runner=runner, pull_runner=runner, plan=plan)

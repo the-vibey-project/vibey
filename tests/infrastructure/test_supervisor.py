@@ -7,16 +7,16 @@ from pathlib import Path
 
 import pytest
 
-from vibey.domain.supervisor import SupervisedService, SupervisorSettings
-from vibey.infrastructure.driver.interfaces.timer_units_interface import (
+from vibey.domain.engine.supervisor import SupervisedService, SupervisorSettings
+from vibey.infrastructure.engine.driver.interfaces.timer_units_interface import (
     TimerUnitRendererInterface,
 )
-from vibey.infrastructure.driver.timer_units import TimerUnitRenderer
-from vibey.infrastructure.interfaces.supervisor_interface import (
+from vibey.infrastructure.engine.driver.timer_units import TimerUnitRenderer
+from vibey.infrastructure.engine.interfaces.supervisor_interface import (
     SupervisorHostInterface,
     SupervisorSettingsLoaderInterface,
 )
-from vibey.infrastructure.supervisor import SupervisorHost, SupervisorSettingsLoader
+from vibey.infrastructure.engine.supervisor import SupervisorHost, SupervisorSettingsLoader
 
 SERVICE = SupervisedService(
     name="worker",

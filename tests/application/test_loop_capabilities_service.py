@@ -16,31 +16,31 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from vibey_runners.common.capabilities.capability_resolution_error import (
-    CapabilityResolutionError,
-)
-from vibey_runners.common.capabilities.resolver import CapabilityResolver
-from vibey_runners.common.capabilities.snapshot_document_error import SnapshotDocumentError
-from vibey_runners.common.capabilities.snapshot_document_store import (
-    DOCUMENT_NAME,
-    SnapshotDocumentStore,
-)
-from vibey_runners.common.capabilities.unlocked_marketplace_error import (
-    UnlockedMarketplaceError,
-)
 
-from vibey.application.dto import PreparedCapabilities, PruneReport
-from vibey.application.interfaces.loop_capabilities_interface import (
+from vibey.application.engine.dto import PreparedCapabilities, PruneReport
+from vibey.application.engine.interfaces.loop_capabilities_interface import (
     LoopCapabilitiesInterface,
     LoopMarketplacesInterface,
     LoopSnapshotRemoverInterface,
 )
-from vibey.application.loop_capabilities_service import LoopCapabilitiesService
-from vibey.application.loops_bundle_settings import LoopsBundleSettings
-from vibey.application.web_connector import WebConnector
-from vibey.infrastructure.loops.marketplace_store import MarketplaceStore
-from vibey.infrastructure.loops.snapshot_pruner import SnapshotPruner
-from vibey.infrastructure.trusted_table_reader import TomlTrustedTableReader
+from vibey.application.engine.loop_capabilities_service import LoopCapabilitiesService
+from vibey.application.engine.loops_bundle_settings import LoopsBundleSettings
+from vibey.application.engine.web_connector import WebConnector
+from vibey.capabilities.runners.capability_resolution_error import (
+    CapabilityResolutionError,
+)
+from vibey.capabilities.runners.resolver import CapabilityResolver
+from vibey.capabilities.runners.snapshot_document_error import SnapshotDocumentError
+from vibey.capabilities.runners.snapshot_document_store import (
+    DOCUMENT_NAME,
+    SnapshotDocumentStore,
+)
+from vibey.capabilities.runners.unlocked_marketplace_error import (
+    UnlockedMarketplaceError,
+)
+from vibey.infrastructure.engine.loops.marketplace_store import MarketplaceStore
+from vibey.infrastructure.engine.loops.snapshot_pruner import SnapshotPruner
+from vibey.infrastructure.engine.trusted_table_reader import TomlTrustedTableReader
 
 SHIPPED_SOURCE = "vibey-engine 9.9.9"
 HOUR = timedelta(hours=1)

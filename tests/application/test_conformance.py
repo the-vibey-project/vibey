@@ -5,17 +5,17 @@ from typing import Any
 
 import pytest
 
-from vibey.application.conformance import ConformanceReport, run_conformance
-from vibey.domain.capacity import CreditsExhausted
-from vibey.domain.engine import EngineId
-from vibey.infrastructure.engines.classify import CREDITS_FIXTURES
-from vibey.infrastructure.engines.descriptors import (
+from vibey.application.engine.conformance import ConformanceReport, run_conformance
+from vibey.domain.engine.capacity import CreditsExhausted
+from vibey.domain.engine.engine import EngineId
+from vibey.infrastructure.engine.engines.classify import CREDITS_FIXTURES
+from vibey.infrastructure.engine.engines.descriptors import (
     ALL_DESCRIPTORS,
     CLAUDELOOP,
     GPTOSSLOOP,
     QWENLOOP,
 )
-from vibey.infrastructure.engines.scripted import ScriptedEngine
+from vibey.infrastructure.engine.engines.scripted import ScriptedEngine
 
 
 async def _conformance(adapter: Any, **kwargs: Any) -> ConformanceReport:
@@ -194,7 +194,7 @@ async def test_capabilities_flag_is_checked_against_help(descriptor, tmp_path: P
 async def test_wrong_capacity_mapping_is_caught_by_capacity_map_check(tmp_path: Path) -> None:
     engine = ScriptedEngine(descriptor=CLAUDELOOP, base_dir=tmp_path)
     # Deliberately assert the wrong expected type for a real credits fixture.
-    from vibey.domain.capacity import WindowExhausted
+    from vibey.domain.engine.capacity import WindowExhausted
 
     bad_fixtures = [("credits", CREDITS_FIXTURES[EngineId.CLAUDELOOP], WindowExhausted)]
 
@@ -237,7 +237,7 @@ async def test_adapter_without_help_text_fails_the_flags_check(tmp_path: Path) -
 
 
 async def test_version_below_minimum_fails_the_binary_check(tmp_path: Path) -> None:
-    from vibey.application.dto import PreflightResult
+    from vibey.application.engine.dto import PreflightResult
 
     class _OldVersionAdapter(ScriptedEngine):
         async def preflight(self) -> PreflightResult:
@@ -280,7 +280,7 @@ async def test_run_dir_shape_waits_for_a_slow_real_engine_instead_of_racing_it(
     import asyncio
     import json
 
-    from vibey.application.dto import RunHandle
+    from vibey.application.engine.dto import RunHandle
 
     class _SlowToWriteAdapter(ScriptedEngine):
         async def start(self, spec):  # type: ignore[no-untyped-def, override]
@@ -345,7 +345,7 @@ async def test_structured_verdict_claimed_but_missing_fails_that_check(tmp_path:
 
 
 async def test_structured_verdict_not_claimed_is_ok(tmp_path: Path) -> None:
-    from vibey.infrastructure.engines.descriptors import CLAUDELOOP_LOCAL
+    from vibey.infrastructure.engine.engines.descriptors import CLAUDELOOP_LOCAL
 
     # claudeloop-local's descriptor omits STRUCTURED_VERDICT until conformance proves it
     # for the configured local model (§1: "partial").

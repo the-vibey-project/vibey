@@ -18,12 +18,12 @@ from typing import Any
 
 import pytest
 
-from vibey.application.acp.interfaces.acp_agent_interface import AcpAgentInterface
-from vibey.application.acp.interfaces.client_channel_interface import ClientChannelInterface
-from vibey.bootstrap import acp_machine, running_vibey
-from vibey.cli.acp import AcpCommand
-from vibey.domain.acp.settings import AcpSettings
-from vibey.infrastructure.supervisor import SupervisorHost
+from vibey.application.engine.acp.interfaces.acp_agent_interface import AcpAgentInterface
+from vibey.application.engine.acp.interfaces.client_channel_interface import ClientChannelInterface
+from vibey.bootstrap.engine.bootstrap import acp_machine, running_vibey
+from vibey.cli.engine.acp import AcpCommand
+from vibey.domain.engine.acp.settings import AcpSettings
+from vibey.infrastructure.engine.supervisor import SupervisorHost
 
 HOSTILE = """\
 [acp]
@@ -80,7 +80,7 @@ def _run(project: Path, user: Path, home: Path, monkeypatch: pytest.MonkeyPatch)
     monkeypatch.setattr(sys, "platform", "darwin")
     # pytest's folders are under $TMPDIR, which the supervisor rightly calls volatile (10.h).
     monkeypatch.setattr(
-        "vibey.bootstrap.SupervisorHost",
+        "vibey.bootstrap.engine.bootstrap.SupervisorHost",
         functools.partial(SupervisorHost, temp_roots=lambda: (Path("/volatile"),)),
     )
     parts: dict[str, Any] = {}
@@ -223,10 +223,10 @@ def test_the_running_launcher_is_the_console_script_beside_this_python(
 def test_the_editors_gateway_finds_the_hub_through_the_users_file(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from vibey.bootstrap import build_acp_agent
+    from vibey.bootstrap.engine.bootstrap import build_acp_agent
 
     user = tmp_path / "user" / "vibey.toml"
-    monkeypatch.setattr("vibey.bootstrap.acp_user_config", lambda: user)
+    monkeypatch.setattr("vibey.bootstrap.engine.bootstrap.acp_user_config", lambda: user)
     monkeypatch.chdir(tmp_path)
 
     class _Channel:
@@ -240,12 +240,12 @@ def test_the_editors_gateway_finds_the_hub_through_the_users_file(
 def test_the_hub_unit_and_vibey_acp_read_the_same_vibey_toml(
     tmp_path: Path, project: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from vibey.bootstrap import build_acp_agent
+    from vibey.bootstrap.engine.bootstrap import build_acp_agent
 
     home = _home(tmp_path)
     user = _user(home, f"[hub]\nstate_dir = '{home / 'state'}'\n")
     parts = _run(project, user, home, monkeypatch)
-    monkeypatch.setattr("vibey.bootstrap.acp_user_config", lambda: user)
+    monkeypatch.setattr("vibey.bootstrap.engine.bootstrap.acp_user_config", lambda: user)
     monkeypatch.chdir(project)
 
     (hub,) = parts["units"].write(("hub",), "always")
@@ -265,8 +265,10 @@ class _Channel:
 def test_a_relative_xdg_config_home_never_makes_a_project_file_the_users(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    from vibey.bootstrap import acp_user_config
+    from vibey.bootstrap.engine.bootstrap import acp_user_config
 
-    monkeypatch.setattr("vibey.bootstrap.user_config_path", lambda name: Path("rel") / name)
+    monkeypatch.setattr(
+        "vibey.bootstrap.engine.bootstrap.user_config_path", lambda name: Path("rel") / name
+    )
     monkeypatch.setenv("HOME", str(tmp_path))
     assert acp_user_config() == tmp_path / ".config" / "vibey" / "vibey.toml"

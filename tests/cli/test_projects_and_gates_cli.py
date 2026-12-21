@@ -19,10 +19,15 @@ import pytest
 from typer.testing import CliRunner, Result
 
 from tests.db_roles import TestDatabaseRoles
-from vibey.application.dto import EnqueueRequest, HumanGateRecord, HumanGateRequest, ProjectRecord
-from vibey.bootstrap import build_app, migrations_dir
-from vibey.cli.main import app
-from vibey.domain.phase import Phase
+from vibey.application.engine.dto import (
+    EnqueueRequest,
+    HumanGateRecord,
+    HumanGateRequest,
+    ProjectRecord,
+)
+from vibey.bootstrap.engine.bootstrap import build_app, migrations_dir
+from vibey.cli.engine.main import app
+from vibey.domain.engine.phase import Phase
 
 pytestmark = pytest.mark.integration
 # See tests/cli/test_operational_commands.py: CI's GITHUB_ACTIONS makes typer embed ANSI codes

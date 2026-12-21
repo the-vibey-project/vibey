@@ -8,8 +8,8 @@ import re
 
 import pytest
 
-from vibey.domain.acp.interfaces.untrusted_text_interface import UntrustedTextInterface
-from vibey.domain.acp.untrusted_text import UNTRUSTED_TEXT, UntrustedText
+from vibey.domain.engine.acp.interfaces.untrusted_text_interface import UntrustedTextInterface
+from vibey.domain.engine.acp.untrusted_text import UNTRUSTED_TEXT, UntrustedText
 
 TEXT = UntrustedText()
 

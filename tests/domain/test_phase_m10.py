@@ -1,7 +1,7 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 from datetime import UTC, datetime
 
-from vibey.domain.phase import (
+from vibey.domain.engine.phase import (
     ALLOWED,
     INTERACTIVE,
     CompletionMode,
@@ -14,7 +14,7 @@ from vibey.domain.phase import (
     evaluate_transition,
     next_phase_after_deploy_review,
 )
-from vibey.domain.review import Ambiguity, FindingRef, Severity
+from vibey.domain.engine.review import Ambiguity, FindingRef, Severity
 
 NOW = datetime(2026, 8, 15, tzinfo=UTC)
 

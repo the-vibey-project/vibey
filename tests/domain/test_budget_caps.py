@@ -11,7 +11,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from vibey.domain.budget_caps import (
+from vibey.domain.engine.budget_caps import (
     BUDGET_CAP_HISTORY,
     CAP_CHANGE_PLANNER,
     BudgetCapHistory,
@@ -22,8 +22,8 @@ from vibey.domain.budget_caps import (
     CapRequest,
     CycleCaps,
 )
-from vibey.domain.errors import InvalidBudgetChange, VibeyError
-from vibey.domain.interfaces.budget_caps_interface import (
+from vibey.domain.engine.errors import InvalidBudgetChange, VibeyError
+from vibey.domain.engine.interfaces.budget_caps_interface import (
     BudgetCapHistoryInterface,
     CapChangeInterface,
     CapChangePlannerInterface,
@@ -31,7 +31,7 @@ from vibey.domain.interfaces.budget_caps_interface import (
     CapRequestInterface,
     CycleCapsInterface,
 )
-from vibey.domain.ledger import (
+from vibey.domain.engine.ledger import (
     EventKind,
     LedgerEvent,
     Provenance,
@@ -39,7 +39,7 @@ from vibey.domain.ledger import (
     UnrecognizedProvenance,
     digest_event,
 )
-from vibey.domain.phase import Phase, UnrecognizedPhase
+from vibey.domain.engine.phase import Phase, UnrecognizedPhase
 
 PROJECT = UUID("6f1c2a0e-0000-4000-8000-00000000b0d9")
 T0 = datetime(2026, 9, 24, 19, 2, tzinfo=UTC)

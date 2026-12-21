@@ -7,18 +7,18 @@ from uuid import uuid4
 
 import pytest
 
-from vibey.application.dto import EngineHealthRecord, RotationCursor
-from vibey.application.engine_health_service import EngineHealthService
-from vibey.application.engine_selector import EngineSelector
-from vibey.application.rotation_handoff import (
+from vibey.application.engine.dto import EngineHealthRecord, RotationCursor
+from vibey.application.engine.engine_health_service import EngineHealthService
+from vibey.application.engine.engine_selector import EngineSelector
+from vibey.application.engine.rotation_handoff import (
     HandoffDecision,
     RotationHandoffService,
     TooManyWindDowns,
 )
-from vibey.domain.capacity import CreditsExhausted, WindowExhausted
-from vibey.domain.effort import Effort
-from vibey.domain.engine import EngineId, JobRequirement
-from vibey.infrastructure.engines.descriptors import BY_ENGINE_ID
+from vibey.domain.engine.capacity import CreditsExhausted, WindowExhausted
+from vibey.domain.engine.effort import Effort
+from vibey.domain.engine.engine import EngineId, JobRequirement
+from vibey.infrastructure.engine.engines.descriptors import BY_ENGINE_ID
 
 
 class FakeEngineHealthRepository:
@@ -214,13 +214,13 @@ async def test_handle_capacity_rejection_brief_contains_capacity_state() -> None
 
 
 async def test_too_many_wind_downs_is_a_vibey_error() -> None:
-    from vibey.domain.errors import VibeyError
+    from vibey.domain.engine.errors import VibeyError
 
     assert issubclass(TooManyWindDowns, VibeyError)
 
 
 async def test_wind_down_carries_the_verified_brief_when_given() -> None:
-    from vibey.domain.handoff import HandoffBrief
+    from vibey.domain.engine.handoff import HandoffBrief
 
     brief = HandoffBrief(
         objective="finish the relay",

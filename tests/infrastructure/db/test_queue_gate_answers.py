@@ -17,19 +17,19 @@ from uuid import UUID
 import asyncpg
 import pytest
 
-from vibey.application.dto import EnqueueRequest, HumanGateRequest
-from vibey.application.review_deployment_choice_handler import ReviewDeploymentChoiceHandler
-from vibey.application.worker import Park, Success
-from vibey.domain.job import (
+from vibey.application.engine.dto import EnqueueRequest, HumanGateRequest
+from vibey.application.engine.review_deployment_choice_handler import ReviewDeploymentChoiceHandler
+from vibey.application.engine.worker import Park, Success
+from vibey.domain.engine.job import (
     ATTEMPTS_EXHAUSTED_GATE_KIND,
     DEFECT_GATE_KIND,
     DELIVERY_EXHAUSTED_GATE_KIND,
     QUEUE_GATE_KINDS,
 )
-from vibey.domain.ledger import EventKind, LedgerEvent
-from vibey.domain.phase import Phase
-from vibey.infrastructure.db.human_gate_repository import PostgresHumanGateRepository
-from vibey.infrastructure.db.job_repository import PostgresJobRepository
+from vibey.domain.engine.ledger import EventKind, LedgerEvent
+from vibey.domain.engine.phase import Phase
+from vibey.infrastructure.engine.db.human_gate_repository import PostgresHumanGateRepository
+from vibey.infrastructure.engine.db.job_repository import PostgresJobRepository
 
 EXPIRED = timedelta(seconds=-1)
 

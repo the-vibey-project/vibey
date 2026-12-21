@@ -30,29 +30,35 @@ from fastapi.routing import APIRoute
 from starlette.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
-from vibey.application.dto import HubPrincipal, SessionGrant, WebHit, WebPage, WebSearchAnswer
-from vibey.application.hub.hub_service import HubService
-from vibey.application.hub.web_tools_service import WebToolsService
-from vibey.application.session_token_lookup import SessionTokenLookup
-from vibey.application.session_web_principals import SessionWebPrincipals
-from vibey.domain.hub_binding import HUB_BINDING
-from vibey.domain.hub_scope import AGENT_DEFAULT_SCOPES, HubScope
-from vibey.domain.ledger import EventKind
-from vibey.domain.session_principal import SessionPrincipal
-from vibey.domain.web_tools import WebTarget, WebToolSettings
-from vibey.infrastructure.hub.app import POLICY_VIOLATION, WEB_ROUTES, HubAppFactory
-from vibey.infrastructure.hub.authenticator import (
+from vibey.application.engine.dto import (
+    HubPrincipal,
+    SessionGrant,
+    WebHit,
+    WebPage,
+    WebSearchAnswer,
+)
+from vibey.application.engine.hub.hub_service import HubService
+from vibey.application.engine.hub.web_tools_service import WebToolsService
+from vibey.application.engine.session_token_lookup import SessionTokenLookup
+from vibey.application.engine.session_web_principals import SessionWebPrincipals
+from vibey.domain.engine.hub_binding import HUB_BINDING
+from vibey.domain.engine.hub_scope import AGENT_DEFAULT_SCOPES, HubScope
+from vibey.domain.engine.ledger import EventKind
+from vibey.domain.engine.session_principal import SessionPrincipal
+from vibey.domain.engine.web_tools import WebTarget, WebToolSettings
+from vibey.infrastructure.engine.hub.app import POLICY_VIOLATION, WEB_ROUTES, HubAppFactory
+from vibey.infrastructure.engine.hub.authenticator import (
     AgentTokenAuthenticator,
     FirstOf,
     HubRequest,
     LocalTokenAuthenticator,
 )
-from vibey.infrastructure.hub.interfaces.authenticator_interface import (
+from vibey.infrastructure.engine.hub.interfaces.authenticator_interface import (
     HubAuthenticatorInterface,
 )
-from vibey.infrastructure.hub.session_registry import SessionRegistry
-from vibey.infrastructure.hub.session_token_authenticator import SessionTokenAuthenticator
-from vibey.infrastructure.hub.session_token_store import SessionTokenStore
+from vibey.infrastructure.engine.hub.session_registry import SessionRegistry
+from vibey.infrastructure.engine.hub.session_token_authenticator import SessionTokenAuthenticator
+from vibey.infrastructure.engine.hub.session_token_store import SessionTokenStore
 
 pytestmark = pytest.mark.skipif(os.name != "posix", reason="file modes are POSIX")
 

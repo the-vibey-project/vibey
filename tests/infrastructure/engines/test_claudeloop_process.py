@@ -7,11 +7,11 @@ from uuid import UUID
 
 import pytest
 
-from vibey.application.dto import RunSpec
-from vibey.application.worker import CapacityDeferred
-from vibey.domain.effort import Effort
-from vibey.domain.engine import IsolationLevel
-from vibey.infrastructure.engines.claudeloop_process import (
+from vibey.application.engine.dto import RunSpec
+from vibey.application.engine.worker import CapacityDeferred
+from vibey.domain.engine.effort import Effort
+from vibey.domain.engine.engine import IsolationLevel
+from vibey.infrastructure.engine.engines.claudeloop_process import (
     AsyncSubprocessExecutor,
     ClaudeLoopProcess,
     CommandResult,
@@ -368,15 +368,15 @@ async def test_capacity_deferred_skips_non_rejected_rate_limit(tmp_path: Path) -
 
 
 async def test_last_response_returns_empty_when_events_file_missing(tmp_path: Path) -> None:
-    from vibey.infrastructure.engines.claudeloop_process import _last_response
-    from vibey.infrastructure.engines.worktree_files import PlainFiles
+    from vibey.infrastructure.engine.engines.claudeloop_process import _last_response
+    from vibey.infrastructure.engine.engines.worktree_files import PlainFiles
 
     assert _last_response(tmp_path / "nonexistent.jsonl", PlainFiles()) == ""
 
 
 async def test_last_response_skips_non_dict_payloads(tmp_path: Path) -> None:
-    from vibey.infrastructure.engines.claudeloop_process import _last_response
-    from vibey.infrastructure.engines.worktree_files import PlainFiles
+    from vibey.infrastructure.engine.engines.claudeloop_process import _last_response
+    from vibey.infrastructure.engine.engines.worktree_files import PlainFiles
 
     events_file = tmp_path / "events.jsonl"
     events_file.write_text(
@@ -386,8 +386,8 @@ async def test_last_response_skips_non_dict_payloads(tmp_path: Path) -> None:
 
 
 async def test_last_response_returns_result_message(tmp_path: Path) -> None:
-    from vibey.infrastructure.engines.claudeloop_process import _last_response
-    from vibey.infrastructure.engines.worktree_files import PlainFiles
+    from vibey.infrastructure.engine.engines.claudeloop_process import _last_response
+    from vibey.infrastructure.engine.engines.worktree_files import PlainFiles
 
     events_file = tmp_path / "events.jsonl"
     events_file.write_text(
@@ -456,25 +456,25 @@ async def test_find_reusable_skips_missing_meta_json(tmp_path: Path) -> None:
 
 
 def test_looks_structured_rejects_unclosed_fence() -> None:
-    from vibey.infrastructure.engines.claudeloop_process import _looks_structured
+    from vibey.infrastructure.engine.engines.claudeloop_process import _looks_structured
 
     assert _looks_structured('```json\n{"a":1}') is False
 
 
 def test_looks_structured_rejects_non_dict() -> None:
-    from vibey.infrastructure.engines.claudeloop_process import _looks_structured
+    from vibey.infrastructure.engine.engines.claudeloop_process import _looks_structured
 
     assert _looks_structured("[1, 2, 3]") is False
 
 
 def test_looks_structured_rejects_invalid_json() -> None:
-    from vibey.infrastructure.engines.claudeloop_process import _looks_structured
+    from vibey.infrastructure.engine.engines.claudeloop_process import _looks_structured
 
     assert _looks_structured("not json at all") is False
 
 
 def test_reported_run_id_skips_invalid_format() -> None:
-    from vibey.infrastructure.engines.claudeloop_process import _reported_run_id
+    from vibey.infrastructure.engine.engines.claudeloop_process import _reported_run_id
 
     stderr = "Run id: !!!invalid\nRun id: valid-20260814T120000Z\n"
     assert _reported_run_id(stderr) == "valid-20260814T120000Z"
@@ -624,8 +624,8 @@ async def test_the_design_session_is_spawned_with_claudeloops_environment_only(
 ) -> None:
     """DESIGN and DECOMPOSE run claudeloop too, and it runs shell commands the model
     chose. It gets claudeloop's allow-listed environment, not the worker's copy."""
-    from vibey.infrastructure.engines.descriptors import CLAUDELOOP
-    from vibey.infrastructure.engines.engine_environment import EngineEnvironmentPolicy
+    from vibey.infrastructure.engine.engines.descriptors import CLAUDELOOP
+    from vibey.infrastructure.engine.engines.engine_environment import EngineEnvironmentPolicy
 
     monkeypatch.setenv("VIBEY_PG_URL", "postgresql://vibey:secret@db/vibey")
     monkeypatch.setenv("GH_TOKEN", "ghp_secret")

@@ -9,9 +9,9 @@ from pathlib import Path
 
 import pytest
 
-from vibey.infrastructure.engines.interfaces import SessionLogInterface
-from vibey.infrastructure.engines.session_log import SessionLog
-from vibey.infrastructure.engines.wire_log import WIRE_LOG_ENV
+from vibey.infrastructure.engine.engines.interfaces import SessionLogInterface
+from vibey.infrastructure.engine.engines.session_log import SessionLog
+from vibey.infrastructure.engine.engines.wire_log import WIRE_LOG_ENV
 
 NOW = datetime(2026, 10, 11, 2, 35, tzinfo=UTC)
 

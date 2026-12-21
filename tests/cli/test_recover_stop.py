@@ -3,8 +3,8 @@
 
 import pytest
 
-from vibey.cli.recover import stop_workers
-from vibey.infrastructure.worker_processes import ProcessInfo, StopPlan, StopReport
+from vibey.cli.engine.recover import stop_workers
+from vibey.infrastructure.engine.worker_processes import ProcessInfo, StopPlan, StopReport
 
 
 def _row(pid: int, command: str) -> ProcessInfo:

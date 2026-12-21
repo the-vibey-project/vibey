@@ -22,9 +22,9 @@ from uuid import UUID, uuid4
 
 import pytest
 
-from vibey.domain.briefing import build_deterministic_brief
-from vibey.domain.handoff import BudgetSnapshot, LedgerRef
-from vibey.domain.ledger import (
+from vibey.domain.engine.briefing import build_deterministic_brief
+from vibey.domain.engine.handoff import BudgetSnapshot, LedgerRef
+from vibey.domain.engine.ledger import (
     CLOSABLE,
     EVENT_KIND_PARSER,
     EventKind,
@@ -34,12 +34,12 @@ from vibey.domain.ledger import (
     digest_range,
     open_items,
 )
-from vibey.domain.ledger_query import EVENT_KINDS
-from vibey.domain.ledger_record import LEDGER_RECORDS
-from vibey.domain.noloss import verify
-from vibey.domain.phase import Phase
-from vibey.domain.phase_timing import LEDGER_SPEND_RULE, PHASE_TIMING
-from vibey.domain.projections import (
+from vibey.domain.engine.ledger_query import EVENT_KINDS
+from vibey.domain.engine.ledger_record import LEDGER_RECORDS
+from vibey.domain.engine.noloss import verify
+from vibey.domain.engine.phase import Phase
+from vibey.domain.engine.phase_timing import LEDGER_SPEND_RULE, PHASE_TIMING
+from vibey.domain.engine.projections import (
     answer_why_question,
     build_cost_report,
     build_decision_log,
@@ -47,7 +47,7 @@ from vibey.domain.projections import (
     build_open_items,
     build_work_ledger,
 )
-from vibey.domain.publication_policy import (
+from vibey.domain.engine.publication_policy import (
     BILLING_POLICY,
     DEFAULT_ALLOWLIST,
     DEFAULT_POLICY,

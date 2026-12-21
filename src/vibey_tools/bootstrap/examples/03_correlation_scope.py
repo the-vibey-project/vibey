@@ -22,7 +22,7 @@ import os
 
 os.environ.setdefault("USE_MOCK_BOOTSTRAP", "true")
 
-from vibey_bootstrap.logging import (
+from vibey.infrastructure.bootstrap.logging import (
     configure_logging,
     correlation_scope,
     get_correlation_id,

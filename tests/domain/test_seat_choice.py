@@ -1,15 +1,15 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """The loop's own smooth weighted round robin (ADR-0046 sections 1-2, ADR-0005)."""
 
-from vibey.domain.engine import Loop
-from vibey.domain.interfaces.seat_choice_interface import (
+from vibey.domain.engine.engine import Loop
+from vibey.domain.engine.interfaces.seat_choice_interface import (
     SeatChoiceDecisionInterface,
     SeatChoiceInterface,
     SeatChooserInterface,
     SeatCursorInterface,
 )
-from vibey.domain.run_protocol import RouteCandidate
-from vibey.domain.seat_choice import (
+from vibey.domain.engine.run_protocol import RouteCandidate
+from vibey.domain.engine.seat_choice import (
     SEAT_CHOOSER,
     SeatChoice,
     SeatChoiceDecision,

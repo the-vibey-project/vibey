@@ -8,14 +8,14 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from vibey.domain.capacity import (
+from vibey.domain.engine.capacity import (
     AuthenticationFailed,
     Available,
     CreditsExhausted,
     WindowExhausted,
 )
-from vibey.domain.effort import Effort
-from vibey.domain.failover import (
+from vibey.domain.engine.effort import Effort
+from vibey.domain.engine.failover import (
     CAPACITY_SIGNALS,
     FAILOVER_POLICY,
     PROBE_VERDICTS,
@@ -26,12 +26,12 @@ from vibey.domain.failover import (
     FailoverStatus,
     ProbeVerdict,
 )
-from vibey.domain.interfaces.failover_interface import (
+from vibey.domain.engine.interfaces.failover_interface import (
     CapacitySignalClassifierInterface,
     FailoverPolicyInterface,
     ProbeVerdictReaderInterface,
 )
-from vibey.domain.ledger import EventKind
+from vibey.domain.engine.ledger import EventKind
 
 NOW = datetime(2026, 9, 25, 18, 0, tzinfo=UTC)
 SETTINGS = FailoverSettings()
